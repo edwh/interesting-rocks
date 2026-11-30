@@ -509,11 +509,15 @@
   "name": "Ghost signs",
   "icon": "ghost",
   "family": "people",
-  "description": "Faded hand-painted advertisements on walls. Highlights name what the sign advertised.",
-  "source": "Wikimedia Commons (Ghost signs in the United Kingdom); Geograph",
-  "licence": "Per-photo CC licences (mostly CC BY-SA)",
-  "attribution": "Photos and positions from Wikimedia Commons and Geograph, credited individually.",
-  "fetch": "python3 -I scripts/layers/ghostsigns/run.py scripts/work/layers/ghostsigns.json",
+  "description": "Faded hand-painted advertisements on walls. London signs come from Roy Reed's London Ghost Signs map; elsewhere from geotagged photos. Highlights are the signs in Ghost Signs: A London Story and signs that name what they advertised.",
+  "source": "London Ghost Signs map by Roy Reed (reeddesign.co.uk/ghostsignsmap); Wikimedia Commons; Geograph",
+  "licence": "London positions, names and lettering used with Roy Reed's permission; photos under their own CC licences (mostly CC BY-SA)",
+  "attribution": "London ghost signs from the London Ghost Signs map by Roy Reed, companion to Ghost Signs: A London Story, used with permission. Photos from Wikimedia Commons and Geograph, credited individually.",
+  "dedupe": "near",
+  "fetch": [
+   "python3 -I scripts/layers/ghostsigns/run.py scripts/work/layers/ghostsigns.json",
+   "python3 -I scripts/layers/ghostsigns/london.py"
+  ],
   "defaultOn": true,
   "color": "#eb6834",
   "ink": "#ffffff",
@@ -521,17 +525,17 @@
    {
     "tier": 1,
     "file": "data/layers/ghostsigns-1.json",
-    "count": 156
+    "count": 475
    },
    {
     "tier": 2,
     "file": "data/layers/ghostsigns-2.json",
-    "count": 955
+    "count": 1619
    }
   ],
-  "count": 1111,
-  "photos": 1111,
-  "fetched": "2026-11-21"
+  "count": 2094,
+  "photos": 1093,
+  "fetched": "2026-11-30"
  },
  {
   "key": "museums",

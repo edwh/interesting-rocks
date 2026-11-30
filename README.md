@@ -52,6 +52,9 @@ node scripts/photos/dates.mjs
 
 # 3. Build the app's data files and the sources register
 node scripts/build-layers.mjs
+
+# 4. Check it in a browser (serve the repo first: python3 -m http.server 8765)
+node scripts/test/smoke.mjs
 ```
 
 Fetch scripts write to `scripts/work/layers/` and cache raw downloads in `scripts/work/raw/`; both are
@@ -92,6 +95,7 @@ every layer that is on, and on each place card).
 | Cadw | Open Government Licence v3.0 | Listed buildings, Wales |
 | Wikimedia Commons | Per photo: CC BY, CC BY-SA, CC0 or public domain | Photos; ghost-sign and Green Man positions |
 | Geograph | CC BY-SA 2.0 | Photos (copies hosted in `data/photos/geograph`, as Geograph asks) |
+| London Ghost Signs map (Roy Reed) | Used with permission (email, 25 Nov 2026); his photos are not used | London ghost sign positions, names, lettering and status |
 
 Not used, because their terms don't allow it: Atlas Obscura, the Woodland Trust Ancient Tree Inventory,
 the Megalithic Portal, the Ghostsigns archive (History of Advertising Trust), English Heritage's

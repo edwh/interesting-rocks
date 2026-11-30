@@ -92,11 +92,13 @@ const sameName = (a, b) => {
   // A name with nothing distinctive ("War memorial", "Statue") matches anything this close.
   return small.size === 0 || [...small].every(w => big.has(w));
 };
+// Within a layer, a shared photo also marks the same place (a merged record lists the photos it absorbed).
+const photoRefsOf = r => [...String(r.src || '').matchAll(/(geograph \d+|commons File:[^;+]+?\.(?:jpe?g|png|tiff?|gif))/gi)].map(m => m[1].trim());
 function withinLayerDedupe(layer) {
   const refFrom = new Map(), grid = new Map();
   const cell = (lat, lon) => `${Math.round(lat * 200)},${Math.round(lon * 100)}`;
   return r => {
-    const refs = refsOf(r);
+    const refs = refsOf(r).concat(photoRefsOf(r));
     let dup = refs.some(x => refFrom.has(x) && refFrom.get(x) !== r._from);
     if (!dup && layer.dedupe === 'near') {
       // "dedupeRadius" widens the test, and "dedupeAnyName" drops the name test (one Green Man per church).
@@ -134,6 +136,7 @@ function stableId(r) {
   const files = [...src.matchAll(/commons (File:[^+;]+?\.(?:jpe?g|png|tiff?|gif))/gi)].map(x => x[1].trim()).sort();
   if (files.length) return 'cm-' + hash8(files[0]);
   if (geo.length) return 'geo-' + geo[0];
+  if ((m = /london-ghostsigns ([a-z0-9-]+)/.exec(src))) return 'lgs-' + m[1];
   return null;
 }
 const problems = [];

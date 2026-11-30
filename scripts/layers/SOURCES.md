@@ -26,7 +26,7 @@ Refresh it with `scripts/osm/fetch-extract.sh && python3 scripts/osm/osm_extract
 | Writers' places | 237 | 237 | 2026-11-21 | CC0, public domain (Open Plaques) and ODbL |
 | Plaques | 21010 | 12846 | 2026-11-21 | Public domain (Open Plaques, PDDL 1.0); CC0; ODbL 1.0 for plaques found only in OpenStreetMap |
 | War memorials | 9832 | 5244 | 2026-11-21 | CC0; ODbL 1.0; Open Government Licence v3.0; public domain (Open Plaques) |
-| Ghost signs | 1111 | 156 | 2026-11-21 | Per-photo CC licences (mostly CC BY-SA) |
+| Ghost signs | 2094 | 475 | 2026-11-30 | London positions, names and lettering used with Roy Reed's permission; photos under their own CC licences (mostly CC BY-SA) |
 | Museums and galleries | 4187 | 2166 | 2026-11-21 | ODbL 1.0; CC0 |
 
 ## Andy Goldsworthy (`goldsworthy`)
@@ -223,15 +223,15 @@ Cenotaphs, crosses, statues, plaques and rolls of honour remembering those who d
 
 ## Ghost signs (`ghostsigns`)
 
-Faded hand-painted advertisements on walls. Highlights name what the sign advertised.
+Faded hand-painted advertisements on walls. London signs come from Roy Reed's London Ghost Signs map; elsewhere from geotagged photos. Highlights are the signs in Ghost Signs: A London Story and signs that name what they advertised.
 
-- Source: Wikimedia Commons (Ghost signs in the United Kingdom); Geograph
-- Licence: Per-photo CC licences (mostly CC BY-SA)
-- Attribution: Photos and positions from Wikimedia Commons and Geograph, credited individually.
-- Fetch: `python3 -I scripts/layers/ghostsigns/run.py scripts/work/layers/ghostsigns.json`
-- Work files: `scripts/work/layers/ghostsigns.json`
-- Built: 1111 places (tier 1: 156, tier 2: 955), 1111 with photos, fetched 2026-11-21
-- Proof of life: 1098 places have a last-seen date (dated photo or OSM survey), 579 within the last 10 years
+- Source: London Ghost Signs map by Roy Reed (reeddesign.co.uk/ghostsignsmap); Wikimedia Commons; Geograph
+- Licence: London positions, names and lettering used with Roy Reed's permission; photos under their own CC licences (mostly CC BY-SA)
+- Attribution: London ghost signs from the London Ghost Signs map by Roy Reed, companion to Ghost Signs: A London Story, used with permission. Photos from Wikimedia Commons and Geograph, credited individually.
+- Fetch: `python3 -I scripts/layers/ghostsigns/run.py scripts/work/layers/ghostsigns.json`, then `python3 -I scripts/layers/ghostsigns/london.py`
+- Work files: `scripts/work/layers/ghostsigns-london.json`, `scripts/work/layers/ghostsigns.json`
+- Built: 2094 places (tier 1: 475, tier 2: 1619), 1093 with photos, fetched 2026-11-30
+- Proof of life: 1080 places have a last-seen date (dated photo or OSM survey), 573 within the last 10 years
 
 ## Museums and galleries (`museums`)
 
