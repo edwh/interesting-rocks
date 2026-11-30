@@ -28,8 +28,10 @@ let wantedOnly = false; // not remembered: it's a view of the wishlist, not a se
 let near = null;
 let nearSaved = saved.near || null;
 
+// This can run while the page is still starting (a remembered starting point is restored before the layer
+// list has loaded), so the layer choice keeps its saved value until it is known.
 function savePrefs() {
-  prefs.value = { ...prefs.value, shownLayers: [...shownLayers], hiddenAccess: [...hiddenAccess], hideVisited, highlightsOnly, near: nearSaved, openFams: [...openFams] };
+  prefs.value = { ...prefs.value, shownLayers: shownLayers ? [...shownLayers] : prefs.value.shownLayers, hiddenAccess: [...hiddenAccess], hideVisited, highlightsOnly, near: nearSaved, openFams: [...openFams] };
   prefs.save();
 }
 
@@ -99,9 +101,21 @@ async function ensureLoaded() {
   const pending = layers.filter(l => shownLayers.has(l.key)).flatMap(l => filesWanted(l).map(f => [l, f]))
     .filter(([, f]) => !Array.isArray(loaded.get(f.file)));
   if (!pending.length) return;
+  // Say so on the map too (on a phone the list, and its "Loading…", is hidden), and draw each layer's
+  // pins as soon as its file arrives rather than waiting for the slowest.
+  let done = 0, timer;
+  const status = () => { $('maploading').textContent = `Loading places… ${done} of ${pending.length}`; };
   $('loading').hidden = false;
-  await Promise.all(pending.map(([l, f]) => loadFile(l, f)));
+  $('maploading').hidden = false;
+  status();
+  await Promise.all(pending.map(([l, f]) => loadFile(l, f).then(() => {
+    done++;
+    status();
+    if (ready) { clearTimeout(timer); timer = setTimeout(refreshMarkers, 250); }
+  })));
+  clearTimeout(timer);
   $('loading').hidden = true;
+  $('maploading').hidden = true;
 }
 
 function isShown(s) {
@@ -508,11 +522,11 @@ async function start() {
   shownLayers = new Set(saved.shownLayers || layers.filter(l => l.defaultOn).map(l => l.key));
   renderFilterChips();
   renderLayerChips();
+  ready = true;
+  if (!location.hash.slice(1)) from.fit();
   await ensureLoaded();
   addWantedStubs();
-  ready = true;
   refreshAll();
-  if (!location.hash.slice(1)) from.fit();
   await openById(location.hash.slice(1));
 }
 

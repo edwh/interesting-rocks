@@ -71,6 +71,12 @@ await page.waitForSelector('#from-range:not([hidden])', { timeout: 15000 });
 await settle();
 const near10 = await page.textContent('#count');
 ok(/within 10 mi of PR3 2NX/.test(near10), `places near a postcode: ${near10}`);
+// A remembered starting point must not stop the map loading after a reload (bug seen on a phone, 30 Nov 2026)
+await page.reload();
+await page.waitForSelector('.famgroup');
+await settle();
+const pinsAfter = await page.evaluate(() => document.querySelectorAll('.cluster, .leaflet-marker-icon').length);
+ok(pinsAfter > 0 && /within 10 mi of PR3 2NX/.test(await page.textContent('#count')), `reload with a saved starting point still shows pins (${pinsAfter}): ${await page.textContent('#count')}`);
 await page.click('#from-clear');
 await settle();
 

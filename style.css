@@ -233,3 +233,7 @@ dialog.nophoto .close { background: var(--bg); color: var(--ink) }
   .region h3 { top: 40px }
   .listtoggle[hidden] { display: none }
 }
+
+/* Loading status on the map itself, so it shows on phones where the list is hidden. */
+.maploading { position: absolute; z-index: 800; left: 50%; transform: translateX(-50%); bottom: calc(76px + env(safe-area-inset-bottom, 0px)); margin: 0; padding: 7px 14px; border-radius: 999px; background: var(--panel); color: var(--ink); border: 1px solid var(--rule); box-shadow: 0 1px 6px rgba(0,0,0,.2); font-size: 13px; font-weight: 500; white-space: nowrap }
+@media (min-width: 761px) { .maploading { bottom: 28px } }

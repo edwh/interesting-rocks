@@ -170,6 +170,9 @@ export function initFrom({ map, findPlaces, layerOf, saved, onChange }) {
   slider.addEventListener('change', () => { if (circle) fit(); });
 
   // Bring back a searched starting point from last time (not a location: that would be out of date).
-  if (saved?.ll && saved.name && !saved.mine) setCentre({ name: saved.name, ll: saved.ll }, { quiet: true });
+  // A problem here must never stop the map loading, so a failed restore just starts without it.
+  if (saved?.ll && saved.name && !saved.mine) {
+    try { setCentre({ name: saved.name, ll: saved.ll }, { quiet: true }); } catch (err) { console.warn('could not restore the starting point', err); clear(); }
+  }
   return { fit: () => circle && fit(), active: () => !!centre };
 }
