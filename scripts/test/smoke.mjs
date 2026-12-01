@@ -21,6 +21,8 @@ await settle();
 ok(await page.locator('.famgroup').count() >= 5, `layer groups shown (${await page.locator('.famgroup').count()})`);
 ok(!(await page.locator('.famgroup[open]').count()), 'layer groups start folded');
 ok(await page.locator('#filters').isHidden(), 'filters hidden behind the button');
+// Nothing that should wait for a tap may show on load (the move bar once covered the search box on phones).
+for (const sel of ['#movebar', '#from-range', '#from-sugg', '#maploading', '#share-edits']) ok(await page.locator(sel).isHidden(), `${sel} hidden on load`);
 const count0 = await page.textContent('#count');
 ok(/in view/.test(count0), `list count: ${count0}`);
 
@@ -116,6 +118,8 @@ const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, isM
 phone.on('pageerror', e => errors.push('phone pageerror: ' + e.message));
 await phone.goto(base);
 await phone.waitForSelector('.famgroup');
+await phone.waitForFunction(() => document.getElementById('maploading').hidden, null, { timeout: 30000 });
+ok(await phone.locator('#movebar').isHidden() && await phone.locator('#from-q').isVisible(), 'phone: search box clear on load, no move bar');
 await phone.click('#listtoggle');
 await phone.waitForTimeout(400);
 await phone.screenshot({ path: SHOTS + 'phone-sheet.png' });
