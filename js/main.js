@@ -1,6 +1,6 @@
 // Map of interesting places: loads layers as they are turned on, draws clustered pins,
 // and keeps the list in step with the map.
-import { visited, wanted, prefs } from './store.js';
+import { visited, wanted, prefs, edits } from './store.js';
 import { icon } from './icons.js';
 import { buildGpx, download } from './gpx.js';
 import { initModal, openPlace, ACCESS, fmtDate } from './modal.js';
@@ -78,6 +78,16 @@ function marker(s) {
   return s.marker;
 }
 
+// The viewer's own corrections (js/store.js): a moved pin and "gone" show at once on this device.
+function applyEdit(s) {
+  if (!s._orig) s._orig = { ll: s.ll, access: s.access };
+  const e = edits.get(s.id);
+  s.ll = e?.ll || s._orig.ll;
+  s.access = e?.gone ? 'gone' : s._orig.access;
+  s.edited = !!e;
+  if (s.marker) s.marker.setLatLng(s.ll);
+}
+
 // Load the files a layer needs: its highlights, plus the rest when "Highlights only" is off.
 function filesWanted(layer) {
   return layer.files.filter(f => f.tier === 1 || !highlightsOnly);
@@ -87,6 +97,7 @@ function loadFile(layer, f) {
     loaded.set(f.file, fetch(f.file).then(r => r.json()).then(recs => {
       for (const s of recs) {
         s.cat = layer.key; s.tier = s.tier || f.tier; s.access = s.access || layer.defaultAccess || 'open'; s.photos = s.photos || [];
+        if (edits.get(s.id)) applyEdit(s);
       }
       const ids = new Set(recs.map(s => s.id));
       for (const stub of places.filter(p => p.stub && ids.has(p.id))) stub.marker && cluster.removeLayer(stub.marker);
@@ -427,7 +438,7 @@ function renderAttribution() {
     .map(l => `${l.name}: ${l.attribution}`).join(' ');
 }
 
-function refreshAll() { refreshMarkers(); renderList(); renderProgress(); renderLayerChips(); renderAttribution(); }
+function refreshAll() { refreshMarkers(); renderList(); renderProgress(); renderLayerChips(); renderAttribution(); renderShareButton(); }
 
 function zoomTo(s, z = 15) { map.setView(s.ll, z); }
 
@@ -503,9 +514,75 @@ $('sheethandle').onclick = () => { if (dragDy < 5) closeSheet(); };
 addEventListener('storage', e => {
   if (e.key === visited.key) { visited.reload(); refreshAll(); }
   if (e.key === wanted.key) { wanted.reload(); renderFilterChips(); refreshAll(); }
+  if (e.key === edits.key) { edits.reload(); places.forEach(s => (s._orig || edits.get(s.id)) && applyEdit(s)); refreshAll(); }
 });
 
-initModal({ layer: s => layerByKey[s.cat], onVisitedChange: () => { renderFilterChips(); refreshAll(); }, zoomTo });
+// Move pin: a draggable copy of the pin over the map; drag it, or tap the map, then save.
+let moving = null;
+function startMove(s) {
+  closeSheet();
+  if (moving) endMove(false);
+  const start = L.latLng(s.ll);
+  map.setView(start, Math.max(map.getZoom(), 17));
+  const pin = L.marker(start, { draggable: true, autoPan: true, zIndexOffset: 1000, icon: L.divIcon({ className: '', html: `<span class="movepin">${pinHtml(s)}</span>`, iconSize: [36, 36], iconAnchor: [18, 18] }) }).addTo(map);
+  if (s.marker) cluster.removeLayer(s.marker);
+  const say = () => {
+    const d = Math.round(start.distanceTo(pin.getLatLng()));
+    $('movetext').textContent = d ? `Moved ${d} m. Save when it sits on ${s.name}.` : `Drag the pin, or tap the map, to where ${s.name} really is.`;
+  };
+  const tap = e => { pin.setLatLng(e.latlng); say(); };
+  pin.on('drag', say);
+  map.on('click', tap);
+  moving = { s, pin, tap };
+  document.body.classList.add('moving');
+  $('movebar').hidden = false;
+  say();
+}
+function endMove(save) {
+  if (!moving) return;
+  const { s, pin, tap } = moving;
+  if (save) {
+    const p = pin.getLatLng();
+    edits.update(s, { ll: [+p.lat.toFixed(6), +p.lng.toFixed(6)] });
+    applyEdit(s);
+  }
+  pin.remove();
+  map.off('click', tap);
+  moving = null;
+  document.body.classList.remove('moving');
+  $('movebar').hidden = true;
+  refreshAll();
+  if (save) openPlace(s);
+}
+$('move-save').onclick = () => endMove(true);
+$('move-cancel').onclick = () => endMove(false);
+
+// Share changes: every correction on this device as one file, through the phone's share sheet where
+// there is one, otherwise as a download. scripts/layers/apply-corrections.mjs merges a reviewed file.
+function renderShareButton() {
+  const n = edits.count();
+  $('share-edits').hidden = !n;
+  $('share-edits').textContent = `Share changes (${n})`;
+}
+$('share-edits').onclick = async () => {
+  const changes = Object.entries(edits.map).map(([id, e]) => ({ id, layer: e.cat, name: e.name, from: e.from,
+    ...(e.ll ? { to: e.ll, moved: e.moved } : {}), ...(e.gone ? { gone: e.gone } : {}), ...(e.notes.length ? { notes: e.notes } : {}) }));
+  const text = JSON.stringify({ app: TITLE, site: location.origin + location.pathname, exported: new Date().toISOString(), changes }, null, 1);
+  const name = `corrections-${new Date().toISOString().slice(0, 10)}.json`;
+  const file = new File([text], name, { type: 'application/json' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: `${TITLE} corrections` }); return; }
+  } catch (err) { if (err.name === 'AbortError') return; }
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+
+initModal({
+  layer: s => layerByKey[s.cat], zoomTo, startMove,
+  onVisitedChange: () => { renderFilterChips(); refreshAll(); },
+  onEditChange: s => { applyEdit(s); refreshAll(); },
+});
 
 $('filterbtn').onclick = () => {
   const open = $('filters').hidden;

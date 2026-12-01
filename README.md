@@ -19,6 +19,12 @@ link of the form `#tilberthwaite-touchstone-fold`.
 - **Last seen** on each place card: the latest evidence it still exists, which is the date of the newest
   photo of it, an OpenStreetMap survey date (`check_date`, `survey:date`), or your own visit. Evidence over
   ten years old is flagged. Upload and edit dates don't count.
+- **Your corrections** on each place card: move the pin (drag it, or tap the map), mark the place as gone,
+  and add dated notes. They show at once but stay on your device until you tap **Share changes** in the
+  list, which sends one file through the phone's share sheet (or downloads it). Reviewing that file is the
+  approval step: `node scripts/layers/apply-corrections.mjs FILE.json` prints what it would change, `--write`
+  merges moved pins and "gone" into `scripts/layers/overrides.json`, and notes stay private unless
+  `--publish-notes` is given. The next build corrects the map for everyone.
 - **Filters** (behind the Filters button): highlights only, hide visited, your wishlist, and access.
 - **Highlights only** shows the most interesting places in each layer: those with a photo, a Wikipedia
   article or a top grade (Grade I, Category A). Turn it off to see everything.

@@ -237,3 +237,23 @@ dialog.nophoto .close { background: var(--bg); color: var(--ink) }
 /* Loading status on the map itself, so it shows on phones where the list is hidden. */
 .maploading { position: absolute; z-index: 800; left: 50%; transform: translateX(-50%); bottom: calc(76px + env(safe-area-inset-bottom, 0px)); margin: 0; padding: 7px 14px; border-radius: 999px; background: var(--panel); color: var(--ink); border: 1px solid var(--rule); box-shadow: 0 1px 6px rgba(0,0,0,.2); font-size: 13px; font-weight: 500; white-space: nowrap }
 @media (min-width: 761px) { .maploading { bottom: 28px } }
+
+/* Your corrections on the place card. */
+.m-mine { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--rule); display: grid; gap: 10px }
+.m-mine h3 { margin: 0; font: 500 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted) }
+.m-changes { margin: 0; font-size: 14px; display: grid; gap: 4px }
+.m-notelist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px }
+.m-notelist li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: baseline; font-size: 14px }
+.m-notelist .nd { font: 12px var(--mono); color: var(--muted); white-space: nowrap }
+.m-noteform { display: flex; gap: 8px; align-items: flex-end }
+.m-noteform textarea { flex: 1; min-width: 0; font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 5px; background: var(--bg); color: var(--ink); resize: vertical }
+.m-sharehint { margin: 0; font-size: 12.5px; color: var(--muted) }
+.exportbtns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end }
+
+/* Move pin: a bar at the top of the map and a larger, ringed pin to drag. */
+.movebar { position: absolute; z-index: 900; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); width: min(420px, calc(100% - 24px)); padding: 12px 14px; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; box-shadow: 0 2px 12px rgba(0,0,0,.25); display: grid; gap: 10px }
+.movebar p { margin: 0; font-weight: 500 }
+.movebtns { display: flex; gap: 8px; justify-content: flex-end }
+.movepin { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; box-shadow: 0 0 0 3px var(--sand), 0 2px 8px rgba(0,0,0,.4); background: rgba(255,255,255,.7); cursor: grab }
+.movepin .pin { transform: scale(1.3) }
+body.moving .from, body.moving .listtoggle { display: none }

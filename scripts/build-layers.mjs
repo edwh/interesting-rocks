@@ -193,9 +193,13 @@ for (const layer of config) {
   const fix = overrides[layer.key] || {};
   const seenInLayer = (layer.sources || []).length > 1 ? withinLayerDedupe(layer) : () => false;
   for (const raw of load(layer)) {
-    const o = fix[raw.src] || fix[raw.id];
+    // Corrections are keyed by the record's src, its source id, or the id the app shows (which is what
+    // scripts/layers/apply-corrections.mjs writes).
+    const o = fix[raw.src] || fix[raw.id] || (!layer.curated && fix[stableId(raw)]) || undefined;
     if (o && o.hide) continue;
-    const r = { ...raw, ...(o || {}), cat: layer.key };
+    const { addNote, by, date, from, ...ofields } = o || {};
+    const r = { ...raw, ...ofields, cat: layer.key };
+    if (addNote) r.note = [raw.note, addNote].filter(Boolean).join(' ');
     if (r.access === 'private') { privateDropped[layer.key] = (privateDropped[layer.key] || 0) + 1; continue; }
     if (!r.name || !Array.isArray(r.ll) || r.ll.length !== 2 || !r.ll.every(Number.isFinite)) {
       problems.push(`${layer.key}/${r.id}: missing name or position, skipped`); continue;

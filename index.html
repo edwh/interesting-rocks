@@ -34,7 +34,7 @@
       <label class="layerfind"><span class="visually-hidden">Find a layer</span><input type="search" id="layerq" placeholder="Find a layer: wells, plaques, rocks…" autocomplete="off"></label>
       <div class="layers" id="layers" aria-label="Layers"></div>
       <p class="livestatus" id="loading" hidden>Loading…</p>
-      <div class="export"><span id="count"></span><button class="btn small" id="gpx">Download GPX</button></div>
+      <div class="export"><span id="count"></span><span class="exportbtns"><button class="btn small" id="share-edits" hidden></button><button class="btn small" id="gpx">Download GPX</button></span></div>
     </header>
     <div id="list"></div>
     <footer class="foot">
@@ -62,6 +62,10 @@
       </div>
     </div>
     <p class="maploading" id="maploading" role="status" hidden>Loading places…</p>
+    <div class="movebar" id="movebar" role="group" aria-label="Move pin" hidden>
+      <p id="movetext"></p>
+      <div class="movebtns"><button class="btn" id="move-cancel">Cancel</button><button class="btn primary" id="move-save">Save position</button></div>
+    </div>
     <button class="listtoggle" id="listtoggle" aria-controls="side" aria-expanded="false">List</button>
   </main>
 </div>
@@ -89,6 +93,21 @@
       <button class="btn" id="m-zoom">Show on map</button>
       <a class="btn" id="m-more" target="_blank" rel="noopener">More info</a>
     </div>
+    <section class="m-mine" aria-labelledby="m-mine-h">
+      <h3 id="m-mine-h">Your corrections</h3>
+      <div class="actions">
+        <button class="btn" id="m-move">Move pin</button>
+        <button class="btn" id="m-gone" aria-pressed="false"></button>
+      </div>
+      <p class="m-changes" id="m-changes" hidden></p>
+      <ul class="m-notelist" id="m-notelist"></ul>
+      <form class="m-noteform" id="m-noteform">
+        <label class="visually-hidden" for="m-newnote">Add a note</label>
+        <textarea id="m-newnote" rows="2" placeholder="Add a note: what you found, how to reach it, its state…"></textarea>
+        <button class="btn small" type="submit">Add note</button>
+      </form>
+      <p class="m-sharehint">Kept on this device until you use Share changes in the list.</p>
+    </section>
   </div>
   <button class="close" id="m-close" aria-label="Close"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
 </dialog>

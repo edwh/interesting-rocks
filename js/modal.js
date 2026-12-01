@@ -1,5 +1,5 @@
 // The place card: photos with credits, facts, and actions (visited, directions, more info).
-import { visited, wanted } from './store.js';
+import { visited, wanted, edits } from './store.js';
 
 const $ = id => document.getElementById(id);
 const modal = $('modal');
@@ -144,7 +144,8 @@ export function openPlace(s) {
   photoIndex = 0;
   s.photos = s.photos || [];
   const layer = ctx.layer(s);
-  const eyebrow = [layer.name, s.group && s.group !== layer.name && s.group !== s.artist ? s.group : ''].filter(Boolean).join(' · ');
+  const sameAsLayer = g => [layer.name, layer.name.replace(/s$/, '')].some(n => n.toLowerCase() === g.toLowerCase());
+  const eyebrow = [layer.name, s.group && !sameAsLayer(s.group) && s.group !== s.artist ? s.group : ''].filter(Boolean).join(' · ');
   $('m-group').textContent = eyebrow;
   $('m-group').style.setProperty('--c', layer.color);
   $('m-name').textContent = s.name;
@@ -192,10 +193,46 @@ export function openPlace(s) {
   $('m-more').hidden = !url;
   if (url) $('m-more').href = url;
   renderVisitButton();
+  renderMine();
   showPhoto();
   if (!modal.open) { modal.showModal(); modal.focus(); }
   modal.scrollTop = 0;
   if (location.hash !== '#' + s.id) history.replaceState(null, '', '#' + s.id);
+}
+
+// The viewer's own corrections to this place: moved pin, gone, notes. They show at once on this device.
+const metresBetween = (a, b) => Math.round(L.latLng(a).distanceTo(L.latLng(b)));
+function renderMine() {
+  const s = current, e = edits.get(s.id);
+  const gone = !!e?.gone;
+  $('m-gone').textContent = gone ? 'Not gone after all' : 'Mark as gone';
+  $('m-gone').setAttribute('aria-pressed', String(gone));
+  const bits = [];
+  const ch = $('m-changes');
+  ch.replaceChildren();
+  const undo = (text, fn) => { const b = document.createElement('button'); b.className = 'linkbtn'; b.textContent = text; b.onclick = fn; return b; };
+  if (e?.ll) bits.push([`You moved this pin ${metresBetween(e.from, e.ll)} m on ${fmtDate(e.moved)}. `, undo('Put it back', () => change({ ll: null }))]);
+  if (gone) bits.push([`You marked this as gone on ${fmtDate(e.gone)}. `]);
+  for (const b of bits) { const span = document.createElement('span'); span.append(...b); ch.append(span); }
+  ch.hidden = !bits.length;
+  const list = $('m-notelist');
+  list.replaceChildren(...(e?.notes || []).map((n, i) => {
+    const li = document.createElement('li');
+    const d = document.createElement('span'); d.className = 'nd'; d.textContent = fmtDate(n.d);
+    const t = document.createElement('span'); t.textContent = n.text;
+    li.append(d, t, undo('Delete', () => change({ dropNote: i })));
+    return li;
+  }));
+}
+function change(c) {
+  edits.update(current, c);
+  ctx.onEditChange(current);
+  // Redraw the card (access, position) where the viewer is looking.
+  const y = modal.scrollTop, photo = photoIndex;
+  openPlace(current);
+  photoIndex = photo;
+  showPhoto();
+  modal.scrollTop = y;
 }
 
 export function initModal(context) {
@@ -203,6 +240,15 @@ export function initModal(context) {
   $('m-visit').onclick = () => { visited.toggle(current.id); renderVisitButton(); ctx.onVisitedChange(); };
   $('m-want').onclick = () => { wanted.toggle(current); renderVisitButton(); ctx.onVisitedChange(); };
   $('m-zoom').onclick = () => { modal.close(); ctx.zoomTo(current); };
+  $('m-move').onclick = () => { modal.close(); ctx.startMove(current); };
+  $('m-gone').onclick = () => change({ gone: !edits.get(current.id)?.gone });
+  $('m-noteform').addEventListener('submit', ev => {
+    ev.preventDefault();
+    const text = $('m-newnote').value.trim();
+    if (!text) return;
+    $('m-newnote').value = '';
+    change({ note: text });
+  });
   $('m-close').onclick = () => modal.close();
   $('m-prev').onclick = () => { photoIndex = (photoIndex - 1 + current.photos.length) % current.photos.length; showPhoto(); };
   $('m-next').onclick = () => { photoIndex = (photoIndex + 1) % current.photos.length; showPhoto(); };

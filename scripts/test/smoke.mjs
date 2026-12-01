@@ -65,6 +65,38 @@ ok(/Boulting/.test(await page.textContent('#m-name')) && /51\.519/.test(meta), `
 ok(/Roy Reed/.test(await page.textContent('#m-data')), 'Roy Reed credited on the card');
 await page.click('#m-close');
 
+// Your corrections: mark gone, add a note, move the pin, share, then check the merge script reads the file
+const bId = await page.evaluate(async () => ((await (await fetch('data/layers/ghostsigns-1.json')).json()).find(r => /Boulting/.test(r.name)) || {}).id);
+await page.goto(base + '#' + bId);
+await page.waitForSelector('#modal[open]', { timeout: 15000 });
+await page.click('#m-gone');
+ok(/Lost or unconfirmed/.test(await page.textContent('#m-meta')) && /marked this as gone/.test(await page.textContent('#m-changes')), 'mark as gone shows on the card');
+await page.fill('#m-newnote', 'Test note: still visible from Candover Street');
+await page.click('#m-noteform button');
+ok((await page.locator('#m-notelist li').count()) === 1, 'note added');
+await page.click('#m-move');
+await page.waitForSelector('#movebar:not([hidden])');
+const box = await page.locator('#map').boundingBox();
+await page.mouse.click(box.x + box.width / 2 + 80, box.y + box.height / 2 + 40);
+ok(/Moved \d+ m/.test(await page.textContent('#movetext')), `tap moves the pin: ${await page.textContent('#movetext')}`);
+await page.click('#move-save');
+await page.waitForSelector('#modal[open]');
+ok(/You moved this pin \d+ m/.test(await page.textContent('#m-changes')), 'moved pin shows on the card');
+await page.click('#m-close');
+ok(/Share changes \(1\)/.test(await page.textContent('#share-edits')), 'Share changes button counts the change');
+const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#share-edits')]);
+const sharedPath = SHOTS + 'corrections-test.json';
+await dl.saveAs(sharedPath);
+const shared = JSON.parse((await import('fs')).readFileSync(sharedPath, 'utf8'));
+const c0 = shared.changes[0] || {};
+ok(c0.id === bId && c0.to && c0.gone && c0.notes?.length === 1, `shared file has the move, gone and note for ${c0.name}`);
+const { execFileSync } = await import('child_process');
+const dry = execFileSync('node', ['scripts/layers/apply-corrections.mjs', sharedPath], { encoding: 'utf8' });
+ok(/\+ ghostsigns\/.*moved \d+ m, gone/.test(dry) && /would be applied/.test(dry), 'merge script reads the shared file (dry run)');
+await page.reload();
+await page.waitForSelector('.famgroup');
+ok(/Share changes \(1\)/.test(await page.textContent('#share-edits')), 'corrections survive a reload');
+
 await page.fill('#from-q', 'PR3 2NX');
 await page.press('#from-q', 'Enter');
 await page.waitForSelector('#from-range:not([hidden])', { timeout: 15000 });
