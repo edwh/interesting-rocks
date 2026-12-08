@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import type { CapacitorConfig } from '@capacitor/cli'
 
-const version = readFileSync(new URL('../VERSION', import.meta.url), 'utf8').trim()
+// The Capacitor CLI compiles this file to CommonJS, so mobile/package.json has no "type": "module".
+const version = readFileSync(join(__dirname, '..', 'VERSION'), 'utf8').trim()
 
 const config: CapacitorConfig = {
   appId: 'io.github.edwh.interestingrocks',
