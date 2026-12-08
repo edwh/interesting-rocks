@@ -1,0 +1,17 @@
+# This machine's Git turns line endings into CRLF on checkout (core.autocrlf). Shell scripts, the Gradle
+# wrapper and the app's sources must stay LF, so the app's folders are pinned to LF on every machine.
+/core/** text=auto eol=lf
+/mobile/** text=auto eol=lf
+/server/** text=auto eol=lf
+/docs/app/** text=auto eol=lf
+*.sh text eol=lf
+gradlew text eol=lf
+Makefile text eol=lf
+*.bat text eol=crlf
+*.jar binary
+*.png binary
+*.jpg binary
+*.webp binary
+*.sqlite binary
+*.gz binary
+*.pmtiles binary
