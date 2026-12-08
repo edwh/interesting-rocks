@@ -1,0 +1,64 @@
+# Interesting Rocks app: requirements
+
+The phone app version of the Interesting Rocks map. This file is the fixed list every design decision,
+task and review is checked against. Each requirement has an id that the design, the plan, the tests and
+the reviews cite.
+
+## What the owner asked for (8 December 2026)
+
+> An app version of interesting places. This should use the same technology stack as [the owner's other
+> app]. I want you to build it properly, i.e. with a test suite. And lots of phases of adversarial review.
+> The idea is that I should be able to install it and see stuff, filter stuff like I can on the web, and
+> then sign in via magic email link and report the status of things, whether they're visited or there's
+> something wrong with them, whether the location's wrong, I couldn't find it, or it's wrong, here it is,
+> what condition it's in, whether it needs maintenance. Think of geocaching as a model for this. Also, the
+> ability tucked away to suggest new data sources. The thing should work offline but with a GPS, which
+> means that it should download a cached copy of the DB, but not the images.
+
+> Phone needs to track location and buzz when near something. Rich notifs [like the owner's other app].
+
+> Don't just plan, build the whole app. No human intervention.
+
+## Requirements
+
+| Id | Requirement | How we know it is met |
+|---|---|---|
+| REQ-01 Stack | Nuxt 4 single-page app wrapped by Capacitor 8, Android first; Pinia; shared framework-free TypeScript in `core/`; a Go HTTP server with SQLite in `server/`; Vitest, vue-tsc and Playwright; a CircleCI configuration. | The repository builds with those tools and no others do the same job. |
+| REQ-02 Installable | A debug APK is produced by one command and installs on an Android phone with nothing else set up. | The APK installs and starts on an emulator in the test run; the command and the file's path are in the handover. |
+| REQ-03 See places | On first start, with or without a connection, the map shows places as pins and clusters, a list shows what is in view or nearest, and a place card shows the name, layer, where it is, what it is, the facts the web card shows, where the facts came from, "last seen", directions and more-info links. Photos load only when online, each credited with author, licence and source. | Browser tests on the fixture database; emulator test on the full database. |
+| REQ-04 Filter like the web | Layers in folded groups with all on, all off and "find a layer"; highlights only; hide visited; want to visit only; access; text search; "places near" a searched place or my position with a distance slider and a nearest-first list. Choices are remembered. Every row of `research/web-parity.md` marked "match" or "adapt" is met. | Unit tests of the filter logic against the web's rules; browser tests per filter. |
+| REQ-05 Offline database | The app carries a copy of the whole place database (no images) and works from it with no connection. When online it checks for a newer copy, downloads it, verifies it and swaps it in without losing the person's own data. | Tests with the network switched off; update tests including a corrupt or interrupted download. |
+| REQ-06 GPS offline | With no connection the app shows the person's position, the distance and direction to places, and a nearest-first list; a place can be navigated to by distance and bearing alone. | Browser tests with an injected position and the network off; emulator test with injected positions. |
+| REQ-07 Sign in by email link | A person signs in by typing their email address and opening the link sent to it; no password. Signing out, expiry, a second request, a link opened on another device and rate limits behave sensibly. | Server tests for every edge case in the design; browser test of the whole flow with captured mail. |
+| REQ-08 Reports | Signed in, a person can report on a place, in the manner of geocaching logs: visited it (found it); could not find it; the location is wrong; the location is wrong and it is actually here (a corrected position); something else about it is wrong; what condition it is in; that it needs maintenance; that it has gone. A note can be added. Reports made offline are kept and sent once when a connection returns. A person can see and withdraw their own reports. | Unit tests of the outbox; server tests; browser tests online and offline; no duplicate after a retry. |
+| REQ-09 Visited and wishlist | Marking a place visited or wanted works at once, signed in or not, offline or not, and is kept on the phone. Signed in, they are also kept with the account. | Unit and browser tests. |
+| REQ-10 Review | The owner can see what has been reported, accept or reject it, and export accepted corrections in the form `scripts/layers/apply-corrections.mjs` already reads, so the map is corrected for everyone by the existing build. Free text and moved pins are not shown to other people until accepted. | Server tests; an export round-trip test through `apply-corrections.mjs`. |
+| REQ-11 Suggest a data source | Tucked away (not on a main screen), a person can suggest a new source of places: what it is, where it is, what it covers and its licence if known. | Browser test; server test. |
+| REQ-12 Nearby alerts | The phone can follow its position while the app is not on screen and buzz when the person comes near a place they would care about, with a rich notification: the place's name, layer and distance, a picture when one can be fetched (with its credit), and actions that work from the notification. A place buzzes once, not every time. The person chooses whether alerts are on, for which places and how near. | JVM unit tests of the choosing and cool-down logic; emulator test with injected positions that reads the notification back. |
+| REQ-13 Usage rights | Only the licensed sources already in the map are used. Every source is credited in the app, every photo with its author and licence, and each record's source id and fetch date stay available. Map tiles are used within their provider's terms. Nothing from sources the README lists as not allowed. | A review pass against the README's usage table; a test that every layer's attribution is shown. |
+| REQ-14 Privacy | Position is used on the phone and is never sent anywhere, except a position the person attaches to a report. The server stores the least it can. A person can delete their account and get a copy of their data. A privacy notice says all this in plain words. | Server tests; review pass. |
+| REQ-15 Tests | Automated tests at every level: shared logic, app logic and components, server, native plugin logic, browser end to end against the real server, and a start-up test on an Android emulator. One command runs them all. | `make verify` passes from a clean checkout. |
+| REQ-16 Review | Several rounds of adversarial review by independent reviewers, each finding checked before it is acted on, each fix with a test that failed before it. | The review log in `docs/app/reviews/`. |
+| REQ-17 Unattended | Decisions are taken and written down rather than asked; anything only the owner can supply (a public server address, mail sending, store accounts, signing keys) is listed in the handover with the default taken. | `docs/app/handover.md`. |
+
+## Readings taken where the request was open
+
+These are decisions, written here so they can be corrected in one place.
+
+1. **Name and id.** The app is called Interesting Rocks, like the site. Its application id is
+   `io.github.edwh.interestingrocks` (from the site's own address); the name and id live in one place and
+   can change before any store release.
+2. **Where it lives.** In this repository on branch `places-app`: `core/`, `mobile/`, `server/`,
+   `docs/app/`. The website's files are untouched, and nothing is pushed or published by the build.
+3. **No public server yet.** The server is built, tested and packaged for a small Linux machine, but
+   putting it on the internet needs an address, a certificate and a way to send mail, which are the
+   owner's to choose. Until then the app does everything that needs no server; sign-in, sending reports
+   and suggestions are proved against a server run by the tests, and reports queue on the phone.
+4. **Database updates are static files.** The place database is built by a script beside the existing
+   layer build and published with the website; the app ships with a copy inside it and looks for a newer
+   one when online.
+5. **Android first.** Background location and notifications are native Android code. An iPhone build
+   cannot be made on this machine, so iOS is left as a later step and the shared code keeps it possible.
+6. **Reports are reviewed before they change the map.** Counts and dates ("found on…", "two people could
+   not find it") may be shown to everyone; notes and moved pins wait for the owner.
+7. **No photo uploads** in the first version: only the credited photos already in the data are shown.
