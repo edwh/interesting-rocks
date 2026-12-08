@@ -15,3 +15,4 @@ Makefile text eol=lf
 *.sqlite binary
 *.gz binary
 *.pmtiles binary
+/VERSION text eol=lf
