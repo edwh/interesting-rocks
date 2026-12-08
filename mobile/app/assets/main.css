@@ -1,0 +1,20 @@
+/* System-bar insets come from the platform through env(); the layout reads them only through these variables. */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --ink: #1d2320;
+  --paper: #f6f3ec;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --ink: #ece8de; --paper: #161a18; }
+}
+html, body { margin: 0; background: var(--paper); color: var(--ink); font-family: system-ui, sans-serif; }
+.shell {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+}
+.shell-main { padding: 1rem; }
