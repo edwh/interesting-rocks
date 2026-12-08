@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
-const version = readFileSync(new URL('../../VERSION', import.meta.url), 'utf8').trim()
+const version = readFileSync(join(__dirname, '..', '..', 'VERSION'), 'utf8').trim()
 
 test('the page loads with the name, version and a distance', async ({ page }) => {
   await page.goto('/')

@@ -4,12 +4,11 @@
 // E2E_WEB_PORT and E2E_SERVER_PORT override both (CI sets them).
 import { createHash } from 'node:crypto'
 import { realpathSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 
 export const MAIN_CHECKOUT = '/home/edward/goldsworthy-map'
 
-export function pickPorts(root, env = process.env) {
+export function pickPorts(root: string, env: NodeJS.ProcessEnv = process.env): { web: number; server: number } {
   if (env.E2E_WEB_PORT && env.E2E_SERVER_PORT) {
     return { web: Number(env.E2E_WEB_PORT), server: Number(env.E2E_SERVER_PORT) }
   }
@@ -19,6 +18,7 @@ export function pickPorts(root, env = process.env) {
   return { web: 7420 + 2 * n, server: 7421 + 2 * n }
 }
 
-export function repoRoot() {
-  return realpathSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..'))
+// Playwright loads this file as CommonJS, so __dirname is available.
+export function repoRoot(): string {
+  return realpathSync(join(__dirname, '..', '..'))
 }

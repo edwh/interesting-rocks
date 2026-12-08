@@ -1,7 +1,7 @@
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { defineConfig } from '@playwright/test'
-import { pickPorts, repoRoot } from './e2e/ports.mjs'
+import { pickPorts, repoRoot } from './e2e/ports'
 
 const root = repoRoot()
 const { web, server } = pickPorts(root)
