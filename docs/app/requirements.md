@@ -55,10 +55,17 @@ These are decisions, written here so they can be corrected in one place.
    owner's to choose. Until then the app does everything that needs no server; sign-in, sending reports
    and suggestions are proved against a server run by the tests, and reports queue on the phone.
 4. **Database updates are static files.** The place database is built by a script beside the existing
-   layer build and published with the website; the app ships with a copy inside it and looks for a newer
-   one when online.
+   layer build. The app ships with a copy inside it and, when online, looks for a newer one at an address
+   that can be the server or any static host.
 5. **Android first.** Background location and notifications are native Android code. An iPhone build
    cannot be made on this machine, so iOS is left as a later step and the shared code keeps it possible.
 6. **Reports are reviewed before they change the map.** Counts and dates ("found on…", "two people could
    not find it") may be shown to everyone; notes and moved pins wait for the owner.
 7. **No photo uploads** in the first version: only the credited photos already in the data are shown.
+8. **Alerts run while they are switched on.** "Track location and buzz when near something" is a mode
+   the person starts and can leave on for days: a visible, stoppable background service, which needs no
+   permanent background-location permission. After the phone restarts it asks to be resumed with one
+   tap. A mode that is on from the moment the phone boots, with no tap, needs that permission and a
+   different mechanism, and is left for later.
+9. **No server push.** Alerts are made on the phone, so no push service or third-party account is
+   needed.
