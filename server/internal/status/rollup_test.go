@@ -197,6 +197,32 @@ func TestRollup(t *testing.T) {
 		}
 	})
 
+	t.Run("SV-ROLL-15 TestRollup_MinAccountAgeIs48Hours: the production minimum account age is 48 hours and Recompute and the maturity sweep use it unless a test changes it (I-08 revised, SA-02) [REQ-08]", func(t *testing.T) {
+		if MinAccountAge != 48*time.Hour {
+			t.Fatalf("MinAccountAge is %v, decisions.md I-08 says 48h", MinAccountAge)
+		}
+		if minAccountAge != MinAccountAge {
+			t.Fatalf("Recompute uses %v, not MinAccountAge %v", minAccountAge, MinAccountAge)
+		}
+		now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+		logs := func(age time.Duration) []Log {
+			var ls []Log
+			for i := int64(1); i <= 2; i++ {
+				ls = append(ls, Log{Seq: i, UserID: i, Created: now.Unix(), Status: "active", Band: "at",
+					Outcome: "not_found", Day: "2026-12-08", Gone: true, AccountCreated: now.Add(-age)})
+			}
+			return ls
+		}
+		for _, age := range []time.Duration{time.Second, time.Hour, 47 * time.Hour, 48*time.Hour - time.Second} {
+			if body, ok := Compute(logs(age), now, minAccountAge); ok {
+				t.Errorf("two accounts %v old counted: %+v", age, body)
+			}
+		}
+		if body, ok := Compute(logs(48*time.Hour), now, minAccountAge); !ok || !body.MayBeGone {
+			t.Errorf("two accounts 48h old did not count: %v %+v", ok, body)
+		}
+	})
+
 	t.Run("SV-ROLL-14 TestRollup_ConstantsInOneFile: the roll-up numbers appear only in constants.go [REQ-08]", func(t *testing.T) {
 		files, _ := filepath.Glob("*.go")
 		lit := regexp.MustCompile(`\b(24|365|48|400)\b|"at"|"near"|"very_poor"`)

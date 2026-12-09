@@ -145,7 +145,9 @@ func TestStatusAPI(t *testing.T) {
 		}
 	})
 
-	t.Run("SV-STAT-12 I-08 TestStatus_NewAccountsDoNotCountForMinAge: two accounts made that minute cannot mark a place may-be-gone, and a reviewer's own new account counts at once [REQ-08][REQ-10]", func(t *testing.T) {
+	t.Run("SV-STAT-12 I-08 TestStatus_NewAccountsDoNotCountForMinAge: two accounts made that minute cannot mark a place may-be-gone within 48 hours (the production default, no test override), and a reviewer's own new account counts at once [REQ-08][REQ-10]", func(t *testing.T) {
+		// No anyAge or SetMinAccountAgeForTest here: this test reads the production MinAccountAge, so a default
+		// shortened to a second or to 47 hours fails it (review 2, TQ-04).
 		h, rv := reviewHarness(t)
 		reader := h.NewDevice()
 		for _, alias := range []string{"one.person+alias0@example.org", "one.person+alias1@example.org"} {
@@ -159,7 +161,23 @@ func TestStatusAPI(t *testing.T) {
 		if st := rkStatus(t, h, reader, "plaques-1201"); st == nil || rkJSON(st["found"]) != `{"last":"2026-12-08","n":1}` {
 			t.Fatalf("the reviewer's own report did not count at once: %s", rkJSON(st))
 		}
-		h.Clock.Advance(49 * time.Hour)
+		// The sweeps run as they would in production, and the accounts still do not count at one hour or at 47.
+		for _, step := range []struct {
+			by  time.Duration
+			age string
+		}{{time.Hour, "1 hour"}, {46 * time.Hour, "47 hours"}} {
+			h.Clock.Advance(step.by)
+			if err := h.Server.Hourly(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if err := h.Server.Prune(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if st := rkStatus(t, h, reader, "plaques-777"); st != nil {
+				t.Fatalf("two accounts %s old changed the public status: %s", step.age, rkJSON(st))
+			}
+		}
+		h.Clock.Advance(2 * time.Hour) // 49 hours
 		if err := h.Server.Hourly(t.Context()); err != nil {
 			t.Fatal(err)
 		}

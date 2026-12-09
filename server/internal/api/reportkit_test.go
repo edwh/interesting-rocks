@@ -11,7 +11,8 @@ import (
 )
 
 // anyAge lets a test's brand-new accounts count in the status at once: the test is about the roll-up, not the
-// 48-hour MinAccountAge (decisions.md I-08 revised), which SV-STAT-07, SV-STAT-12 and SV-ROLL-01 cover.
+// 48-hour MinAccountAge (decisions.md I-08 revised). SV-ROLL-15 pins the production value and SV-STAT-12 reads it
+// with no override at 1, 47 and 49 hours; SV-STAT-07 and SV-ROLL-01 set their own.
 func anyAge(t *testing.T) { t.Cleanup(status.SetMinAccountAgeForTest(0)) }
 
 // rep is a report under construction for the report, status, review and export tests.
