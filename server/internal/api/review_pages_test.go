@@ -240,6 +240,28 @@ func TestReviewPages(t *testing.T) {
 		}
 	})
 
+	t.Run("SV-RWEB-08 the log of a whole review session holds no link, cookie, CSRF value, address or note [REQ-10] [REQ-14]", func(t *testing.T) {
+		h, _ := reviewHarness(t)
+		a := rkAccount(h, "alice.secret@example.org")
+		r := rkRep("plaques-1201", "plaques").with("note", "NOTESECRET")
+		rkPost(t, h, a, r, 201)
+		link := reviewLink(t, h, owner)
+		res := h.Do("POST", "/review/session", "", nil, testutil.Form("t="+link))
+		c := strings.TrimPrefix(strings.SplitN(res.Header.Get("Set-Cookie"), ";", 2)[0], "ir_review=")
+		_, csrf := pageCSRF(t, h, c)
+		h.Do("POST", "/review/decide", "", nil, cookie(c), testutil.Form("reportId="+r.id()+"&part=note&decision=publish&csrf="+csrf))
+		h.Do("POST", "/review/signout", "", nil, cookie(c), testutil.Form("csrf="+csrf))
+		logs := h.Logs.String()
+		for _, secret := range []string{link, c, csrf, owner, "alice.secret", "NOTESECRET", a.Token} {
+			if strings.Contains(logs, secret) {
+				t.Errorf("the log holds %q", secret)
+			}
+		}
+		if !strings.Contains(logs, `"path":"/review/decide"`) {
+			t.Fatal("the session was not logged at all")
+		}
+	})
+
 	t.Run("SV-RWEB-07 an empty queue says so, the kind filter and the next page link work [REQ-10]", func(t *testing.T) {
 		h, _ := reviewHarness(t, testutil.Unlimited())
 		c := reviewSession(t, h, owner)

@@ -348,6 +348,26 @@ func TestReviewAPI(t *testing.T) {
 		}
 	})
 
+	t.Run("SV-REV-11 an accepted part of another person corroborates; the same person never corroborates themselves [REQ-10]", func(t *testing.T) {
+		h, rv := reviewHarness(t, testutil.Unlimited())
+		a := rkAccount(h, "alice@example.org")
+		b := rkAccount(h, "bob@example.org")
+		ra := rkRep("x-1", "rocks").with("access", "limited")
+		rkPost(t, h, a, ra, 201)
+		decide(t, h, rv, dec(ra.id(), "access", "accept"))
+		rkPost(t, h, a, rkRep("x-1", "rocks").with("access", "limited"), 201)
+		rkPost(t, h, b, rkRep("x-1", "rocks").with("access", "limited"), 201)
+		rkPost(t, h, b, rkRep("x-2", "rocks").with("access", "limited"), 201)
+		var got []string
+		for _, it := range queueOf(t, h, rv, "")["items"].([]any) {
+			m := it.(map[string]any)
+			got = append(got, m["placeId"].(string)+":"+rkJSON(m["corroboratedBy"]))
+		}
+		if strings.Join(got, ",") != "x-1:1,x-1:1,x-2:0" {
+			t.Fatalf("corroboration %v", got)
+		}
+	})
+
 	t.Run("SV-REV-10 TestReports_WithdrawLeavesAcceptedCorrection: an accepted part stays accepted and its correction stays after withdrawal [REQ-10] [REQ-14]", func(t *testing.T) {
 		h, rv := reviewHarness(t)
 		a := rkAccount(h, "alice@example.org")

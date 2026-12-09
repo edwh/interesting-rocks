@@ -95,11 +95,13 @@ type Queue struct {
 	Waiting int     `json:"waiting"`
 }
 
-// candidatesSQL reads every part that is pending (from an active report) or accepted, of an account that is not
-// muted and not a sandbox: the queue is built from the pending ones, corroboration from all.
+// candidatesSQL reads every part that is pending (from an active report), and the accepted parts of the places that
+// have a pending one, of accounts that are neither muted nor sandbox: the queue is built from the pending ones,
+// corroboration from all.
 const candidatesSQL = `SELECT p.report_seq, p.part, p.review, p.created_at, r.id, r.user_id, r.place_id, r.layer, r.day, r.body, r.status
 	FROM report_parts p JOIN reports r ON r.seq = p.report_seq JOIN users u ON u.id = r.user_id
-	WHERE u.muted_at IS NULL AND u.sandbox = 0 AND ((p.review = 'pending' AND r.status = 'active') OR p.review = 'accepted')`
+	WHERE u.muted_at IS NULL AND u.sandbox = 0 AND ((p.review = 'pending' AND r.status = 'active') OR (p.review = 'accepted' AND r.place_id IN
+	  (SELECT r2.place_id FROM report_parts p2 JOIN reports r2 ON r2.seq = p2.report_seq WHERE p2.review = 'pending' AND r2.status = 'active')))`
 
 type agreeKey struct {
 	kind  string
