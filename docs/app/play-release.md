@@ -46,3 +46,17 @@ release is built unsigned and Gradle says so.
 - Version 0.2.0, version code 20000, the first build for open testing, built on 9 December 2026 from commit 884ac9f
   with the live server's address and data address and the owner's values in the privacy notice; every check of the
   script passed and it was walked signed out on the emulator. The signed-in path was left for a later check.
+- 0.2.0 in the Console, 9 December 2026: bundle SHA-256 `4a75ad0e17cf8c31675017ff45fd9e6d67179dfadefa5d97307d633edb45b6fc`
+  checked before upload. Internal testing: release "0.2.0 (20000)" rolled out at 13:51 (internal testing is not
+  reviewed). Open testing: the same bundle added from the library (not uploaded twice), countries United Kingdom and
+  Ireland only, anyone may join, feedback to hello@interesting-rocks.org. The signed-in check on the emulator passed, and
+  the open-testing release went to Google for review at 14:05 UTC with the app's set-up forms and listing (14 changes).
+  Managed publishing is off, so it goes live by itself once approved. The Console warned, for both releases, that there
+  is no deobfuscation file and no native debug symbols (crash reports are harder to read; nothing blocks).
+
+## Later releases
+
+Raise `VERSION`, build and check as above, then upload the bundle **once**, to Internal testing (Create new release,
+name "x.y.z (code)", release notes, Save as draft, Next, Save and publish). For open testing use Create new release, then
+**Add from library** to pick the same version code, the same name and notes, Save, then read the list in Publishing
+overview and send it for review. Play refuses a second upload of the same version code.

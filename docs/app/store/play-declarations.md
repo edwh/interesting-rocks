@@ -2,7 +2,8 @@
 
 Written 9 December 2026 for the build after 0.1.0 (the one with sign-in, reports, the advertisement slot and the new
 icon). Every answer below is a statement of fact made in the owner's company's name. Each has its reason, and each
-reason names the file or the merged Android manifest that was checked. Nothing here has been sent to Google for review.
+reason names the file or the merged Android manifest that was checked. **Sent to Google for review on 9 December 2026 at
+14:05 UTC**, with the open-testing release of 0.2.0 (see section 17 for what was added on the day it was sent).
 
 Reading the "Basis" lines: the owner approved on 9 December 2026 "the same declarations as we made for" his other app,
 published from the same developer account. Each answer is marked either **as the owner's other app** (the facts behind the
@@ -463,3 +464,32 @@ Where a fact could not be fixed from the code or a rule is a judgement, the more
 - Advertising ID: https://support.google.com/googleplay/android-developer/answer/6048248
 - Financial features: https://support.google.com/googleplay/android-developer/answer/13849271
 - News apps: https://support.google.com/googleplay/android-developer/answer/9949730
+
+## 17. Completed and sent, 9 December 2026
+
+What the release step added after the sections above, and what it found:
+
+- **Foreground service (section 10).** "Other" under Background location updates, video link
+  `https://interesting-rocks.org/media/alerts-demo.mp4` (answered 200, `video/mp4`, before it was entered). The form asked
+  only for the link, accepted a link that is not on a video site, and saved. The description words in section 10 were
+  not asked for.
+- **Store listing (section 12).** Phone screenshots `store/play/screenshots/phone-01.png` to `phone-06.png`, in that order.
+  A "Save as draft" does not count as setting up the listing; the listing's own Review step has to be saved. That step asks
+  for an **AI asset declaration**. The owner's logo (`scripts/app/brand/logo-source.jpg`, from which the icon and the
+  feature graphic are made) carries a Google C2PA record whose digital source type is "trainedAlgorithmicMedia" (Google
+  generative AI) and a SynthID watermark. So the answer was "Label assets as created or edited using AI", with the **app
+  icon and the feature graphic** labelled. The screenshots, which show the app, were not labelled.
+- **Contact details (section 12).** `hello@interesting-rocks.org` and `https://interesting-rocks.org`, no phone. They were
+  published at once, because the dialog's only button is "Save and publish".
+- **Open testing.** Countries United Kingdom and Ireland only. The track's countries are now managed apart from production;
+  production itself was not touched. Testers: anyone (Unlimited), with feedback to `hello@interesting-rocks.org`. The new
+  track showed "This track is paused" and was resumed, a change that went with the rest.
+- **Managed publishing is off**, so changes go live by themselves once approved.
+- **Sent:** 14 changes: the open-testing release and its countries, track and testers settings, the store listing, the
+  content rating, target audience, privacy policy, ads, data safety, health, trader status and the app category. With them
+  went the declarations Google lists as "What you've told us": sign-in details, advertising ID, government, financial,
+  foreground services and location permissions. The Console says: "Reviews are typically completed within seven days but
+  may take longer."
+- **For the owner (adds to section 14).** 19: the icon and the feature graphic are labelled as made with AI (above). If the
+  logo was drawn by a person and only touched up, the label can be changed in the listing's Review step. Section 14's
+  items 1 to 17 still stand; item 18 (screenshots) is done.
