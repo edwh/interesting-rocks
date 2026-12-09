@@ -208,8 +208,12 @@ for (const x of recs) {
 writeFixtureRepo(out, { layers, records })
 // roles: the id the build makes up for the record with none (data.md 1.5) is written the same way here
 for (const x of recs) {
-  if (x.r.id || !roles.noId || roles.noId.name !== x.r.name) continue
-  roles.noId.id = `h-${x.key}-${sha1(`${x.key}|${x.r.name.trim()}|${String(x.r.ll[0])},${String(x.r.ll[1])}`).slice(0, 8)}`
+  if (x.r.id) continue
+  for (const role of Object.values(roles)) {
+    if (role.id === null && role.layer === x.key && role.name === x.r.name) {
+      role.id = `h-${x.key}-${sha1(`${x.key}|${x.r.name.trim()}|${String(x.r.ll[0])},${String(x.r.ll[1])}`).slice(0, 8)}`
+    }
+  }
 }
 fs.writeFileSync(path.join(out, 'roles.json'), canonicalJson(roles))
 fs.writeFileSync(
