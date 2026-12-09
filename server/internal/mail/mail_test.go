@@ -135,18 +135,19 @@ func TestMessage(t *testing.T) {
 		}
 	})
 
-	t.Run("SV-MAIL-03 the HTML part has no remote resources, no scripts and no images, and its only link is the real one [REQ-07]", func(t *testing.T) {
+	t.Run("SV-MAIL-03 the HTML part has no remote resources, no scripts and no images, and its only links are the real one and the privacy notice [REQ-07]", func(t *testing.T) {
 		p := parseBuilt(t, sample())
 		low := strings.ToLower(p.html)
-		for _, banned := range []string{"<img", "<script", "<link", "<iframe", "src=", "url(", "<style", "@import"} {
+		for _, banned := range []string{"<img", "<script", "<link", "<iframe", "src=", "url(", "@import"} {
 			if strings.Contains(low, banned) {
 				t.Errorf("HTML contains %q", banned)
 			}
 		}
-		if n := strings.Count(low, "href="); n != 1 {
-			t.Errorf("%d links in the HTML, want exactly the sign-in link", n)
+		// the button, the link as text and the privacy notice (the full proof for every mail is SV-MAIL-34)
+		if n := strings.Count(low, "href="); n != 3 {
+			t.Errorf("%d links in the HTML, want the sign-in link twice and the privacy notice", n)
 		}
-		if !strings.Contains(p.html, `href="`+link+`"`) || !strings.Contains(p.html, ">"+link+"</a>") {
+		if strings.Count(p.html, `href="`+link+`"`) != 2 || !strings.Contains(p.html, ">"+link+"</a>") {
 			t.Errorf("the link text must be the real link:\n%s", p.html)
 		}
 	})

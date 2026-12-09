@@ -1,0 +1,81 @@
+<mjml lang="en-GB">
+  <!--
+    The one layout of every mail the server sends (sign-in, review sign-in, account deletion). MJML is a build-time
+    tool: `npm run build` in this folder writes layout.html, which the server embeds. The {{...}} parts are Go
+    html/template actions, filled in when a mail is made, so every value is escaped. Colours are the app's tokens
+    (mobile/app/assets/tokens.json): light by default, the dark theme under prefers-color-scheme. No picture, no
+    web font, no remote address of any kind: the mark is drawn with colour, and the only addresses are links.
+  -->
+  <mj-head>
+    <mj-title>{{.Subject}}</mj-title>
+    <mj-preview>{{.Preview}}</mj-preview>
+    <mj-attributes>
+      <mj-all font-family="Arial, Helvetica, sans-serif" />
+      <mj-text color="#1d2320" font-size="16px" line-height="1.5" padding="0 0 16px 0" />
+      <mj-class name="small" color="#5d665f" font-size="14px" line-height="1.5" />
+    </mj-attributes>
+    <mj-raw>
+      <meta name="color-scheme" content="light dark">
+      <meta name="supported-color-schemes" content="light dark">
+    </mj-raw>
+    <mj-style>
+      a { color: #a5442b; }
+      .ir-wrap-link { overflow-wrap: anywhere; word-break: break-all; }
+      @media (prefers-color-scheme: dark) {
+        body, .ir-page, .ir-page > table, .ir-page td { background-color: #151917 !important; }
+        .ir-card, .ir-card > table, .ir-card td { background-color: #1c211e !important; }
+        .ir-card > table > tbody > tr > td { border-color: #2e3631 !important; border-top-color: #e07a5c !important; }
+        .ir-ink div, .ir-ink h1, .ir-name { color: #e3e7e1 !important; }
+        .ir-small div { color: #9aa49c !important; }
+        .ir-small a.ir-muted { color: #9aa49c !important; }
+        .ir-code { background-color: #151917 !important; border-color: #2e3631 !important; color: #e3e7e1 !important; }
+        .ir-rule p { border-top-color: #2e3631 !important; }
+        .ir-page td.ir-mark { background-color: #e07a5c !important; }
+        a { color: #e07a5c !important; }
+        .ir-button td { background-color: #e07a5c !important; }
+        .ir-button a { background-color: #e07a5c !important; color: #151917 !important; }
+      }
+    </mj-style>
+  </mj-head>
+  <mj-body background-color="#eceeea" css-class="ir-page" width="600px">
+    <mj-section padding="28px 16px 16px 16px">
+      <mj-column>
+        <mj-text align="center" padding="0" css-class="ir-ink">
+          <table role="presentation" aria-hidden="true" align="center" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;margin:0 auto 2px auto"><tr><td class="ir-mark" width="14" height="8" bgcolor="#a5442b" style="width:14px;height:8px;line-height:8px;font-size:1px;background-color:#a5442b;border-radius:5px">&nbsp;</td></tr></table>
+          <table role="presentation" aria-hidden="true" align="center" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;margin:0 auto 2px auto"><tr><td class="ir-mark" width="24" height="9" bgcolor="#a5442b" style="width:24px;height:9px;line-height:9px;font-size:1px;background-color:#a5442b;border-radius:5px">&nbsp;</td></tr></table>
+          <table role="presentation" aria-hidden="true" align="center" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;margin:0 auto 2px auto"><tr><td class="ir-mark" width="36" height="10" bgcolor="#a5442b" style="width:36px;height:10px;line-height:10px;font-size:1px;background-color:#a5442b;border-radius:6px">&nbsp;</td></tr></table>
+          <div aria-hidden="true" style="height:6px;line-height:6px;font-size:1px">&nbsp;</div>
+          <span class="ir-name" style="color:#1d2320;font-family:Georgia,'Times New Roman',serif;font-size:20px;font-weight:bold;letter-spacing:0.02em">{{.Name}}</span>
+        </mj-text>
+      </mj-column>
+    </mj-section>
+
+    <mj-section background-color="#f7f8f5" border="1px solid #d3d8d0" border-top="4px solid #a5442b" border-radius="10px" padding="28px 24px 8px 24px" css-class="ir-card">
+      <mj-column>
+        <mj-text align="center" padding="0 0 12px 0" css-class="ir-ink">
+          <h1 class="ir-ink" style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:26px;line-height:1.25;font-weight:bold;color:#1d2320">{{.Heading}}</h1>
+        </mj-text>
+        <mj-text align="center" css-class="ir-ink">{{.Intro}}</mj-text>
+        <mj-raw>{{if .Code}}</mj-raw>
+        <mj-text align="center" css-class="ir-ink" padding="0 0 20px 0">
+          <div class="ir-code" style="margin:0 auto;max-width:300px;padding:14px 8px 14px 8px;border:1px solid #d3d8d0;border-radius:8px;background-color:#eceeea;color:#1d2320;font-family:'Courier New',Courier,monospace;font-size:34px;line-height:1.2;font-weight:bold;letter-spacing:0.3em;text-indent:0.3em;text-align:center">{{.Code}}</div>
+        </mj-text>
+        <mj-raw>{{end}}</mj-raw>
+        <mj-raw>{{if .LinkIntro}}</mj-raw>
+        <mj-text align="center" css-class="ir-ink">{{.LinkIntro}}</mj-text>
+        <mj-raw>{{end}}</mj-raw>
+        <mj-button href="{{.Link}}" css-class="ir-button" background-color="#a5442b" color="#ffffff" font-size="18px" font-weight="bold" border-radius="8px" inner-padding="14px 28px" padding="4px 0 20px 0">{{.Button}}</mj-button>
+        <mj-text align="center" mj-class="small" css-class="ir-small" padding="0 0 20px 0">{{.Lasts}}</mj-text>
+        <mj-divider border-color="#d3d8d0" border-width="1px" css-class="ir-rule" padding="0 0 16px 0" />
+        <mj-text mj-class="small" css-class="ir-small" font-size="13px" padding="0 0 12px 0">{{.Fallback}}<br><a class="ir-wrap-link" href="{{.Link}}" style="color:#a5442b;overflow-wrap:anywhere;word-break:break-all">{{.Link}}</a></mj-text>
+        <mj-text mj-class="small" css-class="ir-small" font-size="13px" padding="0 0 20px 0">{{.Unasked}}</mj-text>
+      </mj-column>
+    </mj-section>
+
+        <mj-section padding="20px 16px 28px 16px">
+      <mj-column>
+        <mj-text align="center" mj-class="small" css-class="ir-small" font-size="13px" padding="0">{{if .FooterRun}}{{.FooterRun}}{{end}}{{if and .FooterRun .PrivacyURL}}<br>{{end}}{{if .PrivacyURL}}<a class="ir-muted" href="{{.PrivacyURL}}" style="color:#5d665f;text-decoration:underline">{{.PrivacyText}}</a>{{end}}</mj-text>
+      </mj-column>
+    </mj-section>
+  </mj-body>
+</mjml>

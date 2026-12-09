@@ -6,45 +6,131 @@ import (
 	"encoding/hex"
 	"fmt"
 	"html"
+	htmltemplate "html/template"
 	"mime"
 	"mime/quotedprintable"
 	stdmail "net/mail"
+	"net/url"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"time"
+
+	_ "embed"
 
 	"interestingrocks/internal/webtext"
 )
 
-// SignIn is the sign-in mail: the words are the catalogue's mail.signin.* with the link filled in.
-func SignIn(to, link string) Message {
-	text := webtext.Format("mail.signin.body", "link", link)
-	return Message{
-		To:      strings.ToLower(strings.TrimSpace(to)),
-		Subject: webtext.Get("mail.signin.subject"),
-		Text:    text,
-		HTML:    RenderHTML(text),
-		Kind:    KindSignIn,
-	}
+// layoutHTML is the one layout of every mail, compiled from templates/layout.mjml (MJML is a build-time tool; see
+// templates/build.mjs and decision I-24). Go's html/template fills in the values, so each one is escaped for the
+// place it lands in.
+//
+//go:embed templates/layout.html
+var layoutHTML string
+
+var layoutTmpl = htmltemplate.Must(htmltemplate.New("layout").Parse(layoutHTML))
+
+// operator is the name in every mail's footer, from OWNER_NAME; set it once at start-up with SetOperator. While it
+// is empty the footer has no "run by" sentence.
+var operator atomic.Pointer[string]
+
+// SetOperator sets the operator's name shown in the footer of every mail.
+func SetOperator(name string) {
+	name = strings.TrimSpace(name)
+	operator.Store(&name)
 }
 
-// Deletion is the account-deletion mail: the link to the confirmation page and the six-digit code for the app.
-func Deletion(to, link, code string) Message {
-	text := webtext.Format("mail.delete.body", "link", link, "code", code)
-	return Message{
-		To:      strings.ToLower(strings.TrimSpace(to)),
-		Subject: webtext.Get("mail.delete.subject"),
-		Text:    text,
-		HTML:    RenderHTML(text),
-		Kind:    KindDeletion,
+// mailView is what one mail says: the catalogue's words and the values, ready for the layout and the plain part.
+type mailView struct {
+	Subject, Name, Preview, Heading, Intro, Code, LinkIntro, Button, Link, Fallback, Lasts, Unasked string
+	FooterRun, PrivacyURL, PrivacyText                                                              string
+}
+
+// privacyURL is the privacy notice on the same server as link (the web route /privacy), or "" when link is not an
+// http or https address.
+func privacyURL(link string) string {
+	u, err := url.Parse(link)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return ""
 	}
+	return u.Scheme + "://" + u.Host + "/privacy"
+}
+
+// compose makes a message from the words mail.<key>.* of the catalogue. code is empty except for the deletion
+// mail, which shows it large and then offers the link as the other way.
+func compose(to, kind, key, link, code, button string) Message {
+	w := func(k string) string { return webtext.Get("mail." + key + "." + k) }
+	v := mailView{
+		Subject: w("subject"), Name: webtext.Get("mail.name"), Preview: w("preview"), Heading: w("heading"),
+		Intro:  webtext.Format("mail."+key+".intro", "button", button),
+		Button: w("button"), Link: link, Code: code,
+		Fallback: webtext.Get("mail.fallback"), Lasts: w("lasts"), Unasked: webtext.Get("mail.unasked"),
+		PrivacyURL: privacyURL(link), PrivacyText: webtext.Get("page.home.privacy"),
+	}
+	if code != "" {
+		v.LinkIntro = w("link_intro")
+		v.Unasked = w("unasked")
+	}
+	if name := operator.Load(); name != nil && *name != "" {
+		v.FooterRun = webtext.Format("mail.footer.run", "operator", *name)
+	}
+	var b strings.Builder
+	if err := layoutTmpl.Execute(&b, v); err != nil {
+		b.Reset() // cannot happen with a tested template; the plain part still goes
+	}
+	return Message{To: strings.ToLower(strings.TrimSpace(to)), Subject: v.Subject, Text: plainText(v), HTML: b.String(), Kind: kind}
+}
+
+// plainText is the plain part: the same sentences as the HTML part, in the same order, the link on a line of its own.
+func plainText(v mailView) string {
+	var paras []string
+	paras = append(paras, v.Name, v.Heading, v.Intro)
+	if v.Code != "" {
+		paras = append(paras, v.Code, v.LinkIntro)
+	}
+	paras = append(paras, v.Link, v.Lasts+"\n"+v.Unasked)
+	var foot []string
+	if v.FooterRun != "" {
+		foot = append(foot, v.FooterRun)
+	}
+	if v.PrivacyURL != "" {
+		foot = append(foot, v.PrivacyText+": "+v.PrivacyURL)
+	}
+	if len(foot) > 0 {
+		paras = append(paras, "--\n"+strings.Join(foot, "\n"))
+	}
+	return strings.Join(paras, "\n\n") + "\n"
+}
+
+// SignIn is the sign-in mail: the words are the catalogue's mail.signin.* with the link filled in.
+func SignIn(to, link string) Message {
+	return compose(to, KindSignIn, "signin", link, "", webtext.Get("page.signin.button"))
+}
+
+// Review is the review sign-in mail, sent to someone who may review reports in the browser.
+func Review(to, link string) Message {
+	return compose(to, KindReview, "review", link, "", webtext.Get("page.review.session_button"))
+}
+
+// Deletion is the account-deletion mail: the six-digit code for the app, and the link to the confirmation page.
+func Deletion(to, link, code string) Message {
+	return compose(to, KindDeletion, "delete", link, code, "")
 }
 
 var urlRE = regexp.MustCompile(`https?://[^\s<>"']+`)
 
-// RenderHTML makes the HTML part from the plain text: one column of inline-styled paragraphs, text escaped, a
-// link shown as itself and made clickable. It has no image, no script, no remote resource and no style sheet.
+// RenderHTML makes an HTML part from plain text: one column of inline-styled paragraphs, text escaped, a link
+// shown as itself and made clickable. It has no image, no script, no remote resource and no style sheet.
+//
+// Callers that still build a Message by hand with the review words (review_pages.go) get the review layout: text
+// that is exactly the catalogue's mail.review.body with some link in it is made into Review(...).HTML. A bridge
+// until they call Review, which also gives the plain part.
 func RenderHTML(text string) string {
+	if before, after, ok := strings.Cut(webtext.Get("mail.review.body"), "{link}"); ok && strings.HasPrefix(text, before) && strings.HasSuffix(text, after) && len(text) > len(before)+len(after) {
+		if link := text[len(before) : len(text)-len(after)]; !strings.ContainsAny(link, " \n\r\t") {
+			return Review("", link).HTML
+		}
+	}
 	text = strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n")
 	var b strings.Builder
 	b.WriteString(`<!DOCTYPE html><html lang="en-GB"><body style="margin:0;padding:16px;background:#ffffff;color:#1b1b1b;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5">`)

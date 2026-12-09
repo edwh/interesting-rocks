@@ -1,0 +1,12 @@
+{
+  "name": "interesting-rocks-mail",
+  "private": true,
+  "description": "Build-time only: compiles the MJML layout of the server's emails to the HTML the Go server embeds. Run `npm install` and `npm run build` in this folder; the compiled layout.html is committed.",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node build.mjs --check"
+  },
+  "devDependencies": {
+    "mjml": "4.18.0"
+  }
+}
