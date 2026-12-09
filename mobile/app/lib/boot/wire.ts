@@ -3,6 +3,7 @@
 import type { Pinia } from 'pinia'
 import { LAYER, ROUTE } from '@rocks/core/nav'
 import type { Services } from '@rocks/core/ports'
+import { useAlertsStore } from '~/stores/alerts'
 import { useAppStore } from '~/stores/app'
 import { useConnectivityStore } from '~/stores/connectivity'
 import { useDataStore } from '~/stores/data'
@@ -96,6 +97,9 @@ export async function wireBoot(o: WireOptions): Promise<Wired> {
     stageB: [
       { name: 'position permission', run: async () => void (await useLocationStore(pinia).refreshPermission()) },
       { name: 'connectivity', run: () => useConnectivityStore(pinia).start() },
+      // Alerts (architecture.md 6.1 step 8): the saved choices, the hand-over to the plugin, the notification outbox
+      // drained once into visited marks, the pending taps opened. Never prompts, never throws.
+      { name: 'alerts', run: () => useAlertsStore(pinia).stageB() },
     ],
   }
 

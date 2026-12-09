@@ -1,0 +1,122 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { reactive, shallowRef } from 'vue'
+import { FakeClock } from '@rocks/core/ports'
+import type { PlacesStore, UserStore } from '@rocks/core/ports'
+import { FakeAlerts } from '~/lib/adapters/alerts/fake'
+import { openFixtureStores } from '~/lib/adapters/storage/testing/fixtureStores'
+import { ALERTS_KEY } from '~/lib/alerts/settings'
+import { fixturePoints } from '~/lib/map/testkit'
+import { makeTestApp } from '~/lib/storeTestkit'
+import type { TestApp } from '~/lib/storeTestkit'
+import { useMarksStore } from './marks'
+
+// The store joins the controller to the other stores. The data store is replaced by a plain object over the real fixture
+// databases, so the test asks real questions without opening the whole data service.
+const dataStub = vi.hoisted(() => ({ current: null as unknown }))
+vi.mock('./data', () => ({ useDataStore: () => dataStub.current }))
+
+import { useAlertsStore } from './alerts'
+
+let t: TestApp
+let alerts: FakeAlerts
+let places: PlacesStore
+let user: UserStore
+const NOON = Date.UTC(2026, 11, 9, 12, 0, 0)
+const active = { format: 1, current: { dataVersion: 'v', contentHash: 'h', dbName: 'places_v', pointsFile: 'points/p.pts' }, previous: null, healthyStarts: 1 }
+
+beforeEach(async () => {
+  const fx = await openFixtureStores('v1')
+  places = fx.places
+  user = fx.user
+  alerts = new FakeAlerts().setAvailable(true)
+  alerts.setPermissions({ notifications: 'granted', location: 'precise' })
+  const points = await fixturePoints()
+  dataStub.current = reactive({
+    places: shallowRef(places),
+    user: shallowRef(user),
+    layers: places.info.layers,
+    open: true,
+    changes: 0,
+    dataVersion: places.info.dataVersion,
+    loadPoints: async () => points,
+  })
+  t = makeTestApp({ alerts, clock: new FakeClock({ nowMs: NOON }), installer: { readActive: async () => active as never } as never })
+  await useMarksStore(t.pinia).attach(user)
+})
+
+describe('the alerts store', () => {
+  it('AU-ALERT-90 stage B reads the saved choices, hands over in order, takes the status and never prompts [REQ-12]', async () => {
+    await t.fakes.prefs.set(ALERTS_KEY, { v: 1, mode: 'exploring', disclosureVersion: 1, settings: { nearness: 'close' } })
+    const s = useAlertsStore(t.pinia)
+    await s.stageB()
+    expect(s.state.loaded).toBe(true)
+    expect(s.mode).toBe('exploring')
+    expect(alerts.calls).not.toContain('requestPermissions')
+    const names = alerts.log.map((l) => l.name).filter((n) => ['configure', 'setDataFiles', 'drainOutbox', 'setMarks', 'takeTaps', 'getStatus'].includes(n))
+    // (the status is read again afterwards, with the capabilities and permissions, which are reads)
+    expect(names.slice(0, 6)).toEqual(['configure', 'setDataFiles', 'drainOutbox', 'setMarks', 'takeTaps', 'getStatus'])
+    expect(alerts.log[0]?.name).toBe('configure')
+    expect(alerts.settings).toMatchObject({ nearness: 'close', units: 'mi' })
+    expect(s.setup.state).toBe('ready')
+    expect(s.menuState).toBe('exploring')
+  })
+
+  it('AU-ALERT-91 a Mark visited from a notification becomes a visited mark with the source notification, once, and the marks store shows it [REQ-12][REQ-09]', async () => {
+    const place = (await places.byNumber(1))!
+    alerts.addOutboxRow({ placeId: place.id, atMs: NOON - 1000, snapshot: { name: place.name, layerKey: 'wells', lat5: place.lat5, lon5: place.lon5 } })
+    const s = useAlertsStore(t.pinia)
+    await s.stageB()
+    expect(useMarksStore(t.pinia).visitedIds.has(place.id)).toBe(true)
+    expect((await user.visitedPage(10, 0))[0]).toMatchObject({ placeId: place.id, source: 'notification' })
+    expect(alerts.outbox).toEqual([])
+    // the plugin was given the visit as a mark
+    expect(alerts.marks.visited).toEqual([place.id])
+    // a later start-up finds nothing to apply
+    const before = (await user.visitedPage(10, 0)).length
+    await s.stageB()
+    expect((await user.visitedPage(10, 0)).length).toBe(before)
+  })
+
+  it('AU-ALERT-92 taps are opened after the screens are attached, on a cold start and a warm one, each once, and acknowledged [REQ-12]', async () => {
+    const opened: string[] = []
+    const s = useAlertsStore(t.pinia)
+    s.attachNavigation({
+      openPlace: async (id) => void opened.push(`place:${id}`),
+      openPlaces: (ids) => void opened.push(`places:${ids.join(',')}`),
+      openWay: (id) => void opened.push(`way:${id}`),
+      openAlerts: () => void opened.push('alerts'),
+    })
+    // cold: waiting when the page starts
+    alerts.addTap({ tapId: 'cold', placeIds: ['p1'] })
+    await s.stageB()
+    expect(opened).toEqual(['place:p1'])
+    // warm: the page is alive, the tap is an event, and it is also still waiting to be taken
+    alerts.addTap({ tapId: 'warm', kind: 'places', placeIds: ['p2', 'p3'] }, true)
+    await vi.waitFor(() => expect(opened).toEqual(['place:p1', 'places:p2,p3']))
+    await s.stageB()
+    expect(opened).toEqual(['place:p1', 'places:p2,p3'])
+    expect(alerts.acked.taps).toEqual(['cold', 'warm'])
+  })
+
+  it('AU-ALERT-93 in a browser nothing native is called; the while-open mode needs the places open and the phone location allowed [REQ-12]', async () => {
+    const browser = new FakeAlerts()
+    browser.setAvailable(false)
+    t = makeTestApp({ alerts: browser, clock: new FakeClock({ nowMs: NOON }) })
+    await useMarksStore(t.pinia).attach(user)
+    const s = useAlertsStore(t.pinia)
+    await s.stageB()
+    // an unavailable port answers nothing: the page still starts, with the mode off
+    expect(s.mode).toBe('off')
+    expect(browser.calls).not.toContain('configure')
+    expect(browser.calls).not.toContain('drainOutbox')
+    expect(s.menuState).toBe('off')
+  })
+
+  it('AU-ALERT-94 a failure in stage B is logged and never thrown; the app still starts [REQ-12]', async () => {
+    alerts.setFailing(true)
+    const s = useAlertsStore(t.pinia)
+    await expect(s.stageB()).resolves.toBeUndefined()
+    expect(s.state.loaded).toBe(true)
+    expect(t.fakes.log.find('could not')).not.toHaveLength(0)
+  })
+})

@@ -8,7 +8,9 @@ import { Boot } from '~/lib/boot/boot'
 import { watchInsets } from '~/lib/boot/insets'
 import { wireBoot } from '~/lib/boot/wire'
 import { LAYER, pressBack } from '~/lib/layers'
+import { ROUTE } from '~/lib/routes'
 import { delays, setApi } from '~/lib/testhooks'
+import { useAlertsStore } from '~/stores/alerts'
 import { useAppStore } from '~/stores/app'
 import { useDataStore } from '~/stores/data'
 import { useLocationStore } from '~/stores/location'
@@ -16,6 +18,7 @@ import { useMarksStore } from '~/stores/marks'
 import { useSettingsStore } from '~/stores/settings'
 import { useUiStore } from '~/stores/ui'
 import type { Services } from '@rocks/core/ports'
+import { t } from '@rocks/core/text'
 
 // Replaced by the build: 'release' removes the debug commands from the bundle altogether.
 declare const __IR_BUILD__: string
@@ -89,6 +92,26 @@ export default defineNuxtPlugin({
       debug,
     })
     wired.deps.openLink = openLink
+
+    // Nearby alerts: what a tap on a notification (or on the in-app card) opens. The layers belong to the page they were
+    // opened on, so the route is the map first (a route change closes every layer).
+    const onMap = async (): Promise<void> => {
+      if (router.currentRoute.value.path !== ROUTE.MAP) await router.replace(ROUTE.MAP)
+    }
+    useAlertsStore(pinia).attachNavigation({
+      openPlace: async (id) => {
+        const at = await wired.linkDeps.findPlace(id)
+        if (at === null) void ui.toast(t('link.unknown'))
+        else await wired.linkDeps.showPlace(id, at)
+      },
+      openPlaces: (ids) => {
+        void onMap().then(() => ui.openLayer(LAYER.CHOOSER, { props: { placeIds: ids } }))
+      },
+      openWay: (id) => {
+        void onMap().then(() => ui.openLayer(LAYER.WAY, { key: id, props: { placeId: id } }))
+      },
+      openAlerts: () => void router.push(ROUTE.ALERTS),
+    })
 
     const boot = new Boot(wired.deps)
     // What follows a start that has reached the map: the Welcome sheet on a first start, then the second stage (position
