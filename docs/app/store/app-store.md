@@ -258,7 +258,9 @@ session was told; the Play screenshots show the same).
 1. The privacy notice says what Google's kits collect **on iPhone and iPad** too. The text on branch `ads-admob` says
    "The iPhone and iPad app has neither and shows no advertisements from Google" and speaks of Android's advertising ID
    and settings; with the iPhone adverts that is false. It must be changed and the server redeployed before the build
-   goes to review.
+   goes to review. **Changed on `ads-admob`** (9 December, the iPhone adverts' step 4): the notice now says the iPhone
+   and iPad app carries the kits in the versions made with them, asks no tracking permission, switches off the kit's
+   own reading of the phone's location, and what the kit collects there; the redeploy is still to do.
 2. https://interesting-rocks.org/support/ is deployed (the site's `/support/` page).
 3. The build: chosen by the lead session, with the AdMob ids, Google's `SKAdNetworkItems` and `GADApplicationIdentifier`
    in `Info.plist`, no `NSUserTrackingUsageDescription`, the kit's coarse location from the phone switched off.

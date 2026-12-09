@@ -159,7 +159,7 @@ test('ST-IOSADS-08 Info.plist of a build with adverts: the committed one plus Go
 test('ST-IOSADS-09 the privacy manifest of a build with adverts declares what Google\'s data-disclosure page says the kit collects, none of it for tracking; a build without adverts keeps the committed one [REQ-18][REQ-20][REQ-14]', () => {
   const kit = JSON.parse(read('mobile/ios/ads/privacy-kit.json'))
   assert.equal(kit.source, 'https://developers.google.com/admob/ios/privacy/data-disclosure')
-  assert.deepEqual(kit.collected.map((k) => k.type.replace('NSPrivacyCollectedDataType', '')).sort(), ['AdvertisingData', 'CoarseLocation', 'CrashData', 'DeviceID', 'PerformanceData', 'ProductInteraction'])
+  assert.deepEqual(kit.collected.map((k) => k.type.replace('NSPrivacyCollectedDataType', '')).sort(), ['AdvertisingData', 'CoarseLocation', 'CrashData', 'DeviceID', 'OtherDiagnosticData', 'PerformanceData', 'ProductInteraction'])
   const before = parsePlist(PRIVACY)
   const after = parsePlist(withAdsPrivacyManifest(PRIVACY))
   assert.equal(after.NSPrivacyTracking, false)
@@ -169,11 +169,13 @@ test('ST-IOSADS-09 the privacy manifest of a build with adverts declares what Go
   for (const d of Object.values(by)) assert.equal(d.NSPrivacyCollectedDataTypeTracking, false)
   // each type is declared once: the app's own coarse location (map tiles) and device id gain the kit's purposes
   assert.equal(after.NSPrivacyCollectedDataTypes.length, new Set(Object.keys(by)).size)
-  assert.deepEqual(by.CoarseLocation.NSPrivacyCollectedDataTypePurposes, ['NSPrivacyCollectedDataTypePurposeAppFunctionality', 'NSPrivacyCollectedDataTypePurposeThirdPartyAdvertising', 'NSPrivacyCollectedDataTypePurposeAnalytics'])
-  assert.equal(by.CoarseLocation.NSPrivacyCollectedDataTypeLinked, true)
-  assert.ok(by.DeviceID.NSPrivacyCollectedDataTypePurposes.includes('NSPrivacyCollectedDataTypePurposeThirdPartyAdvertising'))
-  assert.equal(by.CrashData.NSPrivacyCollectedDataTypeLinked, false)
-  for (const t of ['PerformanceData', 'AdvertisingData', 'ProductInteraction']) assert.equal(by[t].NSPrivacyCollectedDataTypeLinked, true, t)
+  // as docs/app/store/app-store.md section 7 answers App Privacy
+  const ADS = ['NSPrivacyCollectedDataTypePurposeThirdPartyAdvertising', 'NSPrivacyCollectedDataTypePurposeDeveloperAdvertising', 'NSPrivacyCollectedDataTypePurposeAnalytics']
+  assert.deepEqual(by.CoarseLocation.NSPrivacyCollectedDataTypePurposes, ['NSPrivacyCollectedDataTypePurposeAppFunctionality', ...ADS])
+  assert.deepEqual(by.DeviceID.NSPrivacyCollectedDataTypePurposes, ['NSPrivacyCollectedDataTypePurposeAppFunctionality', ...ADS])
+  assert.deepEqual(by.CrashData.NSPrivacyCollectedDataTypePurposes, ['NSPrivacyCollectedDataTypePurposeAnalytics'])
+  for (const t of ['CoarseLocation', 'DeviceID', 'AdvertisingData', 'ProductInteraction']) assert.equal(by[t].NSPrivacyCollectedDataTypeLinked, true, t)
+  for (const t of ['CrashData', 'PerformanceData', 'OtherDiagnosticData']) assert.equal(by[t].NSPrivacyCollectedDataTypeLinked, false, t)
   // what the app itself collects is all still there
   for (const d of before.NSPrivacyCollectedDataTypes) {
     const k = d.NSPrivacyCollectedDataType.replace('NSPrivacyCollectedDataType', '')

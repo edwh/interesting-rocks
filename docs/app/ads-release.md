@@ -112,24 +112,25 @@ both ids.
 
 ### At Apple (owner)
 
-19. **App Store Connect, the app, App Privacy**: the answers change as below (the kit's data from Google's page
-    https://developers.google.com/admob/ios/privacy/data-disclosure, read 9 December 2026, "as of 13.12.0"; the build
-    carries the same in its privacy manifest, from `mobile/ios/ads/privacy-kit.json`). Google gives no "linked" or
-    "tracking" answer, so: **used to track you: none of it** (no tracking question is asked, so the kit never has the
-    advertising identifier and may not track); **linked to you: yes** for everything Google ties to a user or a device,
-    **no** for crash data, which Google calls non-user related.
+19. **App Store Connect, the app, App Privacy**: as `docs/app/store/app-store.md` section 7, which already counts
+    Google's kit (the types from Google's page https://developers.google.com/admob/ios/privacy/data-disclosure, read 9
+    December 2026, "as of 13.12.0"; linked and purposes as the kit's own privacy manifest marks them). The build with
+    adverts carries the same in its privacy manifest, from `mobile/ios/ads/privacy-kit.json`. In short, what the kit
+    adds: **used to track you: none of it** (no tracking question is asked, so the kit never has the advertising
+    identifier and the app may not track; the kit's own manifest marks its Device ID as tracking, which is the first
+    open item of app-store.md); purposes Third-Party Advertising, Developer's Advertising or Marketing and Analytics.
 
-    | Data type (Apple's) | Linked | Tracking | Purposes added |
+    | Data type (Apple's) | Linked | Tracking | Purposes from the kit |
     |---|---|---|---|
-    | Location, Coarse Location (from the internet address; the kit's own reading of the phone's location is off) | yes (it was no: only map tiles) | no | Third-Party Advertising, Analytics (App Functionality stays, for the map tiles) |
-    | Identifiers, Device ID (an app- or developer-scoped identifier, never the IDFA) | yes | no | Third-Party Advertising, Analytics (App Functionality stays, for the app's own device id) |
-    | Usage Data, Product Interaction | yes | no | Third-Party Advertising, Analytics |
-    | Usage Data, Advertising Data | yes | no | Third-Party Advertising, Analytics |
-    | Diagnostics, Performance Data | yes | no | Third-Party Advertising, Analytics |
-    | Diagnostics, Crash Data | no | no | App Functionality, Analytics, Third-Party Advertising |
+    | Location, Coarse Location (from the internet address; the kit's own reading of the phone's location is off) | yes | no | Third-Party Advertising, Developer's Advertising, Analytics (App Functionality stays, for our own) |
+    | Identifiers, Device ID (an app- or developer-scoped identifier, never the IDFA) | yes | no | Third-Party Advertising, Developer's Advertising, Analytics (App Functionality stays, for the app's own device id) |
+    | Usage Data, Product Interaction | yes | no | Third-Party Advertising, Developer's Advertising, Analytics |
+    | Usage Data, Advertising Data | yes | no | Third-Party Advertising, Developer's Advertising, Analytics |
+    | Diagnostics, Performance Data | no | no | Third-Party Advertising, Developer's Advertising, Analytics |
+    | Diagnostics, Other Diagnostic Data | no | no | Third-Party Advertising, Developer's Advertising, Analytics |
+    | Diagnostics, Crash Data | no | no | Analytics |
 
-    The rest of the answers (precise location with a report, email address, user id, other user content, search
-    history) are unchanged. "Data Used to Track You" stays empty.
+    The rest of the answers are the app's own and unchanged. "Data Used to Track You" stays empty.
 20. **Age rating**: if the questionnaire asks whether the app contains advertising, the answer becomes yes for the
     version with adverts (the owner's other app answered "Advertising: yes"; not checked here).
 21. **The privacy policy address** stays `https://interesting-rocks.org/privacy`; deploy the notice first (step 7): it
