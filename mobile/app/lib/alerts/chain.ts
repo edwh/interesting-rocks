@@ -13,7 +13,6 @@ import type { AlertMode, PausedReason, SettingsTarget } from '@rocks/core/ports'
 import type { AlertsState } from './controller'
 import { REQUIRED_DISCLOSURE_VERSION } from './setup'
 import type { SetupAction } from './setup'
-import { userStopped } from './words'
 
 /** The part of the controller the chain drives (AlertsController implements it). */
 export interface ChainHost {
@@ -45,13 +44,15 @@ const RESUMABLE: readonly PausedReason[] = ['restarted', 'updated', 'killed']
 /**
  * Decision I-27: opening the app resumes exploring without a question when it was on when the app or the phone was last
  * stopped and the permissions are still there (the set-up state is `paused`, so every permission rule before it holds).
- * A stop by the person (Stop, the time limit, the phone's list of active apps) and a pause for a problem are left alone.
+ * Decision I-34: only Stop, in the app or on the notice, is the person stopping it (the plugin then says `off`); a force
+ * stop or a swipe that ended the process is a kill like any other and is resumed. The time limit, which the person set,
+ * and a pause for a problem are left alone.
  */
 export function resumesOnOpen(s: AlertsState): boolean {
   if (s.prefs.mode !== 'exploring' || !s.visible || s.busy !== null) return false
   if (s.setup.state !== 'paused' || s.status?.state !== 'paused') return false
   const reason = s.status.pausedReason
-  return reason !== null && RESUMABLE.includes(reason) && !userStopped(s.status)
+  return reason !== null && RESUMABLE.includes(reason)
 }
 
 const SETTINGS_OF: Partial<Record<SetupAction, SettingsTarget>> = {

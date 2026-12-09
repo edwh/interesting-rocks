@@ -219,23 +219,27 @@ describe('the set-up chain', () => {
 })
 
 describe('resuming on opening (I-27)', () => {
-  it('AU-ALERT-105 exploring paused by a restart, an update or a kill starts again on opening with the permissions there; a stop by the person, a time limit or a lost permission does not [REQ-12]', async () => {
-    for (const reason of ['restarted', 'updated', 'killed'] as const) {
+  it('AU-ALERT-105 exploring paused by a restart, an update or a kill (a force stop or a swipe from the recent apps included, I-34) starts again on opening with the permissions there; Stop, a time limit or a lost permission does not [REQ-12]', async () => {
+    const resumable: { name: string; status: Partial<typeof OFF> }[] = [
+      ...(['restarted', 'updated', 'killed'] as const).map((reason) => ({ name: reason, status: { state: 'paused' as const, pausedReason: reason } })),
+      { name: 'a force stop (I-34)', status: { state: 'paused', pausedReason: 'killed', lastExit: { atMs: 1, reason: 'user_requested' } } },
+    ]
+    for (const k of resumable) {
       const r = rig()
       r.alerts.setPermissions({ notifications: 'granted', location: 'precise' })
       await ready(r)
       await r.c.setMode('exploring')
       await r.c.acceptDisclosure()
-      r.alerts.status = { ...r.alerts.status, state: 'paused', pausedReason: reason }
+      r.alerts.status = { ...r.alerts.status, ...k.status }
       await r.c.refresh()
-      expect(resumesOnOpen(r.c.state)).toBe(true)
-      expect(await r.chain.resumeOnOpen()).toBe(true)
-      expect(r.c.state.setup.state).toBe('running')
-      expect(r.alerts.calls).not.toContain('requestPermissions')
+      expect(resumesOnOpen(r.c.state), k.name).toBe(true)
+      expect(await r.chain.resumeOnOpen(), k.name).toBe(true)
+      expect(r.c.state.setup.state, k.name).toBe('running')
+      expect(r.alerts.calls, k.name).not.toContain('requestPermissions')
     }
 
     const cases: { name: string; status: Partial<typeof OFF>; perms?: Partial<AlertPermissionStatus> }[] = [
-      { name: 'stopped from the list of active apps', status: { state: 'paused', pausedReason: 'killed', lastExit: { atMs: 1, reason: 'user_requested' } } },
+      { name: 'Stop, then the app killed from the list of active apps', status: { state: 'off', lastExit: { atMs: 1, reason: 'user_requested' } } },
       { name: 'the time limit', status: { state: 'paused', pausedReason: 'stopped_auto' } },
       { name: 'Stop', status: { state: 'off' } },
       { name: 'location taken away', status: { state: 'paused', pausedReason: 'restarted' }, perms: { location: 'denied' } },

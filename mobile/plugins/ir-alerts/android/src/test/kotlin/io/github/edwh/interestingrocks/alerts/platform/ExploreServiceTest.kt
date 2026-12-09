@@ -617,14 +617,28 @@ class ExploreServiceTest {
     }
 
     @Test
-    fun `RB-SVC-42 a stop from the list of active apps is read from the exit info as a stop, not a failure REQ-12`() {
+    fun `RB-SVC-42 a force-stop or a swipe that ended the process while exploring is a kill, not a stop (I-34), and a start from the app runs again REQ-12`() {
         val fresh = ServiceRig(seedMeta = KILLED_WHILE_RUNNING)
         fresh.exit = LastExit(5_000, ExitReason.USER_REQUESTED)
         val s = fresh.rt.controller.status()
-        assertEquals(RunState.OFF, s.state)
+        assertEquals(RunState.PAUSED, s.state)
+        assertEquals(PausedWhy.KILLED, s.pausedReason)
         assertEquals(ExitReason.USER_REQUESTED, s.lastExit!!.reason)
+        assertEquals("1", fresh.meta("explore_enabled"))
+        fresh.startService()
+        assertEquals(RunState.RUNNING, fresh.rt.controller.status().state)
+    }
+
+    @Test
+    fun `RB-SVC-50 Stop pressed, then the app killed, and the next process reports off whatever the exit (I-34) REQ-12`() {
+        rig.startService()
+        rig.rt.controller.stop()
+        val fresh = ServiceRig(seedMeta = mapOf("explore_enabled" to rig.meta("explore_enabled")!!, "explore_state" to rig.meta("explore_state")!!))
+        fresh.exit = LastExit(5_000, ExitReason.USER_REQUESTED)
+        val s = fresh.rt.controller.status()
+        assertEquals(RunState.OFF, s.state)
+        assertNull(s.pausedReason)
         assertEquals("0", fresh.meta("explore_enabled"))
-        assertEquals("off", fresh.meta("explore_state"))
     }
 
     @Test

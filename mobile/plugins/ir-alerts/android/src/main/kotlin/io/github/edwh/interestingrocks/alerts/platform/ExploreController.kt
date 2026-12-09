@@ -518,26 +518,21 @@ class ExploreController(private val rt: AlertRuntime) {
 
     // ---- the status the page reads ----
 
-    /** `AlertStatus`. A process with no service that the store says was running reports `paused` for `killed`. */
+    /**
+     * `AlertStatus`. A process with no service that the store says was running reports `paused` for `killed`, with the
+     * last exit Android gives. A force-stop or a swipe that ended the process is a kill like any other, not a stop
+     * (decision I-34): only Stop, in the app or on the notice, turns exploring off, so the page resumes it on opening.
+     */
     fun status(): ExploreStatus {
         val now = clock.wallMs()
         val started = startedAtMs ?: store.getMeta("explore_started_ms")?.toLongOrNull()
         val lastFix = lastFixMs ?: store.getMeta("last_fix_ms")?.toLongOrNull()
-        var state = phase
-        var why = pausedWhy
+        val state = phase
+        val why = pausedWhy
         var exit = lastExit
         val stale = ExploreRules.heartbeatStale(state == RunState.RUNNING, lastFix, started, now)
         if ((state == RunState.PAUSED && why == PausedWhy.KILLED) || stale) {
             if (exit == null) exit = rt.seams.exits.latest(started ?: 0L)?.also { lastExit = it }
-            if (exit?.reason == ExitReason.USER_REQUESTED && state != RunState.RUNNING) {
-                // The person stopped the app from the system's list of active apps: that is a stop, not a failure.
-                store.putMetaAll(mapOf("explore_state" to "off", "explore_enabled" to "0"))
-                store.deleteMeta("explore_paused_reason")
-                phase = RunState.OFF
-                pausedWhy = null
-                state = RunState.OFF
-                why = null
-            }
         }
         return ExploreStatus(
             state = state,

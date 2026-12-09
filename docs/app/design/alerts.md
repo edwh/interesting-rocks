@@ -386,7 +386,7 @@ What happens on each event:
 | Notification permission revoked | Detected at the next alert or status update by `areNotificationsEnabled()`: pause with `notifications_blocked`. | E-12 |
 | Location services switched off | A receiver for `LocationManager.MODE_CHANGED_ACTION` and the fused `onLocationAvailability(false)` set warning `location_off`; the status notification text becomes "Location is off. Tap to turn it on" (tap opens `ACTION_LOCATION_SOURCE_SETTINGS`); one attention notification is posted; the service waits. After 60 minutes off it pauses with `location_off_timeout`. Switching back on clears the warning and the attention notification. | E-13 |
 | Play services missing | `FrameworkLocationSource` (section 8.3); warning `no_play_services`. | E-16 |
-| Stop from the system's active-apps list | No callback. On next start `ExitInfo` reports `user_requested`; the page shows it once; `explore_enabled` is cleared if the exit reason is `user_requested`. | E-11b |
+| Stop from the system's active-apps list, or a force stop | No callback. On next start `ExitInfo` reports `user_requested` as `lastExit`; the status is paused `killed` and `explore_enabled` stays 1, so opening the app resumes exploring without a question (decision I-34: only Stop in the app or on the notice is the person stopping it). Nothing restarts it with the app closed. | E-11b, EM-ALERT-10 |
 | Ongoing notification swiped away (Android 14+) | `deleteIntent` sets warning `notification_dismissed`; the notification is posted again at the next status text change (never more often than every 30 s). | E-15 |
 | Auto-stop (`autoStopHours` > 0) | A check on each fix and a 15-minute handler tick: after the limit, stop and post the attention notification `stopped_auto`. | JVM `AutoStopTest` |
 | Battery Saver or location power-save | Read from `PowerManager` on each plan change; warning `battery_saver`; status text "Battery Saver is limiting location while the screen is off". No bypass. | Robolectric |
@@ -1159,7 +1159,11 @@ another, while the app is visible: rule 2 waits for Continue, rules 3 and 4 call
 second refusal in one run stops it), rule 7 calls `start`. It stops at any refused state (3b, 4a, 4b, 5), at a failed
 `start`, and when the app leaves the screen; it waits at rule 6 and carries on when the places are ready. After the card
 opened the settings (3b, 4a, 4b, 5), coming back carries on. At stage B and on every return to the app, rule 9 with
-`restarted`, `updated` or `killed`, no `lastExit` of `user_requested` and the app visible calls `start` (I-27).
+`restarted`, `updated` or `killed` and the app visible calls `start` (I-27), whatever `lastExit` says (decision I-34):
+only Stop, pressed in the app or on the lasting notice, is the person stopping it, and after Stop the plugin says `off`.
+A force stop, a swipe from the recent apps that ends the process, a kill by the phone, a restart or an update all leave
+`explore_enabled` at 1 and the status at `paused`, so the next opening resumes without a question when the permissions
+are still there. Nothing ever starts it with the app closed.
 
 ### 8.3 Location request parameters
 
@@ -1192,7 +1196,7 @@ opened the settings (3b, 4a, 4b, 5), coming back carries on. At stage B and on e
 | Channel blocked | `Channels.health` | Pause `channel_blocked`; the page can offer another sound setting | `NotifierTest` |
 | Channel silenced | `Channels.health` | Alerts still posted; page shows a warning | `ChannelsTest` |
 | Ongoing notice dismissed (Android 14+) | `deleteIntent` | Warning; re-post on next text change | E-15 |
-| Stopped from the active-apps list | `ApplicationExitInfo.REASON_USER_REQUESTED` on next start | `lastExit`; `explore_enabled` cleared | E-11b |
+| Stopped from the active-apps list, or force-stopped | `ApplicationExitInfo.REASON_USER_REQUESTED` on next start | `lastExit` reported; paused `killed`, `explore_enabled` stays 1, and opening the app resumes it (I-34) | E-11b, `RB-SVC-42`, `RB-SVC-50`, EM-ALERT-10 |
 | Phone maker kills the service | heartbeat older than 5 minutes while `running` | `lastExit`; page may link to battery settings | `StatusTest` |
 | System kill, sticky restart | null intent in `onStartCommand` | Section 3.5 step 1 | E-09 |
 | Boot, update | `BootReceiver` | Resume notice | E-10 |
@@ -1397,7 +1401,7 @@ each fix sent twice with an altitude, TC problem 7) by `scripts/app/emulator/pla
 | E-09 | `run-as <pkg> kill -9 <pid>` while running. | Record: either service running again or resume notice present; both pass, the result is written to the run log, and the notice case also checks `explore_enabled = 1`. |
 | E-10 | `adb reboot`, then wait for boot; then tap the resume notice (`uiautomator` on the shade). | Resume notice on `explore_attention_v1` after boot and no service; after the tap the service is foreground again with type `location`. Also `am broadcast -a android.intent.action.MY_PACKAGE_REPLACED` path for `updated`. |
 | E-11 | `pm revoke` location while running. | Service stopped or paused; attention notice `permission_location`; next app start `getStatus` shows paused with that reason. |
-| E-11b | `cmd activity stop-app <pkg>` (the active-apps Stop). | Service gone; on next start `lastExit.reason = user_requested`; `explore_enabled = 0`. |
+| E-11b | `cmd activity stop-app <pkg>` (the active-apps Stop). | Service gone and nothing restarts it with the app closed; on next start `lastExit.reason = user_requested`, `explore_enabled = 1`, and the visible app starts exploring again with no question (I-34). |
 | E-12 | `cmd notification set_notifications_enabled_for_package <pkg> <uid> false` while running, then walk into a place. | Service pauses with `notifications_blocked`; place not marked told. |
 | E-13 | `settings put secure location_mode 0`, wait 30 s, then 3. | Notice text `Location is off...`; attention notice; cleared when restored. |
 | E-14 | `input keyevent KEYCODE_APP_SWITCH` and swipe the app away. | Service still foreground; a walk past `ir-test-a` still alerts. |
