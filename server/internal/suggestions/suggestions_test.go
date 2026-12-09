@@ -192,7 +192,7 @@ func TestCreate(t *testing.T) {
 		s, _ := Validate(valid(20), now)
 		_, err := Create(ctx, db, now, 1, s)
 		var lim *LimitError
-		if !errors.As(err, &lim) || lim.RetryAfterS != int((24*time.Hour - 5*time.Hour).Seconds()) {
+		if !errors.As(err, &lim) || lim.RetryAfterS != int((24*time.Hour-5*time.Hour).Seconds()) {
 			t.Fatalf("sixth in a day: %v", err)
 		}
 		first, _ := Validate(valid(10), t0)
