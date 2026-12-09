@@ -1,0 +1,393 @@
+// The deciding logic of nearby alerts (alerts.md 4.4): pure rules over explicit state. It reads places through
+// `PointIndex` and `PlaceDirectory`, never the clock (every time comes in with the fix), and persists nothing:
+// it returns state operations, applies them to its own copy at once, and the caller stores the same operations.
+import { bearingDeg, boxFor, distM, roundHalfUp } from './geo'
+import { initialPlanState, nextPlan, requestFor, type PlanState } from './plan'
+import { POLICY, type Policy } from './policy'
+import { alertLayerIndexes, eligible, isQuiet, radiusFor, rankPlaces, type Rankable } from './rules'
+import { applyOp, emptyState, fromPersisted } from './stateOps'
+import { buildAlertModel, textMargin } from './texts'
+import type {
+  AlertPlace,
+  AlertSettings,
+  Decision,
+  EngineState,
+  Fix,
+  LayerInfo,
+  MarksView,
+  NoneReason,
+  PersistedEngineState,
+  PlaceDirectory,
+  PlaceId,
+  PlaceInfo,
+  PointIndex,
+  PointRec,
+  RequestPlan,
+  StateOp,
+} from './types'
+
+export interface EngineParts {
+  index: PointIndex
+  directory: PlaceDirectory
+  marks: MarksView
+  settings: AlertSettings
+  policy?: Policy
+  /** The told places and the alert log; empty when absent. */
+  state?: PersistedEngineState
+}
+
+/** What the engine measured on a fix, for the margin test of the trace fixtures (alerts.md 4.9). */
+export type Explain =
+  | { kind: 'radius'; marginM: number }
+  | { kind: 'leave'; marginM: number }
+  | { kind: 'compass'; marginDeg: number }
+  | { kind: 'text'; marginM: number }
+  | { kind: 'plan'; marginM: number }
+
+interface Pos {
+  lat: number
+  lon: number
+  elapsedMs: number
+}
+
+interface Kept extends Rankable {
+  info: PlaceInfo
+  rec: PointRec
+  radiusM: number
+  distance: number
+  bearing: number
+  layer: LayerInfo
+}
+
+const ID_CACHE_MAX = 512
+
+export class AlertEngine {
+  /** Set by the margin test to see how close every decision came to a threshold. */
+  explain: ((e: Explain) => void) | null = null
+
+  private index!: PointIndex
+  private directory!: PlaceDirectory
+  private marks!: MarksView
+  private settings!: AlertSettings
+  private policy: Policy = POLICY
+  private state: EngineState = emptyState()
+  private layerByIdx = new Map<number, LayerInfo>()
+  private alertLayers = new Set<number>()
+
+  // volatile state (alerts.md 4.3)
+  private last: Pos | null = null
+  private jumpAnchor: Pos | null = null
+  private speedSmooth: number | null = null
+  private anchor: Pos | null = null
+  private streak = new Map<PlaceId, number>()
+  private plan: PlanState = initialPlanState()
+  private lastRequest!: RequestPlan
+  private lastNearestM: number | null = null
+  private nearCache: { lat: number; lon: number; atElapsedMs: number; nearestM: number | null } | null = null
+  private idCache = new Map<number, PlaceInfo | null>()
+  private lastPruneMs: number | null = null
+
+  constructor(parts: EngineParts) {
+    this.install(parts)
+    this.lastRequest = requestFor(1, null, null, this.policy)
+  }
+
+  /** The parts the engine was last given, with its current told-places state. */
+  parts(): EngineParts {
+    return {
+      index: this.index,
+      directory: this.directory,
+      marks: this.marks,
+      settings: this.settings,
+      policy: this.policy,
+      state: { fired: [...this.state.fired.values()].map((e) => ({ ...e })), alertLog: [...this.state.alertLog] },
+    }
+  }
+
+  /**
+   * New data, marks or settings: the caches are emptied and the layer indexes rebuilt. The told places are kept
+   * (state keyed by place id survives a change of row numbers) unless new state is given.
+   */
+  reload(parts: Omit<EngineParts, 'state'> & { state?: PersistedEngineState }): void {
+    this.install({ ...parts, state: parts.state ?? this.persisted() })
+  }
+
+  /** The told places and the alert log as the engine holds them. */
+  persistedState(): EngineState {
+    return this.state
+  }
+
+  /** The request the engine last asked for (level 1 until the first accepted position). */
+  currentRequest(): RequestPlan {
+    return this.lastRequest
+  }
+
+  private persisted(): PersistedEngineState {
+    return { fired: [...this.state.fired.values()].map((e) => ({ ...e })), alertLog: [...this.state.alertLog] }
+  }
+
+  private install(parts: EngineParts): void {
+    this.index = parts.index
+    this.directory = parts.directory
+    this.marks = parts.marks
+    this.settings = parts.settings
+    this.policy = parts.policy ?? POLICY
+    if (parts.state) this.state = fromPersisted(parts.state)
+    const layers = this.directory.layers()
+    this.layerByIdx = new Map(layers.map((l) => [l.idx, l]))
+    this.alertLayers = alertLayerIndexes(this.settings, layers)
+    this.nearCache = null
+    this.idCache.clear()
+  }
+
+  private none(reason: NoneReason, ops: StateOp[] = [], request: RequestPlan = this.lastRequest): Decision {
+    return { status: 'none', reason, alert: null, ops, request, nearestM: this.lastNearestM }
+  }
+
+  private emit(ops: StateOp[], op: StateOp): void {
+    applyOp(this.state, op)
+    ops.push(op)
+  }
+
+  private infoOf(n: number): PlaceInfo | null {
+    const cached = this.idCache.get(n)
+    if (cached !== undefined) return cached
+    if (this.idCache.size >= ID_CACHE_MAX) this.idCache.clear()
+    const info = this.directory.place(n)
+    this.idCache.set(n, info)
+    return info
+  }
+
+  private ctx() {
+    return { settings: this.settings, alertLayers: this.alertLayers, marks: this.marks }
+  }
+
+  /** The nearest cheap-eligible place in the wide box, from a cache or a search (alerts.md 4.7 rule 5). */
+  private nearest(f: Fix): number | null {
+    const p = this.policy
+    const c = this.nearCache
+    if (c !== null) {
+      const moved = distM(c.lat, c.lon, f.lat, f.lon)
+      if (moved < p.planCacheMoveM && f.elapsedMs - c.atElapsedMs <= p.planCacheAgeMs) {
+        return c.nearestM === null ? null : Math.max(0, c.nearestM - moved)
+      }
+    }
+    let best: number | null = null
+    const b = boxFor(f.lat, f.lon, p.planWideBoxM)
+    const ctx = this.ctx()
+    this.index.forEachInBox(b.la0, b.la1, b.lo0, b.lo1, (r) => {
+      if (!eligible(r, ctx)) return
+      const d = distM(f.lat, f.lon, r.lat5 / 1e5, r.lon5 / 1e5)
+      if (best === null || d < best) best = d
+    })
+    this.nearCache = { lat: f.lat, lon: f.lon, atElapsedMs: f.elapsedMs, nearestM: best }
+    return best
+  }
+
+  /** The number of cheap-eligible places within `radiusM` of a position (for the status text). */
+  watching(lat: number, lon: number, radiusM: number): number {
+    const b = boxFor(lat, lon, radiusM)
+    const ctx = this.ctx()
+    let count = 0
+    this.index.forEachInBox(b.la0, b.la1, b.lo0, b.lo1, (r) => {
+      if (eligible(r, ctx) && distM(lat, lon, r.lat5 / 1e5, r.lon5 / 1e5) <= radiusM) count++
+    })
+    return count
+  }
+
+  /** What to do after the person taps an action on an alert. Visited is a mark change made by the platform. */
+  onAction(type: 'notNow' | 'visited', placeIds: readonly PlaceId[], wallMs: number): StateOp[] {
+    if (type !== 'notNow') return []
+    const ops: StateOp[] = []
+    for (const id of placeIds) {
+      const e = this.state.fired.get(id)
+      if (!e) continue
+      this.emit(ops, { op: 'rearm', placeId: id, rearmMs: Math.min(e.rearmMs, wallMs + this.policy.snoozeMs) })
+    }
+    return ops
+  }
+
+  /** Forgets expired entries, at most once in ten minutes of elapsed time (alerts.md 4.4 notes). */
+  private pruneFired(f: Fix, ops: StateOp[]): void {
+    const p = this.policy
+    if (this.lastPruneMs !== null && f.elapsedMs - this.lastPruneMs < p.pruneEveryMs) return
+    this.lastPruneMs = f.elapsedMs
+    const ids = [...this.state.fired.keys()].sort()
+    for (const id of ids) {
+      const e = this.state.fired.get(id)
+      if (e && e.left && f.wallMs >= e.rearmMs) this.emit(ops, { op: 'forget', placeId: id })
+    }
+    if (this.state.fired.size > p.maxFiredEntries) {
+      const left = [...this.state.fired.values()].filter((e) => e.left).sort((a, b) => a.firedMs - b.firedMs || (a.placeId < b.placeId ? -1 : 1))
+      let over = this.state.fired.size - p.maxFiredEntries
+      for (const e of left) {
+        if (over <= 0) break
+        this.emit(ops, { op: 'forget', placeId: e.placeId })
+        over--
+      }
+    }
+  }
+
+  onFix(f: Fix): Decision {
+    const p = this.policy
+    // 1. validity
+    if (
+      !Number.isFinite(f.lat) || !Number.isFinite(f.lon) || !Number.isFinite(f.wallMs) || !Number.isFinite(f.elapsedMs) ||
+      f.lat < -90 || f.lat > 90 || f.lon < -180 || f.lon > 180 || (f.lat === 0 && f.lon === 0)
+    ) {
+      return this.none('invalid')
+    }
+    // 2. accuracy
+    if (f.accuracyM === null || !(f.accuracyM <= p.fixMaxAccuracyM)) return this.none('accuracy')
+    // 3. stale
+    const prev = this.last
+    if (prev !== null && f.elapsedMs <= prev.elapsedMs) return this.none('stale')
+    // 4. the jump gate
+    let dt: number | null = null
+    let d = 0
+    let baseline = false
+    if (prev !== null) {
+      dt = f.elapsedMs - prev.elapsedMs
+      d = distM(prev.lat, prev.lon, f.lat, f.lon)
+      if (dt > 0 && dt <= p.jumpWindowMs && (d / dt) * 1000 > p.jumpSpeedMps) {
+        const a = this.jumpAnchor
+        if (a !== null && distM(a.lat, a.lon, f.lat, f.lon) <= p.jumpAgreeM && f.elapsedMs - a.elapsedMs <= p.jumpAgreeWindowMs) {
+          baseline = true
+          this.speedSmooth = null
+          this.streak.clear()
+          this.jumpAnchor = null
+          dt = null
+        } else {
+          this.jumpAnchor = { lat: f.lat, lon: f.lon, elapsedMs: f.elapsedMs }
+          return this.none('jump')
+        }
+      } else {
+        this.jumpAnchor = null
+      }
+    }
+    // 5. speed
+    let vInst: number | null = f.speedMps
+    if (vInst === null && dt !== null && dt >= 1000 && dt <= p.speedResetGapMs) vInst = (d / dt) * 1000
+    if (dt !== null && dt > p.speedResetGapMs) this.speedSmooth = vInst
+    else if (vInst !== null) {
+      this.speedSmooth = this.speedSmooth === null ? vInst : p.speedSmoothAlpha * vInst + (1 - p.speedSmoothAlpha) * this.speedSmooth
+    }
+    // 6. the gap to the last position, then this one becomes the last
+    const gapOk = !baseline && prev !== null && f.elapsedMs - prev.elapsedMs <= p.confirmGapMs
+    this.last = { lat: f.lat, lon: f.lon, elapsedMs: f.elapsedMs }
+    // 7. stationary
+    if (this.anchor === null || distM(this.anchor.lat, this.anchor.lon, f.lat, f.lon) >= p.stationaryMoveM) {
+      this.anchor = { lat: f.lat, lon: f.lon, elapsedMs: f.elapsedMs }
+    }
+    const stationary = f.elapsedMs - this.anchor.elapsedMs >= p.stationaryAfterMs
+    // 8. leaving: a told place the person has gone twice its radius away from
+    const ops: StateOp[] = []
+    for (const e of [...this.state.fired.values()].sort((a, b) => (a.placeId < b.placeId ? -1 : 1))) {
+      if (e.left) continue
+      const dd = distM(f.lat, f.lon, e.lat5 / 1e5, e.lon5 / 1e5)
+      const limit = p.leaveFactor * e.radiusM
+      this.explain?.({ kind: 'leave', marginM: Math.abs(dd - limit) })
+      if (dd > limit) this.emit(ops, { op: 'left', placeId: e.placeId })
+    }
+    this.pruneFired(f, ops)
+    // 9. the request plan, always
+    const nearestM = this.nearest(f)
+    this.lastNearestM = nearestM
+    if (nearestM !== null) for (const band of [300, 1000, 3000]) this.explain?.({ kind: 'plan', marginM: Math.abs(nearestM - band) })
+    const request = nextPlan(this.plan, { nearestM, speedSmooth: this.speedSmooth, stationary, inside: this.streak.size > 0, elapsedMs: f.elapsedMs }, p)
+    this.lastRequest = request
+    const answer = (reason: NoneReason): Decision => ({ status: 'none', reason, alert: null, ops, request, nearestM })
+    // 10. the speed gate
+    if (!this.settings.includeVehicles && this.speedSmooth !== null && this.speedSmooth > p.speedGateMps) {
+      this.streak.clear()
+      return answer('speed')
+    }
+    // 11. candidates
+    const kept: Kept[] = []
+    const b = boxFor(f.lat, f.lon, p.decisionBoxM)
+    const ctx = this.ctx()
+    this.index.forEachInBox(b.la0, b.la1, b.lo0, b.lo1, (rec) => {
+      if (!eligible(rec, ctx)) return
+      const layer = this.layerByIdx.get(rec.layer)
+      if (!layer) return
+      const radiusM = radiusFor(layer.key, this.settings.nearness, rec.approx, p)
+      const dd = distM(f.lat, f.lon, rec.lat5 / 1e5, rec.lon5 / 1e5)
+      this.explain?.({ kind: 'radius', marginM: Math.abs(dd - radiusM) })
+      if (dd > radiusM) return
+      const info = this.infoOf(rec.n)
+      if (!info) return
+      const entry = this.state.fired.get(info.id)
+      if (entry) {
+        const wall = Math.max(f.wallMs, entry.firedMs)
+        if (wall < entry.rearmMs || !entry.left) return
+      }
+      const bearing = bearingDeg(f.lat, f.lon, rec.lat5 / 1e5, rec.lon5 / 1e5)
+      const whole = roundHalfUp(dd)
+      const place: AlertPlace = {
+        placeId: info.id,
+        name: info.name,
+        layerKey: layer.key,
+        layerName: layer.name,
+        kind: info.kind,
+        distanceM: whole,
+        bearingDeg: roundHalfUp(bearing) % 360,
+        lat5: rec.lat5,
+        lon5: rec.lon5,
+        wanted: this.marks.has('wanted', rec.n),
+        approx: rec.approx,
+      }
+      kept.push({ place, n: rec.n, tier: rec.tier, curated: layer.curated, info, rec, radiusM, distance: dd, bearing, layer })
+    })
+    // 12. streaks
+    const keptIds = new Set(kept.map((k) => k.info.id))
+    for (const id of [...this.streak.keys()]) if (!keptIds.has(id)) this.streak.delete(id)
+    for (const k of kept) {
+      const id = k.info.id
+      const old = this.streak.get(id)
+      this.streak.set(id, gapOk && old !== undefined ? old + 1 : 1)
+    }
+    // 13. due
+    if (kept.length === 0) return answer('idle')
+    const trusted = f.accuracyM <= p.fixTrustedAccuracyM
+    const due = kept.some((k) => trusted || (this.streak.get(k.info.id) ?? 0) >= p.confirmFixes)
+    if (!due) return answer('pending')
+    // 14. gates: the places stay pending and nothing is marked told
+    if (isQuiet(f.wallMs, f.utcOffsetMin, this.settings.quietHours)) return answer('quiet')
+    const log = this.state.alertLog.filter((t) => t <= f.wallMs) // an entry from the future means the clock went back: it blocks nothing
+    const lastAlertMs = log.length > 0 ? Math.max(...log) : null
+    if (lastAlertMs !== null && f.wallMs - lastAlertMs < p.minGapMs) return answer('rate_gap')
+    if (log.filter((t) => f.wallMs - t < p.hourMs).length >= p.maxAlertsPerHour) return answer('rate_hour')
+    // 15. fire: every place inside a radius joins the alert
+    const ranked = rankPlaces(kept)
+    for (const k of ranked) {
+      this.emit(ops, {
+        op: 'fire',
+        placeId: k.info.id,
+        firedMs: f.wallMs,
+        rearmMs: f.wallMs + p.coolDownMs,
+        lat5: k.rec.lat5,
+        lon5: k.rec.lon5,
+        radiusM: k.radiusM,
+      })
+      this.streak.delete(k.info.id)
+    }
+    this.emit(ops, { op: 'log', atMs: f.wallMs })
+    this.emit(ops, { op: 'pruneLog', beforeMs: f.wallMs - p.hourMs })
+    const lead = ranked[0] as Kept
+    const photo = ranked.length === 1 && this.settings.pictures ? this.directory.photo(lead.n) : null
+    const alert = buildAlertModel(
+      ranked.map((k) => k.place),
+      this.settings.units,
+      photo,
+      this.settings.pictures,
+    )
+    if (this.explain) {
+      for (const k of ranked) {
+        const rem = (((k.bearing + 22.5) % 45) + 45) % 45
+        this.explain({ kind: 'compass', marginDeg: Math.min(rem, 45 - rem) })
+        this.explain({ kind: 'text', marginM: textMargin(k.distance, this.settings.units) })
+      }
+    }
+    return { status: 'alert', reason: null, alert, ops, request, nearestM }
+  }
+}

@@ -30,6 +30,20 @@ export function placePhrase(m: number, bearingDeg: number, units: Units): string
   return m < RIGHT_HERE_UNDER_M ? d : `${d} ${compassWord(bearingDeg)}`
 }
 
+/**
+ * How far a distance in metres is from the nearest point at which the shown distance would change (a text boundary
+ * lies halfway between two whole metres). Infinity when no boundary is next to it. The margin rule of the trace
+ * fixtures (alerts.md 4.9) needs this to keep a fixture's distance clear of a rounding boundary.
+ */
+export function textMargin(d: number, units: Units): number {
+  const m0 = roundHalfUp(d)
+  const here = distancePhrase(m0, units)
+  let best = Infinity
+  if (distancePhrase(m0 - 1, units) !== here) best = Math.min(best, Math.abs(d - (m0 - 0.5)))
+  if (distancePhrase(m0 + 1, units) !== here) best = Math.min(best, Math.abs(d - (m0 + 0.5)))
+  return best
+}
+
 /** The model for a ranked list of places (lead first); `places` of the model holds at most 12, `total` all of them. */
 export function buildAlertModel(ranked: readonly AlertPlace[], units: Units, photo: AlertPhoto | null, pictures: boolean): AlertModel {
   const lead = ranked[0]

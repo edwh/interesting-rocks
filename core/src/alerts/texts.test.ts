@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildAlertModel, cut, distancePhrase, LOCK_SCREEN_PUBLIC, placePhrase, statusText } from './texts'
+import { buildAlertModel, cut, distancePhrase, LOCK_SCREEN_PUBLIC, placePhrase, statusText, textMargin } from './texts'
 import type { AlertPhoto, AlertPlace } from './types'
 
 function place(over: Partial<AlertPlace> = {}): AlertPlace {
@@ -50,6 +50,18 @@ describe('distance phrases (alerts.md 6.3)', () => {
   it('CU-ALERT-54 a place phrase adds the compass word [REQ-12]', () => {
     expect(placePhrase(80, 45, 'mi')).toBe('about 90 yards north-east')
     expect(placePhrase(80, 300, 'km')).toBe('about 80 m north-west')
+  })
+})
+
+describe('the margin of a distance from a text boundary', () => {
+  it('CU-ALERT-70a a distance next to a point where the shown distance changes reports how far it is, otherwise Infinity [REQ-12]', () => {
+    // in yards the phrase changes between 41 m (40 yards) and 42 m (50 yards): the boundary is at 41.5 m
+    expect(textMargin(41.4, 'mi')).toBeCloseTo(0.1, 6)
+    expect(textMargin(41.6, 'mi')).toBeCloseTo(0.1, 6)
+    // 14.5 m is where "right here" ends
+    expect(textMargin(14.2, 'mi')).toBeCloseTo(0.3, 6)
+    // 61 m is in the middle of a band: 60 to 63 m are all "about 70 yards"
+    expect(textMargin(61.0, 'mi')).toBe(Infinity)
   })
 })
 
