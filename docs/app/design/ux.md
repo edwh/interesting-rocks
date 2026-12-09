@@ -1116,9 +1116,12 @@ the person sees and which parts appear for each outcome.
      Use this to add a note or report a problem...
  WHEN   Today, 8 December 2026   [Change date]
  You are at the place: about 40 yards away,
- GPS ±10 m. Only whether you were at the place
- and how good the GPS was are sent. Where you
- are is not.
+ GPS ±10 m.
+ [x] Send my phone's position with this report
+ Your phone's position (GPS ±8 m) is sent with
+ this report. It helps the person who looks
+ after the map put the pin in the right place.
+ Only they see it.
  MORE, IF YOU LIKE   (rows that fit the outcome)
  > Condition
  > It needs attention
@@ -1177,7 +1180,12 @@ what no longer fits and shows `log.cleared` once. Words:
 | `pos.past` | Your position is only used for a visit made today. |
 | `pos.finding` | Finding your position… |
 | `pos.check` | Check my position |
-| `pos.note` | Only whether you were at the place and how good the GPS was are sent. Where you are is not. |
+| `pos.note` | Whether you were at the place and how good the GPS was are sent with every report. |
+| `fix.send` | Send my phone's position with this report |
+| `fix.on` | Your phone's position (GPS ±{n} m) is sent with this report. It helps the person who looks after the map put the pin in the right place. Only they see it. |
+| `fix.none` | Your phone has no up-to-date position for this visit, so none will be sent. |
+| `fix.off` | Your phone's position will not be sent. Change this here at any time. |
+| `fix.not_looked` | A report that you did not look for never carries your position. |
 | `more.head` | More, if you like |
 | `cond.head` | Condition |
 | `cond.hint` | How does it look today? |
@@ -1298,9 +1306,10 @@ what no longer fits and shows `log.cleared` once. Words:
 | Required | Only the outcome. Send or Save is disabled until it is chosen; pressing it anyway shows `outcome.required` under the group and moves focus to it. |
 | Details | Up to five ticked; each ticked item opens a one-line box, 1 to 200 characters, labelled `details.text` with the item's name; empty boxes show `details.need_text` on Send. At most one "Something else" (api.md allows two; one is enough). |
 | Note | 1 to 500 characters when present, counted as typed; `note.left` under 100 left, `note.over` in `--limited-text` when over and Send disabled. |
-| Presence | The position check is the `derivePresence` band of api.md (section 8.0.2) from a fix no older than 120 seconds when Save is tapped, and only for a visit dated today (`pos.past` otherwise). `at` and `near` show `pos.at` and `pos.near` with `{about}` from `fmtAbout`; `away` shows `pos.away`; `unknown` shows `pos.none`, with `pos.check` as a button which runs the S-04 explainer if location has not been allowed. The report carries the band, the accuracy and the distance rounded as api.md says, never coordinates. |
+| Presence | The position check is the `derivePresence` band of api.md (section 8.0.2) from a fix no older than 120 seconds when Save is tapped, and only for a visit dated today (`pos.past` otherwise). `at` and `near` show `pos.at` and `pos.near` with `{about}` from `fmtAbout`; `away` shows `pos.away`; `unknown` shows `pos.none`, with `pos.check` as a button which runs the S-04 explainer if location has not been allowed. The report carries the band, the accuracy and the distance rounded as api.md says. |
+| Where the phone was (decision I-31) | For "I found it" and "I looked but could not find it", the report also carries the phone's position and its accuracy (api.md 8.0.4, `fix`), so that the person who looks after the map can place or move things. It is taken by the same rule as the position check (`reportFix`: a fix no older than 120 seconds, a visit dated today, 100 m or better), when Send or Save is tapped. Under the position check, a box `fix.send` (ticked by default; the choice is kept on the phone and used for the next report) and one line: `fix.on` with the fix's accuracy when it will be sent, `fix.none` when there is no fix to send, `fix.off` when the box is cleared. "I did not look for it" shows `fix.not_looked` and no box. Only the person who looks after the map sees the position (on the review pages), never other people; it is in the person's download of their data, and goes when the report is withdrawn or the account deleted. This replaces the earlier rule that a report never carries coordinates except a corrected position. |
 | It has gone | Shown only for "I looked but could not find it", and enabled only when the band is `at`; otherwise `gone.locked` (no fix: `gone.waiting`). |
-| Corrected position | Two buttons: "Use my position" (needs a fix of 50 m or better, as api.md requires `accuracyM` 1 to 50; otherwise `position.rough`) and "Choose on the map", which opens pick mode (`LAYER.PICK`): a fixed cross at the centre of the map, the map moves under it, `pick.moved` updates live, Use this position and Cancel, and "Use my position" as a shortcut. A move under 5 m shows `position.too_small`; over 50 km `position.too_far` (both refuse). Over 500 m shows `position.far_warn`; over 5 km asks `position.far_title` first. A proposed position is the only place coordinates are sent. |
+| Corrected position | Two buttons: "Use my position" (needs a fix of 50 m or better, as api.md requires `accuracyM` 1 to 50; otherwise `position.rough`) and "Choose on the map", which opens pick mode (`LAYER.PICK`): a fixed cross at the centre of the map, the map moves under it, `pick.moved` updates live, Use this position and Cancel, and "Use my position" as a shortcut. A move under 5 m shows `position.too_small`; over 50 km `position.too_far` (both refuse). Over 500 m shows `position.far_warn`; over 5 km asks `position.far_title` first. A proposed position is a claim about the place, and is reviewed; the phone's own position (the row above) is evidence only. |
 | Also mark visited | For "I found it" when the place is not already visited; ticked by default; sets the report's date. |
 | Date | Defaults to today (local); the native picker, not after today, not more than a year back (api.md allows 400 days). Sent as a day only. |
 | Warning | `public_warn` shows above the send button whenever a note, a corrected position, a "pin wrong" or a detail is present (api.md asked for this warning). |
@@ -1336,6 +1345,9 @@ Tests:
 - [component] LogVisitSheet disables It has gone away from the place and shows gone.locked
 - [component] LogVisitSheet shows the public warning only when a note, position or detail is present
 - [component] PickPositionBar shows the live distance and the warnings at 500 m and 5 km
+- [core unit] reportFix gives a fix exactly when the position check would use one; buildReport carries it for found and not found unless switched off, never for did not look or a notification
+- [component] LogVisitSheet says the phone's position is sent with its accuracy, that none will be sent, or that it is switched off, and emits the switch
+- [app unit] the switch is kept on the phone for the next report, and a report sent with it off carries no position
 - [browser e2e] Log a visit offline, signed in: saved, then sent once when the network returns, no duplicate after a dropped answer
 - [browser e2e] Log a visit signed out: saved, sign-in dialog, report sent after signing in
 - [emulator] Log a visit with a mock position at the place records presence band `at`
@@ -1434,6 +1446,7 @@ Tests:
 | `sum.acc_limited` | with conditions |
 | `sum.acc_restricted` | not open |
 | `sum.note` | Note |
+| `sum.fix` | Your position sent |
 | `part.pending` | Waiting to be checked |
 | `part.accepted` | Accepted |
 | `part.rejected` | Not accepted |
@@ -1463,6 +1476,9 @@ Status words are chosen by `reportStatus(report, signedIn, serverSet)` from the 
 and on Check for news; it never loops faster than once a minute. A queued report shows "Send now" when online.
 A report the server refused for good (a 4xx that is not a rate limit) shows `status.failed` with its reason
 and only Delete. A sent report cannot be edited; it can be withdrawn. A sending report has no buttons.
+A report that carries the phone's position (S-12, decision I-31) ends its summary with `sum.fix`, so the person can
+see which of their reports did; one without it says nothing about position. Withdrawing a sent report also takes the
+position off the server.
 
 Tests:
 - [core unit] reportStatus gives each status for every combination of local state, sign-in, server set and review states
