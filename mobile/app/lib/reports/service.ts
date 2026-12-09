@@ -28,7 +28,7 @@ import type { ServerApi } from '@rocks/core/server'
 import { ServerError } from '@rocks/core/server'
 import type { SyncReason } from '@rocks/core/sync'
 import { DraftStore, newDraftState, type DraftState } from './drafts'
-import { errorWords } from './errors'
+import { errorText } from '~/lib/account/errors'
 
 export const NEWS_PREFIX = 'reports.news.'
 export const NEWS_AT_KEY = 'reports.newsAt'
@@ -200,10 +200,10 @@ export class ReportsService {
     if (after.state === 'sent') return { kind: 'sent' }
     const err = parseLastError(after.lastError)
     if (after.state === 'failed') {
-      if (err?.code === 'upgrade_required' || err?.reason === 'report_version_unsupported') return { kind: 'refused', text: errorWords({ code: 'upgrade_required' }), code: 'upgrade_required' }
+      if (err?.code === 'upgrade_required' || err?.reason === 'report_version_unsupported') return { kind: 'refused', text: errorText('upgrade_required'), code: 'upgrade_required' }
       await this.discardFailed(id)
       if (restore) await this.drafts.put(restore)
-      return { kind: 'refused', text: errorWords({ code: err?.code, reason: err?.reason }), code: err?.code ?? null }
+      return { kind: 'refused', text: errorText(err?.code, err?.reason), code: err?.code ?? null }
     }
     if (err?.code === 'not_signed_in') return this.waiting('signedout')
     return this.waiting('retry')
