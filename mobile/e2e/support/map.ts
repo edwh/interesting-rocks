@@ -136,6 +136,10 @@ export async function markAsBefore(page: Page, id: string, as: 'visited' | 'wish
 
 export async function reloadApp(page: Page): Promise<void> {
   const before = beaconsOf(page).filter((b) => b.name === 'app-ready').length
+  // The browser build keeps the user database in memory and writes it to IndexedDB a moment after each change (the
+  // phone's database is on disk when a write returns). A reload before that write is done loses the change: on a slow
+  // machine a mark just made was gone after the reload (BE-SIGNEDIN-01 in CI, 9 December 2026). So wait for it first.
+  await page.evaluate(() => (window as unknown as { __IR_TEST__?: { api?: { idle?: () => Promise<void> } } }).__IR_TEST__?.api?.idle?.())
   await page.reload()
   await expect.poll(() => beaconsOf(page).filter((b) => b.name === 'app-ready').length, { timeout: 20_000 }).toBe(before + 1)
 }
