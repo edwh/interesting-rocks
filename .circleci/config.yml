@@ -22,6 +22,16 @@
 # through the SQLite plugin, then the release archive signed by hand and uploaded to TestFlight. Every secret comes from
 # the context interesting-rocks-ios. ios_upload=false stops before signing (a trial that needs no Apple set-up);
 # ios_mac=false runs the Linux jobs of that pipeline alone, with no Mac (workflow ios-linux).
+#
+# Google's adverts in the iPhone build (decision I-38, docs/app/ads-release.md), added 9 December 2026 and NEVER RUN:
+# the build has them when the context interesting-rocks-ios holds IR_ADMOB_IOS_APP_ID and IR_ADMOB_IOS_BANNER_ID (the
+# iPhone app's AdMob ids; not secrets, but kept out of the repository) and ios_ads allows it: auto (the default) when both
+# are there, on to require them, off for a build without adverts whatever the context holds. scripts/app/ios-ads.mjs
+# decides; a build with adverts takes the advertising plugin at cap sync with Google's kit lifted to the version that can
+# keep the phone's position out of it, Google's application id and SKAdNetwork list in its Info.plist and the kit's data
+# in its privacy manifest. The committed project is never changed. The job fails if a build meant to carry adverts lacks
+# Google's application id in its built Info.plist, its kit is older than the location switch or the switch is not set,
+# and if a build not meant to carry them has any trace of the kit.
 version: 2.1
 
 parameters:
@@ -41,6 +51,11 @@ parameters:
   ios_xcode:
     type: string
     default: '27.3.0'
+  # Google's adverts in the iPhone build (see the top of this file): auto, on or off
+  ios_ads:
+    type: enum
+    enum: [auto, 'on', 'off']
+    default: auto
 
 # The iPhone release talks to the live server and takes new place data from it, with the owner's values in the privacy
 # notice: the same values as scripts/app/release-aab.sh (none of them is a secret).
@@ -69,6 +84,16 @@ commands:
       - save_cache:
           key: npm-v1-<< parameters.dir >>-{{ checksum "<< parameters.dir >>/package-lock.json" }}
           paths: [~/.npm]
+  # IR_IOS_ADS=1 or 0 for the rest of the job, from ios_ads and the context's two iOS AdMob ids (never printed); a
+  # build without adverts also forgets the ids, so nothing of them reaches it. Wrong ids stop the job unless ios_ads=off.
+  ios-ads-decide:
+    steps:
+      - run:
+          name: Adverts in this iPhone build or not (ios_ads << pipeline.parameters.ios_ads >>)
+          command: |
+            out=$(node scripts/app/ios-ads.mjs decide --mode "<< pipeline.parameters.ios_ads >>") || { echo "$out"; exit 1; }
+            echo "$out" >> "$BASH_ENV"
+            if [ "$out" != "export IR_IOS_ADS=1" ]; then echo "unset IR_ADMOB_IOS_APP_ID IR_ADMOB_IOS_BANNER_ID" >> "$BASH_ENV"; fi
   need-node-22:
     steps:
       - run:
@@ -183,6 +208,9 @@ jobs:
   # The two web builds the iPhone app carries, made on Linux so the Mac's minutes go to Xcode only: the release build
   # (the live server and data address, the owner's values) and the simulator's (the same, without a server address, so
   # a run in CI never registers a device on the live server; a build with no server address is read-only, I-25).
+  # With adverts (ios-ads-decide), the release build asks for the iPhone's banner unit and the simulator's only for
+  # Google's iOS test unit; without, neither holds any AdMob id. It reads the two ids from the context
+  # interesting-rocks-ios, the Mac job's own.
   ios-web:
     docker: [{ image: 'cimg/node:22.21' }]
     resource_class: large
@@ -192,6 +220,7 @@ jobs:
       - need-node-22
       - npm-install: { dir: core }
       - npm-install: { dir: mobile }
+      - ios-ads-decide
       - run:
           name: The release web build (.output-ios)
           environment: *ios-release-env
@@ -202,10 +231,27 @@ jobs:
             cat .output-ios/public/_nuxt/*.js | grep -c -F "$IR_SERVER_URL" > /dev/null || { echo "the release build lacks $IR_SERVER_URL"; exit 1; }
             ! grep -q -E 'run by \{owner\}|\{(mailer|delete_url|log_days)\}' .output-ios/public/_nuxt/*.js || { echo "a privacy notice placeholder is left"; exit 1; }
             test -f .output-ios/public/data/snapshot/manifest.json && test -f .output-ios/public/basemap/overview.pmtiles
+            # adverts (decision I-38): with them, the iPhone's own banner unit and none of Google's sample ids; without, no AdMob id at all
+            if [ "$IR_IOS_ADS" = 1 ]; then
+              cat .output-ios/public/_nuxt/*.js | grep -c -F "$IR_ADMOB_IOS_BANNER_ID" > /dev/null || { echo "the release build with adverts lacks the iPhone's banner unit"; exit 1; }
+              ! grep -q -F 'ca-app-pub-3940256099942544' .output-ios/public/_nuxt/*.js || { echo "the release build carries one of Google's sample ids"; exit 1; }
+            else
+              ! grep -q -F 'ca-app-pub-' .output-ios/public/_nuxt/*.js || { echo "a release build without adverts holds an AdMob id"; exit 1; }
+            fi
       - run:
-          name: The simulator's web build (.output-ios-sim, no server address)
+          name: The simulator's web build (.output-ios-sim, no server address; with adverts, only Google's test unit)
           environment: *ios-release-env
-          command: cd mobile && IR_SERVER_URL= IR_OUT=.output-ios-sim npx nuxt generate
+          command: |
+            cd mobile
+            if [ "$IR_IOS_ADS" = 1 ]; then
+              SAMPLE=$(node ../scripts/app/ios-ads.mjs sample banner)
+              IR_ADMOB_IOS_BANNER_ID="$SAMPLE" IR_SERVER_URL= IR_OUT=.output-ios-sim npx nuxt generate
+              cat .output-ios-sim/public/_nuxt/*.js | grep -c -F "$SAMPLE" > /dev/null || { echo "the simulator's build lacks Google's test unit"; exit 1; }
+              ! grep -q -F "$IR_ADMOB_IOS_BANNER_ID" .output-ios-sim/public/_nuxt/*.js || { echo "the simulator's build holds the real banner unit"; exit 1; }
+            else
+              IR_SERVER_URL= IR_OUT=.output-ios-sim npx nuxt generate
+              ! grep -q -F 'ca-app-pub-' .output-ios-sim/public/_nuxt/*.js || { echo "a simulator build without adverts holds an AdMob id"; exit 1; }
+            fi
       - persist_to_workspace:
           root: .
           paths: [mobile/.output-ios/public, mobile/.output-ios-sim/public]
@@ -236,6 +282,13 @@ jobs:
       # the Swift packages of the plugins are read from mobile/node_modules (CapApp-SPM/Package.swift)
       - run: cd mobile && npm ci --no-audit --no-fund
       - save_cache: { key: 'mobile-npm-mac-v1-{{ checksum "mobile/package-lock.json" }}', paths: [~/.npm] }
+      - ios-ads-decide
+      - run:
+          name: With adverts, the plugin takes Google's kit that can keep the phone's position out (decision I-38)
+          command: |
+            if [ "$IR_IOS_ADS" != 1 ]; then echo "no adverts in this build"; exit 0; fi
+            # the plugin pins 13.11.0, which has no switch for the kit's own coarse location; AppDelegate.swift sets it
+            node scripts/app/ios-ads.mjs pin-kit mobile/node_modules/@capacitor-community/admob
       - run:
           name: Version and build number from VERSION; a tag must name that version
           command: |
@@ -251,8 +304,17 @@ jobs:
           name: The simulator's web build into the iPhone project (debugging on in the shell's own settings)
           command: |
             test -f mobile/.output-ios-sim/public/index.html || { echo "no simulator web build from ios-web"; exit 1; }
-            cd mobile && IR_BUILD=debug IR_OUT=.output-ios-sim npx cap sync ios
-            git diff --exit-code -- ios/App/CapApp-SPM/Package.swift || { echo "cap sync changed the committed Package.swift: sync and commit it"; exit 1; }
+            (cd mobile && IR_BUILD=debug IR_OUT=.output-ios-sim npx cap sync ios)
+            # without adverts: exactly the committed Package.swift; with them: that plus the advertising plugin, nothing else
+            git show HEAD:mobile/ios/App/CapApp-SPM/Package.swift > "$HOME/Package.committed.swift"
+            ADS=$([ "$IR_IOS_ADS" = 1 ] && echo --ads || true)
+            node scripts/app/ios-ads.mjs check-package "$HOME/Package.committed.swift" mobile/ios/App/CapApp-SPM/Package.swift $ADS
+            if [ "$IR_IOS_ADS" = 1 ]; then
+              # the simulator's copy names Google's sample application id, which only ever shows test adverts
+              node scripts/app/ios-ads.mjs info-plist mobile/ios/App/App/Info.plist --app-id "$(node scripts/app/ios-ads.mjs sample app)"
+              node scripts/app/ios-ads.mjs privacy mobile/ios/App/App/PrivacyInfo.xcprivacy
+              plutil -lint mobile/ios/App/App/Info.plist mobile/ios/App/App/PrivacyInfo.xcprivacy
+            fi
       - restore_cache: { keys: ['ios-spm-v1-{{ checksum "mobile/ios/App/CapApp-SPM/Package.swift" }}'] }
       - run:
           name: Build for the simulator
@@ -266,6 +328,17 @@ jobs:
               | tee xcodebuild-sim.log | grep -E "error:|\*\* BUILD" || true
             grep -q "\*\* BUILD SUCCEEDED \*\*" xcodebuild-sim.log
       - save_cache: { key: 'ios-spm-v1-{{ checksum "mobile/ios/App/CapApp-SPM/Package.swift" }}', paths: [spm] }
+      - run:
+          name: The Swift packages Xcode resolved and the simulator's app, with adverts or without (decision I-38)
+          command: |
+            ADS=$([ "$IR_IOS_ADS" = 1 ] && echo --ads || true)
+            # with adverts: Google's kit 13.12.0 or later and AdsKitLocation.switchOff() at launch; without: no package of the kit
+            find mobile/ios -name Package.resolved -print > "$HOME/resolved.txt"
+            cat "$HOME/resolved.txt"
+            node scripts/app/ios-ads.mjs check-resolved $ADS $(cat "$HOME/resolved.txt")
+            APP=build-sim/Build/Products/Debug-iphonesimulator/App.app
+            plutil -convert json -o "$HOME/info-sim.json" "$APP/Info.plist"
+            node scripts/app/ios-ads.mjs check-app "$APP" "$HOME/info-sim.json" $ADS --app-id "$(node scripts/app/ios-ads.mjs sample app)"
       - run:
           name: Start an iPhone simulator
           command: |
@@ -302,6 +375,28 @@ jobs:
             sleep 10
             xcrun simctl io "$UDID" screenshot shots/after-install.png
       - run:
+          name: With adverts, the kit's own coarse location is off; then, past the first start, consent and a test banner (shots/ads.png)
+          command: |
+            if [ "$IR_IOS_ADS" != 1 ]; then echo "no adverts in this build"; exit 0; fi
+            UDID=$(cat ~/udid)
+            # AppDelegate.swift logs the switch at launch (decision I-38); anything but "off" fails the build
+            xcrun simctl spawn "$UDID" log show --last 15m --style compact --predicate 'process == "App" AND eventMessage CONTAINS "IR ads:"' > shots/ads-log.txt 2>&1 || true
+            cat shots/ads-log.txt
+            grep -q "IR ads: the advertising kit's own coarse location collection is off" shots/ads-log.txt || { echo "the kit's coarse location collection was not switched off"; exit 1; }
+            # nothing is asked of the kit before the Welcome sheet and the offer of alerts are done with: mark both done in
+            # the app's own preferences (Capacitor keeps them as CapacitorStorage.<key>), start it again, and look
+            xcrun simctl terminate "$UDID" "$APP_ID" || true
+            PREFS="$(xcrun simctl get_app_container "$UDID" "$APP_ID" data)/Library/Preferences/$APP_ID"
+            xcrun simctl spawn "$UDID" defaults write "$PREFS" CapacitorStorage.ir.settings.v1 -string '{"v":1,"welcomeSeen":true}'
+            xcrun simctl spawn "$UDID" defaults write "$PREFS" CapacitorStorage.ir.alerts.offer.v1 -string '"done"'
+            PID=$(xcrun simctl launch "$UDID" "$APP_ID" | awk '{print $NF}')
+            # consent (the simulator is not in the UK or the EEA, so usually none is needed), the kit's start and a test advert
+            sleep 45
+            xcrun simctl io "$UDID" screenshot shots/ads.png
+            xcrun simctl spawn "$UDID" log show --last 2m --style compact --predicate 'process == "App" AND (eventMessage CONTAINS[c] "ads" OR eventMessage CONTAINS "Banner")' > shots/ads-log-2.txt 2>&1 || true
+            # Google's kit stops an app at start without its application id: still running means the id is read
+            ps -p "$PID" > /dev/null || { echo "the app with the kit is no longer running after its second start"; exit 1; }
+      - run:
           name: The app's own log lines (web view console and native), when that step failed
           when: on_fail
           command: xcrun simctl spawn "$(cat ~/udid)" log show --last 10m --style compact --predicate 'process == "App"' > shots/app-log.txt 2>&1 || true
@@ -311,8 +406,16 @@ jobs:
           environment: { IR_BUILD: release }
           command: |
             test -f mobile/.output-ios/public/index.html || { echo "no release web build from ios-web"; exit 1; }
-            cd mobile && IR_OUT=.output-ios npx cap sync ios
-            node -e "const c = require('./ios/App/App/capacitor.config.json'); if (c.ios.webContentsDebuggingEnabled !== false || c.ios.loggingBehavior !== 'none') { console.error('the release shell allows web debugging or logs'); process.exit(1) }"
+            (cd mobile && IR_OUT=.output-ios npx cap sync ios)
+            node -e "const c = require('./mobile/ios/App/App/capacitor.config.json'); if (c.ios.webContentsDebuggingEnabled !== false || c.ios.loggingBehavior !== 'none') { console.error('the release shell allows web debugging or logs'); process.exit(1) }"
+            ADS=$([ "$IR_IOS_ADS" = 1 ] && echo --ads || true)
+            node scripts/app/ios-ads.mjs check-package "$HOME/Package.committed.swift" mobile/ios/App/CapApp-SPM/Package.swift $ADS
+            if [ "$IR_IOS_ADS" = 1 ]; then
+              # the release names the iPhone app's own AdMob application id (the privacy manifest keeps the kit's data)
+              git checkout -- mobile/ios/App/App/Info.plist
+              node scripts/app/ios-ads.mjs info-plist mobile/ios/App/App/Info.plist --app-id "$IR_ADMOB_IOS_APP_ID"
+              plutil -lint mobile/ios/App/App/Info.plist
+            fi
       - when:
           condition: << parameters.upload >>
           steps:
@@ -349,6 +452,12 @@ jobs:
                     MARKETING_VERSION="$IR_VERSION" CURRENT_PROJECT_VERSION="$IR_BUILD_NUMBER" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
                     archive 2>&1 | tee archive.log | grep -E "error:|\*\* ARCHIVE" || true
                   grep -q "\*\* ARCHIVE SUCCEEDED \*\*" archive.log
+                  # before anything is uploaded: the app carries adverts exactly when it was meant to (decision I-38)
+                  ADS=$([ "$IR_IOS_ADS" = 1 ] && echo --ads || true)
+                  node scripts/app/ios-ads.mjs check-resolved $ADS $(find mobile/ios -name Package.resolved)
+                  APP=build/App.xcarchive/Products/Applications/App.app
+                  plutil -convert json -o "$HOME/info-release.json" "$APP/Info.plist"
+                  node scripts/app/ios-ads.mjs check-app "$APP" "$HOME/info-release.json" $ADS --app-id "${IR_ADMOB_IOS_APP_ID:-}"
             - run:
                 name: Upload to App Store Connect (TestFlight)
                 command: |
@@ -374,6 +483,11 @@ jobs:
                     CODE_SIGNING_ALLOWED=NO CODE_SIGN_STYLE=Automatic PROVISIONING_PROFILE_SPECIFIER= build 2>&1 \
                     | tee archive.log | grep -E "error:|\*\* BUILD" || true
                   grep -q "\*\* BUILD SUCCEEDED \*\*" archive.log
+                  ADS=$([ "$IR_IOS_ADS" = 1 ] && echo --ads || true)
+                  node scripts/app/ios-ads.mjs check-resolved $ADS $(find mobile/ios -name Package.resolved)
+                  APP=build-device/Build/Products/Release-iphoneos/App.app
+                  plutil -convert json -o "$HOME/info-release.json" "$APP/Info.plist"
+                  node scripts/app/ios-ads.mjs check-app "$APP" "$HOME/info-release.json" $ADS --app-id "${IR_ADMOB_IOS_APP_ID:-}"
       - run:
           name: Remove the signing material
           when: always
@@ -406,7 +520,8 @@ workflows:
       - data
       - server
       - mobile: { requires: [core, data] }
-      - ios-web: { requires: [data] }
+      # the context for the iPhone's two AdMob ids, which the web build needs as the Mac job does (decision I-38)
+      - ios-web: { requires: [data], context: [interesting-rocks-ios] }
       - ios-build:
           requires: [core, server, mobile, ios-web]
           context: [interesting-rocks-ios]
@@ -423,7 +538,7 @@ workflows:
       - data
       - server
       - mobile: { requires: [core, data] }
-      - ios-web: { requires: [data] }
+      - ios-web: { requires: [data], context: [interesting-rocks-ios] }
 
   # A tag ios-v<VERSION> (tags run nothing else).
   ios-testflight-tag:
@@ -434,7 +549,7 @@ workflows:
       - data: *ios-tag-only
       - server: *ios-tag-only
       - mobile: { requires: [core, data], <<: *ios-tag-only }
-      - ios-web: { requires: [data], <<: *ios-tag-only }
+      - ios-web: { requires: [data], context: [interesting-rocks-ios], <<: *ios-tag-only }
       - ios-build:
           <<: *ios-tag-only
           requires: [core, server, mobile, ios-web]
