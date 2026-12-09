@@ -67,8 +67,7 @@ func (s *Server) reviewSignInPost(w http.ResponseWriter, r *http.Request) {
 	}
 	web.ReviewSignInForm(w, true)
 	if ok && err == nil {
-		text := webtext.Format("mail.review.body", "link", s.Cfg.PublicURL+"/review/session?t="+link)
-		s.MailQueue().Enqueue(mail.Message{To: email, Subject: webtext.Get("mail.review.subject"), Text: text, HTML: mail.RenderHTML(text), Kind: mail.KindReview}) // a full queue logs its own line
+		s.MailQueue().Enqueue(mail.Review(email, s.Cfg.PublicURL+"/review/session?t="+link)) // a full queue logs its own line
 	}
 }
 
