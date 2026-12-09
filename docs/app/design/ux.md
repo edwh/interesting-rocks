@@ -152,6 +152,7 @@ Start-up order (the architecture owns the mechanism; this is what the person see
 2. If the bundled places are not yet installed (first run only) or the database needs opening: a plain screen
    "Interesting Rocks" with a one-line status and a thin progress bar.
 3. The map, with the **Welcome sheet** on top the first time only.
+4. On the phone app, when the Welcome sheet closes: the **offer of nearby alerts** (decision I-27), once.
 
 ```
  Interesting Rocks                (Newsreader 28)
@@ -172,8 +173,9 @@ Start-up order (the architecture owns the mechanism; this is what the person see
 | `failed_reinstalling` | Putting the places back… |
 | `failed_help` | If this keeps happening, close the app and open it again. |
 
-D-UX-14 The first start never asks for a permission, an account or a connection. The Welcome sheet is
-dismissible by Back, and does not come back once seen (`prefs.welcomeSeen`). (REQ-03, asking permission only from a tap, after saying why)
+D-UX-14 The first start never asks for a permission by itself, nor for an account or a connection: the system's
+questions come only after a tap on "Turn it on" in the offer below. The Welcome sheet is dismissible by Back, and does
+not come back once seen (`prefs.welcomeSeen`). (REQ-03, asking permission only from a tap, after saying why; I-27)
 
 **Welcome sheet** (a bottom sheet over the working map; the map behind is usable once it is closed):
 
@@ -208,11 +210,43 @@ States: normal; installing (the sheet is shown with `start.preparing_pct` in pla
 disabled, `aria-live=polite`); no connection (no change, the app does not need one). The first start of a phone
 with no connection is a pass condition, not an error.
 
+**Offer of nearby alerts** (decision I-27; layer `OFFER`, full height; `components/alerts/OfferLayer.vue`, rules in
+`lib/alerts/offer.ts`, the store's `offerActions`):
+
+```
+ Buzz me when I am near something         (alerts.disclosure.title)
+ Interesting Rocks uses your phone's ...   (alerts.disclosure.body, body2)
+ You can change this at any time from the menu.   (alerts.offer.later, small)
+ [ Turn it on ]                            (alerts.offer.turn_on; Continue when opened from the card)
+ [ Not now ]                               (alerts.disclosure.cancel)
+```
+
+The words are the S-16 explanation (`alerts.disclosure.*`) plus `alerts.offer.*` in the S-16 table. The card at Locate
+(an overlay in the nearby card's place, `OfferCard.vue`): `alerts.disclosure.title`, `alerts.offer.card_body`,
+`alerts.offer.turn_on` and `alerts.offer.card_no`.
+
+| Rule | Value |
+|---|---|
+| When | Decided once per start, after stage B, at the first moment the Welcome sheet is out of the way: on the bare map (no layer open), only where the phone can explore (`backgroundService`), only while alerts are off. A first start meets it as the Welcome sheet closes; an install from before (no record, the sheet long seen) meets it at its next start. |
+| Never | When a link or a notification opened the app or a place in it, on top of another layer, or away from the map: the record stays `new` for a later start. Someone who already chose a mode is recorded `done` and never asked. |
+| Turn it on | Agrees to the explanation it shows, closes, and runs the set-up chain for exploring (S-16, I-28): the notification question, then the location question, then exploring starts with its notice, with no other tap. A refusal on the way opens Nearby alerts, whose card says what is missing. Recorded `done`. |
+| Not now | Also Back, or the screen leaving unanswered. Recorded `not_now` (Prefs `ir.alerts.offer.v1`); nothing is asked. |
+| The card | Once: the first time a tap on Locate finishes (after its own explainer) while the record is `not_now` and alerts are off. Recorded `done` when shown. "Turn it on" runs the chain, first opening the offer again with Continue if the explanation was never agreed to; "No thanks" closes it. It goes when the person leaves the map. The menu row stays the way in. |
+| Advertisement | None while the offer is open (`useNoAdvert`). |
+| Beacon | `alerts-offer` with `decision` (`offer`, `skip`, `settled`) once per start, for the emulator scripts. |
+
+States: not yet (waiting for the Welcome sheet); shown; answered (`not_now` or `done`); skipped this start.
+
 Tests:
 - [component] StartScreen shows preparing text with the percentage and a progressbar role
 - [component] WelcomeSheet shows once, stores `welcomeSeen`, and the link opens the privacy page
+- [app unit] AU-OFFER-01 to 06: the offer waits for the Welcome sheet, comes once for a new and for an existing install, never after a link or a notification, over a layer or off the map, never where the phone cannot explore; the card is due once after Not now
+- [app unit] AU-OFFER-07 to 15: in the store: opened after the sheet, Turn it on asks notifications then location and runs, a refusal opens Nearby alerts, Not now and the one card, the card's Turn it on shows the explanation first
+- [component] CT-OFFER-01 to 04: the offer's words and buttons, Not now and leaving remembered, Continue from the card, the card
+- [component] CT-PAGE-09: Locate tells the alerts chrome only when its tap has finished
 - [browser e2e] First start with the network off shows the map, pins and the Welcome sheet and asks for no permission
-- [emulator] Fresh install starts, shows the Welcome sheet and the pins (REQ-02)
+- [browser e2e] BE-OFFER-01 to 05 (`first-start.e2e.ts`, with the stand-in plugin): the offer after the Welcome sheet, Turn it on asks notifications then location with no other tap and ends running; Not now brings the card at the first Locate and never the full offer again; the card's Turn it on; a link start has no offer; an existing install meets it once
+- [emulator] Fresh install starts, shows the Welcome sheet and the pins, and offers alerts after the sheet (REQ-02)
 
 ## S-02. Menu (sheet) (REQ-08, REQ-12)
 
@@ -1842,16 +1876,26 @@ alerts.md's `AlertSettings`.
 | `diag.copy` | Copy |
 | `diag.note` | This list holds no positions. |
 
+**Choosing a mode does the whole set-up** (decision I-28, `lib/alerts/chain.ts`): choosing "While I am out exploring" (or
+"While the app is open") is the only tap. Each step still missing follows by itself as the one before finishes: the
+disclosure if it has not been agreed to (its one Continue), the phone's notification question (exploring only), the
+phone's location question, then exploring starts (the while-open mode is on as soon as location is allowed). The card
+shows the step in hand while its question is up. A refusal stops there with the radio left on the chosen mode, and the
+card says in one sentence what is missing; its one button asks again (refused once) or opens the phone's settings
+(refused for good), and coming back from those settings carries on by itself. If the app leaves the screen in the
+middle, nothing more is asked or started until the next tap (the card's button carries on). The first-start offer
+(S-01, I-27) runs the same chain.
+
 **The setup states** (alerts.md section 8.2, evaluated in its order; the first that holds is shown):
 
 | State (alerts.md) | The card says | The button does |
 |---|---|---|
 | `unavailable` | `mode.unavailable` | none; the "While the app is open" radio is offered |
-| `needs_disclosure` | the disclosure screen (`disclosure.*`, or `disclosure_open.*` for the while-open mode) | Continue stores acceptance and moves on; Not now returns |
-| `needs_notifications` | `notify.title` and `notify.body` | `notify.allow` asks Android; if Android's rationale is due, this screen is shown first |
-| `notifications_refused` | `status.notifications_refused` | `fix` opens the app's notification settings; on return the state is re-read |
-| `needs_location` | the S-04 explainer | Allow location asks Android |
-| `location_refused` | `status.location_refused` | `fix` opens the app's settings |
+| `needs_disclosure` | the disclosure screen (`disclosure.*`, or `disclosure_open.*` for the while-open mode) | Continue stores acceptance and the chain carries on; Not now returns to off |
+| `needs_notifications` | `notify.title` and `notify.body` while the question is up or before it is asked; after one refusal `status.notifications_once` | `notify.allow`, or `ask_again` after one refusal: asks Android, and the chain carries on |
+| `notifications_refused` | `status.notifications_refused` | `fix` opens the app's notification settings; on return the chain carries on |
+| `needs_location` | the S-04 explainer while the question is up or before it is asked; after one refusal `status.location_once` | Allow location, or `ask_again` after one refusal: asks Android, and the chain carries on |
+| `location_refused` | `status.location_refused` | `fix` opens the app's settings; on return the chain carries on |
 | `location_approximate` | `status.approx` | `fix` opens the app's settings |
 | `location_services_off` | `status.services_off` | `fix` opens the phone's location settings |
 | `channel_silenced` (a warning, never blocks) | `silenced` under the style radios | `fix_channel` opens that channel's settings |
@@ -1864,11 +1908,11 @@ alerts.md's `AlertSettings`.
 
 | Rule | Value |
 |---|---|
-| Start | Only from a tap on `start` while the app is visible. Permissions are asked in the order of the table, each after its explaining screen, never at install and never from anywhere but this path. |
+| Start | Only while the app is visible, as the last step of the chain or from a tap on `start` or `resume`. Permissions are asked in the order of the table, only after the disclosure, never at install, and only as the result of a tap (a mode, Continue, the card's button, "Turn it on") or of the step before finishing. |
 | Precise only | Approximate location counts as refused in both modes (alerts.md 8.2). |
 | Modes | Exactly one radio. Changing away from exploring stops the service. |
 | Stop | One tap, no confirmation, here, from the map pill, and from the notification's Stop button. |
-| After a restart or kill | `resume` restarts exploring from the visible app; it is never restarted silently. |
+| After a restart or kill | Opening the app (a start, or coming back to it) restarts exploring without a question when the plugin says it paused because the phone restarted, the app was updated or the phone stopped it, and the permissions are still there (I-27). A stop by the person (Stop, the time limit, the phone's list of active apps) and a pause for a problem are not resumed. The "tap to resume" notice after a restart of the phone stays; `resume` on the card also restarts it. Nothing restarts it while the app is not on screen. |
 | Status freshness | The card reads the plugin's status on open, on every `statusChanged` event and on return to the app. |
 | Places that buzz | `what.layers` opens `ROUTE.ALERTS_LAYERS`: the S-05 layer groups with their own saved set. The 13 defaults on: Andy Goldsworthy, Antony Gormley, land art, public art, stone circles, holy wells, Green Men, follies, notable trees, caves, interesting rocks, writers' places and ghost signs; off: listed buildings, plaques, war memorials, milestones, museums. |
 | Highlights and unvisited | Both on by default, as alerts.md. |
@@ -1890,15 +1934,16 @@ D-UX-33 The notification accent colour (`notificationAccent`, alerts.md) is `#a5
 
 Tests:
 - [core unit] alertsSetupState gives each of the thirteen states for the input combinations of alerts.md section 8.2 (owned by alerts.md); the words table here has one entry per state
-- [app unit] start flow asks in order: disclosure, notifications, location, start, and stops cleanly at each refusal with the right line
+- [app unit] AU-ALERT-95 to 104 (`chain.test.ts`, the fake plugin): choosing a mode runs disclosure, notifications, location, start with no other tap; notifications refused; location refused once and for good; back from settings carries on; the while-open mode; the app leaving the screen in the middle; a failed start; waiting for the places; "Turn it on"
+- [app unit] AU-ALERT-105 to 107: exploring paused by a restart, an update or a kill resumes on opening; a stop by the person, the time limit or a lost permission does not; nothing resumes off screen
 - [app unit] settings are written to the plugin on change and read back on open
-- [component] AlertsPage shows the right card text and button for every state and every paused reason
+- [component] AlertsPage shows the right card text and button for every state and every paused reason; a question refused once says what is missing with Ask again (CT-ALERT-53, 55); choosing exploring runs to Exploring after one Continue (CT-ALERT-40)
 - [component] AlertsPage shows each warning, the units-aware hints and `silenced` under the style radios
 - [component] AlertLayerPicker starts with the dense layers off and the 13 defaults on
 - [component] DisclosureScreen contains the data, "closed or the screen is off", Continue and Not now; the while-open variant leaves out the background words
 - [JVM] settings mapping: nearness to radii, style to channel, quiet hours to a suppression window (alerts.md owns)
-- [browser e2e] With the fake plugin: Start exploring runs the permission path, shows Exploring, Stop turns it off; a paused plugin shows the right line and Carry on exploring
-- [emulator] Start exploring on a fresh install shows the disclosure, then the notification, then the location prompt, and the ongoing notification appears with a Stop button
+- [browser e2e] With the fake plugin: choosing exploring and Continue asks notifications then location and shows Exploring with no other tap, Stop turns it off; a refusal for good keeps the mode and coming back from settings carries on to Exploring; a paused plugin shows the right line and Carry on exploring (BE-ALERT-40 to 42); in a browser the while-open mode asks the browser at Continue (BE-ALERT-01)
+- [emulator] Choosing exploring on a fresh install shows the disclosure, then after Continue the notification and the location prompts come by themselves, Ask again after one refusal, back from settings exploring starts, and the ongoing notification appears with a Stop button (EM-ALERT-01)
 
 ## S-17. The in-app nearby card (REQ-12)
 

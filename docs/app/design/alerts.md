@@ -1083,9 +1083,9 @@ version, `PermissionStatus`, data ready, `AlertStatus`. Evaluation is in this or
 |---|---|---|---|---|---|
 | 1 | `unavailable` | mode `exploring` and `backgroundService` false | none (offer `whileOpen`) | none | n/a |
 | 2 | `needs_disclosure` | accepted version below 1 | show the disclosure; Continue stores the version | `configure` | 3 |
-| 3 | `needs_notifications` | mode `exploring` and notifications `prompt` or `prompt-with-rationale` | with rationale: show rationale first; then ask | `requestPermissions({notifications:true})` | 4, or 3b |
-| 3b | `notifications_refused` | notifications `denied` | route to settings | `openSettings({target:'notifications'})`; on app resume `checkPermissions` | 3 |
-| 4 | `needs_location` | location `prompt` or `prompt-with-rationale` | ask | `requestPermissions({location:true})` | 5, 4a, 4b |
+| 3 | `needs_notifications` | mode `exploring` and notifications `prompt` or `prompt-with-rationale` | the chain asks at once; refused once (rationale): one sentence and Ask again | `requestPermissions({notifications:true})` | 4, or 3b |
+| 3b | `notifications_refused` | notifications `denied` | route to settings | `openSettings({target:'notifications'})`; on app resume `checkPermissions`, and the chain carries on | 3 |
+| 4 | `needs_location` | location `prompt` or `prompt-with-rationale` | the chain asks at once; refused once: one sentence and Ask again | `requestPermissions({location:true})` | 5, 4a, 4b |
 | 4a | `location_refused` | location `denied` | route to settings | `openSettings({target:'app'})` | 4 |
 | 4b | `location_approximate` | location `approximate` | explain; route to settings | `openSettings({target:'app'})` | 4 |
 | 5 | `location_services_off` | `locationServices` false | route to location settings | `openSettings({target:'location'})` | 6 |
@@ -1093,7 +1093,7 @@ version, `PermissionStatus`, data ready, `AlertStatus`. Evaluation is in this or
 | 6 | `needs_data` | no data files set | wait for the data install | none | 7 |
 | 7 | `ready` | all of the above clear and status `off` | Start | `start` | 8 |
 | 8 | `running` | status `running` | Stop | `stop` | 7 |
-| 9 | `paused` | status `paused` | Resume (page route) | `start`; for `restarted`/`updated`/`killed` the notification route also works | 8 |
+| 9 | `paused` | status `paused` | Resume (page route); for `restarted`/`updated`/`killed` without a stop by the person, opening the app resumes by itself (I-27) | `start`; for `restarted`/`updated`/`killed` the notification route also works | 8 |
 
 Rules: for mode `whileOpen` rules 3 and 5 to 7 are skipped (no notifications, no service) and rule 2 uses the in-app
 disclosure variant; rules 4, 4a and 4b apply. Location `approximate` counts as refused in both modes (fixes of that
@@ -1101,6 +1101,14 @@ quality never pass the 60 m gate). A refusal is "for good" when the value is `de
 `requestPermissions` for it; the only route is the system settings. After the person returns from settings the page calls
 `checkPermissions` again on `App` resume. Any `NOTIFICATIONS_NOT_ALLOWED`, `LOCATION_*`, `DATA_NOT_READY`, `NOT_VISIBLE`
 from `start` sends the page to the state it names after one `checkPermissions`.
+
+The chain (decision I-28, `mobile/app/lib/alerts/chain.ts`): choosing a mode, Continue on the disclosure, "Turn it on" on
+the first-start offer (I-27) and the card's button each run the steps of this table from the state they find, one after
+another, while the app is visible: rule 2 waits for Continue, rules 3 and 4 call `requestPermissions` once each (a
+second refusal in one run stops it), rule 7 calls `start`. It stops at any refused state (3b, 4a, 4b, 5), at a failed
+`start`, and when the app leaves the screen; it waits at rule 6 and carries on when the places are ready. After the card
+opened the settings (3b, 4a, 4b, 5), coming back carries on. At stage B and on every return to the app, rule 9 with
+`restarted`, `updated` or `killed`, no `lastExit` of `user_requested` and the app visible calls `start` (I-27).
 
 ### 8.3 Location request parameters
 
