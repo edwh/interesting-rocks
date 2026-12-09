@@ -1,6 +1,7 @@
 scripts/work/layers/
 scripts/work/raw/
 scripts/work/private/
+scripts/work/checker/
 __pycache__/
 *.pyc
 
