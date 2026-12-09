@@ -18,7 +18,7 @@ import type { AccountSideDeps } from './side'
 export const NOW = 1796731200000
 export const SERVER = 'https://rocks.example.org/'
 
-export type Handler = (r: HttpRequest, path: string) => HttpResponse | Promise<HttpResponse> | undefined
+export type Handler = (r: HttpRequest, path: string) => HttpResponse | Promise<HttpResponse | undefined> | undefined
 
 export interface Harness {
   fake: FakeServices
