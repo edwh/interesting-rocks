@@ -37,13 +37,20 @@ describe('WelcomeSheet', () => {
       'Land art, sculpture and odd corners of Britain.',
       'Works without a signal. The places are kept on this phone.',
       'Your position is sent only with a report you write, to help place things, and you can leave it out.',
-      'You do not need an account to look around or keep a list.',
+      'The map, search, filters and nearby alerts need no account.',
       'See the map',
       'How your information is used',
     ]) {
       expect(text, s).toContain(s)
     }
     expect(app.fakes.position.requested).toBe(0)
+  })
+
+  it('CT-WELCOME-05 it says that marking places and sending reports need a free account, never that a list needs none [REQ-03][REQ-09]', async () => {
+    const { w } = await show()
+    const text = w.text()
+    expect(text).toContain('To mark places or send reports, sign in with a free account.')
+    expect(text).not.toContain('keep a list')
   })
 
   it('CT-WELCOME-02 See the map closes it and remembers that it was seen, so it does not come back [REQ-03]', async () => {

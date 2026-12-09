@@ -189,9 +189,10 @@ not come back once seen (`prefs.welcomeSeen`). (REQ-03, asking permission only f
  (pin)  Works without a signal. The places
         are kept on this phone.
  (dot)  Your position stays on this phone.
- (tick) No account needed to look around or
-        keep a list. Sign in only to send
-        reports.
+ (tick) The map, search, filters and nearby
+        alerts need no account. To mark places
+        or send reports, sign in with a free
+        account.
  [ See the map ]
  How your information is used   (link)
 ```
@@ -202,7 +203,7 @@ not come back once seen (`prefs.welcomeSeen`). (REQ-03, asking permission only f
 | `lede` | Land art, sculpture and odd corners of Britain. Tap a place for photos and directions, and mark it visited. |
 | `offline` | Works without a signal. The places are kept on this phone. |
 | `position` | Your position is sent only with a report you write, to help place things, and you can leave it out. Online map detail lets OpenStreetMap see roughly the area the map shows. |
-| `account` | You do not need an account to look around or keep a list. Sign in only to send reports. |
+| `account` | The map, search, filters and nearby alerts need no account. To mark places or send reports, sign in with a free account. |
 | `go` | See the map |
 | `privacy` | How your information is used |
 
@@ -1655,7 +1656,7 @@ Menu and Settings. Signed out, the screen is a short sign-in prompt. Shapes are 
 |---|---|
 | `title` | Account |
 | `out_title` | You are not signed in |
-| `out_body` | You do not need an account to look around or keep a list. Sign in to send reports. |
+| `out_body` | The map, search, filters and nearby alerts need no account. To mark places or send reports, sign in with a free account. |
 | `signed_in_as` | Signed in as {email} |
 | `devices` | Your devices |
 | `this_device` | This phone |

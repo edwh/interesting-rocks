@@ -74,6 +74,12 @@ describe('AccountView', () => {
     expect(w.find('[data-testid=account-download]').exists()).toBe(true)
   })
 
+  it('CT-ACCOUNT-17 signed out it says marking places needs an account, never that a list needs none [REQ-09]', () => {
+    const w = show({ signedIn: false, email: null, devices: null })
+    expect(w.text()).toContain('To mark places or send reports, sign in with a free account.')
+    expect(w.text()).not.toContain('keep a list')
+  })
+
   it('CT-ACCOUNT-05 signed out it is a short sign-in prompt; with no server it says signing in is not switched on [REQ-07]', async () => {
     const w = show({ signedIn: false, email: null, devices: null })
     expect(w.get('[data-testid=account-out-title]').text()).toBe(t('account.out_title'))
