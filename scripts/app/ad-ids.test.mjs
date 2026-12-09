@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { SAMPLE_APP_ID, SAMPLE_BANNER_ID, checkAdIds } from './ad-ids.mjs'
+import { readBuildInfo } from '../../mobile/build-info.mjs'
 
 const SCRIPT = fileURLToPath(new URL('./ad-ids.mjs', import.meta.url))
 // Well formed, of one made-up publisher (sixteen 7s) and of another (sixteen 8s): shapes only, not ids of anyone's.
@@ -46,4 +47,12 @@ test('ST-ADIDS-05 the command says which kind of release it is, and stops on a p
   const bad = run({ IR_ADMOB_APP_ID: APP })
   assert.equal(bad.status, 1)
   assert.match(bad.stdout, /PROBLEM: .*both or neither/)
+})
+
+test('ST-ADIDS-06 the banner unit the web build asks for: a release only the one given (none without it), every other build only Google\'s test unit [REQ-18]', () => {
+  assert.equal(readBuildInfo({ IR_BUILD: 'release' }).adBannerUnit, '')
+  assert.equal(readBuildInfo({ IR_BUILD: 'release', IR_ADMOB_BANNER_ID: ` ${UNIT} ` }).adBannerUnit, UNIT)
+  assert.equal(readBuildInfo({ IR_BUILD: 'debug', IR_ADMOB_BANNER_ID: UNIT }).adBannerUnit, SAMPLE_BANNER_ID)
+  assert.equal(readBuildInfo({ IR_BUILD: 'e2e' }).adBannerUnit, SAMPLE_BANNER_ID)
+  assert.equal(readBuildInfo({}).adBannerUnit, SAMPLE_BANNER_ID)
 })

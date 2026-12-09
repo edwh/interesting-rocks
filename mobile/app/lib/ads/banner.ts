@@ -103,7 +103,8 @@ export class AdBanner {
       absent: this.port.absent !== null,
       consent: this.consent,
       shown: this.exists && this.visible && this.loaded && this.wanted,
-      slotHeight: this.port.absent === null ? this.height : SLOT_MIN_PX,
+      // no banner can come (no network, or the person's choice allows none): the slot's own height
+      slotHeight: this.port.absent === null && this.consent !== 'refused' ? this.height : SLOT_MIN_PX,
       choicesOffered: this.choices,
     }
   }

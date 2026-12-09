@@ -76,6 +76,15 @@ describe('the consent order (decision I-38)', () => {
     expect(last().choicesOffered).toBe(true)
   })
 
+  it('AU-ADNET-21 no adverts allowed: the slot goes back to its own 50 px, whatever height was kept [REQ-18]', async () => {
+    const net = new FakeAdNetwork()
+    net.consentInfo = { ...REQUIRED, formAvailable: false }
+    const { banner, last } = make({ net, kept: 64 })
+    expect(last().slotHeight).toBe(64)
+    await banner.want(true, 360)
+    expect(last().slotHeight).toBe(SLOT_MIN_PX)
+  })
+
   it('AU-ADNET-06 the consent kit gives no answer: nothing more is asked, and it is asked again a minute later, not sooner [REQ-18]', async () => {
     const net = new FakeAdNetwork().failNext('requestConsentInfo')
     const { banner, last, wait } = make({ net })

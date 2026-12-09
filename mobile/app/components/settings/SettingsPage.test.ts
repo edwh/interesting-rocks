@@ -8,8 +8,11 @@ import type { AlertsState } from '~/components/menu/menuRows'
 import { SERVICES_KEY } from '~/composables/useServices'
 import { SETTINGS_KEY } from '~/lib/settings'
 import { makeTestApp } from '~/lib/storeTestkit'
+import { FakeAdNetwork } from '~/lib/adapters/adNetwork/fake'
 import { useAccountStore } from '~/stores/account'
+import { useAdNetworkStore } from '~/stores/adNetwork'
 import { useSettingsStore } from '~/stores/settings'
+import { useUiStore } from '~/stores/ui'
 import SettingsPage from './SettingsPage.vue'
 
 function page(summary = '') {
@@ -71,5 +74,32 @@ describe('SettingsPage', () => {
     expect(rows[2]).toBe(`${t('settings.data')}${t('data.count', { n: '1,234' })}`)
     await w.get('[data-testid=settings-row-data]').trigger('click')
     expect(w.emitted('open')).toEqual([['data']])
+  })
+
+  it('CT-SETTINGS-11 "Advertising choices" appears once Google says it is due, opens Google\'s form, and says so when it cannot (I-38) [REQ-18]', async () => {
+    const net = new FakeAdNetwork()
+    net.consentInfo = { status: 'not_required', formAvailable: false, canRequestAds: true, privacyOptionsRequired: true }
+    const app = makeTestApp({ adNetwork: net })
+    const w = mount(SettingsPage, {
+      props: { dataSummary: '' },
+      global: { plugins: [app.pinia], provide: { [SERVICES_KEY as symbol]: app.services } },
+    })
+    expect(w.find('[data-testid=settings-row-ad-choices]').exists()).toBe(false)
+    await useAdNetworkStore().want(true, 360)
+    await flushPromises()
+    await w.get('[data-testid=settings-row-ad-choices]').trigger('click')
+    await flushPromises()
+    expect(net.calls).toContain('showPrivacyOptionsForm')
+    net.failNext('showPrivacyOptionsForm')
+    await w.get('[data-testid=settings-row-ad-choices]').trigger('click')
+    await flushPromises()
+    expect(useUiStore().toasts.map((x) => x.text)).toContain(t('settings.ad_choices_failed'))
+  })
+
+  it('CT-SETTINGS-12 with the network absent there is never an "Advertising choices" row (I-38) [REQ-18]', async () => {
+    const { w } = page()
+    await useAdNetworkStore().want(true, 360)
+    await flushPromises()
+    expect(w.find('[data-testid=settings-row-ad-choices]').exists()).toBe(false)
   })
 })
