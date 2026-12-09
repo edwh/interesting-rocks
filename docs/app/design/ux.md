@@ -2194,6 +2194,18 @@ attribution strip (S-03).
 
 **Open-source licences.** `licences.title` "Open-source licences"; `licences.app` "Interesting Rocks is open source under the MIT licence. These are the parts it is built from."; then one row per package (name, version, licence) read from a file generated at build from the lockfile and the font packages (`mobile/app/assets/licences.json`); fonts are listed as OFL 1.1 with the licence text. Rows open the licence text. A test fails if any package's licence is outside the allowed list of the brief.
 
+The native libraries of the APK (AndroidX, Kotlin, SQLCipher, Cordova, the Android halves of the plugins, Google Play
+services) are rows of the same list, from `scripts/app/android-licences.json` (review 2, AP-04). A native row has no
+single version when it covers several libraries; open, it shows the holder and the libraries it covers before the
+text. Google Play services is not open source (decision I-13): its row says so and links Google's terms.
+
+| key (prefix `licences.`) | text |
+|---|---|
+| `holder` | © {holder} |
+| `includes` | Includes |
+| `terms` | Not open source: used under its maker's own terms. |
+| `terms_link` | Read the terms |
+
 **Privacy notice.** Plain words, one page, rendered from `core/text/privacy.en-GB.md`; the server serves the same
 file at its privacy page (the Appendix). `{owner}` and `{contact}` come from the build's owner configuration and
 must be filled before any store release (REQ-17).

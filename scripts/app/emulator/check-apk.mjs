@@ -12,10 +12,12 @@
 //   assets/public/basemap/overview.pmtiles        the built-in overview map, the same bytes as the built source
 // The release manifest check reads the merged release AndroidManifest.xml when Gradle has made it (processReleaseManifest),
 // and always the sources: app/src/main must forbid cleartext and only app/src/debug may allow the emulator host.
+// Last, the licence check, which compares the native libraries' rules with Gradle's resolved release list.
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { backupProblems, cleartextProblems, linkFilterProblems, openApk, sha256 } from './lib/apk.mjs'
+import { main as checkLicences } from '../check-licences.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const android = join(root, 'mobile', 'android', 'app')
@@ -103,9 +105,18 @@ function checkRelease() {
   }
 }
 
+// The licences of what the APK holds (architecture.md section 12 item 3; review 2, AP-04): the shipped JavaScript
+// list, and the native libraries of scripts/app/android-licences.json against what Gradle resolves for the release
+// build now (check-licences runs Gradle when the SDK is here, which it is wherever an APK was built).
+function checkNativeLicences() {
+  console.log('  licences (node scripts/app/check-licences.mjs):')
+  if (checkLicences([]) !== 0) bad('the licence check failed (lines above): a native library with no rule, a stale list, or a licence outside the allow-list')
+}
+
 try {
   checkApk()
   checkRelease()
+  checkNativeLicences()
 } catch (e) {
   bad(`${e.message}`)
 }

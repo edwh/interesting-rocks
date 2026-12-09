@@ -27,6 +27,45 @@ describe('LicencesList', () => {
     expect(w.find('[data-testid=licence-text]').exists()).toBe(false)
   })
 
+  it('CT-LIC-03 a native library shows its holder and the parts it covers; Play services says it is not open source and links its terms (I-13) [REQ-13]', async () => {
+    const native = {
+      packages: [
+        {
+          name: 'AndroidX (Android Jetpack)',
+          version: '',
+          licence: 'Apache-2.0',
+          homepage: 'https://developer.android.com/jetpack/androidx',
+          textId: 'a',
+          holder: 'The Android Open Source Project',
+          parts: ['androidx.core:core 1.17.0', 'androidx.webkit:webkit 1.14.0'],
+        },
+        {
+          name: 'Google Play services',
+          version: '',
+          licence: 'Android Software Development Kit License',
+          homepage: 'https://developer.android.com/studio/terms',
+          textId: 'g',
+          holder: 'Google LLC',
+          parts: ['com.google.android.gms:play-services-location 21.3.0'],
+          terms: 'I-13',
+        },
+      ],
+      texts: { a: 'Apache text', g: 'Google Play services is not open source.' },
+    }
+    const w = mount(LicencesList, { props: { file: native, loading: false } })
+    const heads = w.findAll('.licence-head').map((r) => r.text())
+    // No empty version before the licence.
+    expect(heads[0]).toBe('AndroidX (Android Jetpack)Apache-2.0')
+    expect(heads[1]).toContain(t('licences.terms'))
+    await w.get('[data-testid="licence-AndroidX (Android Jetpack)"]').trigger('click')
+    expect(w.text()).toContain(t('licences.holder', { holder: 'The Android Open Source Project' }))
+    expect(w.findAll('[data-testid=licence-parts] li').map((li) => li.text())).toEqual(['androidx.core:core 1.17.0', 'androidx.webkit:webkit 1.14.0'])
+    await w.get('[data-testid="licence-Google Play services"]').trigger('click')
+    expect(w.get('[data-testid=licence-text]').text()).toBe('Google Play services is not open source.')
+    await w.get('[data-testid=licence-link]').trigger('click')
+    expect(w.emitted('open-link')).toEqual([['https://developer.android.com/studio/terms']])
+  })
+
   it('CT-LIC-02 says it is loading, and says so when the list cannot be read [REQ-13]', () => {
     expect(mount(LicencesList, { props: { file: null, loading: true } }).get('[role=status]').text()).toBe(t('common.loading'))
     expect(mount(LicencesList, { props: { file: null, loading: false } }).get('[role=alert]').text()).toBe(t('error.unknown'))

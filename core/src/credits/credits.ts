@@ -41,6 +41,12 @@ export interface PackageLicence {
   homepage: string
   /** The id of the licence text file. */
   textId: string
+  /** Native libraries of the APK: who holds the rights. */
+  holder?: string
+  /** Native libraries: the Maven coordinates the row covers ("group:artifact version"). */
+  parts?: string[]
+  /** The decision that accepts terms outside the allow-list (I-13: Google Play services, not open source). */
+  terms?: string
 }
 
 export interface CreditLayer {

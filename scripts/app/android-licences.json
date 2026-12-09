@@ -1,0 +1,312 @@
+{
+ "about": "The native libraries in the APK (architecture.md section 12 item 3; review 2, AP-04). Each rule covers Maven dependencies by group:artifact pattern (* is any characters) or Gradle projects (project :name). A rule with npm is the native half of that npm package (Capacitor and its plugins) and takes the package's own licence and text. Any other rule names the licence, the holder, a https link and a text file of mobile/modules/licences/texts (notice: text the licence requires to be shown before it, such as an Apache NOTICE). terms names the decision that accepts a licence outside the allow-list (I-13 only). The app build (mobile/modules/licences) adds one row per rule to the app's list. resolved is the release build's runtime list as Gradle last resolved it; refresh it with node scripts/app/check-licences.mjs --refresh-android, which the check asks for when Gradle resolves something else.",
+ "rules": [
+  {
+   "id": "androidx",
+   "match": [
+    "androidx.*:*"
+   ],
+   "name": "AndroidX (Android Jetpack)",
+   "licence": "Apache-2.0",
+   "holder": "The Android Open Source Project",
+   "homepage": "https://developer.android.com/jetpack/androidx",
+   "text": "apache-2.0.txt"
+  },
+  {
+   "id": "play-services",
+   "match": [
+    "com.google.android.gms:play-services-*"
+   ],
+   "name": "Google Play services",
+   "licence": "Android Software Development Kit License",
+   "terms": "I-13",
+   "holder": "Google LLC",
+   "homepage": "https://developer.android.com/studio/terms",
+   "text": "google-play-services.txt",
+   "note": "Not open source: used under Google's terms (decisions.md I-13, architecture.md O-ARCH-01); the licence name is the one the libraries' Maven records give."
+  },
+  {
+   "id": "kotlin",
+   "match": [
+    "org.jetbrains.kotlin:*",
+    "org.jetbrains.kotlinx:*",
+    "org.jetbrains:annotations"
+   ],
+   "name": "Kotlin standard library and coroutines",
+   "licence": "Apache-2.0",
+   "holder": "JetBrains s.r.o. and Kotlin Programming Language contributors",
+   "homepage": "https://kotlinlang.org/",
+   "text": "apache-2.0.txt"
+  },
+  {
+   "id": "gson",
+   "match": [
+    "com.google.code.gson:gson"
+   ],
+   "name": "Gson",
+   "licence": "Apache-2.0",
+   "holder": "Google LLC",
+   "homepage": "https://github.com/google/gson",
+   "text": "apache-2.0.txt"
+  },
+  {
+   "id": "tink",
+   "match": [
+    "com.google.crypto.tink:tink-android"
+   ],
+   "name": "Tink",
+   "licence": "Apache-2.0",
+   "holder": "Google LLC",
+   "homepage": "https://github.com/tink-crypto/tink-java",
+   "text": "apache-2.0.txt"
+  },
+  {
+   "id": "error-prone",
+   "match": [
+    "com.google.errorprone:error_prone_annotations"
+   ],
+   "name": "Error Prone annotations",
+   "licence": "Apache-2.0",
+   "holder": "The Error Prone Authors",
+   "homepage": "https://errorprone.info/",
+   "text": "apache-2.0.txt"
+  },
+  {
+   "id": "guava-listenablefuture",
+   "match": [
+    "com.google.guava:listenablefuture"
+   ],
+   "name": "Guava ListenableFuture",
+   "licence": "Apache-2.0",
+   "holder": "The Guava Authors",
+   "homepage": "https://github.com/google/guava",
+   "text": "apache-2.0.txt"
+  },
+  {
+   "id": "jspecify",
+   "match": [
+    "org.jspecify:jspecify"
+   ],
+   "name": "JSpecify annotations",
+   "licence": "Apache-2.0",
+   "holder": "The JSpecify Authors",
+   "homepage": "https://jspecify.dev/",
+   "text": "apache-2.0.txt"
+  },
+  {
+   "id": "ionic-libs",
+   "match": [
+    "io.ionic.libs:ionfilesystem-android",
+    "io.ionic.libs:iongeolocation-android"
+   ],
+   "name": "Ionic native libraries (files, location)",
+   "licence": "MIT",
+   "holder": "Ionic",
+   "homepage": "https://github.com/ionic-team/ion-android-geolocation",
+   "text": "mit-ionic.txt",
+   "note": "The Android halves of @capacitor/filesystem and @capacitor/geolocation; both repositories (ion-android-filesystem, ion-android-geolocation) carry this MIT text."
+  },
+  {
+   "id": "sqlcipher",
+   "match": [
+    "net.zetetic:sqlcipher-android"
+   ],
+   "name": "SQLCipher for Android",
+   "licence": "BSD-3-Clause",
+   "holder": "ZETETIC LLC",
+   "homepage": "https://www.zetetic.net/sqlcipher/",
+   "text": "sqlcipher-bsd.txt",
+   "notice": "SQLCipher for Android is built with SQLite (public domain) and LibTomCrypt (public domain).",
+   "note": "Zetetic's own licence text, which has the three clauses of BSD-3-Clause; the native library's strings name LibTomCrypt as its cryptography."
+  },
+  {
+   "id": "cordova",
+   "match": [
+    "org.apache.cordova:framework"
+   ],
+   "name": "Apache Cordova Android",
+   "licence": "Apache-2.0",
+   "holder": "The Apache Software Foundation",
+   "homepage": "https://cordova.apache.org/",
+   "text": "apache-2.0.txt",
+   "notice": "Apache Cordova\nCopyright 2015-2020 The Apache Software Foundation\n\nThis product includes software developed at\nThe Apache Software Foundation (http://www.apache.org/)."
+  },
+  {
+   "id": "capacitor-android",
+   "match": [
+    "project :capacitor-android",
+    "project :capacitor-cordova-android-plugins"
+   ],
+   "npm": "@capacitor/android",
+   "note": "capacitor-cordova-android-plugins is made by Capacitor's tools from its own template and holds no Cordova plugin."
+  },
+  {
+   "id": "capacitor-app",
+   "match": [
+    "project :capacitor-app"
+   ],
+   "npm": "@capacitor/app"
+  },
+  {
+   "id": "capacitor-sqlite",
+   "match": [
+    "project :capacitor-community-sqlite"
+   ],
+   "npm": "@capacitor-community/sqlite"
+  },
+  {
+   "id": "capacitor-filesystem",
+   "match": [
+    "project :capacitor-filesystem"
+   ],
+   "npm": "@capacitor/filesystem"
+  },
+  {
+   "id": "capacitor-geolocation",
+   "match": [
+    "project :capacitor-geolocation"
+   ],
+   "npm": "@capacitor/geolocation"
+  },
+  {
+   "id": "capacitor-haptics",
+   "match": [
+    "project :capacitor-haptics"
+   ],
+   "npm": "@capacitor/haptics"
+  },
+  {
+   "id": "capacitor-network",
+   "match": [
+    "project :capacitor-network"
+   ],
+   "npm": "@capacitor/network"
+  },
+  {
+   "id": "capacitor-preferences",
+   "match": [
+    "project :capacitor-preferences"
+   ],
+   "npm": "@capacitor/preferences"
+  },
+  {
+   "id": "capacitor-share",
+   "match": [
+    "project :capacitor-share"
+   ],
+   "npm": "@capacitor/share"
+  },
+  {
+   "id": "secure-storage",
+   "match": [
+    "project :capacitor-secure-storage-plugin"
+   ],
+   "npm": "capacitor-secure-storage-plugin"
+  },
+  {
+   "id": "ir-alerts",
+   "match": [
+    "project :ir-alerts"
+   ],
+   "npm": "ir-alerts"
+  },
+  {
+   "id": "ir-data",
+   "match": [
+    "project :ir-data"
+   ],
+   "npm": "ir-data"
+  }
+ ],
+ "resolved": {
+  "command": "cd mobile/android && ANDROID_HOME=$HOME/Android/Sdk ./gradlew --no-daemon -q :app:dependencies --configuration releaseRuntimeClasspath",
+  "dependencies": [
+   "androidx.activity:activity-ktx:1.11.0",
+   "androidx.activity:activity:1.11.0",
+   "androidx.annotation:annotation-experimental:1.4.1",
+   "androidx.annotation:annotation-jvm:1.8.1",
+   "androidx.annotation:annotation:1.8.1",
+   "androidx.appcompat:appcompat-resources:1.7.1",
+   "androidx.appcompat:appcompat:1.7.1",
+   "androidx.arch.core:core-common:2.2.0",
+   "androidx.arch.core:core-runtime:2.2.0",
+   "androidx.biometric:biometric:1.1.0",
+   "androidx.collection:collection-jvm:1.4.2",
+   "androidx.collection:collection:1.4.2",
+   "androidx.concurrent:concurrent-futures:1.1.0",
+   "androidx.coordinatorlayout:coordinatorlayout:1.3.0",
+   "androidx.core:core-ktx:1.17.0",
+   "androidx.core:core-splashscreen:1.2.0",
+   "androidx.core:core-viewtree:1.0.0",
+   "androidx.core:core:1.17.0",
+   "androidx.cursoradapter:cursoradapter:1.0.0",
+   "androidx.customview:customview:1.0.0",
+   "androidx.drawerlayout:drawerlayout:1.0.0",
+   "androidx.emoji2:emoji2-views-helper:1.3.0",
+   "androidx.emoji2:emoji2:1.3.0",
+   "androidx.fragment:fragment:1.8.9",
+   "androidx.interpolator:interpolator:1.0.0",
+   "androidx.lifecycle:lifecycle-common:2.6.2",
+   "androidx.lifecycle:lifecycle-livedata-core:2.6.2",
+   "androidx.lifecycle:lifecycle-livedata:2.6.2",
+   "androidx.lifecycle:lifecycle-process:2.6.2",
+   "androidx.lifecycle:lifecycle-runtime-ktx:2.6.2",
+   "androidx.lifecycle:lifecycle-runtime:2.6.2",
+   "androidx.lifecycle:lifecycle-viewmodel-ktx:2.6.2",
+   "androidx.lifecycle:lifecycle-viewmodel-savedstate:2.6.2",
+   "androidx.lifecycle:lifecycle-viewmodel:2.6.2",
+   "androidx.loader:loader:1.0.0",
+   "androidx.profileinstaller:profileinstaller:1.4.0",
+   "androidx.resourceinspection:resourceinspection-annotation:1.0.1",
+   "androidx.room:room-common:2.6.1",
+   "androidx.room:room-runtime:2.6.1",
+   "androidx.savedstate:savedstate-ktx:1.2.1",
+   "androidx.savedstate:savedstate:1.2.1",
+   "androidx.security:security-crypto:1.1.0-alpha06",
+   "androidx.sqlite:sqlite-framework:2.4.0",
+   "androidx.sqlite:sqlite:2.4.0",
+   "androidx.startup:startup-runtime:1.1.1",
+   "androidx.tracing:tracing:1.2.0",
+   "androidx.vectordrawable:vectordrawable-animated:1.1.0",
+   "androidx.vectordrawable:vectordrawable:1.1.0",
+   "androidx.versionedparcelable:versionedparcelable:1.1.1",
+   "androidx.viewpager:viewpager:1.0.0",
+   "androidx.webkit:webkit:1.14.0",
+   "com.google.android.gms:play-services-base:18.5.0",
+   "com.google.android.gms:play-services-basement:18.4.0",
+   "com.google.android.gms:play-services-location:21.3.0",
+   "com.google.android.gms:play-services-tasks:18.2.0",
+   "com.google.code.gson:gson:2.13.2",
+   "com.google.crypto.tink:tink-android:1.8.0",
+   "com.google.errorprone:error_prone_annotations:2.41.0",
+   "com.google.guava:listenablefuture:1.0",
+   "io.ionic.libs:ionfilesystem-android:1.1.1",
+   "io.ionic.libs:iongeolocation-android:3.0.0",
+   "net.zetetic:sqlcipher-android:4.17.0",
+   "org.apache.cordova:framework:14.0.1",
+   "org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22",
+   "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22",
+   "org.jetbrains.kotlin:kotlin-stdlib:2.2.20",
+   "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2",
+   "org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.10.2",
+   "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.10.2",
+   "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2",
+   "org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2",
+   "org.jetbrains:annotations:23.0.0",
+   "org.jspecify:jspecify:1.0.0",
+   "project :capacitor-android",
+   "project :capacitor-app",
+   "project :capacitor-community-sqlite",
+   "project :capacitor-cordova-android-plugins",
+   "project :capacitor-filesystem",
+   "project :capacitor-geolocation",
+   "project :capacitor-haptics",
+   "project :capacitor-network",
+   "project :capacitor-preferences",
+   "project :capacitor-secure-storage-plugin",
+   "project :capacitor-share",
+   "project :ir-alerts",
+   "project :ir-data"
+  ]
+ }
+}

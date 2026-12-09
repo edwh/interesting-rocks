@@ -6,6 +6,12 @@ export interface PackageLicence {
   licence: string
   homepage: string
   textId: string
+  /** Native libraries: who holds the rights. */
+  holder?: string
+  /** Native libraries: the Maven coordinates the row covers ("group:artifact version"). */
+  parts?: string[]
+  /** The decision that accepts terms outside the allow-list (only I-13, Google Play services). */
+  terms?: string
 }
 
 export interface LicenceFile {
@@ -24,6 +30,9 @@ export interface ExtraLicence {
   licence: string
   homepage: string
   text: string
+  holder?: string
+  parts?: string[]
+  terms?: string
 }
 
 export function moduleFile(id: string): string | null
@@ -36,3 +45,8 @@ export function collectLicences(
   o?: { exclude?: string[]; extra?: ExtraLicence[]; carried?: (name: string) => string | null },
 ): LicenceFile & { problems: string[] }
 export function licenceFileText(file: LicenceFile): string
+export function npmPackageReader(
+  reader: Reader,
+  nodeModules: string,
+  carried?: (name: string) => string | null,
+): (name: string) => { name: string; version: string; licence: string; homepage: string; text: string | null } | null

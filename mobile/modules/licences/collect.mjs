@@ -10,7 +10,7 @@ import { dirname, join, sep } from 'node:path'
 const LICENCE_FILE = /^(licen[cs]e|copying)([-._].*)?$/i
 
 /**
- * @typedef {{ name: string, version: string, licence: string, homepage: string, textId: string }} PackageLicence
+ * @typedef {{ name: string, version: string, licence: string, homepage: string, textId: string, holder?: string, parts?: string[], terms?: string }} PackageLicence
  * @typedef {{ packages: PackageLicence[], texts: Record<string, string> }} LicenceFile
  * @typedef {{ readFile: (path: string) => string | null, listDir: (path: string) => string[] }} Reader
  */
@@ -56,7 +56,7 @@ export function textIdOf(text) {
  * Collects the packages the given module ids came from.
  * @param {Iterable<string>} ids module ids of the client bundle
  * @param {Reader} reader
- * @param {{ exclude?: string[], extra?: { name: string, version: string, licence: string, homepage: string, text: string }[], carried?: (name: string) => string | null }} [o]
+ * @param {{ exclude?: string[], extra?: { name: string, version: string, licence: string, homepage: string, text: string, holder?: string, parts?: string[], terms?: string }[], carried?: (name: string) => string | null }} [o]
  *   exclude: package names that are the app itself (its licence is stated on the page); extra: rows that are not
  *   modules (the fonts); carried: the licence text the build keeps for a package that ships none of its own (used
  *   only when the package folder has no licence file, so the list is complete and a rebuild does not change it)
@@ -138,7 +138,13 @@ export function collectLicences(ids, reader, o = {}) {
     add({ name: pkg.name, version: pkg.version, licence: licenceOf(pkg), homepage: homepageOf(pkg) }, licenceText(dir) ?? o.carried?.(pkg.name) ?? null)
   }
   for (const e of o.extra ?? []) {
-    add({ name: e.name, version: e.version, licence: e.licence, homepage: e.homepage }, e.text)
+    // The native libraries (android.mjs) also carry their holder, the coordinates they cover, and the decision that
+    // accepts terms outside the allow-list.
+    const more = {}
+    if (typeof e.holder === 'string' && e.holder !== '') more.holder = e.holder
+    if (Array.isArray(e.parts) && e.parts.length > 0) more.parts = [...e.parts]
+    if (typeof e.terms === 'string' && e.terms !== '') more.terms = e.terms
+    add({ name: e.name, version: e.version, licence: e.licence, homepage: e.homepage, ...more }, e.text)
   }
 
   const packages = [...byKey.values()].sort(
@@ -152,6 +158,37 @@ export function collectLicences(ids, reader, o = {}) {
       .map((k) => [k, texts[k]]),
   )
   return { packages, texts: sortedTexts, problems }
+}
+
+/**
+ * Reads an installed npm package by name, for the native half of a plugin (android.mjs): its name, version, licence,
+ * web page and licence text (its own file, else the carried one).
+ * @param {Reader} reader
+ * @param {string} nodeModules the folder the packages are installed in
+ * @param {(name: string) => string | null} [carried]
+ */
+export function npmPackageReader(reader, nodeModules, carried) {
+  return (name) => {
+    const dir = join(nodeModules, ...name.split('/'))
+    const raw = reader.readFile(join(dir, 'package.json'))
+    if (raw === null) return null
+    let pkg
+    try {
+      pkg = JSON.parse(raw)
+    } catch {
+      return null
+    }
+    if (typeof pkg.name !== 'string' || typeof pkg.version !== 'string') return null
+    let text = null
+    for (const n of reader.listDir(dir).filter((x) => LICENCE_FILE.test(x)).sort()) {
+      const t = reader.readFile(join(dir, n))
+      if (t !== null && t.trim() !== '') {
+        text = t
+        break
+      }
+    }
+    return { name: pkg.name, version: pkg.version, licence: licenceOf(pkg), homepage: homepageOf(pkg), text: text ?? carried?.(pkg.name) ?? null }
+  }
 }
 
 /** The file written into the app: stable key order and a final newline, so a rebuild changes nothing. */

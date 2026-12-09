@@ -7,18 +7,52 @@
 //    commercial licences fail outright; any other licence outside the allow-list fails until it is named, with a
 //    reason, in scripts/app/licence-exceptions.json. A name ending in "*" names every package starting so.
 //
+// 3. The native libraries of the APK (review 2, AP-04; architecture.md section 12 item 3): scripts/app/android-licences.json
+//    has a rule per group of them (by Maven group and artifact, or Gradle project) and the release build's resolved
+//    runtime dependency list. Every dependency must be covered by exactly one rule, every rule must cover something,
+//    each rule's licence must be inside the allow-list or be the one accepted exception (Google Play services under
+//    Google's terms, decision I-13), and the app list must carry a row for each rule. When the Android SDK is here, the
+//    list is first compared with what Gradle resolves now:
+//      cd mobile/android && ./gradlew --no-daemon :app:dependencies --configuration releaseRuntimeClasspath
+//
 //   node scripts/app/check-licences.mjs [--list <licences.json>] [--lock <package-lock.json>] [--exceptions <file>]
+//        [--android <android-licences.json>] [--gradle-output <saved report> | --no-gradle] [--refresh-android]
+//
+//   --gradle-output  read a saved Gradle report instead of running Gradle
+//   --no-gradle      do not run Gradle; check the resolved list kept in android-licences.json
+//   --refresh-android  write what Gradle resolves into android-licences.json (then check as usual)
 //
 // Exit 0 when all is well, 1 with one line per problem otherwise.
 
-import { existsSync, readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { GRADLE_ARGS, androidRows, parseGradleDependencies } from '../../mobile/modules/licences/android.mjs'
+import { npmPackageReader } from '../../mobile/modules/licences/collect.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 export const LIST_PATH = join(ROOT, 'mobile', 'app', 'assets', 'licences.json')
 export const LOCK_PATH = join(ROOT, 'mobile', 'package-lock.json')
 export const EXCEPTIONS_PATH = join(ROOT, 'scripts', 'app', 'licence-exceptions.json')
+export const ANDROID_PATH = join(ROOT, 'scripts', 'app', 'android-licences.json')
+const TEXTS_DIR = join(ROOT, 'mobile', 'modules', 'licences', 'texts')
+const ANDROID_DIR = join(ROOT, 'mobile', 'android')
+
+/**
+ * Terms outside the allow-list that a decision accepts for what ships, each for one named library and licence only.
+ * I-13: play-services-location is used under Google's terms (architecture.md O-ARCH-01), listed as such, not as open source.
+ */
+export const TERMS = {
+  'I-13': { name: 'Google Play services', licence: 'Android Software Development Kit License' },
+}
+
+/** True when the row is the library a decision accepts, under the licence it names. */
+function acceptedTerms(p) {
+  const t = typeof p.terms === 'string' ? TERMS[p.terms] : undefined
+  return t !== undefined && t.name === p.name && t.licence === p.licence && /^https:\/\//.test(p.homepage ?? '')
+}
 
 /** The allow-list for what ships (brief A, architecture.md section 12). */
 export const ALLOWED = ['MIT', 'ISC', 'BSD-2-Clause', 'BSD-3-Clause', 'Apache-2.0', '0BSD', 'CC0-1.0', 'Unlicense', 'BlueOak-1.0.0', 'OFL-1.1']
@@ -101,11 +135,71 @@ export function checkShipped(file) {
   for (const p of file.packages ?? []) {
     const who = `${p.name}@${p.version}`
     if (!p.licence) problems.push(`${who} ships with no licence`)
-    else if (!licenceAllowed(p.licence)) problems.push(`${who} ships under ${p.licence}, outside the allow-list`)
+    else if (!licenceAllowed(p.licence) && !acceptedTerms(p)) problems.push(`${who} ships under ${p.licence}, outside the allow-list`)
     const text = p.textId ? file.texts?.[p.textId] : undefined
     if (typeof text !== 'string' || text.trim() === '') problems.push(`${who} has no licence text`)
   }
   return problems
+}
+
+/** Reads the rule texts from mobile/modules/licences/texts and the plugins' npm packages from mobile/node_modules. */
+export function androidReader() {
+  const reader = {
+    readFile: (p) => (existsSync(p) ? readFileSync(p, 'utf8') : null),
+    listDir: (p) => {
+      try {
+        return readdirSync(p)
+      } catch {
+        return []
+      }
+    },
+  }
+  const index = JSON.parse(readFileSync(join(TEXTS_DIR, 'index.json'), 'utf8'))
+  const carried = (name) => (index[name] ? reader.readFile(join(TEXTS_DIR, index[name])) : null)
+  return {
+    text: (file) => (/^[A-Za-z0-9_.-]+$/.test(file) ? reader.readFile(join(TEXTS_DIR, file)) : null),
+    npm: npmPackageReader(reader, join(ROOT, 'mobile', 'node_modules'), carried),
+  }
+}
+
+/**
+ * The native libraries: every dependency covered by exactly one rule, every rule covering something and complete, and
+ * each row inside the allow-list or the accepted exception of its decision.
+ * @param {{ rules: object[], resolved: { command: string, dependencies: string[] } }} file android-licences.json
+ * @param {{ text: (f: string) => string | null, npm: (n: string) => object | null }} read
+ * @param {string[]} [deps] the resolved list to check against (default: the file's)
+ * @returns {string[]} problems
+ */
+export function checkAndroid(file, read, deps) {
+  const { rows, problems } = androidRows(file, read, deps)
+  for (const r of rows) {
+    const who = r.version ? `${r.name}@${r.version}` : r.name
+    if (!r.licence) problems.push(`${who} (a native library) has no licence`)
+    else if (!licenceAllowed(r.licence) && !acceptedTerms(r)) {
+      problems.push(`${who} (a native library) is under ${r.licence}, outside the allow-list${r.terms ? `, and decision ${r.terms} does not accept it` : ''}`)
+    }
+    if (!r.text || r.text.trim() === '') problems.push(`${who} (a native library) has no licence text`)
+  }
+  return problems
+}
+
+/** Each native row is in the app list (the app build merges them; a stale list fails). */
+export function checkAndroidInList(list, rows) {
+  const have = new Set((list.packages ?? []).map((p) => `${p.name}@${p.version}`))
+  return rows.filter((r) => !have.has(`${r.name}@${r.version}`)).map((r) => `the app list has no row for ${r.name} (a native library): rebuild the app (make app) to write it`)
+}
+
+/** The Android SDK, when this machine has one. */
+function androidHome() {
+  for (const d of [process.env.ANDROID_HOME, process.env.ANDROID_SDK_ROOT, join(homedir(), 'Android', 'Sdk')]) if (d && existsSync(d)) return d
+  return null
+}
+
+/** What Gradle resolves now for the release build, or an error. */
+function runGradle(sdk) {
+  const r = spawnSync('./gradlew', GRADLE_ARGS, { cwd: ANDROID_DIR, env: { ...process.env, ANDROID_HOME: sdk }, encoding: 'utf8', timeout: 900_000, maxBuffer: 64 * 1024 * 1024 })
+  if (r.status !== 0) return { error: `gradle failed (${r.error?.message ?? `exit ${r.status}`}): ${(r.stderr || r.stdout || '').trim().split('\n').slice(-5).join(' | ')}` }
+  return { text: r.stdout }
 }
 
 function exceptionFor(name, licence, exceptions) {
@@ -162,12 +256,62 @@ export function main(argv = process.argv.slice(2)) {
   const lock = JSON.parse(readFileSync(lockPath, 'utf8'))
   const exceptions = existsSync(exceptionsPath) ? JSON.parse(readFileSync(exceptionsPath, 'utf8')).exceptions ?? [] : []
   const problems = [...checkShipped(list), ...checkDevTree(lock, new Set(list.packages.map((p) => p.name)), exceptions)]
+
+  // The native libraries.
+  const androidPath = argValue(argv, '--android', ANDROID_PATH)
+  const android = JSON.parse(readFileSync(androidPath, 'utf8'))
+  const read = androidReader()
+  let deps = android.resolved?.dependencies ?? []
+  let source = 'the resolved list kept in android-licences.json'
+  let report = null
+  const saved = argValue(argv, '--gradle-output', null)
+  if (saved !== null) {
+    report = { text: readFileSync(saved, 'utf8') }
+    source = `Gradle report ${saved}`
+  } else if (!argv.includes('--no-gradle')) {
+    const sdk = androidHome()
+    if (sdk !== null && existsSync(join(ANDROID_DIR, 'gradlew'))) {
+      report = runGradle(sdk)
+      source = 'Gradle report of this checkout'
+    } else {
+      source += ' (no Android SDK here, Gradle not run)'
+    }
+  }
+  if (report !== null) {
+    let live = null
+    if (report.error) problems.push(report.error)
+    else {
+      try {
+        live = parseGradleDependencies(report.text)
+      } catch (e) {
+        problems.push(String(e.message))
+      }
+    }
+    if (live !== null) {
+      if (argv.includes('--refresh-android')) {
+        android.resolved = { ...android.resolved, dependencies: live }
+        writeFileSync(androidPath, `${JSON.stringify(android, null, 1)}\n`)
+        console.log(`android: wrote ${live.length} resolved dependencies into ${androidPath}`)
+      } else if (JSON.stringify(live) !== JSON.stringify(deps)) {
+        problems.push("the resolved list in scripts/app/android-licences.json is not the release build's: run node scripts/app/check-licences.mjs --refresh-android")
+      }
+      deps = live
+    } else {
+      deps = []
+    }
+  }
+  if (report === null || deps.length > 0) {
+    problems.push(...checkAndroid(android, read, deps))
+    problems.push(...checkAndroidInList(list, androidRows(android, read, deps).rows))
+  }
+
   for (const p of problems) console.log(`FAIL ${p}`)
   if (problems.length > 0) {
     console.log(`licences: ${problems.length} problems`)
     return 1
   }
   console.log(`licences: ${list.packages.length} shipped packages inside the allow-list, build-only tree clear`)
+  console.log(`android: ${deps.length} native dependencies of the release build, each covered by a rule (${source})`)
   return 0
 }
 

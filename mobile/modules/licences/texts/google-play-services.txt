@@ -1,0 +1,7 @@
+Google Play services is not open source.
+
+The app uses Google Play services for location (play-services-location, with play-services-base,
+play-services-basement and play-services-tasks, which it needs). These libraries are made by Google LLC and are
+used under Google's own terms, the Android Software Development Kit License Agreement:
+
+https://developer.android.com/studio/terms

@@ -13,7 +13,9 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { addVitePlugin, defineNuxtModule } from '@nuxt/kit'
 import type { Plugin } from 'vite'
-import { collectLicences, licenceFileText } from './collect.mjs'
+import { androidRows } from './android.mjs'
+import type { AndroidLicences } from './android.mjs'
+import { collectLicences, licenceFileText, npmPackageReader } from './collect.mjs'
 import type { ExtraLicence } from './collect.mjs'
 
 /** The name the list is served under, beside the built scripts. */
@@ -48,6 +50,24 @@ export function carriedLicences(dir = join(dirname(fileURLToPath(import.meta.url
   }
 }
 
+const HERE = dirname(fileURLToPath(import.meta.url))
+/** The rules for the native libraries of the APK and the release build's resolved list (review 2, AP-04). */
+export const ANDROID_LICENCES = join(HERE, '..', '..', '..', 'scripts', 'app', 'android-licences.json')
+
+/**
+ * The native libraries as rows (android.mjs): the APK holds them though the bundle does not, so the list in the app
+ * names them too. scripts/app/check-licences.mjs fails when the rules no longer match what Gradle resolves.
+ */
+export function nativeRows(o: { file?: string; textsDir?: string; nodeModules: string }): { rows: ExtraLicence[]; problems: string[] } {
+  const file = JSON.parse(readFileSync(o.file ?? ANDROID_LICENCES, 'utf8')) as AndroidLicences
+  const textsDir = o.textsDir ?? join(HERE, 'texts')
+  const carried = carriedLicences(textsDir)
+  return androidRows(file, {
+    text: (name) => (/^[A-Za-z0-9_.-]+$/.test(name) ? reader.readFile(join(textsDir, name)) : null),
+    npm: npmPackageReader(reader, o.nodeModules, carried),
+  })
+}
+
 const reader = {
   readFile(path: string): string | null {
     try {
@@ -75,8 +95,10 @@ export function licencesPlugin(o: { srcDir: string; assetsDir: string; exclude: 
         if (item.type !== 'chunk') continue
         for (const [id, m] of Object.entries(item.modules)) if (m.renderedLength > 0) ids.push(id)
       }
-      const r = collectLicences(ids, reader, { exclude: o.exclude, extra: fontRows(join(o.srcDir, 'assets', 'fonts')), carried: carriedLicences() })
-      for (const p of r.problems) this.warn(`licences: ${p}`)
+      const native = nativeRows({ nodeModules: join(o.srcDir, '..', 'node_modules') })
+      const extra = [...fontRows(join(o.srcDir, 'assets', 'fonts')), ...native.rows]
+      const r = collectLicences(ids, reader, { exclude: o.exclude, extra, carried: carriedLicences() })
+      for (const p of [...native.problems, ...r.problems]) this.warn(`licences: ${p}`)
       const text = licenceFileText(r)
       this.emitFile({ type: 'asset', fileName: `${o.assetsDir}${LICENCES_FILE}`, source: text })
       const committed = join(o.srcDir, 'assets', 'licences.json')
