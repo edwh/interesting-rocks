@@ -89,6 +89,9 @@ export class SignInMachine {
     this.set({ kind: 'sending', email })
     try {
       await this.d.ensureDevice?.()
+      // A sign-out the server has not heard goes first: sent later, it would withdraw the link asked for now (review 3 AR-04).
+      await this.settlePendingSignOut()
+      if (ticket !== this.counter) return
       const res = await this.d.api.signIn.start(email)
       if (ticket !== this.counter) return
       this.set({ kind: 'waiting', email, request: res.request, expiresAt: res.expiresAt, startedAt: this.d.clock.now() })
@@ -113,6 +116,8 @@ export class SignInMachine {
     this.set({ kind: 'sending', email })
     try {
       await this.d.ensureDevice?.()
+      await this.settlePendingSignOut()
+      if (ticket !== this.counter) return
       await this.d.api.signIn.approve(token)
       if (ticket !== this.counter) return
       const me = await this.d.api.me()
@@ -130,6 +135,9 @@ export class SignInMachine {
   async onForeground(): Promise<void> {
     const rec = await this.d.store.load()
     if (rec.pendingSignOut) {
+      // While a new sign-in is under way the old sign-out waits: sent now it would withdraw the new link, and a me() read now
+      // would sign the old account back in. The wait itself finds the approval; stopping it lets the next return send it.
+      if (this.current.kind === 'waiting' || this.current.kind === 'sending') return
       await this.tellServerSignedOut(rec.account, rec.lastSyncId)
       return
     }
@@ -165,6 +173,12 @@ export class SignInMachine {
   }
 
   // ---- internals ----
+
+  /** Sends a remembered sign-out before a new sign-in asks the server anything. One that cannot be sent stays remembered. */
+  private async settlePendingSignOut(): Promise<void> {
+    const rec = await this.d.store.load()
+    if (rec.pendingSignOut) await this.tellServerSignedOut(rec.account, rec.lastSyncId)
+  }
 
   private async tellServerSignedOut(_account: AccountInfo | null, lastSyncId: string | null): Promise<void> {
     try {

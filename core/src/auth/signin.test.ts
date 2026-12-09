@@ -474,6 +474,47 @@ describe('SignInMachine: foreground, start and sign-out', () => {
     expect(h.server.mails).toHaveLength(1)
   })
 
+  it('CU-SIGNIN-55 a pending sign-out is sent before a new link is asked for, and a later return to the front does not withdraw the new link [REQ-07]', async () => {
+    const h = make()
+    await startWaiting(h)
+    await h.machine.openLink(h.server.linkIn())
+    h.server.setDown(new TransportError('unreachable', 'x'))
+    await h.machine.signOut()
+    expect((await h.store.load()).pendingSignOut).toBe(true)
+    h.server.setDown(null)
+    await startWaiting(h, 'other@example.org')
+    expect(h.server.seen.map((s) => s.path).slice(-2)).toEqual(['/v1/auth/signout', '/v1/auth/start'])
+    expect(h.server.accountOf(h.device.token)).toBeNull()
+    expect((await h.store.load()).pendingSignOut).toBe(false)
+    // the person looks at their mail and comes back to the app
+    await h.machine.onForeground()
+    await h.approveInBrowser(h.server.linkIn())
+    await h.advance(3000)
+    expect(h.machine.state()).toMatchObject({ kind: 'done', account: { email: 'other@example.org' } })
+  })
+
+  it('CU-SIGNIN-56 a pending sign-out that still could not be sent waits while the new sign-in is under way: a return to the front neither sends it nor signs the old account back in [REQ-07]', async () => {
+    const h = make()
+    await startWaiting(h)
+    await h.machine.openLink(h.server.linkIn())
+    h.server.setDown(new TransportError('unreachable', 'x'))
+    await h.machine.signOut()
+    h.server.setDown(null)
+    h.server.failOnce({ status: 503, headers: {}, text: '{"error":"unavailable"}' }) // the sign-out fails again; the start works
+    await startWaiting(h, 'other@example.org')
+    expect((await h.store.load()).pendingSignOut).toBe(true)
+    const changes = h.changes.length
+    const seen = h.server.seen.length
+    await h.machine.onForeground()
+    expect(h.server.seen.slice(seen).map((s) => s.path)).toEqual([])
+    expect(h.machine.state().kind).toBe('waiting')
+    expect(h.changes).toHaveLength(changes)
+    await h.approveInBrowser(h.server.linkIn())
+    await h.advance(3000)
+    expect(h.machine.state()).toMatchObject({ kind: 'done', account: { email: 'other@example.org' } })
+    expect((await h.store.load()).pendingSignOut).toBe(false)
+  })
+
   it('CU-SIGNIN-60 the machine never logs the address or the link [REQ-14]', async () => {
     const h = make()
     await startWaiting(h)
