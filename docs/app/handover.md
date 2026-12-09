@@ -51,9 +51,8 @@ is where to pick each piece up.
 3. **The source checker** (`scripts/checker/`, asked for on 9 December): being built; after the build an
    adversarial review, fixes, then its weekly timer is installed. If cut off: carry on from
    `git log -- scripts/checker` and the tool's own README.
-4. **The website's default**: the Play address is given to the site build by hand
-   (`NUXT_PUBLIC_ANDROID_BETA_URL`, `site/README.md`). Make it the site's default and bring the four tests that
-   expect "Ask to join by email" into line, so that a plain build cannot take the Play link away.
+4. **The website's default**: done. `scripts/site/build-site.sh` without `--test` links to the app's Play page by
+   itself, and `scripts/site/deploy-site.sh --apply` refuses a build that asks people to join by email.
 
 For the owner now, not only before a network (review 3, PC-1): the 1,196 London ghost signs rest on one email
 ("If you want to grab a KML file from our map, please feel free", quoted in `scripts/layers/ghostsigns/london.py`),
