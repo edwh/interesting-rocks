@@ -1,0 +1,832 @@
+# API: the HTTP contract and the report model
+
+Owner: the server and wire design. This file is exact enough to write a client and a server from
+independently. How the server is built (database, state machines, algorithms, deployment) is in
+`design/server.md`. Requirement ids are `REQ-nn` from `requirements.md`; decisions are `D-API-nn`.
+Written 8 December 2026.
+
+Facts from outside, checked 8 December 2026:
+
+- Android checks `https://<host>/.well-known/assetlinks.json` for every host in an `autoVerify` intent filter, and
+  re-checks in the background on Android 15 and later (https://developer.android.com/training/app-links/verify-android-applinks).
+- Capacitor's Android WebView origin is `https://localhost` by default (https://capacitorjs.com/docs/config, `server.androidScheme`
+  and `server.hostname`). The CORS list below starts from that.
+
+## 1. Conventions (all endpoints)
+
+| Id | Decision | Reason / requirement |
+|---|---|---|
+| D-API-01 | All JSON endpoints live under `/v1`. Bodies are UTF-8 JSON, `Content-Type: application/json` (a charset parameter is accepted). Anything else on a POST with a body gets 415 `bad_content_type`. | One versioned surface. |
+| D-API-02 | Authentication is `Authorization: Bearer <device token>`. No cookies are used on `/v1`. The token is 43 base64url characters (32 random bytes). | REQ-07; brief H. |
+| D-API-03 | Requests are read leniently and validated strictly: unknown fields are ignored; every known field is checked. Clients must ignore unknown response fields. | A queued report written by a newer app must still be accepted by an older server (REQ-08). |
+| D-API-04 | Instants appear only where the protocol needs one (`expiresAt` as RFC 3339 UTC with seconds, `at` and `serverNowMs` as integer milliseconds since the Unix epoch). Everything else is a day, `YYYY-MM-DD`. | REQ-14 minimisation. |
+| D-API-05 | One error shape for every failure (section 2). | One client path. |
+| D-API-06 | Every response carries `X-Request-Id` (16 hex characters). The same id is in the server's log line. | Support without logging bodies. |
+| D-API-07 | Clients send `User-Agent: InterestingRocks/<semver> (<platform>)`. If the version is below the server's `MIN_APP_VERSION`, every `/v1` endpoint except `health` and `me` answers 426 `upgrade_required`. A missing or unparsable agent is allowed. | Retire a broken client. |
+| D-API-08 | Place ids match `^[a-z0-9][a-z0-9-]{0,79}$`; layer keys match `^[a-z0-9-]{1,32}$`. The server does not hold the places database and accepts ids it does not know. | The phone's database is the authority; a report for an id that has since disappeared must still be accepted (data design, section 14). |
+| D-API-09 | Pagination uses opaque `cursor` strings and `limit`; a response with `"more": true` or `"next": "<cursor>"` has another page. | One idiom. |
+
+### Methods, paths and caller (index)
+
+"Device" means any registered device (signed in or not). "Account" means a device signed in to an account.
+"Reviewer" means an account whose email is on the server's allow-list.
+
+| # | Method and path | Who | Section |
+|---|---|---|---|
+| E01 | `GET /v1/health` | anyone | 4.1 |
+| E02 | `POST /v1/devices` | anyone (limited by address) | 4.2 |
+| E03 | `GET /v1/me` | device | 5.1 |
+| E04 | `POST /v1/auth/start` | device | 5.2 |
+| E05 | `GET /v1/auth/poll/{request}` | the device that asked | 5.3 |
+| E06 | `POST /v1/auth/approve` | anyone holding a link | 5.4 |
+| E07 | `POST /v1/auth/signout` | device | 5.5 |
+| E08 | `GET /v1/me/devices` | account | 6.1 |
+| E09 | `POST /v1/me/devices/{id}/signout` | account | 6.2 |
+| E10 | `POST /v1/sync` | account | 7 |
+| E11 | `POST /v1/reports` | account | 8.1 |
+| E12 | `GET /v1/reports` | account | 8.2 |
+| E13 | `GET /v1/reports/{id}` | account | 8.3 |
+| E14 | `DELETE /v1/reports/{id}` | account | 8.4 |
+| E15 | `GET /v1/status` | device | 9.1 |
+| E16 | `GET /v1/status/changes` | device | 9.2 |
+| E17 | `POST /v1/suggestions` | account | 10.1 |
+| E18 | `GET /v1/suggestions` | account | 10.2 |
+| E19 | `GET /v1/me/export` | account | 11 |
+| E20 | `POST /v1/me/deletion` | account | 12.1 |
+| E21 | `POST /v1/me/delete` | account | 12.2 |
+| E22 | `GET /v1/review/queue` | reviewer | 13.1 |
+| E23 | `POST /v1/review/decisions` | reviewer | 13.2 |
+| E24 | `POST /v1/review/mute`, `POST /v1/review/unmute` | reviewer | 13.3 |
+| E25 | `GET /v1/review/suggestions`, `POST /v1/review/suggestions/{id}` | reviewer | 13.4 |
+| E26 | `GET /data/manifest.json`, `GET /data/{file}` (also `HEAD`) | anyone | 14 |
+| E27 | `GET /.well-known/assetlinks.json` | anyone | 15 |
+| E28 | pages (HTML): `/`, `/privacy`, `/signin`, `/account/delete`, `/account/delete/confirm`, `/review/...`, `/robots.txt` | anyone / reviewer by cookie | 16 |
+
+## 2. Errors
+
+```json
+{ "error": "rate_limited", "message": "Too many requests. Try again in a minute.", "retryAfterS": 60, "field": null }
+```
+
+`error` is a snake_case code from the table. `message` is plain English for a person and may change; clients
+branch on `error`. `field` (a dotted path such as `position.lat`) and `reason` (a short code) appear on 400 and
+422 only. `retryAfterS` appears on 429 and 503 and equals the `Retry-After` header.
+
+| Status | `error` | Meaning |
+|---|---|---|
+| 400 | `bad_request` | Not JSON, trailing data, wrong type, missing required field (`field` says which). |
+| 400 | `bad_email` | The address is not acceptable (section 5.2). |
+| 400 | `link_invalid` | Sign-in or deletion link unknown, expired, withdrawn or used. One code, one message, for all four. |
+| 400 | `code_invalid` | Deletion code wrong, expired or used up. One code for all three. |
+| 401 | `invalid_token` | No bearer, or the server does not know it. Header `WWW-Authenticate: Bearer realm="interesting-rocks"`. |
+| 403 | `not_signed_in` | The device is not signed in to an account. |
+| 403 | `forbidden` | Signed in but not a reviewer. |
+| 404 | `not_found` | Unknown path, unknown id, or someone else's id (never 403, so ids do not leak). |
+| 405 | `method_not_allowed` | With `Allow` header. |
+| 409 | `id_conflict` | A report or suggestion id already exists with different content. |
+| 409 | `cursor_mismatch` | A cursor belongs to another account or database. Restart from no cursor. |
+| 409 | `sync_full` | The account holds the maximum number of sync rows. |
+| 409 | `too_many_for_place` | More than 5 reports for one place on one day. |
+| 409 | `report_limit` | The account holds 2,000 active reports. |
+| 413 | `too_large` | Body over the endpoint's cap. |
+| 415 | `bad_content_type` | |
+| 422 | `invalid` | Well-formed but breaks a rule; `field` and `reason` say which. |
+| 426 | `upgrade_required` | App version below the minimum. |
+| 429 | `rate_limited` | With `Retry-After`. Never says whether an address has an account. |
+| 500 | `internal` | Nothing about the cause is revealed. |
+| 502 | `mail_failed` | The sign-in email could not be handed to the mail system. |
+| 503 | `busy` | Server over its concurrent request cap; `Retry-After: 2`. |
+
+**D-API-10. Client retry rule** (REQ-08; the outbox and the sync queue follow it; fixture `core/fixtures/auth/error-codes.json`
+holds this table and both test suites read it):
+
+| Outcome | Client action |
+|---|---|
+| 2xx | Done. Remove from the queue. |
+| 401 `invalid_token` | The server forgot this device. Keep all local data, register a new device (E02, once, with the 10-minute guard in the client design), then retry. A person who was signed in is shown as signed out. |
+| 403 `not_signed_in` | Keep the item; ask the person to sign in; retry after sign-in. |
+| 408, 429, 503 | Wait `Retry-After` seconds (default 30), then retry. |
+| 5xx other, timeout, no connection | Retry after 30 s, 2 min, 10 min, then every hour, with up to 20 percent random jitter. |
+| 426 | Stop sending; show "update the app"; keep the queue. |
+| Any other 4xx | Permanent. Mark the item failed with the `error` and `reason`; the person can read and discard it. Never retried automatically. |
+
+## 3. Limits that apply everywhere
+
+| Limit | Value | Where enforced |
+|---|---|---|
+| Request body | 16 KB unless the endpoint says otherwise (sync 256 KB, deletion and sign-in 4 KB) | `http.MaxBytesReader`, 413 `too_large` |
+| Request line plus headers | 16 KB | `http.Server.MaxHeaderBytes` |
+| Requests per device | bucket of 60, refilling 4 per second | 429, `Retry-After` |
+| Requests per client address | bucket of 300, refilling 10 per second | 429 |
+| Requests in flight | 32 | 503 `busy` |
+| Read of a whole request | 15 s (data files: 10 min to write) | server timeouts |
+
+Endpoint-specific limits are in each section. All limiter sizes, keys and memory bounds are in `design/server.md`.
+
+## 4. Anyone
+
+### 4.1 E01 `GET /v1/health`
+
+No authentication. Cheap: one `SELECT 1`. Response 200, or 503 with `"ok": false` when the database does not answer.
+
+```json
+{ "ok": true, "version": "1.0.0", "schemaVersion": 4, "dataVersion": "2026-11-30.286e0343", "serverNowMs": 1765190400000 }
+```
+
+`dataVersion` is read from `DATA_DIR/manifest.json` and is `null` when there is none. Test: `TestHealth_OkAndDown`.
+
+### 4.2 E02 `POST /v1/devices`
+
+Registers an installation. Body cap 1 KB. Limits: per client address bucket of 5, refilling 1 per 2 minutes; 30 per hour per
+address; 1,000 per hour overall. Not idempotent: a lost answer leaves an unused device, which is deleted after 180 days. (REQ-07)
+
+```json
+{ "platform": "android", "appVersion": "1.0.0", "label": "Pixel 8" }
+```
+
+| Field | Rule |
+|---|---|
+| `platform` | `android`, `ios`, `web`, `test` (`test` only when the server runs with `ROCKS_ENV=test`) |
+| `appVersion` | semver, at most 20 characters |
+| `label` | optional, at most 40 characters, no control characters. The app sends the phone model, never a person's name. |
+
+Response 201:
+
+```json
+{ "deviceId": "q3JfX1eYk9sA2mTd", "token": "yq1V4kP0m6bq7Zx8nE3sWc2LrT9uGhJ5aBdF0oKiNvM" }
+```
+
+The token is shown once and only its SHA-256 is stored. Errors: 400, 413, 415, 422 (`platform`), 429.
+Tests: `TestDevices_RegisterReturnsTokenOnce`, `TestDevices_TokenStoredHashedOnly`, `TestDevices_RateLimitedPerAddress`.
+
+## 5. Sign-in (REQ-07)
+
+Rules for the whole flow (the state machine and its numbered edge cases are in `design/server.md` section 5):
+
+| Id | Decision |
+|---|---|
+| D-API-11 | The emailed link is `<PUBLIC_URL>/signin?t=<link>`; `<link>` is 43 base64url characters (32 random bytes). Only its SHA-256 is stored. |
+| D-API-12 | Approving a link signs in **the device that asked**, at once, in one database transaction, wherever the link was opened. The poll only reads the result. |
+| D-API-13 | A GET never changes state. Opening the link in a browser shows a page with a button; the button POSTs. |
+| D-API-14 | A link works once and for 15 minutes. A request lasts 15 minutes. |
+| D-API-15 | Answers never show whether an address has an account. |
+| D-API-16 | The phone also catches the link directly (Android App Links, section 15) and sends it to E06 with its own bearer. |
+
+### 5.1 E03 `GET /v1/me`
+
+Device. Always 200 for a known device. The app calls it at start and on resume.
+
+```json
+{
+  "device": { "id": "q3JfX1eYk9sA2mTd", "createdDay": "2026-12-08" },
+  "signedIn": true,
+  "account": { "email": "person@example.org", "createdDay": "2026-12-08", "reviewer": false, "syncId": "k3v9x2ab" },
+  "api": { "version": 1, "minApp": "1.0.0" },
+  "serverNowMs": 1765190400000
+}
+```
+
+`account` is absent when `signedIn` is false. `reviewer` is true only for allow-listed addresses and only decides whether
+the app shows a link to the review pages; the server checks the allow-list again on every review call. Tests:
+`TestMe_AnonymousDevice`, `TestMe_ShowsEmailEvenIfAppNeverPolled`, `TestMe_ReviewerFlagFollowsAllowList`.
+
+### 5.2 E04 `POST /v1/auth/start`
+
+Device. Body cap 1 KB. Asks for a link by email. Not idempotent: each call is a new request.
+
+```json
+{ "email": "Person@Example.org " }
+```
+
+Normalisation (fixture `core/fixtures/auth/email-normalise.json`, read by both test suites): trim spaces; lower-case ASCII; the
+result is valid when all hold: 3 to 254 characters; ASCII only (printable, no space); exactly one `@`; local part 1 to 64
+characters from `A-Za-z0-9.!#$%&'*+/=?^_{|}~-` with no leading, trailing or doubled dot; domain at least two labels of 1 to 63
+characters from `a-z0-9-`, no label starting or ending with `-`, last label at least 2 letters. The address is never
+altered beyond case and trimming (no `+tag` or dot stripping). Anything else is 400 `bad_email`.
+
+Response 200 (identical for every valid address, known or not):
+
+```json
+{ "request": "Zk2n0wQ8c5Jt7LfV3bYh1pRa", "expiresAt": "2026-12-08T10:30:00Z", "pollAfterMs": 3000 }
+```
+
+`request` is 24 base64url characters. Limits: per address bucket of 2 refilling 1 per 30 s, and 6 per hour; per client address
+bucket of 10 refilling 1 per 3 minutes, and 20 per hour; per device 10 per hour; 300 emails per hour overall. A refusal is 429
+with `Retry-After`; the text never mentions accounts. Mail could not be handed over: 502 `mail_failed` (the request row stays and
+expires; nothing is echoed). Withdrawal: starting with a different address withdraws this device's unopened links to other
+addresses; the same address keeps earlier links valid.
+
+Errors: 400, 401, 413, 415, 429, 502. Tests: section 5 table of `design/server.md` (rules S-01 to S-12).
+
+### 5.3 E05 `GET /v1/auth/poll/{request}`
+
+Device that asked. Poll every 3 s for at most 15 minutes. Limit: bucket of 5 refilling 1 per 2 s per device.
+
+```json
+{ "status": "pending" }
+{ "status": "approved", "account": { "email": "person@example.org", "createdDay": "2026-12-08", "reviewer": false, "syncId": "k3v9x2ab" } }
+{ "status": "expired" }
+{ "status": "unknown" }
+```
+
+| Status | When |
+|---|---|
+| `pending` | Waiting; not yet expired. |
+| `approved` | The link was approved and this device is still signed in to that account. Repeats give the same answer. |
+| `expired` | Not approved within 15 minutes. |
+| `unknown` | No such request for this device, withdrawn, or the device has since signed out or switched account. Another device's request is always `unknown`. |
+
+The client stops on `approved`, `expired`, `unknown`, or 15 minutes. A network error keeps waiting. A client numbers each
+wait so an old wait cannot overwrite a newer one (client rule, owned by the app design). Errors: 401, 429.
+
+### 5.4 E06 `POST /v1/auth/approve`
+
+No authentication needed. Body cap 4 KB. Limit: 30 per minute per client address (bucket 30, refill 0.5 per second).
+
+```json
+{ "link": "dGhpcy1pcy1ub3QtYS1yZWFsLWxpbmstanVzdC1hbi1leGFtcGxl" }
+```
+
+Response 200 `{ "ok": true, "signedIn": false }`. `signedIn` is true only when the request carried the bearer of the device that asked
+(so the app can skip a poll). A request with another device's bearer, or none, signs in the asker and answers `signedIn: false`.
+Unknown, expired, withdrawn, used: 400 `link_invalid`, same message in every case. If signing the asker in fails, the approval is
+rolled back, the answer is 500, and the same link can be tried again. The browser page uses `POST /signin` (section 16), which calls
+the same function. Tests: rules S-13 to S-24.
+
+### 5.5 E07 `POST /v1/auth/signout`
+
+Device. No body. Unbinds this device from its account, withdraws this device's unopened links, ends nothing else. Idempotent: 200
+`{ "ok": true }` even when not signed in. Account data stays with the account. Tests: S-25 to S-27.
+
+## 6. Account
+
+### 6.1 E08 `GET /v1/me/devices`
+
+Account. Lists the devices signed in to the account.
+
+```json
+{ "devices": [
+  { "id": "q3JfX1eYk9sA2mTd", "label": "Pixel 8", "platform": "android", "createdDay": "2026-12-08", "lastSeenDay": "2026-12-08", "current": true },
+  { "id": "Rm4b7Wc1Hq0pLz9T", "label": "Pixel 6", "platform": "android", "createdDay": "2026-10-02", "lastSeenDay": "2026-11-20", "current": false } ] }
+```
+
+### 6.2 E09 `POST /v1/me/devices/{id}/signout`
+
+Account. Unbinds that device (it stays registered and becomes anonymous) and withdraws its unopened links. Another account's
+device id: 404. Idempotent. `{ "ok": true }`. Signing out the current device by this route is allowed and has the same effect
+as E07. Tests: `TestAccount_SignOutOtherDevice`, `TestAccount_CannotSignOutSomeoneElsesDevice`.
+
+## 7. E10 `POST /v1/sync`: visited and wishlist (REQ-09)
+
+Account. Body cap 256 KB. Limit: bucket of 12 refilling 1 per 10 s per account. One request pushes local changes and pulls the
+account's changes. It is safe to repeat. It works after weeks offline and with two phones.
+
+| Id | Decision |
+|---|---|
+| D-API-20 | The unit is one row per `(kind, placeId)`, where `kind` is `visited` or `wishlist`. |
+| D-API-21 | A row is present (`present: true`) or a remembered deletion (`present: false`, the "tombstone"). Tombstones are kept for the life of the account. |
+| D-API-22 | Last writer wins per row. The writer is compared by `at` (the person's clock, milliseconds), then by `device` (string comparison, larger wins). The server stamps `device` with the calling device's id; the client never sends it. |
+| D-API-23 | A pushed row that loses is not stored and is reported back in `lost`. A pushed row that equals the stored one in `at` and `device` is a no-op and reported accepted. |
+| D-API-24 | The server gives every stored change a number `seq` from one counter. The cursor is `"<syncId>.<seq>"`. A cursor from another account is 409 `cursor_mismatch`; the client then keeps its local rows, clears its cursor and pulls everything. |
+| D-API-25 | The response always includes every change after the cursor, the caller's own accepted rows too; applying a row is idempotent by `(at, device)`. |
+| D-API-26 | A row with `at` more than 24 hours after the server's clock is rejected (`at_in_future`). The client should keep the difference between `serverNowMs` and its own clock and add it to new `at` values when it exceeds 5 minutes. |
+| D-API-27 | An account holds at most 50,000 rows (all kinds, tombstones included). A push that would add more is 409 `sync_full`; rows that already exist can still be updated. |
+
+Request:
+
+```json
+{
+  "cursor": "k3v9x2ab.1204",
+  "limit": 300,
+  "items": [
+    { "kind": "visited", "placeId": "plaques-1201", "present": true, "day": "2026-12-01", "at": 1764590400000,
+      "name": "Blue plaque, Ada Lovelace", "layer": "plaques", "pos": [51.50730, -0.12760] },
+    { "kind": "wishlist", "placeId": "wd-q42", "present": false, "at": 1764676800000 }
+  ]
+}
+```
+
+| Field | Rule |
+|---|---|
+| `cursor` | optional; omit or `""` for everything. |
+| `limit` | optional, 1 to 500, default 300: the most changes returned. |
+| `items` | 0 to 500 rows. |
+| `kind` | `visited` or `wishlist`. |
+| `placeId` | as D-API-08. |
+| `present` | boolean. |
+| `day` | `YYYY-MM-DD`, a real date from 2000-01-01 to 1 day after the server's UTC date: the person's local calendar date. Required when `present` is true. For `visited` it is the day of the visit (visits imported from the website may be old); for `wishlist` the day it was added. |
+| `at` | integer milliseconds. |
+| `name` | at most 200 characters; the snapshot of the place name (the person's lists work without the place being loaded). Optional when `present` is false. |
+| `layer` | layer key; same rule. |
+| `pos` | `[lat, lon]`, 5 decimals, inside the UK and Ireland box (lat 49.8 to 61, lon -10.7 to 2). Optional when `present` is false. |
+
+Response 200:
+
+```json
+{
+  "items": [
+    { "kind": "visited", "placeId": "plaques-1201", "present": true, "day": "2026-12-01", "at": 1764590400000, "device": "q3JfX1eYk9sA2mTd",
+      "name": "Blue plaque, Ada Lovelace", "layer": "plaques", "pos": [51.5073, -0.1276] }
+  ],
+  "accepted": 2,
+  "lost": [ { "kind": "wishlist", "placeId": "wd-q42", "winner": { "at": 1764680000000, "device": "Rm4b7Wc1Hq0pLz9T", "present": true } } ],
+  "rejected": [ { "kind": "visited", "placeId": "x", "reason": "bad_place_id" } ],
+  "cursor": "k3v9x2ab.1207",
+  "more": false,
+  "serverNowMs": 1765190400000
+}
+```
+
+`reason` values for `rejected`: `bad_place_id`, `bad_layer`, `bad_day`, `bad_pos`, `bad_at`, `at_in_future`, `bad_kind`, `bad_name`. A rejected row is
+permanent (the client drops it from its queue and logs it); the other rows of the request are still applied. If `more` is true
+the client repeats with the returned `cursor` and `items: []` until `more` is false. The client stores `cursor` only after it
+has applied every returned row. Errors: 400, 401, 403 `not_signed_in`, 409 `cursor_mismatch`, 409 `sync_full`, 413, 429.
+
+Merge fixture: `core/fixtures/reports/sync-cases.json` (rows: stored, incoming, expected winner and `lost`), read by the server
+merge test and the client merge test. Tests: `TestSync_PushThenPullOnTwoDevices`, `TestSync_LaterWriterWins`,
+`TestSync_TieBreakOnDevice`, `TestSync_DeletionIsRemembered`, `TestSync_ResurrectOnlyByLaterWrite`, `TestSync_ReplayIsNoOp`,
+`TestSync_WeeksOfflineBothPhones`, `TestSync_CursorFromOtherAccountIs409`, `TestSync_FirstSyncAfterSignInMergesLocalRows`,
+`TestSync_FullAccount`, `TestSync_FutureAtRejected`, `TestSync_PagesWithMore`; client: `sync merge matches fixtures`.
+
+## 8. Reports (REQ-08, REQ-10)
+
+### 8.0 The report model
+
+One report is one visit to one place. `outcome` is required; every other part is optional. Example (all parts):
+
+```json
+{
+  "v": 1,
+  "id": "0193f0c2-7b1e-7c3a-9d4e-5a1b2c3d4e5f",
+  "place": { "id": "plaques-1201", "layer": "plaques", "name": "Blue plaque, Ada Lovelace",
+             "pos": [51.50730, -0.12760], "src": "openplaques 1201", "wikidata": "Q7259", "dataVersion": "2026-11-30.286e0343" },
+  "day": "2026-12-08",
+  "outcome": "found",
+  "origin": "sheet",
+  "presence": { "band": "at", "distanceM": 25, "accuracyM": 10 },
+  "condition": "fair",
+  "needs": ["clean", "signage"],
+  "access": "limited",
+  "position": { "lat": 51.50741, "lon": -0.12771, "method": "gps", "accuracyM": 8 },
+  "details": [ { "field": "name", "text": "The sign says Lovelace House" } ],
+  "note": "Moss on the lower half. Sign is hidden behind a bin.",
+  "client": { "app": "1.0.0", "platform": "android" }
+}
+```
+
+Minimal valid report: `{ "v":1, "id":"…", "place":{"id":"…","layer":"…","name":"…","pos":[…]}, "day":"…", "outcome":"not_looked", "client":{…} }`.
+
+**Value lists**
+
+| Field | Values | Meaning |
+|---|---|---|
+| `outcome` | `found`, `not_found`, `not_looked` | I found it (this is also "visited"); I looked and could not find it; I did not look (a note or a detail only). |
+| `origin` | `sheet`, `notification` | Made on the Log a visit sheet; made from a notification button. Default `sheet`. A `notification` report has `outcome: "found"` and nothing but `presence` optional. |
+| `condition` | `good`, `fair`, `poor`, `very_poor`, `cant_tell` | Per-layer wording is the app's. |
+| `needs` | `repair`, `clean`, `vegetation`, `safety`, `path`, `signage`, `other` | What it needs. Distinct, 1 to 7 values. |
+| `access` | `open`, `limited`, `restricted` | Open to all; open with conditions (permission, hours, fee, season); not open to the public now. |
+| `position.method` | `gps`, `map` | Taken from the phone's fix; placed by hand on the map. |
+| `details[].field` | `name`, `kind`, `year`, `artist`, `description`, `layer`, `position`, `other` | Which fact is wrong. |
+| `presence.band` | `at`, `near`, `away`, `unknown` | Section 8.0.2. |
+| `client.platform` | `android`, `ios`, `web` | |
+
+**Which parts go with which outcome** (D-API-30; enforced by the server, 422 `invalid` with `reason: "part_not_allowed"`; fixtures
+`invalid/part-*.json`):
+
+| Part | `found` | `not_found` | `not_looked` |
+|---|---|---|---|
+| `presence` | yes | yes | yes |
+| `condition` | yes | no | no |
+| `needs` | yes | no | no |
+| `gone` (only the value `true`) | no | yes | no |
+| `access` | yes | yes | no |
+| `position` | yes | no | no |
+| `details` | yes | yes | yes |
+| `note` | yes | yes | yes |
+
+"The location is wrong" is `details` with `field: "position"` (and `not_found` if it could not be found). "The location is wrong and
+it is actually here" is `found` plus `position`. A `position` part is itself a claim that the old position is wrong.
+
+**Rules per field** (D-API-31; each is an `invalid/*.json` fixture):
+
+| Field | Rule |
+|---|---|
+| `v` | The integer `1`. Higher: 422 `invalid`, `reason: "report_version_unsupported"`; the app keeps the report until it is updated. |
+| `id` | Lower-case canonical UUID version 7 (36 characters). The embedded millisecond time must be at or after 2026-01-01 and at most 1 day after the server's clock. |
+| `place.id`, `place.layer` | D-API-08. |
+| `place.name` | 1 to 200 characters, trimmed, no control characters. A snapshot. |
+| `place.pos` | `[lat, lon]` numbers inside lat 49.8 to 61, lon -10.7 to 2; rounded to 5 decimals by the server. A snapshot of the position the phone showed. |
+| `place.src` | optional, at most 200 characters. |
+| `place.wikidata` | optional, `^Q[0-9]{1,12}$`. |
+| `place.dataVersion` | `^[A-Za-z0-9._-]{1,40}$`. |
+| `day` | A real calendar date `YYYY-MM-DD`: the person's local date of the visit. From 400 days before to 1 day after the server's UTC date. |
+| `presence` | Optional. Section 8.0.2. |
+| `condition`, `needs`, `access`, `outcome`, `origin` | Values above; `needs` has no duplicates and is stored sorted. |
+| `gone` | Only `true`. `false` is invalid. |
+| `position.lat`, `position.lon` | In the box above; rounded to 5 decimals. |
+| `position.accuracyM` | Integer 1 to 50; required for `gps`, forbidden for `map`. |
+| distance moved | The server computes the great-circle distance from `place.pos` to `position`; it must be 5 m to 50,000 m (`reason: "move_too_small"` or `"move_too_far"`). |
+| `details` | 0 to 5 entries; `field` unique except `other` (at most 2); `text` 1 to 200 characters, except for `position` where it may be empty; no control characters. |
+| `note` | After trimming, 1 to 500 characters (counted as Unicode code points), no control characters except line feed, at most 8 line feeds. |
+| `client.app` | semver, at most 20 characters. |
+
+The server stores the canonical form: known fields only, keys sorted, numbers at 5 decimals, `needs` sorted, strings trimmed and in
+Unicode NFC. Its SHA-256 is the report's content hash (`body_hash`).
+
+#### 8.0.1 What is public and what waits (D-API-32)
+
+Public at once, as numbers and dates only, in the community status (section 9): the counts of people who found it and who could not,
+the dates, the condition, the `needs` counts, the `access` counts, and "may be gone". Never names, emails or times of day.
+
+Waits for the owner: `position`, `gone` (as a change to the map), `access` (as a change to the map), each `details` entry, the
+`note` text. Nothing on the map changes without the owner's acceptance. Not reviewed: `outcome`, `condition`, `needs`, `presence`.
+
+#### 8.0.2 How "was the person at the place" is worked out on the phone (D-API-33, REQ-14)
+
+The phone sends the answer, not its coordinates. The function is `derivePresence(fix, place, nowMs)` in `core/`; fixture
+`core/fixtures/reports/presence-cases.json` (inputs and expected outputs), read by the core tests and by the server's consistency test.
+
+1. The fix is the phone's latest position fix taken within 120 seconds before the person taps Save, and only if the report's `day` is the
+   person's local today. Otherwise there is no fix.
+2. `unknown` if there is no fix, location permission is off, the fix's accuracy is worse than 100 m, or the platform flags the fix as a
+   mock location.
+3. Let `d` be the distance in metres from the fix to the place's position as the app database holds it (not to a proposed position).
+   Let `limit` be 75, or 250 when the place is marked approximate.
+4. `at` if `d <= limit` and accuracy is 50 m or better.
+5. Otherwise `near` if `d <= 500`.
+6. Otherwise `away`.
+
+Sent fields: `band` always; `accuracyM` (integer, rounded up to the next 5, 5 to 100) for `at` and `near`; `distanceM` (rounded up to the
+next multiple of 25) for `at` and `near` only. For `away` and `unknown` neither is sent. A `position` with `method: "gps"` is
+standing at the proposed position by definition; the report may still have any band. The server checks consistency only:
+`at` needs `distanceM <= 250` and `accuracyM <= 50`; `near` needs `distanceM <= 500` and `accuracyM <= 100`; `away` and
+`unknown` carry no distance or accuracy (422, `reason: "presence_inconsistent"`).
+
+#### 8.0.3 Fixture files (D-API-34)
+
+All under `core/fixtures/reports/`; read by the TypeScript tests (`core/src/reports/*.test.ts`) and the Go tests
+(`server/internal/report/*_test.go`). A fixture change changes both suites at once.
+
+| File | Content | Read by |
+|---|---|---|
+| `valid/minimal.json`, `valid/full.json`, `valid/found-condition-needs.json`, `valid/not-found-gone.json`, `valid/position-gps.json`, `valid/position-map.json`, `valid/not-looked-note.json`, `valid/notification.json` | one valid report each | TS `validateReport`, Go `report.Validate` |
+| `valid/*.canonical.json` | the canonical form of each | Go canonicaliser; TS `canonicalise` |
+| `invalid/<case>.json` | `{ "report": {…}, "expect": { "status": 422, "error": "invalid", "field": "…", "reason": "…" } }`, one per rule: `outcome-missing`, `outcome-unknown`, `part-condition-with-not-found`, `part-gone-with-found`, `part-position-with-not-found`, `part-needs-with-not-looked`, `gone-false`, `position-outside-box`, `move-too-small`, `move-too-far`, `gps-without-accuracy`, `map-with-accuracy`, `note-too-long` (501 code points), `note-control-char`, `needs-duplicate`, `needs-unknown`, `details-too-many`, `details-empty-text`, `day-format`, `day-in-future`, `day-too-old`, `id-not-v7`, `id-time-in-future`, `version-unsupported`, `presence-inconsistent`, `place-id-bad` | both |
+| `presence-cases.json` | `[ { "fix": {…}|null, "place": {…}, "nowMs": …, "dayIsToday": true, "expect": {…} } ]` | TS `derivePresence`; Go presence consistency |
+| `sync-cases.json` | `[ { "stored": {…}|null, "incoming": {…}, "expect": "accepted"|"noop"|"lost" } ]` | TS merge; Go merge |
+| `status-rollup.json` | scenarios `{ "nowDay": "…", "accounts": […], "reports": […], "expect": {…public status…} }` | Go roll-up; TS status parser |
+| `export/accepted.json`, `export/corrections.expected.json`, `export/layer-source.json`, `export/overrides.expected.json`, `export/built.expected.json` | the export round trip (see `design/server.md` section 8) | Go export; Node `apply-corrections` and build tests |
+
+Under `core/fixtures/auth/`:
+
+| File | Content | Read by |
+|---|---|---|
+| `email-normalise.json` | `[ { "in": " Person@Example.org ", "out": "person@example.org" } , { "in": "a@b", "out": null } ]`, with all of: spaces, case, no `@`, `a@b`, `@x.org`, `x@`, inner space, `<` `>`, CR, LF, NUL, non-ASCII, 255 characters, double dot, leading hyphen label | TS `normaliseEmail`; Go `auth.NormaliseEmail` |
+| `deep-links.json` | `[ { "url": "…", "token": "…"|null } ]`: accepted only for `https`, the configured host, path `/signin` (one trailing slash allowed), exactly one `t` of 43 base64url characters, no userinfo or port; look-alike hosts, `http`, extra path, empty and duplicate `t`, fragments | TS `parseSignInLink`; Go checks the links it builds |
+| `signin-flow.json` | named scripted scenarios (`start`, `approve`, `poll`, `signout`, `advance` the clock, `mail` read), each step with the expected status and body shape: ask then approve then poll; link opened on another device; second request; expiry; reuse; withdrawal on a different address; withdrawal on sign-in and sign-out; failed completion undone | Go (server, fake clock and mailer); TS (the app's auth store against a scripted fake) |
+| `error-codes.json` | the error table of section 2 with the client action of D-API-10 | TS error classifier; Go check that every emitted code is listed |
+
+### 8.1 E11 `POST /v1/reports`
+
+Account. Body cap 16 KB. Limits: per account bucket of 30 refilling 1 per 2 minutes, 150 per day; per place and account at most 5 per
+`day`; at most 2,000 active reports per account. Idempotent on `id` (D-API-35): the first call stores and answers 201; any repeat
+with the same content answers 200 with the stored result (also after the report was withdrawn: it stays withdrawn); the same `id` with different
+content is 409 `id_conflict`. Offline queued reports are sent oldest first, one at a time.
+
+Request: the report. Response 201 or 200:
+
+```json
+{ "report": { "id": "0193f0c2-7b1e-7c3a-9d4e-5a1b2c3d4e5f", "placeId": "plaques-1201", "layer": "plaques", "day": "2026-12-08",
+              "outcome": "found", "status": "active", "createdDay": "2026-12-08",
+              "parts": [ { "part": "position", "review": "pending" }, { "part": "detail:0", "review": "pending" }, { "part": "note", "review": "pending" } ] } }
+```
+
+`status` is `active` or `withdrawn`. `review` is `pending`, `accepted`, `rejected` or `stale`. Part names are `position`, `gone`, `access`,
+`detail:<index>`, `note`. A report from a muted account is stored and answered exactly the same (D-API-36: the person is not told).
+Errors: 400, 401, 403, 409 (`id_conflict`, `too_many_for_place`, `report_limit`), 413, 415, 422, 426, 429.
+Tests: `TestReports_CreateIs201ThenReplayIs200`, `TestReports_ReplayAfterWithdrawStaysWithdrawn`, `TestReports_SameIdDifferentContentIs409`,
+`TestReports_UnknownPlaceIdAccepted`, `TestReports_PartMatrix`, `TestReports_ValidationFixtures`, `TestReports_NeedsSignIn`,
+`TestReports_RateLimited`, `TestReports_FiveAPlacePerDay`, `TestReports_NoDuplicateCountAfterRetry`; client `outbox sends once after lost answer`.
+
+### 8.2 E12 `GET /v1/reports?cursor=&limit=&place=`
+
+Account. The caller's own reports, newest first. `limit` 1 to 100, default 50; `place` filters by place id.
+
+```json
+{ "reports": [ { "id": "…", "status": "active", "createdDay": "2026-12-08", "parts": [ { "part": "note", "review": "pending" } ],
+                 "report": { "v": 1, "id": "…", "place": { }, "day": "2026-12-08", "outcome": "found" } } ],
+  "next": "2041" }
+```
+
+`report` is the stored canonical report. `next` is `null` on the last page. Withdrawn reports appear with `status: "withdrawn"` for 30 days.
+
+### 8.3 E13 `GET /v1/reports/{id}`
+
+Account. One of the caller's own reports in the E12 shape (the item, not the list). Someone else's id: 404.
+
+### 8.4 E14 `DELETE /v1/reports/{id}`
+
+Account. Withdraws the report: it stops counting in the community status at once and its pending parts leave the review queue.
+Parts the owner already accepted stay accepted and stay on the map (a merged correction has no link to the person); the app warns
+before sending (REQ-14). Idempotent: 200 with the report (`status: "withdrawn"`) each time. Unknown or someone else's id: 404 (the
+client treats 404 on a delete as done). Tests: `TestReports_WithdrawRemovesFromStatus`, `TestReports_WithdrawLeavesAcceptedCorrection`,
+`TestReports_WithdrawOthersIs404`, `TestReports_WithdrawTwice`.
+
+## 9. Community status (REQ-08)
+
+The record (all keys optional except `id`; absent means none):
+
+```json
+{ "id": "plaques-1201",
+  "found":    { "n": 3, "last": "2026-11-12" },
+  "notFound": { "n": 2, "last": "2026-12-01" },
+  "condition": { "value": "fair", "n": 2, "of": 3 },
+  "needs":  { "clean": 2, "path": 1 },
+  "access": { "limited": 2 },
+  "mayBeGone": true,
+  "day": "2026-12-01" }
+```
+
+`found.n` is the number of different people who found it in the last 24 months. `notFound.n` is the number whose latest log is "could
+not find it" and later than the latest find. `condition.of` is how many people gave a condition. `day` is the day the record last changed. The
+exact algorithm and constants are in `design/server.md` section 7. The wording on the place card is the app's (`ux.md`).
+
+### 9.1 E15 `GET /v1/status?ids=a,b,c`
+
+Device (signed in or not). 1 to 100 ids (D-API-08). Limit: the device bucket. Ids with no record are absent from the answer.
+
+```json
+{ "status": [ { "id": "plaques-1201", "found": { "n": 3, "last": "2026-11-12" } } ], "asOf": "4711" }
+```
+
+The app uses this for a place card when online. Cache-Control `no-store`. Errors: 400 (`field: "ids"`), 401, 429.
+
+### 9.2 E16 `GET /v1/status/changes?since=&limit=`
+
+Device. Everything that changed after the cursor, oldest change first. `since` is absent or `0` for everything. `limit` 1 to 1,000,
+default 500. A place that lost its last report appears as `{ "id": "…", "removed": true }`.
+
+```json
+{ "items": [ { "id": "plaques-1201", "found": { "n": 3, "last": "2026-11-12" }, "day": "2026-12-01" }, { "id": "wd-q42", "removed": true } ],
+  "cursor": "4711", "more": false }
+```
+
+The client stores `cursor` after applying every item, repeats while `more`, and does a full resync (no `since`) when it has not synced for 300
+days (removal markers are kept for 400 days). A `since` larger than the server's highest number is 409 `cursor_mismatch` (the server was
+restored from an older backup): the client does a full resync. Size: a record is about 150 bytes, a page of 1,000 about 150 KB; the
+whole 120,000-place set would be 120 pages once, then only changes. Tests: `TestStatus_ByIds`, `TestStatus_ChangesPaging`,
+`TestStatus_RemovedMarker`, `TestStatus_CursorAheadIs409`, `TestStatus_NoPersonalData`, `TestStatus_ChangesQueryUsesIndex` (query plan),
+`TestStatus_FullSetOf120kPlacesPagesWithBoundedMemory`.
+
+## 10. Suggest a data source (REQ-11)
+
+### 10.1 E17 `POST /v1/suggestions`
+
+Account. Body cap 4 KB. Limits: 5 per day and 20 unclosed per account. Idempotent on `id` exactly as reports (201 then 200; different content
+409 `id_conflict`). The URL is stored as text and never fetched.
+
+```json
+{ "id": "0193f0c2-7b1e-7c3a-9d4e-5a1b2c3d4e60",
+  "name": "County sculpture trail register",
+  "url": "https://example.org/sculpture-trail",
+  "covers": "Public sculpture in Devon",
+  "layer": "artwork",
+  "size": "about 300 records",
+  "format": "csv",
+  "licence": "ogl",
+  "why": "Has dated photos and exact positions.",
+  "iRunIt": false,
+  "contactOk": false }
+```
+
+| Field | Rule |
+|---|---|
+| `id` | UUIDv7 as for reports. |
+| `name` | required, 1 to 120 characters. |
+| `url` | optional, `http` or `https`, at most 300 characters, no userinfo, valid URL. |
+| `covers` | required, 1 to 200 characters. |
+| `layer` | optional layer key, or `new`. |
+| `size` | optional, at most 60 characters. |
+| `format` | `csv`, `geojson`, `api`, `web_page`, `other`, `unknown`. |
+| `licence` | `ogl`, `cc0`, `cc_by`, `cc_by_sa`, `odbl`, `public_domain`, `unknown`, `other`. |
+| `why` | optional, at most 500 characters. |
+| `iRunIt`, `contactOk` | booleans; `contactOk` default false. When true the owner may email the account address about this suggestion. |
+
+Response 201 or 200: `{ "suggestion": { "id": "…", "status": "new", "createdDay": "2026-12-08" } }`. `status`: `new`, `seen`, `accepted`, `declined`, `done`.
+Tests: `TestSuggestions_CreateAndReplay`, `TestSuggestions_Validation`, `TestSuggestions_UrlNeverFetched`, `TestSuggestions_Limits`,
+`TestSuggestions_NeedSignIn`.
+
+### 10.2 E18 `GET /v1/suggestions`
+
+Account. The caller's own suggestions: `{ "suggestions": [ { "id": "…", "name": "…", "status": "seen", "createdDay": "…" } ] }`, newest first, at most 50.
+
+## 11. E19 `GET /v1/me/export`: download my data (REQ-14)
+
+Account. Limit 5 per hour per account. Response 200, `Content-Type: application/json`, `Content-Disposition: attachment; filename="interesting-rocks-data.json"`,
+`Cache-Control: no-store`. Streamed. Content:
+
+```json
+{ "format": "interesting-rocks-export-1",
+  "exportedDay": "2026-12-08",
+  "account": { "email": "person@example.org", "createdDay": "2026-12-08" },
+  "devices": [ { "id": "…", "label": "Pixel 8", "platform": "android", "createdDay": "…", "lastSeenDay": "…" } ],
+  "visited":  [ { "placeId": "…", "present": true, "day": "…", "name": "…", "layer": "…", "pos": [0, 0], "at": 0 } ],
+  "wishlist": [ ],
+  "reports": [ { "status": "active", "createdDay": "…", "parts": [ { "part": "note", "review": "pending" } ], "report": { } } ],
+  "suggestions": [ { "id": "…", "name": "…", "status": "new", "createdDay": "…", "contactOk": false } ],
+  "notes": "Positions in reports are only those you chose to send for a place. Your phone's position is never stored." }
+```
+
+Tests: `TestExport_ContainsEverythingStored` (compares against a list of every table that holds the person's rows), `TestExport_OnlyOwnData`,
+`TestExport_DeletedAccountGets401or403`.
+
+## 12. Delete my account (REQ-14)
+
+Two ways, one result: the app (E20 then E21) and the web page (section 16). Deleting is immediate and complete for what the server holds
+(`design/server.md` section 10 lists what goes and what stays without a link).
+
+### 12.1 E20 `POST /v1/me/deletion`
+
+Account. No body. Emails the account address a message holding a link and a 6-digit code, both valid for 30 minutes. Limit: 3 per hour per account.
+Response 200 `{ "sent": true, "expiresAt": "2026-12-08T11:00:00Z" }`. Errors: 401, 403, 429, 502. (A phone someone else picks up cannot delete the account:
+the code is in the mailbox.)
+
+### 12.2 E21 `POST /v1/me/delete`
+
+Account. Body `{ "code": "123456" }`, cap 1 KB. The code allows 5 wrong tries, then it is dead. Response 200
+`{ "deleted": true, "removed": { "reports": 4, "syncRows": 211, "devices": 2, "suggestions": 1 } }`. After this the device token is dead:
+every later call is 401 `invalid_token`. Wrong, expired or used code: 400 `code_invalid`. Tests: `TestDelete_InAppWithCode`, `TestDelete_WrongCodeFiveTimes`,
+`TestDelete_CodeExpires`, `TestDelete_TokensDeadAfterwards`, `TestDelete_RequestNeedsSignIn`.
+
+## 13. Review (REQ-10)
+
+Reviewer only (the allow-list is `REVIEWER_EMAILS`; 403 `forbidden` otherwise; checked on every call). These JSON endpoints and the
+HTML review pages (section 16) use the same functions. The reviewer never sees an email: authors appear as `author`, a 6-character handle
+(first 6 hex characters of HMAC-SHA256(secret, user id)).
+
+### 13.1 E22 `GET /v1/review/queue?cursor=&limit=&kind=`
+
+`limit` 1 to 100, default 50; `kind` is one of the part names without index (`position`, `gone`, `access`, `detail`, `note`). Order and the 300-item window are in
+`design/server.md` section 8.
+
+```json
+{ "items": [
+   { "reportId": "0193f0c2-7b1e-7c3a-9d4e-5a1b2c3d4e5f", "part": "position", "placeId": "plaques-1201", "layer": "plaques",
+     "placeName": "Blue plaque, Ada Lovelace", "day": "2026-12-08", "author": "a1b2c3", "presence": { "band": "at", "distanceM": 25, "accuracyM": 10 },
+     "payload": { "from": [51.5073, -0.1276], "to": [51.50741, -0.12771], "movedM": 14, "method": "gps" },
+     "corroboratedBy": 1, "flags": [], "createdDay": "2026-12-08" } ],
+  "next": null, "pending": 37, "waiting": 0 }
+```
+
+`payload` by part: `position` as shown; `gone` `{}`; `access` `{ "value": "limited" }`; `detail` `{ "field": "name", "text": "…" }`; `note` `{ "text": "…" }`.
+`flags` lists `url`, `email`, `phone` when the text contains one. `pending` is all pending parts; `waiting` is how many lie beyond the 300 shown.
+
+### 13.2 E23 `POST /v1/review/decisions`
+
+Body cap 16 KB, at most 50 decisions.
+
+```json
+{ "decisions": [
+  { "reportId": "…", "part": "position", "decision": "accept" },
+  { "reportId": "…", "part": "note", "decision": "publish", "text": "Moss on the lower half." },
+  { "reportId": "…", "part": "detail:0", "decision": "reject" } ] }
+```
+
+| Part | Allowed `decision` | `text` |
+|---|---|---|
+| `position`, `gone`, `access` | `accept`, `reject`, `undo` | not allowed |
+| `detail:n` | `accept`, `reject`, `undo` | optional, 1 to 200 characters: the corrected wording that goes into the map |
+| `note` | `publish`, `keep`, `reject`, `undo` | optional, 1 to 500 characters: the edited wording (names removed). `publish` puts the note in the map; `keep` acknowledges it privately and exports nothing. |
+
+`undo` returns a decided part to `pending` and is refused (`reason: "already_exported"`) once its correction has been exported.
+Response 200: `{ "results": [ { "reportId": "…", "part": "position", "review": "accepted" }, { "reportId": "…", "part": "x", "error": "not_found" } ] }`.
+Item errors: `not_found`, `not_pending`, `bad_decision`, `already_exported`, `bad_text`. A withdrawn report's part is `not_pending`.
+
+### 13.3 E24 mute
+
+`POST /v1/review/mute` and `/unmute`, body `{ "author": "a1b2c3" }`. Muting hides the author's reports from the community status and the queue; they stay stored and
+are still answered normally to the author. 200 `{ "ok": true }`; unknown handle: 404.
+
+### 13.4 E25 suggestions
+
+`GET /v1/review/suggestions?status=new&cursor=&limit=` returns suggestions in the E17 shape plus `contact` (the account email, only when `contactOk`
+is true) and `author`. `POST /v1/review/suggestions/{id}` with `{ "status": "seen"|"accepted"|"declined"|"done" }`. 200 `{ "ok": true }`.
+
+Tests for the review endpoints: `TestReview_AnonymousIs401`, `TestReview_PlainUserIs403`, `TestReview_AllowListedUserIs200`,
+`TestReview_DemotedByConfigIs403AtOnce`, `TestReview_QueueOrder`, `TestReview_DecisionPerPart`, `TestReview_UndoBeforeExport`,
+`TestReview_UndoAfterExportRefused`, `TestReview_MuteHidesAuthor`, `TestReview_NoEmailsInQueue`, `TestReview_StaleAfter90Days`.
+
+## 14. E26 the data files
+
+`GET` and `HEAD /data/manifest.json` and `GET /data/{file}`. No authentication. The server serves the files in `DATA_DIR` and nothing else. What the files
+contain, their names and the manifest fields are owned by `data.md`; this section says only how they are served.
+
+| Rule | Value |
+|---|---|
+| File name | must match `^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$`, be a regular file directly in `DATA_DIR` (no sub-folders, no links followed). Otherwise 404. |
+| Content-Type | `.json` as `application/json`; `.gz` as `application/gzip`; `.db`, `.bin` as `application/octet-stream`; others 404. Never `Content-Encoding`. The bytes served are the bytes on disk. |
+| Ranges | `Accept-Ranges: bytes`; `Range` and `If-Range` supported so a download resumes. |
+| Validators | strong `ETag` (SHA-256 of the file, computed once and kept until the modification time changes), `Last-Modified`, `Content-Length`; `If-None-Match` gives 304. |
+| Caching | `manifest.json`: `Cache-Control: no-cache`. Any other file: `public, max-age=31536000, immutable` (names carry the version). |
+| CORS | `Access-Control-Allow-Origin: *` for `GET` and `HEAD` (public data, no credentials). |
+| Limits | 6 concurrent downloads; each may take up to 10 minutes; per client address 20 requests per minute; the global in-flight cap does not apply to downloads. |
+
+Tests: `TestData_ServesManifestNoCache`, `TestData_RangeResume`, `TestData_NoTraversal` (`..`, encoded slashes, backslash, absolute path, link out of the folder),
+`TestData_NoContentEncodingOnGzip`, `TestData_ImmutableOnVersionedFiles`, `TestData_Etag304`, `TestData_UnknownExtension404`, `TestData_DownloadsCapped`.
+
+## 15. E27 `GET /.well-known/assetlinks.json`
+
+No authentication. 200 `application/json`, no redirect, `Cache-Control: public, max-age=3600`. Built from `APP_ID` (default `io.github.edwh.interestingrocks`),
+`ASSETLINKS_FINGERPRINTS` (comma list of upper-case colon-separated SHA-256 certificate fingerprints) and, when set, `ASSETLINKS_DEBUG_FINGERPRINT` for the
+debug build (`<APP_ID>.dev`). When no fingerprint is set the path answers 404 (an empty list would claim nothing and hide the mistake).
+
+```json
+[ { "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": { "namespace": "android_app", "package_name": "io.github.edwh.interestingrocks",
+                "sha256_cert_fingerprints": ["AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99"] } } ]
+```
+
+The app's intent filter (the mobile design owns it): `autoVerify`, scheme `https`, host from `PUBLIC_URL`, path `/signin`. Tests:
+`TestAssetLinks_Json`, `TestAssetLinks_404WhenUnset`, `TestAssetLinks_DebugEntry`.
+
+## 16. E28 pages the server renders
+
+HTML, server rendered, no scripts, no external resources, no cookies except review sessions. Every page sends the security headers in
+`design/server.md` section 13. The words on them are plain; the sign-in and deletion pages are written by the server design, the visual style is the
+website's tokens in one inline stylesheet (`ux.md` owns the tokens; this server uses the colours and fonts' fallbacks only).
+
+| Path | Method | Behaviour |
+|---|---|---|
+| `/` | GET | Short page: what this server is, links to `/privacy` and `/account/delete`. |
+| `/robots.txt` | GET | `Disallow: /`. |
+| `/privacy` | GET | The privacy notice (outline in `design/server.md` section 11). |
+| `/signin?t=<link>` | GET | A page with a button "Sign in on my phone". It is the same page for any `t` (valid or not) and changes nothing. With no `t` it says the link is incomplete. `Cache-Control: no-store`, `Referrer-Policy: no-referrer`. |
+| `/signin` | POST | Form `application/x-www-form-urlencoded`, field `t`. Approves as E06. 200 page "You are signed in. Go back to the app." or 400 page "This link has expired or has already been used. Ask for a new one in the app." (same page for every failure). |
+| `/account/delete` | GET | A form asking for the account's email address and explaining what deletion does. |
+| `/account/delete` | POST | Field `email`. Always shows "If that address has an account we have emailed it a link. It works for 30 minutes." and sends mail only when an account exists (the mail is sent after the answer, so timing is the same). Limits: per address 3 per hour, per client address 5 per hour. |
+| `/account/delete/confirm?t=<link>` | GET | A page with a button "Delete my account and data". Same page for any `t`; changes nothing. |
+| `/account/delete/confirm` | POST | Field `t`. Deletes as E21. 200 "Your account and data have been deleted." or the same 400 page as the sign-in page. |
+| `/review/signin` | GET, POST | Form for the reviewer's email. Always answers "If this address may review, a link has been sent." The mail goes only to allow-listed addresses. |
+| `/review/session` | GET, POST | Opened from the emailed link: GET shows a button; POST (field `t`) starts a browser session cookie (section 13 of `design/server.md`) and redirects to `/review`. |
+| `/review` | GET | Queue page (E22 as HTML), 50 per page, filter by part kind; each item has Accept and Reject buttons (a form POST to `/review/decide`). Needs a session cookie, else redirects to `/review/signin`. |
+| `/review/decide`, `/review/mute`, `/review/unmute`, `/review/signout` | POST | Form posts with a CSRF field; same effects as E23 and E24. |
+| `/review/suggestions` | GET, POST | List and status change (E25 as HTML). |
+
+Tests: `TestPages_SigninGetDoesNotApprove`, `TestPages_SigninHeadDoesNotApprove`, `TestPages_SigninPostApproves`, `TestPages_SigninSameForBadToken`,
+`TestPages_DeleteFormNeutralAnswer`, `TestPages_DeleteConfirmGetDoesNotDelete`, `TestPages_DeleteWithoutApp`, `TestPages_ReviewNeedsSession`,
+`TestPages_ReviewCsrfRequired`, `TestPages_NoExternalResources` (every page's HTML has no `http(s)://` URL in `src`, `href` to other hosts or `<script>`).
+
+## 17. Client bits the server depends on (stated so they can be checked)
+
+The app, not this file, owns these; the server design assumes them.
+
+| Assumption | Why |
+|---|---|
+| The device token lives in secure storage; a read that returns nothing for an install that once had a token never registers a new device for ten minutes. | A lost token would sign the person out (the failure the reference research found). |
+| A report's `id` is made when the sheet is saved and never changes. | Idempotency. |
+| The outbox sends in order, one request at a time, and honours D-API-10. | No duplicates. |
+| Sync rows carry `at` and the writing device's id in the phone's database, because pulled rows must compare. | D-API-22. |
+| Signing in to a different account on the same phone puts the previous account's synced rows aside and clears the sync cursor. | D-API-24. |
+
+## Tests
+
+Server tests are Go (`go test -race`) through `httptest` with a fake mailer and a fake clock; "core unit" is Vitest in `core/`; "app unit" is Vitest in `mobile/`;
+"data build" is the Node test runner. Each name below is a test (or a small group sharing a prefix) that must exist.
+
+| Level | Tests |
+|---|---|
+| Server | Every `Test...` named in sections 4 to 16 above. The sign-in rules S-01 to S-41 of `design/server.md`. `TestErrors_OneShape` (every error response decodes into the section 2 shape and its code is in `error-codes.json`). `TestLenientReader_UnknownFieldsIgnored`. `TestUpgradeRequired_426`. `TestRequestId_Header`. `TestBodyCaps_413PerEndpoint`. `TestContentType_415`. |
+| Core unit | `validateReport matches valid and invalid fixtures`, `canonicalise matches .canonical.json`, `derivePresence matches presence-cases`, `normaliseEmail matches fixtures`, `parseSignInLink matches deep-links`, `sync merge matches sync-cases`, `status parser accepts every rollup expectation`, `error classifier matches error-codes`. |
+| App unit | The auth store plays `signin-flow.json` against a scripted fake; the outbox follows D-API-10 for every row of `error-codes.json`. |
+| Browser end to end | Sign in (captured mail), report, withdraw, sync across two browser contexts, delete from the web page, against the real Go server. |
+| Data build (Node) | The `apply-corrections` and export round-trip tests listed in `design/server.md` section 8. |
+
+## What this section needs from the others
+
+- **data.md**: the user database must store, for every visited and wishlist row, `at` (milliseconds), the writing device's id (`writer`), `present`, `day` and the place snapshot (name, layer, position), and keep tombstones, so the merge rule of D-API-22 can run on the phone. It must keep the sync cursor per account and clear it on account switch. It owns the outbox table for reports, whose row keeps the report JSON exactly as sent plus its attempt count and last error.
+- **data.md**: `GET /data/...` serves whatever is in `DATA_DIR`; the build must write `manifest.json` last and use versioned file names so `immutable` caching is safe. The place's `src` and `wikidata` (when known) are needed by the report writer to fill `place.src` and `place.wikidata`.
+- **alerts.md**: a notification button that marks a place visited produces a visited sync row (`at` = tap time). If it also produces a report, the report has `origin: "notification"`, `outcome: "found"`, nothing else but `presence`, and a UUIDv7 made by the native outbox when the tap happens. Default taken: it produces the sync row only, no report.
+- **ux.md**: the screens and words for sign-in waiting, errors (one sentence per `error` code), the Log a visit sheet and its mapping to the parts above, the warning before sending a note or a moved pin that accepted text cannot be fully withdrawn, the status card wording, the deletion flow, the suggestion form, and the privacy notice's in-app link.
+- **architecture.md**: the app's build configuration holds `PUBLIC_URL` and the API base address; a single HTTP client enforces D-API-10 and sends the `User-Agent` of D-API-07; the Android intent filter and the Capacitor WebView origin `https://localhost` must match the CORS list in `design/server.md`.
+- **testing.md**: a harness that starts the real server on a port from 7400 to 7499 with `ROCKS_ENV=test`, a temporary state folder and `MAIL_OUTBOX_DIR`, and reads the mail files; a fake clock endpoint is not offered by the server, so tests that need time to pass use `ROCKS_TEST_CLOCK_FILE` (documented in `design/server.md`).
+
+## Objections to the brief
+
+1. **Brief H says the device "polls while it waits".** Kept. But the brief's "approval signs in the device that asked" is made literal here (D-API-12): the poll does no work. This is a clarification, not an objection.
+2. **Brief I says reports roll up "at once"; research says only accounts at least 48 hours old count.** Kept as a rule (`design/server.md` section 7), which means a brand-new account's first reports appear in the public status two days later. The brief's "at once" is therefore "as soon as the account is eligible". Flagged so the owner can set the constant to 0.
+3. None blocks a requirement.
+
+## Open issues
+
+| Issue | Default taken |
+|---|---|
+| Should a notification "Mark visited" also send a report? | No: a visited sync row only (see needs from alerts.md). The API accepts `origin: "notification"` if alerts.md decides otherwise. |
+| Clock skew between phones decides sync ties. | Client adds the server-minus-phone difference when it exceeds 5 minutes; a phone with a wrong clock can still lose or win a tie. Accepted. |
+| Minimum age and controller identity in the privacy notice. | 13 and over; the owner's name and a contact address come from `OWNER_NAME` and `OWNER_CONTACT_EMAIL`. |
+| Whether the web deletion page needs a CAPTCHA. | No; mail-link confirmation and per-address limits only. |
+| IPv6 clients all share a /64 limit. | One /64 counts as one client address. |
+| Photo evidence on reports. | None in version 1 (requirement reading 7). |
+
+## Not in this version
+
+Photo uploads; push notifications; a missing-place report (a new place goes through "Suggest a data source"); anonymous (signed-out) reports; a typed fallback code for sign-in; an admin API outside the allow-list; webhooks; bulk status download as a file; GraphQL; server-side search; importing visits from the website through the API (the app imports locally and then syncs); end-to-end encryption of sync rows.

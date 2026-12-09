@@ -1,0 +1,973 @@
+# Server design
+
+Owner: the server and everything that crosses the wire. The HTTP contract (paths, bodies, errors, the report model, fixtures) is in
+`../api.md`; this file says how the server is built and why. Requirement ids are `REQ-nn`; decisions are `D-SRV-nn`; sign-in rules are `S-nn`.
+Written 8 December 2026. Brief section J, K and H are the frame.
+
+## 1. What this server is
+
+One Go program, one SQLite file, one core, under 1 GB of memory. It listens on loopback behind a TLS proxy. It does seven jobs: devices and
+sign-in, sync of visited and wishlist, reports, community status, review and export, data files, and a few HTML pages.
+
+| Id | Decision | Reason / requirement |
+|---|---|---|
+| D-SRV-01 | Go 1.26, standard library `net/http` router (method and path patterns), `log/slog` JSON, `database/sql` with `modernc.org/sqlite` (`CGO_ENABLED=0`), `html/template`, `net/smtp`. No other module. | Brief A and J; licences. |
+| D-SRV-02 | One writer: all writes go through one `*sql.DB` limited to one connection (`SetMaxOpenConns(1)`); reads use a second `*sql.DB` of up to 4 connections. Each state-changing operation is one transaction in one function of a store package. | `database is locked` never reaches a person; testable with `-race`. |
+| D-SRV-03 | The clock is injected (`clock.Clock`); tests use a fake clock; `ROCKS_ENV=test` may read the time from the file in `ROCKS_TEST_CLOCK_FILE` so a browser test can move time. | Expiry and age rules are tested by moving time. |
+| D-SRV-04 | The server does not hold the places database. It validates only the shape of place ids and layer keys and stores the snapshot sent with each report. | The phone is the authority; ids can disappear (data design). |
+| D-SRV-05 | Everything that decides something (validation, merge, roll-up, state machine) is a function of plain values in its own package with no HTTP in it. Handlers only decode, call and encode. | Unit tests without a server. |
+| D-SRV-06 | Removing or demoting is immediate for every check made per request (allow-list, muted, deleted, signed out). Nothing is cached across requests except the rate limiters and the parsed configuration. | No stale permission. |
+
+## 2. Package layout
+
+```
+server/
+  go.mod                         module interestingrocks
+  VERSION is read from ../VERSION at build time (-ldflags -X main.version)
+  cmd/rocks-server/main.go       subcommands: serve | migrate | check-config | export-corrections | backup | prune
+  internal/
+    config/       env -> Config; validation; Redacted() for check-config; refusals (section 12)
+    clock/        Clock, Real, Fake, FileClock (test only)
+    db/           Open (pragmas), RunMigrations, WriterTx helper
+      migrations/ 0001_core.sql 0002_reports.sql 0003_sync.sql 0004_suggestions.sql   (embedded)
+    ids/          random tokens, base64url, SHA-256 and HMAC helpers, UUIDv7 parse and time
+    auth/         NormaliseEmail, devices, logins state machine, web sessions, deletion requests, reviewer check, sandbox account
+    mail/         Mailer interface; SMTP, File, Log and Fake mailers; MIME builder; templates (embedded); async Queue
+    report/       model, Validate, Canonicalise, presence consistency, store (create, list, withdraw)
+    syncx/        merge rule, store, cursor
+    rollup/       constants.go, Compute (pure), Recompute (store), sweeps
+    review/       queue, decisions, mute, corrections table, Export
+    suggest/      model, validate, store
+    privacy/      ExportAccount, DeleteAccount
+    data/         static data handler
+    ratelimit/    bounded token buckets
+    api/          route table, middleware, JSON helpers, handlers E01 to E25
+    web/          HTML templates (embedded), page handlers (E28), session cookie, CSRF
+    prune/        daily job
+    testutil/     server harness, fake mailer, fixtures loader, log capture
+  deploy/         interesting-rocks.service, server.env.example, nginx.conf.example, Caddyfile.example,
+                  rocks-backup.service, rocks-backup.timer, deploy.sh, README.md
+```
+
+Rules (D-SRV-07): `report`, `syncx`, `rollup` and `auth` import no `net/http`. `api` and `web` import everything; nothing imports `api`. Handlers are
+listed in one function `Routes()` as a table of `"METHOD /path"` to handler, wrapper (`device`, `account`, `reviewer`, `web`) and limiter name, so the
+route table can be read in one place and walked by a test (S-37).
+
+## 3. Database
+
+### 3.1 Settings
+
+On open, for both pools: `journal_mode=WAL`, `synchronous=NORMAL`, `foreign_keys=ON`, `busy_timeout=5000`, `cache_size=-8000` (8 MB per connection),
+`temp_store=FILE`, `mmap_size=0`, `journal_size_limit=33554432`, `wal_autocheckpoint=1000`. Reads use `query_only=ON`. Time is stored as integer Unix
+seconds (UTC). Days are `TEXT 'YYYY-MM-DD'`. Ids from the client are TEXT. Tokens are stored as 32-byte SHA-256 BLOBs.
+
+### 3.2 Migrations (D-SRV-08)
+
+- Numbered files `NNNN_name.sql`, embedded, applied in order inside one transaction each, forward only. The applied number is `PRAGMA user_version`; a table
+  `schema_migrations(version, name, applied_at)` records each step for people.
+- The server refuses to start (and `migrate` refuses) when the database's version is higher than the newest embedded one ("this database is newer than the
+  server"), and when a file is missing from the sequence.
+- `serve` runs pending migrations at start after copying the database with `VACUUM INTO` to `<STATE_DIR>/backups/pre-migrate-<version>.db` (kept; removed by
+  the backup keep rule). `migrate --dry-run` prints the steps and changes nothing.
+- A step that fails rolls back and the server does not start.
+- Each migration has a test (S-40) that builds the previous schema from the embedded files, inserts rows with SQL written by hand into it, runs the
+  migration, then runs every read query of every package against it. A failed query must return an error or log a line, never an empty list.
+- Migrations that add columns write `ALTER TABLE ... ADD COLUMN` with a default; none drops or rewrites a column in version 1.
+
+### 3.3 Schema
+
+All tables are `STRICT`. Foreign keys are on.
+
+```sql
+-- 0001_core.sql
+CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at INTEGER NOT NULL);
+
+CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);         -- 'created_at', 'last_window_sweep', 'last_maturity_sweep'
+CREATE TABLE counters (name TEXT PRIMARY KEY, value INTEGER NOT NULL);  -- 'sync', 'status'
+INSERT INTO counters(name, value) VALUES ('sync', 0), ('status', 0);
+
+CREATE TABLE users (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,        -- never reused
+  email       TEXT    NOT NULL UNIQUE,                  -- lower-case, normalised
+  created_at  INTEGER NOT NULL,
+  sync_id     TEXT    NOT NULL,                         -- 8 base64url chars, random; part of the sync cursor
+  muted_at    INTEGER,
+  sandbox     INTEGER NOT NULL DEFAULT 0 CHECK (sandbox IN (0,1))   -- the store-reviewer account
+);
+
+CREATE TABLE devices (
+  id            TEXT    PRIMARY KEY,                    -- 16 base64url chars (12 random bytes)
+  token_hash    BLOB    NOT NULL UNIQUE,                -- SHA-256 of the 32-byte token
+  user_id       INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  platform      TEXT    NOT NULL CHECK (platform IN ('android','ios','web','test')),
+  label         TEXT    NOT NULL DEFAULT '',
+  app_version   TEXT    NOT NULL DEFAULT '',
+  created_at    INTEGER NOT NULL,
+  last_seen_day INTEGER NOT NULL,                       -- days since 1970-01-01; written at most once a day
+  signed_in_at  INTEGER
+);
+CREATE INDEX devices_user ON devices(user_id) WHERE user_id IS NOT NULL;
+CREATE INDEX devices_idle ON devices(last_seen_day) WHERE user_id IS NULL;
+
+CREATE TABLE logins (
+  request      TEXT    PRIMARY KEY,                     -- 24 base64url chars (18 random bytes)
+  link_hash    BLOB    NOT NULL UNIQUE,                 -- SHA-256 of the 32-byte link
+  kind         TEXT    NOT NULL CHECK (kind IN ('app','web')),
+  device_id    TEXT    REFERENCES devices(id) ON DELETE CASCADE,   -- NULL for web (review) sign-ins
+  email        TEXT    NOT NULL,
+  created_at   INTEGER NOT NULL,
+  expires_at   INTEGER NOT NULL,
+  approved_at  INTEGER,
+  withdrawn_at INTEGER,
+  user_id      INTEGER REFERENCES users(id) ON DELETE CASCADE      -- set when approved
+);
+CREATE INDEX logins_device ON logins(device_id) WHERE approved_at IS NULL AND withdrawn_at IS NULL;
+CREATE INDEX logins_email_time ON logins(email, created_at);
+CREATE INDEX logins_expiry ON logins(expires_at);
+
+CREATE TABLE deletions (
+  id          TEXT    PRIMARY KEY,                      -- 16 base64url chars
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  link_hash   BLOB    NOT NULL UNIQUE,
+  code_hash   BLOB    NOT NULL,                         -- HMAC-SHA256(secret, id || code)
+  created_at  INTEGER NOT NULL,
+  expires_at  INTEGER NOT NULL,
+  attempts    INTEGER NOT NULL DEFAULT 0,
+  used_at     INTEGER
+);
+CREATE INDEX deletions_user ON deletions(user_id, created_at);
+
+CREATE TABLE web_sessions (
+  id_hash     BLOB    PRIMARY KEY,                      -- SHA-256 of the cookie value
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at  INTEGER NOT NULL,
+  expires_at  INTEGER NOT NULL,                         -- absolute: created_at + 12 h
+  last_seen_at INTEGER NOT NULL                         -- idle limit 2 h
+);
+
+CREATE TABLE mail_log (at INTEGER NOT NULL, kind TEXT NOT NULL);       -- sign-in, deletion, review; for the hourly ceiling
+CREATE INDEX mail_log_at ON mail_log(at);
+
+CREATE TABLE blocked_emails (email_hmac BLOB PRIMARY KEY, created_at INTEGER NOT NULL);   -- muted accounts that were deleted
+
+-- 0002_reports.sql
+CREATE TABLE reports (
+  seq         INTEGER PRIMARY KEY AUTOINCREMENT,
+  id          TEXT    NOT NULL,                         -- client UUIDv7
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  place_id    TEXT    NOT NULL,
+  layer       TEXT    NOT NULL,
+  day         TEXT    NOT NULL,
+  outcome     TEXT    NOT NULL CHECK (outcome IN ('found','not_found','not_looked')),
+  band        TEXT    NOT NULL CHECK (band IN ('at','near','away','unknown')),
+  condition   TEXT,
+  access      TEXT,
+  gone        INTEGER NOT NULL DEFAULT 0,
+  needs       TEXT    NOT NULL DEFAULT '',              -- sorted, comma separated
+  body        TEXT    NOT NULL,                         -- canonical JSON
+  body_hash   BLOB    NOT NULL,
+  flags       INTEGER NOT NULL DEFAULT 0,               -- 1 url, 2 email, 4 phone found in free text
+  status      TEXT    NOT NULL DEFAULT 'active' CHECK (status IN ('active','withdrawn')),
+  created_at  INTEGER NOT NULL,
+  withdrawn_at INTEGER,
+  UNIQUE (user_id, id)
+);
+CREATE INDEX reports_place ON reports(place_id, status, day);
+CREATE INDEX reports_user ON reports(user_id, seq DESC);
+CREATE INDEX reports_user_place_day ON reports(user_id, place_id, day);
+CREATE INDEX reports_withdrawn ON reports(withdrawn_at) WHERE status = 'withdrawn';
+
+CREATE TABLE report_parts (
+  report_seq  INTEGER NOT NULL REFERENCES reports(seq) ON DELETE CASCADE,
+  part        TEXT    NOT NULL,                         -- position | gone | access | detail:<n> | note
+  review      TEXT    NOT NULL DEFAULT 'pending' CHECK (review IN ('pending','accepted','rejected','stale')),
+  created_at  INTEGER NOT NULL,
+  decided_at  INTEGER,
+  decided_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  final_text  TEXT,
+  publish     INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (report_seq, part)
+) WITHOUT ROWID;
+CREATE INDEX parts_queue ON report_parts(created_at) WHERE review = 'pending';
+
+CREATE TABLE export_batches (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at INTEGER NOT NULL, changes INTEGER NOT NULL, file TEXT NOT NULL);
+
+CREATE TABLE corrections (                               -- accepted facts; no link to a person
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  report_seq  INTEGER,                                   -- plain number, no foreign key; set NULL when the report goes
+  part        TEXT    NOT NULL,
+  place_id    TEXT    NOT NULL,
+  layer       TEXT    NOT NULL,
+  place_name  TEXT    NOT NULL,
+  place_src   TEXT,
+  kind        TEXT    NOT NULL CHECK (kind IN ('move','gone','access','set','note')),
+  payload     TEXT    NOT NULL,                         -- JSON
+  day         TEXT    NOT NULL,                         -- the report's day
+  decided_at  INTEGER NOT NULL,
+  exported_in INTEGER REFERENCES export_batches(id)
+);
+CREATE INDEX corrections_open ON corrections(decided_at) WHERE exported_in IS NULL;
+CREATE UNIQUE INDEX corrections_part ON corrections(report_seq, part) WHERE report_seq IS NOT NULL;
+
+CREATE TABLE place_status (
+  place_id    TEXT    PRIMARY KEY,
+  seq         INTEGER NOT NULL,
+  removed     INTEGER NOT NULL DEFAULT 0,
+  body        TEXT    NOT NULL,                         -- the public JSON record, without id
+  changed_at  INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX place_status_seq ON place_status(seq);
+
+-- 0003_sync.sql
+CREATE TABLE sync_items (
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind        TEXT    NOT NULL CHECK (kind IN ('visited','wishlist')),
+  place_id    TEXT    NOT NULL,
+  present     INTEGER NOT NULL CHECK (present IN (0,1)),
+  day         TEXT,
+  at_ms       INTEGER NOT NULL,
+  device_id   TEXT    NOT NULL,                         -- the writer; not a foreign key (devices can be deleted)
+  name        TEXT,
+  layer       TEXT,
+  lat5        INTEGER,                                  -- degrees * 1e5
+  lon5        INTEGER,
+  seq         INTEGER NOT NULL,
+  PRIMARY KEY (user_id, kind, place_id)
+) WITHOUT ROWID;
+CREATE INDEX sync_user_seq ON sync_items(user_id, seq);
+
+-- 0004_suggestions.sql
+CREATE TABLE suggestions (
+  seq         INTEGER PRIMARY KEY AUTOINCREMENT,
+  id          TEXT    NOT NULL,
+  user_id     INTEGER REFERENCES users(id) ON DELETE SET NULL,   -- NULL after the person is gone (kept only if accepted or done)
+  name TEXT NOT NULL, url TEXT, covers TEXT NOT NULL, layer TEXT, size TEXT,
+  format TEXT NOT NULL, licence TEXT NOT NULL, why TEXT, i_run_it INTEGER NOT NULL DEFAULT 0, contact_ok INTEGER NOT NULL DEFAULT 0,
+  body_hash   BLOB    NOT NULL,
+  status      TEXT    NOT NULL DEFAULT 'new' CHECK (status IN ('new','seen','accepted','declined','done')),
+  created_at  INTEGER NOT NULL,
+  updated_at  INTEGER NOT NULL,
+  UNIQUE (user_id, id)
+);
+CREATE INDEX suggestions_status ON suggestions(status, seq);
+```
+
+(`UNIQUE (user_id, id)` with a NULL `user_id` is allowed more than once in SQLite, which is intended: anonymised suggestions never collide.)
+
+The 120,000-place sizing: `place_status` holds one row per place with a report, about 200 bytes each, so 24 MB at worst; `changes` reads
+`WHERE seq > ? ORDER BY seq LIMIT n` on `place_status_seq` (the test checks the query plan uses the index and no sort).
+
+### 3.4 Retention and pruning (D-SRV-09)
+
+The prune job runs once a day at `PRUNE_HOUR` (default 03, server local time), once 60 seconds after start, and on `rocks-server prune`. Each step is its own
+transaction, so a failure in one does not stop the rest. After the steps it runs `PRAGMA wal_checkpoint(TRUNCATE)` and, weekly, `PRAGMA optimize`.
+
+| What | Rule | Why |
+|---|---|---|
+| `logins` | delete when `expires_at < now - 24 h` | A poll right after expiry still answers `expired`; the address stops being held. |
+| `deletions` | delete when `expires_at < now - 24 h` or `used_at` set | |
+| `web_sessions` | delete when expired or idle over 2 h | |
+| `devices` | delete when `user_id IS NULL` and `last_seen_day < today - 180` | An abandoned install holds nothing. |
+| `mail_log` | delete older than 2 days | The ceiling looks back 1 hour. |
+| `report_parts` | `pending` older than 90 days becomes `stale` | One reviewer; the queue must not grow without bound. |
+| `reports` | `status = withdrawn` and older than 30 days: set `corrections.report_seq` NULL, then delete (parts cascade) | |
+| `place_status` | rows with `removed = 1` older than 400 days deleted | Clients full-resync after 300 days. |
+| `blocked_emails` | older than 365 days deleted | |
+| `suggestions` | `declined` older than 180 days deleted | |
+| `export_batches`, `corrections` | kept | Public in git once applied. |
+| `sync_items` | tombstones kept for the account's life | Needed so a deletion is remembered after weeks offline. |
+| Roll-up window sweep | recompute places that have a report whose `day` crossed a window boundary since `meta.last_window_sweep` | Old logs age out of the status. |
+
+## 4. Request pipeline
+
+Order for every request (D-SRV-10): recover from panic (500 `internal`, log the stack, never the request) then request id then
+in-flight semaphore (not for `/data/`) then timeouts then security headers then CORS then client address then logging then upgrade check then address limiter then
+router then wrappers then handler.
+
+- Server timeouts (`http.Server`): `ReadHeaderTimeout` 5 s, `ReadTimeout` 15 s, `WriteTimeout` 30 s, `IdleTimeout` 60 s, `MaxHeaderBytes` 16 KB. Handlers
+  for `/data/` call `http.ResponseController.SetWriteDeadline` for 10 minutes and `SetReadDeadline` for the request only.
+- Every handler gets a context with a 20 s deadline (data files excepted); store calls take it.
+- Graceful stop: on SIGINT or SIGTERM stop accepting, wait up to 20 s, close the pools, exit 0.
+- Body reading: `http.MaxBytesReader` with the endpoint's cap, one JSON value, trailing data is 400 `bad_request`; `Content-Type` must be JSON on POST bodies.
+- Log line (one per request, `slog` JSON to stderr): `ts`, `req` id, `method`, `path` (never the query string), `status`, `ms`, `bytes`, `dev` (device id when known),
+  `err` (the error code for 4xx and 5xx). Never logged: bodies, headers, query strings, tokens, links, codes, cookies, email addresses, client addresses.
+  Where an address must be recognised in a log, the first 8 hex characters of HMAC-SHA256(secret, address) are used (`ah`). (S-36)
+- Client address: the peer address, unless the peer is in `TRUSTED_PROXIES`, in which case the rightmost `X-Forwarded-For` entry that is not itself a trusted
+  proxy; if there is none, the peer. IPv4 keys are the full address; IPv6 keys are the /64. Without a trusted peer the header is ignored.
+
+## 5. Sign-in: state machine and rules (REQ-07)
+
+### 5.1 The state machine
+
+States of one `logins` row (derived from columns):
+
+| State | Columns | Leaves by |
+|---|---|---|
+| `pending` | `approved_at` NULL, `withdrawn_at` NULL, `expires_at > now` | approve, withdraw, time |
+| `approved` | `approved_at` set, `user_id` set | (terminal) |
+| `withdrawn` | `withdrawn_at` set | (terminal) |
+| `expired` | not approved, not withdrawn, `expires_at <= now` | (terminal; deleted by prune) |
+
+Operations (each a single transaction in `auth`):
+
+1. `Start(device, email)`: checks limits (section 14); inserts a `pending` row (`kind=app`) with fresh `request` and `link`; withdraws the device's `pending` rows whose
+   email differs; if the device has more than 5 pending rows withdraws the oldest; if the address has more than 5 pending rows withdraws the oldest.
+   Sends the mail after the transaction commits. If the mail fails the row stays and the answer is 502 `mail_failed`. If the address equals `REVIEW_EMAIL` it
+   sends nothing and calls `Approve` at once (rule S-35). No user lookup happens in `Start`.
+2. `Approve(link)`: in one transaction: find the row by `link_hash` with `pending` state; `UPDATE logins SET approved_at = now WHERE link_hash = ? AND approved_at IS NULL AND withdrawn_at IS NULL AND expires_at > now`, which must change exactly one row;
+   check the address is not in `blocked_emails`; find or create the user by email (creating sets `sync_id`, `created_at`); for `kind=app`: set `devices.user_id`, `signed_in_at`,
+   mark the device's other `pending` rows withdrawn; for `kind=web`: require the email on the allow-list and create a `web_sessions` row for the caller. If any step fails the
+   transaction rolls back, so the link is still `pending` and can be tried again.
+3. `Poll(device, request)`: reads the row where `request = ? AND device_id = ?`; `approved` only while `devices.user_id = logins.user_id`.
+4. `SignOut(device)`: sets `devices.user_id = NULL`, withdraws the device's `pending` rows. Idempotent.
+
+Single use, expiry (15 minutes), the identical answer for bad links and the no-GET rule follow from these definitions. Links and request ids are random (`crypto/rand`); only the
+link's SHA-256 is stored; the request id is useless without the asking device's bearer because `Poll` also checks `device_id`.
+
+### 5.2 Rules and tests
+
+Each rule has one named test in `server/internal/api/signin_test.go` unless another file is given. All run through `httptest` with a fake mailer and fake clock; "store" means the test calls `auth` directly.
+The list is the reference research's checklist of 34 edge cases, restated for this design and extended.
+
+| Rule | Behaviour | Test |
+|---|---|---|
+| S-01 | Emails are trimmed and lower-cased; every fixture in `email-normalise.json` is accepted or refused as written; refused ones are 400 `bad_email` and send nothing. | `TestSignIn_EmailNormalisationFixtures` |
+| S-02 | `start` without a bearer is 401; with a made-up bearer 401; with an extended or truncated token 401. | `TestSignIn_StartNeedsDevice` |
+| S-03 | The `start` answer for a known and an unknown address has the same fields and same status; no user lookup occurs (query log asserts it). | `TestSignIn_StartAnswerIdenticalForKnownAndUnknown` |
+| S-04 | The mail has a plain-text part and an HTML part, the link in both, a constant subject, a lower-cased recipient, a link beginning `PUBLIC_URL/signin?t=`, the words "15 minutes" and "if you did not ask". | `TestSignIn_MailContent` |
+| S-05 | Per address: two quick requests pass, the third is 429 with `Retry-After`; other addresses are unaffected; a second device cannot dodge it; more than 6 in an hour is 429 even when spaced out (counted from `logins`). | `TestSignIn_RateLimitPerAddress` |
+| S-06 | Per client address: bucket and hourly cap hold, with the `TRUSTED_PROXIES` rule deciding the address; a spoofed `X-Forwarded-For` from an untrusted peer does not change the key. | `TestSignIn_RateLimitPerIP`, `TestClientIP_TrustedProxyRules` |
+| S-07 | Per device 10 per hour; overall `RATE_MAIL_PER_HOUR` ceiling (counted from `mail_log`) refuses further mail with 429 for everyone. | `TestSignIn_RateLimitPerDeviceAndOverall` |
+| S-08 | A mailer that fails: 502 `mail_failed`, no crash, the response holds no link, the next try after the mailer recovers works, and the failed row was not usable by anyone who guessed it. | `TestSignIn_MailerFailure` |
+| S-09 | A new request for a different address withdraws this device's pending links to other addresses; an approval of an old one then gives `link_invalid`. | `TestSignIn_DifferentAddressWithdrawsEarlierLinks` |
+| S-10 | A new request for the same address leaves earlier links valid: the older one still signs in (the first mail often arrives second). | `TestSignIn_SameAddressKeepsEarlierLinks` |
+| S-11 | Another device's pending links are never touched by this device's request. | `TestSignIn_OtherDevicesLinksUntouched` |
+| S-12 | At most 5 pending rows per device and per address; the sixth withdraws the oldest. | `TestSignIn_PendingCap` |
+| S-13 | A link works once: a second approve is 400 `link_invalid`. | `TestSignIn_LinkWorksOnce` |
+| S-14 | A link works at 14 minutes 59 seconds and not at 15 minutes 1 second; the poll then says `expired`. | `TestSignIn_Expiry` |
+| S-15 | Approving signs the asking device in with no poll; `GET /v1/me` shows the email; no poll was made. | `TestSignIn_ApproveSignsInWithoutPoll` |
+| S-16 | A failure while completing (fault injected after the approval update) rolls back: the answer is 500, the row is still pending, the same link then works, the page did not claim success. | `TestSignIn_FailedCompletionIsUndone` |
+| S-17 | Two concurrent approves of one link: exactly one is `ok`, the other `link_invalid` (run with `-race`); concurrent poll and approve never return a half state. | `TestSignIn_ConcurrentApproveExactlyOne` |
+| S-18 | Approve with the asker's bearer: `signedIn: true`. Approve with another device's bearer, or none: `ok` and `signedIn: false`; the other device is not signed in; the asker is. | `TestSignIn_LinkOpenedOnAnotherDevice` |
+| S-19 | Unknown, expired, used and withdrawn links give byte-identical 400 bodies. | `TestSignIn_SameAnswerForEveryBadLink` |
+| S-20 | `GET /signin?t=` and `HEAD` (with a valid link) change nothing in the database (a checksum of every table is equal before and after) and return the same page as for a bad link. | `TestSignIn_GetAndHeadNeverApprove` |
+| S-21 | `POST /signin` with a valid `t` approves and shows the success page; a bad `t` shows the generic page with status 400. | `TestSignIn_PagePostApproves` |
+| S-22 | After a sign-in completes, the device's other pending links are withdrawn: a second link for the same address, opened later, is `link_invalid` and does not sign in again after a sign-out. | `TestSignIn_SigningInWithdrawsOtherLinks` |
+| S-23 | The same address always reaches the same user; two devices can be signed in to one account; a user row is created at first approval, not at `start`. | `TestSignIn_SameAddressSameUser` |
+| S-24 | An address in `blocked_emails` can ask and receive mail but its link is `link_invalid`. | `TestSignIn_BlockedAddressCannotSignIn` |
+| S-25 | Sign-out: `GET /v1/me` has no account; the account's sync rows and reports are still there for the next sign-in. | `TestSignOut_KeepsAccountData` |
+| S-26 | Sign-out withdraws links still waiting; an older link opened after sign-out is `link_invalid`. | `TestSignOut_WithdrawsWaitingLinks` |
+| S-27 | Sign-out of an anonymous device is 200; signing a device out from the account list works and another account's device is 404. | `TestSignOut_IdempotentAndScoped` |
+| S-28 | Poll answers `pending`, `approved`, `expired`, `unknown`; another device polling the same request id gets `unknown`. | `TestPoll_States`, `TestPoll_OtherDeviceGetsUnknown` |
+| S-29 | Poll after approval is `approved` again while the device stays signed in; after sign-out or an account switch it is `unknown`. | `TestPoll_ApprovedRepeatsThenUnknownAfterSignOut` |
+| S-30 | A device that never polled and never closed the waiting card is signed in after the link is opened elsewhere. | `TestSignIn_AppClosedStillSignedIn` |
+| S-31 | There is no anonymous server data to adopt: the first `sync` after sign-in merges the phone's rows with the account's by the last-writer rule and loses none. | `TestSync_FirstSyncAfterSignInMergesLocalRows` |
+| S-32 | Signing in to a different account on the same device: the old sync cursor is `cursor_mismatch` for the new account. | `TestSync_CursorFromOtherAccountIs409` |
+| S-33 | Deleting an account removes the email, the devices, the logins (by email too), deletion requests, sessions, sync rows, reports; signing in again with the same address makes a new user with a new `syncId` and nothing in it; the old device token is 401. | `TestDelete_RemovesEverythingAndNewSignInIsEmpty` |
+| S-34 | An address on `REVIEWER_EMAILS` is a reviewer on every request (the list is read, not stored); removing it and restarting (or sending SIGHUP) makes the next review call 403; a plain user gets 403; an anonymous device 401. | `TestReviewer_AllowListChecksEveryCall` |
+| S-35 | The store-reviewer address: no mail is sent; the device is signed in at once; the answer to `start` has the same shape as any; the account is emptied (reports, sync rows, suggestions, other devices unbound) at each sign-in; its reports never count in the status; it is never a reviewer; the address and the fact it exists appear in no log and no response; the server refuses to start when `REVIEW_EMAIL` does not end `@review.invalid`, has a local part shorter than 20 characters, or is also in `REVIEWER_EMAILS`. | `TestReviewAccount_SignsInWithoutMail`, `TestReviewAccount_WipedEachTime`, `TestReviewAccount_NotReviewerAndNotCounted`, `TestConfig_ReviewAccountRefusals` |
+| S-36 | With logging captured during a whole sign-in, report, deletion and review session, the log contains none of: the link, the bearer token, the deletion code, a session cookie, a CSRF value, the full email address. | `TestLogs_NoSecrets` |
+| S-37 | No GET or HEAD route changes state: the test walks the route table, calls each GET route with valid credentials and a valid link and compares a checksum of every table before and after (apart from `devices.last_seen_day`). | `TestRoutes_GetNeverChangesState` |
+| S-38 | CORS: the WebView origins get the headers on `/v1`; a hostile origin gets none; preflight for an unlisted path is refused; pages and review routes send no `Access-Control-Allow-Origin`. | `TestCORS_AllowListOnly` |
+| S-39 | Prune removes logins 24 hours after expiry and not before: a poll just after expiry still says `expired`. | `TestPrune_LoginGraceWindow` |
+| S-40 | Each migration works from the previous schema with hand-made rows and every read query then runs; a deliberately broken query surfaces an error, not an empty list. | `TestMigrations_EachStepFromPrevious`, `TestStore_FailedQueryIsAnError` |
+| S-41 | Device token: 32 random bytes; only the hash is stored (the plain value appears nowhere in the database file, checked by scanning the file); wrong, extended, truncated and empty tokens are 401; `last_seen_day` is written at most once a day. | `TestDevices_TokenEdgeCases`, `TestDevices_LastSeenWrittenOnceADay` |
+
+Web (review) sign-in rules (extra): the link of `kind=web` signs in the browser that posts it; `POST /review/signin` answers the same for every address and sends mail only
+to allow-listed ones, after the answer; sessions last 12 hours, idle out at 2 hours, and are deleted at sign-out and at account deletion. Tests:
+`TestReviewWeb_SigninNeutralAnswer`, `TestReviewWeb_SessionExpiry`, `TestReviewWeb_NotAllowListedLinkIsInvalid`.
+
+### 5.3 Deletion codes and links
+
+`POST /v1/me/deletion` and the web form create a `deletions` row: link (32 random bytes, hash stored), code (6 digits, `crypto/rand`, stored as an HMAC), 30 minutes. The mail holds both.
+Only the newest unused row for an account is valid (older ones are marked used). Five wrong codes kill the row. The web path needs the link and has no code step. Tests:
+`TestDelete_OnlyNewestRequestValid`, `TestDelete_WebLinkOnce`, `TestDelete_ConfirmGetDoesNothing`.
+
+## 6. Mail (REQ-07)
+
+```go
+type Message struct { To, Subject, Text, HTML, Kind string }   // Kind: signin | deletion | review
+type Mailer interface { Send(ctx context.Context, m Message) error }
+```
+
+| Id | Decision |
+|---|---|
+| D-SRV-11 | Mailers: `SMTP` (when `SMTP_ADDR` is set), `File` (when `MAIL_OUTBOX_DIR` is set and no SMTP; refused when `ROCKS_ENV=production`), `Log` (neither: drops the message and logs one line with the kind, never the text or the address), `Fake` (tests; mutex-guarded list with `Count()` and `Last()`). In production without SMTP the server starts, logs a warning at start, and sign-in answers 502 `mail_failed`. |
+| D-SRV-12 | SMTP: `SMTP_TLS` is `starttls` (default for a non-loopback address), `tls` (implicit TLS, usually port 465) or `none` (accepted only when the address is loopback). STARTTLS is mandatory when chosen: if the server does not offer it the send fails. TLS 1.2 or higher, certificate checked against the host name. Optional authentication with `SMTP_USER` and a password read from `SMTP_PASSWORD_FILE` (a path, or a bare credential name resolved in `$CREDENTIALS_DIRECTORY`); authentication is attempted only on a TLS connection. Dial timeout 10 s, whole send 20 s. Envelope sender is the address in `MAIL_FROM`. |
+| D-SRV-13 | Header-injection defence is in the mailer, not left to callers: every header value (From, To, Subject, Message-ID) is rejected with `ErrHeaderInjection` if it contains CR, LF or NUL; `To` must parse with `net/mail.ParseAddress` and its `Address` must equal the input exactly; the display name in `MAIL_FROM` is checked at start-up; the subject is a constant encoded with `mime.QEncoding`. |
+| D-SRV-14 | The message is `multipart/alternative`: `text/plain; charset=utf-8` then `text/html; charset=utf-8`, both quoted-printable, CRLF line ends. Headers: `From`, `To`, `Subject`, `Date` (UTC), `Message-ID` (`<16 random hex@host of PUBLIC_URL>`), `MIME-Version`, `Auto-Submitted: auto-generated`, `X-Auto-Response-Suppress: All`. No tracking pixel, no images, no remote resources, no link rewriting: the link text is the real link. |
+| D-SRV-15 | Mails for the web forms (deletion link, review sign-in) are sent by an async queue (buffer 64, one worker, 20 s per send, no retry) after the answer is written, so the answer time does not reveal whether an address matched. A full queue drops the message and logs one line. Sign-in mails for the app are sent in the request so a failure can be reported (502). |
+| D-SRV-16 | Every send attempt writes a `mail_log` row (used by the hourly ceiling). |
+
+Templates are embedded text and `html/template` files in `internal/mail/templates/`; the HTML is a single column of inline-styled paragraphs and one link as a button and as plain text.
+Subjects: "Your Interesting Rocks sign-in link", "Confirm deleting your Interesting Rocks account", "Interesting Rocks review sign-in".
+
+Sign-in text (the HTML says the same):
+
+```
+Open this link on any device to sign in to Interesting Rocks:
+
+{{url}}
+
+The link works once and for 15 minutes. It signs in the phone that asked for it, wherever you open it.
+If you did not ask for this, ignore this email: nothing happens unless the link is opened and the button pressed.
+```
+
+Deletion text: the link (to `/account/delete/confirm?t=`), the 6-digit code for the app, "valid for 30 minutes", "if you did not ask, ignore this email and nothing is deleted".
+
+Tests: `TestMailer_SMTPAgainstFakeServer` (an in-process listener on 127.0.0.1:0 speaking SMTP: STARTTLS with a test certificate, AUTH PLAIN, the message received and parsed); `TestMailer_RefusesAuthWithoutTLS`;
+`TestMailer_StartTLSRequiredWhenChosen`; `TestMailer_HeaderInjection` (CR, LF, NUL in To, Subject, From name; an address with a display name); `TestMailer_MimeStructure`; `TestMailer_NoRemoteResources`;
+`TestMailer_FileMailerRefusedInProduction`; `TestMailer_LogMailerLogsNoAddress`; `TestMailQueue_AnswerBeforeSend`, `TestMailQueue_FullDrops`.
+
+## 7. Community status roll-up (REQ-08)
+
+### 7.1 Constants
+
+All in `internal/rollup/constants.go`; no other file contains a number from this list; the test `TestRollup_ConstantsInOneFile` greps for them.
+
+| Constant | Value | Meaning |
+|---|---|---|
+| `MinAccountAge` | 48 hours | An account's reports count only once its `created_at` is this old (checked at roll-up time). |
+| `LogWindowMonths` | 24 | Found and not-found logs older than this do not count. |
+| `AttributeWindowDays` | 365 | Condition, needs and access come from reports no older than this. |
+| `CountingBands` | `at`, `near` | A report counts only if its presence band is one of these. |
+| `MayBeGoneNotFound` | 3 | People whose latest log is "could not find it", later than the latest find. |
+| `MayBeGoneGoneFlags` | 2 | People whose latest log marks it gone. |
+| `ConditionOrder` | good, fair, poor, very_poor | Used to break ties towards the worse. |
+
+### 7.2 Algorithm (D-SRV-17)
+
+`Compute(reports, now) -> Status | none` is a pure function. `reports` are all reports of one place with their account facts (created time, muted, sandbox).
+
+1. Keep a report if: `status = active`; its account is not muted and not sandbox; account age at `now` is at least `MinAccountAge`; `band` is in `CountingBands`;
+   `outcome` is `found` or `not_found` ("logs"); `day` is within `LogWindowMonths` before the UTC date of `now`. Withdrawn reports never count.
+2. `lastFound` = the latest `day` of any kept `found` log (or none).
+3. `found.n` = number of distinct accounts with a kept `found` log; `found.last` = `lastFound`.
+4. For each account, its latest log is the one with the greatest `(day, created_at, seq)`.
+5. `notFound.n` = number of accounts whose latest log is `not_found` and whose `day` is later than `lastFound` (any day if there is no find); `notFound.last` = the latest such `day`.
+6. `condition`: among logs inside `AttributeWindowDays` that carry a condition other than `cant_tell`, take each account's latest; tally by value; `value` = the most common; ties go to the later
+   latest `day`, then to the worse in `ConditionOrder`; `n` = its tally; `of` = total accounts tallied. Absent if none.
+7. `needs`: among `found` logs inside `AttributeWindowDays`, take each account's latest; for every need in them add 1 to that need's tally. A later `found` log with no needs clears that account's needs. Absent if no tallies.
+8. `access`: among logs inside `AttributeWindowDays` that carry `access`, take each account's latest; tally by value. Absent if none.
+9. `mayBeGone` is true when `notFound.n >= MayBeGoneNotFound`, or when the number of accounts whose latest log is `not_found` with `gone = true` and later than `lastFound` is at least `MayBeGoneGoneFlags`.
+10. If there is no kept log, the result is `none`.
+11. The public JSON is the keys of api.md section 9 (`found`, `notFound`, `condition`, `needs`, `access`, `mayBeGone`, `day`), with `day` set to the UTC date of the recompute that last changed the body.
+
+Public at once: everything above. Waits for review: the position, the "gone" and "access" changes to the map, `detail` entries and note text (they are never in the status). Nothing in the status holds a name, an email, an author handle or a time of day. (D-SRV-18)
+
+### 7.3 Recompute triggers
+
+`Recompute(place)` loads the place's reports (index `reports_place`), calls `Compute`, and writes `place_status` only if the body differs (a new `status` counter number is taken only then). A place with no result gets
+`removed = 1` if it had a row. Triggers: report created, report withdrawn, author muted or unmuted (all places the author reported), account deleted (the places its reports covered, after commit), the hourly
+**maturity sweep** (accounts whose 48 hours ended since `meta.last_maturity_sweep`: all places they reported), the daily **window sweep** (places with a report whose `day` crossed `now - 24 months` or `now - 365 days`
+since the last sweep). Each trigger is a function call from a store package, never from a handler directly.
+
+### 7.4 Effects (D-SRV-19)
+
+| Event | Effect on the status |
+|---|---|
+| Withdrawal | The report stops counting at once (step 1). Accepted corrections from it stay. |
+| Muting | The author's reports stop counting and leave the queue at once; unmuting restores them. The author is not told. |
+| Account deletion | The reports are deleted, so they stop counting; places are recomputed; accepted corrections stay with no link. |
+| Review decisions | None. Decisions change the export, not the status. |
+| Sandbox (store-reviewer) account | Its reports never count. |
+
+Tests (`server/internal/rollup`, scenarios from `core/fixtures/reports/status-rollup.json` plus these): `TestRollup_FixtureScenarios`, `TestRollup_YoungAccountDoesNotCount`,
+`TestRollup_MaturitySweepStartsCounting`, `TestRollup_NotFoundOnlyAfterLatestFind`, `TestRollup_FoundBeatsEarlierNotFounds`, `TestRollup_SamePersonCountsOnce`,
+`TestRollup_AwayAndUnknownDoNotCount`, `TestRollup_ThreeNotFoundsMayBeGone`, `TestRollup_TwoGoneFlagsMayBeGone`, `TestRollup_ConditionTieBreak`,
+`TestRollup_NeedsClearedByLaterFound`, `TestRollup_WindowAgeOut`, `TestRollup_WithdrawalRemoves`, `TestRollup_MuteRemovesAndUnmuteRestores`,
+`TestRollup_DeleteAccountRecomputes`, `TestRollup_SandboxNeverCounts`, `TestRollup_NoPersonalDataInBody`, `TestRollup_NoChangeNoNewSeq`, `TestRollup_ConstantsInOneFile`.
+
+## 8. Review workflow and export (REQ-10)
+
+### 8.1 Queue (D-SRV-20)
+
+The unit is one **part** of one report with review `pending`, from an active report of an account that is not muted. Parts: `position`, `gone`, `access`, `detail:n`, `note`.
+Reports from sandbox accounts are excluded. Order:
+
+1. `corroboratedBy` descending: the number of *other* accounts with a pending or accepted part of the same kind at the same place that agrees: `position` within 30 m of this proposal; `gone` any; `access` the same value; `detail` the same field with the
+   same text ignoring case and spaces; `note` always 0.
+2. Kind: `gone`, `position`, `access`, `detail`, `note`.
+3. `created_at` ascending.
+
+The queue window is the first 300 parts in that order (`QueueWindow = 300`, in `review/constants.go`); `waiting` counts the rest, which move in as parts are decided. Nothing is dropped except by staleness (90 days, section 3.4).
+The pages group parts of the same place under one heading and show: place name and layer, the proposal (for a position, old and new coordinates, distance moved, method), the presence band, the author handle, the date, text flags (`url`, `email`, `phone`),
+and Accept / Reject (notes: Publish / Keep private / Reject, with an editable text box).
+
+### 8.2 Decisions
+
+A decision is one transaction: check the part is `pending` and its report `active`; set `review`, `decided_at`, `decided_by`, `final_text`, `publish`; insert or delete the `corrections` row; recompute nothing.
+
+| Part and decision | `corrections` row written |
+|---|---|
+| `position` accept | `kind=move`, payload `{ "from": [lat, lon], "to": [lat, lon], "movedM": n, "method": "gps" }`, `from` being the report's `place.pos` |
+| `gone` accept | `kind=gone`, payload `{}` |
+| `access` accept | `kind=access`, payload `{ "value": "open"|"limited"|"restricted" }` |
+| `detail:n` accept with field `name`, `kind`, `year`, `artist`, `description` | `kind=set`, payload `{ "field": "...", "text": "<final text or the original>" }` |
+| `detail:n` accept with field `layer`, `position`, `other` | none (acknowledged, nothing the build can apply) |
+| `note` publish | `kind=note`, payload `{ "text": "<final text or the original>" }` |
+| `note` keep | none |
+| any reject | none |
+| undo | the part returns to `pending`; the correction row is deleted if `exported_in IS NULL`, otherwise the decision is refused with `already_exported` |
+
+Each `corrections` row copies `place_id`, `layer`, `place_name`, `place_src` and the report's `day` from the report. It has no user id. `report_seq` links back only for undo.
+
+### 8.3 The export command
+
+```
+rocks-server export-corrections [--out FILE] [--site URL] [--dry-run] [--redo BATCH]
+```
+
+Default output: `<EXPORT_DIR>/corrections-<UTC yyyymmdd-hhmmss>.json`, mode 0600. `--dry-run` prints the file and marks nothing. `--redo N` rewrites batch N from the rows that carry `exported_in = N`.
+A real run is one transaction: read the `corrections` with `exported_in IS NULL`, build the file, write it, create an `export_batches` row and set `exported_in`. If writing the file fails nothing is marked. It prints a summary:
+changes, places, moves, gone, access, notes published, and the largest move.
+
+**The mapping** (D-SRV-21). Rows are grouped by `(layer, place_id)` and read in `decided_at` order (ties by `id`). Per group:
+
+| File key | Rule |
+|---|---|
+| `id`, `layer` | the group |
+| `name` | the latest row's `place_name` |
+| `src` | the latest non-empty `place_src` (omitted if none) |
+| `from` | the `from` of the **earliest** `move` row in the group |
+| `to` | the `to` of the latest `move` row |
+| `moved` | the `day` of the latest `move` row |
+| `gone` | walk the rows in order keeping a state: a `gone` row sets state to its `day`; an `access` row (any value) sets state to `false` if a `gone` came before it in this group. Emit the day string if the final state is a day, `false` if the final state is `false`, nothing otherwise |
+| `access` | the value of the latest `access` row after this mapping: `open` as `open`; `limited` as `limited`; `restricted` as `limited` and adds a note `{ "d": <day>, "text": "No public access when reported." }`. Omitted if the latest rule is a `gone` row |
+| `set` | an object with the latest `text` per field: `name`, `kind`, `year`, `artist`, `description` renamed to `about` |
+| `notes` | every published `note` row in order as `{ "d": <day>, "text": <text> }`, then the generated restricted-access notes |
+| `n` | the number of rows merged (a count, nothing else) |
+
+File:
+
+```json
+{
+  "app": "Interesting Rocks",
+  "site": "https://rocks.example.invalid",
+  "exported": "2026-12-08T10:15:00.000Z",
+  "version": 2,
+  "changes": [
+    { "id": "plaques-1201", "layer": "plaques", "name": "Blue plaque, Ada Lovelace", "src": "openplaques 1201",
+      "from": [51.5073, -0.1276], "to": [51.50741, -0.12771], "moved": "2026-12-08",
+      "gone": false, "access": "limited",
+      "set": { "name": "Ada Lovelace plaque" },
+      "notes": [ { "d": "2026-12-08", "text": "Moss on the lower half." } ], "n": 5 }
+  ]
+}
+```
+
+Changes are sorted by layer then id; keys appear in the order above; `site` comes from `--site` or `PUBLIC_URL`. The file holds no email, no handle, no report id, no user id, no time other than `exported`. (REQ-14)
+Export refuses (exit 2, nothing marked) a `to` outside the UK and Ireland box or a move over 50 km, which should be impossible because the report was validated.
+
+### 8.4 Fixes to `scripts/layers/apply-corrections.mjs` (D-SRV-22)
+
+All backward compatible: a file in the website's old shape produces exactly the output the current script produces (golden `F-0`, written from the current script's output **before** any change).
+New options: `--overrides PATH` (default `scripts/layers/overrides.json`), `--layers-dir DIR` (default `data/layers`), `--max-move METRES` (default none), `--today YYYY-MM-DD` (default the export day, as now).
+The tests are `scripts/layers/apply-corrections.test.mjs` (Node test runner; each runs the script on a temporary copy and compares the written overrides and the printed lines with golden files in `scripts/layers/testdata/`).
+
+| Id | Gap in the current script | Fix | Golden test |
+|---|---|---|---|
+| F-0 | none (guard) | The old file shape gives identical overrides and output lines | `apply-corrections F-0 old website file unchanged` |
+| F-1 | `addNote` is overwritten by a second run (line 28) | Append to an existing `addNote` with a space; skip a sentence already present, so running the same file twice changes nothing | `F-1 notes are appended and not repeated` |
+| F-2 | "gone" cannot be reversed | `gone: false` deletes an override `access` of `gone` and reports "no longer gone"; a source's own `gone` is untouched (use `access`) | `F-2 gone false removes the gone override` |
+| F-3 | a second move overwrites `from` (line 24) | Keep the first `from`; if the new `to` is within 3 m of the kept `from`, remove `ll`, `from` and `approx` (put back) | `F-3 first from kept, move back clears` |
+| F-4 | crashes when `to` has no `from` | Apply `to`, write no `from`, print "moved (distance unknown)" | `F-4 missing from does not crash` |
+| F-5 | no `name`, `hide`, `access`, other fields | `access` (`open`, `limited`, `gone`); `set` with only `name`, `kind`, `year`, `artist`, `about` (strings, at most 400 characters, `about` 1,000); `hide: true`; other keys ignored | `F-5 set access and hide paths`, `F-5 unknown keys ignored` |
+| F-6 | no checks on coordinates or distance | `to` must be two finite numbers inside lat 49.8 to 61, lon -10.7 to 2, else the change is skipped with "outside the map's area" (the build would drop the place); a move over 500 m prints "!! large move" and is still applied unless `--max-move` is given | `F-6 out of area skipped`, `F-6 large move warned`, `F-6 max-move refuses` |
+| F-7 | id collisions in `build-layers.mjs` (lines 236 to 240) rename ids, so an override keyed by id can miss; no check the id exists | Key by `c.src` when the change has one, else `c.id`; if `--layers-dir` holds built files and neither key is among their ids, print "!! not in built data" (a warning, still applied) | `F-7 src key preferred`, `F-7 unknown id warned` |
+| F-8 | no tests, no way to write elsewhere | `--overrides`, `--today`, `--layers-dir` as test seams | used by every test above |
+
+The build needs no change: it already merges `ll`, `approx`, `access`, `name`, `kind`, `year`, `artist`, `about`, `hide` and `addNote` from overrides, looking records up by `src`, `id` or `stableId`.
+One residual risk, written as a test rather than hidden: a `set.name` on a record with no `src` and no stable id changes the slug fallback id; `TestExport_NameChangeOnSluggedIdIsExcluded` makes the export leave out `set.name` for a place whose id equals its folded name slug
+(the reviewer is told "name change would change the id" in the queue).
+
+### 8.5 The round-trip test (D-SRV-23)
+
+`TestExport_RoundTripThroughApplyCorrectionsAndBuild` (Go, level "server", needs `node`; prints SKIPPED and does not pass silently when `node` is missing):
+
+1. Start the test server with the fake clock fixed at `2026-12-08T10:15:00Z`.
+2. Create accounts, send the reports in `core/fixtures/reports/export/accepted.json` through the API, make the review decisions listed there through `POST /v1/review/decisions`.
+3. Run `export-corrections --out tmp/corrections.json`; compare byte for byte with `export/corrections.expected.json`.
+4. Run `node scripts/layers/apply-corrections.mjs tmp/corrections.json --write --publish-notes --overrides tmp/tree/scripts/layers/overrides.json`; compare with `export/overrides.expected.json`.
+5. In `tmp/tree` (a copy of the minimal tree: `scripts/layers.config.json` with two small layers, one curated and one with `src` ids, `scripts/work/layers/<key>.json` from `export/layer-source.json`, an empty `data/layers/`), run `node <repo>/scripts/build-layers.mjs`; compare `data/layers/*.json` with `export/built.expected.json`:
+   the moved place is at its new position with `approx` false, the gone place has `access: gone`, the renamed place has its new name, the note is appended to `note`, the restricted-access place is `limited` with its dated note, and an untouched place is unchanged.
+6. Run the export again: it writes nothing ("no new corrections") and exits 0.
+7. Run `apply-corrections` a second time on the same file: the overrides are unchanged (F-1).
+
+## 9. Reports, sync and suggestions: store behaviour
+
+- **Create report** (one transaction): check account is signed in and not deleted; check the per-account and per-place limits; look up `(user_id, id)`; if found compare `body_hash` (equal: return the stored result and 200; different: 409 `id_conflict`); else insert the report and one `report_parts` row per reviewable part present; `flags` set by regular expressions over note and details text (URL: `https?://|www\.`; email: `[^\s@]+@[^\s@]+\.[^\s@]+`; phone: seven or more digits ignoring spaces, dashes, brackets and a leading plus); then (after commit) `Recompute(place)`. A muted account's report is stored with its parts but is excluded from queue and status (section 8.1, 7.2); the answer is identical.
+- **Withdraw**: set `status = withdrawn`, `withdrawn_at`; its pending parts leave the queue (the queue query requires `active`); recompute the place.
+- **Sync**: `Push` runs inside one transaction: for each item validate, compare with the stored row by `(at_ms, device_id)`, write or skip, take `counters.sync + 1` for each stored change and write it to the row's `seq`. `Pull` reads `WHERE user_id = ? AND seq > ? ORDER BY seq LIMIT ?+1`. A cursor whose `syncId` differs from the account's, or whose `seq` is above `counters.sync`, is `cursor_mismatch`. The rule table `sync-cases.json` is the test oracle.
+- **Suggestions**: validate, `(user_id, id)` idempotent by `body_hash`, 5 per day and 20 unclosed per account, URL stored as text and never fetched (`TestSuggestions_UrlNeverFetched` runs the server with an HTTP client that fails the test on any outbound call).
+
+## 10. Privacy: what is stored, for how long, what deletion removes (REQ-14)
+
+### 10.1 What is stored
+
+| Data | Stored where | Why | How long |
+|---|---|---|---|
+| Email address | `users`, `logins`, `deletions` (through the user) | Sign-in, deletion and review mail | `users`: until the account is deleted; `logins`: 24 hours after expiry |
+| Device id, platform, label, app version, first and last day seen | `devices` | Device token, "my devices" list | Until the account is deleted; an anonymous device 180 days after last use |
+| Device token | the phone; only its SHA-256 on the server | Authentication | As the device |
+| Visited and wishlist rows (place id, day, place name, layer, position of the place, writing device, time of the change) | `sync_items` | Sync between phones | Until the account is deleted; a removed row stays as a marker |
+| Reports (all fields of api.md section 8.0, the time received) | `reports`, `report_parts` | Community status, review | Until withdrawn (then 30 days) or the account is deleted |
+| Position of a place the person proposes; whether they were at the place, a rounded distance and the fix accuracy | inside the report | Review and status | As the report |
+| Data-source suggestions | `suggestions` | The owner's decisions | As the account; an accepted or done one survives without a link |
+| Review decisions and the corrections they make | `report_parts`, `corrections` | Export to the public map | Corrections: kept (public) |
+| Review browser session | `web_sessions` (hash only) | Review pages | 12 hours |
+| A hash of a deleted, muted account's address | `blocked_emails` | Stop a muted person returning | 365 days |
+| Request log lines (method, path, status, time, device id, request id) | journald | Fault finding | 14 days (`SystemMaxFileSec`; configured in the deploy README) |
+| Proxy log (method, path without query, status, bytes, time; no address) | the proxy | Fault finding | 14 days |
+| Backups of the database | `STATE_DIR/backups` | Recovery | 14 days (`BACKUP_KEEP`) |
+
+Never stored: the phone's position or track (except as a proposed place position the person sends); the client address; photos; analytics; advertising ids; the text of a mail sent.
+
+### 10.2 Deletion (D-SRV-24)
+
+`privacy.DeleteAccount(userID)` is one transaction, then a recompute. In order:
+
+1. If the account is muted, insert `blocked_emails(HMAC(email))`.
+2. Remember the place ids of its reports.
+3. `UPDATE corrections SET report_seq = NULL WHERE report_seq IN (its reports)`.
+4. Delete its devices, its `logins` (by `user_id` or by email), its `deletions`, `web_sessions`, `sync_items`, `reports` (parts follow), and its `suggestions` unless `accepted` or `done`, which have `user_id` set to NULL and `contact_ok` set to 0.
+5. `UPDATE report_parts SET decided_by = NULL` for decisions it made as a reviewer (by `ON DELETE SET NULL`).
+6. Delete the `users` row.
+7. After commit, recompute the remembered places.
+
+**Survives without a link to the person:** corrections already accepted (and any already applied to the public map, which cannot be recalled from git history), the export batches, an accepted data-source suggestion's text,
+backups for up to 14 days, and log lines for up to 14 days (they hold a device id, not an address). **Removed at once:** everything else in the table above. The deletion page and the notice say this in these words.
+
+Tests: `TestDelete_RemovesEveryTableRow` (inserts a row for the account in every table and asserts none refers to it afterwards, by walking `sqlite_master` foreign keys and searching text columns for the email), `TestDelete_CorrectionsSurviveWithoutLink`,
+`TestDelete_MutedAddressBlocked`, `TestDelete_SuggestionAnonymisedWhenAccepted`, `TestDelete_RecomputesStatus`, `TestDelete_TokensAre401After`, `TestExport_ContainsEverythingStored`, `TestPrivacy_NoClientAddressStored` (scans the database file after a busy test run for the test client's address).
+
+## 11. Privacy notice: outline (REQ-14)
+
+The page `/privacy` and the in-app copy are written from this outline in plain British English; the owner's name and contact come from `OWNER_NAME` and `OWNER_CONTACT_EMAIL`. Every item must be on the page; a test checks each heading and each of the named facts.
+
+1. **Who runs this** and how to contact them. Data protection registration status stated once the owner has checked the fee (open issue).
+2. **Using the app without an account.** Visited and wishlist stay on the phone. The app asks this server for the data file and for community status (the proxy sees an address for that moment and does not keep it). It loads map tiles from OpenStreetMap, which sees the phone's address; photos from the sites that host them; and, only when the person searches for a place by postcode or name, sends that text to postcodes.io.
+3. **Your position** stays on the phone. It is never sent, except the position of a place you choose to propose in a report. A report also says whether you were at the place, a rounded distance (no more than 500 m) and the fix accuracy.
+4. **What we keep when you sign in:** the table in section 10.1, in short sentences.
+5. **What other people see:** counts and dates only; never names or emails; notes and moved pins only after review; notes the owner publishes become part of the public map data and cannot be fully taken back, so do not put names or private details in a note. (A warning is also shown before sending.)
+6. **Why we may do this:** to run your account and your own reports (contract); to count reports and stop abuse (legitimate interests, balanced in writing); contact about a data-source suggestion only if you tick the box (consent).
+7. **How long** (the retention column).
+8. **Who else handles it:** the mail provider (named by the owner) for sign-in mail; the host (named, with country). No analytics, no advertising, no push service, no crash reporting.
+9. **Your rights:** download your data in the app; delete your account in the app or at `/account/delete`; correct or ask by email; complain to the Information Commissioner's Office; the owner acknowledges complaints within 30 days.
+10. **Children:** for people 13 and over.
+11. **Changes** to the notice, with the date of this version.
+
+## 12. Configuration
+
+Environment variables only; no values here. Lists are comma separated. Booleans are `1` or empty. `rocks-server check-config` prints the resolved settings with secrets replaced by `<set>` and exits 1 on any refusal.
+
+| Name | Default | Notes |
+|---|---|---|
+| `ROCKS_ENV` | `production` | `production`, `development`, `test`. |
+| `LISTEN` | `127.0.0.1:8480` | Refused when not loopback unless `ALLOW_PUBLIC_LISTEN=1`. |
+| `ALLOW_PUBLIC_LISTEN` | empty | |
+| `PUBLIC_URL` | none (required in production, must be `https`) | Base of every emailed link; its host is the App Links host. `development` and `test` default to `http://127.0.0.1:<port>`. |
+| `STATE_DIR` | `/var/lib/interesting-rocks` | |
+| `DB_PATH` | `$STATE_DIR/rocks.db` | |
+| `DATA_DIR` | `$STATE_DIR/data` | Served at `/data/`. |
+| `EXPORT_DIR` | `$STATE_DIR/exports` | |
+| `SECRET_FILE` | `$STATE_DIR/secret.key` | 32 random bytes; created with mode 0600 if missing; used for HMACs, session ids and CSRF. Losing it invalidates deletion codes and sessions, nothing else. |
+| `OWNER_NAME`, `OWNER_CONTACT_EMAIL` | none (required in production) | Shown on the notice and the deletion page. |
+| `REVIEWER_EMAILS` | empty | Allow-list. Empty means nobody can review. |
+| `REVIEW_EMAIL` | empty | Store-reviewer address; rules in S-35. |
+| `SMTP_ADDR` | empty | `host:port`. Empty selects the file or log mailer. |
+| `SMTP_TLS` | `starttls` (`none` if loopback) | `starttls`, `tls`, `none`. |
+| `SMTP_USER` | empty | |
+| `SMTP_PASSWORD_FILE` | empty | A path, or a bare name read from `$CREDENTIALS_DIRECTORY`. |
+| `MAIL_FROM` | none (required when `SMTP_ADDR` is set) | `Name <address>`. |
+| `MAIL_OUTBOX_DIR` | empty | File mailer; refused in production. Files `<time>-<n>.json` with `to`, `subject`, `text`, `html`. |
+| `TRUSTED_PROXIES` | `127.0.0.1,::1` | Addresses or CIDRs. |
+| `CORS_ORIGINS` | `https://localhost,capacitor://localhost,http://localhost` | The WebView origins. Test runs add the test page origin. |
+| `MIN_APP_VERSION` | empty | Below it, `/v1` is 426. |
+| `APP_ID` | `io.github.edwh.interestingrocks` | |
+| `ASSETLINKS_FINGERPRINTS`, `ASSETLINKS_DEBUG_FINGERPRINT` | empty | |
+| `MAX_INFLIGHT` | `32` | |
+| `MAX_DOWNLOADS` | `6` | |
+| `RATE_MAIL_PER_HOUR` | `300` | The overall mail ceiling. |
+| `RATE_DEVICES_PER_HOUR` | `1000` | Overall device registrations. |
+| `LOG_LEVEL` | `info` | |
+| `PRUNE_HOUR` | `3` | |
+| `BACKUP_KEEP` | `14` | Daily backups kept. |
+| `ROCKS_TEST_CLOCK_FILE` | empty | Only read when `ROCKS_ENV=test`; refused otherwise. |
+| `GOMEMLIMIT`, `GOMAXPROCS` | set in the unit | Runtime settings. |
+
+Start-up refusals (each a test, `TestConfig_Refusals`): missing or non-https `PUBLIC_URL` in production; non-loopback `LISTEN` without the allow flag; `SMTP_TLS=none` for a non-loopback `SMTP_ADDR`; `MAIL_FROM` missing with SMTP; a file mailer in production; the review-address rules (S-35);
+a test clock outside test; `STATE_DIR` not writable; a database newer than the binary; an unreadable `SECRET_FILE` (a short one is an error; a missing one is created).
+Optional features that are misconfigured degrade with one warning line and never crash (no SMTP in production; no fingerprints; an empty allow-list).
+
+## 13. Security
+
+| Topic | Rule (D-SRV-25) |
+|---|---|
+| Headers, all responses | `X-Content-Type-Options: nosniff`; `Referrer-Policy: no-referrer`; `Cross-Origin-Resource-Policy: same-site` (data files: `cross-origin`); `Strict-Transport-Security: max-age=31536000` when the request came through a trusted proxy with `X-Forwarded-Proto: https`; API and token pages `Cache-Control: no-store`. |
+| HTML pages | `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`; `X-Frame-Options: DENY`; `Permissions-Policy: geolocation=(), camera=(), microphone=()`; `X-Robots-Tag: noindex` on `/signin`, `/account/`, `/review`. No script, no image, no font, no remote resource. |
+| CORS | `/v1` only. A request whose `Origin` is in `CORS_ORIGINS` gets `Access-Control-Allow-Origin: <that origin>`, `Vary: Origin`, methods `GET, POST, DELETE, OPTIONS`, headers `Authorization, Content-Type`, `Access-Control-Max-Age: 600`; no credentials flag (the API uses a bearer, not cookies). Preflight is answered for `/v1` paths only. `/data/` allows `*` for GET and HEAD. Pages and review routes send none. |
+| Cookies | Only `ir_review` on `/review`: random 32 bytes, stored as a hash; `HttpOnly; Secure` (when `PUBLIC_URL` is https); `SameSite=Strict; Path=/review`; 12 hours absolute, 2 hours idle. |
+| CSRF | Every review POST needs the `csrf` field (HMAC of the session id) and an `Origin` or `Referer` that is `PUBLIC_URL`'s origin or absent. The sign-in and deletion POSTs are protected by their token, which an attacker cannot know. |
+| Body caps | Section 3 of api.md; 413 before reading further. |
+| Timeouts and concurrency | Section 4; 32 requests in flight; 6 downloads. |
+| SQL | Parameters only; no string-built SQL; one `go vet` plus a test that greps `internal/` for `fmt.Sprintf` near `Exec` and `Query`. |
+| Secrets | Compared with `subtle.ConstantTimeCompare`; hashes of random 32-byte values need no salt. |
+| Redirects | The server never redirects to a value taken from a request (`/review/session` redirects to the constant `/review`). |
+| Output | `html/template` everywhere; no `template.HTML` of user text; JSON by `encoding/json`. |
+| Dependencies | The standard library and `modernc.org/sqlite` only; `go mod verify` and `govulncheck` (when present) in CI. |
+
+Tests: `TestHeaders_AllResponses`, `TestHeaders_PagesCSP`, `TestCORS_AllowListOnly` (S-38), `TestCookies_Attributes`, `TestCSRF_ReviewPostsNeedToken`, `TestCSRF_WrongOriginRefused`, `TestBodyCaps`, `TestTimeouts_SlowHeaders` (a client that sends headers slowly is cut off), `TestInflightCap_503`, `TestNoSprintfInSQL`, `TestOutput_HTMLEscapes` (a note holding `<script>` is escaped in the review page), `TestRedirects_NoUserControlledTarget`.
+
+## 14. Rate limiting with bounded memory (D-SRV-26)
+
+`internal/ratelimit` provides `Buckets{Name, Capacity, RefillPerSecond, MaxKeys}`.
+
+- Keys are hashed to 16 bytes; an entry is `(key, tokens, lastRefill)`. The map is capped at `MaxKeys` (default 10,000 per limiter, about 1 MB). Entries live on an LRU list: a hit moves to the front; inserting into a full map evicts the least recently used entry (O(1)).
+  A sweeper goroutine removes entries idle for longer than a full refill, once a minute, outside the request path. No operation on the request path scans the map.
+- `Allow(key)` returns `ok` and, on refusal, the seconds until one token is available (rounded up) for `Retry-After`.
+- Time comes from the injected clock.
+- Anything that must survive eviction or restart is counted in SQLite instead: sign-in requests per address and per hour (from `logins`), mail per hour overall (from `mail_log`), reports per day per account (from `reports`), suggestions per day (from `suggestions`).
+
+| Limiter | Key | Capacity | Refill | Also |
+|---|---|---|---|---|
+| `req_device` | device id | 60 | 4 per second | all authenticated `/v1` calls |
+| `req_ip` | client address | 300 | 10 per second | every request |
+| `dev_register_ip` | client address | 5 | 1 per 2 minutes | plus `dev_register_ip_hour`: capacity 30, refill 30 per hour |
+| `dev_register_all` | constant | `RATE_DEVICES_PER_HOUR` | refill capacity per hour | |
+| `signin_addr` | email | 2 | 1 per 30 seconds | 6 per hour from `logins` |
+| `signin_ip` | client address | 10 | 1 per 3 minutes | plus `signin_ip_hour`: capacity 20, refill 20 per hour (in memory only; a restart resets it, which the per-address SQL counts and the overall mail ceiling still cover) |
+| `signin_device` | device id | 10 | 10 per hour | |
+| `mail_all` | constant | `RATE_MAIL_PER_HOUR` | per hour | counted from `mail_log` |
+| `approve_ip` | client address | 30 | 0.5 per second | |
+| `poll_device` | device id | 5 | 0.5 per second | |
+| `sync_user` | user id | 12 | 0.1 per second | |
+| `report_user` | user id | 30 | 1 per 2 minutes | 150 per day from `reports` |
+| `export_user` | user id | 5 | 5 per hour | |
+| `delete_user` | user id | 3 | 3 per hour | |
+| `delete_form_addr`, `delete_form_ip` | email, client address | 3, 5 | per hour | |
+| `review_signin_ip` | client address | 5 | 5 per hour | |
+| `data_ip` | client address | 20 | 20 per minute | |
+
+Tests: `TestRateLimit_BoundedMemory` (insert 1,000,000 distinct keys; the map never exceeds `MaxKeys`; heap growth under 5 MB), `TestRateLimit_EvictionIsLRU`, `TestRateLimit_RetryAfterRoundsUp`, `TestRateLimit_SweeperRemovesIdle`,
+`TestRateLimit_NothingScansOnTheRequestPath` (a benchmark with 10,000 keys runs in constant time per call), `TestRateLimit_IsolatedPerKey`, `TestRateLimit_PersistentCountersSurviveRestart`.
+
+## 15. Deployment (REQ-17)
+
+Nothing is deployed by the build. These files are written, linted and tested as far as possible without a machine. Sizing target: one old core, under 1 GB in total; the server's expected use is about 40 MB resident plus up to 40 MB of SQLite cache.
+
+Files in `server/deploy/`:
+
+| File | Content |
+|---|---|
+| `interesting-rocks.service` | below |
+| `server.env.example` | every variable of section 12, names only, each commented, values left as placeholders such as `PUBLIC_URL=` ; installed as `/etc/interesting-rocks/server.env`, mode 0600, owner root |
+| `nginx.conf.example` | below |
+| `Caddyfile.example` | below |
+| `rocks-backup.service`, `rocks-backup.timer` | runs `rocks-server backup` daily at 02:30 as the service user |
+| `deploy.sh` | below |
+| `README.md` | the steps in order: user and folders, mail (SPF, DKIM and DMARC for the sending domain, or an authenticated relay), the proxy and certificate, the unit, the first start, `check-config`, the health check, the data files, journald retention (`SystemMaxUse` and `MaxRetentionSec=14d` in a drop-in), the offsite copy of backups, restore |
+
+```ini
+[Unit]
+Description=Interesting Rocks server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=rocks
+Group=rocks
+EnvironmentFile=/etc/interesting-rocks/server.env
+ExecStart=/usr/local/bin/rocks-server serve
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=25
+StateDirectory=interesting-rocks
+StateDirectoryMode=0750
+WorkingDirectory=/var/lib/interesting-rocks
+UMask=0027
+Environment=GOMEMLIMIT=256MiB GOMAXPROCS=1
+LoadCredential=smtp-password:/etc/interesting-rocks/smtp-password
+MemoryHigh=300M
+MemoryMax=400M
+TasksMax=64
+LimitNOFILE=2048
+Nice=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+CapabilityBoundingSet=
+AmbientCapabilities=
+ReadWritePaths=/var/lib/interesting-rocks
+
+[Install]
+WantedBy=multi-user.target
+```
+
+If a machine has no SMTP password the `LoadCredential` line is removed (the README says so). The unit is checked with `systemd-analyze verify` when present (otherwise SKIPPED) and by a test that asserts the hardening lines are all present.
+
+nginx (`nginx.conf.example`, host name a placeholder):
+
+```nginx
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name rocks.example.invalid;
+    ssl_certificate     /etc/ssl/rocks/fullchain.pem;
+    ssl_certificate_key /etc/ssl/rocks/privkey.pem;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+
+    client_max_body_size 300k;
+    client_header_timeout 10s;
+    client_body_timeout 15s;
+    limit_req_zone $binary_remote_addr zone=rocks:5m rate=20r/s;   # in http {} context in the real file
+    limit_req zone=rocks burst=60 nodelay;
+
+    log_format rocks '$time_iso8601 $request_method $uri $status $body_bytes_sent $request_time';
+    access_log /var/log/nginx/rocks.access.log rocks;              # no address, no query string
+
+    gzip on;
+    gzip_types application/json text/html;                          # not application/gzip: data files are already compressed
+    gzip_proxied any;
+
+    location /data/ {
+        proxy_pass http://127.0.0.1:8480;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_buffering off;
+        proxy_read_timeout 600s;
+        limit_req off;
+    }
+    location / {
+        proxy_pass http://127.0.0.1:8480;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;    # overwritten, never appended, so a client cannot choose its own address
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 30s;
+    }
+}
+```
+
+Caddy (`Caddyfile.example`; check the filter syntax against the installed Caddy version):
+
+```
+rocks.example.invalid {
+    encode {
+        match { header Content-Type application/json* }
+        gzip
+    }
+    request_body { max_size 300KB }
+    log {
+        output file /var/log/caddy/rocks.access.log { roll_keep 14 }
+        format filter {
+            wrap json
+            fields {
+                request>remote_ip delete
+                request>client_ip delete
+                request>headers delete
+                request>uri query { delete t }
+            }
+        }
+    }
+    reverse_proxy 127.0.0.1:8480 {
+        header_up X-Forwarded-Proto {scheme}
+    }
+}
+```
+
+(Caddy appends the client address to `X-Forwarded-For`; the server uses the rightmost entry that is not a trusted proxy, so a forged earlier entry is ignored.)
+
+**Backup.** `rocks-server backup [--to DIR]`: `VACUUM INTO '<DIR>/rocks-<yyyymmdd>.db.tmp'`, gzip it to `rocks-<yyyymmdd>.db.gz` (mode 0600), verify by reopening and `PRAGMA quick_check`, delete the temp file, then delete backups beyond `BACKUP_KEEP`.
+Never `cp` a WAL database. Restore: stop the service, gunzip over `DB_PATH`, remove `rocks.db-wal` and `rocks.db-shm`, start. Clients holding newer cursors get `cursor_mismatch` and resync (api.md sections 7 and 9.2).
+
+**Deploy script.** `deploy.sh [--dry-run] --host USER@HOST [--binary PATH] [--data DIR]` (bash, `set -euo pipefail`, passes `shellcheck` when present):
+
+1. Check the argument set, that `--binary` exists (or build with `CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$(cat VERSION)"`), and `bash -n` on itself.
+2. Copy the binary to `/usr/local/bin/rocks-server.new`, keep the current one as `rocks-server.prev`, move the new one into place.
+3. Copy the unit, backup unit and timer if changed; `systemctl daemon-reload`.
+4. Run `rocks-server check-config` on the host; stop if it fails.
+5. `systemctl restart interesting-rocks`; poll `GET /v1/health` for up to 20 seconds; if it fails put `rocks-server.prev` back, restart, and exit 1.
+6. With `--data DIR`: copy every file except `manifest.json` to `DATA_DIR`, verify sizes and SHA-256 against the manifest, then copy `manifest.json` last.
+
+`--dry-run` prints each step prefixed `DRY RUN:` and runs no `ssh`, `scp`, `rsync`, `systemctl` or build; it still checks arguments and files. Tests (level server, shell driven from Go):
+`TestDeploy_DryRunTouchesNothing` (a PATH holding stub `ssh`, `scp`, `rsync` and `go` that fail the test if called), `TestDeploy_DryRunPrintsEveryStep`, `TestDeploy_MissingArgumentsRefused`, `TestDeploy_ScriptPassesBashN`,
+`TestUnit_HardeningLinesPresent`, `TestEnvExample_ListsEveryVariable` (the example names every variable `config` reads, and `config` reads no variable the example lacks), `TestBackup_RestoreRoundTrip`, `TestBackup_KeepsOnlyN`, `TestBackup_UsesVacuumInto`.
+
+**Sizing checks** (D-SRV-27), run in the server test level on the build machine and recorded in the handover as measurements, not promises: 120,000-row `place_status` and 200,000 reports loaded; `changes` page of 1,000 under 50 ms; a status lookup of 100 ids under 20 ms;
+resident memory after the load under 150 MB with `GOMEMLIMIT=256MiB`; 50 concurrent requests answered without a `database is locked` error. Tests: `TestSizing_StatusChangesPage`, `TestSizing_StatusByIds`, `TestSizing_MemoryUnderLoad`, `TestSizing_NoLockedErrors`.
+They are marked `-short`-skippable and print the numbers.
+
+## Tests
+
+Levels: "server" is Go with `httptest` or the real binary; "core unit" is Vitest in `core/`; "data build" is the Node test runner; "browser end to end" is Playwright against the real server. Names are exact.
+
+| Level | Tests (a name ending `...` stands for the group named in the section) |
+|---|---|
+| Server, sign-in | S-01 to S-41 as named in section 5.2; the web sign-in tests; `TestDelete_OnlyNewestRequestValid`, `TestDelete_WebLinkOnce`, `TestDelete_ConfirmGetDoesNothing` |
+| Server, mail | The tests of section 6 |
+| Server, status | The tests of section 7 |
+| Server, review and export | `TestReview_*` of api.md section 13; `TestExport_RoundTripThroughApplyCorrectionsAndBuild`, `TestExport_OnlyNewCorrections`, `TestExport_RedoBatch`, `TestExport_DryRunMarksNothing`, `TestExport_MappingFixtures` (every row of the section 8.3 table), `TestExport_NoPersonalDataInFile`, `TestExport_RestrictedBecomesLimitedWithNote`, `TestExport_GoneThenAccessGivesGoneFalse`, `TestExport_FirstFromKept`, `TestExport_RefusesOutOfArea`, `TestExport_NameChangeOnSluggedIdIsExcluded`, `TestQueue_OrderCorroboratedFirst`, `TestQueue_Window300`, `TestQueue_SandboxAndMutedExcluded`, `TestQueue_NoteFlags` |
+| Server, reports, sync, suggestions | The tests named in api.md sections 7, 8 and 10; `TestReports_FlagsForUrlEmailPhone`, `TestReports_MutedStoredButNotCounted`, `TestSuggestions_UrlNeverFetched` |
+| Server, privacy | The tests of section 10.2 |
+| Server, security | The tests of section 13 |
+| Server, rate limits | The tests of section 14 |
+| Server, config and migrations | `TestConfig_Refusals`, `TestConfig_ReviewAccountRefusals`, `TestConfig_DefaultsMatchTable`, `TestMigrations_EachStepFromPrevious`, `TestMigrations_RefusesNewerDatabase`, `TestMigrations_BackupBeforeMigrate`, `TestPrune_EveryRuleOfTheTable`, `TestPrune_StaleAfter90Days`, `TestGraceful_Shutdown` |
+| Server, deployment and sizing | The tests of section 15 |
+| Data build (Node) | `apply-corrections F-0` to `F-8` (the named tests of the section 8.4 table); `build-layers applies exported overrides` (part of the round trip); `apply-corrections idempotent on a second run` |
+| Core unit | The fixture tests listed in api.md (validate, canonicalise, presence, email, deep links, sync merge, status parse, error classes) |
+| Browser end to end | `sign in by emailed link with captured mail`; `link opened in a second browser context signs in the first`; `second request and first link still works`; `expired link shows the generic page`; `report online then withdraw`; `report offline then online sends once`; `sync visited across two contexts`; `delete account from the web page without the app`; `review: accept a position and export` (runs the export command and checks the file) |
+
+## What this section needs from the others
+
+- **data.md**: the file names and manifest are the data build's; the server serves whatever is in `DATA_DIR` with the headers in api.md section 14, so the build must write versioned names and `manifest.json` last. The phone's places database must carry `src` and `wikidata` where known (for `place.src` and `place.wikidata`), and `approx` (for the presence rule). The user database must hold `at`, writer device, `present` and the snapshot on visited and wishlist rows, and an outbox that keeps the exact report JSON.
+- **architecture.md**: one HTTP client with the retry table of api.md D-API-10; `PUBLIC_URL` and the API address in the build configuration; the WebView origin `https://localhost` (the CORS default); the intent filter for `https://<host>/signin`.
+- **alerts.md**: how a notification action reaches sync (default: a visited row with `at` = tap time) and whether it also makes a report (default: no).
+- **ux.md**: all interface wording, including one sentence per `error` code, the warning before sending a note or a moved pin, the status card text from the public record, and the in-app view of the privacy notice.
+- **testing.md**: the harness that starts the real binary on a port in 7400 to 7499 with `ROCKS_ENV=test`, a temporary `STATE_DIR`, `MAIL_OUTBOX_DIR` and `ROCKS_TEST_CLOCK_FILE`; Go and Node on the CI image; `make verify` running the Go tests with `-race`, the Node tests, and printing SKIPPED for the round trip when `node` or the repository tree is absent.
+
+## Objections to the brief
+
+None that make a requirement impossible. Three points where this design reads the brief narrowly or adds to it:
+
+1. Brief J lists the delete-my-account page but the deletion is initiated in the app by a code sent to the mailbox (api.md E20 and E21), because Apple's rule needs in-app initiation and the research flagged that a stolen unlocked phone must not be able to delete.
+2. Brief I says the owner reviews on a web page "behind the same sign-in". A browser has no device token, so the review pages use the same emailed-link mechanism with a separate `kind=web` login and a session cookie. The JSON review endpoints use the ordinary device sign-in.
+3. Account deletion deletes the person's devices as well as unbinding them. The reference research kept device tokens working after deletion; here a deleted account leaves no row that can be tied to it.
+
+## Open issues
+
+| Issue | Default taken |
+|---|---|
+| Data protection fee, controller name and the processor names in the notice. | Placeholders from `OWNER_NAME`, `OWNER_CONTACT_EMAIL`; the owner runs the ICO self-assessment before launch. |
+| Mail provider and sending domain. | Not chosen; the log mailer and the file mailer cover tests; production needs SMTP settings. |
+| Roll-up constants (48 hours, 24 months, 3 not-founds, 2 gone flags) have no source. | One tested file; the owner can change them. |
+| `MemoryDenyWriteExecute=yes` with the pure-Go SQLite driver. | Kept; if the unit fails on a real machine the deploy README says to remove that line. Not testable here. |
+| Allow-list change needs a restart or SIGHUP. | SIGHUP reloads `REVIEWER_EMAILS` and `TRUSTED_PROXIES`; nothing else reloads. |
+| Review pages are in English and desktop-first. | The owner is the only reviewer. |
+| Whether Ofcom's duties apply to pre-moderated notes. | Notes are reviewed before anyone else sees them; a "report this" control is not built. The owner confirms before launch. |
+| `blocked_emails` is a retained record of a muted deleted account. | 365 days, disclosed in the notice. |
+| A client with a badly wrong clock loses sync ties. | Documented (api.md); accepted. |
+
+## Not in this version
+
+Push notifications; photo uploads; a second server or any clustering; a typed sign-in code; admin impersonation; a web app for ordinary users; per-report public comments; automatic acceptance of any correction; automatic archive of a place; server-side search; analytics or metrics export (`/v1/health` only); automatic offsite backup; a "report this" control for other people's content (no other person's content is shown); rate limits shared across machines; a CAPTCHA.

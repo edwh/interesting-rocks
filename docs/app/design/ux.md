@@ -1,0 +1,3134 @@
+# UX design: every screen, flow and word
+
+Section owner: ux. Written 8 December 2026. Works inside `brief.md` and `../requirements.md`. Numbered decisions are
+`D-UX-nn`; screens are `S-nn`. Research is cited by id (`WEB-nnn`, `BUG-nnn` from `../research/web-parity.md`).
+
+## 0. How to read this document
+
+- **Words.** Every string the person can see, hear or have read to them is in a table: `key | text`. A table
+  header says "prefix `x.`"; the key is the prefix plus the first column. `{name}` is a value put in by code.
+  Plurals are two keys, `_one` and `_other` (rule: `n === 1` picks `_one`). Numbers inside text use
+  `toLocaleString('en-GB')`. The voice is the website's (`web-parity.md` section 14): plain, warm, short, British,
+  sentence case, no exclamation marks, no emoji, no jargon (never "POI", "geofence", "sync", "token").
+- **Tests.** Each screen ends with "Tests": lines `- [level] name`. Levels are exactly: core unit, app unit,
+  component, server, JVM, Robolectric, data build, browser e2e, emulator. The final Tests section collects them.
+- **Sizes** are CSS px, which equal Android dp in the WebView.
+- **Cites.** `(REQ-04)` after a decision says which requirement it serves.
+
+### Decisions that hold everywhere
+
+| Id | Decision | Reason |
+|---|---|---|
+| D-UX-01 | All interface text lives in one flat JSON file, `core/text/en-GB.json` (key to string). TypeScript reads it through `t(key, params)` in `core/src/text.ts`, with the key type taken from the file. The Go server's pages and mails and the Android notification resources are generated from or read from the same file. No other file may contain a user-visible string. | One place for tests to refer to by key; JSON can be read by TypeScript, Go and Kotlin tooling (REQ-15). |
+| D-UX-02 | Tests find controls by role and accessible name using `t(key)`, never a literal, and every interactive element and region also has a `data-testid` in kebab case (testing.md). The name is a rule, not a list: a control with a text key takes that key with dots and underscores turned to hyphens (`card.visit.mark` gives `card-visit-mark`); a layer root is `layer-<LAYER value>`, a route page `page-<route constant in kebab case>`; any other region is its component name in kebab case. The few without a key are listed in section C. `mobile/app/lib/testids.ts` is generated from the text file and that list, and a test fails if it is stale. | A reworded string changes in one place only; no hand-kept list of ids to drift. |
+| D-UX-03 | Only characters inside the bundled Latin font subset (`U+0000-00FF`, `U+2000-206F`, `U+2212`, `U+20AC`) appear in text. Ticks, stars, arrows and chevrons are drawn as SVG, not typed. Quotes and apostrophes are straight, as in the website's own strings. | Missing glyphs fall back to a system font and break the look (REQ-03). |
+| D-UX-04 | Dates read "5 Dec 2026" in lists and tags and "5 December 2026" in sentences; partial dates read "December 2026" or "2026". A date is a local calendar date, never UTC (`BUG-009`). One helper, `fmtDate(value, style)`, in `core/src/format.ts`. | `web-parity.md` section 14, `BUG-009`. |
+| D-UX-05 | Distance reads by the Units setting. Miles (default): under 440 yd in yards, rounded to 10 (never below "10 yd"); from 440 yd in miles, one decimal under 10 mi, whole above ("0.3 mi", "12 mi"). Kilometres: under 1 km in metres rounded to 10 (never below "10 m"), then km with one decimal under 10 and whole above. One helper `fmtDistance(metres, units)` in `core/src/format.ts`; the Kotlin plugin has a mirror run against the same golden file `core/fixtures/format/distance.json`. | The web showed miles only (`WEB-045`); close in, yards and metres are what a person walking needs (REQ-06). |
+| D-UX-06 | The phrase used when something is close (alerts, the nearby card, the list opened from a notification) is the alert engine's: "right here" under 15 m; in miles "about {yards} yards" with yards rounded to 10; in kilometres "about {metres} m" with metres rounded to 10 (`fmtAbout`, shared with the Kotlin plugin through the same golden file). Lists, the card and Which way? use `fmtDistance`. | alerts.md 6.3 fixes this phrase for notifications; the card must read the same (REQ-12). |
+| D-UX-07 | Bearings read as eight words: north, north-east, east, south-east, south, south-west, west, north-west, from a bearing in degrees (`fmtBearing`). "About 80 m north-east" is the standard phrase. | Plain words work with no compass image (REQ-06). |
+| D-UX-08 | A short count word is used for 1 to 10 in community sentences ("Two people could not find it"); 11 and over are digits. Helper `countWord(n)`. | Matches the reporting research's sample sentence. |
+| D-UX-09 | The app is English (en-GB) only; `<html lang="en-GB">`. Extra languages are not designed for, but no code may build a sentence by joining fragments (whole sentences with `{values}` only). | Keeps a later translation possible without promising one. |
+
+## 1. Navigation model (REQ-03, REQ-04, REQ-11)
+
+### 1.1 The shape
+
+```
+ MAP (the one route that is home, always underneath)
+  |- top bar: [Menu] [Places near... field]       always visible
+  |- bottom row: [Filters (n)] [List] [Locate]    always visible
+  |- right edge: [+] [-]
+  |- layers over the map (a stack; Back closes the top one):
+  |     sheets (part of the map stays visible): List | Filters | Place card | Menu | "Which place?"
+  |     full-height layers: Log a visit | Which way? | Photo viewer
+  |- routes (full screens; Back pops one):
+        Your places | My reports | report detail | Sign in | Account | Delete my account
+        Nearby alerts (+ layers, help) | Settings (+ data, About, credits, licences, privacy,
+        Suggest a data source, Developer corner)
+```
+
+| One tap from the map | Two taps | Tucked away (three or more taps) |
+|---|---|---|
+| Menu, the "Places near" field, Filters, List, Locate, zoom, any pin, the Exploring pill | Place card actions (Mark as visited, Want to visit, Directions); Your places; My reports; Nearby alerts; Settings; Sign in | Suggest a data source (Menu, Settings, About, then its last row); Credits; Licences; Privacy notice; Developer corner (About, tap Version seven times); Delete my account (Account, Delete my account, then an emailed code) |
+
+D-UX-10 The map is the only home. There is no tab bar and no drawer. The map fills the screen behind the status
+bar and the gesture bar; controls sit inside the safe-area insets. (REQ-03, `WEB-120`)
+
+D-UX-11 Every screen is either a **route** or a **layer**, by the architecture's rule (a route is a destination
+with its own scroll and state that a person can return to after the process dies; a layer lies over the current
+route and is dismissed to return to exactly what is underneath). Layers are of two kinds: a **sheet** covers part
+of the map and leaves it visible (only one sheet is open at a time; opening another replaces it, so opening a
+place from the list closes the list, as the web does, `WEB-051`), and a **full-height layer** covers the screen
+(Log a visit, Which way?, the photo viewer) but is still dismissed back to the card or map beneath it. The
+constants are in section 1.4. (REQ-03)
+
+D-UX-12 "Suggest a data source" appears only as the last row of About (Settings, About). It is not in the Menu,
+not on the map and not in any empty state. (REQ-11)
+
+D-UX-13 The thumb zone rule: every control used while walking (Locate, List, Filters, Mark as visited, Which
+way?, Stop exploring) is in the lower half of the screen. The top of the screen holds search and read-only
+status. (one-handed outdoor use)
+
+### 1.2 Back (Android back button and gesture)
+
+The architecture owns the back-stack code; this table is the order it must follow. Each layer opened pushes one
+entry and each close pops it; closing by a control and closing by Back must leave the same state.
+
+| Order | If this is open | Back does |
+|---|---|---|
+| 1 | A dialog (confirm, permission explainer) | Closes it as if the cancel button was pressed |
+| 2 | The suggestion list under the "Places near" field | Closes the list; the text stays |
+| 3 | Pick-a-position mode (S-12) | Returns to Log a visit with no change |
+| 4 | Log a visit with something entered | Asks "Keep this report for later?" (S-12); with nothing entered, closes |
+| 5 | Photo viewer, Which way?, any other layer | Closes it; the layer below shows as before |
+| 6 | A route | Pops it, returning to the screen below |
+| 7 | The map with nothing open | Sends the app to the background (`App.minimizeApp()`), never exits, so following and alerts carry on |
+
+A swipe down on a sheet's handle, a tap on the dimmed map above a sheet, and the Back button all do the same
+as the close button. The keyboard closes first, then rule 1 onwards. (`WEB-080`, the reference app's back-button handling)
+
+### 1.3 Order on screen (z-order, low to high)
+
+Map, map pills, top bar, bottom controls, sheets, full-height layers, routes above the map, snackbar, dialogs. A
+snackbar sits 16 px above the bottom controls, or above the footer of the open sheet (CSS variable
+`--bottom-clear`, set by `BottomSheet`).
+
+### 1.4 Routes and layers (the constants the code and tests use)
+
+The router is in hash mode (architecture.md); paths below are shown without the `#`.
+
+| Constant `ROUTE.*` | Path | Screen |
+|---|---|---|
+| `MAP` | `/` | S-03 (with its layers) |
+| `PLACES` | `/places` | S-11 |
+| `REPORTS` | `/reports` | S-13 |
+| `REPORT` | `/reports/:id` | S-13 report detail |
+| `SIGNIN` | `/signin` | S-14 |
+| `ACCOUNT` | `/account` | S-15 |
+| `ACCOUNT_DELETE` | `/account/delete` | S-15 delete flow |
+| `ALERTS` | `/alerts` | S-16 |
+| `ALERTS_LAYERS` | `/alerts/layers` | S-16 places that buzz |
+| `ALERTS_HELP` | `/alerts/help` | S-16 help |
+| `SETTINGS` | `/settings` | S-20 |
+| `SETTINGS_DATA` | `/settings/data` | S-19 |
+| `SETTINGS_ABOUT` | `/settings/about` | S-21 |
+| `SETTINGS_CREDITS` | `/settings/credits` | S-21 |
+| `SETTINGS_LICENCES` | `/settings/licences` | S-21 |
+| `SETTINGS_PRIVACY` | `/settings/privacy` | S-21 |
+| `SETTINGS_SUGGEST` | `/settings/suggest` | S-22 |
+| `SETTINGS_DEVELOPER` | `/settings/developer` | S-23 |
+
+| Constant `LAYER.*` | Value | Kind | Screen |
+|---|---|---|---|
+| `WELCOME` | `welcome` | sheet | S-01 |
+| `MENU` | `menu` | sheet | S-02 |
+| `LIST` | `list` | sheet | S-07 |
+| `FILTERS` | `filters` | sheet | S-05 |
+| `CARD` | `card` | sheet | S-08 |
+| `CHOOSER` | `chooser` | sheet | S-03 |
+| `VIEWER` | `viewer` | full height | S-09 |
+| `WAY` | `way` | full height | S-10 |
+| `LOG` | `log` | full height | S-12 |
+| `PICK` | `pick` | bar over the map | S-12 |
+| `DIALOG` | `dialog` | dialog | S-24 |
+
+The nearby card (S-17) and snackbars are overlays, not layers: they take no back entry.
+
+Tests:
+- [app unit] backAction table returns the right action for each of the seven rows
+- [app unit] ROUTE and LAYER constants match this section and every screen is in exactly one
+- [component] BottomSheet closes on handle swipe, scrim tap and close button with the same event
+- [browser e2e] Back closes card, then list, then leaves the map in background (the minimise call is seen)
+- [browser e2e] "Suggest a data source" is found only under Settings, About and nowhere on the map or the Menu
+
+## S-01. Start-up and first start (REQ-02, REQ-03, REQ-05)
+
+**Purpose.** Show the map as fast as possible, with or without a connection, and say what the app is once.
+
+Start-up order (the architecture owns the mechanism; this is what the person sees):
+
+1. Android's own splash: app icon on the panel colour (`--panel`), no text.
+2. If the bundled places are not yet installed (first run only) or the database needs opening: a plain screen
+   "Interesting Rocks" with a one-line status and a thin progress bar.
+3. The map, with the **Welcome sheet** on top the first time only.
+
+```
+ Interesting Rocks                (Newsreader 28)
+ Getting the places ready...      (status)
+ [=========>                  ]   (progress bar, role=progressbar)
+```
+
+| key (prefix `start.`) | text |
+|---|---|
+| `title` | Interesting Rocks |
+| `preparing` | Getting the places ready… |
+| `preparing_pct` | Getting the places ready… {pct}% |
+| `opening` | Opening the map… |
+| `failed_title` | The places could not be opened |
+| `failed_body` | Nothing has been lost. Your visited places, list and reports are kept apart from the places. |
+| `failed_retry` | Try again |
+| `failed_reinstall` | Get the places again |
+| `failed_reinstalling` | Putting the places back… |
+| `failed_help` | If this keeps happening, close the app and open it again. |
+
+D-UX-14 The first start never asks for a permission, an account or a connection. The Welcome sheet is
+dismissible by Back, and does not come back once seen (`prefs.welcomeSeen`). (REQ-03, asking permission only from a tap, after saying why)
+
+**Welcome sheet** (a bottom sheet over the working map; the map behind is usable once it is closed):
+
+```
+ ------ handle ------
+ Interesting Rocks
+ Land art, sculpture and odd corners of
+ Britain. Tap a place for photos and
+ directions, and mark it visited.
+
+ (pin)  Works without a signal. The places
+        are kept on this phone.
+ (dot)  Your position stays on this phone.
+ (tick) No account needed to look around or
+        keep a list. Sign in only to send
+        reports.
+ [ See the map ]
+ How your information is used   (link)
+```
+
+| key (prefix `welcome.`) | text |
+|---|---|
+| `title` | Interesting Rocks |
+| `lede` | Land art, sculpture and odd corners of Britain. Tap a place for photos and directions, and mark it visited. |
+| `offline` | Works without a signal. The places are kept on this phone. |
+| `position` | Your position stays on this phone. |
+| `account` | You do not need an account to look around or keep a list. Sign in only to send reports. |
+| `go` | See the map |
+| `privacy` | How your information is used |
+
+States: normal; installing (the sheet is shown with `start.preparing_pct` in place of the button, button
+disabled, `aria-live=polite`); no connection (no change, the app does not need one). The first start of a phone
+with no connection is a pass condition, not an error.
+
+Tests:
+- [component] StartScreen shows preparing text with the percentage and a progressbar role
+- [component] WelcomeSheet shows once, stores `welcomeSeen`, and the link opens the privacy page
+- [browser e2e] First start with the network off shows the map, pins and the Welcome sheet and asks for no permission
+- [emulator] Fresh install starts, shows the Welcome sheet and the pins (REQ-02)
+
+## S-02. Menu (sheet) (REQ-08, REQ-12)
+
+**Purpose.** The one door to everything that is not the map. Opened by the Menu button (top left).
+
+```
+ ------ handle ------           [x]
+ Menu
+ (bell)  Nearby alerts        Off      >
+ (pin)   Your places   12 visited, 5 on your list >
+ (note)  My reports       2 waiting     >
+ (head)  Sign in                        >
+ (cog)   Settings                       >
+```
+
+| key (prefix `menu.`) | text |
+|---|---|
+| `title` | Menu |
+| `alerts` | Nearby alerts |
+| `alerts_off` | Off |
+| `alerts_open` | While the app is open |
+| `alerts_exploring` | Exploring |
+| `alerts_problem` | Needs your attention |
+| `places` | Your places |
+| `places_sub` | {visited} visited, {wanted} on your list |
+| `reports` | My reports |
+| `reports_waiting_one` | 1 waiting to send |
+| `reports_waiting_other` | {n} waiting to send |
+| `reports_none` | None yet |
+| `account_in` | Account |
+| `account_in_sub` | {email} |
+| `account_out` | Sign in |
+| `account_out_sub` | To send reports |
+| `settings` | Settings |
+| `open_label` | Open menu |
+
+Rows are 56 px tall, the whole row is the target, and a row with a problem (alerts needing attention, a report
+that failed) shows a small filled dot in `--limited`, with the words as well. Each row opens its full screen;
+the Menu closes first, so Back from the screen returns to the map, not the Menu.
+
+Tests:
+- [component] MenuSheet shows the right subtitle for each alerts state and the waiting-report count
+- [component] MenuSheet row for a signed-out person reads "Sign in" and for a signed-in one shows the address
+
+## S-03. The map (REQ-03, REQ-04, REQ-06)
+
+**Purpose.** Show places as pins and clusters, the person's position, and the ways into everything else. The
+map component's code design belongs to architecture.md; what the person sees is here.
+
+```
+ +------------------------------------+
+ | [Menu] [ Places near… town or post |  top bar, 48 px, inset below status bar
+ | (Exploring · Stop)         (Offline)|  pills (only when true)
+ |                                    |
+ |               map              [+] |  zoom, 48 px, right edge, lower half
+ |                                [-] |
+ |        GPS ±12 m                   |  chip, only while following
+ | (c) OpenStreetMap contributors     |  attribution, tappable, always shown
+ | [Filters 2]   [  List  ]   [Locate]|  bottom row, 48 px, inside the gesture inset
+ +------------------------------------+
+```
+
+| key (prefix `map.`) | text |
+|---|---|
+| `label` | Map of places |
+| `label_count_one` | Map of places. 1 place in view. Open the list to browse. |
+| `label_count_other` | Map of places. {n} places in view. Open the list to browse. |
+| `menu` | Menu |
+| `filters` | Filters |
+| `filters_n` | Filters, {n} on |
+| `list` | List |
+| `list_n` | List, {n} |
+| `zoom_in` | Zoom in |
+| `zoom_out` | Zoom out |
+| `loading` | Loading places… |
+| `empty_hint` | No places here. Zoom out or turn on more layers. |
+| `offline` | Offline |
+| `offline_title` | You are offline |
+| `offline_body` | Places, your position and distances still work. The map is less detailed, and photos, town and postcode search and signing in need a connection. |
+| `offline_ok` | OK |
+| `attribution` | © OpenStreetMap contributors |
+| `exploring` | Exploring |
+| `exploring_stop` | Stop |
+| `search_chip` | Search: {text} |
+| `search_chip_clear` | Clear the search |
+| `cluster_label_one` | 1 place. Zoom in. |
+| `cluster_label_other` | {n} places. Zoom in. |
+| `you` | You are here, accurate to {n} metres |
+| `pin_label` | {name}, {layer} |
+| `overview_off` | Overview map unavailable |
+
+**Drawings.** All carry over from the website (`WEB-060`, `WEB-061`, `WEB-063`); the map component renders them
+once per (layer, variant) to a bitmap and caches them.
+
+| Thing | Rule |
+|---|---|
+| Pin | 20 px circle, fill `--c` (layer colour), glyph in `--k` (white) 11 px, 2 px white rim, shadow `0 1px 3px rgba(0,0,0,.45)`. 24 px when the place has several parts (`count > 1`). Anchored at its centre. Glyph names the layer, so colour is never the only signal (`WEB-062`). |
+| Access `limited` | White rim plus a second 2 px ring in the layer colour. |
+| Access `gone` | White fill, glyph and a 2 px dashed border in the layer colour. |
+| Access `open` and `unknown` | Plain solid pin (see the unknown-access decision below). |
+| Visited badge | 13 px disc `#1d2320`, white tick (SVG), 1.5 px white ring, top right at (-7, -6). Not recoloured in dark mode. |
+| Wanted badge | 13 px disc `#eda100`, dark star (SVG), 1.5 px white ring, top left at (-7, -7). Both badges can show together. |
+| Selected | The pin drawn 1.3 times larger inside a 3 px `--sand` ring; always drawn, even when a filter would hide the place (a place opened from a link or notification). |
+| Mini pin | 16 px, 1.5 px rim, no shadow, no badges: lists, chips and suggestions. 13 px inside toggles. |
+| Cluster | Round disc, fill `--panel`, 3 px `--sand` border, count in 13 px bold `--ink`, shadow `0 1px 4px rgba(0,0,0,.3)`. Diameter 30 px under 10 places, 36 under 100, 42 under 1,000, else 48. Counts of 10,000 or more read "33k" (nearest thousand). Not coloured by layer. None from zoom 14 up (`WEB-063`). |
+| My position | 16 px disc `--sand`, 3 px white rim; accuracy circle fill `--sand` at 12 % opacity, 1.5 px edge at 50 %, not drawn when under 8 px across; heading cone 40 degrees, 36 px long, `--sand` at 35 %, only when a heading is known. |
+| Start point (Places near) | White-rimmed `--sand` dot and a circle of the chosen distance: fill `--sand` at 6 %, 2 px `--sand` edge (`WEB-044`). |
+| Tap target | Every pin has a 48 x 48 px target centred on it, whatever its drawn size. |
+
+D-UX-15 A place whose access is `unknown` has no special pin. At 20 px and with 60,511 listed buildings that are
+`unknown` by default, any badge would be noise. It has its own words everywhere else: the label "Access not
+recorded", its own tick box in Filters and a line on the card (`BUG-001`). (REQ-04)
+
+D-UX-16 The map's light base is kept in dark mode. The overview style is the light flavour and the online OSM
+tiles are light, so there is no seam; only the controls turn dark. (outdoor use in bright light, REQ-03)
+
+D-UX-17 The map remembers where it was: centre and zoom are saved when it stops moving and restored at the next
+start (`BUG-013`). First ever start, or a deep link, fits Great Britain and Northern Ireland (south-west
+49.9, -8.2; north-east 60.9, 1.8) with 16 px padding. (REQ-03)
+
+D-UX-18 Tapping a pin opens its card at once. Tapping where two or more pins' 48 px targets overlap opens the
+**"Which place?" chooser** (a small sheet, up to 8 rows, nearest to the touch first) instead of guessing.
+Tapping a cluster zooms to fit its places. Tapping empty map closes the card if one is open. Double-tap zooms
+in; pinch zooms. The + and - buttons are always shown, so no gesture is needed (one-pointer rule). The web's
+spiderfy is not used. (`WEB-063`, accessibility)
+
+| key (prefix `chooser.`) | text |
+|---|---|
+| `title` | Which place? |
+| `hint` | Several places are close together here. |
+
+D-UX-19 Attribution "© OpenStreetMap contributors" is always visible, bottom left, 12 px on a 90 % opaque panel,
+and opens Credits when tapped. It is shown with the overview map as well as the online tiles because both are
+OpenStreetMap data. Any further notice the map style needs is added after it by the map component, from the map
+style's own attribution field. (REQ-13)
+
+**States.**
+
+| State | What shows |
+|---|---|
+| Starting | S-01 screen, then the map |
+| Drawing is slow (over 400 ms) | `map.loading` pill above the bottom row, `role=status` |
+| Offline | `map.offline` chip (top right, 32 px tall, tappable, 48 px target) opening a small dialog with `map.offline_title` and `map.offline_body` |
+| Nothing in view | `map.empty_hint` chip, centred |
+| Text search active | `map.search_chip` under the top bar with a clear button; the map shows only matches |
+| Exploring on | `map.exploring` pill with a Stop button (S-16) |
+| Overview map file missing or broken | The plain background `--map-bg` shows with pins, position and distances; a chip reads `map.overview_off` (once per run, tappable, closes itself after 6 s) |
+| Place database failed | S-01 failure screen |
+
+**Deep links and unknown ids.** `https://edwh.github.io/interesting-rocks/#<id>` and `rocks://place/<id>` open that
+place's card and centre the map at zoom 14 or more. Opening a link never changes the saved layer choices
+(`WEB-110`). An id that is not in this copy of the places shows a dialog: `link.unknown` (S-24).
+
+Tests:
+- [core unit] clusterDiameter and fmtCount give 30, 36, 42, 48 at 9, 99, 999, 1000 and "33k" at 33,135
+- [core unit] pinVariant returns the right class for each access, visited, wanted and count combination
+- [component] PlacePin renders limited ring, gone dashes, both badges, and a 48 px target
+- [component] MapControls shows the Filters badge, the List count and the right aria-labels
+- [component] PlaceChooser lists nearest first, up to 8
+- [app unit] map view is saved on move end and restored; first start fits Great Britain
+- [browser e2e] Pins and clusters are drawn from the fixture database with the network off
+- [browser e2e] Tap on a cluster zooms; tap on a pin opens its card; overlapping pins open the chooser
+- [browser e2e] Attribution is visible and opens Credits
+- [browser e2e] Opening `#<id>` of a place on a layer that is off shows its card and does not change saved layers
+- [emulator] Map shows pins on the full database after first start
+
+## S-04. Location permission, position and follow mode (REQ-06, REQ-14)
+
+**Purpose.** Get the person's position, show it, and keep the map on it when asked. Position never leaves the
+phone from here.
+
+The **Locate** button (bottom right, 56 px, the only location control on the map) has these states:
+
+| State | Icon | Accessible name | A tap does |
+|---|---|---|---|
+| `unasked` | outline target | `locate.show` | Opens the explainer dialog below |
+| `waiting` (allowed, no fix yet) | target with spinning ring | `locate.finding` | Nothing; after 10 s shows `loc.still_looking` |
+| `idle` (have a fix, not following) | outline target, dot | `locate.follow` | Centres on the person, zoom at least 15, starts following |
+| `following` | filled target in `--sand` | `locate.stop` | Stops following; the dot stays |
+| `denied` | target with a slash | `locate.show` | Opens the "Location is off" dialog |
+| `off` (phone's location switched off) | target with a slash | `locate.show` | Shows `loc.off_body` in a snackbar |
+
+Dragging or zooming the map by hand while following stops following (`following` to `idle`). While following,
+the map re-centres on each fix, animated unless reduced motion is on. A "GPS ±{n} m" chip sits above the button
+while following; if no fix arrives for 30 s the chip reads `loc.lost`. Accuracy is always in metres.
+
+```
+ +---------------------------------+
+ | Show where you are              |
+ | Interesting Rocks shows your    |
+ | position on the map and the     |
+ | distance to places. Your        |
+ | position stays on this phone.   |
+ | [ Not now ]   [ Allow location ]|
+ +---------------------------------+
+```
+
+| key (prefix `loc.`) | text |
+|---|---|
+| `explain_title` | Show where you are |
+| `explain_body` | Interesting Rocks shows your position on the map and the distance to places. Your position stays on this phone. |
+| `explain_allow` | Allow location |
+| `explain_later` | Not now |
+| `denied_title` | Location is off for this app |
+| `denied_body` | To see where you are, allow location for Interesting Rocks in your phone's settings. |
+| `denied_open` | Open settings |
+| `approx_banner` | Only an approximate position is shared, so distances may be out. Allow precise location in your phone's settings. |
+| `off_body` | Location is switched off on this phone. Switch it on to see where you are. |
+| `waiting` | Finding your position… |
+| `still_looking` | Still looking for your position. It helps to go outside. |
+| `accuracy` | GPS ±{n} m |
+| `lost` | Lost your position. Still looking… |
+
+| key (prefix `locate.`) | text |
+|---|---|
+| `show` | Show where I am |
+| `follow` | Follow me |
+| `stop` | Stop following me |
+| `finding` | Finding your position |
+
+D-UX-20 Location permission is asked only after the explainer, only when the person taps Locate, "Places near
+My location", Which way?, or Start exploring; never at install or start-up. After one refusal the explainer is
+replaced by the "Location is off" dialog (Android stops showing its own prompt after two). Only precise location
+is asked for; if only approximate is granted, the `loc.approx_banner` is shown once per session in a snackbar,
+and the alert modes refuse to start (S-16). (REQ-12, REQ-14)
+
+D-UX-21 A live fix is never written to disk and never sent (`WEB-046`, REQ-14). The start point "My location"
+is therefore not remembered between runs; a searched start point is.
+
+Heading: from the device compass where the WebView provides it, else the direction of travel once the person is
+moving faster than 1 m/s; otherwise no cone is drawn and Which way? shows a north-up compass (S-10).
+
+Tests:
+- [app unit] locate state machine moves between the six states on grant, deny, fix, drag and stop
+- [app unit] a second refusal chooses the "Location is off" dialog, not the explainer
+- [component] LocateButton shows the right accessible name and chip for each state
+- [browser e2e] With an injected position and the network off, Locate shows the dot, centres, follows, and stops on drag
+- [browser e2e] Permission denied shows the dialog and no console error (`BUG-008`)
+- [emulator] Locate with a mock position shows the dot and distances
+
+## S-05. Layers and filters (sheet) (REQ-04)
+
+**Purpose.** Choose what the map and list show. One sheet holds the web's Filters and Layers.
+
+```
+ ------ handle ------              [x]
+ Layers and filters
+ SHOW
+ Highlights only                 [ on ]
+   Places most worth a trip: ones with a
+   photo, a Wikipedia link or a top listing
+   grade, and everything in the hand-picked
+   layers.
+ Hide visited                    [ off]
+ Want to visit only (5)          [ off]
+ ACCESS   A tick means shown
+ [x] (pin) Free public access
+           Anyone can see it without paying...
+ [x] (pin) Paid entry or booking
+ [x] (pin) Lost or unconfirmed
+ [x] (pin) Access not recorded
+ [ Back to the usual filters ]
+ LAYERS   16 of 18 on     [All on][All off]
+ [ Find a layer: wells, plaques, rocks… ]
+ v Art in the landscape        4 of 4 on
+     (pin) Andy Goldsworthy  Sheepfolds…   87 [on ]
+     ...
+ > Old Britain                 5 of 6 on
+ ----------------------------------------
+ 33,135 places shown            [ Done ]
+```
+
+| key (prefix `filters.`) | text |
+|---|---|
+| `title` | Layers and filters |
+| `show` | Show |
+| `highlights` | Highlights only |
+| `highlights_hint` | Highlights are the places most worth a trip: ones with a photo, a Wikipedia link or a top listing grade, and everything in the hand-picked layers. |
+| `hide_visited` | Hide visited |
+| `hide_visited_hint` | Leaves out places you have marked as visited. |
+| `wanted` | Want to visit only |
+| `wanted_n` | Want to visit only ({n}) |
+| `wanted_hint` | Shows only the places on your list, wherever they are. |
+| `access` | Access |
+| `access_hint` | A tick means shown. |
+| `access_open` | Free public access |
+| `access_open_hint` | Anyone can see it without paying. Opening hours are not recorded. |
+| `access_limited` | Paid entry or booking |
+| `access_limited_hint` | You can visit, but you must pay or book. |
+| `access_gone` | Lost or unconfirmed |
+| `access_gone_hint` | Removed or closed, or its source cannot confirm it is there. |
+| `access_unknown` | Access not recorded |
+| `access_unknown_hint` | The source does not say whether the public can visit. |
+| `reset` | Back to the usual filters |
+| `layers` | Layers |
+| `layers_sum` | {on} of {total} on |
+| `all_on` | All on |
+| `all_off` | All off |
+| `find` | Find a layer: wells, plaques, rocks… |
+| `find_label` | Find a layer |
+| `find_none` | No layer matches. Try another word. |
+| `group_sum` | {on} of {total} on |
+| `layer_count` | {n} |
+| `layer_count_done` | {done}/{total} |
+| `result_one` | 1 place shown |
+| `result_other` | {n} places shown |
+| `result_busy` | Counting… |
+| `done` | Done |
+| `close` | Close |
+| `group.art` | Art in the landscape |
+| `group.old` | Old Britain |
+| `group.listed` | Old Britain |
+| `group.nature` | Nature and underground |
+| `group.people` | People and streets |
+| `group.museums` | Museums and galleries |
+| `group.more` | More |
+
+Layer names, descriptions, colours, glyphs and attributions come from the places database (the manifest),
+not from the text file. The group is the layer's `family`; `old` and `listed` share one group (`WEB-010`).
+
+**Controls.**
+
+| Control | What it does |
+|---|---|
+| Highlights only (switch, default on, remembered) | Shows only tier 1 places (`WEB-021`). |
+| Hide visited (switch, default off, remembered) | Hides places in the visited list (`WEB-022`). |
+| Want to visit only (switch, never remembered) | Shows only the wishlist, still inside a Places near distance; turning it on fits the map to the list, padding 40, max zoom 12 (`WEB-023`). The count is mono. |
+| Access (four tick boxes, all ticked, remembered as the unticked set) | A ticked value is shown. Untick to hide that access value. (`WEB-024`; `BUG-018`: one meaning, "ticked means shown", and the heading says so.) |
+| Back to the usual filters | Highlights on, hide visited off, want to visit only off, all access ticked. Layers are not touched. |
+| Layers: All on, All off | Disabled when already all on or all off (`WEB-013`). |
+| Find a layer | Case-insensitive substring over layer name, description and group label. While it has text, matching groups are forced open (their saved open state is not changed) and other layers and groups are hidden (`WEB-014`). |
+| Group row | Name, "N of M on", a chevron; the whole row opens or folds the group, remembered per group (`openFams`). The mini-pin strip is dropped on phones (`WEB-012`). |
+| Layer row | A 56 px row: mini pin, name, description in a second line (two lines at most; replaces the web's hover tip, `BUG-024`), count in mono, a switch. The whole row toggles it. Count reads "done/total" once some of the layer is visited (`WEB-011`). |
+| Footer | Live count from the database, debounced 150 ms; Done closes. |
+
+**Badge rule (`WEB-020`).** The number on the Filters button = highlights on (1) + hide visited (1) + want to
+visit only (1) + the number of unticked access values. A new person sees "1".
+
+D-UX-22 A layer added by a data update takes its own `defaultOn` value; the saved choice stores the layers the
+person has seen (`layersSeen`) and the layers they have on, so a layer not in `layersSeen` is on only if
+`defaultOn`. (`WEB-015`, `BUG-011`, REQ-04)
+
+D-UX-23 Turning a layer off from a list heading (S-07) shows an Undo snackbar for 12 seconds that survives the
+list closing; any other layer change clears a pending Undo (`WEB-016`). Switches inside this sheet are
+reversible in place and show no Undo.
+
+D-UX-24 Search text, Places near and the Filters are separate settings. The list's text search is not saved
+between runs; a leftover search would hide pins and puzzle people (`WEB-033`).
+
+States: loading (the first count is slow on a cold database: `filters.result_busy`); no layer matches
+(`filters.find_none`, `role=status`); everything off ("0 places shown"; the list says what to do).
+
+Tests:
+- [core unit] isShown over the full table of layer, access, tier, visited, wishlist and near combinations (`WEB-025`)
+- [core unit] filterBadge counts highlights, hide visited, wanted and unticked access values
+- [core unit] layer find: "erratic" matches Interesting rocks through its description; group label matches
+- [core unit] a layer missing from layersSeen takes defaultOn; others keep the saved choice
+- [core unit] layer chip count uses done/total only when done is above zero
+- [data build] counts per layer and filter agree with a brute-force filter of the source files
+- [component] FilterSheet shows the badge number, disables All on / All off correctly, forces matching groups open, keeps the saved open state
+- [component] FilterSheet access tick boxes include "Access not recorded" and the unticked count feeds the badge
+- [browser e2e] Each filter changes the pins and the list; reload keeps layers, highlights, hide visited and access, but not want to visit only
+- [browser e2e] Layer off from the list shows Undo for 12 s and Undo restores it
+
+## S-06. Places near (top bar) (REQ-04, REQ-06, REQ-14)
+
+**Purpose.** Pick a starting point (a town, a postcode, a place, or my position) and a distance, and see what is
+within reach, nearest first. Works offline for "My location" and place names.
+
+```
+ [Menu] [ Places near… town or postcode  x]
+ +-----------------------------------------+
+ | (dot)  My location                      |
+ |        Use your phone's position        |
+ | (pin)  Angel of the North               |
+ |        Antony Gormley · Gateshead       |
+ | (mag)  Look up "pr3 2nx" as a town or   |
+ |        postcode                         |
+ |        Sends what you typed to          |
+ |        postcodes.io                     |
+ +-----------------------------------------+
+ After choosing:
+ +-----------------------------------------+
+ | Within 10 miles of PR3 2NX          [x] |
+ | [-] -------o-------------------- [+]    |
+ | 1 mile                       100 miles  |
+ +-----------------------------------------+
+```
+
+| key (prefix `near.`) | text |
+|---|---|
+| `placeholder` | Places near… town or postcode |
+| `label` | See places near a town, postcode or place |
+| `clear_field` | Clear what you typed |
+| `mine` | My location |
+| `mine_sub` | Use your phone's position |
+| `lookup` | Look up "{text}" as a town or postcode |
+| `lookup_sub` | Sends what you typed to postcodes.io |
+| `lookup_offline_sub` | Needs a connection |
+| `looking` | Looking… |
+| `results_head` | Towns and postcodes |
+| `places_head` | Places |
+| `none` | Nothing found. Try a postcode or the name of a town. |
+| `failed` | Could not look that up. Try again, or choose a place from the list. |
+| `within` | Within {distance} of {name} |
+| `yours` | your location |
+| `waiting` | Waiting for your position… |
+| `slider` | How far to look, as the crow flies |
+| `nearer` | Nearer |
+| `further` | Further |
+| `clear` | Clear the starting point |
+| `step_mi_one` | 1 mile |
+| `step_mi_other` | {n} miles |
+| `step_km_one` | 1 kilometre |
+| `step_km_other` | {n} kilometres |
+| `postcode_district` | Postcode district, {parts} |
+| `suggestions` | Starting points |
+| `hint` | Type a town, a postcode or the name of a place. |
+
+**Rules.**
+
+| Rule | Value |
+|---|---|
+| Distance steps | 1, 2, 3, 5, 7, 10, 15, 20, 25, 30, 40, 50, 75, 100 (14 steps, index 0 to 13), the same numbers in miles or kilometres (`WEB-045`). Default step index 5 (10). A saved index outside 0 to 13 is ignored (`BUG-014`). |
+| Distance | As the crow flies, haversine on a 6,371,000 m sphere, from each place's current position. 1 mile = 1,609.344 m. |
+| Local suggestions | From 3 typed characters, up to 4 places whose name contains the text (folded for accents and case), shortest name first, as rows with a mini pin, the name and "layer · place". They appear as the person types and need no connection. |
+| Lookup | The lookup row appears from 2 typed characters. It is sent to postcodes.io only when the person taps the lookup row or presses Enter (not on each keystroke), never from a debounce. A full postcode calls `/postcodes/{q}`; an outward code `/outcodes/{q}`; any text then `/places?q={q}&limit=6` (`WEB-041`). The last 20 results are kept in memory for the run. The row is disabled offline with `near.lookup_offline_sub`. |
+| Remembered | A searched start point and the step are saved. "My location" and "this phone's position" are not (`WEB-046`). |
+| Own location | The circle and list follow the person as they move; the label is `near.yours`; with no fix yet `near.waiting`. |
+| Choosing | Draws the start point and circle, fits the map to the circle with 24 px padding, sets the list to Nearest first (S-07). On release of the slider the map refits; the list refreshes 120 ms after each change (`WEB-044`, `WEB-045`). |
+| Enter with nothing highlighted | Looks up the typed text, then takes the first result; if there is none shows `near.none` under the field. |
+| Hardware keys | Up and Down move through rows (wrapping), Enter takes one, Escape closes. |
+
+Accessibility: the field is a combobox (`role=combobox`, `aria-autocomplete=list`, `aria-controls`,
+`aria-expanded`, `aria-activedescendant`); rows are `role=option` with `aria-selected`; the status line is
+`aria-live=polite`; the slider has `aria-valuetext` "10 miles" and is paired with Nearer and Further buttons of
+48 px so it can be changed without dragging. The suggestion panel stays above the on-screen keyboard.
+
+D-UX-25 The typed text is sent to postcodes.io only on an explicit action, and the row says so in its own
+words. The Privacy notice repeats it (S-21). Nothing else about the person is sent (no position). (REQ-14,
+brief K; this tightens `WEB-043`, whose suggestions were fetched as the person typed.)
+
+D-UX-26 There is no offline town gazetteer in this version. Offline, "My location" and place names work and the
+lookup row says why it cannot. (`WEB-041`)
+
+Tests:
+- [core unit] NEAR_STEPS has 14 steps and a saved index out of range falls back to 5
+- [core unit] fmtStep reads "1 mile", "10 miles", "1 kilometre", "10 kilometres"
+- [core unit] haversine distance from a start point equals the web's value to the metre for ten fixture places
+- [app unit] geocoder adapter calls the three postcodes.io paths in order and caches the last 20 results
+- [app unit] no network call is made while typing; one call is made on Enter
+- [component] FromBar shows My location first, local rows from 3 characters, a lookup row with its note, and disables lookup offline
+- [component] DistanceCard shows the label for one mile, many miles and kilometres, and the slider's valuetext
+- [browser e2e] Places near "PR3 2NX" shows "Within 10 miles of PR3 2NX"; reload restores it; My location is not restored
+- [browser e2e] With the network off, My location with an injected position gives a nearest-first list
+- [emulator] Places near My location with a mock position lists the nearest place first
+
+## S-07. The list (sheet) (REQ-03, REQ-04, REQ-06)
+
+**Purpose.** Browse what is in view, what matches a search, what is near a start point, or what is on the
+wishlist. 72 % of the screen high, draggable to full height.
+
+```
+ ------ handle ------              [x]
+ 42 of 33,135 places shown visited
+ [ Search places, artists, writers     ]
+ (o) Only what is shown  ( ) Everything     <- only with text
+ 128 in view         [Near me][Share GPX file]
+ ---- (pin) Andy Goldsworthy · 3   [ on ]
+ (pin) Sheepfold at Rydal       Visited 5 Dec 2026
+       Andy Goldsworthy · Cumbria
+ (pin) Arch at Goodwood                  0.4 mi
+       Andy Goldsworthy · Sussex
+```
+
+| key (prefix `list.`) | text |
+|---|---|
+| `title` | List |
+| `close` | Close the list |
+| `handle` | Drag to resize the list |
+| `progress` | {n} of {m} places shown visited |
+| `search` | Search places, artists, writers |
+| `search_label` | Search |
+| `scope_shown` | Only what is shown |
+| `scope_all` | Everything |
+| `hidden_more_one` | 1 more place matches but is hidden by your filters. |
+| `hidden_more_other` | {n} more places match but are hidden by your filters. |
+| `hidden_show` | Search everything |
+| `count_view` | {n} in view |
+| `count_match_one` | 1 match |
+| `count_match_other` | {n} matches |
+| `count_near` | {n} within {distance} of {name} |
+| `count_wanted` | {n} on your list |
+| `count_wanted_near` | {n} on your list within {distance} |
+| `alert_head` | {n} places near you |
+| `count_match_near_one` | 1 match within {distance} |
+| `count_match_near_other` | {n} matches within {distance} |
+| `near_me` | Near me |
+| `gpx` | Share GPX file |
+| `gpx_busy` | Making the file… |
+| `gpx_failed` | The file could not be made. Try again. |
+| `nearest` | Nearest first |
+| `layer_n` | {layer} · {n} |
+| `layer_switch` | Show {layer} |
+| `layer_off` | {layer} turned off. |
+| `undo` | Undo |
+| `visited_tag` | Visited {date} |
+| `wanted_tag` | On your list |
+| `multi_tag` | {n} parts |
+| `access_sr` | Access: {label} |
+| `loading` | Loading… |
+| `error` | The list could not be drawn. Try again. |
+| `retry` | Try again |
+| `empty_wanted_near` | Nothing on your list within this distance. |
+| `empty_wanted` | Your list is empty. Open a place and tap "Want to visit" to add it. |
+| `empty_near` | Nothing within this distance. Move the slider further, or turn on more layers. |
+| `empty_search` | No places match. Try another word, or turn on more layers. |
+| `empty_view` | No places in view. Zoom out, move the map or turn on more layers. |
+
+**Modes** (tested in this order, `WEB-050`): wishlist only; search text; Places near; in view. A fifth mode, **alert places**, opens from a tap on a notification or card that named several places: the list shows exactly those places, lead first, headed `list.alert_head`, each row tagged with its distance as of the alert; closing it returns to the map. The count line uses
+the first matching `count_*` key. Numbers use thousands separators.
+
+| Rule | Value |
+|---|---|
+| Rows | Mini pin; name (weight 500); second line "[artist or author] · [place, else kind, else the layer's kind for the grade]"; right tag: "Visited {date}" with a tick, else a star for wanted, else the distance in Places near mode, else "{n} parts". Visited tags use `--visited`. The full row is the target (min 56 px). |
+| Order | Grouped under layer headings in manifest order; inside a layer, nearest to the map centre first in "in view", alphabetical (fixed `en-GB` collation) in search; one section "Nearest first" in near mode. No row cap: the list is virtualised and ordered by the database (`WEB-054`, `BUG-006`). |
+| Layer headings | "{layer} · {n}" with a switch (`role=switch`, name `list.layer_switch`), sticky; absent in the wishlist view and in near mode, where the same switches sit on a strip of layer chips with counts (`WEB-016`, `WEB-053`). |
+| Search | Every typed word must match (any order), folded for accents and case, over name, place, artist, author, group and kind (`WEB-031`, `BUG-027`). From 2 characters one hit zooms there at `max(current, 14)`; several fit the map with 40 px padding, max zoom 14; one character filters without moving the map (`WEB-032`). Clearing returns to "in view" and does not move the map (`WEB-033`). Debounce 300 ms. |
+| Search scope | Default "Only what is shown", as the web. "Everything" searches the whole database. In the default scope the line `hidden_more_*` and its link tell the person what filters left out (`BUG-005`). The scope returns to the default when the search is cleared. |
+| Near me | Visible when there is a position fix and no start point; sets the start point to My location at the saved distance. |
+| Progress line | "N of M places shown visited": M is the shown places that are not `gone`, N those visited; computed in SQL; follows every filter and the near distance (`WEB-056`). N is bold (`tParts`). |
+| Share GPX file | Exports the whole match set of the current mode (not a page of it) as GPX 1.1 with the fields of `WEB-100`, type taken from the kind, links to the public site, control characters removed (`BUG-017`); file `interesting-rocks.gpx` or `want-to-visit.gpx`; delivered through the system share sheet. Disabled when the list is empty. |
+| Tap a row | Opens the card, centres the map at zoom 14 or more, closes the list. |
+| Refresh | The list does not redraw while closed (`BUG-028`); it redraws from the database when opened. Open, it follows map moves after they end (debounce 250 ms). |
+
+States: loading (rows as grey bars after 300 ms; reduced motion: no shimmer); empty (the six strings above); error
+(`list.error` with Try again); offline (no change). Screen readers hear the count line politely after it
+settles (1 s after the last change).
+
+Tests:
+- [core unit] listMode picks wishlist, search, near, view in that order and the right count key
+- [core unit] ordering: nearest to centre in view, alphabetical in search, by distance in near; no layer is starved
+- [core unit] search matches every word in any order, folds accents, and covers the six fields only
+- [core unit] progress counts shown places not gone, and visited among them
+- [core unit] GPX golden file for in view, search, near and wishlist, XML-escaped, no control characters, moved pins at their new position
+- [data build] list queries return the same rows as a brute-force filter for ten random view boxes
+- [component] ListSheet shows each of the five empty messages for its mode
+- [component] ListSheet shows the hidden-by-filters line with the right plural and the Search everything link
+- [component] PlaceRow accessible name includes the layer, the access text and the visited date
+- [browser e2e] Search "angel north" finds the Angel of the North; clearing keeps the map where it is
+- [browser e2e] Layer heading switch turns a layer off and Undo brings it back
+- [browser e2e] Share GPX file with the network off produces a file whose rows equal the list
+
+## S-08. The place card (sheet) (REQ-03, REQ-09, REQ-13)
+
+**Purpose.** Everything about one place, in the website's order, plus what people have found there and the ways
+to act. Opened by a pin, a list row, a link, a search result or a notification.
+
+```
+ ------ handle ------              [x]
+ +-------------------------------------+
+ |  photo, 3:2                         |
+ | (<)                          (>)    |
+ |                              2 / 4  |
+ +-------------------------------------+
+ Photo: Jane Doe, CC BY-SA 2.0, via Geograph
+ (dot) ANDY GOLDSWORTHY · SHEEPFOLDS
+ Sheepfold at Rydal
+ Rydal, Cumbria
+ [ 420 yd north-east  > ]                 <- opens Which way?
+ About text, up to 62 characters wide.
+ Note text, smaller and grey.
+ RECENT VISITS
+ Found on 12 Nov 2026. Two people could not
+ find it since.
+ Condition: Fair, reported 3 Dec 2026.
+ Last checked 8 Dec 2026.
+ Artist       Andy Goldsworthy
+ Type         Sheepfold (3)
+ Access       Free public access
+ Last seen    5 Dec 2026, by you
+ Grid ref     NY 36556 06226
+ Lat, long    54.45123, -2.99871  [Copy]
+ Source       Wikidata Q123, OpenStreetMap
+ Data: Wikidata (CC0); © OpenStreetMap...
+ [ Mark as visited                     ]
+ [ Log a visit    ] [ Want to visit    ]
+ [ Which way?     ] [ Directions       ]
+ [ Show on map    ] [ More info        ]
+ YOUR REPORTS ON THIS PLACE
+ Found it · Condition: Fair   Sent
+```
+
+D-UX-27 The card opens half-height (about 62 % of the screen) scrolled to the top, the map's pin lifted into the
+visible part above it, and can be dragged to full height. With no photo the photo block and credit line are
+absent and the close button takes the panel colour (`WEB-070`). The photo is at most 30 % of the screen high at
+half height and 42 % at full height. (one-handed use, `WEB-070`)
+
+| key (prefix `card.`) | text |
+|---|---|
+| `close` | Close |
+| `handle` | Drag to resize the card |
+| `photo_alt` | {name}: photo by {artist} |
+| `photo_count` | {i} / {n} |
+| `photo_prev` | Previous photo |
+| `photo_next` | Next photo |
+| `photo_full` | Show the photo full screen |
+| `photo_offline` | Photo available online |
+| `photo_loading` | Loading the photo… |
+| `photo_failed` | The photo could not be loaded. |
+| `photo_retry` | Try again |
+| `credit` | Photo: {artist}, {licence}, via {host} |
+| `host.geograph` | Geograph |
+| `host.commons` | Wikimedia Commons |
+| `eyebrow` | {layer} · {group} |
+| `distance_sr` | {distance} {direction}. Which way? |
+| `hidden` | Your filters hide this place on the map. It is shown here because you opened it. |
+| `removed` | This place is no longer in the map. |
+| `fact.artist` | Artist |
+| `fact.author` | Writer |
+| `fact.type` | Type |
+| `fact.date` | Date |
+| `fact.listed` | Listed {year} |
+| `fact.access` | Access |
+| `fact.seen` | Last seen |
+| `fact.grid` | Grid ref |
+| `fact.latlon` | Lat, long |
+| `fact.approx` | {coords} (approx.) |
+| `fact.source` | Source |
+| `fact.type_n` | {type} ({n}) |
+| `data` | Data: {attribution} |
+| `copy` | Copy |
+| `copy_sr` | Copy coordinates |
+| `copied` | Coordinates copied. |
+| `seen.you` | {date}, by you |
+| `seen.photo` | {date}, in a photo by {who} |
+| `seen.photo_link` | see photo |
+| `seen.osm` | {date}, checked on the ground by an OpenStreetMap mapper |
+| `seen.none` | No dated evidence yet |
+| `seen.stale` | may have changed since |
+| `seen.unknown_who` | unknown |
+| `src.wikidata` | Wikidata {id} |
+| `src.osm` | OpenStreetMap |
+| `src.commons` | Wikimedia Commons |
+| `src.geograph` | Geograph |
+| `src.openplaques` | Open Plaques |
+| `src.nhle` | Historic England list entry {id} |
+| `src.hes` | Historic Environment Scotland {id} |
+| `src.cadw` | Cadw record {id} |
+| `src.gcr` | Geological Conservation Review site {id} |
+| `src.lpo` | Limestone Pavement Order {id} |
+| `src.hand` | Placed by hand |
+| `src.repeat` | {label} ({n}) |
+| `visit.mark` | Mark as visited |
+| `visit.done` | Visited {date} |
+| `visit.change` | Change date |
+| `visit.date_label` | Date of your visit |
+| `visit.marked` | Marked as visited. |
+| `visit.removed` | Visit removed. |
+| `visit.undo` | Undo |
+| `want.add` | Want to visit |
+| `want.on` | On your list |
+| `want.added` | Added to your list. |
+| `want.removed` | Taken off your list. |
+| `log` | Log a visit |
+| `way` | Which way? |
+| `dir` | Directions |
+| `dir_none` | No maps app found. The coordinates were copied instead. |
+| `zoom` | Show on map |
+| `more` | More info |
+| `more_offline` | You are offline. This link needs a connection. |
+| `mine.head` | Your reports on this place |
+| `mine.all` | All my reports |
+| `community.head` | Recent visits |
+| `community.none` | No visits logged yet. |
+| `community.found_on` | Found on {date}. |
+| `community.found_many` | {Count} people found it. The latest find was {date}. |
+| `community.since_one` | One person could not find it since. |
+| `community.since_other` | {Count} people could not find it since. |
+| `community.lost_one` | One person could not find it. Latest report {date}. |
+| `community.lost_other` | {Count} people could not find it. Latest report {date}. |
+| `community.condition_one` | Condition: {label}, from 1 report. |
+| `community.condition_other` | Condition: {label}, from {of} reports. |
+| `community.needs` | Needs attention: {list}. |
+| `community.need.repair` | repair ({n}) |
+| `community.need.clean` | cleaning ({n}) |
+| `community.need.vegetation` | overgrown ({n}) |
+| `community.need.safety` | safety ({n}) |
+| `community.need.path` | the way in ({n}) |
+| `community.need.signage` | signs ({n}) |
+| `community.need.other` | something else ({n}) |
+| `community.access` | Access reported: {list}. |
+| `community.acc.open` | open to all ({n}) |
+| `community.acc.limited` | open with conditions ({n}) |
+| `community.acc.restricted` | not open to the public now ({n}) |
+| `community.may_be_gone` | It may be gone. Several people could not find it. |
+| `community.checked` | Last checked {date}. |
+| `community.checking` | Checking… |
+| `community.offline` | Visits logged by other people show here when you are online. |
+
+`{Count}` is the capitalised count word (`countWord`, "Two"). The lines are built from the status record api.md section 9 returns (`found {n,last}`, `notFound {n,last}`, `condition {value,n,of}`, `needs {code:n}`, `access {code:n}`, `mayBeGone`, `day`) in this order: found line (`found_on` when `found.n` is 1, `found_many` otherwise), then `since_*` when `notFound.n` is above 0 and there is a find, or `lost_*` when there is no find; then condition, needs, access, may be gone; `{label}` is the condition word of S-12 (`log.cond.*`). The eyebrow is the layer name plus " · group" only when
+the group is neither the layer's own name (singular or plural) nor the artist, with a dot in the layer colour
+(`WEB-072`).
+
+**Order and content (`WEB-070` to `WEB-078`).** Photo block, credit line, eyebrow, name (H2, Newsreader 24 px/1.2,
+600), place, the distance chip, about (62 characters wide), note, the "hidden by filters" line when it applies,
+Recent visits, facts (each only when it has a value, in this order: Artist, Writer, Type, Date, Access, Last
+seen, Grid ref, Lat long, Source), the "Data:" line, actions, Your reports.
+
+| Rule | Value |
+|---|---|
+| Distance chip | Shown only when there is a position fix: "420 yd north-east" with a chevron; opens Which way? (S-10). With no fix the chip is absent and Which way? still works from its button. |
+| Access row | The label from S-05, including "Access not recorded". |
+| Last seen | Evidence newest first: the person's own visit (wins when it is the same day or later than the data's), a dated photo, an OSM survey date, else "No dated evidence yet"; " · may have changed since" in `--limited-text` when the year is more than 10 below this year (a 2015 date in 2026) (`WEB-075`). |
+| Source row | Links built from `src`, `wikidata` and the id; repeats collapse to "OpenStreetMap (2)"; internal strings are cleaned at build; anything else is shown as text (`WEB-077`, `BUG-020`). Links open in the system browser. |
+| Recent visits | Words are built from the status record of api.md section 9 (E15, asked for the opened place when online and cached with its date; the phone may also hold the changes feed, data.md and api.md decide). Never names. Shown only when a server address is set. Cached on the phone with its date; when older than a day or offline the line `community.checked` shows. With no cache and no connection only `community.offline` shows. |
+| Mark as visited | One tap marks today (local date) and shows the snackbar `visit.marked` with the action "Log a visit". Tapping the done button removes the visit, with `visit.removed` and Undo (`BUG-019`). "Change date" opens the native date picker (not after today). Works signed out and offline; signed in it is also sent in the background. (REQ-09) |
+| Want to visit | A toggle (`aria-pressed`), gold border when on, with a snackbar. |
+| Directions | A `geo:` link to the phone's maps app with the place's position and name. |
+| Show on map | Closes the card, centres the map at zoom 15 (`WEB-078`). |
+| More info | Only when a link exists; opens the system browser; refuses with `more_offline` when offline. |
+| Photos | At most four. Swipe or the arrow buttons move between them and wrap round. Tapping the photo opens the viewer (S-09). Photos load only when online; each is credited with author link, licence link and host (`WEB-071`). Offline the block shows `photo_offline` and the credit text still shows from the database. A slow photo shows `photo_loading`; a failed one `photo_failed` with Try again. Geograph copies resolve against the public site's address. (REQ-03, REQ-13) |
+| Layer off | The pin is drawn as "selected" even if its layer is off. |
+
+The old "Your corrections" section is replaced by Log a visit and the "Your reports" list (REQ-08); there is no
+private moved-pin or note kept only on the phone (`WEB-079`, `WEB-090` to `WEB-092`).
+
+Tests:
+- [core unit] lastSeen: every branch of `WEB-075` including partial dates and the 2015 and 2016 edge in 2026
+- [core unit] sourceRefs builds the nine recognised sources, collapses repeats, hides leaking strings and rebuilds compact-layer links
+- [core unit] licenceUrl maps CC BY, CC BY-SA with a port, CC0 and public domain, and leaves others unlinked
+- [core unit] countWord gives "One" to "Ten" and digits above; communityLines builds each sentence from the api.md status record, including no find, find only, find then misses, misses only and may-be-gone
+- [core unit] compact records rebuild their link, kind and source as the web does
+- [component] PlaceCard shows facts in order, hides empty rows, shows the offline placeholder with the credit, and the filter-hidden line
+- [component] VisitButton marks today, shows the date, removes with Undo, and changes the date through the picker
+- [component] CommunityStatus shows each sentence, the checked line and the offline line, and nothing when no server is set
+- [browser e2e] Card opens from a pin, a list row and a link; Back closes it; photo credit matches `Photo: .+(CC|Public domain)`
+- [browser e2e] Mark as visited and Want to visit work signed out with the network off and survive a reload
+- [emulator] Opening a place from a link shows its card
+
+## S-09. Photo viewer (full-height layer) (REQ-03, REQ-13)
+
+Black full-height layer (`LAYER.VIEWER`) over the card. Pinch to zoom from 1 to 4 times, drag to move when zoomed, double-tap toggles 2
+times, swipe sideways for the next photo, Back or the close button leaves. The credit line is always shown at the
+foot, with its links. Buttons are 48 px: close (top right), previous, next, zoom in, zoom out.
+
+| key (prefix `viewer.`) | text |
+|---|---|
+| `close` | Close the photo |
+| `zoom_in` | Zoom in |
+| `zoom_out` | Zoom out |
+| `count` | Photo {i} of {n} |
+
+Reduced motion: no zoom animation. Offline: cannot open (there is no photo); the card's placeholder is not a link.
+
+Tests:
+- [component] PhotoViewer shows the credit with its links, wraps between photos, and clamps zoom to 1 to 4
+- [browser e2e] Pinch is not needed: the buttons zoom and move between photos
+
+## S-10. Which way? (full-height layer) (REQ-06)
+
+**Purpose.** Distance and bearing to a place, from the GPS alone: no map, no connection, no photo.
+
+```
+ [<] Which way?
+ To Sheepfold at Rydal
+ +--------------------------------+
+ |          N                     |
+ |            ^                   |
+ |         (  big arrow )         |
+ |                                |
+ +--------------------------------+
+         420 yd
+       north-east
+ GPS ±8 m. Compass working.
+ [ Show on map ]  [ Directions ]
+```
+
+| key (prefix `way.`) | text |
+|---|---|
+| `title` | Which way? |
+| `to` | To {name} |
+| `distance_sr` | {name} is {distance} away, to the {direction}. |
+| `waiting` | Finding your position… |
+| `slow` | Still looking. It helps to go outside. |
+| `rough` | GPS is rough here (±{n} m), so the distance may be out. |
+| `northup` | No compass found. North is at the top. The arrow turns to point the way you are walking once you start to move. |
+| `calibrate` | The compass seems unsure. Move the phone in a figure of eight. |
+| `here` | You are here. |
+| `here_hint` | Look around. The map's position can be a little out. |
+| `here_approx` | This place's position is only approximate, so look a little further around. |
+| `off` | Location is switched off on this phone. Switch it on to see the way. |
+| `map` | Show on map |
+| `dir` | Directions |
+| `log` | Log a visit |
+| `visit` | Mark as visited |
+| `back` | Back |
+| `status` | GPS ±{n} m |
+
+| Rule | Value |
+|---|---|
+| Source | Fixes from the geolocation adapter at high accuracy while the screen is open; the screen asks the phone to keep the display on while open where the WebView allows it (Wake Lock, no permission). |
+| Arrow | Rotation = bearing minus heading. With no heading the arrow is drawn on a north-up rose at the true bearing and `way.northup` shows. |
+| Update | Text updates at most every 2 seconds; the screen reader line (`aria-live=polite`) at most every 5 seconds and only when the distance changed by 10 percent or the direction word changed. |
+| Arrived | Distance 25 m or less (100 m or less for an approximate place) with accuracy 50 m or better: `way.here` with `way.here_hint` or `way.here_approx`, one buzz (haptic, with the words as the visible equivalent), and the buttons become Log a visit (primary) and Mark as visited. |
+| Rough | Accuracy worse than 50 m shows `way.rough` in `--limited-text`. |
+| Permission | The explainer of S-04 first if location has not been asked for. |
+
+Tests:
+- [core unit] bearing, distance and fmtBearing for ten fixed pairs of points
+- [core unit] isArrived for exact and approximate places and for poor accuracy
+- [component] BearingArrow rotates by bearing minus heading and falls back to north-up
+- [browser e2e] With the network off and an injected position, Which way? shows 420 yd north-east for the fixture place, then "You are here." after the position moves onto it
+- [emulator] Which way? with mock positions shows a falling distance
+
+## S-11. Your places: visited and want to visit (route) (REQ-09)
+
+**Purpose.** See and reopen what the person has marked, with or without an account or a connection.
+
+```
+ [<] Your places
+ [ Visited (12) | Want to visit (5) ]
+ [Show on the map]  [Share GPX file]
+ (pin) Sheepfold at Rydal      5 Dec 2026
+       Andy Goldsworthy · Cumbria
+ ...
+ Kept on this phone. Sign in to keep them
+ with your account too.
+```
+
+| key (prefix `places.`) | text |
+|---|---|
+| `title` | Your places |
+| `tab_visited` | Visited ({n}) |
+| `tab_wanted` | Want to visit ({n}) |
+| `empty_visited` | You have not marked any places as visited. Open a place and tap "Mark as visited". |
+| `empty_wanted` | Your list is empty. Open a place and tap "Want to visit" to add it. |
+| `show_map` | Show on the map |
+| `gpx` | Share GPX file |
+| `removed` | No longer in the map |
+| `kept_local` | Kept on this phone. Sign in to keep them with your account too. |
+| `kept_account` | Kept on this phone and with your account. |
+| `kept_waiting` | Kept on this phone. They will be added to your account when you are online. |
+
+Visited sorts newest first; the wishlist sorts nearest first when there is a fix, otherwise by date added. "Show
+on the map" turns on "Want to visit only" (S-05) and returns to the map. A row of a place that a data update
+removed shows its saved name and layer from the phone's own copy and the tag `places.removed`; opening it shows
+a short card with `card.removed`, "Want to visit" or "Mark as visited" toggles and no map actions (data.md owns
+the reconciliation). A person who has never signed in keeps everything; on first sign-in, the lists on the
+phone and on the account are joined, never replaced (data.md owns the rule).
+
+Tests:
+- [component] YourPlaces shows both tabs with counts, the right empty message and the kept-where line for signed out, signed in and waiting
+- [app unit] marking visited and wanted writes the user database at once with a name, layer and position snapshot and survives a places update that drops the id
+- [browser e2e] Visited and wishlist survive a reload; "Show on the map" turns on want to visit only and it is not saved
+
+## S-12. Log a visit (full-height layer) (REQ-08, REQ-14)
+
+**Purpose.** Make one report about one place, like a geocacher's log: what happened (required), then anything
+else that fits. The same layer works signed in, signed out, online and offline. It opens over the place card
+(`LAYER.LOG`) and closes back to it. The shape of a report is api.md's (section 8.0); this section decides what
+the person sees and which parts appear for each outcome.
+
+```
+ [x] Log a visit
+ Sheepfold at Rydal
+ WHAT HAPPENED?
+ ( ) I found it
+ ( ) I looked but could not find it
+ ( ) I did not look for it
+     Use this to add a note or report a problem...
+ WHEN   Today, 8 December 2026   [Change date]
+ You are at the place: about 40 yards away,
+ GPS ±10 m. Only whether you were at the place
+ and how good the GPS was are sent. Where you
+ are is not.
+ MORE, IF YOU LIKE   (rows that fit the outcome)
+ > Condition
+ > It needs attention
+ > Access
+ > Position of the pin
+ > Something else is wrong
+ > Add a note
+ [x] Also mark it visited on my list
+ ---------------------------------------
+ If the person who looks after the map uses
+ your note, position or details...
+ You are offline. The report is kept on this
+ phone and sent when you have a connection.
+ [ Save report ]
+```
+
+Which parts appear for which outcome (this is api.md's part matrix, D-API-30, drawn as the screen's rows):
+
+| Row | I found it | I could not find it | I did not look |
+|---|---|---|---|
+| When, and the position check | yes | yes | yes |
+| Condition | yes | no | no |
+| It needs attention | yes | no | no |
+| It has gone | no | yes | no |
+| Access | yes | yes | no |
+| Position of the pin: "in the wrong place" | yes | yes | yes |
+| Position of the pin: "I can show where it is" | yes | no | no |
+| Something else is wrong | yes | yes | yes |
+| Add a note | yes | yes | yes |
+| Also mark it visited | yes | no | no |
+
+A row that does not fit the chosen outcome is not shown. Changing the outcome after filling something in clears
+what no longer fits and shows `log.cleared` once. Words:
+
+| key (prefix `log.`) | text |
+|---|---|
+| `title` | Log a visit |
+| `close` | Close |
+| `cleared` | Some choices were cleared because they do not fit what happened. |
+| `outcome.head` | What happened? |
+| `outcome.found` | I found it |
+| `outcome.not_found` | I looked but could not find it |
+| `outcome.not_looked` | I did not look for it |
+| `outcome.not_looked_hint` | Use this to add a note or report a problem without saying you found it. |
+| `outcome.required` | Choose what happened first. |
+| `when.head` | When |
+| `when.today` | Today, {date} |
+| `when.on` | {date} |
+| `when.change` | Change date |
+| `when.label` | Date of your visit |
+| `pos.at` | You are at the place: {about}, GPS ±{n} m. |
+| `pos.near` | You are near the place: {about}, GPS ±{n} m. |
+| `pos.away` | You are some way from the place. You can still send a report, but it counts for less. |
+| `pos.none` | No position. You can still send a report. |
+| `pos.past` | Your position is only used for a visit made today. |
+| `pos.finding` | Finding your position… |
+| `pos.check` | Check my position |
+| `pos.note` | Only whether you were at the place and how good the GPS was are sent. Where you are is not. |
+| `more.head` | More, if you like |
+| `cond.head` | Condition |
+| `cond.hint` | How does it look today? |
+| `cond.hint_art` | Some of these works are meant to wear away. Say what you see. |
+| `cond.good` | Good |
+| `cond.fair` | Fair |
+| `cond.poor` | Poor |
+| `cond.very_poor` | Very poor |
+| `cond.cant_tell` | Can't tell |
+| `cond.gloss.good` | Looks well kept |
+| `cond.gloss.fair` | Some wear |
+| `cond.gloss.poor` | Damaged or run down |
+| `cond.gloss.very_poor` | In danger of being lost |
+| `cond.gloss.cant_tell` | Could not see enough to say |
+| `cond.gloss_art.good` | Intact |
+| `cond.gloss_art.fair` | Some weathering |
+| `cond.gloss_art.poor` | Mostly weathered away |
+| `cond.gloss_art.very_poor` | Little left |
+| `cond.gloss_art.cant_tell` | Could not see enough to say |
+| `needs.head` | It needs attention |
+| `needs.hint` | Tick what is wrong. This tells the person who looks after the map. It does not repair anything. |
+| `needs.repair` | Needs repair |
+| `needs.clean` | Needs cleaning (graffiti or litter) |
+| `needs.vegetation` | Overgrown |
+| `needs.safety` | Unsafe to visit |
+| `needs.path` | The way in is poor |
+| `needs.signage` | Sign or plaque missing or wrong |
+| `needs.other` | Something else |
+| `needs.help_repair` | This app cannot repair anything. For damage to a listed building, tell the local council. |
+| `needs.help_clean` | If graffiti or damage is happening now, call 101. |
+| `needs.help_safety` | If anyone is in danger, call 999. |
+| `needs.help_path` | For a path that is not looked after, the local council or the landowner can act. |
+| `gone.head` | It has gone |
+| `gone.label` | It is not there any more |
+| `gone.hint` | Only if you were at the place and looked. |
+| `gone.locked` | You need to be at the place to say it has gone. Your report will still say you could not find it. |
+| `gone.waiting` | Waiting for your position… |
+| `access.head` | Access |
+| `access.hint` | Whether the public can visit, not opening hours. |
+| `access.same` | No change |
+| `access.open` | Open to all |
+| `access.limited` | Open with conditions: a fee, booking, permission or set times |
+| `access.restricted` | Not open to the public now |
+| `position.head` | Position of the pin |
+| `position.ok` | No comment |
+| `position.wrong` | The pin is in the wrong place |
+| `position.fixed` | The pin is wrong and I can show where it is |
+| `position.use_mine` | Use my position (±{n} m) |
+| `position.pick` | Choose on the map |
+| `position.set` | New position: {lat}, {lon} |
+| `position.set_far` | That is {distance} from where the map has it. |
+| `position.far_warn` | That is {distance} from where the map has it. Check it before you send. |
+| `position.far_title` | That is a long way off |
+| `position.far_body` | The new position is {distance} from where the map has it. Is that right? |
+| `position.far_yes` | Yes, that is right |
+| `position.far_no` | Choose again |
+| `position.rough` | GPS is rough here (±{n} m). Wait for a better position, or choose on the map. |
+| `position.too_small` | That is the same spot the map has. Move the cross to where the place really is. |
+| `position.too_far` | That is more than 50 km from where the map has it. Choose again. |
+| `position.clear` | Clear |
+| `details.head` | Something else is wrong |
+| `details.hint` | Tick what is wrong, then say what is wrong with it. |
+| `details.name` | The name |
+| `details.kind` | The type |
+| `details.year` | The date |
+| `details.artist` | The artist |
+| `details.description` | The description |
+| `details.layer` | The layer |
+| `details.other` | Something else |
+| `details.text` | {field}: what is wrong? |
+| `details.text_left` | {n} left |
+| `details.need_text` | Say what is wrong. |
+| `details.max` | You can report up to five things. |
+| `note.head` | Add a note |
+| `note.label` | Note |
+| `note.placeholder` | What you found, how to reach it, what state it is in… |
+| `note.left` | {n} left |
+| `note.over` | {n} too many |
+| `note.warn` | Notes are read by the person who looks after the map. Do not include names, phone numbers or addresses. |
+| `public_warn` | If the person who looks after the map uses your note, position or details to correct the map for everyone, they become public and cannot be taken back. |
+| `also_visited` | Also mark it visited on my list |
+| `send` | Send report |
+| `save` | Save report |
+| `sending` | Sending… |
+| `hint_offline` | You are offline. The report is kept on this phone and sent when you have a connection. |
+| `hint_signedout` | You are not signed in. The report is kept on this phone until you sign in. |
+| `hint_noserver` | Sending is not switched on in this copy of the app yet. The report is kept on this phone. |
+| `discard_title` | Keep this report for later? |
+| `discard_body` | You have not sent it. |
+| `discard_keep` | Keep draft |
+| `discard_drop` | Throw it away |
+| `discard_back` | Carry on writing |
+| `sent` | Report sent. Thank you. |
+| `saved` | Report saved. It will be sent when you are online. |
+| `saved_signin_title` | Report saved |
+| `saved_signin_body` | Sign in to send it. It stays on this phone until then. |
+| `saved_signin_go` | Sign in |
+| `saved_signin_later` | Not now |
+| `draft_kept` | Draft kept. |
+| `err.too_many_for_place` | You have already sent five reports about this place today. |
+| `err.report_limit` | You have 2,000 reports on your account. Withdraw some to send more. |
+| `err.invalid` | This report could not be sent: {reason}. |
+
+| key (prefix `pick.`) | text |
+|---|---|
+| `text` | Move the map so the cross sits on {name}. |
+| `moved` | {distance} from where the map has it. |
+| `use` | Use this position |
+| `mine` | Use my position |
+| `cancel` | Cancel |
+| `cross` | The place is under the cross |
+
+**Rules.**
+
+| Rule | Value |
+|---|---|
+| Required | Only the outcome. Send or Save is disabled until it is chosen; pressing it anyway shows `outcome.required` under the group and moves focus to it. |
+| Details | Up to five ticked; each ticked item opens a one-line box, 1 to 200 characters, labelled `details.text` with the item's name; empty boxes show `details.need_text` on Send. At most one "Something else" (api.md allows two; one is enough). |
+| Note | 1 to 500 characters when present, counted as typed; `note.left` under 100 left, `note.over` in `--limited-text` when over and Send disabled. |
+| Presence | The position check is the `derivePresence` band of api.md (section 8.0.2) from a fix no older than 120 seconds when Save is tapped, and only for a visit dated today (`pos.past` otherwise). `at` and `near` show `pos.at` and `pos.near` with `{about}` from `fmtAbout`; `away` shows `pos.away`; `unknown` shows `pos.none`, with `pos.check` as a button which runs the S-04 explainer if location has not been allowed. The report carries the band, the accuracy and the distance rounded as api.md says, never coordinates. |
+| It has gone | Shown only for "I looked but could not find it", and enabled only when the band is `at`; otherwise `gone.locked` (no fix: `gone.waiting`). |
+| Corrected position | Two buttons: "Use my position" (needs a fix of 50 m or better, as api.md requires `accuracyM` 1 to 50; otherwise `position.rough`) and "Choose on the map", which opens pick mode (`LAYER.PICK`): a fixed cross at the centre of the map, the map moves under it, `pick.moved` updates live, Use this position and Cancel, and "Use my position" as a shortcut. A move under 5 m shows `position.too_small`; over 50 km `position.too_far` (both refuse). Over 500 m shows `position.far_warn`; over 5 km asks `position.far_title` first. A proposed position is the only place coordinates are sent. |
+| Also mark visited | For "I found it" when the place is not already visited; ticked by default; sets the report's date. |
+| Date | Defaults to today (local); the native picker, not after today, not more than a year back (api.md allows 400 days). Sent as a day only. |
+| Warning | `public_warn` shows above the send button whenever a note, a corrected position, a "pin wrong" or a detail is present (api.md asked for this warning). |
+| Closing | Back or Close with anything entered asks `discard_title`: Keep draft, Throw it away, Carry on writing. A draft is kept per place in the user database and reopens here. |
+| Sending | One tap writes the report to the outbox with a client-made UUID version 7 id and sends it if signed in and online. The button is disabled for the whole send; a retry reuses the id, so the server counts it once (api.md D-API-35). |
+| Result | Signed in and sent: `log.sent`, snackbar, back to the card. Signed in, offline or the server cannot be reached: `log.saved`. Signed out: the `saved_signin_*` dialog. No server address: `log.saved`, and the report stays in My reports as "Kept on this phone". Refusals map as in S-24 (`err.*` above for the two limits). |
+| Free text | Goes to the server as typed; no text is shown to other people until the owner accepts it (S-13). |
+
+D-UX-28 The three outcomes are exactly api.md's: `found` ("I found it", which is also a visit), `not_found`
+("I looked but could not find it") and `not_looked` ("I did not look for it"). "Did not look" exists so someone
+can report something about a place (a note, a wrong detail) without claiming a find or a failed search. (REQ-08)
+
+D-UX-29 A signed-out person can fill in and save a report on the phone; sending needs an account. They are never
+stopped from writing it. (REQ-08, REQ-09, brief I)
+
+D-UX-30 The condition glosses depend on the layer: Goldsworthy and land art use the "weathering" set (`gloss_art`),
+every other layer the default set. (reporting-model, REQ-08)
+
+Tests:
+- [core unit] reportDraftValid: outcome required; details need text of 1 to 200 characters; at most five details; note 1 to 500; gone only with not_found and band at; parts outside the outcome's matrix dropped
+- [core unit] derivePresence bands for the cases in `core/fixtures/reports/presence-cases.json` and the sentence chosen for each band
+- [core unit] reportSummary builds the one-line summary for each part combination
+- [core unit] report golden fixtures `core/fixtures/reports/*.json` give the same JSON in TypeScript as the Go and Kotlin tests read
+- [core unit] position proposals: under 5 m and over 50 km refused; 500 m and 5 km warn
+- [app unit] outbox: one id per report, a retry sends the same id, a second tap does nothing, 401 keeps the draft
+- [app unit] saved draft reopens with every field and is discarded on Throw it away
+- [component] LogVisitSheet shows exactly the rows of the matrix for each outcome and clears the rest with `log.cleared`
+- [component] LogVisitSheet shows the right button word and hint for signed in, signed out, offline and no server
+- [component] LogVisitSheet shows the art glosses on goldsworthy and land art and the default glosses elsewhere
+- [component] LogVisitSheet disables It has gone away from the place and shows gone.locked
+- [component] LogVisitSheet shows the public warning only when a note, position or detail is present
+- [component] PickPositionBar shows the live distance and the warnings at 500 m and 5 km
+- [browser e2e] Log a visit offline, signed in: saved, then sent once when the network returns, no duplicate after a dropped answer
+- [browser e2e] Log a visit signed out: saved, sign-in dialog, report sent after signing in
+- [emulator] Log a visit with a mock position at the place records presence band `at`
+
+## S-13. My reports (route) (REQ-08)
+
+**Purpose.** See what has been written, what is waiting, and what the owner did with it; withdraw one.
+
+```
+ [<] My reports                  [Check for news]
+ (banner, signed out) Sign in to send your
+ reports and see what happened to them. [Sign in]
+ WAITING TO SEND
+ Sheepfold at Rydal             Waiting to send
+ Found it · Condition: Fair             8 Dec 2026
+ [Send now]
+ SENT
+ Angel of the North             Accepted
+ Position wrong · Note                 3 Dec 2026
+```
+
+| key (prefix `reports.`) | text |
+|---|---|
+| `title` | My reports |
+| `waiting_head` | Waiting to send |
+| `sent_head` | Sent |
+| `empty` | You have not logged any visits yet. Open a place and tap "Log a visit". |
+| `signin_banner` | Sign in to send your reports and see what happened to them. |
+| `signin` | Sign in |
+| `send_now` | Send now |
+| `refresh` | Check for news |
+| `refreshing` | Checking… |
+| `offline` | You are offline. Showing what this phone knows. |
+| `last_checked` | Last checked {date}. |
+| `open_place` | Open the place |
+| `row_sr` | {place}, {summary}, {status}, {date} |
+
+| key (prefix `report.`) | text |
+|---|---|
+| `status.draft` | Draft |
+| `status.waiting` | Waiting to send |
+| `status.waiting_signin` | Waiting for you to sign in |
+| `status.waiting_server` | Kept on this phone |
+| `status.sending` | Sending… |
+| `status.sent` | Sent |
+| `status.checking` | Sent, waiting to be checked |
+| `status.accepted` | Accepted |
+| `status.partly` | Partly accepted |
+| `status.rejected` | Not accepted |
+| `status.withdrawn` | Withdrawn |
+| `status.failed` | Could not be sent |
+| `explain.draft` | You have not finished this one. |
+| `explain.waiting` | It will be sent when you are online. |
+| `explain.waiting_signin` | Sign in and it will be sent. |
+| `explain.waiting_server` | Sending is not switched on in this copy of the app yet. |
+| `explain.sent` | The counts and dates from this report already show on the place. |
+| `explain.checking` | The person who looks after the map still has to check the position, details or note before anyone else sees them. |
+| `explain.accepted` | This was used to correct the map. |
+| `explain.partly` | Some of it was used. The rest was not. |
+| `explain.rejected` | The person who looks after the map did not use this. The counts from it still show on the place. |
+| `explain.withdrawn` | You withdrew this report. It no longer counts. |
+| `explain.failed` | The server could not use this report: {reason}. |
+| `sum.found` | Found it |
+| `sum.not_found` | Could not find it |
+| `sum.not_looked` | Did not look |
+| `sum.cond` | Condition: {label} |
+| `sum.needs` | Needs attention |
+| `sum.gone` | Gone |
+| `sum.position_wrong` | Position wrong |
+| `sum.position_new` | New position |
+| `sum.details` | Details wrong |
+| `sum.access` | Access: {label} |
+| `sum.note` | Note |
+| `part.pending` | Waiting to be checked |
+| `part.accepted` | Accepted |
+| `part.rejected` | Not accepted |
+| `part.stale` | Not used |
+| `part.shown` | Shown now |
+| `detail.title` | Report |
+| `detail.place` | Place |
+| `detail.when` | Visit date |
+| `detail.written` | Written |
+| `detail.sent_on` | Sent |
+| `detail.parts` | What it says |
+| `withdraw` | Withdraw this report |
+| `withdraw_title` | Withdraw this report? |
+| `withdraw_body` | The counts from it come off the place. Anything already used to correct the map stays. |
+| `withdraw_yes` | Withdraw |
+| `withdraw_no` | Keep it |
+| `withdrawn` | Report withdrawn. |
+| `delete` | Delete this report |
+| `delete_title` | Delete this report? |
+| `delete_body` | It has not been sent, so nothing changes for anyone else. |
+| `delete_yes` | Delete |
+| `deleted` | Report deleted. |
+
+Rules: the "Waiting to send" group holds drafts, queued, failed and sending reports (newest first); "Sent" holds
+sent, checking, accepted, partly, rejected and withdrawn (newest first, 50 at a time, "Show more" at the end).
+Status words are chosen by `reportStatus(report, signedIn, serverSet)` from the report's local state and what api.md returns (`status` `active` or `withdrawn`, and for each part `review` of `pending`, `accepted`, `rejected` or `stale`; the parts are `position`, `gone`, `access`, `detail:n` and `note`, and `outcome`, `condition`, `needs` and `presence` are never reviewed). Rule: no reviewable parts, or only stale ones: Sent; any part pending: Sent, waiting to be checked; every reviewable part accepted: Accepted; some accepted and the rest rejected or stale: Partly accepted; none accepted and at least one rejected: Not accepted; `withdrawn`: Withdrawn. The screen asks the server for news when opened, on return to the app
+and on Check for news; it never loops faster than once a minute. A queued report shows "Send now" when online.
+A report the server refused for good (a 4xx that is not a rate limit) shows `status.failed` with its reason
+and only Delete. A sent report cannot be edited; it can be withdrawn. A sending report has no buttons.
+
+Tests:
+- [core unit] reportStatus gives each status for every combination of local state, sign-in, server set and review states
+- [app unit] withdraw posts once, marks withdrawn locally, and a repeat does nothing; delete removes only unsent reports and Undo restores for 12 s
+- [component] ReportRow and MyReports show both groups, the banner when signed out, the explanation line and Send now only when online
+- [component] ReportDetail shows each part's review state and the right button for each status
+- [browser e2e] Sent report moves from Waiting to Sent; withdraw shows the dialog, then "Withdrawn"
+- [server] report list returns per-part review and withdrawn state for the signed-in person only
+
+## S-14. Sign in (route) (REQ-07)
+
+**Purpose.** Sign in with an email address and a link, no password, on this phone, whichever device opens the link.
+Reached from the Menu, My reports, a saved report, Account and Suggest a data source; returns the person to where
+they started.
+
+```
+ [<] Sign in
+ No password. We email you a link; tap it
+ and you are signed in.
+ Email address
+ [ name@example.com                    ]
+ We use your address only to sign you in and
+ to write about your reports. See the privacy
+ notice.
+ [ Email me a link ]
+
+ --- waiting ---
+ Check your email
+ We have emailed a sign-in link to
+ a@example.com. Open it and tap the button on
+ the page. You will be signed in here, with
+ nothing more to do. The link works for 15
+ minutes, on this phone or any other.
+ Waiting for you to open the link…
+ [ Send the link again ]   (after 60 s)
+ [ Change email address ]
+```
+
+| key (prefix `signin.`) | text |
+|---|---|
+| `title` | Sign in |
+| `lede` | No password. We email you a link; tap it and you are signed in. |
+| `email_label` | Email address |
+| `email_placeholder` | name@example.com |
+| `email_hint` | We use your address only to sign you in and to write about your reports. See the privacy notice. |
+| `privacy` | Privacy notice |
+| `send` | Email me a link |
+| `sending` | Sending… |
+| `waiting_title` | Check your email |
+| `waiting_body` | We have emailed a sign-in link to {email}. Open it and tap the button on the page. You will be signed in here, with nothing more to do. The link works for 15 minutes, on this phone or any other. |
+| `waiting_status` | Waiting for you to open the link… |
+| `again` | Send the link again |
+| `again_in` | Send again in {s} s |
+| `again_sent` | Sent again. Check your junk folder too. |
+| `change` | Change email address |
+| `change_note` | Asking for a link at another address cancels the first one. |
+| `signing` | Signing you in… |
+| `done_title` | You are signed in |
+| `done_body` | Signed in as {email}. |
+| `done_lists` | Your visited places and list are now kept with your account too. |
+| `done_send` | Your waiting reports are being sent. |
+| `done_go` | Done |
+| `expired` | The link expired. Send another. |
+| `err.email` | Enter an email address like name@example.com. |
+| `err.offline` | You need a connection to sign in. Your reports are kept on this phone until then. |
+| `err.unreachable` | Could not reach the server. Try again in a minute. |
+| `err.rate_one` | Too many tries. Wait a minute and try again. |
+| `err.rate_other` | Too many tries. Wait about {n} minutes and try again. |
+| `err.mail` | We could not send the email. Try again in a minute. |
+| `err.bad_email` | That address was not accepted. Check it and try again. |
+| `err.link_bad` | That sign-in link has expired or has already been used. Send another. |
+| `err.noserver` | Signing in is not switched on in this copy of the app yet. |
+| `err.generic` | That did not work. Try again. |
+| `out` | Sign out |
+| `out_title` | Sign out of this phone? |
+| `out_body` | Your visited places, list and saved reports stay on this phone. |
+| `out_yes` | Sign out |
+| `out_no` | Stay signed in |
+| `out_done` | Signed out. |
+
+**State machine** (`signInState`; the architecture owns the store, the transitions are fixed here):
+
+| State | Shown | Leaves by |
+|---|---|---|
+| `idle` | Field and `send` | Valid address and `send` pressed gives `sending`; an invalid one shows `err.email` under the field and sends nothing |
+| `sending` | Field disabled, `sending` | Server accepts gives `waiting`; any error gives `error` with its text |
+| `waiting` | `waiting_*`, then `again` after 30 s | Poll says approved gives `done`; expired, unknown or 15 minutes gives `expired`; Change email address gives `idle` |
+| `signing` | `signing` | A link opened in this app: approve call succeeds gives `done`, fails gives `error` with `err.link_bad` |
+| `done` | `done_*` | Done returns to where the person came from, and queued reports start to send |
+| `expired` | `expired` and `send` | `send` gives `sending` |
+| `error` | The error text above the field, field editable | `send` |
+
+Rules:
+- The app asks the server for the link, then polls for approval every 3 seconds for up to 15 minutes (15 s per
+  call, a failed call is ignored and polling goes on). The link also signs in this phone if it was opened on
+  another device (api.md owns the protocol).
+- "Change email address" does not cancel anything: it stops waiting and returns to the field, because the link
+  may still be opened. Every wait has its own number, so a stopped wait can never speak over a new one
+  (a pattern from the reference app).
+- The app re-reads sign-in state whenever it returns to the front, so a link opened in the browser while the app
+  was in the background is noticed.
+- The answer is the same words whether or not the address has an account; nothing here says "no account found".
+- The field is `type=email`, `inputmode=email`, `autocomplete=email`, `autocapitalize=off`, label always visible.
+- With no server address set the screen shows only `err.noserver` and a Back button.
+- Opening a verified link `https://<server>/signin?t=...` in the app goes straight to `signing`; the same link in
+  a browser shows the server's page (the Appendix).
+
+D-UX-31 Signing out needs one confirmation and never deletes anything on the phone. A person who signs out keeps
+their visited places, list and saved reports and can sign in again. (REQ-07, REQ-09)
+
+Tests:
+- [app unit] sign-in store: every transition above, the per-wait number, and a stale wait cannot overwrite a new one
+- [app unit] poll loop: 3 s interval, ignores a failed poll, stops at 15 minutes, re-reads on resume
+- [component] SignInForm shows each state's words, disables the field while sending and shows the 30-second countdown on `again`
+- [component] SignInForm never contains the words "account found" or "no account"
+- [browser e2e] Whole flow with captured mail: ask, link opened on a second page, the first page signs in; second ask with another address withdraws the first; expired link shows `signin.expired`
+- [browser e2e] Offline shows `signin.err.offline` and keeps the typed address
+- [app unit] errors map: `bad_email` to `err.bad_email`, `rate_limited` with `retryAfterS` to `err.rate_*`, `mail_failed` to `err.mail`, `link_invalid` to `err.link_bad`, no network to `err.offline`
+- [server] sign-in answers are identical for known and unknown addresses; rate limits give a retry delay the client maps to `err.rate_*` (api.md owns)
+
+## S-15. Account (route) and deleting it (REQ-07, REQ-14)
+
+**Purpose.** See who is signed in, manage devices, take a copy of the data, delete the account. Reached from the
+Menu and Settings. Signed out, the screen is a short sign-in prompt. Shapes are api.md's (E03, E08, E09, E19, E20, E21).
+
+```
+ [<] Account
+ Signed in as a@example.com
+ YOUR DEVICES
+ This phone (Pixel 8)       Signed in 8 Dec 2026
+ Pixel 6                     Last used 20 Nov 2026
+                                  [Sign out]
+ [ Download my data ]
+ A file with your account, reports and lists.
+ [ Sign out ]
+ [ Delete my account ]   (destructive colour)
+```
+
+| key (prefix `account.`) | text |
+|---|---|
+| `title` | Account |
+| `out_title` | You are not signed in |
+| `out_body` | You do not need an account to look around or keep a list. Sign in to send reports. |
+| `signed_in_as` | Signed in as {email} |
+| `devices` | Your devices |
+| `this_device` | This phone |
+| `device_in` | Signed in {date} |
+| `device_used` | Last used {date} |
+| `device_unnamed` | Unnamed device |
+| `device_out` | Sign out of {label} |
+| `device_out_done` | {label} signed out. |
+| `download` | Download my data |
+| `download_hint` | A file with your account, reports and lists. |
+| `download_busy` | Preparing your file… |
+| `download_failed` | The file could not be made. Try again. |
+| `download_offline` | You need a connection to download your data. |
+| `delete` | Delete my account |
+| `delete_hint` | Removes your account and your reports from our server. |
+
+| key (prefix `delete.`) | text |
+|---|---|
+| `title` | Delete my account |
+| `body` | This deletes your account and the reports you sent from our server, straight away. The counts from your reports come off the places. Anything already used to correct the map for everyone stays, with nothing linking it to you. |
+| `phone` | This phone keeps its own copy of your visited places and list unless you tick the box below. |
+| `clear_phone` | Also clear my visited places and list on this phone |
+| `send_code` | Send me a code |
+| `code_sent` | We have emailed a code to {email}. It works for 30 minutes. |
+| `code_label` | Code from the email |
+| `confirm` | Delete my account |
+| `final_title` | Delete your account? |
+| `final_body` | This cannot be undone. |
+| `final_yes` | Delete |
+| `final_no` | Keep my account |
+| `done` | Your account is deleted. You are signed out. |
+| `err_code` | That code is not right, or it has run out. Check it, or send a new one. |
+| `err_rate` | Too many tries. Wait a while and try again. |
+| `offline` | You need a connection to delete your account. |
+| `web` | You can also delete your account without the app, at {url}. |
+
+Rules: the devices list is `GET /v1/me/devices` (label chosen by the app from the phone model, never a name; signed-in
+day; last-used day; `current` marks this phone, listed first); signing out another device ends only that device.
+"Download my data" fetches the JSON file (`interesting-rocks-data.json`) and hands it to the system share sheet;
+nothing is written to shared storage. Deleting has four steps: the explanation, `send_code` (an email with a
+6-digit code, 30 minutes, at most three a hour), the code field (five wrong tries kill the code), and the final
+confirmation. Deleting is immediate for what the server holds; it signs the phone out at once, shows `delete.done`
+and clears the local lists only if the box was ticked. `delete.web` shows the server's own deletion page address.
+
+Tests:
+- [component] AccountPage lists this phone first, other devices with a sign-out button, an unnamed device as `device_unnamed`, and the signed-out prompt when signed out
+- [component] DeleteAccountFlow goes explanation, code, final dialog; shows the offline, wrong-code and rate messages
+- [app unit] deleting clears the local lists only when ticked, always signs out, and keeps the places database
+- [browser e2e] Download my data offers a file with the account's reports; Delete my account with the code from captured mail signs out
+- [server] export contains the person's account, devices, reports and lists and nothing from anyone else
+
+## S-16. Nearby alerts (route) (REQ-12, REQ-14)
+
+**Purpose.** Switch on buzzing when near something, choose where, how near and how it tells the person, and see
+what is running and why it is not. The engine, the plugin and the setup states are alerts.md's (D-ALERT-01 to 25,
+section 8.2); this section gives each state its words and the person's controls their places. Settings are
+alerts.md's `AlertSettings`.
+
+```
+ [<] Nearby alerts
+ +-----------------------------------------+
+ | Exploring                               |
+ | Watching 12 places within 1 mile.       |
+ | Since 10:12                             |
+ | [ Stop exploring ]                      |
+ +-----------------------------------------+
+ WHEN TO BUZZ
+ ( ) Off
+ ( ) While the app is open
+ (o) While I am out exploring
+     Keeps watching your position, even with
+     the screen off... A notice stays on screen...
+ WHAT BUZZES
+ Places that buzz            13 of 18 layers >
+ [x] Highlights only
+ [x] Only places I have not visited
+ Places on your list always buzz, unless
+ you have visited them.
+ How near   [ Close | Normal | Wide ]
+            About 110 yards
+ HOW IT TELLS YOU
+ (o) Buzz  ( ) Buzz and sound  ( ) Quiet
+ Quiet hours                  [ on ]
+   From 22:00  To 07:00
+ [ ] Buzz when I am travelling fast
+ [x] Show place names on the lock screen
+ [x] Show a picture when one can be found
+ Stop exploring by itself   [ Never v ]
+ [ Forget which places I have been told about ]
+ Notification settings                   >
+ If exploring keeps stopping             >
+```
+
+| key (prefix `alerts.`) | text |
+|---|---|
+| `title` | Nearby alerts |
+| `mode.head` | When to buzz |
+| `mode.off` | Off |
+| `mode.off_hint` | Nothing buzzes. |
+| `mode.open` | While the app is open |
+| `mode.open_hint` | Buzzes when you are near something and Interesting Rocks is on screen. Needs no notifications. |
+| `mode.exploring` | While I am out exploring |
+| `mode.exploring_hint` | Keeps watching your position, even with the screen off, and sends a notification. A notice stays on screen the whole time, with a Stop button. |
+| `mode.unavailable` | Exploring needs an Android phone. "While the app is open" works here. |
+| `status.off` | Nearby alerts are off. |
+| `status.open` | Buzzes while the app is open. |
+| `status.ready` | Exploring is ready to start. |
+| `status.running` | Exploring |
+| `status.watching_one` | Watching 1 place within {radius}. |
+| `status.watching_other` | Watching {n} places within {radius}. |
+| `status.watching_none` | No alert places within {radius}. |
+| `status.radius_mi` | 1 mile |
+| `status.radius_km` | 2 km |
+| `status.since` | Since {time} |
+| `status.starting` | Starting… |
+| `status.needs_notifications` | Alerts arrive as notifications, so exploring needs them switched on. |
+| `status.notifications_refused` | Notifications are off for this app. Allow them in your phone's settings, then try again. |
+| `status.needs_location` | Exploring needs your phone's location. |
+| `status.location_refused` | Location is off for this app. Allow it in your phone's settings, then try again. |
+| `status.approx` | Only an approximate position is allowed. Alerts need your precise location. |
+| `status.services_off` | Location is switched off on this phone. Switch it on to get alerts. |
+| `status.needs_data` | The places are not ready, so exploring cannot start. Open Settings, Places on this phone. |
+| `status.paused_restarted` | Exploring paused after the phone restarted. |
+| `status.paused_updated` | Exploring paused because Interesting Rocks was updated. |
+| `status.paused_killed` | Your phone stopped exploring. |
+| `status.paused_location_off` | Exploring stopped because location was off for an hour. |
+| `status.paused_location_permission` | Exploring stopped because location permission was removed. |
+| `status.paused_notifications_permission` | Exploring stopped because notifications were switched off. |
+| `status.paused_notifications_blocked` | Alerts are switched off. Notifications for Interesting Rocks are turned off. |
+| `status.paused_channel_blocked` | The alert notifications are switched off in your phone's settings. |
+| `status.paused_data_missing` | The places are not ready. Open Settings, Places on this phone. |
+| `status.paused_auto` | Exploring stopped at the time limit you chose. |
+| `status.user_stopped` | You stopped Interesting Rocks from your phone's list of active apps. Exploring is off. |
+| `status.stopped_at` | Exploring stopped at {time}. |
+| `warn.location_off` | Location is off. |
+| `warn.battery_saver` | Battery Saver is limiting location while the screen is off. |
+| `warn.no_play_services` | This phone has no Google Play services, so positions may be less exact. |
+| `warn.no_fix_yet` | Waiting for a GPS fix. |
+| `warn.notification_dismissed` | The running notice was swiped away. Exploring is still on. |
+| `start` | Start exploring |
+| `stop` | Stop exploring |
+| `resume` | Carry on exploring |
+| `fix` | Open settings |
+| `fix_channel` | Open notification settings |
+| `help` | If exploring keeps stopping |
+| `what.head` | What buzzes |
+| `what.layers` | Places that buzz |
+| `what.layers_sum` | {on} of {total} layers |
+| `what.highlights` | Highlights only |
+| `what.highlights_hint` | The best-known places: ones with a photo, a Wikipedia link or a top listing grade, and everything in the hand-picked layers. |
+| `what.unvisited` | Only places I have not visited |
+| `what.wanted` | Places on your list always buzz, unless you have visited them. |
+| `what.near` | How near |
+| `near.close` | Close |
+| `near.normal` | Normal |
+| `near.wide` | Wide |
+| `near_hint.close_mi` | About 80 yards |
+| `near_hint.normal_mi` | About 110 yards |
+| `near_hint.wide_mi` | About 160 yards |
+| `near_hint.close_km` | About 75 metres |
+| `near_hint.normal_km` | About 100 metres |
+| `near_hint.wide_km` | About 150 metres |
+| `near_note` | Big sites such as stone circles, follies, trees and caves count from further out. |
+| `how.head` | How it tells you |
+| `how.buzz` | Buzz |
+| `how.buzz_hint` | A short buzz and a notification. |
+| `how.sound` | Buzz and sound |
+| `how.sound_hint` | The same, with your phone's notification sound. |
+| `how.quiet` | Quiet |
+| `how.quiet_hint` | A notification with no buzz and no sound. |
+| `silenced` | Your phone has silenced these alerts. Change it in your phone's settings. |
+| `quiet_hours` | Quiet hours |
+| `quiet_hours_hint` | No alerts at all during these hours. |
+| `quiet_from` | From |
+| `quiet_to` | To |
+| `vehicle` | Buzz when I am travelling fast |
+| `vehicle_hint_mi` | Off: alerts stop above about 13 mph, so a car passing milestones does nothing. |
+| `vehicle_hint_km` | Off: alerts stop above about 22 km/h, so a car passing milestones does nothing. |
+| `lock_names` | Show place names on the lock screen |
+| `lock_names_hint` | Off: the lock screen says only that a place is near you. |
+| `pictures` | Show a picture when one can be found |
+| `pictures_hint` | Uses your connection for one small picture. Pictures are not kept. |
+| `auto_stop` | Stop exploring by itself |
+| `auto_stop_0` | Never |
+| `auto_stop_3` | After 3 hours |
+| `auto_stop_8` | After 8 hours |
+| `auto_stop_24` | After 24 hours |
+| `reset` | Forget which places I have been told about |
+| `reset_hint` | Every place can buzz again. |
+| `reset_done` | Done. Every place can buzz again. |
+| `system` | Notification settings |
+| `system_hint` | Change sounds and buzzing in your phone's settings. |
+| `layers.title` | Places that buzz |
+| `layers.hint` | These are separate from the layers you see on the map. Crowded layers start off, because they would buzz every few steps in a town. |
+| `disclosure.title` | Buzz me when I am near something |
+| `disclosure.body` | Interesting Rocks uses your phone's location to tell you when you are near a place you have chosen, even when the app is closed or the screen is off, while exploring is switched on. A notice stays on screen the whole time and you can stop it at any time. Your location is checked on your phone and is not sent anywhere. |
+| `disclosure.body2` | Marking a place visited from an alert only records it on your list. |
+| `disclosure_open.title` | Buzz me when I am near something |
+| `disclosure_open.body` | While Interesting Rocks is open, it uses your phone's location to tell you when you are near a place you have chosen. Your location is checked on your phone and is not sent anywhere. |
+| `disclosure.continue` | Continue |
+| `disclosure.cancel` | Not now |
+| `notify.title` | Allow notifications |
+| `notify.body` | Alerts arrive as notifications. Without them Interesting Rocks cannot tell you anything. |
+| `notify.allow` | Allow notifications |
+| `help.title` | If exploring keeps stopping |
+| `help.body` | Some phones stop apps that run in the background to save power. If exploring stops on its own, tell your phone to let Interesting Rocks run without limits. |
+| `help.open` | Open battery settings |
+| `help.note` | Interesting Rocks never asks your phone to skip its battery rules by itself. |
+| `diag.head` | What happened lately |
+| `diag.empty` | Nothing to show. |
+| `diag.copy` | Copy |
+| `diag.note` | This list holds no positions. |
+
+**The setup states** (alerts.md section 8.2, evaluated in its order; the first that holds is shown):
+
+| State (alerts.md) | The card says | The button does |
+|---|---|---|
+| `unavailable` | `mode.unavailable` | none; the "While the app is open" radio is offered |
+| `needs_disclosure` | the disclosure screen (`disclosure.*`, or `disclosure_open.*` for the while-open mode) | Continue stores acceptance and moves on; Not now returns |
+| `needs_notifications` | `notify.title` and `notify.body` | `notify.allow` asks Android; if Android's rationale is due, this screen is shown first |
+| `notifications_refused` | `status.notifications_refused` | `fix` opens the app's notification settings; on return the state is re-read |
+| `needs_location` | the S-04 explainer | Allow location asks Android |
+| `location_refused` | `status.location_refused` | `fix` opens the app's settings |
+| `location_approximate` | `status.approx` | `fix` opens the app's settings |
+| `location_services_off` | `status.services_off` | `fix` opens the phone's location settings |
+| `channel_silenced` (a warning, never blocks) | `silenced` under the style radios | `fix_channel` opens that channel's settings |
+| `needs_data` | `status.needs_data` | none |
+| `ready` | `status.ready` (or `status.off` and `status.open`) | `start` |
+| `running` | `status.running`, `status.watching_*`, `status.since`, and each warning in `warn.*` | `stop` |
+| `paused` | the `status.paused_*` line for the reason; `status.user_stopped` after a stop from the phone's list | `resume`, and `help` for a kill |
+
+**Rules.**
+
+| Rule | Value |
+|---|---|
+| Start | Only from a tap on `start` while the app is visible. Permissions are asked in the order of the table, each after its explaining screen, never at install and never from anywhere but this path. |
+| Precise only | Approximate location counts as refused in both modes (alerts.md 8.2). |
+| Modes | Exactly one radio. Changing away from exploring stops the service. |
+| Stop | One tap, no confirmation, here, from the map pill, and from the notification's Stop button. |
+| After a restart or kill | `resume` restarts exploring from the visible app; it is never restarted silently. |
+| Status freshness | The card reads the plugin's status on open, on every `statusChanged` event and on return to the app. |
+| Places that buzz | `what.layers` opens `ROUTE.ALERTS_LAYERS`: the S-05 layer groups with their own saved set. The 13 defaults on: Andy Goldsworthy, Antony Gormley, land art, public art, stone circles, holy wells, Green Men, follies, notable trees, caves, interesting rocks, writers' places and ghost signs; off: listed buildings, plaques, war memorials, milestones, museums. |
+| Highlights and unvisited | Both on by default, as alerts.md. |
+| Nearness | Close, Normal (default), Wide: ordinary places count from 75, 100 and 150 m; big sites from 110, 150 and 225 m; approximate places add 100 m (alerts.md 4.6). The hint shows the ordinary radius in the person's units. |
+| Style | Chooses the channel. The card reads each channel's health and shows `silenced` when the phone has muted the one in use. |
+| Quiet hours | Default on, 22:00 to 07:00 local; no alert at all inside them (alerts.md D-ALERT-09). Times use the phone's 24-hour picker. |
+| Fast travel | Default off; the gate is 6 m/s. |
+| Lock screen, pictures, auto stop | Defaults on, on, never. |
+| Forget | Calls `clearHistory`; no confirmation. |
+| Diagnostics | `ROUTE.ALERTS_HELP` shows `getDiagnostics()` entries (time and code, no positions) with Copy. |
+| Writing settings | Every change is sent to the plugin (`configure`) at once; the plugin is the source of truth while exploring runs. |
+
+D-UX-32 The disclosure is its own full-height screen shown before any system permission prompt for alerts, in the
+normal flow (not buried in a menu), naming the data (location), how it is used and the words "even when the app
+is closed or the screen is off". It has Continue and Not now only. (REQ-12, REQ-14, brief G)
+
+D-UX-33 The notification accent colour (`notificationAccent`, alerts.md) is `#a5442b`, the website's accent:
+6.07:1 against white. (alerts.md asked for one hex value)
+
+Tests:
+- [core unit] alertsSetupState gives each of the thirteen states for the input combinations of alerts.md section 8.2 (owned by alerts.md); the words table here has one entry per state
+- [app unit] start flow asks in order: disclosure, notifications, location, start, and stops cleanly at each refusal with the right line
+- [app unit] settings are written to the plugin on change and read back on open
+- [component] AlertsPage shows the right card text and button for every state and every paused reason
+- [component] AlertsPage shows each warning, the units-aware hints and `silenced` under the style radios
+- [component] AlertLayerPicker starts with the dense layers off and the 13 defaults on
+- [component] DisclosureScreen contains the data, "closed or the screen is off", Continue and Not now; the while-open variant leaves out the background words
+- [JVM] settings mapping: nearness to radii, style to channel, quiet hours to a suppression window (alerts.md owns)
+- [browser e2e] With the fake plugin: Start exploring runs the permission path, shows Exploring, Stop turns it off; a paused plugin shows the right line and Carry on exploring
+- [emulator] Start exploring on a fresh install shows the disclosure, then the notification, then the location prompt, and the ongoing notification appears with a Stop button
+
+## S-17. The in-app nearby card (REQ-12)
+
+**Purpose.** The visible side of an alert while the app is on screen: the same model, the same words as the
+notification, drawn in the app. It is also the visible equivalent of the buzz for people who cannot feel or hear it.
+It is an overlay, not a layer (no back entry).
+
+```
+ +---------------------------------------+
+ | Holy well at Rydal                    |
+ | Holy wells, about 90 yards north-east |
+ | [ photo, when online ]                |
+ | Photo: Jane Doe, CC BY-SA 2.0, via ... |
+ | [Mark visited] [Directions] [Not now] |
+ +---------------------------------------+
+```
+
+The title and lines are the notification's (alerts.md builds one `AlertModel` for both and the `notify.*` keys of S-18
+are their words). Card-only keys:
+
+| key (prefix `nearby.`) | text |
+|---|---|
+| `open_label` | Open {name} |
+| `dismiss` | Dismiss |
+| `photo_loading` | Loading the photo… |
+| `visited_done` | Marked {name} as visited. |
+
+Rules: it slides in under the top bar, a polite live region, and replaces any earlier card (never more than one).
+One place shows its title, text and, online, its first photo with the credit line of the place card (never without
+it); several places show the title `notify.many.title` and up to five lines. Tapping the card opens the place (one)
+or the alert-places list (several, S-07). Mark visited writes the visit through the app's own path, shows
+`nearby.visited_done` and closes the card; Directions opens the Which way? layer for that place (the app's
+equivalent of the notification's maps link); Not now applies the snooze (alerts.md D-ALERT-08). It buzzes once with the same pattern as the
+notification when the style is Buzz or Buzz and sound, and not at all for Quiet; inside quiet hours there is no
+card (the engine returns no alert). It stays until acted on or swiped away; it never covers the bottom controls.
+While exploring runs and the app is on screen, this card replaces the notification (alerts.md D-ALERT-15).
+
+Tests:
+- [component] NearbyCard shows one place with and without a photo (the credit always with the photo), several places with up to five lines, and each button's event
+- [app unit] Mark visited from the card writes the visit and the suppression; Not now snoozes; a second alert replaces the card
+- [browser e2e] With the fake plugin and injected positions, walking toward a place shows the card once and not again for that place
+- [component] the card never shows a picture without its credit
+
+## S-18. The words of notifications (REQ-12)
+
+**Purpose.** The words of the native notifications. alerts.md section 6.3 fixes them; this section holds them as
+keys so there is one source. They are built by the plugin with no WebView, so `scripts/app/gen-native-text.mjs`
+writes the Android `strings.xml` entries and the Kotlin builder's templates from the `notify.*` keys of
+`core/text/en-GB.json` (alerts.md's own copy of these strings becomes generated). A test fails if the generated
+file is out of date and another that the strings equal alerts.md 6.3 as quoted here. Nothing in this table differs
+from alerts.md 6.3.
+
+```
+ [icon] Holy well at Rydal                 now
+ Holy wells, about 90 yards north-east
+ (picture, when one could be fetched in a few seconds)
+ [Mark visited] [Directions] [Not now]
+```
+
+| key (prefix `notify.`) | text |
+|---|---|
+| `ch.status` | Exploring (running notice) |
+| `ch.status_desc` | Shows while exploring is on, with a Stop button. |
+| `ch.buzz` | Places near you |
+| `ch.buzz_desc` | Tells you when you are near a place, with a short buzz. |
+| `ch.sound` | Places near you, with sound |
+| `ch.sound_desc` | The same, with a sound. |
+| `ch.quiet` | Places near you, quiet |
+| `ch.quiet_desc` | The same, with no buzz and no sound. |
+| `ch.attention` | Exploring stopped or needs you |
+| `ch.attention_desc` | Tells you when exploring cannot carry on. |
+| `phrase.here` | right here |
+| `phrase.mi` | about {n} yards |
+| `phrase.km` | about {n} m |
+| `single.text` | {layer}, {phrase} {direction} |
+| `single.text_here` | {layer}, right here |
+| `single.kind_line` | {kind} |
+| `single.approx` | The position is approximate, so look around. |
+| `single.wanted` | On your wish list. |
+| `many.title` | {n} places near you |
+| `many.two` | {a} and {b} |
+| `many.more_names` | {a} and {n} more |
+| `many.line` | {name}, {layer}, {phrase} {direction} |
+| `many.more` | +{n} more |
+| `summary.title` | {k} alerts near you |
+| `credit` | Photo: {artist}, {licence}, via {host} |
+| `host.geograph` | Geograph |
+| `host.commons` | Wikimedia Commons |
+| `act.visited` | Mark visited |
+| `act.directions` | Directions |
+| `act.not_now` | Not now |
+| `act.stop` | Stop |
+| `lock.title` | A place is near you |
+| `lock.text` | Unlock your phone to see which. |
+| `status.title` | Exploring |
+| `status.waiting_fix` | Waiting for a GPS fix |
+| `status.watching_one` | Watching 1 place within {radius} |
+| `status.watching_other` | Watching {n} places within {radius} |
+| `status.none` | No alert places within {radius} |
+| `status.radius_mi` | 1 mile |
+| `status.radius_km` | 2 km |
+| `status.location_off` | Location is off. Tap to turn it on |
+| `status.battery_saver` | Battery Saver is limiting location while the screen is off |
+| `paused.title` | Exploring paused |
+| `paused.text` | {why}. Tap to resume. |
+| `paused.why_restarted` | Your phone restarted |
+| `paused.why_updated` | Interesting Rocks was updated |
+| `paused.why_killed` | Exploring was stopped by the system |
+| `problem.location_off.title` | Location is off |
+| `problem.location_off.text` | Turn it on to get alerts. Tap to open settings. |
+| `problem.permission_location.title` | Location permission removed |
+| `problem.permission_location.text` | Alerts need precise location. Tap to fix it. |
+| `problem.data_missing.title` | Map data needed |
+| `problem.data_missing.text` | Open Interesting Rocks to download it, then start exploring again. |
+| `problem.stopped_auto.title` | Exploring stopped |
+| `problem.stopped_auto.text` | The time limit you chose has passed. |
+| `problem.notifications_blocked.title` | Alerts are switched off |
+| `problem.notifications_blocked.text` | Notifications for Interesting Rocks are turned off. Tap to fix it. |
+| `visited_done.title` | Marked visited |
+
+Rules (all from alerts.md 6.3 to 6.6, repeated only so the words can be checked): the title of a single place is
+its name cut at 60 characters with an ellipsis; the compass word is one of the eight words of D-UX-06 and is
+left out with "right here"; the credit line is always shown with a picture and is also drawn on the picture; a
+cluster has one action, Not now; "Mark visited" needs the phone unlocked; the confirmation uses `visited_done.title`
+with the place name as its text and goes after 5 seconds. Tapping the resume prompt starts exploring again. The
+words use the Units setting through `fmtAbout`.
+
+Tests:
+- [JVM] `phrase.*` rounding and "right here" under 15 m match `core/fixtures/format/distance.json`; all eight compass words
+- [JVM] notification text builder: single, approximate, wanted, several (five lines, "+N more"), status with each text, paused with each reason, problems
+- [Robolectric] notification shows the title, text, credit summary and three actions with the right labels; the lock-screen public version
+- [Robolectric] grouped notification has at most five lines and one action
+- [app unit] generated Android strings equal the `notify.*` keys and alerts.md 6.3 (fails when out of date)
+- [emulator] Injected positions raise a notification whose title and text are read back; Mark visited records the visit and shows "Marked visited"
+
+## S-19. Data updates and places that left the map (REQ-05)
+
+**Purpose.** Keep the phone's places current without surprises and without losing the person's own lists. The
+state machine is data.md's (D-DATA-25: `Idle`, `NoSource`, `Checking`, `UpToDate`, `Available`, `Incompatible`,
+`Staging`, `Reconciling`, `Switching`, `Cleaning`, `Failed`); this section gives each state its words.
+
+| Moment | What the person sees |
+|---|---|
+| App start and return to the front after 24 hours | Nothing, unless there is news |
+| `Available`, choice "Automatically on Wi-Fi", unmetered connection | The download starts by itself; the data page shows progress; on `Switching` the map redraws and the snackbar `data.done` appears |
+| `Available`, on mobile data or choice "Ask me first" | A snackbar `data.available` with "Update now" (12 s); the Settings row and the data page keep the offer with its size |
+| `Staging` cut by the connection becoming metered | Back to the offer; partial files are kept |
+| `Failed` | `data.failed_*` for the cause, current places unchanged, a "Try again" |
+| `Incompatible` | `data.incompatible`: the installed places keep working |
+| Reconcile finds saved places that left the map | The notice `data.removed_*` once, and the rows appear in Your places with the tag and choices below |
+
+The data page (Settings, Places on this phone, `ROUTE.SETTINGS_DATA`):
+
+```
+ [<] Places on this phone
+ 119,573 places
+ From 6 December 2026 · 31 MB
+ [ Check for updates ]
+ You have the latest places.
+ UPDATE PLACES
+ (o) Automatically on Wi-Fi
+ ( ) Ask me first
+```
+
+| key (prefix `data.`) | text |
+|---|---|
+| `title` | Places on this phone |
+| `count` | {n} places |
+| `version` | From {date} |
+| `size` | {size} on this phone |
+| `check` | Check for updates |
+| `checking` | Checking… |
+| `latest` | You have the latest places. |
+| `available` | New places are ready ({size}). |
+| `update` | Update now |
+| `later` | Not now |
+| `downloading` | Downloading… {pct}% |
+| `verifying` | Checking the download… |
+| `unpacking` | Unpacking… |
+| `checking_files` | Checking the new places… |
+| `reconciling` | Moving your lists across… |
+| `switching` | Switching to the new places… |
+| `done` | Places updated: {n} places, from {date}. |
+| `no_source` | No place for new places to come from is set. |
+| `offline` | You need a connection to check for updates. |
+| `incompatible` | The new places need a newer version of this app. Update the app to get them. The places you have keep working. |
+| `failed_offline` | The connection was lost. It will carry on when you are back online. |
+| `failed_timeout` | The connection was too slow. Try again. |
+| `failed_http` | The place to download from did not answer properly. Try again later. |
+| `failed_size` | The download was the wrong size, so it was not used. Try again. |
+| `failed_hash` | The download was damaged, so it was not used. Your current places are unchanged. |
+| `failed_no_space` | There is not enough space on this phone for the new places. |
+| `failed_invalid` | The new places did not pass their checks, so they were not used. Your current places are unchanged. |
+| `failed_cancelled` | The update was stopped. |
+| `failed_io` | The phone could not save the new places. Your current places are unchanged. |
+| `failed_check` | Could not check for new places. Try again later. |
+| `retry` | Try again |
+| `mode` | Update places |
+| `mode_auto` | Automatically on Wi-Fi |
+| `mode_ask` | Ask me first |
+| `mode_hint` | On mobile data the app always asks first. |
+| `new_layers` | New on the map: {names}. |
+| `removed_one` | 1 place on your lists has left the map. |
+| `removed_other` | {n} places on your lists have left the map. |
+| `gone.head` | No longer on the map |
+| `gone.hint` | These saved places are not in the newest places. They are kept on your lists. |
+| `gone.keep` | Keep |
+| `gone.find` | Find it |
+| `gone.relink` | Relink |
+| `gone.confirm_head` | Is this the same place? |
+| `gone.confirm_body` | {old} now looks like {new}. |
+| `gone.confirm_yes` | Yes, it is |
+| `gone.confirm_no` | No, choose another |
+| `gone.relink_pick` | Choose the place it became |
+| `gone.relinked` | Relinked to {name}. |
+
+InstallErrorCode (data.md) maps to the words as: `offline` to `failed_offline`; `timeout` to `failed_timeout`; `http`
+to `failed_http`; `size` to `failed_size`; `hash-gzip` and `hash-raw` to `failed_hash`; `no-space` to
+`failed_no_space`; `db-invalid` and `points-invalid` to `failed_invalid`; `cancelled` to `failed_cancelled`; `io`
+to `failed_io`; a manifest check that fails to `failed_check`.
+
+**Places that left the map** (data.md section 7.3). A saved place whose id is no longer in the places appears in
+Your places (S-11) from its saved name, layer and position, tagged `data.gone.head`. Its row offers: **Keep**
+(hides it from the notice, never from the lists), **Find it** (opens the map at its saved position), **Relink**
+(the person picks a nearby place; the lists move to it), and, when the app has made a guess it is not sure of, the
+question `gone.confirm_head` with Yes, it is, and No, choose another. Such a place never shows as a pin and never
+buzzes. Nothing is deleted.
+
+D-UX-34 The swap never interrupts: it happens between screens, takes under a second, and the person sees only
+the snackbar. An open card or list is redrawn from the new places; an open Log a visit layer is left alone and
+its place keeps the saved snapshot. A person who chooses "Ask me first" is never downloaded to automatically.
+(REQ-05, data.md D-DATA-26)
+
+Tests:
+- [component] DataPage shows the text for each state of the updater, the progress bar, the size, and the two choices
+- [component] InstallError maps every InstallErrorCode to one of the `failed_*` strings
+- [component] GonePlaceRow shows Keep, Find it and Relink, and the confirm question for an uncertain link
+- [app unit] the update snackbar and dialog follow the choice and the connection: auto on unmetered, offer on metered, never automatic on "ask"
+- [app unit] places update keeps visited, list and drafts; dropped ids appear under "No longer on the map"
+- [browser e2e] Update with a newer fixture manifest: snackbar, new count; corrupt download shows `data.failed_hash` and the old places still work; offline check shows `data.offline`; a too-new manifest shows `data.incompatible`
+- [emulator] Update from the bundled snapshot to a served newer one
+
+## S-20. Settings (route) (REQ-04, REQ-12, REQ-14)
+
+```
+ [<] Settings
+ DISTANCES
+ ( Miles | Kilometres )
+ MAP
+ Online map detail                  [ on ]
+   Shows streets and names from OpenStreetMap...
+ Look      ( Match my phone | Light | Dark )
+ Stronger contrast                  [ off]
+ Text size ( Normal | Larger | Largest )
+ Nearby alerts            Off              >
+ Account                  Not signed in    >
+ Places on this phone     119,573 places   >
+ About                                     >
+```
+
+| key (prefix `settings.`) | text |
+|---|---|
+| `title` | Settings |
+| `units` | Distances |
+| `units_mi` | Miles |
+| `units_km` | Kilometres |
+| `map` | Map |
+| `online` | Online map detail |
+| `online_hint` | Shows streets and names from OpenStreetMap when you are online. Off: only the simple map that works without a connection. |
+| `theme` | Look |
+| `theme_system` | Match my phone |
+| `theme_light` | Light |
+| `theme_dark` | Dark |
+| `contrast` | Stronger contrast |
+| `contrast_hint` | Darker text and edges, easier to read in bright sun. |
+| `text_size` | Text size |
+| `text_normal` | Normal |
+| `text_larger` | Larger |
+| `text_largest` | Largest |
+| `text_hint` | This adds to your phone's own text size setting. |
+| `alerts` | Nearby alerts |
+| `account` | Account |
+| `account_out` | Not signed in |
+| `data` | Places on this phone |
+| `about` | About |
+
+Rules: every control applies at once and is remembered; Units and Online map detail change the map and list
+without a restart; "Online map detail" off removes the OpenStreetMap tiles and shows only the overview map
+(brief E, `WEB-064`). The Menu is not repeated here. Text size multiplies the root size by 1, 1.15 and 1.3 on top
+of the phone's own scale. "Look" and "Stronger contrast" set `data-theme` and `data-contrast` on `<html>` (section A).
+
+Tests:
+- [component] SettingsPage shows the segmented controls, switches and rows with the right summaries
+- [app unit] each setting is saved, restored, and has a default; unknown saved keys are ignored
+- [browser e2e] Switching to kilometres changes the list tags and the slider labels; Online map detail off removes the tile layer
+
+## S-21. About, credits, licences and privacy (REQ-13, REQ-14)
+
+```
+ [<] About
+ Interesting Rocks            Version 1.0.0
+ Land art, sculpture and odd corners of Britain...
+ Credits and sources                    >
+ Open-source licences                   >
+ Privacy notice                         >
+ Source code and corrections            >
+ Suggest a data source                  >
+```
+
+| key (prefix `about.`) | text |
+|---|---|
+| `title` | About |
+| `lede` | Land art, sculpture and odd corners of Britain. Tap a place for photos and directions, and mark it visited. |
+| `version` | Version {v} |
+| `credits` | Credits and sources |
+| `licences` | Open-source licences |
+| `privacy` | Privacy notice |
+| `source` | Source code and corrections |
+| `suggest` | Suggest a data source |
+| `dev_on` | Developer corner is on. |
+| `dev` | Developer corner |
+
+Tapping the version row seven times in a row turns on the developer corner (S-23) and says `dev_on`. It is also on
+in debug builds. The "Suggest a data source" row is last and nothing else leads to it (section 1).
+
+**Credits and sources** (REQ-13): one scrolling page.
+
+| key (prefix `credits.`) | text |
+|---|---|
+| `title` | Credits and sources |
+| `places_head` | Place data |
+| `places_body` | Positions come from OS grid references, Wikidata, OpenStreetMap and photo locations; approximate ones are marked. Place data is from Wikidata (CC0), OpenStreetMap contributors (ODbL) and the open government lists named below. |
+| `layers_head` | By layer |
+| `layer_line` | {layer}: {attribution} |
+| `fetched` | Fetched {date} |
+| `photos_head` | Photos |
+| `photos_body` | Photos are from Wikimedia Commons and Geograph. Each is credited with its author and licence on the place it belongs to. They are not kept on your phone. |
+| `map_head` | Map |
+| `map_body` | Map © OpenStreetMap contributors. The online detail uses OpenStreetMap's standard map; the simple map that works offline is drawn from OpenStreetMap data too. |
+| `search_head` | Town and postcode search |
+| `search_body` | Looked up by postcodes.io, only when you ask it to. Contains OS data © Crown copyright and database right; Royal Mail data © Royal Mail copyright and database right; National Statistics data © Crown copyright and database right. |
+| `source` | Source and corrections |
+
+Each layer's attribution and fetch date come from the places database (so they are right after an update);
+every layer is listed, whether it is on or off, with its licence line. The place card also shows its own layer's
+"Data:" line. The attribution of each layer is also shown on the map when that layer is on, through the
+attribution strip (S-03).
+
+**Open-source licences.** `licences.title` "Open-source licences"; `licences.app` "Interesting Rocks is open source under the MIT licence. These are the parts it is built from."; then one row per package (name, version, licence) read from a file generated at build from the lockfile and the font packages (`mobile/app/assets/licences.json`); fonts are listed as OFL 1.1 with the licence text. Rows open the licence text. A test fails if any package's licence is outside the allowed list of the brief.
+
+**Privacy notice.** Plain words, one page, rendered from `core/text/privacy.en-GB.md`; the server serves the same
+file at its privacy page (the Appendix). `{owner}` and `{contact}` come from the build's owner configuration and
+must be filled before any store release (REQ-17).
+
+```
+Privacy notice
+
+Who we are
+Interesting Rocks is run by {owner}. You can write to {contact}.
+
+What stays on your phone
+The places, your position, your visited places and list, and your alert settings. Your position is never sent
+anywhere. Reports say whether you were at the place and how good the GPS was; they do not say where you are.
+The only position that is sent is a new position for a place, if you choose to give one.
+
+What leaves your phone, and when
+- When you search for a town or postcode and ask it to look it up, the text you typed goes to postcodes.io.
+- When online map detail is on, your phone asks OpenStreetMap for the map of the area you are looking at.
+  Their servers can see your phone's internet address and the area.
+- When you open a photo, it is fetched from Wikimedia Commons or Geograph, who can see your internet address.
+- If you sign in: your email address, and the reports, visited places and list you send, go to our server.
+  Reports keep the day, not the time.
+- When you suggest a data source, what you write goes to our server.
+We run no analytics and no advertising, and send no crash reports.
+
+Your account
+We use your email address to sign you in and, if you tick the box, to write about a suggestion. {mailer}
+sends the sign-in emails for us. Our reasons for holding what you send: to run your account and your reports
+(a contract with you), and to keep the map fair and free from abuse (our legitimate interest).
+
+Notes you write
+A note is read by the person who looks after the map. If it is used to correct the map for everyone it becomes
+public, and public notes cannot be taken back. Please leave out names, phone numbers and addresses.
+
+Keeping and deleting
+You can download your data and delete your account in the app (Menu, Account) or without the app at {delete_url}.
+We delete your account and reports within 30 days. Counts and corrections already used on the map stay, with
+nothing linking them to you. Short-lived logs are kept for {log_days} days.
+
+Your rights and complaints
+You can ask to see, correct or delete what we hold, and to complain. Write to {contact}. You can also complain to
+the Information Commissioner's Office.
+
+Age
+Interesting Rocks is for people aged 13 and over.
+
+Backups
+Android's backup can keep your lists and reports. It leaves out the places and your sign-in.
+```
+
+Tests:
+- [data build] every layer in the manifest has an attribution, a licence line and a fetch date
+- [component] CreditsPage lists every layer with its attribution whether on or off, plus the photo, map and search credits
+- [app unit] licences file contains only allowed licences; every bundled package appears in it
+- [browser e2e] Credits opens from the attribution strip; the privacy notice mentions postcodes.io, OpenStreetMap and Wikimedia Commons
+- [component] About shows the version row and opens the developer corner after seven taps
+
+## S-22. Suggest a data source (route) (REQ-11)
+
+**Purpose.** Let a person tell the map's owner about a good source of places. Only under Settings, About.
+
+```
+ [<] Suggest a data source
+ Know a good list of interesting places?
+ Tell us where to find it. We can only use
+ sources that allow reuse...
+ What is it called?        [            ]
+ Where can it be found?    [            ]
+   A web address, if there is one.
+ What does it cover?       [            ]
+ Which layer would it add to?  [ Not sure v ]
+ Roughly how many places?  [            ]
+ What form is it in?       [ Not sure v ]
+ What licence does it have? [ Not sure v ]
+ Why is it interesting?    [            ] 500
+ [ ] I run this source
+ [ ] You may email me about this suggestion
+ [ Send suggestion ]
+```
+
+| key (prefix `suggest.`) | text |
+|---|---|
+| `title` | Suggest a data source |
+| `lede` | Know a good list of interesting places? Tell us where to find it. We can only use sources that allow reuse, and every source we use is credited in the app. |
+| `name` | What is it called? |
+| `url` | Where can it be found? |
+| `url_hint` | A web address, if there is one. |
+| `covers` | What does it cover? |
+| `covers_hint` | For example: public sculpture in Devon. |
+| `layer` | Which layer would it add to? |
+| `layer_none` | Not sure |
+| `layer_new` | A new kind of place |
+| `size` | Roughly how many places? |
+| `size_hint` | For example: about 300. |
+| `format` | What form is it in? |
+| `format_csv` | A spreadsheet (CSV) |
+| `format_geojson` | A GeoJSON or map file |
+| `format_api` | A feed other programs can read |
+| `format_web_page` | A web page |
+| `format_else` | Something else |
+| `format_unknown` | Not sure |
+| `licence` | What licence does it have? |
+| `licence_ogl` | Open Government Licence |
+| `licence_cc0` | CC0 (no rights reserved) |
+| `licence_cc_by` | CC BY |
+| `licence_cc_by_sa` | CC BY-SA |
+| `licence_odbl` | Open Database Licence (ODbL) |
+| `licence_public_domain` | Public domain |
+| `licence_another` | Another licence |
+| `licence_unknown` | Not sure |
+| `why` | Why is it interesting? |
+| `why_left` | {n} left |
+| `run` | I run this source |
+| `contact` | You may email me about this suggestion |
+| `contact_hint` | Used only to talk about this suggestion. |
+| `send` | Send suggestion |
+| `sending` | Sending… |
+| `thanks` | Thank you. The person who looks after the map reads suggestions about once a week. |
+| `need_signin` | Sign in to send a suggestion. |
+| `signin` | Sign in |
+| `offline` | You need a connection to send a suggestion. What you have written is kept on this phone. |
+| `required` | This is needed. |
+| `noserver` | Sending is not switched on in this copy of the app yet. What you have written is kept on this phone. |
+
+Rules (fields and limits are api.md's E17): name (1 to 120 characters) and "What does it cover?" (1 to 200) are required (inline `required`, focus to the first); the web address is optional, at most 300 characters, `http` or `https`, stored as text and never opened by the app; "Roughly how many" is free text of at most 60 characters; the form and licence boxes send the codes `csv`, `geojson`, `api`, `web_page`, `other`, `unknown` and `ogl`, `cc0`, `cc_by`, `cc_by_sa`, `odbl`, `public_domain`, `other`, `unknown`; the layer box lists every layer, then "A new kind of place" (`new`) and "Not sure" (left out); the request has a client-made id so a retry never doubles it; the form is kept as a draft if closed; sending needs an account, a connection and a
+server address, and the button explains which is missing (`need_signin`, `offline`, `noserver`) instead of
+disappearing; `contact` is off by default. After sending the form clears and shows `thanks`.
+
+Tests:
+- [component] SuggestForm requires name and what it covers, counts the 500-character box, defaults contact off and explains a missing sign-in, connection or server
+- [app unit] the draft is saved on leaving and restored
+- [browser e2e] Reach the form through Settings, About only; send it signed in against the test server
+- [server] suggestion is stored with the account; a second one within the rate limit is refused politely
+
+## S-23. Developer corner (route) (REQ-17)
+
+Hidden until the version row is tapped seven times or the build is a debug build.
+
+| key (prefix `dev.`) | text |
+|---|---|
+| `title` | Developer corner |
+| `explain` | These settings are for people building or testing the app. |
+| `server` | Server address |
+| `server_hint` | Where sign-in, reports and suggestions go. Leave empty to switch them off. |
+| `data` | Places data address |
+| `data_hint` | Where new places come from. Empty means the server address plus /data/. |
+| `test` | Test the connection |
+| `test_ok` | Reached the server (version {v}). |
+| `test_fail` | Could not reach {url}. |
+| `invalid` | Enter an address that starts with https://. |
+| `invalid_debug` | Enter an address that starts with https:// or http://. |
+| `reset_places` | Put the bundled places back |
+| `reset_done` | The bundled places are back. |
+| `copy_log` | Copy diagnostics |
+| `copied` | Diagnostics copied. |
+
+Rules: only `https://` is accepted in release builds (Android blocks plain http); debug builds also take
+`http://`. The default server address is set at build time and never overwrites what the person typed (REQ-17).
+With an empty address, the app behaves as "no server" everywhere (sign-in, reports waiting, community lines
+hidden, suggestions kept). "Put the bundled places back" reinstalls the snapshot inside the app and keeps the
+user database. Diagnostics hold app version, data version and recent error kinds, never positions or email.
+
+Tests:
+- [component] DeveloperPage validates addresses for release and debug builds
+- [app unit] an empty server address turns off every server feature and a typed address is not overwritten by the build default
+- [browser e2e] Developer corner appears after seven taps and the test button reaches the test server
+
+## S-24. Dialogs, snackbars, errors and links
+
+| Kind | Rule |
+|---|---|
+| Snackbar | One at a time, queued; bottom, above the controls; 5 seconds, or 12 seconds when it has an action (Undo, Log a visit, Update now); dismissed early by a swipe; `role=status`. |
+| Dialog | Modal, centred, max 320 px wide; the safe choice is on the left, the destructive one on the right in `--danger`; Back is cancel; focus starts on the title and returns to what opened it. |
+| Error | Plain words, what happened and what to do, never a raw message such as "Failed to fetch"; a "Show details" link reveals the technical text for people who want to copy it. |
+| Offline | Never a blocking message. The Offline chip (S-03) explains once; each feature that needs a connection says so where it is used. A snackbar `net.back_online` appears when the connection returns after being lost for over a minute. |
+
+| key | text |
+|---|---|
+| `common.close` | Close |
+| `common.done` | Done |
+| `common.cancel` | Cancel |
+| `common.ok` | OK |
+| `common.back` | Back |
+| `common.try_again` | Try again |
+| `common.not_now` | Not now |
+| `common.continue` | Continue |
+| `common.undo` | Undo |
+| `common.open_settings` | Open settings |
+| `common.loading` | Loading… |
+| `net.back_online` | You are back online. |
+| `error.unreachable` | Could not reach the server. Check your connection and try again. |
+| `error.timeout` | The server took too long to answer. Try again. |
+| `error.server` | The server had a problem. Try again later. |
+| `error.rate_one` | Too many tries. Wait a minute and try again. |
+| `error.rate_other` | Too many tries. Wait about {n} minutes and try again. |
+| `error.not_signed_in` | Sign in to do this. |
+| `error.sync_full` | Your account already holds as many saved places as it can. |
+| `error.too_large` | That is too long to send. |
+| `error.upgrade` | This version of the app is too old to do that. Update the app. |
+| `error.busy` | The server is busy. Try again in a moment. |
+| `error.signed_out` | You were signed out. Sign in again to carry on. Nothing you wrote has been lost. |
+| `error.noserver` | This copy of the app has no server address, so this does not work yet. |
+| `error.storage_full` | There is not enough space on this phone. |
+| `error.bad_input` | Some of what you wrote could not be used: {reason}. |
+| `error.unknown` | Something went wrong. Try again. |
+| `error.details` | Show details |
+| `error.details_copy` | Copy details |
+| `link.unknown` | That place is not in this version of the map. |
+
+Server error codes (api.md section 2) are mapped to words in one function `errorText(error, reason, retryAfterS)`;
+the raw code and the server's own `message` appear only under "Show details", never as the text. An unmapped code
+gives `error.unknown`.
+
+| api.md `error` | Words |
+|---|---|
+| `bad_email` | `signin.err.bad_email` |
+| `link_invalid` | `signin.err.link_bad` |
+| `code_invalid` | `delete.err_code` |
+| `invalid_token` | `error.signed_out`; the app keeps all local data and registers a new device once |
+| `not_signed_in` | `error.not_signed_in`, then the sign-in route is offered |
+| `too_many_for_place` | `log.err.too_many_for_place` |
+| `report_limit` | `log.err.report_limit` |
+| `sync_full` | `error.sync_full` |
+| `too_large` | `error.too_large` |
+| `invalid` | `log.err.invalid` with the `reason` in plain words where the app has them (`move_too_small`, `move_too_far`, `part_not_allowed`), else `error.bad_input` |
+| `upgrade_required` | `error.upgrade`; the outbox stops and keeps everything |
+| `rate_limited` | `error.rate_*` from `retryAfterS` rounded up to whole minutes |
+| `mail_failed` | `signin.err.mail` |
+| `busy`, `internal`, any 5xx | `error.busy` for `busy`, else `error.server` |
+| timeout, no connection | `error.timeout`, `error.unreachable` |
+| `bad_request`, `forbidden`, `not_found`, `id_conflict`, `method_not_allowed`, `bad_content_type` | `error.unknown` (these are bugs in the app, never the person's fault; the details are logged) |
+
+Tests:
+- [app unit] errorText maps every code in api.md's list and never returns a raw message
+- [component] Snackbar queues, uses 12 s with an action, and announces politely
+- [component] ConfirmDialog puts focus on the title, cancels on Back and returns focus
+- [browser e2e] No visible text contains "Failed to fetch", "undefined" or "[object" in any offline flow
+
+## A. Design tokens (REQ-03, REQ-13)
+
+Carried over from the website (`style.css:2-16`, `WEB-016`). The single source is the machine-readable file
+`mobile/app/assets/tokens.json` (themes, and the foreground and background pairs with their minimum ratios; shape
+below). `scripts/app/gen-tokens.mjs` writes `_tokens.scss` from it (Sass, so the dark block is written once and
+used twice) and the CSS custom properties on `:root`; the block below is what that produces.
+Light is the default; dark applies when the phone is dark and `data-theme` is not `light`, or when `data-theme="dark"`.
+`data-contrast="high"` replaces the colour tokens with the stronger set below. No component may use a literal
+colour; the only literals are the pin and badge colours in S-03 (which are tokens too, listed here).
+
+```css
+:root {
+  color-scheme: light;
+  /* surfaces and text */
+  --bg: #eceeea;        --panel: #f7f8f5;     --ink: #1d2320;
+  --muted: #5d665f;     --rule: #d3d8d0;      --edge: #757e77;   /* edge: borders of controls */
+  /* actions and accents */
+  --open: #3f6b35;      --on-open: #ffffff;   /* primary button, "free access" */
+  --sand: #a5442b;      --on-sand: #ffffff;   /* links, focus, selected toggles, clusters, my position */
+  --visited: #a5442b;                         /* visited text and the done button */
+  --limited: #b07a17;   --limited-text: #8a5f0c; /* ring colour; amber text */
+  --gone: #6a716b;                            /* dashed borders and "lost" marks */
+  --danger: #a32619;    --on-danger: #ffffff; /* delete, destructive dialogs */
+  --wanted: #eda100;    --on-wanted: #1d2320; /* star badge */
+  --visited-badge: #1d2320; --on-visited-badge: #ffffff;
+  --snack-bg: #2f3632;  --snack-ink: #f7f8f5; --snack-action: #ffb49e;
+  --scrim: rgba(15, 20, 17, .55);
+  /* layers (family colours; the manifest's own colours win and must match these) */
+  --layer-art: #e34948; --layer-old: #6250d6; --layer-listed: #5b6770;
+  --layer-nature: #008300; --layer-people: #eb6834; --layer-museums: #2a6fb0;
+  --pin-ink: #ffffff;   --pin-rim: #ffffff;
+  --map-bg: #e4e8e1;                          /* plain map background when the overview map is missing; same in both themes */
+  /* shape, size, space */
+  --r-ctl: 5px; --r-panel: 6px; --r-dialog: 8px; --r-sheet: 12px; --r-pill: 999px;
+  --target: 48px; --row: 56px; --page-pad: 16px;
+  --s-1: 4px; --s-2: 6px; --s-3: 8px; --s-4: 10px; --s-5: 14px; --s-6: 16px; --s-7: 20px; --s-8: 24px; --s-9: 32px;
+  --shadow-float: 0 1px 6px rgba(0,0,0,.2);
+  --shadow-dialog: 0 12px 40px rgba(0,0,0,.35);
+  --shadow-sheet: 0 -8px 30px rgba(0,0,0,.25);
+  --dur-fast: 120ms; --dur-sheet: 250ms;
+  /* type */
+  --serif: "Newsreader", Georgia, "Times New Roman", serif;
+  --sans: "IBM Plex Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --text-scale: 1;
+}
+/* dark values: one Sass mixin, used by both dark selectors named above */
+@mixin dark-tokens {
+  color-scheme: dark;
+  --bg: #151917;        --panel: #1c211e;     --ink: #e3e7e1;
+  --muted: #9aa49c;     --rule: #2e3631;      --edge: #7d877f;
+  --open: #7fb36f;      --on-open: #151917;
+  --sand: #e07a5c;      --on-sand: #151917;   --visited: #e07a5c;
+  --limited: #e0a84a;   --limited-text: #e0a84a;
+  --gone: #8d968f;
+  --danger: #ff8f80;    --on-danger: #151917;
+  /* wanted, visited-badge, snack-*, layer-*, pin-* keep their light values */
+}
+/* stronger contrast, light */
+:root[data-contrast="high"] {
+  --bg: #f0f2ee; --panel: #ffffff; --ink: #000000; --muted: #33403a; --rule: #4f5a53; --edge: #4f5a53;
+  --open: #2b5223; --sand: #7a2a14; --visited: #7a2a14; --limited-text: #6b4a00; --gone: #4f5a53;
+}
+/* stronger contrast, dark */
+:root[data-contrast="high"][data-theme="dark"] {
+  --bg: #000000; --panel: #0b0e0c; --ink: #ffffff; --muted: #c9d1cb; --rule: #aab4ad; --edge: #aab4ad;
+  --open: #9fd18f; --sand: #ff9a7e; --visited: #ff9a7e; --limited-text: #ffc864; --gone: #aab4ad;
+}
+```
+
+D-UX-35 **Contrast fixes.** The website's two dark-mode failures are fixed with `--on-sand` and `--on-open`:
+white on the dark accent was 2.95:1 and white on the dark green 2.45:1; dark ink on them is 6.01:1 and 7.25:1.
+Checking every pair the app uses found more failures, also fixed: amber text on the panel was 3.49:1
+(now `--limited-text`, 5.29:1), grey "gone" text 3.02:1 (now 4.70:1 on the panel as `--gone`), dark grey "gone"
+4.13:1 (now 5.36:1), and the control border `--rule` 1.36:1 (controls now use `--edge`, 3.93:1; `--rule` is
+only for hairlines between rows, which carry no meaning). (REQ-03, `WEB-015`, `BUG-002`)
+
+**Ratios (WCAG 2, computed 9 December 2026 from the values above).** Needed: 4.5 for text, 3 for control edges,
+focus rings and meaningful graphics.
+
+| Pair | Light | Dark |
+|---|---|---|
+| `--ink` on `--panel` | 15.00 | 13.05 |
+| `--ink` on `--bg` | 13.69 | 14.18 |
+| `--muted` on `--panel` | 5.58 | 6.35 |
+| `--muted` on `--bg` | 5.09 | 6.90 |
+| `--sand` (links, focus) on `--panel` | 5.69 | 5.53 |
+| `--sand` on `--bg` | 5.20 | 6.01 |
+| `--on-sand` on `--sand` (pressed toggle, done button) | 6.07 | 6.01 |
+| `--on-open` on `--open` (primary button) | 6.24 | 7.25 |
+| `--open` text on `--panel` | 5.85 | 6.67 |
+| `--limited-text` on `--panel` | 5.29 | 7.68 |
+| `--limited-text` on `--bg` | 4.83 | 8.34 |
+| `--gone` on `--panel` | 4.70 | 5.36 |
+| `--danger` on `--panel` | 6.92 | 7.38 |
+| `--on-danger` on `--danger` | 7.37 | 8.02 |
+| `--edge` on `--panel` (control borders, switch track) | 3.93 | 4.39 |
+| `--edge` on `--bg` | 3.59 | 4.77 |
+| `--snack-ink` on `--snack-bg` | 11.63 | 11.63 |
+| `--snack-action` on `--snack-bg` | 7.24 | 7.24 |
+| `--on-wanted` on `--wanted` (star) | 7.38 | 7.38 |
+| `--on-visited-badge` on `--visited-badge` (tick) | 15.99 | 15.99 |
+| Pin glyph `--pin-ink` on art red `#e34948` | 3.95 | 3.95 |
+| on old Britain `#6250d6` | 5.77 | 5.77 |
+| on listed `#5b6770` | 5.80 | 5.80 |
+| on nature `#008300` | 4.95 | 4.95 |
+| on people `#eb6834` | 3.20 | 3.20 |
+| on museums `#2a6fb0` | 5.25 | 5.25 |
+| Stronger contrast: `--ink` on `--panel` | 21.00 | 19.40 |
+| `--muted` on `--panel` | 10.85 | 12.44 |
+| `--sand` on `--panel` | 9.68 | 9.40 |
+| `--edge` on `--panel` | 7.19 | 9.09 |
+| `--limited-text` on `--panel` | 8.06 | 12.66 |
+
+The pin glyph is a graphic with a 2 px white rim around it; its 3:1 minimum is met on every layer colour
+(lowest 3.20). Layer is also told by glyph shape and access by ring or dash, never by colour alone.
+
+D-UX-36 `tokens.json` holds the table above in machine form, and `contrastRatio` in `core/src/a11y/` (WCAG
+relative luminance) checks every pair in all four themes (light, dark, light strong, dark strong): 4.5 for text,
+3 for control edges and graphics (testing.md CU-A11Y-01). No third-party accessibility checker is added: the
+usual one is MPL-licensed, which the brief forbids. (REQ-15)
+
+```json
+{ "version": 1,
+  "themes": { "light": { "bg": "#eceeea", "panel": "#f7f8f5", "ink": "#1d2320" },
+              "dark": { }, "light-strong": { }, "dark-strong": { } },
+  "pairs": [ { "fg": "ink", "bg": "panel", "min": 4.5, "use": "body text" },
+             { "fg": "on-sand", "bg": "sand", "min": 4.5, "use": "pressed toggle" },
+             { "fg": "edge", "bg": "panel", "min": 3, "use": "control border" } ],
+  "overImages": [ { "element": "photo-count", "reason": "white on a 55 percent black plate; worst case over white is 4.74" } ] }
+```
+
+`overImages` is the reviewed list that browser test BE-A11Y-03 needs for text that sits over a picture, with the
+reason it is allowed: `photo-count` (white 12 px mono on `rgba(0,0,0,.55)`, 4.74:1 over white at worst), `viewer-credit`
+(white on black), `map-attribution` and the map chips (text on a 90 percent opaque `--panel` plate, 12.4:1 or better), and
+`cluster-count` (on its own `--panel` disc). Pin glyphs and photo arrows are graphics, not text.
+
+**Type scale** (`rem` with `html { font-size: 16px * var(--text-scale) }`; px shown at scale 1). Sizes are never
+set in px in components.
+
+| Role | Face | Size / line | Weight |
+|---|---|---|---|
+| App title, welcome | Newsreader | 28 / 1.1, -0.01em | 600 |
+| Page title (phone) | Newsreader | 22 / 1.15 | 600 |
+| Place name (card H2) | Newsreader | 24 / 1.2 | 600 |
+| Progress count | Newsreader | 20 / 1.2, tabular | 600 |
+| Body | IBM Plex Sans | 15 / 1.5 | 400 |
+| Body strong, buttons, row names | IBM Plex Sans | 15 / 1.3 | 500 |
+| Small (hints, row second line, facts) | IBM Plex Sans | 13 / 1.45 | 400 |
+| Caption (credits, attribution) | IBM Plex Sans | 12 / 1.4 | 400 |
+| Section label (eyebrow, group heading) | IBM Plex Sans | 12 / 1.3, uppercase, +0.08em | 500 |
+| Numbers, dates, grid refs, coordinates, counts | IBM Plex Mono | 12.5 / 1.4 | 400, 500 |
+| Input text | IBM Plex Sans | 16 / 1.4 | 400 |
+
+The web's 11 px labels and 11.5 px credit line are raised to 12 px: nothing in the app is under 12 px. Buttons
+are 15 px (the web's were 14).
+
+**Spacing and shape.** Page padding 16 px plus the safe-area inset; gaps 4, 6, 8, 10, 14, 16, 20, 24, 32;
+hairlines `1px solid var(--rule)` between rows; control borders `1px solid var(--edge)` (2 px for a focused one);
+radii 5 (buttons, inputs), 6 (panels), 8 (dialogs, the pick bar), 12 (sheet top), 999 (pills, switches).
+
+**Fonts to bundle** (all SIL Open Font Licence 1.1; vendored under `mobile/app/assets/fonts/` with their licence
+texts in `LICENSES/`; none loaded from the network, so the web's Google Fonts links go (`WEB-017`, REQ-13).
+Files are the Fontsource woff2 builds, npm package versions checked with `npm view` on 9 December 2026).
+
+| Face | Package and version | Files (bytes) |
+|---|---|---|
+| Newsreader, optical size and weight axes, normal | `@fontsource-variable/newsreader` 5.3.1 | `latin-opsz-normal` 132,000; `latin-ext-opsz-normal` 86,608 |
+| IBM Plex Sans 400, 500, 600, normal | `@fontsource/ibm-plex-sans` 5.3.1 | latin 22,588, 24,184, 24,252; latin-ext 15,980, 16,456, 16,448 |
+| IBM Plex Mono 400, 500, normal | `@fontsource/ibm-plex-mono` 5.3.2 | latin 14,648, 14,904; latin-ext 13,356, 13,400 |
+
+Total 394,824 bytes (budget 420,000). Declared with `@font-face`, `font-display: swap`, the packages'
+`unicode-range` lines, so Latin-extended files load only when a name needs them (Welsh names such as those with
+w or y with a circumflex, which are outside Latin). No italics. The interface text itself stays inside the Latin
+file (section 0, characters).
+
+Tests:
+- [core unit] every pair in `tokens.json` meets its minimum in all four themes (CU-A11Y-01)
+- [app unit] `tokens.json` has every variable in all four themes, the generated CSS matches it, and no component CSS contains a hex colour
+- [app unit] fonts: the twelve font files (six Latin, six Latin-extended) and the licence texts are present, total size under 420,000 bytes, no CSS refers to a network font address
+- [component] PlacePin drawn at 20, 24 and 16 px has the rim, glyph and ring; the 48 px target is present
+- [core unit] icon data: 18 glyphs used by the manifest exist in `core/src/icons.ts` and an unknown name falls back to the star (`WEB-062`)
+
+## B. Accessibility (REQ-03, `WEB-015`)
+
+| Area | Rule |
+|---|---|
+| Contrast | Section A: 4.5:1 for text, 3:1 for control edges, focus rings and meaningful graphics, in all four themes. "Stronger contrast" setting for bright sun. Nothing is told by colour alone: layer by glyph, access by ring or dash and by words in lists, visited by a tick, wanted by a star, errors by text and an icon. |
+| Targets | At least 48 x 48 px for every control, including pins (a transparent 48 px target around a 20 px pin), switches (38 x 22 drawn, 48 px target), the slider thumb, close buttons and chips (drawn 36 px, target 48 px). Targets do not overlap except pins, which use the chooser. Rows are at least 56 px. |
+| Names for screen readers | Every control has a visible text or an `aria-label` from the text file (`a11y` keys are the `*.label`, `*.sr` and `*_sr` keys). Icons have `aria-hidden`. Pins that are DOM markers are `role=button` named `map.pin_label` plus distance; pins drawn on canvas cannot be focused, and the **list is their equivalent**: the map is labelled `map.label_count_*` and the List button follows the top bar in the focus order. Clusters are `map.cluster_label_*`. My position is `map.you`. |
+| Roles | Sheets: `role=dialog`, `aria-modal=true`, `aria-labelledby` the heading. Toggles: `aria-pressed`. Layer switches: `role=switch`, `aria-checked`. Access boxes: native checkboxes. Radios: native radio groups with a `fieldset` and `legend`. Combobox as `WEB-015`. Progress: `role=progressbar` with values. Live regions: counts (`polite`, settled), snackbars (`status`), nearby card (`polite`), errors (`alert`). |
+| Focus order in sheets | On open, focus goes to the sheet's heading (`tabindex=-1`); the map behind is `inert` and hidden from readers while a modal sheet or screen is open. Order inside: heading, close button, then content top to bottom, then the footer actions. Tab and TalkBack swipes stay inside; Back closes. On close, focus returns to the control that opened it (the List button, the Filters button, the Menu button), or to the map for a pin or link. After a destructive confirm, focus goes to the item above. Dialogs: focus on the title, then the safe button first. |
+| Focus ring | 3 px `--sand`, 2 px offset, on `:focus-visible` (the web used 2 px). |
+| Reduced motion | When the phone's "remove animations" or `prefers-reduced-motion` is on: sheets appear without sliding, map moves use `animate:false`, cluster zoom jumps, no shimmer, no switch slide, the Locate spinner becomes a static ring with the words "Finding your position". Nothing relies on motion to say something. |
+| Large text | Everything is in `rem`. Layouts reflow, never clip, at 200 % (phone setting plus the in-app Text size): fixed heights are `min-height`, chips wrap, rows grow, sheets scroll, the bottom row of map buttons shows icons with labels hidden at 150 % and above (names stay for readers), and the top bar stays one line. Tested at font scale 2.0. |
+| One-handed, outdoors, bright light | Everything used while walking is in the lower half of the screen (section 1); no control needs two fingers (the +/- buttons, handle buttons, photo arrows and slider steppers replace pinch, drag and swipe); the map controls have solid panel backgrounds and 1 px edges; the map is light in dark mode; "Stronger contrast" is one tap in Settings; text on the map is at least 12 px; Which way? uses large type (distance at 40 px) and a high-contrast arrow; snackbars with actions last 12 s so a glance away does not lose Undo. |
+| Haptic and sound | A buzz or sound is never the only signal: the nearby card, the arrival line in Which way? and the notification itself carry the words. |
+| Time | No action disappears in under 5 seconds; Undo lasts 12 seconds. |
+| Forms | Visible labels; the error text is tied to its field (`aria-describedby`, `aria-invalid`) and focus moves to the first one on submit; required parts say so in words. |
+| Language and direction | `lang="en-GB"`, left to right. |
+| Gestures | Each gesture has a button equivalent (sheet drag, photo swipe, pinch, long-press is not used). |
+
+Tests:
+- [component] every interactive element in each sheet has an accessible name and a target of at least 48 px (checked from computed style)
+- [component] BottomSheet moves focus to its heading, traps focus, makes the map inert, and returns focus on close
+- [component] MapView and PlaceRow expose the names and roles above; the map has the count label
+- [browser e2e] Under `prefers-reduced-motion: reduce` no transition or animation runs on opening a sheet
+- [browser e2e] At root font size 200 % on a 360 by 740 viewport there is no horizontal scroll on the map, list, card, Log a visit and Settings, and each screen's primary button is reachable
+- [browser e2e] Keyboard only: Tab reaches every control in the Filters sheet in reading order; Escape closes
+- [emulator] At system font scale 2.0 the map, List and card are usable (screenshots checked for clipping)
+
+## C. Component inventory (REQ-15)
+
+Vue single-file components under `mobile/app/components/` (pages under `mobile/app/pages/`). "Events" are the
+component's emitted events with their payloads; components emit and never call stores except the page-level
+ones (marked P). Names are in PascalCase; a test file sits beside each one.
+
+| Component | Shows | Events raised |
+|---|---|---|
+| `MapView` | The map, pins, clusters, my position, start point, selected pin, attribution | `select-place(id)`, `select-cluster(bounds)`, `choose-place(ids[])`, `map-moved({center,zoom,bounds})`, `map-tapped`, `pick-moved({lat,lon})`, `follow-stopped` |
+| `MapControls` | Zoom buttons, Filters, List, Locate, accuracy chip | `zoom-in`, `zoom-out`, `open-filters`, `open-list`, `locate` |
+| `MapTopBar` | Menu button and the Places near field | `open-menu` |
+| `MapPills` | Exploring pill, Offline chip, search chip, empty hint, loading pill | `stop-exploring`, `open-offline-info`, `clear-search` |
+| `PlacePin` | A pin or mini pin drawn from layer, access, visited, wanted, count, size, selected | none (the map handles taps) |
+| `ClusterBadge` | A cluster disc | none |
+| `BottomSheet` | Handle, title, close, slot; snap states | `close`, `snap(state)` |
+| `ConfirmDialog` | Title, body, two or three buttons | `confirm`, `cancel`, `third` |
+| `SnackbarHost` | The queue of snackbars | `action(id)`, `dismiss(id)` |
+| `WelcomeSheet` | S-01 Welcome | `done`, `open-privacy` |
+| `StartScreen` | S-01 start and failure | `retry`, `reinstall` |
+| `MenuSheet` | S-02 rows with summaries | `go(route)`, `close` |
+| `FilterSheet` | S-05 | `close`, `reset` |
+| `FilterToggles` | Highlights, hide visited, want to visit only | `change({key,value})` |
+| `AccessChecks` | Four access tick boxes | `change({access,shown})` |
+| `LayerGroups` | Accordion of groups of `LayerRow` plus All on/off and find | `toggle-layer(key,on)`, `all(on)`, `fold(group,open)` |
+| `LayerRow` | Mini pin, name, description, count, switch | `toggle(key,on)` |
+| `FromBar` | The field, `SuggestionList`, `DistanceCard` | `pick-start(point)` (a named point, or "mine"), `lookup(text)`, `clear`, `step(i)` |
+| `SuggestionList` | Rows for my location, lookup results, local places | `choose(row)`, `lookup` |
+| `DistanceCard` | Label, slider, steppers, clear | `step(i)`, `commit(i)`, `clear` |
+| `ListSheet` | S-07 header, progress, search, scope, count line, list | `open-place(id)`, `near-me`, `share-gpx`, `search(text)`, `scope(value)`, `toggle-layer(key,on)`, `close` |
+| `PlaceRow` | A row in any list | `open(id)` |
+| `LayerHeading` | Sticky heading with its switch | `toggle(key,on)` |
+| `NearChips` | The chip strip of layers in near mode | `toggle(key,on)` |
+| `EmptyState` | An empty or error message with an optional button | `action` |
+| `PlaceChooser` | "Which place?" rows | `open-place(id)`, `close` |
+| `PlaceCard` | S-08 | `close`, `show-on-map(id)`, `open-log(id)`, `open-way(id)`, `open-photos(i)`, `visit(id,date)` (date empty to remove), `want(id,on)` |
+| `PhotoCarousel` | The photo block, counter, arrows, placeholder | `open-viewer(i)`, `index(i)` |
+| `CreditLine` | Photo credit with links | none |
+| `FactsTable` | Facts in order | `copy-coordinates` |
+| `CommunityStatus` | Recent visits lines | none |
+| `ActionGrid` | The seven action buttons | forwards the card's events |
+| `VisitButton` | Mark as visited, done state, change date | `mark`, `unmark`, `change-date(date)` |
+| `PhotoViewer` | S-09 | `close`, `index(i)` |
+| `WhichWayLayer` (P) | S-10 | `back`, `log`, `visit`, `show-on-map` |
+| `BearingArrow` | The arrow or north-up rose | none |
+| `YourPlacesPage` (P) | S-11 | `open-place(id)`, `show-on-map`, `share-gpx` |
+| `LogVisitSheet` (P) | S-12 (a full-height layer) | `sent`, `saved`, `closed` |
+| `OutcomePicker`, `ConditionPicker`, `NeedsPicker`, `GonePicker`, `AccessPicker`, `PositionPicker`, `DetailsPicker`, `NoteField`, `VisitDateRow`, `PositionCheck` | The parts of the form | `change(value)` each |
+| `PickPositionBar` | S-12 pick mode bar | `use`, `use-mine`, `cancel` |
+| `MyReportsPage` (P) | S-13 | `open-report(id)`, `send-now(id)`, `refresh`, `sign-in` |
+| `ReportRow` | One report with status | `open(id)` |
+| `ReportDetailPage` (P) | Report detail | `withdraw(id)`, `delete(id)`, `open-place(id)` |
+| `SignInPage` (P) | S-14 | `done` |
+| `SignInForm` | The states of the sign-in flow | `submit(email)`, `again`, `change`, `done` |
+| `AccountPage` (P), `DeviceRow`, `DeleteAccountFlow` | S-15 | `sign-out`, `sign-out-device(id)`, `download`, `delete(code)` |
+| `AlertsPage` (P) | S-16 | `start`, `stop`, `resume`, `mode(value)`, `setting(key,value)`, `reset` |
+| `AlertStatusCard`, `ModeRadios`, `AlertLayerPicker`, `QuietHours`, `DisclosureScreen`, `NotifyExplainer`, `KilledHelp` | Parts of S-16 | `change`, `continue`, `cancel` |
+| `NearbyCard` | S-17 | `open(id)`, `visited(id)`, `not-now(id)`, `dismiss` |
+| `DataPage` (P) | S-19 | `check`, `update`, `mode(value)` |
+| `GonePlaceRow` | A saved place that left the map, with Keep, Find it, Relink and the confirm question | `keep(id)`, `find(id)`, `relink(id)`, `confirm(id,yes)` |
+| `InstallError` | The words for an install error code | `retry` |
+| `SettingsPage` (P), `SettingRow`, `SegmentedControl`, `SwitchRow` | S-20 | `change({key,value})` |
+| `AboutPage`, `CreditsPage`, `LicencesPage`, `PrivacyPage` (P) | S-21 | `open(route)` |
+| `SuggestSourcePage` (P) | S-22 | `sent`, `closed` |
+| `DeveloperPage` (P) | S-23 | `test`, `reset-places`, `copy-log` |
+| `LocateExplainer` | The permission explainer and denied dialog | `allow`, `later`, `open-settings` |
+| `OfflineInfoDialog` | `map.offline_title` dialog | `close` |
+| `Icon` | A layer glyph or a UI icon by name | none |
+| `Spinner` | Busy ring (static with reduced motion) | none |
+
+**Test ids that have no text key** (the rule is in section 0; these are the exceptions, constants in `testids.ts`):
+
+| Test id | Element |
+|---|---|
+| `map-view`, `map-canvas` | the map and its drawing surface |
+| `map-pin-<place id>`, `map-cluster` | a DOM pin, a cluster disc |
+| `map-locate` | the Locate button (its name changes with state, so its id does not) |
+| `near-slider` | the distance slider |
+| `place-row-<place id>` | a list row |
+| `layer-switch-<layer key>` | a layer switch |
+| `sheet-handle`, `sheet-close` | a sheet's handle and close button |
+| `card-photo`, `card-photo-count` | the card's photo and its counter |
+| `bearing-arrow` | the Which way? arrow |
+| `snackbar`, `dialog` | the current snackbar and dialog |
+| `page-<route>`, `layer-<value>` | route pages and layer roots (section 1.4) |
+
+Rows marked (P) are containers (pages and layers) and own the store calls: they read stores, give the component its props and turn its events into store
+calls. Components under test therefore need no stores.
+
+## D. Where the words live, and how tests refer to them (REQ-15)
+
+| Item | Rule |
+|---|---|
+| File | `core/text/en-GB.json`: one flat object, `"area.name": "text"`; keys in this document are the keys in the file (a table header's prefix plus the first column). |
+| Access | `core/src/text.ts` exports `t(key, params?)`, `tn(key, n, params?)` (picks `_one` or `_other`), `tParts(key, params)` (for bold values) and the type `TextKey`. A key that does not exist is a type error. |
+| Params | `{name}` placeholders; a missing param throws in tests and prints nothing in production; `{Count}` is a capitalised count word. Numbers are formatted by the caller with `fmtNumber`. |
+| Other readers | Go (embedded, for `page.*` and `mail.*`), the Android resources generator (for `notify.*`), the privacy notice (`core/text/privacy.en-GB.md`), and the tests. |
+| Not in the file | Layer names, descriptions, attributions, place text and photo credits (data); server error messages (mapped to keys by `errorText`). |
+| Tests refer by key | `getByRole('button', { name: t('card.visit.mark') })`. A test may not contain a literal string that exists in the file. |
+| Text lint | A test over the whole file checks: no key unused by any component; no component uses a missing key; `_one` and `_other` come in pairs; placeholders in `_one` and `_other` match; no "!" and no emoji; only characters of the Latin file; sentence case (no word after the first capitalised except names and "OK"); the British-English word list (no "color", "center", "gray", "neighbor", "favorite", "organize"); the jargon list (no "geofence", "POI", "token", "sync", "backend", "API" and no "database" except in the legal phrase "database right", outside the Developer corner); and no string longer than 240 characters except the privacy notice and the disclosure. |
+
+Tests:
+- [app unit] text lint as above
+- [app unit] `t` and `tn` fill params, pick plurals, throw on a missing param and `tParts` marks the bold value
+- [core unit] fmtDate, fmtDistance, fmtBearing, fmtNumber and countWord against golden files (shared with Kotlin where marked in S-18)
+- [app unit] every key used in a component exists and every key is used somewhere
+
+## E. Web parity map: which control meets which row (REQ-04)
+
+Rows marked MATCH or ADAPT in `web-parity.md` that concern the interface, with where this document meets them.
+
+| WEB row | Where | | WEB row | Where |
+|---|---|---|---|---|
+| 010 groups and labels | S-05 `LayerGroups`, `filters.group.*` | | 060 pin look | S-03 table |
+| 011 layer chip, count | S-05 `LayerRow`, `filters.layer_count*` | | 061 variants, badges | S-03 table |
+| 012 group summary | S-05 group row | | 062 glyphs | Section A tests, `core/src/icons.ts` |
+| 013 All on / All off | S-05 | | 063 clusters | S-03 table |
+| 014 find a layer | S-05 | | 064 tiles | S-03 attribution, S-20 online detail |
+| 015 defaults, remembered | S-05 `layersSeen` | | 070 photo block | S-08 |
+| 016 layer off and Undo | S-07 headings, S-05 | | 071 credit line | S-08 |
+| 017 data credit | S-08 `data`, S-21 credits | | 072 eyebrow, name | S-08 |
+| 020 badge | S-05 badge rule | | 073 about and note | S-08 |
+| 021 highlights only | S-05 | | 074 facts order | S-08 |
+| 022 hide visited | S-05 | | 075 last seen | S-08 |
+| 023 want to visit only | S-05 | | 076 directions, more info | S-08 |
+| 024 access filter | S-05 (four values) | | 077 source row | S-08 |
+| 025 predicate | core test in S-05 | | 078 actions | S-08 (order kept, three added) |
+| 030 box and debounce | S-07 | | 079 corrections | S-08 note; replaced by S-12 |
+| 031 fields | S-07 | | 080 dialog behaviour | Section 1.2 back table, S-08 |
+| 032 bring into view | S-07 | | 090 move pin | S-12 pick mode |
+| 033 clearing | S-07 | | 091 mark as gone | S-12 "It has gone" |
+| 040 search bar | S-06 | | 092 notes | S-12 note |
+| 041 geocoding | S-06 | | 093 share changes | Not in this version (server export) |
+| 043 suggestions | S-06 | | 094 apply-corrections | server.md and api.md |
+| 044 starting point | S-06 | | 100 GPX | S-07 `list.gpx` |
+| 045 slider, steps | S-06 | | 110 `#id` links | S-03 deep links |
+| 046 remembered | S-06 | | 120 phone layout | Section 1, S-03, S-07 |
+| 047 clearing | S-06 | | web-parity section 14, wording | Section 0 voice rule; D tests |
+| 048 own location | S-04, S-06 | | section 15, accessibility | Section B |
+| 050 list modes | S-07 | | section 16, visual language | Section A |
+| 051 row | S-07 | | section 18, phone additions | S-04, S-10, S-16, S-12, S-14 |
+| 052, 053 grouping, near | S-07 | | section 19, bugs | cited where fixed (BUG-001 S-03, 005 S-07, 009 S-08, 011 S-05, 013 S-03, 014 S-06, 017 S-07, 018 S-05, 019 S-08, 024 S-05, 027 S-07, 028 S-07) |
+| 054 cap | S-07 (virtualised, no cap) | | | |
+| 055 empty states | S-07 exact words | | | |
+| 056 progress | S-07 | | | |
+| 058 footer credits | S-21 | | | |
+
+## Appendix: words for server pages and mails
+
+The Go server renders these from the same file (`page.*` and `mail.*`). The pages and their behaviour are api.md
+section 16 and server.md's; the words below are the ones api.md already quotes, kept here so tests refer to them by
+key. They follow the same voice rules. The owner-only review pages are written for one reader and their words are
+server.md's.
+
+| key | text |
+|---|---|
+| `mail.signin.subject` | Your Interesting Rocks sign-in link |
+| `mail.signin.body` | Open this link and tap the button on the page to sign in to Interesting Rocks:\n{link}\n\nThe link works for 15 minutes and only once. If you did not ask for it, ignore this email and nothing will happen. |
+| `mail.delete.subject` | Your Interesting Rocks account |
+| `mail.delete.body` | To delete your Interesting Rocks account, use this code in the app: {code}\nOr open this link and tap the button on the page: {link}\n\nBoth work for 30 minutes. If you did not ask for this, ignore this email and nothing will happen. |
+| `page.home.body` | This is the server behind the Interesting Rocks app. |
+| `page.home.privacy` | Privacy notice |
+| `page.home.delete` | Delete my account |
+| `page.signin.title` | Sign in to Interesting Rocks |
+| `page.signin.body` | Tap the button to sign in on the phone that asked for this link. |
+| `page.signin.button` | Sign in on my phone |
+| `page.signin.incomplete` | This link is incomplete. Ask for a new one in the app. |
+| `page.signin.done` | You are signed in. Go back to the app. |
+| `page.signin.failed` | This link has expired or has already been used. Ask for a new one in the app. |
+| `page.delete.title` | Delete your Interesting Rocks account |
+| `page.delete.body` | This deletes your account and the reports you sent from our server, straight away. The counts from your reports come off the places. Anything already used to correct the map for everyone stays, with nothing linking it to you. |
+| `page.delete.email` | Email address |
+| `page.delete.send` | Send me a link |
+| `page.delete.neutral` | If that address has an account we have emailed it a link. It works for 30 minutes. |
+| `page.delete.confirm_title` | Delete your account? |
+| `page.delete.confirm_button` | Delete my account and data |
+| `page.delete.done` | Your account and data have been deleted. |
+| `page.delete.failed` | This link has expired or has already been used. Start again from the deletion page. |
+| `page.privacy.title` | Privacy notice |
+
+Tests:
+- [server] approve, delete and privacy pages and both mails use exactly these words (read from the shared file)
+- [server] the sign-in page changes nothing on a GET and only its button approves (REQ-07)
+
+## Section list of screens, for reviewers
+
+S-01 start-up and first start; S-02 menu; S-03 map; S-04 location; S-05 layers and filters; S-06 places near;
+S-07 list; S-08 place card; S-09 photo viewer; S-10 which way; S-11 your places; S-12 log a visit; S-13 my
+reports; S-14 sign in; S-15 account and delete; S-16 nearby alerts; S-17 nearby card; S-18 notifications; S-19
+data updates; S-20 settings; S-21 about, credits, licences, privacy; S-22 suggest a data source; S-23 developer
+corner; S-24 dialogs, snackbars, errors, links.
+
+## Tests
+
+Every test named in this document, by level (section in brackets). Names are the names the test files use for their cases. "Core unit" runs in `core/`; "app unit" and "component" run in `mobile/` under Vitest; "server" is Go; "JVM" and "Robolectric" are the native plugin; "data build" is Node's runner; "browser e2e" is Playwright against the real server and the fixture database with the network switched off where stated; "emulator" is the `places-e2e` virtual device.
+
+### core unit (32)
+
+- clusterDiameter and fmtCount give 30, 36, 42, 48 at 9, 99, 999, 1000 and "33k" at 33,135 [S-03]
+- pinVariant returns the right class for each access, visited, wanted and count combination [S-03]
+- isShown over the full table of layer, access, tier, visited, wishlist and near combinations (`WEB-025`) [S-05]
+- filterBadge counts highlights, hide visited, wanted and unticked access values [S-05]
+- layer find: "erratic" matches Interesting rocks through its description; group label matches [S-05]
+- a layer missing from layersSeen takes defaultOn; others keep the saved choice [S-05]
+- layer chip count uses done/total only when done is above zero [S-05]
+- NEAR_STEPS has 14 steps and a saved index out of range falls back to 5 [S-06]
+- fmtStep reads "1 mile", "10 miles", "1 kilometre", "10 kilometres" [S-06]
+- haversine distance from a start point equals the web's value to the metre for ten fixture places [S-06]
+- listMode picks wishlist, search, near, view in that order and the right count key [S-07]
+- ordering: nearest to centre in view, alphabetical in search, by distance in near; no layer is starved [S-07]
+- search matches every word in any order, folds accents, and covers the six fields only [S-07]
+- progress counts shown places not gone, and visited among them [S-07]
+- GPX golden file for in view, search, near and wishlist, XML-escaped, no control characters, moved pins at their new position [S-07]
+- lastSeen: every branch of `WEB-075` including partial dates and the 2015 and 2016 edge in 2026 [S-08]
+- sourceRefs builds the nine recognised sources, collapses repeats, hides leaking strings and rebuilds compact-layer links [S-08]
+- licenceUrl maps CC BY, CC BY-SA with a port, CC0 and public domain, and leaves others unlinked [S-08]
+- countWord gives "One" to "Ten" and digits above; communityLines builds each sentence from the api.md status record, including no find, find only, find then misses, misses only and may-be-gone [S-08]
+- compact records rebuild their link, kind and source as the web does [S-08]
+- bearing, distance and fmtBearing for ten fixed pairs of points [S-10]
+- isArrived for exact and approximate places and for poor accuracy [S-10]
+- reportDraftValid: outcome required; details need text of 1 to 200 characters; at most five details; note 1 to 500; gone only with not_found and band at; parts outside the outcome's matrix dropped [S-12]
+- derivePresence bands for the cases in `core/fixtures/reports/presence-cases.json` and the sentence chosen for each band [S-12]
+- reportSummary builds the one-line summary for each part combination [S-12]
+- report golden fixtures `core/fixtures/reports/*.json` give the same JSON in TypeScript as the Go and Kotlin tests read [S-12]
+- position proposals: under 5 m and over 50 km refused; 500 m and 5 km warn [S-12]
+- reportStatus gives each status for every combination of local state, sign-in, server set and review states [S-13]
+- alertsSetupState gives each of the thirteen states for the input combinations of alerts.md section 8.2 (owned by alerts.md); the words table here has one entry per state [S-16]
+- every pair in `tokens.json` meets its minimum in all four themes (CU-A11Y-01) [A]
+- icon data: 18 glyphs used by the manifest exist in `core/src/icons.ts` and an unknown name falls back to the star (`WEB-062`) [A]
+- fmtDate, fmtDistance, fmtBearing, fmtNumber and countWord against golden files (shared with Kotlin where marked in S-18) [D]
+
+### app unit (31)
+
+- backAction table returns the right action for each of the seven rows [1]
+- ROUTE and LAYER constants match this section and every screen is in exactly one [1]
+- map view is saved on move end and restored; first start fits Great Britain [S-03]
+- locate state machine moves between the six states on grant, deny, fix, drag and stop [S-04]
+- a second refusal chooses the "Location is off" dialog, not the explainer [S-04]
+- geocoder adapter calls the three postcodes.io paths in order and caches the last 20 results [S-06]
+- no network call is made while typing; one call is made on Enter [S-06]
+- marking visited and wanted writes the user database at once with a name, layer and position snapshot and survives a places update that drops the id [S-11]
+- outbox: one id per report, a retry sends the same id, a second tap does nothing, 401 keeps the draft [S-12]
+- saved draft reopens with every field and is discarded on Throw it away [S-12]
+- withdraw posts once, marks withdrawn locally, and a repeat does nothing; delete removes only unsent reports and Undo restores for 12 s [S-13]
+- sign-in store: every transition above, the per-wait number, and a stale wait cannot overwrite a new one [S-14]
+- poll loop: 3 s interval, ignores a failed poll, stops at 15 minutes, re-reads on resume [S-14]
+- errors map: `bad_email` to `err.bad_email`, `rate_limited` with `retryAfterS` to `err.rate_*`, `mail_failed` to `err.mail`, `link_invalid` to `err.link_bad`, no network to `err.offline` [S-14]
+- deleting clears the local lists only when ticked, always signs out, and keeps the places database [S-15]
+- start flow asks in order: disclosure, notifications, location, start, and stops cleanly at each refusal with the right line [S-16]
+- settings are written to the plugin on change and read back on open [S-16]
+- Mark visited from the card writes the visit and the suppression; Not now snoozes; a second alert replaces the card [S-17]
+- generated Android strings equal the `notify.*` keys and alerts.md 6.3 (fails when out of date) [S-18]
+- the update snackbar and dialog follow the choice and the connection: auto on unmetered, offer on metered, never automatic on "ask" [S-19]
+- places update keeps visited, list and drafts; dropped ids appear under "No longer on the map" [S-19]
+- each setting is saved, restored, and has a default; unknown saved keys are ignored [S-20]
+- licences file contains only allowed licences; every bundled package appears in it [S-21]
+- the draft is saved on leaving and restored [S-22]
+- an empty server address turns off every server feature and a typed address is not overwritten by the build default [S-23]
+- errorText maps every code in api.md's list and never returns a raw message [S-24]
+- `tokens.json` has every variable in all four themes, the generated CSS matches it, and no component CSS contains a hex colour [A]
+- fonts: the twelve font files (six Latin, six Latin-extended) and the licence texts are present, total size under 420,000 bytes, no CSS refers to a network font address [A]
+- text lint as above [D]
+- `t` and `tn` fill params, pick plurals, throw on a missing param and `tParts` marks the bold value [D]
+- every key used in a component exists and every key is used somewhere [D]
+
+### component (54)
+
+- BottomSheet closes on handle swipe, scrim tap and close button with the same event [1]
+- StartScreen shows preparing text with the percentage and a progressbar role [S-01]
+- WelcomeSheet shows once, stores `welcomeSeen`, and the link opens the privacy page [S-01]
+- MenuSheet shows the right subtitle for each alerts state and the waiting-report count [S-02]
+- MenuSheet row for a signed-out person reads "Sign in" and for a signed-in one shows the address [S-02]
+- PlacePin renders limited ring, gone dashes, both badges, and a 48 px target [S-03]
+- MapControls shows the Filters badge, the List count and the right aria-labels [S-03]
+- PlaceChooser lists nearest first, up to 8 [S-03]
+- LocateButton shows the right accessible name and chip for each state [S-04]
+- FilterSheet shows the badge number, disables All on / All off correctly, forces matching groups open, keeps the saved open state [S-05]
+- FilterSheet access tick boxes include "Access not recorded" and the unticked count feeds the badge [S-05]
+- FromBar shows My location first, local rows from 3 characters, a lookup row with its note, and disables lookup offline [S-06]
+- DistanceCard shows the label for one mile, many miles and kilometres, and the slider's valuetext [S-06]
+- ListSheet shows each of the five empty messages for its mode [S-07]
+- ListSheet shows the hidden-by-filters line with the right plural and the Search everything link [S-07]
+- PlaceRow accessible name includes the layer, the access text and the visited date [S-07]
+- PlaceCard shows facts in order, hides empty rows, shows the offline placeholder with the credit, and the filter-hidden line [S-08]
+- VisitButton marks today, shows the date, removes with Undo, and changes the date through the picker [S-08]
+- CommunityStatus shows each sentence, the checked line and the offline line, and nothing when no server is set [S-08]
+- PhotoViewer shows the credit with its links, wraps between photos, and clamps zoom to 1 to 4 [S-09]
+- BearingArrow rotates by bearing minus heading and falls back to north-up [S-10]
+- YourPlaces shows both tabs with counts, the right empty message and the kept-where line for signed out, signed in and waiting [S-11]
+- LogVisitSheet shows exactly the rows of the matrix for each outcome and clears the rest with `log.cleared` [S-12]
+- LogVisitSheet shows the right button word and hint for signed in, signed out, offline and no server [S-12]
+- LogVisitSheet shows the art glosses on goldsworthy and land art and the default glosses elsewhere [S-12]
+- LogVisitSheet disables It has gone away from the place and shows gone.locked [S-12]
+- LogVisitSheet shows the public warning only when a note, position or detail is present [S-12]
+- PickPositionBar shows the live distance and the warnings at 500 m and 5 km [S-12]
+- ReportRow and MyReports show both groups, the banner when signed out, the explanation line and Send now only when online [S-13]
+- ReportDetail shows each part's review state and the right button for each status [S-13]
+- SignInForm shows each state's words, disables the field while sending and shows the 30-second countdown on `again` [S-14]
+- SignInForm never contains the words "account found" or "no account" [S-14]
+- AccountPage lists this phone first, other devices with a sign-out button, an unnamed device as `device_unnamed`, and the signed-out prompt when signed out [S-15]
+- DeleteAccountFlow goes explanation, code, final dialog; shows the offline, wrong-code and rate messages [S-15]
+- AlertsPage shows the right card text and button for every state and every paused reason [S-16]
+- AlertsPage shows each warning, the units-aware hints and `silenced` under the style radios [S-16]
+- AlertLayerPicker starts with the dense layers off and the 13 defaults on [S-16]
+- DisclosureScreen contains the data, "closed or the screen is off", Continue and Not now; the while-open variant leaves out the background words [S-16]
+- NearbyCard shows one place with and without a photo (the credit always with the photo), several places with up to five lines, and each button's event [S-17]
+- the card never shows a picture without its credit [S-17]
+- DataPage shows the text for each state of the updater, the progress bar, the size, and the two choices [S-19]
+- InstallError maps every InstallErrorCode to one of the `failed_*` strings [S-19]
+- GonePlaceRow shows Keep, Find it and Relink, and the confirm question for an uncertain link [S-19]
+- SettingsPage shows the segmented controls, switches and rows with the right summaries [S-20]
+- CreditsPage lists every layer with its attribution whether on or off, plus the photo, map and search credits [S-21]
+- About shows the version row and opens the developer corner after seven taps [S-21]
+- SuggestForm requires name and what it covers, counts the 500-character box, defaults contact off and explains a missing sign-in, connection or server [S-22]
+- DeveloperPage validates addresses for release and debug builds [S-23]
+- Snackbar queues, uses 12 s with an action, and announces politely [S-24]
+- ConfirmDialog puts focus on the title, cancels on Back and returns focus [S-24]
+- PlacePin drawn at 20, 24 and 16 px has the rim, glyph and ring; the 48 px target is present [A]
+- every interactive element in each sheet has an accessible name and a target of at least 48 px (checked from computed style) [B]
+- BottomSheet moves focus to its heading, traps focus, makes the map inert, and returns focus on close [B]
+- MapView and PlaceRow expose the names and roles above; the map has the count label [B]
+
+### browser e2e (38)
+
+- Back closes card, then list, then leaves the map in background (the minimise call is seen) [1]
+- "Suggest a data source" is found only under Settings, About and nowhere on the map or the Menu [1]
+- First start with the network off shows the map, pins and the Welcome sheet and asks for no permission [S-01]
+- Pins and clusters are drawn from the fixture database with the network off [S-03]
+- Tap on a cluster zooms; tap on a pin opens its card; overlapping pins open the chooser [S-03]
+- Attribution is visible and opens Credits [S-03]
+- Opening `#<id>` of a place on a layer that is off shows its card and does not change saved layers [S-03]
+- With an injected position and the network off, Locate shows the dot, centres, follows, and stops on drag [S-04]
+- Permission denied shows the dialog and no console error (`BUG-008`) [S-04]
+- Each filter changes the pins and the list; reload keeps layers, highlights, hide visited and access, but not want to visit only [S-05]
+- Layer off from the list shows Undo for 12 s and Undo restores it [S-05]
+- Places near "PR3 2NX" shows "Within 10 miles of PR3 2NX"; reload restores it; My location is not restored [S-06]
+- With the network off, My location with an injected position gives a nearest-first list [S-06]
+- Search "angel north" finds the Angel of the North; clearing keeps the map where it is [S-07]
+- Layer heading switch turns a layer off and Undo brings it back [S-07]
+- Share GPX file with the network off produces a file whose rows equal the list [S-07]
+- Card opens from a pin, a list row and a link; Back closes it; photo credit matches `Photo: .+(CC|Public domain)` [S-08]
+- Mark as visited and Want to visit work signed out with the network off and survive a reload [S-08]
+- Pinch is not needed: the buttons zoom and move between photos [S-09]
+- With the network off and an injected position, Which way? shows 420 yd north-east for the fixture place, then "You are here." after the position moves onto it [S-10]
+- Visited and wishlist survive a reload; "Show on the map" turns on want to visit only and it is not saved [S-11]
+- Log a visit offline, signed in: saved, then sent once when the network returns, no duplicate after a dropped answer [S-12]
+- Log a visit signed out: saved, sign-in dialog, report sent after signing in [S-12]
+- Sent report moves from Waiting to Sent; withdraw shows the dialog, then "Withdrawn" [S-13]
+- Whole flow with captured mail: ask, link opened on a second page, the first page signs in; second ask with another address withdraws the first; expired link shows `signin.expired` [S-14]
+- Offline shows `signin.err.offline` and keeps the typed address [S-14]
+- Download my data offers a file with the account's reports; Delete my account with the code from captured mail signs out [S-15]
+- With the fake plugin: Start exploring runs the permission path, shows Exploring, Stop turns it off; a paused plugin shows the right line and Carry on exploring [S-16]
+- With the fake plugin and injected positions, walking toward a place shows the card once and not again for that place [S-17]
+- Update with a newer fixture manifest: snackbar, new count; corrupt download shows `data.failed_hash` and the old places still work; offline check shows `data.offline`; a too-new manifest shows `data.incompatible` [S-19]
+- Switching to kilometres changes the list tags and the slider labels; Online map detail off removes the tile layer [S-20]
+- Credits opens from the attribution strip; the privacy notice mentions postcodes.io, OpenStreetMap and Wikimedia Commons [S-21]
+- Reach the form through Settings, About only; send it signed in against the test server [S-22]
+- Developer corner appears after seven taps and the test button reaches the test server [S-23]
+- No visible text contains "Failed to fetch", "undefined" or "[object" in any offline flow [S-24]
+- Under `prefers-reduced-motion: reduce` no transition or animation runs on opening a sheet [B]
+- At root font size 200 % on a 360 by 740 viewport there is no horizontal scroll on the map, list, card, Log a visit and Settings, and each screen's primary button is reachable [B]
+- Keyboard only: Tab reaches every control in the Filters sheet in reading order; Escape closes [B]
+
+### emulator (11)
+
+- Fresh install starts, shows the Welcome sheet and the pins (REQ-02) [S-01]
+- Map shows pins on the full database after first start [S-03]
+- Locate with a mock position shows the dot and distances [S-04]
+- Places near My location with a mock position lists the nearest place first [S-06]
+- Opening a place from a link shows its card [S-08]
+- Which way? with mock positions shows a falling distance [S-10]
+- Log a visit with a mock position at the place records presence band `at` [S-12]
+- Start exploring on a fresh install shows the disclosure, then the notification, then the location prompt, and the ongoing notification appears with a Stop button [S-16]
+- Injected positions raise a notification whose title and text are read back; Mark visited records the visit and shows "Marked visited" [S-18]
+- Update from the bundled snapshot to a served newer one [S-19]
+- At system font scale 2.0 the map, List and card are usable (screenshots checked for clipping) [B]
+
+### JVM (3)
+
+- settings mapping: nearness to radii, style to channel, quiet hours to a suppression window (alerts.md owns) [S-16]
+- `phrase.*` rounding and "right here" under 15 m match `core/fixtures/format/distance.json`; all eight compass words [S-18]
+- notification text builder: single, approximate, wanted, several (five lines, "+N more"), status with each text, paused with each reason, problems [S-18]
+
+### Robolectric (2)
+
+- notification shows the title, text, credit summary and three actions with the right labels; the lock-screen public version [S-18]
+- grouped notification has at most five lines and one action [S-18]
+
+### data build (3)
+
+- counts per layer and filter agree with a brute-force filter of the source files [S-05]
+- list queries return the same rows as a brute-force filter for ten random view boxes [S-07]
+- every layer in the manifest has an attribution, a licence line and a fetch date [S-21]
+
+### server (6)
+
+- report list returns per-part review and withdrawn state for the signed-in person only [S-13]
+- sign-in answers are identical for known and unknown addresses; rate limits give a retry delay the client maps to `err.rate_*` (api.md owns) [S-14]
+- export contains the person's account, devices, reports and lists and nothing from anyone else [S-15]
+- suggestion is stored with the account; a second one within the rate limit is refused politely [S-22]
+- approve, delete and privacy pages and both mails use exactly these words (read from the shared file) [Appendix]
+- the sign-in page changes nothing on a GET and only its button approves (REQ-07) [Appendix]
+
+Total: 180 named tests.
+
+## What this section needs from the others
+
+Each item is a contract owned by the named section. This document was written against api.md, data.md, alerts.md,
+architecture.md, server.md and testing.md as they stand and follows them (outcome codes, needs codes, detail
+fields, presence bands, the status record, the setup states, the notification words, the update states); what is
+listed here is what it still asks for.
+
+**data.md**
+
+1. Queries, fast on 119,573 places: the places in a map box and filter set; counts per layer and for the whole
+   filter set (the Filters footer; layer counts as "done/total"); the progress pair (shown places not gone, and
+   those visited); search by words with accents folded over name, place, artist, author, group and kind, with a
+   scope of "shown" or "everything" and the number hidden by filters; rows by distance from a point within a
+   radius; the full match set for GPX; rows for an explicit list of ids (the alert-places list).
+2. Place fields as `WEB-004` with `access` `unknown` preserved, `id` never null, artist text tidied and `src`
+   cleaned at build; the manifest's layer fields readable at run time (name, description, colour, glyph, family,
+   `defaultOn`, kinds, attribution, licence, fetched).
+3. Update events and states for S-19 (the `Idle` to `Failed` machine, progress with phase, bytes, size and the
+   `InstallErrorCode`), the first-run install progress, `data.autoDownload` of `unmetered` or `ask`, and the
+   reconcile summary and orphan operations (Keep, Find it, Relink, confirm).
+4. A settings namespace `ui.*` for this document's settings (units, theme, contrast, text size, online map detail,
+   welcome seen, saved map view, layers seen, filters, open groups, near step and start point).
+
+**api.md**
+
+1. The list of `reason` codes that can come with a 422 `invalid` (at least `part_not_allowed`, `move_too_small`,
+   `move_too_far`, `presence_inconsistent`, `report_version_unsupported`) so `errorText` can word each.
+2. Nothing else: the report, status, sign-in, devices, export, deletion and suggestion shapes are used as written.
+
+**server.md**
+
+1. The pages and mails use the words of the Appendix from `core/text/en-GB.json`; the privacy page uses
+   `core/text/privacy.en-GB.md`.
+2. The owner configuration that fills the privacy notice (`OWNER_NAME`, `OWNER_CONTACT_EMAIL`, the mail provider's
+   name, the deletion page address, log retention days) shared with the app's build.
+
+**alerts.md**
+
+1. `strings.xml` entries and the Kotlin text templates are generated from the `notify.*` keys of `core/text/en-GB.json`
+   (the words are alerts.md 6.3, unchanged), and the fixtures `core/fixtures/format/distance.json` cover both
+   `fmtDistance` and the `phrase.*` rules.
+2. The one `AlertModel` feeds the notification and the in-app card; `alertShown`, `getDiagnostics`, `clearHistory`
+   and `configure` are used as written; the setup state function is the source of the S-16 states.
+3. Accent colour `#a5442b` (S-16).
+
+**architecture.md**
+
+1. The back-stack of section 1.2 and the `ROUTE.*` and `LAYER.*` constants of section 1.4 in `lib/routes.ts` and
+   `lib/layers.ts`.
+2. The map component meets S-03: light base in both themes, a plain `--map-bg` when the overview is missing, bottom
+   padding equal to the open sheet's height so a lifted pin stays visible, 48 px pin targets, overlap detection for
+   the chooser, a selected pin always drawn, view saved and restored, an attribution strip that is a button,
+   `animate:false` under reduced motion, bitmap pins from `core/src/icons.ts` data and the rules of S-03.
+3. Adapters: geocoder (explicit trigger only, 20-result memory), share, haptics, wake lock (optional), clipboard,
+   `geo:` link opener, browser opener, native date input, and `window.__IR_TEST__` to shorten the sign-in poll, the
+   snackbar times and the data check interval.
+4. `core/src/text.ts`, `core/src/format.ts`, `core/src/icons.ts`, `core/src/a11y/`, `tokens.json` with
+   `scripts/app/gen-tokens.mjs`, the vendored fonts, `scripts/app/gen-native-text.mjs`, `testids.ts` generation and
+   the text lint wired into `make verify`.
+
+**testing.md**
+
+1. A browser baseline viewport of 360 by 740 with insets simulated, a 200 percent root font run, a reduced-motion
+   run and the emulator run at font scale 2.0 with screenshots kept.
+2. The fixture database contains at least one place of each access value, one with no photo, one with four photos,
+   an approximate one, a compact-layer one, a place with a Welsh name and a place whose id is later dropped.
+3. `BE-A11Y-03` reads the `overImages` list of `tokens.json`; no third-party accessibility checker is used (MPL).
+
+## Objections to the brief
+
+1. **"The two dark-mode contrast failures" understates the problem.** Computed ratios (section A) show more failures in the carried-over tokens: amber text on the panel 3.49:1, "gone" grey text 3.02:1 (light) and 4.13:1 (dark), and control borders at 1.36:1 against a 3:1 minimum. All are fixed in the tokens; the brief's two are fixed as it asks. Evidence: `web-parity.md` section 15 and the table in section A.
+2. **Canvas pins cannot be read by a screen reader.** Brief E draws DOM markers up to a few hundred and canvas beyond. A canvas pin has no focus and no name. This design treats the list as the equivalent and labels the map with the count, which meets the requirement, but it would be better if the 50 pins nearest the map centre stayed DOM markers at every zoom. Designed to the brief regardless.
+3. **Notification buttons.** The brief lists three notification buttons (Mark visited, Directions, Not now) where the research proposed two. Designed to the brief (and alerts.md); the single-place notification and card use all three.
+
+No decision of the brief makes a requirement impossible.
+
+## Open issues
+
+Each with the default taken.
+
+| # | Issue | Default taken |
+|---|---|---|
+| 1 | Should the text search and Places near be one field? The web has two; a single field would be easier to find outdoors. | Two, as the web (`WEB-030`, `WEB-040`); the text search lives in the list. |
+| 2 | `unknown` access has no pin treatment, though `BUG-001` suggests one. | None on the map; a label everywhere else (S-03). |
+| 3 | Should a community "found" date feed "Last seen" on the card? | No: "Last seen" keeps the web's evidence (`WEB-075`); the community line is separate. |
+| 4 | Update choice "Never" for places data. | Not offered: data.md has only `unmetered` and `ask`; a person who never wants downloads picks "Ask me first" and ignores the offer. |
+| 5 | Does the Android WebView follow the phone's font scale? | Everything is in `rem`; an in-app Text size setting is added; the emulator test at scale 2.0 decides whether the setting is needed. |
+| 6 | Which layers use the "weathering" condition glosses? | Goldsworthy and land art only; others use the default glosses. |
+| 7 | Owner name, contact address, mail sender and log retention for the privacy notice. | Placeholders `{owner}`, `{contact}`, `{mailer}`, `{log_days}` read from build configuration; listed in the handover as owner-supplied (REQ-17). |
+| 8 | Whether the hand-off sentences for "It needs attention" (council, 101, 999) are right for each layer. | The four short sentences in S-12; no names of bodies beyond the local council. |
+| 9 | Accuracy is shown in metres even in Miles mode. | Yes: GPS accuracy is quoted in metres. |
+| 10 | Status of "restricted" access in the exported corrections. | The UI offers it; the mapping to `limited` plus a note is api.md and server.md's (reporting research default). |
+| 11 | Snackbar position over sheets. | Above the open sheet's footer or the bottom row, via `--bottom-clear`. |
+| 12 | A local-name gazetteer for offline town search. | None (S-06). |
+| 13 | Resend timing for the sign-in link. | The button appears after 30 seconds, matching the server's refill; the server's limits still apply. |
+| 14 | Whether "Which way?" asks the phone to keep the screen on. | Yes where the WebView supports it, with no permission. |
+| 15 | Whether to remember the list's last mode. | No: it opens in "in view" unless a search, start point or want-to-visit is active. |
+
+## Not in this version
+
+- Photo uploads, photos kept on the phone, and report photos (requirement 7).
+- Importing visits or lists from the website, and the web's "Share changes" file (the server's export replaces it). Brief: not in this version.
+- Private moved pins and private notes kept only on the phone (replaced by reports).
+- Offline town and postcode search; offline OpenStreetMap tiles; offline area packs.
+- An always-on alert mode, geofences, and any server push (brief G).
+- iPhone screens and iOS-specific patterns.
+- Languages other than British English; right-to-left layouts.
+- A tablet or landscape-specific layout (the phone layout scales; nothing is locked).
+- Map rotation and a compass-mode map (the Which way? screen is the compass).
+- Long-press on the map to start a search from that spot.
+- Comments, names or any public view of other people's reports.
+- An in-app help centre or tour beyond the Welcome sheet and the alert help page.
+- Sound settings beyond Buzz, Buzz and sound, and Quiet; custom vibration patterns.
+- Home-screen widgets and app shortcuts.
