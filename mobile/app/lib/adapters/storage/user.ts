@@ -1,0 +1,532 @@
+// UserStore over the SqlDb port (data.md 6 and 8.3): the writable database of what the person made. Visited and
+// wishlist rows keep a snapshot of the place and are tombstoned, never deleted, until pushed; every write that
+// touches more than one row runs in one transaction; nothing here holds the person's position (REQ-14).
+import { migrateUserDb } from '@rocks/core/data'
+import type {
+  AlertEventRow,
+  LinkRow,
+  NewOutboxRow,
+  NewReportRow,
+  OrphanRow,
+  OutboxRow,
+  PlaceSnap,
+  ReportRow,
+  Row,
+  SqlDb,
+  SqlTx,
+  SqlValue,
+  TrackedPlace,
+  UserStore,
+  VisitedRow,
+  WishRow,
+} from '@rocks/core/ports'
+
+const CHUNK = 500
+const ID_PAGE = 2000
+const MAX_PAGE = 500
+const MAX_DIRTY = 200
+const MAX_DUE_REPORTS = 20
+const MAX_ALERT_ROWS = 200
+const MAX_SETTING_CHARS = 64 * 1024
+const DATE = /^\d{4}-\d{2}-\d{2}$/
+
+const marks = (n: number): string => new Array(n).fill('?').join(', ')
+function chunked<T>(xs: readonly T[], size: number): T[][] {
+  const out: T[][] = []
+  for (let i = 0; i < xs.length; i += size) out.push(xs.slice(i, i + size))
+  return out
+}
+function limitOf(label: string, v: number, max: number): number {
+  if (!Number.isInteger(v) || v < 1 || v > max) throw new RangeError(`${label}: ${v} is not 1 to ${max}`)
+  return v
+}
+function snapOk(s: PlaceSnap): void {
+  if (!Number.isInteger(s.lat5) || !Number.isInteger(s.lon5)) throw new RangeError(`snapshot position of ${s.placeId} is not integers of 1e-5 degree`)
+  if (s.placeId === '') throw new RangeError('a saved place needs an id')
+}
+const num = (v: unknown): number => Number(v)
+const optNum = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v))
+const optStr = (v: unknown): string | null => (v === null || v === undefined ? null : String(v))
+
+function toVisited(r: Row): VisitedRow {
+  return {
+    placeId: String(r.place_id),
+    visitedOn: String(r.visited_on),
+    snapName: String(r.snap_name),
+    snapLayer: String(r.snap_layer),
+    snapLat5: num(r.snap_lat5),
+    snapLon5: num(r.snap_lon5),
+    source: String(r.source),
+    updatedAt: num(r.updated_at),
+    removed: num(r.removed) === 1 ? 1 : 0,
+    dirty: num(r.dirty) === 1 ? 1 : 0,
+  }
+}
+function toWish(r: Row): WishRow {
+  return {
+    placeId: String(r.place_id),
+    addedOn: String(r.added_on),
+    snapName: String(r.snap_name),
+    snapLayer: String(r.snap_layer),
+    snapLat5: num(r.snap_lat5),
+    snapLon5: num(r.snap_lon5),
+    updatedAt: num(r.updated_at),
+    removed: num(r.removed) === 1 ? 1 : 0,
+    dirty: num(r.dirty) === 1 ? 1 : 0,
+  }
+}
+function toReport(r: Row): ReportRow {
+  return {
+    clientId: String(r.client_id),
+    placeId: String(r.place_id),
+    state: String(r.state),
+    createdAt: num(r.created_at),
+    updatedAt: num(r.updated_at),
+    body: String(r.body),
+    snapName: String(r.snap_name),
+    snapLayer: String(r.snap_layer),
+    snapLat5: num(r.snap_lat5),
+    snapLon5: num(r.snap_lon5),
+    attempts: num(r.attempts),
+    nextAttemptAt: optNum(r.next_attempt_at),
+    lastError: optStr(r.last_error),
+    sentAt: optNum(r.sent_at),
+    serverId: optStr(r.server_id),
+  }
+}
+function toOutbox(r: Row): OutboxRow {
+  return {
+    clientId: String(r.client_id),
+    kind: String(r.kind),
+    state: String(r.state),
+    createdAt: num(r.created_at),
+    updatedAt: num(r.updated_at),
+    body: String(r.body),
+    attempts: num(r.attempts),
+    nextAttemptAt: optNum(r.next_attempt_at),
+    lastError: optStr(r.last_error),
+  }
+}
+function toEvent(r: Row): AlertEventRow {
+  return {
+    eventId: String(r.event_id),
+    placeId: String(r.place_id),
+    at: num(r.at),
+    kind: String(r.kind),
+    snapName: String(r.snap_name),
+    snapLayer: String(r.snap_layer),
+    dataVersion: optStr(r.data_version),
+    body: optStr(r.body),
+  }
+}
+function toOrphan(r: Row): OrphanRow {
+  return {
+    placeId: String(r.place_id),
+    reason: String(r.reason),
+    sinceDataVersion: String(r.since_data_version),
+    candidateId: optStr(r.candidate_id),
+    dismissed: num(r.dismissed) === 1 ? 1 : 0,
+    snapName: String(r.snap_name),
+    snapLayer: String(r.snap_layer),
+    snapLat5: num(r.snap_lat5),
+    snapLon5: num(r.snap_lon5),
+    at: num(r.at),
+  }
+}
+function toLink(r: Row): LinkRow {
+  return { oldId: String(r.old_id), newId: String(r.new_id), how: String(r.how), needsConfirm: num(r.needs_confirm) === 1 ? 1 : 0, dataVersion: String(r.data_version), at: num(r.at) }
+}
+
+/** Updatable report columns: the key a caller uses, the column and nothing else (a fixed fragment, never caller text). */
+const REPORT_COLUMNS = {
+  state: 'state',
+  body: 'body',
+  attempts: 'attempts',
+  nextAttemptAt: 'next_attempt_at',
+  lastError: 'last_error',
+  sentAt: 'sent_at',
+  serverId: 'server_id',
+} as const
+const OUTBOX_COLUMNS = { state: 'state', body: 'body', attempts: 'attempts', nextAttemptAt: 'next_attempt_at', lastError: 'last_error' } as const
+
+function setClause(patch: Record<string, unknown>, columns: Readonly<Record<string, string>>): { sql: string; params: SqlValue[] } {
+  const parts: string[] = []
+  const params: SqlValue[] = []
+  for (const [k, v] of Object.entries(patch)) {
+    const col = columns[k]
+    if (col === undefined) throw new RangeError(`cannot update "${k}"`)
+    if (v === undefined) continue
+    parts.push(`${col} = ?`)
+    params.push(v as SqlValue)
+  }
+  return { sql: parts.join(', '), params }
+}
+
+type Marks = 'visited' | 'wishlist'
+
+/** Opens the user database that is already open on `db`: runs the migrations, then returns the store. */
+export async function openUserStore(db: SqlDb, now: number): Promise<UserStore> {
+  await migrateUserDb(db, now)
+  return new SqlUserStore(db)
+}
+
+class SqlUserStore implements UserStore {
+  private readonly db: SqlDb
+  constructor(db: SqlDb) {
+    this.db = db
+  }
+
+  // ---- visited and wishlist --------------------------------------------------------------------------------
+
+  private async ids(table: Marks): Promise<Set<string>> {
+    const out = new Set<string>()
+    let after = ''
+    for (;;) {
+      const rows = await this.db.all<{ place_id: string }>(`SELECT place_id FROM ${table} WHERE removed = 0 AND place_id > ? ORDER BY place_id LIMIT ${ID_PAGE}`, [after])
+      for (const r of rows) out.add(String(r.place_id))
+      if (rows.length < ID_PAGE) return out
+      after = String(rows[rows.length - 1]!.place_id)
+    }
+  }
+  visitedIds(): Promise<Set<string>> {
+    return this.ids('visited')
+  }
+  wishlistIds(): Promise<Set<string>> {
+    return this.ids('wishlist')
+  }
+
+  async visitedPage(limit: number, offset: number): Promise<VisitedRow[]> {
+    return (await this.db.all('SELECT * FROM visited WHERE removed = 0 ORDER BY visited_on DESC, place_id LIMIT ? OFFSET ?', [limitOf('visitedPage', limit, MAX_PAGE), offset])).map(toVisited)
+  }
+  async wishlistPage(limit: number, offset: number): Promise<WishRow[]> {
+    return (await this.db.all('SELECT * FROM wishlist WHERE removed = 0 ORDER BY added_on DESC, place_id LIMIT ? OFFSET ?', [limitOf('wishlistPage', limit, MAX_PAGE), offset])).map(toWish)
+  }
+
+  async setVisited(snap: PlaceSnap, on: string, source: string, now: number): Promise<void> {
+    snapOk(snap)
+    if (!DATE.test(on)) throw new RangeError(`the visited date "${on}" is not YYYY-MM-DD`)
+    await this.db.run(
+      'INSERT OR REPLACE INTO visited(place_id, visited_on, snap_name, snap_layer, snap_lat5, snap_lon5, source, updated_at, removed, dirty) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 1)',
+      [snap.placeId, on, snap.name, snap.layer, snap.lat5, snap.lon5, source, now],
+    )
+  }
+  async setWishlist(snap: PlaceSnap, on: string, now: number): Promise<void> {
+    snapOk(snap)
+    if (!DATE.test(on)) throw new RangeError(`the wishlist date "${on}" is not YYYY-MM-DD`)
+    await this.db.run(
+      'INSERT OR REPLACE INTO wishlist(place_id, added_on, snap_name, snap_layer, snap_lat5, snap_lon5, updated_at, removed, dirty) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1)',
+      [snap.placeId, on, snap.name, snap.layer, snap.lat5, snap.lon5, now],
+    )
+  }
+  async clearVisited(placeId: string, now: number): Promise<void> {
+    await this.db.run('UPDATE visited SET removed = 1, dirty = 1, updated_at = ? WHERE place_id = ? AND removed = 0', [now, placeId])
+  }
+  async clearWishlist(placeId: string, now: number): Promise<void> {
+    await this.db.run('UPDATE wishlist SET removed = 1, dirty = 1, updated_at = ? WHERE place_id = ? AND removed = 0', [now, placeId])
+  }
+  async dirtyVisited(limit: number): Promise<VisitedRow[]> {
+    return (await this.db.all('SELECT * FROM visited WHERE dirty = 1 ORDER BY updated_at, place_id LIMIT ?', [limitOf('dirtyVisited', limit, MAX_DIRTY)])).map(toVisited)
+  }
+  async dirtyWishlist(limit: number): Promise<WishRow[]> {
+    return (await this.db.all('SELECT * FROM wishlist WHERE dirty = 1 ORDER BY updated_at, place_id LIMIT ?', [limitOf('dirtyWishlist', limit, MAX_DIRTY)])).map(toWish)
+  }
+
+  private async pushed(table: Marks, placeIds: readonly string[], upTo: number): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      for (const part of chunked(placeIds, CHUNK - 1)) {
+        await tx.run(`UPDATE ${table} SET dirty = 0 WHERE updated_at <= ? AND place_id IN (${marks(part.length)})`, [upTo, ...part])
+      }
+      await tx.run(`DELETE FROM ${table} WHERE removed = 1 AND dirty = 0`)
+    })
+  }
+  markVisitedPushed(placeIds: readonly string[], upTo: number): Promise<void> {
+    return this.pushed('visited', placeIds, upTo)
+  }
+  markWishlistPushed(placeIds: readonly string[], upTo: number): Promise<void> {
+    return this.pushed('wishlist', placeIds, upTo)
+  }
+
+  /** Remote rows win only where they are newer; a remote removal that wins leaves no tombstone (it is already clean). */
+  private async applyRemote(table: Marks, rows: ReadonlyArray<VisitedRow | WishRow>): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      for (const r of rows) {
+        const local = await tx.all<{ updated_at: number }>(`SELECT updated_at FROM ${table} WHERE place_id = ? LIMIT 1`, [r.placeId])
+        if (local[0] !== undefined && num(local[0].updated_at) >= r.updatedAt) continue
+        if (r.removed === 1) {
+          await tx.run(`DELETE FROM ${table} WHERE place_id = ?`, [r.placeId])
+          continue
+        }
+        if (table === 'visited') {
+          const v = r as VisitedRow
+          await tx.run(
+            'INSERT OR REPLACE INTO visited(place_id, visited_on, snap_name, snap_layer, snap_lat5, snap_lon5, source, updated_at, removed, dirty) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0)',
+            [v.placeId, v.visitedOn, v.snapName, v.snapLayer, v.snapLat5, v.snapLon5, v.source, v.updatedAt],
+          )
+        } else {
+          const w = r as WishRow
+          await tx.run(
+            'INSERT OR REPLACE INTO wishlist(place_id, added_on, snap_name, snap_layer, snap_lat5, snap_lon5, updated_at, removed, dirty) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0)',
+            [w.placeId, w.addedOn, w.snapName, w.snapLayer, w.snapLat5, w.snapLon5, w.updatedAt],
+          )
+        }
+      }
+    })
+  }
+  applyRemoteVisited(rows: readonly VisitedRow[]): Promise<void> {
+    return this.applyRemote('visited', rows)
+  }
+  applyRemoteWishlist(rows: readonly WishRow[]): Promise<void> {
+    return this.applyRemote('wishlist', rows)
+  }
+
+  // ---- reports and outbox -----------------------------------------------------------------------------------
+
+  async insertReport(r: NewReportRow): Promise<void> {
+    snapOk({ placeId: r.placeId, name: r.snapName, layer: r.snapLayer, lat5: r.snapLat5, lon5: r.snapLon5 })
+    await this.db.run(
+      'INSERT INTO reports(client_id, place_id, state, created_at, updated_at, body, snap_name, snap_layer, snap_lat5, snap_lon5) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [r.clientId, r.placeId, r.state, r.createdAt, r.createdAt, r.body, r.snapName, r.snapLayer, r.snapLat5, r.snapLon5],
+    )
+  }
+  async getReport(clientId: string): Promise<ReportRow | null> {
+    const rows = await this.db.all('SELECT * FROM reports WHERE client_id = ? LIMIT 1', [clientId])
+    return rows[0] === undefined ? null : toReport(rows[0])
+  }
+  async listReports(o: { placeId?: string; states?: readonly string[]; limit: number }): Promise<ReportRow[]> {
+    const limit = limitOf('listReports', o.limit, MAX_PAGE)
+    let sql = 'SELECT * FROM reports WHERE 1 = 1'
+    const params: SqlValue[] = []
+    if (o.placeId !== undefined) {
+      sql += ' AND place_id = ?'
+      params.push(o.placeId)
+    }
+    if (o.states !== undefined) {
+      if (o.states.length === 0) return []
+      sql += ` AND state IN (${marks(o.states.length)})`
+      params.push(...o.states)
+    }
+    return (await this.db.all(`${sql} ORDER BY created_at DESC, client_id LIMIT ?`, [...params, limit])).map(toReport)
+  }
+  async dueReports(now: number, limit: number): Promise<ReportRow[]> {
+    return (
+      await this.db.all('SELECT * FROM reports WHERE state = ? AND (next_attempt_at IS NULL OR next_attempt_at <= ?) ORDER BY created_at, client_id LIMIT ?', [
+        'queued',
+        now,
+        limitOf('dueReports', limit, MAX_DUE_REPORTS),
+      ])
+    ).map(toReport)
+  }
+  async updateReport(clientId: string, patch: Parameters<UserStore['updateReport']>[1], now: number): Promise<void> {
+    const s = setClause(patch, REPORT_COLUMNS)
+    await this.db.run(`UPDATE reports SET ${s.sql === '' ? '' : `${s.sql}, `}updated_at = ? WHERE client_id = ?`, [...s.params, now, clientId])
+  }
+  async deleteReport(clientId: string): Promise<void> {
+    await this.db.run('DELETE FROM reports WHERE client_id = ? AND state IN (?, ?)', [clientId, 'draft', 'withdrawn'])
+  }
+
+  async insertOutbox(o: NewOutboxRow): Promise<void> {
+    await this.db.run('INSERT INTO outbox(client_id, kind, state, created_at, updated_at, body) VALUES (?, ?, ?, ?, ?, ?)', [o.clientId, o.kind, o.state, o.createdAt, o.createdAt, o.body])
+  }
+  async dueOutbox(now: number, limit: number): Promise<OutboxRow[]> {
+    return (
+      await this.db.all('SELECT * FROM outbox WHERE state = ? AND (next_attempt_at IS NULL OR next_attempt_at <= ?) ORDER BY created_at, client_id LIMIT ?', [
+        'queued',
+        now,
+        limitOf('dueOutbox', limit, MAX_DUE_REPORTS),
+      ])
+    ).map(toOutbox)
+  }
+  async updateOutbox(clientId: string, patch: Parameters<UserStore['updateOutbox']>[1], now: number): Promise<void> {
+    const s = setClause(patch, OUTBOX_COLUMNS)
+    await this.db.run(`UPDATE outbox SET ${s.sql === '' ? '' : `${s.sql}, `}updated_at = ? WHERE client_id = ?`, [...s.params, now, clientId])
+  }
+
+  // ---- community status cache -------------------------------------------------------------------------------
+
+  async getStatus(placeIds: readonly string[]): Promise<Map<string, { body: string; fetchedAt: number }>> {
+    const out = new Map<string, { body: string; fetchedAt: number }>()
+    for (const part of chunked([...new Set(placeIds)], CHUNK)) {
+      for (const r of await this.db.all(`SELECT place_id, body, fetched_at FROM community_status WHERE place_id IN (${marks(part.length)}) LIMIT 500`, part)) {
+        out.set(String(r.place_id), { body: String(r.body), fetchedAt: num(r.fetched_at) })
+      }
+    }
+    return out
+  }
+  async putStatus(rows: readonly { placeId: string; body: string; fetchedAt: number }[]): Promise<void> {
+    if (rows.length === 0) return
+    await this.db.transaction(async (tx) => {
+      for (const r of rows) await tx.run('INSERT OR REPLACE INTO community_status(place_id, body, fetched_at) VALUES (?, ?, ?)', [r.placeId, r.body, r.fetchedAt])
+    })
+  }
+  async pruneStatus(maxRows: number): Promise<void> {
+    if (!Number.isInteger(maxRows) || maxRows < 0) throw new RangeError('pruneStatus: maxRows must be a count')
+    await this.db.run('DELETE FROM community_status WHERE place_id IN (SELECT place_id FROM community_status ORDER BY fetched_at DESC, place_id LIMIT -1 OFFSET ?)', [maxRows])
+  }
+
+  // ---- sync cursors and settings ----------------------------------------------------------------------------
+
+  async getSync(key: string): Promise<string | null> {
+    const r = await this.db.all<{ value: string }>('SELECT value FROM sync_state WHERE key = ? LIMIT 1', [key])
+    return r[0] === undefined ? null : String(r[0].value)
+  }
+  async setSync(key: string, value: string): Promise<void> {
+    await this.db.run('INSERT OR REPLACE INTO sync_state(key, value) VALUES (?, ?)', [key, value])
+  }
+  async getSetting(key: string): Promise<string | null> {
+    const r = await this.db.all<{ value: string }>('SELECT value FROM settings WHERE key = ? LIMIT 1', [key])
+    return r[0] === undefined ? null : String(r[0].value)
+  }
+  async setSetting(key: string, value: string): Promise<void> {
+    if (value.length > MAX_SETTING_CHARS) throw new RangeError(`setting ${key} is ${value.length} characters; the limit is ${MAX_SETTING_CHARS}`)
+    await this.db.run('INSERT OR REPLACE INTO settings(key, value) VALUES (?, ?)', [key, value])
+  }
+  async settingsWithPrefix(prefix: string): Promise<Record<string, string>> {
+    const rows = await this.db.all<{ key: string; value: string }>('SELECT key, value FROM settings WHERE key >= ? AND key < ? ORDER BY key LIMIT 5000', [prefix, `${prefix}￿`])
+    return Object.fromEntries(rows.map((r) => [String(r.key), String(r.value)]))
+  }
+
+  // ---- alert history ----------------------------------------------------------------------------------------
+
+  async appendAlertEvents(rows: readonly AlertEventRow[]): Promise<number> {
+    if (rows.length > MAX_ALERT_ROWS) throw new RangeError(`appendAlertEvents: ${rows.length} rows; the limit is ${MAX_ALERT_ROWS}`)
+    if (rows.length === 0) return 0
+    return this.db.transaction(async (tx) => {
+      let inserted = 0
+      for (const r of rows) {
+        inserted += (
+          await tx.run('INSERT OR IGNORE INTO alert_history(event_id, place_id, at, kind, snap_name, snap_layer, data_version, body) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [
+            r.eventId,
+            r.placeId,
+            r.at,
+            r.kind,
+            r.snapName,
+            r.snapLayer,
+            r.dataVersion,
+            r.body,
+          ])
+        ).changes
+      }
+      return inserted
+    })
+  }
+  async alertEventsFor(placeId: string, limit: number): Promise<AlertEventRow[]> {
+    return (await this.db.all('SELECT * FROM alert_history WHERE place_id = ? ORDER BY at DESC, event_id LIMIT ?', [placeId, limitOf('alertEventsFor', limit, MAX_PAGE)])).map(toEvent)
+  }
+  async recentAlertEvents(limit: number): Promise<AlertEventRow[]> {
+    return (await this.db.all('SELECT * FROM alert_history ORDER BY at DESC, event_id LIMIT ?', [limitOf('recentAlertEvents', limit, MAX_PAGE)])).map(toEvent)
+  }
+  async pruneAlertEvents(olderThan: number): Promise<void> {
+    await this.db.run('DELETE FROM alert_history WHERE at < ?', [olderThan])
+  }
+
+  // ---- reconciliation (section 7) ---------------------------------------------------------------------------
+
+  async listTracked(limit: number, offset: number): Promise<TrackedPlace[]> {
+    // One row per id, the snapshot from visited, else wishlist, else orphans (the bare columns of MIN(pri) come from that row).
+    const rows = await this.db.all(
+      'SELECT place_id, snap_name, snap_layer, snap_lat5, snap_lon5, MIN(pri) AS pri FROM (' +
+        'SELECT place_id, snap_name, snap_layer, snap_lat5, snap_lon5, 1 AS pri FROM visited WHERE removed = 0 ' +
+        'UNION ALL SELECT place_id, snap_name, snap_layer, snap_lat5, snap_lon5, 2 AS pri FROM wishlist WHERE removed = 0 ' +
+        'UNION ALL SELECT place_id, snap_name, snap_layer, snap_lat5, snap_lon5, 3 AS pri FROM orphans' +
+        ') GROUP BY place_id ORDER BY place_id LIMIT ? OFFSET ?',
+      [limitOf('listTracked', limit, MAX_PAGE), offset],
+    )
+    return rows.map((r) => ({ placeId: String(r.place_id), snapName: String(r.snap_name), snapLayer: String(r.snap_layer), snapLat5: num(r.snap_lat5), snapLon5: num(r.snap_lon5) }))
+  }
+
+  async refreshSnapshot(placeId: string, snap: PlaceSnap): Promise<void> {
+    snapOk({ ...snap, placeId })
+    await this.db.transaction(async (tx) => {
+      for (const table of ['visited', 'wishlist'] as const) {
+        await tx.run(`UPDATE ${table} SET snap_name = ?, snap_layer = ?, snap_lat5 = ?, snap_lon5 = ? WHERE place_id = ?`, [snap.name, snap.layer, snap.lat5, snap.lon5, placeId])
+      }
+    })
+  }
+
+  async relink(oldId: string, newId: string, newSnap: PlaceSnap, how: string, needsConfirm: boolean, dataVersion: string, now: number): Promise<void> {
+    snapOk({ ...newSnap, placeId: newId })
+    await this.db.transaction(async (tx) => {
+      await this.relinkTable(tx, 'visited', 'visited_on', oldId, newId, newSnap, now)
+      await this.relinkTable(tx, 'wishlist', 'added_on', oldId, newId, newSnap, now)
+      await tx.run('INSERT OR REPLACE INTO place_links(old_id, new_id, how, needs_confirm, data_version, at) VALUES (?, ?, ?, ?, ?, ?)', [oldId, newId, how, needsConfirm ? 1 : 0, dataVersion, now])
+      await tx.run('DELETE FROM orphans WHERE place_id = ?', [oldId])
+      await tx.run('DELETE FROM community_status WHERE place_id IN (?, ?)', [oldId, newId])
+    })
+  }
+
+  private async relinkTable(tx: SqlTx, table: Marks, dateCol: 'visited_on' | 'added_on', oldId: string, newId: string, snap: PlaceSnap, now: number): Promise<void> {
+    const old = (await tx.all(`SELECT * FROM ${table} WHERE place_id = ? AND removed = 0 LIMIT 1`, [oldId]))[0]
+    if (old === undefined) return
+    const existing = (await tx.all(`SELECT * FROM ${table} WHERE place_id = ? AND removed = 0 LIMIT 1`, [newId]))[0]
+    if (existing !== undefined) {
+      const earlier = String(old[dateCol]) < String(existing[dateCol]) ? String(old[dateCol]) : String(existing[dateCol])
+      await tx.run(`UPDATE ${table} SET ${dateCol} = ?, dirty = 1, updated_at = ? WHERE place_id = ?`, [earlier, now, newId])
+    } else if (table === 'visited') {
+      await tx.run(
+        'INSERT OR REPLACE INTO visited(place_id, visited_on, snap_name, snap_layer, snap_lat5, snap_lon5, source, updated_at, removed, dirty) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 1)',
+        [newId, String(old.visited_on), snap.name, snap.layer, snap.lat5, snap.lon5, String(old.source), now],
+      )
+    } else {
+      await tx.run(
+        'INSERT OR REPLACE INTO wishlist(place_id, added_on, snap_name, snap_layer, snap_lat5, snap_lon5, updated_at, removed, dirty) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1)',
+        [newId, String(old.added_on), snap.name, snap.layer, snap.lat5, snap.lon5, now],
+      )
+    }
+    await tx.run(`UPDATE ${table} SET removed = 1, dirty = 1, updated_at = ? WHERE place_id = ?`, [now, oldId])
+  }
+
+  async upsertOrphan(o: OrphanRow): Promise<void> {
+    snapOk({ placeId: o.placeId, name: o.snapName, layer: o.snapLayer, lat5: o.snapLat5, lon5: o.snapLon5 })
+    await this.db.run(
+      'INSERT OR REPLACE INTO orphans(place_id, reason, since_data_version, candidate_id, dismissed, snap_name, snap_layer, snap_lat5, snap_lon5, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [o.placeId, o.reason, o.sinceDataVersion, o.candidateId, o.dismissed, o.snapName, o.snapLayer, o.snapLat5, o.snapLon5, o.at],
+    )
+  }
+  async deleteOrphan(placeId: string): Promise<void> {
+    await this.db.run('DELETE FROM orphans WHERE place_id = ?', [placeId])
+  }
+  async listOrphans(o: { includeDismissed: boolean }): Promise<OrphanRow[]> {
+    const rows = o.includeDismissed
+      ? await this.db.all('SELECT * FROM orphans ORDER BY at DESC, place_id LIMIT 2000')
+      : await this.db.all('SELECT * FROM orphans WHERE dismissed = 0 ORDER BY at DESC, place_id LIMIT 2000')
+    return rows.map(toOrphan)
+  }
+  async dismissOrphan(placeId: string): Promise<void> {
+    await this.db.run('UPDATE orphans SET dismissed = 1 WHERE place_id = ?', [placeId])
+  }
+  async listLinks(limit: number): Promise<LinkRow[]> {
+    return (await this.db.all('SELECT * FROM place_links ORDER BY at DESC, old_id LIMIT ?', [limitOf('listLinks', limit, MAX_PAGE)])).map(toLink)
+  }
+  async confirmLink(oldId: string): Promise<void> {
+    await this.db.run('UPDATE place_links SET needs_confirm = 0, how = ? WHERE old_id = ?', ['confirmed', oldId])
+  }
+
+  // ---- export (REQ-14) --------------------------------------------------------------------------------------
+
+  async exportAll(): Promise<{ visited: VisitedRow[]; wishlist: WishRow[]; reports: ReportRow[]; settings: Record<string, string> }> {
+    const pages = async <T>(sql: string, map: (r: Row) => T): Promise<T[]> => {
+      const out: T[] = []
+      for (let offset = 0; ; offset += CHUNK) {
+        const rows = await this.db.all(`${sql} LIMIT ? OFFSET ?`, [CHUNK, offset])
+        out.push(...rows.map(map))
+        if (rows.length < CHUNK) return out
+      }
+    }
+    const settings: Record<string, string> = {}
+    for (let offset = 0; ; offset += CHUNK) {
+      const rows = await this.db.all<{ key: string; value: string }>('SELECT key, value FROM settings ORDER BY key LIMIT ? OFFSET ?', [CHUNK, offset])
+      for (const r of rows) settings[String(r.key)] = String(r.value)
+      if (rows.length < CHUNK) break
+    }
+    return {
+      visited: await pages('SELECT * FROM visited WHERE removed = 0 ORDER BY place_id', toVisited),
+      wishlist: await pages('SELECT * FROM wishlist WHERE removed = 0 ORDER BY place_id', toWish),
+      reports: await pages('SELECT * FROM reports ORDER BY created_at, client_id', toReport),
+      settings,
+    }
+  }
+
+  async close(): Promise<void> {
+    await this.db.close()
+  }
+}
