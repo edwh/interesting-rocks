@@ -24,6 +24,8 @@ export const useAccountStore = defineStore('account', () => {
   const reviewer = computed(() => account.value?.reviewer ?? false)
   /** True once stage B has built the account side. */
   const ready = ref(false)
+  /** A sign-in link opened in this app is being approved ("Signing you in…"); the machine itself reports it as sending. */
+  const linking = ref(false)
 
   let side: AccountSide | null = null
   let opened: (s: AccountSide) => void = () => undefined
@@ -63,7 +65,12 @@ export const useAccountStore = defineStore('account', () => {
   }
   /** A sign-in link opened in this app (already parsed to its token). */
   async function openLink(token: string): Promise<void> {
-    await (await whenReady()).signIn.openLink(token)
+    linking.value = true
+    try {
+      await (await whenReady()).signIn.openLink(token)
+    } finally {
+      linking.value = false
+    }
   }
   async function signOut(): Promise<void> {
     const s = await whenReady()
@@ -113,7 +120,7 @@ export const useAccountStore = defineStore('account', () => {
   }
 
   return {
-    configured, state, account, signedIn, email, reviewer, ready,
+    configured, state, account, signedIn, email, reviewer, ready, linking,
     attach, whenReady, current, submit, stopWaiting, openLink, signOut,
     devices, signOutDevice, downloadData, requestDeletion, deleteAccount,
     waitForSignInScreen, settleSignInRequests,
