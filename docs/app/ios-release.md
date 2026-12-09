@@ -4,6 +4,39 @@ Decision I-22 (`design/decisions.md`). Written 9 December 2026. **Nothing here h
 project; the iPhone project, the pipeline and the iPhone paths of the app were written by reading and are proved only
 by the first CircleCI run on a Mac and by TestFlight on a real iPhone.
 
+## Where the first build stands (9 December 2026, afternoon)
+
+No Mac job has run and nothing has been uploaded. Done:
+
+- At Apple, through the App Store Connect API with the team's key (checked first: a team key, not a person's, with
+  access to Users and Access, which needs the Admin role; the team has exactly one Apple Distribution certificate and
+  it is the one in the `.p12` that CI will import, with the matching private key): the bundle id
+  `io.github.edwh.interestingrocks` is registered (explicit, iOS, "Interesting Rocks"; Apple adds In-App Purchase to
+  every explicit App ID by itself, nothing else is on it), and the App Store profile **Interesting Rocks App Store** is
+  made with that certificate (active; it expires with the certificate, in November 2027, and must then be made again).
+  No certificate was made, renewed or revoked; no device registered.
+- The pipeline has a third parameter, `ios_mac` (default true): with `ios_testflight=true, ios_mac=false` the
+  workflow `ios-linux` runs the Linux jobs of the iPhone pipeline (core, data, server, mobile, ios-web) with no Mac.
+- Rehearsed on Linux, as the jobs run them: the data job (except the licence check's Gradle step, which needs the
+  Android SDK and is skipped in CI's image too), core, server, the mobile job's typecheck, unit tests and build, the
+  two `ios-web` builds and their checks, `cap sync ios` for the simulator build (it leaves the committed
+  `Package.swift` unchanged) and for the release build (the release shell check passes), the version step
+  (`0.2.0`, version code `20000`), the places count the simulator step compares (the bundled database's `places`
+  table holds the manifest's 119,573), and the 1024 px icon (no alpha channel).
+- Found and fixed by that rehearsal: on a fresh checkout (always so in CI) the app's unit tests failed, because
+  vitest's workers built the same data fixture at once in one shared folder
+  (`mobile/app/lib/adapters/storage/testing/fixtures.ts` now gives each build a work folder of its own).
+
+Not done, and why:
+
+- The app record (item 3 below) is made only in App Store Connect's web pages, and the browser used for them was not
+  signed in to Apple. It is needed before the upload, not before the trial.
+- The CircleCI project (item 7): the CircleCI organisation that has the macOS plan is connected through GitHub OAuth
+  to a different GitHub owner from this repository's, so it cannot list this repository. Either the repository moves
+  under that GitHub owner, or the project is set up in the CircleCI organisation of this repository's own GitHub
+  account (check that its plan offers macOS first). The owner chooses; then the project, the context (item 9) and
+  the trial follow.
+
 ## What the first iPhone build is
 
 Everything that needs no native iPhone code of ours: the map, the places offline (installed and opened through the
@@ -46,6 +79,7 @@ and file timestamps (C617.1, Filesystem).
    - push a tag `ios-v<VERSION>` (for example `ios-v0.2.1`; `ios-v0.2.1-2` for a second build of the same version);
    - in CircleCI, Trigger Pipeline on the branch with the parameter `ios_testflight` = true. Add `ios_upload` = false
      for a trial that builds and runs the simulator but stops before signing (needs none of the Apple items below).
+     Add `ios_mac` = false to run only the Linux jobs of that pipeline (no Mac, no Mac credits).
 4. The pipeline runs, on Linux, `core`, `data`, `server` and `mobile` (the proof of the commit: type checks, unit
    tests, the server's tests with the race detector, the text, token and licence checks, the real data build) and
    `ios-web` (the release web build with the live server `https://interesting-rocks.org`, the data address
@@ -69,11 +103,11 @@ value can be used again here; "new" means it must be made for this app.
 | # | What | Who can create it, where | Shared or new |
 |---|---|---|---|
 | 1 | The Apple developer team the app belongs to (Apple Developer Program, organisation) | The Account Holder, developer.apple.com | Shared: the owner's organisation team, if the app is to be published by the same company as on Play (Hibbert IT Services) |
-| 2 | The bundle id `io.github.edwh.interestingrocks`, explicit, no capabilities | Account Holder or Admin: Certificates, Identifiers & Profiles, Identifiers | New |
+| 2 | The bundle id `io.github.edwh.interestingrocks`, explicit, no capabilities | Account Holder or Admin: Certificates, Identifiers & Profiles, Identifiers | New; **registered 9 Dec 2026** |
 | 3 | The app record: iOS, name "Interesting Rocks" (if taken, a variant such as "Interesting Rocks Map"), the bundle id above, a SKU such as `interesting-rocks-ios`, primary language English (U.K.) | Account Holder, Admin or App Manager: App Store Connect, Apps, + (there is no API for this) | New |
 | 4 | An App Store Connect API key (a team key) with the Admin role; its key id, the issuer id and the `.p8` file (downloadable once) | Account Holder or Admin: App Store Connect, Users and Access, Integrations | Shared: a team key serves every app of the team |
 | 5 | An Apple Distribution certificate as a `.p12` with its password | Account Holder or Admin: Certificates (or Xcode) | Shared: one per team, it signs every app |
-| 6 | An App Store provisioning profile named exactly **Interesting Rocks App Store** for the bundle id and that certificate | Account Holder or Admin: Profiles, + , App Store Connect distribution | New (profiles belong to one app) |
+| 6 | An App Store provisioning profile named exactly **Interesting Rocks App Store** for the bundle id and that certificate | Account Holder or Admin: Profiles, + , App Store Connect distribution | New (profiles belong to one app); **made 9 Dec 2026**, expires November 2027 |
 | 7 | The CircleCI project for the map's GitHub repository | An owner of the GitHub repository: CircleCI, Projects, Set Up Project | New |
 | 8 | A CircleCI plan that includes macOS (`m4pro.medium`) | The CircleCI organisation's admin | Shared, if the project is in the same CircleCI organisation |
 | 9 | The context `interesting-rocks-ios`, with `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64` (`base64 -i AuthKey_<id>.p8`), `IOS_DIST_P12_BASE64`, `IOS_DIST_P12_PASSWORD`, `IOS_PROFILE_BASE64` (`base64 -i <profile>.mobileprovision`) | A CircleCI organisation admin: Organization Settings, Contexts | The context is new; the same seven names are used by the owner's other app, so items 1, 4 and 5 can be copied; `IOS_PROFILE_BASE64` is new |
