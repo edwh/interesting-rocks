@@ -339,6 +339,37 @@ describe('BaseLayerManager', () => {
     expect(overview.detached).toBe(0)
   })
 
+  it('CU-BASE-17b online tiles asked for while the overview is still being put down go on after it, never under it [REQ-13]', async () => {
+    // The overview takes a while (it reads its file); the map screen asks for the online tiles at once. Leaflet draws
+    // layers of one pane in the order they were added, so tiles added first would lie hidden under the overview.
+    const order: string[] = []
+    let overviewDown: () => void = () => undefined
+    const gate = new Promise<void>((r) => { overviewDown = r })
+    class Slow extends Fake {
+      override async attach(): Promise<void> {
+        await gate
+        order.push('overview')
+        await super.attach()
+      }
+    }
+    class Noting extends Fake {
+      override async attach(): Promise<void> {
+        order.push('osm')
+        await super.attach()
+      }
+    }
+    const { m, osm } = make(new Slow('overview', 'ok', OSM_CREDIT), new Noting('osm', 'ok', OSM_CREDIT))
+    const attaching = m.attach(map)
+    const asking = m.setOsm(true)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(order).toEqual([]) // nothing is down yet: the tiles wait for the overview
+    overviewDown()
+    await Promise.all([attaching, asking])
+    expect(order).toEqual(['overview', 'osm'])
+    expect(osm.status()).toBe('ok')
+  })
+
   it('CU-BASE-18 keeps the credit up for the online tiles when the overview has failed [REQ-13]', async () => {
     const overview = new Fake('overview', new Error('gone'))
     const { m } = make(overview)
