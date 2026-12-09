@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The accent of every notification: the website's accent, ux.md D-UX-33. A test in scripts/app checks it. -->
+    <color name="ir_notification_accent">#FFA5442B</color>
+</resources>

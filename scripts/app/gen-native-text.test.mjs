@@ -100,7 +100,8 @@ test('ST-NATIVETEXT-09 the Kotlin code types no catalogue words of its own beyon
   const words = nativeKeys(catalogue).map((k) => catalogue[k]).filter((t) => t.length >= 12 && !t.includes('{'))
   const offenders = []
   for (const f of walk(KOTLIN_DIR).filter((x) => x.endsWith('.kt') && !x.includes('/engine/'))) {
-    const text = readFileSync(f, 'utf8')
+    // Comments may quote the words; only code may not.
+    const text = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
     for (const w of words) if (text.includes(`"${w}"`)) offenders.push(`${f.slice(ROOT.length + 1)}: "${w}"`)
   }
   assert.deepEqual(offenders, [])
@@ -124,7 +125,17 @@ test('ST-NATIVETEXT-10 the words equal the table of ux.md S-18 (alerts.md 6.3 as
   assert.deepEqual(nativeKeys(catalogue).filter((k) => !inTable.has(k)), [])
 })
 
-test('ST-NATIVETEXT-11 every string in the catalogue renders with a positional argument per placeholder [REQ-12]', () => {
+test('ST-NATIVETEXT-12 the notification accent colour in colors.xml is the one ux.md D-UX-33 names [REQ-12]', () => {
+  const ux = readFileSync(join(ROOT, 'docs', 'app', 'design', 'ux.md'), 'utf8')
+  const m = /notificationAccent`[^`]*`(#[0-9a-f]{6})`/i.exec(ux) ?? /D-UX-33[^\n]*\n?[^#]*`(#[0-9a-f]{6})`/i.exec(ux)
+  assert.ok(m, 'D-UX-33 does not name an accent colour')
+  const colours = readFileSync(join(dirname(STRINGS_XML), 'colors.xml'), 'utf8')
+  const c = /<color name="ir_notification_accent">#([0-9A-Fa-f]{8})<\/color>/.exec(colours)
+  assert.ok(c, 'ir_notification_accent is not in colors.xml')
+  assert.equal(c[1].toLowerCase(), `ff${m[1].slice(1).toLowerCase()}`)
+})
+
+test('ST-NATIVETEXT-11every string in the catalogue renders with a positional argument per placeholder [REQ-12]', () => {
   const xml = readFileSync(STRINGS_XML, 'utf8')
   for (const key of nativeKeys(catalogue)) {
     const n = placeholdersOf(catalogue[key]).length
