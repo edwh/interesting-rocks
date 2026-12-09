@@ -171,12 +171,86 @@ class PlanTest {
     }
 
     @Test
-    fun `JV-PLAN-18 at level 0 nothing is asked because the request is already high accuracy REQ-12`() {
+    fun `JV-PLAN-18 level 0 held by a position stays while positions come and with none for 120 s gives way to level 1 as a burst that found nothing REQ-12`() {
         val st = PlanState()
         val r = next(st, Far(200.0), 0)
         assertEquals(0, r.level)
-        assertNull(Plan.silenceDue(st, r))
-        assertEquals(r, Plan.silence(st, 3_600_000, r))
+        assertEquals(120000L, Plan.silenceDue(st, r))
+        assertEquals(r, Plan.silence(st, 119999, r))
+        next(st, Far(200.0), 100000)
+        assertEquals(220000L, Plan.silenceDue(st, r))
+        val down = Plan.silence(st, 220000, r)
+        assertEquals(level1, down)
+        assertEquals(1, st.level)
+        assertEquals(1, st.bursts)
+        assertEquals(220000L + 120000L, Plan.silenceDue(st, down))
+    }
+
+    @Test
+    fun `JV-PLAN-20 a silence call later than the time named acts then and the next wait counts from it REQ-12`() {
+        val st = PlanState()
+        Plan.silence(st, 0, level1)
+        val high = Plan.silence(st, 95000, level1)
+        assertEquals(0, high.level)
+        assertEquals(95000L + 120000L, Plan.silenceDue(st, high))
+        assertEquals(level1, Plan.silence(st, 300000, high))
+        assertEquals(300000L + 120000L, Plan.silenceDue(st, level1))
+    }
+
+    private fun near(elapsedMs: Long, nearestM: Double = 0.0) = PlanInput(nearestM, null, false, false, elapsedMs)
+
+    private val here = CoarseSpot(54.0, -2.0, 900.0)
+
+    @Test
+    fun `JV-PLAN-21 a coarse call for level 0 is a burst of at most 120 s that gives way to the stationary level and the next try is at the doubled wait REQ-12`() {
+        val st = PlanState()
+        Plan.silence(st, 0, level1)
+        val high = Plan.coarse(st, near(20000), here, level1)
+        assertEquals(Priority.HIGH, high.priority)
+        assertEquals(0, high.level)
+        assertEquals(140000L, Plan.silenceDue(st, high))
+        val rest = Plan.silence(st, 140000, high)
+        assertEquals(still, rest)
+        assertEquals(140000L + 600000L, Plan.silenceDue(st, rest))
+    }
+
+    @Test
+    fun `JV-PLAN-22 more coarse calls from where the phone lay change nothing REQ-12`() {
+        val st = PlanState()
+        Plan.silence(st, 0, level1)
+        val high = Plan.coarse(st, near(20000), here, level1)
+        assertEquals(high, Plan.coarse(st, near(25000), CoarseSpot(54.0045, -2.0, 900.0), high))
+        assertEquals(140000L, Plan.silenceDue(st, high))
+        val rest = Plan.silence(st, 140000, high)
+        assertEquals(rest, Plan.coarse(st, near(200000), here, rest))
+        assertEquals(740000L, Plan.silenceDue(st, rest))
+    }
+
+    @Test
+    fun `JV-PLAN-23 a coarse call from farther than the two accuracies together is a movement and the doubling starts again REQ-12`() {
+        val st = PlanState()
+        Plan.silence(st, 0, level1)
+        var r = Plan.coarse(st, near(20000), CoarseSpot(54.0, -2.0, 80.0), level1)
+        r = Plan.silence(st, 140000, r)
+        r = Plan.silence(st, 740000, r)
+        r = Plan.silence(st, 860000, r)
+        assertEquals(2, st.bursts)
+        val moved = Plan.coarse(st, near(900000), CoarseSpot(54.0018, -2.0, 80.0), r)
+        assertEquals(0, moved.level)
+        assertEquals(1, st.bursts)
+        assertEquals(1020000L, Plan.silenceDue(st, moved))
+    }
+
+    @Test
+    fun `JV-PLAN-24 a coarse position that does not ask for level 0 is an ordinary position REQ-12`() {
+        val st = PlanState()
+        Plan.silence(st, 0, level1)
+        val high = Plan.coarse(st, near(20000), here, level1)
+        val r = Plan.coarse(st, near(30000, 500.0), here, high)
+        assertNull(st.burstAtMs)
+        assertEquals(30000L, st.slowerSinceMs)
+        assertEquals(0, r.level)
+        assertEquals(90000L, Plan.silenceDue(st, r))
     }
 
     @Test

@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "name": "coarse-then-silence",
+  "about": "A phone in a drawer that gets one 900 m cell position, 800 m from a well, and then nothing at all, or only more cell positions from where it lies. The one coarse position asks for high accuracy for at most 120 s; then the stationary level, and high accuracy again for 120 s at most every 10 minutes for as long as nothing better comes. A timer is always due. A cell position from another mast, within the two accuracies of the first, is not a movement (alerts.md 4.7 rules 6 and 7; review 3 FA-01).",
+  "policyVersion": 1,
+  "startWall": "2026-06-14T20:00:00Z",
+  "utcOffsetMin": 0,
+  "settings": { "units": "mi" },
+  "layers": [
+    { "idx": 0, "key": "wells", "name": "Holy wells", "curated": false }
+  ],
+  "places": [
+    { "n": 1, "id": "wells-drawer", "name": "Drawer Well", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 54.00720, "lon": -2.00000 }
+  ],
+  "marks": { "visited": [], "wanted": [], "hidden": [] },
+  "state": { "fired": [], "alertLog": [] },
+  "steps": [
+    { "t": 0, "note": "exploring starts at level 1", "silence": true,
+      "expect": { "request": { "priority": "balanced", "intervalMs": 20000, "minDistM": 30, "maxDelayMs": 40000 }, "silenceDue": 60000 } },
+    { "t": 20000, "note": "a 900 m cell position 801 m from the well: the well may be under 300 m away, so high accuracy, for at most 120 s",
+      "fix": { "lat": 54.00000, "lon": -2.00000, "acc": 900 },
+      "expect": { "alert": null, "reason": "accuracy", "ops": [], "request": { "priority": "high", "intervalMs": 5000, "minDistM": 5, "maxDelayMs": 0 }, "silenceDue": 140000 } },
+    { "t": 25000, "note": "the same cell position again: not a movement, so nothing changes",
+      "fix": { "lat": 54.00000, "lon": -2.00000, "acc": 900 },
+      "expect": { "alert": null, "reason": "accuracy", "request": { "priority": "high", "intervalMs": 5000, "minDistM": 5, "maxDelayMs": 0 }, "silenceDue": 140000 } },
+    { "t": 139000, "silence": true,
+      "expect": { "request": { "priority": "high", "intervalMs": 5000, "minDistM": 5, "maxDelayMs": 0 }, "silenceDue": 140000 } },
+    { "t": 140000, "note": "nothing precise: the stationary level, and the next try 10 minutes later", "silence": true,
+      "expect": { "request": { "priority": "balanced", "intervalMs": 120000, "minDistM": 50, "maxDelayMs": 240000 }, "silenceDue": 740000 } },
+    { "t": 740000, "silence": true,
+      "expect": { "request": { "priority": "high", "intervalMs": 5000, "minDistM": 5, "maxDelayMs": 0 }, "silenceDue": 860000 } },
+    { "t": 860000, "silence": true,
+      "expect": { "request": { "priority": "balanced", "intervalMs": 120000, "minDistM": 50, "maxDelayMs": 240000 }, "silenceDue": 1460000 } },
+    { "t": 1000000, "note": "another mast's position, 500 m north, still within 900 m + 900 m of the first: not a movement, and the wait runs on",
+      "fix": { "lat": 54.00450, "lon": -2.00000, "acc": 900 },
+      "expect": { "alert": null, "reason": "accuracy", "request": { "priority": "balanced", "intervalMs": 120000, "minDistM": 50, "maxDelayMs": 240000 }, "silenceDue": 1460000 } },
+    { "t": 1460000, "silence": true,
+      "expect": { "request": { "priority": "high", "intervalMs": 5000, "minDistM": 5, "maxDelayMs": 0 }, "silenceDue": 1580000 } },
+    { "t": 1580000, "note": "2 minutes of high accuracy in every 12 for as long as this lasts", "silence": true,
+      "expect": { "request": { "priority": "balanced", "intervalMs": 120000, "minDistM": 50, "maxDelayMs": 240000 }, "silenceDue": 2180000 } }
+  ]
+}

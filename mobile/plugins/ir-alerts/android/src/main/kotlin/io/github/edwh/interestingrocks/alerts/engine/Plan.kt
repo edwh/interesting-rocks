@@ -25,7 +25,16 @@ class PlanState(
 
     /** What the last position gave the plan, so that a slower level wanted for 60 s is taken with no further position. */
     var lastInput: PlanInput? = null
+
+    /**
+     * The last position too coarse to decide on that asked for high accuracy (rule 7); null when none has since exploring
+     * started or since a precise position showed the phone moved 50 m.
+     */
+    var coarseAnchor: CoarseSpot? = null
 }
+
+/** Where a position too coarse to decide on put the phone, and how sure it was. */
+class CoarseSpot(val lat: Double, val lon: Double, val accM: Double)
 
 class PlanInput(
     val nearestM: Double?,
@@ -104,25 +113,49 @@ object Plan {
         return minOf(wait, cap)
     }
 
-    /** The elapsed time at which [silence] may next change something, or null when only a position can. */
+    /** The elapsed time at which [silence] may next change something, or null when nothing has started the clock. */
     fun silenceDue(state: PlanState, current: RequestPlan): Long? {
         val quiet = state.quietSinceMs ?: return null
         state.burstAtMs?.let { return it + Policy.planSilenceBurstMs }
-        var due: Long? = null
+        val w = if (state.level != 0) quiet + silenceWaitMs(current, state.bursts) else quiet + Policy.planSilenceBurstMs
         val since = state.slowerSinceMs
-        if (since != null && state.lastInput != null) due = since + Policy.planSlowerHoldMs
-        if (state.level != 0) {
-            val w = quiet + silenceWaitMs(current, state.bursts)
-            due = if (due == null) w else minOf(due, w)
-        }
-        return due
+        return if (since != null && state.lastInput != null) minOf(since + Policy.planSlowerHoldMs, w) else w
+    }
+
+    /**
+     * A position too coarse to decide on (over the 60 m gate, with a known accuracy) for the plan (alerts.md 4.7 rule 7). One
+     * that does not ask for level 0 is an ordinary position ([next]). One that does starts a burst of high accuracy, bounded as
+     * the silence rule's are, when it is the first since exploring started or since a precise position showed the phone moved,
+     * or when it lies farther from the last one that started a burst than their two accuracies together (the phone has moved
+     * for sure, so the doubling starts again). Any other changes nothing: it is not a position for the silence rule, so it
+     * neither ends a burst nor starts the clock again, and a phone lying still indoors gets high accuracy for at most
+     * [Policy.planSilenceBurstMs] at the silence rule's waits. A burst that finds nothing gives way to the stationary level.
+     * Returns the request now in force. The TypeScript `coarsePlan` is the same rule.
+     */
+    fun coarse(state: PlanState, input: PlanInput, spot: CoarseSpot, current: RequestPlan): RequestPlan {
+        if (wantedLevel(input.nearestM, input.inside, input.stationary) != 0) return next(state, input)
+        val a = state.coarseAnchor
+        if (a != null && Geo.distM(a.lat, a.lon, spot.lat, spot.lon) <= a.accM + spot.accM) return current
+        if (a != null) state.bursts = 0
+        state.coarseAnchor = spot
+        state.quietSinceMs = input.elapsedMs
+        state.lastInput = input
+        state.burstFromLevel = LEVEL_STATIONARY
+        state.burstFromRequest = requestFor(LEVEL_STATIONARY, null, null)
+        state.burstAtMs = input.elapsedMs
+        state.bursts += 1
+        state.level = 0
+        state.slowerSinceMs = null
+        return requestFor(0, null, null)
     }
 
     /**
      * The silence rule (alerts.md 4.7 rule 6), run when no position has come: the first call starts the clock. A slower level
      * wanted for 60 s by the last position is taken. At a level that is not already high accuracy, no position for
      * [silenceWaitMs] asks for high accuracy, level 0, for at most [Policy.planSilenceBurstMs]; if that finds nothing, the
-     * level and request from before come back and the clock starts again. Returns the request now in force. The TypeScript
+     * level and request from before come back and the clock starts again. Level 0 held by a position, with no position for
+     * [Policy.planSilenceBurstMs], gives way to level 1 as a burst that found nothing would. A call later than the time named
+     * (an alarm Android delivered late) acts at the time it is made. Returns the request now in force. The TypeScript
      * `silencePlan` is the same rule.
      */
     fun silence(state: PlanState, elapsedMs: Long, current: RequestPlan): RequestPlan {
@@ -150,6 +183,13 @@ object Plan {
             request = requestFor(state.level, input.nearestM, input.speedSmooth)
         }
         val quiet = state.quietSinceMs ?: elapsedMs
+        if (state.level == 0 && elapsedMs - quiet >= Policy.planSilenceBurstMs) {
+            state.level = 1
+            state.slowerSinceMs = null
+            state.bursts += 1
+            state.quietSinceMs = elapsedMs
+            return requestFor(1, null, null)
+        }
         if (state.level != 0 && elapsedMs - quiet >= silenceWaitMs(request, state.bursts)) {
             state.burstFromLevel = state.level
             state.burstFromRequest = request

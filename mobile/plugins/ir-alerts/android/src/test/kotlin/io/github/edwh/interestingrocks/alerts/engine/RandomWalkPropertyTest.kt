@@ -135,11 +135,12 @@ class RandomWalkPropertyTest {
     }
 
     // The digests and alert counts are those of the TypeScript engine on the same walks (src/test/ts-digest/walkDigest.ts).
-    // Regenerated for review 2's AN-02 (a coarse fix moves the request plan): the requests changed, the alerts did not.
+    // Regenerated for review 2's AN-02 (a coarse fix moves the request plan) and again for review 3's FA-01 (a coarse call
+    // for high accuracy is a bounded burst; level 0 with no position ends after 120 s): the requests changed, the alerts did not.
     private val scenarios = listOf(
-        Scenario("dense", 400, 0.014, 0.022, 20260614, "2100e1f0f868cc9cc88525d5ca133274b93141db73e0db463167c1569e0fef46", 588),
-        Scenario("sparse", 150, 0.06, 0.09, 7, "4cac29d63918a50a28657fc32baaa4e719dade338a4ebbe676c8785f1d375036", 54),
-        Scenario("dense, other seed", 400, 0.014, 0.022, 99, "ca8e0b66b2967432a09e0f761d965b2d74e51150b65933af70dc6156a367115a", 552),
+        Scenario("dense", 400, 0.014, 0.022, 20260614, "f7d2ced74b2c12787499d25dc8ab488fe255b8ef8a75f833f6524ab349f291e7", 588),
+        Scenario("sparse", 150, 0.06, 0.09, 7, "f89a660bbcb6d664d42c5fc36c3c7ec553ec76d52e337577f8d318d05af207bc", 54),
+        Scenario("dense, other seed", 400, 0.014, 0.022, 99, "df936456edefe76b682ca012ea9bc7fca707dd537ad32f472bd9605a8a6a94cd", 552),
     )
 
     @Test

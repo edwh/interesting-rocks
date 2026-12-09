@@ -118,7 +118,8 @@ class AlertEngine(parts: EngineParts) {
      * balanced fixes is never asked for a precise one (review 2, AN-02). The plan is worked out from the nearest place less
      * the fix's accuracy, the nearest it can be. Nothing else changes: not the last position, the speed, the stationary
      * anchor, the streaks or the nearest reported; the fix is never stationary. Unknown accuracy, and a fix no later than
-     * the last accepted one, move nothing. The TypeScript engine's `coarse` is the same rule.
+     * the last accepted one, move nothing. A coarse fix that asks for high accuracy asks for a bounded burst of it, not for
+     * level 0 for good (alerts.md 4.7 rule 7, [Plan.coarse]; review 3 FA-01). The TypeScript engine's `coarse` is the same rule.
      */
     private fun coarse(f: Fix): Decision {
         val acc = f.accuracyM
@@ -126,7 +127,8 @@ class AlertEngine(parts: EngineParts) {
         if (acc == null || !acc.isFinite() || acc < 0 || (prev != null && f.elapsedMs <= prev.elapsedMs)) return none(NoneReason.ACCURACY)
         val centre = nearest(f)
         val nearestM = if (centre == null) null else maxOf(0.0, centre - acc)
-        lastRequest = Plan.next(plan, PlanInput(nearestM, speedSmooth, false, streak.isNotEmpty(), f.elapsedMs))
+        val input = PlanInput(nearestM, speedSmooth, false, streak.isNotEmpty(), f.elapsedMs)
+        lastRequest = Plan.coarse(plan, input, CoarseSpot(f.lat, f.lon, acc), lastRequest)
         return none(NoneReason.ACCURACY)
     }
 
@@ -260,8 +262,12 @@ class AlertEngine(parts: EngineParts) {
         // 7. stationary
         var anc = anchor
         if (anc == null || Geo.distM(anc.lat, anc.lon, f.lat, f.lon) >= p.stationaryMoveM) {
-            // the phone moved 50 m (not merely a first position): the silence rule's waits start again (4.7 rule 6)
-            if (anc != null) plan.bursts = 0
+            // the phone moved 50 m (not merely a first position): the silence rule's waits start again (4.7 rule 6), and the
+            // next coarse call for high accuracy is a new one (rule 7)
+            if (anc != null) {
+                plan.bursts = 0
+                plan.coarseAnchor = null
+            }
             anc = Pos(f.lat, f.lon, f.elapsedMs)
             anchor = anc
         }

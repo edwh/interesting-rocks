@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { initialPlanState, nextPlan, requestFor, silenceDue, silencePlan, silenceWaitMs, wantedLevel } from './plan'
+import { coarsePlan, initialPlanState, nextPlan, requestFor, silenceDue, silencePlan, silenceWaitMs, wantedLevel } from './plan'
 import { POLICY } from './policy'
 
 const S = 4 // the stationary row
@@ -150,12 +150,30 @@ describe('the silence rule (alerts.md 4.7 rule 6)', () => {
     expect(silenceDue(st, level1, POLICY)).toBe(300000)
   })
 
-  it('CU-ALERT-87 at level 0 nothing is asked: the request is already high accuracy [REQ-12]', () => {
+  it('CU-ALERT-87 level 0 held by a position stays while positions come; with none for 120 s it gives way to level 1, counted as a burst that found nothing (review 3 FA-01) [REQ-12]', () => {
     const st = initialPlanState()
     const r = nextPlan(st, { nearestM: 200, speedSmooth: 1.4, stationary: false, inside: false, elapsedMs: 0 }, POLICY)
     expect(r.level).toBe(0)
-    expect(silenceDue(st, r, POLICY)).toBeNull()
-    expect(silencePlan(st, 3_600_000, r, POLICY)).toBe(r)
+    expect(silenceDue(st, r, POLICY)).toBe(120000)
+    expect(silencePlan(st, 119999, r, POLICY)).toBe(r)
+    // a position at 100 s: level 0 stays and the 120 s start again from it
+    nextPlan(st, { nearestM: 200, speedSmooth: 1.4, stationary: false, inside: false, elapsedMs: 100000 }, POLICY)
+    expect(silenceDue(st, r, POLICY)).toBe(220000)
+    const down = silencePlan(st, 220000, r, POLICY)
+    expect(down).toEqual(level1)
+    expect(st.level).toBe(1)
+    expect(st.bursts).toBe(1)
+    expect(silenceDue(st, down, POLICY)).toBe(220000 + 120000)
+  })
+
+  it('CU-ALERT-89 a call later than the time named (an alarm delivered late) acts then, and the next wait counts from it, not from the time named [REQ-12]', () => {
+    const st = initialPlanState()
+    silencePlan(st, 0, level1, POLICY)
+    const high = silencePlan(st, 95000, level1, POLICY) // named 60000, delivered 35 s late
+    expect([high.priority, high.level]).toEqual(['high', 0])
+    expect(silenceDue(st, high, POLICY)).toBe(95000 + 120000)
+    expect(silencePlan(st, 300000, high, POLICY)).toBe(level1) // the burst's end delivered 85 s late
+    expect(silenceDue(st, level1, POLICY)).toBe(300000 + 120000)
   })
 
   it('CU-ALERT-88 a position ends the burst and the ordinary rules step down; a slower level wanted for 60 s is taken with no further position [REQ-12]', () => {
@@ -170,5 +188,60 @@ describe('the silence rule (alerts.md 4.7 rule 6)', () => {
     const down = silencePlan(st, 130000, high, POLICY)
     expect(down).toEqual(level3)
     expect(silenceDue(st, down, POLICY)).toBe(70000 + 2 * 270000)
+  })
+})
+
+describe('positions too coarse to decide on (alerts.md 4.7 rule 7, review 3 FA-01)', () => {
+  const level1 = requestFor(1, null, null, POLICY)
+  const still = requestFor(S, null, null, POLICY)
+  const near = (elapsedMs: number) => ({ nearestM: 0, speedSmooth: null, stationary: false, inside: false, elapsedMs })
+  const here = { lat: 54, lon: -2, accM: 900 }
+
+  it('CU-ALERT-251 a coarse call for level 0 is a burst of at most 120 s that gives way to the stationary level, and the next try is at the doubled wait [REQ-12]', () => {
+    const st = initialPlanState()
+    silencePlan(st, 0, level1, POLICY)
+    const high = coarsePlan(st, near(20000), here, level1, POLICY)
+    expect([high.priority, high.level]).toEqual(['high', 0])
+    expect(silenceDue(st, high, POLICY)).toBe(140000)
+    const rest = silencePlan(st, 140000, high, POLICY)
+    expect(rest).toEqual(still)
+    expect(silenceDue(st, rest, POLICY)).toBe(140000 + 600000)
+  })
+
+  it('CU-ALERT-252 more coarse calls from where the phone lay change nothing: they neither end the burst nor start the clock again [REQ-12]', () => {
+    const st = initialPlanState()
+    silencePlan(st, 0, level1, POLICY)
+    const high = coarsePlan(st, near(20000), here, level1, POLICY)
+    expect(coarsePlan(st, near(25000), { lat: 54.0045, lon: -2, accM: 900 }, high, POLICY)).toBe(high)
+    expect(silenceDue(st, high, POLICY)).toBe(140000)
+    const rest = silencePlan(st, 140000, high, POLICY)
+    expect(coarsePlan(st, near(200000), here, rest, POLICY)).toBe(rest)
+    expect(silenceDue(st, rest, POLICY)).toBe(740000)
+  })
+
+  it('CU-ALERT-253 a coarse call from farther than the two accuracies together is a movement: high accuracy at once and the doubling starts again [REQ-12]', () => {
+    const st = initialPlanState()
+    silencePlan(st, 0, level1, POLICY)
+    let r = coarsePlan(st, near(20000), { lat: 54, lon: -2, accM: 80 }, level1, POLICY)
+    r = silencePlan(st, 140000, r, POLICY)
+    r = silencePlan(st, 740000, r, POLICY)
+    r = silencePlan(st, 860000, r, POLICY)
+    expect(st.bursts).toBe(2)
+    // 200 m on is more than 80 m + 80 m
+    const moved = coarsePlan(st, near(900000), { lat: 54.0018, lon: -2, accM: 80 }, r, POLICY)
+    expect([moved.priority, moved.level]).toEqual(['high', 0])
+    expect(st.bursts).toBe(1)
+    expect(silenceDue(st, moved, POLICY)).toBe(1020000)
+  })
+
+  it('CU-ALERT-254 a coarse position that does not ask for level 0 is an ordinary position: it ends a burst and the plan moves by its rows [REQ-12]', () => {
+    const st = initialPlanState()
+    silencePlan(st, 0, level1, POLICY)
+    const high = coarsePlan(st, near(20000), here, level1, POLICY)
+    const r = coarsePlan(st, { ...near(30000), nearestM: 500 }, here, high, POLICY)
+    expect(st.burstAtMs).toBeNull()
+    expect(st.slowerSinceMs).toBe(30000)
+    expect(r.level).toBe(0)
+    expect(silenceDue(st, r, POLICY)).toBe(90000)
   })
 })

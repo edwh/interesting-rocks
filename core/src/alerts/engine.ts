@@ -2,7 +2,7 @@
 // `PointIndex` and `PlaceDirectory`, never the clock (every time comes in with the fix), and persists nothing:
 // it returns state operations, applies them to its own copy at once, and the caller stores the same operations.
 import { bearingDeg, boxFor, distM, roundHalfUp } from './geo'
-import { initialPlanState, nextPlan, requestFor, silenceDue, silencePlan, type PlanState } from './plan'
+import { coarsePlan, initialPlanState, nextPlan, requestFor, silenceDue, silencePlan, type PlanState } from './plan'
 import { POLICY, type Policy } from './policy'
 import { alertLayerIndexes, eligible, isQuiet, radiusFor, rankPlaces, type Rankable } from './rules'
 import { applyOp, emptyState, fromPersisted } from './stateOps'
@@ -177,7 +177,8 @@ export class AlertEngine {
    * balanced fixes is never asked for a precise one (review 2, AN-02). The plan is worked out from the nearest place less
    * the fix's accuracy, the nearest it can be. Nothing else changes: not the last position, the speed, the stationary
    * anchor, the streaks or the nearest reported; the fix is never stationary. Unknown accuracy, and a fix no later than
-   * the last accepted one, move nothing.
+   * the last accepted one, move nothing. A coarse fix that asks for high accuracy asks for a bounded burst of it, not for
+   * level 0 for good (alerts.md 4.7 rule 7, `coarsePlan`; review 3 FA-01).
    */
   private coarse(f: Fix): Decision {
     const acc = f.accuracyM
@@ -186,7 +187,10 @@ export class AlertEngine {
     const centre = this.nearest(f)
     const nearestM = centre === null ? null : Math.max(0, centre - acc)
     if (nearestM !== null) for (const band of [300, 1000, 3000]) this.explain?.({ kind: 'plan', marginM: Math.abs(nearestM - band) })
-    const request = nextPlan(this.plan, { nearestM, speedSmooth: this.speedSmooth, stationary: false, inside: this.streak.size > 0, elapsedMs: f.elapsedMs }, this.policy)
+    const a = this.plan.coarseAnchor
+    if (a !== null) this.explain?.({ kind: 'plan', marginM: Math.abs(distM(a.lat, a.lon, f.lat, f.lon) - (a.accM + acc)) })
+    const input = { nearestM, speedSmooth: this.speedSmooth, stationary: false, inside: this.streak.size > 0, elapsedMs: f.elapsedMs }
+    const request = coarsePlan(this.plan, input, { lat: f.lat, lon: f.lon, accM: acc }, this.lastRequest, this.policy)
     this.lastRequest = request
     return this.none('accuracy', [], request)
   }
@@ -324,8 +328,12 @@ export class AlertEngine {
     this.last = { lat: f.lat, lon: f.lon, elapsedMs: f.elapsedMs }
     // 7. stationary
     if (this.anchor === null || distM(this.anchor.lat, this.anchor.lon, f.lat, f.lon) >= p.stationaryMoveM) {
-      // the phone moved 50 m (not merely a first position): the silence rule's waits start again (4.7 rule 6)
-      if (this.anchor !== null) this.plan.bursts = 0
+      // the phone moved 50 m (not merely a first position): the silence rule's waits start again (4.7 rule 6), and the
+      // next coarse call for high accuracy is a new one (rule 7)
+      if (this.anchor !== null) {
+        this.plan.bursts = 0
+        this.plan.coarseAnchor = null
+      }
       this.anchor = { lat: f.lat, lon: f.lon, elapsedMs: f.elapsedMs }
     }
     const stationary = f.elapsedMs - this.anchor.elapsedMs >= p.stationaryAfterMs
