@@ -16,7 +16,7 @@ These are decisions, taken so that two independent implementations agree. They a
 
 | Topic | Decision |
 |---|---|
-| Order of checks | The first failure in this order is the answer: `v`, `id`, `place` (id, layer, name, pos, src, wikidata, dataVersion), `day`, `outcome`, `origin`, `presence`, `condition`, `needs`, `gone`, `access`, `position`, `details`, `note`, `client`. A part that the outcome does not allow is refused when its turn comes (`part_not_allowed`, before its own contents are looked at). Each invalid fixture breaks exactly one rule, so the order matters only for a report with two faults. |
+| Order of checks | The first failure in this order is the answer: `v`, `id`, `place` (id, layer, name, pos, src, wikidata, dataVersion), `day`, `outcome`, `origin`, `presence`, `fix`, `condition`, `needs`, `gone`, `access`, `position`, `details`, `note`, `client`. A part that the outcome does not allow is refused when its turn comes (`part_not_allowed`, before its own contents are looked at). Each invalid fixture breaks exactly one rule, so the order matters only for a report with two faults. |
 | Status for missing and wrong-type fields | A required field that is absent, or a field of the wrong JSON type (including a number that must be an integer but is not, a `pos` that is not two numbers, a report that is not an object), is `400 bad_request` with `field` and reason `missing` or `wrong_type`. A well-typed value that breaks a rule is `422 invalid`. |
 | `field` | A dotted path to the offending value: `place.pos`, `position.accuracyM`, `details.2.field`, `needs.1`. For the report itself (not an object) it is the empty string. |
 | `reason` | One of: `missing`, `wrong_type` (400); `bad_value` (not one of the listed values), `bad_format`, `bad_length`, `out_of_range`, `in_future`, `too_old`, `duplicate`, `too_many`, `too_many_lines`, `control_char`, `part_not_allowed`, `accuracy_required`, `accuracy_not_allowed`, `move_too_small`, `move_too_far`, `presence_inconsistent`, `report_version_unsupported` (422). |
@@ -25,7 +25,8 @@ These are decisions, taken so that two independent implementations agree. They a
 | Unicode | Strings are put in NFC first (before trimming). Lengths are counted in Unicode code points, not UTF-16 units. `place.name`, `details[].text`: no control characters (U+0000 to U+001F, U+007F to U+009F) at all, line feed included. `note`: line feed only, at most 8 of them. |
 | `place.src` | At most 200 code points. |
 | `presence` shape | `band` is required and one of `at`, `near`, `away`, `unknown`. `at` and `near` need both `distanceM` (integer, 0 to 250 for `at`, 0 to 500 for `near`) and `accuracyM` (integer; at most 50 for `at`, at most 100 for `near`; at least 5 for both); `away` and `unknown` carry neither. Any breach is `presence_inconsistent` on `presence`. A bad `band` value is `bad_value` on `presence.band`. |
-| Notification reports | `origin: "notification"` needs `outcome: "found"` (else `bad_value` on `outcome`) and allows no part but `presence` (else `part_not_allowed` on that part). |
+| Notification reports | `origin: "notification"` needs `outcome: "found"` (else `bad_value` on `outcome`) and allows no part but `presence` (else `part_not_allowed` on that part, `fix` included). |
+| `fix` (decision I-31, api.md 8.0.4) | Allowed with `found` and `not_found` only (else `part_not_allowed` on `fix`). Must be an object (`null` and arrays are `wrong_type` on `fix`). Checked in this order: `fix.lat` present and a number, `fix.lon` the same, `fix.accuracyM` present and an integer (absent `missing`, otherwise `wrong_type`, all 400); then `lat` rounded to 5 decimals must be -90 to 90, `lon` rounded must be -180 to 180, `accuracyM` must be 0 to 100 (else `out_of_range` on that field, 422). Rounding comes before the range check, so -180.000004 is -180 and valid. More than 5 decimals is not an error. Unknown keys inside `fix` are dropped. No check against `presence` or `place.pos`. |
 | `needs` | 1 to 7 values, distinct. An empty list is `bad_length`. A repeated or unknown value is reported at its index (`needs.1`). |
 | `position` distance | The great-circle distance (haversine, Earth radius 6371008.8 m) between `place.pos` and `position` **after both are rounded to 5 decimals**. Under 5 m is `move_too_small`; over 50,000 m is `move_too_far`. All fixtures stay at least 0.5 m clear of both limits. |
 | Rounding | Positions are rounded to 5 decimals, half away from zero; negative zero becomes 0. No fixture sits on a tie. |
@@ -45,6 +46,14 @@ control character that can appear, line feed, is written `\n`; U+2028 and U+2029
 Every valid file is judged valid at the clock above, and its canonical form must match. `unicode-nfc.json` carries the
 traps: unknown fields, padding spaces, decomposed accents, unsorted `needs`, extra decimals. `note-500-code-points.json`
 is 500 code points but 592 UTF-16 units. `day-oldest.json` and `id-time-limit.json` sit exactly on the limits.
+
+The `fix` part (decision I-31): `fix-found.json` is a find with a fix and presence `at`; `fix-not-found.json` is a failed search
+with a fix whose keys are out of order, whose `lat` and `lon` have 9 decimals (rounded to 5, no tie) and which carries an unknown
+`altitudeM` (dropped), at the accuracy ceiling of 100; `fix-edges.json` sits on the limits (`lat` 90, `lon` -180.000004 which rounds
+to -180, `accuracyM` 0) and has no presence. A find without a fix stays valid: `found-condition-needs.json`, `position-gps.json`
+and every other find without one. Their canonical texts and hashes were worked out by a separate script (Python, using
+`decimal` for the rounding, not part of the repository), which reproduces the existing canonical files before it was trusted
+with the new ones.
 
 ## `invalid/`
 

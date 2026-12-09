@@ -1,0 +1,4 @@
+{
+  "canonical": "{\"access\":\"restricted\",\"client\":{\"app\":\"1.0.0\",\"platform\":\"android\"},\"day\":\"2026-12-08\",\"fix\":{\"accuracyM\":100,\"lat\":51.50812,\"lon\":-0.12899},\"id\":\"01a25518-8500-7c3a-9d4e-5a1b2c3d4e21\",\"outcome\":\"not_found\",\"place\":{\"id\":\"plaques-1201\",\"layer\":\"plaques\",\"name\":\"Blue plaque, Ada Lovelace\",\"pos\":[51.5073,-0.1276]},\"presence\":{\"accuracyM\":100,\"band\":\"near\",\"distanceM\":150},\"v\":1}",
+  "sha256": "0aa76247381d6f2445e985bf174c4fc211ea04184ad0f7f2a518cd0c37bf5ea7"
+}
