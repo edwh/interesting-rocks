@@ -3,3 +3,8 @@ include ':capacitor-cordova-android-plugins'
 project(':capacitor-cordova-android-plugins').projectDir = new File('./capacitor-cordova-android-plugins/')
 
 apply from: 'capacitor.settings.gradle'
+
+// The advertising plugin, outside Capacitor's generated list (capacitor.config.ts): app/build.gradle decides which builds
+// depend on it. Being a project of the build puts nothing of it into an app that does not depend on it.
+include ':capacitor-community-admob'
+project(':capacitor-community-admob').projectDir = new File('../node_modules/@capacitor-community/admob/android')

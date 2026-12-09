@@ -13,6 +13,15 @@ const identity = JSON.parse(readFileSync(join(__dirname, 'app-identity.json'), '
 }
 const build = process.env.IR_BUILD ?? 'debug'
 const release = build === 'release'
+// The advertising plugin (decision I-38) is never in Capacitor's own list of plugins, on either platform, so no
+// generated file (capacitor.settings.gradle, capacitor.build.gradle, capacitor.plugins.json, the iPhone's package list)
+// ever names it. On Android the app's build.gradle adds it by hand to the builds that carry the advertising kit (a debug
+// build, and a release build given the AdMob ids) and MainActivity registers it there; every other build has no trace of
+// it. The iPhone and iPad app never takes it: Google's kit stops an iPhone app at start unless Info.plist names an AdMob
+// application id, and the iPhone app shows no network adverts.
+const AD_PLUGIN = '@capacitor-community/admob'
+const pkg = JSON.parse(readFileSync(join(__dirname, 'package.json'), 'utf8')) as { dependencies: Record<string, string> }
+const plugins = Object.keys(pkg.dependencies).filter((d) => d !== AD_PLUGIN)
 
 const config: CapacitorConfig = {
   appId: identity.appId,
@@ -25,6 +34,7 @@ const config: CapacitorConfig = {
     allowMixedContent: false,
     webContentsDebuggingEnabled: !release,
     loggingBehavior: release ? 'none' : 'debug',
+    includePlugins: plugins,
   },
   // The iPhone (decision I-22): the same identification and the same debug rules. The page keeps itself clear of the
   // notch and the home bar with env(safe-area-inset-*), so the web view is not inset natively ('never').
@@ -33,6 +43,7 @@ const config: CapacitorConfig = {
     webContentsDebuggingEnabled: !release,
     loggingBehavior: release ? 'none' : 'debug',
     contentInset: 'never',
+    includePlugins: plugins,
   },
   plugins: {
     // The window is edge to edge; the WebView itself is kept clear of the system bars natively, and the page reads

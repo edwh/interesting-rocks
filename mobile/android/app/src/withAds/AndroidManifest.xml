@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only in a build that carries the advertising kit (app/build.gradle; decision I-38). Google's kit stops the app at
+     start unless the manifest names an AdMob application id: a debug build names Google's published sample id, a release
+     build the id given in IR_ADMOB_APP_ID. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="${admobAppId}" />
+    </application>
+</manifest>

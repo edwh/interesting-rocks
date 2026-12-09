@@ -11,6 +11,10 @@
 # (IR_RELEASE_SERVER_URL and IR_RELEASE_DATA_URL override them); IR_TILE_URL is left unset.
 # The privacy notice inside the app is filled with the owner's values (mobile/modules/privacy.ts), the ones the live
 # server's /privacy page shows; each OWNER_* variable already set overrides its default here.
+# Adverts (decision I-38, docs/app/ads-release.md): IR_ADMOB_APP_ID (the app's AdMob application id, into the manifest)
+# and IR_ADMOB_BANNER_ID (the banner unit, into the web build) are both set, or neither. Neither: the release carries
+# no advertising kit at all, and the merged-manifest check below refuses any trace of it. Both: the release carries
+# Google's kit under that application id, and its store declarations must already say so (docs/app/ads-release.md).
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -27,7 +31,10 @@ export OWNER_MAILER_NAME=${OWNER_MAILER_NAME:-our own mail server}
 export OWNER_DELETE_URL=${OWNER_DELETE_URL:-https://interesting-rocks.org/account/delete}
 export OWNER_LOG_DAYS=${OWNER_LOG_DAYS:-14}
 unset IR_TILE_URL IR_BUNDLED_DATA IR_OUT
+export IR_ADMOB_APP_ID=${IR_ADMOB_APP_ID:-}
+export IR_ADMOB_BANNER_ID=${IR_ADMOB_BANNER_ID:-}
 case "$IR_SERVER_URL$IR_DATA_URL" in *http://*) echo "a release must use https addresses"; exit 1 ;; esac
+node scripts/app/ad-ids.mjs || exit 1
 
 [ -f "$IR_UPLOAD_PROPERTIES" ] || { echo "no upload properties at $IR_UPLOAD_PROPERTIES"; exit 1; }
 BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
@@ -69,6 +76,17 @@ grep -q 'ACCESS_BACKGROUND_LOCATION' <<< "$BADGING" && bad "ACCESS_BACKGROUND_LO
 TREE=$("$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK")
 grep -q 'usesCleartextTraffic.*=(type 0x12)0xffffffff' <<< "$TREE" && bad "usesCleartextTraffic is true"
 grep -q 'debuggable.*=(type 0x12)0xffffffff' <<< "$TREE" && bad "debuggable is true"
+
+# The advertising kit (decision I-38): the merged manifest has exactly the kit the ids asked for (none without them;
+# the application id given, with them), and the APK's own manifest agrees about the advertising-ID permission.
+node scripts/app/check-merged-manifest.mjs release || fail=1
+if [ -z "$IR_ADMOB_APP_ID" ]; then
+  grep -q 'com.google.android.gms.permission.AD_ID' <<< "$TREE" && bad "the APK asks for the advertising ID, but no AdMob ids were given"
+  grep -q 'com.google.android.gms.ads' <<< "$TREE" && bad "the APK carries Google's advertising kit, but no AdMob ids were given"
+else
+  grep -q 'com.google.android.gms.permission.AD_ID' <<< "$TREE" || bad "the AdMob ids were given, but the APK has no advertising-ID permission (is the kit in it?)"
+  unzip -p "$APK" 'assets/public/_nuxt/*.js' 2>/dev/null | grep -c -F "$IR_ADMOB_BANNER_ID" > /dev/null || bad "the web build in the APK does not hold the banner unit given in IR_ADMOB_BANNER_ID"
+fi
 
 # The web build inside the APK carries the server's address (a build without it has no sign-in and no reports).
 # grep -c reads to the end, so unzip is never cut off.

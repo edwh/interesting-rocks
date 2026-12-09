@@ -3,14 +3,17 @@
 // design forbids (alerts.md 11, 14; testing.md 10): no background-location permission in any form, no debug receiver in
 // the release manifest and the debug one behind the DUMP permission, only the location foreground-service type, nothing
 // exported that need not be, the geo queries entry, the foreground-service location permission and the service itself.
+// And the advertising kit (decision I-38): a debug build carries it under Google's sample application id; a release
+// carries it, under exactly the id given, only when IR_ADMOB_APP_ID is set, and otherwise has no trace of it.
 //
-//   node scripts/app/check-merged-manifest.mjs [release|debug ...]   default: both
+//   node scripts/app/check-merged-manifest.mjs [release|debug ...]   default: both (IR_ADMOB_APP_ID as for the build)
 //
 // The manifests are the ones `gradlew :app:processReleaseMainManifest :app:processDebugMainManifest` writes (make
 // run-android runs those first). Exit 1 and one line per problem when a check fails; 0 and one line when all pass.
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { SAMPLE_APP_ID } from './ad-ids.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const PKG = 'io.github.edwh.interestingrocks'
@@ -19,6 +22,14 @@ const DEBUG_RECEIVER = `${PKG}.alerts.debug.DebugReceiver`
 
 /** Components that may be exported (everything else must not be): the launcher activity and the library's profile receiver. */
 const EXPORTED_ALLOWED = new Set([`${PKG}.MainActivity`, 'androidx.profileinstaller.ProfileInstallReceiver'])
+/**
+ * Library components that may be exported only behind the permission named, which only the system holds: WorkManager's,
+ * which Google's advertising kit brings into a build with the kit (decision I-38).
+ */
+const EXPORTED_BEHIND = new Map([
+  ['androidx.work.impl.background.systemjob.SystemJobService', 'android.permission.BIND_JOB_SERVICE'],
+  ['androidx.work.impl.diagnostics.DiagnosticsReceiver', 'android.permission.DUMP'],
+])
 
 export function manifestPath(variant, root = ROOT) {
   const V = variant[0].toUpperCase() + variant.slice(1)
@@ -82,9 +93,53 @@ export function checkManifest(source, { variant }) {
 
   for (const c of components) {
     if (!c.exported) continue
-    const ok = EXPORTED_ALLOWED.has(c.name) || (variant === 'debug' && c.name === DEBUG_RECEIVER)
+    const ok =
+      EXPORTED_ALLOWED.has(c.name) ||
+      (variant === 'debug' && c.name === DEBUG_RECEIVER) ||
+      (EXPORTED_BEHIND.has(c.name) && c.permission === EXPORTED_BEHIND.get(c.name))
     if (!ok) problems.push(`${variant}: ${c.kind} ${c.name} is exported (nothing of the alerts plugin may be, except the debug receiver in debug)`)
   }
+  return problems
+}
+
+
+/**
+ * Which advertising kit a variant must carry (decision I-38, mobile/android/app/build.gradle): the AdMob application
+ * id its manifest must name, or null for none of the kit at all. A debug build always has the kit under Google's sample
+ * id; a release has it only when IR_ADMOB_APP_ID is set for the build.
+ */
+export function expectedAdsAppId(variant, env = process.env) {
+  if (variant === 'debug') return SAMPLE_APP_ID
+  const id = (env.IR_ADMOB_APP_ID ?? '').trim()
+  return id === '' ? null : id
+}
+
+/**
+ * The advertising kit in a merged manifest (decision I-38). With `expect` null the build must carry none of it, so
+ * the store declarations of a build without adverts stay true: no advertising-ID permission, none of Android's
+ * ad-services permissions, no start-up provider or activity of Google's ads kit or consent kit, no application id.
+ * With `expect` an id, the manifest names exactly that application id, once (Google's kit stops the app at start
+ * without one).
+ */
+export function checkAdsKit(source, { variant, expect }) {
+  const problems = []
+  const xml = source.replace(/<!--[\s\S]*?-->/g, '')
+  const ids = [...xml.matchAll(/<meta-data\b[^>]*android:name="com\.google\.android\.gms\.ads\.APPLICATION_ID"[^>]*>/g)].map((m) => attr(m[0], 'value'))
+  if (expect === null) {
+    const traces = []
+    for (const m of xml.matchAll(/<uses-permission(?:-sdk-23)?\b[^>]*android:name="([^"]*)"/g)) {
+      if (m[1] === 'com.google.android.gms.permission.AD_ID' || m[1].startsWith('android.permission.ACCESS_ADSERVICES_')) traces.push(`the permission ${m[1]}`)
+    }
+    for (const c of componentsOf(xml)) {
+      if (/^com\.google\.android\.(gms\.ads|ump)\./.test(c.name)) traces.push(`the ${c.kind} ${c.name}`)
+    }
+    if (ids.length > 0) traces.push('an AdMob APPLICATION_ID')
+    for (const t of traces) problems.push(`${variant}: ${t} is in a build that must have no advertising kit (IR_ADMOB_APP_ID is not set)`)
+    return problems
+  }
+  if (ids.length === 0) problems.push(`${variant}: no AdMob application id (com.google.android.gms.ads.APPLICATION_ID) in a build with the advertising kit: the app would stop at start`)
+  else if (ids.length > 1) problems.push(`${variant}: more than one AdMob APPLICATION_ID`)
+  else if (ids[0] !== expect) problems.push(`${variant}: the AdMob APPLICATION_ID is ${ids[0]}, not ${expect}`)
   return problems
 }
 
@@ -98,7 +153,8 @@ function main(argv) {
       failed = true
       continue
     }
-    const problems = checkManifest(readFileSync(file, 'utf8'), { variant })
+    const source = readFileSync(file, 'utf8')
+    const problems = [...checkManifest(source, { variant }), ...checkAdsKit(source, { variant, expect: expectedAdsAppId(variant) })]
     for (const p of problems) console.log(`FAILED: ${p}`)
     if (problems.length) failed = true
     else console.log(`merged ${variant} manifest: ok`)

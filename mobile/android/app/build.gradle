@@ -5,6 +5,24 @@ def appVersion = file('../../../VERSION').text.trim()
 def (verMajor, verMinor, verPatch) = appVersion.tokenize('.').collect { it as int }
 def appVersionCode = verMajor * 1000000 + verMinor * 10000 + verPatch * 100
 
+// The advertising kit (decision I-38; docs/app/ads-release.md). Google's Mobile Ads and consent kits come with the
+// plugin @capacitor-community/admob, which Capacitor's own plugin list never names (capacitor.config.ts): it is added
+// here, to some builds only, and MainActivity registers it through AdsKit (src/withAds or src/noAds).
+//   debug:   always carries the kit, under Google's published sample application id, which can only ever show test
+//            adverts (https://developers.google.com/admob/android/quick-start); the app asks for Google's test unit.
+//   release: carries the kit only when IR_ADMOB_APP_ID is set (scripts/app/release-aab.sh sets it together with the
+//            banner unit). Without it the release has no advertising kit at all: no advertising-ID permission, no
+//            start-up provider, no application id, which keeps today's store declarations true.
+// Google's kit stops the app at start unless the manifest names an application id, so wherever the kit is, so is
+// src/withAds/AndroidManifest.xml with the id.
+def ADMOB_SAMPLE_APP_ID = 'ca-app-pub-3940256099942544~3347511713'
+def admobReleaseAppId = (System.getenv('IR_ADMOB_APP_ID') ?: '').trim()
+def releaseHasAds = !admobReleaseAppId.isEmpty()
+if (releaseHasAds) {
+    if (!(admobReleaseAppId ==~ /^ca-app-pub-\d{16}~\d{10}$/)) throw new GradleException('IR_ADMOB_APP_ID is not an AdMob application id (ca-app-pub-<16 digits>~<10 digits>)')
+    if (admobReleaseAppId == ADMOB_SAMPLE_APP_ID) throw new GradleException("IR_ADMOB_APP_ID is Google's sample id, which a release must never carry")
+}
+
 android {
     namespace = "io.github.edwh.interestingrocks"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -52,14 +70,29 @@ android {
         debug {
             // Installs beside a release build; src/debug also renames the app and allows cleartext to the emulator host.
             applicationIdSuffix ".dev"
+            manifestPlaceholders = [admobAppId: ADMOB_SAMPLE_APP_ID]
         }
         release {
             if (uploadPropsPath) signingConfig signingConfigs.upload
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (releaseHasAds) manifestPlaceholders = [admobAppId: admobReleaseAppId]
+        }
+    }
+    // With the kit: the application id in the manifest and AdsKit registering the plugin; without it, an AdsKit that
+    // does nothing and no manifest of the kit's (the debug and release source sets have no manifest of their own).
+    sourceSets {
+        debug {
+            manifest.srcFile 'src/withAds/AndroidManifest.xml'
+            java.srcDir 'src/withAds/java'
+        }
+        release {
+            if (releaseHasAds) manifest.srcFile 'src/withAds/AndroidManifest.xml'
+            java.srcDir(releaseHasAds ? 'src/withAds/java' : 'src/noAds/java')
         }
     }
 }
+if (!releaseHasAds) logger.lifecycle('release has NO advertising kit: IR_ADMOB_APP_ID is not set')
 
 // Debug builds always have version code 1, so any release build is newer than a debug one.
 androidComponents {
@@ -84,6 +117,9 @@ dependencies {
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     implementation project(':capacitor-cordova-android-plugins')
+    // The advertising plugin and, through it, Google's Mobile Ads and consent kits (see the top of this file).
+    debugImplementation project(':capacitor-community-admob')
+    if (releaseHasAds) releaseImplementation project(':capacitor-community-admob')
 }
 
 apply from: 'capacitor.build.gradle'
