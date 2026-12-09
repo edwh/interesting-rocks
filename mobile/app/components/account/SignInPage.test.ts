@@ -176,6 +176,22 @@ describe('SignInPage', () => {
     expect(w.emitted('leave')).toHaveLength(1)
   })
 
+  it('CT-SIGNIN-18 opening the privacy notice from the screen does not answer a waiting requireSignIn; leaving the screen does [REQ-07]', async () => {
+    const { w, account } = await setup()
+    let answer: boolean | null = null
+    void account.waitForSignInScreen().then((ok) => (answer = ok))
+    await w.get('[data-testid=signin-privacy]').trigger('click')
+    expect(w.emitted('privacy')).toHaveLength(1)
+    w.unmount()
+    await flushPromises()
+    expect(answer).toBeNull()
+    const back = mount(SignInPage, { global: { plugins: [app.pinia], provide: { [SERVICES_KEY as symbol]: app.services } } })
+    back.unmount()
+    wrappers = []
+    await flushPromises()
+    expect(answer).toBe(false)
+  })
+
   it('CT-SIGNIN-17 the link expiring after 15 minutes shows the expiry line above the field [REQ-07]', async () => {
     const { w } = await setup()
     await ask(w, 'me@example.org')

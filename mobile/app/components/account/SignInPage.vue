@@ -107,9 +107,16 @@ async function signOut(): Promise<void> {
   }
 }
 
+/** The privacy notice is opened over this screen and Back returns here: that is not leaving it. */
+let toPrivacy = false
+function privacy(): void {
+  toPrivacy = true
+  emit('privacy')
+}
+
 onBeforeUnmount(() => {
   tick?.()
-  account.settleSignInRequests()
+  if (!toPrivacy) account.settleSignInRequests()
 })
 </script>
 
@@ -129,7 +136,7 @@ onBeforeUnmount(() => {
     @change="change"
     @done="emit('leave')"
     @back="emit('leave')"
-    @privacy="emit('privacy')"
+    @privacy="privacy"
     @sign-out="signOut"
   />
 </template>
