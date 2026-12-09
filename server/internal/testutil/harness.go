@@ -56,7 +56,11 @@ type options struct {
 	unlimited bool
 	hooks     auth.Hooks
 	mailer    mail.Mailer
+	wait      func(time.Duration) <-chan time.Time
 }
+
+// WithWait replaces how the server's timed jobs (the daily prune, the hourly sweep) wait, so a test fires them.
+func WithWait(f func(time.Duration) <-chan time.Time) Option { return func(o *options) { o.wait = f } }
 
 // Option changes how New builds the harness.
 type Option func(*options)
@@ -130,7 +134,7 @@ func New(t *testing.T, opts ...Option) *Harness {
 	}
 	srv, err := api.New(api.Options{
 		Config: cfg, DB: db, Clock: clk, Mailer: mailer, Logger: api.NewLogger(logs, slog.LevelInfo), Secret: secret,
-		Version: "9.9.9", Unlimited: o.unlimited, Hooks: o.hooks,
+		Version: "9.9.9", Unlimited: o.unlimited, Hooks: o.hooks, Wait: o.wait,
 	})
 	if err != nil {
 		t.Fatalf("build server: %v", err)
@@ -305,7 +309,7 @@ func (h *Harness) Restart() {
 	}
 	srv, err := api.New(api.Options{
 		Config: h.Cfg, DB: h.DB, Clock: h.Clock, Mailer: mailer, Logger: api.NewLogger(h.Logs, slog.LevelInfo), Secret: h.Secret,
-		Version: "9.9.9", Unlimited: h.opts.unlimited, Hooks: h.opts.hooks,
+		Version: "9.9.9", Unlimited: h.opts.unlimited, Hooks: h.opts.hooks, Wait: h.opts.wait,
 	})
 	if err != nil {
 		h.T.Fatalf("rebuild server: %v", err)

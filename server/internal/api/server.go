@@ -37,6 +37,9 @@ type Options struct {
 	Unlimited bool
 	// Hooks are test hooks for the sign-in service.
 	Hooks auth.Hooks
+	// Wait is how the timed jobs (the daily prune, the hourly sweep) wait: time.After when nil. The time they
+	// wait for is always worked out from Clock, so a test with a fake clock and a fake Wait drives them.
+	Wait func(time.Duration) <-chan time.Time
 }
 
 // Server holds everything a handler may need. Its exported fields are for feature packages' handlers; none of
@@ -62,6 +65,7 @@ type Server struct {
 	queue     *mail.Queue
 	queueOnce sync.Once
 	manifest  manifestCache
+	wait      func(time.Duration) <-chan time.Time
 }
 
 // New builds the server: limiters, routes of every registered feature, the pipeline.
@@ -79,7 +83,10 @@ func New(o Options) (*Server, error) {
 	s := &Server{
 		Cfg: o.Config, DB: o.DB, Clock: o.Clock, Mail: o.Mailer, Accounts: acc, Secret: o.Secret, Version: o.Version,
 		log: o.Logger, mux: http.NewServeMux(), limiters: map[string]*ratelimit.Buckets{}, unlimited: o.Unlimited,
-		inflight: make(chan struct{}, max(o.Config.MaxInflight, 1)),
+		inflight: make(chan struct{}, max(o.Config.MaxInflight, 1)), wait: o.Wait,
+	}
+	if s.wait == nil {
+		s.wait = time.After
 	}
 	s.Auth = auth.New(o.DB, o.Clock, o.Mailer, acc, auth.Settings{
 		PublicURL: o.Config.PublicURL, ReviewEmail: o.Config.ReviewEmail, Secret: o.Secret,
@@ -183,6 +190,7 @@ func (s *Server) Run(ctx context.Context, ln net.Listener) error {
 		go l.Run(bg)
 	}
 	go s.RunPrune(bg)
+	go s.RunHourly(bg)
 
 	srv := s.HTTPServer()
 	errc := make(chan error, 1)

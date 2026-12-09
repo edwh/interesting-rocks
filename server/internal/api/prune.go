@@ -6,6 +6,8 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	"interestingrocks/internal/prune"
 )
 
 // PruneFunc is one step of the daily job. It does its own transactions and returns an error without stopping
@@ -63,23 +65,62 @@ func (s *Server) Prune(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-// RunPrune runs the prune 60 seconds after start and then once a day at PRUNE_HOUR (server local time), until
-// ctx ends.
+// RunPrune runs the prune 60 seconds after start and then once a day at PRUNE_HOUR (the clock's zone, the server's
+// local time), until ctx ends. The time comes from the injected clock (prune.Loop), so a test drives it.
 func (s *Server) RunPrune(ctx context.Context) {
-	next := time.NewTimer(60 * time.Second)
-	defer next.Stop()
+	prune.Loop(ctx, s.Clock, s.Cfg.PruneHour, s.wait, func(ctx context.Context) { _ = s.Prune(ctx) })
+}
+
+// HourlyFunc is one hourly job. It does its own transactions and returns an error without stopping the others.
+type HourlyFunc func(ctx context.Context, s *Server) error
+
+var hourlyJobs = map[string]HourlyFunc{}
+
+// RegisterHourly adds a job run at the top of every hour of the clock while the server runs (the maturity sweep of
+// design 7.3). Call it from an init() function.
+func RegisterHourly(name string, f HourlyFunc) {
+	pruneMu.Lock()
+	defer pruneMu.Unlock()
+	if _, dup := hourlyJobs[name]; dup {
+		panic("api: hourly job registered twice: " + name)
+	}
+	hourlyJobs[name] = f
+}
+
+// Hourly runs every hourly job once, in name order, and returns their errors joined.
+func (s *Server) Hourly(ctx context.Context) error {
+	pruneMu.Lock()
+	names := make([]string, 0, len(hourlyJobs))
+	for n := range hourlyJobs {
+		names = append(names, n)
+	}
+	pruneMu.Unlock()
+	sort.Strings(names)
+	var errs []error
+	for _, n := range names {
+		pruneMu.Lock()
+		f := hourlyJobs[n]
+		pruneMu.Unlock()
+		if err := f(ctx, s); err != nil {
+			s.log.Error("hourly job failed", "job", n, "err", err.Error())
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// RunHourly runs the hourly jobs at the top of every hour of the injected clock until ctx ends.
+func (s *Server) RunHourly(ctx context.Context) {
 	for {
+		now := s.Clock.Now()
 		select {
 		case <-ctx.Done():
 			return
-		case <-next.C:
-			_ = s.Prune(ctx)
-			now := time.Now()
-			at := time.Date(now.Year(), now.Month(), now.Day(), s.Cfg.PruneHour, 0, 0, 0, now.Location())
-			if !at.After(now) {
-				at = at.AddDate(0, 0, 1)
-			}
-			next.Reset(time.Until(at))
+		case <-s.wait(now.Truncate(time.Hour).Add(time.Hour).Sub(now)):
 		}
+		if ctx.Err() != nil {
+			return
+		}
+		_ = s.Hourly(ctx)
 	}
 }

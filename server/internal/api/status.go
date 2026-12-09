@@ -27,8 +27,13 @@ func init() {
 		return status.Recompute(ctx, db, now, places...)
 	})
 	// The sweeps of design 7.3 (removal markers are pruned by the retention step, package prune). The maturity sweep
-	// is meant to run hourly; the frame has only the daily prune, so it runs there (with MinAccountAge 0,
-	// decisions.md I-08, it has nothing to do).
+	// runs at the top of every hour; the daily prune runs it too, which catches up after the server was stopped
+	// (it is idempotent). With MinAccountAge 0 (decisions.md I-08) it has nothing to do.
+	RegisterHourly("maturity", func(ctx context.Context, s *Server) error {
+		matured, err := status.MaturitySweep(ctx, s.DB, s.Clock.Now())
+		s.log.Info("hourly", "job", "maturity", "matured", matured)
+		return err
+	})
 	RegisterPrune("status", func(ctx context.Context, s *Server) error {
 		now := s.Clock.Now()
 		matured, err1 := status.MaturitySweep(ctx, s.DB, now)
