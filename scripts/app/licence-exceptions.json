@@ -1,0 +1,20 @@
+{
+  "about": "Packages used only to build the app, under a licence outside the allow-list that is not forbidden (decisions.md I-14, architecture.md section 12). None of them ships in the app; check-licences.mjs fails if one does.",
+  "exceptions": [
+    {
+      "name": "lightningcss*",
+      "licence": "MPL-2.0",
+      "reason": "CSS minifier run by the build tools (Vite and Nuxt); its output is our CSS, the tool itself is not shipped. MPL-2.0 is file-level copyleft and places no terms on the app."
+    },
+    {
+      "name": "caniuse-lite",
+      "licence": "CC-BY-4.0",
+      "reason": "Browser support data read by browserslist and autoprefixer while building; no part of it ships."
+    },
+    {
+      "name": "pako",
+      "licence": "(MIT AND Zlib)",
+      "reason": "Compression used by jszip inside the build tools; the app uses fflate (MIT) and pako is not in the bundle. Zlib is a permissive licence."
+    }
+  ]
+}
