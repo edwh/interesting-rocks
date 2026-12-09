@@ -125,15 +125,19 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     })
     dbDir = mkdtempSync(join(tmpdir(), 'rocks-e2e-'))
     const log = openSync(join(results, 'server.log'), 'w')
-    server = spawn(bin, [], {
+    // The server's own command and settings (server/README.md): test mode, a state folder of its own, and each mail
+    // written as a file under it, where a test can read the sign-in link.
+    mkdirSync(join(dbDir, 'outbox'), { recursive: true })
+    server = spawn(bin, ['serve'], {
       cwd: root,
       stdio: ['ignore', log, log],
       env: {
         ...process.env,
+        ROCKS_ENV: 'test',
         LISTEN: `127.0.0.1:${ports.server}`,
-        ROCKS_DB: join(dbDir, 'rocks.db'),
-        IR_BASE_URL: `http://127.0.0.1:${ports.web}`,
-        IR_OWNER_EMAILS: 'owner-e2e@example.test',
+        STATE_DIR: dbDir,
+        MAIL_OUTBOX_DIR: join(dbDir, 'outbox'),
+        REVIEWER_EMAILS: 'owner-e2e@example.test',
       },
     })
     pids.server = server.pid as number
