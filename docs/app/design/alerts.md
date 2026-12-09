@@ -1204,7 +1204,9 @@ opened the settings (3b, 4a, 4b, 5), coming back carries on. At stage B and on e
 only Stop, pressed in the app or on the lasting notice, is the person stopping it, and after Stop the plugin says `off`.
 A force stop, a swipe from the recent apps that ends the process, a kill by the phone, a restart or an update all leave
 `explore_enabled` at 1 and the status at `paused`, so the next opening resumes without a question when the permissions
-are still there. Nothing ever starts it with the app closed.
+are still there. Nothing ever starts it with the app closed. The time limit (`stopped_auto`, `explore_enabled` 0) is
+read as the person's own choice, made in advance, and is not resumed on opening (decided by the fixer, 9 December: I-34
+names only kills, restarts and updates as resumable, and resuming after the limit would defeat the setting).
 
 ### 8.3 Location request parameters
 
