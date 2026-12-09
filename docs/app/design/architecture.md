@@ -1290,3 +1290,77 @@ An iPhone project and its CI job; Capacitor 9; MapLibre; our own tiles and offli
 background sync (only the native alert actions run in the background); remote logging or crash reporting;
 Android App Links for place links; automated TalkBack tests; true-north correction; release minification
 (R8).
+
+## 19. As built (milestone 1)
+
+Recorded after milestone 1 was built. Where this list and the sections above disagree, this list says what
+the code does; the sections above are kept as designed.
+
+**Core and ports (sections 1, 2, 5).**
+- `core/` is typechecked as two programs: `tsconfig.json` (source only, lib ES2023, `types: []`, excluding
+  `*.test.ts` and `*.testkit.ts`) and `tsconfig.test.json` (tests and testkits). One program could not keep
+  R1, because Vitest's types and any `/// <reference types="node" />` bring Node and DOM names into all of it.
+  `core/src/ports/platform-names.check.ts` proves a platform name does not compile, and `make verify-core`
+  also fails if the source program loads any `@types` package.
+- `Services` has `storage: StorageFactory` instead of `placesDb` and `userDb`, plus `points`, `installer` and
+  `geocoder`; the data store holds the opened stores (`data.md` 20).
+- The alerts wire types are in `core/src/ports/alerts.ts` with an `Alert` prefix where names clashed
+  (`AlertOutboxRow`, `AlertCapabilities`, ...), because `core/src/index.ts` re-exports every area with
+  `export *`. `geo` exports the grid's `Box` as `GridBox` for the same reason.
+- No `SystemClock` in core (it needs timers); it lives in the app's clock adapter. Fakes in core: `FakeClock`,
+  `MemoryPrefs`, `MemorySecureStore`, `MemoryFiles`; the other fakes are in `mobile/app/lib/adapters/<name>/fake.ts`.
+- `tileUrl` is OpenStreetMap when nothing sets it; `''` from any source means none.
+- The stored filters (`ir.filters.v1`) keep `layerOverrides` (changes only; a layer not in it takes
+  `defaultOn`) and an optional `near.ll: [lat, lon]` so a searched town or postcode is remembered. Group
+  open or closed state is kept apart, under `ir.filters.open.v1`.
+- `Delays` adds `toastMs` 5000 and `toastActionMs` 12000 (ux.md S-24, not 4000), `workerReadyMs`,
+  `stageBWaitMs` and `stageBJobMs`. Settings keep `dataMode` (`auto` or `ask`, ux.md S-19) instead of a
+  "download on mobile data" flag, and add `contrast`, `textSize` and `haptics`.
+- Heading smoothing is in `mobile/app/lib/position/heading.ts`; there is no `core/src/geo/heading.ts`.
+
+**App shell (sections 3, 6, 7).**
+- `window.__IR_TEST__` is read only through `mobile/app/lib/testhooks.ts`; `isNativePlatform()` reads the
+  global `Capacitor` object so only `phone.ts` files import Capacitor packages.
+- The fatal screen has Try again, Get the places again and Show details; Show log and Share log are not built.
+- The layer stack has an extra kind, `suggest`, for the Places near suggestion panel, so Back closes it first.
+- Boot shows the plain start screen with progress before the map and the Welcome sheet; the Welcome sheet's
+  installing state is not built. Stage B checks the location permission and starts connectivity; sync,
+  device registration, alerts and the automatic data check are seams for later milestones.
+
+**Map (section 9).**
+- `hit.ts` is in `mobile/app/lib/map/`, not `core/src/geo/`. A tap returns the nearest item within 24 px (ties
+  to the one drawn last); a cluster alone; for places, all within 24 px of the tap or 6 px of the nearest,
+  nearest first, at most 20. One opens the card, more the chooser (which shows 8).
+- The accuracy circle is drawn when at least 8 px across, and a zoom by hand also stops follow (ux.md S-03 and
+  S-04 rather than 9.6). First start fits Great Britain and Northern Ireland (ux.md D-UX-17), not [54.4, -2.8]
+  at zoom 6. The attribution is bottom left (ux.md D-UX-19).
+- The worker gets a copy of the points buffer so the main-thread fallback can start again; requests made before
+  init are sent after it. The overview is drawn with `maxDataZoom` 9; `OverviewLayer` sets `globalThis.L` for
+  protomaps-leaflet. The loading, no-places and overview-unavailable chips are drawn inside `MapView`.
+- The port names are `numbersForIds` and `namesForNumbers`, not `rowsForIds` and `namesForRows`.
+- The points file has no part count, so the 24 px "multi" pin variant is never drawn.
+
+**Build (section 11).**
+- `make verify` runs the parts core, data, server, mobile, e2e and android in order and stops at the first
+  failure; there is no `part.mjs`, `summary.mjs` or `summary.jsonl`: the Makefile records each part in
+  `.verify/` and prints the summary. A part that cannot run prints `SKIPPED (not a pass)` and exits 0, or 1
+  under `STRICT=1`. `verify-go` is `verify-server`, `verify-app` is `verify-mobile`, and `verify-data` is new
+  (the data build tests, every script test, the text, token, licence and matrix checks, then `make data`).
+  `make verify` does not include the emulator; `make verify-emulator` runs `scripts/app/emulator.sh smoke`.
+- Not built yet: `check-versions`, `check-stack`, `check-imports`, `check-sources`, `check-apk`,
+  `check-no-secrets`, `check-bundle`, `verify-fast`, `apk-e2e`, `bundle`, `hooks`, `perf`, `mutants`.
+- `make apk` depends on `make data`, so the APK always carries the real snapshot. Android JVM tests run for both
+  plugins (`ir-alerts` and `ir-data`).
+- There is no `generate:e2e` script: Playwright's global set-up builds the e2e site with `IR_BUILD=e2e
+  IR_OUT=.output-e2e IR_BUNDLED_DATA=<fixture v1>` (`IR_E2E_SKIP_BUILD=1` skips it), and `nuxt.config.ts`
+  serves `IR_BUNDLED_DATA` at `/data/snapshot`.
+- `.circleci/config.yml` has one job per part with `STRICT=1` (core, data, server, mobile, e2e,
+  android-debug); no check jobs and no release workflow yet. No pipeline has run.
+- `scripts/app/check-matrix.mjs` counts `[REQ-nn]` tags by level and fails when a milestone-1 requirement
+  (REQ-01 to 06, 09, 13, 15) has none; `docs/app/test-matrix.json` minimums and the JUnit check of testing.md
+  10 are not built.
+
+**Licences (section 12).** `licences.json` is `{ packages, texts }` with the texts de-duplicated by hash
+inside it, written by the Nuxt module `mobile/modules/licences` into each build at `_nuxt/licences.json`
+and committed at `mobile/app/assets/licences.json`. There is no `app-assets.json`: fonts are listed from
+`mobile/app/assets/fonts`, and the overview map's ODbL is a data credit on the Credits page.
