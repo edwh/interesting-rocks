@@ -13,9 +13,13 @@ async function openSettings(page: Page): Promise<void> {
   await testid(page, 'menu-settings').click()
   await expect(testid(page, 'settings')).toBeVisible()
 }
+/** Back from Settings (reached by the Menu) brings the Menu back over the map (ux.md, BE-BACK-04); Back again closes it. */
 async function backToMap(page: Page): Promise<void> {
   await testid(page, 'route-back').click()
   await expect(testid(page, 'page-map')).toBeVisible()
+  await expect(testid(page, 'layer-menu')).toBeVisible()
+  expect(await api(page, (a) => (a as { pressBack(): Promise<unknown> }).pressBack())).toEqual({ action: 'close-layer', layer: 'menu' })
+  await expect(testid(page, 'layer-menu')).toBeHidden()
 }
 const choose = (page: Page, group: string, label: string) => testid(page, group).getByLabel(label, { exact: true }).check()
 const setView = (page: Page, lat: number, lon: number, zoom: number) =>

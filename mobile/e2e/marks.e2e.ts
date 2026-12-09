@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { testid } from './support/harness'
+import { api, testid } from './support/harness'
 import { closeSheet, expectPlacesDrawn, markAsBefore, reloadApp, settledCount, startOnMap, viewBritain } from './support/map'
 import { controlNetwork } from './support/net'
 
@@ -48,6 +48,10 @@ test.describe('the map after another screen', () => {
     await expect(testid(page, 'settings')).toBeVisible()
     await testid(page, 'route-back').click()
     await expect(testid(page, 'page-map')).toBeVisible()
+    // Back from a screen opened by the Menu brings the Menu back over the map (BE-BACK-04); Back again closes it.
+    await expect(testid(page, 'layer-menu')).toBeVisible()
+    expect(await api(page, (a) => (a as { pressBack(): Promise<unknown> }).pressBack())).toEqual({ action: 'close-layer', layer: 'menu' })
+    await expect(testid(page, 'layer-menu')).toBeHidden()
     await expect(testid(page, 'near-label')).toHaveText('Within 10 miles of your location')
     await testid(page, 'map-list').click()
     await expect(testid(page, 'list-count').first()).toContainText('within 10 miles of your location')
