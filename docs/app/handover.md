@@ -1,7 +1,7 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-9 December 2026, 10:26. Five strands are running; see "Where it stands".
+9 December 2026, 11:10. See "Where it stands".
 
 ## In one paragraph
 
@@ -16,30 +16,42 @@ review pages, export to the corrections file, download and delete my data, deplo
 its tests pass, but it is not deployed anywhere. Sign-in and reports in the app are being built and
 proved against that server now.
 
-## Where it stands (9 December, 10:26)
+## Where it stands (9 December, 11:10)
 
-Five strands are running at once, each by its own agents:
+Done today, beyond the milestones in the table below:
 
-1. **Review round 2 and milestone 4** (one run): the open findings of review 2, the server follow-ups and the
-   sign-in, report and data-update screens; then the three review lenses that were cut off, second opinions and
-   fixes; then milestone 4 joined to the real server and proved. Record: `reviews/review-2-server-and-alerts.md`.
-2. **Google Play, internal testing only.** A signed release of the last fully proved state (the map and nearby
-   alerts, no sign-in yet) is being built from a separate checkout and taken to the internal testing track of
-   the owner's Play developer account, through his own browser. Nothing goes to any other track or to review.
-3. **The server on the owner's host**, at the app's own web address (requirement REQ-07 onwards needs it). It
-   waits for the new domain to be visible, then installs the service, the web entry and mail for the domain.
-4. **The advertisement slot** (REQ-18, decision I-21): stuck to the bottom of the screen, with a placeholder.
-5. **The website** (REQ-19): a placeholder site steering to the app, with the web map at reduced function.
-   It is built and tested locally; publishing it is a separate step after the server is in place.
+- **Google Play:** version 0.1.0 (the map and nearby alerts, no sign-in) is on the internal testing track of
+  the owner's Play developer account. How a release is made: `play-release.md`.
+- **The server is live** at the app's own web address, on the owner's host, with mail for the domain. It is
+  being redeployed now with the review fixes and the redesigned mails.
+- **Review round 2, part one:** all 21 confirmed findings fixed (`reviews/review-2-server-and-alerts.md`).
+- **The advertisement slot** (REQ-18): built, with its placeholder; no advertising network fitted.
+- **The website** (REQ-19): built in `site/` with 82 tests; being published at the app's address now.
+- **Mail** (decision I-24): all four mails use one MJML layout compiled into the server.
+
+Running now:
+
+1. Review round 2, part two: the three lenses that were cut off (the server's answers under load, the native
+   side of alerts, whether the tests can fail), then second opinions, then fixes. After it, in the same run,
+   milestone 4 (the sign-in, report and data-update screens, which are written) is joined to the real server
+   and proved in a browser and on the emulator.
+2. The redeploy of the server and the publishing of the website.
+3. Research and design for trips by route and alerts by activity (REQ-21): `research/trips.md`,
+   `design/trips.md`.
+
+Queued, in this order: a second Play build with sign-in, reports and the advertisement slot; a review round
+for milestone 4, the slot, the website and the mails; the iPhone build through CircleCI to TestFlight
+(REQ-20, decision I-22: it needs the branch pushed to GitHub, which has not been done yet); building trips;
+a final `make verify` and emulator run.
+
+Known loose ends: three browser tests fail since the milestone 4 screens landed (BE-CARD-02, BE-CARD-06,
+BE-OFFLINE-06: the last is a real fault, the app asks the server while offline); the proof step of milestone 4
+must put them right. `make verify` has not been run end to end since review round 1.
 
 Private notes on the Play account, the host and the mail set-up are outside git, in
-`scripts/work/private/app-research/` (`play/`, `hosting.md`).
+`scripts/work/private/app-research/` (`play/`, `hosting.md`, and the agents' reports).
 
-Still to do after these: fit Google AdMob behind the advertisement slot if the owner opens an AdMob account
-(that means accepting Google's agreement, which is his to do; network advertisements also need a consent
-screen, a changed privacy notice and Play's declarations); publish the website; a second Play build with
-sign-in and reports; a review round for milestone 4, the advertisement slot and the website; a final
-`make verify` and emulator run.
+If the session is lost: say "continue the app build" in a new one; this list is the order of what is left.
 
 Decisions taken because of review round 2, for the owner to confirm (`design/decisions.md`):
 
