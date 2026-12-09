@@ -1,9 +1,35 @@
 // Each area's index.ts is re-exported here (decisions.md I-17). Components and stores import deep paths
-// (@rocks/core/<area>); this root file is for tools and plugins that want everything.
+// (@rocks/core/<area>); this root file is for tools and plugins that want everything. Every area is listed; a name
+// two areas both export is a compile error here (TS2308), so the typecheck of core proves there is no clash.
 export * from './a11y'
+export * from './ads'
+export * from './alerts'
+export * from './api'
+export * from './auth'
 export * from './config'
+export * from './credits'
+export * from './data'
+export * from './filters'
+export * from './format'
 export * from './geo'
+export * from './gpx'
+export * from './icons'
 export * from './links'
 export * from './log'
 export * from './nav'
+export * from './places'
+export * from './points'
 export * from './ports'
+export * from './reports'
+export * from './server'
+export * from './sync'
+export * from './text'
+
+// Names two areas both export, each named here once (an explicit export settles the clash); the other area's one
+// keeps its own name under the area's deep path and is given a longer name here.
+export { NEAR_STEPS } from './filters'
+export { NEAR_STEPS as FORMAT_NEAR_STEPS } from './format'
+export type { Verdict } from './reports'
+export type { Verdict as ReconcileVerdict } from './data'
+export { localDay } from './places'
+export { localDay as reportLocalDay } from './reports'
