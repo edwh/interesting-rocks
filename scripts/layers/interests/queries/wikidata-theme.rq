@@ -1,6 +1,9 @@
 # {CLASS_CLAUSE} is "?cls wdt:P279* wd:<Q>." (subclass closure) or "VALUES ?cls{wd:<Q>}" for trees (closure times out)
+# {NI_CLAUSE} is "FILTER NOT EXISTS{?s wdt:P131* wd:Q26}" (not in Northern Ireland), or nothing for caves: with the cave
+# closure that filter makes the query service time out (HTTP 500 after 60 s, December 2026), and build.ingb leaves out
+# Northern Ireland by position anyway (it already did for the caves the filter missed)
 SELECT ?s ?sLabel ?sDescription ?co ?p ?art ?locLabel ?cls ?clsLabel ?inc WHERE{
- ?s wdt:P31 ?cls. {CLASS_CLAUSE} ?s wdt:P625 ?co; wdt:P17 wd:Q145. FILTER NOT EXISTS{?s wdt:P131* wd:Q26}
+ ?s wdt:P31 ?cls. {CLASS_CLAUSE} ?s wdt:P625 ?co; wdt:P17 wd:Q145. {NI_CLAUSE}
  OPTIONAL{?s wdt:P18 ?p} OPTIONAL{?s wdt:P131 ?loc} OPTIONAL{?s wdt:P571 ?inc}
  OPTIONAL{?art schema:about ?s;schema:isPartOf <https://en.wikipedia.org/>}
  SERVICE wikibase:label{bd:serviceParam wikibase:language "en".}}

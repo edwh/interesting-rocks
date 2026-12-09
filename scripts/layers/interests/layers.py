@@ -11,11 +11,16 @@ from q import sparql
 from op import op, osm_extract
 RAW=os.environ.get('LAYER_RAW',build.R);os.makedirs(RAW,exist_ok=True)
 Qd=H+'/queries/'
+NO_NI_FILTER={'caves'}  # the Northern Ireland filter times the cave query out; build.ingb leaves NI out by position
+def wd_query(theme,c):
+    tpl=open(Qd+'wikidata-theme.rq').read()
+    clause='VALUES ?cls{wd:%s}'%c if theme=='trees' else '?cls wdt:P279* wd:%s.'%c
+    ni='' if theme in NO_NI_FILTER else 'FILTER NOT EXISTS{?s wdt:P131* wd:Q26}'
+    return tpl.replace('{CLASS_CLAUSE}',clause).replace('{NI_CLAUSE}',ni)
 def wd_fetch(theme):
-    out={};tpl=open(Qd+'wikidata-theme.rq').read();cl=json.load(open(Qd+'wikidata-themes.json'))[theme]
+    out={};cl=json.load(open(Qd+'wikidata-themes.json'))[theme]
     for c in cl:
-        clause='VALUES ?cls{wd:%s}'%c if theme=='trees' else '?cls wdt:P279* wd:%s.'%c
-        for b in sparql(tpl.replace('{CLASS_CLAUSE}',clause)):
+        for b in sparql(wd_query(theme,c)):
             qid=b['s']['value'].split('/')[-1]
             d=out.setdefault(qid,{'q':qid,'photos':[],'cls':set()})
             d['name']=b['sLabel']['value'];d['desc']=b.get('sDescription',{}).get('value','')
