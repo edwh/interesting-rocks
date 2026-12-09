@@ -505,6 +505,33 @@ describe('MapController: my position', () => {
     expect(s.osm.following.map((f) => f.on)).toEqual([true, false, true, false])
   })
 
+  it('CT-MAP-27c a move the app makes to the person\'s own position is held to the coarse tiles before it starts, whoever asks for it first, until the person moves the map [REQ-14]', () => {
+    // As the map screen does Locate (lib/list/locateFlow): fly to the fix, then start following.
+    const s = setup({ saved: { lat: 52, lon: -1, zoom: 10 } })
+    s.c.setFix(fix(51.5, -2.5), null)
+    s.c.flyTo([51.5, -2.5], 15)
+    expect(s.osm.following[0]).toEqual({ on: true, zoom: 10 })
+    s.c.setFollow('centre')
+    expect(s.osm.following.every((f) => f.on)).toBe(true)
+    // Following ends on a drag: the cap goes with it.
+    s.map.fire('dragstart')
+    expect(s.osm.following.at(-1)).toMatchObject({ on: false })
+
+    // A fly to the person without following (My location): held too, and let go on a zoom by hand.
+    const t = setup({ saved: { lat: 52, lon: -1, zoom: 10 } })
+    t.c.setFix(fix(51.5, -2.5), null)
+    t.c.flyTo([51.50002, -2.50002], 15)
+    expect(t.osm.following).toEqual([{ on: true, zoom: 10 }])
+    t.map.setZoom(17, { animate: false })
+    expect(t.osm.following.at(-1)).toMatchObject({ on: false })
+
+    // A fly anywhere else (a place, a town) is not held.
+    const u = setup({ saved: { lat: 52, lon: -1, zoom: 10 } })
+    u.c.setFix(fix(51.5, -2.5), null)
+    u.c.flyTo([51.6, -2.5], 15)
+    expect(u.osm.following).toEqual([])
+  })
+
   it('CT-MAP-28 keeps the dot updates to one a second and applies the latest [REQ-06]', () => {
     const s = setup()
     s.c.setFix(fix(51.38, -2.36), null)

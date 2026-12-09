@@ -71,6 +71,8 @@ export interface ControllerDeps {
 
 /** The pane names: pins below the position layers, the start point's circle below the pins. */
 const PANE = { near: 'ir-near', canvas: 'ir-pins-canvas', dom: 'ir-pins-dom', position: 'ir-position' } as const
+/** A fly to a point this close to the fix is a move to the person's own position. */
+const AT_FIX_M = 50
 
 export class MapController {
   private map: L.Map | null = null
@@ -92,6 +94,10 @@ export class MapController {
   private palette: Palette = LIGHT_PALETTE
 
   private followMode: FollowMode = 'off'
+  /** The app moved the map to the person's position and the person has not moved it since (decision I-18). */
+  private atFix = false
+  /** What the base layers were last told about holding tiles back. */
+  private tilesHeld = false
   private fix: Fix | null = null
   private heading: number | null = null
   /** True while a move we started is under way, so it is not mistaken for the person's own. */
@@ -242,8 +248,9 @@ export class MapController {
   setFollow(mode: FollowMode): void {
     const step = followStep(this.followMode, mode === 'centre' ? 'locate' : 'stop')
     this.followMode = step.mode
+    if (step.mode === 'off') this.atFix = false
     // Before the map moves to the person: the tiles asked for there must already be the coarse ones.
-    this.d.bases.setFollowing(step.mode === 'centre')
+    this.holdTiles()
     if (step.recentre && this.fix !== null) this.centreOn(this.fix, true)
   }
 
@@ -251,6 +258,12 @@ export class MapController {
   flyTo(point: readonly [number, number], minZoom: number): void {
     const map = this.map
     if (map === null) return
+    // A move to the person's own position (Locate flies there before it starts following; My location flies there
+    // without following) is held to the coarse tiles before it starts (decision I-18), until the person moves the map.
+    if (this.fix !== null && L.latLng(point[0], point[1]).distanceTo([this.fix.lat, this.fix.lon]) <= AT_FIX_M) {
+      this.atFix = true
+      this.holdTiles()
+    }
     this.programmatic = true
     map.setView([point[0], point[1]],Math.max(map.getZoom(), minZoom), { animate: !this.d.reducedMotion() })
   }
@@ -565,12 +578,25 @@ export class MapController {
   }
 
   private followEvent(e: FollowEvent): void {
+    // A drag or a zoom by hand: the map is now where the person put it, so the tiles are no longer held back.
+    if (this.atFix) {
+      this.atFix = false
+      this.holdTiles()
+    }
     if (this.followMode === 'off') return
     const step = followStep(this.followMode, e)
     if (step.mode === this.followMode) return
     this.followMode = step.mode
-    this.d.bases.setFollowing(false) // every event that reaches here ends the following
+    this.holdTiles() // every event that reaches here ends the following
     this.d.events.follow(step.mode)
+  }
+
+  /** The online tiles are held to the coarse zoom while the map follows the person or the app has centred it on them. */
+  private holdTiles(): void {
+    const on = this.followMode === 'centre' || this.atFix
+    if (on === this.tilesHeld) return
+    this.tilesHeld = on
+    this.d.bases.setFollowing(on)
   }
 
   private announceBase(): void {
