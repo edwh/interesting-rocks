@@ -18,6 +18,8 @@ export const PERMISSIONS = ['ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'P
 export const PLACES = {
   /** A green man carving in Axbridge: alone, with a Geograph photo that the fixture data keeps as data/photos/geograph/8441617.jpg. */
   axbridge: { id: 'geo-5346397', name: "Green Man, St John's Church, Axbridge", lat: 51.28768, lon: -2.81674, layer: 'greenman', radiusM: 100 },
+  /** A holy well in Gloucestershire with no other alert place within a kilometre: in the real snapshot and in the fixture data. */
+  ourLady: { id: 'wd-q17526033', name: "Our Lady's Well", lat: 51.8542, lon: -2.27078, layer: 'wells', radiusM: 100 },
   /** Four artworks of a trail within 150 m of one another (Charm Bracelet Trail). */
   trail: { ids: ['artwork-wd-q6189579-36', 'artwork-wd-q6189579-39', 'artwork-wd-q6189579-41', 'artwork-wd-q6189579-42'], lat: 52.48326, lon: -1.91106 },
 }
