@@ -77,6 +77,7 @@ export function verifyOutput(dir) {
   }
 
   if (!unzipped.db) return failures
+  checkHeader(unzipped.db, bad)
 
   // ---- F-11, F-12: the database ----
   // node:sqlite opens files, so the unzipped bytes are written next to raw/ or, failing that, to a temporary folder.
@@ -101,6 +102,18 @@ export function verifyOutput(dir) {
   return failures
 }
 
+/** F-12, the file header: page size, rollback journal (not WAL), UTF-8, whole pages. Read from the bytes, before any open. */
+function checkHeader(bytes, bad) {
+  if (bytes.length < 100 || bytes.subarray(0, 15).toString('latin1') !== 'SQLite format 3') {
+    bad('F-12', 'not an SQLite file')
+    return
+  }
+  if (bytes.readUInt16BE(16) !== PAGE_SIZE) bad('F-12', 'the header page size is not 4096')
+  if (bytes[18] !== 1 || bytes[19] !== 1) bad('F-12', `the journal bytes are ${bytes[18]},${bytes[19]} (both must be 1: not WAL)`)
+  if (bytes.readUInt32BE(56) !== 1) bad('F-12', 'the text encoding is not UTF-8')
+  if (bytes.length % PAGE_SIZE !== 0) bad('F-12', 'the file is not a whole number of pages')
+}
+
 function checkDatabase(db, manifest, bytes, bad) {
   const one = (sql) => Object.values(db.prepare(sql).get())[0]
   const integrity = db.prepare('PRAGMA integrity_check').all().map((r) => r.integrity_check)
@@ -119,10 +132,6 @@ function checkDatabase(db, manifest, bytes, bad) {
   if (one('PRAGMA user_version') !== SCHEMA_VERSION) bad('F-12', `user_version ${one('PRAGMA user_version')}`)
   if (one('PRAGMA application_id') !== APPLICATION_ID) bad('F-12', `application_id ${one('PRAGMA application_id')}`)
   if (one('PRAGMA page_size') !== PAGE_SIZE) bad('F-12', `page_size ${one('PRAGMA page_size')}`)
-  if (bytes.readUInt16BE(16) !== PAGE_SIZE) bad('F-12', 'the header page size is not 4096')
-  if (bytes[18] !== 1 || bytes[19] !== 1) bad('F-12', `the journal bytes are ${bytes[18]},${bytes[19]} (both must be 1: not WAL)`)
-  if (bytes.readUInt32BE(56) !== 1) bad('F-12', 'the text encoding is not UTF-8')
-  if (bytes.length % PAGE_SIZE !== 0) bad('F-12', 'the file is not a whole number of pages')
 
   // F-11 counts and hash
   const meta = Object.fromEntries(db.prepare('SELECT key, value FROM meta').all().map((r) => [r.key, r.value]))
