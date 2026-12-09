@@ -12,7 +12,7 @@ import { backToMap, geoAsked, geoState, installAlertsPage, openAlerts } from './
 const check = (page: Page, id: string) => testid(page, id).check()
 
 test.describe('nearby alerts screens', () => {
-  test('BE-ALERT-01 the explanation comes first: the disclosure, then the location words, and the browser is asked nothing until Allow location; a refusal shows the settings route only [REQ-12][REQ-14]', async ({ page, context }) => {
+  test('BE-ALERT-01 the explanation comes first: the browser is asked nothing until the disclosure\'s Continue, then at once with no other tap; a refusal keeps the mode and shows the settings route only [REQ-12][REQ-14]', async ({ page, context }) => {
     await controlNetwork(context)
     await installAlertsPage(context, { geo: 'prompt' })
     await startOnMap(page)
@@ -35,17 +35,14 @@ test.describe('nearby alerts screens', () => {
     await expect(testid(page, 'alerts-mode-off')).toBeChecked()
     expect(await geoAsked(page)).toEqual([])
 
-    // Again, and Continue: the location words come before the browser's own question.
+    // Again, and Continue: the browser's own question follows by itself (decision I-28), and the person refuses it:
+    // refused for good, the mode stays chosen, and the only route is the phone's settings.
     await check(page, 'alerts-mode-whileOpen')
-    await testid(page, 'alerts-disclosure-continue').click()
-    await expect(testid(page, 'alerts-explainer-title')).toHaveText('Show where you are')
-    await expect(testid(page, 'alerts-explainer-body')).toContainText('It does not send your position')
     expect(await geoAsked(page)).toEqual([])
-
-    // The person refuses in the browser: refused for good, and the only route is the phone's settings.
     await page.evaluate(() => ((window as unknown as { __geoState: { value: string } }).__geoState.value = 'denied'))
-    await testid(page, 'alerts-primary').click()
+    await testid(page, 'alerts-disclosure-continue').click()
     await expect(testid(page, 'alerts-line')).toHaveText("Location is off for this app. Allow it in your phone's settings, then try again.")
+    await expect(testid(page, 'alerts-mode-whileOpen')).toBeChecked()
     await expect(testid(page, 'alerts-primary')).toHaveText('Open settings')
     expect(await geoAsked(page)).toEqual(['getCurrentPosition'])
     // It is not asked again.
@@ -209,7 +206,14 @@ test.describe('nearby alerts screens', () => {
     await check(page, 'alerts-mode-whileOpen')
     await expect(testid(page, 'alerts-disclosure')).toBeVisible()
     await audit('the disclosure')
+    // Continue asks the browser at once (I-28); the person refuses, and the card says so with its one button.
+    await page.evaluate(() => ((window as unknown as { __geoState: { value: string } }).__geoState.value = 'denied'))
     await testid(page, 'alerts-disclosure-continue').click()
+    await expect(testid(page, 'alerts-primary')).toHaveText('Open settings')
+    await audit('the refusal')
+    // After a restart with the location question unanswered (this browser's stand-in starts at "prompt" again), the card
+    // has the location explainer and its button.
+    await reloadApp(page)
     await expect(testid(page, 'alerts-explainer-title')).toBeVisible()
     await audit('the location explainer')
     await testid(page, 'alerts-layers-row').click()

@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { apiWith, startApp, testid, waitBeacon } from './support/harness'
 import { controlNetwork } from './support/net'
 import { reloadApp, startOnMap } from './support/map'
-import { backToMap, fakeDo, fakeState, installAlertsPage, installFakePlugin, openAlerts } from './alerts-kit'
+import { backToMap, fakeDo, fakeState, installAlertsPage, installFakePlugin, offerNotNow, openAlerts } from './alerts-kit'
 
 // Nearby alerts on the phone's side of the line, with a stand-in for the plugin in the page: what start-up does with the
 // plugin (the hand-over in the design's order, the notification outbox drained once into visited marks, the taps of
@@ -11,6 +11,8 @@ import { backToMap, fakeDo, fakeState, installAlertsPage, installFakePlugin, ope
 
 interface Fake {
   calls: string[]
+  /** The phone's questions, in order. */
+  asked: string[]
   acked: { outbox: string[]; taps: string[] }
   settings: { nearness?: string; units?: string } | null
   disclosure: number
@@ -30,12 +32,14 @@ const tapOf = (tapId: string, placeIds: string[], over: Record<string, unknown> 
 const rowOf = (n: number, placeId: string, atMs: number) => ({ id: `row-${n}`, seq: n, action: 'visited' as const, placeId, atMs, alertId: `alert-${n}`, snapshot: null })
 
 test.describe('nearby alerts at start-up, with the plugin', () => {
-  test('BE-ALERT-30 start-up hands over in the design order, never asks for a permission, and shows the map first [REQ-12][REQ-05]', async ({ page, context }) => {
+  test('BE-ALERT-30 start-up hands over in the design order, never asks for a permission by itself, and shows the map first; the offer of alerts follows the Welcome sheet and asks nothing until tapped [REQ-12][REQ-05]', async ({ page, context }) => {
     await controlNetwork(context)
     await installAlertsPage(context)
     await installFakePlugin(context)
     await startOnMap(page)
     await waitBeacon(page, 'stage-b-done')
+    await expect(testid(page, 'layer-offer')).toBeVisible()
+    await offerNotNow(page)
     const s = await state(page)
     const order = s.calls.filter((c) => ['configure', 'setDataFiles', 'drainOutbox', 'setMarks', 'takeTaps', 'getStatus'].includes(c))
     expect(order.slice(0, 6)).toEqual(['configure', 'setDataFiles', 'drainOutbox', 'setMarks', 'takeTaps', 'getStatus'])
@@ -54,6 +58,9 @@ test.describe('nearby alerts at start-up, with the plugin', () => {
     await startApp(page)
     await expect(testid(page, `card-${ANGEL}`)).toBeVisible()
     await expect.poll(async () => (await state(page)).acked.taps).toEqual(['cold-1'])
+    // Opened by a notification: no offer of alerts over the place (I-27).
+    await waitBeacon(page, 'stage-b-done')
+    await expect(testid(page, 'layer-offer')).toHaveCount(0)
     // A start from Recents does not replay it.
     await reloadApp(page)
     await waitBeacon(page, 'stage-b-done')
@@ -67,6 +74,7 @@ test.describe('nearby alerts at start-up, with the plugin', () => {
     await installFakePlugin(context)
     await startOnMap(page)
     await waitBeacon(page, 'stage-b-done')
+    await offerNotNow(page)
 
     await fakeDo(page, (f, a) => (f as { addTap(t: unknown, alive: boolean): void }).addTap(a as unknown as object, true), tapOf('warm-1', [KELPIES]))
     await expect(testid(page, `card-${KELPIES}`)).toBeVisible()
@@ -92,6 +100,7 @@ test.describe('nearby alerts at start-up, with the plugin', () => {
     await installFakePlugin(context, { outbox: [rowOf(1, ANGEL, Date.UTC(2026, 11, 8, 15, 0, 0))] })
     await startOnMap(page, { hooks: { keepDb: true } })
     await waitBeacon(page, 'stage-b-done')
+    await offerNotNow(page)
     let s = await state(page)
     expect(s.canMark).toBe(false)
     expect(s.acked.outbox).toEqual([])
@@ -117,12 +126,13 @@ test.describe('exploring, with the plugin', () => {
     await testid(page, 'alerts-mode-exploring').check()
   }
 
-  test('BE-ALERT-40 Start exploring runs the permission path in order: the disclosure, the notification words and Allow, the location words and Allow, Start, Exploring, Stop [REQ-12][REQ-14]', async ({ page, context }) => {
+  test('BE-ALERT-40 choosing exploring is the only tap (I-28): the disclosure, and after its Continue the notification question, the location question and the start follow by themselves; Exploring, then Stop [REQ-12][REQ-14]', async ({ page, context }) => {
     await controlNetwork(context)
     await installAlertsPage(context)
     await installFakePlugin(context)
     await startOnMap(page)
     await waitBeacon(page, 'stage-b-done')
+    await offerNotNow(page)
     await chooseExploring(page)
 
     await expect(testid(page, 'alerts-disclosure')).toBeVisible()
@@ -130,20 +140,14 @@ test.describe('exploring, with the plugin', () => {
     await expect(testid(page, 'alerts-disclosure')).toContainText('A notice stays on screen the whole time')
     expect((await state(page)).calls).not.toContain('requestPermissions')
     await testid(page, 'alerts-disclosure-continue').click()
-    await expect.poll(async () => (await state(page)).disclosure).toBe(1)
 
-    await expect(testid(page, 'alerts-explainer-title')).toHaveText('Allow notifications')
-    expect((await state(page)).calls).not.toContain('requestPermissions')
-    await testid(page, 'alerts-primary').click()
-    await expect(testid(page, 'alerts-explainer-title')).toHaveText('Show where you are')
-    expect((await state(page)).perms.notifications).toBe('granted')
-    expect((await state(page)).perms.location).toBe('prompt')
-    await testid(page, 'alerts-primary').click()
-
-    await expect(testid(page, 'alerts-line')).toHaveText('Exploring is ready to start.')
-    expect((await state(page)).calls).not.toContain('start')
-    await testid(page, 'alerts-primary').click()
+    // No other tap: each question follows the one before it, then exploring starts.
     await expect(testid(page, 'alerts-running')).toHaveText('Exploring')
+    const s = await state(page)
+    expect(s.disclosure).toBe(1)
+    expect(s.asked).toEqual(['notifications', 'location'])
+    expect(s.calls.filter((c) => c === 'requestPermissions' || c === 'start')).toEqual(['requestPermissions', 'requestPermissions', 'start'])
+    await expect(testid(page, 'alerts-mode-exploring')).toBeChecked()
     await expect(testid(page, 'alerts-watching')).toHaveText('Watching 12 places within 1 mile.')
     await expect(testid(page, 'alerts-since')).toHaveText('Since 12:00')
     await expect(testid(page, 'alerts-warnings')).toContainText('Battery Saver is limiting location while the screen is off.')
@@ -154,16 +158,18 @@ test.describe('exploring, with the plugin', () => {
     expect((await state(page)).status.state).toBe('off')
   })
 
-  test('BE-ALERT-41 a refusal for good shows the settings route only, opens the phone settings, and the state is read again on return [REQ-12]', async ({ page, context }) => {
+  test('BE-ALERT-41 a refusal for good keeps exploring chosen and shows the settings route only; coming back from the settings with notifications allowed carries on by itself to Exploring [REQ-12]', async ({ page, context }) => {
     await controlNetwork(context)
     await installAlertsPage(context)
     await installFakePlugin(context, { perms: { notifications: 'denied', location: 'precise', locationServices: true }, status: {} })
     await startOnMap(page)
     await waitBeacon(page, 'stage-b-done')
+    await offerNotNow(page)
     await openAlerts(page)
     await testid(page, 'alerts-mode-exploring').check()
     await testid(page, 'alerts-disclosure-continue').click()
     await expect(testid(page, 'alerts-line')).toHaveText("Notifications are off for this app. Allow them in your phone's settings, then try again.")
+    await expect(testid(page, 'alerts-mode-exploring')).toBeChecked()
     await expect(testid(page, 'alerts-primary')).toHaveText('Open settings')
     await testid(page, 'alerts-primary').click()
     await expect.poll(async () => (await state(page)).opened).toEqual([{ target: 'notifications' }])
@@ -178,21 +184,22 @@ test.describe('exploring, with the plugin', () => {
       Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
       document.dispatchEvent(new Event('visibilitychange'))
     })
-    await expect(testid(page, 'alerts-line')).toHaveText('Exploring is ready to start.', { timeout: 15_000 })
+    await expect(testid(page, 'alerts-running')).toHaveText('Exploring', { timeout: 15_000 })
+    expect((await state(page)).calls).not.toContain('requestPermissions')
   })
 
-  test('BE-ALERT-42 a paused plugin shows its line and Carry on exploring, which starts it again; a kill offers the help link [REQ-12]', async ({ page, context }) => {
+  test('BE-ALERT-42 with everything allowed, Continue starts exploring at once; a paused plugin shows its line and Carry on exploring, which starts it again; a kill offers the help link [REQ-12]', async ({ page, context }) => {
     await controlNetwork(context)
     await installAlertsPage(context)
     await installFakePlugin(context, { perms: { notifications: 'granted', location: 'precise', locationServices: true } })
     await startOnMap(page)
     await waitBeacon(page, 'stage-b-done')
+    await offerNotNow(page)
     await openAlerts(page)
     await testid(page, 'alerts-mode-exploring').check()
     await testid(page, 'alerts-disclosure-continue').click()
-    await expect(testid(page, 'alerts-line')).toHaveText('Exploring is ready to start.')
-    await testid(page, 'alerts-primary').click()
     await expect(testid(page, 'alerts-running')).toBeVisible()
+    expect((await state(page)).calls).not.toContain('requestPermissions')
 
     await fakeDo(page, (f, a) => (f as { setStatus(p: unknown): void }).setStatus(a), { state: 'paused', pausedReason: 'killed', warnings: [] })
     await expect(testid(page, 'alerts-line')).toHaveText('Your phone stopped exploring.')
@@ -215,6 +222,7 @@ test.describe('exploring, with the plugin', () => {
     await installFakePlugin(context, { perms: { notifications: 'granted', location: 'precise', locationServices: true } })
     await startOnMap(page)
     await waitBeacon(page, 'stage-b-done')
+    await offerNotNow(page)
     const model = {
       kind: 'single',
       places: [{ placeId: ANGEL, name: 'Angel of the North', layerKey: 'artwork', layerName: 'Public art', kind: null, distanceM: 90, bearingDeg: 0, lat5: 5493, lon5: 0, wanted: false, approx: false }],

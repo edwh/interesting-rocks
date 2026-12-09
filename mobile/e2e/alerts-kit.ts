@@ -146,6 +146,16 @@ export async function openAlerts(page: Page): Promise<void> {
   await expect(testid(page, 'alerts')).toBeVisible()
 }
 
+/**
+ * With the phone's plugin in the page, the first start offers nearby alerts after the Welcome sheet (decision I-27):
+ * a test about something else answers it with Not now, as a person would, and the map is in front again.
+ */
+export async function offerNotNow(page: Page): Promise<void> {
+  await expect(testid(page, 'layer-offer')).toBeVisible()
+  await testid(page, 'offer-not-now').click()
+  await expect(testid(page, 'layer-offer')).toHaveCount(0)
+}
+
 /** Back to the map from a route page. */
 export async function backToMap(page: Page): Promise<void> {
   await testid(page, 'route-back').click()
@@ -187,6 +197,7 @@ export async function installFakePlugin(context: BrowserContext, seed: PluginSee
       files: null as unknown,
       marks: { visited: [] as string[], wanted: [] as string[], hidden: [] as string[] },
       calls: [] as string[],
+      asked: [] as string[],
       opened: [] as unknown[],
       cleared: 0,
     }
@@ -207,6 +218,9 @@ export async function installFakePlugin(context: BrowserContext, seed: PluginSee
       checkPermissions: async () => (rec('checkPermissions'), state.perms),
       requestPermissions: async (o: { notifications?: boolean; location?: boolean }) => {
         rec('requestPermissions')
+        // Which question the phone was asked, in order (decision I-28 asks notifications before location).
+        if (o.notifications) state.asked.push('notifications')
+        if (o.location) state.asked.push('location')
         if (o.notifications && asks(state.perms.notifications)) state.perms.notifications = state.answers.notifications
         if (o.location && asks(state.perms.location)) state.perms.location = state.answers.location
         save()
