@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { Pinia } from 'pinia'
+import type { App } from 'vue'
+import { ACCOUNT_ACCESS_KEY } from '~/lib/account/access'
 import { fmtDate, fmtNumber } from '@rocks/core/format'
 import { t as t2 } from '@rocks/core/text'
 import { FakeClock } from '@rocks/core/ports'
@@ -221,6 +223,24 @@ describe('the data store', () => {
     // registering again replaces the job rather than adding a second
     data.registerSync(access.sync)
     expect(access.jobs).toHaveLength(1)
+  })
+
+  it('AU-DST-10 once the app provides the account side, opening the places puts the data-update job on the sync engine through it, with no check of the store\'s own [REQ-05]', async () => {
+    const t = updApp({ remote: false })
+    const data = useDataStore(t.pinia)
+    // the boot plugin provides the access after the store was made (lib/boot/wire.ts makes the stores first)
+    const access = createFakeAccountAccess({ configured: false })
+    ;(t.pinia as unknown as { _a: App })._a.provide(ACCOUNT_ACCESS_KEY, access)
+    await bootBoth(data)
+    await settle()
+    expect(access.jobs.map((j) => j.name)).toEqual(['data-update'])
+    expect(t.net.filter((u) => u.startsWith(DATA))).toEqual([])
+    t.clock.advance(25 * 3600 * 1000)
+    t.fakes.appLife.emitForeground()
+    await settle()
+    expect(t.net.filter((u) => u.startsWith(DATA))).toEqual([])
+    await access.jobs[0]!.run({ reason: 'foreground', online: true })
+    expect(t.net.filter((u) => u.startsWith(DATA))).toEqual([`${DATA}manifest.json`])
   })
 
   it('AU-DST-09 places that left the map: the list, Keep, Relink with its snackbar, and the marks follow [REQ-05][REQ-09]', async () => {

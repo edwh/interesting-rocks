@@ -5,10 +5,13 @@
 //
 // Updates over the network (ux.md S-19, data.md D-DATA-26): the check is automatic at start and on a return to the front
 // once a day. That is the `data-update` job of the sync engine (core/src/sync/dataUpdateJob.ts), registered through the
-// account side with `registerSync`; until it is, the store runs the same job itself at start and on each return to the
-// front, so the places update whether or not the account side is there. The snackbars of S-19 are said from here.
-import { computed, ref, shallowRef } from 'vue'
-import { defineStore } from 'pinia'
+// account side (useAccountAccess().sync) as soon as the places and the user database are open; where no account side is
+// provided (tests), the store runs the same job itself at start and on each return to the front, so the places update
+// whether or not the account side is there. The snackbars of S-19 are said from here.
+import { computed, inject, ref, shallowRef } from 'vue'
+import type { App } from 'vue'
+import { defineStore, getActivePinia } from 'pinia'
+import { ACCOUNT_ACCESS_KEY } from '~/lib/account/access'
 import { t } from '@rocks/core/text'
 import type { UpdateResult, UpdaterState } from '@rocks/core/data'
 import type { LayerRow, NearRow, PlacesStore, UserStore } from '@rocks/core/ports'
@@ -132,8 +135,28 @@ export const useDataStore = defineStore('data', () => {
     }
   }
 
+  /**
+   * The account side's sync access (lib/account/access.ts), when the app provides it. The boot plugin provides it after
+   * this store is made (lib/boot/wire.ts makes the stores first), so it is looked up in the app's context when the places
+   * and the user database are open, not when the store is set up. Null in tests that provide none.
+   */
+  const app = (getActivePinia() as unknown as { _a?: App } | undefined)?._a
+  function accountSync(): DataSyncAccess | null {
+    if (app === undefined) return null
+    try {
+      return app.runWithContext(() => inject(ACCOUNT_ACCESS_KEY, null))?.sync ?? null
+    } catch {
+      return null
+    }
+  }
+
   function startOwnChecks(): void {
     if (unregister !== null || ownChecks !== null || !opened.places || !opened.user) return
+    const access = accountSync()
+    if (access !== null) {
+      registerSync(access)
+      return
+    }
     ownChecks = appLife.onForeground(() => void runOwn('foreground'))
     void runOwn('start')
   }
