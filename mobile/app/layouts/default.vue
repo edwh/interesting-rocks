@@ -9,10 +9,14 @@ import AppToasts from '~/components/ui/AppToasts.vue'
 import LayerHost from '~/components/ui/LayerHost.vue'
 import StartScreen from '~/components/ui/StartScreen.vue'
 import StatusBanners from '~/components/ui/StatusBanners.vue'
+import { useBrowseWiring } from '~/lib/list/useBrowseWiring'
 
 const app = useAppStore()
 const { mapVisible, fatal, progress, banners, notices } = storeToRefs(app)
 useBackButton()
+// What the sheets and the route pages read of the app (the places, the layers, my position, the marks) for as long as
+// the frame stands, whichever page is showing.
+useBrowseWiring()
 </script>
 
 <template>

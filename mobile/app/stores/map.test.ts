@@ -88,6 +88,26 @@ describe('map store', () => {
     expect(m.selected).toBeNull()
   })
 
+  it('AU-MAP-07 answers the start-up sequence: the shell is ready once a map binds, the pins load through the map, and with no map there is no answer [REQ-03][REQ-05]', async () => {
+    const m = useMapStore()
+    expect(m.loadPins()).toBeNull()
+    let released = false
+    const shell = m.mountShell().then(() => (released = true))
+    await Promise.resolve()
+    expect(released).toBe(false)
+    const { c, calls } = commands()
+    m.bind(c)
+    await shell
+    expect(released).toBe(true)
+    await m.mountShell() // already mounted: immediate
+    m.bindPins(async () => ({ n: 267, ms: 4 }))
+    await expect(m.loadPins()).resolves.toEqual({ n: 267, ms: 4 })
+    m.flyToPlace('wells-01', { lat: 54, lon: -2 }, 14, false)
+    expect(calls).toEqual([['flyTo', [54, -2], 14]])
+    m.commands.zoomBy(1)
+    expect(calls.at(-1)).toEqual(['zoomBy', 1])
+  })
+
   it('AU-MAP-06 makes the selected pin of a place from its row [REQ-03]', () => {
     expect(selectedPin({ n: 7, lat5: 5138000, lon5: -236000, layer: 3, access: 2, tier: 1 })).toEqual({ row: 7, lat: 51.38, lon: -2.36, layer: 3, access: 2, tier: 1 })
   })

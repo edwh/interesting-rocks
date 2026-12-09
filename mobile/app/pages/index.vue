@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The map screen (ux.md S-03): the map fills the screen and everything else sits over it. Only markup here: the
 // wiring is lib/list/useMapScreen, the sheets (Menu, Layers and filters, List) are drawn by the layer host.
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted } from 'vue'
 import { parseSearch } from '@rocks/core/filters'
 import MapView from '~/components/map/MapView.vue'
 import MapControls from '~/components/menu/MapControls.vue'
@@ -9,10 +9,8 @@ import MapPills from '~/components/menu/MapPills.vue'
 import MapTopBar from '~/components/menu/MapTopBar.vue'
 import FromBar from '~/components/near/FromBar.vue'
 import { useMapScreen } from '~/lib/list/useMapScreen'
-import type { MapHandle } from '~/lib/list/useMapScreen'
 
-const mapRef = ref<MapHandle | null>(null)
-const screen = useMapScreen(mapRef)
+const screen = useMapScreen()
 const { filters, near } = screen
 
 const searchActive = computed(() => parseSearch(filters.searchText) !== null)
@@ -21,7 +19,7 @@ onMounted(() => void screen.start())
 
 <template>
   <div class="screen" data-testid="page-map">
-    <MapView ref="mapRef" @move="screen.onMapMove" @empty-tap="screen.onEmptyTap" />
+    <MapView @select="screen.onSelect" @choose="screen.onChoose" @empty-tap="screen.onEmptyTap" />
     <div class="top">
       <MapTopBar @open-menu="screen.openMenu">
         <FromBar

@@ -165,11 +165,26 @@ onMounted(async () => {
   cleanups.push(appLife.onBackground(() => c.flush()))
 
   // The points file is read once and given to the engine; the map does not wait for it.
-  void points
-    .load()
-    .then((buf) => client.init(buf, Math.max(1, map.layers.length)))
-    .then((r) => log.info('map', 'points loaded', { n: r.n, ms: Math.round(r.ms) }))
-    .catch((e: unknown) => log.error('map', 'the points file could not be read', { error: e instanceof Error ? e.message : String(e) }))
+  // The start-up sequence asks for the same load through the map store (boot step 5), so it learns how many places
+  // there are and when the pins are in; a retry after a failure reads the file again.
+  let loading: Promise<{ n: number; ms: number }> | null = null
+  const loadPins = (): Promise<{ n: number; ms: number }> => {
+    if (loading !== null) return loading
+    const attempt = (async () => {
+      const buf = await points.load()
+      const r = await client.init(buf, Math.max(1, map.layers.length))
+      log.info('map', 'points loaded', { n: r.n, ms: Math.round(r.ms) })
+      return r
+    })()
+    loading = attempt
+    attempt.catch((e: unknown) => {
+      if (loading === attempt) loading = null
+      log.error('map', 'the points file could not be read', { error: e instanceof Error ? e.message : String(e) })
+    })
+    return attempt
+  }
+  map.bindPins(loadPins)
+  void loadPins().catch(() => undefined)
 
   emit('ready')
 })
@@ -178,6 +193,7 @@ onBeforeUnmount(() => {
   disposed = true
   for (const f of cleanups.splice(0)) f()
   map.bind(null)
+  map.bindPins(null)
   const api = hooks()?.api
   if (api && controller !== null) delete api.map
   controller?.dispose()

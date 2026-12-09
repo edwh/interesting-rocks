@@ -9,8 +9,11 @@ import type { FakeServices } from '~/lib/adapters/fakes'
 import { makeKit, mountWith } from '~/lib/list/testkit'
 import { buildPoints } from '~/lib/map/testkit'
 import type { Kit } from '~/lib/list/testkit'
-import { useBrowseStore } from '~/lib/list/browse'
+import MapView from '~/components/map/MapView.vue'
+import type { PlacesStore } from '@rocks/core/ports'
 import { useConnectivityStore } from '~/stores/connectivity'
+import { useDataStore } from '~/stores/data'
+import { useMapStore } from '~/stores/map'
 import { useFiltersStore } from '~/stores/filters'
 import { useUiStore } from '~/stores/ui'
 import Page from './index.vue'
@@ -49,13 +52,43 @@ describe('map screen', () => {
     expect(ui.layers.map((l) => l.kind)).toEqual([LAYER.LIST])
   })
 
-  it('CT-PAGE-03 the browse source is attached for the sheets and taken away when the page goes [REQ-03]', () => {
-    const browse = useBrowseStore()
-    expect(browse.source).not.toBeNull()
-    expect(browse.source?.units()).toBe('mi')
-    w.unmount()
-    expect(browse.source).toBeNull()
-    w = mountWith(kit, Page, { attach: true })
+  // The browse source used to be attached by this page. It moved to the app frame (lib/list/useBrowseWiring.ts, tested
+  // as AU-WIRE-01) because Your places and Credits read it while this page is gone; this test now proves what the page
+  // does with the map's events, against the open places of the data store.
+  it('CT-PAGE-03 a tapped pin opens its place card and pins overlapping under the tap open the chooser, nearest first [REQ-03]', async () => {
+    const rows = [
+      { n: 11, id: 'a-1', name: 'A', layer: 0 },
+      { n: 12, id: 'b-2', name: 'B', layer: 0 },
+      { n: 13, id: 'c-3', name: 'C', layer: 0 },
+    ]
+    const store = {
+      info: { dataVersion: 'v1', layers: [] },
+      byNumber: async (n: number) => rows.find((r) => r.n === n) ?? null,
+      byNumbers: async (ns: number[]) => rows.filter((r) => ns.includes(r.n)),
+      byId: async (id: string) => rows.find((r) => r.id === id) ?? null,
+      numbersForIds: async () => new Map(),
+      namesForNumbers: async () => new Map(),
+      countBox: async () => 0,
+      search: async () => ({ ns: [], truncated: false }),
+    }
+    useDataStore(kit.pinia).places = store as unknown as PlacesStore
+    await flushPromises()
+    const map = w.findComponent(MapView)
+    const ui = useUiStore(kit.pinia)
+    map.vm.$emit('select', 12)
+    await flushPromises()
+    expect(ui.layers.at(-1)).toMatchObject({ kind: LAYER.CARD, key: 'b-2', props: { placeId: 'b-2' } })
+    map.vm.$emit('choose', [13, 11, 12])
+    await flushPromises()
+    expect(ui.layers.at(-1)).toMatchObject({ kind: LAYER.CHOOSER, props: { placeIds: ['c-3', 'a-1', 'b-2'] } })
+  })
+
+  it('CT-PAGE-03b the zoom buttons zoom the mounted map [REQ-03]', async () => {
+    const zooms: number[] = []
+    useMapStore(kit.pinia).bind({ flyTo: () => undefined, fit: () => undefined, zoomBy: (d) => void zooms.push(d) })
+    await w.get('[data-testid=map-zoom-in]').trigger('click')
+    await w.get('[data-testid=map-zoom-out]').trigger('click')
+    expect(zooms).toEqual([1, -1])
   })
 
   it('CT-PAGE-04 the Filters badge follows the filters and a text search shows its chip with a clear button [REQ-04]', async () => {

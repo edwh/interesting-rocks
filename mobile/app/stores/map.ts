@@ -36,6 +36,9 @@ export interface MapCommandSet {
   zoomBy(delta: 1 | -1): void
 }
 
+/** Reads the points file and starts clustering; what MapView gives the store (the engine lives inside the component). */
+export type PinsLoader = () => Promise<{ n: number; ms: number }>
+
 /** The selected pin for a place of the database. */
 export function selectedPin(p: Pick<PlaceRow, 'n' | 'lat5' | 'lon5' | 'layer' | 'access' | 'tier'>): SelectedPin {
   return { row: p.n, lat: p.lat5 / 1e5, lon: p.lon5 / 1e5, layer: p.layer, access: p.access, tier: p.tier }
@@ -65,21 +68,45 @@ export const useMapStore = defineStore('map', () => {
   const namesFor = shallowRef<((rows: number[]) => Promise<Map<number, string>>) | null>(null)
 
   let bound: MapCommandSet | null = null
+  let pinsLoader: PinsLoader | null = null
+  let shellWaiters: Array<() => void> = []
 
   function bind(c: MapCommandSet | null): void {
     bound = c
+    if (c !== null) {
+      const waiting = shellWaiters
+      shellWaiters = []
+      for (const release of waiting) release()
+    }
+  }
+  /** MapView gives the store the way to (re)load the points file into its cluster engine. */
+  function bindPins(l: PinsLoader | null): void {
+    pinsLoader = l
   }
   const flyTo = (point: LatLon, minZoom: number): void => bound?.flyTo(point, minZoom)
   const fit = (b: LatLonBounds, o: { padding: number; maxZoom?: number }): void => bound?.fit(b, o)
   const zoomIn = (): void => bound?.zoomBy(1)
   const zoomOut = (): void => bound?.zoomBy(-1)
   /** The shape the browse seam wants (MapCommands): stable, so it can be handed out once. */
-  const commands = { flyTo, fit }
+  const commands = { flyTo, fit, zoomBy: (delta: 1 | -1): void => bound?.zoomBy(delta) }
+
+  // ---- what the start-up sequence asks (lib/boot/wire.ts) ----
+  /** Resolves when a map is mounted (immediately if one is). The caller sets the time limit. */
+  const mountShell = (): Promise<void> => (bound !== null ? Promise.resolve() : new Promise<void>((resolve) => void shellWaiters.push(resolve)))
+  /** The overview base layer starts by itself when the map mounts (and keeps the plain background if it fails). */
+  const startOverview = async (): Promise<void> => undefined
+  /** Loads the points file into the cluster engine; null when no map is mounted (another screen is showing). */
+  const loadPins = (): Promise<{ n: number; ms: number }> | null => (pinsLoader === null ? null : pinsLoader())
+  /** A link opened a place: bring it into view. */
+  const flyToPlace = (_id: string, at: { lat: number; lon: number }, minZoom: number, animate: boolean): void => {
+    void animate
+    flyTo([at.lat, at.lon], minZoom)
+  }
 
   return {
     view, shown, busy, ready, overviewOff, attribution, box, centre, zoom,
     layers, pinFilter, visitedRows, wantedRows, selected, near, namesFor,
-    commands, bind, flyTo, fit, zoomIn, zoomOut,
+    commands, bind, bindPins, flyTo, fit, zoomIn, zoomOut, mountShell, startOverview, loadPins, flyToPlace,
     reportMove: (m: MapMove): void => {
       view.value = m
     },

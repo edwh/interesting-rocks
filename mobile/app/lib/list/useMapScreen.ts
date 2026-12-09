@@ -2,16 +2,18 @@
 // and the buttons, pills and Places near field are turned into store calls, layer pushes and map moves. The rules are
 // elsewhere (core, lib/list); this only connects them. Kept out of the page so the page is markup.
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
-import type { Ref } from 'vue'
 import { LAYER } from '@rocks/core/nav'
 import type { Box } from '@rocks/core/ports'
-import { placeFilterFor } from '@rocks/core/filters'
-import type { LatLon, LatLonBounds } from '@rocks/core/geo'
+import { parseSearch, placeFilterFor } from '@rocks/core/filters'
+import type { LatLon } from '@rocks/core/geo'
 import { t } from '@rocks/core/text'
 import { useServices } from '~/composables/useServices'
+import { useMapFeed } from '~/lib/map/useMapFeed'
 import { useConnectivityStore } from '~/stores/connectivity'
+import { useDataStore } from '~/stores/data'
 import { useFiltersStore } from '~/stores/filters'
 import { useLocationStore } from '~/stores/location'
+import { selectedPin, useMapStore } from '~/stores/map'
 import { useMarksStore } from '~/stores/marks'
 import { useSettingsStore } from '~/stores/settings'
 import { useUiStore } from '~/stores/ui'
@@ -20,18 +22,10 @@ import type { MapCommands } from './browse'
 import { useDataAccess } from './dataAccess'
 import { LocateFlow } from './locateFlow'
 import { locateChip, locateState } from './locate'
-import { countShown } from './query'
-import { createBrowseSource } from './sources'
+import { countShown, SEARCH_CAP } from './query'
 import { useNear } from './useNear'
 import { moveForWishlist } from './view'
 import type { ViewMove } from './view'
-
-/** What the page needs of the map component (its exposed methods). */
-export interface MapHandle {
-  flyTo(point: [number, number], minZoom: number): void
-  fit(bounds: LatLonBounds, o: { padding: number; maxZoom?: number }): void
-  zoomBy?(delta: 1 | -1): void
-}
 
 export interface MapMoveEvent {
   centre: [number, number]
@@ -41,8 +35,10 @@ export interface MapMoveEvent {
 
 /** The in-view count follows the map this long after it stops. */
 const COUNT_FOLLOW_MS = 250
+/** The "Which place?" sheet shows this many rows (ux.md D-UX-18); the map gives up to 20. */
+const CHOOSER_ROWS = 8
 
-export function useMapScreen(map: Ref<MapHandle | null>) {
+export function useMapScreen() {
   const { clock, log } = useServices()
   const ui = useUiStore()
   const filters = useFiltersStore()
@@ -52,38 +48,102 @@ export function useMapScreen(map: Ref<MapHandle | null>) {
   const connectivity = useConnectivityStore()
   const browse = useBrowseStore()
   const data = useDataAccess()
-  const { config } = useServices()
+  const dataStore = useDataStore()
+  const mapStore = useMapStore()
 
-  const view = shallowRef<MapMoveEvent | null>(null)
+  /** What the map reports (MapView writes it to the map store as it moves). */
+  const view = computed<MapMoveEvent | null>(() => mapStore.view)
 
+  // The map is moved through the map store, which reaches whichever MapView is mounted.
   function applyMove(m: ViewMove): void {
-    const h = map.value
-    if (h === null) return
-    if (m.kind === 'fly') h.flyTo([m.point[0], m.point[1]], m.minZoom)
-    else h.fit(m.bounds, { padding: m.padding, maxZoom: m.maxZoom })
+    if (m.kind === 'fly') mapStore.flyTo(m.point, m.minZoom)
+    else mapStore.fit(m.bounds, { padding: m.padding, maxZoom: m.maxZoom })
   }
-  const commands: MapCommands = {
-    flyTo: (point: LatLon, minZoom) => applyMove({ kind: 'fly', point, minZoom }),
-    fit: (bounds, o) => applyMove({ kind: 'fit', bounds, padding: o.padding, maxZoom: o.maxZoom }),
-    zoomBy: (delta) => map.value?.zoomBy?.(delta),
-  }
+  const commands: MapCommands = mapStore.commands
 
   const position = computed<LatLon | null>(() => (location.fix === null ? null : [location.fix.lat, location.fix.lon]))
-  browse.attach(
-    createBrowseSource({
-      data,
-      layers: () => data.places()?.info.layers ?? [],
-      units: () => settings.units,
-      position: () => position.value,
-      view: () => ({ box: view.value?.box ?? null, centre: view.value?.centre ?? null }),
-      visited: () => marks.visited,
-      wanted: () => marks.wanted,
-      online: () => connectivity.online,
-      map: commands,
-      siteUrl: () => config.websiteUrl,
-    }),
+
+  // ---- what the map is told ---------------------------------------------------------------------------------
+
+  // Typed words give the rows the map keeps (the pins of the found places; the filters still apply on top).
+  const searchRows = shallowRef<readonly number[] | null>(null)
+  let searching = 0
+  watch(
+    [() => filters.searchText, () => data.places(), () => data.dataVersion()] as const,
+    async ([text, store]) => {
+      const mine = ++searching
+      if (store === null || parseSearch(text) === null) {
+        searchRows.value = null
+        return
+      }
+      try {
+        const found = await store.search({ text, scope: 'everything', cap: SEARCH_CAP })
+        if (mine === searching) searchRows.value = found.ns
+      } catch (e) {
+        log.warn('map', 'the typed words could not be searched for the map', { error: String(e) })
+        if (mine === searching) searchRows.value = null
+      }
+    },
+    { immediate: true },
   )
-  onBeforeUnmount(() => browse.attach(null))
+  useMapFeed({
+    places: () => data.places(),
+    layers: () => dataStore.layers,
+    near: () => filters.nearArea(settings.units, position.value),
+    searchRows: () => searchRows.value,
+  })
+  watch(
+    () => data.places(),
+    (store) => mapStore.setNamesFor(store === null ? null : (rows) => store.namesForNumbers(rows)),
+    { immediate: true },
+  )
+
+  // The place whose card is open is drawn larger, on top, even when the filters hide it.
+  const openCardId = computed(() => ui.layers.find((l) => l.kind === LAYER.CARD)?.key ?? null)
+  let selecting = 0
+  watch(
+    [openCardId, () => data.places()] as const,
+    async ([id, store]) => {
+      const mine = ++selecting
+      if (id === null || store === null) {
+        mapStore.setSelected(null)
+        return
+      }
+      try {
+        const row = await store.byId(id)
+        if (mine === selecting) mapStore.setSelected(row === null ? null : selectedPin(row))
+      } catch {
+        if (mine === selecting) mapStore.setSelected(null)
+      }
+    },
+    { immediate: true },
+  )
+
+  /** One pin tapped: its card. */
+  async function onSelect(row: number): Promise<void> {
+    const store = data.places()
+    if (store === null) return
+    try {
+      const place = await store.byNumber(row)
+      if (place !== null) ui.openLayer(LAYER.CARD, { key: place.id, props: { placeId: place.id } })
+    } catch (e) {
+      log.warn('map', 'the tapped place could not be read', { error: String(e) })
+    }
+  }
+  /** Pins overlapping under the tap: the chooser, with the places in the order the map gave them (nearest first). */
+  async function onChoose(rows: number[]): Promise<void> {
+    const store = data.places()
+    if (store === null) return
+    try {
+      const wanted = rows.slice(0, CHOOSER_ROWS)
+      const found = new Map((await store.byNumbers(wanted)).map((p) => [p.n, p.id]))
+      const ids = wanted.flatMap((n) => (found.has(n) ? [found.get(n) as string] : []))
+      if (ids.length === 1) ui.openLayer(LAYER.CARD, { key: ids[0], props: { placeId: ids[0] } })
+      else if (ids.length > 1) ui.openLayer(LAYER.CHOOSER, { props: { placeIds: ids } })
+    } catch (e) {
+      log.warn('map', 'the places under the tap could not be read', { error: String(e) })
+    }
+  }
 
   // ---- Locate and My location -------------------------------------------------------------------------------
 
@@ -167,9 +227,6 @@ export function useMapScreen(map: Ref<MapHandle | null>) {
   // ---- what the buttons do ---------------------------------------------------------------------------------------
 
   const open = (kind: string): void => ui.openLayer(kind)
-  function onMapMove(m: MapMoveEvent): void {
-    view.value = m
-  }
   /** A tap on empty map closes the card if one is open (S-03). */
   function onEmptyTap(): void {
     if (ui.has(LAYER.CARD)) ui.closeLayer(LAYER.CARD)
@@ -184,10 +241,12 @@ export function useMapScreen(map: Ref<MapHandle | null>) {
     openMenu: () => open(LAYER.MENU),
     openFilters: () => open(LAYER.FILTERS),
     openList: () => open(LAYER.LIST),
-    zoomIn: () => commands.zoomBy?.(1),
-    zoomOut: () => commands.zoomBy?.(-1),
+    zoomIn: () => mapStore.zoomIn(),
+    zoomOut: () => mapStore.zoomOut(),
     onLocate: () => void locateFlow.tap(),
-    onMapMove, onEmptyTap, offlineInfo,
+    onSelect, onChoose, onEmptyTap, offlineInfo,
+    busy: computed(() => mapStore.busy),
+    overviewOff: computed(() => mapStore.overviewOff),
     clearSearch: () => filters.setSearch(''),
     start: async () => {
       await filters.load()
