@@ -305,6 +305,27 @@ func TestPrivacy_DeletedAccountLeavesNoBytes(t *testing.T) {
 	})
 }
 
+func TestPrivacy_NoticeMatchesWhatReportsKeep(t *testing.T) {
+	t.Run("SV-PAGE-55 SD-8 the notice says what a stored report keeps: the day, the app's moment in its id, and the second it arrived [REQ-14]", func(t *testing.T) {
+		h := testutil.New(t)
+		d := rkAccount(h, "alice@example.org")
+		r := rkRep("plaques-1", "plaques")
+		rkPost(t, h, d, r, 201)
+		if got := h.SQLInt("SELECT created_at FROM reports WHERE id = ?", r.id()); got != h.Clock.Now().Unix() {
+			t.Fatalf("created_at %d, want the second it arrived %d (if this changes, change the notice too)", got, h.Clock.Now().Unix())
+		}
+		page := string(h.Do("GET", "/privacy", "", nil).Raw)
+		if strings.Contains(page, "not the time") {
+			t.Fatal("the notice still claims reports keep no time")
+		}
+		for _, want := range []string{"which day you were there", "when the app made it", "our server notes when it arrives"} {
+			if !strings.Contains(page, want) {
+				t.Errorf("the notice lacks %q", want)
+			}
+		}
+	})
+}
+
 func TestDeletePagesAPI(t *testing.T) {
 	t.Run("SV-PAGE-40 TestPages_DeleteWithoutApp: the form mails a link; opening it changes nothing; the button deletes; the link works once [REQ-14]", func(t *testing.T) {
 		h := testutil.New(t)

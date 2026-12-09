@@ -2238,7 +2238,7 @@ What leaves your phone, and when
   said about the places on a card. It does this without you signing in, and it says which places, never where you
   are. They see your internet address for that moment and do not keep it beyond the short-lived logs below.
 - If you sign in: your email address, and the reports, visited places and list you send, go to our server.
-  Reports keep the day, not the time.
+  A report says which day you were there and when the app made it, and our server notes when it arrives.
 - When you suggest a data source, what you write goes to our server.
 We run no analytics and no advertising, and send no crash reports.
 
