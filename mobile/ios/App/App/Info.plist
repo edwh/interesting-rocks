@@ -66,5 +66,12 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<!-- The reason shown under the phone's location question: ux.md ios.location_when_in_use (core/text/en-GB.json),
+	     held equal by scripts/app/ios-project.test.mjs. Location while in use only (decision I-22). -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Interesting Rocks shows your position on the map and the distance to places, and, if you turn on nearby alerts, buzzes while it is open when you are near one. It sends your position only with a report you write, and you can leave it out.</string>
+	<!-- Only the encryption built into iOS is used (HTTPS); the SQLite plugin's encryption is never switched on. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 </dict>
 </plist>

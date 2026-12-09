@@ -26,6 +26,14 @@ const config: CapacitorConfig = {
     webContentsDebuggingEnabled: !release,
     loggingBehavior: release ? 'none' : 'debug',
   },
+  // The iPhone (decision I-22): the same identification and the same debug rules. The page keeps itself clear of the
+  // notch and the home bar with env(safe-area-inset-*), so the web view is not inset natively ('never').
+  ios: {
+    appendUserAgent: `InterestingRocks/${version} (+${identity.websiteUrl})`,
+    webContentsDebuggingEnabled: !release,
+    loggingBehavior: release ? 'none' : 'debug',
+    contentInset: 'never',
+  },
   plugins: {
     // The window is edge to edge; the WebView itself is kept clear of the system bars natively, and the page reads
     // env(safe-area-inset-*) only through the --safe-* variables (a doubled inset was the reference app's bug).

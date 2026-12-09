@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- The upload to App Store Connect (TestFlight) straight from xcodebuild -exportArchive, signed by hand with the
+	     Apple Distribution certificate and the App Store profile "Interesting Rocks App Store" (docs/app/ios-release.md).
+	     The team id is not written here (the repository is public): the TestFlight job adds teamID from the CircleCI
+	     context before the export. -->
+	<key>method</key>
+	<string>app-store-connect</string>
+	<key>destination</key>
+	<string>upload</string>
+	<key>signingStyle</key>
+	<string>manual</string>
+	<key>signingCertificate</key>
+	<string>Apple Distribution</string>
+	<key>provisioningProfiles</key>
+	<dict>
+		<key>io.github.edwh.interestingrocks</key>
+		<string>Interesting Rocks App Store</string>
+	</dict>
+	<key>manageAppVersionAndBuildNumber</key>
+	<false/>
+	<key>uploadSymbols</key>
+	<true/>
+</dict>
+</plist>

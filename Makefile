@@ -52,8 +52,9 @@ install: ## npm ci in core/ and mobile/, go mod download
 	cd mobile && npm ci --no-audit --no-fund
 	cd server && go mod download
 
-sync-version: ## copy VERSION into the Go server's embedded copy
+sync-version: ## copy VERSION into the Go server's embedded copy and the iPhone project
 	cp VERSION server/internal/version/VERSION
+	node scripts/app/ios-version.mjs
 
 verify: ## every part in order, stopping at the first failure, then the summary
 	@rm -rf $(STATE) && mkdir -p $(STATE)
