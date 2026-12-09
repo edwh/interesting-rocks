@@ -28,6 +28,7 @@ import type { ServerApi } from '@rocks/core/server'
 import { ServerError } from '@rocks/core/server'
 import type { SyncReason } from '@rocks/core/sync'
 import { DraftStore, newDraftState, type DraftState } from './drafts'
+import { canWriteOwn } from '~/lib/account/access'
 import { errorText } from '~/lib/account/errors'
 
 export const NEWS_PREFIX = 'reports.news.'
@@ -70,6 +71,8 @@ export type SubmitOutcome =
   | { kind: 'gone_locked' }
   /** The user database is not open. */
   | { kind: 'unavailable' }
+  /** Not signed in: nothing was written (decision I-25). */
+  | { kind: 'needs_signin' }
 
 export interface ReportItem {
   id: string
@@ -140,8 +143,17 @@ export class ReportsService {
     return newDraftState({ id: newReportId(this.serverNow(), this.d.rand), place, day: today, nowMs: this.d.clock.now() })
   }
 
-  /** Keeps the draft when anything is entered, forgets it when nothing is. */
+  /** The person may write their own things (decision I-25, the one rule of lib/account/access.ts). */
+  private canWrite(): boolean {
+    return canWriteOwn({ configured: this.d.account.configured(), signedIn: this.d.account.signedIn() })
+  }
+
+  /** Keeps the draft when anything is entered, forgets it when nothing is. Signed out nothing is kept (I-25). */
   async saveDraft(s: DraftState, entered: boolean): Promise<void> {
+    if (!this.canWrite()) {
+      this.d.log.info('reports', 'a draft was not kept: not signed in')
+      return
+    }
     if (!entered) {
       await this.drafts.drop(s.place.id)
       return
@@ -161,6 +173,8 @@ export class ReportsService {
    * latest fix; it carries no coordinates.
    */
   async submit(s: DraftState, presence: Presence): Promise<SubmitOutcome> {
+    // Signed out nothing is written (I-25); the screens ask for sign-in before the sheet opens, so this is the backstop.
+    if (!this.canWrite()) return { kind: 'needs_signin' }
     const outbox = this.d.outbox()
     if (outbox === null) return { kind: 'unavailable' }
     const existing = await this.d.user.getReport(s.id)

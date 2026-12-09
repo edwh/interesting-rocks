@@ -142,6 +142,17 @@ describe('WhichWay', () => {
     expect(w.find('[data-testid=way-visit]').exists()).toBe(false)
   })
 
+  it('CT-WAYLAYER-07b signed out, Mark as visited on arrival goes to sign-in first; back without signing in nothing is written (I-25) [REQ-06][REQ-09]', async () => {
+    const { app, w } = await open({ signedIn: false, signInResult: false })
+    app.fakes.position.emit(fix(PLACE, 6))
+    await flushPromises()
+    await w.get('[data-testid=way-visit]').trigger('click')
+    await flushPromises()
+    expect(app.signInScreens).toEqual(['marks'])
+    expect(app.user.log).toEqual([])
+    expect(w.find('[data-testid=way-visit]').exists()).toBe(true)
+  })
+
   it('CT-WAYLAYER-08 Show on map asks the map for zoom 15 and leaves this layer and the card; Back closes only this layer [REQ-06]', async () => {
     const { app, w } = await open()
     const ui = useUiStore()

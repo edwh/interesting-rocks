@@ -4,6 +4,8 @@ import type { PlaceSnap } from '@rocks/core/ports'
 import { FakeMarksUser } from '~/lib/place/fake-marks-user'
 import { makePlaceKit } from '~/lib/place/testkit'
 import type { PlaceKit } from '~/lib/place/testkit'
+import { signInForTest, signOutForTest } from '~/lib/account/testSignIn'
+import { useAccountStore } from './account'
 import { useMarksStore } from './marks'
 import { useUiStore } from './ui'
 
@@ -11,6 +13,47 @@ const snap: PlaceSnap = { placeId: 'a', name: 'Sheepfold at Rydal', layer: 'shee
 let kit: PlaceKit
 beforeEach(() => {
   kit = makePlaceKit()
+  // Signed in, as every write needs since decision I-25; the signed-out rule has its own tests below.
+  signInForTest(kit.pinia)
+})
+
+describe('marks store, signed out (I-25)', () => {
+  it('AU-MARKS-12 signed out, every write is refused and nothing reaches the user database; what is already there stays shown [REQ-09]', async () => {
+    const user = new FakeMarksUser()
+    // A mark made by the first test build, before the rule: it stays and is shown.
+    await user.setVisited(snap, '2026-12-08', 'local', 1)
+    user.log.length = 0
+    signOutForTest(kit.pinia)
+    const marks = useMarksStore()
+    await marks.attach(user)
+    expect(marks.visitedIds.has('a')).toBe(true)
+    const before = marks.revision
+    const other: PlaceSnap = { ...snap, placeId: 'b' }
+    expect(await marks.markVisited(other)).toBe(false)
+    expect(await marks.setWanted(other)).toBe(false)
+    expect(await marks.clearVisited('a')).toBe(false)
+    expect(await marks.clearWanted('a')).toBe(false)
+    expect(user.log).toEqual([])
+    expect(marks.visitedIds.has('a')).toBe(true)
+    expect(marks.visitedIds.has('b')).toBe(false)
+    expect(marks.wantedIds.size).toBe(0)
+    expect(marks.revision).toBe(before)
+    // Refused, not failed: no "something went wrong" toast.
+    expect(useUiStore().currentToast).toBeFalsy()
+    // Signed in again, the same write is made.
+    signInForTest(kit.pinia)
+    expect(await marks.markVisited(other)).toBe(true)
+    expect(user.visited.has('b')).toBe(true)
+  })
+
+  it('AU-MARKS-13 a copy with no server address is read-only even with a remembered account [REQ-09]', async () => {
+    const user = new FakeMarksUser()
+    const marks = useMarksStore()
+    await marks.attach(user)
+    useAccountStore(kit.pinia).configured = false
+    expect(await marks.markVisited(snap)).toBe(false)
+    expect(user.log).toEqual([])
+  })
 })
 
 describe('marks store', () => {

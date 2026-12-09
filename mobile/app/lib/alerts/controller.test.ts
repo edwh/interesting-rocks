@@ -38,7 +38,7 @@ function rig(opts: { available?: boolean; phone?: boolean } = {}) {
     prefs,
     log,
     whileOpen,
-    handover: { alerts, log, userAgent: 'ua', prefs: () => c.prefsView(), units: () => 'mi' },
+    handover: { alerts, log, userAgent: 'ua', prefs: () => c.prefsView(), units: () => 'mi', canMark: () => true },
     markVisited: async (s) => (visited.push(s.placeId), true),
     clock: { now: () => 1_000_000 },
   })

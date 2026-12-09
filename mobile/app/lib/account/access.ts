@@ -24,11 +24,23 @@ export interface SyncAccess {
   readonly status: Readonly<Ref<SyncStatus>>
 }
 
+/**
+ * Decision I-25 (REQ-09 as changed on 9 December 2026): without an account the app is for looking. The person's own
+ * things (visited, want to visit, Log a visit and its draft, Mark visited on a nearby alert) are written only when they
+ * are signed in, and never in a copy of the app with no server address. Every such write goes through this one rule:
+ * the stores refuse a write when it is false, and the screens ask for sign-in first.
+ */
+export function canWriteOwn(s: { configured: boolean; signedIn: boolean }): boolean {
+  return s.configured && s.signedIn
+}
+
 export interface AccountAccess {
   /** A server address is set in this copy of the app. When false every server feature says so plainly and stays quiet. */
   readonly configured: Readonly<Ref<boolean>>
   /** Signed in on this phone, as the server last said (remembered across restarts, so right while offline). */
   readonly signedIn: Readonly<Ref<boolean>>
+  /** The person may write their own things: `canWriteOwn` of the two above (I-25). */
+  readonly canWrite: Readonly<Ref<boolean>>
   /** The signed-in address, or null. */
   readonly email: Readonly<Ref<string | null>>
   /** The typed server API; null when no server address is set. Every method throws ServerError, never a raw message. */

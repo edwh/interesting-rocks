@@ -93,6 +93,8 @@ describe('afterSubmit', () => {
     expect(afterSubmit({ kind: 'saved', why: 'signedout' })).toMatchObject({ close: true, toast: null, signIn: true })
     expect(afterSubmit({ kind: 'refused', text: 'No.', code: 'too_many_for_place' })).toMatchObject({ close: false, error: 'No.' })
     expect(afterSubmit({ kind: 'gone_locked' })).toMatchObject({ close: false, error: t('log.gone.locked') })
+    // I-25: signed out nothing was written; the sheet stays and says so.
+    expect(afterSubmit({ kind: 'needs_signin' })).toMatchObject({ close: false, toast: null, error: t('log.signin_needed') })
     expect(afterSubmit({ kind: 'invalid', issue: 'no_outcome' })).toMatchObject({ close: false, error: t('log.outcome.required'), focusOutcome: true })
     expect(afterSubmit({ kind: 'unavailable' })).toMatchObject({ close: false, error: t('error.unknown') })
   })

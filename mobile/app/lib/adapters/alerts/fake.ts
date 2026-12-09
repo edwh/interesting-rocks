@@ -85,6 +85,8 @@ export class FakeAlerts {
   settings: AlertSettings | null = null
   disclosureVersion = 0
   userAgent: string | null = null
+  /** What the last `configure` said about "Mark visited" (I-25); null before any. */
+  canMarkVisited: boolean | null = null
   dataFiles: AlertDataFiles | null = null
   marks: Required<MarksSets> = { visited: [], wanted: [], hidden: [] }
   outbox: AlertOutboxRow[] = []
@@ -197,11 +199,12 @@ export class FakeAlerts {
     this.run('openSettings', o, () => {
       this.openedSettings.push(o)
     })
-  configure = (o: { settings: AlertSettings; disclosureVersion: number; userAgent: string }) =>
+  configure = (o: { settings: AlertSettings; disclosureVersion: number; userAgent: string; canMarkVisited: boolean }) =>
     this.run('configure', o, () => {
       this.settings = structuredClone(o.settings)
       this.disclosureVersion = o.disclosureVersion
       this.userAgent = o.userAgent
+      this.canMarkVisited = o.canMarkVisited
       return { stored: true as const }
     })
   setDataFiles = (o: AlertDataFiles) =>

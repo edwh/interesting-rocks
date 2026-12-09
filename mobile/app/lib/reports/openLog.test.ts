@@ -3,16 +3,18 @@ import { createPinia, setActivePinia } from 'pinia'
 import { LAYER } from '@rocks/core/nav'
 import { t } from '@rocks/core/text'
 import { useUiStore } from '~/stores/ui'
+import { createFakeAccountAccess } from '~/lib/account/fake'
 import { openLogVisit, registerLogGuard } from './openLog'
 
 const PLACE = { id: 'wd-q123', layer: 'sheepfolds', name: 'Sheepfold at Rydal', pos: [54.45123, -2.99871] as const, approx: false }
 
 beforeEach(() => setActivePinia(createPinia()))
+const signedIn = createFakeAccountAccess({ signedIn: true })
 
 describe('openLogVisit', () => {
-  it('AU-LOGOPEN-01 opens the Log a visit layer over the card, keyed by the place, with the place as props [REQ-08]', () => {
+  it('AU-LOGOPEN-01 opens the Log a visit layer over the card, keyed by the place, with the place as props [REQ-08]', async () => {
     const ui = useUiStore()
-    openLogVisit(ui, { placeId: PLACE.id, place: PLACE })
+    expect(await openLogVisit(ui, { placeId: PLACE.id, place: PLACE }, signedIn)).toBe(true)
     expect(ui.top).toMatchObject({ kind: LAYER.LOG, key: PLACE.id, props: { placeId: PLACE.id, place: PLACE, origin: 'sheet' } })
   })
 
@@ -21,7 +23,7 @@ describe('openLogVisit', () => {
     let entered = false
     const answers: string[] = []
     const off = registerLogGuard(PLACE.id, { entered: () => entered, answer: (a) => answers.push(a) })
-    openLogVisit(ui, { placeId: PLACE.id, place: PLACE })
+    await openLogVisit(ui, { placeId: PLACE.id, place: PLACE }, signedIn)
     expect(ui.topGuarded()).toBe(false)
     entered = true
     expect(ui.topGuarded()).toBe(true)
@@ -33,7 +35,27 @@ describe('openLogVisit', () => {
     expect(answers).toEqual(['third'])
     expect(ui.has(LAYER.LOG)).toBe(false)
     off()
-    openLogVisit(ui, { placeId: PLACE.id, place: PLACE })
+    await openLogVisit(ui, { placeId: PLACE.id, place: PLACE }, signedIn)
     expect(ui.topGuarded()).toBe(false)
+  })
+
+  it('AU-LOGOPEN-03 signed out it asks for sign-in before the sheet opens; it opens once the person is back signed in, and not at all without (I-25) [REQ-09][REQ-08]', async () => {
+    const ui = useUiStore()
+    const back = createFakeAccountAccess({ signInResult: true })
+    expect(await openLogVisit(ui, { placeId: PLACE.id, place: PLACE }, back)).toBe(true)
+    expect(back.signInRequests).toEqual(['report'])
+    expect(ui.has(LAYER.LOG, PLACE.id)).toBe(true)
+
+    setActivePinia(createPinia())
+    const ui2 = useUiStore()
+    const gaveUp = createFakeAccountAccess({ signInResult: false })
+    expect(await openLogVisit(ui2, { placeId: PLACE.id, place: PLACE }, gaveUp)).toBe(false)
+    expect(gaveUp.signInRequests).toEqual(['report'])
+    expect(ui2.has(LAYER.LOG)).toBe(false)
+
+    // A copy with no server address: never opens.
+    const none = createFakeAccountAccess({ configured: false })
+    expect(await openLogVisit(ui2, { placeId: PLACE.id }, none)).toBe(false)
+    expect(ui2.has(LAYER.LOG)).toBe(false)
   })
 })

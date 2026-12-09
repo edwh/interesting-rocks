@@ -8,6 +8,7 @@ import { ALERTS_KEY } from '~/lib/alerts/settings'
 import { fixturePoints } from '~/lib/map/testkit'
 import { makeTestApp } from '~/lib/storeTestkit'
 import type { TestApp } from '~/lib/storeTestkit'
+import { signInForTest, signOutForTest } from '~/lib/account/testSignIn'
 import { useMarksStore } from './marks'
 
 // The store joins the controller to the other stores. The data store is replaced by a plain object over the real fixture
@@ -64,8 +65,10 @@ describe('the alerts store', () => {
   it('AU-ALERT-91 a Mark visited from a notification becomes a visited mark with the source notification, once, and the marks store shows it [REQ-12][REQ-09]', async () => {
     const place = (await places.byNumber(1))!
     alerts.addOutboxRow({ placeId: place.id, atMs: NOON - 1000, snapshot: { name: place.name, layerKey: 'wells', lat5: place.lat5, lon5: place.lon5 } })
+    signInForTest(t.pinia)
     const s = useAlertsStore(t.pinia)
     await s.stageB()
+    expect(alerts.canMarkVisited).toBe(true)
     expect(useMarksStore(t.pinia).visitedIds.has(place.id)).toBe(true)
     expect((await user.visitedPage(10, 0))[0]).toMatchObject({ placeId: place.id, source: 'notification' })
     expect(alerts.outbox).toEqual([])
@@ -75,6 +78,24 @@ describe('the alerts store', () => {
     const before = (await user.visitedPage(10, 0)).length
     await s.stageB()
     expect((await user.visitedPage(10, 0)).length).toBe(before)
+  })
+
+  it('AU-ALERT-91b signed out (or before stage B restores the sign-in): the plugin is told marking is not allowed and a waiting notification visit writes nothing; signed in, the plugin is told and the visit is applied (I-25) [REQ-12][REQ-09]', async () => {
+    const place = (await places.byNumber(1))!
+    alerts.addOutboxRow({ placeId: place.id, atMs: NOON - 1000, snapshot: { name: place.name, layerKey: 'wells', lat5: place.lat5, lon5: place.lon5 } })
+    const s = useAlertsStore(t.pinia)
+    await s.stageB()
+    expect(alerts.canMarkVisited).toBe(false)
+    expect(useMarksStore(t.pinia).visitedIds.has(place.id)).toBe(false)
+    expect(await user.visitedPage(10, 0)).toEqual([])
+    expect(alerts.outbox).toHaveLength(1)
+    signInForTest(t.pinia)
+    await vi.waitFor(() => expect(alerts.canMarkVisited).toBe(true))
+    await vi.waitFor(() => expect(useMarksStore(t.pinia).visitedIds.has(place.id)).toBe(true))
+    expect(alerts.outbox).toEqual([])
+    // Signed out again: the plugin is told at once.
+    signOutForTest(t.pinia)
+    await vi.waitFor(() => expect(alerts.canMarkVisited).toBe(false))
   })
 
   it('AU-ALERT-92 taps are opened after the screens are attached, on a cold start and a warm one, each once, and acknowledged [REQ-12]', async () => {
@@ -107,6 +128,7 @@ describe('the alerts store', () => {
       openWay: () => undefined,
       openAlerts: () => undefined,
     })
+    signInForTest(t.pinia)
     await s.stageB()
     const place = (await places.byNumber(1))!
     // while the page could not take the event, a row and a tap were left native (no outboxChanged, no notificationTapped)

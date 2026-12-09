@@ -9,7 +9,8 @@ import { photoUrl } from '@rocks/core/places'
 import { t } from '@rocks/core/text'
 import type { AlertModel } from '@rocks/core/ports'
 
-const props = defineProps<{ model: AlertModel; photoBase: string; online: boolean }>()
+// `canMark` (decision I-25): "Mark visited" is shown only while the person may mark places, that is signed in.
+const props = withDefaults(defineProps<{ model: AlertModel; photoBase: string; online: boolean; canMark?: boolean }>(), { canMark: false })
 const emit = defineEmits<{ open: []; visited: []; directions: []; 'not-now': []; dismiss: [] }>()
 
 const single = computed(() => props.model.kind === 'single')
@@ -67,7 +68,7 @@ function up(e: PointerEvent): void {
     </figure>
     <div class="nearby-actions">
       <template v-if="single">
-        <button type="button" class="nearby-btn" data-testid="nearby-visited" @click="emit('visited')">{{ t('notify.act.visited') }}</button>
+        <button v-if="canMark" type="button" class="nearby-btn" data-testid="nearby-visited" @click="emit('visited')">{{ t('notify.act.visited') }}</button>
         <button type="button" class="nearby-btn" data-testid="nearby-directions" @click="emit('directions')">{{ t('notify.act.directions') }}</button>
       </template>
       <button type="button" class="nearby-btn" data-testid="nearby-not-now" @click="emit('not-now')">{{ t('notify.act.not_now') }}</button>

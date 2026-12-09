@@ -6,18 +6,20 @@ import { t } from '@rocks/core/text'
 import MyReportsPage from '~/components/reports/MyReportsPage.vue'
 import RoutePage from '~/components/settings/RoutePage.vue'
 import { goBack } from '~/components/settings/back'
+import { useAccountAccess } from '~/lib/account/access'
 import { openLogVisit } from '~/lib/reports/openLog'
 import { ROUTE } from '~/lib/routes'
 import { useUiStore } from '~/stores/ui'
 
 const router = useRouter()
 const ui = useUiStore()
+const access = useAccountAccess()
 const back = () => goBack(router, ROUTE.REPORTS, window.history.state?.back)
 
 async function openPlace(placeId: string, log: boolean): Promise<void> {
   await router.push(ROUTE.MAP)
   ui.openLayer(LAYER.CARD, { key: placeId, props: { placeId } })
-  if (log) openLogVisit(ui, { placeId })
+  if (log) await openLogVisit(ui, { placeId }, access)
 }
 </script>
 

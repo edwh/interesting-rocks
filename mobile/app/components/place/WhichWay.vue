@@ -11,6 +11,7 @@ import type { ActionPlace } from '~/lib/place/actions'
 import { copyText } from '~/lib/place/clipboard'
 import { useCardData } from '~/lib/place/useCardData'
 import { WayThrottle, wayView } from '~/lib/place/way'
+import { useAccountAccess } from '~/lib/account/access'
 import { openLogVisit } from '~/lib/reports/openLog'
 import type { WayView } from '~/lib/place/way'
 import { useLocationStore } from '~/stores/location'
@@ -119,8 +120,10 @@ const place = computed<ActionPlace | null>(() => {
   if (!target || !m) return null
   return { snap: { placeId: m.id, name: target.name, layer: target.layerKey, lat5: target.lat5, lon5: target.lon5 }, moreUrl: m.moreUrl }
 })
+const access = useAccountAccess()
 const actions = new PlaceActions({
   marks,
+  account: { canWrite: () => access.canWrite.value, requireSignIn: (reason) => access.requireSignIn(reason) },
   toast: (text, action) => ui.toast(text, action),
   links,
   haptics,
@@ -145,10 +148,10 @@ function run(f: (p: ActionPlace) => void | Promise<void>): void {
 function logVisit(): void {
   const target = data.target.value
   if (target === null) {
-    openLogVisit(ui, { placeId: id.value })
+    void openLogVisit(ui, { placeId: id.value }, access)
     return
   }
-  openLogVisit(ui, { placeId: id.value, place: { id: id.value, layer: target.layerKey, name: target.name, pos: [target.lat5 / 1e5, target.lon5 / 1e5], approx: target.approx } })
+  void openLogVisit(ui, { placeId: id.value, place: { id: id.value, layer: target.layerKey, name: target.name, pos: [target.lat5 / 1e5, target.lon5 / 1e5], approx: target.approx } }, access)
 }
 </script>
 

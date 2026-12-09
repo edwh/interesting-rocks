@@ -54,20 +54,18 @@ describe('LogVisitLayer', () => {
     expect(useUiStore().toasts.map((x) => x.text)).toContain(t('log.sent'))
   })
 
-  it('CT-LOGL-02 signed out: the report is saved, "Sign in" goes through requireSignIn and the report is then sent once [REQ-08][REQ-07]', async () => {
+  it('CT-LOGL-02 signed out (the sheet opens only signed in; this is the backstop if it is open): Send writes nothing, says sign-in is needed and stays open (I-25) [REQ-08][REQ-09]', async () => {
     const env = await makeStoreEnv({ signedIn: false })
     env.access.signedIn.value = false
     const w = await show(env)
-    expect(w.get('[data-testid="log-send"]').text()).toBe(t('log.save'))
     await fillFound(w)
     await w.get('[data-testid="log-send"]').trigger('click')
-    const ui = useUiStore()
-    await vi.waitFor(() => expect(ui.dialog?.title).toBe(t('log.saved_signin_title')))
+    await vi.waitFor(() => expect(w.get('[data-testid="log-error"]').text()).toBe(t('log.signin_needed')))
+    expect(w.emitted('close')).toBeUndefined()
     expect(env.server.createCalls).toEqual([])
-    ui.answerDialog('confirm')
-    await vi.waitFor(() => expect(env.server.createCalls).toHaveLength(1))
-    expect(env.access.signInRequests).toEqual(['report'])
-    await vi.waitFor(() => expect(ui.toasts.map((x) => x.text)).toContain(t('log.sent')))
+    const store = useReportsStore()
+    await store.refresh()
+    expect(store.items).toEqual([])
   })
 
   it('CT-LOGL-03 offline: Save keeps the report on the phone, says log.saved and sends nothing [REQ-08][REQ-05]', async () => {

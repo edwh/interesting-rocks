@@ -505,6 +505,8 @@ Tests:
 | `wanted` | Want to visit only |
 | `wanted_n` | Want to visit only ({n}) |
 | `wanted_hint` | Shows only the places on your list, wherever they are. |
+| `hide_visited_none` | Nothing is marked as visited yet. |
+| `wanted_none` | Nothing is on your list yet. |
 | `access` | Access |
 | `access_hint` | A tick means shown. |
 | `access_open` | Free public access |
@@ -547,8 +549,8 @@ not from the text file. The group is the layer's `family`; `old` and `listed` sh
 | Control | What it does |
 |---|---|
 | Highlights only (switch, default on, remembered) | Shows only tier 1 places (`WEB-021`). |
-| Hide visited (switch, default off, remembered) | Hides places in the visited list (`WEB-022`). |
-| Want to visit only (switch, never remembered) | Shows only the wishlist, still inside a Places near distance; turning it on fits the map to the list, padding 40, max zoom 12 (`WEB-023`). The count is mono. |
+| Hide visited (switch, default off, remembered) | Hides places in the visited list (`WEB-022`). With nothing marked visited its hint is `hide_visited_none` (I-25: signed out nothing can be marked, so it often is). |
+| Want to visit only (switch, never remembered) | Shows only the wishlist, still inside a Places near distance; turning it on fits the map to the list, padding 40, max zoom 12 (`WEB-023`). The count is mono. With an empty list its hint is `wanted_none`. |
 | Access (four tick boxes, all ticked, remembered as the unticked set) | A ticked value is shown. Untick to hide that access value. (`WEB-024`; `BUG-018`: one meaning, "ticked means shown", and the heading says so.) |
 | Back to the usual filters | Highlights on, hide visited off, want to visit only off, all access ticked. Layers are not touched. |
 | Layers: All on, All off | Disabled when already all on or all off (`WEB-013`). |
@@ -886,6 +888,8 @@ half height and 42 % at full height. (one-handed use, `WEB-070`)
 | `want.on` | On your list |
 | `want.added` | Added to your list. |
 | `want.removed` | Taken off your list. |
+| `signin_note` | Marking places needs a free account. These buttons take you to sign in first. |
+| `noserver_note` | Marking places is not switched on in this copy of the app. |
 | `log` | Log a visit |
 | `way` | Which way? |
 | `dir` | Directions |
@@ -938,8 +942,9 @@ seen, Grid ref, Lat long, Source), the "Data:" line, actions, Your reports.
 | Last seen | Evidence newest first: the person's own visit (wins when it is the same day or later than the data's), a dated photo, an OSM survey date, else "No dated evidence yet"; " · may have changed since" in `--limited-text` when the year is more than 10 below this year (a 2015 date in 2026) (`WEB-075`). |
 | Source row | Links built from `src`, `wikidata` and the id; repeats collapse to "OpenStreetMap (2)"; internal strings are cleaned at build; anything else is shown as text (`WEB-077`, `BUG-020`). Links open in the system browser. |
 | Recent visits | Words are built from the status record of api.md section 9 (E15, asked for the opened place when online and cached with its date; the phone may also hold the changes feed, data.md and api.md decide). Never names. Shown only when a server address is set. Cached on the phone with its date; when older than a day or offline the line `community.checked` shows. With no cache and no connection only `community.offline` shows. |
-| Mark as visited | One tap marks today (local date) and shows the snackbar `visit.marked` with the action "Log a visit". Tapping the done button removes the visit, with `visit.removed` and Undo (`BUG-019`). "Change date" opens the native date picker (not after today). Works signed out and offline; signed in it is also sent in the background. (REQ-09) |
-| Want to visit | A toggle (`aria-pressed`), gold border when on, with a snackbar. |
+| Mark as visited | One tap marks today (local date) and shows the snackbar `visit.marked` with the action "Log a visit". Tapping the done button removes the visit, with `visit.removed` and Undo (`BUG-019`). "Change date" opens the native date picker (not after today). Needs the person signed in (decision I-25); signed in it works offline and is also sent in the background. (REQ-09) |
+| Want to visit | A toggle (`aria-pressed`), gold border when on, with a snackbar. Signed in only, as Mark as visited. |
+| Signed out (I-25) | Mark as visited, Want to visit and Log a visit stay visible, with `signin_note` above them. A tap on any of them goes to the sign-in screen (S-14) with the reason; when the person comes back signed in, the mark is made (or Log a visit opens); back without signing in, nothing is written. Marks already on the phone from before the rule are shown as usual, and changing one also asks for sign-in. In a copy with no server address the line is `noserver_note` and the buttons do nothing. |
 | Directions | A `geo:` link to the phone's maps app with the place's position and name. |
 | Show on map | Closes the card, centres the map at zoom 15 (`WEB-078`). |
 | More info | Only when a link exists; opens the system browser; refuses with `more_offline` when offline. |
@@ -959,7 +964,9 @@ Tests:
 - [component] VisitButton marks today, shows the date, removes with Undo, and changes the date through the picker
 - [component] CommunityStatus shows each sentence, the checked line and the offline line, and nothing when no server is set
 - [browser e2e] Card opens from a pin, a list row and a link; Back closes it; photo credit matches `Photo: .+(CC|Public domain)`
-- [browser e2e] Mark as visited and Want to visit work signed out with the network off and survive a reload
+- [app unit] signed out, the marks ask for sign-in and are made after it; back without signing in writes nothing (AU-CARDACT-11 to 13)
+- [component] the card in both states: signed out the note shows and the buttons lead to sign-in; signed in they mark at once
+- [browser e2e] signed out, Mark as visited and Want to visit lead to the sign-in screen and write nothing (BE-MARKS-01); signed in, they work with the network off and survive a reload (waits for the browser sign-in harness)
 - [emulator] Opening a place from a link shows its card
 
 ## S-09. Photo viewer (full-height layer) (REQ-03, REQ-13)
@@ -1039,7 +1046,8 @@ Tests:
 
 ## S-11. Your places: visited and want to visit (route) (REQ-09)
 
-**Purpose.** See and reopen what the person has marked, with or without an account or a connection.
+**Purpose.** See and reopen what the person has marked, with or without a connection. Marking needs an account
+(I-25); the lists are shown either way.
 
 ```
  [<] Your places
@@ -1065,23 +1073,35 @@ Tests:
 | `kept_local` | Kept on this phone. Sign in to keep them with your account too. |
 | `kept_account` | Kept on this phone and with your account. |
 | `kept_waiting` | Kept on this phone. They will be added to your account when you are online. |
+| `account_body` | With a free account you can mark the places you have visited and keep a list of places you want to visit. They are kept on this phone and with your account. |
+| `account_signin` | Sign in |
+| `noserver` | Marking places is not switched on in this copy of the app. |
+
+Signed out (decision I-25): above the tabs the page says what an account gives (`account_body`) with a Sign in
+button (`account_signin`, to S-14 with the reason, back here after); the tabs, the counts and any marks already on
+the phone from before the rule are shown as usual, with `kept_local` under them. In a copy with no server address
+the page shows `noserver` instead and no button. Signed in, the page is as before, with `kept_account`.
 
 Visited sorts newest first; the wishlist sorts nearest first when there is a fix, otherwise by date added. "Show
 on the map" turns on "Want to visit only" (S-05) and returns to the map. A row of a place that a data update
 removed shows its saved name and layer from the phone's own copy and the tag `places.removed`; opening it shows
 a short card with `card.removed`, "Want to visit" or "Mark as visited" toggles and no map actions (data.md owns
-the reconciliation). A person who has never signed in keeps everything; on first sign-in, the lists on the
-phone and on the account are joined, never replaced (data.md owns the rule).
+the reconciliation). Marks made by a build before decision I-25 stay on the phone and are shown; on first sign-in,
+the lists on the phone and on the account are joined, never replaced (data.md owns the rule).
 
 Tests:
 - [component] YourPlaces shows both tabs with counts, the right empty message and the kept-where line for signed out, signed in and waiting
+- [component] YourPlacesPage signed out says what an account gives with Sign in and still lists marks on the phone; with no server it says marking is off; signed in neither shows
 - [app unit] marking visited and wanted writes the user database at once with a name, layer and position snapshot and survives a places update that drops the id
 - [browser e2e] Visited and wishlist survive a reload; "Show on the map" turns on want to visit only and it is not saved
 
 ## S-12. Log a visit (full-height layer) (REQ-08, REQ-14)
 
 **Purpose.** Make one report about one place, like a geocacher's log: what happened (required), then anything
-else that fits. The same layer works signed in, signed out, online and offline. It opens over the place card
+else that fits. It needs the person signed in (decision I-25): signed out, every way in (the card's button, the
+snackbar after a mark, Which way? on arrival, a draft in My reports, a notification) asks for sign-in first and the
+layer opens only once they are back signed in, so no draft is ever kept for a signed-out person. Signed in it works
+online and offline as before. It opens over the place card
 (`LAYER.LOG`) and closes back to it. The shape of a report is api.md's (section 8.0); this section decides what
 the person sees and which parts appear for each outcome.
 
@@ -1255,6 +1275,7 @@ what no longer fits and shows `log.cleared` once. Words:
 | `saved_signin_body` | Sign in to send it. It stays on this phone until then. |
 | `saved_signin_go` | Sign in |
 | `saved_signin_later` | Not now |
+| `signin_needed` | Sign in to log a visit. Nothing was kept. |
 | `draft_kept` | Draft kept. |
 | `err.too_many_for_place` | You have already sent five reports about this place today. |
 | `err.report_limit` | You have 2,000 reports on your account. Withdraw some to send more. |
@@ -1291,8 +1312,11 @@ D-UX-28 The three outcomes are exactly api.md's: `found` ("I found it", which is
 ("I looked but could not find it") and `not_looked` ("I did not look for it"). "Did not look" exists so someone
 can report something about a place (a note, a wrong detail) without claiming a find or a failed search. (REQ-08)
 
-D-UX-29 A signed-out person can fill in and save a report on the phone; sending needs an account. They are never
-stopped from writing it. (REQ-08, REQ-09, brief I)
+D-UX-29 (superseded by decision I-25 on 9 December 2026) ~~A signed-out person can fill in and save a report on the
+phone; sending needs an account.~~ Now: Log a visit asks for sign-in before it opens, the reports service keeps no
+draft and writes no report for a signed-out person (it answers `needs_signin`, shown as `signin_needed`, if anything
+gets that far), and reports already saved on a phone by an earlier build stay and are sent after sign-in as before.
+"Sign in to send it" (`saved_signin_*`) is left for those. (REQ-08, REQ-09)
 
 D-UX-30 The condition glosses depend on the layer: Goldsworthy and land art use the "weathering" set (`gloss_art`),
 every other layer the default set. (reporting-model, REQ-08)

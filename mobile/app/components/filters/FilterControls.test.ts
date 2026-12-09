@@ -18,6 +18,17 @@ describe('FilterToggles', () => {
     expect(w.text()).toContain(t('filters.wanted_hint'))
   })
 
+  it('CT-TOGGLES-03 with nothing marked, Hide visited and Want to visit only stay and say there is nothing yet (I-25) [REQ-04][REQ-09]', () => {
+    const none = mount(FilterToggles, { props: { ...props, wantedCount: 0, visitedCount: 0 } })
+    expect(none.find('[data-testid=filters-hide-visited]').exists()).toBe(true)
+    expect(none.find('[data-testid=filters-wanted]').exists()).toBe(true)
+    expect(none.get('[data-testid=filters-hide-visited-hint]').text()).toBe(t('filters.hide_visited_none'))
+    expect(none.get('[data-testid=filters-wanted-hint]').text()).toBe(t('filters.wanted_none'))
+    const some = mount(FilterToggles, { props: { ...props, visitedCount: 3 } })
+    expect(some.get('[data-testid=filters-hide-visited-hint]').text()).toBe(t('filters.hide_visited_hint'))
+    expect(some.get('[data-testid=filters-wanted-hint]').text()).toBe(t('filters.wanted_hint'))
+  })
+
   it('CT-TOGGLES-02 each switch raises change with its own key and the opposite value [REQ-04]', async () => {
     const w = mount(FilterToggles, { props })
     await w.get('[data-testid=filters-highlights]').trigger('click')

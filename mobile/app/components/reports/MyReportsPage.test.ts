@@ -77,14 +77,19 @@ describe('MyReportsPage', () => {
     await vi.waitFor(() => expect(w.find(`[data-testid="report-${ID}"]`).exists()).toBe(true))
   })
 
-  it('CT-MYREPP-04 signed out, Sign in goes through requireSignIn and sends what was waiting [REQ-08][REQ-07]', async () => {
-    const env = await makeStoreEnv({ signedIn: false })
-    env.access.signedIn.value = false
+  it('CT-MYREPP-04 signed out with a report kept from before, Sign in goes through requireSignIn and sends what was waiting [REQ-08][REQ-07]', async () => {
+    // Since I-25 a signed-out person cannot write a report: this one was queued while signed in and offline (or by an
+    // earlier build), and the person has signed out since.
+    const env = await makeStoreEnv()
     const store = useReportsStore()
     await store.start()
+    const { useConnectivityStore } = await import('~/stores/connectivity')
+    useConnectivityStore().online = false
     const s = newDraftState({ id: ID, place: PLACE, day: '2026-12-08', nowMs: env.fakes.clock.now() })
     s.draft = { ...s.draft, outcome: 'found', note: 'Moss.' }
-    expect(await store.submit(s, AT)).toEqual({ kind: 'saved', why: 'signedout' })
+    expect(await store.submit(s, AT)).toEqual({ kind: 'saved', why: 'offline' })
+    useConnectivityStore().online = true
+    env.access.signedIn.value = false
     const w = await show(env)
     await vi.waitFor(() => expect(w.find('[data-testid="reports-signin"]').exists()).toBe(true))
     await w.get('[data-testid="reports-signin"]').trigger('click')

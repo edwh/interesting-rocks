@@ -5,6 +5,7 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { t } from '@rocks/core/text'
 import type { PlaceRow } from '@rocks/core/ports'
 import { useServices } from '~/composables/useServices'
+import { useAccountAccess } from '~/lib/account/access'
 import { useBrowseStore } from '~/lib/list/browse'
 import { shareGpx } from '~/lib/list/gpx'
 import type { ListPlace } from '~/lib/list/model'
@@ -66,8 +67,13 @@ const rows = computed(() => {
   }
 })
 
-// Signing in comes with accounts; until then the lists are kept on the phone alone.
-const kept = computed(() => keptLine({ signedIn: false, waiting: false }))
+// Marking needs an account (I-25): signed out the page says what one gives; the lists are shown either way.
+const access = useAccountAccess()
+const kept = computed(() => keptLine({ signedIn: access.signedIn.value, waiting: false }))
+const account = computed(() => (access.canWrite.value ? null : access.configured.value ? 'signin' : 'noserver'))
+function signIn(): void {
+  void access.requireSignIn('places')
+}
 
 function showOnMap(): void {
   filters.setWantedOnly(true)
@@ -107,7 +113,9 @@ async function share(which: YourList): Promise<void> {
     :visited="rows.visited"
     :wanted="rows.wanted"
     :kept="kept"
+    :account="account"
     @back="emit('back')"
+    @sign-in="signIn"
     @tab="tab = $event"
     @open-place="emit('open-place', $event)"
     @show-on-map="showOnMap"

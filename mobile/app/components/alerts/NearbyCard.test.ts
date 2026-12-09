@@ -32,10 +32,18 @@ const cluster = (n: number): AlertModel => ({
   photo: null,
   credit: null,
 })
-const mountCard = (model: AlertModel, o: { online?: boolean } = {}) =>
-  mount(NearbyCard, { props: { model, photoBase: 'https://photos.example.test/', online: o.online ?? true } })
+const mountCard = (model: AlertModel, o: { online?: boolean; canMark?: boolean } = {}) =>
+  mount(NearbyCard, { props: { model, photoBase: 'https://photos.example.test/', online: o.online ?? true, canMark: o.canMark ?? true } })
 
 describe('NearbyCard', () => {
+  it('CT-ALERT-30b signed out (marking not allowed, I-25): no Mark visited, the other buttons stay; it is not shown by default [REQ-12][REQ-09]', () => {
+    const w = mountCard(single(), { canMark: false })
+    expect(w.find('[data-testid=nearby-visited]').exists()).toBe(false)
+    expect(w.findAll('.nearby-actions button').map((b) => b.text())).toEqual([t('notify.act.directions'), t('notify.act.not_now'), t('nearby.dismiss')])
+    const bare = mount(NearbyCard, { props: { model: single(), photoBase: 'https://photos.example.test/', online: true } })
+    expect(bare.find('[data-testid=nearby-visited]').exists()).toBe(false)
+  })
+
   it('CT-ALERT-30 one place shows its title, its lines and the three buttons of the notification [REQ-12]', async () => {
     const w = mountCard(single())
     expect(w.get('[data-testid=nearby-title]').text()).toBe('Holy well at Rydal')

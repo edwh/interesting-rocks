@@ -6,7 +6,7 @@ import { FakeLog } from '../adapters/log/fake'
 import { FakePrefs } from '../adapters/prefs/fake'
 import { openFixtureStores } from '../adapters/storage/testing/fixtureStores'
 import type { FixtureStores } from '../adapters/storage/testing/fixtureStores'
-import { MarksSync, drainOutbox, handOver } from './handover'
+import { MarksSync, configurePlugin, drainOutbox, handOver } from './handover'
 import type { HandoverDeps, MarkIds } from './handover'
 import { APPLIED_KEY, createAppliedLedger, createVisitedApplier } from './outbox'
 import { defaultAlertsPrefs } from './settings'
@@ -35,6 +35,7 @@ function rig(over: Partial<HandoverDeps> = {}) {
     userAgent: 'InterestingRocks/0.1 test',
     prefs: () => prefs,
     units: () => 'km',
+    canMark: () => true,
     dataFiles: async () => files,
     marks: (): MarkIds => marks,
     applyVisited: async (rows) => {
@@ -68,6 +69,17 @@ describe('the hand-over to the plugin', () => {
     expect(r.alerts.disclosureVersion).toBe(1)
     expect(r.alerts.userAgent).toBe('InterestingRocks/0.1 test')
     expect(r.alerts.settings?.layerKeys).toHaveLength(13)
+  })
+
+  it('AU-ALERT-41b the plugin is told with the settings whether "Mark visited" is allowed: only when signed in (I-25) [REQ-12][REQ-09]', async () => {
+    let signedIn = false
+    const r = rig({ canMark: () => signedIn })
+    await handOver(r.deps, r.sync)
+    expect(r.alerts.canMarkVisited).toBe(false)
+    signedIn = true
+    await configurePlugin(r.deps)
+    expect(r.alerts.canMarkVisited).toBe(true)
+    expect(r.alerts.calls.filter((c) => c === 'configure')).toHaveLength(2)
   })
 
   it('AU-ALERT-42 nothing is called while the plugin is not the phone [REQ-12]', async () => {
@@ -136,6 +148,29 @@ describe('the notification outbox', () => {
     expect(await drainOutbox({ alerts, log, applyVisited: apply })).toBe(1)
     expect(alerts.outbox).toEqual([])
     expect((await user.visitedPage(10, 0))[0]).toEqual(first)
+  })
+
+  it('AU-ALERT-46d signed out, a Mark visited row from an older notification writes nothing and waits; it is applied once the person is signed in (I-25) [REQ-09][REQ-12]', async () => {
+    const user = stores.user
+    const log = new FakeLog()
+    const clock = new FakeClock({ nowMs: NOON })
+    let signedIn = false
+    // A place of its own: the user database is shared by the tests of this file.
+    const other = (await stores.places.byNumber(2)) as PlaceRow
+    const before = [...(await user.visitedIds())]
+    expect(before).not.toContain(other.id)
+    const apply = createVisitedApplier({ user, place: async () => null, clock, log, canWrite: () => signedIn })
+    const alerts = new FakeAlerts().setAvailable(true)
+    alerts.addOutboxRow({ placeId: other.id, atMs: NOON - 60_000, snapshot: { name: other.name, layerKey: 'wells', lat5: other.lat5, lon5: other.lon5 } })
+    expect(await drainOutbox({ alerts, log, applyVisited: apply })).toBe(0)
+    expect([...(await user.visitedIds())]).toEqual(before)
+    expect(alerts.outbox).toHaveLength(1)
+    // Signed in: the row (written while marking was allowed, before a sign-out) is applied and acknowledged.
+    signedIn = true
+    expect(await drainOutbox({ alerts, log, applyVisited: apply })).toBe(1)
+    expect(await user.visitedIds()).toContain(other.id)
+    expect(alerts.outbox).toEqual([])
+    await user.clearVisited(other.id, NOON)
   })
 
   it('AU-ALERT-46b a row that was applied is never applied again, even when the person un-marked the place before the replay [REQ-09]', async () => {

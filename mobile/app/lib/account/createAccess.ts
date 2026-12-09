@@ -29,6 +29,7 @@ export function createAccountAccess(d: AccessDeps): AccountAccess {
   return {
     configured: computed(() => account.configured),
     signedIn: computed(() => account.signedIn),
+    canWrite: computed(() => account.canWrite),
     email: computed(() => account.email),
     api,
     get outbox() {

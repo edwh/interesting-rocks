@@ -189,7 +189,11 @@ export interface AlertsPlugin {
   checkPermissions(): Promise<AlertPermissionStatus>
   requestPermissions(options: { notifications?: boolean; location?: boolean }): Promise<AlertPermissionStatus>
   openSettings(options: { target: SettingsTarget; channel?: ChannelKey }): Promise<void>
-  configure(options: { settings: AlertSettings; disclosureVersion: number; userAgent: string }): Promise<{ stored: true }>
+  /**
+   * `canMarkVisited` (decision I-25): whether an alert may carry "Mark visited", true only while the person is signed in.
+   * The plugin treats a missing value as false: no button, and an action from an older notification writes nothing.
+   */
+  configure(options: { settings: AlertSettings; disclosureVersion: number; userAgent: string; canMarkVisited: boolean }): Promise<{ stored: true }>
   setDataFiles(options: AlertDataFiles): Promise<AlertDataFilesResult>
   setMarks(options: MarksUpdate): Promise<{ visited: number; wanted: number; hidden: number }>
   start(): Promise<AlertStatus>

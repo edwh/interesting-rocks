@@ -7,6 +7,7 @@
     "approx-radius",
     "boundary-wobble",
     "clock-backwards",
+    "coarse-fix-walk",
     "cluster-many",
     "cluster-sweep-in",
     "cluster-two",

@@ -19,8 +19,13 @@ withDefaults(
     /** Today's local day, the latest a visit can be dated. */
     today: string
     photoIndex?: number
+    /**
+     * Marks need an account (I-25): signed out, a line says so above the buttons, which then lead to sign-in; in a copy
+     * with no server address the line says marking is not switched on.
+     */
+    marksNote?: 'signin' | 'noserver' | null
   }>(),
-  { photoIndex: 0 },
+  { photoIndex: 0, marksNote: null },
 )
 const emit = defineEmits<{
   'show-on-map': [id: string]
@@ -76,6 +81,8 @@ const emit = defineEmits<{
     <FactsTable :facts="model.facts" @copy-coordinates="emit('copy-coordinates', $event)" />
     <p v-if="model.dataLine" class="data" data-testid="card-data">{{ model.dataLine }}</p>
 
+    <p v-if="marksNote === 'signin'" class="signin-note" data-testid="card-signin-note">{{ t('card.signin_note') }}</p>
+    <p v-else-if="marksNote === 'noserver'" class="signin-note" data-testid="card-noserver-note">{{ t('card.noserver_note') }}</p>
     <div class="actions" data-testid="card-actions">
       <VisitButton
         :visited-on="model.visited?.on ?? null"
@@ -117,6 +124,7 @@ const emit = defineEmits<{
 .about { max-width: 62ch; margin: var(--s-3) 0; font-size: var(--fs-body); line-height: var(--lh-body); }
 .note { max-width: 62ch; margin: var(--s-3) 0; font-size: var(--fs-small); line-height: var(--lh-small); color: var(--muted); }
 .removed, .hidden-line { margin: var(--s-3) 0; font-size: var(--fs-small); color: var(--limited-text); }
+.signin-note { max-width: 62ch; margin: 0 0 var(--s-3); font-size: var(--fs-small); line-height: var(--lh-small); color: var(--muted); }
 .data { margin: 0 0 var(--s-5); font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--muted); }
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); margin-bottom: var(--s-6); }
 .actions > :first-child { grid-column: 1 / -1; }

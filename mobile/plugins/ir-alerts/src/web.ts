@@ -66,7 +66,7 @@ export class IrAlertsWeb extends WebPlugin implements IrAlertsPlugin {
     throw this.unavailable('The phone settings cannot be opened from a browser.')
   }
 
-  async configure(options: { settings: AlertSettings; disclosureVersion: number; userAgent: string }): Promise<{ stored: true }> {
+  async configure(options: { settings: AlertSettings; disclosureVersion: number; userAgent: string; canMarkVisited: boolean }): Promise<{ stored: true }> {
     this.settings = options.settings
     return { stored: true }
   }

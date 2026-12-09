@@ -83,7 +83,8 @@ export interface IrAlertsPlugin {
   requestPermissions(options: { notifications?: boolean; location?: boolean }): Promise<PermissionStatus>
   openSettings(options: { target: SettingsTarget; channel?: ChannelKey }): Promise<void>
 
-  configure(options: { settings: AlertSettings; disclosureVersion: number; userAgent: string }): Promise<{ stored: true }>
+  /** `canMarkVisited` (I-25): whether alerts carry "Mark visited"; missing is read as false by the Android side. */
+  configure(options: { settings: AlertSettings; disclosureVersion: number; userAgent: string; canMarkVisited: boolean }): Promise<{ stored: true }>
   setDataFiles(options: DataFiles): Promise<DataFilesResult>
   setMarks(options: MarksUpdate): Promise<{ visited: number; wanted: number; hidden: number }>
 

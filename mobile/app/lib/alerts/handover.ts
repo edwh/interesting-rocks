@@ -38,6 +38,8 @@ export interface HandoverDeps {
   userAgent: string
   prefs(): AlertsPrefs
   units(): 'mi' | 'km'
+  /** Whether "Mark visited" is allowed on an alert (decision I-25: signed in); told to the plugin with the settings. */
+  canMark(): boolean
   /** The paths of the active places, or null when none are installed (then the plugin says "data missing" itself). */
   dataFiles(): Promise<AlertDataFiles | null>
   marks(): MarkIds
@@ -109,11 +111,16 @@ export class MarksSync {
 }
 
 /** Only the settings (every change in the settings screen goes to the plugin at once, ux.md S-16 "Writing settings"). */
-export async function configurePlugin(d: Pick<HandoverDeps, 'alerts' | 'log' | 'userAgent' | 'prefs' | 'units'>): Promise<boolean> {
+export async function configurePlugin(d: Pick<HandoverDeps, 'alerts' | 'log' | 'userAgent' | 'prefs' | 'units' | 'canMark'>): Promise<boolean> {
   if (!d.alerts.available) return false
   const p = d.prefs()
   try {
-    await d.alerts.configure({ settings: forPlugin(p.settings, d.units()), disclosureVersion: Math.min(p.disclosureVersion, REQUIRED_DISCLOSURE_VERSION), userAgent: d.userAgent })
+    await d.alerts.configure({
+      settings: forPlugin(p.settings, d.units()),
+      disclosureVersion: Math.min(p.disclosureVersion, REQUIRED_DISCLOSURE_VERSION),
+      userAgent: d.userAgent,
+      canMarkVisited: d.canMark(),
+    })
     return true
   } catch (e) {
     d.log.warn('alerts', 'the plugin could not be configured', { error: errText(e) })

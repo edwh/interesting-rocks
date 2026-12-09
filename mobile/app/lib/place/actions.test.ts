@@ -16,7 +16,17 @@ interface Toast {
   action?: { label: string; run: () => void }
 }
 
-function setup(o: { online?: boolean; copyOk?: boolean } = {}) {
+function setup(o: { online?: boolean; copyOk?: boolean; signedIn?: boolean; signInResult?: boolean } = {}) {
+  const account = {
+    signedIn: o.signedIn ?? true,
+    asked: [] as string[],
+    canWrite: () => account.signedIn,
+    requireSignIn: async (reason: 'marks') => {
+      account.asked.push(reason)
+      if (o.signInResult ?? true) account.signedIn = true
+      return account.signedIn
+    },
+  }
   const clock = new FakeClock({ nowMs: Date.UTC(2026, 11, 9, 12, 0) })
   const user = new FakeMarksUser()
   const marks = new Marks({ user, clock, onFail: () => {}, onChange: () => {} })
@@ -38,9 +48,41 @@ function setup(o: { online?: boolean; copyOk?: boolean } = {}) {
     online: () => o.online ?? true,
     showOnMap: (id, zoom) => shown.push([id, zoom]),
     closeCard: (id) => closed.push(id),
+    account,
   }
-  return { deps, actions: new PlaceActions(deps), marks, user, toasts, links, haptics, copied, shown, closed }
+  return { deps, actions: new PlaceActions(deps), marks, user, toasts, links, haptics, copied, shown, closed, account }
 }
+
+describe('PlaceActions signed out (I-25)', () => {
+  it('AU-CARDACT-11 signed out, Mark as visited and Want to visit ask for sign-in first, and the mark is made once the person is back signed in [REQ-09]', async () => {
+    const s = setup({ signedIn: false })
+    await s.actions.visit(place, s.marks.today())
+    expect(s.account.asked).toEqual(['marks'])
+    expect(s.marks.visited.get('a')?.on).toBe('2026-12-09')
+    expect(s.toasts.map((x) => x.text)).toEqual([t('card.visit.marked')])
+    const w = setup({ signedIn: false })
+    await w.actions.want(place, true)
+    expect(w.account.asked).toEqual(['marks'])
+    expect(w.marks.wanted.has('a')).toBe(true)
+  })
+
+  it('AU-CARDACT-12 signed out and back without signing in: nothing is written and nothing is said [REQ-09]', async () => {
+    const s = setup({ signedIn: false, signInResult: false })
+    await s.actions.visit(place, s.marks.today())
+    await s.actions.want(place, true)
+    await s.actions.visit(place, '')
+    expect(s.account.asked).toEqual(['marks', 'marks', 'marks'])
+    expect(s.user.log).toEqual([])
+    expect(s.toasts).toEqual([])
+    expect(s.haptics.buzzes).toEqual([])
+  })
+
+  it('AU-CARDACT-13 signed in, nothing is asked [REQ-09]', async () => {
+    const s = setup()
+    await s.actions.visit(place, s.marks.today())
+    expect(s.account.asked).toEqual([])
+  })
+})
 
 describe('PlaceActions', () => {
   it('AU-CARDACT-01 marking visited writes today, buzzes, and says so [REQ-09]', async () => {

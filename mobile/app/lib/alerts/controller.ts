@@ -49,7 +49,7 @@ export interface AlertsControllerDeps {
   alerts: AlertsPort
   prefs: Prefs
   log: Pick<AppLog, 'info' | 'warn'>
-  handover: Pick<HandoverDeps, 'alerts' | 'log' | 'userAgent' | 'prefs' | 'units'>
+  handover: Pick<HandoverDeps, 'alerts' | 'log' | 'userAgent' | 'prefs' | 'units' | 'canMark'>
   whileOpen: WhileOpenLike
   /** The app's own visited path (the marks store), by the place snapshot an alert model carries. */
   markVisited(snap: { placeId: string; name: string; layer: string; lat5: number; lon5: number }): Promise<boolean>
@@ -314,6 +314,14 @@ export class AlertsController {
       this.d.log.warn('alerts', 'the told places could not be forgotten', { error: errText(e) })
       return false
     }
+  }
+
+  /**
+   * Signing in or out changed whether "Mark visited" is allowed (I-25): the plugin is told with the settings, and the
+   * in-app card loses the button at once (the card reads the same rule).
+   */
+  async markingChanged(): Promise<void> {
+    await configurePlugin(this.d.handover)
   }
 
   /** The units of the app's Settings changed: the plugin is told (its texts use them). */

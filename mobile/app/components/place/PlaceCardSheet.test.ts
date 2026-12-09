@@ -177,3 +177,47 @@ describe('PlaceCardSheet', () => {
     expect(ui.top?.kind).toBe(LAYER.LOG)
   })
 })
+
+describe('PlaceCardSheet signed out (I-25)', () => {
+  it('CT-CARDSHEET-15 signed out, the buttons stay with a note; Mark as visited goes to sign-in and the mark is made once signed in [REQ-09]', async () => {
+    const { app, w } = await open({ signedIn: false })
+    expect(w.get('[data-testid=card-signin-note]').text()).toBe(t('card.signin_note'))
+    expect(w.find('[data-testid=card-visit-mark]').exists()).toBe(true)
+    expect(w.find('[data-testid=card-want]').exists()).toBe(true)
+    expect(w.find('[data-testid=card-log]').exists()).toBe(true)
+    await w.get('[data-testid=card-visit-mark]').trigger('click')
+    await flushPromises()
+    expect(app.signInScreens).toEqual(['marks'])
+    expect(app.user.visited.get('wd-q123')).toMatchObject({ visitedOn: '2026-12-09' })
+    expect(w.find('[data-testid=card-signin-note]').exists()).toBe(false)
+  })
+
+  it('CT-CARDSHEET-16 signed out and back without signing in: Mark as visited, Want to visit and Log a visit write nothing and open nothing [REQ-09][REQ-08]', async () => {
+    const { app, w } = await open({ signedIn: false, signInResult: false })
+    const ui = useUiStore()
+    await w.get('[data-testid=card-visit-mark]').trigger('click')
+    await w.get('[data-testid=card-want]').trigger('click')
+    await w.get('[data-testid=card-log]').trigger('click')
+    await flushPromises()
+    expect(app.signInScreens).toEqual(['marks', 'marks', 'report'])
+    expect(app.user.log).toEqual([])
+    expect(ui.has(LAYER.LOG)).toBe(false)
+    expect(w.get('[data-testid=card-want]').attributes('aria-pressed')).toBe('false')
+    expect(ui.currentToast).toBeFalsy()
+  })
+
+  it('CT-CARDSHEET-17 signed out, Log a visit asks for sign-in before the sheet opens, and opens once signed in [REQ-08][REQ-09]', async () => {
+    const { app, w } = await open({ signedIn: false })
+    const ui = useUiStore()
+    await w.get('[data-testid=card-log]').trigger('click')
+    await flushPromises()
+    expect(app.signInScreens).toEqual(['report'])
+    expect(ui.top).toMatchObject({ kind: LAYER.LOG, key: 'wd-q123' })
+  })
+
+  it('CT-CARDSHEET-18 a copy with no server address says marking is not switched on [REQ-09]', async () => {
+    const { w } = await open({ signedIn: false, configured: false })
+    expect(w.get('[data-testid=card-noserver-note]').text()).toBe(t('card.noserver_note'))
+    expect(w.find('[data-testid=card-signin-note]').exists()).toBe(false)
+  })
+})

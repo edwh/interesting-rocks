@@ -1,4 +1,5 @@
-// Visited and want to visit (architecture.md 5.2, D-ARCH-17). Thin: the rules (optimistic write, revert, local days)
+// Visited and want to visit (architecture.md 5.2; D-ARCH-17 as superseded by decision I-25: written only when signed
+// in, read always, so marks already on the phone stay shown). Thin: the rules (optimistic write, revert, local days)
 // are in lib/place/marks.ts; this holds the reactive copies the screens and the map read, and tells the person
 // when a write was undone.
 import { computed, ref, shallowRef } from 'vue'
@@ -8,11 +9,13 @@ import { useServices } from '~/composables/useServices'
 import { Marks } from '~/lib/place/marks'
 import type { MarkEntry, MarksUser } from '~/lib/place/marks'
 import type { PlaceSnap } from '@rocks/core/ports'
+import { useAccountStore } from './account'
 import { useUiStore } from './ui'
 
 export const useMarksStore = defineStore('marks', () => {
   const { clock, log } = useServices()
   const ui = useUiStore()
+  const account = useAccountStore()
 
   const visited = shallowRef<ReadonlyMap<string, MarkEntry>>(new Map())
   const wanted = shallowRef<ReadonlyMap<string, MarkEntry>>(new Map())
@@ -63,11 +66,21 @@ export const useMarksStore = defineStore('marks', () => {
     await load()
   }
 
+  /**
+   * Decision I-25: a write of the person's own is refused unless they may write (signed in, with a server address), so no
+   * screen can forget to ask. Nothing is written and false is the answer; the screens ask for sign-in before they get here.
+   */
+  function allowed(): boolean {
+    if (account.canWrite) return true
+    log.info('marks', 'a visited or want to visit change was refused: not signed in')
+    return false
+  }
   const today = (): string => need().today()
-  const markVisited = (snap: PlaceSnap, on?: string): Promise<boolean> => need().markVisited(snap, on)
-  const clearVisited = (id: string): Promise<boolean> => need().clearVisited(id)
-  const setWanted = (snap: PlaceSnap, on?: string): Promise<boolean> => need().setWanted(snap, on)
-  const clearWanted = (id: string): Promise<boolean> => need().clearWanted(id)
+  const refused = (): Promise<boolean> => Promise.resolve(false)
+  const markVisited = (snap: PlaceSnap, on?: string): Promise<boolean> => (allowed() ? need().markVisited(snap, on) : refused())
+  const clearVisited = (id: string): Promise<boolean> => (allowed() ? need().clearVisited(id) : refused())
+  const setWanted = (snap: PlaceSnap, on?: string): Promise<boolean> => (allowed() ? need().setWanted(snap, on) : refused())
+  const clearWanted = (id: string): Promise<boolean> => (allowed() ? need().clearWanted(id) : refused())
 
   return {
     visited, wanted, revision, ready, visitedIds, wantedIds,

@@ -84,12 +84,12 @@ describe('alerts adapters', () => {
     const a = createPhoneAlerts(async () => ({ p: plugin }))
     expect(a.available).toBe(true)
     expect(await a.getStatus()).toEqual({ state: 'off' })
-    await a.configure({ settings: { x: 1 } as never, disclosureVersion: 1, userAgent: 'ua' })
+    await a.configure({ settings: { x: 1 } as never, disclosureVersion: 1, userAgent: 'ua', canMarkVisited: false })
     const h = await a.addListener('notificationTapped', () => undefined)
     expect(Object.keys(h)).toEqual(['remove'])
     await h.remove()
     await a.removeAllListeners()
-    expect(seen).toEqual(['getStatus', 'configure:{"settings":{"x":1},"disclosureVersion":1,"userAgent":"ua"}', 'addListener:notificationTapped', 'removed', 'removeAll'])
+    expect(seen).toEqual(['getStatus', 'configure:{"settings":{"x":1},"disclosureVersion":1,"userAgent":"ua","canMarkVisited":false}', 'addListener:notificationTapped', 'removed', 'removeAll'])
   })
 
   it('AU-ADAPT-145 a plugin rejection reaches the caller with its code [REQ-12]', async () => {
@@ -141,7 +141,7 @@ describe('the fake alerts port', () => {
     const f = new FakeAlerts().setAvailable(true)
     const code = async () => codeOf(await f.start().catch((e: unknown) => e))
     expect(await code()).toBe('DISCLOSURE_REQUIRED')
-    await f.configure({ settings: {} as never, disclosureVersion: 1, userAgent: 'ua' })
+    await f.configure({ settings: {} as never, disclosureVersion: 1, userAgent: 'ua', canMarkVisited: false })
     expect(await code()).toBe('NOTIFICATIONS_NOT_ALLOWED')
     f.setPermissions({ notifications: 'granted', location: 'approximate' })
     expect(await code()).toBe('LOCATION_NOT_PRECISE')

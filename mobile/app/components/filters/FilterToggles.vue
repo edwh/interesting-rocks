@@ -7,7 +7,8 @@ import SwitchPill from './SwitchPill.vue'
 
 export type ToggleKey = 'highlightsOnly' | 'hideVisited' | 'wantedOnly'
 
-defineProps<{ highlightsOnly: boolean; hideVisited: boolean; wantedOnly: boolean; wantedCount: number }>()
+// With nothing marked, the hint of Hide visited and of Want to visit only says there is nothing yet (I-25).
+withDefaults(defineProps<{ highlightsOnly: boolean; hideVisited: boolean; wantedOnly: boolean; wantedCount: number; visitedCount?: number }>(), { visitedCount: 1 })
 const emit = defineEmits<{ change: [change: { key: ToggleKey; value: boolean }] }>()
 </script>
 
@@ -30,7 +31,7 @@ const emit = defineEmits<{ change: [change: { key: ToggleKey; value: boolean }] 
       >
         <span class="toggle-label">{{ t('filters.hide_visited') }}</span><SwitchPill :on="hideVisited" />
       </button>
-      <p id="hint-hide-visited" class="hint">{{ t('filters.hide_visited_hint') }}</p>
+      <p id="hint-hide-visited" class="hint" data-testid="filters-hide-visited-hint">{{ visitedCount > 0 ? t('filters.hide_visited_hint') : t('filters.hide_visited_none') }}</p>
     </div>
     <div class="toggle">
       <button
@@ -40,7 +41,7 @@ const emit = defineEmits<{ change: [change: { key: ToggleKey; value: boolean }] 
         <span class="toggle-label">{{ wantedCount > 0 ? t('filters.wanted_n', { n: fmtNumber(wantedCount) }) : t('filters.wanted') }}</span>
         <SwitchPill :on="wantedOnly" />
       </button>
-      <p id="hint-wanted" class="hint">{{ t('filters.wanted_hint') }}</p>
+      <p id="hint-wanted" class="hint" data-testid="filters-wanted-hint">{{ wantedCount > 0 ? t('filters.wanted_hint') : t('filters.wanted_none') }}</p>
     </div>
   </fieldset>
 </template>

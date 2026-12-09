@@ -7,6 +7,7 @@ import type { AccountInfo } from '@rocks/core/api'
 import type { SignInState } from '@rocks/core/auth'
 import { t } from '@rocks/core/text'
 import { useServices } from '~/composables/useServices'
+import { canWriteOwn } from '~/lib/account/access'
 import type { AccountSide, DeviceView } from '~/lib/account/side'
 import { useUiStore } from './ui'
 
@@ -20,6 +21,8 @@ export const useAccountStore = defineStore('account', () => {
   const account = shallowRef<AccountInfo | null>(null)
   const signedIn = computed(() => account.value !== null)
   const email = computed(() => account.value?.email ?? null)
+  /** The person may write their own things (decision I-25): the one rule, lib/account/access.ts `canWriteOwn`. */
+  const canWrite = computed(() => canWriteOwn({ configured: configured.value, signedIn: signedIn.value }))
   /** Only decides whether a link to the review pages is shown. */
   const reviewer = computed(() => account.value?.reviewer ?? false)
   /** True once stage B has built the account side. */
@@ -120,7 +123,7 @@ export const useAccountStore = defineStore('account', () => {
   }
 
   return {
-    configured, state, account, signedIn, email, reviewer, ready, linking,
+    configured, state, account, signedIn, canWrite, email, reviewer, ready, linking,
     attach, whenReady, current, submit, stopWaiting, openLink, signOut,
     devices, signOutDevice, downloadData, requestDeletion, deleteAccount,
     waitForSignInScreen, settleSignInRequests,

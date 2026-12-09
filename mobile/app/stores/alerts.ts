@@ -18,6 +18,7 @@ import { forPlugin } from '~/lib/alerts/settings'
 import { TapHandler } from '~/lib/alerts/taps'
 import { WhileOpen } from '~/lib/alerts/whileOpen'
 import { isNativePlatform } from '~/lib/adapters/env'
+import { useAccountStore } from './account'
 import { useDataStore } from './data'
 import { useMarksStore } from './marks'
 import { useSettingsStore } from './settings'
@@ -38,6 +39,9 @@ export const useAlertsStore = defineStore('alerts', () => {
   const marks = useMarksStore()
   const settings = useSettingsStore()
   const ui = useUiStore()
+  /** Decision I-25: "Mark visited" on an alert, in the notification and on the card, only while signed in. */
+  const account = useAccountStore()
+  const canMark = (): boolean => account.canWrite
 
   const userAgent = config.userAgentToken
   const markIds = () => ({ visited: marks.visitedIds, wanted: marks.wantedIds, hidden: new Set<string>() as ReadonlySet<string> })
@@ -65,7 +69,7 @@ export const useAlertsStore = defineStore('alerts', () => {
     prefs,
     log,
     whileOpen,
-    handover: { alerts, log, userAgent, prefs: () => controller.prefsView(), units: () => settings.units },
+    handover: { alerts, log, userAgent, prefs: () => controller.prefsView(), units: () => settings.units, canMark },
     markVisited: (snap) => marks.markVisited(snap),
     clock,
   })
@@ -90,6 +94,7 @@ export const useAlertsStore = defineStore('alerts', () => {
       userAgent,
       prefs: () => controller.prefsView(),
       units: () => settings.units,
+      canMark,
       dataFiles: () => resolveDataFiles({ installer: services.installer, native, pathsSource: loadPathsSource }),
       marks: markIds,
       applyVisited: async (rows) => {
@@ -104,6 +109,7 @@ export const useAlertsStore = defineStore('alerts', () => {
           clock,
           log,
           applied: createAppliedLedger(prefs, clock, log),
+          canWrite: canMark,
           // The marks store reads the user database again so the map and the lists show the visit at once.
           written: () => marks.load(),
         })
@@ -178,6 +184,18 @@ export const useAlertsStore = defineStore('alerts', () => {
     () => settings.units,
     () => {
       if (handedOver.value) void controller.unitsChanged()
+    },
+  )
+  // Signed in or out (I-25; also when stage B restores a sign-in after the hand-over): the plugin is told whether alerts
+  // carry "Mark visited", and once marking is allowed the visits waiting in the outbox are applied.
+  watch(
+    () => account.canWrite,
+    (on) => {
+      if (!handedOver.value) return
+      void (async () => {
+        await controller.markingChanged()
+        if (on && alerts.available) await applyOutbox()
+      })().catch((e: unknown) => log.warn('alerts', 'the change of sign-in could not be handed to the plugin', { error: e instanceof Error ? e.message : String(e) }))
     },
   )
   watch(

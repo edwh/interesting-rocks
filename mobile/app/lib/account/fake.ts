@@ -1,13 +1,13 @@
 // A scriptable AccountAccess for component and store tests (testing.md 2.1: every port has a fake with a failure
 // switch). Nothing here talks to anything: `signIn` says what requireSignIn will do, the refs are the state a screen
 // reads, and `api` is a ServerApi whose every method fails loudly until the test gives it an answer.
-import { ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import type { Ref } from 'vue'
 import { ServerError } from '@rocks/core/server'
 import type { ServerApi } from '@rocks/core/server'
 import type { ReportOutbox } from '@rocks/core/reports'
 import type { SyncJob, SyncReason, SyncStatus } from '@rocks/core/sync'
-import { ACCOUNT_ACCESS_KEY } from './access'
+import { ACCOUNT_ACCESS_KEY, canWriteOwn } from './access'
 import type { AccountAccess, SignInReason } from './access'
 
 /** A ServerApi whose methods all throw "not scripted" until replaced. `over` replaces any of them (one level deep). */
@@ -86,6 +86,7 @@ export function createFakeAccountAccess(o: FakeAccessOptions = {}): FakeAccountA
   const fake: FakeAccountAccess = {
     configured,
     signedIn,
+    canWrite: computed(() => canWriteOwn({ configured: configured.value, signedIn: signedIn.value })),
     email,
     api: o.api === undefined ? (configured.value ? fakeServerApi() : null) : o.api,
     outbox: o.outbox ?? null,

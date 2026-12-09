@@ -68,6 +68,23 @@ describe('the account side', () => {
     expect(await h.side.record.load()).toMatchObject({ account: { email: 'me@example.org' }, lastSyncId: expect.any(String) })
   })
 
+  it('AU-ACCOUNT-22b marks left on the phone by the build before decision I-25, visited and want to visit, join the account at the first sign-in [REQ-09][REQ-07]', async () => {
+    const h = await harness()
+    await h.side.start()
+    await settle(h)
+    // What the first test build wrote while signed out, before the rule: they stay on the phone and are shown.
+    await h.user.setVisited(snap('old-visit'), '2026-12-08', 'local', NOW_BEFORE)
+    await h.user.setWishlist(snap('old-wish'), '2026-12-08', NOW_BEFORE)
+    expect(h.syncs).toEqual([])
+    await signInAs(h, 'first@example.org')
+    const pushed = h.syncs.flatMap((s) => s.items.map((i) => `${i.kind}:${i.placeId}:${i.present}`)).sort()
+    expect(pushed).toEqual(['visited:old-visit:true', 'wishlist:old-wish:true'])
+    expect(await h.user.dirtyVisited(5)).toEqual([])
+    expect(await h.user.dirtyWishlist(5)).toEqual([])
+    // Still on the phone afterwards: joined, not replaced.
+    expect(await h.user.visitedIds()).toContain('old-visit')
+  })
+
   it('AU-ACCOUNT-23 a link opened in this app signs in straight away, with this phone\'s own bearer [REQ-07]', async () => {
     const h = await harness()
     await h.side.start()

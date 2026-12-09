@@ -32,6 +32,11 @@ export interface ActionDeps {
   share?: { share: (o: { title?: string; text?: string; url?: string }) => Promise<'shared' | 'cancelled' | 'unsupported'> }
   /** The public site's address, for the link that is shared. */
   siteUrl?: () => string
+  /**
+   * Decision I-25: the account side's rule and its way to the sign-in screen. Signed out, a mark asks for sign-in first
+   * and is made when the person comes back signed in.
+   */
+  account: { canWrite(): boolean; requireSignIn(reason: 'marks'): Promise<boolean> }
 }
 
 /** "Show on map" centres at zoom 15 (WEB-078). */
@@ -51,6 +56,7 @@ export class PlaceActions {
    */
   async visit(p: ActionPlace, date: string): Promise<void> {
     const { marks } = this.d
+    if (!(await this.mayWrite())) return
     if (date === '') {
       const before = marks.visited.get(p.snap.placeId)
       if (!(await marks.clearVisited(p.snap.placeId))) return
@@ -68,7 +74,15 @@ export class PlaceActions {
     this.d.toast(t('card.visit.marked'))
   }
 
+  /** Signed in already, or signed in now through the sign-in screen (I-25). False when the person came back without. */
+  private async mayWrite(): Promise<boolean> {
+    const a = this.d.account
+    if (a.canWrite()) return true
+    return (await a.requireSignIn('marks')) && a.canWrite()
+  }
+
   async want(p: ActionPlace, on: boolean): Promise<void> {
+    if (!(await this.mayWrite())) return
     const ok = on ? await this.d.marks.setWanted(p.snap) : await this.d.marks.clearWanted(p.snap.placeId)
     if (ok) this.d.toast(on ? t('card.want.added') : t('card.want.removed'))
   }

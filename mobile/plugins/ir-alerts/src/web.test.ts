@@ -109,7 +109,7 @@ describe('IrAlertsWeb', () => {
 
   it('AU-IRA-10 setMarks counts what a replace holds and configure stores [REQ-12]', async () => {
     expect(await web.setMarks({ replace: { visited: ['a', 'b'], wanted: ['c'] } })).toEqual({ visited: 2, wanted: 1, hidden: 0 })
-    expect(await web.configure({ settings: {} as never, disclosureVersion: 1, userAgent: 'x' })).toEqual({ stored: true })
+    expect(await web.configure({ settings: {} as never, disclosureVersion: 1, userAgent: 'x', canMarkVisited: false })).toEqual({ stored: true })
   })
 
   it('AU-IRA-11 the rejection codes are exactly the design list [REQ-12]', () => {

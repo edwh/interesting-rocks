@@ -26,6 +26,7 @@ const { count } = useShownCount()
 const snap = ref<SheetSnap>('half')
 const layers = computed(() => layerItems(browse.source?.layers() ?? [], filters.filters, browse.source?.visitedByLayer() ?? new Map()))
 const wantedCount = computed(() => browse.source?.wanted().size ?? 0)
+const visitedCount = computed(() => browse.source?.visited().size ?? 0)
 const result = computed(() => (count.value === null ? t('filters.result_busy') : count.value === 1 ? t('filters.result_one') : t('filters.result_other', { n: fmtNumber(count.value) })))
 
 function change(c: { key: ToggleKey; value: boolean }): void {
@@ -43,7 +44,7 @@ function reset(): void {
   <BottomSheet :title="t('filters.title')" :snap="snap" testid="filters" @close="emit('close')" @snap="(s) => (snap = s)">
     <FilterToggles
       :highlights-only="filters.filters.highlightsOnly" :hide-visited="filters.filters.hideVisited"
-      :wanted-only="filters.filters.wantedOnly" :wanted-count="wantedCount" @change="change"
+      :wanted-only="filters.filters.wantedOnly" :wanted-count="wantedCount" :visited-count="visitedCount" @change="change"
     />
     <AccessChecks :shown="filters.filters.accessShown" @change="(c) => filters.setAccess(c.access, c.shown)" />
     <button type="button" class="reset" data-testid="filters-reset" @click="reset">{{ t('filters.reset') }}</button>

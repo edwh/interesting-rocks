@@ -31,8 +31,19 @@ interface Opener {
   openLayer(kind: string, o?: OpenOptions): void
 }
 
-/** Opens Log a visit for a place. `place` is given by a screen that has it (the card); without it the layer reads it. */
-export function openLogVisit(ui: Opener, o: { placeId: string; place?: LogPlace; origin?: 'sheet' | 'notification' }): void {
+/** The account side as opening Log a visit needs it (decision I-25). */
+export interface LogGate {
+  canWrite: { readonly value: boolean }
+  requireSignIn(reason: 'report'): Promise<boolean>
+}
+
+/**
+ * Opens Log a visit for a place. `place` is given by a screen that has it (the card); without it the layer reads it.
+ * Signed out, it asks for sign-in before the sheet opens (I-25), so no draft is ever kept for a signed-out person; it
+ * opens once they are back signed in, and not at all when they come back without. True when it opened.
+ */
+export async function openLogVisit(ui: Opener, o: { placeId: string; place?: LogPlace; origin?: 'sheet' | 'notification' }, gate: LogGate): Promise<boolean> {
+  if (!gate.canWrite.value && !((await gate.requireSignIn('report')) && gate.canWrite.value)) return false
   const id = o.placeId
   ui.openLayer(LAYER.LOG, {
     key: id,
@@ -40,4 +51,5 @@ export function openLogVisit(ui: Opener, o: { placeId: string; place?: LogPlace;
     guard: () => (guards.get(id)?.entered() === true ? 'confirm' : 'ok'),
     guardSpec: discardGuard((a) => guards.get(id)?.answer(a)),
   })
+  return true
 }

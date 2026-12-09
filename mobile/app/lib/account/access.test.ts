@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { mount } from '@vue/test-utils'
-import { useAccountAccess } from './access'
+import { canWriteOwn, useAccountAccess } from './access'
 import type { AccountAccess } from './access'
 import { createFakeAccountAccess, provideAccess } from './fake'
 
@@ -42,6 +42,24 @@ describe('account access', () => {
     expect(await out.requireSignIn('reports')).toBe(true)
     expect(out.signedIn.value).toBe(true)
     expect(out.signInRequests).toEqual(['reports', 'reports'])
+  })
+
+  it('AU-ACCOUNT-04 the one rule of I-25: the person may write their own things only when signed in, and never in a copy with no server [REQ-09]', () => {
+    expect(canWriteOwn({ configured: true, signedIn: true })).toBe(true)
+    expect(canWriteOwn({ configured: true, signedIn: false })).toBe(false)
+    expect(canWriteOwn({ configured: false, signedIn: false })).toBe(false)
+    // A copy with no server address is read-only throughout, whatever is remembered.
+    expect(canWriteOwn({ configured: false, signedIn: true })).toBe(false)
+  })
+
+  it('AU-ACCOUNT-05 canWrite follows the sign-in, in the fake as in the real access [REQ-09]', async () => {
+    const fake = createFakeAccountAccess()
+    expect(fake.canWrite.value).toBe(false)
+    expect(await fake.requireSignIn('marks')).toBe(true)
+    expect(fake.canWrite.value).toBe(true)
+    fake.signedIn.value = false
+    expect(fake.canWrite.value).toBe(false)
+    expect(createFakeAccountAccess({ configured: false, signedIn: true }).canWrite.value).toBe(false)
   })
 
   it('AU-ACCOUNT-03 the fake api fails loudly until scripted, and jobs can be registered and removed [REQ-07]', async () => {

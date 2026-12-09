@@ -10,7 +10,12 @@ import { SERVICES_KEY } from '~/composables/useServices'
 import { useBrowseStore } from '~/lib/list/browse'
 import type { BrowseSource } from '~/lib/list/browse'
 import { makeTestApp } from '~/lib/storeTestkit'
+import { ACCOUNT_ACCESS_KEY } from '~/lib/account/access'
+import { createAccountAccess } from '~/lib/account/createAccess'
+import { signInForTest } from '~/lib/account/testSignIn'
+import { useAccountStore } from '~/stores/account'
 import { useMarksStore } from '~/stores/marks'
+import { useSyncStore } from '~/stores/sync'
 import { FakeMarksUser } from './fake-marks-user'
 import { NOW_MS, sampleCard, samplePhoto } from './testkit'
 
@@ -82,8 +87,13 @@ export function makeSource(db: FakePlacesDb, o: Partial<SourceState> = {}) {
   return { state, source, moves }
 }
 
-/** An app with all services faked, the clock at 9 December 2026, one place in the database and the marks attached. */
-export async function makeContainerApp(o: { withPlace?: boolean; online?: boolean } = {}) {
+/**
+ * An app with all services faked, the clock at 9 December 2026, one place in the database and the marks attached.
+ * Signed in unless `signedIn` is false (decision I-25: marks need it). The account access is the real one over the
+ * account store, so the screens and the stores read the same rule; its sign-in screen is a stand-in that records the
+ * reason and signs the person in unless `signInResult` is false.
+ */
+export async function makeContainerApp(o: { withPlace?: boolean; online?: boolean; signedIn?: boolean; signInResult?: boolean; configured?: boolean } = {}) {
   const clock = new FakeClock({ nowMs: NOW_MS })
   const app = makeTestApp({ clock })
   const db = new FakePlacesDb()
@@ -93,8 +103,26 @@ export async function makeContainerApp(o: { withPlace?: boolean; online?: boolea
   const user = new FakeMarksUser()
   const marks = useMarksStore()
   await marks.attach(user)
-  const mountOptions = { global: { plugins: [app.pinia], provide: { [SERVICES_KEY as symbol]: app.services } }, attachTo: document.body }
-  return { ...app, clock, db, user, marks, ...src, mountOptions }
+  const account = useAccountStore()
+  account.configured = o.configured ?? true
+  if (o.signedIn !== false) signInForTest(app.pinia)
+  const signInScreens: string[] = []
+  const access = createAccountAccess({
+    account,
+    sync: useSyncStore(),
+    router: {
+      push: async (to) => {
+        signInScreens.push(to.query?.for ?? '')
+        if (o.signInResult !== false) signInForTest(app.pinia)
+        account.settleSignInRequests()
+      },
+    },
+  })
+  const mountOptions = {
+    global: { plugins: [app.pinia], provide: { [SERVICES_KEY as symbol]: app.services, [ACCOUNT_ACCESS_KEY as symbol]: access } },
+    attachTo: document.body,
+  }
+  return { ...app, clock, db, user, marks, ...src, mountOptions, access, signInScreens }
 }
 
 export type { PhotoRow }

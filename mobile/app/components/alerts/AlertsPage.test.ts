@@ -13,6 +13,7 @@ import { fixturePoints } from '~/lib/map/testkit'
 import { SERVICES_KEY } from '~/composables/useServices'
 import { makeTestApp } from '~/lib/storeTestkit'
 import type { TestApp } from '~/lib/storeTestkit'
+import { signInForTest } from '~/lib/account/testSignIn'
 import { useMarksStore } from '~/stores/marks'
 import AlertLayerPicker from './AlertLayerPicker.vue'
 import AlertsHelp from './AlertsHelp.vue'
@@ -258,8 +259,28 @@ describe('NearbyHost', () => {
     expect(w.find('[data-testid=nearby-card]').exists()).toBe(false)
   })
 
+  it('CT-ALERT-51b signed out, the card has no Mark visited, and nothing is written (I-25) [REQ-12][REQ-09]', async () => {
+    await setup()
+    const fx = (dataStub.current as { user: { visitedIds(): Promise<Set<string>> } }).user
+    const w = mount(NearbyHost, { props: { openPlace: () => undefined, openPlaces: () => undefined, openWay: () => undefined }, global: global() })
+    const store = useAlertsStore(t0.pinia)
+    store.controller.showCard(model)
+    await flushPromises()
+    expect(w.find('[data-testid=nearby-card]').exists()).toBe(true)
+    expect(w.find('[data-testid=nearby-visited]').exists()).toBe(false)
+    // Even a direct call (an older card) writes nothing.
+    expect(await store.cardVisited()).toBeNull()
+    expect(await fx.visitedIds()).toEqual(new Set())
+    // Signed in, the button is there.
+    signInForTest(t0.pinia)
+    store.controller.showCard(model)
+    await flushPromises()
+    expect(w.find('[data-testid=nearby-visited]').exists()).toBe(true)
+  })
+
   it('CT-ALERT-51 Mark visited writes the visit through the marks path, says Marked as visited and closes the card; tapping the card opens the place [REQ-12][REQ-09]', async () => {
     await setup()
+    signInForTest(t0.pinia)
     const fx = (dataStub.current as { user: { visitedIds(): Promise<Set<string>> } }).user
     const opened: string[] = []
     const w = mount(NearbyHost, { props: { openPlace: (id: string) => void opened.push(`place:${id}`), openPlaces: () => undefined, openWay: () => undefined }, global: global() })

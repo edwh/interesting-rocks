@@ -4,6 +4,8 @@ import type { VueWrapper } from '@vue/test-utils'
 import { t } from '@rocks/core/text'
 import { makeContainerApp } from '~/lib/place/containerKit'
 import { sampleCard } from '~/lib/place/testkit'
+import { signOutForTest } from '~/lib/account/testSignIn'
+import { useAccountStore } from '~/stores/account'
 import { useFiltersStore } from '~/stores/filters'
 import YourPlacesPage from './YourPlacesPage.vue'
 
@@ -15,11 +17,14 @@ afterEach(() => {
 
 const snap = (id: string, name: string) => ({ placeId: id, name, layer: 'sheepfolds', lat5: 5445123, lon5: -299871 })
 
-async function open(props: { initialTab?: 'visited' | 'wanted' } = {}) {
+async function open(props: { initialTab?: 'visited' | 'wanted' } = {}, o: { signedOut?: boolean; configured?: boolean } = {}) {
   const app = await makeContainerApp()
   await app.marks.markVisited(snap('wd-q123', 'Sheepfold at Rydal'), '2026-12-05')
   await app.marks.markVisited(snap('gone-1', 'Lost cairn'), '2026-10-01')
   await app.marks.setWanted(snap('wd-q123', 'Sheepfold at Rydal'))
+  // Marks on the phone from before the rule (I-25), then signed out (or a copy with no server address).
+  if (o.signedOut) signOutForTest(app.pinia)
+  if (o.configured === false) useAccountStore(app.pinia).configured = false
   const w = mount(YourPlacesPage, { props, ...app.mountOptions })
   wrappers.push(w)
   await flushPromises()
@@ -37,7 +42,29 @@ describe('YourPlacesPage', () => {
     expect(gone.text()).toContain('Lost cairn')
     expect(gone.text()).toContain(t('places.removed'))
     expect(w.get('[data-testid=places-row-wd-q123]').text()).toContain('Sheepfolds · Rydal, Cumbria')
+    expect(w.get('[data-testid=places-kept]').text()).toBe(t('places.kept_account'))
+    expect(w.find('[data-testid=places-account]').exists()).toBe(false)
+    expect(w.find('[data-testid=places-noserver]').exists()).toBe(false)
+  })
+
+  it('CT-YOURSPAGE-08 signed out: it says what an account gives with Sign in, and still lists the marks already on the phone (I-25) [REQ-09]', async () => {
+    const { app, w } = await open({}, { signedOut: true })
+    expect(w.get('[data-testid=places-account]').text()).toContain(t('places.account_body'))
+    expect(w.get('[data-testid=places-tab-visited]').text()).toBe(t('places.tab_visited', { n: 2 }))
+    expect(w.findAll('[data-testid=places-rows] li button')).toHaveLength(2)
     expect(w.get('[data-testid=places-kept]').text()).toBe(t('places.kept_local'))
+    await w.get('[data-testid=places-account-signin]').trigger('click')
+    await flushPromises()
+    expect(app.signInScreens).toEqual(['places'])
+    // Back signed in, the page is as for a signed-in person.
+    expect(w.find('[data-testid=places-account]').exists()).toBe(false)
+  })
+
+  it('CT-YOURSPAGE-09 a copy with no server address says marking is not switched on, with no Sign in (I-25) [REQ-09]', async () => {
+    const { w } = await open({}, { signedOut: true, configured: false })
+    expect(w.get('[data-testid=places-noserver]').text()).toBe(t('places.noserver'))
+    expect(w.find('[data-testid=places-account-signin]').exists()).toBe(false)
+    expect(w.findAll('[data-testid=places-rows] li button')).toHaveLength(2)
   })
 
   it('CT-YOURSPAGE-02 opening a row raises open-place with the id, for a place in the map and for one that left it [REQ-09]', async () => {

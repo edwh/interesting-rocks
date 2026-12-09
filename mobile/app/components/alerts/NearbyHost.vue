@@ -3,6 +3,7 @@
 // bar. There is never more than one card: the store holds one model and a new alert replaces it. It does not cover the
 // bottom controls. Mounted once by the boot plugin, over whatever screen the person is on.
 import { computed } from 'vue'
+import { useAccountStore } from '~/stores/account'
 import { useAlertsStore } from '~/stores/alerts'
 import { useConnectivityStore } from '~/stores/connectivity'
 import { useDataStore } from '~/stores/data'
@@ -17,6 +18,7 @@ const props = defineProps<{
 const store = useAlertsStore()
 const data = useDataStore()
 const connectivity = useConnectivityStore()
+const account = useAccountStore()
 
 const model = computed(() => store.card)
 const photoBase = computed(() => data.places?.info.photoBase ?? '')
@@ -41,7 +43,7 @@ function directions(): void {
   <div class="nearby-host" role="status" aria-live="polite" data-testid="nearby-host">
     <NearbyCard
       v-if="model"
-      :model="model" :photo-base="photoBase" :online="connectivity.online"
+      :model="model" :photo-base="photoBase" :online="connectivity.online" :can-mark="account.canWrite"
       @open="open" @visited="store.cardVisited()" @directions="directions" @not-now="store.controller.cardNotNow()" @dismiss="store.controller.dismissCard()"
     />
   </div>

@@ -18,6 +18,18 @@ async function ready(h: Harness, edit: (d: ReturnType<typeof newDraftState>) => 
 }
 const rowOf = (h: Harness, id = ID) => h.user.getReport(id)
 
+/**
+ * A report queued on the phone and never sent, and the person now signed out: written while signed in and offline (or
+ * by a build before decision I-25), then signed out. Since I-25 a signed-out person cannot write one.
+ */
+async function queuedFromBefore(): Promise<Harness> {
+  const h = await makeHarness({ online: false })
+  expect(await h.service.submit(await ready(h), AT)).toEqual({ kind: 'saved', why: 'offline' })
+  h.state.online = true
+  h.state.signedIn = false
+  return h
+}
+
 describe('ReportsService.openDraft: one draft per place, one id per report', () => {
   it('AU-REPORTS-01 a first open makes a draft with a version 7 id; once something is entered a second open gives the same draft [REQ-08]', async () => {
     const h = await makeHarness()
@@ -66,17 +78,33 @@ describe('ReportsService.submit: the one tap of the sheet', () => {
     expect(await h.service.drafts.get(PLACE.id)).toBeNull()
   })
 
-  it('AU-REPORTS-05 signed out: kept and queued, nothing sent [REQ-08][REQ-09]', async () => {
+  it('AU-REPORTS-05 signed out: nothing is written and nothing sent; the answer is that sign-in is needed (I-25) [REQ-08][REQ-09]', async () => {
     const h = await makeHarness({ signedIn: false })
-    expect(await h.service.submit(await ready(h), AT)).toEqual({ kind: 'saved', why: 'signedout' })
-    expect((await rowOf(h))?.state).toBe('queued')
+    // A draft as an earlier build kept it: it is left as it was, not turned into a report.
+    const s = await ready(h)
+    expect(await h.service.submit(s, AT)).toEqual({ kind: 'needs_signin' })
+    expect((await rowOf(h))?.state ?? 'none').not.toBe('queued')
+    expect(await h.user.dueReports(NOW + 86_400_000, 10)).toEqual([])
     expect(h.server.createCalls).toEqual([])
   })
 
-  it('AU-REPORTS-06 no server address: kept and queued, nothing sent [REQ-08]', async () => {
+  it('AU-REPORTS-06 no server address: nothing is written (I-25) [REQ-08][REQ-09]', async () => {
     const h = await makeHarness({ configured: false, signedIn: false })
-    expect(await h.service.submit(await ready(h), AT)).toEqual({ kind: 'saved', why: 'noserver' })
-    expect((await rowOf(h))?.state).toBe('queued')
+    expect(await h.service.submit(await ready(h), AT)).toEqual({ kind: 'needs_signin' })
+    expect((await rowOf(h))?.state ?? 'none').not.toBe('queued')
+  })
+
+  it('AU-REPORTS-06b signed out, no draft is kept, whatever is entered (I-25) [REQ-08][REQ-09]', async () => {
+    const h = await makeHarness({ signedIn: false })
+    const s = await h.service.openDraft(PLACE, '2026-12-08')
+    s.draft = { ...s.draft, outcome: 'found', note: 'Lovely' }
+    await h.service.saveDraft(s, true)
+    expect(await h.service.drafts.get(PLACE.id)).toBeNull()
+    expect(await h.service.list()).toEqual([])
+    // Signed in, the same draft is kept.
+    h.state.signedIn = true
+    await h.service.saveDraft(s, true)
+    expect(await h.service.drafts.get(PLACE.id)).not.toBeNull()
   })
 
   it('AU-REPORTS-07 a lost answer keeps it queued, and the retry sends the same id so the server holds one report [REQ-08]', async () => {
@@ -178,9 +206,8 @@ describe('ReportsService: sending what is queued, and after signing in', () => {
     expect((await rowOf(h))?.state).toBe('sent')
   })
 
-  it('AU-REPORTS-21 attempt() after sign-in says what happened to one report [REQ-07][REQ-08]', async () => {
-    const h = await makeHarness({ signedIn: false })
-    await h.service.submit(await ready(h), AT)
+  it('AU-REPORTS-21 attempt() after sign-in says what happened to one report kept on the phone from before (I-25 keeps them) [REQ-07][REQ-08]', async () => {
+    const h = await queuedFromBefore()
     h.state.signedIn = true
     expect(await h.service.attempt(ID)).toEqual({ kind: 'sent' })
   })
@@ -205,8 +232,7 @@ describe('ReportsService.list: My reports', () => {
   })
 
   it('AU-REPORTS-31 a queued report says why it waits: for sign-in, for a server address, or just for time [REQ-08]', async () => {
-    const h = await makeHarness({ signedIn: false })
-    await h.service.submit(await ready(h), AT)
+    const h = await queuedFromBefore()
     expect((await h.service.list())[0]?.status).toBe('waiting_signin')
     h.state.signedIn = true
     expect((await h.service.list())[0]?.status).toBe('waiting')
@@ -304,8 +330,7 @@ describe('ReportsService: withdraw and delete', () => {
   })
 
   it('AU-REPORTS-51 a report never sent is withdrawn on the phone and the server is never told [REQ-08]', async () => {
-    const h = await makeHarness({ signedIn: false })
-    await h.service.submit(await ready(h), AT)
+    const h = await queuedFromBefore()
     await h.service.withdraw(ID)
     expect((await rowOf(h))?.state).toBe('withdrawn')
     expect(h.server.withdrawCalls).toEqual([])

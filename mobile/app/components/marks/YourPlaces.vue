@@ -12,9 +12,12 @@ defineProps<{
   wanted: YourPlaceRow[]
   /** "Kept on this phone. ..." from keptLine(). */
   kept: string
+  /** Signed out (I-25): what an account gives, with Sign in; or that marking is off in this copy; null when signed in. */
+  account?: 'signin' | 'noserver' | null
 }>()
 const emit = defineEmits<{
   back: []
+  'sign-in': []
   tab: [tab: YourList]
   'open-place': [id: string]
   'show-on-map': []
@@ -34,6 +37,12 @@ onMounted(() => heading.value?.focus({ preventScroll: true }))
       </button>
       <h1 :id="titleId" ref="heading" class="title" tabindex="-1">{{ t('places.title') }}</h1>
     </header>
+
+    <div v-if="account === 'signin'" class="account" data-testid="places-account">
+      <p class="account-body">{{ t('places.account_body') }}</p>
+      <button type="button" class="tool" data-testid="places-account-signin" @click="emit('sign-in')">{{ t('places.account_signin') }}</button>
+    </div>
+    <p v-else-if="account === 'noserver'" class="account account-body" data-testid="places-noserver">{{ t('places.noserver') }}</p>
 
     <div class="tabs" role="tablist">
       <button
@@ -102,6 +111,9 @@ onMounted(() => heading.value?.focus({ preventScroll: true }))
   border: 0; background: transparent; color: inherit; border-radius: var(--r-ctl);
 }
 .title { flex: 1; margin: 0; font-family: var(--serif); font-size: var(--fs-page-title); line-height: var(--lh-page-title); outline: none; }
+.account { flex: none; margin: 0; padding: var(--s-4) var(--page-pad); border-bottom: 1px solid var(--rule); }
+.account-body { max-width: 62ch; margin: 0 0 var(--s-3); line-height: var(--lh-body); }
+p.account-body { margin: 0; }
 .tabs { display: flex; flex: none; border-bottom: 1px solid var(--rule); }
 .tab {
   flex: 1; min-height: var(--target); padding: 0 var(--s-3); border: 0; border-bottom: 3px solid transparent; background: transparent;

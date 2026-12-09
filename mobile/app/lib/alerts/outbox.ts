@@ -20,6 +20,13 @@ export interface OutboxDeps {
   applied?: AppliedLedger
   /** Called once after a batch that wrote something, so the marks store and the map read the user database again. */
   written?(): Promise<void> | void
+  /**
+   * Decision I-25: whether the person may write their own marks (signed in). When false nothing is written and nothing
+   * acknowledged: the rows wait in the plugin's outbox. Since the plugin offers Mark visited only while marking is
+   * allowed, such a row comes from a time the person was signed in (or from a build before the rule), and is applied
+   * at the next sign-in. Without it every row is applied.
+   */
+  canWrite?(): boolean
 }
 
 /** The row ids applied so far, kept for 30 days (alerts.md 7.3 step 6). */
@@ -84,6 +91,10 @@ async function snapOf(d: OutboxDeps, row: AlertOutboxRow): Promise<PlaceSnap> {
 export function createVisitedApplier(d: OutboxDeps): (rows: readonly AlertOutboxRow[]) => Promise<string[]> {
   return async (rows) => {
     const safe: string[] = []
+    if (d.canWrite !== undefined && !d.canWrite()) {
+      if (rows.length > 0) d.log.info('alerts', 'notification visits wait: not signed in', { n: rows.length })
+      return safe
+    }
     let existing: Set<string>
     try {
       existing = new Set(await d.user.visitedIds())

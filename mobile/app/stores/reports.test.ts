@@ -44,14 +44,15 @@ describe('useReportsStore', () => {
     expect(store.waiting).toEqual([])
   })
 
-  it('AU-RSTORE-04 signed out, the report waits for sign-in and is counted as waiting [REQ-08]', async () => {
+  it('AU-RSTORE-04 signed out, nothing is kept: the draft is not saved and Send writes nothing (I-25) [REQ-08][REQ-09]', async () => {
     const env = await makeStoreEnv({ signedIn: false })
     const store = useReportsStore()
     await store.start()
     const s = await entered(store, env.fakes.clock.now())
-    expect(await store.submit(s, AT)).toEqual({ kind: 'saved', why: 'signedout' })
-    expect(store.items[0]?.status).toBe('waiting_signin')
-    expect(store.waitingToSend).toBe(1)
+    expect(await store.submit(s, AT)).toEqual({ kind: 'needs_signin' })
+    await store.refresh()
+    expect(store.items).toEqual([])
+    expect(store.waitingToSend).toBe(0)
     expect(store.hasFailed).toBe(false)
   })
 

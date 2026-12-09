@@ -127,6 +127,8 @@ export function afterSubmit(o: SubmitOutcome): AfterSubmit {
       return stay(issueText(o.issue, o.reason), o.issue === 'no_outcome')
     case 'gone_locked':
       return stay(t('log.gone.locked'))
+    case 'needs_signin':
+      return stay(t('log.signin_needed'))
     default:
       return stay(t('error.unknown'))
   }
