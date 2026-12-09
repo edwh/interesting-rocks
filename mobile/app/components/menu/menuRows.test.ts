@@ -5,7 +5,7 @@ import { alertsMenuState, menuRows } from './menuRows'
 import type { MenuState } from './menuRows'
 
 const all = () => true
-const state = (o: Partial<MenuState> = {}): MenuState => ({ alerts: 'off', visited: 12, wanted: 5, waiting: 0, reportFailed: false, email: null, ...o })
+const state = (o: Partial<MenuState> = {}): MenuState => ({ alerts: 'off', visited: 12, wanted: 5, waiting: 0, sent: 0, reportFailed: false, email: null, ...o })
 const sub = (rows: ReturnType<typeof menuRows>, id: string) => rows.find((r) => r.id === id)?.sub
 
 describe('menu rows', () => {
@@ -37,7 +37,14 @@ describe('menu rows', () => {
     expect(menuRows(state({ alerts: 'ready' }), all).find((r) => r.id === 'alerts')?.problem).toBe(false)
   })
 
-  it('AU-MENU-02the places row counts visited and the list, the reports row counts what waits and a failed report has the dot [REQ-03][REQ-09]', () => {
+  it('AU-MENU-06 with nothing waiting the reports row counts the reports sent, and says None yet only when there are none [REQ-08]', () => {
+    expect(sub(menuRows(state({ waiting: 0, sent: 1 }), all), 'reports')).toBe('1 sent')
+    expect(sub(menuRows(state({ waiting: 0, sent: 3 }), all), 'reports')).toBe('3 sent')
+    expect(sub(menuRows(state({ waiting: 2, sent: 3 }), all), 'reports')).toBe('2 waiting to send')
+    expect(sub(menuRows(state({ waiting: 0, sent: 0 }), all), 'reports')).toBe(t('menu.reports_none'))
+  })
+
+  it('AU-MENU-02 the places row counts visited and the list, the reports row counts what waits and a failed report has the dot [REQ-03][REQ-09]', () => {
     const rows = menuRows(state({ visited: 1234, wanted: 0 }), all)
     expect(sub(rows, 'places')).toBe('1,234 visited, 0 on your list')
     expect(sub(menuRows(state({ waiting: 0 }), all), 'reports')).toBe(t('menu.reports_none'))

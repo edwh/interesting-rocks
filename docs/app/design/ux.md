@@ -277,6 +277,8 @@ Tests:
 | `reports` | My reports |
 | `reports_waiting_one` | 1 waiting to send |
 | `reports_waiting_other` | {n} waiting to send |
+| `reports_sent_one` | 1 sent |
+| `reports_sent_other` | {n} sent |
 | `reports_none` | None yet |
 | `account_in` | Account |
 | `account_in_sub` | {email} |

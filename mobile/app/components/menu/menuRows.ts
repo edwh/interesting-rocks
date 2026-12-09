@@ -31,6 +31,8 @@ export interface MenuState {
   wanted: number
   /** Reports waiting to be sent. */
   waiting: number
+  /** Reports sent and not withdrawn: counted when none waits, so a sent report never reads as "None yet". */
+  sent: number
   /** A report has failed for good and needs the person. */
   reportFailed: boolean
   /** The signed-in address, or null when signed out. */
@@ -59,6 +61,15 @@ const ALERTS_SUB: Readonly<Record<AlertsState, Parameters<typeof t>[0]>> = {
 /** The words under "Nearby alerts" in the menu and in Settings for one alerts state. */
 export const alertsSub = (s: AlertsState): string => t(ALERTS_SUB[s])
 
+/** The words under My reports: what waits to be sent, else how many were sent, else none yet. */
+function reportsSub(s: MenuState): string {
+  if (s.waiting === 1) return t('menu.reports_waiting_one')
+  if (s.waiting > 1) return t('menu.reports_waiting_other', { n: fmtNumber(s.waiting) })
+  if (s.sent === 1) return t('menu.reports_sent_one')
+  if (s.sent > 1) return t('menu.reports_sent_other', { n: fmtNumber(s.sent) })
+  return t('menu.reports_none')
+}
+
 export function menuRows(s: MenuState, routeExists: (path: string) => boolean): MenuRow[] {
   const rows: MenuRow[] = [
     {
@@ -71,7 +82,7 @@ export function menuRows(s: MenuState, routeExists: (path: string) => boolean): 
     },
     {
       id: 'reports', icon: 'list', label: t('menu.reports'),
-      sub: s.waiting === 0 ? t('menu.reports_none') : s.waiting === 1 ? t('menu.reports_waiting_one') : t('menu.reports_waiting_other', { n: fmtNumber(s.waiting) }),
+      sub: reportsSub(s),
       route: ROUTE.REPORTS, problem: s.reportFailed,
     },
     s.email === null

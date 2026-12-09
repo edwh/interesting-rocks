@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { ref } from 'vue'
 import { ALERTS_CHROME_KEY } from '~/composables/useAlertsChrome'
@@ -11,6 +11,10 @@ import { t } from '@rocks/core/text'
 import { makeKit, mountWith, routerWith } from '~/lib/list/testkit'
 import type { Kit } from '~/lib/list/testkit'
 import { useAccountStore } from '~/stores/account'
+import { useReportsStore } from '~/stores/reports'
+import { newDraftState } from '~/lib/reports/drafts'
+import { makeStoreEnv } from '~/lib/reports/storeKit'
+import { PLACE } from '~/lib/reports/testkit'
 import MenuSheet from './MenuSheet.vue'
 
 let kit: Kit
@@ -97,6 +101,27 @@ describe('MenuSheet', () => {
     const { w } = open({}, [ROUTE.SETTINGS, ROUTE.PLACES])
     expect(w.findAll('[data-testid^=menu-]:not([data-testid=menu-rows])').map((r) => r.attributes('data-testid'))).toEqual(['menu-places', 'menu-settings'])
     expect(row(w, 'places').text()).toContain('0 visited, 0 on your list')
+  })
+
+  it('CT-MENU-12 with no counts given the reports row reads the reports on the phone when the Menu opens: a report sent says 1 sent, not None yet [REQ-08]', async () => {
+    const env = await makeStoreEnv()
+    // A report written and sent before the Menu was ever opened (the store's list is not read until a screen asks).
+    const s = newDraftState({ id: '01a25518-8500-7c3a-9d4e-5a1b2c3d4e51', place: PLACE, day: '2026-12-08', nowMs: env.fakes.clock.now() })
+    s.draft = { ...s.draft, outcome: 'found', note: 'Moss.' }
+    const reports = useReportsStore(env.pinia)
+    await reports.saveDraft(s, true)
+    expect(await reports.submit(s, { band: 'at', distanceM: 25, accuracyM: 10 })).toEqual({ kind: 'sent' })
+    reports.items = []
+    const w = mount(MenuSheet, { attachTo: document.body, global: { ...env.global, plugins: [...env.global.plugins, routerWith([ROUTE.ALERTS, ROUTE.PLACES, ROUTE.REPORTS, ROUTE.SIGNIN, ROUTE.ACCOUNT, ROUTE.SETTINGS])] } })
+    wrappers.push(w)
+    await flushPromises()
+    expect(row(w, 'reports').text()).toContain('1 sent')
+    expect(row(w, 'reports').text()).not.toContain(t('menu.reports_none'))
+  })
+
+  it('CT-MENU-13 a Menu with no account side (a build without a server) still opens, and its reports row says None yet [REQ-08]', () => {
+    const { w } = open()
+    expect(row(w, 'reports').text()).toContain(t('menu.reports_none'))
   })
 
   it('CT-MENU-06 the close button and the dimmed map both raise close, and every button has a name [REQ-03]', async () => {

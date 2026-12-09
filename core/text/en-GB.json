@@ -28,6 +28,8 @@
   "menu.reports": "My reports",
   "menu.reports_waiting_one": "1 waiting to send",
   "menu.reports_waiting_other": "{n} waiting to send",
+  "menu.reports_sent_one": "1 sent",
+  "menu.reports_sent_other": "{n} sent",
   "menu.reports_none": "None yet",
   "menu.account_in": "Account",
   "menu.account_in_sub": "{email}",

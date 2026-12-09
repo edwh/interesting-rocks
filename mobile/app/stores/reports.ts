@@ -91,6 +91,8 @@ export const useReportsStore = defineStore('reports', () => {
   const waiting = computed(() => items.value.filter((i) => ['draft', 'waiting', 'waiting_signin', 'waiting_server', 'update_needed', 'sending', 'failed'].includes(i.status)))
   const waitingToSend = computed(() => items.value.filter((i) => ['waiting', 'waiting_signin', 'waiting_server', 'sending'].includes(i.status)).length)
   const hasFailed = computed(() => items.value.some((i) => i.status === 'failed'))
+  /** Reports sent and not withdrawn, whatever the review made of them (the menu counts them). */
+  const sent = computed(() => items.value.filter((i) => ['sent', 'checking', 'accepted', 'partly', 'rejected'].includes(i.status)).length)
 
   async function refresh(): Promise<void> {
     const s = service()
@@ -221,7 +223,7 @@ export const useReportsStore = defineStore('reports', () => {
   )
 
   return {
-    items, loaded, checking, newsAt, community, waiting, waitingToSend, hasFailed,
+    items, loaded, checking, newsAt, community, waiting, waitingToSend, hasFailed, sent,
     service, start, refresh, refreshNews, watchPlace, sendNow, withdraw, remove, openDraft, saveDraft, dropDraft, submit, attempt, forPlace, sendFix, setSendFix,
     suggester, suggestDrafts,
   }
