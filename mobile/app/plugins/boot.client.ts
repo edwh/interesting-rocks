@@ -108,6 +108,7 @@ export default defineNuxtPlugin({
           await marks.load()
         },
         locate: async () => void (await useLocationStore(pinia).start()),
+        signIn: (email) => useAccountStore(pinia).submit(email),
         marksCount: () => ({ visited: useMarksStore(pinia).visited.size, wishlist: useMarksStore(pinia).wanted.size }),
         navigate: async (path) => void (await router.push(path)),
         // The emulator scripts choose Exploring, accept the disclosure and press Start in one command; the permissions are

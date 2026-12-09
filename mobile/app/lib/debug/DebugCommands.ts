@@ -50,13 +50,21 @@ export interface DebugDeps {
   alertsSettings?(patch: Record<string, unknown>): Promise<void>
   /** The alerts mode and the set-up state now, for the `alerts-state` beacon. */
   alertsState?(): { mode: string; state: string }
+  /**
+   * What the sign-in screen's Send does with an address. With the server's store-reviewer address the phone is signed in
+   * at once (server.md S-35), which is how the emulator scripts sign in against a test server.
+   */
+  signIn?(email: string): Promise<void>
 }
+
+/** Enough of an address to hand to the sign-in screen (the screen and the server check it properly). */
+const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}$/
 
 const PLACE_ID = /^[a-z0-9-]{1,80}$/
 /** A path inside the app: a leading slash, then letters, digits, dashes, underscores and slashes. */
 const ROUTE_PATH = /^\/(?!\/)[A-Za-z0-9/_-]*$/
 
-const LATER: readonly string[] = ['sync', 'signin', 'report']
+const LATER: readonly string[] = ['sync', 'report']
 const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
 /** Runs one command. Never rejects. */
@@ -96,6 +104,13 @@ export function createDebugCommands(d: DebugDeps): (command: string, params: Rec
         }
         await d.markPlace?.(p.id as string, as)
         if (d.marksCount) d.beacon.emit('marks', d.marksCount())
+        return
+      }
+      case 'signin': {
+        const email = p.email ?? ''
+        if (!d.signIn) d.log.warn('debug', 'signin: this build has no accounts')
+        else if (!EMAIL.test(email)) d.log.warn('debug', 'signin: not an address')
+        else await d.signIn(email)
         return
       }
       case 'locate':

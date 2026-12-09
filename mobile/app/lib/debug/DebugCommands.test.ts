@@ -85,8 +85,22 @@ describe('DebugCommands', () => {
 
   it('AU-DBG-10 commands for features of later milestones say they are not in this build instead of failing [REQ-15]', async () => {
     const run = createDebugCommands(deps)
-    for (const c of ['sync', 'signin', 'report']) await run(c, {})
-    expect(fakes.log.find('not in this build')).toHaveLength(3)
+    for (const c of ['sync', 'report']) await run(c, {})
+    expect(fakes.log.find('not in this build')).toHaveLength(2)
+  })
+
+  it('AU-DBG-22 signin hands an address to the sign-in screen\'s own submit, so a script can sign in as the store reviewer; it refuses what is not an address [REQ-07][REQ-15]', async () => {
+    const asked: string[] = []
+    deps.signIn = async (email) => void asked.push(email)
+    const run = createDebugCommands(deps)
+    await run('signin', { email: 'store.reviewer.account.x@review.invalid' })
+    await run('signin', { email: 'not an address' })
+    await run('signin', {})
+    expect(asked).toEqual(['store.reviewer.account.x@review.invalid'])
+    expect(fakes.log.find('signin')).toHaveLength(2)
+    deps.signIn = undefined
+    await run('signin', { email: 'store.reviewer.account.x@review.invalid' })
+    expect(fakes.log.find('signin')).toHaveLength(3)
   })
 
   it('AU-DBG-16 route goes to a page of the app, so a script reaches Nearby alerts without driving the menu [REQ-12][REQ-15]', async () => {
