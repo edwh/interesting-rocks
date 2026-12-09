@@ -106,6 +106,11 @@ In hand, most important first:
    queued report (migration 3), EM-ALERT-12, and the two new scenarios the alerts fixer described (coarse
    positions from one spot; the alarm while the phone is idle). Then internal testing, then open testing, then
    an iPhone build of the same commit.
+   *State at 21:45, 9 December:* proved: the lost notification visit is fixed (a sign-in restored during start-up
+   was skipped; visits now carry the account that tapped them, plugin store version 2) and EM-ALERT-05, 06, 07, 12
+   and 13 pass on the emulator; `make verify` passes here and CircleCI's Linux jobs pass on `ci-green` (2b35e8f).
+   Not yet proved: the upgrade from the 0.2.1 store build (migration 3 and plugin store version 2 with real data),
+   the two new alert scenarios, a full `make verify-emulator` run, EM-ALERT-10's recent-apps step under load.
 2. **When Apple approves a beta build:** put the public TestFlight link in `scripts/site/ios-beta-url.txt` (one
    line; the link is in the private iPhone notes), commit, build the site without `--test`, deploy; send the
    mail that was promised to the outside tester the owner added (the private iPhone notes say what was
