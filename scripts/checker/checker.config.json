@@ -38,7 +38,7 @@
   "landart": "artist values of the layer's own places"
  },
  "notChecked": {
-  "writers": "its inputs are private (scripts/work/private/writers) and the checker never reads them",
+  "writers": "its inputs are private and the checker never reads them",
   "goldsworthy": "a hand list in scripts/sites.mjs with grid references and no source records to re-read; new works by the artist in the sources are reported as candidates"
  },
  "excludedCommands": {
