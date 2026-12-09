@@ -1,9 +1,20 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { dirname, join, relative } from 'node:path'
 import { THEMES, TOKENS_CSS, TOKENS_JSON, checkTokens, renderCss } from './gen-tokens.mjs'
 
 const tokens = JSON.parse(readFileSync(TOKENS_JSON, 'utf8'))
+
+function walk(dir, out = []) {
+  if (!existsSync(dir)) return out
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name)
+    if (statSync(p).isDirectory()) walk(p, out)
+    else out.push(p)
+  }
+  return out
+}
 
 // WCAG 2 relative luminance and contrast ratio, kept here so the check does not lean on the code it checks.
 function luminance(hex) {
@@ -57,6 +68,33 @@ test('ST-TOKENS-05 every theme has every token, and a gap or a pair naming no to
   delete bad.themes['dark-strong'].gone
   bad.pairs.push({ fg: 'nothing', bg: 'panel', min: 4.5, use: 'x' })
   assert.deepEqual(checkTokens(bad), ['theme dark-strong has no gone', 'pair nothing on panel: no token nothing'])
+})
+
+/** Literal colours in a component's CSS: in <style> blocks and style attributes of .vue files, or a whole .css file. */
+export function literalColours(source, isVue) {
+  const parts = isVue
+    ? [
+        ...[...source.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]),
+        ...[...source.matchAll(/\sstyle="([^"]*)"/g)].map((m) => m[1]),
+      ]
+    : [source]
+  const css = parts.join('\n').replace(/\/\*[\s\S]*?\*\//g, '')
+  return [...css.matchAll(/#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(/g)].map((m) => m[0])
+}
+
+test('ST-TOKENS-07 no component CSS holds a literal colour; colours come from the tokens [REQ-03]', () => {
+  assert.deepEqual(literalColours('<template><a href="#top">x</a></template><style>.a { color: #fff }</style>', true), ['#fff'])
+  assert.deepEqual(literalColours('<div style="background: rgba(0,0,0,.5)"></div>', true), ['rgba('])
+  assert.deepEqual(literalColours('.a { color: var(--ink) } /* was #1d2320 */', false), [])
+  const app = join(dirname(TOKENS_JSON), '..')
+  const files = [
+    ...['components', 'pages', 'layouts'].flatMap((d) => walk(join(app, d))),
+    join(app, 'app.vue'),
+  ].filter((f) => /\.(vue|css|scss)$/.test(f) && existsSync(f))
+  const offenders = files.flatMap((f) =>
+    literalColours(readFileSync(f, 'utf8'), f.endsWith('.vue')).map((c) => `${relative(app, f)}: ${c}`),
+  )
+  assert.deepEqual(offenders, [])
 })
 
 test('ST-TOKENS-06 tokens.css is the generated CSS, and it sets every token in every theme block [REQ-03]', () => {
