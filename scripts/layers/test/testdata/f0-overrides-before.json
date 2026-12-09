@@ -1,0 +1,16 @@
+{
+ "plaques": {
+  "ada-lovelace": {
+   "kind": "blue plaque",
+   "date": "2026-01-01"
+  },
+  "someone-else": {
+   "hide": true
+  }
+ },
+ "listed": {
+  "nhle 1234567": {
+   "hide": true
+  }
+ }
+}

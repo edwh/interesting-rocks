@@ -1,0 +1,7 @@
++ plaques/ada-lovelace Ada Lovelace: moved 14 m
++ milestones/old-boundary-stone Old Boundary Stone: gone (reported 2026-11-29)
+- greenman/green-man-12 Green Man: 2 note(s) kept private
++ rocks/cross-7 Market cross: moved 36 m, gone (reported 2026-11-29), 1 note(s) kept private
+- rocks/untouched Nothing to apply: nothing to apply
+
+3 correction(s) would be applied. Check them, then run again with --write.

@@ -1,0 +1,53 @@
+{
+ "plaques": {
+  "ada-lovelace": {
+   "kind": "blue plaque",
+   "date": "2026-11-30",
+   "ll": [
+    51.50741,
+    -0.12771
+   ],
+   "approx": false,
+   "from": [
+    51.5073,
+    -0.1276
+   ]
+  },
+  "someone-else": {
+   "hide": true
+  }
+ },
+ "listed": {
+  "nhle 1234567": {
+   "hide": true
+  }
+ },
+ "milestones": {
+  "old-boundary-stone": {
+   "access": "gone",
+   "date": "2026-11-30"
+  }
+ },
+ "greenman": {
+  "green-man-12": {
+   "addNote": "Reported 2026-11-20: Hidden behind ivy. Reported 2026-11-21: Ask at the farm.",
+   "date": "2026-11-30"
+  }
+ },
+ "rocks": {
+  "cross-7": {
+   "ll": [
+    54.0003,
+    -2.0002
+   ],
+   "approx": false,
+   "from": [
+    54,
+    -2
+   ],
+   "access": "gone",
+   "addNote": "Reported 2026-11-29: Only the base is left.",
+   "date": "2026-11-30"
+  }
+ }
+}
