@@ -22,7 +22,19 @@ const CASES = [
   ['AnemoneProjectors - Peter O\'Connor (talk; Flickr)', 'AnemoneProjectors'],
   ['Mattbuck (talk · contribs)', 'Mattbuck'],
   ['Chris_huh (talk) (Uploads)', 'Chris_huh'],
-  ['Nabokov (talk). Required citation is "Photo by Tom Oates".', 'Nabokov'],
+  // the attribution the licensor asked for comes before the uploader's name (review 3, PC-2)
+  ['Nabokov (talk). Required citation is "Photo by Tom Oates".', 'Tom Oates'],
+  ['Required attribution is: Photo by Tom Oates.The original uploader was Nabokov at', 'Tom Oates'],
+  // a name given in a sentence is the credit, never the fallback (review 3, PC-2)
+  ['This image photographed by Brian Burnell with permission was uploaded to Commons', 'Brian Burnell'],
+  ['Midford_Castle.jpg: Brian Robert Marshall\nderivative work: Wildhartlivie (talk)', 'Brian Robert Marshall, derivative work by Wildhartlivie'],
+  ['Sulloniacisplaque.jpg: Stephen2810 derivative work: Dudley Miles', 'Stephen2810, derivative work by Dudley Miles'],
+  ['Original uploader and author is Chris Harris at en.wikipedia', 'Chris Harris'],
+  ['The original uploader was Snowmanradio at English Wikipedia. (Original text: sno', 'Snowmanradio'],
+  ['The original uploader was Espresso Addict at English Wikipedia.', 'Espresso Addict'],
+  ['Original uploader was Otter at nl.wikipedia\n\n(Original text : Hopmans)', 'Otter'],
+  ['http://en.wikipedia.org/wiki/User:48states', '48states'],
+  ['@bearschairman', 'bearschairman'],
   ['No machine-readable author provided. Jcg2006 assumed (based on copyright claims).', 'Jcg2006'],
   ['No machine-readable author provided. Maccoinnich~commonswiki assumed (based on c', 'Maccoinnich'],
   ["Kolforn (Kolforn) I'd appreciate if you could mail me (Kolforn@gmail.com) if you", 'Kolforn'],
@@ -36,10 +48,9 @@ const CASES = [
   ['© Copyright Stephen Pointer and licensed for reuse under this Creative Commons L', 'Stephen Pointer'],
   // no name in it
   ['.mw-parser-output .messagebox{margin:4px 0;width:auto;border-collapse:collapse;b', null],
-  ['The original uploader was Snowmanradio at English Wikipedia. (Original text: sno', null],
   ['Please respect the Creative Commons Attribution-ShareAlike license that this ima', null],
-  ['This image photographed by Brian Burnell with permission was uploaded to Commons', null],
-  ['Midford_Castle.jpg: Brian Robert Marshall\nderivative work: Wildhartlivie (talk)', null],
+  ['Derivative of Image:Ashton_War_Memorial_01.jpg, of which the author is given as ', null],
+  ['Terris_Novalis_stainless_steel_sculpture_of_a_theodolite_alongside_the_C2C_trail', null],
   ['No machine-readable author provided. Maccoinnich', null],
 ]
 
@@ -78,6 +89,34 @@ describe('the credit of a photo', () => {
     }
     assert.ok(photos > 17000, `${photos} photos read`)
     assert.ok(changed > 100 && changed < 600, `${changed} credits tidied`)
+  })
+
+  test('DB-ART-05 no CC BY or CC BY-SA photo of the real data is credited with the fallback unless its page is on the reviewed list of photos whose data names no one [REQ-03][REQ-13]', () => {
+    // Reviewed by hand (review 3, PC-2) from the raw text in the data: a Commons message box's style rules, a file name,
+    // a request to respect the licence, and a sentence cut off before the name. Their pages name the author.
+    const NAMELESS = new Set([
+      'https://commons.wikimedia.org/wiki/File:Anchor_Iron,_Greenwich.jpg',
+      'https://commons.wikimedia.org/wiki/File:Folly_atop_Mount_Edgcumbe.jpg',
+      'https://commons.wikimedia.org/wiki/File:10_Squadron_Royal_Australian_Air_Force_Plaque,_Barbican.jpg',
+      'https://commons.wikimedia.org/wiki/File:Terris_Novalis_crop.jpg',
+      'https://commons.wikimedia.org/wiki/File:LOOK_II,_West_Hoe,_Plymouth.jpg',
+      'https://commons.wikimedia.org/wiki/File:LOOK_II,_West_Hoe,_Plymouth_(cropped).jpg',
+      'https://commons.wikimedia.org/wiki/File:Ashton_War_Memorial_01_(crop).jpg',
+    ])
+    const fallback = []
+    const seen = new Set()
+    for (const f of fs.readdirSync(path.join(ROOT, 'data/layers')).filter((n) => n.endsWith('.json'))) {
+      for (const r of JSON.parse(fs.readFileSync(path.join(ROOT, 'data/layers', f), 'utf8'))) {
+        for (const p of r.photos ?? []) {
+          if (!/^CC BY/i.test(p.license) || cleanArtist(p.artist, p.page) !== fallbackArtist(p.page)) continue
+          seen.add(p.page)
+          if (!NAMELESS.has(p.page)) fallback.push(`${f} ${r.name}: ${JSON.stringify(p.artist)} (${p.license})`)
+        }
+      }
+    }
+    assert.deepEqual(fallback, [])
+    // the list holds no page that no longer needs it
+    assert.deepEqual([...NAMELESS].filter((p) => !seen.has(p)), [])
   })
 
   test('DB-ART-04 the build writes the tidy credit into the database; the pinned fixtures keep the real data\'s credits as they are [REQ-03][REQ-13]', () => {

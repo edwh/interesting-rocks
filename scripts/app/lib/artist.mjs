@@ -60,9 +60,34 @@ export function fallbackArtist(page) {
   return /^https:\/\/(?:www\.)?geograph\.org\.uk\//.test(page ?? '') ? 'Geograph contributor' : 'Wikimedia Commons user'
 }
 
+/**
+ * A name an uploader's note gives in a sentence, or null. CC BY and CC BY-SA ask for the author's name where it is
+ * supplied, so a note that names someone is never credited with the fallback (review 3, PC-2). In this order: the
+ * attribution the licensor asked for, the photographer, the original of a derivative work (with whoever made the
+ * derivative), the author's user page, and last the original uploader (not always the author, but named, where the
+ * fallback names nobody).
+ */
+function namedInNote(text) {
+  const s = text.replace(/\s+/g, ' ').trim()
+  let m
+  if ((m = /\brequired (?:attribution|citation) is:?\s*"?(?:photo(?:graph)?\s+by\s+)?([^".;()]+?)\s*(?:["\.;()]|$)/i.exec(s))) return m[1]
+  if ((m = /\bphotographed by ([A-Z][^.,;()]*?)(?=\s+(?:with|and|was|for|on|in|at)\b|[.,;()]|$)/.exec(s))) return m[1]
+  if ((m = /^[^:]+\.(?:jpe?g|png|gif|tiff?): (.+?) derivative work: (.+)$/i.exec(s))) {
+    const original = artistName(m[1])
+    const by = artistName(m[2])
+    if (original !== null) return by !== null && by !== original ? `${original}, derivative work by ${by}` : original
+  }
+  if ((m = /^https?:\/\/[a-z.]*wiki[mp]edia\.org\/wiki\/User:([^/?#\s]+)\/?$/i.exec(s))) return decodeURIComponent(m[1]).replace(/_/g, ' ')
+  if ((m = /^@(\w{2,})$/.exec(s))) return m[1]
+  if ((m = /^(?:the )?original uploader (?:and author )?(?:is|was) (.+?) at [\w.]*\s?wikipedia\b/i.exec(s))) return artistName(m[1])
+  return null
+}
+
 /** The name to credit, or null when the string holds none. */
 export function artistName(raw) {
   const text = String(raw)
+  const noted = namedInNote(text)
+  if (noted !== null && noted.length >= 2 && noted.length <= 80) return noted
   const plain = text.replace(/\s+/g, ' ').trim()
   if (!DIRTY.some((re) => re.test(text)) && !NOT_A_NAME[0].test(plain) && text.length < CUT_OFF_AT) return plain === '' ? null : plain
   let s = text
