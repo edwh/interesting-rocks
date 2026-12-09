@@ -1,17 +1,18 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-9 December 2026, 01:35, during milestone 1.
+9 December 2026, 03:40. Milestone 1 works; milestone 2 is being built.
 
 ## In one paragraph
 
 The phone app is being built on branch `places-app` (local commits only; nothing has been pushed,
-published, deployed or emailed). Research, requirements and the full design are written and committed.
-The repository skeleton builds a debug APK. The parts of milestone 1 (the offline map with filters, list,
-place card, position, visited and wishlist) are written, each with its own tests (about 1,500 in all), and
-are being joined into one working app and proved in a browser and on the emulator now. Until that joining
-is committed the APK does not yet show real places. Milestones 2 to 5 (nearby alerts, the server, accounts
-and reports in the app, the full proof and review rounds) have not started.
+published, deployed or emailed). Milestone 1 works: the debug APK, on the project's emulator with the
+network off, installs the map data it carries and shows all 119,573 places as pins and clusters over a
+built-in overview map, with layers, filters, search, places near, the list, the place card with its
+credits, the person's position, and visited and wishlist kept across restarts. Nearby alerts (milestone 2)
+are part built: the deciding engine exists and is tested in both TypeScript and Kotlin, and the native
+service, notifications and the alerts screens are being written. The server, sign-in and reports
+(milestones 3 and 4) have not started beyond the design.
 
 ## Milestones
 
@@ -21,8 +22,8 @@ and reports in the app, the full proof and review rounds) have not started.
 | Requirements and readings (`docs/app/requirements.md`) | done |
 | Design (`docs/app/design/`, `docs/app/api.md`) | written; not yet through an adversarial review of its own |
 | Skeleton: `core/`, `mobile/`, `server/`, two native plugin shells, `make verify` | done; builds a debug APK |
-| M1 The map in your pocket | parts built and unit-tested (data build, shared rules, text, storage, shell, map, screens, native installer); joining and end-to-end proof in progress |
-| M2 Nearby alerts | not started |
+| M1 The map in your pocket | works in a browser and on the emulator (68 browser tests, six emulator scenarios, about 1,900 unit tests). First adversarial review and its fixes in progress. `make verify` still fails at one step: the generated list of third-party licences lacks five licence texts |
+| M2 Nearby alerts | engine done in TypeScript (238 tests) and Kotlin (208 tests), identical on 28 recorded walks; native service, notifications and the alerts screens in progress; nothing yet proved on the emulator |
 | M3 The server | not started (only a health endpoint and the database opener exist) |
 | M4 Accounts and reports in the app | not started |
 | M5 Proof: end-to-end tests, emulator walks, review rounds | not started |
