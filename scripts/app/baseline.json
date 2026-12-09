@@ -1,0 +1,80 @@
+{
+  "dataVersion": "2026-11-30.0.ac4c3966",
+  "duplicatePairs": 160,
+  "layers": {
+    "artwork": {
+      "places": 10652,
+      "tier1": 2247
+    },
+    "caves": {
+      "places": 533,
+      "tier1": 204
+    },
+    "follies": {
+      "places": 429,
+      "tier1": 242
+    },
+    "ghostsigns": {
+      "places": 2094,
+      "tier1": 475
+    },
+    "goldsworthy": {
+      "places": 58,
+      "tier1": 58
+    },
+    "gormley": {
+      "places": 25,
+      "tier1": 25
+    },
+    "greenman": {
+      "places": 204,
+      "tier1": 204
+    },
+    "landart": {
+      "places": 43,
+      "tier1": 43
+    },
+    "listed": {
+      "places": 60511,
+      "tier1": 13304
+    },
+    "milestones": {
+      "places": 4898,
+      "tier1": 4424
+    },
+    "museums": {
+      "places": 4187,
+      "tier1": 2166
+    },
+    "plaques": {
+      "places": 21010,
+      "tier1": 12846
+    },
+    "prehistoric": {
+      "places": 1270,
+      "tier1": 449
+    },
+    "rocks": {
+      "places": 3010,
+      "tier1": 508
+    },
+    "trees": {
+      "places": 264,
+      "tier1": 76
+    },
+    "warmemorials": {
+      "places": 9832,
+      "tier1": 5244
+    },
+    "wells": {
+      "places": 316,
+      "tier1": 51
+    },
+    "writers": {
+      "places": 237,
+      "tier1": 237
+    }
+  },
+  "places": 119573,
+  "unstableIds": 299
+}

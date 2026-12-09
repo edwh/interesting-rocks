@@ -1,5 +1,5 @@
 // Helpers for the data build tests: where the fixtures are, building one, copying one to change it, running the
-// command line. Test output goes under scripts/app/out/ (not committed) and is removed by the test that made it.
+// command line. Test output goes under build/app-data/test/ (git-ignored) and is removed by the test that made it.
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -8,7 +8,7 @@ import { build } from './build.mjs'
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 export const FIXTURES = path.join(ROOT, 'core/fixtures/places')
-export const OUT = path.join(ROOT, 'scripts/app/out')
+export const OUT = path.join(ROOT, 'build/app-data/test')
 export const PHOTOS_ROOT = path.join(ROOT, 'data/photos')
 export const SCRIPT = path.join(ROOT, 'scripts/app/build-app-db.mjs')
 
@@ -21,7 +21,7 @@ export function buildFixture(v, out, extra = {}) {
   return build({ repo: fixtureDir(v), photosRoot: PHOTOS_ROOT, out, ...extra })
 }
 
-/** A fresh folder `scripts/app/out/<name>` (any older one is removed first). */
+/** A fresh folder `build/app-data/test/<name>` (any older one is removed first). */
 export function scratch(name) {
   const dir = path.join(OUT, name)
   fs.rmSync(dir, { recursive: true, force: true })

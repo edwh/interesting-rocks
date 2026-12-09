@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process'
 import { checkBasemap, readHeader, readPin } from './check.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
-const OUT = path.join(HERE, '../out/basemap-test')
+const OUT = path.join(HERE, '../../../build/app-data/test/basemap-test')
 const pin = readPin()
 const good = path.join(HERE, pin.file)
 

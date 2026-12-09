@@ -31,7 +31,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.error('usage: write-expected.mjs v1|v2')
     process.exit(2)
   }
-  const { manifest } = buildFixture(v, path.join(ROOT, 'scripts/app/out', `expected-${v}`))
+  const { manifest } = buildFixture(v, path.join(ROOT, 'build/app-data/test', `expected-${v}`))
   fs.writeFileSync(path.join(ROOT, 'core/fixtures/places', v, 'expected.json'), canonicalJson(expectedFor(manifest)))
   console.log(`wrote ${v}/expected.json for ${manifest.dataVersion}`)
 }
