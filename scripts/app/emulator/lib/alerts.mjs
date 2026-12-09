@@ -79,6 +79,33 @@ export const debugLink = (command, params = {}) => {
 
 export const QUIET_OFF = { quietHours: { enabled: false, startMin: 1320, endMin: 420 } }
 
+// ---- signing in (a signed-out phone has no Mark visited and writes no mark: decision I-25) ---------------------------
+
+/**
+ * The server the signed-in scenarios use: one started on this machine in test mode with REVIEW_EMAIL set (server/README.md;
+ * the store reviewer is signed in at once, with no mail, server.md S-35), which the emulator reaches at 10.0.2.2. Never the
+ * live server.
+ */
+export const TEST_SERVER = process.env.IR_TEST_SERVER ?? 'http://10.0.2.2:7456/'
+export const REVIEW_EMAIL = process.env.IR_REVIEW_EMAIL ?? 'emulator.store.reviewer.account@review.invalid'
+
+/**
+ * Points the app at the test server (read at start, so the app is started again) and signs in as the store reviewer
+ * through the sign-in screen's own submit (the debug command signin). Returns when the plugin has been told that it may
+ * offer Mark visited. Leaves the app on the screen.
+ */
+export async function signInAsReviewer() {
+  debugLink('settings', { server: TEST_SERVER })
+  const host = new URL(TEST_SERVER).host
+  await until('the server address to be saved', () => sh(`run-as ${APP_ID} cat shared_prefs/CapacitorStorage.xml`, { allowFail: true }).includes(host), { timeoutMs: 15_000, everyMs: 500 })
+  forceStop()
+  const again = launch()
+  await waitReady(again.since)
+  await closeLayers()
+  debugLink('signin', { email: REVIEW_EMAIL })
+  await until(`signing in at ${TEST_SERVER} (is the test server running?)`, async () => (await dumpState()).meta.can_mark_visited === '1', { timeoutMs: 60_000, everyMs: 1000 })
+}
+
 export async function setAlertSettings(patch) {
   debugLink('alerts-settings', { json: JSON.stringify(patch) })
   // The page writes the choice, then hands it to the plugin: wait until the plugin's store holds it.

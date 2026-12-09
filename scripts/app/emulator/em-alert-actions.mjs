@@ -5,11 +5,14 @@
 //   06  A tap on the alert opens that place's card on a cold start (the app's process gone) and on a warm one (the app
 //       behind other apps), once each, and a second delivery of the same tap opens nothing.
 //
+//   05 needs a test server on this machine (server/README.md: ROCKS_ENV=test, LISTEN=127.0.0.1:7456 and REVIEW_EMAIL set to
+//   lib/alerts.mjs's REVIEW_EMAIL, or IR_TEST_SERVER and IR_REVIEW_EMAIL to say otherwise): it signs in as the store reviewer.
+//
 //   node scripts/app/emulator/em-alert-actions.mjs        prints PASSED or FAILED for each
 import { join } from 'node:path'
 import { APP_ID, OUT, adb, forceStop, launch, scenario, settledScreenshot, sh, until, waitReady } from './lib/emu.mjs'
 import { startPicServer } from './lib/picserver.mjs'
-import { FIXTURE_APK, PIC_PORT, PLACES, alertNotifications, approach, collapseShade, debugLink, diagnose, dumpState, freshApp, goHome, notifications, stateBeacon, tapShadeAction, tapShadeTitle, walk, waitNotification, waitBeacon } from './lib/alerts.mjs'
+import { FIXTURE_APK, PIC_PORT, PLACES, TEST_SERVER, alertNotifications, approach, collapseShade, debugLink, diagnose, dumpState, freshApp, goHome, notifications, setHighAccuracy, signInAsReviewer, startExploring, stateBeacon, tapShadeAction, tapShadeTitle, walk, waitNotification, waitBeacon } from './lib/alerts.mjs'
 import { ROOT } from './lib/emu.mjs'
 
 const AX = PLACES.axbridge
@@ -34,9 +37,16 @@ const marksNow = async (since) => (await waitBeacon('marks', { since, timeoutMs:
 
 await scenario('EM-ALERT-05', 'Mark visited on the notification, with the app closed, is one visited mark in the app after the next start, exactly once [REQ-12][REQ-09]', async (note) => {
   await withPictures(async () => {
-    await freshApp({ parkAt: ROUTE[0] })
+    // Signed in (decision I-25: a signed-out phone's alert has no Mark visited), then exploring, as freshApp would start it.
+    await freshApp({ parkAt: ROUTE[0], explore: false })
+    await signInAsReviewer()
+    note(`signed in as the store reviewer at ${TEST_SERVER}; the plugin may offer Mark visited`)
+    setHighAccuracy(true) // the hook is in memory only, and signing in started the app again
+    await startExploring()
+    await until('the first position', async () => (await dumpState()).status.lastFixAtMs !== null, { timeoutMs: 60_000, everyMs: 700 })
     await goHome()
     const alert = await alertOnShade()
+    if (alert.actions.join() !== 'Mark visited,Directions,Not now') throw new Error(`signed in, the alert's actions are ${alert.actions}`)
     // The app's process is gone (killed, as the system does): the button starts a process for the receiver alone, with no
     // page to hear about the visit, so the visit waits in the plugin's outbox.
     const pid = sh(`pidof ${APP_ID}`).trim()
