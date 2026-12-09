@@ -308,12 +308,14 @@ export async function runCheck(o) {
     const items = []
     for (const l of layerResults) for (const f of l.findings) if (f.judge && f.judge.case !== 'override') items.push(toItem(f, name, layerConfigs[l.key]))
     for (const s of sources) for (const f of s.findings) if (f.judge?.case === 'override') items.push(toItem({ ...f, layer: f.override.layer }, name, layerConfigs[f.override.layer]))
-    for (const c of candidates.filter((x) => x.isNew)) {
+    // Every candidate, new or not: one already judged is skipped by its key, and one still queued stays queued.
+    for (const c of candidates) {
       items.push(toItem({ kind: 'candidate', layer: c.layer, after: { id: c.id, name: c.name, artist: c.artist, ll: c.ll, from: c.from }, reasons: [`credited to an artist of ${c.layer}`],
         judge: { case: 'candidate', question: candidateQuestion(layerConfigs[c.layer]) } }, name, layerConfigs[c.layer]))
     }
     for (const c of candidates) state.candidates[`${c.layer}/${c.id}`] ||= name
-    const queue = enqueue(readJson(p.queue, { items: {} }), items, readJson(p.judged, {}))
+    const queue = enqueue(readJson(p.queue, { items: {} }), items, readJson(p.judged, {}),
+      { reach: { layers: !!built, sources: new Set(sources.filter((s) => s.status === 'checked').map((s) => s.name)) }, maxQueue: config.judge?.maxQueue ?? 200 })
     writeJson(p.queue, queue)
 
     // Keep what accepting needs, then remove the copy.

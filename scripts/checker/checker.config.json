@@ -29,6 +29,7 @@
   "model": "sonnet",
   "maxItems": 60,
   "maxCalls": 3,
+  "maxQueue": 200,
   "timeoutSeconds": 300,
   "maxBudgetUsd": 1
  },

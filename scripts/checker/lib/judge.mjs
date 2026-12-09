@@ -53,11 +53,29 @@ export function toItem(f, runId, layerConfig) {
   return { key, case: f.judge.case, question: f.judge.question, rule: (f.reasons || []).join('; '), layer: f.layer, source: f.source, addedRun: runId, data }
 }
 
-/** Add items not already queued and not already judged. Returns a new queue. */
-export function enqueue(queue, items, judged) {
-  const out = { items: { ...(queue.items || {}) } }
-  for (const it of items) if (!out.items[it.key] && !judged[it.key]) out.items[it.key] = it
-  return out
+const rankOf = (c) => { const i = CASE_ORDER.indexOf(c); return i < 0 ? CASE_ORDER.length : i }
+/** The order items are judged in: the owner's corrections first and candidates last, then the newest run first. */
+export const urgency = (a, b) => rankOf(a.case) - rankOf(b.case) || (a.addedRun > b.addedRun ? -1 : a.addedRun < b.addedRun ? 1 : 0) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
+
+/**
+ * The queue after a run: its items not already judged, added to the queue. o.reach says what the run could have found
+ * again: { layers: the dry-run build worked, so every layer item and candidate was looked for; sources: the sources
+ * fetched, whose override items were looked for }. A queued item the run could have found and did not is dropped
+ * (its change was accepted, undone at the source or no longer applies), so nobody pays for advice on it. At most
+ * o.maxQueue items are kept, the most urgent. An item found again keeps the run that first found it.
+ */
+export function enqueue(queue, items, judged, o = {}) {
+  const fresh = new Map(items.filter((it) => !judged[it.key]).map((it) => [it.key, it]))
+  const out = {}
+  for (const [k, it] of Object.entries(queue.items || {})) {
+    if (judged[k]) continue
+    const couldFind = o.reach && (it.case === 'override' ? o.reach.sources?.has(it.source) : !!o.reach.layers)
+    if (fresh.has(k) || !couldFind) out[k] = it
+  }
+  for (const [k, it] of fresh) if (!out[k]) out[k] = it
+  const max = o.maxQueue ?? Infinity
+  const kept = Object.values(out).sort(urgency).slice(0, max)
+  return { items: Object.fromEntries(kept.map((it) => [it.key, it])) }
 }
 
 /** The fixed prompt: the system text and the user text with the items fenced as data. */
@@ -124,10 +142,8 @@ export function claudeRunner({ command = 'claude', prefixArgs = [], model = 'son
  * failed call: the items of that call stay queued for the next run.
  */
 export async function judge({ queue, judged = {}, runner, limits = { maxItems: 60, maxCalls: 3 }, now }) {
-  // Oldest run first; within a run the owner's corrections first and candidates last.
-  const rank = (c) => { const i = CASE_ORDER.indexOf(c); return i < 0 ? CASE_ORDER.length : i }
-  const pending = Object.values(queue.items || {}).filter((it) => !judged[it.key])
-    .sort((a, b) => (a.addedRun < b.addedRun ? -1 : a.addedRun > b.addedRun ? 1 : rank(a.case) - rank(b.case) || (a.key < b.key ? -1 : 1)))
+  // The owner's corrections first and candidates last; within a case the newest run first.
+  const pending = Object.values(queue.items || {}).filter((it) => !judged[it.key]).sort(urgency)
   const take = pending.slice(0, limits.maxItems)
   const size = Math.max(1, Math.ceil(limits.maxItems / Math.max(1, limits.maxCalls)))
   const batches = []

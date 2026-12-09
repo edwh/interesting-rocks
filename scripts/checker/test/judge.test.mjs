@@ -106,3 +106,26 @@ test('validateAnswer accepts only the schema, every key once, and nothing more',
   assert.equal(validateAnswer(null, keys).ok, false)
   assert.deepEqual(VERDICT_SCHEMA.properties.verdicts.items.properties.verdict.enum, ['yes', 'no', 'unsure'])
 })
+
+test('the queue: a new run drops items it no longer finds, the newest run and the owner\'s corrections go first, and its size is capped', async () => {
+  const old = Array.from({ length: 100 }, (_, i) => ({ ...toItem(finding(i + 1, { judge: { case: 'candidate', question: 'q' } }), '2026-12-09-1325') }))
+  let q = enqueue({ items: {} }, old, {})
+  // The next run finds 5 corrections and only 10 of the old candidates.
+  const fresh = Array.from({ length: 5 }, (_, i) => toItem({ ...finding(500 + i), source: 'wells', judge: { case: 'override', question: 'q' } }, '2027-01-03-0330'))
+  const still = old.slice(0, 10).map((it) => ({ ...it, addedRun: '2027-01-03-0330' }))
+  q = enqueue(q, [...fresh, ...still], {}, { reach: { layers: true, sources: new Set(['wells']) } })
+  assert.equal(Object.keys(q.items).length, 15)
+  assert.equal(q.items[old[0].key].addedRun, '2026-12-09-1325', 'an item found again keeps the run that first found it')
+  // Default limits judge the corrections first.
+  const seen = []
+  const take = async (p) => { const keys = [...p.user.matchAll(/"key": "([^"]+)"/g)].map((m) => m[1]); seen.push(...keys); return { ok: true, structured: { verdicts: keys.map((k) => ({ key: k, verdict: 'yes', reason: 'ok' })) }, model: 'stand-in' } }
+  await judge({ queue: q, judged: {}, runner: take, limits: { maxItems: 5, maxCalls: 1 }, now: NOW })
+  assert.deepEqual(seen.sort(), fresh.map((x) => x.key).sort())
+  // An override item of a source this run did not fetch is kept; with no build, layer items are kept.
+  const keep = enqueue(q, [], {}, { reach: { layers: false, sources: new Set() } })
+  assert.equal(Object.keys(keep.items).length, 15)
+  // The cap: at most maxQueue items, the most urgent kept.
+  const capped = enqueue({ items: {} }, [...old, ...fresh], {}, { maxQueue: 20 })
+  assert.equal(Object.keys(capped.items).length, 20)
+  for (const f of fresh) assert.ok(capped.items[f.key])
+})
