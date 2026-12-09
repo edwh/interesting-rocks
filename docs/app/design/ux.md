@@ -2792,6 +2792,65 @@ server.md's.
 | `page.delete.done` | Your account and data have been deleted. |
 | `page.delete.failed` | This link has expired or has already been used. Start again from the deletion page. |
 | `page.privacy.title` | Privacy notice |
+| `mail.review.subject` | Interesting Rocks review sign-in |
+| `mail.review.body` | Open this link and tap the button on the page to review reports in this browser:\n{link}\n\nThe link works for 15 minutes and only once. If you did not ask for it, ignore this email and nothing will happen. |
+| `page.review.title` | Review reports |
+| `page.review.signin_title` | Sign in to review |
+| `page.review.signin_body` | Enter the address you review with. If it may review, we email it a link. |
+| `page.review.email` | Email address |
+| `page.review.send` | Send me a link |
+| `page.review.neutral` | If this address may review, a link has been sent. |
+| `page.review.session_body` | Tap the button to start reviewing in this browser. |
+| `page.review.session_button` | Start reviewing |
+| `page.review.session_failed` | This link has expired or has already been used. Ask for a new one. |
+| `page.review.expired` | This form has expired. Open the review page again and try once more. |
+| `page.review.empty` | Nothing is waiting for review. |
+| `page.review.counts` | {pending} waiting for review; {waiting} more beyond this list. |
+| `page.review.show` | Show |
+| `page.review.all` | All kinds |
+| `page.review.kind.position` | Moved pin |
+| `page.review.kind.gone` | Gone |
+| `page.review.kind.access` | Access |
+| `page.review.kind.detail` | Wrong detail |
+| `page.review.kind.note` | Note |
+| `page.review.meta` | Visited {day} by {author}, {band}. Sent {created}. |
+| `page.review.band.at` | at the place |
+| `page.review.band.near` | near the place |
+| `page.review.band.away` | away from the place |
+| `page.review.band.unknown` | position not known |
+| `page.review.move` | From {from} to {to}: {moved} m, {method}. |
+| `page.review.method.gps` | where the phone stood |
+| `page.review.method.map` | placed by hand on the map |
+| `page.review.gone` | Says the place is gone. |
+| `page.review.access` | Access: {value} |
+| `page.review.access.open` | open to all |
+| `page.review.access.limited` | open with conditions |
+| `page.review.access.restricted` | not open to the public |
+| `page.review.detail` | {field}: {text} |
+| `page.review.field.name` | Name |
+| `page.review.field.kind` | Kind |
+| `page.review.field.year` | Year |
+| `page.review.field.artist` | Artist |
+| `page.review.field.description` | Description |
+| `page.review.field.layer` | Layer |
+| `page.review.field.position` | Position |
+| `page.review.field.other` | Other |
+| `page.review.agree` | {n} other people say the same. |
+| `page.review.flags` | The text contains: {flags} |
+| `page.review.flag.url` | a web address |
+| `page.review.flag.email` | an email address |
+| `page.review.flag.phone` | a phone number |
+| `page.review.name_change` | A name change here would change the place's id, so it is left out of the export. |
+| `page.review.text` | Wording for the map |
+| `page.review.accept` | Accept |
+| `page.review.reject` | Reject |
+| `page.review.publish` | Publish |
+| `page.review.keep` | Keep private |
+| `page.review.mute` | Mute this author |
+| `page.review.unmute` | Unmute |
+| `page.review.author` | Author handle |
+| `page.review.next` | Next page |
+| `page.review.signout` | Sign out |
 
 Tests:
 - [server] approve, delete and privacy pages and both mails use exactly these words (read from the shared file)
