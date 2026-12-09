@@ -1,10 +1,31 @@
 # The iPhone build and TestFlight
 
-Decision I-22 (`design/decisions.md`). Written 9 December 2026. **Nothing here has run.** There is no Mac in this
-project; the iPhone project, the pipeline and the iPhone paths of the app were written by reading and are proved only
-by the first CircleCI run on a Mac and by TestFlight on a real iPhone.
+Decision I-22 (`design/decisions.md`). Written 9 December 2026. There is no Mac in this project: the iPhone project,
+the pipeline and the iPhone paths of the app were written by reading, and are proved by CircleCI on a Mac and by
+TestFlight on a real iPhone.
 
-## Where the first build stands (9 December 2026, afternoon)
+## The first build (9 December 2026, 16:00)
+
+Version 0.2.0, build 20000.40, is on TestFlight for internal testing. It took two runs of the Mac job:
+
+1. A trial with no upload (3.2 minutes): the app built for the simulator, started, was still running after 20
+   seconds and had installed the place data (the map with its clusters behind the Welcome sheet, seen in the job's
+   screenshots); the unsigned device build compiled.
+2. The upload (4.3 minutes): archived with manual signing, uploaded with `xcodebuild -exportArchive`, processed by
+   Apple as valid with no export-compliance question.
+
+What had to change to get there: the `data` job installs the packages of `core/` and `mobile/` before
+`make verify-data` (the licence check looks at them); each build of a test fixture gets a work folder of its own (a
+race on a fresh checkout); a parameter `ios_mac=false` runs the Linux jobs alone. Set up outside the repository: the
+bundle id and its App Store profile at Apple (through the API), the app record (in App Store Connect by hand: Apple's
+API cannot create one), the CircleCI project for the private repository with the context `interesting-rocks-ios`,
+the TestFlight test information and an internal group that is offered every build.
+
+Not proved yet, because only a real iPhone can show it: location and the compass, links opening the app, the
+sign-in link coming back from Safari, haptics, alerts while the app is open. Apple's warning on the upload: from April
+2027 an upload must be built with the iOS 27 SDK (a newer Xcode on the Mac executor).
+
+## Where the first build stood before its first run (9 December 2026, afternoon)
 
 No Mac job has run and nothing has been uploaded. Done:
 
