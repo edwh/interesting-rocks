@@ -131,6 +131,20 @@ describe('reconcile: the scenarios of data.md 7.4 on fixture v1 to v2', () => {
     expect(back.resolved).toBe(1)
   })
 
+  it('CU-RC-11b an orphan the person kept whose reason later changes (removed at v2, the id reused 5 km away at v3) keeps its since-version and stays dismissed (data.md 7.2, 7.3) [REQ-05][REQ-09]', async () => {
+    const id = role1('removedAlone')
+    const user = saved(id)
+    await reconcile(v2Places(), user, CTX)
+    expect(user.orphans.get(id)).toMatchObject({ reason: 'removed', sinceDataVersion: CTX.dataVersion, dismissed: 0 })
+    user.orphans.get(id)!.dismissed = 1 // the person pressed Keep
+    const v1row = V1.rows.find((r) => r.id === id)!
+    const reused: PlaceRow = { ...v1row, name: 'Quite another place', lat5: v1row.lat5 + 4500 } // about 5 km north
+    const s = await reconcile(new MemPlaces(V2.layers, [...V2.rows, reused], V2.aliases), user, { dataVersion: 'v3', now: 7000 })
+    expect(s.orphaned).toBe(1)
+    expect(user.orphans.get(id)).toMatchObject({ reason: 'reused', sinceDataVersion: CTX.dataVersion, dismissed: 1, at: 7000 })
+    expect(await user.listOrphans({ includeDismissed: false })).toEqual([])
+  })
+
   it('CU-RC-12 RC-12 old and new id both visited: one row under the new id with the earlier date, the old tombstoned [REQ-05][REQ-09]', async () => {
     const oldId = role1('layerMoved')
     const newId = role2('layerMovedTo')
