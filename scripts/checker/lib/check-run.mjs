@@ -15,7 +15,8 @@ import { runCommand } from './run-command.mjs'
 import { startCountingProxy, countingEnv, readNodeCounts, addCounts } from './requests.mjs'
 import { prepareOsm, linkIntoTree, unlinkPbf, UA } from './osm.mjs'
 import { probe } from './probe.mjs'
-import { sourceHealth, assessSource, assessLayer, overridesIndex, THRESHOLDS, FAIL_MARKERS, candidateQuestion } from './rules.mjs'
+import { sourceHealth, assessSource, assessLayer, crossLayerMoves, overridesIndex, THRESHOLDS, FAIL_MARKERS, candidateQuestion } from './rules.mjs'
+import { placeIndex } from './marks.mjs'
 import { runAppBuild, appBuildAlarms } from './appbuild.mjs'
 import { curatedCandidates } from './curated.mjs'
 import { buildReport, renderMarkdown, reportJson } from './report.mjs'
@@ -370,17 +371,20 @@ export async function runCheck(o) {
     // Level 2: each layer as the map would show it.
     const layerResults = []
     const notChecked = Object.entries(config.notChecked).map(([layer, reason]) => ({ layer, reason }))
+    // Marks are looked for among every place of the built map, as a phone does.
+    const markIndex = built ? placeIndex(Object.values(built).flat()) : null
     for (const L of layers) {
       const srcs = pl.layerSources[L.key] || []
       const bad = srcs.filter((s) => status[s] === 'failed' || status[s] === 'not checked')
       const row = { key: L.key, name: L.name }
       if (!built) { layerResults.push({ ...row, status: 'not checked', reason: 'the dry-run build failed', counts: {}, findings: [], alarms: [], aliasCandidates: [] }); continue }
-      if (bad.length) { layerResults.push({ ...row, status: 'not checked', reason: `source ${bad.join(', ')} failed`, counts: {}, findings: [], alarms: [], aliasCandidates: [] }); continue }
+      if (bad.length) { layerResults.push({ ...row, status: 'not checked', reason: bad.map((s) => `source ${s} ${status[s] === 'failed' ? 'failed' : 'was not checked'}`).join(', '), counts: {}, findings: [], alarms: [], aliasCandidates: [] }); continue }
       const fetched = srcs.filter((s) => status[s] === 'checked' || status[s] === 'unchanged at source')
       const st = config.notChecked[L.key] ? 'not checked' : !srcs.length ? 'no sources' : fetched.length === srcs.length ? 'checked' : fetched.length ? 'partly checked' : 'not due'
-      const a = assessLayer({ key: L.key, layer: L, before: committed[L.key] || [], after: built[L.key] || [], aliases, curated: !!L.curated })
+      const a = assessLayer({ key: L.key, layer: L, before: committed[L.key] || [], after: built[L.key] || [], aliases, curated: !!L.curated, markIndex })
       layerResults.push({ ...row, status: st, reason: config.notChecked[L.key], ...a })
     }
+    crossLayerMoves(layerResults)
 
     // Candidates for the hand-curated layers, and the queue for the AI step.
     const candidates = built ? curatedCandidates(built, layers, config.curatedArtists || {}).map((c) => ({ ...c, isNew: !state.candidates[`${c.layer}/${c.id}`] })) : []

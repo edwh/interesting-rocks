@@ -260,12 +260,43 @@ export function assessSource({ name, layers = [], curated = false, health, befor
   return { name, status: 'checked', counts, findings, quiet: cmp.quiet, alarms }
 }
 
+const DEFAULT_REASONS = new Set(['gone from the source', 'new at the source'])
+/**
+ * Places that left one layer and arrived in another under the same id (a layer claims places from another, or drops
+ * duplicates of another's) are one finding, "moved-layer", in the layer they left, not a removal there and an
+ * addition here. Marks on them are kept: the id is still in the database. Changes results in place; each layer's
+ * counts gain movedOut and movedIn (its removed and added counts, and so its loss alarm, are unchanged: the layer
+ * itself did lose or gain the place).
+ */
+export function crossLayerMoves(results) {
+  const added = new Map()
+  for (const l of results) for (const f of l.findings || []) if (f.kind === 'added' && f.after?.id) added.set(f.after.id, { l, f })
+  const drop = new Set()
+  for (const l of results) {
+    l.findings = (l.findings || []).map((f) => {
+      const m = f.kind === 'removed' && f.before?.id ? added.get(f.before.id) : null
+      if (!m || m.l === l) return f
+      drop.add(m.f)
+      l.counts.movedOut = (l.counts.movedOut || 0) + 1
+      m.l.counts.movedIn = (m.l.counts.movedIn || 0) + 1
+      const cls = RANK[m.f.class] > RANK[f.class] ? m.f.class : f.class
+      const reasons = [`moved to the layer ${m.l.key} (claims or de-duplication between layers)`, ...[...f.reasons, ...m.f.reasons].filter((r) => !DEFAULT_REASONS.has(r))]
+      return { kind: 'moved-layer', key: f.key, to: m.l.key, before: f.before, after: m.f.after, class: cls, reasons, flags: [...new Set([...(f.flags || []), ...(m.f.flags || [])])],
+        ...(f.judge ? { judge: f.judge } : {}), layer: l.key, mark: { verdict: 'kept', to: m.l.key } }
+    })
+  }
+  for (const l of results) l.findings = (l.findings || []).filter((f) => !drop.has(f))
+  return results
+}
+
 /** One layer as the map would show it: the built places against the committed ones, by id, with the mark forecast. */
-export function assessLayer({ key, layer = { key }, before = [], after = [], aliases = {}, thresholds = THRESHOLDS, curated = false }) {
+export function assessLayer({ key, layer = { key }, before = [], after = [], aliases = {}, thresholds = THRESHOLDS, curated = false, markIndex }) {
   const cmp = compareSets(before, after, { keyBy: 'id', quietMoveM: thresholds.quietMoveM, pairRadiusM: thresholds.pairRadiusM })
   const knownKinds = new Set(before.map(kindOf).filter(Boolean))
   const ctx = { level: 'layer', curated, knownKinds, layer, aliases, layers: [key] }
-  const index = placeIndex(after)
+  // A phone looks for a mark's place among all places, of every layer (data.md 7.2): the index should be of the
+  // whole built map; this layer's places alone are the fallback.
+  const index = markIndex || placeIndex(after)
   const findings = allFindings(cmp).map((c) => {
     const f = { ...classify(c, ctx), layer: key }
     const old = c.kind === 'split' || c.kind === 'added' ? null : c.before

@@ -224,3 +224,22 @@ test('a layer or source losing the photos or descriptions of many places raises 
   assert.ok(g.findings.every((x) => x.class === 'judgement'))
   assert.match(g.findings[0].reasons.join(' '), /retr/)
 })
+
+test('a place that moves between layers (claims) is one finding, and marks on it are kept', async () => {
+  const { placeIndex } = await import('../lib/marks.mjs')
+  const { crossLayerMoves } = await import('../lib/rules.mjs')
+  const moving = rec(1, { name: 'War Memorial 1' })
+  const before = { stones: [moving, rec(2)], memorials: [rec(9, { name: 'Cross' })] }
+  const after = { stones: [rec(2)], memorials: [rec(9, { name: 'Cross' }), moving] }
+  const index = placeIndex(Object.values(after).flat())
+  const results = ['stones', 'memorials'].map((k) => ({ key: k, ...assessLayer({ key: k, layer: { key: k }, before: before[k], after: after[k], markIndex: index }) }))
+  crossLayerMoves(results)
+  const [stones, memorials] = results
+  assert.equal(memorials.findings.length, 0, 'not also an addition in the other layer')
+  assert.equal(stones.findings.length, 1)
+  const f = stones.findings[0]
+  assert.equal(f.kind, 'moved-layer')
+  assert.equal(f.to, 'memorials')
+  assert.equal(f.mark.verdict, 'kept')
+  assert.deepEqual([stones.counts.movedOut, memorials.counts.movedIn], [1, 1])
+})

@@ -54,9 +54,10 @@ const describe = (c) => {
   if (c.kind === 'reidentified') return `re-identified as ${c.after?.id || c.keyAfter}${c.distanceM !== undefined ? ` (${c.distanceM} m)` : ''}`
   if (c.kind === 'merged') return `merged into ${c.into}`
   if (c.kind === 'split') return `split from ${c.from}`
+  if (c.kind === 'moved-layer') return `moved to the layer ${c.to}`
   return c.kind
 }
-const markText = (m) => (!m ? '' : m.verdict === 'kept' ? 'marks kept' : m.verdict === 'orphaned' ? `marks orphaned (${m.reason})`
+const markText = (m) => (!m ? '' : m.verdict === 'kept' ? `marks kept${m.to ? ` (in ${m.to})` : ''}` : m.verdict === 'orphaned' ? `marks orphaned (${m.reason})`
   : `marks carried to ${m.to} (${m.how === 'alias' ? 'by alias' : m.how === 'confirm' ? 'the person is asked to confirm' : 'automatically'})`)
 
 /** The page for a person. judgements: { key: { verdict, reason, model, date } }. */
