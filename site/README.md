@@ -3,7 +3,8 @@
 The public site at https://interesting-rocks.org (requirement REQ-19, reading 12 in
 `docs/app/requirements.md`). Its whole message is: get the app. It has
 
-- a **home page** with the calls to install (the Android app in beta testing, iPhone app to follow), real
+- a **home page** with the calls to install (the Android app in beta testing; the iPhone app to follow, or its
+  TestFlight beta once that link is set), real
   pictures of the app, what the app does today, where the places come from, and what is coming;
 - a **reduced web map** at `/map/`, with a bar that stays on screen steering to the app;
 - a **credits and licences page** at `/credits/`;
@@ -25,7 +26,7 @@ The site's own files are in `site/` and `scripts/site/`. The full web map (`inde
 | `app/pages/credits.vue` | credits and licences, made from `data/layers.json` |
 | `app/pages/not-found.vue`, `app/error.vue` | the page not found (written out as `404.html`) |
 | `app/components/` | header, footer, the calls to install (`InstallCalls.vue`), the bar on the map page (`AppBar.vue`), pins |
-| `app/lib/store.ts` | the Android call and its three states (ask to join the beta, join link, store link) |
+| `app/lib/store.ts` | the Android call and its three states (ask to join the beta, join link, store link), the iPhone call and its two (to follow, TestFlight link), and the lines that name both |
 | `app/lib/map/` | pins, the source links and licence links (the full map's wording), types |
 | `app/assets/site.css` | the look: the app's colours and fonts, the shapes of the web map |
 | `public/images/app-*.webp` | pictures of the app (see "Pictures") |
@@ -75,7 +76,10 @@ themselves) check, in `e2e/`:
 - `home.pw.ts`: the calls to install: the Android beta by invitation (the email, its subject, and the sentence beside
   it), the iPhone app to follow; the page is honest about Google Play; the numbers are the data's; what is coming says it
   is coming; no exclamation marks; a `/#place-id` link goes on to the map; and, in two more builds, the Android call with
-  a public join link for the beta, and with the store address set (with the beta link too: the store link wins);
+  a public join link for the beta, and with the store address set (with the beta link too: the store link wins); and in
+  two more, the TestFlight link set beside the Android beta link (TF-03) and beside the store address (TF-04);
+- `ios.pw.ts`: the iPhone call's rule and the lines for every pair of states (TF-01), and with no TestFlight link the
+  iPhone call says to follow and nothing speaks of TestFlight (TF-02);
 - `network.pw.ts`: no request goes to any host but the site itself on the home, credits and not-found pages; the map page
   adds only the tile host and the photo hosts; Geograph photos come from the site; no cookie and no local storage;
 - `map.pw.ts`: the reduced map draws places from the real tier 1 data; none of the removed controls are there; the
@@ -145,7 +149,8 @@ NUXT_PUBLIC_ANDROID_STORE_URL='https://play.google.com/store/apps/details?id=io.
 the first two states the hero line says "A phone app and a map, in beta testing on Android" and the closing section
 says "The Android app is in beta testing on Google Play, and you can help test it. The iPhone app will follow."; with
 the store address set they say "A phone app and a map" and "The Android app is on Google Play. The iPhone app will
-follow." The iPhone call says "iPhone app to follow" in every state. The build script says which state it built.
+follow." (With the TestFlight link set these lines change: see "The iPhone call".) The build script says which state it
+built.
 
 The address `hello@interesting-rocks.org` must be a mailbox someone reads; the email is the whole of the by-invitation
 process (add the address to the internal testers list in the Play Console, then reply with the opt-in link).
@@ -163,8 +168,41 @@ Google asks that the link to the store listing use its official "Get it on Googl
 Then replace the text call in `app/components/InstallCalls.vue` (and the pill in `app/components/AppBar.vue`) with the
 badge image. The terms change, so read the guidelines at that time.
 
-The iPhone app does not exist, so the iPhone call is never a link. When it is published, add its address the same way
-(a second value next to the first, and `app/lib/store.ts`), and follow Apple's badge rules in the same way.
+## The iPhone call
+
+The iPhone and iPad app (one universal build) is in beta testing on TestFlight, with a public join link. The iPhone
+call has two states, chosen by **one value**, `runtimeConfig.public.iosBetaUrl` (`NUXT_PUBLIC_IOS_BETA_URL`), and is
+independent of the Android call: every pair of states reads correctly.
+
+| State | Set | The call (home page, map card) | The bar on the map page |
+|---|---|---|---|
+| To follow | not set, or not a TestFlight join address | "iPhone / iPhone app to follow", not a link | "iPhone app to follow" |
+| The beta | `NUXT_PUBLIC_IOS_BETA_URL` | "iPhone and iPad beta / Join the iPhone and iPad beta", linking there. Beside it on the home page: "To join the iPhone and iPad beta on TestFlight, install Apple's TestFlight app, then open the link on your iPhone or iPad." | "Join the iPhone and iPad beta", linking there |
+
+The value counts only if it is `https://testflight.apple.com/join/` followed by letters and digits; anything else is
+ignored. With it set:
+
+- the hero line says "A phone app and a map, in beta testing on Android, iPhone and iPad" (or "..., in beta testing on
+  iPhone and iPad" with the Android store address set);
+- the closing section says "The Android app is in beta testing on Google Play, and the iPhone and iPad app on
+  TestFlight. You can help test them." (with the store address: "The Android app is on Google Play. The iPhone and iPad
+  app is in beta testing on TestFlight, and you can help test it.");
+- "What is coming" no longer lists an iPhone app;
+- the nearby alerts card adds "On iPhone and iPad it buzzes only while the app is open." (alerts with the app closed
+  are Android-only for now: `docs/app/ios-release.md`).
+
+**Where the value comes from.** `scripts/site/build-site.sh` without `--test` sets it, unless it is set already, from
+`scripts/site/ios-beta-url.txt` when that file exists and holds a TestFlight join address (one line; spaces are
+ignored). With no such file, or one holding anything else (the script says so), a published build keeps saying "iPhone
+app to follow". The file is committed when Apple has approved the TestFlight build for external testing, since the link
+does not work before then; to take the link down, delete the file. A `--test` build never reads it.
+
+```
+NUXT_PUBLIC_IOS_BETA_URL='https://testflight.apple.com/join/<code>' scripts/site/build-site.sh
+```
+
+When the app is on the App Store, add its address the same way (a value next to this one, and `app/lib/store.ts`), and
+follow Apple's badge rules as Google's are followed above.
 
 ## The reduced map
 
