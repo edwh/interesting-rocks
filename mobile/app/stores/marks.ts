@@ -32,8 +32,9 @@ export const useMarksStore = defineStore('marks', () => {
     revision.value++
   }
 
-  /** Gives the store the user database (boot calls this once it is open) and reads both lists. */
-  async function attach(user: MarksUser): Promise<void> {
+  /** Gives the store the user database, once it is open (the boot sequence calls this, then `load`). */
+  function bind(user: MarksUser): void {
+    ready.value = false
     marks = new Marks({
       user,
       clock,
@@ -43,13 +44,23 @@ export const useMarksStore = defineStore('marks', () => {
         ui.toast(t('error.unknown'))
       },
     })
-    await marks.load()
-    ready.value = true
   }
 
   function need(): Marks {
     if (marks === null) throw new Error('marks: the user database is not attached yet')
     return marks
+  }
+
+  /** Reads both lists from the user database (the boot sequence's "marks" step). */
+  async function load(): Promise<void> {
+    await need().load()
+    ready.value = true
+  }
+
+  /** `bind` and `load` in one, for a caller that has the user database in hand. */
+  async function attach(user: MarksUser): Promise<void> {
+    bind(user)
+    await load()
   }
 
   const today = (): string => need().today()
@@ -60,6 +71,6 @@ export const useMarksStore = defineStore('marks', () => {
 
   return {
     visited, wanted, revision, ready, visitedIds, wantedIds,
-    attach, today, markVisited, clearVisited, setWanted, clearWanted,
+    bind, load, attach, today, markVisited, clearVisited, setWanted, clearWanted,
   }
 })

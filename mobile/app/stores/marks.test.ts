@@ -40,6 +40,21 @@ describe('marks store', () => {
     expect(kit.log.lines.some((l) => l.level === 'warn' && l.tag === 'marks')).toBe(true)
   })
 
+  it('AU-MARKS-11 bind then load is what the boot sequence does: nothing is read until load, and load reads again each time [REQ-09]', async () => {
+    const user = new FakeMarksUser()
+    user.wishlist.set('w', { placeId: 'w', addedOn: '2026-01-01', snapName: 'W', snapLayer: 'art', snapLat5: 1, snapLon5: 2, updatedAt: 1, removed: 0, dirty: 0 })
+    const marks = useMarksStore()
+    marks.bind(user)
+    expect(marks.ready).toBe(false)
+    expect(marks.wantedIds.size).toBe(0)
+    await marks.load()
+    expect(marks.ready).toBe(true)
+    expect(marks.wantedIds.has('w')).toBe(true)
+    user.wishlist.delete('w')
+    await marks.load()
+    expect(marks.wantedIds.size).toBe(0)
+  })
+
   it('AU-MARKS-10 using the store before the user database is attached is an error, not a silent loss [REQ-09]', () => {
     const marks = useMarksStore()
     expect(() => marks.markVisited(snap)).toThrow(/not attached/)
