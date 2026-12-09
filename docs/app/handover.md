@@ -16,6 +16,43 @@ review pages, export to the corrections file, download and delete my data, deplo
 its tests pass, but it is not deployed anywhere. Sign-in and reports in the app are being built and
 proved against that server now.
 
+## The road to production (the owner's instruction, 9 December, about 19:50)
+
+"I'm away. Progress this. Keep sessions active so they don't time out. Wait for ad approval and resolve any
+issues. Get ad serving releases into prod on play and ios." and "Coordinate with booktastic session". This is
+his go for what waited on him: the firm's advertising account used for this app, `app-ads.txt` (live since
+20:00), a production release on Google Play and a release on the App Store, both with adverts. What stays his
+alone: passwords, codes, robot checks, agreements. The private notes (outside git, under
+`scripts/work/private/app-research/`: `admob.md`, `admob-ios.md`, `admob-log.md`, `ios-log.md`, `ios-notes.md`,
+`play/`, `hosting.md`, `keepalive/`) hold the ids, the logs of every action in the three accounts, and what was
+agreed with the other app's session, which shares the advertising account.
+
+The order of work, and where each piece stood at 20:10:
+
+1. **Keep the sign-ins alive**: a loop (`keepalive/keepalive.mjs`) loads a page every seven minutes in a tab of
+   its own in each of the three signed-in browsers (Apple, the Play Console, the advertising account). If it has
+   stopped, start it again; if a browser has signed out, only the owner can sign in again: do what the APIs allow.
+2. **Green before production** (running): the visit marked from a notification that does not reach the user
+   database when signed in (found by EM-ALERT-05, after the account-bound marks of I-36); every check green here
+   and in CircleCI (its `e2e` and `android-debug` jobs fail there); the upgrade from 0.2.1 on the emulator; the
+   new alert scenarios. Nothing goes to production before its verdict is "ready".
+3. **The advertising account** (running): the app for Android and for iPhone and iPad, a banner unit each, ids
+   into the private note. Then, after telling the other app's session before and after: both apps added to the
+   published European consent message. Then watch the account's and the apps' approval (the account was still
+   being verified on 9 December; nothing is served until then) and deal with what it raises.
+4. **Adverts on iPhone and iPad** (running, branch `ads-admob` in its own checkout): the kit only in a build
+   given the ids, no tracking permission asked, the kit kept from taking the phone's position.
+5. **The App Store listing** (running): words, screenshots, age rating, price and countries, review details and
+   the privacy answers entered in App Store Connect, short of choosing a build; a `/support/` page for the site.
+6. **Then:** merge `ads-admob` into `places-app`; redeploy the server (the privacy notice with its adverts
+   section) and the site (`/support/`); the store's declarations on Play (advertising ID, data safety; the
+   listing's words without "beta"); version 0.3.0 built with the Android ids (`docs/app/ads-release.md`), tried
+   on the emulator, to internal testing, then open testing, then PRODUCTION for the United Kingdom and Ireland;
+   the iPhone and iPad build with the iOS ids through CircleCI, to TestFlight, chosen for the App Store version,
+   submitted for review, released automatically when approved. Then wait for each review and answer what comes.
+7. **Still owed from before:** when Apple approves a beta build, the TestFlight link on the website and the mail
+   promised to the outside tester (item 2 of the list below).
+
 ## Right now (9 December, 19:20)
 
 Live:
