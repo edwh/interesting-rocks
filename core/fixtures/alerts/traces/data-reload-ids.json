@@ -1,0 +1,51 @@
+{
+  "format": 1,
+  "name": "data-reload-ids",
+  "about": "A data update gives the places new row numbers. What was told stays told, because it is kept by place id; a visited mark follows its id to the new number; and a new place that takes over a row number an old told place had is not treated as told.",
+  "policyVersion": 1,
+  "startWall": "2026-06-14T10:00:00Z",
+  "utcOffsetMin": 0,
+  "settings": { "units": "mi" },
+  "layers": [
+    { "idx": 0, "key": "wells", "name": "Holy wells", "curated": false }
+  ],
+  "places": [
+    { "n": 1, "id": "wells-a", "name": "Well A", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.20000, "lon": -1.80000 },
+    { "n": 2, "id": "wells-b", "name": "Well B", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.30000, "lon": -1.80000 }
+  ],
+  "marks": { "visited": ["wells-b"], "wanted": [], "hidden": [] },
+  "state": { "fired": [], "alertLog": [] },
+  "steps": [
+    { "t": 0, "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
+    { "t": 5000, "note": "Well A is told, as row 1",
+      "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": { "kind": "single", "placeIds": ["wells-a"] }, "reason": null } },
+    { "t": 10000, "note": "an update: A is now row 17, B row 3, and Well C is new as row 4",
+      "reload": { "places": [
+        { "n": 17, "id": "wells-a", "name": "Well A", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.20000, "lon": -1.80000 },
+        { "n": 3, "id": "wells-b", "name": "Well B", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.30000, "lon": -1.80000 },
+        { "n": 4, "id": "wells-c", "name": "Well C", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.40000, "lon": -1.80000 }
+      ] } },
+    { "t": 15000, "note": "A is still told",
+      "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 300000, "note": "B is still visited, under its new row number",
+      "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 305000, "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 600000, "fix": { "lat": 51.39911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
+    { "t": 605000, "note": "the new Well C alerts",
+      "fix": { "lat": 51.39911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": { "kind": "single", "placeIds": ["wells-c"] }, "reason": null } },
+    { "t": 700000, "note": "a second update: A is gone, B is row 2, C is row 3 and a new Well D takes row 1, which was A's",
+      "reload": { "places": [
+        { "n": 1, "id": "wells-d", "name": "Well D", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.50000, "lon": -1.80000 },
+        { "n": 2, "id": "wells-b", "name": "Well B", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.30000, "lon": -1.80000 },
+        { "n": 3, "id": "wells-c", "name": "Well C", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.40000, "lon": -1.80000 }
+      ] } },
+    { "t": 900000, "fix": { "lat": 51.49911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
+    { "t": 905000, "note": "Well D is not treated as told",
+      "fix": { "lat": 51.49911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": { "kind": "single", "placeIds": ["wells-d"] }, "reason": null } },
+    { "t": 1200000, "note": "B is still visited, as row 2",
+      "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 1205000, "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 1500000, "note": "C is still told, as row 3",
+      "fix": { "lat": 51.39911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } }
+  ]
+}

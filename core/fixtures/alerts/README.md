@@ -1,0 +1,50 @@
+# Alert fixtures
+
+Shared by the TypeScript engine (`core/src/alerts/`) and the Kotlin engine (`mobile/plugins/ir-alerts`), so that
+the two decide the same way for the same walk. The rules are in `docs/app/design/alerts.md` section 4; the trace
+format is section 4.9, with the additions below.
+
+| File | What it is |
+|---|---|
+| `policy.json` | Every constant of section 4.8. `core/src/alerts/policy.ts` must equal it (a test checks), and the Kotlin `Policy` must too. Changing a number means changing the file and bumping `policyVersion`, which fails every trace until it is reviewed. |
+| `index.json` | `{ format, policyVersion, policy, traces: [names] }`. Another language reads this to find the traces: a plain resource folder cannot be listed. A test checks the list is exactly the files in `traces/`. |
+| `traces/*.json` | One scenario each. The file name is the trace's `name`. |
+
+## How the traces were written
+
+By hand, from the rules, one trace at a time: the places, the positions of every fix and every expected decision
+were worked out from the design and the geometry of section 4.2, not by running an engine and copying what it said.
+A distance such as 99 m is a position a stated number of 1e-5 degrees away (1e-5 degree of latitude is 1.1119 m),
+chosen to stay at least 0.5 m clear of every threshold (the margin rule; `fixtureMargin.test.ts` checks it). There
+is no generator, so there is nothing to regenerate: to change a trace, edit it and say why.
+
+## The format, as written in the design, plus
+
+- Every key that may appear is listed in `core/src/alerts/fixtures.testkit.ts` (`validateTrace`). **An unknown key
+  anywhere is an error**, in both languages.
+- A step has `t` (the elapsed time in ms) and exactly one of `fix`, `action`, `marks`, `settings`, `skewMs`,
+  `reload`. It may also have `wall` (an ISO time that replaces the wall time of that one fix), `note` (a sentence for
+  the reader; ignored) and `expect`.
+- A fix has `lat`, `lon`, `acc`, `speed` and may have `utcOffsetMin`. JSON has no NaN: **a `lat` or `lon` of `null`
+  means NaN** (for the invalid-fix trace). `acc: null` is an unknown accuracy; a missing `speed` is `null`.
+- An `action` step is `{ "type": "notNow" | "visited", "alert": n }`, `n` counting alerts shown so far from 0. It
+  applies to every place told in that alert (also the places past the twelve held in the model). Its `expect` may
+  have `ops` (the `op`/`placeId` pairs the engine returns), nothing else.
+- `expect.alert` compares only the fields written: `kind`, `placeIds` (exactly, in order; the model holds at most
+  twelve), `total`, `title`, `text`, `bigText`, `lines`, `more`, `credit`, `photoSrc` (the photo's `src`, or null).
+  `expect.reason`, `expect.request` (`priority`, `intervalMs`, `minDistM`, `maxDelayMs`), `expect.nearestM` (rounded
+  half up to a whole number; null for none) and `expect.ops` are compared when written. A fix step with no `expect`
+  must give no alert and nothing else is compared.
+- `layers` need `idx` from 0 with no gaps (the points file refuses a layer number past the count).
+- `state.fired` entries are written as the engine stores them (`placeId`, `firedMs`, `rearmMs`, `left`, `lat5`,
+  `lon5`, `radiusM`), with times in epoch milliseconds.
+- A `settings` step is a patch over the settings in force, as the top-level `settings` is a patch over
+  `core/src/alerts/defaults.ts`. A `marks` step changes the marks by place id; a `reload` step replaces the places
+  (new row numbers) while what was told stays told by id.
+
+## Timing rules the traces rely on
+
+- A time limit is inclusive where the design says "at least": two fixes 120 s apart confirm, 121 s do not; an alert
+  60 s after the last one is allowed, 59 s is not; a slower request level takes effect after 60 s of wanting it.
+- Position jumps, speed and the radius use the distance of section 4.2, so a fixture's distances are the
+  equirectangular ones, not great-circle ones.

@@ -8,7 +8,9 @@ import { FIXTURES, loadTrace, runTrace, traceNames, validateTrace } from './fixt
 // dropped quietly.
 const REQUIRED = [
   'walk-past-well', 'boundary-wobble', 'one-fix-trusted', 'accuracy-gate', 'two-fix-gap', 'approx-radius', 'large-site-radius',
-  'layer-tier-filter', 'wanted-overrides', 'visited-hidden-gone',
+  'layer-tier-filter', 'wanted-overrides', 'visited-hidden-gone', 'cluster-two', 'cluster-sweep-in', 'cluster-many', 'rank-order',
+  'cooldown-14d', 'not-now-24h', 'rate-min-gap', 'rate-hourly', 'quiet-hours-midnight', 'speed-gate-bus', 'speed-from-fixes',
+  'gps-jump', 'stale-and-invalid', 'clock-backwards', 'plan-levels', 'data-reload-ids', 'texts-units-compass', 'settings-change',
 ]
 
 describe('trace fixtures: the files', () => {
