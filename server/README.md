@@ -32,7 +32,8 @@ Commands of `rocks-server`:
 | `check-config` | Prints the resolved settings with secrets as `<set>`; exits 1 on any refusal. |
 | `migrate [--dry-run]` | Applies (or lists) pending migrations. |
 | `prune` | Runs the daily clean-up once (retention table of the design, section 3.4). |
-| `backup` | Writes a checked, gzipped `VACUUM INTO` copy to `$STATE_DIR/backups` and keeps `BACKUP_KEEP` (see "Not finished" below). |
+| `backup [--to DIR]` | Writes a checked, gzipped `VACUUM INTO` copy, `rocks-<yyyymmdd>.db.gz` (mode 0600), to `$STATE_DIR/backups` or DIR and keeps the newest `BACKUP_KEEP`. The backup timer runs it daily. |
+| `export-corrections [--out FILE] [--site URL] [--dry-run] [--redo BATCH]` | Writes the accepted corrections not yet exported to `$EXPORT_DIR` (or FILE) for `scripts/layers/apply-corrections.mjs`. |
 | `version` | Prints the version. |
 
 ## Tests
@@ -77,6 +78,7 @@ every one with a comment, and a test checks it against what the server reads.
 | `SMTP_PASSWORD_FILE` | empty | A path, or a bare name read from `$CREDENTIALS_DIRECTORY` (systemd `LoadCredential`). |
 | `MAIL_FROM` | required with `SMTP_ADDR` | `Name <address>`. |
 | `MAIL_OUTBOX_DIR` | empty | Development: mail as JSON files. Refused in production. |
+| `MAIL_PROVIDER` | empty | The mail provider's name as the privacy notice shows it (`{mailer}`). Empty: the notice shows `[MAIL_PROVIDER]` and `check-config` warns. |
 | `RATE_MAIL_PER_HOUR` | `300` | All mail together. |
 | `RATE_MAIL_SIGNIN_SHARE` | `80` | The percentage of that ceiling sign-in mail may use, so deletion and review mail always have room (decisions.md I-19). |
 | `REVIEWER_EMAILS` | empty | Allow-list of reviewers. Empty: nobody can review. Like every setting it is read at start: after a change, `systemctl restart interesting-rocks` (a SIGHUP is logged and ignored). |
@@ -96,9 +98,8 @@ every one with a comment, and a test checks it against what the server reads.
 ### Privacy notice
 
 `/privacy` renders `core/text/privacy.en-GB.md` with `{owner}` from `OWNER_NAME`, `{contact}` from
-`OWNER_CONTACT_EMAIL`, `{delete_url}` from `PUBLIC_URL` + `/account/delete` and `{log_days}` as 14. An unset value shows
-as a plain marker in square brackets (`[OWNER_NAME]`). `{mailer}`, the mail provider's name, has no setting yet and
-shows `[MAIL_PROVIDER]`.
+`OWNER_CONTACT_EMAIL`, `{mailer}` from `MAIL_PROVIDER`, `{delete_url}` from `PUBLIC_URL` + `/account/delete` and
+`{log_days}` as 14. An unset value shows as a plain marker in square brackets (`[OWNER_NAME]`).
 
 ## Data the server keeps, and for how long
 
@@ -106,7 +107,9 @@ Design section 10.1 has the table. In short: the email address and the account's
 suggestions until the account is deleted; sign-in requests until 24 hours after they expire; withdrawn reports for 30
 days; logs and backups for 14 days. Deleting an account (in the app with an emailed code, or at `/account/delete`
 with an emailed link) removes all of it at once in one transaction; corrections already accepted for the public map,
-and accepted or done suggestions, stay with nothing linking them to the person.
+and accepted or done suggestions, stay with nothing linking them to the person. The database overwrites deleted
+content (`secure_delete`) and the daily clean-up empties the write-ahead log, so the deleted rows are not left readable
+in the files; the copies made before a migration (`backups/pre-migrate-<n>.db`) are removed after 30 days.
 
 ## Deploy by hand
 
@@ -116,6 +119,5 @@ restore. `deploy/deploy.sh --dry-run --host user@host` prints every step without
 
 ## Not finished
 
-- `rocks-server backup` needs `cmd/rocks-server/commands_backup.go` (the command files belong to the frame); the
-  function it calls is `prune.Backup` and is tested. Until then the backup timer fails and backups must be taken by
-  hand with `sqlite3 rocks.db ".backup ..."` or `VACUUM INTO`.
+- Nothing here has run on a real machine, with real SMTP or behind a real proxy (see `docs/app/design/server.md`,
+  "As built").
