@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
-import { approach, metresEast, metresNorth, parseNotifications } from './alerts.mjs'
+import { WALK_MPS, approach, distM, metresEast, metresNorth, nextLeg, parseNotifications } from './alerts.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const single = readFileSync(join(here, 'fixtures', 'shade-single.txt'), 'utf8')
@@ -62,4 +62,14 @@ test('ST-EMAL-04 an approach walks from the stated distance south to the end dis
   assert.deepEqual(south, [700, 530, 360, 190, 20])
   assert.ok(Math.abs(metresNorth(51, 111.32) - 51.001) < 1e-9)
   assert.ok(metresEast(51, -2, 100) > -2)
+})
+
+test('ST-EMAL-07 a walk goes at walking pace: each leg is at most 4 m/s times the time since the last position, and the last leg ends on the target [REQ-12]', () => {
+  const from = [51, -2]
+  const to = [metresNorth(51, 170), -2]
+  const leg = nextLeg(from, to, { sinceMs: 5000 })
+  assert.ok(Math.abs(distM(from, leg) - 20) < 0.01, `${distM(from, leg)}`)
+  assert.ok(WALK_MPS < 6, 'under the engine speed gate')
+  assert.equal(nextLeg(from, to, { sinceMs: 60_000 }), to)
+  assert.ok(Math.abs(distM(from, nextLeg(from, to, { sinceMs: 0 })) - 5) < 0.01, 'at least 5 m, so a walk always moves')
 })

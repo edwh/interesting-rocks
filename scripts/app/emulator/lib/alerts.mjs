@@ -210,27 +210,51 @@ export const LOCATION_FGS_TYPE = 0x8
 export function geoFix(lat, lon) {
   adb(['emu', 'geo', 'fix', String(lon), String(lat)])
   adb(['emu', 'geo', 'fix', String(lon), String(lat), '10'])
+  lastSent = { at: Date.now(), p: [lat, lon] }
+}
+/** The last position sent through the console and when: where a walk goes on from. */
+let lastSent = null
+
+/** The walker's pace in a walk: under the engine's speed gate of 6 m/s (Policy.speedGateMps). */
+export const WALK_MPS = 4
+export const distM = (a, b) => Math.hypot((b[0] - a[0]) * 111_320, (b[1] - a[1]) * 111_320 * Math.cos((a[0] * Math.PI) / 180))
+
+/** The next position of a walk from `from` towards `to`: at most `paceMps` times the seconds since the last one (5 m at least). */
+export function nextLeg(from, to, { sinceMs, paceMps = WALK_MPS }) {
+  const d = distM(from, to)
+  const step = Math.max(5, (paceMps * sinceMs) / 1000)
+  if (d <= step) return to
+  const f = step / d
+  return [from[0] + (to[0] - from[0]) * f, from[1] + (to[1] - from[1]) * f]
 }
 
 /**
- * Walks the points in order with real positions. After each one it waits until the plugin has decided a fix newer than
- * before (the status's lastFixAtMs moves) and then until the request's own minimum interval has passed, so that the
- * location provider does not drop the next position. Returns the number of fixes the plugin decided.
+ * Walks to the points in order with real positions, at walking pace: each position is at most WALK_MPS times the time
+ * since the last one from it, because the phone works out a speed between real positions, and a step of 150 m a few
+ * seconds after the last position is a car to the engine's speed gate (until 0.2.2 the map's own watch went on behind
+ * the home screen, and its extra positions hid that). After each position it waits until the plugin has decided a fix
+ * newer than before (the status's lastFixAtMs moves) and then until the request's own minimum interval has passed, so
+ * that the location provider does not drop the next position. Returns the number of fixes the plugin decided.
  */
 export async function walk(points, { settleMs = 800 } = {}) {
   let decided = 0
-  for (const [lat, lon] of points) {
-    const before = (await dumpState()).status.lastFixAtMs ?? 0
-    const sentAt = deviceNowMs()
-    geoFix(lat, lon)
-    const st = await until(`a fix after (${lat}, ${lon})`, async () => {
-      const s = await dumpState()
-      return (s.status.lastFixAtMs ?? 0) > before ? s : null
-    }, { timeoutMs: 60_000, everyMs: 700 })
-    decided++
-    const minGap = Math.max(0, Math.round((st.plan?.intervalMs ?? 20_000) / 2)) + settleMs
-    const wait = sentAt + minGap - deviceNowMs()
-    if (wait > 0) await until('the location request\'s minimum interval', () => deviceNowMs() >= sentAt + minGap, { timeoutMs: wait + 5_000, everyMs: 300 })
+  for (const target of points) {
+    for (;;) {
+      const here = lastSent ? nextLeg(lastSent.p, target, { sinceMs: Date.now() - lastSent.at }) : target
+      const [lat, lon] = here
+      const before = (await dumpState()).status.lastFixAtMs ?? 0
+      const sentAt = deviceNowMs()
+      geoFix(lat, lon)
+      const st = await until(`a fix after (${lat}, ${lon})`, async () => {
+        const s = await dumpState()
+        return (s.status.lastFixAtMs ?? 0) > before ? s : null
+      }, { timeoutMs: 60_000, everyMs: 700 })
+      decided++
+      const minGap = Math.max(0, Math.round((st.plan?.intervalMs ?? 20_000) / 2)) + settleMs
+      const wait = sentAt + minGap - deviceNowMs()
+      if (wait > 0) await until('the location request\'s minimum interval', () => deviceNowMs() >= sentAt + minGap, { timeoutMs: wait + 5_000, everyMs: 300 })
+      if (here === target) break
+    }
   }
   return decided
 }
