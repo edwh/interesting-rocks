@@ -41,6 +41,7 @@ func TestOpen(t *testing.T) {
 			for p, want := range map[string]string{
 				"journal_mode": "wal", "foreign_keys": "1", "busy_timeout": "5000", "synchronous": "1",
 				"cache_size": "-8000", "temp_store": "1", "mmap_size": "0", "journal_size_limit": "33554432", "wal_autocheckpoint": "1000",
+				"secure_delete": "1", // SD-5
 			} {
 				if got := pragma(t, pool, p); got != want {
 					t.Errorf("%s pool: %s = %s, want %s", name, p, got, want)

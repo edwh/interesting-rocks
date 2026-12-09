@@ -37,10 +37,13 @@ type DB struct {
 
 func dsn(path string, readOnly bool) string {
 	q := url.Values{}
-	// Order matters little, but journal_mode first so later pragmas see WAL.
+	// Order matters little, but journal_mode first so later pragmas see WAL. secure_delete overwrites deleted
+	// content with zeros, so a deleted account's address and text do not stay readable in the file (SD-5); the
+	// daily prune then truncates the WAL, which held the older page images (api.Server.Prune).
 	pragmas := []string{
 		"journal_mode(WAL)", "synchronous(NORMAL)", "foreign_keys(ON)", "busy_timeout(5000)",
 		"cache_size(-8000)", "temp_store(FILE)", "mmap_size(0)", "journal_size_limit(33554432)", "wal_autocheckpoint(1000)",
+		"secure_delete(ON)",
 	}
 	if readOnly {
 		pragmas = append(pragmas, "query_only(ON)")

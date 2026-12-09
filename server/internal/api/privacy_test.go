@@ -1,8 +1,10 @@
 package api_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
 	"os"
 	"regexp"
@@ -254,6 +256,51 @@ func TestPrivacyNoClientAddress(t *testing.T) {
 		}
 		if h.SQLInt("SELECT count(*) FROM suggestions") != 1 || h.SQLInt("SELECT count(*) FROM deletions") != 2 {
 			t.Fatal("the session did not do what it should, so the scan proves nothing")
+		}
+	})
+}
+
+func TestPrivacy_DeletedAccountLeavesNoBytes(t *testing.T) {
+	t.Run("SV-PRIV-41 SD-5 after an account is deleted and the daily prune has run, neither the database file nor its WAL holds its address, note, place name or suggestion text [REQ-14]", func(t *testing.T) {
+		h := testutil.New(t)
+		const addr = "leftover.person@example.org"
+		gone := rkAccount(h, addr)
+		stays := rkAccount(h, "stays.here@example.org")
+		for i := 0; i < 20; i++ { // enough rows that the account's cells share pages with rows that stay
+			r := rkRep(fmt.Sprintf("plaques-%d", 3000+i), "plaques").with("note", fmt.Sprintf("STAYING_NOTE_%02d", i))
+			rkPost(t, h, stays, r, 201)
+		}
+		r := rkRep("plaques-2999", "plaques").with("note", "LEFTOVER_NOTE_7731")
+		r["place"].(map[string]any)["name"] = "LEFTOVER_PLACE_7731"
+		rkPost(t, h, gone, r, 201)
+		s := suggestion(sugID(h, 1))
+		s["why"] = "LEFTOVER_WHY_7731"
+		if res := h.Do("POST", "/v1/suggestions", gone.Token, s); res.Status != 201 {
+			t.Fatalf("suggestion: %d %s", res.Status, res.Raw)
+		}
+		h.Do("POST", "/v1/me/deletion", gone.Token, nil)
+		code, _ := deletionMail(t, h)
+		if res := h.Do("POST", "/v1/me/delete", gone.Token, map[string]string{"code": code}); res.Status != 200 {
+			t.Fatalf("delete: %d %s", res.Status, res.Raw)
+		}
+		if err := h.Server.Prune(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		var all strings.Builder
+		for _, suffix := range []string{"", "-wal"} {
+			b, err := os.ReadFile(h.DB.Path + suffix)
+			if err != nil && suffix == "" {
+				t.Fatal(err)
+			}
+			for _, secret := range []string{addr, "LEFTOVER_NOTE_7731", "LEFTOVER_PLACE_7731", "LEFTOVER_WHY_7731"} {
+				if n := strings.Count(string(b), secret); n > 0 {
+					t.Errorf("rocks.db%s holds %q %d time(s)", suffix, secret, n)
+				}
+			}
+			all.Write(b)
+		}
+		if !strings.Contains(all.String(), "stays.here@example.org") || !strings.Contains(all.String(), "STAYING_NOTE_19") {
+			t.Fatal("the scan does not see what is stored, so it proves nothing")
 		}
 	})
 }
