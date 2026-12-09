@@ -339,13 +339,14 @@ class AlertStore(
      * Records that the alert was tapped. False (and nothing written) for an unknown alert, one already taken by the
      * page, or one older than 7 days.
      */
-    fun markTapped(alertId: String, nowMs: Long): Boolean =
+    fun markTapped(alertId: String, nowMs: Long, navigate: Boolean = false): Boolean =
         tx("tap") { db ->
-            val st = db.compileStatement("UPDATE alerts SET tapped_ms = ? WHERE alert_id = ? AND consumed = 0 AND created_ms >= ?")
+            val st = db.compileStatement("UPDATE alerts SET tapped_ms = ?, navigate = ? WHERE alert_id = ? AND consumed = 0 AND created_ms >= ?")
             try {
                 st.bindLong(1, nowMs)
-                st.bindString(2, alertId)
-                st.bindLong(3, nowMs - ALERT_EXPIRY_MS)
+                st.bindLong(2, if (navigate) 1 else 0)
+                st.bindString(3, alertId)
+                st.bindLong(4, nowMs - ALERT_EXPIRY_MS)
                 st.executeUpdateDelete() > 0
             } finally {
                 st.close()
@@ -355,13 +356,13 @@ class AlertStore(
     /** Every tapped alert the page has not taken, oldest tap first (so the newest is last). */
     fun takeTaps(): List<TapRow> =
         readableDatabase.rawQuery(
-            "SELECT alert_id, kind, place_ids, created_ms, tapped_ms, consumed FROM alerts WHERE tapped_ms IS NOT NULL AND consumed = 0 ORDER BY tapped_ms, alert_id",
+            "SELECT alert_id, kind, place_ids, created_ms, tapped_ms, consumed, navigate FROM alerts WHERE tapped_ms IS NOT NULL AND consumed = 0 ORDER BY tapped_ms, alert_id",
             null,
         ).use { c ->
             val out = ArrayList<TapRow>()
             while (c.moveToNext()) {
                 val r = rowOf(c)
-                out.add(TapRow(r.alertId, r.kind, r.placeIds, r.tappedMs ?: 0L))
+                out.add(TapRow(r.alertId, r.kind, r.placeIds, r.tappedMs ?: 0L, c.getInt(6) != 0))
             }
             out
         }
@@ -431,7 +432,8 @@ object Migrations {
             place_ids  TEXT NOT NULL,
             created_ms INTEGER NOT NULL,
             tapped_ms  INTEGER,
-            consumed   INTEGER NOT NULL DEFAULT 0
+            consumed   INTEGER NOT NULL DEFAULT 0,
+            navigate   INTEGER NOT NULL DEFAULT 0
         ) WITHOUT ROWID""",
         """CREATE TABLE outbox(
             seq       INTEGER PRIMARY KEY AUTOINCREMENT,

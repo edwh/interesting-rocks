@@ -489,6 +489,17 @@ class AlertStoreTest {
         assertEquals(listOf("00000001"), s2.takeTaps().map { it.alertId })
     }
 
+    @Test
+    fun `RB-STORE-38 a tap remembers whether it asked for the distance and bearing view so a cold start can say so REQ-12`() {
+        val s = store()
+        s.recordAlert("00000001", single("w1"), 1000)
+        s.recordAlert("00000002", single("w2"), 1000)
+        s.markTapped("00000001", 2000)
+        s.markTapped("00000002", 3000, navigate = true)
+        val taps = reopen(s).takeTaps()
+        assertEquals(listOf(false, true), taps.map { it.navigate })
+    }
+
     // ---- diagnostics and history ----
 
     @Test

@@ -57,7 +57,7 @@ data class MarkCounts(val visited: Int, val wanted: Int, val hidden: Int)
 data class MarkIds(val visited: List<String>, val wanted: List<String>, val hidden: List<String>)
 
 /** An alert that was tapped and not yet taken by the page. */
-data class TapRow(val alertId: String, val kind: AlertKind, val placeIds: List<String>, val tappedMs: Long)
+data class TapRow(val alertId: String, val kind: AlertKind, val placeIds: List<String>, val tappedMs: Long, val navigate: Boolean = false)
 
 data class DiagEntry(val atMs: Long, val code: String, val detail: String)
 
