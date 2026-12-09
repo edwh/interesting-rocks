@@ -55,6 +55,10 @@ export interface Policy {
   planFastAboveMps: number
   planGapTriggerM: number
   planMinIntervalMs: number
+  /** The silence rule (alerts.md 4.7 rule 6): the longest high accuracy is asked for when no position comes. */
+  planSilenceBurstMs: number
+  /** The silence rule: the longest wait between times of high accuracy that found the phone had not moved. */
+  planSilenceMaxWaitMs: number
   maxPlacesInModel: number
   maxLines: number
   maxFiredEntries: number
@@ -126,6 +130,8 @@ export const POLICY: Policy = {
   planFastAboveMps: 3.0,
   planGapTriggerM: 150,
   planMinIntervalMs: 5000,
+  planSilenceBurstMs: 120000,
+  planSilenceMaxWaitMs: 600000,
   maxPlacesInModel: 12,
   maxLines: 5,
   maxFiredEntries: 5000,

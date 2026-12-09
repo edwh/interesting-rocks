@@ -2,7 +2,7 @@
 // `PointIndex` and `PlaceDirectory`, never the clock (every time comes in with the fix), and persists nothing:
 // it returns state operations, applies them to its own copy at once, and the caller stores the same operations.
 import { bearingDeg, boxFor, distM, roundHalfUp } from './geo'
-import { initialPlanState, nextPlan, requestFor, type PlanState } from './plan'
+import { initialPlanState, nextPlan, requestFor, silenceDue, silencePlan, type PlanState } from './plan'
 import { POLICY, type Policy } from './policy'
 import { alertLayerIndexes, eligible, isQuiet, radiusFor, rankPlaces, type Rankable } from './rules'
 import { applyOp, emptyState, fromPersisted } from './stateOps'
@@ -120,6 +120,22 @@ export class AlertEngine {
   /** The request the engine last asked for (level 1 until the first accepted position). */
   currentRequest(): RequestPlan {
     return this.lastRequest
+  }
+
+  /**
+   * No position has come (alerts.md 4.7 rule 6): the platform calls this when exploring starts, which starts the
+   * clock, and again at `silenceDueMs`. A balanced request may give nothing at all (no Wi-Fi, no signal, or the
+   * phone's location accuracy switched off), and the plan only moves on positions, so without this a walker could
+   * reach a place with no precise position ever asked for. Returns the request now in force.
+   */
+  onSilence(elapsedMs: number): RequestPlan {
+    this.lastRequest = silencePlan(this.plan, elapsedMs, this.lastRequest, this.policy)
+    return this.lastRequest
+  }
+
+  /** The elapsed time at which `onSilence` should next be called, or null when only a position can change the plan. */
+  silenceDueMs(): number | null {
+    return silenceDue(this.plan, this.lastRequest, this.policy)
   }
 
   private persisted(): PersistedEngineState {
@@ -296,6 +312,8 @@ export class AlertEngine {
     this.last = { lat: f.lat, lon: f.lon, elapsedMs: f.elapsedMs }
     // 7. stationary
     if (this.anchor === null || distM(this.anchor.lat, this.anchor.lon, f.lat, f.lon) >= p.stationaryMoveM) {
+      // the phone moved 50 m (not merely a first position): the silence rule's waits start again (4.7 rule 6)
+      if (this.anchor !== null) this.plan.bursts = 0
       this.anchor = { lat: f.lat, lon: f.lon, elapsedMs: f.elapsedMs }
     }
     const stationary = f.elapsedMs - this.anchor.elapsedMs >= p.stationaryAfterMs

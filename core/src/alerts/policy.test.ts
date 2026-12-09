@@ -72,6 +72,8 @@ describe('alert policy constants', () => {
     expect(POLICY.planFastAboveMps).toBe(3.0)
     expect(POLICY.planGapTriggerM).toBe(150)
     expect(POLICY.planMinIntervalMs).toBe(5000)
+    expect(POLICY.planSilenceBurstMs).toBe(120000)
+    expect(POLICY.planSilenceMaxWaitMs).toBe(600000)
   })
 
   it('CU-ALERT-05 the picture limits of section 6.5 [REQ-12]', () => {

@@ -128,4 +128,69 @@ class PlanTest {
         assertEquals(1, r.level)
         assertEquals(15625L, r.intervalMs)
     }
+
+    // ---- the silence rule (alerts.md 4.7 rule 6); the same cases as CU-ALERT-84 to 88 ----
+
+    private val level1 = Plan.requestFor(1, null, null)
+    private val level3 = Plan.requestFor(3, null, null)
+    private val still = Plan.requestFor(s, null, null)
+
+    @Test
+    fun `JV-PLAN-15 the silence wait is the interval plus the maximum delay doubled for each burst in a row and held to 10 minutes REQ-12`() {
+        assertEquals(60000L, Plan.silenceWaitMs(level1, 0))
+        assertEquals(120000L, Plan.silenceWaitMs(level1, 1))
+        assertEquals(480000L, Plan.silenceWaitMs(level1, 3))
+        assertEquals(600000L, Plan.silenceWaitMs(level1, 4))
+        assertEquals(600000L, Plan.silenceWaitMs(level1, 40))
+        assertEquals(270000L, Plan.silenceWaitMs(level3, 0))
+        assertEquals(360000L, Plan.silenceWaitMs(still, 0))
+        assertEquals(600000L, Plan.silenceWaitMs(still, 1))
+    }
+
+    @Test
+    fun `JV-PLAN-16 the first silence call starts the clock and nothing is due before it REQ-12`() {
+        val st = PlanState()
+        assertNull(Plan.silenceDue(st, level1))
+        assertEquals(level1, Plan.silence(st, 1000, level1))
+        assertEquals(61000L, Plan.silenceDue(st, level1))
+    }
+
+    @Test
+    fun `JV-PLAN-17 no position for the wait asks for high accuracy for at most 120 s then the level from before comes back REQ-12`() {
+        val st = PlanState()
+        Plan.silence(st, 0, level1)
+        assertEquals(level1, Plan.silence(st, 59999, level1))
+        val high = Plan.silence(st, 60000, level1)
+        assertEquals(Priority.HIGH, high.priority)
+        assertEquals(0, high.level)
+        assertEquals(180000L, Plan.silenceDue(st, high))
+        assertEquals(high, Plan.silence(st, 179999, high))
+        assertEquals(level1, Plan.silence(st, 180000, high))
+        assertEquals(1, st.level)
+        assertEquals(300000L, Plan.silenceDue(st, level1))
+    }
+
+    @Test
+    fun `JV-PLAN-18 at level 0 nothing is asked because the request is already high accuracy REQ-12`() {
+        val st = PlanState()
+        val r = next(st, Far(200.0), 0)
+        assertEquals(0, r.level)
+        assertNull(Plan.silenceDue(st, r))
+        assertEquals(r, Plan.silence(st, 3_600_000, r))
+    }
+
+    @Test
+    fun `JV-PLAN-19 a position ends the burst and a slower level wanted for 60 s is taken with no further position REQ-12`() {
+        val st = PlanState()
+        Plan.silence(st, 0, level1)
+        val high = Plan.silence(st, 60000, level1)
+        val r = Plan.next(st, PlanInput(null, null, false, false, 70000))
+        assertEquals(0, r.level)
+        assertNull(st.burstAtMs)
+        assertEquals(130000L, Plan.silenceDue(st, r))
+        assertEquals(high, Plan.silence(st, 129999, high))
+        val down = Plan.silence(st, 130000, high)
+        assertEquals(level3, down)
+        assertEquals(70000L + 2 * 270000L, Plan.silenceDue(st, down))
+    }
 }

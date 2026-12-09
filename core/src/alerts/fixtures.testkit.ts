@@ -19,13 +19,15 @@ const PHOTO_KEYS = ['src', 'page', 'licence', 'artist']
 const MARKS_KEYS = ['visited', 'wanted', 'hidden']
 const STATE_KEYS = ['fired', 'alertLog']
 const FIRED_KEYS = ['placeId', 'firedMs', 'rearmMs', 'left', 'lat5', 'lon5', 'radiusM']
-const STEP_KEYS = ['t', 'note', 'wall', 'fix', 'action', 'marks', 'settings', 'skewMs', 'reload', 'expect']
-const ONE_OF = ['fix', 'action', 'marks', 'settings', 'skewMs', 'reload']
+const STEP_KEYS = ['t', 'note', 'wall', 'fix', 'action', 'marks', 'settings', 'skewMs', 'reload', 'silence', 'expect']
+const ONE_OF = ['fix', 'action', 'marks', 'settings', 'skewMs', 'reload', 'silence']
 const FIX_KEYS = ['lat', 'lon', 'acc', 'speed', 'utcOffsetMin']
 const ACTION_KEYS = ['type', 'alert']
 const MARK_CHANGE_KEYS = ['add', 'remove', 'replace']
 const RELOAD_KEYS = ['places']
-const EXPECT_KEYS = ['alert', 'reason', 'request', 'nearestM', 'ops']
+const EXPECT_KEYS = ['alert', 'reason', 'request', 'nearestM', 'ops', 'silenceDue']
+/** What a silence step may expect: the request in force after it, and when the next silence step is due. */
+const EXPECT_SILENCE_KEYS = ['request', 'silenceDue']
 const EXPECT_ALERT_KEYS = ['kind', 'placeIds', 'total', 'title', 'text', 'bigText', 'lines', 'more', 'credit', 'photoSrc']
 const REQUEST_KEYS = ['priority', 'intervalMs', 'minDistM', 'maxDelayMs']
 const OP_KEYS = ['op', 'placeId']
@@ -94,9 +96,10 @@ export function validateTrace(raw: unknown): string[] {
       checkKeys(step.reload, RELOAD_KEYS, `${path}.reload`, problems)
       for (const [j, p] of ((((step.reload as J).places as unknown[]) ?? []) as unknown[]).entries()) checkKeys(p, PLACE_KEYS, `${path}.reload.places[${j}]`, problems)
     }
+    if (step.silence !== undefined && step.silence !== true) problems.push(`${path}: silence must be true`)
     if (step.expect !== undefined) {
       const e = step.expect as J
-      checkKeys(e, EXPECT_KEYS, `${path}.expect`, problems)
+      checkKeys(e, step.silence !== undefined ? EXPECT_SILENCE_KEYS : EXPECT_KEYS, `${path}.expect`, problems)
       if (e.alert !== undefined && e.alert !== null) checkKeys(e.alert, EXPECT_ALERT_KEYS, `${path}.expect.alert`, problems)
       if (e.request !== undefined) checkKeys(e.request, REQUEST_KEYS, `${path}.expect.request`, problems)
       for (const [j, o] of (((e.ops as unknown[]) ?? []) as unknown[]).entries()) checkKeys(o, OP_KEYS, `${path}.expect.ops[${j}]`, problems)
@@ -230,6 +233,16 @@ export function runTrace(trace: Trace, overridePolicy?: Partial<Policy>): RunRes
       decisions.push(d)
       if (d.status === 'alert') alertIds.push(d.ops.filter((o) => o.op === 'fire').map((o) => (o as { placeId: string }).placeId))
       failures.push(...compare(where, d, step.expect as J | undefined))
+      failures.push(...compareDue(where, engine, step.expect as J | undefined))
+    } else if (step.silence !== undefined) {
+      // No position has come since the last one and the platform's timer has run out (alerts.md 4.7 rule 6)
+      const request = engine.onSilence(step.t)
+      const want = (step.expect as J | undefined)?.request as J | undefined
+      if (want !== undefined) {
+        const have: J = { priority: request.priority, intervalMs: request.intervalMs, minDistM: request.minDistM, maxDelayMs: request.maxDelayMs }
+        for (const k of Object.keys(want)) if (!eq(have[k], want[k])) failures.push(`${where}: request.${k} is ${JSON.stringify(have[k])}, expected ${JSON.stringify(want[k])}`)
+      }
+      failures.push(...compareDue(where, engine, step.expect as J | undefined))
     }
   }
   return { failures, margins, decisions }
@@ -237,6 +250,13 @@ export function runTrace(trace: Trace, overridePolicy?: Partial<Policy>): RunRes
 
 function describeAlert(a: AlertModel | null): string {
   return a === null ? 'no alert' : `${a.kind} [${a.places.map((p) => p.placeId).join(', ')}] "${a.title}" / "${a.text}"`
+}
+
+/** `expect.silenceDue`: the elapsed time at which the engine wants its next silence step, or null for none. */
+function compareDue(where: string, engine: AlertEngine, expect: J | undefined): string[] {
+  if (expect === undefined || expect.silenceDue === undefined) return []
+  const have = engine.silenceDueMs()
+  return have === expect.silenceDue ? [] : [`${where}: silenceDue is ${JSON.stringify(have)}, expected ${JSON.stringify(expect.silenceDue)}`]
 }
 
 function compare(where: string, d: Decision, expect: J | undefined): string[] {

@@ -45,6 +45,8 @@ class PolicyConstantsTest {
         "planFastAboveMps" to Policy.planFastAboveMps,
         "planGapTriggerM" to Policy.planGapTriggerM,
         "planMinIntervalMs" to Policy.planMinIntervalMs,
+        "planSilenceBurstMs" to Policy.planSilenceBurstMs,
+        "planSilenceMaxWaitMs" to Policy.planSilenceMaxWaitMs,
         "maxPlacesInModel" to Policy.maxPlacesInModel,
         "maxLines" to Policy.maxLines,
         "maxFiredEntries" to Policy.maxFiredEntries,

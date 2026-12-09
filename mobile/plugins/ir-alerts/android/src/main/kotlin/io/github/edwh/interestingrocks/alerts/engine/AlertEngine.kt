@@ -72,6 +72,20 @@ class AlertEngine(parts: EngineParts) {
     /** The request the engine last asked for (level 1 until the first accepted position). */
     fun currentRequest(): RequestPlan = lastRequest
 
+    /**
+     * No position has come (alerts.md 4.7 rule 6): the platform calls this when exploring starts, which starts the clock, and
+     * again at [silenceDueMs]. A balanced request may give nothing at all (no Wi-Fi, no signal, or the phone's location
+     * accuracy switched off), and the plan only moves on positions, so without this a walker could reach a place with no
+     * precise position ever asked for. Returns the request now in force. The TypeScript engine's `onSilence` is the same.
+     */
+    fun onSilence(elapsedMs: Long): RequestPlan {
+        lastRequest = Plan.silence(plan, elapsedMs, lastRequest)
+        return lastRequest
+    }
+
+    /** The elapsed time at which [onSilence] should next be called, or null when only a position can change the plan. */
+    fun silenceDueMs(): Long? = Plan.silenceDue(plan, lastRequest)
+
     private fun install(index: PointIndex, directory: PlaceDirectory, marks: MarksView, settings: AlertSettings, newState: PersistedEngineState?) {
         this.index = index
         this.directory = directory
@@ -234,6 +248,8 @@ class AlertEngine(parts: EngineParts) {
         // 7. stationary
         var anc = anchor
         if (anc == null || Geo.distM(anc.lat, anc.lon, f.lat, f.lon) >= p.stationaryMoveM) {
+            // the phone moved 50 m (not merely a first position): the silence rule's waits start again (4.7 rule 6)
+            if (anc != null) plan.bursts = 0
             anc = Pos(f.lat, f.lon, f.elapsedMs)
             anchor = anc
         }

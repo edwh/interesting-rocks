@@ -12,11 +12,22 @@ export interface PlanState {
   level: Level
   /** Elapsed ms since a slower level than the current one has been wanted continuously; null when it is not wanted. */
   slowerSinceMs: number | null
+  /** The silence rule (alerts.md 4.7 rule 6): elapsed ms of the last position that moved the plan, or of the first
+   * silence step when none has come yet; null until either. */
+  quietSinceMs: number | null
+  /** When high accuracy was asked for because no position came; null when that is not under way. */
+  burstAtMs: number | null
+  /** The level and request that were in force before it, to go back to if it finds nothing. */
+  burstFrom: { level: Level; request: RequestPlan } | null
+  /** Times of high accuracy in a row since a position showed the phone 50 m from where it stood. */
+  bursts: number
+  /** What the last position gave the plan, so that a slower level wanted for 60 s is taken with no further position. */
+  lastInput: PlanInput | null
 }
 
 /** Exploring starts at level 1. */
 export function initialPlanState(): PlanState {
-  return { level: 1, slowerSinceMs: null }
+  return { level: 1, slowerSinceMs: null, quietSinceMs: null, burstAtMs: null, burstFrom: null, bursts: 0, lastInput: null }
 }
 
 /** The level the situation asks for: the stationary row first, then the rows by the nearest place. */
@@ -56,6 +67,12 @@ export interface PlanInput {
 
 /** Moves the plan state on by one position and returns the request. Faster is at once; slower waits 60 s. */
 export function nextPlan(state: PlanState, input: PlanInput, policy: Policy): RequestPlan {
+  // A position: the silence is over, and so is any high accuracy asked for because of it (from level 0 the
+  // ordinary rules below step down).
+  state.quietSinceMs = input.elapsedMs
+  state.burstAtMs = null
+  state.burstFrom = null
+  state.lastInput = { ...input }
   const wanted = wantedLevel(input.nearestM, input.inside, input.stationary, policy)
   if (wanted <= state.level) {
     state.level = wanted
@@ -68,4 +85,66 @@ export function nextPlan(state: PlanState, input: PlanInput, policy: Policy): Re
     }
   }
   return requestFor(state.level, input.nearestM, input.speedSmooth, policy)
+}
+
+/**
+ * How long a request may give no position before high accuracy is asked for: the request's interval plus its maximum
+ * delay (by then a position is overdue), doubled for each time of high accuracy in a row that did not find the phone
+ * moved, and never more than `planSilenceMaxWaitMs` unless the request's own figure is longer.
+ */
+export function silenceWaitMs(current: RequestPlan, bursts: number, policy: Policy): number {
+  const base = current.intervalMs + current.maxDelayMs
+  const cap = Math.max(base, policy.planSilenceMaxWaitMs)
+  let wait = base
+  for (let i = 0; i < bursts && wait < cap; i++) wait *= 2
+  return Math.min(wait, cap)
+}
+
+/** The elapsed time at which `silencePlan` may next change something, or null when only a position can. */
+export function silenceDue(state: PlanState, current: RequestPlan, policy: Policy): number | null {
+  if (state.quietSinceMs === null) return null
+  if (state.burstAtMs !== null) return state.burstAtMs + policy.planSilenceBurstMs
+  const due: number[] = []
+  if (state.slowerSinceMs !== null && state.lastInput !== null) due.push(state.slowerSinceMs + policy.planSlowerHoldMs)
+  if (state.level !== 0) due.push(state.quietSinceMs + silenceWaitMs(current, state.bursts, policy))
+  return due.length === 0 ? null : Math.min(...due)
+}
+
+/**
+ * The silence rule (alerts.md 4.7 rule 6), run when no position has come: the first call starts the clock. A slower
+ * level wanted for 60 s by the last position is taken. At a level that is not already high accuracy, no position for
+ * `silenceWaitMs` asks for high accuracy, level 0, for at most `planSilenceBurstMs`; if that finds nothing, the level
+ * and request from before come back and the clock starts again. Returns the request now in force.
+ */
+export function silencePlan(state: PlanState, elapsedMs: number, current: RequestPlan, policy: Policy): RequestPlan {
+  if (state.quietSinceMs === null) {
+    state.quietSinceMs = elapsedMs
+    return current
+  }
+  if (state.burstAtMs !== null) {
+    if (elapsedMs - state.burstAtMs < policy.planSilenceBurstMs || state.burstFrom === null) return current
+    const back = state.burstFrom
+    state.level = back.level
+    state.slowerSinceMs = null
+    state.burstAtMs = null
+    state.burstFrom = null
+    state.quietSinceMs = elapsedMs
+    return back.request
+  }
+  let request = current
+  const input = state.lastInput
+  if (state.slowerSinceMs !== null && input !== null && elapsedMs - state.slowerSinceMs >= policy.planSlowerHoldMs) {
+    state.level = wantedLevel(input.nearestM, input.inside, input.stationary, policy)
+    state.slowerSinceMs = null
+    request = requestFor(state.level, input.nearestM, input.speedSmooth, policy)
+  }
+  if (state.level !== 0 && elapsedMs - state.quietSinceMs >= silenceWaitMs(request, state.bursts, policy)) {
+    state.burstFrom = { level: state.level, request }
+    state.burstAtMs = elapsedMs
+    state.bursts += 1
+    state.level = 0
+    state.slowerSinceMs = null
+    request = requestFor(0, null, null, policy)
+  }
+  return request
 }

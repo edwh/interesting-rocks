@@ -45,6 +45,8 @@
   "planFastAboveMps": 3.0,
   "planGapTriggerM": 150,
   "planMinIntervalMs": 5000,
+  "planSilenceBurstMs": 120000,
+  "planSilenceMaxWaitMs": 600000,
   "maxPlacesInModel": 12,
   "maxLines": 5,
   "maxFiredEntries": 5000,

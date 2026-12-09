@@ -24,6 +24,8 @@
     "rate-hourly",
     "rate-min-gap",
     "settings-change",
+    "silence-drawer",
+    "silence-walk",
     "speed-from-fixes",
     "speed-gate-bus",
     "stale-and-invalid",

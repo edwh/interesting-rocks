@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { initialPlanState, nextPlan, requestFor, wantedLevel } from './plan'
+import { initialPlanState, nextPlan, requestFor, silenceDue, silencePlan, silenceWaitMs, wantedLevel } from './plan'
 import { POLICY } from './policy'
 
 const S = 4 // the stationary row
@@ -111,5 +111,64 @@ describe('moving between levels (alerts.md 4.7 rule 2)', () => {
     const r = nextPlan(st, { nearestM: 400, speedSmooth: 5, stationary: false, inside: false, elapsedMs: 0 }, POLICY)
     expect(r.level).toBe(1)
     expect(r.intervalMs).toBe(15625)
+  })
+})
+
+describe('the silence rule (alerts.md 4.7 rule 6)', () => {
+  const level1 = requestFor(1, null, null, POLICY)
+  const level3 = requestFor(3, null, null, POLICY)
+  const still = requestFor(S, null, null, POLICY)
+
+  it('CU-ALERT-84 the wait is the request interval plus its maximum delay, doubled for each burst in a row, held to 10 minutes [REQ-12]', () => {
+    expect(silenceWaitMs(level1, 0, POLICY)).toBe(60000)
+    expect(silenceWaitMs(level1, 1, POLICY)).toBe(120000)
+    expect(silenceWaitMs(level1, 3, POLICY)).toBe(480000)
+    expect(silenceWaitMs(level1, 4, POLICY)).toBe(600000)
+    expect(silenceWaitMs(level1, 40, POLICY)).toBe(600000)
+    expect(silenceWaitMs(level3, 0, POLICY)).toBe(270000)
+    expect(silenceWaitMs(still, 0, POLICY)).toBe(360000)
+    expect(silenceWaitMs(still, 1, POLICY)).toBe(600000)
+  })
+
+  it('CU-ALERT-85 the first call starts the clock and nothing is due before it [REQ-12]', () => {
+    const st = initialPlanState()
+    expect(silenceDue(st, level1, POLICY)).toBeNull()
+    expect(silencePlan(st, 1000, level1, POLICY)).toBe(level1)
+    expect(silenceDue(st, level1, POLICY)).toBe(61000)
+  })
+
+  it('CU-ALERT-86 no position for the wait asks for high accuracy, level 0, for at most 120 s, then the level from before comes back [REQ-12]', () => {
+    const st = initialPlanState()
+    silencePlan(st, 0, level1, POLICY)
+    expect(silencePlan(st, 59999, level1, POLICY)).toBe(level1)
+    const high = silencePlan(st, 60000, level1, POLICY)
+    expect([high.priority, high.level]).toEqual(['high', 0])
+    expect(silenceDue(st, high, POLICY)).toBe(180000)
+    expect(silencePlan(st, 179999, high, POLICY)).toBe(high)
+    expect(silencePlan(st, 180000, high, POLICY)).toBe(level1)
+    expect(st.level).toBe(1)
+    expect(silenceDue(st, level1, POLICY)).toBe(300000)
+  })
+
+  it('CU-ALERT-87 at level 0 nothing is asked: the request is already high accuracy [REQ-12]', () => {
+    const st = initialPlanState()
+    const r = nextPlan(st, { nearestM: 200, speedSmooth: 1.4, stationary: false, inside: false, elapsedMs: 0 }, POLICY)
+    expect(r.level).toBe(0)
+    expect(silenceDue(st, r, POLICY)).toBeNull()
+    expect(silencePlan(st, 3_600_000, r, POLICY)).toBe(r)
+  })
+
+  it('CU-ALERT-88 a position ends the burst and the ordinary rules step down; a slower level wanted for 60 s is taken with no further position [REQ-12]', () => {
+    const st = initialPlanState()
+    silencePlan(st, 0, level1, POLICY)
+    const high = silencePlan(st, 60000, level1, POLICY)
+    const r = nextPlan(st, { nearestM: null, speedSmooth: null, stationary: false, inside: false, elapsedMs: 70000 }, POLICY)
+    expect(r.level).toBe(0)
+    expect(st.burstAtMs).toBeNull()
+    expect(silenceDue(st, r, POLICY)).toBe(130000)
+    expect(silencePlan(st, 129999, high, POLICY)).toBe(high)
+    const down = silencePlan(st, 130000, high, POLICY)
+    expect(down).toEqual(level3)
+    expect(silenceDue(st, down, POLICY)).toBe(70000 + 2 * 270000)
   })
 })

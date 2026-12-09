@@ -69,6 +69,12 @@ object Policy {
     const val planFastAboveMps = 3.0
     const val planGapTriggerM = 150.0
     const val planMinIntervalMs = 5000L
+
+    /** The silence rule (alerts.md 4.7 rule 6): the longest high accuracy is asked for when no position comes. */
+    const val planSilenceBurstMs = 120000L
+
+    /** The silence rule: the longest wait between times of high accuracy that found the phone had not moved. */
+    const val planSilenceMaxWaitMs = 600000L
     const val maxPlacesInModel = 12
     const val maxLines = 5
     const val maxFiredEntries = 5000

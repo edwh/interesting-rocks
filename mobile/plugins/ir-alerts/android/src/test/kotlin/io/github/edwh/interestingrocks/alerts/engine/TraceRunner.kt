@@ -17,13 +17,16 @@ object TraceRunner {
     private val MARKS = setOf("visited", "wanted", "hidden")
     private val STATE = setOf("fired", "alertLog")
     private val FIRED = setOf("placeId", "firedMs", "rearmMs", "left", "lat5", "lon5", "radiusM")
-    private val STEP = setOf("t", "note", "wall", "fix", "action", "marks", "settings", "skewMs", "reload", "expect")
-    private val ONE_OF = listOf("fix", "action", "marks", "settings", "skewMs", "reload")
+    private val STEP = setOf("t", "note", "wall", "fix", "action", "marks", "settings", "skewMs", "reload", "silence", "expect")
+    private val ONE_OF = listOf("fix", "action", "marks", "settings", "skewMs", "reload", "silence")
     private val FIX = setOf("lat", "lon", "acc", "speed", "utcOffsetMin")
     private val ACTION = setOf("type", "alert")
     private val MARK_CHANGE = setOf("add", "remove", "replace")
     private val RELOAD = setOf("places")
-    private val EXPECT = setOf("alert", "reason", "request", "nearestM", "ops")
+    private val EXPECT = setOf("alert", "reason", "request", "nearestM", "ops", "silenceDue")
+
+    /** A silence step may expect only the request in force after it and when the next one is due. */
+    private val EXPECT_SILENCE = setOf("request", "silenceDue")
     private val EXPECT_ALERT = setOf("kind", "placeIds", "total", "title", "text", "bigText", "lines", "more", "credit", "photoSrc")
     private val REQUEST = setOf("priority", "intervalMs", "minDistM", "maxDelayMs")
     private val OP = setOf("op", "placeId")
@@ -87,8 +90,9 @@ object TraceRunner {
                 keys(r, RELOAD, "$path.reload", p)
                 places((r as? Map<*, *>)?.get("places"), "$path.reload.places")
             }
+            if (step.containsKey("silence") && step["silence"] != true) p.add("$path: silence must be true")
             step["expect"]?.let { e ->
-                keys(e, EXPECT, "$path.expect", p)
+                keys(e, if (step.containsKey("silence")) EXPECT_SILENCE else EXPECT, "$path.expect", p)
                 val em = e as? Map<*, *> ?: return@let
                 em["alert"]?.let { keys(it, EXPECT_ALERT, "$path.expect.alert", p) }
                 em["request"]?.let { keys(it, REQUEST, "$path.expect.request", p) }
@@ -297,10 +301,28 @@ object TraceRunner {
                     )
                     if (d.status == Status.ALERT) told.add(d.ops.filterIsInstance<StateOp.Fire>().map { it.placeId })
                     failures.addAll(compare(where, d, step["expect"] as? Map<String, Any?>))
+                    failures.addAll(compareDue(where, engine, step["expect"] as? Map<*, *>))
+                }
+                step["silence"] != null -> {
+                    // No position has come since the last one and the platform's timer has run out (alerts.md 4.7 rule 6).
+                    val r = engine.onSilence(t)
+                    val expect = step["expect"] as? Map<*, *>
+                    (expect?.get("request") as? Map<*, *>)?.let { want ->
+                        val have = mapOf("priority" to r.priority.wire, "intervalMs" to r.intervalMs, "minDistM" to r.minDistM, "maxDelayMs" to r.maxDelayMs)
+                        for ((k, w) in want) if (!same(have[k], w)) failures.add("$where: request.$k is ${have[k]}, expected $w")
+                    }
+                    failures.addAll(compareDue(where, engine, expect))
                 }
             }
         }
         return failures
+    }
+
+    /** `expect.silenceDue`: the elapsed time at which the engine wants its next silence step, or null for none. */
+    private fun compareDue(where: String, engine: AlertEngine, expect: Map<*, *>?): List<String> {
+        if (expect == null || !expect.containsKey("silenceDue")) return emptyList()
+        val have = engine.silenceDueMs()
+        return if (same(have, expect["silenceDue"])) emptyList() else listOf("$where: silenceDue is $have, expected ${expect["silenceDue"]}")
     }
 
     private fun opsOf(ops: List<StateOp>): List<Map<String, Any?>> =
