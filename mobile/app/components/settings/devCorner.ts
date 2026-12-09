@@ -1,5 +1,6 @@
 // The developer corner's rules (ux.md S-23, architecture.md sections 4 and 10). Framework-free: the page passes in
 // the ports. Nothing here sends anything anywhere except "Test the connection", which the person asks for.
+// text-keys: dev.invalid dev.invalid_debug
 import { checkAddress, resolveConfig } from '@rocks/core/config'
 import type { AddressKey, AddressOverrides, BuildDefaults, BuildKind, ConfigSource, RuntimeConfig } from '@rocks/core/config'
 import { redact, redactData } from '@rocks/core/log'

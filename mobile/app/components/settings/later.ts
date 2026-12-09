@@ -1,5 +1,6 @@
 // SEAM: words and routes for the screens that arrive in later milestones (decisions.md build order): Nearby alerts
 // (M2), Account (M4) and Suggest a data source (M4). See LaterVersion.vue.
+// text-keys: alerts.title alerts.status.off account.title settings.account_out error.noserver suggest.title suggest.lede
 import type { Router } from 'vue-router'
 import type { TextKey } from '@rocks/core/text'
 import { ROUTE } from '~/lib/routes'

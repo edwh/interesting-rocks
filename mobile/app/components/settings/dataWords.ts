@@ -1,6 +1,7 @@
 // The words of the "Places on this phone" page (ux.md S-19) for the state of a check for new places, and the
 // failure words for each InstallErrorCode (data.md). This milestone shows the status line and "Check for updates";
 // downloading, the auto-download choice and the places that left the map come with updates over the network.
+// text-keys: data.failed_
 import { fmtNumber } from '@rocks/core/format'
 import { t } from '@rocks/core/text'
 import type { TextKey } from '@rocks/core/text'
