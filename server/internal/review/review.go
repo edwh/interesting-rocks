@@ -72,6 +72,9 @@ type Item struct {
 	// NameChangesID is true for a name detail of a place whose id is its name's slug: accepting it exports nothing
 	// for the name (design 8.4), and the page says so.
 	NameChangesID bool `json:"nameChangesId,omitempty"`
+	// PlaceSrc is the source id the phone sent for the place, shown so that the reviewer sees which record is meant
+	// (the name alone can be anything; the export carries id and src to the site build).
+	PlaceSrc string `json:"placeSrc,omitempty"`
 
 	seq     int64
 	userID  int64
@@ -149,6 +152,9 @@ func buildItem(secret []byte, seq, userID, created int64, id, part, place, layer
 		ReportID: id, Part: part, PlaceID: place, Layer: layer, PlaceName: st.Place.Name, Day: day,
 		Author: Handle(secret, userID), Flags: []string{}, CreatedDay: time.Unix(created, 0).UTC().Format("2006-01-02"),
 		seq: seq, userID: userID, created: created, agree: agreeKey{kind: KindOf(part), place: place},
+	}
+	if st.Place.Src != nil {
+		it.PlaceSrc = *st.Place.Src
 	}
 	if st.Presence != nil {
 		it.Presence = st.Presence

@@ -28,6 +28,7 @@ type ReviewItem struct {
 // ReviewGroup is the parts of one place under one heading.
 type ReviewGroup struct {
 	Heading string
+	Ref     string // the place id and source, which the heading's name does not say
 	Items   []ReviewItem
 }
 
@@ -95,6 +96,7 @@ form.inline{display:inline}
 <p>{{.Counts}}</p>
 {{if .Empty}}<p>{{.Empty}}</p>{{end}}
 {{range .Groups}}<h2>{{.Heading}}</h2>
+<p class="ref">{{.Ref}}</p>
 {{range .Items}}<div class="item">
 {{range .Lines}}<p>{{.}}</p>
 {{end}}<form method="post" action="/review/decide">
@@ -235,12 +237,18 @@ func BuildReviewPage(q review.Queue, kind, csrf, done string, recent []review.Re
 	}
 	index := map[string]int{}
 	for _, it := range q.Items {
-		key := it.Layer + "/" + it.PlaceID
+		// A report's source id is part of which record it means, so two reports for one id with different sources
+		// are not shown as one place.
+		key := it.Layer + "/" + it.PlaceID + "\x00" + it.PlaceSrc
 		i, ok := index[key]
 		if !ok {
 			i = len(p.Groups)
 			index[key] = i
-			p.Groups = append(p.Groups, ReviewGroup{Heading: it.PlaceName + " (" + it.Layer + ")"})
+			ref := webtext.Format("page.review.place_ref", "id", it.PlaceID)
+			if it.PlaceSrc != "" {
+				ref = webtext.Format("page.review.place_ref_src", "id", it.PlaceID, "src", it.PlaceSrc)
+			}
+			p.Groups = append(p.Groups, ReviewGroup{Heading: it.PlaceName + " (" + it.Layer + ")", Ref: ref})
 		}
 		ri := ReviewItem{ReportID: it.ReportID, Part: it.Part, Author: it.Author, Lines: itemLines(it)}
 		switch it.Kind() {

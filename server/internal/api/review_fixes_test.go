@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"interestingrocks/internal/review"
@@ -76,6 +77,26 @@ func TestInvisibleCharacters_RefusedEverywherePersonTextEnters(t *testing.T) {
 		body["why"] = "because " + rlo + " reasons"
 		if res := h.Do("POST", "/v1/suggestions", a.Token, body); res.Status != 422 {
 			t.Fatalf("suggestion: %d %s", res.Status, res.Raw)
+		}
+	})
+}
+
+func TestReviewPage_ShowsWhichRecordIsMeant(t *testing.T) {
+	t.Run("SV-RWEB-30 the review page shows each place's id and the source the phone sent, and keeps two sources of one id apart [REQ-10]", func(t *testing.T) {
+		h, _ := reviewHarness(t)
+		a := rkAccount(h, "alice@example.org")
+		rkPost(t, h, a, rkRep("stone-house", "goldsworthy").with("note", "First note.", "place", map[string]any{
+			"id": "stone-house", "layer": "goldsworthy", "name": "Nice Pub", "pos": []float64{51.5073, -0.1276}, "src": "wikidata Q42"}), 201)
+		b := rkAccount(h, "bob@example.org")
+		rkPost(t, h, b, rkRep("stone-house", "goldsworthy").with("note", "Second note."), 201)
+		c := reviewSession(t, h, owner)
+		res := h.Do("GET", "/review", "", nil, cookie(c))
+		page := string(res.Raw)
+		if res.Status != 200 || !strings.Contains(page, "Place id: stone-house. Source: wikidata Q42.") || !strings.Contains(page, "Place id: stone-house.</p>") {
+			t.Fatalf("%d the page does not say which record: %s", res.Status, page)
+		}
+		if strings.Count(page, `class="ref"`) != 2 {
+			t.Fatalf("two sources of one id should be two groups: %s", page)
 		}
 	})
 }

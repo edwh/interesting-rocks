@@ -2860,6 +2860,8 @@ server.md's.
 | `page.review.field.layer` | Layer |
 | `page.review.field.position` | Position |
 | `page.review.field.other` | Other |
+| `page.review.place_ref` | Place id: {id}. |
+| `page.review.place_ref_src` | Place id: {id}. Source: {src}. |
 | `page.review.agree` | {n} other people say the same. |
 | `page.review.flags` | The text contains: {flags} |
 | `page.review.flag.url` | a web address |
