@@ -66,6 +66,8 @@ the reviews cite.
 > Yes, put on GitHub, this is the master/main branch, private repo. (9 December 2026, to: the iPhone build
 > needs the code on GitHub)
 
+> You need to have an iPad version. (9 December 2026, after the first TestFlight build)
+
 ## Requirements
 
 | Id | Requirement | How we know it is met |

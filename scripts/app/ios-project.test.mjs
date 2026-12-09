@@ -86,14 +86,14 @@ function appConfig(name) {
   return out
 }
 
-test('IOS-PROJ-01 the bundle id is the Android package, the version and build number come from VERSION as on Android, and the app is for iPhone [REQ-20]', () => {
+test('IOS-PROJ-01 the bundle id is the Android package, the version and build number come from VERSION as on Android, and the app is for iPhone and iPad [REQ-20]', () => {
   assert.equal(identity.appId, 'io.github.edwh.interestingrocks')
   for (const name of ['Debug', 'Release']) {
     const c = appConfig(name)
     assert.equal(c.PRODUCT_BUNDLE_IDENTIFIER, identity.appId, name)
     assert.equal(c.MARKETING_VERSION, VERSION, `${name}: run node scripts/app/ios-version.mjs`)
     assert.equal(c.CURRENT_PROJECT_VERSION, String(versionCode(VERSION)), `${name}: run node scripts/app/ios-version.mjs`)
-    assert.equal(c.TARGETED_DEVICE_FAMILY, '1', `${name}: iPhone only in the first build`)
+    assert.equal(String(c.TARGETED_DEVICE_FAMILY).replace(/"/g, ''), '1,2', `${name}: iPhone and iPad (decision I-37)`)
     assert.equal(c.IPHONEOS_DEPLOYMENT_TARGET, '15.0', `${name}: Capacitor 8's floor`)
   }
   assert.deepEqual(versionProblems(pbx, VERSION), [])

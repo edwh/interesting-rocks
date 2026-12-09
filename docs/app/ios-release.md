@@ -65,7 +65,7 @@ SQLite plugin), search, filters, the place card, visited and want to visit, sign
 and nearby alerts **while the app is open** (the shared TypeScript engine, the position plugin, Haptics for the buzz).
 Not in it: alerts with the app closed (they need Swift for region monitoring and notifications); the alerts screen,
 the first-start offer and the card at Locate say so and offer "While the app is open" instead. Bundle id
-`io.github.edwh.interestingrocks`; name "Interesting Rocks"; iPhone only; iOS 15 or later; version and build number
+`io.github.edwh.interestingrocks`; name "Interesting Rocks"; iPhone and iPad (decision I-37: one universal build, the phone's layout scaled; the first build, 20000.40, was iPhone only); iOS 15 or later; version and build number
 from `VERSION` (below).
 
 How it differs from Android, and why:
