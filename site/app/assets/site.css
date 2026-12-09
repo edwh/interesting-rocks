@@ -30,7 +30,7 @@ p { margin: 0 0 1em }
 .site-header { border-bottom: 1px solid var(--rule); background: var(--bg) }
 .site-header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--header-h) }
 .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); font: 600 1.35rem/1 var(--serif) }
-.brand svg { flex: none }
+.brand svg, .brand img { flex: none }
 .nav { display: flex; align-items: center; gap: 4px }
 .nav a { padding: 9px 12px; border-radius: 5px; color: var(--ink); text-decoration: none; font-weight: 500; font-size: .95rem; min-height: 40px; display: inline-flex; align-items: center }
 .nav a:hover { background: var(--panel) }
@@ -257,7 +257,7 @@ dialog.nophoto .close { background: var(--bg); color: var(--ink); border: 1px so
 
 @media (max-width: 480px) {
   .brand { font-size: 1.15rem; white-space: nowrap; gap: 8px }
-  .brand svg { width: 26px; height: 26px }
+  .brand svg, .brand img { width: 26px; height: 26px }
   .nav a { padding: 8px 9px }
   :root { --pad: 16px }
 }

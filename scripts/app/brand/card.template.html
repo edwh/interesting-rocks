@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>Interesting Rocks</title>
+<style>
+@font-face { font-family: 'Newsreader'; font-weight: 200 800; src: url('newsreader.woff2') format('woff2-variations'); }
+@font-face { font-family: 'IBM Plex Sans'; font-weight: 400; src: url('plex-sans.woff2') format('woff2'); }
+* { box-sizing: border-box }
+html, body { margin: 0; padding: 0 }
+body { width: 1200px; height: 630px; overflow: hidden; background: {{GREEN}}; position: relative; font-family: 'IBM Plex Sans', sans-serif }
+.emblem { position: absolute; left: 60px; top: 52px; height: 215px }
+.name { position: absolute; left: 318px; top: 84px; font: 600 74px/1.06 'Newsreader', serif; color: {{GOLD}}; letter-spacing: -0.01em }
+.rule { position: absolute; left: 72px; width: 330px; height: 3px; background: {{GOLD}}; opacity: .8 }
+.lede { position: absolute; left: 72px; top: 330px; width: 590px; margin: 0; font-size: 31px; line-height: 1.4; color: #e8dfc4 }
+.p { position: absolute; border: 8px solid {{DARK}}; border-radius: 40px; overflow: hidden; background: {{DARK}}; box-shadow: 0 20px 50px rgba(0,0,0,.45) }
+.p img { display: block; width: 100% }
+.band { position: absolute; left: 0; right: 0; bottom: 0; height: 16px; background: {{GOLD}} }
+</style></head>
+<body>
+<img class="emblem" src="emblem.png" alt="">
+<div class="name">Interesting<br>Rocks</div>
+<div class="rule" style="top: 296px"></div><div class="rule" style="top: 303px; width: 240px"></div>
+<p class="lede">{{TOTAL}} interesting places in Britain on a map that works with no signal. The Android app is in beta.</p>
+<div class="p" style="left: 730px; top: 70px; width: 230px; transform: rotate(-3deg)"><img src="app-map.webp" alt=""></div>
+<div class="p" style="left: 930px; top: 130px; width: 230px; transform: rotate(3deg)"><img src="app-card.webp" alt=""></div>
+<div class="band"></div>
+</body></html>

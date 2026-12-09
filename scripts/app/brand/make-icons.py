@@ -436,6 +436,57 @@ def make_feature(parts, outputs):
     outputs.append(out)
 
 
+# ---------------------------------------------------------------- the website and the app's own pages
+
+SITE = ROOT / "site/public"
+
+
+def make_site(parts, outputs):
+    """The website's favicons, touch icon and social card, and the mark used in the site's header and the app's pages."""
+    # the small icons: the launcher composition (green rounded square, the rocks and the glass), clear at 32 px
+    save_png(legacy(parts, 32, "rounded"), SITE / "favicon-32.png")
+    save_png(legacy(parts, 192, "rounded"), SITE / "favicon-192.png")
+    # the touch icon: the whole badge, full square, no transparency (the phone rounds it)
+    save_png(resized(parts.square_full, (180, 180)).convert("RGB"), SITE / "apple-touch-icon.png")
+    # favicon.svg: the same small icon inside an svg (an svg cannot draw this artwork from a few shapes)
+    import base64
+    import io
+    buf = io.BytesIO()
+    legacy(parts, 64, "rounded").save(buf, "PNG", optimize=True)
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 64 64" width="64" height="64">'
+           '<image width="64" height="64" xlink:href="data:image/png;base64,%s"/></svg>\n' % base64.b64encode(buf.getvalue()).decode())
+    write_text(SITE / "favicon.svg", svg)
+    # the mark for the header of the site (shown 30 px, so 96 px for sharp screens) and for the app's start and About pages
+    save_png(legacy(parts, 96, "rounded"), SITE / "images/logo-mark.png")
+    save_png(legacy(parts, 192, "rounded"), ROOT / "mobile/app/assets/brand/icon-192.png")
+    outputs += [SITE / "favicon-32.png", SITE / "favicon-192.png", SITE / "apple-touch-icon.png", SITE / "favicon.svg",
+                SITE / "images/logo-mark.png", ROOT / "mobile/app/assets/brand/icon-192.png"]
+    # the social card
+    work = BUILD / "card"
+    work.mkdir(parents=True, exist_ok=True)
+    e = parts.emblem_box
+    pad = 20
+    parts.emblem.crop((e[0] - pad, e[1] - pad, e[2] + pad, e[3] + pad)).save(work / "emblem.png")
+    shutil.copy(ROOT / "mobile/app/assets/fonts/newsreader-latin-opsz-normal.woff2", work / "newsreader.woff2")
+    shutil.copy(ROOT / "mobile/app/assets/fonts/ibm-plex-sans-latin-400-normal.woff2", work / "plex-sans.woff2")
+    for n in ("app-map.webp", "app-card.webp"):
+        shutil.copy(SITE / "images" / n, work / n)
+    layers = json.loads((ROOT / "data/layers.json").read_text(encoding="utf-8"))
+    total = "{:,}".format(sum(layer["count"] for layer in layers))
+    dark = tuple(int(c * 0.62) for c in parts.green)
+    html = (HERE / "card.template.html").read_text(encoding="utf-8")
+    html = (html.replace("{{GREEN}}", "#%02X%02X%02X" % parts.green).replace("{{GOLD}}", "#%02X%02X%02X" % parts.gold)
+            .replace("{{DARK}}", "#%02X%02X%02X" % dark).replace("{{TOTAL}}", total))
+    write_text(work / "card.html", html)
+    png = work / "card.png"
+    subprocess.run(["node", str(HERE / "render-feature.mjs"), str(work / "card.html"), str(png), "1200", "630"], check=True,
+                   env=dict(os.environ, DISPLAY=""))
+    img = Image.open(png).convert("RGB")
+    assert img.size == (1200, 630)
+    img.save(SITE / "images/og.jpg", quality=88, optimize=True)
+    outputs.append(SITE / "images/og.jpg")
+
+
 # ---------------------------------------------------------------- the preview (build/brand/preview.png, not committed)
 
 def tile(parts, icon_px, shape, bg=(236, 236, 232)):
@@ -547,7 +598,7 @@ def write_record(outputs):
         "source": {"file": "scripts/app/brand/logo-source.jpg", "sha256": sha256(SRC)},
         "scripts": {
             f"scripts/app/brand/{n}": sha256(HERE / n)
-            for n in ("make-icons.py", "render-feature.mjs", "feature.template.html")
+            for n in ("make-icons.py", "render-feature.mjs", "feature.template.html", "card.template.html")
         },
         "outputs": {
             str(p.relative_to(ROOT)): sha256(p) for p in sorted(set(outputs)) if p.exists()
@@ -564,6 +615,7 @@ def main():
     make_android(parts, outputs)
     make_store(parts, outputs)
     make_feature(parts, outputs)
+    make_site(parts, outputs)
     make_preview(parts, outputs)
     write_record(outputs)
     print("done:", len(outputs), "files")

@@ -4,6 +4,7 @@
 import { computed, ref } from 'vue'
 import { t } from '@rocks/core/text'
 import type { Fatal } from '~/lib/boot/boot'
+import icon from '~/assets/brand/icon-192.png'
 
 const props = withDefaults(
   defineProps<{
@@ -28,6 +29,7 @@ const status = computed(() => {
 
 <template>
   <main class="start" data-testid="start-screen">
+    <img class="start-mark" :src="icon" width="96" height="96" alt="" data-testid="start-mark" />
     <h1 class="start-title">{{ t('start.title') }}</h1>
 
     <template v-if="fatal">
@@ -74,6 +76,7 @@ const status = computed(() => {
   gap: var(--s-5); padding: calc(var(--s-8) + var(--safe-top)) var(--s-8) calc(var(--s-8) + var(--safe-bottom));
   background: var(--panel); color: var(--ink); text-align: center;
 }
+.start-mark { display: block; width: 96px; height: 96px; margin-bottom: calc(var(--s-5) * -1 + var(--s-3)); }
 .start-title { margin: 0; font-family: var(--serif); font-size: var(--fs-app-title); line-height: var(--lh-app-title); font-weight: 500; }
 .start-status { margin: 0; font-size: var(--fs-progress); line-height: var(--lh-progress); }
 .start-bar { width: min(100%, 320px); height: 6px; border-radius: var(--r-pill); background: var(--rule); overflow: hidden; }

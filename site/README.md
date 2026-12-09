@@ -32,7 +32,7 @@ The site's own files are in `site/` and `scripts/site/`. The full web map (`inde
 | `scripts/prepare-data.mjs` | copies the data, fonts, icon drawings and colours from the rest of the repository |
 | `scripts/after-generate.mjs` | writes the page not found out in full as `404.html` |
 | `e2e/` | the tests |
-| `../scripts/site/` | `build-site.sh`, `deploy-site.sh`, `make-images.mjs` |
+| `../scripts/site/` | `build-site.sh`, `deploy-site.sh` |
 
 Nothing from the rest of the repository is kept twice in git. `scripts/prepare-data.mjs` copies, on every build:
 
@@ -215,7 +215,8 @@ CC BY-SA 4.0), which the credits page credits. To make new ones: build the app (
 on a port from 7480 to 7489, drive it with the test seam as `mobile/e2e/` does, and resize.
 
 The favicons and the social card (`public/favicon*.{svg,png}`, `apple-touch-icon.png`, `images/og.jpg`) are made from the
-project's own icon drawings, the app's colours and fonts by `node scripts/site/make-images.mjs`, and committed.
+owner's logo (`scripts/app/brand/logo-source.jpg`), the app's colours and fonts by `python3 -I scripts/app/brand/make-icons.py`,
+which also makes the header mark (`public/images/logo-mark.png`), and are committed.
 
 ## Packages
 

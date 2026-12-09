@@ -28,6 +28,11 @@ hole); the project's cairn drawing in `core/src/icons` was not needed.
 | `mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher*.xml` | The adaptive icon: background colour, foreground and monochrome layers |
 | `mobile/android/app/src/main/res/values/ic_launcher_background.xml` | The adaptive background, the flat green as a colour |
 | `mobile/android/app/src/main/res/drawable/splash.xml`, `splash_icon.xml`, `drawable-nodpi/splash_emblem.png` | The splash screen: the flat green with the icon (window background before Android 12 and after the splash; `values/styles.xml` points the Android 12 splash at the same colour and icon) |
+| `site/public/favicon-32.png`, `favicon-192.png`, `favicon.svg` | The website's favicons: the launcher composition (green rounded square, rocks and glass); the svg holds the same picture |
+| `site/public/apple-touch-icon.png` | The website's touch icon, 180 by 180, the whole badge, no transparency |
+| `site/public/images/og.jpg` | The website's social card, 1200 by 630 (`card.template.html`: the logo's middle, the name, the place count, two phone screenshots) |
+| `site/public/images/logo-mark.png` | The mark in the website's header (shown 30 px, made at 96) |
+| `mobile/app/assets/brand/icon-192.png` | The same icon for the app's start screen (96 px) and About page (48 px) |
 | `brand-record.json` | SHA-256 of the source, of the scripts and of every output; `brand.test.mjs` fails when the source or a script changed and the outputs were not made again |
 | `build/brand/preview.png` (not committed) | A sheet to look at: the launcher icon under a circle, a squircle and a rounded square, the themed icon, the Play icon, legacy icons, the splash, the feature graphic |
 

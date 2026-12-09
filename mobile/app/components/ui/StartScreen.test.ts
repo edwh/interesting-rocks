@@ -12,6 +12,14 @@ describe('StartScreen', () => {
     expect(w.find('[role=progressbar]').exists()).toBe(false)
   })
 
+  it('CT-START-02a the start screen carries the app icon, as a picture with no words of its own (the name is the heading beside it)', () => {
+    const w = mount(StartScreen, { props: { fatal: null, progress: null } })
+    const mark = w.get('[data-testid=start-mark]')
+    expect(mark.element.tagName).toBe('IMG')
+    expect(mark.attributes('alt')).toBe('')
+    expect(mark.attributes('src')).toMatch(/icon-192/)
+  })
+
   it('CT-START-02 the first start shows the preparing words with the percentage and a progressbar with its values [REQ-03]', () => {
     const w = mount(StartScreen, { props: { fatal: null, progress: 0.42 } })
     expect(w.text()).toContain('Getting the places ready… 42%')

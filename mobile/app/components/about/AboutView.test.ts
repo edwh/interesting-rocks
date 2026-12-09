@@ -27,6 +27,14 @@ function about(props: Record<string, unknown> = {}) {
 }
 
 describe('AboutView', () => {
+  it('CT-ABOUT-00 the name is shown with the app icon beside it, a picture with no words of its own', () => {
+    const w = about()
+    const mark = w.get('[data-testid=about-mark]')
+    expect(mark.element.tagName).toBe('IMG')
+    expect(mark.attributes('alt')).toBe('')
+    expect(w.get('.about-brand').text()).toBe('Interesting Rocks')
+  })
+
   it('CT-ABOUT-01 shows the version, the data date and the rows, with Suggest a data source last [REQ-13][REQ-11]', async () => {
     const w = about()
     expect(w.get('[data-testid=about-version]').text()).toBe(t('about.version', { v: '1.0.0' }))

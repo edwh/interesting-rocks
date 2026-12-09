@@ -187,7 +187,34 @@ test('ST-BRAND-05 the splash screen is the flat green with the icon, and none of
   assert.equal(fs.readFileSync(path.join(RES, 'values/ic_launcher_background.xml'), 'utf8').includes('#FFFFFF'), false)
 })
 
-test('ST-BRAND-06 the record of the source\'s and the script\'s hashes matches, so a changed source or script without regenerated outputs fails', () => {
+function jpegSize(file) {
+  const b = read(file)
+  assert.equal(b.readUInt16BE(0), 0xffd8, `${file} is not a JPEG`)
+  let pos = 2
+  while (pos < b.length) {
+    assert.equal(b[pos], 0xff)
+    const marker = b[pos + 1]
+    const len = b.readUInt16BE(pos + 2)
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return [b.readUInt16BE(pos + 7), b.readUInt16BE(pos + 5)]
+    pos += 2 + len
+  }
+  throw new Error('no size in ' + file)
+}
+
+test('ST-BRAND-07 the website\'s favicons, touch icon, social card and header mark, and the app\'s own copy of the icon, are made at their sizes', () => {
+  const site = (f) => path.join(ROOT, 'site/public', f)
+  for (const [f, s] of [['favicon-32.png', 32], ['favicon-192.png', 192], ['apple-touch-icon.png', 180], ['images/logo-mark.png', 96]]) {
+    const png = decodePng(site(f))
+    assert.deepEqual([png.width, png.height], [s, s], f)
+  }
+  assert.ok(!hasAlphaChannel(decodePng(site('apple-touch-icon.png'))), 'the touch icon has no transparency')
+  assert.deepEqual(jpegSize(site('images/og.jpg')), [1200, 630])
+  const icon = decodePng(path.join(ROOT, 'mobile/app/assets/brand/icon-192.png'))
+  assert.deepEqual([icon.width, icon.height], [192, 192])
+  assert.match(fs.readFileSync(site('favicon.svg'), 'utf8'), /^<svg[^>]*>.*<image /s)
+})
+
+test('ST-BRAND-06the record of the source\'s and the script\'s hashes matches, so a changed source or script without regenerated outputs fails', () => {
   const rec = JSON.parse(fs.readFileSync(path.join(HERE, 'brand-record.json'), 'utf8'))
   assert.equal(rec.source.sha256, sha(path.join(ROOT, rec.source.file)), 'the logo source changed: run make-icons.py again')
   for (const [file, hash] of Object.entries(rec.scripts)) assert.equal(hash, sha(path.join(ROOT, file)), `${file} changed: run make-icons.py again`)

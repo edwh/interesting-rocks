@@ -5,6 +5,7 @@
 import { t } from '@rocks/core/text'
 import { fmtDate } from '@rocks/core/format'
 import SettingRow from '~/components/settings/SettingRow.vue'
+import icon from '~/assets/brand/icon-192.png'
 import { createDevTaps } from './devTaps'
 
 export type AboutTarget = 'credits' | 'licences' | 'privacy' | 'source' | 'suggest' | 'developer'
@@ -22,7 +23,10 @@ function tapVersion(): void {
 <template>
   <div class="about" data-testid="about">
     <div class="about-id">
-      <p class="about-name">{{ t('start.title') }}</p>
+      <div class="about-brand">
+        <img class="about-mark" :src="icon" width="48" height="48" alt="" data-testid="about-mark" />
+        <p class="about-name">{{ t('start.title') }}</p>
+      </div>
       <button type="button" class="about-version" data-testid="about-version" @click="tapVersion">
         {{ t('about.version', { v: version }) }}
       </button>
@@ -43,6 +47,8 @@ function tapVersion(): void {
 
 <style scoped>
 .about-id { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.about-brand { display: flex; align-items: center; gap: var(--s-3); }
+.about-mark { display: block; flex: none; width: 48px; height: 48px; }
 .about-name { margin: 0; font-family: var(--serif); font-size: var(--fs-app-title); line-height: var(--lh-app-title); }
 .about-version {
   min-height: var(--target); padding: 0 var(--s-2); border: 0; background: transparent; color: var(--muted);
