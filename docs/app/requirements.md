@@ -54,6 +54,8 @@ the reviews cite.
 > Third wave should allow upload of photos, comments, with server side review. So will need camera perms.
 > Uppy for upload as [the owner's other app does]. (9 December 2026)
 
+> Position data is desirable to include along with accuracy, can help place things. (9 December 2026)
+
 ## Requirements
 
 | Id | Requirement | How we know it is met |
@@ -163,6 +165,7 @@ These are decisions, written here so they can be corrected in one place.
 21. **Photos and comments** come in the third wave, after the build with sign-in and reports. This replaces
     reading 7 ("no photo uploads"). They follow the same rule as notes and moved pins: held on the server
     until the owner accepts them. Because the map credits every photo with its author and licence, a person
-    agrees to a named open licence when they send one; where a photo was taken is removed from the file
-    unless they choose to attach it. The camera permission is asked for at the moment a photo is taken,
+    agrees to a named open licence when they send one. Where a photo was taken, and how accurate that
+    position is, is sent with it, because it helps to place things; the person is told and can switch it
+    off for a photo. The owner sees it when reviewing; other people never do. The camera permission is asked for at the moment a photo is taken,
     never before (decision I-29).
