@@ -26,18 +26,23 @@ done
 [ -f "$SRC/index.html" ] || { echo "deploy-site.sh: $SRC is not built; run scripts/site/build-site.sh" >&2; exit 1; }
 [ -f "$SRC/404.html" ] || { echo "deploy-site.sh: $SRC has no 404.html" >&2; exit 1; }
 
-RSYNC=(rsync -a --delete --chmod=D755,F644 --itemize-changes "$SRC/" "$HOST:$DEST/")
+# --no-owner --no-group: the files belong to the receiving user (root on the host), not to this machine's user id.
+RSYNC=(rsync -a --no-owner --no-group --delete --chmod=D755,F644 --itemize-changes "$SRC/" "$HOST:$DEST/")
 
 caddy_entry() {
 	cat <<'CADDY'
 # --- /etc/caddy/Caddyfile on the host: replaces the site entry for interesting-rocks.org ---------------------------
 # The paths that belong to the app's server go to it on loopback; everything else is the site's own files.
-# Keep the log block the current entry already has (the app's privacy notice says no address or token is kept).
+# The server's own GET / and GET /robots.txt are deliberately not sent to it: the site owns those two.
+# Keep the log block the current entry already has, word for word (the app's privacy notice says no address or token
+# is kept), at the top of this site block, so it logs the site's own pages with the same filtering.
 www.interesting-rocks.org {
 	redir https://interesting-rocks.org{uri} permanent
 }
 
 interesting-rocks.org {
+	# log { ... }   <- the current entry's log block, unchanged
+
 	root * /var/www/interesting-rocks
 	encode zstd gzip
 
@@ -58,19 +63,26 @@ interesting-rocks.org {
 			Referrer-Policy strict-origin-when-cross-origin
 		}
 		header /_nuxt/* Cache-Control "public, max-age=31536000, immutable"
-		header /fonts/* Cache-Control "public, max-age=31536000, immutable"
+		# the font file names carry no fingerprint, so a day, not an immutable year (only /_nuxt/* names are hashed)
+		header /fonts/* Cache-Control "public, max-age=86400"
 		header /images/* Cache-Control "public, max-age=86400"
 		header /map/data/* Cache-Control "public, max-age=3600"
 		file_server
 	}
 
-	# anything that is not a file: the page not found, with its 404 status
+	# a 404 only: the site's own page not found, with its status and the static pages' headers. Any other error (a 502
+	# from the app's server) is left as it is, not turned into a wrong page.
 	handle_errors {
-		rewrite * /{err.status_code}.html
-		file_server
+		@notfound expression {err.status_code} == 404
+		handle @notfound {
+			header {
+				X-Content-Type-Options nosniff
+				Referrer-Policy strict-origin-when-cross-origin
+			}
+			rewrite * /404.html
+			file_server
+		}
 	}
-
-	# log { ... }   <- keep the one the current entry has
 }
 # ------------------------------------------------------------------------------------------------------------------
 CADDY
@@ -96,7 +108,8 @@ echo "The web server needs this entry (it is not changed by this script):"
 echo
 caddy_entry
 echo
-echo "Then, on the host: caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy"
+echo "Then, on the host, validate as the caddy user (it reads the certificates and the log folder as that user):"
+echo "  sudo -u caddy caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy"
 
 if [ "$APPLY" = 1 ]; then
 	echo

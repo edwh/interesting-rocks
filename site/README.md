@@ -107,12 +107,17 @@ scripts/site/deploy-site.sh            # only prints: the files, the commands, a
 scripts/site/deploy-site.sh --apply    # copies the files to kindphone:/var/www/interesting-rocks (rsync over ssh)
 ```
 
-`--apply` copies the files and checks they arrived. It does not change the web server. The web server (Caddy on the host)
-needs the entry that the script prints: the paths that belong to the app's server (`/v1/`, `/signin`, `/account/`,
-`/privacy`, `/review`, `/data/`, `/.well-known/`) go to it on `127.0.0.1:8480`, and everything else is served from
-`/var/www/interesting-rocks`, with `404.html` for what is not found. Put the entry in `/etc/caddy/Caddyfile` in place of
-the current one for the domain (keeping its log block), then `caddy validate` and reload. The entry has not been run
-through Caddy yet (there is none on the build machine), so validate it on the host first.
+`--apply` copies the files and checks they arrived. It does not change the web server. The copy uses
+`rsync --no-owner --no-group`, so the files belong to the receiving user (root on the host) and not to the sender's user
+id. The web server (Caddy on the host) needs the entry that the script prints: the paths that belong to the app's server
+(`/v1/`, `/signin`, `/account/`, `/privacy`, `/review`, `/data/`, `/.well-known/`) go to it on `127.0.0.1:8480`, and
+everything else is served from `/var/www/interesting-rocks`. The server's own `GET /` and `GET /robots.txt` are
+deliberately not sent to it: the site owns those two. Only a 404 is answered with the site's `404.html` (with the
+static pages' headers); any other error, such as a 502 from the app's server, is passed on as it is. `/_nuxt/` files,
+whose names are fingerprinted, are cached for a year; `/fonts/`, whose names are not, for a day. Put the entry in
+`/etc/caddy/Caddyfile` in place of the current one for the domain, keeping the current entry's log block word for word
+at the top of the new site block (it then logs the site's own pages with the same filtering), then validate as the
+caddy user (`sudo -u caddy caddy validate --config /etc/caddy/Caddyfile`) and reload.
 
 ## Setting the Google Play address
 
