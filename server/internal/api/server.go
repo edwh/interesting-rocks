@@ -21,6 +21,7 @@ import (
 	"interestingrocks/internal/config"
 	"interestingrocks/internal/mail"
 	"interestingrocks/internal/ratelimit"
+	"interestingrocks/internal/status"
 	"interestingrocks/internal/store"
 )
 
@@ -95,8 +96,7 @@ func New(o Options) (*Server, error) {
 		MailPerHour: o.Config.RateMailPerHour, MailSignInShare: o.Config.RateMailSignInShare, Unlimited: o.Unlimited,
 	})
 	s.Auth.Hooks = o.Hooks
-	list := append([]string(nil), o.Config.ReviewerEmails...)
-	s.reviewers.Store(&list)
+	s.SetReviewers(o.Config.ReviewerEmails)
 
 	for name, spec := range limiterSpecs {
 		s.limiters[name] = ratelimit.New(spec(o.Config), o.Clock)
@@ -146,6 +146,7 @@ func (s *Server) Allow(name, key string) (ok bool, retryAfterS int) {
 func (s *Server) SetReviewers(emails []string) {
 	list := append([]string(nil), emails...)
 	s.reviewers.Store(&list)
+	status.SetExempt(list) // their accounts count in the status at once (decisions.md I-08 revised)
 }
 
 // IsReviewer reports whether an account may use the review endpoints: its address is on the allow-list and it is

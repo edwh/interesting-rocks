@@ -1,6 +1,6 @@
 {
   "format": "status-rollup-1",
-  "about": "Community status roll-up scenarios, written by hand from docs/app/design/server.md 7.1 and 7.2 (not produced by the code that reads them). Each scenario is one place. 'now' is nowDay at 12:00:00Z. Each account has its age in hours at now and whether it is muted or a sandbox (store-reviewer) account. Reports are listed in the order they were received (the received order breaks ties on equal days). A report has account, day, outcome, band (the presence band; 'unknown' when the report had no presence), and optionally status ('active' when absent), condition, needs, access, gone. minAccountAgeHours is the MinAccountAge the scenario is judged with (0 when absent, as decisions.md I-08). expect is the public record of api.md section 9 as a first recompute at now writes it (so 'day' is nowDay), or null when the place has no status.",
+  "about": "Community status roll-up scenarios, written by hand from docs/app/design/server.md 7.1 and 7.2 (not produced by the code that reads them). Each scenario is one place. 'now' is nowDay at 12:00:00Z. Each account has its age in hours at now and whether it is muted or a sandbox (store-reviewer) account. Reports are listed in the order they were received (the received order breaks ties on equal days). A report has account, day, outcome, band (the presence band; 'unknown' when the report had no presence), and optionally status ('active' when absent), condition, needs, access, gone. minAccountAgeHours is the MinAccountAge the scenario is judged with (0 when absent, so most scenarios leave age aside; the server's own default is 48 hours, decisions.md I-08 revised). An account marked reviewer has its address on the reviewer allow-list: MinAccountAge does not apply to it (I-08 revised). expect is the public record of api.md section 9 as a first recompute at now writes it (so 'day' is nowDay), or null when the place has no status.",
   "scenarios": [
     {
       "name": "one find at the place",
@@ -28,6 +28,31 @@
       "place": "plaques-1201",
       "accounts": [ { "id": "a", "ageHours": 0 } ],
       "reports": [ { "account": "a", "day": "2026-12-08", "outcome": "not_found", "band": "at" } ],
+      "expect": { "id": "plaques-1201", "notFound": { "n": 1, "last": "2026-12-08" }, "day": "2026-12-08" }
+    },
+    {
+      "name": "two accounts made that hour (one mailbox, two addresses) cannot make a place may-be-gone while MinAccountAge is 48 hours",
+      "nowDay": "2026-12-08",
+      "place": "plaques-777",
+      "minAccountAgeHours": 48,
+      "accounts": [ { "id": "x", "ageHours": 1 }, { "id": "y", "ageHours": 1 }, { "id": "z", "ageHours": 5000 } ],
+      "reports": [
+        { "account": "z", "day": "2026-11-01", "outcome": "found", "band": "at" },
+        { "account": "x", "day": "2026-12-08", "outcome": "not_found", "band": "at", "gone": true },
+        { "account": "y", "day": "2026-12-08", "outcome": "not_found", "band": "at", "gone": true }
+      ],
+      "expect": { "id": "plaques-777", "found": { "n": 1, "last": "2026-11-01" }, "day": "2026-12-08" }
+    },
+    {
+      "name": "an account on the reviewer allow-list counts at once, whatever MinAccountAge",
+      "nowDay": "2026-12-08",
+      "place": "plaques-1201",
+      "minAccountAgeHours": 48,
+      "accounts": [ { "id": "o", "ageHours": 0, "reviewer": true }, { "id": "s", "ageHours": 0 } ],
+      "reports": [
+        { "account": "o", "day": "2026-12-08", "outcome": "not_found", "band": "at" },
+        { "account": "s", "day": "2026-12-08", "outcome": "not_found", "band": "at" }
+      ],
       "expect": { "id": "plaques-1201", "notFound": { "n": 1, "last": "2026-12-08" }, "day": "2026-12-08" }
     },
     {

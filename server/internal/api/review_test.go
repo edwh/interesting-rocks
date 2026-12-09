@@ -139,6 +139,7 @@ func TestReviewAPI(t *testing.T) {
 	})
 
 	t.Run("SV-REV-03 TestReview_DecisionPerPart: each part's decisions, the corrections rows of the design's table, item errors [REQ-10]", func(t *testing.T) {
+		anyAge(t)
 		h, rv := reviewHarness(t, testutil.Unlimited())
 		a := rkAccount(h, "alice@example.org")
 		r := rkRep("plaques-1201", "plaques").with(
@@ -242,6 +243,7 @@ func TestReviewAPI(t *testing.T) {
 	})
 
 	t.Run("SV-REV-05 TestReview_MuteHidesAuthor and TestRollup_MuteRemovesAndUnmuteRestores: muting hides the author from queue and status at once; unmuting restores; the author sees no difference [REQ-10] [REQ-08]", func(t *testing.T) {
+		anyAge(t)
 		h, rv := reviewHarness(t)
 		m := rkAccount(h, "mallory@example.org")
 		r := rkRep("plaques-1201", "plaques").with("note", "Spam spam.")

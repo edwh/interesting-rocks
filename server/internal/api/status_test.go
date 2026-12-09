@@ -12,6 +12,7 @@ import (
 
 func TestStatusAPI(t *testing.T) {
 	t.Run("SV-STAT-01 TestStatus_ByIds: records of the places asked for, absent when none, any device, ids checked [REQ-08]", func(t *testing.T) {
+		anyAge(t)
 		h := testutil.New(t)
 		a := rkAccount(h, "alice@example.org")
 		rkPost(t, h, a, rkRep("plaques-1201", "plaques").with("condition", "fair", "needs", []string{"signage", "clean"}), 201)
@@ -42,6 +43,7 @@ func TestStatusAPI(t *testing.T) {
 	})
 
 	t.Run("SV-STAT-02 TestStatus_ChangesPaging and TestStatus_RemovedMarker: oldest change first, pages with more, a place that lost its last report is a removal marker [REQ-08]", func(t *testing.T) {
+		anyAge(t)
 		h := testutil.New(t, testutil.Unlimited())
 		a := rkAccount(h, "alice@example.org")
 		var last rep
@@ -129,6 +131,7 @@ func TestStatusAPI(t *testing.T) {
 	})
 
 	t.Run("SV-STAT-06 TestRollup_NoChangeNoNewSeq: a report that changes nothing public takes no new number [REQ-08]", func(t *testing.T) {
+		anyAge(t)
 		h := testutil.New(t, testutil.Unlimited())
 		a := rkAccount(h, "alice@example.org")
 		rkPost(t, h, a, rkRep("plaques-1201", "plaques"), 201)
@@ -139,6 +142,29 @@ func TestStatusAPI(t *testing.T) {
 		rkPost(t, h, a, rkRep("plaques-1201", "plaques").with("outcome", "not_looked", "note", "hello"), 201)
 		if after := h.SQLInt("SELECT value FROM counters WHERE name = 'status'"); after != before || sum != 1 {
 			t.Fatalf("status counter %d -> %d", before, after)
+		}
+	})
+
+	t.Run("SV-STAT-12 I-08 TestStatus_NewAccountsDoNotCountForMinAge: two accounts made that minute cannot mark a place may-be-gone, and a reviewer's own new account counts at once [REQ-08][REQ-10]", func(t *testing.T) {
+		h, rv := reviewHarness(t)
+		reader := h.NewDevice()
+		for _, alias := range []string{"one.person+alias0@example.org", "one.person+alias1@example.org"} {
+			d := rkAccount(h, alias)
+			rkPost(t, h, d, rkRep("plaques-777", "plaques").with("outcome", "not_found", "gone", true), 201)
+		}
+		if st := rkStatus(t, h, reader, "plaques-777"); st != nil {
+			t.Fatalf("two accounts made that minute changed the public status: %s", rkJSON(st))
+		}
+		rkPost(t, h, rv, rkRep("plaques-1201", "plaques"), 201) // the owner's account is also brand new
+		if st := rkStatus(t, h, reader, "plaques-1201"); st == nil || rkJSON(st["found"]) != `{"last":"2026-12-08","n":1}` {
+			t.Fatalf("the reviewer's own report did not count at once: %s", rkJSON(st))
+		}
+		h.Clock.Advance(49 * time.Hour)
+		if err := h.Server.Hourly(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if st := rkStatus(t, h, reader, "plaques-777"); st == nil || st["mayBeGone"] != true {
+			t.Fatalf("after 48 hours the accounts count: %s", rkJSON(st))
 		}
 	})
 
@@ -197,6 +223,7 @@ func TestStatusAPI(t *testing.T) {
 	})
 
 	t.Run("SV-STAT-09 TestRollup_DeleteAccountRecomputes: deleting the account takes its reports off the places [REQ-08] [REQ-14]", func(t *testing.T) {
+		anyAge(t)
 		h := testutil.New(t)
 		a := rkAccount(h, "alice@example.org")
 		b := rkAccount(h, "bob@example.org")

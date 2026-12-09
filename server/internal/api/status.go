@@ -28,7 +28,8 @@ func init() {
 	})
 	// The sweeps of design 7.3 (removal markers are pruned by the retention step, package prune). The maturity sweep
 	// runs at the top of every hour; the daily prune runs it too, which catches up after the server was stopped
-	// (it is idempotent). With MinAccountAge 0 (decisions.md I-08) it has nothing to do.
+	// (it is idempotent). With MinAccountAge 48 hours (decisions.md I-08 revised) it is what makes a new account's
+	// reports count once the account is two days old.
 	RegisterHourly("maturity", func(ctx context.Context, s *Server) error {
 		matured, err := status.MaturitySweep(ctx, s.DB, s.Clock.Now())
 		s.log.Info("hourly", "job", "maturity", "matured", matured)

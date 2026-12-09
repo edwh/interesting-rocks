@@ -172,6 +172,7 @@ func TestReports(t *testing.T) {
 	})
 
 	t.Run("SV-REP-18 TestReports_NoDuplicateCountAfterRetry: a retried report counts once in the status [REQ-08]", func(t *testing.T) {
+		anyAge(t)
 		h := testutil.New(t)
 		d := rkAccount(h, "alice@example.org")
 		r := rkRep("plaques-1201", "plaques")
@@ -188,6 +189,7 @@ func TestReports(t *testing.T) {
 	})
 
 	t.Run("SV-REP-19 TestReports_WithdrawRemovesFromStatus: withdrawing stops it counting at once and leaves a removal marker [REQ-08] [REQ-14]", func(t *testing.T) {
+		anyAge(t)
 		h := testutil.New(t)
 		d := rkAccount(h, "alice@example.org")
 		r := rkRep("plaques-1201", "plaques")

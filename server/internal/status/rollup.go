@@ -23,6 +23,9 @@ type Log struct {
 	AccountCreated time.Time
 	Muted          bool
 	Sandbox        bool
+	// Exempt is an account whose address is on the reviewer allow-list: MinAccountAge does not apply to it, so the
+	// owner's own first report rolls up at once (decisions.md I-08 revised).
+	Exempt bool
 }
 
 // Count is a number of people and the latest day.
@@ -89,7 +92,7 @@ func Compute(logs []Log, now time.Time, minAccountAge time.Duration) (Body, bool
 	// 1. Keep the logs that count.
 	var kept []Log
 	for _, l := range logs {
-		if l.Status != "active" || l.Muted || l.Sandbox || now.Sub(l.AccountCreated) < minAccountAge {
+		if l.Status != "active" || l.Muted || l.Sandbox || (!l.Exempt && now.Sub(l.AccountCreated) < minAccountAge) {
 			continue
 		}
 		if !inList(l.Band, CountingBands) || (l.Outcome != "found" && l.Outcome != "not_found") || l.Day < logFrom {

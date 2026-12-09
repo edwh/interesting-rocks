@@ -23,6 +23,7 @@ type scenario struct {
 		AgeHours int    `json:"ageHours"`
 		Muted    bool   `json:"muted"`
 		Sandbox  bool   `json:"sandbox"`
+		Reviewer bool   `json:"reviewer"`
 	} `json:"accounts"`
 	Reports []struct {
 		Account   string   `json:"account"`
@@ -71,7 +72,7 @@ func logsOf(t *testing.T, sc scenario) ([]Log, time.Time) {
 		logs = append(logs, Log{
 			Seq: int64(i + 1), UserID: ids[r.Account], Created: now.Unix() - int64(len(sc.Reports)-i), Status: st, Band: r.Band,
 			Outcome: r.Outcome, Day: r.Day, Condition: r.Condition, Needs: r.Needs, Access: r.Access, Gone: r.Gone,
-			AccountCreated: now.Add(-time.Duration(a.AgeHours) * time.Hour), Muted: a.Muted, Sandbox: a.Sandbox,
+			AccountCreated: now.Add(-time.Duration(a.AgeHours) * time.Hour), Muted: a.Muted, Sandbox: a.Sandbox, Exempt: a.Reviewer,
 		})
 	}
 	return logs, now

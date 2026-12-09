@@ -5,9 +5,14 @@ import (
 	"fmt"
 	"testing"
 
+	"interestingrocks/internal/status"
 	"interestingrocks/internal/testutil"
 	"interestingrocks/internal/testutil/fixtures"
 )
+
+// anyAge lets a test's brand-new accounts count in the status at once: the test is about the roll-up, not the
+// 48-hour MinAccountAge (decisions.md I-08 revised), which SV-STAT-07, SV-STAT-12 and SV-ROLL-01 cover.
+func anyAge(t *testing.T) { t.Cleanup(status.SetMinAccountAgeForTest(0)) }
 
 // rep is a report under construction for the report, status, review and export tests.
 type rep map[string]any

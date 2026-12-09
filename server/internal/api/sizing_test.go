@@ -36,6 +36,7 @@ const (
 // sizingLoad fills a harness with the full-size data set and returns it with a reviewer's device.
 func sizingLoad(t *testing.T) (*testutil.Harness, testutil.Device) {
 	t.Helper()
+	anyAge(t) // the template reports below must roll up at once
 	start := time.Now()
 	h, rv := reviewHarness(t, testutil.Unlimited(), testutil.WithEnv(map[string]string{"MAX_INFLIGHT": "64"}))
 	a := rkAccount(h, "alice@example.org")

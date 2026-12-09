@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"interestingrocks/internal/store"
@@ -24,12 +25,30 @@ func SetMinAccountAgeForTest(d time.Duration) (restore func()) {
 	return func() { minAccountAge = old }
 }
 
+// exempt holds the reviewer allow-list (lower-case addresses): their accounts count at once, whatever
+// MinAccountAge (decisions.md I-08 revised). The server sets it at start (one server per process).
+var exempt atomic.Pointer[map[string]bool]
+
+// SetExempt replaces the addresses whose accounts MinAccountAge does not apply to: the reviewer allow-list.
+func SetExempt(emails []string) {
+	m := make(map[string]bool, len(emails))
+	for _, e := range emails {
+		m[e] = true
+	}
+	exempt.Store(&m)
+}
+
+func isExempt(email string) bool {
+	m := exempt.Load()
+	return m != nil && (*m)[email]
+}
+
 // ErrCursorAhead is a since cursor above the highest number the server has given (it was restored from an older
 // backup): the client does a full resync (409 cursor_mismatch).
 var ErrCursorAhead = errors.New("status: cursor ahead of the server")
 
 const logsQuery = `SELECT r.seq, r.user_id, r.created_at, r.status, r.band, r.outcome, r.day, COALESCE(r.condition, ''), r.needs,
-	COALESCE(r.access, ''), r.gone, u.created_at, u.muted_at IS NOT NULL, u.sandbox
+	COALESCE(r.access, ''), r.gone, u.created_at, u.muted_at IS NOT NULL, u.sandbox, u.email
 	FROM reports r JOIN users u ON u.id = r.user_id WHERE r.place_id = ?`
 
 func init() {
@@ -51,10 +70,12 @@ func loadLogs(ctx context.Context, tx *sql.Tx, place string) ([]Log, error) {
 		var needs string
 		var gone, muted, sandbox int
 		var accCreated int64
+		var email string
 		if err := rows.Scan(&l.Seq, &l.UserID, &l.Created, &l.Status, &l.Band, &l.Outcome, &l.Day, &l.Condition, &needs, &l.Access, &gone,
-			&accCreated, &muted, &sandbox); err != nil {
+			&accCreated, &muted, &sandbox, &email); err != nil {
 			return nil, err
 		}
+		l.Exempt = isExempt(email)
 		if needs != "" {
 			l.Needs = strings.Split(needs, ",")
 		}

@@ -8,9 +8,11 @@ import "time"
 // The roll-up constants (design server.md 7.1). No other file of this package holds one of these values;
 // TestRollup_ConstantsInOneFile checks it.
 const (
-	// MinAccountAge is how old an account must be before its reports count. decisions.md I-08 sets it to 0 so the
-	// owner sees a first report roll up at once; 48 hours is the suggested value once strangers use the service.
-	MinAccountAge = 0 * time.Hour
+	// MinAccountAge is how old an account must be before its reports count (decisions.md I-08, revised after
+	// review 2, SA-02), so a stranger cannot change a place's public status with accounts made that minute. An
+	// account whose address is on the reviewer allow-list is exempt (Log.Exempt), so the owner's own first report
+	// rolls up at once.
+	MinAccountAge = 48 * time.Hour
 	// LogWindowMonths: found and not-found logs older than this do not count.
 	LogWindowMonths = 24
 	// AttributeWindowDays: condition, needs and access come from reports no older than this.
