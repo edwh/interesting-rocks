@@ -2,6 +2,8 @@
 // message and the window of rows that is actually in the DOM. No Vue here: the sheet gives it data and draws what
 // it returns. The rules themselves (modes, order, sections, tags) are @rocks/core/filters; this joins them to
 // the words and the formatting.
+// text-keys: list.count_view list.count_match_one list.count_match_other list.count_near list.count_wanted list.count_wanted_near list.alert_head list.count_match_near_one list.count_match_near_other
+// text-keys: list.empty_wanted_near list.empty_wanted list.empty_near list.empty_search list.empty_view
 import { buildSections, listCountKey, listEmptyKey, listLayout, rowSubtitle, rowTag } from '@rocks/core/filters'
 import type { ListLayout, ListMode, ListModeInput, RowTag } from '@rocks/core/filters'
 import { fmtDate, fmtDistance, fmtNearStep, fmtNumber } from '@rocks/core/format'

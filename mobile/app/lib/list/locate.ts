@@ -1,5 +1,6 @@
 // The Locate button's six states and what a tap does in each (ux.md S-04). Pure: the page gives it the location
 // store's state and does what it answers.
+// text-keys: locate.show locate.follow locate.stop locate.finding
 import type { PositionPermission } from '@rocks/core/ports'
 import { fmtNumber } from '@rocks/core/format'
 import { t } from '@rocks/core/text'

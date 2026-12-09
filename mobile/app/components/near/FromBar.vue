@@ -57,6 +57,14 @@ const active = ref(-1)
 const rows = computed<SuggestRow[]>(() => suggestRows({ text: text.value, local: props.local, hits: props.hits, online: props.online }))
 const showPanel = computed(() => open.value && (rows.value.length > 0 || props.status !== 'idle'))
 const optionId = (i: number): string => `${listId}-${i}`
+/** The words over the first place row and the first found town or postcode, so the two kinds are told apart. */
+function headingFor(i: number): string {
+  const row = rows.value[i]
+  const before = rows.value[i - 1]
+  if (row?.kind === 'place' && before?.kind !== 'place') return t('near.places_head')
+  if (row?.kind === 'hit' && before?.kind !== 'hit') return t('near.results_head')
+  return ''
+}
 const statusText = computed(() => {
   switch (props.status) {
     case 'looking': return t('near.looking')
@@ -163,8 +171,10 @@ function clearField(): void {
     <p class="status" role="status" aria-live="polite" data-testid="from-status">{{ statusText }}</p>
     <ul v-show="showPanel" :id="listId" class="panel" role="listbox" :aria-label="t('near.suggestions')" data-testid="from-suggestions">
       <li v-if="text.trim() === ''" class="hint" role="presentation">{{ t('near.hint') }}</li>
+      <template v-for="(row, i) in rows" :key="`${row.kind}-${i}`">
+      <li v-if="headingFor(i)" role="presentation" class="group-title" :data-testid="`from-head-${row.kind}`">{{ headingFor(i) }}</li>
       <li
-        v-for="(row, i) in rows" :id="optionId(i)" :key="`${row.kind}-${i}`" role="option" class="option"
+        :id="optionId(i)" role="option" class="option"
         :class="{ active: i === active, disabled: !rowEnabled(row) }" :aria-selected="i === active" :aria-disabled="!rowEnabled(row)"
         :data-testid="`from-option-${row.kind}`" @mousedown.prevent @click="choose(row)"
       >
@@ -188,6 +198,7 @@ function clearField(): void {
           <span class="opt-text"><span class="opt-name">{{ row.hit.label }}</span><span v-if="row.hit.detail" class="opt-sub">{{ row.hit.detail }}</span></span>
         </template>
       </li>
+      </template>
     </ul>
     <DistanceCard
       v-if="near" :name="near.name" :waiting="near.waiting" :step-index="stepIndex" :units="units"
@@ -216,6 +227,7 @@ function clearField(): void {
 .option { display: flex; align-items: center; gap: var(--s-5); min-height: var(--row); padding: var(--s-2) var(--s-5); border-top: 1px solid var(--rule); }
 .option.active { background: var(--bg); outline: var(--focus-ring) solid var(--sand); outline-offset: calc(-1 * var(--focus-ring)); }
 .option.disabled { color: var(--muted); }
+.group-title { padding: var(--s-2) var(--s-5); border-top: 1px solid var(--rule); color: var(--muted); font-size: var(--fs-label); letter-spacing: var(--ls-label); text-transform: uppercase; }
 .opt-icon { flex: none; }
 .opt-text { display: flex; flex-direction: column; min-width: 0; }
 .opt-name { font-weight: 500; }

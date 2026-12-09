@@ -111,7 +111,16 @@ describe('FromBar', () => {
     expect(found.emitted('pick-start')).toEqual([[{ kind: 'hit', label: 'PR3 2NX', lat: 53.9, lon: -2.7 }]])
   })
 
-  it('CT-FROM-08 Escape and Back close the panel and the text stays [REQ-03]', async () => {
+  it('CT-FROM-11 the places of the map and the found towns each have their own heading above them [REQ-04]', async () => {
+    const w = bar({ local: [angel], hits: [{ kind: 'place', label: 'Angel', lat: 54, lon: -2 }] })
+    await field(w).setValue('angel')
+    expect(w.get('[data-testid=from-head-place]').text()).toBe(t('near.places_head'))
+    expect(w.get('[data-testid=from-head-hit]').text()).toBe(t('near.results_head'))
+    expect(w.findAll('[role=presentation].group-title')).toHaveLength(2)
+    expect(w.findAll('[role=option]')).toHaveLength(3)
+  })
+
+  it('CT-FROM-08Escape and Back close the panel and the text stays [REQ-03]', async () => {
     const w = bar()
     const ui = useUiStore()
     await field(w).setValue('lanc')

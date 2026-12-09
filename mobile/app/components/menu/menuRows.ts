@@ -1,6 +1,7 @@
 // The rows of the Menu (ux.md S-02) as plain data: which rows there are, their words and whether one needs
 // attention. A row whose screen does not exist in this build is left out, so the Menu never offers a door that
 // opens nothing (alerts, reports and sign-in arrive with later milestones and their rows appear with them).
+// text-keys: menu.alerts_open menu.alerts_exploring menu.alerts_problem
 import { ROUTE } from '@rocks/core/nav'
 import { fmtNumber } from '@rocks/core/format'
 import { t } from '@rocks/core/text'
