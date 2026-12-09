@@ -72,6 +72,18 @@ describe('SqlDb over sqlite-wasm', () => {
     expect(await db.all('SELECT a FROM t LIMIT 10')).toEqual([{ a: 1 }])
   })
 
+  it('AU-SQL-04b a COMMIT that fails is rolled back, so the next transaction works and nothing stays half done (data-integrity F4) [REQ-05][REQ-09]', async () => {
+    const db = await open({ strict: true })
+    await db.exec('CREATE TABLE p(id INTEGER PRIMARY KEY)')
+    await db.exec('CREATE TABLE c(a INTEGER, p INTEGER REFERENCES p(id) DEFERRABLE INITIALLY DEFERRED)')
+    await db.exec('PRAGMA foreign_keys = ON')
+    // A deferred foreign key is checked at COMMIT: the commit fails, as it would for a full disk.
+    await expect(db.transaction(async (tx) => void (await tx.run('INSERT INTO c(a, p) VALUES (?, ?)', [1, 99])))).rejects.toThrow(/FOREIGN KEY/)
+    await db.transaction(async (tx) => void (await tx.run('INSERT INTO c(a, p) VALUES (?, ?)', [2, null])))
+    await db.run('INSERT INTO c(a, p) VALUES (?, ?)', [3, null])
+    expect(await db.all('SELECT a FROM c ORDER BY a LIMIT 9')).toEqual([{ a: 2 }, { a: 3 }])
+  })
+
   it('AU-SQL-05 calls on the outer object while a transaction is open wait for it, in order; the tx object is dead after it ends [REQ-05]', async () => {
     const db = await open()
     await db.exec('CREATE TABLE t(a INTEGER)')

@@ -165,7 +165,18 @@ export function openWasmDb(sqlite3: Sqlite3Like, o: WasmDbOptions = {}): WasmDb 
           throw e
         }
         live = false
-        await direct.exec('COMMIT')
+        try {
+          await direct.exec('COMMIT')
+        } catch (e) {
+          // A COMMIT that cannot be done (disk full, I/O error, busy) leaves SQLite inside the transaction: roll it back,
+          // or every later transaction is refused and every later write is lost into this one.
+          try {
+            await direct.exec('ROLLBACK')
+          } catch {
+            // the error of the commit is the one to report
+          }
+          throw e
+        }
         o.onCommit?.()
         return result
       })

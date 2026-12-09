@@ -143,6 +143,17 @@ describe('the native adapter against a fake plugin that enforces data.md section
     expect(await db.all('SELECT a FROM t ORDER BY a LIMIT 9')).toEqual([{ a: 1 }, { a: 2 }])
   })
 
+  it('AU-NAT-09b a COMMIT that fails is rolled back, so the next transaction and the plain writes still work (data-integrity F4) [REQ-05][REQ-09]', async () => {
+    const db = await openNativeDb(plugin, 'me', false)
+    await db.exec('CREATE TABLE t(a INTEGER)')
+    plugin.failNextCommit = new Error('disk full')
+    await expect(db.transaction(async (tx) => void (await tx.run('INSERT INTO t(a) VALUES (?)', [1])))).rejects.toThrow('disk full')
+    // The failed transaction left nothing behind and the connection is not inside it any more.
+    await db.transaction(async (tx) => void (await tx.run('INSERT INTO t(a) VALUES (?)', [2])))
+    await db.run('INSERT INTO t(a) VALUES (?)', [3])
+    expect(await db.all('SELECT a FROM t ORDER BY a LIMIT 9')).toEqual([{ a: 2 }, { a: 3 }])
+  })
+
   it('AU-NAT-10 the read-only places database takes no transaction and no write [REQ-05]', async () => {
     plugin.install('places_x', buildFixture('v1').db)
     const db = await openNativeDb(plugin, 'places_x', true)

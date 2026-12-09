@@ -81,6 +81,12 @@ class FakeConnection implements NativeConnection {
   async commitTransaction(): Promise<unknown> {
     this.owner.log.push({ op: 'commit', name: this.name })
     if (!this.inTx) throw new Error('fake plugin: no transaction to commit')
+    const failure = this.owner.failNextCommit
+    if (failure !== null) {
+      // As SQLite does when a COMMIT cannot be done (disk full, I/O error, busy): the transaction stays open.
+      this.owner.failNextCommit = null
+      throw failure
+    }
     this.inTx = false
     await this.db!.exec('COMMIT')
     return {}
@@ -98,6 +104,8 @@ export class FakeSqlitePlugin implements NativeFacade {
   readonly log: PluginCall[] = []
   /** Called with no arguments: what checkConnectionsConsistency does when set (to throw, for the "ignore its error" rule). */
   consistencyError: Error | null = null
+  /** Makes the next commitTransaction throw and leave the transaction open (the failure switch for a COMMIT that cannot be done). */
+  failNextCommit: Error | null = null
   private readonly sqlite3: Sqlite3Like
   private readonly files = new Map<string, Uint8Array>()
   private readonly dbs = new Map<string, WasmDb>()

@@ -146,7 +146,18 @@ async function openOne(plugin: NativeFacade, name: string, readOnly: boolean): P
           throw e
         }
         live = false
-        await conn.commitTransaction()
+        try {
+          await conn.commitTransaction()
+        } catch (e) {
+          // A COMMIT that cannot be done leaves the connection inside the transaction: roll it back, or every later
+          // transaction is refused and every later write is lost into this one.
+          try {
+            await conn.rollbackTransaction()
+          } catch {
+            // the error of the commit is the one to report
+          }
+          throw e
+        }
         return result
       })
     },
