@@ -11,6 +11,7 @@ them; nfc_test.go checks the Go code gives the same.
 """
 import json
 import os
+import subprocess
 import sys
 import unicodedata
 
@@ -72,4 +73,5 @@ os.makedirs('testdata', exist_ok=True)
 with open('testdata/nfc-vectors.json', 'w', encoding='utf-8') as f:
     json.dump({'unicode': unicodedata.unidata_version, 'vectors': vectors}, f, ensure_ascii=True, indent=0)
     f.write('\n')
+subprocess.run(['gofmt', '-w', 'nfc_tables.go'], check=True)
 print('decompositions %d, combining %d, compositions %d, vectors %d' % (len(decomp), len(ccc), len(compose), len(vectors)), file=sys.stderr)
