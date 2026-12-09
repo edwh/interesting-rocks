@@ -387,12 +387,20 @@ The **Locate** button (bottom right, 56 px, the only location control on the map
 
 | State | Icon | Accessible name | A tap does |
 |---|---|---|---|
-| `unasked` | outline target | `locate.show` | Opens the explainer dialog below |
-| `waiting` (allowed, no fix yet) | target with spinning ring | `locate.finding` | Nothing; after 10 s shows `loc.still_looking` |
+| `unasked` | outline target | `locate.show` | Opens the explainer dialog below (with the permission already given, starts the watch instead); the first fix then centres on the person, zoom at least 15, and starts following, with no second tap (I-26) |
+| `waiting` (allowed, no fix yet) | target with spinning ring | `locate.finding` | Nothing more to see now: the first fix centres on the person, zoom at least 15, and starts following (I-26); after 10 s shows `loc.still_looking` |
 | `idle` (have a fix, not following) | outline target, dot | `locate.follow` | Centres on the person, zoom at least 15, starts following |
 | `following` | filled target in `--sand` | `locate.stop` | Stops following; the dot stays |
 | `denied` | target with a slash | `locate.show` | Opens the "Location is off" dialog |
 | `off` (phone's location switched off) | target with a slash | `locate.show` | Shows `loc.off_body` in a snackbar |
+
+Zoom to me (decision I-26). A tap on Locate that has to wait for a position (through the explainer and the
+permission, or for the first fix) is finished by the first fix: the map centres on the person at zoom 15 or closer
+and follows. "Not now" or a refusal leaves the map where it is. When the app starts with location already allowed,
+it starts the watch (it still never prompts) and the first fix centres the map on the person at zoom 15 once,
+without following, unless the app was opened by a link or a notification tap, a place card or another layer is
+open, or the person has already moved the map (a drag, a pinch or the zoom buttons) since the start. Every move the
+app makes to the person's own position is held to the coarse tiles of decision I-18 until the person moves the map.
 
 Dragging or zooming the map by hand while following stops following (`following` to `idle`). While following,
 the map re-centres on each fix, animated unless reduced motion is on. A "GPS ±{n} m" chip sits above the button
@@ -447,6 +455,8 @@ moving faster than 1 m/s; otherwise no cone is drawn and Which way? shows a nort
 Tests:
 - [app unit] locate state machine moves between the six states on grant, deny, fix, drag and stop
 - [app unit] a second refusal chooses the "Location is off" dialog, not the explainer
+- [app unit] zoom to me (I-26): asked and waiting, already allowed at the start, opened by a link, the map moved first, a card open (AU-LOCFLOW-06 to 10, AU-LOC-44, CT-MAP-27d)
+- [browser e2e] one tap on Locate and the permission: centred at zoom 15 or more and following; a start with location allowed opens on the position without following (BE-LOCATE-01, 02)
 - [component] LocateButton shows the right accessible name and chip for each state
 - [browser e2e] With an injected position and the network off, Locate shows the dot, centres, follows, and stops on drag
 - [browser e2e] Permission denied shows the dialog and no console error (`BUG-008`)

@@ -23,14 +23,46 @@ export interface LocateDialogs {
   offNote(): void
 }
 
+/** Locate centres at this zoom or closer (S-04). */
+const LOCATE_ZOOM = 15
+
 export class LocateFlow {
+  /**
+   * What the next fix does (decision I-26): after a tap that had to wait for a position, it centres and follows; after a
+   * start with location already allowed, it centres once without following, unless `startBlocked` says the person is
+   * looking at something else. Either way only the first fix does it.
+   */
+  private pending: 'tap' | 'start' | null = null
+
   constructor(
     private readonly location: LocationLike,
     private readonly dialogs: LocateDialogs,
     /** Centre the map on a fix at this zoom or closer. */
     private readonly centreOn: (fix: { lat: number; lon: number }, minZoom: number) => void,
     private readonly fixOf: () => { lat: number; lon: number } | null,
+    /** At the first fix after the start: the app was opened by a link or a notification, a card or layer is open, or the person has moved the map. */
+    private readonly startBlocked: () => boolean = () => true,
   ) {}
+
+  /** The app started with location allowed and the watch running: the first fix may bring the map to the person. */
+  armStart(): void {
+    if (this.pending === null && this.fixOf() === null) this.pending = 'start'
+  }
+
+  /** A fix arrived (the page calls this on every fix; only the first after arming does anything). */
+  onFix(): void {
+    const p = this.pending
+    const fix = this.fixOf()
+    if (p === null || fix === null) return
+    this.pending = null
+    if (p === 'tap') this.follow(fix)
+    else if (!this.startBlocked()) this.centreOn(fix, LOCATE_ZOOM)
+  }
+
+  private follow(fix: { lat: number; lon: number }): void {
+    this.centreOn(fix, LOCATE_ZOOM)
+    this.location.setFollow(true)
+  }
 
   /** Makes sure the position is being read, asking first if it must. True when it is (a fix may not have come yet). */
   async ensure(): Promise<boolean> {
@@ -56,13 +88,17 @@ export class LocateFlow {
     const state = locateState(this.location.state())
     switch (locateTap(state)) {
       case 'explain':
-        await this.ensure()
+        // The position has to be waited for: the first fix finishes the tap (I-26). Not now or a refusal undoes that.
+        this.pending = 'tap'
+        if (!(await this.ensure()) && this.pending === 'tap') this.pending = null
         break
       case 'none':
+        // Still waiting for the first fix: it will finish this tap.
+        this.pending = 'tap'
         break
       case 'follow': {
         const fix = this.fixOf()
-        if (fix !== null) this.centreOn(fix, 15)
+        if (fix !== null) this.centreOn(fix, LOCATE_ZOOM)
         this.location.setFollow(true)
         break
       }

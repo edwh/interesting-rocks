@@ -40,6 +40,22 @@ describe('location store', () => {
     expect(s.watching).toBe(false)
   })
 
+  it('AU-LOC-44 at the start, a permission already given starts the watch without a prompt, and none given starts nothing (I-26) [REQ-06][REQ-14]', async () => {
+    const asked = useLocationStore()
+    await asked.startIfAllowed()
+    expect(asked.watching).toBe(false)
+    expect(asked.watchedFromStart).toBe(false)
+    expect(t.fakes.position.requested).toBe(0)
+
+    t = makeTestApp()
+    t.fakes.position.setPermission('granted')
+    const given = useLocationStore()
+    await given.startIfAllowed()
+    expect(given.watching).toBe(true)
+    expect(given.watchedFromStart).toBe(true)
+    expect(t.fakes.position.requested).toBe(0)
+  })
+
   it('AU-LOC-43 a name for the nearest place reaches the fix beacon as an id and a rounded distance [REQ-06]', async () => {
     const s = useLocationStore()
     s.setNearest(() => ({ id: 'wells-01', dm: 1234 }))

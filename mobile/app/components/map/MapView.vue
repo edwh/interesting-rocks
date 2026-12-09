@@ -117,6 +117,7 @@ onMounted(async () => {
       shown: (s) => map.reportShown(s),
       busy: (b) => map.reportBusy(b),
       follow: () => location.setFollow(false),
+      handMove: () => map.reportHandMove(),
       base: (s) => {
         map.reportBase(s)
         if (s.overviewOff && !overviewChip.value) {

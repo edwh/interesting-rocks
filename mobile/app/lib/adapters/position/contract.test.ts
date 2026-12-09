@@ -156,6 +156,30 @@ describe('PositionPort phone and browser behaviour', () => {
     expect(await createBrowserPosition({} as Navigator).permission()).toBe('prompt')
   })
 
+  it('AU-ADAPT-49 the browser shares one watch between watchers and gives a new one the latest fix at once (a browser gives a second watch nothing until the position changes) [REQ-06]', async () => {
+    const d = fakeNavigator()
+    const p = createBrowserPosition(d.nav)
+    const a: Fix[] = []
+    const b: Fix[] = []
+    const stopA = p.watch({ highAccuracy: true }, (x) => a.push(x), () => undefined)
+    for (const [ok] of d.watchers.values()) ok(position(51.5, -0.12))
+    expect(a).toHaveLength(1)
+    const stopB = p.watch({ highAccuracy: true }, (x) => b.push(x), () => undefined)
+    expect(d.watchers.size).toBe(1)
+    await Promise.resolve()
+    expect(b.map((x) => x.lat)).toEqual([51.5])
+    for (const [ok] of d.watchers.values()) ok(position(51.6, -0.12))
+    expect(a.map((x) => x.lat)).toEqual([51.5, 51.6])
+    expect(b.map((x) => x.lat)).toEqual([51.5, 51.6])
+    stopA()
+    expect(d.watchers.size).toBe(1)
+    for (const [ok] of d.watchers.values()) ok(position(51.7, -0.12))
+    expect(a).toHaveLength(2)
+    expect(b).toHaveLength(3)
+    stopB()
+    expect(d.watchers.size).toBe(0)
+  })
+
   it('AU-ADAPT-48 the fake delivers only when granted, can fail on demand and counts its watchers [REQ-06]', async () => {
     const f = new FakePosition('denied')
     const got: Fix[] = []

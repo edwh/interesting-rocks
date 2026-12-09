@@ -54,6 +54,10 @@ export const useMapStore = defineStore('map', () => {
   /** True once the map has drawn its first answer. */
   const ready = ref(false)
   const overviewOff = ref(false)
+  /** The person has moved the map by hand since the start (decision I-26: the start no longer brings it to them). */
+  const movedByHand = ref(false)
+  /** A link or a notification tap has brought a place into view since the start (I-26 reads it too). */
+  const placeOpened = ref(false)
   const attribution = shallowRef<AttributionItem[]>([])
   const box = computed(() => view.value?.box ?? null)
   const centre = computed<LatLon | null>(() => view.value?.centre ?? null)
@@ -111,12 +115,13 @@ export const useMapStore = defineStore('map', () => {
   /** A link opened a place: bring it into view. */
   const flyToPlace = (_id: string, at: { lat: number; lon: number }, minZoom: number, animate: boolean): void => {
     void animate
+    placeOpened.value = true
     if (bound === null) pendingFly = { point: [at.lat, at.lon], minZoom }
     else flyTo([at.lat, at.lon], minZoom)
   }
 
   return {
-    view, shown, busy, ready, overviewOff, attribution, box, centre, zoom,
+    view, shown, busy, ready, overviewOff, movedByHand, placeOpened, attribution, box, centre, zoom,
     layers, pinFilter, visitedRows, wantedRows, selected, near, namesFor,
     commands, bind, bindPins, flyTo, fit, reveal, zoomIn, zoomOut, mountShell, startOverview, loadPins, flyToPlace,
     reportMove: (m: MapMove): void => {
@@ -125,6 +130,9 @@ export const useMapStore = defineStore('map', () => {
     reportShown: (s: MapShown): void => {
       shown.value = s
       ready.value = true
+    },
+    reportHandMove: (): void => {
+      movedByHand.value = true
     },
     reportBusy: (b: boolean): void => {
       busy.value = b

@@ -187,7 +187,14 @@ export function useMapScreen() {
     },
     (fix, minZoom) => commands.flyTo([fix.lat, fix.lon], minZoom),
     () => (location.fix === null ? null : { lat: location.fix.lat, lon: location.fix.lon }),
+    // The start leaves the map alone when the person is already looking at something (I-26).
+    () => mapStore.movedByHand || mapStore.placeOpened || ui.depth > 0,
   )
+  // A start with location already allowed: the first fix brings the map to the person once (I-26).
+  watch(() => location.watchedFromStart, (on) => on && locateFlow.armStart(), { immediate: true })
+  // After the map has been told of the fix (MapView's watcher runs first), so the move to it is held to the coarse
+  // tiles (I-18).
+  watch(() => location.fix, () => locateFlow.onFix(), { flush: 'post' })
   const locateInput = computed(() => ({ permission: location.permission, status: location.status, fix: location.fix, follow: location.follow }))
   const locate = computed(() => locateState(locateInput.value))
   const chip = computed(() => locateChip(locateInput.value))

@@ -53,6 +53,8 @@ export interface MapEvents {
   busy(on: boolean): void
   /** Follow mode changed by the person (a drag or a zoom by hand). */
   follow(mode: FollowMode): void
+  /** The person moved the map (a drag or a zoom by hand), following or not (decision I-26 reads it). */
+  handMove?(): void
   /** The base layers changed: what is drawn, and the credit to show. */
   base(s: { overviewOff: boolean; attribution: AttributionItem[] }): void
 }
@@ -578,6 +580,7 @@ export class MapController {
   }
 
   private followEvent(e: FollowEvent): void {
+    this.d.events.handMove?.()
     // A drag or a zoom by hand: the map is now where the person put it, so the tiles are no longer held back.
     if (this.atFix) {
       this.atFix = false

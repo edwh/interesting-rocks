@@ -91,6 +91,7 @@ function setup(over: { saved?: SavedView | null } = {}) {
     shown: [] as Array<{ items: number; places: number; mode: string; indexed: boolean }>,
     busy: [] as boolean[],
     follow: [] as string[],
+    hand: 0,
     base: [] as unknown[],
   }
   const events: MapEvents = {
@@ -101,6 +102,7 @@ function setup(over: { saved?: SavedView | null } = {}) {
     shown: (s) => log.shown.push(s),
     busy: (b) => log.busy.push(b),
     follow: (m) => log.follow.push(m),
+    handMove: () => void log.hand++,
     base: (s) => log.base.push(s),
   }
   const osm = new Stub('osm')
@@ -530,6 +532,19 @@ describe('MapController: my position', () => {
     u.c.setFix(fix(51.5, -2.5), null)
     u.c.flyTo([51.6, -2.5], 15)
     expect(u.osm.following).toEqual([])
+  })
+
+  it('CT-MAP-27d says when the person moves the map (a drag, a zoom by hand), following or not, and not for its own moves (I-26) [REQ-06]', () => {
+    const s = setup({ saved: { lat: 52, lon: -1, zoom: 10 } })
+    s.c.setFix(fix(51.5, -2.5), null)
+    s.c.flyTo([51.5, -2.5], 15) // the app's own move to the person
+    expect(s.log.hand).toBe(0)
+    // ...and it is held to the coarse tiles (I-18), as every move the app makes to the person is.
+    expect(s.osm.following).toEqual([{ on: true, zoom: 10 }])
+    s.map.fire('dragstart')
+    expect(s.log.hand).toBe(1)
+    s.map.setZoom(12, { animate: false })
+    expect(s.log.hand).toBe(2)
   })
 
   it('CT-MAP-28 keeps the dot updates to one a second and applies the latest [REQ-06]', () => {

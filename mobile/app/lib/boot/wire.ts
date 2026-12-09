@@ -96,7 +96,8 @@ export async function wireBoot(o: WireOptions): Promise<Wired> {
     },
     openLink: async () => undefined, // replaced by the plugin once the link opener exists
     stageB: [
-      { name: 'position permission', run: async () => void (await useLocationStore(pinia).refreshPermission()) },
+      // Never prompts; a permission already given starts the watch, so the first fix can bring the map to the person (I-26).
+      { name: 'position permission', run: () => useLocationStore(pinia).startIfAllowed() },
       { name: 'connectivity', run: () => useConnectivityStore(pinia).start() },
       // Alerts (architecture.md 6.1 step 8): the saved choices, the hand-over to the plugin, the notification outbox
       // drained once into visited marks, the pending taps opened. Never prompts, never throws.
