@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "name": "coarse-fix-walk",
+  "about": "A walker who gets only 80 m fixes (a balanced request in open country) is moved to the high-accuracy level as they near a place: a fix too coarse to decide on still moves the request plan, from the nearest place less the fix's accuracy, but never counts towards an alert, never sets the speed and never counts as standing still. A fix of unknown accuracy moves nothing. The alert comes from the precise fixes that follow (review 2, AN-02).",
+  "policyVersion": 1,
+  "startWall": "2026-06-14T10:00:00Z",
+  "utcOffsetMin": 0,
+  "settings": { "units": "mi" },
+  "layers": [
+    { "idx": 0, "key": "wells", "name": "Holy wells", "curated": false }
+  ],
+  "places": [
+    { "n": 1, "id": "wells-coarse", "name": "Coarse Well", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.20000, "lon": -1.80000 }
+  ],
+  "marks": { "visited": [], "wanted": [], "hidden": [] },
+  "state": { "fired": [], "alertLog": [] },
+  "steps": [
+    { "t": 0, "note": "2000 m away at 80 m: 1920 m at best, level 2 is wanted, and a slower level waits; level 1 stays",
+      "fix": { "lat": 51.18201, "lon": -1.80000, "acc": 80, "speed": 1.4 },
+      "expect": { "alert": null, "reason": "accuracy", "ops": [], "nearestM": null, "request": { "priority": "balanced", "intervalMs": 20000, "minDistM": 30, "maxDelayMs": 40000 } } },
+    { "t": 20000, "note": "900 m away at 80 m: 820 m at best, level 1",
+      "fix": { "lat": 51.19191, "lon": -1.80000, "acc": 80, "speed": 1.4 },
+      "expect": { "alert": null, "reason": "accuracy", "ops": [], "request": { "priority": "balanced", "intervalMs": 20000, "minDistM": 30, "maxDelayMs": 40000 } } },
+    { "t": 30000, "note": "300 m away with unknown accuracy: nothing to plan from, the request stands",
+      "fix": { "lat": 51.19730, "lon": -1.80000, "acc": null, "speed": 1.4 },
+      "expect": { "alert": null, "reason": "accuracy", "ops": [], "request": { "priority": "balanced", "intervalMs": 20000, "minDistM": 30, "maxDelayMs": 40000 } } },
+    { "t": 40000, "note": "350 m away at 80 m: 270 m at best, under 300, so level 0 and high accuracy at once",
+      "fix": { "lat": 51.19685, "lon": -1.80000, "acc": 80, "speed": 1.4 },
+      "expect": { "alert": null, "reason": "accuracy", "ops": [], "nearestM": null, "request": { "priority": "high", "intervalMs": 5000, "minDistM": 5, "maxDelayMs": 0 } } },
+    { "t": 45000, "note": "the high request gives a 40 m fix, 330 m away: the first accepted fix; level 1 is wanted but a slower level waits",
+      "fix": { "lat": 51.19703, "lon": -1.80000, "acc": 40, "speed": 1.4 },
+      "expect": { "alert": null, "reason": "idle", "nearestM": 330, "request": { "priority": "high", "intervalMs": 5000, "minDistM": 5, "maxDelayMs": 0 } } },
+    { "t": 50000, "note": "an 80 m fix 20 m from the well: not used for the decision, so it does not start the count of inside fixes",
+      "fix": { "lat": 51.19982, "lon": -1.80000, "acc": 80, "speed": 1.4 },
+      "expect": { "alert": null, "reason": "accuracy", "ops": [], "nearestM": 330, "request": { "priority": "high", "intervalMs": 5000, "minDistM": 5, "maxDelayMs": 0 } } },
+    { "t": 55000, "note": "a 30 m fix 20 m from the well: the first inside fix (30 m is not trusted alone)",
+      "fix": { "lat": 51.19982, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": null, "reason": "pending", "nearestM": 20, "request": { "priority": "high", "intervalMs": 5000, "minDistM": 5, "maxDelayMs": 0 } } },
+    { "t": 60000, "note": "the second inside fix: the alert",
+      "fix": { "lat": 51.19982, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": { "kind": "single", "placeIds": ["wells-coarse"], "title": "Coarse Well" }, "reason": null } }
+  ]
+}

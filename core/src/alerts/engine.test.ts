@@ -595,6 +595,41 @@ describe('the request plan and nearestM (steps 9 and 4.7)', () => {
     engine.onFix(fixAt(0, 220))
     expect(engine.onFix(fixAt(1000, 5000, { accuracyM: 99 })).request.level).toBe(0)
   })
+
+  // Review 2, AN-02: the plan moved only on an accepted fix, so a walker who got only coarse balanced fixes stayed at
+  // level 1 all the way to the place and was never asked for a precise position.
+  it('CU-ALERT-190b a walker who gets only 80 m fixes is asked for high accuracy near a place, and those fixes never alert [REQ-12]', () => {
+    const { engine } = make()
+    const levels: number[] = []
+    for (let i = 0; i <= 60; i++) {
+      const d = engine.onFix(fixAt(i * 20000, 1200 - i * 20, { accuracyM: 80 }))
+      expect(d.reason).toBe('accuracy')
+      expect(d.ops).toEqual([])
+      levels.push(d.request.level)
+    }
+    expect(levels[0]).toBe(1)
+    // 1200 - 80 = 1120 m at best: level 2 is wanted and waits; under 300 m at best (380 m away) level 0 at once
+    expect(levels[Math.ceil((1200 - 380) / 20) + 1]).toBe(0)
+    expect(levels.at(-1)).toBe(0)
+    expect(engine.currentRequest().priority).toBe('high')
+  })
+
+  it('CU-ALERT-190c coarse fixes never count as standing still, and leave the speed and the nearest reported alone [REQ-12]', () => {
+    const { engine } = make()
+    const first = engine.onFix(fixAt(0, 800, { speedMps: 0 }))
+    let last: Decision | null = null
+    for (let t = 20000; t <= 400000; t += 20000) last = engine.onFix(fixAt(t, 800, { accuracyM: 80, speedMps: 0 }))
+    expect(last?.request.level).toBe(1)
+    expect(last?.nearestM).toBe(first.nearestM)
+  })
+
+  it('CU-ALERT-190d a coarse fix of unknown accuracy, or no later than the last accepted fix, moves nothing [REQ-12]', () => {
+    const { engine } = make()
+    engine.onFix(fixAt(1000, 2000))
+    expect(engine.onFix(fixAt(1000, 100, { accuracyM: 80 })).request.level).toBe(1)
+    expect(engine.onFix(fixAt(2000, 100, { accuracyM: null })).request.level).toBe(1)
+    expect(engine.onFix(fixAt(3000, 100, { accuracyM: 80 })).request.level).toBe(0)
+  })
 })
 
 describe('the engine reports what it watches', () => {

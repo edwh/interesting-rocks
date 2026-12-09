@@ -87,6 +87,23 @@ class AlertEngine(parts: EngineParts) {
 
     private fun none(reason: NoneReason): Decision = Decision(Status.NONE, reason, null, emptyList(), lastRequest, lastNearestM)
 
+    /**
+     * A fix too coarse to decide on (over the 60 m gate) still moves the request plan, or a walker who gets only coarse
+     * balanced fixes is never asked for a precise one (review 2, AN-02). The plan is worked out from the nearest place less
+     * the fix's accuracy, the nearest it can be. Nothing else changes: not the last position, the speed, the stationary
+     * anchor, the streaks or the nearest reported; the fix is never stationary. Unknown accuracy, and a fix no later than
+     * the last accepted one, move nothing. The TypeScript engine's `coarse` is the same rule.
+     */
+    private fun coarse(f: Fix): Decision {
+        val acc = f.accuracyM
+        val prev = last
+        if (acc == null || !acc.isFinite() || acc < 0 || (prev != null && f.elapsedMs <= prev.elapsedMs)) return none(NoneReason.ACCURACY)
+        val centre = nearest(f)
+        val nearestM = if (centre == null) null else maxOf(0.0, centre - acc)
+        lastRequest = Plan.next(plan, PlanInput(nearestM, speedSmooth, false, streak.isNotEmpty(), f.elapsedMs))
+        return none(NoneReason.ACCURACY)
+    }
+
     private fun emit(ops: MutableList<StateOp>, op: StateOp) {
         StateOps.applyOp(state, op)
         ops.add(op)
@@ -173,9 +190,9 @@ class AlertEngine(parts: EngineParts) {
         if (!f.lat.isFinite() || !f.lon.isFinite() || f.lat < -90 || f.lat > 90 || f.lon < -180 || f.lon > 180 || (f.lat == 0.0 && f.lon == 0.0)) {
             return none(NoneReason.INVALID)
         }
-        // 2. accuracy
+        // 2. accuracy: too coarse to decide on, but it may still move the request plan
         val acc = f.accuracyM
-        if (acc == null || !(acc <= p.fixMaxAccuracyM)) return none(NoneReason.ACCURACY)
+        if (acc == null || !(acc <= p.fixMaxAccuracyM)) return coarse(f)
         // 3. stale
         val prev = last
         if (prev != null && f.elapsedMs <= prev.elapsedMs) return none(NoneReason.STALE)

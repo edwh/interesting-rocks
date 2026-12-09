@@ -144,6 +144,25 @@ export class AlertEngine {
     return { status: 'none', reason, alert: null, ops, request, nearestM: this.lastNearestM }
   }
 
+  /**
+   * A fix too coarse to decide on (over the 60 m gate) still moves the request plan, or a walker who gets only coarse
+   * balanced fixes is never asked for a precise one (review 2, AN-02). The plan is worked out from the nearest place less
+   * the fix's accuracy, the nearest it can be. Nothing else changes: not the last position, the speed, the stationary
+   * anchor, the streaks or the nearest reported; the fix is never stationary. Unknown accuracy, and a fix no later than
+   * the last accepted one, move nothing.
+   */
+  private coarse(f: Fix): Decision {
+    const acc = f.accuracyM
+    const prev = this.last
+    if (acc === null || !Number.isFinite(acc) || acc < 0 || (prev !== null && f.elapsedMs <= prev.elapsedMs)) return this.none('accuracy')
+    const centre = this.nearest(f)
+    const nearestM = centre === null ? null : Math.max(0, centre - acc)
+    if (nearestM !== null) for (const band of [300, 1000, 3000]) this.explain?.({ kind: 'plan', marginM: Math.abs(nearestM - band) })
+    const request = nextPlan(this.plan, { nearestM, speedSmooth: this.speedSmooth, stationary: false, inside: this.streak.size > 0, elapsedMs: f.elapsedMs }, this.policy)
+    this.lastRequest = request
+    return this.none('accuracy', [], request)
+  }
+
   private emit(ops: StateOp[], op: StateOp): void {
     applyOp(this.state, op)
     ops.push(op)
@@ -237,8 +256,8 @@ export class AlertEngine {
     ) {
       return this.none('invalid')
     }
-    // 2. accuracy
-    if (f.accuracyM === null || !(f.accuracyM <= p.fixMaxAccuracyM)) return this.none('accuracy')
+    // 2. accuracy: too coarse to decide on, but it may still move the request plan
+    if (f.accuracyM === null || !(f.accuracyM <= p.fixMaxAccuracyM)) return this.coarse(f)
     // 3. stale
     const prev = this.last
     if (prev !== null && f.elapsedMs <= prev.elapsedMs) return this.none('stale')

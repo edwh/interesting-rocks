@@ -135,10 +135,11 @@ class RandomWalkPropertyTest {
     }
 
     // The digests and alert counts are those of the TypeScript engine on the same walks (src/test/ts-digest/walkDigest.ts).
+    // Regenerated for review 2's AN-02 (a coarse fix moves the request plan): the requests changed, the alerts did not.
     private val scenarios = listOf(
-        Scenario("dense", 400, 0.014, 0.022, 20260614, "8fffc244e0153b07e1ee3aaae83df4fde88a7aee419dc272371d3c225d14e241", 588),
-        Scenario("sparse", 150, 0.06, 0.09, 7, "08f6dead887d1c83c022325dfbea8a8769dcf710d64a1b7d852241cc322dc499", 54),
-        Scenario("dense, other seed", 400, 0.014, 0.022, 99, "1a38d06c27348b1fc2ab3c541d33c5e8c5aa46189a3acdb64a52a8503f1ea5f9", 552),
+        Scenario("dense", 400, 0.014, 0.022, 20260614, "2100e1f0f868cc9cc88525d5ca133274b93141db73e0db463167c1569e0fef46", 588),
+        Scenario("sparse", 150, 0.06, 0.09, 7, "4cac29d63918a50a28657fc32baaa4e719dade338a4ebbe676c8785f1d375036", 54),
+        Scenario("dense, other seed", 400, 0.014, 0.022, 99, "ca8e0b66b2967432a09e0f761d965b2d74e51150b65933af70dc6156a367115a", 552),
     )
 
     @Test
