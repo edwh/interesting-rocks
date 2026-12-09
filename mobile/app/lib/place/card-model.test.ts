@@ -81,6 +81,14 @@ describe('buildCard', () => {
     })
   })
 
+  it('AU-CARD-03b an OpenStreetMap survey date links to the OpenStreetMap object it came from (WEB-075) [REQ-03][REQ-13]', () => {
+    const m = buildCard({ ...base, card: card({ place: { seen: '2025-05-03' }, detail: { seenBy: 'osm node 12805138913' } }) })
+    expect(m.facts.find((f) => f.key === 'seen')?.value).toMatchObject({
+      text: t('card.seen.osm', { date: '3 May 2025' }),
+      link: { href: 'https://www.openstreetmap.org/node/12805138913', text: t('card.seen.osm_link') },
+    })
+  })
+
   it('AU-CARD-04 sources are links, repeats collapse with a count, and nothing leaks [REQ-03][REQ-13]', () => {
     const m = buildCard({ ...base, card: card({ detail: { src: 'osm node 99; osm way 5; wikidata Q123', wikidata: 'Q123' } }) })
     const src = m.facts.find((f) => f.key === 'source')?.value

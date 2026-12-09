@@ -228,6 +228,7 @@
   "card.seen.photo": "{date}, in a photo by {who}",
   "card.seen.photo_link": "see photo",
   "card.seen.osm": "{date}, checked on the ground by an OpenStreetMap mapper",
+  "card.seen.osm_link": "see on OpenStreetMap",
   "card.seen.none": "No dated evidence yet",
   "card.seen.stale": "may have changed since",
   "card.seen.unknown_who": "unknown",

@@ -173,8 +173,10 @@ function factView(row: FactRow): FactView {
       else if (s.kind === 'photo') {
         text = t('card.seen.photo', { date: fmtDate(s.date, 'short'), who: s.who ?? t('card.seen.unknown_who') })
         if (s.photoPage) link = { text: t('card.seen.photo_link'), href: s.photoPage }
-      } else if (s.kind === 'osm') text = t('card.seen.osm', { date: fmtDate(s.date, 'short') })
-      else text = t('card.seen.none')
+      } else if (s.kind === 'osm') {
+        text = t('card.seen.osm', { date: fmtDate(s.date, 'short') })
+        link = { text: t('card.seen.osm_link'), href: s.href }
+      } else text = t('card.seen.none')
       return {
         key: row.key,
         label: t('card.fact.seen'),
