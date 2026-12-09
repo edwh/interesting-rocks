@@ -10,14 +10,16 @@ changes anything.
 
 ## How a check works
 
-1. **Lock and wait.** One check at a time (a lock file; a lock left by a dead process is taken over). On a busy
-   machine (five-minute load average over 16) it waits, looking every 10 minutes, and gives up for that run after
-   4 hours, with a line in `notes.log`.
+1. **Lock and wait.** One check at a time (a lock file holding the process id, the machine's boot id, the script
+   and the start time). A lock is stale, and taken over with a line in `notes.log`, when its process has ended,
+   when it was written before the machine last started, when its process id now belongs to another program, or
+   when it is older than 13 hours. A fetch the dead run left running (its process group is in the lock) is
+   stopped first. On a busy machine (five-minute load average over 16) the check waits, looking every 10 minutes,
+   and gives up for that run after 4 hours, with a line in `notes.log`.
 2. **A copy of the repository.** `git archive HEAD scripts data` into the run's folder. The fetch scripts choose
    their folders partly from the working directory and partly from their own location, so running them in a copy
    keeps everything they write inside it: work files, raw caches, the query files some of them rewrite beside
-   themselves, `SOURCES.md` and `data/`. No shared script needed changing, and nothing in the working tree is
-   touched.
+   themselves, `SOURCES.md` and `data/`. Nothing in the working tree is touched.
 3. **What is due.** Each job (one per fetch command in `scripts/layers.config.json`) has a minimum interval in
    `checker.config.json`: 28 days for the large national registers (listed buildings in England, Scotland and
    Wales) and Open Plaques, 7 days for the rest. A failed job is tried again after at most 7 days. `--force`
@@ -26,18 +28,27 @@ changes anything.
 4. **OpenStreetMap.** Most layers read OSM from an index of the Geofabrik extract. The checker keeps its own index
    in `osm/` and asks Geofabrik for the extract's MD5 (64 bytes). Only when it differs, and the index is at least a
    week old, does it get the 2.3 GB extract: the shared one in `scripts/work/raw/osm` is used in place when it is
-   the current one; otherwise the existing `scripts/osm/fetch-extract.sh` downloads it into `osm/`, the index is
-   built, and the extract is deleted at the end of the run. There is never a second copy. A download needs 15 GB
-   free besides the extract.
+   the current one; otherwise the existing `scripts/osm/fetch-extract.sh` downloads it into `osm/`. The index is
+   built in `osm/index.new/` and each file then moved over the old one, so a kept run's copy of the index never
+   changes and a failed build leaves the old index whole. The extract is deleted at the end of the run, and an
+   extract (or part of one) left by a run that was stopped is deleted at the start of the next. There is never a
+   second copy. A download needs 15 GB free besides the extract.
 5. **The fetches.** The due jobs run one at a time, with the same commands the pipeline uses, at the lowest CPU
    and disk priority, with a time limit (150 minutes each). Raw caches start empty, so a source is really re-read;
    the only seeds are caches of photo look-ups an ordinary refresh would reuse (`sculpture/photos.json`,
-   `plaques/commons-*.json`, `milestones/commons_cats.json`) and the photo dates the build reads. The Geograph photo-hosting step is not run.
+   `plaques/commons-*.json`, `milestones/commons_cats.json`) and the photo dates the build reads. The Geograph
+   photo-hosting step is not run. The state is written after every job.
 6. **Health.** A source is a **failed check** when its command exits with an error, takes too long, writes no
-   readable file, prints a line showing that part of it failed (for example `fetch failed`, `WIKIDATA FAILED`,
-   `Traceback`), or returns over 10 percent fewer records than its accepted copy (at least 10 records), or none at
-   all. A failed source is never reported as removals: its accepted copy is used for the build, and every layer
-   that draws on it says "not checked".
+   readable file, prints a line showing that part of it failed, returns over 10 percent fewer records than its
+   accepted copy (at least 10 records) or none at all, or had to retry and returns over 1 percent fewer (at least
+   5). The lines are the scripts' own: `fetch failed` (interests, greenman Geograph), `layer failed`,
+   `WIKIDATA FAILED` (rocks), `Traceback`, `stop <query> <page> <error>` (ghost signs; not with `HTTP Error 400`,
+   which is how Geograph ends a search at 1,000 results), `pc fail` (regions not looked up), `photo lookup failed`
+   (sculpture), `Overpass failed` and `Overpass unavailable` (plaques), and a few more in `lib/rules.mjs`. Not
+   sculpture's `OSM elements not found ... check by hand`: that is a real deletion, and a hand-listed place losing
+   its source record needs judgement anyway. A failed source is never reported as removals: its accepted copy is
+   used for the build, and every layer that draws on it says "not checked". (The follies job reads the caves
+   query too, so a failed caves query fails both.)
 7. **The build.** `scripts/build-layers.mjs` runs in the copy. Then the app's data build
    (`scripts/app/build-app-db.mjs`) runs on the result with its real baseline, into the run's folder. It stops at
    the first threshold rule it would refuse, so the checker accepts each rule in turn and runs it again, to list
@@ -45,11 +56,24 @@ changes anything.
 8. **Two comparisons.** (a) Each source's records against its accepted copy, by source reference (Wikidata item,
    OSM element, list entry and so on; by id for the hand-curated layers). The first check takes the present
    `scripts/work/layers/` files as its starting point (copied). (b) Each place the map would show against the
-   committed `data/layers/*.json`, by id.
+   committed `data/layers/*.json`, by id. The same records in another order give the same report.
 9. **Sorting.** Each change is routine, needs judgement, or is an alarm, with the reasons written down. See below.
 10. **The report** goes into `runs/<name>/report.json` and `report.md`. The copy of the repository is deleted;
     the fetched source files, the built layers and the OSM index the run used are kept for accepting.
 11. **The AI step** (optional) gives advice on queued judgement items. See below.
+
+**Time limit and interruptions.** A run has its own deadline, 11 hours (`deadlineHours`), under the timer's
+12-hour limit: no job starts after it, and a job under way is stopped at it (that source is "not checked", due
+again next time), so the build, the report and the state are always written. Ctrl-C, a hang-up or a stop
+(SIGINT, SIGHUP, SIGTERM) stops the fetch under way (it runs in a process group of its own, which a terminal's
+Ctrl-C does not reach), removes the copy of the repository, keeps the state, releases the lock and exits with
+128 plus the signal's number. A run killed outright keeps the jobs it finished: the next run uses their fetched
+files (when the starting point is unchanged) instead of fetching them again, and says so in its notes.
+
+**Exit codes.** `run` exits 0 when it finished, also with alarms (they are in the report, and logged at warning
+priority under the timer), and when it stood down for a busy machine or a live run; 1 when it could check nothing
+(the dry-run build failed, or jobs were due and no source was checked; logged at error priority), so the timer's
+unit shows as failed. `status` shows the last run's outcome and warns when no check has finished for two weeks.
 
 ## Kinds of change
 
@@ -57,8 +81,9 @@ Added; removed; moved (with the distance); renamed; kind, group, tier or grade c
 changed; photos added, removed or re-credited; access changed; the record's own licence changed; the same source
 record under a new id; the same place under a new source record (re-identified, with an alias candidate for
 `scripts/layers/id-aliases.json`); merged at the source (a record gone whose reference now sits in another, or a
-same-name twin close by); split at the source (a new record sharing a reference with one that was there before).
-An OSM node replaced by a way, and a change of Wikidata item, are told apart.
+same-name twin close by); split at the source (a new record sharing a reference with one that was there before);
+moved to another layer (a layer claims places from another, or drops duplicates of another's: one finding, in the
+layer it left). An OSM node replaced by a way, and a change of Wikidata item, are told apart.
 
 Changes that mean nothing are counted under "quiet" and kept out of the lists: spacing and letter case, a shift
 under 3 m, a re-ordered list, a new fetch date.
@@ -68,29 +93,37 @@ under 3 m, a re-ordered list, a new fetch date.
 | Finding | Class | Why |
 |---|---|---|
 | A source failed, answered in part or shrank sharply | alarm `failed:<source>` | Its layers are not checked |
-| A source or layer loses over 3 percent of its places (at least 10) | alarm `loss:source:<name>`, `loss:layer:<key>` | Real mass removals are rare |
+| A source or layer loses over 3 percent of its places (at least 10), or 100 or more; places gone beside a same-name record count | alarm `loss:source:<name>`, `loss:layer:<key>` | Real mass removals are rare |
+| Over 3 percent (at least 10), or 100 or more, under a new source reference or id, each still paired | alarm `churn:source:<name>`, `churn:layer:<key>` | Ids are a contract: people's marks are keyed by them |
+| As many lose all their photos, or their description | alarm `photos:...`, `about:...` | A failed batch look-up; accepting would strip them |
 | A photo's licence or credit, or a record's licence, changed | alarm `credit:<layer>` | The rights rules |
 | The app's data build would refuse the data | alarm `app:<rule>` | It would not ship |
 | The build failed, the settings miss a fetch command, no OSM index | alarm | |
 | Re-identified (a removal and an addition that are one place) | judgement | An alias may be needed |
+| Gone, with only a same-name record close by that did not take its reference | judgement | Merged, or removed beside a namesake? |
 | A rename that shares no word with the old name, or looks like vandalism | judgement | Real rename or vandalism? |
 | A new record of a kind the layer never had | judgement | The edge of what the layer is for |
 | A move of over 2 km; marks that would be orphaned by a change | judgement | |
 | The same source record under a new id | judgement | An alias may be needed |
+| A record losing its photos or description in a fetch that had to retry | judgement | Possibly a failed look-up |
 | A hand-listed place whose source record vanished | judgement | |
 | A record named in `scripts/layers/overrides.json` changed | judgement | The source caught up with, contradicted or removed the owner's correction |
 | A place named in `scripts/layers/id-aliases.json` changed | judgement | |
 | Anything else | routine | |
 
 For every removed, re-identified, merged or far-moved place the report says what a phone would do with a
-person's mark on it, by the reconciliation rules of `docs/app/design/data.md` section 7: kept, carried (by
-alias, or to a same-name place within 150 m, or asking the person when there are two), or orphaned.
+person's mark on it, by the reconciliation rules of `docs/app/design/data.md` section 7, looking among every place
+of the built map as a phone does: kept, carried (by alias, or to a same-name place within 150 m, or asking the
+person when there are two), or orphaned.
 
 **Hand-curated layers.** Gormley and land art are re-read by their own script, so a listed place whose OSM
 element vanished or moved shows up. Candidates for these layers (and for Goldsworthy) come only from what the
 existing fetches already bring in: works in the bulk layers credited to the layer's artists (those named in the
 settings, or with at least two works on the layer's list), not near or named like a listed work. The writers'
-layer is not checked: its inputs are private. Goldsworthy has no source records to re-read.
+layer is not checked: its inputs are private, and its work file holds a field derived from them that the map never
+publishes. The checker keeps no copy of a source that only unchecked layers read (one an earlier version kept is
+deleted, with a line in `notes.log`); the build in the copy gets that work file with only the fields the published
+data already carries. Goldsworthy has no source records to re-read.
 
 ## The AI step
 
@@ -104,9 +137,14 @@ fails, is slow (5 minutes) or the limit is reached, the items stay queued for th
 succeeds. The verdict, reason, model and date go into the report beside the rule's finding; nothing the AI says
 changes data.
 
-A headless call was tried on this machine with an empty environment, as a timer runs it: it works, so the step
-is on for the timer (`judge.onTimer`). Switch it off with `"enabled": false` in the settings, or per run with
-`--no-judge`.
+The queue: the owner's corrections first and candidates last, the newest run first within a case. A run drops a
+queued item it could have found again and did not (a layer's item after a run that checked that layer's sources;
+an override item after a run that fetched its source; a candidate after any run whose build worked), so nobody
+pays for advice on a change that was accepted or went away. At most 200 items are kept (`judge.maxQueue`).
+
+It runs from the timer (`judge.onTimer`): a run of the timer's own service on 9 December 2026 found the tool and
+judged 3 items in 2 calls. Switch it off with `"enabled": false` (or `"onTimer": false`) in the settings, or per
+run with `--no-judge`.
 
 ## Commands
 
@@ -123,19 +161,38 @@ node scripts/checker/check.mjs undo [ACCEPT]
 
 **Accepting** puts the run's already-fetched source files in place of the working ones in
 `scripts/work/layers/` (and, when it refreshed them, the OSM index files), runs `scripts/build-layers.mjs`, and
-stops. It commits, pushes and publishes nothing. It refuses while an alarm that applies to the chosen layers has
-not been named with `--alarm CODE`, and when a working file changed since the check. Everything it changes is
-backed up in `accepts/<id>/`; `undo` puts every file back byte for byte. After accepting: look at
-`git diff --stat data/`, run `make verify-data`, host new Geograph photos with `node scripts/photos/geograph.mjs`
-if the build says so, and commit by hand.
+stops. It commits, pushes and publishes nothing. It refuses while an alarm that applies has not been named with
+`--alarm CODE`, and when a working file changed since the check. With `--layers`, the alarms that apply are those
+of the chosen layers and of every other layer the accept changes (a layer that claims places from a chosen one,
+or drops duplicates of its places): the build is run, the changed layers are found, and if an alarm on any of
+them is unnamed everything is put back and nothing is changed. Everything an accept changes is backed up in
+`accepts/<id>/`. `undo` undoes the newest accept not yet undone, byte for byte; accepts are undone newest first
+only, and undo refuses when a file changed since the accept (a refresh, a rebuild or a commit would be
+overwritten). After accepting: look at `git diff --stat data/`, run `make verify-data`, host new Geograph
+photos with `node scripts/photos/geograph.mjs` if the build says so, and commit by hand.
 
 ## The timer
 
-`scripts/checker/systemd/install.sh` writes a user service and a weekly timer (Sunday 03:30, catching up after
-the machine was off) into `~/.config/systemd/user`, filling in the full paths of Node and the `claude` tool
-(a user service has no login shell), and checks them with `systemd-analyze`. Add `--enable` to start it.
-`scripts/checker/systemd/uninstall.sh` removes both. The service runs at the lowest CPU and disk priority with a
-12-hour limit.
+`scripts/checker/systemd/install.sh` writes a user service and a weekly timer (Sunday 03:30, up to 30 minutes
+later at random, catching up after the machine was off) into `~/.config/systemd/user`, filling in the full paths
+of Node and the folders of `python3` and the `claude` tool (a user service has no login shell), and checks them
+with `systemd-analyze`. Add `--enable` to start the timer. The service runs at the lowest CPU and disk priority
+with a 12-hour limit. Run `install.sh` again after Node is upgraded (its path is written into the service).
+
+It is installed and enabled on the maintainer's machine since 9 December 2026 (lingering is on, so it runs
+without a login). See it with `systemctl --user list-timers rocks-source-check.timer` and
+`journalctl --user -u rocks-source-check`.
+
+- Switch it off (keeping the files): `systemctl --user disable --now rocks-source-check.timer`
+- Switch it on again: `systemctl --user enable --now rocks-source-check.timer`
+- Remove it: `scripts/checker/systemd/uninstall.sh` (the checker's folder is left as it is)
+- One run of the service now with other options (here one source and at most 5 AI items):
+
+  ```
+  systemctl --user set-environment CHECKER_ARGS='--only greenman --force greenman --judge-limit 5'
+  systemctl --user start --no-block rocks-source-check.service
+  systemctl --user unset-environment CHECKER_ARGS   # once it shows as activating; otherwise every run gets them
+  ```
 
 ## Files
 
@@ -143,22 +200,22 @@ Everything the checker writes is under `scripts/work/checker/` (outside git):
 
 | Path | What |
 |---|---|
-| `state.json` | when each job last ran and whether it worked; the hash of each working file it last read |
+| `state.json` | when each job last ran and whether it worked; the hash of each working file it last read; fetched files a stopped run left for the next to use; the last run's outcome |
 | `baseline/<source>.json` | the accepted copy of each source (the starting point of comparison a) |
 | `osm/` | the checker's OSM index (about 60 MB); the extract only during a run that downloads it |
 | `runs/<name>/` | `report.md`, `report.json`, `run.json`, `logs/`, `sources/` (fetched files), `build/`, `osm/`, `app/` |
 | `latest`, `LATEST` | the newest run |
 | `queue.json`, `judged.json` | AI items waiting, and the verdicts given |
-| `accepts/<id>/` | what an accept replaced, for undo |
-| `notes.log` | runs that stood down (busy machine, another run) and old runs removed |
+| `accepts/<id>/` | what an accept replaced, for undo, and what it left |
+| `lock`, `notes.log` | the lock; runs that stood down, stale locks taken over, interruptions, old runs removed |
 
 At most 8 runs and 6 GB are kept; the oldest go first.
 
 ## Settings
 
 `checker.config.json`: the jobs (commands, the source files they write, interval, OSM use, seeds, probe), the
-limits (kept runs, disk, free space, load, time), the AI step, the curated layers' artists, and the layers and
-commands that are not checked, each with its reason. A test fails when a fetch command in
+limits (kept runs, disk, free space, load, time per job and per run), the AI step, the curated layers' artists,
+and the layers and commands that are not checked, each with its reason. A test fails when a fetch command in
 `scripts/layers.config.json` is not covered, or when a job runs a command the layers do not list: the checker
 only ever runs commands the pipeline already has. When a layer or fetch command is added, add a job.
 
@@ -172,7 +229,11 @@ for Python and curl, a fetch counter for Node) and shown in the report.
 ## Tests
 
 `node --test scripts/checker/test/*.test.mjs` (part of `make verify-data`): every kind of change from small
-fixtures, quiet changes, failed and shrunken sources, each alarm, the overrides and alias flags, the mark
-forecast, the same bytes from the same inputs, the report page, the AI step with a stand-in, the lock, the load
-wait, kept runs, accept and undo, and one run through the command line from fixture sources to a finished
-report. No network; the clock is `CHECKER_NOW`.
+fixtures, quiet changes, the same findings from records in another order, failed and shrunken sources and each
+fetch script's failure line, each alarm (loss, churn, photos and descriptions, credit), the overrides and alias
+flags, the mark forecast and places moving between layers, the same bytes from the same inputs, the report page,
+the AI step with a stand-in and its queue, the lock (stale by process, boot, program or age), the load wait, kept
+runs, the OSM index swap and a left-over extract, accept and undo (layers changed through claims, newest first,
+files changed since), Ctrl-C during a fetch, a lock with a fetch left running, a run killed outright and resumed,
+the run's deadline, the exit codes and status warning, and one run through the command line from fixture sources
+to a finished report. No network; the clock is `CHECKER_NOW`.

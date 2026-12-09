@@ -176,6 +176,7 @@ const networkShown = computed(() => ads.fill.kind === 'network')
 .ad-network { height: 100%; }
 /* A wide window (ux.md 1.5): the strip keeps its place along the bottom; what is in it stays a phone's width, in the middle. */
 .is-wide .ad-link, .is-wide .ad-quiet { max-width: 36rem; margin: 0 auto; }
+.is-wide .ad-quiet { align-items: center; text-align: center; }
 .ad-link:focus-visible { outline: 3px solid var(--sand); outline-offset: -3px; }
 .ad-picture { flex: none; width: 42px; height: 42px; object-fit: cover; border-radius: var(--r-ctl); background: var(--bg); }
 .ad-words { display: flex; flex-direction: column; justify-content: center; min-width: 0; flex: 1; }

@@ -13,8 +13,8 @@
 //
 //   node scripts/app/emulator/em-alert-silence.mjs        prints PASSED or FAILED
 //   IR_APK=other.apk node scripts/app/emulator/em-alert-silence.mjs    the same walk with another build (an older one, to see the fault)
-import { adb, closeLayers, deviceNowMs, forceStop, launch, pmClear, scenario, waitReady } from './lib/emu.mjs'
-import { FIXTURE_APK, PLACES, QUIET_OFF, alertNotifications, closeFirstStart, collapseShade, diagnose, dumpState, geoFix, goHome, grantAll, metresNorth, setAlertSettings, setHighAccuracy, shadeShot, startExploring, until } from './lib/alerts.mjs'
+import { adb, closeLayers, deviceNowMs, forceStop, launch, pmClear, scenario, waitBeacon, waitReady } from './lib/emu.mjs'
+import { FIXTURE_APK, PLACES, QUIET_OFF, alertNotifications, closeFirstStart, collapseShade, debugLink, diagnose, dumpState, geoFix, goHome, grantAll, metresNorth, setAlertSettings, setHighAccuracy, shadeShot, startExploring, until } from './lib/alerts.mjs'
 
 const W = PLACES.ourLady
 const START_M = 900
@@ -38,7 +38,14 @@ await scenario('EM-ALERT-12', 'with no position from a balanced request, explori
   grantAll()
   await setAlertSettings(QUIET_OFF)
   setHighAccuracy(false) // the hook is in memory only; said again so that nothing left from another scenario can hide the fault
-  geoFix(metresNorth(W.lat, -START_M), W.lon)
+  // The phone is put at the start with the map listening (the emulator keeps a sent position only while someone listens),
+  // or exploring would start from wherever the scenario before left the phone (EM-ALERT-11 leaves it at this very well).
+  // The map's watch stops when the app goes behind the home screen (EM-ALERT-13), so it cannot hold GPS for the walk.
+  const parkSince = debugLink('locate')
+  await until('the phone parked at the start', async () => {
+    geoFix(metresNorth(W.lat, -START_M), W.lon)
+    return waitBeacon('fix', { since: parkSince, match: { nearest: W.id, dm: (dm) => Math.abs(dm - START_M) <= 30 }, timeoutMs: 2000 }).catch(() => null)
+  }, { timeoutMs: 60_000, everyMs: 500 })
   await startExploring()
   await goHome()
   const t0 = deviceNowMs()

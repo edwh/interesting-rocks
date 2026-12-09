@@ -79,7 +79,7 @@ afterEach(() => {
   for (const e of els.splice(0)) e.remove()
 })
 
-function setup(over: { saved?: SavedView | null } = {}) {
+function setup(over: { saved?: SavedView | null; coverLeft?: () => number } = {}) {
   const clock = new FakeClock()
   const client = new FakeClient()
   const saved: SavedView[] = []
@@ -109,6 +109,7 @@ function setup(over: { saved?: SavedView | null } = {}) {
   const bases = new BaseLayerManager({ overview: new Stub('overview'), osm, plain: new Stub('plain'), log: () => undefined, onChange: () => undefined })
   const c = new MapController({
     clock, delays: DELAYS, client, bases, labels: null, saveView: (v) => saved.push(v), log: () => undefined, reducedMotion: () => true, events,
+    coverLeft: over.coverLeft,
   })
   const el = document.createElement('div')
   el.style.width = '400px'
@@ -433,20 +434,21 @@ describe('MapController: busy, view and idle', () => {
   })
 
   it('AU-WIDE-06 with a side panel over the left of the map, a place flown to shows in the middle of the part beside it, and with none in the middle [REQ-03]', () => {
-    const s = setup()
-    s.c.setCoverLeft(200)
+    let cover = 200
+    const s = setup({ coverLeft: () => cover })
     s.c.flyTo([52, -1], 15)
     expect(s.map.latLngToContainerPoint([52, -1]).x).toBeCloseTo(200 + (400 - 200) / 2, 0)
-    s.c.setCoverLeft(0)
+    cover = 0
     s.c.flyTo([52.01, -1.01], 15)
     expect(s.map.latLngToContainerPoint([52.01, -1.01]).x).toBeCloseTo(200, 0)
     expect(s.map.getCenter().lat).toBeCloseTo(52.01, 4)
   })
 
   it('AU-WIDE-07 with a side panel, a card\'s pin under the panel is brought out beside it [REQ-03]', () => {
-    const s = setup()
+    let cover = 0
+    const s = setup({ coverLeft: () => cover })
     s.c.flyTo([52, -1], 15)
-    s.c.setCoverLeft(300)
+    cover = 300
     // The pin is in the middle of the map, under a panel 300 px wide: it moves to the middle of the last 100 px.
     s.c.reveal([52, -1])
     expect(s.map.latLngToContainerPoint([52, -1]).x).toBeCloseTo(350, 0)
