@@ -134,12 +134,24 @@ class Installer(
 
         when (source) {
             is StageSource.Asset -> {
-                val input = try {
+                // The Android Gradle plugin unzips every asset whose name ends in .gz and drops the suffix, so
+                // the APK usually holds the raw file under its raw name: then it is copied and checked by its
+                // raw hash (the gzip hash and size cannot exist for it). The gz name is tried first.
+                val gz: InputStream? = try {
                     assets.open(source.dir, f.file)
                 } catch (e: IOException) {
-                    throw InstallException(InstallCode.IO, "asset ${f.file}: ${e.message}", cause = e)
+                    null
                 }
-                input.use { unpack(requestId, kind, it, f, tmp, gate, verifyGzip = true) }
+                if (gz != null) {
+                    gz.use { unpack(requestId, kind, it, f, tmp, gate, verifyGzip = true) }
+                } else {
+                    val raw = try {
+                        assets.open(source.dir, f.rawName)
+                    } catch (e: IOException) {
+                        throw InstallException(InstallCode.IO, "asset ${f.file}: ${e.message}", cause = e)
+                    }
+                    raw.use { unpack(requestId, kind, it, f, tmp, gate, verifyGzip = false, gzipped = false) }
+                }
             }
             is StageSource.Network -> {
                 download(requestId, kind, source.baseUrl + f.file, f, part, partMeta, gate)
@@ -164,7 +176,7 @@ class Installer(
     }
 
     /** gunzip `input` into `tmp` while hashing; the unzipped length and SHA-256 must match (else hash-raw). */
-    private fun unpack(requestId: String, kind: String, input: InputStream, f: ManifestFile, tmp: File, gate: ProgressGate, verifyGzip: Boolean) {
+    private fun unpack(requestId: String, kind: String, input: InputStream, f: ManifestFile, tmp: File, gate: ProgressGate, verifyGzip: Boolean, gzipped: Boolean = true) {
         val gzHash = sha256()
         val counted = CountingHashingInput(input, gzHash)
         val rawHash = sha256()
@@ -177,7 +189,7 @@ class Installer(
         var ok = false
         try {
             out.use { o ->
-                val gz = try {
+                val gz: InputStream = if (!gzipped) counted else try {
                     GZIPInputStream(counted, BUFFER)
                 } catch (e: IOException) {
                     throw unpackReadFailure(e, kind, counted)
@@ -195,7 +207,7 @@ class Installer(
                     if (rawCount > f.bytes) throw InstallException(InstallCode.HASH_RAW, "$kind: unzipped longer than ${f.bytes} bytes")
                     rawHash.update(buf, 0, n)
                     writeOrFail(o, buf, n, "$kind unpack")
-                    gate.emit(Progress(requestId, "unpack", kind, counted.count, f.gzipBytes))
+                    gate.emit(Progress(requestId, "unpack", kind, counted.count, if (gzipped) f.gzipBytes else f.bytes))
                 }
                 // Read what follows the gzip member, so the whole download is hashed.
                 try {

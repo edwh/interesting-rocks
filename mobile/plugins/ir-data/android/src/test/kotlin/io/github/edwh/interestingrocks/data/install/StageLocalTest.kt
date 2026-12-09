@@ -96,6 +96,39 @@ class StageLocalTest {
         assertEquals(listOf(0L, 200L, 400L, 600L, 800L), out.map { it.done })
     }
 
+    /** The Android Gradle plugin unzips every asset whose name ends in .gz and drops the suffix (seen in the first APK). */
+    private fun rigWithUnzippedAssets() = Rig(tmp.root).also {
+        it.assetFiles[release.dbFile.removeSuffix(".gz")] = release.db
+        it.assetFiles[release.pointsFile.removeSuffix(".gz")] = release.points
+    }
+
+    @Test
+    fun `JV-DATA-50 an asset the build already unzipped is copied and checked by its raw hash REQ-05`() {
+        val r = rigWithUnzippedAssets()
+        val m = release.manifest()
+        r.stage(r.installer(), m, asset)
+        assertEquals(
+            listOf(
+                "public/data/snapshot/${release.dbFile}", "public/data/snapshot/${m.db.rawName}",
+                "public/data/snapshot/${release.pointsFile}", "public/data/snapshot/${m.points.rawName}",
+            ),
+            r.assetOpens,
+        )
+        assertArrayEquals(release.db, File(r.dataDir, "staging/${m.db.rawName}").readBytes())
+        assertArrayEquals(release.points, File(r.dataDir, "staging/${m.points.rawName}").readBytes())
+        assertEquals(listOf(m.db.rawName, m.points.rawName).sorted(), r.stagingNames())
+    }
+
+    @Test
+    fun `JV-DATA-51 an unzipped asset with the wrong length or hash is hash-raw and leaves nothing REQ-05`() {
+        val r = rigWithUnzippedAssets()
+        expectInstall(InstallCode.HASH_RAW) { r.stage(r.installer(), release.manifest(dbOverride = mapOf("bytes" to release.db.size - 1)), asset) }
+        expectInstall(InstallCode.HASH_RAW) { r.stage(r.installer(), release.manifest(dbOverride = mapOf("sha256" to "2".repeat(64))), asset) }
+        assertEquals(emptyList<String>(), r.stagingNames())
+        r.assetFiles.remove(release.dbFile.removeSuffix(".gz"))
+        expectInstall(InstallCode.IO) { r.stage(r.installer(), release.manifest(), asset) }
+    }
+
     @Test
     fun `JV-DATA-36 an earlier verified file in staging is reused, not fetched again REQ-05`() {
         val r = rig()

@@ -21,6 +21,12 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Kept stored (not deflated) in the APK: the overview map is read by byte range from the WebView, and the
+    // bundled snapshot is streamed once by the installer (it needs no inflate). The Android Gradle plugin itself
+    // unzips an asset named *.gz and drops the suffix, so the snapshot is in the APK as .db and .pts.
+    androidResources {
+        noCompress += ['pmtiles', 'db', 'pts', 'gz']
+    }
     buildTypes {
         debug {
             // Installs beside a release build; src/debug also renames the app and allows cleartext to the emulator host.
