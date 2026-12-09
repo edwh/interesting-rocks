@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/url"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -217,6 +218,42 @@ func TestDeleteAPI(t *testing.T) {
 		}
 		if h.SQLInt("SELECT count(*) FROM users") != 2 {
 			t.Fatal("deleted")
+		}
+	})
+}
+
+func TestPrivacyNoClientAddress(t *testing.T) {
+	t.Run("SV-PRIV-40 TestPrivacy_NoClientAddressStored: after a busy session from one address, neither the database file nor its WAL holds that address [REQ-14]", func(t *testing.T) {
+		h := testutil.New(t)
+		const addr = "203.0.113.77"
+		from := testutil.Remote(addr + ":5000")
+		via := []testutil.Mod{testutil.Remote("127.0.0.1:9000"), testutil.Header("X-Forwarded-For", addr), testutil.Header("X-Forwarded-Proto", "https")}
+		d := h.NewDeviceFrom(addr + ":5000")
+		_, link := h.StartSignIn(d, "alice@example.org")
+		h.Do("POST", "/v1/auth/approve", "", map[string]string{"link": link}, from)
+		h.Do("POST", "/v1/suggestions", d.Token, suggestion(sugID(h, 1)), via...)
+		h.Do("GET", "/v1/me/export", d.Token, nil, from)
+		h.Do("POST", "/v1/me/deletion", d.Token, nil, via...)
+		h.Do("POST", "/account/delete", "", nil, append(via, testutil.Form("email=alice%40example.org"))...)
+		waitMail(t, h, 3)
+		h.Do("GET", "/privacy", "", nil, from)
+		h.Do("GET", "/v1/suggestions", d.Token, nil, from)
+		var all strings.Builder
+		for _, suffix := range []string{"", "-wal"} {
+			b, err := os.ReadFile(h.DB.Path + suffix)
+			if err != nil && suffix == "" {
+				t.Fatal(err)
+			}
+			if strings.Contains(string(b), addr) {
+				t.Fatalf("the client address is in rocks.db%s", suffix)
+			}
+			all.Write(b)
+		}
+		if !strings.Contains(all.String(), "alice@example.org") {
+			t.Fatal("the scan does not see what is stored (the account's address should be there), so it proves nothing")
+		}
+		if h.SQLInt("SELECT count(*) FROM suggestions") != 1 || h.SQLInt("SELECT count(*) FROM deletions") != 2 {
+			t.Fatal("the session did not do what it should, so the scan proves nothing")
 		}
 	})
 }
