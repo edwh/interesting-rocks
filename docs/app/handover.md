@@ -55,9 +55,19 @@ is where to pick each piece up.
    (`NUXT_PUBLIC_ANDROID_BETA_URL`, `site/README.md`). Make it the site's default and bring the four tests that
    expect "Ask to join by email" into line, so that a plain build cannot take the Play link away.
 
+For the owner now, not only before a network (review 3, PC-1): the 1,196 London ghost signs rest on one email
+("If you want to grab a KML file from our map, please feel free", quoted in `scripts/layers/ghostsigns/london.py`),
+which says nothing of commercial use or of passing the data on. The app already carries the advertisement slot
+(I-21: Play's "contains ads" is yes, and the publisher is a trader), and the data is passed on as downloadable
+files (the places database at `/data/` and the website's map JSON). Write to him saying the app is free with
+advertisements, that the app and website make the data downloadable, and that a subscription may come; ask for a
+licence (CC BY 4.0 would fit) or a permission naming those uses; record his exact words in `london.py` and the
+README row. Until then the credits page's "Every place ... comes from a source whose licence allows reuse" is not
+strictly true of this layer. If he says no, rebuild the layer without the `london.py` merge (filtering the London
+records out would also drop the openly licensed Commons and Geograph pins merged into them).
+
 Before any advertising network or subscription goes live (the owner asked on 9 December whether they change the
-terms of the data): ask the keeper of the London ghost signs map whether his permission covers a commercial
-app; move the online map pictures off OpenStreetMap's own tile servers to a paid or self-hosted service; give
+terms of the data): settle the ghost signs as above; move the online map pictures off OpenStreetMap's own tile servers to a paid or self-hosted service; give
 trips a router of our own or a paid one; add any advertising or billing library to
 `LICENSE-ADDITIONAL-PERMISSIONS.md`. Everything else in the usage table allows commercial use as it stands.
 
