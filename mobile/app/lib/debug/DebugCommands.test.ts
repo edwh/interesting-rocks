@@ -130,6 +130,18 @@ describe('DebugCommands', () => {
     expect(fakes.log.find('explore-start')).toHaveLength(1)
   })
 
+  it('AU-DBG-21 alerts-settings changes the nearby-alert settings the way the screen does, from a JSON object, and refuses anything else [REQ-12][REQ-15]', async () => {
+    const patches: unknown[] = []
+    deps.alertsSettings = async (patch) => void patches.push(patch)
+    const run = createDebugCommands(deps)
+    await run('alerts-settings', { json: '{"quietHours":{"enabled":false,"startMin":1320,"endMin":420},"buzz":"quiet"}' })
+    await run('alerts-settings', { json: '[1]' })
+    await run('alerts-settings', { json: 'not json' })
+    await run('alerts-settings', {})
+    expect(patches).toEqual([{ quietHours: { enabled: false, startMin: 1320, endMin: 420 }, buzz: 'quiet' }])
+    expect(fakes.log.find('alerts-settings')).toHaveLength(3)
+  })
+
   it('AU-DBG-20 alerts-state emits the mode and the set-up state without starting anything [REQ-12][REQ-15]', async () => {
     deps.alertsState = () => ({ mode: 'whileOpen', state: 'open' })
     await createDebugCommands(deps)('alerts-state', {})

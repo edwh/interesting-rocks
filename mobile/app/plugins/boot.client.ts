@@ -94,6 +94,7 @@ export default defineNuxtPlugin({
           await c.start()
         },
         exploreStop: async () => useAlertsStore(pinia).controller.stop(),
+        alertsSettings: async (patch) => useAlertsStore(pinia).controller.changeSettings(patch),
         alertsState: () => {
           const s = useAlertsStore(pinia).state
           return { mode: s.prefs.mode, state: s.setup.state }

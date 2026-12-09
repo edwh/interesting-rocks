@@ -46,6 +46,8 @@ export interface DebugDeps {
   exploreStart?(): Promise<void>
   /** What the Stop button does. */
   exploreStop?(): Promise<void>
+  /** Changes nearby-alert settings as the settings screen does (saved, given to the plugin at once). */
+  alertsSettings?(patch: Record<string, unknown>): Promise<void>
   /** The alerts mode and the set-up state now, for the `alerts-state` beacon. */
   alertsState?(): { mode: string; state: string }
 }
@@ -119,6 +121,20 @@ export function createDebugCommands(d: DebugDeps): (command: string, params: Rec
         await (command === 'explore-start' ? d.exploreStart() : d.exploreStop())
         if (d.alertsState) d.beacon.emit('alerts-state', d.alertsState())
         return
+      case 'alerts-settings': {
+        let patch: unknown
+        try {
+          patch = JSON.parse(p.json ?? '')
+        } catch {
+          patch = null
+        }
+        if (typeof patch !== 'object' || patch === null || Array.isArray(patch) || !d.alertsSettings) {
+          d.log.warn('debug', 'alerts-settings: a JSON object of settings is required')
+          return
+        }
+        await d.alertsSettings(patch as Record<string, unknown>)
+        return
+      }
       case 'alerts-state':
         if (d.alertsState) d.beacon.emit('alerts-state', d.alertsState())
         return
