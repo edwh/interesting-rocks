@@ -16,40 +16,67 @@ review pages, export to the corrections file, download and delete my data, deplo
 its tests pass, but it is not deployed anywhere. Sign-in and reports in the app are being built and
 proved against that server now.
 
-## Where it stands (9 December, 11:10)
+## Where it stands (9 December, 12:50)
 
 Done today, beyond the milestones in the table below:
 
 - **Google Play:** version 0.1.0 (the map and nearby alerts, no sign-in) is on the internal testing track of
-  the owner's Play developer account. How a release is made: `play-release.md`.
+  the owner's Play developer account. How a release is made: `play-release.md`. The store listing holds the
+  new icon and feature graphic as a draft; its descriptions (drafted in `store/play/listing.md`) and
+  screenshots are not entered yet. The owner has asked for the open testing track next, with the same
+  declarations as his other app wherever the facts are the same (`store/play-declarations.md`, being written).
 - **The server is live** at the app's own web address, on the owner's host, with mail for the domain. It was
   redeployed at 11:13 with the fixes of review round 2 part one and the redesigned mails (commit e5738dd).
-- **Review round 2, part one:** all 21 confirmed findings fixed (`reviews/review-2-server-and-alerts.md`).
+  It must be redeployed after part two's fixes and the change to reports below.
+- **Review round 2:** part one, all 21 confirmed findings fixed (`reviews/review-2-server-and-alerts.md`).
+  Part two (the server under load, the native side of alerts, whether the tests can fail): reviewed and
+  checked; the server and test fixes are in; the alerts fixes are running. Part two's findings are not yet
+  written into the review file.
 - **The advertisement slot** (REQ-18): built, with its placeholder; no advertising network fitted.
-- **The website** (REQ-19): built in `site/` with 82 tests and published at the app's address at 11:17. It says
-  the Android app is coming soon to Google Play; when the listing is public, rebuild it with the store address
-  (`site/README.md`).
+- **The website** (REQ-19): built in `site/` with 84 tests and live at the app's address. It says the Android
+  app is in beta testing and asks people to join by email; republished at 12:45 with the logo and the licence
+  wording. When the open-testing link exists, rebuild it with that address (`site/README.md`).
 - **Mail** (decision I-24): all four mails use one MJML layout compiled into the server.
+- **Read only unless signed in** (I-25) and **zoom to me** (I-26): built, with unit, component and browser
+  tests of the signed-out side. The signed-in browser tests wait for the sign-in proof (below).
+- **The logo:** the owner's logo is the launcher icon (with a themed layer), the splash screen, the Play icon
+  and feature graphic, the App Store icon and the website's icons, all made by `scripts/app/brand/make-icons.py`.
+  Compiled into a debug build; not yet seen on a device.
+- **The licence** (I-30): the code is under the GNU AGPL version 3 only, with an additional permission for
+  Google Play services. The source address the app and website give must hold the running version's source:
+  the branch has not been pushed yet.
 
 Running now:
 
-1. Review round 2, part two: the three lenses that were cut off (the server's answers under load, the native
-   side of alerts, whether the tests can fail), then second opinions, then fixes. After it, in the same run,
-   milestone 4 (the sign-in, report and data-update screens, which are written) is joined to the real server
-   and proved in a browser and on the emulator.
+1. The alerts fixes of review round 2, part two (the last of its three fix agents).
+2. Two changes for the next build: the app offers nearby alerts itself on first start and choosing a mode runs
+   the whole set-up (I-27, I-28); a found or not-found report carries the phone's position and its accuracy,
+   for the reviewer only (I-31).
+3. The store forms for open testing: the declarations document, then the Console.
+4. Research, apart from the app: openly licensed sources of places for four cities abroad
+   (`docs/research/sources-poland-lithuania.md`).
 
-Queued, in this order: a second Play build with sign-in, reports and the advertisement slot; a review round
-for milestone 4, the slot, the website and the mails; the iPhone build through CircleCI to TestFlight
-(REQ-20, decision I-22: it needs the branch pushed to GitHub, which has not been done yet); building trips
-(REQ-21: researched and designed in `research/trips.md` and `design/trips.md`, decision I-23; nothing built);
-a final `make verify` and emulator run.
+Queued, in this order:
 
-Third wave (asked 9 December, not started): photos and comments from people with review on the server
-(REQ-22, decision I-29); trips (REQ-21) are designed and can go in the same wave.
+1. The proof of milestone 4, held until 2 above lands so that it proves the final flows: the sign-in, report
+   and data-update screens joined to the real server, in a browser and on the emulator; the signed-in browser
+   tests; the two failing browser tests put right; the emulator scenarios changed to the new alert set-up, and
+   to a signed-in phone wherever a notification's Mark visited is used.
+2. The server redeployed; part two's findings written into the review file.
+3. A second build (0.2.0: sign-in, reports, the slot, read only, zoom, the alerts offer, the new icon, the live
+   server's address and its links) after `make verify` and an emulator run: to the internal track, then an
+   open-testing release with the declarations and the short film Play asks for of the location service.
+4. A review round for milestone 4, the slot, the website, the mails and the changes above, and its fixes.
+5. The iPhone build through CircleCI to TestFlight (REQ-20, decision I-22: it needs the branch pushed to
+   GitHub, which has not been done yet; search the tree for private data before the first push).
+6. The third wave: trips (REQ-21: researched and designed in `research/trips.md` and `design/trips.md`,
+   decision I-23; nothing built); photos and comments from people, reviewed on the server, with position and
+   accuracy (REQ-22, decision I-29; not yet designed).
+7. A final `make verify` and emulator run.
 
-Known loose ends: three browser tests fail since the milestone 4 screens landed (BE-CARD-02, BE-CARD-06,
-BE-OFFLINE-06: the last is a real fault, the app asks the server while offline); the proof step of milestone 4
-must put them right. `make verify` has not been run end to end since review round 1.
+Known loose ends: two browser tests fail (BE-CARD-02: the card now has two "Recent visits" headings and the
+test's selector matches both; BE-OFFLINE-06, a real fault: a first start offline still asks the server for
+`/v1/devices`, `/v1/status` and `/v1/me`). `make verify` has not been run end to end since review round 1.
 
 Private notes on the Play account, the host and the mail set-up are outside git, in
 `scripts/work/private/app-research/` (`play/`, `hosting.md`, and the agents' reports).
