@@ -87,6 +87,17 @@ func Open(path string, opts Options) (*DB, error) {
 	return &DB{W: w, R: r, Path: path}, nil
 }
 
+// OpenWriter opens the database for writing with the same settings as Open but applies no migration, for the
+// migrate command and its dry run.
+func OpenWriter(path string) (*sql.DB, error) {
+	db, err := sql.Open("sqlite", dsn(path, false))
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+	return db, db.Ping()
+}
+
 // OpenRaw opens a database read-only with no migration, for looking at a backup.
 func OpenRaw(path string) (*sql.DB, error) {
 	db, err := sql.Open("sqlite", dsn(path, true))

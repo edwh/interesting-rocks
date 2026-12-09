@@ -110,7 +110,7 @@ func TestMessage(t *testing.T) {
 		if h.Get("To") != "person@example.org" {
 			t.Errorf("To %q: the recipient is lower-cased", h.Get("To"))
 		}
-		if !strings.Contains(h.Get("From"), "Interesting Rocks") ||!strings.Contains(h.Get("From"), "<rocks@example.org>") {
+		if !strings.Contains(h.Get("From"), "Interesting Rocks") || !strings.Contains(h.Get("From"), "<rocks@example.org>") {
 			t.Errorf("From %q", h.Get("From"))
 		}
 		dec := new(mime.WordDecoder)
