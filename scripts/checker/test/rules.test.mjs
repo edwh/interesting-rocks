@@ -204,3 +204,23 @@ test('the greenman Geograph fetch says when it gives up on a page', async () => 
   const src = fs.readFileSync(new URL('../../layers/greenman/geograph.mjs', import.meta.url), 'utf8')
   assert.match(src, /fetch failed/)
 })
+
+test('a layer or source losing the photos or descriptions of many places raises an alarm; one after retries needs judgement', () => {
+  const ph = (n) => [{ src: `https://u/${n}.jpg`, page: `https://c/File:${n}.jpg`, license: 'CC BY-SA 4.0', artist: 'Ann' }]
+  const before = Array.from({ length: 300 }, (_, i) => rec(i + 1, { about: `About stone ${i + 1}`, photos: ph(i + 1) }))
+  const after = before.map(({ photos, about, ...r }) => r) // a Commons or Wikidata batch failed silently
+  const s = assessSource({ name: 'x', layers: ['x'], health: { ok: true }, before, after })
+  assert.deepEqual(s.alarms.map((a) => a.code), ['about:source:x', 'photos:source:x'])
+  const l = assessLayer({ key: 'x', layer: { key: 'x' }, before, after })
+  assert.deepEqual(l.alarms.map((a) => a.code), ['about:layer:x', 'photos:layer:x'])
+  assert.equal(l.alarms[1].count, 300)
+  // A few places losing a photo is routine...
+  const few = before.map((r, i) => (i < 3 ? { ...r, photos: [] } : r))
+  const f = assessSource({ name: 'x', layers: ['x'], health: { ok: true }, before, after: few })
+  assert.deepEqual(f.alarms, [])
+  assert.ok(f.findings.every((x) => x.class === 'routine'))
+  // ...unless the source had to retry: then each needs judgement.
+  const g = assessSource({ name: 'x', layers: ['x'], health: { ok: true, retried: '  retry HTTP Error 429' }, before, after: few })
+  assert.ok(g.findings.every((x) => x.class === 'judgement'))
+  assert.match(g.findings[0].reasons.join(' '), /retr/)
+})

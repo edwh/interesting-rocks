@@ -46,18 +46,19 @@ export function sourceHealth({ exitCode, timedOut, timeoutMinutes, log = '', out
   for (const line of lines) {
     if (markers.some((x) => hit(line, x))) return { ok: false, reason: `answered only in part: "${line.trim().slice(0, 160)}"` }
   }
+  const retried = lines.find((line) => retries.some((x) => hit(line, x)))
   if (typeof before === 'number' && typeof after === 'number' && before > 0) {
     const lost = before - after
     const pct = Math.round((100 * lost) / before)
     if (after === 0 || (lost / before > t.failShrinkShare && lost >= t.failShrinkMin)) {
       return { ok: false, reason: `returned ${after} records against ${before} last time (${pct} percent fewer)` }
     }
-    const retried = lines.find((line) => retries.some((x) => hit(line, x)))
     if (retried && lost / before > (t.retryShrinkShare ?? 0.01) && lost >= (t.retryShrinkMin ?? 5)) {
       return { ok: false, reason: `had to retry ("${retried.trim().slice(0, 100)}") and returned ${after} records against ${before} last time: possibly cut short` }
     }
   }
-  return { ok: true }
+  // A usable answer; when it needed retries, the line is kept, so a record losing its photos or text needs judgement.
+  return retried ? { ok: true, retried: retried.trim().slice(0, 160) } : { ok: true }
 }
 
 const META = new Set(['by', 'date', 'from', 'addNote', 'hide'])
@@ -119,6 +120,15 @@ const raise = (f, cls, reason) => {
   f.reasons.push(reason)
 }
 const hadRef = (src) => refsOf({ src }).length > 0
+const has = (v) => (Array.isArray(v) ? v.length > 0 : v !== undefined && v !== null && String(v).trim() !== '')
+/** What a changed record had and now lacks entirely: its photos, its description ('about'). */
+export function detailLost(change) {
+  if (change.kind !== 'changed' || !change.recBefore || !change.rec) return []
+  const out = []
+  if (has(change.recBefore.about) && !has(change.rec.about)) out.push('description')
+  if (has(change.recBefore.photos) && !has(change.rec.photos)) out.push('photos')
+  return out
+}
 
 const QUESTIONS = {
   reidentified: 'Is the removed place the same real place as the added one (re-identified at the source), so that marks on it should follow?',
@@ -169,6 +179,8 @@ export function classify(change, ctx) {
     if (a.has('sources') && ctx.curated && hadRef(change.before?.src) && !hadRef(change.after?.src)) {
       raise(f, 'judgement', 'the source record of a hand-listed place has vanished (deleted or merged?)')
     }
+    const lost = detailLost(change)
+    if (lost.length && ctx.retried) raise(f, 'judgement', `lost its ${lost.join(' and ')} in a fetch that had to retry ("${String(ctx.retried).trim().slice(0, 80)}")`)
     if (!f.reasons.length) raise(f, 'routine', `changed at the source: ${change.aspects.join(', ')}`)
   }
   // The owner's corrections.
@@ -207,8 +219,17 @@ const over = (n, of, t) => (share(n, of) > t.lossAlarmShare && n >= t.lossAlarmM
  * whose source reference or id changed, each paired with its new record: ids are a contract (people's marks are
  * keyed by them), so a mass re-keying is stopped even though every place is still there.
  */
-function massAlarms(level, name, counts, layers, t) {
+function massAlarms(level, name, counts, layers, t, findings = []) {
   const out = []
+  // Photos and descriptions lost by many places at once: what a failed batch look-up at Commons or Wikidata leaves
+  // (several scripts skip a failed batch and carry on), and accepting it would strip them from the map.
+  for (const [what, code] of [['description', 'about'], ['photos', 'photos']]) {
+    const n = findings.filter((f) => detailLost(f).includes(what)).length
+    if (over(n, counts.before, t)) {
+      out.push({ code: `${code}:${level}:${name}`, level, ...(level === 'source' ? { source: name } : {}), layers, count: n,
+        message: `${n} of ${counts.before} ${level === 'source' ? 'records' : 'places'} in ${name} lost their ${what === 'photos' ? 'photos' : 'description'} (${Math.round(100 * share(n, counts.before))} percent): a failed look-up?` })
+    }
+  }
   const what = level === 'source' ? 'records' : 'places'
   const gone = counts.removed + counts.merged
   if (over(gone, counts.before, t)) {
@@ -232,10 +253,10 @@ export function assessSource({ name, layers = [], curated = false, health, befor
   }
   const cmp = compareSets(before, after, { keyBy: curated ? 'id' : 'ref', quietMoveM: thresholds.quietMoveM, pairRadiusM: thresholds.pairRadiusM })
   const knownKinds = new Set(before.map(kindOf).filter(Boolean))
-  const ctx = { level: 'source', curated, knownKinds, overrides, layers, layer: layerConfigs[layers[0]] }
+  const ctx = { level: 'source', curated, knownKinds, overrides, layers, layer: layerConfigs[layers[0]], retried: health.retried }
   const findings = allFindings(cmp).map((c) => ({ ...classify(c, ctx), source: name })).sort(byOrder)
   const counts = tally(cmp)
-  const alarms = massAlarms('source', name, counts, layers, thresholds)
+  const alarms = massAlarms('source', name, counts, layers, thresholds, findings)
   return { name, status: 'checked', counts, findings, quiet: cmp.quiet, alarms }
 }
 
@@ -260,7 +281,7 @@ export function assessLayer({ key, layer = { key }, before = [], after = [], ali
   const alarms = []
   const credit = findings.filter((f) => f.class === 'alarm' && f.reasons.some((r) => /licence or credit/.test(r))).length
   if (credit) alarms.push({ code: `credit:${key}`, level: 'layer', layers: [key], count: credit, message: `${credit} places in ${key} carry a changed photo credit or licence` })
-  alarms.push(...massAlarms('layer', key, counts, [key], thresholds))
+  alarms.push(...massAlarms('layer', key, counts, [key], thresholds, findings))
   const aliasCandidates = cmp.pairs.filter((p) => p.alias).map((p) => ({ ...p.alias, layer: key }))
   return { key, counts, findings, quiet: cmp.quiet, alarms, aliasCandidates }
 }
