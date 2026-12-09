@@ -33,6 +33,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_21
     }
     kotlinOptions { jvmTarget = '21' }
+    testOptions { unitTests { includeAndroidResources = true } }
 }
 
 repositories {
@@ -46,4 +47,7 @@ dependencies {
     // The foreground-service alert mode will read positions from the fused provider.
     implementation "com.google.android.gms:play-services-location:21.3.0"
     testImplementation "junit:junit:$junitVersion"
+    // Robolectric runs the few tests that need Android classes (notifications, receivers, the platform SQLite) on the JVM.
+    testImplementation "org.robolectric:robolectric:4.18.1"
+    testImplementation "androidx.test:core:1.6.1"
 }

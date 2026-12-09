@@ -33,6 +33,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_21
     }
     kotlinOptions { jvmTarget = '21' }
+    testOptions { unitTests { includeAndroidResources = true } }
 }
 
 repositories {
@@ -44,4 +45,7 @@ dependencies {
     implementation project(':capacitor-android')
     implementation "androidx.appcompat:appcompat:1.7.1"
     testImplementation "junit:junit:$junitVersion"
+    // Robolectric runs the few tests that need Android classes (notifications, receivers, the platform SQLite) on the JVM.
+    testImplementation "org.robolectric:robolectric:4.18.1"
+    testImplementation "androidx.test:core:1.6.1"
 }
