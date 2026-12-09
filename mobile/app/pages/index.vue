@@ -10,12 +10,17 @@ import MapTopBar from '~/components/menu/MapTopBar.vue'
 import FromBar from '~/components/near/FromBar.vue'
 import { useAlertsChrome } from '~/composables/useAlertsChrome'
 import { useMapScreen } from '~/lib/list/useMapScreen'
+import { useUiStore } from '~/stores/ui'
 
 const screen = useMapScreen()
 const alertsChrome = useAlertsChrome()
 const { filters, near } = screen
 
 const searchActive = computed(() => parseSearch(filters.searchText) !== null)
+// While the suggestions of the search field are open, the map's controls are hidden: drawn over the results they hid
+// the lower rows and, with the keyboard up, the row that looks the text up as a town or postcode.
+const ui = useUiStore()
+const suggesting = computed(() => ui.has('suggest', 'from'))
 onMounted(() => void screen.start())
 </script>
 
@@ -41,6 +46,7 @@ onMounted(() => void screen.start())
       </div>
     </div>
     <MapControls
+      v-show="!suggesting"
       :filters-count="filters.badge" :list-count="screen.listCount.value" :locate="screen.locate.value" :chip="screen.chip.value"
       @zoom-in="screen.zoomIn" @zoom-out="screen.zoomOut" @open-filters="screen.openFilters" @open-list="screen.openList" @locate="screen.onLocate"
     />

@@ -15,6 +15,11 @@ async function answerPostcodes(context: BrowserContext): Promise<string[]> {
   await context.route('https://api.postcodes.io/**', (route) => {
     const url = route.request().url()
     asked.push(url)
+    if (url.includes('/places?q=York')) {
+      const town = (name: string, local: string, lat: number) => ({ name_1: name, local_type: local, county_unitary: 'York', region: 'Yorkshire and the Humber', latitude: lat, longitude: -1.08 })
+      const body = [town('York', 'City', 53.96), town('New York', 'Suburban Area', 53.4), town('York Town', 'Suburban Area', 51.33), town('New York', 'Village', 53.08), town('Yorkley', 'Village', 51.75), town('Yorton', 'Hamlet', 52.8)]
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 200, result: body }) })
+    }
     if (url.includes('/postcodes/PR3%202NX')) {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 200, result: { postcode: 'PR3 2NX', latitude: 53.9, longitude: -2.7, admin_district: 'Wyre' } }) })
     }
@@ -61,6 +66,48 @@ test.describe('filters and the list', () => {
     await testid(page, 'from-field').fill('PR3 2NX')
     await expect(testid(page, 'from-option-lookup')).toContainText('Needs a connection')
     await expect(testid(page, 'near-label')).toHaveCount(0)
+  })
+
+  test('BE-FILT-04 with the suggestions open the map controls are hidden, so no row is covered even with the keyboard up, and choosing a town puts the keyboard away [REQ-04]', async ({ page, context }) => {
+    await controlNetwork(context)
+    await answerPostcodes(context)
+    await startOnMap(page)
+    const controls = testid(page, 'map-controls')
+    await expect(controls).toBeVisible()
+    /** The row is what a tap at its centre reaches: nothing is drawn over it. */
+    const reachable = (id: string) =>
+      testid(page, id).first().evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+        return hit !== null && el.contains(hit) && r.bottom <= window.innerHeight
+      })
+
+    // The keyboard up: a phone of 412 by 860 has about 480 px left above it.
+    await page.setViewportSize({ width: 412, height: 480 })
+    await testid(page, 'from-field').click()
+    await testid(page, 'from-field').pressSequentially('York')
+    await expect(testid(page, 'from-option-lookup')).toBeVisible()
+    await expect(controls).toBeHidden()
+    expect(await reachable('from-option-lookup'), 'the lookup row is not covered').toBe(true)
+
+    // The keyboard down, the results shown: every row can be reached, the last by scrolling the panel.
+    await page.setViewportSize({ width: 412, height: 860 })
+    await testid(page, 'from-option-lookup').click()
+    await expect(testid(page, 'from-option-hit')).toHaveCount(6)
+    await expect(controls).toBeHidden()
+    const last = testid(page, 'from-option-hit').last()
+    await last.scrollIntoViewIfNeeded()
+    expect(await last.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+      return hit !== null && el.contains(hit)
+    }), 'the last result is not covered').toBe(true)
+
+    // A town chosen: the card shows, the controls come back and the field lets go of the focus (the keyboard stays down).
+    await testid(page, 'from-option-hit').first().click()
+    await expect(testid(page, 'near-label')).toHaveText('Within 10 miles of York')
+    await expect(controls).toBeVisible()
+    expect(await testid(page, 'from-field').evaluate((el) => document.activeElement === el)).toBe(false)
   })
 
   test('BE-FILT-03 a layer turned off from the list heading says so with Undo, and Undo brings it and its places back [REQ-04]', async ({ page, context }) => {

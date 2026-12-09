@@ -111,6 +111,34 @@ describe('FromBar', () => {
     expect(found.emitted('pick-start')).toEqual([[{ kind: 'hit', label: 'PR3 2NX', lat: 53.9, lon: -2.7 }]])
   })
 
+  it('CT-FROM-12 choosing a start point puts the keyboard away: the field loses the focus, for a found town, a place, My location and a start taken by Enter [REQ-04]', async () => {
+    const focused = (w: VueWrapper) => document.activeElement === field(w).element
+    const found = bar({ local: [angel], hits: [{ kind: 'place', label: 'York', detail: 'City, York', lat: 53.96, lon: -1.08 }] })
+    ;(field(found).element as HTMLInputElement).focus()
+    await field(found).setValue('york')
+    expect(focused(found)).toBe(true)
+    await found.get('[data-testid=from-option-hit]').trigger('mousedown')
+    await found.get('[data-testid=from-option-hit]').trigger('click')
+    expect(focused(found)).toBe(false)
+
+    for (const kind of ['mine', 'place'] as const) {
+      const w = bar({ local: [angel] })
+      ;(field(w).element as HTMLInputElement).focus()
+      await field(w).setValue('angel')
+      await w.get(`[data-testid=from-option-${kind}]`).trigger('click')
+      expect(focused(w), kind).toBe(false)
+    }
+
+    // Enter: the page takes the first answer later, and the field lets go when the start point arrives.
+    const enter = bar()
+    ;(field(enter).element as HTMLInputElement).focus()
+    await field(enter).setValue('york')
+    await field(enter).trigger('keydown', { key: 'Enter' })
+    expect(focused(enter)).toBe(true)
+    await enter.setProps({ near: { name: 'York', waiting: false } })
+    expect(focused(enter)).toBe(false)
+  })
+
   it('CT-FROM-11 the places of the map and the found towns each have their own heading above them [REQ-04]', async () => {
     const w = bar({ local: [angel], hits: [{ kind: 'place', label: 'Angel', lat: 54, lon: -2 }] })
     await field(w).setValue('angel')

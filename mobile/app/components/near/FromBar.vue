@@ -107,20 +107,33 @@ function typed(e: Event): void {
   openPanel()
 }
 
+/** A start point was chosen: the panel closes and the keyboard goes away, so the map and the card can be seen. */
+function picked(): void {
+  closePanel()
+  input.value?.blur()
+}
+// A start point taken by Enter arrives later, from the lookup's first answer: the panel closes and the field lets go then.
+watch(
+  () => props.near?.name,
+  (name, before) => {
+    if (name !== undefined && name !== before) picked()
+  },
+)
+
 function choose(row: SuggestRow): void {
   if (!rowEnabled(row)) return
   switch (row.kind) {
     case 'mine':
       emit('pick-start', { kind: 'mine' })
-      closePanel()
+      picked()
       break
     case 'place':
       emit('pick-start', { kind: 'place', id: row.place.id, label: row.place.name, lat5: row.place.lat5, lon5: row.place.lon5 })
-      closePanel()
+      picked()
       break
     case 'hit':
       emit('pick-start', { kind: 'hit', label: row.hit.label, lat: row.hit.lat, lon: row.hit.lon })
-      closePanel()
+      picked()
       break
     case 'lookup':
       emit('lookup', { text: row.text, pickFirst: false })
@@ -221,7 +234,9 @@ function clearField(): void {
 .status:empty { display: none; }
 .panel {
   list-style: none; margin: var(--s-2) 0 0; padding: 0; background: var(--panel); color: var(--ink);
-  border: 1px solid var(--edge); border-radius: var(--r-panel); box-shadow: var(--shadow-float); overflow: hidden;
+  border: 1px solid var(--edge); border-radius: var(--r-panel); box-shadow: var(--shadow-float);
+  /* The rows scroll inside the screen, above the advertisement and the keyboard, rather than running off its bottom. */
+  max-height: calc(100dvh - var(--ad-slot-h, 0px) - var(--safe-top, 0px) - 7rem); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
 }
 .hint { padding: var(--s-3) var(--s-5); color: var(--muted); font-size: var(--fs-small); }
 .option { display: flex; align-items: center; gap: var(--s-5); min-height: var(--row); padding: var(--s-2) var(--s-5); border-top: 1px solid var(--rule); }
