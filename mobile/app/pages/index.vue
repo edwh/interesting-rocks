@@ -1,20 +1,54 @@
 <script setup lang="ts">
-import { bearingDegrees, distanceMetres, formatDistance } from '@rocks/core'
-import { useAppStore } from '~/stores/app'
+// The map screen (ux.md S-03): the map fills the screen and everything else sits over it. Only markup here: the
+// wiring is lib/list/useMapScreen, the sheets (Menu, Layers and filters, List) are drawn by the layer host.
+import { computed, onMounted, ref } from 'vue'
+import { parseSearch } from '@rocks/core/filters'
+import MapView from '~/components/map/MapView.vue'
+import MapControls from '~/components/menu/MapControls.vue'
+import MapPills from '~/components/menu/MapPills.vue'
+import MapTopBar from '~/components/menu/MapTopBar.vue'
+import FromBar from '~/components/near/FromBar.vue'
+import { useMapScreen } from '~/lib/list/useMapScreen'
+import type { MapHandle } from '~/lib/list/useMapScreen'
 
-const app = useAppStore()
+const mapRef = ref<MapHandle | null>(null)
+const screen = useMapScreen(mapRef)
+const { filters, near } = screen
 
-// Two fixed points, only to show that the shared core is wired in.
-const london = [51.5074, -0.1278] as const
-const cerne = [50.8139, -2.4747] as const
-const distance = formatDistance(distanceMetres(london, cerne))
-const bearing = Math.round(bearingDegrees(london, cerne))
+const searchActive = computed(() => parseSearch(filters.searchText) !== null)
+onMounted(() => void screen.start())
 </script>
 
 <template>
-  <section>
-    <h1 data-testid="app-name">{{ app.name }}</h1>
-    <p data-testid="app-version">Version {{ app.version }}</p>
-    <p data-testid="distance">London to Cerne Abbas: {{ distance }} at {{ bearing }} degrees</p>
-  </section>
+  <div class="screen" data-testid="page-map">
+    <MapView ref="mapRef" @move="screen.onMapMove" @empty-tap="screen.onEmptyTap" />
+    <div class="top">
+      <MapTopBar @open-menu="screen.openMenu">
+        <FromBar
+          v-model:text="near.text.value"
+          :near="near.near.value" :step-index="filters.filters.near.stepIndex" :units="near.units.value"
+          :local="near.local.value" :hits="near.hits.value" :status="near.status.value" :online="near.online.value"
+          @input="near.onInput" @pick-start="near.pick" @lookup="near.onLookup" @clear="near.onClear"
+          @step="near.onStep" @commit="near.onCommit"
+        />
+      </MapTopBar>
+      <div class="pills">
+        <MapPills
+          :exploring="false" :offline="screen.offline.value" :search-text="searchActive ? filters.searchText : ''"
+          :empty="screen.listCount.value === 0" :loading="false" :overview-off="false"
+          @open-offline-info="screen.offlineInfo" @clear-search="screen.clearSearch"
+        />
+      </div>
+    </div>
+    <MapControls
+      :filters-count="filters.badge" :list-count="screen.listCount.value" :locate="screen.locate.value" :chip="screen.chip.value"
+      @zoom-in="screen.zoomIn" @zoom-out="screen.zoomOut" @open-filters="screen.openFilters" @open-list="screen.openList" @locate="screen.onLocate"
+    />
+  </div>
 </template>
+
+<style scoped>
+.screen { position: fixed; inset: 0; overflow: hidden; background: var(--map-bg); }
+.top { position: absolute; top: 0; left: 0; right: 0; z-index: 10; pointer-events: none; }
+.pills { padding: var(--s-3) calc(var(--s-5) + var(--safe-right)) 0 calc(var(--s-5) + var(--safe-left)); }
+</style>

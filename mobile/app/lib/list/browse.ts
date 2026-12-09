@@ -14,6 +14,8 @@ export interface MapCommands {
   flyTo(point: LatLon, minZoom: number): void
   /** Fit the view to a box. */
   fit(bounds: LatLonBounds, o: { padding: number; maxZoom?: number }): void
+  /** One step in or out (+ and -). Left out where the map has no such method yet. */
+  zoomBy?(delta: 1 | -1): void
 }
 
 export interface BrowseSource {
