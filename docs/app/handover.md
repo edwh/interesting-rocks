@@ -27,6 +27,26 @@ alone: passwords, codes, robot checks, agreements. The private notes (outside gi
 `play/`, `hosting.md`, `keepalive/`) hold the ids, the logs of every action in the three accounts, and what was
 agreed with the other app's session, which shares the advertising account.
 
+**At 20:32 the advertising account was refused** ("Your account wasn't approved ... Close your other account ...
+click Resubmit"): Google holds it to be a duplicate of an older account the owner has. Nothing serves for any app
+of the firm until the owner himself settles it on that page (which account is kept, the tick box, Resubmit): no
+session touches that page. Until then the account's pages cannot be opened, so the app's two entries (made at
+20:25, with a banner unit each; ids in the private note) are in no consent message. Decided by the lead session:
+carry on to production with builds that carry the advertising kit and those ids. With no consent message for the
+app, Google's consent kit gives no form in the United Kingdom and Ireland, the app never starts the advertising
+kit, and the slot shows its placeholder; if the owner keeps this account, adverts start without another release
+once it is approved and the app is added to the consent message (tell the other app's session before and after
+that change) and linked to its store listing in the advertising account. If the publisher changes: new ids in the
+private note, `site/public/app-ads.txt`, the CircleCI context `interesting-rocks-ads`, the Android build
+variables, and a rebuild.
+
+Proved at 20:41 on a Mac (a trial, nothing uploaded): the iPhone and iPad build with adverts from branch
+`ads-admob`: the kit at the version that has the location switch, the switch off in the simulator's log, Google's
+test banner in the slot.
+
+Done at 20:45: the App Store listing entered in App Store Connect (`store/app-store.md`), short of a build and a
+version number; the App Privacy answers published; `/support/` live on the website.
+
 The order of work, and where each piece stood at 20:10:
 
 1. **Keep the sign-ins alive**: a loop (`keepalive/keepalive.mjs`) loads a page every seven minutes in a tab of
