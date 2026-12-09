@@ -71,7 +71,10 @@ terms of the data): settle the ghost signs as above; move the online map picture
 trips a router of our own or a paid one; add any advertising or billing library to
 `LICENSE-ADDITIONAL-PERMISSIONS.md`. Everything else in the usage table allows commercial use as it stands.
 
-For the owner to settle, none of it holding work up: the judgement calls in `store/play-declarations.md`
+For the owner to settle, none of it holding work up: whether a sign-in link opened in a browser should need a
+short code the asking phone shows (review 3, WS-02: today, as S-18 and D-API-12 specify, a person who taps the
+button in a sign-in mail they did not ask for signs a stranger's phone into their account, which then reads their
+reports' positions; the App Links path, which carries the phone's own bearer, would need no code); the judgement calls in `store/play-declarations.md`
 section 14 (the content rating answered "nudity: yes" for photographs of sculpture; location declared as shared
 with the map-tile service); whether a switch "buzz even when the phone is on silent" is wanted; the questions
 at the end of `docs/research/sources-poland-lithuania.md`.
