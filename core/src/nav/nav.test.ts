@@ -44,6 +44,7 @@ describe('ROUTE and LAYER constants', () => {
       LOG: 'log',
       PICK: 'pick',
       DIALOG: 'dialog',
+      OFFER: 'offer',
     })
     expect(LAYER_KIND).toEqual({
       welcome: 'sheet',
@@ -57,6 +58,7 @@ describe('ROUTE and LAYER constants', () => {
       log: 'full',
       pick: 'bar',
       dialog: 'dialog',
+      offer: 'full',
     })
     expect(Object.keys(LAYER_KIND).sort()).toEqual(Object.values(LAYER).sort())
   })

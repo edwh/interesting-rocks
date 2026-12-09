@@ -131,6 +131,7 @@ The router is in hash mode (architecture.md); paths below are shown without the 
 | `LOG` | `log` | full height | S-12 |
 | `PICK` | `pick` | bar over the map | S-12 |
 | `DIALOG` | `dialog` | dialog | S-24 |
+| `OFFER` | `offer` | full height | S-01 (the nearby alerts offer, decision I-27) |
 
 The nearby card (S-17) and snackbars are overlays, not layers: they take no back entry.
 

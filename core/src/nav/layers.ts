@@ -13,6 +13,7 @@ export const LAYER = {
   LOG: 'log',
   PICK: 'pick',
   DIALOG: 'dialog',
+  OFFER: 'offer',
 } as const
 
 export type LayerKind = (typeof LAYER)[keyof typeof LAYER]
@@ -30,6 +31,7 @@ export const LAYER_KIND: Readonly<Record<LayerKind, LayerStyle>> = {
   log: 'full',
   pick: 'bar',
   dialog: 'dialog',
+  offer: 'full',
 }
 
 export interface LayerEntry {
