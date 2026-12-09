@@ -111,7 +111,8 @@ test.describe('the place card', () => {
     await expect(pin).toBeVisible()
     await pin.click()
     await expect(testid(page, 'layer-card')).toBeVisible()
-    await expect(testid(page, 'layer-card').getByRole('heading')).not.toHaveText('')
+    // The sheet's title (level 2) is the place's name; the card's sections below it (Recent visits) have their own headings.
+    await expect(testid(page, 'layer-card').getByRole('heading', { level: 2 })).not.toHaveText('')
   })
 })
 
