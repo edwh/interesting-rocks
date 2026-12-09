@@ -187,6 +187,45 @@ test('ST-BRAND-05 the splash screen is the flat green with the icon, and none of
   assert.equal(fs.readFileSync(path.join(RES, 'values/ic_launcher_background.xml'), 'utf8').includes('#FFFFFF'), false)
 })
 
+test('ST-BRAND-08 the iPhone app: its icon is the App Store icon, its launch screen is the flat green with the emblem, and Capacitor\'s default art is gone', () => {
+  const IOS = path.join(ROOT, 'mobile/ios/App/App')
+  const icons = path.join(IOS, 'Assets.xcassets/AppIcon.appiconset')
+  const iconSet = JSON.parse(fs.readFileSync(path.join(icons, 'Contents.json'), 'utf8'))
+  // one 1024 picture serves every size (Xcode 14 and later make the rest from it)
+  assert.deepEqual(iconSet.images.map((i) => [i.idiom, i.platform, i.size, i.filename]), [['universal', 'ios', '1024x1024', 'AppIcon-512@2x.png']])
+  const icon = path.join(icons, 'AppIcon-512@2x.png')
+  assert.equal(sha(icon), sha(path.join(ROOT, 'store/ios/icon-1024.png')), 'the app icon is the App Store icon')
+  assert.ok(!hasAlphaChannel(decodePng(icon)), 'the iPhone icon has no transparency (App Store Connect refuses one)')
+  assert.deepEqual(fs.readdirSync(icons).sort(), ['AppIcon-512@2x.png', 'Contents.json'])
+
+  const splashDir = path.join(IOS, 'Assets.xcassets/Splash.imageset')
+  const splashSet = JSON.parse(fs.readFileSync(path.join(splashDir, 'Contents.json'), 'utf8'))
+  assert.deepEqual(splashSet.images.map((i) => [i.idiom, i.filename, i.scale]), [['universal', 'splash-2732x2732.png', undefined]])
+  assert.deepEqual(fs.readdirSync(splashDir).sort(), ['Contents.json', 'splash-2732x2732.png'], 'Capacitor\'s default splash pictures are gone')
+  const splash = decodePng(path.join(splashDir, 'splash-2732x2732.png'))
+  assert.deepEqual([splash.width, splash.height], [2732, 2732])
+  assert.ok(!hasAlphaChannel(splash))
+  const green = greenOf()
+  const px = (x, y) => [0, 1, 2].map((k) => splash.data[(y * 2732 + x) * splash.channels + k])
+  const isGreen = (c) => c.every((v, k) => Math.abs(v - green[k]) <= 3)
+  // the corners and the edges of the narrowest screen's visible middle (a 9:19.5 phone shows the middle 46%) are green,
+  // and the emblem is in the middle, inside that band
+  for (const [x, y] of [[0, 0], [2731, 0], [0, 2731], [2731, 2731], [1366, 0], [1366, 2731], [740, 1366], [1992, 1366]]) {
+    assert.ok(isGreen(px(x, y)), `the launch picture at ${x},${y} is not the badge green`)
+  }
+  let ink = 0
+  for (let y = 1000; y < 1732; y += 4) for (let x = 1000; x < 1732; x += 4) if (!isGreen(px(x, y))) ink++
+  assert.ok(ink > 1000, 'the emblem is in the middle of the launch picture')
+
+  // the launch screen's own colour, behind the picture, is the same green (no white flash on a screen of another shape)
+  const board = fs.readFileSync(path.join(IOS, 'Base.lproj/LaunchScreen.storyboard'), 'utf8')
+  const colour = /<color key="backgroundColor" red="([\d.]+)" green="([\d.]+)" blue="([\d.]+)" alpha="1" colorSpace="custom" customColorSpace="sRGB"\/>/.exec(board)
+  assert.ok(colour, 'the launch screen has an sRGB background colour')
+  for (let k = 0; k < 3; k++) assert.ok(Math.abs(Number(colour[k + 1]) * 255 - green[k]) <= 1, 'the launch screen colour is the badge green')
+  assert.match(board, /image="Splash"/)
+  assert.doesNotMatch(board, /systemBackgroundColor/)
+})
+
 function jpegSize(file) {
   const b = read(file)
   assert.equal(b.readUInt16BE(0), 0xffd8, `${file} is not a JPEG`)

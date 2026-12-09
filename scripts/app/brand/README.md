@@ -21,7 +21,9 @@ hole); the project's cairn drawing in `core/src/icons` was not needed.
 | --- | --- |
 | `store/play/icon-512.png` | Google Play listing icon, 512 by 512, full square with the gold frame (Play rounds the corners) |
 | `store/play/feature-1024x500.png` | Play feature graphic: the middle of the logo and the name in gold, set in Newsreader (the app's heading font) |
-| `store/ios/icon-1024.png` | For later, the App Store icon, 1024 by 1024, full square, no transparency |
+| `store/ios/icon-1024.png` | The App Store icon, 1024 by 1024, full square, no transparency |
+| `mobile/ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png` | The iPhone app's icon: the same picture as the App Store icon (Xcode 14 and later make every smaller size from one 1024 picture) |
+| `mobile/ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732.png` and its `Contents.json` | The iPhone launch picture: the flat green with the emblem in the middle at 0.34 of the square, which the launch screen scales to cover the screen (on an upright phone the emblem is then about Android's 288dp); `LaunchScreen.storyboard` has the same green behind it. Made only when `mobile/ios` exists; Capacitor's two other default pictures are removed |
 | `mobile/android/app/src/main/res/mipmap-*/ic_launcher_foreground.png` | Adaptive icon foreground, 108 units at 108, 162, 216, 324 and 432 px |
 | `mobile/android/app/src/main/res/mipmap-*/ic_launcher_monochrome.png` | Themed icon layer (Android 13 and later), white on transparent, same sizes |
 | `mobile/android/app/src/main/res/mipmap-*/ic_launcher.png`, `ic_launcher_round.png` | Legacy launcher icons (before Android 8) at 48, 72, 96, 144 and 192 px: rounded square and circle |

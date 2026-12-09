@@ -414,6 +414,53 @@ def make_store(parts, outputs):
     outputs += [ROOT / "store/play/icon-512.png", ROOT / "store/ios/icon-1024.png"]
 
 
+IOS = ROOT / "mobile/ios/App/App/Assets.xcassets"
+# The launch picture is a square that the launch screen scales to cover the screen (Capacitor's layout: the shorter side
+# of the screen sees the middle of it). On a phone held upright the square is as tall as the screen, so the emblem's
+# share of the square is its share of the screen's height: 0.34 of a 844-point screen is Android's 288dp splash icon.
+IOS_SPLASH_PX = 2732
+IOS_SPLASH_EMBLEM = 0.34
+IOS_STALE = [  # Capacitor's default launch pictures
+    "mobile/ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732-1.png",
+    "mobile/ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732-2.png",
+]
+IOS_SPLASH_CONTENTS = """{
+  "images" : [
+    {
+      "filename" : "splash-2732x2732.png",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}
+"""
+
+
+def make_ios(parts, outputs):
+    """The iPhone app's icon (the App Store icon itself, one 1024 picture) and its launch picture (the flat green with
+    the emblem, as Android's splash). Only when the iOS project exists (npx cap add ios)."""
+    if not IOS.is_dir():
+        print("no iOS project: its icon and launch picture are not made")
+        return
+    icon = IOS / "AppIcon.appiconset/AppIcon-512@2x.png"
+    shutil.copyfile(ROOT / "store/ios/icon-1024.png", icon)
+    side = round(IOS_SPLASH_PX * IOS_SPLASH_EMBLEM)
+    sheet = Image.new("RGBA", (IOS_SPLASH_PX, IOS_SPLASH_PX), parts.green + (255,))
+    at = (IOS_SPLASH_PX - side) // 2
+    sheet.alpha_composite(parts.foreground(side), (at, at))
+    splash = IOS / "Splash.imageset/splash-2732x2732.png"
+    save_png(sheet.convert("RGB"), splash)
+    write_text(IOS / "Splash.imageset/Contents.json", IOS_SPLASH_CONTENTS)
+    outputs += [icon, splash, IOS / "Splash.imageset/Contents.json"]
+    for s in IOS_STALE:
+        p = ROOT / s
+        if p.exists():
+            p.unlink()
+
+
 def make_feature(parts, outputs):
     work = BUILD / "feature"
     work.mkdir(parents=True, exist_ok=True)
@@ -614,6 +661,7 @@ def main():
     outputs = []
     make_android(parts, outputs)
     make_store(parts, outputs)
+    make_ios(parts, outputs)
     make_feature(parts, outputs)
     make_site(parts, outputs)
     make_preview(parts, outputs)

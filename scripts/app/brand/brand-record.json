@@ -5,7 +5,7 @@
     "sha256": "981bacc99d89c4e3eab48d146d6ea4fe649fb3340a43bb29e643f2d07db4e8c2"
   },
   "scripts": {
-    "scripts/app/brand/make-icons.py": "74e952ad7fce87ec7494dd50822ba154d94e71842f4103b5d0e6ae7f96feb314",
+    "scripts/app/brand/make-icons.py": "d8b7df0c0a5ffa1e389ec14e895c2b3aa73bb86773e14f9658bb6cb51fece0b7",
     "scripts/app/brand/render-feature.mjs": "1aa9bc4a5ac3033ce945c02a24e20dce26f70adcb4e57bba4a8058fab0866bef",
     "scripts/app/brand/feature.template.html": "713b8b684f27c38c2016c4750d800c4daf984db4bc4a8fecb1483772094079d3",
     "scripts/app/brand/card.template.html": "d70883a59d59c12ec43593220d5f0952f3bf833d21533c176a20a644ddcae0db"
@@ -38,6 +38,9 @@
     "mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png": "4c53655d55b9a587fc9db3a287efde5bed6ba6db73bdec9aeded24f6c6f81b72",
     "mobile/android/app/src/main/res/values/ic_launcher_background.xml": "54f430646e2a899be576329ace43af3fe141368d93f7de7723d90d8470386811",
     "mobile/app/assets/brand/icon-192.png": "b320b1ea9a1a89d84cca492918044586a5f4a518c88451a643aec017273950f5",
+    "mobile/ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png": "b62b328947dd73a9fc606ad296bf5c2dd385fb930d80cb2469937f442890fba9",
+    "mobile/ios/App/App/Assets.xcassets/Splash.imageset/Contents.json": "9e101ac0dcb71e1afe15c6161f72e3bc80df1b2dd1304c9b5f1fe1e66a3c16e8",
+    "mobile/ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732.png": "225740d4f86ff48cc0118be38fea219b21154655f2fb98934af8973103ae60c3",
     "site/public/apple-touch-icon.png": "94dd280dff2a5e2bb7c0fbb98fad15a8411d41a42e18f27673201f452fa8b1c2",
     "site/public/favicon-192.png": "b320b1ea9a1a89d84cca492918044586a5f4a518c88451a643aec017273950f5",
     "site/public/favicon-32.png": "4536c000c5b055a049fd9990aef477e0e7a59f7c33eae31d4f2ef131be223fdb",
