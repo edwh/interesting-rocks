@@ -71,7 +71,8 @@ Queued, in this order:
    GitHub, which has not been done yet; search the tree for private data before the first push).
 6. The third wave: trips (REQ-21: researched and designed in `research/trips.md` and `design/trips.md`,
    decision I-23; nothing built); photos and comments from people, reviewed on the server, with position and
-   accuracy (REQ-22, decision I-29; not yet designed).
+   accuracy (REQ-22, decision I-29; not yet designed). Later still: a person submits a new place, theirs to see at
+   once and public only after review (REQ-23, decision I-32; not yet designed).
 7. A final `make verify` and emulator run.
 
 Known loose ends: two browser tests fail (BE-CARD-02: the card now has two "Recent visits" headings and the

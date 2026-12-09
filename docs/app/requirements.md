@@ -60,6 +60,9 @@ the reviews cite.
 
 > Yes. (9 December 2026, to: should every "found it" report carry the phone's position too?)
 
+> For later: submit a new place. User should always see their own submissions even if rejected but need
+> review before public. (9 December 2026)
+
 ## Requirements
 
 | Id | Requirement | How we know it is met |
@@ -86,6 +89,7 @@ the reviews cite.
 | REQ-20 iPhone | An iPhone build of the app, made by CircleCI on a Mac runner, delivered to TestFlight. | The CircleCI pipeline builds, tests and uploads it; the build appears in TestFlight. |
 | REQ-21 Alerts by what you are doing, and trips | On foot, the phone buzzes within a chosen distance of a place (REQ-12). Driving, it stays quiet. For a journey, the person puts in a destination, sees the likely route, and gets a list of the places within a chosen detour time of it, with no buzzing; chosen places can be handed to the phone's navigation app as stops. | Engine tests for quiet at driving speed; unit tests of the detour rules against recorded routes; browser tests of the trip screens with a stand-in router; one real route checked by hand. |
 | REQ-22 Photos and comments (third wave) | Signed in, a person can add photos and comments to a place, taking a photo with the phone's camera or choosing one. Uploads use Uppy and survive a poor connection. Nothing a person sends is shown to anyone else until the owner has reviewed it on the server. Every photo shown is credited, under a licence its taker agreed to. | Server tests of the upload, the review queue and what is public; app tests of taking, choosing, queuing offline and sending once; a browser test end to end; the store declarations updated for the camera and for photos. |
+| REQ-23 Submit a new place (later) | Signed in, a person can propose a place the map does not have: where it is, which layer it belongs in, a name and a note. From the moment they send it, it is on their own map and lists, on every phone they sign in on, marked as theirs with its state (waiting, accepted, not accepted), and it stays there whatever the owner decides. Nobody else sees it until the owner has reviewed and accepted it on the server; an accepted place joins the public data at the next data update. | Server tests of the review queue and of who can see what (the sender always; others only after acceptance; a place not accepted never public but still its sender's); app tests of proposing offline and sending once, and of the person's own places on the map in each state; a browser test end to end; the export that carries accepted places into the map's data, credited. |
 
 ## Readings taken where the request was open
 
@@ -173,3 +177,11 @@ These are decisions, written here so they can be corrected in one place.
     position is, is sent with it, because it helps to place things; the person is told and can switch it
     off for a photo. The owner sees it when reviewing; other people never do. The camera permission is asked for at the moment a photo is taken,
     never before (decision I-29).
+22. **Submitting a new place** is for a later wave, after photos and comments. A proposed place is its
+    sender's own from the moment it is made: they see it on the map and in their lists, on every phone
+    they sign in on. "Even if rejected" is read as: a proposal the owner does not accept stays visible to
+    its sender, marked as not accepted, until they remove it themselves; it never becomes public. Until the
+    owner accepts it nobody else sees it, and it is in no public status, export or data file. The position
+    is the phone's fix with its accuracy, or a pin the person places. The sender says it is their own
+    observation and agrees to its publication; the app warns of a place already on the map nearby
+    (decision I-32).
