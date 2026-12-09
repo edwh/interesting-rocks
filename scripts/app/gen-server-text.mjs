@@ -1,0 +1,60 @@
+#!/usr/bin/env node
+// Copies the words the Go server shows (the sign-in and deletion mail, and the pages it renders) from the one
+// catalogue, core/text/en-GB.json, into server/internal/webtext/en-GB.json, which the server embeds. A Go module
+// cannot embed a file from outside its folder, so the copy is committed and a test fails when it is stale
+// (decisions.md I-05).
+//
+//   node scripts/app/gen-server-text.mjs          write the copy
+//   node scripts/app/gen-server-text.mjs --check  exit 1 when the copy differs from a fresh generation
+//
+// Keys copied: every key starting with one of SERVER_PREFIXES, in catalogue order. Placeholders `{name}` are
+// kept as written; the server fills them in.
+
+import { readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
+export const CATALOGUE = join(ROOT, 'core', 'text', 'en-GB.json')
+export const SERVER_TEXT = join(ROOT, 'server', 'internal', 'webtext', 'en-GB.json')
+export const SERVER_PREFIXES = ['mail.', 'page.']
+
+/** The catalogue keys the server needs, in catalogue order. */
+export function serverKeys(catalogue) {
+  return Object.keys(catalogue).filter((k) => SERVER_PREFIXES.some((p) => k.startsWith(p)))
+}
+
+/** The whole text of the server's copy for a catalogue. */
+export function renderServerText(catalogue) {
+  const out = {}
+  for (const key of serverKeys(catalogue)) {
+    const text = catalogue[key]
+    if (typeof text !== 'string') throw new Error(`${key} is not a string`)
+    out[key] = text
+  }
+  return `${JSON.stringify(out, null, 2)}\n`
+}
+
+function main(argv) {
+  const catalogue = JSON.parse(readFileSync(CATALOGUE, 'utf8'))
+  const text = renderServerText(catalogue)
+  if (argv.includes('--check')) {
+    let current = ''
+    try {
+      current = readFileSync(SERVER_TEXT, 'utf8')
+    } catch {
+      /* missing counts as stale */
+    }
+    if (current !== text) {
+      console.error('gen-server-text: server/internal/webtext/en-GB.json is stale: run node scripts/app/gen-server-text.mjs')
+      return 1
+    }
+    console.log('gen-server-text: the server text is current')
+    return 0
+  }
+  writeFileSync(SERVER_TEXT, text)
+  console.log('gen-server-text: wrote server/internal/webtext/en-GB.json')
+  return 0
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) process.exitCode = main(process.argv.slice(2))

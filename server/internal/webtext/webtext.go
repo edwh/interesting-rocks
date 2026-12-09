@@ -1,0 +1,66 @@
+// Package webtext holds the words the server shows: the sign-in and deletion mail and the pages it renders.
+// They come from the one catalogue, core/text/en-GB.json. The file en-GB.json here is a generated copy
+// (node scripts/app/gen-server-text.mjs); a test fails when it is stale. Nothing a person reads is written in Go.
+package webtext
+
+import (
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"sort"
+	"strings"
+)
+
+//go:embed en-GB.json
+var raw []byte
+
+var text map[string]string
+
+func init() {
+	if err := json.Unmarshal(raw, &text); err != nil {
+		panic("webtext: en-GB.json is not a JSON object of strings: " + err.Error())
+	}
+}
+
+// Lookup returns the text for a key.
+func Lookup(key string) (string, bool) {
+	v, ok := text[key]
+	return v, ok
+}
+
+// Get returns the text for a key and panics when there is none: a missing key is a build error, found by the
+// first test that renders the page, never a blank in front of a person.
+func Get(key string) string {
+	v, ok := text[key]
+	if !ok {
+		panic(fmt.Sprintf("webtext: no text for key %q: add it to core/text/en-GB.json and run node scripts/app/gen-server-text.mjs", key))
+	}
+	return v
+}
+
+// Keys lists the keys held, sorted.
+func Keys() []string {
+	out := make([]string, 0, len(text))
+	for k := range text {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// Format returns the text for key with each {name} replaced by the value paired with it in kv
+// (name1, value1, name2, value2, ...).
+func Format(key string, kv ...string) string {
+	args := make(map[string]string, len(kv)/2)
+	for i := 0; i+1 < len(kv); i += 2 {
+		args[kv[i]] = kv[i+1]
+	}
+	return fill(Get(key), args)
+}
+
+func fill(s string, args map[string]string) string {
+	for name, val := range args {
+		s = strings.ReplaceAll(s, "{"+name+"}", val)
+	}
+	return s
+}
