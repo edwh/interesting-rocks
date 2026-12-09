@@ -9,7 +9,8 @@ import { forceStop, launch, scenario, sendLink, sh, waitBeacon, waitReady, APP_I
 const VISITED = 'wd-q1055469' // Cerne Abbas Giant
 const WANTED = 'arch-at-goodwood'
 
-const db = (sql) => sh(`run-as ${APP_ID} sqlite3 databases/meSQLite.db "${sql}"`).trim()
+// Waits up to 10 s for a write of the app's to finish (the database keeps a rollback journal; a read during a write is busy).
+const db = (sql) => sh(`run-as ${APP_ID} sqlite3 -cmd '.timeout 10000' databases/meSQLite.db "${sql}"`).trim()
 const ids = (table) => db(`SELECT place_id FROM ${table} WHERE removed = 0 ORDER BY place_id`).split('\n').filter(Boolean)
 
 async function command(text) {

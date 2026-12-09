@@ -17,7 +17,9 @@ import { ROOT } from './lib/emu.mjs'
 
 const AX = PLACES.axbridge
 const ROUTE = approach(AX, { fromM: 600, endM: 25, steps: 4 })
-const userDb = (sql) => sh(`run-as ${APP_ID} sqlite3 databases/meSQLite.db "${sql}"`, { allowFail: true }).trim()
+// The user database keeps a rollback journal: a read while the app writes (its sync, the outbox) is refused as busy, which
+// read as an empty answer here and failed EM-ALERT-05 with "the visited row is """; the shell now waits up to 10 s for it.
+const userDb = (sql) => sh(`run-as ${APP_ID} sqlite3 -cmd '.timeout 10000' databases/meSQLite.db "${sql}"`, { allowFail: true }).trim()
 
 async function withPictures(fn) {
   const pics = await startPicServer({ root: ROOT, port: PIC_PORT })
