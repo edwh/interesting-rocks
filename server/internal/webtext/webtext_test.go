@@ -61,6 +61,24 @@ func TestWebText(t *testing.T) {
 		}
 	})
 
+	t.Run("SV-TEXT-04 a value that holds another placeholder's name is inserted as written, on every run (SD-7) [REQ-10]", func(t *testing.T) {
+		// Values are filled in one pass over the template: a value is never scanned again, whatever the order
+		// the names come in. Before the fix the map order decided whether {field} inside the text was replaced.
+		want := "Artist: X {field} Y {text} {nope} Z"
+		for i := 0; i < 200; i++ {
+			got := Fill("{field}: {text}", map[string]string{"field": "Artist", "text": "X {field} Y {text} {nope} Z"})
+			if got != want {
+				t.Fatalf("run %d: %q, want %q", i, got, want)
+			}
+		}
+		if got := Fill("{a}{b}", map[string]string{"a": "{b}", "b": "{a}"}); got != "{b}{a}" {
+			t.Fatalf("swapped values: %q", got)
+		}
+		if got := Fill("{} {x y} {x}", map[string]string{"x": "1"}); got != "{} {x y} 1" {
+			t.Fatalf("text that is not a placeholder: %q", got)
+		}
+	})
+
 	t.Run("SV-TEXT-03 a key that is not in the copy is a loud failure, not an empty string [REQ-07]", func(t *testing.T) {
 		defer func() {
 			if recover() == nil {

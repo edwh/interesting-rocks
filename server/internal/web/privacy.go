@@ -36,14 +36,16 @@ func (v NoticeValues) Fill(text string) string {
 		{"delete_url", v.DeleteURL, "[PUBLIC_URL]/account/delete"},
 		{"log_days", v.LogDays, "[LOG_DAYS]"},
 	}
+	args := make(map[string]string, len(pairs))
 	for _, p := range pairs {
 		val := strings.TrimSpace(p.value)
 		if val == "" {
 			val = p.marker
 		}
-		text = strings.ReplaceAll(text, "{"+p.name+"}", val)
+		args[p.name] = val
 	}
-	return text
+	// One pass over the notice (webtext.Fill), so a configured value holding "{contact}" is shown as written.
+	return webtext.Fill(text, args)
 }
 
 // PrivacyPage answers GET /privacy: the notice with the values filled in. It is built once.

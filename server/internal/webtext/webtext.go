@@ -7,8 +7,8 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"sort"
-	"strings"
 )
 
 //go:embed en-GB.json
@@ -58,9 +58,19 @@ func Format(key string, kv ...string) string {
 	return fill(Get(key), args)
 }
 
-func fill(s string, args map[string]string) string {
-	for name, val := range args {
-		s = strings.ReplaceAll(s, "{"+name+"}", val)
-	}
-	return s
+// placeholder is a {name} in a template: lower-case letters, digits and underscores.
+var placeholder = regexp.MustCompile(`\{[a-z0-9_]+\}`)
+
+// Fill replaces each {name} of the template s that args holds with its value, in one pass over the template, so
+// a value is never scanned again: text a person wrote that happens to hold "{field}" is shown as written (SD-7).
+// A {name} that args does not hold is left as it is.
+func Fill(s string, args map[string]string) string {
+	return placeholder.ReplaceAllStringFunc(s, func(m string) string {
+		if v, ok := args[m[1:len(m)-1]]; ok {
+			return v
+		}
+		return m
+	})
 }
+
+func fill(s string, args map[string]string) string { return Fill(s, args) }
