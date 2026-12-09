@@ -52,13 +52,14 @@ p { margin: 0 0 1em }
 a.call:hover { background: var(--sand); border-color: var(--sand); color: var(--on-sand) }
 .call.soon { background: transparent; color: var(--ink); border: 1.5px dashed var(--edge); cursor: default }
 .calls-note { margin: 10px 0 0; font-size: .875rem; color: var(--muted); max-width: 46ch }
-.calls-note.centre { margin: 14px auto 0; text-align: center }
+.calls-note.centre { margin: 14px auto 0; text-align: center; text-wrap: pretty }
+.cta .calls-note { margin-bottom: 0 }
 
 /* Home: hero */
 .hero { padding: 48px 0 56px }
 .hero .wrap { display: grid; gap: 40px; align-items: center; grid-template-columns: minmax(0, 1fr) }
 .hero .wrap > * { min-width: 0 }
-.eyebrow { font: 500 .75rem/1.3 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 12px }
+.eyebrow { font: 500 .75rem/1.3 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 12px; text-wrap: balance }
 .hero h1 { font-size: clamp(2.4rem, 8vw, 3.9rem); font-weight: 600; margin-bottom: 18px }
 .lede { font-size: 1.15rem; color: var(--muted); max-width: 34em; margin-bottom: 26px }
 .hero .alt { margin: 18px 0 0; font-size: .95rem }
@@ -124,7 +125,7 @@ a.call:hover { background: var(--sand); border-color: var(--sand); color: var(--
 
 .cta { text-align: center; padding: 48px 20px; border: 1px solid var(--rule); border-radius: 10px; background: var(--panel) }
 .cta h2 { margin-bottom: 10px }
-.cta p { color: var(--muted); max-width: 36em; margin: 0 auto 22px }
+.cta p { color: var(--muted); max-width: 36em; margin: 0 auto 22px; text-wrap: balance }
 
 /* Footer */
 .site-footer { border-top: 1px solid var(--rule); padding: 28px 0 36px; font-size: .9rem; color: var(--muted) }
