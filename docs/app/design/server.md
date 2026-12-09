@@ -971,3 +971,84 @@ None that make a requirement impossible. Three points where this design reads th
 ## Not in this version
 
 Push notifications; photo uploads; a second server or any clustering; a typed sign-in code; admin impersonation; a web app for ordinary users; per-report public comments; automatic acceptance of any correction; automatic archive of a place; server-side search; analytics or metrics export (`/v1/health` only); automatic offsite backup; a "report this" control for other people's content (no other person's content is shown); rate limits shared across machines; a CAPTCHA.
+
+## As built
+
+What the server's builders (milestone 3, three agents) and the fixers after review round 2 (9 December 2026) did
+differently from the sections above, and why. Nothing here has run on a real machine, with real SMTP or behind a
+real proxy: the tests, a dry run of `deploy.sh` and local runs with the file mailer are the proof.
+
+**Packages and files.** The feature packages are `reports`, `status`, `syncstore`, `review`, `export`,
+`suggestions`, `privacy`, `prune`, `datafiles`, `web` and `webtext`, not the names of the design (`report`,
+`rollup`, `syncx`). The roll-up constants are in `internal/status/constants.go`, the queue's in
+`internal/review/constants.go`. Each feature adds its routes from one file of package `api` (`RegisterFeature`);
+`internal/README.md` says how. The corrections script's tests are in `scripts/layers/test/` with hand-written golden
+case files, not beside the script.
+
+**Pipeline (D-SRV-10).** The request id comes first and logging sits outside panic recovery, so a panic's 500 is
+logged with its status; the client address is worked out before the security headers because HSTS depends on a
+trusted proxy. Error `message` strings are English constants in `api/errors.go` (the app words its own text from
+`error`); every word of a page or mail comes from the catalogue. Default `LISTEN` is `127.0.0.1:8480` in production
+and `127.0.0.1:7411` in development and test (this machine's port range).
+
+**Limits added after review 2.**
+- SD-3: one client address may hold at most a quarter of `MAX_INFLIGHT` (8 of 32) at once; its next request is
+  503 busy and every other address is still served. A request with a body must deliver it within 10 seconds of
+  taking its slot (`BodyReadTime`), not the 15-second `ReadTimeout`. Proxies that buffer request bodies (nginx by
+  default) hide slow senders anyway; Caddy's `reverse_proxy` streams them.
+- SD-4: one address may hold at most 2 of the `MAX_DOWNLOADS` slots; every write of a download gets a fresh
+  30-second deadline (no progress for 30 s cuts it), never past 10 minutes from the start; `manifest.json` takes no
+  slot, so the app's update check is never refused for downloads.
+- I-19: sign-in mail may use at most `RATE_MAIL_SIGNIN_SHARE` (80) per cent of `RATE_MAIL_PER_HOUR`; past it,
+  `POST /v1/auth/start` is 429, so deletion and review mail keep at least a fifth of the hour.
+
+**Mail after the answer (D-SRV-15).** The web forms' mail queue writes to the server log (it wrote to nothing: SA-06):
+a failed send logs `queued mail not sent` with its kind, a full queue `mail queue full`. The review sign-in form logs
+when the mail ceiling holds a link back (SA-01b). The deletion form no longer looks the address up between the flush
+and the end of its answer: it hands the typed address to the queue's worker, which does the lookup, the limit, the
+write and the send (SD-9), so the answer's timing is the same for every address.
+
+**Community status (7.1 to 7.3, decisions.md I-08 revised).** `MinAccountAge` is 48 hours; an account whose address
+is on `REVIEWER_EMAILS` is exempt, checked against the list at each recompute (so removing a reviewer applies from the
+next recompute of each place). The maturity sweep runs at the top of every hour and in the daily prune. Report create
+looks the id up before it counts limits, so a retry after a lost answer is never refused by a limit the first
+attempt used (D-API-35); the 5-a-day count per place includes withdrawn reports.
+
+**Review.** A review session's idle clock restarts only on form posts, never on a GET. The page shows why a decision
+failed and lists the reviewer's recent decisions with Undo (until exported); `/review/suggestions` is the page of
+E25. A handle shared by two accounts is refused as ambiguous rather than resolved to the first (SA-04). The queue
+cursor is an offset into the 300-part window. Review items show the place id and the source id the phone sent
+(SD-1); `apply-corrections.mjs` measures a move from the built record, flags a name that differs from it, refuses
+unusable keys and layers (SD-2), and strips control, direction-changing and invisible characters from what it
+publishes (SD-6). Placeholders in page and mail words are filled in one pass, so a person's text holding `{field}`
+is shown as written (SD-7).
+
+**Accounts.** E09 signs out only a device bound to the caller's account; a device of no account is 404 like an
+unknown id (SA-07), except one this account itself signed in before (an approved link), which stays the idempotent
+200 of api.md 6.2.
+
+**Settings and signals.** Settings are read once at start. SIGHUP is caught, logged and ignored (SA-05): S-34's
+"or sending SIGHUP" and the Open issues row cannot be met, because systemd reads the root-only settings file only
+when it starts the service, so the process has nothing new to read. A removed reviewer loses access at the restart.
+`MAIL_PROVIDER` names the mail provider for the privacy notice's `{mailer}`; `check-config` warns when it is empty.
+
+**Retention and deletion (3.4, 10).** Both connection pools set `secure_delete`, so deleted rows are overwritten
+in the file; the daily prune ends with `wal_checkpoint(TRUNCATE)`, which empties the WAL that held older page images
+(SD-5). The pre-migrate copies in `backups/` are removed after 30 days. `rocks-server backup [--to DIR]` writes
+`rocks-<yyyymmdd>.db.gz` dated by the injected clock and keeps `BACKUP_KEEP`; the daily prune follows the injected
+clock through `prune.Loop`. The privacy notice now says a report keeps the day, the moment the app made it (in its
+id) and when the server received it (SD-8), which is what is stored.
+
+**Smaller differences.** Suggestion limits answer 429 `rate_limited` (no code of their own). The export carries
+more than the api.md example (app version per device, the writing device per sync row, every suggestion field). E20
+for the store-reviewer account answers `{sent:true}` and sends nothing. Data files answer 503 busy with Retry-After
+30 when the slots are full. `deploy.sh` adds `--arch`, `--data-dir` and `--health-url` and copies only the files the
+manifest names; the backup unit adds `PrivateNetwork=yes`.
+
+**Sizing (15).** `TestSizing` in `internal/api` loads 120,000 status records and 5,000 reports (14,000 parts
+pending, 500 accounts), not the 200,000 reports of the text, and times the requests through the whole pipeline. On
+the build machine, quiet: a changes page of 1,000 in about 5 ms (budget 50), 100 ids in about 2 ms (budget 20), the
+review queue in about 160 ms (no figure in the text; budget set at 1 s), 50 requests at once with 25 writes in about
+120 ms with no locked database, 55 MB resident (budget 150). The queue compares agreement only within each (kind,
+place) group (a scan of every pair took 2 s). Under `-race` the times and memory are logged, not held; `make
+verify-server` runs the sizing tests without `-race` first.

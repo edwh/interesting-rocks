@@ -830,3 +830,38 @@ Server tests are Go (`go test -race`) through `httptest` with a fake mailer and 
 ## Not in this version
 
 Photo uploads; push notifications; a missing-place report (a new place goes through "Suggest a data source"); anonymous (signed-out) reports; a typed fallback code for sign-in; an admin API outside the allow-list; webhooks; bulk status download as a file; GraphQL; server-side search; importing visits from the website through the API (the app imports locally and then syncs); end-to-end encryption of sync rows.
+
+## As built
+
+Where the Go server (milestone 3, and the fixes after review round 2 on 9 December 2026) answers differently from
+the sections above. `design/server.md`, "As built", has the reasons on the server's side.
+
+- **E05 `POST /v1/auth/start`**: besides the limits of section 5, 429 `rate_limited` once sign-in mail has used
+  `RATE_MAIL_SIGNIN_SHARE` (80) per cent of the hourly mail ceiling (decisions.md I-19). Retry-After is the time
+  until the hour's oldest sign-in mail is an hour old.
+- **E09 `POST /v1/me/devices/{id}/signout`**: a device that belongs to no account is 404 `not_found`, the same as an
+  unknown id, and its waiting links are left alone (review 2, SA-07). The call stays idempotent for a device this
+  account signed in before (an approved link of this account): 200 again, nothing changed.
+- **E11 create**: the id is looked up before any limit is counted, so a replay is 200 even when the limits are used
+  up (D-API-35). The five-a-day count per place includes withdrawn reports. Free text (note, place name, detail
+  text, place src) refuses control, direction-changing, zero-width and line or paragraph separator characters
+  (review 2, SD-6) with 400 `invalid`.
+- **E14 `DELETE /v1/reports/{id}`**: answers the E13 item shape, not `{report: ...}`, to match the client's type.
+- **E15 and E16**: a report counts only once its account is 48 hours old, unless the account's address is on the
+  reviewer allow-list (decisions.md I-08 revised); the hourly maturity sweep then gives the place a new status
+  number.
+- **E17**: both the 5-a-day and the 20-open limits answer 429 `rate_limited` (no code of their own). Retry-After is
+  the time until the oldest of the day's suggestions is 24 hours old, or 3600 for the open limit.
+- **E19 export**: carries more than the example: the app version of each device, the device that wrote each sync
+  row, `withdrawnDay`, and every stored suggestion field.
+- **E20** for the store-reviewer account answers `{ "sent": true }` and sends nothing.
+- **E26 `/data/`**: at most 2 downloads at once from one client address (the third is 503 `busy`, Retry-After 30,
+  while others are served); a download that makes no progress for 30 seconds is cut; `manifest.json` needs no
+  download slot (review 2, SD-4).
+- **Every route**: one client address holds at most a quarter of `MAX_INFLIGHT` requests at once; beyond it, 503
+  `busy` with Retry-After 2 for that address only. A request body must arrive within 10 seconds of the request
+  being taken on, or the connection is closed (review 2, SD-3).
+- **Pages**: the deletion form (`POST /account/delete`) answers before anything is looked up; the lookup, the
+  limits and the mail run afterwards in the mail queue's worker (review 2, SD-9). A refused deletion confirmation
+  shows `page.delete.failed`. `/` and `/robots.txt` exist; `/review/suggestions` is E25 as a page.
+- **Error messages** are English constants on the server; the app words its own text from `error`.

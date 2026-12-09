@@ -1456,3 +1456,62 @@ for several places; inline text replies; a "pause for a day" control; an alert f
 photo is nearby; sharing a position with a report from a notification; widgets; wear devices; a battery-optimisation exemption
 request; automatic restart after a kill without a tap (unless the emulator proves the sticky restart allowed, in which case
 it is simply kept).
+
+## 18. As built
+
+What the builders of milestone 2 (the engines in core and Kotlin, the native plugin, the emulator proof) and the fixers
+after review round 2 (9 December 2026) did differently from the sections above, and why.
+
+**Engines (core/src/alerts, Kotlin engine).**
+- The wire types stay in `core/src/ports/alerts.ts`, where milestone 1 put them, and are re-exported rather than declared
+  twice. Names other areas also use carry an `Alert` prefix in `alerts/index.ts` (`AlertFix`, `AlertClock`,
+  `AlertOutboxRow`).
+- Plan level S is the number 4 (levels 0 to 4). `policy.json`'s `planLevels` rows carry a `belowM` edge (300, 1000,
+  3000, null) so Kotlin reads the band edges from the file.
+- Log entries later than the fix's wall time (the clock went back) are ignored by the minimum-gap and hourly limits.
+- Details left open by the text: whole metres round half up (for ranking ties and the text); the bearing rounds half up
+  mod 360; a cut text is the first n-1 characters and an ellipsis; a credit is cut hard at 80 characters with no entity
+  decoding; expired entries are forgotten on the first accepted fix and then every 10 minutes or more of elapsed time;
+  a non-finite wall or elapsed time is invalid.
+- The 0.5 m margin rule is read as the distance from a fix's distance to the nearest half-metre point where the shown
+  text changes, because whole-metre rounding is never 0.5 m from a half-metre boundary; the plan band edges keep the
+  same 0.5 m.
+- Tests sit beside the code (`core/src/alerts/*.test.ts`). The trace fixtures are hand-written (no `gen/` folder) and
+  emulator walks live with the emulator scenarios (12.4); a step may carry a note, a null coordinate means NaN, and
+  `index.json` lists the traces.
+- Kotlin: `PointIndex.forEachInBox` takes a visitor with primitive parameters so a search makes no object per record
+  (`forEachRecordInBox` gives the design's form); `PointsFile` checks the 16 hash bytes the file carries; a trace with
+  a policy override is reported unsupported by the JVM runner (no trace has one); the JVM tests read JSON with a small
+  hand-written reader, because no dependency may be added.
+
+**Native plugin (ir-alerts).**
+- `active.json` is the first authority for the data files, read on every locate; the paths given by `setDataFiles` are
+  the fallback. Allowed roots include the databases folder, where the places database lives.
+- `ir-alerts.db` version 1 has a `navigate` column, so a cold-start `takeTaps` can say the tap asked for directions.
+  The directions fallback (no map app) uses its own data address so it does not replace the tap's PendingIntent.
+- `TapBook.pending()` also hands over, once, status and problem taps made before the page asked.
+- The picture fetcher adds the failure codes `http` and `redirect`.
+- Notification words come from `strings.xml` (generated from the catalogue), except the engine's titles and lines,
+  which `Texts.kt` still types in English; a test holds `Texts.statusText` to the catalogue.
+- The plugin class stays at `io.github.edwh.interestingrocks.alerts.IrAlertsPlugin` (registered there). The manifest
+  keeps the background-location line only as a `tools:node="remove"`, and a test fails on any other mention.
+- After a kill, the system's restart never resumes silently: it posts the resume notice and stops. A boot posts the
+  notice only when exploring was interrupted. "Location off" is declared only when the system switch is off, not when
+  fixes stop indoors; its 60-minute pause runs from a one-shot task.
+- The status text throttle uses the monotonic clock, and the first count replaces "Waiting for a GPS fix" at once.
+- The scenarios on the emulator use a debug-only hook that asks for high accuracy at every plan level (a balanced
+  request gets no position on the emulator), a second APK with fixture data and a local picture host, and injected
+  repeat walks (console positions seconds apart look like a vehicle). The emulator reports speed 0, so the speed gate
+  is proved only by the engine tests and the injected walks.
+
+**After review round 2.**
+- AP-02: the short while-open disclosure and the background disclosure are accepted separately (8.2):
+  `disclosureOpenVersion` and `disclosureVersion`. Exploring needs the background one, and only that one is given to
+  the plugin, so its start guard cannot pass on the short text.
+- AP-05: coming back to the front drains the outbox and takes the taps not yet consumed.
+- AP-06: a notification visit is applied once by row id. Applied row ids are kept 30 days in a small ledger in the
+  app's preferences, written after the visit, instead of the user-database table `applied_native_outbox` of 7.3 and
+  14: the same rule without a new table. A crash between the visit and the ledger replays a row whose place is already
+  visited, which changes nothing.
+- AP-01 and I-18 concern the map, not the alerts: while the map follows the person it asks for no tile finer than zoom
+  14.
