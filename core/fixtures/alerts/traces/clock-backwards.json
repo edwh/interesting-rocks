@@ -1,0 +1,36 @@
+{
+  "format": 1,
+  "name": "clock-backwards",
+  "about": "The phone's wall clock is set back a day. An alert that was recorded in the future of the new time must not lock the person out of other alerts, and the place that was told stays told. When the clock goes forward again the rate limits count only the alerts that are really in the last minute and hour.",
+  "policyVersion": 1,
+  "startWall": "2026-06-14T10:00:00Z",
+  "utcOffsetMin": 0,
+  "settings": { "units": "mi" },
+  "layers": [
+    { "idx": 0, "key": "wells", "name": "Holy wells", "curated": false }
+  ],
+  "places": [
+    { "n": 1, "id": "wells-a", "name": "Well A", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.20000, "lon": -1.80000 },
+    { "n": 2, "id": "wells-b", "name": "Well B", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.30000, "lon": -1.80000 },
+    { "n": 3, "id": "wells-c", "name": "Well C", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.40000, "lon": -1.80000 }
+  ],
+  "marks": { "visited": [], "wanted": [], "hidden": [] },
+  "state": { "fired": [], "alertLog": [] },
+  "steps": [
+    { "t": 0, "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
+    { "t": 5000, "note": "alert at 10:00:05 on 14 June",
+      "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": { "kind": "single", "placeIds": ["wells-a"] }, "reason": null } },
+    { "t": 100000, "skewMs": -86400000, "note": "the clock is set back 24 hours" },
+    { "t": 110000, "note": "Well A is still told (its record says 14 June, the clock now says 13 June)",
+      "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 300000, "note": "Well B: the earlier alert is in the clock's future and does not hold this one back",
+      "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
+    { "t": 305000, "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": { "kind": "single", "placeIds": ["wells-b"] }, "reason": null } },
+    { "t": 400000, "skewMs": 86400000, "note": "the clock is put right again" },
+    { "t": 500000, "fix": { "lat": 51.39911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
+    { "t": 505000, "note": "Well C: the first alert is 500 s old and the second a day old",
+      "fix": { "lat": 51.39911, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": { "kind": "single", "placeIds": ["wells-c"] }, "reason": null } }
+  ]
+}

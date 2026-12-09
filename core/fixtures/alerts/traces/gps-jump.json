@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "name": "gps-jump",
+  "about": "A 400 m jump in 2 s (200 m/s) is rejected. A second fix that agrees with the jump makes it the new baseline: the count of inside fixes starts again, and two more inside fixes alert. A jump followed by a fix back where the person was is dropped as a spike and nothing alerts.",
+  "policyVersion": 1,
+  "startWall": "2026-06-14T10:00:00Z",
+  "utcOffsetMin": 0,
+  "settings": { "units": "mi" },
+  "layers": [
+    { "idx": 0, "key": "wells", "name": "Holy wells", "curated": false }
+  ],
+  "places": [
+    { "n": 1, "id": "wells-a", "name": "Well A", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.20000, "lon": -1.80000 },
+    { "n": 2, "id": "wells-b", "name": "Well B", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.30000, "lon": -1.80000 }
+  ],
+  "marks": { "visited": [], "wanted": [], "hidden": [] },
+  "state": { "fired": [], "alertLog": [] },
+  "steps": [
+    { "t": 0, "note": "500 m from Well A",
+      "fix": { "lat": 51.19550, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 2000, "note": "401 m away 2 s later: a jump",
+      "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "jump", "ops": [] } },
+    { "t": 4000, "note": "the same place again: the jump is accepted as the new position, and counts as the first inside fix",
+      "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
+    { "t": 9000, "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": { "kind": "single", "placeIds": ["wells-a"] }, "reason": null } },
+    { "t": 300000, "note": "Well B: 500 m away",
+      "fix": { "lat": 51.29550, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 302000, "note": "a spike into the radius",
+      "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "jump" } },
+    { "t": 304000, "note": "back where the person was: the spike is dropped",
+      "fix": { "lat": 51.29550, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 310000, "fix": { "lat": 51.29550, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 312000, "note": "another spike: rejected again, as nothing agrees with it",
+      "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "jump" } },
+    { "t": 314000, "fix": { "lat": 51.29550, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } }
+  ]
+}

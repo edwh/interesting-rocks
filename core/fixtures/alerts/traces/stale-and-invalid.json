@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "name": "stale-and-invalid",
+  "about": "A fix with the same or an earlier elapsed time than the last accepted one is stale; a fix with no latitude or longitude (null stands for NaN), at (0, 0), or outside the range of latitude and longitude is invalid. None of them count or end a streak: the fixes after them go on as if they had not come.",
+  "policyVersion": 1,
+  "startWall": "2026-06-14T10:00:00Z",
+  "utcOffsetMin": 0,
+  "settings": { "units": "mi" },
+  "layers": [
+    { "idx": 0, "key": "wells", "name": "Holy wells", "curated": false }
+  ],
+  "places": [
+    { "n": 1, "id": "wells-a", "name": "Well A", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.20000, "lon": -1.80000 }
+  ],
+  "marks": { "visited": [], "wanted": [], "hidden": [] },
+  "state": { "fired": [], "alertLog": [] },
+  "steps": [
+    { "t": 10000, "note": "186 m from the well",
+      "fix": { "lat": 51.19833, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 10000, "note": "the same elapsed time, inside the radius: stale",
+      "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "stale" } },
+    { "t": 9000, "note": "an earlier time: stale",
+      "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "stale" } },
+    { "t": 11000, "note": "no latitude",
+      "fix": { "lat": null, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "invalid" } },
+    { "t": 12000, "note": "no longitude",
+      "fix": { "lat": 51.19911, "lon": null, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "invalid" } },
+    { "t": 13000, "note": "(0, 0)",
+      "fix": { "lat": 0.0, "lon": 0.0, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "invalid" } },
+    { "t": 14000, "note": "latitude over 90",
+      "fix": { "lat": 91.0, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "invalid" } },
+    { "t": 15000, "note": "longitude under -180",
+      "fix": { "lat": 51.19911, "lon": -181.0, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "invalid" } },
+    { "t": 16000, "note": "longitude over 180",
+      "fix": { "lat": 51.19911, "lon": 181.0, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "invalid" } },
+    { "t": 20000, "note": "the first fix that counts inside the radius",
+      "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
+    { "t": 25000, "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": { "kind": "single", "placeIds": ["wells-a"] }, "reason": null } }
+  ]
+}

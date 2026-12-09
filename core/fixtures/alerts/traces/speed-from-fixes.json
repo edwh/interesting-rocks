@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "name": "speed-from-fixes",
+  "about": "The phone gives no speed (null). A cyclist's speed is worked out from the distance between fixes over the time between them (8 m/s here) and the speed gate holds the alert back while passing the well; when the cyclist slows to 1 m/s the smoothed speed falls under 6 m/s and the well that was passed over alerts.",
+  "policyVersion": 1,
+  "startWall": "2026-06-14T10:00:00Z",
+  "utcOffsetMin": 0,
+  "settings": { "units": "mi" },
+  "layers": [
+    { "idx": 0, "key": "wells", "name": "Holy wells", "curated": false }
+  ],
+  "places": [
+    { "n": 1, "id": "wells-cyclist", "name": "Cyclist Well", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.20300, "lon": -1.80000 }
+  ],
+  "marks": { "visited": [], "wanted": [], "hidden": [] },
+  "state": { "fired": [], "alertLog": [] },
+  "steps": [
+    { "t": 0, "note": "no speed yet: there is no earlier fix to work it out from",
+      "fix": { "lat": 51.20000, "lon": -1.80000, "acc": 20, "speed": null }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 10000, "note": "80 m in 10 s is 8 m/s: over the gate whether or not a place is near",
+      "fix": { "lat": 51.20072, "lon": -1.80000, "acc": 20, "speed": null }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 20000, "fix": { "lat": 51.20144, "lon": -1.80000, "acc": 20, "speed": null }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 30000, "note": "93 m from the well: inside the radius, trusted accuracy, but 8 m/s is over the gate",
+      "fix": { "lat": 51.20216, "lon": -1.80000, "acc": 20, "speed": null }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 40000, "fix": { "lat": 51.20288, "lon": -1.80000, "acc": 20, "speed": null }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 50000, "note": "11 m in 10 s is 1.1 m/s; smoothed it is 0.5 x 1.1 + 0.5 x 8 = 4.6, under the gate",
+      "fix": { "lat": 51.20298, "lon": -1.80000, "acc": 20, "speed": null },
+      "expect": { "alert": { "kind": "single", "placeIds": ["wells-cyclist"], "text": "Holy wells, right here" }, "reason": null } }
+  ]
+}
