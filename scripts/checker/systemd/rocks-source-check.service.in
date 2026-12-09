@@ -13,7 +13,10 @@ Type=oneshot
 WorkingDirectory=@REPO@
 Environment=PATH=@PATH@
 Environment=LANG=C.UTF-8
-ExecStart=@NODE@ @REPO@/scripts/checker/check.mjs run --timer
+# $CHECKER_ARGS is normally unset and adds nothing. For a one-off run of this service with other options:
+#   systemctl --user set-environment CHECKER_ARGS='--only follies --force follies --judge-limit 5'
+#   systemctl --user start rocks-source-check.service; systemctl --user unset-environment CHECKER_ARGS
+ExecStart=@NODE@ @REPO@/scripts/checker/check.mjs run --timer $CHECKER_ARGS
 # Low priority on a shared machine: the lowest CPU niceness, batch scheduling and idle disk priority, inherited by
 # every fetch script it starts. The check also waits (up to 4 hours) while the load average is high.
 Nice=19

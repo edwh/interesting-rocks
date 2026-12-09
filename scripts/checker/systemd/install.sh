@@ -10,17 +10,18 @@ REPO="$(cd "$HERE/../../.." && pwd)"
 UNIT=rocks-source-check
 DEST="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 
-NODE="$(command -v node || true)"
+# type -P: the program file on PATH, never a shell function or alias of the same name.
+NODE="$(type -P node || true)"
 [ -n "$NODE" ] || { echo "node is not on PATH: open a shell where node works and run this again" >&2; exit 1; }
 NODE="$(readlink -f "$NODE")"
 MAJOR="$("$NODE" -p 'process.versions.node.split(".")[0]')"
 [ "$MAJOR" -ge 22 ] || { echo "Node 22 or newer is needed (found $MAJOR)" >&2; exit 1; }
-PY="$(command -v python3 || true)"
+PY="$(type -P python3 || true)"
 [ -n "$PY" ] || { echo "python3 is not on PATH" >&2; exit 1; }
 # The folders the service needs on its PATH: Node's, the claude tool's (when installed; without it the advisory
 # step leaves its items queued), python3's, and the system's.
 DIRS="$(dirname "$NODE")"
-CLAUDE="$(command -v claude || true)"
+CLAUDE="$(type -P claude || true)"
 [ -n "$CLAUDE" ] && DIRS="$DIRS:$(dirname "$CLAUDE")"
 DIRS="$DIRS:$(dirname "$PY"):/usr/local/bin:/usr/bin:/bin"
 
