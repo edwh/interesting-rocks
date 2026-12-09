@@ -9,6 +9,7 @@ import type { LatLon } from '@rocks/core/geo'
 import { t } from '@rocks/core/text'
 import { useServices } from '~/composables/useServices'
 import { useMapFeed } from '~/lib/map/useMapFeed'
+import { nearestPlaceNamer } from '~/lib/position/nearestPlace'
 import { useConnectivityStore } from '~/stores/connectivity'
 import { useDataStore } from '~/stores/data'
 import { useFiltersStore } from '~/stores/filters'
@@ -63,6 +64,13 @@ export function useMapScreen() {
   const commands: MapCommands = mapStore.commands
 
   const position = computed<LatLon | null>(() => (location.fix === null ? null : [location.fix.lat, location.fix.lon]))
+  // The emulator's position beacon names the nearest place: an id and a distance, read in the background (REQ-06).
+  location.setNearest(
+    nearestPlaceNamer(
+      () => data.places(),
+      (e) => log.warn('map', 'the nearest place to the position could not be read', { error: String(e) }),
+    ),
+  )
 
   // ---- what the map is told ---------------------------------------------------------------------------------
 
