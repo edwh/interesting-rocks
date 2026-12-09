@@ -86,6 +86,7 @@ export async function runCheck(o) {
     note(p, started, msg)
     return { status: 'locked', message: msg }
   }
+  if (lock.staleBecause) note(p, started, `took over the lock of process ${lock.holder?.pid ?? '?'} (since ${lock.holder?.started ?? '?'}): ${lock.staleBecause}`)
   let proxy
   try {
     if (o.loadWait !== false && config.load) {
