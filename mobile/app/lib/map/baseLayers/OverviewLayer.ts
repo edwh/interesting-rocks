@@ -1,0 +1,93 @@
+// The built-in overview map: a Protomaps extract of Great Britain and Northern Ireland to zoom 9, held whole in
+// memory and drawn by protomaps-leaflet (architecture.md 9.5, data.md 12). The light flavour in both themes
+// (D-UX-16). Anything that goes wrong becomes status 'failed' and the manager falls back to the plain background.
+import type L from 'leaflet'
+import { PMTiles } from 'pmtiles'
+import { MAP_ATTRIBUTION_HREF, MAP_ATTRIBUTION_TEXT } from '@rocks/core/credits'
+import type { AttributionItem, BaseLayer } from './BaseLayer'
+import { MemorySource, checkOverviewHeader } from './memorySource'
+
+export interface OverviewDeps {
+  /** The whole file, by an ordinary fetch with no Range header. */
+  load: () => Promise<ArrayBuffer>
+  /** Makes the Leaflet layer. `onDrawError` is called when drawing throws. */
+  makeLayer?: (source: PMTiles, flavor: string, onDrawError: (e: unknown) => void) => L.Layer | Promise<L.Layer>
+  flavor?: string
+  /** Told once when the layer fails after it was attached (a drawing error). */
+  onFailed?: (e: unknown) => void
+}
+
+/** protomaps-leaflet over the in-memory source, loaded when first needed (its code is 128 KB). */
+export async function makeProtomapsLayer(source: PMTiles, flavor: string, onDrawError: (e: unknown) => void): Promise<L.Layer> {
+  // protomaps-leaflet reads Leaflet from the global `L`, as Leaflet 1.x plugins do.
+  const leaflet = (await import('leaflet')).default
+  const g = globalThis as { L?: unknown }
+  g.L ??= leaflet
+  const { leafletLayer } = await import('protomaps-leaflet')
+  const layer = leafletLayer({ url: source, flavor, maxDataZoom: 9, maxZoom: 19, attribution: '' }) as L.Layer & {
+    renderTile: (...a: unknown[]) => Promise<void>
+  }
+  const render = layer.renderTile.bind(layer)
+  layer.renderTile = async (...a: unknown[]) => {
+    try {
+      await render(...a)
+    } catch (e) {
+      onDrawError(e)
+    }
+  }
+  return layer
+}
+
+export class OverviewLayer implements BaseLayer {
+  readonly id = 'overview' as const
+  private layer: L.Layer | null = null
+  private state: 'ok' | 'failed' | 'off' = 'off'
+  private told = false
+
+  constructor(private readonly d: OverviewDeps) {}
+
+  async attach(map: L.Map): Promise<void> {
+    try {
+      const buf = await this.d.load()
+      const check = checkOverviewHeader(buf)
+      if (!check.ok) throw new Error(check.reason)
+      const source = new PMTiles(new MemorySource(buf))
+      // A damaged file fails here, with one read of the first tile, not as a half-drawn map.
+      const first = await source.getZxy(0, 0, 0)
+      if (first === undefined) throw new Error('the file has no tile at zoom 0')
+      const make = this.d.makeLayer ?? makeProtomapsLayer
+      const layer = await make(source, this.d.flavor ?? 'light', (e) => this.drawFailed(e))
+      layer.addTo(map)
+      this.layer = layer
+      this.state = 'ok'
+    } catch (e) {
+      this.state = 'failed'
+      throw e
+    }
+  }
+
+  detach(): void {
+    this.layer?.remove()
+    this.layer = null
+    if (this.state === 'ok') this.state = 'off'
+  }
+
+  status(): 'ok' | 'failed' | 'off' {
+    return this.state
+  }
+
+  attribution(): AttributionItem[] {
+    return this.state === 'ok' ? [{ text: MAP_ATTRIBUTION_TEXT, href: MAP_ATTRIBUTION_HREF }] : []
+  }
+
+  private drawFailed(e: unknown): void {
+    if (this.state !== 'ok') return
+    this.layer?.remove()
+    this.layer = null
+    this.state = 'failed'
+    if (!this.told) {
+      this.told = true
+      this.d.onFailed?.(e)
+    }
+  }
+}
