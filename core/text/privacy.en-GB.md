@@ -6,11 +6,22 @@ Interesting Rocks is run by {owner}. You can write to {contact}.
 
 ## What stays on your phone
 
-The places, your position, your visited places and list, and your alert settings. The app does not send your
-position to anyone. Two things say something about where you are, and both are yours to control: the map pictures
-that online map detail asks for (see below), and reports. A report says whether you were at the place, how far from
-it you were (rounded up in steps of 25 metres, and never more than 500 metres) and how good the GPS was; it does not
-say where you are. The only position that is sent is a new position for a place, if you choose to give one.
+The places, your position, your visited places and list, and your alert settings. Two things say something about
+where you are, and both are yours to control: the map pictures that online map detail asks for (see below), and
+reports. A report says whether you were at the place, how far from it you were (rounded up in steps of 25 metres,
+and never more than 500 metres) and how good the GPS was. A report that you found the place, or looked and could not
+find it, also carries where your phone was when you wrote it (to about a metre) and how accurate that was, unless you
+untick "Send my phone's position with this report" on the Log a visit screen; the app remembers that choice. It is
+sent only when your phone has a position from the last two minutes and the visit is today. A new position for a
+place, if you choose to give one, is sent too. Apart from reports, the app does not send your position to anyone.
+
+## Where your phone was, in a report
+
+We ask for it because it helps the person who looks after the map put a pin in the right place, or see that it is
+already right. Only that person sees it, on our review pages, as a distance and direction from the pin. It is never
+shown to other people, never part of what the app says about a place and never put on the map. It is in the download
+of your data. It goes from our server when you withdraw the report or delete your account. Our reason for holding
+it is to keep the map right (our legitimate interest), and you can leave it out of any report.
 
 ## What leaves your phone, and when
 
