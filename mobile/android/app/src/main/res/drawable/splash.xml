@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What the app shows while it starts: the flat green with the icon. Used as the window background before Android 12
+<!-- What the app shows while it starts: the flat cream with the icon. Used as the window background before Android 12
      (styles.xml); on Android 12 and later the system draws the splash from windowSplashScreenBackground and
      windowSplashScreenAnimatedIcon, which are the same two things. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">

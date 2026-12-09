@@ -30,6 +30,11 @@ Place data: Wikidata (CC0), OpenStreetMap contributors (ODbL) and open governmen
 
 - App icon: store/play/icon-512.png (512 by 512)
 - Feature graphic: store/play/feature-1024x500.png (1024 by 500)
+- 9 December 2026: the icon and the feature graphic changed to the owner's simpler logo (the cream square with the
+  rocks and the magnifying glass; no frame, rays or flag); the feature graphic is now the emblem on the cream with the
+  name in the dark green. The Play Console still holds the old ones (the green badge with the gold frame) until a
+  later step uploads these two files. The new logo carries the same Google C2PA record and SynthID watermark as the
+  first, so the AI asset label on the icon and the feature graphic still applies.
 - Screenshots (phone, version 0.2.0 on the emulator, signed out, status bar in demo mode). Play needs each side
   between 320 and 3,840 pixels and the long side at most twice the short one, so 01 to 05 are the app's own area
   (the status bar and the gesture bar cut off, 1080 by 2209) with a 12-pixel band each side in the app's background

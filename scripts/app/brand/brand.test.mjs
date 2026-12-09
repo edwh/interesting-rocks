@@ -66,11 +66,37 @@ function decodePng(file) {
 
 const hasAlphaChannel = (png) => png.colour === 4 || png.colour === 6 || png.hasTrns
 
-function greenOf() {
+/** The flat cream of the logo's background: the adaptive icon's background colour. */
+function creamOf() {
   const xml = fs.readFileSync(path.join(RES, 'values/ic_launcher_background.xml'), 'utf8')
   const hex = /name="ic_launcher_background">#([0-9A-Fa-f]{6})</.exec(xml)?.[1]
   assert.ok(hex, 'the adaptive icon background colour is a flat #RRGGBB')
   return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16))
+}
+// The emblem's dark green (the rocks), and the old badge's green and frame gold (the first logo, replaced): the old
+// badge was a dark green square with a gold frame near its edge, so a full square with green or gold at its edge is it.
+const EMBLEM_GREEN = [0x12, 0x35, 0x24]
+const near = (data, i, c, d) => Math.hypot(data[i] - c[0], data[i + 1] - c[1], data[i + 2] - c[2]) < d
+
+/** Shares of a decoded picture's opaque pixels: near the cream, near the emblem's green; and the opaque pixels of its
+ * outer band (the outer `band` share of each side) that are not the cream. */
+function colourShares(png, band = 0) {
+  const cream = creamOf()
+  let opaque = 0
+  let c = 0
+  let g = 0
+  let edgeInk = 0
+  for (let y = 0; y < png.height; y++) {
+    for (let x = 0; x < png.width; x++) {
+      const i = (y * png.width + x) * png.channels
+      if (png.channels === 4 && png.data[i + 3] < 250) continue
+      opaque++
+      if (near(png.data, i, cream, 14)) c++
+      else if (x < png.width * band || x >= png.width * (1 - band) || y < png.height * band || y >= png.height * (1 - band)) edgeInk++
+      if (near(png.data, i, EMBLEM_GREEN, 40)) g++
+    }
+  }
+  return { opaque, cream: c / opaque, green: g / opaque, edgeInk }
 }
 
 test('ST-BRAND-01 every output exists at exactly the stated pixel size', () => {
@@ -97,33 +123,50 @@ test('ST-BRAND-02 the Play icon is under 1 MB; the iOS icon, the Play icon and t
     const png = decodePng(path.join(ROOT, f))
     assert.ok(!hasAlphaChannel(png), `${f} has an alpha channel`)
   }
-  // a full square: the four corners are the badge green, not white
-  const green = greenOf()
-  const p = decodePng(path.join(ROOT, 'store/play/icon-512.png'))
-  for (const [x, y] of [[0, 0], [511, 0], [0, 511], [511, 511]]) {
-    const i = (y * 512 + x) * p.channels
-    for (let k = 0; k < 3; k++) assert.ok(Math.abs(p.data[i + k] - green[k]) <= 3, `corner ${x},${y} is not the badge green`)
+  // a full square: the four corners are the flat cream, not white (the supplied picture's corners) nor the old badge
+  const cream = creamOf()
+  for (const [f, s] of [['store/play/icon-512.png', 512], ['store/ios/icon-1024.png', 1024]]) {
+    const p = decodePng(path.join(ROOT, f))
+    for (const [x, y] of [[0, 0], [s - 1, 0], [0, s - 1], [s - 1, s - 1]]) {
+      const i = (y * s + x) * p.channels
+      for (let k = 0; k < 3; k++) assert.ok(Math.abs(p.data[i + k] - cream[k]) <= 2, `${f}: corner ${x},${y} is not the cream`)
+    }
   }
 })
 
-test('ST-BRAND-03 the legacy launcher icons are mostly the badge green, so the default art cannot come back unnoticed', () => {
-  const green = greenOf()
+test('ST-BRAND-03 the full squares and the legacy launcher icons are mostly the cream with the emblem\'s green in them, and nothing of the old badge (its green ground, its gold frame) is left', () => {
+  // the Play and iPhone icons: the emblem spans about four fifths of the width, the outer band is cream all round
+  for (const f of ['store/play/icon-512.png', 'store/ios/icon-1024.png']) {
+    const png = decodePng(path.join(ROOT, f))
+    const s = colourShares(png, 0.05)
+    assert.ok(s.cream > 0.5, `${f}: only ${Math.round(100 * s.cream)}% of it is the cream`)
+    assert.ok(s.green > 0.15, `${f}: only ${Math.round(100 * s.green)}% of it is the emblem's green`)
+    assert.equal(s.edgeInk, 0, `${f}: there is ink at the edge of the square (the old frame?)`)
+    const cream = creamOf()
+    let x0 = png.width
+    let x1 = 0
+    for (let y = 0; y < png.height; y++) {
+      for (let x = 0; x < png.width; x++) {
+        if (!near(png.data, (y * png.width + x) * png.channels, cream, 40)) { x0 = Math.min(x0, x); x1 = Math.max(x1, x) }
+      }
+    }
+    const span = (x1 - x0 + 1) / png.width
+    assert.ok(span > 0.74 && span < 0.86, `${f}: the emblem spans ${Math.round(100 * span)}% of the width, about 80% wanted`)
+  }
+  // the legacy icons (before Android 8): the adaptive composition masked, the cream round the emblem
   for (const [name, [leg]] of Object.entries(DENSITIES)) {
     for (const f of ['ic_launcher', 'ic_launcher_round']) {
       const png = decodePng(path.join(RES, `mipmap-${name}`, `${f}.png`))
       assert.equal(png.channels, 4)
-      let opaque = 0
-      let near = 0
-      for (let i = 0; i < png.data.length; i += 4) {
-        if (png.data[i + 3] < 200) continue
-        opaque++
-        const d = Math.hypot(png.data[i] - green[0], png.data[i + 1] - green[1], png.data[i + 2] - green[2])
-        if (d < 30) near++
-      }
-      assert.ok(opaque > leg * leg * 0.7, `${name}/${f} is mostly transparent`)
-      assert.ok(near / opaque > 0.4, `${name}/${f}: only ${Math.round((100 * near) / opaque)}% of it is the badge green`)
+      const s = colourShares(png)
+      assert.ok(s.opaque > leg * leg * 0.6, `${name}/${f} is mostly transparent`)
+      assert.ok(s.cream > 0.4, `${name}/${f}: only ${Math.round(100 * s.cream)}% of it is the cream`)
+      assert.ok(s.green > 0.15, `${name}/${f}: only ${Math.round(100 * s.green)}% of it is the emblem's green`)
     }
   }
+  // the source is the simpler logo; the first one is gone
+  assert.ok(fs.existsSync(path.join(HERE, 'logo-simple-source.jpg')))
+  assert.ok(!fs.existsSync(path.join(HERE, 'logo-source.jpg')), 'the first logo (the badge) is still in the folder')
 })
 
 test('ST-BRAND-04 the adaptive icon files name layers that exist, the background is a flat colour, and the foreground and the themed layer have something in them', () => {
@@ -162,11 +205,15 @@ test('ST-BRAND-04 the adaptive icon files name layers that exist, the background
   }
 })
 
-test('ST-BRAND-05 the splash screen is the flat green with the icon, and none of the build tool\'s default art is left', () => {
+test('ST-BRAND-05 the splash screen is the flat cream with the icon, its system bars have dark icons, and none of the build tool\'s default art is left', () => {
   const styles = fs.readFileSync(path.join(RES, 'values/styles.xml'), 'utf8')
   assert.match(styles, /windowSplashScreenBackground">@color\/ic_launcher_background</)
   assert.match(styles, /windowSplashScreenAnimatedIcon">@drawable\/splash_icon</)
   assert.match(styles, /android:windowBackground">@drawable\/splash</)
+  // the cream is light, so the status bar and the navigation bar over it have dark icons while the splash shows
+  const launch = /<style name="AppTheme\.NoActionBarLaunch"[^>]*>([\s\S]*?)<\/style>/.exec(styles)?.[1] ?? ''
+  assert.match(launch, /name="android:windowLightStatusBar"[^>]*>true</)
+  assert.match(launch, /name="android:windowLightNavigationBar"[^>]*>true</)
   const splash = fs.readFileSync(path.join(RES, 'drawable/splash.xml'), 'utf8')
   assert.match(splash, /@color\/ic_launcher_background/)
   assert.match(splash, /@drawable\/splash_icon/)
@@ -185,9 +232,11 @@ test('ST-BRAND-05 the splash screen is the flat green with the icon, and none of
     for (const f of fs.readdirSync(path.join(RES, dir))) assert.ok(known.has(f), `${dir}/${f} is not part of the icon set`)
   }
   assert.equal(fs.readFileSync(path.join(RES, 'values/ic_launcher_background.xml'), 'utf8').includes('#FFFFFF'), false)
+  const cream = creamOf()
+  assert.ok(cream.every((v) => v > 220) && cream[0] > cream[2], 'the adaptive background is the light warm cream')
 })
 
-test('ST-BRAND-08 the iPhone app: its icon is the App Store icon, its launch screen is the flat green with the emblem, and Capacitor\'s default art is gone [REQ-20]', () => {
+test('ST-BRAND-08 the iPhone app: its icon is the App Store icon, its launch screen is the flat cream with the emblem, and Capacitor\'s default art is gone [REQ-20]', () => {
   const IOS = path.join(ROOT, 'mobile/ios/App/App')
   const icons = path.join(IOS, 'Assets.xcassets/AppIcon.appiconset')
   const iconSet = JSON.parse(fs.readFileSync(path.join(icons, 'Contents.json'), 'utf8'))
@@ -205,23 +254,23 @@ test('ST-BRAND-08 the iPhone app: its icon is the App Store icon, its launch scr
   const splash = decodePng(path.join(splashDir, 'splash-2732x2732.png'))
   assert.deepEqual([splash.width, splash.height], [2732, 2732])
   assert.ok(!hasAlphaChannel(splash))
-  const green = greenOf()
+  const cream = creamOf()
   const px = (x, y) => [0, 1, 2].map((k) => splash.data[(y * 2732 + x) * splash.channels + k])
-  const isGreen = (c) => c.every((v, k) => Math.abs(v - green[k]) <= 3)
-  // the corners and the edges of the narrowest screen's visible middle (a 9:19.5 phone shows the middle 46%) are green,
-  // and the emblem is in the middle, inside that band
+  const isCream = (c) => c.every((v, k) => Math.abs(v - cream[k]) <= 3)
+  // the corners and the edges of the narrowest screen's visible middle (a 9:19.5 phone shows the middle 46%) are the
+  // cream, and the emblem is in the middle, inside that band
   for (const [x, y] of [[0, 0], [2731, 0], [0, 2731], [2731, 2731], [1366, 0], [1366, 2731], [740, 1366], [1992, 1366]]) {
-    assert.ok(isGreen(px(x, y)), `the launch picture at ${x},${y} is not the badge green`)
+    assert.ok(isCream(px(x, y)), `the launch picture at ${x},${y} is not the cream`)
   }
   let ink = 0
-  for (let y = 1000; y < 1732; y += 4) for (let x = 1000; x < 1732; x += 4) if (!isGreen(px(x, y))) ink++
+  for (let y = 1000; y < 1732; y += 4) for (let x = 1000; x < 1732; x += 4) if (!isCream(px(x, y))) ink++
   assert.ok(ink > 1000, 'the emblem is in the middle of the launch picture')
 
-  // the launch screen's own colour, behind the picture, is the same green (no white flash on a screen of another shape)
+  // the launch screen's own colour, behind the picture, is the same cream (no flash on a screen of another shape)
   const board = fs.readFileSync(path.join(IOS, 'Base.lproj/LaunchScreen.storyboard'), 'utf8')
   const colour = /<color key="backgroundColor" red="([\d.]+)" green="([\d.]+)" blue="([\d.]+)" alpha="1" colorSpace="custom" customColorSpace="sRGB"\/>/.exec(board)
   assert.ok(colour, 'the launch screen has an sRGB background colour')
-  for (let k = 0; k < 3; k++) assert.ok(Math.abs(Number(colour[k + 1]) * 255 - green[k]) <= 1, 'the launch screen colour is the badge green')
+  for (let k = 0; k < 3; k++) assert.ok(Math.abs(Number(colour[k + 1]) * 255 - cream[k]) <= 1, 'the launch screen colour is the cream')
   assert.match(board, /image="Splash"/)
   assert.doesNotMatch(board, /systemBackgroundColor/)
 })

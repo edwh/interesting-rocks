@@ -475,8 +475,8 @@ What the release step added after the sections above, and what it found:
   not asked for.
 - **Store listing (section 12).** Phone screenshots `store/play/screenshots/phone-01.png` to `phone-06.png`, in that order.
   A "Save as draft" does not count as setting up the listing; the listing's own Review step has to be saved. That step asks
-  for an **AI asset declaration**. The owner's logo (`scripts/app/brand/logo-source.jpg`, from which the icon and the
-  feature graphic are made) carries a Google C2PA record whose digital source type is "trainedAlgorithmicMedia" (Google
+  for an **AI asset declaration**. The owner's logo (then `scripts/app/brand/logo-source.jpg`, replaced the same day by
+  `logo-simple-source.jpg`, which carries the same record; the icon and the feature graphic are made from it) carries a Google C2PA record whose digital source type is "trainedAlgorithmicMedia" (Google
   generative AI) and a SynthID watermark. So the answer was "Label assets as created or edited using AI", with the **app
   icon and the feature graphic** labelled. The screenshots, which show the app, were not labelled.
 - **Contact details (section 12).** `hello@interesting-rocks.org` and `https://interesting-rocks.org`, no phone. They were

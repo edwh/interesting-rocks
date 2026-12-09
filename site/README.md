@@ -215,7 +215,7 @@ CC BY-SA 4.0), which the credits page credits. To make new ones: build the app (
 on a port from 7480 to 7489, drive it with the test seam as `mobile/e2e/` does, and resize.
 
 The favicons and the social card (`public/favicon*.{svg,png}`, `apple-touch-icon.png`, `images/og.jpg`) are made from the
-owner's logo (`scripts/app/brand/logo-source.jpg`), the app's colours and fonts by `python3 -I scripts/app/brand/make-icons.py`,
+owner's logo (`scripts/app/brand/logo-simple-source.jpg`), the app's colours and fonts by `python3 -I scripts/app/brand/make-icons.py`,
 which also makes the header mark (`public/images/logo-mark.png`), and are committed.
 
 ## Packages
