@@ -30,7 +30,7 @@ describe('map screen', () => {
     expect(w.get('[data-testid=map-menu]').attributes('aria-label')).toBe(t('menu.open_label'))
     expect(w.get('[data-testid=from-field]').attributes('placeholder')).toBe(t('near.placeholder'))
     expect(w.get('[data-testid=map-filters]').attributes('aria-label')).toBe(t('map.filters_n', { n: 1 }))
-    expect(w.get('[data-testid=map-list]').exists()).toBe(true)
+    expect(w.get('[data-testid=map-list]').attributes('aria-label')).toBe(t('map.list'))
     expect(w.get('[data-testid=map-locate]').attributes('aria-label')).toBe(t('locate.show'))
   })
 
