@@ -47,7 +47,7 @@ describe('CreditsView', () => {
       expect(w.text()).toContain(t(key))
     }
     expect(w.text()).toContain(OVERVIEW_MAP_CREDIT)
-    expect(w.get(`a[href="${MAP_ATTRIBUTION_HREF}"]`).exists()).toBe(true)
+    expect(w.find(`a[href="${MAP_ATTRIBUTION_HREF}"]`).exists()).toBe(true)
   })
 
   it('CT-CREDITS-03 licence links and the source row raise events instead of leaving the app themselves [REQ-13]', async () => {

@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+import { t } from '@rocks/core/text'
+import { SERVICES_KEY } from '~/composables/useServices'
+import { SETTINGS_KEY } from '~/lib/settings'
+import { makeTestApp } from '~/lib/storeTestkit'
+import { useSettingsStore } from '~/stores/settings'
+import SettingsPage from './SettingsPage.vue'
+
+function page(summary = '') {
+  const app = makeTestApp()
+  const w = mount(SettingsPage, {
+    props: { dataSummary: summary },
+    global: { plugins: [app.pinia], provide: { [SERVICES_KEY as symbol]: app.services } },
+  })
+  return { w, ...app }
+}
+
+describe('SettingsPage', () => {
+  it('CT-SETTINGS-05 shows the stored settings, and a change is applied at once and remembered [REQ-04]', async () => {
+    const { w, fakes } = page()
+    await fakes.prefs.set(SETTINGS_KEY, { v: 1, units: 'km', theme: 'dark' })
+    await useSettingsStore().load()
+    await flushPromises()
+    const km = w.findAll('[data-testid=settings-units] input')[1]?.element as HTMLInputElement
+    expect(km.checked).toBe(true)
+    await w.get('[data-testid=settings-contrast]').trigger('click')
+    await useSettingsStore().settled()
+    expect(useSettingsStore().values.contrast).toBe(true)
+    expect(document.documentElement.getAttribute('data-contrast')).not.toBeNull()
+    expect(await fakes.prefs.get<Record<string, unknown>>(SETTINGS_KEY, {})).toMatchObject({ units: 'km', theme: 'dark', contrast: true })
+  })
+
+  it('CT-SETTINGS-06 the alerts and account rows say what this version has, the places row its count; rows are raised [REQ-04]', async () => {
+    const { w } = page(t('data.count', { n: '1,234' }))
+    const rows = w.findAll('.setting-row').map((r) => r.text())
+    expect(rows[0]).toBe(`${t('settings.alerts')}${t('menu.alerts_off')}`)
+    expect(rows[1]).toBe(`${t('settings.account')}${t('settings.account_out')}`)
+    expect(rows[2]).toBe(`${t('settings.data')}${t('data.count', { n: '1,234' })}`)
+    await w.get('[data-testid=settings-row-data]').trigger('click')
+    expect(w.emitted('open')).toEqual([['data']])
+  })
+})
