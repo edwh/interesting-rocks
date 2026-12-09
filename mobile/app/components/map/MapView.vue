@@ -130,6 +130,7 @@ onMounted(async () => {
     flyTo: (p, z) => c.flyTo(p, z),
     fit: (b, o) => c.fit(b, o),
     zoomBy: (delta) => c.zoomBy(delta),
+    reveal: (p) => c.reveal(p),
   })
   const api = hooks()?.api
   if (api) api.map = c.testApi()

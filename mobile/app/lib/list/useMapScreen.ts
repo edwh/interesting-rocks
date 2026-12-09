@@ -121,7 +121,10 @@ export function useMapScreen() {
       }
       try {
         const row = await store.byId(id)
-        if (mine === selecting) mapStore.setSelected(row === null ? null : selectedPin(row))
+        if (mine !== selecting) return
+        mapStore.setSelected(row === null ? null : selectedPin(row))
+        // The card covers the lower part of the screen: the pin must show above it (D-UX-27).
+        if (row !== null) mapStore.reveal([row.lat5 / 1e5, row.lon5 / 1e5])
       } catch {
         if (mine === selecting) mapStore.setSelected(null)
       }

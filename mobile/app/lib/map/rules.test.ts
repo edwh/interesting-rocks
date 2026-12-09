@@ -14,6 +14,7 @@ import {
   paddedBbox,
   readView,
   startView,
+  liftPan,
   withSelected,
 } from './rules'
 
@@ -125,6 +126,30 @@ describe('drawOrder', () => {
     const items = [place(1, 51), place(2, 53)]
     drawOrder(items, null)
     expect(items.map((i) => (i as { row: number }).row)).toEqual([1, 2])
+  })
+})
+
+describe('liftPan', () => {
+  const size = { x: 400, y: 800 }
+
+  it('CU-LIFT-01 a pin under the card is moved into the middle of the part above it, sideways only when it is at the edge [REQ-03]', () => {
+    // The card covers 62 percent: the top 304 px show. A pin in the middle of the screen is under it.
+    const pan = liftPan({ x: 200, y: 400 }, size) as { dx: number; dy: number }
+    expect(pan.dx).toBe(0)
+    const after = 400 - pan.dy
+    expect(after).toBeGreaterThanOrEqual(72)
+    expect(after).toBeLessThanOrEqual(304 - 40)
+    expect(liftPan({ x: 10, y: 150 }, size)?.dx).toBe(10 - 200)
+  })
+
+  it('CU-LIFT-02 a pin already visible above the card with room round it is left where it is [REQ-03]', () => {
+    expect(liftPan({ x: 200, y: 150 }, size)).toBeNull()
+    expect(liftPan({ x: 100, y: 100 }, size)).toBeNull()
+  })
+
+  it('CU-LIFT-03 a pin just above the card, or under the buttons at the top, is moved too [REQ-03]', () => {
+    expect(liftPan({ x: 200, y: 290 }, size)).not.toBeNull()
+    expect(liftPan({ x: 200, y: 20 }, size)).not.toBeNull()
   })
 })
 

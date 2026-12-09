@@ -26,7 +26,7 @@ import { LIGHT_PALETTE, readPalette } from './pinSprites'
 import type { Palette } from './pinSprites'
 import { itemCount, unpackItems } from './protocol'
 import type { MapItem, PinFilter } from './protocol'
-import { ViewSaver, clusterZoom, drawOrder, nextDrawMode, paddedBbox, startView, withSelected } from './rules'
+import { ViewSaver, clusterZoom, drawOrder, liftPan, nextDrawMode, paddedBbox, startView, withSelected } from './rules'
 import type { DrawMode, SavedView, SelectedPin } from './rules'
 
 export type ClusterPort = Pick<ClusterClient, 'filter' | 'clusters' | 'expand' | 'dispose'>
@@ -96,6 +96,7 @@ export class MapController {
   private heading: number | null = null
   /** True while a move we started is under way, so it is not mistaken for the person's own. */
   private programmatic = false
+  private moving = false
   private zoomTarget: number | null = null
   private zoomTargetTimer: Cancel | null = null
   private dotGate: Throttled<Fix> | null = null
@@ -145,7 +146,13 @@ export class MapController {
     if (start.kind === 'view') map.setView(start.centre, start.zoom, { animate: false })
     else map.fitBounds(start.bounds, { padding: [start.padding, start.padding], animate: false })
 
-    map.on('moveend', () => this.onMoveEnd())
+    map.on('movestart', () => {
+      this.moving = true
+    })
+    map.on('moveend', () => {
+      this.moving = false
+      this.onMoveEnd()
+    })
     map.on('zoomend', () => {
       this.position?.refreshCircle(this.fix)
       this.continueZoom(map)
@@ -251,6 +258,26 @@ export class MapController {
     if (map === null) return
     this.programmatic = true
     map.fitBounds([[b.minLat, b.minLon], [b.maxLat, b.maxLon]], { padding: [o.padding, o.padding], maxZoom: o.maxZoom, animate: !this.d.reducedMotion() })
+  }
+
+  /**
+   * A place card has opened over the lower part of the screen: if the pin of the place is under it, or too near its edge,
+   * pan the map so the pin shows in the middle of the part above (D-UX-27). A pin that is already visible does not move
+   * the map. Waits for a move that is still running (the list's fly to the row) so it works from where the map ends.
+   */
+  reveal(point: readonly [number, number]): void {
+    const map = this.map
+    if (map === null) return
+    if (this.moving) {
+      map.once('moveend', () => this.reveal(point))
+      return
+    }
+    const size = map.getSize()
+    const pin = map.latLngToContainerPoint([point[0], point[1]])
+    const pan = liftPan({ x: pin.x, y: pin.y }, { x: size.x, y: size.y })
+    if (pan === null) return
+    this.programmatic = true
+    map.panBy([pan.dx, pan.dy], { animate: !this.d.reducedMotion() })
   }
 
   /**

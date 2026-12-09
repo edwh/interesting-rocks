@@ -27,6 +27,32 @@ export function clusterZoom(zoom: number): number {
   return Math.min(19, Math.max(0, Math.round(zoom)))
 }
 
+// ---- a place under the card ---------------------------------------------------------------------------------
+
+/** How much of the screen the place card covers from the bottom at its half height (ux.md D-UX-27: 62dvh). */
+export const CARD_COVER = 0.62
+/** Room kept between a lifted pin and the top of the screen (the search and layer buttons), the card, and the sides. */
+const LIFT_TOP = 72
+const LIFT_GAP = 40
+const LIFT_SIDE = 28
+
+/**
+ * Where the map must move so that a pin is visible above a card covering the bottom `cover` of a view of `size`
+ * pixels (D-UX-27): the pan, in pixels, that puts the pin in the middle of the part that shows. Null when the pin is
+ * already in that part with room round it, and the map stays where it is.
+ */
+export function liftPan(pin: { x: number; y: number }, size: { x: number; y: number }, cover = CARD_COVER): { dx: number; dy: number } | null {
+  const visible = size.y * (1 - cover)
+  const top = Math.min(LIFT_TOP, visible / 2)
+  const bottom = Math.max(top, visible - LIFT_GAP)
+  const insideY = pin.y >= top && pin.y <= bottom
+  const insideX = pin.x >= LIFT_SIDE && pin.x <= size.x - LIFT_SIDE
+  if (insideX && insideY) return null
+  const toY = Math.max(top, Math.min(bottom, (top + bottom) / 2))
+  const toX = insideX ? pin.x : size.x / 2
+  return { dx: pin.x - toX, dy: pin.y - toY }
+}
+
 // ---- the saved view -----------------------------------------------------------------------------------------
 
 export const VIEW_KEY = 'ir.map.view.v1'

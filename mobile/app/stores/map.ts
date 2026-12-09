@@ -34,6 +34,8 @@ export interface MapCommandSet {
   flyTo(point: LatLon, minZoom: number): void
   fit(bounds: LatLonBounds, o: { padding: number; maxZoom?: number }): void
   zoomBy(delta: 1 | -1): void
+  /** A place card opened over the lower part of the screen: bring the pin into the part that shows (D-UX-27). */
+  reveal?(point: LatLon): void
 }
 
 /** Reads the points file and starts clustering; what MapView gives the store (the engine lives inside the component). */
@@ -93,6 +95,7 @@ export const useMapStore = defineStore('map', () => {
   }
   const flyTo = (point: LatLon, minZoom: number): void => bound?.flyTo(point, minZoom)
   const fit = (b: LatLonBounds, o: { padding: number; maxZoom?: number }): void => bound?.fit(b, o)
+  const reveal = (point: LatLon): void => bound?.reveal?.(point)
   const zoomIn = (): void => bound?.zoomBy(1)
   const zoomOut = (): void => bound?.zoomBy(-1)
   /** The shape the browse seam wants (MapCommands): stable, so it can be handed out once. */
@@ -115,7 +118,7 @@ export const useMapStore = defineStore('map', () => {
   return {
     view, shown, busy, ready, overviewOff, attribution, box, centre, zoom,
     layers, pinFilter, visitedRows, wantedRows, selected, near, namesFor,
-    commands, bind, bindPins, flyTo, fit, zoomIn, zoomOut, mountShell, startOverview, loadPins, flyToPlace,
+    commands, bind, bindPins, flyTo, fit, reveal, zoomIn, zoomOut, mountShell, startOverview, loadPins, flyToPlace,
     reportMove: (m: MapMove): void => {
       view.value = m
     },

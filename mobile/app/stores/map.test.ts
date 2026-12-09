@@ -12,6 +12,7 @@ function commands() {
     flyTo: (...a) => void calls.push(['flyTo', ...a]),
     fit: (...a) => void calls.push(['fit', ...a]),
     zoomBy: (...a) => void calls.push(['zoomBy', ...a]),
+    reveal: (...a) => void calls.push(['reveal', ...a]),
   }
   return { c, calls }
 }
@@ -42,6 +43,15 @@ describe('map store', () => {
     m.reportBase({ overviewOff: true, attribution: [{ text: 'x', href: 'https://x' }] })
     expect(m.overviewOff).toBe(true)
     expect(m.attribution).toHaveLength(1)
+  })
+
+  it('AU-MAP-03b reveal asks the bound map to bring a pin into the part above the card, and does nothing with no map [REQ-03]', () => {
+    const m = useMapStore()
+    m.reveal([51, -2])
+    const { c, calls } = commands()
+    m.bind(c)
+    m.reveal([51, -2])
+    expect(calls).toEqual([['reveal', [51, -2]]])
   })
 
   it('AU-MAP-03 passes flyTo, fit and zoom to the map once it has bound its commands, and does nothing before and after [REQ-03]', () => {

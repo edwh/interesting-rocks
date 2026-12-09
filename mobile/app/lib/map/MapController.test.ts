@@ -580,3 +580,20 @@ describe('MapController: the zoom buttons', () => {
     expect(a.asked).toEqual([19])
   })
 })
+
+describe('MapController: a place under the card', () => {
+  it('CT-MAP-34 reveal brings a pin the half-height card would cover into the part above it, and leaves a visible pin alone (D-UX-27) [REQ-03]', () => {
+    const s = setup()
+    const at: [number, number] = [CENTRE.lat, CENTRE.lon]
+    // The pin is in the middle of a 700 px screen: under the card, which covers the lower 62 percent.
+    expect(s.map.latLngToContainerPoint(at).y).toBeGreaterThan(700 * 0.38)
+    s.c.reveal(at)
+    const y = s.map.latLngToContainerPoint(at).y
+    expect(y).toBeLessThan(700 * 0.38 - 20)
+    expect(y).toBeGreaterThan(40)
+    const centre = s.map.getCenter()
+    s.c.reveal(at)
+    expect(s.map.getCenter().lat).toBeCloseTo(centre.lat, 8)
+    expect(s.map.getCenter().lng).toBeCloseTo(centre.lng, 8)
+  })
+})
