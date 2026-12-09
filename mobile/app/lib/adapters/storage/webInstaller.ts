@@ -150,9 +150,10 @@ export function createWebInstaller(d: WebInstallerDeps): DataInstaller {
       if (problem !== null) throw new InstallError('points-invalid', problem)
       return
     }
-    let db: Awaited<ReturnType<typeof openWasmDb>> | null = null
+    let opened: ReturnType<typeof openWasmDb> | null = null
     try {
-      db = openWasmDb(await d.sqlite3(), { bytes: raw, readOnly: true })
+      const db = openWasmDb(await d.sqlite3(), { bytes: raw, readOnly: true })
+      opened = db
       const pragma = async (name: string) => String(Object.values((await db.all(`PRAGMA ${name}`))[0] ?? {})[0])
       if ((await pragma('application_id')) !== '1230130003') throw new Error('application_id is not IRKS')
       if ((await pragma('user_version')) !== String(m.schemaVersion)) throw new Error('user_version is not the schema version')
@@ -165,7 +166,7 @@ export function createWebInstaller(d: WebInstallerDeps): DataInstaller {
     } catch (e) {
       throw new InstallError('db-invalid', e instanceof Error ? e.message : String(e))
     } finally {
-      await db?.close()
+      await opened?.close()
     }
   }
 

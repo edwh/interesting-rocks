@@ -21,7 +21,7 @@ export class FakeIdbFactory implements IdbFactoryLike {
   failOpen: Error | null = null
   private upgraded = new Set<string>()
 
-  open(name: string, version: number) {
+  open(name: string, version: number): ReturnType<IdbFactoryLike['open']> {
     this.opens.push({ name, version })
     const req = { result: undefined as never, error: null as unknown, onsuccess: null, onerror: null, onupgradeneeded: null, onblocked: null } as {
       result: unknown
@@ -96,6 +96,6 @@ export class FakeIdbFactory implements IdbFactoryLike {
       }
       req.onsuccess?.({})
     })
-    return req
+    return req as unknown as ReturnType<IdbFactoryLike['open']>
   }
 }

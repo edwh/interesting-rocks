@@ -5,6 +5,7 @@ import type { ActiveState, Clock, DataInstaller, PlacesStore, PointsStore, Stora
 import { createBrowserStorage } from './browser'
 import type { BrowserStorage } from './browser'
 import { createNativeStorage, loadPhonePlugins } from './phone'
+import type { LocksLike } from './webUser'
 
 export interface StorageEnv {
   /** Capacitor.isNativePlatform(): see adapters/env.ts. */
@@ -27,7 +28,7 @@ export function createStorage(env: StorageEnv): StorageParts {
     const b = createBrowserStorage({
       clock,
       idb: typeof indexedDB === 'undefined' ? null : (indexedDB as never),
-      locks: typeof navigator === 'undefined' ? null : ((navigator as { locks?: never }).locks ?? null),
+      locks: typeof navigator === 'undefined' ? null : ((navigator as unknown as { locks?: LocksLike }).locks ?? null),
       onPageHide: (fn) => globalThis.addEventListener?.('pagehide', fn),
     })
     return { storage: b, installer: b.installer, points: b.points, browser: b }
