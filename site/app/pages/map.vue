@@ -65,7 +65,7 @@
           <div v-if="current.photos.length > 1" class="m-count">{{ photoIndex + 1 }} / {{ current.photos.length }}</div>
         </div>
         <p v-if="photo" class="credit" data-testid="card-credit">
-          Photo: <a :href="photo.page" rel="noopener">{{ photo.artist }}</a>, <a v-if="licenceUrl(photo.license)" :href="licenceUrl(photo.license)" rel="noopener">{{ photo.license }}</a><template v-else>{{ photo.license }}</template>, via <a :href="photo.page" rel="noopener">{{ viaName(photo) }}</a>
+          Photo: <a v-if="httpsOnly(photo.page)" :href="photo.page" rel="noopener">{{ photo.artist }}</a><template v-else>{{ photo.artist }}</template>, <a v-if="licenceUrl(photo.license)" :href="licenceUrl(photo.license)" rel="noopener">{{ photo.license }}</a><template v-else>{{ photo.license }}</template>, via <a v-if="httpsOnly(photo.page)" :href="photo.page" rel="noopener">{{ viaName(photo) }}</a><template v-else>{{ viaName(photo) }}</template>
         </p>
         <div class="m-body">
           <div class="m-eyebrow" :style="{ '--c': layerOf(current).color }" data-testid="card-layer">{{ eyebrow }}</div>
@@ -106,7 +106,7 @@ import type { Layer } from '~/lib/layers'
 import { FAMILIES, PLACE_TOTAL, fmt, tier1, tier1Count } from '~/lib/layers'
 import { glyphInner } from '~/lib/glyphs'
 import { clusterHtml, clusterSize, pinHtml, pinSize } from '~/lib/map/pins'
-import { licenceUrl, sourceLinks } from '~/lib/map/sources'
+import { httpsOnly, licenceUrl, sourceLinks } from '~/lib/map/sources'
 import { ACCESS, BIG_LAYER } from '~/lib/map/types'
 import type { Photo, Place } from '~/lib/map/types'
 
@@ -190,12 +190,20 @@ let group: import('leaflet').LayerGroup
 let index: import('supercluster').default<{ p: Place }, Record<string, never>> | null = null
 const markers = new WeakMap<Place, import('leaflet').Marker>()
 
+function textEl(text: string): HTMLElement {
+  const el = document.createElement('span')
+  el.textContent = text
+  return el
+}
+
 function placeMarker(p: Place) {
   let m = markers.get(p)
   if (!m) {
     const size = pinSize(p)
     m = L.marker(p.ll, { icon: L.divIcon({ className: '', html: pinHtml(p, layerOf(p)), iconSize: [size, size], iconAnchor: [size / 2, size / 2] }), title: p.name, keyboard: true })
-      .bindTooltip(p.name, { direction: 'top', offset: [0, -10] })
+      // An element, never the name as a string: Leaflet sets a string tooltip as HTML, and names come from data anyone can
+      // edit (one real name is "<dark blue plaque>"; review 3, WS-01).
+      .bindTooltip(textEl(p.name), { direction: 'top', offset: [0, -10] })
       .on('click', () => openPlace(p, 14))
     markers.set(p, m)
   }

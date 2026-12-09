@@ -48,6 +48,10 @@ export function sourceLinks(s: { id: string; src?: string; wikidata?: string }):
   return [...refs.values()]
 }
 
+/** Whether an address from the data may be a link: https only. Photo pages come from data anyone can edit, and a
+ *  javascript: address in an href would run when clicked (review 3, WS-01). */
+export const httpsOnly = (u: string | undefined): boolean => /^https:\/\//i.test(u || '')
+
 /** A photo's licence name linked to the licence itself, or '' when there is no page for it. */
 export function licenceUrl(l: string | undefined): string {
   const cc = /^CC BY(-SA)? (\d\.\d)(?: ([a-z]{2}))?$/i.exec(l || '')

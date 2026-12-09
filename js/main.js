@@ -72,7 +72,8 @@ function pinIcon(s) {
 function marker(s) {
   if (!s.marker) {
     s.marker = L.marker(s.ll, { icon: pinIcon(s), title: s.name, keyboard: true })
-      .bindTooltip(s.name, { direction: 'top', offset: [0, -10] })
+      // an element, never the name as a string: Leaflet sets a string as HTML, and names come from open data anyone can edit
+      .bindTooltip(Object.assign(document.createElement('span'), { textContent: s.name }), { direction: 'top', offset: [0, -10] })
       .on('click', () => openPlace(s));
   }
   return s.marker;

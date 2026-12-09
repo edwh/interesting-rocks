@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { LAYERS, START_LAYERS, START_TOTAL, answerOutside, fmt, tier1Count, tier1Places, waitForMap } from './helpers'
+import type { PlaceInfo } from './helpers'
 
 // The reduced map (REQ-19): the best-known places only, drawn from the real tier 1 data, none of the removed controls,
 // pointers to the app where they were, a place card with its photo credit, and links of the form /map/#place-id.
@@ -217,6 +218,44 @@ test.describe('a link of the form /map/#place-id opens that place', () => {
     await expect(page.getByTestId('missing')).toContainText('That place is not on the web map', { timeout: 90_000 })
     await expect(page.getByTestId('missing').getByRole('link', { name: 'Get the app' })).toHaveAttribute('href', '/#section-get')
     await expect(page.getByTestId('card')).not.toBeVisible()
+  })
+
+  test('WS-01 a place name with markup shows as text in the tooltip and the card, and a photo page that is not https is not a link [REQ-19]', async ({ page }) => {
+    // Names and photo pages come from data anyone can edit (Wikidata, OpenStreetMap, Commons): the layer file is
+    // changed in flight to carry what a stranger could write there.
+    const name = `<img src=x onerror="document.title='XSS ran'">`
+    const hostile = 'javascript:void(document.title="XSS via photo page")'
+    await page.route('**/map/data/layers/gormley-1.json', async (route) => {
+      const places = (await (await route.fetch()).json()) as PlaceInfo[]
+      const angel = places.find((p) => p.id === 'angel-of-the-north') as PlaceInfo
+      angel.name = name
+      for (const ph of angel.photos ?? []) ph.page = hostile
+      await route.fulfill({ json: places })
+    })
+    await page.goto('/map/#angel-of-the-north')
+    await expect(page.getByTestId('card-name')).toHaveText(name)
+    const title = await page.title()
+    const credit = page.getByTestId('card-credit')
+    await expect(credit).toContainText('Photo: ')
+    expect(await credit.locator('a').evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''))).not.toContainEqual(expect.stringMatching(/^(?!https:\/\/)/))
+    await page.getByRole('button', { name: 'Close' }).click()
+    const pin = page.locator(`#map .leaflet-marker-icon[title=${JSON.stringify(name)}]`)
+    await pin.hover()
+    const tip = page.locator('.leaflet-tooltip')
+    await expect(tip).toHaveText(name)
+    expect(await tip.locator('img').count()).toBe(0)
+    expect(await page.title()).toBe(title)
+  })
+
+  test('WS-01 a real name in angle brackets (OpenStreetMap node 3388106108) is shown as written in its tooltip [REQ-19]', async ({ page }) => {
+    const p = tier1Places('plaques').find((x) => x.id === 'osm-n3388106108') as PlaceInfo
+    expect(p.name).toMatch(/^<.*>$/)
+    await page.goto(`/map/#${p.id}`)
+    await expect(page.getByTestId('card-name')).toHaveText(p.name, { timeout: 30_000 })
+    await page.getByRole('button', { name: 'Close' }).click()
+    // its neighbour, node 3388106109, is a few metres away and may lie over it: the pointer's event goes to this pin itself
+    await page.locator(`#map .leaflet-marker-icon[title=${JSON.stringify(p.name)}]`).dispatchEvent('mouseover')
+    await expect(page.locator('.leaflet-tooltip')).toHaveText(p.name)
   })
 
   test('the hash changing while the map is open opens the next place', async ({ page }) => {

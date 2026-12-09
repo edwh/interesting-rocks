@@ -21,7 +21,10 @@ function lastSeen(s, meta) {
   const dt = document.createElement('dt'); dt.textContent = 'Last seen';
   const dd = document.createElement('dd');
   const mine = visited.date(s.id);
-  const link = (text, href) => { const a = document.createElement('a'); a.href = href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = text; return a; };
+  const link = (text, href) => {
+    if (!/^https:\/\//i.test(href || '')) return document.createTextNode(text); // a javascript: page from the data must not be a link
+    const a = document.createElement('a'); a.href = href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = text; return a;
+  };
   let when = s.seen;
   if (mine && (!when || mine.slice(0, 10) >= when)) {
     when = mine.slice(0, 10);
@@ -118,7 +121,7 @@ function showPhoto() {
   $('m-count').textContent = `${photoIndex + 1} / ${current.photos.length}`;
   const c = $('m-credit');
   const link = (text, href) => {
-    if (!href) return document.createTextNode(text);
+    if (!/^https:\/\//i.test(href || '')) return document.createTextNode(text); // a javascript: page from the data must not be a link
     const a = document.createElement('a');
     a.href = href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = text;
     return a;
