@@ -104,6 +104,20 @@ class DebugHooksTest {
         assertEquals(Policy.policyVersion, j.getJSONObject("status").getInt("engineVersion"))
     }
 
+    @Test
+    fun `RB-DBG-16 DUMP_STATE names what the engine decided on the last fix, alert or the reason for none REQ-12`() {
+        fun lastDecision(): String {
+            send(DebugHooks.DUMP_STATE)
+            return JSONObject(File(rig.context.filesDir, DebugHooks.STATE_FILE).readText()).getString("lastDecision")
+        }
+        inject(60.0, 0)
+        assertEquals("alert", lastDecision())
+        inject(55.0, 5000)
+        // the place is told and the person has not left: nothing more, and the reason is a word of the engine's own list
+        val second = lastDecision()
+        assertTrue(second, second != "alert" && io.github.edwh.interestingrocks.alerts.engine.NoneReason.values().any { it.wire == second })
+    }
+
     // ---- SET_CLOCK ----
 
     @Test

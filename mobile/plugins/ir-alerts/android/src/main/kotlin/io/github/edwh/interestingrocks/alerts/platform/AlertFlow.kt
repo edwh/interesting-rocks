@@ -47,8 +47,14 @@ class AlertFlow(
     /** Given the alert id and model when the app is open (alerts.md 6.6): the plugin's `alertShown` event. */
     private val onAlertShown: (alertId: String, model: AlertModel) -> Unit,
 ) {
+    /** What the engine decided on the last position: `alert`, or the reason for none (a debug build writes it into its state dump). */
+    @Volatile
+    var lastDecision: String? = null
+        private set
+
     fun onFix(fix: Fix): FlowResult {
         val decision = engine.onFix(fix)
+        lastDecision = if (decision.status == Status.ALERT) "alert" else decision.reason?.wire
         val model = decision.alert
         if (decision.status != Status.ALERT || model == null) {
             if (decision.ops.isNotEmpty()) store.applyOps(decision.ops)
