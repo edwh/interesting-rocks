@@ -1,0 +1,391 @@
+// Reports on the phone (ux.md S-12, S-13): the draft of the sheet, the one tap that writes a report to the outbox and sends it
+// when it can, the list My reports shows, the owner's news about sent reports, withdraw and delete. Framework-free: the Pinia
+// store wraps it for Vue, the screens never reach the outbox or the user database directly.
+//
+// A report's life is the outbox's (core/src/reports/outbox.ts): draft, queued, sending, sent, failed, withdrawing, withdrawn.
+// This class adds only what the screens need on top: the sheet's draft (kept per place in the settings table, because a draft
+// with no outcome is not a report), the news the server gives about sent reports (kept as settings too: the reports table has
+// no column for it), and the outcome of a tap in words the sheet can act on.
+import type { ClientPlatform, PartReview, Presence, Report, ReportPlace } from '@rocks/core/api'
+import type { Clock } from '@rocks/core/ports'
+import type { AppLog } from '@rocks/core/ports'
+import type { ReportRow, UserStore } from '@rocks/core/ports'
+import {
+  buildReport,
+  draftIssues,
+  newReportId,
+  parseLastError,
+  reasonWords,
+  reportSummary,
+  shownStatus,
+  type DraftIssue,
+  type ReportDraft,
+  type ReportOutbox,
+  type ServerNews,
+  type ShownStatus,
+} from '@rocks/core/reports'
+import type { ServerApi } from '@rocks/core/server'
+import { ServerError } from '@rocks/core/server'
+import type { SyncReason } from '@rocks/core/sync'
+import { DraftStore, newDraftState, type DraftState } from './drafts'
+import { errorWords } from './errors'
+
+export const NEWS_PREFIX = 'reports.news.'
+export const NEWS_AT_KEY = 'reports.newsAt'
+/** The news is asked for at most this often (ux.md S-13). */
+export const NEWS_MIN_GAP_MS = 60_000
+
+type Store = Pick<
+  UserStore,
+  'getSetting' | 'setSetting' | 'settingsWithPrefix' | 'getReport' | 'listReports' | 'insertReport' | 'updateReport' | 'deleteReport' | 'dueReports'
+>
+
+export interface ReportsServiceDeps {
+  user: Store
+  /** Read when used: null until the user database is open. */
+  outbox: () => ReportOutbox | null
+  api: () => Pick<ServerApi, 'reports'> | null
+  clock: Clock
+  log: Pick<AppLog, 'debug' | 'info' | 'warn' | 'error'>
+  rand: () => number
+  client: { app: string; platform: ClientPlatform }
+  account: { configured: () => boolean; signedIn: () => boolean }
+  online: () => boolean
+  trigger: (reason: SyncReason) => void
+  clockCorrectionMs?: () => number
+}
+
+export type SavedWhy = 'noserver' | 'signedout' | 'offline' | 'retry'
+
+/** What a tap on Send or Save did. */
+export type SubmitOutcome =
+  | { kind: 'sent' }
+  /** Kept on the phone; `why` says what it waits for. */
+  | { kind: 'saved'; why: SavedWhy }
+  /** The server refused it for good: its words; the draft is kept for the person to change. */
+  | { kind: 'refused'; text: string; code: string | null }
+  /** The report as written cannot be sent; nothing was written. */
+  | { kind: 'invalid'; issue: DraftIssue | 'rejected'; field?: string; reason?: string }
+  /** "It has gone" needs the person at the place. */
+  | { kind: 'gone_locked' }
+  /** The user database is not open. */
+  | { kind: 'unavailable' }
+
+export interface ReportItem {
+  id: string
+  kind: 'draft' | 'report'
+  placeId: string
+  name: string
+  layer: string
+  /** When it was written (drafts: last changed). */
+  at: number
+  /** The date of the visit. */
+  day: string
+  status: ShownStatus
+  summary: string
+  /** For a failed report: why, in plain words. */
+  reason: string | null
+  report: Partial<Report>
+  news: ServerNews | null
+  state: string
+}
+
+interface StoredNews {
+  status: 'active' | 'withdrawn'
+  parts: { part: string; review: PartReview }[]
+  at: number
+}
+
+const readNews = (text: string | undefined): ServerNews | null => {
+  if (text === undefined || text === '') return null
+  try {
+    const v = JSON.parse(text) as Partial<StoredNews>
+    if ((v.status !== 'active' && v.status !== 'withdrawn') || !Array.isArray(v.parts)) return null
+    return { status: v.status, parts: v.parts }
+  } catch {
+    return null
+  }
+}
+
+/** A draft shaped as the report it would become, for the summary line. */
+function draftAsReport(d: ReportDraft): Partial<Report> {
+  const r: Partial<Report> = {}
+  if (d.outcome !== null) r.outcome = d.outcome
+  if (d.condition !== undefined) r.condition = d.condition
+  if (d.needs.length > 0) r.needs = d.needs
+  if (d.access !== undefined) r.access = d.access
+  if (d.gone) r.gone = true
+  if (d.position) r.position = d.position
+  if (d.details.length > 0) r.details = d.details
+  if (d.note.trim() !== '') r.note = d.note.trim()
+  return r
+}
+
+export class ReportsService {
+  readonly drafts: DraftStore
+  private readonly d: ReportsServiceDeps
+  private lastNewsAt = 0
+
+  constructor(deps: ReportsServiceDeps) {
+    this.d = deps
+    this.drafts = new DraftStore(deps.user)
+  }
+
+  // ---- the sheet's draft ----
+
+  /** The draft for a place: the one kept, or a new one with its id. A new one is not kept until something is entered. */
+  async openDraft(place: ReportPlace, today: string): Promise<DraftState> {
+    const have = await this.drafts.get(place.id)
+    if (have !== null) return have
+    return newDraftState({ id: newReportId(this.serverNow(), this.d.rand), place, day: today, nowMs: this.d.clock.now() })
+  }
+
+  /** Keeps the draft when anything is entered, forgets it when nothing is. */
+  async saveDraft(s: DraftState, entered: boolean): Promise<void> {
+    if (!entered) {
+      await this.drafts.drop(s.place.id)
+      return
+    }
+    await this.drafts.put({ ...s, updatedAt: this.d.clock.now() })
+  }
+
+  dropDraft(placeId: string): Promise<void> {
+    return this.drafts.drop(placeId)
+  }
+
+  // ---- sending ----
+
+  /**
+   * The one tap of the sheet: checks the report, writes it to the outbox under its own id, and sends it if the person is signed
+   * in and online. A second tap on the same report only asks what became of it. `presence` was worked out on the phone from the
+   * latest fix; it carries no coordinates.
+   */
+  async submit(s: DraftState, presence: Presence): Promise<SubmitOutcome> {
+    const outbox = this.d.outbox()
+    if (outbox === null) return { kind: 'unavailable' }
+    const existing = await this.d.user.getReport(s.id)
+    if (existing !== null && existing.state !== 'draft') return this.attempt(s.id)
+    const issues = draftIssues(s.draft, s.place.pos)
+    if (issues.length > 0) return { kind: 'invalid', issue: issues[0] as DraftIssue }
+    if (s.draft.gone && presence.band !== 'at') return { kind: 'gone_locked' }
+    const built = buildReport(s.draft, { id: s.id, place: s.place, day: s.day, presence, client: this.d.client }, this.serverNow())
+    if (!built.ok) return { kind: 'invalid', issue: 'rejected', field: built.field, reason: built.reason }
+    const saved = await outbox.enqueue(built.report)
+    if (!saved.ok) return { kind: 'invalid', issue: 'rejected', field: saved.field, reason: saved.reason }
+    await this.drafts.drop(s.place.id)
+    return this.attempt(s.id, s)
+  }
+
+  /**
+   * Tries to send one queued report now and says what became of it. Used by the tap and after signing in. `restore` is the draft
+   * to put back if the server refuses the report for good, so that nothing the person wrote is lost.
+   */
+  async attempt(id: string, restore?: DraftState): Promise<SubmitOutcome> {
+    const outbox = this.d.outbox()
+    if (outbox === null) return { kind: 'unavailable' }
+    const row = await this.d.user.getReport(id)
+    if (row === null) return { kind: 'unavailable' }
+    if (row.state === 'sent') return { kind: 'sent' }
+    if (!this.d.account.configured()) return this.waiting('noserver')
+    if (!this.d.account.signedIn()) return this.waiting('signedout')
+    if (!this.d.online()) return this.waiting('offline')
+    try {
+      await outbox.sendDue()
+    } catch (e) {
+      if (!(e instanceof ServerError)) throw e
+      this.d.log.info('reports', `sending stopped: ${e.code ?? e.kind}`)
+    }
+    const after = await this.d.user.getReport(id)
+    if (after === null) return { kind: 'unavailable' }
+    if (after.state === 'sent') return { kind: 'sent' }
+    const err = parseLastError(after.lastError)
+    if (after.state === 'failed') {
+      if (err?.code === 'upgrade_required' || err?.reason === 'report_version_unsupported') return { kind: 'refused', text: errorWords({ code: 'upgrade_required' }), code: 'upgrade_required' }
+      await this.discardFailed(id)
+      if (restore) await this.drafts.put(restore)
+      return { kind: 'refused', text: errorWords({ code: err?.code, reason: err?.reason }), code: err?.code ?? null }
+    }
+    if (err?.code === 'not_signed_in') return this.waiting('signedout')
+    return this.waiting('retry')
+  }
+
+  /** "Send now": everything queued, then withdrawals. Throws the ServerError of a failure that may pass. Does nothing when it cannot send. */
+  async sendQueued(): Promise<void> {
+    const outbox = this.d.outbox()
+    if (outbox === null || !this.d.account.configured() || !this.d.account.signedIn() || !this.d.online()) return
+    await outbox.sendDue()
+  }
+
+  private waiting(why: SavedWhy): SubmitOutcome {
+    this.d.trigger('enqueue')
+    return { kind: 'saved', why }
+  }
+
+  // ---- the list ----
+
+  private async news(): Promise<Record<string, string>> {
+    return this.d.user.settingsWithPrefix(NEWS_PREFIX)
+  }
+
+  private item(row: ReportRow, news: Record<string, string>): ReportItem {
+    let report: Partial<Report> = {}
+    try {
+      report = JSON.parse(row.body) as Partial<Report>
+    } catch {
+      report = {}
+    }
+    const n = readNews(news[NEWS_PREFIX + row.clientId])
+    const status = shownStatus(row, { signedIn: this.d.account.signedIn(), configured: this.d.account.configured() }, n)
+    const err = parseLastError(row.lastError)
+    return {
+      id: row.clientId,
+      kind: row.state === 'draft' ? 'draft' : 'report',
+      placeId: row.placeId,
+      name: row.snapName,
+      layer: row.snapLayer,
+      at: row.createdAt,
+      day: report.day ?? '',
+      status,
+      summary: reportSummary(report),
+      reason: status === 'failed' ? reasonWords(err?.reason) : null,
+      report,
+      news: n,
+      state: row.state,
+    }
+  }
+
+  private draftItem(s: DraftState): ReportItem {
+    const report = draftAsReport(s.draft)
+    return {
+      id: s.id,
+      kind: 'draft',
+      placeId: s.place.id,
+      name: s.place.name,
+      layer: s.place.layer,
+      at: s.updatedAt,
+      day: s.day,
+      status: 'draft',
+      summary: reportSummary(report),
+      reason: null,
+      report,
+      news: null,
+      state: 'draft',
+    }
+  }
+
+  /** Every report and draft on this phone, newest first. */
+  async list(): Promise<ReportItem[]> {
+    const news = await this.news()
+    const rows = await this.d.user.listReports({ limit: 500 })
+    const items = [...rows.map((r) => this.item(r, news)), ...(await this.drafts.list()).map((s) => this.draftItem(s))]
+    return items.sort((a, b) => b.at - a.at)
+  }
+
+  /** The reports and draft about one place, newest first. */
+  async forPlace(placeId: string): Promise<ReportItem[]> {
+    const news = await this.news()
+    const rows = await this.d.user.listReports({ placeId, limit: 50 })
+    const draft = await this.drafts.get(placeId)
+    const items = [...rows.map((r) => this.item(r, news)), ...(draft ? [this.draftItem(draft)] : [])]
+    return items.sort((a, b) => b.at - a.at)
+  }
+
+  // ---- the owner's news ----
+
+  /**
+   * Asks the server what became of the person's reports and keeps the answer (the review of each part, and whether it was
+   * withdrawn). At most once a minute unless `force`. Throws the ServerError of a failure; changes nothing then.
+   */
+  async refreshNews(o: { force?: boolean } = {}): Promise<number | 'skipped'> {
+    const api = this.d.api()
+    if (api === null || !this.d.account.signedIn()) return 'skipped'
+    const now = this.d.clock.now()
+    if (o.force !== true && this.lastNewsAt !== 0 && now - this.lastNewsAt < NEWS_MIN_GAP_MS) return 'skipped'
+    this.lastNewsAt = now
+    let cursor: string | undefined
+    let kept = 0
+    const writes: [string, string][] = []
+    for (let page = 0; page < 5; page++) {
+      const res = await api.reports.list({ limit: 100, ...(cursor ? { cursor } : {}) })
+      for (const s of res.reports) {
+        if ((await this.d.user.getReport(s.id)) === null) continue
+        const news: StoredNews = { status: s.status, parts: s.parts, at: now }
+        writes.push([NEWS_PREFIX + s.id, JSON.stringify(news)])
+        kept++
+      }
+      if (res.next === null || res.next === undefined || res.next === '') break
+      cursor = res.next
+    }
+    for (const [k, v] of writes) await this.d.user.setSetting(k, v)
+    await this.d.user.setSetting(NEWS_AT_KEY, String(now))
+    return kept
+  }
+
+  /** When the news was last fetched, epoch ms, or null. */
+  async newsAt(): Promise<number | null> {
+    const v = Number(await this.d.user.getSetting(NEWS_AT_KEY))
+    return Number.isFinite(v) && v > 0 ? v : null
+  }
+
+  // ---- withdraw and delete ----
+
+  /** Withdraws a report: a draft goes, one never tried is withdrawn here, one the server may hold is withdrawn there when online. */
+  async withdraw(id: string): Promise<void> {
+    const outbox = this.d.outbox()
+    if (outbox === null) return
+    await outbox.withdraw(id)
+    const row = await this.d.user.getReport(id)
+    if (row?.state !== 'withdrawing') return
+    if (this.d.account.configured() && this.d.account.signedIn() && this.d.online()) {
+      try {
+        await outbox.sendDue()
+      } catch (e) {
+        if (!(e instanceof ServerError)) throw e
+      }
+    }
+    if ((await this.d.user.getReport(id))?.state === 'withdrawing') this.d.trigger('enqueue')
+  }
+
+  /**
+   * Deletes a report that was never sent: a draft, or one the server refused (and a withdrawn one). Returns a function that puts
+   * it back, or null when this one cannot be deleted (a sent report can only be withdrawn).
+   */
+  async remove(id: string): Promise<(() => Promise<void>) | null> {
+    const outbox = this.d.outbox()
+    const row = await this.d.user.getReport(id)
+    if (row === null) {
+      const draft = (await this.drafts.list()).find((x) => x.id === id)
+      if (draft === undefined) return null
+      await this.drafts.drop(draft.place.id)
+      return () => this.drafts.put(draft)
+    }
+    if (outbox === null) return null
+    if (row.state === 'failed') {
+      await this.discardFailed(id)
+    } else if (row.state === 'withdrawn' || row.state === 'draft') {
+      await this.d.user.deleteReport(id)
+    } else {
+      return null
+    }
+    return async () => {
+      await this.d.user.insertReport({
+        clientId: row.clientId, placeId: row.placeId, state: row.state, createdAt: row.createdAt, body: row.body,
+        snapName: row.snapName, snapLayer: row.snapLayer, snapLat5: row.snapLat5, snapLon5: row.snapLon5,
+      })
+      await this.d.user.updateReport(row.clientId, { attempts: row.attempts, nextAttemptAt: row.nextAttemptAt, lastError: row.lastError, sentAt: row.sentAt, serverId: row.serverId }, this.d.clock.now())
+    }
+  }
+
+  /**
+   * Removes a failed row. The outbox's own `discard` goes through `deleteReport`, which the real user store limits to drafts and
+   * withdrawn rows, so a failed row would stay; moving it to withdrawn first is what the store allows.
+   */
+  private async discardFailed(id: string): Promise<void> {
+    await this.d.user.updateReport(id, { state: 'withdrawn' }, this.d.clock.now())
+    await this.d.user.deleteReport(id)
+  }
+
+  private serverNow(): number {
+    return this.d.clock.now() + (this.d.clockCorrectionMs?.() ?? 0)
+  }
+}

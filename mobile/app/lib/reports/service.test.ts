@@ -1,0 +1,354 @@
+import { describe, expect, it } from 'vitest'
+import type { Presence } from '@rocks/core/api'
+import { buildReport } from '@rocks/core/reports'
+import { ServerError } from '@rocks/core/server'
+import { serverError } from '~/lib/account/fake'
+import { newDraftState } from './drafts'
+import { PLACE, makeHarness, NOW, type Harness } from './testkit'
+
+const ID = '01a25518-8500-7c3a-9d4e-5a1b2c3d4e51'
+const AT: Presence = { band: 'at', distanceM: 25, accuracyM: 10 }
+
+async function ready(h: Harness, edit: (d: ReturnType<typeof newDraftState>) => void = () => undefined) {
+  const s = newDraftState({ id: ID, place: PLACE, day: '2026-12-08', nowMs: NOW })
+  s.draft = { ...s.draft, outcome: 'found', condition: 'fair', note: 'Moss on the lower half.' }
+  edit(s)
+  await h.service.drafts.put(s)
+  return s
+}
+const rowOf = (h: Harness, id = ID) => h.user.getReport(id)
+
+describe('ReportsService.openDraft: one draft per place, one id per report', () => {
+  it('AU-REPORTS-01 a first open makes a draft with a version 7 id; once something is entered a second open gives the same draft [REQ-08]', async () => {
+    const h = await makeHarness()
+    const a = await h.service.openDraft(PLACE, '2026-12-08')
+    expect(a.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+    await h.service.saveDraft({ ...a, draft: { ...a.draft, outcome: 'found' } }, true)
+    expect((await h.service.openDraft(PLACE, '2026-12-08')).id).toBe(a.id)
+  })
+
+  it('AU-REPORTS-01b a draft with nothing entered is not kept, so My reports never lists an empty one [REQ-08]', async () => {
+    const h = await makeHarness()
+    const a = await h.service.openDraft(PLACE, '2026-12-08')
+    await h.service.saveDraft({ ...a, draft: { ...a.draft, outcome: 'found' } }, true)
+    await h.service.saveDraft(a, false)
+    expect(await h.service.drafts.get(PLACE.id)).toBeNull()
+    expect(await h.service.list()).toEqual([])
+  })
+})
+
+describe('ReportsService.submit: the one tap of the sheet', () => {
+  it('AU-REPORTS-02 signed in and online: written to the outbox, sent once, draft gone, outcome sent [REQ-08]', async () => {
+    const h = await makeHarness()
+    const s = await ready(h)
+    const r = await h.service.submit(s, AT)
+    expect(r).toEqual({ kind: 'sent' })
+    expect(h.server.createCalls).toEqual([ID])
+    expect((await rowOf(h))?.state).toBe('sent')
+    expect(await h.service.drafts.get(PLACE.id)).toBeNull()
+  })
+
+  it('AU-REPORTS-03 the report carries the presence band and rounded numbers, never a coordinate of the person [REQ-14]', async () => {
+    const h = await makeHarness()
+    await h.service.submit(await ready(h), AT)
+    const body = JSON.parse((await rowOf(h))?.body ?? '{}')
+    expect(body.presence).toEqual({ band: 'at', distanceM: 25, accuracyM: 10 })
+    expect(body.client).toEqual({ app: '1.0.0', platform: 'android' })
+    expect(JSON.stringify(body)).not.toMatch(/"lat"|"lon"/)
+  })
+
+  it('AU-REPORTS-04 offline: kept, queued, and the sync engine is asked to send it later [REQ-08]', async () => {
+    const h = await makeHarness({ online: false })
+    expect(await h.service.submit(await ready(h), AT)).toEqual({ kind: 'saved', why: 'offline' })
+    expect((await rowOf(h))?.state).toBe('queued')
+    expect(h.server.createCalls).toEqual([])
+    expect(h.triggers).toContain('enqueue')
+    expect(await h.service.drafts.get(PLACE.id)).toBeNull()
+  })
+
+  it('AU-REPORTS-05 signed out: kept and queued, nothing sent [REQ-08][REQ-09]', async () => {
+    const h = await makeHarness({ signedIn: false })
+    expect(await h.service.submit(await ready(h), AT)).toEqual({ kind: 'saved', why: 'signedout' })
+    expect((await rowOf(h))?.state).toBe('queued')
+    expect(h.server.createCalls).toEqual([])
+  })
+
+  it('AU-REPORTS-06 no server address: kept and queued, nothing sent [REQ-08]', async () => {
+    const h = await makeHarness({ configured: false, signedIn: false })
+    expect(await h.service.submit(await ready(h), AT)).toEqual({ kind: 'saved', why: 'noserver' })
+    expect((await rowOf(h))?.state).toBe('queued')
+  })
+
+  it('AU-REPORTS-07 a lost answer keeps it queued, and the retry sends the same id so the server holds one report [REQ-08]', async () => {
+    const h = await makeHarness()
+    h.server.loseAnswer = true
+    expect(await h.service.submit(await ready(h), AT)).toEqual({ kind: 'saved', why: 'retry' })
+    expect((await rowOf(h))?.state).toBe('queued')
+    await h.service.sendQueued()
+    expect((await rowOf(h))?.state).toBe('sent')
+    expect(h.server.createCalls).toEqual([ID, ID])
+    expect(h.server.activeCount()).toBe(1)
+  })
+
+  it('AU-REPORTS-08 a second tap on the same report does nothing: no second send [REQ-08]', async () => {
+    const h = await makeHarness()
+    const s = await ready(h)
+    await h.service.submit(s, AT)
+    expect(await h.service.submit(s, AT)).toEqual({ kind: 'sent' })
+    expect(h.server.createCalls).toEqual([ID])
+  })
+
+  it('AU-REPORTS-09 a refusal for good gives its words, removes the failed row and keeps the draft [REQ-08]', async () => {
+    const h = await makeHarness()
+    h.server.createFails = serverError(409, 'too_many_for_place')
+    const r = await h.service.submit(await ready(h), AT)
+    expect(r).toMatchObject({ kind: 'refused', text: 'You have already sent five reports about this place today.' })
+    expect(await rowOf(h)).toBeNull()
+    expect((await h.service.drafts.get(PLACE.id))?.draft.note).toBe('Moss on the lower half.')
+  })
+
+  it('AU-REPORTS-10 a 401 keeps the report queued and says the person was signed out, losing nothing [REQ-07][REQ-08]', async () => {
+    const h = await makeHarness()
+    h.server.createFails = serverError(401, 'invalid_token')
+    const r = await h.service.submit(await ready(h), AT)
+    expect(r).toEqual({ kind: 'saved', why: 'retry' })
+    expect((await rowOf(h))?.state).toBe('queued')
+  })
+
+  it('AU-REPORTS-11 the server saying not signed in treats it as signed out [REQ-07]', async () => {
+    const h = await makeHarness()
+    h.server.createFails = serverError(403, 'not_signed_in')
+    expect(await h.service.submit(await ready(h), AT)).toEqual({ kind: 'saved', why: 'signedout' })
+    expect((await rowOf(h))?.state).toBe('queued')
+  })
+
+  it('AU-REPORTS-12 a report that is not valid says which field and writes nothing; the draft stays [REQ-08]', async () => {
+    const h = await makeHarness()
+    const s = await ready(h, (d) => {
+      d.draft = { ...d.draft, outcome: 'not_looked', condition: undefined, note: '' }
+    })
+    const r = await h.service.submit(s, AT)
+    expect(r).toMatchObject({ kind: 'invalid', issue: 'not_looked_needs_text' })
+    expect(await rowOf(h)).toBeNull()
+    expect(await h.service.drafts.get(PLACE.id)).not.toBeNull()
+  })
+
+  it('AU-REPORTS-13 no outcome is refused before anything is written [REQ-08]', async () => {
+    const h = await makeHarness()
+    const s = await ready(h, (d) => {
+      d.draft = { ...d.draft, outcome: null }
+    })
+    expect(await h.service.submit(s, AT)).toMatchObject({ kind: 'invalid', issue: 'no_outcome' })
+  })
+
+  it('AU-REPORTS-14 "it has gone" away from the place is refused: only band at may say so [REQ-14]', async () => {
+    const h = await makeHarness()
+    const s = await ready(h, (d) => {
+      d.draft = { ...d.draft, outcome: 'not_found', condition: undefined, gone: true, note: '' }
+    })
+    expect(await h.service.submit(s, { band: 'near', distanceM: 100, accuracyM: 20 })).toEqual({ kind: 'gone_locked' })
+    expect(await rowOf(h)).toBeNull()
+    expect(await h.service.submit(s, AT)).toEqual({ kind: 'sent' })
+  })
+
+  it('AU-REPORTS-15 a report is not sent while the user database is not open: nothing is lost, the person is told [REQ-08]', async () => {
+    const h = await makeHarness({ outboxReady: false })
+    expect(await h.service.submit(await ready(h), AT)).toEqual({ kind: 'unavailable' })
+    expect(await h.service.drafts.get(PLACE.id)).not.toBeNull()
+  })
+
+  it('AU-REPORTS-16 a corrected position and a pin-wrong detail are sent as parts, with no person coordinates [REQ-08][REQ-14]', async () => {
+    const h = await makeHarness()
+    const s = await ready(h, (d) => {
+      d.draft = { ...d.draft, position: { lat: 51.5081, lon: -0.1276, method: 'map' }, details: [{ field: 'name', text: 'The sign says Lovelace House' }] }
+    })
+    expect(await h.service.submit(s, AT)).toEqual({ kind: 'sent' })
+    const body = JSON.parse((await rowOf(h))?.body ?? '{}')
+    expect(body.position).toEqual({ lat: 51.5081, lon: -0.1276, method: 'map' })
+    expect(body.details).toEqual([{ field: 'name', text: 'The sign says Lovelace House' }])
+  })
+})
+
+describe('ReportsService: sending what is queued, and after signing in', () => {
+  it('AU-REPORTS-20 "Send now" sends the queued report, oldest first [REQ-08]', async () => {
+    const h = await makeHarness({ online: false })
+    await h.service.submit(await ready(h), AT)
+    h.state.online = true
+    await h.service.sendQueued()
+    expect((await rowOf(h))?.state).toBe('sent')
+  })
+
+  it('AU-REPORTS-21 attempt() after sign-in says what happened to one report [REQ-07][REQ-08]', async () => {
+    const h = await makeHarness({ signedIn: false })
+    await h.service.submit(await ready(h), AT)
+    h.state.signedIn = true
+    expect(await h.service.attempt(ID)).toEqual({ kind: 'sent' })
+  })
+})
+
+describe('ReportsService.list: My reports', () => {
+  it('AU-REPORTS-30 drafts and queued reports are "waiting", sent ones "sent", newest first, with a summary and the visit date [REQ-08]', async () => {
+    const h = await makeHarness()
+    await h.service.submit(await ready(h), AT)
+    h.clock.advance(60000)
+    const second = '01a25518-8500-7c3a-9d4e-5a1b2c3d4e52'
+    const d = newDraftState({ id: second, place: { ...PLACE, id: 'wells-2', name: 'Holy well' }, day: '2026-12-07', nowMs: h.clock.now() })
+    d.draft = { ...d.draft, outcome: 'not_found', gone: true }
+    await h.service.drafts.put(d)
+    const items = await h.service.list()
+    expect(items.map((i) => [i.id, i.status, i.name])).toEqual([
+      [second, 'draft', 'Holy well'],
+      [ID, 'sent', 'Blue plaque, Ada Lovelace'],
+    ])
+    expect(items[1]).toMatchObject({ summary: 'Found it · Condition: Fair · Note', day: '2026-12-08', placeId: 'plaques-1' })
+    expect(items[0]?.summary).toBe('Could not find it · Gone')
+  })
+
+  it('AU-REPORTS-31 a queued report says why it waits: for sign-in, for a server address, or just for time [REQ-08]', async () => {
+    const h = await makeHarness({ signedIn: false })
+    await h.service.submit(await ready(h), AT)
+    expect((await h.service.list())[0]?.status).toBe('waiting_signin')
+    h.state.signedIn = true
+    expect((await h.service.list())[0]?.status).toBe('waiting')
+    h.state.configured = false
+    expect((await h.service.list())[0]?.status).toBe('waiting_server')
+  })
+
+  it('AU-REPORTS-32 a report the server refused for good shows failed with its reason in plain words [REQ-08]', async () => {
+    const h = await makeHarness()
+    await h.service.drafts.put(await ready(h))
+    const s = (await h.service.drafts.get(PLACE.id))!
+    h.server.createFails = serverError(422, 'invalid', { reason: 'move_too_far' })
+    // Written by the outbox directly so the failed row stays (the sheet would have removed it).
+    const row = await makeFailedRow(h, s.id)
+    const items = await h.service.list()
+    expect(items.find((i) => i.id === row)).toMatchObject({ status: 'failed', reason: 'the new position is more than 50 km from where the map has it' })
+  })
+
+  it('AU-REPORTS-33 forPlace gives only that place\'s reports, newest first [REQ-08]', async () => {
+    const h = await makeHarness()
+    await h.service.submit(await ready(h), AT)
+    expect((await h.service.forPlace('plaques-1')).map((i) => i.id)).toEqual([ID])
+    expect(await h.service.forPlace('wells-2')).toEqual([])
+  })
+})
+
+/** Queues the draft's report and lets the server refuse it for good, leaving the failed row in place. */
+async function makeFailedRow(h: Harness, id: string): Promise<string> {
+  const s = (await h.service.drafts.get(PLACE.id))!
+  await h.service.drafts.drop(PLACE.id)
+  const built = buildReport(s.draft, { id: s.id, place: s.place, day: s.day, client: { app: '1.0.0', platform: 'android' } }, h.clock.now())
+  if (!built.ok) throw new Error('not valid')
+  await h.outbox.enqueue(built.report)
+  h.server.createFails = serverError(422, 'invalid', { reason: 'move_too_far' })
+  await h.outbox.sendDue()
+  return id
+}
+
+describe('ReportsService: the owner\'s news about sent reports', () => {
+  it('AU-REPORTS-40 refreshNews stores what the server says and the list shows it: waiting to be checked, then accepted [REQ-08][REQ-10]', async () => {
+    const h = await makeHarness()
+    await h.service.submit(await ready(h, (d) => (d.draft = { ...d.draft, details: [{ field: 'name', text: 'x' }] })), AT)
+    h.server.review(ID, [{ part: 'detail:0', review: 'pending' }, { part: 'note', review: 'pending' }])
+    await h.service.refreshNews({ force: true })
+    expect((await h.service.list())[0]?.status).toBe('checking')
+    h.server.review(ID, [{ part: 'detail:0', review: 'accepted' }, { part: 'note', review: 'rejected' }])
+    h.clock.advance(61000)
+    await h.service.refreshNews()
+    expect((await h.service.list())[0]?.status).toBe('partly')
+  })
+
+  it('AU-REPORTS-41 the news is asked for at most once a minute unless forced [REQ-08]', async () => {
+    const h = await makeHarness()
+    await h.service.submit(await ready(h), AT)
+    await h.service.refreshNews()
+    h.clock.advance(30000)
+    expect(await h.service.refreshNews()).toBe('skipped')
+    expect(h.server.listCalls).toBe(1)
+    expect(await h.service.refreshNews({ force: true })).not.toBe('skipped')
+    expect(h.server.listCalls).toBe(2)
+  })
+
+  it('AU-REPORTS-42 a report the server shows as withdrawn reads as withdrawn [REQ-08]', async () => {
+    const h = await makeHarness()
+    await h.service.submit(await ready(h), AT)
+    h.server.stored.get(ID)!.status = 'withdrawn'
+    await h.service.refreshNews({ force: true })
+    expect((await h.service.list())[0]?.status).toBe('withdrawn')
+  })
+
+  it('AU-REPORTS-43 a failure to reach the server is thrown for the screen and changes nothing [REQ-08]', async () => {
+    const h = await makeHarness()
+    await h.service.submit(await ready(h), AT)
+    h.server.listFails = new ServerError({ kind: 'unreachable', action: 'backoff', retryable: true, detail: 'x' })
+    await expect(h.service.refreshNews({ force: true })).rejects.toBeInstanceOf(ServerError)
+    expect((await h.service.list())[0]?.status).toBe('sent')
+  })
+
+  it('AU-REPORTS-44 refreshNews with no server address or signed out does nothing [REQ-08]', async () => {
+    const h = await makeHarness({ signedIn: false })
+    expect(await h.service.refreshNews({ force: true })).toBe('skipped')
+    expect(h.server.listCalls).toBe(0)
+  })
+})
+
+describe('ReportsService: withdraw and delete', () => {
+  it('AU-REPORTS-50 withdrawing a sent report tells the server once, marks it withdrawn, and a repeat does nothing [REQ-08][REQ-14]', async () => {
+    const h = await makeHarness()
+    await h.service.submit(await ready(h), AT)
+    await h.service.withdraw(ID)
+    expect(h.server.withdrawCalls).toEqual([ID])
+    expect((await rowOf(h))?.state).toBe('withdrawn')
+    await h.service.withdraw(ID)
+    expect(h.server.withdrawCalls).toEqual([ID])
+  })
+
+  it('AU-REPORTS-51 a report never sent is withdrawn on the phone and the server is never told [REQ-08]', async () => {
+    const h = await makeHarness({ signedIn: false })
+    await h.service.submit(await ready(h), AT)
+    await h.service.withdraw(ID)
+    expect((await rowOf(h))?.state).toBe('withdrawn')
+    expect(h.server.withdrawCalls).toEqual([])
+    expect(h.server.createCalls).toEqual([])
+  })
+
+  it('AU-REPORTS-52 offline, a withdrawal waits and goes when the phone is online [REQ-08]', async () => {
+    const h = await makeHarness()
+    await h.service.submit(await ready(h), AT)
+    h.state.online = false
+    await h.service.withdraw(ID)
+    expect((await rowOf(h))?.state).toBe('withdrawing')
+    expect(h.server.withdrawCalls).toEqual([])
+    h.state.online = true
+    await h.service.sendQueued()
+    expect((await rowOf(h))?.state).toBe('withdrawn')
+  })
+
+  it('AU-REPORTS-53 a draft is deleted by "delete", and Undo puts it back [REQ-08]', async () => {
+    const h = await makeHarness()
+    const s = await ready(h)
+    const undo = await h.service.remove(s.id)
+    expect(await h.service.drafts.get(PLACE.id)).toBeNull()
+    await undo!()
+    expect((await h.service.drafts.get(PLACE.id))?.id).toBe(ID)
+  })
+
+  it('AU-REPORTS-54 a failed report is deleted and Undo puts it back as failed [REQ-08]', async () => {
+    const h = await makeHarness()
+    await h.service.drafts.put(await ready(h))
+    await makeFailedRow(h, ID)
+    expect((await rowOf(h))?.state).toBe('failed')
+    const undo = await h.service.remove(ID)
+    expect(await rowOf(h)).toBeNull()
+    await undo!()
+    expect((await rowOf(h))?.state).toBe('failed')
+    expect(JSON.parse((await rowOf(h))?.lastError ?? '{}').code).toBe('invalid')
+  })
+
+  it('AU-REPORTS-55 a sent report cannot be deleted, only withdrawn [REQ-08]', async () => {
+    const h = await makeHarness()
+    await h.service.submit(await ready(h), AT)
+    expect(await h.service.remove(ID)).toBeNull()
+    expect((await rowOf(h))?.state).toBe('sent')
+  })
+})
