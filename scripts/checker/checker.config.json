@@ -54,7 +54,7 @@
   { "name": "greenman", "commands": ["python3 scripts/layers/interests/run.py scripts/work/layers --refetch greenman"], "writes": ["greenman"], "intervalDays": 7 },
   { "name": "greenman-geograph", "commands": ["node scripts/layers/greenman/geograph.mjs"], "writes": ["greenman-geograph"], "intervalDays": 7 },
   { "name": "follies", "commands": ["python3 scripts/layers/interests/run.py scripts/work/layers --refetch follies"], "writes": ["follies"], "intervalDays": 7 },
-  { "name": "milestones", "commands": ["python3 scripts/layers/milestones/run.py scripts/work/layers/milestones.json"], "writes": ["milestones"], "osm": true, "intervalDays": 7 },
+  { "name": "milestones", "commands": ["python3 scripts/layers/milestones/run.py scripts/work/layers/milestones.json"], "writes": ["milestones"], "osm": true, "seedRaw": ["milestones/commons_cats.json"], "intervalDays": 7 },
   { "name": "listed-england", "commands": ["node scripts/layers/listed-england/fetch.mjs scripts/work/layers/listed-england.json"], "writes": ["listed-england"], "intervalDays": 28,
     "probe": { "type": "arcgis-layer", "url": "https://services-eu1.arcgis.com/ZOdPfBS3aqqDYPUQ/arcgis/rest/services/National_Heritage_List_for_England_NHLE_v02_VIEW/FeatureServer/0" } },
   { "name": "listed-scotland", "commands": ["python3 scripts/layers/listed-scotland/fetch.py scripts/work/layers/listed-scotland.json scripts/work/raw/listed-scotland"], "writes": ["listed-scotland"], "intervalDays": 28 },

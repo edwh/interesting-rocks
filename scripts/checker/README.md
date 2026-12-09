@@ -32,7 +32,7 @@ changes anything.
 5. **The fetches.** The due jobs run one at a time, with the same commands the pipeline uses, at the lowest CPU
    and disk priority, with a time limit (150 minutes each). Raw caches start empty, so a source is really re-read;
    the only seeds are caches of photo look-ups an ordinary refresh would reuse (`sculpture/photos.json`,
-   `plaques/commons-*.json`) and the photo dates the build reads. The Geograph photo-hosting step is not run.
+   `plaques/commons-*.json`, `milestones/commons_cats.json`) and the photo dates the build reads. The Geograph photo-hosting step is not run.
 6. **Health.** A source is a **failed check** when its command exits with an error, takes too long, writes no
    readable file, prints a line showing that part of it failed (for example `fetch failed`, `WIKIDATA FAILED`,
    `Traceback`), or returns over 10 percent fewer records than its accepted copy (at least 10 records), or none at
