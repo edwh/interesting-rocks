@@ -2,10 +2,9 @@
 // EM-ALERT-12: a phone that gets no position from a balanced request still alerts (alerts.md 4.7 rule 6, D-ALERT-26).
 // This emulator has no network position provider, so a request of balanced priority gets nothing at all: the phone of a
 // walker in open country with no Wi-Fi or signal, or with the phone's location accuracy switched off. Unlike the other
-// alert scenarios this one leaves the debug hook PRIORITY off, and it grants the location permission only after the app
-// has started, so that the map's own watch of the position (which starts at start-up when the permission is already
-// there; before 0.2.2 it went on behind the home screen, which EM-ALERT-13 now proves it does not) cannot hold GPS for
-// the plugin. Exploring starts with the walker 900 m
+// alert scenarios this one leaves the debug hook PRIORITY off. The location permission is granted before the start, so
+// the map's own watch of the position runs (I-26); it must stop behind the home screen (0.2.2; before, it went on and
+// held GPS for the plugin, and this scenario granted the permission late to keep it out). Exploring starts with the walker 900 m
 // south of a lone holy well, the app goes off the screen, and real positions are sent through the console as a walker
 // at 2 m/s (the plan's worst walking speed) would make them, with nothing touched. No position may reach the plugin
 // before it asks for high accuracy; the alert must come inside the well's 100 m, before the well is reached; and on the
@@ -28,6 +27,10 @@ await scenario('EM-ALERT-12', 'with no position from a balanced request, explori
   collapseShade()
   forceStop()
   pmClear()
+  // Location allowed before the start, as on most phones: the map starts its own high-accuracy watch (I-26). Behind the
+  // home screen it must stop (EM-ALERT-13); if it did not, its positions would reach the plugin while it asks only for
+  // balanced ones, and the check below fails.
+  grantAll()
   const first = launch()
   await waitReady(first.since)
   // The Welcome sheet and the offer of alerts after it (a build older than the offer has only the sheet).
@@ -35,7 +38,6 @@ await scenario('EM-ALERT-12', 'with no position from a balanced request, explori
     adb(['shell', 'input', 'keyevent', 'KEYCODE_BACK'])
     await closeLayers()
   })
-  grantAll()
   await setAlertSettings(QUIET_OFF)
   setHighAccuracy(false) // the hook is in memory only; said again so that nothing left from another scenario can hide the fault
   // The phone is put at the start with the map listening (the emulator keeps a sent position only while someone listens),
