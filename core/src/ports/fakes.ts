@@ -2,6 +2,7 @@
 // No Date, setTimeout or other platform name appears here: time moves only when a test says so.
 
 import type { Cancel, Clock } from './clock'
+import type { FilesPort } from './device'
 import type { Prefs, SecureStore } from './prefs'
 
 interface Timer {
@@ -153,5 +154,43 @@ export class MemorySecureStore implements SecureStore {
   /** On: reads answer null and writes reject. */
   setFailing(on: boolean): void {
     this.failing = on
+  }
+}
+
+export class MemoryFiles implements FilesPort {
+  private readonly map = new Map<string, string>()
+  private failing = false
+  /** What exportFile answers. */
+  exportResult: 'shared' | 'saved' | 'cancelled' = 'shared'
+  readonly exported: { fileName: string; mime: string; text: string }[] = []
+
+  async writeText(path: string, text: string, o?: { append?: boolean }): Promise<void> {
+    this.check()
+    this.map.set(path, o?.append ? (this.map.get(path) ?? '') + text : text)
+  }
+  async readText(path: string): Promise<string | null> {
+    this.check()
+    return this.map.get(path) ?? null
+  }
+  async remove(path: string): Promise<void> {
+    this.check()
+    this.map.delete(path)
+  }
+  async exportFile(o: { fileName: string; mime: string; text: string }): Promise<'shared' | 'saved' | 'cancelled'> {
+    this.check()
+    this.exported.push(o)
+    return this.exportResult
+  }
+
+  /** Paths present, for tests. */
+  paths(): string[] {
+    return [...this.map.keys()].sort()
+  }
+  /** On: every call rejects. */
+  setFailing(on: boolean): void {
+    this.failing = on
+  }
+  private check(): void {
+    if (this.failing) throw new Error('MemoryFiles: failure switch is on')
   }
 }

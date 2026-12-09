@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FakeClock, MemoryPrefs, MemorySecureStore } from './fakes'
+import { FakeClock, MemoryFiles, MemoryPrefs, MemorySecureStore } from './fakes'
 
 describe('FakeClock', () => {
   it('CU-PORT-01 now and monotonic start where told and move only when advanced [REQ-15]', () => {
@@ -129,5 +129,40 @@ describe('MemorySecureStore', () => {
     await expect(s.remove('k')).rejects.toThrow()
     s.setFailing(false)
     expect(await s.get('k')).toBe('v')
+  })
+})
+
+describe('MemoryFiles', () => {
+  it('CU-PORT-14 writeText, append, readText and remove round-trip, and a missing file reads null [REQ-14]', async () => {
+    const f = new MemoryFiles()
+    expect(await f.readText('logs/a.txt')).toBeNull()
+    await f.writeText('logs/a.txt', 'one\n')
+    await f.writeText('logs/a.txt', 'two\n', { append: true })
+    expect(await f.readText('logs/a.txt')).toBe('one\ntwo\n')
+    await f.writeText('logs/a.txt', 'three\n')
+    expect(await f.readText('logs/a.txt')).toBe('three\n')
+    await f.remove('logs/a.txt')
+    expect(await f.readText('logs/a.txt')).toBeNull()
+    await f.remove('logs/a.txt')
+  })
+
+  it('CU-PORT-15 exportFile records the export and answers as told [REQ-14]', async () => {
+    const f = new MemoryFiles()
+    expect(await f.exportFile({ fileName: 'log.txt', mime: 'text/plain', text: 'x' })).toBe('shared')
+    f.exportResult = 'cancelled'
+    expect(await f.exportFile({ fileName: 'b.txt', mime: 'text/plain', text: 'y' })).toBe('cancelled')
+    expect(f.exported.map((e) => e.fileName)).toEqual(['log.txt', 'b.txt'])
+  })
+
+  it('CU-PORT-16 the failure switch rejects every call [REQ-14]', async () => {
+    const f = new MemoryFiles()
+    await f.writeText('a', 'x')
+    f.setFailing(true)
+    await expect(f.writeText('a', 'y')).rejects.toThrow()
+    await expect(f.readText('a')).rejects.toThrow()
+    await expect(f.remove('a')).rejects.toThrow()
+    await expect(f.exportFile({ fileName: 'a', mime: 'text/plain', text: '' })).rejects.toThrow()
+    f.setFailing(false)
+    expect(await f.readText('a')).toBe('x')
   })
 })

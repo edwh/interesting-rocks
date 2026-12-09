@@ -3,5 +3,6 @@
 export * from './config'
 export * from './geo'
 export * from './links'
+export * from './log'
 export * from './nav'
 export * from './ports'
