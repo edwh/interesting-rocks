@@ -4,7 +4,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ALLOWED, checkDevTree, checkShipped, licenceAllowed, licenceForbidden } from './check-licences.mjs'
@@ -178,4 +178,29 @@ test('ST-LIC-09 the committed list and the app lockfile pass the check as the bu
   const r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'app', 'check-licences.mjs')], { encoding: 'utf8' })
   assert.equal(r.status, 0, r.stdout + r.stderr)
   assert.match(r.stdout, /licences: \d+ shipped packages inside the allow-list/)
+})
+
+test('ST-LIC-10 a package that ships no licence file gets the text the build carries, only when it has none of its own (K1) [REQ-13]', () => {
+  const carried = (name) => (name === 'nolic' ? 'CARRIED TEXT' : null)
+  const r = collectLicences([`${APP}/node_modules/nolic/index.js`, `${APP}/node_modules/vue/dist/vue.js`], tree(files), { carried })
+  assert.deepEqual(r.problems, [])
+  assert.equal(r.texts[r.packages.find((p) => p.name === 'nolic').textId], 'CARRIED TEXT')
+  assert.deepEqual(checkShipped(r), [])
+  // vue has its own file: the carried text is never preferred over it.
+  const own = collectLicences([`${APP}/node_modules/vue/dist/vue.js`], tree(files), { carried: () => 'CARRIED TEXT' })
+  assert.equal(own.texts[own.packages[0].textId], MIT_TEXT)
+  // Nothing carried for a name: the problem is named, as before.
+  assert.deepEqual(collectLicences([`${APP}/node_modules/nolic/index.js`], tree(files), { carried: () => null }).problems, ['nolic@1.0.0 has no licence text'])
+})
+
+test('ST-LIC-11 the texts the build carries cover the packages that ship none, and the app\'s own is the repository licence (K1) [REQ-13]', () => {
+  const dir = join(ROOT, 'mobile', 'modules', 'licences', 'texts')
+  const index = JSON.parse(readFileSync(join(dir, 'index.json'), 'utf8'))
+  for (const name of ['@protomaps/basemaps', 'pmtiles', '@sqlite.org/sqlite-wasm', 'ir-data', 'ir-alerts']) {
+    assert.ok(index[name], `${name} has a carried text`)
+    assert.ok(readFileSync(join(dir, index[name]), 'utf8').trim().length > 500, `${name}: the text is not empty`)
+  }
+  assert.equal(readFileSync(join(dir, index['ir-data']), 'utf8'), readFileSync(join(ROOT, 'LICENSE'), 'utf8'))
+  assert.match(readFileSync(join(dir, index['@sqlite.org/sqlite-wasm']), 'utf8'), /Apache License\s+Version 2\.0/)
+  assert.match(readFileSync(join(dir, index.pmtiles), 'utf8'), /Protomaps LLC/)
 })

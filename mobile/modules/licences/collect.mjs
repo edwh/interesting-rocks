@@ -56,9 +56,10 @@ export function textIdOf(text) {
  * Collects the packages the given module ids came from.
  * @param {Iterable<string>} ids module ids of the client bundle
  * @param {Reader} reader
- * @param {{ exclude?: string[], extra?: { name: string, version: string, licence: string, homepage: string, text: string }[] }} [o]
+ * @param {{ exclude?: string[], extra?: { name: string, version: string, licence: string, homepage: string, text: string }[], carried?: (name: string) => string | null }} [o]
  *   exclude: package names that are the app itself (its licence is stated on the page); extra: rows that are not
- *   modules (the fonts)
+ *   modules (the fonts); carried: the licence text the build keeps for a package that ships none of its own (used
+ *   only when the package folder has no licence file, so the list is complete and a rebuild does not change it)
  * @returns {LicenceFile & { problems: string[] }}
  */
 export function collectLicences(ids, reader, o = {}) {
@@ -134,7 +135,7 @@ export function collectLicences(ids, reader, o = {}) {
     if (dir === null) continue
     const pkg = packageJsonAt(dir)
     if (!pkg || exclude.has(pkg.name)) continue
-    add({ name: pkg.name, version: pkg.version, licence: licenceOf(pkg), homepage: homepageOf(pkg) }, licenceText(dir))
+    add({ name: pkg.name, version: pkg.version, licence: licenceOf(pkg), homepage: homepageOf(pkg) }, licenceText(dir) ?? o.carried?.(pkg.name) ?? null)
   }
   for (const e of o.extra ?? []) {
     add({ name: e.name, version: e.version, licence: e.licence, homepage: e.homepage }, e.text)

@@ -9,7 +9,8 @@
 // The fonts are not modules, so they are added from app/assets/fonts. The overview map's data licence is a data
 // credit and is shown on the Credits page instead.
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { addVitePlugin, defineNuxtModule } from '@nuxt/kit'
 import type { Plugin } from 'vite'
 import { collectLicences, licenceFileText } from './collect.mjs'
@@ -33,6 +34,18 @@ export function fontRows(fontsDir: string): ExtraLicence[] {
     if (!m?.[1]) throw new Error(`licences: no version for ${f.name} in fonts.css`)
     return { name: f.name, version: m[1], licence: 'OFL-1.1', homepage: f.homepage, text: readFileSync(join(fontsDir, 'LICENSES', f.file), 'utf8') }
   })
+}
+
+/**
+ * The licence texts the build carries for packages that ship none of their own (texts/index.json: package name to file).
+ * Used only when the package folder has no licence file; a package that has one keeps its own text.
+ */
+export function carriedLicences(dir = join(dirname(fileURLToPath(import.meta.url)), 'texts')): (name: string) => string | null {
+  const index = JSON.parse(readFileSync(join(dir, 'index.json'), 'utf8')) as Record<string, string>
+  return (name) => {
+    const file = index[name]
+    return file === undefined ? null : readFileSync(join(dir, file), 'utf8')
+  }
 }
 
 const reader = {
@@ -62,7 +75,7 @@ export function licencesPlugin(o: { srcDir: string; assetsDir: string; exclude: 
         if (item.type !== 'chunk') continue
         for (const [id, m] of Object.entries(item.modules)) if (m.renderedLength > 0) ids.push(id)
       }
-      const r = collectLicences(ids, reader, { exclude: o.exclude, extra: fontRows(join(o.srcDir, 'assets', 'fonts')) })
+      const r = collectLicences(ids, reader, { exclude: o.exclude, extra: fontRows(join(o.srcDir, 'assets', 'fonts')), carried: carriedLicences() })
       for (const p of r.problems) this.warn(`licences: ${p}`)
       const text = licenceFileText(r)
       this.emitFile({ type: 'asset', fileName: `${o.assetsDir}${LICENCES_FILE}`, source: text })

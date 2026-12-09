@@ -33,6 +33,6 @@ export function textIdOf(text: string): string
 export function collectLicences(
   ids: Iterable<string>,
   reader: Reader,
-  o?: { exclude?: string[]; extra?: ExtraLicence[] },
+  o?: { exclude?: string[]; extra?: ExtraLicence[]; carried?: (name: string) => string | null },
 ): LicenceFile & { problems: string[] }
 export function licenceFileText(file: LicenceFile): string

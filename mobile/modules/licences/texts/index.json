@@ -1,0 +1,7 @@
+{
+ "@protomaps/basemaps": "protomaps.txt",
+ "pmtiles": "protomaps.txt",
+ "@sqlite.org/sqlite-wasm": "apache-2.0.txt",
+ "ir-data": "own-mit.txt",
+ "ir-alerts": "own-mit.txt"
+}
