@@ -2851,6 +2851,7 @@ server.md's.
 | `page.review.author` | Author handle |
 | `page.review.next` | Next page |
 | `page.review.signout` | Sign out |
+| `page.export.restricted_note` | No public access when reported. |
 
 Tests:
 - [server] approve, delete and privacy pages and both mails use exactly these words (read from the shared file)

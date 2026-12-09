@@ -80,5 +80,6 @@
   "page.review.unmute": "Unmute",
   "page.review.author": "Author handle",
   "page.review.next": "Next page",
-  "page.review.signout": "Sign out"
+  "page.review.signout": "Sign out",
+  "page.export.restricted_note": "No public access when reported."
 }
