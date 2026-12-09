@@ -57,6 +57,10 @@ func ValidKind(k string) bool {
 
 // Item is one queue entry (api.md 13.1).
 type Item struct {
+	// ItemID names the stored report the part belongs to (its server number, as text). Report ids are chosen by
+	// the phone and unique per account only, so two accounts can share one; a decision names the item so that it
+	// lands on the report the reviewer was shown (review round 2, SL-02).
+	ItemID         string         `json:"item"`
 	ReportID       string         `json:"reportId"`
 	Part           string         `json:"part"`
 	PlaceID        string         `json:"placeId"`
@@ -145,7 +149,7 @@ func detailIndex(part string) (int, bool) {
 // buildItem fills the queue item of one part from its stored report (parsed once per report: st is only read).
 func buildItem(secret []byte, seq, userID, created int64, id, part, place, layer, day string, st reports.Stored) (Item, error) {
 	it := Item{
-		ReportID: id, Part: part, PlaceID: place, Layer: layer, PlaceName: st.Place.Name, Day: day,
+		ItemID: strconv.FormatInt(seq, 10), ReportID: id, Part: part, PlaceID: place, Layer: layer, PlaceName: st.Place.Name, Day: day,
 		Author: Handle(secret, userID), Flags: []string{}, CreatedDay: time.Unix(created, 0).UTC().Format("2006-01-02"),
 		seq: seq, userID: userID, created: created, agree: agreeKey{kind: KindOf(part), place: place},
 	}
@@ -311,8 +315,10 @@ func LoadQueue(ctx context.Context, db *store.DB, secret []byte, kind string, of
 	return q, nil
 }
 
-// Decision is one decision of E23.
+// Decision is one decision of E23. Item is the queue item's "item"; without it the report id must name one
+// report only.
 type Decision struct {
+	Item     string  `json:"item,omitempty"`
 	ReportID string  `json:"reportId"`
 	Part     string  `json:"part"`
 	Decision string  `json:"decision"`
@@ -321,6 +327,7 @@ type Decision struct {
 
 // Result is the answer for one decision: the new review state, or an item error.
 type Result struct {
+	Item     string `json:"item,omitempty"`
 	ReportID string `json:"reportId"`
 	Part     string `json:"part"`
 	Review   string `json:"review,omitempty"`
@@ -334,7 +341,14 @@ var (
 	errBadDecision     = errors.New("bad_decision")
 	errAlreadyExported = errors.New("already_exported")
 	errBadText         = errors.New("bad_text")
+	errAmbiguous       = errors.New("ambiguous")
 )
+
+// ParseItem reads an item as the queue gave it: the decimal server number of a report, nothing else.
+func ParseItem(s string) (int64, bool) {
+	n, err := strconv.ParseInt(s, 10, 64)
+	return n, err == nil && n > 0 && strconv.FormatInt(n, 10) == s
+}
 
 func allowed(kind, decision string) bool {
 	switch kind {
@@ -382,12 +396,12 @@ func cleanFinal(kind string, text *string) (*string, error) {
 func Decide(ctx context.Context, db *store.DB, now time.Time, reviewerID int64, ds []Decision) []Result {
 	out := make([]Result, 0, len(ds))
 	for _, d := range ds {
-		res := Result{ReportID: d.ReportID, Part: d.Part}
+		res := Result{Item: d.Item, ReportID: d.ReportID, Part: d.Part}
 		review, err := decideOne(ctx, db, now, reviewerID, d)
 		if err != nil {
 			code := err.Error()
 			switch {
-			case errors.Is(err, errNotFound), errors.Is(err, errNotPending), errors.Is(err, errBadDecision), errors.Is(err, errAlreadyExported), errors.Is(err, errBadText):
+			case errors.Is(err, errNotFound), errors.Is(err, errNotPending), errors.Is(err, errBadDecision), errors.Is(err, errAlreadyExported), errors.Is(err, errBadText), errors.Is(err, errAmbiguous):
 			default:
 				code = "internal"
 			}
@@ -415,22 +429,47 @@ func decideOne(ctx context.Context, db *store.DB, now time.Time, reviewerID int6
 	if d.Decision == "undo" && d.Text != nil {
 		return "", errBadText
 	}
+	item := int64(0)
+	if d.Item != "" {
+		n, ok := ParseItem(d.Item)
+		if !ok {
+			return "", errNotFound
+		}
+		item = n
+	}
 	var review string
 	err = db.Tx(ctx, func(tx *sql.Tx) error {
-		// Report ids are unique per account; prefer the report whose part is pending.
+		// Report ids are unique per account only: the item names the stored report; without it the id must name
+		// one report, or the decision could land on another account's report than the one shown.
+		const sel = `SELECT r.seq, r.status, p.review, r.body, r.day, r.place_id, r.layer, u.muted_at IS NOT NULL, r.created_at
+			FROM reports r JOIN report_parts p ON p.report_seq = r.seq JOIN users u ON u.id = r.user_id
+			WHERE r.id = ? AND p.part = ? AND u.sandbox = 0 AND (? = 0 OR r.seq = ?) ORDER BY r.seq LIMIT 2`
+		rows, err := tx.QueryContext(ctx, sel, d.ReportID, d.Part, item, item)
+		if err != nil {
+			return err
+		}
 		var seq, created int64
 		var rstatus, review0, body, day, place, layer string
 		var muted int
-		err := tx.QueryRowContext(ctx, `SELECT r.seq, r.status, p.review, r.body, r.day, r.place_id, r.layer, u.muted_at IS NOT NULL, r.created_at
-			FROM reports r JOIN report_parts p ON p.report_seq = r.seq JOIN users u ON u.id = r.user_id
-			WHERE r.id = ? AND p.part = ? AND u.sandbox = 0
-			ORDER BY p.review = 'pending' DESC, r.seq LIMIT 1`, d.ReportID, d.Part).
-			Scan(&seq, &rstatus, &review0, &body, &day, &place, &layer, &muted, &created)
-		if errors.Is(err, sql.ErrNoRows) {
-			return errNotFound
+		n := 0
+		for rows.Next() {
+			n++
+			if n == 1 {
+				if err := rows.Scan(&seq, &rstatus, &review0, &body, &day, &place, &layer, &muted, &created); err != nil {
+					rows.Close()
+					return err
+				}
+			}
 		}
-		if err != nil {
+		err = rows.Err()
+		rows.Close()
+		switch {
+		case err != nil:
 			return err
+		case n == 0:
+			return errNotFound
+		case n > 1:
+			return errAmbiguous
 		}
 		if d.Decision == "undo" {
 			if review0 != "accepted" && review0 != "rejected" {

@@ -111,6 +111,7 @@
   "page.review.error.bad_decision": "That choice does not fit this kind of part.",
   "page.review.error.already_exported": "That decision is already in an exported corrections file, so it cannot be undone.",
   "page.review.error.bad_text": "The wording must be 1 to 200 characters for a detail and 1 to 500 for a note.",
+  "page.review.error.ambiguous": "Two people's reports share that report number, and the form did not say which one was meant, so nothing was changed. Reload the list and decide again.",
   "page.review.recent": "Your recent decisions",
   "page.review.recent_body": "A decision can be undone until it is exported.",
   "page.review.recent_item": "{kind} at {place}: {decision} on {day}.",

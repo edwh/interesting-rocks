@@ -30,7 +30,7 @@ func reviewPageAt(t *testing.T, h *testutil.Harness, c, path string) string {
 	return string(res.Raw)
 }
 
-var undoFormRE = regexp.MustCompile(`(?s)<form method="post" action="/review/decide"[^>]*>\s*<input type="hidden" name="csrf" value="[0-9a-f]+">\s*<input type="hidden" name="reportId" value="([^"]+)">\s*<input type="hidden" name="part" value="([^"]+)">\s*<button type="submit" name="decision" value="undo"`)
+var undoFormRE = regexp.MustCompile(`(?s)<form method="post" action="/review/decide"[^>]*>\s*<input type="hidden" name="csrf" value="[0-9a-f]+">\s*<input type="hidden" name="reportId" value="([^"]+)">\s*<input type="hidden" name="part" value="([^"]+)">\s*<input type="hidden" name="item" value="[0-9]+">\s*<button type="submit" name="decision" value="undo"`)
 
 func TestReviewPageResults(t *testing.T) {
 	t.Run("SV-RWEB-20 a decision that fails sends the reviewer back to the page saying why: not_found, not_pending, bad_text, bad_decision [REQ-10]", func(t *testing.T) {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"time"
 
 	"interestingrocks/internal/store"
@@ -23,19 +24,23 @@ var (
 var (
 	ErrNotFound  = errors.New("suggestions: no such suggestion")
 	ErrBadStatus = errors.New("suggestions: not a status a reviewer may set")
+	ErrAmbiguous = errors.New("suggestions: the id is used by more than one account and no item was named")
 )
 
 // ReviewItem is one suggestion as the reviewer sees it: the E17 fields, its status and day, the author's handle
 // ("" once the sender's account is gone) and, only when the sender ticked contactOk, their address.
 type ReviewItem struct {
 	Suggestion
+	// Item names the stored suggestion (its server number, as text): ids are chosen by the phone and unique per
+	// account only, so the status change names the item to change the suggestion the reviewer was shown.
+	Item       string `json:"item"`
 	Status     string `json:"status"`
 	CreatedDay string `json:"createdDay"`
 	Author     string `json:"author"`
 	Contact    string `json:"contact,omitempty"`
 }
 
-const reviewListSQL = `SELECT s.id, s.name, COALESCE(s.url, ''), s.covers, COALESCE(s.layer, ''), COALESCE(s.size, ''), s.format, s.licence,
+const reviewListSQL = `SELECT s.seq, s.id, s.name, COALESCE(s.url, ''), s.covers, COALESCE(s.layer, ''), COALESCE(s.size, ''), s.format, s.licence,
 	COALESCE(s.why, ''), s.i_run_it, s.contact_ok, s.status, s.created_at, s.user_id, CASE WHEN s.contact_ok = 1 THEN u.email END
 	FROM suggestions s LEFT JOIN users u ON u.id = s.user_id
 	WHERE s.status = ? ORDER BY s.seq LIMIT ? OFFSET ?`
@@ -59,13 +64,14 @@ func ReviewList(ctx context.Context, r *sql.DB, handle func(userID int64) string
 	for rows.Next() {
 		var it ReviewItem
 		var runs, contactOK int
-		var created int64
+		var created, seq int64
 		var uid sql.NullInt64
 		var contact sql.NullString
-		if err := rows.Scan(&it.ID, &it.Name, &it.URL, &it.Covers, &it.Layer, &it.Size, &it.Format, &it.Licence, &it.Why,
+		if err := rows.Scan(&seq, &it.ID, &it.Name, &it.URL, &it.Covers, &it.Layer, &it.Size, &it.Format, &it.Licence, &it.Why,
 			&runs, &contactOK, &it.Status, &created, &uid, &contact); err != nil {
 			return nil, false, fmt.Errorf("review suggestions: %w", err)
 		}
+		it.Item = strconv.FormatInt(seq, 10)
 		it.IRunIt, it.ContactOK, it.CreatedDay = runs == 1, contactOK == 1, day(created)
 		if uid.Valid {
 			it.Author = handle(uid.Int64)
@@ -84,20 +90,34 @@ func ReviewList(ctx context.Context, r *sql.DB, handle func(userID int64) string
 }
 
 // SetStatus sets a suggestion's status (seen, accepted, declined or done) and its updated time. Ids are unique per
-// account only; should two accounts have used the same id, the earliest stored suggestion is the one changed.
-func SetStatus(ctx context.Context, db *store.DB, now time.Time, id, status string) error {
+// account only, so item (the list's "item") names the stored suggestion; with item "" the id must name one
+// suggestion only, else ErrAmbiguous and nothing changes (review round 2, SL-02: never the other account's).
+func SetStatus(ctx context.Context, db *store.DB, now time.Time, id, item, status string) error {
 	if !slices.Contains(SetStatuses, status) {
 		return ErrBadStatus
 	}
-	return db.Tx(ctx, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `UPDATE suggestions SET status = ?, updated_at = ? WHERE seq = (SELECT min(seq) FROM suggestions WHERE id = ?)`,
-			status, now.Unix(), id)
-		if err != nil {
-			return err
-		}
-		if n, _ := res.RowsAffected(); n == 0 {
+	seq := int64(0)
+	if item != "" {
+		n, err := strconv.ParseInt(item, 10, 64)
+		if err != nil || n <= 0 || strconv.FormatInt(n, 10) != item {
 			return ErrNotFound
 		}
-		return nil
+		seq = n
+	}
+	return db.Tx(ctx, func(tx *sql.Tx) error {
+		var n int
+		var target int64
+		if err := tx.QueryRowContext(ctx, `SELECT count(*), COALESCE(min(seq), 0) FROM suggestions WHERE id = ? AND (? = 0 OR seq = ?)`, id, seq, seq).
+			Scan(&n, &target); err != nil {
+			return err
+		}
+		switch {
+		case n == 0:
+			return ErrNotFound
+		case n > 1:
+			return ErrAmbiguous
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE suggestions SET status = ?, updated_at = ? WHERE seq = ?`, status, now.Unix(), target)
+		return err
 	})
 }

@@ -16,6 +16,7 @@ import (
 // SuggestionCard is one suggestion as the page shows it.
 type SuggestionCard struct {
 	ID      string
+	Item    string
 	Name    string
 	Lines   []string
 	Buttons []ReviewButton
@@ -73,6 +74,7 @@ a{color:#1d4f91}
 {{end}}<form method="post" action="/review/suggestions" class="row">
 <input type="hidden" name="csrf" value="{{$.CSRF}}">
 <input type="hidden" name="id" value="{{.ID}}">
+<input type="hidden" name="item" value="{{.Item}}">
 {{range .Buttons}}<button type="submit" name="status" value="{{.Value}}">{{.Label}}</button>{{end}}
 </form>
 </div>
@@ -131,7 +133,7 @@ func BuildSuggestionsPage(items []suggestions.ReviewItem, status string, offset 
 		p.Empty = st("empty")
 	}
 	for _, it := range items {
-		c := SuggestionCard{ID: it.ID, Name: it.Name, Lines: suggestionLines(it)}
+		c := SuggestionCard{ID: it.ID, Item: it.Item, Name: it.Name, Lines: suggestionLines(it)}
 		for _, s := range suggestions.SetStatuses {
 			if s != it.Status {
 				c.Buttons = append(c.Buttons, ReviewButton{Value: s, Label: st("set." + s)})

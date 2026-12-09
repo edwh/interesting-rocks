@@ -18,11 +18,11 @@ type ReviewButton struct{ Value, Label string }
 
 // ReviewItem is one part as the page shows it.
 type ReviewItem struct {
-	ReportID, Part, Author string
-	Lines                  []string
-	Text                   string // the editable wording (details and notes)
-	Editable               bool
-	Buttons                []ReviewButton
+	Item, ReportID, Part, Author string
+	Lines                        []string
+	Text                         string // the editable wording (details and notes)
+	Editable                     bool
+	Buttons                      []ReviewButton
 }
 
 // ReviewGroup is the parts of one place under one heading.
@@ -40,7 +40,7 @@ type ReviewOption struct {
 
 // RecentLine is one of the reviewer's recent decisions with its undo form.
 type RecentLine struct {
-	Text, ReportID, Part string
+	Text, Item, ReportID, Part string
 }
 
 // ReviewPage is the queue page.
@@ -103,8 +103,9 @@ form.inline{display:inline}
 <input type="hidden" name="csrf" value="{{$.CSRF}}">
 <input type="hidden" name="reportId" value="{{.ReportID}}">
 <input type="hidden" name="part" value="{{.Part}}">
-{{if .Editable}}<label for="t-{{.ReportID}}-{{.Part}}">{{$.T.text}}</label>
-<textarea id="t-{{.ReportID}}-{{.Part}}" name="text">{{.Text}}</textarea>
+<input type="hidden" name="item" value="{{.Item}}">
+{{if .Editable}}<label for="t-{{.Item}}-{{.Part}}">{{$.T.text}}</label>
+<textarea id="t-{{.Item}}-{{.Part}}" name="text">{{.Text}}</textarea>
 {{end}}<div class="row">{{range .Buttons}}<button type="submit" name="decision" value="{{.Value}}">{{.Label}}</button>{{end}}</div>
 </form>
 <form method="post" action="/review/mute" class="row">
@@ -123,6 +124,7 @@ form.inline{display:inline}
 <input type="hidden" name="csrf" value="{{$.CSRF}}">
 <input type="hidden" name="reportId" value="{{.ReportID}}">
 <input type="hidden" name="part" value="{{.Part}}">
+<input type="hidden" name="item" value="{{.Item}}">
 <button type="submit" name="decision" value="undo" class="quiet">{{$.T.undo}}</button>
 </form>
 </div>
@@ -224,7 +226,7 @@ func BuildReviewPage(q review.Queue, kind, csrf, done string, recent []review.Re
 		case r.Kind() == "note":
 			decision = "kept"
 		}
-		p.Recent = append(p.Recent, RecentLine{ReportID: r.ReportID, Part: r.Part, Text: webtext.Format("page.review.recent_item",
+		p.Recent = append(p.Recent, RecentLine{Item: r.Item, ReportID: r.ReportID, Part: r.Part, Text: webtext.Format("page.review.recent_item",
 			"kind", rt("kind."+r.Kind()), "place", r.PlaceName, "decision", rt("decision."+decision), "day", r.DecidedDay)})
 	}
 	p.Kinds = []ReviewOption{{Value: "", Label: rt("all"), Selected: kind == ""}}
@@ -250,7 +252,7 @@ func BuildReviewPage(q review.Queue, kind, csrf, done string, recent []review.Re
 			}
 			p.Groups = append(p.Groups, ReviewGroup{Heading: it.PlaceName + " (" + it.Layer + ")", Ref: ref})
 		}
-		ri := ReviewItem{ReportID: it.ReportID, Part: it.Part, Author: it.Author, Lines: itemLines(it)}
+		ri := ReviewItem{Item: it.ItemID, ReportID: it.ReportID, Part: it.Part, Author: it.Author, Lines: itemLines(it)}
 		switch it.Kind() {
 		case "note":
 			ri.Editable, ri.Text = true, toString(it.Payload["text"])
@@ -273,14 +275,14 @@ func BuildReviewPage(q review.Queue, kind, csrf, done string, recent []review.Re
 }
 
 // DoneCodes are the results a decision form can end with, as the server names them in its redirect.
-var DoneCodes = []string{"saved", "undone", "not_found", "not_pending", "bad_decision", "already_exported", "bad_text"}
+var DoneCodes = []string{"saved", "undone", "not_found", "not_pending", "bad_decision", "already_exported", "bad_text", "ambiguous"}
 
 // DoneNotice is the sentence for a result code, or "" for anything that is not one.
 func DoneNotice(code string) string {
 	switch code {
 	case "saved", "undone":
 		return rt(code)
-	case "not_found", "not_pending", "bad_decision", "already_exported", "bad_text":
+	case "not_found", "not_pending", "bad_decision", "already_exported", "bad_text", "ambiguous":
 		return rt("error." + code)
 	}
 	return ""

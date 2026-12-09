@@ -67,6 +67,7 @@ func (s *Server) reviewSuggestionList(w http.ResponseWriter, r *http.Request) {
 
 type suggestionStatusBody struct {
 	Status *string `json:"status"`
+	Item   string  `json:"item"`
 }
 
 // reviewSuggestionSet is E25 POST.
@@ -80,8 +81,10 @@ func (s *Server) reviewSuggestionSet(w http.ResponseWriter, r *http.Request) {
 		s.WriteError(w, r, BadRequest("status", "status is required."))
 		return
 	}
-	err := suggestions.SetStatus(r.Context(), s.DB, s.Clock.Now(), r.PathValue("id"), *b.Status)
+	err := suggestions.SetStatus(r.Context(), s.DB, s.Clock.Now(), r.PathValue("id"), b.Item, *b.Status)
 	switch {
+	case errors.Is(err, suggestions.ErrAmbiguous):
+		s.WriteError(w, r, BadRequest("item", "That id belongs to more than one suggestion: send the item from the list, so that nobody else's is changed."))
 	case errors.Is(err, suggestions.ErrBadStatus):
 		s.WriteError(w, r, Invalid("status", "bad_value", "status must be seen, accepted, declined or done."))
 	case errors.Is(err, suggestions.ErrNotFound):
@@ -122,9 +125,9 @@ func (s *Server) reviewSuggestionsPage(w http.ResponseWriter, r *http.Request) {
 // checks of reviewForm). The browser goes back to the list with the result; the redirect target is one of two
 // constants.
 func (s *Server) reviewSuggestionsForm(w http.ResponseWriter, r *http.Request, _ review.Session, _ accounts.Account) {
-	err := suggestions.SetStatus(r.Context(), s.DB, s.Clock.Now(), r.PostForm.Get("id"), r.PostForm.Get("status"))
+	err := suggestions.SetStatus(r.Context(), s.DB, s.Clock.Now(), r.PostForm.Get("id"), r.PostForm.Get("item"), r.PostForm.Get("status"))
 	if err != nil {
-		if !errors.Is(err, suggestions.ErrNotFound) && !errors.Is(err, suggestions.ErrBadStatus) {
+		if !errors.Is(err, suggestions.ErrNotFound) && !errors.Is(err, suggestions.ErrBadStatus) && !errors.Is(err, suggestions.ErrAmbiguous) {
 			s.log.Error("review suggestion status failed", "req", RequestID(r.Context()), "err", err.Error())
 		}
 		http.Redirect(w, r, "/review/suggestions?done=error", http.StatusSeeOther)

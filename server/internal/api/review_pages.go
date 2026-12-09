@@ -185,7 +185,7 @@ func (s *Server) reviewForm(act reviewAction) http.HandlerFunc {
 }
 
 func (s *Server) reviewDecide(w http.ResponseWriter, r *http.Request, _ review.Session, acc accounts.Account) {
-	d := review.Decision{ReportID: r.PostForm.Get("reportId"), Part: r.PostForm.Get("part"), Decision: r.PostForm.Get("decision")}
+	d := review.Decision{Item: r.PostForm.Get("item"), ReportID: r.PostForm.Get("reportId"), Part: r.PostForm.Get("part"), Decision: r.PostForm.Get("decision")}
 	if t := strings.TrimSpace(r.PostForm.Get("text")); t != "" {
 		text := r.PostForm.Get("text")
 		d.Text = &text
