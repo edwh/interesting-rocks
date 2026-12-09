@@ -223,4 +223,25 @@ describe('LogVisitForm', () => {
     expect(b.attributes('disabled')).toBeDefined()
     expect(w.get('[data-testid="log-error"]').text()).toBe(t('log.err.too_many_for_place'))
   })
+
+  it('CT-LOG-16 found and not found say the phone\'s position is sent with its accuracy, or none, or off, and the box emits the choice; did not look has no box (I-31) [REQ-14]', async () => {
+    const fix = { lat: 54.45141, lon: -2.99871, accuracyM: 8 }
+    const w = show({ fix, sendFix: true })
+    expect(w.find('[data-testid="log-fix-line"]').exists()).toBe(false)
+    for (const o of ['found', 'not_found'] as const) {
+      await w.get(`[data-testid="log-outcome-${o}"]`).setValue(true)
+      expect(w.get('[data-testid="log-fix-line"]').text()).toBe(t('log.fix.on', { n: 8 }))
+      expect((w.get('[data-testid="log-fix-send"]').element as HTMLInputElement).checked).toBe(true)
+    }
+    expect(w.text()).not.toMatch(/54\.4514|2\.9987/)
+    await w.get('[data-testid="log-fix-send"]').setValue(false)
+    expect(w.emitted('send-fix')).toEqual([[false]])
+    await w.setProps({ sendFix: false })
+    expect(w.get('[data-testid="log-fix-line"]').text()).toBe(t('log.fix.off'))
+    await w.setProps({ sendFix: true, fix: null })
+    expect(w.get('[data-testid="log-fix-line"]').text()).toBe(t('log.fix.none'))
+    await w.get('[data-testid="log-outcome-not_looked"]').setValue(true)
+    expect(w.get('[data-testid="log-fix-line"]').text()).toBe(t('log.fix.not_looked'))
+    expect(w.find('[data-testid="log-fix-send"]').exists()).toBe(false)
+  })
 })

@@ -60,7 +60,7 @@ describe('ReportsService.submit: the one tap of the sheet', () => {
     expect(await h.service.drafts.get(PLACE.id)).toBeNull()
   })
 
-  it('AU-REPORTS-03 the report carries the presence band and rounded numbers, never a coordinate of the person [REQ-14]', async () => {
+  it('AU-REPORTS-03 the report carries the presence band and rounded numbers, and no coordinate of the person unless a fix is given (AU-REPORTS-17) [REQ-14]', async () => {
     const h = await makeHarness()
     await h.service.submit(await ready(h), AT)
     const body = JSON.parse((await rowOf(h))?.body ?? '{}')
@@ -194,6 +194,38 @@ describe('ReportsService.submit: the one tap of the sheet', () => {
     const body = JSON.parse((await rowOf(h))?.body ?? '{}')
     expect(body.position).toEqual({ lat: 51.5081, lon: -0.1276, method: 'map' })
     expect(body.details).toEqual([{ field: 'name', text: 'The sign says Lovelace House' }])
+  })
+
+  it('AU-REPORTS-17 a found report carries the phone\'s position when the switch is on, and not when it is off (decision I-31) [REQ-08][REQ-14]', async () => {
+    const fix = { lat: 51.50741, lon: -0.12771, accuracyM: 8 }
+    const on = await makeHarness()
+    expect(await on.service.submit(await ready(on), AT, { fix, sendFix: true })).toEqual({ kind: 'sent' })
+    expect(JSON.parse((await rowOf(on))?.body ?? '{}').fix).toEqual(fix)
+    // My reports says which reports carried it.
+    expect((await on.service.list())[0]?.summary).toBe('Found it · Condition: Fair · Note · Your position sent')
+    const off = await makeHarness()
+    expect(await off.service.submit(await ready(off), AT, { fix, sendFix: false })).toEqual({ kind: 'sent' })
+    expect(JSON.stringify(JSON.parse((await rowOf(off))?.body ?? '{}'))).not.toMatch(/"fix"|"lat"|"lon"/)
+    expect((await off.service.list())[0]?.summary).toBe('Found it · Condition: Fair · Note')
+    const notLooked = await makeHarness()
+    const s = await ready(notLooked, (d) => {
+      d.draft = { ...d.draft, outcome: 'not_looked', condition: undefined }
+    })
+    expect(await notLooked.service.submit(s, AT, { fix, sendFix: true })).toEqual({ kind: 'sent' })
+    expect(JSON.parse((await rowOf(notLooked))?.body ?? '{}').fix).toBeUndefined()
+  })
+
+  it('AU-REPORTS-18 the switch is on at first and the person\'s choice is kept on the phone for the next report; signed out nothing is kept [REQ-14][REQ-09]', async () => {
+    const h = await makeHarness()
+    expect(await h.service.sendFix()).toBe(true)
+    await h.service.setSendFix(false)
+    expect(await h.service.sendFix()).toBe(false)
+    await h.service.setSendFix(true)
+    expect(await h.service.sendFix()).toBe(true)
+    await h.service.setSendFix(false)
+    h.state.signedIn = false
+    await h.service.setSendFix(true)
+    expect(await h.service.sendFix()).toBe(false)
   })
 })
 

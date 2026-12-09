@@ -2,7 +2,7 @@
 // condition scale, the button and the hint under it, the checks on a proposed position, the position line, and the edits
 // of the draft. Framework-free, so every rule is tested without a component. The draft itself and the parts it may carry are
 // core's (core/src/reports/draft.ts).
-import type { DetailField, Need, Outcome, Presence, PresenceBand } from '@rocks/core/api'
+import type { DetailField, Need, Outcome, Presence, PresenceBand, ReportFix } from '@rocks/core/api'
 import { fmtAbout, type Units } from '@rocks/core/format'
 import { distanceMetres } from '@rocks/core/geo'
 import { dayNumber, dayString, isDraftEmpty, type ReportDraft } from '@rocks/core/reports'
@@ -75,6 +75,19 @@ export function presenceLine(p: Presence, o: { units: Units; dayIsToday: boolean
     default:
       return { key: 'log.pos.none', params: {} }
   }
+}
+
+/**
+ * What the sheet says about the phone's own position (decision I-31, api.md 8.0.4): for found and not found, whether it will be
+ * sent (with its accuracy), that there is none to send, or that the person switched it off; for did not look, that it never is.
+ * `box` says whether the switch is shown. Null before an outcome is chosen. The same rule as core's fixWillSend.
+ */
+export function fixLine(outcome: Outcome | null, fix: ReportFix | null, sendFix: boolean): { box: boolean; line: Line } | null {
+  if (outcome === null) return null
+  if (outcome === 'not_looked') return { box: false, line: { key: 'log.fix.not_looked', params: {} } }
+  if (!sendFix) return { box: true, line: { key: 'log.fix.off', params: {} } }
+  if (fix === null) return { box: true, line: { key: 'log.fix.none', params: {} } }
+  return { box: true, line: { key: 'log.fix.on', params: { n: fix.accuracyM } } }
 }
 
 /** "It has gone" needs the person at the place: enabled at `at`, waiting while a position is still being found, else locked. */

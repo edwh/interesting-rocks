@@ -4,7 +4,7 @@
 // emitted as the whole next state, and Send is emitted only when the checks the person can fix here pass. The layer around it
 // (LogVisitLayer) keeps the draft, works out presence and sends.
 import { computed, nextTick, ref, useId } from 'vue'
-import type { Condition, DetailField, Need, Outcome, Presence, ReportAccess } from '@rocks/core/api'
+import type { Condition, DetailField, Need, Outcome, Presence, ReportAccess, ReportFix } from '@rocks/core/api'
 import { fmtDate, type Units } from '@rocks/core/format'
 import { setOutcome, type ReportDraft } from '@rocks/core/reports'
 import { t, type TextKey } from '@rocks/core/text'
@@ -15,6 +15,7 @@ import {
   MAX_DETAILS,
   addDetail,
   dateBounds,
+  fixLine,
   glossKind,
   goneState,
   helpFor,
@@ -43,6 +44,10 @@ const props = withDefaults(
     finding?: boolean
     /** The accuracy of the latest fix, for "Use my position (±n m)"; null with no fix. */
     fixAccuracy?: number | null
+    /** The phone's position as the report would carry it (core's reportFix), null with none (decision I-31). */
+    fix?: ReportFix | null
+    /** The switch "Send my phone's position with this report". */
+    sendFix?: boolean
     units: Units
     send: SendContext
     busy?: boolean
@@ -53,7 +58,7 @@ const props = withDefaults(
     /** Words about the last proposed position (too rough, too small, too far). */
     positionMessage?: string | null
   }>(),
-  { finding: false, fixAccuracy: null, busy: false, alreadyVisited: false, error: null, positionMessage: null },
+  { finding: false, fixAccuracy: null, fix: null, sendFix: true, busy: false, alreadyVisited: false, error: null, positionMessage: null },
 )
 const emit = defineEmits<{
   change: [state: DraftState]
@@ -61,6 +66,7 @@ const emit = defineEmits<{
   'use-mine': []
   pick: []
   'check-position': []
+  'send-fix': [on: boolean]
 }>()
 
 const uid = useId()
@@ -106,6 +112,12 @@ const presenceText = computed(() => {
   return t(l.key, l.params)
 })
 const offerCheck = computed(() => isToday.value && props.presence.band === 'unknown' && !props.finding)
+
+// ---- the phone's own position (decision I-31) ----
+const fixRow = computed(() => {
+  const f = fixLine(d.value.outcome, props.fix, props.sendFix)
+  return f === null ? null : { box: f.box, text: t(f.line.key, f.line.params) }
+})
 
 // ---- condition ----
 const CONDITIONS: readonly Condition[] = ['good', 'fair', 'poor', 'very_poor', 'cant_tell']
@@ -225,6 +237,18 @@ const id = (s: string): string => `${uid}-${s}`
       <p class="line" data-testid="log-presence" role="status">{{ presenceText }}</p>
       <button v-if="offerCheck" type="button" class="btn" data-testid="log-check-position" @click="emit('check-position')">{{ t('log.pos.check') }}</button>
       <p v-if="isToday" class="small">{{ t('log.pos.note') }}</p>
+      <template v-if="fixRow">
+        <label v-if="fixRow.box" class="row" data-testid="log-fix-row">
+          <input
+            type="checkbox"
+            :checked="sendFix"
+            data-testid="log-fix-send"
+            @change="emit('send-fix', ($event.target as HTMLInputElement).checked)"
+          />
+          <span>{{ t('log.fix.send') }}</span>
+        </label>
+        <p class="small" role="status" data-testid="log-fix-line">{{ fixRow.text }}</p>
+      </template>
     </section>
 
     <template v-if="d.outcome !== null">

@@ -1,15 +1,16 @@
 <script setup lang="ts">
 // Log a visit (ux.md S-12), the layer LAYER.LOG: the container around LogVisitForm. It opens the place's draft (kept per place
 // in the user database, so nothing written is lost when the layer closes, the app stops or the person is signed out), keeps
-// it as it changes, works out presence from the latest fix without sending coordinates (REQ-14), and sends with one tap
+// it as it changes, works out presence from the latest fix, adds the fix itself to a found or not-found report unless the
+// person switched that off (decision I-31, REQ-14), and sends with one tap
 // through the reports store. Signed out, the report is saved and the person is asked to sign in (requireSignIn); with no
 // connection or no server it is saved and sent later by the sync engine. Opened by lib/reports/openLog.ts.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { LAYER } from '@rocks/core/nav'
 import { todayLocal } from '@rocks/core/places'
-import { derivePresence, type PresenceFix } from '@rocks/core/reports'
+import { derivePresence, reportFix, type PresenceFix } from '@rocks/core/reports'
 import { t } from '@rocks/core/text'
-import type { Presence } from '@rocks/core/api'
+import type { Presence, ReportFix } from '@rocks/core/api'
 import FullLayer from '~/components/ui/FullLayer.vue'
 import { useServices } from '~/composables/useServices'
 import { useAccountAccess } from '~/lib/account/access'
@@ -74,6 +75,7 @@ async function open(p: LogPlace): Promise<void> {
     const { approx: _approx, ...snap } = p
     void _approx
     state.value = await reports.openDraft(snap, today.value)
+    await loadSendFix()
   } catch (e) {
     log.warn('reports', 'the draft could not be opened', { error: String(e) })
     error.value = t('error.unknown')
@@ -90,16 +92,39 @@ function onChange(next: DraftState): void {
 }
 const entered = (): boolean => !finished && state.value !== null && isEntered(state.value.draft)
 
-// ---- presence, from the latest fix; never coordinates ----
+// ---- presence, from the latest fix; and the fix itself by the same rule (decision I-31) ----
+function latestFix(): PresenceFix | null {
+  const f = location.fix
+  return f === null ? null : { lat: f.lat, lon: f.lon, accuracyM: f.accuracyM, atMs: f.atMs }
+}
 function presenceAt(nowMs: number): Presence {
   const p = place.value
   const s = state.value
   if (p === null || s === null) return { band: 'unknown' }
-  const f = location.fix
-  const fix: PresenceFix | null = f === null ? null : { lat: f.lat, lon: f.lon, accuracyM: f.accuracyM, atMs: f.atMs }
-  return derivePresence(fix, { lat: p.pos[0], lon: p.pos[1], approximate: p.approx }, { nowMs, dayIsToday: s.day === today.value, permission: location.permission })
+  return derivePresence(latestFix(), { lat: p.pos[0], lon: p.pos[1], approximate: p.approx }, { nowMs, dayIsToday: s.day === today.value, permission: location.permission })
+}
+/** The phone's position as a report written now would carry it, or null (api.md 8.0.4). */
+function fixAt(nowMs: number): ReportFix | null {
+  const s = state.value
+  if (s === null) return null
+  return reportFix(latestFix(), { nowMs, dayIsToday: s.day === today.value, permission: location.permission })
 }
 const presence = computed(() => presenceAt(clock.now()))
+const fixNow = computed(() => fixAt(clock.now()))
+
+// The switch "Send my phone's position with this report": on unless the person turned it off, kept for the next report.
+const sendFix = ref(true)
+async function loadSendFix(): Promise<void> {
+  try {
+    sendFix.value = await reports.sendFix()
+  } catch (e) {
+    log.warn('reports', 'the position switch could not be read', { error: String(e) })
+  }
+}
+function onSendFix(on: boolean): void {
+  sendFix.value = on
+  void reports.setSendFix(on).catch((e: unknown) => log.warn('reports', 'the position switch could not be kept', { error: String(e) }))
+}
 const finding = computed(() => location.permission === 'granted' && location.fix === null)
 
 let startedHere = false
@@ -189,7 +214,8 @@ async function onSend(): Promise<void> {
   error.value = null
   try {
     await saving
-    const r = await reports.submit(s, presenceAt(clock.now()))
+    const now = clock.now()
+    const r = await reports.submit(s, presenceAt(now), { fix: fixAt(now), sendFix: sendFix.value })
     if (r.kind === 'sent' || r.kind === 'saved') await markVisited(s)
     const act = afterSubmit(r)
     if (act.close) {
@@ -248,6 +274,8 @@ onBeforeUnmount(() => {
       :presence="presence"
       :finding="finding"
       :fix-accuracy="location.fix?.accuracyM ?? null"
+      :fix="fixNow"
+      :send-fix="sendFix"
       :units="settings.units"
       :send="send"
       :busy="busy"
@@ -259,6 +287,7 @@ onBeforeUnmount(() => {
       @use-mine="useMine"
       @pick="pick"
       @check-position="watchPosition(true)"
+      @send-fix="onSendFix"
     />
     <p v-else-if="error" class="err" data-testid="log-error">{{ error }}</p>
     <p v-else class="loading" data-testid="log-loading">{{ t('common.loading') }}</p>

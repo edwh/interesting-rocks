@@ -12,7 +12,7 @@ import { isNativePlatform } from '~/lib/adapters/env'
 import { useAccountAccess } from '~/lib/account/access'
 import { useServices } from '~/composables/useServices'
 import { ReportsService } from '~/lib/reports/service'
-import type { ReportItem } from '~/lib/reports/service'
+import type { FixChoice, ReportItem } from '~/lib/reports/service'
 import type { DraftState } from '~/lib/reports/drafts'
 import { SuggestionDrafts } from '~/lib/reports/suggestDraft'
 import { useConnectivityStore } from './connectivity'
@@ -195,8 +195,8 @@ export const useReportsStore = defineStore('reports', () => {
     await need().dropDraft(placeId)
     await refresh()
   }
-  const submit = async (s: DraftState, presence: Presence) => {
-    const r = await need().submit(s, presence)
+  const submit = async (s: DraftState, presence: Presence, where?: FixChoice) => {
+    const r = await need().submit(s, presence, where)
     await refresh()
     return r
   }
@@ -206,6 +206,11 @@ export const useReportsStore = defineStore('reports', () => {
     return r
   }
   const forPlace = async (placeId: string): Promise<ReportItem[]> => (service() === null ? [] : need().forPlace(placeId))
+  /** The Log a visit switch for the phone's position (decision I-31): on until the person turns it off, kept for the next report. */
+  const sendFix = async (): Promise<boolean> => (service() === null ? true : need().sendFix())
+  const setSendFix = async (on: boolean): Promise<void> => {
+    if (service() !== null) await need().setSendFix(on)
+  }
 
   // The engine ran: a report may have been sent, or the owner's news fetched, since the list was read.
   watch(
@@ -217,7 +222,7 @@ export const useReportsStore = defineStore('reports', () => {
 
   return {
     items, loaded, checking, newsAt, community, waiting, waitingToSend, hasFailed,
-    service, start, refresh, refreshNews, watchPlace, sendNow, withdraw, remove, openDraft, saveDraft, dropDraft, submit, attempt, forPlace,
+    service, start, refresh, refreshNews, watchPlace, sendNow, withdraw, remove, openDraft, saveDraft, dropDraft, submit, attempt, forPlace, sendFix, setSendFix,
     suggester, suggestDrafts,
   }
 })

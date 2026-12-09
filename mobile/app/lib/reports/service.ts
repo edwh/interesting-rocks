@@ -6,7 +6,7 @@
 // This class adds only what the screens need on top: the sheet's draft (kept per place in the settings table, because a draft
 // with no outcome is not a report), the news the server gives about sent reports (kept as settings too: the reports table has
 // no column for it), and the outcome of a tap in words the sheet can act on.
-import type { ClientPlatform, PartReview, Presence, Report, ReportPlace } from '@rocks/core/api'
+import type { ClientPlatform, PartReview, Presence, Report, ReportFix, ReportPlace } from '@rocks/core/api'
 import type { Clock } from '@rocks/core/ports'
 import type { AppLog } from '@rocks/core/ports'
 import type { ReportRow, UserStore } from '@rocks/core/ports'
@@ -30,6 +30,15 @@ import type { SyncReason } from '@rocks/core/sync'
 import { DraftStore, newDraftState, type DraftState } from './drafts'
 import { canWriteOwn } from '~/lib/account/access'
 import { errorText } from '~/lib/account/errors'
+
+/** The Log a visit switch "Send my phone's position with this report", kept for the next report: '0' is off (decision I-31). */
+export const SEND_FIX_KEY = 'reports.sendFix'
+
+/** The phone's position for a report and the person's switch (api.md 8.0.4); `fix` is core's reportFix, null with none. */
+export interface FixChoice {
+  fix: ReportFix | null
+  sendFix: boolean
+}
 
 export const NEWS_PREFIX = 'reports.news.'
 export const NEWS_AT_KEY = 'reports.newsAt'
@@ -121,7 +130,8 @@ function draftAsReport(d: ReportDraft): Partial<Report> {
   if (d.position) r.position = d.position
   if (d.details.length > 0) r.details = d.details
   if (d.note.trim() !== '') r.note = d.note.trim()
-  return r
+  return r // a draft has no fix: the position is taken when it is sent
+
 }
 
 export class ReportsService {
@@ -165,14 +175,28 @@ export class ReportsService {
     return this.drafts.drop(placeId)
   }
 
+  // ---- the switch for the phone's position (decision I-31) ----
+
+  /** Whether the next report carries the phone's position: on unless the person switched it off. */
+  async sendFix(): Promise<boolean> {
+    return (await this.d.user.getSetting(SEND_FIX_KEY)) !== '0'
+  }
+
+  /** Keeps the person's choice for the next report. Signed out nothing is kept (I-25). */
+  async setSendFix(on: boolean): Promise<void> {
+    if (!this.canWrite()) return
+    await this.d.user.setSetting(SEND_FIX_KEY, on ? '1' : '0')
+  }
+
   // ---- sending ----
 
   /**
    * The one tap of the sheet: checks the report, writes it to the outbox under its own id, and sends it if the person is signed
    * in and online. A second tap on the same report only asks what became of it. `presence` was worked out on the phone from the
-   * latest fix; it carries no coordinates.
+   * latest fix. `where` is the phone's position by the same rule and the person's switch: a found or not-found report carries
+   * it when there is one and the switch is on (decision I-31); without `where` it carries none.
    */
-  async submit(s: DraftState, presence: Presence): Promise<SubmitOutcome> {
+  async submit(s: DraftState, presence: Presence, where: FixChoice = { fix: null, sendFix: false }): Promise<SubmitOutcome> {
     // Signed out nothing is written (I-25); the screens ask for sign-in before the sheet opens, so this is the backstop.
     if (!this.canWrite()) return { kind: 'needs_signin' }
     const outbox = this.d.outbox()
@@ -182,7 +206,7 @@ export class ReportsService {
     const issues = draftIssues(s.draft, s.place.pos)
     if (issues.length > 0) return { kind: 'invalid', issue: issues[0] as DraftIssue }
     if (s.draft.gone && presence.band !== 'at') return { kind: 'gone_locked' }
-    const built = buildReport(s.draft, { id: s.id, place: s.place, day: s.day, presence, client: this.d.client }, this.serverNow())
+    const built = buildReport(s.draft, { id: s.id, place: s.place, day: s.day, presence, fix: where.fix, sendFix: where.sendFix, client: this.d.client }, this.serverNow())
     if (!built.ok) return { kind: 'invalid', issue: 'rejected', field: built.field, reason: built.reason }
     const saved = await outbox.enqueue(built.report)
     if (!saved.ok) return { kind: 'invalid', issue: 'rejected', field: saved.field, reason: saved.reason }

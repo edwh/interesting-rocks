@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { emptyDraft, type ReportDraft } from '@rocks/core/reports'
+import { emptyDraft, fixWillSend, type ReportDraft } from '@rocks/core/reports'
 import {
   addDetail,
   dateBounds,
+  fixLine,
   glossKind,
   goneState,
   helpFor,
@@ -103,6 +104,29 @@ describe('presenceLine: what the position check says (ux.md S-12 rules)', () => 
     expect(presenceLine({ band: 'away' }, { units: 'mi', dayIsToday: true })).toEqual({ key: 'log.pos.away', params: {} })
     expect(presenceLine({ band: 'unknown' }, { units: 'mi', dayIsToday: true })).toEqual({ key: 'log.pos.none', params: {} })
     expect(presenceLine({ band: 'at', distanceM: 25, accuracyM: 5 }, { units: 'mi', dayIsToday: false })).toEqual({ key: 'log.pos.past', params: {} })
+  })
+})
+
+describe('fixLine: what the sheet says about sending the phone\'s position (decision I-31)', () => {
+  const fix = { lat: 51.50741, lon: -0.12771, accuracyM: 8 }
+  it('AU-LOGMODEL-17 found and not found say it is sent with its accuracy, or that there is none, or that it is off, with the box [REQ-14]', () => {
+    for (const o of ['found', 'not_found'] as const) {
+      expect(fixLine(o, fix, true)).toEqual({ box: true, line: { key: 'log.fix.on', params: { n: 8 } } })
+      expect(fixLine(o, null, true)).toEqual({ box: true, line: { key: 'log.fix.none', params: {} } })
+      expect(fixLine(o, fix, false)).toEqual({ box: true, line: { key: 'log.fix.off', params: {} } })
+      expect(fixLine(o, null, false)).toEqual({ box: true, line: { key: 'log.fix.off', params: {} } })
+    }
+  })
+  it('AU-LOGMODEL-18 did not look says it never carries one and has no box; nothing before an outcome [REQ-14]', () => {
+    expect(fixLine('not_looked', fix, true)).toEqual({ box: false, line: { key: 'log.fix.not_looked', params: {} } })
+    expect(fixLine(null, fix, true)).toBeNull()
+  })
+  it('AU-LOGMODEL-19 the line says "sent" exactly when core\'s fixWillSend would carry it [REQ-14]', () => {
+    for (const o of ['found', 'not_found', 'not_looked', null] as const) {
+      for (const f of [fix, null]) {
+        for (const on of [true, false]) expect(fixLine(o, f, on)?.line.key === 'log.fix.on', `${o} ${f === null} ${on}`).toBe(fixWillSend(o, f, on))
+      }
+    }
   })
 })
 

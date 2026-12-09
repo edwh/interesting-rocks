@@ -37,7 +37,7 @@ async function fillFound(w: VueWrapper): Promise<void> {
 const sentReport = (env: StoreEnv, id: string): Report => JSON.parse(env.server.stored.get(id)!.text) as Report
 
 describe('LogVisitLayer', () => {
-  it('CT-LOGL-01 signed in and online: one tap sends the report once with presence and no coordinates, then closes with log.sent [REQ-08][REQ-14]', async () => {
+  it('CT-LOGL-01 signed in and online: one tap sends the report once with presence and, since decision I-31, the phone\'s position by default, then closes with log.sent [REQ-08][REQ-14]', async () => {
     const env = await makeStoreEnv()
     const w = await show(env)
     await flushPromises()
@@ -50,8 +50,42 @@ describe('LogVisitLayer', () => {
     const r = sentReport(env, env.server.createCalls[0]!)
     expect(r.presence).toEqual({ band: 'at', distanceM: 25, accuracyM: 10 })
     expect(r.position).toBeUndefined()
-    expect(JSON.stringify(r)).not.toMatch(/54\.4513[0-9]/)
+    expect(r.fix).toEqual({ lat: 54.45141, lon: -2.99871, accuracyM: 8 })
     expect(useUiStore().toasts.map((x) => x.text)).toContain(t('log.sent'))
+  })
+
+  it('CT-LOGL-08 the sheet says the position is sent with its accuracy; switched off, the report carries none and the next sheet opens switched off (I-31) [REQ-14][REQ-08]', async () => {
+    const env = await makeStoreEnv()
+    const w = await show(env)
+    await flushPromises()
+    standAtPlace(env)
+    await fillFound(w)
+    await vi.waitFor(() => expect(w.get('[data-testid="log-fix-line"]').text()).toBe(t('log.fix.on', { n: 8 })))
+    await w.get('[data-testid="log-fix-send"]').setValue(false)
+    await vi.waitFor(() => expect(w.get('[data-testid="log-fix-line"]').text()).toBe(t('log.fix.off')))
+    await w.get('[data-testid="log-send"]').trigger('click')
+    await vi.waitFor(() => expect(env.server.createCalls).toHaveLength(1))
+    const r = sentReport(env, env.server.createCalls[0]!)
+    expect(r.fix).toBeUndefined()
+    expect(r.presence).toEqual({ band: 'at', distanceM: 25, accuracyM: 10 })
+    w.unmount()
+    wrappers = wrappers.filter((x) => x !== w)
+    const again = await show(env)
+    await flushPromises()
+    await again.get('[data-testid="log-outcome-not_found"]').setValue(true)
+    await vi.waitFor(() => expect((again.get('[data-testid="log-fix-send"]').element as HTMLInputElement).checked).toBe(false))
+    expect(again.get('[data-testid="log-fix-line"]').text()).toBe(t('log.fix.off'))
+  })
+
+  it('CT-LOGL-09 with no up-to-date position the sheet says none will be sent, and the report carries none (I-31) [REQ-14]', async () => {
+    const env = await makeStoreEnv()
+    const w = await show(env)
+    await flushPromises()
+    await fillFound(w)
+    expect(w.get('[data-testid="log-fix-line"]').text()).toBe(t('log.fix.none'))
+    await w.get('[data-testid="log-send"]').trigger('click')
+    await vi.waitFor(() => expect(env.server.createCalls).toHaveLength(1))
+    expect(sentReport(env, env.server.createCalls[0]!).fix).toBeUndefined()
   })
 
   it('CT-LOGL-02 signed out (the sheet opens only signed in; this is the backstop if it is open): Send writes nothing, says sign-in is needed and stays open (I-25) [REQ-08][REQ-09]', async () => {
