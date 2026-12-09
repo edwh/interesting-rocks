@@ -113,3 +113,49 @@ export class MemoryPlaces {
     return this as unknown as PlacesStore
   }
 }
+
+// ---- a browse source with state a test can change ------------------------------------------------------------
+
+import { reactive } from 'vue'
+import type { Box as PortBox } from '@rocks/core/ports'
+import type { LatLon, LatLonBounds } from '@rocks/core/geo'
+import type { Units } from '@rocks/core/format'
+import type { BrowseSource } from './browse'
+
+export interface FakeBrowseState {
+  units: Units
+  position: LatLon | null
+  box: PortBox | null
+  centre: LatLon | null
+  visited: Map<string, string>
+  wanted: Set<string>
+  online: boolean
+  dataVersion: string
+  places: MemoryPlaces | null
+}
+
+/** A BrowseSource over a MemoryPlaces whose state is reactive, recording the map's moves. */
+export function fakeBrowse(places: MemoryPlaces | null, o: Partial<FakeBrowseState> = {}) {
+  const state = reactive<FakeBrowseState>({
+    units: 'mi', position: null, box: { la0: 5400000, la1: 5410000, lo0: -260000, lo1: -240000 }, centre: [54.05, -2.5],
+    visited: new Map(), wanted: new Set(), online: true, dataVersion: 'v1', places, ...o,
+  }) as FakeBrowseState
+  const moves: ({ kind: 'fly'; point: LatLon; minZoom: number } | { kind: 'fit'; bounds: LatLonBounds; padding: number; maxZoom?: number })[] = []
+  const source: BrowseSource = {
+    places: () => (state.places ? state.places.asStore() : null),
+    layers: () => LAYERS,
+    units: () => state.units,
+    position: () => state.position,
+    view: () => ({ box: state.box, centre: state.centre }),
+    visited: () => state.visited,
+    wanted: () => state.wanted,
+    online: () => state.online,
+    dataVersion: () => state.dataVersion,
+    map: {
+      flyTo: (point, minZoom) => moves.push({ kind: 'fly', point, minZoom }),
+      fit: (bounds, opt) => moves.push({ kind: 'fit', bounds, ...opt }),
+    },
+    siteUrl: () => 'https://edwh.github.io/interesting-rocks/',
+  }
+  return { state, source, moves }
+}

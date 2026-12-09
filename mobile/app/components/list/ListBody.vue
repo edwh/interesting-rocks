@@ -3,7 +3,7 @@
 // rem so they follow the text size; the window and the sticky heading come from lib/list/model. The heading that
 // has scrolled off stays at the top as an overlay, and the in-flow copy of it is kept as an empty block of the same
 // height so nothing jumps and the same switch is never in the page twice.
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { stickyHeadingAt, windowItems } from '~/lib/list/model'
 import type { HeadingView, ListItem } from '~/lib/list/model'
 import LayerHeading from './LayerHeading.vue'
@@ -15,7 +15,7 @@ const HEADING_REM = 2.75
 const FALLBACK_VIEWPORT = 640
 
 const props = defineProps<{ items: readonly ListItem[] }>()
-const emit = defineEmits<{ open: [id: string]; toggle: [key: string, on: boolean] }>()
+const emit = defineEmits<{ open: [id: string]; toggle: [key: string, on: boolean]; visible: [ns: number[]] }>()
 
 const scroller = ref<HTMLElement | null>(null)
 const scrollTop = ref(0)
@@ -39,6 +39,13 @@ const overlay = computed<HeadingView | null>(() => {
   return i >= 0 && item?.kind === 'heading' && topOf(i) < scrollTop.value ? item : null
 })
 const drawn = computed(() => props.items.slice(win.value.start, win.value.end).map((item, k) => ({ item, index: win.value.start + k })))
+
+// Which rows are drawn, so the sheet can read what the rows do not carry (the artist) for those and no others.
+watch(
+  drawn,
+  (d) => emit('visible', d.flatMap((x) => (x.item.kind === 'row' ? [x.item.n] : []))),
+  { immediate: true },
+)
 
 function measure(): void {
   const el = scroller.value
