@@ -126,6 +126,20 @@ class ExploreServiceTest {
     }
 
     @Test
+    fun `RB-SVC-07b a plan transform set on the controller changes the first request and every later one, and removing it restores the engine's own REQ-12`() {
+        rig.rt.controller.planTransform = { it.copy(priority = Priority.HIGH) }
+        rig.startService()
+        assertEquals(Priority.HIGH, rig.source.plans.single().priority)
+        rig.source.deliver(rig.fix(0, 60.0))
+        assertTrue("every plan the source was given is high", rig.source.plans.all { it.priority == Priority.HIGH })
+        assertEquals("the engine itself still plans on its own terms", 0, rig.source.plans.last().level)
+        rig.rt.controller.planTransform = null
+        rig.rt.controller.stop()
+        rig.startService()
+        assertEquals(rig.rt.engine!!.currentRequest(), rig.source.plans.last())
+    }
+
+    @Test
     fun `RB-SVC-08 the heartbeat is written at most once a minute REQ-12`() {
         rig.startService()
         rig.source.deliver(rig.fix(0, 60.0))

@@ -162,10 +162,21 @@ class DebugHooksTest {
         assertNull(rig.rt.controller.planObserver)
     }
 
+    // ---- PRIORITY ----
+
+    @Test
+    fun `RB-DBG-15 PRIORITY high asks the location source for high accuracy at every level, for a phone whose emulator gives no fix to balanced requests REQ-12`() {
+        send(DebugHooks.PRIORITY) { putExtra("high", true) }
+        rig.startService()
+        assertEquals(io.github.edwh.interestingrocks.alerts.engine.Priority.HIGH, rig.source.plans.single().priority)
+        send(DebugHooks.PRIORITY) { putExtra("high", false) }
+        assertNull(rig.rt.controller.planTransform)
+    }
+
     // ---- the manifest ----
 
     @Test
-    fun `RB-DBG-10 the debug manifest has the receiver, exported, behind DUMP, with exactly the five actions REQ-12`() {
+    fun `RB-DBG-10 the debug manifest has the receiver, exported, behind DUMP, with exactly the six actions REQ-12`() {
         val xml = Fixtures.text("mobile/plugins/ir-alerts/android/src/debug/AndroidManifest.xml").replace(Regex("<!--[\\s\\S]*?-->"), "")
         val receiver = Regex("<receiver[\\s\\S]*?</receiver>").findAll(xml).single().value
         assertTrue(receiver.contains("android:name=\".debug.DebugReceiver\""))
@@ -173,7 +184,7 @@ class DebugHooksTest {
         assertTrue(receiver.contains("android:permission=\"android.permission.DUMP\""))
         val actions = Regex("<action android:name=\"([^\"]+)\"").findAll(receiver).map { it.groupValues[1] }.toSet()
         assertEquals(
-            setOf(DebugHooks.INJECT_FIX, DebugHooks.DUMP_STATE, DebugHooks.SET_CLOCK, DebugHooks.RESET, DebugHooks.PLAN_LOG),
+            setOf(DebugHooks.INJECT_FIX, DebugHooks.DUMP_STATE, DebugHooks.SET_CLOCK, DebugHooks.RESET, DebugHooks.PLAN_LOG, DebugHooks.PRIORITY),
             actions,
         )
         assertTrue(actions.all { it.startsWith("io.github.edwh.interestingrocks.alerts.debug.") })

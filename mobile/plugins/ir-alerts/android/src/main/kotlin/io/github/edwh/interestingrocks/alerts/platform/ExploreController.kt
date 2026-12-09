@@ -74,6 +74,15 @@ class ExploreController(private val rt: AlertRuntime) {
     @Volatile
     var planObserver: ((RequestPlan) -> Unit)? = null
 
+    /**
+     * Changes the plan on its way to the location source (the engine's own plan, and what it compares, stay as they are). Only a
+     * debug hook sets it: an emulator gives a balanced request no fix at all, so its scenarios ask for high accuracy at every level.
+     */
+    @Volatile
+    var planTransform: ((RequestPlan) -> RequestPlan)? = null
+
+    private fun asked(p: RequestPlan): RequestPlan = planTransform?.invoke(p) ?: p
+
     private val warnings = java.util.Collections.synchronizedSet(LinkedHashSet<Warn>())
     private var source: LocationSource? = null
     private var plan: RequestPlan? = null
@@ -188,7 +197,7 @@ class ExploreController(private val rt: AlertRuntime) {
         // Step 5: ask for positions with the engine's first plan.
         val first = engine.currentRequest()
         try {
-            src.start(first, ::onFix, { recheckLocation() })
+            src.start(asked(first), ::onFix, { recheckLocation() })
         } catch (e: SecurityException) {
             warnings.remove(Warn.NO_FIX_YET)
             return pause(PausedWhy.PERMISSION_LOCATION)
@@ -339,7 +348,7 @@ class ExploreController(private val rt: AlertRuntime) {
         val next = result.decision.request
         if (next != plan) {
             plan = next
-            source?.update(next)
+            source?.update(asked(next))
             planObserver?.invoke(next)
             if (refreshSaver()) changed = true
         }

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.util.Log
 import io.github.edwh.interestingrocks.alerts.engine.Fix
 import io.github.edwh.interestingrocks.alerts.engine.Policy
+import io.github.edwh.interestingrocks.alerts.engine.Priority
 import io.github.edwh.interestingrocks.alerts.platform.AlertRuntime
 import io.github.edwh.interestingrocks.alerts.platform.CallReply
 import io.github.edwh.interestingrocks.alerts.platform.JsonArgs
@@ -28,6 +29,7 @@ object DebugHooks {
     const val SET_CLOCK = PREFIX + "SET_CLOCK"
     const val RESET = PREFIX + "RESET"
     const val PLAN_LOG = PREFIX + "PLAN_LOG"
+    const val PRIORITY = PREFIX + "PRIORITY"
     const val LOG_TAG = "IrAlertsPlan"
 
     /** Where `DUMP_STATE` writes (under the app's files folder, readable with `run-as`). */
@@ -99,6 +101,7 @@ object DebugHooks {
             SET_CLOCK -> rt.clock = OffsetClock(rt.seams.clock, intent.getLongExtra("offset_ms", 0L))
             RESET -> reset(rt)
             PLAN_LOG -> setPlanLog(rt, intent.getBooleanExtra("on", false))
+            PRIORITY -> rt.controller.planTransform = if (intent.getBooleanExtra("high", false)) { p -> p.copy(priority = Priority.HIGH) } else null
         }
     }
 

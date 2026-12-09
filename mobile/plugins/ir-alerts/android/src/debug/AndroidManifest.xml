@@ -11,6 +11,7 @@
                 <action android:name="io.github.edwh.interestingrocks.alerts.debug.SET_CLOCK" />
                 <action android:name="io.github.edwh.interestingrocks.alerts.debug.RESET" />
                 <action android:name="io.github.edwh.interestingrocks.alerts.debug.PLAN_LOG" />
+                <action android:name="io.github.edwh.interestingrocks.alerts.debug.PRIORITY" />
             </intent-filter>
         </receiver>
     </application>
