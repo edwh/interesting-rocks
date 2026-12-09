@@ -36,6 +36,11 @@ parameters:
   ios_mac:
     type: boolean
     default: true
+  # The Xcode of the Mac job, so that a newer one can be tried on one pipeline without changing this file
+  # (Apple: uploads must be built with the iOS 27 SDK, Xcode 27 or later, from April 2027; ITMS-90725).
+  ios_xcode:
+    type: string
+    default: '26.6.0'
 
 # The iPhone release talks to the live server and takes new place data from it, with the owner's values in the privacy
 # notice: the same values as scripts/app/release-aab.sh (none of them is a secret).
@@ -210,7 +215,7 @@ jobs:
   # App Store profile from the context, in a keychain of the job's own) uploaded by xcodebuild -exportArchive with an
   # App Store Connect API key. Apple requires the iOS 27 SDK (Xcode 27) for uploads from April 2027: move then.
   ios-build:
-    macos: { xcode: 26.6.0 }
+    macos: { xcode: << pipeline.parameters.ios_xcode >> }
     resource_class: m4pro.medium
     parameters:
       upload: { type: boolean, default: true }
