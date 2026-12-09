@@ -312,13 +312,34 @@ class ExploreServiceTest {
     @Test
     fun `RB-SVC-25 when notifications are switched off while running, the next alert pauses with notifications_blocked REQ-12`() {
         rig.startService()
+        rig.source.deliver(rig.fix(0, 90.0))
         shadowOf(rig.nm).setNotificationsEnabled(false)
-        rig.walkIn()
+        rig.walkIn(5000)
         assertEquals(RunState.PAUSED, rig.rt.controller.phase)
         assertEquals("notifications_blocked", rig.meta("explore_paused_reason"))
         assertEquals(1, rig.source.stopped)
         // The alert was due, so it was told and will not repeat.
         assertEquals(listOf("wells-a"), rig.rt.store.loadEngineState().fired.map { it.placeId })
+    }
+
+    @Test
+    fun `RB-SVC-46 when notifications are switched off while running, the next change of the running notice pauses with notifications_blocked REQ-12`() {
+        rig.startService()
+        shadowOf(rig.nm).setNotificationsEnabled(false)
+        rig.source.deliver(rig.fix(0, 400.0))
+        assertEquals(RunState.PAUSED, rig.rt.controller.phase)
+        assertEquals("notifications_blocked", rig.meta("explore_paused_reason"))
+    }
+
+    @Test
+    fun `RB-SVC-47 an alert row that cannot be written posts nothing, tells nothing and is recorded as store_write REQ-12`() {
+        rig.startService()
+        rig.rt.store.writableDatabase.execSQL("DROP TABLE alerts")
+        rig.walkIn()
+        assertTrue(rig.alertNotifications().isEmpty())
+        assertTrue(rig.rt.store.readDiag().any { it.code == "store_write" })
+        assertTrue(rig.rt.store.loadEngineState().fired.isEmpty())
+        assertEquals(RunState.RUNNING, rig.rt.controller.phase)
     }
 
     // ---- E-16: Play services ----

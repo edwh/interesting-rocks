@@ -315,6 +315,9 @@ class ExploreController(private val rt: AlertRuntime) {
         if (phase != RunState.RUNNING) return
         try {
             handleFix(fix)
+        } catch (e: android.database.sqlite.SQLiteException) {
+            // The alert row could not be written: nothing was posted and the store did not mark the place told (alerts.md 8.4).
+            rt.diag("store_write")
         } catch (e: Throwable) {
             rt.diag("fix_error", e.javaClass.simpleName)
         }
@@ -370,6 +373,8 @@ class ExploreController(private val rt: AlertRuntime) {
         val now = clock.elapsedMs()
         val post = if (force) throttle.force(text, now) else throttle.offer(text, now)
         if (post) {
+            // Notifications switched off while exploring are noticed at the next alert or running-notice update (alerts.md 3.5).
+            if (!rt.permissions.notificationsEnabled()) return pause(PausedWhy.NOTIFICATIONS_BLOCKED)
             rt.notifier.updateStatus(text, startedAtMs ?: clock.wallMs(), off)
             if (warnings.remove(Warn.NOTIFICATION_DISMISSED)) emit()
         }
