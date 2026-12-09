@@ -1,0 +1,4 @@
+{
+  "report": { "v": 1, "id": "01a25518-8500-7c3a-9d4e-5a1b2c3d4e5f", "place": { "id": "plaques-1201", "layer": "plaques", "name": "Blue plaque, Ada Lovelace", "pos": [51.5073, -0.1276] }, "day": "2026-12-08", "outcome": "found", "position": { "lat": 51.50732, "lon": -0.1276, "method": "map" }, "client": { "app": "1.0.0", "platform": "android" } },
+  "expect": { "status": 422, "error": "invalid", "field": "position", "reason": "move_too_small" }
+}

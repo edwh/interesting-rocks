@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "id": "01a25518-8500-7c3a-9d4e-5a1b2c3d4e03",
+  "place": { "id": "wd-q42", "layer": "wikidata", "name": "Old Boundary Stone", "pos": [52.2053, 0.1218] },
+  "day": "2026-12-07",
+  "outcome": "found",
+  "presence": { "band": "near", "distanceM": 150, "accuracyM": 20 },
+  "condition": "poor",
+  "needs": ["vegetation", "path", "repair"],
+  "client": { "app": "1.0.2", "platform": "android" }
+}

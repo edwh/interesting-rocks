@@ -1,0 +1,17 @@
+{
+  "v": 1,
+  "id": "01a25518-8500-7c3a-9d4e-5a1b2c3d4e02",
+  "place": { "id": "plaques-1201", "layer": "plaques", "name": "Blue plaque, Ada Lovelace",
+             "pos": [51.50730, -0.12760], "src": "openplaques 1201", "wikidata": "Q7259", "dataVersion": "2026-11-30.286e0343" },
+  "day": "2026-12-08",
+  "outcome": "found",
+  "origin": "sheet",
+  "presence": { "band": "at", "distanceM": 25, "accuracyM": 10 },
+  "condition": "fair",
+  "needs": ["clean", "signage"],
+  "access": "limited",
+  "position": { "lat": 51.50741, "lon": -0.12771, "method": "gps", "accuracyM": 8 },
+  "details": [ { "field": "name", "text": "The sign says Lovelace House" } ],
+  "note": "Moss on the lower half. Sign is hidden behind a bin.",
+  "client": { "app": "1.0.0", "platform": "android" }
+}

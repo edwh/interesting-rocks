@@ -1,0 +1,4 @@
+{
+  "canonical": "{\"access\":\"limited\",\"client\":{\"app\":\"1.0.0\",\"platform\":\"android\"},\"condition\":\"fair\",\"day\":\"2026-12-08\",\"details\":[{\"field\":\"name\",\"text\":\"The sign says Lovelace House\"}],\"id\":\"01a25518-8500-7c3a-9d4e-5a1b2c3d4e02\",\"needs\":[\"clean\",\"signage\"],\"note\":\"Moss on the lower half. Sign is hidden behind a bin.\",\"origin\":\"sheet\",\"outcome\":\"found\",\"place\":{\"dataVersion\":\"2026-11-30.286e0343\",\"id\":\"plaques-1201\",\"layer\":\"plaques\",\"name\":\"Blue plaque, Ada Lovelace\",\"pos\":[51.5073,-0.1276],\"src\":\"openplaques 1201\",\"wikidata\":\"Q7259\"},\"position\":{\"accuracyM\":8,\"lat\":51.50741,\"lon\":-0.12771,\"method\":\"gps\"},\"presence\":{\"accuracyM\":10,\"band\":\"at\",\"distanceM\":25},\"v\":1}",
+  "sha256": "20f2b46613d874d8308955b078593007015e789c4c743ef74bad668bceddc10f"
+}

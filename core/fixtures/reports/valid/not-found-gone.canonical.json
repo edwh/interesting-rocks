@@ -1,0 +1,4 @@
+{
+  "canonical": "{\"access\":\"restricted\",\"client\":{\"app\":\"1.0.0\",\"platform\":\"android\"},\"day\":\"2026-12-08\",\"details\":[{\"field\":\"description\",\"text\":\"The building is now behind a hoarding\"}],\"gone\":true,\"id\":\"01a25518-8500-7c3a-9d4e-5a1b2c3d4e04\",\"note\":\"Building site hoarding where it was.\",\"outcome\":\"not_found\",\"place\":{\"id\":\"plaques-1201\",\"layer\":\"plaques\",\"name\":\"Blue plaque, Ada Lovelace\",\"pos\":[51.5073,-0.1276]},\"presence\":{\"band\":\"away\"},\"v\":1}",
+  "sha256": "fc0ada7d728a154fc0a93a46f03b2dc04273676b03c86158cce9ec37bc790348"
+}

@@ -1,0 +1,16 @@
+{
+  "v": 1,
+  "id": "01a25518-8500-7c3a-9d4e-5a1b2c3d4e09",
+  "extra": "unknown fields are ignored",
+  "place": { "id": "cafe-rouge-7", "layer": "artwork", "name": "  Café Rouge ", "pos": [51.507304, -0.127596], "extra": { "a": 1 } },
+  "day": "2026-12-08",
+  "outcome": "found",
+  "presence": { "band": "near", "distanceM": 75, "accuracyM": 10, "foo": "bar" },
+  "condition": "cant_tell",
+  "needs": ["safety", "clean", "other"],
+  "access": "open",
+  "position": { "lat": 51.507353, "lon": -0.127604, "method": "map" },
+  "details": [ { "field": "name", "text": " Café Rouge Bar ", "extra": 1 } ],
+  "note": "  Nicé  view\n\nline two ",
+  "client": { "app": "1.0.0", "platform": "web", "extra": true }
+}

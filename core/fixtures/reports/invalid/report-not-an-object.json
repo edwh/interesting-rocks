@@ -1,0 +1,4 @@
+{
+  "report": [ 1, 2, 3 ],
+  "expect": { "status": 400, "error": "bad_request", "field": "", "reason": "wrong_type" }
+}

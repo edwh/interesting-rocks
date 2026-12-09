@@ -1,0 +1,210 @@
+{
+  "format": 1,
+  "about": "Multi-device sync scenarios for api.md section 7, in addition to the one-row table in sync-cases.json. Written by hand. The Go server plays them through POST /v1/sync with a fake clock; the TypeScript tests play them against a model of the server built from the same rules. See README.md for the step format.",
+  "serverNowMs": 1796731200000,
+  "devices": { "A": "q3JfX1eYk9sA2mTd", "B": "Rm4b7Wc1Hq0pLz9T" },
+  "scenarios": [
+    {
+      "name": "push-then-pull-on-two-devices",
+      "steps": [
+        { "device": "A", "items": [
+            { "kind": "visited", "placeId": "plaques-1201", "present": true, "day": "2026-12-07", "at": 1796644800000, "name": "Blue plaque, Ada Lovelace", "layer": "plaques", "pos": [51.5073, -0.1276] },
+            { "kind": "wishlist", "placeId": "wd-q42", "present": true, "day": "2026-12-07", "at": 1796644801000, "name": "Old Boundary Stone", "layer": "wikidata", "pos": [52.2053, 0.1218] } ],
+          "expect": { "accepted": 2, "lost": [], "rejected": [], "more": false,
+            "returned": [ { "kind": "visited", "placeId": "plaques-1201", "present": true, "at": 1796644800000, "device": "q3JfX1eYk9sA2mTd" }, { "kind": "wishlist", "placeId": "wd-q42", "present": true, "at": 1796644801000, "device": "q3JfX1eYk9sA2mTd" } ] } },
+        { "device": "B", "items": [],
+          "expect": { "accepted": 0, "lost": [], "rejected": [], "more": false,
+            "returned": [ { "kind": "visited", "placeId": "plaques-1201", "present": true, "at": 1796644800000, "device": "q3JfX1eYk9sA2mTd" }, { "kind": "wishlist", "placeId": "wd-q42", "present": true, "at": 1796644801000, "device": "q3JfX1eYk9sA2mTd" } ] } },
+        { "device": "B", "items": [
+            { "kind": "visited", "placeId": "wd-q7", "present": true, "day": "2026-12-08", "at": 1796644805000, "name": "Cross", "layer": "wikidata", "pos": [52.0, -1.0] } ],
+          "expect": { "accepted": 1, "lost": [], "rejected": [], "more": false,
+            "returned": [ { "kind": "visited", "placeId": "wd-q7", "present": true, "at": 1796644805000, "device": "Rm4b7Wc1Hq0pLz9T" } ] } },
+        { "device": "A", "items": [],
+          "expect": { "accepted": 0, "lost": [], "rejected": [], "more": false,
+            "returned": [ { "kind": "visited", "placeId": "wd-q7", "present": true, "at": 1796644805000, "device": "Rm4b7Wc1Hq0pLz9T" } ] } }
+      ],
+      "final": [
+        { "kind": "visited", "placeId": "plaques-1201", "present": true, "at": 1796644800000, "device": "q3JfX1eYk9sA2mTd" },
+        { "kind": "visited", "placeId": "wd-q7", "present": true, "at": 1796644805000, "device": "Rm4b7Wc1Hq0pLz9T" },
+        { "kind": "wishlist", "placeId": "wd-q42", "present": true, "at": 1796644801000, "device": "q3JfX1eYk9sA2mTd" }
+      ]
+    },
+    {
+      "name": "later-writer-wins-and-the-loser-learns-it",
+      "steps": [
+        { "device": "A", "items": [ { "kind": "visited", "placeId": "plaques-1201", "present": true, "day": "2026-12-07", "at": 1796644800000, "name": "Blue plaque, Ada Lovelace", "layer": "plaques", "pos": [51.5073, -0.1276] } ],
+          "expect": { "accepted": 1, "lost": [], "rejected": [], "more": false, "returned": [ { "kind": "visited", "placeId": "plaques-1201", "present": true, "at": 1796644800000, "device": "q3JfX1eYk9sA2mTd" } ] } },
+        { "device": "B", "items": [ { "kind": "visited", "placeId": "plaques-1201", "present": false, "at": 1796644860000 } ],
+          "expect": { "accepted": 1, "lost": [], "rejected": [], "more": false,
+            "returned": [ { "kind": "visited", "placeId": "plaques-1201", "present": false, "at": 1796644860000, "device": "Rm4b7Wc1Hq0pLz9T" } ] } },
+        { "device": "A", "items": [ { "kind": "visited", "placeId": "plaques-1201", "present": true, "day": "2026-12-07", "at": 1796644830000, "name": "Blue plaque, Ada Lovelace", "layer": "plaques", "pos": [51.5073, -0.1276] } ],
+          "expect": { "accepted": 0, "rejected": [], "more": false,
+            "lost": [ { "kind": "visited", "placeId": "plaques-1201", "winner": { "at": 1796644860000, "device": "Rm4b7Wc1Hq0pLz9T", "present": false } } ],
+            "returned": [ { "kind": "visited", "placeId": "plaques-1201", "present": false, "at": 1796644860000, "device": "Rm4b7Wc1Hq0pLz9T" } ] } }
+      ],
+      "final": [ { "kind": "visited", "placeId": "plaques-1201", "present": false, "at": 1796644860000, "device": "Rm4b7Wc1Hq0pLz9T" } ]
+    },
+    {
+      "name": "tie-on-the-moment-goes-to-the-larger-device-id",
+      "steps": [
+        { "device": "B", "items": [ { "kind": "wishlist", "placeId": "wd-q42", "present": true, "day": "2026-12-07", "at": 1796644800000, "name": "Old Boundary Stone", "layer": "wikidata", "pos": [52.2053, 0.1218] } ],
+          "expect": { "accepted": 1, "lost": [], "rejected": [], "more": false, "returned": [ { "kind": "wishlist", "placeId": "wd-q42", "present": true, "at": 1796644800000, "device": "Rm4b7Wc1Hq0pLz9T" } ] } },
+        { "device": "A", "items": [ { "kind": "wishlist", "placeId": "wd-q42", "present": false, "at": 1796644800000 } ],
+          "expect": { "accepted": 1, "lost": [], "rejected": [], "more": false, "returned": [ { "kind": "wishlist", "placeId": "wd-q42", "present": false, "at": 1796644800000, "device": "q3JfX1eYk9sA2mTd" } ] } },
+        { "device": "B", "items": [ { "kind": "wishlist", "placeId": "wd-q42", "present": true, "day": "2026-12-07", "at": 1796644800000, "name": "Old Boundary Stone", "layer": "wikidata", "pos": [52.2053, 0.1218] } ],
+          "expect": { "accepted": 0, "rejected": [], "more": false,
+            "lost": [ { "kind": "wishlist", "placeId": "wd-q42", "winner": { "at": 1796644800000, "device": "q3JfX1eYk9sA2mTd", "present": false } } ],
+            "returned": [ { "kind": "wishlist", "placeId": "wd-q42", "present": false, "at": 1796644800000, "device": "q3JfX1eYk9sA2mTd" } ] } }
+      ],
+      "final": [ { "kind": "wishlist", "placeId": "wd-q42", "present": false, "at": 1796644800000, "device": "q3JfX1eYk9sA2mTd" } ]
+    },
+    {
+      "name": "a-deletion-is-remembered-and-only-a-later-write-resurrects",
+      "steps": [
+        { "device": "A", "items": [ { "kind": "visited", "placeId": "plaques-1201", "present": false, "at": 1796644980000 } ],
+          "expect": { "accepted": 1, "lost": [], "rejected": [], "more": false, "returned": [ { "kind": "visited", "placeId": "plaques-1201", "present": false, "at": 1796644980000, "device": "q3JfX1eYk9sA2mTd" } ] } },
+        { "device": "B", "items": [ { "kind": "visited", "placeId": "plaques-1201", "present": true, "day": "2026-12-07", "at": 1796644920000, "name": "Blue plaque, Ada Lovelace", "layer": "plaques", "pos": [51.5073, -0.1276] } ],
+          "expect": { "accepted": 0, "rejected": [], "more": false,
+            "lost": [ { "kind": "visited", "placeId": "plaques-1201", "winner": { "at": 1796644980000, "device": "q3JfX1eYk9sA2mTd", "present": false } } ],
+            "returned": [ { "kind": "visited", "placeId": "plaques-1201", "present": false, "at": 1796644980000, "device": "q3JfX1eYk9sA2mTd" } ] } },
+        { "device": "B", "items": [ { "kind": "visited", "placeId": "plaques-1201", "present": true, "day": "2026-12-08", "at": 1796645100000, "name": "Blue plaque, Ada Lovelace", "layer": "plaques", "pos": [51.5073, -0.1276] } ],
+          "expect": { "accepted": 1, "lost": [], "rejected": [], "more": false, "returned": [ { "kind": "visited", "placeId": "plaques-1201", "present": true, "at": 1796645100000, "device": "Rm4b7Wc1Hq0pLz9T" } ] } }
+      ],
+      "final": [ { "kind": "visited", "placeId": "plaques-1201", "present": true, "at": 1796645100000, "device": "Rm4b7Wc1Hq0pLz9T" } ]
+    },
+    {
+      "name": "replaying-a-request-changes-nothing",
+      "steps": [
+        { "device": "A", "items": [ { "kind": "visited", "placeId": "plaques-1201", "present": true, "day": "2026-12-07", "at": 1796644800000, "name": "Blue plaque, Ada Lovelace", "layer": "plaques", "pos": [51.5073, -0.1276] } ],
+          "expect": { "accepted": 1, "lost": [], "rejected": [], "more": false, "returned": [ { "kind": "visited", "placeId": "plaques-1201", "present": true, "at": 1796644800000, "device": "q3JfX1eYk9sA2mTd" } ] } },
+        { "device": "A", "items": [ { "kind": "visited", "placeId": "plaques-1201", "present": true, "day": "2026-12-07", "at": 1796644800000, "name": "Blue plaque, Ada Lovelace", "layer": "plaques", "pos": [51.5073, -0.1276] } ],
+          "expect": { "accepted": 1, "lost": [], "rejected": [], "more": false, "returned": [] } },
+        { "device": "A", "cursor": "none", "items": [ { "kind": "visited", "placeId": "plaques-1201", "present": true, "day": "2026-12-07", "at": 1796644800000, "name": "Blue plaque, Ada Lovelace", "layer": "plaques", "pos": [51.5073, -0.1276] } ],
+          "expect": { "accepted": 1, "lost": [], "rejected": [], "more": false, "returned": [ { "kind": "visited", "placeId": "plaques-1201", "present": true, "at": 1796644800000, "device": "q3JfX1eYk9sA2mTd" } ] } }
+      ],
+      "final": [ { "kind": "visited", "placeId": "plaques-1201", "present": true, "at": 1796644800000, "device": "q3JfX1eYk9sA2mTd" } ]
+    },
+    {
+      "name": "weeks-offline-on-both-phones",
+      "steps": [
+        { "device": "A", "items": [ { "kind": "visited", "placeId": "plaques-1201", "present": true, "day": "2026-12-07", "at": 1794830400000, "name": "Blue plaque, Ada Lovelace", "layer": "plaques", "pos": [51.5073, -0.1276] } ],
+          "expect": { "accepted": 1, "lost": [], "rejected": [], "more": false, "returned": [ { "kind": "visited", "placeId": "plaques-1201", "present": true, "at": 1794830400000, "device": "q3JfX1eYk9sA2mTd" } ] } },
+        { "device": "B", "items": [], "expect": { "accepted": 0, "lost": [], "rejected": [], "more": false, "returned": [ { "kind": "visited", "placeId": "plaques-1201", "present": true, "at": 1794830400000, "device": "q3JfX1eYk9sA2mTd" } ] } },
+        { "device": "B", "items": [
+            { "kind": "visited", "placeId": "plaques-1201", "present": false, "at": 1796558400000 },
+            { "kind": "visited", "placeId": "wd-q7", "present": true, "day": "2026-12-06", "at": 1796558401000, "name": "Cross", "layer": "wikidata", "pos": [52.0, -1.0] } ],
+          "expect": { "accepted": 2, "lost": [], "rejected": [], "more": false,
+            "returned": [ { "kind": "visited", "placeId": "plaques-1201", "present": false, "at": 1796558400000, "device": "Rm4b7Wc1Hq0pLz9T" }, { "kind": "visited", "placeId": "wd-q7", "present": true, "at": 1796558401000, "device": "Rm4b7Wc1Hq0pLz9T" } ] } },
+        { "device": "A", "items": [
+            { "kind": "visited", "placeId": "plaques-1201", "present": true, "day": "2026-11-20", "at": 1795000000000, "name": "Blue plaque, Ada Lovelace", "layer": "plaques", "pos": [51.5073, -0.1276] },
+            { "kind": "wishlist", "placeId": "wd-q42", "present": true, "day": "2026-11-21", "at": 1795100000000, "name": "Old Boundary Stone", "layer": "wikidata", "pos": [52.2053, 0.1218] } ],
+          "expect": { "accepted": 1, "rejected": [], "more": false,
+            "lost": [ { "kind": "visited", "placeId": "plaques-1201", "winner": { "at": 1796558400000, "device": "Rm4b7Wc1Hq0pLz9T", "present": false } } ],
+            "returned": [ { "kind": "visited", "placeId": "plaques-1201", "present": false, "at": 1796558400000, "device": "Rm4b7Wc1Hq0pLz9T" }, { "kind": "visited", "placeId": "wd-q7", "present": true, "at": 1796558401000, "device": "Rm4b7Wc1Hq0pLz9T" }, { "kind": "wishlist", "placeId": "wd-q42", "present": true, "at": 1795100000000, "device": "q3JfX1eYk9sA2mTd" } ] } }
+      ],
+      "final": [
+        { "kind": "visited", "placeId": "plaques-1201", "present": false, "at": 1796558400000, "device": "Rm4b7Wc1Hq0pLz9T" },
+        { "kind": "visited", "placeId": "wd-q7", "present": true, "at": 1796558401000, "device": "Rm4b7Wc1Hq0pLz9T" },
+        { "kind": "wishlist", "placeId": "wd-q42", "present": true, "at": 1795100000000, "device": "q3JfX1eYk9sA2mTd" }
+      ]
+    },
+    {
+      "name": "first-sync-after-sign-in-merges-the-phones-rows-with-the-accounts",
+      "about": "B already put two rows in the account. A has just signed in with local rows. A's newer row wins, its older row loses, its new row is added; nothing is lost.",
+      "steps": [
+        { "device": "B", "items": [
+            { "kind": "visited", "placeId": "plaques-1201", "present": true, "day": "2026-12-07", "at": 1796644800000, "name": "Blue plaque, Ada Lovelace", "layer": "plaques", "pos": [51.5073, -0.1276] },
+            { "kind": "visited", "placeId": "wd-q7", "present": true, "day": "2026-12-07", "at": 1796645040000, "name": "Cross", "layer": "wikidata", "pos": [52.0, -1.0] } ],
+          "expect": { "accepted": 2, "lost": [], "rejected": [], "more": false,
+            "returned": [ { "kind": "visited", "placeId": "plaques-1201", "present": true, "at": 1796644800000, "device": "Rm4b7Wc1Hq0pLz9T" }, { "kind": "visited", "placeId": "wd-q7", "present": true, "at": 1796645040000, "device": "Rm4b7Wc1Hq0pLz9T" } ] } },
+        { "device": "A", "items": [
+            { "kind": "visited", "placeId": "plaques-1201", "present": true, "day": "2026-12-07", "at": 1796644920000, "name": "Blue plaque, Ada Lovelace", "layer": "plaques", "pos": [51.5073, -0.1276] },
+            { "kind": "visited", "placeId": "wd-q7", "present": true, "day": "2026-12-07", "at": 1796644860000, "name": "Cross", "layer": "wikidata", "pos": [52.0, -1.0] },
+            { "kind": "visited", "placeId": "wd-q9", "present": true, "day": "2026-12-07", "at": 1796644980000, "name": "Well", "layer": "wikidata", "pos": [52.5, -1.5] } ],
+          "expect": { "accepted": 2, "rejected": [], "more": false,
+            "lost": [ { "kind": "visited", "placeId": "wd-q7", "winner": { "at": 1796645040000, "device": "Rm4b7Wc1Hq0pLz9T", "present": true } } ],
+            "returned": [ { "kind": "visited", "placeId": "wd-q7", "present": true, "at": 1796645040000, "device": "Rm4b7Wc1Hq0pLz9T" }, { "kind": "visited", "placeId": "plaques-1201", "present": true, "at": 1796644920000, "device": "q3JfX1eYk9sA2mTd" }, { "kind": "visited", "placeId": "wd-q9", "present": true, "at": 1796644980000, "device": "q3JfX1eYk9sA2mTd" } ] } }
+      ],
+      "final": [
+        { "kind": "visited", "placeId": "plaques-1201", "present": true, "at": 1796644920000, "device": "q3JfX1eYk9sA2mTd" },
+        { "kind": "visited", "placeId": "wd-q7", "present": true, "at": 1796645040000, "device": "Rm4b7Wc1Hq0pLz9T" },
+        { "kind": "visited", "placeId": "wd-q9", "present": true, "at": 1796644980000, "device": "q3JfX1eYk9sA2mTd" }
+      ]
+    },
+    {
+      "name": "a-row-too-far-in-the-future-is-rejected-and-the-others-still-apply",
+      "about": "At exactly 24 hours after the server's clock a row is accepted; one millisecond more is rejected as at_in_future.",
+      "steps": [
+        { "device": "A", "items": [
+            { "kind": "visited", "placeId": "plaques-1201", "present": true, "day": "2026-12-08", "at": 1796817600000, "name": "Blue plaque, Ada Lovelace", "layer": "plaques", "pos": [51.5073, -0.1276] },
+            { "kind": "visited", "placeId": "wd-q7", "present": true, "day": "2026-12-08", "at": 1796817600001, "name": "Cross", "layer": "wikidata", "pos": [52.0, -1.0] },
+            { "kind": "wishlist", "placeId": "wd-q42", "present": true, "day": "2026-12-08", "at": 1796644800000, "name": "Old Boundary Stone", "layer": "wikidata", "pos": [52.2053, 0.1218] } ],
+          "expect": { "accepted": 2, "lost": [], "more": false,
+            "rejected": [ { "kind": "visited", "placeId": "wd-q7", "reason": "at_in_future" } ],
+            "returned": [ { "kind": "visited", "placeId": "plaques-1201", "present": true, "at": 1796817600000, "device": "q3JfX1eYk9sA2mTd" }, { "kind": "wishlist", "placeId": "wd-q42", "present": true, "at": 1796644800000, "device": "q3JfX1eYk9sA2mTd" } ] } }
+      ],
+      "final": [
+        { "kind": "visited", "placeId": "plaques-1201", "present": true, "at": 1796817600000, "device": "q3JfX1eYk9sA2mTd" },
+        { "kind": "wishlist", "placeId": "wd-q42", "present": true, "at": 1796644800000, "device": "q3JfX1eYk9sA2mTd" }
+      ]
+    },
+    {
+      "name": "bad-rows-are-rejected-one-by-one",
+      "about": "Each rejected row is permanent and not stored; the good row in the same request is applied.",
+      "steps": [
+        { "device": "A", "items": [
+            { "kind": "visited", "placeId": "Bad Id", "present": true, "day": "2026-12-07", "at": 1796644800000, "name": "x", "layer": "plaques", "pos": [51.5073, -0.1276] },
+            { "kind": "visited", "placeId": "p-1", "present": true, "day": "2026-12-07", "at": 1796644800000, "name": "x", "layer": "Plaques", "pos": [51.5073, -0.1276] },
+            { "kind": "visited", "placeId": "p-2", "present": true, "day": "2026-12-10", "at": 1796644800000, "name": "x", "layer": "plaques", "pos": [51.5073, -0.1276] },
+            { "kind": "visited", "placeId": "p-3", "present": true, "at": 1796644800000, "name": "x", "layer": "plaques", "pos": [51.5073, -0.1276] },
+            { "kind": "visited", "placeId": "p-4", "present": true, "day": "1999-12-31", "at": 1796644800000, "name": "x", "layer": "plaques", "pos": [51.5073, -0.1276] },
+            { "kind": "visited", "placeId": "p-5", "present": true, "day": "2026-12-07", "at": 1796644800000, "name": "x", "layer": "plaques", "pos": [48.8566, 2.3522] },
+            { "kind": "visited", "placeId": "p-6", "present": true, "day": "2026-12-07", "at": -5, "name": "x", "layer": "plaques", "pos": [51.5073, -0.1276] },
+            { "kind": "seen", "placeId": "p-7", "present": true, "day": "2026-12-07", "at": 1796644800000, "name": "x", "layer": "plaques", "pos": [51.5073, -0.1276] },
+            { "kind": "visited", "placeId": "p-8", "present": true, "day": "2000-01-01", "at": 1796644800000, "name": "Old visit", "layer": "plaques", "pos": [51.5073, -0.1276] } ],
+          "expect": { "accepted": 1, "lost": [], "more": false,
+            "rejected": [
+              { "kind": "visited", "placeId": "Bad Id", "reason": "bad_place_id" },
+              { "kind": "visited", "placeId": "p-1", "reason": "bad_layer" },
+              { "kind": "visited", "placeId": "p-2", "reason": "bad_day" },
+              { "kind": "visited", "placeId": "p-3", "reason": "bad_day" },
+              { "kind": "visited", "placeId": "p-4", "reason": "bad_day" },
+              { "kind": "visited", "placeId": "p-5", "reason": "bad_pos" },
+              { "kind": "visited", "placeId": "p-6", "reason": "bad_at" },
+              { "kind": "seen", "placeId": "p-7", "reason": "bad_kind" } ],
+            "returned": [ { "kind": "visited", "placeId": "p-8", "present": true, "at": 1796644800000, "device": "q3JfX1eYk9sA2mTd" } ] } }
+      ],
+      "final": [ { "kind": "visited", "placeId": "p-8", "present": true, "at": 1796644800000, "device": "q3JfX1eYk9sA2mTd" } ]
+    },
+    {
+      "name": "changes-come-back-in-pages",
+      "about": "limit 2 returns two changes and more:true; the next request (no items) continues from the returned cursor.",
+      "steps": [
+        { "device": "A", "items": [
+            { "kind": "visited", "placeId": "p-1", "present": true, "day": "2026-12-07", "at": 1796644800000, "name": "One", "layer": "plaques", "pos": [51.5, -1.0] },
+            { "kind": "visited", "placeId": "p-2", "present": true, "day": "2026-12-07", "at": 1796644801000, "name": "Two", "layer": "plaques", "pos": [51.5, -1.0] },
+            { "kind": "visited", "placeId": "p-3", "present": true, "day": "2026-12-07", "at": 1796644802000, "name": "Three", "layer": "plaques", "pos": [51.5, -1.0] },
+            { "kind": "visited", "placeId": "p-4", "present": true, "day": "2026-12-07", "at": 1796644803000, "name": "Four", "layer": "plaques", "pos": [51.5, -1.0] },
+            { "kind": "visited", "placeId": "p-5", "present": true, "day": "2026-12-07", "at": 1796644804000, "name": "Five", "layer": "plaques", "pos": [51.5, -1.0] } ],
+          "expect": { "accepted": 5, "lost": [], "rejected": [], "more": false,
+            "returned": [ { "kind": "visited", "placeId": "p-1", "present": true, "at": 1796644800000, "device": "q3JfX1eYk9sA2mTd" }, { "kind": "visited", "placeId": "p-2", "present": true, "at": 1796644801000, "device": "q3JfX1eYk9sA2mTd" }, { "kind": "visited", "placeId": "p-3", "present": true, "at": 1796644802000, "device": "q3JfX1eYk9sA2mTd" }, { "kind": "visited", "placeId": "p-4", "present": true, "at": 1796644803000, "device": "q3JfX1eYk9sA2mTd" }, { "kind": "visited", "placeId": "p-5", "present": true, "at": 1796644804000, "device": "q3JfX1eYk9sA2mTd" } ] } },
+        { "device": "B", "limit": 2, "items": [],
+          "expect": { "accepted": 0, "lost": [], "rejected": [], "more": true,
+            "returned": [ { "kind": "visited", "placeId": "p-1", "present": true, "at": 1796644800000, "device": "q3JfX1eYk9sA2mTd" }, { "kind": "visited", "placeId": "p-2", "present": true, "at": 1796644801000, "device": "q3JfX1eYk9sA2mTd" } ] } },
+        { "device": "B", "limit": 2, "items": [],
+          "expect": { "accepted": 0, "lost": [], "rejected": [], "more": true,
+            "returned": [ { "kind": "visited", "placeId": "p-3", "present": true, "at": 1796644802000, "device": "q3JfX1eYk9sA2mTd" }, { "kind": "visited", "placeId": "p-4", "present": true, "at": 1796644803000, "device": "q3JfX1eYk9sA2mTd" } ] } },
+        { "device": "B", "limit": 2, "items": [],
+          "expect": { "accepted": 0, "lost": [], "rejected": [], "more": false,
+            "returned": [ { "kind": "visited", "placeId": "p-5", "present": true, "at": 1796644804000, "device": "q3JfX1eYk9sA2mTd" } ] } }
+      ],
+      "final": [
+        { "kind": "visited", "placeId": "p-1", "present": true, "at": 1796644800000, "device": "q3JfX1eYk9sA2mTd" },
+        { "kind": "visited", "placeId": "p-2", "present": true, "at": 1796644801000, "device": "q3JfX1eYk9sA2mTd" },
+        { "kind": "visited", "placeId": "p-3", "present": true, "at": 1796644802000, "device": "q3JfX1eYk9sA2mTd" },
+        { "kind": "visited", "placeId": "p-4", "present": true, "at": 1796644803000, "device": "q3JfX1eYk9sA2mTd" },
+        { "kind": "visited", "placeId": "p-5", "present": true, "at": 1796644804000, "device": "q3JfX1eYk9sA2mTd" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+{
+  "report": { "v": 1, "id": "01a25518-8500-7c3a-9d4e-5a1b2c3d4e5f", "place": { "id": "plaques-1201", "layer": "plaques", "name": "Blue plaque, Ada Lovelace", "pos": [51.5073, -0.1276] }, "day": "2025-11-02", "outcome": "not_looked", "client": { "app": "1.0.0", "platform": "android" } },
+  "expect": { "status": 422, "error": "invalid", "field": "day", "reason": "too_old" }
+}

@@ -1,0 +1,4 @@
+{
+  "canonical": "{\"client\":{\"app\":\"1.0.2\",\"platform\":\"android\"},\"condition\":\"poor\",\"day\":\"2026-12-07\",\"id\":\"01a25518-8500-7c3a-9d4e-5a1b2c3d4e03\",\"needs\":[\"path\",\"repair\",\"vegetation\"],\"outcome\":\"found\",\"place\":{\"id\":\"wd-q42\",\"layer\":\"wikidata\",\"name\":\"Old Boundary Stone\",\"pos\":[52.2053,0.1218]},\"presence\":{\"accuracyM\":20,\"band\":\"near\",\"distanceM\":150},\"v\":1}",
+  "sha256": "edddd6276064b4fa0bf22c8d12e06d89d49c2932526f342651d9bccb41786482"
+}
