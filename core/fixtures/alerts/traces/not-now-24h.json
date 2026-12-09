@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "name": "not-now-24h",
+  "about": "Not now shortens the silence of the places in that alert from 14 days to 24 hours from the tap: after 23 hours nothing, after 24 hours and having left, an alert again. A person who taps Not now and then stays where they are is not alerted again, because they have not left.",
+  "policyVersion": 1,
+  "startWall": "2026-06-14T10:00:00Z",
+  "utcOffsetMin": 0,
+  "settings": { "units": "mi" },
+  "layers": [
+    { "idx": 0, "key": "wells", "name": "Holy wells", "curated": false }
+  ],
+  "places": [
+    { "n": 1, "id": "wells-a", "name": "Well A", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.20000, "lon": -1.80000 },
+    { "n": 2, "id": "wells-b", "name": "Well B", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.30000, "lon": -1.80000 }
+  ],
+  "marks": { "visited": [], "wanted": [], "hidden": [] },
+  "state": { "fired": [], "alertLog": [] },
+  "steps": [
+    { "t": 0, "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
+    { "t": 5000, "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": { "kind": "single", "placeIds": ["wells-a"] }, "reason": null } },
+    { "t": 70000, "note": "the person taps Not now on alert 0 at 10:01:10",
+      "action": { "type": "notNow", "alert": 0 }, "expect": { "ops": [ { "op": "rearm", "placeId": "wells-a" } ] } },
+    { "t": 80000, "note": "left",
+      "fix": { "lat": 51.20190, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": null, "reason": "idle", "ops": [ { "op": "left", "placeId": "wells-a" } ] } },
+    { "t": 90000, "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 92000, "skewMs": 82800000, "note": "23 hours later" },
+    { "t": 93000, "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 96000, "skewMs": 3600000, "note": "one more hour: 24 hours after the start of the trace" },
+    { "t": 100000, "note": "wall 10:01:40 the next day: after the tap plus 24 hours (10:01:10), and the person had left",
+      "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
+    { "t": 105000, "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": { "kind": "single", "placeIds": ["wells-a"] }, "reason": null } },
+    { "t": 300000, "note": "Well B: told, then Not now, and the person stays",
+      "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
+    { "t": 305000, "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": { "kind": "single", "placeIds": ["wells-b"] }, "reason": null } },
+    { "t": 310000, "action": { "type": "notNow", "alert": 2 }, "expect": { "ops": [ { "op": "rearm", "placeId": "wells-b" } ] } },
+    { "t": 311000, "skewMs": 90000000, "note": "25 hours later" },
+    { "t": 320000, "note": "the person is still inside and never left: nothing",
+      "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 325000, "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } }
+  ]
+}

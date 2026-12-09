@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "name": "quiet-hours-midnight",
+  "about": "With the zone at one hour east of UTC, quiet hours 22:00 to 07:00 local. A fix due at 21:59 local alerts. A place due at 22:00 local says nothing, is not marked told, and alerts at 07:00 local when the person is still there.",
+  "policyVersion": 1,
+  "startWall": "2026-06-14T10:00:00Z",
+  "utcOffsetMin": 60,
+  "settings": { "units": "mi" },
+  "layers": [
+    { "idx": 0, "key": "wells", "name": "Holy wells", "curated": false }
+  ],
+  "places": [
+    { "n": 1, "id": "wells-a", "name": "Well A", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.20000, "lon": -1.80000 },
+    { "n": 2, "id": "wells-b", "name": "Well B", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.30000, "lon": -1.80000 }
+  ],
+  "marks": { "visited": [], "wanted": [], "hidden": [] },
+  "state": { "fired": [], "alertLog": [] },
+  "steps": [
+    { "t": 0, "note": "20:58:55 UTC is 21:58:55 local",
+      "wall": "2026-06-14T20:58:55Z",
+      "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
+    { "t": 5000, "note": "21:59:00 local: an alert",
+      "wall": "2026-06-14T20:59:00Z",
+      "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": { "kind": "single", "placeIds": ["wells-a"] }, "reason": null } },
+    { "t": 300000, "note": "21:59:50 local",
+      "wall": "2026-06-14T20:59:50Z",
+      "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
+    { "t": 305000, "note": "22:00:00 local: due, but quiet; nothing is marked told",
+      "wall": "2026-06-14T21:00:00Z",
+      "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "quiet", "ops": [] } },
+    { "t": 310000, "wall": "2026-06-14T21:00:05Z",
+      "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "quiet", "ops": [] } },
+    { "t": 320000, "note": "the person is still there at 06:59:50 local the next morning",
+      "wall": "2026-06-15T05:59:50Z",
+      "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "quiet" } },
+    { "t": 325000, "wall": "2026-06-15T05:59:55Z",
+      "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "quiet", "ops": [] } },
+    { "t": 330000, "note": "07:00:00 local: quiet hours are over",
+      "wall": "2026-06-15T06:00:00Z",
+      "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": { "kind": "single", "placeIds": ["wells-b"] }, "reason": null } }
+  ]
+}
