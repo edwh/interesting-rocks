@@ -77,16 +77,25 @@ function setup(over: { saved?: SavedView | null } = {}) {
   const clock = new FakeClock()
   const client = new FakeClient()
   const saved: SavedView[] = []
-  const log: Record<string, unknown[]> = { move: [], select: [], choose: [], empty: [], shown: [], busy: [], follow: [], base: [] }
+  const log = {
+    move: [] as MapMove[],
+    select: [] as number[],
+    choose: [] as number[][],
+    empty: [] as number[],
+    shown: [] as Array<{ items: number; places: number; mode: string; indexed: boolean }>,
+    busy: [] as boolean[],
+    follow: [] as string[],
+    base: [] as unknown[],
+  }
   const events: MapEvents = {
-    move: (v) => log.move?.push(v),
-    select: (r) => log.select?.push(r),
-    choose: (r) => log.choose?.push(r),
-    emptyTap: () => log.empty?.push(1),
-    shown: (s) => log.shown?.push(s),
-    busy: (b) => log.busy?.push(b),
-    follow: (m) => log.follow?.push(m),
-    base: (s) => log.base?.push(s),
+    move: (v) => log.move.push(v),
+    select: (r) => log.select.push(r),
+    choose: (r) => log.choose.push(r),
+    emptyTap: () => log.empty.push(1),
+    shown: (s) => log.shown.push(s),
+    busy: (b) => log.busy.push(b),
+    follow: (m) => log.follow.push(m),
+    base: (s) => log.base.push(s),
   }
   const bases = new BaseLayerManager({ overview: new Stub('overview'), osm: new Stub('osm'), plain: new Stub('plain'), log: () => undefined, onChange: () => undefined })
   const c = new MapController({
@@ -180,7 +189,21 @@ describe('MapController: drawing modes', () => {
     await firstRequest(s)
     s.client.reply([place(1), cluster(7, 40)])
     await flush()
-    expect(s.log.shown[0]).toEqual({ items: 2, places: 41, mode: 'dom' })
+    expect(s.log.shown[0]).toEqual({ items: 2, places: 41, mode: 'dom', indexed: false })
+  })
+
+  it('CT-MAP-06b says an answer is from an index only after a filter has been built [REQ-04]', async () => {
+    const s = setup()
+    s.c.setFilter(openFilter())
+    s.clock.advance(DELAYS.mapFilterDebounceMs)
+    await flush() // the filter is done, the view is asked for again
+    s.clock.advance(DELAYS.mapMoveDebounceMs)
+    await flush()
+    s.client.reply([])
+    await flush()
+    s.client.reply([])
+    await flush()
+    expect(s.log.shown.at(-1)).toMatchObject({ items: 0, indexed: true })
   })
 
   it('CT-MAP-07 draws the selected place even when the reply does not hold it, and stops when it is deselected [REQ-03]', async () => {

@@ -48,7 +48,7 @@ export interface MapEvents {
   /** A tap on empty map. */
   emptyTap(): void
   /** What is drawn after each answer: items, places they stand for, and the mode. */
-  shown(s: { items: number; places: number; mode: DrawMode }): void
+  shown(s: { items: number; places: number; mode: DrawMode; indexed: boolean }): void
   /** True when an answer is taking longer than `mapBusyAfterMs`. */
   busy(on: boolean): void
   /** Follow mode changed by the person (a drag or a zoom by hand). */
@@ -81,6 +81,8 @@ export class MapController {
   private root: HTMLElement | null = null
 
   private mode: DrawMode | null = null
+  /** True once the engine has built an index for a filter, so an empty answer means nothing is there. */
+  private indexed = false
   private raw: MapItem[] = []
   private looks: ReadonlyMap<number, LayerLook> = new Map()
   private layerNames: ReadonlyMap<number, string> = new Map()
@@ -182,7 +184,10 @@ export class MapController {
       this.pendingFilter = null
       if (s === null) return this.end()
       void this.d.client.filter(s).then((r) => {
-        if (r !== null) this.requestNow()
+        if (r !== null) {
+          this.indexed = true
+          this.requestNow()
+        }
         this.end()
       })
     })
@@ -402,7 +407,7 @@ export class MapController {
       }
     }
     this.render()
-    this.d.events.shown({ items: n, places, mode: this.mode })
+    this.d.events.shown({ items: n, places, mode: this.mode, indexed: this.indexed })
   }
 
   /** Items as drawn: the reply plus the selected place when the reply does not hold it. */

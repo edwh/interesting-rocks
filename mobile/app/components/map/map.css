@@ -1,0 +1,107 @@
+/* The map's own rules: Leaflet's container, the pins and clusters of the DOM markers, my position and the start point.
+   Not scoped, because Leaflet makes these elements from markup strings. Every colour is a design token (ux.md A).
+   The canvas drawings in lib/map/pinSprites.ts read the same tokens, so DOM pins and canvas pins look alike. */
+
+.leaflet-container {
+  background: var(--map-bg);
+  font: inherit;
+  /* A tap on the map is a tap, not a text selection or a double-tap zoom of the page. */
+  -webkit-tap-highlight-color: transparent;
+}
+
+.leaflet-pane.ir-pane-canvas { pointer-events: none; }
+.ir-pin-canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
+
+/* A marker: a 48 px target (REQ-03) centred on the drawing. */
+.ir-marker {
+  display: grid;
+  place-items: center;
+  background: none;
+  border: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ir-marker:focus-visible { outline: 3px solid var(--sand); outline-offset: -6px; border-radius: var(--r-pill); }
+
+/* The pin, as on the website (ux.md S-03): 20 px, a rim, the layer colour, its glyph, badges and rings. */
+.ir-marker .pin {
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--c);
+  color: var(--k);
+  border: 2px solid var(--pin-rim);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.ir-marker .pin svg { display: block; }
+.ir-marker .pin.multi { width: 24px; height: 24px; }
+.ir-marker .pin.limited { box-shadow: 0 0 0 2px var(--pin-rim), 0 0 0 4px var(--c), 0 1px 5px rgba(0, 0, 0, 0.4); }
+.ir-marker .pin.gone { background: var(--pin-rim); color: var(--c); border: 2px dashed var(--c); }
+.ir-marker .pin.selected { transform: scale(1.3); box-shadow: 0 0 0 3px var(--sand), 0 1px 3px rgba(0, 0, 0, 0.45); z-index: 1; }
+.ir-marker .pin.selected.limited { box-shadow: 0 0 0 2px var(--pin-rim), 0 0 0 4px var(--c), 0 0 0 7px var(--sand); }
+
+.ir-marker .pin.visited::after {
+  content: "\2713";
+  position: absolute;
+  top: -6px;
+  right: -7px;
+  width: 13px;
+  height: 13px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--visited-badge);
+  color: var(--on-visited-badge);
+  font: 700 9px/10px var(--sans);
+  text-align: center;
+  border: 1.5px solid var(--pin-rim);
+}
+.ir-marker .pin.wanted::before {
+  content: "\2605";
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  width: 13px;
+  height: 13px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--wanted);
+  color: var(--on-wanted);
+  font: 700 9px/10px var(--sans);
+  text-align: center;
+  border: 1.5px solid var(--pin-rim);
+}
+
+/* A cluster: a round disc on the panel colour, a sand border, the count in bold (WEB-063). */
+.ir-marker .cluster {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--ink);
+  font: 700 13px var(--sans);
+  border: 3px solid var(--sand);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+
+/* My position: a 16 px sand disc with a 3 px white rim; the accuracy circle; the heading cone (ux.md S-03). */
+.ir-me-wrap, .ir-cone-wrap { background: none; border: 0; display: grid; place-items: center; }
+.ir-me {
+  display: block;
+  width: 16px;
+  height: 16px;
+  box-sizing: content-box;
+  border-radius: 50%;
+  background: var(--sand);
+  border: 3px solid var(--pin-rim);
+  box-shadow: var(--shadow-float);
+}
+.ir-cone { display: block; overflow: visible; transform-origin: 50% 50%; }
+.ir-accuracy { fill: var(--sand); fill-opacity: 0.12; stroke: var(--sand); stroke-opacity: 0.5; stroke-width: 1.5px; }
+
+/* The start point of Places near: a circle of the chosen distance (WEB-044). */
+.ir-near { fill: var(--sand); fill-opacity: 0.06; stroke: var(--sand); stroke-width: 2px; }
