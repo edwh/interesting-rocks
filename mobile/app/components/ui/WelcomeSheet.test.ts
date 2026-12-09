@@ -68,6 +68,15 @@ describe('WelcomeSheet', () => {
     expect(w.emitted('close')).toHaveLength(1)
   })
 
+  it('CT-WELCOME-06 Back, which takes the sheet off the layer stack without its own close, counts as seeing it too, so the offer of alerts can follow and the sheet does not come back [REQ-03][REQ-12]', async () => {
+    const { w } = await show()
+    w.unmount()
+    wrappers = wrappers.filter((x) => x !== w)
+    expect(useSettingsStore().welcomeSeen).toBe(true)
+    await useSettingsStore().settled()
+    expect(await app.services.prefs.get(SETTINGS_KEY, null)).toMatchObject({ welcomeSeen: true })
+  })
+
   it('CT-WELCOME-04 the privacy link closes it and opens the privacy notice [REQ-14]', async () => {
     const { w, router } = await show()
     await w.get('[data-testid=welcome-privacy]').trigger('click')
