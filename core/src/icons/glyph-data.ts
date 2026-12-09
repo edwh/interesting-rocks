@@ -1,0 +1,116 @@
+// The glyphs drawn inside map pins, layer rows and chips, on a 12 by 12 grid. Ported from the website's js/icons.js
+// (WEB-062); this file is the source of the artwork now and the website's copy is not read. Colours are roles:
+// 'ink' is the glyph colour (currentColor on the web), 'cut' is the layer colour showing through as a cut-out
+// (var(--c) on the web). A shape with no fill or stroke says nothing, as the original markup did.
+
+export type GlyphRole = 'ink' | 'cut' | 'none'
+
+export interface GlyphShape {
+  tag: 'path' | 'circle' | 'rect'
+  d?: string
+  cx?: number
+  cy?: number
+  r?: number
+  x?: number
+  y?: number
+  width?: number
+  height?: number
+  rx?: number
+  fill?: GlyphRole
+  stroke?: GlyphRole
+  strokeWidth?: number
+  linecap?: 'round' | 'butt' | 'square'
+  linejoin?: 'round' | 'miter' | 'bevel'
+  fillRule?: 'evenodd' | 'nonzero'
+}
+
+/** Every glyph, by name. */
+export const GLYPHS: Readonly<Record<string, readonly GlyphShape[]>> = {
+  fold: [
+    { tag: 'path', d: 'M2 11V6.5a4 4 0 0 1 8 0V11', fill: 'none', stroke: 'ink', strokeWidth: 1.8 },
+    { tag: 'path', d: 'M1 11h10', stroke: 'ink', strokeWidth: 1.6 },
+  ],
+  figure: [
+    { tag: 'circle', cx: 6, cy: 2.4, r: 1.6, fill: 'ink' },
+    { tag: 'path', d: 'M6 4.6v4M3 6h6M6 8.6l-2 2.8M6 8.6l2 2.8', fill: 'none', stroke: 'ink', strokeWidth: 1.5, linecap: 'round' },
+  ],
+  spiral: [
+    { tag: 'path', d: 'M6 6.2a.9.9 0 1 1 .9-.9 2 2 0 0 1-2 2 2.9 2.9 0 0 1-2.9-2.9A3.9 3.9 0 0 1 6 1.5a4.6 4.6 0 0 1 4.6 4.6', fill: 'none', stroke: 'ink', strokeWidth: 1.4, linecap: 'round' },
+  ],
+  book: [
+    { tag: 'path', d: 'M6 3.2C4.8 2.3 3 2 1.2 2.2v7.4C3 9.4 4.8 9.7 6 10.6c1.2-.9 3-1.2 4.8-1V2.2C9 2 7.2 2.3 6 3.2zM6 3.2v7.4', fill: 'none', stroke: 'ink', strokeWidth: 1.3, linejoin: 'round' },
+  ],
+  tree: [
+    { tag: 'path', d: 'M6 1.2 2.4 6.4h2.1L2.6 9h6.8L7.5 6.4h2.1z', fill: 'ink' },
+    { tag: 'path', d: 'M6 9v2.4', stroke: 'ink', strokeWidth: 1.5 },
+  ],
+  well: [
+    { tag: 'path', d: 'M6 1.4C4.4 4 3 5.6 3 7.4a3 3 0 0 0 6 0C9 5.6 7.6 4 6 1.4z', fill: 'ink' },
+  ],
+  stones: [
+    { tag: 'path', d: 'M2.4 11V4.5M6 11V2.2M9.6 11V5.4', stroke: 'ink', strokeWidth: 2, linecap: 'round' },
+  ],
+  cave: [
+    { tag: 'path', d: 'M1 11c0-5 2.2-8.5 5-8.5S11 6 11 11zM4.3 11c0-2.4.8-4 1.7-4s1.7 1.6 1.7 4', fill: 'ink', fillRule: 'evenodd' },
+  ],
+  tower: [
+    { tag: 'path', d: 'M3.5 11V4.2h5V11M3 4.2V2h1.4v1h1.1V2h1.1v1h1.1V2H9v2.2', fill: 'none', stroke: 'ink', strokeWidth: 1.3, linejoin: 'round' },
+    { tag: 'path', d: 'M5.2 11V8.4h1.6V11', fill: 'ink' },
+  ],
+  horse: [
+    { tag: 'path', d: 'M1.5 9.5c1.5-3 3.5-4.2 6-4.2l1.8-2.5.8 1.6-1 1.2c.6.9.6 2 .2 3M3 9.4v2M8.6 8.6v2.6', fill: 'none', stroke: 'ink', strokeWidth: 1.4, linecap: 'round', linejoin: 'round' },
+  ],
+  star: [
+    { tag: 'path', d: 'M6 1.3l1.4 3 3.3.4-2.4 2.3.6 3.3L6 8.7 3.1 10.3l.6-3.3L1.3 4.7l3.3-.4z', fill: 'ink' },
+  ],
+  cross: [
+    { tag: 'path', d: 'M6 1.5v9M3.2 4.3h5.6', stroke: 'ink', strokeWidth: 1.8, linecap: 'round' },
+  ],
+  leaf: [
+    { tag: 'path', d: 'M2 10.5C2 5 5.5 1.5 10.5 1.5 10.5 6.5 7 10 2 10.5z', fill: 'ink' },
+    { tag: 'path', d: 'M2 10.5 7.5 5', fill: 'none', stroke: 'cut', strokeWidth: 1 },
+  ],
+  columns: [
+    { tag: 'path', d: 'M1.2 4.2 6 1.4l4.8 2.8zM1.5 10.6h9M2.6 5.2v4.6M5 5.2v4.6M7 5.2v4.6M9.4 5.2v4.6', fill: 'ink', stroke: 'ink', strokeWidth: 1.2 },
+  ],
+  plaque: [
+    { tag: 'circle', cx: 6, cy: 6, r: 5, fill: 'ink' },
+    { tag: 'circle', cx: 6, cy: 6, r: 3.5, fill: 'none', stroke: 'cut', strokeWidth: 0.9 },
+  ],
+  sign: [
+    { tag: 'rect', x: 1.2, y: 2.4, width: 9.6, height: 7.2, rx: 0.6, fill: 'none', stroke: 'ink', strokeWidth: 1.3 },
+    { tag: 'path', d: 'M3 4.8h6M3 7.2h4', stroke: 'ink', strokeWidth: 1.2 },
+  ],
+  milestone: [
+    { tag: 'path', d: 'M3 11V4.5a3 3 0 0 1 6 0V11z', fill: 'ink' },
+    { tag: 'path', d: 'M4.6 6.2h2.8M4.6 8h2.8', stroke: 'cut', strokeWidth: 1 },
+  ],
+  rock: [
+    { tag: 'path', d: 'M1.5 10.5 3.6 5l2.2 1.8L8 3l2.5 7.5z', fill: 'ink' },
+  ],
+  frame: [
+    { tag: 'rect', x: 1.4, y: 1.8, width: 9.2, height: 8.4, rx: 0.5, fill: 'none', stroke: 'ink', strokeWidth: 1.4 },
+    { tag: 'path', d: 'M3 8.6l2.2-2.8 1.6 1.7 1.2-1.1L9 8.6z', fill: 'ink' },
+    { tag: 'circle', cx: 8, cy: 4.4, r: 0.9, fill: 'ink' },
+  ],
+  poppy: [
+    { tag: 'circle', cx: 6, cy: 3.5, r: 2.3, fill: 'ink' },
+    { tag: 'circle', cx: 3.4, cy: 6.3, r: 2.3, fill: 'ink' },
+    { tag: 'circle', cx: 8.6, cy: 6.3, r: 2.3, fill: 'ink' },
+    { tag: 'circle', cx: 6, cy: 8.7, r: 2.1, fill: 'ink' },
+    { tag: 'circle', cx: 6, cy: 6.1, r: 1.2, fill: 'cut' },
+  ],
+  ghost: [
+    { tag: 'path', d: 'M2.4 11.2V5.6a3.6 3.6 0 0 1 7.2 0v5.6l-1.2-1-1.2 1-1.2-1-1.2 1-1.2-1z', fill: 'ink' },
+    { tag: 'circle', cx: 4.7, cy: 5.4, r: 0.95, fill: 'cut' },
+    { tag: 'circle', cx: 7.3, cy: 5.4, r: 0.95, fill: 'cut' },
+  ],
+  cairn: [
+    { tag: 'path', d: 'M6 1c2.5 0 4 3.1 4 5.8C10 9.4 8.3 11 6 11S2 9.4 2 6.8C2 4.1 3.5 1 6 1z', fill: 'ink' },
+    { tag: 'path', d: 'M2.6 5.2h6.8M2.3 7.9h7.4M5 2.6l1 2.6M7 5.2l-.8 2.7M5.2 7.9l.6 3', fill: 'none', stroke: 'cut', strokeWidth: 0.8 },
+  ],
+  fingerpost: [
+    { tag: 'path', d: 'M6 11.2V1.2', stroke: 'ink', strokeWidth: 1.5, linecap: 'round' },
+    { tag: 'path', d: 'M6.4 2.2h3.4l1.4 1.4-1.4 1.4H6.4zM5.6 5.8H2.2L.8 7.2l1.4 1.4h3.4z', fill: 'ink' },
+  ],
+}
