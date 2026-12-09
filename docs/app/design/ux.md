@@ -1906,7 +1906,8 @@ Rules: it slides in under the top bar, a polite live region, and replaces any ea
 One place shows its title, text and, online, its first photo with the credit line of the place card (never without
 it); several places show the title `notify.many.title` and up to five lines. Tapping the card opens the place (one)
 or the alert-places list (several, S-07). Mark visited writes the visit through the app's own path, shows
-`nearby.visited_done` and closes the card; Directions opens the Which way? layer for that place (the app's
+`nearby.visited_done` and closes the card; it is shown only while the person is signed in (decision I-25), and
+signed out the card has Directions, Not now and the close button only; Directions opens the Which way? layer for that place (the app's
 equivalent of the notification's maps link); Not now applies the snooze (alerts.md D-ALERT-08). It buzzes once with the same pattern as the
 notification when the style is Buzz or Buzz and sound, and not at all for Quiet; inside quiet hours there is no
 card (the engine returns no alert). It stays until acted on or swiped away; it never covers the bottom controls.
@@ -1998,7 +1999,11 @@ from alerts.md 6.3.
 Rules (all from alerts.md 6.3 to 6.6, repeated only so the words can be checked): the title of a single place is
 its name cut at 60 characters with an ellipsis; the compass word is one of the eight words of D-UX-06 and is
 left out with "right here"; the credit line is always shown with a picture and is also drawn on the picture; a
-cluster has one action, Not now; "Mark visited" needs the phone unlocked; the confirmation uses `visited_done.title`
+cluster has one action, Not now; "Mark visited" needs the phone unlocked, and is there only while the person is
+signed in in the app (decision I-25: the app tells the plugin `canMarkVisited` with its settings at every
+`configure` and whenever the person signs in or out; the plugin reads a missing value as not allowed, leaves the
+action out, and an action that still arrives from an older notification writes nothing and leaves that
+notification as it is); the confirmation uses `visited_done.title`
 with the place name as its text and goes after 5 seconds. Tapping the resume prompt starts exploring again. The
 words use the Units setting through `fmtAbout`.
 

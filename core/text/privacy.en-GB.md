@@ -16,8 +16,10 @@ say where you are. The only position that is sent is a new position for a place,
 
 - When you search for a town or postcode and ask it to look it up, the text you typed goes to postcodes.io.
 - When online map detail is on, your phone asks OpenStreetMap for the map pictures of the area you are looking
-  at. If you have the map following you, that area is where you are: the pictures asked for then are no finer
-  than squares about 2.5 kilometres across (about 1.5 kilometres in the north of Britain). If you move the map
+  at. If you have the map following you, or the app has just brought the map to you (after you tap the locate
+  button, or when the app opens with location allowed), that area is where you are: the pictures asked for then are
+  no finer than squares about 2.5 kilometres across (about 1.5 kilometres in the north of Britain), until you move
+  the map yourself. If you move the map
   by hand to where you are and zoom in, the pictures are as fine as the street, and the address of each one says
   roughly where you are. OpenStreetMap's servers can see your phone's internet address and those addresses.
   Online map detail is on until you switch it off in Settings; with it off, no position or map area is sent.
@@ -27,7 +29,9 @@ say where you are. The only position that is sent is a new position for a place,
 - The app asks our server, or the data host we use, whether there are newer places, and for what other people have
   said about the places on a card. It does this without you signing in, and it says which places, never where you
   are. They see your internet address for that moment and do not keep it beyond the short-lived logs below.
-- If you sign in: your email address, and the reports, visited places and list you send, go to our server.
+- If you sign in: your email address, and the reports, visited places and list you send, go to our server. You
+  need a free account to mark places as visited, keep a list of places to visit or log a visit; without one the
+  app is for looking around, and nothing of yours is written or sent.
   A report says which day you were there and when the app made it, and our server notes when it arrives.
 - When you suggest a data source, what you write goes to our server.
 

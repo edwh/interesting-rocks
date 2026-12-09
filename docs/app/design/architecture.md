@@ -469,9 +469,10 @@ takes its manifest `defaultOn`, because only changes are stored. A saved "place"
 label; the position is looked up each time (a moved pin updates the distance, fixing BUG-004). Tests
 `CU-FILTER-*` (core, rules) and `AU-FILTERS-01..05` (persistence, clamping, migration).
 
-D-ARCH-17 (REQ-09). Marks are optimistic: the store changes first, then `userDb` commits in a transaction, and
-on a commit error the store reverts and a toast says so. A mark made offline or signed out is complete in
-itself (REQ-09); signed in, it also enters the sync outbox (section 8). Dates are local calendar dates made
+D-ARCH-17 (REQ-09; the "signed out" part superseded by decision I-25, see section 19). Marks are optimistic: the
+store changes first, then `userDb` commits in a transaction, and on a commit error the store reverts and a toast
+says so. A mark made offline or signed out is complete in itself (REQ-09); signed in, it also enters the sync
+outbox (section 8). Dates are local calendar dates made
 by `core` from `clock.now()` and `clock.offsetMinutes()` (fixes BUG-009), stored as `YYYY-MM-DD`. Test
 `AU-MARKS-01..04`.
 
@@ -1364,3 +1365,24 @@ the code does; the sections above are kept as designed.
 inside it, written by the Nuxt module `mobile/modules/licences` into each build at `_nuxt/licences.json`
 and committed at `mobile/app/assets/licences.json`. There is no `app-assets.json`: fonts are listed from
 `mobile/app/assets/fonts`, and the overview map's ODbL is a data credit on the Credits page.
+
+**Read only unless signed in (9 December 2026, decision I-25).** D-ARCH-17 is superseded by I-25: a mark is no
+longer made signed out. One rule, `canWriteOwn` in `lib/account/access.ts` (signed in and a server address set),
+is read as `canWrite` on the account store and on `AccountAccess`. The marks store refuses every write when it is
+false (answers false, writes nothing, no toast); the reports service keeps no draft and answers `needs_signin` to
+Send; `openLogVisit` asks for sign-in before the layer opens; the place card's actions ask through
+`requireSignIn('marks')` and mark once the person is back signed in. The alerts store tells the plugin
+`canMarkVisited` with every `configure` and again when `canWrite` changes (the account step of stage B runs after
+the alerts step, so a signed-in person is first told "not allowed" for a moment, then "allowed"); the plugin leaves
+the action out and refuses a late one, and the page's outbox applier leaves rows waiting while `canWrite` is false
+and applies them when it turns true. Marks already in the user database are read and shown as before and join the
+account at the first sign-in through the existing marks sync job (`AU-ACCOUNT-22b`).
+
+**Zoom to me (9 December 2026, decision I-26).** Stage B's position step starts the watch when the permission is
+already given (`startIfAllowed`, still never prompting). `LocateFlow` holds what the next fix does: after a tap that
+had to wait it centres at zoom 15 and follows; after a start with the watch running it centres once without
+following unless the map store says a link or notification opened a place (`placeOpened`), the person moved the map
+(`movedByHand`, from `MapController`'s new `handMove` event) or a layer is open. The move goes through
+`MapController.flyTo`, which holds the tiles to the coarse zoom (I-18). The browser position adapter shares one
+`watchPosition` among watchers and gives a new watcher the latest fix, because a browser gives a second watch
+nothing until the position changes.
