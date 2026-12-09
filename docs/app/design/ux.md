@@ -2852,6 +2852,10 @@ server.md's.
 | `page.review.next` | Next page |
 | `page.review.signout` | Sign out |
 | `page.export.restricted_note` | No public access when reported. |
+| `page.export.notes` | Everything the Interesting Rocks server keeps about your account: your address, your devices, the places you marked, and the reports and suggestions you sent. Your position is not here, because the server never has it. |
+| `page.home.title` | Interesting Rocks |
+| `list.partial` | Showing the {n} nearest the middle of the map. |
+| `card.seen.osm_link` | see the map entry |
 
 Tests:
 - [server] approve, delete and privacy pages and both mails use exactly these words (read from the shared file)
