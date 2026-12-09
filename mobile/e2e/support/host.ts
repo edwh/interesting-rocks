@@ -51,7 +51,7 @@ const TYPES: Record<string, string> = {
 }
 
 /** The paths that belong to the real server (testing.md 4.3). */
-const PROXIED = [/^\/v1\//, /^\/signin/, /^\/privacy(\/|$)/, /^\/delete-account/, /^\/review/, /^\/p\//, /^\/\.well-known\//]
+const PROXIED = [/^\/v1\//, /^\/signin/, /^\/privacy(\/|$)/, /^\/account\/delete(\/|$)/, /^\/review/, /^\/p\//, /^\/\.well-known\//]
 
 function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve) => {
@@ -65,6 +65,8 @@ export function startHost(o: HostOptions): Promise<RunningHost> {
   const requests: RequestRecord[] = []
   let scenario: Scenario = 'v1'
   let proxyMode: ProxyMode = 'pass'
+  // With drop-once, only a request to this path is dropped (the others pass); empty means the next one of any path.
+  let dropPath = ''
   const slowRate = o.slowRate ?? 20 * 1024
 
   function record(req: IncomingMessage, res: ServerResponse, path: string): void {
@@ -126,6 +128,7 @@ export function startHost(o: HostOptions): Promise<RunningHost> {
     if (path === '/__control__/proxy') {
       if (body.mode !== 'pass' && body.mode !== 'drop-once' && body.mode !== 'refuse') return json(res, 400, { error: 'unknown mode' })
       proxyMode = body.mode
+      dropPath = typeof body.path === 'string' ? body.path : ''
       return json(res, 200, { mode: proxyMode })
     }
     return json(res, 404, { error: 'no such control' })
@@ -169,7 +172,7 @@ export function startHost(o: HostOptions): Promise<RunningHost> {
       req.socket.destroy()
       return
     }
-    const dropThis = proxyMode === 'drop-once'
+    const dropThis = proxyMode === 'drop-once' && (dropPath === '' || (req.url ?? '').split('?')[0] === dropPath)
     if (dropThis) proxyMode = 'pass'
     const up = httpRequest({ host: '127.0.0.1', port: o.serverPort, path: req.url, method: req.method, headers: req.headers }, (answer) => {
       if (dropThis) {

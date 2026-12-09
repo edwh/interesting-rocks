@@ -194,6 +194,21 @@ describe('proxy to the real server', () => {
     expect((await fetch(url('/v1/health'))).status).toBe(200)
   })
 
+  it('ST-HOST-18 the server\'s own pages for deleting an account go to the server too, and the app\'s hash routes never do [REQ-14]', async () => {
+    await fetch(url('/account/delete'))
+    await fetch(url('/account/delete/confirm?t=x'))
+    await fetch(url('/review/signin'))
+    expect(upstreamCalls).toEqual(['GET /account/delete', 'GET /account/delete/confirm?t=x', 'GET /review/signin'])
+  })
+
+  it('ST-HOST-19 drop-once with a path waits for a request to that path and lets the others through [REQ-08]', async () => {
+    await control('proxy', { mode: 'drop-once', path: '/v1/reports' })
+    expect((await fetch(url('/v1/me'))).status).toBe(200)
+    await expect(fetch(url('/v1/reports'), { method: 'POST', body: '{}' })).rejects.toThrow()
+    expect((await fetch(url('/v1/reports'), { method: 'POST', body: '{}' })).status).toBe(200)
+    expect(upstreamCalls).toEqual(['GET /v1/me', 'POST /v1/reports', 'POST /v1/reports'])
+  })
+
   it('ST-HOST-16 refuse closes every server request without reaching the server until set back to pass [REQ-05]', async () => {
     await control('proxy', { mode: 'refuse' })
     await expect(fetch(url('/v1/health'))).rejects.toThrow()
