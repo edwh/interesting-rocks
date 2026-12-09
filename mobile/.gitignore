@@ -32,3 +32,6 @@ public/data/snapshot/
 public/basemap/overview.pmtiles
 .output-e2e/
 .output-perf/
+# the iPhone's two web builds (CircleCI ios-web, docs/app/ios-release.md)
+.output-ios/
+.output-ios-sim/

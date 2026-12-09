@@ -13,7 +13,40 @@
 # "SKIPPED (not a pass)" fails the job instead. The emulator part is not run in CI (architecture.md 11.6).
 # Not here yet, because their make targets do not exist: check-versions, check-stack, check-imports,
 # check-sources, check-apk and the release workflow (make bundle, check-bundle, the signing context).
+#
+# The iPhone build (decision I-22, docs/app/ios-release.md), added 9 December 2026 and NEVER RUN: a Mac costs 200
+# credits a minute, so it runs only when asked, never on a push: a pipeline started with ios_testflight=true (the web
+# page's "Trigger pipeline" or the API), or a tag ios-v<VERSION> (ios-v0.2.1, or ios-v0.2.1-2 for a second build of one
+# version). Either runs the Linux jobs that prove the commit (core, data, server, mobile), the two web builds for the
+# iPhone on Linux (ios-web), then the Mac job: the simulator build, launched, with the place data checked as installed
+# through the SQLite plugin, then the release archive signed by hand and uploaded to TestFlight. Every secret comes from
+# the context interesting-rocks-ios. ios_upload=false stops before signing (a trial that needs no Apple set-up).
 version: 2.1
+
+parameters:
+  ios_testflight:
+    type: boolean
+    default: false
+  ios_upload:
+    type: boolean
+    default: true
+
+# The iPhone release talks to the live server and takes new place data from it, with the owner's values in the privacy
+# notice: the same values as scripts/app/release-aab.sh (none of them is a secret).
+ios-release-env: &ios-release-env
+  IR_BUILD: release
+  IR_SERVER_URL: https://interesting-rocks.org
+  IR_DATA_URL: https://interesting-rocks.org/data/
+  OWNER_NAME: Hibbert IT Services
+  OWNER_CONTACT_EMAIL: hello@interesting-rocks.org
+  OWNER_MAILER_NAME: our own mail server
+  OWNER_DELETE_URL: https://interesting-rocks.org/account/delete
+  OWNER_LOG_DAYS: '14'
+
+ios-tag-only: &ios-tag-only
+  filters:
+    tags: { only: '/^ios-v.*/' }
+    branches: { ignore: '/.*/' }
 
 commands:
   npm-install:
@@ -127,8 +160,214 @@ jobs:
       - store_test_results: { path: test-results }
       - store_artifacts: { path: mobile/android/app/build/outputs/apk/debug/app-debug.apk, destination: interesting-rocks-debug.apk }
 
+  # The two web builds the iPhone app carries, made on Linux so the Mac's minutes go to Xcode only: the release build
+  # (the live server and data address, the owner's values) and the simulator's (the same, without a server address, so
+  # a run in CI never registers a device on the live server; a build with no server address is read-only, I-25).
+  ios-web:
+    docker: [{ image: 'cimg/node:22.21' }]
+    resource_class: large
+    steps:
+      - checkout
+      - attach_workspace: { at: . }
+      - need-node-22
+      - npm-install: { dir: core }
+      - npm-install: { dir: mobile }
+      - run:
+          name: The release web build (.output-ios)
+          environment: *ios-release-env
+          command: |
+            cd mobile && IR_OUT=.output-ios npx nuxt generate
+            # it holds the server's address and no placeholder of the privacy notice (as release-aab.sh checks the APK)
+            # grep -c reads to the end, so cat is never cut off (a grep -q in a pipe fails it under pipefail)
+            cat .output-ios/public/_nuxt/*.js | grep -c -F "$IR_SERVER_URL" > /dev/null || { echo "the release build lacks $IR_SERVER_URL"; exit 1; }
+            ! grep -q -E 'run by \{owner\}|\{(mailer|delete_url|log_days)\}' .output-ios/public/_nuxt/*.js || { echo "a privacy notice placeholder is left"; exit 1; }
+            test -f .output-ios/public/data/snapshot/manifest.json && test -f .output-ios/public/basemap/overview.pmtiles
+      - run:
+          name: The simulator's web build (.output-ios-sim, no server address)
+          environment: *ios-release-env
+          command: cd mobile && IR_SERVER_URL= IR_OUT=.output-ios-sim npx nuxt generate
+      - persist_to_workspace:
+          root: .
+          paths: [mobile/.output-ios/public, mobile/.output-ios-sim/public]
+
+  # The iPhone app on a Mac, in the manner of the owner's other app: Xcode 26.6.0 on m4pro.medium, Swift packages cached,
+  # the simulator build launched and looked at, then a manual-signing archive (an Apple Distribution certificate and an
+  # App Store profile from the context, in a keychain of the job's own) uploaded by xcodebuild -exportArchive with an
+  # App Store Connect API key. Apple requires the iOS 27 SDK (Xcode 27) for uploads from April 2027: move then.
+  ios-build:
+    macos: { xcode: 26.6.0 }
+    resource_class: m4pro.medium
+    parameters:
+      upload: { type: boolean, default: true }
+    environment:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      APP_ID: io.github.edwh.interestingrocks
+    steps:
+      - checkout
+      - attach_workspace: { at: . }
+      - run:
+          name: Node 22 or newer
+          command: |
+            major=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)
+            if [ "$major" -lt 22 ]; then brew install node@22 && brew link --overwrite --force node@22; fi
+            node -v
+      - restore_cache: { keys: ['mobile-npm-mac-v1-{{ checksum "mobile/package-lock.json" }}'] }
+      # the Swift packages of the plugins are read from mobile/node_modules (CapApp-SPM/Package.swift)
+      - run: cd mobile && npm ci --no-audit --no-fund
+      - save_cache: { key: 'mobile-npm-mac-v1-{{ checksum "mobile/package-lock.json" }}', paths: [~/.npm] }
+      - run:
+          name: Version and build number from VERSION; a tag must name that version
+          command: |
+            node scripts/app/ios-version.mjs --check
+            eval "$(node scripts/app/ios-version.mjs --env)"
+            if [ -n "${CIRCLE_TAG:-}" ]; then
+              case "$CIRCLE_TAG" in "ios-v$IR_VERSION"|"ios-v$IR_VERSION-"*) ;; *) echo "tag $CIRCLE_TAG does not name VERSION $IR_VERSION"; exit 1 ;; esac
+            fi
+            # the build number: the version code of VERSION (as Android's), then this job's number, so no upload repeats one
+            echo "export IR_VERSION=$IR_VERSION IR_BUILD_NUMBER=$IR_VERSION_CODE.$CIRCLE_BUILD_NUM" >> "$BASH_ENV"
+            echo "version $IR_VERSION, build $IR_VERSION_CODE.$CIRCLE_BUILD_NUM"
+      - run:
+          name: The simulator's web build into the iPhone project (debugging on in the shell's own settings)
+          command: |
+            test -f mobile/.output-ios-sim/public/index.html || { echo "no simulator web build from ios-web"; exit 1; }
+            cd mobile && IR_BUILD=debug IR_OUT=.output-ios-sim npx cap sync ios
+            git diff --exit-code -- ios/App/CapApp-SPM/Package.swift || { echo "cap sync changed the committed Package.swift: sync and commit it"; exit 1; }
+      - restore_cache: { keys: ['ios-spm-v1-{{ checksum "mobile/ios/App/CapApp-SPM/Package.swift" }}'] }
+      - run:
+          name: Build for the simulator
+          command: |
+            set -o pipefail
+            # signed to run locally (no team needed): an unsigned app gets no keychain, and the secure storage plugin needs one
+            xcodebuild -project mobile/ios/App/App.xcodeproj -scheme App -configuration Debug \
+              -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+              -derivedDataPath build-sim -clonedSourcePackagesDirPath spm \
+              CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= build 2>&1 \
+              | tee xcodebuild-sim.log | grep -E "error:|\*\* BUILD" || true
+            grep -q "\*\* BUILD SUCCEEDED \*\*" xcodebuild-sim.log
+      - save_cache: { key: 'ios-spm-v1-{{ checksum "mobile/ios/App/CapApp-SPM/Package.swift" }}', paths: [spm] }
+      - run:
+          name: Start an iPhone simulator
+          command: |
+            UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for r in sorted(d, reverse=True) if "iOS" in r for x in d[r] if x["name"].startswith("iPhone")))')
+            echo "$UDID" > ~/udid
+            xcrun simctl list devices | grep "$UDID"
+            xcrun simctl boot "$UDID"
+            xcrun simctl bootstatus "$UDID" -b
+      - run:
+          name: Launch it; still running after 20 s; the place data installed through the SQLite plugin (I-22)
+          command: |
+            UDID=$(cat ~/udid)
+            mkdir -p shots
+            xcrun simctl install "$UDID" build-sim/Build/Products/Debug-iphonesimulator/App.app
+            PID=$(xcrun simctl launch "$UDID" "$APP_ID" | awk '{print $NF}')
+            echo "launched, pid $PID"
+            sleep 20
+            xcrun simctl io "$UDID" screenshot shots/launch.png
+            ps -p "$PID" > /dev/null || { echo "the app is no longer running"; exit 1; }
+            DATA=$(xcrun simctl get_app_container "$UDID" "$APP_ID" data)
+            DIR="$DATA/Library/CapacitorDatabase"
+            for i in $(seq 1 60); do
+              [ -f "$DIR/ir-data/active.json" ] && break
+              sleep 2
+            done
+            ls -la "$DIR" "$DIR/ir-data" "$DIR/ir-data/points" || true
+            test -f "$DIR/ir-data/active.json" || { echo "no active.json: the data was not installed"; exit 1; }
+            cat "$DIR/ir-data/active.json"; echo
+            DB=$(ls "$DIR"/places_*SQLite.db | head -n 1)
+            WANT=$(node -p "require('./mobile/public/data/snapshot/manifest.json').counts.places")
+            GOT=$(sqlite3 -readonly "$DB" 'SELECT COUNT(*) FROM places')
+            echo "places in $DB: $GOT (the manifest says $WANT)"
+            [ "$GOT" = "$WANT" ] || exit 1
+            sleep 10
+            xcrun simctl io "$UDID" screenshot shots/after-install.png
+      - run:
+          name: The app's own log lines (web view console and native), when that step failed
+          when: on_fail
+          command: xcrun simctl spawn "$(cat ~/udid)" log show --last 10m --style compact --predicate 'process == "App"' > shots/app-log.txt 2>&1 || true
+      - store_artifacts: { path: shots }
+      - run:
+          name: The release web build into the iPhone project
+          environment: { IR_BUILD: release }
+          command: |
+            test -f mobile/.output-ios/public/index.html || { echo "no release web build from ios-web"; exit 1; }
+            cd mobile && IR_OUT=.output-ios npx cap sync ios
+            node -e "const c = require('./ios/App/App/capacitor.config.json'); if (c.ios.webContentsDebuggingEnabled !== false || c.ios.loggingBehavior !== 'none') { console.error('the release shell allows web debugging or logs'); process.exit(1) }"
+      - when:
+          condition: << parameters.upload >>
+          steps:
+            - run:
+                name: The App Store Connect API key and the signing material, from the context
+                command: |
+                  for v in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_BASE64 IOS_DIST_P12_BASE64 IOS_DIST_P12_PASSWORD IOS_PROFILE_BASE64; do
+                    [ -n "${!v:-}" ] || { echo "Missing $v in the context interesting-rocks-ios"; exit 1; }
+                  done
+                  echo "$ASC_KEY_P8_BASE64" | base64 --decode > "$HOME/AuthKey.p8"
+                  KC="$HOME/signing.keychain-db"; KP=$(openssl rand -hex 12)
+                  security create-keychain -p "$KP" "$KC"
+                  security set-keychain-settings -lut 21600 "$KC"
+                  security unlock-keychain -p "$KP" "$KC"
+                  echo "$IOS_DIST_P12_BASE64" | base64 --decode > "$HOME/dist.p12"
+                  security import "$HOME/dist.p12" -k "$KC" -P "$IOS_DIST_P12_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+                  security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KP" "$KC" > /dev/null
+                  security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+                  rm "$HOME/dist.p12"
+                  echo "$IOS_PROFILE_BASE64" | base64 --decode > "$HOME/profile.mobileprovision"
+                  NAME=$(security cms -D -i "$HOME/profile.mobileprovision" | plutil -extract Name raw -)
+                  [ "$NAME" = "Interesting Rocks App Store" ] || { echo "the profile is named \"$NAME\", the project wants \"Interesting Rocks App Store\""; exit 1; }
+                  # Xcode 16 and later read the second folder; older ones the first
+                  for d in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
+                    mkdir -p "$d" && cp "$HOME/profile.mobileprovision" "$d/interesting-rocks-appstore.mobileprovision"
+                  done
+                  security find-identity -v -p codesigning "$KC"
+            - run:
+                name: Archive, signed by hand (Release is set to manual signing with the App Store profile)
+                command: |
+                  set -o pipefail
+                  xcodebuild -project mobile/ios/App/App.xcodeproj -scheme App -configuration Release \
+                    -destination 'generic/platform=iOS' -archivePath build/App.xcarchive -clonedSourcePackagesDirPath spm \
+                    MARKETING_VERSION="$IR_VERSION" CURRENT_PROJECT_VERSION="$IR_BUILD_NUMBER" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+                    archive 2>&1 | tee archive.log | grep -E "error:|\*\* ARCHIVE" || true
+                  grep -q "\*\* ARCHIVE SUCCEEDED \*\*" archive.log
+            - run:
+                name: Upload to App Store Connect (TestFlight)
+                command: |
+                  set -o pipefail
+                  cp mobile/ios/ExportOptions.plist "$HOME/ExportOptions.plist"
+                  /usr/libexec/PlistBuddy -c "Add :teamID string $APPLE_TEAM_ID" "$HOME/ExportOptions.plist"
+                  xcodebuild -exportArchive -archivePath build/App.xcarchive -exportPath build/export \
+                    -exportOptionsPlist "$HOME/ExportOptions.plist" \
+                    -allowProvisioningUpdates -authenticationKeyPath "$HOME/AuthKey.p8" \
+                    -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" 2>&1 | tee export.log | tail -30
+                  grep -q "\*\* EXPORT SUCCEEDED \*\*" export.log
+                  echo "uploaded $IR_VERSION ($IR_BUILD_NUMBER): it shows in TestFlight once Apple has processed it"
+      - unless:
+          condition: << parameters.upload >>
+          steps:
+            - run:
+                name: Build the Release app for devices, unsigned (no upload asked)
+                command: |
+                  set -o pipefail
+                  xcodebuild -project mobile/ios/App/App.xcodeproj -scheme App -configuration Release \
+                    -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build-device -clonedSourcePackagesDirPath spm \
+                    MARKETING_VERSION="$IR_VERSION" CURRENT_PROJECT_VERSION="$IR_BUILD_NUMBER" \
+                    CODE_SIGNING_ALLOWED=NO CODE_SIGN_STYLE=Automatic PROVISIONING_PROFILE_SPECIFIER= build 2>&1 \
+                    | tee archive.log | grep -E "error:|\*\* BUILD" || true
+                  grep -q "\*\* BUILD SUCCEEDED \*\*" archive.log
+      - run:
+          name: Remove the signing material
+          when: always
+          command: |
+            security delete-keychain "$HOME/signing.keychain-db" 2>/dev/null || true
+            rm -f "$HOME/AuthKey.p8" "$HOME/profile.mobileprovision" "$HOME/ExportOptions.plist"
+      - store_artifacts: { path: xcodebuild-sim.log }
+      - store_artifacts: { path: archive.log }
+      - store_artifacts: { path: export.log }
+
 workflows:
   verify:
+    # every push; never when the iPhone build was asked for (that pipeline runs the same jobs in ios-testflight)
+    when:
+      not: << pipeline.parameters.ios_testflight >>
     jobs:
       - core
       - data
@@ -136,3 +375,33 @@ workflows:
       - mobile: { requires: [core, data] }
       - e2e: { requires: [mobile, server] }
       - android-debug: { requires: [mobile] }
+
+  # A pipeline started with ios_testflight=true (on any branch).
+  ios-testflight:
+    when: << pipeline.parameters.ios_testflight >>
+    jobs:
+      - core
+      - data
+      - server
+      - mobile: { requires: [core, data] }
+      - ios-web: { requires: [data] }
+      - ios-build:
+          requires: [core, server, mobile, ios-web]
+          context: [interesting-rocks-ios]
+          upload: << pipeline.parameters.ios_upload >>
+
+  # A tag ios-v<VERSION> (tags run nothing else).
+  ios-testflight-tag:
+    when:
+      not: << pipeline.parameters.ios_testflight >>
+    jobs:
+      - core: *ios-tag-only
+      - data: *ios-tag-only
+      - server: *ios-tag-only
+      - mobile: { requires: [core, data], <<: *ios-tag-only }
+      - ios-web: { requires: [data], <<: *ios-tag-only }
+      - ios-build:
+          <<: *ios-tag-only
+          requires: [core, server, mobile, ios-web]
+          context: [interesting-rocks-ios]
+          upload: true
