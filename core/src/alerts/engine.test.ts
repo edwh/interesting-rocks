@@ -633,6 +633,17 @@ describe('the request plan and nearestM (steps 9 and 4.7)', () => {
 })
 
 describe('the engine reports what it watches', () => {
+  it('CU-ALERT-190e exploring starting again in the same engine goes back to level 1 and starts the silence clock afresh [REQ-12]', () => {
+    const { engine } = make()
+    expect(engine.onFix(fixAt(0, 200, { accuracyM: 10 })).request.level).toBe(0)
+    const first = engine.startPlan(600000)
+    expect([first.level, first.priority]).toEqual([1, 'balanced'])
+    expect(engine.currentRequest()).toEqual(first)
+    expect(engine.silenceDueMs()).toBe(660000)
+    expect(engine.onSilence(659999).level).toBe(1)
+    expect(engine.onSilence(660000).level).toBe(0)
+  })
+
   it('CU-ALERT-191 watching counts the eligible places within a distance of a position [REQ-12]', () => {
     const places: WorldPlace[] = [WELL, { n: 2, id: 'wells-b', layer: 0, lat: northBy(51.5, 900), lon: -1.0 }, { n: 3, id: 'plaque', layer: 3, lat: northBy(51.5, 100), lon: -1.0 }]
     const { engine } = make({ places })

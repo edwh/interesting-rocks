@@ -161,6 +161,48 @@ class ExploreServiceTest {
         assertEquals(rig.rt.engine!!.currentRequest(), rig.source.plans.last())
     }
 
+    /** Moves the test's clock and its timers on together. */
+    private fun pass(ms: Long) {
+        rig.clock.advance(ms)
+        rig.scheduler.advance(ms)
+    }
+
+    @Test
+    fun `RB-SVC-48 no position for 60 s at level 1 asks the source for high accuracy, and 120 s more of nothing goes back to balanced REQ-12`() {
+        rig.startService()
+        val first = rig.source.plans.single()
+        assertEquals(Priority.BALANCED, first.priority)
+        pass(59_000)
+        assertEquals("nothing changes before the wait is over", 1, rig.source.plans.size)
+        pass(1_000)
+        assertEquals(Priority.HIGH, rig.source.plans.last().priority)
+        assertEquals(0, rig.source.plans.last().level)
+        pass(119_000)
+        assertEquals(Priority.HIGH, rig.source.plans.last().priority)
+        pass(1_000)
+        assertEquals("high accuracy that found nothing gives way to the plan from before", first, rig.source.plans.last())
+        rig.rt.controller.stop()
+        assertEquals("a stop leaves no timer behind", 0, rig.scheduler.pending)
+    }
+
+    @Test
+    fun `RB-SVC-49 a walker whose phone gives positions only to high accuracy requests is told on reaching the place, with nobody touching the app REQ-12`() {
+        rig.startService()
+        var southM = 900.0
+        var toldAt: Double? = null
+        var t = 0L
+        while (t < 15 * 60_000L && toldAt == null) {
+            pass(5_000)
+            t += 5_000
+            southM -= 1.4 * 5
+            // the phone in open country: a balanced request gives nothing, a high accuracy one gives a position
+            if (rig.source.plans.last().priority == Priority.HIGH) rig.source.deliver(rig.fix(0, southM))
+            if (rig.alertNotifications().isNotEmpty()) toldAt = southM
+        }
+        assertTrue("told inside the well's 100 m and before reaching it, at $toldAt m", toldAt != null && toldAt > 80.0 && toldAt <= 100.0)
+        assertTrue("balanced was asked for again while the place was far", rig.source.plans.count { it.priority == Priority.BALANCED } > 2)
+    }
+
     @Test
     fun `RB-SVC-07c the clock the location source stamps its fixes with follows the runtime's clock when that is replaced after the start, as the debug clock offset does REQ-12`() {
         rig.startService()

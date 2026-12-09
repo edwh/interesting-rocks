@@ -47,7 +47,7 @@ class AlertEngine(parts: EngineParts) {
     private var speedSmooth: Double? = null
     private var anchor: Pos? = null
     private val streak = HashMap<String, Int>()
-    private val plan = PlanState()
+    private var plan = PlanState()
     private var lastRequest: RequestPlan = Plan.requestFor(1, null, null)
     private var lastNearestM: Double? = null
     private var nearCache: NearCache? = null
@@ -78,6 +78,18 @@ class AlertEngine(parts: EngineParts) {
      * accuracy switched off), and the plan only moves on positions, so without this a walker could reach a place with no
      * precise position ever asked for. Returns the request now in force. The TypeScript engine's `onSilence` is the same.
      */
+    /**
+     * Exploring starts (again): the plan goes back to its first level, level 1, and the silence clock starts now (alerts.md
+     * 4.7). The engine outlives a stop and a start, so without this a new start would carry the old level and the old clock.
+     * Returns the first request.
+     */
+    fun startPlan(elapsedMs: Long): RequestPlan {
+        plan = PlanState()
+        plan.quietSinceMs = elapsedMs
+        lastRequest = Plan.requestFor(1, null, null)
+        return lastRequest
+    }
+
     fun onSilence(elapsedMs: Long): RequestPlan {
         lastRequest = Plan.silence(plan, elapsedMs, lastRequest)
         return lastRequest

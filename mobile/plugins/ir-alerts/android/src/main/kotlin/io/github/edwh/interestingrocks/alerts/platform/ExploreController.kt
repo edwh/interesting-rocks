@@ -48,6 +48,11 @@ enum class ExploreCommand {
  * resume" and waits for the person.
  */
 class ExploreController(private val rt: AlertRuntime) {
+    private companion object {
+        /** The silence timer never runs sooner than this after it is set, so a clock that disagrees cannot spin it. */
+        const val SILENCE_MIN_DELAY_MS = 1000L
+    }
+
     @Volatile
     var phase: RunState = RunState.OFF
         private set
@@ -90,6 +95,7 @@ class ExploreController(private val rt: AlertRuntime) {
     private var lastWatchElapsed: Long? = null
     private var offTimer: Cancellable? = null
     private var tickTimer: Cancellable? = null
+    private var silenceTimer: Cancellable? = null
     private var modeReceiver: BroadcastReceiver? = null
     private val throttle = StatusThrottle()
     private var lastEmitted: ExploreStatus? = null
@@ -206,8 +212,8 @@ class ExploreController(private val rt: AlertRuntime) {
         if (!playServices) warnings.add(Warn.NO_PLAY_SERVICES)
         warnings.add(Warn.NO_FIX_YET)
         val src = rt.seams.sources.create(playServices, rt.engineLoop.looper, liveClock)
-        // Step 5: ask for positions with the engine's first plan.
-        val first = engine.currentRequest()
+        // Step 5: ask for positions with the engine's first plan (level 1), which starts its silence clock (alerts.md 4.7 rule 6).
+        val first = engine.startPlan(clock.elapsedMs())
         try {
             src.start(asked(first), ::onFix, { recheckLocation() })
         } catch (e: SecurityException) {
@@ -232,6 +238,7 @@ class ExploreController(private val rt: AlertRuntime) {
         registerModeWatcher()
         refreshSaver()
         scheduleTick()
+        scheduleSilence()
         recheckLocation()
         emit()
         rt.startWaiter.running()
@@ -313,6 +320,8 @@ class ExploreController(private val rt: AlertRuntime) {
         offTimer = null
         tickTimer?.cancel()
         tickTimer = null
+        silenceTimer?.cancel()
+        silenceTimer = null
         unregisterModeWatcher()
     }
 
@@ -357,13 +366,8 @@ class ExploreController(private val rt: AlertRuntime) {
             lastHeartbeat = fix.wallMs
         }
         if (Warn.LOCATION_OFF in warnings) recheckLocation()
-        val next = result.decision.request
-        if (next != plan) {
-            plan = next
-            source?.update(asked(next))
-            planObserver?.invoke(next)
-            if (refreshSaver()) changed = true
-        }
+        if (applyPlan(result.decision.request)) changed = true
+        scheduleSilence()
         if (result.route == RouteTaken.BLOCKED) {
             return pause(if (rt.permissions.notificationsEnabled()) PausedWhy.CHANNEL_BLOCKED else PausedWhy.NOTIFICATIONS_BLOCKED)
         }
@@ -384,6 +388,40 @@ class ExploreController(private val rt: AlertRuntime) {
         if (ExploreRules.autoStopDue(started, fix.wallMs, settings.autoStopHours)) return pause(PausedWhy.STOPPED_AUTO)
         if (result.route != RouteTaken.NONE) changed = true
         if (changed) emit()
+    }
+
+    /** Gives the source a changed plan. True when the Battery Saver warning changed with it. */
+    private fun applyPlan(next: RequestPlan): Boolean {
+        if (next == plan) return false
+        plan = next
+        source?.update(asked(next))
+        planObserver?.invoke(next)
+        return refreshSaver()
+    }
+
+    // ---- no position (alerts.md 4.7 rule 6) ----
+
+    /**
+     * Sets the one timer for the moment the engine wants to hear that no position has come: a balanced request may give
+     * nothing at all, and the engine then asks for high accuracy for a while.
+     */
+    private fun scheduleSilence() {
+        silenceTimer?.cancel()
+        silenceTimer = null
+        val due = rt.engine?.silenceDueMs() ?: return
+        val delay = maxOf(SILENCE_MIN_DELAY_MS, due - clock.elapsedMs())
+        silenceTimer = rt.scheduler.after(delay) { rt.engineLoop.execute { silence() } }
+    }
+
+    private fun silence() {
+        if (phase != RunState.RUNNING) return
+        try {
+            val engine = rt.engine ?: return
+            if (applyPlan(engine.onSilence(clock.elapsedMs()))) emit()
+        } catch (e: Throwable) {
+            rt.diag("silence_error", e.javaClass.simpleName)
+        }
+        scheduleSilence()
     }
 
     // ---- the status notice ----

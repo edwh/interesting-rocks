@@ -128,6 +128,18 @@ export class AlertEngine {
    * phone's location accuracy switched off), and the plan only moves on positions, so without this a walker could
    * reach a place with no precise position ever asked for. Returns the request now in force.
    */
+  /**
+   * Exploring starts (again): the plan goes back to its first level, level 1, and the silence clock starts now
+   * (alerts.md 4.7). The engine outlives a stop and a start, so without this a new start would carry the old level and
+   * the old clock. Returns the first request.
+   */
+  startPlan(elapsedMs: number): RequestPlan {
+    this.plan = initialPlanState()
+    this.plan.quietSinceMs = elapsedMs
+    this.lastRequest = requestFor(1, null, null, this.policy)
+    return this.lastRequest
+  }
+
   onSilence(elapsedMs: number): RequestPlan {
     this.lastRequest = silencePlan(this.plan, elapsedMs, this.lastRequest, this.policy)
     return this.lastRequest

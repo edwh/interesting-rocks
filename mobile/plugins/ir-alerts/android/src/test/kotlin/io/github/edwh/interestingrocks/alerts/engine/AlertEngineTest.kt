@@ -643,6 +643,18 @@ class AlertEngineTest {
     }
 
     @Test
+    fun `JV-ENGINE-62b exploring starting again in the same engine goes back to level 1 and starts the silence clock afresh REQ-12`() {
+        val e = make().engine
+        assertEquals(0, e.onFix(fixAt(0, 200.0, accuracyM = 10.0)).request.level)
+        val first = e.startPlan(600000)
+        assertEquals(RequestPlan(Priority.BALANCED, 20000, 30, 40000, 1), first)
+        assertEquals(first, e.currentRequest())
+        assertEquals(660000L, e.silenceDueMs())
+        assertEquals(1, e.onSilence(659999).level)
+        assertEquals(0, e.onSilence(660000).level)
+    }
+
+    @Test
     fun `JV-ENGINE-63 watching counts the eligible places within a distance of a position REQ-12`() {
         val places = listOf(well, TestPlace(2, "wells-b", 0, TestWorlds.northBy(51.5, 900.0), -1.0), TestPlace(3, "plaque", 3, TestWorlds.northBy(51.5, 100.0), -1.0))
         val e = make(places).engine
