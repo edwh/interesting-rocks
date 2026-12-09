@@ -125,7 +125,11 @@ export function classify(change, ctx) {
     raise(f, 'judgement', `looks like the same place under a new source record${change.alias ? ` (${change.alias.from} to ${change.alias.to})` : ''}`)
     f.judge = { case: 'reidentified', question: QUESTIONS.reidentified }
   } else if (k === 'merged') {
-    if (fold(change.before?.name || '') === fold(change.after?.name || '')) raise(f, 'routine', `merged at the source into ${change.into}, which has the same name`)
+    if (change.via === 'name') {
+      // Only a name and a place in common: the survivor did not take the removed record's reference, so this may as
+      // well be a removal beside a namesake (many war memorials and plaques have same-name neighbours).
+      raise(f, 'judgement', `gone from the source; ${change.into}, with the same name, is ${change.distanceM} m away (merged, or removed?)`)
+    } else if (fold(change.before?.name || '') === fold(change.after?.name || '')) raise(f, 'routine', `merged at the source into ${change.into}, which has the same name`)
     else {
       raise(f, 'judgement', `merged at the source into ${change.into}, which has another name`)
       f.judge = { case: 'reidentified', question: QUESTIONS.reidentified }
@@ -170,8 +174,32 @@ export function classify(change, ctx) {
 const tally = (cmp) => ({
   before: cmp.counts.before, after: cmp.counts.after, added: cmp.added.length, removed: cmp.removed.length,
   changed: cmp.changed.length, pairs: cmp.pairs.length, unchanged: cmp.unchanged, quiet: Object.values(cmp.quiet).reduce((a, b) => a + b, 0),
+  merged: cmp.pairs.filter((p) => p.kind === 'merged').length,
+  reidentified: cmp.pairs.filter((p) => p.kind === 'reidentified').length + cmp.changed.filter((c) => c.aspects.includes('id-changed')).length,
 })
 const share = (n, of) => (of ? n / of : 0)
+const over = (n, of, t) => share(n, of) > t.lossAlarmShare && n >= t.lossAlarmMin
+
+/**
+ * The loss and churn alarms of a source or a layer. Loss: places gone, whether plainly removed or gone beside a
+ * record they were paired with as merged (a removal next to a same-name neighbour looks like a merge). Churn: places
+ * whose source reference or id changed, each paired with its new record: ids are a contract (people's marks are
+ * keyed by them), so a mass re-keying is stopped even though every place is still there.
+ */
+function massAlarms(level, name, counts, layers, t) {
+  const out = []
+  const what = level === 'source' ? 'records' : 'places'
+  const gone = counts.removed + counts.merged
+  if (over(gone, counts.before, t)) {
+    out.push({ code: `loss:${level}:${name}`, level, ...(level === 'source' ? { source: name } : {}), layers, count: gone,
+      message: `${name} ${level === 'source' ? 'lost' : 'would lose'} ${gone} of ${counts.before} ${what} (${Math.round(100 * share(gone, counts.before))} percent${counts.merged ? `; ${counts.merged} of them merged into another record` : ''})` })
+  }
+  if (over(counts.reidentified, counts.before, t)) {
+    out.push({ code: `churn:${level}:${name}`, level, ...(level === 'source' ? { source: name } : {}), layers, count: counts.reidentified,
+      message: `${counts.reidentified} of ${counts.before} ${what} in ${name} are under a new ${level === 'source' ? 'source reference' : 'id'} (${Math.round(100 * share(counts.reidentified, counts.before))} percent): a mass re-keying, which would move people's marks by alias or orphan them` })
+  }
+  return out
+}
 const allFindings = (cmp) => [...cmp.added, ...cmp.removed, ...cmp.changed, ...cmp.pairs]
 const byOrder = (p, q) => (p.key < q.key ? -1 : p.key > q.key ? 1 : p.kind < q.kind ? -1 : p.kind > q.kind ? 1 : 0)
 
@@ -186,11 +214,7 @@ export function assessSource({ name, layers = [], curated = false, health, befor
   const ctx = { level: 'source', curated, knownKinds, overrides, layers, layer: layerConfigs[layers[0]] }
   const findings = allFindings(cmp).map((c) => ({ ...classify(c, ctx), source: name })).sort(byOrder)
   const counts = tally(cmp)
-  const alarms = []
-  if (share(counts.removed, counts.before) > thresholds.lossAlarmShare && counts.removed >= thresholds.lossAlarmMin) {
-    alarms.push({ code: `loss:source:${name}`, level: 'source', source: name, layers, count: counts.removed,
-      message: `${name} lost ${counts.removed} of ${counts.before} records (${Math.round(100 * share(counts.removed, counts.before))} percent)` })
-  }
+  const alarms = massAlarms('source', name, counts, layers, thresholds)
   return { name, status: 'checked', counts, findings, quiet: cmp.quiet, alarms }
 }
 
@@ -215,10 +239,7 @@ export function assessLayer({ key, layer = { key }, before = [], after = [], ali
   const alarms = []
   const credit = findings.filter((f) => f.class === 'alarm' && f.reasons.some((r) => /licence or credit/.test(r))).length
   if (credit) alarms.push({ code: `credit:${key}`, level: 'layer', layers: [key], count: credit, message: `${credit} places in ${key} carry a changed photo credit or licence` })
-  if (share(counts.removed, counts.before) > thresholds.lossAlarmShare && counts.removed >= thresholds.lossAlarmMin) {
-    alarms.push({ code: `loss:layer:${key}`, level: 'layer', layers: [key], count: counts.removed,
-      message: `${key} would lose ${counts.removed} of ${counts.before} places (${Math.round(100 * share(counts.removed, counts.before))} percent)` })
-  }
+  alarms.push(...massAlarms('layer', key, counts, [key], thresholds))
   const aliasCandidates = cmp.pairs.filter((p) => p.alias).map((p) => ({ ...p.alias, layer: key }))
   return { key, counts, findings, quiet: cmp.quiet, alarms, aliasCandidates }
 }

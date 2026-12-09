@@ -132,3 +132,32 @@ test('a move of more than 2 km needs judgement and orphans the marks', () => {
   assert.equal(a.findings[0].class, 'judgement')
   assert.equal(a.findings[0].mark.verdict, 'orphaned')
 })
+
+test('removals hidden as same-name merges still count towards the loss alarm, and a name-only merge needs judgement', () => {
+  // 300 war memorials in same-name pairs 50 m apart; 25 of them gone, each beside its unchanged twin.
+  const wm = []
+  for (let i = 0; i < 150; i++) {
+    const ll = [51 + i / 50, -2]
+    wm.push(rec(1000 + 2 * i, { name: 'War Memorial', ll }), rec(1001 + 2 * i, { name: 'War Memorial', ll: [ll[0] + 0.00045, ll[1]] }))
+  }
+  const after = wm.filter((r, i) => !(i % 2 === 1 && i < 50))
+  for (const a of [assessSource({ name: 'wm', layers: ['wm'], health: { ok: true }, before: wm, after }), assessLayer({ key: 'wm', layer: { key: 'wm' }, before: wm, after })]) {
+    assert.ok(a.alarms.some((x) => /^loss:(source|layer):wm$/.test(x.code)), JSON.stringify(a.alarms))
+    const merged = a.findings.filter((f) => f.kind === 'merged')
+    assert.equal(merged.length, 25)
+    assert.ok(merged.every((f) => f.class === 'judgement'))
+  }
+})
+
+test('every id of a source changing at once (re-keyed) raises an alarm, though each place is paired', () => {
+  const before = many(300)
+  const after = before.map((r, i) => ({ ...r, id: `wd-q${500000 + i}`, src: `wikidata Q${500000 + i}` }))
+  const s = assessSource({ name: 'x', layers: ['x'], health: { ok: true }, before, after })
+  assert.deepEqual(s.alarms.map((a) => a.code), ['churn:source:x'])
+  const l = assessLayer({ key: 'x', layer: { key: 'x' }, before, after })
+  assert.deepEqual(l.alarms.map((a) => a.code), ['churn:layer:x'])
+  assert.equal(l.alarms[0].count, 300)
+  // A few re-identified places are judgement only.
+  const few = before.map((r, i) => (i < 5 ? { ...r, id: `wd-q${500000 + i}`, src: `wikidata Q${500000 + i}` } : r))
+  assert.deepEqual(assessLayer({ key: 'x', layer: { key: 'x' }, before, after: few }).alarms, [])
+})

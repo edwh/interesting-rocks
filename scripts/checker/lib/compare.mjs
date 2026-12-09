@@ -231,7 +231,7 @@ export function compareSets(beforeList, afterList, { keyBy = 'ref', quietMoveM =
     }
     if (best) {
       usedR.add(r.key)
-      pairs.push({ kind: 'merged', key: r.key, into: idOf(best.s.rec, keyBy), distanceM: Math.round(best.d), before: slim(r.rec), after: slim(best.s.rec) })
+      pairs.push({ kind: 'merged', key: r.key, into: idOf(best.s.rec, keyBy), via: best.byRef ? 'ref' : 'name', distanceM: Math.round(best.d), before: slim(r.rec), after: slim(best.s.rec) })
     }
   }
   // An addition that shares a reference with a record that was there before was split from it.
