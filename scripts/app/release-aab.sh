@@ -9,6 +9,8 @@
 # keyPassword), default ~/interesting-rocks-keys/upload.properties. The password is never printed.
 # The release talks to the live server and takes new place data from it: IR_SERVER_URL and IR_DATA_URL are set here
 # (IR_RELEASE_SERVER_URL and IR_RELEASE_DATA_URL override them); IR_TILE_URL is left unset.
+# The privacy notice inside the app is filled with the owner's values (mobile/modules/privacy.ts), the ones the live
+# server's /privacy page shows; each OWNER_* variable already set overrides its default here.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -19,6 +21,11 @@ export IR_UPLOAD_PROPERTIES=${IR_UPLOAD_PROPERTIES:-$HOME/interesting-rocks-keys
 export IR_BUILD=release
 export IR_SERVER_URL=${IR_RELEASE_SERVER_URL:-https://interesting-rocks.org}
 export IR_DATA_URL=${IR_RELEASE_DATA_URL:-https://interesting-rocks.org/data/}
+export OWNER_NAME=${OWNER_NAME:-Hibbert IT Services}
+export OWNER_CONTACT_EMAIL=${OWNER_CONTACT_EMAIL:-hello@interesting-rocks.org}
+export OWNER_MAILER_NAME=${OWNER_MAILER_NAME:-our own mail server}
+export OWNER_DELETE_URL=${OWNER_DELETE_URL:-https://interesting-rocks.org/account/delete}
+export OWNER_LOG_DAYS=${OWNER_LOG_DAYS:-14}
 unset IR_TILE_URL IR_BUNDLED_DATA IR_OUT
 case "$IR_SERVER_URL$IR_DATA_URL" in *http://*) echo "a release must use https addresses"; exit 1 ;; esac
 
@@ -66,6 +73,8 @@ grep -q 'debuggable.*=(type 0x12)0xffffffff' <<< "$TREE" && bad "debuggable is t
 # The web build inside the APK carries the server's address (a build without it has no sign-in and no reports).
 # grep -c reads to the end, so unzip is never cut off.
 unzip -p "$APK" 'assets/public/_nuxt/*.js' 2>/dev/null | grep -c -F "$IR_SERVER_URL" > /dev/null || bad "the web build in the APK does not hold the server address $IR_SERVER_URL"
+# The privacy notice in the app says who runs it: none of the owner's placeholders is left in it.
+unzip -p "$APK" 'assets/public/_nuxt/*.js' 2>/dev/null | grep -c -E 'run by \{owner\}|\{(mailer|delete_url|log_days)\}' > /dev/null && bad "the privacy notice in the APK still has a placeholder ({owner} and so on): set the OWNER_* values"
 
 # The data, the points file and the overview map, and no cleartext (the repository's own checker).
 node scripts/app/emulator/check-apk.mjs "$APK" || fail=1
