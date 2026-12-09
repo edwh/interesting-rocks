@@ -359,3 +359,41 @@ func PlacesOfUser(ctx context.Context, q querier, userID int64) ([]string, error
 	}
 	return out, rows.Err()
 }
+
+// Retention of design 3.4.
+const (
+	StaleAfter         = 90 * 24 * time.Hour // a pending part this old becomes stale
+	WithdrawnDeleteAge = 30 * 24 * time.Hour // a withdrawn report this old is deleted
+)
+
+// PruneResult counts what Prune changed.
+type PruneResult struct{ Stale, Deleted int64 }
+
+// Prune marks pending parts older than StaleAfter stale, and deletes reports withdrawn more than 30 days ago (their
+// corrections keep the facts and lose the number), each in its own transaction.
+func Prune(ctx context.Context, db *store.DB, now time.Time) (PruneResult, error) {
+	var res PruneResult
+	err1 := db.Tx(ctx, func(tx *sql.Tx) error {
+		r, err := tx.ExecContext(ctx, `UPDATE report_parts SET review = 'stale', decided_at = ? WHERE review = 'pending' AND created_at < ?`,
+			now.Unix(), now.Add(-StaleAfter).Unix())
+		if err != nil {
+			return err
+		}
+		res.Stale, _ = r.RowsAffected()
+		return nil
+	})
+	err2 := db.Tx(ctx, func(tx *sql.Tx) error {
+		cut := now.Add(-WithdrawnDeleteAge).Unix()
+		if _, err := tx.ExecContext(ctx, `UPDATE corrections SET report_seq = NULL WHERE report_seq IN
+			(SELECT seq FROM reports WHERE status = 'withdrawn' AND withdrawn_at < ?)`, cut); err != nil {
+			return err
+		}
+		r, err := tx.ExecContext(ctx, `DELETE FROM reports WHERE status = 'withdrawn' AND withdrawn_at < ?`, cut)
+		if err != nil {
+			return err
+		}
+		res.Deleted, _ = r.RowsAffected()
+		return nil
+	})
+	return res, errors.Join(err1, err2)
+}
