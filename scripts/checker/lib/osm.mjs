@@ -10,6 +10,7 @@ import { DAY_MS } from './util.mjs'
 
 const PBF = 'united-kingdom-latest.osm.pbf'
 const INDEX_FILES = ['poi.jsonl', 'poi.meta.json', 'poi.osm.pbf']
+const NEW = 'index.new'
 export const UA = 'goldsworthy-map/1.0 (https://github.com/edwh/goldsworthy-map)'
 
 const readMeta = (dir) => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'poi.meta.json'), 'utf8')) } catch { return null } }
@@ -21,6 +22,10 @@ const md5Of = (text) => (String(text || '').trim().split(/\s+/)[0] || '').toLowe
  */
 export async function prepareOsm({ cfg, repo, osmDir, state = {}, now, force = false, minFreeGB = 15, deps }) {
   fs.mkdirSync(osmDir, { recursive: true })
+  // An extract (or a part of one, or a half-built index) left by a run that was stopped goes first, whatever
+  // happens next: there is never a second copy of the 2.3 GB extract.
+  unlinkPbf(osmDir)
+  fs.rmSync(path.join(osmDir, NEW), { recursive: true, force: true })
   const cached = readMeta(osmDir)
   const shared = path.join(repo, cfg.sharedDir)
   let upstream = null
@@ -41,7 +46,7 @@ export async function prepareOsm({ cfg, repo, osmDir, state = {}, now, force = f
   try { sharedMd5 = md5Of(fs.readFileSync(`${sharedPbf}.md5`, 'utf8')) } catch { /* none */ }
   if (fs.existsSync(sharedPbf) && sharedMd5 === upstream) {
     for (const f of [PBF, `${PBF}.md5`]) { fs.rmSync(path.join(osmDir, f), { force: true }); fs.symlinkSync(path.join(shared, f), path.join(osmDir, f)) }
-    const b = await deps.buildIndex(osmDir)
+    const b = await rebuild(osmDir, deps)
     if (!b.ok) { unlinkPbf(osmDir); return use(cached ? 'stale' : 'failed', `the index could not be built from the shared extract (${b.error})`) }
     return use('refreshed', 'indexed from the shared extract, used in place', { pbf: path.join(osmDir, PBF), linked: true })
   }
@@ -51,9 +56,29 @@ export async function prepareOsm({ cfg, repo, osmDir, state = {}, now, force = f
   }
   const d = await deps.download(osmDir)
   if (!d.ok) { unlinkPbf(osmDir); return use(cached ? 'stale' : 'failed', `the newer extract could not be downloaded (${d.error})`) }
-  const b = await deps.buildIndex(osmDir)
+  const b = await rebuild(osmDir, deps)
   if (!b.ok) { unlinkPbf(osmDir); return use(cached ? 'stale' : 'failed', `the index could not be built (${b.error})`) }
   return use('refreshed', 'downloaded the newer extract and built the index', { pbf: path.join(osmDir, PBF), downloaded: true })
+}
+
+/**
+ * Build the index in a folder of its own beside the current one (the extract linked into it), then move each new
+ * file over the old one. scripts/osm/osm_extract.py writes poi.osm.pbf and poi.meta.json in place, and kept runs
+ * hold hard links to the index they used, so building straight into the checker's folder would change those runs'
+ * copies under them. A failed build leaves the old index whole.
+ */
+async function rebuild(osmDir, deps) {
+  const fresh = path.join(osmDir, NEW)
+  fs.rmSync(fresh, { recursive: true, force: true })
+  fs.mkdirSync(fresh)
+  for (const f of [PBF, `${PBF}.md5`]) if (fs.existsSync(path.join(osmDir, f))) fs.symlinkSync(fs.realpathSync(path.join(osmDir, f)), path.join(fresh, f))
+  try {
+    const b = await deps.buildIndex(fresh)
+    if (b.ok) for (const f of INDEX_FILES) if (fs.existsSync(path.join(fresh, f))) fs.renameSync(path.join(fresh, f), path.join(osmDir, f))
+    return b
+  } finally {
+    fs.rmSync(fresh, { recursive: true, force: true })
+  }
 }
 
 /** Remove the full extract (or the link to the shared one) from the checker's folder. */

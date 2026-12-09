@@ -169,6 +169,9 @@ export async function runCheck(o) {
     let osm = null
     const treeOsm = path.join(tree, config.workRaw, 'osm')
     if (config.osm) {
+      // An extract left by a run that was stopped goes now, whether or not this run reads OpenStreetMap.
+      unlinkPbf(p.osm)
+      fs.rmSync(path.join(p.osm, 'index.new'), { recursive: true, force: true })
       // The first time, the index the normal pipeline built is the starting point (a copy of the small index files,
       // never of the extract), so an unchanged extract needs no download.
       const sharedOsm = path.join(o.repo, config.osm.sharedDir)

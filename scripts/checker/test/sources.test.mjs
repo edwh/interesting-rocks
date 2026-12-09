@@ -123,3 +123,43 @@ test('candidates for a curated layer: works by its artist in the bulk layers, no
   const c = curatedCandidates(built, layers, { gormley: ['Antony Gormley'], landart: 'own' })
   assert.deepEqual(c.map((x) => [x.layer, x.id, x.parts]), [['gormley', 'osm-n7', 2], ['landart', 'wd-q3', 1]])
 })
+
+test('an extract left by an interrupted run is deleted, even when the index needs no refresh', async () => {
+  const s = setup({ cachedMd5: 'same' })
+  for (const f of ['united-kingdom-latest.osm.pbf', 'united-kingdom-latest.osm.pbf.md5', 'united-kingdom-latest.osm.pbf.part']) fs.writeFileSync(path.join(s.osmDir, f), 'PBF')
+  fs.mkdirSync(path.join(s.osmDir, 'index.new'))
+  const r = await prepareOsm({ cfg: CFG, repo: s.repo, osmDir: s.osmDir, now: NOW, deps: s.deps({ md5: 'same' }) })
+  assert.equal(r.status, 'unchanged')
+  assert.deepEqual(fs.readdirSync(s.osmDir).sort(), ['poi.meta.json'])
+})
+
+test('a rebuild of the index never writes into a file a kept run links to (it builds beside and swaps in)', async () => {
+  const s = setup({ cachedMd5: 'old' })
+  fs.writeFileSync(path.join(s.osmDir, 'poi.osm.pbf'), 'OLD-POI')
+  fs.writeFileSync(path.join(s.osmDir, 'poi.jsonl'), 'old\n')
+  const run = path.join(s.repo, 'run-osm')
+  fs.mkdirSync(run)
+  for (const f of ['poi.jsonl', 'poi.meta.json', 'poi.osm.pbf']) fs.linkSync(path.join(s.osmDir, f), path.join(run, f))
+  // A build that writes its files in place, as osmium --overwrite and json.dump(open(META, 'w')) do.
+  const deps = { ...s.deps({ md5: 'new' }), buildIndex: async (dir) => {
+    for (const [f, v] of [['poi.osm.pbf', 'NEW-POI'], ['poi.meta.json', JSON.stringify({ md5: 'new' })], ['poi.jsonl', 'new\n']]) {
+      const p = path.join(dir, f)
+      const fd = fs.openSync(p, fs.existsSync(p) ? 'r+' : 'w'); fs.ftruncateSync(fd, 0); fs.writeSync(fd, v); fs.closeSync(fd)
+    }
+    assert.ok(fs.existsSync(path.join(dir, 'united-kingdom-latest.osm.pbf')), 'the extract is reachable from the build folder')
+    return { ok: true }
+  } }
+  const r = await prepareOsm({ cfg: CFG, repo: s.repo, osmDir: s.osmDir, now: NOW, deps })
+  assert.equal(r.status, 'refreshed')
+  assert.equal(fs.readFileSync(path.join(s.osmDir, 'poi.osm.pbf'), 'utf8'), 'NEW-POI')
+  assert.equal(JSON.parse(fs.readFileSync(path.join(s.osmDir, 'poi.meta.json'), 'utf8')).md5, 'new')
+  assert.equal(fs.readFileSync(path.join(run, 'poi.osm.pbf'), 'utf8'), 'OLD-POI')
+  assert.equal(JSON.parse(fs.readFileSync(path.join(run, 'poi.meta.json'), 'utf8')).md5, 'old')
+  assert.equal(fs.readFileSync(path.join(run, 'poi.jsonl'), 'utf8'), 'old\n')
+  // A failed build leaves the old index whole.
+  const t = setup({ cachedMd5: 'old' })
+  const bad = { ...t.deps({ md5: 'new' }), buildIndex: async (dir) => { fs.writeFileSync(path.join(dir, 'poi.meta.json'), 'half'); return { ok: false, error: 'exit 1' } } }
+  const f = await prepareOsm({ cfg: CFG, repo: t.repo, osmDir: t.osmDir, now: NOW, deps: bad })
+  assert.equal(f.status, 'stale')
+  assert.equal(JSON.parse(fs.readFileSync(path.join(t.osmDir, 'poi.meta.json'), 'utf8')).md5, 'old')
+})
