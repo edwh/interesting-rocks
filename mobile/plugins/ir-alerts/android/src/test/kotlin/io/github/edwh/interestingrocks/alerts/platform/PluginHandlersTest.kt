@@ -101,7 +101,7 @@ class PluginHandlersTest {
         assertTrue(c.getBoolean("nativeNotifications"))
         assertTrue(c.getBoolean("canBuzz"))
         assertTrue(c.getBoolean("playServices"))
-        assertTrue("a debug build says so", c.getBoolean("debug"))
+        assertEquals("only a debug build says so", io.github.edwh.interestingrocks.alerts.debug.DebugBuild.ENABLED, c.getBoolean("debug"))
         assertEquals(1, c.getInt("pluginVersion"))
         assertEquals(1, c.getInt("engineVersion"))
         assertEquals(34, c.getInt("sdkInt"))
