@@ -75,6 +75,8 @@ export interface CardModel {
   wanted: boolean
   access: 'open' | 'limited' | 'unknown' | 'gone'
   approx: boolean
+  /** The place left the map in a data update: a short card from the phone's own copy (S-11). */
+  removed: boolean
 }
 
 /** At most four photos on the card (S-08). */
@@ -241,6 +243,39 @@ export function buildCard(i: CardInput): CardModel {
     wanted: i.wanted,
     access: accessKey(place.access) ?? 'unknown',
     approx: place.approx === 1,
+    removed: false,
+  }
+}
+
+/**
+ * The short card of a saved place that a data update removed: its saved name and layer, the words
+ * `card.removed`, and the two marks. No photos, facts or map actions (ux.md S-11).
+ */
+export function buildRemovedCard(o: {
+  snap: { placeId: string; name: string; layer: string }
+  layerName: string | null
+  layerColor: string
+  layerIcon: string
+  visitedOn: string | null
+  wanted: boolean
+}): CardModel {
+  return {
+    id: o.snap.placeId,
+    name: o.snap.name,
+    eyebrow: { layerName: o.layerName ?? '', group: null, text: o.layerName ?? '', color: o.layerColor, icon: o.layerIcon },
+    placeLine: null,
+    about: null,
+    note: null,
+    hidden: false,
+    photos: [],
+    facts: [],
+    dataLine: null,
+    moreUrl: null,
+    visited: o.visitedOn ? { on: o.visitedOn, text: t('card.visit.done', { date: fmtDate(o.visitedOn, 'short') }) } : null,
+    wanted: o.wanted,
+    access: 'unknown',
+    approx: false,
+    removed: true,
   }
 }
 

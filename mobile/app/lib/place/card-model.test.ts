@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { t } from '@rocks/core/text'
 import type { PlaceCard } from '@rocks/core/ports'
-import { buildCard, distanceChip } from './card-model'
+import { buildCard, buildRemovedCard, distanceChip } from './card-model'
 import type { CardLayer } from './card-model'
 
 const layer: CardLayer = {
@@ -155,6 +155,18 @@ describe('buildCard', () => {
     expect(m.facts.map((f) => f.key)).toEqual(['type', 'access', 'seen', 'latlon', 'source'])
     expect(m.about).toBeNull()
     expect(m.placeLine).toBe('Rydal, Cumbria')
+  })
+})
+
+describe('buildRemovedCard', () => {
+  it('AU-CARD-12 a place that left the map gives a short card from its saved name and layer, with no facts, photos or link [REQ-09]', () => {
+    const m = buildRemovedCard({
+      snap: { placeId: 'old-1', name: 'Saved name', layer: 'sheepfolds' },
+      layerName: 'Sheepfolds', layerColor: '#eb6834', layerIcon: 'fold', visitedOn: '2026-10-01', wanted: true,
+    })
+    expect(m).toMatchObject({ removed: true, name: 'Saved name', facts: [], photos: [], moreUrl: null, dataLine: null, wanted: true })
+    expect(m.eyebrow.text).toBe('Sheepfolds')
+    expect(m.visited?.text).toBe(t('card.visit.done', { date: '1 Oct 2026' }))
   })
 })
 
