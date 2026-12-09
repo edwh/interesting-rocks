@@ -228,11 +228,11 @@ export class MapController {
   }
 
   /** Centres on a point at this zoom or closer, keeping the zoom if it is already closer. */
-  flyTo(point: [number, number], minZoom: number): void {
+  flyTo(point: readonly [number, number], minZoom: number): void {
     const map = this.map
     if (map === null) return
     this.programmatic = true
-    map.setView(point, Math.max(map.getZoom(), minZoom), { animate: !this.d.reducedMotion() })
+    map.setView([point[0], point[1]],Math.max(map.getZoom(), minZoom), { animate: !this.d.reducedMotion() })
   }
 
   fit(b: { minLat: number; maxLat: number; minLon: number; maxLon: number }, o: { padding: number; maxZoom?: number }): void {

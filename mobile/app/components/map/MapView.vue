@@ -1,83 +1,260 @@
 <script setup lang="ts">
-// The map (architecture.md 9.1). First version: a Leaflet map on the plain background, so the map screen can mount it
-// while pins, base layers and position are written. The events and the exposed methods are the contract and stay.
-import { onBeforeUnmount, onMounted, ref } from 'vue'
-import L from 'leaflet'
+// The map (architecture.md 9.1). The only Vue file that touches lib/map: it owns the element, builds the controller,
+// hands what the stores say to it and hands what it reports to the map store. The page mounts <MapView /> once,
+// feeds the map store (layers, filter, marks, selected place, start point) and listens for the events below.
+// Words from t(); colours from the tokens in map.css.
+import { getCurrentInstance, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { storeToRefs } from 'pinia'
 import 'leaflet/dist/leaflet.css'
-
-/** What a move end tells the page: the view in degrees and in integers of 1e-5 degree (the places store's box). */
-export interface MapMove {
-  centre: [number, number]
-  zoom: number
-  box: { la0: number; la1: number; lo0: number; lo1: number }
-}
+import './map.css'
+import { t } from '@rocks/core/text'
+import { ROUTE } from '@rocks/core/nav'
+import { useServices } from '~/composables/useServices'
+import { useMapStore } from '~/stores/map'
+import { useSettingsStore } from '~/stores/settings'
+import { useLocationStore } from '~/stores/location'
+import { useConnectivityStore } from '~/stores/connectivity'
+import { delays, hooks } from '~/lib/testhooks'
+import { ClusterClient } from '~/lib/map/clusterClient'
+import { createInlineTransport, createWorkerTransport } from '~/lib/map/transports'
+import { MapController } from '~/lib/map/MapController'
+import { LabelCache } from '~/lib/map/LabelCache'
+import { BaseLayerManager, osmWanted } from '~/lib/map/baseLayers/manager'
+import { OverviewLayer } from '~/lib/map/baseLayers/OverviewLayer'
+import { OsmLayer } from '~/lib/map/baseLayers/OsmLayer'
+import { PlainBackground } from '~/lib/map/baseLayers/PlainBackground'
+import { VIEW_KEY, readView } from '~/lib/map/rules'
 
 const emit = defineEmits<{
   /** The map exists and has a view. */
   ready: []
-  /** After every move or zoom has finished. */
-  move: [view: MapMove]
-  /** A tap on empty map (closes the open card). */
+  /** One place was tapped, or activated from the keyboard: its row number. */
+  select: [row: number]
+  /** Several places are under the tap: row numbers, nearest to the touch first. Open the "Which place?" chooser. */
+  choose: [rows: number[]]
+  /** A tap on empty map: close the open card. */
   'empty-tap': []
+  /** The attribution was tapped: open Credits. */
+  credits: []
 }>()
 
+const { clock, prefs, points, log, config, appLife } = useServices()
+const map = useMapStore()
+const settings = useSettingsStore()
+const location = useLocationStore()
+const connectivity = useConnectivityStore()
+const { busy, shown, ready, overviewOff, attribution, pinFilter } = storeToRefs(map)
+const instance = getCurrentInstance()
+
 const root = ref<HTMLDivElement | null>(null)
-let map: L.Map | null = null
+/** The "Overview map unavailable" chip: shown once per run, closes itself after 6 s. */
+const overviewChip = ref(false)
+let controller: MapController | null = null
+let disposed = false
+const cleanups: Array<() => void> = []
 
-function currentMove(m: L.Map): MapMove {
-  const b = m.getBounds()
-  const c = m.getCenter()
-  return {
-    centre: [c.lat, c.lng],
-    zoom: m.getZoom(),
-    box: {
-      la0: Math.round(b.getSouth() * 1e5),
-      la1: Math.round(b.getNorth() * 1e5),
-      lo0: Math.round(b.getWest() * 1e5),
-      lo1: Math.round(b.getEast() * 1e5),
-    },
-  }
+const OVERVIEW_URL = `${import.meta.env?.BASE_URL ?? '/'}basemap/overview.pmtiles`
+
+function openCredits(): void {
+  emit('credits')
+  const router = (instance?.proxy as { $router?: { push(p: string): unknown } } | null)?.$router
+  router?.push(ROUTE.SETTINGS_CREDITS)
 }
 
-function flyTo(point: [number, number], minZoom: number): void {
-  if (map === null) return
-  map.setView(point, Math.max(map.getZoom(), minZoom))
+function reducedMotion(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-function fit(bounds: { minLat: number; maxLat: number; minLon: number; maxLon: number }, o: { padding: number; maxZoom?: number }): void {
-  if (map === null) return
-  map.fitBounds(
-    [[bounds.minLat, bounds.minLon], [bounds.maxLat, bounds.maxLon]],
-    { padding: [o.padding, o.padding], maxZoom: o.maxZoom },
+async function loadOverview(): Promise<ArrayBuffer> {
+  // An ordinary fetch of the whole file with no Range header (data.md 12.3): the app's own server cannot do ranges.
+  const res = await fetch(OVERVIEW_URL)
+  if (!res.ok) throw new Error(`${OVERVIEW_URL}: ${res.status}`)
+  return res.arrayBuffer()
+}
+
+onMounted(async () => {
+  const el = root.value
+  if (el === null) return
+  const d = delays()
+  const saved = readView(await prefs.get<unknown>(VIEW_KEY, null))
+  if (disposed) return
+
+  const client = new ClusterClient({
+    clock,
+    makeWorker: typeof Worker === 'undefined' ? null : createWorkerTransport,
+    makeInline: () => createInlineTransport(() => performance.now()),
+    log: (level, msg) => log[level]('map', msg),
+    initTimeoutMs: d.workerReadyMs,
+  })
+  const bases = new BaseLayerManager({
+    overview: new OverviewLayer({ load: loadOverview }),
+    osm: new OsmLayer({ tileUrl: config.tileUrl }),
+    plain: new PlainBackground(),
+    log: (msg) => log.warn('map', msg),
+    onChange: () => undefined,
+  })
+  const labels = new LabelCache(
+    (rows) => (map.namesFor ? map.namesFor(rows) : Promise.resolve(new Map())),
+    undefined,
+    (e) => log.warn('map', 'place names for the markers could not be read', { error: String(e) }),
   )
-}
+  const c = new MapController({
+    clock,
+    delays: d,
+    client,
+    bases,
+    labels,
+    saveView: (v) => void prefs.set(VIEW_KEY, v),
+    log: (level, msg) => log[level]('map', msg),
+    reducedMotion,
+    events: {
+      move: (v) => map.reportMove(v),
+      select: (row) => emit('select', row),
+      choose: (rows) => emit('choose', rows),
+      emptyTap: () => emit('empty-tap'),
+      shown: (s) => map.reportShown(s),
+      busy: (b) => map.reportBusy(b),
+      follow: () => location.setFollow(false),
+      base: (s) => {
+        map.reportBase(s)
+        if (s.overviewOff && !overviewChip.value) {
+          overviewChip.value = true
+          cleanups.push(clock.after(6000, () => (overviewChip.value = false)))
+        }
+      },
+    },
+  })
+  controller = c
+  c.mount(el, saved)
+  map.bind({
+    flyTo: (p, z) => c.flyTo(p, z),
+    fit: (b, o) => c.fit(b, o),
+    zoomBy: (delta) => c.zoomBy(delta),
+  })
+  const api = hooks()?.api
+  if (api) api.map = c.testApi()
 
-defineExpose({ flyTo, fit })
+  // What the stores say, now and when it changes.
+  const stop = [
+    watch(() => map.layers, (rows) => c.setLayers(rows), { immediate: true }),
+    watch(pinFilter, (f) => f !== null && c.setFilter(f), { immediate: true }),
+    watch([() => map.visitedRows, () => map.wantedRows], ([v, w]) => c.setMarks(v, w), { immediate: true }),
+    watch(() => map.selected, (s) => c.setSelected(s), { immediate: true }),
+    watch(() => map.near, (n) => c.setNear(n), { immediate: true }),
+    watch([() => location.fix, () => location.headingDeg], ([fix, heading]) => c.setFix(fix, heading), { immediate: true }),
+    watch(() => location.follow, (on) => c.setFollow(on ? 'centre' : 'off'), { immediate: true }),
+    watch(
+      [() => connectivity.online, () => settings.values.onlineTiles],
+      ([online, onlineTiles]) => c.setOsm(osmWanted({ online, onlineTiles, tileUrl: config.tileUrl })),
+      { immediate: true },
+    ),
+  ]
+  cleanups.push(...stop)
 
-onMounted(() => {
-  if (root.value === null) return
-  map = L.map(root.value, { zoomControl: false, attributionControl: false, minZoom: 4, maxZoom: 19 })
-  map.fitBounds([[49.9, -8.2], [60.9, 1.8]], { padding: [16, 16] })
-  map.on('moveend', () => map && emit('move', currentMove(map)))
-  map.on('click', () => emit('empty-tap'))
+  // The theme changes the colours the canvas pins read from the tokens.
+  if (typeof MutationObserver !== 'undefined') {
+    const mo = new MutationObserver(() => c.refreshTheme())
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-contrast', 'class'] })
+    cleanups.push(() => mo.disconnect())
+  }
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(() => c.resized())
+    ro.observe(el)
+    cleanups.push(() => ro.disconnect())
+  }
+  cleanups.push(appLife.onBackground(() => c.flush()))
+
+  // The points file is read once and given to the engine; the map does not wait for it.
+  void points
+    .load()
+    .then((buf) => client.init(buf, Math.max(1, map.layers.length)))
+    .then((r) => log.info('map', 'points loaded', { n: r.n, ms: Math.round(r.ms) }))
+    .catch((e: unknown) => log.error('map', 'the points file could not be read', { error: e instanceof Error ? e.message : String(e) }))
+
   emit('ready')
-  emit('move', currentMove(map))
 })
 
 onBeforeUnmount(() => {
-  map?.remove()
-  map = null
+  disposed = true
+  for (const f of cleanups.splice(0)) f()
+  map.bind(null)
+  const api = hooks()?.api
+  if (api && controller !== null) delete api.map
+  controller?.dispose()
+  controller = null
+})
+
+defineExpose({
+  flyTo: (p: [number, number], z: number) => controller?.flyTo(p, z),
+  testApi: () => controller?.testApi(),
 })
 </script>
 
 <template>
-  <div ref="root" class="map-view" data-map-root data-testid="map" />
+  <div class="map-wrap">
+    <div ref="root" class="map-view" data-map-root data-testid="map" />
+    <div v-if="busy" class="map-chip map-loading" role="status" data-testid="map-loading">{{ t('map.loading') }}</div>
+    <div
+      v-else-if="ready && pinFilter !== null && shown.indexed && shown.items === 0"
+      class="map-chip map-empty"
+      role="status"
+      data-testid="map-empty"
+    >{{ t('map.empty_hint') }}</div>
+    <button v-if="overviewChip" type="button" class="map-chip map-overview-off" data-testid="map-overview-off" @click="overviewChip = false">
+      {{ t('map.overview_off') }}
+    </button>
+    <p v-if="attribution.length > 0" class="map-attribution" data-testid="map-attribution">
+      <a
+        v-for="a in attribution"
+        :key="a.href"
+        :href="a.href"
+        @click.prevent="openCredits"
+      >{{ a.text }}</a>
+    </p>
+  </div>
 </template>
 
 <style scoped>
-.map-view {
+.map-wrap { position: absolute; inset: 0; overflow: hidden; }
+.map-view { position: absolute; inset: 0; background: var(--map-bg); }
+
+/* Chips: text on a 90 percent panel plate, 12.4:1 or better (ux.md section A). */
+.map-chip {
   position: absolute;
-  inset: 0;
-  background: var(--map-bg);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 2 * var(--page-pad));
+  padding: var(--s-2) var(--s-5);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--panel) 90%, transparent);
+  color: var(--ink);
+  font: 400 var(--fs-small, 13px) / 1.45 var(--sans);
+  box-shadow: var(--shadow-float);
+  z-index: 800;
+  pointer-events: none;
 }
+.map-loading { bottom: calc(var(--safe-bottom) + var(--target) + var(--s-9)); }
+.map-empty { top: 50%; }
+.map-overview-off {
+  top: calc(var(--safe-top) + var(--target) + var(--s-8));
+  pointer-events: auto;
+  min-height: var(--target);
+}
+
+/* The credit: bottom left, 12 px on a 90 percent panel, always shown with the map, never behind another control (D-UX-19). */
+.map-attribution {
+  position: absolute;
+  left: var(--s-3);
+  bottom: calc(var(--safe-bottom) + var(--s-3));
+  margin: 0;
+  padding: var(--s-1) var(--s-3);
+  border-radius: var(--r-ctl);
+  background: color-mix(in srgb, var(--panel) 90%, transparent);
+  font: 400 12px / 1.4 var(--sans);
+  z-index: 900;
+  display: flex;
+  gap: var(--s-3);
+}
+.map-attribution a { color: var(--ink); text-decoration: underline; display: inline-flex; align-items: center; min-height: 24px; }
 </style>
