@@ -139,7 +139,7 @@ NUXT_PUBLIC_ANDROID_STORE_URL='https://play.google.com/store/apps/details?id=io.
   scripts/site/build-site.sh
 ```
 
-(or put the address in `nuxt.config.ts` in place of `''`). The beta value counts only if it is an
+(or put the address in `nuxt.config.ts` in place of `''`). `scripts/site/build-site.sh` without `--test` sets the beta value to the app's Google Play page by itself (open testing, since 9 December 2026), and `scripts/site/deploy-site.sh --apply` refuses a build that still asks people to join by email. The beta value counts only if it is an
 `https://play.google.com/...` address, and the store value only if it is of the form
 `https://play.google.com/store/apps/details?id=...`; anything else is ignored. If both are set, the store link wins. In
 the first two states the hero line says "A phone app and a map, in beta testing on Android" and the closing section

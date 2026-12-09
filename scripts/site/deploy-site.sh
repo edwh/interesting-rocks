@@ -27,6 +27,11 @@ done
 [ -f "$SRC/index.html" ] || { echo "deploy-site.sh: $SRC is not built; run scripts/site/build-site.sh" >&2; exit 1; }
 [ "$APPLY" = 0 ] || [ -n "${IR_SITE_HOST:-}" ] || { echo "deploy-site.sh: set IR_SITE_HOST to the ssh name of the web host" >&2; exit 1; }
 [ -f "$SRC/404.html" ] || { echo "deploy-site.sh: $SRC has no 404.html" >&2; exit 1; }
+# A build made with --test is the by-invitation state: publishing it would take the Google Play link off the live site.
+if [ "$APPLY" = 1 ] && [ -z "${IR_SITE_ALLOW_INVITE:-}" ] && grep -q 'Ask to join by email' "$SRC/index.html"; then
+	echo "deploy-site.sh: this build asks people to join by email (a --test build?). Build again without --test, or set IR_SITE_ALLOW_INVITE=1 to publish it as it is." >&2
+	exit 1
+fi
 
 # --no-owner --no-group: the files belong to the receiving user (root on the host), not to this machine's user id.
 RSYNC=(rsync -a --no-owner --no-group --delete --chmod=D755,F644 --itemize-changes "$SRC/" "$HOST:$DEST/")

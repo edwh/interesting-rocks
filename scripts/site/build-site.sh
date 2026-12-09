@@ -6,9 +6,12 @@
 # Steps: install the site's packages from its lockfile if they are not there (npm ci, inside site/ only), copy the map's
 # data and the fonts from the rest of the repository, generate the static files, and copy them to build/site/.
 # --test runs the site's tests (site/e2e, headless Chromium, ports 7480 to 7489) on the generated files first.
-# The Android call is chosen by NUXT_PUBLIC_ANDROID_BETA_URL and NUXT_PUBLIC_ANDROID_STORE_URL (neither set: ask to
-# join the beta by email); see site/README.md, "The Android call". Nothing is
-# published: scripts/site/deploy-site.sh does that, and by default only prints what it would do.
+# The Android call is chosen by NUXT_PUBLIC_ANDROID_BETA_URL and NUXT_PUBLIC_ANDROID_STORE_URL; see site/README.md,
+# "The Android call". The app has been on Google Play's open testing since 9 December 2026, so a build made to be
+# published (no --test) links to its Play page as the beta link unless one of the two is set (set either to an empty
+# value for the by-invitation state). A --test build never sets it: the tests of the default state expect "ask to join
+# by email", and build their own copies for the other states. Nothing is published: scripts/site/deploy-site.sh does
+# that, and by default only prints what it would do.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -19,10 +22,15 @@ TEST=0
 for a in "$@"; do
 	case "$a" in
 	--test) TEST=1 ;;
-	-h | --help) sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+	-h | --help) sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
 	*) echo "build-site.sh: unknown argument $a" >&2; exit 2 ;;
 	esac
 done
+
+PLAY_URL='https://play.google.com/store/apps/details?id=io.github.edwh.interestingrocks'
+if [ "$TEST" = 0 ] && [ -z "${NUXT_PUBLIC_ANDROID_BETA_URL+x}" ] && [ -z "${NUXT_PUBLIC_ANDROID_STORE_URL+x}" ]; then
+	export NUXT_PUBLIC_ANDROID_BETA_URL="$PLAY_URL"
+fi
 
 for f in data/layers.json core/src/icons/website-svg.json mobile/app/assets/tokens.json mobile/app/assets/fonts/fonts.css; do
 	[ -e "$REPO/$f" ] || { echo "build-site.sh: $f is missing" >&2; exit 1; }
