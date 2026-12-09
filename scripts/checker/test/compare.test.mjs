@@ -138,3 +138,18 @@ test('diffRecord lists the quiet differences it ignored', () => {
   assert.deepEqual(d.aspects, [])
   assert.deepEqual(d.quiet, ['spacing_or_case'])
 })
+
+test('the same records in another order give the same findings (merged into and split from break ties by key)', () => {
+  const m = (n, ll, o = {}) => rec({ id: `wd-q${n}`, src: `wikidata Q${n}`, name: 'War Memorial', ll, ...o })
+  const before = [m(1, [51, -2]), m(2, [51.0005, -2]), m(3, [50.9995, -2])]
+  const a = JSON.stringify(compareSets(before, [before[1], before[2]]))
+  const b = JSON.stringify(compareSets([before[2], before[0], before[1]], [before[2], before[1]]))
+  assert.equal(a, b)
+  assert.equal(compareSets(before, [before[2], before[1]]).pairs[0].into, 'wd-q2')
+  const s = [rec({ id: 'wd-q10', src: 'wikidata Q10; osm node 5' }), rec({ id: 'wd-q11', src: 'wikidata Q11; osm node 5', ll: [54.54, -3.15] })]
+  const add = rec({ id: 'wd-q12', src: 'wikidata Q12; osm node 5', name: 'Other', ll: [54.6, -3.1] })
+  const x = compareSets(s, [s[0], s[1], add])
+  const y = compareSets([s[1], s[0]], [add, s[1], s[0]])
+  assert.equal(JSON.stringify(x), JSON.stringify(y))
+  assert.equal(x.pairs[0].from, 'wd-q10')
+})

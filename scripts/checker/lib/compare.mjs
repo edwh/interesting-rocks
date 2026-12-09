@@ -216,7 +216,9 @@ export function compareSets(beforeList, afterList, { keyBy = 'ref', quietMoveM =
   }
   // A removal whose reference now sits in a record that was there before (or that has the same name close by) was
   // merged into it.
+  // Survivors in key order, and ties broken by key, so the order the source answered in never changes the result.
   const survivors = [...A].filter(([k]) => B.has(k)).map(([k, rec]) => ({ key: k, rec, before: B.get(k) }))
+    .sort((p, q) => (p.key < q.key ? -1 : p.key > q.key ? 1 : 0))
   for (const r of removed) {
     if (usedR.has(r.key)) continue
     const rr = new Set(refsOf(r.rec))
@@ -225,7 +227,7 @@ export function compareSets(beforeList, afterList, { keyBy = 'ref', quietMoveM =
       const d = near(r.rec, s.rec)
       const byRef = refsOf(s.rec).some((y) => rr.has(y)) && !refsOf(s.before).some((y) => rr.has(y))
       const byName = fold(r.rec.name || '') === fold(s.rec.name || '') && d <= pairRadiusM
-      if ((byRef || byName) && (!best || d < best.d)) best = { s, d }
+      if ((byRef || byName) && (!best || d < best.d)) best = { s, d, byRef }
     }
     if (best) {
       usedR.add(r.key)
@@ -236,7 +238,11 @@ export function compareSets(beforeList, afterList, { keyBy = 'ref', quietMoveM =
   for (const x of added) {
     if (usedA.has(x.key)) continue
     const xr = new Set(refsOf(x.rec))
-    const from = survivors.find((s) => refsOf(s.before).some((y) => xr.has(y)))
+    let from = null
+    for (const s of survivors) {
+      if (!refsOf(s.before).some((y) => xr.has(y))) continue
+      if (!from || near(x.rec, s.rec) < near(x.rec, from.rec)) from = s // the nearest, then the smallest key
+    }
     if (from) {
       usedA.add(x.key)
       pairs.push({ kind: 'split', key: x.key, from: idOf(from.rec, keyBy), distanceM: Math.round(near(x.rec, from.rec)), before: slim(from.before), after: slim(x.rec) })
