@@ -4,6 +4,7 @@
 import { h, render } from 'vue'
 import type { Router } from 'vue-router'
 import NearbyHost from '~/components/alerts/NearbyHost.vue'
+import { REQUIRED_DISCLOSURE_VERSION } from '~/lib/alerts/setup'
 import { createLinkOpener } from '~/lib/boot/links'
 import { buildTestApi } from '~/lib/boot/api'
 import { Boot } from '~/lib/boot/boot'
@@ -82,6 +83,21 @@ export default defineNuxtPlugin({
         },
         locate: async () => void (await useLocationStore(pinia).start()),
         marksCount: () => ({ visited: useMarksStore(pinia).visited.size, wishlist: useMarksStore(pinia).wanted.size }),
+        navigate: async (path) => void (await router.push(path)),
+        // The emulator scripts choose Exploring, accept the disclosure and press Start in one command; the permissions are
+        // the phone's to give (the scripts grant them with adb, or the screen asks for them).
+        exploreStart: async () => {
+          const c = useAlertsStore(pinia).controller
+          await c.setMode('exploring')
+          if (c.state.prefs.disclosureVersion < REQUIRED_DISCLOSURE_VERSION) await c.acceptDisclosure()
+          await c.refresh()
+          await c.start()
+        },
+        exploreStop: async () => useAlertsStore(pinia).controller.stop(),
+        alertsState: () => {
+          const s = useAlertsStore(pinia).state
+          return { mode: s.prefs.mode, state: s.setup.state }
+        },
       })
     }
 

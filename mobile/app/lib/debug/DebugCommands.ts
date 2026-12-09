@@ -40,11 +40,21 @@ export interface DebugDeps {
   locate?(): Promise<void>
   /** How many places are marked now, for the `marks` beacon. */
   marksCount?(): { visited: number; wishlist: number }
+  /** Goes to a page of the app (the router's push). */
+  navigate?(path: string): Promise<void>
+  /** What the Start button does after the person has chosen Exploring and accepted the disclosure: the mode, the acceptance, then start. */
+  exploreStart?(): Promise<void>
+  /** What the Stop button does. */
+  exploreStop?(): Promise<void>
+  /** The alerts mode and the set-up state now, for the `alerts-state` beacon. */
+  alertsState?(): { mode: string; state: string }
 }
 
 const PLACE_ID = /^[a-z0-9-]{1,80}$/
+/** A path inside the app: a leading slash, then letters, digits, dashes, underscores and slashes. */
+const ROUTE_PATH = /^\/(?!\/)[A-Za-z0-9/_-]*$/
 
-const LATER: readonly string[] = ['explore-start', 'explore-stop', 'sync', 'signin', 'report']
+const LATER: readonly string[] = ['sync', 'signin', 'report']
 const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
 /** Runs one command. Never rejects. */
@@ -92,6 +102,25 @@ export function createDebugCommands(d: DebugDeps): (command: string, params: Rec
         return
       case 'marks':
         if (d.marksCount) d.beacon.emit('marks', d.marksCount())
+        return
+      case 'route':
+        if (!ROUTE_PATH.test(p.path ?? '')) {
+          d.log.warn('debug', 'route: a path of the app is required')
+          return
+        }
+        await d.navigate?.(p.path as string)
+        return
+      case 'explore-start':
+      case 'explore-stop':
+        if (!d.exploreStart || !d.exploreStop) {
+          d.log.warn('debug', `${command}: this build has no alerts`)
+          return
+        }
+        await (command === 'explore-start' ? d.exploreStart() : d.exploreStop())
+        if (d.alertsState) d.beacon.emit('alerts-state', d.alertsState())
+        return
+      case 'alerts-state':
+        if (d.alertsState) d.beacon.emit('alerts-state', d.alertsState())
         return
       case 'reset':
         for (const k of RESET_KEYS) await d.prefs.remove(k)

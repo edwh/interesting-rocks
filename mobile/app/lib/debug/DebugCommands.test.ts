@@ -85,8 +85,55 @@ describe('DebugCommands', () => {
 
   it('AU-DBG-10 commands for features of later milestones say they are not in this build instead of failing [REQ-15]', async () => {
     const run = createDebugCommands(deps)
-    for (const c of ['explore-start', 'explore-stop', 'sync', 'signin', 'report']) await run(c, {})
-    expect(fakes.log.find('not in this build')).toHaveLength(5)
+    for (const c of ['sync', 'signin', 'report']) await run(c, {})
+    expect(fakes.log.find('not in this build')).toHaveLength(3)
+  })
+
+  it('AU-DBG-16 route goes to a page of the app, so a script reaches Nearby alerts without driving the menu [REQ-12][REQ-15]', async () => {
+    const went: string[] = []
+    deps.navigate = async (p) => void went.push(p)
+    const run = createDebugCommands(deps)
+    await run('route', { path: '/alerts' })
+    await run('route', { path: '/alerts/layers' })
+    expect(went).toEqual(['/alerts', '/alerts/layers'])
+  })
+
+  it('AU-DBG-17 route refuses what is not a path of the app, and says so [REQ-12][REQ-15]', async () => {
+    const went: string[] = []
+    deps.navigate = async (p) => void went.push(p)
+    const run = createDebugCommands(deps)
+    await run('route', { path: 'https://evil.example/' })
+    await run('route', { path: '//evil.example' })
+    await run('route', { path: '/alerts/../x y' })
+    await run('route', {})
+    expect(went).toEqual([])
+    expect(fakes.log.find('route:')).toHaveLength(4)
+  })
+
+  it('AU-DBG-18 explore-start and explore-stop do what the Start and Stop buttons do, and each is followed by an alerts-state beacon [REQ-12][REQ-15]', async () => {
+    const calls: string[] = []
+    deps.exploreStart = async () => void calls.push('start')
+    deps.exploreStop = async () => void calls.push('stop')
+    deps.alertsState = () => ({ mode: 'exploring', state: 'running' })
+    const run = createDebugCommands(deps)
+    await run('explore-start', {})
+    await run('explore-stop', {})
+    expect(calls).toEqual(['start', 'stop'])
+    expect(fakes.beacon.events).toEqual([
+      { name: 'alerts-state', data: { mode: 'exploring', state: 'running' } },
+      { name: 'alerts-state', data: { mode: 'exploring', state: 'running' } },
+    ])
+  })
+
+  it('AU-DBG-19 explore-start in a build with no alerts says so and does not fail [REQ-12][REQ-15]', async () => {
+    await createDebugCommands(deps)('explore-start', {})
+    expect(fakes.log.find('explore-start')).toHaveLength(1)
+  })
+
+  it('AU-DBG-20 alerts-state emits the mode and the set-up state without starting anything [REQ-12][REQ-15]', async () => {
+    deps.alertsState = () => ({ mode: 'whileOpen', state: 'open' })
+    await createDebugCommands(deps)('alerts-state', {})
+    expect(fakes.beacon.events).toEqual([{ name: 'alerts-state', data: { mode: 'whileOpen', state: 'open' } }])
   })
 
   it('AU-DBG-11 an unknown command is logged and does nothing [REQ-15]', async () => {

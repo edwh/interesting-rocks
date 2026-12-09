@@ -72,7 +72,7 @@ function up(e: PointerEvent): void {
 .nearby {
   margin: 0 calc(var(--s-3) + var(--safe-right)) 0 calc(var(--s-3) + var(--safe-left)); padding: var(--s-3);
   border: 1px solid var(--edge); border-radius: var(--r-card, var(--r-ctl)); background: var(--panel); color: var(--ink);
-  box-shadow: 0 2px 12px rgb(0 0 0 / 0.25); animation: nearby-in 0.2s ease-out; touch-action: pan-y;
+  box-shadow: var(--shadow-float); animation: nearby-in 0.2s ease-out; touch-action: pan-y;
 }
 @media (prefers-reduced-motion: reduce) { .nearby { animation: none; } }
 @keyframes nearby-in { from { transform: translateY(-12px); opacity: 0; } to { transform: none; opacity: 1; } }
