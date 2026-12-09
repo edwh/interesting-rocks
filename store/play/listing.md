@@ -18,7 +18,7 @@ The whole map is carried on your phone. Once the app is installed it works with 
 
 - Layers, filters and search help you find the kind of place you want, near you or anywhere on the map.
 - Tap a place for its photos and directions.
-- Start exploring and your phone buzzes when you walk near a place. The app does not send your position anywhere.
+- Start exploring and your phone buzzes when you walk near a place. Your position stays on your phone: the only position the app sends is a corrected position for a place, if you choose to give one. With online map detail on (you can switch it off), OpenStreetMap is asked for the map pictures of the area you are looking at.
 - Sign in with a link sent to your email address, with no password, to keep track of the places you visit.
 - You do not need an account to look around.
 

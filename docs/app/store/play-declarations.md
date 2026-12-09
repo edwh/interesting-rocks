@@ -340,46 +340,26 @@ permissions follow the table above.**
 | Countries for testing | **United Kingdom** and **Ireland** to begin with | The data covers Britain and Northern Ireland; the privacy notice and the map are written for that area; Ireland is the near neighbour with a visitor interest. Not chosen on a track in this step. |
 | Default language | English (United Kingdom), en-GB | |
 
-### Store listing words (nothing else had been written; no `store/play/listing.md` existed on 9 December 2026)
+### Store listing words
 
-Title (17 of 30): `Interesting Rocks`
+The words are in `store/play/listing.md` (written by another agent on 9 December 2026 at 12:34, before this document
+was finished; used as they are, with one correction of fact). Entered in the Console's default en-GB listing as a draft
+("Save as draft"): name `Interesting Rocks` (17 of 30), short description `Land art, sculpture and odd places of
+Britain on a map that works offline.` (74 of 80) and the full description (about 1,200 of 4,000 characters).
 
-Short description (78 of 80): `Offline map of sculpture, land art, ghost signs and odd places across Britain.`
+The one error of fact corrected in `listing.md`: it said "The app does not send your position anywhere". Decision I-18
+says nothing the app shows may claim that nothing about position leaves the phone: a corrected position for a place that
+a person chooses to give is sent to our server (F5), and online map detail asks OpenStreetMap for the tiles of the area on
+screen (F8). The line now says the position stays on the phone except for that corrected position, and names the map
+pictures.
 
-Full description (limit 4,000):
-
-> Interesting Rocks is a map of the odd, old and beautiful things scattered across Britain and Northern Ireland, more
-> than 100,000 of them: public sculpture and land art (including Andy Goldsworthy and Antony Gormley), stone circles and
-> standing stones, holy wells, caves and show mines, follies, ghost signs, plaques, milestones, notable trees, museums,
-> listed buildings, war memorials and writers' places.
->
-> The whole map is kept on your phone, so it works with no signal, on a hill or in a lane. Open it, zoom, filter the
-> layers you care about, search, and tap a place for what it is, where it is, where the facts came from, when it was
-> last seen, and credited photos when you are online. Directions and distance to a place work from your phone's position.
->
-> Look around with no account. A free account (you sign in with a link we email you; no password) lets you mark places
-> visited, keep a list of places you want to visit, and log a visit: found it, could not find it, it has moved, it is in
-> poor condition. Your notes are read by the person who looks after the map before anyone else sees them.
->
-> Nearby alerts are optional: turn on "While I am out exploring" and the phone buzzes when you come near a place you might
-> like. Your position is used on the phone only; a notice stays on screen while it is on, with a Stop button. There is no
-> "allow all the time" permission.
->
-> Online map detail (on by default) fetches map pictures from OpenStreetMap for the area you are looking at; switch it off
-> in Settings if you prefer. The app has no analytics and sends no crash reports.
->
-> The app shows advertisements in a strip at the bottom: from our own list, with nothing taken from you to choose
-> them.
->
-> This is a beta. Tell us what is wrong at hello@interesting-rocks.org. Map data comes from OpenStreetMap contributors,
-> Wikidata, Wikimedia Commons, Geograph, Open Plaques, Historic England, Historic Environment Scotland, Cadw and other
-> open sources, each credited in the app. For people 13 and over.
-
-Accuracy of each claim: the layer list from `data/layers.json` (119,573 places in 18 layers); the offline map F1; the free
-account and the marks F2; the reports F5 and F6; the alerts F7; online map detail F8; no analytics F13; advertisements
-F12; age F16. The data-source list is the app's credits screen: `core/src/credits/credits.ts` (check it against this list before sending).
-Not claimed: trips, routes, iPhone. The graphics (icon 512 px, feature graphic 1024 x 500, screenshots) are separate
-and are the store-listing agent's work.
+Checked against the facts: about 120,000 places (F1); works offline (F1); layers, filters and search; photos and directions
+on the place card; exploring alerts (F7); sign-in by emailed link with no password (F2); no account needed to look around
+(F2); beta; approximate positions are marked (`core/text/en-GB.json`, `credits.places_body`); data credits (the layers'
+sources in `data/layers.json`). Not claimed: trips, routes, iPhone. It does not mention the advertisement strip; the
+"Contains ads" label that Google adds covers that, and a sentence could be added if the owner wants it said in the words
+too. The icon (512 px) and the feature graphic (1024 x 500) were uploaded by the icon task; **2 to 8 phone screenshots
+are still missing** (the listing cannot be sent without them).
 
 Basis: **differs: this app's listing is its own words; the other app's listing is not copied.**
 
