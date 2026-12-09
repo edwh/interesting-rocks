@@ -1110,6 +1110,9 @@ export interface PlacesStore {
   byNumbers(ns: readonly number[]): Promise<PlaceRow[]>;      // chunks of 500; order not guaranteed
   byIds(ids: readonly string[]): Promise<PlaceRow[]>;         // chunks of 500
   numbersForIds(ids: readonly string[]): Promise<Map<string, number>>;
+  byNumber(n: number): Promise<PlaceRow | null>;              // added in M1: one place (a pin or list row)
+  byId(id: string): Promise<PlaceRow | null>;                 // added in M1: one place (a link or a saved id)
+  namesForNumbers(ns: readonly number[]): Promise<Map<number, string>>;  // added in M1: DOM pin labels; chunks of 500
   card(n: number): Promise<PlaceCard | null>;
   search(q: SearchRequest): Promise<SearchResult>;            // section 13
   countSearch(q: SearchRequest): Promise<number>;
@@ -1131,6 +1134,9 @@ p.lat5, p.lon5, p.name, p.kind, p.grade, p.place, p.seen`. `<flt>` is the filter
 | `byNumbers` | `SELECT PIN FROM places p WHERE p.n IN (?, ?, ...)` | 500 per statement |
 | `byIds` | `SELECT PIN FROM places p WHERE p.id IN (?, ?, ...)` | 500 per statement |
 | `numbersForIds` | `SELECT id, n FROM places WHERE id IN (?, ...)` | 500 per statement |
+| `byNumber` (added in M1) | `byNumbers([n])`: `SELECT PIN FROM places p WHERE p.n IN (?) LIMIT 500`; the first row or null | 1 |
+| `byId` (added in M1) | `byIds([id])`: `SELECT PIN FROM places p WHERE p.id IN (?) LIMIT 500`; the first row or null | 1 |
+| `namesForNumbers` (added in M1) | `SELECT n, name FROM places WHERE n IN (?, ...) LIMIT 500`, duplicates removed first | 500 per statement |
 | `card` | `SELECT PIN, d.group_name, d.artist, d.author, d.region, d.year, d.about, d.note, d.url, d.grid, d.wikidata, d.src, d.seen_by, d.item_count FROM places p LEFT JOIN place_detail d ON d.n = p.n WHERE p.n = ?`; then `SELECT pos, src, page, licence, artist, title, date FROM photos WHERE n = ? ORDER BY pos` | 1 and at most 4 |
 | `aliases` | `SELECT old_id, id FROM id_aliases WHERE old_id IN (?, ...)` | 500 per statement |
 
@@ -1849,3 +1855,72 @@ servers or "download this area" map packs; an iPhone build and its database path
 website's visited, wishlist or edits; syncing settings between devices; a web version that survives two
 tabs writing at once; hosting the data on the server by an automatic job (a person copies the publish
 set).
+
+## 20. As built (milestone 1)
+
+Recorded after milestone 1 was built. Where this list and the sections above disagree, this list says what
+the code does; the sections above are kept as designed.
+
+**Places and paths.**
+- Fixtures are in `core/fixtures/places/` (`v1/`, `v2/`, `grid-vectors.json`, `points-example.hex`,
+  `points-queries.json`, `named-places.json`), not `scripts/app/fixtures` and `core/fixtures/data` (section 5).
+  `pick-fixture.mjs`, `make-v2.mjs` and `write-expected.mjs` are in `scripts/app/lib/`.
+- The shared modules are `core/src/geo/cell.ts` (grid arithmetic, box ranges, `clampBox`, `boxAround`,
+  `coveringBox`) and `core/src/points/points.ts`, not `core/src/data/grid.ts` and `points.ts`.
+- The storage ports are in `core/src/ports/storage.ts` and `installer.ts`, not `core/src/data/ports.ts`.
+- Build output goes to `build/app-data/` (fixtures to `build/fixture-data/v1` and `v2`), not `scripts/app/out`.
+  `make data` bundles the real snapshot into `mobile/public/data/snapshot/` and copies the basemap to
+  `mobile/public/basemap/overview.pmtiles`.
+- Node's test runner takes quoted globs (`node --test "scripts/app/build-*.test.mjs"`), not a folder: Node
+  22.21.1 runs a folder argument as a module.
+
+**Data build.**
+- The radius search of the points reader uses `coveringBox` (exact on the sphere, `asin(sin(r/R)/cos(lat))`)
+  instead of 2.4's `r/(1.1132*cos lat)` box, which missed places at the east and west edges of a 40 km circle.
+  `boxAround` stays as designed for the nearest loop. The Kotlin reader should do the same.
+- F-09 also allows a line break in a photo's artist or title (five real credits have one).
+- Warnings: duplicate pairs compare names case-insensitively (118 within layers plus 42 across, 160); the
+  "no letter or digit" warning counts 1, not 2 (the second was a Greek name); the Ireland warning is the box
+  lat 51.3 to 55.45, lon at or below -5.8 (635). `manifest.warnings` carries all eleven counts;
+  `manifest.repairs` also has `emptyToNull`.
+- Revision and baseline are read from `scripts/app/data-revision.txt` and `scripts/app/baseline.json` of the
+  repository being built, so a fixture can carry its own (v2 has revision 1).
+- The CREATE statements are forced to LF inside `schema.mjs`, so a CRLF checkout cannot change the bytes.
+- Raw and gzip golden hashes are checked only on Node 22.21.1 with SQLite 3.50.4; elsewhere the content hash only.
+- Open: `MIN_APP_VERSION` in `scripts/app/lib/schema.mjs` is 1.0.0 while `VERSION` is 0.1.0, so every build
+  says it needs a newer app and rule 3 would refuse every network update. M1 runs from the bundled copy only.
+
+**Storage (section 8).**
+- `PlacesStore` has three more queries, `byNumber`, `byId` and `namesForNumbers` (8.2, marked "added in M1").
+- `Services` carries a `storage: StorageFactory`; the data store holds the opened `PlacesStore` and `UserStore`,
+  because opening is async, needs the active version and is repeated after an update.
+- `PlaceCard` is `{ place: PlaceRow, detail: PlaceDetail, photos: PhotoRow[] }`; `PlaceSnap` includes `placeId`;
+  `LayerRow.urlPrefixes` and `.kinds` are parsed objects and `curated`, `compact`, `defaultOn` booleans.
+- `restrictTo` is cut into chunks of 450 so a search statement stays under 500 parameters; `IN (...)` lookups use
+  a literal `LIMIT 500`. `SqlDb.all` allows 5,001 rows (`box` and `search` ask for `limit + 1`).
+  `visitedIds()` and `wishlistIds()` page by key, 2,000 at a time.
+- `nearest` re-sorts by haversine; it is exact below 50 km and within the 1 per cent of 1.6 beyond.
+- Reconcile keeps an orphan's `at` when the orphan is already as it would be written (7.2 says `at = now`,
+  which breaks RC-15, a second run changes nothing).
+- `applyRemote*` deletes the row when a newer remote row is a removal; local rows win ties. `deleteReport`
+  deletes only draft and withdrawn reports in the SQL itself.
+- The updater keeps `data.lastCheckAt`, `data.failure` and `data.autoDownload` in the user database settings.
+  Failure codes add `check-failed`, `reconcile` and `self-check`. The bundled manifest is read with a fetch of
+  `data/snapshot/manifest.json` beside the app; the native stage reads the same folder from the APK assets.
+- Extra names: `PlacesStoreWithMeta`, `UserStoreWithWipe.wipeAll()`, `BrowserStorage.flushDb()`,
+  `userDbProblem`, `Updater.rollback()`. The app reads `meta.min_app_version` from the database because
+  `ActiveVersion` has no `minAppVersion`.
+
+**Native installer (`ir-data`, section 11).**
+- The plugin interface is derived from the `DataInstaller` port: one object per call, progress as
+  `stageProgress` events (at most one per 200 ms), errors reject with `code` = `InstallErrorCode` and
+  `data {code, detail, httpStatus}`.
+- No `readPoints` on the plugin: `pointsPath({pointsFile})` gives a path that the app fetches through
+  `Capacitor.convertFileSrc`, so the bytes never cross the bridge. `paths()` was added for the developer corner.
+- `cleanup` always keeps the versions `active.json` names; `writeActive` refuses content that is not format 1,
+  unsafe names or files that are not live.
+- A body cut short before its Content-Length is `io` (part kept); a clean end at the wrong length is `size`
+  (part deleted); a full disk is `no-space`. A `.part` with no saved validator restarts from zero. An early
+  `cancel(requestId)` still cancels that stage.
+- The platform SQLite check (`AndroidDbChecker`) has no automatic test: Robolectric is not a dependency.
+
