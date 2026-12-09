@@ -16,8 +16,10 @@ const props = defineProps<{
   announcement: string
   /** The person has marked this place visited. */
   visited: boolean
+  /** Log a visit is offered on arrival (milestone 4). */
+  canLog?: boolean
 }>()
-const emit = defineEmits<{ back: []; 'show-on-map': []; directions: []; visit: [] }>()
+const emit = defineEmits<{ back: []; 'show-on-map': []; directions: []; visit: []; log: [] }>()
 
 const NOTE_TEXT = computed(() => ({
   'way.rough': t('way.rough', { n: props.view.accuracyM ?? 0 }),
@@ -74,13 +76,16 @@ const hintText = computed(() => {
 
     <template #footer>
       <div class="buttons">
-        <!-- SEAM (milestone 4): when the person has arrived, "Log a visit" is the primary button and Mark as visited
-             the second. Until Log a visit exists, Mark as visited is the primary one. -->
-        <slot name="log" />
+        <!-- Milestone 4: when the person has arrived, "Log a visit" is the primary button and Mark as visited the second.
+             Without `canLog`, Mark as visited is the primary one. -->
+        <button v-if="view.arrived && canLog" type="button" class="btn primary" data-testid="way-log" @click="emit('log')">
+          {{ t('card.log') }}
+        </button>
         <button
           v-if="view.arrived && !visited"
           type="button"
-          class="btn primary"
+          class="btn"
+          :class="{ primary: !canLog }"
           data-testid="way-visit"
           @click="emit('visit')"
         >

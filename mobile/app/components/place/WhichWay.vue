@@ -11,6 +11,7 @@ import type { ActionPlace } from '~/lib/place/actions'
 import { copyText } from '~/lib/place/clipboard'
 import { useCardData } from '~/lib/place/useCardData'
 import { WayThrottle, wayView } from '~/lib/place/way'
+import { openLogVisit } from '~/lib/reports/openLog'
 import type { WayView } from '~/lib/place/way'
 import { useLocationStore } from '~/stores/location'
 import { useMarksStore } from '~/stores/marks'
@@ -139,6 +140,16 @@ function run(f: (p: ActionPlace) => void | Promise<void>): void {
   const p = place.value
   if (p !== null) void f(p)
 }
+
+// Milestone 4: on arrival, Log a visit is the first button (ux.md S-10); it opens over this layer and closes back to it.
+function logVisit(): void {
+  const target = data.target.value
+  if (target === null) {
+    openLogVisit(ui, { placeId: id.value })
+    return
+  }
+  openLogVisit(ui, { placeId: id.value, place: { id: id.value, layer: target.layerKey, name: target.name, pos: [target.lat5 / 1e5, target.lon5 / 1e5], approx: target.approx } })
+}
 </script>
 
 <template>
@@ -151,6 +162,8 @@ function run(f: (p: ActionPlace) => void | Promise<void>): void {
     @back="emit('close')"
     @show-on-map="run((p) => actions.showOnMap(p))"
     @directions="run((p) => actions.directions(p))"
+    :can-log="true"
     @visit="run((p) => actions.visit(p, marks.today()))"
+    @log="logVisit"
   />
 </template>

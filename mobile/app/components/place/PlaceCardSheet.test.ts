@@ -162,4 +162,18 @@ describe('PlaceCardSheet', () => {
     await w.get('[data-testid=sheet-close]').trigger('click')
     expect(w.emitted('close')).toHaveLength(1)
   })
+
+  it('CT-CARDSHEET-14 Log a visit opens over the card with the place, and "Marked as visited." offers it as its action [REQ-08][REQ-09]', async () => {
+    const { w } = await open()
+    const ui = useUiStore()
+    await w.get('[data-testid=card-log]').trigger('click')
+    expect(ui.top).toMatchObject({ kind: LAYER.LOG, key: 'wd-q123', props: { placeId: 'wd-q123', place: { id: 'wd-q123', layer: 'sheepfolds', name: 'Sheepfold at Rydal', pos: [54.45123, -2.99871], approx: false } } })
+    ui.closeLayer(LAYER.LOG)
+    await w.get('[data-testid=card-visit-mark]').trigger('click')
+    await flushPromises()
+    const toast = ui.currentToast
+    expect([toast?.text, toast?.actionLabel]).toEqual([t('card.visit.marked'), t('card.log')])
+    toast?.onAction?.()
+    expect(ui.top?.kind).toBe(LAYER.LOG)
+  })
 })

@@ -26,11 +26,11 @@ function input(over: Partial<WayInput> = {}): WayInput {
   return { permission: 'granted', fix: { ...START, accuracyM: 8 }, heading: null, waitedMs: 0, place: PLACE, units: 'mi', ...over }
 }
 
-function show(over: Partial<WayInput> = {}, extra: { announcement?: string; visited?: boolean } = {}) {
+function show(over: Partial<WayInput> = {}, extra: { announcement?: string; visited?: boolean; canLog?: boolean } = {}) {
   const i = input(over)
   const view = wayView(i)
   const w = mount(WhichWayView, {
-    props: { name: 'Sheepfold at Rydal', view, heading: i.heading?.deg ?? null, announcement: extra.announcement ?? '', visited: extra.visited ?? false },
+    props: { name: 'Sheepfold at Rydal', view, heading: i.heading?.deg ?? null, announcement: extra.announcement ?? '', visited: extra.visited ?? false, canLog: extra.canLog ?? false },
     attachTo: document.body,
     global: { plugins: [kit.pinia] },
   })
@@ -101,6 +101,18 @@ describe('WhichWayView', () => {
     const live = w.get('[data-testid=way-live]')
     expect(live.attributes('aria-live')).toBe('polite')
     expect(live.text()).toBe('Sheepfold at Rydal is 420 yd away, to the north-east.')
+  })
+
+  it('CT-WAY-09 with Log a visit offered, on arrival it is the primary button and Mark as visited the second [REQ-08][REQ-06]', async () => {
+    const at = { lat: PLACE.lat5 / 1e5, lon: PLACE.lon5 / 1e5, accuracyM: 6 }
+    const w = show({ fix: at }, { canLog: true })
+    const log = w.get('[data-testid=way-log]')
+    expect(log.text()).toBe(t('card.log'))
+    expect(log.classes()).toContain('primary')
+    expect(w.get('[data-testid=way-visit]').classes()).not.toContain('primary')
+    await log.trigger('click')
+    expect(w.emitted('log')).toHaveLength(1)
+    expect(show({}, { canLog: true }).find('[data-testid=way-log]').exists()).toBe(false)
   })
 
   it('CT-WAY-08 every button has a name [REQ-06]', () => {

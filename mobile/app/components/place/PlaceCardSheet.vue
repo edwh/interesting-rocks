@@ -16,7 +16,7 @@ import type { SheetSnap } from '~/components/ui/BottomSheet.vue'
 import CardCommunity from '~/components/reports/CardCommunity.vue'
 import CardLogButton from '~/components/reports/CardLogButton.vue'
 import CardMyReports from '~/components/reports/CardMyReports.vue'
-import type { LogPlace } from '~/lib/reports/openLog'
+import { openLogVisit, type LogPlace } from '~/lib/reports/openLog'
 import { useDataStore } from '~/stores/data'
 import PlaceCard from './PlaceCard.vue'
 
@@ -52,7 +52,9 @@ const place = computed<ActionPlace | null>(() => {
 
 const actions = new PlaceActions({
   marks,
-  toast: (text, action) => ui.toast(text, action),
+  // Milestone 4: "Marked as visited." carries the action "Log a visit" (ux.md S-08 "Mark as visited").
+  toast: (text, action) =>
+    ui.toast(text, action ?? (text === t('card.visit.marked') ? { label: t('card.log'), run: () => openLogVisit(ui, logPlace.value ? { placeId: id.value, place: logPlace.value } : { placeId: id.value }) } : undefined)),
   links,
   haptics,
   copy: (text) => copyText(text),
