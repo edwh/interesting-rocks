@@ -50,6 +50,10 @@ The order of work, and where each piece stood at 20:10:
    on the emulator, to internal testing, then open testing, then PRODUCTION for the United Kingdom and Ireland;
    the iPhone and iPad build with the iOS ids through CircleCI, to TestFlight, chosen for the App Store version,
    submitted for review, released automatically when approved. Then wait for each review and answer what comes.
+   Found on the way (20:40) and fixed on the branch: online map detail was fetched but never seen in any build so
+   far, because the offline overview was laid over it (commit "Map: the online tiles go on after the offline
+   overview"; tests CU-BASE-17b and BE-TILES-01). The store screenshots on Play and for the App Store were taken
+   before the fix and show the plain map: retake the place-card one when 0.3.0 is built.
 7. **Still owed from before:** when Apple approves a beta build, the TestFlight link on the website and the mail
    promised to the outside tester (item 2 of the list below).
 
