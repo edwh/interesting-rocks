@@ -15,14 +15,6 @@ untick "Send my phone's position with this report" on the Log a visit screen; th
 sent only when your phone has a position from the last two minutes and the visit is today. A new position for a
 place, if you choose to give one, is sent too. Apart from reports, the app does not send your position to anyone.
 
-## Where your phone was, in a report
-
-We ask for it because it helps the person who looks after the map put a pin in the right place, or see that it is
-already right. Only that person sees it, on our review pages, as a distance and direction from the pin. It is never
-shown to other people, never part of what the app says about a place and never put on the map. It is in the download
-of your data. It goes from our server when you withdraw the report or delete your account. Our reason for holding
-it is to keep the map right (our legitimate interest), and you can leave it out of any report.
-
 ## What leaves your phone, and when
 
 - When you search for a town or postcode and ask it to look it up, the text you typed goes to postcodes.io.
@@ -62,6 +54,14 @@ sees what any website you visit sees.
 We use your email address to sign you in and, if you tick the box, to write about a suggestion. {mailer}
 sends the sign-in emails for us. Our reasons for holding what you send: to run your account and your reports
 (a contract with you), and to keep the map fair and free from abuse (our legitimate interest).
+
+## Where your phone was, in a report
+
+We ask for it because it helps the person who looks after the map put a pin in the right place, or see that it is
+already right. Only that person sees it, on our review pages, as a distance and direction from the pin. It is never
+shown to other people, never part of what the app says about a place and never put on the map. It is in the download
+of your data. It goes from our server when you withdraw the report or delete your account. Our reason for holding
+it is to keep the map right (our legitimate interest), and you can leave it out of any report.
 
 ## Notes you write
 
