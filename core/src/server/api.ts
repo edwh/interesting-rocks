@@ -1,0 +1,108 @@
+// ServerApi: one typed method per endpoint of api.md over ServerClient (names settle N-API-02). Callers handle
+// ServerError; nothing here retries.
+
+import type {
+  ApproveResponse,
+  CreateReportResponse,
+  DeleteAccountResponse,
+  DeletionRequestResponse,
+  DevicesResponse,
+  HealthResponse,
+  MeResponse,
+  OkResponse,
+  PollResponse,
+  RegisterDeviceRequest,
+  RegisterDeviceResponse,
+  Report,
+  ReportListResponse,
+  ReportSummary,
+  SignInStartResponse,
+  StatusChangesResponse,
+  StatusResponse,
+  StoredReport,
+  SuggestionListResponse,
+  SuggestionRequest,
+  SuggestionResponse,
+  SyncRequest,
+  SyncResponse,
+} from '../api/types'
+import { POLL_TIMEOUT_MS, type ServerClient } from './client'
+import { ServerError } from './error'
+
+export interface ServerApi {
+  health(): Promise<HealthResponse>
+  devices: { register(req: RegisterDeviceRequest): Promise<RegisterDeviceResponse> }
+  me(): Promise<MeResponse>
+  signIn: {
+    start(email: string): Promise<SignInStartResponse>
+    poll(request: string): Promise<PollResponse>
+    /** asDevice false sends no bearer, as for a link opened by someone else. */
+    approve(link: string, o?: { asDevice?: boolean }): Promise<ApproveResponse>
+    signOut(): Promise<OkResponse>
+  }
+  account: {
+    devices(): Promise<DevicesResponse>
+    signOutDevice(deviceId: string): Promise<OkResponse>
+    requestDeletion(): Promise<DeletionRequestResponse>
+    deleteAccount(code: string): Promise<DeleteAccountResponse>
+  }
+  sync(req: SyncRequest): Promise<SyncResponse>
+  reports: {
+    /** 201 or 200; both are success (idempotent on the id). */
+    create(report: Report): Promise<CreateReportResponse>
+    list(o?: { cursor?: string; limit?: number; place?: string }): Promise<ReportListResponse>
+    get(id: string): Promise<StoredReport>
+    withdraw(id: string): Promise<StoredReport | ReportSummary>
+  }
+  status(ids: readonly string[]): Promise<StatusResponse>
+  statusChanges(o?: { since?: string; limit?: number }): Promise<StatusChangesResponse>
+  suggestions: {
+    create(req: SuggestionRequest): Promise<SuggestionResponse>
+    list(): Promise<SuggestionListResponse>
+  }
+}
+
+const enc = encodeURIComponent
+
+function query(pairs: [string, string | number | undefined][]): string {
+  const parts = pairs.filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => `${k}=${enc(String(v))}`)
+  return parts.length ? `?${parts.join('&')}` : ''
+}
+
+export function createServerApi(c: ServerClient): ServerApi {
+  return {
+    health: () => c.request({ method: 'GET', path: '/v1/health' }),
+    devices: { register: (req) => c.request({ method: 'POST', path: '/v1/devices', body: req, auth: 'none' }) },
+    me: () => c.request({ method: 'GET', path: '/v1/me' }),
+    signIn: {
+      start: (email) => c.request({ method: 'POST', path: '/v1/auth/start', body: { email } }),
+      poll: (request) => c.request({ method: 'GET', path: `/v1/auth/poll/${enc(request)}`, timeoutMs: POLL_TIMEOUT_MS }),
+      approve: (link, o) => c.request({ method: 'POST', path: '/v1/auth/approve', body: { link }, auth: o?.asDevice === false ? 'none' : 'device' }),
+      signOut: () => c.request({ method: 'POST', path: '/v1/auth/signout' }),
+    },
+    account: {
+      devices: () => c.request({ method: 'GET', path: '/v1/me/devices' }),
+      signOutDevice: (id) => c.request({ method: 'POST', path: `/v1/me/devices/${enc(id)}/signout` }),
+      requestDeletion: () => c.request({ method: 'POST', path: '/v1/me/deletion' }),
+      deleteAccount: (code) => c.request({ method: 'POST', path: '/v1/me/delete', body: { code } }),
+    },
+    sync: (req) => c.request({ method: 'POST', path: '/v1/sync', body: req }),
+    reports: {
+      create: (report) => c.request({ method: 'POST', path: '/v1/reports', body: report }),
+      list: (o) => c.request({ method: 'GET', path: `/v1/reports${query([['cursor', o?.cursor], ['limit', o?.limit], ['place', o?.place]])}` }),
+      get: (id) => c.request({ method: 'GET', path: `/v1/reports/${enc(id)}` }),
+      withdraw: (id) => c.request({ method: 'DELETE', path: `/v1/reports/${enc(id)}` }),
+    },
+    async status(ids) {
+      if (ids.length < 1 || ids.length > 100) {
+        throw new ServerError({ kind: 'invalid', action: 'permanent', retryable: false, detail: 'status takes 1 to 100 ids' })
+      }
+      return c.request({ method: 'GET', path: `/v1/status?ids=${ids.map(enc).join(',')}` })
+    },
+    statusChanges: (o) => c.request({ method: 'GET', path: `/v1/status/changes${query([['since', o?.since], ['limit', o?.limit]])}` }),
+    suggestions: {
+      create: (req) => c.request({ method: 'POST', path: '/v1/suggestions', body: req }),
+      list: () => c.request({ method: 'GET', path: '/v1/suggestions' }),
+    },
+  }
+}
