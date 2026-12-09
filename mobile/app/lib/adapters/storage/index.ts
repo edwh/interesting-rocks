@@ -3,13 +3,19 @@
 // core's `Services`; the phone's plugins are loaded the first time one is used.
 import type { ActiveState, Clock, DataInstaller, PlacesStore, PointsStore, StorageFactory, UserStore } from '@rocks/core/ports'
 import { createBrowserStorage } from './browser'
+import type { NativeFacade } from './nativeDb'
 import type { BrowserStorage } from './browser'
-import { createNativeStorage, loadPhonePlugins } from './phone'
+import { isIosPlatform } from '../env'
+import { createNativeStorage, loadIosPlugins, loadPhonePlugins } from './phone'
 import type { LocksLike } from './webUser'
 
 export interface StorageEnv {
   /** Capacitor.isNativePlatform(): see adapters/env.ts. */
   native: boolean
+  /** On a phone, an iPhone: the installer of iosInstaller.ts in place of `ir-data` (I-22). Omitted: read from the shell. */
+  ios?: boolean
+  /** Which plugins a phone uses; given by tests. Omitted: the real ones for the platform. */
+  plugins?: () => Promise<{ facade: NativeFacade; installer: DataInstaller }>
   /** Only `now` is used (the migration records and the staging times). Omitted: the system clock. */
   clock?: Pick<Clock, 'now'>
 }
@@ -34,7 +40,7 @@ export function createStorage(env: StorageEnv): StorageParts {
     return { storage: b, installer: b.installer, points: b.points, browser: b }
   }
 
-  const plugins = loadPhonePlugins()
+  const plugins = (env.plugins ?? ((env.ios ?? isIosPlatform()) ? loadIosPlugins : loadPhonePlugins))()
   const storage: StorageParts['storage'] = {
     kind: 'native',
     userDbPersistent: true,

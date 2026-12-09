@@ -39,6 +39,10 @@ const config: CapacitorConfig = {
     // env(safe-area-inset-*) only through the --safe-* variables (a doubled inset was the reference app's bug).
     // CapacitorHttp is deliberately not configured: the global patch stays off (D-ARCH-05).
     SystemBars: { insetsHandling: 'native', initialViewportFitValueHint: 'cover' },
+    // iPhone only (I-22): the databases live in Library/CapacitorDatabase, which the plugin creates excluded from iCloud
+    // backup, and the iPhone installer writes the places there (mobile/app/lib/adapters/storage/iosInstaller.ts). Without
+    // it they would be in Documents and backed up. Android ignores the key.
+    CapacitorSQLite: { iosDatabaseLocation: 'Library/CapacitorDatabase' },
   },
 }
 export default config

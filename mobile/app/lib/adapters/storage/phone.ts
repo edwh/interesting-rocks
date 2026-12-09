@@ -1,11 +1,15 @@
 // The phone's storage: the SQLite plugin for the databases and the `ir-data` plugin for installing and updating the
-// data files (data.md 8.4 and 11.1). The only file of this folder that imports a Capacitor package (architecture R3);
+// data files (data.md 8.4 and 11.1); on an iPhone, the installer of iosInstaller.ts in place of `ir-data` (I-22).
+// The only file of this folder that imports a Capacitor package (architecture R3);
 // the plugins are loaded when storage is first used, so the browser build never pulls them in.
 import type { ActiveState, Clock, DataInstaller, PlacesStore, StageProgress, StorageFactory, UserStore } from '@rocks/core/ports'
 import { InstallError } from '@rocks/core/ports'
 import type { InstallErrorCode } from '@rocks/core/ports'
+import { createIosInstaller, filesOverFilesystem } from './iosInstaller'
+import type { FilesystemLike } from './iosInstaller'
 import { openNativeDb } from './nativeDb'
 import type { NativeFacade } from './nativeDb'
+import type { FetchLike } from './webInstaller'
 import { openPlacesStore } from './places'
 import { openUserStore } from './user'
 
@@ -128,6 +132,33 @@ export function createNativeStorage(d: PhoneStorageDeps): StorageFactory {
         throw e
       }
     },
+  }
+}
+
+/**
+ * The iPhone's plugins (decision I-22): the SQLite plugin as on Android, and in place of `ir-data` (Android only) the
+ * installer of iosInstaller.ts over the Filesystem and Network plugins and the web view's own fetch and sqlite-wasm.
+ */
+export async function loadIosPlugins(): Promise<{ facade: NativeFacade; installer: DataInstaller }> {
+  const [{ CapacitorSQLite, SQLiteConnection }, { Capacitor }, { Filesystem }, { Network }, { loadSqlite3 }] = await Promise.all([
+    import('@capacitor-community/sqlite'),
+    import('@capacitor/core'),
+    import('@capacitor/filesystem'),
+    import('@capacitor/network'),
+    import('./sqlWasm'),
+  ])
+  return {
+    facade: new SQLiteConnection(CapacitorSQLite) as unknown as NativeFacade,
+    installer: createIosInstaller({
+      files: filesOverFilesystem(Filesystem as unknown as FilesystemLike, (uri) => Capacitor.convertFileSrc(uri)),
+      fetch: (url, init) => fetch(url, init as RequestInit) as unknown as ReturnType<FetchLike>,
+      sqlite3: loadSqlite3,
+      network: async () => {
+        const s = await Network.getStatus()
+        return { connected: s.connected, metered: s.connectionType === 'cellular' }
+      },
+      baseUri: () => document.baseURI,
+    }),
   }
 }
 

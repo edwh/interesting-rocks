@@ -47,6 +47,11 @@ export interface WebInstallerDeps {
   baseUri: () => string
   /** Injected for tests; defaults to gunzip above. */
   gunzip?: (bytes: Uint8Array) => Promise<Uint8Array>
+  /**
+   * Given each file's unzipped bytes once they have passed every check, before staging goes on (the iPhone's installer
+   * writes them where the SQLite plugin reads them, iosInstaller.ts). A throw fails the stage.
+   */
+  onVerified?: (file: 'db' | 'points', raw: Uint8Array, manifest: Manifest) => Promise<void>
 }
 
 const ACTIVE_KEY = 'active'
@@ -140,6 +145,7 @@ export function createWebInstaller(d: WebInstallerDeps): DataInstaller {
     if (raw.length !== f.bytes || (await sha256Hex(raw)) !== f.sha256) throw new InstallError('hash-raw', `${f.file} unzipped does not match its hash`)
     progress('check', 0, 1)
     await check(file, raw, m)
+    if (d.onVerified) await d.onVerified(file, raw, m)
     await d.files.put(stagingKey(file), gz)
     progress('check', 1, 1)
   }
