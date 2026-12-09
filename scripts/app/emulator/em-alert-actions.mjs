@@ -52,7 +52,8 @@ await scenario('EM-ALERT-05', 'Mark visited on the notification, with the app cl
     const pid = sh(`pidof ${APP_ID}`).trim()
     sh(`run-as ${APP_ID} kill -9 ${pid}`)
     await until('the process to be gone', () => sh(`pidof ${APP_ID}`, { allowFail: true }).trim() !== pid, { timeoutMs: 20_000 })
-    await tapShadeAction('Mark visited')
+    // The kill posts "Exploring paused" above the alert, so the alert's own row is the one to open if it is collapsed.
+    await tapShadeAction('Mark visited', { ofTitle: alert.title })
     collapseShade()
     // The notification is replaced by the confirmation (alerts.md 7.2 step 4).
     const done = await waitNotification('the confirmation', (n) => n.tag === alert.tag && n.title === 'Marked visited', { timeoutMs: 20_000 })
