@@ -124,6 +124,11 @@ test('the queue: a new run drops items it no longer finds, the newest run and th
   // An override item of a source this run did not fetch is kept; with no build, layer items are kept.
   const keep = enqueue(q, [], {}, { reach: { layers: false, sources: new Set() } })
   assert.equal(Object.keys(keep.items).length, 15)
+  // A layer item is dropped only by a run that checked that layer's sources.
+  const rename = toItem(finding(900), '2026-12-09-1325') // a rename in wells
+  const q3 = enqueue({ items: {} }, [rename], {})
+  assert.ok(enqueue(q3, [], {}, { reach: { layers: new Set(['rocks']), candidates: true, sources: new Set() } }).items[rename.key])
+  assert.equal(enqueue(q3, [], {}, { reach: { layers: new Set(['wells']), candidates: true, sources: new Set() } }).items[rename.key], undefined)
   // The cap: at most maxQueue items, the most urgent kept.
   const capped = enqueue({ items: {} }, [...old, ...fresh], {}, { maxQueue: 20 })
   assert.equal(Object.keys(capped.items).length, 20)

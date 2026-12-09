@@ -398,7 +398,7 @@ export async function runCheck(o) {
     }
     for (const c of candidates) state.candidates[`${c.layer}/${c.id}`] ||= name
     const queue = enqueue(readJson(p.queue, { items: {} }), items, readJson(p.judged, {}),
-      { reach: { layers: !!built, sources: new Set(sources.filter((s) => s.status === 'checked').map((s) => s.name)) }, maxQueue: config.judge?.maxQueue ?? 200 })
+      { reach: { layers: new Set(built ? layerResults.filter((l) => l.status === 'checked' || l.status === 'partly checked').map((l) => l.key) : []), candidates: !!built, sources: new Set(sources.filter((s) => s.status === 'checked').map((s) => s.name)) }, maxQueue: config.judge?.maxQueue ?? 200 })
     writeJson(p.queue, queue)
 
     // Keep what accepting needs, then remove the copy.

@@ -59,8 +59,8 @@ export const urgency = (a, b) => rankOf(a.case) - rankOf(b.case) || (a.addedRun 
 
 /**
  * The queue after a run: its items not already judged, added to the queue. o.reach says what the run could have found
- * again: { layers: the dry-run build worked, so every layer item and candidate was looked for; sources: the sources
- * fetched, whose override items were looked for }. A queued item the run could have found and did not is dropped
+ * again: { layers: the layers whose sources it fetched (a Set; or true for all), candidates: the dry-run build
+ * worked, so every candidate was looked for; sources: the sources fetched, whose override items were looked for }. A queued item the run could have found and did not is dropped
  * (its change was accepted, undone at the source or no longer applies), so nobody pays for advice on it. At most
  * o.maxQueue items are kept, the most urgent. An item found again keeps the run that first found it.
  */
@@ -69,7 +69,10 @@ export function enqueue(queue, items, judged, o = {}) {
   const out = {}
   for (const [k, it] of Object.entries(queue.items || {})) {
     if (judged[k]) continue
-    const couldFind = o.reach && (it.case === 'override' ? o.reach.sources?.has(it.source) : !!o.reach.layers)
+    const r = o.reach
+    const couldFind = r && (it.case === 'override' ? !!r.sources?.has(it.source)
+      : it.case === 'candidate' ? !!(r.candidates ?? r.layers)
+        : r.layers instanceof Set ? r.layers.has(it.layer) : !!r.layers)
     if (fresh.has(k) || !couldFind) out[k] = it
   }
   for (const [k, it] of fresh) if (!out[k]) out[k] = it
