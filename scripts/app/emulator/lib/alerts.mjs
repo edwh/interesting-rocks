@@ -104,6 +104,7 @@ export const appIsResumed = () => sh('dumpsys activity activities | grep -E "top
  * wants and, unless `explore` is false, exploring started from the page's own command. Returns when the plugin runs.
  */
 export async function freshApp({ grant = true, settings = QUIET_OFF, high = true, explore = true, parkAt = null } = {}) {
+  collapseShade() // a previous scenario may have left the shade open, and Back would close that and not the app's layer
   forceStop()
   pmClear()
   if (grant) grantAll()
@@ -326,14 +327,19 @@ export async function tapNode(match, { timeoutMs = 20_000 } = {}) {
 }
 
 /** Opens the shade and taps the action button of a notification by its label. */
-export async function tapShadeAction(label) {
+export async function tapShadeAction(label, { ofTitle } = {}) {
   adb(['shell', 'cmd', 'statusbar', 'expand-notifications'])
   try {
-    await tapNode({ text: label }, { timeoutMs: 20_000 })
+    await tapNode({ text: label }, { timeoutMs: 12_000 })
   } catch (e) {
-    // a collapsed notification shows no actions: open the first one once more and look again
-    const header = uiNodes().find((x) => x.id.endsWith('expand_button'))
-    if (header) adb(['shell', 'input', 'tap', String(header.cx), String(header.cy)])
+    // The notification is collapsed and shows no actions: open the row of its title (the chevron on the same line) and look again.
+    const title = ofTitle ?? (label === 'Stop' ? 'Exploring' : null)
+    const nodes = uiNodes()
+    const row = title === null ? null : nodes.find((x) => x.text === title)
+    const chevrons = nodes.filter((x) => x.id.endsWith('expand_button'))
+    const chevron = row ? chevrons.sort((a, b) => Math.abs(a.cy - row.cy) - Math.abs(b.cy - row.cy))[0] : chevrons[0]
+    if (!chevron) throw e
+    adb(['shell', 'input', 'tap', String(chevron.cx), String(chevron.cy)])
     await tapNode({ text: label }, { timeoutMs: 15_000 })
   }
 }
