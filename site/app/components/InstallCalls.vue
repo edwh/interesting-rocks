@@ -13,7 +13,11 @@
         <PhoneIcon />
         <span class="l"><small>Android beta</small><b>Ask to join by email</b></span>
       </a>
-      <a v-if="ios.state === 'beta'" class="call" :href="ios.href" data-testid="call-iphone" rel="noopener">
+      <a v-if="ios.state === 'link'" class="call" :href="ios.href" data-testid="call-iphone" rel="noopener">
+        <PhoneIcon />
+        <span class="l"><small>iPhone and iPad</small><b>Get the app on the App Store</b></span>
+      </a>
+      <a v-else-if="ios.state === 'beta'" class="call" :href="ios.href" data-testid="call-iphone" rel="noopener">
         <PhoneIcon />
         <span class="l"><small>iPhone and iPad beta</small><b>Join the iPhone and iPad beta</b></span>
       </a>

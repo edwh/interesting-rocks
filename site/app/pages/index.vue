@@ -38,7 +38,7 @@
           <article class="card">
             <h3>A buzz when you walk near something</h3>
             <p>Switch on nearby alerts and the phone buzzes when you come close to a place, with its picture on screen. You choose which layers buzz and how near.</p>
-            <p v-if="ios.state === 'beta'" data-testid="buzz-iphone">On iPhone and iPad it buzzes only while the app is open.</p>
+            <p v-if="ios.state !== 'soon'" data-testid="buzz-iphone">On iPhone and iPad it buzzes only while the app is open.</p>
             <PhoneShot class="shot" name="app-buzz" alt="A nearby alert in the app: Arbor Low stone circle, about 70 yards south, with its photo and buttons to mark it visited or get directions." />
           </article>
         </div>
@@ -89,7 +89,7 @@
         <ul>
           <li>Logging a visit, with the day and a note.</li>
           <li>Reporting what you find: a place that has gone, a pin in the wrong spot, or a place that is missing.</li>
-          <li v-if="ios.state !== 'beta'">An iPhone app. Until it is made, this site and the Android app are the only ways in.</li>
+          <li v-if="ios.state === 'soon'">An iPhone app. Until it is made, this site and the Android app are the only ways in.</li>
         </ul>
       </div>
     </section>

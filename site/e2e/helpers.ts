@@ -1,6 +1,8 @@
 // What the tests share: the real data, the hosts the site may use, and the answers given in place of the internet.
 import type { BrowserContext, Page } from '@playwright/test'
-import { readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -72,6 +74,27 @@ export function watchHosts(page: Page): Set<string> {
 
 export async function waitForMap(page: Page): Promise<void> {
   await page.locator('#map[data-ready="yes"]').waitFor()
+}
+
+/**
+ * A scratch copy of the repository for scripts/site/build-site.sh, outside the repository: the script itself and the
+ * given files beside it in scripts/site/ (such as android-store-url.txt), and the rest (site/, data/, core/, mobile/)
+ * linked to the real folders. The address files are written only here, never in the repository.
+ */
+export function scriptCopy(files: Record<string, string>): string {
+  const dir = mkdtempSync(join(tmpdir(), 'site-script-'))
+  mkdirSync(join(dir, 'scripts', 'site'), { recursive: true })
+  copyFileSync(join(REPO, 'scripts', 'site', 'build-site.sh'), join(dir, 'scripts', 'site', 'build-site.sh'))
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, 'scripts', 'site', name), text)
+  for (const d of ['site', 'data', 'core', 'mobile']) symlinkSync(join(REPO, d), join(dir, d))
+  return dir
+}
+
+/** Runs the scratch copy's build-site.sh with no NUXT_PUBLIC_ value but those given. */
+export function runScript(dir: string, args: string[], env: Record<string, string> = {}): { status: number; out: string; err: string } {
+  const base = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('NUXT_PUBLIC_') && k !== 'SITE_OUT_DIR'))
+  const r = spawnSync('bash', [join(dir, 'scripts', 'site', 'build-site.sh'), ...args], { env: { ...base, DISPLAY: '', ...env }, encoding: 'utf8', timeout: 180_000 })
+  return { status: r.status ?? -1, out: r.stdout, err: r.stderr }
 }
 
 export const SIZES = { phone: { width: 360, height: 740 }, desktop: { width: 1280, height: 800 } }
