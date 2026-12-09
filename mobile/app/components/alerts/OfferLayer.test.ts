@@ -16,6 +16,7 @@ vi.mock('~/stores/alerts', () => ({
 }))
 
 import OfferLayer from './OfferLayer.vue'
+import DisclosureScreen from './DisclosureScreen.vue'
 
 describe('the first-start offer', () => {
   it('CT-OFFER-01 says what the phone will do in the words of the explanation, with Turn it on as the main button and Not now [REQ-12][REQ-14]', async () => {
@@ -33,6 +34,17 @@ describe('the first-start offer', () => {
     w.unmount()
     // Answered: leaving does not count as Not now as well.
     expect(calls).toEqual(['turnOn'])
+  })
+
+  it('CT-OFFER-05 the offer and the explanation say the same, and nothing a signed-out phone cannot do: its alert has no Mark visited (I-25) [REQ-09][REQ-12]', () => {
+    const offer = mount(OfferLayer)
+    const explanation = mount(DisclosureScreen, { props: { variant: 'exploring' } })
+    for (const w of [offer, explanation]) {
+      expect(w.text()).toContain(t('alerts.disclosure.body2'))
+      expect(w.text()).not.toMatch(/marking a place visited from an alert/i)
+    }
+    expect(t('alerts.disclosure.body2')).toBe('An alert never marks a place visited for you.')
+    offer.unmount()
   })
 
   it('CT-OFFER-02 Not now, and leaving the screen unanswered (Back, another screen), are both remembered as Not now [REQ-12]', async () => {

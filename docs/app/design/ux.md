@@ -1874,7 +1874,7 @@ alerts.md's `AlertSettings`.
 | `layers.hint` | These are separate from the layers you see on the map. Crowded layers start off, because they would buzz every few steps in a town. |
 | `disclosure.title` | Buzz me when I am near something |
 | `disclosure.body` | Interesting Rocks uses your phone's location to tell you when you are near a place you have chosen, even when the app is closed or the screen is off, while exploring is switched on. A notice stays on screen the whole time and you can stop it at any time. Your location is checked on your phone and is not sent anywhere. |
-| `disclosure.body2` | Marking a place visited from an alert only records it on your list. |
+| `disclosure.body2` | An alert never marks a place visited for you. |
 | `disclosure_open.title` | Buzz me when I am near something |
 | `disclosure_open.body` | While Interesting Rocks is open, it uses your phone's location to tell you when you are near a place you have chosen. Your location is checked on your phone and is not sent anywhere. |
 | `disclosure.continue` | Continue |
