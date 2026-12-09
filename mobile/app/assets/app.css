@@ -1,0 +1,64 @@
+/* Global rules of the app (ux.md sections A and B). Colours, sizes and type come from tokens.css; the fonts from
+   fonts/fonts.css. Component styles are scoped in their own files. */
+
+/* System-bar insets arrive from the platform through env() (viewport-fit=cover, SystemBars handled natively), and
+   everything else reads these variables only, never env() itself. */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  /* The room the bottom controls or the open sheet's footer take; the snackbar sits above it. Set by the ui store. */
+  --bottom-clear: 0px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+#__nuxt { height: 100%; }
+
+h1, h2, h3 { font-family: var(--serif); font-weight: 500; }
+a { color: var(--sand); }
+button { font: inherit; color: inherit; }
+button:not(:disabled) { cursor: pointer; }
+
+/* Targets are at least 48 px (ux.md D-UX, section B). Inline links inside a sentence are exempt. */
+:where(button, [role="button"], [role="switch"], select, summary) { min-height: var(--target); }
+:where(button, [role="button"], [role="switch"]) { min-width: var(--target); }
+
+/* The focus ring: 3 px in the link colour, 2 px out (ux.md section B). */
+:focus-visible { outline: 3px solid var(--sand); outline-offset: 2px; }
+
+/* Text the screen reader reads and the eye does not. */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* Nothing slides or fades when the phone asks for no animation (ux.md section B). */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* The page of a route fills the screen under the status bar and above the gesture bar. */
+.route-page {
+  min-height: 100%;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  background: var(--panel);
+}

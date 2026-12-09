@@ -1,0 +1,8 @@
+{
+  "name": "Interesting Rocks",
+  "appId": "io.github.edwh.interestingrocks",
+  "debugIdSuffix": ".dev",
+  "scheme": "interestingrocks",
+  "websiteUrl": "https://edwh.github.io/interesting-rocks/",
+  "userAgentToken": "InterestingRocks"
+}

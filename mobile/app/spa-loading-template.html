@@ -1,0 +1,42 @@
+<div id="ir-loading" role="status" aria-live="polite" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;box-sizing:border-box;background:var(--panel);color:var(--ink);font-family:var(--sans);text-align:center">
+  <h1 style="margin:0;font-family:var(--serif);font-weight:500;font-size:var(--fs-app-title);line-height:var(--lh-app-title)">Interesting Rocks</h1>
+  <p id="ir-loading-status" style="margin:0">Opening the map…</p>
+  <p id="ir-loading-still" hidden style="margin:0;color:var(--muted)">Still starting</p>
+  <button id="ir-loading-details-button" type="button" hidden style="min-height:48px;padding:0 16px;border:1px solid var(--edge);border-radius:var(--r-ctl);background:var(--panel);color:var(--ink)">Show details</button>
+  <pre id="ir-loading-details" hidden style="max-width:100%;overflow:auto;margin:0;padding:12px;text-align:left;white-space:pre-wrap;word-break:break-word;font-family:var(--mono);font-size:var(--fs-caption);border:1px solid var(--rule);border-radius:var(--r-panel)"></pre>
+</div>
+<script>
+  // Before Vue mounts (architecture.md 6.1 step 0): any script error prints its message here instead of leaving a
+  // blank page, and after eight seconds the page admits it is still starting and offers the details. Nothing here
+  // reaches the network. The words match the catalogue's start.title and start.opening.
+  (function () {
+    var lines = []
+    var details = document.getElementById('ir-loading-details')
+    function note(text) {
+      lines.push(String(text))
+      if (details) details.textContent = lines.join('\n')
+      var button = document.getElementById('ir-loading-details-button')
+      if (button) button.hidden = false
+    }
+    window.addEventListener('error', function (e) {
+      note('Error: ' + (e && e.message ? e.message : 'unknown') + (e && e.filename ? ' (' + e.filename + ':' + e.lineno + ')' : ''))
+      var status = document.getElementById('ir-loading-status')
+      if (status) status.textContent = 'Something went wrong. Try again.'
+      if (details) details.hidden = false
+    })
+    window.addEventListener('unhandledrejection', function (e) {
+      var r = e && e.reason
+      note('Rejected: ' + (r && r.message ? r.message : String(r)))
+      if (details) details.hidden = false
+    })
+    window.__irStartedAt = Date.now()
+    setTimeout(function () {
+      var still = document.getElementById('ir-loading-still')
+      var button = document.getElementById('ir-loading-details-button')
+      if (still) still.hidden = false
+      if (button) button.hidden = false
+    }, 8000)
+    var button = document.getElementById('ir-loading-details-button')
+    if (button) button.addEventListener('click', function () { if (details) details.hidden = !details.hidden })
+  })()
+</script>

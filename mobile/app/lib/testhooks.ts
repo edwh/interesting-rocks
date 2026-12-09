@@ -31,6 +31,8 @@ export interface Delays {
   workerReadyMs: number
   /** Stage B waits for the pins this long at most (6.1 step 8). */
   stageBWaitMs: number
+  /** A stage B job that has not finished after this long is given up on and logged (6.2 step 8). */
+  stageBJobMs: number
 }
 
 export const DEFAULT_DELAYS: Readonly<Delays> = {
@@ -55,6 +57,7 @@ export const DEFAULT_DELAYS: Readonly<Delays> = {
   beaconQuietMs: 0,
   workerReadyMs: 3000,
   stageBWaitMs: 3000,
+  stageBJobMs: 10000,
 }
 
 export type BootStage =
