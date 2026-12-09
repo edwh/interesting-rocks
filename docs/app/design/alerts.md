@@ -49,6 +49,7 @@ Research is cited, not repeated: `../research/location-alerts.md` ("LA"), `../re
 | D-ALERT-24 | No battery-optimisation exemption is ever requested. After a detected kill the page may offer a link to the system battery settings. | Play policy (LA 3.4). | 12 |
 | D-ALERT-25 | The engine rejects position jumps (more than 55 m/s over 20 s or less) unless the next fix agrees with the jump. | A 400 m GPS spike must not fire alerts. | 12 |
 | D-ALERT-26 | Silence is a signal: when a request that is not already high accuracy gives no position for its interval plus its maximum delay, the plan asks for high accuracy for at most 2 minutes, and steps down by its ordinary rules once positions come (section 4.7 rule 6). | A balanced request can give nothing at all in open country (no Wi-Fi, a weak or absent signal, or the phone's location accuracy switched off), and the plan moved only on positions, so a walker could reach a standing stone with GPS never asked for (found on 0.2.0 on the emulator, which has no network position provider). | 12 |
+| D-ALERT-27 | High accuracy is never held without a precise position to show for it: a position too coarse to decide on that puts a place under 300 m away asks for a burst of at most 2 minutes, not for level 0 for good, and asks again only at the silence rule's doubling waits unless it shows the phone has moved for sure; level 0 held by a precise position ends after 2 minutes with no position at all (section 4.7 rule 7). | A phone lying indoors that gets only Wi-Fi or cell positions, or one coarse position and then nothing, held GPS on for as long as exploring ran (review 3, FA-01), against D-ALERT-07's "a phone left on a desk costs little". | 12 |
 
 ## 2. The plugin's TypeScript interface
 
@@ -508,7 +509,8 @@ onFix(f):
     f.accuracyM is known and finite and f.elapsedMs > last.elapsedMs (or last == null), run the plan step (9) with
     nearestM = max(0, nearest(f) - f.accuracyM), stationary = false and the speed and streaks as they are; nothing
     else changes (not last, the speed, the anchor, the streaks, the nearest reported). A coarse fix can move the plan but
-    never decide an alert (review 2, AN-02; trace coarse-fix-walk).
+    never decide an alert (review 2, AN-02; trace coarse-fix-walk). When it would put the plan at level 0, the plan step
+    is rule 7 of section 4.7 (`Plan.coarse`), not `Plan.next`: a bounded burst, or nothing (review 3, FA-01).
  3. if last != null and f.elapsedMs <= last.elapsedMs: return none('stale').
  4. dt = f.elapsedMs - last.elapsedMs; d = dist(last, f)                  (when last != null)
     jump gate: if last != null and 0 < dt <= jumpWindowMs (20000) and d/dt*1000 > jumpSpeedMps (55):
@@ -610,7 +612,7 @@ Levels (the table of LA 4.1, made exact):
 | 1 | `300 <= nearestM < 1000` | balanced | 20000 | 30 | 40000 |
 | 2 | `1000 <= nearestM < 3000` | balanced | 45000 | 75 | 90000 |
 | 3 | `nearestM >= 3000` or none | balanced | 90000 | 150 | 180000 |
-| S | `stationary` and not `inside` | balanced | 120000 | 50 | 240000 |
+| S | `stationary` and not `inside`; also after a burst asked for by a coarse position found nothing (rule 7) | balanced | 120000 | 50 | 240000 |
 
 Rules:
 
@@ -642,6 +644,11 @@ Rules:
    c. A burst ends at the first position, from which the ordinary rules carry on (a slower level after 60 s). With no
       position in `planSilenceBurstMs` (120000) the level and request from before the burst come back and the clock
       starts again.
+   d. Level 0 held by a position (not a burst), with no position at all for `planSilenceBurstMs` (120000), gives way to
+      level 1 (its table request) as a burst that found nothing would: the count of bursts goes up by one and the clock
+      starts again, so the next burst comes at level 1's doubled wait (D-ALERT-27).
+   A call made later than the time named (the platform's alarm may be delivered late, section 8.3) acts at the time it
+   is made, and every wait after it counts from then, so a late call never makes the next one early.
 
    Why these figures. The wait is the plan's own: the request was made in the expectation of a position within its
    interval, and the batching delay is how late Android may hand it over. At level 1 the walker of the plan's worst
@@ -653,14 +660,42 @@ Rules:
    whose radius is 150 m). The burst of 2 minutes is long enough for a warm GPS start; the doubling and the 10-minute
    cap are for a phone that finds itself nowhere, in a drawer or a bag (trace `silence-drawer`): then GPS is asked for
    at most 2 minutes in 12, and a phone that does get positions but has not moved is asked once in 10 minutes and
-   steps down after 60 s. Rule b asks nothing at level 0, which is already high accuracy; a phone that loses GPS while
-   a place is under 300 m away keeps asking, as before.
+   steps down after 60 s. Rule b asks nothing at level 0, which is already high accuracy; rule d ends level 0 when 2
+   minutes of it bring no position at all. A walker under the sky at level 0 gets a position every 5 s, so rule d
+   touches only a phone whose GPS has nothing to give (indoors, or the phone's location accuracy switched off), and
+   then 2 minutes is the burst's own figure: as long as a warm start needs, and no longer than a burst may run.
 
    Cost: in open country with no balanced positions at all, a walker's phone runs GPS about half the time (60 s of a
    burst's positions and hold, 60 s of balanced silence), against all the time if the plan simply asked for high
    accuracy everywhere. On a phone whose balanced request does answer, nothing changes: a walker moving the request's
    minimum distance gets positions well within the wait. A phone standing still with a balanced request gets no
    positions by design (the minimum distance), so it sees a burst after 6 minutes standing still, then every 10.
+7. Coarse positions (D-ALERT-27; review 3, FA-01). A fix over the 60 m gate with a known accuracy runs the plan from
+   `nearestM = max(0, nearest - accuracy)`, never stationary (4.4 step 2). When that does not want level 0 it is an
+   ordinary position (rules 1 to 6). When it does (`Plan.coarse`, `coarsePlan`):
+   a. It asks for a burst (rule 6c: high accuracy for at most 120 s, then back, here to S) when it is the first such
+      position since exploring started or since an accepted position showed the phone 50 m from where it stood, or
+      when it lies farther from the last one that asked for a burst (`coarseAnchor`) than their two accuracies
+      together. That last case is a movement for sure, so the count of bursts starts again before this one is counted.
+   b. Any other changes nothing: not the level, not the silence clock, not a burst under way. It is not a position for
+      rule 6.
+   An accepted fix is an ordinary position as before; the 50 m move of step 7 also forgets `coarseAnchor`.
+
+   Why these figures. Positions over 60 m are what a phone gets indoors (Wi-Fi at 61 to 100 m, a cell mast at 500 m to
+   2 km), and with 120,000 places "a place may be under 300 m" is true of most homes for a Wi-Fi position and of nearly
+   every position for a cell one. Before this rule each such position put the plan at level 0 and kept it there, and
+   level 0 has no silence wait, so a phone lying in a drawer asked for GPS for as long as exploring ran. A coarse
+   position is reason enough to look, not to keep looking: the burst is rule 6's own 2 minutes, long enough for a warm
+   GPS start, and if it gives no position good enough to decide on the phone is not under the sky, so it rests at S,
+   the stationary row, which costs only balanced positions. Its next try comes from rule 6b at S's wait doubled and
+   held to 10 minutes (720 s capped to 600 s), so a phone that stays put is asked for GPS at most 2 minutes in 12,
+   the figure D-ALERT-26 already gives for the drawer. Coarse positions jitter, so a movement has to be one the two
+   accuracies cannot explain: for two 80 m Wi-Fi positions 160 m, about 2 minutes of walking; for two cell positions
+   of 900 m 1.8 km, which only real travel gives, and a walker in that case is caught first by the 10-minute tries.
+   A walker under the sky is not slowed: the burst finds a GPS position within seconds, and from there the ordinary
+   rules hold level 0 while positions come (trace `coarse-fix-walk`). Cost for a phone lying still indoors: GPS 2
+   minutes in 12 from the first coarse position on, against all the time before (traces `coarse-drawer`,
+   `coarse-then-silence`).
 
 The initial plan when exploring starts is level 1 (`startPlan`, also when exploring starts again in the same process).
 
@@ -818,6 +853,8 @@ Required traces (file name, what it proves), each with the named test on both si
 | `coarse-fix-walk` | Fixes over 60 m still move the plan (from the nearest place less the accuracy) and never alert; unknown accuracy moves nothing. |
 | `silence-walk` | No position from a balanced request: silence steps up to high accuracy, positions step down, and a walk of 900 m to a standing stone is told at 140 m. |
 | `silence-drawer` | Bursts that find nothing double the wait to a 10-minute cap; a slower level is taken with no further position; standing still keeps the wait long; moving 50 m resets it; a coarse position counts, an unknown-accuracy one does not. |
+| `coarse-drawer` | One precise position 289 m from a well, then only 80 m Wi-Fi positions from where the phone lies: one burst of 120 s, then S and a try every 12 minutes; a coarse position 200 m on asks for high accuracy at once; level 0 held by a precise position ends after 120 s with no position (rule 6d, rule 7). |
+| `coarse-then-silence` | One 900 m cell position 800 m from a well, then nothing, or another mast's position within the two accuracies: high accuracy at most 2 minutes in 12, and a timer always due (rule 7). |
 
 ## 5. What the native side reads
 
