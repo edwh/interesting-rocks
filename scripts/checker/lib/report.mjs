@@ -105,7 +105,7 @@ export function renderMarkdown(report, judgements = {}) {
   out.push(...(nc.length ? nc : ['Everything due was checked.']))
   if (f.candidates.length) {
     out.push('', `## Candidates for hand-curated layers (${f.candidates.length})`, '')
-    for (const c of f.candidates.slice(0, 30)) out.push(`- ${c.layer}: ${c.name} (${c.id}, in ${c.from}${c.artist ? `, by ${c.artist}` : ''})${c.isNew ? ' new' : ''}`)
+    for (const c of f.candidates.slice(0, 30)) out.push(`- ${c.layer}: ${c.name} (${c.id}, in ${c.from}${c.artist ? `, by ${c.artist}` : ''}${c.parts > 1 ? `, mapped as ${c.parts} parts` : ''})${c.isNew ? ', new' : ''}`)
   }
   if (f.aliasCandidates.length) {
     out.push('', `## Alias candidates for scripts/layers/id-aliases.json (${f.aliasCandidates.length})`, '')

@@ -101,18 +101,23 @@ test('the probe reads an ArcGIS layer edit date, and says unknown when it cannot
   assert.equal((await probe(undefined, async () => ({}))).validator, null)
 })
 
-test('candidates for a curated layer: works by its artist in the bulk layers, not near a listed place', () => {
+test('candidates for a curated layer: works by its artist in the bulk layers, not already listed, one per name', () => {
   const layers = [{ key: 'gormley', curated: true }, { key: 'landart', curated: true }, { key: 'artwork' }]
   const built = {
-    gormley: [{ id: 'angel', name: 'Angel of the North', ll: [54.914, -1.589], artist: 'Antony Gormley' }],
-    landart: [{ id: 'sky', name: 'Kielder Skyspace', ll: [55.2, -2.5], artist: 'James Turrell' }],
+    gormley: [{ id: 'angel', name: 'Angel of the North', ll: [54.914, -1.589], artist: 'Antony Gormley' },
+      { id: 'another-place', name: 'Another Place', ll: [53.47, -3.05], artist: 'Antony Gormley' }],
+    landart: [{ id: 'sky', name: 'Kielder Skyspace', ll: [55.2, -2.5], artist: 'James Turrell' }, { id: 'sky2', name: 'Cat Cairn', ll: [55.1, -2.4], artist: 'James Turrell' },
+      { id: 'kelpies', name: 'The Kelpies', ll: [56.02, -3.75], artist: 'Andy Scott' }],
     artwork: [
       { id: 'wd-q1', name: 'Angel (copy)', ll: [54.9141, -1.5891], artist: 'Antony Gormley' },
       { id: 'wd-q2', name: 'Exposure', ll: [51.5, 0.7], artist: 'Antony Gormley' },
+      { id: 'osm-n7', name: 'Exposure', ll: [51.5003, 0.7], artist: 'Antony Gormley' },
+      { id: 'osm-n8', name: 'Another Place', ll: [53.49, -3.06], artist: 'Antony Gormley' },
       { id: 'wd-q3', name: 'Roden Crater study', ll: [53, -2], artist: 'James Turrell' },
       { id: 'wd-q4', name: 'Something', ll: [52, -1], artist: 'Someone Else' },
+      { id: 'wd-q5', name: 'Heavy Horse', ll: [55.86, -4.3], artist: 'Andy Scott' },
     ],
   }
   const c = curatedCandidates(built, layers, { gormley: ['Antony Gormley'], landart: 'own' })
-  assert.deepEqual(c.map((x) => [x.layer, x.id]), [['gormley', 'wd-q2'], ['landart', 'wd-q3']])
+  assert.deepEqual(c.map((x) => [x.layer, x.id, x.parts]), [['gormley', 'osm-n7', 2], ['landart', 'wd-q3', 1]])
 })

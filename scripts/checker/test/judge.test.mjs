@@ -50,6 +50,14 @@ test('the limits: at most maxItems items in at most maxCalls calls; the rest sta
   assert.equal(Object.keys(one.verdicts).length, 20)
 })
 
+test('within a run the owner\'s corrections go first and candidates last', async () => {
+  const items = [toItem(finding(1, { judge: { case: 'candidate', question: 'Add it?' } }), 'r1'), toItem(finding(2, { judge: { case: 'override', question: 'Agree?' } }), 'r1'),
+    toItem(finding(3), 'r1')]
+  const r = await judge({ queue: enqueue({ items: {} }, items, {}), judged: {}, runner: runner('good'), limits: { maxItems: 2, maxCalls: 1 }, now: NOW })
+  assert.deepEqual(Object.values(r.verdicts).map((v) => v.case).sort(), ['override', 'rename'])
+  assert.equal(Object.values(r.queue.items)[0].case, 'candidate')
+})
+
 test('a malformed answer or one about keys not asked is discarded whole, and its items stay queued', async () => {
   for (const mode of ['malformed', 'wrongkey']) {
     const r = await judge({ queue: queueOf(3), judged: {}, runner: runner(mode), limits: { maxItems: 60, maxCalls: 3 }, now: NOW })

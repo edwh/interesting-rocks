@@ -28,6 +28,8 @@ export const VERDICT_SCHEMA = {
   additionalProperties: false,
 }
 
+export const CASE_ORDER = ['override', 'reidentified', 'rename', 'edge', 'candidate']
+
 export const SYSTEM_PROMPT = [
   'You review proposed changes to a public map of interesting places in Britain (public art, standing stones, holy wells, listed buildings, plaques and the like).',
   'Each item asks one question about one change. Answer it with yes, no or unsure, and give a reason of one short sentence.',
@@ -122,8 +124,10 @@ export function claudeRunner({ command = 'claude', prefixArgs = [], model = 'son
  * failed call: the items of that call stay queued for the next run.
  */
 export async function judge({ queue, judged = {}, runner, limits = { maxItems: 60, maxCalls: 3 }, now }) {
+  // Oldest run first; within a run the owner's corrections first and candidates last.
+  const rank = (c) => { const i = CASE_ORDER.indexOf(c); return i < 0 ? CASE_ORDER.length : i }
   const pending = Object.values(queue.items || {}).filter((it) => !judged[it.key])
-    .sort((a, b) => (a.addedRun < b.addedRun ? -1 : a.addedRun > b.addedRun ? 1 : a.key < b.key ? -1 : 1))
+    .sort((a, b) => (a.addedRun < b.addedRun ? -1 : a.addedRun > b.addedRun ? 1 : rank(a.case) - rank(b.case) || (a.key < b.key ? -1 : 1)))
   const take = pending.slice(0, limits.maxItems)
   const size = Math.max(1, Math.ceil(limits.maxItems / Math.max(1, limits.maxCalls)))
   const batches = []
