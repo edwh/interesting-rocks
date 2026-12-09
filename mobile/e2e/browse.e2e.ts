@@ -114,6 +114,24 @@ test.describe('the place card', () => {
   })
 })
 
+test.describe('distance and direction', () => {
+  test('BE-WAY-01 the card and Which way? say the same distance and direction from the position the map holds [REQ-06]', async ({ page, context }) => {
+    await hermetic(page)
+    await context.grantPermissions(['geolocation'])
+    // About a kilometre south of the Angel of the North.
+    await context.setGeolocation({ latitude: 54.9051, longitude: -1.58952, accuracy: 15 })
+    await startOnMap(page)
+    await testid(page, 'map-locate').click()
+    await openCardFromList(page, { search: 'angel', id: 'angel-of-the-north' })
+    const chip = await testid(page, 'card-chip').innerText()
+    expect(chip).toMatch(/^0\.[56] mi north$/)
+    await testid(page, 'card-way').click()
+    await expect(testid(page, 'way-distance')).toHaveText(chip.replace(/ north$/, ''))
+    await expect(testid(page, 'way-direction')).toHaveText('north')
+    await expect(testid(page, 'way-gps')).toContainText('15')
+  })
+})
+
 test.describe('marks kept on the phone', () => {
   test('BE-MARKS-01 visited and want to visit survive a reload, show on the map pins and are listed in Your places [REQ-09]', async ({ page }) => {
     await hermetic(page)

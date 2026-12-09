@@ -45,6 +45,22 @@ describe('WhichWay', () => {
     expect(app.fakes.haptics.calls).toEqual(['success'])
   })
 
+  it('CT-WAYLAYER-01b with a position already known it shows no distance until the place has been read, then the true one [REQ-06]', async () => {
+    const app = await makeContainerApp()
+    const loc = useLocationStore()
+    await loc.refreshPermission()
+    loc.start()
+    app.fakes.position.emit(fix(START))
+    await flushPromises()
+    const w = mount(WhichWay, { props: { placeId: 'wd-q123' }, ...app.mountOptions })
+    wrappers.push(w)
+    // Before the place is read it is not at latitude 0, longitude 0: no figure is shown, and none is held back.
+    expect(w.find('[data-testid=way-distance]').exists()).toBe(false)
+    await flushPromises()
+    expect(w.get('[data-testid=way-distance]').text()).toBe('420 yd')
+    loc.stop()
+  })
+
   it('CT-WAYLAYER-02 the compass turns the arrow, and without one north is up [REQ-06]', async () => {
     const { app, w } = await open()
     app.fakes.position.emit(fix(START))
