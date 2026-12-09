@@ -382,17 +382,3 @@ func WindowSweep(ctx context.Context, db *store.DB, now time.Time) (int, error) 
 }
 
 const oneDay = 24 * time.Hour
-
-// PruneRemoved deletes removal markers older than RemovedKeptFor.
-func PruneRemoved(ctx context.Context, db *store.DB, now time.Time) (int64, error) {
-	var n int64
-	err := db.Tx(ctx, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `DELETE FROM place_status WHERE removed = 1 AND changed_at < ?`, now.Add(-RemovedKeptFor).Unix())
-		if err != nil {
-			return err
-		}
-		n, _ = res.RowsAffected()
-		return nil
-	})
-	return n, err
-}

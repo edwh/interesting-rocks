@@ -19,8 +19,6 @@ const (
 	MayBeGoneNotFound = 3
 	// MayBeGoneGoneFlags: people whose latest log marks it gone, later than the latest find.
 	MayBeGoneGoneFlags = 2
-	// RemovedKeptFor is how long a removal marker stays for clients that sync changes (api.md 9.2: 400 days).
-	RemovedKeptFor = 400 * 24 * time.Hour
 )
 
 // CountingBands are the presence bands whose reports count.

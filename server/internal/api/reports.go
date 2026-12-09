@@ -1,7 +1,6 @@
 package api
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -25,11 +24,7 @@ func init() {
 			{Pattern: "DELETE /v1/reports/{id}", Who: Account, Handler: s.withdrawReport},
 		}
 	})
-	RegisterPrune("reports", func(ctx context.Context, s *Server) error {
-		res, err := reports.Prune(ctx, s.DB, s.Clock.Now())
-		s.log.Info("pruned", "step", "reports", "stale", res.Stale, "deleted", res.Deleted)
-		return err
-	})
+	// Stale parts and withdrawn reports are pruned by the retention step (package prune).
 }
 
 // faultError turns a validation refusal into the one error shape.

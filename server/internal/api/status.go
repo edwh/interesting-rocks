@@ -26,15 +26,15 @@ func init() {
 	privacy.OnPlacesChanged("status", func(ctx context.Context, db *store.DB, now time.Time, places []string) error {
 		return status.Recompute(ctx, db, now, places...)
 	})
-	// The sweeps of design 7.3 and the removal markers' end (3.4). The maturity sweep is meant to run hourly; the
-	// frame has only the daily prune, so it runs there (with MinAccountAge 0, decisions.md I-08, it has nothing to do).
+	// The sweeps of design 7.3 (removal markers are pruned by the retention step, package prune). The maturity sweep
+	// is meant to run hourly; the frame has only the daily prune, so it runs there (with MinAccountAge 0,
+	// decisions.md I-08, it has nothing to do).
 	RegisterPrune("status", func(ctx context.Context, s *Server) error {
 		now := s.Clock.Now()
 		matured, err1 := status.MaturitySweep(ctx, s.DB, now)
 		windowed, err2 := status.WindowSweep(ctx, s.DB, now)
-		removed, err3 := status.PruneRemoved(ctx, s.DB, now)
-		s.log.Info("pruned", "step", "status", "matured", matured, "windowed", windowed, "removed", removed)
-		return errors.Join(err1, err2, err3)
+		s.log.Info("pruned", "step", "status", "matured", matured, "windowed", windowed)
+		return errors.Join(err1, err2)
 	})
 }
 
