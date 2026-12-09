@@ -43,3 +43,6 @@ release is built unsigned and Gradle says so.
 - Version 0.1.0, version code 10000, built from commit 6f1da2d with no server address (the account screens stay
   quiet).
 - The package name is permanent after the first upload.
+- Version 0.2.0, version code 20000, the first build for open testing, built on 9 December 2026 from commit 884ac9f
+  with the live server's address and data address and the owner's values in the privacy notice; every check of the
+  script passed and it was walked signed out on the emulator. The signed-in path was left for a later check.
