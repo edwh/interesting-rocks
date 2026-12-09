@@ -426,6 +426,19 @@ describe('SyncEngine server answers that need a person or a new device', () => {
     expect(h.engine.status().retryAt).not.toBeNull()
   })
 
+  it('CU-SYNC-36 a registration that itself fails after a 401 is logged and waits by the back-off table [REQ-07]', async () => {
+    const a = new FakeJob('outbox')
+    a.behaviour = () => {
+      throw srv({ kind: 'unauthorised', action: 're_register', retryable: false, status: 401, code: 'invalid_token' })
+    }
+    const h = harness({ jobs: [a], onUnauthorised: async () => { throw srv({ kind: 'unreachable' }) } })
+    h.engine.start()
+    await h.engine.idle()
+    expect(a.calls).toHaveLength(1)
+    expect(h.engine.status().retryAt).toBe(h.clock.now() + 30000)
+    expect(h.log.lines.some((l) => l.includes('registering a new device failed'))).toBe(true)
+  })
+
   it('CU-SYNC-35 not_configured thrown by a job is a skip, not a failure [REQ-08]', async () => {
     const a = new FakeJob('outbox')
     a.behaviour = () => {

@@ -348,7 +348,12 @@ export class SyncEngine {
         if (e.action === 're_register') {
           if (!reRegistered && this.d.onUnauthorised) {
             reRegistered = true
-            const res = await this.d.onUnauthorised()
+            let res: 'registered' | 'wait' = 'wait'
+            try {
+              res = await this.d.onUnauthorised()
+            } catch (err) {
+              this.d.log.warn('sync', `${job.name}: registering a new device failed: ${describe(err)}`)
+            }
             if (res === 'registered') continue
           }
           this.failBackoff(job, e, true)
