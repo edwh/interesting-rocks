@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FakeClock } from '@rocks/core/ports'
-import type { StageProgress } from '@rocks/core/ports'
+import type { ActiveState, PlacesStore, StageProgress } from '@rocks/core/ports'
 import { createBrowserStorage } from '../adapters/storage/browser'
 import { placesKey } from '../adapters/storage/webInstaller'
 import type { FetchLike } from '../adapters/storage/webInstaller'
@@ -40,6 +40,27 @@ function fetcher(maps: Array<Record<string, () => Uint8Array | string | null>>, 
   }
 }
 
+/** The browser storage with the phone plugin's rule: one open connection per name (CapacitorSQLite: "Connection <name> already exists"). */
+function onePerName<S extends { openPlaces(a: ActiveState): Promise<PlacesStore> }>(storage: S): S {
+  const open = new Set<string>()
+  return Object.create(storage, {
+    openPlaces: {
+      value: async (a: ActiveState): Promise<PlacesStore> => {
+        const name = a.current.dbName
+        if (open.has(name)) throw new Error(`Connection ${name} already exists`)
+        const store = await storage.openPlaces(a)
+        open.add(name)
+        const close = store.close.bind(store)
+        store.close = async () => {
+          open.delete(name)
+          await close()
+        }
+        return store
+      },
+    },
+  }) as S
+}
+
 interface Setup {
   bundled?: BuiltFixture | null
   idb?: FakeIdbFactory
@@ -48,6 +69,8 @@ interface Setup {
   remote?: BuiltFixture
   remoteBroken?: boolean
   now?: number
+  /** The phone's plugin rule: a second connection with the name of one that is open is refused ("already exists"). */
+  oneConnectionPerName?: boolean
 }
 
 async function start(o: Setup = {}) {
@@ -58,7 +81,8 @@ async function start(o: Setup = {}) {
   if (o.remote) maps.push(host(DATA, o.remote, log, o.remoteBroken))
   const clock = new FakeClock({ nowMs: o.now ?? 50 * 24 * 3600 * 1000 })
   const sqlite3 = await loadSqliteForTests()
-  const storage = createBrowserStorage({ clock, sqlite3: loadSqliteForTests, idb, fetch: fetcher(maps, log), baseUri: () => SITE, online: () => true })
+  const browserStorage = createBrowserStorage({ clock, sqlite3: loadSqliteForTests, idb, fetch: fetcher(maps, log), baseUri: () => SITE, online: () => true })
+  const storage = o.oneConnectionPerName ? onePerName(browserStorage) : browserStorage
   const changes: number[] = []
   const warnings: string[] = []
   const svc = new DataService({
@@ -278,6 +302,17 @@ describe('the data service: first start and every cold start', () => {
     const boot = failing.bootOpen(() => undefined)
     await expect(failing.openUserInMemory()).rejects.toThrow('no memory')
     await expect(boot).rejects.toMatchObject({ code: 'open_failed' })
+  })
+
+  it('AU-DAT-11b putting the bundled places back closes the open connection of that name first, as the phone\'s plugin requires (data-integrity F3) [REQ-05]', async () => {
+    const t = await start({ oneConnectionPerName: true })
+    await Promise.all([t.svc.bootOpen(() => undefined), t.svc.openUser()])
+    await t.svc.resetPlaces()
+    expect(t.svc.updater.lastResult).toEqual({ kind: 'updated', dataVersion: v1.manifest.dataVersion })
+    expect((await t.svc.places!.byNumber(1))!.id).toBeTruthy()
+    // And again: the new connection is the one that is open, and it can be closed and replaced in turn.
+    await t.svc.resetPlaces()
+    expect(t.svc.updater.lastResult).toEqual({ kind: 'updated', dataVersion: v1.manifest.dataVersion })
   })
 
   it('AU-DAT-11 placeLatLon, resetUser and resetPlaces [REQ-05][REQ-09]', async () => {

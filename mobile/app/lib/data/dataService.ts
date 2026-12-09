@@ -86,7 +86,10 @@ export class DataService {
       baseUrl: () => slash(d.dataUrl()),
       appVersion: d.appVersion,
       user,
-      openPlaces: (v) => d.storage.openPlaces(activeOf(v)),
+      openPlaces: async (v) => {
+        await this.freeName(v)
+        return d.storage.openPlaces(activeOf(v))
+      },
       reopen: (a) => this.reopen(a),
       selfCheck: (v) => this.selfCheck(v),
       onDataChanged: (v) => {
@@ -212,7 +215,21 @@ export class DataService {
     if (old !== null && old !== next) await old.close().catch((e) => this.d.log.warn('data', 'the old places database did not close', { error: errText(e) }))
   }
 
+  /**
+   * The phone's plugin keeps one connection per database name and refuses a second ("Connection <name> already exists").
+   * Putting the version that is open back over itself (a repair) promotes a new file under the name that is open, so the
+   * open connection is closed before the name is opened again; it would read the replaced file otherwise. A version with
+   * another name leaves the open one alone, so it keeps serving until the switch.
+   */
+  private async freeName(v: ActiveVersion): Promise<void> {
+    const old = this._places
+    if (old === null || this._active?.current.dbName !== v.dbName) return
+    this._places = null
+    await old.close().catch((e) => this.d.log.warn('data', 'the places database did not close before being put back', { error: errText(e) }))
+  }
+
   private async reopen(a: ActiveState): Promise<void> {
+    await this.freeName(a.current)
     const store = await this.d.storage.openPlaces(a)
     await this.swap(store as PlacesStoreWithMeta, a)
   }
