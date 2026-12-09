@@ -215,6 +215,16 @@ class ExploreRulesTest {
         assertEquals(ExitReason.OTHER, ExitReasons.of(ApplicationExitInfo.REASON_UNKNOWN))
     }
 
+    @Test
+    fun `JV-EXIT-02 the last exit is the app's own process, never the WebView's sandbox process that Android ends a moment later REQ-12`() {
+        val app = "io.example.app"
+        val forceStop = ExitEntry(app, 1000, ApplicationExitInfo.REASON_USER_REQUESTED)
+        val sandbox = ExitEntry("com.google.android.webview:sandboxed_process0:x", 1001, ApplicationExitInfo.REASON_OTHER)
+        assertEquals(LastExit(1000, ExitReason.USER_REQUESTED), ExitReasons.newest(listOf(sandbox, forceStop), app, 0))
+        assertEquals("only exits after the start count", null, ExitReasons.newest(listOf(sandbox, forceStop), app, 1000))
+        assertEquals(null, ExitReasons.newest(listOf(sandbox), app, 0))
+    }
+
     // ---- the boot receiver (3.5) ----
 
     @Test

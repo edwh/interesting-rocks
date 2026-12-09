@@ -163,8 +163,8 @@ data class RuntimeSeams(
         private fun latestExit(context: Context, sinceMs: Long): LastExit? {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
             val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-            val newest = am.getHistoricalProcessExitReasons(context.packageName, 0, 5).filter { it.timestamp > sinceMs }.maxByOrNull { it.timestamp } ?: return null
-            return LastExit(newest.timestamp, ExitReasons.of(newest.reason))
+            val exits = am.getHistoricalProcessExitReasons(context.packageName, 0, 16).map { ExitEntry(it.processName, it.timestamp, it.reason) }
+            return ExitReasons.newest(exits, context.packageName, sinceMs)
         }
     }
 }

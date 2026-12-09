@@ -231,7 +231,19 @@ object ExitReasons {
         -> ExitReason.SYSTEM
         else -> ExitReason.OTHER
     }
+
+    /**
+     * The newest exit of the app's own process after `sinceMs`. Android lists the WebView's sandbox processes under the app
+     * too, and ends them a moment after the app ("isolated not needed"), so the newest entry of the list may be theirs and
+     * would hide a force-stop by the person.
+     */
+    fun newest(exits: List<ExitEntry>, packageName: String, sinceMs: Long): LastExit? =
+        exits.filter { it.processName == packageName && it.timestampMs > sinceMs }.maxByOrNull { it.timestampMs }
+            ?.let { LastExit(it.timestampMs, of(it.reason)) }
 }
+
+/** One entry of Android's list of process exits, as much of it as [ExitReasons.newest] reads. */
+data class ExitEntry(val processName: String, val timestampMs: Long, val reason: Int)
 
 /** Whether, after a restart or an update, the person is asked to tap to resume (alerts.md 3.5). The boot receiver never starts the service. */
 object BootPolicy {
