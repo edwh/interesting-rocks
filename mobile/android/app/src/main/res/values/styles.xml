@@ -13,8 +13,10 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
-        <!-- Between the splash and the first picture of the page the window shows the same green with the icon. -->
-        <item name="android:windowBackground">@drawable/splash</item>
+        <!-- A colour, the app's page colour (tokens.json bg; values-night for a phone in dark mode). Capacitor's SystemBars
+             paints the window behind the status bar with this attribute read as a colour, so the splash drawable here
+             (0.2.0) gave a black status bar over the light pages. scripts/app/android-theme.test.mjs holds it. -->
+        <item name="android:windowBackground">@color/app_page</item>
     </style>
 
 
