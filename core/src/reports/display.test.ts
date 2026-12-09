@@ -133,6 +133,13 @@ describe('reportSummary: the one-line summary of what a report says (ux.md S-13)
     expect(reportSummary({})).toBe('')
     expect(reportSummary({ outcome: 'bogus' as never })).toBe('')
   })
+
+  it('CU-REVIEW-25 a report that carried the phone\'s position says so last; one without says nothing about it [REQ-08][REQ-14]', () => {
+    const fix = { lat: 51.50741, lon: -0.12771, accuracyM: 8 }
+    expect(reportSummary({ ...base, fix })).toBe('Found it · Your position sent')
+    expect(reportSummary({ ...base, outcome: 'not_found', note: 'x', fix })).toBe('Could not find it · Note · Your position sent')
+    expect(reportSummary({ ...base, note: 'x' })).toBe('Found it · Note')
+  })
 })
 
 describe('reasonWords: why a report was refused, in plain words (ux.md S-24)', () => {

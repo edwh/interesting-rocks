@@ -78,7 +78,8 @@ const CONDITION_KEYS = new Set(['good', 'fair', 'poor', 'very_poor', 'cant_tell'
 const ACCESS_KEYS = new Set(['open', 'limited', 'restricted'])
 
 /**
- * What a report says, as short phrases: the outcome, then condition, needs, gone, position, details, access, note.
+ * What a report says, as short phrases: the outcome, then condition, needs, gone, position, details, access, note, and last
+ * whether it carried the phone's position (decision I-31).
  * A report that cannot be read gives nothing.
  */
 export function summaryParts(r: Partial<Report>): string[] {
@@ -95,6 +96,7 @@ export function summaryParts(r: Partial<Report>): string[] {
   if (details.some((d) => d.field !== 'position')) out.push(t('report.sum.details'))
   if (r.access !== undefined && ACCESS_KEYS.has(r.access)) out.push(t('report.sum.access', { label: t(`report.sum.acc_${r.access}` as TextKey) }))
   if (r.note !== undefined && r.note !== '') out.push(t('report.sum.note'))
+  if (r.fix !== undefined && r.fix !== null) out.push(t('report.sum.fix'))
   return out
 }
 
