@@ -34,6 +34,8 @@ class FakeConnection implements NativeConnection {
 
   async open(): Promise<void> {
     this.owner.log.push({ op: 'open', name: this.name })
+    // The real plugin: a connection the native side no longer holds cannot be opened.
+    if (!this.owner.holds(this.name, this.readonly)) throw new Error(`Open: No available connection for database ${this.name}`)
     this.db = this.owner.databaseFor(this.name, this.readonly)
     this.opened = true
   }
@@ -142,8 +144,16 @@ export class FakeSqlitePlugin implements NativeFacade {
     const key = `${database}:${readonly ? 'ro' : 'rw'}`
     if (this.held.has(key)) throw new Error(`Connection ${database} already exists`)
     this.held.add(key)
+    // The JavaScript side lists a connection as its own only once the native call has answered, which takes a
+    // trip over the bridge. A checkConnectionsConsistency that arrives in between closes the new connection
+    // (seen on the emulator when the user database and the places database were opened at the same time).
+    await new Promise<void>((r) => setTimeout(r, 0))
     this.known.add(key)
     return new FakeConnection(this, database, readonly)
+  }
+
+  holds(database: string, readonly: boolean): boolean {
+    return this.held.has(`${database}:${readonly ? 'ro' : 'rw'}`)
   }
 
   async closeConnection(database: string, readonly: boolean): Promise<unknown> {

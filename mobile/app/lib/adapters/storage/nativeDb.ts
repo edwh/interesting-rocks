@@ -44,8 +44,22 @@ function isColumnsRow(v: Record<string, unknown>): boolean {
  * Opens connection `name`. Rule 8: `checkConnectionsConsistency` first and its error ignored (after a WebView reload
  * the native side still holds the connection and createConnection would fail with "already exists"). Rule 9: always
  * `no-encryption`, version 1 (the plugin's own versioning is not used), `readOnly` for the places database.
+ *
+ * Rule 8a: opens never overlap. The plugin lists a connection as the page's own only after its createConnection has
+ * answered, and checkConnectionsConsistency closes every native connection that is not listed: a second open that
+ * checked while the first was between createConnection and open closed it ("No available connection for database me",
+ * seen on the emulator on the second start, when boot opened the user database beside the places database).
  */
-export async function openNativeDb(plugin: NativeFacade, name: string, readOnly: boolean): Promise<SqlDb> {
+const opening = new WeakMap<object, Promise<unknown>>()
+
+export function openNativeDb(plugin: NativeFacade, name: string, readOnly: boolean): Promise<SqlDb> {
+  const before = opening.get(plugin) ?? Promise.resolve()
+  const mine = before.then(() => openOne(plugin, name, readOnly))
+  opening.set(plugin, mine.then(() => undefined, () => undefined))
+  return mine
+}
+
+async function openOne(plugin: NativeFacade, name: string, readOnly: boolean): Promise<SqlDb> {
   try {
     await plugin.checkConnectionsConsistency()
   } catch {

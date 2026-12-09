@@ -36,6 +36,8 @@ export interface DebugDeps {
   resetUser?(): Promise<void>
   /** Marks a place visited (today), wanted, or neither, the way the card's buttons do. */
   markPlace?(id: string, as: 'visited' | 'wishlist' | 'none'): Promise<void>
+  /** Starts watching the position, as the locate button does (the `fix` beacon follows each position). */
+  locate?(): Promise<void>
   /** How many places are marked now, for the `marks` beacon. */
   marksCount?(): { visited: number; wishlist: number }
 }
@@ -84,6 +86,10 @@ export function createDebugCommands(d: DebugDeps): (command: string, params: Rec
         if (d.marksCount) d.beacon.emit('marks', d.marksCount())
         return
       }
+      case 'locate':
+        if (d.locate) await d.locate()
+        else d.log.warn('debug', 'locate: this build has no position')
+        return
       case 'marks':
         if (d.marksCount) d.beacon.emit('marks', d.marksCount())
         return

@@ -11,6 +11,7 @@ import { LAYER, pressBack } from '~/lib/layers'
 import { delays, setApi } from '~/lib/testhooks'
 import { useAppStore } from '~/stores/app'
 import { useDataStore } from '~/stores/data'
+import { useLocationStore } from '~/stores/location'
 import { useMarksStore } from '~/stores/marks'
 import { useSettingsStore } from '~/stores/settings'
 import { useUiStore } from '~/stores/ui'
@@ -74,6 +75,7 @@ export default defineNuxtPlugin({
             await marks.clearWanted(id)
           }
         },
+        locate: async () => void (await useLocationStore(pinia).start()),
         marksCount: () => ({ visited: useMarksStore(pinia).visited.size, wishlist: useMarksStore(pinia).wanted.size }),
       })
     }

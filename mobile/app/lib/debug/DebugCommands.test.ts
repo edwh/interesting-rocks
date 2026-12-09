@@ -124,6 +124,17 @@ describe('DebugCommands', () => {
     expect(fakes.log.find('mark:')).toHaveLength(3)
   })
 
+  it('AU-DBG-15 locate starts watching the position, as the locate button does, so an injected fix reaches the app [REQ-06][REQ-15]', async () => {
+    let started = 0
+    deps.locate = async () => void started++
+    await createDebugCommands(deps)('locate', {})
+    expect(started).toBe(1)
+    // a build that has no position (the e2e fakes) just says so and does not fail
+    deps.locate = undefined
+    await createDebugCommands(deps)('locate', {})
+    expect(fakes.log.find('locate')).toHaveLength(1)
+  })
+
   it('AU-DBG-12 a command that throws is logged and never reaches the caller [REQ-15]', async () => {
     deps.openLink = async () => { throw new Error('boom') }
     await expect(createDebugCommands(deps)('open-link', { url: 'x' })).resolves.toBeUndefined()

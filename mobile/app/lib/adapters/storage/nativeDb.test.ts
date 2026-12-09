@@ -234,4 +234,15 @@ describe('the stores through the native adapter and the rule-enforcing fake', ()
     expect(s).toMatchObject({ same: 2, refreshed: 2, relinked: 4, needsConfirm: 1, orphaned: 1 })
     expect(await user.getSetting('data.reconciled')).toBe('v2')
   })
+
+  it('AU-NAT-23 two databases opened at the same time both open: the check of the second must not close the first before it is opened [REQ-05][REQ-09]', async () => {
+    plugin.install('places_x', buildFixture('v1').db)
+    const user = openNativeDb(plugin, 'me', false)
+    // the places database starts opening just after the user database's connection was created, as boot does
+    while (!plugin.log.some((c) => c.op === 'createConnection' && c.name === 'me')) await Promise.resolve()
+    const places = openNativeDb(plugin, 'places_x', true)
+    const [u, p] = await Promise.all([user, places])
+    expect(await u.all('SELECT 1 AS one LIMIT 1')).toEqual([{ one: 1 }])
+    expect(await p.all('SELECT count(*) AS c FROM places LIMIT 1')).toEqual([{ c: 267 }])
+  })
 })
