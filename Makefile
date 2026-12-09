@@ -175,6 +175,9 @@ verify-android: ## the JVM tests of both plugins (ir-alerts, ir-data), then asse
 	elif [ ! -d mobile/node_modules ]; then $(call skip,android,mobile/node_modules missing: run make install); \
 	fi; $(SUB) run-android
 run-android: android-build
+	@# The JVM tests of ir-alerts read the fixture places (build/fixture-data/v1); a fresh checkout, as in CI, has none
+	@# (29 tests failed there with "the fixture dataset is not built", 9 December).
+	@test -f build/fixture-data/v1/manifest.json || $(SUB) data-fixture
 	$(GRADLE) $(foreach p,$(PLUGINS),:$(p):testDebugUnitTest)
 	@for p in $(PLUGINS); do \
 	  printf '%s JVM tests: ' $$p; cat mobile/plugins/$$p/android/build/test-results/testDebugUnitTest/*.xml \
