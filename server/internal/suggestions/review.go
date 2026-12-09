@@ -43,19 +43,27 @@ type ReviewItem struct {
 const reviewListSQL = `SELECT s.seq, s.id, s.name, COALESCE(s.url, ''), s.covers, COALESCE(s.layer, ''), COALESCE(s.size, ''), s.format, s.licence,
 	COALESCE(s.why, ''), s.i_run_it, s.contact_ok, s.status, s.created_at, s.user_id, CASE WHEN s.contact_ok = 1 THEN u.email END
 	FROM suggestions s LEFT JOIN users u ON u.id = s.user_id
-	WHERE s.status = ? ORDER BY s.seq LIMIT ? OFFSET ?`
+	WHERE s.status = ? AND s.seq > ? ORDER BY s.seq LIMIT ?`
 
 func init() {
 	store.RegisterQuery("suggestions.review_list", reviewListSQL)
 }
 
+// ParseItem reads an item (or a list cursor) as the list gave it: the decimal server number of a suggestion.
+func ParseItem(s string) (int64, bool) {
+	n, err := strconv.ParseInt(s, 10, 64)
+	return n, err == nil && n > 0 && strconv.FormatInt(n, 10) == s
+}
+
 // ValidStatus reports whether s is a status (for the list's filter).
 func ValidStatus(s string) bool { return slices.Contains(Statuses, s) }
 
-// ReviewList returns the suggestions with a status, oldest first, from offset, at most limit, and whether there
-// are more. handle turns a user id into the author handle. A failed read is an error, never an empty list.
-func ReviewList(ctx context.Context, r *sql.DB, handle func(userID int64) string, status string, offset, limit int) ([]ReviewItem, bool, error) {
-	rows, err := r.QueryContext(ctx, reviewListSQL, status, limit+1, offset)
+// ReviewList returns the suggestions with a status, oldest first, after the one whose item is after (0 for the
+// start), at most limit, and whether there are more. The next page starts after the last item shown, so statuses
+// set meanwhile do not make it skip any (an offset did: review round 2, SL-06). handle turns a user id into the
+// author handle. A failed read is an error, never an empty list.
+func ReviewList(ctx context.Context, r *sql.DB, handle func(userID int64) string, status string, after int64, limit int) ([]ReviewItem, bool, error) {
+	rows, err := r.QueryContext(ctx, reviewListSQL, status, after, limit+1)
 	if err != nil {
 		return nil, false, fmt.Errorf("review suggestions: %w", err)
 	}
@@ -98,8 +106,8 @@ func SetStatus(ctx context.Context, db *store.DB, now time.Time, id, item, statu
 	}
 	seq := int64(0)
 	if item != "" {
-		n, err := strconv.ParseInt(item, 10, 64)
-		if err != nil || n <= 0 || strconv.FormatInt(n, 10) != item {
+		n, ok := ParseItem(item)
+		if !ok {
 			return ErrNotFound
 		}
 		seq = n

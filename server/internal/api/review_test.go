@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -123,11 +124,16 @@ func TestReviewAPI(t *testing.T) {
 		if strings.Join(partsOf(onlyNotes), ",") != "x-1/note" {
 			t.Fatalf("kind filter %v", partsOf(onlyNotes))
 		}
+		// Pages follow the cursor each page gives (an opaque string, D-API-09; it was an offset until SL-06).
 		page := queueOf(t, h, rv, "?limit=3")
-		if len(page["items"].([]any)) != 3 || page["next"] != "3" {
+		if len(page["items"].([]any)) != 3 || page["next"] == nil {
 			t.Fatalf("page %s", rkJSON(page["next"]))
 		}
-		rest := queueOf(t, h, rv, "?limit=3&cursor=6")
+		page2 := queueOf(t, h, rv, "?limit=3&cursor="+url.QueryEscape(page["next"].(string)))
+		if strings.Join(partsOf(page2), ",") != "x-1/position,x-1/access,x-1/detail:0" || page2["next"] == nil {
+			t.Fatalf("second page %v", partsOf(page2))
+		}
+		rest := queueOf(t, h, rv, "?limit=3&cursor="+url.QueryEscape(page2["next"].(string)))
 		if strings.Join(partsOf(rest), ",") != "x-1/note" || rest["next"] != nil {
 			t.Fatalf("last page %v", partsOf(rest))
 		}
@@ -322,7 +328,13 @@ func TestReviewAPI(t *testing.T) {
 			}
 			rkPost(t, h, a, r, 201)
 		}
-		q := queueOf(t, h, rv, "?limit=100&cursor=200")
+		q := queueOf(t, h, rv, "?limit=100")
+		for i := 0; i < 2; i++ { // the third page of 100 is the end of the window
+			if len(q["items"].([]any)) != 100 || q["next"] == nil {
+				t.Fatalf("page %d: %d items, next %v", i+1, len(q["items"].([]any)), q["next"])
+			}
+			q = queueOf(t, h, rv, "?limit=100&cursor="+url.QueryEscape(q["next"].(string)))
+		}
 		if q["pending"] != float64(306) || q["waiting"] != float64(6) || len(q["items"].([]any)) != 100 || q["next"] != nil {
 			t.Fatalf("window: pending %v waiting %v items %d next %v", q["pending"], q["waiting"], len(q["items"].([]any)), q["next"])
 		}

@@ -215,8 +215,9 @@ func agrees(a, b agreeKey) bool {
 
 // LoadQueue builds the queue (design 8.1): pending parts of active reports of accounts that are neither muted nor
 // sandbox, ordered by corroboration, kind and age; the first QueueWindow of them are shown. kind filters ("" for
-// all); offset and limit page through the window.
-func LoadQueue(ctx context.Context, db *store.DB, secret []byte, kind string, offset, limit int) (Queue, error) {
+// all); a page is the first limit parts of the window after the cursor (nil for the start), and Next is the cursor
+// of its last part when more follow.
+func LoadQueue(ctx context.Context, db *store.DB, secret []byte, kind string, after *Cursor, limit int) (Queue, error) {
 	rows, err := db.R.QueryContext(ctx, candidatesSQL)
 	if err != nil {
 		return Queue{}, fmt.Errorf("review queue: %w", err)
@@ -277,22 +278,7 @@ func LoadQueue(ctx context.Context, db *store.DB, secret []byte, kind string, of
 		}
 		pending[i].CorroboratedBy = len(others)
 	}
-	sort.SliceStable(pending, func(i, j int) bool {
-		a, b := pending[i], pending[j]
-		if a.CorroboratedBy != b.CorroboratedBy {
-			return a.CorroboratedBy > b.CorroboratedBy
-		}
-		if ka, kb := kindOrder[a.agree.kind], kindOrder[b.agree.kind]; ka != kb {
-			return ka < kb
-		}
-		if a.created != b.created {
-			return a.created < b.created
-		}
-		if a.seq != b.seq {
-			return a.seq < b.seq
-		}
-		return a.Part < b.Part
-	})
+	sort.SliceStable(pending, func(i, j int) bool { return keyOf(pending[i]).before(keyOf(pending[j])) })
 	q := Queue{Items: []Item{}, Pending: len(pending)}
 	var list []Item
 	for _, it := range pending {
@@ -304,15 +290,80 @@ func LoadQueue(ctx context.Context, db *store.DB, secret []byte, kind string, of
 		q.Waiting = len(list) - QueueWindow
 		list = list[:QueueWindow]
 	}
-	if offset < len(list) {
-		end := min(offset+limit, len(list))
-		q.Items = append(q.Items, list[offset:end]...)
-		if end < len(list) {
-			n := strconv.Itoa(end)
-			q.Next = &n
-		}
+	start := 0
+	if after != nil {
+		start = sort.Search(len(list), func(i int) bool { return after.before(keyOf(list[i])) })
+	}
+	end := min(start+limit, len(list))
+	q.Items = append(q.Items, list[start:end]...)
+	if end < len(list) {
+		n := keyOf(list[end-1]).String()
+		q.Next = &n
 	}
 	return q, nil
+}
+
+// Cursor is a place in the queue's order: the sort key of the last item a page showed (review round 2, SL-06).
+// The next page starts after it, so parts decided meanwhile do not make the next page skip any; an offset did.
+type Cursor struct {
+	corr, kind   int
+	created, seq int64
+	part         string
+}
+
+func keyOf(it Item) Cursor {
+	return Cursor{corr: it.CorroboratedBy, kind: kindOrder[it.agree.kind], created: it.created, seq: it.seq, part: it.Part}
+}
+
+// before is the queue's order (design 8.1): more corroboration first, then kind (gone, position, access, detail,
+// note), then the oldest, then the report and the part.
+func (a Cursor) before(b Cursor) bool {
+	if a.corr != b.corr {
+		return a.corr > b.corr
+	}
+	if a.kind != b.kind {
+		return a.kind < b.kind
+	}
+	if a.created != b.created {
+		return a.created < b.created
+	}
+	if a.seq != b.seq {
+		return a.seq < b.seq
+	}
+	return a.part < b.part
+}
+
+// String is the cursor as the queue gives it: corroboration, kind order, created, report number and part,
+// separated by dots.
+func (a Cursor) String() string {
+	return fmt.Sprintf("%d.%d.%d.%d.%s", a.corr, a.kind, a.created, a.seq, a.part)
+}
+
+// ErrBadCursor is a cursor this server did not give.
+var ErrBadCursor = errors.New("review: not a queue cursor")
+
+// ParseCursor reads a cursor the queue gave ("" is the start: nil).
+func ParseCursor(s string) (*Cursor, error) {
+	if s == "" {
+		return nil, nil
+	}
+	f := strings.SplitN(s, ".", 5)
+	if len(f) != 5 || !validPart(f[4]) {
+		return nil, ErrBadCursor
+	}
+	var n [4]int64
+	for i := range 4 {
+		v, err := strconv.ParseInt(f[i], 10, 64)
+		if err != nil || v < 0 || strconv.FormatInt(v, 10) != f[i] {
+			return nil, ErrBadCursor
+		}
+		n[i] = v
+	}
+	c := Cursor{corr: int(n[0]), kind: int(n[1]), created: n[2], seq: n[3], part: f[4]}
+	if c.seq == 0 || n[0] > math.MaxInt32 || kindOrder[KindOf(c.part)] != c.kind {
+		return nil, ErrBadCursor
+	}
+	return &c, nil
 }
 
 // Decision is one decision of E23. Item is the queue item's "item"; without it the report id must name one

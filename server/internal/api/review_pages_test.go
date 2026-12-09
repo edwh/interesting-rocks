@@ -274,10 +274,10 @@ func TestReviewPages(t *testing.T) {
 			rkPost(t, h, a, rkRep("p-"+strings.Repeat("b", i+1), "rocks").with("note", "n"), 201)
 		}
 		page, _ = pageCSRF(t, h, c)
-		if !strings.Contains(page, `href="/review?cursor=50"`) || strings.Count(page, `action="/review/decide"`) != 50 {
+		if !strings.Contains(page, `href="/review?cursor=`) || strings.Count(page, `action="/review/decide"`) != 50 {
 			t.Fatalf("first page: %d forms", strings.Count(page, `action="/review/decide"`))
 		}
-		res := h.Do("GET", "/review?cursor=50&kind=note", "", nil, cookie(c))
+		res := h.Do("GET", nextHref(t, page)+"&kind=note", "", nil, cookie(c))
 		if strings.Count(string(res.Raw), `action="/review/decide"`) != 5 || !strings.Contains(string(res.Raw), `<option value="note" selected>`) {
 			t.Fatalf("second page %d forms", strings.Count(string(res.Raw), `action="/review/decide"`))
 		}

@@ -3,6 +3,7 @@ package web
 import (
 	"html/template"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -266,7 +267,7 @@ func BuildReviewPage(q review.Queue, kind, csrf, done string, recent []review.Re
 		p.Groups[i].Items = append(p.Groups[i].Items, ri)
 	}
 	if q.Next != nil {
-		p.NextURL = "/review?cursor=" + *q.Next
+		p.NextURL = "/review?cursor=" + url.QueryEscape(*q.Next)
 		if kind != "" {
 			p.NextURL += "&kind=" + kind
 		}

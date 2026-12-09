@@ -3,7 +3,6 @@ package api
 import (
 	"errors"
 	"net/http"
-	"strconv"
 
 	"interestingrocks/internal/review"
 )
@@ -29,21 +28,17 @@ func (s *Server) reviewQueue(w http.ResponseWriter, r *http.Request) {
 		s.WriteError(w, r, err)
 		return
 	}
-	offset := 0
-	if c := q.Get("cursor"); c != "" {
-		n, e := strconv.Atoi(c)
-		if e != nil || n < 0 || n > review.QueueWindow {
-			s.WriteError(w, r, BadRequest("cursor", "cursor is not one this server gave."))
-			return
-		}
-		offset = n
+	after, err := review.ParseCursor(q.Get("cursor"))
+	if err != nil {
+		s.WriteError(w, r, BadRequest("cursor", "cursor is not one this server gave."))
+		return
 	}
 	kind := q.Get("kind")
 	if kind != "" && !review.ValidKind(kind) {
 		s.WriteError(w, r, BadRequest("kind", "kind is not a part kind."))
 		return
 	}
-	res, err := review.LoadQueue(r.Context(), s.DB, s.Secret, kind, offset, limit)
+	res, err := review.LoadQueue(r.Context(), s.DB, s.Secret, kind, after, limit)
 	if err != nil {
 		s.WriteError(w, r, err)
 		return

@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"strconv"
 	"strings"
 
 	"interestingrocks/internal/accounts"
@@ -127,11 +126,11 @@ func (s *Server) reviewPage(w http.ResponseWriter, r *http.Request) {
 	if !review.ValidKind(kind) {
 		kind = ""
 	}
-	offset, err := strconv.Atoi(q.Get("cursor"))
-	if err != nil || offset < 0 || offset > review.QueueWindow {
-		offset = 0
+	after, err := review.ParseCursor(q.Get("cursor"))
+	if err != nil {
+		after = nil // a cursor this server did not give: the first page
 	}
-	queue, err := review.LoadQueue(r.Context(), s.DB, s.Secret, kind, offset, 50)
+	queue, err := review.LoadQueue(r.Context(), s.DB, s.Secret, kind, after, 50)
 	var recent []review.Recent
 	if err == nil {
 		recent, err = review.RecentDecisions(r.Context(), s.DB, s.Clock.Now(), acc.UserID)

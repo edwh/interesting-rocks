@@ -3,7 +3,6 @@ package web
 import (
 	"html/template"
 	"net/http"
-	"strconv"
 
 	"interestingrocks/internal/suggestions"
 	"interestingrocks/internal/webtext"
@@ -118,7 +117,7 @@ func suggestionLines(it suggestions.ReviewItem) []string {
 
 // BuildSuggestionsPage turns one page of suggestions into the page. done is "saved", "error" or "" (the result
 // of the last form, from the redirect the server itself chose).
-func BuildSuggestionsPage(items []suggestions.ReviewItem, status string, offset int, more bool, done, csrf string) SuggestionsPage {
+func BuildSuggestionsPage(items []suggestions.ReviewItem, status string, more bool, done, csrf string) SuggestionsPage {
 	p := SuggestionsPage{CSRF: csrf, T: map[string]string{"title": st("title"), "to_queue": rt("to_queue"), "show": rt("show"), "next": rt("next")}}
 	for _, s := range suggestions.Statuses {
 		p.Statuses = append(p.Statuses, ReviewOption{Value: s, Label: st("status." + s), Selected: s == status})
@@ -141,8 +140,8 @@ func BuildSuggestionsPage(items []suggestions.ReviewItem, status string, offset 
 		}
 		p.Cards = append(p.Cards, c)
 	}
-	if more {
-		p.NextURL = "/review/suggestions?status=" + status + "&cursor=" + strconv.Itoa(offset+len(items))
+	if more && len(items) > 0 {
+		p.NextURL = "/review/suggestions?status=" + status + "&cursor=" + items[len(items)-1].Item // after the last one shown
 	}
 	return p
 }
