@@ -74,6 +74,15 @@ describe('passMask', () => {
     expect(rowsPassing({ near: { ...near, radiusM: 0 } })).toEqual([1])
   })
 
+  it('CU-PINFILTER-12 want to visit only draws every wishlist place whatever its layer, tier or access says (WEB-023, WEB-025) [REQ-04][REQ-09]', () => {
+    // Row 3 is in a layer that is off, row 6 is tier 2 under highlights only, row 4 has access that is unticked.
+    const wanted = new Uint32Array([3, 4, 6])
+    expect(rowsPassing({ wanted, wantedOnly: true, layers: [0], highlightsOnly: true, accessMask: 0b0111 })).toEqual([3, 4, 6])
+    // Hide visited is ignored too, as in isShown; a start point still narrows.
+    expect(rowsPassing({ wanted, wantedOnly: true, visited: new Uint32Array([3]), hideVisited: true })).toEqual([3, 4, 6])
+    expect(rowsPassing({ wanted, wantedOnly: true, layers: [], near: { lat5: 5138000, lon5: -236000, radiusM: 500 } })).toEqual([3, 4])
+  })
+
   it('CU-PINFILTER-09 keeps only the rows of a search, given in any order [REQ-04]', () => {
     expect(rowsPassing({ rows: new Uint32Array([8, 2, 5, 40]) })).toEqual([2, 5, 8])
     expect(rowsPassing({ rows: new Uint32Array(0) })).toEqual([])

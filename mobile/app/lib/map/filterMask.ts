@@ -81,13 +81,18 @@ export function passMask(c: Columns, f: PinFilter): { mask: Uint8Array; passing:
   }
   let passing = 0
   for (let i = 0; i < n; i++) {
-    if (layerOn[c.layer[i] as number] === 0) continue
-    if (f.highlightsOnly && c.tier[i] !== 1) continue
-    const a = c.access[i] as number
-    if (a >= 32 || ((f.accessMask >>> a) & 1) === 0) continue
     const row = c.row[i] as number
-    if (visited !== null && hasSorted(visited, row)) continue
-    if (wanted !== null && !hasSorted(wanted, row)) continue
+    if (wanted !== null) {
+      // Want to visit only shows the wishlist and nothing else: layer, tier, access and hide visited are not asked
+      // (WEB-023, WEB-025; core isShown). The start point and typed words below still narrow it.
+      if (!hasSorted(wanted, row)) continue
+    } else {
+      if (layerOn[c.layer[i] as number] === 0) continue
+      if (f.highlightsOnly && c.tier[i] !== 1) continue
+      const a = c.access[i] as number
+      if (a >= 32 || ((f.accessMask >>> a) & 1) === 0) continue
+      if (visited !== null && hasSorted(visited, row)) continue
+    }
     if (rows !== null && !hasSorted(rows, row)) continue
     if (near) {
       const la = c.lat5[i] as number
