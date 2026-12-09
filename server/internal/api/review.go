@@ -91,6 +91,8 @@ func (s *Server) reviewMute(mute bool) http.HandlerFunc {
 		switch {
 		case errors.Is(err, review.ErrNotFound):
 			s.WriteError(w, r, NotFound())
+		case errors.Is(err, review.ErrAmbiguousHandle):
+			s.WriteError(w, r, BadRequest("author", "That author handle belongs to more than one account, so nobody was changed."))
 		case err != nil:
 			s.WriteError(w, r, err)
 		default:

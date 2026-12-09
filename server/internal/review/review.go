@@ -24,6 +24,10 @@ import (
 // ErrNotFound is an unknown author handle.
 var ErrNotFound = errors.New("review: not found")
 
+// ErrAmbiguousHandle is a handle that two or more accounts share (it is 24 bits, so with a few thousand accounts
+// it happens). Muting by it would mute whichever account the scan met first, so it is refused.
+var ErrAmbiguousHandle = errors.New("review: author handle is shared by more than one account")
+
 func init() {
 	store.RegisterQuery("review.candidates", candidatesSQL)
 	store.RegisterQuery("review.users", `SELECT id FROM users`)
@@ -544,14 +548,21 @@ func UserByHandle(ctx context.Context, q interface {
 			return 0, err
 		}
 		if Handle(secret, id) == handle {
-			return id, nil
+			found, matches = id, matches+1
 		}
 	}
 	if err := rows.Err(); err != nil {
 		return 0, err
 	}
-	return 0, ErrNotFound
+	switch matches {
+	case 0:
+		return 0, ErrNotFound
+	case 1:
+		return found, nil
+	}
+	return 0, ErrAmbiguousHandle
 }
+	found, matches := int64(0), 0
 
 // Mute hides (or, with mute false, shows again) an author's reports from the status and the queue, and recomputes
 // every place they reported, in one transaction. The author is not told.
