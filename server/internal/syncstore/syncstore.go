@@ -193,6 +193,16 @@ func hasControl(s string) bool {
 	return false
 }
 
+// cutName keeps a name snapshot to MaxNameLen code points. The name only labels the row in the person's lists, and
+// 74 places of the shipped data have longer names (review round 2, SL-01): refusing the row would drop the visit for
+// good, so the end of an over-long name is cut off (and the spaces left at the cut) instead.
+func cutName(n string) string {
+	if utf8.RuneCountInString(n) <= MaxNameLen {
+		return n
+	}
+	return strings.TrimRight(string([]rune(n)[:MaxNameLen]), " \t")
+}
+
 // Check validates one pushed row (numbers as json.Number) at the server's clock. The device is not read from the
 // row: the caller stamps it. It returns the row or the reason it is refused.
 func Check(m map[string]any, now time.Time) (Row, string) {
@@ -255,10 +265,10 @@ func Check(m map[string]any, now time.Time) (Row, string) {
 	r.At = at
 	if v, has := m["name"]; has {
 		n, ok := str(v)
-		if !ok || utf8.RuneCountInString(n) > MaxNameLen || hasControl(n) {
+		if !ok || hasControl(n) {
 			return r, "bad_name"
 		}
-		r.Name = n
+		r.Name = cutName(n)
 	} else if present {
 		return r, "bad_name"
 	}
