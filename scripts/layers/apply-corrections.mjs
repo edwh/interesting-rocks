@@ -10,7 +10,9 @@
 //   date (a note already there is not added again, so the same file can be applied twice).
 //   --overrides  the overrides file to update (default scripts/layers/overrides.json)
 //   --layers-dir the built layers, to warn about a place that is not in them (default data/layers)
-//   --max-move   skip a change that moves a place further than this many metres (default: warn over 500 m)
+//   --max-move   skip a change that moves a place further than this many metres (default: warn over 500 m, skip
+//                over 50 km). The distance is measured from the built record's position when the layers folder has it,
+//                never only from the file's own "from", which the person who reported can set to anything.
 //   --today      the date written on each correction (default the file's export day)
 // Then rebuild: node scripts/build-layers.mjs
 import fs from 'fs';
@@ -54,32 +56,55 @@ const MOVED_BACK = 3;
 const ACCESS = new Set(['open', 'limited', 'gone']);
 const SET_FIELDS = { name: 400, kind: 400, year: 400, artist: 400, about: 1000 };
 
-// The ids (and source ids) of each layer's built records, read only when the folder holds the layer's files.
-const builtCache = {};
+// The layers the site builds (a change for any other layer is refused, so a layer named "constructor" is not a layer).
+let LAYER_KEYS = null;
+try {
+  const cfg = JSON.parse(fs.readFileSync(new URL('../layers.config.json', import.meta.url), 'utf8'));
+  if (Array.isArray(cfg)) LAYER_KEYS = new Set(cfg.map(l => l && l.key).filter(k => typeof k === 'string'));
+} catch { /* no config: the layer is not checked */ }
+
+// Words that are keys of every JS object, or that an absent value turns into when it is used as a key. Corrections
+// are looked up in plain objects by src or id (build-layers.mjs), so a correction stored under one of these would
+// be applied to every record that has no src, or never stored at all.
+const BAD_KEY = /^(undefined|null|nan)$/i;
+const badKey = k => typeof k !== 'string' || k === '' || BAD_KEY.test(k) || k in Object.prototype || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(k);
+
+// The ids (and source ids) of each layer's built records, with each one's position and name, read only when the
+// folder holds the layer's files.
+const builtCache = new Map();
 function builtKeys(layer) {
-  if (layer in builtCache) return builtCache[layer];
+  if (builtCache.has(layer)) return builtCache.get(layer);
   let names = [];
   try { names = fs.readdirSync(LAYERS_DIR).filter(n => n.startsWith(layer + '-') && /^\d+\.json$/.test(n.slice(layer.length + 1))); } catch { /* no folder */ }
-  if (!names.length) return (builtCache[layer] = null);
-  const keys = new Set();
+  if (!names.length) { builtCache.set(layer, null); return null; }
+  const keys = new Map();
   for (const n of names) {
     let recs = [];
     try { recs = JSON.parse(fs.readFileSync(path.join(LAYERS_DIR, n), 'utf8')); } catch { /* unreadable: no keys */ }
     for (const r of Array.isArray(recs) ? recs : []) {
-      if (r && r.id) keys.add(String(r.id));
-      if (r && r.src) keys.add(String(r.src));
+      const info = { ll: isPos(r?.ll) ? r.ll : null, name: typeof r?.name === 'string' ? r.name : '' };
+      if (r && r.id) keys.set(String(r.id), info);
+      if (r && r.src) keys.set(String(r.src), info);
     }
   }
-  return (builtCache[layer] = keys);
+  builtCache.set(layer, keys);
+  return keys;
 }
+const HARD_MOVE = 50000; // the server refuses a move over 50 km as well, but by the file's own from
+const hasOwn = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k);
 
 let applied = 0;
-for (const c of changes) {
-  if (!c.id || !c.layer) continue;
+for (const c of Array.isArray(changes) ? changes : []) {
+  if (!c || typeof c !== 'object' || !c.id || !c.layer) continue;
   const label = `${c.layer}/${c.id} ${c.name}`;
+  if (typeof c.id !== 'string' || typeof c.layer !== 'string') { console.log(`- ${label}: id and layer must be text, skipped`); continue; }
+  if (LAYER_KEYS && !LAYER_KEYS.has(c.layer)) { console.log(`- ${label}: not a layer of the map, skipped`); continue; }
   // F-7: the build looks a record up by its src first; an id can be renamed by a collision.
   const key = typeof c.src === 'string' && c.src ? c.src : c.id;
-  const old = overrides[c.layer]?.[key];
+  if (badKey(key) || badKey(c.id)) { console.log(`- ${label}: the id or src is not a usable key, skipped`); continue; }
+  const old = hasOwn(overrides, c.layer) && hasOwn(overrides[c.layer], key) ? overrides[c.layer][key] : undefined;
+  const built = builtKeys(c.layer);
+  const rec = built && (built.get(String(c.src || '')) || built.get(String(c.id)));
   const fix = { ...(old || {}) };
   const said = [];
   const warn = [];
@@ -87,10 +112,14 @@ for (const c of changes) {
 
   if (c.to !== undefined && !inArea(c.to)) { console.log(`- ${label}: outside the map's area, skipped`); continue; }
   if (c.to) {
-    const from = isPos(fix.from) ? fix.from : c.from; // F-3: keep the first from
-    const m = isPos(c.from) ? metres(c.from, c.to) : null;
-    const far = isPos(from) ? metres(from, c.to) : m;
-    if (maxMove !== null && far !== null && far > maxMove) { console.log(`- ${label}: moved ${far} m, over --max-move ${maxMove}, skipped`); continue; }
+    // The position the place has now is the built record's; the file's own from is only what the reporter's phone
+    // held, so it is used only when the built record is not there to check against.
+    const ref = rec && rec.ll ? rec.ll : c.from;
+    const from = isPos(fix.from) ? fix.from : ref; // F-3: keep the first from
+    const m = isPos(ref) ? metres(ref, c.to) : null;
+    const far = isPos(from) ? Math.max(metres(from, c.to), m ?? 0) : m;
+    const limit = maxMove !== null ? maxMove : (rec && rec.ll ? HARD_MOVE : null);
+    if (limit !== null && far !== null && far > limit) { console.log(`- ${label}: moved ${far} m, over ${maxMove !== null ? '--max-move ' + maxMove : 'the ' + HARD_MOVE + ' m limit from the built position'}, skipped`); continue; }
     if (isPos(fix.from) && metres(fix.from, c.to) <= MOVED_BACK) {
       delete fix.ll; delete fix.approx; delete fix.from;
       said.push('moved back to its first position');
@@ -99,6 +128,7 @@ for (const c of changes) {
       if (isPos(from)) fix.from = from;
       said.push(m === null ? 'moved (distance unknown)' : `moved ${m} m`);
       if (far !== null && far > LARGE_MOVE) warn.push(`!! large move: ${c.layer}/${c.id} moved ${far} m`);
+      if (isPos(c.from) && rec && rec.ll && metres(c.from, rec.ll) > LARGE_MOVE) warn.push(`!! the file's from is ${metres(c.from, rec.ll)} m from the built position of ${c.layer}/${c.id}: the file does not describe this place`);
     }
     changed = true;
   }
@@ -130,12 +160,13 @@ for (const c of changes) {
       if (already) said.push(`${already} note(s) already there`);
     } else said.push(`${c.notes.length} note(s) kept private`);
   }
-  const built = builtKeys(c.layer);
-  if (changed && built && !built.has(String(c.id)) && !(c.src && built.has(String(c.src)))) warn.push(`!! not in built data: ${c.layer}/${c.id}`);
+  if (changed && built && !rec) warn.push(`!! not in built data: ${c.layer}/${c.id}`);
+  if (changed && rec && rec.name && typeof c.name === 'string' && c.name && c.name !== rec.name) warn.push(`!! name differs from the built record of ${c.layer}/${c.id}: "${c.name}" and "${rec.name}"`);
   for (const w of warn) console.log(w);
   if (!changed) { console.log(`- ${label}: ${said.join(', ') || 'nothing to apply'}`); continue; }
   fix.date = day;
-  (overrides[c.layer] ||= {})[key] = fix;
+  if (!hasOwn(overrides, c.layer) || overrides[c.layer] === null || typeof overrides[c.layer] !== 'object') overrides[c.layer] = {};
+  overrides[c.layer][key] = fix;
   applied++;
   console.log(`+ ${label}: ${said.join(', ')}`);
 }

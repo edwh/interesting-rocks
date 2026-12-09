@@ -139,3 +139,47 @@ test('ST-APPLY-13 apply-corrections idempotent on a second run: the same file tw
   const twice = run(dir, ['--write', '--publish-notes'])
   assert.equal(twice.overrides, once.overrides, 'the website file applied twice')
 })
+
+const EXPORT = '2026-12-08T10:15:00.000Z'
+
+test('ST-APPLY-14 apply-corrections SD-2 keys that are not usable (undefined, null, constructor, __proto__, control characters) and layers that do not exist are skipped one by one, never crash the batch [REQ-10]', () => {
+  const input = { exported: EXPORT, changes: [
+    { id: 'a', layer: 'constructor', name: 'A', gone: '2026-12-01' },
+    { id: 'undefined', layer: 'rocks', name: 'U', gone: '2026-12-01' },
+    { id: 'null', layer: 'rocks', name: 'N', gone: '2026-12-01' },
+    { id: 'x', src: '__proto__', layer: 'rocks', name: 'P', gone: '2026-12-01' },
+    { id: 'y', src: 'toString', layer: 'rocks', name: 'T', gone: '2026-12-01' },
+    { id: 'z', src: 'a\u0001b', layer: 'rocks', name: 'C', gone: '2026-12-01' },
+    { id: 'w', src: 'a‮b', layer: 'rocks', name: 'D', gone: '2026-12-01' },
+    { id: 'q', src: 'undefined', layer: 'rocks', name: 'S', gone: '2026-12-01' },
+    null,
+    { id: 'good', layer: 'rocks', name: 'G', gone: '2026-12-01' },
+  ] }
+  const r = run(tree({ overrides: {}, input }), ['--write'])
+  assert.equal(r.status, 0, r.stderr)
+  assert.deepEqual(JSON.parse(r.overrides), { rocks: { good: { access: 'gone', date: '2026-12-08' } } })
+  assert.match(r.stdout, /Wrote 1 correction/)
+  assert.equal((r.stdout.match(/skipped/g) || []).length, 8)
+  assert.ok(!Object.hasOwn(Object.prototype, 'good') && Object.getPrototypeOf(JSON.parse(r.overrides).rocks) === Object.prototype)
+})
+
+test('ST-APPLY-15 apply-corrections SD-1 a move is measured from the built record, not from the file\'s own from, and a far one is flagged or skipped [REQ-10]', () => {
+  const layers = { 'rocks-1.json': [{ id: 'stone-house', name: 'Stone House', ll: [55.906, -3.4275] }] }
+  const change = to => ({ id: 'stone-house', layer: 'rocks', name: 'Stone House', from: [52.0, -1.0], to })
+  // a fake 22 m move from an invented from, 400 km from the real place: refused, nothing written
+  let r = run(tree({ overrides: {}, input: { exported: EXPORT, changes: [change([52.0002, -1.0])] }, layers }), ['--write'])
+  assert.equal(r.status, 0, r.stderr)
+  assert.deepEqual(JSON.parse(r.overrides), {})
+  assert.match(r.stdout, /rocks\/stone-house Stone House: moved \d+ m, over the 50000 m limit from the built position, skipped/)
+  // a real move of 600 m: applied, with the large-move warning measured from the built position
+  r = run(tree({ overrides: {}, input: { exported: EXPORT, changes: [{ ...change([55.9114, -3.4275]), from: [55.906, -3.4275] }] }, layers }), ['--write'])
+  assert.match(r.stdout, /!! large move: rocks\/stone-house moved 6\d\d m/)
+  assert.deepEqual(JSON.parse(r.overrides).rocks['stone-house'].from, [55.906, -3.4275])
+  // a small move whose from is far from the built position is applied but says the file does not describe the place
+  r = run(tree({ overrides: {}, input: { exported: EXPORT, changes: [change([55.9061, -3.4275])] }, layers }), [])
+  assert.match(r.stdout, /!! the file's from is \d+ m from the built position of rocks\/stone-house/)
+  assert.match(r.stdout, /moved 11 m/)
+  // a name that is not the built record's is flagged
+  r = run(tree({ overrides: {}, input: { exported: EXPORT, changes: [{ id: 'stone-house', layer: 'rocks', name: 'Nice Pub', gone: '2026-12-01' }] }, layers }), [])
+  assert.match(r.stdout, /!! name differs from the built record of rocks\/stone-house: "Nice Pub" and "Stone House"/)
+})
