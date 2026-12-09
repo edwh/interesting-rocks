@@ -616,9 +616,11 @@ func TestSignIn_ConcurrentApproveExactlyOne(t *testing.T) {
 		}()
 		for i := 0; i < 20; i++ {
 			wg.Add(1)
+			// Each from its own address: one address may hold only a quarter of the in-flight slots (SD-3).
+			from := testutil.Remote(fmt.Sprintf("198.51.100.%d:4000", 10+i))
 			go func() {
 				defer wg.Done()
-				r := h.Do("POST", "/v1/auth/approve", "", map[string]string{"link": link})
+				r := h.Do("POST", "/v1/auth/approve", "", map[string]string{"link": link}, from)
 				switch {
 				case r.Status == 200:
 					ok.Add(1)

@@ -427,7 +427,9 @@ func TestInflightCap_503(t *testing.T) {
 		var wg sync.WaitGroup
 		for i := 0; i < 2; i++ {
 			wg.Add(1)
-			go func() { defer wg.Done(); h.Do("GET", "/v1/test/block", "", nil) }()
+			// From two addresses: one address may hold only a quarter of the slots (SD-3, SV-API-25).
+			from := testutil.Remote(fmt.Sprintf("198.51.100.%d:4000", 10+i))
+			go func() { defer wg.Done(); h.Do("GET", "/v1/test/block", "", nil, from) }()
 		}
 		// Wait until both are inside the handler, then the next request must be refused.
 		for i := 0; i < 2; i++ {

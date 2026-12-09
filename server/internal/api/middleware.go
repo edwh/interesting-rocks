@@ -143,15 +143,55 @@ func (s *Server) inflightCap(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		busy := func() {
+			s.writeAPIError(w, r, &Error{Status: http.StatusServiceUnavailable, Code: CodeBusy, Message: "The server is busy. Try again in a moment.", RetryAfterS: 2})
+		}
+		// One client address holds at most a quarter of the slots (SD-3), so one address sending slowly (or
+		// anything else holding requests open) cannot make every route answer busy for everyone.
+		key, _ := s.clientKey(r)
+		if !s.holdSlot(key) {
+			busy()
+			return
+		}
+		defer s.dropSlot(key)
 		select {
 		case s.inflight <- struct{}{}:
 			defer func() { <-s.inflight }()
-			next.ServeHTTP(w, r)
 		default:
-			s.writeAPIError(w, r, &Error{Status: http.StatusServiceUnavailable, Code: CodeBusy, Message: "The server is busy. Try again in a moment.", RetryAfterS: 2})
+			busy()
+			return
 		}
+		if r.Body != nil && r.Body != http.NoBody {
+			// The body must arrive within BodyReadTime of taking the slot, not the server's 15 s ReadTimeout.
+			_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(BodyReadTime))
+		}
+		next.ServeHTTP(w, r)
 	})
 }
+
+// holdSlot counts one more request in flight for a client address; false when it already holds its share.
+func (s *Server) holdSlot(key string) bool {
+	share := max(cap(s.inflight)/4, 1)
+	s.slotsMu.Lock()
+	defer s.slotsMu.Unlock()
+	if s.slotsBy[key] >= share {
+		return false
+	}
+	s.slotsBy[key]++
+	return true
+}
+
+func (s *Server) dropSlot(key string) {
+	s.slotsMu.Lock()
+	defer s.slotsMu.Unlock()
+	if s.slotsBy[key]--; s.slotsBy[key] <= 0 {
+		delete(s.slotsBy, key)
+	}
+}
+
+// BodyReadTime is how long a request's body may take to arrive once its handler has a slot (SD-3): 10 seconds is
+// 25 KB a second for the largest body (sync, 256 KB). An I/O limit on the wall clock.
+const BodyReadTime = 10 * time.Second
 
 // HandlerDeadline is how long a handler may take (data files excepted).
 const HandlerDeadline = 20 * time.Second

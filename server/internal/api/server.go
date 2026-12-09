@@ -59,6 +59,8 @@ type Server struct {
 	routes    []Route
 	limiters  map[string]*ratelimit.Buckets
 	inflight  chan struct{}
+	slotsMu   sync.Mutex
+	slotsBy   map[string]int // in-flight requests by client address (SD-3)
 	handler   http.Handler
 	unlimited bool
 	reviewers atomic.Pointer[[]string]
@@ -83,7 +85,7 @@ func New(o Options) (*Server, error) {
 	s := &Server{
 		Cfg: o.Config, DB: o.DB, Clock: o.Clock, Mail: o.Mailer, Accounts: acc, Secret: o.Secret, Version: o.Version,
 		log: o.Logger, mux: http.NewServeMux(), limiters: map[string]*ratelimit.Buckets{}, unlimited: o.Unlimited,
-		inflight: make(chan struct{}, max(o.Config.MaxInflight, 1)), wait: o.Wait,
+		inflight: make(chan struct{}, max(o.Config.MaxInflight, 1)), slotsBy: map[string]int{}, wait: o.Wait,
 	}
 	if s.wait == nil {
 		s.wait = time.After
