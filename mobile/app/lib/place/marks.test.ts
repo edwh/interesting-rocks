@@ -75,12 +75,20 @@ describe('Marks', () => {
       })
     }
     user.visited.set('gone', { placeId: 'gone', visitedOn: '2026-01-01', snapName: 'x', snapLayer: 'old', snapLat5: 1, snapLon5: 2, source: 'local', updatedAt: 1, removed: 1, dirty: 1 })
-    user.wishlist.set('w1', { placeId: 'w1', addedOn: '2026-02-02', snapName: 'Wanted', snapLayer: 'art', snapLat5: 3, snapLon5: 4, updatedAt: 1, removed: 0, dirty: 0 })
+    // more than two pages of wanted places too, so a wrong page step in either loop loses rows (review 2, TQ-02)
+    for (let i = 0; i < 1203; i++) {
+      const id = `w${String(i).padStart(4, '0')}`
+      user.wishlist.set(id, { placeId: id, addedOn: '2026-02-02', snapName: `Wanted ${id}`, snapLayer: 'art', snapLat5: 3, snapLon5: 4, updatedAt: 1, removed: 0, dirty: 0 })
+    }
+    user.wishlist.set('wgone', { placeId: 'wgone', addedOn: '2026-02-02', snapName: 'x', snapLayer: 'art', snapLat5: 3, snapLon5: 4, updatedAt: 1, removed: 1, dirty: 1 })
     await marks.load()
     expect(marks.visited.size).toBe(1203)
     expect(marks.visited.has('gone')).toBe(false)
     expect(marks.visited.get('p0007')?.snap).toEqual({ placeId: 'p0007', name: 'Name p0007', layer: 'old', lat5: 1, lon5: 2 })
-    expect(marks.wanted.get('w1')).toEqual({ on: '2026-02-02', snap: { placeId: 'w1', name: 'Wanted', layer: 'art', lat5: 3, lon5: 4 } })
+    expect(marks.wanted.size).toBe(1203)
+    expect(marks.wanted.has('wgone')).toBe(false)
+    for (const edge of ['w0000', 'w0499', 'w0500', 'w0999', 'w1000', 'w1202']) expect(marks.wanted.has(edge), edge).toBe(true)
+    expect(marks.wanted.get('w0007')).toEqual({ on: '2026-02-02', snap: { placeId: 'w0007', name: 'Wanted w0007', layer: 'art', lat5: 3, lon5: 4 } })
   })
 
   it('AU-MARKS-04 a removal can be undone with the date it had, and a change of date keeps one row [REQ-09]', async () => {
