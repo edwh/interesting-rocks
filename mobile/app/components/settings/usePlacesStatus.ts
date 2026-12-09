@@ -12,9 +12,11 @@ export function usePlacesStatus() {
   const status = shallowRef<PlacesStatus | null>(null)
   const check = ref<CheckState>({ kind: 'idle' })
 
-  onMounted(async () => {
+  /** Reads the active data version again (after the bundled places were put back). */
+  async function refresh(): Promise<void> {
     status.value = await readPlacesStatus(installer)
-  })
+  }
+  onMounted(refresh)
 
   async function runCheck(): Promise<CheckState> {
     check.value = { kind: 'checking' }
@@ -24,5 +26,5 @@ export function usePlacesStatus() {
     return r
   }
 
-  return { status, check, runCheck }
+  return { status, check, runCheck, refresh }
 }

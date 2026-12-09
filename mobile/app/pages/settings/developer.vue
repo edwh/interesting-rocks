@@ -11,6 +11,7 @@ import { checkLine } from '~/components/settings/dataWords'
 import { usePlacesStatus } from '~/components/settings/usePlacesStatus'
 import { useServices } from '~/composables/useServices'
 import { ROUTE } from '~/lib/routes'
+import { useDataStore } from '~/stores/data'
 
 const router = useRouter()
 const back = () => goBack(router, ROUTE.SETTINGS_DEVELOPER, window.history.state?.back)
@@ -22,9 +23,10 @@ onMounted(async () => {
   if (!allowed.value) void router.replace(ROUTE.SETTINGS_ABOUT)
 })
 
-// Checking for new places is the check of the data page; putting the bundled places back needs the data
-// installer's reinstall, which the data store of a later step owns, so for now it is logged.
-const { status, runCheck } = usePlacesStatus()
+// Checking for new places is the check of the data page. Putting the bundled places back is the data store's
+// reinstall of the snapshot that came with the app; the map reloads its pins when it mounts again.
+const { status, runCheck, refresh } = usePlacesStatus()
+const data = useDataStore()
 const dataStatus = ref<string | null>(null)
 const checking = ref(false)
 async function checkData(): Promise<void> {
@@ -32,8 +34,19 @@ async function checkData(): Promise<void> {
   dataStatus.value = checkLine(await runCheck())
   checking.value = false
 }
-function resetPlaces(): void {
-  log.info('dev', 'bundled places asked')
+async function resetPlaces(): Promise<void> {
+  checking.value = true
+  try {
+    await data.resetPlaces()
+    await refresh()
+    dataStatus.value = t('dev.reset_done')
+    log.info('dev', 'the bundled places were put back')
+  } catch (e) {
+    log.error('dev', 'the bundled places could not be put back', { error: e instanceof Error ? e.message : String(e) })
+    dataStatus.value = t('error.unknown')
+  } finally {
+    checking.value = false
+  }
 }
 </script>
 
