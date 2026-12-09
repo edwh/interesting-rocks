@@ -177,6 +177,7 @@ export default defineNuxtPlugin({
       menuState: computed(() => alertsStore.menuState),
       exploring: computed(() => alertsStore.setup.state === 'running'),
       stop: () => void alertsStore.controller.stop(),
+      locateUsed: () => alertsStore.offerActions.locateUsed(),
     })
     // The in-app nearby card (ux.md S-17) is an overlay, not a layer: its own small root, over whatever the person is on.
     const cardHost = document.createElement('div')

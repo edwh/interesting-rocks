@@ -7,6 +7,7 @@ import type { Box } from '@rocks/core/ports'
 import { parseSearch } from '@rocks/core/filters'
 import type { LatLon } from '@rocks/core/geo'
 import { t } from '@rocks/core/text'
+import { useAlertsChrome } from '~/composables/useAlertsChrome'
 import { useServices } from '~/composables/useServices'
 import { useMapFeed } from '~/lib/map/useMapFeed'
 import { nearestPlaceNamer } from '~/lib/position/nearestPlace'
@@ -54,6 +55,7 @@ export function useMapScreen() {
   const data = useDataAccess()
   const dataStore = useDataStore()
   const mapStore = useMapStore()
+  const alertsChrome = useAlertsChrome()
 
   /** What the map reports (MapView writes it to the map store as it moves). */
   const view = computed<MapMoveEvent | null>(() => mapStore.view)
@@ -269,7 +271,8 @@ export function useMapScreen() {
     openList: () => open(LAYER.LIST),
     zoomIn: () => mapStore.zoomIn(),
     zoomOut: () => mapStore.zoomOut(),
-    onLocate: () => void locateFlow.tap(),
+    // When the tap has finished (its explainer and question too), the one-time card offering alerts may show (I-27).
+    onLocate: () => void locateFlow.tap().then(() => alertsChrome.locateUsed?.()),
     onSelect, onChoose, onEmptyTap, offlineInfo,
     busy: computed(() => mapStore.busy),
     overviewOff: computed(() => mapStore.overviewOff),

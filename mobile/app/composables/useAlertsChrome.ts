@@ -11,6 +11,8 @@ export interface AlertsChrome {
   menuState: Readonly<Ref<AlertsState>>
   exploring: Readonly<Ref<boolean>>
   stop(): void
+  /** A tap on Locate has finished: the one-time card offering alerts may show (decision I-27). */
+  locateUsed?(): void
 }
 
 export const ALERTS_CHROME_KEY: InjectionKey<AlertsChrome> = Symbol('rocks.alertsChrome')

@@ -150,6 +150,23 @@ describe('map screen', () => {
     expect(w.find('[data-testid=map-exploring]').exists()).toBe(false)
   })
 
+  it('CT-PAGE-09 a tap on Locate tells the alerts chrome once the tap has finished, after its explainer, so the one-time offer card never comes over it (I-27) [REQ-12]', async () => {
+    w.unmount()
+    let used = 0
+    const chrome: AlertsChrome = { menuState: ref('off'), exploring: ref(false), stop: () => undefined, locateUsed: () => void used++ }
+    w = mount(Page, { attachTo: document.body, global: { plugins: [kit.pinia], provide: { [SERVICES_KEY as symbol]: kit.services, [ALERTS_CHROME_KEY as symbol]: chrome } } })
+    await flushPromises()
+    const ui = useUiStore()
+    fake.fakes.position.setPermission('prompt')
+    await w.get('[data-testid=map-locate]').trigger('click')
+    await flushPromises()
+    expect(ui.dialog?.title).toBe(t('loc.explain_title'))
+    expect(used).toBe(0)
+    ui.answerDialog('confirm')
+    await flushPromises()
+    expect(used).toBe(1)
+  })
+
   it('CT-PAGE-07 a start point saved earlier is restored with its name in the field [REQ-04]', async () => {
     w.unmount()
     await fake.fakes.prefs.set('ir.filters.v1', { v: 1, near: { mode: 'place', placeLabel: 'PR3 2NX', ll: [53.9, -2.7], stepIndex: 5 } })
