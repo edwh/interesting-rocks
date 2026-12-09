@@ -23,7 +23,9 @@ func DeleteFormPage(w http.ResponseWriter, r *http.Request) {
 }
 
 // AskFunc is handed the address typed in the deletion form, after the answer has been written. It decides alone,
-// and silently, whether a mail goes: the person sees the same answer either way.
+// and silently, whether a mail goes: the person sees the same answer either way. It must return at once and do
+// its work elsewhere (the server hands it to the mail queue's worker), because the answer only ends when the
+// handler returns (SD-9).
 type AskFunc func(ctx context.Context, email string)
 
 // DeleteFormPost answers POST /account/delete (field email): always the same page, written and flushed before

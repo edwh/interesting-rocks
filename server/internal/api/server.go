@@ -163,7 +163,7 @@ func (s *Server) IsReviewer(a accounts.Account) bool {
 // MailQueue returns the queue for mail sent after an answer was written (web forms). It is made on first use.
 func (s *Server) MailQueue() *mail.Queue {
 	s.queueOnce.Do(func() {
-		s.queue = mail.NewQueue(s.Mail, nil, 64, mail.SendTimeout)
+		s.queue = mail.NewQueue(s.Mail, s.log, 64, mail.SendTimeout) // its lines reach the server log (SA-06)
 	})
 	return s.queue
 }

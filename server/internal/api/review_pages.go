@@ -58,14 +58,17 @@ func (s *Server) reviewSignInPost(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		var rl *auth.RateLimitError
-		if !errors.As(err, &rl) {
+		if errors.As(err, &rl) {
+			// The form answers the same page, so this line is the owner's only sign of it (SA-01b). No address.
+			s.log.Warn("review sign-in mail held back by the mail ceiling", "req", RequestID(r.Context()))
+		} else {
 			s.log.Error("review sign-in failed", "req", RequestID(r.Context()), "err", err.Error())
 		}
 	}
 	web.ReviewSignInForm(w, true)
 	if ok && err == nil {
 		text := webtext.Format("mail.review.body", "link", s.Cfg.PublicURL+"/review/session?t="+link)
-		s.MailQueue().Enqueue(mail.Message{To: email, Subject: webtext.Get("mail.review.subject"), Text: text, HTML: mail.RenderHTML(text), Kind: mail.KindReview})
+		s.MailQueue().Enqueue(mail.Message{To: email, Subject: webtext.Get("mail.review.subject"), Text: text, HTML: mail.RenderHTML(text), Kind: mail.KindReview}) // a full queue logs its own line
 	}
 }
 

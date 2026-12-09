@@ -53,16 +53,24 @@ var (
 
 // Fake records messages for tests. It is safe for concurrent use.
 type Fake struct {
-	mu   sync.Mutex
-	msgs []Message
-	err  error
+	mu    sync.Mutex
+	msgs  []Message
+	err   error
+	block chan struct{}
 }
 
 // NewFake returns an empty Fake.
 func NewFake() *Fake { return &Fake{} }
 
-// Send records the message, or returns the error set with SetError (recording nothing).
+// Send records the message, or returns the error set with SetError (recording nothing). While a gate set with
+// SetBlock is open (not closed), Send waits for it first.
 func (f *Fake) Send(_ context.Context, m Message) error {
+	f.mu.Lock()
+	gate := f.block
+	f.mu.Unlock()
+	if gate != nil {
+		<-gate
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.err != nil {
@@ -76,6 +84,13 @@ func (f *Fake) Send(_ context.Context, m Message) error {
 func (f *Fake) SetError(err error) {
 	f.mu.Lock()
 	f.err = err
+	f.mu.Unlock()
+}
+
+// SetBlock makes later sends wait until gate is closed (tests that hold a queue's worker in a send).
+func (f *Fake) SetBlock(gate chan struct{}) {
+	f.mu.Lock()
+	f.block = gate
 	f.mu.Unlock()
 }
 

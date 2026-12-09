@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"mime"
 	"mime/multipart"
 	"mime/quotedprintable"
@@ -497,7 +498,7 @@ func TestQueue(t *testing.T) {
 			}
 			<-gate
 			return nil
-		}), &buf, 1, 20*time.Second)
+		}), slog.New(slog.NewJSONHandler(&buf, nil)), 1, 20*time.Second)
 		q.Enqueue(sample()) // taken by the worker
 		<-started
 		if !q.Enqueue(sample()) { // fills the buffer

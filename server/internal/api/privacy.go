@@ -36,7 +36,7 @@ func init() {
 			{Pattern: "POST /v1/me/delete", Who: Account, BodyCap: 1 << 10, Handler: s.confirmDeletion},
 			{Pattern: "GET /privacy", Who: Anyone, Page: true, Handler: web.PrivacyPage(notice)},
 			{Pattern: "GET /account/delete", Who: Anyone, Page: true, Handler: web.DeleteFormPage},
-			{Pattern: "POST /account/delete", Who: Anyone, Page: true, Limits: []Limit{{"delete_form_ip", ByIP}}, Handler: web.DeleteFormPost(s.askDeletionByEmail)},
+			{Pattern: "POST /account/delete", Who: Anyone, Page: true, Limits: []Limit{{"delete_form_ip", ByIP}}, Handler: web.DeleteFormPost(s.queueDeletionAsk)},
 			{Pattern: "GET /account/delete/confirm", Who: Anyone, Page: true, Handler: web.DeleteConfirmPage},
 			{Pattern: "POST /account/delete/confirm", Who: Anyone, Page: true, Limits: []Limit{{"approve_ip", ByIP}}, Handler: web.DeleteConfirmPost(s.confirmDeletionLink)},
 		}
@@ -178,37 +178,46 @@ func (s *Server) confirmDeletionLink(ctx context.Context, link string) error {
 	return nil
 }
 
-// askDeletionByEmail runs after the deletion form has answered. It sends a link only to an address that has an
-// account (never the review account), at most 3 an hour per address, within the overall mail ceiling. It reports
-// nothing back: every refusal is silent.
-func (s *Server) askDeletionByEmail(ctx context.Context, typed string) {
+// queueDeletionAsk is the deletion form's ask: it hands the typed address to the mail queue's worker and returns
+// at once, so the answer ends before anything is looked up, and its timing is the same whether or not the address
+// has an account (SD-9). A full queue logs its own line.
+func (s *Server) queueDeletionAsk(ctx context.Context, typed string) {
+	req := RequestID(ctx)
+	s.MailQueue().Go("deletion form", func(jctx context.Context) (mail.Message, bool) {
+		return s.askDeletionByEmail(jctx, req, typed)
+	})
+}
+
+// askDeletionByEmail runs in the mail queue's worker after the deletion form has answered. It makes a link only
+// for an address that has an account (never the review account), at most 3 an hour per address, within the
+// overall mail ceiling, and returns the mail for the worker to send. It reports nothing back: every refusal is
+// silent to the person; the log says when the ceiling held mail back.
+func (s *Server) askDeletionByEmail(ctx context.Context, reqID, typed string) (mail.Message, bool) {
 	email, ok := auth.NormaliseEmail(typed)
 	if !ok {
-		return
+		return mail.Message{}, false
 	}
 	if ok, _ := s.Allow("delete_form_addr", email); !ok {
-		return
+		return mail.Message{}, false
 	}
 	var userID int64
 	var sandbox bool
 	err := s.DB.R.QueryRowContext(ctx, userByEmailSQL, email).Scan(&userID, &sandbox)
 	if errors.Is(err, sql.ErrNoRows) || (err == nil && sandbox) {
-		return
+		return mail.Message{}, false
 	}
 	if err != nil {
-		s.log.Error("deletion form lookup failed", "req", RequestID(ctx), "err", err.Error())
-		return
+		s.log.Error("deletion form lookup failed", "req", reqID, "err", err.Error())
+		return mail.Message{}, false
 	}
 	if err := s.Auth.CheckMailCeiling(ctx); err != nil {
-		s.log.Warn("deletion form mail held back by the mail ceiling", "req", RequestID(ctx))
-		return
+		s.log.Warn("deletion form mail held back by the mail ceiling", "req", reqID)
+		return mail.Message{}, false
 	}
 	req, err := s.newDeletion(ctx, userID)
 	if err != nil {
-		s.log.Error("deletion form request failed", "req", RequestID(ctx), "err", err.Error())
-		return
+		s.log.Error("deletion form request failed", "req", reqID, "err", err.Error())
+		return mail.Message{}, false
 	}
-	if !s.MailQueue().Enqueue(mail.Deletion(email, s.deletionLink(req.Link), req.Code)) {
-		s.log.Warn("deletion form mail dropped: the queue is full", "req", RequestID(ctx))
-	}
+	return mail.Deletion(email, s.deletionLink(req.Link), req.Code), true
 }
