@@ -207,7 +207,21 @@ class NotifierTest {
     }
 
     @Test
-    fun `RB-NOTIFIER-13 cancelling an alert until one is left takes the summary away REQ-12`() {
+    fun `RB-NOTIFIER-12b the alert just posted counts for the summary although the system's list of active notifications does not show it yet (found on the emulator, where the summary was missing about half the time) REQ-12`() {
+        val first = "alert-a" to "First place"
+        val second = "alert-b" to "Second place"
+        // the system has not listed the new post yet: it is added
+        assertEquals(listOf(first, second), alertLines(listOf(first), second))
+        // the system lists it already: it is not counted twice
+        assertEquals(listOf(first, second), alertLines(listOf(first, second), second))
+        // no post to add (a cancel or a confirmation): the list stands
+        assertEquals(listOf(first), alertLines(listOf(first), null))
+        // a lone alert is one line, so no summary is wanted
+        assertEquals(1, alertLines(emptyList(), first).size)
+    }
+
+    @Test
+    fun `RB-NOTIFIER-13cancelling an alert until one is left takes the summary away REQ-12`() {
         val nf = notifier()
         nf.showAlert(post("aaaaaaaa", single("w1")))
         nf.showAlert(post("bbbbbbbb", single("w2")))

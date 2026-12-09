@@ -66,7 +66,7 @@ class Notifier(
             summaryChannel = key
         }
         nm.notify(NotificationIds.alertTag(post.alertId), NotificationIds.ALERT, factory.alert(post).build())
-        refreshSummary()
+        refreshSummary(NotificationIds.alertTag(post.alertId) to post.model.title)
         queuePicture(post)
         return if (silenced) PostOutcome.POSTED_SILENCED else PostOutcome.POSTED
     }
@@ -119,20 +119,21 @@ class Notifier(
     }
 
     /** The group summary exists while two or more alerts (not confirmations) show, with one line for each of the first five. */
-    private fun refreshSummary() {
+    private fun refreshSummary(justPosted: Pair<String, String>? = null) {
         val manager = nm
-        val alerts = synchronized(lock) {
+        val active = synchronized(lock) {
             manager.activeNotifications.filter { sbn ->
                 val tag = sbn.tag
                 sbn.id == NotificationIds.ALERT && tag != null && tag.startsWith(ALERT_TAG_PREFIX) && tag.removePrefix(ALERT_TAG_PREFIX) !in settled
-            }
+            }.map { sbn -> sbn.tag!! to (sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: "") }
         }
+        // The system lists a post a moment after `notify` returns, so the alert just posted is counted here and not read back.
+        val alerts = alertLines(active, justPosted)
         if (alerts.size < 2) {
             manager.cancel(NotificationIds.SUMMARY_TAG, NotificationIds.SUMMARY)
             return
         }
-        val titles = alerts.map { it.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: "" }
-        manager.notify(NotificationIds.SUMMARY_TAG, NotificationIds.SUMMARY, factory.summary(titles, alerts.size, summaryChannel).build())
+        manager.notify(NotificationIds.SUMMARY_TAG, NotificationIds.SUMMARY, factory.summary(alerts.map { it.second }, alerts.size, summaryChannel).build())
     }
 
     // ---- the running notice ----
@@ -182,3 +183,10 @@ class Notifier(
         const val ALERT_TAG_PREFIX = "alert-"
     }
 }
+
+/**
+ * The alerts a group summary counts: the ones the system lists, and the one just posted when the system does not list it yet
+ * (a post shows in `activeNotifications` a moment after `notify` returns), each as its tag and its title.
+ */
+internal fun alertLines(active: List<Pair<String, String>>, justPosted: Pair<String, String>?): List<Pair<String, String>> =
+    if (justPosted == null || active.any { it.first == justPosted.first }) active else active + justPosted
