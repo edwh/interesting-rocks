@@ -58,6 +58,8 @@ export function liftPan(pin: { x: number; y: number }, size: { x: number; y: num
 export const VIEW_KEY = 'ir.map.view.v1'
 /** South-west and north-east of Great Britain and Northern Ireland (D-UX-17). */
 export const GB_BOUNDS: [[number, number], [number, number]] = [[49.9, -8.2], [60.9, 1.8]]
+/** The map cannot be dragged far from Britain and Ireland, where the places and the overview map are (K7): the data's own box with room round it. */
+export const MAX_PAN_BOUNDS: [[number, number], [number, number]] = [[47.5, -14], [63.5, 6]]
 
 export interface SavedView {
   lat: number

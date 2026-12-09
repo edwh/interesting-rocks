@@ -42,6 +42,7 @@ export async function makeProtomapsLayer(source: PMTiles, flavor: string, onDraw
 export class OverviewLayer implements BaseLayer {
   readonly id = 'overview' as const
   private layer: L.Layer | null = null
+  private container: HTMLElement | null = null
   private state: 'ok' | 'failed' | 'off' = 'off'
   private told = false
 
@@ -60,6 +61,9 @@ export class OverviewLayer implements BaseLayer {
       const layer = await make(source, this.d.flavor ?? 'light', (e) => this.drawFailed(e))
       layer.addTo(map)
       this.layer = layer
+      // Outside the file's tiles the map shows the sea's colour, not the plain background (the stylesheet reads this mark).
+      this.container = map.getContainer()
+      this.container.setAttribute('data-base', 'overview')
       this.state = 'ok'
     } catch (e) {
       this.state = 'failed'
@@ -70,6 +74,8 @@ export class OverviewLayer implements BaseLayer {
   detach(): void {
     this.layer?.remove()
     this.layer = null
+    this.container?.removeAttribute('data-base')
+    this.container = null
     if (this.state === 'ok') this.state = 'off'
   }
 
@@ -85,6 +91,8 @@ export class OverviewLayer implements BaseLayer {
     if (this.state !== 'ok') return
     this.layer?.remove()
     this.layer = null
+    this.container?.removeAttribute('data-base')
+    this.container = null
     this.state = 'failed'
     if (!this.told) {
       this.told = true

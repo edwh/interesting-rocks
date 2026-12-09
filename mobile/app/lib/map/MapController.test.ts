@@ -597,3 +597,17 @@ describe('MapController: a place under the card', () => {
     expect(s.map.getCenter().lng).toBeCloseTo(centre.lng, 8)
   })
 })
+
+describe('MapController: the area of the map', () => {
+  it('CT-MAP-35 the map is brought back when it is moved far from Britain and Ireland, and the sea colour fills what the overview does not cover (K7) [REQ-03]', () => {
+    const s = setup()
+    expect(s.map.options.maxBounds).toBeTruthy()
+    s.map.setView([40, 20], 8, { animate: false })
+    const c = s.map.getCenter()
+    expect(c.lat).toBeGreaterThan(46)
+    expect(c.lng).toBeLessThan(8)
+    // Inside the area nothing is held back.
+    s.map.setView([54, -2], 8, { animate: false })
+    expect(s.map.getCenter().lat).toBeCloseTo(54, 3)
+  })
+})

@@ -72,7 +72,8 @@ describe('MemorySource', () => {
 })
 
 describe('OverviewLayer', () => {
-  const noMap = {} as L.Map
+  const box = document.createElement('div')
+  const noMap = { getContainer: () => box } as unknown as L.Map
   const okLayer = () => ({ addTo: () => undefined, remove: () => undefined }) as unknown as L.Layer
 
   it('CU-BASE-06 fails, says so and stays failed when the file cannot be loaded [REQ-06]', async () => {
@@ -115,7 +116,10 @@ describe('OverviewLayer', () => {
     expect(calls).toEqual(['make:light', 'addTo'])
     expect(source).toBeInstanceOf(PMTiles)
     expect(layer.attribution()).toEqual([{ text: MAP_ATTRIBUTION_TEXT, href: MAP_ATTRIBUTION_HREF }])
+    // The map's container is marked, so outside the file's area the sea colour shows (K7).
+    expect(box.getAttribute('data-base')).toBe('overview')
     layer.detach()
+    expect(box.hasAttribute('data-base')).toBe(false)
     expect(calls).toEqual(['make:light', 'addTo', 'remove'])
     expect(layer.status()).toBe('off')
     expect(layer.attribution()).toEqual([])

@@ -6,6 +6,7 @@ import { DOM_BACK, DOM_MAX } from './protocol'
 import type { MapItem } from './protocol'
 import {
   GB_BOUNDS,
+  MAX_PAN_BOUNDS,
   VIEW_KEY,
   ViewSaver,
   clusterZoom,
@@ -78,6 +79,11 @@ describe('the saved view', () => {
     expect(startView({ lat: 51.5, lon: -0.12, zoom: 12 })).toEqual({ kind: 'view', centre: [51.5, -0.12], zoom: 12 })
     expect(startView(null)).toEqual({ kind: 'fit', bounds: GB_BOUNDS, padding: 16 })
     expect(GB_BOUNDS).toEqual([[49.9, -8.2], [60.9, 1.8]])
+    // The pan limit holds the start view and the whole of the data with room round it.
+    expect(MAX_PAN_BOUNDS[0][0]).toBeLessThan(GB_BOUNDS[0][0])
+    expect(MAX_PAN_BOUNDS[0][1]).toBeLessThan(GB_BOUNDS[0][1])
+    expect(MAX_PAN_BOUNDS[1][0]).toBeGreaterThan(GB_BOUNDS[1][0])
+    expect(MAX_PAN_BOUNDS[1][1]).toBeGreaterThan(GB_BOUNDS[1][1])
   })
 
   it('CU-VIEW-05 saves the view once it has been still for the delay, and only the latest [REQ-03]', () => {

@@ -9,6 +9,9 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* The overview map is drawn: outside the area its file covers the map shows the colour of the sea, not a flat grey. */
+.leaflet-container[data-base='overview'] { background: var(--map-sea); }
+
 .leaflet-pane.ir-pane-canvas { pointer-events: none; }
 .ir-pin-canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
 

@@ -26,7 +26,7 @@ import { LIGHT_PALETTE, readPalette } from './pinSprites'
 import type { Palette } from './pinSprites'
 import { itemCount, unpackItems } from './protocol'
 import type { MapItem, PinFilter } from './protocol'
-import { ViewSaver, clusterZoom, drawOrder, liftPan, nextDrawMode, paddedBbox, startView, withSelected } from './rules'
+import { MAX_PAN_BOUNDS, ViewSaver, clusterZoom, drawOrder, liftPan, nextDrawMode, paddedBbox, startView, withSelected } from './rules'
 import type { DrawMode, SavedView, SelectedPin } from './rules'
 
 export type ClusterPort = Pick<ClusterClient, 'filter' | 'clusters' | 'expand' | 'dispose'>
@@ -120,7 +120,7 @@ export class MapController {
   /** Creates the map in `el` at the start view and puts the base layers and the pin layers on it. */
   mount(el: HTMLElement, saved: SavedView | null): L.Map {
     const animate = !this.d.reducedMotion()
-    const map = L.map(el, { zoomControl: false, attributionControl: false, minZoom: 4, maxZoom: 19, zoomAnimation: animate, fadeAnimation: animate, markerZoomAnimation: animate })
+    const map = L.map(el, { zoomControl: false, attributionControl: false, minZoom: 4, maxZoom: 19, zoomAnimation: animate, fadeAnimation: animate, markerZoomAnimation: animate, maxBounds: MAX_PAN_BOUNDS, maxBoundsViscosity: 0.7 })
     this.map = map
     this.root = el
     const pane = (name: string, z: number, noEvents: boolean): void => {

@@ -34,6 +34,7 @@
   --pin-ink: #ffffff;
   --pin-rim: #ffffff;
   --map-bg: #e4e8e1;
+  --map-sea: #80deea;
   --r-ctl: 5px;
   --r-panel: 6px;
   --r-dialog: 8px;
@@ -122,6 +123,7 @@
     --pin-ink: #ffffff;
     --pin-rim: #ffffff;
     --map-bg: #e4e8e1;
+    --map-sea: #80deea;
   }
 }
 :root[data-theme="dark"] {
@@ -159,6 +161,7 @@
   --pin-ink: #ffffff;
   --pin-rim: #ffffff;
   --map-bg: #e4e8e1;
+  --map-sea: #80deea;
 }
 :root[data-contrast="high"] {
   color-scheme: light;
@@ -195,6 +198,7 @@
   --pin-ink: #ffffff;
   --pin-rim: #ffffff;
   --map-bg: #e4e8e1;
+  --map-sea: #80deea;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-contrast="high"]:not([data-theme="light"]) {
@@ -232,6 +236,7 @@
     --pin-ink: #ffffff;
     --pin-rim: #ffffff;
     --map-bg: #e4e8e1;
+    --map-sea: #80deea;
   }
 }
 :root[data-contrast="high"][data-theme="dark"] {
@@ -269,6 +274,7 @@
   --pin-ink: #ffffff;
   --pin-rim: #ffffff;
   --map-bg: #e4e8e1;
+  --map-sea: #80deea;
 }
 /* Type sizes are rem against this, so the in-app Text size scales everything. */
 html {
