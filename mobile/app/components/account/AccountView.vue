@@ -63,7 +63,8 @@ const emit = defineEmits<{
 <style scoped>
 .account { font-size: var(--fs-body); line-height: var(--lh-body); }
 .account-title { margin: 0 0 var(--s-4); font-family: var(--serif); font-size: var(--fs-place-name); line-height: var(--lh-place-name); }
-.account-body { margin: 0 0 var(--s-5); }
+/* An email address has nowhere to break: it may break anywhere rather than run off the screen. */
+.account-body { margin: 0 0 var(--s-5); overflow-wrap: anywhere; }
 .account-head { margin: var(--s-6) 0 var(--s-2); color: var(--muted); font-size: var(--fs-small); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 .account-devices { margin: 0 0 var(--s-5); padding: 0; list-style: none; }
 .account-note { margin: var(--s-2) 0 0; color: var(--muted); font-size: var(--fs-small); line-height: var(--lh-small); }

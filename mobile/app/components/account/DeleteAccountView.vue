@@ -70,7 +70,8 @@ function confirm(): void {
 
 <style scoped>
 .delete { font-size: var(--fs-body); line-height: var(--lh-body); }
-.delete-body { margin: 0 0 var(--s-5); }
+/* An email address has nowhere to break: it may break anywhere rather than run off the screen. */
+.delete-body { margin: 0 0 var(--s-5); overflow-wrap: anywhere; }
 .delete-check { display: flex; align-items: center; gap: var(--s-4); min-height: var(--target); margin: 0 0 var(--s-5); }
 .delete-check input { width: 24px; height: 24px; flex: none; }
 .delete-label { display: block; margin: 0 0 var(--s-2); font-weight: 600; }

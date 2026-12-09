@@ -114,6 +114,8 @@ const againText = computed(() => (props.againIn > 0 ? t('signin.again_in', { s: 
 <style scoped>
 .signin { font-size: var(--fs-body); line-height: var(--lh-body); }
 .signin-lede, .signin-body { margin: 0 0 var(--s-5); }
+/* An email address has nowhere to break: it may break anywhere rather than run off the screen. */
+.signin-body { overflow-wrap: anywhere; }
 .signin-title { margin: 0 0 var(--s-4); font-family: var(--serif); font-size: var(--fs-place-name); line-height: var(--lh-place-name); }
 .signin-status { margin: 0 0 var(--s-5); color: var(--muted); }
 .signin-note, .signin-hint { margin: var(--s-3) 0 0; color: var(--muted); font-size: var(--fs-small); line-height: var(--lh-small); }

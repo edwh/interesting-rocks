@@ -96,7 +96,8 @@ function go(route: string): void {
 }
 .menu-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .menu-label { font-weight: 500; }
-.menu-sub { color: var(--muted); font-size: var(--fs-small); display: flex; align-items: center; gap: var(--s-2); }
+/* The account line is an email address, which has nowhere to break: it may break anywhere rather than run off. */
+.menu-sub { color: var(--muted); font-size: var(--fs-small); display: flex; align-items: center; gap: var(--s-2); overflow-wrap: anywhere; }
 .menu-dot { width: 0.6rem; height: 0.6rem; border-radius: var(--r-pill); background: var(--limited); flex: none; }
 .menu-chevron { color: var(--muted); }
 </style>
