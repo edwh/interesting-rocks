@@ -12,7 +12,7 @@ import { holdUserLock, openWebUser } from './webUser'
 import type { LocksLike, WebUser } from './webUser'
 
 export interface BrowserStorageDeps {
-  clock: Clock
+  clock: Pick<Clock, 'now'>
   sqlite3?: () => Promise<Sqlite3Like>
   /** indexedDB, or undefined/null where there is none: then nothing persists. */
   idb?: IdbFactoryLike | null

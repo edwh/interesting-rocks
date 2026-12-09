@@ -165,12 +165,15 @@ function setClause(patch: Record<string, unknown>, columns: Readonly<Record<stri
 type Marks = 'visited' | 'wishlist'
 
 /** Opens the user database that is already open on `db`: runs the migrations, then returns the store. */
-export async function openUserStore(db: SqlDb, now: number): Promise<UserStore> {
+export async function openUserStore(db: SqlDb, now: number): Promise<UserStoreWithWipe> {
   await migrateUserDb(db, now)
   return new SqlUserStore(db)
 }
 
-class SqlUserStore implements UserStore {
+/** A UserStore that can also be emptied (the developer corner's reset; the migrations and their record stay). */
+export type UserStoreWithWipe = UserStore & { wipeAll(): Promise<void> }
+
+class SqlUserStore implements UserStoreWithWipe {
   private readonly db: SqlDb
   constructor(db: SqlDb) {
     this.db = db
@@ -524,6 +527,14 @@ class SqlUserStore implements UserStore {
       reports: await pages('SELECT * FROM reports ORDER BY created_at, client_id', toReport),
       settings,
     }
+  }
+
+  async wipeAll(): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      for (const table of ['visited', 'wishlist', 'reports', 'outbox', 'community_status', 'sync_state', 'alert_history', 'place_links', 'orphans', 'settings']) {
+        await tx.run(`DELETE FROM ${table}`)
+      }
+    })
   }
 
   async close(): Promise<void> {

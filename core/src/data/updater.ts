@@ -84,8 +84,11 @@ export interface Updater {
   check(o?: { manual?: boolean }): Promise<void>
   /** The person pressed Download on an Available update. Resolves when the install ends. */
   download(): Promise<void>
-  /** First start, or the bundled data is newer: the same machine from the APK's asset folder. */
-  installFromAsset(manifest: Manifest): Promise<void>
+  /**
+   * First start, or the bundled data is newer: the same machine from the APK's asset folder. `force` puts the
+   * bundled version back over an installed file of the same name (repairing a corrupt active database).
+   */
+  installFromAsset(manifest: Manifest, o?: { force?: boolean }): Promise<void>
   /** Cancel while staging or reconciling. */
   cancel(): Promise<void>
   /** The network changed: a metered one stops an automatic download. */
@@ -192,7 +195,7 @@ export function createUpdater(deps: UpdaterDeps): Updater {
   }
 
   /** Staging, reconciling, switching and cleaning for one manifest. The caller holds `busy`. */
-  async function install(manifest: Manifest, source: 'network' | 'asset', auto: boolean): Promise<void> {
+  async function install(manifest: Manifest, source: 'network' | 'asset', auto: boolean, force = false): Promise<void> {
     const sourceReq = source === 'asset' ? ({ kind: 'asset', dir: ASSET_DIR } as const) : ({ kind: 'network', baseUrl: deps.baseUrl() } as const)
     cancelRequested = null
     set({ kind: 'Staging', manifest, auto, progress: null })
@@ -231,7 +234,7 @@ export function createUpdater(deps: UpdaterDeps): Updater {
     set({ kind: 'Reconciling', manifest })
     try {
       if (cancelRequested !== null) throw new InstallError('cancelled', 'cancelled before promote')
-      await installer.promote({ manifest })
+      await installer.promote(force ? { manifest, force: true } : { manifest })
       const places = await deps.openPlaces(next)
       try {
         await reconcile(places, deps.user, { dataVersion: manifest.dataVersion, now: clock.now() })
@@ -251,7 +254,9 @@ export function createUpdater(deps: UpdaterDeps): Updater {
 
     // Switching: the pointer swap, the stores reopened, the self-check; any failure goes back.
     set({ kind: 'Switching', manifest })
-    const switched: ActiveState = { format: 1, current: next, previous: before?.current ?? null, healthyStarts: 0 }
+    // the version being put back over itself (a repair) leaves nothing to go back to
+    const previous = before !== null && before.current.dataVersion !== next.dataVersion ? before.current : null
+    const switched: ActiveState = { format: 1, current: next, previous, healthyStarts: 0 }
     let problem: string | null
     try {
       await installer.writeActive(switched)
@@ -368,8 +373,8 @@ export function createUpdater(deps: UpdaterDeps): Updater {
       })
     },
 
-    installFromAsset(manifest) {
-      return guarded(() => install(manifest, 'asset', false))
+    installFromAsset(manifest, o = {}) {
+      return guarded(() => install(manifest, 'asset', false, o.force === true))
     },
 
     async cancel() {

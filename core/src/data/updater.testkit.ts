@@ -52,6 +52,7 @@ export class FakeInstaller implements DataInstaller {
   active: ActiveState | null = null
   stageError: Error | null = null
   promoteError: Error | null = null
+  promoteForced: boolean[] = []
   /** Held until a test calls release(); lets a test act while staging is under way. */
   stageGate: Promise<void> | null = null
   progressToSend: StageProgress[] = []
@@ -90,6 +91,7 @@ export class FakeInstaller implements DataInstaller {
   }
   async promote(v: PromoteRequest) {
     this.calls.push(`promote ${v.manifest.dataVersion}`)
+    this.promoteForced.push(v.force === true)
     if (this.promoteError) throw this.promoteError
   }
   async writeActive(next: ActiveState) {

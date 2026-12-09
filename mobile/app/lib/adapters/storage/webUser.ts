@@ -78,7 +78,7 @@ export interface WebUserDeps {
   /** null: no IndexedDB (a private window): everything works for the session, nothing persists. */
   files: FileStore | null
   locks?: LocksLike | null
-  clock: Clock
+  clock: Pick<Clock, 'now'>
   /** window.addEventListener, for `pagehide`. */
   onPageHide?: (fn: () => void) => void
 }

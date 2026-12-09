@@ -9,7 +9,8 @@ import { createNativeStorage, loadPhonePlugins } from './phone'
 export interface StorageEnv {
   /** Capacitor.isNativePlatform(): see adapters/env.ts. */
   native: boolean
-  clock: Clock
+  /** Only `now` is used (the migration records and the staging times). Omitted: the system clock. */
+  clock?: Pick<Clock, 'now'>
 }
 
 export interface StorageParts {
@@ -21,9 +22,10 @@ export interface StorageParts {
 }
 
 export function createStorage(env: StorageEnv): StorageParts {
+  const clock = env.clock ?? { now: () => Date.now() }
   if (!env.native) {
     const b = createBrowserStorage({
-      clock: env.clock,
+      clock,
       idb: typeof indexedDB === 'undefined' ? null : (indexedDB as never),
       locks: typeof navigator === 'undefined' ? null : ((navigator as { locks?: never }).locks ?? null),
       onPageHide: (fn) => globalThis.addEventListener?.('pagehide', fn),
@@ -35,8 +37,8 @@ export function createStorage(env: StorageEnv): StorageParts {
   const storage: StorageParts['storage'] = {
     kind: 'native',
     userDbPersistent: true,
-    openPlaces: async (active: ActiveState): Promise<PlacesStore> => createNativeStorage({ facade: (await plugins).facade, clock: env.clock }).openPlaces(active),
-    openUser: async (): Promise<UserStore> => createNativeStorage({ facade: (await plugins).facade, clock: env.clock }).openUser(),
+    openPlaces: async (active: ActiveState): Promise<PlacesStore> => createNativeStorage({ facade: (await plugins).facade, clock }).openPlaces(active),
+    openUser: async (): Promise<UserStore> => createNativeStorage({ facade: (await plugins).facade, clock }).openUser(),
     async flushDb() {},
   }
   const installer: DataInstaller = {

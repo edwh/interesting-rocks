@@ -172,7 +172,7 @@ async function readMeta(db: SqlDb): Promise<Record<string, string>> {
  * only the database (the starred meta keys, and the content hash and place count when `expect` is given, and that
  * the first row can be read), and returns the store. Throws PlacesOpenError and leaves `db` open for the caller.
  */
-export async function openPlacesStore(db: SqlDb, expect?: Pick<ActiveVersion, 'contentHash' | 'places'>): Promise<PlacesStore> {
+export async function openPlacesStore(db: SqlDb, expect?: Pick<ActiveVersion, 'contentHash' | 'places'>): Promise<PlacesStoreWithMeta> {
   let meta: Record<string, string>
   let layerRows: Row[]
   try {
@@ -195,16 +195,21 @@ export async function openPlacesStore(db: SqlDb, expect?: Pick<ActiveVersion, 'c
     photoBase: meta.photo_base ?? '',
     layers,
   }
-  return new SqlPlacesStore(db, info)
+  return new SqlPlacesStore(db, info, meta)
 }
 
-class SqlPlacesStore implements PlacesStore {
+/** A PlacesStore that also keeps the meta table it read (the app reads `min_app_version` from it). */
+export type PlacesStoreWithMeta = PlacesStore & { readonly meta: Readonly<Record<string, string>> }
+
+class SqlPlacesStore implements PlacesStoreWithMeta {
   readonly info: PlacesInfo
+  readonly meta: Readonly<Record<string, string>>
   private readonly db: SqlDb
 
-  constructor(db: SqlDb, info: PlacesInfo) {
+  constructor(db: SqlDb, info: PlacesInfo, meta: Record<string, string>) {
     this.db = db
     this.info = info
+    this.meta = meta
   }
 
   private flt(f: PlaceFilter): string | null {

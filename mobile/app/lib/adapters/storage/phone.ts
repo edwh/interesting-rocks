@@ -102,7 +102,7 @@ export function createNativeInstaller(d: NativeInstallerDeps): DataInstaller {
 
 export interface PhoneStorageDeps {
   facade: NativeFacade
-  clock: Clock
+  clock: Pick<Clock, 'now'>
 }
 
 /** StorageFactory over a SQLite plugin facade. */

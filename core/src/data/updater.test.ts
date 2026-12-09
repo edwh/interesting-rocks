@@ -388,6 +388,24 @@ describe('update machine: every failure case of data.md 11.5', () => {
   })
 })
 
+describe('update machine: putting the bundled data back', () => {
+  it('CU-UPD-35 a forced install over the same version repairs it: promote is forced, no previous is kept [REQ-05]', async () => {
+    const h = harness({ installed: installedV1 })
+    await h.updater.installFromAsset(installedV1, { force: true })
+    expect(h.installer.calls).toContain(`promote ${installedV1.dataVersion}`)
+    expect(h.installer.promoteForced).toEqual([true])
+    expect(h.installer.active!.previous).toBeNull()
+    expect(h.installer.active!.current.dataVersion).toBe(installedV1.dataVersion)
+  })
+
+  it('CU-UPD-36 an install of a different version over installed data keeps the old as previous and does not force [REQ-05]', async () => {
+    const h = harness({ installed: installedV1 })
+    await h.updater.installFromAsset(v2)
+    expect(h.installer.promoteForced).toEqual([false])
+    expect(h.installer.active!.previous!.dataVersion).toBe(installedV1.dataVersion)
+  })
+})
+
 describe('update machine: backoff', () => {
   it('CU-UPD-30 automatic retries wait 1 hour, then 6, then 24 for the same version [REQ-05]', async () => {
     expect(FAILURE_WAITS_MS).toEqual([1 * HOUR, 6 * HOUR, 24 * HOUR])
