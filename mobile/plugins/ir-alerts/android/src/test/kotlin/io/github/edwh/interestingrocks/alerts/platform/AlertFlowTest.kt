@@ -81,8 +81,11 @@ class AlertFlowTest {
     /** Whether the page has a listener for `alertShown`; false for the seconds between the activity's resume and the page's stage B. */
     private var listening = true
 
+    /** Whether the app said marking is allowed (I-25: signed in); the tests of Mark visited assume it is. */
+    private var canMark = true
+
     private fun flow(): AlertFlow =
-        AlertFlow(engine, store, notifier, IdSource(Random(11)), { settings }, { visible }) { id, model ->
+        AlertFlow(engine, store, notifier, IdSource(Random(11)), { settings }, { visible }, { canMark }) { id, model ->
             if (listening) shown.add(id to model)
             listening
         }
@@ -95,6 +98,7 @@ class AlertFlowTest {
             { directory },
             { marks },
             if (engineOps) engine::onAction else { _, _, _ -> emptyList() },
+            canMarkVisited = { canMark },
         )
 
     private fun fixAt(tMs: Long, south: Double) = Fix(w0 + tMs, tMs, TestWorlds.northBy(well.lat, -south), well.lon, 30.0, 1.4, 0)
@@ -238,6 +242,34 @@ class AlertFlowTest {
         assertTrue(marks.has(MarkKind.VISITED, 1))
         assertEquals("Marked visited", title(active("alert-$id", 100)!!))
         assertEquals("The Well", active("alert-$id", 100)!!.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+    }
+
+    @Test
+    fun `RB-FLOW-03b with marking allowed (signed in, I-25) the notification has Mark visited REQ-12 REQ-09`() {
+        val r = alertOn(flow())
+        assertEquals(listOf("Mark visited", "Directions", "Not now"), active("alert-${r.alertId}", 100)!!.actions.map { it.title.toString() })
+    }
+
+    @Test
+    fun `RB-FLOW-03c with marking not allowed (signed out, I-25) the notification has no Mark visited REQ-12 REQ-09`() {
+        canMark = false
+        val r = alertOn(flow())
+        assertEquals(listOf("Directions", "Not now"), active("alert-${r.alertId}", 100)!!.actions.map { it.title.toString() })
+    }
+
+    @Test
+    fun `RB-ACT-01b with marking not allowed (signed out, I-25) a Mark visited from an older notification writes nothing and leaves the notification REQ-12 REQ-09`() {
+        val id = posted()
+        canMark = false
+        assertEquals(ActionOutcome.NotAllowed, actions().visited(id, w0 + 9_000))
+        assertEquals(0, store.drain(10).rows.size)
+        assertEquals(emptyList<String>(), store.markIds().visited)
+        assertFalse(marks.has(MarkKind.VISITED, 1))
+        assertEquals("The Well", title(active("alert-$id", 100)!!))
+        // A runtime that was never told says not allowed.
+        val untold = AlertActions(store, notifier, IdSource(Random(6)), { world.directory }, { marks }, engine::onAction)
+        assertEquals(ActionOutcome.NotAllowed, untold.visited(id, w0 + 9_500))
+        assertEquals(0, store.drain(10).rows.size)
     }
 
     @Test

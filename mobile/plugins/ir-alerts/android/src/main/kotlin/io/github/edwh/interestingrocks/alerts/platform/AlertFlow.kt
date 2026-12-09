@@ -44,6 +44,8 @@ class AlertFlow(
     private val ids: IdSource,
     private val settings: () -> AlertSettings,
     private val appVisible: () -> Boolean,
+    /** Whether the notification offers "Mark visited" (decision I-25: what `configure` last said; not allowed unless told). */
+    private val canMarkVisited: () -> Boolean = { false },
     /**
      * Given the alert id and model when the app is open (alerts.md 6.6): the plugin's `alertShown` event. True when a listener
      * heard it; false when the page has none yet (D-ALERT-15: "If no listener is attached it posts the notification").
@@ -71,7 +73,7 @@ class AlertFlow(
             return FlowResult(decision, alertId, RouteTaken.IN_APP)
         }
         val s = settings()
-        val outcome = notifier.showAlert(AlertPost(alertId, model, fix.wallMs, s.buzz, s.showNamesOnLockScreen))
+        val outcome = notifier.showAlert(AlertPost(alertId, model, fix.wallMs, s.buzz, s.showNamesOnLockScreen, canMarkVisited = canMarkVisited()))
         return FlowResult(decision, alertId, if (outcome == PostOutcome.BLOCKED) RouteTaken.BLOCKED else RouteTaken.NOTIFICATION)
     }
 }
@@ -106,12 +108,17 @@ class AlertActions(
     private val marks: () -> Marks?,
     /** `AlertEngine::onAction`. */
     private val engineOps: (ActionType, Collection<String>, Long) -> List<StateOp>,
+    /** Whether marking is allowed now (decision I-25: what `configure` last said; not allowed unless told). */
+    private val canMarkVisited: () -> Boolean = { false },
 ) {
     /**
      * Mark visited: one transaction for the outbox row and the visited mark, then the in-memory mark, then the notification is
      * replaced by the confirmation. No position and no report: the row holds the place id, the time and a snapshot of the place.
+     * When marking is not allowed (signed out, I-25) an action from an older notification writes nothing and leaves the
+     * notification as it is, so a tap on it still opens the place.
      */
     fun visited(alertId: String, nowMs: Long): ActionOutcome {
+        if (!canMarkVisited()) return ActionOutcome.NotAllowed
         val row = store.getAlert(alertId)
         if (row == null) {
             notifier.cancelAlert(alertId)

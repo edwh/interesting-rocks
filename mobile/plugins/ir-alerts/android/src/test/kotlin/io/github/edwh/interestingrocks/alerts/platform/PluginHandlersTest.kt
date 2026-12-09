@@ -88,8 +88,11 @@ class PluginHandlersTest {
         "quietHours":{"enabled":false,"startMin":1320,"endMin":420},"includeVehicles":false,"units":"km","showNamesOnLockScreen":false,
         "pictures":false,"autoStopHours":8}"""
 
-    private fun configureArgs(settings: String = goodSettings, disclosure: Int = 1, agent: String = "InterestingRocks/1.0") =
-        args("""{"settings":$settings,"disclosureVersion":$disclosure,"userAgent":"$agent"}""")
+    /** `canMark` null leaves the field out, as an app from before decision I-25 does; signed in (true) by default. */
+    private fun configureArgs(settings: String = goodSettings, disclosure: Int = 1, agent: String = "InterestingRocks/1.0", canMark: Boolean? = true): JsonArgs {
+        val mark = if (canMark == null) "" else ",\"canMarkVisited\":$canMark"
+        return args("""{"settings":$settings,"disclosureVersion":$disclosure,"userAgent":"$agent"$mark}""")
+    }
 
     // ---- getCapabilities ----
 
@@ -209,6 +212,18 @@ class PluginHandlersTest {
         assertEquals(listOf("wells"), s.layerKeys)
         assertEquals(1, rig.rt.config.disclosureVersion())
         assertEquals("InterestingRocks/1.0", rig.rt.config.userAgent())
+    }
+
+    @Test
+    fun `RB-PLG-11b configure stores whether Mark visited is allowed (I-25), and an app that does not say is not allowed REQ-12 REQ-09`() {
+        assertFalse(rig.rt.config.canMarkVisited())
+        run { h.configure(configureArgs(canMark = true), it) }.ok()
+        assertTrue(rig.rt.config.canMarkVisited())
+        run { h.configure(configureArgs(canMark = false), it) }.ok()
+        assertFalse(rig.rt.config.canMarkVisited())
+        run { h.configure(configureArgs(canMark = true), it) }.ok()
+        run { h.configure(configureArgs(canMark = null), it) }.ok()
+        assertFalse(rig.rt.config.canMarkVisited())
     }
 
     @Test
@@ -399,6 +414,7 @@ class PluginHandlersTest {
 
     private fun visitedOnce(): String {
         val id = anAlert()
+        rig.allowMarking() // signed in in the app (I-25)
         ActionHandler.handle(rig.rt, Intent(Intents.ACTION_VISITED, android.net.Uri.parse(Intents.actUri(id, Intents.WHAT_VISITED))))
         return id
     }

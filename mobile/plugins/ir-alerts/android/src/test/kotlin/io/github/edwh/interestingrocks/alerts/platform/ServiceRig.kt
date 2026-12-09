@@ -142,6 +142,12 @@ class ServiceRig(
         rt.settingsChanged()
     }
 
+    /** What the app's `configure` says about "Mark visited" (decision I-25: allowed only while signed in). */
+    fun allowMarking(on: Boolean = true) {
+        val c = rt.config
+        c.saveSettings(c.settings(), c.disclosureVersion(), c.userAgent(), canMarkVisited = on)
+    }
+
     /** Starts the service as the plugin's `start` does, and returns the service with what `onStartCommand` answered. */
     fun startService(action: String? = Intents.ACTION_START): Pair<ExploreService, Int> {
         val intent = if (action == null) null else Intent(action).setClassName(context.packageName, Intents.SERVICE_CLASS)

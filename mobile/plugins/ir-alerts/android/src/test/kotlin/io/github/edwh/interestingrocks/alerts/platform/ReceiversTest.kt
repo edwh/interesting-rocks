@@ -28,6 +28,8 @@ class ReceiversTest {
     @Before
     fun setUp() {
         rig = ServiceRig()
+        // The app said marking is allowed (signed in, I-25), as the tests of Mark visited assume; RB-ACT-01c is the other case.
+        rig.allowMarking(true)
     }
 
     @After
@@ -67,6 +69,19 @@ class ReceiversTest {
         assertEquals("Marked visited", rig.title(n))
         assertEquals("The Well", rig.text(n))
         assertTrue(rig.rt.marks.has(io.github.edwh.interestingrocks.alerts.engine.MarkKind.VISITED, 1))
+    }
+
+    @Test
+    fun `RB-ACT-01c signed out (the app said marking is not allowed, I-25) a Mark visited from an older notification writes nothing and tells nobody REQ-12 REQ-09`() {
+        val id = anAlert()
+        rig.allowMarking(false)
+        rig.clock.advance(3000)
+        send(action(Intents.ACTION_VISITED, id, Intents.WHAT_VISITED))
+        assertEquals(0, rig.rt.store.drain(10).rows.size)
+        assertEquals(0, rig.rt.store.markCounts().visited)
+        assertEquals(emptyList<Int>(), rig.events.outbox)
+        // The alert stays as it was: a tap on it still opens the place.
+        assertEquals("The Well", rig.title(rig.alertNotifications().single().notification))
     }
 
     @Test

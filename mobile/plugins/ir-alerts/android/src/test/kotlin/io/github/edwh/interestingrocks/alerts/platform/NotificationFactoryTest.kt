@@ -73,7 +73,9 @@ class NotificationFactoryTest {
         names: Boolean = true,
         picture: Bitmap? = null,
         update: Boolean = false,
-    ) = AlertPost(alertId, model, 1_700_000_123_000L, buzz, names, picture, update)
+        // Signed in, as the tests of the actions assume; the signed-out case has its own tests (I-25).
+        canMark: Boolean = true,
+    ) = AlertPost(alertId, model, 1_700_000_123_000L, buzz, names, picture, update, canMark)
 
     private fun bitmap(): Bitmap = Bitmap.createBitmap(64, 32, Bitmap.Config.ARGB_8888)
 
@@ -256,6 +258,22 @@ class NotificationFactoryTest {
     fun `RB-NOTIF-11 a single place has the three actions in the order Mark visited, Directions and Not now REQ-12`() {
         val n = build(post(single()))
         assertEquals(listOf("Mark visited", "Directions", "Not now"), n.actions.map { it.title.toString() })
+    }
+
+    @Test
+    fun `RB-NOTIF-11b with marking not allowed (signed out, I-25) a single place has Directions and Not now and no Mark visited REQ-12 REQ-09`() {
+        val n = build(post(single(), canMark = false))
+        assertEquals(listOf("Directions", "Not now"), n.actions.map { it.title.toString() })
+        assertTrue(n.actions.none { intentOf(it.actionIntent).action == Intents.ACTION_VISITED })
+        // With a picture and with names off the lock screen, the same.
+        assertEquals(listOf("Directions", "Not now"), build(post(single(), canMark = false, names = false)).actions.map { it.title.toString() })
+    }
+
+    @Test
+    fun `RB-NOTIF-11c a post that does not say is not allowed to mark REQ-12 REQ-09`() {
+        val p = AlertPost("1a2b3c4d", single(), 1_700_000_123_000L, BuzzStyle.VIBRATE, true)
+        assertFalse(p.canMarkVisited)
+        assertEquals(listOf("Directions", "Not now"), build(p).actions.map { it.title.toString() })
     }
 
     @Test

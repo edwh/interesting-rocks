@@ -150,7 +150,7 @@ class TapBookTest {
         assertNotNull(info)
         assertEquals(TapKind.PLACE, info!!.kind)
         val nav = NotificationFactory(context, canResolve = { false }).alert(AlertPost("cafe0123", model, 5_000, BuzzStyle.VIBRATE, true)).build()
-        val navIntent = shadowOf(nav.actions[1].actionIntent).savedIntent
+        val navIntent = shadowOf(nav.actions.first { it.title.toString() == "Directions" }.actionIntent).savedIntent
         assertTrue(taps.accept(navIntent, 3_000)!!.navigate)
     }
 }

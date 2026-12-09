@@ -138,8 +138,10 @@ class PluginHandlers(
             return reply.reject("BAD_ARGUMENT", e.message ?: "bad settings")
         }
         val parsed = SettingsJson.parse(settings.toString())
+        // I-25: "Mark visited" only while the person is signed in; an app that does not say is read as not allowed.
+        val canMark = args.bool("canMarkVisited") ?: false
         onEngine(reply) {
-            rt.config.saveSettings(parsed, disclosure, agent)
+            rt.config.saveSettings(parsed, disclosure, agent, canMark)
             rt.settingsChanged()
             rt.reloadEngine()
             reply.resolve(JSONObject().put("stored", true))

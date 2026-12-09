@@ -151,6 +151,7 @@ class DebugHooksTest {
         rig.startService()
         rig.walkIn()
         val id = rig.alertNotifications().single().tag!!.removePrefix("alert-")
+        rig.allowMarking() // signed in in the app (I-25), so Mark visited writes its outbox row
         io.github.edwh.interestingrocks.alerts.platform.ActionHandler.handle(
             rig.rt,
             Intent(Intents.ACTION_VISITED, android.net.Uri.parse(Intents.actUri(id, Intents.WHAT_VISITED))),

@@ -29,6 +29,8 @@ data class AlertPost(
     val picture: Bitmap? = null,
     /** True for the picture update and any other re-post: those alert only once. */
     val isUpdate: Boolean = false,
+    /** "Mark visited" is offered only when the app said marking is allowed (decision I-25: signed in). */
+    val canMarkVisited: Boolean = false,
 )
 
 /** Why exploring is paused and waiting for a tap (alerts.md 6.3). */
@@ -109,7 +111,7 @@ class NotificationFactory(
                 } else {
                     b.setStyle(NotificationCompat.BigTextStyle().bigText(m.bigText ?: m.text))
                 }
-                b.addAction(visitedAction(post.alertId))
+                if (post.canMarkVisited) b.addAction(visitedAction(post.alertId))
                 b.addAction(directionsAction(post))
                 b.addAction(notNowAction(post.alertId))
             }

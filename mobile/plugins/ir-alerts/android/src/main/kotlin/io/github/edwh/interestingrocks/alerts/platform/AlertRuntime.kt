@@ -222,6 +222,7 @@ class AlertRuntime private constructor(val context: Context, val seams: RuntimeS
         { world?.directory },
         { marks },
         { type, placeIds, wallMs -> engineRef?.onAction(type, placeIds, wallMs) ?: noEngine(type) },
+        canMarkVisited = { config.canMarkVisited() },
     )
 
     val controller = ExploreController(this)
@@ -288,7 +289,7 @@ class AlertRuntime private constructor(val context: Context, val seams: RuntimeS
         if (e == null) {
             val created = AlertEngine(EngineParts(fresh.index, fresh.directory, marks, s, state))
             engineRef = created
-            flowRef = AlertFlow(created, store, notifier, seams.ids, { settings() }, { appVisible }) { id, model -> events()?.alertShown(id, model) ?: false }
+            flowRef = AlertFlow(created, store, notifier, seams.ids, { settings() }, { appVisible }, { config.canMarkVisited() }) { id, model -> events()?.alertShown(id, model) ?: false }
         } else {
             e.reload(fresh.index, fresh.directory, marks, s, state)
         }

@@ -89,13 +89,20 @@ class AlertConfig(private val store: AlertStore) {
 
     fun userAgent(): String = store.getMeta("user_agent") ?: DEFAULT_USER_AGENT
 
-    /** The three values of `configure`, stored together. */
-    fun saveSettings(settings: AlertSettings, disclosureVersion: Int, userAgent: String) {
+    /**
+     * Whether an alert may carry "Mark visited" (decision I-25: only while the person is signed in in the app). False
+     * when `configure` never said so, as from an app before the rule.
+     */
+    fun canMarkVisited(): Boolean = store.getMeta("can_mark_visited") == "1"
+
+    /** The values of `configure`, stored together. A missing `canMarkVisited` is stored as not allowed. */
+    fun saveSettings(settings: AlertSettings, disclosureVersion: Int, userAgent: String, canMarkVisited: Boolean = false) {
         store.putMetaAll(
             mapOf(
                 "settings_json" to SettingsJson.toJson(settings),
                 "disclosure_version" to disclosureVersion.toString(),
                 "user_agent" to userAgent,
+                "can_mark_visited" to if (canMarkVisited) "1" else "0",
             ),
         )
     }
