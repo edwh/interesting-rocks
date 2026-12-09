@@ -1,0 +1,200 @@
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func env(m map[string]string) func(string) string {
+	return func(k string) string { return m[k] }
+}
+
+// production is the smallest environment a production start accepts.
+func production() map[string]string {
+	return map[string]string{
+		"ROCKS_ENV":           "production",
+		"PUBLIC_URL":          "https://rocks.example.org",
+		"OWNER_NAME":          "A. Owner",
+		"OWNER_CONTACT_EMAIL": "owner@example.org",
+	}
+}
+
+func TestLoad(t *testing.T) {
+	t.Run("SV-CONFIG-01 defaults in production are those of the design [REQ-07]", func(t *testing.T) {
+		c, err := Load(env(production()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.Env != "production" || c.Listen != "127.0.0.1:8480" || c.StateDir != "/var/lib/interesting-rocks" {
+			t.Fatalf("env=%q listen=%q state=%q", c.Env, c.Listen, c.StateDir)
+		}
+		if c.DBPath != "/var/lib/interesting-rocks/rocks.db" || c.DataDir != "/var/lib/interesting-rocks/data" ||
+			c.ExportDir != "/var/lib/interesting-rocks/exports" || c.SecretFile != "/var/lib/interesting-rocks/secret.key" {
+			t.Fatalf("derived paths wrong: %+v", c)
+		}
+		if c.MaxInflight != 32 || c.MaxDownloads != 6 || c.RateMailPerHour != 300 || c.RateDevicesPerHour != 1000 ||
+			c.PruneHour != 3 || c.BackupKeep != 14 || c.LogLevel != "info" {
+			t.Fatalf("numeric defaults wrong: %+v", c)
+		}
+		if got := strings.Join(c.CORSOrigins, ","); got != "https://localhost,capacitor://localhost,http://localhost" {
+			t.Fatalf("CORS_ORIGINS default %q", got)
+		}
+		if c.AppID != "io.github.edwh.interestingrocks" || c.PublicURL != "https://rocks.example.org" {
+			t.Fatalf("app id %q public url %q", c.AppID, c.PublicURL)
+		}
+		if len(c.TrustedProxies) != 2 {
+			t.Fatalf("trusted proxies %v", c.TrustedProxies)
+		}
+	})
+
+	t.Run("SV-CONFIG-02 development and test default the public address and listen on a port of this project [REQ-07]", func(t *testing.T) {
+		c, err := Load(env(map[string]string{"ROCKS_ENV": "test"}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.Listen != "127.0.0.1:7411" || c.PublicURL != "http://127.0.0.1:7411" {
+			t.Fatalf("listen %q public %q", c.Listen, c.PublicURL)
+		}
+		c, err = Load(env(map[string]string{"ROCKS_ENV": "development", "LISTEN": "127.0.0.1:7440"}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.PublicURL != "http://127.0.0.1:7440" {
+			t.Fatalf("public %q", c.PublicURL)
+		}
+	})
+
+	t.Run("SV-CONFIG-03 every start-up refusal is reported [REQ-07]", func(t *testing.T) {
+		cases := []struct {
+			name string
+			set  map[string]string
+			del  []string
+			want string
+		}{
+			{"missing PUBLIC_URL in production", nil, []string{"PUBLIC_URL"}, "PUBLIC_URL"},
+			{"non-https PUBLIC_URL in production", map[string]string{"PUBLIC_URL": "http://rocks.example.org"}, nil, "https"},
+			{"missing owner name in production", nil, []string{"OWNER_NAME"}, "OWNER_NAME"},
+			{"unknown environment", map[string]string{"ROCKS_ENV": "staging"}, nil, "ROCKS_ENV"},
+			{"public listen without the flag", map[string]string{"LISTEN": "0.0.0.0:8480"}, nil, "ALLOW_PUBLIC_LISTEN"},
+			{"hostname listen without the flag", map[string]string{"LISTEN": "example.org:8480"}, nil, "ALLOW_PUBLIC_LISTEN"},
+			{"smtp tls none to a remote host", map[string]string{"SMTP_ADDR": "mail.example.org:25", "SMTP_TLS": "none", "MAIL_FROM": "Rocks <r@example.org>"}, nil, "SMTP_TLS"},
+			{"smtp without MAIL_FROM", map[string]string{"SMTP_ADDR": "mail.example.org:587"}, nil, "MAIL_FROM"},
+			{"smtp user over a connection with no tls", map[string]string{"SMTP_ADDR": "127.0.0.1:25", "SMTP_USER": "u", "SMTP_TLS": "none", "MAIL_FROM": "r@example.org"}, nil, "SMTP_USER"},
+			{"file mailer in production", map[string]string{"MAIL_OUTBOX_DIR": "/tmp/outbox"}, nil, "MAIL_OUTBOX_DIR"},
+			{"test clock outside test", map[string]string{"ROCKS_TEST_CLOCK_FILE": "/tmp/clock"}, nil, "ROCKS_TEST_CLOCK_FILE"},
+			{"review address not on the reserved domain", map[string]string{"REVIEW_EMAIL": "abcdefghijklmnopqrstu@example.org"}, nil, "REVIEW_EMAIL"},
+			{"review address with a short local part", map[string]string{"REVIEW_EMAIL": "short@review.invalid"}, nil, "REVIEW_EMAIL"},
+			{"review address also a reviewer", map[string]string{"REVIEW_EMAIL": "abcdefghijklmnopqrstu@review.invalid", "REVIEWER_EMAILS": "x@example.org,abcdefghijklmnopqrstu@review.invalid"}, nil, "REVIEW_EMAIL"},
+			{"bad number", map[string]string{"MAX_INFLIGHT": "many"}, nil, "MAX_INFLIGHT"},
+			{"bad proxy", map[string]string{"TRUSTED_PROXIES": "not-an-address"}, nil, "TRUSTED_PROXIES"},
+			{"injection in the mail display name", map[string]string{"SMTP_ADDR": "mail.example.org:587", "MAIL_FROM": "Rocks\r\nBcc: x@example.org <r@example.org>"}, nil, "MAIL_FROM"},
+		}
+		for _, tc := range cases {
+			m := production()
+			for k, v := range tc.set {
+				m[k] = v
+			}
+			for _, k := range tc.del {
+				delete(m, k)
+			}
+			_, err := Load(env(m))
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("%s: want a refusal naming %s, got %v", tc.name, tc.want, err)
+			}
+		}
+	})
+
+	t.Run("SV-CONFIG-04 the review address is accepted when it follows the rules and is never printed [REQ-07]", func(t *testing.T) {
+		m := production()
+		m["REVIEW_EMAIL"] = "abcdefghijklmnopqrstu@review.invalid"
+		m["REVIEWER_EMAILS"] = "Owner@Example.org, other@example.org"
+		c, err := Load(env(m))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.ReviewEmail != "abcdefghijklmnopqrstu@review.invalid" || len(c.ReviewerEmails) != 2 || c.ReviewerEmails[0] != "owner@example.org" {
+			t.Fatalf("review %q reviewers %v", c.ReviewEmail, c.ReviewerEmails)
+		}
+		out := c.Redacted()
+		if strings.Contains(out, "review.invalid") || strings.Contains(out, "owner@example.org") {
+			t.Fatalf("redacted output shows an address:\n%s", out)
+		}
+		if !strings.Contains(out, "REVIEW_EMAIL=<set>") {
+			t.Fatalf("redacted output should say the review address is set:\n%s", out)
+		}
+	})
+
+	t.Run("SV-CONFIG-05 Redacted hides the password file and the test clock is accepted in test [REQ-07]", func(t *testing.T) {
+		m := production()
+		m["SMTP_ADDR"] = "mail.example.org:587"
+		m["MAIL_FROM"] = "Interesting Rocks <rocks@example.org>"
+		m["SMTP_USER"] = "mailuser"
+		m["SMTP_PASSWORD_FILE"] = "/run/secrets/smtp"
+		c, err := Load(env(m))
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := c.Redacted()
+		if strings.Contains(out, "mailuser") || strings.Contains(out, "/run/secrets/smtp") {
+			t.Fatalf("secrets shown:\n%s", out)
+		}
+		if _, err := Load(env(map[string]string{"ROCKS_ENV": "test", "ROCKS_TEST_CLOCK_FILE": "/tmp/clock"})); err != nil {
+			t.Fatalf("test clock in test: %v", err)
+		}
+	})
+
+	t.Run("SV-CONFIG-06 optional features that are not set give one warning and no failure [REQ-07]", func(t *testing.T) {
+		c, err := Load(env(production()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := strings.Join(c.Warnings(), "\n")
+		for _, want := range []string{"SMTP_ADDR", "ASSETLINKS_FINGERPRINTS", "REVIEWER_EMAILS"} {
+			if !strings.Contains(w, want) {
+				t.Errorf("no warning about %s in:\n%s", want, w)
+			}
+		}
+	})
+}
+
+func TestPrepare(t *testing.T) {
+	t.Run("SV-CONFIG-07 a missing secret file is created with mode 0600 and a short one is refused [REQ-07]", func(t *testing.T) {
+		dir := t.TempDir()
+		c := &Config{StateDir: dir, SecretFile: filepath.Join(dir, "secret.key"), DataDir: filepath.Join(dir, "data"), ExportDir: filepath.Join(dir, "exports")}
+		secret, err := c.Prepare()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(secret) != 32 {
+			t.Fatalf("secret length %d", len(secret))
+		}
+		fi, err := os.Stat(c.SecretFile)
+		if err != nil || fi.Mode().Perm() != 0o600 {
+			t.Fatalf("secret file: %v %v", fi, err)
+		}
+		again, err := c.Prepare()
+		if err != nil || string(again) != string(secret) {
+			t.Fatalf("second prepare must read the same secret: %v", err)
+		}
+		if err := os.WriteFile(c.SecretFile, []byte("short"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.Prepare(); err == nil || !strings.Contains(err.Error(), "SECRET_FILE") {
+			t.Fatalf("a short secret must be refused, got %v", err)
+		}
+	})
+
+	t.Run("SV-CONFIG-08 an unwritable state folder is refused [REQ-07]", func(t *testing.T) {
+		dir := t.TempDir()
+		file := filepath.Join(dir, "afile")
+		if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		c := &Config{StateDir: filepath.Join(file, "inside"), SecretFile: filepath.Join(dir, "s")}
+		if _, err := c.Prepare(); err == nil || !strings.Contains(err.Error(), "STATE_DIR") {
+			t.Fatalf("want a STATE_DIR refusal, got %v", err)
+		}
+	})
+}
