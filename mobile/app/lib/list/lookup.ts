@@ -2,7 +2,7 @@
 // dropped, and the places of the map offered while typing. Typing never reaches the network; only `lookup` does,
 // and the page calls it on an explicit action.
 import { localSuggestions, SUGGEST_MIN_CHARS } from '@rocks/core/filters'
-import type { GeocoderPort, GeoHit, LayerRow, PlacesStore } from '@rocks/core/ports'
+import type { GeocoderPort, GeoHit, LayerRow, PlaceRow, PlacesStore } from '@rocks/core/ports'
 import { fold } from '@rocks/core/text'
 import type { LocalPlace } from '~/components/near/suggest'
 
@@ -53,16 +53,25 @@ export class LookupFlow {
   }
 }
 
-const SUGGEST_POOL = 40
+/** The shortest-named matches looked at first, then more while they hold fewer than four names with the text in them. */
+const SUGGEST_POOLS = [40, 400, 5000]
 
 /** The places of the map whose name has the typed text: from 3 characters, up to 4, shortest name first (WEB-043). */
 export async function findLocalPlaces(store: PlacesStore, layers: readonly LayerRow[], text: string): Promise<LocalPlace[]> {
   if (fold(text).length < SUGGEST_MIN_CHARS) return []
-  const found = await store.search({ text, scope: 'everything', order: 'shortest', cap: SUGGEST_POOL })
-  if (found.ns.length === 0) return []
-  const rows = await store.byNumbers(found.ns)
+  // The words may match through the place, kind or artist as well as the name, and the shortest of those can crowd out
+  // the places with the text in their name: look further down the shortest-first answer until four names are found.
+  let rows: PlaceRow[] = []
+  let suggested: PlaceRow[] = []
+  for (const pool of SUGGEST_POOLS) {
+    const found = await store.search({ text, scope: 'everything', order: 'shortest', cap: pool })
+    if (found.ns.length === 0) return []
+    rows = await store.byNumbers(found.ns)
+    suggested = localSuggestions(rows, text)
+    if (suggested.length >= 4 || !found.truncated) break
+  }
   const byIdx = new Map(layers.map((l) => [l.idx, l]))
-  return localSuggestions(rows, text).map((r) => {
+  return suggested.map((r) => {
     const layer = byIdx.get(r.layer)
     return {
       id: r.id,

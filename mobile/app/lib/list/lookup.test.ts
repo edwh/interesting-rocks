@@ -84,4 +84,12 @@ describe('local places', () => {
     const r = await findLocalPlaces(new MemoryPlaces(many).asStore(), LAYERS, 'angel')
     expect(r).toHaveLength(4)
   })
+
+  it('AU-NEARFLOW-07 four are found even when many shorter places match through another field and fill the first answers [REQ-04]', async () => {
+    // 60 places named "Rock N" in "Museum Row": short names that match "museum" by their place, not their name.
+    const crowd = Array.from({ length: 60 }, (_, i) => place({ id: `r${i}`, name: `Rock ${i}`, layer: 0, place: 'Museum Row' }))
+    const named = ['Museum', 'MT Museum', 'The Museum', 'Museum of Rocks', 'Rock Museum Annexe'].map((name, i) => place({ id: `m${i}`, name, layer: 0 }))
+    const r = await findLocalPlaces(new MemoryPlaces([...crowd, ...named]).asStore(), LAYERS, 'museum')
+    expect(r.map((p) => p.name)).toEqual(['Museum', 'MT Museum', 'The Museum', 'Museum of Rocks'])
+  })
 })

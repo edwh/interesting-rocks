@@ -106,7 +106,8 @@ export class MemoryPlaces {
   }
   async search(q: SearchRequest) {
     this.calls.push('search')
-    const all = this.matches(q)
+    let all = this.matches(q)
+    if (q.order === 'shortest') all = [...all].sort((a, b) => a.name.length - b.name.length || a.n - b.n)
     const cap = Math.min(Math.max(1, q.cap), 5000)
     return { ns: all.slice(0, cap).map((p) => p.n), truncated: all.length > cap }
   }
