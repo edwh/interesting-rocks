@@ -1,0 +1,134 @@
+// The rules that sort each change into routine, needs judgement or alarm, each with its reason; the health check
+// that turns a failed or shrunken source into a failed check (never into removals); the overrides and alias flags.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { sourceHealth, assessSource, assessLayer, overridesIndex, THRESHOLDS } from '../lib/rules.mjs'
+
+const rec = (n, o = {}) => ({ id: `wd-q${n}`, name: `Stone ${n}`, ll: [54 + n / 1000, -3], kind: 'Tor', src: `wikidata Q${n}`, ...o })
+const many = (n, o) => Array.from({ length: n }, (_, i) => rec(i + 1, o))
+const health = (o) => sourceHealth({ exitCode: 0, timedOut: false, log: '', outputOk: true, before: 100, after: 100, ...o }, THRESHOLDS)
+
+test('a source that errors, times out, writes nothing or answers partly is a failed check', () => {
+  assert.equal(health({}).ok, true)
+  assert.match(health({ exitCode: 1 }).reason, /exited with code 1/)
+  assert.match(health({ timedOut: true, timeoutMinutes: 90 }).reason, /90 minutes/)
+  assert.match(health({ outputOk: false }).reason, /no readable file/)
+  assert.match(health({ log: 'ok\nfetch failed wd-wells.json HTTP 429\nmore' }).reason, /fetch failed wd-wells\.json/)
+  assert.match(health({ log: '  WIKIDATA FAILED for Q1 Tor' }).reason, /WIKIDATA FAILED/)
+})
+
+test('far fewer records than last time is a failed check; a small drop is not', () => {
+  assert.equal(health({ after: 95 }).ok, true)
+  const r = health({ after: 85 })
+  assert.equal(r.ok, false)
+  assert.match(r.reason, /85 records against 100/)
+  // A tiny source losing a few is not a failure, but losing everything is.
+  assert.equal(sourceHealth({ exitCode: 0, outputOk: true, log: '', before: 8, after: 5 }, THRESHOLDS).ok, true)
+  assert.equal(sourceHealth({ exitCode: 0, outputOk: true, log: '', before: 8, after: 0 }, THRESHOLDS).ok, false)
+})
+
+test('a failed source never becomes removals: no findings, one alarm, the layer is not checked', () => {
+  const before = many(200)
+  const a = assessSource({ name: 'rocks', layers: ['rocks'], health: { ok: false, reason: 'exited with code 1' }, before, after: before.slice(0, 20) })
+  assert.equal(a.status, 'failed')
+  assert.deepEqual(a.findings, [])
+  assert.deepEqual(a.alarms.map((x) => x.code), ['failed:rocks'])
+  assert.equal(a.counts.removed, undefined)
+})
+
+test('a source losing more than the alarm share raises an alarm, and its removals are still shown', () => {
+  const before = many(200)
+  const a = assessSource({ name: 'rocks', layers: ['rocks'], health: { ok: true }, before, after: before.slice(0, 190) })
+  assert.equal(a.status, 'checked')
+  assert.equal(a.counts.removed, 10)
+  assert.deepEqual(a.alarms.map((x) => x.code), ['loss:source:rocks'])
+  const b = assessSource({ name: 'rocks', layers: ['rocks'], health: { ok: true }, before, after: before.slice(0, 198) })
+  assert.deepEqual(b.alarms, [])
+  assert.ok(b.findings.every((f) => f.class === 'routine'))
+})
+
+test('a change of a photo credit or a record licence is an alarm', () => {
+  const p = { src: 'https://u/a.jpg', page: 'https://c/A', license: 'CC BY 4.0', artist: 'Ann' }
+  const a = assessLayer({ key: 'wells', layer: { key: 'wells', name: 'Holy wells', description: 'Holy wells.' },
+    before: [rec(1, { photos: [p] }), rec(2, { lic: 'PDDL' })], after: [rec(1, { photos: [{ ...p, license: 'CC BY-SA 4.0' }] }), rec(2, { lic: 'ODbL' })] })
+  assert.ok(a.findings.every((f) => f.class === 'alarm'))
+  assert.deepEqual(a.alarms.map((x) => x.code), ['credit:wells'])
+  assert.equal(a.alarms[0].count, 2)
+})
+
+test('a layer losing more than the alarm share raises an alarm with the count', () => {
+  const before = many(100)
+  const a = assessLayer({ key: 'rocks', layer: { key: 'rocks' }, before, after: before.slice(0, 90) })
+  assert.deepEqual(a.alarms.map((x) => x.code), ['loss:layer:rocks'])
+})
+
+test('a removal and an addition that are one place need judgement, with an alias candidate and the mark forecast', () => {
+  const a = assessLayer({ key: 'rocks', layer: { key: 'rocks' }, before: [rec(1, { id: 'osm-n5', src: 'osm node 5' })], after: [rec(1, { id: 'osm-w9', src: 'osm way 9' })] })
+  const f = a.findings[0]
+  assert.equal(f.kind, 'reidentified')
+  assert.equal(f.class, 'judgement')
+  assert.equal(f.judge.case, 'reidentified')
+  assert.deepEqual(a.aliasCandidates, [{ from: 'osm-n5', to: 'osm-w9', layer: 'rocks' }])
+  assert.equal(f.mark.verdict, 'carried')
+  assert.equal(f.mark.how, 'auto')
+})
+
+test('a removed place says whether marks are carried or orphaned', () => {
+  const a = assessLayer({ key: 'rocks', layer: { key: 'rocks' }, before: [rec(1), rec(2)], after: [rec(2)] })
+  const f = a.findings.find((x) => x.kind === 'removed')
+  assert.equal(f.mark.verdict, 'orphaned')
+  assert.equal(f.class, 'routine')
+})
+
+test('a rename that keeps a word is routine; one that changes the meaning or looks like vandalism needs judgement', () => {
+  const ok = assessLayer({ key: 'wells', layer: { key: 'wells' }, before: [rec(1, { name: "St Helen's Well" })], after: [rec(1, { name: 'Saint Helen Well' })] })
+  assert.equal(ok.findings[0].class, 'routine')
+  const odd = assessLayer({ key: 'wells', layer: { key: 'wells' }, before: [rec(1, { name: "St Helen's Well" })], after: [rec(1, { name: 'Bus Shelter' })] })
+  assert.equal(odd.findings[0].class, 'judgement')
+  assert.equal(odd.findings[0].judge.case, 'rename')
+  const vandal = assessLayer({ key: 'wells', layer: { key: 'wells' }, before: [rec(1, { name: "St Helen's Well" })], after: [rec(1, { name: "St Helen's Well http://spam.example" })] })
+  assert.equal(vandal.findings[0].judge.case, 'rename')
+})
+
+test('a new record of a kind the layer never had needs judgement against the layer description', () => {
+  const a = assessLayer({ key: 'wells', layer: { key: 'wells', name: 'Holy wells', description: 'Holy wells and springs.' },
+    before: [rec(1, { kind: 'Holy well' })], after: [rec(1, { kind: 'Holy well' }), rec(2, { kind: 'Car park', ll: [55, -2] }), rec(3, { kind: 'Holy well', ll: [56, -2] })] })
+  const edge = a.findings.find((f) => f.after?.kind === 'Car park')
+  assert.equal(edge.class, 'judgement')
+  assert.equal(edge.judge.case, 'edge')
+  assert.match(edge.judge.question, /Holy wells and springs/)
+  assert.equal(a.findings.find((f) => f.after?.kind === 'Holy well').class, 'routine')
+})
+
+test('a hand-curated layer: a place whose source record vanished needs judgement', () => {
+  const a = assessSource({ name: 'gormley', layers: ['gormley'], curated: true, health: { ok: true },
+    before: [rec(1, { id: 'angel', src: 'osm way 1' })], after: [rec(1, { id: 'angel', src: 'hand' })] })
+  assert.equal(a.findings[0].class, 'judgement')
+  assert.match(a.findings[0].reasons.join(' '), /source record/)
+})
+
+test('overrides: the source catching up, contradicting, or removing a corrected record is flagged', () => {
+  const ov = overridesIndex({ wells: { 'wikidata Q1': { name: 'Holy Well of St Anne', by: 'owner' }, 'wd-q2': { ll: [54.002, -3] }, 'wikidata Q3': { name: 'X' } } })
+  const before = [rec(1), rec(2), rec(3)]
+  const after = [rec(1, { name: 'Holy Well of St Anne' }), rec(2, { ll: [54.5, -3] })]
+  const a = assessSource({ name: 'wells', layers: ['wells'], health: { ok: true }, before, after, overrides: ov })
+  const by = (id) => a.findings.find((f) => (f.before?.id || f.after?.id) === id)
+  assert.equal(by('wd-q1').override.case, 'caught-up')
+  assert.equal(by('wd-q1').judge.case, 'override')
+  assert.equal(by('wd-q2').override.case, 'contradicted')
+  assert.equal(by('wd-q3').override.case, 'removed')
+  assert.equal(by('wd-q3').class, 'judgement')
+})
+
+test('aliases: a change to a place named in id-aliases.json is flagged', () => {
+  const a = assessLayer({ key: 'rocks', layer: { key: 'rocks' }, aliases: { 'wd-q9': 'wd-q1' }, before: [rec(1), rec(2)], after: [rec(2)] })
+  const f = a.findings.find((x) => x.kind === 'removed')
+  assert.equal(f.class, 'judgement')
+  assert.ok(f.flags.includes('alias-target'))
+})
+
+test('a move of more than 2 km needs judgement and orphans the marks', () => {
+  const a = assessLayer({ key: 'rocks', layer: { key: 'rocks' }, before: [rec(1)], after: [rec(1, { ll: [54.05, -3] })] })
+  assert.equal(a.findings[0].class, 'judgement')
+  assert.equal(a.findings[0].mark.verdict, 'orphaned')
+})

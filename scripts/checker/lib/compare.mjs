@@ -185,7 +185,7 @@ export function compareSets(beforeList, afterList, { keyBy = 'ref', quietMoveM =
     for (const q of d.quiet) quiet[q] = (quiet[q] || 0) + 1
     if (!d.aspects.length) { unchanged++; continue }
     changed.push({ kind: 'changed', key: k, aspects: d.aspects, distanceM: d.distanceM,
-      before: { id: b.id, name: b.name, ll: b.ll, ...d.before }, after: { id: a.id, name: a.name, ll: a.ll, ...d.after } })
+      before: { id: b.id, name: b.name, ll: b.ll, ...d.before }, after: { id: a.id, name: a.name, ll: a.ll, ...d.after }, rec: a, recBefore: b })
   }
   for (const [k, a] of A) if (!B.has(k)) added.push({ key: k, rec: a })
 
