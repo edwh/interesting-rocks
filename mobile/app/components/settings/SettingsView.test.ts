@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { t } from '@rocks/core/text'
+import SettingsView from './SettingsView.vue'
+import type { SettingsValues } from './settingsModel'
+
+const values: SettingsValues = { units: 'mi', theme: 'system', contrast: false, textSize: 'normal', onlineTiles: true }
+const summaries = { alerts: t('menu.alerts_off'), account: t('settings.account_out'), data: '119,573 places' }
+
+function view(v: Partial<SettingsValues> = {}) {
+  return mount(SettingsView, { props: { values: { ...values, ...v }, summaries } })
+}
+
+function checked(w: ReturnType<typeof view>, testid: string): string | undefined {
+  const input = w.findAll(`[data-testid=${testid}] input`).find((i) => (i.element as HTMLInputElement).checked)
+  return input?.element.parentElement?.textContent?.trim()
+}
+
+describe('SettingsView', () => {
+  it('CT-SETTINGS-01 the segmented controls show the saved choices under their legends [REQ-04]', () => {
+    const w = view({ units: 'km', theme: 'dark', textSize: 'largest' })
+    expect(w.get('[data-testid=settings-units] legend').text()).toBe(t('settings.units'))
+    expect(checked(w, 'settings-units')).toBe(t('settings.units_km'))
+    expect(checked(w, 'settings-theme')).toBe(t('settings.theme_dark'))
+    expect(checked(w, 'settings-text-size')).toBe(t('settings.text_largest'))
+    expect(w.findAll('[data-testid=settings-theme] input')).toHaveLength(3)
+    expect(w.text()).toContain(t('settings.text_hint'))
+  })
+
+  it('CT-SETTINGS-02 the switches show their state and hints, and a tap asks for the other state [REQ-04]', async () => {
+    const w = view({ onlineTiles: true, contrast: false })
+    const online = w.get('[data-testid=settings-online]')
+    const contrast = w.get('[data-testid=settings-contrast]')
+    expect(online.attributes('aria-checked')).toBe('true')
+    expect(contrast.attributes('aria-checked')).toBe('false')
+    expect(online.attributes('aria-describedby')).toBeTruthy()
+    expect(w.text()).toContain(t('settings.online_hint'))
+    expect(w.text()).toContain(t('settings.contrast_hint'))
+    await online.trigger('click')
+    await contrast.trigger('click')
+    expect(w.emitted('change')).toEqual([[{ key: 'onlineTiles', value: false }], [{ key: 'contrast', value: true }]])
+  })
+
+  it('CT-SETTINGS-03 choosing a segment raises one change with the key and value [REQ-04]', async () => {
+    const w = view()
+    await w.findAll('[data-testid=settings-units] input')[1]?.setValue(true)
+    await w.findAll('[data-testid=settings-theme] input')[2]?.setValue(true)
+    await w.findAll('[data-testid=settings-text-size] input')[1]?.setValue(true)
+    expect(w.emitted('change')).toEqual([
+      [{ key: 'units', value: 'km' }],
+      [{ key: 'theme', value: 'dark' }],
+      [{ key: 'textSize', value: 'larger' }],
+    ])
+  })
+
+  it('CT-SETTINGS-04 the rows show their summaries and open alerts, account, data and about in that order [REQ-04][REQ-11]', async () => {
+    const w = view()
+    const rows = w.findAll('.setting-row')
+    expect(rows.map((r) => r.text())).toEqual([
+      `${t('settings.alerts')}${summaries.alerts}`,
+      `${t('settings.account')}${summaries.account}`,
+      `${t('settings.data')}${summaries.data}`,
+      t('settings.about'),
+    ])
+    for (const r of rows) await r.trigger('click')
+    expect(w.emitted('open')).toEqual([['alerts'], ['account'], ['data'], ['about']])
+    // "Suggest a data source" is reached only through About (D-UX-12).
+    expect(w.text()).not.toContain(t('about.suggest'))
+  })
+})
