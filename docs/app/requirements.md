@@ -39,6 +39,8 @@ the reviews cite.
 > When get location, zoom in. Read only unless account, i.e. no check in. (9 December 2026, after trying the
 > first build on a phone)
 
+> Hadn't asked for continuous location tracking, push notifications. (9 December 2026, of the same build)
+
 ## Requirements
 
 | Id | Requirement | How we know it is met |
@@ -54,7 +56,7 @@ the reviews cite.
 | REQ-09 Visited and wishlist | Without an account the app is for looking: nothing can be marked or logged. Signed in, marking a place visited or wanted works at once, offline or not, and is kept on the phone and with the account. (Changed on 9 December 2026: until then marking needed no account.) | Unit and browser tests: signed out, the marking buttons lead to sign-in and write nothing; signed in, a mark survives a restart and reaches the account. |
 | REQ-10 Review | The owner can see what has been reported, accept or reject it, and export accepted corrections in the form `scripts/layers/apply-corrections.mjs` already reads, so the map is corrected for everyone by the existing build. Free text and moved pins are not shown to other people until accepted. | Server tests; an export round-trip test through `apply-corrections.mjs`. |
 | REQ-11 Suggest a data source | Tucked away (not on a main screen), a person can suggest a new source of places: what it is, where it is, what it covers and its licence if known. | Browser test; server test. |
-| REQ-12 Nearby alerts | The phone can follow its position while the app is not on screen and buzz when the person comes near a place they would care about, with a rich notification: the place's name, layer and distance, a picture when one can be fetched (with its credit), and actions that work from the notification. A place buzzes once, not every time. The person chooses whether alerts are on, for which places and how near. Alerts are for when the person is on foot: at driving speed the phone stays quiet (REQ-21). | JVM unit tests of the choosing and cool-down logic; emulator test with injected positions that reads the notification back. |
+| REQ-12 Nearby alerts | The phone can follow its position while the app is not on screen and buzz when the person comes near a place they would care about, with a rich notification: the place's name, layer and distance, a picture when one can be fetched (with its credit), and actions that work from the notification. A place buzzes once, not every time. The person chooses whether alerts are on, for which places and how near. The app offers alerts on first start, with a plain explanation before the phone's own questions, and does not wait to be found in a menu. Alerts are for when the person is on foot: at driving speed the phone stays quiet (REQ-21). | JVM unit tests of the choosing and cool-down logic; emulator test with injected positions that reads the notification back. |
 | REQ-13 Usage rights | Only the licensed sources already in the map are used. Every source is credited in the app, every photo with its author and licence, and each record's source id and fetch date stay available. Map tiles are used within their provider's terms. Nothing from sources the README lists as not allowed. | A review pass against the README's usage table; a test that every layer's attribution is shown. |
 | REQ-14 Privacy | Position is used on the phone. It is never sent to our server, except what the person attaches to a report. With online map detail on, the map's tile server can tell which area the map is showing, as with any online map; the app limits this while it follows the person and says so plainly. Planning a trip sends its two ends to the routing service, which the notice also says. The server stores the least it can. A person can delete their account and get a copy of their data. A privacy notice says all this in plain words. | Server tests; review pass. |
 | REQ-15 Tests | Automated tests at every level: shared logic, app logic and components, server, native plugin logic, browser end to end against the real server, and a start-up test on an Android emulator. One command runs them all. | `make verify` passes from a clean checkout. |
@@ -128,3 +130,10 @@ These are decisions, written here so they can be corrected in one place.
     street level and following, as soon as the first position arrives; it no longer needs a second tap. When
     the app starts with location already allowed, it opens on the person's position, unless it was opened by
     a link to a place or the person has already moved the map (decision I-26).
+18. **The app asks.** "Hadn't asked for continuous location tracking, push notifications" is read as a fault
+    found on the phone: the first build never asked to follow the person's position or to send
+    notifications, because it asked only when nearby alerts were switched on from the menu. Now the first
+    start offers nearby alerts: one screen of explanation, then the phone's questions about notifications
+    and location, then following starts. "Continuous" stays as reading 8 has it: following runs with the
+    screen off and the app closed until it is stopped, with a notice that stays on screen, and does not use
+    the "allow all the time" permission (decision I-27).
