@@ -13,16 +13,24 @@ const props = defineProps<{ model: AlertModel; photoBase: string; online: boolea
 const emit = defineEmits<{ open: []; visited: []; directions: []; 'not-now': []; dismiss: [] }>()
 
 const single = computed(() => props.model.kind === 'single')
+/** The photo could not be loaded: the words stand alone, without the loading line or a credit for a picture nobody sees. */
+const failed = ref(false)
 /** A picture is drawn only when there is one, the phone is online and the credit that goes with it exists. */
 const photo = computed(() => {
   const m = props.model
-  if (!props.online || m.photo === null || m.credit === null) return null
+  if (!props.online || failed.value || m.photo === null || m.credit === null) return null
   return { src: photoUrl(props.photoBase, m.photo.src), credit: m.credit }
 })
 /** The first line of the expanded text is the collapsed one, shown as the line under the title. */
 const detail = computed(() => (props.model.bigText ?? props.model.text).split('\n').filter((l) => l !== ''))
 const loaded = ref(false)
-watch(() => props.model, () => (loaded.value = false))
+watch(
+  () => props.model,
+  () => {
+    loaded.value = false
+    failed.value = false
+  },
+)
 const name = computed(() => (single.value ? props.model.title : t('notify.many.title', { n: props.model.total })))
 
 let startX: number | null = null
@@ -53,7 +61,7 @@ function up(e: PointerEvent): void {
       </template>
     </button>
     <figure v-if="photo" class="nearby-figure" data-testid="nearby-photo-figure">
-      <img class="nearby-photo" :src="photo.src" alt="" data-testid="nearby-photo" @load="loaded = true" />
+      <img class="nearby-photo" :src="photo.src" alt="" data-testid="nearby-photo" @load="loaded = true" @error="failed = true" />
       <p v-if="!loaded" class="nearby-loading" data-testid="nearby-photo-loading">{{ t('nearby.photo_loading') }}</p>
       <figcaption class="nearby-credit" data-testid="nearby-credit">{{ photo.credit }}</figcaption>
     </figure>

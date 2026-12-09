@@ -62,6 +62,18 @@ describe('NearbyCard', () => {
     expect(w.get('[data-testid=nearby-photo-loading]').text()).toBe(t('nearby.photo_loading'))
   })
 
+  it('CT-ALERT-36 a photo that cannot be loaded goes away with its loading line and its credit, leaving the words alone (found on the emulator, where the picture host was not reachable from the page) [REQ-12][REQ-13]', async () => {
+    const w = mountCard(single())
+    await w.get('[data-testid=nearby-photo]').trigger('error')
+    expect(w.find('[data-testid=nearby-photo-figure]').exists()).toBe(false)
+    expect(w.find('[data-testid=nearby-photo-loading]').exists()).toBe(false)
+    expect(w.find('[data-testid=nearby-credit]').exists()).toBe(false)
+    expect(w.get('[data-testid=nearby-title]').text()).toBe('Holy well at Rydal')
+    // a new alert tries its own photo again
+    await w.setProps({ model: single({ places: [place('p2', 'Another well')], title: 'Another well' }) })
+    expect(w.find('[data-testid=nearby-photo]').exists()).toBe(true)
+  })
+
   it('CT-ALERT-32 offline, or with no photo, there is no picture; a picture without its credit is never drawn [REQ-12][REQ-13]', () => {
     expect(mountCard(single(), { online: false }).find('[data-testid=nearby-photo]').exists()).toBe(false)
     expect(mountCard(single({ photo: null, credit: null })).find('[data-testid=nearby-photo]').exists()).toBe(false)
