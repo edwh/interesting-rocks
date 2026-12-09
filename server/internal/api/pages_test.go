@@ -71,7 +71,7 @@ func TestPagesNoExternalResources(t *testing.T) {
 		}{
 			{"/", nil}, {"/privacy", nil}, {"/signin?t=abc", nil}, {"/signin", nil}, {"/account/delete", nil},
 			{"/account/delete/confirm?t=abc", nil}, {"/review/signin", nil}, {"/review/session?t=abc", nil},
-			{"/review", []testutil.Mod{cookie(c)}},
+			{"/review", []testutil.Mod{cookie(c)}}, {"/review/suggestions", []testutil.Mod{cookie(c)}},
 		}
 		for _, p := range pages {
 			r := h.Do("GET", p.path, "", nil, p.mods...)
