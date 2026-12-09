@@ -217,4 +217,25 @@ func TestReviewSuggestionsPage(t *testing.T) {
 			t.Fatal("a refused form changed the status")
 		}
 	})
+
+	t.Run("SV-RSUG-05 S-35 the store-reviewer account's suggestions are in neither list, and its address is printed nowhere; a plain sender's still show [REQ-11][REQ-10]", func(t *testing.T) {
+		const store = "abcdefghijklmnopqrstu@review.invalid"
+		h, rv := reviewHarness(t, testutil.WithEnv(map[string]string{"REVIEW_EMAIL": store}))
+		sandbox := h.NewDevice()
+		if r := start(h, sandbox, store); r.Status != 200 || !signedIn(h, sandbox) {
+			t.Fatalf("store-reviewer sign-in: %d %s", r.Status, r.Raw)
+		}
+		hidden := sendSuggestion(t, h, sandbox, 1, "name", "Prize draw for map users", "contactOk", true)
+		alice := rkAccount(h, "alice@example.org")
+		shown := sendSuggestion(t, h, alice, 2, "contactOk", true)
+
+		list := reviewSuggestions(t, h, rv, "")
+		if got := strings.Join(idsOf(list), ","); got != shown || strings.Contains(rkJSON(list), "review.invalid") {
+			t.Fatalf("E25 list shows the store-reviewer account's suggestion %s: %s", hidden, rkJSON(list))
+		}
+		page := string(h.Do("GET", "/review/suggestions", "", nil, cookie(reviewSession(t, h, owner))).Raw)
+		if strings.Contains(page, "Prize draw") || strings.Contains(page, "review.invalid") || !strings.Contains(page, "alice@example.org") {
+			t.Fatalf("the page shows the store-reviewer account's suggestion or its address, or misses alice's:\n%s", page)
+		}
+	})
 }

@@ -43,7 +43,7 @@ type ReviewItem struct {
 const reviewListSQL = `SELECT s.seq, s.id, s.name, COALESCE(s.url, ''), s.covers, COALESCE(s.layer, ''), COALESCE(s.size, ''), s.format, s.licence,
 	COALESCE(s.why, ''), s.i_run_it, s.contact_ok, s.status, s.created_at, s.user_id, CASE WHEN s.contact_ok = 1 THEN u.email END
 	FROM suggestions s LEFT JOIN users u ON u.id = s.user_id
-	WHERE s.status = ? AND s.seq > ? ORDER BY s.seq LIMIT ?`
+	WHERE s.status = ? AND s.seq > ? AND (u.id IS NULL OR u.sandbox = 0) ORDER BY s.seq LIMIT ?`
 
 func init() {
 	store.RegisterQuery("suggestions.review_list", reviewListSQL)
@@ -61,7 +61,8 @@ func ValidStatus(s string) bool { return slices.Contains(Statuses, s) }
 // ReviewList returns the suggestions with a status, oldest first, after the one whose item is after (0 for the
 // start), at most limit, and whether there are more. The next page starts after the last item shown, so statuses
 // set meanwhile do not make it skip any (an offset did: review round 2, SL-06). handle turns a user id into the
-// author handle. A failed read is an error, never an empty list.
+// author handle. The store-reviewer account's suggestions are left out, as its reports are (server.md S-35); a
+// deleted sender's still show. A failed read is an error, never an empty list.
 func ReviewList(ctx context.Context, r *sql.DB, handle func(userID int64) string, status string, after int64, limit int) ([]ReviewItem, bool, error) {
 	rows, err := r.QueryContext(ctx, reviewListSQL, status, after, limit+1)
 	if err != nil {
