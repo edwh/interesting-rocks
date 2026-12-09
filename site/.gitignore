@@ -1,0 +1,11 @@
+node_modules/
+.nuxt/
+.output/
+.output-*/
+.data/
+test-results/
+# copied from the repository by scripts/prepare-data.mjs, never committed
+/app/generated/
+/app/assets/generated/
+/public/map/data/
+/public/fonts/

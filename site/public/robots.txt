@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://interesting-rocks.org/sitemap.xml

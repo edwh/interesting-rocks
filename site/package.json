@@ -1,0 +1,26 @@
+{
+  "name": "interesting-rocks-site",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "prepare:data": "node scripts/prepare-data.mjs",
+    "dev": "node scripts/prepare-data.mjs && nuxt dev --port 7482",
+    "generate": "node scripts/prepare-data.mjs && nuxt generate",
+    "preview": "node e2e/serve.mjs",
+    "test": "playwright test"
+  },
+  "dependencies": {
+    "leaflet": "1.9.4",
+    "nuxt": "4.6.3",
+    "supercluster": "9.1.0",
+    "vue": "3.5.44"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.64.1",
+    "@types/leaflet": "1.9.23",
+    "@types/supercluster": "7.1.3",
+    "typescript": "5.9.3"
+  }
+}

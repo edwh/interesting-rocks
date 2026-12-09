@@ -1,0 +1,52 @@
+<template>
+  <div class="page">
+    <div class="wrap narrow">
+      <h1>Credits and licences</h1>
+      <p class="lede">Every place in Interesting Rocks comes from a source whose licence allows reuse. Here is each layer with its source, its licence and the credit it asks for.</p>
+
+      <h2 id="layers">Places, layer by layer</h2>
+      <ul class="layerlist" data-testid="credit-layers">
+        <li v-for="l in LAYERS" :id="`layer-${l.key}`" :key="l.key" :data-layer="l.key">
+          <h3><PinDot :layer="l" /> {{ l.name }}</h3>
+          <p class="d">{{ l.description }}</p>
+          <dl>
+            <dt>Source</dt><dd>{{ l.source }}</dd>
+            <dt>Licence</dt><dd>{{ l.licence }}</dd>
+            <template v-if="l.attribution"><dt>Credit</dt><dd>{{ l.attribution }}</dd></template>
+            <dt>Places</dt><dd>{{ fmt(l.count) }}</dd>
+          </dl>
+        </li>
+      </ul>
+
+      <h2 id="photos">Photos</h2>
+      <p>Photos come from <a href="https://commons.wikimedia.org/" rel="noopener">Wikimedia Commons</a> and <a href="https://www.geograph.org.uk/" rel="noopener">Geograph</a>. Each one is shown with its author and licence (CC BY, CC BY-SA, CC0 or public domain) and a link to where it came from. Geograph photos used by the map are kept on this site's own server, as Geograph asks. Photos with no named author, or with a non-commercial or no-derivatives licence, are left out.</p>
+      <p>The pictures of the app on this site show photos from Wikimedia Commons: the Angel of the North by David Wilson Clarke (CC BY 2.5) and Arbor Low by MichaelMaggs (CC BY-SA 4.0).</p>
+
+      <h2 id="tiles">Map tiles</h2>
+      <p>The map is drawn on tiles from <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a>. Map &copy; OpenStreetMap contributors, available under the <a href="https://opendatacommons.org/licenses/odbl/" rel="noopener">Open Database Licence</a>. The tiles are fetched from tile.openstreetmap.org when you open the map page, and nowhere else on this site loads anything from another address.</p>
+
+      <h2 id="fonts">Fonts</h2>
+      <p>The fonts are bundled with this site and are not fetched from a font service. All three are under the SIL Open Font Licence 1.1.</p>
+      <ul>
+        <li>Newsreader, for headings. <a href="/fonts/LICENSES/Newsreader-OFL.txt">Licence text</a>.</li>
+        <li>IBM Plex Sans, for text. <a href="/fonts/LICENSES/IBM-Plex-Sans-OFL.txt">Licence text</a>.</li>
+        <li>IBM Plex Mono, for figures and coordinates. <a href="/fonts/LICENSES/IBM-Plex-Mono-OFL.txt">Licence text</a>.</li>
+      </ul>
+
+      <h2 id="code">The code</h2>
+      <p>The code of the site, the map and the app is under the MIT licence. The source is at <a href="https://github.com/edwh/goldsworthy-map" rel="noopener">github.com/edwh/goldsworthy-map</a>. The data files keep their sources' licences, as listed above.</p>
+
+      <h2 id="not-used">Not used</h2>
+      <p>Some well-known collections are not used, because their terms do not allow it: Atlas Obscura, the Woodland Trust Ancient Tree Inventory, the Megalithic Portal, the Ghostsigns archive, English Heritage's blue plaque data and the Milestone Society's database.</p>
+
+      <h2 id="privacy">Your privacy</h2>
+      <p>This site sets no cookies and has no analytics. The notice for the app is at <a href="/privacy">/privacy</a>, and an account can be deleted at <a href="/account/delete">/account/delete</a>.</p>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { LAYERS, fmt } from '~/lib/layers'
+useHead({ title: 'Credits and licences · Interesting Rocks', link: [{ rel: 'canonical', href: 'https://interesting-rocks.org/credits/' }] })
+useSeoMeta({ description: 'Every source of places and photos in Interesting Rocks, with its licence and the credit it asks for. Map tiles, fonts and code.' })
+</script>
