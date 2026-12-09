@@ -122,6 +122,29 @@ and file timestamps (C617.1, Filesystem).
 
 Pushes never run the Mac: an ordinary push runs the Linux workflow `verify` only.
 
+## Google's adverts in the iPhone build (decision I-38)
+
+The committed project is the build without adverts. A pipeline builds with them when the context
+`interesting-rocks-ios` holds `IR_ADMOB_IOS_APP_ID` and `IR_ADMOB_IOS_BANNER_ID` (the iPhone app's AdMob application id
+and banner unit; not secrets, kept out of the repository) and the parameter `ios_ads` allows it: `auto` (the default)
+when both are there, `on` to require them, `off` for a build without adverts whatever the context holds. The jobs
+`ios-web` and `ios-build` read the same context. `scripts/app/ios-ads.mjs` does each step, and `docs/app/ads-release.md`
+section 5 has what must be set up first (AdMob, the consent message without an IDFA explainer, test devices, the App
+Privacy answers).
+
+| Step | Without adverts | With adverts |
+|---|---|---|
+| Web builds (`ios-web`) | no AdMob id in either | release: the iPhone's banner unit and no sample id; simulator: only Google's iOS test unit |
+| The advertising plugin | not in the plugin list | in the iPhone's plugin list at `cap sync` (`IR_IOS_ADS=1`, `capacitor.config.ts`); its pin of Google's kit lifted from 13.11.0 to 13.13.0 first (`pin-kit`) |
+| `CapApp-SPM/Package.swift` after `cap sync` | exactly the committed file | the committed file plus the plugin's package and product, nothing else |
+| Info.plist (the job's copy) | the committed file | plus `GADApplicationIdentifier` (simulator: Google's sample id; release: `IR_ADMOB_IOS_APP_ID`) and `SKAdNetworkItems` (Google's 50, `mobile/ios/ads/skadnetwork.json`); never `NSUserTrackingUsageDescription` |
+| Privacy manifest (the job's copy) | the committed file | plus what Google's kit collects (`mobile/ios/ads/privacy-kit.json`), none of it for tracking |
+| Resolved Swift packages | none of the kit, its consent kit or the plugin's engine | Google's kit at 13.12.0 or later and `AdsKitLocation.switchOff()` in `AppDelegate.swift` |
+| Simulator | as before | the app's log must say "the advertising kit's own coarse location collection is off"; a second start past the first-start screens and `shots/ads.png` |
+| Built app (simulator, archive or device build) | no Google key in Info.plist, no file of the kit | the application id it was given and Google's list |
+
+`AppDelegate.swift` is the same in both: with no kit in the app its switch does nothing.
+
 ## What must exist before the first run
 
 "Shared" means the owner's other app already has it under the same Apple team and CircleCI organisation, and its
@@ -137,7 +160,7 @@ value can be used again here; "new" means it must be made for this app.
 | 6 | An App Store provisioning profile named exactly **Interesting Rocks App Store** for the bundle id and that certificate | Account Holder or Admin: Profiles, + , App Store Connect distribution | New (profiles belong to one app); **made 9 Dec 2026**, expires November 2027 |
 | 7 | The CircleCI project for the map's GitHub repository | An owner of the GitHub repository: CircleCI, Projects, Set Up Project | New |
 | 8 | A CircleCI plan that includes macOS (`m4pro.medium`) | The CircleCI organisation's admin | Shared, if the project is in the same CircleCI organisation |
-| 9 | The context `interesting-rocks-ios`, with `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64` (`base64 -i AuthKey_<id>.p8`), `IOS_DIST_P12_BASE64`, `IOS_DIST_P12_PASSWORD`, `IOS_PROFILE_BASE64` (`base64 -i <profile>.mobileprovision`) | A CircleCI organisation admin: Organization Settings, Contexts | The context is new; the same seven names are used by the owner's other app, so items 1, 4 and 5 can be copied; `IOS_PROFILE_BASE64` is new |
+| 9 | The context `interesting-rocks-ios`, with `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64` (`base64 -i AuthKey_<id>.p8`), `IOS_DIST_P12_BASE64`, `IOS_DIST_P12_PASSWORD`, `IOS_PROFILE_BASE64` (`base64 -i <profile>.mobileprovision`) | A CircleCI organisation admin: Organization Settings, Contexts | The context is new; the same seven names are used by the owner's other app, so items 1, 4 and 5 can be copied; `IOS_PROFILE_BASE64` is new. For a build with Google's adverts, also `IR_ADMOB_IOS_APP_ID` and `IR_ADMOB_IOS_BANNER_ID` (this app's own; `ads-release.md` section 5) |
 | 10 | TestFlight Test Information: beta app description, feedback email (hello@interesting-rocks.org), privacy policy URL (https://interesting-rocks.org/privacy), marketing URL | App Manager or Admin: App Store Connect, the app, TestFlight, Test Information | New |
 | 11 | Export compliance: answered in the build by `ITSAppUsesNonExemptEncryption` = NO (only the encryption built into iOS, for HTTPS; the SQLite plugin's encryption library is linked but never switched on), so no question per build | Nothing to do unless App Store Connect still asks; then "None of the algorithms mentioned above" | New (per app) |
 | 12 | An internal testing group with the testers (each a user of the App Store Connect team) and automatic distribution on | App Manager or Admin: TestFlight, Internal Testing, + | New group; the people may be the same |
@@ -156,3 +179,7 @@ External testers (outside the team) need Beta App Review and the App Privacy ans
    Capacitor's template has it, build number format).
 5. On a phone: the location question, the compass permission, Apple Maps links, the `app-settings:` link, the haptics
    pattern, the user agent sent to the tile server.
+6. A build with Google's adverts (none has run): the plugin 8.5.1's Swift compiling against Google's kit 13.13.0 (its
+   9.0.0 does, with the same banner and consent code); `AdsKitLocation` reaching the kit through the Objective-C runtime
+   and finding the switch; where Xcode writes `Package.resolved`; the simulator's preferences written from outside the
+   app (for the second start and `shots/ads.png`); Google's consent kit answering for the sample application id.

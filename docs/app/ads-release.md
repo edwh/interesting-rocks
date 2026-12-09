@@ -1,9 +1,9 @@
 # Switching Google's adverts on
 
-How the Android app goes from the owner's own advertisements (decision I-21) to Google AdMob banners in the same slot
-(decision I-38). The code is ready on branch `ads-admob`; until the steps below are done every release is built without
-the AdMob ids and carries no advertising kit at all, so the store declarations made on 9 December 2026 stay true. The
-iPhone and iPad app is not touched by any of this: it never shows Google's adverts.
+How the app goes from the owner's own advertisements (decision I-21) to Google AdMob banners in the same slot
+(decision I-38): sections 1 to 4 for Android, section 5 for the iPhone and iPad. The code is ready on branch
+`ads-admob`; until the steps below are done every release is built without the AdMob ids and carries no advertising
+kit at all, so the store declarations made on 9 December 2026 stay true, on Google Play and at Apple.
 
 Who does what: **owner** marks a step only the owner can do (it means accepting Google's terms, or acting in the
 firm's Google accounts); **build** marks one for whoever makes the release, after the owner says the adverts may go
@@ -71,11 +71,97 @@ another app's ids.
     on any phone that is not a test device.
 13. Then promote the build to **open testing** as usual (`docs/app/play-release.md`).
 
+## 5. The iPhone and iPad app
+
+The same rules as Android (decision I-38, "On the iPhone and iPad"): consent first in Google's order, nothing asked
+before the Welcome sheet and the offer of alerts, the banner in the slot and never over a cover, "Advertising choices"
+in Settings when Google says so. What differs: the app never asks Apple's tracking question, and it switches off the
+kit's own collection of the phone's location (the app holds location permission, so the kit would otherwise take it).
+The build is made by CircleCI on a Mac (`docs/app/ios-release.md`); nothing is built with adverts until the context has
+both ids.
+
+### In the AdMob account (owner)
+
+14. **Apps, Add app**: iOS. If the app is not found on the App Store (it is on TestFlight only), add it as **not
+    listed** and link it to the App Store listing later in the app's settings. AdMob gives the iPhone app's own
+    **application id**, `ca-app-pub-<publisher>~<10 digits>`; never reuse the Android app's or another app's.
+15. **Ad units, Add ad unit, Banner** for that app: "Interesting Rocks slot (iOS)". AdMob gives its **banner unit id**,
+    `ca-app-pub-<publisher>/<10 digits>`.
+16. **Privacy & messaging**: add the iOS app to the **European regulations** (GDPR) consent message, with the privacy
+    address `https://interesting-rocks.org/privacy`, and publish it (and the US states message if one is kept). Do
+    **not** create or publish an **IDFA explainer** message for it: that message leads into Apple's tracking question,
+    which this app never asks (its Info.plist has no `NSUserTrackingUsageDescription`, so asking would fail).
+17. **Settings, Test devices**: add the iPhone or iPad that will look at the first TestFlight build. TestFlight builds
+    are release builds and ask for real adverts; the public TestFlight group sees them too, so no build with adverts
+    goes to that group before the account and the app are approved and the test devices are in.
+
+### In CircleCI (owner, or an organisation admin)
+
+18. In the context **`interesting-rocks-ios`** (the one the Mac job already reads), add two variables. They are not
+    secrets, but they are kept out of the repository:
+
+    | Variable | Holds |
+    |---|---|
+    | `IR_ADMOB_IOS_APP_ID` | the iPhone app's AdMob application id from step 14 (`ca-app-pub-...~...`), put into the built Info.plist |
+    | `IR_ADMOB_IOS_BANNER_ID` | its banner unit id from step 15 (`ca-app-pub-.../...`), put into the iPhone's web build |
+
+    Both or neither: `scripts/app/ios-ads.mjs` stops the build on one without the other, a malformed id, ids of two
+    publishers, one of Google's sample ids or the Android app's id. The jobs `ios-web` and `ios-build` both read the
+    context. From then on every iPhone pipeline builds with adverts unless started with `ios_ads=off`; `ios_ads=on`
+    makes missing ids an error. Taking the variables out of the context goes back to builds without adverts.
+
+### At Apple (owner)
+
+19. **App Store Connect, the app, App Privacy**: the answers change as below (the kit's data from Google's page
+    https://developers.google.com/admob/ios/privacy/data-disclosure, read 9 December 2026, "as of 13.12.0"; the build
+    carries the same in its privacy manifest, from `mobile/ios/ads/privacy-kit.json`). Google gives no "linked" or
+    "tracking" answer, so: **used to track you: none of it** (no tracking question is asked, so the kit never has the
+    advertising identifier and may not track); **linked to you: yes** for everything Google ties to a user or a device,
+    **no** for crash data, which Google calls non-user related.
+
+    | Data type (Apple's) | Linked | Tracking | Purposes added |
+    |---|---|---|---|
+    | Location, Coarse Location (from the internet address; the kit's own reading of the phone's location is off) | yes (it was no: only map tiles) | no | Third-Party Advertising, Analytics (App Functionality stays, for the map tiles) |
+    | Identifiers, Device ID (an app- or developer-scoped identifier, never the IDFA) | yes | no | Third-Party Advertising, Analytics (App Functionality stays, for the app's own device id) |
+    | Usage Data, Product Interaction | yes | no | Third-Party Advertising, Analytics |
+    | Usage Data, Advertising Data | yes | no | Third-Party Advertising, Analytics |
+    | Diagnostics, Performance Data | yes | no | Third-Party Advertising, Analytics |
+    | Diagnostics, Crash Data | no | no | App Functionality, Analytics, Third-Party Advertising |
+
+    The rest of the answers (precise location with a report, email address, user id, other user content, search
+    history) are unchanged. "Data Used to Track You" stays empty.
+20. **Age rating**: if the questionnaire asks whether the app contains advertising, the answer becomes yes for the
+    version with adverts (the owner's other app answered "Advertising: yes"; not checked here).
+21. **The privacy policy address** stays `https://interesting-rocks.org/privacy`; deploy the notice first (step 7): it
+    now says what the kit collects on an iPhone, that no tracking permission is asked and that the kit does not take
+    the phone's position.
+
+### The build (build)
+
+22. Start the iPhone pipeline as usual (`docs/app/ios-release.md`); with the two variables in the context it builds with
+    adverts. The Mac job then: lifts the advertising plugin's pin of Google's kit from 13.11.0 to 13.13.0 (13.11.0 has
+    no switch for the kit's own location collection); adds the plugin at `cap sync` and checks that `Package.swift`
+    gained exactly the plugin; puts Google's sample application id (simulator) or the real one (release) and the
+    SKAdNetwork list into Info.plist and the kit's data into the privacy manifest, in its own checkout only; checks
+    that Xcode resolved the kit at 13.12.0 or later with the switch set at launch; reads "coarse location collection
+    is off" in the simulator's log; takes `shots/ads.png` after a second start past the first-start screens (a test
+    banner should be at the bottom); and checks that the archived app names the real application id and Google's list.
+    A build without the variables is checked to carry no trace of the kit.
+23. Before the build goes to any tester: look at `shots/ads.png` and `shots/ads-log.txt` in the job's artifacts, then
+    install it from TestFlight on a test device of step 17, in the UK: Welcome and the offer of alerts first; then
+    Google's consent form (no tracking question, ever); then a banner at the bottom of the map, gone under any sheet,
+    the menu, a dialog or the keyboard and back after; turned, or on an iPad put beside another app, a banner of the
+    new width; Settings, Advertising choices opens Google's form.
+24. The Google SKAdNetwork list grows: read Google's iOS quick-start page before a release with adverts and bring
+    `mobile/ios/ads/skadnetwork.json` up to date (its `read` date says when it was last read).
+
 ## Switching them off again
 
 Build the next release without the two variables: it carries no kit. Then set the Advertising ID declaration back to
 No and the Data safety rows back to section 9 of `play-declarations.md`, and take the "Advertisements from Google"
-section out of the privacy notice once no version with the kit is offered any more.
+section out of the privacy notice once no version with the kit is offered any more. On the iPhone: take the two
+variables out of the context (or start the pipeline with `ios_ads=off`), and once no version with the kit is offered,
+set the App Privacy answers back (the table above).
 
 ## Notes
 
@@ -84,4 +170,7 @@ section out of the privacy notice once no version with the kit is offered any mo
   screen after the Welcome sheet and the offer of alerts; a scripted emulator run that does not expect it has to
   answer it or use a release-style build.
 - Nothing about the person is ever handed to Google's kit by the app (decision I-38). What the kit collects by itself
-  is in the privacy notice and in `play-declarations.md` section 18.
+  is in the privacy notice and in `play-declarations.md` section 18, and for the iPhone in section 5 above.
+- The iPhone's simulator in CircleCI uses only Google's sample application id and test unit, and simulators are test
+  devices to Google, so it never asks for a real advert. A debug iPhone build made by hand has no kit unless it is
+  synced with `IR_IOS_ADS=1` and given the sample id in its Info.plist (`node scripts/app/ios-ads.mjs info-plist`).

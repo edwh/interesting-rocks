@@ -2390,8 +2390,9 @@ services) are rows of the same list, from `scripts/app/android-licences.json` (r
 single version when it covers several libraries; open, it shows the holder and the libraries it covers before the
 text. Google Play services is not open source (decision I-13): its row says so and links Google's terms. The rows of
 the advertising kit (decision I-38: Google Mobile Ads and Google's consent kit, also not open source, and the
-libraries only they bring) say `ads_only` under their licence: they are in the list of every copy, but only an
-Android build with adverts carries them.
+libraries only they bring) say `ads_only` under their licence: they are in the list of every copy, but only a build
+with adverts carries them (an Android build, or an iPhone and iPad build made with adverts, which carries the iOS
+versions of the same two kits and the same engine).
 
 | key (prefix `licences.`) | text |
 |---|---|
@@ -2401,7 +2402,7 @@ Android build with adverts carries them.
 | `includes` | Includes |
 | `terms` | Not open source: used under its maker's own terms. |
 | `terms_link` | Read the terms |
-| `ads_only` | Only in Android versions that show Google's advertisements. |
+| `ads_only` | Only in versions that show Google's advertisements. |
 
 **Privacy notice.** Plain words, one page, rendered from `core/text/privacy.en-GB.md`; the server serves the same
 file at its privacy page (the Appendix). `{owner}` and `{contact}` come from the build's owner configuration and

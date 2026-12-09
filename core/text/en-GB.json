@@ -934,7 +934,7 @@
   "licences.includes": "Includes",
   "licences.terms": "Not open source: used under its maker's own terms.",
   "licences.terms_link": "Read the terms",
-  "licences.ads_only": "Only in Android versions that show Google's advertisements.",
+  "licences.ads_only": "Only in versions that show Google's advertisements.",
   "suggest.title": "Suggest a data source",
   "suggest.lede": "Know a good list of interesting places? Tell us where to find it. We can only use sources that allow reuse, and every source we use is credited in the app.",
   "suggest.name": "What is it called?",
