@@ -2201,6 +2201,8 @@ text. Google Play services is not open source (decision I-13): its row says so a
 
 | key (prefix `licences.`) | text |
 |---|---|
+| `title` | Open-source licences |
+| `app` | Interesting Rocks is open source under the MIT licence. These are the parts it is built from. |
 | `holder` | © {holder} |
 | `includes` | Includes |
 | `terms` | Not open source: used under its maker's own terms. |
