@@ -518,7 +518,7 @@ What the release step added after the sections above, and what it found:
   logo was drawn by a person and only touched up, the label can be changed in the listing's Review step. Section 14's
   items 1 to 17 still stand; item 18 (screenshots) is done.
 
-## 18. With Google's adverts (decision I-38), written 9 December 2026, not yet entered
+## 18. With Google's adverts (decision I-38), written 9 December 2026, entered in the Console the same evening for 0.3.0
 
 Every answer that changes from the first Android build made with the AdMob ids (`IR_ADMOB_APP_ID` and
 `IR_ADMOB_BANNER_ID`; `docs/app/ads-release.md`). They are entered in the Console **before** that build is uploaded,
@@ -554,6 +554,24 @@ what the consent kit sends goes to the same company for the same advertising, an
 | Top-level: encrypted in transit | Yes | **Yes** (unchanged) | Google: TLS for everything its kit collects. |
 | Top-level: data shared with third parties | Location only | Location, app interactions, crash logs, diagnostics, device or other IDs | The rows above. |
 | "Processed ephemerally" | No everywhere | No everywhere | Not claimed for anything the kit collects. |
+
+**The form's two purpose questions.** For each row the form asks "Why is this user data collected?" and, separately,
+"Why is this user data shared?". The table above gives one list per row; as entered in the Console on 9 December 2026
+(about 21:55 UTC, a draft sent with release 0.3.0) the collection purposes are the table's list, and the sharing
+purposes are only those of whoever the data is shared with, because a purpose ticked under "shared" says what the
+third party uses it for:
+
+| Data type | Collected for | Shared for |
+|---|---|---|
+| Approximate location | App functionality, Advertising or marketing, Analytics, Fraud prevention | the same four (OpenStreetMap: App functionality; Google: the other three) |
+| App interactions | App functionality, Advertising or marketing, Analytics, Fraud prevention | Advertising or marketing, Analytics, Fraud prevention (Google only; our own marks are not shared) |
+| Crash logs, Diagnostics | Advertising or marketing, Analytics, Fraud prevention | the same three |
+| Device or other IDs | App functionality, Account management, Fraud prevention, Advertising or marketing, Analytics | Advertising or marketing, Analytics, Fraud prevention (Google's advertising ID and app set ID; our own random device id goes only to our server) |
+
+In App info and performance only **Crash logs** and **Diagnostics** are ticked; "Other app performance data" is not,
+because launch time, hang rate and energy use are what Google's own definition of Diagnostics names ("battery life,
+loading time, latency, framerate, or any technical diagnostics"). The questions of step 2 (encrypted in transit,
+account creation, deletion link, partial deletion) keep their section 9.2 answers.
 
 Rows that do **not** change: precise location, email address, user IDs, in-app search history, other user-generated
 content, photos, files, contacts, messages, financial info, health, web browsing (advertisers' pages open in the phone's
