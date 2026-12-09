@@ -4,12 +4,14 @@
     <a v-if="android.state === 'link'" class="pillcall" :href="android.href" data-testid="bar-android" rel="noopener">Get it on Google Play</a>
     <a v-else-if="android.state === 'beta'" class="pillcall" :href="android.href" data-testid="bar-android" rel="noopener">Join the Android beta</a>
     <a v-else class="pillcall" href="/#section-get" data-testid="bar-android">Android beta: ask to join</a>
-    <span class="pillcall" data-testid="bar-iphone">iPhone app to follow</span>
+    <a v-if="ios.state === 'beta'" class="pillcall" :href="ios.href" data-testid="bar-iphone" rel="noopener">Join the iPhone and iPad beta</a>
+    <span v-else class="pillcall" data-testid="bar-iphone">iPhone app to follow</span>
   </aside>
 </template>
 
 <script setup lang="ts">
 import { PLACE_TOTAL, fmt } from '~/lib/layers'
-import { androidCallFrom } from '~/lib/store'
+import { androidCallFrom, iosCallFrom } from '~/lib/store'
 const android = androidCallFrom(useRuntimeConfig().public)
+const ios = iosCallFrom(useRuntimeConfig().public)
 </script>

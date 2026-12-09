@@ -3,7 +3,7 @@
     <section class="hero">
       <div class="wrap">
         <div>
-          <p class="eyebrow" data-testid="eyebrow">{{ android.state === 'link' ? 'A phone app and a map' : 'A phone app and a map, in beta testing on Android' }}</p>
+          <p class="eyebrow" data-testid="eyebrow">{{ eyebrowLine(android, ios) }}</p>
           <h1>Interesting Rocks</h1>
           <p class="lede" data-testid="promise">
             Land art, holy wells, standing stones, follies and {{ fmt(PLACE_TOTAL) }} other odd corners of Britain, on a map that sits on your phone and works with no signal.
@@ -38,6 +38,7 @@
           <article class="card">
             <h3>A buzz when you walk near something</h3>
             <p>Switch on nearby alerts and the phone buzzes when you come close to a place, with its picture on screen. You choose which layers buzz and how near.</p>
+            <p v-if="ios.state === 'beta'" data-testid="buzz-iphone">On iPhone and iPad it buzzes only while the app is open.</p>
             <PhoneShot class="shot" name="app-buzz" alt="A nearby alert in the app: Arbor Low stone circle, about 70 yards south, with its photo and buttons to mark it visited or get directions." />
           </article>
         </div>
@@ -88,7 +89,7 @@
         <ul>
           <li>Logging a visit, with the day and a note.</li>
           <li>Reporting what you find: a place that has gone, a pin in the wrong spot, or a place that is missing.</li>
-          <li>An iPhone app. Until it is made, this site and the Android app are the only ways in.</li>
+          <li v-if="ios.state !== 'beta'">An iPhone app. Until it is made, this site and the Android app are the only ways in.</li>
         </ul>
       </div>
     </section>
@@ -97,7 +98,7 @@
       <div class="wrap">
         <div class="cta">
           <h2>Get Interesting Rocks</h2>
-          <p data-testid="get-line">{{ android.state === 'link' ? 'The Android app is on Google Play. The iPhone app will follow.' : 'The Android app is in beta testing on Google Play, and you can help test it. The iPhone app will follow.' }}</p>
+          <p data-testid="get-line">{{ getLine(android, ios) }}</p>
           <InstallCalls centre note />
         </div>
       </div>
@@ -107,9 +108,10 @@
 
 <script setup lang="ts">
 import { LAYERS, LAYER_TOTAL, PLACE_TOTAL, fmt } from '~/lib/layers'
-import { androidCallFrom } from '~/lib/store'
+import { androidCallFrom, eyebrowLine, getLine, iosCallFrom } from '~/lib/store'
 
 const android = androidCallFrom(useRuntimeConfig().public)
+const ios = iosCallFrom(useRuntimeConfig().public)
 
 const TITLE = 'Interesting Rocks: the app and the map of odd corners of Britain'
 const BLURB = `A phone app with ${fmt(PLACE_TOTAL)} interesting places in Britain: land art, prehistoric sites, holy wells, follies, plaques and more. Works offline.`

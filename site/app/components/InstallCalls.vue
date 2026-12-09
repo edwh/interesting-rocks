@@ -13,7 +13,11 @@
         <PhoneIcon />
         <span class="l"><small>Android beta</small><b>Ask to join by email</b></span>
       </a>
-      <div class="call soon" data-testid="call-iphone">
+      <a v-if="ios.state === 'beta'" class="call" :href="ios.href" data-testid="call-iphone" rel="noopener">
+        <PhoneIcon />
+        <span class="l"><small>iPhone and iPad beta</small><b>Join the iPhone and iPad beta</b></span>
+      </a>
+      <div v-else class="call soon" data-testid="call-iphone">
         <PhoneIcon />
         <span class="l"><small>iPhone</small><b>iPhone app to follow</b></span>
       </div>
@@ -25,11 +29,15 @@
     <p v-else-if="note && android.state === 'beta'" class="calls-note" :class="{ centre }" data-testid="calls-note">
       Join the beta on Google Play, then install the app from there.
     </p>
+    <p v-if="note && ios.state === 'beta'" class="calls-note" :class="{ centre }" data-testid="calls-note-iphone">
+      To join the iPhone and iPad beta on TestFlight, install Apple's TestFlight app, then open the link on your iPhone or iPad.
+    </p>
   </div>
 </template>
 
 <script setup lang="ts">
-import { androidCallFrom } from '~/lib/store'
+import { androidCallFrom, iosCallFrom } from '~/lib/store'
 withDefaults(defineProps<{ centre?: boolean; note?: boolean }>(), { centre: false, note: false })
 const android = androidCallFrom(useRuntimeConfig().public)
+const ios = iosCallFrom(useRuntimeConfig().public)
 </script>

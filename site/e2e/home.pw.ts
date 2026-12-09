@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { type Browser, type Page, expect, test } from '@playwright/test'
 import { execFileSync, spawn } from 'node:child_process'
 import { join } from 'node:path'
 import { LAYERS, PLACE_TOTAL, SITE, fmt } from './helpers'
@@ -145,6 +145,107 @@ test.describe('with the Google Play address set (and the beta link too: the stor
       await page.goto(`${base}/map/`)
       await expect(page.getByTestId('bar-android')).toHaveAttribute('href', STORE_URL)
       await page.close()
+    })
+  })
+})
+
+// The iPhone call with a TestFlight join link set, beside each Android state (the rules themselves: ios.pw.ts, TF-01).
+const TF_URL = 'https://testflight.apple.com/join/E3jkHER4'
+const IPHONE_NOTE = "To join the iPhone and iPad beta on TestFlight, install Apple's TestFlight app, then open the link on your iPhone or iPad."
+const BUZZ_NOTE = 'On iPhone and iPad it buzzes only while the app is open.'
+
+/** Builds a copy of the site and serves it, waiting until it answers. */
+async function withServedBuild(env: Record<string, string>, out: string, port: string, fn: (base: string) => Promise<void>) {
+  execFileSync('npm', ['run', 'generate'], { cwd: SITE, env: { ...process.env, SITE_OUT_DIR: out, ...env }, stdio: 'pipe' })
+  const server = spawn('node', ['e2e/serve.mjs'], { cwd: SITE, env: { ...process.env, PORT: port, SITE_ROOT: join(SITE, out, 'public') }, stdio: 'ignore' })
+  const base = `http://127.0.0.1:${port}`
+  try {
+    await expect.poll(async () => (await fetch(`${base}/`).catch(() => null))?.status ?? 0, { timeout: 15_000 }).toBe(200)
+    await fn(base)
+  } finally {
+    server.kill()
+  }
+}
+
+/** A phone-sized page that asks nothing of the internet: every host but the copy's own is refused. */
+async function phonePage(browser: Browser, base: string): Promise<Page> {
+  const context = await browser.newContext({ viewport: { width: 360, height: 740 } })
+  const host = new URL(base).host
+  await context.route((url) => url.host !== host, (route) => route.abort('blockedbyclient'))
+  return context.newPage()
+}
+
+async function noSidewaysScroll(page: Page) {
+  const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: innerWidth }))
+  expect(w.doc).toBeLessThanOrEqual(w.inner)
+}
+
+/** What every page says with the TestFlight link set, whatever the Android call's state. Ends on the home page. */
+async function expectIphoneBeta(page: Page, base: string) {
+  await page.goto(`${base}/`)
+  await noSidewaysScroll(page)
+  const calls = page.getByTestId('call-iphone')
+  await expect(calls).toHaveCount(2)
+  for (const c of await calls.all()) {
+    await expect(c).toHaveText(/iPhone and iPad beta\s*Join the iPhone and iPad beta/)
+    await expect(c).toHaveJSProperty('tagName', 'A')
+    await expect(c).toHaveAttribute('href', TF_URL)
+    await expect(c).toHaveAttribute('rel', 'noopener')
+  }
+  const notes = page.getByTestId('calls-note-iphone')
+  await expect(notes).toHaveCount(2)
+  for (const n of await notes.all()) await expect(n).toHaveText(IPHONE_NOTE)
+  // said once, where the site lists what the app does
+  await expect(page.getByTestId('buzz-iphone')).toHaveCount(1)
+  await expect(page.locator('#section-what').getByTestId('buzz-iphone')).toHaveText(BUZZ_NOTE)
+  // it is no longer coming, and nothing says it is to follow
+  await expect(page.locator('#section-coming')).not.toContainText('iPhone')
+  const text = await page.locator('body').innerText()
+  expect(text).not.toMatch(/to follow|will follow|until it is made/i)
+  expect(text).not.toMatch(/!|coming soon|download on the app store/i)
+  await page.goto(`${base}/map/`)
+  await expect(page.getByTestId('bar-iphone')).toHaveText('Join the iPhone and iPad beta')
+  await expect(page.getByTestId('bar-iphone')).toHaveAttribute('href', TF_URL)
+  await expect(page.getByTestId('bar-iphone')).toBeInViewport({ ratio: 1 })
+  await noSidewaysScroll(page)
+  await page.goto(`${base}/map/#angel-of-the-north`)
+  const card = page.getByTestId('card-app')
+  await expect(card.getByTestId('call-iphone')).toHaveAttribute('href', TF_URL)
+  await expect(card.getByTestId('call-iphone')).toContainText('Join the iPhone and iPad beta')
+  const d = await page.getByTestId('card').evaluate((e) => ({ s: e.scrollWidth, c: e.clientWidth }))
+  expect(d.s).toBeLessThanOrEqual(d.c)
+  await page.goto(`${base}/`)
+}
+
+test.describe('with a TestFlight join link and the Android beta link set', () => {
+  test.setTimeout(240_000)
+  test('TF-03 both calls join a beta, each with its sentence, and the lines name both [REQ-19][REQ-20]', async ({ browser }) => {
+    await withServedBuild({ NUXT_PUBLIC_IOS_BETA_URL: TF_URL, NUXT_PUBLIC_ANDROID_BETA_URL: BETA_URL }, '.output-ios-beta', '7484', async (base) => {
+      const page = await phonePage(browser, base)
+      await expectIphoneBeta(page, base)
+      await expect(page.getByTestId('call-android').first()).toHaveAttribute('href', BETA_URL)
+      await expect(page.getByTestId('calls-note').first()).toHaveText('Join the beta on Google Play, then install the app from there.')
+      await expect(page.getByTestId('eyebrow')).toHaveText('A phone app and a map, in beta testing on Android, iPhone and iPad')
+      await expect(page.getByTestId('get-line')).toHaveText('The Android app is in beta testing on Google Play, and the iPhone and iPad app on TestFlight. You can help test them.')
+      await page.goto(`${base}/map/`)
+      await expect(page.getByTestId('bar-android')).toHaveAttribute('href', BETA_URL)
+      await page.context().close()
+    })
+  })
+})
+
+test.describe('with a TestFlight join link and the Google Play address set', () => {
+  test.setTimeout(240_000)
+  test('TF-04 the Android call is the store link with no sentence, and the iPhone call joins the beta with its sentence [REQ-19][REQ-20]', async ({ browser }) => {
+    await withServedBuild({ NUXT_PUBLIC_IOS_BETA_URL: TF_URL, NUXT_PUBLIC_ANDROID_STORE_URL: STORE_URL }, '.output-ios-store', '7485', async (base) => {
+      const page = await phonePage(browser, base)
+      await expectIphoneBeta(page, base)
+      await expect(page.getByTestId('call-android').first()).toHaveAttribute('href', STORE_URL)
+      await expect(page.getByTestId('calls-note')).toHaveCount(0)
+      await expect(page.getByTestId('eyebrow')).toHaveText('A phone app and a map, in beta testing on iPhone and iPad')
+      await expect(page.getByTestId('get-line')).toHaveText('The Android app is on Google Play. The iPhone and iPad app is in beta testing on TestFlight, and you can help test it.')
+      expect(await page.locator('a[href^="mailto:"]').count()).toBe(0)
+      await page.context().close()
     })
   })
 })
