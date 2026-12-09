@@ -30,7 +30,7 @@ func uuid7(ms int64, n int) string {
 }
 
 func str(s string) *string { return &s }
-func boolp(b bool) *bool    { return &b }
+func boolp(b bool) *bool   { return &b }
 
 func valid(n int) Input {
 	return Input{
@@ -118,7 +118,9 @@ func TestValidate(t *testing.T) {
 		}
 		ok := []func(*Input){
 			func(i *Input) { i.Layer = str("new") },
-			func(i *Input) { i.URL = nil; i.Layer = nil; i.Size = nil; i.Why = nil; i.IRunIt = nil; i.ContactOK = nil },
+			func(i *Input) {
+				i.URL, i.Layer, i.Size, i.Why, i.IRunIt, i.ContactOK = nil, nil, nil, nil, nil, nil
+			},
 			func(i *Input) { i.Name = long(120); i.Covers = long(200); i.Size = long(60); i.Why = long(500) },
 			func(i *Input) { i.URL = str("http://example.org/" + strings.Repeat("a", 281)) },
 			func(i *Input) { i.ID = str(uuid7(t0.Add(23*time.Hour).UnixMilli(), 1)) },
