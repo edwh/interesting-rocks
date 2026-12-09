@@ -129,10 +129,9 @@ useSeoMeta({
   twitterImage: 'https://interesting-rocks.org/images/og.jpg',
 })
 
-// The app shares a place as <site>/#<place id>. A link of that kind that lands here goes to the map.
-onMounted(() => {
-  const id = location.hash.slice(1)
-  if (id && !id.startsWith('section-') && /^[a-z0-9-]{1,80}$/.test(id)) location.replace(`/map/#${id}`)
+// The app shares a place as <site>/#<place id>. A link of that kind that lands here goes to the map before anything is drawn.
+useHead({
+  script: [{ innerHTML: "(function(){var h=location.hash;if(/^#[a-z0-9-]{1,80}$/.test(h)&&h.indexOf('#section-')!==0)location.replace('/map/'+h)})()", tagPosition: 'head' }],
 })
 </script>
 

@@ -7,7 +7,7 @@
   "scripts": {
     "prepare:data": "node scripts/prepare-data.mjs",
     "dev": "node scripts/prepare-data.mjs && nuxt dev --port 7482",
-    "generate": "node scripts/prepare-data.mjs && nuxt generate",
+    "generate": "node scripts/prepare-data.mjs && nuxt generate && node scripts/after-generate.mjs",
     "preview": "node e2e/serve.mjs",
     "test": "playwright test"
   },
