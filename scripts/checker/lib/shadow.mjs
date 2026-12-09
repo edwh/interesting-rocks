@@ -16,10 +16,17 @@ export function makeTree({ repo, tree, paths = ['scripts', 'data'] }) {
     const r = spawnSync('bash', ['-c', 'git -C "$1" archive --format=tar HEAD -- "${@:3}" | tar -x -C "$2"', '_', repo, tree, ...paths], { encoding: 'utf8' })
     if (r.status !== 0) throw new Error(`could not copy the repository: ${r.stderr}`)
   } else {
-    for (const p of paths) {
-      if (!fs.existsSync(path.join(repo, p))) continue
-      fs.cpSync(path.join(repo, p), path.join(tree, p), { recursive: true, filter: (src) => !/[\\/]scripts[\\/]work([\\/]|$)/.test(path.relative(repo, src).replace(/^/, '/')) })
+    // A plain copy, leaving out scripts/work (the checker's own folder is inside it).
+    const copy = (rel) => {
+      const from = path.join(repo, rel)
+      if (rel === path.join('scripts', 'work')) return
+      const st = fs.lstatSync(from)
+      if (st.isDirectory()) {
+        fs.mkdirSync(path.join(tree, rel), { recursive: true })
+        for (const e of fs.readdirSync(from)) copy(path.join(rel, e))
+      } else if (st.isFile()) fs.copyFileSync(from, path.join(tree, rel))
     }
+    for (const p of paths) if (fs.existsSync(path.join(repo, p))) copy(p)
   }
   // Start with empty work folders: every source is either fetched now or copied in from the accepted copy.
   for (const d of ['scripts/work/layers', 'scripts/work/raw']) {

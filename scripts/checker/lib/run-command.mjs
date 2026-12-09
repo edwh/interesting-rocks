@@ -3,9 +3,9 @@
 import fs from 'node:fs'
 import { spawn } from 'node:child_process'
 
-export function runCommand(command, { cwd, env, timeoutMs, logFile }) {
+export function runCommand(command, { cwd, env, timeoutMs, logFile, clock = () => new Date() }) {
   return new Promise((resolve) => {
-    const started = Date.now()
+    const started = clock().getTime()
     const log = fs.openSync(logFile, 'a')
     fs.writeSync(log, `$ ${command}\n`)
     const child = spawn('bash', ['-c', command], { cwd, env, detached: true, stdio: ['ignore', log, log] })
@@ -19,7 +19,7 @@ export function runCommand(command, { cwd, env, timeoutMs, logFile }) {
       clearTimeout(timer)
       fs.writeSync(log, `\n[exit ${exitCode}${timedOut ? ', stopped at the time limit' : ''}]\n`)
       fs.closeSync(log)
-      resolve({ exitCode, timedOut, seconds: Math.round((Date.now() - started) / 1000) })
+      resolve({ exitCode, timedOut, seconds: Math.round((clock().getTime() - started) / 1000) })
     }
     child.on('error', () => done(127))
     child.on('close', (code, signal) => done(code ?? (signal ? 128 : 1)))

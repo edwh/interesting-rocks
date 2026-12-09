@@ -128,6 +128,7 @@ export function renderMarkdown(report, judgements = {}) {
     for (const j of r.jobs) out.push(`| ${j.name} | ${j.status} | ${j.seconds !== undefined ? Math.round(j.seconds / 6) / 10 : ''} |`)
   }
   for (const note of r.notes || []) out.push(`- ${note}`)
+  if (r.judge) out.push(`- AI step: ${r.judge.calls} calls${r.judge.notes?.length ? `; ${r.judge.notes.join('; ')}` : ''}`)
   out.push('', '## What to do next', '')
   const codes = f.alarms.map((a) => a.code)
   if (codes.length) {
