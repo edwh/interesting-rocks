@@ -113,6 +113,7 @@ class ExploreController(private val rt: AlertRuntime) {
 
     /** The notice for `startForeground`: with the same time as the status will report as the start. */
     fun foregroundNotification(): Notification {
+        rt.channels.ensure()
         val running = phase == RunState.RUNNING
         val started = if (running) startedAtMs ?: clock.wallMs() else clock.wallMs().also { startedAtMs = it }
         val text = rt.notifier.statusText(ExploreRules.statusSituation(Warn.LOCATION_OFF in warnings && running, false, if (running) watching?.places else null, rt.settings().units))
@@ -149,7 +150,8 @@ class ExploreController(private val rt: AlertRuntime) {
             handle?.end()
             return
         }
-        pause(PausedWhy.KILLED)
+        // A location permission taken away ends the process; the restart that follows says why, not just "killed".
+        pause(if (rt.permissions.fineLocation()) PausedWhy.KILLED else PausedWhy.PERMISSION_LOCATION)
     }
 
     private fun startExploring() {

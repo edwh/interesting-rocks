@@ -1,7 +1,6 @@
 package io.github.edwh.interestingrocks.alerts.platform
 
 import android.app.ActivityManager
-import android.app.ApplicationExitInfo
 import android.app.Notification
 import android.app.Service
 import android.content.Context

@@ -289,7 +289,19 @@ class ExploreRulesTest {
     }
 
     @Test
-    fun `JV-WAIT-04 every waiter is answered, each with its own timer REQ-12`() {
+    fun `JV-WAIT-05 a start Android refuses answers every waiter START_REFUSED and drops their timers REQ-12`() {
+        val s = ManualScheduler()
+        val w = StartWaiter(s)
+        val a = ArrayList<StartRejection?>()
+        w.await { a.add(it) }
+        w.await { a.add(it) }
+        w.reject(StartRejection.START_REFUSED)
+        assertEquals(listOf<StartRejection?>(StartRejection.START_REFUSED, StartRejection.START_REFUSED), a)
+        assertEquals(0, s.pending)
+    }
+
+    @Test
+    fun `JV-WAIT-04every waiter is answered, each with its own timer REQ-12`() {
         val s = ManualScheduler()
         val w = StartWaiter(s)
         val a = ArrayList<StartRejection?>()

@@ -246,7 +246,23 @@ class ExploreServiceTest {
     }
 
     @Test
-    fun `RB-SVC-19 a restart with no intent after the person had stopped exploring ends quietly REQ-12`() {
+    fun `RB-SVC-18b the system's restart after the location permission was taken away is a permission pause with its notice REQ-12`() {
+        rig = ServiceRig(seedMeta = KILLED_WHILE_RUNNING)
+        rig.denyLocation()
+        rig.startService(null)
+        assertEquals("permission_location", rig.meta("explore_paused_reason"))
+        assertEquals("Location permission removed", rig.title(rig.activeById(NotificationIds.PROBLEM).single().notification))
+        assertEquals(0, rig.source.started)
+    }
+
+    @Test
+    fun `RB-SVC-18c the running notice's channel is made before it is shown REQ-12`() {
+        rig.startService()
+        assertNotNull(rig.nm.getNotificationChannel(Channels.idOf(ChannelKey.STATUS)))
+    }
+
+    @Test
+    fun `RB-SVC-19a restart with no intent after the person had stopped exploring ends quietly REQ-12`() {
         rig = ServiceRig(seedMeta = mapOf("explore_enabled" to "0", "explore_state" to "off"))
         val (service, _) = rig.startService(null)
         assertTrue(shadowOf(service).isStoppedBySelf)
