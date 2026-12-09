@@ -38,6 +38,12 @@
       "place": { "id": "ada-stone", "layer": "trail", "name": "Ada's Stone", "pos": [54.5, -3.1] },
       "day": "2026-12-08", "outcome": "not_looked",
       "note": "Painted white again, says Jo.",
+      "client": { "app": "1.0.0", "platform": "android" } } },
+    { "account": "carol@example.org", "report": {
+      "v": 1, "id": "01a25518-8500-7c3a-9d4e-00000000e007",
+      "place": { "id": "quiet-cairn", "layer": "trail", "name": "Quiet Cairn", "pos": [54.6, -3.2] },
+      "day": "2026-12-08", "outcome": "not_looked",
+      "note": "Follow the path to the left\nturn right at the gate.\n\nA family 👨‍👩‍👧 visited; the sign says می‌خواهم.",
       "client": { "app": "1.0.0", "platform": "android" } } }
   ],
   "decisions": [
@@ -49,6 +55,7 @@
     { "reportId": "01a25518-8500-7c3a-9d4e-00000000e004", "part": "detail:0", "decision": "accept", "text": "Blue plaque, New Name", "expect": "accepted" },
     { "reportId": "01a25518-8500-7c3a-9d4e-00000000e005", "part": "access", "decision": "accept", "expect": "accepted" },
     { "reportId": "01a25518-8500-7c3a-9d4e-00000000e005", "part": "note", "decision": "keep", "expect": "accepted" },
-    { "reportId": "01a25518-8500-7c3a-9d4e-00000000e006", "part": "note", "decision": "publish", "text": "Painted white again.", "expect": "accepted" }
+    { "reportId": "01a25518-8500-7c3a-9d4e-00000000e006", "part": "note", "decision": "publish", "text": "Painted white again.", "expect": "accepted" },
+    { "reportId": "01a25518-8500-7c3a-9d4e-00000000e007", "part": "note", "decision": "publish", "expect": "accepted" }
   ]
 }

@@ -196,7 +196,7 @@ test('ST-APPLY-16 apply-corrections SD-2 when the tree has scripts/layers.config
   assert.match(r.stdout, /- nowhere\/a A: not a layer of the map, skipped/)
 })
 
-test('ST-APPLY-17 apply-corrections SD-6 published notes and set texts lose control, direction-changing, invisible and line-separator characters, with a warning [REQ-10]', () => {
+test('ST-APPLY-17 apply-corrections SD-6 published notes and set texts lose control, direction-changing and invisible characters, with a warning; a line or paragraph separator becomes a space (SL-03) [REQ-10]', () => {
   const c = (n) => String.fromCodePoint(n)
   const RLO = c(0x202e), LRI = c(0x2066), ZWSP = c(0x200b), PS = c(0x2029), LS = c(0x2028), BEL = c(0x07)
   const input = { exported: EXPORT, changes: [
@@ -206,9 +206,52 @@ test('ST-APPLY-17 apply-corrections SD-6 published notes and set texts lose cont
   const r = run(tree({ overrides: {}, input }), ['--write', '--publish-notes'])
   assert.equal(r.status, 0, r.stderr)
   const fix = JSON.parse(r.overrides).rocks.b
-  assert.equal(fix.addNote, 'Reported 2026-12-01: mark  RLO  iso  zw  PS  bell')
+  assert.equal(fix.addNote, 'Reported 2026-12-01: mark  RLO  iso  zw PS  bell')
   assert.equal(fix.name, 'Cairn')
-  assert.equal(fix.kind, 'stonex')
+  assert.equal(fix.kind, 'stone x')
   assert.doesNotMatch(JSON.stringify(fix), /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u)
   assert.match(r.stdout, /!! removed control or invisible characters from rocks\/b/)
+})
+
+// Review round 2, SL-03: the server allows line feeds in a note (up to 8) and keeps the joiners U+200C and U+200D
+// (validate.go HasControl), so the public map must not join the words either side of a line break or break an
+// emoji or a Persian word.
+test('ST-APPLY-18 apply-corrections SL-03 a note with line feeds keeps its word breaks: each line break becomes one space, with no warning [REQ-10]', () => {
+  const LS = String.fromCodePoint(0x2028)
+  const input = { exported: EXPORT, changes: [
+    { id: 'n', layer: 'rocks', name: 'N', notes: [{ d: '2026-12-01', text: 'Follow the path to the left\nturn right at the gate\n\nThe sign says "Welcome"' }] },
+    { id: 'm', layer: 'rocks', name: 'M', notes: [{ d: '2026-12-02', text: `Windows line ends\r\nand a tab\there ${LS} and a line separator` }] },
+  ] }
+  const dir = tree({ overrides: {}, input })
+  const r = run(dir, ['--write', '--publish-notes'])
+  assert.equal(r.status, 0, r.stderr)
+  const o = JSON.parse(r.overrides).rocks
+  assert.equal(o.n.addNote, 'Reported 2026-12-01: Follow the path to the left turn right at the gate The sign says "Welcome"')
+  assert.equal(o.m.addNote, 'Reported 2026-12-02: Windows line ends and a tab here and a line separator')
+  assert.doesNotMatch(r.stdout, /removed control or invisible/)
+  // F-1 still holds: the same file again adds nothing.
+  const again = run(dir, ['--write', '--publish-notes'])
+  assert.equal(again.overrides, r.overrides)
+  assert.match(again.stdout, /1 note\(s\) already there/)
+})
+
+test('ST-APPLY-19 apply-corrections SL-03 ZWJ and ZWNJ survive in notes and set texts, as do flag tag characters; direction and zero-width characters still go [REQ-10]', () => {
+  const c = (...n) => String.fromCodePoint(...n)
+  const ZWJ = c(0x200d), ZWNJ = c(0x200c)
+  const family = `${c(0x1f468)}${ZWJ}${c(0x1f469)}${ZWJ}${c(0x1f467)}`
+  const persian = `${c(0x0645, 0x06cc)}${ZWNJ}${c(0x062e, 0x0648, 0x0627, 0x0647, 0x0645)}`
+  const scotland = c(0x1f3f4, 0xe0067, 0xe0062, 0xe0073, 0xe0063, 0xe0074, 0xe007f)
+  const input = { exported: EXPORT, changes: [
+    { id: 'j', layer: 'rocks', name: 'J', notes: [{ d: '2026-12-01', text: `A Persian sign says ${persian} and a family ${family} visited ${scotland}` }],
+      set: { name: `Family ${family} plaque` } },
+    { id: 'k', layer: 'rocks', name: 'K', notes: [{ d: '2026-12-01', text: `left${c(0x200e)}right${c(0x202e)}flip${c(0x200b)}zero${c(0x2066)}iso${c(0xfeff)}bom` }] },
+  ] }
+  const r = run(tree({ overrides: {}, input }), ['--write', '--publish-notes'])
+  assert.equal(r.status, 0, r.stderr)
+  const o = JSON.parse(r.overrides).rocks
+  assert.equal(o.j.addNote, `Reported 2026-12-01: A Persian sign says ${persian} and a family ${family} visited ${scotland}`)
+  assert.equal(o.j.name, `Family ${family} plaque`)
+  assert.equal(o.k.addNote, 'Reported 2026-12-01: leftrightflipzeroisobom')
+  assert.doesNotMatch(r.stdout, /removed control or invisible characters from rocks\/j/)
+  assert.match(r.stdout, /removed control or invisible characters from rocks\/k/)
 })

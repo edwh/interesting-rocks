@@ -68,6 +68,18 @@
    "name": "Lost Cross",
    "gone": "2026-12-08",
    "n": 1
+  },
+  {
+   "id": "quiet-cairn",
+   "layer": "trail",
+   "name": "Quiet Cairn",
+   "notes": [
+    {
+     "d": "2026-12-08",
+     "text": "Follow the path to the left\nturn right at the gate.\n\nA family 👨‍👩‍👧 visited; the sign says می‌خواهم."
+    }
+   ],
+   "n": 1
   }
  ]
 }

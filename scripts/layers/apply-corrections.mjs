@@ -92,10 +92,24 @@ function builtKeys(layer) {
 }
 const HARD_MOVE = 50000; // the server refuses a move over 50 km as well, but by the file's own from
 const hasOwn = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k);
-// SD-6: text that becomes public loses control, format (direction-changing, zero-width) and line or paragraph
-// separator characters. The server refuses them in new reports; this covers older files and hand-edited ones.
-const INVISIBLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
-const clean = s => s.replace(INVISIBLE, '');
+// SD-6, as corrected by review round 2 (SL-03): text that becomes public is one line. A line break (line feed,
+// carriage return, tab, vertical tab, form feed, U+0085, U+2028, U+2029), with the spaces around it, becomes one
+// space, so the words either side stay apart (the server allows up to 8 line feeds in a note). The characters the
+// server's HasControl refuses are removed: the other control characters, the direction-changing ones (U+061C,
+// U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069) and the invisible ones (U+200B, U+2060, U+FEFF), with the
+// other invisible operators and deprecated format characters (U+2061 to U+2064, U+206A to U+206F, U+FFF9 to U+FFFB)
+// for files written by hand. The joiners U+200C and U+200D stay, as the server keeps them: emoji sequences and
+// Persian and Indic words need them; so do the tag characters of flags such as Scotland's. clean is idempotent (a
+// second pass finds nothing to change), so the F-1 "already there" check compares like with like.
+// The classes are built from code point numbers so that no invisible character is written in this file.
+const cls = list => '[' + list.map(x => Array.isArray(x) ? `${String.fromCodePoint(x[0])}-${String.fromCodePoint(x[1])}` : String.fromCodePoint(x)).join('') + ']';
+const BREAK = cls([0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x85, 0x2028, 0x2029]);
+const BREAKS = new RegExp(`[ ]*${BREAK}(?:${BREAK}|[ ])*`, 'gu');
+const INVISIBLE = new RegExp(cls([[0x00, 0x08], [0x0e, 0x1f], [0x7f, 0x84], [0x86, 0x9f], 0x061c, 0x200b, 0x200e, 0x200f, [0x202a, 0x202e],
+  [0x2060, 0x2064], [0x2066, 0x206f], 0xfeff, [0xfff9, 0xfffb]]), 'gu');
+const clean = s => s.replace(INVISIBLE, '').replace(BREAKS, ' ').trim();
+// A character was removed (not only a line break made a space): worth a warning.
+const lostCharacters = s => s.replace(INVISIBLE, '') !== s;
 
 let applied = 0;
 for (const c of Array.isArray(changes) ? changes : []) {
@@ -147,7 +161,7 @@ for (const c of Array.isArray(changes) ? changes : []) {
     for (const [k, max] of Object.entries(SET_FIELDS)) {
       if (!(k in c.set)) continue;
       const v = typeof c.set[k] === 'string' ? clean(c.set[k]) : c.set[k];
-      if (typeof v === 'string' && v !== c.set[k]) stripped = true;
+      if (typeof v === 'string' && lostCharacters(c.set[k])) stripped = true;
       if (typeof v === 'string' && v.length > 0 && v.length <= max) { fix[k] = v; said.push(`set ${k}`); changed = true; }
       else warn.push(`!! ignored: ${c.layer}/${c.id} set.${k}`);
     }
@@ -162,7 +176,7 @@ for (const c of Array.isArray(changes) ? changes : []) {
       const have = fix.addNote || '';
       const fresh = c.notes.map(n => {
         const text = clean(String(n.text));
-        if (text !== String(n.text)) stripped = true;
+        if (lostCharacters(String(n.text))) stripped = true;
         return `Reported ${n.d}: ${text}`;
       }).filter(s => !have.includes(s));
       const already = c.notes.length - fresh.length;
