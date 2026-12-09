@@ -32,19 +32,24 @@ async function start(o: { position?: [number, number] | null } = {}) {
   const filters = useFiltersStore()
   await filters.load()
   const moves: ViewMove[] = []
+  const log: string[] = []
   let located = 0
   let api!: ReturnType<typeof useNear>
   const w = mountWith(
     kit,
     defineComponent({
       setup() {
-        api = useNear({ ensureLocation: async () => (located++, true), onMove: (m) => moves.push(m) })
+        api = useNear({
+          ensureLocation: async () => (located++, true),
+          onMove: (m) => (moves.push(m), log.push('move')),
+          stopFollowing: () => log.push('stop following'),
+        })
         return () => h('div')
       },
     }),
   )
   wrappers.push(w)
-  return { api, filters, moves, fake, located: () => located }
+  return { api, filters, moves, log, fake, located: () => located }
 }
 
 describe('useNear', () => {
@@ -139,5 +144,18 @@ describe('useNear', () => {
     const { api } = await start()
     api.showRestored()
     expect(api.text.value).toBe('PR3 2NX')
+  })
+
+  it('AU-NEAR-09 choosing a place or a found address as the start point stops the map following the person before it moves there; My location does not [REQ-04][REQ-06]', async () => {
+    const a = await start({ position: [54, -2] })
+    a.api.pick({ kind: 'place', id: 'angel', label: 'Angel of the North', lat5: 5495000, lon5: -158000 })
+    expect(a.log).toEqual(['stop following', 'move'])
+    const b = await start({ position: [54, -2] })
+    b.api.pick({ kind: 'hit', label: 'PR3 2NX', lat: 53.9, lon: -2.7 })
+    expect(b.log).toEqual(['stop following', 'move'])
+    const c = await start({ position: [54, -2] })
+    c.api.pick({ kind: 'mine' })
+    await flushPromises()
+    expect(c.log).not.toContain('stop following')
   })
 })

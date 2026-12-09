@@ -19,6 +19,11 @@ export interface NearDeps {
   /** Makes sure the phone's position is being read, asking first if it must (the explainer), and says whether it is. */
   ensureLocation: () => Promise<boolean>
   onMove: (m: ViewMove) => void
+  /**
+   * Ends following the person. A start point other than My location must leave the map on it: while the map follows,
+   * the next fix would bring it back to the person and the circle would be off screen.
+   */
+  stopFollowing: () => void
 }
 
 export function useNear(d: NearDeps) {
@@ -84,10 +89,12 @@ export function useNear(d: NearDeps) {
       const ll: LatLon = [p.lat5 / 100_000, p.lon5 / 100_000]
       text.value = p.label
       filters.setNearPlace({ label: p.label, placeId: p.id, ll })
+      d.stopFollowing()
       fitCircle()
     } else {
       text.value = p.label
       filters.setNearPlace({ label: p.label, ll: [p.lat, p.lon] })
+      d.stopFollowing()
       fitCircle()
     }
     flow.typed()

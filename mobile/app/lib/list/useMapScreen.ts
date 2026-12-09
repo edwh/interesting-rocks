@@ -203,7 +203,7 @@ export function useMapScreen() {
 
   // ---- Places near ---------------------------------------------------------------------------------------------
 
-  const near = useNear({ ensureLocation: () => locateFlow.ensure(), onMove: applyMove })
+  const near = useNear({ ensureLocation: () => locateFlow.ensure(), onMove: applyMove, stopFollowing: () => location.setFollow(false) })
 
   // ---- the numbers on the buttons ----------------------------------------------------------------------------
 
