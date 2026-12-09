@@ -84,6 +84,25 @@ describe('AlertsPage', () => {
     expect(w.get('[data-testid=alerts-line]').text()).toBe(t('alerts.status.ready'))
   })
 
+  it('CT-ALERT-55 a refusal leaves the choice on exploring and the card says in one sentence what is missing; its one button asks again and the chain carries on to running (I-28) [REQ-12][REQ-14]', async () => {
+    // The explanation was agreed to before (then alerts were switched off), so choosing the mode asks straight away.
+    await setup({ saved: { v: 1, mode: 'off', disclosureVersion: 1, disclosureOpenVersion: 0 } })
+    alerts.requestAnswers = { notifications: 'granted', location: 'prompt-with-rationale' }
+    const w = page()
+    await flushPromises()
+    await w.get('[data-testid=alerts-mode-exploring]').setValue(true)
+    await flushPromises()
+    expect((w.get('[data-testid=alerts-mode-exploring]').element as HTMLInputElement).checked).toBe(true)
+    expect(w.get('[data-testid=alerts-line]').text()).toBe(t('alerts.status.location_once'))
+    expect(w.get('[data-testid=alerts-primary]').text()).toBe(t('alerts.ask_again'))
+    expect(alerts.calls).not.toContain('start')
+    alerts.requestAnswers = { notifications: 'granted', location: 'precise' }
+    await w.get('[data-testid=alerts-primary]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid=alerts-running]').text()).toBe(t('alerts.status.running'))
+    expect(alerts.log.filter((l) => l.name === 'requestPermissions').map((l) => l.args)).toEqual([{ notifications: true }, { location: true }, { location: true }])
+  })
+
   it('CT-ALERT-41 Not now on the disclosure goes back to off and asks nothing [REQ-12][REQ-14]', async () => {
     await setup()
     const w = page()

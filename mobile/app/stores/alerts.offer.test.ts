@@ -1,0 +1,227 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { reactive, ref, shallowRef } from 'vue'
+import { flushPromises } from '@vue/test-utils'
+import { FakeClock } from '@rocks/core/ports'
+import { LAYER } from '@rocks/core/nav'
+import { FakeAlerts } from '~/lib/adapters/alerts/fake'
+import { openFixtureStores } from '~/lib/adapters/storage/testing/fixtureStores'
+import { OFFER_KEY } from '~/lib/alerts/offer'
+import { ALERTS_KEY } from '~/lib/alerts/settings'
+import { fixturePoints } from '~/lib/map/testkit'
+import { makeTestApp } from '~/lib/storeTestkit'
+import type { TestApp } from '~/lib/storeTestkit'
+import { useMarksStore } from './marks'
+import { useSettingsStore } from './settings'
+import { useUiStore } from './ui'
+
+// Decision I-27 in the store: when the first-start offer opens, what its buttons do, the one card at Locate, and
+// exploring resumed on opening. The data store is a plain object over the real fixture databases (as alerts.test.ts).
+const dataStub = vi.hoisted(() => ({ current: null as unknown }))
+vi.mock('./data', () => ({ useDataStore: () => dataStub.current }))
+
+import { useAlertsStore } from './alerts'
+
+let t: TestApp
+let alerts: FakeAlerts
+const NOON = Date.UTC(2026, 11, 9, 12, 0, 0)
+const active = { format: 1, current: { dataVersion: 'v', contentHash: 'h', dbName: 'places_v', pointsFile: 'points/p.pts' }, previous: null, healthyStarts: 1 }
+const onMap = ref(true)
+let link = false
+let openedAlerts = 0
+
+beforeEach(async () => {
+  const fx = await openFixtureStores('v1')
+  alerts = new FakeAlerts().setAvailable(true)
+  const points = await fixturePoints()
+  dataStub.current = reactive({
+    places: shallowRef(fx.places),
+    user: shallowRef(fx.user),
+    layers: fx.places.info.layers,
+    open: true,
+    changes: 0,
+    dataVersion: fx.places.info.dataVersion,
+    loadPoints: async () => points,
+  })
+  t = makeTestApp({ alerts, clock: new FakeClock({ nowMs: NOON }), installer: { readActive: async () => active as never } as never })
+  await useMarksStore(t.pinia).attach(fx.user)
+  onMap.value = true
+  link = false
+  openedAlerts = 0
+})
+
+function store() {
+  const s = useAlertsStore(t.pinia)
+  s.attachNavigation({
+    openPlace: async () => undefined,
+    openPlaces: () => undefined,
+    openWay: () => undefined,
+    openAlerts: () => void openedAlerts++,
+    onMap: () => onMap.value,
+    openedByLink: () => link,
+  })
+  return s
+}
+const ui = () => useUiStore(t.pinia)
+const seeWelcome = () => useSettingsStore(t.pinia).change({ key: 'welcomeSeen', value: true })
+/** The system questions, in order. */
+const asked = () => alerts.log.filter((l) => l.name === 'requestPermissions').map((l) => Object.keys(l.args as object)[0])
+
+describe('the first-start offer in the store', () => {
+  it('AU-OFFER-07 a new install: no offer while the Welcome sheet is up; it opens on the map once the sheet is closed, and asks nothing by itself [REQ-12][REQ-14]', async () => {
+    const s = store()
+    ui().openLayer(LAYER.WELCOME)
+    await s.stageB()
+    await flushPromises()
+    expect(ui().has(LAYER.OFFER)).toBe(false)
+    seeWelcome()
+    ui().closeLayer(LAYER.WELCOME)
+    await flushPromises()
+    expect(ui().has(LAYER.OFFER)).toBe(true)
+    expect(alerts.calls).not.toContain('requestPermissions')
+    expect(alerts.calls).not.toContain('start')
+  })
+
+  it('AU-OFFER-08 an install from before the offer (Welcome long seen, no record) meets it right after the start [REQ-12]', async () => {
+    seeWelcome()
+    const s = store()
+    await s.stageB()
+    await flushPromises()
+    expect(ui().has(LAYER.OFFER)).toBe(true)
+  })
+
+  it('AU-OFFER-09 Turn it on asks for notifications, then location, with no other tap, and ends with exploring running; the offer never comes again [REQ-12][REQ-14]', async () => {
+    seeWelcome()
+    const s = store()
+    await s.stageB()
+    await flushPromises()
+    expect(await s.offerActions.turnOn()).toBe('done')
+    expect(ui().has(LAYER.OFFER)).toBe(false)
+    expect(asked()).toEqual(['notifications', 'location'])
+    expect(s.state.setup.state).toBe('running')
+    expect(s.state.prefs.mode).toBe('exploring')
+    expect(await t.fakes.prefs.get(OFFER_KEY, null)).toBe('done')
+  })
+
+  it('AU-OFFER-10 Turn it on refused: the mode stays on exploring and Nearby alerts opens, where the card says what is missing [REQ-12]', async () => {
+    alerts.requestAnswers = { notifications: 'denied', location: 'precise' }
+    seeWelcome()
+    const s = store()
+    await s.stageB()
+    await flushPromises()
+    expect(await s.offerActions.turnOn()).toBe('refused')
+    expect(s.state.prefs.mode).toBe('exploring')
+    expect(s.state.setup.state).toBe('notifications_refused')
+    expect(openedAlerts).toBe(1)
+  })
+
+  it('AU-OFFER-11 Not now is remembered: the card comes at the first Locate, once, and the full offer never again [REQ-12]', async () => {
+    seeWelcome()
+    let s = store()
+    await s.stageB()
+    await flushPromises()
+    s.offerActions.notNow()
+    await flushPromises()
+    expect(ui().has(LAYER.OFFER)).toBe(false)
+    expect(await t.fakes.prefs.get(OFFER_KEY, null)).toBe('not_now')
+    s.offerActions.locateUsed()
+    expect(s.offerCard).toBe(true)
+    s.offerActions.cardNo()
+    expect(s.offerCard).toBe(false)
+    s.offerActions.locateUsed()
+    expect(s.offerCard).toBe(false)
+    await flushPromises()
+    expect(await t.fakes.prefs.get(OFFER_KEY, null)).toBe('done')
+
+    // The next start: no offer, no card.
+    t = makeTestApp({ alerts, prefs: t.fakes.prefs, clock: new FakeClock({ nowMs: NOON }), installer: { readActive: async () => active as never } as never })
+    seeWelcome()
+    s = store()
+    await s.stageB()
+    await flushPromises()
+    expect(ui().has(LAYER.OFFER)).toBe(false)
+    s.offerActions.locateUsed()
+    expect(s.offerCard).toBe(false)
+  })
+
+  it('AU-OFFER-12 the card\'s Turn it on shows the explanation first when it was never agreed to, and its Continue runs the set-up [REQ-12][REQ-14]', async () => {
+    await t.fakes.prefs.set(OFFER_KEY, 'not_now')
+    seeWelcome()
+    const s = store()
+    await s.stageB()
+    s.offerActions.locateUsed()
+    expect(await s.offerActions.cardTurnOn()).toBeNull()
+    expect(ui().has(LAYER.OFFER)).toBe(true)
+    expect(ui().layers.find((l) => l.kind === LAYER.OFFER)?.props).toEqual({ again: true })
+    expect(alerts.calls).not.toContain('requestPermissions')
+    expect(await s.offerActions.turnOn()).toBe('done')
+    expect(asked()).toEqual(['notifications', 'location'])
+  })
+
+  it('AU-OFFER-13 never when a link or a notification opened the app, or over another screen; the record stays for a later start [REQ-12]', async () => {
+    seeWelcome()
+    link = true
+    let s = store()
+    await s.stageB()
+    await flushPromises()
+    expect(ui().has(LAYER.OFFER)).toBe(false)
+    expect(await t.fakes.prefs.get(OFFER_KEY, null)).toBeNull()
+
+    t = makeTestApp({ alerts, clock: new FakeClock({ nowMs: NOON }), installer: { readActive: async () => active as never } as never })
+    seeWelcome()
+    link = false
+    alerts.addTap({ tapId: 'cold', kind: 'status', placeIds: [] })
+    s = store()
+    await s.stageB()
+    await flushPromises()
+    expect(ui().has(LAYER.OFFER)).toBe(false)
+
+    t = makeTestApp({ alerts, clock: new FakeClock({ nowMs: NOON }), installer: { readActive: async () => active as never } as never })
+    alerts.taps = []
+    seeWelcome()
+    ui().openLayer(LAYER.MENU)
+    s = store()
+    await s.stageB()
+    await flushPromises()
+    ui().closeAll()
+    await flushPromises()
+    expect(ui().has(LAYER.OFFER)).toBe(false)
+  })
+
+  it('AU-OFFER-14 someone who already uses alerts is never offered them [REQ-12]', async () => {
+    await t.fakes.prefs.set(ALERTS_KEY, { v: 1, mode: 'whileOpen', disclosureOpenVersion: 1 })
+    seeWelcome()
+    const s = store()
+    await s.stageB()
+    await flushPromises()
+    expect(ui().has(LAYER.OFFER)).toBe(false)
+    expect(await t.fakes.prefs.get(OFFER_KEY, null)).toBe('done')
+  })
+
+  it('AU-OFFER-15 not offered where the phone cannot explore [REQ-12]', async () => {
+    alerts.capabilities = { ...alerts.capabilities, platform: 'web', backgroundService: false }
+    seeWelcome()
+    const s = store()
+    await s.stageB()
+    await flushPromises()
+    expect(ui().has(LAYER.OFFER)).toBe(false)
+  })
+})
+
+describe('exploring resumed on opening (I-27)', () => {
+  it('AU-ALERT-107 a start after the phone stopped exploring starts it again without a question; coming back after a kill does too [REQ-12]', async () => {
+    await t.fakes.prefs.set(ALERTS_KEY, { v: 1, mode: 'exploring', disclosureVersion: 1 })
+    await t.fakes.prefs.set(OFFER_KEY, 'done')
+    alerts.setPermissions({ notifications: 'granted', location: 'precise' })
+    alerts.status = { ...alerts.status, state: 'paused', pausedReason: 'restarted' }
+    const s = store()
+    await s.stageB()
+    expect(s.state.setup.state).toBe('running')
+    expect(alerts.calls).not.toContain('requestPermissions')
+
+    t.fakes.appLife.emitBackground()
+    alerts.setStatus({ state: 'paused', pausedReason: 'killed' })
+    t.fakes.appLife.emitForeground()
+    await vi.waitFor(() => expect(s.state.setup.state).toBe('running'))
+    expect(alerts.calls.filter((c) => c === 'start')).toHaveLength(2)
+  })
+})
