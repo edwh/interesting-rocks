@@ -1,7 +1,7 @@
 // The developer corner's rules (ux.md S-23, architecture.md sections 4 and 10). Framework-free: the page passes in
 // the ports. Nothing here sends anything anywhere except "Test the connection", which the person asks for.
-import { checkAddress } from '@rocks/core/config'
-import type { AddressKey, AddressOverrides, BuildKind, RuntimeConfig } from '@rocks/core/config'
+import { checkAddress, resolveConfig } from '@rocks/core/config'
+import type { AddressKey, AddressOverrides, BuildDefaults, BuildKind, ConfigSource, RuntimeConfig } from '@rocks/core/config'
 import { redact, redactData } from '@rocks/core/log'
 import type { HttpPort, LogEntry, Prefs } from '@rocks/core/ports'
 
@@ -47,6 +47,26 @@ export async function saveOverride(
   all[key] = r.url
   await prefs.set(DEV_OVERRIDES_KEY, all)
   return { ok: true, url: r.url }
+}
+
+export interface EffectiveAddress {
+  key: AddressKey
+  value: string
+  source: ConfigSource
+}
+
+/**
+ * The addresses in effect and where each came from. The configuration was resolved once at start from the test
+ * hooks, the overrides and the build; resolving again without hooks and comparing tells the hooks apart. Pass the
+ * overrides as they were at start (an address saved since takes effect at the next start).
+ */
+export function effectiveAddresses(config: RuntimeConfig, defaults: BuildDefaults, overrides: AddressOverrides): EffectiveAddress[] {
+  const again = resolveConfig({ ...defaults, build: config.build }, overrides)
+  return KEYS.map((key) => ({
+    key,
+    value: config[key],
+    source: again.config[key] === config[key] ? again.sources[key] : 'hooks',
+  }))
 }
 
 /** On in debug and test builds; in a release build once turned on by the seven taps. */

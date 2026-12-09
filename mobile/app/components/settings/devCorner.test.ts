@@ -8,6 +8,7 @@ import {
   DEV_OVERRIDES_KEY,
   addressError,
   diagnosticsText,
+  effectiveAddresses,
   isDevOn,
   loadOverrides,
   saveOverride,
@@ -78,6 +79,19 @@ function http(answer: (r: HttpRequest) => Promise<{ status: number; text: string
     },
   }
 }
+
+describe('effective addresses', () => {
+  it('AU-DEV-07 each address in effect says whether it came from the build, an override or the test hooks [REQ-17]', () => {
+    const defaults = { version: '0.1.0', versionCode: 100, build: 'debug' as const, gitDescribe: 'x', appId: 'a', scheme: 's', serverUrl: 'https://build.example.org/' }
+    const running = { ...config, build: 'debug' as const, serverUrl: 'https://over.example.org/', dataUrl: 'http://127.0.0.1:7410/data/', tileUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png' }
+    const r = effectiveAddresses(running, defaults, { serverUrl: 'https://over.example.org/' })
+    expect(r).toEqual([
+      { key: 'serverUrl', value: 'https://over.example.org/', source: 'override' },
+      { key: 'dataUrl', value: 'http://127.0.0.1:7410/data/', source: 'hooks' },
+      { key: 'tileUrl', value: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', source: 'build' },
+    ])
+  })
+})
 
 describe('test the connection', () => {
   it('AU-DEV-05 asks the health address and reports the server version, or that it could not reach it [REQ-17]', async () => {
