@@ -14,7 +14,7 @@ function sameName(a, b) {
   if (!a || !b) return false
   if (a === b) return true
   const [s, l] = a.length <= b.length ? [a, b] : [b, a]
-  return s.length >= 8 && l.includes(s)
+  return s.length >= 6 && l.includes(s)
 }
 
 /**

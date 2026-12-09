@@ -33,5 +33,11 @@ export function makeTree({ repo, tree, paths = ['scripts', 'data'] }) {
     fs.rmSync(path.join(tree, d), { recursive: true, force: true })
     fs.mkdirSync(path.join(tree, d), { recursive: true })
   }
+  // Some fetch scripts write into their raw cache folder without making it, as a checkout that has run them
+  // always has it. The raw folder's subfolders are made again here, empty (nothing in them is copied).
+  const raw = path.join(repo, 'scripts', 'work', 'raw')
+  if (fs.existsSync(raw)) {
+    for (const e of fs.readdirSync(raw, { withFileTypes: true })) if (e.isDirectory()) fs.mkdirSync(path.join(tree, 'scripts', 'work', 'raw', e.name))
+  }
   return { head }
 }

@@ -105,6 +105,7 @@ test('candidates for a curated layer: works by its artist in the bulk layers, no
   const layers = [{ key: 'gormley', curated: true }, { key: 'landart', curated: true }, { key: 'artwork' }]
   const built = {
     gormley: [{ id: 'angel', name: 'Angel of the North', ll: [54.914, -1.589], artist: 'Antony Gormley' },
+      { id: '6-times-left', name: '6 TIMES: Left', ll: [55.95, -3.2], artist: 'Antony Gormley' },
       { id: 'another-place', name: 'Another Place', ll: [53.47, -3.05], artist: 'Antony Gormley' }],
     landart: [{ id: 'sky', name: 'Kielder Skyspace', ll: [55.2, -2.5], artist: 'James Turrell' }, { id: 'sky2', name: 'Cat Cairn', ll: [55.1, -2.4], artist: 'James Turrell' },
       { id: 'kelpies', name: 'The Kelpies', ll: [56.02, -3.75], artist: 'Andy Scott' }],
@@ -113,6 +114,7 @@ test('candidates for a curated layer: works by its artist in the bulk layers, no
       { id: 'wd-q2', name: 'Exposure', ll: [51.5, 0.7], artist: 'Antony Gormley' },
       { id: 'osm-n7', name: 'Exposure', ll: [51.5003, 0.7], artist: 'Antony Gormley' },
       { id: 'osm-n8', name: 'Another Place', ll: [53.49, -3.06], artist: 'Antony Gormley' },
+      { id: 'osm-r9', name: '6 TIMES', ll: [55.97, -3.18], artist: 'Antony Gormley' },
       { id: 'wd-q3', name: 'Roden Crater study', ll: [53, -2], artist: 'James Turrell' },
       { id: 'wd-q4', name: 'Something', ll: [52, -1], artist: 'Someone Else' },
       { id: 'wd-q5', name: 'Heavy Horse', ll: [55.86, -4.3], artist: 'Andy Scott' },

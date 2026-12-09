@@ -35,8 +35,14 @@ function fixture() {
 const k = process.argv[2]
 const up = ${JSON.stringify(up)}
 if (fs.existsSync(up + '/' + k + '.fail')) { console.log('fetch failed ' + k + ': HTTP 503'); }
+// Like some real fetch scripts, it caches into a raw folder it assumes exists.
+fs.writeFileSync('scripts/work/raw/' + k + '/cache.json', '{}')
 fs.writeFileSync('scripts/work/layers/' + k + '.json', fs.readFileSync(up + '/' + k + '.json'))
 `)
+  for (const k of ['stones', 'wells', 'rocks']) {
+    fs.mkdirSync(path.join(repo, 'scripts', 'work', 'raw', k))
+    fs.writeFileSync(path.join(repo, 'scripts', 'work', 'raw', k, 'old-cache.json'), '{"never":"copied"}')
+  }
   const start = {
     stones: [rec(1), rec(2), rec(3), rec(4), rec(5)],
     wells: [rec(11, { name: 'Well 11', kind: 'Holy well' }), rec(12, { name: 'Well 12', kind: 'Holy well' })],
