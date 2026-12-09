@@ -1,2 +1,5 @@
-export { EARTH_RADIUS_M, bearingDegrees, distanceMetres, formatDistance } from './geo'
-export type { DistanceUnit, LatLon } from './geo'
+// Each area's index.ts is re-exported here (decisions.md I-17). Components and stores import deep paths
+// (@rocks/core/<area>); this root file is for tools and plugins that want everything.
+export * from './config'
+export * from './geo'
+export * from './ports'

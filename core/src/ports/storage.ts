@@ -1,0 +1,414 @@
+// The storage ports, exactly as data.md section 8 writes them (D-DATA-19, 8.2, 8.3, 8.4), with the row types
+// that its CREATE statements imply, in camelCase. Additions are marked "ADDED" and listed in the task result.
+
+import type { ActiveState } from './installer'
+
+// ---- 8.1 The SQL port -----------------------------------------------------------------------------------
+
+export type SqlValue = string | number | null
+export type Row = Record<string, string | number | null>
+
+export interface SqlTx {
+  all<T extends Row = Row>(sql: string, params?: readonly SqlValue[]): Promise<T[]>
+  run(sql: string, params?: readonly SqlValue[]): Promise<{ changes: number }>
+  /** Exactly one statement, no parameters (DDL, PRAGMA). */
+  exec(sql: string): Promise<void>
+}
+export interface SqlDb extends SqlTx {
+  /** BEGIN, COMMIT, or ROLLBACK if fn throws. */
+  transaction<T>(fn: (tx: SqlTx) => Promise<T>): Promise<T>
+  close(): Promise<void>
+}
+
+// ---- 8.2 PlacesStore (read-only) ------------------------------------------------------------------------
+
+export type Access = 0 | 1 | 2 | 3
+
+export interface PlaceRow {
+  n: number
+  id: string
+  layer: number
+  tier: 1 | 2
+  access: Access
+  approx: 0 | 1 | null
+  photos: number
+  lat5: number
+  lon5: number
+  name: string
+  kind: string | null
+  grade: string | null
+  place: string | null
+  seen: string | null
+}
+export interface NearRow extends PlaceRow {
+  distM: number
+}
+export interface Box {
+  la0: number
+  la1: number
+  lo0: number
+  lo1: number
+}
+/** layers omitted = all; an empty array = nothing (no query is run); access omitted = all four. */
+export interface PlaceFilter {
+  layers?: readonly number[]
+  tier1Only?: boolean
+  access?: readonly Access[]
+}
+
+/** One row of the layers table. urlPrefixes and kinds are the JSON text parsed (key order preserved). */
+export interface LayerRow {
+  idx: number
+  key: string
+  name: string
+  icon: string
+  family: string
+  color: string
+  ink: string
+  description: string
+  source: string
+  licence: string
+  attribution: string
+  fetched: string | null
+  curated: boolean
+  compact: boolean
+  defaultOn: boolean
+  defaultAccess: Access
+  placeCount: number
+  tier1Count: number
+  photoCount: number
+  urlPrefixes: Record<string, string> | null
+  kinds: Record<string, string> | null
+}
+
+export interface PlacesInfo {
+  dataVersion: string
+  dataDate: string
+  contentHash: string
+  schemaVersion: number
+  photoBase: string
+  layers: LayerRow[]
+}
+
+/** The place_detail row (everything the card needs beyond PlaceRow). */
+export interface PlaceDetail {
+  groupName: string | null
+  artist: string | null
+  author: string | null
+  region: string | null
+  year: string | null
+  about: string | null
+  note: string | null
+  url: string | null
+  grid: string | null
+  wikidata: string | null
+  src: string | null
+  seenBy: string | null
+  itemCount: number | null
+}
+/** One photos row, as the source gives it (data.md 1.8). */
+export interface PhotoRow {
+  pos: number
+  src: string
+  page: string
+  licence: string
+  artist: string
+  title: string | null
+  date: string | null
+}
+/** card(n): the place row, its detail and at most four photo credits. */
+export interface PlaceCard {
+  place: PlaceRow
+  detail: PlaceDetail
+  photos: PhotoRow[]
+}
+
+/** data.md D-DATA-34. */
+export interface SearchRequest {
+  text: string
+  scope: 'everything' | 'shown'
+  filter?: PlaceFilter
+  box?: Box
+  restrictTo?: readonly number[]
+  order?: 'relevance' | 'shortest'
+  /** At most 5,000. */
+  cap: number
+}
+export interface SearchResult {
+  ns: number[]
+  truncated: boolean
+}
+
+export interface PlacesStore {
+  /** meta + layers, read once at open. */
+  readonly info: PlacesInfo
+  /** limit <= 5000. */
+  box(box: Box, f: PlaceFilter, limit: number): Promise<{ rows: PlaceRow[]; truncated: boolean }>
+  countBox(box: Box, f: PlaceFilter): Promise<number>
+  /** n <= 500 (1,000 with skipN). */
+  nearest(
+    c: { lat5: number; lon5: number },
+    n: number,
+    f: PlaceFilter,
+    o?: { clip?: Box; skipN?: ReadonlySet<number>; maxRadiusM?: number },
+  ): Promise<NearRow[]>
+  /** Unfiltered, limit <= 500. */
+  within(c: { lat5: number; lon5: number }, radiusM: number, limit: number): Promise<NearRow[]>
+  /** Chunks of 500; order not guaranteed. */
+  byNumbers(ns: readonly number[]): Promise<PlaceRow[]>
+  /** Chunks of 500. */
+  byIds(ids: readonly string[]): Promise<PlaceRow[]>
+  numbersForIds(ids: readonly string[]): Promise<Map<string, number>>
+  card(n: number): Promise<PlaceCard | null>
+  search(q: SearchRequest): Promise<SearchResult>
+  countSearch(q: SearchRequest): Promise<number>
+  aliases(oldIds: readonly string[]): Promise<Map<string, string>>
+  close(): Promise<void>
+
+  // ADDED (architecture.md N-DATA-02 asks for these; each is a one-statement query on the same tables).
+  /** ADDED: one place by row number, or null. */
+  byNumber(n: number): Promise<PlaceRow | null>
+  /** ADDED: one place by id, or null (a link or a saved id). */
+  byId(id: string): Promise<PlaceRow | null>
+  /** ADDED: names only, for the DOM pin labels (LabelCache, architecture.md 9): cheaper than byNumbers. Chunks of 500. */
+  namesForNumbers(ns: readonly number[]): Promise<Map<number, string>>
+}
+
+// ---- 8.3 UserStore (read and write) ---------------------------------------------------------------------
+
+/** What is kept about a place so a saved row survives the place leaving the map (data.md 6.3 snap_* columns). */
+export interface PlaceSnap {
+  placeId: string
+  name: string
+  /** Layer key, not idx. */
+  layer: string
+  lat5: number
+  lon5: number
+}
+
+export interface VisitedRow {
+  placeId: string
+  /** Local calendar date YYYY-MM-DD. */
+  visitedOn: string
+  snapName: string
+  snapLayer: string
+  snapLat5: number
+  snapLon5: number
+  /** local | notification | remote | report */
+  source: string
+  updatedAt: number
+  removed: 0 | 1
+  dirty: 0 | 1
+}
+export interface WishRow {
+  placeId: string
+  addedOn: string
+  snapName: string
+  snapLayer: string
+  snapLat5: number
+  snapLon5: number
+  updatedAt: number
+  removed: 0 | 1
+  dirty: 0 | 1
+}
+
+export type ReportState = 'draft' | 'queued' | 'sending' | 'sent' | 'failed' | 'withdrawn'
+export interface ReportRow {
+  clientId: string
+  placeId: string
+  state: ReportState | string
+  createdAt: number
+  updatedAt: number
+  /** The report as JSON, sent verbatim; its fields belong to api.md. */
+  body: string
+  snapName: string
+  snapLayer: string
+  snapLat5: number
+  snapLon5: number
+  attempts: number
+  nextAttemptAt: number | null
+  lastError: string | null
+  sentAt: number | null
+  serverId: string | null
+}
+export type NewReportRow = Pick<
+  ReportRow,
+  'clientId' | 'placeId' | 'state' | 'createdAt' | 'body' | 'snapName' | 'snapLayer' | 'snapLat5' | 'snapLon5'
+>
+
+export interface OutboxRow {
+  clientId: string
+  /** 'suggestion' (further kinds come from api.md). */
+  kind: string
+  state: string
+  createdAt: number
+  updatedAt: number
+  body: string
+  attempts: number
+  nextAttemptAt: number | null
+  lastError: string | null
+}
+export type NewOutboxRow = Pick<OutboxRow, 'clientId' | 'kind' | 'state' | 'createdAt' | 'body'>
+
+export interface AlertEventRow {
+  eventId: string
+  placeId: string
+  at: number
+  kind: string
+  snapName: string
+  snapLayer: string
+  dataVersion: string | null
+  /** JSON from alerts.md; must never hold the person's position. */
+  body: string | null
+}
+
+/** A saved place (visited, wishlist or with a report) as reconciliation sees it. */
+export interface TrackedPlace {
+  placeId: string
+  snapName: string
+  snapLayer: string
+  snapLat5: number
+  snapLon5: number
+}
+export interface OrphanRow {
+  placeId: string
+  /** removed | reused */
+  reason: string
+  sinceDataVersion: string
+  candidateId: string | null
+  dismissed: 0 | 1
+  snapName: string
+  snapLayer: string
+  snapLat5: number
+  snapLon5: number
+  at: number
+}
+export interface LinkRow {
+  oldId: string
+  newId: string
+  /** alias | auto | confirmed | manual */
+  how: string
+  needsConfirm: 0 | 1
+  dataVersion: string
+  at: number
+}
+
+export interface UserStore {
+  // visited
+  /** removed = 0, at most 20,000 rows. */
+  visitedIds(): Promise<Set<string>>
+  /** ORDER BY visited_on DESC, place_id; limit <= 500. */
+  visitedPage(limit: number, offset: number): Promise<VisitedRow[]>
+  /** INSERT OR REPLACE. */
+  setVisited(snap: PlaceSnap, on: string, source: string, now: number): Promise<void>
+  /** Tombstone: removed = 1, dirty = 1. */
+  clearVisited(placeId: string, now: number): Promise<void>
+  /** dirty = 1, limit <= 200. */
+  dirtyVisited(limit: number): Promise<VisitedRow[]>
+  /** dirty = 0 where updated_at <= upTo; then delete clean tombstones. */
+  markVisitedPushed(placeIds: readonly string[], upTo: number): Promise<void>
+  /** INSERT OR REPLACE where the remote updated_at is newer; dirty = 0. */
+  applyRemoteVisited(rows: readonly VisitedRow[]): Promise<void>
+
+  // wishlist (same shapes; "likewise" in data.md 8.3)
+  wishlistIds(): Promise<Set<string>>
+  wishlistPage(limit: number, offset: number): Promise<WishRow[]>
+  setWishlist(snap: PlaceSnap, on: string, now: number): Promise<void>
+  clearWishlist(placeId: string, now: number): Promise<void>
+  dirtyWishlist(limit: number): Promise<WishRow[]>
+  markWishlistPushed(placeIds: readonly string[], upTo: number): Promise<void>
+  applyRemoteWishlist(rows: readonly WishRow[]): Promise<void>
+
+  // reports and outbox
+  insertReport(r: NewReportRow): Promise<void>
+  getReport(clientId: string): Promise<ReportRow | null>
+  /** limit <= 500, newest first. */
+  listReports(o: { placeId?: string; states?: readonly string[]; limit: number }): Promise<ReportRow[]>
+  /** state = 'queued' and due, ORDER BY created_at; limit <= 20. */
+  dueReports(now: number, limit: number): Promise<ReportRow[]>
+  updateReport(
+    clientId: string,
+    patch: Partial<Pick<ReportRow, 'state' | 'body' | 'attempts' | 'nextAttemptAt' | 'lastError' | 'sentAt' | 'serverId'>>,
+    now: number,
+  ): Promise<void>
+  /** Drafts and withdrawn only; the caller checks. */
+  deleteReport(clientId: string): Promise<void>
+  insertOutbox(o: NewOutboxRow): Promise<void>
+  dueOutbox(now: number, limit: number): Promise<OutboxRow[]>
+  /** data.md writes "(...)": the patch fields mirror updateReport's bookkeeping fields. */
+  updateOutbox(
+    clientId: string,
+    patch: Partial<Pick<OutboxRow, 'state' | 'body' | 'attempts' | 'nextAttemptAt' | 'lastError'>>,
+    now: number,
+  ): Promise<void>
+
+  // community status cache
+  /** Chunks of 500. */
+  getStatus(placeIds: readonly string[]): Promise<Map<string, { body: string; fetchedAt: number }>>
+  putStatus(rows: readonly { placeId: string; body: string; fetchedAt: number }[]): Promise<void>
+  /** Delete the oldest beyond maxRows. */
+  pruneStatus(maxRows: number): Promise<void>
+
+  // sync cursors and settings
+  getSync(key: string): Promise<string | null>
+  setSync(key: string, value: string): Promise<void>
+  getSetting(key: string): Promise<string | null>
+  setSetting(key: string, value: string): Promise<void>
+  /** key >= prefix and key < prefix + U+FFFF. */
+  settingsWithPrefix(prefix: string): Promise<Record<string, string>>
+
+  // alert history
+  /** INSERT OR IGNORE, one transaction, <= 200 rows; returns the inserted count. */
+  appendAlertEvents(rows: readonly AlertEventRow[]): Promise<number>
+  alertEventsFor(placeId: string, limit: number): Promise<AlertEventRow[]>
+  /** limit <= 500. */
+  recentAlertEvents(limit: number): Promise<AlertEventRow[]>
+  /** Default 180 days. */
+  pruneAlertEvents(olderThan: number): Promise<void>
+
+  // reconciliation (data.md section 7)
+  listTracked(limit: number, offset: number): Promise<TrackedPlace[]>
+  refreshSnapshot(placeId: string, snap: PlaceSnap): Promise<void>
+  relink(
+    oldId: string,
+    newId: string,
+    newSnap: PlaceSnap,
+    how: string,
+    needsConfirm: boolean,
+    dataVersion: string,
+    now: number,
+  ): Promise<void>
+  upsertOrphan(o: OrphanRow): Promise<void>
+  deleteOrphan(placeId: string): Promise<void>
+  listOrphans(o: { includeDismissed: boolean }): Promise<OrphanRow[]>
+  dismissOrphan(placeId: string): Promise<void>
+  listLinks(limit: number): Promise<LinkRow[]>
+  confirmLink(oldId: string): Promise<void>
+
+  /** For REQ-14 ("a copy of my data"). Pages internally in chunks of 500. */
+  exportAll(): Promise<{
+    visited: VisitedRow[]
+    wishlist: WishRow[]
+    reports: ReportRow[]
+    settings: Record<string, string>
+  }>
+  close(): Promise<void>
+}
+
+// ---- 8.4 Factory ----------------------------------------------------------------------------------------
+
+export interface StorageFactory {
+  /** Read-only. */
+  openPlaces(active: ActiveState): Promise<PlacesStore>
+  /** Runs migrations. */
+  openUser(): Promise<UserStore>
+  readonly kind: 'native' | 'web'
+  /** false: private window with no IndexedDB. */
+  readonly userDbPersistent: boolean
+}
+
+/** The points file as the cluster engine reads it (architecture.md section 6, N-DATA-02). */
+export interface PointsStore {
+  /** The whole points file. */
+  load(): Promise<ArrayBuffer>
+}
