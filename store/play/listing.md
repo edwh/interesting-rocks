@@ -30,4 +30,15 @@ Place data: Wikidata (CC0), OpenStreetMap contributors (ODbL) and open governmen
 
 - App icon: store/play/icon-512.png (512 by 512)
 - Feature graphic: store/play/feature-1024x500.png (1024 by 500)
-- Screenshots: not set by this draft.
+- Screenshots (phone, version 0.2.0 on the emulator, signed out, status bar in demo mode). Play needs each side
+  between 320 and 3,840 pixels and the long side at most twice the short one, so 01 to 05 are the app's own area
+  (the status bar and the gesture bar cut off, 1080 by 2209) with a 12-pixel band each side in the app's background
+  colour (1105 by 2209); 06 is the top of the notification shade, cut at 1080 by 1540.
+  - store/play/screenshots/phone-01.png: the map of Britain with the places in numbered clusters and exploring on.
+  - store/play/screenshots/phone-02.png: a place card, Our Lady's Well, with its photo, the photo's credit and the
+    distance and direction.
+  - store/play/screenshots/phone-03.png: the layers and filters sheet, at the access filters.
+  - store/play/screenshots/phone-04.png: places near: the list within 10 miles of Avebury, nearest first, by layer.
+  - store/play/screenshots/phone-05.png: the nearby alerts screen with exploring on, watching one place within a mile.
+  - store/play/screenshots/phone-06.png: a nearby alert in the notification shade: the place, its layer, how far and
+    which way, its photo with the credit, and Directions and Not now.
