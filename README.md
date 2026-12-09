@@ -83,6 +83,30 @@ in their scripts (`scripts/layers/sculpture/*_places.py`).
 The Goldsworthy layer is still built by the original pipeline (`node scripts/sites.mjs` through
 `node scripts/curate.mjs`, writing `data/sites.json`).
 
+### Checking the sources for changes
+
+The source checker re-reads every source, in a copy of the repository, and reports what has changed since the
+published data: places added, removed and changed, per layer and per source. It never changes `data/` or the
+work files by itself. A source that fails or answers only in part is reported as a failed check, never as
+removals. An optional AI step gives advice on the few changes rules cannot settle; it changes nothing.
+
+```
+node scripts/checker/check.mjs run       # check what is due (weekly; monthly for the big registers)
+node scripts/checker/check.mjs status
+```
+
+The report is `scripts/work/checker/latest/report.md` (alarms first, then each layer, what needs judgement,
+what was not checked and why, and what to do next); every change with its old and new values is in
+`report.json` beside it.
+
+To take the results: `node scripts/checker/check.mjs accept RUN` (or `--layers a,b` for some layers). It puts
+the run's fetched files in place, rebuilds the layers and stops: look at the changes, test, and commit by hand.
+It refuses while an alarm is unexamined; name each with `--alarm CODE` once you have looked.
+`node scripts/checker/check.mjs undo` puts everything back.
+
+To run it weekly: `scripts/checker/systemd/install.sh --enable` (a systemd user timer, Sunday 03:30, low
+priority). To stop: `scripts/checker/systemd/uninstall.sh`. More in `scripts/checker/README.md`.
+
 ## Usage rights
 
 Only sources whose licences allow reuse are used, and each is credited in the app (in the footer for
