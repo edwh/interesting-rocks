@@ -22,7 +22,8 @@ import type { MapCommands } from './browse'
 import { useDataAccess } from './dataAccess'
 import { LocateFlow } from './locateFlow'
 import { locateChip, locateState } from './locate'
-import { countInView, SEARCH_CAP } from './query'
+import { searchAll } from './exhaust'
+import { countInView } from './query'
 import { useNear } from './useNear'
 import { moveForWishlist } from './view'
 import type { ViewMove } from './view'
@@ -77,8 +78,9 @@ export function useMapScreen() {
         return
       }
       try {
-        const found = await store.search({ text, scope: 'everything', cap: SEARCH_CAP })
-        if (mine === searching) searchRows.value = found.ns
+        // Every match, not the first 5,000 (the store cuts one answer there): the map draws all of them, as the website does.
+        const found = await searchAll(store, { text, scope: 'everything' })
+        if (mine === searching) searchRows.value = found
       } catch (e) {
         log.warn('map', 'the typed words could not be searched for the map', { error: String(e) })
         if (mine === searching) searchRows.value = null

@@ -10,6 +10,7 @@ import { parseManifest } from '@rocks/core/data'
 import { matchesSearch, parseSearch } from '@rocks/core/filters'
 import { distanceMetres } from '@rocks/core/geo'
 import type { Box, PlaceFilter, PlaceRow, PlacesStore, SqlDb } from '@rocks/core/ports'
+import { placesInCircle, searchAll } from '../../list/exhaust'
 import { openPlacesStore } from './places'
 import { openWasmDb } from './sqlWasm'
 import { itUnless } from './testing/skip'
@@ -118,4 +119,17 @@ describe('PlacesStore on the real snapshot', () => {
     expect(plan).toContain('places_cell')
     expect(plan).not.toMatch(/SCAN (p|places)\b/)
   })
+  it('AU-PLR-05 every match of a common word, and every place inside a circle, is read whole (not the first 5,000 or 500) [REQ-03][REQ-04]', async () => {
+    const query = parseSearch('church')!
+    const want = rows.filter((r) => matchesSearch(q.get(r.n)!, query)).map((r) => r.n)
+    expect(want.length).toBeGreaterThan(5000)
+    const got = await searchAll(store, { text: 'church', scope: 'everything' })
+    expect([...got].sort((a, b) => a - b)).toEqual([...want].sort((a, b) => a - b))
+    // London, 10 miles: more than 500 places, as the website draws them; and the words inside the same circle.
+    const c: [number, number] = [51.5074, -0.1278]
+    const circle = rows.filter((r) => distanceMetres(c, [r.lat5 / 1e5, r.lon5 / 1e5]) <= 16093)
+    expect(circle.length).toBeGreaterThan(500)
+    const inside = await placesInCircle(store, c, 16093, {})
+    expect(inside.map((r) => r.n).sort((a, b) => a - b)).toEqual(circle.map((r) => r.n).sort((a, b) => a - b))
+  }, 120000)
 })
