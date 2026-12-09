@@ -27,6 +27,8 @@ export interface BrowseSource {
   view(): { box: Box | null; centre: LatLon | null }
   /** Place id to the day it was visited. */
   visited(): ReadonlyMap<string, string>
+  /** How many visited places each layer has, by the layer's key (from the saved copy of each place). */
+  visitedByLayer(): ReadonlyMap<string, number>
   wanted(): ReadonlySet<string>
   online(): boolean
   /** Changes when the places database is replaced, so lists and counts are asked again. */

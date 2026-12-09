@@ -128,6 +128,7 @@ export interface FakeBrowseState {
   box: PortBox | null
   centre: LatLon | null
   visited: Map<string, string>
+  visitedByLayer: Map<string, number>
   wanted: Set<string>
   online: boolean
   dataVersion: string
@@ -138,7 +139,7 @@ export interface FakeBrowseState {
 export function fakeBrowse(places: MemoryPlaces | null, o: Partial<FakeBrowseState> = {}) {
   const state = reactive<FakeBrowseState>({
     units: 'mi', position: null, box: { la0: 5400000, la1: 5410000, lo0: -260000, lo1: -240000 }, centre: [54.05, -2.5],
-    visited: new Map(), wanted: new Set(), online: true, dataVersion: 'v1', places, ...o,
+    visited: new Map(), visitedByLayer: new Map(), wanted: new Set(), online: true, dataVersion: 'v1', places, ...o,
   }) as FakeBrowseState
   const moves: ({ kind: 'fly'; point: LatLon; minZoom: number } | { kind: 'fit'; bounds: LatLonBounds; padding: number; maxZoom?: number })[] = []
   const source: BrowseSource = {
@@ -148,6 +149,7 @@ export function fakeBrowse(places: MemoryPlaces | null, o: Partial<FakeBrowseSta
     position: () => state.position,
     view: () => ({ box: state.box, centre: state.centre }),
     visited: () => state.visited,
+    visitedByLayer: () => state.visitedByLayer,
     wanted: () => state.wanted,
     online: () => state.online,
     dataVersion: () => state.dataVersion,
