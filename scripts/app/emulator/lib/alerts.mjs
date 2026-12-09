@@ -219,11 +219,15 @@ let lastSent = null
 export const WALK_MPS = 4
 export const distM = (a, b) => Math.hypot((b[0] - a[0]) * 111_320, (b[1] - a[1]) * 111_320 * Math.cos((a[0] * Math.PI) / 180))
 
-/** The next position of a walk from `from` towards `to`: at most `paceMps` times the seconds since the last one (5 m at least). */
+/**
+ * The next position of a walk from `from` towards `to`: at most `paceMps` times the seconds since the last one, 10 m at
+ * least, and never leaving less than 10 m to go (a request with a minimum distance of 5 m would not deliver so short a
+ * last step).
+ */
 export function nextLeg(from, to, { sinceMs, paceMps = WALK_MPS }) {
   const d = distM(from, to)
-  const step = Math.max(5, (paceMps * sinceMs) / 1000)
-  if (d <= step) return to
+  const step = Math.max(10, (paceMps * sinceMs) / 1000)
+  if (d <= step + 10) return to
   const f = step / d
   return [from[0] + (to[0] - from[0]) * f, from[1] + (to[1] - from[1]) * f]
 }
