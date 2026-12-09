@@ -38,11 +38,18 @@ describe('alert settings', () => {
     expect(b.settings.quietHours.enabled).toBe(true)
   })
 
+  it('AU-ALERT-21b a record saved before the two acceptances were kept apart: a version under whileOpen or off was for the short text only [REQ-14]', () => {
+    expect(mergeAlertsPrefs({ v: 1, mode: 'whileOpen', disclosureVersion: 1 }).prefs).toMatchObject({ disclosureVersion: 0, disclosureOpenVersion: 1 })
+    expect(mergeAlertsPrefs({ v: 1, mode: 'off', disclosureVersion: 1 }).prefs).toMatchObject({ disclosureVersion: 0, disclosureOpenVersion: 1 })
+    expect(mergeAlertsPrefs({ v: 1, mode: 'exploring', disclosureVersion: 1 }).prefs).toMatchObject({ disclosureVersion: 1, disclosureOpenVersion: 0 })
+    expect(mergeAlertsPrefs({ v: 1, mode: 'whileOpen', disclosureVersion: 0, disclosureOpenVersion: 1 }).prefs).toMatchObject({ disclosureVersion: 0, disclosureOpenVersion: 1 })
+  })
+
   it('AU-ALERT-22 stored values are merged field by field; one damaged field costs only itself [REQ-12]', () => {
-    const { prefs, bad } = mergeAlertsPrefs({ v: 1, mode: 'whileOpen', disclosureVersion: 1, settings: { nearness: 'wide', buzz: 'loud', pictures: false, quietHours: { enabled: false, startMin: 60, endMin: 120 } } })
+    const { prefs, bad } = mergeAlertsPrefs({ v: 1, mode: 'whileOpen', disclosureVersion: 0, disclosureOpenVersion: 1, settings: { nearness: 'wide', buzz: 'loud', pictures: false, quietHours: { enabled: false, startMin: 60, endMin: 120 } } })
     expect(bad).toBe(true)
     expect(prefs.mode).toBe('whileOpen')
-    expect(prefs.disclosureVersion).toBe(1)
+    expect(prefs.disclosureOpenVersion).toBe(1)
     expect(prefs.settings.nearness).toBe('wide')
     expect(prefs.settings.buzz).toBe('vibrate')
     expect(prefs.settings.pictures).toBe(false)

@@ -94,7 +94,7 @@ export default defineNuxtPlugin({
         exploreStart: async () => {
           const c = useAlertsStore(pinia).controller
           await c.setMode('exploring')
-          if (c.state.prefs.disclosureVersion < REQUIRED_DISCLOSURE_VERSION) await c.acceptDisclosure()
+          if (c.state.prefs.disclosureVersion < REQUIRED_DISCLOSURE_VERSION) await c.acceptDisclosure() // the mode is exploring here
           await c.refresh()
           await c.start()
         },

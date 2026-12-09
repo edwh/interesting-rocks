@@ -123,6 +123,7 @@ describe('SetupCard', () => {
       mode: 'exploring',
       capabilities: { platform: 'android', backgroundService: true, nativeNotifications: true, canBuzz: true, playServices: true, debug: false, pluginVersion: 1, engineVersion: 1, sdkInt: 35 },
       disclosureVersion: 1,
+      disclosureOpenVersion: 0,
       permissions: { notifications: 'granted', location: 'denied', locationServices: true, channels: null },
       dataReady: true,
       status: null,

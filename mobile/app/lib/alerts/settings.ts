@@ -17,8 +17,10 @@ export const BAD_ALERTS_KEY = 'ir.bad.alerts'
 export interface AlertsPrefs {
   v: 1
   mode: AlertMode
-  /** The version of the disclosure accepted; 0 for none. */
+  /** The version of the background (exploring) disclosure accepted; 0 for none. The plugin is told only this one. */
   disclosureVersion: number
+  /** The version of the short while-open disclosure accepted; 0 for none. It does not satisfy exploring. */
+  disclosureOpenVersion: number
   settings: AlertSettings
 }
 
@@ -31,11 +33,12 @@ export const DEFAULT_ALERTS: Readonly<AlertsPrefs> = {
   v: 1,
   mode: 'off',
   disclosureVersion: 0,
+  disclosureOpenVersion: 0,
   settings: defaultAlertSettings(),
 }
 
 export function defaultAlertsPrefs(): AlertsPrefs {
-  return { v: 1, mode: 'off', disclosureVersion: 0, settings: defaultAlertSettings() }
+  return { v: 1, mode: 'off', disclosureVersion: 0, disclosureOpenVersion: 0, settings: defaultAlertSettings() }
 }
 
 const MODES: readonly AlertMode[] = ['off', 'whileOpen', 'exploring']
@@ -63,6 +66,14 @@ export function mergeAlertsPrefs(raw: unknown): { prefs: AlertsPrefs; bad: boole
   if ('disclosureVersion' in r) {
     if (typeof r.disclosureVersion === 'number' && Number.isInteger(r.disclosureVersion) && r.disclosureVersion >= 0) out.disclosureVersion = r.disclosureVersion
     else bad = true
+  }
+  if ('disclosureOpenVersion' in r) {
+    if (typeof r.disclosureOpenVersion === 'number' && Number.isInteger(r.disclosureOpenVersion) && r.disclosureOpenVersion >= 0) out.disclosureOpenVersion = r.disclosureOpenVersion
+    else bad = true
+  } else if (out.mode !== 'exploring' && out.disclosureVersion > 0) {
+    // Saved before the two acceptances were kept apart: outside exploring, the version was for the short text only.
+    out.disclosureOpenVersion = out.disclosureVersion
+    out.disclosureVersion = 0
   }
   if ('settings' in r) {
     if (typeof r.settings !== 'object' || r.settings === null || Array.isArray(r.settings)) bad = true

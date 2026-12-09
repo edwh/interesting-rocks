@@ -93,6 +93,28 @@ describe('the set-up flow of exploring', () => {
     expect(c.state.setup.state).toBe('ready')
   })
 
+  it('AU-ALERT-60b accepting the short while-open disclosure does not satisfy exploring: the background disclosure is shown first, and the plugin is told nothing is accepted until it is [REQ-12][REQ-14]', async () => {
+    const { c, alerts, prefs } = rig()
+    await c.load()
+    await c.setMode('whileOpen')
+    expect(c.state.setup).toMatchObject({ state: 'needs_disclosure', disclosure: 'whileOpen' })
+    await c.acceptDisclosure()
+    expect(c.state.setup.state).not.toBe('needs_disclosure')
+    expect(alerts.disclosureVersion).toBe(0)
+
+    await c.setMode('exploring')
+    expect(c.state.setup).toMatchObject({ state: 'needs_disclosure', disclosure: 'exploring' })
+    expect(alerts.calls).not.toContain('requestPermissions')
+    expect(await prefs.get(ALERTS_KEY, null)).toMatchObject({ mode: 'exploring', disclosureVersion: 0, disclosureOpenVersion: 1 })
+
+    await c.acceptDisclosure()
+    expect(alerts.disclosureVersion).toBe(1)
+    expect(c.state.setup.state).toBe('needs_notifications')
+    // and the other way round: the background text covers the while-open mode too
+    await c.setMode('whileOpen')
+    expect(c.state.setup.state).not.toBe('needs_disclosure')
+  })
+
   it('AU-ALERT-61 a refusal for good is never asked again; the route is the phone settings, and coming back reads the state again [REQ-12]', async () => {
     const { c, alerts } = rig()
     alerts.requestAnswers = { notifications: 'denied', location: 'precise' }

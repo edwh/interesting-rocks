@@ -110,6 +110,7 @@ export class AlertsController {
         mode: p.mode,
         capabilities: this.capabilities,
         disclosureVersion: p.disclosureVersion,
+        disclosureOpenVersion: p.disclosureOpenVersion,
         permissions: this.permissions,
         dataReady: this.dataReady,
         status: this.status,
@@ -212,9 +213,15 @@ export class AlertsController {
     await this.syncWhileOpen()
   }
 
-  /** "Continue" on the disclosure: the acceptance is kept and given to the plugin. */
+  /**
+   * "Continue" on the disclosure: the acceptance of the text on screen (the one of the current mode) is kept. Only the
+   * background text's acceptance is given to the plugin, so the while-open one never lets exploring start.
+   */
   async acceptDisclosure(): Promise<void> {
-    this.prefsNow = { ...this.prefsNow, disclosureVersion: REQUIRED_DISCLOSURE_VERSION }
+    this.prefsNow =
+      this.prefsNow.mode === 'exploring'
+        ? { ...this.prefsNow, disclosureVersion: REQUIRED_DISCLOSURE_VERSION }
+        : { ...this.prefsNow, disclosureOpenVersion: REQUIRED_DISCLOSURE_VERSION }
     await this.save()
     await configurePlugin(this.d.handover)
     this.publish()

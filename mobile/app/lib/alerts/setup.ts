@@ -38,8 +38,14 @@ export interface SetupInput {
   mode: AlertMode
   /** null until the plugin has answered: nothing about the phone is known yet. */
   capabilities: AlertCapabilities | null
-  /** The version of the disclosure the person has accepted; 0 for none. */
+  /** The version of the background (exploring) disclosure the person has accepted; 0 for none. */
   disclosureVersion: number
+  /**
+   * The version of the shorter while-open disclosure accepted; 0 for none. It never satisfies exploring: that text does
+   * not say the app keeps looking "even when the app is closed or the screen is off" (ux.md D-UX-32). The exploring
+   * text says everything the while-open one does, so accepting it covers both modes.
+   */
+  disclosureOpenVersion?: number
   /** null until the plugin has answered. */
   permissions: AlertPermissionStatus | null
   /** The places are installed and the points file is known to the plugin (or, in a browser, loaded). */
@@ -78,7 +84,8 @@ export function alertsSetupState(i: SetupInput): SetupResult {
   if (exploring && !(i.capabilities?.backgroundService ?? false)) return result('unavailable')
 
   // 2. The disclosure comes before any permission is asked.
-  if (i.disclosureVersion < REQUIRED_DISCLOSURE_VERSION) return result('needs_disclosure')
+  const accepted = exploring ? i.disclosureVersion : Math.max(i.disclosureVersion, i.disclosureOpenVersion ?? 0)
+  if (accepted < REQUIRED_DISCLOSURE_VERSION) return result('needs_disclosure')
 
   const p = i.permissions
   // Nothing is known about permissions yet: ask for nothing, show the first step that needs no answer.

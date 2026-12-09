@@ -39,6 +39,7 @@ const input = (over: Partial<SetupInput> = {}): SetupInput => ({
   mode: 'exploring',
   capabilities: caps(),
   disclosureVersion: 1,
+  disclosureOpenVersion: 0,
   permissions: perms(),
   dataReady: true,
   status: status(),
@@ -62,6 +63,12 @@ describe('alertsSetupState', () => {
     expect(e).toMatchObject({ state: 'needs_disclosure', disclosure: 'exploring' })
     const o = alertsSetupState(input({ mode: 'whileOpen', disclosureVersion: 0, capabilities: caps({ backgroundService: false, platform: 'web' }) }))
     expect(o).toMatchObject({ state: 'needs_disclosure', disclosure: 'whileOpen' })
+  })
+
+  it('AU-ALERT-03b each mode has its own acceptance: the while-open one never satisfies exploring, the exploring one covers both [REQ-12][REQ-14]', () => {
+    expect(alertsSetupState(input({ disclosureVersion: 0, disclosureOpenVersion: 1 }))).toMatchObject({ state: 'needs_disclosure', disclosure: 'exploring' })
+    expect(alertsSetupState(input({ mode: 'whileOpen', disclosureVersion: 0, disclosureOpenVersion: 1 })).state).not.toBe('needs_disclosure')
+    expect(alertsSetupState(input({ mode: 'whileOpen', disclosureVersion: 1, disclosureOpenVersion: 0 })).state).not.toBe('needs_disclosure')
   })
 
   it('AU-ALERT-04 notifications are asked first: prompt asks, rationale says why first, denied is refused for good [REQ-12]', () => {
