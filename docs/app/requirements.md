@@ -26,6 +26,16 @@ the reviews cite.
 > Build a placeholder website very similar to [the owner's other app's site]. Fold in the web map we had but
 > limit function (you decide how), heavy steer towards installing the app, iOS app to follow. (9 December 2026)
 
+> Your email sign in mail is lame, look at [the owner's other app's], MJML. (9 December 2026)
+
+> Once you've done round 2, build the iOS release - CircleCI as [the owner's other app] does, get it on
+> TestFlight. (9 December 2026)
+
+> What alerts to get depends very much on what I'm doing. If I'm walking, I will want alerts within a
+> certain distance. If I'm driving, I'm generally not going to want alerts because I'm driving. But
+> ideally, I would be able to put in a destination, see the Google Maps route that I'm likely to take, and
+> identify anything within a certain detour time of my route, but no buzzing alerts. (9 December 2026)
+
 ## Requirements
 
 | Id | Requirement | How we know it is met |
@@ -41,14 +51,16 @@ the reviews cite.
 | REQ-09 Visited and wishlist | Marking a place visited or wanted works at once, signed in or not, offline or not, and is kept on the phone. Signed in, they are also kept with the account. | Unit and browser tests. |
 | REQ-10 Review | The owner can see what has been reported, accept or reject it, and export accepted corrections in the form `scripts/layers/apply-corrections.mjs` already reads, so the map is corrected for everyone by the existing build. Free text and moved pins are not shown to other people until accepted. | Server tests; an export round-trip test through `apply-corrections.mjs`. |
 | REQ-11 Suggest a data source | Tucked away (not on a main screen), a person can suggest a new source of places: what it is, where it is, what it covers and its licence if known. | Browser test; server test. |
-| REQ-12 Nearby alerts | The phone can follow its position while the app is not on screen and buzz when the person comes near a place they would care about, with a rich notification: the place's name, layer and distance, a picture when one can be fetched (with its credit), and actions that work from the notification. A place buzzes once, not every time. The person chooses whether alerts are on, for which places and how near. | JVM unit tests of the choosing and cool-down logic; emulator test with injected positions that reads the notification back. |
+| REQ-12 Nearby alerts | The phone can follow its position while the app is not on screen and buzz when the person comes near a place they would care about, with a rich notification: the place's name, layer and distance, a picture when one can be fetched (with its credit), and actions that work from the notification. A place buzzes once, not every time. The person chooses whether alerts are on, for which places and how near. Alerts are for when the person is on foot: at driving speed the phone stays quiet (REQ-21). | JVM unit tests of the choosing and cool-down logic; emulator test with injected positions that reads the notification back. |
 | REQ-13 Usage rights | Only the licensed sources already in the map are used. Every source is credited in the app, every photo with its author and licence, and each record's source id and fetch date stay available. Map tiles are used within their provider's terms. Nothing from sources the README lists as not allowed. | A review pass against the README's usage table; a test that every layer's attribution is shown. |
-| REQ-14 Privacy | Position is used on the phone. It is never sent to our server, except what the person attaches to a report. With online map detail on, the map's tile server can tell which area the map is showing, as with any online map; the app limits this while it follows the person and says so plainly. The server stores the least it can. A person can delete their account and get a copy of their data. A privacy notice says all this in plain words. | Server tests; review pass. |
+| REQ-14 Privacy | Position is used on the phone. It is never sent to our server, except what the person attaches to a report. With online map detail on, the map's tile server can tell which area the map is showing, as with any online map; the app limits this while it follows the person and says so plainly. Planning a trip sends its two ends to the routing service, which the notice also says. The server stores the least it can. A person can delete their account and get a copy of their data. A privacy notice says all this in plain words. | Server tests; review pass. |
 | REQ-15 Tests | Automated tests at every level: shared logic, app logic and components, server, native plugin logic, browser end to end against the real server, and a start-up test on an Android emulator. One command runs them all. | `make verify` passes from a clean checkout. |
 | REQ-16 Review | Several rounds of adversarial review by independent reviewers, each finding checked before it is acted on, each fix with a test that failed before it. | The review log in `docs/app/reviews/`. |
 | REQ-17 Unattended | Decisions are taken and written down rather than asked; anything only the owner can supply (a public server address, mail sending, store accounts, signing keys) is listed in the handover with the default taken. | `docs/app/handover.md`. |
 | REQ-18 Advertisements | The app has one place on screen where an advertisement can be shown. It is stuck to the bottom of the screen, never covers the map's credits or controls, is plainly labelled as an advertisement, and shows a placeholder when there is nothing to show. | Component and browser tests of the slot with and without an advertisement; the privacy notice says what an advertisement can and cannot learn. |
 | REQ-19 Website | A placeholder website at the app's own address whose main message is to install the app (Android first, iPhone to follow). It includes the web map at reduced function, credits every source as the map does, and links to the privacy notice. | The site's own tests: it loads, the reduced map draws places and has none of the removed functions, the calls to install are present, every source is credited. |
+| REQ-20 iPhone | An iPhone build of the app, made by CircleCI on a Mac runner, delivered to TestFlight. | The CircleCI pipeline builds, tests and uploads it; the build appears in TestFlight. |
+| REQ-21 Alerts by what you are doing, and trips | On foot, the phone buzzes within a chosen distance of a place (REQ-12). Driving, it stays quiet. For a journey, the person puts in a destination, sees the likely route, and gets a list of the places within a chosen detour time of it, with no buzzing; chosen places can be handed to the phone's navigation app as stops. | Engine tests for quiet at driving speed; unit tests of the detour rules against recorded routes; browser tests of the trip screens with a stand-in router; one real route checked by hand. |
 
 ## Readings taken where the request was open
 
@@ -92,3 +104,15 @@ These are decisions, written here so they can be corrected in one place.
     (Android first, iPhone to follow), with the web map folded in at reduced function: the best-known
     places only, no searching near a place, no visited list or wishlist, no corrections and no GPX, each
     replaced by a pointer to the app (requirement REQ-19).
+13. **The iPhone build** starts after review round 2. CircleCI builds what is on GitHub, so the app's branch
+    is pushed to the map's own public repository first (the code has been written as public, under the
+    map's licence, from the start). Bundle id the same as the Android package. The first iPhone build has
+    the map, the offline data, filters, the place card, visited and wishlist, and alerts while the app is
+    open; alerts with the app closed need native iPhone code and come after (decision I-22).
+14. **Trips.** "The Google Maps route that I'm likely to take" is read as: the likely road route, drawn on
+    our own map, with a button that opens the journey in Google Maps with the chosen places as stops.
+    Google's terms do not let its routes be drawn on another map, so the route comes from an open router
+    whose answer is in nearly every case the same road. Working out a route means sending its two ends to
+    the router; the privacy notice says so (decision I-23).
+15. **Mail.** The sign-in and other mails are designed properly: laid out with MJML and compiled into the
+    server, in the app's look, with no remote pictures and no tracking (decision I-24).
