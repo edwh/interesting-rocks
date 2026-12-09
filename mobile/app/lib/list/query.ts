@@ -179,3 +179,31 @@ export async function readExtras(store: PlacesStore, rows: readonly { n: number 
     cache.set(r.n, { artist: card?.detail.artist ?? null, author: card?.detail.author ?? null })
   }
 }
+
+/**
+ * How many places the filters show, anywhere on the map, for the sheet's footer ("33,135 places shown"). The layers,
+ * highlights and access are counted in SQL; hide visited takes off the visited places that would otherwise show.
+ * With a start point or the wishlist the rows are fetched and counted (a start point stops at the store's limit).
+ */
+export async function countShown(store: PlacesStore, q: ListQuery): Promise<number> {
+  if (q.filters.wantedOnly) {
+    const rows = q.wanted.size === 0 ? [] : await store.byIds([...q.wanted])
+    return onlyShown(rows, shownContext(q, { near: true, wantedOnly: true })).length
+  }
+  const filter = placeFilterFor(q.filters, q.layers)
+  if (q.near !== null) {
+    const rows = await store.nearest(
+      { lat5: Math.round(q.near.centre[0] * 100_000), lon5: Math.round(q.near.centre[1] * 100_000) },
+      NEAREST_LIMIT,
+      filter,
+      { maxRadiusM: q.near.radiusM },
+    )
+    return onlyShown(rows, shownContext(q, { near: true })).length
+  }
+  if (filter.layers !== undefined && filter.layers.length === 0) return 0
+  if (filter.access !== undefined && filter.access.length === 0) return 0
+  const count = await store.countBox({ ...BOUNDS }, filter)
+  if (!q.filters.hideVisited) return count
+  const visited = onlyShown(await allVisited(store, q.visited), shownContext(q, { near: false, hideVisited: false }))
+  return Math.max(0, count - visited.length)
+}

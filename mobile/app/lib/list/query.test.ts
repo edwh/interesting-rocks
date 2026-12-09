@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { defaultFilters, setLayerOn } from '@rocks/core/filters'
 import type { Filters } from '@rocks/core/filters'
 import { LAYERS, MemoryPlaces, place } from './fixtures'
-import { readExtras, runListQuery } from './query'
+import { countShown, readExtras, runListQuery } from './query'
 import type { ListQuery } from './query'
 
 // Positions: 1 degree of latitude is 100,000 units; the box below is 54.0 to 54.1 north, 2.6 to 2.4 west.
@@ -124,5 +124,23 @@ describe('list query', () => {
     await readExtras(s.asStore(), [A], cache)
     expect(cache.get(A.n)).toEqual({ artist: 'Andy Goldsworthy', author: null })
     expect(s.calls.filter((c) => c === 'card')).toHaveLength(2)
+  })
+})
+
+describe('shown count', () => {
+  it('AU-LISTQ-11 the footer count follows layers, access, highlights and hide visited, wherever the places are [REQ-04]', async () => {
+    const s = () => store().asStore()
+    // Layer 2 is off by default: a-gold, b-well, c-low and e-far show.
+    expect(await countShown(s(), query())).toBe(4)
+    expect(await countShown(s(), query({}, { highlightsOnly: true }))).toBe(3)
+    expect(await countShown(s(), query({ visited: new Set(['a-gold', 'd-rock']) }, { hideVisited: true }))).toBe(3)
+    expect(await countShown(s(), query({}, { accessShown: [] }))).toBe(0)
+    expect(await countShown(s(), { ...query(), filters: { ...defaultFilters(), highlightsOnly: false, layerOverrides: { art: false, wells: false } } })).toBe(0)
+  })
+
+  it('AU-LISTQ-12 with the wishlist or a start point the count is of the places inside them [REQ-04][REQ-09]', async () => {
+    expect(await countShown(store().asStore(), query({ wanted: new Set(['a-gold', 'e-far']) }, { wantedOnly: true }))).toBe(2)
+    const near = { centre: [54.02, -2.51] as [number, number], radiusM: 20_000 }
+    expect(await countShown(store().asStore(), query({ near }))).toBe(3)
   })
 })
