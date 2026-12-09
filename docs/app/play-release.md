@@ -53,6 +53,16 @@ release is built unsigned and Gradle says so.
   the open-testing release went to Google for review at 14:05 UTC with the app's set-up forms and listing (14 changes).
   Managed publishing is off, so it goes live by itself once approved. The Console warned, for both releases, that there
   is no deobfuscation file and no native debug symbols (crash reports are harder to read; nothing blocks).
+- Version 0.2.1, version code 20100, the first round of improvements, built on 9 December 2026 from commit d421d68 in
+  the release checkout (only `mobile/` needed `npm ci`); every check of the script passed (signed by the upload key,
+  target SDK 36, not debuggable, no cleartext, no background location, the server address, the data snapshot of
+  119,573 places, the points file and the overview map inside). Bundle SHA-256
+  `15930f66425f609191c1fbd9c66703732978b98da07fedb5e15db68883f1223c`. On the emulator: installed over 0.2.0 (whose offer
+  of alerts was answered Not now) with no crash, the map and places there and no offer again; then a fresh install for
+  the Welcome words, the menu rows, a town as a starting point while following, the status bar, the sea at the
+  whole-country zoom, and exploring left alone on a walk at 2 m/s from 900 m towards a lone holy well (told at 82 m).
+  Internal testing: release "0.2.1 (20100)" with three sentences of notes (en-GB), rolled out at 16:18 (not
+  reviewed); the same two warnings as 0.2.0, nothing else. Open testing still carries 0.2.0 (20000), untouched.
 
 ## Later releases
 
