@@ -1,0 +1,71 @@
+{
+ "about": "Settings of the source checker (scripts/checker/README.md). Paths are relative to the repository. Each job runs fetch commands from scripts/layers.config.json in a copy of the repository and writes the source files named in 'writes'.",
+ "toolDir": "scripts/work/checker",
+ "workLayers": "scripts/work/layers",
+ "workRaw": "scripts/work/raw",
+ "keepRuns": 8,
+ "maxDiskGB": 6,
+ "minFreeGB": 15,
+ "load": { "max": 16, "waitMinutes": 240, "everyMinutes": 10 },
+ "jobTimeoutMinutes": 150,
+ "slackDays": 0.5,
+ "retryFailedDays": 7,
+ "buildSeeds": ["photo-dates.json"],
+ "osm": {
+  "url": "https://download.geofabrik.de/europe/united-kingdom/united-kingdom-latest.osm.pbf",
+  "sharedDir": "scripts/work/raw/osm",
+  "intervalDays": 7,
+  "extractGB": 2.5
+ },
+ "appBuild": {
+  "script": "scripts/app/build-app-db.mjs",
+  "baseline": "scripts/app/baseline.json",
+  "maxRounds": 30
+ },
+ "judge": {
+  "enabled": true,
+  "onTimer": true,
+  "command": "claude",
+  "model": "sonnet",
+  "maxItems": 60,
+  "maxCalls": 3,
+  "timeoutSeconds": 300,
+  "maxBudgetUsd": 1
+ },
+ "curatedArtists": {
+  "goldsworthy": ["Andy Goldsworthy"],
+  "gormley": ["Antony Gormley"],
+  "landart": "artist values of the layer's own places"
+ },
+ "notChecked": {
+  "writers": "its inputs are private (scripts/work/private/writers) and the checker never reads them",
+  "goldsworthy": "a hand list in scripts/sites.mjs with grid references and no source records to re-read; new works by the artist in the sources are reported as candidates"
+ },
+ "excludedCommands": {
+  "scripts/osm/fetch-extract.sh && python3 scripts/osm/osm_extract.py build": "the checker refreshes the OpenStreetMap extract itself, once a run and only when Geofabrik's copy is newer, into its own folder",
+  "node scripts/photos/geograph.mjs": "hosting new Geograph photos copies them into data/photos; that step is not part of a check"
+ },
+ "jobs": [
+  { "name": "artwork", "commands": ["node scripts/layers/artwork/fetch.mjs"], "writes": ["artwork"], "intervalDays": 7 },
+  { "name": "artwork-osm", "commands": ["node scripts/layers/artwork/fetch-osm.mjs"], "writes": ["artwork-osm"], "osm": true, "intervalDays": 7 },
+  { "name": "sculpture", "commands": ["python3 scripts/layers/sculpture/run.py"], "writes": ["gormley", "landart"], "osm": true, "needsFullExtract": true, "curated": true, "seedRaw": ["sculpture/photos.json"], "intervalDays": 7 },
+  { "name": "prehistoric", "commands": ["python3 scripts/layers/interests/run.py scripts/work/layers --refetch prehistoric"], "writes": ["prehistoric"], "osm": true, "intervalDays": 7 },
+  { "name": "wells", "commands": ["python3 scripts/layers/interests/run.py scripts/work/layers --refetch wells"], "writes": ["wells"], "osm": true, "intervalDays": 7 },
+  { "name": "greenman", "commands": ["python3 scripts/layers/interests/run.py scripts/work/layers --refetch greenman"], "writes": ["greenman"], "intervalDays": 7 },
+  { "name": "greenman-geograph", "commands": ["node scripts/layers/greenman/geograph.mjs"], "writes": ["greenman-geograph"], "intervalDays": 7 },
+  { "name": "follies", "commands": ["python3 scripts/layers/interests/run.py scripts/work/layers --refetch follies"], "writes": ["follies"], "intervalDays": 7 },
+  { "name": "milestones", "commands": ["python3 scripts/layers/milestones/run.py scripts/work/layers/milestones.json"], "writes": ["milestones"], "osm": true, "intervalDays": 7 },
+  { "name": "listed-england", "commands": ["node scripts/layers/listed-england/fetch.mjs scripts/work/layers/listed-england.json"], "writes": ["listed-england"], "intervalDays": 28,
+    "probe": { "type": "arcgis-layer", "url": "https://services-eu1.arcgis.com/ZOdPfBS3aqqDYPUQ/arcgis/rest/services/National_Heritage_List_for_England_NHLE_v02_VIEW/FeatureServer/0" } },
+  { "name": "listed-scotland", "commands": ["python3 scripts/layers/listed-scotland/fetch.py scripts/work/layers/listed-scotland.json scripts/work/raw/listed-scotland"], "writes": ["listed-scotland"], "intervalDays": 28 },
+  { "name": "listed-wales", "commands": ["python3 scripts/layers/listed-wales/fetch.py scripts/work/layers/listed-wales.json scripts/work/raw/listed-wales"], "writes": ["listed-wales"], "intervalDays": 28 },
+  { "name": "trees", "commands": ["python3 scripts/layers/interests/run.py scripts/work/layers --refetch trees"], "writes": ["trees"], "osm": true, "intervalDays": 7 },
+  { "name": "caves", "commands": ["python3 scripts/layers/interests/run.py scripts/work/layers --refetch caves"], "writes": ["caves"], "osm": true, "intervalDays": 7 },
+  { "name": "rocks", "commands": ["python3 scripts/layers/rocks/run.py --use-raw"], "writes": ["rocks"], "osm": true, "intervalDays": 7 },
+  { "name": "plaques", "commands": ["python3 -I scripts/layers/plaques/build_plaques.py scripts/work/layers/plaques.json"], "writes": ["plaques"], "osm": true, "seedRaw": ["plaques/commons-*.json"], "intervalDays": 28 },
+  { "name": "warmemorials", "commands": ["node scripts/layers/warmemorials/fetch.mjs"], "writes": ["warmemorials-wd", "warmemorials-osm"], "osm": true, "intervalDays": 7 },
+  { "name": "ghostsigns", "commands": ["python3 -I scripts/layers/ghostsigns/run.py scripts/work/layers/ghostsigns.json"], "writes": ["ghostsigns"], "intervalDays": 7 },
+  { "name": "ghostsigns-london", "commands": ["python3 -I scripts/layers/ghostsigns/london.py"], "writes": ["ghostsigns-london"], "reads": ["ghostsigns"], "intervalDays": 7 },
+  { "name": "museums", "commands": ["node scripts/layers/museums/fetch.mjs"], "writes": ["museums"], "osm": true, "intervalDays": 7 }
+ ]
+}
