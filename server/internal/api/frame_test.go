@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -715,3 +716,5 @@ func TestNoSprintfInSQL(t *testing.T) {
 		}
 	})
 }
+
+func urlParse(s string) (*url.URL, error) { return url.Parse(s) }
