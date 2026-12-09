@@ -1,0 +1,665 @@
+package io.github.edwh.interestingrocks.alerts.engine
+
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The rules of alerts.md 4.4 one at a time, with one place (the well) and fixes placed in metres south of it, so that
+ * every distance is known without the engine. The same cases as core/src/alerts/engine.test.ts, written again here:
+ * they pin the boundaries that the shared traces step over.
+ */
+class AlertEngineTest {
+    private val well = TestPlace(1, "wells-a", 0, 51.5, -1.0, name = "The Well")
+    private val w0: Long = LocalDateTime.of(2026, 6, 14, 10, 0, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
+
+    private class Rig(val engine: AlertEngine, val world: TestWorld, val marks: Marks, val settings: AlertSettings)
+
+    private fun marksOf(visited: List<Int> = emptyList(), wanted: List<Int> = emptyList(), hidden: List<Int> = emptyList()): Marks {
+        val m = Marks()
+        m.set(MarkKind.VISITED, visited)
+        m.set(MarkKind.WANTED, wanted)
+        m.set(MarkKind.HIDDEN, hidden)
+        return m
+    }
+
+    private fun make(
+        places: List<TestPlace> = listOf(well),
+        settings: AlertSettings = AlertSettings(),
+        marks: Marks = Marks(),
+        state: PersistedEngineState? = null,
+    ): Rig {
+        val world = TestWorlds.build(places)
+        return Rig(AlertEngine(EngineParts(world.index, world.directory, marks, settings, state)), world, marks, settings)
+    }
+
+    private fun Rig.reload(settings: AlertSettings = this.settings, state: PersistedEngineState? = null) =
+        engine.reload(world.index, world.directory, marks, settings, state)
+
+    /** A fix `south` metres south of the place `from`. */
+    private fun fixAt(
+        tMs: Long,
+        south: Double,
+        accuracyM: Double? = 30.0,
+        speedMps: Double? = 1.4,
+        utcOffsetMin: Int = 0,
+        wallMs: Long? = null,
+        from: TestPlace = well,
+        lat: Double? = null,
+        lon: Double? = null,
+    ) = Fix(wallMs ?: (w0 + tMs), tMs, lat ?: TestWorlds.northBy(from.lat, -south), lon ?: from.lon, accuracyM, speedMps, utcOffsetMin)
+
+    private fun reason(d: Decision): String? = d.reason?.wire
+
+    private fun reasons(ds: List<Decision>): List<String?> = ds.map { if (it.status == Status.ALERT) "ALERT" else it.reason?.wire }
+
+    private fun ids(d: Decision): List<String> = d.alert!!.places.map { it.placeId }
+
+    // ---- the accuracy gate and validity (steps 1 to 3) ----
+
+    @Test
+    fun `JV-ENGINE-01 a fix with accuracy over 60 m or unknown is not used REQ-12`() {
+        val e = make().engine
+        assertEquals("accuracy", reason(e.onFix(fixAt(0, 50.0, accuracyM = 61.0))))
+        assertEquals("accuracy", reason(e.onFix(fixAt(1000, 50.0, accuracyM = null))))
+        assertEquals("pending", reason(e.onFix(fixAt(2000, 50.0, accuracyM = 60.0))))
+    }
+
+    @Test
+    fun `JV-ENGINE-02 an unusable fix does not reset a streak inside then a bad fix then inside again confirms REQ-12`() {
+        val e = make().engine
+        assertEquals("pending", reason(e.onFix(fixAt(0, 50.0))))
+        assertEquals("accuracy", reason(e.onFix(fixAt(5000, 50.0, accuracyM = 80.0))))
+        assertEquals(Status.ALERT, e.onFix(fixAt(10000, 50.0)).status)
+    }
+
+    @Test
+    fun `JV-ENGINE-03 positions that cannot be real are invalid not a number out of range and 0 0 REQ-12`() {
+        val e = make().engine
+        assertEquals("invalid", reason(e.onFix(fixAt(0, 50.0, lat = Double.NaN))))
+        assertEquals("invalid", reason(e.onFix(fixAt(1000, 50.0, lon = Double.POSITIVE_INFINITY))))
+        assertEquals("invalid", reason(e.onFix(fixAt(2000, 50.0, lat = 91.0))))
+        assertEquals("invalid", reason(e.onFix(fixAt(3000, 50.0, lon = -181.0))))
+        assertEquals("invalid", reason(e.onFix(fixAt(4000, 50.0, lat = 0.0, lon = 0.0))))
+        assertEquals("invalid", reason(e.onFix(fixAt(5000, 50.0, lat = -0.0, lon = 0.0))))
+    }
+
+    @Test
+    fun `JV-ENGINE-04 a fix no later than the last accepted one is stale REQ-12`() {
+        val e = make().engine
+        assertEquals("idle", reason(e.onFix(fixAt(10000, 300.0))))
+        assertEquals("stale", reason(e.onFix(fixAt(10000, 300.0))))
+        assertEquals("stale", reason(e.onFix(fixAt(9000, 300.0))))
+        assertEquals("idle", reason(e.onFix(fixAt(10001, 300.0))))
+    }
+
+    // ---- confirmation by two fixes (step 13) ----
+
+    @Test
+    fun `JV-ENGINE-05 inside the radius on one fix is pending and on a second fix it alerts REQ-12`() {
+        val e = make().engine
+        val a = e.onFix(fixAt(0, 60.0))
+        val b = e.onFix(fixAt(5000, 55.0))
+        assertEquals("pending", reason(a))
+        assertNull(a.alert)
+        assertEquals(Status.ALERT, b.status)
+        assertNull(b.reason)
+        assertEquals(listOf("wells-a"), ids(b))
+    }
+
+    @Test
+    fun `JV-ENGINE-06 one fix is enough at accuracy 25 m or better and not at 26 m REQ-12`() {
+        assertEquals(Status.ALERT, make().engine.onFix(fixAt(0, 60.0, accuracyM = 25.0)).status)
+        assertEquals("pending", reason(make().engine.onFix(fixAt(0, 60.0, accuracyM = 26.0))))
+    }
+
+    @Test
+    fun `JV-ENGINE-07 two inside fixes more than 120 s apart do not confirm and exactly 120 s does REQ-12`() {
+        val e = make().engine
+        assertEquals("pending", reason(e.onFix(fixAt(0, 60.0))))
+        assertEquals("pending", reason(e.onFix(fixAt(121000, 60.0))))
+        assertEquals(Status.ALERT, e.onFix(fixAt(126000, 60.0)).status)
+        val f = make().engine
+        f.onFix(fixAt(0, 60.0))
+        assertEquals(Status.ALERT, f.onFix(fixAt(120000, 60.0)).status)
+    }
+
+    @Test
+    fun `JV-ENGINE-08 stepping out of the radius between two inside fixes starts the count again REQ-12`() {
+        val e = make().engine
+        val ds = listOf(fixAt(0, 60.0), fixAt(5000, 140.0), fixAt(10000, 60.0), fixAt(15000, 140.0), fixAt(20000, 60.0)).map { e.onFix(it) }
+        assertEquals(listOf("pending", "idle", "pending", "idle", "pending"), reasons(ds))
+    }
+
+    // ---- radius ----
+
+    @Test
+    fun `JV-ENGINE-09 a place 90 m away is inside the 100 m radius and 110 m is not REQ-12`() {
+        assertEquals("pending", reason(make().engine.onFix(fixAt(0, 90.0))))
+        assertEquals("idle", reason(make().engine.onFix(fixAt(0, 110.0))))
+    }
+
+    @Test
+    fun `JV-ENGINE-10 an approximate place reaches 100 m further REQ-12`() {
+        val approx = well.copy(approx = true)
+        assertEquals("pending", reason(make(listOf(approx)).engine.onFix(fixAt(0, 190.0))))
+        assertEquals("idle", reason(make(listOf(approx)).engine.onFix(fixAt(0, 210.0))))
+        assertEquals("idle", reason(make().engine.onFix(fixAt(0, 190.0))))
+    }
+
+    @Test
+    fun `JV-ENGINE-11 a prehistoric site reaches 150 m and a well 100 m and close and wide change both REQ-12`() {
+        val site = well.copy(id = "prehistoric-a", layer = 1)
+        fun r(places: List<TestPlace>, nearness: Nearness, south: Double) = reason(make(places, AlertSettings(nearness = nearness)).engine.onFix(fixAt(0, south)))
+        assertEquals("pending", r(listOf(site), Nearness.NORMAL, 140.0))
+        assertEquals("idle", r(listOf(site), Nearness.NORMAL, 160.0))
+        assertEquals("pending", r(listOf(site), Nearness.CLOSE, 100.0))
+        assertEquals("idle", r(listOf(site), Nearness.CLOSE, 120.0))
+        assertEquals("pending", r(listOf(site), Nearness.WIDE, 215.0))
+        assertEquals("pending", r(listOf(well), Nearness.WIDE, 140.0))
+        assertEquals("idle", r(listOf(well), Nearness.WIDE, 160.0))
+        assertEquals("pending", r(listOf(well), Nearness.CLOSE, 70.0))
+        assertEquals("idle", r(listOf(well), Nearness.CLOSE, 80.0))
+    }
+
+    @Test
+    fun `JV-ENGINE-12 the fix and the radius meet in the 350 m box an approximate large site at 320 m is found REQ-12`() {
+        val site = well.copy(id = "prehistoric-a", layer = 1, approx = true)
+        assertEquals("pending", reason(make(listOf(site), AlertSettings(nearness = Nearness.WIDE)).engine.onFix(fixAt(0, 320.0))))
+    }
+
+    // ---- eligibility through the engine ----
+
+    @Test
+    fun `JV-ENGINE-13 a layer that is off and a hidden visited or gone place do not alert REQ-12`() {
+        fun idle(rig: Rig) = reason(rig.engine.onFix(fixAt(0, 50.0, accuracyM = 10.0)))
+        assertEquals("idle", idle(make(listOf(well.copy(layer = 3)))))
+        assertEquals("idle", idle(make(listOf(well.copy(access = 3)))))
+        assertEquals("idle", idle(make(marks = marksOf(hidden = listOf(1)))))
+        assertEquals("idle", idle(make(marks = marksOf(visited = listOf(1)))))
+    }
+
+    @Test
+    fun `JV-ENGINE-14 a wanted place in a layer that is off alerts REQ-12`() {
+        val d = make(listOf(well.copy(layer = 3)), marks = marksOf(wanted = listOf(1))).engine.onFix(fixAt(0, 50.0, accuracyM = 10.0))
+        assertEquals(Status.ALERT, d.status)
+        assertTrue(d.alert!!.places[0].wanted)
+    }
+
+    @Test
+    fun `JV-ENGINE-15 reload with new settings takes effect at once a layer removed stops alerting REQ-12`() {
+        val rig = make()
+        assertEquals(300.0, rig.engine.onFix(fixAt(0, 300.0)).nearestM!!, 0.5)
+        rig.reload(AlertSettings(layerKeys = listOf("goldsworthy")))
+        val d = rig.engine.onFix(fixAt(5000, 50.0, accuracyM = 10.0))
+        assertEquals("idle", reason(d))
+        assertNull(d.nearestM)
+    }
+
+    // ---- told once, the cool-down and leaving ----
+
+    private fun walkIn(e: AlertEngine, t: Long): Decision {
+        e.onFix(fixAt(t, 60.0))
+        return e.onFix(fixAt(t + 5000, 55.0))
+    }
+
+    private val fourteenDays = 14L * 24 * 3600 * 1000
+
+    @Test
+    fun `JV-ENGINE-16 an alert records the place as told with a re-arm 14 days later and logs the time REQ-12`() {
+        val d = walkIn(make().engine, 0)
+        assertEquals(listOf("fire", "log", "pruneLog"), d.ops.map { it.op })
+        assertEquals(StateOp.Fire("wells-a", w0 + 5000, w0 + 5000 + 1209600000, 5150000, -100000, 100), d.ops[0])
+        assertEquals(StateOp.Log(w0 + 5000), d.ops[1])
+        assertEquals(StateOp.PruneLog(w0 + 5000 - 3600000), d.ops[2])
+    }
+
+    @Test
+    fun `JV-ENGINE-17 no second alert while the person stays inside REQ-12`() {
+        val e = make().engine
+        walkIn(e, 0)
+        assertEquals(List(4) { "idle" }, reasons(listOf(10000L, 70000L, 130000L, 190000L).map { e.onFix(fixAt(it, 50.0)) }))
+    }
+
+    @Test
+    fun `JV-ENGINE-18 leaving twice the radius is noted and the place stays told for 14 days after returning REQ-12`() {
+        val e = make().engine
+        walkIn(e, 0)
+        assertEquals(listOf<StateOp>(StateOp.Left("wells-a")), e.onFix(fixAt(10000, 250.0)).ops)
+        assertEquals(listOf("idle", "idle"), reasons(listOf(e.onFix(fixAt(15000, 60.0)), e.onFix(fixAt(20000, 55.0)))))
+    }
+
+    @Test
+    fun `JV-ENGINE-19 after 14 days and leaving the place alerts again REQ-12`() {
+        val e = make().engine
+        walkIn(e, 0)
+        e.onFix(fixAt(10000, 250.0))
+        val later = fourteenDays + 100000
+        val a = e.onFix(fixAt(20000, 60.0, wallMs = w0 + later))
+        val b = e.onFix(fixAt(25000, 55.0, wallMs = w0 + later + 5000))
+        assertEquals("pending", reason(a))
+        assertEquals(Status.ALERT, b.status)
+    }
+
+    @Test
+    fun `JV-ENGINE-20 after 14 days without having left the place does not alert REQ-12`() {
+        val e = make().engine
+        walkIn(e, 0)
+        val later = fourteenDays + 100000
+        val a = e.onFix(fixAt(20000, 60.0, wallMs = w0 + later))
+        val b = e.onFix(fixAt(25000, 55.0, wallMs = w0 + later + 5000))
+        assertEquals(listOf("idle", "idle"), reasons(listOf(a, b)))
+    }
+
+    @Test
+    fun `JV-ENGINE-21 before 14 days having left it does not alert REQ-12`() {
+        val e = make().engine
+        walkIn(e, 0)
+        e.onFix(fixAt(10000, 250.0))
+        assertEquals("idle", reason(e.onFix(fixAt(20000, 60.0, wallMs = w0 + fourteenDays - 100000))))
+    }
+
+    @Test
+    fun `JV-ENGINE-22 the leave test uses the radius stored when it was told not today's setting REQ-12`() {
+        val rig = make()
+        walkIn(rig.engine, 0)
+        rig.reload(AlertSettings(nearness = Nearness.WIDE))
+        assertEquals(emptyList<StateOp>(), rig.engine.onFix(fixAt(10000, 180.0)).ops)
+        assertEquals(listOf<StateOp>(StateOp.Left("wells-a")), rig.engine.onFix(fixAt(15000, 220.0)).ops)
+    }
+
+    @Test
+    fun `JV-ENGINE-23 state given at the start is honoured a place told a minute ago and not left stays quiet REQ-12`() {
+        val state = PersistedEngineState(
+            listOf(FiredEntry("wells-a", w0 - 60000, w0 - 60000 + 1209600000, false, 5150000, -100000, 100)),
+            listOf(w0 - 60000),
+        )
+        assertEquals("idle", reason(make(state = state).engine.onFix(fixAt(0, 40.0, accuracyM = 10.0))))
+    }
+
+    @Test
+    fun `JV-ENGINE-24 a place whose re-arm has passed and which was left is forgotten after the ten-minute interval REQ-12`() {
+        val state = PersistedEngineState(listOf(FiredEntry("old", w0 - 2_000_000_000L, w0 - 1_000_000_000L, true, 5150000, -100000, 100)), emptyList())
+        val e = make(state = state).engine
+        assertEquals(listOf<StateOp>(StateOp.Forget("old")), e.onFix(fixAt(0, 400.0)).ops)
+        assertEquals(emptyList<FiredEntry>(), e.persistedState().fired)
+    }
+
+    @Test
+    fun `JV-ENGINE-25 forgetting happens at most once every ten minutes REQ-12`() {
+        val rig = make()
+        rig.engine.onFix(fixAt(0, 400.0))
+        rig.engine.onFix(fixAt(1000, 400.0))
+        rig.reload(state = PersistedEngineState(listOf(FiredEntry("old", 0, 1, true, 5150000, -100000, 100)), emptyList()))
+        assertEquals(emptyList<StateOp>(), rig.engine.onFix(fixAt(2000, 400.0)).ops)
+        assertEquals(emptyList<StateOp>(), rig.engine.onFix(fixAt(599999, 400.0)).ops)
+        assertEquals(listOf<StateOp>(StateOp.Forget("old")), rig.engine.onFix(fixAt(600000, 400.0)).ops)
+    }
+
+    @Test
+    fun `JV-ENGINE-26 past 5000 told places the oldest that have been left are forgotten and one not yet left never by size REQ-12`() {
+        val here = Geo.toLat5(TestWorlds.northBy(51.5, -400.0))
+        val fired = (0 until 5003).map { i ->
+            FiredEntry("p%04d".format(i), w0 + i, w0 + 1_000_000_000_000L, i != 0, if (i == 0) here else 5000000, if (i == 0) -100000 else 0, 100)
+        }
+        val forgot = make(state = PersistedEngineState(fired, emptyList())).engine.onFix(fixAt(0, 400.0)).ops.filterIsInstance<StateOp.Forget>()
+        assertEquals(listOf("p0001", "p0002", "p0003"), forgot.map { it.placeId })
+    }
+
+    // ---- Not now ----
+
+    @Test
+    fun `JV-ENGINE-27 not now shortens the re-arm to 24 hours from the tap and never lengthens it REQ-12`() {
+        val e = make().engine
+        e.onFix(fixAt(0, 60.0))
+        e.onFix(fixAt(5000, 55.0))
+        assertEquals(listOf<StateOp>(StateOp.Rearm("wells-a", w0 + 70000 + 86400000)), e.onAction(ActionType.NOT_NOW, listOf("wells-a", "unknown"), w0 + 70000))
+        assertEquals(listOf<StateOp>(StateOp.Rearm("wells-a", w0 + 70000 + 86400000)), e.onAction(ActionType.NOT_NOW, listOf("wells-a"), w0 + 10 * 86400000))
+    }
+
+    @Test
+    fun `JV-ENGINE-28 after not now 24 hours and having left it alerts again and before that it does not REQ-12`() {
+        val e = make().engine
+        e.onFix(fixAt(0, 60.0))
+        e.onFix(fixAt(5000, 55.0))
+        e.onAction(ActionType.NOT_NOW, listOf("wells-a"), w0 + 70000)
+        e.onFix(fixAt(80000, 250.0))
+        assertEquals("idle", reason(e.onFix(fixAt(90000, 60.0, wallMs = w0 + 86400000))))
+        val lateA = e.onFix(fixAt(100000, 60.0, wallMs = w0 + 70000 + 86400000 + 1000))
+        val lateB = e.onFix(fixAt(105000, 55.0, wallMs = w0 + 70000 + 86400000 + 6000))
+        assertEquals("pending", reason(lateA))
+        assertEquals(Status.ALERT, lateB.status)
+    }
+
+    @Test
+    fun `JV-ENGINE-29 visited from an alert makes no engine operation the mark is the platform's REQ-12`() {
+        assertEquals(emptyList<StateOp>(), make().engine.onAction(ActionType.VISITED, listOf("wells-a"), w0))
+    }
+
+    // ---- rate limits ----
+
+    private val two = listOf(well, TestPlace(2, "wells-b", 0, 51.6, -1.0))
+
+    @Test
+    fun `JV-ENGINE-30 a second place due 30 s after an alert waits and alerts at 60 s if still inside REQ-12`() {
+        val e = make(two).engine
+        e.onFix(fixAt(0, 60.0))
+        assertEquals(Status.ALERT, e.onFix(fixAt(5000, 55.0)).status)
+        fun nearB(t: Long) = fixAt(t, 60.0, from = two[1])
+        val first = e.onFix(nearB(30000))
+        val second = e.onFix(nearB(35000))
+        val third = e.onFix(nearB(64000))
+        val fourth = e.onFix(nearB(65000))
+        assertEquals(listOf("pending", "rate_gap", "rate_gap", "ALERT"), reasons(listOf(first, second, third, fourth)))
+        assertEquals("wells-b", fourth.alert!!.places[0].placeId)
+    }
+
+    @Test
+    fun `JV-ENGINE-31 the seventh alert within an hour waits until the first is an hour old REQ-12`() {
+        val many = (0 until 8).map { TestPlace(it + 1, "wells-$it", 0, 51.5 + it * 0.01, -1.0) }
+        val e = make(many).engine
+        fun at(i: Int, t: Long) = fixAt(t, 60.0, accuracyM = 10.0, from = many[i])
+        val results = (0 until 6).map { reasons(listOf(e.onFix(at(it, it * 120000L))))[0] }
+        assertEquals(List(6) { "ALERT" }, results)
+        val seventh = e.onFix(at(6, 6 * 120000L))
+        assertEquals("rate_hour", reason(seventh))
+        assertNull(seventh.alert)
+        val later = e.onFix(at(6, 3600001))
+        assertEquals(Status.ALERT, later.status)
+        assertEquals(StateOp.PruneLog(w0 + 3600001 - 3600000), later.ops.first { it is StateOp.PruneLog })
+    }
+
+    @Test
+    fun `JV-ENGINE-32 a wall clock that goes back does not lock alerts out entries from the future are ignored by both limits REQ-12`() {
+        val day5 = w0 + 5 * 86400000L
+        val state = PersistedEngineState(emptyList(), (0L..5L).map { day5 + it })
+        assertEquals(Status.ALERT, make(state = state).engine.onFix(fixAt(0, 60.0, accuracyM = 10.0)).status)
+    }
+
+    @Test
+    fun `JV-ENGINE-33 a place told with a wall time later than now stays told until the re-arm REQ-12`() {
+        val state = PersistedEngineState(
+            listOf(FiredEntry("wells-a", w0 + 86400000, w0 + 86400000 + 1209600000, true, 5150000, -100000, 100)),
+            emptyList(),
+        )
+        assertEquals("idle", reason(make(state = state).engine.onFix(fixAt(0, 60.0, accuracyM = 10.0))))
+    }
+
+    // ---- quiet hours ----
+
+    private fun quietAt(h: Int, m: Int): Long = LocalDateTime.of(2026, 6, 14, h, m).toInstant(ZoneOffset.UTC).toEpochMilli()
+
+    @Test
+    fun `JV-ENGINE-34 at 22-00 local nothing is said the place is not marked told and it alerts when quiet ends REQ-12`() {
+        val e = make().engine
+        val quiet = e.onFix(fixAt(0, 60.0, accuracyM = 10.0, wallMs = quietAt(22, 0)))
+        assertEquals("quiet", reason(quiet))
+        assertEquals(emptyList<StateOp>(), quiet.ops)
+        assertEquals(emptyList<FiredEntry>(), e.persistedState().fired)
+        assertEquals(Status.ALERT, e.onFix(fixAt(5000, 60.0, accuracyM = 10.0, wallMs = quietAt(7, 0))).status)
+    }
+
+    @Test
+    fun `JV-ENGINE-35 21-59 alerts and the zone offset moves the hours REQ-12`() {
+        assertEquals(Status.ALERT, make().engine.onFix(fixAt(0, 60.0, accuracyM = 10.0, wallMs = quietAt(21, 59))).status)
+        assertEquals("quiet", reason(make().engine.onFix(fixAt(0, 60.0, accuracyM = 10.0, utcOffsetMin = 60, wallMs = quietAt(21, 0)))))
+    }
+
+    @Test
+    fun `JV-ENGINE-36 with quiet hours switched off it alerts at night REQ-12`() {
+        val e = make(settings = AlertSettings(quietHours = QuietHours(false, 1320, 420))).engine
+        assertEquals(Status.ALERT, e.onFix(fixAt(0, 60.0, accuracyM = 10.0, wallMs = quietAt(23, 30))).status)
+    }
+
+    // ---- the speed gate ----
+
+    @Test
+    fun `JV-ENGINE-37 above 6 m per s smoothed nothing alerts and with vehicles on it alerts REQ-12`() {
+        assertEquals("speed", reason(make().engine.onFix(fixAt(0, 60.0, accuracyM = 10.0, speedMps = 12.0))))
+        assertEquals(Status.ALERT, make(settings = AlertSettings(includeVehicles = true)).engine.onFix(fixAt(0, 60.0, accuracyM = 10.0, speedMps = 12.0)).status)
+    }
+
+    @Test
+    fun `JV-ENGINE-38 exactly 6 m per s is not over the gate REQ-12`() {
+        assertEquals(Status.ALERT, make().engine.onFix(fixAt(0, 60.0, accuracyM = 10.0, speedMps = 6.0)).status)
+    }
+
+    @Test
+    fun `JV-ENGINE-39 the speed is smoothed half the new reading and half the old REQ-12`() {
+        val e = make().engine
+        e.onFix(fixAt(0, 400.0, speedMps = 2.0))
+        assertEquals(Status.ALERT, e.onFix(fixAt(60000, 60.0, accuracyM = 10.0, speedMps = 10.0)).status)
+        val o = make().engine
+        o.onFix(fixAt(0, 400.0, speedMps = 2.0))
+        assertEquals("speed", reason(o.onFix(fixAt(60000, 60.0, accuracyM = 10.0, speedMps = 10.2))))
+    }
+
+    @Test
+    fun `JV-ENGINE-40 a null speed is worked out from the distance over the time between fixes REQ-12`() {
+        val e = make().engine
+        e.onFix(fixAt(0, 600.0, speedMps = null, accuracyM = 10.0))
+        assertEquals("speed", reason(e.onFix(fixAt(40000, 60.0, speedMps = null, accuracyM = 10.0))))
+    }
+
+    @Test
+    fun `JV-ENGINE-41 a derived speed is not made from a gap over 120 s REQ-12`() {
+        val e = make().engine
+        e.onFix(fixAt(0, 600.0, speedMps = null, accuracyM = 10.0))
+        assertEquals(Status.ALERT, e.onFix(fixAt(130000, 60.0, speedMps = null, accuracyM = 10.0)).status)
+    }
+
+    @Test
+    fun `JV-ENGINE-42 a derived speed is made from a gap of 1 s or more and not from one under 1 s REQ-12`() {
+        // 20 m in 1 s is 20 m/s: derived, the speed gate stops the alert; in 999 ms it is not derived, so nothing stops it
+        val slow = make().engine
+        slow.onFix(fixAt(0, 60.0, speedMps = null, accuracyM = 40.0))
+        assertEquals("speed", reason(slow.onFix(fixAt(1000, 40.0, speedMps = null, accuracyM = 40.0))))
+        val quick = make().engine
+        quick.onFix(fixAt(0, 60.0, speedMps = null, accuracyM = 40.0))
+        assertEquals(Status.ALERT, quick.onFix(fixAt(999, 40.0, speedMps = null, accuracyM = 40.0)).status)
+    }
+
+    @Test
+    fun `JV-ENGINE-43 a gap over 120 s resets the smoothed speed to the new reading REQ-12`() {
+        val e = make().engine
+        e.onFix(fixAt(0, 400.0, speedMps = 20.0))
+        assertEquals(Status.ALERT, e.onFix(fixAt(150000, 60.0, speedMps = 1.0, accuracyM = 10.0)).status)
+    }
+
+    // ---- the jump gate ----
+
+    @Test
+    fun `JV-ENGINE-44 a 400 m jump in 2 s is rejected REQ-12`() {
+        val e = make().engine
+        assertEquals("idle", reason(e.onFix(fixAt(0, 500.0, accuracyM = 10.0))))
+        val jump = e.onFix(fixAt(2000, 60.0, accuracyM = 10.0))
+        assertEquals("jump", reason(jump))
+        assertNull(jump.alert)
+    }
+
+    @Test
+    fun `JV-ENGINE-45 a second fix that agrees with the jump makes it the new baseline with the count started again REQ-12`() {
+        val e = make().engine
+        e.onFix(fixAt(0, 500.0, accuracyM = 10.0))
+        assertEquals("jump", reason(e.onFix(fixAt(2000, 60.0, accuracyM = 10.0))))
+        assertEquals("pending", reason(e.onFix(fixAt(4000, 62.0, accuracyM = 30.0))))
+        assertEquals(Status.ALERT, e.onFix(fixAt(9000, 62.0, accuracyM = 30.0)).status)
+    }
+
+    @Test
+    fun `JV-ENGINE-46 a jump followed by a fix back near the old place is dropped as a spike REQ-12`() {
+        val e = make().engine
+        e.onFix(fixAt(0, 500.0, accuracyM = 10.0))
+        assertEquals("jump", reason(e.onFix(fixAt(2000, 60.0, accuracyM = 10.0))))
+        assertEquals("idle", reason(e.onFix(fixAt(4000, 498.0, accuracyM = 10.0))))
+    }
+
+    @Test
+    fun `JV-ENGINE-47 a fix more than 20 s after the last accepted one is not a jump however far it is REQ-12`() {
+        val e = make().engine
+        e.onFix(fixAt(0, 500.0, accuracyM = 10.0))
+        assertEquals("jump", reason(e.onFix(fixAt(2000, 60.0, accuracyM = 10.0))))
+        assertEquals("pending", reason(e.onFix(fixAt(21000, 62.0, accuracyM = 30.0))))
+    }
+
+    // ---- clusters ----
+
+    private fun near(i: Int, m: Double) = TestPlace(i + 1, "wells-$i", 0, TestWorlds.northBy(51.5, m), -1.0)
+
+    @Test
+    fun `JV-ENGINE-49 two places 44 m apart make one alert ranked by distance REQ-12`() {
+        val d = make(listOf(near(0, 0.0), near(1, 44.0))).engine.onFix(fixAt(0, 40.0, accuracyM = 10.0))
+        assertEquals(AlertKind.CLUSTER, d.alert!!.kind)
+        assertEquals(listOf("wells-0", "wells-1"), ids(d))
+        assertEquals(2, d.alert!!.total)
+        assertEquals(listOf("fire", "fire", "log", "pruneLog"), d.ops.map { it.op })
+    }
+
+    @Test
+    fun `JV-ENGINE-50 a place with a streak of one joins the alert of a place that is due REQ-12`() {
+        val e = make(listOf(near(0, 0.0), near(1, 160.0))).engine
+        assertEquals("pending", reason(e.onFix(fixAt(0, 60.0))))
+        val d = e.onFix(fixAt(5000, -70.0))
+        assertEquals(Status.ALERT, d.status)
+        assertEquals(listOf("wells-0", "wells-1"), ids(d))
+    }
+
+    @Test
+    fun `JV-ENGINE-51 every place told in a cluster is recorded as told so none alerts again alone REQ-12`() {
+        val e = make(listOf(near(0, 0.0), near(1, 44.0))).engine
+        e.onFix(fixAt(0, 40.0, accuracyM = 10.0))
+        assertEquals("idle", reason(e.onFix(fixAt(5000, 42.0, accuracyM = 10.0))))
+    }
+
+    @Test
+    fun `JV-ENGINE-52 twenty places the model holds twelve and the total is twenty and all twenty are marked told REQ-12`() {
+        val d = make((0 until 20).map { near(it, it.toDouble()) }).engine.onFix(fixAt(0, 30.0, accuracyM = 10.0))
+        assertEquals(20, d.alert!!.total)
+        assertEquals(12, d.alert!!.places.size)
+        assertEquals(20, d.ops.count { it is StateOp.Fire })
+    }
+
+    @Test
+    fun `JV-ENGINE-53 the lead place of a single alert carries its photo when pictures are on REQ-13`() {
+        val photo = PhotoInfo("https://upload.wikimedia.org/x.jpg", "https://commons.wikimedia.org/wiki/File:X.jpg", "CC BY-SA 4.0", "A. Person")
+        val d = make(listOf(well.copy(photo = photo))).engine.onFix(fixAt(0, 40.0, accuracyM = 10.0))
+        assertEquals(photo.src, d.alert!!.photo!!.src)
+        assertEquals("Photo: A. Person, CC BY-SA 4.0, via Wikimedia Commons", d.alert!!.credit)
+        val off = make(listOf(well.copy(photo = photo)), AlertSettings(pictures = false)).engine.onFix(fixAt(0, 40.0, accuracyM = 10.0))
+        assertNull(off.alert!!.photo)
+    }
+
+    @Test
+    fun `JV-ENGINE-54 the alert model gives the distance in whole metres the bearing in whole degrees and the place position REQ-12`() {
+        val p = make().engine.onFix(fixAt(0, 60.0, accuracyM = 10.0)).alert!!.places[0]
+        assertEquals(AlertPlace("wells-a", "The Well", "wells", "Holy wells", null, 60, 0, 5150000, -100000, wanted = false, approx = false), p)
+    }
+
+    // ---- the request plan and nearestM ----
+
+    @Test
+    fun `JV-ENGINE-55 the first request is level 1 and a position 220 m from a place asks for level 0 at once REQ-12`() {
+        val e = make().engine
+        assertEquals(1, e.currentRequest().level)
+        val d = e.onFix(fixAt(0, 220.0))
+        assertEquals(RequestPlan(Priority.HIGH, 5000, 5, 0, 0), d.request)
+        assertEquals(220.0, d.nearestM!!, 0.5)
+    }
+
+    @Test
+    fun `JV-ENGINE-56 nothing within the 3 km box nearestM is null and after a minute the request is level 3 REQ-12`() {
+        val e = make().engine
+        val first = e.onFix(fixAt(0, 5000.0))
+        assertNull(first.nearestM)
+        assertEquals(1, first.request.level)
+        assertEquals(3, e.onFix(fixAt(60000, 5000.0)).request.level)
+    }
+
+    @Test
+    fun `JV-ENGINE-57 between wide searches nearestM is the cached one less the distance moved REQ-12`() {
+        val e = make().engine
+        assertEquals(1200.0, e.onFix(fixAt(0, 1200.0)).nearestM!!, 0.5)
+        assertEquals(1100.0, e.onFix(fixAt(10000, 1100.0)).nearestM!!, 0.5)
+    }
+
+    @Test
+    fun `JV-ENGINE-58 after 150 m of movement the search is made again REQ-12`() {
+        val e = make().engine
+        e.onFix(fixAt(0, 1200.0))
+        val d = e.onFix(fixAt(10000, 1200.0, lon = -1.0 + 160 / (111194.9266 * Math.cos(51.5 * Math.PI / 180))))
+        assertTrue(d.nearestM!! > 1205)
+    }
+
+    private class CountingIndex(private val inner: PointIndex) : PointIndex by inner {
+        var reads = 0
+
+        override fun forEachInBox(minLat5: Int, maxLat5: Int, minLon5: Int, maxLon5: Int, visitor: RecordVisitor) {
+            reads++
+            inner.forEachInBox(minLat5, maxLat5, minLon5, maxLon5, visitor)
+        }
+    }
+
+    @Test
+    fun `JV-ENGINE-59 after 120 s the search is made again even if the person has not moved REQ-12`() {
+        val rig = make()
+        rig.engine.onFix(fixAt(0, 1200.0))
+        val counting = CountingIndex(rig.world.index)
+        rig.engine.reload(counting, rig.world.directory, rig.marks, AlertSettings())
+        rig.engine.onFix(fixAt(1000, 1200.0)) // reload emptied the cache: one wide search plus one decision box
+        val afterFirst = counting.reads
+        rig.engine.onFix(fixAt(2000, 1200.0)) // cache fresh: only the decision box
+        assertEquals(1, counting.reads - afterFirst)
+        rig.engine.onFix(fixAt(130000, 1200.0)) // cache is 129 s old: a wide search and the decision box
+        assertEquals(3, counting.reads - afterFirst)
+    }
+
+    @Test
+    fun `JV-ENGINE-60 stationary for 3 minutes drops to the slow row after a further minute of holding REQ-12`() {
+        val e = make().engine
+        var last: Decision? = null
+        var t = 0L
+        while (t <= 240000) {
+            last = e.onFix(fixAt(t, 800.0, speedMps = 0.0))
+            t += 20000
+        }
+        assertEquals(RequestPlan(Priority.BALANCED, 120000, 50, 240000, 4), last!!.request)
+    }
+
+    @Test
+    fun `JV-ENGINE-61 the plan is worked out even when the speed gate stops the alert REQ-12`() {
+        val d = make().engine.onFix(fixAt(0, 220.0, speedMps = 12.0))
+        assertEquals("speed", reason(d))
+        assertEquals(0, d.request.level)
+    }
+
+    @Test
+    fun `JV-ENGINE-62 an unusable fix leaves the request as it was REQ-12`() {
+        val e = make().engine
+        e.onFix(fixAt(0, 220.0))
+        assertEquals(0, e.onFix(fixAt(1000, 5000.0, accuracyM = 99.0)).request.level)
+    }
+
+    @Test
+    fun `JV-ENGINE-63 watching counts the eligible places within a distance of a position REQ-12`() {
+        val places = listOf(well, TestPlace(2, "wells-b", 0, TestWorlds.northBy(51.5, 900.0), -1.0), TestPlace(3, "plaque", 3, TestWorlds.northBy(51.5, 100.0), -1.0))
+        val e = make(places).engine
+        assertEquals(2, e.watching(51.5, -1.0, 1609.0))
+        assertEquals(1, e.watching(51.5, -1.0, 500.0))
+    }
+
+    @Test
+    fun `JV-ENGINE-64 the engine's own copy of the state equals what its operations say REQ-12`() {
+        val e = make(two).engine
+        val all = ArrayList<StateOp>()
+        all += e.onFix(fixAt(0, 60.0)).ops
+        all += e.onFix(fixAt(5000, 55.0)).ops
+        all += e.onFix(fixAt(20000, 250.0)).ops
+        all += e.onAction(ActionType.NOT_NOW, listOf("wells-a"), w0 + 30000)
+        val replay = StateOps.emptyState()
+        StateOps.applyOps(replay, all)
+        assertEquals(StateOps.toPersisted(replay), e.persistedState())
+    }
+}
