@@ -10,9 +10,9 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(version) },
   resolve: {
     alias: {
-      '@rocks/core': fileURLToPath(new URL('../core/src/index.ts', import.meta.url)),
+      '@rocks/core': fileURLToPath(new URL('../core/src', import.meta.url)),
       '~': fileURLToPath(new URL('./app', import.meta.url)),
     },
   },
-  test: { environment: 'happy-dom', include: ['tests/**/*.test.ts'] },
+  test: { environment: 'happy-dom', include: ['app/**/*.test.ts', 'tests/**/*.test.ts'] },
 })

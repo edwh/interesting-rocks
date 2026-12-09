@@ -3,7 +3,8 @@ import { fileURLToPath } from 'node:url'
 
 // One version for everything: the root VERSION file.
 const version = readFileSync(fileURLToPath(new URL('../VERSION', import.meta.url)), 'utf8').trim()
-const core = fileURLToPath(new URL('../core/src/index.ts', import.meta.url))
+// The shared code is used from source: '@rocks/core' is core/src/index.ts and '@rocks/core/<area>' is core/src/<area>.
+const core = fileURLToPath(new URL('../core/src', import.meta.url))
 
 // A single-page app built to static files, which Capacitor puts inside the Android project.
 export default defineNuxtConfig({
@@ -21,7 +22,7 @@ export default defineNuxtConfig({
     },
   },
   experimental: { entryImportMap: false }, // older WebViews
-  build: { transpile: ['ir-alerts'] },
+  build: { transpile: ['ir-alerts', 'ir-data'] },
   vite: {
     define: { __APP_VERSION__: JSON.stringify(version) },
     optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },

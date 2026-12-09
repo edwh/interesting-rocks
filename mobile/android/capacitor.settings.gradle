@@ -31,3 +31,6 @@ project(':capacitor-secure-storage-plugin').projectDir = new File('../node_modul
 
 include ':ir-alerts'
 project(':ir-alerts').projectDir = new File('../plugins/ir-alerts/android')
+
+include ':ir-data'
+project(':ir-data').projectDir = new File('../plugins/ir-data/android')

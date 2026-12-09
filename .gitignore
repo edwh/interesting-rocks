@@ -3,3 +3,9 @@ scripts/work/raw/
 scripts/work/private/
 __pycache__/
 *.pyc
+
+# App build and test state
+/.verify/
+/build/
+node_modules/
+test-results/
