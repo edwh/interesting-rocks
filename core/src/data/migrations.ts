@@ -1,0 +1,167 @@
+// The user database migrations as data, and the runner (data.md section 6.2, D-DATA-17). The plugin's own versioning
+// is not used; our own table records what has run. Forward only. Every statement is run alone, with no comments and
+// no trailing semicolon (section 9), so the text here is what the plugin receives.
+import type { SqlDb } from '../ports/storage'
+
+export interface Migration {
+  id: number
+  name: string
+  statements: string[]
+}
+
+export const MIGRATIONS: readonly Migration[] = [
+  {
+    id: 1,
+    name: 'initial',
+    statements: [
+      // settings: key is namespaced by owner (data.*, ui.*, alerts.*, account.*); value is JSON text, at most 64 KB
+      'CREATE TABLE settings(key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)',
+      // epoch values are milliseconds as integers; dates are local calendar dates YYYY-MM-DD; removed 1 is a tombstone
+      // kept until pushed; dirty 1 means not yet sent to the account; snap_layer is a layer key, not an idx
+      `CREATE TABLE visited(
+  place_id TEXT PRIMARY KEY NOT NULL,
+  visited_on TEXT NOT NULL,
+  snap_name TEXT NOT NULL,
+  snap_layer TEXT NOT NULL,
+  snap_lat5 INTEGER NOT NULL,
+  snap_lon5 INTEGER NOT NULL,
+  source TEXT NOT NULL DEFAULT 'local',
+  updated_at INTEGER NOT NULL,
+  removed INTEGER NOT NULL DEFAULT 0,
+  dirty INTEGER NOT NULL DEFAULT 1
+)`,
+      `CREATE TABLE wishlist(
+  place_id TEXT PRIMARY KEY NOT NULL,
+  added_on TEXT NOT NULL,
+  snap_name TEXT NOT NULL,
+  snap_layer TEXT NOT NULL,
+  snap_lat5 INTEGER NOT NULL,
+  snap_lon5 INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  removed INTEGER NOT NULL DEFAULT 0,
+  dirty INTEGER NOT NULL DEFAULT 1
+)`,
+      `CREATE TABLE reports(
+  client_id TEXT PRIMARY KEY NOT NULL,
+  place_id TEXT NOT NULL,
+  state TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  body TEXT NOT NULL,
+  snap_name TEXT NOT NULL,
+  snap_layer TEXT NOT NULL,
+  snap_lat5 INTEGER NOT NULL,
+  snap_lon5 INTEGER NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  next_attempt_at INTEGER,
+  last_error TEXT,
+  sent_at INTEGER,
+  server_id TEXT
+)`,
+      'CREATE INDEX reports_state ON reports(state, created_at)',
+      'CREATE INDEX reports_place ON reports(place_id, created_at)',
+      `CREATE TABLE outbox(
+  client_id TEXT PRIMARY KEY NOT NULL,
+  kind TEXT NOT NULL,
+  state TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  body TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  next_attempt_at INTEGER,
+  last_error TEXT
+)`,
+      'CREATE INDEX outbox_state ON outbox(state, created_at)',
+      'CREATE TABLE community_status(place_id TEXT PRIMARY KEY NOT NULL, body TEXT NOT NULL, fetched_at INTEGER NOT NULL)',
+      'CREATE TABLE sync_state(key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)',
+      `CREATE TABLE alert_history(
+  event_id TEXT PRIMARY KEY NOT NULL,
+  place_id TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  snap_name TEXT NOT NULL,
+  snap_layer TEXT NOT NULL,
+  data_version TEXT,
+  body TEXT
+)`,
+      'CREATE INDEX alert_history_place ON alert_history(place_id, at)',
+      'CREATE INDEX alert_history_at ON alert_history(at)',
+      `CREATE TABLE place_links(
+  old_id TEXT PRIMARY KEY NOT NULL,
+  new_id TEXT NOT NULL,
+  how TEXT NOT NULL,
+  needs_confirm INTEGER NOT NULL DEFAULT 0,
+  data_version TEXT NOT NULL,
+  at INTEGER NOT NULL
+)`,
+      `CREATE TABLE orphans(
+  place_id TEXT PRIMARY KEY NOT NULL,
+  reason TEXT NOT NULL,
+  since_data_version TEXT NOT NULL,
+  candidate_id TEXT,
+  dismissed INTEGER NOT NULL DEFAULT 0,
+  snap_name TEXT NOT NULL,
+  snap_layer TEXT NOT NULL,
+  snap_lat5 INTEGER NOT NULL,
+  snap_lon5 INTEGER NOT NULL,
+  at INTEGER NOT NULL
+)`,
+    ],
+  },
+]
+
+/** The database was written by a newer app: never write to it. */
+export class UserDbTooNew extends Error {
+  readonly found: number
+  readonly known: number
+  constructor(found: number, known: number) {
+    super(`the user database is at migration ${found}; this app knows up to ${known}`)
+    this.name = 'UserDbTooNew'
+    this.found = found
+    this.known = known
+  }
+}
+
+/** A migration failed and was rolled back: the database is as it was before it. */
+export class MigrationFailed extends Error {
+  readonly migrationId: number
+  constructor(id: number, cause: unknown) {
+    super(`migration ${id} failed: ${cause instanceof Error ? cause.message : String(cause)}`)
+    this.name = 'MigrationFailed'
+    this.migrationId = id
+    this.cause = cause
+  }
+}
+
+const CREATE_RECORD =
+  'CREATE TABLE IF NOT EXISTS schema_migrations(id INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at INTEGER NOT NULL)'
+
+/**
+ * Brings the user database up to the highest known migration, each in one transaction with its record. Throws
+ * UserDbTooNew (before any write) if a newer app wrote it, and MigrationFailed (after a rollback) if one fails.
+ */
+export async function migrateUserDb(
+  db: SqlDb,
+  now: number,
+  migrations: readonly Migration[] = MIGRATIONS,
+): Promise<{ applied: number[]; current: number }> {
+  await db.exec(CREATE_RECORD)
+  const rows = await db.all<{ m: number | null }>('SELECT COALESCE(MAX(id), 0) AS m FROM schema_migrations LIMIT 1')
+  const current = Number(rows[0]?.m ?? 0)
+  const highest = migrations.reduce((a, m) => Math.max(a, m.id), 0)
+  if (current > highest) throw new UserDbTooNew(current, highest)
+  const applied: number[] = []
+  for (const m of [...migrations].sort((a, b) => a.id - b.id)) {
+    if (m.id <= current) continue
+    try {
+      await db.transaction(async (tx) => {
+        for (const s of m.statements) await tx.exec(s)
+        await tx.run('INSERT INTO schema_migrations(id, name, applied_at) VALUES (?, ?, ?)', [m.id, m.name, now])
+      })
+    } catch (e) {
+      throw new MigrationFailed(m.id, e)
+    }
+    applied.push(m.id)
+  }
+  return { applied, current: Math.max(current, ...applied) }
+}
