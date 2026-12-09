@@ -31,7 +31,8 @@ test.describe('search, places near and the place card', () => {
     await testid(page, 'map-list').click()
     // "Kings" is folded to the same letters as "King’s": the place is found by a word typed the easy way.
     await testid(page, 'list-search').fill('kings tunnel')
-    await expect(testid(page, 'list-count').first()).toContainText('1')
+    // "1" alone would match "178 in view" before the words have been applied; the line says "1 match" once they have.
+    await expect(testid(page, 'list-count').first()).toHaveText('1 match')
     const row = testid(page, 'place-row-wd-q121677764')
     await expect(row).toContainText('King’s Cross Light Tunnel')
     await row.click()

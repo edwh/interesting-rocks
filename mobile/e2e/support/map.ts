@@ -84,6 +84,9 @@ export async function goOffline(context: BrowserContext): Promise<string[]> {
 export async function openCardFromList(page: Page, o: { search: string; id: string }): Promise<void> {
   await testid(page, 'map-list').click()
   await testid(page, 'list-search').fill(o.search)
+  // The words are applied after a short pause; until then the list still shows what is in view, and a row tapped now
+  // would open its card without the words ever being searched.
+  await expect(testid(page, 'list-count').first()).toContainText(/match/)
   await testid(page, `place-row-${o.id}`).click()
   await expect(testid(page, 'layer-card')).toBeVisible()
   await expect(testid(page, 'card-place')).toBeVisible()

@@ -64,6 +64,7 @@ test.describe('with the network off', () => {
     await testid(page, 'map-list').click()
     await expect(testid(page, 'list-count').first()).toBeVisible()
     await testid(page, 'list-search').fill('kelpies')
+    await expect(testid(page, 'list-count').first()).toHaveText('1 match')
     await expect(testid(page, 'place-row-kelpies')).toBeVisible()
     await expectCleanText(page, 'the list')
     await closeSheet(page)
