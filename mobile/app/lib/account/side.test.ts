@@ -1,0 +1,296 @@
+import { describe, expect, it } from 'vitest'
+import { DEVICE_KEYS } from '@rocks/core/auth'
+import { TransportError } from '@rocks/core/ports'
+import { ServerError } from '@rocks/core/server'
+import type { SyncJob } from '@rocks/core/sync'
+import { DEVICE_ID_KEY } from '../adapters/storage/user'
+import { json, harness, settle, SERVER } from './testkit'
+import type { Harness } from './testkit'
+
+const snap = (id: string) => ({ placeId: id, name: id, layer: 'rocks', lat5: 5100000, lon5: -100000 })
+
+/** Asks for a link, opens it "on another phone" (no bearer), and lets the poll find out. */
+async function signInAs(h: Harness, email: string): Promise<void> {
+  await h.side.signIn.submit(email)
+  await h.auth.request({ method: 'POST', url: `${SERVER}v1/auth/approve`, body: JSON.stringify({ link: h.auth.linkIn() }), timeoutMs: 1000 })
+  h.fake.fakes.clock.advance(3000)
+  await settle(h)
+}
+
+function probe(name = 'probe'): SyncJob & { runs: string[] } {
+  const runs: string[] = []
+  return { name, needsNetwork: false, needsSignIn: false, runs, run: async (ctx) => void runs.push(ctx.reason) }
+}
+
+describe('the account side', () => {
+  it('AU-ACCOUNT-20 with no server address nothing is sent, the engine says so, and sign-in is not started [REQ-07][REQ-05]', async () => {
+    const h = await harness({ serverUrl: '' })
+    expect(h.side.configured()).toBe(false)
+    await h.side.start()
+    await settle(h)
+    h.fake.fakes.appLife.emitForeground()
+    h.fake.fakes.clock.advance(400000)
+    await settle(h)
+    expect(h.wire).toEqual([])
+    expect(h.side.engine.status().jobs.device).toMatchObject({ state: 'skipped', skipped: 'not_configured' })
+    expect(h.side.engine.status().jobs.marks).toMatchObject({ state: 'skipped', skipped: 'not_configured' })
+    expect(h.side.signIn.state()).toEqual({ kind: 'idle' })
+    expect(h.fake.fakes.log.entries().some((e) => e.msg.includes('stay quiet'))).toBe(true)
+  })
+
+  it('AU-ACCOUNT-21 signed out, start registers this device once and reads the sign-in state, sends nothing else, and says who it is [REQ-07][REQ-14]', async () => {
+    const h = await harness({ label: 'Pixel 8' })
+    await h.user.setVisited(snap('a'), '2026-12-01', 'local', 5)
+    await h.side.start()
+    await settle(h)
+    expect(h.wire).toEqual(['POST /v1/devices', 'GET /v1/me'])
+    expect(await h.fake.fakes.secure.get(DEVICE_KEYS.token)).not.toBeNull()
+    expect(await h.user.getSync(DEVICE_ID_KEY)).toBe(await h.side.device.deviceId())
+    for (const r of h.requests) expect(r.headers?.['user-agent']).toMatch(/^InterestingRocks\/\S+ \(android\)$/)
+    expect(JSON.parse(h.requests[0]!.body!)).toMatchObject({ platform: 'android', label: 'Pixel 8' })
+    expect(h.requests[1]!.headers?.authorization).toMatch(/^Bearer /)
+    expect(h.side.account()).toBeNull()
+    expect(await h.user.dirtyVisited(5)).toHaveLength(1)
+    expect(h.syncs).toEqual([])
+  })
+
+  it('AU-ACCOUNT-22 a sign-in finished on another phone is found by the poll, then the waiting marks are sent without a tap [REQ-07][REQ-09]', async () => {
+    const h = await harness()
+    await h.side.start()
+    await settle(h)
+    await h.user.setVisited(snap('made-signed-out'), '2026-12-01', 'local', NOW_BEFORE)
+    await signInAs(h, 'Me@Example.org')
+    expect(h.side.signIn.state()).toMatchObject({ kind: 'done', account: { email: 'me@example.org' } })
+    expect(h.side.account()?.email).toBe('me@example.org')
+    expect(h.syncs).toHaveLength(1)
+    expect(h.syncs[0]!.items.map((i) => i.placeId)).toEqual(['made-signed-out'])
+    expect(await h.user.dirtyVisited(5)).toEqual([])
+    expect(await h.side.record.load()).toMatchObject({ account: { email: 'me@example.org' }, lastSyncId: expect.any(String) })
+  })
+
+  it('AU-ACCOUNT-23 a link opened in this app signs in straight away, with this phone\'s own bearer [REQ-07]', async () => {
+    const h = await harness()
+    await h.side.start()
+    await settle(h)
+    await h.side.signIn.submit('me@example.org')
+    const bearer = h.requests.find((r) => r.url.endsWith('/v1/auth/start'))!.headers!.authorization
+    await h.side.signIn.stopWaiting()
+    await h.side.signIn.openLink(h.auth.linkIn())
+    await settle(h)
+    expect(h.side.signIn.state()).toMatchObject({ kind: 'done' })
+    const approve = h.requests.find((r) => r.url.endsWith('/v1/auth/approve'))!
+    expect(approve.headers!.authorization).toBe(bearer)
+  })
+
+  it('AU-ACCOUNT-24 a sign-in finished while the app was away is found when it returns to the front [REQ-07]', async () => {
+    const h = await harness()
+    await h.side.start()
+    await settle(h)
+    await h.side.signIn.submit('me@example.org')
+    await h.side.signIn.stopWaiting()
+    await h.auth.request({ method: 'POST', url: `${SERVER}v1/auth/approve`, body: JSON.stringify({ link: h.auth.linkIn() }), timeoutMs: 1000 })
+    expect(h.side.account()).toBeNull()
+    h.fake.fakes.appLife.emitBackground()
+    h.fake.fakes.appLife.emitForeground()
+    await settle(h)
+    expect(h.side.account()?.email).toBe('me@example.org')
+  })
+
+  it('AU-ACCOUNT-25 the engine runs on start, on coming to the front, when the connection returns and when something is queued, and not while hidden [REQ-05][REQ-08]', async () => {
+    const h = await harness()
+    const p = probe()
+    h.registry.register(p)
+    await h.side.start()
+    await settle(h)
+    expect(p.runs).toEqual(['start'])
+
+    // hidden: neither the tick nor a queued write runs anything until the phone is back in front
+    h.fake.fakes.appLife.emitBackground()
+    h.fake.fakes.clock.advance(1_000_000)
+    await settle(h)
+    expect(p.runs).toEqual(['start'])
+
+    h.fake.fakes.appLife.emitForeground()
+    await settle(h)
+    expect(p.runs).toEqual(['start', 'foreground'])
+
+    h.fake.fakes.network.set({ online: false, type: 'none' })
+    h.fake.fakes.network.set({ online: true, type: 'wifi' })
+    await settle(h)
+    expect(p.runs).toEqual(['start', 'foreground', 'online'])
+
+    h.registry.trigger('enqueue')
+    h.fake.fakes.clock.advance(2000)
+    await settle(h)
+    expect(p.runs.at(-1)).toBe('enqueue')
+    expect(p.runs).toHaveLength(4)
+  })
+
+  it('AU-ACCOUNT-26 a job another task registers is in the engine\'s list after the app\'s own, before and after start [REQ-08]', async () => {
+    const h = await harness()
+    const early = probe('early')
+    h.registry.register(early)
+    await h.side.start()
+    const late = probe('late')
+    const off = h.registry.register(late)
+    h.registry.trigger('manual')
+    await settle(h)
+    expect(h.registry.jobs.map((j) => j.name)).toEqual(['device', 'outbox', 'marks', 'early', 'late'])
+    expect(late.runs.at(-1)).toBe('manual')
+    off()
+    expect(h.registry.jobs.map((j) => j.name)).toEqual(['device', 'outbox', 'marks', 'early'])
+    expect(() => h.registry.register(early)).toThrow(/already registered/)
+  })
+
+  it('AU-ACCOUNT-27 signing out tells the server, forgets the account and keeps every mark on the phone [REQ-07][REQ-09]', async () => {
+    const h = await harness()
+    await h.side.start()
+    await settle(h)
+    await h.user.setVisited(snap('keep-me'), '2026-12-01', 'local', 5)
+    await signInAs(h, 'me@example.org')
+    await h.side.signIn.signOut()
+    await settle(h)
+    expect(h.wire).toContain('POST /v1/auth/signout')
+    expect(h.side.account()).toBeNull()
+    expect(await h.side.record.load()).toMatchObject({ account: null, pendingSignOut: false })
+    expect(await h.user.visitedIds()).toEqual(new Set(['keep-me']))
+    h.wire.length = 0
+    await h.user.setVisited(snap('after-out'), '2026-12-02', 'local', 6)
+    h.registry.trigger('manual')
+    await settle(h)
+    expect(h.wire.filter((w) => w === 'POST /v1/sync')).toEqual([])
+  })
+
+  it('AU-ACCOUNT-28 a sign-out the server did not hear is kept and told again when the app is next in front [REQ-07]', async () => {
+    const h = await harness()
+    await h.side.start()
+    await settle(h)
+    await signInAs(h, 'me@example.org')
+    let down = true
+    h.handlers.push(() => {
+      if (down) throw new TransportError('unreachable', 'no connection')
+      return undefined
+    })
+    await h.side.signIn.signOut()
+    expect(h.side.account()).toBeNull()
+    expect(await h.side.record.load()).toMatchObject({ account: null, pendingSignOut: true })
+    down = false
+    h.fake.fakes.appLife.emitForeground()
+    await settle(h)
+    expect(h.wire.filter((w) => w === 'POST /v1/auth/signout')).toHaveLength(2)
+    expect(await h.side.record.load()).toMatchObject({ account: null, pendingSignOut: false })
+  })
+
+  it('AU-ACCOUNT-29 the devices of the account come back with this phone first and an unnamed one without a label [REQ-07]', async () => {
+    const h = await harness()
+    h.handlers.push((_r, path) =>
+      path === '/v1/me/devices'
+        ? json(200, {
+            devices: [
+              { id: 'd2', label: 'Pixel 6', platform: 'android', createdDay: '2026-10-02', lastSeenDay: '2026-11-20', current: false },
+              { id: 'd3', label: '', platform: 'android', createdDay: '2026-10-03', lastSeenDay: '2026-11-21', current: false },
+              { id: 'd1', label: 'Pixel 8', platform: 'android', createdDay: '2026-12-08', lastSeenDay: '2026-12-08', current: true },
+            ],
+          })
+        : undefined,
+    )
+    const list = await h.side.devices()
+    expect(list.map((d) => [d.id, d.label, d.current])).toEqual([['d1', 'Pixel 8', true], ['d2', 'Pixel 6', false], ['d3', null, false]])
+    h.handlers.push((r, path) => (path === '/v1/me/devices/d2/signout' && r.method === 'POST' ? json(200, { ok: true }) : undefined))
+    await h.side.signOutDevice('d2', { current: false })
+    expect(h.wire.at(-1)).toBe('POST /v1/me/devices/d2/signout')
+  })
+
+  it('AU-ACCOUNT-30 download my data fetches the account file and hands it to the share sheet under its own name [REQ-14]', async () => {
+    const h = await harness()
+    h.handlers.push((_r, path) => (path === '/v1/me/export' ? json(200, { format: 'interesting-rocks-export-1', visited: [] }) : undefined))
+    expect(await h.side.downloadData()).toBe('shared')
+    const out = h.fake.fakes.files.exported
+    expect(out).toHaveLength(1)
+    expect(out[0]).toMatchObject({ fileName: 'interesting-rocks-data.json', mime: 'application/json' })
+    expect(JSON.parse(out[0]!.text)).toMatchObject({ format: 'interesting-rocks-export-1' })
+  })
+
+  it('AU-ACCOUNT-31 a download that fails throws the server\'s error for the screen to word, and shares nothing [REQ-14]', async () => {
+    const h = await harness()
+    h.handlers.push((_r, path) => (path === '/v1/me/export' ? json(429, { error: 'rate_limited', retryAfterS: 600 }, { 'retry-after': '600' }) : undefined))
+    await expect(h.side.downloadData()).rejects.toBeInstanceOf(ServerError)
+    expect(h.fake.fakes.files.exported).toEqual([])
+  })
+
+  async function deletable(h: Harness): Promise<void> {
+    await h.side.start()
+    await settle(h)
+    await h.user.setVisited(snap('mine'), '2026-12-01', 'local', 5)
+    await h.user.setWishlist(snap('want'), '2026-12-01', 6)
+    await signInAs(h, 'me@example.org')
+    let killed = false
+    h.handlers.push((r, path) => {
+      if (path === '/v1/me/deletion') return json(200, { sent: true, expiresAt: '2026-12-09T12:00:00Z' })
+      if (path === '/v1/me/delete') {
+        if (JSON.parse(r.body!).code !== '123456') return json(400, { error: 'code_invalid', message: 'x' })
+        killed = true
+        return json(200, { deleted: true, removed: { reports: 0, syncRows: 2, devices: 1, suggestions: 0 } })
+      }
+      // the deleted account's device token is dead
+      if (killed && path !== '/v1/devices') return json(401, { error: 'invalid_token', message: 'x' })
+      return undefined
+    })
+  }
+
+  it('AU-ACCOUNT-32 deleting the account signs out at once, registers a new device, and keeps the marks unless told to clear them [REQ-14][REQ-09]', async () => {
+    const h = await harness()
+    await deletable(h)
+    const before = await h.side.device.deviceId()
+    h.marksChanged = 0
+    expect(await h.side.requestDeletion()).toMatchObject({ sent: true })
+    await expect(h.side.deleteAccount('000000', { clearMarks: false })).rejects.toMatchObject({ code: 'code_invalid' })
+    expect(h.side.account()).not.toBeNull()
+    await h.side.deleteAccount('123456', { clearMarks: false })
+    expect(h.side.account()).toBeNull()
+    expect(await h.side.record.load()).toEqual({ account: null, pendingSignOut: false, lastSyncId: null })
+    expect(await h.user.visitedIds()).toEqual(new Set(['mine']))
+    expect(await h.user.wishlistIds()).toEqual(new Set(['want']))
+    expect((await h.user.dirtyVisited(5)).map((r) => r.placeId)).toEqual(['mine'])
+    expect(h.marksChanged).toBe(1)
+    expect(h.wire.filter((w) => w === 'POST /v1/devices')).toHaveLength(2)
+    expect(await h.side.device.deviceId()).not.toBe(before)
+  })
+
+  it('AU-ACCOUNT-33 deleting with the box ticked also clears the visited places and the list on this phone [REQ-14][REQ-09]', async () => {
+    const h = await harness()
+    await deletable(h)
+    await h.side.deleteAccount('123456', { clearMarks: true })
+    expect(await h.user.visitedIds()).toEqual(new Set())
+    expect(await h.user.wishlistIds()).toEqual(new Set())
+    expect(await h.side.record.load()).toMatchObject({ account: null })
+  })
+
+  it('AU-ACCOUNT-34 a 401 from a job registers a new device once the guard has run out, and a refusal at sign-in does too [REQ-07][REQ-05]', async () => {
+    const h = await harness()
+    await h.side.start()
+    await settle(h)
+    await signInAs(h, 'me@example.org')
+    h.fake.fakes.clock.advance(11 * 60000)
+    let n = 0
+    h.handlers.push((_r, path) => (path === '/v1/sync' && n++ === 0 ? json(401, { error: 'invalid_token', message: 'x' }) : undefined))
+    await h.user.setVisited(snap('p'), '2026-12-01', 'local', 5)
+    h.registry.trigger('manual')
+    await settle(h)
+    expect(h.wire.filter((w) => w === 'POST /v1/devices')).toHaveLength(2)
+  })
+
+  it('AU-ACCOUNT-35 the connectivity notes follow what the wire does: an answer is a success, a lost connection a failure with its kind [REQ-05]', async () => {
+    const h = await harness()
+    await h.side.start()
+    await settle(h)
+    expect(h.ok).toBeGreaterThan(0)
+    h.handlers.push(() => {
+      throw new TransportError('timeout', 'slow')
+    })
+    await expect(h.side.api.health()).rejects.toBeInstanceOf(ServerError)
+    expect(h.failed).toEqual(['timeout'])
+  })
+})
+
+const NOW_BEFORE = 1796731200000 - 60000

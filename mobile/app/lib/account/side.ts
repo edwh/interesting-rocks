@@ -1,0 +1,283 @@
+// The account side of the app, built in stage B (architecture.md 6.1 step 8) so the first paint never waits for it: the
+// server client over the native HTTP adapter, this install's device identity, the remembered sign-in and the machine that
+// follows it, the report outbox and the sync engine with its jobs. Framework-free: the stores and the boot plugin hand it
+// the services and the open user database, and everything it does is tested here with fakes.
+//
+// With no server address set nothing is sent: the engine still runs (so its status says "not configured") but every job
+// that needs a server is skipped, sign-in is not started, and the screens say so plainly.
+import type { AccountInfo, AccountDevice, ClientPlatform } from '@rocks/core/api'
+import { DEVICE_KEYS, DeviceIdentity, SignInMachine } from '@rocks/core/auth'
+import type { SignInDelays } from '@rocks/core/auth'
+import { TransportError } from '@rocks/core/ports'
+import type { HttpPort, HttpRequest, HttpResponse, Services, UserStore } from '@rocks/core/ports'
+import { ReportOutbox } from '@rocks/core/reports'
+import { ServerClient, createServerApi } from '@rocks/core/server'
+import type { ServerApi } from '@rocks/core/server'
+import { DEFAULT_SYNC_DELAYS, DeviceJob, OutboxJob, SyncEngine } from '@rocks/core/sync'
+import type { SyncDelays } from '@rocks/core/sync'
+import { DEVICE_ID_KEY } from '../adapters/storage/user'
+import { AccountMarksJob, adoptAccountRows } from '../sync/marks'
+import type { SyncRegistry } from '../sync/registry'
+import { UserDbAccountStore } from './record'
+
+export const EXPORT_FILE_NAME = 'interesting-rocks-data.json'
+
+export interface AccountSideDeps {
+  services: Pick<Services, 'clock' | 'prefs' | 'secure' | 'http' | 'network' | 'appLife' | 'log' | 'config' | 'files'>
+  /** The open user database. */
+  user: UserStore
+  registry: SyncRegistry
+  platform: ClientPlatform
+  /** The phone model for the device list, when known. */
+  label?: string
+  rand?: () => number
+  delays?: Partial<SignInDelays & SyncDelays & { deviceGraceMs: number }>
+  /** Rows of visited or wishlist changed under the marks store (pulled, set aside, brought back or cleared): read them again. */
+  onMarksChanged: () => void | Promise<void>
+  /** Any answer from the server came back, or a request could not reach it (the connectivity store's two notes). */
+  onServerOk?: () => void
+  onServerFailure?: (kind: 'unreachable' | 'timeout') => void
+}
+
+export interface DeviceView {
+  id: string
+  /** The phone model the device registered with, or null (shown as "Unnamed device"). */
+  label: string | null
+  current: boolean
+  createdDay: string
+  lastSeenDay: string
+}
+
+const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e))
+
+export class AccountSide {
+  readonly client: ServerClient
+  readonly api: ServerApi
+  readonly device: DeviceIdentity
+  readonly signIn: SignInMachine
+  readonly outbox: ReportOutbox
+  readonly engine: SyncEngine
+  readonly record: UserDbAccountStore
+  private skewMs = 0
+  private started = false
+  private readonly d: AccountSideDeps
+
+  constructor(deps: AccountSideDeps) {
+    this.d = deps
+    const { services } = deps
+    const { clock, log, config } = services
+
+    // Every answer or failure is a hint about whether the server is reachable (D-ARCH-09, architecture.md 8.1 "online").
+    const http: HttpPort = {
+      request: async (r: HttpRequest): Promise<HttpResponse> => {
+        try {
+          const res = await services.http.request(r)
+          deps.onServerOk?.()
+          this.engine?.noteReachable()
+          return res
+        } catch (e) {
+          if (e instanceof TransportError) deps.onServerFailure?.(e.kind)
+          throw e
+        }
+      },
+    }
+    this.client = new ServerClient({
+      http,
+      clock,
+      baseUrl: () => (config.serverUrl.trim() === '' ? null : config.serverUrl),
+      token: () => this.device.token(),
+      appVersion: config.version,
+      platform: deps.platform,
+    })
+    this.api = createServerApi(this.client)
+    this.device = new DeviceIdentity({
+      secure: services.secure,
+      prefs: services.prefs,
+      clock,
+      api: this.api,
+      log,
+      appVersion: config.version,
+      platform: deps.platform,
+      ...(deps.label ? { label: deps.label } : {}),
+      ...(deps.delays?.deviceGraceMs !== undefined ? { graceMs: deps.delays.deviceGraceMs } : {}),
+    })
+    this.record = new UserDbAccountStore(() => deps.user)
+    this.signIn = new SignInMachine({
+      api: this.api,
+      clock,
+      store: this.record,
+      log,
+      delays: { signInPollMs: deps.delays?.signInPollMs ?? 3000, signInGiveUpMs: deps.delays?.signInGiveUpMs ?? 900000 },
+      ensureDevice: () => this.device.ensure(),
+    })
+    this.outbox = new ReportOutbox({ store: deps.user, clock, api: this.api, log, clockCorrectionMs: () => this.skewMs })
+
+    const marks = new AccountMarksJob({
+      store: deps.user,
+      api: this.api,
+      clock,
+      log,
+      account: () => this.account(),
+      onRowsChanged: () => deps.onMarksChanged(),
+      onSkew: (ms) => (this.skewMs = ms),
+    })
+    deps.registry.prepend([new DeviceJob(this.device), new OutboxJob(this.outbox), marks])
+    this.engine = new SyncEngine({
+      clock,
+      network: services.network,
+      appLife: services.appLife,
+      jobs: deps.registry.jobs,
+      log,
+      rand: deps.rand ?? Math.random,
+      delays: { ...DEFAULT_SYNC_DELAYS, ...pick(deps.delays, ['retryBaseMs', 'syncEnqueueDebounceMs', 'syncForegroundMinGapMs', 'syncTickMs']) },
+      configured: () => this.configured(),
+      signedIn: () => this.account() !== null,
+      onUnauthorised: () => this.device.handleUnauthorised(),
+      // Returning to the front re-reads the sign-in state, whether or not the engine then decides to run (architecture.md 5.4).
+      onForeground: () => {
+        if (this.configured()) void this.signIn.onForeground().catch((e: unknown) => log.warn('account', 'foreground read failed', { error: errText(e) }))
+      },
+    })
+    deps.registry.attach(this.engine)
+  }
+
+  /** A server address is set in this copy of the app. */
+  configured(): boolean {
+    return this.d.services.config.serverUrl.trim() !== ''
+  }
+
+  /** The signed-in account as the machine last knew it, or null. */
+  account(): AccountInfo | null {
+    const s = this.signIn.state()
+    return s.kind === 'done' ? s.account : null
+  }
+
+  /**
+   * Stage B: remember the device id for the marks' writer, show the remembered sign-in at once and ask the server about it,
+   * then start the engine, which registers the device and sends what is waiting. Never throws.
+   */
+  async start(): Promise<void> {
+    if (this.started) return
+    this.started = true
+    const { log } = this.d.services
+    this.signIn.onAccountChange((prev, next) => void this.accountChanged(prev, next))
+    this.signIn.subscribe((s) => {
+      // The server forgot this device: register a new one (at most once in ten minutes) so the next try can work.
+      if (s.kind === 'error' && s.code === 'invalid_token') void this.device.handleUnauthorised().catch((e: unknown) => log.warn('account', 'new device failed', { error: errText(e) }))
+    })
+    if (!this.configured()) {
+      log.info('account', 'no server address: accounts and sync stay quiet')
+      this.engine.start()
+      return
+    }
+    // The very first start of an install registers the device before anything is read (there is nothing to read without a token).
+    try {
+      if ((await this.device.token()) === null) await this.device.ensure()
+    } catch (e) {
+      log.warn('account', 'this device could not be registered yet', { error: errText(e) })
+    }
+    this.device.onRegistered((id) => {
+      void this.rememberDevice(id)
+      // A device registered later is anonymous: read the sign-in state again (core/src/auth/signin.ts onForeground).
+      void this.signIn.onForeground().catch(() => undefined)
+    })
+    try {
+      await this.rememberDevice(await this.device.deviceId())
+      this.skewMs = Number((await this.d.user.getSync('marks.skewMs')) ?? 0) || 0
+    } catch (e) {
+      log.warn('account', 'device id could not be kept for the marks', { error: errText(e) })
+    }
+    this.engine.start()
+    try {
+      await this.signIn.start()
+    } catch (e) {
+      log.warn('account', 'sign-in state could not be read', { error: errText(e) })
+    }
+  }
+
+  stop(): void {
+    this.engine.stop()
+    this.d.registry.attach(null)
+    this.started = false
+  }
+
+  private async rememberDevice(id: string | null): Promise<void> {
+    if (id !== null) await this.d.user.setSync(DEVICE_ID_KEY, id)
+  }
+
+  /** A sign-in (or sign-out) finished: make the marks the signed-in account's and send what is waiting. */
+  private async accountChanged(prev: AccountInfo | null, next: AccountInfo | null): Promise<void> {
+    const { log } = this.d.services
+    void prev
+    if (next === null) return
+    try {
+      if (await adoptAccountRows(this.d.user, next.syncId)) await this.d.onMarksChanged()
+    } catch (e) {
+      log.warn('account', 'the marks could not be made this account\'s', { error: errText(e) })
+    }
+    this.engine.trigger('manual')
+  }
+
+  // ---- account screen ----
+
+  /** The devices signed in to this account, this phone first. */
+  async devices(): Promise<DeviceView[]> {
+    const res = await this.api.account.devices()
+    const list = res.devices.map(
+      (x: AccountDevice): DeviceView => ({ id: x.id, label: x.label === undefined || x.label === '' ? null : x.label, current: x.current === true, createdDay: x.createdDay, lastSeenDay: x.lastSeenDay }),
+    )
+    return list.sort((a, b) => Number(b.current) - Number(a.current))
+  }
+
+  /** Signs another device out. This phone goes through the machine, so the screens and the remembered state follow. */
+  async signOutDevice(id: string, o: { current: boolean }): Promise<void> {
+    if (o.current) {
+      await this.signIn.signOut()
+      return
+    }
+    await this.api.account.signOutDevice(id)
+  }
+
+  /** Fetches the account's data file and hands it to the share sheet; nothing is written to shared storage. */
+  async downloadData(): Promise<'shared' | 'saved' | 'cancelled'> {
+    const body = await this.client.request({ method: 'GET', path: '/v1/me/export', timeoutMs: 60000 })
+    return this.d.services.files.exportFile({ fileName: EXPORT_FILE_NAME, mime: 'application/json', text: JSON.stringify(body, null, 2) })
+  }
+
+  requestDeletion(): Promise<{ sent: boolean; expiresAt: string }> {
+    return this.api.account.requestDeletion()
+  }
+
+  /**
+   * Deletes the account with the emailed code (E21). The server has then ended this device's token, so this phone signs out at
+   * once, forgets the account, clears the marks only if asked (otherwise they stay and go to whichever account comes next),
+   * and registers a new device so signing in again can work. The places database is never touched.
+   */
+  async deleteAccount(code: string, o: { clearMarks: boolean }): Promise<void> {
+    await this.api.account.deleteAccount(code)
+    const { log } = this.d.services
+    try {
+      await this.signIn.signOut()
+    } catch (e) {
+      log.warn('account', 'sign-out after deleting failed', { error: errText(e) })
+    }
+    await this.record.save({ account: null, pendingSignOut: false, lastSyncId: null })
+    await this.d.user.detachMarks({ clear: o.clearMarks })
+    await this.d.onMarksChanged()
+    // The server ended this device's token with the account: forget it and register another at once.
+    await this.d.services.secure.remove(DEVICE_KEYS.token)
+    await this.d.services.prefs.remove(DEVICE_KEYS.issued)
+    try {
+      await this.device.ensure()
+    } catch (e) {
+      log.warn('account', 'a new device could not be registered after deleting', { error: errText(e) })
+    }
+  }
+}
+
+function pick<T extends object, K extends keyof T>(o: T | undefined, keys: readonly K[]): Partial<Pick<T, K>> {
+  const out: Partial<Pick<T, K>> = {}
+  if (o === undefined) return out
+  for (const k of keys) if (o[k] !== undefined) out[k] = o[k]
+  return out
+}
