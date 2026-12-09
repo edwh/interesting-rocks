@@ -100,6 +100,8 @@ run-data:
 	node --test $(SCRIPT_TESTS)
 	@# The corrections round trip of the server (apply-corrections.mjs, design server.md 8.4).
 	node --test $(sort $(wildcard scripts/layers/test/*.test.mjs))
+	@# The source checker (scripts/checker/README.md): fixtures only, no network, an injected clock.
+	node --test $(sort $(wildcard scripts/checker/test/*.test.mjs))
 	node scripts/app/extract-text.mjs --check
 	node scripts/app/gen-tokens.mjs --check
 	node scripts/app/gen-native-text.mjs --check
