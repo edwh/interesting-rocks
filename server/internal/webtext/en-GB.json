@@ -29,7 +29,7 @@
   "page.signin.done": "You are signed in. Go back to the app.",
   "page.signin.failed": "This link has expired or has already been used. Ask for a new one in the app.",
   "page.delete.title": "Delete your Interesting Rocks account",
-  "page.delete.body": "This deletes your account and the reports you sent from our server, straight away. The counts from your reports come off the places. Anything already used to correct the map for everyone stays, with nothing linking it to you.",
+  "page.delete.body": "This deletes your account and the reports you sent, straight away. Their counts come off the places. Corrections already made to the map stay, with nothing linking them to you. Backups and logs holding your details go within 14 days.",
   "page.delete.email": "Email address",
   "page.delete.send": "Send me a link",
   "page.delete.neutral": "If that address has an account we have emailed it a link. It works for 30 minutes.",
