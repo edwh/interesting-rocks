@@ -1,12 +1,29 @@
 // The rows of the Menu (ux.md S-02) as plain data: which rows there are, their words and whether one needs
 // attention. A row whose screen does not exist in this build is left out, so the Menu never offers a door that
 // opens nothing (alerts, reports and sign-in arrive with later milestones and their rows appear with them).
-// text-keys: menu.alerts_open menu.alerts_exploring menu.alerts_problem
+// text-keys: menu.alerts_open menu.alerts_exploring menu.alerts_ready menu.alerts_problem
 import { ROUTE } from '@rocks/core/nav'
+import type { AlertMode } from '@rocks/core/ports'
 import { fmtNumber } from '@rocks/core/format'
 import { t } from '@rocks/core/text'
+import type { SetupState } from '~/lib/alerts/setup'
 
-export type AlertsState = 'off' | 'open' | 'exploring' | 'problem'
+export type AlertsState = 'off' | 'open' | 'exploring' | 'ready' | 'problem'
+
+/**
+ * What the alerts row says: what is happening now, not the mode chosen (ux.md S-02). Exploring is named only while it
+ * runs; chosen but stopped, or with its set-up unfinished, it is ready to start.
+ */
+export function alertsMenuState(mode: AlertMode, st: SetupState): AlertsState {
+  if (mode === 'off') return 'off'
+  if (mode === 'exploring') {
+    if (st === 'running') return 'exploring'
+    if (st === 'unavailable') return 'off'
+    if (st === 'paused' || st.endsWith('_refused') || st === 'location_approximate' || st === 'location_services_off') return 'problem'
+    return 'ready'
+  }
+  return st === 'location_refused' || st === 'location_approximate' ? 'problem' : 'open'
+}
 
 export interface MenuState {
   alerts: AlertsState
@@ -35,6 +52,7 @@ const ALERTS_SUB: Readonly<Record<AlertsState, Parameters<typeof t>[0]>> = {
   off: 'menu.alerts_off',
   open: 'menu.alerts_open',
   exploring: 'menu.alerts_exploring',
+  ready: 'menu.alerts_ready',
   problem: 'menu.alerts_problem',
 }
 

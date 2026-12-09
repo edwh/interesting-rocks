@@ -8,6 +8,8 @@ import { defineStore } from 'pinia'
 import { t } from '@rocks/core/text'
 import type { AlertSettings, ListenerHandle, NotificationTap } from '@rocks/core/ports'
 import { useServices } from '~/composables/useServices'
+import { alertsMenuState } from '~/components/menu/menuRows'
+import type { AlertsState as MenuAlertsState } from '~/components/menu/menuRows'
 import { SetupChain } from '~/lib/alerts/chain'
 import type { ChainEnd } from '~/lib/alerts/chain'
 import { AlertsController } from '~/lib/alerts/controller'
@@ -353,14 +355,8 @@ export const useAlertsStore = defineStore('alerts', () => {
   const mode = computed(() => state.value.prefs.mode)
   const setup = computed(() => state.value.setup)
   const card = computed(() => state.value.card)
-  /** What the menu row says (menuRows.ts): off, the while-open mode, exploring, or "needs your attention". */
-  const menuState = computed<'off' | 'open' | 'exploring' | 'problem'>(() => {
-    const s = state.value
-    if (s.prefs.mode === 'off') return 'off'
-    const st = s.setup.state
-    if (s.prefs.mode === 'exploring') return st === 'running' ? 'exploring' : st === 'paused' || st.endsWith('_refused') || st === 'location_approximate' || st === 'location_services_off' ? 'problem' : 'exploring'
-    return st === 'location_refused' || st === 'location_approximate' ? 'problem' : 'open'
-  })
+  /** What the menu row says (menuRows.ts): what is happening now, not the mode chosen. */
+  const menuState = computed<MenuAlertsState>(() => alertsMenuState(state.value.prefs.mode, state.value.setup.state))
 
   return {
     state, mode, setup, card, menuState, handedOver,

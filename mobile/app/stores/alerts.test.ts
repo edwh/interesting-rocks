@@ -59,7 +59,8 @@ describe('the alerts store', () => {
     expect(alerts.log[0]?.name).toBe('configure')
     expect(alerts.settings).toMatchObject({ nearness: 'close', units: 'mi' })
     expect(s.setup.state).toBe('ready')
-    expect(s.menuState).toBe('exploring')
+    // exploring is chosen but not running: the menu says it is ready to start, not "Exploring"
+    expect(s.menuState).toBe('ready')
   })
 
   it('AU-ALERT-91 a Mark visited from a notification becomes a visited mark with the source notification, once, and the marks store shows it [REQ-12][REQ-09]', async () => {

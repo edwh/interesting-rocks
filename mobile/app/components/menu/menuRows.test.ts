@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ROUTE } from '@rocks/core/nav'
 import { t } from '@rocks/core/text'
-import { menuRows } from './menuRows'
+import { alertsMenuState, menuRows } from './menuRows'
 import type { MenuState } from './menuRows'
 
 const all = () => true
@@ -19,7 +19,25 @@ describe('menu rows', () => {
     expect(menuRows(state(), all).filter((r) => r.problem)).toHaveLength(0)
   })
 
-  it('AU-MENU-02 the places row counts visited and the list, the reports row counts what waits and a failed report has the dot [REQ-03][REQ-09]', () => {
+  it('AU-MENU-05 the alerts row says what is happening now, not the chosen mode: exploring only while it runs, ready to start when it is stopped [REQ-12]', () => {
+    expect(alertsMenuState('exploring', 'running')).toBe('exploring')
+    for (const st of ['ready', 'needs_disclosure', 'needs_notifications', 'needs_location', 'needs_data'] as const) {
+      expect(alertsMenuState('exploring', st), st).toBe('ready')
+    }
+    for (const st of ['paused', 'notifications_refused', 'location_refused', 'location_approximate', 'location_services_off'] as const) {
+      expect(alertsMenuState('exploring', st), st).toBe('problem')
+    }
+    expect(alertsMenuState('exploring', 'unavailable')).toBe('off')
+    expect(alertsMenuState('off', 'off')).toBe('off')
+    expect(alertsMenuState('whileOpen', 'open')).toBe('open')
+    expect(alertsMenuState('whileOpen', 'location_refused')).toBe('problem')
+    expect(sub(menuRows(state({ alerts: 'ready' }), all), 'alerts')).toBe('Ready to start')
+    expect(sub(menuRows(state({ alerts: 'exploring' }), all), 'alerts')).toBe('Exploring')
+    expect(sub(menuRows(state({ alerts: 'open' }), all), 'alerts')).toBe('On while the app is open')
+    expect(menuRows(state({ alerts: 'ready' }), all).find((r) => r.id === 'alerts')?.problem).toBe(false)
+  })
+
+  it('AU-MENU-02the places row counts visited and the list, the reports row counts what waits and a failed report has the dot [REQ-03][REQ-09]', () => {
     const rows = menuRows(state({ visited: 1234, wanted: 0 }), all)
     expect(sub(rows, 'places')).toBe('1,234 visited, 0 on your list')
     expect(sub(menuRows(state({ waiting: 0 }), all), 'reports')).toBe(t('menu.reports_none'))

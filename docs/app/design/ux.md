@@ -268,8 +268,9 @@ Tests:
 | `title` | Menu |
 | `alerts` | Nearby alerts |
 | `alerts_off` | Off |
-| `alerts_open` | While the app is open |
+| `alerts_open` | On while the app is open |
 | `alerts_exploring` | Exploring |
+| `alerts_ready` | Ready to start |
 | `alerts_problem` | Needs your attention |
 | `places` | Your places |
 | `places_sub` | {visited} visited, {wanted} on your list |
@@ -280,9 +281,14 @@ Tests:
 | `account_in` | Account |
 | `account_in_sub` | {email} |
 | `account_out` | Sign in |
-| `account_out_sub` | To send reports |
+| `account_out_sub` | To mark places and send reports |
 | `settings` | Settings |
 | `open_label` | Open menu |
+
+The alerts row says what is happening now, not the mode chosen (`alertsMenuState` in `menuRows.ts`): `alerts_off`
+when nothing is chosen (or exploring cannot run on this phone); `alerts_exploring` only while exploring runs;
+`alerts_ready` when exploring is chosen but stopped or its set-up is not finished; `alerts_open` for the while-open
+mode; `alerts_problem` when a permission was refused, the position is approximate, location is off or exploring paused.
 
 Rows are 56 px tall, the whole row is the target, and a row with a problem (alerts needing attention, a report
 that failed) shows a small filled dot in `--limited`, with the words as well. Each row opens its full screen;
