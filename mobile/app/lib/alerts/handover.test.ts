@@ -3,11 +3,12 @@ import { FakeClock } from '@rocks/core/ports'
 import type { AlertOutboxRow, PlaceRow } from '@rocks/core/ports'
 import { FakeAlerts } from '../adapters/alerts/fake'
 import { FakeLog } from '../adapters/log/fake'
+import { FakePrefs } from '../adapters/prefs/fake'
 import { openFixtureStores } from '../adapters/storage/testing/fixtureStores'
 import type { FixtureStores } from '../adapters/storage/testing/fixtureStores'
 import { MarksSync, drainOutbox, handOver } from './handover'
 import type { HandoverDeps, MarkIds } from './handover'
-import { createVisitedApplier } from './outbox'
+import { APPLIED_KEY, createAppliedLedger, createVisitedApplier } from './outbox'
 import { defaultAlertsPrefs } from './settings'
 import { TapHandler } from './taps'
 
@@ -135,6 +136,40 @@ describe('the notification outbox', () => {
     expect(await drainOutbox({ alerts, log, applyVisited: apply })).toBe(1)
     expect(alerts.outbox).toEqual([])
     expect((await user.visitedPage(10, 0))[0]).toEqual(first)
+  })
+
+  it('AU-ALERT-46b a row that was applied is never applied again, even when the person un-marked the place before the replay [REQ-09]', async () => {
+    const user = stores.user
+    const log = new FakeLog()
+    const clock = new FakeClock({ nowMs: NOON })
+    const prefs = new FakePrefs()
+    const alerts = new FakeAlerts().setAvailable(true)
+    alerts.addOutboxRow({ placeId: place.id, atMs: NOON - 3600_000, snapshot: { name: place.name, layerKey: 'wells', lat5: place.lat5, lon5: place.lon5 } })
+    const apply = () => createVisitedApplier({ user, place: async () => null, clock, log, applied: createAppliedLedger(prefs, clock, log) })
+
+    alerts.failNext('ackOutbox') // applied, but the acknowledgement is lost: the row stays native
+    await drainOutbox({ alerts, log, applyVisited: apply() })
+    expect([...(await user.visitedIds())]).toEqual([place.id])
+    expect(alerts.outbox).toHaveLength(1)
+
+    await user.clearVisited(place.id, NOON) // the person changes their mind
+    // the next start: a new applier (a new ledger object over the same saved ids) sees the same row again
+    expect(await drainOutbox({ alerts, log, applyVisited: apply() })).toBe(1)
+    expect((await user.visitedIds()).size).toBe(0)
+    expect(alerts.outbox).toEqual([]) // and the row is acknowledged and gone
+  })
+
+  it('AU-ALERT-46c the ledger keeps ids for 30 days and no more, and a damaged one is read as empty [REQ-09]', async () => {
+    const log = new FakeLog()
+    const clock = new FakeClock({ nowMs: NOON })
+    const prefs = new FakePrefs()
+    const ledger = createAppliedLedger(prefs, clock, log)
+    await ledger.record(['old'])
+    clock.advance(31 * 86_400_000)
+    await ledger.record(['new'])
+    expect([...(await createAppliedLedger(prefs, clock, log).seen())]).toEqual(['new'])
+    await prefs.set(APPLIED_KEY, { not: 'a list' })
+    expect((await createAppliedLedger(prefs, clock, log).seen()).size).toBe(0)
   })
 
   it('AU-ALERT-47 the day of a visit is the local day of the tap, a row with no snapshot takes the place from the database, and an unknown place is still recorded by id [REQ-09]', async () => {

@@ -1,10 +1,14 @@
 // A "Mark visited" tapped on a notification becomes a visited mark (decisions I-09, alerts.md D-ALERT-11): the plugin
 // wrote an outbox row (place id, time, a snapshot of the place); the page applies the rows to the user database, with
 // the source `notification`, and then acknowledges them. It is not a report and carries no position. Applying is
-// idempotent by place id: a place that is already visited is left exactly as it is (the day of an earlier visit is
-// never moved by a replayed row), so a crash between the apply and the acknowledgement costs nothing.
+// idempotent twice over: a place that is already visited is left exactly as it is (the day of an earlier visit is
+// never moved by a replayed row), and a row id once applied is never applied again (the ledger below), so a crash
+// between the apply and the acknowledgement costs nothing, even when the person un-marks the place before the replay.
+// alerts.md 7.3 keeps the ids in a user-database table in the visit's own transaction; the ledger is the same rule held
+// in the app's preferences, written after the visit (a crash in between replays a row whose place is visited, which
+// changes nothing), so the user database needs no new table.
 import { isValidVisitDay, localDay, todayLocal } from '@rocks/core/places'
-import type { AlertOutboxRow, AppLog, PlaceRow, PlaceSnap, UserStore } from '@rocks/core/ports'
+import type { AlertOutboxRow, AppLog, Clock, PlaceRow, PlaceSnap, Prefs, UserStore } from '@rocks/core/ports'
 
 export interface OutboxDeps {
   user: Pick<UserStore, 'visitedIds' | 'setVisited'>
@@ -12,8 +16,49 @@ export interface OutboxDeps {
   place(id: string): Promise<{ row: PlaceRow; layerKey: string } | null>
   clock: { now(): number; offsetMinutes(atMs: number): number }
   log: Pick<AppLog, 'info' | 'warn'>
+  /** The ids of rows already applied; without it only the place-already-visited rule protects a replay. */
+  applied?: AppliedLedger
   /** Called once after a batch that wrote something, so the marks store and the map read the user database again. */
   written?(): Promise<void> | void
+}
+
+/** The row ids applied so far, kept for 30 days (alerts.md 7.3 step 6). */
+export interface AppliedLedger {
+  /** Never throws: an unreadable ledger is empty. */
+  seen(): Promise<Set<string>>
+  /** Adds ids; never throws. */
+  record(ids: readonly string[]): Promise<void>
+}
+
+export const APPLIED_KEY = 'ir.alerts.applied.v1'
+const KEEP_MS = 30 * 86_400_000
+
+export function createAppliedLedger(prefs: Prefs, clock: Pick<Clock, 'now'>, log: Pick<AppLog, 'warn'>): AppliedLedger {
+  const read = async (): Promise<Array<[string, number]>> => {
+    const raw = await prefs.get<unknown>(APPLIED_KEY, [])
+    if (!Array.isArray(raw)) return []
+    const now = clock.now()
+    return raw.filter((e): e is [string, number] => Array.isArray(e) && typeof e[0] === 'string' && typeof e[1] === 'number' && now - e[1] < KEEP_MS)
+  }
+  return {
+    async seen() {
+      try {
+        return new Set((await read()).map((e) => e[0]))
+      } catch (e) {
+        log.warn('alerts', 'the applied notification visits could not be read', { error: errText(e) })
+        return new Set()
+      }
+    },
+    async record(ids) {
+      if (ids.length === 0) return
+      try {
+        const kept = (await read()).filter((e) => !ids.includes(e[0]))
+        await prefs.set(APPLIED_KEY, [...kept, ...ids.map((id): [string, number] => [id, clock.now()])])
+      } catch (e) {
+        log.warn('alerts', 'the applied notification visits could not be saved', { error: errText(e) })
+      }
+    },
+  }
 }
 
 /** The source written to the visited row (data.md: local | notification | remote | report). */
@@ -47,10 +92,17 @@ export function createVisitedApplier(d: OutboxDeps): (rows: readonly AlertOutbox
       return safe
     }
     const today = todayLocal(d.clock)
+    const done = (await d.applied?.seen()) ?? new Set<string>()
+    const fresh: string[] = []
     let wrote = 0
     for (const row of [...rows].sort((a, b) => a.seq - b.seq)) {
+      if (done.has(row.id)) {
+        safe.push(row.id) // applied before: acknowledged again, written never
+        continue
+      }
       if (existing.has(row.placeId)) {
         safe.push(row.id)
+        fresh.push(row.id)
         continue
       }
       try {
@@ -58,11 +110,13 @@ export function createVisitedApplier(d: OutboxDeps): (rows: readonly AlertOutbox
         await d.user.setVisited(await snapOf(d, row), isValidVisitDay(day, today) ? day : today, NOTIFICATION_SOURCE, d.clock.now())
         existing.add(row.placeId)
         safe.push(row.id)
+        fresh.push(row.id)
         wrote++
       } catch (e) {
         d.log.warn('alerts', 'a visit from a notification could not be written', { error: errText(e) })
       }
     }
+    await d.applied?.record(fresh)
     if (wrote > 0) {
       try {
         await d.written?.()

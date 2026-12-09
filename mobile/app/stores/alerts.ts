@@ -13,7 +13,7 @@ import type { AlertsState } from '~/lib/alerts/controller'
 import { loadPathsSource, resolveDataFiles } from '~/lib/alerts/dataFiles'
 import { MarksSync, drainOutbox, handOver } from '~/lib/alerts/handover'
 import type { HandoverDeps } from '~/lib/alerts/handover'
-import { createVisitedApplier } from '~/lib/alerts/outbox'
+import { createAppliedLedger, createVisitedApplier } from '~/lib/alerts/outbox'
 import { forPlugin } from '~/lib/alerts/settings'
 import { TapHandler } from '~/lib/alerts/taps'
 import { WhileOpen } from '~/lib/alerts/whileOpen'
@@ -103,6 +103,7 @@ export const useAlertsStore = defineStore('alerts', () => {
           },
           clock,
           log,
+          applied: createAppliedLedger(prefs, clock, log),
           // The marks store reads the user database again so the map and the lists show the visit at once.
           written: () => marks.load(),
         })
