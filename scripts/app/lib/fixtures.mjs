@@ -18,7 +18,7 @@ export const roles = (v) => readJson(path.join(fixtureDir(v), 'roles.json'))
 
 /** Builds fixture v1 or v2 as `--fixture` does, into `out`; returns build()'s result. */
 export function buildFixture(v, out, extra = {}) {
-  return build({ repo: fixtureDir(v), photosRoot: PHOTOS_ROOT, out, ...extra })
+  return build({ repo: fixtureDir(v), photosRoot: PHOTOS_ROOT, out, tidyCredits: false, ...extra })
 }
 
 /** A fresh folder `build/app-data/test/<name>` (any older one is removed first). */

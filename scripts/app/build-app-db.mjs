@@ -68,6 +68,8 @@ function main(argv) {
     o.repo = path.join(REPO_ROOT, 'core/fixtures/places', args.fixture)
     o.photosRoot = path.join(REPO_ROOT, 'data/photos')
     o.out = path.join(REPO_ROOT, 'build/app-data', `fixture-${args.fixture}`)
+    // The fixtures hold the real data's untidy credits verbatim, and their versions are pinned (the app's tests name them).
+    o.tidyCredits = false
   }
   if (args.repo !== undefined) o.repo = path.resolve(args.repo)
   o.repo ??= process.cwd()

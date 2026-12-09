@@ -1,6 +1,7 @@
 // Reads data/layers.json and data/layers/*.json, checks them against the fail rules of data.md 4.5, repairs what
 // the design says to repair, and returns the layer rows and place rows the writer needs. Nothing here touches a
 // clock, a locale or the random generator.
+import { cleanArtist } from './artist.mjs'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -58,6 +59,7 @@ const isText = (v) => typeof v === 'string' && v.trim() !== ''
  */
 export function loadRepo(o) {
   const repo = path.resolve(o.repo)
+  const tidyCredits = o.tidyCredits ?? true
   const photosRoot = path.resolve(o.photosRoot ?? path.join(repo, 'data/photos'))
   const repairs = { namesTrimmed: [], idSynthesised: [], urlsGivenScheme: [], urlsDropped: [], emptyToNull: [] }
   const warnings = {
@@ -243,7 +245,8 @@ export function loadRepo(o) {
       emptied(`${id}.photo${pos}.date`)
       date = null
     }
-    return { pos, src: p.src, page: p.page, licence: p.license, artist: p.artist, title, date }
+    // The credit is the author's name, made tidy once here (lib/artist.mjs), never the upload note Commons gave.
+    return { pos, src: p.src, page: p.page, licence: p.license, artist: tidyCredits ? cleanArtist(p.artist, p.page) : p.artist, title, date }
   }
 
   // ---- F-02 per layer photo totals ----

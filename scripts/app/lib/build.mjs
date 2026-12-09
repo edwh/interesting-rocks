@@ -32,6 +32,7 @@ export function canonicalJson(value) {
  * @param {number} [o.revision]      default: <repo>/scripts/app/data-revision.txt, else 0
  * @param {string} [o.baselineFile]  default: <repo>/scripts/app/baseline.json when it exists
  * @param {boolean} [o.writeBaseline]
+ * @param {boolean} [o.tidyCredits]  make the artist of every photo a plain name (lib/artist.mjs); default true, false for the fixtures
  * @param {string[]} [o.accept]
  * @param {string} [o.bundle]
  * @param {(line: string) => void} [o.log]
@@ -46,7 +47,7 @@ export function build(o) {
 
   const t0 = performance.now()
   const aliasesFile = o.aliasesFile ?? path.join(repo, 'scripts/layers/id-aliases.json')
-  const loaded = loadRepo({ repo, photosRoot: o.photosRoot, aliasesFile })
+  const loaded = loadRepo({ repo, photosRoot: o.photosRoot, aliasesFile, tidyCredits: o.tidyCredits ?? true })
   const { layers, rows, aliases, dataDate, repairs, warnings } = loaded
   log(`read ${rows.length} places in ${layers.length} layers`)
 
