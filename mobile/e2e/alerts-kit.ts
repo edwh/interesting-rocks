@@ -3,6 +3,7 @@
 import type { BrowserContext, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 import { beaconsOf, testid } from './support/harness'
+import { closeReturnedMenu } from './support/map'
 import { fixturePlaces } from './support/fixtures'
 import type { FixturePlace } from './support/fixtures'
 
@@ -163,9 +164,10 @@ export async function offerNotNow(page: Page): Promise<void> {
 }
 
 /** Back to the map from a route page. */
+/** Back from Nearby alerts, reached by the Menu, to the map with the Menu closed again (BE-BACK-04's rule). */
 export async function backToMap(page: Page): Promise<void> {
   await testid(page, 'route-back').click()
-  await expect(testid(page, 'page-map')).toBeVisible()
+  await closeReturnedMenu(page)
 }
 
 // ---- a phone-like plugin in the page ----

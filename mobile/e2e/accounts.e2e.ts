@@ -2,14 +2,13 @@
 // phone (a report with its position, a mark, a removal, a withdrawal) is sent only under that person's account, waits while
 // someone else is signed in, and goes when its author signs in again. Sign-in is through the real screens and the server's
 // own mail (as signedin.e2e.ts); what the server holds is read from its database file.
-import { spawnSync } from 'node:child_process'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Browser, BrowserContext, Page } from '@playwright/test'
 import { nav, testid } from './support/harness'
 import { linkStartingWith, mailTo } from './support/mail'
 import { closeSheet, openCardFromList, startOnMap } from './support/map'
 import { controlNetwork, isLocal } from './support/net'
+import { serverRows } from './support/serverDb'
 
 const MAIL_DIR = process.env.IR_MAIL_DIR ?? ''
 const STATE_DIR = process.env.IR_STATE_DIR ?? ''
@@ -18,11 +17,6 @@ const PHONE = { viewport: { width: 412, height: 860 }, isMobile: true, hasTouch:
 /** Where the phone is: about 60 m from the Angel of the North, a GPS fix of ±8 m. */
 const HERE = { latitude: 54.9141, longitude: -1.5895, accuracy: 8 }
 
-function serverRows(sql: string): string[] {
-  const r = spawnSync('sqlite3', ['-readonly', join(STATE_DIR, 'rocks.db'), sql], { encoding: 'utf8' })
-  if (r.status !== 0) throw new Error(`sqlite3: ${r.stderr}`)
-  return r.stdout.split('\n').filter((l) => l !== '')
-}
 const marksOf = (email: string): string[] =>
   serverRows(`SELECT s.kind || ':' || s.place_id || ':' || s.present FROM sync_items s JOIN users u ON u.id = s.user_id WHERE u.email = '${email}' ORDER BY 1`)
 const reportsOf = (email: string): string[] =>

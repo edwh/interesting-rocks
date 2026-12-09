@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { api, apiWith, startApp, testid } from './support/harness'
-import { closeSheet, mapSettled, openCardFromList, reloadApp, startOnMap } from './support/map'
+import { closeReturnedMenu, closeSheet, mapSettled, openCardFromList, reloadApp, startOnMap } from './support/map'
 import { controlNetwork, tileZooms, tilesOf } from './support/net'
 
 // Settings (ux.md S-20): distances in miles or kilometres everywhere they are shown, the look, the text size, and the
@@ -16,10 +16,7 @@ async function openSettings(page: Page): Promise<void> {
 /** Back from Settings (reached by the Menu) brings the Menu back over the map (ux.md, BE-BACK-04); Back again closes it. */
 async function backToMap(page: Page): Promise<void> {
   await testid(page, 'route-back').click()
-  await expect(testid(page, 'page-map')).toBeVisible()
-  await expect(testid(page, 'layer-menu')).toBeVisible()
-  expect(await api(page, (a) => (a as { pressBack(): Promise<unknown> }).pressBack())).toEqual({ action: 'close-layer', layer: 'menu' })
-  await expect(testid(page, 'layer-menu')).toBeHidden()
+  await closeReturnedMenu(page)
 }
 const choose = (page: Page, group: string, label: string) => testid(page, group).getByLabel(label, { exact: true }).check()
 const setView = (page: Page, lat: number, lon: number, zoom: number) =>

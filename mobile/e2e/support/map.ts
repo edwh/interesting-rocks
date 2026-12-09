@@ -2,8 +2,19 @@
 // the app drew and what it announced, through the test seam (window.__IR_TEST__.api.map) and the page.
 import type { BrowserContext, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
-import { beaconsOf, startApp, testid } from './harness'
+import { api, beaconsOf, startApp, testid } from './harness'
 import type { Beacon, StartOptions } from './harness'
+
+/**
+ * After Back from a screen opened by a Menu row the Menu is open again over the map (ux.md, commit 178b09b, BE-BACK-04):
+ * checks it is, then presses Back once more, which closes it, so the map's own controls can be used.
+ */
+export async function closeReturnedMenu(page: Page): Promise<void> {
+  await expect(testid(page, 'page-map')).toBeVisible()
+  await expect(testid(page, 'layer-menu')).toBeVisible()
+  expect(await api(page, (a) => (a as { pressBack(): Promise<unknown> }).pressBack())).toEqual({ action: 'close-layer', layer: 'menu' })
+  await expect(testid(page, 'layer-menu')).toBeHidden()
+}
 
 export interface DrawnItem {
   kind: 'cluster' | 'place'

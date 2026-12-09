@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { api, testid } from './support/harness'
-import { closeSheet, expectPlacesDrawn, markAsBefore, reloadApp, settledCount, startOnMap, viewBritain } from './support/map'
+import { testid } from './support/harness'
+import { closeReturnedMenu, closeSheet, expectPlacesDrawn, markAsBefore, reloadApp, settledCount, startOnMap, viewBritain } from './support/map'
 import { controlNetwork } from './support/net'
 
 // What Your places and the map do together (ux.md S-11, S-05, S-06): "Show on the map" turns on Want to visit only and
@@ -47,11 +47,7 @@ test.describe('the map after another screen', () => {
     await testid(page, 'menu-settings').click()
     await expect(testid(page, 'settings')).toBeVisible()
     await testid(page, 'route-back').click()
-    await expect(testid(page, 'page-map')).toBeVisible()
-    // Back from a screen opened by the Menu brings the Menu back over the map (BE-BACK-04); Back again closes it.
-    await expect(testid(page, 'layer-menu')).toBeVisible()
-    expect(await api(page, (a) => (a as { pressBack(): Promise<unknown> }).pressBack())).toEqual({ action: 'close-layer', layer: 'menu' })
-    await expect(testid(page, 'layer-menu')).toBeHidden()
+    await closeReturnedMenu(page)
     await expect(testid(page, 'near-label')).toHaveText('Within 10 miles of your location')
     await testid(page, 'map-list').click()
     await expect(testid(page, 'list-count').first()).toContainText('within 10 miles of your location')
