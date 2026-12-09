@@ -40,7 +40,7 @@ class Scripted implements Transport {
 }
 
 function setup(over: { worker?: (() => Transport) | null; inline?: () => Transport } = {}) {
-  const clock = new FakeClock(0)
+  const clock = new FakeClock()
   const worker = new Scripted()
   const logs: string[] = []
   const inline = new Scripted()

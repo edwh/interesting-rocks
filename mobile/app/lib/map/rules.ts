@@ -1,0 +1,113 @@
+// The map's small decisions as plain functions (architecture.md 9.3, 9.7, ux.md D-UX-17), so the canvas and the DOM
+// layers only do what these say and the rules are tested without a browser.
+import type { Cancel, Clock } from '@rocks/core/ports'
+import { DOM_BACK, DOM_MAX } from './protocol'
+import type { Bbox, MapItem } from './protocol'
+
+export type DrawMode = 'dom' | 'canvas'
+
+/**
+ * DOM markers up to 300 items, one canvas above, with a gap before it switches back (below 240), so a view that
+ * hovers around 300 items does not rebuild itself on every move. `prev` is null before the first draw.
+ */
+export function nextDrawMode(prev: DrawMode | null, count: number): DrawMode {
+  if (prev === 'canvas') return count < DOM_BACK ? 'dom' : 'canvas'
+  return count > DOM_MAX ? 'canvas' : 'dom'
+}
+
+/** The box the clusters are asked for: the view grown by `fraction` of its size on every side. */
+export function paddedBbox(b: { west: number; south: number; east: number; north: number }, fraction: number): Bbox {
+  const dx = (b.east - b.west) * fraction
+  const dy = (b.north - b.south) * fraction
+  return [b.west - dx, b.south - dy, b.east + dx, b.north + dy]
+}
+
+/** The integer zoom clusters are asked at. */
+export function clusterZoom(zoom: number): number {
+  return Math.min(19, Math.max(0, Math.round(zoom)))
+}
+
+// ---- the saved view -----------------------------------------------------------------------------------------
+
+export const VIEW_KEY = 'ir.map.view.v1'
+/** South-west and north-east of Great Britain and Northern Ireland (D-UX-17). */
+export const GB_BOUNDS: [[number, number], [number, number]] = [[49.9, -8.2], [60.9, 1.8]]
+
+export interface SavedView {
+  lat: number
+  lon: number
+  zoom: number
+}
+
+/** A stored view, or null when it is not a view. */
+export function readView(raw: unknown): SavedView | null {
+  if (typeof raw !== 'object' || raw === null) return null
+  const { lat, lon, zoom } = raw as Record<string, unknown>
+  if (typeof lat !== 'number' || typeof lon !== 'number' || typeof zoom !== 'number') return null
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || !Number.isFinite(zoom)) return null
+  if (Math.abs(lat) > 90 || Math.abs(lon) > 180 || zoom < 0 || zoom > 22) return null
+  return { lat, lon, zoom }
+}
+
+export type StartView =
+  | { kind: 'view'; centre: [number, number]; zoom: number }
+  | { kind: 'fit'; bounds: [[number, number], [number, number]]; padding: number }
+
+/** Where the map opens: the saved view, else the whole of Great Britain and Northern Ireland with 16 px of padding. */
+export function startView(saved: SavedView | null): StartView {
+  return saved === null ? { kind: 'fit', bounds: GB_BOUNDS, padding: 16 } : { kind: 'view', centre: [saved.lat, saved.lon], zoom: saved.zoom }
+}
+
+/** Saves the view after it has been still for `delayMs`; only the latest is kept. */
+export class ViewSaver {
+  private pending: SavedView | null = null
+  private timer: Cancel | null = null
+
+  constructor(private readonly d: { clock: Clock; delayMs: number; save: (v: SavedView) => void }) {}
+
+  changed(v: SavedView): void {
+    this.pending = v
+    this.timer?.()
+    this.timer = this.d.clock.after(this.d.delayMs, () => this.flush())
+  }
+
+  /** Saves now whatever is waiting (the app going to the background). */
+  flush(): void {
+    this.timer?.()
+    this.timer = null
+    const v = this.pending
+    this.pending = null
+    if (v !== null) this.d.save(v)
+  }
+}
+
+// ---- what is drawn, and in what order ----------------------------------------------------------------------
+
+/** The place the card is open for: always drawn, even when a filter would hide it. */
+export interface SelectedPin {
+  row: number
+  lat: number
+  lon: number
+  layer: number
+  access: number
+  tier: number
+}
+
+/** North to south so the southern pin lies on top, the selected place last; ties by row so draws never reorder. */
+export function drawOrder(items: readonly MapItem[], selectedRow: number | null): MapItem[] {
+  const key = (i: MapItem): number => (i.kind === 'place' ? i.row : i.id + 0.5)
+  const isSel = (i: MapItem): boolean => selectedRow !== null && i.kind === 'place' && i.row === selectedRow
+  return [...items].sort((a, b) => {
+    const sa = isSel(a)
+    const sb = isSel(b)
+    if (sa !== sb) return sa ? 1 : -1
+    return b.lat - a.lat || key(a) - key(b)
+  })
+}
+
+/** The items with the selected place among them, added when the reply did not hold it. */
+export function withSelected(items: MapItem[], sel: SelectedPin | null): MapItem[] {
+  if (sel === null) return items
+  if (items.some((i) => i.kind === 'place' && i.row === sel.row)) return items
+  return [...items, { kind: 'place', lat: sel.lat, lon: sel.lon, row: sel.row, layer: sel.layer, access: sel.access, tier: sel.tier }]
+}
