@@ -1,0 +1,72 @@
+# Handover: where the app build stands
+
+Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
+9 December 2026, 00:35, during milestone 1.
+
+## In one paragraph
+
+The phone app is being built on branch `places-app` (local commits only; nothing has been pushed,
+published, deployed or emailed). Research, requirements and the full design are written and committed.
+The repository skeleton builds a debug APK. Milestone 1 (the offline map with filters, list, place card,
+position, visited and wishlist) is being built now. Milestones 2 to 5 (nearby alerts, the server, accounts
+and reports in the app, the full proof and review rounds) have not started.
+
+## Milestones
+
+| Milestone | State |
+|---|---|
+| Research (`docs/app/research/`) | done |
+| Requirements and readings (`docs/app/requirements.md`) | done |
+| Design (`docs/app/design/`, `docs/app/api.md`) | written; not yet through an adversarial review of its own |
+| Skeleton: `core/`, `mobile/`, `server/`, two native plugin shells, `make verify` | done; builds a debug APK |
+| M1 The map in your pocket | in progress |
+| M2 Nearby alerts | not started |
+| M3 The server | not started (only a health endpoint and the database opener exist) |
+| M4 Accounts and reports in the app | not started |
+| M5 Proof: end-to-end tests, emulator walks, review rounds | not started |
+
+## How to build and try it
+
+```
+make install        # npm ci in core/ and mobile/, Go modules
+make verify         # every check that exists so far; ends with a summary
+make apk            # the debug APK; prints its path
+make verify-emulator  # installs it on the project's own emulator and takes a screenshot
+```
+
+The debug APK is `mobile/android/app/build/outputs/apk/debug/app-debug.apk`. It installs beside any later
+release build because its id ends `.dev`. To put it on a phone: `adb install -r <that file>`.
+
+## What only the owner can supply
+
+None of these blocks the build; each has a default taken.
+
+| Needed for | What | Default taken |
+|---|---|---|
+| Signing in and sending reports from a real phone | A public address for the server with a certificate, and a way for it to send mail (a local mail server with SPF, DKIM and DMARC, or a relay account) | The server is built and tested but not deployed; reports wait on the phone |
+| Data updates over the network | Where `manifest.json` and the data files are published | The app runs from the copy inside it |
+| A store release | Confirm the application id `io.github.edwh.interestingrocks` (permanent after the first upload), an upload keystore, the store listing, a privacy policy address, the data-safety answers, the foreground-service declaration | Debug builds need none of these |
+| The privacy notice | Who the controller is, a contact address, the mail provider's name | Placeholders |
+| Play services | Confirm use of Google's location library under its terms | Used, with the phone's own location source as the fallback |
+
+## Things decided without asking
+
+They are listed in `requirements.md` ("Readings taken") and `design/decisions.md`. The ones most worth a
+second look: the app's name and id; alerts as a mode that is switched on rather than a permanent background
+permission; no public server yet; reports reviewed before they change the map; Android only.
+
+## The token pool
+
+The build draws on the Migrating Dragons pool, which other work shares. If the pool runs out, the build
+stops where it is. Everything finished is committed. To carry on, start a session in this folder and say
+"continue the app build": the memory note `places-app-build`, this file and `design/decisions.md` say
+where it stands and what comes next.
+
+## Known gaps and risks
+
+- The design documents (about 10,000 lines) were written by five designers in parallel and reconciled by
+  hand in `design/decisions.md`; they have not had their own adversarial review. Each milestone's code is
+  reviewed instead.
+- Nothing has run on a real phone. Battery cost of alerts, behaviour under phone makers' battery savers
+  and the system-bar insets can only be checked on one.
+- An iPhone build is not attempted.
