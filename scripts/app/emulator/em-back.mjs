@@ -3,7 +3,7 @@
 // A layer is opened with the debug command open-layer; the app reports its layer depth with beacon-state.
 //
 //   node scripts/app/emulator/em-back.mjs        prints PASSED or FAILED
-import { adb, appState, forceStop, launch, resumed, scenario, sendLink, until, waitReady } from './lib/emu.mjs'
+import { adb, appState, forceStop, launch, resumed, scenario, sendLink, until, waitBeacon, waitReady } from './lib/emu.mjs'
 
 const back = () => adb(['shell', 'input', 'keyevent', 'KEYCODE_BACK'])
 const depth = async () => (await appState()).layerDepth
@@ -13,9 +13,18 @@ await scenario('EM-BACK-01', 'the back button closes a layer before it leaves th
   const { since } = launch()
   await waitReady(since)
 
-  // A first start has the Welcome sheet open; whatever is open, the rule is the same.
+  // A first start has the Welcome sheet open; whatever is open, the rule is the same. As the sheet closes, the offer of
+  // nearby alerts takes its place at the same depth (decision I-27), so the first Back waits for the app's beacon saying
+  // how the offer was decided; after that nothing opens by itself.
   let d0 = await depth()
   note(`layers open at the start: ${d0}`)
+  if (d0 > 0) {
+    back()
+    const offer = await waitBeacon('alerts-offer', { since, timeoutMs: 20_000 })
+    if (!resumed()) throw new Error('the back button left the app while a layer was still open')
+    d0 = await depth()
+    note(`first back press: the offer of alerts was decided (${offer.decision}); layers open now: ${d0}`)
+  }
   while (d0 > 0) {
     back()
     const want = d0 - 1

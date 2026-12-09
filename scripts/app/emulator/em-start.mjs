@@ -10,6 +10,7 @@ import {
   APP_ID, OUT, ROOT, adb, appPid, emulatorHostRssKb, forceStop, installedFiles, launch, memory, netOff, pmClear, record, resumed,
   scenario, settledScreenshot, sendLink, until, waitBeacon,
 } from './lib/emu.mjs'
+import { closeFirstStart } from './lib/alerts.mjs'
 
 const manifest = JSON.parse(readFileSync(join(ROOT, 'mobile', 'public', 'data', 'snapshot', 'manifest.json'), 'utf8'))
 const PLACES = manifest.counts.places
@@ -43,9 +44,12 @@ await scenario('EM-START-02', 'first start with the network off installs the bun
   if (!f.databases.includes('meSQLite.db') || !f.databases.includes(`${active.current.dbName}SQLite.db`)) throw new Error(`databases folder: ${f.databases}`)
   note(`installed: ${active.current.dbName}SQLite.db and meSQLite.db, points ${active.current.pointsFile}, source ${active.current.source}`)
 
-  // The map: close the Welcome sheet with the back button, let the map settle, keep what is on the screen.
-  adb(['shell', 'input', 'keyevent', 'KEYCODE_BACK'])
-  await until('the Welcome sheet to close', async () => {
+  // The map: close the Welcome sheet with the back button, and the offer of nearby alerts that takes its place (decision
+  // I-27; Back is its "Not now"), let the map settle, keep what is on the screen.
+  const offered = await closeFirstStart(since)
+  note(`the Welcome sheet closed with Back; the offer of nearby alerts after it: ${offered}`)
+  if (offered !== 'offer') throw new Error(`a first start did not offer nearby alerts after the Welcome sheet (${offered})`)
+  await until('the map with nothing over it', async () => {
     const s = sendLink('interestingrocks://debug/beacon-state')
     const b = await waitBeacon('state', { since: s, timeoutMs: 8000 })
     return b.layerDepth === 0

@@ -5,7 +5,8 @@
 //
 //   node scripts/app/emulator/em-geo.mjs        prints PASSED or FAILED
 import { join } from 'node:path'
-import { OUT, adb, beacons, closeLayers, deviceNowMs, emulatorSh, forceStop, launch, scenario, sendLink, settledScreenshot, sh, until, waitBeacon, waitReady, APP_ID } from './lib/emu.mjs'
+import { OUT, adb, beacons, deviceNowMs, emulatorSh, forceStop, launch, scenario, sendLink, settledScreenshot, sh, until, waitBeacon, waitReady, APP_ID } from './lib/emu.mjs'
+import { closeFirstStart } from './lib/alerts.mjs'
 
 /** Sends the position again every poll until the app reports a fix after `since` (the emulator delivers a first fix late, TC problem 7). */
 async function inject(lat, lon, since) {
@@ -21,7 +22,7 @@ await scenario('EM-GPS-01', 'an injected position reaches the app as a fix [REQ-
   forceStop()
   const { since } = launch()
   await waitReady(since)
-  await closeLayers()
+  await closeFirstStart(since) // the Welcome sheet of a first start, and the offer of nearby alerts after it (I-27)
 
   const t0 = sendLink('interestingrocks://debug/locate')
   note('debug command locate sent')

@@ -1,11 +1,17 @@
 #!/usr/bin/env node
 // EM-ALERT-01: exploring is set up from the app's own Nearby alerts screen with nothing granted, the way a person does it,
-// and then runs: the explanation first, then the system's two permission dialogs (notifications allowed; location refused
-// twice, which the phone makes final, and the screen then says so and offers the phone's settings), the settings given
-// as a person would give them, Start, the ongoing notice with its Stop button (the foreground service of type location),
-// the hand-over to the plugin in the order of alerts.md 7.4 with the data files where the installer put them, and Stop
-// from the notice. The screens of the app are a WebView that UI Automator cannot read, so the app's own beacons say where
-// it is; the system's dialogs and the shade are read with UI Automator.
+// and then runs. Choosing the mode is the only tap the set-up needs (decision I-28): the explanation first, and after its
+// Continue the system's two permission dialogs follow by themselves (notifications allowed; location refused once, the
+// card's "Ask again", refused again, which the phone makes final, and the screen then says so and offers the phone's
+// settings); the permission given there as a person would give it, and coming back carries on by itself to the start;
+// the ongoing notice with its Stop button (the foreground service of type location), the hand-over to the plugin in the
+// order of alerts.md 7.4 with the data files where the installer put them, and Stop from the notice. The screens of the
+// app are a WebView that UI Automator cannot read, so the app's own beacons say where it is; the system's dialogs and
+// the shade are read with UI Automator.
+//
+// Changed for I-27 and I-28 without an emulator run (unproved until the owner of the emulator runs it): the taps on the
+// card's "Allow" buttons and on Start are gone, "Ask again" is tapped where the one-line card puts its button (the same
+// place as "Open settings", taken to be so), and the fresh start answers the first-start offer with Back.
 //
 //   node scripts/app/emulator/em-alert-setup.mjs        prints PASSED or FAILED
 import { join } from 'node:path'
@@ -16,7 +22,8 @@ const DONT_ALLOW = 'Don’t allow'
 const tapAt =(x, y) => adb(['shell', 'input', 'tap', String(x), String(y)])
 // Where the buttons of the Nearby alerts screen are on the project's virtual device (1080 x 2400); each tap is checked by
 // the state the app reports afterwards, so a layout change shows up as a failure here and not as a wrong pass.
-const AT = { radioExploring: [68, 888], continueDisclosure: [540, 2092], allowNotifications: [540, 587], allowLocation: [540, 646], openSettings: [540, 508], start: [540, 449] }
+// "Ask again" sits where "Open settings" does: both cards have a two-line sentence above their one button.
+const AT = { radioExploring: [68, 888], continueDisclosure: [540, 2092], askAgain: [540, 508], openSettings: [540, 508] }
 
 async function alertsState() {
   const since = debugLink('alerts-state')
@@ -67,19 +74,17 @@ await scenario('EM-ALERT-01', 'exploring is set up from the app\'s own screen, w
   note('the explanation (disclosure) is on screen before any permission is asked: build/emulator/alerts-explanation.png')
   if (permission('POST_NOTIFICATIONS') !== 'false' || permission('ACCESS_FINE_LOCATION') !== 'false') throw new Error('a permission is already granted before the person has been asked')
 
+  // Continue is the last tap of the app's own before the system asks: the notification dialog comes by itself.
   tapAt(...AT.continueDisclosure)
-  await waitState('exploring/needs_notifications', 'after Continue')
-  tapAt(...AT.allowNotifications)
   await tapNode({ id: 'com.android.permissioncontroller:id/permission_allow_button' })
-  await waitState('exploring/needs_location', 'after allowing notifications')
-  if (permission('POST_NOTIFICATIONS') !== 'true') throw new Error('notifications are not granted after Allow')
-  note('notifications allowed in the real dialog; the screen moved on to location')
+  await until('notifications to be granted', () => permission('POST_NOTIFICATIONS') === 'true', { timeoutMs: 15_000 })
+  note('after Continue the notification dialog came by itself and was allowed')
 
-  // The refused path, once: Not allow twice (the phone then stops asking).
-  tapAt(...AT.allowLocation)
+  // The location dialog follows by itself. The refused path, once: Don't allow twice (the phone then stops asking).
   await tapNode({ text: DONT_ALLOW }) // the dialog's button, whatever resource id this Android version gives it
-  await waitState('exploring/needs_location', 'after the first refusal (the person may be asked again)')
-  tapAt(...AT.allowLocation)
+  await waitState('exploring/needs_location', 'after the first refusal (the person may be asked again; the card says "Ask again")')
+  note('the location dialog came by itself after notifications; refused once, the card offers "Ask again"')
+  tapAt(...AT.askAgain)
   await tapNode({ text: DONT_ALLOW })
   await until('the second refusal to be final', () => fixedByUser(), { timeoutMs: 15_000 })
   await waitState('exploring/location_refused', 'after the second refusal')
@@ -94,12 +99,11 @@ await scenario('EM-ALERT-01', 'exploring is set up from the app\'s own screen, w
   for (const p of ['ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION']) adb(['shell', 'pm', 'grant', APP_ID, `android.permission.${p}`])
   adb(['shell', 'input', 'keyevent', 'KEYCODE_BACK'])
   await until('the app again', () => sh('dumpsys activity activities | grep topResumedActivity', { allowFail: true }).includes(APP_ID), { timeoutMs: 20_000 })
-  await waitState('exploring/ready', 'after coming back from the phone settings')
-  note('back from the phone settings the screen read the permission again and says exploring is ready')
 
-  // Start.
-  tapAt(...AT.start)
+  // Coming back carries on by itself (I-28): no Start tap.
   await until('exploring to run', async () => (await dumpState()).status.state === 'running', { timeoutMs: 30_000, everyMs: 700 })
+  await waitState('exploring/running', 'after coming back from the phone settings')
+  note('back from the phone settings the screen read the permission again and exploring started by itself')
   const svc = await until('the foreground service', () => (serviceInfo().foreground ? serviceInfo() : null), { timeoutMs: 15_000 })
   if (svc.types !== LOCATION_FGS_TYPE) throw new Error(`the service's foreground type is 0x${svc.types.toString(16)}, not location (0x8)`)
   const notice = await until('the running notice', () => statusNotice() ?? null, { timeoutMs: 15_000 })

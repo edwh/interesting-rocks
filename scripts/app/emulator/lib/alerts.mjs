@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { APP_ID, OUT, ROOT, SERIAL, adb, appPid, beacons, closeLayers, deviceNowMs, forceStop, launch, pmClear, screenshot, sendLink, settledScreenshot, sh, sleep, until, waitBeacon, waitReady } from './emu.mjs'
+import { APP_ID, OUT, ROOT, SERIAL, adb, appPid, appState, beacons, closeLayers, deviceNowMs, forceStop, launch, pmClear, screenshot, sendLink, settledScreenshot, sh, sleep, until, waitBeacon, waitReady } from './emu.mjs'
 
 export const DEBUG = 'io.github.edwh.interestingrocks.alerts.debug.'
 export const FIXTURE_APK = join(ROOT, 'build', 'emulator', 'apk-fixture.apk')
@@ -112,7 +112,7 @@ export async function freshApp({ grant = true, settings = QUIET_OFF, high = true
   if (grant) grantAll()
   const first = launch()
   await waitReady(first.since)
-  await closeLayers() // the Welcome sheet of a first start
+  await closeFirstStart(first.since) // the Welcome sheet of a first start, and the offer of alerts after it
   if (settings) await setAlertSettings(settings)
   if (high) setHighAccuracy(true)
   // The phone is put where the walk starts before exploring begins: a request is answered at once with the phone's last
@@ -129,6 +129,20 @@ export async function freshApp({ grant = true, settings = QUIET_OFF, high = true
     await startExploring()
     if (parkAt) await until('the first position', async () => (await dumpState()).status.lastFixAtMs !== null, { timeoutMs: 60_000, everyMs: 700 })
   }
+}
+
+/**
+ * A first start shows the Welcome sheet, and as it closes the offer of nearby alerts takes its place (decision I-27; on
+ * a start without the sheet the offer comes at once). The layer depth stays 1 across the change, so `closeLayers` alone
+ * would wait for ever: Back closes the sheet, the app's beacon `alerts-offer` says how the offer was decided, and the
+ * layers left (the offer, whose Back is "Not now") are closed. Returns the decision ('offer', 'skip' or 'settled').
+ * `since` is the launch's.
+ */
+export async function closeFirstStart(since) {
+  if ((await appState()).layerDepth > 0) adb(['shell', 'input', 'keyevent', 'KEYCODE_BACK'])
+  const decided = await waitBeacon('alerts-offer', { since, timeoutMs: 20_000 })
+  await closeLayers()
+  return decided.decision
 }
 
 /** The gps provider has a listener from the app (Android says so), which is when a sent position is kept. */
