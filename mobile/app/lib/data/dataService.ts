@@ -14,7 +14,20 @@ import {
   settledAfterHealthyStart,
 } from '@rocks/core/data'
 import type { ReconcileUser, UpdateResult, Updater, UpdaterState } from '@rocks/core/data'
-import type { ActiveState, ActiveVersion, AppLog, Clock, DataInstaller, Manifest, PlacesStore, StageProgress, StorageFactory, UserStore } from '@rocks/core/ports'
+import type {
+  ActiveState,
+  ActiveVersion,
+  AppLog,
+  Clock,
+  DataInstaller,
+  LayerRow,
+  Manifest,
+  NearRow,
+  PlacesStore,
+  StageProgress,
+  StorageFactory,
+  UserStore,
+} from '@rocks/core/ports'
 import type { PlacesStoreWithMeta } from '../adapters/storage/places'
 import type { UserStoreWithWipe } from '../adapters/storage/user'
 import { BootFailure } from '../boot/boot'
@@ -34,6 +47,42 @@ export interface DataServiceDeps {
   memoryUser(): Promise<UserStore>
   /** Something changed that a store should copy: the places, the user database or the update state. */
   onChange(): void
+  /** The person's choice "Update places" (ux.md S-19): 'ask' is never downloaded to automatically. Default 'unmetered'. */
+  autoDownload?(): 'unmetered' | 'ask'
+  /**
+   * True when the connection costs the person money though the installer cannot tell (the browser build has no metered
+   * flag; the network port says 'cellular'). Combined with the installer's own answer.
+   */
+  meteredHint?(): Promise<boolean>
+  /** The places were replaced by an update (not the first install, a repair or a rollback): the one notice of ux.md S-19. */
+  onUpdated?(n: UpdateNotice): void
+}
+
+/** What the person is told once after an update switched in (ux.md S-19: data.done, data.removed_*, data.new_layers). */
+export interface UpdateNotice {
+  dataVersion: string
+  dataDate: string
+  places: number
+  /** Saved places this update left without a place (orphans since this version, not kept). */
+  gone: number
+  /** The names of layers this update added. */
+  newLayers: string[]
+}
+
+/** A saved place that left the map, or that the app relinked on a guess it is not sure of (data.md 7.3). */
+export type GonePlace =
+  | { kind: 'gone'; id: string; name: string; layer: string; lat5: number; lon5: number; reason: string }
+  | { kind: 'unsure'; id: string; newId: string; name: string; newName: string; layer: string; lat5: number; lon5: number }
+
+/** How far round a place that left the map "Relink" looks for the place it became, and how many it offers. */
+export const RELINK_RADIUS_M = 2000
+export const RELINK_LIMIT = 30
+const BYTES_KEY = 'data.bytes'
+
+/** The names of the layers in `next` whose key is not in `before`, in the order of `next`. */
+export function newLayerNames(before: readonly { key: string }[], next: readonly { key: string; name: string }[]): string[] {
+  const had = new Set(before.map((l) => l.key))
+  return next.filter((l) => !had.has(l.key)).map((l) => l.name)
 }
 
 /** The share of the install bar each phase takes: the database file is nine tenths of the work, the points file one. */
@@ -62,6 +111,14 @@ export class DataService {
   private readonly reconcileUser: ReconcileUser
   private reconciling: Promise<void> = Promise.resolve()
   private gate!: { resolve(u: UserStore): void; reject(e: unknown): void; promise: Promise<UserStore> }
+  /** The installer as the update machine sees it: its network answer joined with the metered hint. */
+  private readonly installer: DataInstaller
+  /** True while the first install or a repair runs: neither is news to the person. */
+  private quiet = false
+  /** The layers of the places that were open before the last swap, for "New on the map". */
+  private layersBefore: readonly LayerRow[] | null = null
+  /** Unzipped bytes of each version whose manifest the app has seen (the bundled one, installed ones). */
+  private readonly sizes = new Map<string, number>()
 
   constructor(d: DataServiceDeps) {
     this.d = d
@@ -83,15 +140,34 @@ export class DataService {
       deleteOrphan: async (id) => (await wait()).deleteOrphan(id),
       setSetting: async (k, v) => (await wait()).setSetting(k, v),
     }
+    const hint = d.meteredHint
+    this.installer =
+      hint === undefined
+        ? d.installer
+        : (Object.create(d.installer, {
+            network: {
+              value: async () => {
+                const n = await d.installer.network()
+                return { connected: n.connected, metered: n.metered || (await hint().catch(() => false)) }
+              },
+            },
+          }) as DataInstaller)
     this.updater = createUpdater({
-      installer: d.installer,
+      installer: this.installer,
       clock: d.clock,
-      settings: { get: async (k) => (await wait()).getSetting(k), set: async (k, v) => (await wait()).setSetting(k, v) },
+      settings: {
+        // The choice is the settings store's (kept with the other settings); the machine asks for it by this key.
+        get: async (k) => (k === 'data.autoDownload' && d.autoDownload !== undefined ? d.autoDownload() : (await wait()).getSetting(k)),
+        set: async (k, v) => (await wait()).setSetting(k, v),
+      },
       baseUrl: () => slash(d.dataUrl()),
       appVersion: d.appVersion,
       user,
       openPlaces: async (v) => {
         await this.freeName(v)
+        // The reconcile that follows writes in many small transactions. Should the app be closed half way, the saved
+        // places match neither version; with the setting cleared the next start reconciles them with whatever is active.
+        await (await wait()).setSetting('data.reconciled', '')
         return d.storage.openPlaces(activeOf(v))
       },
       reopen: (a) => this.reopen(a),
@@ -100,6 +176,13 @@ export class DataService {
         this._changes++
         d.log.info('data', 'the places changed', { dataVersion: v.dataVersion })
         d.onChange()
+        // A switch to the version being installed (not a rollback to the one before it): remember its size and, unless
+        // it is the first install or a repair, tell the person once.
+        const s = this.updater.state
+        if (s.kind === 'Switching' && s.manifest.dataVersion === v.dataVersion) {
+          this.rememberSize(s.manifest, true)
+          if (!this.quiet) void this.notify(v, this.layersBefore)
+        }
       },
     })
     this.updater.subscribe(() => d.onChange())
@@ -146,6 +229,7 @@ export class DataService {
     this._userInMemory = false
     this.gate.resolve(u)
     this.d.onChange()
+    void this.loadSizes(u)
     return u
   }
 
@@ -185,6 +269,7 @@ export class DataService {
       this.d.log.warn('data', 'the bundled manifest is not valid', { detail: r.detail })
       return null
     }
+    this.rememberSize(r.manifest, false)
     return r.manifest
   }
 
@@ -212,6 +297,7 @@ export class DataService {
 
   private async swap(next: PlacesStoreWithMeta, a: ActiveState): Promise<void> {
     const old = this._places
+    if (old !== null && old !== next) this.layersBefore = old.info.layers
     this._places = next
     this._active = a
     this._needsNewerApp = compareAppVersion(next.meta.min_app_version ?? '0', this.d.appVersion) > 0
@@ -278,7 +364,7 @@ export class DataService {
       if (bundled === null) throw new BootFailure('bundle_missing', 'there are no places on the phone and the bundled snapshot cannot be read')
       if (plan.blocking) {
         this.d.log.info('data', 'installing the bundled places', { why: plan.why })
-        await this.installBundled(bundled, onProgress, false)
+        await this.installQuietly(() => this.installBundled(bundled, onProgress, false))
       } else {
         // a newer bundle than what is installed: the person keeps using what they have while it installs as an update
         void this.installBundled(bundled, () => undefined, false).catch((e) => this.d.log.warn('data', 'the bundled update did not install', { error: errText(e) }))
@@ -293,8 +379,35 @@ export class DataService {
       throw new BootFailure('open_failed', errText(e))
     }
     await this.settle()
+    if (plan.kind !== 'install' || plan.blocking) await this.removeStrays()
     this.startReconcile()
     return this.opened()
+  }
+
+  private async installQuietly(run: () => Promise<void>): Promise<void> {
+    this.quiet = true
+    try {
+      await run()
+    } finally {
+      this.quiet = false
+    }
+  }
+
+  /**
+   * Files an install left when the app was closed before its switch (data.md D-DATA-27, "stray files are removed by
+   * cleanup"). Only in the browser build: the phone keeps its partial downloads to resume them, and its next install
+   * cleans up after itself. Never while an install runs.
+   */
+  private async removeStrays(): Promise<void> {
+    const a = this._active
+    if (a === null || this.d.installer.kind !== 'web' || this.updater.state.kind !== 'Idle') return
+    const versions = [a.current, a.previous].filter((v): v is ActiveVersion => v !== null)
+    try {
+      const r = await this.d.installer.cleanup({ dbNames: versions.map((v) => v.dbName), pointsFiles: versions.map((v) => v.pointsFile) })
+      if (r.removed.length > 0) this.d.log.info('data', 'files of an unfinished install were removed', { removed: r.removed.length })
+    } catch (e) {
+      this.d.log.warn('data', 'the files of an unfinished install could not be removed', { error: errText(e) })
+    }
   }
 
   /**
@@ -364,7 +477,7 @@ export class DataService {
   async bootInstallBundled(onProgress: (p: number) => void): Promise<DataOpened> {
     const bundled = await this.readBundled()
     if (bundled === null) throw new BootFailure('bundle_missing', 'the bundled snapshot cannot be read')
-    await this.installBundled(bundled, onProgress, true)
+    await this.installQuietly(() => this.installBundled(bundled, onProgress, true))
     const active = await this.d.installer.readActive()
     if (active === null) throw new BootFailure('open_failed', 'no places are installed')
     try {
@@ -394,5 +507,137 @@ export class DataService {
   }
   cancel(): Promise<void> {
     return this.updater.cancel()
+  }
+
+  /** The network port changed: a metered connection stops an automatic download (the offer stays). */
+  async networkChanged(s: { online: boolean; type: string }): Promise<void> {
+    let metered = s.type === 'cellular'
+    if (!metered && s.online) metered = (await this.d.installer.network().catch(() => ({ metered: false }))).metered
+    await this.updater.networkChanged({ connected: s.online, metered })
+  }
+
+  /** When the last check for new places began (`data.lastCheckAt`), or null: for the once-a-day job. */
+  async lastCheckAt(): Promise<number | null> {
+    const u = await this.gate.promise
+    const v = Number((await u.getSetting('data.lastCheckAt')) ?? '')
+    return Number.isFinite(v) && v > 0 ? v : null
+  }
+
+  // ---- what is on the phone -----------------------------------------------------------------------------------
+
+  /** The unzipped size of the active places (database and points file), or null when it is not known. */
+  get sizeBytes(): number | null {
+    const v = this._active?.current.dataVersion
+    return v === undefined ? null : (this.sizes.get(v) ?? null)
+  }
+
+  private rememberSize(m: Manifest, persist: boolean): void {
+    this.sizes.set(m.dataVersion, m.db.bytes + m.points.bytes)
+    if (!persist || this._userInMemory) return
+    void (async () => {
+      const u = await this.gate.promise
+      // only the versions that can be active are kept, so the setting stays small
+      const keep = new Set([m.dataVersion, this._active?.current.dataVersion, this._active?.previous?.dataVersion])
+      const out: Record<string, number> = {}
+      for (const [v, n] of this.sizes) if (keep.has(v)) out[v] = n
+      await u.setSetting(BYTES_KEY, JSON.stringify(out))
+    })().catch((e) => this.d.log.warn('data', 'the size of the places could not be saved', { error: errText(e) }))
+  }
+
+  private async loadSizes(u: UserStore): Promise<void> {
+    try {
+      const v: unknown = JSON.parse((await u.getSetting(BYTES_KEY)) ?? '{}')
+      if (typeof v !== 'object' || v === null) return
+      for (const [k, n] of Object.entries(v as Record<string, unknown>)) {
+        if (typeof n === 'number' && n > 0 && !this.sizes.has(k)) this.sizes.set(k, n)
+      }
+      this.d.onChange()
+    } catch {
+      // a damaged setting: the size is simply not shown
+    }
+  }
+
+  private async notify(v: ActiveVersion, before: readonly LayerRow[] | null): Promise<void> {
+    try {
+      const user = await this.gate.promise
+      const gone = (await user.listOrphans({ includeDismissed: false })).filter((o) => o.sinceDataVersion === v.dataVersion).length
+      const layers = this._places?.info.layers ?? []
+      this.d.onUpdated?.({ dataVersion: v.dataVersion, dataDate: v.dataDate, places: v.places, gone, newLayers: before === null ? [] : newLayerNames(before, layers) })
+    } catch (e) {
+      this.d.log.warn('data', 'the update notice could not be made', { error: errText(e) })
+    }
+  }
+
+  // ---- places that left the map (data.md 7.3) -----------------------------------------------------------------
+
+  private layerKey(idx: number): string {
+    return this._places?.info.layers.find((l) => l.idx === idx)?.key ?? ''
+  }
+
+  /**
+   * The saved places that left the map (not kept with "Keep"), then the relinks the app guessed and is not sure of
+   * whose new place is still on the person's lists.
+   */
+  async gonePlaces(): Promise<GonePlace[]> {
+    const user = await this.gate.promise
+    const out: GonePlace[] = (await user.listOrphans({ includeDismissed: false })).map((o) => ({
+      kind: 'gone',
+      id: o.placeId,
+      name: o.snapName,
+      layer: o.snapLayer,
+      lat5: o.snapLat5,
+      lon5: o.snapLon5,
+      reason: o.reason,
+    }))
+    const places = this._places
+    const unsure = (await user.listLinks(500)).filter((l) => l.needsConfirm === 1)
+    if (places === null || unsure.length === 0) return out
+    const [visited, wanted] = await Promise.all([user.visitedIds(), user.wishlistIds()])
+    const rows = new Map((await places.byIds(unsure.map((l) => l.newId))).map((r) => [r.id, r]))
+    for (const l of unsure) {
+      const r = rows.get(l.newId)
+      if (r === undefined || !(visited.has(l.newId) || wanted.has(l.newId))) continue
+      // A guess is made only between places of the same name (data.md 7.2), so the old name is the new one.
+      out.push({ kind: 'unsure', id: l.oldId, newId: l.newId, name: r.name, newName: r.name, layer: this.layerKey(r.layer), lat5: r.lat5, lon5: r.lon5 })
+    }
+    return out
+  }
+
+  /** "Keep": hidden from the notice and from this list, never from the person's lists. */
+  async keepGone(id: string): Promise<void> {
+    await (await this.gate.promise).dismissOrphan(id)
+    this.d.onChange()
+  }
+
+  /** "Yes, it is": the guess stands. */
+  async confirmLink(oldId: string): Promise<void> {
+    await (await this.gate.promise).confirmLink(oldId)
+    this.d.onChange()
+  }
+
+  /** Places round a position for "Relink", nearest first. */
+  async nearby(at: { lat5: number; lon5: number }): Promise<NearRow[]> {
+    const places = this._places
+    if (places === null) return []
+    return (await places.within(at, RELINK_RADIUS_M, RELINK_LIMIT)).sort((a, b) => a.distM - b.distM || a.n - b.n)
+  }
+
+  /**
+   * "Relink" (and "No, choose another", which names the place the app guessed as `from`): the person's lists move to
+   * `newId`, recorded as a manual link from `oldId`. Refused when `newId` is not in the places.
+   */
+  async relinkGone(oldId: string, newId: string, from?: string): Promise<void> {
+    const places = this._places
+    const a = this._active
+    if (places === null || a === null) throw new Error('the places are not open')
+    const row = await places.byId(newId)
+    if (row === null) throw new Error(`there is no place ${newId} to relink to`)
+    const user = await this.gate.promise
+    const snap = { placeId: newId, name: row.name, layer: this.layerKey(row.layer), lat5: row.lat5, lon5: row.lon5 }
+    const now = this.d.clock.now()
+    if (from !== undefined && from !== newId) await user.relink(from, newId, snap, 'manual', false, a.current.dataVersion, now)
+    await user.relink(oldId, newId, snap, 'manual', false, a.current.dataVersion, now)
+    this._changes++
+    this.d.onChange()
   }
 }
