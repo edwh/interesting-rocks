@@ -10,7 +10,7 @@ Refresh it with `scripts/osm/fetch-extract.sh && python3 scripts/osm/osm_extract
 
 | Layer | Places | Highlights | Last fetched | Licence |
 |---|---|---|---|---|
-| Andy Goldsworthy | 58 | 58 | n/a | MIT (this project) |
+| Andy Goldsworthy | 58 | 58 | n/a | GNU AGPL version 3 (this project) |
 | Antony Gormley | 25 | 25 | 2026-11-21 | CC0 and ODbL |
 | Land art and sculpture trails | 43 | 43 | 2026-11-21 | CC0 and ODbL |
 | Public art | 10652 | 2247 | 2026-11-21 | CC0; ODbL 1.0 |
@@ -34,7 +34,7 @@ Refresh it with `scripts/osm/fetch-extract.sh && python3 scripts/osm/osm_extract
 Sheepfolds, arches, cones and other permanent works.
 
 - Source: sheepfoldscumbria.co.uk grid references, Wikimedia Commons, hand placement
-- Licence: MIT (this project)
+- Licence: GNU AGPL version 3 (this project)
 - Attribution: Photos credited individually (Wikimedia Commons, Geograph).
 - Fetch: `see README (scripts/sites.mjs ... scripts/curate.mjs)`
 - Work files: `scripts/work/layers/goldsworthy.json`

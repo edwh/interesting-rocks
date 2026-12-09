@@ -43,7 +43,7 @@
           Photos are from <a href="https://commons.wikimedia.org/" rel="noopener">Wikimedia Commons</a> and <a href="https://www.geograph.org.uk/" rel="noopener">Geograph</a>, each credited with its licence.
           Place data from <a href="https://www.wikidata.org/" rel="noopener">Wikidata</a> (CC0) and <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a> contributors (ODbL). Map &copy; OpenStreetMap contributors.
           <span data-testid="attrib">{{ attribution }}</span>
-          <NuxtLink to="/credits/">Every source and licence</NuxtLink>. <a href="https://github.com/edwh/interesting-rocks" rel="noopener">Source code</a>.
+          <NuxtLink to="/credits/">Every source and licence</NuxtLink>.
         </div>
       </div>
     </aside>

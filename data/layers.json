@@ -7,7 +7,7 @@
   "ink": "#ffffff",
   "description": "Sheepfolds, arches, cones and other permanent works.",
   "source": "sheepfoldscumbria.co.uk grid references, Wikimedia Commons, hand placement",
-  "licence": "MIT (this project)",
+  "licence": "GNU AGPL version 3 (this project)",
   "curated": true,
   "defaultOn": true,
   "attribution": "Photos credited individually (Wikimedia Commons, Geograph).",
