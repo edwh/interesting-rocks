@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { LAYER } from '@rocks/core/nav'
 import { t } from '@rocks/core/text'
+import { IPAD_LANDSCAPE, PHONE, setWindowSize } from '~/lib/layoutTestkit'
 import { makeContainerApp } from '~/lib/place/containerKit'
 import { sampleCard } from '~/lib/place/testkit'
 import { useUiStore } from '~/stores/ui'
@@ -105,6 +106,19 @@ describe('PlaceCardSheet', () => {
     await w.get('[data-testid=card-zoom]').trigger('click')
     expect(app.moves).toEqual([{ point: [54.45123, -2.99871], minZoom: 15 }])
     expect(w.emitted('close')).toHaveLength(1)
+  })
+
+  it('CT-WIDE-11 on a wide window Show on map keeps the card open beside the map and asks the map to centre the place [REQ-03]', async () => {
+    setWindowSize(IPAD_LANDSCAPE)
+    try {
+      const { app, w } = await open()
+      expect(w.get('[data-testid=layer-card]').attributes('data-shape')).toBe('side')
+      await w.get('[data-testid=card-zoom]').trigger('click')
+      expect(app.moves).toEqual([{ point: [54.45123, -2.99871], minZoom: 15 }])
+      expect(w.emitted('close')).toBeUndefined()
+    } finally {
+      setWindowSize(PHONE)
+    }
   })
 
   it('CT-CARDSHEET-09 More info opens the link online, and says it needs a connection offline [REQ-03]', async () => {

@@ -15,6 +15,7 @@ import { useSettingsStore } from '~/stores/settings'
 import { useLocationStore } from '~/stores/location'
 import { useConnectivityStore } from '~/stores/connectivity'
 import { useDataStore } from '~/stores/data'
+import { useLayoutStore } from '~/stores/layout'
 import { delays, hooks } from '~/lib/testhooks'
 import { ClusterClient } from '~/lib/map/clusterClient'
 import { createInlineTransport, createWorkerTransport } from '~/lib/map/transports'
@@ -45,6 +46,7 @@ const settings = useSettingsStore()
 const location = useLocationStore()
 const connectivity = useConnectivityStore()
 const data = useDataStore()
+const layout = useLayoutStore()
 const { busy, shown, ready, overviewOff, attribution, pinFilter } = storeToRefs(map)
 const instance = getCurrentInstance()
 
@@ -109,6 +111,8 @@ onMounted(async () => {
     saveView: (v) => void prefs.set(VIEW_KEY, v),
     log: (level, msg) => log[level]('map', msg),
     reducedMotion,
+    // A side panel at the left on a wide window (ux.md 1.5): places are brought into the part of the map beside it.
+    coverLeft: () => layout.coverLeft,
     events: {
       move: (v) => map.reportMove(v),
       select: (row) => emit('select', row),
@@ -145,7 +149,6 @@ onMounted(async () => {
     watch([() => map.visitedRows, () => map.wantedRows], ([v, w]) => c.setMarks(v, w), { immediate: true }),
     watch(() => map.selected, (s) => c.setSelected(s), { immediate: true }),
     watch(() => map.near, (n) => c.setNear(n), { immediate: true }),
-    watch(() => map.coverLeft, (px) => c.setCoverLeft(px), { immediate: true }),
     watch([() => location.fix, () => location.headingDeg], ([fix, heading]) => c.setFix(fix, heading), { immediate: true }),
     watch(() => location.follow, (on) => c.setFollow(on ? 'centre' : 'off'), { immediate: true }),
     watch(

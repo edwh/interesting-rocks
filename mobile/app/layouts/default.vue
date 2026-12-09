@@ -11,7 +11,7 @@
 // The root also carries the layout (ux.md 1.5): class is-wide and data-layout from the layout store, the widths of a
 // side panel and the drawer (--side-w, --drawer-w, core's constants) and --cover-left, the part of the map at the
 // left an open side panel covers, which the map's controls, the search bar and the credit keep clear of.
-import { computed, watch } from 'vue'
+import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRoute } from 'vue-router'
 import { DRAWER_WIDTH, LAYER, SIDE_PANEL_WIDTH } from '@rocks/core/nav'
@@ -20,7 +20,6 @@ import { ROUTE } from '~/lib/routes'
 import { useAdHoldsStore } from '~/stores/ads'
 import { useAppStore } from '~/stores/app'
 import { useLayoutStore } from '~/stores/layout'
-import { useMapStore } from '~/stores/map'
 import { useUiStore } from '~/stores/ui'
 import AdSlot from '~/components/ads/AdSlot.vue'
 import AppToasts from '~/components/ui/AppToasts.vue'
@@ -45,14 +44,11 @@ const holds = useAdHoldsStore()
 const adShown = computed(() => mapVisible.value && !NO_AD_ROUTES.includes(route.path) && !ui.has(LAYER.WELCOME) && !holds.held)
 
 const layout = useLayoutStore()
-const mapStore = useMapStore()
 const rootStyle = computed(() => ({
   '--side-w': `${SIDE_PANEL_WIDTH}px`,
   '--drawer-w': `${DRAWER_WIDTH}px`,
   '--cover-left': `${layout.coverLeft}px`,
 }))
-// The map brings a place into the part a side panel leaves (show on the map, the card's own pin).
-watch(() => layout.coverLeft, (px) => mapStore.setCoverLeft(px), { immediate: true })
 </script>
 
 <template>

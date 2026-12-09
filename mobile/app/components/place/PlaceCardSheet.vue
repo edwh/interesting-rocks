@@ -19,6 +19,7 @@ import CardMyReports from '~/components/reports/CardMyReports.vue'
 import { useAccountAccess } from '~/lib/account/access'
 import { openLogVisit, type LogPlace } from '~/lib/reports/openLog'
 import { useDataStore } from '~/stores/data'
+import { useLayoutStore } from '~/stores/layout'
 import PlaceCard from './PlaceCard.vue'
 
 const props = defineProps<{ placeId?: string; layerKey?: string }>()
@@ -26,6 +27,7 @@ const emit = defineEmits<{ close: [] }>()
 
 const id = computed(() => props.placeId ?? props.layerKey ?? '')
 const ui = useUiStore()
+const layout = useLayoutStore()
 const marks = useMarksStore()
 const { links, haptics, share } = useServices()
 const data = useCardData(() => id.value)
@@ -66,7 +68,11 @@ const actions = new PlaceActions({
     const target = data.target.value
     if (target && placeId === id.value) data.source.value?.map.flyTo([target.lat5 / 1e5, target.lon5 / 1e5], zoom)
   },
-  closeCard: () => emit('close'),
+  // Show on map closes the card that covers the map on a phone; a side panel on a wide window (ux.md 1.5) stays, and the
+  // map brings the place into the part beside it.
+  closeCard: () => {
+    if (layout.shapeOf(LAYER.CARD) !== 'side') emit('close')
+  },
   share,
   siteUrl: () => data.source.value?.siteUrl() ?? '',
 })

@@ -29,6 +29,9 @@ export default defineConfig({
   },
   test: {
     environment: 'happy-dom',
+    // A phone's window, as the browser tests use: the layout follows the window's size (ux.md 1.5), and happy-dom's own
+    // default (1024 by 768) would be a wide one. Tests of the wide layout set the size they need.
+    environmentOptions: { happyDOM: { width: 412, height: 860 } },
     // The browser tests themselves are e2e/**/*.e2e.ts (Playwright); the harness code under e2e/support has its own unit tests.
     // The ir-alerts plugin's browser fallback is tested beside its source (plugins/ir-alerts/src).
     include: ['app/**/*.test.ts', 'e2e/support/**/*.test.ts', 'plugins/ir-alerts/src/**/*.test.ts'],
