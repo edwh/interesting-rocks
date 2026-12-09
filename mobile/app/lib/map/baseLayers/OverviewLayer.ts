@@ -17,6 +17,9 @@ export interface OverviewDeps {
   onFailed?: (e: unknown) => void
 }
 
+/** The water colour of the overview's 'light' flavour, which is also the `--map-sea` token (tokens.json). */
+export const OVERVIEW_SEA = '#80deea'
+
 /** protomaps-leaflet over the in-memory source, loaded when first needed (its code is 128 KB). */
 export async function makeProtomapsLayer(source: PMTiles, flavor: string, onDrawError: (e: unknown) => void): Promise<L.Layer> {
   // protomaps-leaflet reads Leaflet from the global `L`, as Leaflet 1.x plugins do.
@@ -27,7 +30,12 @@ export async function makeProtomapsLayer(source: PMTiles, flavor: string, onDraw
   // protomaps-leaflet carries its own copy of pmtiles; the class is the same shape, so the instance is handed over as is.
   const layer = leafletLayer({ url: source as never, flavor, maxDataZoom: 9, maxZoom: 19, attribution: '' }) as unknown as L.Layer & {
     renderTile: (...a: unknown[]) => Promise<void>
+    backgroundColor?: string
   }
+  // Every tile is filled with the flavour's background (a grey) before the land is drawn over it, so a tile the file
+  // has no pictures for (north-east of Britain at the whole-country zoom) came out as a grey block. Filled with the
+  // overview's own water colour instead, it reads as sea, as the map does outside the file's area (CU-BASE-22).
+  layer.backgroundColor = OVERVIEW_SEA
   const render = layer.renderTile.bind(layer)
   layer.renderTile = async (...a: unknown[]) => {
     try {

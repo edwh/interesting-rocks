@@ -4,7 +4,8 @@ import { PMTiles } from 'pmtiles'
 import { MAP_ATTRIBUTION_HREF, MAP_ATTRIBUTION_TEXT } from '@rocks/core/credits'
 import { BaseLayerManager, osmWanted } from './manager'
 import { MemorySource, checkOverviewHeader } from './memorySource'
-import { OverviewLayer } from './OverviewLayer'
+import { namedFlavor } from '@protomaps/basemaps'
+import { OverviewLayer, makeProtomapsLayer } from './OverviewLayer'
 import { OSM_FOLLOW_MAX_ZOOM, OsmLayer } from './OsmLayer'
 import { PlainBackground } from './PlainBackground'
 import type { AttributionItem, BaseLayer } from './BaseLayer'
@@ -123,6 +124,18 @@ describe('OverviewLayer', () => {
     expect(calls).toEqual(['make:light', 'addTo', 'remove'])
     expect(layer.status()).toBe('off')
     expect(layer.attribution()).toEqual([])
+  })
+
+  it('CU-BASE-22 the drawing layer paints a tile with no pictures in the overview\'s own water colour, the sea of the map, not grey [REQ-06]', async () => {
+    const buf = await realFile()
+    const made = (await makeProtomapsLayer(new PMTiles(new MemorySource(buf)), 'light', () => undefined)) as unknown as { backgroundColor?: string }
+    // protomaps-leaflet fills every tile with the flavour's background before it draws; the land is drawn over it, so a
+    // tile the file has no data for (north-east of Britain at the whole-country zoom) must come out as sea.
+    expect(made.backgroundColor).toBe(namedFlavor('light').water)
+    // and the map behind the tiles, outside the file's area, is the same colour (K7)
+    const tokens = (await import('node:fs')) as unknown as { readFileSync(p: string, e: 'utf8'): string }
+    const css = tokens.readFileSync('app/assets/tokens.css', 'utf8')
+    expect(css).toContain(`--map-sea: ${namedFlavor('light').water};`)
   })
 
   it('CU-BASE-10 fails and removes itself when the drawing layer reports that it threw while drawing [REQ-06]', async () => {
