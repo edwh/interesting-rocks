@@ -87,7 +87,11 @@ jobs:
     steps:
       - checkout
       - need-node-22
-      # check-licences reads mobile/package-lock.json only; the data build needs no npm packages.
+      # The data build needs no npm packages, but verify-data also runs the licence check, whose rules for the
+      # native libraries look at the Capacitor packages installed in mobile/ (first CI run, 9 December: "the npm
+      # package @capacitor/android is not installed").
+      - npm-install: { dir: core }
+      - npm-install: { dir: mobile }
       - run: make verify-data
       - persist_to_workspace:
           root: .
