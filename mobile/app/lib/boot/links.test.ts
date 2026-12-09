@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { FakeLog } from '../adapters/log/fake'
-import { createLinkOpener } from './links'
+import { createLinkOpener, isPersonLink } from './links'
 import type { LinkDeps } from './links'
 
 let log: FakeLog
@@ -73,6 +73,13 @@ describe('link opener', () => {
     deps.config.build = 'release'
     await createLinkOpener(deps)('interestingrocks://debug/open-layer?kind=menu')
     expect(debugs).toEqual([])
+  })
+
+  it('AU-LINK-10 a debug command is not a link the person opened, so it does not hold back the first-start offer of alerts; a place or sign-in link is [REQ-12][REQ-15]', () => {
+    expect(isPersonLink('interestingrocks://debug/beacon-state', deps.config)).toBe(false)
+    expect(isPersonLink('interestingrocks://place/wells-01', deps.config)).toBe(true)
+    expect(isPersonLink('https://rocks.example.test/signin?t=abcdefghijklmnop1234', deps.config)).toBe(true)
+    expect(isPersonLink('https://evil.example/#wells-01', deps.config)).toBe(true)
   })
 
   it('AU-LINK-09 anything else is ignored and logged without its text, and a failing step never throws [REQ-03]', async () => {

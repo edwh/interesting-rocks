@@ -6,7 +6,7 @@ import type { Router } from 'vue-router'
 import NearbyHost from '~/components/alerts/NearbyHost.vue'
 import { ALERTS_CHROME_KEY } from '~/composables/useAlertsChrome'
 import { REQUIRED_DISCLOSURE_VERSION } from '~/lib/alerts/setup'
-import { createLinkOpener } from '~/lib/boot/links'
+import { createLinkOpener, isPersonLink } from '~/lib/boot/links'
 import { buildTestApi } from '~/lib/boot/api'
 import { Boot } from '~/lib/boot/boot'
 import { watchInsets } from '~/lib/boot/insets'
@@ -205,7 +205,7 @@ export default defineNuxtPlugin({
     })
     let linksWatched = false
     const onUrl = (url: string): void => {
-      linkArrived = true
+      if (isPersonLink(url, services.config)) linkArrived = true
       void openLink(url)
     }
     const afterStageA = async (): Promise<void> => {

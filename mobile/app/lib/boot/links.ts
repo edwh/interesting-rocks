@@ -21,6 +21,15 @@ export interface LinkDeps {
 
 const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
+/**
+ * Whether a link that arrived is one a person opened (a place, a sign-in, anything unknown), as against a debug command
+ * of a test build: only the first holds back the first-start offer of nearby alerts (I-27), or the emulator scripts,
+ * which talk to the app through debug links, would never see the offer.
+ */
+export function isPersonLink(url: string, config: LinkDeps['config']): boolean {
+  return parseLink(url, { serverUrl: config.serverUrl, build: config.build, websiteUrl: config.websiteUrl, scheme: config.scheme }).kind !== 'debug'
+}
+
 /** `openLink(url)`: never rejects. */
 export function createLinkOpener(d: LinkDeps): (url: string) => Promise<void> {
   return async (url: string): Promise<void> => {
