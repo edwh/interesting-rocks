@@ -7,7 +7,8 @@
 #
 # Signing comes from the properties file named by IR_UPLOAD_PROPERTIES (storeFile, storePassword, keyAlias,
 # keyPassword), default ~/interesting-rocks-keys/upload.properties. The password is never printed.
-# The release has no server address and no data address: IR_SERVER_URL, IR_DATA_URL and IR_TILE_URL are unset here.
+# The release talks to the live server and takes new place data from it: IR_SERVER_URL and IR_DATA_URL are set here
+# (IR_RELEASE_SERVER_URL and IR_RELEASE_DATA_URL override them); IR_TILE_URL is left unset.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -16,7 +17,10 @@ export ANDROID_HOME=${ANDROID_HOME:-$HOME/Android/Sdk}
 export ANDROID_SDK_ROOT=$ANDROID_HOME
 export IR_UPLOAD_PROPERTIES=${IR_UPLOAD_PROPERTIES:-$HOME/interesting-rocks-keys/upload.properties}
 export IR_BUILD=release
-unset IR_SERVER_URL IR_DATA_URL IR_TILE_URL IR_BUNDLED_DATA IR_OUT
+export IR_SERVER_URL=${IR_RELEASE_SERVER_URL:-https://interesting-rocks.org}
+export IR_DATA_URL=${IR_RELEASE_DATA_URL:-https://interesting-rocks.org/data/}
+unset IR_TILE_URL IR_BUNDLED_DATA IR_OUT
+case "$IR_SERVER_URL$IR_DATA_URL" in *http://*) echo "a release must use https addresses"; exit 1 ;; esac
 
 [ -f "$IR_UPLOAD_PROPERTIES" ] || { echo "no upload properties at $IR_UPLOAD_PROPERTIES"; exit 1; }
 BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
@@ -57,6 +61,9 @@ printf '%s\n' "$BADGING" | grep -q 'ACCESS_BACKGROUND_LOCATION' && bad "ACCESS_B
 TREE=$("$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK")
 printf '%s\n' "$TREE" | grep -q 'usesCleartextTraffic.*=(type 0x12)0xffffffff' && bad "usesCleartextTraffic is true"
 printf '%s\n' "$TREE" | grep -q 'debuggable.*=(type 0x12)0xffffffff' && bad "debuggable is true"
+
+# The web build inside the APK carries the server's address (a build without it has no sign-in and no reports).
+unzip -p "$APK" 'assets/public/_nuxt/*.js' 2>/dev/null | grep -q -F "$IR_SERVER_URL" || bad "the web build in the APK does not hold the server address $IR_SERVER_URL"
 
 # The data, the points file and the overview map, and no cleartext (the repository's own checker).
 node scripts/app/emulator/check-apk.mjs "$APK" || fail=1

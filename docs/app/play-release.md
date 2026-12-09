@@ -26,11 +26,12 @@ release is built unsigned and Gradle says so.
    and `mobile/` of that checkout only.
 2. Raise `VERSION` for a new upload (`versionCode = MAJOR*1000000 + MINOR*10000 + PATCH*100 + RESPIN`, so 0.1.0 is
    10000; Play will not take the same code twice, so use RESPIN for a rebuild of the same version).
-3. Run `scripts/app/release-aab.sh`. It runs `make data`, the web build with `IR_BUILD=release` and no server or
-   data address, `npx cap sync android`, and `./gradlew --no-daemon :app:bundleRelease :app:assembleRelease`, then
+3. Run `scripts/app/release-aab.sh`. It runs `make data`, the web build with `IR_BUILD=release` and the live
+   server's address and data address (`https://interesting-rocks.org`; version 0.1.0 was built with neither),
+   `npx cap sync android`, and `./gradlew --no-daemon :app:bundleRelease :app:assembleRelease`, then
    checks the results: signed by the upload key, package exactly `io.github.edwh.interestingrocks`, `versionName`,
-   target SDK 36, not debuggable, no cleartext traffic, no `ACCESS_BACKGROUND_LOCATION`, and the data snapshot,
-   points file and overview map inside.
+   target SDK 36, not debuggable, no cleartext traffic, no `ACCESS_BACKGROUND_LOCATION`, the server's address in
+   the web build, and the data snapshot, points file and overview map inside.
 4. Smoke-test the APK on the project's emulator before uploading (`scripts/app/emulator.sh`, with
    `IR_APP_ID=io.github.edwh.interestingrocks`, serial `emulator-5580` only), with the network off: the map with
    clusters over Britain must appear and the log must show no fatal exception.
