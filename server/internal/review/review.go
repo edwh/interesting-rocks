@@ -73,7 +73,19 @@ type Item struct {
 	userID  int64
 	created int64
 	agree   agreeKey
+	band    string
 }
+
+// Band is the presence band of the report ("unknown" when it had no presence).
+func (it Item) Band() string {
+	if it.band == "" {
+		return "unknown"
+	}
+	return it.band
+}
+
+// Kind is the part kind (detail for detail:n).
+func (it Item) Kind() string { return KindOf(it.Part) }
 
 // Queue is the E22 answer.
 type Queue struct {
@@ -134,6 +146,7 @@ func buildItem(secret []byte, seq, userID, created int64, id, part, place, layer
 	}
 	if st.Presence != nil {
 		it.Presence = st.Presence
+		it.band = st.Presence.Band
 	}
 	switch k := KindOf(part); k {
 	case "position":

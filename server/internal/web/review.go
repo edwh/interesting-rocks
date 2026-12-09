@@ -1,0 +1,304 @@
+package web
+
+import (
+	"html/template"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"interestingrocks/internal/review"
+	"interestingrocks/internal/webtext"
+)
+
+// The review pages (api.md section 16, design server.md 8.1): server rendered, no script, every action a form
+// POST carrying the CSRF field. Every word comes from webtext (page.review.*).
+
+// ReviewButton is one submit button of an item's form.
+type ReviewButton struct{ Value, Label string }
+
+// ReviewItem is one part as the page shows it.
+type ReviewItem struct {
+	ReportID, Part, Author string
+	Lines                  []string
+	Text                   string // the editable wording (details and notes)
+	Editable               bool
+	Buttons                []ReviewButton
+}
+
+// ReviewGroup is the parts of one place under one heading.
+type ReviewGroup struct {
+	Heading string
+	Items   []ReviewItem
+}
+
+// ReviewOption is one choice of the kind filter.
+type ReviewOption struct {
+	Value, Label string
+	Selected     bool
+}
+
+// ReviewPage is the queue page.
+type ReviewPage struct {
+	CSRF    string
+	Counts  string
+	Empty   string
+	Kinds   []ReviewOption
+	Groups  []ReviewGroup
+	NextURL string
+	T       map[string]string
+}
+
+var reviewTpl = template.Must(template.New("review").Parse(`<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.T.title}}</title>
+<style>
+body{margin:0;padding:24px 16px;background:#fff;color:#1b1b1b;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:17px;line-height:1.5}
+main{max-width:52rem;margin:0 auto}
+h1{font-size:1.4rem;margin:0 0 1rem}
+h2{font-size:1.15rem;margin:2rem 0 .5rem;border-bottom:1px solid #c9ced4;padding-bottom:.25rem}
+p{margin:0 0 .5rem}
+.item{border:1px solid #c9ced4;border-radius:8px;padding:.75rem 1rem;margin:0 0 1rem}
+.kind{font-weight:600}
+label{display:block;font-weight:600;margin:.5rem 0 .25rem}
+textarea,input[type=text],input[type=email],select{font:inherit;width:100%;box-sizing:border-box;padding:.4rem;border:1px solid #6b737c;border-radius:6px}
+textarea{min-height:4.5rem}
+.row{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.5rem;align-items:center}
+button{font:inherit;font-weight:600;color:#fff;background:#1d4f91;border:0;border-radius:8px;padding:.5rem 1rem;min-height:44px;cursor:pointer}
+button.quiet{background:#5b636b}
+button:focus-visible,a:focus-visible{outline:3px solid #1b1b1b;outline-offset:2px}
+a{color:#1d4f91}
+form.inline{display:inline}
+@media (prefers-color-scheme:dark){body{background:#14181d;color:#eef0f2}.item,h2{border-color:#3a434c}button{background:#8fb8f0;color:#10151a}button.quiet{background:#a9b2bb}a{color:#8fb8f0}textarea,input,select{background:#1d232a;color:#eef0f2}}
+</style>
+</head>
+<body>
+<main>
+<h1>{{.T.title}}</h1>
+<form method="get" action="/review" class="row">
+<label for="kind">{{.T.show}}</label>
+<select id="kind" name="kind">{{range .Kinds}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+<button type="submit" class="quiet">{{.T.show}}</button>
+</form>
+<p>{{.Counts}}</p>
+{{if .Empty}}<p>{{.Empty}}</p>{{end}}
+{{range .Groups}}<h2>{{.Heading}}</h2>
+{{range .Items}}<div class="item">
+{{range .Lines}}<p>{{.}}</p>
+{{end}}<form method="post" action="/review/decide">
+<input type="hidden" name="csrf" value="{{$.CSRF}}">
+<input type="hidden" name="reportId" value="{{.ReportID}}">
+<input type="hidden" name="part" value="{{.Part}}">
+{{if .Editable}}<label for="t-{{.ReportID}}-{{.Part}}">{{$.T.text}}</label>
+<textarea id="t-{{.ReportID}}-{{.Part}}" name="text">{{.Text}}</textarea>
+{{end}}<div class="row">{{range .Buttons}}<button type="submit" name="decision" value="{{.Value}}">{{.Label}}</button>{{end}}</div>
+</form>
+<form method="post" action="/review/mute" class="row">
+<input type="hidden" name="csrf" value="{{$.CSRF}}">
+<input type="hidden" name="author" value="{{.Author}}">
+<button type="submit" class="quiet">{{$.T.mute}}</button>
+</form>
+</div>
+{{end}}{{end}}
+{{if .NextURL}}<p><a href="{{.NextURL}}">{{.T.next}}</a></p>{{end}}
+<h2>{{.T.unmute}}</h2>
+<form method="post" action="/review/unmute" class="row">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<label for="author">{{.T.author}}</label>
+<input type="text" id="author" name="author" maxlength="6" autocomplete="off">
+<button type="submit" class="quiet">{{.T.unmute}}</button>
+</form>
+<form method="post" action="/review/signout" class="row">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<button type="submit" class="quiet">{{.T.signout}}</button>
+</form>
+</main>
+</body>
+</html>
+`))
+
+func rt(key string) string { return webtext.Get("page.review." + key) }
+
+func coords(p any) string {
+	var v [2]float64
+	switch x := p.(type) {
+	case [2]float64:
+		v = x
+	default:
+		return ""
+	}
+	return strconv.FormatFloat(v[0], 'f', -1, 64) + ", " + strconv.FormatFloat(v[1], 'f', -1, 64)
+}
+
+func itemLines(it review.Item) []string {
+	band, ok := webtext.Lookup("page.review.band." + it.Band())
+	if !ok {
+		band = it.Band()
+	}
+	lines := []string{webtext.Get("page.review.kind." + it.Kind())}
+	switch it.Kind() {
+	case "position":
+		method, _ := webtext.Lookup("page.review.method." + toString(it.Payload["method"]))
+		lines = append(lines, webtext.Format("page.review.move", "from", coords(it.Payload["from"]), "to", coords(it.Payload["to"]),
+			"moved", strconv.FormatInt(toInt(it.Payload["movedM"]), 10), "method", method))
+	case "gone":
+		lines = append(lines, rt("gone"))
+	case "access":
+		v, _ := webtext.Lookup("page.review.access." + toString(it.Payload["value"]))
+		lines = append(lines, webtext.Format("page.review.access", "value", v))
+	case "detail":
+		f, _ := webtext.Lookup("page.review.field." + toString(it.Payload["field"]))
+		lines = append(lines, webtext.Format("page.review.detail", "field", f, "text", toString(it.Payload["text"])))
+	case "note":
+		lines = append(lines, toString(it.Payload["text"]))
+	}
+	lines = append(lines, webtext.Format("page.review.meta", "day", it.Day, "author", it.Author, "band", band, "created", it.CreatedDay))
+	if it.CorroboratedBy > 0 {
+		lines = append(lines, webtext.Format("page.review.agree", "n", strconv.Itoa(it.CorroboratedBy)))
+	}
+	if len(it.Flags) > 0 {
+		words := make([]string, len(it.Flags))
+		for i, f := range it.Flags {
+			words[i] = rt("flag." + f)
+		}
+		lines = append(lines, webtext.Format("page.review.flags", "flags", strings.Join(words, ", ")))
+	}
+	if it.NameChangesID {
+		lines = append(lines, rt("name_change"))
+	}
+	return lines
+}
+
+func toString(v any) string {
+	s, _ := v.(string)
+	return s
+}
+
+func toInt(v any) int64 {
+	n, _ := v.(int64)
+	return n
+}
+
+// BuildReviewPage turns a queue into the page: parts of the same place under one heading, in queue order of each
+// place's first part.
+func BuildReviewPage(q review.Queue, kind, csrf string) ReviewPage {
+	p := ReviewPage{CSRF: csrf, T: map[string]string{}}
+	for _, k := range []string{"title", "show", "text", "mute", "unmute", "author", "next", "signout"} {
+		p.T[k] = rt(k)
+	}
+	p.Kinds = []ReviewOption{{Value: "", Label: rt("all"), Selected: kind == ""}}
+	for _, k := range []string{"gone", "position", "access", "detail", "note"} {
+		p.Kinds = append(p.Kinds, ReviewOption{Value: k, Label: rt("kind." + k), Selected: kind == k})
+	}
+	p.Counts = webtext.Format("page.review.counts", "pending", strconv.Itoa(q.Pending), "waiting", strconv.Itoa(q.Waiting))
+	if len(q.Items) == 0 {
+		p.Empty = rt("empty")
+	}
+	index := map[string]int{}
+	for _, it := range q.Items {
+		key := it.Layer + "/" + it.PlaceID
+		i, ok := index[key]
+		if !ok {
+			i = len(p.Groups)
+			index[key] = i
+			p.Groups = append(p.Groups, ReviewGroup{Heading: it.PlaceName + " (" + it.Layer + ")"})
+		}
+		ri := ReviewItem{ReportID: it.ReportID, Part: it.Part, Author: it.Author, Lines: itemLines(it)}
+		switch it.Kind() {
+		case "note":
+			ri.Editable, ri.Text = true, toString(it.Payload["text"])
+			ri.Buttons = []ReviewButton{{"publish", rt("publish")}, {"keep", rt("keep")}, {"reject", rt("reject")}}
+		case "detail":
+			ri.Editable, ri.Text = true, toString(it.Payload["text"])
+			ri.Buttons = []ReviewButton{{"accept", rt("accept")}, {"reject", rt("reject")}}
+		default:
+			ri.Buttons = []ReviewButton{{"accept", rt("accept")}, {"reject", rt("reject")}}
+		}
+		p.Groups[i].Items = append(p.Groups[i].Items, ri)
+	}
+	if q.Next != nil {
+		p.NextURL = "/review?cursor=" + *q.Next
+		if kind != "" {
+			p.NextURL += "&kind=" + kind
+		}
+	}
+	return p
+}
+
+// RenderReview writes the queue page.
+func RenderReview(w http.ResponseWriter, p ReviewPage) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusOK)
+	_ = reviewTpl.Execute(w, p)
+}
+
+// ReviewSignInForm is the page that asks for the reviewer's address; with done it shows the neutral answer instead.
+func ReviewSignInForm(w http.ResponseWriter, done bool) {
+	if done {
+		Render(w, http.StatusOK, Page{Title: rt("signin_title"), Paragraphs: []string{rt("neutral")}})
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusOK)
+	_ = emailFormTpl.Execute(w, map[string]string{"title": rt("signin_title"), "body": rt("signin_body"), "email": rt("email"), "send": rt("send")})
+}
+
+var emailFormTpl = template.Must(template.New("emailform").Parse(`<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.title}}</title>
+<style>
+body{margin:0;padding:24px 16px;background:#fff;color:#1b1b1b;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:18px;line-height:1.5}
+main{max-width:34rem;margin:0 auto}
+h1{font-size:1.4rem;line-height:1.25;margin:0 0 1rem}
+p{margin:0 0 1rem}
+label{display:block;font-weight:600;margin:0 0 .25rem}
+input{font:inherit;width:100%;box-sizing:border-box;padding:.5rem;border:1px solid #6b737c;border-radius:6px;margin:0 0 1rem}
+button{font:inherit;font-weight:600;color:#fff;background:#1d4f91;border:0;border-radius:8px;padding:.75rem 1.25rem;min-height:48px;cursor:pointer}
+button:focus-visible{outline:3px solid #1b1b1b;outline-offset:2px}
+@media (prefers-color-scheme:dark){body{background:#14181d;color:#eef0f2}button{background:#8fb8f0;color:#10151a}input{background:#1d232a;color:#eef0f2}}
+</style>
+</head>
+<body>
+<main>
+<h1>{{.title}}</h1>
+<p>{{.body}}</p>
+<form method="post" action="/review/signin">
+<label for="email">{{.email}}</label>
+<input type="email" id="email" name="email" autocomplete="email" required>
+<button type="submit">{{.send}}</button>
+</form>
+</main>
+</body>
+</html>
+`))
+
+// ReviewSessionPage answers GET /review/session?t=: a button that POSTs the link. It never looks the link up.
+func ReviewSessionPage(w http.ResponseWriter, r *http.Request) {
+	t := r.URL.Query().Get("t")
+	if t == "" || len(t) > MaxLinkLen {
+		Render(w, http.StatusOK, Page{Title: rt("signin_title"), Paragraphs: []string{rt("session_failed")}})
+		return
+	}
+	Render(w, http.StatusOK, Page{
+		Title:      rt("signin_title"),
+		Paragraphs: []string{rt("session_body")},
+		Form:       &Form{Action: "/review/session", Fields: []Field{{Name: "t", Value: t}}, Button: rt("session_button")},
+	})
+}
+
+// ReviewSessionFailed is the one page for every refused review link.
+func ReviewSessionFailed(w http.ResponseWriter, status int) {
+	Render(w, status, Page{Title: rt("signin_title"), Paragraphs: []string{rt("session_failed")}})
+}
+
+// ReviewExpired is the page for a review form without a valid CSRF field or from another origin.
+func ReviewExpired(w http.ResponseWriter) {
+	Render(w, http.StatusForbidden, Page{Title: rt("title"), Paragraphs: []string{rt("expired")}})
+}
