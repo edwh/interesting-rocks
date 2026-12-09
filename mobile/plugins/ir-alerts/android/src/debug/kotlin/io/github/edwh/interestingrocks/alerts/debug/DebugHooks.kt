@@ -149,7 +149,7 @@ object DebugHooks {
             .put("meta", meta)
             .put("engineState", WireJson.engineState(rt.store.loadEngineState()))
             .put("marks", JSONObject().put("visited", counts.visited).put("wanted", counts.wanted).put("hidden", counts.hidden))
-            .put("outbox", rows("SELECT seq, id, alert_id AS alertId, place_id AS placeId, at_ms AS atMs, acked FROM outbox ORDER BY seq"))
+            .put("outbox", rows("SELECT seq, id, alert_id AS alertId, place_id AS placeId, at_ms AS atMs, acked, account FROM outbox ORDER BY seq"))
             .put("alerts", rows("SELECT alert_id AS alertId, kind, place_ids AS placeIds, created_ms AS createdMs, tapped_ms AS tappedMs, consumed FROM alerts ORDER BY created_ms"))
             .put("plan", plan?.let { JSONObject().put("level", it.level).put("priority", it.priority.wire).put("intervalMs", it.intervalMs).put("minDistM", it.minDistM).put("maxDelayMs", it.maxDelayMs) } ?: JSONObject.NULL)
             .put("lastDecision", rt.flow?.lastDecision ?: JSONObject.NULL)

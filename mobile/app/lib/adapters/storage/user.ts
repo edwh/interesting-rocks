@@ -223,12 +223,13 @@ class SqlUserStore implements UserStoreWithWipe {
     return (await this.db.all('SELECT * FROM wishlist WHERE removed = 0 ORDER BY added_on DESC, place_id LIMIT ? OFFSET ?', [limitOf('wishlistPage', limit, MAX_PAGE), offset])).map(toWish)
   }
 
-  async setVisited(snap: PlaceSnap, on: string, source: string, now: number): Promise<void> {
+  async setVisited(snap: PlaceSnap, on: string, source: string, now: number, account?: string): Promise<void> {
     snapOk(snap)
     if (!DATE.test(on)) throw new RangeError(`the visited date "${on}" is not YYYY-MM-DD`)
+    if (account !== undefined && account === '') throw new RangeError('the account of a visited mark is empty')
     await this.db.run(
-      `INSERT OR REPLACE INTO visited(place_id, visited_on, snap_name, snap_layer, snap_lat5, snap_lon5, source, updated_at, removed, dirty, writer, account) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ${THIS_DEVICE}, ${OWNER})`,
-      [snap.placeId, on, snap.name, snap.layer, snap.lat5, snap.lon5, source, now, DEVICE_ID_KEY, OWNER_KEY],
+      `INSERT OR REPLACE INTO visited(place_id, visited_on, snap_name, snap_layer, snap_lat5, snap_lon5, source, updated_at, removed, dirty, writer, account) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ${THIS_DEVICE}, ${account === undefined ? OWNER : '?'})`,
+      [snap.placeId, on, snap.name, snap.layer, snap.lat5, snap.lon5, source, now, DEVICE_ID_KEY, account === undefined ? OWNER_KEY : account],
     )
   }
   async setWishlist(snap: PlaceSnap, on: string, now: number): Promise<void> {

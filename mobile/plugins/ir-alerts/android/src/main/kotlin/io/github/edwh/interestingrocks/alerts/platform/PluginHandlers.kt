@@ -140,8 +140,13 @@ class PluginHandlers(
         val parsed = SettingsJson.parse(settings.toString())
         // I-25: "Mark visited" only while the person is signed in; an app that does not say is read as not allowed.
         val canMark = args.bool("canMarkVisited") ?: false
+        // I-36: the account the visits are marked for; an opaque sync id, a short text, or none.
+        val account = args.string("markAccount")?.takeIf { it.isNotEmpty() }
+        if (account != null && (account.length > MAX_MARK_ACCOUNT || account.any { it.isWhitespace() || it.isISOControl() })) {
+            return reply.reject("BAD_ARGUMENT", "markAccount must be a short text without spaces")
+        }
         onEngine(reply) {
-            rt.config.saveSettings(parsed, disclosure, agent, canMark)
+            rt.config.saveSettings(parsed, disclosure, agent, canMark, account)
             rt.settingsChanged()
             rt.reloadEngine()
             reply.resolve(JSONObject().put("stored", true))
@@ -314,6 +319,7 @@ class PluginHandlers(
         const val DEFAULT_DRAIN = 100
         const val MAX_DRAIN = 500
         const val MAX_USER_AGENT = 200
+        const val MAX_MARK_ACCOUNT = 200
         const val MAX_PATTERN = 20
         const val MAX_BUZZ_MS = 5000L
     }

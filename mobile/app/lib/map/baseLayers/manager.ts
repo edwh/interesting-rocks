@@ -27,12 +27,19 @@ export interface ManagerDeps {
 export class BaseLayerManager {
   private map: L.Map | null = null
   private overviewOff = false
+  /** Settles when the background and the overview are down (or the overview has failed): the online tiles wait for it. */
+  private down: Promise<void> = Promise.resolve()
 
   constructor(private readonly d: ManagerDeps) {}
 
   /** Puts the plain background down, then the overview; a failure of the overview is logged and not thrown. */
-  async attach(map: L.Map): Promise<void> {
+  attach(map: L.Map): Promise<void> {
     this.map = map
+    this.down = this.putDown(map)
+    return this.down
+  }
+
+  private async putDown(map: L.Map): Promise<void> {
     await this.d.plain.attach(map)
     if (this.d.overview.status() !== 'ok') {
       try {
@@ -47,6 +54,11 @@ export class BaseLayerManager {
 
   /** Puts the online tiles over the map or takes them off. A failure is logged; the overview stays. */
   async setOsm(wanted: boolean): Promise<void> {
+    if (this.map === null) return
+    // Leaflet draws the layers of one pane in the order they were added. The map screen asks for the online tiles as
+    // soon as it has a map, while the overview is still reading its file: tiles added then lay hidden under the
+    // overview for good (found 9 December 2026: the tiles were fetched and never seen). So wait for the overview.
+    await this.down.catch(() => undefined)
     const map = this.map
     if (map === null) return
     const on = this.d.osm.status() === 'ok'

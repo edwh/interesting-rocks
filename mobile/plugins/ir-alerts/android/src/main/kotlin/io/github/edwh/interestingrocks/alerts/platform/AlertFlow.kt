@@ -110,6 +110,8 @@ class AlertActions(
     private val engineOps: (ActionType, Collection<String>, Long) -> List<StateOp>,
     /** Whether marking is allowed now (decision I-25: what `configure` last said; not allowed unless told). */
     private val canMarkVisited: () -> Boolean = { false },
+    /** The account signed in now, recorded with the row (decision I-36: what `configure` last named), or null. */
+    private val markAccount: () -> String? = { null },
 ) {
     /**
      * Mark visited: one transaction for the outbox row and the visited mark, then the in-memory mark, then the notification is
@@ -133,7 +135,7 @@ class AlertActions(
             val layerKey = dir!!.layers().firstOrNull { it.idx == p.layerIdx }?.key
             if (layerKey == null) null else VisitSnapshot(p.name, layerKey, p.lat5, p.lon5)
         }
-        val result = store.visit(alertId, placeId, snapshot, nowMs, ids.uuid(), nowMs, engineOps(ActionType.VISITED, listOf(placeId), nowMs))
+        val result = store.visit(alertId, placeId, snapshot, nowMs, ids.uuid(), nowMs, engineOps(ActionType.VISITED, listOf(placeId), nowMs), markAccount())
         return when (result) {
             VisitResult.AlertMissing -> {
                 notifier.cancelAlert(alertId)

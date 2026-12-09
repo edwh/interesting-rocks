@@ -75,4 +75,4 @@ export async function waitForMap(page: Page): Promise<void> {
 }
 
 export const SIZES = { phone: { width: 360, height: 740 }, desktop: { width: 1280, height: 800 } }
-export const PAGES = ['/', '/map/', '/credits/', '/no-such-page/']
+export const PAGES = ['/', '/map/', '/credits/', '/support/', '/no-such-page/']

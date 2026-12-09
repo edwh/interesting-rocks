@@ -75,6 +75,12 @@ class WireJsonTest {
     }
 
     @Test
+    fun `RB-WIRE-04b an outbox row carries the account it was marked for, or null for none (I-36) REQ-12 REQ-09`() {
+        assertEquals("sync-a", WireJson.outboxRow(OutboxEntry("u", 3, "al", "pl", 99, null, account = "sync-a")).getString("account"))
+        assertTrue(WireJson.outboxRow(OutboxEntry("u", 3, "al", "pl", 99, null)).isNull("account"))
+    }
+
+    @Test
     fun `RB-WIRE-05 an alert model carries every field the page's card reads REQ-12`() {
         val place = AlertPlace("p", "The Well", "wells", "Holy wells", null, 40, 90, 5150000, -100000, wanted = true, approx = false)
         val m = AlertModel(AlertKind.SINGLE, listOf(place), 1, "The Well", "text", null, emptyList(), null, PhotoInfo("a.jpg", "page", "CC BY", "A. Person"), "Photo: x")

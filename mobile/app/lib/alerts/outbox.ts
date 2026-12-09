@@ -9,9 +9,10 @@
 // changes nothing), so the user database needs no new table.
 import { isValidVisitDay, localDay, todayLocal } from '@rocks/core/places'
 import type { AlertOutboxRow, AppLog, Clock, PlaceRow, PlaceSnap, Prefs, UserStore } from '@rocks/core/ports'
+import { OWNER_KEY } from '../sync/marks'
 
 export interface OutboxDeps {
-  user: Pick<UserStore, 'visitedIds' | 'setVisited'>
+  user: Pick<UserStore, 'visitedIds' | 'setVisited'> & Partial<Pick<UserStore, 'getSync'>>
   /** The place of a row that came without a snapshot; null when the places are not open or do not know it. */
   place(id: string): Promise<{ row: PlaceRow; layerKey: string } | null>
   clock: { now(): number; offsetMinutes(atMs: number): number }
@@ -27,6 +28,13 @@ export interface OutboxDeps {
    * at the next sign-in. Without it every row is applied.
    */
   canWrite?(): boolean
+  /**
+   * Decision I-36: the sync id of the account signed in now that may write its marks, or null (nobody: every row waits).
+   * A row recorded for an account is written for that account only while it is the one signed in, and waits in the
+   * outbox otherwise; a row with no account (from the plugin of 0.2.1, which offered Mark visited only while signed in)
+   * is written for the account signed in now. Without it every row is written for the account whose marks the phone holds.
+   */
+  account?(): string | null
 }
 
 /** The row ids applied so far, kept for 30 days (alerts.md 7.3 step 6). */
@@ -91,12 +99,23 @@ async function snapOf(d: OutboxDeps, row: AlertOutboxRow): Promise<PlaceSnap> {
 export function createVisitedApplier(d: OutboxDeps): (rows: readonly AlertOutboxRow[]) => Promise<string[]> {
   return async (rows) => {
     const safe: string[] = []
-    if (d.canWrite !== undefined && !d.canWrite()) {
+    const who = d.account === undefined ? undefined : d.account()
+    if ((d.canWrite !== undefined && !d.canWrite()) || who === null) {
       if (rows.length > 0) d.log.info('alerts', 'notification visits wait: not signed in', { n: rows.length })
       return safe
     }
+    let waiting = 0
     let existing: Set<string>
     try {
+      // Just after a change of account, until the phone has put the last account's marks aside (lib/sync/marks.ts
+      // adoptAccountRows), the marks here are still that account's: nothing is written among them, and every row waits.
+      if (who !== undefined && d.user.getSync !== undefined) {
+        const holder = await d.user.getSync(OWNER_KEY)
+        if (holder !== null && holder !== '' && holder !== who) {
+          if (rows.length > 0) d.log.info('alerts', 'notification visits wait: the marks here are still the last account\'s', { n: rows.length })
+          return safe
+        }
+      }
       existing = new Set(await d.user.visitedIds())
     } catch (e) {
       d.log.warn('alerts', 'the visited marks could not be read, the notification visits wait', { error: errText(e) })
@@ -107,6 +126,12 @@ export function createVisitedApplier(d: OutboxDeps): (rows: readonly AlertOutbox
     const fresh: string[] = []
     let wrote = 0
     for (const row of [...rows].sort((a, b) => a.seq - b.seq)) {
+      // Another account's visit is neither written nor acknowledged: it waits for that account (I-36).
+      const owner: string | undefined = typeof row.account === 'string' && row.account !== '' ? row.account : (who ?? undefined)
+      if (who !== undefined && owner !== who) {
+        waiting++
+        continue
+      }
       if (done.has(row.id)) {
         safe.push(row.id) // applied before: acknowledged again, written never
         continue
@@ -118,7 +143,9 @@ export function createVisitedApplier(d: OutboxDeps): (rows: readonly AlertOutbox
       }
       try {
         const day = localDay(row.atMs, d.clock.offsetMinutes(row.atMs))
-        await d.user.setVisited(await snapOf(d, row), isValidVisitDay(day, today) ? day : today, NOTIFICATION_SOURCE, d.clock.now())
+        const on = isValidVisitDay(day, today) ? day : today
+        if (owner === undefined) await d.user.setVisited(await snapOf(d, row), on, NOTIFICATION_SOURCE, d.clock.now())
+        else await d.user.setVisited(await snapOf(d, row), on, NOTIFICATION_SOURCE, d.clock.now(), owner)
         existing.add(row.placeId)
         safe.push(row.id)
         fresh.push(row.id)
@@ -127,6 +154,7 @@ export function createVisitedApplier(d: OutboxDeps): (rows: readonly AlertOutbox
         d.log.warn('alerts', 'a visit from a notification could not be written', { error: errText(e) })
       }
     }
+    if (waiting > 0) d.log.info('alerts', 'notification visits wait for the account that marked them', { n: waiting })
     await d.applied?.record(fresh)
     if (wrote > 0) {
       try {

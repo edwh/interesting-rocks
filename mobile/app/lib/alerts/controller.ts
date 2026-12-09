@@ -49,7 +49,7 @@ export interface AlertsControllerDeps {
   alerts: AlertsPort
   prefs: Prefs
   log: Pick<AppLog, 'info' | 'warn'>
-  handover: Pick<HandoverDeps, 'alerts' | 'log' | 'userAgent' | 'prefs' | 'units' | 'canMark'>
+  handover: Pick<HandoverDeps, 'alerts' | 'log' | 'userAgent' | 'prefs' | 'units' | 'canMark' | 'markAccount'>
   whileOpen: WhileOpenLike
   /** The app's own visited path (the marks store), by the place snapshot an alert model carries. */
   markVisited(snap: { placeId: string; name: string; layer: string; lat5: number; lon5: number }): Promise<boolean>

@@ -4,7 +4,7 @@ import { MAP_HOSTS, SITE_HOST, answerOutside, tier1Places, waitForMap, watchHost
 // What leaves the browser (REQ-19): the home, credits and not-found pages ask only the site itself; the map page adds the
 // tile server and the photo hosts and nothing else. No cookies, no storage, no third-party fonts or scripts.
 test.describe('what the pages ask for', () => {
-  for (const path of ['/', '/credits/', '/no-such-page/']) {
+  for (const path of ['/', '/credits/', '/support/', '/no-such-page/']) {
     test(`${path} asks no host but the site itself`, async ({ page, context }) => {
       const outside = await answerOutside(context)
       const hosts = watchHosts(page)
@@ -46,7 +46,7 @@ test.describe('what the pages ask for', () => {
 
   test('sets no cookie and keeps nothing in the browser', async ({ page, context }) => {
     await answerOutside(context)
-    for (const p of ['/', '/map/#angel-of-the-north', '/credits/']) {
+    for (const p of ['/', '/map/#angel-of-the-north', '/credits/', '/support/']) {
       await page.goto(p)
       await page.waitForLoadState('networkidle')
     }

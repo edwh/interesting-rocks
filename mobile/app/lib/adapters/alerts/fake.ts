@@ -87,6 +87,8 @@ export class FakeAlerts {
   userAgent: string | null = null
   /** What the last `configure` said about "Mark visited" (I-25); null before any. */
   canMarkVisited: boolean | null = null
+  /** The account the last `configure` gave for the visits marked on notifications (I-36); undefined before any. */
+  markAccount: string | null | undefined = undefined
   dataFiles: AlertDataFiles | null = null
   marks: Required<MarksSets> = { visited: [], wanted: [], hidden: [] }
   outbox: AlertOutboxRow[] = []
@@ -201,12 +203,14 @@ export class FakeAlerts {
     this.run('openSettings', o, () => {
       this.openedSettings.push(o)
     })
-  configure = (o: { settings: AlertSettings; disclosureVersion: number; userAgent: string; canMarkVisited: boolean }) =>
+  configure = (o: { settings: AlertSettings; disclosureVersion: number; userAgent: string; canMarkVisited: boolean; markAccount?: string | null }) =>
     this.run('configure', o, () => {
       this.settings = structuredClone(o.settings)
       this.disclosureVersion = o.disclosureVersion
       this.userAgent = o.userAgent
       this.canMarkVisited = o.canMarkVisited
+      // As the plugin keeps it: only while marking is allowed (I-36).
+      this.markAccount = o.canMarkVisited ? (o.markAccount ?? null) : null
       return { stored: true as const }
     })
   setDataFiles = (o: AlertDataFiles) =>

@@ -63,7 +63,10 @@ await scenario('EM-ALERT-05', 'Mark visited on the notification, with the app cl
     const st = await dumpState()
     if (st.outbox.length !== 1 || st.outbox[0].placeId !== AX.id || st.outbox[0].acked !== '0') throw new Error(`the outbox is ${JSON.stringify(st.outbox)}`)
     if (st.marks.visited !== 1) throw new Error(`the plugin's visited mark count is ${st.marks.visited}`)
-    note('the plugin wrote one outbox row (not yet acknowledged) and set the visited bit in one transaction')
+    // Decision I-36: the row records the account signed in when the button was tapped, the one whose marks the phone holds.
+    const holder = userDb(`SELECT value FROM sync_state WHERE key = 'marks.account'`)
+    if (holder === '' || st.outbox[0].account !== holder) throw new Error(`the outbox row's account is ${st.outbox[0].account}, the phone holds the marks of "${holder}"`)
+    note('the plugin wrote one outbox row (not yet acknowledged), for the account signed in, and set the visited bit in one transaction')
 
     // The app is opened from nothing.
     forceStop()
@@ -72,6 +75,8 @@ await scenario('EM-ALERT-05', 'Mark visited on the notification, with the app cl
     await until('the visited mark', () => userDb(`SELECT count(*) FROM visited WHERE place_id = '${AX.id}' AND removed = 0`) === '1', { timeoutMs: 30_000 })
     const row = userDb(`SELECT place_id, source, snap_name FROM visited WHERE place_id = '${AX.id}'`)
     if (!row.includes('|notification|')) throw new Error(`the visited row is "${row}" (its source should be notification)`)
+    const owner = userDb(`SELECT account FROM visited WHERE place_id = '${AX.id}'`)
+    if (owner !== holder) throw new Error(`the visit belongs to "${owner}", not to the account that marked it`)
     const marks = await marksNow(debugLink('marks'))
     if (marks.visited !== 1) throw new Error(`the app counts ${marks.visited} visited places after the first start`)
     const drained = await dumpState()

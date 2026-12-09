@@ -8,6 +8,8 @@ The public site at https://interesting-rocks.org (requirement REQ-19, reading 12
   pictures of the app, what the app does today, where the places come from, and what is coming;
 - a **reduced web map** at `/map/`, with a bar that stays on screen steering to the app;
 - a **credits and licences page** at `/credits/`;
+- a **help and support page** at `/support/` (the support address given on the App Store listing): the contact
+  address, deleting an account, the privacy notice, where the places come from; linked from the footer;
 - a page not found (`404.html`), favicons, a social-card picture, `robots.txt` and `sitemap.xml`.
 
 It is a Nuxt site generated to static files (no server code runs). There is no analytics, no cookie, no third-party
@@ -24,6 +26,7 @@ The site's own files are in `site/` and `scripts/site/`. The full web map (`inde
 | `app/pages/index.vue` | the home page |
 | `app/pages/map.vue` | the reduced map and its place card |
 | `app/pages/credits.vue` | credits and licences, made from `data/layers.json` |
+| `app/pages/support.vue` | help and support |
 | `app/pages/not-found.vue`, `app/error.vue` | the page not found (written out as `404.html`) |
 | `app/components/` | header, footer, the calls to install (`InstallCalls.vue`), the bar on the map page (`AppBar.vue`), pins |
 | `app/lib/store.ts` | the Android call and its three states (ask to join the beta, join link, store link), the iPhone call and its two (to follow, TestFlight link), and the lines that name both |
@@ -87,6 +90,9 @@ themselves) check, in `e2e/`:
   pointers are; the place card has its photo credit; `/map/#place-id` opens a place, including one of a layer that is
   off at the start;
 - `credits.pw.ts`: every layer is named with its source, licence and credit;
+- `support.pw.ts`: the support page gives the contact address, how to delete an account (in the app and at
+  `/account/delete`), the privacy notice and the credits page, says what is true of the app, and every page with the
+  footer links to it (SUP-01 to SUP-05);
 - `links.pw.ts`: every internal link and every file a page uses resolves; the page not found is a 404;
 - `a11y.pw.ts`: a name for every control, text contrast (light and dark colours), no sideways scroll at 360 by 740 and at
   1280 by 800, the layers panel on a phone, and the keyboard.

@@ -229,6 +229,7 @@ class AlertRuntime private constructor(val context: Context, val seams: RuntimeS
         { marks },
         { type, placeIds, wallMs -> engineRef?.onAction(type, placeIds, wallMs) ?: noEngine(type) },
         canMarkVisited = { config.canMarkVisited() },
+        markAccount = { config.markAccount() },
     )
 
     val controller = ExploreController(this)

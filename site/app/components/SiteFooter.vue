@@ -8,6 +8,7 @@
       <nav aria-label="Footer">
         <NuxtLink to="/map/">Map</NuxtLink>
         <NuxtLink to="/credits/">Credits and licences</NuxtLink>
+        <NuxtLink to="/support/">Help and support</NuxtLink>
         <a href="/privacy">Privacy</a>
         <a href="/account/delete">Delete your account</a>
       </nav>

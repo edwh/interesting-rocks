@@ -10,6 +10,7 @@ import { makeTestApp } from '~/lib/storeTestkit'
 import type { TestApp } from '~/lib/storeTestkit'
 import { signInForTest, signOutForTest } from '~/lib/account/testSignIn'
 import { useMarksStore } from './marks'
+import { useAccountStore } from './account'
 
 // The store joins the controller to the other stores. The data store is replaced by a plain object over the real fixture
 // databases, so the test asks real questions without opening the whole data service.
@@ -97,6 +98,48 @@ describe('the alerts store', () => {
     // Signed out again: the plugin is told at once.
     signOutForTest(t.pinia)
     await vi.waitFor(() => expect(alerts.canMarkVisited).toBe(false))
+  })
+
+  it('AU-ALERT-91c the sign-in restored while stage B\'s hand-over is still under way: the plugin is told marking is allowed, for that account, and the waiting notification visit is applied before stage B ends (EM-ALERT-05) [REQ-12][REQ-09]', async () => {
+    const place = (await places.byNumber(1))!
+    alerts.addOutboxRow({ placeId: place.id, atMs: NOON - 1000, account: 'sync-test', snapshot: { name: place.name, layerKey: 'wells', lat5: place.lat5, lon5: place.lon5 } })
+    // The account side runs beside the alerts in stage B: here its remembered sign-in lands after the drain, before stage B ends.
+    const take = alerts.takeTaps
+    alerts.takeTaps = async () => {
+      signInForTest(t.pinia)
+      return take()
+    }
+    const s = useAlertsStore(t.pinia)
+    await s.stageB()
+    await vi.waitFor(() => expect(alerts.canMarkVisited).toBe(true))
+    expect(alerts.markAccount).toBe('sync-test')
+    await vi.waitFor(() => expect(alerts.outbox).toEqual([]))
+    expect((await user.visitedPage(10, 0))[0]).toMatchObject({ placeId: place.id, source: 'notification' })
+    expect(useMarksStore(t.pinia).visitedIds.has(place.id)).toBe(true)
+  })
+
+  it('AU-ALERT-91d a change of account without a sign-out between tells the plugin the new account, and a visit tapped under the old one waits for it (I-36) [REQ-12][REQ-09]', async () => {
+    signInForTest(t.pinia)
+    const s = useAlertsStore(t.pinia)
+    await s.stageB()
+    expect(alerts.markAccount).toBe('sync-test')
+    const place = (await places.byNumber(1))!
+    useAccountStore(t.pinia).account = { email: 'b@example.org', createdDay: '2026-12-02', reviewer: false, syncId: 'sync-b' }
+    await vi.waitFor(() => expect(alerts.markAccount).toBe('sync-b'))
+    expect(alerts.canMarkVisited).toBe(true)
+    const drains = () => alerts.calls.filter((c) => c === 'drainOutbox').length
+    await new Promise((r) => setTimeout(r, 20))
+    const n0 = drains()
+    alerts.addOutboxRow({ placeId: place.id, atMs: NOON - 1000, account: 'sync-test', snapshot: { name: place.name, layerKey: 'wells', lat5: place.lat5, lon5: place.lon5 } })
+    await vi.waitFor(() => expect(drains()).toBeGreaterThan(n0))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(alerts.outbox).toHaveLength(1)
+    expect(alerts.acked.outbox).toEqual([])
+    expect(await user.visitedPage(10, 0)).toEqual([])
+    // Signed out, the plugin keeps no account.
+    signOutForTest(t.pinia)
+    await vi.waitFor(() => expect(alerts.canMarkVisited).toBe(false))
+    expect(alerts.markAccount).toBe(null)
   })
 
   it('AU-ALERT-92 taps are opened after the screens are attached, on a cold start and a warm one, each once, and acknowledged [REQ-12]', async () => {

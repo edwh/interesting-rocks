@@ -104,6 +104,11 @@ export interface AlertOutboxRow {
   atMs: number
   alertId: string
   snapshot: { name: string; layerKey: LayerKey; lat5: number; lon5: number } | null
+  /**
+   * The account signed in when Mark visited was tapped (its sync id, as `configure` last gave it; decision I-36): the visit
+   * is that account's only. Null or missing on a row from a plugin before the rule (0.2.1).
+   */
+  account?: string | null
 }
 
 export type PermissionValue = 'granted' | 'prompt' | 'prompt-with-rationale' | 'denied'
@@ -193,8 +198,10 @@ export interface AlertsPlugin {
   /**
    * `canMarkVisited` (decision I-25): whether an alert may carry "Mark visited", true only while the person is signed in.
    * The plugin treats a missing value as false: no button, and an action from an older notification writes nothing.
+   * `markAccount` (decision I-36): the sync id of the account signed in, recorded with every outbox row written while
+   * marking is allowed; kept only while `canMarkVisited` is true.
    */
-  configure(options: { settings: AlertSettings; disclosureVersion: number; userAgent: string; canMarkVisited: boolean }): Promise<{ stored: true }>
+  configure(options: { settings: AlertSettings; disclosureVersion: number; userAgent: string; canMarkVisited: boolean; markAccount?: string | null }): Promise<{ stored: true }>
   setDataFiles(options: AlertDataFiles): Promise<AlertDataFilesResult>
   setMarks(options: MarksUpdate): Promise<{ visited: number; wanted: number; hidden: number }>
   start(): Promise<AlertStatus>

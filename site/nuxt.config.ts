@@ -39,7 +39,7 @@ export default defineNuxtConfig({
   nitro: {
     // SITE_OUT_DIR builds a second copy elsewhere (the tests use it); nitro empties the whole output folder it is given
     output: process.env.SITE_OUT_DIR ? { dir: process.env.SITE_OUT_DIR, publicDir: `${process.env.SITE_OUT_DIR}/public`, serverDir: `${process.env.SITE_OUT_DIR}/server` } : {},
-    prerender: { routes: ['/', '/map/', '/credits/', '/not-found/'], crawlLinks: true, failOnError: true,
+    prerender: { routes: ['/', '/map/', '/credits/', '/support/', '/not-found/'], crawlLinks: true, failOnError: true,
       // these belong to the app's own server (the web server sends them there), not to this site
       ignore: ['/privacy', '/account', '/signin', '/review', '/v1', '/data', '/.well-known'],
     },

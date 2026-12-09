@@ -64,7 +64,7 @@ test.describe('the home page', () => {
   })
 
   test('is in plain words: no exclamation marks', async ({ page }) => {
-    for (const p of ['/', '/credits/', '/map/']) {
+    for (const p of ['/', '/credits/', '/support/', '/map/']) {
       await page.goto(p)
       expect(await page.locator('body').innerText(), p).not.toContain('!')
     }

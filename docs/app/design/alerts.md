@@ -213,7 +213,7 @@ export interface IrAlertsPlugin {
   requestPermissions(options: { notifications?: boolean; location?: boolean }): Promise<PermissionStatus>;
   openSettings(options: { target: SettingsTarget; channel?: ChannelKey }): Promise<void>;
 
-  configure(options: { settings: AlertSettings; disclosureVersion: number; userAgent: string }): Promise<{ stored: true }>;
+  configure(options: { settings: AlertSettings; disclosureVersion: number; userAgent: string; canMarkVisited: boolean; markAccount?: string | null }): Promise<{ stored: true }>; // I-25, I-36 (7.3 step 8)
   setDataFiles(options: DataFiles): Promise<DataFilesResult>;
   setMarks(options: MarksUpdate): Promise<{ visited: number; wanted: number; hidden: number }>;
 
@@ -1125,6 +1125,16 @@ At-least-once delivery plus an idempotent apply gives exactly-once effect.
 5. When the page is alive, `outboxChanged` triggers a drain at once. The page also drains at start and on every resume.
 6. The data layer prunes `applied_native_outbox` rows older than 30 days.
 7. Signed in, the visited mark reaches the account the way any visited mark does (data.md and api.md own that path).
+8. A visit belongs to the account signed in when Mark visited was tapped (decision I-36). `configure` gives the plugin
+   `markAccount` (that account's sync id) with `canMarkVisited`, the plugin keeps it only while marking is allowed and
+   writes it into the row's `account` column, and `drainOutbox` returns it. The page writes the row's visit for that
+   account only while that account is signed in, and only once the phone holds that account's marks (just after a change
+   of account the last account's marks are still there until they are put aside: the row waits, and is applied when the
+   marks are read again). Under another account, or signed out, the row is neither written nor acknowledged: it waits.
+   A row with no account (written by the plugin of 0.2.1, which offered Mark visited only while signed in) is written for
+   the account signed in when it is applied. A sign-in restored during stage B, after the hand-over read the sign-in
+   state, is followed as soon as stage B's hand-over ends (the plugin is told, and the waiting rows applied); before this,
+   such a sign-in left the rows waiting until the app next came back to the front (EM-ALERT-05, 9 December 2026).
 
 ### 7.4 Why the start-up order matters
 
@@ -1321,7 +1331,7 @@ Behaviour:
 
 ## 10. The native store: `ir-alerts.db`
 
-Created by `AlertStore` (`SQLiteOpenHelper`, `user_version = 1`, `enableWriteAheadLogging()`), in the app's database
+Created by `AlertStore` (`SQLiteOpenHelper`, `user_version = 2`, `enableWriteAheadLogging()`), in the app's database
 folder, excluded from backup. Migrations are forward-only numbered steps; version 1 is:
 
 ```sql
@@ -1362,6 +1372,9 @@ CREATE TABLE outbox(
 CREATE TABLE diag(seq INTEGER PRIMARY KEY AUTOINCREMENT, at_ms INTEGER NOT NULL, code TEXT NOT NULL, detail TEXT NOT NULL);
 -- ring of 200 rows; never holds coordinates, place ids or paths
 ```
+
+Version 2 (0.2.2, decision I-36): `ALTER TABLE outbox ADD COLUMN account TEXT` (the sync id of the account a visit was
+marked for, 7.3 step 8; NULL on rows written by version 1). The meta key `mark_account` holds what `configure` last named.
 
 Store operations, each one transaction: `applyOps(ops)` (the `StateOp` semantics of `StateOps.kt`), `setMarks(update)`,
 `recordAlert(model, alertId)`, `visit(alertId, placeId, snapshot)`, `drain(limit)`, `ack(ids)`, `markTapped(alertId)`,
