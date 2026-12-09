@@ -2176,6 +2176,7 @@ in debug builds. The "Suggest a data source" row is last and nothing else leads 
 | `layers_head` | By layer |
 | `layer_line` | {layer}: {attribution} |
 | `fetched` | Fetched {date} |
+| `source_line` | Sources: {source} |
 | `photos_head` | Photos |
 | `photos_body` | Photos are from Wikimedia Commons and Geograph. Each is credited with its author and licence on the place it belongs to. They are not kept on your phone. |
 | `map_head` | Map |
@@ -2184,8 +2185,9 @@ in debug builds. The "Suggest a data source" row is last and nothing else leads 
 | `search_body` | Looked up by postcodes.io, only when you ask it to. Contains OS data © Crown copyright and database right; Royal Mail data © Royal Mail copyright and database right; National Statistics data © Crown copyright and database right. |
 | `source` | Source and corrections |
 
-Each layer's attribution and fetch date come from the places database (so they are right after an update);
-every layer is listed, whether it is on or off, with its licence line. The place card also shows its own layer's
+Each layer's attribution, sources and fetch date come from the places database (so they are right after an update);
+every layer is listed, whether it is on or off, with its licence line and its `source_line` (the layer's source
+column, as given; review 2, AP-08). The place card also shows its own layer's
 "Data:" line. The attribution of each layer is also shown on the map when that layer is on, through the
 attribution strip (S-03).
 

@@ -50,6 +50,34 @@ describe('CreditsView', () => {
     expect(w.find(`a[href="${MAP_ATTRIBUTION_HREF}"]`).exists()).toBe(true)
   })
 
+  it('CT-CREDITS-04 every source named in a layer\'s source column appears on the page, for every layer of the places [REQ-13]', async () => {
+    // The layers as the data build writes them (scripts/layers.config.json is the list the places database is made
+    // from; its `source` column becomes the layers table's). Vitest runs in mobile/; fs is typed here by hand.
+    const fs = (await import('node:fs')) as unknown as { readFileSync(p: string, enc: 'utf8'): string }
+    const config = JSON.parse(fs.readFileSync('../scripts/layers.config.json', 'utf8')) as {
+      key: string
+      name: string
+      attribution: string
+      licence: string
+      source: string
+    }[]
+    expect(config.length).toBeGreaterThan(10)
+    const w = mount(CreditsView, { props: { credits: buildCredits({ layers: config }, []) } })
+    for (const l of config) {
+      expect(l.source.trim(), l.key).not.toBe('')
+      const row = w.get(`[data-testid=credit-layer-${l.key}]`)
+      expect(row.text(), l.key).toContain(t('credits.source_line', { source: l.source }))
+      // each named source, one by one, as the column separates them
+      for (const name of l.source.split(/[;,]/).map((s) => s.trim()).filter(Boolean)) expect(row.text(), `${l.key}: ${name}`).toContain(name)
+    }
+    expect(w.text()).toContain('sheepfoldscumbria.co.uk')
+  })
+
+  it('CT-CREDITS-05 a layer with no source line shows no empty Sources line [REQ-13]', () => {
+    const w = mount(CreditsView, { props: { credits: credits() } })
+    expect(w.get('[data-testid=credit-layer-osm]').find('[data-testid=credit-source]').exists()).toBe(false)
+  })
+
   it('CT-CREDITS-03 licence links and the source row raise events instead of leaving the app themselves [REQ-13]', async () => {
     const w = mount(CreditsView, { props: { credits: credits() } })
     await w.get('[data-testid=credit-layer-osm] a').trigger('click')

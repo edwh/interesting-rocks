@@ -887,6 +887,7 @@
   "credits.layers_head": "By layer",
   "credits.layer_line": "{layer}: {attribution}",
   "credits.fetched": "Fetched {date}",
+  "credits.source_line": "Sources: {source}",
   "credits.photos_head": "Photos",
   "credits.photos_body": "Photos are from Wikimedia Commons and Geograph. Each is credited with its author and licence on the place it belongs to. They are not kept on your phone.",
   "credits.map_head": "Map",

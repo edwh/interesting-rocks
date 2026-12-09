@@ -30,6 +30,7 @@ const emit = defineEmits<{ 'open-link': [url: string]; 'open-source': [] }>()
               · <a :href="link.url" @click.prevent="emit('open-link', link.url)">{{ link.name }}</a>
             </template>
           </p>
+          <p v-if="l.source.trim()" class="credits-small" data-testid="credit-source">{{ t('credits.source_line', { source: l.source }) }}</p>
           <p v-if="l.fetched" class="credits-small">{{ t('credits.fetched', { date: fmtDate(l.fetched, 'long') }) }}</p>
         </li>
       </ul>
