@@ -108,5 +108,12 @@ describe('DataView (Places on this phone)', () => {
     expect(w.emitted('pick')).toEqual([['fx-added-rock']])
     await w.get('[data-testid=relink-cancel]').trigger('click')
     expect(w.emitted('cancelPick')).toHaveLength(1)
+    expect(w.find('[data-testid=relink-none]').exists()).toBe(false)
+  })
+
+  it('CT-DUP-28 Relink with no place round the saved one says so, with Cancel [REQ-05][REQ-09]', () => {
+    const w = view({ gone: [GONE], picker: { forId: GONE.id, rows: [] } })
+    expect(w.get('[data-testid=relink-none]').text()).toBe(t('data.gone.relink_none'))
+    expect(w.find('[data-testid=relink-cancel]').exists()).toBe(true)
   })
 })

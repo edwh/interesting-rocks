@@ -114,7 +114,8 @@ const pct = computed(() => (props.line.kind === 'busy' ? props.line.pct : null))
           />
           <li v-if="picker !== null && picker.forId === g.id" class="relink" data-testid="relink-picker">
             <p class="relink-head">{{ t('data.gone.relink_pick') }}</p>
-            <ul class="relink-list">
+            <p v-if="picker.rows.length === 0" class="data-hint relink-none" data-testid="relink-none">{{ t('data.gone.relink_none') }}</p>
+            <ul v-else class="relink-list">
               <li v-for="r in picker.rows" :key="r.id">
                 <button type="button" class="relink-row" :data-testid="`relink-pick-${r.id}`" @click="emit('pick', r.id)">
                   <span class="relink-name">{{ r.name }}</span>
@@ -153,6 +154,7 @@ const pct = computed(() => (props.line.kind === 'busy' ? props.line.pct : null))
 .relink { list-style: none; padding: var(--s-2) 0 var(--s-3); }
 .relink-head { margin: 0 0 var(--s-2); font-weight: 600; }
 .relink-list { margin: 0 0 var(--s-2); padding: 0; list-style: none; }
+.data-gone .relink-none { margin: 0 0 var(--s-2); }
 .relink-row {
   display: flex; flex-direction: column; align-items: flex-start; width: 100%; min-height: var(--target);
   padding: var(--s-2) 0; border: 0; border-top: 1px solid var(--edge); background: none; color: var(--ink); font: inherit; text-align: left;
