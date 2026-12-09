@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { setActivePinia } from 'pinia'
 import { flushPromises } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { LAYER } from '@rocks/core/nav'
@@ -6,6 +7,7 @@ import { t } from '@rocks/core/text'
 import { fakeServices } from '~/lib/adapters/fakes'
 import type { FakeServices } from '~/lib/adapters/fakes'
 import { makeKit, mountWith } from '~/lib/list/testkit'
+import { buildPoints } from '~/lib/map/testkit'
 import type { Kit } from '~/lib/list/testkit'
 import { useBrowseStore } from '~/lib/list/browse'
 import { useConnectivityStore } from '~/stores/connectivity'
@@ -17,10 +19,12 @@ let kit: Kit
 let fake: FakeServices
 let w: VueWrapper
 beforeEach(async () => {
-  fake = fakeServices()
+  fake = fakeServices({ points: { load: async () => buildPoints([{ n: 1, lat5: 5138000, lon5: -236000 }], 2) } })
   kit = makeKit(fake.services, fake.fakes.prefs)
   w = mountWith(kit, Page, { attach: true })
   await flushPromises()
+  // The map component's async set-up of an earlier test can still move Pinia's active store after this mount.
+  setActivePinia(kit.pinia)
 })
 afterEach(() => w.unmount())
 
