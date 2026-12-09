@@ -12,12 +12,18 @@
 //   node scripts/app/ad-ids.mjs      exit 0 and which kind of release it is; exit 1 and one line per problem
 import { fileURLToPath } from 'node:url'
 
-/** Google's published sample ids (https://developers.google.com/admob/android/test-ads). A debug build uses them. */
+/**
+ * Google's published sample ids (https://developers.google.com/admob/android/test-ads, read 9 December 2026). A debug
+ * build uses them. The banner is the anchored adaptive one, because the slot asks for an adaptive banner (the
+ * fixed-size sample, .../6300978111, is for fixed sizes).
+ */
 export const SAMPLE_APP_ID = 'ca-app-pub-3940256099942544~3347511713'
-export const SAMPLE_BANNER_ID = 'ca-app-pub-3940256099942544/6300978111'
+export const SAMPLE_BANNER_ID = 'ca-app-pub-3940256099942544/9214589741'
+/** The publisher of every one of Google's sample ids, on Android and iOS alike: no release may name it. */
+export const SAMPLE_PUBLISHER = '3940256099942544'
 
-const APP_RE = /^ca-app-pub-(\d{16})~\d{10}$/
-const UNIT_RE = /^ca-app-pub-(\d{16})\/\d{10}$/
+export const APP_RE = /^ca-app-pub-(\d{16})~\d{10}$/
+export const UNIT_RE = /^ca-app-pub-(\d{16})\/\d{10}$/
 
 /** Whether a release given this environment carries the kit, and what is wrong with the ids. */
 export function checkAdIds(env = process.env) {
@@ -33,7 +39,7 @@ export function checkAdIds(env = process.env) {
   const u = UNIT_RE.exec(unit)
   if (!a) problems.push('IR_ADMOB_APP_ID is not an AdMob application id (ca-app-pub-<16 digits>~<10 digits>)')
   if (!u) problems.push('IR_ADMOB_BANNER_ID is not an AdMob ad unit id (ca-app-pub-<16 digits>/<10 digits>)')
-  if (app === SAMPLE_APP_ID || unit === SAMPLE_BANNER_ID) problems.push("a release must not carry Google's sample ids")
+  if (a?.[1] === SAMPLE_PUBLISHER || u?.[1] === SAMPLE_PUBLISHER) problems.push("a release must not carry Google's sample ids")
   else if (a && u && a[1] !== u[1]) problems.push('IR_ADMOB_APP_ID and IR_ADMOB_BANNER_ID are of different publishers')
   return { on: problems.length === 0, problems }
 }

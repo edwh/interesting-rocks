@@ -32,6 +32,11 @@ test('ST-ADIDS-04 the wrong shape, the two swapped, two publishers and Google\'s
   assert.match(checkAdIds({ IR_ADMOB_APP_ID: UNIT, IR_ADMOB_BANNER_ID: APP }).problems.join('\n'), /IR_ADMOB_BANNER_ID is not an AdMob ad unit id/)
   assert.match(checkAdIds({ IR_ADMOB_APP_ID: APP, IR_ADMOB_BANNER_ID: OTHER_UNIT }).problems.join('\n'), /different publishers/)
   assert.match(checkAdIds({ IR_ADMOB_APP_ID: SAMPLE_APP_ID, IR_ADMOB_BANNER_ID: SAMPLE_BANNER_ID }).problems.join('\n'), /sample/)
+  // any of Google's sample ids, the fixed-size banner and the iOS ones included, with a real id of the other kind
+  for (const sample of ['ca-app-pub-3940256099942544/6300978111', 'ca-app-pub-3940256099942544/2435281174']) {
+    assert.match(checkAdIds({ IR_ADMOB_APP_ID: APP, IR_ADMOB_BANNER_ID: sample }).problems.join('\n'), /sample/)
+  }
+  assert.match(checkAdIds({ IR_ADMOB_APP_ID: 'ca-app-pub-3940256099942544~1458002511', IR_ADMOB_BANNER_ID: UNIT }).problems.join('\n'), /sample/)
   assert.equal(checkAdIds({ IR_ADMOB_APP_ID: APP, IR_ADMOB_BANNER_ID: OTHER_UNIT }).on, false)
 })
 
@@ -55,4 +60,8 @@ test('ST-ADIDS-06 the banner unit the web build asks for: a release only the one
   assert.equal(readBuildInfo({ IR_BUILD: 'debug', IR_ADMOB_BANNER_ID: UNIT }).adBannerUnit, SAMPLE_BANNER_ID)
   assert.equal(readBuildInfo({ IR_BUILD: 'e2e' }).adBannerUnit, SAMPLE_BANNER_ID)
   assert.equal(readBuildInfo({}).adBannerUnit, SAMPLE_BANNER_ID)
+})
+
+test('ST-ADIDS-07 a debug build asks for Google\'s anchored adaptive test banner, the kind the slot asks for, not the fixed-size one [REQ-18]', () => {
+  assert.equal(SAMPLE_BANNER_ID, 'ca-app-pub-3940256099942544/9214589741')
 })

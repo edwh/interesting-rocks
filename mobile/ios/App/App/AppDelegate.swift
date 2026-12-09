@@ -7,7 +7,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+        // Before the web view exists, so before anything can start Google's advertising kit (decision I-38).
+        AdsKitLocation.switchOff()
         return true
     }
 
@@ -40,5 +41,41 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
                                           sessionRole: connectingSceneSession.role)
         config.delegateClass = SceneDelegate.self
         return config
+    }
+}
+
+/// Google's advertising kit takes the phone's coarse location by itself whenever the app holds location permission
+/// (https://developers.google.com/admob/ios/targeting, "Collect coarse location"); from kit 13.12.0 that is switched off
+/// with `requestConfiguration.coarseLocationCollectionEnabled = false`. The app tells people it never gives Google
+/// their position (the privacy notice, decision I-38), so the switch is set here, at launch, before the web view exists
+/// and so before the app can start the kit.
+///
+/// Only an iPhone build with adverts has the kit (scripts/app/ios-ads.mjs). This file is the same in every build and
+/// compiles without the kit, so the kit is reached through the Objective-C runtime by Google's own names
+/// (`GADMobileAds.sharedInstance.requestConfiguration`, as Google's Objective-C example writes it). With no kit it does
+/// nothing. With a kit that has no switch it says so in the log: the pipeline refuses such a kit in a build with adverts
+/// (ios-ads.mjs check-resolved), and the simulator step of a build with adverts looks for the "off" line below.
+enum AdsKitLocation {
+    static func switchOff() {
+        guard let kit: AnyClass = NSClassFromString("GADMobileAds") else { return }
+        let sharedSelector = NSSelectorFromString("sharedInstance")
+        guard let getter = class_getClassMethod(kit, sharedSelector) else {
+            NSLog("IR ads: the advertising kit has no shared instance; its coarse location switch was not set")
+            return
+        }
+        typealias SharedInstance = @convention(c) (AnyObject, Selector) -> Unmanaged<AnyObject>
+        let call = unsafeBitCast(method_getImplementation(getter), to: SharedInstance.self)
+        guard let shared = call(kit as AnyObject, sharedSelector).takeUnretainedValue() as? NSObject,
+              let configuration = shared.value(forKey: "requestConfiguration") as? NSObject else {
+            NSLog("IR ads: the advertising kit's request configuration could not be read; its coarse location switch was not set")
+            return
+        }
+        guard configuration.responds(to: NSSelectorFromString("setCoarseLocationCollectionEnabled:")) else {
+            NSLog("IR ads: this advertising kit has no coarse location switch")
+            return
+        }
+        configuration.setValue(false, forKey: "coarseLocationCollectionEnabled")
+        let on = (configuration.value(forKey: "coarseLocationCollectionEnabled") as? Bool) ?? true
+        NSLog("IR ads: the advertising kit's own coarse location collection is %@", on ? "ON" : "off")
     }
 }

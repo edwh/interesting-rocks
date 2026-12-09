@@ -1,0 +1,50 @@
+{
+  "about": "What Google's advertising kit for iOS collects by itself, as Google's data-disclosure page describes it (decision I-38), in Apple's privacy-manifest categories. scripts/app/ios-ads.mjs adds these to the app's PrivacyInfo.xcprivacy in an iPhone and iPad build with adverts only; a build without adverts declares exactly the committed manifest. Google gives no linked or tracking answer: linked is yes wherever Google's words tie the data to a person or a device (all but the crash logs, which Google calls non-user related), and tracking is no throughout, because the app never asks Apple's tracking question, so the kit never has the advertising identifier and may not track (docs/app/ads-release.md, the App Store answers). Coarse location is the place worked out from the internet address only: the app switches the kit's own collection of the phone's location off (AppDelegate.swift).",
+  "source": "https://developers.google.com/admob/ios/privacy/data-disclosure",
+  "read": "2026-12-09",
+  "kitAsOf": "13.12.0",
+  "collected": [
+    {
+      "type": "NSPrivacyCollectedDataTypeCrashData",
+      "google": "Non-user related crash logs, which may be used to diagnose problems and improve the SDK. Diagnostic information may also be used for advertising and analytics purposes.",
+      "linked": false,
+      "tracking": false,
+      "purposes": ["NSPrivacyCollectedDataTypePurposeAppFunctionality", "NSPrivacyCollectedDataTypePurposeAnalytics", "NSPrivacyCollectedDataTypePurposeThirdPartyAdvertising"]
+    },
+    {
+      "type": "NSPrivacyCollectedDataTypePerformanceData",
+      "google": "User-associated performance data such as app launch time, hang rate, or energy usage ... may also be used for displaying ads, including sharing with other entities that display ads.",
+      "linked": true,
+      "tracking": false,
+      "purposes": ["NSPrivacyCollectedDataTypePurposeAnalytics", "NSPrivacyCollectedDataTypePurposeThirdPartyAdvertising"]
+    },
+    {
+      "type": "NSPrivacyCollectedDataTypeDeviceID",
+      "google": "A Device ID, such as the device's advertising identifier or other app- or developer-bounded device identifiers, which may be used for the purpose of third-party advertising and analytics.",
+      "linked": true,
+      "tracking": false,
+      "purposes": ["NSPrivacyCollectedDataTypePurposeThirdPartyAdvertising", "NSPrivacyCollectedDataTypePurposeAnalytics"]
+    },
+    {
+      "type": "NSPrivacyCollectedDataTypeAdvertisingData",
+      "google": "Advertising data, such as advertisements the user has seen, may be used to power analytics and advertising features.",
+      "linked": true,
+      "tracking": false,
+      "purposes": ["NSPrivacyCollectedDataTypePurposeThirdPartyAdvertising", "NSPrivacyCollectedDataTypePurposeAnalytics"]
+    },
+    {
+      "type": "NSPrivacyCollectedDataTypeCoarseLocation",
+      "google": "Coarse location, including location derived from IP address or collected from the Approximate Location Services API, if allowed by users. (The second is switched off by the app.)",
+      "linked": true,
+      "tracking": false,
+      "purposes": ["NSPrivacyCollectedDataTypePurposeThirdPartyAdvertising", "NSPrivacyCollectedDataTypePurposeAnalytics"]
+    },
+    {
+      "type": "NSPrivacyCollectedDataTypeProductInteraction",
+      "google": "Other user product interactions like app launch taps, and interaction information, like video views, may be used to improve advertising performance.",
+      "linked": true,
+      "tracking": false,
+      "purposes": ["NSPrivacyCollectedDataTypePurposeThirdPartyAdvertising", "NSPrivacyCollectedDataTypePurposeAnalytics"]
+    }
+  ]
+}

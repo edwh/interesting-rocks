@@ -21,6 +21,7 @@ export default defineConfig({
     __IR_SCHEME__: JSON.stringify('interestingrocks'),
     __IR_WEBSITE_URL__: JSON.stringify(''),
     __IR_AD_BANNER_UNIT__: JSON.stringify(''),
+    __IR_AD_BANNER_UNIT_IOS__: JSON.stringify(''),
   },
   resolve: {
     alias: {

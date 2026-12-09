@@ -55,6 +55,7 @@ export default defineNuxtConfig({
       __IR_DATA_URL__: JSON.stringify(info.dataUrl),
       __IR_TILE_URL__: JSON.stringify(info.tileUrl),
       __IR_AD_BANNER_UNIT__: JSON.stringify(info.adBannerUnit),
+      __IR_AD_BANNER_UNIT_IOS__: JSON.stringify(info.adBannerUnitIos),
     },
     optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },
     server: { fs: { allow: ['..'] } },

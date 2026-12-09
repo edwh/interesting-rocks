@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { SAMPLE_BANNER_ID } from '../scripts/app/ad-ids.mjs'
+import { SAMPLE_IOS_BANNER_ID } from '../scripts/app/ios-ads.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = join(here, '..')
@@ -59,6 +60,13 @@ export function readBuildInfo(env = process.env) {
      * only ever show test adverts. Used only where the build carries the kit (an Android build; see adapters/adNetwork).
      */
     adBannerUnit: build === 'release' ? (env.IR_ADMOB_BANNER_ID ?? '').trim() : SAMPLE_BANNER_ID,
+    /**
+     * The same for the iPhone and iPad app: a release asks for IR_ADMOB_IOS_BANNER_ID (the CircleCI context's), or for
+     * none; every other build only for Google's iOS test unit. Used only where the build carries the kit (an iPhone
+     * build made with adverts, scripts/app/ios-ads.mjs). The simulator's web build in CircleCI is a release given the
+     * test unit, so the simulator shows only test adverts.
+     */
+    adBannerUnitIos: build === 'release' ? (env.IR_ADMOB_IOS_BANNER_ID ?? '').trim() : SAMPLE_IOS_BANNER_ID,
     /** Folder holding the snapshot copied into the app; '' means mobile/public/data/snapshot is used as it is. */
     bundledData: env.IR_BUNDLED_DATA ?? '',
     /** Nuxt output folder; the e2e build uses .output-e2e. */

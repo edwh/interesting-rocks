@@ -13,15 +13,17 @@ const identity = JSON.parse(readFileSync(join(__dirname, 'app-identity.json'), '
 }
 const build = process.env.IR_BUILD ?? 'debug'
 const release = build === 'release'
-// The advertising plugin (decision I-38) is never in Capacitor's own list of plugins, on either platform, so no
-// generated file (capacitor.settings.gradle, capacitor.build.gradle, capacitor.plugins.json, the iPhone's package list)
-// ever names it. On Android the app's build.gradle adds it by hand to the builds that carry the advertising kit (a debug
-// build, and a release build given the AdMob ids) and MainActivity registers it there; every other build has no trace of
-// it. The iPhone and iPad app never takes it: Google's kit stops an iPhone app at start unless Info.plist names an AdMob
-// application id, and the iPhone app shows no network adverts.
+// The advertising plugin (decision I-38) is never in Capacitor's own list of Android plugins, so no generated Android
+// file (capacitor.settings.gradle, capacitor.build.gradle, capacitor.plugins.json) ever names it: the app's build.gradle
+// adds it by hand to the builds that carry the advertising kit (a debug build, and a release build given the AdMob ids)
+// and MainActivity registers it there; every other build has no trace of it. On the iPhone and iPad it is in the
+// generated package list (CapApp-SPM/Package.swift) only when IR_IOS_ADS is 1, which the CircleCI job sets for a build
+// given both iOS AdMob ids (scripts/app/ios-ads.mjs decide); that job also puts Google's application id into the built
+// Info.plist, without which the kit stops an iPhone app at start. The committed Package.swift never names it.
 const AD_PLUGIN = '@capacitor-community/admob'
 const pkg = JSON.parse(readFileSync(join(__dirname, 'package.json'), 'utf8')) as { dependencies: Record<string, string> }
 const plugins = Object.keys(pkg.dependencies).filter((d) => d !== AD_PLUGIN)
+const iosPlugins = process.env.IR_IOS_ADS === '1' ? [...plugins, AD_PLUGIN] : plugins
 
 const config: CapacitorConfig = {
   appId: identity.appId,
@@ -43,7 +45,7 @@ const config: CapacitorConfig = {
     webContentsDebuggingEnabled: !release,
     loggingBehavior: release ? 'none' : 'debug',
     contentInset: 'never',
-    includePlugins: plugins,
+    includePlugins: iosPlugins,
   },
   plugins: {
     // The window is edge to edge; the WebView itself is kept clear of the system bars natively, and the page reads

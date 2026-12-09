@@ -8,6 +8,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { versionCode } from '../../mobile/build-info.mjs'
 import { settingValues, versionProblems, withVersion } from './ios-version.mjs'
+import { parsePlist, writePlist } from './plist.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const IOS = path.join(ROOT, 'mobile/ios')
@@ -18,60 +19,6 @@ const catalogue = JSON.parse(read(path.join(ROOT, 'core/text/en-GB.json')))
 const VERSION = read(path.join(ROOT, 'VERSION')).trim()
 const pbx = read(path.join(IOS, 'App/App.xcodeproj/project.pbxproj'))
 
-/** A small reader for XML property lists: dict, array, string, integer, real, true, false (comments ignored). */
-export function parsePlist(xml) {
-  const body = xml.replace(/<!--[\s\S]*?-->/g, '').replace(/<\?xml[^>]*\?>|<!DOCTYPE[^>]*>/g, '')
-  const tokens = [...body.matchAll(/<(\/?)(\w+)[^>]*?(\/?)>|([^<]+)/g)]
-  let i = 0
-  const decode = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&')
-  const skipSpace = () => {
-    while (i < tokens.length && tokens[i][4] !== undefined && tokens[i][4].trim() === '') i++
-  }
-  const textUntil = (tag) => {
-    let s = ''
-    while (!(tokens[i][1] === '/' && tokens[i][2] === tag)) s += tokens[i++][4] ?? ''
-    i++
-    return decode(s)
-  }
-  function value() {
-    skipSpace()
-    const [, close, tag, selfClose] = tokens[i++]
-    assert.equal(close, '', `unexpected closing tag ${tag}`)
-    if (tag === 'true' || tag === 'false') {
-      if (!selfClose) i++
-      return tag === 'true'
-    }
-    if (tag === 'string') return selfClose ? '' : textUntil('string')
-    if (tag === 'integer' || tag === 'real') return Number(textUntil(tag))
-    if (tag === 'array') {
-      const out = []
-      if (selfClose) return out
-      for (;;) {
-        skipSpace()
-        if (tokens[i][1] === '/' && tokens[i][2] === 'array') return i++, out
-        out.push(value())
-      }
-    }
-    if (tag === 'dict') {
-      const out = {}
-      if (selfClose) return out
-      for (;;) {
-        skipSpace()
-        if (tokens[i][1] === '/' && tokens[i][2] === 'dict') return i++, out
-        assert.equal(tokens[i++][2], 'key', 'a dict holds key and value pairs')
-        const k = textUntil('key')
-        out[k] = value()
-      }
-    }
-    if (tag === 'plist') {
-      const v = value()
-      skipSpace()
-      return v
-    }
-    throw new Error(`unknown plist element ${tag}`)
-  }
-  return value()
-}
 
 /** The build settings of the App target's configuration `name` (Debug or Release). */
 function appConfig(name) {
@@ -141,6 +88,8 @@ test('IOS-PROJ-04 Info.plist: the name, the location reason in the catalogue\'s 
     'NSMicrophoneUsageDescription', 'NSContactsUsageDescription', 'NSMotionUsageDescription', 'UIBackgroundModes',
     // the release talks to the live server over HTTPS only; a test build adds its own exception in CI
     'NSAppTransportSecurity',
+    // Google's advertising kit (decision I-38): only the pipeline adds these, to the copy built with adverts
+    'GADApplicationIdentifier', 'SKAdNetworkItems',
   ]) assert.ok(!(k in info), `Info.plist must not have ${k}`)
 })
 
@@ -180,4 +129,15 @@ test('IOS-PROJ-06 the iPhone build carries no plugin of ours (they are Android o
 test('IOS-PROJ-07 the plist reader reads what it is given', () => {
   const v = parsePlist('<?xml version="1.0"?><plist version="1.0"><!-- c --><dict><key>a</key><string>x &amp; y</string><key>b</key><false/><key>c</key><array><integer>3</integer><dict/></array><key>d</key><string/></dict></plist>')
   assert.deepEqual(v, { a: 'x & y', b: false, c: [3, {}], d: '' })
+  assert.throws(() => parsePlist('<plist><dict><key>a</key><string>x</dict></plist>'), /plist:/)
+})
+
+test('IOS-PROJ-08 the plist writer writes what the reader reads back, for every plist of the project', () => {
+  for (const f of [path.join(APP, 'Info.plist'), path.join(APP, 'PrivacyInfo.xcprivacy'), path.join(IOS, 'ExportOptions.plist')]) {
+    const v = parsePlist(read(f))
+    assert.deepEqual(parsePlist(writePlist(v)), v, f)
+  }
+  const odd = { 'a<b': 'x & "y" <z>', n: 3, r: 1.5, t: true, e: [], d: {} }
+  assert.deepEqual(parsePlist(writePlist(odd)), odd)
+  assert.throws(() => writePlist({ x: null }), /cannot write null/)
 })
