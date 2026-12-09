@@ -294,7 +294,9 @@ mode; `alerts_problem` when a permission was refused, the position is approximat
 
 Rows are 56 px tall, the whole row is the target, and a row with a problem (alerts needing attention, a report
 that failed) shows a small filled dot in `--limited`, with the words as well. Each row opens its full screen;
-the Menu closes first, so Back from the screen returns to the map, not the Menu.
+the Menu closes first, and Back from the screen (the Back button or the screen's arrow) returns to the map with the
+Menu open again, as the person left it; Back once more closes the Menu (`lib/menuReturn.ts`: the map's history entry
+is marked when a row is chosen; changed 9 December after the 0.2.0 trial, which found Back skipping the Menu).
 
 Tests:
 - [component] MenuSheet shows the right subtitle for each alerts state and the waiting-report count

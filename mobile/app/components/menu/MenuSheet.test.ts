@@ -12,6 +12,7 @@ import { makeKit, mountWith, routerWith } from '~/lib/list/testkit'
 import type { Kit } from '~/lib/list/testkit'
 import { useAccountStore } from '~/stores/account'
 import { useReportsStore } from '~/stores/reports'
+import { takeMenuMark } from '~/lib/menuReturn'
 import { newDraftState } from '~/lib/reports/drafts'
 import { makeStoreEnv } from '~/lib/reports/storeKit'
 import { PLACE } from '~/lib/reports/testkit'
@@ -95,6 +96,15 @@ describe('MenuSheet', () => {
     expect(w.emitted('go')).toEqual([[ROUTE.PLACES]])
     await router.isReady()
     expect(router.currentRoute.value.path).toBe(ROUTE.PLACES)
+  })
+
+  it('CT-MENU-14 choosing a row marks the map\'s history entry, so Back from that screen opens the Menu again [REQ-03]', async () => {
+    window.history.replaceState({ kept: 1 }, '')
+    const { w } = open()
+    expect(takeMenuMark(window.history)).toBe(false)
+    await row(w, 'reports').trigger('click')
+    expect(window.history.state).toMatchObject({ kept: 1 })
+    expect(takeMenuMark(window.history)).toBe(true)
   })
 
   it('CT-MENU-05 only the rows whose screens exist are offered, and the counts come from the marks store when not given [REQ-03][REQ-09]', () => {

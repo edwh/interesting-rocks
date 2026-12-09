@@ -12,6 +12,7 @@ import { Boot } from '~/lib/boot/boot'
 import { watchInsets } from '~/lib/boot/insets'
 import { wireBoot } from '~/lib/boot/wire'
 import { LAYER, pressBack } from '~/lib/layers'
+import { takeMenuMark } from '~/lib/menuReturn'
 import { ROUTE } from '~/lib/routes'
 import { delays, setApi } from '~/lib/testhooks'
 import { ACCOUNT_ACCESS_KEY } from '~/lib/account/access'
@@ -48,9 +49,11 @@ export default defineNuxtPlugin({
     router.beforeEach(() => {
       ui.closeAll()
     })
-    router.afterEach(() => {
+    router.afterEach((to) => {
       const state = window.history.state as { position?: number } | null
       ui.setRouteDepth(state?.position ?? 0)
+      // Back to a map entry left through a Menu row opens the Menu again, as the person left it (lib/menuReturn.ts).
+      if (to.path === ROUTE.MAP && takeMenuMark(window.history)) ui.openLayer(LAYER.MENU)
     })
 
     const wired = await wireBoot({

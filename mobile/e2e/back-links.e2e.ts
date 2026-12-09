@@ -71,7 +71,7 @@ test.describe('the back order', () => {
     expect(await press(page)).toEqual({ action: 'minimize' })
   })
 
-  test('BE-BACK-04 back from Your places, reached by the menu, goes to the map and leaves the layers closed [REQ-03][REQ-09]', async ({ page }) => {
+  test('BE-BACK-04 back from Your places or My reports, reached by the menu, comes back to the menu over the map; back again closes it [REQ-03][REQ-09]', async ({ page }) => {
     await startOnMap(page)
     await testid(page, 'map-menu').click()
     await testid(page, 'menu-places').click()
@@ -79,6 +79,23 @@ test.describe('the back order', () => {
     expect(await press(page)).toEqual({ action: 'router-back' })
     await expect(testid(page, 'page-map')).toBeVisible()
     expect(await path(page)).toBe('/')
+    await expect(testid(page, 'layer-menu')).toBeVisible()
+    expect(await stack(page)).toEqual(['menu'])
+
+    // My reports, left by its arrow: the menu again.
+    await testid(page, 'menu-reports').click()
+    await expect(testid(page, 'page-reports')).toBeVisible()
+    await testid(page, 'route-back').click()
+    await expect(testid(page, 'layer-menu')).toBeVisible()
+    expect(await path(page)).toBe('/')
+
+    // Back closes the menu, and the map is left as it was: a second visit to the map does not bring the menu back.
+    expect(await press(page)).toEqual({ action: 'close-layer', layer: 'menu' })
+    expect(await stack(page)).toEqual([])
+    await nav(page, '/settings')
+    await expect(testid(page, 'settings')).toBeVisible()
+    expect(await press(page)).toEqual({ action: 'router-back' })
+    await expect(testid(page, 'page-map')).toBeVisible()
     expect(await stack(page)).toEqual([])
   })
 

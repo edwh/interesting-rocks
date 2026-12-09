@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // The Menu layer (ux.md S-02): the one door to everything that is not the map. Each row opens its full screen and
-// the Menu closes first, so Back from that screen returns to the map and not to the Menu. The alerts row follows the
+// the Menu closes first; Back from that screen returns to the map with the Menu open again. The alerts row follows the
 // alerts chrome, the account row the account store and the reports row the reports store unless a prop gives them;
 // a row whose screen does not exist is not shown.
 import { computed, inject, onMounted } from 'vue'
 import { ACCOUNT_ACCESS_KEY } from '~/lib/account/access'
+import { markMenuUnder } from '~/lib/menuReturn'
 import { useRouter } from 'vue-router'
 import { t } from '@rocks/core/text'
 import BottomSheet from '~/components/ui/BottomSheet.vue'
@@ -64,6 +65,8 @@ const rows = computed(() =>
 function go(route: string): void {
   emit('close')
   emit('go', route)
+  // Back from the screen comes to the map with the Menu open again (lib/menuReturn.ts, boot.client.ts).
+  markMenuUnder(window.history)
   void router.push(route)
 }
 </script>
