@@ -2,7 +2,7 @@
 // EM-ALERT-02 to 04: walks past a place with real positions sent to the emulator (emulator.sh geo, one at a time, each
 // waited for until the plugin has decided it) while exploring runs and the app is off the screen. The shade is read with
 // `dumpsys notification --noredact`.
-//   02  one alert, with the right title, text, channel, three actions, group and (the picture host being up) a big picture
+//   02  one alert, with the right title, text, channel, the actions of a signed-out phone (Directions, Not now), group and (the picture host being up) a big picture
 //       and its credit; the same walk again inside the silence period gives none.
 //   03  Not now from the shade: the place is silent for 24 hours and speaks again after them (the debug clock stands in for
 //       the waiting: 23 hours and it is silent, 25 hours and it alerts).
@@ -34,7 +34,7 @@ async function counts() {
   return { stored: s.alerts.length, shown: alertNotifications().length, state: s }
 }
 
-await scenario('EM-ALERT-02', 'walking past a place gives one alert with the right title, text, channel, three actions, group and picture, and the same walk again gives none [REQ-12]', async (note) => {
+await scenario('EM-ALERT-02', 'walking past a place gives one alert with the right title, text, channel, the signed-out actions, group and picture, and the same walk again gives none [REQ-12]', async (note) => {
   await withPictures(async (pics) => {
     await freshApp({ parkAt: ROUTE[0] })
     await goHome()
@@ -45,7 +45,8 @@ await scenario('EM-ALERT-02', 'walking past a place gives one alert with the rig
     if (alert.channel !== 'nearby_buzz_v1') throw new Error(`channel ${alert.channel}`)
     if (alert.title !== AX.name) throw new Error(`title "${alert.title}"`)
     if (!ALERT_TEXT.test(alert.text ?? '')) throw new Error(`text "${alert.text}"`)
-    if (alert.actions.join() !== 'Mark visited,Directions,Not now') throw new Error(`actions ${alert.actions}`)
+    // Signed out (a fresh app), so no Mark visited: decision I-25, the phone reads only while signed out.
+    if (alert.actions.join() !== 'Directions,Not now') throw new Error(`actions ${alert.actions}`)
     if (alert.group !== 'io.github.edwh.interestingrocks.NEARBY') throw new Error(`group ${alert.group}`)
     if (alert.importance < 4) throw new Error(`importance ${alert.importance}: the buzz channel is not heads-up`)
     note(`one alert: channel ${alert.channel}, title "${alert.title}", text "${alert.text}", actions ${alert.actions.join(' | ')}, group ${alert.group}`)

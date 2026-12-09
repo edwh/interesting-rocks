@@ -35,7 +35,8 @@ await scenario('EM-ALERT-11', 'on the real snapshot of about 120,000 places expl
   await walk(ROUTE.slice(1))
   const a = await waitNotification('the alert', (n) => n.tag?.startsWith('alert-') && !n.summary, { timeoutMs: 60_000 })
   if (a.title !== W.name || !/^Holy wells, about \d+ yards north$/.test(a.text ?? '')) throw new Error(`the alert is "${a.title}: ${a.text}"`)
-  if (a.channel !== 'nearby_buzz_v1' || a.actions.join() !== 'Mark visited,Directions,Not now') throw new Error(`channel ${a.channel}, actions ${a.actions}`)
+  // Signed out (a fresh app), so no Mark visited (I-25).
+  if (a.channel !== 'nearby_buzz_v1' || a.actions.join() !== 'Directions,Not now') throw new Error(`channel ${a.channel}, actions ${a.actions}`)
   if (alertNotifications().length !== 1) throw new Error('more than one alert')
   note(`one alert on the real data: "${a.title}: ${a.text}", ${a.actions.join(' | ')}`)
   const shot = await shadeShot('shade-real-snapshot-alert.png')

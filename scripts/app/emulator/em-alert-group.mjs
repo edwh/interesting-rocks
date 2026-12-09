@@ -65,7 +65,8 @@ await scenario('EM-ALERT-09', 'with the picture host unreachable, or answering 5
   await goHome()
   await injectWalk([southOf(AX, 60), southOf(AX, 25)], { stepMs: 70_000 })
   const text = await waitNotification('the text alert', (n) => n.tag?.startsWith('alert-') && !n.summary && n.title === AX.name, { timeoutMs: 30_000 })
-  if (text.channel !== 'nearby_buzz_v1' || text.actions.join() !== 'Mark visited,Directions,Not now') throw new Error(`the text alert is ${JSON.stringify({ channel: text.channel, actions: text.actions })}`)
+  // Signed out (a fresh app), so no Mark visited (I-25).
+  if (text.channel !== 'nearby_buzz_v1' || text.actions.join() !== 'Directions,Not now') throw new Error(`the text alert is ${JSON.stringify({ channel: text.channel, actions: text.actions })}`)
   const diag1 = await waitDiag('picture_offline')
   if (notifications().find((n) => n.tag === text.tag)?.picture !== null) throw new Error('a picture appeared although the host is not there')
   note(`host unreachable: the text alert "${text.title}: ${text.text}" arrived with no picture; the diagnostics hold the code ${diag1}`)
