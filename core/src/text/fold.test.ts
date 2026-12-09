@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { FOLD_VERSION, fold } from './fold'
@@ -35,5 +36,20 @@ describe('fold', () => {
   it('CU-FOLD-06 empty and blank text fold to the empty string [REQ-04]', () => {
     expect(fold('')).toBe('')
     expect(fold(' \t\n ')).toBe('')
+  })
+})
+
+describe('fold in another process', () => {
+  it('CU-FOLD-07 every vector folds the same under the Turkish locale and another time zone, as the build script runs it [REQ-04][REQ-15]', () => {
+    // the data build runs fold.ts directly under Node, whatever locale the machine has (data.md 4.3)
+    const script = `import { fold } from ${JSON.stringify(new URL('./fold.ts', import.meta.url).href)};
+      const v = ${JSON.stringify(VECTORS)};
+      process.stdout.write(JSON.stringify(v.map((x) => fold(x.input))));`
+    const r = spawnSync(process.execPath, ['--input-type=module', '--disable-warning=ExperimentalWarning', '-e', script], {
+      encoding: 'utf8',
+      env: { ...process.env, LC_ALL: 'tr_TR.UTF-8', LANG: 'tr_TR.UTF-8', TZ: 'Pacific/Auckland' },
+    })
+    expect(r.status, r.stderr).toBe(0)
+    expect(JSON.parse(r.stdout)).toEqual(VECTORS.map((x) => x.folded))
   })
 })
