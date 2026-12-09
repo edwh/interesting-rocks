@@ -9,7 +9,7 @@
 # Each verify-<part> checks what the part needs and then runs run-<part>, so a skip stops the part at once.
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
-.PHONY: help install sync-version verify summary check-matrix verify-emulator verify-emulator-smoke apk clean \
+.PHONY: help install sync-version verify summary check-matrix verify-emulator verify-emulator-smoke apk apk-fixture apk-emulator clean \
         verify-core verify-data verify-server verify-mobile verify-e2e verify-android \
         run-core run-data run-server run-mobile run-e2e run-android android-build
 
@@ -191,7 +191,17 @@ apk: data ## build the real data, then the debug APK, and print where it is
 	$(GRADLE) assembleDebug
 	@echo "APK: $(CURDIR)/$(APK)"; ls -l $(APK)
 
-verify-emulator: ## check the debug APK, boot places-e2e headless, run the scenarios (offline first start, restart, position, marks, back, card), write build/emulator/measurements.txt, stop it
+apk-fixture: ## the debug APK with the fixture places and the picture host 10.0.2.2:7450, kept as build/emulator/apk-fixture.apk
+	$(call banner,debug APK with the fixture places (for the alert scenarios))
+	$(NODE_DATA) scripts/app/build-app-db.mjs --fixture v1 --out build/emulator/fixture-build --bundle build/emulator/fixture-data --photo-base http://10.0.2.2:7450/ --quiet
+	cd mobile && IR_BUNDLED_DATA=../build/emulator/fixture-data npx nuxt generate && npx cap sync android
+	$(GRADLE) assembleDebug
+	@mkdir -p build/emulator && cp $(APK) build/emulator/apk-fixture.apk && ls -l build/emulator/apk-fixture.apk
+
+apk-emulator: apk-fixture apk ## both APKs the emulator scenarios install: the fixture one, then the real snapshot's (also kept as build/emulator/apk-real.apk)
+	@mkdir -p build/emulator && cp $(APK) build/emulator/apk-real.apk && ls -l build/emulator/apk-real.apk
+
+verify-emulator: ## check the debug APK, boot places-e2e headless, run the scenarios (offline first start, restart, position, marks, back, card; then nearby alerts, which need make apk-emulator), write build/emulator/measurements.txt and alerts.txt, stop it
 	$(call banner,emulator scenarios (places-e2e on serial emulator-5580))
 	@test -f $(APK) || { echo "no debug APK: run make apk first"; exit 1; }
 	@node scripts/app/emulator/run-all.mjs

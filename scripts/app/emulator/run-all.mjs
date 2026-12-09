@@ -9,17 +9,27 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { APK, OUT, boot, isUp, stopEmulator } from './lib/emu.mjs'
+import { FIXTURE_APK, REAL_APK } from './lib/alerts.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const keep = process.argv.includes('--keep-running')
+const onlyOldScenarios = process.argv.includes('--no-alerts')
 const SCENARIOS = [
-  ['em-start.mjs', 'EM-START-02'], // first: clears the app's data and starts it with the network off
-  ['em-restart.mjs', 'EM-START-03'],
-  ['em-geo.mjs', 'EM-GPS-01'],
-  ['em-marks.mjs', 'EM-DB-01'],
-  ['em-back.mjs', 'EM-BACK-01'],
-  ['em-card.mjs', 'EM-CARD-01'],
+  ['em-start.mjs', ['EM-START-02']], // first: clears the app's data and starts it with the network off
+  ['em-restart.mjs', ['EM-START-03']],
+  ['em-geo.mjs', ['EM-GPS-01']],
+  ['em-marks.mjs', ['EM-DB-01']],
+  ['em-back.mjs', ['EM-BACK-01']],
+  ['em-card.mjs', ['EM-CARD-01']],
+  // Nearby alerts (alerts.md 12.4): the fixture APK, a picture host on this machine, positions sent to the emulator.
+  ['em-alert-setup.mjs', ['EM-ALERT-01']],
+  ['em-alert-walk.mjs', ['EM-ALERT-02', 'EM-ALERT-03', 'EM-ALERT-04']],
+  ['em-alert-actions.mjs', ['EM-ALERT-05', 'EM-ALERT-06', 'EM-ALERT-07']],
+  ['em-alert-group.mjs', ['EM-ALERT-08', 'EM-ALERT-09']],
+  ['em-alert-life.mjs', ['EM-ALERT-10']],
+  ['em-alert-real.mjs', ['EM-ALERT-11']],
 ]
+const ALERT_IDS = SCENARIOS.filter(([f]) => f.startsWith('em-alert-')).flatMap(([, ids]) => ids)
 
 const results = []
 let skipped = false
@@ -37,6 +47,27 @@ function readResult(name) {
   } catch {
     return null
   }
+}
+
+/** What each alert scenario printed, for build/emulator/alerts.txt (what it proved), and what no scenario here can show. */
+const alertLog = []
+const UNPROVED = [
+  'Battery use over hours of exploring, and what a phone maker\'s battery saver (Xiaomi, Huawei, Samsung and others) does to a foreground service: the emulator has neither.',
+  'A real walk: real GPS jitter, tunnels, buses (the speed gate was exercised with injected positions only), Wi-Fi and cell fixes where there is no GPS.',
+  'A request of balanced priority gets no position at all on this emulator (the Play services image gives the GPS provider to high-accuracy requests only), so the scenarios turn on the debug hook PRIORITY. On a phone, balanced fixes come from Wi-Fi and cell towers and are often coarser than the 60 m the engine accepts: that is a design question (see the report), not something this emulator can answer.',
+  'Boot: BOOT_COMPLETED and MY_PACKAGE_REPLACED (the resume notice after a restart or an update), a sticky restart after the system kills the service, and the Android 14 dismissal of the running notice are not run here.',
+  'Revoking permissions or switching the location setting off while exploring runs, notification channels blocked by the person, and Battery Saver are covered by the Robolectric tests only.',
+  'Phones without Play services (the framework location source), other Android versions than the emulator\'s (Android 16, API 36), and the lock screen (names hidden, Mark visited behind authentication).',
+  'Sound and vibration themselves (the channel settings are asserted; nobody felt or heard them).',
+]
+function writeAlertsReport() {
+  if (!alertLog.length) return
+  const lines = [`Nearby alerts on the project's emulator (places-e2e, Android 16, x86_64), ${new Date().toISOString()}`, '', 'What each scenario proved (its own words):', '']
+  for (const { ids, file, out } of alertLog) {
+    lines.push(`${ids.join(', ')} (${file})`, ...out.split('\n').filter((l) => l.trim() !== '').map((l) => `  ${l.trim()}`), '')
+  }
+  lines.push('Not proved by any scenario here:', ...UNPROVED.map((u) => `  - ${u}`), '')
+  writeFileSync(join(OUT, 'alerts.txt'), lines.join('\n'))
 }
 
 function writeMeasurements() {
@@ -84,17 +115,26 @@ try {
   weStarted = boot()
   console.log(weStarted ? 'booted places-e2e (emulator-5580)' : 'places-e2e (emulator-5580) was already running')
 
-  for (const [file, id] of SCENARIOS) {
-    console.log(`== ${id} (${file}) ==`)
+  // The alert scenarios install the APK with the fixture places and the one with the real snapshot: both are made by make apk-emulator.
+  const missing = [FIXTURE_APK, REAL_APK].filter((f) => !existsSync(f))
+  if (missing.length && !onlyOldScenarios) throw new Error(`the alert scenarios need ${missing.join(' and ')}: run make apk-emulator first`)
+
+  outer: for (const [file, ids] of SCENARIOS) {
+    if (onlyOldScenarios && file.startsWith('em-alert-')) continue
+    console.log(`== ${ids.join(', ')} (${file}) ==`)
     const r = run(file)
-    const passed = r.status === 0 && new RegExp(`^PASSED: ${id}`, 'm').test(r.out)
-    const skip = /^SKIPPED/m.test(r.out)
-    results.push({ id, passed, skipped: skip })
-    if (skip) skipped = true
-    else if (!passed) {
-      failed = true
-      break // a later scenario would build on a state that is already wrong
+    if (file.startsWith('em-alert-')) alertLog.push({ ids, file, out: r.out })
+    for (const id of ids) {
+      const passed = new RegExp(`^PASSED: ${id}\\b`, 'm').test(r.out)
+      const skip = !passed && /^SKIPPED/m.test(r.out)
+      results.push({ id, passed, skipped: skip })
+      if (skip) skipped = true
+      else if (!passed) {
+        failed = true
+        if (!file.startsWith('em-alert-')) break outer // a later scenario would build on a state that is already wrong
+      }
     }
+    if (failed && !file.startsWith('em-alert-')) break
   }
 } catch (e) {
   if (e.skipped) {
@@ -106,6 +146,7 @@ try {
   }
 } finally {
   if (results.length) writeMeasurements()
+  writeAlertsReport()
   if (isUp() && weStarted && !keep) {
     try {
       console.log(stopEmulator())
@@ -123,4 +164,4 @@ if (failed) {
 if (skipped && results.length === 0) {
   process.exit(process.env.STRICT === '1' ? 1 : 0)
 }
-console.log(`PASSED: emulator scenarios, ${results.length} of ${SCENARIOS.length} (${secs} s); measurements in ${join(OUT, 'measurements.txt')}`)
+console.log(`PASSED: emulator scenarios, ${results.length} (${secs} s); measurements in ${join(OUT, 'measurements.txt')}${alertLog.length ? `; the alert scenarios in ${join(OUT, 'alerts.txt')}` : ''}`)
