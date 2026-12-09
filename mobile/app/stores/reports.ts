@@ -214,9 +214,10 @@ export const useReportsStore = defineStore('reports', () => {
     if (service() !== null) await need().setSendFix(on)
   }
 
-  // The engine ran: a report may have been sent, or the owner's news fetched, since the list was read.
+  // The engine ran: a report may have been sent, or the owner's news fetched, since the list was read. Or another account signed
+  // in or out: the list is only the signed-in account's (decision I-35).
   watch(
-    () => access.sync.status.value.lastRunAt,
+    [() => access.sync.status.value.lastRunAt, () => access.email.value],
     () => {
       if (loaded.value) void refresh()
     },

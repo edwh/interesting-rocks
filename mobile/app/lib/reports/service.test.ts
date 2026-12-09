@@ -409,3 +409,37 @@ describe('ReportsService: withdraw and delete', () => {
     expect((await rowOf(h))?.state).toBe('sent')
   })
 })
+
+describe('ReportsService: one phone, two accounts (decision I-35)', () => {
+  it('AU-REPORTS-56 My reports lists only the signed-in account\'s reports; signed out, the last account\'s; another account\'s queued report is neither listed nor sent [REQ-14][REQ-08]', async () => {
+    const h = await makeHarness({ online: false })
+    expect(await h.service.submit(await ready(h), AT)).toEqual({ kind: 'saved', why: 'offline' })
+    expect((await rowOf(h))?.account).toBe('acct-1')
+    // signed out: still the last account's list (signing out hides nothing)
+    h.state.signedIn = false
+    expect((await h.service.list()).map((i) => i.id)).toEqual([ID])
+    // another account signs in, online
+    h.state.account = 'acct-2'
+    h.state.signedIn = true
+    h.state.online = true
+    expect(await h.service.list()).toEqual([])
+    expect(await h.service.forPlace(PLACE.id)).toEqual([])
+    await h.service.sendQueued()
+    expect(h.server.createCalls).toEqual([])
+    expect((await rowOf(h))?.state).toBe('queued')
+    // the first account again: listed and sent
+    h.state.account = 'acct-1'
+    expect((await h.service.list()).map((i) => i.id)).toEqual([ID])
+    await h.service.sendQueued()
+    expect((await rowOf(h))?.state).toBe('sent')
+  })
+
+  it('AU-REPORTS-57 Undo of a deleted report puts it back under the account it was written under [REQ-08]', async () => {
+    const h = await makeHarness()
+    await h.service.drafts.put(await ready(h))
+    await makeFailedRow(h, ID)
+    const undo = await h.service.remove(ID)
+    await undo!()
+    expect((await rowOf(h))?.account).toBe('acct-1')
+  })
+})

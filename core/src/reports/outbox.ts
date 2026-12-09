@@ -13,13 +13,18 @@ import { ServerError } from '../server/error'
 import { canonicalise } from './canonical'
 import { validateReport } from './validate'
 
-export type ReportStore = Pick<UserStore, 'insertReport' | 'getReport' | 'listReports' | 'dueReports' | 'updateReport' | 'deleteReport'>
+export type ReportStore = Pick<UserStore, 'insertReport' | 'getReport' | 'listReports' | 'dueReports' | 'updateReport' | 'deleteReport' | 'claimReports'>
 
 export interface OutboxDeps {
   store: ReportStore
   clock: Clock
   api: Pick<ServerApi, 'reports'>
   log: Pick<AppLog, 'debug' | 'info' | 'warn' | 'error'>
+  /**
+   * The syncId of the account signed in now, or null (decision I-35). A report is written under it, and is sent and withdrawn
+   * only while that same account is signed in; another account's reports wait untouched for their own account.
+   */
+  account: () => string | null
   /** Milliseconds to add to the phone clock to get server time (D-API-26), for the validation of ids and days. Default 0. */
   clockCorrectionMs?: () => number
 }
@@ -156,16 +161,30 @@ export class ReportOutbox {
    * when to try again (one retry policy), and the oldest report goes first again.
    */
   async sendDue(): Promise<OutboxRun> {
-    await this.recover()
     const run: OutboxRun = { sent: 0, failed: 0, withdrawn: 0 }
+    // Only the signed-in account's own reports go, under its own sign-in (I-35); with nobody signed in nothing goes.
+    const acct = this.d.account()
+    if (acct === null) return run
+    await this.d.store.claimReports(acct)
+    await this.recover()
     for (;;) {
-      const [row] = await this.d.store.dueReports(this.d.clock.now(), 1)
+      // The account changed part way: what is left waits for its own account.
+      if (this.d.account() !== acct) return run
+      const [row] = await this.d.store.dueReports(this.d.clock.now(), 1, acct)
       if (!row) break
       await this.sendOne(row, run)
     }
-    const withdrawing = (await this.d.store.listReports({ states: ['withdrawing'], limit: 500 })).reverse()
-    for (const row of withdrawing) await this.withdrawOne(row, run)
+    const withdrawing = (await this.d.store.listReports({ states: ['withdrawing'], limit: 500, account: acct })).reverse()
+    for (const row of withdrawing) {
+      if (this.d.account() !== acct) return run
+      await this.withdrawOne(row, run, acct)
+    }
     return run
+  }
+
+  /** The account reports are written and sent under now (null when nobody is signed in). */
+  signedInAccount(): string | null {
+    return this.d.account()
   }
 
   /** A row found `sending` at start was interrupted: treat it as unsent (the id makes a repeat safe). */
@@ -177,7 +196,9 @@ export class ReportOutbox {
 
   /** Reports and withdrawals a send could still do: for the engine's tick. */
   async pendingCount(): Promise<number> {
-    const rows = await this.d.store.listReports({ states: ['queued', 'sending', 'withdrawing'], limit: 500 })
+    const acct = this.d.account()
+    if (acct === null) return 0
+    const rows = await this.d.store.listReports({ states: ['queued', 'sending', 'withdrawing'], limit: 500, account: acct })
     return rows.length
   }
 
@@ -246,6 +267,7 @@ export class ReportOutbox {
       snapLayer: report.place.layer,
       snapLat5: Math.round(report.place.pos[0] * 1e5),
       snapLon5: Math.round(report.place.pos[1] * 1e5),
+      account: this.d.account(),
     })
   }
 
@@ -281,7 +303,7 @@ export class ReportOutbox {
     }
   }
 
-  private async withdrawOne(row: ReportRow, run: OutboxRun): Promise<void> {
+  private async withdrawOne(row: ReportRow, run: OutboxRun, acct: string): Promise<void> {
     const store = this.d.store
     try {
       await this.d.api.reports.withdraw(row.clientId)
@@ -289,7 +311,10 @@ export class ReportOutbox {
       const now = this.d.clock.now()
       if (!(e instanceof ServerError)) throw e
       if (e.kind === 'not_found') {
-        // The server has no such report (or it is not ours): there is nothing to withdraw.
+        // "Not found" means "nothing to withdraw" only when the request went under the report's own account: if the account
+        // changed while it was out, the answer is about another account's reports and the withdrawal waits for its own.
+        if (this.d.account() !== acct || (row.account != null && row.account !== acct)) return
+        // The server has no such report of this account's: there is nothing to withdraw.
         await store.updateReport(row.clientId, { state: 'withdrawn', lastError: null }, now)
         run.withdrawn++
         return

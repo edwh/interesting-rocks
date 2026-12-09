@@ -6,6 +6,7 @@ import { MIGRATIONS, migrateUserDb } from '@rocks/core/data'
 import type { PlaceSnap, SqlDb, SqlTx, UserStore, VisitedRow, WishRow } from '@rocks/core/ports'
 import { openWasmDb } from './sqlWasm'
 import { loadSqliteForTests } from './testing/loadSqlite'
+import { UserDb021 } from './testing/user021'
 import { DEVICE_ID_KEY, openUserStore } from './user'
 
 const snap = (id: string, name = id): PlaceSnap => ({ placeId: id, name, layer: 'rocks', lat5: 5100000, lon5: -100000 })
@@ -29,11 +30,13 @@ describe('UserStore: migration 2, writers and set-aside rows', () => {
     const upgraded = await openUserStore(old, 99)
     expect((await upgraded.visitedPage(10, 0))[0]).toEqual({ placeId: 'a', visitedOn: '2026-01-02', snapName: 'Alpha', snapLayer: 'rocks', snapLat5: 1, snapLon5: 2, source: 'local', updatedAt: 50, removed: 0, dirty: 1 })
     expect(await old.all('SELECT place_id, removed, writer FROM wishlist LIMIT 5')).toEqual([{ place_id: 'w', removed: 1, writer: null }])
-    expect((await old.all('SELECT id, name FROM schema_migrations ORDER BY id LIMIT 5')).map((r) => r.id)).toEqual([1, 2])
+    expect((await old.all('SELECT id, name FROM schema_migrations ORDER BY id LIMIT 5')).map((r) => r.id)).toEqual([1, 2, 3])
   })
 
   it('AU-USR-51 the second schema adds writer to visited and wishlist and a table for rows set aside, and nothing else [REQ-09]', async () => {
-    const info = async (t: string) => (await db.all<{ name: string }>(`PRAGMA table_info(${t})`)).map((r) => r.name)
+    const second = openWasmDb(await loadSqliteForTests(), { strict: true })
+    await migrateUserDb(second, 5, MIGRATIONS.filter((m) => m.id <= 2))
+    const info = async (t: string) => (await second.all<{ name: string }>(`PRAGMA table_info(${t})`)).map((r) => r.name)
     expect((await info('visited')).slice(-2)).toEqual(['dirty', 'writer'])
     expect((await info('wishlist')).slice(-2)).toEqual(['dirty', 'writer'])
     expect(await info('marks_aside')).toEqual(['sync_id', 'kind', 'place_id', 'day', 'snap_name', 'snap_layer', 'snap_lat5', 'snap_lon5', 'source', 'updated_at', 'writer'])
@@ -138,7 +141,7 @@ describe('UserStore: another account signs in', () => {
     expect(await db.all('SELECT COUNT(*) AS n FROM marks_aside LIMIT 1')).toEqual([{ n: 0 }])
   })
 
-  it('AU-USR-58 after the account is deleted the marks either all go (ticked) or all stay and are sent to whichever account comes next [REQ-14][REQ-09]', async () => {
+  it('AU-USR-58 after the account is deleted the marks either all go (ticked) or all stay and are sent to whichever account comes next; another account\'s shelf is not touched [REQ-14][REQ-09]', async () => {
     await seed()
     await store.setAsideMarks('acctOld')
     await store.setSync('marks.cursor', 'acctA.12')
@@ -153,7 +156,8 @@ describe('UserStore: another account signs in', () => {
     await store.detachMarks({ clear: true })
     expect(await store.visitedIds()).toEqual(new Set())
     expect(await store.wishlistIds()).toEqual(new Set())
-    expect(await db.all('SELECT COUNT(*) AS n FROM marks_aside LIMIT 1')).toEqual([{ n: 0 }])
+    // acctOld's rows are another person's (decision I-35): they wait for acctOld, or go by pruneAside
+    expect(await db.all('SELECT sync_id, COUNT(*) AS n FROM marks_aside GROUP BY sync_id LIMIT 5')).toEqual([{ sync_id: 'acctOld', n: 2 }])
     await store.setVisited(snap('after'), '2026-12-01', 'local', 200)
     expect(await store.visitedIds()).toEqual(new Set(['after']))
   })
@@ -181,5 +185,115 @@ describe('UserStore: another account signs in', () => {
     await again.updateReport('r1', { state: 'withdrawn' }, 40)
     expect(await again.listReports({ states: ['withdrawing'], limit: 5 })).toEqual([])
     expect(await again.getReport('r1')).toMatchObject({ state: 'withdrawn' })
+  })
+})
+
+describe('UserStore: every report and mark belongs to its account (migration 3, decision I-35)', () => {
+  const rep = (id: string, state: string, at: number) => ({ clientId: id, placeId: 'angel', state, createdAt: at, body: '{"fix":{"lat":54.9141,"lon":-1.5895,"accuracyM":8}}', snapName: 'Angel', snapLayer: 'rocks', snapLat5: 5491410, snapLon5: -158950 })
+
+  /** The phone of AR-01 as version 0.2.1 left it: A signed in, an Angel mark synced, then offline a report, a Kelpies mark, the Angel removed, and an earlier report being withdrawn. */
+  async function phone021(): Promise<UserDb021> {
+    const old = await UserDb021.open(openWasmDb(await loadSqliteForTests(), { strict: true }), 5)
+    await old.setSync(DEVICE_ID_KEY, 'dev-1')
+    await old.setSession({ email: 'a@example.com', syncId: 'acctA' }, 'acctA')
+    await old.setVisited(snap('angel'), '2026-12-01', 'local', 10)
+    await old.setWishlist(snap('w-synced'), '2026-12-01', 10)
+    await old.markVisitedPushed(['angel'], 10)
+    await old.markWishlistPushed(['w-synced'], 10)
+    await old.setSync('marks.account', 'acctA')
+    await old.insertReport(rep('r-sent', 'sent', 15))
+    await old.setReportState('r-sent', 'withdrawing', 18)
+    await old.insertReport(rep('r-queued', 'queued', 20))
+    await old.setVisited(snap('kelpies'), '2026-12-02', 'local', 30)
+    await old.clearVisited('angel', 40)
+    return old
+  }
+
+  it('AU-USR-61 a database written by 0.2.1 opens with its reports and its synced marks and removals the account\'s whose marks it held; marks not yet sent have none [REQ-14][REQ-09][REQ-05]', async () => {
+    const old = await phone021()
+    await old.setSession(null, 'acctA') // A signed out before the update
+    const s = await openUserStore(old.db, 99)
+    expect(await old.db.all('SELECT client_id, state, account FROM reports ORDER BY client_id LIMIT 5')).toEqual([
+      { client_id: 'r-queued', state: 'queued', account: 'acctA' },
+      { client_id: 'r-sent', state: 'withdrawing', account: 'acctA' },
+    ])
+    expect(await old.db.all('SELECT place_id, removed, dirty, account FROM visited ORDER BY place_id LIMIT 5')).toEqual([
+      { place_id: 'angel', removed: 1, dirty: 1, account: 'acctA' },
+      { place_id: 'kelpies', removed: 0, dirty: 1, account: null },
+    ])
+    expect(await old.db.all('SELECT place_id, account FROM wishlist LIMIT 5')).toEqual([{ place_id: 'w-synced', account: 'acctA' }])
+    // B never sees or sends A's reports; signed out the phone still lists A's
+    expect(await s.dueReports(100, 20, 'acctB')).toEqual([])
+    expect(await s.listReports({ limit: 10, account: 'acctB' })).toEqual([])
+    expect((await s.listReports({ limit: 10, account: null })).map((r) => r.clientId)).toEqual(['r-queued', 'r-sent'])
+    expect((await s.dueReports(100, 20, 'acctA')).map((r) => r.clientId)).toEqual(['r-queued'])
+    expect((await s.listReports({ states: ['withdrawing'], limit: 10, account: 'acctA' })).map((r) => r.clientId)).toEqual(['r-sent'])
+  })
+
+  it('AU-USR-62 a shelf from 0.2.1 comes through migration 3 as synced rows, noted as put aside with no date yet [REQ-09][REQ-05]', async () => {
+    const old = await phone021()
+    await old.setAsideMarks('acctA')
+    await openUserStore(old.db, 99)
+    expect(await old.db.all('SELECT sync_id, place_id, removed, dirty FROM marks_aside ORDER BY place_id LIMIT 5')).toEqual([{ sync_id: 'acctA', place_id: 'w-synced', removed: 0, dirty: 0 }])
+    expect(await old.db.all('SELECT sync_id, since FROM accounts_aside LIMIT 5')).toEqual([{ sync_id: 'acctA', since: null }])
+  })
+
+  it('AU-USR-63 setAsideMarks takes every row of the account, sent or not, removals too, and restoreAsideMarks gives them back to it to be sent [REQ-09][REQ-14]', async () => {
+    await store.setSync(DEVICE_ID_KEY, 'dev-1')
+    await store.setSync('marks.account', 'acctA')
+    await store.setVisited(snap('angel'), '2026-12-01', 'local', 10)
+    await store.markVisitedPushed(['angel'], 10)
+    await store.setVisited(snap('kelpies'), '2026-12-02', 'local', 30)
+    await store.clearVisited('angel', 40)
+    await store.setWishlist(snap('w'), '2026-12-02', 30)
+    expect(await store.setAsideMarks('acctA')).toBe(3)
+    expect(await store.dirtyVisited(10)).toEqual([])
+    expect(await store.dirtyWishlist(10)).toEqual([])
+    expect(await db.all('SELECT COUNT(*) AS n FROM visited LIMIT 1')).toEqual([{ n: 0 }])
+    await store.setSync('marks.account', 'acctB')
+    await store.setVisited(snap('angel'), '2026-11-11', 'local', 50)
+    await store.markVisitedPushed(['angel'], 50)
+    expect(await store.setAsideMarks('acctB')).toBe(1)
+    expect(await store.restoreAsideMarks('acctA')).toBe(3)
+    expect(await db.all('SELECT place_id, removed, dirty, account FROM visited ORDER BY place_id LIMIT 5')).toEqual([
+      { place_id: 'angel', removed: 1, dirty: 1, account: 'acctA' },
+      { place_id: 'kelpies', removed: 0, dirty: 1, account: 'acctA' },
+    ])
+    expect(await db.all('SELECT sync_id, place_id, removed FROM marks_aside LIMIT 5')).toEqual([{ sync_id: 'acctB', place_id: 'angel', removed: 0 }])
+  })
+
+  it('AU-USR-64 rows of no account are claimed by the next account; pushes never include another account\'s rows [REQ-09]', async () => {
+    await store.setVisited(snap('legacy'), '2026-12-01', 'local', 10)
+    await store.setSync('marks.account', 'acctA')
+    await store.setVisited(snap('mine'), '2026-12-01', 'local', 20)
+    await db.run('UPDATE visited SET account = ? WHERE place_id = ?', ['acctZ', 'mine'])
+    expect((await store.dirtyVisited(10)).map((r) => r.placeId)).toEqual(['legacy'])
+    expect(await store.claimMarks('acctA')).toBe(1)
+    expect(await db.all('SELECT place_id, account FROM visited ORDER BY place_id LIMIT 5')).toEqual([
+      { place_id: 'legacy', account: 'acctA' },
+      { place_id: 'mine', account: 'acctZ' },
+    ])
+  })
+
+  it('AU-USR-65 pruneAside removes the shelf and the reports of an account put aside for longer than the limit, and keeps the owner\'s and younger ones [REQ-14][REQ-09]', async () => {
+    const DAY = 86_400_000
+    await store.insertReport({ ...rep('r-a', 'queued', 1), account: 'acctA' })
+    await store.insertReport({ ...rep('r-b', 'queued', 2), account: 'acctB' })
+    await store.insertReport({ ...rep('r-c', 'sent', 3), account: 'acctC' })
+    await store.insertReport({ ...rep('r-none', 'queued', 4), account: null })
+    await store.setSync('marks.account', 'acctA')
+    await store.setVisited(snap('a1'), '2026-12-01', 'local', 10)
+    await store.setAsideMarks('acctA') // A put aside now (since not yet known)
+    await store.setSync('marks.account', 'acctC')
+    expect(await store.pruneAside(1000, 90 * DAY)).toBe(0)
+    expect(await db.all('SELECT sync_id, since FROM accounts_aside ORDER BY sync_id LIMIT 5')).toEqual([
+      { sync_id: 'acctA', since: 1000 },
+      { sync_id: 'acctB', since: 1000 },
+    ])
+    expect(await store.pruneAside(1000 + 90 * DAY - 1, 90 * DAY)).toBe(0)
+    expect(await store.pruneAside(1000 + 90 * DAY, 90 * DAY)).toBe(2)
+    expect((await store.listReports({ limit: 10 })).map((r) => r.clientId)).toEqual(['r-none', 'r-c'])
+    expect(await db.all('SELECT COUNT(*) AS n FROM marks_aside LIMIT 1')).toEqual([{ n: 0 }])
+    expect(await db.all('SELECT COUNT(*) AS n FROM accounts_aside LIMIT 1')).toEqual([{ n: 0 }])
   })
 })

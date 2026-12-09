@@ -36,12 +36,17 @@ export async function makeStoreEnv(o: { configured?: boolean; signedIn?: boolean
   const server = new FakeReportServer(() => fakes.clock.now())
   const api = server.api()
   const log = { debug: () => undefined, info: () => undefined, warn: () => undefined, error: () => undefined }
+  // The outbox writes and sends under the signed-in account (decision I-35): one account here, named by the signed-in address.
+  let who: () => string | null = () => null
   const access = createFakeAccountAccess({
     configured: o.configured ?? true,
     signedIn: o.signedIn ?? true,
     api: o.configured === false ? null : api,
-    outbox: new ReportOutbox({ store: user, clock: fakes.clock, api, log }),
+    outbox: new ReportOutbox({ store: user, clock: fakes.clock, api, log, account: () => who() }),
   })
+  who = () => (access.signedIn.value ? `acct-${access.email.value ?? 'a'}` : null)
+  // The phone holds the rows of the account the fake signs in as, as after its sign-in: signed out, its reports still show.
+  await user.setSync('marks.account', `acct-${access.signedInAs}`)
   const app = createApp({ render: () => null })
   const pinia = createPinia()
   app.use(pinia)

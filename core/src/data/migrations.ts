@@ -133,6 +133,29 @@ export const MIGRATIONS: readonly Migration[] = [
 )`,
     ],
   },
+  {
+    id: 3,
+    name: 'owners',
+    statements: [
+      // account: the syncId of the account a report or mark was written under (decision I-35); it is sent only under that
+      // account. NULL: no account is known (written before this rule); such a row joins the next account that signs in.
+      'ALTER TABLE reports ADD COLUMN account TEXT',
+      'ALTER TABLE visited ADD COLUMN account TEXT',
+      'ALTER TABLE wishlist ADD COLUMN account TEXT',
+      // the shelf now also keeps an account's marks and removals not yet sent, so it records both flags
+      'ALTER TABLE marks_aside ADD COLUMN removed INTEGER NOT NULL DEFAULT 0',
+      'ALTER TABLE marks_aside ADD COLUMN dirty INTEGER NOT NULL DEFAULT 0',
+      // the accounts whose rows are put aside on this phone, and since when (epoch ms; NULL until the next housekeeping)
+      'CREATE TABLE accounts_aside(sync_id TEXT PRIMARY KEY NOT NULL, since INTEGER)',
+      // rows already synced, and removals (of a mark the account holds; one must never delete another account's mark), are the
+      // account's whose marks the phone holds; a report goes with the same account (the last one signed in here, signed in or
+      // not now); marks not yet sent stay with no account and join the next account signed in, as I-25 promised for them
+      "UPDATE visited SET account = (SELECT value FROM sync_state WHERE key = 'marks.account' LIMIT 1) WHERE dirty = 0 OR removed = 1",
+      "UPDATE wishlist SET account = (SELECT value FROM sync_state WHERE key = 'marks.account' LIMIT 1) WHERE dirty = 0 OR removed = 1",
+      "UPDATE reports SET account = (SELECT value FROM sync_state WHERE key = 'marks.account' LIMIT 1)",
+      'INSERT OR IGNORE INTO accounts_aside(sync_id, since) SELECT DISTINCT sync_id, NULL FROM marks_aside',
+    ],
+  },
 ]
 
 /** The database was written by a newer app: never write to it. */

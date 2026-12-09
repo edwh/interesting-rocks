@@ -20,9 +20,9 @@ function setup(o: { signedIn?: boolean } = {}) {
   const store = new MemoryReportStore()
   const log = new QuietLog()
   const client = new ServerClient({ http: server, clock, baseUrl: () => 'https://rocks.example.org', token: async () => 'tok', appVersion: '1.0.0', platform: 'android' })
-  const outbox = new ReportOutbox({ store, clock, api: createServerApi(client), log })
-  const network = new FakeNetwork()
   const state = { signedIn: o.signedIn ?? true }
+  const outbox = new ReportOutbox({ store, clock, api: createServerApi(client), log, account: () => (state.signedIn ? 'acct-1' : null) })
+  const network = new FakeNetwork()
   const engine = new SyncEngine({
     clock, network, appLife: new FakeLife(), jobs: [new OutboxJob(outbox)], log, rand: () => 0.5, delays: DEFAULT_SYNC_DELAYS,
     configured: () => true, signedIn: () => state.signedIn,

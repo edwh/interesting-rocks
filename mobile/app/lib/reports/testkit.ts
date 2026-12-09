@@ -103,7 +103,8 @@ export interface Harness {
   server: FakeReportServer
   service: ReportsService
   outbox: ReportOutbox
-  state: { configured: boolean; signedIn: boolean; online: boolean; outboxReady: boolean }
+  /** `account` is the syncId of whoever is signed in (decision I-35: reports are written and sent under it). */
+  state: { configured: boolean; signedIn: boolean; online: boolean; outboxReady: boolean; account: string }
   triggers: SyncReason[]
   logLines: string[]
 }
@@ -113,12 +114,14 @@ export async function makeHarness(over: Partial<Harness['state']> = {}): Promise
   const clock = new FakeClock({ nowMs: NOW })
   const user = await openUserStore(openWasmDb(await loadSqliteForTests(), { strict: true }), NOW)
   const server = new FakeReportServer(() => clock.now())
-  const state = { configured: true, signedIn: true, online: true, outboxReady: true, ...over }
+  const state = { configured: true, signedIn: true, online: true, outboxReady: true, account: 'acct-1', ...over }
+  // The phone holds this account's rows, as after its sign-in (lib/sync/marks.ts adoptAccountRows): signed out, its reports still show.
+  await user.setSync('marks.account', state.account)
   const triggers: SyncReason[] = []
   const logLines: string[] = []
   const log = { debug: (_t: string, m: string) => void logLines.push(m), info: (_t: string, m: string) => void logLines.push(m), warn: (_t: string, m: string) => void logLines.push(m), error: (_t: string, m: string) => void logLines.push(m) }
   const api = server.api()
-  const outbox = new ReportOutbox({ store: user, clock, api, log })
+  const outbox = new ReportOutbox({ store: user, clock, api, log, account: () => (state.signedIn ? state.account : null) })
   let seed = 7
   const rand = (): number => {
     seed = (seed * 16807) % 2147483647

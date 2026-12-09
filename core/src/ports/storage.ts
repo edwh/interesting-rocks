@@ -237,10 +237,15 @@ export interface ReportRow {
   lastError: string | null
   sentAt: number | null
   serverId: string | null
+  /**
+   * The syncId of the account the report was written under: it is sent and withdrawn only under that account and listed only
+   * for it. null (or absent): no account is known, and the next account that sends claims it.
+   */
+  account?: string | null
 }
 export type NewReportRow = Pick<
   ReportRow,
-  'clientId' | 'placeId' | 'state' | 'createdAt' | 'body' | 'snapName' | 'snapLayer' | 'snapLat5' | 'snapLon5'
+  'clientId' | 'placeId' | 'state' | 'createdAt' | 'body' | 'snapName' | 'snapLayer' | 'snapLat5' | 'snapLon5' | 'account'
 >
 
 export interface OutboxRow {
@@ -326,32 +331,48 @@ export interface UserStore {
   markWishlistPushed(placeIds: readonly string[], upTo: number): Promise<void>
   applyRemoteWishlist(rows: readonly WishRow[]): Promise<void>
 
-  // marks and accounts (milestone 4; api.md 17). Rows not yet sent (dirty) belong to the person, not to an account: they
-  // stay and go to whichever account is signed in. Rows already synced belong to the account they came from.
+  // marks and accounts (milestone 4; api.md 17; decision I-35). Every mark and removal belongs to the account it was made
+  // under (the owner, sync_state marks.account, when it was written), sent or not; a row with no account (made before the
+  // rule) joins the next account that signs in. Only the owner's rows and rows of no account are pushed or shown.
   /**
-   * A different account signed in: copies this phone's synced rows (dirty = 0, not removed) to the shelf under `syncId`,
-   * deletes them from visited and wishlist, and forgets the sync cursor and the owner (sync_state marks.cursor, marks.account).
-   * One transaction. Returns how many rows were set aside.
+   * A different account signed in: moves every row of `syncId` (synced, not yet sent, and removals not yet sent) and every
+   * synced row of no account to the shelf under `syncId`, notes the account as put aside, and forgets the sync cursor and the
+   * owner (sync_state marks.cursor, marks.account). One transaction. Returns how many rows were set aside.
    */
   setAsideMarks(syncId: string): Promise<number>
   /**
-   * An account signed in again: puts the rows set aside under `syncId` back (dirty = 1, so they are sent again) except where
-   * a row for that place exists now, and empties that shelf. Returns how many rows came back.
+   * An account signed in again: puts the rows set aside under `syncId` back as that account's (dirty = 1, so they are sent
+   * again; removals stay removals) except where a row for that place exists now, and empties that shelf. Returns how many rows
+   * came back.
    */
   restoreAsideMarks(syncId: string): Promise<number>
+  /** Rows of no account become `syncId`'s (I-25: marks from before the rule join the account at the first sign-in). Returns how many. */
+  claimMarks(syncId: string): Promise<number>
   /**
-   * The account was deleted. clear: every visited and wishlist row and the shelf go. Otherwise the live rows stay and are
-   * marked dirty (a later account gets them), tombstones and the shelf go. Either way the sync cursor and owner are forgotten.
+   * The account was deleted. clear: every visited and wishlist row goes. Otherwise the live rows stay, with no account and
+   * marked dirty (a later account gets them, as the person chose), and tombstones go. Other accounts' shelves stay (they are
+   * other people's). Either way the sync cursor and owner are forgotten.
    */
   detachMarks(o: { clear: boolean }): Promise<void>
+  /**
+   * Housekeeping: notes when each account other than the owner was first seen put aside (its shelf or its reports), and removes
+   * the shelf and the reports of every account put aside for longer than `maxAgeMs` (it never signed in here again). Returns
+   * how many accounts were removed.
+   */
+  pruneAside(now: number, maxAgeMs: number): Promise<number>
 
   // reports and outbox
   insertReport(r: NewReportRow): Promise<void>
   getReport(clientId: string): Promise<ReportRow | null>
-  /** limit <= 500, newest first. */
-  listReports(o: { placeId?: string; states?: readonly string[]; limit: number }): Promise<ReportRow[]>
-  /** state = 'queued' and due, ORDER BY created_at; limit <= 20. */
-  dueReports(now: number, limit: number): Promise<ReportRow[]>
+  /**
+   * limit <= 500, newest first. `account` absent: every row. A syncId: that account's rows and rows of no account. null: the
+   * rows of the account whose marks this phone holds (sync_state marks.account, the last one signed in) and rows of no account.
+   */
+  listReports(o: { placeId?: string; states?: readonly string[]; limit: number; account?: string | null }): Promise<ReportRow[]>
+  /** state = 'queued' and due, ORDER BY created_at; limit <= 20. With `account`, only that account's rows and rows of no account. */
+  dueReports(now: number, limit: number, account?: string): Promise<ReportRow[]>
+  /** Reports of no account become `account`'s. Returns how many. */
+  claimReports(account: string): Promise<number>
   updateReport(
     clientId: string,
     patch: Partial<Pick<ReportRow, 'state' | 'body' | 'attempts' | 'nextAttemptAt' | 'lastError' | 'sentAt' | 'serverId'>>,

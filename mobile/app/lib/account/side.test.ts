@@ -321,6 +321,38 @@ describe('the account side', () => {
     await expect(h.side.api.health()).rejects.toBeInstanceOf(ServerError)
     expect(h.failed).toEqual(['timeout'])
   })
+
+  it('AU-ACCOUNT-36 two accounts on one phone: what A marked and removed while offline never reaches B, and reaches A when A signs in again [REQ-09][REQ-07][REQ-14]', async () => {
+    const h = await harness()
+    await h.side.start()
+    await settle(h)
+    await signInAs(h, 'a@example.org')
+    const a = h.side.account()!.syncId
+    await h.user.setVisited(snap('angel'), '2026-12-01', 'local', NOW_BEFORE)
+    h.registry.trigger('manual')
+    await settle(h)
+    // offline: A marks the Kelpies, removes the Angel, and signs out
+    let down = true
+    h.handlers.push((_r, path) => {
+      if (down && path === '/v1/sync') throw new TransportError('unreachable', 'no connection')
+      return undefined
+    })
+    await h.user.setVisited(snap('kelpies'), '2026-12-02', 'local', NOW_BEFORE + 1000)
+    await h.user.clearVisited('angel', NOW_BEFORE + 2000)
+    await h.side.signIn.signOut()
+    await settle(h)
+    down = false
+    h.syncs.length = 0
+    await signInAs(h, 'b@example.org')
+    expect(h.side.account()!.syncId).not.toBe(a)
+    expect(h.syncs.flatMap((s) => s.items.map((i) => i.placeId))).toEqual([])
+    expect(await h.user.visitedIds()).not.toContain('kelpies')
+    await h.side.signIn.signOut()
+    await settle(h)
+    await signInAs(h, 'a@example.org')
+    expect(h.side.account()!.syncId).toBe(a)
+    expect(h.syncs.flatMap((s) => s.items.map((i) => `${i.placeId}:${i.present}`)).sort()).toEqual(['angel:false', 'kelpies:true'])
+  })
 })
 
 const NOW_BEFORE = 1796731200000 - 60000

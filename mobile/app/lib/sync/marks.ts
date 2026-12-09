@@ -9,23 +9,33 @@ import type { ServerApi } from '@rocks/core/server'
 import { MarksJob, SYNC_KEYS } from '@rocks/core/sync'
 import type { JobResult, SyncJob, SyncJobContext, MarksStore } from '@rocks/core/sync'
 
-/** sync_state key: the syncId of the account whose synced rows this phone holds (see UserStore.setAsideMarks). */
+/** sync_state key: the syncId of the account whose rows this phone holds (see UserStore.setAsideMarks). */
 export const OWNER_KEY = 'marks.account'
 
-type OwnerStore = Pick<UserStore, 'getSync' | 'setSync' | 'setAsideMarks' | 'restoreAsideMarks'>
+/**
+ * How long the marks and reports of an account put aside are kept for it (decision I-35): an account that has not signed in on
+ * this phone again for this long loses what was kept here for it, unsent marks and reports included.
+ */
+export const ASIDE_MAX_AGE_MS = 90 * 86_400_000
+
+type OwnerStore = Pick<UserStore, 'getSync' | 'setSync' | 'setAsideMarks' | 'restoreAsideMarks' | 'claimMarks' | 'pruneAside'>
 
 /**
- * Makes the visited and wishlist rows belong to `syncId`. When another account's rows are there they are put aside (rows not
- * yet sent stay: they are the person's own and go to whoever is signed in), and rows set aside earlier for this account come
- * back. Returns whether any row moved, so the marks store knows to read again.
+ * Makes the visited and wishlist rows belong to `syncId` (decision I-35). When another account's rows are there they are put
+ * aside, sent or not, to wait for that account, and rows set aside earlier for this account come back. Rows of no account
+ * (made before the rule) become this account's. Then the housekeeping: what was put aside for an account that has not been
+ * back for ASIDE_MAX_AGE_MS goes. Returns whether any row moved, so the marks store knows to read again.
  */
-export async function adoptAccountRows(store: OwnerStore, syncId: string): Promise<boolean> {
+export async function adoptAccountRows(store: OwnerStore, syncId: string, now: number): Promise<boolean> {
   const owner = await store.getSync(OWNER_KEY)
   let moved = false
-  if (owner === syncId) return false
-  if (owner !== null && owner !== '') moved = (await store.setAsideMarks(owner)) > 0
-  if ((await store.restoreAsideMarks(syncId)) > 0) moved = true
-  await store.setSync(OWNER_KEY, syncId)
+  if (owner !== syncId) {
+    if (owner !== null && owner !== '') moved = (await store.setAsideMarks(owner)) > 0
+    if ((await store.restoreAsideMarks(syncId)) > 0) moved = true
+    await store.setSync(OWNER_KEY, syncId)
+  }
+  await store.claimMarks(syncId)
+  await store.pruneAside(now, ASIDE_MAX_AGE_MS)
   return moved
 }
 
@@ -82,7 +92,7 @@ export class AccountMarksJob implements SyncJob {
     this.applied = 0
     let changed = false
     try {
-      changed = await adoptAccountRows(this.d.store, acct.syncId)
+      changed = await adoptAccountRows(this.d.store, acct.syncId, this.d.clock.now())
       return await this.inner.run(ctx)
     } finally {
       if (changed || this.applied > 0) await this.d.onRowsChanged()

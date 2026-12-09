@@ -16,7 +16,7 @@ import type { ServerApi } from '@rocks/core/server'
 import { DEFAULT_SYNC_DELAYS, DeviceJob, OutboxJob, SyncEngine } from '@rocks/core/sync'
 import type { SyncDelays } from '@rocks/core/sync'
 import { DEVICE_ID_KEY } from '../adapters/storage/user'
-import { AccountMarksJob, adoptAccountRows } from '../sync/marks'
+import { ASIDE_MAX_AGE_MS, AccountMarksJob, adoptAccountRows } from '../sync/marks'
 import type { SyncRegistry } from '../sync/registry'
 import { UserDbAccountStore } from './record'
 
@@ -110,7 +110,8 @@ export class AccountSide {
       delays: { signInPollMs: deps.delays?.signInPollMs ?? 3000, signInGiveUpMs: deps.delays?.signInGiveUpMs ?? 900000 },
       ensureDevice: () => this.device.ensure(),
     })
-    this.outbox = new ReportOutbox({ store: deps.user, clock, api: this.api, log, clockCorrectionMs: () => this.skewMs })
+    // Reports are written under, and sent only under, the account signed in now (decision I-35).
+    this.outbox = new ReportOutbox({ store: deps.user, clock, api: this.api, log, clockCorrectionMs: () => this.skewMs, account: () => this.account()?.syncId ?? null })
 
     const marks = new AccountMarksJob({
       store: deps.user,
@@ -199,6 +200,12 @@ export class AccountSide {
     } catch (e) {
       log.warn('account', 'device id could not be kept for the marks', { error: errText(e) })
     }
+    // Housekeeping while signed out too: what was kept for an account that has not been back for 90 days goes (I-35).
+    try {
+      await this.d.user.pruneAside(this.d.services.clock.now(), ASIDE_MAX_AGE_MS)
+    } catch (e) {
+      log.warn('account', 'rows kept for other accounts could not be tidied', { error: errText(e) })
+    }
     this.engine.start()
     try {
       await this.signIn.start({ ask: online })
@@ -223,7 +230,7 @@ export class AccountSide {
     void prev
     if (next === null) return
     try {
-      if (await adoptAccountRows(this.d.user, next.syncId)) await this.d.onMarksChanged()
+      if (await adoptAccountRows(this.d.user, next.syncId, this.d.services.clock.now())) await this.d.onMarksChanged()
     } catch (e) {
       log.warn('account', 'the marks could not be made this account\'s', { error: errText(e) })
     }

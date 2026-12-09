@@ -311,10 +311,18 @@ export class ReportsService {
     }
   }
 
+  /**
+   * Whose reports the screens show (decision I-35): the signed-in account's; signed out, the last account's (signing out hides
+   * nothing, D-UX-31). Another account's reports on this phone are never listed.
+   */
+  private viewer(): string | null {
+    return this.d.outbox()?.signedInAccount() ?? null
+  }
+
   /** Every report and draft on this phone, newest first. */
   async list(): Promise<ReportItem[]> {
     const news = await this.news()
-    const rows = await this.d.user.listReports({ limit: 500 })
+    const rows = await this.d.user.listReports({ limit: 500, account: this.viewer() })
     const items = [...rows.map((r) => this.item(r, news)), ...(await this.drafts.list()).map((s) => this.draftItem(s))]
     return items.sort((a, b) => b.at - a.at)
   }
@@ -322,7 +330,7 @@ export class ReportsService {
   /** The reports and draft about one place, newest first. */
   async forPlace(placeId: string): Promise<ReportItem[]> {
     const news = await this.news()
-    const rows = await this.d.user.listReports({ placeId, limit: 50 })
+    const rows = await this.d.user.listReports({ placeId, limit: 50, account: this.viewer() })
     const draft = await this.drafts.get(placeId)
     const items = [...rows.map((r) => this.item(r, news)), ...(draft ? [this.draftItem(draft)] : [])]
     return items.sort((a, b) => b.at - a.at)
@@ -408,7 +416,7 @@ export class ReportsService {
     return async () => {
       await this.d.user.insertReport({
         clientId: row.clientId, placeId: row.placeId, state: row.state, createdAt: row.createdAt, body: row.body,
-        snapName: row.snapName, snapLayer: row.snapLayer, snapLat5: row.snapLat5, snapLon5: row.snapLon5,
+        snapName: row.snapName, snapLayer: row.snapLayer, snapLat5: row.snapLat5, snapLon5: row.snapLon5, account: row.account ?? null,
       })
       await this.d.user.updateReport(row.clientId, { attempts: row.attempts, nextAttemptAt: row.nextAttemptAt, lastError: row.lastError, sentAt: row.sentAt, serverId: row.serverId }, this.d.clock.now())
     }

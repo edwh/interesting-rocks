@@ -19,9 +19,11 @@ function make() {
   const server = new FakeReportsServer(() => clock.now())
   const store = new MemoryReportStore()
   const log = new QuietLog()
-  const client = new ServerClient({ http: server, clock, baseUrl: () => 'https://rocks.example.org', token: async () => 'tok', appVersion: '1.0.0', platform: 'android' })
-  const outbox = new ReportOutbox({ store, clock, api: createServerApi(client), log })
-  return { clock, server, store, log, outbox }
+  // Who is signed in on the phone, and the device token the server binds to that account (one phone, so one token per account).
+  const who: { account: string | null } = { account: 'acctA' }
+  const client = new ServerClient({ http: server, clock, baseUrl: () => 'https://rocks.example.org', token: async () => `tok-${who.account ?? 'none'}`, appVersion: '1.0.0', platform: 'android' })
+  const outbox = new ReportOutbox({ store, clock, api: createServerApi(client), log, account: () => who.account })
+  return { clock, server, store, log, outbox, who }
 }
 type H = ReturnType<typeof make>
 
@@ -396,5 +398,73 @@ describe('ReportOutbox: withdrawing and discarding', () => {
     expect(await h.outbox.discard(b.id)).toBe(false)
     expect(await h.store.getReport(b.id)).not.toBeNull()
     expect(await h.outbox.discard('nope')).toBe(false)
+  })
+})
+
+describe('ReportOutbox: one phone, two accounts (decision I-35)', () => {
+  it('CU-OUTBOX-50 a report is written under the signed-in account and is never sent while another account is signed in; it goes when its own account is back [REQ-14][REQ-08][REQ-07]', async () => {
+    const h = make()
+    const r = report(1)
+    await h.outbox.enqueue(r)
+    expect((await h.store.getReport(r.id))!.account).toBe('acctA')
+    h.who.account = null
+    expect(await h.outbox.sendDue()).toEqual({ sent: 0, failed: 0, withdrawn: 0 })
+    h.who.account = 'acctB'
+    expect(await h.outbox.pendingCount()).toBe(0)
+    expect(await h.outbox.sendDue()).toEqual({ sent: 0, failed: 0, withdrawn: 0 })
+    expect(h.server.requests).toHaveLength(0)
+    expect((await h.store.getReport(r.id))!).toMatchObject({ state: 'queued', account: 'acctA' })
+    h.who.account = 'acctA'
+    expect(await h.outbox.pendingCount()).toBe(1)
+    expect((await h.outbox.sendDue()).sent).toBe(1)
+    expect(h.server.requests.map((q) => q.headers?.authorization)).toEqual(['Bearer tok-acctA'])
+  })
+
+  it('CU-OUTBOX-51 a withdrawal is not sent while a different account is signed in, and reaches the server when its author is back [REQ-14][REQ-08]', async () => {
+    const h = make()
+    const r = report(1)
+    await h.outbox.enqueue(r)
+    await h.outbox.sendDue()
+    await h.outbox.withdraw(r.id)
+    h.who.account = 'acctB'
+    h.server.requests.length = 0
+    await h.outbox.sendDue()
+    expect(h.server.requests).toHaveLength(0)
+    expect((await h.store.getReport(r.id))!.state).toBe('withdrawing')
+    h.who.account = 'acctA'
+    expect((await h.outbox.sendDue()).withdrawn).toBe(1)
+    expect((await h.store.getReport(r.id))!.state).toBe('withdrawn')
+    expect(h.server.activeCount()).toBe(0)
+  })
+
+  it('CU-OUTBOX-52 a "not found" is taken as done only when the account did not change while the request was out [REQ-14]', async () => {
+    const h = make()
+    const r = report(1)
+    await h.outbox.enqueue(r)
+    await h.outbox.sendDue()
+    await h.outbox.withdraw(r.id)
+    // The phone is switched to B while the DELETE is on its way: the server answers for B (404, not B's report).
+    const real = h.server.request.bind(h.server)
+    h.server.request = async (q) => {
+      h.who.account = 'acctB'
+      return real({ ...q, headers: { ...q.headers, authorization: 'Bearer tok-acctB' } })
+    }
+    expect((await h.outbox.sendDue()).withdrawn).toBe(0)
+    expect((await h.store.getReport(r.id))!.state).toBe('withdrawing')
+    h.server.request = real
+    h.who.account = 'acctA'
+    expect((await h.outbox.sendDue()).withdrawn).toBe(1)
+    expect(h.server.activeCount()).toBe(0)
+  })
+
+  it('CU-OUTBOX-53 a report of no account (written before the rule) is claimed by the account that sends it [REQ-08]', async () => {
+    const h = make()
+    const r = report(1)
+    h.who.account = null
+    await h.outbox.enqueue(r)
+    expect((await h.store.getReport(r.id))!.account).toBeNull()
+    h.who.account = 'acctB'
+    expect((await h.outbox.sendDue()).sent).toBe(1)
+    expect((await h.store.getReport(r.id))!.account).toBe('acctB')
   })
 })
