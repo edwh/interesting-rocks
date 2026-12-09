@@ -19,15 +19,17 @@ It took two upload runs:
    submitted to Beta App Review, Waiting for Review). But App Store Connect would not take it for the App Store: adding
    the version to a review submission answered `BUILD_SDK_NOT_ALLOWED_FOR_APP_STORE_SUBMISSION` ("Build SDK build is not
    yet supported.") and `BUILD_XCODE_NOT_ALLOWED_FOR_APP_STORE_SUBMISSION` ("Build Xcode build is not yet supported.").
-   The pipeline's default Xcode, 27.3.0 (iOS 27.3 SDK), is a pre-release: TestFlight accepts its builds, the App Store
-   does not.
+   The pipeline's default Xcode at that moment, 27.3.0 (iOS 27.3 SDK), is a pre-release: TestFlight accepts its
+   builds, the App Store does not.
 2. Pipeline 35, the same with `ios_xcode=26.6.0` (no file changed): every job passed, the Mac job in 5.3 minutes
    (Xcode 26.6, iOS 26.5 SDK), and Apple processed **30000.208** as valid; with it chosen, the version went into the
    review submission with nothing reported missing. Apple's warnings on the upload: the April 2027 SDK notice, and no
    symbols for Google's two frameworks (crash symbols only).
 
-So until CircleCI offers a released Xcode 27, a build meant for the App Store is made with `ios_xcode=26.6.0` (or the
-default changed to it); from April 2027 Apple will want the iOS 27 SDK from a released Xcode 27.
+So the pipeline's default Xcode went back to 26.6.0 that evening (the parameter `ios_xcode` in
+`.circleci/config.yml`): every build is then one the App Store takes. From April 2027 Apple will want the iOS 27 SDK:
+change the default to a released Xcode 27 as soon as CircleCI offers one (a trial with the pre-release 27.3.0 built,
+launched and archived the app, so nothing in the project is expected to stand in the way).
 
 In both runs the simulator's log said the kit's own coarse location collection is off, and the screenshot after the
 second start shows the app's own line in the slot, not Google's test banner: since 4b6465d no advert is asked for
@@ -51,9 +53,9 @@ API cannot create one), the CircleCI project for the private repository with the
 the TestFlight test information and an internal group that is offered every build.
 
 Apple's mail on the second build (0.2.1, 20100.70) raised two things, both dealt with on 9 December: the build must be
-made with the iOS 27 SDK from April 2027 (the pipeline's Xcode is now the parameter `ios_xcode`, default 27.3.0,
-after a trial run built, launched and archived the app with it; but the App Store refuses builds of that pre-release
-Xcode, see 0.3.0 above), and Info.plist must carry
+made with the iOS 27 SDK from April 2027 (the pipeline's Xcode is now the parameter `ios_xcode`; a trial run with
+27.3.0 built, launched and archived the app, but the App Store refuses builds of that pre-release Xcode, so the
+default is 26.6.0 until a released Xcode 27 is offered: see 0.3.0 above), and Info.plist must carry
 `NSLocationAlwaysAndWhenInUseUsageDescription` because the position plugin's code can reach that API (added, with the
 same words as location while in use; the app never asks for "always").
 

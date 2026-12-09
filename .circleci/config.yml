@@ -46,11 +46,14 @@ parameters:
   ios_mac:
     type: boolean
     default: true
-  # The Xcode of the Mac job, so that a newer one can be tried on one pipeline without changing this file
-  # (Apple: uploads must be built with the iOS 27 SDK, Xcode 27 or later, from April 2027; ITMS-90725).
+  # The Xcode of the Mac job, so that a newer one can be tried on one pipeline without changing this file.
+  # 26.6.0 is the newest RELEASED Xcode here: the App Store refuses a build made with a pre-release one (27.3.0 on
+  # 9 December 2026: "Build Xcode build is not yet supported", though TestFlight took it). From April 2027 Apple wants
+  # uploads built with the iOS 27 SDK (ITMS-90725): move this to a released Xcode 27 as soon as there is one; a trial
+  # run with 27.3.0 already built, launched and archived the app.
   ios_xcode:
     type: string
-    default: '27.3.0'
+    default: '26.6.0'
   # Google's adverts in the iPhone build (see the top of this file): auto, on or off
   ios_ads:
     type: enum
@@ -259,8 +262,8 @@ jobs:
   # The iPhone app on a Mac, in the manner of the owner's other app: Xcode 26.6.0 on m4pro.medium, Swift packages cached,
   # the simulator build launched and looked at, then a manual-signing archive (an Apple Distribution certificate and an
   # App Store profile from the context, in a keychain of the job's own) uploaded by xcodebuild -exportArchive with an
-  # App Store Connect API key. Xcode 27.3.0 (the iOS 27 SDK, which Apple requires for uploads from April 2027) since
-  # 9 December 2026, when a trial run built, launched and archived the app with it; ios_xcode names another.
+  # App Store Connect API key. The Xcode is the parameter ios_xcode (see there for why it is 26.6.0 and when it must
+  # become a released Xcode 27).
   ios-build:
     macos: { xcode: << pipeline.parameters.ios_xcode >> }
     resource_class: m4pro.medium
