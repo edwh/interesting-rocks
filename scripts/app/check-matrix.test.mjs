@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { dirname, join } from 'node:path'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { BUILT, M1, extractTitles, levelOf, matrix, parseRequirements } from './check-matrix.mjs'
+import { BUILT, M1, extractTitles, levelOf, matrix, parseRequirements, tagsOf } from './check-matrix.mjs'
 
 const script = fileURLToPath(new URL('./check-matrix.mjs', import.meta.url))
 const repo = fileURLToPath(new URL('../..', import.meta.url))
@@ -105,6 +105,44 @@ test('ST-MATRIX-06 the level is the prefix of the test id, and a title without a
   assert.equal(levelOf('no id at all [REQ-02]'), 'other')
   assert.deepEqual(extractTitles("it(`CU-T-01 template ${x} [REQ-03]`, () => {})", 'ts'), [{ title: 'CU-T-01 template ${x} [REQ-03]', skipped: false }])
   assert.deepEqual(extractTitles("it('CU-T-02 it\\'s escaped [REQ-03]', () => {})", 'ts'), [{ title: "CU-T-02 it's escaped [REQ-03]", skipped: false }])
+})
+
+test('ST-MATRIX-08 a test call written inside a string, a template, a comment or a regular expression is not a test; the code around them still is [REQ-15]', () => {
+  const src = [
+    "const fixture = \"it('CU-S-01 in a string [REQ-16]', () => {})\"",
+    "const other = 'test(\"CU-S-02 in single quotes [REQ-16]\", () => {})'",
+    'const tpl = `it(\'CU-S-03 in a template [REQ-16]\') ${count / 2} test(\'CU-S-04 after a hole [REQ-16]\')`',
+    "// it('CU-S-05 commented out [REQ-16]', () => {})",
+    "/* test('CU-S-06 in a block comment [REQ-16]', () => {}) */",
+    "const quote = /it's '/g",
+    "const half = total / 2; const path = 'a/b'",
+    "it('CU-S-07 a real one after all that [REQ-03]', () => { expect(`${a}`).toBe(\"it('x [REQ-16]')\") })",
+    "test.each([1, ')'])('CU-S-08 a real each [REQ-04]', () => {})",
+  ].join('\n')
+  assert.deepEqual(extractTitles(src, 'ts').map((t) => t.title), ['CU-S-07 a real one after all that [REQ-03]', 'CU-S-08 a real each [REQ-04]'])
+})
+
+test('ST-MATRIX-09 the fixture files this test file writes add nothing to the real matrix: only its own test() calls count, none of them for REQ-16 [REQ-15]', () => {
+  const self = readFileSync(fileURLToPath(import.meta.url), 'utf8')
+  const titles = extractTitles(self, 'ts').map((t) => t.title)
+  const calls = self.split('\n').filter((l) => l.startsWith('test(')).length
+  assert.equal(titles.length, calls)
+  assert.ok(titles.every((t) => /^ST-MATRIX-\d+ /.test(t)), titles.join('\n'))
+  const root = tree({ 'scripts/app/check-matrix.test.mjs': self })
+  const m = matrix(root)
+  assert.equal(m.tests, calls)
+  assert.equal(m.byReq['REQ-16'].total, 0)
+  assert.equal(m.byReq['REQ-03'].total, 0)
+})
+
+test('ST-MATRIX-10 a tag is REQ-nn in square brackets, one or a list; REQ-nn in the prose of a title is not a tag, except in Kotlin, which cannot write brackets [REQ-15]', () => {
+  assert.deepEqual(tagsOf('CU-A-01 one [REQ-03]', 'ts'), ['REQ-03'])
+  assert.deepEqual(tagsOf('CU-A-02 a list [REQ-06, REQ-13] and another [REQ-09]', 'ts'), ['REQ-06', 'REQ-13', 'REQ-09'])
+  assert.deepEqual(tagsOf('ST-A-03 covers REQ-01 to REQ-15 (REQ-02) [REQ-15]', 'ts'), ['REQ-15'])
+  assert.deepEqual(tagsOf('SV-A-04 says REQ-08 in prose [REQ-10]', 'go'), ['REQ-10'])
+  assert.deepEqual(tagsOf('JV-A-05 a check REQ-05 REQ-12', 'kt'), ['REQ-05', 'REQ-12'])
+  const root = tree({ 'core/src/a.test.ts': `${allM1}\nit('CU-P-01 like REQ-16 but tagged [REQ-03]', () => {})` })
+  assert.equal(matrix(root).byReq['REQ-16'].total, 0)
 })
 
 test('ST-MATRIX-07 the real requirements file lists REQ-01 onwards with no gap, and the real repository covers every built requirement (REQ-01 to REQ-15) [REQ-15]', () => {

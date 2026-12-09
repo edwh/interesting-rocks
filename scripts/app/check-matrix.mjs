@@ -4,7 +4,8 @@
 // scripts/app/, scripts/layers/ and server/, and counts the [REQ-nn] tags (Kotlin writes REQ-nn without brackets) by
 // level. The level is the prefix of the test id that starts the title (CU, AU, CT, SV, JV, RB, DB, ST, BE, EM); a
 // title without one counts as "other". A skipped, todo or fixme test is not counted. Test groups (describe) are not
-// tests.
+// tests, and neither is a test call written inside a string, template, comment or regular expression (a fixture
+// file a test writes). A tag is a REQ-nn inside square brackets; a REQ-nn in the prose of a title is not one.
 //
 //   node scripts/app/check-matrix.mjs [--root DIR] [--json]
 //
@@ -25,6 +26,17 @@ const SCAN = ['core', 'mobile', 'scripts/app', 'scripts/layers', 'server']
 const SKIP_DIRS = new Set(['node_modules', '.git', '.nuxt', '.output', '.output-e2e', 'build', 'dist', '.gradle', 'test-results', '.data'])
 const SKIPPED_MODIFIERS = new Set(['skip', 'todo', 'fixme', 'skipIf', 'runIf'])
 const TAG = /\bREQ-(\d{2})\b/g
+const BRACKETS = /\[([^\]]*)\]/g
+
+/**
+ * The requirement tags of a title (testing.md 2.1): REQ-nn inside square brackets ([REQ-03], or [REQ-06, REQ-13]);
+ * Kotlin titles cannot hold brackets and write a bare REQ-nn. A REQ-nn in the prose of a TypeScript or Go title is
+ * not a tag (review 2, TQ-06: "(REQ-01 to REQ-15)" in a title counted as REQ-01 coverage).
+ */
+export function tagsOf(title, lang) {
+  const parts = lang === 'kt' ? [title] : [...title.matchAll(BRACKETS)].map((b) => b[1])
+  return [...new Set(parts.flatMap((p) => [...p.matchAll(TAG)].map((t) => `REQ-${t[1]}`)))]
+}
 
 /** [{ id: 'REQ-01', name: 'Stack' }] from the rows of the requirements table. */
 export function parseRequirements(md) {
@@ -54,6 +66,90 @@ function readString(src, i) {
   return null
 }
 
+const REGEX_AFTER_WORD = new Set(['return', 'typeof', 'case', 'do', 'else', 'in', 'of', 'new', 'delete', 'void', 'throw', 'yield', 'await'])
+
+/**
+ * The source with the insides of strings, template text, comments and regular expressions blanked (the same length,
+ * newlines kept), so that a test call written inside one, such as a fixture file a test writes, is not taken for a
+ * test (review 2, TQ-06). The quotes themselves stay, and so does the code inside a template's ${...}.
+ */
+export function codeOnly(src) {
+  const out = src.split('')
+  const n = src.length
+  const blank = (a, b) => {
+    for (let k = a; k < b && k < n; k++) if (out[k] !== '\n') out[k] = ' '
+  }
+  const holes = [] // the brace depth at which each open ${ closes
+  let depth = 0
+  let prev = '' // the last token of code: a punctuation character or a whole word
+  /** Template text from j up to its end or the next ${; returns where code goes on. */
+  const template = (j) => {
+    const from = j
+    for (; j < n; j++) {
+      if (src[j] === '\\') { j++; continue }
+      if (src[j] === '`') { blank(from, j); prev = 'x'; return j + 1 }
+      if (src[j] === '$' && src[j + 1] === '{') { blank(from, j); holes.push(depth); prev = '('; return j + 2 }
+    }
+    blank(from, n)
+    return n
+  }
+  let i = 0
+  while (i < n) {
+    const c = src[i]
+    const d = src[i + 1]
+    if (c === '/' && d === '/') {
+      const e = src.indexOf('\n', i)
+      const end = e < 0 ? n : e
+      blank(i, end)
+      i = end
+    } else if (c === '/' && d === '*') {
+      const e = src.indexOf('*/', i + 2)
+      const end = e < 0 ? n : e + 2
+      blank(i, end)
+      i = end
+    } else if (c === "'" || c === '"') {
+      let j = i + 1
+      while (j < n && src[j] !== c && src[j] !== '\n') j += src[j] === '\\' ? 2 : 1
+      blank(i + 1, j)
+      prev = 'x'
+      i = j + 1
+    } else if (c === '`') {
+      i = template(i + 1)
+    } else if (c === '}' && holes.length && holes[holes.length - 1] === depth) {
+      holes.pop()
+      i = template(i + 1)
+    } else if (c === '/' && (prev === '' || /^[(,=:[!&|?{};+\-*%<>~^]$/.test(prev) || REGEX_AFTER_WORD.has(prev))) {
+      let j = i + 1
+      let inClass = false
+      for (; j < n && src[j] !== '\n'; j++) {
+        if (src[j] === '\\') { j++; continue }
+        if (src[j] === '[') inClass = true
+        else if (src[j] === ']') inClass = false
+        else if (src[j] === '/' && !inClass) break
+      }
+      if (j < n && src[j] === '/') {
+        blank(i + 1, j)
+        prev = 'x'
+        i = j + 1
+      } else {
+        prev = '/'
+        i++
+      }
+    } else if (/[\w$]/.test(c)) {
+      let j = i
+      while (j < n && /[\w$]/.test(src[j])) j++
+      prev = src.slice(i, j)
+      i = j
+    } else {
+      if (c === '{') depth++
+      else if (c === '}') depth--
+      if (!/\s/.test(c)) prev = c
+      i++
+    }
+  }
+  return out.join('')
+}
+
 /** Skips a balanced (...) group starting at src[i] === '('; returns the index after it, or -1. */
 function skipParens(src, i) {
   let depth = 0
@@ -79,14 +175,16 @@ export function extractTitles(src, lang) {
     }
     return out
   }
+  // Calls are found in the code alone (not in strings or comments); the title is read from the source.
+  const code = codeOnly(src)
   const call = /(?<![.\w$])(it|test)((?:\.[A-Za-z]+)*)\(/g
-  for (let m; (m = call.exec(src)); ) {
+  for (let m; (m = call.exec(code)); ) {
     const mods = m[2].split('.').filter(Boolean)
     if (mods.includes('describe') || mods.includes('step') || mods.includes('use') || mods.includes('extend')) continue
     let i = m.index + m[0].length
     if (mods.includes('each') || mods.includes('for')) {
-      i = skipParens(src, i - 1)
-      if (i < 0 || src[i] !== '(') continue
+      i = skipParens(code, i - 1)
+      if (i < 0 || code[i] !== '(') continue
       i++
     }
     while (/\s/.test(src[i] ?? '')) i++
@@ -127,7 +225,7 @@ export function matrix(root) {
       const lang = langOf(rel)
       if (!lang) continue
       for (const { title, skipped: isSkipped } of extractTitles(readFileSync(file, 'utf8'), lang)) {
-        const tags = [...new Set([...title.matchAll(TAG)].map((t) => `REQ-${t[1]}`))]
+        const tags = tagsOf(title, lang)
         if (!tags.length) continue
         if (isSkipped) { skipped++; continue }
         tests++
