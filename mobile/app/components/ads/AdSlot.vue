@@ -4,13 +4,13 @@
 // slot is one link, opened through the links port with exactly the list's address; with the placeholder it is quiet
 // words, not a link and not focusable, at the same height, so nothing moves when an advertisement comes or goes.
 //
-// The advertising network (decision I-38), where this copy of the app has it (an Android build with Google's kit): its
-// banner is drawn natively over this slot, so the slot says, every time something changes, whether it is on the screen
-// and uncovered (lib/ads/cover.ts), and shows nothing of its own while the banner is there. Anything that opens over
-// the screen (a sheet, a layer, the menu, a dialog), the keyboard, anything else standing over the slot, the app going
-// off the screen and the slot itself going takes the banner off; under it the slot shows the owner's advertisement or
-// the placeholder as before. Where the network is absent (a browser, an iPhone or iPad, an Android release without the
-// AdMob ids) none of this runs.
+// The advertising network (decision I-38), where this copy of the app has it (an Android or iPhone build with Google's
+// kit): its banner is drawn natively over this slot, so the slot says, every time something changes, whether it is on
+// the screen and uncovered (lib/ads/cover.ts) and how wide it is (on an iPad's wide window, the whole width), and shows
+// nothing of its own while the banner is there. Anything that opens over the screen (a sheet, a layer, the menu, a
+// dialog), the keyboard, anything else standing over the slot, the app going off the screen and the slot itself going
+// takes the banner off; under it the slot shows the owner's advertisement or the placeholder as before. Where the
+// network is absent (a browser, a phone build without the AdMob ids) none of this runs.
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { t } from '@rocks/core/text'
 import { ACCOUNT_ACCESS_KEY } from '~/lib/account/access'

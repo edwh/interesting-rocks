@@ -96,6 +96,30 @@ describe('SettingsPage', () => {
     expect(useUiStore().toasts.map((x) => x.text)).toContain(t('settings.ad_choices_failed'))
   })
 
+  it.each([
+    ['an iPhone', 390],
+    ['an iPad', 1024],
+  ])('CT-SETTINGS-13 on %s with adverts, "Advertising choices" appears once Google says it is due and opens Google\'s form; withdrawn, the banner goes (I-38) [REQ-18][REQ-20]', async (_device, width) => {
+    const net = new FakeAdNetwork(null, 'ios')
+    net.consentInfo = { status: 'obtained', formAvailable: true, canRequestAds: true, privacyOptionsRequired: true }
+    const app = makeTestApp({ adNetwork: net })
+    const w = mount(SettingsPage, {
+      props: { dataSummary: '' },
+      global: { plugins: [app.pinia], provide: { [SERVICES_KEY as symbol]: app.services } },
+    })
+    expect(w.find('[data-testid=settings-row-ad-choices]').exists()).toBe(false)
+    await useAdNetworkStore().want(true, width)
+    net.load()
+    await flushPromises()
+    net.choicesAnswer = { status: 'obtained', formAvailable: true, canRequestAds: false, privacyOptionsRequired: true }
+    await w.get('[data-testid=settings-row-ad-choices]').trigger('click')
+    await flushPromises()
+    expect(net.calls.slice(-3)).toEqual(['showPrivacyOptionsForm', 'requestConsentInfo', 'removeBanner'])
+    expect(net.banner).toBe('none')
+    // and the row stays, so the choice can be given again (iOS asks no question of its own: no tracking prompt)
+    expect(w.find('[data-testid=settings-row-ad-choices]').exists()).toBe(true)
+  })
+
   it('CT-SETTINGS-12 with the network absent there is never an "Advertising choices" row (I-38) [REQ-18]', async () => {
     const { w } = page()
     await useAdNetworkStore().want(true, 360)

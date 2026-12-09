@@ -11,7 +11,8 @@ const flush = async (): Promise<void> => {
 
 describe('the advertising network store (decision I-38)', () => {
   it('AU-ADNETSTORE-01 absent: nothing is asked or read, the slot keeps 50 px and offers no choices [REQ-18]', async () => {
-    const net = new FakeAdNetwork('iphone')
+    // (an iPhone build without adverts, as every iPhone build made without the iOS ids)
+    const net = new FakeAdNetwork('no_kit', 'ios')
     const app = makeTestApp({ adNetwork: net })
     const s = useAdNetworkStore()
     await s.want(true, 390)

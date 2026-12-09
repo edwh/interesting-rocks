@@ -1,14 +1,18 @@
-// The advertising network on an Android phone (decision I-38): Google AdMob through @capacitor-community/admob (MIT),
-// which brings Google's Mobile Ads kit and its consent kit, the User Messaging Platform (both closed source, used under
-// Google's terms: LICENSE-ADDITIONAL-PERMISSIONS.md). The plugin is in a debug build and in a release given the AdMob
-// ids, and in no other build (mobile/android/app/build.gradle). The banner is drawn by the kit over the web view at the
-// bottom of the screen, above the gesture bar; the page keeps the slot's room for it.
+// The advertising network on a phone (decision I-38): Google AdMob through @capacitor-community/admob (MIT), which
+// brings Google's Mobile Ads kit and its consent kit, the User Messaging Platform (both closed source, used under
+// Google's terms: LICENSE-ADDITIONAL-PERMISSIONS.md). On Android the plugin is in a debug build and in a release given
+// the AdMob ids, and in no other build (mobile/android/app/build.gradle); on an iPhone or iPad only in a build the
+// CircleCI job made with adverts (scripts/app/ios-ads.mjs). The banner is drawn by the kit over the web view at the
+// bottom of the screen, above the gesture bar or the home bar; the page keeps the slot's room for it. The calls are the
+// same on both; how the two kits' banners differ is handled in lib/ads/banner.ts, which reads `platform`.
 //
 // What is handed to the kit: the banner unit and the slot's width, nothing else. No position, no search text, no
 // account, no place, no keywords and no content address. The requests are not marked child-directed or under the age
-// of consent: the kit asks for no value (it leaves both unspecified), and the app is for people aged 13 and over.
+// of consent: the kit asks for no value (it leaves both unspecified), and the app is for people aged 13 and over. The
+// app never asks Apple's tracking question, so on an iPhone the kit never has the advertising identifier; and the
+// iPhone kit's own collection of the phone's coarse location is switched off at launch (AppDelegate.swift).
 // What the kit collects by itself is in the privacy notice (core/text/privacy.en-GB.md, "Advertisements").
-import type { AdBannerEvent, AdConsentInfo, AdConsentStatus, AdNetworkPort, Cancel } from '@rocks/core/ports'
+import type { AdBannerEvent, AdConsentInfo, AdConsentStatus, AdNetworkPlatform, AdNetworkPort, Cancel } from '@rocks/core/ports'
 
 interface PluginConsentInfo {
   status: string
@@ -63,10 +67,11 @@ export function adPluginPresent(): boolean {
   }
 }
 
-/** `unit` is the banner unit this build asks for (Google's test unit in a debug build). */
-export function createPhoneAdNetwork(unit: string): AdNetworkPort {
+/** `unit` is the banner unit this build asks for (Google's test unit in a debug build); `platform` whose kit it is. */
+export function createPhoneAdNetwork(unit: string, platform: AdNetworkPlatform = 'android'): AdNetworkPort {
   return {
     absent: null,
+    platform,
     async requestConsentInfo() {
       const { p } = await load()
       return consentInfo(await p.requestConsentInfo())

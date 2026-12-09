@@ -6,8 +6,9 @@ import { FakeAdNetwork } from './fake'
 import { createAdNetwork } from './index'
 import { consentInfo, createPhoneAdNetwork } from './phone'
 
-// Google's published test unit: the only unit any test or debug build names.
-const TEST_UNIT = 'ca-app-pub-3940256099942544/6300978111'
+// Google's published test units (anchored adaptive banners): the only units any test or debug build names.
+const TEST_UNIT = 'ca-app-pub-3940256099942544/9214589741'
+const TEST_UNIT_IOS = 'ca-app-pub-3940256099942544/2435281174'
 
 const plugin = vi.hoisted(() => ({
   calls: [] as { name: string; arg: unknown }[],
@@ -104,10 +105,11 @@ describe('the advertising network port (decision I-38)', () => {
     await vi.waitFor(() => expect(plugin.removed.sort()).toEqual(['bannerAdFailedToLoad', 'bannerAdLoaded', 'bannerAdSizeChanged']))
   })
 
-  it('AU-ADAPT-ADNET-04 absent (browser, iPhone, a release without the kit): says why, every call rejects, nothing is listened to [REQ-18]', async () => {
-    for (const why of ['browser', 'iphone', 'no_kit'] as const) {
-      for (const port of [createAbsentAdNetwork(why), new FakeAdNetwork(why)]) {
+  it('AU-ADAPT-ADNET-04 absent (browser, a phone build without the kit): says why, every call rejects, nothing is listened to [REQ-18]', async () => {
+    for (const why of ['browser', 'no_kit'] as const) {
+      for (const port of [createAbsentAdNetwork(why), new FakeAdNetwork(why), new FakeAdNetwork(why, 'ios')]) {
         expect(port.absent).toBe(why)
+        expect(port.platform).toBeNull()
         await expect(port.requestConsentInfo()).rejects.toThrow()
         await expect(port.showBanner()).rejects.toThrow()
         expect(() => port.onBanner(() => undefined)()).not.toThrow()
@@ -115,15 +117,36 @@ describe('the advertising network port (decision I-38)', () => {
     }
   })
 
-  it('AU-ADAPT-ADNET-05 which port a copy of the app gets: none in a browser or on an iPhone, none on Android without a unit or without the plugin, the phone\'s otherwise [REQ-18]', () => {
-    expect(createAdNetwork({ native: false, unit: TEST_UNIT }).absent).toBe('browser')
-    expect(createAdNetwork({ native: true, platform: 'ios', unit: TEST_UNIT }).absent).toBe('iphone')
+  it('AU-ADAPT-ADNET-05 which port a copy of the app gets: none in a browser, none on a phone without its own platform\'s unit or without the plugin, the phone\'s otherwise [REQ-18][REQ-20]', () => {
+    expect(createAdNetwork({ native: false, unit: TEST_UNIT, unitIos: TEST_UNIT_IOS }).absent).toBe('browser')
     g.Capacitor = { isPluginAvailable: (n: string) => n === 'AdMob' }
     expect(createAdNetwork({ native: true, platform: 'android', unit: '' }).absent).toBe('no_kit')
     expect(createAdNetwork({ native: true, platform: 'android', unit: TEST_UNIT }).absent).toBeNull()
+    expect(createAdNetwork({ native: true, platform: 'android', unit: TEST_UNIT }).platform).toBe('android')
+    // the iPhone and iPad: only with the iPhone's own unit (an iPhone build made with adverts), never Android's
+    expect(createAdNetwork({ native: true, platform: 'ios', unit: TEST_UNIT }).absent).toBe('no_kit')
+    expect(createAdNetwork({ native: true, platform: 'ios', unit: TEST_UNIT, unitIos: ' ' }).absent).toBe('no_kit')
+    const ios = createAdNetwork({ native: true, platform: 'ios', unit: '', unitIos: TEST_UNIT_IOS })
+    expect([ios.absent, ios.platform]).toEqual([null, 'ios'])
+    expect(createAdNetwork({ native: true, platform: 'android', unit: '', unitIos: TEST_UNIT_IOS }).absent).toBe('no_kit')
     g.Capacitor = { isPluginAvailable: () => false }
     expect(createAdNetwork({ native: true, platform: 'android', unit: TEST_UNIT }).absent).toBe('no_kit')
+    expect(createAdNetwork({ native: true, platform: 'ios', unit: '', unitIos: TEST_UNIT_IOS }).absent).toBe('no_kit')
     g.Capacitor = undefined
     expect(createAdNetwork({ native: true, platform: 'android', unit: TEST_UNIT }).absent).toBe('no_kit')
+    expect(createAdNetwork({ native: true, platform: 'ios', unit: '', unitIos: TEST_UNIT_IOS }).absent).toBe('no_kit')
+  })
+
+  it('AU-ADAPT-ADNET-06 on an iPhone or iPad the phone hands the kit the same and nothing more: the iPhone\'s unit, the adaptive size, the bottom (above the home bar) and no margin; no tracking question is ever asked [REQ-18][REQ-20]', async () => {
+    const p = createPhoneAdNetwork(TEST_UNIT_IOS, 'ios')
+    expect(p.platform).toBe('ios')
+    await p.requestConsentInfo()
+    await p.initialize()
+    expect(await p.adaptiveHeight(1024.4)).toBe(64)
+    await p.showBanner()
+    expect(plugin.calls.map((c) => c.name)).toEqual(['requestConsentInfo', 'initialize', 'getAdaptiveBannerSize', 'showBanner'])
+    expect(plugin.calls[2]?.arg).toEqual({ width: 1024 })
+    expect(plugin.calls[3]?.arg).toEqual({ adId: TEST_UNIT_IOS, adSize: 'ADAPTIVE_BANNER', position: 'BOTTOM_CENTER', margin: 0 })
+    expect(JSON.stringify(plugin.calls)).not.toMatch(/tagFor|testingDevices|keywords|contentUrl|npa|location|Tracking/i)
   })
 })

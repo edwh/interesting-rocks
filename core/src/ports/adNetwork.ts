@@ -1,18 +1,22 @@
-// The advertising network's port (decision I-21 item 1, decision I-38): Google AdMob, on Android only, in a build that
-// carries Google's kit. The kit draws its banner natively, over the web view, at the bottom of the screen; the page
-// keeps the slot's room for it and says when it may be there (mobile/app/lib/ads/banner.ts). Nothing of the person is
-// ever handed to the kit through this port: no position, no search text, no account, no place. Every method that
-// talks to the kit rejects when the kit fails; the caller decides what follows.
+// The advertising network's port (decision I-21 item 1, decision I-38): Google AdMob, on Android and on the iPhone and
+// iPad, in a build that carries Google's kit. The kit draws its banner natively, over the web view, at the bottom of the
+// screen; the page keeps the slot's room for it and says when it may be there (mobile/app/lib/ads/banner.ts). Nothing
+// of the person is ever handed to the kit through this port: no position, no search text, no account, no place. Every
+// method that talks to the kit rejects when the kit fails; the caller decides what follows.
 import type { Cancel } from './clock'
 
 /** Why this copy of the app has no network banner. */
 export type AdNetworkAbsence =
   /** The web app (the browser tests, a local preview): there is no native kit. */
   | 'browser'
-  /** The iPhone and iPad app: the plugin is not in it (decision I-38). */
-  | 'iphone'
-  /** An Android release made without the AdMob ids: the kit is not in it. */
+  /** A phone build made without the AdMob ids (an Android release, or an iPhone build without adverts): no kit in it. */
   | 'no_kit'
+
+/**
+ * Whose kit it is. Their banners differ (mobile/app/lib/ads/banner.ts): Android's is on the screen from the moment it
+ * is shown, while the iPhone's goes up only when its advert arrives, so a hide sent while it loads does nothing.
+ */
+export type AdNetworkPlatform = 'android' | 'ios'
 
 /** The consent kit's answer about the person's choice (Google's User Messaging Platform). */
 export type AdConsentStatus = 'unknown' | 'required' | 'not_required' | 'obtained'
@@ -39,6 +43,8 @@ export type AdBannerEvent =
 export interface AdNetworkPort {
   /** Null when this copy of the app has the network; otherwise why it has none (and every method then rejects). */
   readonly absent: AdNetworkAbsence | null
+  /** Whose kit answers (null when absent). */
+  readonly platform: AdNetworkPlatform | null
   /** Asks the consent kit for the person's choice as it stands (every start, before anything else). */
   requestConsentInfo(): Promise<AdConsentInfo>
   /** Shows Google's consent form and resolves with the choice made. Only when required and available. */

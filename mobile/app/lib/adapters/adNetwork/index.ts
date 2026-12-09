@@ -4,14 +4,16 @@ import { createAbsentAdNetwork } from './browser'
 import { adPluginPresent, createPhoneAdNetwork } from './phone'
 
 /**
- * The advertising network (decision I-38). Only an Android build with Google's kit has one: a debug build, and a release
- * given the AdMob ids (its banner unit is `unit`). In a browser, on an iPhone or iPad, and in an Android release made
- * without the ids there is none, and the slot stays as it was: the owner's own advertisements, else the placeholder.
+ * The advertising network (decision I-38). A phone build with Google's kit has one: on Android a debug build, and a
+ * release given the AdMob ids (its banner unit is `unit`); on an iPhone or iPad a build the CircleCI job made with
+ * adverts (its banner unit is `unitIos`; scripts/app/ios-ads.mjs). In a browser, and in a phone build without the kit
+ * (no unit, or the plugin not registered by the native side), there is none, and the slot stays as it was: the owner's
+ * own advertisements, else the placeholder.
  */
-export function createAdNetwork(env: { native: boolean; unit: string; platform?: 'android' | 'ios' | 'web' }): AdNetworkPort {
+export function createAdNetwork(env: { native: boolean; unit: string; unitIos?: string; platform?: 'android' | 'ios' | 'web' }): AdNetworkPort {
   if (!env.native) return createAbsentAdNetwork('browser')
-  const platform = env.platform ?? nativePlatform()
-  if (platform === 'ios') return createAbsentAdNetwork('iphone')
-  if (env.unit.trim() === '' || !adPluginPresent()) return createAbsentAdNetwork('no_kit')
-  return createPhoneAdNetwork(env.unit.trim())
+  const platform = (env.platform ?? nativePlatform()) === 'ios' ? 'ios' : 'android'
+  const unit = (platform === 'ios' ? env.unitIos ?? '' : env.unit).trim()
+  if (unit === '' || !adPluginPresent()) return createAbsentAdNetwork('no_kit')
+  return createPhoneAdNetwork(unit, platform)
 }

@@ -3,7 +3,7 @@ import type { AdConsentInfo } from '@rocks/core/ports'
 import { FakeClock } from '../adapters/clock/fake'
 import { FakeLog } from '../adapters/log/fake'
 import { CONSENT_NOT_REQUIRED, FakeAdNetwork } from '../adapters/adNetwork/fake'
-import { AdBanner, RETRY_MS, SLOT_MAX_PX, SLOT_MIN_PX, bannerSlotHeight } from './banner'
+import { AdBanner, CALL_LIMIT_MS, RETRY_MS, SLOT_MAX_PX, SLOT_MIN_PX, bannerSlotHeight } from './banner'
 import type { AdBannerSnapshot } from './banner'
 
 const REQUIRED: AdConsentInfo = { status: 'required', formAvailable: true, canRequestAds: false, privacyOptionsRequired: false }
@@ -275,5 +275,190 @@ describe('the banner\'s life (decision I-38)', () => {
     expect(last().shown).toBe(false)
     await wait(RETRY_MS)
     expect(net.count('showBanner')).toBe(2)
+  })
+})
+
+describe('calls on the banner that never answer (decision I-38)', () => {
+  it('AU-ADNET-22 a hide or a remove with no answer counts as failed after the limit, so the calls that follow still go out [REQ-18]', async () => {
+    const net = new FakeAdNetwork().hangNext('hideBanner')
+    const { banner, wait, log } = make({ net })
+    await banner.want(true, 360)
+    net.load()
+    void banner.want(false, 360)
+    await flush()
+    void banner.want(true, 360)
+    await wait(CALL_LIMIT_MS - 1)
+    expect(net.count('resumeBanner')).toBe(0)
+    await wait(1)
+    expect(net.calls.at(-1)).toBe('resumeBanner')
+    expect(log.entries().some((e) => e.tag === 'ads' && e.msg === 'the banner could not be hidden')).toBe(true)
+  })
+})
+
+// The iPhone and iPad kit behaves as the plugin's iOS code does (FakeAdNetwork with platform 'ios'): the banner goes up
+// only when its advert arrives. An iPhone's slot is a phone's width; an iPad's full-screen window is wide, and one
+// sharing the screen narrower.
+const DEVICES = [
+  { device: 'an iPhone', width: 390, turned: 844 },
+  { device: 'an iPad', width: 1024, turned: 1366 },
+] as const
+const ios = (): FakeAdNetwork => new FakeAdNetwork(null, 'ios')
+
+describe.each(DEVICES)('the banner on $device (decision I-38)', ({ device, width, turned }) => {
+  it(`AU-ADNET-IOS-01 ${device}: consent first in Google's order, the kit started, the adaptive height for the slot's own width, then the banner; nothing on the screen until the advert arrives [REQ-18][REQ-20]`, async () => {
+    const net = ios()
+    net.consentInfo = REQUIRED
+    const { banner, last } = make({ net })
+    await banner.want(false, width)
+    expect(net.calls).toEqual([])
+    await banner.want(true, width)
+    expect(net.calls).toEqual(['requestConsentInfo', 'showConsentForm', 'initialize', 'adaptiveHeight', 'showBanner'])
+    expect(net.widths).toEqual([width])
+    expect(net.banner).toBe('loading')
+    expect(last().shown).toBe(false)
+    net.load()
+    expect(net.banner).toBe('shown')
+    expect(last().shown).toBe(true)
+    expect(last().choicesOffered).toBe(true)
+  })
+
+  it(`AU-ADNET-IOS-02 ${device}: the slot covered while the advert is still on its way: the banner is taken away, never hidden, so the advert cannot go up over the cover; uncovered, a new one is asked for [REQ-18][REQ-20]`, async () => {
+    const net = ios()
+    const { banner, last } = make({ net })
+    await banner.want(true, width)
+    await banner.want(false, width)
+    expect(net.count('hideBanner')).toBe(0)
+    expect(net.calls.at(-1)).toBe('removeBanner')
+    expect(net.banner).toBe('none')
+    // the advert that was on its way arrives: the kit no longer has the banner, nothing goes up
+    net.load()
+    await flush()
+    expect(net.banner).toBe('none')
+    expect(last().shown).toBe(false)
+    await banner.want(true, width)
+    expect(net.count('showBanner')).toBe(2)
+    expect(net.count('resumeBanner')).toBe(0)
+  })
+
+  it(`AU-ADNET-IOS-03 ${device}: an advert on the screen is hidden under a cover and put back after; one refreshed while hidden stays hidden [REQ-18][REQ-20]`, async () => {
+    const net = ios()
+    const { banner, last } = make({ net })
+    await banner.want(true, width)
+    net.load()
+    await banner.want(false, width)
+    expect(net.calls.at(-1)).toBe('hideBanner')
+    expect(net.banner).toBe('hidden')
+    net.load()
+    await flush()
+    expect(net.banner).toBe('hidden')
+    expect(last().shown).toBe(false)
+    await banner.want(true, width)
+    expect(net.calls.at(-1)).toBe('resumeBanner')
+    expect(net.banner).toBe('shown')
+    expect(net.count('showBanner')).toBe(1)
+  })
+
+  it(`AU-ADNET-IOS-04 ${device}: a failed load: the kit's kept view is removed at once, the slot falls back, and the banner is asked for again a minute later [REQ-18][REQ-20]`, async () => {
+    const net = ios()
+    const { banner, last, wait } = make({ net })
+    await banner.want(true, width)
+    net.fail('0 No ad to show.')
+    expect(net.kept).toBe(true)
+    await flush()
+    expect(net.calls.at(-1)).toBe('removeBanner')
+    expect(net.kept).toBe(false)
+    expect(last().shown).toBe(false)
+    await wait(RETRY_MS)
+    expect(net.count('showBanner')).toBe(2)
+    net.load()
+    expect(last().shown).toBe(true)
+  })
+
+  it(`AU-ADNET-IOS-05 ${device}: a refused resume (the kit has no view on the screen, only a loading one) removes the banner, so nothing is left loading, and asks again a minute later [REQ-18][REQ-20]`, async () => {
+    const net = ios()
+    const { banner, wait } = make({ net })
+    await banner.want(true, width)
+    net.load()
+    await banner.want(false, width)
+    // the kit lost the hidden view and is loading another (as after a refresh)
+    net.banner = 'loading'
+    await banner.want(true, width)
+    expect(net.calls.slice(-2)).toEqual(['resumeBanner', 'removeBanner'])
+    expect(net.banner).toBe('none')
+    await wait(RETRY_MS)
+    expect(net.calls.at(-1)).toBe('showBanner')
+  })
+
+  it(`AU-ADNET-IOS-06 ${device}: a show or a resume that never answers (no root view) counts as failed after ${CALL_LIMIT_MS / 1000} s: the banner is removed, the calls behind it go out, and it is asked for again a minute later [REQ-18][REQ-20]`, async () => {
+    const net = ios().hangNext('showBanner')
+    const { banner, last, wait } = make({ net })
+    void banner.want(true, width)
+    await flush()
+    expect(net.calls.at(-1)).toBe('showBanner')
+    await wait(CALL_LIMIT_MS)
+    expect(net.calls.at(-1)).toBe('removeBanner')
+    expect(last().shown).toBe(false)
+    await wait(RETRY_MS)
+    expect(net.count('showBanner')).toBe(2)
+    net.load()
+    await banner.want(false, width)
+    net.hangNext('resumeBanner')
+    void banner.want(true, width)
+    await flush()
+    expect(net.calls.at(-1)).toBe('resumeBanner')
+    await wait(CALL_LIMIT_MS)
+    expect(net.calls.at(-1)).toBe('removeBanner')
+    expect(last().shown).toBe(false)
+  })
+
+  it(`AU-ADNET-IOS-07 ${device}: a turn takes the banner away and asks for one of the new width; turned while covered, the new one waits for the slot to be uncovered [REQ-18][REQ-20]`, async () => {
+    const net = ios()
+    const { banner, wait } = make({ net })
+    await banner.want(true, width)
+    net.load()
+    await banner.want(true, turned)
+    await flush()
+    expect(net.calls.slice(-3)).toEqual(['removeBanner', 'adaptiveHeight', 'showBanner'])
+    expect(net.widths).toEqual([width, turned])
+    await banner.want(false, width)
+    await flush()
+    expect(net.calls.at(-1)).toBe('removeBanner')
+    await wait(RETRY_MS)
+    expect(net.count('showBanner')).toBe(2)
+    await banner.want(true, width)
+    await flush()
+    expect(net.calls.at(-1)).toBe('showBanner')
+    expect(net.widths).toEqual([width, turned, width])
+  })
+})
+
+describe('the banner on an iPad\'s wide window (decision I-38)', () => {
+  it('AU-ADNET-IOS-08 the slot spans the window: the banner is asked for at the whole width, and its height (up to 90 px) is the slot\'s, so nothing above is covered [REQ-18][REQ-20]', async () => {
+    const net = ios()
+    net.adaptive = 90
+    const { banner, last } = make({ net })
+    await banner.want(true, 1366)
+    expect(net.widths).toEqual([1366])
+    expect(last().slotHeight).toBe(90)
+    net.size(1366, 90)
+    expect(last().slotHeight).toBe(90)
+    net.size(1366, 120)
+    expect(last().slotHeight).toBe(SLOT_MAX_PX)
+  })
+
+  it('AU-ADNET-IOS-09 sharing the screen (the window made narrower, then full again): each new width takes the banner away and asks for one of that width [REQ-18][REQ-20]', async () => {
+    const net = ios()
+    const { banner } = make({ net })
+    await banner.want(true, 1024)
+    net.load()
+    await banner.want(true, 678)
+    await flush()
+    net.load()
+    await banner.want(true, 1024)
+    await flush()
+    expect(net.widths).toEqual([1024, 678, 1024])
+    expect(net.count('removeBanner')).toBe(2)
+    expect(net.count('showBanner')).toBe(3)
+    expect(net.banner).toBe('loading')
   })
 })

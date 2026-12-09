@@ -153,6 +153,47 @@ describe('AdSlot with the advertising network (decision I-38)', () => {
     document.elementFromPoint = real
   })
 
+  it('CT-ADNET-10 on an iPhone, a sheet opening while the advert is on its way: the banner is taken away, not hidden, and asked for again when it closes [REQ-18][REQ-20]', async () => {
+    const { net, w } = await slot({ net: new FakeAdNetwork(null, 'ios'), ads: [tea] })
+    expect(net.banner).toBe('loading')
+    expect(fill(w)).toBe('ad')
+    const ui = useUiStore()
+    ui.openLayer('placeCard')
+    await flush()
+    expect(net.count('hideBanner')).toBe(0)
+    expect(net.banner).toBe('none')
+    net.load()
+    await flush()
+    expect(net.banner).toBe('none')
+    expect(fill(w)).toBe('ad')
+    ui.closeAll()
+    await flush()
+    expect(net.count('showBanner')).toBe(2)
+    net.load()
+    await flush()
+    expect(fill(w)).toBe('network')
+  })
+
+  it('CT-ADNET-11 on an iPad, the slot\'s whole width is the banner\'s, and sharing the screen (a narrower window) asks for one of the new width [REQ-18][REQ-20]', async () => {
+    let wide = 1024
+    HTMLElement.prototype.getBoundingClientRect = function () {
+      return { left: 0, top: 700, width: wide, height: 90, right: wide, bottom: 790, x: 0, y: 700, toJSON: () => ({}) } as DOMRect
+    }
+    const net = new FakeAdNetwork(null, 'ios')
+    net.adaptive = 90
+    const { w } = await slot({ net })
+    expect(net.widths).toEqual([1024])
+    expect(useAdNetworkStore().slotHeight).toBe(90)
+    net.load()
+    await flush()
+    expect(fill(w)).toBe('network')
+    wide = 678
+    window.dispatchEvent(new Event('resize'))
+    await flush()
+    expect(net.widths).toEqual([1024, 678])
+    expect(net.calls.slice(-3)).toEqual(['removeBanner', 'adaptiveHeight', 'showBanner'])
+  })
+
   it('CT-ADNET-09 the network absent: the slot is exactly as before, nothing is asked and the height stays 50 px [REQ-18]', async () => {
     const { net, w } = await slot({ net: new FakeAdNetwork('no_kit'), ads: [tea] })
     expect(net.calls).toEqual([])

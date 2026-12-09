@@ -1,8 +1,8 @@
 // The advertising network's banner, as the page sees it (decision I-38): whether it is on the screen over the slot, the
 // slot's height for it, and whether Settings offers "Advertising choices". The life of the banner is lib/ads/banner.ts;
 // this holds its snapshot reactively, keeps the slot's height for the next start (so the first paint already has it),
-// and passes the slot's `want` on. Where the network is absent (a browser, an iPhone or iPad, an Android release
-// without the AdMob ids) nothing here ever changes and nothing is asked of anyone: the slot is exactly as before.
+// and passes the slot's `want` on. Where the network is absent (a browser, a phone build without the AdMob ids)
+// nothing here ever changes and nothing is asked of anyone: the slot is exactly as before.
 import { computed, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
 import { AdBanner, SLOT_MIN_PX, bannerSlotHeight } from '~/lib/ads/banner'

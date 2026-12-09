@@ -12,14 +12,27 @@
 //      slot is tall enough before anything is drawn (bannerSlotHeight).
 //   3. The banner: shown when wanted, hidden (kept) when not, put back when wanted again. A failed load destroys the
 //      kit's banner: the slot shows the owner's own advertisement or the placeholder, and the banner is asked for again
-//      a minute later while it is still wanted. A change of width (a turn of the device, a window made wider) takes the
-//      banner away and asks for one of the new width.
+//      a minute later while it is still wanted. A change of width (a turn of the device, a window made wider or
+//      narrower, an iPad sharing its screen) takes the banner away and asks for one of the new width.
+//
+// The iPhone and iPad kit (the plugin's iOS code, read for 8.5.1) differs from Android's, and the owner's other app
+// learned each difference the hard way; so where `port.platform` is 'ios':
+//   - its banner view goes up only when the advert ARRIVES, so a hide sent while it is still loading finds nothing to
+//     hide, and the advert then appears over whatever covers the slot. A banner whose advert is not on the screen is
+//     therefore taken away (removed), never hidden; only one on the screen is hidden.
+//   - a failed load keeps the kit's view (with its listener); it is removed at once, so nothing can put it up later.
+//   - a refused resume leaves a loading banner behind: it is removed (as on Android).
+// And on both: showBanner and resumeBanner never answer when the kit finds no view to draw in (iOS, with no root view),
+// so the calls on the banner (show, hide, resume, remove) are given CALL_LIMIT_MS; one that does not answer in time
+// counts as failed, so the queue of calls never stops.
 //
 // Nothing about the person is handed to the kit here or in the adapter: no position, no search, no account, no place.
 import type { AdNetworkPort, AppLog, Cancel, Clock } from '@rocks/core/ports'
 
 /** How soon a failed consent request, start or advert is tried again. */
 export const RETRY_MS = 60_000
+/** How long a call on the banner may go unanswered before it counts as failed (the owner's other app uses 10 s). */
+export const CALL_LIMIT_MS = 10_000
 /** The slot's own height (decision I-21) and the most an adaptive banner can be (Google: at most 90 dp). */
 export const SLOT_MIN_PX = 50
 export const SLOT_MAX_PX = 90
@@ -89,9 +102,12 @@ export class AdBanner {
   private queue: Promise<void> = Promise.resolve()
   private stopListening: Cancel | null = null
   private disposed = false
+  /** The iPhone and iPad kit (see the top of this file). */
+  private readonly ios: boolean
 
   constructor(d: AdBannerDeps) {
     this.port = d.port
+    this.ios = d.port.platform === 'ios'
     this.clock = d.clock
     this.log = d.log
     this.onChange = d.onChange ?? (() => undefined)
@@ -162,6 +178,41 @@ export class AdBanner {
     return run
   }
 
+  /** A call on the banner, given CALL_LIMIT_MS to answer; after that it counts as failed. */
+  private limited(what: string, call: () => Promise<void>): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      let done = false
+      const stop = this.clock.after(CALL_LIMIT_MS, () => {
+        if (done) return
+        done = true
+        reject(new Error(`the kit gave no answer to ${what} in ${CALL_LIMIT_MS / 1000} s`))
+      })
+      call().then(
+        () => {
+          if (done) return
+          done = true
+          stop()
+          resolve()
+        },
+        (e: unknown) => {
+          if (done) return
+          done = true
+          stop()
+          reject(e instanceof Error ? e : new Error(String(e)))
+        },
+      )
+    })
+  }
+
+  /** iOS: the kit may still hold a banner view (a failed or unanswered load); removing it means it never goes up. */
+  private async dropKept(): Promise<void> {
+    try {
+      await this.limited('remove', () => this.port.removeBanner())
+    } catch (e) {
+      this.log.warn('ads', 'the banner could not be taken away', { error: e instanceof Error ? e.message : String(e) })
+    }
+  }
+
   private later(stage: string, e: unknown): void {
     this.log.info('ads', 'the advertising network will be asked again in a minute', { stage, error: e instanceof Error ? e.message : String(e) })
     this.notBefore = this.clock.now() + RETRY_MS
@@ -180,10 +231,12 @@ export class AdBanner {
         // An advert that came while the slot was covered stays hidden until the slot is uncovered.
         if (!this.wanted) void this.settle()
       } else if (e.kind === 'failed') {
-        // The kit has destroyed its banner: the slot shows our own advertisement or the placeholder meanwhile.
+        // The kit has taken its banner off: the slot shows our own advertisement or the placeholder meanwhile.
         this.exists = false
         this.visible = false
         this.loaded = false
+        // iOS keeps the failed banner's view and listener: removed, so that nothing can put it up later
+        if (this.ios) void this.enqueue(() => this.dropKept())
         this.later('load', e.reason)
       } else if (e.height > 0) {
         this.height = bannerSlotHeight(e.height)
@@ -198,10 +251,13 @@ export class AdBanner {
       if (this.disposed) return
       if (!this.wanted) {
         if (this.exists && this.visible) {
+          // iOS: a banner whose advert has not arrived has no view to hide, and would go up over the cover when it
+          // does: it is taken away instead, and asked for afresh when the slot is uncovered.
+          if (this.ios && !this.loaded) return this.takeAway()
           this.visible = false
           this.changed()
           try {
-            await this.port.hideBanner()
+            await this.limited('hide', () => this.port.hideBanner())
           } catch (e) {
             this.log.warn('ads', 'the banner could not be hidden', { error: e instanceof Error ? e.message : String(e) })
           }
@@ -224,7 +280,7 @@ export class AdBanner {
       if (this.exists) {
         if (!this.visible) {
           try {
-            await this.port.resumeBanner()
+            await this.limited('resume', () => this.port.resumeBanner())
             this.visible = true
           } catch (e) {
             this.log.warn('ads', 'the banner could not be shown again', { error: e instanceof Error ? e.message : String(e) })
@@ -243,11 +299,14 @@ export class AdBanner {
         this.exists = true
         this.visible = true
         this.loaded = false
-        await this.port.showBanner()
+        await this.limited('show', () => this.port.showBanner())
       } catch (e) {
+        const asked = this.exists
         this.exists = false
         this.visible = false
         this.changed()
+        // iOS: a show that failed or gave no answer may still have left the kit a view that would go up by itself
+        if (this.ios && asked) await this.dropKept()
         return this.later('show', e)
       }
       this.changed()
@@ -286,7 +345,7 @@ export class AdBanner {
     this.loaded = false
     this.changed()
     try {
-      await this.port.removeBanner()
+      await this.limited('remove', () => this.port.removeBanner())
     } catch (e) {
       this.log.warn('ads', 'the banner could not be taken away', { error: e instanceof Error ? e.message : String(e) })
     }

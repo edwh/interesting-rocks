@@ -49,7 +49,7 @@ const adShown = computed(() => mapVisible.value && !NO_AD_ROUTES.includes(route.
 const layout = useLayoutStore()
 // The advertising network (decision I-38): where this copy of the app has it, its banner waits until the Welcome sheet
 // and the offer of nearby alerts are done with this start; the slot grows to the banner's height when that is taller.
-// Where it is absent (a browser, an iPhone or iPad, an Android release without the AdMob ids) neither ever changes.
+// Where it is absent (a browser, a phone build without the AdMob ids) neither ever changes.
 const net = useAdNetworkStore()
 const settings = useSettingsStore()
 const networkReady = computed(() => !net.absent && settings.welcomeSeen && !ui.has(LAYER.WELCOME) && useAlertsStore().offerSettled)
