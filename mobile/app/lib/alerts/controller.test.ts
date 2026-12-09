@@ -33,7 +33,7 @@ function rig(opts: { available?: boolean; phone?: boolean } = {}) {
   const log = new FakeLog()
   const whileOpen = new FakeWhileOpen()
   const visited: string[] = []
-  const c = new AlertsController({
+  const c: AlertsController = new AlertsController({
     alerts,
     prefs,
     log,

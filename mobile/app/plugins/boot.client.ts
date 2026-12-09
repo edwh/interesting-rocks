@@ -1,7 +1,9 @@
 // Starts the app (architecture.md section 6): stage A runs at once so the start screen can report progress; stage B
 // starts when the app has mounted and stage A is over. Also wires the back button, the link handling, the debug
 // commands and the test seam's handles.
+import { h, render } from 'vue'
 import type { Router } from 'vue-router'
+import NearbyHost from '~/components/alerts/NearbyHost.vue'
 import { createLinkOpener } from '~/lib/boot/links'
 import { buildTestApi } from '~/lib/boot/api'
 import { Boot } from '~/lib/boot/boot'
@@ -98,20 +100,33 @@ export default defineNuxtPlugin({
     const onMap = async (): Promise<void> => {
       if (router.currentRoute.value.path !== ROUTE.MAP) await router.replace(ROUTE.MAP)
     }
-    useAlertsStore(pinia).attachNavigation({
-      openPlace: async (id) => {
+    const alertsNav = {
+      openPlace: async (id: string): Promise<void> => {
         const at = await wired.linkDeps.findPlace(id)
         if (at === null) void ui.toast(t('link.unknown'))
         else await wired.linkDeps.showPlace(id, at)
       },
-      openPlaces: (ids) => {
+      openPlaces: (ids: string[]): void => {
         void onMap().then(() => ui.openLayer(LAYER.CHOOSER, { props: { placeIds: ids } }))
       },
-      openWay: (id) => {
+      openWay: (id: string): void => {
         void onMap().then(() => ui.openLayer(LAYER.WAY, { key: id, props: { placeId: id } }))
       },
-      openAlerts: () => void router.push(ROUTE.ALERTS),
+      openAlerts: (): void => void router.push(ROUTE.ALERTS),
+    }
+    useAlertsStore(pinia).attachNavigation(alertsNav)
+    // The in-app nearby card (ux.md S-17) is an overlay, not a layer: its own small root, over whatever the person is on.
+    const cardHost = document.createElement('div')
+    cardHost.dataset.alertsHost = ''
+    document.body.appendChild(cardHost)
+    // Drawn into the app's own context (its Pinia, services and router), not a second app.
+    const cardVnode = h(NearbyHost, {
+      openPlace: (id: string) => void alertsNav.openPlace(id),
+      openPlaces: alertsNav.openPlaces,
+      openWay: alertsNav.openWay,
     })
+    cardVnode.appContext = nuxtApp.vueApp._context
+    render(cardVnode, cardHost)
 
     const boot = new Boot(wired.deps)
     // What follows a start that has reached the map: the Welcome sheet on a first start, then the second stage (position
