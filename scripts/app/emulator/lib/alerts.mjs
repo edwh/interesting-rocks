@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { APP_ID, OUT, ROOT, SERIAL, adb, appPid, beacons, closeLayers, deviceNowMs, forceStop, launch, pmClear, screenshot, sendLink, sh, sleep, until, waitBeacon, waitReady } from './emu.mjs'
+import { APP_ID, OUT, ROOT, SERIAL, adb, appPid, beacons, closeLayers, deviceNowMs, forceStop, launch, pmClear, screenshot, sendLink, settledScreenshot, sh, sleep, until, waitBeacon, waitReady } from './emu.mjs'
 
 export const DEBUG = 'io.github.edwh.interestingrocks.alerts.debug.'
 export const FIXTURE_APK = join(ROOT, 'build', 'emulator', 'apk-fixture.apk')
@@ -291,13 +291,11 @@ export async function waitNotification(what, pred, { timeoutMs = 60_000 } = {}) 
   return until(what, () => notifications().find(pred) ?? null, { timeoutMs, everyMs: 700 })
 }
 
-export function shadeShot(name) {
+/** Opens the shade, waits until it is fully open and has stopped moving, and saves a screenshot of it. */
+export async function shadeShot(name) {
   adb(['shell', 'cmd', 'statusbar', 'expand-notifications'])
-  const file = join(OUT, name)
-  return until('the shade to open', () => {
-    screenshot(file)
-    return true
-  }, { timeoutMs: 15_000, everyMs: 1000 }).then(() => file)
+  await until('the shade to be open', () => uiNodes().some((n) => n.text === 'Clear all' || n.text === 'Manage' || n.id.endsWith('notification_stack_scroller')), { timeoutMs: 20_000, everyMs: 700 })
+  return settledScreenshot(join(OUT, name))
 }
 
 export const collapseShade = () => adb(['shell', 'cmd', 'statusbar', 'collapse'], { allowFail: true })
