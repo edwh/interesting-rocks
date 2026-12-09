@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "name": "large-site-radius",
+  "about": "A prehistoric site (a large-site layer) alerts at 145 m where a well does not (150 m against 100 m on the normal setting). The wide setting makes the well reach 150 m; the close setting makes the site reach 110 m and the well 75 m.",
+  "policyVersion": 1,
+  "startWall": "2026-06-14T10:00:00Z",
+  "utcOffsetMin": 0,
+  "settings": { "units": "mi", "nearness": "normal" },
+  "layers": [
+    { "idx": 0, "key": "wells", "name": "Holy wells", "curated": false },
+    { "idx": 1, "key": "prehistoric", "name": "Prehistoric sites", "curated": false }
+  ],
+  "places": [
+    { "n": 1, "id": "prehistoric-a", "name": "Barrow A", "kind": null, "layer": 1, "tier": 1, "access": 0, "approx": false, "lat": 51.20000, "lon": -1.80000 },
+    { "n": 2, "id": "wells-b", "name": "Well B", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.30000, "lon": -1.80000 },
+    { "n": 3, "id": "prehistoric-c", "name": "Barrow C", "kind": null, "layer": 1, "tier": 1, "access": 0, "approx": false, "lat": 51.40000, "lon": -1.80000 },
+    { "n": 4, "id": "wells-d", "name": "Well D", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.50000, "lon": -1.80000 }
+  ],
+  "marks": { "visited": [], "wanted": [], "hidden": [] },
+  "state": { "fired": [], "alertLog": [] },
+  "steps": [
+    { "t": 0, "note": "normal: 145 m from the barrow, inside 150 m",
+      "fix": { "lat": 51.19870, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
+    { "t": 5000, "fix": { "lat": 51.19870, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": { "kind": "single", "placeIds": ["prehistoric-a"], "text": "Prehistoric sites, about 160 yards north" }, "reason": null } },
+    { "t": 600000, "note": "normal: 145 m from the well, outside 100 m",
+      "fix": { "lat": 51.29870, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 605000, "fix": { "lat": 51.29870, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 606000, "settings": { "nearness": "wide" } },
+    { "t": 610000, "note": "wide: the same spot is inside the well's 150 m",
+      "fix": { "lat": 51.29870, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
+    { "t": 615000, "fix": { "lat": 51.29870, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": { "kind": "single", "placeIds": ["wells-b"], "text": "Holy wells, about 160 yards north" }, "reason": null } },
+    { "t": 1199000, "settings": { "nearness": "close" } },
+    { "t": 1200000, "note": "close: 122 m from the barrow, outside its 110 m",
+      "fix": { "lat": 51.39890, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 1205000, "fix": { "lat": 51.39890, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 1210000, "note": "107 m: inside 110 m",
+      "fix": { "lat": 51.39904, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
+    { "t": 1215000, "fix": { "lat": 51.39904, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": { "kind": "single", "placeIds": ["prehistoric-c"], "text": "Prehistoric sites, about 120 yards north" }, "reason": null } },
+    { "t": 1800000, "note": "close: 83 m from the well, outside its 75 m",
+      "fix": { "lat": 51.49925, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 1805000, "fix": { "lat": 51.49925, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 1810000, "note": "67 m: inside 75 m",
+      "fix": { "lat": 51.49940, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
+    { "t": 1815000, "fix": { "lat": 51.49940, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": { "kind": "single", "placeIds": ["wells-d"], "text": "Holy wells, about 70 yards north" }, "reason": null } }
+  ]
+}

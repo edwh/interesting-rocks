@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "name": "one-fix-trusted",
+  "about": "A fix with accuracy 20 m or 25 m inside the radius is enough on its own; accuracy 26 m or 40 m needs a second fix. Four sites, one alert each.",
+  "policyVersion": 1,
+  "startWall": "2026-06-14T10:00:00Z",
+  "utcOffsetMin": 0,
+  "settings": { "units": "mi" },
+  "layers": [
+    { "idx": 0, "key": "wells", "name": "Holy wells", "curated": false }
+  ],
+  "places": [
+    { "n": 1, "id": "wells-a", "name": "Well A", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.20000, "lon": -1.80000 },
+    { "n": 2, "id": "wells-b", "name": "Well B", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.30000, "lon": -1.80000 },
+    { "n": 3, "id": "wells-c", "name": "Well C", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.40000, "lon": -1.80000 },
+    { "n": 4, "id": "wells-d", "name": "Well D", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.50000, "lon": -1.80000 }
+  ],
+  "marks": { "visited": [], "wanted": [], "hidden": [] },
+  "state": { "fired": [], "alertLog": [] },
+  "steps": [
+    { "t": 0, "note": "accuracy 20 m: one fix is enough",
+      "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 20, "speed": 1.4 },
+      "expect": { "alert": { "kind": "single", "placeIds": ["wells-a"], "text": "Holy wells, about 110 yards north" }, "reason": null } },
+    { "t": 300000, "note": "accuracy 40 m: pending",
+      "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 40, "speed": 1.4 },
+      "expect": { "alert": null, "reason": "pending" } },
+    { "t": 305000, "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 40, "speed": 1.4 },
+      "expect": { "alert": { "kind": "single", "placeIds": ["wells-b"] }, "reason": null } },
+    { "t": 600000, "note": "accuracy exactly 25 m is trusted",
+      "fix": { "lat": 51.39911, "lon": -1.80000, "acc": 25, "speed": 1.4 },
+      "expect": { "alert": { "kind": "single", "placeIds": ["wells-c"] }, "reason": null } },
+    { "t": 900000, "note": "accuracy 26 m is not",
+      "fix": { "lat": 51.49911, "lon": -1.80000, "acc": 26, "speed": 1.4 },
+      "expect": { "alert": null, "reason": "pending" } },
+    { "t": 905000, "fix": { "lat": 51.49911, "lon": -1.80000, "acc": 26, "speed": 1.4 },
+      "expect": { "alert": { "kind": "single", "placeIds": ["wells-d"] }, "reason": null } }
+  ]
+}

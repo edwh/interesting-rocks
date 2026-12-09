@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "name": "layer-tier-filter",
+  "about": "A well alerts; a plaque does not while plaques are not an alert layer; a tier 2 well does not while only highlights are wanted. Turning highlights only off lets the tier 2 well alert; adding the plaques layer lets the tier 1 plaque alert, and with highlights off a tier 2 plaque too.",
+  "policyVersion": 1,
+  "startWall": "2026-06-14T10:00:00Z",
+  "utcOffsetMin": 0,
+  "settings": { "units": "mi" },
+  "layers": [
+    { "idx": 0, "key": "wells", "name": "Holy wells", "curated": false },
+    { "idx": 1, "key": "plaques", "name": "Plaques", "curated": false }
+  ],
+  "places": [
+    { "n": 1, "id": "wells-one", "name": "Tier One Well", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.20000, "lon": -1.80000 },
+    { "n": 2, "id": "plaques-one", "name": "Plaque One", "kind": null, "layer": 1, "tier": 1, "access": 0, "approx": false, "lat": 51.30000, "lon": -1.80000 },
+    { "n": 3, "id": "wells-two", "name": "Tier Two Well", "kind": null, "layer": 0, "tier": 2, "access": 0, "approx": false, "lat": 51.40000, "lon": -1.80000 },
+    { "n": 4, "id": "plaques-two", "name": "Plaque Two", "kind": null, "layer": 1, "tier": 2, "access": 0, "approx": false, "lat": 51.50000, "lon": -1.80000 }
+  ],
+  "marks": { "visited": [], "wanted": [], "hidden": [] },
+  "state": { "fired": [], "alertLog": [] },
+  "steps": [
+    { "t": 0, "note": "a tier 1 well, in an alert layer",
+      "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
+    { "t": 5000, "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": { "kind": "single", "placeIds": ["wells-one"] }, "reason": null } },
+    { "t": 600000, "note": "a tier 1 plaque: plaques are not an alert layer",
+      "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 605000, "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 1200000, "note": "a tier 2 well with highlights only on",
+      "fix": { "lat": 51.39911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 1205000, "fix": { "lat": 51.39911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 1500000, "settings": { "highlightsOnly": false } },
+    { "t": 1800000, "note": "the same tier 2 well, now that highlights only is off",
+      "fix": { "lat": 51.39911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
+    { "t": 1805000, "fix": { "lat": 51.39911, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": { "kind": "single", "placeIds": ["wells-two"] }, "reason": null } },
+    { "t": 2000000, "note": "the plaques layer is added to the alert layers",
+      "settings": { "layerKeys": ["goldsworthy", "gormley", "landart", "artwork", "prehistoric", "wells", "greenman", "follies", "trees", "caves", "rocks", "writers", "ghostsigns", "plaques"] } },
+    { "t": 2400000, "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
+    { "t": 2405000, "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": { "kind": "single", "placeIds": ["plaques-one"], "text": "Plaques, about 110 yards north" }, "reason": null } },
+    { "t": 3000000, "note": "a tier 2 plaque, highlights only off",
+      "fix": { "lat": 51.49911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
+    { "t": 3005000, "fix": { "lat": 51.49911, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": { "kind": "single", "placeIds": ["plaques-two"] }, "reason": null } }
+  ]
+}

@@ -382,7 +382,7 @@ export class AlertEngine {
       this.settings.pictures,
     )
     if (this.explain) {
-      for (const k of ranked) {
+      for (const k of ranked.slice(0, p.maxLines)) {
         const rem = (((k.bearing + 22.5) % 45) + 45) % 45
         this.explain({ kind: 'compass', marginDeg: Math.min(rem, 45 - rem) })
         this.explain({ kind: 'text', marginM: textMargin(k.distance, this.settings.units) })

@@ -1,0 +1,74 @@
+{
+  "format": 1,
+  "name": "walk-past-well",
+  "about": "One alert when the person walks in to a well, confirmed on the second fix. No repeat while inside, none after leaving and coming back, none 13 days later (the silence is 14 days).",
+  "policyVersion": 1,
+  "startWall": "2026-06-14T10:00:00Z",
+  "utcOffsetMin": 60,
+  "settings": { "units": "mi", "onlyUnvisited": true },
+  "layers": [
+    { "idx": 0, "key": "wells", "name": "Holy wells", "curated": false }
+  ],
+  "places": [
+    {
+      "n": 1, "id": "wells-st-annes", "name": "St Anne's Well", "kind": "Holy well", "layer": 0,
+      "tier": 1, "access": 0, "approx": false, "lat": 51.20000, "lon": -1.80000,
+      "photo": { "src": "https://upload.wikimedia.org/x.jpg", "page": "https://commons.wikimedia.org/wiki/File:X.jpg", "licence": "CC BY-SA 4.0", "artist": "A. Person" }
+    }
+  ],
+  "marks": { "visited": [], "wanted": [], "hidden": [] },
+  "state": { "fired": [], "alertLog": [] },
+  "steps": [
+    { "t": 0, "note": "222 m south of the well, outside the 100 m radius; the nearest place is under 300 m, so the fastest request",
+      "fix": { "lat": 51.19800, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": null, "reason": "idle", "nearestM": 222, "request": { "priority": "high", "intervalMs": 5000, "minDistM": 5, "maxDelayMs": 0 } } },
+    { "t": 20000, "fix": { "lat": 51.19830, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": null, "reason": "idle", "nearestM": 189 } },
+    { "t": 40000, "fix": { "lat": 51.19860, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": null, "reason": "idle" } },
+    { "t": 60000, "fix": { "lat": 51.19890, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": null, "reason": "idle" } },
+    { "t": 80000, "note": "94 m away: inside, but one fix is not enough at 30 m accuracy",
+      "fix": { "lat": 51.19915, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": null, "reason": "pending", "ops": [] } },
+    { "t": 100000, "note": "67 m away, second fix inside: the alert",
+      "fix": { "lat": 51.19940, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": {
+        "alert": {
+          "kind": "single", "placeIds": ["wells-st-annes"], "total": 1,
+          "title": "St Anne's Well",
+          "text": "Holy wells, about 70 yards north",
+          "bigText": "Holy wells, about 70 yards north\nHoly well",
+          "credit": "Photo: A. Person, CC BY-SA 4.0, via Wikimedia Commons",
+          "photoSrc": "https://upload.wikimedia.org/x.jpg"
+        },
+        "reason": null,
+        "ops": [ { "op": "fire", "placeId": "wells-st-annes" }, { "op": "log" }, { "op": "pruneLog" } ]
+      } },
+    { "t": 105000, "note": "still inside: told already",
+      "fix": { "lat": 51.19950, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": null, "reason": "idle", "ops": [] } },
+    { "t": 125000, "note": "past the well, 67 m on the far side",
+      "fix": { "lat": 51.20060, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": null, "reason": "idle", "ops": [] } },
+    { "t": 145000, "fix": { "lat": 51.20100, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": null, "reason": "idle", "ops": [] } },
+    { "t": 165000, "fix": { "lat": 51.20140, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": null, "reason": "idle", "ops": [] } },
+    { "t": 185000, "note": "211 m away, more than twice the 100 m radius: the place is marked as left",
+      "fix": { "lat": 51.20190, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": null, "reason": "idle", "ops": [ { "op": "left", "placeId": "wells-st-annes" } ] } },
+    { "t": 205000, "fix": { "lat": 51.20140, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": null, "reason": "idle", "ops": [] } },
+    { "t": 225000, "note": "back inside the radius: no second alert, the 14 days have not passed",
+      "fix": { "lat": 51.20080, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": null, "reason": "idle" } },
+    { "t": 230000, "fix": { "lat": 51.20060, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": null, "reason": "idle" } },
+    { "t": 235000, "skewMs": 1123200000, "note": "the wall clock moves on 13 days" },
+    { "t": 240000, "fix": { "lat": 51.20060, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": null, "reason": "idle" } },
+    { "t": 245000, "fix": { "lat": 51.20050, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": null, "reason": "idle" } }
+  ]
+}

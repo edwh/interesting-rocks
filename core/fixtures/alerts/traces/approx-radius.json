@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "name": "approx-radius",
+  "about": "The same distance (189 m) is outside the 100 m radius of a place with an exact position and inside the 200 m radius of one marked approximate; the approximate one also says so in its expanded text.",
+  "policyVersion": 1,
+  "startWall": "2026-06-14T10:00:00Z",
+  "utcOffsetMin": 0,
+  "settings": { "units": "mi" },
+  "layers": [
+    { "idx": 0, "key": "wells", "name": "Holy wells", "curated": false }
+  ],
+  "places": [
+    { "n": 1, "id": "wells-exact", "name": "Exact Well", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.20000, "lon": -1.80000 },
+    { "n": 2, "id": "wells-approx", "name": "Approximate Well", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": true, "lat": 51.30000, "lon": -1.80000 }
+  ],
+  "marks": { "visited": [], "wanted": [], "hidden": [] },
+  "state": { "fired": [], "alertLog": [] },
+  "steps": [
+    { "t": 0, "note": "189 m from the exact well", "fix": { "lat": 51.19830, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 5000, "fix": { "lat": 51.19830, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 300000, "note": "189 m from the approximate well",
+      "fix": { "lat": 51.29830, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
+    { "t": 305000, "fix": { "lat": 51.29830, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": { "kind": "single", "placeIds": ["wells-approx"], "text": "Holy wells, about 210 yards north",
+                             "bigText": "Holy wells, about 210 yards north\nThe position is approximate, so look around." }, "reason": null,
+                  "ops": [ { "op": "fire", "placeId": "wells-approx" }, { "op": "log" }, { "op": "pruneLog" } ] } }
+  ]
+}

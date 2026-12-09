@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "name": "accuracy-gate",
+  "about": "Fixes with accuracy 61 m or unknown are ignored and do not reset the count of inside fixes; accuracy exactly 60 m is used.",
+  "policyVersion": 1,
+  "startWall": "2026-06-14T10:00:00Z",
+  "utcOffsetMin": 0,
+  "settings": { "units": "mi" },
+  "layers": [
+    { "idx": 0, "key": "wells", "name": "Holy wells", "curated": false }
+  ],
+  "places": [
+    { "n": 1, "id": "wells-gate", "name": "Gate Well", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.20000, "lon": -1.80000 }
+  ],
+  "marks": { "visited": [], "wanted": [], "hidden": [] },
+  "state": { "fired": [], "alertLog": [] },
+  "steps": [
+    { "t": 0, "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
+    { "t": 5000, "note": "61 m: not used", "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 61, "speed": 1.4 }, "expect": { "alert": null, "reason": "accuracy", "ops": [] } },
+    { "t": 10000, "note": "unknown accuracy: not used", "fix": { "lat": 51.19911, "lon": -1.80000, "acc": null, "speed": 1.4 }, "expect": { "alert": null, "reason": "accuracy", "ops": [] } },
+    { "t": 15000, "note": "60 m is the limit and is used; it is the second inside fix",
+      "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 60, "speed": 1.4 },
+      "expect": { "alert": { "kind": "single", "placeIds": ["wells-gate"], "title": "Gate Well" }, "reason": null } },
+    { "t": 20000, "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 61, "speed": 1.4 }, "expect": { "alert": null, "reason": "accuracy" } }
+  ]
+}

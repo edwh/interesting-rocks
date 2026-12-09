@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "name": "wanted-overrides",
+  "about": "A wanted place in a layer that is not an alert layer alerts, and says it is on the wish list. A place that is wanted and visited does not alert while only unvisited places are wanted, and does once that setting is off.",
+  "policyVersion": 1,
+  "startWall": "2026-06-14T10:00:00Z",
+  "utcOffsetMin": 0,
+  "settings": { "units": "mi", "onlyUnvisited": true },
+  "layers": [
+    { "idx": 0, "key": "wells", "name": "Holy wells", "curated": false },
+    { "idx": 1, "key": "plaques", "name": "Plaques", "curated": false }
+  ],
+  "places": [
+    { "n": 1, "id": "plaques-wanted", "name": "Wanted Plaque", "kind": null, "layer": 1, "tier": 2, "access": 0, "approx": false, "lat": 51.20000, "lon": -1.80000 },
+    { "n": 2, "id": "wells-wanted-visited", "name": "Wanted Visited Well", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.30000, "lon": -1.80000 }
+  ],
+  "marks": { "visited": ["wells-wanted-visited"], "wanted": ["plaques-wanted", "wells-wanted-visited"], "hidden": [] },
+  "state": { "fired": [], "alertLog": [] },
+  "steps": [
+    { "t": 0, "note": "a tier 2 plaque in a layer that is off, but wanted",
+      "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
+    { "t": 5000, "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": { "kind": "single", "placeIds": ["plaques-wanted"], "text": "Plaques, about 110 yards north",
+                             "bigText": "Plaques, about 110 yards north\nOn your wish list." }, "reason": null } },
+    { "t": 600000, "note": "wanted but visited, and only unvisited places are wanted",
+      "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 605000, "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 700000, "settings": { "onlyUnvisited": false } },
+    { "t": 800000, "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
+    { "t": 805000, "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": { "alert": { "kind": "single", "placeIds": ["wells-wanted-visited"], "bigText": "Holy wells, about 110 yards north\nOn your wish list." }, "reason": null } }
+  ]
+}

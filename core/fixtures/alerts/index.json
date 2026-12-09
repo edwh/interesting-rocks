@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "policyVersion": 1,
+  "policy": "policy.json",
+  "traces": [
+    "accuracy-gate",
+    "approx-radius",
+    "boundary-wobble",
+    "large-site-radius",
+    "layer-tier-filter",
+    "one-fix-trusted",
+    "two-fix-gap",
+    "visited-hidden-gone",
+    "walk-past-well",
+    "wanted-overrides"
+  ]
+}
