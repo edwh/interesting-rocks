@@ -1,7 +1,9 @@
 import type { AdBannerEvent, AdConsentInfo, AdNetworkAbsence, AdNetworkPlatform, AdNetworkPort, Cancel } from '@rocks/core/ports'
 
-/** The consent kit's answer where no choice is needed (outside the regions with consent rules). */
+/** The consent kit's answer where no choice is needed (outside the regions with consent rules, or no message for the app). */
 export const CONSENT_NOT_REQUIRED: AdConsentInfo = Object.freeze({ status: 'not_required', formAvailable: false, canRequestAds: true, privacyOptionsRequired: false })
+/** The consent kit's answer once Google's form was answered on an earlier start so that adverts may be asked for. */
+export const CONSENT_GIVEN: AdConsentInfo = Object.freeze({ status: 'obtained', formAvailable: true, canRequestAds: true, privacyOptionsRequired: false })
 
 type Call =
   | 'requestConsentInfo'
@@ -31,7 +33,7 @@ type Call =
 export class FakeAdNetwork implements AdNetworkPort {
   readonly calls: Call[] = []
   readonly widths: number[] = []
-  consentInfo: AdConsentInfo = CONSENT_NOT_REQUIRED
+  consentInfo: AdConsentInfo = CONSENT_GIVEN
   formAnswer: AdConsentInfo = { status: 'obtained', formAvailable: true, canRequestAds: true, privacyOptionsRequired: true }
   /** What the privacy-options form leaves the choice as (read by the requestConsentInfo that follows it). */
   choicesAnswer: AdConsentInfo | null = null

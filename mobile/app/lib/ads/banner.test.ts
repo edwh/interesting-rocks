@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { AdConsentInfo } from '@rocks/core/ports'
 import { FakeClock } from '../adapters/clock/fake'
 import { FakeLog } from '../adapters/log/fake'
-import { CONSENT_NOT_REQUIRED, FakeAdNetwork } from '../adapters/adNetwork/fake'
+import { CONSENT_GIVEN, CONSENT_NOT_REQUIRED, FakeAdNetwork } from '../adapters/adNetwork/fake'
 import { AdBanner, CALL_LIMIT_MS, RETRY_MS, SLOT_MAX_PX, SLOT_MIN_PX, bannerSlotHeight } from './banner'
 import type { AdBannerSnapshot } from './banner'
 
@@ -34,12 +34,40 @@ describe('the consent order (decision I-38)', () => {
     expect(net.calls).toEqual([])
   })
 
-  it('AU-ADNET-02 no choice needed: consent information, then the kit is started, then the slot\'s height, then the banner; no form [REQ-18]', async () => {
+  it('AU-ADNET-02 the choice already given on an earlier start: consent information, then the kit is started, then the slot\'s height, then the banner; no form [REQ-18]', async () => {
     const { net, banner, last } = make()
     await banner.want(true, 360)
     expect(net.calls).toEqual(['requestConsentInfo', 'initialize', 'adaptiveHeight', 'showBanner'])
     expect(last().consent).toBe('allowed')
     expect(last().choicesOffered).toBe(false)
+  })
+
+  it('AU-ADNET-23 Google says no choice is needed (no consent message reaches the app; the app is offered only where the law asks for consent): no form, the kit is never started, no advert asked for, however often the slot shows [REQ-18]', async () => {
+    const net = new FakeAdNetwork()
+    net.consentInfo = CONSENT_NOT_REQUIRED
+    const { banner, last, wait } = make({ net, kept: 64 })
+    await banner.want(true, 360)
+    await banner.want(false, 360)
+    await banner.want(true, 360)
+    await wait(RETRY_MS * 3)
+    expect(net.calls).toEqual(['requestConsentInfo'])
+    expect(last().consent).toBe('refused')
+    expect(last().slotHeight).toBe(SLOT_MIN_PX)
+  })
+
+  it('AU-ADNET-24 "Advertising choices" left so that Google says no choice is needed: the banner is taken away and none is asked for [REQ-18]', async () => {
+    const net = new FakeAdNetwork()
+    net.consentInfo = { ...CONSENT_GIVEN, privacyOptionsRequired: true }
+    const { banner, last } = make({ net })
+    await banner.want(true, 360)
+    net.load()
+    expect(last().shown).toBe(true)
+    net.choicesAnswer = { ...CONSENT_NOT_REQUIRED, privacyOptionsRequired: true }
+    await banner.showChoices()
+    await flush()
+    expect(net.calls.slice(-3)).toEqual(['showPrivacyOptionsForm', 'requestConsentInfo', 'removeBanner'])
+    expect(last().consent).toBe('refused')
+    expect(net.banner).toBe('none')
   })
 
   it('AU-ADNET-03 a choice required and a form available: Google\'s form is shown before the kit is started; agreed, adverts follow and the choices are offered [REQ-18]', async () => {
@@ -120,7 +148,7 @@ describe('the consent order (decision I-38)', () => {
 
   it('AU-ADNET-09 "Advertising choices": Google\'s form, then the choice as it stands; withdrawn, the banner is taken away and none is asked for [REQ-18]', async () => {
     const net = new FakeAdNetwork()
-    net.consentInfo = { ...CONSENT_NOT_REQUIRED, privacyOptionsRequired: true }
+    net.consentInfo = { ...CONSENT_GIVEN, privacyOptionsRequired: true }
     const { banner, last } = make({ net })
     await banner.want(true, 360)
     net.load()

@@ -5,7 +5,8 @@
 //
 //   1. Consent first, once a start, at the first moment the banner is wanted (so never before the Welcome sheet and the
 //      offer of alerts are done with, and never on a screen without the slot): ask for the consent information; show
-//      Google's form only if it is required and available; start the kit only if adverts may then be requested. Where
+//      Google's form only if it is required and available; start the kit only if adverts may then be requested, which
+//      here means only after Google's form has been answered on this phone (mayAskForAdverts, below). Where
 //      the person must be able to change their choice, `choicesOffered` says so, and Settings offers "Advertising
 //      choices" (`showChoices`). With no answer from the consent kit, it is asked again a minute later.
 //   2. The slot's height for the banner: the adaptive size for the slot's width, asked before the banner is, so the
@@ -27,7 +28,7 @@
 // counts as failed, so the queue of calls never stops.
 //
 // Nothing about the person is handed to the kit here or in the adapter: no position, no search, no account, no place.
-import type { AdNetworkPort, AppLog, Cancel, Clock } from '@rocks/core/ports'
+import type { AdConsentInfo, AdNetworkPort, AppLog, Cancel, Clock } from '@rocks/core/ports'
 
 /** How soon a failed consent request, start or advert is tried again. */
 export const RETRY_MS = 60_000
@@ -41,6 +42,18 @@ export const SLOT_MAX_PX = 90
 export function bannerSlotHeight(bannerPx: number | null): number {
   if (bannerPx === null || !Number.isFinite(bannerPx) || bannerPx <= SLOT_MIN_PX) return SLOT_MIN_PX
   return Math.min(SLOT_MAX_PX, Math.ceil(bannerPx))
+}
+
+/**
+ * Whether adverts may be asked for under Google's answer. Google's own rule is `canRequestAds`, which is true when no
+ * choice is needed (status not_required) as well as when one was given. The app is offered only in the UK and Ireland,
+ * where the law asks for consent, so "no choice needed" there only means that no consent message reaches the app (its
+ * message not yet published, or not yet delivered): then none is asked for, as the privacy notice says (Google's form
+ * first, before any advertisement is asked for). So an advert is asked for only once Google's form has been answered on
+ * this phone (status obtained) in a way that allows it.
+ */
+export function mayAskForAdverts(info: AdConsentInfo): boolean {
+  return info.canRequestAds && info.status === 'obtained'
 }
 
 export type ConsentStage =
@@ -148,7 +161,7 @@ export class AdBanner {
       await this.port.showPrivacyOptionsForm()
       const info = await this.port.requestConsentInfo()
       this.choices = info.privacyOptionsRequired
-      if (info.canRequestAds) {
+      if (mayAskForAdverts(info)) {
         if (this.consent !== 'allowed') this.consent = 'allowed'
       } else {
         this.consent = 'refused'
@@ -326,7 +339,7 @@ export class AdBanner {
         info = await this.port.showConsentForm()
       }
       this.choices = info.privacyOptionsRequired
-      this.consent = info.canRequestAds ? 'allowed' : 'refused'
+      this.consent = mayAskForAdverts(info) ? 'allowed' : 'refused'
     } catch (e) {
       this.consent = 'failed'
       this.changed()
