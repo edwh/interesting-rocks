@@ -17,10 +17,15 @@ def wd_query(theme,c):
     clause='VALUES ?cls{wd:%s}'%c if theme=='trees' else '?cls wdt:P279* wd:%s.'%c
     ni='' if theme in NO_NI_FILTER else 'FILTER NOT EXISTS{?s wdt:P131* wd:Q26}'
     return tpl.replace('{CLASS_CLAUSE}',clause).replace('{NI_CLAUSE}',ni)
+# The query service answers in no fixed order (it differs between its servers), and build.merge keeps the first of
+# two records it takes for one place (its name, its id): so the rows are taken in a fixed order, and the items are
+# returned by Q number, and the same answer always gives the same records.
+ROW=('s','co','p','art','locLabel','inc','cls','clsLabel','sLabel','sDescription')
+def row_key(b):return tuple(b.get(k,{}).get('value','') for k in ROW)
 def wd_fetch(theme):
     out={};cl=json.load(open(Qd+'wikidata-themes.json'))[theme]
     for c in cl:
-        for b in sparql(wd_query(theme,c)):
+        for b in sorted(sparql(wd_query(theme,c)),key=row_key):
             qid=b['s']['value'].split('/')[-1]
             d=out.setdefault(qid,{'q':qid,'photos':[],'cls':set()})
             d['name']=b['sLabel']['value'];d['desc']=b.get('sDescription',{}).get('value','')
@@ -31,7 +36,7 @@ def wd_fetch(theme):
             if 'inc' in b:d['inc']=b['inc']['value'][:4]
         time.sleep(3)
     for d in out.values():d['cls']=sorted(d['cls'])
-    return list(out.values())
+    return sorted(out.values(),key=lambda d:int(d['q'][1:]))
 LAT=[49.8,51.5,52.5,53.5,54.5,55.5,57,61];LON=[-8,-3,2]
 def osm_fetch(k):
     q=open(Qd+'osm-%s.overpassql'%k).read();seen={}

@@ -83,3 +83,25 @@ print(json.dumps({'items': sorted(d, key=lambda x: x['q']), 'sent': len(sent), '
   assert.deepEqual(out.caves, ['wikidata Q1', 'wikidata Q2', 'wikidata Q5'], 'the grotto goes to follies; the Northern Ireland cave is left out by position')
   assert.deepEqual(out.grottoes, ['wikidata Q4'])
 })
+
+test('the same answer in another row order gives the same items and the same merged records', () => {
+  // Two records for one cave 10 m apart: build.merge keeps the first one's name and puts its id first.
+  const rows = [
+    row('Q900', 'Marilyn', 'cave', 'Point(-2.3805 54.147)'),
+    row('Q12', 'Disappointment Pot', 'cave', 'Point(-2.38052 54.147)', { p: { value: 'http://commons.wikimedia.org/wiki/Special:FilePath/B.jpg' } }),
+    row('Q12', 'Disappointment Pot', 'cave', 'Point(-2.38052 54.147)', { p: { value: 'http://commons.wikimedia.org/wiki/Special:FilePath/A.jpg' } }),
+    row('Q7', 'Gaping Gill', 'cave', 'Point(-2.38249 54.1496)'),
+  ]
+  const code = `
+d = layers.wd_fetch('caves')
+json.dump(d, open(build.R + 'wd-caves.json', 'w'))
+recs = build.merge(build.wdrecs('caves', build.caves_wd))
+print(json.dumps({'items': d, 'recs': [(r['name'], r['src']) for r in recs]}))
+`
+  const a = py(code, { Q35509: rows })
+  const b = py(code, { Q35509: rows.slice().reverse() })
+  assert.deepEqual(a, b)
+  assert.deepEqual(a.items.map((d) => d.q), ['Q7', 'Q12', 'Q900'], 'items by Q number')
+  assert.equal(a.items[1].photos.length, 2)
+  assert.deepEqual(a.recs.map((r) => r[0]).sort(), ['Disappointment Pot', 'Gaping Gill'])
+})
