@@ -195,3 +195,20 @@ test('ST-APPLY-16 apply-corrections SD-2 when the tree has scripts/layers.config
   assert.deepEqual(JSON.parse(r.overrides), { rocks: { b: { access: 'gone', date: '2026-12-08' } } })
   assert.match(r.stdout, /- nowhere\/a A: not a layer of the map, skipped/)
 })
+
+test('ST-APPLY-17 apply-corrections SD-6 published notes and set texts lose control, direction-changing, invisible and line-separator characters, with a warning [REQ-10]', () => {
+  const c = (n) => String.fromCodePoint(n)
+  const RLO = c(0x202e), LRI = c(0x2066), ZWSP = c(0x200b), PS = c(0x2029), LS = c(0x2028), BEL = c(0x07)
+  const input = { exported: EXPORT, changes: [
+    { id: 'b', layer: 'rocks', name: 'B', notes: [{ d: '2026-12-01', text: `mark ${RLO} RLO ${LRI} iso ${ZWSP} zw ${PS} PS ${BEL} bell` }],
+      set: { name: `Cairn${RLO}`, kind: `stone${LS}x` } },
+  ] }
+  const r = run(tree({ overrides: {}, input }), ['--write', '--publish-notes'])
+  assert.equal(r.status, 0, r.stderr)
+  const fix = JSON.parse(r.overrides).rocks.b
+  assert.equal(fix.addNote, 'Reported 2026-12-01: mark  RLO  iso  zw  PS  bell')
+  assert.equal(fix.name, 'Cairn')
+  assert.equal(fix.kind, 'stonex')
+  assert.doesNotMatch(JSON.stringify(fix), /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u)
+  assert.match(r.stdout, /!! removed control or invisible characters from rocks\/b/)
+})

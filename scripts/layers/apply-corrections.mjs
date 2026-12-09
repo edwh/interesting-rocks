@@ -92,6 +92,10 @@ function builtKeys(layer) {
 }
 const HARD_MOVE = 50000; // the server refuses a move over 50 km as well, but by the file's own from
 const hasOwn = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k);
+// SD-6: text that becomes public loses control, format (direction-changing, zero-width) and line or paragraph
+// separator characters. The server refuses them in new reports; this covers older files and hand-edited ones.
+const INVISIBLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
+const clean = s => s.replace(INVISIBLE, '');
 
 let applied = 0;
 for (const c of Array.isArray(changes) ? changes : []) {
@@ -109,6 +113,7 @@ for (const c of Array.isArray(changes) ? changes : []) {
   const said = [];
   const warn = [];
   let changed = false;
+  let stripped = false;
 
   if (c.to !== undefined && !inArea(c.to)) { console.log(`- ${label}: outside the map's area, skipped`); continue; }
   if (c.to) {
@@ -141,7 +146,8 @@ for (const c of Array.isArray(changes) ? changes : []) {
   if (c.set && typeof c.set === 'object') {
     for (const [k, max] of Object.entries(SET_FIELDS)) {
       if (!(k in c.set)) continue;
-      const v = c.set[k];
+      const v = typeof c.set[k] === 'string' ? clean(c.set[k]) : c.set[k];
+      if (typeof v === 'string' && v !== c.set[k]) stripped = true;
       if (typeof v === 'string' && v.length > 0 && v.length <= max) { fix[k] = v; said.push(`set ${k}`); changed = true; }
       else warn.push(`!! ignored: ${c.layer}/${c.id} set.${k}`);
     }
@@ -154,12 +160,17 @@ for (const c of Array.isArray(changes) ? changes : []) {
     if (notes) {
       // F-1: append to what is there; a note already there is not added again.
       const have = fix.addNote || '';
-      const fresh = c.notes.map(n => `Reported ${n.d}: ${n.text}`).filter(s => !have.includes(s));
+      const fresh = c.notes.map(n => {
+        const text = clean(String(n.text));
+        if (text !== String(n.text)) stripped = true;
+        return `Reported ${n.d}: ${text}`;
+      }).filter(s => !have.includes(s));
       const already = c.notes.length - fresh.length;
       if (fresh.length) { fix.addNote = [have, ...fresh].filter(Boolean).join(' '); said.push(`${fresh.length} note(s) published`); changed = true; }
       if (already) said.push(`${already} note(s) already there`);
     } else said.push(`${c.notes.length} note(s) kept private`);
   }
+  if (stripped) warn.push(`!! removed control or invisible characters from ${c.layer}/${c.id}`);
   if (changed && built && !rec) warn.push(`!! not in built data: ${c.layer}/${c.id}`);
   if (changed && rec && rec.name && typeof c.name === 'string' && c.name && c.name !== rec.name) warn.push(`!! name differs from the built record of ${c.layer}/${c.id}: "${c.name}" and "${rec.name}"`);
   for (const w of warn) console.log(w);
