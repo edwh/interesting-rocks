@@ -3,7 +3,7 @@ import { IrAlertsWeb, WEB_STATE_KEY } from './web'
 import type { StateOp } from './definitions'
 import { REJECTION_CODES } from './definitions'
 
-// Test ids: JS-IRA-nn. The requirement tag is at the end of each title (alerts.md 2.3).
+// Test ids: AU-IRA-nn. The requirement tag is at the end of each title (alerts.md 2.3).
 
 function stubPermissions(state: 'granted' | 'prompt' | 'denied' | 'missing') {
   const nav = navigator as unknown as { permissions?: unknown }
@@ -23,7 +23,7 @@ describe('IrAlertsWeb', () => {
     vi.restoreAllMocks()
   })
 
-  it('JS-IRA-01 capabilities say this is a browser with nothing native REQ-12', async () => {
+  it('AU-IRA-01 capabilities say this is a browser with nothing native [REQ-12]', async () => {
     const c = await web.getCapabilities()
     expect(c).toMatchObject({
       platform: 'web',
@@ -37,7 +37,7 @@ describe('IrAlertsWeb', () => {
     })
   })
 
-  it('JS-IRA-02 location permission follows the Permissions API: granted is precise, denied is denied REQ-12', async () => {
+  it('AU-IRA-02 location permission follows the Permissions API: granted is precise, denied is denied [REQ-12]', async () => {
     stubPermissions('granted')
     expect((await web.checkPermissions()).location).toBe('precise')
     stubPermissions('denied')
@@ -47,12 +47,12 @@ describe('IrAlertsWeb', () => {
     expect(p).toEqual({ notifications: 'unavailable', location: 'prompt', locationServices: null, channels: null })
   })
 
-  it('JS-IRA-03 without the Permissions API the location is prompt REQ-12', async () => {
+  it('AU-IRA-03 without the Permissions API the location is prompt [REQ-12]', async () => {
     stubPermissions('missing')
     expect((await web.checkPermissions()).location).toBe('prompt')
   })
 
-  it('JS-IRA-04 asking for location makes one position request with a 10 s timeout, then reads the state back REQ-12', async () => {
+  it('AU-IRA-04 asking for location makes one position request with a 10 s timeout, then reads the state back [REQ-12]', async () => {
     stubPermissions('granted')
     const get = vi.fn((ok: () => void) => ok())
     Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: get } })
@@ -64,14 +64,14 @@ describe('IrAlertsWeb', () => {
     expect(get).toHaveBeenCalledTimes(1)
   })
 
-  it('JS-IRA-05 opening the phone settings and starting reject UNAVAILABLE; stopping resolves off REQ-12', async () => {
+  it('AU-IRA-05 opening the phone settings and starting reject UNAVAILABLE; stopping resolves off [REQ-12]', async () => {
     await expect(web.openSettings({ target: 'app' })).rejects.toMatchObject({ code: 'UNAVAILABLE' })
     await expect(web.start()).rejects.toMatchObject({ code: 'UNAVAILABLE' })
     expect((await web.stop()).state).toBe('off')
     expect((await web.getStatus()).state).toBe('off')
   })
 
-  it('JS-IRA-06 setDataFiles answers ok with no records; the outbox and the taps are empty REQ-12', async () => {
+  it('AU-IRA-06 setDataFiles answers ok with no records; the outbox and the taps are empty [REQ-12]', async () => {
     expect(await web.setDataFiles({ pointsPath: '/a', placesDbPath: '/b', dataVersion: 'v', contentHash: 'h' })).toEqual({ ok: true, records: 0, layers: 0 })
     expect(await web.drainOutbox()).toEqual({ rows: [], remaining: 0 })
     expect(await web.takeTaps()).toEqual({ taps: [] })
@@ -81,7 +81,7 @@ describe('IrAlertsWeb', () => {
     await web.clearHistory()
   })
 
-  it('JS-IRA-07 told places are kept in localStorage and ops apply as the native store applies them REQ-12', async () => {
+  it('AU-IRA-07 told places are kept in localStorage and ops apply as the native store applies them [REQ-12]', async () => {
     const fire: StateOp = { op: 'fire', placeId: 'p1', firedMs: 1000, rearmMs: 5000, lat5: 5150000, lon5: -100000, radiusM: 60 }
     await web.applyStateOps({ ops: [fire, { op: 'log', atMs: 1000 }] })
     await web.applyStateOps({ ops: [fire, { op: 'log', atMs: 1000 }, { op: 'left', placeId: 'p1' }] })
@@ -93,12 +93,12 @@ describe('IrAlertsWeb', () => {
     expect(await web.loadEngineState()).toEqual({ fired: [], alertLog: [] })
   })
 
-  it('JS-IRA-08 a damaged stored state is read as empty REQ-12', async () => {
+  it('AU-IRA-08 a damaged stored state is read as empty [REQ-12]', async () => {
     localStorage.setItem(WEB_STATE_KEY, '{not json')
     expect(await web.loadEngineState()).toEqual({ fired: [], alertLog: [] })
   })
 
-  it('JS-IRA-09 buzz vibrates when the browser can and resolves when it cannot REQ-12', async () => {
+  it('AU-IRA-09 buzz vibrates when the browser can and resolves when it cannot [REQ-12]', async () => {
     const vibrate = vi.fn(() => true)
     Object.defineProperty(navigator, 'vibrate', { configurable: true, value: vibrate })
     await web.buzz({ pattern: [0, 250] })
@@ -107,12 +107,12 @@ describe('IrAlertsWeb', () => {
     await expect(web.buzz({ pattern: [0, 250] })).resolves.toBeUndefined()
   })
 
-  it('JS-IRA-10 setMarks counts what a replace holds and configure stores REQ-12', async () => {
+  it('AU-IRA-10 setMarks counts what a replace holds and configure stores [REQ-12]', async () => {
     expect(await web.setMarks({ replace: { visited: ['a', 'b'], wanted: ['c'] } })).toEqual({ visited: 2, wanted: 1, hidden: 0 })
     expect(await web.configure({ settings: {} as never, disclosureVersion: 1, userAgent: 'x' })).toEqual({ stored: true })
   })
 
-  it('JS-IRA-11 the rejection codes are exactly the design list REQ-12', () => {
+  it('AU-IRA-11 the rejection codes are exactly the design list [REQ-12]', () => {
     expect([...REJECTION_CODES]).toEqual([
       'UNAVAILABLE', 'BAD_ARGUMENT', 'DISCLOSURE_REQUIRED', 'NOTIFICATIONS_NOT_ALLOWED', 'LOCATION_NOT_ALLOWED',
       'LOCATION_NOT_PRECISE', 'LOCATION_SERVICES_OFF', 'DATA_NOT_READY', 'DATA_MISMATCH', 'DATA_UNSUPPORTED',

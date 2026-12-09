@@ -1,0 +1,9 @@
+{
+  // The plugin's TypeScript sources and their tests, which the app's own typecheck (npx vue-tsc --noEmit) does not
+  // reach (it follows imports from app/ and so never sees web.test.ts). make run-mobile runs
+  //   cd mobile && npx vue-tsc --noEmit -p plugins/ir-alerts/tsconfig.json
+  "extends": "../../.nuxt/tsconfig.app.json",
+  "compilerOptions": { "noEmit": true },
+  "include": ["src/**/*.ts"],
+  "exclude": []
+}

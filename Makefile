@@ -100,6 +100,7 @@ run-data:
 	node --test $(SCRIPT_TESTS)
 	node scripts/app/extract-text.mjs --check
 	node scripts/app/gen-tokens.mjs --check
+	node scripts/app/gen-native-text.mjs --check
 	node scripts/app/lint-text.mjs
 	node scripts/app/check-licences.mjs
 	node scripts/app/check-matrix.mjs
@@ -134,6 +135,8 @@ verify-mobile: ## the app: typecheck, unit tests, static build with the real sna
 	@if [ ! -d mobile/node_modules ]; then $(call skip,mobile,mobile/node_modules missing: run make install); fi; $(SUB) run-mobile
 run-mobile:
 	cd mobile && npx nuxt prepare && npx vue-tsc --noEmit
+	@# The alerts plugin's own TypeScript (its browser fallback and the tests beside it), which the app's program does not reach.
+	cd mobile && npx vue-tsc --noEmit -p plugins/ir-alerts/tsconfig.json
 	cd mobile && npx vitest run
 	@test -f $(SNAPSHOT_MANIFEST) || $(SUB) data
 	cd mobile && npx nuxt generate
@@ -167,7 +170,13 @@ run-android: android-build
 	  | awk -F'"' '{t+=$$(NF-7); s+=$$(NF-5); f+=$$(NF-3); e+=$$(NF-1)} END {printf "%d run, %d skipped, %d failed, %d errors\n", t, s, f, e; exit (t==0 || s+f+e>0)}' \
 	  || { echo "$$p: no JVM test ran, or one was skipped or failed"; exit 1; }; \
 	done
+	@# The release variant's own proof that the main source set holds no debug hook (alerts.md 12.2).
+	$(GRADLE) :ir-alerts:testReleaseUnitTest
 	$(GRADLE) assembleDebug
+	@# The merged manifests of both variants (no background location, no debug receiver in release, only the
+	@# location foreground-service type, nothing exported that need not be).
+	$(GRADLE) :app:processReleaseManifest :app:processDebugManifest
+	node scripts/app/check-merged-manifest.mjs
 	@ls -l $(APK)
 	$(call record,android,PASSED)
 android-build:

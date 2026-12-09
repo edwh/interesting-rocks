@@ -30,7 +30,8 @@ export default defineConfig({
   test: {
     environment: 'happy-dom',
     // The browser tests themselves are e2e/**/*.e2e.ts (Playwright); the harness code under e2e/support has its own unit tests.
-    include: ['app/**/*.test.ts', 'e2e/support/**/*.test.ts'],
+    // The ir-alerts plugin's browser fallback is tested beside its source (plugins/ir-alerts/src).
+    include: ['app/**/*.test.ts', 'e2e/support/**/*.test.ts', 'plugins/ir-alerts/src/**/*.test.ts'],
     exclude: ['e2e/**/*.e2e.ts', 'node_modules/**'],
   },
 })
