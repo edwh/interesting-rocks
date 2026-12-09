@@ -1,18 +1,20 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-9 December 2026, 04:20. Milestone 1 works and has had one review round; milestone 2 is being proved on the emulator; the server is being built.
+9 December 2026, 06:45. Milestones 1 to 3 are built; milestone 4 is being built and proved.
 
 ## In one paragraph
 
 The phone app is being built on branch `places-app` (local commits only; nothing has been pushed,
-published, deployed or emailed). Milestone 1 works: the debug APK, on the project's emulator with the
-network off, installs the map data it carries and shows all 119,573 places as pins and clusters over a
-built-in overview map, with layers, filters, search, places near, the list, the place card with its
-credits, the person's position, and visited and wishlist kept across restarts. Nearby alerts (milestone 2)
-are part built: the deciding engine exists and is tested in both TypeScript and Kotlin, and the native
-service, notifications and the alerts screens are being written. The server, sign-in and reports
-(milestones 3 and 4) have not started beyond the design.
+published, deployed or emailed). The debug APK, on the project's emulator with the network off, shows all
+119,573 places over a built-in overview map with the website's layers, filters, search, places near, list
+and place card, the person's position, and visited and wishlist kept across restarts. Nearby alerts work
+on the emulator: with exploring switched on, walking past a place gives one notification with the place's
+name, layer, distance and direction, a credited picture when one can be fetched, and the buttons Mark
+visited, Directions and Not now. The server (sign-in by emailed link, reports, sync, community status,
+review pages, export to the corrections file, download and delete my data, deployment files) is built and
+its tests pass, but it is not deployed anywhere. Sign-in and reports in the app are being built and
+proved against that server now.
 
 ## Milestones
 
@@ -23,9 +25,9 @@ service, notifications and the alerts screens are being written. The server, sig
 | Design (`docs/app/design/`, `docs/app/api.md`) | written; not yet through an adversarial review of its own |
 | Skeleton: `core/`, `mobile/`, `server/`, two native plugin shells, `make verify` | done; builds a debug APK |
 | M1 The map in your pocket | works in a browser and on the emulator. One adversarial review round done: two reviewers demonstrated 14 defects (one blocker, six major), all fixed with tests, plus eight known loose ends; see `reviews/review-1-milestone-1.md` |
-| M2 Nearby alerts | built: the engine in TypeScript and Kotlin (identical on 28 recorded walks), the native store, notifications, foreground service and plugin (666 JVM tests), the alerts screens and the in-app card (browser tests against a stand-in plugin). Being wired to the real plugin and proved on the emulator now; not yet reviewed |
-| M3 The server | being built now: sign-in spine first, then reports, community status, sync, review and export, privacy, data files and the deployment files. The shared sign-in and report logic for the app (`core/`) is being built alongside |
-| M4 Accounts and reports in the app | not started |
+| M2 Nearby alerts | works on the emulator: 11 scenarios with real notifications from injected walks (one alert per place, silence for 14 days, Not now, quiet hours, Mark visited with the app closed, taps opening the card, grouped alerts, picture with credit, Stop, no silent restart). 670 JVM tests, 238 engine tests in TypeScript. Not yet through an adversarial review; nothing measured on a real phone (battery, phone makers' battery savers) |
+| M3 The server | built: about 300 server tests pass under the race detector; sign-in rules S-01 to S-41 each have a test; the export round trip through `scripts/layers/apply-corrections.mjs` is tested. Not deployed; not yet through an adversarial review |
+| M4 Accounts and reports in the app | the shared logic is built (sign-in machine, report model, outbox, sync; 254 tests); the screens, the wiring and the proof against the real server are in progress |
 | M5 Proof: end-to-end tests, emulator walks, review rounds | not started |
 
 ## How to build and try it
