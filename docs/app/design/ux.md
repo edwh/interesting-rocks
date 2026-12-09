@@ -1862,7 +1862,7 @@ alerts.md's `AlertSettings`.
 | `status.paused_channel_blocked` | The alert notifications are switched off in your phone's settings. |
 | `status.paused_data_missing` | The places are not ready. Open Settings, Places on this phone. |
 | `status.paused_auto` | Exploring stopped at the time limit you chose. |
-| `status.user_stopped` | You stopped Interesting Rocks from your phone's list of active apps. Exploring is off. |
+| `status.user_stopped` | Exploring stopped when Interesting Rocks was closed from your phone's list of recent apps. |
 | `status.stopped_at` | Exploring stopped at {time}. |
 | `warn.location_off` | Location is off. |
 | `warn.battery_saver` | Battery Saver is limiting location while the screen is off. |
