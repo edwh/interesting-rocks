@@ -1,6 +1,6 @@
 // The user database as version 0.2.1 (build 20100, commit d421d68) wrote it: migrations 1 and 2 only, and the writes of that
 // version's SqlUserStore copied statement for statement (mobile/app/lib/adapters/storage/user.ts as it was then). Tests open
-// such a database with today's store to prove migration 3 (decision I-35) on what phones in the field hold.
+// such a database with today's store to prove migration 3 (decision I-36) on what phones in the field hold.
 import { MIGRATIONS, migrateUserDb } from '@rocks/core/data'
 import type { PlaceSnap, SqlDb } from '@rocks/core/ports'
 

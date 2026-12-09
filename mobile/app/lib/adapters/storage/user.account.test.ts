@@ -156,7 +156,7 @@ describe('UserStore: another account signs in', () => {
     await store.detachMarks({ clear: true })
     expect(await store.visitedIds()).toEqual(new Set())
     expect(await store.wishlistIds()).toEqual(new Set())
-    // acctOld's rows are another person's (decision I-35): they wait for acctOld, or go by pruneAside
+    // acctOld's rows are another person's (decision I-36): they wait for acctOld, or go by pruneAside
     expect(await db.all('SELECT sync_id, COUNT(*) AS n FROM marks_aside GROUP BY sync_id LIMIT 5')).toEqual([{ sync_id: 'acctOld', n: 2 }])
     await store.setVisited(snap('after'), '2026-12-01', 'local', 200)
     expect(await store.visitedIds()).toEqual(new Set(['after']))
@@ -188,7 +188,7 @@ describe('UserStore: another account signs in', () => {
   })
 })
 
-describe('UserStore: every report and mark belongs to its account (migration 3, decision I-35)', () => {
+describe('UserStore: every report and mark belongs to its account (migration 3, decision I-36)', () => {
   const rep = (id: string, state: string, at: number) => ({ clientId: id, placeId: 'angel', state, createdAt: at, body: '{"fix":{"lat":54.9141,"lon":-1.5895,"accuracyM":8}}', snapName: 'Angel', snapLayer: 'rocks', snapLat5: 5491410, snapLon5: -158950 })
 
   /** The phone of AR-01 as version 0.2.1 left it: A signed in, an Angel mark synced, then offline a report, a Kelpies mark, the Angel removed, and an earlier report being withdrawn. */

@@ -401,7 +401,7 @@ describe('ReportOutbox: withdrawing and discarding', () => {
   })
 })
 
-describe('ReportOutbox: one phone, two accounts (decision I-35)', () => {
+describe('ReportOutbox: one phone, two accounts (decision I-36)', () => {
   it('CU-OUTBOX-50 a report is written under the signed-in account and is never sent while another account is signed in; it goes when its own account is back [REQ-14][REQ-08][REQ-07]', async () => {
     const h = make()
     const r = report(1)

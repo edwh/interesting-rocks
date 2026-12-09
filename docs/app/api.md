@@ -857,7 +857,7 @@ The app, not this file, owns these; the server design assumes them.
 | A report's `id` is made when the sheet is saved and never changes. | Idempotency. |
 | The outbox sends in order, one request at a time, and honours D-API-10. | No duplicates. |
 | Sync rows carry `at` and the writing device's id in the phone's database, because pulled rows must compare. | D-API-22. |
-| Signing in to a different account on the same phone puts the previous account's synced rows aside and clears the sync cursor. | D-API-24. |
+| Signing in to a different account on the same phone puts the previous account's rows aside, synced or not, and clears the sync cursor; a report, a withdrawal, a mark or a removal is sent only under the account it was written under, so a 404 to a withdrawal is never another account's answer (decision I-36, `data.md` 6.4). | D-API-24; 8.0.4 (the fix goes only to its author). |
 
 ## Tests
 

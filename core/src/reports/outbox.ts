@@ -21,7 +21,7 @@ export interface OutboxDeps {
   api: Pick<ServerApi, 'reports'>
   log: Pick<AppLog, 'debug' | 'info' | 'warn' | 'error'>
   /**
-   * The syncId of the account signed in now, or null (decision I-35). A report is written under it, and is sent and withdrawn
+   * The syncId of the account signed in now, or null (decision I-36). A report is written under it, and is sent and withdrawn
    * only while that same account is signed in; another account's reports wait untouched for their own account.
    */
   account: () => string | null
@@ -162,7 +162,7 @@ export class ReportOutbox {
    */
   async sendDue(): Promise<OutboxRun> {
     const run: OutboxRun = { sent: 0, failed: 0, withdrawn: 0 }
-    // Only the signed-in account's own reports go, under its own sign-in (I-35); with nobody signed in nothing goes.
+    // Only the signed-in account's own reports go, under its own sign-in (I-36); with nobody signed in nothing goes.
     const acct = this.d.account()
     if (acct === null) return run
     await this.d.store.claimReports(acct)

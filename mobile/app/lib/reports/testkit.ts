@@ -103,7 +103,7 @@ export interface Harness {
   server: FakeReportServer
   service: ReportsService
   outbox: ReportOutbox
-  /** `account` is the syncId of whoever is signed in (decision I-35: reports are written and sent under it). */
+  /** `account` is the syncId of whoever is signed in (decision I-36: reports are written and sent under it). */
   state: { configured: boolean; signedIn: boolean; online: boolean; outboxReady: boolean; account: string }
   triggers: SyncReason[]
   logLines: string[]

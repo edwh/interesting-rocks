@@ -36,7 +36,7 @@ export const DEVICE_ID_KEY = 'device.id'
 const CURSOR_KEY = 'marks.cursor'
 const OWNER_KEY = 'marks.account'
 const THIS_DEVICE = '(SELECT value FROM sync_state WHERE key = ? LIMIT 1)'
-/** The account whose marks this phone holds (decision I-35): every mark and removal written here is that account's. */
+/** The account whose marks this phone holds (decision I-36): every mark and removal written here is that account's. */
 const OWNER = '(SELECT value FROM sync_state WHERE key = ? LIMIT 1)'
 /** A mark row the owner may push or the screens show: the owner's own, or one of no account (made before the rule). */
 const OWNERS_ROWS = `(account IS NULL OR account = ${OWNER})`
@@ -310,7 +310,7 @@ class SqlUserStore implements UserStoreWithWipe {
   // ---- marks and accounts (api.md 17) -----------------------------------------------------------------------
 
   async setAsideMarks(syncId: string): Promise<number> {
-    // The account's own rows, sent or not (a removal not yet sent too), and synced rows of no account (made before I-35).
+    // The account's own rows, sent or not (a removal not yet sent too), and synced rows of no account (made before I-36).
     const its = '(account = ? OR (account IS NULL AND dirty = 0))'
     return this.db.transaction(async (tx) => {
       const v = await tx.run(
@@ -580,7 +580,7 @@ class SqlUserStore implements UserStoreWithWipe {
       const earlier = String(old[dateCol]) < String(existing[dateCol]) ? String(old[dateCol]) : String(existing[dateCol])
       await tx.run(`UPDATE ${table} SET ${dateCol} = ?, dirty = 1, updated_at = ?, writer = ${THIS_DEVICE} WHERE place_id = ?`, [earlier, now, DEVICE_ID_KEY, newId])
     } else if (table === 'visited') {
-      // The mark under its new id is still the account's that made it (I-35).
+      // The mark under its new id is still the account's that made it (I-36).
       await tx.run(
         `INSERT OR REPLACE INTO visited(place_id, visited_on, snap_name, snap_layer, snap_lat5, snap_lon5, source, updated_at, removed, dirty, writer, account) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ${THIS_DEVICE}, ?)`,
         [newId, String(old.visited_on), snap.name, snap.layer, snap.lat5, snap.lon5, String(old.source), now, DEVICE_ID_KEY, optStr(old.account)],

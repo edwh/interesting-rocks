@@ -137,7 +137,7 @@ export const MIGRATIONS: readonly Migration[] = [
     id: 3,
     name: 'owners',
     statements: [
-      // account: the syncId of the account a report or mark was written under (decision I-35); it is sent only under that
+      // account: the syncId of the account a report or mark was written under (decision I-36); it is sent only under that
       // account. NULL: no account is known (written before this rule); such a row joins the next account that signs in.
       'ALTER TABLE reports ADD COLUMN account TEXT',
       'ALTER TABLE visited ADD COLUMN account TEXT',

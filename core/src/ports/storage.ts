@@ -331,7 +331,7 @@ export interface UserStore {
   markWishlistPushed(placeIds: readonly string[], upTo: number): Promise<void>
   applyRemoteWishlist(rows: readonly WishRow[]): Promise<void>
 
-  // marks and accounts (milestone 4; api.md 17; decision I-35). Every mark and removal belongs to the account it was made
+  // marks and accounts (milestone 4; api.md 17; decision I-36). Every mark and removal belongs to the account it was made
   // under (the owner, sync_state marks.account, when it was written), sent or not; a row with no account (made before the
   // rule) joins the next account that signs in. Only the owner's rows and rows of no account are pushed or shown.
   /**

@@ -110,7 +110,7 @@ export class AccountSide {
       delays: { signInPollMs: deps.delays?.signInPollMs ?? 3000, signInGiveUpMs: deps.delays?.signInGiveUpMs ?? 900000 },
       ensureDevice: () => this.device.ensure(),
     })
-    // Reports are written under, and sent only under, the account signed in now (decision I-35).
+    // Reports are written under, and sent only under, the account signed in now (decision I-36).
     this.outbox = new ReportOutbox({ store: deps.user, clock, api: this.api, log, clockCorrectionMs: () => this.skewMs, account: () => this.account()?.syncId ?? null })
 
     const marks = new AccountMarksJob({
@@ -200,7 +200,7 @@ export class AccountSide {
     } catch (e) {
       log.warn('account', 'device id could not be kept for the marks', { error: errText(e) })
     }
-    // Housekeeping while signed out too: what was kept for an account that has not been back for 90 days goes (I-35).
+    // Housekeeping while signed out too: what was kept for an account that has not been back for 90 days goes (I-36).
     try {
       await this.d.user.pruneAside(this.d.services.clock.now(), ASIDE_MAX_AGE_MS)
     } catch (e) {

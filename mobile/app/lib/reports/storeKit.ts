@@ -36,7 +36,7 @@ export async function makeStoreEnv(o: { configured?: boolean; signedIn?: boolean
   const server = new FakeReportServer(() => fakes.clock.now())
   const api = server.api()
   const log = { debug: () => undefined, info: () => undefined, warn: () => undefined, error: () => undefined }
-  // The outbox writes and sends under the signed-in account (decision I-35): one account here, named by the signed-in address.
+  // The outbox writes and sends under the signed-in account (decision I-36): one account here, named by the signed-in address.
   let who: () => string | null = () => null
   const access = createFakeAccountAccess({
     configured: o.configured ?? true,

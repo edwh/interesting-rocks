@@ -215,7 +215,7 @@ export const useReportsStore = defineStore('reports', () => {
   }
 
   // The engine ran: a report may have been sent, or the owner's news fetched, since the list was read. Or another account signed
-  // in or out: the list is only the signed-in account's (decision I-35).
+  // in or out: the list is only the signed-in account's (decision I-36).
   watch(
     [() => access.sync.status.value.lastRunAt, () => access.email.value],
     () => {

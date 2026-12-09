@@ -13,7 +13,7 @@ import type { JobResult, SyncJob, SyncJobContext, MarksStore } from '@rocks/core
 export const OWNER_KEY = 'marks.account'
 
 /**
- * How long the marks and reports of an account put aside are kept for it (decision I-35): an account that has not signed in on
+ * How long the marks and reports of an account put aside are kept for it (decision I-36): an account that has not signed in on
  * this phone again for this long loses what was kept here for it, unsent marks and reports included.
  */
 export const ASIDE_MAX_AGE_MS = 90 * 86_400_000
@@ -21,7 +21,7 @@ export const ASIDE_MAX_AGE_MS = 90 * 86_400_000
 type OwnerStore = Pick<UserStore, 'getSync' | 'setSync' | 'setAsideMarks' | 'restoreAsideMarks' | 'claimMarks' | 'pruneAside'>
 
 /**
- * Makes the visited and wishlist rows belong to `syncId` (decision I-35). When another account's rows are there they are put
+ * Makes the visited and wishlist rows belong to `syncId` (decision I-36). When another account's rows are there they are put
  * aside, sent or not, to wait for that account, and rows set aside earlier for this account come back. Rows of no account
  * (made before the rule) become this account's. Then the housekeeping: what was put aside for an account that has not been
  * back for ASIDE_MAX_AGE_MS goes. Returns whether any row moved, so the marks store knows to read again.

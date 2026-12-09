@@ -74,6 +74,10 @@ You can download your data and delete your account in the app (Menu, Account) or
 We delete your account and reports within 30 days. Counts and corrections already used on the map stay, with
 nothing linking them to you. Short-lived logs are kept for {log_days} days.
 
+If someone else signs in on your phone, your reports and the marks you have not yet sent stay on the phone, hidden
+from them and sent only when you sign in again; if you have not signed in on that phone again within 90 days, they
+are deleted from it.
+
 ## Your rights and complaints
 
 You can ask to see, correct or delete what we hold, and to complain. Write to {contact}. You can also complain to

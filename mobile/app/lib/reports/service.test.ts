@@ -410,7 +410,7 @@ describe('ReportsService: withdraw and delete', () => {
   })
 })
 
-describe('ReportsService: one phone, two accounts (decision I-35)', () => {
+describe('ReportsService: one phone, two accounts (decision I-36)', () => {
   it('AU-REPORTS-56 My reports lists only the signed-in account\'s reports; signed out, the last account\'s; another account\'s queued report is neither listed nor sent [REQ-14][REQ-08]', async () => {
     const h = await makeHarness({ online: false })
     expect(await h.service.submit(await ready(h), AT)).toEqual({ kind: 'saved', why: 'offline' })

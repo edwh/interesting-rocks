@@ -951,6 +951,50 @@ Notes.
 - A place id in these tables may name a place that is not in the current database: that is allowed and
   is the whole reason for the snapshot columns.
 
+### 6.4 Migrations 2 and 3: accounts on one phone (decision I-36)
+
+Migration 2 (`accounts`) added `writer` to `visited` and `wishlist` (the device that made the mark, D-API-22)
+and the shelf `marks_aside(sync_id, kind, place_id, day, snap_*, source, updated_at, writer)` for one
+account's rows while another account is signed in (`api.md` 17).
+
+Migration 3 (`owners`) ties everything a person writes to the account it was written under:
+
+```sql
+ALTER TABLE reports  ADD COLUMN account TEXT;   -- the syncId it was written under; NULL: none known
+ALTER TABLE visited  ADD COLUMN account TEXT;
+ALTER TABLE wishlist ADD COLUMN account TEXT;
+ALTER TABLE marks_aside ADD COLUMN removed INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE marks_aside ADD COLUMN dirty   INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE accounts_aside(sync_id TEXT PRIMARY KEY NOT NULL, since INTEGER);  -- since: epoch ms
+-- rows on the phone at the update: synced marks, removals and reports are the account whose marks the
+-- phone held (sync_state marks.account, the last one signed in); marks not yet sent stay NULL
+UPDATE visited  SET account = (marks.account) WHERE dirty = 0 OR removed = 1;
+UPDATE wishlist SET account = (marks.account) WHERE dirty = 0 OR removed = 1;
+UPDATE reports  SET account = (marks.account);
+INSERT OR IGNORE INTO accounts_aside(sync_id, since) SELECT DISTINCT sync_id, NULL FROM marks_aside;
+```
+
+The rules the store and the outbox keep:
+
+- A report is written with the syncId of the account signed in (the outbox's `account()`); a mark or
+  removal with `sync_state marks.account`, which is the signed-in account from its sign-in on. A row of no
+  account (from before the rule) is claimed by the next account: `claimMarks` when the marks job adopts the
+  rows, `claimReports` when the outbox sends.
+- The outbox sends and withdraws only the signed-in account's reports (`dueReports(now, n, account)`,
+  `listReports({ account })`), stops if the account changes during a run, and takes a 404 to a withdrawal
+  as "nothing to withdraw" only when the account did not change while the request was out.
+- Another account signing in moves every row of the previous owner to the shelf, sent or not, removals
+  too (`setAsideMarks`), and notes it in `accounts_aside`; its own rows come back as they were, to be sent
+  again (`restoreAsideMarks`). Reports stay in `reports` and are simply not listed or sent for anyone else.
+- My reports lists the signed-in account's reports, or signed out the last account's
+  (`listReports({ account: null })`); Your places shows the rows in `visited` and `wishlist`, which are
+  only the owner's and rows of no account.
+- Housekeeping (`pruneAside`, at start and on every run of the marks job): an account other than the owner
+  with rows on the phone is noted in `accounts_aside` the first time it is seen; after 90 days
+  (`ASIDE_MAX_AGE_MS`) its shelf and its reports are deleted from the phone.
+- Deleting the account leaves the other accounts' shelves alone; with "keep my marks" its live rows lose
+  their account and join the next account, as the person chose.
+
 ## 7. Reconciliation after a places update
 
 **D-DATA-18 (REQ-05, REQ-09).** Nothing the person made is ever deleted by an update. The algorithm
@@ -1835,7 +1879,7 @@ None that change a requirement. Three refinements, all designed inside the brief
 | 1 | The SQLite plugin's file name for a connection named `places_<v'>` and the plugin's handling of a name with underscores and digits is read from source (`addSQLiteSuffix`), not run. | Names use only `[0-9a-z_]`; `emu.first-start-fixture` asserts the file name; if it differs only `dbName` handling changes. |
 | 2 | Android API 24 devices are not available; the floor claim rests on the schema lint, the documentation and Robolectric (modern SQLite). | The lint (F-12) is the guard; the emulator runs API 36. A real API 24 check is listed in the handover. |
 | 3 | Query and search speed on a phone through the plugin bridge is not measured. | Row caps and `LIMIT`s as written; `emu.first-start-full` records timings; if a box or search exceeds 150 ms, build the FTS5 trigram table on the phone after install behind `search()` and ask the database for fewer rows. |
-| 4 | Signing in on a phone as a different account when local `visited` and `wishlist` rows are dirty. | Rows stay on the phone and are pushed to whichever account signs in (stated in the privacy notice by `ux.md`); `api.md` may change this. |
+| 4 | Signing in on a phone as a different account when local `visited` and `wishlist` rows are dirty. | Settled by decision I-36 (section 6.4): a row not yet sent belongs to the account it was made under and waits, set aside, for that account; only rows from before the rule, with no account, join the next account that signs in. The earlier default (pushed to whichever account signs in) sent one person's marks, removals and reports into another's account (review 3, AR-01). |
 | 5 | Thumbnail width rewriting for Wikimedia photos is not verified against the live service. | Not done: `src` is used as stored; the alert notification may ask for a smaller copy only after a real request test (`alerts.md`). |
 | 6 | The basemap script needs Python (`pmtiles`) and `go-pmtiles`, which the rest of the toolchain does not. | Accepted: it runs by hand a few times a year; CI checks only the committed file. A Node port is a later option. |
 | 7 | Whether an updated database is applied while a card or dialog is open. | Immediately (the swap takes under a second and re-queries); `ux.md` may defer the notice. |
