@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // The card at the top of Nearby alerts (ux.md S-16 "The setup states"): what the state says and what its one button
-// does. The disclosure has its own screen (DisclosureScreen), so the card does not draw `needs_disclosure`. Permissions
-// are asked only from the buttons here, each after the words that explain it, never at install.
+// does. The disclosure has its own screen (DisclosureScreen), so the card does not draw `needs_disclosure`. Choosing a
+// mode runs the set-up by itself (decision I-28, lib/alerts/chain.ts); the card shows the step it is on, and after a
+// refusal says in one sentence what is missing, its one button asking again or opening the phone's settings.
 import { computed } from 'vue'
 import { t } from '@rocks/core/text'
 import type { AlertStatus } from '@rocks/core/ports'
@@ -23,16 +24,25 @@ const emit = defineEmits<{ action: [action: SetupAction]; help: [] }>()
 
 const state = computed(() => props.setup.state)
 const action = computed<SetupAction>(() => PRIMARY_ACTION[state.value])
-const label = computed(() => actionLabel(action.value))
+/**
+ * A question the person has said no to once (the phone would ask again): one sentence of what is missing and "Ask
+ * again" (decision I-28). Before any answer the state has its explainer and its allow button.
+ */
+const refusedOnce = computed(() => props.setup.rationale && (state.value === 'needs_notifications' || state.value === 'needs_location'))
+const label = computed(() => (refusedOnce.value ? t('alerts.ask_again') : actionLabel(action.value)))
 const starting = computed(() => state.value === 'running' && props.status?.state === 'starting')
 
 /** The headline of a state with an explanation of its own (the two permission explainers). */
 const explainer = computed(() => {
+  if (refusedOnce.value) return null
   if (state.value === 'needs_notifications') return { title: t('alerts.notify.title'), body: t('alerts.notify.body') }
   if (state.value === 'needs_location') return { title: t('loc.explain_title'), body: t('loc.explain_body') }
   return null
 })
-const line = computed(() => stateLine(state.value, props.status))
+const line = computed(() => {
+  if (refusedOnce.value) return t(state.value === 'needs_notifications' ? 'alerts.status.notifications_once' : 'alerts.status.location_once')
+  return stateLine(state.value, props.status)
+})
 const watching = computed(() => watchingLine(props.status, props.units))
 const since = computed(() => sinceLine(props.status?.startedAtMs ?? null, props.offsetMin))
 const warnings = computed(() => (state.value === 'running' ? (props.status?.warnings ?? []) : []))

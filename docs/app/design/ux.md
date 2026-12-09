@@ -1809,6 +1809,13 @@ alerts.md's `AlertSettings`.
 | `notify.title` | Allow notifications |
 | `notify.body` | Alerts arrive as notifications. Without them Interesting Rocks cannot tell you anything. |
 | `notify.allow` | Allow notifications |
+| `status.notifications_once` | Exploring needs notifications, and they were not allowed. |
+| `status.location_once` | Alerts need your phone's location, and it was not allowed. |
+| `ask_again` | Ask again |
+| `offer.turn_on` | Turn it on |
+| `offer.later` | You can change this at any time from the menu. |
+| `offer.card_body` | Interesting Rocks can buzz when you are near a place, even with the screen off. |
+| `offer.card_no` | No thanks |
 | `help.title` | If exploring keeps stopping |
 | `help.body` | Some phones stop apps that run in the background to save power. If exploring stops on its own, tell your phone to let Interesting Rocks run without limits. |
 | `help.open` | Open battery settings |

@@ -131,4 +131,26 @@ describe('SetupCard', () => {
     })
     expect(card(r).get('[data-testid=alerts-line]').text()).toBe(t('alerts.status.location_refused'))
   })
+
+  it('CT-ALERT-53 a question refused once says in one sentence what is missing, with one button, Ask again, that asks it again [REQ-12][REQ-14]', async () => {
+    const n = card(result('needs_notifications', { rationale: true }))
+    expect(n.find('[data-testid=alerts-explainer-title]').exists()).toBe(false)
+    expect(n.get('[data-testid=alerts-line]').text()).toBe(t('alerts.status.notifications_once'))
+    expect(n.findAll('button')).toHaveLength(1)
+    expect(n.get('[data-testid=alerts-primary]').text()).toBe(t('alerts.ask_again'))
+    await n.get('[data-testid=alerts-primary]').trigger('click')
+    expect(n.emitted('action')).toEqual([['request_notifications']])
+
+    const l = card(result('needs_location', { rationale: true }))
+    expect(l.get('[data-testid=alerts-line]').text()).toBe(t('alerts.status.location_once'))
+    expect(l.get('[data-testid=alerts-primary]').text()).toBe(t('alerts.ask_again'))
+    await l.get('[data-testid=alerts-primary]').trigger('click')
+    expect(l.emitted('action')).toEqual([['request_location']])
+  })
+
+  it('CT-ALERT-54 while the set-up asks, the card shows the question being asked and its button waits [REQ-12]', () => {
+    const w = card(result('needs_location'), { busy: 'requesting' })
+    expect(w.get('[data-testid=alerts-explainer-title]').text()).toBe(t('loc.explain_title'))
+    expect(w.get('[data-testid=alerts-primary]').attributes('disabled')).toBeDefined()
+  })
 })
