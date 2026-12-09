@@ -78,8 +78,14 @@ class AlertFlowTest {
         store.close()
     }
 
+    /** Whether the page has a listener for `alertShown`; false for the seconds between the activity's resume and the page's stage B. */
+    private var listening = true
+
     private fun flow(): AlertFlow =
-        AlertFlow(engine, store, notifier, IdSource(Random(11)), { settings }, { visible }) { id, model -> shown.add(id to model) }
+        AlertFlow(engine, store, notifier, IdSource(Random(11)), { settings }, { visible }) { id, model ->
+            if (listening) shown.add(id to model)
+            listening
+        }
 
     private fun actions(directory: PlaceDirectory? = world.directory, engineOps: Boolean = true): AlertActions =
         AlertActions(
@@ -156,6 +162,23 @@ class AlertFlowTest {
         assertEquals(1, store.loadEngineState().fired.size)
     }
 
+    /**
+     * AN-04 (review 2): the activity resumes seconds before the page attaches its listener (after the data hand-over). An
+     * alert decided in between was recorded and told, sent to nobody and never posted, so the place stayed silent for 14 days.
+     */
+    @Test
+    fun `RB-FLOW-04b while the app is on screen but the page is not listening yet the alert is posted as a notification REQ-12`() {
+        visible = true
+        listening = false
+        val r = alertOn(flow())
+        assertEquals(RouteTaken.NOTIFICATION, r.route)
+        assertEquals(emptyList<Pair<String, AlertModel>>(), shown)
+        val n = active("alert-${r.alertId}", 100)
+        assertNotNull(n)
+        assertEquals("The Well", title(n!!))
+        assertEquals(1, store.loadEngineState().fired.size)
+    }
+
     @Test
     fun `RB-FLOW-05 with notifications off the place is still recorded and told, and the route says blocked REQ-12`() {
         shadowOf(nm).setNotificationsEnabled(false)
@@ -171,7 +194,7 @@ class AlertFlowTest {
     fun `RB-FLOW-06 an engine started again from the stored state does not alert for the same place REQ-12`() {
         alertOn(flow())
         val again = AlertEngine(EngineParts(world.index, world.directory, Marks(), settings, store.loadEngineState()))
-        val f = AlertFlow(again, store, notifier, IdSource(Random(12)), { settings }, { visible }) { _, _ -> }
+        val f = AlertFlow(again, store, notifier, IdSource(Random(12)), { settings }, { visible }) { _, _ -> true }
         val r1 = f.onFix(fixAt(70_000, 55.0))
         val r2 = f.onFix(fixAt(75_000, 55.0))
         assertEquals(Status.NONE, r1.decision.status)
@@ -247,7 +270,7 @@ class AlertFlowTest {
     fun `RB-ACT-05 a several places alert has no Mark visited, so a stray one writes nothing REQ-12`() {
         val two = TestWorlds.build(listOf(well, TestPlace(2, "wells-b", 0, 51.5001, -1.0, name = "Other Well")))
         val e = AlertEngine(EngineParts(two.index, two.directory, marks, settings))
-        val f = AlertFlow(e, store, notifier, IdSource(Random(3)), { settings }, { visible }) { _, _ -> }
+        val f = AlertFlow(e, store, notifier, IdSource(Random(3)), { settings }, { visible }) { _, _ -> true }
         f.onFix(fixAt(0, 40.0))
         val r = f.onFix(fixAt(5000, 38.0))
         assertEquals(AlertKind.CLUSTER, r.decision.alert!!.kind)

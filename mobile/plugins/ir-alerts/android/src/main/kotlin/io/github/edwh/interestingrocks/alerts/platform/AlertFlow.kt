@@ -44,8 +44,11 @@ class AlertFlow(
     private val ids: IdSource,
     private val settings: () -> AlertSettings,
     private val appVisible: () -> Boolean,
-    /** Given the alert id and model when the app is open (alerts.md 6.6): the plugin's `alertShown` event. */
-    private val onAlertShown: (alertId: String, model: AlertModel) -> Unit,
+    /**
+     * Given the alert id and model when the app is open (alerts.md 6.6): the plugin's `alertShown` event. True when a listener
+     * heard it; false when the page has none yet (D-ALERT-15: "If no listener is attached it posts the notification").
+     */
+    private val onAlertShown: (alertId: String, model: AlertModel) -> Boolean,
 ) {
     /** What the engine decided on the last position: `alert`, or the reason for none (a debug build writes it into its state dump). */
     @Volatile
@@ -62,8 +65,9 @@ class AlertFlow(
         }
         val alertId = ids.alertId()
         store.recordAlert(alertId, model, fix.wallMs, decision.ops)
-        if (appVisible()) {
-            onAlertShown(alertId, model)
+        // The activity resumes seconds before the page attaches its listener (stage B), and a WebView reload opens the same
+        // gap: an alert nobody hears is posted as a notification instead of being lost (AN-04, review 2).
+        if (appVisible() && onAlertShown(alertId, model)) {
             return FlowResult(decision, alertId, RouteTaken.IN_APP)
         }
         val s = settings()

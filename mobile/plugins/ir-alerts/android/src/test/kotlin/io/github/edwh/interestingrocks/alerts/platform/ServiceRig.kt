@@ -41,8 +41,12 @@ class RecordingEvents : EventSink {
         taps.add(t)
     }
 
-    override fun alertShown(alertId: String, model: AlertModel) {
-        shown.add(alertId to model)
+    /** Whether the page has its `alertShown` listener attached (it attaches it only after its data hand-over). */
+    var listening = true
+
+    override fun alertShown(alertId: String, model: AlertModel): Boolean {
+        if (listening) shown.add(alertId to model)
+        return listening
     }
 }
 

@@ -159,8 +159,11 @@ class IrAlertsPlugin : Plugin(), EventSink {
         notifyListeners("notificationTapped", WireJson.tap(t).toJSObject())
     }
 
-    override fun alertShown(alertId: String, model: AlertModel) {
+    /** False, and nothing sent, while the page has no `alertShown` listener: it attaches one only after its data hand-over. */
+    override fun alertShown(alertId: String, model: AlertModel): Boolean {
+        if (!hasListeners("alertShown")) return false
         notifyListeners("alertShown", WireJson.alertShown(alertId, model).toJSObject())
+        return true
     }
 
     // ---- the phone ----

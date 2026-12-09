@@ -44,7 +44,8 @@ interface EventSink {
 
     fun notificationTapped(t: TapInfo)
 
-    fun alertShown(alertId: String, model: AlertModel)
+    /** True when a listener of the page heard it; false when none is attached (then the caller posts the notification). */
+    fun alertShown(alertId: String, model: AlertModel): Boolean
 }
 
 /** The engine thread: one `HandlerThread` named `ir-alerts-engine` (alerts.md 3.4). */
@@ -287,7 +288,7 @@ class AlertRuntime private constructor(val context: Context, val seams: RuntimeS
         if (e == null) {
             val created = AlertEngine(EngineParts(fresh.index, fresh.directory, marks, s, state))
             engineRef = created
-            flowRef = AlertFlow(created, store, notifier, seams.ids, { settings() }, { appVisible }) { id, model -> events()?.alertShown(id, model) }
+            flowRef = AlertFlow(created, store, notifier, seams.ids, { settings() }, { appVisible }) { id, model -> events()?.alertShown(id, model) ?: false }
         } else {
             e.reload(fresh.index, fresh.directory, marks, s, state)
         }

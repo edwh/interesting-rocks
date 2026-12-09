@@ -113,6 +113,28 @@ class ExploreServiceTest {
     }
 
     @Test
+    fun `RB-SVC-06b an alert while the app is on screen is the page's card when it listens, and a notification when it does not yet or there is no page REQ-12`() {
+        rig.rt.appVisible = true
+        rig.startService()
+        rig.walkIn()
+        assertEquals("the page heard it, so no notification", 0, rig.alertNotifications().size)
+        assertEquals(1, rig.events.shown.size)
+
+        // AN-04 (review 2): the activity has resumed but the page has not attached its listener yet.
+        rig.events.listening = false
+        rig.rt.clearEngineState()
+        rig.walkIn(60_000)
+        assertEquals(1, rig.alertNotifications().size)
+        assertEquals(1, rig.events.shown.size)
+
+        // No page at all (the plugin's events were let go).
+        rig.rt.setEvents(null)
+        rig.rt.clearEngineState()
+        rig.walkIn(120_000)
+        assertEquals(2, rig.alertNotifications().size)
+    }
+
+    @Test
     fun `RB-SVC-07 the engine's next plan is passed to the source when it changes and not when it does not REQ-12`() {
         rig.startService()
         rig.source.deliver(rig.fix(0, 60.0))
