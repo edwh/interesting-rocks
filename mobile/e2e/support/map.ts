@@ -47,6 +47,12 @@ export async function listCount(page: Page): Promise<number> {
   return m ? Number(m[1].replace(/,/g, '')) : NaN
 }
 
+/** The List button's number once it has one (while the places in view are being counted the button has none). */
+export async function settledCount(page: Page): Promise<number> {
+  await expect.poll(() => listCount(page), { message: 'the number on the List button' }).not.toBeNaN()
+  return listCount(page)
+}
+
 /** Starts the app and closes the Welcome sheet, so the map is what is in front. */
 export async function startOnMap(page: Page, o: StartOptions = {}): Promise<Beacon[]> {
   const beacons = await startApp(page, o)
