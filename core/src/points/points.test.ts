@@ -327,3 +327,49 @@ describe('points file queries', () => {
     expect(sumN).toBe((4000 * 4001) / 2)
   })
 })
+
+describe('points file golden queries', () => {
+  // The points file of fixture v1 and the answers to its queries, made by scripts/app/lib/make-points-queries.mjs from a
+  // linear scan; the Kotlin reader runs the same two files.
+  const hex = (name: string) =>
+    Uint8Array.from(
+      readFileSync(new URL(`../../fixtures/places/${name}`, import.meta.url), 'utf8')
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((h) => parseInt(h, 16)),
+    )
+  const queries = JSON.parse(readFileSync(new URL('../../fixtures/places/points-queries.json', import.meta.url), 'utf8')) as {
+    radiusQueries: Array<{ name: string; lat5: number; lon5: number; radiusM: number; expect: number[] }>
+    boxQueries: Array<{ name: string; box: { la0: number; la1: number; lo0: number; lo1: number }; expect: number[] }>
+  }
+  const file = PointsFile.parse(hex('v1/points.hex'))
+
+  it('CU-PTS-23 the fixture file parses and holds the 267 places of fixture v1 [REQ-15]', () => {
+    expect(file.recordCount).toBe(267)
+    expect(file.header.layerCount).toBe(18)
+  })
+
+  it('CU-PTS-24 the 12 radius queries return the stated row numbers, nearest first [REQ-06][REQ-12]', () => {
+    expect(queries.radiusQueries).toHaveLength(12)
+    for (const q of queries.radiusQueries) {
+      expect(file.within(q.lat5, q.lon5, q.radiusM).map((h) => h.n), q.name).toEqual(q.expect)
+    }
+    // at least one query returns nothing, one returns many, one has ties on a single point
+    const sizes = queries.radiusQueries.map((q) => q.expect.length)
+    expect(Math.min(...sizes)).toBe(0)
+    expect(Math.max(...sizes)).toBeGreaterThan(20)
+  })
+
+  it('CU-PTS-25 the 6 box queries return the stated row numbers [REQ-03]', () => {
+    expect(queries.boxQueries).toHaveLength(6)
+    for (const q of queries.boxQueries) expect(file.rowsInBox(q.box), q.name).toEqual(q.expect)
+  })
+
+  it('CU-PTS-26 places on one identical point come back in row order and at distance 0 [REQ-12]', () => {
+    const q = queries.radiusQueries.find((x) => x.name.startsWith('six places'))
+    const hits = file.within((q as (typeof queries.radiusQueries)[number]).lat5, (q as (typeof queries.radiusQueries)[number]).lon5, 10)
+    expect(hits).toHaveLength(6)
+    expect(hits.every((h) => h.distM === 0)).toBe(true)
+    expect(hits.map((h) => h.n)).toEqual([...hits.map((h) => h.n)].sort((a, b) => a - b))
+  })
+})
