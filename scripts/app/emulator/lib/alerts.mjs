@@ -220,14 +220,14 @@ export const WALK_MPS = 4
 export const distM = (a, b) => Math.hypot((b[0] - a[0]) * 111_320, (b[1] - a[1]) * 111_320 * Math.cos((a[0] * Math.PI) / 180))
 
 /**
- * The next position of a walk from `from` towards `to`: at most `paceMps` times the seconds since the last one, 10 m at
- * least, and never leaving less than 10 m to go (a request with a minimum distance of 5 m would not deliver so short a
- * last step).
+ * The next position of a walk from `from` towards `to`: at most `paceMps` times the seconds since the last one, `minM`
+ * at least, and never leaving less than `minM` to go: a request delivers no position that moved less than its minimum
+ * distance (5 m at level 0, 30 m at level 1), so `minM` is that plus a margin.
  */
-export function nextLeg(from, to, { sinceMs, paceMps = WALK_MPS }) {
+export function nextLeg(from, to, { sinceMs, paceMps = WALK_MPS, minM = 10 }) {
   const d = distM(from, to)
-  const step = Math.max(10, (paceMps * sinceMs) / 1000)
-  if (d <= step + 10) return to
+  const step = Math.max(minM, (paceMps * sinceMs) / 1000)
+  if (d <= step + minM) return to
   const f = step / d
   return [from[0] + (to[0] - from[0]) * f, from[1] + (to[1] - from[1]) * f]
 }
@@ -242,9 +242,10 @@ export function nextLeg(from, to, { sinceMs, paceMps = WALK_MPS }) {
  */
 export async function walk(points, { settleMs = 800 } = {}) {
   let decided = 0
+  let minM = ((await dumpState()).plan?.minDistM ?? 30) + 5
   for (const target of points) {
     for (;;) {
-      const here = lastSent ? nextLeg(lastSent.p, target, { sinceMs: Date.now() - lastSent.at }) : target
+      const here = lastSent ? nextLeg(lastSent.p, target, { sinceMs: Date.now() - lastSent.at, minM }) : target
       const [lat, lon] = here
       const before = (await dumpState()).status.lastFixAtMs ?? 0
       const sentAt = deviceNowMs()
@@ -254,6 +255,7 @@ export async function walk(points, { settleMs = 800 } = {}) {
         return (s.status.lastFixAtMs ?? 0) > before ? s : null
       }, { timeoutMs: 60_000, everyMs: 700 })
       decided++
+      minM = (st.plan?.minDistM ?? 30) + 5
       const minGap = Math.max(0, Math.round((st.plan?.intervalMs ?? 20_000) / 2)) + settleMs
       const wait = sentAt + minGap - deviceNowMs()
       if (wait > 0) await until('the location request\'s minimum interval', () => deviceNowMs() >= sentAt + minGap, { timeoutMs: wait + 5_000, everyMs: 300 })
