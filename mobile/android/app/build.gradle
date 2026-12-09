@@ -27,12 +27,34 @@ android {
     androidResources {
         noCompress += ['pmtiles', 'db', 'pts', 'gz']
     }
+    // Release signing is given by the properties file named in IR_UPLOAD_PROPERTIES (storeFile, storePassword,
+    // keyAlias, keyPassword); no value is ever in the repository. With the variable unset the release is unsigned.
+    def uploadProps = new Properties()
+    def uploadPropsPath = System.getenv('IR_UPLOAD_PROPERTIES')
+    if (uploadPropsPath) {
+        def uploadPropsFile = new File(uploadPropsPath)
+        if (!uploadPropsFile.isFile()) throw new GradleException('IR_UPLOAD_PROPERTIES names a file that does not exist')
+        uploadPropsFile.withInputStream { uploadProps.load(it) }
+    } else {
+        logger.warn('release is UNSIGNED: IR_UPLOAD_PROPERTIES is not set')
+    }
+    signingConfigs {
+        if (uploadPropsPath) {
+            upload {
+                storeFile new File(uploadProps.getProperty('storeFile'))
+                storePassword uploadProps.getProperty('storePassword')
+                keyAlias uploadProps.getProperty('keyAlias')
+                keyPassword uploadProps.getProperty('keyPassword')
+            }
+        }
+    }
     buildTypes {
         debug {
             // Installs beside a release build; src/debug also renames the app and allows cleartext to the emulator host.
             applicationIdSuffix ".dev"
         }
         release {
+            if (uploadPropsPath) signingConfig signingConfigs.upload
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

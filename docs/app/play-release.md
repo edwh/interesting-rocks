@@ -1,0 +1,44 @@
+# Making a Play release
+
+How a signed release of Interesting Rocks is built and where the signing key lives. Nothing secret is in the
+repository: the key and its passwords are outside it, and only their paths are written here.
+
+## The upload key
+
+- Keystore: `~/interesting-rocks-keys/upload.jks` (PKCS12, RSA 2048, alias `upload`, valid 10000 days from
+  9 December 2026). The folder is mode 700 and its files mode 600.
+- Properties file: `~/interesting-rocks-keys/upload.properties` (`storeFile`, `storePassword`, `keyAlias`,
+  `keyPassword`). The password is random, was generated on the build machine and is stored only there.
+- This is only the **upload** key. Play App Signing holds the real app signing key (Google makes and keeps it).
+  Losing the upload key is recoverable through Play Console support, but back the folder up somewhere private.
+- Never copy either file into the repository, a log or a message.
+
+## Signing in the build
+
+`mobile/android/app/build.gradle` reads the properties file named by the environment variable
+`IR_UPLOAD_PROPERTIES`. With it set, the release build type is signed with the upload key; with it unset the
+release is built unsigned and Gradle says so.
+
+## Building
+
+1. Make a clean checkout of exactly the commit to release (not a working tree with other work in it), for
+   example `git worktree add -b release/<version> ~/goldsworthy-map-release <commit>`, then `npm ci` in `core/`
+   and `mobile/` of that checkout only.
+2. Raise `VERSION` for a new upload (`versionCode = MAJOR*1000000 + MINOR*10000 + PATCH*100 + RESPIN`, so 0.1.0 is
+   10000; Play will not take the same code twice, so use RESPIN for a rebuild of the same version).
+3. Run `scripts/app/release-aab.sh`. It runs `make data`, the web build with `IR_BUILD=release` and no server or
+   data address, `npx cap sync android`, and `./gradlew --no-daemon :app:bundleRelease :app:assembleRelease`, then
+   checks the results: signed by the upload key, package exactly `io.github.edwh.interestingrocks`, `versionName`,
+   target SDK 36, not debuggable, no cleartext traffic, no `ACCESS_BACKGROUND_LOCATION`, and the data snapshot,
+   points file and overview map inside.
+4. Smoke-test the APK on the project's emulator before uploading (`scripts/app/emulator.sh`, with
+   `IR_APP_ID=io.github.edwh.interestingrocks`, serial `emulator-5580` only), with the network off: the map with
+   clusters over Britain must appear and the log must show no fatal exception.
+5. Upload `mobile/android/app/build/outputs/bundle/release/app-release.aab` to the Internal testing track of the
+   app in the Play Console.
+
+## Facts about the first release
+
+- Version 0.1.0, version code 10000, built from commit 6f1da2d with no server address (the account screens stay
+  quiet).
+- The package name is permanent after the first upload.
