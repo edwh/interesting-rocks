@@ -43,6 +43,9 @@ the reviews cite.
 
 > Ask for alerts by default. (9 December 2026)
 
+> Also when [you] adjust the setting it's not clear that you need to click to enable notifs; needs to happen
+> automatically. (9 December 2026)
+
 ## Requirements
 
 | Id | Requirement | How we know it is met |
