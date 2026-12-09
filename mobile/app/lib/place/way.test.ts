@@ -21,17 +21,17 @@ const base = (over: Partial<WayInput> = {}): WayInput => ({
 })
 
 describe('isArrived', () => {
-  it('CU-WAY-01 an exact place counts as reached at 25 m or less with accuracy 50 m or better [REQ-06]', () => {
+  it('AU-WAY-11 an exact place counts as reached at 25 m or less with accuracy 50 m or better [REQ-06]', () => {
     expect(isArrived({ distanceM: 25, accuracyM: 8, approx: false })).toBe(true)
     expect(isArrived({ distanceM: 25.1, accuracyM: 8, approx: false })).toBe(false)
     expect(isArrived({ distanceM: 0, accuracyM: 50, approx: false })).toBe(true)
   })
-  it('CU-WAY-02 an approximate place counts at 100 m or less [REQ-06]', () => {
+  it('AU-WAY-12 an approximate place counts at 100 m or less [REQ-06]', () => {
     expect(isArrived({ distanceM: 100, accuracyM: 10, approx: true })).toBe(true)
     expect(isArrived({ distanceM: 100.5, accuracyM: 10, approx: true })).toBe(false)
     expect(isArrived({ distanceM: 60, accuracyM: 10, approx: false })).toBe(false)
   })
-  it('CU-WAY-03 poor accuracy is never "here", whatever the distance [REQ-06]', () => {
+  it('AU-WAY-13 poor accuracy is never "here", whatever the distance [REQ-06]', () => {
     expect(isArrived({ distanceM: 3, accuracyM: 50.1, approx: false })).toBe(false)
     expect(isArrived({ distanceM: 3, accuracyM: 120, approx: true })).toBe(false)
   })
