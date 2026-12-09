@@ -6,16 +6,27 @@ Interesting Rocks is run by {owner}. You can write to {contact}.
 
 ## What stays on your phone
 
-The places, your position, your visited places and list, and your alert settings. Your position is never sent
-anywhere. Reports say whether you were at the place and how good the GPS was; they do not say where you are.
-The only position that is sent is a new position for a place, if you choose to give one.
+The places, your position, your visited places and list, and your alert settings. The app sends your position to
+no one, with one exception that you control: the map pictures (see below). Reports say whether you were at the
+place, how far from it you were (rounded up in steps of 25 metres, and never more than 500 metres) and how good
+the GPS was; they do not say where you are. The only position that is sent is a new position for a place, if you
+choose to give one.
 
 ## What leaves your phone, and when
 
 - When you search for a town or postcode and ask it to look it up, the text you typed goes to postcodes.io.
-- When online map detail is on, your phone asks OpenStreetMap for the map of the area you are looking at.
-  Their servers can see your phone's internet address and the area.
-- When you open a photo, it is fetched from Wikimedia Commons or Geograph, who can see your internet address.
+- When online map detail is on, your phone asks OpenStreetMap for the map pictures of the area you are looking
+  at. If you have the map following you, that area is where you are: the pictures asked for then are no finer
+  than squares about 2.5 kilometres across (about 1.5 kilometres in the north of Britain). If you move the map
+  by hand to where you are and zoom in, the pictures are as fine as the street, and the address of each one says
+  roughly where you are. OpenStreetMap's servers can see your phone's internet address and those addresses.
+  Online map detail is on until you switch it off in Settings; with it off, no position or map area is sent.
+- When a place card opens, its photos are fetched from Wikimedia Commons or Geograph, or, for a few Geograph
+  photos that we keep a copy of, from GitHub Pages. Whoever serves a photo can see your internet address and which
+  photo you asked for.
+- The app asks our server, or the data host we use, whether there are newer places, and for what other people have
+  said about the places on a card. It does this without you signing in, and it says which places, never where you
+  are. They see your internet address for that moment and do not keep it beyond the short-lived logs below.
 - If you sign in: your email address, and the reports, visited places and list you send, go to our server.
   Reports keep the day, not the time.
 - When you suggest a data source, what you write goes to our server.
@@ -51,3 +62,7 @@ Interesting Rocks is for people aged 13 and over.
 ## Backups
 
 Android's backup can keep your lists and reports. It leaves out the places and your sign-in.
+
+## Changes to this notice
+
+This version is dated 9 December 2026. The privacy page of our website always has the latest version.

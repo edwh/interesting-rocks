@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_TILE_URL, DEFAULT_WEBSITE_URL, hostOf } from '@rocks/core/config'
+import { POSTCODES_BASE } from '~/lib/adapters/geocoder/postcodes'
+import { OSM_FOLLOW_MAX_ZOOM } from '~/lib/map/baseLayers/OsmLayer'
 import { PRIVACY_VALUES, fillPrivacy, parsePrivacy } from './privacy'
 
 // The shipped notice, read from disk (the app gets it from the build; see mobile/modules/privacy.ts). Node's types are
@@ -43,5 +46,47 @@ describe('parsePrivacy', () => {
     expect(headings.length).toBeGreaterThanOrEqual(8)
     const all = JSON.stringify(blocks)
     for (const name of ['postcodes.io', 'OpenStreetMap', 'Wikimedia Commons']) expect(all).toContain(name)
+  })
+})
+
+describe('the shipped notice says what the app does (REQ-14)', () => {
+  // Every outside host the app's code can reach, with the name the notice must give it. A host added to the code
+  // without a row here fails the first test; a row whose name the notice lacks fails the second.
+  const KNOWN_HOSTS: Record<string, string> = {
+    'tile.openstreetmap.org': 'OpenStreetMap',
+    'api.postcodes.io': 'postcodes.io',
+    'edwh.github.io': 'GitHub Pages',
+    'commons.wikimedia.org': 'Wikimedia Commons',
+    'www.geograph.org.uk': 'Geograph',
+  }
+  // The hosts the code names itself (the photo hosts come from the data, and are in the table by hand).
+  const FROM_CODE = [DEFAULT_TILE_URL, POSTCODES_BASE, DEFAULT_WEBSITE_URL]
+
+  it('AU-PRIV-04 every host the code can reach has a name, and the notice names each one [REQ-14]', async () => {
+    const notice = await shippedNotice()
+    for (const url of FROM_CODE) {
+      const host = hostOf(url.replace('{z}/{x}/{y}.png', 'x'))
+      expect(host && KNOWN_HOSTS[host], `no name for ${url}`).toBeTruthy()
+    }
+    for (const name of Object.values(KNOWN_HOSTS)) expect(notice, name).toContain(name)
+    expect(notice).toContain('our server')
+  })
+
+  it('AU-PRIV-05 the notice never claims the position is sent nowhere, and states what following with online detail sends, from the same zoom the map uses [REQ-14]', async () => {
+    const notice = (await shippedNotice()).replace(/\s+/g, ' ')
+    expect(notice).not.toMatch(/position is never sent/i)
+    expect(notice).toContain('When a place card opens')
+    expect(notice).toContain('following you')
+    // a tile of the cap zoom at the equator, in km, is what the notice says
+    const km = (40075.016 / 2 ** OSM_FOLLOW_MAX_ZOOM).toFixed(1)
+    expect(Number(km)).toBeCloseTo(2.4, 0)
+    expect(notice).toContain('about 2.5 kilometres across')
+    expect(Math.abs(Number(km) - 2.5)).toBeLessThan(0.2)
+  })
+
+  it('AU-PRIV-06 the notice gives the report distance band the reports really send [REQ-14]', async () => {
+    const notice = (await shippedNotice()).replace(/\s+/g, ' ')
+    expect(notice).toContain('25 metres')
+    expect(notice).toContain('500 metres')
   })
 })
