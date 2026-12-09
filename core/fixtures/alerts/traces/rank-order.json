@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "name": "rank-order",
+  "about": "Seven places inside the radius at once, ranked: wanted first, then a curated layer, then tier 1 before tier 2, then nearer first, then the lower row number (two places 46 m away, one to the east and one to the west, tie on distance).",
+  "policyVersion": 1,
+  "startWall": "2026-06-14T10:00:00Z",
+  "utcOffsetMin": 0,
+  "settings": { "units": "mi", "highlightsOnly": false },
+  "layers": [
+    { "idx": 0, "key": "wells", "name": "Holy wells", "curated": false },
+    { "idx": 1, "key": "goldsworthy", "name": "Andy Goldsworthy", "curated": true }
+  ],
+  "places": [
+    { "n": 1, "id": "wells-near-tier-two", "name": "Near Tier Two", "kind": null, "layer": 0, "tier": 2, "access": 0, "approx": false, "lat": 51.20009, "lon": -1.80000 },
+    { "n": 2, "id": "wells-far-tier-one", "name": "Far Tier One", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.20080, "lon": -1.80000 },
+    { "n": 3, "id": "goldsworthy-curated-piece", "name": "Curated Piece", "kind": null, "layer": 1, "tier": 2, "access": 0, "approx": false, "lat": 51.20064, "lon": -1.80000 },
+    { "n": 4, "id": "wells-wanted-far", "name": "Wanted Far", "kind": null, "layer": 0, "tier": 2, "access": 0, "approx": false, "lat": 51.20084, "lon": -1.80000 },
+    { "n": 5, "id": "wells-near-tier-one", "name": "Near Tier One", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.20016, "lon": -1.80000 },
+    { "n": 6, "id": "wells-tie-west", "name": "Tie West", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.20000, "lon": -1.80066 },
+    { "n": 7, "id": "wells-tie-east", "name": "Tie East", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.20000, "lon": -1.79934 }
+  ],
+  "marks": { "visited": [], "wanted": ["wells-wanted-far"], "hidden": [] },
+  "state": { "fired": [], "alertLog": [] },
+  "steps": [
+    { "t": 0, "fix": { "lat": 51.20000, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
+    { "t": 5000, "fix": { "lat": 51.20000, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": {
+        "alert": {
+          "kind": "cluster", "total": 7,
+          "placeIds": [
+            "wells-wanted-far", "goldsworthy-curated-piece", "wells-near-tier-one", "wells-tie-west", "wells-tie-east", "wells-far-tier-one", "wells-near-tier-two"
+          ],
+          "title": "7 places near you",
+          "text": "Wanted Far and 6 more",
+          "lines": [
+            "Wanted Far, Holy wells, about 100 yards north",
+            "Curated Piece, Andy Goldsworthy, about 80 yards north",
+            "Near Tier One, Holy wells, about 20 yards north",
+            "Tie West, Holy wells, about 50 yards west",
+            "Tie East, Holy wells, about 50 yards east"
+          ],
+          "more": "+2 more"
+        },
+        "reason": null
+      } }
+  ]
+}

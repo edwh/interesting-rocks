@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "name": "cluster-two",
+  "about": "Two wells 44 m apart, both inside the radius: one alert of kind cluster, ranked by distance, with a line for each and no picture or credit even though the lead well has a photo.",
+  "policyVersion": 1,
+  "startWall": "2026-06-14T10:00:00Z",
+  "utcOffsetMin": 0,
+  "settings": { "units": "mi" },
+  "layers": [
+    { "idx": 0, "key": "wells", "name": "Holy wells", "curated": false }
+  ],
+  "places": [
+    {
+      "n": 1, "id": "wells-lower", "name": "Lower Well", "kind": "Holy well", "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.20000, "lon": -1.80000,
+      "photo": { "src": "https://upload.wikimedia.org/lower.jpg", "page": "https://commons.wikimedia.org/wiki/File:Lower.jpg", "licence": "CC BY 4.0", "artist": "B. Person" }
+    },
+    { "n": 2, "id": "wells-upper", "name": "Upper Well", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.20040, "lon": -1.80000 }
+  ],
+  "marks": { "visited": [], "wanted": [], "hidden": [] },
+  "state": { "fired": [], "alertLog": [] },
+  "steps": [
+    { "t": 0, "note": "43 m from the lower well, 53 m from the upper",
+      "fix": { "lat": 51.20010, "lon": -1.79940, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
+    { "t": 5000, "fix": { "lat": 51.20010, "lon": -1.79940, "acc": 30, "speed": 1.4 },
+      "expect": {
+        "alert": {
+          "kind": "cluster", "placeIds": ["wells-lower", "wells-upper"], "total": 2,
+          "title": "2 places near you",
+          "text": "Lower Well and Upper Well",
+          "bigText": null,
+          "lines": ["Lower Well, Holy wells, about 50 yards west", "Upper Well, Holy wells, about 60 yards north-west"],
+          "more": null, "credit": null, "photoSrc": null
+        },
+        "reason": null,
+        "ops": [ { "op": "fire", "placeId": "wells-lower" }, { "op": "fire", "placeId": "wells-upper" }, { "op": "log" }, { "op": "pruneLog" } ]
+      } },
+    { "t": 10000, "note": "both are told: nothing more",
+      "fix": { "lat": 51.20010, "lon": -1.79940, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle", "ops": [] } }
+  ]
+}

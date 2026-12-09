@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "name": "cluster-sweep-in",
+  "about": "Gate One is inside on two fixes and is due. Gate Two has come inside the radius only on the second fix (a streak of one), and still joins the alert, because every place inside a radius when an alert fires is told with it.",
+  "policyVersion": 1,
+  "startWall": "2026-06-14T10:00:00Z",
+  "utcOffsetMin": 0,
+  "settings": { "units": "mi" },
+  "layers": [
+    { "idx": 0, "key": "wells", "name": "Holy wells", "curated": false }
+  ],
+  "places": [
+    { "n": 1, "id": "wells-gate-one", "name": "Gate One", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.20000, "lon": -1.80000 },
+    { "n": 2, "id": "wells-gate-two", "name": "Gate Two", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.20170, "lon": -1.80000 }
+  ],
+  "marks": { "visited": [], "wanted": [], "hidden": [] },
+  "state": { "fired": [], "alertLog": [] },
+  "steps": [
+    { "t": 0, "note": "67 m south of Gate One; Gate Two is 256 m away",
+      "fix": { "lat": 51.19940, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
+    { "t": 20000, "note": "93 m from Gate One (south) and 96 m from Gate Two (north)",
+      "fix": { "lat": 51.20084, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": {
+        "alert": {
+          "kind": "cluster", "placeIds": ["wells-gate-one", "wells-gate-two"], "total": 2,
+          "title": "2 places near you", "text": "Gate One and Gate Two",
+          "lines": ["Gate One, Holy wells, about 100 yards south", "Gate Two, Holy wells, about 100 yards north"], "more": null
+        },
+        "reason": null,
+        "ops": [ { "op": "fire", "placeId": "wells-gate-one" }, { "op": "fire", "placeId": "wells-gate-two" }, { "op": "log" }, { "op": "pruneLog" } ]
+      } }
+  ]
+}

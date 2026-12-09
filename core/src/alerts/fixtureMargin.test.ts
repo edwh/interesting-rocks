@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { loadTrace, runTrace, traceNames } from './fixtures.testkit'
+import { loadTrace, runTrace, traceNames, type Trace } from './fixtures.testkit'
 
 // alerts.md 4.9, the margin rule: no fix in a trace is within 0.5 m of a radius, of twice a radius or of a place
 // where the shown distance changes, nor within 0.5 degrees of a compass boundary, so the last bit of a sin or an
@@ -24,9 +24,7 @@ describe('trace fixtures: the margin rule', () => {
   it('CU-ALERT-221 the margin check can fail: a fix 0.2 m inside a radius is reported [REQ-15]', () => {
     const trace = loadTrace('boundary-wobble')
     // 90 units south is 100.07 m from the well: 0.07 m outside the 100 m radius
-    const step = trace.steps[0]
-    expect(step).toBeDefined()
-    const edited = { ...trace, steps: [{ ...(step as object), fix: { lat: 51.1991, lon: -1.8, acc: 30, speed: 1.4 } }] } as typeof trace
+    const edited: Trace = { ...trace, steps: [{ t: 0, fix: { lat: 51.1991, lon: -1.8, acc: 30, speed: 1.4 } }] }
     const { margins } = runTrace(edited)
     expect(margins.radiusM).toBeLessThan(MIN_M)
   })

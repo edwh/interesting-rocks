@@ -1,0 +1,93 @@
+{
+  "format": 1,
+  "name": "cluster-many",
+  "about": "Eight places inside the radius: total 8, five lines and the summary \"+3 more\". Then twenty places: the model holds the nearest twelve, the total is 20, and the summary is \"+15 more\".",
+  "policyVersion": 1,
+  "startWall": "2026-06-14T10:00:00Z",
+  "utcOffsetMin": 0,
+  "settings": { "units": "mi" },
+  "layers": [
+    { "idx": 0, "key": "wells", "name": "Holy wells", "curated": false }
+  ],
+  "places": [
+    { "n": 1, "id": "wells-hill-1", "name": "Hill 1", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.20010, "lon": -1.80000 },
+    { "n": 2, "id": "wells-hill-2", "name": "Hill 2", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.20016, "lon": -1.80000 },
+    { "n": 3, "id": "wells-hill-3", "name": "Hill 3", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.20024, "lon": -1.80000 },
+    { "n": 4, "id": "wells-hill-4", "name": "Hill 4", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.20032, "lon": -1.80000 },
+    { "n": 5, "id": "wells-hill-5", "name": "Hill 5", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.20040, "lon": -1.80000 },
+    { "n": 6, "id": "wells-hill-6", "name": "Hill 6", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.20048, "lon": -1.80000 },
+    { "n": 7, "id": "wells-hill-7", "name": "Hill 7", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.20056, "lon": -1.80000 },
+    { "n": 8, "id": "wells-hill-8", "name": "Hill 8", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.20064, "lon": -1.80000 },
+    { "n": 11, "id": "wells-peak-01", "name": "Peak 01", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.30010, "lon": -1.80000 },
+    { "n": 12, "id": "wells-peak-02", "name": "Peak 02", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.30016, "lon": -1.80000 },
+    { "n": 13, "id": "wells-peak-03", "name": "Peak 03", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.30024, "lon": -1.80000 },
+    { "n": 14, "id": "wells-peak-04", "name": "Peak 04", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.30032, "lon": -1.80000 },
+    { "n": 15, "id": "wells-peak-05", "name": "Peak 05", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.30040, "lon": -1.80000 },
+    { "n": 16, "id": "wells-peak-06", "name": "Peak 06", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.30048, "lon": -1.80000 },
+    { "n": 17, "id": "wells-peak-07", "name": "Peak 07", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.30056, "lon": -1.80000 },
+    { "n": 18, "id": "wells-peak-08", "name": "Peak 08", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.30064, "lon": -1.80000 },
+    { "n": 19, "id": "wells-peak-09", "name": "Peak 09", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.30071, "lon": -1.80000 },
+    { "n": 20, "id": "wells-peak-10", "name": "Peak 10", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.30072, "lon": -1.80000 },
+    { "n": 21, "id": "wells-peak-11", "name": "Peak 11", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.30073, "lon": -1.80000 },
+    { "n": 22, "id": "wells-peak-12", "name": "Peak 12", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.30074, "lon": -1.80000 },
+    { "n": 23, "id": "wells-peak-13", "name": "Peak 13", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.30075, "lon": -1.80000 },
+    { "n": 24, "id": "wells-peak-14", "name": "Peak 14", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.30076, "lon": -1.80000 },
+    { "n": 25, "id": "wells-peak-15", "name": "Peak 15", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.30079, "lon": -1.80000 },
+    { "n": 26, "id": "wells-peak-16", "name": "Peak 16", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.30080, "lon": -1.80000 },
+    { "n": 27, "id": "wells-peak-17", "name": "Peak 17", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.30081, "lon": -1.80000 },
+    { "n": 28, "id": "wells-peak-18", "name": "Peak 18", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.30082, "lon": -1.80000 },
+    { "n": 29, "id": "wells-peak-19", "name": "Peak 19", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.30083, "lon": -1.80000 },
+    { "n": 30, "id": "wells-peak-20", "name": "Peak 20", "kind": null, "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.30084, "lon": -1.80000 }
+  ],
+  "marks": { "visited": [], "wanted": [], "hidden": [] },
+  "state": { "fired": [], "alertLog": [] },
+  "steps": [
+    { "t": 0, "fix": { "lat": 51.20000, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
+    { "t": 5000, "fix": { "lat": 51.20000, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": {
+        "alert": {
+          "kind": "cluster", "total": 8,
+          "placeIds": ["wells-hill-1", "wells-hill-2", "wells-hill-3", "wells-hill-4", "wells-hill-5", "wells-hill-6", "wells-hill-7", "wells-hill-8"],
+          "title": "8 places near you",
+          "text": "Hill 1 and 7 more",
+          "lines": [
+            "Hill 1, Holy wells, right here",
+            "Hill 2, Holy wells, about 20 yards north",
+            "Hill 3, Holy wells, about 30 yards north",
+            "Hill 4, Holy wells, about 40 yards north",
+            "Hill 5, Holy wells, about 50 yards north"
+          ],
+          "more": "+3 more"
+        },
+        "reason": null,
+        "ops": [
+          { "op": "fire", "placeId": "wells-hill-1" }, { "op": "fire", "placeId": "wells-hill-2" }, { "op": "fire", "placeId": "wells-hill-3" },
+          { "op": "fire", "placeId": "wells-hill-4" }, { "op": "fire", "placeId": "wells-hill-5" }, { "op": "fire", "placeId": "wells-hill-6" },
+          { "op": "fire", "placeId": "wells-hill-7" }, { "op": "fire", "placeId": "wells-hill-8" }, { "op": "log" }, { "op": "pruneLog" }
+        ]
+      } },
+    { "t": 600000, "fix": { "lat": 51.30000, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
+    { "t": 605000, "note": "twenty places: the model holds the nearest twelve",
+      "fix": { "lat": 51.30000, "lon": -1.80000, "acc": 30, "speed": 1.4 },
+      "expect": {
+        "alert": {
+          "kind": "cluster", "total": 20,
+          "placeIds": [
+            "wells-peak-01", "wells-peak-02", "wells-peak-03", "wells-peak-04", "wells-peak-05", "wells-peak-06",
+            "wells-peak-07", "wells-peak-08", "wells-peak-09", "wells-peak-10", "wells-peak-11", "wells-peak-12"
+          ],
+          "title": "20 places near you",
+          "text": "Peak 01 and 19 more",
+          "lines": [
+            "Peak 01, Holy wells, right here",
+            "Peak 02, Holy wells, about 20 yards north",
+            "Peak 03, Holy wells, about 30 yards north",
+            "Peak 04, Holy wells, about 40 yards north",
+            "Peak 05, Holy wells, about 50 yards north"
+          ],
+          "more": "+15 more"
+        },
+        "reason": null
+      } }
+  ]
+}
