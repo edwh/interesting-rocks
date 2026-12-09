@@ -1,0 +1,274 @@
+// What the place card shows, as data (ux.md S-08). Built from the database's card record, the layer and a few facts
+// about the person (their own visit, the connection). The rules (order, links, last seen, sources) are core's
+// `@rocks/core/places`; this file turns them into the words and links of the screen, so the component only draws.
+import { fmtBearing, fmtDate, fmtDistance } from '@rocks/core/format'
+import type { Units } from '@rocks/core/format'
+import { bearingDegrees, distanceMetres } from '@rocks/core/geo'
+import { accessKey, eyebrow, factRows, photoCredit, photoUrl, placeUrl } from '@rocks/core/places'
+import type { FactRow, SourceRef } from '@rocks/core/places'
+import type { PlaceCard } from '@rocks/core/ports'
+import { t } from '@rocks/core/text'
+
+/** The fields of a layer row the card reads. A `LayerRow` fits. */
+export interface CardLayer {
+  key: string
+  name: string
+  icon: string
+  color: string
+  attribution: string
+  licence: string
+  kinds: Readonly<Record<string, string>> | null
+  urlPrefixes: Readonly<Record<string, string>> | null
+}
+
+export interface CardInput {
+  card: PlaceCard
+  layer: CardLayer
+  /** The address the Geograph copies resolve against (the manifest's photo base). */
+  photoBase: string
+  /** The person's own visit, `YYYY-MM-DD`, or null. */
+  visitedOn: string | null
+  wanted: boolean
+  currentYear: number
+  /** The filters hide this place on the map (it was opened from a link or the list). */
+  hiddenByFilters: boolean
+  /** Photos load only when online (REQ-13). */
+  online: boolean
+}
+
+export interface CreditPart {
+  text: string
+  /** Where the part links to, or null for plain text. */
+  href: string | null
+}
+export interface CardPhoto {
+  /** The address to load, or null offline. */
+  url: string | null
+  alt: string
+  credit: { text: string; parts: CreditPart[] }
+}
+
+export type FactValue =
+  | { type: 'text'; text: string }
+  | { type: 'seen'; text: string; stale: boolean; staleText: string; link: { text: string; href: string } | null }
+  | { type: 'coords'; text: string; copy: string }
+  | { type: 'sources'; items: { text: string; href: string | null }[] }
+export interface FactView {
+  key: FactRow['key']
+  label: string
+  value: FactValue
+}
+
+export interface CardModel {
+  id: string
+  name: string
+  eyebrow: { layerName: string; group: string | null; text: string; color: string; icon: string }
+  placeLine: string | null
+  about: string | null
+  note: string | null
+  hidden: boolean
+  photos: CardPhoto[]
+  facts: FactView[]
+  dataLine: string | null
+  moreUrl: string | null
+  visited: { on: string; text: string } | null
+  wanted: boolean
+  access: 'open' | 'limited' | 'unknown' | 'gone'
+  approx: boolean
+}
+
+/** At most four photos on the card (S-08). */
+const MAX_PHOTOS = 4
+
+function accessText(key: 'open' | 'limited' | 'unknown' | 'gone'): string {
+  switch (key) {
+    case 'open':
+      return t('filters.access_open')
+    case 'limited':
+      return t('filters.access_limited')
+    case 'gone':
+      return t('filters.access_gone')
+    default:
+      return t('filters.access_unknown')
+  }
+}
+
+function sourceLabel(r: SourceRef): string {
+  const id = r.id ?? ''
+  switch (r.key) {
+    case 'src.wikidata':
+      return t('card.src.wikidata', { id })
+    case 'src.osm':
+      return t('card.src.osm')
+    case 'src.commons':
+      return t('card.src.commons')
+    case 'src.geograph':
+      return t('card.src.geograph')
+    case 'src.openplaques':
+      return t('card.src.openplaques')
+    case 'src.nhle':
+      return t('card.src.nhle', { id })
+    case 'src.hes':
+      return t('card.src.hes', { id })
+    case 'src.cadw':
+      return t('card.src.cadw', { id })
+    case 'src.gcr':
+      return t('card.src.gcr', { id })
+    case 'src.lpo':
+      return t('card.src.lpo', { id })
+    case 'src.hand':
+      return t('card.src.hand')
+    default:
+      return r.text ?? ''
+  }
+}
+
+function hostText(host: 'geograph' | 'commons'): string {
+  return host === 'geograph' ? t('card.host.geograph') : t('card.host.commons')
+}
+
+const MARK = '\u0000'
+
+/** "Photo: {artist}, {licence}, via {host}" with the artist, licence and host as links (WEB-071). */
+function creditOf(p: { artist: string; licence: string; page: string }): CardPhoto['credit'] {
+  const c = photoCredit(p)
+  const artist = c.artist || t('card.seen.unknown_who')
+  const hrefs: Record<string, string | null> = { A: c.artistHref, L: c.licenceHref, H: c.hostHref }
+  const values: Record<string, string> = { A: artist, L: c.licence, H: hostText(c.host) }
+  // The catalogue line is filled with markers, then split on them, so the order of the three parts is the catalogue's.
+  const line = t('card.credit', { artist: `${MARK}A${MARK}`, licence: `${MARK}L${MARK}`, host: `${MARK}H${MARK}` })
+  const parts: CreditPart[] = []
+  line.split(new RegExp(`${MARK}([ALH])${MARK}`)).forEach((piece, i) => {
+    if (i % 2 === 1) parts.push({ text: values[piece] as string, href: hrefs[piece] ?? null })
+    else if (piece !== '') parts.push({ text: piece, href: null })
+  })
+  return { text: parts.map((x) => x.text).join(''), parts }
+}
+
+function factView(row: FactRow): FactView {
+  switch (row.key) {
+    case 'artist':
+      return { key: row.key, label: t('card.fact.artist'), value: { type: 'text', text: row.value } }
+    case 'author':
+      return { key: row.key, label: t('card.fact.author'), value: { type: 'text', text: row.value } }
+    case 'date':
+      return { key: row.key, label: t('card.fact.date'), value: { type: 'text', text: row.value } }
+    case 'grid':
+      return { key: row.key, label: t('card.fact.grid'), value: { type: 'text', text: row.value } }
+    case 'type':
+      return {
+        key: row.key,
+        label: t('card.fact.type'),
+        value: { type: 'text', text: row.count ? t('card.fact.type_n', { type: row.value, n: row.count }) : row.value },
+      }
+    case 'access':
+      return { key: row.key, label: t('card.fact.access'), value: { type: 'text', text: accessText(row.value) } }
+    case 'seen': {
+      const s = row.value
+      let text: string
+      let link: { text: string; href: string } | null = null
+      if (s.kind === 'you') text = t('card.seen.you', { date: fmtDate(s.date, 'short') })
+      else if (s.kind === 'photo') {
+        text = t('card.seen.photo', { date: fmtDate(s.date, 'short'), who: s.who ?? t('card.seen.unknown_who') })
+        if (s.photoPage) link = { text: t('card.seen.photo_link'), href: s.photoPage }
+      } else if (s.kind === 'osm') text = t('card.seen.osm', { date: fmtDate(s.date, 'short') })
+      else text = t('card.seen.none')
+      return {
+        key: row.key,
+        label: t('card.fact.seen'),
+        value: { type: 'seen', text, stale: s.stale, staleText: t('card.seen.stale'), link },
+      }
+    }
+    case 'latlon': {
+      const coords = `${row.lat}, ${row.lon}`
+      return {
+        key: row.key,
+        label: t('card.fact.latlon'),
+        value: { type: 'coords', text: row.approx ? t('card.fact.approx', { coords }) : coords, copy: coords },
+      }
+    }
+    case 'source':
+      return {
+        key: row.key,
+        label: t('card.fact.source'),
+        value: {
+          type: 'sources',
+          items: row.value.map((r) => {
+            const label = sourceLabel(r)
+            return { text: r.n > 1 ? t('card.src.repeat', { label, n: r.n }) : label, href: r.href }
+          }),
+        },
+      }
+  }
+}
+
+/** Everything the card draws, in the website's order (WEB-070 to WEB-078). */
+export function buildCard(i: CardInput): CardModel {
+  const { place, detail } = i.card
+  const photos = i.card.photos.slice(0, MAX_PHOTOS)
+  const rows = factRows({
+    place,
+    detail,
+    photos,
+    layer: i.layer,
+    visitedOn: i.visitedOn,
+    currentYear: i.currentYear,
+  })
+  const eb = eyebrow(i.layer, detail)
+  return {
+    id: place.id,
+    name: place.name,
+    eyebrow: {
+      layerName: eb.layerName,
+      group: eb.group,
+      text: eb.group ? t('card.eyebrow', { layer: eb.layerName, group: eb.group }) : eb.layerName,
+      color: i.layer.color,
+      icon: i.layer.icon,
+    },
+    placeLine: place.place || null,
+    about: detail?.about || null,
+    note: detail?.note || null,
+    hidden: i.hiddenByFilters,
+    photos: photos.map((p) => ({
+      url: i.online ? photoUrl(i.photoBase, p.src) : null,
+      alt: t('card.photo_alt', { name: place.name, artist: p.artist }),
+      credit: creditOf(p),
+    })),
+    facts: rows.map(factView),
+    dataLine: i.layer.attribution ? t('card.data', { attribution: i.layer.attribution }) : null,
+    moreUrl: placeUrl(i.layer, place, detail),
+    visited: i.visitedOn ? { on: i.visitedOn, text: t('card.visit.done', { date: fmtDate(i.visitedOn, 'short') }) } : null,
+    wanted: i.wanted,
+    access: accessKey(place.access) ?? 'unknown',
+    approx: place.approx === 1,
+  }
+}
+
+export interface DistanceChip {
+  distanceM: number
+  bearing: number
+  /** "420 yd" */
+  text: string
+  /** "north-east" */
+  direction: string
+  /** "420 yd north-east", as shown on the chip. */
+  label: string
+  /** The name a screen reader gives the chip (card.distance_sr). */
+  sr: string
+}
+
+/** The chip under the place: how far and which way; absent with no position fix (S-08 "Distance chip"). */
+export function distanceChip(
+  fix: { lat: number; lon: number } | null,
+  place: { lat5: number; lon5: number },
+  units: Units,
+): DistanceChip | null {
+  if (!fix) return null
+  const from = [fix.lat, fix.lon] as const
+  const to = [place.lat5 / 1e5, place.lon5 / 1e5] as const
+  const distanceM = distanceMetres(from, to)
+  const bearing = bearingDegrees(from, to)
+  const text = fmtDistance(distanceM, units)
+  const direction = fmtBearing(bearing)
+  return { distanceM, bearing, text, direction, label: `${text} ${direction}`, sr: t('card.distance_sr', { distance: text, direction }) }
+}
