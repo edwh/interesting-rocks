@@ -186,6 +186,25 @@ func TestDeleteAPI(t *testing.T) {
 		}
 	})
 
+	t.Run("SV-PRIV-36 TestDelete_RecomputesStatus: the community status of a place the person reported is recomputed after the deletion [REQ-14][REQ-08]", func(t *testing.T) {
+		h := testutil.New(t)
+		d := h.NewDevice()
+		h.SignIn(d, "alice@example.org")
+		now := h.Clock.Now().Unix()
+		h.MustExec(`INSERT INTO reports(id, user_id, place_id, layer, day, outcome, band, body, body_hash, created_at)
+			SELECT '0193f0c2-7b1e-7c3a-9d4e-5a1b2c3d4e01', id, 'plaques-1201', 'plaques', '2026-12-08', 'found', 'at', '{}', x'00', ? FROM users`, now)
+		h.MustExec(`INSERT INTO place_status(place_id, seq, removed, body, changed_at) VALUES ('plaques-1201', 1, 0, '{"found":{"n":1,"last":"2026-12-08"}}', ?)`, now)
+		h.MustExec(`UPDATE counters SET value = 1 WHERE name = 'status'`)
+		h.Do("POST", "/v1/me/deletion", d.Token, nil)
+		code, _ := deletionMail(t, h)
+		if r := h.Do("POST", "/v1/me/delete", d.Token, map[string]string{"code": code}); r.Status != 200 || r.JSON()["removed"].(map[string]any)["reports"] != 1.0 {
+			t.Fatalf("%d %s", r.Status, r.Raw)
+		}
+		if h.SQLInt("SELECT removed FROM place_status WHERE place_id = 'plaques-1201'") != 1 || h.SQLInt("SELECT seq FROM place_status WHERE place_id = 'plaques-1201'") <= 1 {
+			t.Fatal("the place still counts the deleted person's report")
+		}
+	})
+
 	t.Run("SV-PRIV-35 a code from another account's mail does not delete this one [REQ-14]", func(t *testing.T) {
 		h := testutil.New(t)
 		a, b := h.NewDevice(), h.NewDevice()
