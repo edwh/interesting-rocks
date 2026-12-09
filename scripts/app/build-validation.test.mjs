@@ -338,6 +338,32 @@ describe('the threshold rules (F-16)', () => {
     passes(noTier1, { args: ['--accept', 'no-tier1:rocks'] })
   })
 
+  test('DB-VAL-F16e changed content under the baseline\'s own date and revision is refused as a stale revision, and a raised revision or --accept lets it through (data-integrity F5) [REQ-05][REQ-15]', () => {
+    const name = `${NAME}-stale`
+    const dir = copyFixture('v1', name)
+    try {
+      const out = path.join(dir, 'out')
+      const args = ['--repo', dir, '--photos-root', PHOTOS_ROOT, '--out', out, '--quiet']
+      assert.equal(runCli([...args, '--write-baseline']).status, 0)
+      assert.equal(runCli(args).status, 0, 'the same content again is the same version')
+      // A name corrected in one record: another content hash, the same newest `fetched` date, the same revision.
+      const file = path.join(dir, 'data/layers', 'rocks-1.json')
+      editJson(file, (r) => {
+        r[0].name = `${r[0].name} (corrected)`
+      })
+      const stale = runCli(args)
+      assert.equal(stale.status, 1, stale.stderr)
+      assert.ok(stale.stderr.startsWith('FAIL F-16:'), stale.stderr)
+      assert.match(stale.stderr, /raise scripts\/app\/data-revision\.txt.*--accept stale-revision/)
+      assert.equal(runCli([...args, '--accept', 'stale-revision']).status, 0)
+      fs.writeFileSync(path.join(dir, 'scripts/app/data-revision.txt'), '1\n')
+      assert.equal(runCli(args).status, 0, 'with the revision raised it builds')
+      assert.match(readJson(path.join(out, 'manifest.json')).dataVersion, /\.1\./)
+    } finally {
+      removeScratch(name)
+    }
+  })
+
   test('DB-VAL-F16d --write-baseline records the counts, and the next build against it passes; the accepted codes are in the report [REQ-15]', () => {
     const name = `${NAME}-base`
     const dir = copyFixture('v1', name)
@@ -353,6 +379,8 @@ describe('the threshold rules (F-16)', () => {
       const repo = readFixtureRepo(dir)
       repo.records.set('rocks-2', repo.records.get('rocks-2').slice(0, 1))
       writeFixtureRepo(dir, repo)
+      // (a release that changes the content also raises the revision, or the build refuses it: DB-VAL-F16e)
+      fs.writeFileSync(path.join(dir, 'scripts/app/data-revision.txt'), '1\n')
       assert.equal(runCli(args).status, 1)
       assert.equal(runCli([...args, '--accept', 'shrink:rocks']).status, 0)
       assert.deepEqual(readJson(path.join(out, 'build-report.json')).accepted, ['shrink:rocks'])

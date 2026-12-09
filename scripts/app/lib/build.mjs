@@ -67,9 +67,11 @@ export function build(o) {
   for (const L of layers) if (L.tier1_count === 0) rule(`no-tier1:${L.key}`, `layer ${L.key} has no tier 1 place`)
   const baselineFile = o.baselineFile ?? path.join(repo, 'scripts/app/baseline.json')
   let baselineUsed = false
+  let baselineVersion = null
   if (fs.existsSync(baselineFile)) {
     baselineUsed = true
     const base = JSON.parse(fs.readFileSync(baselineFile, 'utf8'))
+    baselineVersion = typeof base.dataVersion === 'string' ? base.dataVersion : null
     for (const L of layers) {
       const was = base.layers?.[L.key]?.places
       if (typeof was === 'number' && L.place_count < was * 0.8) rule(`shrink:${L.key}`, `layer ${L.key} lost more than 20 percent of its places (${was} to ${L.place_count})`)
@@ -85,6 +87,13 @@ export function build(o) {
   // ---- identity ----
   const contentHash = contentHashOfRows(layers, rows, aliases)
   const dataVersion = `${dataDate}.${revision}.${contentHash.slice(0, 8)}`
+  // The same date and revision with other content is not "newer" to any phone (data.md 3 rule 4, 11.2: equal tuples are not
+  // newer, whatever the hash), so it would never be offered or installed. The date is the newest `fetched` of the layers; a
+  // correction to a curated layer leaves it where it was. The maintainer raises data-revision.txt (or accepts it once).
+  const was = baselineVersion === null ? null : /^(\d{4}-\d{2}-\d{2})\.(\d+)\.([0-9a-f]+)$/.exec(baselineVersion)
+  if (was !== null && was[1] === dataDate && Number(was[2]) === revision && was[3] !== contentHash.slice(0, 8)) {
+    rule('stale-revision', `the content changed (${baselineVersion} to ${dataVersion}) but the date and revision are the same, so no phone would take it: raise scripts/app/data-revision.txt`)
+  }
   const dbName = `places-${dataVersion}.db`
   const ptsName = `places-${dataVersion}.pts`
 
