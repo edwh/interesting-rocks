@@ -7,7 +7,7 @@ const cluster = (id: number, count: number): MapItem => ({ kind: 'cluster', lat:
 
 describe('markerKey', () => {
   it('CU-DIFF-01 changes with everything that changes the marker, and with nothing else [REQ-03]', () => {
-    const base = { visited: new Set<number>(), wanted: new Set<number>(), selectedRow: null }
+    const base: { visited: Set<number>; wanted: Set<number>; selectedRow: number | null } = { visited: new Set<number>(), wanted: new Set<number>(), selectedRow: null }
     const k = (i: MapItem, o = base) => markerKey(i, o.visited, o.wanted, o.selectedRow)
     expect(k(place(5))).toBe(k(place(5, { lat: 52 }))) // a place keeps its marker if the position is the same row
     expect(k(place(5))).not.toBe(k(place(6)))

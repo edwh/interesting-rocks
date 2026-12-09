@@ -2,7 +2,8 @@
 // shared encoder, so a test uses the same bytes the data build writes.
 import { encodePoints } from '@rocks/core/points'
 import type { PointRecord } from '@rocks/core/points'
-import type { PinFilter } from './protocol'
+import { ITEM_CLUSTER, ITEM_PLACE, ITEM_STRIDE } from './protocol'
+import type { MapItem, PinFilter } from './protocol'
 
 export type PointSeed = Partial<PointRecord> & { n: number; lat5: number; lon5: number }
 
@@ -18,6 +19,17 @@ export async function fixturePoints(): Promise<ArrayBuffer> {
   const fs = (await import('node:fs')) as unknown as { readFileSync(p: string, enc: 'utf8'): string }
   const hex = fs.readFileSync('../core/fixtures/places/v1/points.hex', 'utf8')
   return Uint8Array.from(hex.split(/\s+/).filter(Boolean).map((h) => parseInt(h, 16))).buffer as ArrayBuffer
+}
+
+/** Items packed as a `clusters` reply holds them. */
+export function packItems(items: readonly MapItem[]): Float64Array {
+  const out = new Float64Array(items.length * ITEM_STRIDE)
+  items.forEach((it, k) => {
+    const o = k * ITEM_STRIDE
+    if (it.kind === 'cluster') out.set([ITEM_CLUSTER, it.lat, it.lon, it.count, it.id, 0, 0], o)
+    else out.set([ITEM_PLACE, it.lat, it.lon, it.row, it.layer, it.access, it.tier], o)
+  })
+  return out
 }
 
 /** A filter that lets everything through. */

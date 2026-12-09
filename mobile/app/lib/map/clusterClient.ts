@@ -146,9 +146,11 @@ export class ClusterClient {
     if (!this.isReady) this.postEarlyFilter()
   }
 
-  /** A filter given before the engine was started is sent right after its init. */
+  /** A filter, or a request, given before the engine was started is sent right after its init. */
   private postEarlyFilter(): void {
     if (this.lastFilter !== null) this.transport?.post({ t: 'filter', epoch: this.lastFilter.epoch, spec: this.lastFilter.spec })
+    if (this.clustersWait !== null) this.transport?.post(this.clustersWait.msg)
+    if (this.expandWait !== null) this.transport?.post(this.expandWait.msg)
   }
 
   private receive(from: Transport, m: FromWorker): void {
@@ -210,8 +212,9 @@ export class ClusterClient {
     this.startInline()
     const t = this.transport as Transport | null
     if (t === null) return
-    // startInline already sent the filter when the worker never got ready; otherwise it is sent here.
-    if (this.lastFilter !== null && this.isReady) t.post({ t: 'filter', epoch: this.lastFilter.epoch, spec: this.lastFilter.spec })
+    // startInline already sent all of this when the worker never got ready; otherwise it is sent here.
+    if (!this.isReady) return
+    if (this.lastFilter !== null) t.post({ t: 'filter', epoch: this.lastFilter.epoch, spec: this.lastFilter.spec })
     if (this.clustersWait !== null) t.post(this.clustersWait.msg)
     if (this.expandWait !== null) t.post(this.expandWait.msg)
   }

@@ -235,6 +235,16 @@ describe('ClusterClient', () => {
     expect(i.inline.posted.map((m) => m.t)).toEqual(['init', 'filter'])
   })
 
+  it('CU-CLIENT-14 sends a clusters request made before init after the init, and answers it [REQ-03]', async () => {
+    const s = setup()
+    const p = s.client.clusters(WORLD, 5)
+    void s.client.init(buildPoints(GRID), 8)
+    expect(s.worker.posted.map((m) => m.t)).toEqual(['init', 'clusters'])
+    const m = s.worker.last('clusters')
+    s.worker.reply({ t: 'clusters', seq: m.seq, epoch: m.epoch, items: new Float64Array(0), total: 0 })
+    expect((await p)?.total).toBe(0)
+  })
+
   it('CU-CLIENT-12 closes the transport on dispose and answers nothing afterwards [REQ-03]', async () => {
     const s = setup()
     await ready(s)

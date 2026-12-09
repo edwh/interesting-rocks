@@ -1,0 +1,502 @@
+// The map (architecture.md 9.1): owns the Leaflet map, the base layers, the pin layers and the position layers, asks
+// the cluster client for what is in view, switches between DOM markers and a canvas, and turns taps into events.
+// MapView.vue is the only Vue file that touches it. The decisions are in rules.ts, hit.ts, position.ts and the
+// files they sit beside; this class wires them to Leaflet, so it is thin on rules and is exercised in the browser
+// tests as well as in MapController.test.ts.
+import L from 'leaflet'
+import type { Cancel, Clock, Fix } from '@rocks/core/ports'
+import { tn } from '@rocks/core/text'
+import { t } from '@rocks/core/text'
+import { PIN_HIT_TARGET_PX } from '@rocks/core/icons'
+import type { NearArea } from '@rocks/core/filters'
+import type { ClusterClient } from './clusterClient'
+import { hitTest } from './hit'
+import type { HitItem } from './hit'
+import type { BaseLayerManager } from './baseLayers/manager'
+import type { AttributionItem } from './baseLayers/BaseLayer'
+import { LabelCache } from './LabelCache'
+import { PinCanvasLayer } from './PinCanvasLayer'
+import { PinDomLayer } from './PinDomLayer'
+import { NearLayer, PositionLayer } from './PositionLayer'
+import { FOLLOW_MIN_ZOOM, Throttled, followStep } from './position'
+import type { FollowEvent, FollowMode } from './position'
+import { layerLooks } from './pinLook'
+import type { LayerLook } from './pinLook'
+import { LIGHT_PALETTE, readPalette } from './pinSprites'
+import type { Palette } from './pinSprites'
+import { itemCount, unpackItems } from './protocol'
+import type { MapItem, PinFilter } from './protocol'
+import { ViewSaver, clusterZoom, drawOrder, nextDrawMode, paddedBbox, startView, withSelected } from './rules'
+import type { DrawMode, SavedView, SelectedPin } from './rules'
+
+export type ClusterPort = Pick<ClusterClient, 'filter' | 'clusters' | 'expand' | 'dispose'>
+
+/** What a move end tells the page: the view in degrees and in integers of 1e-5 degree (the places store's box). */
+export interface MapMove {
+  centre: [number, number]
+  zoom: number
+  box: { la0: number; la1: number; lo0: number; lo1: number }
+}
+
+export interface MapEvents {
+  /** After every move or zoom has finished. */
+  move(view: MapMove): void
+  /** One place was tapped (or activated from the keyboard). */
+  select(row: number): void
+  /** Several places lie under the tap: the "Which place?" chooser, nearest to the touch first. */
+  choose(rows: number[]): void
+  /** A tap on empty map. */
+  emptyTap(): void
+  /** What is drawn after each answer: items, places they stand for, and the mode. */
+  shown(s: { items: number; places: number; mode: DrawMode }): void
+  /** True when an answer is taking longer than `mapBusyAfterMs`. */
+  busy(on: boolean): void
+  /** Follow mode changed by the person (a drag or a zoom by hand). */
+  follow(mode: FollowMode): void
+  /** The base layers changed: what is drawn, and the credit to show. */
+  base(s: { overviewOff: boolean; attribution: AttributionItem[] }): void
+}
+
+export interface ControllerDeps {
+  clock: Clock
+  delays: { mapMoveDebounceMs: number; mapFilterDebounceMs: number; mapBusyAfterMs: number; viewSaveDebounceMs: number }
+  client: ClusterPort
+  bases: BaseLayerManager
+  labels: LabelCache | null
+  saveView: (v: SavedView) => void
+  log: (level: 'info' | 'warn', msg: string) => void
+  reducedMotion: () => boolean
+  events: MapEvents
+}
+
+/** The pane names: pins below the position layers, the start point's circle below the pins. */
+const PANE = { near: 'ir-near', canvas: 'ir-pins-canvas', dom: 'ir-pins-dom', position: 'ir-position' } as const
+
+export class MapController {
+  private map: L.Map | null = null
+  private canvas: PinCanvasLayer | null = null
+  private dom: PinDomLayer | null = null
+  private position: PositionLayer | null = null
+  private near: NearLayer | null = null
+  private root: HTMLElement | null = null
+
+  private mode: DrawMode | null = null
+  private raw: MapItem[] = []
+  private looks: ReadonlyMap<number, LayerLook> = new Map()
+  private layerNames: ReadonlyMap<number, string> = new Map()
+  private visited: ReadonlySet<number> = new Set()
+  private wanted: ReadonlySet<number> = new Set()
+  private selected: SelectedPin | null = null
+  private palette: Palette = LIGHT_PALETTE
+
+  private followMode: FollowMode = 'off'
+  private fix: Fix | null = null
+  private heading: number | null = null
+  /** True while a move we started is under way, so it is not mistaken for the person's own. */
+  private programmatic = false
+  private dotGate: Throttled<Fix> | null = null
+  private coneGate: Throttled<{ fix: Fix | null; heading: number | null }> | null = null
+
+  private pendingFilter: PinFilter | null = null
+  private filterTimer: Cancel | null = null
+  private moveTimer: Cancel | null = null
+  private busyTimer: Cancel | null = null
+  private busyOn = false
+  private replies = 0
+  private work = 0
+  private idleWaiters: Array<() => void> = []
+  private readonly viewSaver: ViewSaver
+  private disposed = false
+
+  constructor(private readonly d: ControllerDeps) {
+    this.viewSaver = new ViewSaver({ clock: d.clock, delayMs: d.delays.viewSaveDebounceMs, save: d.saveView })
+  }
+
+  /** Creates the map in `el` at the start view and puts the base layers and the pin layers on it. */
+  mount(el: HTMLElement, saved: SavedView | null): L.Map {
+    const animate = !this.d.reducedMotion()
+    const map = L.map(el, { zoomControl: false, attributionControl: false, minZoom: 4, maxZoom: 19, zoomAnimation: animate, fadeAnimation: animate, markerZoomAnimation: animate })
+    this.map = map
+    this.root = el
+    const pane = (name: string, z: number, noEvents: boolean): void => {
+      const p = map.createPane(name)
+      p.style.zIndex = String(z)
+      if (noEvents) p.style.pointerEvents = 'none'
+    }
+    pane(PANE.near, 560, true)
+    pane(PANE.canvas, 600, true)
+    pane(PANE.dom, 601, false)
+    pane(PANE.position, 650, true)
+
+    this.palette = readPalette(el)
+    this.canvas = new PinCanvasLayer(map, PANE.canvas)
+    this.dom = new PinDomLayer(map, PANE.dom, { onActivate: (item, point) => this.activate(item, point) })
+    this.position = new PositionLayer(map, PANE.position)
+    this.near = new NearLayer(map, PANE.near)
+    const clock = this.d.clock
+    this.dotGate = new Throttled<Fix>(clock, 1000, (f) => this.position?.setFix(f))
+    this.coneGate = new Throttled(clock, 100, (v) => this.position?.setHeading(v.fix, v.heading))
+
+    const start = startView(saved)
+    if (start.kind === 'view') map.setView(start.centre, start.zoom, { animate: false })
+    else map.fitBounds(start.bounds, { padding: [start.padding, start.padding], animate: false })
+
+    map.on('moveend', () => this.onMoveEnd())
+    map.on('zoomend', () => this.position?.refreshCircle(this.fix))
+    map.on('click', (e: L.LeafletMouseEvent) => this.tap(e.containerPoint))
+    map.on('dragstart', () => this.followEvent('drag'))
+    map.on('zoomstart', () => {
+      if (!this.programmatic) this.followEvent('zoom-by-hand')
+    })
+    el.setAttribute('role', 'group')
+    el.setAttribute('aria-label', t('map.label'))
+    void this.d.bases.attach(map).then(() => this.announceBase())
+    this.onMoveEnd()
+    return map
+  }
+
+  // ---- what the page tells the map ---------------------------------------------------------------------------
+
+  /** The layers' colours, glyphs and names, for the pins and their labels. */
+  setLayers(rows: ReadonlyArray<{ idx: number; color: string; ink: string; icon: string; name: string }>): void {
+    this.looks = layerLooks(rows)
+    this.layerNames = new Map(rows.map((r) => [r.idx, r.name]))
+    this.render()
+  }
+
+  /** Visited and wanted rows: a badge changes without any rebuild of the index. */
+  setMarks(visited: ReadonlySet<number>, wanted: ReadonlySet<number>): void {
+    this.visited = visited
+    this.wanted = wanted
+    this.render()
+  }
+
+  /** Which places to show. Changes within the debounce are coalesced; only the latest is sent. */
+  setFilter(spec: PinFilter): void {
+    this.pendingFilter = spec
+    this.filterTimer?.()
+    this.begin()
+    this.filterTimer = this.d.clock.after(this.d.delays.mapFilterDebounceMs, () => {
+      this.filterTimer = null
+      const s = this.pendingFilter
+      this.pendingFilter = null
+      if (s === null) return this.end()
+      void this.d.client.filter(s).then((r) => {
+        if (r !== null) this.requestNow()
+        this.end()
+      })
+    })
+  }
+
+  /** The place whose card is open: drawn larger, on top, even when a filter would hide it. */
+  setSelected(sel: SelectedPin | null): void {
+    this.selected = sel
+    this.render()
+  }
+
+  /** The start point of Places near, with its circle, or null for none. */
+  setNear(area: NearArea | null): void {
+    this.near?.set(area === null ? null : { centre: [area.centre[0], area.centre[1]], radiusM: area.radiusM })
+  }
+
+  /** My position and heading. While following, the map re-centres on each fix. */
+  setFix(fix: Fix | null, heading: number | null): void {
+    this.fix = fix
+    this.heading = heading
+    if (fix === null) {
+      this.dotGate?.cancel()
+      this.coneGate?.cancel()
+      this.position?.clear()
+      return
+    }
+    this.dotGate?.push(fix)
+    this.coneGate?.push({ fix, heading })
+    const step = followStep(this.followMode, 'fix')
+    if (step.recentre) this.centreOn(fix, false)
+  }
+
+  /** Follow mode set from outside (the Locate button). `centre` pans to my position now, zoom at least 15. */
+  setFollow(mode: FollowMode): void {
+    const step = followStep(this.followMode, mode === 'centre' ? 'locate' : 'stop')
+    this.followMode = step.mode
+    if (step.recentre && this.fix !== null) this.centreOn(this.fix, true)
+  }
+
+  /** Centres on a point at this zoom or closer, keeping the zoom if it is already closer. */
+  flyTo(point: [number, number], minZoom: number): void {
+    const map = this.map
+    if (map === null) return
+    this.programmatic = true
+    map.setView(point, Math.max(map.getZoom(), minZoom), { animate: !this.d.reducedMotion() })
+  }
+
+  fit(b: { minLat: number; maxLat: number; minLon: number; maxLon: number }, o: { padding: number; maxZoom?: number }): void {
+    const map = this.map
+    if (map === null) return
+    this.programmatic = true
+    map.fitBounds([[b.minLat, b.minLon], [b.maxLat, b.maxLon]], { padding: [o.padding, o.padding], maxZoom: o.maxZoom, animate: !this.d.reducedMotion() })
+  }
+
+  zoomBy(delta: 1 | -1): void {
+    this.map?.setZoom(Math.max(4, Math.min(19, (this.map?.getZoom() ?? 5) + delta)))
+  }
+
+  /** The online tiles over the overview, or off. */
+  setOsm(wanted: boolean): void {
+    void this.d.bases.setOsm(wanted).then(() => this.announceBase())
+  }
+
+  /** The theme changed: the drawings take the colours of the tokens again. */
+  refreshTheme(): void {
+    if (this.root !== null) this.palette = readPalette(this.root)
+    this.render()
+  }
+
+  /** The container changed size. */
+  resized(): void {
+    this.map?.invalidateSize()
+  }
+
+  /** The app is going to the background: the view is saved now. */
+  flush(): void {
+    this.viewSaver.flush()
+  }
+
+  view(): MapMove | null {
+    return this.map === null ? null : this.currentMove(this.map)
+  }
+
+  dispose(): void {
+    this.disposed = true
+    this.viewSaver.flush()
+    this.filterTimer?.()
+    this.moveTimer?.()
+    this.busyTimer?.()
+    this.dotGate?.cancel()
+    this.coneGate?.cancel()
+    this.canvas?.hide()
+    this.dom?.hide()
+    this.position?.clear()
+    this.near?.clear()
+    this.d.bases.dispose()
+    this.d.client.dispose()
+    this.map?.remove()
+    this.map = null
+    for (const w of this.idleWaiters.splice(0)) w()
+  }
+
+  // ---- the test seam (window.__IR_TEST__.api.map) ------------------------------------------------------------
+
+  /** Resolves when no request or debounce is outstanding. */
+  idle(): Promise<void> {
+    if (this.work === 0) return Promise.resolve()
+    return new Promise((resolve) => this.idleWaiters.push(resolve))
+  }
+
+  testApi(): {
+    view(): { lat: number; lon: number; zoom: number }
+    drawn(): { mode: DrawMode | null; items: MapItem[] }
+    hit(x: number, y: number): unknown
+    setView(lat: number, lon: number, zoom: number): Promise<void>
+    idle(): Promise<void>
+  } {
+    return {
+      view: () => {
+        const m = this.view()
+        return { lat: m?.centre[0] ?? 0, lon: m?.centre[1] ?? 0, zoom: m?.zoom ?? 0 }
+      },
+      drawn: () => ({ mode: this.mode, items: this.shownItems() }),
+      hit: (x, y) => this.hitAt({ x, y }),
+      setView: async (lat, lon, zoom) => {
+        this.programmatic = true
+        this.map?.setView([lat, lon], zoom, { animate: false })
+        await this.idle()
+      },
+      idle: () => this.idle(),
+    }
+  }
+
+  // ---- inside --------------------------------------------------------------------------------------------------
+
+  private begin(): void {
+    this.work++
+  }
+
+  private end(): void {
+    this.work = Math.max(0, this.work - 1)
+    if (this.work === 0) for (const w of this.idleWaiters.splice(0)) w()
+  }
+
+  private currentMove(m: L.Map): MapMove {
+    const b = m.getBounds()
+    const c = m.getCenter()
+    return {
+      centre: [c.lat, c.lng],
+      zoom: m.getZoom(),
+      box: {
+        la0: Math.round(b.getSouth() * 1e5),
+        la1: Math.round(b.getNorth() * 1e5),
+        lo0: Math.round(b.getWest() * 1e5),
+        lo1: Math.round(b.getEast() * 1e5),
+      },
+    }
+  }
+
+  private onMoveEnd(): void {
+    const map = this.map
+    if (map === null || this.disposed) return
+    this.programmatic = false
+    const move = this.currentMove(map)
+    this.d.events.move(move)
+    this.viewSaver.changed({ lat: move.centre[0], lon: move.centre[1], zoom: move.zoom })
+    this.moveTimer?.()
+    this.begin()
+    this.moveTimer = this.d.clock.after(this.d.delays.mapMoveDebounceMs, () => {
+      this.moveTimer = null
+      this.requestNow()
+      this.end()
+    })
+  }
+
+  /** Asks for the clusters of the padded view at the nearest whole zoom; the previous items stay drawn until it answers. */
+  private requestNow(): void {
+    const map = this.map
+    if (map === null || this.disposed) return
+    const b = map.getBounds()
+    const bbox = paddedBbox({ west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() }, 0.1)
+    this.begin()
+    this.replies++
+    if (this.busyTimer === null && !this.busyOn) {
+      this.busyTimer = this.d.clock.after(this.d.delays.mapBusyAfterMs, () => {
+        this.busyTimer = null
+        this.busyOn = true
+        this.d.events.busy(true)
+      })
+    }
+    void this.d.client.clusters(bbox, clusterZoom(map.getZoom())).then((r) => {
+      if (r !== null && !this.disposed) this.apply(unpackItems(r.items), itemCount(r.items))
+      this.replies--
+      if (this.replies === 0) {
+        this.busyTimer?.()
+        this.busyTimer = null
+        if (this.busyOn) {
+          this.busyOn = false
+          this.d.events.busy(false)
+        }
+      }
+      this.end()
+    })
+  }
+
+  private apply(items: MapItem[], n: number): void {
+    this.raw = items
+    this.mode = nextDrawMode(this.mode, n)
+    const places = items.reduce((s, i) => s + (i.kind === 'cluster' ? i.count : 1), 0)
+    if (this.root !== null) {
+      if (this.mode === 'canvas') {
+        this.root.setAttribute('role', 'img')
+        this.root.setAttribute('aria-label', tn('map.label_count', places))
+      } else {
+        this.root.setAttribute('role', 'group')
+        this.root.setAttribute('aria-label', t('map.label'))
+      }
+    }
+    this.render()
+    this.d.events.shown({ items: n, places, mode: this.mode })
+  }
+
+  /** Items as drawn: the reply plus the selected place when the reply does not hold it. */
+  private shownItems(): MapItem[] {
+    return withSelected(this.raw, this.selected)
+  }
+
+  private render(): void {
+    if (this.map === null || this.mode === null || this.disposed) return
+    const items = this.shownItems()
+    const selectedRow = this.selected?.row ?? null
+    if (this.mode === 'canvas') {
+      this.dom?.hide()
+      this.canvas?.show()
+      this.canvas?.set(items, { looks: this.looks, visited: this.visited, wanted: this.wanted, selectedRow, palette: this.palette })
+      return
+    }
+    this.canvas?.hide()
+    this.dom?.show()
+    const labels = this.d.labels
+    this.dom?.set(items, {
+      looks: this.looks,
+      layerNames: this.layerNames,
+      visited: this.visited,
+      wanted: this.wanted,
+      selectedRow,
+      nameOf: (row) => labels?.get(row),
+    })
+    if (labels !== null) {
+      const rows = items.flatMap((i) => (i.kind === 'place' ? [i.row] : []))
+      void labels.ensure(rows).then((loaded) => {
+        if (loaded.length > 0) this.dom?.refreshLabels(loaded)
+      })
+    }
+  }
+
+  /** The items in container pixels in draw order, for hit-testing. */
+  private hitItems(): HitItem[] {
+    const map = this.map
+    if (map === null) return []
+    return drawOrder(this.shownItems(), this.selected?.row ?? null).map((i): HitItem => {
+      const p = map.latLngToContainerPoint([i.lat, i.lon])
+      return i.kind === 'cluster' ? { kind: 'cluster', id: i.id, x: p.x, y: p.y } : { kind: 'place', row: i.row, x: p.x, y: p.y }
+    })
+  }
+
+  private hitAt(point: { x: number; y: number }) {
+    return hitTest(this.hitItems(), point, { radiusPx: PIN_HIT_TARGET_PX / 2, stackPx: 6 })
+  }
+
+  private tap(point: L.Point): void {
+    const hit = this.hitAt(point)
+    if (hit === null) return this.d.events.emptyTap()
+    if (hit.kind === 'cluster') return this.expandCluster(hit.clusterId, this.map?.containerPointToLatLng(point) ?? null)
+    if (hit.rows.length === 1) return this.d.events.select(hit.rows[0] as number)
+    this.d.events.choose(hit.rows)
+  }
+
+  /** A marker was activated: by touch it is a tap there; by keyboard it is exactly that item. */
+  private activate(item: MapItem, point: L.Point | null): void {
+    if (point !== null) return this.tap(point)
+    if (item.kind === 'place') return this.d.events.select(item.row)
+    this.expandCluster(item.id, L.latLng(item.lat, item.lon))
+  }
+
+  private expandCluster(clusterId: number, at: L.LatLng | null): void {
+    const map = this.map
+    if (map === null) return
+    void this.d.client.expand(clusterId).then((z) => {
+      if (z === null || this.map === null) return
+      this.programmatic = true
+      const target = at ?? this.map.getCenter()
+      this.map.setView(target, Math.min(Math.max(z, this.map.getZoom() + 1), this.map.getMaxZoom()), { animate: !this.d.reducedMotion() })
+    })
+  }
+
+  private centreOn(fix: Fix, start: boolean): void {
+    const map = this.map
+    if (map === null) return
+    this.programmatic = true
+    const zoom = start ? Math.max(map.getZoom(), FOLLOW_MIN_ZOOM) : map.getZoom()
+    map.setView([fix.lat, fix.lon], zoom, { animate: !this.d.reducedMotion() })
+  }
+
+  private followEvent(e: FollowEvent): void {
+    if (this.followMode === 'off') return
+    const step = followStep(this.followMode, e)
+    if (step.mode === this.followMode) return
+    this.followMode = step.mode
+    this.d.events.follow(step.mode)
+  }
+
+  private announceBase(): void {
+    const s = this.d.bases.state()
+    this.d.events.base({ overviewOff: s.overviewOff, attribution: this.d.bases.attribution() })
+  }
+}

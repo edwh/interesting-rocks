@@ -142,7 +142,7 @@ describe('OverviewLayer', () => {
 
 describe('OsmLayer and PlainBackground', () => {
   it('CU-BASE-11 is off until attached, ok when attached from zoom 10, off again when detached [REQ-13]', async () => {
-    const made: Array<{ url: string; opts: Record<string, unknown> }> = []
+    const made: Array<{ url: string; opts: L.TileLayerOptions }> = []
     const layer = new OsmLayer({
       tileUrl: 'https://tiles.example/{z}/{x}/{y}.png',
       makeLayer: (url, opts) => {

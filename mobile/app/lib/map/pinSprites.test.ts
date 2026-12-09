@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { pinGeometry } from '@rocks/core/icons'
+import type { PinVariant } from '@rocks/core/icons'
 import { LIGHT_PALETTE, paletteFrom, spriteHalf, spriteKey } from './pinSprites'
 
-const open = { access: 'open', multi: false, visited: false, wanted: false } as const
+const open: PinVariant = { access: 'open', multi: false, visited: false, wanted: false }
 
 describe('paletteFrom', () => {
   it('CU-SPRITE-01 reads each colour from the design tokens and falls back to the light value where a token is empty [REQ-03]', () => {

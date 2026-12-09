@@ -24,7 +24,8 @@ export async function makeProtomapsLayer(source: PMTiles, flavor: string, onDraw
   const g = globalThis as { L?: unknown }
   g.L ??= leaflet
   const { leafletLayer } = await import('protomaps-leaflet')
-  const layer = leafletLayer({ url: source, flavor, maxDataZoom: 9, maxZoom: 19, attribution: '' }) as L.Layer & {
+  // protomaps-leaflet carries its own copy of pmtiles; the class is the same shape, so the instance is handed over as is.
+  const layer = leafletLayer({ url: source as never, flavor, maxDataZoom: 9, maxZoom: 19, attribution: '' }) as unknown as L.Layer & {
     renderTile: (...a: unknown[]) => Promise<void>
   }
   const render = layer.renderTile.bind(layer)

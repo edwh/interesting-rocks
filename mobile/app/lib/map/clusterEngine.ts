@@ -2,6 +2,7 @@
 // filter, and Supercluster over the places that pass. No DOM and no worker API, so the worker, the main-thread
 // fallback and the tests run this same class.
 import Supercluster from 'supercluster'
+import type { PointFeature } from 'supercluster'
 import { PointsFile } from '@rocks/core/points'
 import { passMask, readColumns } from './filterMask'
 import type { Columns } from './filterMask'
@@ -16,7 +17,7 @@ export interface EngineOptions {
 }
 
 type Leaf = { i: number }
-type Props = Record<string, never>
+type Props = Record<string, unknown>
 
 const EMPTY: ClusterReply = { items: new Float64Array(0), total: 0 }
 
@@ -54,7 +55,7 @@ export class ClusterEngine {
     }
     const { mask, passing } = passMask(cols, spec)
     const at = new Int32Array(passing)
-    const features: Array<Supercluster.PointFeature<Leaf>> = new Array(passing)
+    const features: Array<PointFeature<Leaf>> = new Array(passing)
     let k = 0
     for (let r = 0; r < mask.length; r++) {
       if (mask[r] === 0) continue
