@@ -84,7 +84,9 @@ onBeforeUnmount(() => observer?.disconnect())
 </template>
 
 <style scoped>
-.body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* The rows keep some height of their own: at large text the search and the count lines fill the sheet, and the sheet
+   then scrolls (ListSheet) instead of leaving the rows no room at all. */
+.body { position: relative; flex: 1 0 auto; min-height: 12rem; display: flex; flex-direction: column; }
 .overlay { position: absolute; top: 0; left: 0; right: 0; z-index: 1; }
 .scroller { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 </style>

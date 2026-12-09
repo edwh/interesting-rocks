@@ -143,7 +143,7 @@ async function share(): Promise<void> {
 </template>
 
 <style scoped>
-.list { display: flex; flex-direction: column; gap: var(--s-3); min-height: 0; margin: 0 calc(-1 * var(--page-pad)); padding: 0 var(--page-pad); }
+.list { display: flex; flex-direction: column; gap: var(--s-3); min-height: 0; overflow-y: auto; margin: 0 calc(-1 * var(--page-pad)); padding: 0 var(--page-pad); }
 .list-half { height: 52dvh; }
 .list-full { height: calc(100dvh - var(--safe-top) - 8rem); }
 .list > :deep(.body) { margin: 0 calc(-1 * var(--page-pad)); }

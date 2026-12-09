@@ -68,6 +68,8 @@ onBeforeUnmount(stop)
 }
 .search:focus-within { outline: var(--focus-ring) solid var(--sand); outline-offset: var(--focus-offset); }
 .search-icon { color: var(--muted); flex: none; }
+/* Our own Clear button is the one: the browser's second one is not drawn. */
+.search-input::-webkit-search-cancel-button, .search-input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
 .search-input { flex: 1; min-width: 0; min-height: var(--target); border: 0; background: transparent; color: var(--ink); font: inherit; font-size: var(--fs-input); outline: none; }
 .search-clear { flex: none; min-width: var(--target); min-height: var(--target); display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; color: var(--ink); }
 </style>

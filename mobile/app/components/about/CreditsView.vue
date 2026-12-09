@@ -66,5 +66,5 @@ const emit = defineEmits<{ 'open-link': [url: string]; 'open-source': [] }>()
 .credits-layer { padding: var(--s-2) 0; border-bottom: 1px solid var(--rule); }
 .credits-line { margin: 0; }
 .credits-small { color: var(--muted); font-size: var(--fs-small); line-height: var(--lh-small); }
-.credits a { color: inherit; display: inline-block; min-height: var(--target); line-height: var(--target); }
+.credits a { color: inherit; display: inline-block; min-height: var(--target); min-width: var(--target); line-height: var(--target); }
 </style>
