@@ -332,4 +332,57 @@ func TestReports(t *testing.T) {
 			t.Fatal("not stored")
 		}
 	})
+
+	t.Run("SV-REP-24 TestReports_DailyLimit: the 151st report in 24 hours is 429 rate_limited with Retry-After until the oldest leaves the window (api.md limits) [REQ-08]", func(t *testing.T) {
+		h := testutil.New(t, testutil.Unlimited()) // the in-memory limiters off: this is the stored daily count
+		d := rkAccount(h, "alice@example.org")
+		rkPost(t, h, d, rkRep("rocks-first", "rocks"), 201) // the oldest in the window
+		h.Clock.Advance(20 * time.Hour)
+		seedReports(t, h, "alice@example.org", 148, "active", h.Clock.Now().Add(-time.Hour).Unix())
+		rkPost(t, h, d, rkRep("rocks-150th", "rocks"), 201)
+		res := h.Do("POST", "/v1/reports", d.Token, map[string]any(rkRep("rocks-151st", "rocks")))
+		if res.Status != 429 || res.Str("error") != "rate_limited" || res.Header.Get("Retry-After") != "14400" {
+			t.Fatalf("151st: %d Retry-After %q %s", res.Status, res.Header.Get("Retry-After"), res.Raw)
+		}
+		h.Clock.Advance(4*time.Hour - time.Second)
+		if res := h.Do("POST", "/v1/reports", d.Token, map[string]any(rkRep("rocks-early", "rocks"))); res.Status != 429 || res.Header.Get("Retry-After") != "1" {
+			t.Fatalf("a second early: %d Retry-After %q", res.Status, res.Header.Get("Retry-After"))
+		}
+		h.Clock.Advance(time.Second) // the first report is now 24 hours old and out of the window
+		rkPost(t, h, d, rkRep("rocks-later", "rocks"), 201)
+	})
+
+	t.Run("SV-REP-25 TestReports_ActiveLimit: with 2,000 active reports the next is 409 report_limit, a withdrawn one does not count and withdrawing one lets the next in (api.md limits) [REQ-08]", func(t *testing.T) {
+		h := testutil.New(t, testutil.Unlimited())
+		d := rkAccount(h, "alice@example.org")
+		mine := rkRep("rocks-mine", "rocks")
+		rkPost(t, h, d, mine, 201)
+		old := h.Clock.Now().Add(-72 * time.Hour).Unix() // outside the daily window
+		seedReports(t, h, "alice@example.org", 1998, "active", old)
+		seedReports(t, h, "alice@example.org", 5, "withdrawn", old)
+		rkPost(t, h, d, rkRep("rocks-2000th", "rocks"), 201)
+		res := h.Do("POST", "/v1/reports", d.Token, map[string]any(rkRep("rocks-2001st", "rocks")))
+		if res.Status != 409 || res.Str("error") != "report_limit" {
+			t.Fatalf("2001st: %d %s", res.Status, res.Raw)
+		}
+		if res := h.Do("DELETE", "/v1/reports/"+mine.id(), d.Token, nil); res.Status != 200 {
+			t.Fatalf("withdraw: %d %s", res.Status, res.Raw)
+		}
+		rkPost(t, h, d, rkRep("rocks-after", "rocks"), 201)
+	})
+}
+
+// seedReports puts n reports of distinct places straight into the database for an account, so the limit tests
+// need not post thousands.
+func seedReports(t *testing.T, h *testutil.Harness, email string, n int, status string, createdAt int64) {
+	t.Helper()
+	uid := h.SQLInt("SELECT id FROM users WHERE email = ?", email)
+	var withdrawn any
+	if status == "withdrawn" {
+		withdrawn = createdAt
+	}
+	h.MustExec(`WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ?)
+		INSERT INTO reports(id, user_id, place_id, layer, day, outcome, band, body, body_hash, status, created_at, withdrawn_at)
+		SELECT printf('seed-%s-%05d', ?, i), ?, printf('rocks-seed-%s-%05d', ?, i), 'rocks', '2026-12-08', 'found', 'at', '{}', X'00', ?, ?, ? FROM k`,
+		n, status, uid, status, status, createdAt, withdrawn)
 }
