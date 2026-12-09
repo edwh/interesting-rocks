@@ -1,0 +1,116 @@
+import type { BuildKind } from '../config/types'
+
+export type ParsedLink =
+  | { kind: 'place'; id: string }
+  | { kind: 'signin'; token: string }
+  | { kind: 'debug'; command: string; params: Record<string, string> }
+  | { kind: 'unknown' }
+
+export interface LinkContext {
+  /** The configured server address ('' when none). */
+  serverUrl: string
+  build: BuildKind
+  /** Defaults to the project's website. */
+  websiteUrl?: string
+  /** Defaults to "interestingrocks". */
+  scheme?: string
+}
+
+export const DEFAULT_LINK_SCHEME = 'interestingrocks'
+const DEFAULT_WEBSITE = 'https://edwh.github.io/interesting-rocks/'
+const MAX_LINK_LENGTH = 2048
+
+const PLACE_ID = /^[a-z0-9-]{1,80}$/
+const TOKEN = /^[A-Za-z0-9_-]{16,200}$/
+const COMMAND = /^[a-z][a-z0-9-]{0,40}$/
+
+const UNKNOWN: ParsedLink = { kind: 'unknown' }
+
+interface Parts {
+  scheme: string
+  authority: string
+  path: string
+  query: string | null
+  fragment: string | null
+}
+
+function split(url: string): Parts | null {
+  const m = /^([A-Za-z][A-Za-z0-9+.-]*):\/\/([^/?#]*)([^?#]*)(?:\?([^#]*))?(?:#(.*))?$/.exec(url)
+  if (!m) return null
+  return {
+    scheme: (m[1] ?? '').toLowerCase(),
+    authority: (m[2] ?? '').toLowerCase(),
+    path: m[3] ?? '',
+    query: m[4] ?? null,
+    fragment: m[5] ?? null,
+  }
+}
+
+/** A path without a trailing slash and without a trailing index.html, so the forms of the website compare equal. */
+function siteRoot(path: string): string {
+  return path.replace(/\/index\.html$/, '').replace(/\/+$/, '')
+}
+
+/** Decoded query pairs in order; null when a pair is not valid percent-encoding. */
+function queryPairs(query: string | null): [string, string][] | null {
+  if (query === null || query === '') return []
+  const out: [string, string][] = []
+  for (const part of query.split('&')) {
+    if (part === '') continue
+    const eq = part.indexOf('=')
+    const rawKey = eq < 0 ? part : part.slice(0, eq)
+    const rawVal = eq < 0 ? '' : part.slice(eq + 1)
+    try {
+      out.push([decodeURIComponent(rawKey), decodeURIComponent(rawVal.replace(/\+/g, ' '))])
+    } catch {
+      return null
+    }
+  }
+  return out
+}
+
+/** Reads a link the system opened the app with, or one the person tapped. Never throws. */
+export function parseLink(url: string, ctx: LinkContext): ParsedLink {
+  if (typeof url !== 'string' || url === '' || url.length > MAX_LINK_LENGTH) return UNKNOWN
+  const p = split(url)
+  if (!p) return UNKNOWN
+
+  const appScheme = (ctx.scheme ?? DEFAULT_LINK_SCHEME).toLowerCase()
+  if (p.scheme === appScheme) return parseAppLink(p, ctx)
+
+  if (p.scheme === 'https') {
+    const site = split(ctx.websiteUrl ?? DEFAULT_WEBSITE)
+    if (site && p.authority === site.authority && siteRoot(p.path) === siteRoot(site.path) && p.query === null) {
+      return p.fragment !== null && PLACE_ID.test(p.fragment) ? { kind: 'place', id: p.fragment } : UNKNOWN
+    }
+  }
+
+  const server = ctx.serverUrl === '' ? null : split(ctx.serverUrl)
+  if (server && p.scheme === server.scheme && p.authority === server.authority) {
+    if (p.scheme === 'http' && ctx.build === 'release') return UNKNOWN
+    if (p.path !== `${server.path.replace(/\/+$/, '')}/signin`) return UNKNOWN
+    const pairs = queryPairs(p.query)
+    const token = pairs?.find(([k]) => k === 't')?.[1]
+    return token !== undefined && TOKEN.test(token) ? { kind: 'signin', token } : UNKNOWN
+  }
+  return UNKNOWN
+}
+
+function parseAppLink(p: Parts, ctx: LinkContext): ParsedLink {
+  const rest = p.path.replace(/^\//, '').replace(/\/$/, '')
+  if (p.authority === 'place') {
+    return PLACE_ID.test(rest) ? { kind: 'place', id: rest } : UNKNOWN
+  }
+  if (p.authority === 'debug') {
+    if (ctx.build === 'release' || !COMMAND.test(rest)) return UNKNOWN
+    const pairs = queryPairs(p.query)
+    if (pairs === null) return UNKNOWN
+    return { kind: 'debug', command: rest, params: Object.fromEntries(pairs) }
+  }
+  return UNKNOWN
+}
+
+/** The link the share button shares: the website form, so it works for people without the app. */
+export function placeShareUrl(websiteUrl: string, id: string): string {
+  return `${websiteUrl.replace(/\/+$/, '')}/#${id}`
+}
