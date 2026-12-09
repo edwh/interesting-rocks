@@ -218,21 +218,36 @@ func WithdrawPendingTx(tx *sql.Tx, deviceID string, now time.Time) error {
 	return err
 }
 
-// SignOutDevice signs one of an account's devices out (E09). Another account's device, or an unknown id, is
-// ErrNotFound (never "forbidden", so ids do not leak). A device that is registered but already signed out is a
-// success that changes nothing (it is idempotent); device ids are 12 random bytes, so answering for them does
-// not let anyone enumerate anything.
+// SignOutDevice signs one of an account's devices out (E09). Only a device bound to this account is signed out.
+// Every other id is ErrNotFound with the same answer (SA-07): an unknown id, another account's device, and a
+// device that belongs to no account, whose waiting links must not be withdrawn by a stranger. A device this
+// account signed in before and that is now signed out (no account) is a success that changes nothing, so the
+// call stays idempotent (api.md 6.2); "signed in before" is an approved link of this account for the device.
 func (s *Store) SignOutDevice(ctx context.Context, userID int64, deviceID string) error {
 	now := s.Clock.Now()
 	return s.DB.Tx(ctx, func(tx *sql.Tx) error {
 		var owner sql.NullInt64
 		err := tx.QueryRowContext(ctx, "SELECT user_id FROM devices WHERE id = ?", deviceID).Scan(&owner)
-		if errors.Is(err, sql.ErrNoRows) || (err == nil && owner.Valid && owner.Int64 != userID) {
+		if errors.Is(err, sql.ErrNoRows) {
 			return ErrNotFound
 		}
 		if err != nil {
 			return err
 		}
-		return SignOutTx(tx, deviceID, now)
+		if owner.Valid && owner.Int64 == userID {
+			return SignOutTx(tx, deviceID, now)
+		}
+		if owner.Valid {
+			return ErrNotFound
+		}
+		var was int
+		err = tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM logins WHERE device_id = ? AND user_id = ? AND approved_at IS NOT NULL)", deviceID, userID).Scan(&was)
+		if err != nil {
+			return err
+		}
+		if was == 0 {
+			return ErrNotFound
+		}
+		return nil
 	})
 }

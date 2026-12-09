@@ -887,6 +887,39 @@ func TestSignOut(t *testing.T) {
 			t.Fatalf("the list needs an account: %d %s", r.Status, r.Raw)
 		}
 	})
+
+	t.Run("SV-AUTH-27b SA-07 an account cannot sign out a device that belongs to no account: 404 like an unknown id, and the device's waiting link still works [REQ-07]", func(t *testing.T) {
+		h := testutil.New(t)
+		a := h.NewDevice()
+		h.SignIn(a, alice)
+		stranger := h.NewDevice() // registered, never signed in, now asking for a link of its own
+		request, link := h.StartSignIn(stranger, bob)
+		r := post(h, "/v1/me/devices/"+stranger.ID+"/signout", a.Token, nil)
+		unknown := post(h, "/v1/me/devices/nonexistent0000000/signout", a.Token, nil)
+		if r.Status != 404 || errorCode(r) != "not_found" || !bytes.Equal(r.Raw, unknown.Raw) {
+			t.Fatalf("a stranger's anonymous device: %d %s; an unknown id: %d %s", r.Status, r.Raw, unknown.Status, unknown.Raw)
+		}
+		if got := approve(h, link, ""); got.Status != 200 {
+			t.Fatalf("the stranger's link was withdrawn: %d %s", got.Status, got.Raw)
+		}
+		if poll(h, stranger, request)["status"] != "approved" {
+			t.Fatal("the stranger's sign-in did not complete")
+		}
+		// The account's own device, signed out by this route before, is still idempotent (api.md 6.2).
+		b := h.NewDevice()
+		h.SignIn(b, alice)
+		for i := 0; i < 2; i++ {
+			if r := post(h, "/v1/me/devices/"+b.ID+"/signout", a.Token, nil); r.Status != 200 {
+				t.Fatalf("own device, call %d: %d %s", i+1, r.Status, r.Raw)
+			}
+		}
+		// Once that device is someone else's, alice cannot touch it.
+		h.Clock.Advance(time.Minute)
+		h.SignIn(b, bob)
+		if r := post(h, "/v1/me/devices/"+b.ID+"/signout", a.Token, nil); r.Status != 404 || !signedIn(h, b) {
+			t.Fatalf("the device now bob's: %d", r.Status)
+		}
+	})
 }
 
 func TestPoll(t *testing.T) {
