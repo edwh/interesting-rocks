@@ -13,6 +13,13 @@ export function buildPoints(seeds: readonly PointSeed[], layerCount = 8): ArrayB
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
 }
 
+/** The committed fixture points file (v1: 267 places, 18 layers). Tests run with the mobile folder as the working folder. */
+export async function fixturePoints(): Promise<ArrayBuffer> {
+  const fs = (await import('node:fs')) as unknown as { readFileSync(p: string, enc: 'utf8'): string }
+  const hex = fs.readFileSync('../core/fixtures/places/v1/points.hex', 'utf8')
+  return Uint8Array.from(hex.split(/\s+/).filter(Boolean).map((h) => parseInt(h, 16))).buffer as ArrayBuffer
+}
+
 /** A filter that lets everything through. */
 export function openFilter(layerCount = 8, over: Partial<PinFilter> = {}): PinFilter {
   return {
