@@ -32,7 +32,7 @@ function show(over: Partial<Props> = {}, state?: DraftState) {
   wrappers.push(w)
   return w
 }
-const lastState = (w: VueWrapper): DraftState => (w.props('state') as DraftState)
+const lastState = (w: VueWrapper): DraftState => (w.props() as { state: DraftState }).state
 const rowsShown = (w: VueWrapper): string[] =>
   w.findAll('[data-testid^="log-row-"]').map((x) => (x.attributes('data-testid') ?? '').replace('log-row-', ''))
 
