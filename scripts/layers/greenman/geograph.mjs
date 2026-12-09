@@ -27,6 +27,8 @@ async function getJson(url) {
     if (r?.ok) return r.json().catch(() => null);
     await sleep(5000 * (i + 1));
   }
+  // Said out loud: the paging below stops here, so the results are cut short (the source checker reads this line).
+  console.error(`fetch failed ${url}`);
   return null;
 }
 

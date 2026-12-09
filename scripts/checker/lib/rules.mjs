@@ -13,27 +13,48 @@ export const THRESHOLDS = {
   failShrinkMin: 10, // ...when that is at least 10 records (or when it returns none at all)
   lossAlarmShare: 0.03, // removals of over 3 percent of a source or layer raise an alarm...
   lossAlarmMin: 10, // ...when at least 10 places
+  lossAlarmAbs: 100, // and removals of 100 places or more always raise it, whatever the share (31,470 listed buildings)
+  retryShrinkShare: 0.01, // a source whose log shows retries and that returns over 1 percent fewer records...
+  retryShrinkMin: 5, // ...and at least 5 fewer is a failed check: the retries may have cut a page run short
   quietMoveM: 3, // a shift under 3 m is noise (coordinates rounded to 5 decimals are about 1 m apart)
   pairRadiusM: 150, // a removal and an addition of the same name this close are one place re-identified
 }
 
-// Lines in a fetch script's output that mean it carried on after a part of the fetch failed.
+// Lines in a fetch script's output that mean it carried on after a part of the fetch failed. Text is matched
+// anywhere in a line, a regular expression as it is. Each is a line one of the fetch scripts prints:
+// interests/layers.py "fetch failed", interests/run.py "layer failed", rocks "WIKIDATA FAILED", ghostsigns geo.py
+// and geo2.py "stop <query> <page> <error>" (but not with "HTTP Error 400", which is how Geograph ends a search at
+// its 1,000-result cap, seen in every real run), greenman/geograph.mjs "fetch failed <url>", interests/build.py
+// "pc fail" (regions not looked up), sculpture "photo lookup failed", plaques "Overpass unavailable".
+// Not here: sculpture's "OSM elements not found ... check by hand", which reports a real deletion (a hand-listed
+// place losing its source record is a judgement item of its own).
 export const FAIL_MARKERS = ['fetch failed', 'layer failed', 'FAILED', 'Traceback (most recent call last)', 'failed on every endpoint',
-  'Overpass failed', 'overpass tile failed', 'Wikidata query failed']
+  'Overpass failed', 'overpass tile failed', 'Wikidata query failed', /^\s*stop\s(?!.*HTTP Error 400\b)/, 'pc fail', 'photo lookup failed', 'Overpass unavailable']
+
+// Lines that show a request was tried again (it may then have worked): "retry", "retrying", plaques' "http error",
+// rocks' "overpass fail".
+export const RETRY_MARKERS = [/\bretry(ing)?\b/i, 'http error', 'overpass fail']
+
+const hit = (line, m) => (m instanceof RegExp ? m.test(line) : line.includes(m))
 
 /** Was this fetch a usable answer? Returns { ok, reason }. */
-export function sourceHealth({ exitCode, timedOut, timeoutMinutes, log = '', outputOk, before, after }, t = THRESHOLDS, markers = FAIL_MARKERS) {
+export function sourceHealth({ exitCode, timedOut, timeoutMinutes, log = '', outputOk, before, after }, t = THRESHOLDS, markers = FAIL_MARKERS, retries = RETRY_MARKERS) {
   if (timedOut) return { ok: false, reason: `took longer than ${timeoutMinutes} minutes and was stopped` }
   if (exitCode !== 0) return { ok: false, reason: `exited with code ${exitCode}` }
   if (!outputOk) return { ok: false, reason: 'wrote no readable file of records' }
-  for (const line of String(log).split('\n')) {
-    const m = markers.find((x) => line.includes(x))
-    if (m) return { ok: false, reason: `answered only in part: "${line.trim().slice(0, 160)}"` }
+  const lines = String(log).split('\n')
+  for (const line of lines) {
+    if (markers.some((x) => hit(line, x))) return { ok: false, reason: `answered only in part: "${line.trim().slice(0, 160)}"` }
   }
   if (typeof before === 'number' && typeof after === 'number' && before > 0) {
     const lost = before - after
+    const pct = Math.round((100 * lost) / before)
     if (after === 0 || (lost / before > t.failShrinkShare && lost >= t.failShrinkMin)) {
-      return { ok: false, reason: `returned ${after} records against ${before} last time (${Math.round((100 * lost) / before)} percent fewer)` }
+      return { ok: false, reason: `returned ${after} records against ${before} last time (${pct} percent fewer)` }
+    }
+    const retried = lines.find((line) => retries.some((x) => hit(line, x)))
+    if (retried && lost / before > (t.retryShrinkShare ?? 0.01) && lost >= (t.retryShrinkMin ?? 5)) {
+      return { ok: false, reason: `had to retry ("${retried.trim().slice(0, 100)}") and returned ${after} records against ${before} last time: possibly cut short` }
     }
   }
   return { ok: true }
@@ -178,7 +199,7 @@ const tally = (cmp) => ({
   reidentified: cmp.pairs.filter((p) => p.kind === 'reidentified').length + cmp.changed.filter((c) => c.aspects.includes('id-changed')).length,
 })
 const share = (n, of) => (of ? n / of : 0)
-const over = (n, of, t) => share(n, of) > t.lossAlarmShare && n >= t.lossAlarmMin
+const over = (n, of, t) => (share(n, of) > t.lossAlarmShare && n >= t.lossAlarmMin) || n >= (t.lossAlarmAbs ?? Infinity)
 
 /**
  * The loss and churn alarms of a source or a layer. Loss: places gone, whether plainly removed or gone beside a

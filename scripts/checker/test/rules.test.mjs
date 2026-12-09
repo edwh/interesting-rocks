@@ -161,3 +161,46 @@ test('every id of a source changing at once (re-keyed) raises an alarm, though e
   const few = before.map((r, i) => (i < 5 ? { ...r, id: `wd-q${500000 + i}`, src: `wikidata Q${500000 + i}` } : r))
   assert.deepEqual(assessLayer({ key: 'x', layer: { key: 'x' }, before, after: few }).alarms, [])
 })
+
+test("each fetch script's own line for a part that failed makes the check fail", () => {
+  // A line as each script prints it when it carries on (or stops paging) after a failure.
+  const lines = {
+    'ghostsigns/geo.py, geo2.py': "stop ghost sign 7 HTTP Error 503: Service Unavailable",
+    'greenman/geograph.mjs': 'fetch failed https://www.geograph.org.uk/syndicator.php?q=%22green+man%22&format=JSON&perpage=100',
+    'interests/layers.py': 'fetch failed wd-caves.json HTTP Error 500',
+    'interests/build.py': 'pc fail <urlopen error timed out>',
+    'sculpture/run.py': 'photo lookup failed angel-of-the-north HTTPError 429',
+    'plaques/build_plaques.py': 'Overpass unavailable after 4 consecutive tile failures; skipping the rest of OSM',
+  }
+  for (const [script, line] of Object.entries(lines)) assert.equal(health({ log: `start\n${line}\nwrote 100` }).ok, false, script)
+  // "stop" only at the start of a line, as geo.py prints it.
+  assert.equal(health({ log: 'bus stop 4 found' }).ok, true)
+  // Geograph ends a search at 1,000 results with HTTP 400 (page 11): the normal end, seen in the real run.
+  assert.equal(health({ log: 'ghost sign 10 1000\nstop ghost sign 11 HTTP Error 400: Bad Request' }).ok, true)
+  // A hand-listed place whose OSM element is gone is a real change (judgement), not a failed fetch.
+  assert.equal(health({ log: 'OSM elements not found (deleted or merged?), check by hand: angel (w1)' }).ok, true)
+})
+
+test('a source that had to retry and came back smaller is a failed check, even under the shrink threshold', () => {
+  // greenman-geograph: 183 to 174 after retries.
+  const r = sourceHealth({ exitCode: 0, outputOk: true, log: "  retry HTTP Error 429\nwrote 174", before: 183, after: 174 }, THRESHOLDS)
+  assert.equal(r.ok, false)
+  assert.match(r.reason, /retr/)
+  // Retries and the same count, or a loss of one or two, are fine.
+  assert.equal(sourceHealth({ exitCode: 0, outputOk: true, log: '  Wikidata answered 429, retrying', before: 183, after: 183 }, THRESHOLDS).ok, true)
+  assert.equal(sourceHealth({ exitCode: 0, outputOk: true, log: '  retry x', before: 31470, after: 31468 }, THRESHOLDS).ok, true)
+  // No retries: a small loss is real.
+  assert.equal(sourceHealth({ exitCode: 0, outputOk: true, log: '', before: 183, after: 174 }, THRESHOLDS).ok, true)
+})
+
+test('a large absolute loss is an alarm even when it is under the share (listed buildings, 940 of 31,470)', () => {
+  const before = many(31470)
+  const a = assessSource({ name: 'listed-england', layers: ['listed'], health: { ok: true }, before, after: before.slice(0, 30530) })
+  assert.deepEqual(a.alarms.map((x) => x.code), ['loss:source:listed-england'])
+})
+
+test('the greenman Geograph fetch says when it gives up on a page', async () => {
+  const fs = await import('node:fs')
+  const src = fs.readFileSync(new URL('../../layers/greenman/geograph.mjs', import.meta.url), 'utf8')
+  assert.match(src, /fetch failed/)
+})
