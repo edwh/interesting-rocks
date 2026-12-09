@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { AlertPermissionStatus } from '@rocks/core/ports'
 import { FakeAlerts } from '../adapters/alerts/fake'
 import { FakeLog } from '../adapters/log/fake'
@@ -258,16 +258,63 @@ describe('resuming on opening (I-27)', () => {
     }
   })
 
-  it('AU-ALERT-106 nothing resumes while the app is not on screen [REQ-12]', async () => {
+  it('AU-ALERT-106 nothing resumes while the app is not on screen, however resumable the pause (review 3 FA-03) [REQ-12]', async () => {
     const r = rig()
     r.alerts.setPermissions({ notifications: 'granted', location: 'precise' })
     await ready(r)
     await r.c.setMode('exploring')
     await r.c.acceptDisclosure()
     r.alerts.status = { ...r.alerts.status, state: 'paused', pausedReason: 'restarted' }
+    // The paused status must reach the controller, or nothing would resume for want of a pause and the test could not fail.
+    await r.c.refresh()
+    expect(r.c.state.setup.state).toBe('paused')
+    expect(r.c.state.status?.state).toBe('paused')
     await r.c.setVisible(false)
+    expect(r.c.state.setup.state).toBe('paused')
+    expect(resumesOnOpen(r.c.state)).toBe(false)
     expect(await r.chain.resumeOnOpen()).toBe(false)
     expect(r.alerts.calls).not.toContain('start')
+    // On screen again, the same state resumes: the only thing that held it back was the screen.
+    await r.c.setVisible(true)
+    expect(await r.chain.resumeOnOpen()).toBe(true)
+    expect(r.alerts.calls).toContain('start')
+  })
+
+  it('AU-ALERT-109 a resume whose start is still under way is not asked again: coming back once more meanwhile starts nothing (review 3 FA-03) [REQ-12]', async () => {
+    const r = rig()
+    r.alerts.setPermissions({ notifications: 'granted', location: 'precise' })
+    await ready(r)
+    await r.c.setMode('exploring')
+    await r.c.acceptDisclosure()
+    r.alerts.status = { ...r.alerts.status, state: 'paused', pausedReason: 'killed' }
+    await r.c.refresh()
+    r.alerts.hang('start')
+    void r.chain.resumeOnOpen()
+    await vi.waitFor(() => expect(r.c.state.busy).toBe('starting'))
+    expect(r.c.state.setup.state).toBe('paused')
+    expect(await r.chain.resumeOnOpen()).toBe(false)
+    expect(r.alerts.calls.filter((c) => c === 'start')).toHaveLength(1)
+  })
+
+  it('AU-ALERT-110 back from the settings the card sent the person to, the set-up that was waiting carries on to the start, and the resume on opening tried after it starts nothing more: one start [REQ-12]', async () => {
+    const r = rig()
+    r.alerts.setPermissions({ notifications: 'granted', location: 'precise' })
+    await ready(r)
+    await r.c.setMode('exploring')
+    await r.c.acceptDisclosure()
+    // Exploring was on and the app was killed; meanwhile the location permission was taken away.
+    r.alerts.status = { ...r.alerts.status, state: 'paused', pausedReason: 'killed' }
+    r.alerts.setPermissions({ location: 'denied' })
+    await r.c.refresh()
+    expect(r.c.state.setup.state).toBe('location_refused')
+    expect(await r.chain.act('open_app_settings')).toBe('settings')
+    await r.c.setVisible(false)
+    r.alerts.setPermissions({ location: 'precise' })
+    // Coming back, as the store does it: the app is visible again, then the resume on opening is tried.
+    await r.c.setVisible(true)
+    expect(await r.chain.resumeOnOpen()).toBe(false)
+    await expect.poll(() => r.c.state.setup.state).toBe('running')
+    expect(r.alerts.calls.filter((c) => c === 'start')).toHaveLength(1)
   })
 })
 

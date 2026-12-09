@@ -227,4 +227,21 @@ describe('exploring resumed on opening (I-27)', () => {
     await vi.waitFor(() => expect(s.state.setup.state).toBe('running'))
     expect(alerts.calls.filter((c) => c === 'start')).toHaveLength(2)
   })
+
+  it('AU-ALERT-108 stage B with the app already behind another screen starts nothing; coming to the front resumes (review 3 FA-03) [REQ-12]', async () => {
+    await t.fakes.prefs.set(ALERTS_KEY, { v: 1, mode: 'exploring', disclosureVersion: 1 })
+    await t.fakes.prefs.set(OFFER_KEY, 'done')
+    alerts.setPermissions({ notifications: 'granted', location: 'precise' })
+    alerts.status = { ...alerts.status, state: 'paused', pausedReason: 'killed' }
+    const s = store()
+    t.fakes.appLife.emitBackground()
+    await s.stageB()
+    expect(s.state.visible).toBe(false)
+    expect(s.state.setup.state).toBe('paused')
+    expect(alerts.calls).not.toContain('start')
+
+    t.fakes.appLife.emitForeground()
+    await vi.waitFor(() => expect(s.state.setup.state).toBe('running'))
+    expect(alerts.calls.filter((c) => c === 'start')).toHaveLength(1)
+  })
 })
