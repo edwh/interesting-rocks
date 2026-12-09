@@ -2461,6 +2461,91 @@ Tests:
 - [component] ConfirmDialog puts focus on the title, cancels on Back and returns focus
 - [browser e2e] No visible text contains "Failed to fetch", "undefined" or "[object" in any offline flow
 
+## S-25. The advertisement slot (REQ-18)
+
+**Purpose.** One banner-sized place for an advertisement, stuck to the bottom edge of the frame on every screen that
+shows content, plainly labelled, never covering anything (decisions.md I-21). It is filled from the owner's own list,
+`ads.json` beside the data files, chosen on the phone from the clock alone; with nothing to show it holds a quiet
+placeholder, so the layout never jumps when an advertisement arrives or goes.
+
+```
+ +------------------------------------+
+ | ...the map, a sheet or a page...   |
+ | (c) OpenStreetMap contributors     |  credit strip
+ | [Filters 2]   [  List  ]   [Locate]|  bottom row
+ +------------------------------------+  everything above ends here
+ |[pic] ADVERTISEMENT · Dale Walks    |  the slot: 50 px plus the gesture inset
+ |      Guided walks  Small groups... |  one link, opens the advertiser's page
+ +------------------------------------+
+
+ placeholder:
+ +------------------------------------+
+ | ADVERTISEMENT                      |
+ | Advertisements help keep Interest… |  not a link, not focusable
+ +------------------------------------+
+```
+
+| key (prefix `ad.`) | text |
+|---|---|
+| `label` | Advertisement |
+| `label_from` | Advertisement · {advertiser} |
+| `link_label` | Advertisement from {advertiser}: {title}. Opens in your browser. |
+| `placeholder` | Advertisements help keep Interesting Rocks free. |
+
+**Rules.**
+
+- D-UX-90 Where. The slot is the frame's last row: 50 px high plus the bottom safe-area inset, across the full width,
+  stuck to the bottom edge. Everything else in the frame (the map with its bottom row of buttons and its credit strip,
+  the pills, the sheets, the full-height layers, the route pages, the snackbars and dialogs) ends above it: the frame
+  above takes its bottom edge from one CSS variable, `--ad-slot-h`, which is the slot's height when it shows and 0 when
+  it does not, and inside that frame the bottom inset is 0 because the slot already clears the gesture bar. So nothing
+  can be under the slot or cover it. (REQ-18)
+- D-UX-91 When. On every screen that shows content. Not on the start-up and failure screen (S-01), while the Welcome
+  sheet is open (first start), while a permission explanation is open (the location explainer of S-04 and the
+  Exploring disclosure of S-16), and not on the sign-in and account routes (S-14, S-15). Advertising networks forbid
+  advertisements on screens without content, and these screens must have the person's whole attention. (REQ-18)
+- D-UX-92 What. With an advertisement: a picture if the entry has one (42 px square, at the left, from the data address,
+  so nothing is asked of anyone else until the person taps), the first line `ad.label_from` in label style, the second
+  line the title in bold and then the text in muted colour if there is room; both lines are cut with an ellipsis,
+  never wrapped. With the placeholder: `ad.label` and `ad.placeholder`, in muted colours. The type of the slot follows
+  the Text size setting up to 125 % and no further, so its two lines always fit the 50 px; the whole words are in
+  the link's accessible name. (REQ-18, section B)
+- D-UX-93 The link. With an advertisement the whole slot is one link named `ad.link_label`. A tap hands exactly the
+  list's address to the links port (S-24), which opens it in the browser; nothing is added to it. The placeholder is
+  not a link, takes no focus and does nothing when tapped. (REQ-18)
+- D-UX-94 Choosing. Among the advertisements whose `from` and `until` days include today (the phone's local day), each
+  has an equal turn of one minute in the order of the list. Nothing about the person, their position or the place they
+  are looking at takes part. With no connection the slot shows the placeholder (an advertisement could not be opened).
+  The list is fetched when the app is first online after it starts and after that at most once a day; the last good
+  list is kept on the phone. (REQ-18)
+- D-UX-95 Look. Background `--panel`, a 1 px `--rule` line along its top, label in `--muted`, title in `--ink`, text
+  in `--muted`; focus ring as section B. No motion: an advertisement replaces another without a transition. (REQ-18,
+  section A)
+
+**States.**
+
+| State | What shows |
+|---|---|
+| An advertisement for today | The advertisement, as a link |
+| Several for today | Each in turn, one minute each |
+| No list, a list taken away (404), nothing for today | The placeholder |
+| Offline | The placeholder, at the same height and place |
+| No data address in this copy of the app | The placeholder; nothing is fetched |
+| The picture fails to load | The advertisement without its picture |
+| Start-up, Welcome, a permission explanation, sign-in, account | No slot; the frame reaches the bottom edge |
+
+Tests:
+- [core unit] ads.json is read with at most 20 entries; each rule drops a bad entry and keeps the others; unknown fields are ignored
+- [core unit] only advertisements for today's local day take part, each with an equal turn of the clock; offline or none gives the placeholder
+- [core unit] the ads job fetches at the first online run after start and then at most once a day
+- [app unit] the ads port keeps the last good list, keeps it through a failure and removes it on a 404
+- [app unit] the ads store shows the kept list, the placeholder offline and with no data address, and registers its job once
+- [component] AdSlot with an advertisement: one link named `ad.link_label`, the label, the title, the text and the picture; it hands exactly the list's address to the links port
+- [component] AdSlot with the placeholder: the same height, `ad.label` and `ad.placeholder`, no link, nothing focusable
+- [browser e2e] with a list, the advertisement shows at the bottom of the map and the bottom row and the credit strip are wholly above it; a tap opens exactly the list's address
+- [browser e2e] with no list (404) and with the network off the placeholder is in the same place at the same height
+- [browser e2e] the slot is uncovered with the list sheet, the place card, the photo viewer and Settings open, and absent on first start and on sign-in
+
 ## A. Design tokens (REQ-03, REQ-13)
 
 Carried over from the website (`style.css:2-16`, `WEB-016`). The single source is the machine-readable file
@@ -2740,6 +2825,7 @@ ones (marked P). Names are in PascalCase; a test file sits beside each one.
 | `OfflineInfoDialog` | `map.offline_title` dialog | `close` |
 | `Icon` | A layer glyph or a UI icon by name | none |
 | `Spinner` | Busy ring (static with reduced motion) | none |
+| `AdSlot` | S-25: an advertisement as one link, or the placeholder (P) | none |
 
 **Test ids that have no text key** (the rule is in section 0; these are the exceptions, constants in `testids.ts`):
 
@@ -2967,7 +3053,7 @@ S-01 start-up and first start; S-02 menu; S-03 map; S-04 location; S-05 layers a
 S-07 list; S-08 place card; S-09 photo viewer; S-10 which way; S-11 your places; S-12 log a visit; S-13 my
 reports; S-14 sign in; S-15 account and delete; S-16 nearby alerts; S-17 nearby card; S-18 notifications; S-19
 data updates; S-20 settings; S-21 about, credits, licences, privacy; S-22 suggest a data source; S-23 developer
-corner; S-24 dialogs, snackbars, errors, links.
+corner; S-24 dialogs, snackbars, errors, links; S-25 the advertisement slot.
 
 ## Tests
 

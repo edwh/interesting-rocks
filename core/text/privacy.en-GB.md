@@ -31,7 +31,16 @@ say where you are. The only position that is sent is a new position for a place,
   A report says which day you were there and when the app made it, and our server notes when it arrives.
 - When you suggest a data source, what you write goes to our server.
 
-We run no analytics and no advertising, and send no crash reports.
+We run no analytics and send no crash reports.
+
+## Advertisements
+
+The strip at the bottom of the screen can show an advertisement: a few words, perhaps a small picture, and a link,
+from a short list we publish beside the places. The app fetches that list from the same address as the places, about
+once a day, and asks for nothing else. Your phone chooses which advertisement to show from the date and the time
+alone: it uses nothing about you, your position or the places you look at, and showing an advertisement sends nothing
+to anyone. Only when you tap one does the app open the advertiser's page in your browser, and from then on that site
+sees what any website you visit sees.
 
 ## Your account
 
