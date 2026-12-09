@@ -10,6 +10,7 @@ import { t } from '@rocks/core/text'
 import { useServices } from '~/composables/useServices'
 import { useMapFeed } from '~/lib/map/useMapFeed'
 import { nearestPlaceNamer } from '~/lib/position/nearestPlace'
+import { useAdHoldsStore } from '~/stores/ads'
 import { useConnectivityStore } from '~/stores/connectivity'
 import { useDataStore } from '~/stores/data'
 import { useFiltersStore } from '~/stores/filters'
@@ -43,6 +44,7 @@ const CHOOSER_ROWS = 8
 export function useMapScreen() {
   const { clock, log } = useServices()
   const ui = useUiStore()
+  const adHolds = useAdHoldsStore()
   const filters = useFiltersStore()
   const marks = useMarksStore()
   const settings = useSettingsStore()
@@ -169,8 +171,15 @@ export function useMapScreen() {
       setFollow: (on) => location.setFollow(on),
     },
     {
-      explain: async () =>
-        (await ui.confirm({ title: t('loc.explain_title'), body: t('loc.explain_body'), confirmLabel: t('loc.explain_allow'), cancelLabel: t('loc.explain_later') })) === 'confirm',
+      explain: async () => {
+        // a permission explanation shows no advertisement (ux.md S-25, I-21)
+        const release = adHolds.hold()
+        try {
+          return (await ui.confirm({ title: t('loc.explain_title'), body: t('loc.explain_body'), confirmLabel: t('loc.explain_allow'), cancelLabel: t('loc.explain_later') })) === 'confirm'
+        } finally {
+          release()
+        }
+      },
       denied: async () => {
         await ui.confirm({ title: t('loc.denied_title'), body: t('loc.denied_body'), confirmLabel: t('common.ok'), cancelLabel: t('common.close') })
       },

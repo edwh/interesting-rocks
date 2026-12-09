@@ -2,9 +2,21 @@
 // The frame everything stands in (ux.md 1.3): the page (the map or a route), the layers over it, the snackbar, the
 // notes start-up can raise, and the start-up screen until the places are open. The page is hidden from readers and
 // inert while a sheet or full-height layer is open (data-map-root).
+//
+// The advertisement slot (ux.md S-25, decisions.md I-21) is the last row, under the frame and never inside it. The frame
+// ends at --ad-slot-h, the slot's height when it shows and 0 when it does not, and is the containing block of everything
+// fixed inside it, so the map, its bottom row and credit, the sheets, the full-height layers, the route pages, the
+// snackbars and the dialogs all end above the slot: nothing can be under it or cover it.
+import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
+import { useRoute } from 'vue-router'
+import { LAYER } from '@rocks/core/nav'
 import { useBackButton } from '~/composables/useBackButton'
+import { ROUTE } from '~/lib/routes'
+import { useAdHoldsStore } from '~/stores/ads'
 import { useAppStore } from '~/stores/app'
+import { useUiStore } from '~/stores/ui'
+import AdSlot from '~/components/ads/AdSlot.vue'
 import AppToasts from '~/components/ui/AppToasts.vue'
 import LayerHost from '~/components/ui/LayerHost.vue'
 import StartScreen from '~/components/ui/StartScreen.vue'
@@ -17,21 +29,37 @@ useBackButton()
 // What the sheets and the route pages read of the app (the places, the layers, my position, the marks) for as long as
 // the frame stands, whichever page is showing.
 useBrowseWiring()
+
+// No advertisement on first start (the Welcome sheet), a permission explanation, the sign-in and account screens or
+// the start-up and failure screen (I-21).
+const NO_AD_ROUTES: readonly string[] = [ROUTE.SIGNIN, ROUTE.ACCOUNT, ROUTE.ACCOUNT_DELETE]
+const route = useRoute()
+const ui = useUiStore()
+const holds = useAdHoldsStore()
+const adShown = computed(() => mapVisible.value && !NO_AD_ROUTES.includes(route.path) && !ui.has(LAYER.WELCOME) && !holds.held)
 </script>
 
 <template>
-  <div class="app-root">
-    <main class="app-main" data-map-root data-testid="main"><slot v-if="mapVisible" /></main>
-    <template v-if="mapVisible">
-      <StatusBanners :banners="banners" :notices="notices" @retry-pins="app.retryPins()" />
-      <LayerHost />
-    </template>
-    <AppToasts />
-    <StartScreen v-if="!mapVisible" :fatal="fatal" :progress="progress" @retry="app.retry()" @reinstall="app.reinstall()" />
+  <div class="app-root" :class="{ 'has-ad': adShown }">
+    <div class="app-frame" data-testid="app-frame">
+      <main class="app-main" data-map-root data-testid="main"><slot v-if="mapVisible" /></main>
+      <template v-if="mapVisible">
+        <StatusBanners :banners="banners" :notices="notices" @retry-pins="app.retryPins()" />
+        <LayerHost />
+      </template>
+      <AppToasts />
+      <StartScreen v-if="!mapVisible" :fatal="fatal" :progress="progress" @retry="app.retry()" @reinstall="app.reinstall()" />
+    </div>
+    <AdSlot v-if="adShown" />
   </div>
 </template>
 
 <style scoped>
-.app-root { position: fixed; inset: 0; overflow: hidden; }
+.app-root { --ad-slot-h: 0px; position: fixed; inset: 0; overflow: hidden; }
+.app-root.has-ad { --ad-slot-h: calc(50px + var(--safe-bottom)); }
+/* contain: layout makes the frame the containing block of its fixed descendants, so their inset 0 ends at the slot. */
+.app-frame { position: absolute; top: 0; left: 0; right: 0; bottom: var(--ad-slot-h); contain: layout; overflow: hidden; }
+/* With the slot showing, the slot clears the gesture bar: inside the frame the bottom inset is 0. */
+.app-root.has-ad .app-frame { --safe-bottom: 0px; }
 .app-main { position: absolute; inset: 0; overflow: auto; }
 </style>

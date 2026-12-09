@@ -6,6 +6,7 @@
 import { ref, useId } from 'vue'
 import { t } from '@rocks/core/text'
 import { useModalFocus } from '~/composables/useModalFocus'
+import { useNoAdvert } from '~/components/ads/useNoAdvert'
 
 defineProps<{ variant: 'exploring' | 'whileOpen' }>()
 const emit = defineEmits<{ continue: []; cancel: [] }>()
@@ -16,6 +17,8 @@ const titleId = `disclosure-title-${useId()}`
 // This screen is drawn inside the page (a route), which is the map root the layers make inert; so it does not inert it.
 // The part of the page behind it is made inert by AlertsView instead.
 useModalFocus(root, heading, { inertMap: false })
+// A permission explanation shows no advertisement (ux.md S-25, I-21).
+useNoAdvert()
 </script>
 
 <template>

@@ -113,7 +113,8 @@ onBeforeUnmount(() => {
 }
 .sheet-peek { max-height: 30dvh; }
 .sheet-half { max-height: 62dvh; }
-.sheet-full { max-height: calc(100dvh - var(--safe-top)); height: calc(100dvh - var(--safe-top)); }
+/* The frame ends above the advertisement slot (ux.md S-25): a full sheet is the frame's height, not the screen's. */
+.sheet-full { max-height: calc(100dvh - var(--safe-top) - var(--ad-slot-h, 0px)); height: calc(100dvh - var(--safe-top) - var(--ad-slot-h, 0px)); }
 .sheet-handle {
   min-height: var(--target); display: flex; align-items: center; justify-content: center;
   touch-action: none; flex: none;

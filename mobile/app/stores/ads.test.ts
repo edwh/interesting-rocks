@@ -5,7 +5,7 @@ import type { SyncJob } from '@rocks/core/sync'
 import { testConfig } from '~/lib/adapters/fakes'
 import { makeTestApp } from '~/lib/storeTestkit'
 import type { TestApp } from '~/lib/storeTestkit'
-import { useAdsStore } from './ads'
+import { useAdHoldsStore, useAdsStore } from './ads'
 
 const DATA = 'https://data.example.org/data/'
 const NOON = Date.UTC(2026, 11, 9, 12)
@@ -121,7 +121,7 @@ describe('the ads store', () => {
   })
 
   it('AU-ADS-18 a hold keeps the slot away until every hold is released; a release twice counts once [REQ-18]', () => {
-    const s = useAdsStore()
+    const s = useAdHoldsStore()
     const a = s.hold()
     const b = s.hold()
     expect(s.held).toBe(true)

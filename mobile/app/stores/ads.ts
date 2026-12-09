@@ -24,7 +24,6 @@ export const useAdsStore = defineStore('ads', () => {
   const online = ref(true)
   /** The clock as last read: moved on every turn, so the choice follows the rotation and the day. */
   const nowMs = ref(clock.now())
-  const holds = ref(0)
   const started = ref(false)
   let cancels: Cancel[] = []
   let unregister: (() => void) | null = null
@@ -37,9 +36,6 @@ export const useAdsStore = defineStore('ads', () => {
       offsetMinutes: clock.offsetMinutes(nowMs.value),
     }),
   )
-  /** A screen that must show no advertisement is open (I-21: the permission explanations). */
-  const held = computed(() => holds.value > 0)
-
   function took(r: AdsRefresh): void {
     if (r.kind === 'updated') kept.value = r.list.ads
     else if (r.kind === 'none') kept.value = null
@@ -108,7 +104,21 @@ export const useAdsStore = defineStore('ads', () => {
     started.value = false
   }
 
-  /** Holds the slot away while a screen that must have none is open. Returns the release (safe to call twice). */
+  /** The picture's address under the data address. */
+  const imageUrl = (ad: Ad): string | null => (ad.image === undefined || config.dataUrl === '' ? null : adImageUrl(config.dataUrl, ad.image))
+
+  return { fill, kept, online, started, start, stop, imageUrl, refresh }
+})
+
+/**
+ * The screens that must show no advertisement while they are open (I-21: the permission explanations). Apart from the
+ * ads store so that such a screen needs no services: it takes a hold and releases it when it closes.
+ */
+export const useAdHoldsStore = defineStore('adHolds', () => {
+  const holds = ref(0)
+  const held = computed(() => holds.value > 0)
+
+  /** Holds the slot away. Returns the release (safe to call twice). */
   function hold(): () => void {
     holds.value++
     let released = false
@@ -119,8 +129,5 @@ export const useAdsStore = defineStore('ads', () => {
     }
   }
 
-  /** The picture's address under the data address. */
-  const imageUrl = (ad: Ad): string | null => (ad.image === undefined || config.dataUrl === '' ? null : adImageUrl(config.dataUrl, ad.image))
-
-  return { fill, kept, online, held, started, start, stop, hold, imageUrl, refresh }
+  return { held, hold }
 })

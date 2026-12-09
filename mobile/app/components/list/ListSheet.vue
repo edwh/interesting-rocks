@@ -146,7 +146,7 @@ async function share(): Promise<void> {
 <style scoped>
 .list { display: flex; flex-direction: column; gap: var(--s-3); min-height: 0; overflow-y: auto; margin: 0 calc(-1 * var(--page-pad)); padding: 0 var(--page-pad); }
 .list-half { height: 52dvh; }
-.list-full { height: calc(100dvh - var(--safe-top) - 8rem); }
+.list-full { height: calc(100dvh - var(--safe-top) - 8rem - var(--ad-slot-h, 0px)); }
 .list > :deep(.body) { margin: 0 calc(-1 * var(--page-pad)); }
 .progress { margin: 0; font-size: var(--fs-small); }
 .scope { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-6); }
