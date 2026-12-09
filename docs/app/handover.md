@@ -47,6 +47,31 @@ test banner in the slot.
 Done at 20:45: the App Store listing entered in App Store Connect (`store/app-store.md`), short of a build and a
 version number; the App Privacy answers published; `/support/` live on the website.
 
+**At about 21:00 the owner settled the duplicate** (he closed the older account himself; the account was
+resubmitted and is back in Google's review, its publisher id unchanged, so the ids and `app-ads.txt` stand). At
+21:16 the app's two entries were added to the published European consent message (the other app's session told
+before and after). So a build with the kit now shows Google's consent form in the United Kingdom and Ireland;
+adverts fill once Google approves the account.
+
+**At 21:50 version 0.3.0 was cut** (commit "Version 0.3.0 (30000)"; `ads-admob` is merged into `places-app`) and
+four agents were started together (workflow "places-app-0-3-0-to-production"; their gate files are under the
+private notes, `play/RELEASE-030-OK` or `-BLOCKED`, `SERVER-030-OK`, `play/SHOTS-030-READY`):
+
+- the server redeployed at 0.3.0 with the privacy notice that covers adverts;
+- the Android release built with the advertising ids and proved on the emulator: the upgrade from the 0.2.1
+  store build first (signed in as the store reviewer on the live server, with marks and a waiting report), then
+  the consent form and the slot, a test banner in a debug build, the signed-in path, new store screenshots;
+- Google Play: the declarations adverts change, the listing's words and screenshots, 0.3.0 to internal, open
+  testing and production (the United Kingdom and Ireland), sent for review only after the proof passes;
+- the iPhone and iPad build with adverts through CircleCI to TestFlight, the App Store version given the number
+  0.3.0 and that build, submitted for App Review only after the proof passes; release automatic on approval.
+
+After that, for whoever carries on: when Google approves production, commit `scripts/site/android-store-url.txt`
+(one line, the app's Play address) and publish the site; when Apple approves, `scripts/site/ios-store-url.txt`
+(`site/README.md`); then, in the advertising account, link each app to its store listing (Apps, the app, App
+settings, App store details) so that "limited ad serving" can lift, and read what its review asks; answer what
+either store's review raises.
+
 The order of work, and where each piece stood at 20:10:
 
 1. **Keep the sign-ins alive**: a loop (`keepalive/keepalive.mjs`) loads a page every seven minutes in a tab of
