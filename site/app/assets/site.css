@@ -184,7 +184,7 @@ body.maprun { overflow: hidden }
 .linkbtn:disabled { color: var(--muted); text-decoration: none; cursor: default }
 .layers { display: grid; gap: 6px }
 .famname { margin: 12px 0 2px; font: 500 .75rem var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted) }
-.layer { display: grid; grid-template-columns: 16px 1fr auto; gap: 4px 10px; align-items: center; width: 100%; text-align: left; padding: 8px 10px; min-height: 44px; border: 1px solid var(--rule); border-radius: 6px; background: var(--bg); cursor: pointer; opacity: .85 }
+.layer { display: grid; grid-template-columns: 16px 1fr auto; gap: 4px 10px; align-items: center; width: 100%; text-align: left; padding: 8px 10px; min-height: 44px; border: 1px solid var(--rule); border-radius: 6px; background: var(--bg); cursor: pointer }
 .layer[aria-pressed="true"] { opacity: 1; border-color: var(--sand); box-shadow: inset 3px 0 0 var(--sand) }
 .layer .ln { font-weight: 500; font-size: .92rem }
 .layer .lc { font: .75rem var(--mono); color: var(--muted) }
