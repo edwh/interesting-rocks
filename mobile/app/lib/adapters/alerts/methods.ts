@@ -21,6 +21,7 @@ export const ALERTS_METHODS = [
   'clearHistory',
   'getDiagnostics',
   'buzz',
+  'lastFixMock',
   'addListener',
   'removeAllListeners',
 ] as const satisfies readonly (keyof AlertsPlugin)[]

@@ -73,6 +73,7 @@ export function createPhoneAlerts(loader: PluginLoader = load): AlertsPort {
     clearHistory: call('clearHistory'),
     getDiagnostics: call('getDiagnostics'),
     buzz: call('buzz'),
+    lastFixMock: call('lastFixMock'),
     addListener,
     async removeAllListeners(): Promise<void> {
       const { p } = await loader()

@@ -131,6 +131,11 @@ export class IrAlertsWeb extends WebPlugin implements IrAlertsPlugin {
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(options.pattern)
   }
 
+  /** A browser cannot tell a mock position from a real one: unknown, which the app treats as real. */
+  async lastFixMock(): Promise<{ mock: boolean | null }> {
+    return { mock: null }
+  }
+
   /** What the page last gave `configure`, `setDataFiles` and `setMarks`: kept so a test can see the plugin was told. */
   heldForTests(): { settings: AlertSettings | null; files: DataFiles | null; marks: MarksUpdate | null } {
     return { settings: this.settings, files: this.files, marks: this.marks }

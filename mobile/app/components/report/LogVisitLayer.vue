@@ -32,7 +32,7 @@ const props = defineProps<{ placeId?: string; layerKey?: string; origin?: 'sheet
 const emit = defineEmits<{ close: [] }>()
 
 const id = computed(() => props.placeId ?? props.layerKey ?? '')
-const { clock, log } = useServices()
+const { clock, log, alerts } = useServices()
 const access = useAccountAccess()
 const reports = useReportsStore()
 const ui = useUiStore()
@@ -93,9 +93,26 @@ function onChange(next: DraftState): void {
 const entered = (): boolean => !finished && state.value !== null && isEntered(state.value.draft)
 
 // ---- presence, from the latest fix; and the fix itself by the same rule (decision I-31) ----
+// A position from a mock-location app never makes presence or a fix (api.md 8.0.2 step 2, 8.0.4). Only Android can tell: the
+// alerts plugin reads its flag on the phone's newest fix. Anything else, or a failed read, is unknown, treated as real.
+const mockFix = ref(false)
+async function readMock(): Promise<boolean> {
+  try {
+    return (await alerts.lastFixMock()).mock === true
+  } catch {
+    return false
+  }
+}
+watch(
+  () => location.fix,
+  () => {
+    void readMock().then((m) => (mockFix.value = m))
+  },
+  { immediate: true },
+)
 function latestFix(): PresenceFix | null {
   const f = location.fix
-  return f === null ? null : { lat: f.lat, lon: f.lon, accuracyM: f.accuracyM, atMs: f.atMs }
+  return f === null ? null : { lat: f.lat, lon: f.lon, accuracyM: f.accuracyM, atMs: f.atMs, mock: mockFix.value }
 }
 function presenceAt(nowMs: number): Presence {
   const p = place.value
@@ -214,6 +231,7 @@ async function onSend(): Promise<void> {
   error.value = null
   try {
     await saving
+    mockFix.value = await readMock()
     const now = clock.now()
     const r = await reports.submit(s, presenceAt(now), { fix: fixAt(now), sendFix: sendFix.value })
     if (r.kind === 'sent' || r.kind === 'saved') await markVisited(s)

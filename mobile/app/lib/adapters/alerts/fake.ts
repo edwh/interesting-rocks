@@ -94,6 +94,8 @@ export class FakeAlerts {
   engineState: PersistedEngineState = { fired: [], alertLog: [] }
   diagnostics: { atMs: number; code: string; detail: string }[] = []
   buzzes: number[][] = []
+  /** What lastFixMock answers: whether the phone's latest position came from a mock-location app (null: cannot tell). */
+  mockFix: boolean | null = false
   openedSettings: { target: SettingsTarget; channel?: ChannelKey }[] = []
   acked: { outbox: string[]; taps: string[] } = { outbox: [], taps: [] }
   /** Whether `start` finds the app in the foreground. */
@@ -281,6 +283,7 @@ export class FakeAlerts {
     this.run('buzz', o, () => {
       this.buzzes.push([...o.pattern])
     })
+  lastFixMock = () => this.run('lastFixMock', undefined, () => ({ mock: this.mockFix }))
 
   addListener = (async (event: EventName, fn: (e: never) => void): Promise<ListenerHandle> => {
     this.calls.push('addListener')

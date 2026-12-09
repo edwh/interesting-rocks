@@ -231,6 +231,9 @@ export interface IrAlertsPlugin {
   clearHistory(): Promise<void>;                                   // told places, rate log, diagnostics
   getDiagnostics(): Promise<{ entries: { atMs: number; code: string; detail: string }[] }>;
   buzz(options: { pattern: number[] }): Promise<void>;             // while-open vibration, ms on/off pattern
+  lastFixMock(): Promise<{ mock: boolean | null }>;                // Android's mock flag on the newest fix it has, for a
+                                                                   // report's presence and fix (api.md 8.0.2); null: no fix,
+                                                                   // no permission, or a browser. Never asks for a position.
 
   addListener(event: 'statusChanged', fn: (s: AlertStatus) => void): Promise<{ remove(): Promise<void> }>;
   addListener(event: 'outboxChanged', fn: (e: { pending: number }) => void): Promise<{ remove(): Promise<void> }>;

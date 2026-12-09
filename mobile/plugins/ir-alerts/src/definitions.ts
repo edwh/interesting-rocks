@@ -106,6 +106,11 @@ export interface IrAlertsPlugin {
   getDiagnostics(): Promise<{ entries: DiagnosticEntry[] }>
   /** While-open vibration, a ms on/off pattern. */
   buzz(options: { pattern: number[] }): Promise<void>
+  /**
+   * Whether the phone's latest position came from a mock-location app (api.md 8.0.2 step 2): Android's own flag on the newest
+   * fix it has; null when it has none or cannot tell (no permission, the browser). Read only; it asks for no position.
+   */
+  lastFixMock(): Promise<{ mock: boolean | null }>
 
   addListener(event: 'statusChanged', fn: (s: AlertStatus) => void): Promise<PluginListenerHandle>
   addListener(event: 'outboxChanged', fn: (e: { pending: number }) => void): Promise<PluginListenerHandle>

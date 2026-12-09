@@ -127,6 +127,8 @@ export function createBrowserAlerts(d: BrowserAlertsDeps): AlertsPort & {
       store()?.removeItem(WEB_STATE_KEY)
     },
     getDiagnostics: async () => ({ entries: [] }),
+    // A browser, and the web view on an iPhone, cannot tell a mock position from a real one: unknown, treated as real.
+    lastFixMock: async () => ({ mock: null }),
     async buzz(o): Promise<void> {
       if (d.iphone) {
         // Safari has no navigator.vibrate; a failing buzz is never the person's problem

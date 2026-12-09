@@ -21,6 +21,8 @@ import io.github.edwh.interestingrocks.alerts.platform.CallArgs
 import io.github.edwh.interestingrocks.alerts.platform.CallReply
 import io.github.edwh.interestingrocks.alerts.platform.EventSink
 import io.github.edwh.interestingrocks.alerts.platform.ExploreStatus
+import io.github.edwh.interestingrocks.alerts.platform.MockFlag
+import io.github.edwh.interestingrocks.alerts.platform.PlayServicesCheck
 import io.github.edwh.interestingrocks.alerts.platform.PluginHandlers
 import io.github.edwh.interestingrocks.alerts.platform.TapInfo
 import io.github.edwh.interestingrocks.alerts.platform.TapRouter
@@ -144,6 +146,14 @@ class IrAlertsPlugin : Plugin(), EventSink {
 
     @PluginMethod
     fun buzz(call: PluginCall) = handlers.buzz(Args(call), Reply(call))
+
+    /** Read only: Android's mock-location flag on the newest fix the phone has (api.md 8.0.2), or null. */
+    @PluginMethod
+    fun lastFixMock(call: PluginCall) {
+        MockFlag.latest(context, PlayServicesCheck.real(context).available()) { mock ->
+            call.resolve(JSObject().put("mock", mock ?: JSONObject.NULL))
+        }
+    }
 
     // ---- the page's events ----
 

@@ -88,6 +88,46 @@ describe('LogVisitLayer', () => {
     expect(sentReport(env, env.server.createCalls[0]!).fix).toBeUndefined()
   })
 
+  it('CT-LOGL-10 a position Android flags as mock gives presence unknown and the report carries no fix; a real one on the same phone does (api.md 8.0.2) [REQ-14][REQ-08]', async () => {
+    const env = await makeStoreEnv()
+    env.fakes.alerts.setAvailable(true)
+    env.fakes.alerts.mockFix = true
+    const w = await show(env)
+    await flushPromises()
+    standAtPlace(env)
+    await fillFound(w)
+    await vi.waitFor(() => expect(w.get('[data-testid="log-fix-line"]').text()).toBe(t('log.fix.none')))
+    await w.get('[data-testid="log-send"]').trigger('click')
+    await vi.waitFor(() => expect(env.server.createCalls).toHaveLength(1))
+    const r = sentReport(env, env.server.createCalls[0]!)
+    expect(r.presence).toEqual({ band: 'unknown' })
+    expect(r.fix).toBeUndefined()
+    expect(env.fakes.alerts.calls).toContain('lastFixMock')
+    // the mock app is switched off: the next report has the real position
+    env.fakes.alerts.mockFix = false
+    w.unmount()
+    wrappers = wrappers.filter((x) => x !== w)
+    const again = await show(env)
+    await flushPromises()
+    standAtPlace(env)
+    await again.get('[data-testid="log-outcome-not_found"]').setValue(true)
+    await vi.waitFor(() => expect(again.get('[data-testid="log-fix-line"]').text()).toBe(t('log.fix.on', { n: 8 })))
+  })
+
+  it('CT-LOGL-11 where the platform cannot tell (an iPhone, a browser) the position counts as real [REQ-14][REQ-08]', async () => {
+    const env = await makeStoreEnv()
+    env.fakes.alerts.setAvailable(true)
+    env.fakes.alerts.mockFix = null
+    const w = await show(env)
+    await flushPromises()
+    standAtPlace(env)
+    await fillFound(w)
+    await vi.waitFor(() => expect(w.get('[data-testid="log-fix-line"]').text()).toBe(t('log.fix.on', { n: 8 })))
+    await w.get('[data-testid="log-send"]').trigger('click')
+    await vi.waitFor(() => expect(env.server.createCalls).toHaveLength(1))
+    expect(sentReport(env, env.server.createCalls[0]!).presence).toMatchObject({ band: 'at' })
+  })
+
   it('CT-LOGL-02 signed out (the sheet opens only signed in; this is the backstop if it is open): Send writes nothing, says sign-in is needed and stays open (I-25) [REQ-08][REQ-09]', async () => {
     const env = await makeStoreEnv({ signedIn: false })
     env.access.signedIn.value = false

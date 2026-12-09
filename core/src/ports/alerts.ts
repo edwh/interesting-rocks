@@ -209,6 +209,11 @@ export interface AlertsPlugin {
   clearHistory(): Promise<void>
   getDiagnostics(): Promise<{ entries: { atMs: number; code: string; detail: string }[] }>
   buzz(options: { pattern: number[] }): Promise<void>
+  /**
+   * Whether the phone's latest position came from a mock-location app (api.md 8.0.2 step 2, 8.0.4): Android's own flag; null
+   * where the platform cannot tell (an iPhone, a browser, no position yet), which the app treats as a real position.
+   */
+  lastFixMock(): Promise<{ mock: boolean | null }>
   addListener(event: 'statusChanged', fn: (s: AlertStatus) => void): Promise<ListenerHandle>
   addListener(event: 'outboxChanged', fn: (e: { pending: number }) => void): Promise<ListenerHandle>
   addListener(event: 'notificationTapped', fn: (t: NotificationTap) => void): Promise<ListenerHandle>

@@ -458,7 +458,9 @@ The phone sends the answer. (Until decision I-31 it sent the answer and never it
 1. The fix is the phone's latest position fix taken within 120 seconds before the person taps Save, and only if the report's `day` is the
    person's local today. Otherwise there is no fix.
 2. `unknown` if there is no fix, location permission is off, the fix's accuracy is worse than 100 m, or the platform flags the fix as a
-   mock location.
+   mock location. Only Android says so: the app reads Android's own flag on the phone's newest fix through the alerts plugin's
+   `lastFixMock` (alerts.md 2.2) when the Log a visit sheet works out presence and again at Send. On an iPhone and in a browser
+   the platform does not tell the app, so there a position counts as real (review 3 AR-03).
 3. Let `d` be the distance in metres from the fix to the place's position as the app database holds it (not to a proposed position).
    Let `limit` be 75, or 250 when the place is marked approximate.
 4. `at` if `d <= limit` and accuracy is 50 m or better.
