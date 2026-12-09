@@ -54,6 +54,19 @@ describe('the account side', () => {
     expect(h.syncs).toEqual([])
   })
 
+  it('AU-ACCOUNT-21b a start with no connection asks the server nothing; when the network comes back it registers and reads the sign-in state [REQ-05][REQ-07]', async () => {
+    const h = await harness()
+    h.fake.fakes.network.set({ online: false, type: 'none' })
+    await h.side.start()
+    await settle(h)
+    expect(h.wire).toEqual([])
+    expect(h.side.signIn.state()).toEqual({ kind: 'idle' })
+    h.fake.fakes.network.set({ online: true, type: 'wifi' })
+    await settle(h)
+    expect(h.wire.slice(0, 2)).toEqual(['POST /v1/devices', 'GET /v1/me'])
+    expect(await h.fake.fakes.secure.get(DEVICE_KEYS.token)).not.toBeNull()
+  })
+
   it('AU-ACCOUNT-22 a sign-in finished on another phone is found by the poll, then the waiting marks are sent without a tap [REQ-07][REQ-09]', async () => {
     const h = await harness()
     await h.side.start()

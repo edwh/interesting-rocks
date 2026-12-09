@@ -171,6 +171,8 @@ test.describe('with the network off', () => {
         return route.abort('internetdisconnected')
       },
     )
+    // The host's list is shared by the whole run: what the tests before this one asked for is not this start's.
+    await clearHostRequests(page)
     await startApp(page)
     await expect(testid(page, 'page-map')).toBeVisible()
     await testid(page, 'welcome-go').click()

@@ -170,9 +170,21 @@ export class AccountSide {
       this.engine.start()
       return
     }
+    // A start with no connection asks the server nothing (BE-OFFLINE-06): the engine registers the device when the network
+    // comes back (its device job, then onRegistered below reads the sign-in state), and a device already registered reads
+    // the sign-in state then.
+    const network = this.d.services.network
+    const online = await network.status().then((s) => s.online, () => true)
+    if (!online) {
+      const cancel = network.onChange((s) => {
+        if (!s.online) return
+        cancel()
+        void this.device.token().then((tok) => (tok === null ? undefined : this.signIn.onForeground())).catch(() => undefined)
+      })
+    }
     // The very first start of an install registers the device before anything is read (there is nothing to read without a token).
     try {
-      if ((await this.device.token()) === null) await this.device.ensure()
+      if (online && (await this.device.token()) === null) await this.device.ensure()
     } catch (e) {
       log.warn('account', 'this device could not be registered yet', { error: errText(e) })
     }
@@ -189,7 +201,7 @@ export class AccountSide {
     }
     this.engine.start()
     try {
-      await this.signIn.start()
+      await this.signIn.start({ ask: online })
     } catch (e) {
       log.warn('account', 'sign-in state could not be read', { error: errText(e) })
     }

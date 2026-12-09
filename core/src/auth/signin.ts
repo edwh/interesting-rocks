@@ -66,11 +66,14 @@ export class SignInMachine {
     }
   }
 
-  /** At app start: show the remembered account at once, then ask the server. */
-  async start(): Promise<void> {
+  /**
+   * At app start: show the remembered account at once, then ask the server. `ask: false` (a start with no connection) only
+   * shows the remembered account; the caller asks later with onForeground.
+   */
+  async start(o: { ask?: boolean } = {}): Promise<void> {
     const rec = await this.d.store.load()
     if (rec.account && !rec.pendingSignOut) this.set({ kind: 'done', account: rec.account })
-    await this.onForeground()
+    if (o.ask !== false) await this.onForeground()
   }
 
   /** Ask for a link by email. Taken only from idle, expired and error. */
