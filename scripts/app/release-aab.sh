@@ -50,31 +50,33 @@ APK_SHA=$(printf '%s\n' "$CERT" | sed -n 's/.*certificate SHA-256 digest: *//p' 
 [ -n "$KS_SHA" ] && [ "$APK_SHA" = "$KS_SHA" ] || bad "the APK is not signed by the upload key (APK $APK_SHA, key $KS_SHA)"
 echo "APK signer SHA-256: $APK_SHA"
 
-# What the APK says about itself.
+# What the APK says about itself. The checks read here-strings, never `printf | grep -q`: with pipefail, grep -q
+# stopping at its first match kills the writer with SIGPIPE on a long text and the pipeline fails although it matched.
 BADGING=$("$BT/aapt2" dump badging "$APK")
-printf '%s\n' "$BADGING" | grep -m1 '^package:' | sed 's/ compileSdkVersion.*//'
-printf '%s\n' "$BADGING" | grep -q "^package: name='$APP_ID' " || bad "package is not exactly $APP_ID"
-printf '%s\n' "$BADGING" | grep -q "versionName='$VERSION'" || bad "versionName is not $VERSION"
-printf '%s\n' "$BADGING" | grep -q "^targetSdkVersion:'36'" || bad "targetSdk is not 36"
-printf '%s\n' "$BADGING" | grep -q 'application-debuggable' && bad "the APK is debuggable"
-printf '%s\n' "$BADGING" | grep -q 'ACCESS_BACKGROUND_LOCATION' && bad "ACCESS_BACKGROUND_LOCATION is requested"
+grep -m1 '^package:' <<< "$BADGING" | sed 's/ compileSdkVersion.*//'
+grep -q "^package: name='$APP_ID' " <<< "$BADGING" || bad "package is not exactly $APP_ID"
+grep -q "versionName='$VERSION'" <<< "$BADGING" || bad "versionName is not $VERSION"
+grep -q "^targetSdkVersion:'36'" <<< "$BADGING" || bad "targetSdk is not 36"
+grep -q 'application-debuggable' <<< "$BADGING" && bad "the APK is debuggable"
+grep -q 'ACCESS_BACKGROUND_LOCATION' <<< "$BADGING" && bad "ACCESS_BACKGROUND_LOCATION is requested"
 TREE=$("$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK")
-printf '%s\n' "$TREE" | grep -q 'usesCleartextTraffic.*=(type 0x12)0xffffffff' && bad "usesCleartextTraffic is true"
-printf '%s\n' "$TREE" | grep -q 'debuggable.*=(type 0x12)0xffffffff' && bad "debuggable is true"
+grep -q 'usesCleartextTraffic.*=(type 0x12)0xffffffff' <<< "$TREE" && bad "usesCleartextTraffic is true"
+grep -q 'debuggable.*=(type 0x12)0xffffffff' <<< "$TREE" && bad "debuggable is true"
 
 # The web build inside the APK carries the server's address (a build without it has no sign-in and no reports).
-unzip -p "$APK" 'assets/public/_nuxt/*.js' 2>/dev/null | grep -q -F "$IR_SERVER_URL" || bad "the web build in the APK does not hold the server address $IR_SERVER_URL"
+# grep -c reads to the end, so unzip is never cut off.
+unzip -p "$APK" 'assets/public/_nuxt/*.js' 2>/dev/null | grep -c -F "$IR_SERVER_URL" > /dev/null || bad "the web build in the APK does not hold the server address $IR_SERVER_URL"
 
 # The data, the points file and the overview map, and no cleartext (the repository's own checker).
 node scripts/app/emulator/check-apk.mjs "$APK" || fail=1
 
 # The bundle holds the same package (its base manifest is protobuf, so look at the module list and the signature).
 LIST=$(unzip -l "$AAB")
-printf '%s\n' "$LIST" | grep -q 'base/manifest/AndroidManifest.xml' || bad "the bundle has no base manifest"
-printf '%s\n' "$LIST" | grep -q 'base/assets/public/data/snapshot/manifest.json' || bad "the bundle has no data snapshot"
-printf '%s\n' "$LIST" | grep -q 'base/assets/public/data/snapshot/places-.*\.db' || bad "the bundle has no database"
-printf '%s\n' "$LIST" | grep -q 'base/assets/public/data/snapshot/places-.*\.pts' || bad "the bundle has no points file"
-printf '%s\n' "$LIST" | grep -q 'base/assets/public/basemap/overview.pmtiles' || bad "the bundle has no overview map"
+grep -q 'base/manifest/AndroidManifest.xml' <<< "$LIST" || bad "the bundle has no base manifest"
+grep -q 'base/assets/public/data/snapshot/manifest.json' <<< "$LIST" || bad "the bundle has no data snapshot"
+grep -q 'base/assets/public/data/snapshot/places-.*\.db' <<< "$LIST" || bad "the bundle has no database"
+grep -q 'base/assets/public/data/snapshot/places-.*\.pts' <<< "$LIST" || bad "the bundle has no points file"
+grep -q 'base/assets/public/basemap/overview.pmtiles' <<< "$LIST" || bad "the bundle has no overview map"
 
 ls -l "$AAB" "$APK"
 [ "$fail" = 0 ] && echo "PASSED: $APP_ID $VERSION, signed by the upload key" || { echo "FAILED"; exit 1; }

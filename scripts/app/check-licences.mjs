@@ -48,8 +48,12 @@ export const TERMS = {
   'I-13': { name: 'Google Play services', licence: 'Android Software Development Kit License' },
 }
 
-/** True when the row is the library a decision accepts, under the licence it names. */
+/** The project's own packages (mobile/plugins), under the repository's own licence (decision I-30). */
+export const OWN = { names: ['ir-alerts', 'ir-data'], licence: 'AGPL-3.0-only' }
+
+/** True when the row is the library a decision accepts, under the licence it names, or one of the project's own. */
 function acceptedTerms(p) {
+  if (OWN.names.includes(p.name) && p.licence === OWN.licence) return true
   const t = typeof p.terms === 'string' ? TERMS[p.terms] : undefined
   return t !== undefined && t.name === p.name && t.licence === p.licence && /^https:\/\//.test(p.homepage ?? '')
 }

@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { ALLOWED, ANDROID_PATH, TERMS, checkAndroid, checkAndroidInList, checkDevTree, checkShipped, licenceAllowed, licenceForbidden } from './check-licences.mjs'
+import { ALLOWED, ANDROID_PATH, OWN, TERMS, checkAndroid, checkAndroidInList, checkDevTree, checkShipped, licenceAllowed, licenceForbidden } from './check-licences.mjs'
 import { collectLicences, licenceFileText, licenceOf, moduleFile } from '../../mobile/modules/licences/collect.mjs'
 import { androidRows, coverage, parseGradleDependencies } from '../../mobile/modules/licences/android.mjs'
 
@@ -341,6 +341,13 @@ test('ST-LIC-16 the committed rules cover the release build as last resolved, Pl
   for (const name of ['Google Play services', 'AndroidX (Android Jetpack)', 'SQLCipher for Android', '@capacitor/android', 'Apache Cordova Android']) {
     assert.ok(list.packages.some((p) => p.name === name), `${name} is in the app list`)
   }
+})
+
+test('ST-LIC-18 the project\'s own plugins ship under the repository\'s licence, the AGPL (I-30); no other package may borrow that [REQ-13][REQ-01]', () => {
+  assert.deepEqual(OWN, { names: ['ir-alerts', 'ir-data'], licence: 'AGPL-3.0-only' })
+  assert.deepEqual(checkShipped(shipped([pkg('ir-alerts', 'AGPL-3.0-only'), pkg('ir-data', 'AGPL-3.0-only')])), [])
+  assert.equal(checkShipped(shipped([pkg('ir-data', 'GPL-3.0-only')])).length, 1)
+  assert.equal(checkShipped(shipped([pkg('someone-else', 'AGPL-3.0-only')])).length, 1)
 })
 
 test('ST-LIC-17 the check compares the rules with the release build Gradle resolves: a new dependency fails, and a list that moved on must be refreshed [REQ-13]', () => {
