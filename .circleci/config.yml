@@ -1,8 +1,13 @@
 # CircleCI for the Interesting Rocks app (architecture.md 11.6, adapted to the folders and make targets as built).
 #
-# NO JOB HAS RUN. This file was written on 9 December 2026 and nothing has been pushed, so every image tag, cache
-# key and step below is UNVERIFIED until the first pipeline. It was checked only by parsing the YAML and by
-# `circleci config validate` (syntax and schema), and every make target it names exists (make -n).
+# NO JOB HAS RUN. This file was written on 9 December 2026 (brought up to date with the make targets the same day,
+# after milestone 4's server work) and nothing has been pushed, so every image tag, cache key and step below is
+# UNVERIFIED until the first pipeline. It was checked only by parsing the YAML and by `circleci config validate`
+# (syntax and schema), and every make target it names exists (make -n).
+#
+# What each part runs is in the Makefile: core (both typechecks, vitest), data (data build tests, script tests,
+# scripts/layers tests, text, token, licence and matrix checks, the real snapshot), server (generated copies, gofmt,
+# vet, sizing budgets, tests with -race), mobile, e2e (Playwright with the real Go server) and android.
 #
 # Each job runs one part of `make verify` (see the Makefile) with STRICT=1, so a part that would print
 # "SKIPPED (not a pass)" fails the job instead. The emulator part is not run in CI (architecture.md 11.6).
@@ -50,11 +55,14 @@ jobs:
           paths: [build/app-data/data, mobile/public/data/snapshot, mobile/public/basemap]
 
   server:
-    docker: [{ image: 'cimg/go:1.26' }]
+    # Node for the generated-copy checks (gen-server-text, gen-server-privacy); gcc (in the image) for -race.
+    docker: [{ image: 'cimg/go:1.26-node' }]
     environment: { STRICT: '1' }
     steps:
       - checkout
+      - need-node-22
       - restore_cache: { keys: ['go-mod-v1-{{ checksum "server/go.sum" }}'] }
+      # Copies, gofmt, vet, build, the sizing budgets without -race (logged), then every test with -race.
       - run: make verify-server
       - save_cache: { key: 'go-mod-v1-{{ checksum "server/go.sum" }}', paths: [~/go/pkg/mod] }
 
