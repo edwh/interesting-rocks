@@ -55,6 +55,12 @@ is where to pick each piece up.
    (`NUXT_PUBLIC_ANDROID_BETA_URL`, `site/README.md`). Make it the site's default and bring the four tests that
    expect "Ask to join by email" into line, so that a plain build cannot take the Play link away.
 
+Before any advertising network or subscription goes live (the owner asked on 9 December whether they change the
+terms of the data): ask the keeper of the London ghost signs map whether his permission covers a commercial
+app; move the online map pictures off OpenStreetMap's own tile servers to a paid or self-hosted service; give
+trips a router of our own or a paid one; add any advertising or billing library to
+`LICENSE-ADDITIONAL-PERMISSIONS.md`. Everything else in the usage table allows commercial use as it stands.
+
 For the owner to settle, none of it holding work up: the judgement calls in `store/play-declarations.md`
 section 14 (the content rating answered "nudity: yes" for photographs of sculpture; location declared as shared
 with the map-tile service); whether a switch "buzz even when the phone is on silent" is wanted; the questions
