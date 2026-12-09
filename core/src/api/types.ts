@@ -1,0 +1,255 @@
+// Request and response types of every endpoint in api.md. Instants are integer milliseconds ("at", "serverNowMs") or
+// RFC 3339 UTC ("expiresAt"); everything else is a day, YYYY-MM-DD (D-API-04). Unknown response fields are ignored
+// (D-API-03), so these types list only what the app reads.
+
+import type { SyncRejectReason } from './errors'
+
+export type LatLon5 = readonly [lat: number, lon: number]
+
+// ---- E01 health, E02 devices, E03 me ----
+export interface HealthResponse {
+  ok: boolean
+  version: string
+  schemaVersion: number
+  dataVersion: string | null
+  serverNowMs: number
+}
+
+export type DevicePlatform = 'android' | 'ios' | 'web' | 'test'
+export interface RegisterDeviceRequest {
+  platform: DevicePlatform
+  appVersion: string
+  label?: string
+}
+export interface RegisterDeviceResponse {
+  deviceId: string
+  token: string
+}
+
+export interface AccountInfo {
+  email: string
+  createdDay: string
+  reviewer: boolean
+  syncId: string
+}
+export interface MeResponse {
+  device: { id: string; createdDay: string }
+  signedIn: boolean
+  account?: AccountInfo
+  api: { version: number; minApp: string }
+  serverNowMs: number
+}
+
+// ---- E04 to E07 sign-in ----
+export interface SignInStartRequest {
+  email: string
+}
+export interface SignInStartResponse {
+  request: string
+  expiresAt: string
+  pollAfterMs: number
+}
+export type PollResponse =
+  | { status: 'pending' }
+  | { status: 'approved'; account: AccountInfo }
+  | { status: 'expired' }
+  | { status: 'unknown' }
+export interface ApproveRequest {
+  link: string
+}
+export interface ApproveResponse {
+  ok: boolean
+  signedIn: boolean
+}
+export interface OkResponse {
+  ok: boolean
+}
+
+// ---- E08, E09 devices of the account ----
+export interface AccountDevice {
+  id: string
+  label: string
+  platform: DevicePlatform
+  createdDay: string
+  lastSeenDay: string
+  current: boolean
+}
+export interface DevicesResponse {
+  devices: AccountDevice[]
+}
+
+// ---- E10 sync ----
+export type SyncKind = 'visited' | 'wishlist'
+/** One row as pushed: the writing device is stamped by the server. */
+export interface SyncPushItem {
+  kind: SyncKind
+  placeId: string
+  present: boolean
+  /** Required when present. */
+  day?: string
+  at: number
+  name?: string
+  layer?: string
+  pos?: LatLon5
+}
+/** One row as returned: the pushed fields plus the writing device. */
+export interface SyncRow extends SyncPushItem {
+  device: string
+}
+export interface SyncRequest {
+  cursor?: string
+  limit?: number
+  items: SyncPushItem[]
+}
+export interface SyncStamp {
+  at: number
+  device: string
+  present: boolean
+}
+export interface SyncResponse {
+  items: SyncRow[]
+  accepted: number
+  lost: { kind: SyncKind; placeId: string; winner: SyncStamp }[]
+  rejected: { kind: string; placeId: string; reason: SyncRejectReason | string }[]
+  cursor: string
+  more: boolean
+  serverNowMs: number
+}
+
+// ---- E11 to E14 reports ----
+export type Outcome = 'found' | 'not_found' | 'not_looked'
+export type Origin = 'sheet' | 'notification'
+export type Condition = 'good' | 'fair' | 'poor' | 'very_poor' | 'cant_tell'
+export type Need = 'repair' | 'clean' | 'vegetation' | 'safety' | 'path' | 'signage' | 'other'
+export type Access = 'open' | 'limited' | 'restricted'
+export type PositionMethod = 'gps' | 'map'
+export type DetailField = 'name' | 'kind' | 'year' | 'artist' | 'description' | 'layer' | 'position' | 'other'
+export type PresenceBand = 'at' | 'near' | 'away' | 'unknown'
+export type ClientPlatform = 'android' | 'ios' | 'web'
+
+export interface ReportPlace {
+  id: string
+  layer: string
+  name: string
+  pos: LatLon5
+  src?: string
+  wikidata?: string
+  dataVersion?: string
+}
+export interface Presence {
+  band: PresenceBand
+  distanceM?: number
+  accuracyM?: number
+}
+export interface ReportPosition {
+  lat: number
+  lon: number
+  method: PositionMethod
+  accuracyM?: number
+}
+export interface ReportDetail {
+  field: DetailField
+  text: string
+}
+export interface Report {
+  v: 1
+  id: string
+  place: ReportPlace
+  day: string
+  outcome: Outcome
+  origin?: Origin
+  presence?: Presence
+  condition?: Condition
+  needs?: Need[]
+  access?: Access
+  gone?: true
+  position?: ReportPosition
+  details?: ReportDetail[]
+  note?: string
+  client: { app: string; platform: ClientPlatform }
+}
+
+export type PartReview = 'pending' | 'accepted' | 'rejected' | 'stale'
+export interface ReportPartStatus {
+  part: string
+  review: PartReview
+}
+export interface ReportSummary {
+  id: string
+  placeId: string
+  layer: string
+  day: string
+  outcome: Outcome
+  status: 'active' | 'withdrawn'
+  createdDay: string
+  parts: ReportPartStatus[]
+}
+export interface CreateReportResponse {
+  report: ReportSummary
+}
+export interface StoredReport {
+  id: string
+  status: 'active' | 'withdrawn'
+  createdDay: string
+  parts: ReportPartStatus[]
+  report: Partial<Report>
+}
+export interface ReportListResponse {
+  reports: StoredReport[]
+  next: string | null
+}
+
+// ---- E15, E16 community status (section 9) ----
+export interface CommunityStatus {
+  id: string
+  found?: { n: number; last: string }
+  notFound?: { n: number; last: string }
+  condition?: { value: Condition; n: number; of: number }
+  needs?: Partial<Record<Need, number>>
+  access?: Partial<Record<Access, number>>
+  mayBeGone?: boolean
+  day?: string
+}
+export interface StatusResponse {
+  status: CommunityStatus[]
+  asOf: string
+}
+export interface StatusChangesResponse {
+  items: (CommunityStatus | { id: string; removed: true })[]
+  cursor: string
+  more: boolean
+}
+
+// ---- E17, E18 suggestions ----
+export type SuggestionFormat = 'csv' | 'geojson' | 'api' | 'web_page' | 'other' | 'unknown'
+export type SuggestionLicence = 'ogl' | 'cc0' | 'cc_by' | 'cc_by_sa' | 'odbl' | 'public_domain' | 'unknown' | 'other'
+export interface SuggestionRequest {
+  id: string
+  name: string
+  url?: string
+  covers: string
+  layer?: string
+  size?: string
+  format?: SuggestionFormat
+  licence?: SuggestionLicence
+  why?: string
+  iRunIt?: boolean
+  contactOk?: boolean
+}
+export type SuggestionStatus = 'new' | 'seen' | 'accepted' | 'declined' | 'done'
+export interface SuggestionResponse {
+  suggestion: { id: string; status: SuggestionStatus; createdDay: string }
+}
+export interface SuggestionListResponse {
+  suggestions: { id: string; name: string; status: SuggestionStatus; createdDay: string }[]
+}
+
+// ---- E20, E21 delete my account ----
+export interface DeletionRequestResponse {
+  sent: boolean
+  expiresAt: string
+}
+export interface DeleteAccountResponse {
+  deleted: boolean
+  removed: { reports: number; syncRows: number; devices: number; suggestions: number }
+}
