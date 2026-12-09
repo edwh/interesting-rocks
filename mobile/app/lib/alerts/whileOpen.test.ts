@@ -54,6 +54,7 @@ function rig(over: { settings?: Partial<AlertSettings>; visited?: string[]; star
   }
   const cards: AlertModel[] = []
   const problems: string[] = []
+  const handled: (string | null)[] = []
   const log = new FakeLog()
   const settings: AlertSettings = { ...defaultAlertSettings(), quietHours: { enabled: false, startMin: 1320, endMin: 420 }, ...over.settings }
   const visited = new Set(over.visited ?? [])
@@ -69,6 +70,7 @@ function rig(over: { settings?: Partial<AlertSettings>; visited?: string[]; star
     marks: () => ({ visited, wanted: new Set(), hidden: new Set() }),
     onAlert: (m) => void cards.push(m),
     onProblem: (c) => void problems.push(c),
+    onFixHandled: (r) => void handled.push(r),
   })
   /** One fix `metres` north of the well, then ten seconds pass. */
   const at = async (metres: number, accuracyM = 10) => {
@@ -79,7 +81,7 @@ function rig(over: { settings?: Partial<AlertSettings>; visited?: string[]; star
     await w.idle()
     clock.advance(10_000)
   }
-  return { w, clock, position, alerts, buzzes, cards, problems, log, at, settings, visited }
+  return { w, clock, position, alerts, buzzes, cards, problems, handled, log, at, settings, visited }
 }
 
 describe('while-open mode', () => {
@@ -174,6 +176,18 @@ describe('while-open mode', () => {
     expect(r.cards).toHaveLength(0)
     r.position.fail('denied')
     expect(r.problems).toEqual(['denied'])
+  })
+
+  it('AU-ALERT-38 every decided fix is announced once, in order, with the reason it gave no alert, and null for the one that did [REQ-12]', async () => {
+    const r = rig()
+    await r.w.start()
+    await r.at(600)
+    await r.at(60)
+    await r.at(30)
+    expect(r.handled).toHaveLength(3)
+    expect(r.handled[0]).not.toBeNull()
+    expect(r.handled[1]).toBeNull()
+    expect(r.handled[2]).not.toBeNull()
   })
 
   it('AU-ALERT-37 it does not start without the places, and says so in the log without throwing [REQ-12]', async () => {

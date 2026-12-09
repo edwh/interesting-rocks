@@ -23,6 +23,8 @@ export interface WhileOpenDeps {
   marks(): { visited: ReadonlySet<string>; wanted: ReadonlySet<string>; hidden: ReadonlySet<string> }
   onAlert(model: AlertModel): void
   onProblem?(code: SessionProblem): void
+  /** Called after each fix has been decided: why it gave no alert, or null when it gave one. */
+  onFixHandled?(reason: string | null): void
 }
 
 /** The marks as the engine reads them: sets of row numbers, rebuilt from ids whenever data or marks change (D-ALERT-04). */
@@ -115,7 +117,13 @@ export class WhileOpen {
         const at = this.d.clock.now()
         chain = chain.then(async () => {
           await this.cache?.prefetch(f.lat, f.lon)
-          if (live) onFix({ wallMs: at, lat: f.lat, lon: f.lon, accuracyM: Number.isFinite(f.accuracyM) ? f.accuracyM : null, speedMps: f.speedMps !== undefined && Number.isFinite(f.speedMps) ? f.speedMps : null })
+          if (!live) return
+          onFix({ wallMs: at, lat: f.lat, lon: f.lon, accuracyM: Number.isFinite(f.accuracyM) ? f.accuracyM : null, speedMps: f.speedMps !== undefined && Number.isFinite(f.speedMps) ? f.speedMps : null })
+          // Told once the engine has dealt with this fix, so a test can wait for it instead of guessing a time.
+          if (this.d.onFixHandled) {
+            await this.session?.idle()
+            this.d.onFixHandled(this.session?.lastReason ?? null)
+          }
         })
       },
       (e) => onError({ code: e.code }),

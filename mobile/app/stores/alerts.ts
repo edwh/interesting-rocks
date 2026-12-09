@@ -53,6 +53,8 @@ export const useAlertsStore = defineStore('alerts', () => {
     settings: (): AlertSettings => forPlugin(controller.prefsView().settings, settings.units),
     marks: markIds,
     onAlert: (m) => controller.showCard(m),
+    // A beacon per decided fix (never a position): the browser tests wait for it, and so do the emulator scripts.
+    onFixHandled: (reason) => services.beacon.emit('alerts-fix', { reason: reason ?? 'alert' }),
     onProblem: (c) => {
       if (c === 'denied') void controller.refresh()
     },
