@@ -35,6 +35,7 @@ const SCENARIOS = [
   ['em-alert-life.mjs', ['EM-ALERT-10']],
   ['em-alert-real.mjs', ['EM-ALERT-11']],
   ['em-alert-silence.mjs', ['EM-ALERT-12']],
+  ['em-alert-background.mjs', ['EM-ALERT-13']],
 ]
 const ALERT_IDS = SCENARIOS.filter(([f]) => f.startsWith('em-alert-')).flatMap(([, ids]) => ids)
 

@@ -4,7 +4,8 @@
 // walker in open country with no Wi-Fi or signal, or with the phone's location accuracy switched off. Unlike the other
 // alert scenarios this one leaves the debug hook PRIORITY off, and it grants the location permission only after the app
 // has started, so that the map's own watch of the position (which starts at start-up when the permission is already
-// there, and goes on behind the home screen) does not hold GPS for the plugin. Exploring starts with the walker 900 m
+// there; before 0.2.2 it went on behind the home screen, which EM-ALERT-13 now proves it does not) cannot hold GPS for
+// the plugin. Exploring starts with the walker 900 m
 // south of a lone holy well, the app goes off the screen, and real positions are sent through the console as a walker
 // at 2 m/s (the plan's worst walking speed) would make them, with nothing touched. No position may reach the plugin
 // before it asks for high accuracy; the alert must come inside the well's 100 m, before the well is reached; and on the
