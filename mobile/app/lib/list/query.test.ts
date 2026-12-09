@@ -148,6 +148,16 @@ describe('shown count', () => {
     expect(await countInView(s(), query({ wanted: new Set(['a-gold', 'e-far']) }, { wantedOnly: true }))).toBe(2)
   })
 
+  it('AU-LISTQ-14 typed words narrow the count on the List button to the matching places that the filters show [REQ-04]', async () => {
+    const s = () => store().asStore()
+    // "angel" matches b-well (layer on) and d-rock (layer 2 is off).
+    expect(await countInView(s(), query({ text: 'angel' }))).toBe(1)
+    expect(await countInView(s(), query({ text: 'angel', visited: new Set(['b-well']) }, { hideVisited: true }))).toBe(0)
+    expect(await countInView(s(), query({ text: 'nothing like it' }))).toBe(0)
+    // One letter is no search (parseSearch).
+    expect(await countInView(s(), query({ text: 'a' }))).toBe(3)
+  })
+
   it('AU-LISTQ-12 with the wishlist or a start point the count is of the places inside them [REQ-04][REQ-09]', async () => {
     expect(await countShown(store().asStore(), query({ wanted: new Set(['a-gold', 'e-far']) }, { wantedOnly: true }))).toBe(2)
     const near = { centre: [54.02, -2.51] as [number, number], radiusM: 20_000 }

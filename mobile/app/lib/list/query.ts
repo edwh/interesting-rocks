@@ -217,7 +217,16 @@ export async function countInView(store: PlacesStore, q: ListQuery): Promise<num
   if (q.filters.wantedOnly || q.near !== null) return countShown(store, { ...q, box: null })
   if (q.box === null) return 0
   const box = q.box
-  const count = await store.countBox(box, placeFilterFor(q.filters, q.layers))
+  const filter = placeFilterFor(q.filters, q.layers)
+  if (parseSearch(q.text) !== null) {
+    // Typed words: the matching places in view that the filters show.
+    const request = { text: q.text, scope: 'shown' as const, filter, box, cap: SEARCH_CAP }
+    const found = await store.countSearch(request)
+    if (!q.filters.hideVisited || q.visited.size === 0 || found === 0) return found
+    const ns = [...(await store.numbersForIds(onlyShown(await allVisited(store, q.visited), shownContext(q, { near: false, hideVisited: false })).map((r) => r.id))).values()]
+    return ns.length === 0 ? found : Math.max(0, found - (await store.countSearch({ ...request, restrictTo: ns })))
+  }
+  const count = await store.countBox(box, filter)
   if (!q.filters.hideVisited || q.visited.size === 0) return count
   const here = (await allVisited(store, q.visited)).filter((r) => r.lat5 >= box.la0 && r.lat5 <= box.la1 && r.lon5 >= box.lo0 && r.lon5 <= box.lo1)
   const shownVisited = onlyShown(here, shownContext(q, { near: false, hideVisited: false }))

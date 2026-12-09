@@ -188,7 +188,7 @@ export function useMapScreen() {
       const source = browse.source
       const n = await countInView(store, {
         filters: filters.filters, layers: source?.layers() ?? [], visited: new Set(source?.visited().keys()), wanted: source?.wanted() ?? new Set(),
-        near: filters.nearArea(settings.units, position.value), box: v.box, text: '', scope: 'shown',
+        near: filters.nearArea(settings.units, position.value), box: v.box, text: filters.searchText, scope: 'shown',
       })
       if (mine === counting) listCount.value = n
     } catch (e) {
@@ -196,7 +196,7 @@ export function useMapScreen() {
     }
   }
   watch(
-    () => [view.value, filters.filters, data.places(), marks.revision, data.dataVersion()] as const,
+    () => [view.value, filters.filters, filters.searchText, data.places(), marks.revision, data.dataVersion()] as const,
     () => {
       cancelCount?.()
       cancelCount = clock.after(COUNT_FOLLOW_MS, () => void recount())

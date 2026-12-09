@@ -98,6 +98,8 @@ export default defineNuxtPlugin({
         openLink,
         idle: async () => {
           await boot.pinsSettled()
+          // The browser build writes the user database a moment after each change; a test that reloads waits for it.
+          await (services.storage as { flushDb?: () => Promise<void> }).flushDb?.()
           await services.log.flush()
           await useSettingsStore(pinia).settled()
         },
