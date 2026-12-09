@@ -39,7 +39,8 @@ the idempotency check). The canonical form is: known fields only (unknown fields
 by code point at every level, no spaces, strings in NFC and trimmed, numbers at 5 decimals written in the shortest form
 that reads back the same (51.5073, not 51.50730), `needs` sorted, arrays such as `details` kept in the order given,
 `gone` as `true` and nothing else, characters written as UTF-8 (no `\u` escapes, no `&`, `<` or `>` escaping; the only
-control character that can appear, line feed, is written `\n`).
+control character that can appear, line feed, is written `\n`; U+2028 and U+2029 are written as themselves, which Go's
+`encoding/json` does not do by default, so the Go canonicaliser must turn that escaping off).
 
 Every valid file is judged valid at the clock above, and its canonical form must match. `unicode-nfc.json` carries the
 traps: unknown fields, padding spaces, decomposed accents, unsorted `needs`, extra decimals. `note-500-code-points.json`

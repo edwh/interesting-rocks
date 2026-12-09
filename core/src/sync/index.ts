@@ -1,4 +1,6 @@
 export * from './engine'
+export * from './jobs'
+export * from './marksJob'
 export * from './merge'
 export * from './retry'
 export * from './rows'
