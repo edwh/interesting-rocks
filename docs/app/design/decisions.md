@@ -15,7 +15,7 @@ then the brief.
 | I-05 | Interface text | One catalogue, `core/text/en-GB.json`, as `ux.md` section D. The server cannot embed a file outside its module, so `make text` copies the keys the server and the native code need into `server/internal/webtext/en-GB.json` and the plugin's `strings.xml`, and a test in each fails when the copy is stale. |
 | I-06 | Mail in tests | The browser tests run the real SMTP mailer against a small sink on the `smtp` port (`testing.md` section 4). The file mailer of `server.md` stays for local development. |
 | I-07 | Ports | As `testing.md`: for the main checkout 7410 web, 7411 server, 7412 mail sink, 7413 spare, 7414 emulator server, 7415 emulator mail; other checkouts 7420 + 6 x slot. The scaffold's two-port scheme is replaced by `scripts/app/ports.mjs`. |
-| I-08 | When a new account's reports count | `MinAccountAge` defaults to 0, so the owner sees a first report roll up at once. It stays one setting; 48 hours is the suggested value once strangers use the service. |
+| I-08 | When a new account's reports count | Revised after review 2 (SA-02): `MinAccountAge` defaults to 48 hours, and an account whose address is on the reviewer allow-list is exempt. So the owner's own first report rolls up at once, and a stranger cannot change a place's public status with accounts made that minute. It stays one setting. |
 | I-09 | A notification's "Mark visited" | Writes a visited mark (kept on the phone, synced when signed in). It is not a report and carries no position. |
 | I-10 | "Not now" | Shortens that place's 14-day silence to 24 hours, as `alerts.md`. |
 | I-11 | Exploring mode end | No automatic stop by default; `autoStopHours` exists as a setting. |
@@ -25,6 +25,9 @@ then the brief.
 | I-15 | Skipped parts of `make verify` | Exit 0 with "SKIPPED (not a pass)" on a developer machine; `STRICT=1` in CI makes a skip a failure. |
 | I-16 | Dependencies | New npm, Go or Gradle dependencies are added only by the person running the build between waves, never by a task in the middle of one (two installs at once corrupt the tree). A task that needs one says so in its result. |
 | I-17 | `core/src/index.ts` | Exports each area's `index.ts`. A task owns the area folders it is given and nothing else in `core/`. |
+| I-18 | Online map detail and the person's position (review 2, AP-01) | Online detail stays on by default, as on the website. Any online map tells its tile server which area it is showing. While the map follows the person, the app asks for no tile finer than zoom 14, so the tile server learns the area to about a mile and not the spot. The setting's hint and the privacy notice say this in plain words, and nothing the app shows may claim that nothing about position leaves the phone. Whether the default should be off is the owner's to decide; it is one setting. |
+| I-19 | One ceiling for all mail (review 2, SA-01) | The hourly ceiling on outgoing mail stays, but sign-in mail may use at most 80% of it (`RATE_MAIL_SIGNIN_SHARE`), so a flood of sign-in requests cannot hold back account-deletion and review mail. |
+| I-20 | The sign-in limit per address (review 2, SA-03) | Kept as designed: six links an hour for one address, however many devices ask. A stranger who knows an address can use up its hour; the person is mailed each time, and devices already signed in are not affected. |
 
 ## Build order
 

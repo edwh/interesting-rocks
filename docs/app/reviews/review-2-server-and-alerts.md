@@ -1,21 +1,22 @@
-# Review 2: the server and nearby alerts (9 December 2026, cut short)
+# Review 2: the server and nearby alerts (9 December 2026)
 
-Six reviewers were started, each with its own lens and each required to demonstrate every finding. An
-independent second agent then tried to refute each finding, and only confirmed findings went to the
-fixers. The token pool the build draws on ran out part way: three reviewers finished and three were
-stopped and must be run again; the fixers had begun.
+Six reviewers, each with its own lens, each required to demonstrate every finding. An independent second
+agent then tried to refute each finding, and only confirmed findings went to the fixers.
 
-25 findings were reported; the second opinions confirmed 21 and refuted 4. The state of each fix is given
-with the finding ("not fixed yet" means exactly that).
+**Part one** (this file so far): the token pool ran out about half an hour in. Three reviewers had finished
+(25 findings; the second opinions confirmed 21 and refuted 4) and the fixers had begun. The three other
+lenses were stopped and are run again in part two, whose findings are appended below when it finishes.
+
+Decisions taken because of this review are in `../design/decisions.md`: I-08 (revised), I-18, I-19, I-20.
 
 | Lens | State |
 |---|---|
 | Server: who can do what (sign-in, sessions, authorisation) | 7 reported, 4 confirmed, 3 refuted |
 | Server: hostile content and requests (injection, the path to the public website, privacy, limits) | 10 reported, 10 confirmed, 0 refuted |
-| Server: right answers, also under load | stopped part way to save the remaining tokens; to be run again from the start |
-| Alerts: the native Android side | stopped part way to save the remaining tokens; to be run again from the start |
+| Server: right answers, also under load | part two |
+| Alerts: the native Android side | part two |
 | Alerts in the app; privacy and usage rights of the whole app | 8 reported, 7 confirmed, 1 refuted |
-| Can the tests fail? (24 rules broken one at a time) | stopped part way to save the remaining tokens; to be run again from the start |
+| Can the tests fail? (24 rules broken one at a time) | part two |
 
 ## Server: who can do what (sign-in, sessions, authorisation)
 
@@ -28,7 +29,7 @@ with the finding ("not fixed yet" means exactly that).
 - Evidence: Server in test mode with the file mailer, default limits; 300 devices registered and 300 `POST /v1/auth/start` sent for distinct attacker addresses, spoofing X-Forwarded-For through the trusted loopback peer to model separate sources. Output: `mails the attacker caused: 299`. Then: `victim sign-in start: (429, ... "retryAfterS":3597)`; `owner asks account deletion in app: {"error":"rate_limited",..."retryAfterS":3597}`; `web deletion form + review sign-in (neutral answers): 200 200`; `mails produced for those: 0`. Registration: 1001 `POST /v1/devices` from distinct 2001:db8:N::/64 prefixes were accepted, then `a normal new install now: (429, ... retryAfterS 4)`. Scripts: build/review/auth/signin1.py and the inline runs.
 - Suggested fix: Give deletion and review mail separate buckets or reserve part of the ceiling for them, and count sign-in mail against its own lower ceiling. Log the ceiling being hit once per hour. Tests: TestMailCeiling_SignInFloodDoesNotBlockDeletionOrReview, and TestMailCeiling_WebFormsLogWhenHeldBack.
 - Second opinion: refuted. The mechanism is real, but it is the documented design. server.md S-07 (line 340): the overall RATE_MAIL_PER_HOUR ceiling 'refuses further mail with 429 for everyone'. The section 14 table (line 741, mail_all) has one constant key. README line 80 says RATE_MAIL_PER_HOUR covers 'All mail together'. dev_register_all at 1000 an hour with one constant key is also designed (line 737). Moving deletion and review mail to their own budget is a design change for the owner. As a design risk I would call it major, because it lets someone delay account deletion (REQ-14) again every hour. One part of the finding is wrong: the deletion form does log when the ceiling holds mail back (privacy.go line 203, seen in the log). The narrower real defect is in review_pages.go lines 55-64: a ceiling refusal is a RateLimitError, which is deliberately not logged, so the review sign-in form refuses with no log line at all. The fixer should add one Warn line there, next to the SA-06 fix.
-- State: not acted on
+- State: not acted on as a defect
 
 ### SA-02 (major) Two accounts made from one mailbox flip a place to mayBeGone for every user, with no review
 
@@ -39,7 +40,7 @@ with the finding ("not fixed yet" means exactly that).
 - Evidence: Live server, three scripted devices. Before: `{"asOf":"2","status":[]}`. Two accounts `one.person+alias0@example.org` and `one.person+alias1@example.org` each POST /v1/reports (outcome not_found, gone true, band at). After, read by a third unrelated device: `{"asOf":"4","status":[{"id":"plaques-777","notFound":{"n":2,"last":"2026-12-09"},"mayBeGone":true,...}]}`.
 - Suggested fix: Set MinAccountAge to 48 hours as I-08 suggests before strangers use the service. Consider counting an address with its +tag removed for status and corroboration. Test: TestStatus_AliasAccountsOfOneMailboxCountOnce and TestStatus_NewAccountsDoNotCountForMinAge.
 - Second opinion: refuted. I reproduced it, but every step is specified. api.md around line 203: 'The address is never altered beyond case and trimming (no +tag or dot stripping)'. decisions.md I-08: MinAccountAge defaults to 0, and 48 hours is only 'suggested ... once strangers use the service' (status/constants.go line 13). server.md 7.2 step 9 sets mayBeGone from the count of gone flags across accounts. D-SRV-18 (server.md line 456): 'Public at once: everything above', while the gone change to the map waits for review. The map itself is not changed without review. The reviewer's own words admit that stripping +tags would not stop a catch-all domain. Setting MinAccountAge to 48 h before opening the service to the public is the owner's decision under I-08 and belongs on the launch checklist. It is not a defect in the code.
-- State: not acted on
+- State: not acted on as a defect
 
 ### SA-03 (major) Any stranger can lock a known address out of signing in at 6 requests an hour, and the victim is mailed each time
 
@@ -50,7 +51,7 @@ with the finding ("not fixed yet" means exactly that).
 - Evidence: Test mode, 3 attacker devices, one start per 35 s (clock file advanced): `attacker (3 devices, one request per 35 s): [200, 200, 200, 200, 200, 200]` and `attacker triggered 6 mails to victim`. Then the victim's own device: `429 {"error":"rate_limited",...,"retryAfterS":3330}`; the lockout ends only about 58 minutes after the first request.
 - Suggested fix: Limit per (address, device) at 6 an hour, set the all-device per-address cap near 30, and consider a visible 'too many requests for this address' mail rather than silence. Test: TestSignIn_StrangerCannotLockOutAddressOwner.
 - Second opinion: refuted. Reproduced exactly, but this is the specified rule. server.md S-05 (line 338): 'a second device cannot dodge it; more than 6 in an hour is 429 even when spaced out (counted from logins)'. The section 14 table (line 738) has signin_addr keyed by email with '6 per hour from logins'. The cap exists on purpose to protect the mailbox from a flood. Allowing the owner a per-device path is a design trade-off for the owner. I would not call it a code defect. As a design risk it is minor to moderate: an hour's lockout costs the attacker 6 requests, but the victim is mailed each time and so is alerted.
-- State: not acted on
+- State: not acted on as a defect
 
 ### SA-04 (minor) Muting by a 6-hex-character author handle mutes the wrong person when two handles collide
 
@@ -72,7 +73,7 @@ with the finding ("not fixed yet" means exactly that).
 - Evidence: `kill -HUP <pid>` on a running test server, then `curl http://127.0.0.1:7431/v1/health` returns exit 7 (connection refused), and the log has no shutdown line. `grep -rn 'SIGHUP\|SetReviewers' server --include=*.go` finds no handler and no non-test caller. Removal by restart does work: with REVIEWER_EMAILS changed and a restart, the old web cookie gave 303 and the old device's /v1/review/queue gave 403.
 - Suggested fix: Handle SIGHUP by calling SetReviewers with the freshly read list and by updating the trusted proxies. Test: TestSIGHUP_ReloadsAllowListAndKeepsServing.
 - Second opinion: confirmed, severity minor. The design asks for a SIGHUP reload in two places. server.md S-34 (line 367) says 'removing it and restarting (or sending SIGHUP) makes the next review call 403'. The Open issues row (line 965) says 'SIGHUP reloads REVIEWER_EMAILS and TRUSTED_PROXIES'. The fixer should also check server/deploy: I found no ExecReload in the unit file, so systemctl reload is not wired either. The reload has to rebuild config.Load for those two settings only, and the trusted-proxy set needs a swappable holder, much as reviewers already use an atomic pointer.
-- State: not fixed yet
+- State: open
 
 ### SA-06 (minor) Mail that fails after the answer (review sign-in link, deletion form link) is never logged
 
@@ -83,7 +84,7 @@ with the finding ("not fixed yet" means exactly that).
 - Evidence: Server with SMTP_ADDR=127.0.0.1:7499 (nothing listening). `POST /review/signin` for the allow-listed address returned 200. `POST /v1/auth/start` returned 502 and logged `sign-in mail failed ... connection refused`. After waiting, the log held no line for the review request: `grep -v '"msg":"request"' st7/log.txt` shows only the sign-in failure.
 - Suggested fix: Give the queue the server's logger, and log the Enqueue result in reviewSignInPost. Test: TestMailQueue_FailureIsLoggedWithKindOnly.
 - Second opinion: confirmed, severity minor. Because of the io.Discard writer, the queue's 'queued mail not sent' line and its 'mail queue full: message dropped' line are both thrown away. D-SRV-15 (server.md line 399) asks that 'A full queue drops the message and logs one line'. The extent is wider than the reviewer said: deletion-form mail that fails to send in the worker is also unlogged. The deletion form does log its own queue-full case through s.log (privacy.go line 212), but reviewSignInPost ignores the Enqueue result (review_pages.go line 68). The fix is to give the queue a writer that reaches the server's logger, and to keep the kind-only content (SV-MAIL-13).
-- State: not fixed yet
+- State: open
 
 ### SA-07 (minor) A signed-in account can 'sign out' a device that belongs to no account, and the answer says whether such a device id exists
 
@@ -94,7 +95,7 @@ with the finding ("not fixed yet" means exactly that).
 - Evidence: Account A (token tA) called `POST /v1/me/devices/<id of anonymous device C>/signout`: `(200, '{"ok":true}')`. C had a pending link; its own approve then gave `link_invalid` and its poll gave `{"status":"unknown"}`. An unknown id gave 404. Another account's device gave 404 and stayed signed in.
 - Suggested fix: In SignOutDevice require owner.Valid && owner.Int64 == userID, otherwise ErrNotFound. Test: TestSignOut_AnonymousDeviceOfSomeoneElseIs404.
 - Second opinion: confirmed, severity minor. api.md 6.2 (line 275) and S-27 make E09 an action on one of the caller's own devices ('Unbinds that device...'). In accounts.go lines 230-231, a device with user_id NULL gets past the check, and the code comment claims it 'changes nothing'. That is false when the device has waiting links, because SignOutTx withdraws them. So any account holding a 96-bit device id can cancel a stranger's sign-in in progress, and can tell a registered id from an unknown one (200 against 404). The impact is low because the id is unguessable, which is why I rate it minor. The fix is to require owner.Valid && owner.Int64 == userID, otherwise ErrNotFound. The caller's own device that is already signed out cannot be reached through E09 anyway, since an anonymous caller is 403, so the stricter rule loses no idempotence.
-- State: not fixed yet
+- State: open
 
 ### Examined and found sound
 - Route matrix against the running program (24 routes x tokens: none, bogus, anonymous device, signed-out device, deleted account's device, account A, account B): every Device, Account and Reviewer route refused correctly (401 invalid_token, 403 not_signed_in, 403 forbidden). Another account's report id gave 404 for get and withdraw, and the sync cursor of account A used by account B gave 409 cursor_mismatch. Account B listing devices or signing out device B of another account gave 404 and left it signed in.
@@ -131,7 +132,7 @@ For the fixer, this is a design gap rather than a coding slip. server.md:494 (8.
 The sub-claim that src and name come from 'any row' / 'the last row' is exactly the 8.3 mapping table ('latest non-empty place_src', 'latest row's place_name'), so that part is per design.
 
 Side effect I met: because of SD-2(c), a stray 'undefined' override in the same file masked this move entirely. Stone-house was built as gone at its old position instead.
-- State: fixed in 2f93920
+- State: fixed in 2f93920, 28ada13
 
 ### SD-2 (major) Place keys such as 'undefined', 'null', 'constructor' and '__proto__' break or mis-apply the merge into overrides and the site build
 
@@ -146,7 +147,7 @@ Side effect I met: because of SD-2(c), a stray 'undefined' override in the same 
 The extent is wider than reported. A free-text place.src of 'undefined' (accepted, 201) produces the same 'undefined' key as id 'undefined'; in my run the two overwrote each other. So refusing place id 'undefined' on the server is not enough: build-layers needs Object.hasOwn and must skip undefined/null keys, and apply-corrections should use Object.create(null)/Map. Id 'null' only matters if a record has src or id null, which is narrow.
 
 Neighbouring defect: place.src accepts control characters (a\u0001b‮c returned 201). It was exported and became an overrides key containing U+0001. api.md:419 gives src only a length rule.
-- State: fixed in 2f93920
+- State: fixed in 2f93920, 920d572, 3e68855
 
 ### SD-3 (major) 32 slow-body requests from one address make every route answer 503 busy
 
@@ -161,7 +162,7 @@ Neighbouring defect: place.src accepts control characters (a\u0001b‮c returned
 The behaviour follows the pipeline order the design asks for (server.md section 4, D-SRV-10: in-flight semaphore before the handler, body read in the handler). It is a design gap that needs a design note, not a deviation.
 
 Exposure: nginx.conf.example relies on nginx's default proxy_request_buffering on, which should hide it (not tested here). Caddy's reverse_proxy streams request bodies by default, and Caddyfile.example sets no request buffering, so I expect it to be exposed, but I did not run Caddy. Cheapest fix: a short per-route read deadline via ResponseController.SetReadDeadline on the small-body routes, or read the capped body before taking the slot.
-- State: not fixed yet
+- State: open
 
 ### SD-4 (major) Six stalled downloads from one client block data downloads for everyone for up to 10 minutes
 
@@ -178,7 +179,7 @@ The extent is wider than reported: manifest.json goes through the same 6 slots (
 This is per design (api.md section 14: '6 concurrent downloads; each may take up to 10 minutes; per client address 20 requests per minute'; no per-address share), so it is a design gap. nginx.conf.example sets proxy_buffering off on /data/, so a stalled client's back-pressure reaches the server through the proxy too.
 
 Fix options: a per-address concurrent cap, a minimum-throughput cut-off, or keep manifest.json out of the slot pool.
-- State: not fixed yet
+- State: open
 
 ### SD-5 (major) Deleted accounts remain readable in the live database file (email, suggestion text)
 
@@ -193,7 +194,7 @@ Fix options: a per-address concurrent cap, a minimum-throughput cut-off, or keep
 In my run the note and place name were no longer in rocks.db after the checkpoint (those pages had been rewritten), so how much survives depends on page reuse; the address reliably survives.
 
 secure_delete is set nowhere in server/ and there is no VACUUM of the live file (prune runs only PRAGMA optimize). I rate it minor rather than major: the leftovers are readable only with raw file access, and the daily VACUUM INTO backups are clean. The pre-migrate raw copies (backups/pre-migrate-<n>.db) will carry the leftovers too. The fix is _pragma=secure_delete(ON) on the writer DSN, or a periodic VACUUM.
-- State: not fixed yet
+- State: open
 
 ### SD-6 (minor) Direction-changing and invisible characters pass validation into notes, names and details, then into the public site text
 
@@ -208,7 +209,7 @@ secure_delete is set nowhere in server/ and there is no VACUUM of the live file 
 The written rule 'no control characters' (api.md:417) is met literally, because these are Unicode format characters (Cf) and separators (Zl/Zp), not Cc. hasControl in Go, cleanFinal in review.go:365 and hasControlChar in core/src/reports/text.ts all use the C0/C1 range only. Any fix must change all three plus the shared fixtures.
 
 Also apply the rule to place.src: it currently has no character check at all (U+0001 accepted, see SD-2).
-- State: not fixed yet
+- State: fixed in 3e68855
 
 ### SD-7 (minor) Person-written text is treated as a template: review lines show it differently from run to run
 
@@ -223,7 +224,7 @@ Also apply the rule to place.src: it currently has no character check at all (U+
 The same fill is used for page.review.recent_item, where the place name (person-written) is filled next to kind, decision and day. Also for page.review.move/meta and for the mail bodies (the link value is not person-written).
 
 Fix: a single-pass replacement over the template.
-- State: not fixed yet
+- State: open
 
 ### SD-8 (minor) Privacy notice says reports keep 'the day, not the time', but the server stores the second and the id holds the millisecond
 
@@ -238,7 +239,7 @@ Fix: a single-pass replacement over the template.
 The design itself contradicts the notice: server.md:614 (record of processing) says reports keep 'the time received'.
 
 The smallest fix is to reword core/text/privacy.en-GB.md (then regenerate the server copy). Truncating the stored times would break queue order (8.1 orders by created_at) and the rate-limit counts.
-- State: not fixed yet
+- State: open
 
 ### SD-9 (minor) The deletion form's timing differs between an address with an account and one without
 
@@ -253,7 +254,7 @@ The smallest fix is to reword core/text/privacy.en-GB.md (then regenerate the se
 This contradicts the delete.go comment and D-SRV-15 (server.md:399: 'so the answer time does not reveal whether an address matched'). In practice it is hard to exploit: the delete_form_addr limit (3 per hour per typed address, consumed before the lookup in both cases) lets an attacker take only a few samples per address against a ~0.3 ms difference.
 
 Fix: hand the lookup and write to the mail-queue worker, or set Content-Length so the client sees the end before ask runs.
-- State: not fixed yet
+- State: open
 
 ### SD-10 (minor) Author handle is 24 bits, so with a few thousand accounts two people share one and Mute hits the first
 
@@ -306,7 +307,7 @@ Fix: sign the user id into the mute form, or refuse a mute when more than one ac
 - Evidence: Scripted session build/review/ap/session5.pw.ts, headless Chromium, the generated e2e site, geolocation injected at 54.9712,-1.6123. Output: after Locate twice, 'tiles 12 ... https://tile.openstreetmap.org/15/16237/10368.png'. After four taps on map-zoom-in while following: 'max zoom tiles: 19/259795/165903, 19/259796/165903, 19/259795/165904' and 'tile centre 54.971505 -1.612587 actual 54.9712 -1.6123', i.e. the injected position is recovered to about 35 m from the request addresses alone. Session build/review/ap/session3.pw.ts printed 'after locate {lat:54.9712,lon:-1.6123,zoom:15} tiles 12'. Only the Referer and user agent ride along, but the address is enough.
 - Suggested fix: Decide this explicitly in decisions.md. Suggested: while following, cap tile requests at zoom 14 (about 2.4 km) or draw the overview only unless the person opts in with a one-line explanation under Locate; correct the first notice sentence and the 'area' bullet. Test: browser e2e 'BE-PRIV-xx following with online detail never requests a tile finer than the agreed zoom around the injected position (tileZooms(net.answered) all <= cap)', plus a notice test that fails if the sentence and the behaviour disagree.
 - Second opinion: confirmed, severity major. I reproduced the mechanism. While the map follows the person with online detail on (the default), each tile address the WebView asks OpenStreetMap for is the person's area, to roughly 700 m at Locate's zoom 15 and about 40 m at zoom 19. The reviewer's tile sizes (1.2 km and 76 m) ignore latitude: tiles are smaller this far north, so the leak is finer than reported. I rate it major, not blocker. The tile layer itself is exactly what the design asks for (architecture.md:835 'minZoom 10, maxZoom 19'; ux.md S-20 default on; server.md:649 'loads map tiles from OpenStreetMap, which sees the phone's address'), and the notice does disclose 'the area you are looking at'. The real defects are two. First, the notice's sentence 'Your position is never sent anywhere' (copied word for word from ux.md:2203) is misleading for this path. Second, decisions.md records no decision on the conflict between REQ-14 and following with online tiles. The minimum fix is to record the decision and correct the notice sentence and the 'area' bullet. Capping the zoom while following is optional. Changing only the notice also needs ux.md S-21 changed, because the notice text lives there.
-- State: not fixed yet
+- State: fixed in 77763c8, 36954b4
 
 ### AP-02 (blocker) One disclosure version covers both alert modes: accepting the short while-open disclosure lets exploring (background location, screen off) start with no background disclosure
 
@@ -328,7 +329,7 @@ Fix: sign the user id into the mute form, or refuse a mute when more than one ac
 - Evidence: python over the shipped db: photos src hosts {'https://thumb.wikimedia.org': 10629, 'https://upload.wikimedia.org': 6801, 'relative': 19}; meta photo_base 'https://edwh.github.io/interesting-rocks/'; example relative src 'data/photos/geograph/1995331.jpg'. Browser session build/review/ap/session.pw.ts log: '[F open card with photos] GET https://thumb.wikimedia.org/.../1280px-Fly-Angel.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail' at the moment the card opened. docs/app/design/server.md:649 versus the notice text (no mention of the server's data file).
 - Suggested fix: Rewrite the bullets and keep the server's generated copy in step (node scripts/app/gen-server-privacy.mjs). Test: a notice test that lists every host the app can contact (a table in core/src/config) and fails when the notice lacks any of their names, plus a data build check that every photo src is an absolute Commons or Geograph address or the hosted copy is named.
 - Second opinion: confirmed, severity major. Sub-points 1 to 4 confirmed. (1) 19 photos load from GitHub Pages (edwh.github.io), which the notice never names. README's Geograph row says these copies are hosted 'as Geograph asks', so moving them is not the fix: name the host. (2) Data-file checks and community-status requests to our own server are missing from the notice. server.md 11 item 2 requires them ('Every item must be on the page'). (3) Photos are requested when the card opens (the img is in the card carousel), not 'when you open a photo'. (4) Reports send a distance band of 25 m steps up to 500 m plus the GPS accuracy, while the notice says reports 'do not say where you are'. server.md 11 item 3 requires the rounded distance to be stated. Sub-point 5 I refute: upload.wikimedia.org is Wikimedia Commons, and naming the organisation rather than each hostname is enough for a plain-words notice. The notice also lacks server.md 11 items 8 (host named with country) and 11 (version date). Note that the notice text is copied verbatim from ux.md S-21 (ux.md:2196-2215), which conflicts with server.md 11. Fix both docs, then regenerate the server copy.
-- State: not fixed yet
+- State: fixed in 36954b4
 
 ### AP-04 (major) The native libraries shipped in the APK are not in the licences list, and the design's android-licences.json and check-apk do not exist
 
@@ -339,7 +340,7 @@ Fix: sign the user id into the mute form, or refuse a mute when more than one ac
 - Evidence: grep -c -i 'androidx\|play-services\|cordova\|google' mobile/app/assets/licences.json prints 0; find . -name android-licences.json (excluding node_modules) finds nothing outside the docs; ls scripts/app | grep -i apk prints nothing (only check-licences.mjs exists, which covers npm packages); grep -rn 'android-licences' finds only architecture.md. Gradle: 'implementation "com.google.android.gms:play-services-location:21.3.0"', 'androidx.appcompat:appcompat', 'org.apache.cordova:framework'.
 - Suggested fix: Add scripts/app/android-licences.json and merge it in mobile/modules/licences/index.ts; add the check-apk comparison against the resolved Gradle dependency list. Test: check-licences.test.mjs 'a Gradle dependency with no android-licences entry fails the check'.
 - Second opinion: confirmed, severity major. Confirmed, with one correction and a wider extent. The correction: check-apk does exist, at scripts/app/emulator/check-apk.mjs. The reviewer looked only in scripts/app, so 'check-apk does not exist' is wrong; it simply has no licence comparison. The wider extent: the missing native libraries also include sqlcipher-android (Zetetic's BSD-style licence, named explicitly in architecture.md:1175), androidx.room, androidx.sqlite, security-crypto and biometric, all pulled in by @capacitor-community/sqlite. The comparison should run against the resolved dependency list (e.g. gradlew :app:dependencies --no-daemon), not only the build.gradle files the project owns.
-- State: not fixed yet
+- State: open
 
 ### AP-05 (minor) The outbox is not drained when the app comes back to the front
 
@@ -350,7 +351,7 @@ Fix: sign the user id into the mute form, or refuse a mute when more than one ac
 - Evidence: grep -rn 'drainOutbox\|applyOutbox\|takeTaps' mobile/app --include=*.ts --include=*.vue (non-test) shows callers only in lib/alerts/handover.ts (stage B and data change) and the outboxChanged listener in stores/alerts.ts:132-144; appLife.onForeground (stores/alerts.ts:187) calls only setVisible, whose body (controller.ts) is refresh(): getCapabilities, checkPermissions, getStatus.
 - Suggested fix: In onForeground call applyOutbox() and read takeTaps through the TapHandler. Test: store test 'a row left in the fake plugin's outbox while hidden is applied and acknowledged on foreground, and its place appears in marks.visitedIds'.
 - Second opinion: confirmed, severity minor. Reproduced: on resume the store only refreshes (stores/alerts.ts:196 to controller.setVisible, controller.ts:185-191). It neither drains nor calls takeTaps, against alerts.md:1033 step 5 ('The page also drains at start and on every resume'). The real-world window is narrower than the reviewer implies. The native side keeps the event sink while paused (IrAlertsPlugin.kt:57 and 78-79 clear it only on destroy), so a live page normally still hears outboxChanged, and a destroyed page goes through stage B on restart. The rows that actually wait are those whose apply failed or was skipped while the page was alive, for example data.user null during a data swap (stores/alerts.ts:96-97 returns []). Nothing retries them until the next cold start. Minor.
-- State: not fixed yet
+- State: fixed in 880208d
 
 ### AP-06 (minor) Applying notification visits is not idempotent by row id (the design's applied_native_outbox table is absent), so a replayed row re-marks a place the person has since un-marked
 
@@ -361,7 +362,7 @@ Fix: sign the user id into the mute form, or refuse a mute when more than one ac
 - Evidence: Scratch test build/review/ap/c.test.ts using the real drainOutbox and createVisitedApplier with FakeAlerts: first drain applies and ackOutbox throws; the place is removed from the visited set; second drain. Output: 'writes [ "p1", "p1" ] visited now [ "p1" ]'; expected the place to stay un-visited. grep -rn applied_native_outbox over code finds it only in alerts.md.
 - Suggested fix: Add applied_native_outbox to the user database (with 30-day pruning) and make the apply one transaction with the visit. Test: outbox.test 'a row replayed after an un-mark writes nothing'.
 - Second opinion: confirmed, severity minor. Reproduced: a replayed row re-marks a place the person un-marked in between. The applier is deliberately idempotent by place id (outbox.ts:1-5; noted in scripts/work/private/app-research/m1-review1-raw.json), but the change from alerts.md 7.3 steps 2 and 6 (applied_native_outbox table, one transaction, 30-day pruning) is not recorded in any design doc. The trigger needs an ackOutbox failure followed by an un-mark before the next drain, which is rare, so minor. Either fix needs a test: add the table, or record the deviation in alerts.md/data.md.
-- State: not fixed yet
+- State: fixed in 023acab
 
 ### AP-07 (minor) The in-app log's redaction of coordinates only covers numbers with four or more decimals
 
@@ -372,7 +373,7 @@ Fix: sign the user id into the mute form, or refuse a mute when more than one ac
 - Evidence: Scratch test build/review/ap/d.test.ts: REDACT "fix 54.971,-1.612" -> "fix 54.971,-1.612"; "at 54.97 -1.61" unchanged; "lat5=5497120 lon5=-161230" unchanged; redactData({lat:54.971,lat5:5497120}) unchanged; only "fix 54.9712,-1.6123" -> "fix [num],[num]".
 - Suggested fix: Redact by key name (lat, lon, lat5, lon5, position, fix) as well as by pattern and widen the pattern to two or more decimals next to a comma; test in core/src/log/log.test.ts with the inputs above.
 - Second opinion: refuted. The redaction behaves exactly as the design specifies. architecture.md D-ARCH-27 'Never logged' row (about line 876) defines redact() as replacing 'any -?\d{1,3}\.\d{4,} number', which is the regex in core/src/log/redact.ts:6. The rule 'coordinates of the person are never logged' is enforced by not logging them, and no current call does, so there is no leak. Widening the pattern or redacting by key name would be reasonable hardening (a nit for the design), but it is not a defect against the requirements or the design.
-- State: not acted on
+- State: not acted on as a defect
 
 ### AP-08 (minor) A used source is neither credited in the app nor in the README usage table (sheepfoldscumbria.co.uk, Goldsworthy layer, licence given as 'MIT (this project)')
 
@@ -383,7 +384,7 @@ Fix: sign the user id into the mute form, or refuse a mute when more than one ac
 - Evidence: python over the shipped db: layers idx 0 -> ('goldsworthy', ..., source 'sheepfoldscumbria.co.uk grid references, Wikimedia Commons, hand placement', licence 'MIT (this project)', attribution 'Photos credited individually (Wikimedia Commons, Geograph).'). Scratch test build/review/ap/b.test.ts (buildCredits over all 18 real layers): 'problems []', every attribution and licence equals the manifest value, but the goldsworthy line has no link and no mention of the source. grep -n -i sheepfolds README.md prints nothing.
 - Suggested fix: Add the source and its terms to the README table, show `source` (or put it in the layer attribution) on the credits page. Test: credits test 'every source named in a layer's source column appears in the README table and on the credits page'.
 - Second opinion: confirmed, severity minor. Narrower than reported. The app does credit the source: the Source row of each of the 30 sheepfold place cards shows 'sheepfoldscumbria.co.uk' (core/src/places/sources.ts:73-78, card-model.ts:199). So 'not credited in the app' is wrong for the cards. What holds: the Credits page never shows the layer's source column, so the site is absent there, and the README usage table (README.md:90-102), which REQ-13's review pass compares against, does not list it or say under what terms its grid references are used. The fix is a README row (with its terms) and optionally the source line on the Credits page. No code change is needed to meet the card-level credit.
-- State: not fixed yet
+- State: open
 
 ### Examined and found sound
 - Request inventory, static: grepped mobile/app, core/src, plugins and the Android main folders for fetch, XMLHttpRequest, new Image, CapacitorHttp, WebSocket, @font-face, url(), link and import. Hosts that can be contacted: tile.openstreetmap.org (OsmLayer), thumb/upload.wikimedia.org, t0.geograph.org.uk and the photo_base host (photos), api.postcodes.io (geocoder, GET only), and the app's own origin. Fonts are bundled woff2 files (fonts.css), no network font, script or style host, no analytics, no remote style or glyph files (overview.pmtiles is bundled).
