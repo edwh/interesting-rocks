@@ -100,9 +100,15 @@ class Notifier(
     }
 
     /** "Marked visited" (alerts.md 7.2): the alert's notification is replaced by the quiet confirmation under the same tag and id. */
-    fun confirmVisited(alertId: String, placeName: String) {
+    fun confirmVisited(alertId: String, placeName: String?) {
+        val tag = NotificationIds.alertTag(alertId)
+        // With no name from the data, the alert's own title (the name, cut at 60 characters) says which place it was.
+        val name = placeName
+            ?: nm.activeNotifications.firstOrNull { it.tag == tag && it.id == NotificationIds.ALERT }
+                ?.notification?.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+            ?: ""
         synchronized(lock) { settled.add(alertId) }
-        nm.notify(NotificationIds.alertTag(alertId), NotificationIds.ALERT, factory.visitedConfirmation(alertId, placeName).build())
+        nm.notify(tag, NotificationIds.ALERT, factory.visitedConfirmation(alertId, name).build())
         refreshSummary()
     }
 
