@@ -34,11 +34,11 @@ placeholder, and the new icon. What was tried:
 - Running now: an upgrade from 0.1.0 and the signed-in path on the emulator against the live server, with the
   store reviewer's account.
 
-**Google Play:** 0.1.0 is on internal testing. The forms for open testing were entered as drafts
-(`store/play-declarations.md`). Running now: 0.2.0 to the internal track, the film for the location-service
-declaration (served at the website's `/media/alerts-demo.mp4`), six screenshots, the contact details and the
-open-testing release for the United Kingdom and Ireland; it is sent for Google's review when the emulator check
-passes. When Google approves it, rebuild the website with the store address (`site/README.md`).
+**Google Play:** 0.2.0 is live on internal testing and, since 14:15 on 9 December, on open testing for the
+United Kingdom and Ireland (Google approved it ten minutes after it was sent): anyone can install it from the
+app's Play page. Later releases: upload once to internal testing, then add the same version code from the
+library to open testing and send (`play-release.md`). The website links to the Play page: build it with
+`NUXT_PUBLIC_ANDROID_BETA_URL` set to that address (`site/README.md`) until that is made the site's default.
 
 **The server** is live at commit 48b4184 (version 0.2.0) with every fix of review round 2 and the current
 privacy and deletion pages. **The website** is live with the logo, the licence wording and the film.
@@ -60,9 +60,10 @@ After the release, in this order:
    74 places with very long names; lines of `api.md`, `server.md` and `alerts.md` to bring up to date); `make
    verify` end to end.
 2. A review round for milestone 4, the slot, the website, the mails and today's changes, and its fixes.
-3. The iPhone build through CircleCI to TestFlight (REQ-20, decision I-22: it needs the branch pushed to
-   GitHub, which has not been done yet; search the tree for private data before the first push; the licence
-   (I-30) means the published source must be the running version's).
+3. The iPhone build through CircleCI to TestFlight (REQ-20, decision I-22). The branch is pushed as `main` of
+   the app's own private GitHub repository (the remote named `app`); push again after each milestone. The
+   groundwork (the iOS project, the pipeline, the checklist of what must exist at Apple and in CircleCI) is
+   being written in `ios-release.md`.
 4. The third wave: trips (REQ-21: researched and designed in `research/trips.md` and `design/trips.md`,
    decision I-23; nothing built); photos and comments from people, reviewed on the server, with position and
    accuracy (REQ-22, decision I-29; not yet designed). Later still: a person submits a new place, theirs to see at

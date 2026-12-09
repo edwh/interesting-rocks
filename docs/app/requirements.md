@@ -63,6 +63,9 @@ the reviews cite.
 > For later: submit a new place. User should always see their own submissions even if rejected but need
 > review before public. (9 December 2026)
 
+> Yes, put on GitHub, this is the master/main branch, private repo. (9 December 2026, to: the iPhone build
+> needs the code on GitHub)
+
 ## Requirements
 
 | Id | Requirement | How we know it is met |
