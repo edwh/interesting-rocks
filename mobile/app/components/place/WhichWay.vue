@@ -80,12 +80,15 @@ const view = computed<WayView>(() => {
   })
 })
 
-/** The shown reading changes at most every 2 seconds; arrival and the loss of the fix show at once. */
+/**
+ * The distance, the direction word and the GPS figure change at most every 2 seconds. The arrow, the notes and
+ * arrival are live: the arrow turns as the person turns, and "You are here." does not wait.
+ */
 const shown = computed<WayView>(() => {
   const v = view.value
   if (v.state !== 'fix') return v
   const held = throttle.visible(nowMs.value, v)
-  return v.arrived !== held.arrived ? v : held
+  return { ...v, distanceM: held.distanceM, distanceText: held.distanceText, directionWord: held.directionWord, accuracyM: held.accuracyM }
 })
 
 const announcement = ref('')
