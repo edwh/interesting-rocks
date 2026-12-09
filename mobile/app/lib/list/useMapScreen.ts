@@ -246,7 +246,9 @@ export function useMapScreen() {
     overviewOff: computed(() => mapStore.overviewOff),
     clearSearch: () => filters.setSearch(''),
     start: async () => {
-      await filters.load()
+      // Read once, by start-up. Reading again whenever the map screen is shown would put back what was stored and wipe
+      // what was chosen since (Want to visit only from Your places, My location as the start point).
+      if (!filters.loaded) await filters.load()
       near.showRestored()
     },
   }

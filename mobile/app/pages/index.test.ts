@@ -131,6 +131,9 @@ describe('map screen', () => {
   it('CT-PAGE-07 a start point saved earlier is restored with its name in the field [REQ-04]', async () => {
     w.unmount()
     await fake.fakes.prefs.set('ir.filters.v1', { v: 1, near: { mode: 'place', placeLabel: 'PR3 2NX', ll: [53.9, -2.7], stepIndex: 5 } })
+    // Start-up reads the filters once, before any screen (boot.ts); the page no longer reads them again each time it
+    // is shown, which used to wipe what the person had chosen since (BE-MARKS-02, BE-NEAR-02).
+    await useFiltersStore().load()
     w = mountWith(kit, Page, { attach: true })
     await flushPromises()
     expect((w.get('[data-testid=from-field]').element as HTMLInputElement).value).toBe('PR3 2NX')

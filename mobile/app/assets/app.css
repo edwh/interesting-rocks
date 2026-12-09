@@ -14,18 +14,20 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
+/* The size of the root element is tokens.css's (16px times the Text size setting): every rem follows it. Giving the
+   html element the body size here would put the root at 15px and make the Text size setting do nothing. */
 html, body {
   margin: 0;
   height: 100%;
   background: var(--bg);
   color: var(--ink);
   font-family: var(--sans);
-  font-size: var(--fs-body);
   line-height: var(--lh-body);
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
 }
+body { font-size: var(--fs-body); }
 #__nuxt { height: 100%; }
 
 h1, h2, h3 { font-family: var(--serif); font-weight: 500; }
