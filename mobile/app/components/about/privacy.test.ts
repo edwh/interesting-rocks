@@ -56,6 +56,8 @@ describe('the shipped notice says what the app does (REQ-14)', () => {
     'tile.openstreetmap.org': 'OpenStreetMap',
     'api.postcodes.io': 'postcodes.io',
     'edwh.github.io': 'GitHub Pages',
+    // the website (About, the source link, shared links), opened in the phone's browser; the server is on the same host
+    'interesting-rocks.org': 'our website',
     'commons.wikimedia.org': 'Wikimedia Commons',
     'www.geograph.org.uk': 'Geograph',
   }

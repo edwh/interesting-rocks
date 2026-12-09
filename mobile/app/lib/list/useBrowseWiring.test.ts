@@ -45,4 +45,10 @@ describe('browse wiring', () => {
     wrapper = null
     expect(browse.source).toBeNull()
   })
+
+  it('AU-WIRE-02 the site address the list\'s file and the share button use is the website\'s map page, where #<id> opens a place [REQ-03][REQ-04]', () => {
+    const kit = makeKit(fakeServices({}, { websiteUrl: 'https://interesting-rocks.org/' }).services)
+    wrapper = mountWith(kit, Frame)
+    expect(useBrowseStore(kit.pinia).source?.siteUrl()).toBe('https://interesting-rocks.org/map/')
+  })
 })

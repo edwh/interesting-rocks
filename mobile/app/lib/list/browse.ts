@@ -36,7 +36,7 @@ export interface BrowseSource {
   /** Changes when the places database is replaced, so lists and counts are asked again. */
   dataVersion(): string
   map: MapCommands
-  /** The public site's address, for the links in a GPX file. */
+  /** The public site's map page (`siteMapUrl`), for the links in a GPX file and the share link: `<it>#<place id>`. */
   siteUrl(): string
 }
 

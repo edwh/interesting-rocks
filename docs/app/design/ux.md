@@ -405,7 +405,8 @@ style's own attribution field. (REQ-13)
 | Overview map file missing or broken | The plain background `--map-bg` shows with pins, position and distances; a chip reads `map.overview_off` (once per run, tappable, closes itself after 6 s) |
 | Place database failed | S-01 failure screen |
 
-**Deep links and unknown ids.** `https://edwh.github.io/interesting-rocks/#<id>` and `rocks://place/<id>` open that
+**Deep links and unknown ids.** `https://interesting-rocks.org/map/#<id>` (what the app shares), the old website's
+`https://edwh.github.io/interesting-rocks/#<id>` and `interestingrocks://place/<id>` open that
 place's card and centre the map at zoom 14 or more. Opening a link never changes the saved layer choices
 (`WEB-110`). An id that is not in this copy of the places shows a dialog: `link.unknown` (S-24).
 

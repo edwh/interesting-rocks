@@ -1,3 +1,4 @@
+import { DEFAULT_WEBSITE_URL } from '../config/resolve'
 import type { BuildKind } from '../config/types'
 
 export type ParsedLink =
@@ -17,7 +18,13 @@ export interface LinkContext {
 }
 
 export const DEFAULT_LINK_SCHEME = 'interestingrocks'
-const DEFAULT_WEBSITE = 'https://edwh.github.io/interesting-rocks/'
+const DEFAULT_WEBSITE = DEFAULT_WEBSITE_URL
+/**
+ * Where the website was before interesting-rocks.org: its map was the page itself, `#<id>` opening a place. People still
+ * hold such links (shared from the app up to 0.2.0, and from the old site), so they open the place whatever the build's
+ * website address.
+ */
+const OLD_WEBSITE_MAPS = ['https://edwh.github.io/interesting-rocks/']
 const MAX_LINK_LENGTH = 2048
 
 const PLACE_ID = /^[a-z0-9-]{1,80}$/
@@ -79,8 +86,8 @@ export function parseLink(url: string, ctx: LinkContext): ParsedLink {
   if (p.scheme === appScheme) return parseAppLink(p, ctx)
 
   if (p.scheme === 'https') {
-    const site = split(ctx.websiteUrl ?? DEFAULT_WEBSITE)
-    if (site && p.authority === site.authority && siteRoot(p.path) === siteRoot(site.path) && p.query === null) {
+    const maps = [siteMapUrl(ctx.websiteUrl ?? DEFAULT_WEBSITE), ...OLD_WEBSITE_MAPS].map(split)
+    if (p.query === null && maps.some((m) => m !== null && p.authority === m.authority && siteRoot(p.path) === siteRoot(m.path))) {
       return p.fragment !== null && PLACE_ID.test(p.fragment) ? { kind: 'place', id: p.fragment } : UNKNOWN
     }
   }
@@ -110,7 +117,12 @@ function parseAppLink(p: Parts, ctx: LinkContext): ParsedLink {
   return UNKNOWN
 }
 
-/** The link the share button shares: the website form, so it works for people without the app. */
-export function placeShareUrl(websiteUrl: string, id: string): string {
-  return `${websiteUrl.replace(/\/+$/, '')}/#${id}`
+/** The website's map page: `<website>/map/`, where `#<place id>` opens a place (the live site, December 2026). */
+export function siteMapUrl(websiteUrl: string): string {
+  return `${websiteUrl.replace(/\/+$/, '')}/map/`
+}
+
+/** The link the share button shares: the website's map (`siteMapUrl`) with the id, so it works for people without the app. */
+export function placeShareUrl(mapUrl: string, id: string): string {
+  return `${mapUrl.replace(/\/+$/, '')}/#${id}`
 }

@@ -3,7 +3,8 @@ import { checkAddress } from './urls'
 import type { AddressRefusal } from './urls'
 
 export const DEFAULT_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
-export const DEFAULT_WEBSITE_URL = 'https://edwh.github.io/interesting-rocks/'
+/** The project's website; its map is at /map/ (links/parse.ts). The photo address is a separate setting. */
+export const DEFAULT_WEBSITE_URL = 'https://interesting-rocks.org/'
 
 /** What the build wrote in. An address left out is "not set"; '' is "none". */
 export interface BuildDefaults {

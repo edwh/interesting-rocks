@@ -1,4 +1,5 @@
 import type { AppLifePort, Cancel } from '@rocks/core/ports'
+import { placeShareUrl, siteMapUrl } from '@rocks/core/links'
 
 const PLACE_FRAGMENT = /^#([a-z0-9-]{1,80})$/
 
@@ -25,7 +26,7 @@ export function createBrowserAppLife(
     onBack: () => () => undefined,
     onUrlOpen: () => () => undefined,
     async launchUrl(): Promise<string | null> {
-      return frag ? `${o.websiteUrl.replace(/\/+$/, '')}/#${frag}` : null
+      return frag ? placeShareUrl(siteMapUrl(o.websiteUrl), frag) : null
     },
     async minimize(): Promise<void> {
       // a browser tab cannot be sent to the background

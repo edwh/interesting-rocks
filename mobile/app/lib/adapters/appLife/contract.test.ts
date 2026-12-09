@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { AppLifePort } from '@rocks/core/ports'
+import { parseLink } from '@rocks/core/links'
 import { createBrowserAppLife } from './browser'
 import { FakeAppLife } from './fake'
 import { createPhoneAppLife } from './phone'
@@ -100,7 +101,9 @@ describe('AppLifePort details', () => {
 
   it('AU-ADAPT-104 the browser never fires Back and reads a place id from the page fragment as the website link [REQ-03]', async () => {
     const b = createBrowserAppLife({ version: '1', build: 1, websiteUrl: 'https://w.test/site/', launchFragment: '#wells-01' }, fakeDoc().doc)
-    expect(await b.launchUrl()).toBe('https://w.test/site/#wells-01')
+    // the website's map form, which parseLink reads as the place (the website's map is at /map/)
+    expect(await b.launchUrl()).toBe('https://w.test/site/map/#wells-01')
+    expect(parseLink((await b.launchUrl()) ?? '', { serverUrl: '', build: 'release', websiteUrl: 'https://w.test/site/' })).toEqual({ kind: 'place', id: 'wells-01' })
     expect(b.onBack(() => undefined)).toBeTypeOf('function')
     const router = createBrowserAppLife({ version: '1', build: 1, websiteUrl: 'https://w.test/', launchFragment: '#/settings' }, fakeDoc().doc)
     expect(await router.launchUrl()).toBeNull()

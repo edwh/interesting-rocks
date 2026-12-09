@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { parseLink, placeShareUrl } from './index'
+import { DEFAULT_WEBSITE_URL } from '../config'
+import { parseLink, placeShareUrl, siteMapUrl } from './index'
 import type { LinkContext } from './index'
 
 const ctx: LinkContext = { serverUrl: 'https://rocks.example.org/', build: 'release' }
@@ -17,11 +18,11 @@ describe('parseLink place links', () => {
     expect(parseLink('InterestingRocks://place/abc-1/', ctx)).toEqual({ kind: 'place', id: 'abc-1' })
   })
 
-  it('CU-LINK-03 the website form with a fragment gives the id, with or without slash or index.html [REQ-03]', () => {
+  it('CU-LINK-03 the website\'s map with a fragment gives the id, with or without slash or index.html [REQ-03]', () => {
     for (const u of [
-      'https://edwh.github.io/interesting-rocks/#abc-1',
-      'https://edwh.github.io/interesting-rocks#abc-1',
-      'https://edwh.github.io/interesting-rocks/index.html#abc-1',
+      'https://interesting-rocks.org/map/#abc-1',
+      'https://interesting-rocks.org/map#abc-1',
+      'https://interesting-rocks.org/map/index.html#abc-1',
     ]) {
       expect(parseLink(u, ctx), u).toEqual({ kind: 'place', id: 'abc-1' })
     }
@@ -31,24 +32,41 @@ describe('parseLink place links', () => {
     expect(parseLink(`interestingrocks://place/${'a'.repeat(80)}`, ctx).kind).toBe('place')
     for (const id of ['', 'A', 'a_b', 'a%20b', 'a.b', 'a'.repeat(81), 'a/b']) {
       expect(parseLink(`interestingrocks://place/${id}`, ctx), id).toEqual({ kind: 'unknown' })
+      expect(parseLink(`https://interesting-rocks.org/map/#${id}`, ctx), id).toEqual({ kind: 'unknown' })
       expect(parseLink(`https://edwh.github.io/interesting-rocks/#${id}`, ctx), id).toEqual({ kind: 'unknown' })
     }
   })
 
-  it('CU-LINK-05 the website link follows the configured website address [REQ-03]', () => {
+  it('CU-LINK-05 the website link follows the configured website address, whose map is at /map/ [REQ-03]', () => {
     const c: LinkContext = { ...ctx, websiteUrl: 'https://example.org/rocks/' }
-    expect(parseLink('https://example.org/rocks/#x1', c)).toEqual({ kind: 'place', id: 'x1' })
-    expect(parseLink('https://edwh.github.io/interesting-rocks/#x1', c)).toEqual({ kind: 'unknown' })
+    expect(parseLink('https://example.org/rocks/map/#x1', c)).toEqual({ kind: 'place', id: 'x1' })
+    expect(parseLink('https://interesting-rocks.org/map/#x1', c)).toEqual({ kind: 'unknown' })
   })
 
-  it('CU-LINK-06 a different host or path on the website form is unknown [REQ-03]', () => {
+  it('CU-LINK-06 a different host or path on the website form is unknown, the home page\'s own anchors included [REQ-03]', () => {
     for (const u of [
-      'https://evil.example.org/interesting-rocks/#abc',
+      'https://evil.example.org/map/#abc',
+      'https://interesting-rocks.org/#section-get',
+      'https://interesting-rocks.org/other/#abc',
+      'http://interesting-rocks.org/map/#abc',
+      'https://interesting-rocks.org/map/',
       'https://edwh.github.io/other/#abc',
       'http://edwh.github.io/interesting-rocks/#abc',
       'https://edwh.github.io/interesting-rocks/',
     ]) {
       expect(parseLink(u, ctx), u).toEqual({ kind: 'unknown' })
+    }
+  })
+
+  it('CU-LINK-15 links of the old website that people already hold still open the place, whatever the configured website [REQ-03]', () => {
+    for (const c of [ctx, { ...ctx, websiteUrl: 'https://example.org/rocks/' }]) {
+      for (const u of [
+        'https://edwh.github.io/interesting-rocks/#abc-1',
+        'https://edwh.github.io/interesting-rocks#abc-1',
+        'https://edwh.github.io/interesting-rocks/index.html#abc-1',
+      ]) {
+        expect(parseLink(u, c), u).toEqual({ kind: 'place', id: 'abc-1' })
+      }
     }
   })
 })
@@ -131,12 +149,13 @@ describe('parseLink debug links', () => {
 })
 
 describe('placeShareUrl', () => {
-  it('CU-LINK-14 the share link is the website address with the id as fragment, and parses back [REQ-03]', () => {
-    const u = placeShareUrl('https://edwh.github.io/interesting-rocks/', 'abc-1')
-    expect(u).toBe('https://edwh.github.io/interesting-rocks/#abc-1')
+  it('CU-LINK-14 the share link is the website\'s map with the id as fragment, and parses back [REQ-03]', () => {
+    const map = siteMapUrl(DEFAULT_WEBSITE_URL)
+    expect(map).toBe('https://interesting-rocks.org/map/')
+    expect(siteMapUrl('https://interesting-rocks.org')).toBe('https://interesting-rocks.org/map/')
+    const u = placeShareUrl(map, 'abc-1')
+    expect(u).toBe('https://interesting-rocks.org/map/#abc-1')
     expect(parseLink(u, ctx)).toEqual({ kind: 'place', id: 'abc-1' })
-    expect(placeShareUrl('https://edwh.github.io/interesting-rocks', 'abc-1')).toBe(
-      'https://edwh.github.io/interesting-rocks/#abc-1',
-    )
+    expect(placeShareUrl('https://interesting-rocks.org/map', 'abc-1')).toBe('https://interesting-rocks.org/map/#abc-1')
   })
 })

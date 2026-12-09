@@ -3,6 +3,7 @@
 // read it too, and the page goes while they are shown. Called once from the default layout.
 import { computed, onScopeDispose } from 'vue'
 import type { LatLon } from '@rocks/core/geo'
+import { siteMapUrl } from '@rocks/core/links'
 import { useServices } from '~/composables/useServices'
 import { useConnectivityStore } from '~/stores/connectivity'
 import { useDataStore } from '~/stores/data'
@@ -37,7 +38,8 @@ export function useBrowseWiring(): void {
       wanted: () => marks.wanted,
       online: () => connectivity.online,
       map: map.commands,
-      siteUrl: () => config.websiteUrl,
+      // The website's map page: the share link and the list's file link to `<it>#<place id>` (AU-WIRE-02).
+      siteUrl: () => siteMapUrl(config.websiteUrl),
     }),
   )
   onScopeDispose(() => browse.attach(null))

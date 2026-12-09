@@ -110,6 +110,11 @@ describe('resolveConfig', () => {
     expect(r.refused).toEqual([])
   })
 
+  it('CU-CONFIG-20 the website is interesting-rocks.org, and the user-agent token names it [REQ-17]', () => {
+    expect(DEFAULT_WEBSITE_URL).toBe('https://interesting-rocks.org/')
+    expect(resolveConfig(base).config.userAgentToken).toBe('InterestingRocks/0.1.0 (+https://interesting-rocks.org/)')
+  })
+
   it('CU-CONFIG-10 precedence is hooks, then developer override, then build defaults, and the source is reported [REQ-02]', () => {
     const d = { ...base, serverUrl: 'https://build.example.org/', tileUrl: 'https://build.example.org/t/{z}/{x}/{y}.png' }
     const o = { serverUrl: 'https://override.example.org/', tileUrl: 'https://override.example.org/t/{z}/{x}/{y}.png' }

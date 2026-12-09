@@ -390,7 +390,7 @@ export interface RuntimeConfig {
   serverUrl: string;          // '' means none: sign-in, reports sending and suggestions say "no server set up"
   dataUrl: string;            // '' means bundled snapshot only; default serverUrl + '/data/' when serverUrl is set
   tileUrl: string;            // '' means no online tiles; default 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
-  websiteUrl: string;         // 'https://edwh.github.io/interesting-rocks/'
+  websiteUrl: string;         // 'https://interesting-rocks.org/' (its map, where #<id> opens a place, is at /map/)
   userAgentToken: string;     // 'InterestingRocks/<version> (+<websiteUrl>)'
 }
 ```
@@ -608,16 +608,18 @@ Capacitor handler must still receive it. The browser has no back-button event; E
 | Input | Result |
 |---|---|
 | `interestingrocks://place/<id>` | `{kind:'place', id}` |
-| `https://edwh.github.io/interesting-rocks/#<id>` and the same with a trailing slash or `index.html` | `{kind:'place', id}` (WEB-110) |
+| `https://interesting-rocks.org/map/#<id>` (the website's map, `siteMapUrl(websiteUrl)`) and the same without the trailing slash or with `index.html` | `{kind:'place', id}` (WEB-110) |
+| `https://edwh.github.io/interesting-rocks/#<id>`, the old website's form, likewise: links people already hold keep working whatever the configured website | `{kind:'place', id}` |
 | `https://<serverHost>/signin?t=<token>` where `serverHost` is the configured server's host | `{kind:'signin', token}` |
 | `interestingrocks://debug/<command>?...` | `{kind:'debug', command, params}` only when `build !== 'release'`, else `{kind:'unknown'}` |
 | anything else | `{kind:'unknown'}` |
 
 An id must match `^[a-z0-9-]{1,80}$`; the token must match `^[A-Za-z0-9_-]{16,200}$`. The share button shares
-the website form so a link works for people without the app; the app registers the custom scheme only, plus the
-sign-in App Link when `IR_LINK_HOST` is set (verification needs `assetlinks.json`, `server.md`; place links on
-`edwh.github.io` cannot be verified because the owner does not control that host's `/.well-known/`, so
-they are not registered as App Links, open issue OI-ARCH-05). `openLink(url)`: `place` makes sure the route is
+the website's map form (`https://interesting-rocks.org/map/#<id>`) so a link works for people without the app; the
+home page's own `#` anchors are not place links. The app registers the custom scheme only, plus the
+sign-in App Link when `IR_LINK_HOST` is set (verification needs `assetlinks.json`, `server.md`). Place links are not
+registered as App Links yet: the old host `edwh.github.io` could not be verified, and `interesting-rocks.org` could
+be, once its `/.well-known/assetlinks.json` names the release signing key (open issue OI-ARCH-05). `openLink(url)`: `place` makes sure the route is
 the map, pushes the `place` layer, flies to zoom 14 or more (not animated under reduced motion), and does not
 change saved filters (WEB-110); an id absent from the database shows the toast of 6.2. Tests
 `CU-LINK-01..12`, `AU-LINK-01..05`, `BE-LINK-01`.
@@ -966,7 +968,7 @@ by `capacitor.config.ts`, by `android/app/build.gradle` (through `groovy.json.Js
 |---|---|
 | `appId`, `appName`, `webDir` | from the identity file; `.output/public` |
 | `server.androidScheme` | `https` (the default), `allowNavigation` empty |
-| `android.appendUserAgent` | `InterestingRocks/<VERSION> (+https://edwh.github.io/interesting-rocks/)` |
+| `android.appendUserAgent` | `InterestingRocks/<VERSION> (+https://interesting-rocks.org/)` |
 | `android.allowMixedContent` | `false` |
 | `android.webContentsDebuggingEnabled` | `true` for debug and e2e, `false` for release |
 | `android.loggingBehavior` | `debug` for debug and e2e, `none` for release |
