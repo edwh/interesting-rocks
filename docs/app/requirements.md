@@ -51,6 +51,9 @@ the reviews cite.
 
 > Adapt and use this logo on Play, app icon. (9 December 2026, with a picture)
 
+> Third wave should allow upload of photos, comments, with server side review. So will need camera perms.
+> Uppy for upload as [the owner's other app does]. (9 December 2026)
+
 ## Requirements
 
 | Id | Requirement | How we know it is met |
@@ -76,6 +79,7 @@ the reviews cite.
 | REQ-19 Website | A placeholder website at the app's own address whose main message is to install the app (Android first, iPhone to follow). It includes the web map at reduced function, credits every source as the map does, and links to the privacy notice. | The site's own tests: it loads, the reduced map draws places and has none of the removed functions, the calls to install are present, every source is credited. |
 | REQ-20 iPhone | An iPhone build of the app, made by CircleCI on a Mac runner, delivered to TestFlight. | The CircleCI pipeline builds, tests and uploads it; the build appears in TestFlight. |
 | REQ-21 Alerts by what you are doing, and trips | On foot, the phone buzzes within a chosen distance of a place (REQ-12). Driving, it stays quiet. For a journey, the person puts in a destination, sees the likely route, and gets a list of the places within a chosen detour time of it, with no buzzing; chosen places can be handed to the phone's navigation app as stops. | Engine tests for quiet at driving speed; unit tests of the detour rules against recorded routes; browser tests of the trip screens with a stand-in router; one real route checked by hand. |
+| REQ-22 Photos and comments (third wave) | Signed in, a person can add photos and comments to a place, taking a photo with the phone's camera or choosing one. Uploads use Uppy and survive a poor connection. Nothing a person sends is shown to anyone else until the owner has reviewed it on the server. Every photo shown is credited, under a licence its taker agreed to. | Server tests of the upload, the review queue and what is public; app tests of taking, choosing, queuing offline and sending once; a browser test end to end; the store declarations updated for the camera and for photos. |
 
 ## Readings taken where the request was open
 
@@ -97,7 +101,7 @@ These are decisions, written here so they can be corrected in one place.
    cannot be made on this machine, so iOS is left as a later step and the shared code keeps it possible.
 6. **Reports are reviewed before they change the map.** Counts and dates ("found on…", "two people could
    not find it") may be shown to everyone; notes and moved pins wait for the owner.
-7. **No photo uploads** in the first version: only the credited photos already in the data are shown.
+7. **No photo uploads** in the first version: only the credited photos already in the data are shown. (Photos from people come in the third wave: reading 21.)
 8. **Alerts run while they are switched on.** "Track location and buzz when near something" is a mode
    the person starts and can leave on for days: a visible, stoppable background service, which needs no
    permanent background-location permission. After the phone restarts it asks to be resumed with one
@@ -156,3 +160,9 @@ These are decisions, written here so they can be corrected in one place.
 20. **The logo.** The owner's picture is used whole on the store listing, and adapted for the phone's icon
     shapes: the rocks and the magnifying glass in the middle on the same green, without the gold frame that
     a round icon would cut through.
+21. **Photos and comments** come in the third wave, after the build with sign-in and reports. This replaces
+    reading 7 ("no photo uploads"). They follow the same rule as notes and moved pins: held on the server
+    until the owner accepts them. Because the map credits every photo with its author and licence, a person
+    agrees to a named open licence when they send one; where a photo was taken is removed from the file
+    unless they choose to attach it. The camera permission is asked for at the moment a photo is taken,
+    never before (decision I-29).

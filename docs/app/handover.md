@@ -44,6 +44,9 @@ for milestone 4, the slot, the website and the mails; the iPhone build through C
 (REQ-21: researched and designed in `research/trips.md` and `design/trips.md`, decision I-23; nothing built);
 a final `make verify` and emulator run.
 
+Third wave (asked 9 December, not started): photos and comments from people with review on the server
+(REQ-22, decision I-29); trips (REQ-21) are designed and can go in the same wave.
+
 Known loose ends: three browser tests fail since the milestone 4 screens landed (BE-CARD-02, BE-CARD-06,
 BE-OFFLINE-06: the last is a real fault, the app asks the server while offline); the proof step of milestone 4
 must put them right. `make verify` has not been run end to end since review round 1.
