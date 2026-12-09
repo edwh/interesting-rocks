@@ -13,10 +13,17 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- Between the splash and the first picture of the page the window shows the same green with the icon. -->
+        <item name="android:windowBackground">@drawable/splash</item>
     </style>
 
 
+    <!-- The theme the system draws while the app starts (BridgeActivity switches to AppTheme.NoActionBar after).
+         Android 12 and later draw the splash from the two windowSplashScreen items; before that the window background is
+         drawn, and Theme.SplashScreen's own background would be flat colour only, so it is set to the same two things. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <item name="android:background">@drawable/splash</item>
+        <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
+        <item name="android:windowBackground">@drawable/splash</item>
     </style>
 </resources>

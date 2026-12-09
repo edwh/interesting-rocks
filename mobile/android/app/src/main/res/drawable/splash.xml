@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the app shows while it starts: the flat green with the icon. Used as the window background before Android 12
+     (styles.xml); on Android 12 and later the system draws the splash from windowSplashScreenBackground and
+     windowSplashScreenAnimatedIcon, which are the same two things. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/ic_launcher_background"/>
+    <item
+        android:width="288dp"
+        android:height="288dp"
+        android:gravity="center"
+        android:drawable="@drawable/splash_icon"/>
+</layer-list>

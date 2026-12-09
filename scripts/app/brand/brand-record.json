@@ -1,0 +1,43 @@
+{
+  "note": "Written by make-icons.py. brand.test.mjs fails when the source or the script changed and the outputs were not made again.",
+  "source": {
+    "file": "scripts/app/brand/logo-source.jpg",
+    "sha256": "981bacc99d89c4e3eab48d146d6ea4fe649fb3340a43bb29e643f2d07db4e8c2"
+  },
+  "scripts": {
+    "scripts/app/brand/make-icons.py": "fca74649ed5164b4febe09d48451d3582a195a71ff8b9c06df9258b9e7d4e179",
+    "scripts/app/brand/render-feature.mjs": "c476bd7790c6b4f3d776cb6bf968f641735e3a201c2485c7ec0a12d3e8bc3fc4",
+    "scripts/app/brand/feature.template.html": "713b8b684f27c38c2016c4750d800c4daf984db4bc4a8fecb1483772094079d3"
+  },
+  "outputs": {
+    "mobile/android/app/src/main/res/drawable/splash.xml": "372d557a668f8569b66830403687dddf3bf69a852d7ab8df4467fa48d4e9944b",
+    "mobile/android/app/src/main/res/drawable/splash_icon.xml": "08cb5ee3ddb604a3b5ec1a515ec6c7c18a0bacfaef0e68ad081cd1c1950e092f",
+    "mobile/android/app/src/main/res/drawable-nodpi/splash_emblem.png": "f6f75e89562386d3fdb8cfa603f21521cfce86001d7ace437a054da4a697de5c",
+    "mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml": "cee3ff6c73e61072d4f99f71d5311df6de2540630951b0f9fbd4fc4bb010f62f",
+    "mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml": "cee3ff6c73e61072d4f99f71d5311df6de2540630951b0f9fbd4fc4bb010f62f",
+    "mobile/android/app/src/main/res/mipmap-hdpi/ic_launcher.png": "97f3f181126c3e79815254ffab05b9cb5c3ac65d43ad928f397ab0a4424043be",
+    "mobile/android/app/src/main/res/mipmap-hdpi/ic_launcher_foreground.png": "0d99fe3ad67c7d255e2fa6bf7c5e120b2f3f01ab6c9b90de97d62961d39a1691",
+    "mobile/android/app/src/main/res/mipmap-hdpi/ic_launcher_monochrome.png": "18e263c039eaa8ca48867b50676a7f43051caef9d88964407a928deb42c22b91",
+    "mobile/android/app/src/main/res/mipmap-hdpi/ic_launcher_round.png": "7ec033e74c7ac30e28a3a6c11a362eb0e8465041c93450ff7358cb508e00fe8d",
+    "mobile/android/app/src/main/res/mipmap-mdpi/ic_launcher.png": "9657ff160608afa61792e31d3e0f0a83101f56e6b5c5bbd7eb9a95399fa8686d",
+    "mobile/android/app/src/main/res/mipmap-mdpi/ic_launcher_foreground.png": "b97baca8e8af5cd12df086d43024b2367a4bb6de108c915f6585cbd8f101d134",
+    "mobile/android/app/src/main/res/mipmap-mdpi/ic_launcher_monochrome.png": "8747761e095d5fe5fe0c368ae58a52cb5e35a9e9fb83d13dac25f785d0609cd0",
+    "mobile/android/app/src/main/res/mipmap-mdpi/ic_launcher_round.png": "8ba1af87e4d5ff0f3f825039f5d762693b28fbb727c59f5782f125c91b766d9c",
+    "mobile/android/app/src/main/res/mipmap-xhdpi/ic_launcher.png": "7968e16ea9c0641ab46261c4c4f3f87974fcfe4b3abe5209e1f2e49be2fac6c8",
+    "mobile/android/app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.png": "4730c05b058303eb4014ababf3348cdd254c85a4c42e87599b678f25d700dc91",
+    "mobile/android/app/src/main/res/mipmap-xhdpi/ic_launcher_monochrome.png": "c3dbe06f182f8978bfb845cdab61713c1fe44412abec2bd6040cbf7d306cd80f",
+    "mobile/android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.png": "b4d1d0fe6eeb8a1a9a12d510d9662004dfbb6b04aa8186fe0da2f79657a25cf7",
+    "mobile/android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png": "8dd0619476e76f68dbd52f4d71314256a83f9924a99f9463f827924fa96c59e8",
+    "mobile/android/app/src/main/res/mipmap-xxhdpi/ic_launcher_foreground.png": "7f51883ce021edc155730c6c6f832c059bea87aae1a339820ff067b84bffee4a",
+    "mobile/android/app/src/main/res/mipmap-xxhdpi/ic_launcher_monochrome.png": "b985da9220a11ffa42c47fa456de0f9c792b9b87d4b38cf29bea7b47b55558ff",
+    "mobile/android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png": "9cd56ea043bcfb2739720e8fd13fd4a8444d480044c7fddce11b16a8beb4e7f6",
+    "mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png": "b320b1ea9a1a89d84cca492918044586a5f4a518c88451a643aec017273950f5",
+    "mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png": "23b1e542fc400e1533a38f13ae726a3003f8768906eb9b61752e44aa33a19019",
+    "mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_monochrome.png": "dcc696c2df0b982a5d95c8389191b2a96e81e206d9921f5c7446cccc918a0fc9",
+    "mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png": "4c53655d55b9a587fc9db3a287efde5bed6ba6db73bdec9aeded24f6c6f81b72",
+    "mobile/android/app/src/main/res/values/ic_launcher_background.xml": "54f430646e2a899be576329ace43af3fe141368d93f7de7723d90d8470386811",
+    "store/ios/icon-1024.png": "b62b328947dd73a9fc606ad296bf5c2dd385fb930d80cb2469937f442890fba9",
+    "store/play/feature-1024x500.png": "a3c079a5cb3fd4840e3431e1d36f0cbabc69827a25a024f0dfbd393e7bd06f48",
+    "store/play/icon-512.png": "2438ae8ba45595574722d54713e4d5f4cee199ba2232da120db99eda9886271a"
+  }
+}
