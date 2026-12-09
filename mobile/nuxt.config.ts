@@ -1,11 +1,12 @@
 import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readBuildInfo } from './build-info.mjs'
 
 const info = readBuildInfo()
 // The shared code is used from source: '@rocks/core' is core/src/index.ts and '@rocks/core/<area>' is core/src/<area>.
 const core = fileURLToPath(new URL('../core/src', import.meta.url))
-const bundled = info.bundledData === '' ? '' : fileURLToPath(new URL(info.bundledData, `file://${info.root}/`))
+const bundled = info.bundledData === '' ? '' : resolve(process.cwd(), info.bundledData)
 if (bundled !== '' && !existsSync(bundled)) throw new Error(`IR_BUNDLED_DATA "${info.bundledData}" does not exist`)
 
 // A single-page app built to static files, which Capacitor puts inside the Android project (architecture.md 7.1, 11).

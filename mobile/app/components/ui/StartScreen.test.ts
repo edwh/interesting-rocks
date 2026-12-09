@@ -19,7 +19,7 @@ describe('StartScreen', () => {
     expect(bar.attributes('aria-valuenow')).toBe('42')
     expect(bar.attributes('aria-valuemin')).toBe('0')
     expect(bar.attributes('aria-valuemax')).toBe('100')
-    expect(w.get('[aria-live=polite]').exists()).toBe(true)
+    expect(w.find('[aria-live=polite]').exists()).toBe(true)
   })
 
   it('CT-START-03 progress outside 0 to 1 is held to the bar and zero shows the words without a percentage [REQ-03]', () => {

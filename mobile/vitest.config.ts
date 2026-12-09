@@ -29,7 +29,8 @@ export default defineConfig({
   },
   test: {
     environment: 'happy-dom',
-    include: ['app/**/*.test.ts'],
-    exclude: ['e2e/**', 'node_modules/**'],
+    // The browser tests themselves are e2e/**/*.e2e.ts (Playwright); the harness code under e2e/support has its own unit tests.
+    include: ['app/**/*.test.ts', 'e2e/support/**/*.test.ts'],
+    exclude: ['e2e/**/*.e2e.ts', 'node_modules/**'],
   },
 })

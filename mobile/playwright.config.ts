@@ -1,39 +1,34 @@
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { defineConfig } from '@playwright/test'
-import { pickPorts, repoRoot } from './e2e/ports'
+import { readPorts } from './e2e/support/ports'
 
-const root = repoRoot()
-const { web, server } = pickPorts(root)
-const db = join(tmpdir(), `rocks-e2e-${server}.db`)
+// Browser tests run the real generated site against the real Go server, started by globalSetup on the ports of
+// scripts/app/ports.mjs (testing.md section 4). One worker, no retries: a flaky test is a bug, in CI too.
+const ports = readPorts()
 
-// The generated site is served by a small static server that proxies /v1/ to the real Go server.
-// Both are started here and never reused: a stale server must not be able to make a test pass.
 export default defineConfig({
   testDir: 'e2e',
-  testMatch: '**/*.pw.ts',
+  testMatch: '**/*.e2e.ts',
   workers: 1,
   fullyParallel: false,
-  timeout: 30000,
-  reporter: process.env.CI ? [['list'], ['junit', { outputFile: '../test-results/e2e/junit.xml' }]] : 'list',
+  retries: 0,
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
+  globalSetup: './e2e/support/globalSetup.ts',
+  globalTeardown: './e2e/support/globalTeardown.ts',
+  reporter: [['list'], ['junit', { outputFile: '../test-results/e2e/junit.xml' }]],
+  projects: [{ name: 'e2e', testIgnore: '**/perf.e2e.ts' }, { name: 'perf', testMatch: '**/perf.e2e.ts' }],
   use: {
-    baseURL: `http://127.0.0.1:${web}`,
-    headless: true,
-    // An empty DISPLAY keeps Chromium from trying the Windows X server this machine exports.
+    baseURL: `http://127.0.0.1:${ports.web}`,
+    viewport: { width: 412, height: 860 },
+    deviceScaleFactor: 2.625,
+    isMobile: true,
+    hasTouch: true,
+    locale: 'en-GB',
+    timezoneId: 'Europe/London',
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+    // On this machine DISPLAY names a Windows X server; with it set, headless Chromium never fires
+    // requestAnimationFrame and Playwright's actionability wait blocks for ever (D-TEST-05).
     launchOptions: { env: { ...process.env, DISPLAY: '' } },
   },
-  webServer: [
-    {
-      command: `rm -f "${db}" "${db}-wal" "${db}-shm"; cd ../server && CGO_ENABLED=0 go build -o bin/rocks-server ./cmd/rocks-server && LISTEN=127.0.0.1:${server} ROCKS_DB="${db}" ./bin/rocks-server`,
-      url: `http://127.0.0.1:${server}/v1/health`,
-      reuseExistingServer: false,
-      timeout: 120000,
-    },
-    {
-      command: `node e2e/serve.mjs ${web} ${server}`,
-      url: `http://127.0.0.1:${web}/`,
-      reuseExistingServer: false,
-      timeout: 30000,
-    },
-  ],
 })
