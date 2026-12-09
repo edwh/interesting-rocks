@@ -114,7 +114,8 @@ data class AlertPlace(
     val approx: Boolean,
 )
 
-data class AlertPhoto(val src: String, val page: String, val licence: String, val artist: String)
+/** The photo of an alert has the fields of the directory's photo (the model carries them cleaned). */
+typealias AlertPhoto = PhotoInfo
 
 enum class AlertKind(val wire: String) { SINGLE("single"), CLUSTER("cluster") }
 

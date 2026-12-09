@@ -1,0 +1,314 @@
+package io.github.edwh.interestingrocks.alerts.engine
+
+/** What the engine is given: the three things it reads, the settings, and the told-places state (empty when absent). */
+class EngineParts(
+    val index: PointIndex,
+    val directory: PlaceDirectory,
+    val marks: MarksView,
+    val settings: AlertSettings,
+    val state: PersistedEngineState? = null,
+)
+
+/** What the person did to an alert. Visited is a mark change made by the platform or the page, not by the engine. */
+enum class ActionType { NOT_NOW, VISITED }
+
+/**
+ * The deciding logic of nearby alerts (alerts.md 4.4): pure rules over explicit state, the Kotlin twin of
+ * core/src/alerts/engine.ts. It reads places through [PointIndex] and [PlaceDirectory], never the clock (every time
+ * comes in with the fix), and persists nothing: it returns state operations, applies them to its own copy at once, and
+ * the caller stores the same operations. Plain Kotlin with no android imports. Not thread safe: one thread at a time.
+ */
+class AlertEngine(parts: EngineParts) {
+    private lateinit var index: PointIndex
+    private lateinit var directory: PlaceDirectory
+    private lateinit var marks: MarksView
+    private lateinit var settings: AlertSettings
+    private var state: EngineState = StateOps.emptyState()
+    private var layerByIdx: Map<Int, LayerInfo> = emptyMap()
+    private var alertLayers: Set<Int> = emptySet()
+
+    private class Pos(val lat: Double, val lon: Double, val elapsedMs: Long)
+
+    private class NearCache(val lat: Double, val lon: Double, val atElapsedMs: Long, val nearestM: Double?)
+
+    private class Kept(
+        override val place: AlertPlace,
+        override val n: Int,
+        override val tier: Int,
+        override val curated: Boolean,
+        val lat5: Int,
+        val lon5: Int,
+        val radiusM: Int,
+    ) : Rankable
+
+    // volatile state (alerts.md 4.3)
+    private var last: Pos? = null
+    private var jumpAnchor: Pos? = null
+    private var speedSmooth: Double? = null
+    private var anchor: Pos? = null
+    private val streak = HashMap<String, Int>()
+    private val plan = PlanState()
+    private var lastRequest: RequestPlan = Plan.requestFor(1, null, null)
+    private var lastNearestM: Double? = null
+    private var nearCache: NearCache? = null
+    private val idCache = HashMap<Int, PlaceInfo?>()
+    private var lastPruneMs: Long? = null
+
+    init {
+        install(parts.index, parts.directory, parts.marks, parts.settings, parts.state)
+    }
+
+    /**
+     * New data, marks or settings: the caches are emptied and the layer indexes rebuilt. The told places are kept (state
+     * keyed by place id survives a change of row numbers) unless new state is given.
+     */
+    fun reload(index: PointIndex, directory: PlaceDirectory, marks: MarksView, settings: AlertSettings, state: PersistedEngineState? = null) {
+        install(index, directory, marks, settings, state)
+    }
+
+    /** The told places and the alert log as the engine holds them, as a copy. */
+    fun persistedState(): PersistedEngineState = StateOps.toPersisted(state)
+
+    /** The request the engine last asked for (level 1 until the first accepted position). */
+    fun currentRequest(): RequestPlan = lastRequest
+
+    private fun install(index: PointIndex, directory: PlaceDirectory, marks: MarksView, settings: AlertSettings, newState: PersistedEngineState?) {
+        this.index = index
+        this.directory = directory
+        this.marks = marks
+        this.settings = settings
+        if (newState != null) state = StateOps.fromPersisted(newState)
+        val layers = directory.layers()
+        layerByIdx = layers.associateBy { it.idx }
+        alertLayers = Rules.alertLayerIndexes(settings, layers)
+        nearCache = null
+        idCache.clear()
+    }
+
+    private fun none(reason: NoneReason): Decision = Decision(Status.NONE, reason, null, emptyList(), lastRequest, lastNearestM)
+
+    private fun emit(ops: MutableList<StateOp>, op: StateOp) {
+        StateOps.applyOp(state, op)
+        ops.add(op)
+    }
+
+    private fun infoOf(n: Int): PlaceInfo? {
+        if (idCache.containsKey(n)) return idCache[n]
+        if (idCache.size >= ID_CACHE_MAX) idCache.clear()
+        val info = directory.place(n)
+        idCache[n] = info
+        return info
+    }
+
+    private fun ctx() = EligibilityContext(settings, alertLayers, marks)
+
+    /** The nearest cheap-eligible place in the wide box, from a cache or a search (alerts.md 4.7 rule 5). */
+    private fun nearest(f: Fix): Double? {
+        val c = nearCache
+        if (c != null) {
+            val moved = Geo.distM(c.lat, c.lon, f.lat, f.lon)
+            if (moved < Policy.planCacheMoveM && f.elapsedMs - c.atElapsedMs <= Policy.planCacheAgeMs) {
+                return if (c.nearestM == null) null else maxOf(0.0, c.nearestM - moved)
+            }
+        }
+        var best: Double? = null
+        val b = Geo.boxFor(f.lat, f.lon, Policy.planWideBoxM)
+        val ctx = ctx()
+        index.forEachInBox(b.la0, b.la1, b.lo0, b.lo1) { n, lat5, lon5, layer, tier, access, _ ->
+            if (Rules.eligible(n, layer, tier, access, ctx)) {
+                val d = Geo.distM(f.lat, f.lon, lat5 / 1e5, lon5 / 1e5)
+                val cur = best
+                if (cur == null || d < cur) best = d
+            }
+        }
+        nearCache = NearCache(f.lat, f.lon, f.elapsedMs, best)
+        return best
+    }
+
+    /** The number of cheap-eligible places within `radiusM` of a position (for the status text). */
+    fun watching(lat: Double, lon: Double, radiusM: Double): Int {
+        val b = Geo.boxFor(lat, lon, radiusM)
+        val ctx = ctx()
+        var count = 0
+        index.forEachInBox(b.la0, b.la1, b.lo0, b.lo1) { n, lat5, lon5, layer, tier, access, _ ->
+            if (Rules.eligible(n, layer, tier, access, ctx) && Geo.distM(lat, lon, lat5 / 1e5, lon5 / 1e5) <= radiusM) count++
+        }
+        return count
+    }
+
+    /** What to do after the person taps an action on an alert. Visited is a mark change made by the platform. */
+    fun onAction(type: ActionType, placeIds: Collection<String>, wallMs: Long): List<StateOp> {
+        if (type != ActionType.NOT_NOW) return emptyList()
+        val ops = ArrayList<StateOp>()
+        for (id in placeIds) {
+            val e = state.fired[id] ?: continue
+            emit(ops, StateOp.Rearm(id, minOf(e.rearmMs, wallMs + Policy.snoozeMs)))
+        }
+        return ops
+    }
+
+    /** Forgets expired entries, at most once in ten minutes of elapsed time (alerts.md 4.4 notes). */
+    private fun pruneFired(f: Fix, ops: MutableList<StateOp>) {
+        val lp = lastPruneMs
+        if (lp != null && f.elapsedMs - lp < Policy.pruneEveryMs) return
+        lastPruneMs = f.elapsedMs
+        for (id in state.fired.keys.sorted()) {
+            val e = state.fired[id]
+            if (e != null && e.left && f.wallMs >= e.rearmMs) emit(ops, StateOp.Forget(id))
+        }
+        if (state.fired.size > Policy.maxFiredEntries) {
+            val left = state.fired.values.filter { it.left }.sortedWith(compareBy<FiredEntry> { it.firedMs }.thenBy { it.placeId })
+            var over = state.fired.size - Policy.maxFiredEntries
+            for (e in left) {
+                if (over <= 0) break
+                emit(ops, StateOp.Forget(e.placeId))
+                over--
+            }
+        }
+    }
+
+    fun onFix(f: Fix): Decision {
+        val p = Policy
+        // 1. validity
+        if (!f.lat.isFinite() || !f.lon.isFinite() || f.lat < -90 || f.lat > 90 || f.lon < -180 || f.lon > 180 || (f.lat == 0.0 && f.lon == 0.0)) {
+            return none(NoneReason.INVALID)
+        }
+        // 2. accuracy
+        val acc = f.accuracyM
+        if (acc == null || !(acc <= p.fixMaxAccuracyM)) return none(NoneReason.ACCURACY)
+        // 3. stale
+        val prev = last
+        if (prev != null && f.elapsedMs <= prev.elapsedMs) return none(NoneReason.STALE)
+        // 4. the jump gate
+        var dt: Long? = null
+        var d = 0.0
+        var baseline = false
+        if (prev != null) {
+            dt = f.elapsedMs - prev.elapsedMs
+            d = Geo.distM(prev.lat, prev.lon, f.lat, f.lon)
+            if (dt > 0 && dt <= p.jumpWindowMs && (d / dt.toDouble()) * 1000 > p.jumpSpeedMps) {
+                val a = jumpAnchor
+                if (a != null && Geo.distM(a.lat, a.lon, f.lat, f.lon) <= p.jumpAgreeM && f.elapsedMs - a.elapsedMs <= p.jumpAgreeWindowMs) {
+                    baseline = true
+                    speedSmooth = null
+                    streak.clear()
+                    jumpAnchor = null
+                    dt = null
+                } else {
+                    jumpAnchor = Pos(f.lat, f.lon, f.elapsedMs)
+                    return none(NoneReason.JUMP)
+                }
+            } else {
+                jumpAnchor = null
+            }
+        }
+        // 5. speed
+        var vInst: Double? = f.speedMps
+        if (vInst == null && dt != null && dt >= 1000 && dt <= p.speedResetGapMs) vInst = (d / dt.toDouble()) * 1000
+        if (dt != null && dt > p.speedResetGapMs) {
+            speedSmooth = vInst
+        } else if (vInst != null) {
+            val s = speedSmooth
+            speedSmooth = if (s == null) vInst else p.speedSmoothAlpha * vInst + (1 - p.speedSmoothAlpha) * s
+        }
+        // 6. the gap to the last position, then this one becomes the last
+        val gapOk = !baseline && prev != null && f.elapsedMs - prev.elapsedMs <= p.confirmGapMs
+        last = Pos(f.lat, f.lon, f.elapsedMs)
+        // 7. stationary
+        var anc = anchor
+        if (anc == null || Geo.distM(anc.lat, anc.lon, f.lat, f.lon) >= p.stationaryMoveM) {
+            anc = Pos(f.lat, f.lon, f.elapsedMs)
+            anchor = anc
+        }
+        val stationary = f.elapsedMs - anc.elapsedMs >= p.stationaryAfterMs
+        // 8. leaving: a told place the person has gone twice its radius away from
+        val ops = ArrayList<StateOp>()
+        for (e in state.fired.values.sortedBy { it.placeId }) {
+            if (e.left) continue
+            val dd = Geo.distM(f.lat, f.lon, e.lat5 / 1e5, e.lon5 / 1e5)
+            if (dd > p.leaveFactor * e.radiusM) emit(ops, StateOp.Left(e.placeId))
+        }
+        pruneFired(f, ops)
+        // 9. the request plan, always
+        val nearestM = nearest(f)
+        lastNearestM = nearestM
+        val request = Plan.next(plan, PlanInput(nearestM, speedSmooth, stationary, streak.isNotEmpty(), f.elapsedMs))
+        lastRequest = request
+        fun answer(reason: NoneReason) = Decision(Status.NONE, reason, null, ops, request, nearestM)
+        // 10. the speed gate
+        val sp = speedSmooth
+        if (!settings.includeVehicles && sp != null && sp > p.speedGateMps) {
+            streak.clear()
+            return answer(NoneReason.SPEED)
+        }
+        // 11. candidates
+        val kept = ArrayList<Kept>()
+        val b = Geo.boxFor(f.lat, f.lon, p.decisionBoxM)
+        val ctx = ctx()
+        index.forEachInBox(b.la0, b.la1, b.lo0, b.lo1) { n, lat5, lon5, layerIdx, tier, access, approx ->
+            if (!Rules.eligible(n, layerIdx, tier, access, ctx)) return@forEachInBox
+            val layer = layerByIdx[layerIdx] ?: return@forEachInBox
+            val radiusM = Rules.radiusFor(layer.key, settings.nearness, approx)
+            val dd = Geo.distM(f.lat, f.lon, lat5 / 1e5, lon5 / 1e5)
+            if (dd > radiusM) return@forEachInBox
+            val info = infoOf(n) ?: return@forEachInBox
+            val entry = state.fired[info.id]
+            if (entry != null) {
+                val wall = maxOf(f.wallMs, entry.firedMs)
+                if (wall < entry.rearmMs || !entry.left) return@forEachInBox
+            }
+            val bearing = Geo.bearingDeg(f.lat, f.lon, lat5 / 1e5, lon5 / 1e5)
+            val place = AlertPlace(
+                placeId = info.id,
+                name = info.name,
+                layerKey = layer.key,
+                layerName = layer.name,
+                kind = info.kind,
+                distanceM = Geo.roundHalfUp(dd).toInt(),
+                bearingDeg = (Geo.roundHalfUp(bearing) % 360).toInt(),
+                lat5 = lat5,
+                lon5 = lon5,
+                wanted = marks.has(MarkKind.WANTED, n),
+                approx = approx,
+            )
+            kept.add(Kept(place, n, tier, layer.curated, lat5, lon5, radiusM))
+        }
+        // 12. streaks
+        val keptIds = HashSet<String>()
+        for (k in kept) keptIds.add(k.place.placeId)
+        streak.keys.retainAll(keptIds)
+        for (k in kept) {
+            val id = k.place.placeId
+            val old = streak[id]
+            streak[id] = if (gapOk && old != null) old + 1 else 1
+        }
+        // 13. due
+        if (kept.isEmpty()) return answer(NoneReason.IDLE)
+        val trusted = acc <= p.fixTrustedAccuracyM
+        val due = kept.any { trusted || (streak[it.place.placeId] ?: 0) >= p.confirmFixes }
+        if (!due) return answer(NoneReason.PENDING)
+        // 14. gates: the places stay pending and nothing is marked told
+        if (Rules.isQuiet(f.wallMs, f.utcOffsetMin, settings.quietHours)) return answer(NoneReason.QUIET)
+        // an entry from the future means the clock went back: it blocks nothing
+        val log = state.alertLog.filter { it <= f.wallMs }
+        val lastAlertMs = log.maxOrNull()
+        if (lastAlertMs != null && f.wallMs - lastAlertMs < p.minGapMs) return answer(NoneReason.RATE_GAP)
+        if (log.count { f.wallMs - it < p.hourMs } >= p.maxAlertsPerHour) return answer(NoneReason.RATE_HOUR)
+        // 15. fire: every place inside a radius joins the alert
+        val ranked = Rules.rankPlaces(kept)
+        for (k in ranked) {
+            emit(ops, StateOp.Fire(k.place.placeId, f.wallMs, f.wallMs + p.coolDownMs, k.lat5, k.lon5, k.radiusM))
+            streak.remove(k.place.placeId)
+        }
+        emit(ops, StateOp.Log(f.wallMs))
+        emit(ops, StateOp.PruneLog(f.wallMs - p.hourMs))
+        val lead = ranked[0]
+        val photo = if (ranked.size == 1 && settings.pictures) directory.photo(lead.n) else null
+        val alert = Texts.buildAlertModel(ranked.map { it.place }, settings.units, photo, settings.pictures)
+        return Decision(Status.ALERT, null, alert, ops, request, nearestM)
+    }
+
+    companion object {
+        private const val ID_CACHE_MAX = 512
+    }
+}

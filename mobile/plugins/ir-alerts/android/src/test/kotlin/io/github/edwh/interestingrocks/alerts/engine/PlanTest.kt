@@ -1,0 +1,131 @@
+package io.github.edwh.interestingrocks.alerts.engine
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+/** The request plan of alerts.md 4.7. Same cases as the TypeScript plan tests. */
+class PlanTest {
+    private val s = 4 // the stationary row
+
+    private fun plan(priority: Priority, interval: Long, minDist: Int, maxDelay: Long, level: Int) = RequestPlan(priority, interval, minDist, maxDelay, level)
+
+    @Test
+    fun `JV-PLAN-01 inside a radius or a place under 300 m is level 0 and the bands below follow REQ-12`() {
+        assertEquals(0, Plan.wantedLevel(null, inside = true, stationary = false))
+        assertEquals(0, Plan.wantedLevel(299.0, inside = false, stationary = false))
+        assertEquals(1, Plan.wantedLevel(300.0, inside = false, stationary = false))
+        assertEquals(1, Plan.wantedLevel(999.0, inside = false, stationary = false))
+        assertEquals(2, Plan.wantedLevel(1000.0, inside = false, stationary = false))
+        assertEquals(2, Plan.wantedLevel(2999.0, inside = false, stationary = false))
+        assertEquals(3, Plan.wantedLevel(3000.0, inside = false, stationary = false))
+        assertEquals(3, Plan.wantedLevel(null, inside = false, stationary = false))
+    }
+
+    @Test
+    fun `JV-PLAN-02 stationary and not inside is the stationary row and inside beats stationary REQ-12`() {
+        assertEquals(s, Plan.wantedLevel(100.0, inside = false, stationary = true))
+        assertEquals(s, Plan.wantedLevel(null, inside = false, stationary = true))
+        assertEquals(0, Plan.wantedLevel(100.0, inside = true, stationary = true))
+    }
+
+    @Test
+    fun `JV-PLAN-03 each row of the table with no cap when the nearest place is far REQ-12`() {
+        assertEquals(plan(Priority.HIGH, 5000, 5, 0, 0), Plan.requestFor(0, 100.0, 1.4))
+        assertEquals(plan(Priority.BALANCED, 20000, 30, 40000, 1), Plan.requestFor(1, 800.0, 1.4))
+        assertEquals(plan(Priority.BALANCED, 45000, 75, 90000, 2), Plan.requestFor(2, 2500.0, 1.4))
+        assertEquals(plan(Priority.BALANCED, 90000, 150, 180000, 3), Plan.requestFor(3, 4000.0, 1.4))
+        assertEquals(plan(Priority.BALANCED, 90000, 150, 180000, 3), Plan.requestFor(3, null, null))
+        assertEquals(plan(Priority.BALANCED, 120000, 50, 240000, 4), Plan.requestFor(s, 50.0, 0.0))
+    }
+
+    @Test
+    fun `JV-PLAN-04 a walker at level 1 at the band edge is not capped because the table is smaller REQ-12`() {
+        assertEquals(20000L, Plan.requestFor(1, 300.0, 1.4).intervalMs)
+    }
+
+    @Test
+    fun `JV-PLAN-05 a cyclist over 3 m per s at level 1 and 400 m away gets 15625 ms and twice that as delay REQ-12`() {
+        val r = Plan.requestFor(1, 400.0, 4.5)
+        assertEquals(15625L, r.intervalMs)
+        assertEquals(31250L, r.maxDelayMs)
+    }
+
+    @Test
+    fun `JV-PLAN-06 the interval never goes below 5000 ms REQ-12`() {
+        val r = Plan.requestFor(1, 200.0, 5.0)
+        assertEquals(5000L, r.intervalMs)
+        assertEquals(10000L, r.maxDelayMs)
+    }
+
+    @Test
+    fun `JV-PLAN-07 a place closer than the 150 m gap gives the floor and not a negative interval REQ-12`() {
+        assertEquals(5000L, Plan.requestFor(2, 100.0, 1.0).intervalMs)
+    }
+
+    @Test
+    fun `JV-PLAN-08 an unknown speed uses the walking worst case and exactly 3 m per s is still walking REQ-12`() {
+        assertEquals(20000L, Plan.requestFor(1, 400.0, null).intervalMs)
+        assertEquals(20000L, Plan.requestFor(1, 400.0, 3.0).intervalMs)
+        assertEquals(15625L, Plan.requestFor(1, 400.0, 3.01).intervalMs)
+    }
+
+    private class Far(val nearestM: Double, val stationary: Boolean = false, val inside: Boolean = false, val speed: Double = 1.4)
+
+    private fun next(st: PlanState, c: Far, elapsedMs: Long) = Plan.next(st, PlanInput(c.nearestM, c.speed, c.stationary, c.inside, elapsedMs))
+
+    @Test
+    fun `JV-PLAN-09 the first plan is level 1 REQ-12`() {
+        assertEquals(1, PlanState().level)
+    }
+
+    @Test
+    fun `JV-PLAN-10 going faster happens at once REQ-12`() {
+        val st = PlanState()
+        assertEquals(0, next(st, Far(100.0), 1000).level)
+        assertEquals(0, st.level)
+    }
+
+    @Test
+    fun `JV-PLAN-11 going slower waits until the slower level has been wanted for 60 s of elapsed time REQ-12`() {
+        val st = PlanState()
+        st.level = 0
+        val far = Far(2000.0)
+        assertEquals(0, next(st, far, 10000).level)
+        assertEquals(0, next(st, far, 69999).level)
+        assertEquals(2, next(st, far, 70000).level)
+        assertNull(st.slowerSinceMs)
+    }
+
+    @Test
+    fun `JV-PLAN-12 a slower level wanted only for a moment resets the wait REQ-12`() {
+        val st = PlanState()
+        st.level = 0
+        val far = Far(2000.0)
+        val near = Far(100.0)
+        next(st, far, 10000)
+        next(st, near, 40000)
+        assertNull(st.slowerSinceMs)
+        next(st, far, 50000)
+        assertEquals(0, next(st, far, 100000).level)
+        assertEquals(2, next(st, far, 110000).level)
+    }
+
+    @Test
+    fun `JV-PLAN-13 into the stationary row takes 60 s too and leaving it is at once REQ-12`() {
+        val st = PlanState()
+        val still = Far(800.0, stationary = true, speed = 0.0)
+        assertEquals(1, next(st, still, 0).level)
+        assertEquals(1, next(st, still, 59999).level)
+        assertEquals(s, next(st, still, 60000).level)
+        assertEquals(1, next(st, Far(800.0), 61000).level)
+    }
+
+    @Test
+    fun `JV-PLAN-14 while waiting to slow down the request keeps the cap of the level it is at REQ-12`() {
+        val st = PlanState()
+        val r = next(st, Far(400.0, speed = 5.0), 0)
+        assertEquals(1, r.level)
+        assertEquals(15625L, r.intervalMs)
+    }
+}
