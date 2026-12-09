@@ -621,7 +621,7 @@ One residual risk, written as a test rather than hidden: a `set.name` on a recor
 | Proxy log (method, path without query, status, bytes, time; no address) | the proxy | Fault finding | 14 days |
 | Backups of the database | `STATE_DIR/backups` | Recovery | 14 days (`BACKUP_KEEP`) |
 
-Never stored: the phone's position or track (except as a proposed place position the person sends); the client address; photos; analytics; advertising ids; the text of a mail sent.
+Never stored: the phone's track, or its position except as a proposed place position the person sends and as the `fix` of a found or not-found report (decision I-31, api.md 8.0.4: in the report's stored body, seen by the author and the reviewer only, removed when the report is withdrawn and deleted with the account); the client address; photos; analytics; advertising ids; the text of a mail sent.
 
 ### 10.2 Deletion (D-SRV-24)
 
