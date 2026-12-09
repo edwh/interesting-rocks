@@ -1,7 +1,7 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-9 December 2026, 06:45. Milestones 1 to 3 are built; milestone 4 is being built and proved.
+9 December 2026, 07:15. The token pool ran out during review round 2; milestone 4 is paused part built.
 
 ## In one paragraph
 
@@ -16,6 +16,32 @@ review pages, export to the corrections file, download and delete my data, deplo
 its tests pass, but it is not deployed anywhere. Sign-in and reports in the app are being built and
 proved against that server now.
 
+## Where it stopped, and what to do first
+
+The pool of tokens ran out at about 07:10 on 9 December, twenty minutes into the second review round.
+
+1. **Review round 2 is unfinished.** Two of six reviewers finished and reported 18 demonstrated findings,
+   none fixed yet and none yet through its second opinion: see `reviews/review-2-server-and-alerts.md`.
+   Two are privacy blockers and should be fixed before anyone else uses the app:
+   - AP-01: with "online map detail" on (the default), following your own position fetches map tiles
+     for where you are from the tile server, which tells that server roughly where you are. Either the
+     default must be off until the person agrees, or the first-start screen and the privacy notice must
+     say so plainly.
+   - AP-02: agreeing to the short explanation for alerts "while the app is open" also counts as agreeing
+     to the fuller one for exploring mode, so exploring can start without its own explanation.
+   The other four lenses (who can do what on the server; the server's answers under load; the native
+   side of alerts; whether the tests can fail) were stopped part way and must be run again.
+2. **Milestone 4 is paused part built.** The account and sync wiring, the report rules and store, the
+   data-update flow and several server follow-ups were committed in its first ten minutes. A few files
+   are uncommitted in the working tree (`git status` shows them): they belong to that work and should be
+   kept. The screens for sign-in, Log a visit, My reports and Suggest a data source are not finished, and
+   nothing of milestone 4 has been joined to the real server or proved.
+3. **`make verify` has not been run end to end since the review-1 fixes.** Run it before trusting the tree.
+
+To carry on: in the same session the two workflows can be resumed (review round 2 and the milestone 4
+build); in a new session say "continue the app build" and start with this list, in this order: finish
+review round 2 and fix its findings, run `make verify`, then finish milestone 4, then review it.
+
 ## Milestones
 
 | Milestone | State |
@@ -27,8 +53,8 @@ proved against that server now.
 | M1 The map in your pocket | works in a browser and on the emulator. One adversarial review round done: two reviewers demonstrated 14 defects (one blocker, six major), all fixed with tests, plus eight known loose ends; see `reviews/review-1-milestone-1.md` |
 | M2 Nearby alerts | works on the emulator: 11 scenarios with real notifications from injected walks (one alert per place, silence for 14 days, Not now, quiet hours, Mark visited with the app closed, taps opening the card, grouped alerts, picture with credit, Stop, no silent restart). 670 JVM tests, 238 engine tests in TypeScript. Not yet through an adversarial review; nothing measured on a real phone (battery, phone makers' battery savers) |
 | M3 The server | built: about 300 server tests pass under the race detector; sign-in rules S-01 to S-41 each have a test; the export round trip through `scripts/layers/apply-corrections.mjs` is tested. Not deployed; not yet through an adversarial review |
-| M4 Accounts and reports in the app | the shared logic is built (sign-in machine, report model, outbox, sync; 254 tests); the screens, the wiring and the proof against the real server are in progress |
-| M5 Proof: end-to-end tests, emulator walks, review rounds | not started |
+| M4 Accounts and reports in the app | paused part built: the shared logic (254 tests), the account and sync wiring, the report rules and store and the data-update flow are committed; the screens are unfinished and nothing is joined to the real server yet |
+| M5 Proof and review | round 1 (the offline map) done and fixed; round 2 (server and alerts) cut short with 18 findings reported and none fixed; milestone 4 not yet reviewed |
 
 ## How to build and try it
 
