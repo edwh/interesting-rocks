@@ -269,6 +269,26 @@ test.describe('the other screens on a wide window', () => {
   })
 })
 
+test.describe('a phone on its side', () => {
+  test.use({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1 })
+
+  test('BE-WIDE-07 at 844 by 390 the window is wide: the card is a panel beside the map, and Filters and its Done fit the short screen [REQ-03]', async ({ page, context }) => {
+    await controlNetwork(context)
+    await startOnMap(page)
+    await expect(page.getByTestId('app-root')).toHaveAttribute('data-layout', 'wide')
+    await openCardFromList(page, { search: 'angel', id: 'angel-of-the-north' })
+    await expect(testid(page, 'layer-card')).toHaveAttribute('data-shape', 'side')
+    expect((await box(testid(page, 'map-locate'))).x).toBeGreaterThan(SIDE)
+    await expect(testid(page, 'map')).not.toHaveAttribute('inert', '')
+    await shoot(page, 'phone-sideways-card')
+    await testid(page, 'map-filters').click()
+    await expect(testid(page, 'layer-filters')).toHaveAttribute('data-shape', 'side')
+    const done = await box(testid(page, 'filters-done'))
+    expect(done.y + done.height).toBeLessThanOrEqual(390 - AD + 1)
+    await shoot(page, 'phone-sideways-filters')
+  })
+})
+
 test.describe('a phone\'s window', () => {
   test.use({ viewport: PHONE })
 
