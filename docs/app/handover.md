@@ -1,7 +1,7 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-9 December 2026, 11:10. See "Where it stands".
+9 December 2026, 11:19. See "Where it stands".
 
 ## In one paragraph
 
@@ -22,11 +22,13 @@ Done today, beyond the milestones in the table below:
 
 - **Google Play:** version 0.1.0 (the map and nearby alerts, no sign-in) is on the internal testing track of
   the owner's Play developer account. How a release is made: `play-release.md`.
-- **The server is live** at the app's own web address, on the owner's host, with mail for the domain. It is
-  being redeployed now with the review fixes and the redesigned mails.
+- **The server is live** at the app's own web address, on the owner's host, with mail for the domain. It was
+  redeployed at 11:13 with the fixes of review round 2 part one and the redesigned mails (commit e5738dd).
 - **Review round 2, part one:** all 21 confirmed findings fixed (`reviews/review-2-server-and-alerts.md`).
 - **The advertisement slot** (REQ-18): built, with its placeholder; no advertising network fitted.
-- **The website** (REQ-19): built in `site/` with 82 tests; being published at the app's address now.
+- **The website** (REQ-19): built in `site/` with 82 tests and published at the app's address at 11:17. It says
+  the Android app is coming soon to Google Play; when the listing is public, rebuild it with the store address
+  (`site/README.md`).
 - **Mail** (decision I-24): all four mails use one MJML layout compiled into the server.
 
 Running now:
@@ -35,13 +37,11 @@ Running now:
    side of alerts, whether the tests can fail), then second opinions, then fixes. After it, in the same run,
    milestone 4 (the sign-in, report and data-update screens, which are written) is joined to the real server
    and proved in a browser and on the emulator.
-2. The redeploy of the server and the publishing of the website.
-3. Research and design for trips by route and alerts by activity (REQ-21): `research/trips.md`,
-   `design/trips.md`.
 
 Queued, in this order: a second Play build with sign-in, reports and the advertisement slot; a review round
 for milestone 4, the slot, the website and the mails; the iPhone build through CircleCI to TestFlight
-(REQ-20, decision I-22: it needs the branch pushed to GitHub, which has not been done yet); building trips;
+(REQ-20, decision I-22: it needs the branch pushed to GitHub, which has not been done yet); building trips
+(REQ-21: researched and designed in `research/trips.md` and `design/trips.md`, decision I-23; nothing built);
 a final `make verify` and emulator run.
 
 Known loose ends: three browser tests fail since the milestone 4 screens landed (BE-CARD-02, BE-CARD-06,
