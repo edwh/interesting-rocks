@@ -182,7 +182,9 @@ photos with `node scripts/photos/geograph.mjs` if the build says so, and commit 
 later at random, catching up after the machine was off) into `~/.config/systemd/user`, filling in the full paths
 of Node and the folders of `python3` and the `claude` tool (a user service has no login shell), and checks them
 with `systemd-analyze`. Add `--enable` to start the timer. The service runs at the lowest CPU and disk priority
-with a 12-hour limit. Run `install.sh` again after Node is upgraded (its path is written into the service).
+with a 12-hour limit. Run `install.sh` again after Node is upgraded (its path is written into the service). It
+refuses a Node that cannot load the checker (`check-node.sh`): the checker imports TypeScript files from `core/`,
+which needs Node 22.18 or newer.
 
 It is installed and enabled on the maintainer's machine since 9 December 2026 (lingering is on, so it runs
 without a login). See it with `systemctl --user list-timers rocks-source-check.timer` and
