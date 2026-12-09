@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { api, nav, startApp, testid, waitBeacon } from './support/harness'
-import { closeSheet, expectPlacesDrawn, goOffline, listCount, mapSettled, openCardFromList, startOnMap, viewBritain } from './support/map'
+import { api, nav, startApp, testid } from './support/harness'
+import { closeSheet, expectPlacesDrawn, goOffline, listCount, mapSettled, openCardFromList, reloadApp, startOnMap, zoomAtRest } from './support/map'
 
 /** A distance as the list writes it ("210 yd", "0.7 mi"), in metres. */
 function metres(text: string): number {
@@ -131,8 +131,7 @@ test.describe('marks kept on the phone', () => {
     await expect(page.locator('.leaflet-marker-icon .pin.wanted')).toHaveCount(1)
     await api(page, (a) => (a as { idle(): Promise<void> }).idle())
 
-    await page.reload()
-    await waitBeacon(page, 'app-ready', 20_000)
+    await reloadApp(page)
     await expect(testid(page, 'layer-welcome')).toHaveCount(0)
     await nav(page, '/places')
     await expect(testid(page, 'page-places')).toBeVisible()
@@ -140,6 +139,25 @@ test.describe('marks kept on the phone', () => {
     await testid(page, 'places-tab-wanted').click()
     await expect(testid(page, 'places-row-kelpies')).toBeVisible()
     await expect(testid(page, 'places-row-angel-of-the-north')).toHaveCount(0)
+
+    // Back on the map the pins are drawn again from the places the app already holds, with the badges.
+    await testid(page, 'places-show-map').click()
+    await expect(testid(page, 'page-map')).toBeVisible()
+    const d = await mapSettled(page)
+    expect(d.items.length).toBeGreaterThan(0)
+    await expect(page.locator('.leaflet-marker-icon .pin.wanted').first()).toBeVisible()
+  })
+
+  test('BE-MAP-03 the zoom buttons zoom the map in and out [REQ-03]', async ({ page }) => {
+    await startOnMap(page)
+    await mapSettled(page)
+    const zoom = () => page.evaluate(() => (window as unknown as { __IR_TEST__: { api: { map: { view(): { zoom: number } } } } }).__IR_TEST__.api.map.view().zoom)
+    const z0 = await zoom()
+    await testid(page, 'map-zoom-in').click()
+    await expect.poll(zoom).toBe(z0 + 1)
+    await zoomAtRest(page)
+    await testid(page, 'map-zoom-out').click()
+    await expect.poll(zoom).toBe(z0)
   })
 })
 

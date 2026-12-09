@@ -2,7 +2,7 @@
 // the app drew and what it announced, through the test seam (window.__IR_TEST__.api.map) and the page.
 import type { BrowserContext, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
-import { startApp, testid } from './harness'
+import { beaconsOf, startApp, testid } from './harness'
 import type { Beacon, StartOptions } from './harness'
 
 export interface DrawnItem {
@@ -93,4 +93,17 @@ export async function viewBritain(page: Page): Promise<void> {
   await page.evaluate(() =>
     (window as unknown as { __IR_TEST__: { api: { map: { setView(a: number, o: number, z: number): Promise<void> } } } }).__IR_TEST__.api.map.setView(55.78, -3.2, 5),
   )
+}
+
+/** Waits until no zoom animation is running (a zoom asked for during one is ignored by Leaflet). */
+export async function zoomAtRest(page: Page): Promise<void> {
+  await expect(page.locator('.leaflet-zoom-anim')).toHaveCount(0)
+  await expect(page.locator('.leaflet-zoom-animated').first()).not.toHaveClass(/leaflet-zoom-anim(\s|$)/)
+}
+
+/** Reloads the page and waits for the app to announce a new start (the beacons of the page before are still held). */
+export async function reloadApp(page: Page): Promise<void> {
+  const before = beaconsOf(page).filter((b) => b.name === 'app-ready').length
+  await page.reload()
+  await expect.poll(() => beaconsOf(page).filter((b) => b.name === 'app-ready').length, { timeout: 20_000 }).toBe(before + 1)
 }
