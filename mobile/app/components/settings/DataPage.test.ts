@@ -3,7 +3,9 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { t } from '@rocks/core/text'
 import type { DataInstaller } from '@rocks/core/ports'
 import { SERVICES_KEY } from '~/composables/useServices'
+import { SETTINGS_KEY } from '~/lib/settings'
 import { makeTestApp } from '~/lib/storeTestkit'
+import { useSettingsStore } from '~/stores/settings'
 import DataPage from './DataPage.vue'
 
 function fakeInstaller(fetchManifest: (url: string) => Promise<{ status: number; text: string }>): DataInstaller {
@@ -36,6 +38,13 @@ describe('DataPage', () => {
     const { w } = await page('')
     expect(w.get('[data-testid=data-status]').text()).toContain(t('data.count', { n: '2,345' }))
     expect(w.get('[data-testid=data-status]').text()).toContain(t('data.version', { date: '6 December 2026' }))
+  })
+
+  it('CT-DATA-07 the update choice is kept in the settings [REQ-05]', async () => {
+    const { w, fakes } = await page('')
+    await w.findAll('[data-testid=data-mode] input')[1]?.setValue(true)
+    await useSettingsStore().settled()
+    expect(await fakes.prefs.get<Record<string, unknown>>(SETTINGS_KEY, {})).toMatchObject({ dataMode: 'ask' })
   })
 
   it('CT-DATA-05 Check for updates with no address says there is nowhere to check; with one it asks and answers [REQ-05]', async () => {

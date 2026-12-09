@@ -1,17 +1,23 @@
 <script setup lang="ts">
 // S-19 Places on this phone (ux.md), as this milestone builds it: the status line (how many places, from when,
-// how big) and "Check for updates" with its answer. The download, the auto-download choice and the places that
-// left the map arrive with updates over the network (decisions.md, M4).
+// how big), "Check for updates" with its answer, and the update choice (kept now, used once updates download).
+// The download itself and the places that left the map arrive with updates over the network (decisions.md, M4).
 import { computed } from 'vue'
 import { fmtDate, fmtNumber } from '@rocks/core/format'
 import { t } from '@rocks/core/text'
+import type { DataMode } from '~/lib/settings'
+import SegmentedControl from './SegmentedControl.vue'
 import { checkLine, fmtSize } from './dataWords'
 import type { CheckState } from './dataWords'
 
-const props = defineProps<{ count: number | null; dataDate: string | null; sizeBytes: number | null; state: CheckState }>()
-const emit = defineEmits<{ check: [] }>()
+const props = defineProps<{ count: number | null; dataDate: string | null; sizeBytes: number | null; state: CheckState; mode: DataMode }>()
+const emit = defineEmits<{ check: []; mode: [value: DataMode] }>()
 
 const line = computed(() => checkLine(props.state))
+const modes = computed(() => [
+  { value: 'auto' as DataMode, label: t('data.mode_auto') },
+  { value: 'ask' as DataMode, label: t('data.mode_ask') },
+])
 </script>
 
 <template>
@@ -31,6 +37,8 @@ const line = computed(() => checkLine(props.state))
       {{ t('data.check') }}
     </button>
     <p role="status" class="data-line">{{ line ?? '' }}</p>
+    <SegmentedControl :legend="t('data.mode')" :options="modes" :model-value="mode" testid="data-mode" @update:model-value="(v) => emit('mode', v)" />
+    <p class="data-hint">{{ t('data.mode_hint') }}</p>
   </div>
 </template>
 
@@ -43,5 +51,6 @@ const line = computed(() => checkLine(props.state))
   min-height: var(--target); padding: 0 var(--s-4); border: 1px solid var(--edge); border-radius: var(--r-ctl);
   background: var(--panel); color: var(--ink); font: inherit;
 }
-.data-line { min-height: var(--lh-body); margin: var(--s-3) 0 0; }
+.data-line { min-height: var(--lh-body); margin: var(--s-3) 0 var(--s-5); }
+.data-hint { margin: calc(-1 * var(--s-2)) 0 0; color: var(--muted); font-size: var(--fs-small); line-height: var(--lh-small); }
 </style>
