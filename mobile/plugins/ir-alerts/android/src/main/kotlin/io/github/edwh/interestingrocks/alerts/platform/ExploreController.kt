@@ -265,6 +265,14 @@ class ExploreController(private val rt: AlertRuntime) {
         emit()
     }
 
+    /**
+     * The phone restarted or the app was updated while exploring was on: "tap to resume" is posted and the state says paused.
+     * The service is never started from here.
+     */
+    fun interrupted(why: PauseWhy) {
+        pause(if (why == PauseWhy.UPDATED) PausedWhy.UPDATED else PausedWhy.RESTARTED)
+    }
+
     /** Takes the location request, the timers and the watcher down. */
     private fun release() {
         try {

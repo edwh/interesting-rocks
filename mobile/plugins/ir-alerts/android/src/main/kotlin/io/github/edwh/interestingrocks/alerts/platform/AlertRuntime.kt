@@ -297,6 +297,12 @@ class AlertRuntime private constructor(val context: Context, val seams: RuntimeS
         marks.setFromIds(MarkKind.HIDDEN, ids.hidden, directory)
     }
 
+    /** Closes the loaded data so the next use loads it again (the files were replaced or removed). The engine keeps its told places. */
+    fun forgetWorld() {
+        world?.close()
+        world = null
+    }
+
     /** The settings or the marks changed: rebuild the in-memory marks and empty the engine's caches (it keeps the told places). */
     fun reloadEngine() {
         val w = world ?: return
