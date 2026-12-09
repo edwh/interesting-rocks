@@ -4,15 +4,22 @@
 /mobile/** text=auto eol=lf
 /server/** text=auto eol=lf
 /docs/app/** text=auto eol=lf
+/scripts/app/** text=auto eol=lf
+/.circleci/** text eol=lf
 *.sh text eol=lf
+*.mk text eol=lf
 gradlew text eol=lf
 Makefile text eol=lf
 *.bat text eol=crlf
+/VERSION text eol=lf
+# Binaries: never converted, never diffed as text. These lines come after the folder rules so they win there.
 *.jar binary
 *.png binary
 *.jpg binary
 *.webp binary
 *.sqlite binary
-*.gz binary
+*.db binary
+*.pts binary
 *.pmtiles binary
-/VERSION text eol=lf
+*.gz binary
+*.woff2 binary
