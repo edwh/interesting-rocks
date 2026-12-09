@@ -226,7 +226,8 @@ describe('the data service: first start and every cold start', () => {
   }
 
   it('AU-DAT-08 data that needs a newer app opens anyway and says so; never a block [REQ-05]', async () => {
-    const old = await start({ appVersion: '0.1.0' })
+    // The fixture's minAppVersion is 0.1.0 now (it was 1.0.0 before the data build was corrected): an app older than that.
+    const old = await start({ appVersion: '0.0.9' })
     const [opened] = await Promise.all([old.svc.bootOpen(() => undefined), old.svc.openUser()])
     expect(opened.needsNewerApp).toBe(true)
     expect(old.svc.needsNewerApp).toBe(true)

@@ -32,16 +32,16 @@
   background: var(--c);
   color: var(--k);
   border: 2px solid var(--pin-rim);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--shadow-float);
   display: grid;
   place-items: center;
   position: relative;
 }
 .ir-marker .pin svg { display: block; }
 .ir-marker .pin.multi { width: 24px; height: 24px; }
-.ir-marker .pin.limited { box-shadow: 0 0 0 2px var(--pin-rim), 0 0 0 4px var(--c), 0 1px 5px rgba(0, 0, 0, 0.4); }
+.ir-marker .pin.limited { box-shadow: 0 0 0 2px var(--pin-rim), 0 0 0 4px var(--c), var(--shadow-float); }
 .ir-marker .pin.gone { background: var(--pin-rim); color: var(--c); border: 2px dashed var(--c); }
-.ir-marker .pin.selected { transform: scale(1.3); box-shadow: 0 0 0 3px var(--sand), 0 1px 3px rgba(0, 0, 0, 0.45); z-index: 1; }
+.ir-marker .pin.selected { transform: scale(1.3); box-shadow: 0 0 0 3px var(--sand), var(--shadow-float); z-index: 1; }
 .ir-marker .pin.selected.limited { box-shadow: 0 0 0 2px var(--pin-rim), 0 0 0 4px var(--c), 0 0 0 7px var(--sand); }
 
 .ir-marker .pin.visited::after {
@@ -85,7 +85,7 @@
   color: var(--ink);
   font: 700 13px var(--sans);
   border: 3px solid var(--sand);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-float);
 }
 
 /* My position: a 16 px sand disc with a 3 px white rim; the accuracy circle; the heading cone (ux.md S-03). */
