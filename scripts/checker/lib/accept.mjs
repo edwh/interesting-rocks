@@ -8,6 +8,7 @@ import { loadConfig } from './config.mjs'
 import { toolPaths } from './check-run.mjs'
 import { acquireLock, releaseLock } from './lock.mjs'
 import { readJson, writeJson, fileHash, copyFile } from './util.mjs'
+import { pruneAccepts } from './housekeep.mjs'
 
 const OSM_FILES = ['poi.jsonl', 'poi.meta.json', 'poi.osm.pbf']
 
@@ -86,6 +87,8 @@ export function acceptRun({ repo, configFile, toolDir, run, layers: only, alarms
     const left = {}
     for (const rel of new Set([...manifest.saved, ...manifest.workFiles, ...dataFiles(repo), ...(withOsm ? OSM_FILES.map((f) => path.join(config.workRaw, 'osm', f)) : [])])) left[rel] = fileHash(path.join(repo, rel))
     writeJson(path.join(backup, 'manifest.json'), { ...manifest, layersChanged: changed, left })
+    // Each backup holds the data files and the accepted work files: only the newest few are kept.
+    const pruned = pruneAccepts({ dir: p.accepts, keep: config.keepAccepts ?? 5, protect: [id] })
     const unhosted = /(\d+) Geograph photos dropped because they are not hosted yet/.exec(b.stdout || '')
     return {
       ok: true, id,
@@ -94,6 +97,7 @@ export function acceptRun({ repo, configFile, toolDir, run, layers: only, alarms
         ...(withOsm ? ['The OpenStreetMap index the run used was put in scripts/work/raw/osm.'] : []),
         ...(unhosted ? [`${unhosted[1]} Geograph photos are not hosted yet: run node scripts/photos/geograph.mjs, then node scripts/build-layers.mjs again.`] : []),
         'Nothing was committed. Look at git diff --stat data/, run make verify-data, then commit by hand.',
+        ...(pruned.length ? [`Older accepts removed (only the newest ${config.keepAccepts ?? 5} can be undone): ${pruned.join(', ')}.`] : []),
         `To go back: node scripts/checker/check.mjs undo ${id}`].join('\n'),
     }
   } finally {

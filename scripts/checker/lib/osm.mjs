@@ -87,6 +87,22 @@ export function unlinkPbf(osmDir) {
 }
 
 /**
+ * The full extract for a job that looks elements up by id (sculpture), when this run has none of its own: the shared
+ * extract in scripts/work/raw/osm, whatever its age, linked into the copy (never copied). Returns false when there
+ * is none, and the job then asks Overpass for its ids, as the script does by itself without an extract.
+ */
+export function linkSharedExtract(sharedDir, treeOsmDir) {
+  const pbf = path.join(sharedDir, PBF)
+  if (!fs.existsSync(pbf)) return false
+  fs.mkdirSync(treeOsmDir, { recursive: true })
+  for (const f of [PBF, `${PBF}.md5`]) {
+    const to = path.join(treeOsmDir, f)
+    if (fs.existsSync(path.join(sharedDir, f)) && !fs.existsSync(to)) fs.symlinkSync(fs.realpathSync(path.join(sharedDir, f)), to)
+  }
+  return true
+}
+
+/**
  * Put the index into the copy of the repository (hard links: no copy, and the index the run used survives a later
  * rebuild, which writes new files), and the full extract as a link while it exists (for lookups by id).
  */
