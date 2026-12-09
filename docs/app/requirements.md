@@ -19,6 +19,8 @@ the reviews cite.
 
 > Don't just plan, build the whole app. No human intervention.
 
+> App needs slot on screen for ads, we will have some. (9 December 2026)
+
 ## Requirements
 
 | Id | Requirement | How we know it is met |
@@ -40,6 +42,7 @@ the reviews cite.
 | REQ-15 Tests | Automated tests at every level: shared logic, app logic and components, server, native plugin logic, browser end to end against the real server, and a start-up test on an Android emulator. One command runs them all. | `make verify` passes from a clean checkout. |
 | REQ-16 Review | Several rounds of adversarial review by independent reviewers, each finding checked before it is acted on, each fix with a test that failed before it. | The review log in `docs/app/reviews/`. |
 | REQ-17 Unattended | Decisions are taken and written down rather than asked; anything only the owner can supply (a public server address, mail sending, store accounts, signing keys) is listed in the handover with the default taken. | `docs/app/handover.md`. |
+| REQ-18 Advertisements | The app has one place on screen where an advertisement can be shown. It never covers the map's credits or controls, it is plainly labelled as an advertisement, and it takes no room when there is nothing to show. Advertisements are supplied by the owner; no advertising network is built in. | Component and browser tests of the slot with and without an advertisement; the privacy notice says what an advertisement can and cannot learn. |
 
 ## Readings taken where the request was open
 
@@ -72,3 +75,9 @@ These are decisions, written here so they can be corrected in one place.
 10. **Online map detail and position.** With online map detail on, the tile server can tell which area
     the map is showing. That is true of the website too. While the app follows the person it asks for
     coarser tiles only, and the privacy notice says what the tile server can learn (decision I-18).
+11. **Advertisements.** "A slot on screen for ads" is read as one banner-sized place at the bottom of the
+    main screens. It is filled from a short list the owner publishes beside the data files (a line or two
+    of words, perhaps a small picture, and a link), chosen on the phone without using anything about the
+    person, and it opens the advertiser's page in the browser. An advertising network, which would bring
+    its own tracking, consent screen and store declarations, can be fitted into the same slot later; that
+    is the owner's decision and is not built in (decision I-21).
