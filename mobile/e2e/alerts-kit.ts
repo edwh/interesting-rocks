@@ -16,13 +16,15 @@ const metres = (a: { lat: number; lon: number }, b: { lat: number; lon: number }
 
 /**
  * A highlighted holy well (tier 1, an alert layer, open) with no other place within 800 m, so exactly one place is in
- * the alert. `withPhoto` asks for one that has a photo, `without` for one that has none.
+ * the alert. `photo` asks for one that has a photo (`with`) or none (`without`). `layer: 'any'` allows a place of any of
+ * the default alert layers instead of a well.
  */
-export function aloneWell(o: { photo?: 'with' | 'without' } = {}): FixturePlace {
+export function aloneWell(o: { photo?: 'with' | 'without'; layer?: 'wells' | 'any' } = {}): FixturePlace {
   const all = fixturePlaces()
+  const defaults = ['goldsworthy', 'gormley', 'landart', 'artwork', 'prehistoric', 'wells', 'greenman', 'follies', 'trees', 'caves', 'rocks', 'writers', 'ghostsigns']
   const found = all.find(
     (p) =>
-      p.layer === 'wells' &&
+      (o.layer === 'any' ? defaults.includes(p.layer) : p.layer === 'wells') &&
       p.tier === 1 &&
       p.access !== 'gone' &&
       (o.photo === 'with' ? p.photos > 0 : o.photo === 'without' ? p.photos === 0 : true) &&
