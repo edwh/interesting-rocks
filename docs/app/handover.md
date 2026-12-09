@@ -20,17 +20,19 @@ proved against that server now.
 
 The pool of tokens ran out at about 07:10 on 9 December, twenty minutes into the second review round.
 
-1. **Review round 2 is unfinished.** Two of six reviewers finished and reported 18 demonstrated findings,
-   none fixed yet and none yet through its second opinion: see `reviews/review-2-server-and-alerts.md`.
-   Two are privacy blockers and should be fixed before anyone else uses the app:
+1. **Review round 2 is unfinished.** Three of six reviewers finished and reported 25 demonstrated
+   findings; second opinions confirmed 21 and refuted 4; the fixers had begun, most serious first, when
+   the tokens ran out. `reviews/review-2-server-and-alerts.md` gives the state of every finding ("fixed
+   in <commit>" or "not fixed yet"): finish the ones not fixed yet before anyone else uses the app. The
+   two that matter most are privacy findings:
    - AP-01: with "online map detail" on (the default), following your own position fetches map tiles
      for where you are from the tile server, which tells that server roughly where you are. Either the
      default must be off until the person agrees, or the first-start screen and the privacy notice must
-     say so plainly.
-   - AP-02: agreeing to the short explanation for alerts "while the app is open" also counts as agreeing
-     to the fuller one for exploring mode, so exploring can start without its own explanation.
-   The other four lenses (who can do what on the server; the server's answers under load; the native
-   side of alerts; whether the tests can fail) were stopped part way and must be run again.
+     say so plainly. A fix was in progress in `mobile/app/lib/map/` (uncommitted files there belong to it).
+   - AP-02: agreeing to the short explanation for alerts "while the app is open" counted as agreeing to
+     the fuller one for exploring mode. Fixed in 15dbe3a.
+   The other three lenses (the server's answers under load; the native side of alerts; whether the tests
+   can fail) were stopped part way and must be run again from the start.
 2. **Milestone 4 is paused part built.** The account and sync wiring, the report rules and store, the
    data-update flow and several server follow-ups were committed in its first ten minutes. A few files
    are uncommitted in the working tree (`git status` shows them): they belong to that work and should be
@@ -54,7 +56,7 @@ review round 2 and fix its findings, run `make verify`, then finish milestone 4,
 | M2 Nearby alerts | works on the emulator: 11 scenarios with real notifications from injected walks (one alert per place, silence for 14 days, Not now, quiet hours, Mark visited with the app closed, taps opening the card, grouped alerts, picture with credit, Stop, no silent restart). 670 JVM tests, 238 engine tests in TypeScript. Not yet through an adversarial review; nothing measured on a real phone (battery, phone makers' battery savers) |
 | M3 The server | built: about 300 server tests pass under the race detector; sign-in rules S-01 to S-41 each have a test; the export round trip through `scripts/layers/apply-corrections.mjs` is tested. Not deployed; not yet through an adversarial review |
 | M4 Accounts and reports in the app | paused part built: the shared logic (254 tests), the account and sync wiring, the report rules and store and the data-update flow are committed; the screens are unfinished and nothing is joined to the real server yet |
-| M5 Proof and review | round 1 (the offline map) done and fixed; round 2 (server and alerts) cut short with 18 findings reported and none fixed; milestone 4 not yet reviewed |
+| M5 Proof and review | round 1 (the offline map) done and fixed; round 2 (server and alerts) cut short: 21 confirmed findings, a few fixed, the rest listed in the review record; three lenses still to run; milestone 4 not yet reviewed |
 
 ## How to build and try it
 
