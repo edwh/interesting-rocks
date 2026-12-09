@@ -1,0 +1,14 @@
+{
+  "bbox": [-8.3, 49.9, 1.8, 60.9],
+  "build": "20261208",
+  "bytes": 6005057,
+  "droppedLayers": ["landuse", "pois"],
+  "file": "gb-ni-z9-20261208.pmtiles",
+  "maxZoom": 9,
+  "minZoom": 0,
+  "osmReplicationTime": "2026-12-08T04:00:00Z",
+  "protomapsVersion": "4.15.2",
+  "remainingLayers": ["boundaries", "buildings", "earth", "landcover", "places", "roads", "water"],
+  "sha256": "5cac4e3427d31929a019e349f8cbc4b086d262df24d3c0193796dca15f156abf",
+  "tileEntries": 354
+}
