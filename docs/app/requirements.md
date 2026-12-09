@@ -172,7 +172,10 @@ These are decisions, written here so they can be corrected in one place.
     this.
 20. **The logo.** The owner's picture is used whole on the store listing, and adapted for the phone's icon
     shapes: the rocks and the magnifying glass in the middle on the same green, without the gold frame that
-    a round icon would cut through.
+    a round icon would cut through. Later the same day the owner sent a simpler logo ("Simpler logo for
+    everywhere but lose some of the margin"): the rocks and the glass on a cream square, with no frame, rays
+    or flag. It replaces the first everywhere, the emblem drawn larger than in the picture
+    (`scripts/app/brand/README.md`).
 21. **Photos and comments** come in the third wave, after the build with sign-in and reports. This replaces
     reading 7 ("no photo uploads"). They follow the same rule as notes and moved pins: held on the server
     until the owner accepts them. Because the map credits every photo with its author and licence, a person

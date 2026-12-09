@@ -36,7 +36,7 @@ test('ST-THEME-01 after the splash the window background is a colour, the page c
   assert.equal(color('values-night', 'app_page'), tokens.themes.dark.bg)
 })
 
-test('ST-THEME-02 the splash itself is unchanged: the launch theme still draws the flat green with the icon', () => {
+test('ST-THEME-02 the splash itself is unchanged: the launch theme still draws the logo\'s flat colour with the icon', () => {
   const launch = styleItems('AppTheme.NoActionBarLaunch')
   assert.equal(launch['windowSplashScreenBackground'], '@color/ic_launcher_background')
   assert.equal(launch['windowSplashScreenAnimatedIcon'], '@drawable/splash_icon')
