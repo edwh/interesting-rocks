@@ -98,7 +98,7 @@
         <div class="cta">
           <h2>Get Interesting Rocks</h2>
           <p>The Android app is in private testing and will be on Google Play. The iPhone app will follow.</p>
-          <InstallCalls centre note />
+          <InstallCalls centre />
         </div>
       </div>
     </section>
@@ -119,14 +119,14 @@ useSeoMeta({
   ogType: 'website',
   ogUrl: 'https://interesting-rocks.org/',
   ogSiteName: 'Interesting Rocks',
-  ogImage: 'https://interesting-rocks.org/images/og.png',
+  ogImage: 'https://interesting-rocks.org/images/og.jpg',
   ogImageWidth: 1200,
   ogImageHeight: 630,
   ogImageAlt: IMAGE_ALT,
   twitterCard: 'summary_large_image',
   twitterTitle: TITLE,
   twitterDescription: BLURB,
-  twitterImage: 'https://interesting-rocks.org/images/og.png',
+  twitterImage: 'https://interesting-rocks.org/images/og.jpg',
 })
 
 // The app shares a place as <site>/#<place id>. A link of that kind that lands here goes to the map.

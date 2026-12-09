@@ -42,7 +42,7 @@ p { margin: 0 0 1em }
 .btn:hover { background: var(--bg) }
 .calls { display: flex; flex-wrap: wrap; gap: 12px }
 .calls.centre { justify-content: center }
-.call { display: inline-flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 18px 8px 14px; border-radius: 8px; background: var(--ink); color: var(--bg); text-decoration: none; border: 1px solid var(--ink) }
+.call { max-width: 100%; display: inline-flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 18px 8px 14px; border-radius: 8px; background: var(--ink); color: var(--bg); text-decoration: none; border: 1px solid var(--ink) }
 .call svg { flex: none }
 .call .l { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2 }
 .call small { font-size: .75rem; letter-spacing: .02em }
@@ -53,20 +53,21 @@ a.call:hover { background: var(--sand); border-color: var(--sand); color: var(--
 
 /* Home: hero */
 .hero { padding: 48px 0 56px }
-.hero .wrap { display: grid; gap: 40px; align-items: center }
+.hero .wrap { display: grid; gap: 40px; align-items: center; grid-template-columns: minmax(0, 1fr) }
+.hero .wrap > * { min-width: 0 }
 .eyebrow { font: 500 .75rem/1.3 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 12px }
 .hero h1 { font-size: clamp(2.4rem, 8vw, 3.9rem); font-weight: 600; margin-bottom: 18px }
 .lede { font-size: 1.15rem; color: var(--muted); max-width: 34em; margin-bottom: 26px }
 .hero .alt { margin: 18px 0 0; font-size: .95rem }
 .phones { display: flex; justify-content: center; align-items: flex-start; gap: 0; padding: 0 0 8px }
-.phone { margin: 0; flex: none; width: min(240px, 58vw); border: 6px solid var(--ink); border-radius: 30px; background: var(--ink); overflow: hidden; box-shadow: 0 14px 40px rgba(0, 0, 0, .28) }
+.phone { margin: 0; flex: none; width: min(240px, 44vw); border: 6px solid var(--ink); border-radius: 30px; background: var(--ink); overflow: hidden; box-shadow: 0 14px 40px rgba(0, 0, 0, .28) }
 .phone img { display: block; width: 100%; height: auto; border-radius: 24px }
 .phones .phone + .phone { margin-left: -36px; margin-top: 48px }
 .phones .phone:first-child { transform: rotate(-2deg) }
 .phones .phone + .phone { transform: rotate(2deg) }
 @media (min-width: 900px) {
   .hero { padding: 72px 0 80px }
-  .hero .wrap { grid-template-columns: 1.05fr 1fr }
+  .hero .wrap { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr) }
   .phone { width: 250px }
 }
 @media (max-width: 400px) { .phones .phone + .phone { margin-left: -50px } }
@@ -90,7 +91,7 @@ a.call:hover { background: var(--sand); border-color: var(--sand); color: var(--
 .card h3 { font-size: 1.3rem; margin-bottom: 8px; display: flex; gap: 10px; align-items: center }
 .card p { color: var(--muted); margin: 0 0 14px }
 .card .shot { margin-top: auto; align-self: center }
-.card .phone { width: 150px; border-width: 4px; border-radius: 20px; box-shadow: 0 6px 18px rgba(0, 0, 0, .2) }
+.card .phone { width: 190px; border-width: 4px; border-radius: 20px; box-shadow: 0 6px 18px rgba(0, 0, 0, .2) }
 .card .phone img { border-radius: 16px }
 .feature { display: grid; grid-template-columns: 44px 1fr; gap: 4px 14px; align-items: start }
 .feature .ic { grid-row: span 2; width: 44px; height: 44px; border-radius: 50%; background: var(--sand); color: var(--on-sand); display: grid; place-items: center }
@@ -215,13 +216,14 @@ body.maprun { overflow: hidden }
 .appbar a.pillcall:hover { background: var(--sand); color: var(--on-sand) }
 .appbar .more { margin: 0; color: var(--bg); font-size: .85rem }
 .appbar .more a { color: var(--bg); font-weight: 600 }
-@media (max-width: 640px) { .appbar { gap: 6px 10px } .appbar p { flex: 1 0 100%; text-align: center; font-size: .85rem } .appbar .pillcall { min-height: 36px; font-size: .85rem; padding: 4px 10px } }
+@media (max-width: 640px) { .appbar { gap: 6px 6px; padding-top: 6px; padding-left: 8px; padding-right: 8px } .appbar p { flex: 1 0 100%; text-align: center; font-size: .8rem } .appbar .pillcall { min-height: 36px; font-size: .78rem; padding: 4px 8px } }
+.appbar p a { color: var(--bg) }
 
 /* The place card */
 dialog { width: min(560px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 0; border: 0; border-radius: 8px; background: var(--panel); color: var(--ink); overflow-y: auto; box-shadow: 0 12px 40px rgba(0,0,0,.35); margin: auto }
 dialog::backdrop { background: var(--scrim) }
 dialog:focus { outline: none }
-.m-photo { position: relative; background: #111; aspect-ratio: 3 / 2; max-height: 42vh; width: 100% }
+.m-photo { position: relative; background: #111; aspect-ratio: 3 / 2; max-height: 36vh; width: 100% }
 .m-photo img { width: 100%; height: 100%; object-fit: cover; display: block }
 .m-photo .nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 0; background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; cursor: pointer }
 .m-photo .prev { left: 10px } .m-photo .next { right: 10px }
@@ -248,3 +250,12 @@ dialog h2 { font: 600 1.5rem/1.2 var(--serif); margin: 4px 44px 2px 0; text-alig
 .close { position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; display: grid; place-items: center; cursor: pointer }
 dialog.nophoto .close { background: var(--bg); color: var(--ink); border: 1px solid var(--rule) }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important } }
+
+@media (max-width: 480px) {
+  .brand { font-size: 1.15rem; white-space: nowrap; gap: 8px }
+  .brand svg { width: 26px; height: 26px }
+  .nav a { padding: 8px 9px }
+  :root { --pad: 16px }
+}
+
+.mapshell .site-header .wrap { max-width: none }
