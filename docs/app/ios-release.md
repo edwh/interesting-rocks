@@ -1,0 +1,97 @@
+# The iPhone build and TestFlight
+
+Decision I-22 (`design/decisions.md`). Written 9 December 2026. **Nothing here has run.** There is no Mac in this
+project; the iPhone project, the pipeline and the iPhone paths of the app were written by reading and are proved only
+by the first CircleCI run on a Mac and by TestFlight on a real iPhone.
+
+## What the first iPhone build is
+
+Everything that needs no native iPhone code of ours: the map, the places offline (installed and opened through the
+SQLite plugin), search, filters, the place card, visited and want to visit, sign-in, reports, the advertisement slot,
+and nearby alerts **while the app is open** (the shared TypeScript engine, the position plugin, Haptics for the buzz).
+Not in it: alerts with the app closed (they need Swift for region monitoring and notifications); the alerts screen,
+the first-start offer and the card at Locate say so and offer "While the app is open" instead. Bundle id
+`io.github.edwh.interestingrocks`; name "Interesting Rocks"; iPhone only; iOS 15 or later; version and build number
+from `VERSION` (below).
+
+How it differs from Android, and why:
+
+| Part | iPhone | Why |
+|---|---|---|
+| Installing the place data | `mobile/app/lib/adapters/storage/iosInstaller.ts`: fetched and verified in the web view as in the browser (sizes, both SHA-256 values, gunzip, the database and points checks), then written with the Filesystem plugin to `Library/CapacitorDatabase` (the SQLite plugin's folder, `iosDatabaseLocation` in `capacitor.config.ts`) | `ir-data` is Kotlin only. No resume (an interrupted download starts again), no free-space reading, the pointer replaced by remove then rename (a stop between them leaves `active.json.tmp`, which is read) |
+| Backup | The places, the points and the user database are all in `Library/CapacitorDatabase`, which the plugin excludes from iCloud backup | Apple's storage guidelines: 40 MB that can be installed again must not be backed up. The user database goes with them; a signed-in person's marks are with their account (I-25) |
+| Sign-in link | Opens in Safari, where the server's page signs the phone in; the app's polling picks it up | No associated domains in the first build (it needs the team id in the server's `apple-app-site-association`) |
+| Directions | `https://maps.apple.com/?ll=…&q=…` (Apple Maps) | An iPhone has no handler for `geo:` |
+| Compass | `deviceorientation` with `webkitCompassHeading`, after `DeviceOrientationEvent.requestPermission()` | The iPhone web view has no `deviceorientationabsolute` |
+| A refused permission | "Open settings" opens the app's page in Settings (`app-settings:`) | The one settings page an iPhone app has |
+| Words the system shows | `NSLocationWhenInUseUsageDescription` = `ios.location_when_in_use` in `core/text/en-GB.json` | Location while in use only: no "Always", notifications, camera or photos |
+
+The iPhone project is `mobile/ios` (Capacitor 8.6.0, Swift Package Manager), committed as Capacitor says: the
+generated web copy, `capacitor.config.json` and `config.xml` are ignored by `mobile/ios/.gitignore`. Its checks:
+`node --test scripts/app/ios-project.test.mjs` (identity, version, words, encryption, privacy manifest, signing
+settings) and `node --test scripts/app/brand/brand.test.mjs` (icon and launch screen, made by
+`scripts/app/brand/make-icons.py`). The privacy manifest `mobile/ios/App/App/PrivacyInfo.xcprivacy` follows
+`store/play-declarations.md` sections 1 and 9: precise location (a report's position, linked), coarse location (map
+tiles, not linked), email address, user id, device id and other user content (linked), search history (postcodes.io,
+not linked), all for app functionality, no tracking; the required-reason APIs are UserDefaults (CA92.1, Preferences)
+and file timestamps (C617.1, Filesystem).
+
+## How a TestFlight build is made
+
+1. `VERSION` holds the version. After changing it run `make sync-version` (it also writes the iPhone project's
+   `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` through `scripts/app/ios-version.mjs`) and commit.
+2. Push the branch to the map's repository on GitHub (CircleCI builds from GitHub). Search the tree for anything private
+   first (I-22).
+3. Start the build, one of:
+   - push a tag `ios-v<VERSION>` (for example `ios-v0.2.1`; `ios-v0.2.1-2` for a second build of the same version);
+   - in CircleCI, Trigger Pipeline on the branch with the parameter `ios_testflight` = true. Add `ios_upload` = false
+     for a trial that builds and runs the simulator but stops before signing (needs none of the Apple items below).
+4. The pipeline runs, on Linux, `core`, `data`, `server` and `mobile` (the proof of the commit: type checks, unit
+   tests, the server's tests with the race detector, the text, token and licence checks, the real data build) and
+   `ios-web` (the release web build with the live server `https://interesting-rocks.org`, the data address
+   `https://interesting-rocks.org/data/` and the owner's values for the privacy notice, as `scripts/app/release-aab.sh`;
+   and a copy without a server address for the simulator). Then on a Mac (`ios-build`, Xcode 26.6.0, `m4pro.medium`,
+   200 credits a minute): `cap sync ios`, the simulator build, launched, still running after 20 s, and the place data
+   checked as installed (the places counted in the database the SQLite plugin opened, screenshots kept as artifacts);
+   then the release web build synced, archived with manual signing, and uploaded with `xcodebuild -exportArchive`.
+5. Build number: `CURRENT_PROJECT_VERSION` is Android's version code of `VERSION` (0.2.0 is 20000) followed by the
+   CircleCI job number (for example `20000.4127`), so a second upload of one version never repeats a build number.
+6. Apple processes the upload (minutes to an hour); the build then appears in App Store Connect under TestFlight and
+   goes to the internal testers.
+
+Pushes never run the Mac: an ordinary push runs the Linux workflow `verify` only.
+
+## What must exist before the first run
+
+"Shared" means the owner's other app already has it under the same Apple team and CircleCI organisation, and its
+value can be used again here; "new" means it must be made for this app.
+
+| # | What | Who can create it, where | Shared or new |
+|---|---|---|---|
+| 1 | The Apple developer team the app belongs to (Apple Developer Program, organisation) | The Account Holder, developer.apple.com | Shared: the owner's organisation team, if the app is to be published by the same company as on Play (Hibbert IT Services) |
+| 2 | The bundle id `io.github.edwh.interestingrocks`, explicit, no capabilities | Account Holder or Admin: Certificates, Identifiers & Profiles, Identifiers | New |
+| 3 | The app record: iOS, name "Interesting Rocks" (if taken, a variant such as "Interesting Rocks Map"), the bundle id above, a SKU such as `interesting-rocks-ios`, primary language English (U.K.) | Account Holder, Admin or App Manager: App Store Connect, Apps, + (there is no API for this) | New |
+| 4 | An App Store Connect API key (a team key) with the Admin role; its key id, the issuer id and the `.p8` file (downloadable once) | Account Holder or Admin: App Store Connect, Users and Access, Integrations | Shared: a team key serves every app of the team |
+| 5 | An Apple Distribution certificate as a `.p12` with its password | Account Holder or Admin: Certificates (or Xcode) | Shared: one per team, it signs every app |
+| 6 | An App Store provisioning profile named exactly **Interesting Rocks App Store** for the bundle id and that certificate | Account Holder or Admin: Profiles, + , App Store Connect distribution | New (profiles belong to one app) |
+| 7 | The CircleCI project for the map's GitHub repository | An owner of the GitHub repository: CircleCI, Projects, Set Up Project | New |
+| 8 | A CircleCI plan that includes macOS (`m4pro.medium`) | The CircleCI organisation's admin | Shared, if the project is in the same CircleCI organisation |
+| 9 | The context `interesting-rocks-ios`, with `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64` (`base64 -i AuthKey_<id>.p8`), `IOS_DIST_P12_BASE64`, `IOS_DIST_P12_PASSWORD`, `IOS_PROFILE_BASE64` (`base64 -i <profile>.mobileprovision`) | A CircleCI organisation admin: Organization Settings, Contexts | The context is new; the same seven names are used by the owner's other app, so items 1, 4 and 5 can be copied; `IOS_PROFILE_BASE64` is new |
+| 10 | TestFlight Test Information: beta app description, feedback email (hello@interesting-rocks.org), privacy policy URL (https://interesting-rocks.org/privacy), marketing URL | App Manager or Admin: App Store Connect, the app, TestFlight, Test Information | New |
+| 11 | Export compliance: answered in the build by `ITSAppUsesNonExemptEncryption` = NO (only the encryption built into iOS, for HTTPS; the SQLite plugin's encryption library is linked but never switched on), so no question per build | Nothing to do unless App Store Connect still asks; then "None of the algorithms mentioned above" | New (per app) |
+| 12 | An internal testing group with the testers (each a user of the App Store Connect team) and automatic distribution on | App Manager or Admin: TestFlight, Internal Testing, + | New group; the people may be the same |
+
+External testers (outside the team) need Beta App Review and the App Privacy answers; that is the step after this.
+
+## Unproved, most likely to fail first
+
+1. The first Mac run of anything: the Swift packages resolving (`spm` is cached by `Package.swift`), the simulator
+   build, the launch.
+2. The data install on the simulator: the web view reading `capacitor://localhost/data/snapshot/*.gz`, sqlite-wasm in
+   the iPhone web view, 40 MB written through the Filesystem plugin in 1 MiB slices, the SQLite plugin opening the file
+   read-only (with SQLCipher underneath). The pipeline counts the places, so it fails loudly.
+3. Signing: the profile's name, the certificate in the job's keychain, the team id passed as `DEVELOPMENT_TEAM`.
+4. The upload: App Store Connect's validation (icon, privacy manifest, `UIRequiredDeviceCapabilities` `armv7` left as
+   Capacitor's template has it, build number format).
+5. On a phone: the location question, the compass permission, Apple Maps links, the `app-settings:` link, the haptics
+   pattern, the user agent sent to the tile server.

@@ -1289,7 +1289,9 @@ the id and ends with the requirement ids in square brackets, for example
 
 ## 18. Not in this version
 
-An iPhone project and its CI job; Capacitor 9; MapLibre; our own tiles and offline area packs; map rotation;
+An iPhone project and its CI job (since 9 December, decision I-22: `mobile/ios` and the CircleCI Mac job, never run yet;
+`../ios-release.md`. The adapters with an iPhone path of their own ask `nativePlatform()` in `adapters/env.ts`, after
+`isNativePlatform()`, which stays the first branch); Capacitor 9; MapLibre; our own tiles and offline area packs; map rotation;
 background sync (only the native alert actions run in the background); remote logging or crash reporting;
 Android App Links for place links; automated TalkBack tests; true-north correction; release minification
 (R8).
