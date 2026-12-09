@@ -36,10 +36,10 @@ export class PinDomLayer {
 
   constructor(
     private readonly map: L.Map,
-    pane: string,
+    private readonly pane: string,
     private readonly handlers: DomHandlers,
   ) {
-    this.group = L.layerGroup([], { pane })
+    this.group = L.layerGroup()
   }
 
   show(): void {
@@ -102,6 +102,7 @@ export class PinDomLayer {
     const icon = L.divIcon({ className: 'ir-marker', html, iconSize: [target, target], iconAnchor: [target / 2, target / 2] })
     const marker = L.marker([item.lat, item.lon], {
       icon,
+      pane: this.pane,
       keyboard: true,
       riseOnHover: false,
       zIndexOffset: item.kind === 'place' && ctx.selectedRow === item.row ? 1000 : 0,

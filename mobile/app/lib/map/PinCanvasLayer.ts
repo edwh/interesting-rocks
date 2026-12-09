@@ -7,7 +7,6 @@ import { SpriteCache, paintCluster } from './pinSprites'
 import type { Palette } from './pinSprites'
 import { variantFor } from './pinLook'
 import type { LayerLook } from './pinLook'
-import type { HitItem } from './hit'
 
 export interface CanvasContext {
   looks: ReadonlyMap<number, LayerLook>
@@ -24,8 +23,6 @@ export class PinCanvasLayer {
   private ctx: CanvasContext | null = null
   private readonly sprites = new SpriteCache()
   private dpr = 1
-  /** The container pixels of what was drawn, in draw order, for hit-testing. */
-  private hits: HitItem[] = []
   private readonly onMove = (): void => this.redraw()
   private readonly onZoomAnim = (e: L.ZoomAnimEvent): void => this.animateZoom(e)
 
@@ -55,7 +52,6 @@ export class PinCanvasLayer {
     this.map.off('zoomanim', this.onZoomAnim)
     this.canvas.remove()
     this.canvas = null
-    this.hits = []
   }
 
   /** What to draw and how. Redraws at once when shown. */
@@ -65,11 +61,6 @@ export class PinCanvasLayer {
     if (ctx.palette !== undefined) this.sprites.setPalette(ctx.palette)
     this.ordered = drawOrder(items, ctx.selectedRow)
     this.redraw()
-  }
-
-  /** Items in container pixels in draw order. */
-  hitItems(): HitItem[] {
-    return this.hits
   }
 
   redraw(): void {
@@ -96,24 +87,18 @@ export class PinCanvasLayer {
     g.setTransform(1, 0, 0, 1, 0, 0)
     g.clearRect(0, 0, w, h)
     g.setTransform(dpr, 0, 0, dpr, 0, 0)
-    const hits: HitItem[] = []
     for (const it of this.ordered) {
       const p = this.map.latLngToContainerPoint([it.lat, it.lon])
       if (p.x < -60 || p.y < -60 || p.x > size.x + 60 || p.y > size.y + 60) continue
       if (it.kind === 'cluster') {
         paintCluster(g, p.x, p.y, it.count, c.palette)
-        hits.push({ kind: 'cluster', id: it.id, x: p.x, y: p.y })
         continue
       }
       const look = c.looks.get(it.layer)
-      if (look !== undefined) {
-        const selected = c.selectedRow === it.row
-        const s = this.sprites.get(look, variantFor(it, c.visited, c.wanted), selected, dpr)
-        if (s !== null) g.drawImage(s.canvas, p.x - s.half, p.y - s.half, s.half * 2, s.half * 2)
-      }
-      hits.push({ kind: 'place', row: it.row, x: p.x, y: p.y })
+      if (look === undefined) continue
+      const s = this.sprites.get(look, variantFor(it, c.visited, c.wanted), c.selectedRow === it.row, dpr)
+      if (s !== null) g.drawImage(s.canvas, p.x - s.half, p.y - s.half, s.half * 2, s.half * 2)
     }
-    this.hits = hits
   }
 
   /** While Leaflet animates a zoom the canvas is scaled as a picture; it is drawn again when the zoom ends. */

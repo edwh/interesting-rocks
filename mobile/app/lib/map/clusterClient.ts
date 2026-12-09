@@ -74,6 +74,7 @@ export class ClusterClient {
       // The worker gets a copy, so the original is still here for a fallback.
       const copy = points.slice(0)
       this.transport?.post({ t: 'init', points: copy, layerCount }, [copy])
+      this.postEarlyFilter()
     })
   }
 
@@ -142,6 +143,12 @@ export class ClusterClient {
     if (args === null) return
     this.attach(this.d.makeInline(), 'inline')
     this.transport?.post({ t: 'init', points: args.points, layerCount: args.layerCount })
+    if (!this.isReady) this.postEarlyFilter()
+  }
+
+  /** A filter given before the engine was started is sent right after its init. */
+  private postEarlyFilter(): void {
+    if (this.lastFilter !== null) this.transport?.post({ t: 'filter', epoch: this.lastFilter.epoch, spec: this.lastFilter.spec })
   }
 
   private receive(from: Transport, m: FromWorker): void {
@@ -203,7 +210,8 @@ export class ClusterClient {
     this.startInline()
     const t = this.transport as Transport | null
     if (t === null) return
-    if (this.lastFilter !== null) t.post({ t: 'filter', epoch: this.lastFilter.epoch, spec: this.lastFilter.spec })
+    // startInline already sent the filter when the worker never got ready; otherwise it is sent here.
+    if (this.lastFilter !== null && this.isReady) t.post({ t: 'filter', epoch: this.lastFilter.epoch, spec: this.lastFilter.spec })
     if (this.clustersWait !== null) t.post(this.clustersWait.msg)
     if (this.expandWait !== null) t.post(this.expandWait.msg)
   }

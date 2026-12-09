@@ -186,12 +186,14 @@ describe('ClusterClient', () => {
     expect(died.client.mode).toBe('inline')
 
     const slow = setup()
+    void slow.client.filter(openFilter())
     void slow.client.init(buildPoints(GRID), 8)
     slow.clock.advance(999)
     expect(slow.client.mode).toBe('worker')
     slow.clock.advance(1)
     expect(slow.client.mode).toBe('inline')
     expect(slow.logs[0]).toContain('did not become ready')
+    expect(slow.inline.posted.map((m) => m.t)).toEqual(['init', 'filter']) // one filter, not two
   })
 
   it('CU-CLIENT-09 does not fall back for a ready that came in time, and the timer is gone [REQ-03]', async () => {
@@ -216,6 +218,21 @@ describe('ClusterClient', () => {
     const cluster = unpackItems((c as { items: Float64Array }).items)[0] as { kind: string; id: number }
     expect(cluster.kind).toBe('cluster')
     expect(await s.client.expand(cluster.id)).toBeGreaterThan(3)
+  })
+
+  it('CU-CLIENT-13 sends a filter given before init straight after the init, on the worker and on the main thread [REQ-04]', async () => {
+    const s = setup()
+    const f = s.client.filter(openFilter(8, { layers: [2] }))
+    expect(s.worker.posted).toEqual([])
+    void s.client.init(buildPoints(GRID), 8)
+    expect(s.worker.posted.map((m) => m.t)).toEqual(['init', 'filter'])
+    s.worker.reply({ t: 'filtered', epoch: s.worker.last('filter').epoch, passing: 3, ms: 1 })
+    await expect(f).resolves.toMatchObject({ passing: 3 })
+
+    const i = setup({ worker: null })
+    void i.client.filter(openFilter())
+    void i.client.init(buildPoints(GRID), 8)
+    expect(i.inline.posted.map((m) => m.t)).toEqual(['init', 'filter'])
   })
 
   it('CU-CLIENT-12 closes the transport on dispose and answers nothing afterwards [REQ-03]', async () => {
