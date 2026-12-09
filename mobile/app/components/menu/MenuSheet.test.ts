@@ -10,6 +10,7 @@ import { ROUTE } from '@rocks/core/nav'
 import { t } from '@rocks/core/text'
 import { makeKit, mountWith, routerWith } from '~/lib/list/testkit'
 import type { Kit } from '~/lib/list/testkit'
+import { useAccountStore } from '~/stores/account'
 import MenuSheet from './MenuSheet.vue'
 
 let kit: Kit
@@ -65,6 +66,15 @@ describe('MenuSheet', () => {
     const signedIn = open({ email: 'ann@example.org' }).w
     expect(row(signedIn, 'account').text()).toContain(t('menu.account_in'))
     expect(row(signedIn, 'account').text()).toContain('ann@example.org')
+  })
+
+  it('CT-MENU-11 with no address given the account row follows the account store: Sign in, then Account with the address [REQ-07]', async () => {
+    const { w } = open()
+    expect(row(w, 'account').text()).toContain(t('menu.account_out'))
+    useAccountStore(kit.pinia).account = { email: 'me@example.org', createdDay: '2026-12-01', reviewer: false, syncId: 'abcdefgh' }
+    await w.vm.$nextTick()
+    expect(row(w, 'account').text()).toContain(t('menu.account_in'))
+    expect(row(w, 'account').text()).toContain('me@example.org')
   })
 
   it('CT-MENU-03 a row with a problem shows its words and a dot, and a row without one shows no dot [REQ-03]', () => {

@@ -15,7 +15,7 @@ export const useAccountStore = defineStore('account', () => {
   const ui = useUiStore()
 
   /** A server address is set in this copy of the app. */
-  const configured = ref(config.serverUrl.trim() !== '')
+  const configured = ref((config?.serverUrl ?? '').trim() !== '')
   const state = shallowRef<SignInState>({ kind: 'idle' })
   const account = shallowRef<AccountInfo | null>(null)
   const signedIn = computed(() => account.value !== null)

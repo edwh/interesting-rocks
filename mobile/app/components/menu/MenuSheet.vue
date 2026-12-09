@@ -1,14 +1,15 @@
 <script setup lang="ts">
 // The Menu layer (ux.md S-02): the one door to everything that is not the map. Each row opens its full screen and
-// the Menu closes first, so Back from that screen returns to the map and not to the Menu. Alerts, reports and the
-// account have no state in this milestone; they arrive as props (a later milestone's container gives them) and a
-// row whose screen does not exist is not shown.
+// the Menu closes first, so Back from that screen returns to the map and not to the Menu. The alerts row follows the
+// alerts chrome and the account row the account store unless a prop gives them; the reports state arrives as props;
+// a row whose screen does not exist is not shown.
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { t } from '@rocks/core/text'
 import BottomSheet from '~/components/ui/BottomSheet.vue'
 import Icon from '~/components/ui/Icon.vue'
 import { useAlertsChrome } from '~/composables/useAlertsChrome'
+import { useAccountStore } from '~/stores/account'
 import { useMarksStore } from '~/stores/marks'
 import { menuRows } from './menuRows'
 import type { AlertsState } from './menuRows'
@@ -24,12 +25,14 @@ const props = withDefaults(
     visited?: number
     wanted?: number
   }>(),
-  { layerKey: undefined, alerts: undefined, waiting: 0, reportFailed: false, email: null, visited: undefined, wanted: undefined },
+  { layerKey: undefined, alerts: undefined, waiting: 0, reportFailed: false, email: undefined, visited: undefined, wanted: undefined },
 )
 const emit = defineEmits<{ go: [route: string]; close: [] }>()
 
 const router = useRouter()
 const marks = useMarksStore()
+/** The account row says who is signed in unless the caller gives an address. */
+const account = useAccountStore()
 /** The alerts row says what the app's nearby alerts are doing unless the caller gives a state. */
 const chrome = useAlertsChrome()
 
@@ -41,7 +44,7 @@ const rows = computed(() =>
       wanted: props.wanted ?? marks.wanted.size,
       waiting: props.waiting,
       reportFailed: props.reportFailed,
-      email: props.email,
+      email: props.email !== undefined ? props.email : account.email,
     },
     (path) => router.resolve(path).matched.length > 0,
   ),
