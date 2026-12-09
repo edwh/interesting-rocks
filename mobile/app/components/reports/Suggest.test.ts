@@ -66,7 +66,7 @@ describe('SuggestForm', () => {
     expect(off.get('[data-testid="suggest-send"]').attributes('disabled')).toBeDefined()
     const none = form({ configured: false, signedIn: false, form: filled })
     expect(none.get('[data-testid="suggest-blocker"]').text()).toBe(t('suggest.noserver'))
-    expect(none.get('[data-testid="suggest-send"]').exists()).toBe(true)
+    expect(none.find('[data-testid="suggest-send"]').exists()).toBe(true)
   })
 })
 
