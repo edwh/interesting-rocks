@@ -81,10 +81,36 @@ release is built unsigned and Gradle says so.
   Console's estimate: "Reviews are typically completed within seven days but may take longer." Until it is approved,
   open testers keep 0.2.0 (20000) and the store shows the old images; managed publishing is off, so it goes live by
   itself once approved.
+- Version 0.3.0, version code 30000, the first **production** release and the first with Google's adverts, 9 December
+  2026. Built with the Android AdMob ids in the environment (`docs/app/ads-release.md`) from commit 4b6465d (5ba3d8e plus
+  the fix that asks for adverts only once Google's consent form has been answered); bundle SHA-256
+  `1b49d1298e6f8be0b4066fb0be4ddcded5b91d7f72b58422642747cf60d3f037`, checked before upload; it carries the advertising-ID
+  permission. Before the upload, the declarations of `docs/app/store/play-declarations.md` section 18 were entered
+  (Advertising ID Yes; the Data safety rows for Google's kit) and the listing's full description became the words of
+  `store/play/listing.md` (no "beta"); after it, the six phone screenshots were replaced by the ones retaken from the
+  release build (commit 47b230e). Internal testing: "0.3.0 (30000)" rolled out at 22:36 (not reviewed). Its review page
+  showed an error, because the old 0.2.1 build still active on open testing has no advertising-ID permission while the
+  declaration now says Yes; "Release without permission" marks it "ignored for this release" and changes nothing else.
+  Open testing and production did not show it. Open testing: a new release with the same bundle from the library, full
+  roll-out. Production: countries United Kingdom and Ireland only (the open track keeps its own, equal list; the closed
+  track, which has no release, shares production's), a release with the same bundle from the library; a first production
+  release has no roll-out percentage (everyone in those countries). The Console asked for nothing before production (no
+  closed-testing period or tester count for this account). Release notes (en-GB) on all three: "Advertisements now help
+  to keep the app free, after a choice about your data. What you mark and report stays with your own account on a shared
+  phone. Online map detail now shows. Gentler on the battery, and a layout for tablets." Warnings: the same two as before
+  (no deobfuscation file, no native debug symbols), and on the production track "DEX code optimisation is below our
+  threshold" (obfuscation 0%; "may impact your visibility and publishing capabilities", to be fixed by February 2027).
+  **Sent to Google for review at 23:16 UTC**: six changes (the production release and its countries, the open-testing
+  release, the full description, the phone screenshots, Data safety) with the Advertising ID declaration; the quick checks
+  passed two minutes later. Managed publishing is off, so each part goes live by itself once approved; until then open
+  testers keep 0.2.1 and the store shows the old words and pictures.
 
 ## Later releases
 
 Raise `VERSION`, build and check as above, then upload the bundle **once**, to Internal testing (Create new release,
 name "x.y.z (code)", release notes, Save as draft, Next, Save and publish). For open testing use Create new release, then
 **Add from library** to pick the same version code, the same name and notes, Save, then read the list in Publishing
-overview and send it for review. Play refuses a second upload of the same version code.
+overview and send it for review. Since 0.3.0 the same goes for **Production** (Create new release, Add from library,
+the same name and notes, Save); its countries are its own list (United Kingdom and Ireland). Play refuses a second
+upload of the same version code. A build without the advertising kit must not be released while the Advertising ID
+declaration says Yes (`docs/app/ads-release.md`, "Switching them off again").
