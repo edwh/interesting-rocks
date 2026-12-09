@@ -108,6 +108,31 @@ export const MIGRATIONS: readonly Migration[] = [
 )`,
     ],
   },
+  {
+    id: 2,
+    name: 'accounts',
+    statements: [
+      // writer: the id of the device that made the mark (api.md D-API-22), so two marks made in the same millisecond are
+      // ordered as the server orders them; null for a mark made before this phone knew its device id
+      'ALTER TABLE visited ADD COLUMN writer TEXT',
+      'ALTER TABLE wishlist ADD COLUMN writer TEXT',
+      // the shelf of one account's synced rows put aside when a different account signs in (api.md 17); kind is visited or wishlist
+      `CREATE TABLE marks_aside(
+  sync_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  place_id TEXT NOT NULL,
+  day TEXT NOT NULL,
+  snap_name TEXT NOT NULL,
+  snap_layer TEXT NOT NULL,
+  snap_lat5 INTEGER NOT NULL,
+  snap_lon5 INTEGER NOT NULL,
+  source TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  writer TEXT,
+  PRIMARY KEY(sync_id, kind, place_id)
+)`,
+    ],
+  },
 ]
 
 /** The database was written by a newer app: never write to it. */

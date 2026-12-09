@@ -202,6 +202,8 @@ export interface VisitedRow {
   updatedAt: number
   removed: 0 | 1
   dirty: 0 | 1
+  /** The device that made the mark (api.md D-API-22); absent when it was made before this phone knew its device id. */
+  writer?: string | null
 }
 export interface WishRow {
   placeId: string
@@ -213,9 +215,11 @@ export interface WishRow {
   updatedAt: number
   removed: 0 | 1
   dirty: 0 | 1
+  writer?: string | null
 }
 
-export type ReportState = 'draft' | 'queued' | 'sending' | 'sent' | 'failed' | 'withdrawn'
+/** `withdrawing` is a withdrawal the server has not yet confirmed (api.md 9, the outbox). */
+export type ReportState = 'draft' | 'queued' | 'sending' | 'sent' | 'failed' | 'withdrawing' | 'withdrawn'
 export interface ReportRow {
   clientId: string
   placeId: string
@@ -310,7 +314,7 @@ export interface UserStore {
   dirtyVisited(limit: number): Promise<VisitedRow[]>
   /** dirty = 0 where updated_at <= upTo; then delete clean tombstones. */
   markVisitedPushed(placeIds: readonly string[], upTo: number): Promise<void>
-  /** INSERT OR REPLACE where the remote updated_at is newer; dirty = 0. */
+  /** INSERT OR REPLACE where the remote row is newer (updated_at, then writer, as the server orders them); dirty = 0. */
   applyRemoteVisited(rows: readonly VisitedRow[]): Promise<void>
 
   // wishlist (same shapes; "likewise" in data.md 8.3)
@@ -321,6 +325,25 @@ export interface UserStore {
   dirtyWishlist(limit: number): Promise<WishRow[]>
   markWishlistPushed(placeIds: readonly string[], upTo: number): Promise<void>
   applyRemoteWishlist(rows: readonly WishRow[]): Promise<void>
+
+  // marks and accounts (milestone 4; api.md 17). Rows not yet sent (dirty) belong to the person, not to an account: they
+  // stay and go to whichever account is signed in. Rows already synced belong to the account they came from.
+  /**
+   * A different account signed in: copies this phone's synced rows (dirty = 0, not removed) to the shelf under `syncId`,
+   * deletes them from visited and wishlist, and forgets the sync cursor and the owner (sync_state marks.cursor, marks.account).
+   * One transaction. Returns how many rows were set aside.
+   */
+  setAsideMarks(syncId: string): Promise<number>
+  /**
+   * An account signed in again: puts the rows set aside under `syncId` back (dirty = 1, so they are sent again) except where
+   * a row for that place exists now, and empties that shelf. Returns how many rows came back.
+   */
+  restoreAsideMarks(syncId: string): Promise<number>
+  /**
+   * The account was deleted. clear: every visited and wishlist row and the shelf go. Otherwise the live rows stay and are
+   * marked dirty (a later account gets them), tombstones and the shelf go. Either way the sync cursor and owner are forgotten.
+   */
+  detachMarks(o: { clear: boolean }): Promise<void>
 
   // reports and outbox
   insertReport(r: NewReportRow): Promise<void>

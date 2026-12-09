@@ -32,12 +32,15 @@ describe('UserStore: the database and its migrations', () => {
   it('AU-USR-01 a fresh database gets every table of data.md 6.3, and opening again changes nothing [REQ-09][REQ-05]', async () => {
     const tables = (await db.all<{ name: string }>('SELECT name FROM sqlite_master WHERE type = ? ORDER BY name LIMIT 100', ['table'])).map((r) => r.name)
     expect(tables).toEqual(
-      ['alert_history', 'community_status', 'orphans', 'outbox', 'place_links', 'reports', 'schema_migrations', 'settings', 'sync_state', 'visited', 'wishlist'].sort(),
+      ['alert_history', 'community_status', 'marks_aside', 'orphans', 'outbox', 'place_links', 'reports', 'schema_migrations', 'settings', 'sync_state', 'visited', 'wishlist'].sort(),
     )
     const before = await db.all('SELECT * FROM schema_migrations LIMIT 10')
     await openUserStore(db, 99999)
     expect(await db.all('SELECT * FROM schema_migrations LIMIT 10')).toEqual(before)
-    expect(before).toEqual([{ id: 1, name: 'initial', applied_at: 1000 }])
+    expect(before).toEqual([
+      { id: 1, name: 'initial', applied_at: 1000 },
+      { id: 2, name: 'accounts', applied_at: 1000 },
+    ])
   })
 
   it('AU-USR-02 a database written by a newer app throws UserDbTooNew and nothing is written [REQ-09][REQ-05]', async () => {
@@ -49,8 +52,8 @@ describe('UserStore: the database and its migrations', () => {
 
   it('AU-USR-03 the migration text is the schema of data.md 6.3: the columns of visited, wishlist and reports [REQ-09]', async () => {
     const info = async (t: string) => (await db.all<{ name: string }>(`PRAGMA table_info(${t})`)).map((r) => r.name)
-    expect(await info('visited')).toEqual(['place_id', 'visited_on', 'snap_name', 'snap_layer', 'snap_lat5', 'snap_lon5', 'source', 'updated_at', 'removed', 'dirty'])
-    expect(await info('wishlist')).toEqual(['place_id', 'added_on', 'snap_name', 'snap_layer', 'snap_lat5', 'snap_lon5', 'updated_at', 'removed', 'dirty'])
+    expect(await info('visited')).toEqual(['place_id', 'visited_on', 'snap_name', 'snap_layer', 'snap_lat5', 'snap_lon5', 'source', 'updated_at', 'removed', 'dirty', 'writer'])
+    expect(await info('wishlist')).toEqual(['place_id', 'added_on', 'snap_name', 'snap_layer', 'snap_lat5', 'snap_lon5', 'updated_at', 'removed', 'dirty', 'writer'])
     expect(await info('reports')).toEqual(['client_id', 'place_id', 'state', 'created_at', 'updated_at', 'body', 'snap_name', 'snap_layer', 'snap_lat5', 'snap_lon5', 'attempts', 'next_attempt_at', 'last_error', 'sent_at', 'server_id'])
     expect(await info('orphans')).toContain('since_data_version')
   })
@@ -281,8 +284,8 @@ describe('UserStore: reconciliation operations', () => {
     ])
     await store.relink('old', 'new', snap('new', 'New', 'caves', 8, 9), 'auto', true, 'v2', 500)
     expect(await db.all('SELECT * FROM visited ORDER BY place_id LIMIT 5')).toEqual([
-      { place_id: 'new', visited_on: '2026-10-01', snap_name: 'New', snap_layer: 'caves', snap_lat5: 8, snap_lon5: 9, source: 'notification', updated_at: 500, removed: 0, dirty: 1 },
-      { place_id: 'old', visited_on: '2026-10-01', snap_name: 'Old', snap_layer: 'rocks', snap_lat5: 5100000, snap_lon5: -100000, source: 'notification', updated_at: 500, removed: 1, dirty: 1 },
+      { place_id: 'new', visited_on: '2026-10-01', snap_name: 'New', snap_layer: 'caves', snap_lat5: 8, snap_lon5: 9, source: 'notification', updated_at: 500, removed: 0, dirty: 1, writer: null },
+      { place_id: 'old', visited_on: '2026-10-01', snap_name: 'Old', snap_layer: 'rocks', snap_lat5: 5100000, snap_lon5: -100000, source: 'notification', updated_at: 500, removed: 1, dirty: 1, writer: null },
     ])
     expect(await store.wishlistIds()).toEqual(new Set(['new']))
     expect(await store.listLinks(10)).toEqual([{ oldId: 'old', newId: 'new', how: 'auto', needsConfirm: 1, dataVersion: 'v2', at: 500 }])

@@ -52,9 +52,9 @@ describe('rows between the user database and the wire', () => {
 
   it('CU-ROWS-04 a pulled row becomes a clean local row marked remote [REQ-09]', () => {
     const r: SyncRow = { kind: 'visited', placeId: 'plaques-1201', present: true, day: '2026-12-01', at: 1764590400000, device: 'q3Jf', name: 'Blue plaque, Ada Lovelace', layer: 'plaques', pos: [51.5073, -0.1276] }
-    expect(syncRowToVisited(r)).toEqual({ ...visited, source: 'remote', dirty: 0 })
+    expect(syncRowToVisited(r)).toEqual({ ...visited, source: 'remote', dirty: 0, writer: 'q3Jf' })
     const w: SyncRow = { kind: 'wishlist', placeId: 'wd-q42', present: true, day: '2026-12-02', at: 1764676800000, device: 'q3Jf', name: 'Old Boundary Stone', layer: 'wikidata', pos: [52.2053, 0.1218] }
-    expect(syncRowToWish(w)).toEqual({ ...wish, dirty: 0 })
+    expect(syncRowToWish(w)).toEqual({ ...wish, dirty: 0, writer: 'q3Jf' })
   })
 
   it('CU-ROWS-05 a pulled tombstone is a clean removed row with empty snapshot text [REQ-09]', () => {

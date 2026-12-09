@@ -30,6 +30,13 @@ const MAX_ALERT_ROWS = 200
 const MAX_SETTING_CHARS = 64 * 1024
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 
+/** sync_state key holding this phone's device id (the app writes it when the device is registered); marks made here carry it as their writer. */
+export const DEVICE_ID_KEY = 'device.id'
+/** sync_state keys the marks job keeps (core/src/sync/marksJob.ts SYNC_KEYS.cursor) and the account whose rows the clean ones are. */
+const CURSOR_KEY = 'marks.cursor'
+const OWNER_KEY = 'marks.account'
+const THIS_DEVICE = '(SELECT value FROM sync_state WHERE key = ? LIMIT 1)'
+
 const marks = (n: number): string => new Array(n).fill('?').join(', ')
 function chunked<T>(xs: readonly T[], size: number): T[][] {
   const out: T[][] = []
@@ -60,6 +67,7 @@ function toVisited(r: Row): VisitedRow {
     updatedAt: num(r.updated_at),
     removed: num(r.removed) === 1 ? 1 : 0,
     dirty: num(r.dirty) === 1 ? 1 : 0,
+    ...writerOf(r),
   }
 }
 function toWish(r: Row): WishRow {
@@ -73,7 +81,12 @@ function toWish(r: Row): WishRow {
     updatedAt: num(r.updated_at),
     removed: num(r.removed) === 1 ? 1 : 0,
     dirty: num(r.dirty) === 1 ? 1 : 0,
+    ...writerOf(r),
   }
+}
+/** The writer only when the row has one: a mark made before the device id was known has none. */
+function writerOf(r: Row): { writer?: string } {
+  return r.writer === null || r.writer === undefined ? {} : { writer: String(r.writer) }
 }
 function toReport(r: Row): ReportRow {
   return {
@@ -209,23 +222,23 @@ class SqlUserStore implements UserStoreWithWipe {
     snapOk(snap)
     if (!DATE.test(on)) throw new RangeError(`the visited date "${on}" is not YYYY-MM-DD`)
     await this.db.run(
-      'INSERT OR REPLACE INTO visited(place_id, visited_on, snap_name, snap_layer, snap_lat5, snap_lon5, source, updated_at, removed, dirty) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 1)',
-      [snap.placeId, on, snap.name, snap.layer, snap.lat5, snap.lon5, source, now],
+      `INSERT OR REPLACE INTO visited(place_id, visited_on, snap_name, snap_layer, snap_lat5, snap_lon5, source, updated_at, removed, dirty, writer) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ${THIS_DEVICE})`,
+      [snap.placeId, on, snap.name, snap.layer, snap.lat5, snap.lon5, source, now, DEVICE_ID_KEY],
     )
   }
   async setWishlist(snap: PlaceSnap, on: string, now: number): Promise<void> {
     snapOk(snap)
     if (!DATE.test(on)) throw new RangeError(`the wishlist date "${on}" is not YYYY-MM-DD`)
     await this.db.run(
-      'INSERT OR REPLACE INTO wishlist(place_id, added_on, snap_name, snap_layer, snap_lat5, snap_lon5, updated_at, removed, dirty) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1)',
-      [snap.placeId, on, snap.name, snap.layer, snap.lat5, snap.lon5, now],
+      `INSERT OR REPLACE INTO wishlist(place_id, added_on, snap_name, snap_layer, snap_lat5, snap_lon5, updated_at, removed, dirty, writer) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1, ${THIS_DEVICE})`,
+      [snap.placeId, on, snap.name, snap.layer, snap.lat5, snap.lon5, now, DEVICE_ID_KEY],
     )
   }
   async clearVisited(placeId: string, now: number): Promise<void> {
-    await this.db.run('UPDATE visited SET removed = 1, dirty = 1, updated_at = ? WHERE place_id = ? AND removed = 0', [now, placeId])
+    await this.db.run(`UPDATE visited SET removed = 1, dirty = 1, updated_at = ?, writer = ${THIS_DEVICE} WHERE place_id = ? AND removed = 0`, [now, DEVICE_ID_KEY, placeId])
   }
   async clearWishlist(placeId: string, now: number): Promise<void> {
-    await this.db.run('UPDATE wishlist SET removed = 1, dirty = 1, updated_at = ? WHERE place_id = ? AND removed = 0', [now, placeId])
+    await this.db.run(`UPDATE wishlist SET removed = 1, dirty = 1, updated_at = ?, writer = ${THIS_DEVICE} WHERE place_id = ? AND removed = 0`, [now, DEVICE_ID_KEY, placeId])
   }
   async dirtyVisited(limit: number): Promise<VisitedRow[]> {
     return (await this.db.all('SELECT * FROM visited WHERE dirty = 1 ORDER BY updated_at, place_id LIMIT ?', [limitOf('dirtyVisited', limit, MAX_DIRTY)])).map(toVisited)
@@ -253,8 +266,14 @@ class SqlUserStore implements UserStoreWithWipe {
   private async applyRemote(table: Marks, rows: ReadonlyArray<VisitedRow | WishRow>): Promise<void> {
     await this.db.transaction(async (tx) => {
       for (const r of rows) {
-        const local = await tx.all<{ updated_at: number }>(`SELECT updated_at FROM ${table} WHERE place_id = ? LIMIT 1`, [r.placeId])
-        if (local[0] !== undefined && num(local[0].updated_at) >= r.updatedAt) continue
+        const local = await tx.all<{ updated_at: number; writer: string | null }>(`SELECT updated_at, writer FROM ${table} WHERE place_id = ? LIMIT 1`, [r.placeId])
+        if (local[0] !== undefined) {
+          // The server's order: the person's clock, then the writing device as bytes. A local mark whose writer was never
+          // known (made before the device id was) counts as the smallest writer, so an equal moment yields to the remote row.
+          const at = num(local[0].updated_at)
+          const lw = local[0].writer === null ? '' : String(local[0].writer)
+          if (at > r.updatedAt || (at === r.updatedAt && lw >= (r.writer ?? ''))) continue
+        }
         if (r.removed === 1) {
           await tx.run(`DELETE FROM ${table} WHERE place_id = ?`, [r.placeId])
           continue
@@ -262,14 +281,14 @@ class SqlUserStore implements UserStoreWithWipe {
         if (table === 'visited') {
           const v = r as VisitedRow
           await tx.run(
-            'INSERT OR REPLACE INTO visited(place_id, visited_on, snap_name, snap_layer, snap_lat5, snap_lon5, source, updated_at, removed, dirty) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0)',
-            [v.placeId, v.visitedOn, v.snapName, v.snapLayer, v.snapLat5, v.snapLon5, v.source, v.updatedAt],
+            'INSERT OR REPLACE INTO visited(place_id, visited_on, snap_name, snap_layer, snap_lat5, snap_lon5, source, updated_at, removed, dirty, writer) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?)',
+            [v.placeId, v.visitedOn, v.snapName, v.snapLayer, v.snapLat5, v.snapLon5, v.source, v.updatedAt, v.writer ?? null],
           )
         } else {
           const w = r as WishRow
           await tx.run(
-            'INSERT OR REPLACE INTO wishlist(place_id, added_on, snap_name, snap_layer, snap_lat5, snap_lon5, updated_at, removed, dirty) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0)',
-            [w.placeId, w.addedOn, w.snapName, w.snapLayer, w.snapLat5, w.snapLon5, w.updatedAt],
+            'INSERT OR REPLACE INTO wishlist(place_id, added_on, snap_name, snap_layer, snap_lat5, snap_lon5, updated_at, removed, dirty, writer) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?)',
+            [w.placeId, w.addedOn, w.snapName, w.snapLayer, w.snapLat5, w.snapLon5, w.updatedAt, w.writer ?? null],
           )
         }
       }
@@ -280,6 +299,56 @@ class SqlUserStore implements UserStoreWithWipe {
   }
   applyRemoteWishlist(rows: readonly WishRow[]): Promise<void> {
     return this.applyRemote('wishlist', rows)
+  }
+
+  // ---- marks and accounts (api.md 17) -----------------------------------------------------------------------
+
+  async setAsideMarks(syncId: string): Promise<number> {
+    return this.db.transaction(async (tx) => {
+      const v = await tx.run(
+        'INSERT OR REPLACE INTO marks_aside(sync_id, kind, place_id, day, snap_name, snap_layer, snap_lat5, snap_lon5, source, updated_at, writer) SELECT ?, ?, place_id, visited_on, snap_name, snap_layer, snap_lat5, snap_lon5, source, updated_at, writer FROM visited WHERE dirty = 0 AND removed = 0',
+        [syncId, 'visited'],
+      )
+      const w = await tx.run(
+        'INSERT OR REPLACE INTO marks_aside(sync_id, kind, place_id, day, snap_name, snap_layer, snap_lat5, snap_lon5, source, updated_at, writer) SELECT ?, ?, place_id, added_on, snap_name, snap_layer, snap_lat5, snap_lon5, ?, updated_at, writer FROM wishlist WHERE dirty = 0 AND removed = 0',
+        [syncId, 'wishlist', 'local'],
+      )
+      await tx.run('DELETE FROM visited WHERE dirty = 0')
+      await tx.run('DELETE FROM wishlist WHERE dirty = 0')
+      await tx.run('DELETE FROM sync_state WHERE key IN (?, ?)', [CURSOR_KEY, OWNER_KEY])
+      return v.changes + w.changes
+    })
+  }
+
+  async restoreAsideMarks(syncId: string): Promise<number> {
+    return this.db.transaction(async (tx) => {
+      const v = await tx.run(
+        'INSERT OR IGNORE INTO visited(place_id, visited_on, snap_name, snap_layer, snap_lat5, snap_lon5, source, updated_at, removed, dirty, writer) SELECT place_id, day, snap_name, snap_layer, snap_lat5, snap_lon5, source, updated_at, 0, 1, writer FROM marks_aside WHERE sync_id = ? AND kind = ?',
+        [syncId, 'visited'],
+      )
+      const w = await tx.run(
+        'INSERT OR IGNORE INTO wishlist(place_id, added_on, snap_name, snap_layer, snap_lat5, snap_lon5, updated_at, removed, dirty, writer) SELECT place_id, day, snap_name, snap_layer, snap_lat5, snap_lon5, updated_at, 0, 1, writer FROM marks_aside WHERE sync_id = ? AND kind = ?',
+        [syncId, 'wishlist'],
+      )
+      await tx.run('DELETE FROM marks_aside WHERE sync_id = ?', [syncId])
+      return v.changes + w.changes
+    })
+  }
+
+  async detachMarks(o: { clear: boolean }): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      if (o.clear) {
+        await tx.run('DELETE FROM visited')
+        await tx.run('DELETE FROM wishlist')
+      } else {
+        for (const table of ['visited', 'wishlist'] as const) {
+          await tx.run(`DELETE FROM ${table} WHERE removed = 1`)
+          await tx.run(`UPDATE ${table} SET dirty = 1`)
+        }
+      }
+      await tx.run('DELETE FROM marks_aside')
+      await tx.run('DELETE FROM sync_state WHERE key IN (?, ?)', [CURSOR_KEY, OWNER_KEY])
+    })
   }
 
   // ---- reports and outbox -----------------------------------------------------------------------------------
@@ -463,19 +532,19 @@ class SqlUserStore implements UserStoreWithWipe {
     const existing = (await tx.all(`SELECT * FROM ${table} WHERE place_id = ? AND removed = 0 LIMIT 1`, [newId]))[0]
     if (existing !== undefined) {
       const earlier = String(old[dateCol]) < String(existing[dateCol]) ? String(old[dateCol]) : String(existing[dateCol])
-      await tx.run(`UPDATE ${table} SET ${dateCol} = ?, dirty = 1, updated_at = ? WHERE place_id = ?`, [earlier, now, newId])
+      await tx.run(`UPDATE ${table} SET ${dateCol} = ?, dirty = 1, updated_at = ?, writer = ${THIS_DEVICE} WHERE place_id = ?`, [earlier, now, DEVICE_ID_KEY, newId])
     } else if (table === 'visited') {
       await tx.run(
-        'INSERT OR REPLACE INTO visited(place_id, visited_on, snap_name, snap_layer, snap_lat5, snap_lon5, source, updated_at, removed, dirty) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 1)',
-        [newId, String(old.visited_on), snap.name, snap.layer, snap.lat5, snap.lon5, String(old.source), now],
+        `INSERT OR REPLACE INTO visited(place_id, visited_on, snap_name, snap_layer, snap_lat5, snap_lon5, source, updated_at, removed, dirty, writer) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ${THIS_DEVICE})`,
+        [newId, String(old.visited_on), snap.name, snap.layer, snap.lat5, snap.lon5, String(old.source), now, DEVICE_ID_KEY],
       )
     } else {
       await tx.run(
-        'INSERT OR REPLACE INTO wishlist(place_id, added_on, snap_name, snap_layer, snap_lat5, snap_lon5, updated_at, removed, dirty) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1)',
-        [newId, String(old.added_on), snap.name, snap.layer, snap.lat5, snap.lon5, now],
+        `INSERT OR REPLACE INTO wishlist(place_id, added_on, snap_name, snap_layer, snap_lat5, snap_lon5, updated_at, removed, dirty, writer) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1, ${THIS_DEVICE})`,
+        [newId, String(old.added_on), snap.name, snap.layer, snap.lat5, snap.lon5, now, DEVICE_ID_KEY],
       )
     }
-    await tx.run(`UPDATE ${table} SET removed = 1, dirty = 1, updated_at = ? WHERE place_id = ?`, [now, oldId])
+    await tx.run(`UPDATE ${table} SET removed = 1, dirty = 1, updated_at = ?, writer = ${THIS_DEVICE} WHERE place_id = ?`, [now, DEVICE_ID_KEY, oldId])
   }
 
   async upsertOrphan(o: OrphanRow): Promise<void> {
@@ -531,7 +600,7 @@ class SqlUserStore implements UserStoreWithWipe {
 
   async wipeAll(): Promise<void> {
     await this.db.transaction(async (tx) => {
-      for (const table of ['visited', 'wishlist', 'reports', 'outbox', 'community_status', 'sync_state', 'alert_history', 'place_links', 'orphans', 'settings']) {
+      for (const table of ['visited', 'wishlist', 'marks_aside', 'reports', 'outbox', 'community_status', 'sync_state', 'alert_history', 'place_links', 'orphans', 'settings']) {
         await tx.run(`DELETE FROM ${table}`)
       }
     })

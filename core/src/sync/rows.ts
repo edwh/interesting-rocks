@@ -48,6 +48,7 @@ export function syncRowToVisited(r: SyncRow): VisitedRow {
     updatedAt: r.at,
     removed: r.present ? 0 : 1,
     dirty: 0,
+    writer: r.device,
   }
 }
 
@@ -62,6 +63,7 @@ export function syncRowToWish(r: SyncRow): WishRow {
     updatedAt: r.at,
     removed: r.present ? 0 : 1,
     dirty: 0,
+    writer: r.device,
   }
 }
 
