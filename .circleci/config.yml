@@ -1,0 +1,130 @@
+# CircleCI for the Interesting Rocks app (architecture.md 11.6, adapted to the folders and make targets as built).
+#
+# NO JOB HAS RUN. This file was written on 9 December 2026 and nothing has been pushed, so every image tag, cache
+# key and step below is UNVERIFIED until the first pipeline. It was checked only by parsing the YAML and by
+# `circleci config validate` (syntax and schema), and every make target it names exists (make -n).
+#
+# Each job runs one part of `make verify` (see the Makefile) with STRICT=1, so a part that would print
+# "SKIPPED (not a pass)" fails the job instead. The emulator part is not run in CI (architecture.md 11.6).
+# Not here yet, because their make targets do not exist: check-versions, check-stack, check-imports,
+# check-sources, check-apk and the release workflow (make bundle, check-bundle, the signing context).
+version: 2.1
+
+commands:
+  npm-install:
+    parameters: { dir: { type: string } }
+    steps:
+      - restore_cache:
+          keys: ['npm-v1-<< parameters.dir >>-{{ checksum "<< parameters.dir >>/package-lock.json" }}']
+      - run: cd << parameters.dir >> && npm ci --no-audit --no-fund
+      - save_cache:
+          key: npm-v1-<< parameters.dir >>-{{ checksum "<< parameters.dir >>/package-lock.json" }}
+          paths: [~/.npm]
+  need-node-22:
+    steps:
+      - run:
+          name: Node 22 or newer (node:sqlite, type stripping)
+          command: node -v && test "$(node -p 'process.versions.node.split(".")[0]')" -ge 22
+
+jobs:
+  core:
+    docker: [{ image: 'cimg/node:22.21' }]
+    environment: { STRICT: '1' }
+    steps:
+      - checkout
+      - need-node-22
+      - npm-install: { dir: core }
+      - run: make verify-core
+
+  data:
+    docker: [{ image: 'cimg/node:22.21' }]
+    resource_class: large
+    environment: { STRICT: '1' }
+    steps:
+      - checkout
+      - need-node-22
+      # check-licences reads mobile/package-lock.json only; the data build needs no npm packages.
+      - run: make verify-data
+      - persist_to_workspace:
+          root: .
+          paths: [build/app-data/data, mobile/public/data/snapshot, mobile/public/basemap]
+
+  server:
+    docker: [{ image: 'cimg/go:1.26' }]
+    environment: { STRICT: '1' }
+    steps:
+      - checkout
+      - restore_cache: { keys: ['go-mod-v1-{{ checksum "server/go.sum" }}'] }
+      - run: make verify-server
+      - save_cache: { key: 'go-mod-v1-{{ checksum "server/go.sum" }}', paths: [~/go/pkg/mod] }
+
+  mobile:
+    docker: [{ image: 'cimg/node:22.21' }]
+    resource_class: large
+    environment: { STRICT: '1' }
+    steps:
+      - checkout
+      - attach_workspace: { at: . }
+      - need-node-22
+      - npm-install: { dir: core }
+      - npm-install: { dir: mobile }
+      - run: make verify-mobile
+      - persist_to_workspace: { root: ., paths: [mobile/.output/public] }
+
+  e2e:
+    docker: [{ image: 'cimg/go:1.26-node' }]
+    resource_class: large
+    environment: { STRICT: '1', CI_E2E: '1' }
+    steps:
+      - checkout
+      - need-node-22
+      - npm-install: { dir: core }
+      - npm-install: { dir: mobile }
+      - restore_cache: { keys: ['playwright-v1-{{ checksum "mobile/package-lock.json" }}'] }
+      - run: cd mobile && npx playwright install --with-deps chromium
+      - save_cache: { key: 'playwright-v1-{{ checksum "mobile/package-lock.json" }}', paths: [~/.cache/ms-playwright] }
+      # Playwright's globalSetup builds fixture data v1, the e2e site and the Go server itself.
+      - run: make verify-e2e
+      - store_test_results: { path: test-results }
+      - store_artifacts: { path: test-results/e2e, destination: e2e, when: on_fail }
+
+  android-debug:
+    docker: [{ image: 'cimg/android:2026.11-node' }]
+    resource_class: large
+    environment: { STRICT: '1', GRADLE_OPTS: '-Dorg.gradle.daemon=false -Xmx3g' }
+    steps:
+      - checkout
+      - attach_workspace: { at: . }
+      - need-node-22
+      - npm-install: { dir: core }
+      - npm-install: { dir: mobile }
+      - run:
+          name: JDK 21 and platform 36
+          command: |
+            java -version 2>&1 | grep -q 'version "21' || { sudo apt-get update -qq && sudo apt-get install -y -qq openjdk-21-jdk-headless; }
+            yes | sdkmanager --licenses >/dev/null
+            sdkmanager "platforms;android-36" "build-tools;36.0.0" >/dev/null
+      - restore_cache:
+          keys:
+            - 'gradle-v1-{{ checksum "mobile/android/gradle/wrapper/gradle-wrapper.properties" }}-{{ checksum "mobile/package-lock.json" }}'
+            - 'gradle-v1-{{ checksum "mobile/android/gradle/wrapper/gradle-wrapper.properties" }}-'
+      # The JVM tests of ir-alerts and ir-data, then assembleDebug with the real snapshot from the data job.
+      - run: make verify-android
+      - save_cache:
+          key: 'gradle-v1-{{ checksum "mobile/android/gradle/wrapper/gradle-wrapper.properties" }}-{{ checksum "mobile/package-lock.json" }}'
+          paths: [~/.gradle/caches, ~/.gradle/wrapper]
+      - run:
+          when: always
+          command: mkdir -p test-results/android && find mobile -path '*build/test-results/*' -name '*.xml' -exec cp {} test-results/android/ \;
+      - store_test_results: { path: test-results }
+      - store_artifacts: { path: mobile/android/app/build/outputs/apk/debug/app-debug.apk, destination: interesting-rocks-debug.apk }
+
+workflows:
+  verify:
+    jobs:
+      - core
+      - data
+      - server
+      - mobile: { requires: [core, data] }
+      - e2e: { requires: [mobile, server] }
+      - android-debug: { requires: [mobile] }
