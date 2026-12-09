@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest'
+import { defaultFilters, setLayerOn } from '@rocks/core/filters'
+import type { Filters } from '@rocks/core/filters'
+import { LAYERS, MemoryPlaces, place } from './fixtures'
+import { readExtras, runListQuery } from './query'
+import type { ListQuery } from './query'
+
+// Positions: 1 degree of latitude is 100,000 units; the box below is 54.0 to 54.1 north, 2.6 to 2.4 west.
+const A = place({ id: 'a-gold', name: 'Sheepfold at Rydal', layer: 0, tier: 1, lat5: 5405000, lon5: -250000, place: 'Cumbria' })
+const B = place({ id: 'b-well', name: 'Angel well', layer: 1, tier: 1, lat5: 5402000, lon5: -251000, access: 3 })
+const C = place({ id: 'c-low', name: 'Minor well', layer: 1, tier: 2, lat5: 5403000, lon5: -252000 })
+const D = place({ id: 'd-rock', name: 'Angel rock', layer: 2, tier: 1, lat5: 5404000, lon5: -249000 })
+const E = place({ id: 'e-far', name: 'Far arch', layer: 0, tier: 1, lat5: 5700000, lon5: -300000 })
+const store = () => new MemoryPlaces([A, B, C, D, E])
+const BOX = { la0: 5400000, la1: 5410000, lo0: -260000, lo1: -240000 }
+
+function query(o: Partial<ListQuery> = {}, f: Partial<Filters> = {}): ListQuery {
+  return {
+    filters: { ...defaultFilters(), highlightsOnly: false, ...f },
+    layers: LAYERS,
+    visited: new Set(),
+    wanted: new Set(),
+    near: null,
+    box: BOX,
+    text: '',
+    scope: 'shown',
+    ...o,
+  }
+}
+const ids = (r: { places: { id: string }[] }) => r.places.map((p) => p.id).sort()
+
+describe('list query', () => {
+  it('AU-LISTQ-01 in view gives the places in the box that the layers, access and highlights let through [REQ-03][REQ-04]', async () => {
+    const s = store()
+    const all = await runListQuery(s.asStore(), query())
+    expect(all.mode).toBe('view')
+    // Layer 2 is off by default (defaultOn false); the box leaves out the far arch.
+    expect(ids(all)).toEqual(['a-gold', 'b-well', 'c-low'])
+    expect(all.total).toBe(3)
+    const hl = await runListQuery(s.asStore(), query({}, { highlightsOnly: true }))
+    expect(ids(hl)).toEqual(['a-gold', 'b-well'])
+    const noGone = await runListQuery(s.asStore(), query({}, { accessShown: ['open', 'limited', 'unknown'] }))
+    expect(ids(noGone)).toEqual(['a-gold', 'c-low'])
+    const rocksOn = await runListQuery(s.asStore(), query({}, setLayerOn(defaultFilters(), 'rocks', true)))
+    expect(ids(rocksOn)).toContain('d-rock')
+  })
+
+  it('AU-LISTQ-02 hide visited leaves visited places out and visited ones stay when it is off [REQ-04][REQ-09]', async () => {
+    const q = query({ visited: new Set(['a-gold']) })
+    expect(ids(await runListQuery(store().asStore(), q))).toContain('a-gold')
+    const hidden = await runListQuery(store().asStore(), { ...q, filters: { ...q.filters, hideVisited: true } })
+    expect(ids(hidden)).toEqual(['b-well', 'c-low'])
+  })
+
+  it('AU-LISTQ-03 want to visit only lists the wishlist wherever it is, inside a start point\'s distance [REQ-09]', async () => {
+    const wanted = new Set(['a-gold', 'e-far'])
+    const w = await runListQuery(store().asStore(), query({ wanted }, { wantedOnly: true }))
+    expect(w.mode).toBe('wanted')
+    expect(ids(w)).toEqual(['a-gold', 'e-far'])
+    const nearA = { centre: [54.05, -2.5] as [number, number], radiusM: 5000 }
+    const n = await runListQuery(store().asStore(), query({ wanted, near: nearA }, { wantedOnly: true }))
+    expect(n.hasNear).toBe(true)
+    expect(ids(n)).toEqual(['a-gold'])
+    expect(n.places[0]?.distM).toBeLessThan(5000)
+  })
+
+  it('AU-LISTQ-04 near lists the places inside the circle nearest first with their distance [REQ-04][REQ-06]', async () => {
+    const near = { centre: [54.02, -2.51] as [number, number], radiusM: 20_000 }
+    const r = await runListQuery(store().asStore(), query({ near }))
+    expect(r.mode).toBe('near')
+    expect(r.places.map((p) => p.id)).toEqual(['b-well', 'c-low', 'a-gold'])
+    expect(r.places.every((p) => typeof p.distM === 'number')).toBe(true)
+    expect(r.places.map((p) => p.distM)).toEqual([...r.places.map((p) => p.distM as number)].sort((x, y) => x - y))
+  })
+
+  it('AU-LISTQ-05 a search finds places that have every word in any order, and says how many more the filters hide [REQ-04]', async () => {
+    const r = await runListQuery(store().asStore(), query({ text: 'angel' }))
+    expect(r.mode).toBe('search')
+    // The rock is on a layer that is off, so only the well shows; one more is hidden.
+    expect(ids(r)).toEqual(['b-well'])
+    expect(r.hiddenMore).toBe(1)
+    const all = await runListQuery(store().asStore(), query({ text: 'angel', scope: 'everything' }))
+    expect(ids(all)).toEqual(['b-well', 'd-rock'])
+    expect(all.hiddenMore).toBe(0)
+    const two = await runListQuery(store().asStore(), query({ text: 'well angel', scope: 'everything' }))
+    expect(ids(two)).toEqual(['b-well'])
+  })
+
+  it('AU-LISTQ-06 a single character is not a search and the list stays as it was [REQ-04]', async () => {
+    const r = await runListQuery(store().asStore(), query({ text: 'a' }))
+    expect(r.mode).toBe('view')
+    expect(r.hasSearch).toBe(false)
+  })
+
+  it('AU-LISTQ-07 an alert list is exactly the places named, in the order given, with the distances of the alert [REQ-12]', async () => {
+    const r = await runListQuery(store().asStore(), query({ alert: [{ id: 'c-low', distM: 40 }, { id: 'a-gold', distM: 90 }, { id: 'gone-id', distM: 1 }] }))
+    expect(r.mode).toBe('alert')
+    expect(r.places.map((p) => [p.id, p.distM])).toEqual([['c-low', 40], ['a-gold', 90]])
+  })
+
+  it('AU-LISTQ-08 progress counts the shown places that are not gone and the visited ones among them [REQ-04][REQ-09]', async () => {
+    const q = query({ visited: new Set(['a-gold', 'b-well']), withProgress: true })
+    const r = await runListQuery(store().asStore(), q)
+    // Shown anywhere: a-gold, c-low and e-far (b-well is gone, d-rock's layer is off). One visited among them.
+    expect(r.progress).toEqual({ done: 1, total: 3 })
+    const hide = await runListQuery(store().asStore(), { ...q, filters: { ...q.filters, hideVisited: true } })
+    expect(hide.progress).toEqual({ done: 0, total: 2 })
+    const none = await runListQuery(store().asStore(), { ...q, filters: { ...q.filters, accessShown: [] } })
+    expect(none.progress).toEqual({ done: 0, total: 0 })
+  })
+
+  it('AU-LISTQ-09 without a view there is nothing to list and nothing is asked of the store [REQ-03]', async () => {
+    const s = store()
+    const r = await runListQuery(s.asStore(), query({ box: null }))
+    expect(r.places).toEqual([])
+    expect(s.calls).toEqual([])
+  })
+
+  it('AU-LISTQ-10 the artist is read from the card once per row and kept [REQ-03]', async () => {
+    const s = store()
+    s.artists.set(A.n, 'Andy Goldsworthy')
+    const cache = new Map()
+    await readExtras(s.asStore(), [A, C], cache)
+    await readExtras(s.asStore(), [A], cache)
+    expect(cache.get(A.n)).toEqual({ artist: 'Andy Goldsworthy', author: null })
+    expect(s.calls.filter((c) => c === 'card')).toHaveLength(2)
+  })
+})

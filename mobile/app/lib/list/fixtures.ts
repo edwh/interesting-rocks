@@ -32,3 +32,84 @@ export function near(p: ListPlace, distM: number): NearRow {
 export function context(o: Partial<ListContext> = {}): ListContext {
   return { layers: LAYERS, visited: new Map(), wanted: new Set(), units: 'mi', ...o }
 }
+
+// ---- a places store held in memory, for the list queries ------------------------------------------------------
+
+import { distanceMetres } from '@rocks/core/geo'
+import { matchesSearch, parseSearch, placeSearchText } from '@rocks/core/filters'
+import type { Box, PlaceCard, PlaceFilter, PlacesStore, SearchRequest } from '@rocks/core/ports'
+
+function passes(p: PlaceRow, f: PlaceFilter): boolean {
+  if (f.layers && !f.layers.includes(p.layer)) return false
+  if (f.tier1Only && p.tier !== 1) return false
+  if (f.access && !f.access.includes(p.access)) return false
+  return true
+}
+const inBox = (p: PlaceRow, b: Box): boolean => p.lat5 >= b.la0 && p.lat5 <= b.la1 && p.lon5 >= b.lo0 && p.lon5 <= b.lo1
+
+/** The parts of PlacesStore the list uses, brute force over an array. `calls` records each method asked. */
+export class MemoryPlaces {
+  readonly calls: string[] = []
+  readonly artists = new Map<number, string>()
+  constructor(readonly rows: ListPlace[], readonly layers = LAYERS) {}
+  get info() {
+    return { layers: this.layers }
+  }
+  async box(b: Box, f: PlaceFilter, limit: number) {
+    this.calls.push('box')
+    const all = this.rows.filter((p) => inBox(p, b) && passes(p, f))
+    return { rows: all.slice(0, limit), truncated: all.length > limit }
+  }
+  async countBox(b: Box, f: PlaceFilter) {
+    this.calls.push('countBox')
+    return this.rows.filter((p) => inBox(p, b) && passes(p, f)).length
+  }
+  async nearest(c: { lat5: number; lon5: number }, n: number, f: PlaceFilter, o?: { maxRadiusM?: number }) {
+    this.calls.push('nearest')
+    const at: [number, number] = [c.lat5 / 100_000, c.lon5 / 100_000]
+    return this.rows
+      .filter((p) => passes(p, f))
+      .map((p) => ({ ...p, distM: distanceMetres(at, [p.lat5 / 100_000, p.lon5 / 100_000]) }))
+      .filter((p) => o?.maxRadiusM === undefined || p.distM <= o.maxRadiusM)
+      .sort((a, b) => a.distM - b.distM)
+      .slice(0, n) as NearRow[]
+  }
+  async byIds(ids: readonly string[]) {
+    this.calls.push('byIds')
+    return this.rows.filter((p) => ids.includes(p.id))
+  }
+  async byNumbers(ns: readonly number[]) {
+    this.calls.push('byNumbers')
+    return this.rows.filter((p) => ns.includes(p.n))
+  }
+  async numbersForIds(ids: readonly string[]) {
+    return new Map(this.rows.filter((p) => ids.includes(p.id)).map((p) => [p.id, p.n] as const))
+  }
+  private matches(q: SearchRequest): ListPlace[] {
+    const query = parseSearch(q.text)
+    return this.rows.filter(
+      (p) =>
+        matchesSearch(placeSearchText({ name: p.name, place: p.place, kind: p.kind, artist: this.artists.get(p.n) }), query) &&
+        (q.scope === 'everything' || passes(p, q.filter ?? {})) &&
+        (!q.restrictTo || q.restrictTo.includes(p.n)),
+    )
+  }
+  async search(q: SearchRequest) {
+    this.calls.push('search')
+    const all = this.matches(q)
+    return { ns: all.slice(0, q.cap).map((p) => p.n), truncated: all.length > q.cap }
+  }
+  async countSearch(q: SearchRequest) {
+    this.calls.push('countSearch')
+    return this.matches(q).length
+  }
+  async card(n: number): Promise<PlaceCard | null> {
+    this.calls.push('card')
+    const p = this.rows.find((r) => r.n === n)
+    if (!p) return null
+    return { place: p, photos: [], detail: { artist: this.artists.get(n) ?? null, author: null } as PlaceCard['detail'] }
+  }
+  asStore(): PlacesStore {
+    return this as unknown as PlacesStore
+  }
+}

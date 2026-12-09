@@ -1,0 +1,181 @@
+// What is in the list, asked of the places store (ux.md S-07, data.md 8.2). The store narrows by layer, tier and
+// access in SQL (`placeFilterFor`); what only the phone knows (visited, the wishlist, the start point) is applied
+// here with the core's `isShown`, so the list and the map decide in one way (WEB-025).
+import { createShownContext, isShown, parseSearch, placeFilterFor, progress } from '@rocks/core/filters'
+import type { Filters, NearArea, ShownContext } from '@rocks/core/filters'
+import { BOUNDS, distanceMetres } from '@rocks/core/geo'
+import type { LatLon } from '@rocks/core/geo'
+import { ACCESS_CODES, accessCode } from '@rocks/core/places'
+import type { Box, LayerRow, PlaceFilter, PlaceRow, PlacesStore } from '@rocks/core/ports'
+import type { ListMode } from '@rocks/core/filters'
+import { listMode } from '@rocks/core/filters'
+import type { ListPlace } from './model'
+
+/** The store's own limits (data.md 8.2): a box gives at most this many rows, a nearest query this many. */
+export const BOX_LIMIT = 5000
+export const NEAREST_LIMIT = 500
+export const SEARCH_CAP = 5000
+
+export type SearchScope = 'shown' | 'everything'
+
+export interface ListQuery {
+  filters: Filters
+  layers: readonly LayerRow[]
+  visited: ReadonlySet<string>
+  wanted: ReadonlySet<string>
+  near: NearArea | null
+  /** The map's view, for the in view list. */
+  box: Box | null
+  text: string
+  scope: SearchScope
+  /** The places a notification named, lead first, with their distance as of the alert. Null for no alert list. */
+  alert?: readonly { id: string; distM: number }[] | null
+  /** Work out "N of M places shown visited" as well (one more query set; the sheet asks once per open). */
+  withProgress?: boolean
+}
+
+export interface ListResult {
+  mode: ListMode
+  hasNear: boolean
+  hasSearch: boolean
+  places: ListPlace[]
+  /** The number the count line states: every match, not only the rows held. */
+  total: number
+  /** More places matched than the store would give; the list holds the first part. */
+  truncated: boolean
+  /** Places the search found that the filters hide (the default scope only). */
+  hiddenMore: number
+  progress: { done: number; total: number } | null
+}
+
+const toLatLon = (p: { lat5: number; lon5: number }): LatLon => [p.lat5 / 100_000, p.lon5 / 100_000]
+
+function withDistances(rows: readonly PlaceRow[], from: LatLon | null): ListPlace[] {
+  if (from === null) return [...rows]
+  return rows.map((r) => ({ ...r, distM: distanceMetres(from, toLatLon(r)) }))
+}
+
+function shownContext(q: ListQuery, o: { near: boolean; wantedOnly?: boolean; hideVisited?: boolean }): ShownContext {
+  const filters = { ...q.filters, wantedOnly: o.wantedOnly ?? q.filters.wantedOnly, hideVisited: o.hideVisited ?? q.filters.hideVisited }
+  return createShownContext(filters, q.layers, q.visited, q.wanted, o.near ? q.near : null)
+}
+
+/** The rows that pass `isShown` for this context. */
+function onlyShown(rows: readonly PlaceRow[], c: ShownContext): PlaceRow[] {
+  return rows.filter((r) => isShown(r, c))
+}
+
+async function allVisited(store: PlacesStore, ids: ReadonlySet<string>): Promise<PlaceRow[]> {
+  return ids.size === 0 ? [] : store.byIds([...ids])
+}
+
+/**
+ * "N of M places shown visited" (WEB-056): M is the shown places that are not gone, N the visited ones among them.
+ * With no start point and no wishlist view M comes from a count in SQL; otherwise from the rows already held.
+ */
+async function progressOf(store: PlacesStore, q: ListQuery, held: readonly PlaceRow[], narrowed: boolean): Promise<{ done: number; total: number }> {
+  if (narrowed) return progress(held, q.visited)
+  const base = placeFilterFor(q.filters, q.layers)
+  const codes = ACCESS_CODES.filter((c) => c !== 3 && q.filters.accessShown.some((k) => accessCode(k) === c))
+  if (codes.length === 0) return { done: 0, total: 0 }
+  const whole: Box = { ...BOUNDS }
+  const count = await store.countBox(whole, { ...base, access: codes })
+  const visitedHere = onlyShown(await allVisited(store, q.visited), shownContext(q, { near: false, hideVisited: false })).filter((r) => r.access !== 3)
+  return q.filters.hideVisited
+    ? { done: 0, total: Math.max(0, count - visitedHere.length) }
+    : { done: visitedHere.length, total: count }
+}
+
+export async function runListQuery(store: PlacesStore, q: ListQuery): Promise<ListResult> {
+  const search = parseSearch(q.text)
+  const near = q.near
+  const mode = listMode({ alert: !!q.alert, wantedOnly: q.filters.wantedOnly, hasSearch: search !== null, hasNear: near !== null })
+  const from = near?.centre ?? null
+  const base: Omit<ListResult, 'places' | 'total' | 'truncated' | 'hiddenMore' | 'progress'> = {
+    mode,
+    hasNear: near !== null,
+    hasSearch: search !== null,
+  }
+  const done = async (places: ListPlace[], o: { total?: number; truncated?: boolean; hiddenMore?: number; narrowed: boolean }): Promise<ListResult> => ({
+    ...base,
+    places,
+    total: o.total ?? places.length,
+    truncated: o.truncated ?? false,
+    hiddenMore: o.hiddenMore ?? 0,
+    progress: q.withProgress ? await progressOf(store, q, places, o.narrowed) : null,
+  })
+
+  // 1. A list opened from a notification: exactly the places it named, in the order given.
+  if (q.alert) {
+    const rows = await store.byIds(q.alert.map((a) => a.id))
+    const byId = new Map(rows.map((r) => [r.id, r]))
+    const places: ListPlace[] = []
+    for (const a of q.alert) {
+      const r = byId.get(a.id)
+      if (r) places.push({ ...r, distM: a.distM })
+    }
+    return done(places, { narrowed: true })
+  }
+
+  // 2. The wishlist, wherever it is, still inside a start point's distance. Typed words narrow it too.
+  if (q.filters.wantedOnly) {
+    let rows = q.wanted.size === 0 ? [] : await store.byIds([...q.wanted])
+    if (search !== null && rows.length > 0) {
+      const ns = await store.numbersForIds(rows.map((r) => r.id))
+      const found = await store.search({ text: q.text, scope: 'everything', restrictTo: [...ns.values()], cap: SEARCH_CAP })
+      const keep = new Set(found.ns)
+      rows = rows.filter((r) => keep.has(r.n))
+    }
+    const shown = onlyShown(rows, shownContext(q, { near: true, wantedOnly: true }))
+    return done(withDistances(shown, from), { narrowed: true })
+  }
+
+  // 3. Typed words: the places that have every word, in the shown places or in everything.
+  if (search !== null) {
+    const filter: PlaceFilter | undefined = q.scope === 'shown' ? placeFilterFor(q.filters, q.layers) : undefined
+    const request = { text: q.text, scope: q.scope === 'shown' ? ('shown' as const) : ('everything' as const), filter, cap: SEARCH_CAP }
+    const found = await store.search(request)
+    const rows = found.ns.length === 0 ? [] : await store.byNumbers(found.ns)
+    const kept = q.scope === 'shown' ? onlyShown(rows, shownContext(q, { near: true })) : rows
+    let hiddenMore = 0
+    if (q.scope === 'shown') {
+      const everything = await store.countSearch({ text: q.text, scope: 'everything', cap: SEARCH_CAP })
+      hiddenMore = Math.max(0, everything - kept.length)
+    }
+    return done(withDistances(kept, from), { truncated: found.truncated, hiddenMore, narrowed: near !== null })
+  }
+
+  // 4. Places near: the nearest first from the start point, inside its distance.
+  if (near !== null) {
+    const rows = await store.nearest(
+      { lat5: Math.round(near.centre[0] * 100_000), lon5: Math.round(near.centre[1] * 100_000) },
+      NEAREST_LIMIT,
+      placeFilterFor(q.filters, q.layers),
+      { maxRadiusM: near.radiusM },
+    )
+    const shown = onlyShown(rows, shownContext(q, { near: true }))
+    return done(withDistances(shown, from), { truncated: rows.length >= NEAREST_LIMIT, narrowed: true })
+  }
+
+  // 5. What is in view.
+  if (q.box === null) return done([], { narrowed: false })
+  const filter = placeFilterFor(q.filters, q.layers)
+  const { rows, truncated } = await store.box(q.box, filter, BOX_LIMIT)
+  const shown = onlyShown(rows, shownContext(q, { near: false }))
+  const total = truncated ? await store.countBox(q.box, filter) : shown.length
+  return done(shown, { total, truncated, narrowed: false })
+}
+
+/** What the row does not carry: the artist or author, read from the card for the rows in view and kept. */
+export interface RowExtra {
+  artist: string | null
+  author: string | null
+}
+
+export async function readExtras(store: PlacesStore, rows: readonly { n: number }[], cache: Map<number, RowExtra>): Promise<void> {
+  for (const r of rows) {
+    if (cache.has(r.n)) continue
+    const card = await store.card(r.n)
+    cache.set(r.n, { artist: card?.detail.artist ?? null, author: card?.detail.author ?? null })
+  }
+}
