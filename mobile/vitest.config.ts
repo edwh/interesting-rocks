@@ -17,6 +17,9 @@ export default defineConfig({
     __IR_TILE_URL__: JSON.stringify(''),
     __IR_GIT_DESCRIBE__: JSON.stringify('test'),
     __IR_VERSION_CODE__: JSON.stringify(10000),
+    __IR_APP_ID__: JSON.stringify('io.github.edwh.interestingrocks'),
+    __IR_SCHEME__: JSON.stringify('interestingrocks'),
+    __IR_WEBSITE_URL__: JSON.stringify(''),
   },
   resolve: {
     alias: {
