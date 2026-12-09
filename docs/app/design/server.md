@@ -694,6 +694,7 @@ Environment variables only; no values here. Lists are comma separated. Booleans 
 | `PRUNE_HOUR` | `3` | |
 | `BACKUP_KEEP` | `14` | Daily backups kept. |
 | `ROCKS_TEST_CLOCK_FILE` | empty | Only read when `ROCKS_ENV=test`; refused otherwise. |
+| `ROCKS_TEST_UNLIMITED` | empty | `1` switches every rate limit off, for the browser harness (every test is a new install from one address). Only read when `ROCKS_ENV=test`; refused otherwise. |
 | `GOMEMLIMIT`, `GOMAXPROCS` | set in the unit | Runtime settings. |
 
 Start-up refusals (each a test, `TestConfig_Refusals`): missing or non-https `PUBLIC_URL` in production; non-loopback `LISTEN` without the allow flag; `SMTP_TLS=none` for a non-loopback `SMTP_ADDR`; `MAIL_FROM` missing with SMTP; a file mailer in production; the review-address rules (S-35);

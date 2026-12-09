@@ -140,6 +140,8 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
         REVIEWER_EMAILS: 'owner-e2e@example.test',
         // Emailed links go through the host, as a phone's would go through the public address (testing.md 4.2 step 3).
         PUBLIC_URL: `http://127.0.0.1:${ports.web}`,
+        // Every test is a new install from one address: the limit of five new devices per address would refuse the sixth.
+        ROCKS_TEST_UNLIMITED: '1',
       },
     })
     pids.server = server.pid as number

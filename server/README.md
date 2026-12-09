@@ -93,6 +93,7 @@ every one with a comment, and a test checks it against what the server reads.
 | `RATE_DEVICES_PER_HOUR` | `1000` | Device registrations, all together. |
 | `LOG_LEVEL` | `info` | |
 | `ROCKS_TEST_CLOCK_FILE` | empty | Test only; refused otherwise. |
+| `ROCKS_TEST_UNLIMITED` | empty | `1` switches every rate limit off, for the browser tests (each test is a new install from one address). Test only; refused otherwise. |
 | `GOMEMLIMIT`, `GOMAXPROCS` | set in the unit (`256MiB`, `1`) | Go runtime. |
 
 ### Privacy notice

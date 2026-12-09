@@ -168,7 +168,7 @@ func build(cfg *config.Config, secret []byte, log *slog.Logger, stderr io.Writer
 		return nil, err
 	}
 	mail.SetOperator(cfg.OwnerName) // the "run by" line in the footer of every mail
-	srv, err := api.New(api.Options{Config: cfg, DB: db, Clock: clk, Mailer: mailer, Logger: log, Secret: secret, Version: version.Version()})
+	srv, err := api.New(api.Options{Config: cfg, DB: db, Clock: clk, Mailer: mailer, Logger: log, Secret: secret, Version: version.Version(), Unlimited: cfg.TestUnlimited && cfg.Test()})
 	if err != nil {
 		db.Close()
 		return nil, err

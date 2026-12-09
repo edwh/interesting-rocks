@@ -67,6 +67,9 @@ type Config struct {
 	PruneHour           int
 	BackupKeep          int
 	TestClockFile       string
+	// TestUnlimited switches every rate limit off (ROCKS_TEST_UNLIMITED=1, only with ROCKS_ENV=test): the browser tests
+	// start a fresh install from one address for every test, far past the per-address limit on new devices.
+	TestUnlimited bool
 }
 
 // Production is true when ROCKS_ENV is production.
@@ -296,6 +299,10 @@ func Load(get func(string) string) (*Config, error) {
 	if c.TestClockFile != "" && c.Env != EnvTest {
 		l.fail("ROCKS_TEST_CLOCK_FILE", "is read only when ROCKS_ENV=test")
 	}
+	c.TestUnlimited = l.flag("ROCKS_TEST_UNLIMITED")
+	if c.TestUnlimited && c.Env != EnvTest {
+		l.fail("ROCKS_TEST_UNLIMITED", "is read only when ROCKS_ENV=test")
+	}
 
 	if len(l.errs) > 0 {
 		return nil, errors.New(strings.Join(l.errs, "\n"))
@@ -381,6 +388,7 @@ func (c *Config) Redacted() string {
 		"PRUNE_HOUR":                   strconv.Itoa(c.PruneHour),
 		"BACKUP_KEEP":                  strconv.Itoa(c.BackupKeep),
 		"ROCKS_TEST_CLOCK_FILE":        set(c.TestClockFile),
+		"ROCKS_TEST_UNLIMITED":         strconv.FormatBool(c.TestUnlimited),
 	}
 	keys := make([]string, 0, len(m))
 	for k := range m {

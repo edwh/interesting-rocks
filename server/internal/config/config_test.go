@@ -84,6 +84,7 @@ func TestLoad(t *testing.T) {
 			{"smtp user over a connection with no tls", map[string]string{"SMTP_ADDR": "127.0.0.1:25", "SMTP_USER": "u", "SMTP_TLS": "none", "MAIL_FROM": "r@example.org"}, nil, "SMTP_USER"},
 			{"file mailer in production", map[string]string{"MAIL_OUTBOX_DIR": "/tmp/outbox"}, nil, "MAIL_OUTBOX_DIR"},
 			{"test clock outside test", map[string]string{"ROCKS_TEST_CLOCK_FILE": "/tmp/clock"}, nil, "ROCKS_TEST_CLOCK_FILE"},
+			{"rate limits off outside test", map[string]string{"ROCKS_TEST_UNLIMITED": "1"}, nil, "ROCKS_TEST_UNLIMITED"},
 			{"review address not on the reserved domain", map[string]string{"REVIEW_EMAIL": "abcdefghijklmnopqrstu@example.org"}, nil, "REVIEW_EMAIL"},
 			{"review address with a short local part", map[string]string{"REVIEW_EMAIL": "short@review.invalid"}, nil, "REVIEW_EMAIL"},
 			{"review address also a reviewer", map[string]string{"REVIEW_EMAIL": "abcdefghijklmnopqrstu@review.invalid", "REVIEWER_EMAILS": "x@example.org,abcdefghijklmnopqrstu@review.invalid"}, nil, "REVIEW_EMAIL"},
@@ -142,6 +143,9 @@ func TestLoad(t *testing.T) {
 		}
 		if _, err := Load(env(map[string]string{"ROCKS_ENV": "test", "ROCKS_TEST_CLOCK_FILE": "/tmp/clock"})); err != nil {
 			t.Fatalf("test clock in test: %v", err)
+		}
+		if c, err := Load(env(map[string]string{"ROCKS_ENV": "test", "ROCKS_TEST_UNLIMITED": "1"})); err != nil || !c.TestUnlimited {
+			t.Fatalf("rate limits off in test: %v", err)
 		}
 	})
 
