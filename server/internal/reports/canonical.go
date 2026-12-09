@@ -45,6 +45,9 @@ func (r *Report) tree() map[string]any {
 		}
 		m["presence"] = pm
 	}
+	if f := r.Fix; f != nil {
+		m["fix"] = map[string]any{"lat": f.Lat, "lon": f.Lon, "accuracyM": f.AccuracyM}
+	}
 	if r.Condition != nil {
 		m["condition"] = *r.Condition
 	}
@@ -95,6 +98,9 @@ func writeValue(b *strings.Builder, v any) {
 		writeString(b, x)
 	case int64:
 		b.WriteString(strconv.FormatInt(x, 10))
+	case json.Number:
+		// A number read back from a stored canonical text is already in its canonical form.
+		b.WriteString(string(x))
 	case int:
 		b.WriteString(strconv.Itoa(x))
 	case float64:
@@ -186,10 +192,11 @@ type Stored struct {
 		DistanceM *int64 `json:"distanceM,omitempty"`
 		AccuracyM *int64 `json:"accuracyM,omitempty"`
 	} `json:"presence,omitempty"`
-	Condition *string  `json:"condition,omitempty"`
-	Needs     []string `json:"needs,omitempty"`
-	Gone      bool     `json:"gone,omitempty"`
-	Access    *string  `json:"access,omitempty"`
+	Fix       *StoredFix `json:"fix,omitempty"`
+	Condition *string    `json:"condition,omitempty"`
+	Needs     []string   `json:"needs,omitempty"`
+	Gone      bool       `json:"gone,omitempty"`
+	Access    *string    `json:"access,omitempty"`
 	Position  *struct {
 		Lat       float64 `json:"lat"`
 		Lon       float64 `json:"lon"`
@@ -201,6 +208,31 @@ type Stored struct {
 		Text  string `json:"text"`
 	} `json:"details,omitempty"`
 	Note *string `json:"note,omitempty"`
+}
+
+// StoredFix is the fix of a stored report (api.md 8.0.4).
+type StoredFix struct {
+	Lat       float64 `json:"lat"`
+	Lon       float64 `json:"lon"`
+	AccuracyM int64   `json:"accuracyM"`
+}
+
+// WithoutFix is a stored canonical body with its fix taken out (api.md 8.0.4: withdrawing a report removes it), still in
+// canonical form; changed is false when it had none.
+func WithoutFix(body string) (out string, changed bool, err error) {
+	dec := json.NewDecoder(strings.NewReader(body))
+	dec.UseNumber()
+	var m map[string]any
+	if err := dec.Decode(&m); err != nil {
+		return body, false, err
+	}
+	if _, ok := m["fix"]; !ok {
+		return body, false, nil
+	}
+	delete(m, "fix")
+	var b strings.Builder
+	writeValue(&b, m)
+	return b.String(), true, nil
 }
 
 // ParseStored reads a stored canonical body.

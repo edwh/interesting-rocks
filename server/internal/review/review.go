@@ -79,6 +79,10 @@ type Item struct {
 	// PlaceSrc is the source id the phone sent for the place, shown so that the reviewer sees which record is meant
 	// (the name alone can be anything; the export carries id and src to the site build).
 	PlaceSrc string `json:"placeSrc,omitempty"`
+	// Fix is where the report's phone was, seen from the pin (api.md 8.0.4); nil when the report has none.
+	Fix *FixView `json:"fix,omitempty"`
+	// PlacePos is the pin of the place as the report's phone showed it.
+	PlacePos [2]float64 `json:"-"`
 
 	seq     int64
 	userID  int64
@@ -159,6 +163,11 @@ func buildItem(secret []byte, seq, userID, created int64, id, part, place, layer
 	}
 	if st.Place.Src != nil {
 		it.PlaceSrc = *st.Place.Src
+	}
+	it.PlacePos = st.Place.Pos
+	if st.Fix != nil {
+		v := ViewFix(st.Place.Pos, *st.Fix)
+		it.Fix = &v
 	}
 	switch k := KindOf(part); k {
 	case "position":

@@ -135,12 +135,21 @@ func (s *Server) reviewPage(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		recent, err = review.RecentDecisions(r.Context(), s.DB, s.Clock.Now(), acc.UserID)
 	}
+	// The found-it positions of each place on the page (decision I-31), measured from the pin of its first item.
+	fixes := map[string]review.PlaceFixes{}
+	for _, it := range queue.Items {
+		key := web.FixKey(it.Layer, it.PlaceID)
+		if _, done := fixes[key]; done || err != nil {
+			continue
+		}
+		fixes[key], err = review.LoadPlaceFixes(r.Context(), s.DB, it.PlaceID, it.Layer, it.PlacePos)
+	}
 	if err != nil {
 		s.log.Error("review page failed", "req", RequestID(r.Context()), "err", err.Error())
 		web.Render(w, http.StatusInternalServerError, web.Page{Title: webtext.Get("page.review.title")})
 		return
 	}
-	web.RenderReview(w, web.BuildReviewPage(queue, kind, review.CSRF(s.Secret, sess.Cookie), q.Get("done"), recent))
+	web.RenderReview(w, web.BuildReviewPage(queue, kind, review.CSRF(s.Secret, sess.Cookie), q.Get("done"), recent, fixes))
 }
 
 // sameOrigin is true when the request's Origin (or, without one, its Referer) is absent or PUBLIC_URL's origin.

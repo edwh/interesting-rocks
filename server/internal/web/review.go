@@ -24,12 +24,23 @@ type ReviewItem struct {
 	Text                         string // the editable wording (details and notes)
 	Editable                     bool
 	Buttons                      []ReviewButton
+	Fix                          *FixLine // where the report's phone was, if it says (decision I-31)
+}
+
+// FixLine is a sentence about where a phone was and a plain link that opens that position on a map.
+type FixLine struct{ Text, URL string }
+
+// FixGroup is a place's found-it positions: whether they agree with the pin, their middle, and the newest of them.
+type FixGroup struct {
+	Lines []string
+	Items []FixLine
 }
 
 // ReviewGroup is the parts of one place under one heading.
 type ReviewGroup struct {
 	Heading string
 	Ref     string // the place id and source, which the heading's name does not say
+	Fixes   *FixGroup
 	Items   []ReviewItem
 }
 
@@ -68,6 +79,8 @@ body{margin:0;padding:24px 16px;background:#fff;color:#1b1b1b;font-family:system
 main{max-width:52rem;margin:0 auto}
 h1{font-size:1.4rem;margin:0 0 1rem}
 h2{font-size:1.15rem;margin:2rem 0 .5rem;border-bottom:1px solid #c9ced4;padding-bottom:.25rem}
+h3{font-size:1rem;margin:.75rem 0 .25rem}
+.fixes ul{margin:0 0 1rem;padding-left:1.25rem}
 p{margin:0 0 .5rem}
 .item{border:1px solid #c9ced4;border-radius:8px;padding:.75rem 1rem;margin:0 0 1rem}
 .kind{font-weight:600}
@@ -98,8 +111,14 @@ form.inline{display:inline}
 {{if .Empty}}<p>{{.Empty}}</p>{{end}}
 {{range .Groups}}<h2>{{.Heading}}</h2>
 <p class="ref">{{.Ref}}</p>
-{{range .Items}}<div class="item">
+{{with .Fixes}}<div class="fixes">
+<h3>{{$.T.fixes_head}}</h3>
 {{range .Lines}}<p>{{.}}</p>
+{{end}}<ul>{{range .Items}}<li>{{.Text}} <a href="{{.URL}}" rel="noreferrer">{{$.T.fix_map}}</a></li>{{end}}</ul>
+</div>
+{{end}}{{range .Items}}<div class="item">
+{{range .Lines}}<p>{{.}}</p>
+{{end}}{{with .Fix}}<p class="fix">{{.Text}} <a href="{{.URL}}" rel="noreferrer">{{$.T.fix_map}}</a></p>
 {{end}}<form method="post" action="/review/decide">
 <input type="hidden" name="csrf" value="{{$.CSRF}}">
 <input type="hidden" name="reportId" value="{{.ReportID}}">
@@ -197,6 +216,46 @@ func itemLines(it review.Item) []string {
 	return lines
 }
 
+// MapURL is a plain link that opens a position on OpenStreetMap's map, with a marker on it.
+func MapURL(lat, lon float64) string {
+	la, lo := strconv.FormatFloat(lat, 'f', -1, 64), strconv.FormatFloat(lon, 'f', -1, 64)
+	return "https://www.openstreetmap.org/?mlat=" + la + "&mlon=" + lo + "#map=18/" + la + "/" + lo
+}
+
+// fixText says where a fix is from the pin: "{distance} m {direction}", or at the pin under a metre.
+func fixText(v review.FixView, key string, extra ...string) string {
+	acc := strconv.FormatInt(v.AccuracyM, 10)
+	if v.DistanceM < 1 {
+		return webtext.Format("page.review."+key+"_at", append([]string{"accuracy", acc}, extra...)...)
+	}
+	return webtext.Format("page.review."+key, append([]string{"distance", strconv.FormatInt(v.DistanceM, 10),
+		"direction", rt("dir." + review.Compass(v.Bearing)), "accuracy", acc}, extra...)...)
+}
+
+// FixKey names a place for the found-it positions of BuildReviewPage.
+func FixKey(layer, placeID string) string { return layer + "/" + placeID }
+
+func fixGroup(pf review.PlaceFixes) *FixGroup {
+	if pf.N == 0 {
+		return nil
+	}
+	g := &FixGroup{Lines: []string{webtext.Format("page.review.fixes_count", "n", strconv.Itoa(pf.N), "agree", strconv.Itoa(pf.Agree))}}
+	if m := pf.Middle; m != nil {
+		if m.DistanceM < 1 {
+			g.Lines = append(g.Lines, rt("fixes_middle_at"))
+		} else {
+			g.Lines = append(g.Lines, webtext.Format("page.review.fixes_middle", "distance", strconv.FormatInt(m.DistanceM, 10), "direction", rt("dir."+review.Compass(m.Bearing))))
+		}
+	}
+	if pf.N > len(pf.Fixes) {
+		g.Lines = append(g.Lines, webtext.Format("page.review.fixes_more", "n", strconv.Itoa(len(pf.Fixes))))
+	}
+	for _, f := range pf.Fixes {
+		g.Items = append(g.Items, FixLine{Text: fixText(f.FixView, "fixes_item", "day", f.Day), URL: MapURL(f.Lat, f.Lon)})
+	}
+	return g
+}
+
 func toString(v any) string {
 	s, _ := v.(string)
 	return s
@@ -211,10 +270,11 @@ func toInt(v any) int64 {
 // place's first part.
 //
 // done is the result of the last form as the server's redirect named it: "saved", "undone" or an E23 item error;
-// anything else shows nothing. recent are the reviewer's own decisions that can still be undone.
-func BuildReviewPage(q review.Queue, kind, csrf, done string, recent []review.Recent) ReviewPage {
+// anything else shows nothing. recent are the reviewer's own decisions that can still be undone. fixes are the found-it
+// positions of the page's places by FixKey (decision I-31); a place without any shows none.
+func BuildReviewPage(q review.Queue, kind, csrf, done string, recent []review.Recent, fixes map[string]review.PlaceFixes) ReviewPage {
 	p := ReviewPage{CSRF: csrf, T: map[string]string{}}
-	for _, k := range []string{"title", "show", "text", "mute", "unmute", "author", "next", "signout", "to_suggestions", "recent", "recent_body", "undo"} {
+	for _, k := range []string{"title", "show", "text", "mute", "unmute", "author", "next", "signout", "to_suggestions", "recent", "recent_body", "undo", "fix_map", "fixes_head"} {
 		p.T[k] = rt(k)
 	}
 	p.Notice = DoneNotice(done)
@@ -251,9 +311,12 @@ func BuildReviewPage(q review.Queue, kind, csrf, done string, recent []review.Re
 			if it.PlaceSrc != "" {
 				ref = webtext.Format("page.review.place_ref_src", "id", it.PlaceID, "src", it.PlaceSrc)
 			}
-			p.Groups = append(p.Groups, ReviewGroup{Heading: it.PlaceName + " (" + it.Layer + ")", Ref: ref})
+			p.Groups = append(p.Groups, ReviewGroup{Heading: it.PlaceName + " (" + it.Layer + ")", Ref: ref, Fixes: fixGroup(fixes[FixKey(it.Layer, it.PlaceID)])})
 		}
 		ri := ReviewItem{Item: it.ItemID, ReportID: it.ReportID, Part: it.Part, Author: it.Author, Lines: itemLines(it)}
+		if f := it.Fix; f != nil {
+			ri.Fix = &FixLine{Text: fixText(*f, "fix"), URL: MapURL(f.Lat, f.Lon)}
+		}
 		switch it.Kind() {
 		case "note":
 			ri.Editable, ri.Text = true, toString(it.Payload["text"])

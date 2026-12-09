@@ -328,6 +328,15 @@ func Withdraw(ctx context.Context, db *store.DB, now time.Time, userID int64, id
 			it.Status = "withdrawn"
 			changed = true
 		}
+		// Where the phone was goes with the withdrawal (api.md 8.0.4). body_hash stays the hash of the report as sent,
+		// so the same report sent again is still a replay (200, withdrawn), not a conflict. A body that is not JSON (never
+		// written by Create) cannot hold a fix anyone could read, and must not stop the withdrawal.
+		if body, had, e := WithoutFix(it.Body); e == nil && had {
+			if _, e := tx.ExecContext(ctx, `UPDATE reports SET body = ? WHERE seq = ?`, body, it.Seq); e != nil {
+				return e
+			}
+			it.Body = body
+		}
 		return loadParts(ctx, tx, &it)
 	})
 	if err != nil {

@@ -32,6 +32,16 @@ type Presence struct {
 	AccuracyM *int64
 }
 
+// Fix is where the phone was when the report was written (api.md 8.0.4, decision I-31): 5 decimals, accuracy in whole
+// metres 0 to 100. It is never public: the author and the reviewer see it, nothing else does.
+type Fix struct {
+	Lat, Lon  float64
+	AccuracyM int64
+}
+
+// FixAccuracyMaxM is the most a fix's accuracy may be: the presence rule's own limit.
+const FixAccuracyMaxM = 100
+
 // Position is a proposed position for the place.
 type Position struct {
 	Lat, Lon  float64
@@ -63,6 +73,7 @@ type Report struct {
 	Outcome    string
 	Origin     *string
 	Presence   *Presence
+	Fix        *Fix
 	Condition  *string
 	Needs      []string
 	Gone       bool
@@ -89,8 +100,8 @@ var (
 
 // partMatrix says which parts each outcome may carry (D-API-30).
 var partMatrix = map[string][]string{
-	"found":      {"presence", "condition", "needs", "access", "position", "details", "note"},
-	"not_found":  {"presence", "gone", "access", "details", "note"},
+	"found":      {"presence", "fix", "condition", "needs", "access", "position", "details", "note"},
+	"not_found":  {"presence", "fix", "gone", "access", "details", "note"},
 	"not_looked": {"presence", "details", "note"},
 }
 
@@ -469,6 +480,9 @@ func check(input any, nowMs int64) *Report {
 	if gate("presence") {
 		r.Presence = checkPresence(o["presence"])
 	}
+	if gate("fix") {
+		r.Fix = checkFix(o["fix"])
+	}
 	if gate("condition") {
 		s, ok := o["condition"].(string)
 		if !ok {
@@ -574,6 +588,31 @@ func checkPresence(v any) *Presence {
 		bad("presence", "presence_inconsistent")
 	}
 	return &Presence{Band: band}
+}
+
+// checkFix is api.md 8.0.4: the types of lat, lon and accuracyM in that order, then their ranges; lat and lon are rounded
+// before the range check.
+func checkFix(v any) *Fix {
+	o, ok := isObj(v)
+	if !ok {
+		bad("fix", "wrong_type")
+	}
+	lat := Round5(reqNumber(o, "lat", "fix.lat"))
+	lon := Round5(reqNumber(o, "lon", "fix.lon"))
+	acc, ok := integer(req(o, "accuracyM", "fix.accuracyM"))
+	if !ok {
+		bad("fix.accuracyM", "wrong_type")
+	}
+	if lat < -90 || lat > 90 {
+		bad("fix.lat", "out_of_range")
+	}
+	if lon < -180 || lon > 180 {
+		bad("fix.lon", "out_of_range")
+	}
+	if acc < 0 || acc > FixAccuracyMaxM {
+		bad("fix.accuracyM", "out_of_range")
+	}
+	return &Fix{Lat: lat, Lon: lon, AccuracyM: acc}
 }
 
 func checkPosition(v any, placePos [2]float64) *Position {
