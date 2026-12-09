@@ -121,7 +121,8 @@ export type Outcome = 'found' | 'not_found' | 'not_looked'
 export type Origin = 'sheet' | 'notification'
 export type Condition = 'good' | 'fair' | 'poor' | 'very_poor' | 'cant_tell'
 export type Need = 'repair' | 'clean' | 'vegetation' | 'safety' | 'path' | 'signage' | 'other'
-export type Access = 'open' | 'limited' | 'restricted'
+/** How open a place is to the public, as a report says it (not the numeric access of the places database). */
+export type ReportAccess = 'open' | 'limited' | 'restricted'
 export type PositionMethod = 'gps' | 'map'
 export type DetailField = 'name' | 'kind' | 'year' | 'artist' | 'description' | 'layer' | 'position' | 'other'
 export type PresenceBand = 'at' | 'near' | 'away' | 'unknown'
@@ -206,7 +207,7 @@ export interface CommunityStatus {
   notFound?: { n: number; last: string }
   condition?: { value: Condition; n: number; of: number }
   needs?: Partial<Record<Need, number>>
-  access?: Partial<Record<Access, number>>
+  access?: Partial<Record<ReportAccess, number>>
   mayBeGone?: boolean
   day?: string
 }

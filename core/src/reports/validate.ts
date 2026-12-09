@@ -4,7 +4,7 @@
 
 import type { ReportReason } from '../api/errors'
 import type {
-  Access,
+  ReportAccess,
   ClientPlatform,
   Condition,
   DetailField,
@@ -33,7 +33,7 @@ export const OUTCOMES: readonly Outcome[] = ['found', 'not_found', 'not_looked']
 export const ORIGINS: readonly Origin[] = ['sheet', 'notification']
 export const CONDITIONS: readonly Condition[] = ['good', 'fair', 'poor', 'very_poor', 'cant_tell']
 export const NEEDS: readonly Need[] = ['repair', 'clean', 'vegetation', 'safety', 'path', 'signage', 'other']
-export const ACCESSES: readonly Access[] = ['open', 'limited', 'restricted']
+export const ACCESSES: readonly ReportAccess[] = ['open', 'limited', 'restricted']
 export const METHODS: readonly PositionMethod[] = ['gps', 'map']
 export const DETAIL_FIELDS: readonly DetailField[] = ['name', 'kind', 'year', 'artist', 'description', 'layer', 'position', 'other']
 export const BANDS: readonly PresenceBand[] = ['at', 'near', 'away', 'unknown']

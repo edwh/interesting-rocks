@@ -3,7 +3,7 @@
 // (nothing blank, nothing the outcome disallows) and runs the same validation the server runs, so a saved report is one the
 // server will accept.
 
-import type { Access, ClientPlatform, Condition, Need, Outcome, Presence, Report, ReportDetail, ReportPlace } from '../api/types'
+import type { ClientPlatform, Condition, Need, Outcome, Presence, Report, ReportAccess, ReportDetail, ReportPlace } from '../api/types'
 import { distanceMetres } from '../geo/distance'
 import { cleanText, codePointLength, countLineFeeds, round5 } from './text'
 import { BOX, MAX_MOVE_M, MIN_MOVE_M, PART_MATRIX, validateReport, type PartName, type ReportValidation } from './validate'
@@ -18,7 +18,7 @@ export interface ReportDraft {
   outcome: Outcome | null
   condition?: Condition
   needs: Need[]
-  access?: Access
+  access?: ReportAccess
   gone: boolean
   position?: DraftPosition
   details: ReportDetail[]
