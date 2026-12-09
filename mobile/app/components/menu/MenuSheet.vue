@@ -1,18 +1,85 @@
 <script setup lang="ts">
-// The Menu layer (ux.md S-02). First version: the heading, the close button and the Settings row, so the layer
-// host can mount it. The rows with their summaries come next.
-import { LAYER } from '@rocks/core/nav'
+// The Menu layer (ux.md S-02): the one door to everything that is not the map. Each row opens its full screen and
+// the Menu closes first, so Back from that screen returns to the map and not to the Menu. Alerts, reports and the
+// account have no state in this milestone; they arrive as props (a later milestone's container gives them) and a
+// row whose screen does not exist is not shown.
+import { computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { t } from '@rocks/core/text'
-import { useUiStore } from '~/stores/ui'
+import BottomSheet from '~/components/ui/BottomSheet.vue'
+import Icon from '~/components/ui/Icon.vue'
+import { useMarksStore } from '~/stores/marks'
+import { menuRows } from './menuRows'
+import type { AlertsState } from './menuRows'
 
-const ui = useUiStore()
+const props = withDefaults(
+  defineProps<{
+    layerKey?: string
+    alerts?: AlertsState
+    waiting?: number
+    reportFailed?: boolean
+    email?: string | null
+    /** Counts for "Your places"; read from the marks store when not given. */
+    visited?: number
+    wanted?: number
+  }>(),
+  { layerKey: undefined, alerts: 'off', waiting: 0, reportFailed: false, email: null, visited: undefined, wanted: undefined },
+)
+const emit = defineEmits<{ go: [route: string]; close: [] }>()
+
+const router = useRouter()
+const marks = useMarksStore()
+
+const rows = computed(() =>
+  menuRows(
+    {
+      alerts: props.alerts,
+      visited: props.visited ?? marks.visited.size,
+      wanted: props.wanted ?? marks.wanted.size,
+      waiting: props.waiting,
+      reportFailed: props.reportFailed,
+      email: props.email,
+    },
+    (path) => router.resolve(path).matched.length > 0,
+  ),
+)
+
+function go(route: string): void {
+  emit('close')
+  emit('go', route)
+  void router.push(route)
+}
 </script>
 
 <template>
-  <section :data-testid="`layer-${LAYER.MENU}`" role="dialog" aria-modal="true" aria-labelledby="menu-title">
-    <h2 id="menu-title" tabindex="-1">{{ t('menu.title') }}</h2>
-    <button type="button" data-testid="sheet-close" :aria-label="t('common.close')" @click="ui.closeLayer(LAYER.MENU)">
-      {{ t('common.close') }}
-    </button>
-  </section>
+  <BottomSheet :title="t('menu.title')" testid="menu" @close="emit('close')">
+    <ul class="menu" data-testid="menu-rows">
+      <li v-for="row in rows" :key="row.id">
+        <button type="button" class="menu-row" :data-testid="`menu-${row.id}`" @click="go(row.route)">
+          <Icon :name="row.icon" class="menu-icon" />
+          <span class="menu-text">
+            <span class="menu-label">{{ row.label }}</span>
+            <span v-if="row.sub" class="menu-sub">
+              <span v-if="row.problem" class="menu-dot" aria-hidden="true" />{{ row.sub }}
+            </span>
+          </span>
+          <Icon name="chevron-right" class="menu-chevron" />
+        </button>
+      </li>
+    </ul>
+  </BottomSheet>
 </template>
+
+<style scoped>
+.menu { list-style: none; margin: 0; padding: 0; }
+.menu-row {
+  display: flex; align-items: center; gap: var(--s-6); width: 100%; min-height: var(--row);
+  padding: 0 var(--s-3); border: 0; border-bottom: 1px solid var(--rule); background: transparent;
+  color: var(--ink); font: inherit; text-align: left;
+}
+.menu-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.menu-label { font-weight: 500; }
+.menu-sub { color: var(--muted); font-size: var(--fs-small); display: flex; align-items: center; gap: var(--s-2); }
+.menu-dot { width: 0.6rem; height: 0.6rem; border-radius: var(--r-pill); background: var(--limited); flex: none; }
+.menu-chevron { color: var(--muted); }
+</style>

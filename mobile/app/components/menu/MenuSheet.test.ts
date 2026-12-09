@@ -1,0 +1,74 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { VueWrapper } from '@vue/test-utils'
+import { ROUTE } from '@rocks/core/nav'
+import { t } from '@rocks/core/text'
+import { makeKit, mountWith, routerWith } from '~/lib/list/testkit'
+import type { Kit } from '~/lib/list/testkit'
+import MenuSheet from './MenuSheet.vue'
+
+let kit: Kit
+let wrappers: VueWrapper[] = []
+beforeEach(() => {
+  kit = makeKit()
+  document.body.innerHTML = '<div data-map-root></div>'
+})
+afterEach(() => {
+  for (const w of wrappers) w.unmount()
+  wrappers = []
+})
+
+function open(props: Record<string, unknown> = {}, paths: string[] = [ROUTE.ALERTS, ROUTE.PLACES, ROUTE.REPORTS, ROUTE.SIGNIN, ROUTE.ACCOUNT, ROUTE.SETTINGS]) {
+  const router = routerWith(paths)
+  const w = mountWith(kit, MenuSheet, { props, router, attach: true })
+  wrappers.push(w)
+  return { w, router }
+}
+const row = (w: VueWrapper, id: string) => w.get(`[data-testid=menu-${id}]`)
+
+describe('MenuSheet', () => {
+  it('CT-MENU-01 shows each row with the right subtitle for the alerts state and the waiting reports [REQ-03]', () => {
+    const { w } = open({ alerts: 'exploring', waiting: 2, visited: 12, wanted: 5 })
+    expect(w.get('h2').text()).toBe(t('menu.title'))
+    expect(row(w, 'alerts').text()).toContain(t('menu.alerts_exploring'))
+    expect(row(w, 'places').text()).toContain('12 visited, 5 on your list')
+    expect(row(w, 'reports').text()).toContain('2 waiting to send')
+    expect(row(w, 'settings').text()).toContain(t('menu.settings'))
+  })
+
+  it('CT-MENU-02 a signed-out person sees Sign in and a signed-in one sees the address [REQ-03]', () => {
+    expect(row(open().w, 'account').text()).toContain(t('menu.account_out'))
+    const signedIn = open({ email: 'ann@example.org' }).w
+    expect(row(signedIn, 'account').text()).toContain(t('menu.account_in'))
+    expect(row(signedIn, 'account').text()).toContain('ann@example.org')
+  })
+
+  it('CT-MENU-03 a row with a problem shows its words and a dot, and a row without one shows no dot [REQ-03]', () => {
+    const { w } = open({ alerts: 'problem' })
+    expect(row(w, 'alerts').text()).toContain(t('menu.alerts_problem'))
+    expect(row(w, 'alerts').find('.menu-dot').exists()).toBe(true)
+    expect(row(w, 'places').find('.menu-dot').exists()).toBe(false)
+  })
+
+  it('CT-MENU-04 choosing a row closes the Menu first and then goes to its screen [REQ-03]', async () => {
+    const { w, router } = open()
+    await row(w, 'places').trigger('click')
+    expect(w.emitted('close')).toHaveLength(1)
+    expect(w.emitted('go')).toEqual([[ROUTE.PLACES]])
+    await router.isReady()
+    expect(router.currentRoute.value.path).toBe(ROUTE.PLACES)
+  })
+
+  it('CT-MENU-05 only the rows whose screens exist are offered, and the counts come from the marks store when not given [REQ-03][REQ-09]', () => {
+    const { w } = open({}, [ROUTE.SETTINGS, ROUTE.PLACES])
+    expect(w.findAll('[data-testid^=menu-]:not([data-testid=menu-rows])').map((r) => r.attributes('data-testid'))).toEqual(['menu-places', 'menu-settings'])
+    expect(row(w, 'places').text()).toContain('0 visited, 0 on your list')
+  })
+
+  it('CT-MENU-06 the close button and the dimmed map both raise close, and every button has a name [REQ-03]', async () => {
+    const { w } = open()
+    await w.get('[data-testid=sheet-close]').trigger('click')
+    await w.get('[data-testid=sheet-scrim]').trigger('click')
+    expect(w.emitted('close')).toHaveLength(2)
+    for (const b of w.findAll('button')) expect((b.attributes('aria-label') ?? b.text()).length).toBeGreaterThan(0)
+  })
+})
