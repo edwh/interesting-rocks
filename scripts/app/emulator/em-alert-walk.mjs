@@ -12,7 +12,7 @@
 import { join } from 'node:path'
 import { OUT, adb, deviceNowMs, scenario, screenshot, sh, until } from './lib/emu.mjs'
 import { startPicServer } from './lib/picserver.mjs'
-import { FIXTURE_APK, PIC_PORT, diagnose, PLACES, QUIET_OFF, alertNotifications, approach, collapseShade, dumpState, freshApp, goHome, notifications, setAlertSettings, setClockOffset, shadeShot, tapShadeAction, walk, waitNotification, geoFix, metresNorth } from './lib/alerts.mjs'
+import { FIXTURE_APK, PIC_PORT, diagnose, PLACES, QUIET_OFF, alertNotifications, approach, collapseShade, dumpState, freshApp, goHome, injectWalk, leaveAndReturn, notifications, setAlertSettings, setClockOffset, shadeShot, tapShadeAction, walk, waitNotification, geoFix, metresNorth } from './lib/alerts.mjs'
 import { ROOT } from './lib/emu.mjs'
 
 const AX = PLACES.axbridge
@@ -62,10 +62,13 @@ await scenario('EM-ALERT-02', 'walking past a place gives one alert with the rig
     note(`screenshot of the shade: ${shot}`)
     collapseShade()
 
-    // The same walk again, inside the silence period: it leaves the place far enough to count as having left, then returns.
+    // The same walk again, inside the silence period: out to 400 m (far enough to count as having left) and back into the
+    // radius at a walker's pace (injected with a minute between positions; positions a few seconds apart would be stopped by
+    // the speed gate and prove nothing about the silence). The engine's own word for the last position says why.
     const before = await counts()
-    await walk(ROUTE)
+    const end = await injectWalk(leaveAndReturn(AX))
     const after = await counts()
+    if (end.lastDecision !== 'idle') throw new Error(`the engine's decision on the return was "${end.lastDecision}"; the told place is inside its radius and should be left alone ("idle")`)
     if (after.stored !== before.stored || after.shown !== before.shown) throw new Error(`the same walk again gave ${after.stored - before.stored} more alerts (shown ${before.shown} -> ${after.shown})`)
     if (pics.requests.filter((r) => r.status === 200).length !== 1) throw new Error('the picture was fetched again for a place that was not told again')
     note('the same walk again, inside the 14-day silence, gave nothing')
@@ -93,14 +96,18 @@ await scenario('EM-ALERT-03', 'Not now on the alert silences the place for 24 ho
     // 23 hours on: the walk leaves and returns, and nothing comes.
     setClockOffset(23 * 3_600_000)
     const before = await counts()
-    await walk(ROUTE)
-    const mid = await counts()
-    if (mid.stored !== before.stored) throw new Error('an alert came 23 hours after Not now')
-    note('23 hours on (debug clock), the same walk gave nothing')
+    const mid = await injectWalk(leaveAndReturn(AX))
+    const midCounts = await counts()
+    if (mid.lastDecision !== 'idle' || midCounts.stored !== before.stored) throw new Error(`23 hours after Not now the engine decided "${mid.lastDecision}" and stored ${midCounts.stored - before.stored} alerts`)
+    note('23 hours on (debug clock), the same walk gave nothing: the place was inside its radius and left alone')
 
-    // 25 hours on: it comes.
+    // 25 hours on: it comes (the same walk, the same speed, the same distances).
     setClockOffset(25 * 3_600_000)
-    await walk(ROUTE)
+    const beforeLate = await counts()
+    await injectWalk(leaveAndReturn(AX))
+    const late25 = await counts()
+    // (the alert comes at the first position inside the radius; the later ones, told already, are left alone)
+    if (late25.stored !== beforeLate.stored + 1) throw new Error(`25 hours after Not now ${late25.stored - beforeLate.stored} alerts were stored, not one`)
     const late = await waitNotification('the alert after 25 hours', (n) => n.tag?.startsWith('alert-') && !n.summary, { timeoutMs: 30_000 })
     note(`25 hours on, the walk alerts again: "${late.title}"`)
   })

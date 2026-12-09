@@ -49,7 +49,12 @@ export async function dumpState() {
   return JSON.parse(text)
 }
 
-export const setClockOffset = (ms) => debugBroadcast('SET_CLOCK', { offset_ms: ['l', ms] })
+/** The debug clock offset the scenario has set (the plugin's wall clock is the device's plus this). */
+export const clock = { offsetMs: 0 }
+export const setClockOffset = (ms) => {
+  debugBroadcast('SET_CLOCK', { offset_ms: ['l', ms] })
+  clock.offsetMs = ms
+}
 export const setHighAccuracy = (on) => debugBroadcast('PRIORITY', { high: ['z', on] })
 export const resetPlugin = () => debugBroadcast('RESET')
 
@@ -184,6 +189,39 @@ export async function walk(points, { settleMs = 800 } = {}) {
     if (wait > 0) await until('the location request\'s minimum interval', () => deviceNowMs() >= sentAt + minGap, { timeoutMs: wait + 5_000, everyMs: 300 })
   }
   return decided
+}
+
+const uptimeMs = () => Math.round(Number(sh('cat /proc/uptime').split(' ')[0]) * 1000)
+const injected = { wall: 0, elapsed: 0 }
+
+/**
+ * A walk with positions put in through the debug hook, with the time of each position chosen here: `stepMs` apart on both
+ * clocks, continuing after anything already injected. A person who walks 100 m a minute is slow enough for the speed and jump
+ * gates; real positions sent through the console one after another are not (they are seconds apart), so a walk that must
+ * not be mistaken for a vehicle is injected. Each position is waited for. Returns what the engine decided on the last one.
+ */
+export async function injectWalk(points, { stepMs = 60_000, acc = 10 } = {}) {
+  let wall = Math.max(deviceNowMs() + clock.offsetMs, injected.wall) + stepMs
+  let elapsed = Math.max(uptimeMs(), injected.elapsed) + stepMs
+  let last = null
+  for (const [lat, lon] of points) {
+    injectFix(lat, lon, { acc, speed: 1.4, wall, elapsed })
+    last = await until(`the position at ${wall} to be decided`, async () => {
+      const s = await dumpState()
+      return s.status.lastFixAtMs === wall ? s : null
+    }, { timeoutMs: 20_000, everyMs: 300 })
+    wall += stepMs
+    elapsed += stepMs
+  }
+  injected.wall = wall
+  injected.elapsed = elapsed
+  return last
+}
+
+/** Out to 400 m south of a place and back to 25 m, in steps of about 100 m (for injectWalk). */
+export function leaveAndReturn(place) {
+  const south = [100, 200, 300, 400, 300, 200, 100, 25]
+  return south.map((m) => [metresNorth(place.lat, -m), place.lon])
 }
 
 /** The route of a walk towards a place along a meridian from `fromM` metres south, in `steps` steps ending `endM` metres south of it. */
