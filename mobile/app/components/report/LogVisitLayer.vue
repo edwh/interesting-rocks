@@ -1,32 +1,270 @@
 <script setup lang="ts">
-// Log a visit (ux.md S-12), the layer LAYER.LOG. This is the first, minimal form (the fixed point other screens build
-// against): the title and the choice of what happened. The full form comes in the commits that follow.
-import { ref } from 'vue'
+// Log a visit (ux.md S-12), the layer LAYER.LOG: the container around LogVisitForm. It opens the place's draft (kept per place
+// in the user database, so nothing written is lost when the layer closes, the app stops or the person is signed out), keeps
+// it as it changes, works out presence from the latest fix without sending coordinates (REQ-14), and sends with one tap
+// through the reports store. Signed out, the report is saved and the person is asked to sign in (requireSignIn); with no
+// connection or no server it is saved and sent later by the sync engine. Opened by lib/reports/openLog.ts.
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { LAYER } from '@rocks/core/nav'
+import { todayLocal } from '@rocks/core/places'
+import { derivePresence, type PresenceFix } from '@rocks/core/reports'
 import { t } from '@rocks/core/text'
-import type { Outcome } from '@rocks/core/api'
+import type { Presence } from '@rocks/core/api'
 import FullLayer from '~/components/ui/FullLayer.vue'
+import { useServices } from '~/composables/useServices'
+import { useAccountAccess } from '~/lib/account/access'
+import { useCardData } from '~/lib/place/useCardData'
+import type { DraftState } from '~/lib/reports/drafts'
+import { afterSubmit, proposePosition, type Proposed } from '~/lib/reports/logFlow'
+import { isEntered } from '~/lib/reports/logModel'
+import { registerLogGuard, type LogPlace } from '~/lib/reports/openLog'
+import { useConnectivityStore } from '~/stores/connectivity'
+import { useDataStore } from '~/stores/data'
+import { useLocationStore } from '~/stores/location'
+import { useMarksStore } from '~/stores/marks'
+import { useReportsStore } from '~/stores/reports'
+import { useSettingsStore } from '~/stores/settings'
+import { discardGuard, useUiStore, type DialogAnswer } from '~/stores/ui'
+import LogVisitForm from './LogVisitForm.vue'
 
-const props = defineProps<{ placeId?: string; layerKey?: string; origin?: 'sheet' | 'notification' }>()
+const props = defineProps<{ placeId?: string; layerKey?: string; origin?: 'sheet' | 'notification'; place?: LogPlace }>()
 const emit = defineEmits<{ close: [] }>()
 
-const outcome = ref<Outcome | null>(null)
-const OUTCOMES: readonly Outcome[] = ['found', 'not_found', 'not_looked']
+const id = computed(() => props.placeId ?? props.layerKey ?? '')
+const { clock, log } = useServices()
+const access = useAccountAccess()
+const reports = useReportsStore()
+const ui = useUiStore()
+const location = useLocationStore()
+const marks = useMarksStore()
+const settings = useSettingsStore()
+const connectivity = useConnectivityStore()
+const data = useDataStore()
+const card = useCardData(() => id.value)
+
+/** The place: as the opener gave it, else read from the places database. */
+const place = computed<LogPlace | null>(() => {
+  if (props.place) return props.place
+  const tg = card.target.value
+  if (tg === null) return null
+  const p: LogPlace = { id: id.value, layer: tg.layerKey, name: tg.name, pos: [tg.lat5 / 1e5, tg.lon5 / 1e5], approx: tg.approx }
+  if (data.dataVersion !== '') p.dataVersion = data.dataVersion
+  return p
+})
+
+const today = ref(todayLocal(clock))
+const state = shallowRef<DraftState | null>(null)
+const busy = ref(false)
+const error = ref<string | null>(null)
+const positionMessage = ref<string | null>(null)
+/** Sent or saved: closing no longer asks. */
+let finished = false
+
+// ---- the draft: opened once the place is known, kept on every change (in order) ----
+let saving: Promise<void> = Promise.resolve()
+const keep = (run: () => Promise<void>): Promise<void> => {
+  saving = saving.then(run).catch((e: unknown) => log.warn('reports', 'the draft could not be kept', { error: String(e) }))
+  return saving
+}
+
+async function open(p: LogPlace): Promise<void> {
+  if (state.value !== null) return
+  try {
+    await reports.start()
+    const { approx: _approx, ...snap } = p
+    void _approx
+    state.value = await reports.openDraft(snap, today.value)
+  } catch (e) {
+    log.warn('reports', 'the draft could not be opened', { error: String(e) })
+    error.value = t('error.unknown')
+  }
+}
+watch(place, (p) => {
+  if (p !== null) void open(p)
+}, { immediate: true })
+
+function onChange(next: DraftState): void {
+  state.value = next
+  error.value = null
+  void keep(() => reports.saveDraft(next, isEntered(next.draft)))
+}
+const entered = (): boolean => !finished && state.value !== null && isEntered(state.value.draft)
+
+// ---- presence, from the latest fix; never coordinates ----
+function presenceAt(nowMs: number): Presence {
+  const p = place.value
+  const s = state.value
+  if (p === null || s === null) return { band: 'unknown' }
+  const f = location.fix
+  const fix: PresenceFix | null = f === null ? null : { lat: f.lat, lon: f.lon, accuracyM: f.accuracyM, atMs: f.atMs }
+  return derivePresence(fix, { lat: p.pos[0], lon: p.pos[1], approximate: p.approx }, { nowMs, dayIsToday: s.day === today.value, permission: location.permission })
+}
+const presence = computed(() => presenceAt(clock.now()))
+const finding = computed(() => location.permission === 'granted' && location.fix === null)
+
+let startedHere = false
+async function watchPosition(ask: boolean): Promise<void> {
+  await location.refreshPermission()
+  if (ask && location.permission === 'prompt') {
+    const a = await ui.confirm({ title: t('loc.explain_title'), body: t('loc.explain_body'), confirmLabel: t('loc.explain_allow'), cancelLabel: t('loc.explain_later') })
+    if (a === 'confirm') await location.request()
+  } else if (ask && location.permission === 'denied') {
+    await ui.confirm({ title: t('loc.denied_title'), body: t('loc.denied_body'), confirmLabel: t('common.ok'), cancelLabel: t('common.cancel') })
+  }
+  if (location.permission === 'granted' && !location.watching) {
+    location.start()
+    startedHere = true
+  }
+}
+
+// ---- a corrected position ----
+async function propose(p: Proposed): Promise<void> {
+  const s = state.value
+  const pl = place.value
+  if (s === null || pl === null) return
+  const r = await proposePosition(s.draft, pl.pos, p, {
+    units: settings.units,
+    confirmFar: async (distance) =>
+      (await ui.confirm({
+        title: t('log.position.far_title'),
+        body: t('log.position.far_body', { distance }),
+        confirmLabel: t('log.position.far_yes'),
+        cancelLabel: t('log.position.far_no'),
+      })) === 'confirm',
+  })
+  if (r.kind === 'set') {
+    positionMessage.value = null
+    onChange({ ...(state.value ?? s), draft: r.draft })
+  } else if (r.kind === 'refused') {
+    positionMessage.value = r.message
+  }
+}
+function useMine(): void {
+  const f = location.fix
+  if (f === null) {
+    positionMessage.value = t('log.pos.finding')
+    void watchPosition(true)
+    return
+  }
+  void propose({ lat: f.lat, lon: f.lon, method: 'gps', accuracyM: f.accuracyM })
+}
+function pick(): void {
+  const pl = place.value
+  if (pl === null) return
+  ui.openLayer(LAYER.PICK, { key: id.value, props: { placeId: id.value, name: pl.name, placePos: pl.pos, onPicked: (p: Proposed) => void propose(p) } })
+}
+const picking = computed(() => ui.has(LAYER.PICK, id.value))
+
+// ---- sending ----
+const send = computed(() => ({ configured: access.configured.value, signedIn: access.signedIn.value, online: connectivity.online }))
+
+async function markVisited(s: DraftState): Promise<void> {
+  const pl = place.value
+  if (pl === null || s.draft.outcome !== 'found' || !s.alsoVisited || marks.visited.has(pl.id)) return
+  try {
+    await marks.markVisited({ placeId: pl.id, name: pl.name, layer: pl.layer, lat5: Math.round(pl.pos[0] * 1e5), lon5: Math.round(pl.pos[1] * 1e5) }, s.day)
+  } catch (e) {
+    log.warn('reports', 'the visit could not be marked', { error: String(e) })
+  }
+}
+
+async function signInThenSend(reportId: string): Promise<void> {
+  const a = await ui.confirm({
+    title: t('log.saved_signin_title'),
+    body: t('log.saved_signin_body'),
+    confirmLabel: t('log.saved_signin_go'),
+    cancelLabel: t('log.saved_signin_later'),
+  })
+  if (a !== 'confirm' || !(await access.requireSignIn('report'))) return
+  const after = afterSubmit(await reports.attempt(reportId))
+  const words = after.toast ?? after.error
+  if (words !== null) ui.toast(words)
+}
+
+const form = ref<InstanceType<typeof LogVisitForm> | null>(null)
+async function onSend(): Promise<void> {
+  const s = state.value
+  if (s === null || busy.value) return
+  busy.value = true
+  error.value = null
+  try {
+    await saving
+    const r = await reports.submit(s, presenceAt(clock.now()))
+    if (r.kind === 'sent' || r.kind === 'saved') await markVisited(s)
+    const act = afterSubmit(r)
+    if (act.close) {
+      finished = true
+      emit('close')
+      if (act.toast !== null) ui.toast(act.toast)
+      if (act.signIn) void signInThenSend(s.id)
+      return
+    }
+    error.value = act.error
+  } catch (e) {
+    log.warn('reports', 'the report could not be written', { error: String(e) })
+    error.value = t('error.unknown')
+  } finally {
+    busy.value = false
+  }
+}
+
+// ---- closing ----
+function answered(a: DialogAnswer): void {
+  if (a === 'confirm') ui.toast(t('log.draft_kept'))
+  else if (a === 'third') void keep(() => reports.dropDraft(id.value))
+}
+async function onClose(): Promise<void> {
+  if (!entered()) {
+    emit('close')
+    return
+  }
+  const a = await ui.confirm(discardGuard().dialog)
+  if (a === 'cancel') return
+  answered(a)
+  emit('close')
+}
+
+let unguard: (() => void) | null = null
+onMounted(() => {
+  unguard = registerLogGuard(id.value, { entered, answer: answered })
+  void watchPosition(false)
+})
+onBeforeUnmount(() => {
+  unguard?.()
+  if (startedHere) location.stop()
+})
 </script>
 
 <template>
-  <FullLayer :title="t('log.title')" testid="log" @close="emit('close')">
-    <fieldset class="outcome" data-testid="log-outcome" :data-place="props.placeId ?? props.layerKey">
-      <legend>{{ t('log.outcome.head') }}</legend>
-      <label v-for="o in OUTCOMES" :key="o" class="row">
-        <input v-model="outcome" type="radio" name="outcome" :value="o" :data-testid="`log-outcome-${o}`" />
-        <span>{{ t(`log.outcome.${o}`) }}</span>
-      </label>
-    </fieldset>
+  <FullLayer v-show="!picking" :title="t('log.title')" testid="log" @close="onClose">
+    <LogVisitForm
+      v-if="state && place"
+      ref="form"
+      :name="place.name"
+      :layer-key="place.layer"
+      :place-pos="place.pos"
+      :state="state"
+      :today="today"
+      :presence="presence"
+      :finding="finding"
+      :fix-accuracy="location.fix?.accuracyM ?? null"
+      :units="settings.units"
+      :send="send"
+      :busy="busy"
+      :already-visited="marks.visited.has(place.id)"
+      :error="error"
+      :position-message="positionMessage"
+      @change="onChange"
+      @send="onSend"
+      @use-mine="useMine"
+      @pick="pick"
+      @check-position="watchPosition(true)"
+    />
+    <p v-else-if="error" class="err" data-testid="log-error">{{ error }}</p>
+    <p v-else class="loading" data-testid="log-loading">{{ t('common.loading') }}</p>
   </FullLayer>
 </template>
 
 <style scoped>
-.outcome { border: 0; margin: 0; padding: 0; }
-.outcome legend { text-transform: uppercase; letter-spacing: var(--ls-label); font-size: var(--fs-label); color: var(--muted); margin-bottom: var(--s-3); }
-.row { display: flex; align-items: center; gap: var(--s-3); min-height: var(--target); }
+.loading, .err { margin: var(--s-6) 0; color: var(--muted); }
 </style>
