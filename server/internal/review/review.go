@@ -1,0 +1,559 @@
+package review
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"interestingrocks/internal/reports"
+	"interestingrocks/internal/status"
+	"interestingrocks/internal/store"
+)
+
+// ErrNotFound is an unknown author handle.
+var ErrNotFound = errors.New("review: not found")
+
+func init() {
+	store.RegisterQuery("review.candidates", candidatesSQL)
+	store.RegisterQuery("review.users", `SELECT id FROM users`)
+}
+
+// Handle is the author handle the reviewer sees instead of an address: the first 6 hex characters of
+// HMAC-SHA256(secret, user id in decimal).
+func Handle(secret []byte, userID int64) string {
+	m := hmac.New(sha256.New, secret)
+	m.Write([]byte(strconv.FormatInt(userID, 10)))
+	return hex.EncodeToString(m.Sum(nil))[:6]
+}
+
+// KindOf is the part name without its index: detail:2 is detail.
+func KindOf(part string) string {
+	if strings.HasPrefix(part, "detail:") {
+		return "detail"
+	}
+	return part
+}
+
+// ValidKind is true for the kinds the queue filters on.
+func ValidKind(k string) bool {
+	_, ok := kindOrder[k]
+	return ok
+}
+
+// Item is one queue entry (api.md 13.1).
+type Item struct {
+	ReportID       string         `json:"reportId"`
+	Part           string         `json:"part"`
+	PlaceID        string         `json:"placeId"`
+	Layer          string         `json:"layer"`
+	PlaceName      string         `json:"placeName"`
+	Day            string         `json:"day"`
+	Author         string         `json:"author"`
+	Presence       any            `json:"presence"`
+	Payload        map[string]any `json:"payload"`
+	CorroboratedBy int            `json:"corroboratedBy"`
+	Flags          []string       `json:"flags"`
+	CreatedDay     string         `json:"createdDay"`
+	// NameChangesID is true for a name detail of a place whose id is its name's slug: accepting it exports nothing
+	// for the name (design 8.4), and the page says so.
+	NameChangesID bool `json:"nameChangesId,omitempty"`
+
+	seq     int64
+	userID  int64
+	created int64
+	agree   agreeKey
+}
+
+// Queue is the E22 answer.
+type Queue struct {
+	Items   []Item  `json:"items"`
+	Next    *string `json:"next"`
+	Pending int     `json:"pending"`
+	Waiting int     `json:"waiting"`
+}
+
+// candidatesSQL reads every part that is pending (from an active report) or accepted, of an account that is not
+// muted and not a sandbox: the queue is built from the pending ones, corroboration from all.
+const candidatesSQL = `SELECT p.report_seq, p.part, p.review, p.created_at, r.id, r.user_id, r.place_id, r.layer, r.day, r.body, r.status
+	FROM report_parts p JOIN reports r ON r.seq = p.report_seq JOIN users u ON u.id = r.user_id
+	WHERE u.muted_at IS NULL AND u.sandbox = 0 AND ((p.review = 'pending' AND r.status = 'active') OR p.review = 'accepted')`
+
+type agreeKey struct {
+	kind  string
+	place string
+	pos   [2]float64 // position proposals
+	value string     // access value, or detail field + folded text
+}
+
+type candidate struct {
+	item    Item
+	review  string
+	stored  reports.Stored
+	partIdx int
+}
+
+func foldText(s string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(s) {
+		if r != ' ' && r != '\t' && r != '\n' && r != '\r' {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+func detailIndex(part string) (int, bool) {
+	if !strings.HasPrefix(part, "detail:") {
+		return 0, false
+	}
+	n, err := strconv.Atoi(part[7:])
+	return n, err == nil && n >= 0
+}
+
+// buildItem fills the queue item of one part from its stored report.
+func buildItem(secret []byte, seq, userID, created int64, id, part, place, layer, day, body string) (Item, error) {
+	st, err := reports.ParseStored(body)
+	if err != nil {
+		return Item{}, err
+	}
+	it := Item{
+		ReportID: id, Part: part, PlaceID: place, Layer: layer, PlaceName: st.Place.Name, Day: day,
+		Author: Handle(secret, userID), Flags: []string{}, CreatedDay: time.Unix(created, 0).UTC().Format("2006-01-02"),
+		seq: seq, userID: userID, created: created, agree: agreeKey{kind: KindOf(part), place: place},
+	}
+	if st.Presence != nil {
+		it.Presence = st.Presence
+	}
+	switch k := KindOf(part); k {
+	case "position":
+		if st.Position == nil {
+			return Item{}, fmt.Errorf("report %d has no position", seq)
+		}
+		to := [2]float64{st.Position.Lat, st.Position.Lon}
+		it.Payload = map[string]any{"from": st.Place.Pos, "to": to, "movedM": int64(math.Round(reports.DistanceM(st.Place.Pos, to))), "method": st.Position.Method}
+		it.agree.pos = to
+	case "gone":
+		it.Payload = map[string]any{}
+	case "access":
+		v := ""
+		if st.Access != nil {
+			v = *st.Access
+		}
+		it.Payload = map[string]any{"value": v}
+		it.agree.value = v
+	case "detail":
+		n, _ := detailIndex(part)
+		if n >= len(st.Details) {
+			return Item{}, fmt.Errorf("report %d has no %s", seq, part)
+		}
+		d := st.Details[n]
+		it.Payload = map[string]any{"field": d.Field, "text": d.Text}
+		it.agree.value = d.Field + "\x00" + foldText(d.Text)
+		it.Flags = reports.FlagNames(reports.TextFlags(d.Text))
+		it.NameChangesID = d.Field == "name" && reports.NameChangesID(place, st.Place.Name)
+	case "note":
+		text := ""
+		if st.Note != nil {
+			text = *st.Note
+		}
+		it.Payload = map[string]any{"text": text}
+		it.Flags = reports.FlagNames(reports.TextFlags(text))
+	}
+	return it, nil
+}
+
+func agrees(a, b agreeKey) bool {
+	if a.kind != b.kind || a.place != b.place {
+		return false
+	}
+	switch a.kind {
+	case "position":
+		return reports.DistanceM(a.pos, b.pos) <= AgreeWithinM
+	case "gone":
+		return true
+	case "access", "detail":
+		return a.value == b.value
+	}
+	return false
+}
+
+// LoadQueue builds the queue (design 8.1): pending parts of active reports of accounts that are neither muted nor
+// sandbox, ordered by corroboration, kind and age; the first QueueWindow of them are shown. kind filters ("" for
+// all); offset and limit page through the window.
+func LoadQueue(ctx context.Context, db *store.DB, secret []byte, kind string, offset, limit int) (Queue, error) {
+	rows, err := db.R.QueryContext(ctx, candidatesSQL)
+	if err != nil {
+		return Queue{}, fmt.Errorf("review queue: %w", err)
+	}
+	var pending []Item
+	var accepted []Item
+	for rows.Next() {
+		var seq, user, created int64
+		var part, rv, id, place, layer, day, body, rstatus string
+		if err := rows.Scan(&seq, &part, &rv, &created, &id, &user, &place, &layer, &day, &body, &rstatus); err != nil {
+			rows.Close()
+			return Queue{}, fmt.Errorf("review queue: %w", err)
+		}
+		it, err := buildItem(secret, seq, user, created, id, part, place, layer, day, body)
+		if err != nil {
+			rows.Close()
+			return Queue{}, fmt.Errorf("review queue: %w", err)
+		}
+		if rv == "pending" {
+			pending = append(pending, it)
+		} else {
+			accepted = append(accepted, it)
+		}
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return Queue{}, fmt.Errorf("review queue: %w", err)
+	}
+	all := append(append([]Item(nil), pending...), accepted...)
+	for i := range pending {
+		if pending[i].agree.kind == "note" {
+			continue
+		}
+		others := map[int64]bool{}
+		for _, o := range all {
+			if o.userID != pending[i].userID && agrees(pending[i].agree, o.agree) {
+				others[o.userID] = true
+			}
+		}
+		pending[i].CorroboratedBy = len(others)
+	}
+	sort.SliceStable(pending, func(i, j int) bool {
+		a, b := pending[i], pending[j]
+		if a.CorroboratedBy != b.CorroboratedBy {
+			return a.CorroboratedBy > b.CorroboratedBy
+		}
+		if ka, kb := kindOrder[a.agree.kind], kindOrder[b.agree.kind]; ka != kb {
+			return ka < kb
+		}
+		if a.created != b.created {
+			return a.created < b.created
+		}
+		if a.seq != b.seq {
+			return a.seq < b.seq
+		}
+		return a.Part < b.Part
+	})
+	q := Queue{Items: []Item{}, Pending: len(pending)}
+	var list []Item
+	for _, it := range pending {
+		if kind == "" || it.agree.kind == kind {
+			list = append(list, it)
+		}
+	}
+	if len(list) > QueueWindow {
+		q.Waiting = len(list) - QueueWindow
+		list = list[:QueueWindow]
+	}
+	if offset < len(list) {
+		end := min(offset+limit, len(list))
+		q.Items = append(q.Items, list[offset:end]...)
+		if end < len(list) {
+			n := strconv.Itoa(end)
+			q.Next = &n
+		}
+	}
+	return q, nil
+}
+
+// Decision is one decision of E23.
+type Decision struct {
+	ReportID string  `json:"reportId"`
+	Part     string  `json:"part"`
+	Decision string  `json:"decision"`
+	Text     *string `json:"text"`
+}
+
+// Result is the answer for one decision: the new review state, or an item error.
+type Result struct {
+	ReportID string `json:"reportId"`
+	Part     string `json:"part"`
+	Review   string `json:"review,omitempty"`
+	Error    string `json:"error,omitempty"`
+}
+
+// Item errors of E23.
+var (
+	errNotFound        = errors.New("not_found")
+	errNotPending      = errors.New("not_pending")
+	errBadDecision     = errors.New("bad_decision")
+	errAlreadyExported = errors.New("already_exported")
+	errBadText         = errors.New("bad_text")
+)
+
+func allowed(kind, decision string) bool {
+	switch kind {
+	case "position", "gone", "access", "detail":
+		return decision == "accept" || decision == "reject" || decision == "undo"
+	case "note":
+		return decision == "publish" || decision == "keep" || decision == "reject" || decision == "undo"
+	}
+	return false
+}
+
+func validPart(p string) bool {
+	if n, ok := detailIndex(p); ok {
+		return strconv.Itoa(n) == p[7:]
+	}
+	return p == "position" || p == "gone" || p == "access" || p == "note"
+}
+
+// cleanFinal checks a reviewer's wording: detail 1 to 200 code points, note 1 to 500, no control characters (a note
+// may hold line feeds).
+func cleanFinal(kind string, text *string) (*string, error) {
+	if text == nil {
+		return nil, nil
+	}
+	if kind != "detail" && kind != "note" {
+		return nil, errBadText
+	}
+	s := reports.CleanText(*text)
+	n := utf8.RuneCountInString(s)
+	max := 200
+	if kind == "note" {
+		max = 500
+	}
+	if n < 1 || n > max {
+		return nil, errBadText
+	}
+	for _, r := range s {
+		if (r < 0x20 || (r >= 0x7f && r <= 0x9f)) && !(kind == "note" && r == '\n') {
+			return nil, errBadText
+		}
+	}
+	return &s, nil
+}
+
+// Decide applies each decision in its own transaction (design 8.2) and answers one result per decision, in order.
+// Decisions change the export, never the status.
+func Decide(ctx context.Context, db *store.DB, now time.Time, reviewerID int64, ds []Decision) []Result {
+	out := make([]Result, 0, len(ds))
+	for _, d := range ds {
+		res := Result{ReportID: d.ReportID, Part: d.Part}
+		review, err := decideOne(ctx, db, now, reviewerID, d)
+		if err != nil {
+			code := err.Error()
+			switch {
+			case errors.Is(err, errNotFound), errors.Is(err, errNotPending), errors.Is(err, errBadDecision), errors.Is(err, errAlreadyExported), errors.Is(err, errBadText):
+			default:
+				code = "internal"
+			}
+			res.Error = code
+		} else {
+			res.Review = review
+		}
+		out = append(out, res)
+	}
+	return out
+}
+
+func decideOne(ctx context.Context, db *store.DB, now time.Time, reviewerID int64, d Decision) (string, error) {
+	if !validPart(d.Part) {
+		return "", errNotFound
+	}
+	kind := KindOf(d.Part)
+	if !allowed(kind, d.Decision) {
+		return "", errBadDecision
+	}
+	final, err := cleanFinal(kind, d.Text)
+	if err != nil {
+		return "", err
+	}
+	if d.Decision == "undo" && d.Text != nil {
+		return "", errBadText
+	}
+	var review string
+	err = db.Tx(ctx, func(tx *sql.Tx) error {
+		// Report ids are unique per account; prefer the report whose part is pending.
+		var seq, created int64
+		var rstatus, review0, body, day, place, layer string
+		var muted int
+		err := tx.QueryRowContext(ctx, `SELECT r.seq, r.status, p.review, r.body, r.day, r.place_id, r.layer, u.muted_at IS NOT NULL, r.created_at
+			FROM reports r JOIN report_parts p ON p.report_seq = r.seq JOIN users u ON u.id = r.user_id
+			WHERE r.id = ? AND p.part = ? AND u.sandbox = 0
+			ORDER BY p.review = 'pending' DESC, r.seq LIMIT 1`, d.ReportID, d.Part).
+			Scan(&seq, &rstatus, &review0, &body, &day, &place, &layer, &muted, &created)
+		if errors.Is(err, sql.ErrNoRows) {
+			return errNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if d.Decision == "undo" {
+			if review0 != "accepted" && review0 != "rejected" {
+				return errNotPending
+			}
+			var exported sql.NullInt64
+			e := tx.QueryRowContext(ctx, `SELECT exported_in FROM corrections WHERE report_seq = ? AND part = ?`, seq, d.Part).Scan(&exported)
+			if e != nil && !errors.Is(e, sql.ErrNoRows) {
+				return e
+			}
+			if exported.Valid {
+				return errAlreadyExported
+			}
+			if _, e := tx.ExecContext(ctx, `DELETE FROM corrections WHERE report_seq = ? AND part = ?`, seq, d.Part); e != nil {
+				return e
+			}
+			if _, e := tx.ExecContext(ctx, `UPDATE report_parts SET review = 'pending', decided_at = NULL, decided_by = NULL, final_text = NULL, publish = 0
+				WHERE report_seq = ? AND part = ?`, seq, d.Part); e != nil {
+				return e
+			}
+			review = "pending"
+			return nil
+		}
+		if review0 != "pending" || rstatus != "active" || muted == 1 {
+			return errNotPending
+		}
+		review = "accepted"
+		publish := 0
+		switch d.Decision {
+		case "reject":
+			review = "rejected"
+		case "publish":
+			publish = 1
+		}
+		var finalV any
+		if final != nil {
+			finalV = *final
+		}
+		if _, e := tx.ExecContext(ctx, `UPDATE report_parts SET review = ?, decided_at = ?, decided_by = ?, final_text = ?, publish = ? WHERE report_seq = ? AND part = ?`,
+			review, now.Unix(), reviewerID, finalV, publish, seq, d.Part); e != nil {
+			return e
+		}
+		if review != "accepted" {
+			return nil
+		}
+		corr, ok, e := correctionFor(d.Part, d.Decision, final, body)
+		if e != nil || !ok {
+			return e
+		}
+		payload, _ := json.Marshal(corr.payload)
+		_, e = tx.ExecContext(ctx, `INSERT INTO corrections(report_seq, part, place_id, layer, place_name, place_src, kind, payload, day, decided_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, seq, d.Part, place, layer, corr.name, corr.src, corr.kind, string(payload), day, now.Unix())
+		return e
+	})
+	return review, err
+}
+
+type correction struct {
+	kind    string
+	payload any
+	name    string
+	src     any
+}
+
+// correctionFor is the table of design 8.2: which corrections row an accepted part writes, if any.
+func correctionFor(part, decision string, final *string, body string) (correction, bool, error) {
+	st, err := reports.ParseStored(body)
+	if err != nil {
+		return correction{}, false, err
+	}
+	c := correction{name: st.Place.Name}
+	if st.Place.Src != nil && *st.Place.Src != "" {
+		c.src = *st.Place.Src
+	}
+	pick := func(orig string) string {
+		if final != nil {
+			return *final
+		}
+		return orig
+	}
+	switch kind := KindOf(part); kind {
+	case "position":
+		if st.Position == nil {
+			return c, false, errors.New("no position")
+		}
+		to := [2]float64{st.Position.Lat, st.Position.Lon}
+		c.kind = "move"
+		c.payload = map[string]any{"from": st.Place.Pos, "to": to, "movedM": int64(math.Round(reports.DistanceM(st.Place.Pos, to))), "method": st.Position.Method}
+	case "gone":
+		c.kind, c.payload = "gone", map[string]any{}
+	case "access":
+		if st.Access == nil {
+			return c, false, errors.New("no access")
+		}
+		c.kind, c.payload = "access", map[string]any{"value": *st.Access}
+	case "detail":
+		n, _ := detailIndex(part)
+		if n >= len(st.Details) {
+			return c, false, errors.New("no such detail")
+		}
+		dt := st.Details[n]
+		switch dt.Field {
+		case "name", "kind", "year", "artist", "description":
+			c.kind, c.payload = "set", map[string]any{"field": dt.Field, "text": pick(dt.Text)}
+		default:
+			return c, false, nil // acknowledged; nothing the build can apply
+		}
+	case "note":
+		if decision != "publish" {
+			return c, false, nil
+		}
+		orig := ""
+		if st.Note != nil {
+			orig = *st.Note
+		}
+		c.kind, c.payload = "note", map[string]any{"text": pick(orig)}
+	}
+	return c, true, nil
+}
+
+// UserByHandle finds the account behind an author handle.
+func UserByHandle(ctx context.Context, q interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, secret []byte, handle string) (int64, error) {
+	rows, err := q.QueryContext(ctx, `SELECT id FROM users`)
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return 0, err
+		}
+		if Handle(secret, id) == handle {
+			return id, nil
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	return 0, ErrNotFound
+}
+
+// Mute hides (or, with mute false, shows again) an author's reports from the status and the queue, and recomputes
+// every place they reported, in one transaction. The author is not told.
+func Mute(ctx context.Context, db *store.DB, secret []byte, now time.Time, handle string, mute bool) error {
+	return db.Tx(ctx, func(tx *sql.Tx) error {
+		id, err := UserByHandle(ctx, tx, secret, handle)
+		if err != nil {
+			return err
+		}
+		if mute {
+			_, err = tx.ExecContext(ctx, `UPDATE users SET muted_at = COALESCE(muted_at, ?) WHERE id = ?`, now.Unix(), id)
+		} else {
+			_, err = tx.ExecContext(ctx, `UPDATE users SET muted_at = NULL WHERE id = ?`, id)
+		}
+		if err != nil {
+			return err
+		}
+		return status.RecomputeUser(ctx, tx, now, id)
+	})
+}
