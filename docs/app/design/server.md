@@ -170,7 +170,7 @@ CREATE TABLE reports (
   status      TEXT    NOT NULL DEFAULT 'active' CHECK (status IN ('active','withdrawn')),
   created_at  INTEGER NOT NULL,
   withdrawn_at INTEGER,
-  UNIQUE (user_id, id)
+  UNIQUE (user_id, id)          -- unique per account only: review names a report by seq (api.md 13.1 "item")
 );
 CREATE INDEX reports_place ON reports(place_id, status, day);
 CREATE INDEX reports_user ON reports(user_id, seq DESC);
@@ -496,6 +496,8 @@ and Accept / Reject (notes: Publish / Keep private / Reject, with an editable te
 
 ### 8.2 Decisions
 
+A decision names the report by the queue item's `item` (the report's `seq`), because report ids are unique per
+account only; without `item` the id must name one stored report, else the item error `ambiguous` (api.md 13.2, SL-02).
 A decision is one transaction: check the part is `pending` and its report `active`; set `review`, `decided_at`, `decided_by`, `final_text`, `publish`; insert or delete the `corrections` row; recompute nothing.
 
 | Part and decision | `corrections` row written |
@@ -1018,10 +1020,15 @@ attempt used (D-API-35); the 5-a-day count per place includes withdrawn reports.
 **Review.** A review session's idle clock restarts only on form posts, never on a GET. The page shows why a decision
 failed and lists the reviewer's recent decisions with Undo (until exported); `/review/suggestions` is the page of
 E25. A handle shared by two accounts is refused as ambiguous rather than resolved to the first (SA-04). The queue
-cursor is an offset into the 300-part window. Review items show the place id and the source id the phone sent
-(SD-1); `apply-corrections.mjs` measures a move from the built record, flags a name that differs from it, refuses
-unusable keys and layers (SD-2), and strips control, direction-changing and invisible characters from what it
-publishes (SD-6). Placeholders in page and mail words are filled in one pass, so a person's text holding `{field}`
+cursor is the sort key of the last item shown (corroboration, kind order, created time, report number and part), so a
+page neither repeats nor skips an item when decisions change the queue between pages (SL-06); the suggestion list's
+cursor is the last suggestion's server number. Queue items and suggestions carry `item`, the stored row's server
+number, and a decision or a status change names it, because report and suggestion ids are unique per account only;
+without it an id two accounts share is refused as ambiguous (SL-02). Review items show the place id and the source id
+the phone sent (SD-1); `apply-corrections.mjs` measures a move from the built record, flags a name that differs from
+it, refuses unusable keys and layers (SD-2), and in what it publishes turns each line break (with the spaces around
+it) into one space and removes the other control, direction-changing and invisible characters, keeping the joiners
+U+200C and U+200D as the server does (SD-6, SL-03). Placeholders in page and mail words are filled in one pass, so a person's text holding `{field}`
 is shown as written (SD-7).
 
 **Accounts.** E09 signs out only a device bound to the caller's account; a device of no account is 404 like an

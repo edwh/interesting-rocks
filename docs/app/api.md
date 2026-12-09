@@ -290,7 +290,7 @@ account's changes. It is safe to repeat. It works after weeks offline and with t
 | D-API-24 | The server gives every stored change a number `seq` from one counter. The cursor is `"<syncId>.<seq>"`. A cursor from another account is 409 `cursor_mismatch`; the client then keeps its local rows, clears its cursor and pulls everything. |
 | D-API-25 | The response always includes every change after the cursor, the caller's own accepted rows too; applying a row is idempotent by `(at, device)`. |
 | D-API-26 | A row with `at` more than 24 hours after the server's clock is rejected (`at_in_future`). The client should keep the difference between `serverNowMs` and its own clock and add it to new `at` values when it exceeds 5 minutes. |
-| D-API-27 | An account holds at most 50,000 rows (all kinds, tombstones included). A push that would add more is 409 `sync_full`; rows that already exist can still be updated. |
+| D-API-27 | An account holds at most 50,000 rows (all kinds, tombstones included). A push that would add more is 409 `sync_full`: the rows of that push that fit (updates of rows that exist, and new rows up to the cap) are applied, the rest are not, and nothing is pulled. |
 
 Request:
 
@@ -316,7 +316,7 @@ Request:
 | `present` | boolean. |
 | `day` | `YYYY-MM-DD`, a real date from 2000-01-01 to 1 day after the server's UTC date: the person's local calendar date. Required when `present` is true. For `visited` it is the day of the visit (visits imported from the website may be old); for `wishlist` the day it was added. |
 | `at` | integer milliseconds. |
-| `name` | at most 200 characters; the snapshot of the place name (the person's lists work without the place being loaded). Optional when `present` is false. |
+| `name` | the snapshot of the place name (the person's lists work without the place being loaded); a name over 200 characters is cut to its first 200 (and any space left at the cut), never refused, since 74 places in the data have longer names. Optional when `present` is false. |
 | `layer` | layer key; same rule. |
 | `pos` | `[lat, lon]`, 5 decimals, inside the UK and Ireland box (lat 49.8 to 61, lon -10.7 to 2). Optional when `present` is false. |
 
@@ -716,11 +716,16 @@ HTML review pages (section 16) use the same functions. The reviewer never sees a
 ### 13.1 E22 `GET /v1/review/queue?cursor=&limit=&kind=`
 
 `limit` 1 to 100, default 50; `kind` is one of the part names without index (`position`, `gone`, `access`, `detail`, `note`). Order and the 300-item window are in
-`design/server.md` section 8.
+`design/server.md` section 8. `next` is the cursor of the next page: the sort key of the last item shown (corroboration, kind order,
+created time, report number and part, joined by dots), so a page never repeats or skips an item when decisions change the queue
+between pages; a cursor the server did not give is 400.
+
+Every item carries `item`, the stored report's server number as text. Report ids are chosen by the phone and unique per account only,
+so two accounts can send the same id; `item` says which stored report the part belongs to (review round 2, SL-02).
 
 ```json
 { "items": [
-   { "reportId": "0193f0c2-7b1e-7c3a-9d4e-5a1b2c3d4e5f", "part": "position", "placeId": "plaques-1201", "layer": "plaques",
+   { "item": "4127", "reportId": "0193f0c2-7b1e-7c3a-9d4e-5a1b2c3d4e5f", "part": "position", "placeId": "plaques-1201", "layer": "plaques",
      "placeName": "Blue plaque, Ada Lovelace", "day": "2026-12-08", "author": "a1b2c3", "presence": { "band": "at", "distanceM": 25, "accuracyM": 10 },
      "payload": { "from": [51.5073, -0.1276], "to": [51.50741, -0.12771], "movedM": 14, "method": "gps" },
      "corroboratedBy": 1, "flags": [], "createdDay": "2026-12-08" } ],
@@ -740,10 +745,14 @@ Body cap 16 KB, at most 50 decisions.
 
 ```json
 { "decisions": [
-  { "reportId": "…", "part": "position", "decision": "accept" },
-  { "reportId": "…", "part": "note", "decision": "publish", "text": "Moss on the lower half." },
+  { "item": "4127", "reportId": "…", "part": "position", "decision": "accept" },
+  { "item": "4127", "reportId": "…", "part": "note", "decision": "publish", "text": "Moss on the lower half." },
   { "reportId": "…", "part": "detail:0", "decision": "reject" } ] }
 ```
+
+A decision should send the queue item's `item`, so it lands on the report the reviewer was shown. Without it the `reportId` must
+name one stored report only; when two accounts sent the same id the decision is refused with the item error `ambiguous` and nothing
+changes. An `item` that is not a number the queue gave, or that names another report, is `not_found`.
 
 | Part | Allowed `decision` | `text` |
 |---|---|---|
@@ -752,8 +761,9 @@ Body cap 16 KB, at most 50 decisions.
 | `note` | `publish`, `keep`, `reject`, `undo` | optional, 1 to 500 characters: the edited wording (names removed). `publish` puts the note in the map; `keep` acknowledges it privately and exports nothing. |
 
 `undo` returns a decided part to `pending` and is refused (`reason: "already_exported"`) once its correction has been exported.
-Response 200: `{ "results": [ { "reportId": "…", "part": "position", "review": "accepted" }, { "reportId": "…", "part": "x", "error": "not_found" } ] }`.
-Item errors: `not_found`, `not_pending`, `bad_decision`, `already_exported`, `bad_text`. A withdrawn report's part is `not_pending`.
+Response 200: `{ "results": [ { "item": "4127", "reportId": "…", "part": "position", "review": "accepted" }, { "reportId": "…", "part": "x", "error": "not_found" } ] }`;
+each result echoes the decision's `item` when it had one.
+Item errors: `not_found`, `not_pending`, `bad_decision`, `already_exported`, `bad_text`, `ambiguous`. A withdrawn report's part is `not_pending`.
 
 ### 13.3 E24 mute
 
@@ -762,8 +772,15 @@ are still answered normally to the author. 200 `{ "ok": true }`; unknown handle:
 
 ### 13.4 E25 suggestions
 
-`GET /v1/review/suggestions?status=new&cursor=&limit=` returns suggestions in the E17 shape plus `contact` (the account email, only when `contactOk`
-is true) and `author`. `POST /v1/review/suggestions/{id}` with `{ "status": "seen"|"accepted"|"declined"|"done" }`. 200 `{ "ok": true }`.
+`GET /v1/review/suggestions?status=new&cursor=&limit=` returns `{ "suggestions": [...], "next": … }`: suggestions in the E17 shape plus
+`item` (the stored suggestion's server number, as text), `status`, `createdDay`, `contact` (the account email, only when `contactOk` is true)
+and `author`, in the order they arrived. `next` is the `item` of the last suggestion shown (null on the last page); the next page starts
+after it. A cursor the server did not give is 400.
+
+`POST /v1/review/suggestions/{id}` with `{ "status": "seen"|"accepted"|"declined"|"done", "item": "…" }`. 200 `{ "ok": true }`. Suggestion
+ids are chosen by the phone and unique per account only, so `item` (optional) names the stored suggestion the reviewer was shown. Without
+it the id must name one suggestion only: an id two accounts share is 400 with `field: "item"` and nothing changes. An `item` that does not
+name a suggestion with that id is 404.
 
 Tests for the review endpoints: `TestReview_AnonymousIs401`, `TestReview_PlainUserIs403`, `TestReview_AllowListedUserIs200`,
 `TestReview_DemotedByConfigIs403AtOnce`, `TestReview_QueueOrder`, `TestReview_DecisionPerPart`, `TestReview_UndoBeforeExport`,
