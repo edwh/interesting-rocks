@@ -73,7 +73,7 @@ Decisions taken because of this review are in `../design/decisions.md`: I-08 (re
 - Evidence: `kill -HUP <pid>` on a running test server, then `curl http://127.0.0.1:7431/v1/health` returns exit 7 (connection refused), and the log has no shutdown line. `grep -rn 'SIGHUP\|SetReviewers' server --include=*.go` finds no handler and no non-test caller. Removal by restart does work: with REVIEWER_EMAILS changed and a restart, the old web cookie gave 303 and the old device's /v1/review/queue gave 403.
 - Suggested fix: Handle SIGHUP by calling SetReviewers with the freshly read list and by updating the trusted proxies. Test: TestSIGHUP_ReloadsAllowListAndKeepsServing.
 - Second opinion: confirmed, severity minor. The design asks for a SIGHUP reload in two places. server.md S-34 (line 367) says 'removing it and restarting (or sending SIGHUP) makes the next review call 403'. The Open issues row (line 965) says 'SIGHUP reloads REVIEWER_EMAILS and TRUSTED_PROXIES'. The fixer should also check server/deploy: I found no ExecReload in the unit file, so systemctl reload is not wired either. The reload has to rebuild config.Load for those two settings only, and the trusted-proxy set needs a swappable holder, much as reviewers already use an atomic pointer.
-- State: open
+- State: fixed in 2f0103e
 
 ### SA-06 (minor) Mail that fails after the answer (review sign-in link, deletion form link) is never logged
 
@@ -84,7 +84,7 @@ Decisions taken because of this review are in `../design/decisions.md`: I-08 (re
 - Evidence: Server with SMTP_ADDR=127.0.0.1:7499 (nothing listening). `POST /review/signin` for the allow-listed address returned 200. `POST /v1/auth/start` returned 502 and logged `sign-in mail failed ... connection refused`. After waiting, the log held no line for the review request: `grep -v '"msg":"request"' st7/log.txt` shows only the sign-in failure.
 - Suggested fix: Give the queue the server's logger, and log the Enqueue result in reviewSignInPost. Test: TestMailQueue_FailureIsLoggedWithKindOnly.
 - Second opinion: confirmed, severity minor. Because of the io.Discard writer, the queue's 'queued mail not sent' line and its 'mail queue full: message dropped' line are both thrown away. D-SRV-15 (server.md line 399) asks that 'A full queue drops the message and logs one line'. The extent is wider than the reviewer said: deletion-form mail that fails to send in the worker is also unlogged. The deletion form does log its own queue-full case through s.log (privacy.go line 212), but reviewSignInPost ignores the Enqueue result (review_pages.go line 68). The fix is to give the queue a writer that reaches the server's logger, and to keep the kind-only content (SV-MAIL-13).
-- State: open
+- State: fixed in 03b4c6b
 
 ### SA-07 (minor) A signed-in account can 'sign out' a device that belongs to no account, and the answer says whether such a device id exists
 
@@ -95,7 +95,7 @@ Decisions taken because of this review are in `../design/decisions.md`: I-08 (re
 - Evidence: Account A (token tA) called `POST /v1/me/devices/<id of anonymous device C>/signout`: `(200, '{"ok":true}')`. C had a pending link; its own approve then gave `link_invalid` and its poll gave `{"status":"unknown"}`. An unknown id gave 404. Another account's device gave 404 and stayed signed in.
 - Suggested fix: In SignOutDevice require owner.Valid && owner.Int64 == userID, otherwise ErrNotFound. Test: TestSignOut_AnonymousDeviceOfSomeoneElseIs404.
 - Second opinion: confirmed, severity minor. api.md 6.2 (line 275) and S-27 make E09 an action on one of the caller's own devices ('Unbinds that device...'). In accounts.go lines 230-231, a device with user_id NULL gets past the check, and the code comment claims it 'changes nothing'. That is false when the device has waiting links, because SignOutTx withdraws them. So any account holding a 96-bit device id can cancel a stranger's sign-in in progress, and can tell a registered id from an unknown one (200 against 404). The impact is low because the id is unguessable, which is why I rate it minor. The fix is to require owner.Valid && owner.Int64 == userID, otherwise ErrNotFound. The caller's own device that is already signed out cannot be reached through E09 anyway, since an anonymous caller is 403, so the stricter rule loses no idempotence.
-- State: open
+- State: fixed in d6dfd0e
 
 ### Examined and found sound
 - Route matrix against the running program (24 routes x tokens: none, bogus, anonymous device, signed-out device, deleted account's device, account A, account B): every Device, Account and Reviewer route refused correctly (401 invalid_token, 403 not_signed_in, 403 forbidden). Another account's report id gave 404 for get and withdraw, and the sync cursor of account A used by account B gave 409 cursor_mismatch. Account B listing devices or signing out device B of another account gave 404 and left it signed in.
@@ -162,7 +162,7 @@ Neighbouring defect: place.src accepts control characters (a\u0001b‮c returned
 The behaviour follows the pipeline order the design asks for (server.md section 4, D-SRV-10: in-flight semaphore before the handler, body read in the handler). It is a design gap that needs a design note, not a deviation.
 
 Exposure: nginx.conf.example relies on nginx's default proxy_request_buffering on, which should hide it (not tested here). Caddy's reverse_proxy streams request bodies by default, and Caddyfile.example sets no request buffering, so I expect it to be exposed, but I did not run Caddy. Cheapest fix: a short per-route read deadline via ResponseController.SetReadDeadline on the small-body routes, or read the capped body before taking the slot.
-- State: open
+- State: fixed in 7ee3ec0
 
 ### SD-4 (major) Six stalled downloads from one client block data downloads for everyone for up to 10 minutes
 
@@ -179,7 +179,7 @@ The extent is wider than reported: manifest.json goes through the same 6 slots (
 This is per design (api.md section 14: '6 concurrent downloads; each may take up to 10 minutes; per client address 20 requests per minute'; no per-address share), so it is a design gap. nginx.conf.example sets proxy_buffering off on /data/, so a stalled client's back-pressure reaches the server through the proxy too.
 
 Fix options: a per-address concurrent cap, a minimum-throughput cut-off, or keep manifest.json out of the slot pool.
-- State: open
+- State: fixed in a11e0f6
 
 ### SD-5 (major) Deleted accounts remain readable in the live database file (email, suggestion text)
 
@@ -194,7 +194,7 @@ Fix options: a per-address concurrent cap, a minimum-throughput cut-off, or keep
 In my run the note and place name were no longer in rocks.db after the checkpoint (those pages had been rewritten), so how much survives depends on page reuse; the address reliably survives.
 
 secure_delete is set nowhere in server/ and there is no VACUUM of the live file (prune runs only PRAGMA optimize). I rate it minor rather than major: the leftovers are readable only with raw file access, and the daily VACUUM INTO backups are clean. The pre-migrate raw copies (backups/pre-migrate-<n>.db) will carry the leftovers too. The fix is _pragma=secure_delete(ON) on the writer DSN, or a periodic VACUUM.
-- State: open
+- State: fixed in 66354b4, d457a03
 
 ### SD-6 (minor) Direction-changing and invisible characters pass validation into notes, names and details, then into the public site text
 
@@ -224,7 +224,7 @@ Also apply the rule to place.src: it currently has no character check at all (U+
 The same fill is used for page.review.recent_item, where the place name (person-written) is filled next to kind, decision and day. Also for page.review.move/meta and for the mail bodies (the link value is not person-written).
 
 Fix: a single-pass replacement over the template.
-- State: open
+- State: fixed in e4ba199
 
 ### SD-8 (minor) Privacy notice says reports keep 'the day, not the time', but the server stores the second and the id holds the millisecond
 
@@ -239,7 +239,7 @@ Fix: a single-pass replacement over the template.
 The design itself contradicts the notice: server.md:614 (record of processing) says reports keep 'the time received'.
 
 The smallest fix is to reword core/text/privacy.en-GB.md (then regenerate the server copy). Truncating the stored times would break queue order (8.1 orders by created_at) and the rate-limit counts.
-- State: open
+- State: fixed in da7b934
 
 ### SD-9 (minor) The deletion form's timing differs between an address with an account and one without
 
@@ -254,7 +254,7 @@ The smallest fix is to reword core/text/privacy.en-GB.md (then regenerate the se
 This contradicts the delete.go comment and D-SRV-15 (server.md:399: 'so the answer time does not reveal whether an address matched'). In practice it is hard to exploit: the delete_form_addr limit (3 per hour per typed address, consumed before the lookup in both cases) lets an attacker take only a few samples per address against a ~0.3 ms difference.
 
 Fix: hand the lookup and write to the mail-queue worker, or set Content-Length so the client sees the end before ask runs.
-- State: open
+- State: fixed in 03b4c6b
 
 ### SD-10 (minor) Author handle is 24 bits, so with a few thousand accounts two people share one and Mute hits the first
 
@@ -340,7 +340,7 @@ Fix: sign the user id into the mute form, or refuse a mute when more than one ac
 - Evidence: grep -c -i 'androidx\|play-services\|cordova\|google' mobile/app/assets/licences.json prints 0; find . -name android-licences.json (excluding node_modules) finds nothing outside the docs; ls scripts/app | grep -i apk prints nothing (only check-licences.mjs exists, which covers npm packages); grep -rn 'android-licences' finds only architecture.md. Gradle: 'implementation "com.google.android.gms:play-services-location:21.3.0"', 'androidx.appcompat:appcompat', 'org.apache.cordova:framework'.
 - Suggested fix: Add scripts/app/android-licences.json and merge it in mobile/modules/licences/index.ts; add the check-apk comparison against the resolved Gradle dependency list. Test: check-licences.test.mjs 'a Gradle dependency with no android-licences entry fails the check'.
 - Second opinion: confirmed, severity major. Confirmed, with one correction and a wider extent. The correction: check-apk does exist, at scripts/app/emulator/check-apk.mjs. The reviewer looked only in scripts/app, so 'check-apk does not exist' is wrong; it simply has no licence comparison. The wider extent: the missing native libraries also include sqlcipher-android (Zetetic's BSD-style licence, named explicitly in architecture.md:1175), androidx.room, androidx.sqlite, security-crypto and biometric, all pulled in by @capacitor-community/sqlite. The comparison should run against the resolved dependency list (e.g. gradlew :app:dependencies --no-daemon), not only the build.gradle files the project owns.
-- State: open
+- State: fixed in a9446db
 
 ### AP-05 (minor) The outbox is not drained when the app comes back to the front
 
@@ -384,7 +384,7 @@ Fix: sign the user id into the mute form, or refuse a mute when more than one ac
 - Evidence: python over the shipped db: layers idx 0 -> ('goldsworthy', ..., source 'sheepfoldscumbria.co.uk grid references, Wikimedia Commons, hand placement', licence 'MIT (this project)', attribution 'Photos credited individually (Wikimedia Commons, Geograph).'). Scratch test build/review/ap/b.test.ts (buildCredits over all 18 real layers): 'problems []', every attribution and licence equals the manifest value, but the goldsworthy line has no link and no mention of the source. grep -n -i sheepfolds README.md prints nothing.
 - Suggested fix: Add the source and its terms to the README table, show `source` (or put it in the layer attribution) on the credits page. Test: credits test 'every source named in a layer's source column appears in the README table and on the credits page'.
 - Second opinion: confirmed, severity minor. Narrower than reported. The app does credit the source: the Source row of each of the 30 sheepfold place cards shows 'sheepfoldscumbria.co.uk' (core/src/places/sources.ts:73-78, card-model.ts:199). So 'not credited in the app' is wrong for the cards. What holds: the Credits page never shows the layer's source column, so the site is absent there, and the README usage table (README.md:90-102), which REQ-13's review pass compares against, does not list it or say under what terms its grid references are used. The fix is a README row (with its terms) and optionally the source line on the Credits page. No code change is needed to meet the card-level credit.
-- State: open
+- State: fixed in 9d18a99
 
 ### Examined and found sound
 - Request inventory, static: grepped mobile/app, core/src, plugins and the Android main folders for fetch, XMLHttpRequest, new Image, CapacitorHttp, WebSocket, @font-face, url(), link and import. Hosts that can be contacted: tile.openstreetmap.org (OsmLayer), thumb/upload.wikimedia.org, t0.geograph.org.uk and the photo_base host (photos), api.postcodes.io (geocoder, GET only), and the app's own origin. Fonts are bundled woff2 files (fonts.css), no network font, script or style host, no analytics, no remote style or glyph files (overview.pmtiles is bundled).
