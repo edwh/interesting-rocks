@@ -41,6 +41,8 @@ the reviews cite.
 
 > Hadn't asked for continuous location tracking, push notifications. (9 December 2026, of the same build)
 
+> Ask for alerts by default. (9 December 2026)
+
 ## Requirements
 
 | Id | Requirement | How we know it is met |
