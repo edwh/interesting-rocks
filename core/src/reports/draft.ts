@@ -132,9 +132,31 @@ export function fixWillSend(outcome: Outcome | null, fix: ReportFix | null | und
   return outcome !== null && allowedParts(outcome).includes('fix') && fix !== null && fix !== undefined && sendFix !== false
 }
 
+/** The most characters (code points) of a place's name and source a report carries (api.md 8.0). */
+export const PLACE_TEXT_MAX = 200
+
+/** The first `max` code points of cleaned text, with any space the cut leaves at the end trimmed. */
+function cutText(s: string, max: number): string {
+  const clean = cleanText(s)
+  if (codePointLength(clean) <= max) return clean
+  return cleanText(Array.from(clean).slice(0, max).join(''))
+}
+
+/**
+ * The place as a report carries it: the snapshot the phone showed, with the name and source cut to their first 200
+ * characters. About 74 places in the data have longer names (listed buildings, up to 358); the server takes 200 and the
+ * report is about the place's id, so the cut loses nothing the review needs (review 2, SL-01; the server cuts a synced
+ * name the same way).
+ */
+export function reportPlace(p: ReportPlace): ReportPlace {
+  const out: ReportPlace = { ...p, name: cutText(p.name, PLACE_TEXT_MAX) }
+  if (typeof p.src === 'string') out.src = cutText(p.src, PLACE_TEXT_MAX)
+  return out
+}
+
 /** The wire report for a draft, validated as the server will. Blank notes, empty needs and empty details are left out. */
 export function buildReport(d: ReportDraft, c: ReportContext, nowMs: number): ReportValidation {
-  const raw: Record<string, unknown> = { v: 1, id: c.id, place: c.place, day: c.day }
+  const raw: Record<string, unknown> = { v: 1, id: c.id, place: reportPlace(c.place), day: c.day }
   if (d.outcome !== null) raw.outcome = d.outcome
   if (c.presence) raw.presence = c.presence
   if (fixWillSend(d.outcome, c.fix, c.sendFix)) raw.fix = c.fix
@@ -153,7 +175,7 @@ export function buildReport(d: ReportDraft, c: ReportContext, nowMs: number): Re
 
 /** A notification's "Mark visited" as a report: found, nothing but presence (api.md; by default no report is made, I-09). */
 export function buildNotificationReport(c: ReportContext, nowMs: number): ReportValidation {
-  const raw: Record<string, unknown> = { v: 1, id: c.id, place: c.place, day: c.day, outcome: 'found', origin: 'notification' }
+  const raw: Record<string, unknown> = { v: 1, id: c.id, place: reportPlace(c.place), day: c.day, outcome: 'found', origin: 'notification' }
   if (c.presence) raw.presence = c.presence
   raw.client = c.client
   return validateReport(raw, { nowMs })

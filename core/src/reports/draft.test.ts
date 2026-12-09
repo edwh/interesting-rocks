@@ -225,3 +225,28 @@ describe('where the phone was: the fix part (api.md 8.0.4, decision I-31)', () =
     expect(r.ok && r.report.fix).toBeUndefined()
   })
 })
+
+describe('a place with a very long name (review 2, SL-01)', () => {
+  // The longest name in the data is a listed building of 358 characters; the server takes 200 (api.md 8.0).
+  const long = `Church of St Mary ${'and its churchyard walls, gate piers, lych gate and the war memorial '.repeat(5)}`.trim()
+  const astral = '𝔖'.repeat(250) // characters outside the basic plane: two UTF-16 units each, one code point
+  const draft = (over: Partial<ReportDraft>): ReportDraft => ({ ...emptyDraft(), ...over })
+
+  it('CU-DRAFT-26 a report on a place whose name is over 200 characters is built and passes the server rule, the name cut to its first 200 characters [REQ-08]', () => {
+    expect(long.length).toBeGreaterThan(300)
+    const r = buildReport(draft({ outcome: 'found' }), { ...ctx, place: { ...ctx.place, name: long } }, NOW)
+    expect(r.ok).toBe(true)
+    if (r.ok) expect(r.report.place.name).toBe(long.slice(0, 200).trimEnd())
+    const n = buildNotificationReport({ ...ctx, place: { ...ctx.place, name: long } }, NOW)
+    expect(n.ok).toBe(true)
+  })
+
+  it('CU-DRAFT-27 the cut counts characters, not UTF-16 units, and a name of exactly 200 is kept whole [REQ-08]', () => {
+    const r = buildReport(draft({ outcome: 'found' }), { ...ctx, place: { ...ctx.place, name: astral } }, NOW)
+    expect(r.ok).toBe(true)
+    if (r.ok) expect([...r.report.place.name]).toHaveLength(200)
+    const exact = 'x'.repeat(200)
+    const e = buildReport(draft({ outcome: 'found' }), { ...ctx, place: { ...ctx.place, name: exact } }, NOW)
+    expect(e.ok && e.report.place.name).toBe(exact)
+  })
+})
