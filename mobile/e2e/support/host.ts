@@ -68,20 +68,33 @@ export function startHost(o: HostOptions): Promise<RunningHost> {
   const slowRate = o.slowRate ?? 20 * 1024
 
   function record(req: IncomingMessage, res: ServerResponse, path: string): void {
-    let bytes = 0
+    // The request is entered in the log before the first byte of the answer is written, and its status and byte count
+    // follow as the answer goes out. A log read after the client has the answer therefore always holds the request:
+    // writing the entry when the answer ended, or the connection closed, left it a moment behind the client (the body
+    // of a file with a Content-Length is complete for the client before `end` is called), and a read of the log could
+    // miss the last request under load (K8). An answer never begun (the client left) is entered when the connection closes.
+    let entry: RequestRecord | null = null
+    const touch = (): RequestRecord => {
+      if (entry === null) {
+        entry = { method: req.method ?? 'GET', path, status: res.statusCode, bytes: 0 }
+        requests.push(entry)
+      }
+      entry.status = res.statusCode
+      return entry
+    }
+    const size = (chunk: unknown): number => (chunk instanceof Uint8Array ? chunk.length : Buffer.byteLength(String(chunk)))
     const write = res.write.bind(res)
     const end = res.end.bind(res)
     res.write = ((chunk: unknown, ...rest: unknown[]) => {
-      bytes += chunk instanceof Uint8Array ? chunk.length : Buffer.byteLength(String(chunk))
+      touch().bytes += size(chunk)
       return (write as (...a: unknown[]) => boolean)(chunk, ...rest)
     }) as typeof res.write
     res.end = ((chunk?: unknown, ...rest: unknown[]) => {
-      if (chunk !== undefined && chunk !== null && typeof chunk !== 'function') {
-        bytes += chunk instanceof Uint8Array ? chunk.length : Buffer.byteLength(String(chunk))
-      }
+      const e = touch()
+      if (chunk !== undefined && chunk !== null && typeof chunk !== 'function') e.bytes += size(chunk)
       return (end as (...a: unknown[]) => ServerResponse)(chunk, ...rest)
     }) as typeof res.end
-    res.on('close', () => requests.push({ method: req.method ?? 'GET', path, status: res.statusCode, bytes }))
+    res.on('close', () => void touch())
   }
 
   function json(res: ServerResponse, status: number, value: unknown): void {

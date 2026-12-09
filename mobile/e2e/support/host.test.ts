@@ -98,12 +98,31 @@ describe('static host', () => {
   it('ST-HOST-06 the request log shows every request but not the control calls, and DELETE empties it [REQ-05]', async () => {
     await fetch(url('/_nuxt/app.js'))
     await fetch(url('/__data__/manifest.json'))
-    const log = (await (await fetch(url('/__control__/requests'))).json()) as { method: string; path: string; status: number; bytes: number }[]
     await expect.poll(async () => (await (await fetch(url('/__control__/requests'))).json()).length).toBe(2)
+    const log = (await (await fetch(url('/__control__/requests'))).json()) as { method: string; path: string; status: number; bytes: number }[]
     expect(log.map((r) => r.path)).toEqual(expect.arrayContaining(['/_nuxt/app.js']))
     expect(log.find((r) => r.path === '/_nuxt/app.js')).toMatchObject({ method: 'GET', status: 200, bytes: 14 })
     await fetch(url('/__control__/requests'), { method: 'DELETE' })
     expect(await (await fetch(url('/__control__/requests'))).json()).toEqual([])
+  })
+
+  it('ST-HOST-06b a request is in the log as soon as the client has its answer, however busy the machine is (K8) [REQ-05]', async () => {
+    // The log was written when the connection closed, a moment after the client had read the body, so a log read at once
+    // could miss the last request under load (ST-HOST-06 failed once in a full run). Read it at once, many times, with
+    // the event loop kept busy by other work.
+    const busy = setInterval(() => {
+      for (let i = 0, x = 0; i < 2e5; i++) x += Math.sqrt(i)
+    }, 0)
+    try {
+      for (let i = 1; i <= 300; i++) {
+        // Only the headers are awaited, as ST-HOST-06 does: the answer has been sent, the connection may still be open.
+        await fetch(url('/_nuxt/app.js'))
+        const log = (await (await fetch(url('/__control__/requests'))).json()) as { path: string }[]
+        expect(log, `after request ${i}`).toHaveLength(i)
+      }
+    } finally {
+      clearInterval(busy)
+    }
   })
 })
 
