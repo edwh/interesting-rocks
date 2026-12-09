@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { testid } from './support/harness'
-import { closeSheet, expectPlacesDrawn, markAsBefore, reloadApp, settledCount, startOnMap, viewBritain } from './support/map'
+import { closeReturnedMenu, closeSheet, expectPlacesDrawn, markAsBefore, reloadApp, settledCount, startOnMap, viewBritain } from './support/map'
 import { controlNetwork } from './support/net'
 
 // What Your places and the map do together (ux.md S-11, S-05, S-06): "Show on the map" turns on Want to visit only and
@@ -47,7 +47,7 @@ test.describe('the map after another screen', () => {
     await testid(page, 'menu-settings').click()
     await expect(testid(page, 'settings')).toBeVisible()
     await testid(page, 'route-back').click()
-    await expect(testid(page, 'page-map')).toBeVisible()
+    await closeReturnedMenu(page)
     await expect(testid(page, 'near-label')).toHaveText('Within 10 miles of your location')
     await testid(page, 'map-list').click()
     await expect(testid(page, 'list-count').first()).toContainText('within 10 miles of your location')

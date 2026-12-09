@@ -3,8 +3,8 @@
 The public site at https://interesting-rocks.org (requirement REQ-19, reading 12 in
 `docs/app/requirements.md`). Its whole message is: get the app. It has
 
-- a **home page** with the calls to install (the Android app in beta testing; the iPhone app to follow, or its
-  TestFlight beta once that link is set), real
+- a **home page** with the calls to install (the Android app in beta testing, or on Google Play once that address is
+  set; the iPhone app to follow, or its TestFlight beta, or the App Store once those addresses are set), real
   pictures of the app, what the app does today, where the places come from, and what is coming;
 - a **reduced web map** at `/map/`, with a bar that stays on screen steering to the app;
 - a **credits and licences page** at `/credits/`;
@@ -29,7 +29,7 @@ The site's own files are in `site/` and `scripts/site/`. The full web map (`inde
 | `app/pages/support.vue` | help and support |
 | `app/pages/not-found.vue`, `app/error.vue` | the page not found (written out as `404.html`) |
 | `app/components/` | header, footer, the calls to install (`InstallCalls.vue`), the bar on the map page (`AppBar.vue`), pins |
-| `app/lib/store.ts` | the Android call and its three states (ask to join the beta, join link, store link), the iPhone call and its two (to follow, TestFlight link), and the lines that name both |
+| `app/lib/store.ts` | the Android call and its three states (ask to join the beta, join link, store link), the iPhone call and its three (to follow, TestFlight link, App Store link), and the lines that name both |
 | `app/lib/map/` | pins, the source links and licence links (the full map's wording), types |
 | `app/assets/site.css` | the look: the app's colours and fonts, the shapes of the web map |
 | `public/images/app-*.webp` | pictures of the app (see "Pictures") |
@@ -53,7 +53,11 @@ These copies are ignored by git (`site/.gitignore`).
 ```
 scripts/site/build-site.sh            # install from the lockfile if needed, generate, copy to build/site/
 scripts/site/build-site.sh --test     # the same, running the tests on the generated files first
+scripts/site/build-site.sh --dry-run  # only says which values the calls to install would use; builds nothing
 ```
+
+With `SITE_OUT_DIR` set (a folder, relative to `site/` unless it starts with `/`), the script generates the files there
+and leaves `build/site/` as it was (the tests use this). Its closing lines say which state each call is in.
 
 Or by hand, inside `site/`:
 
@@ -81,9 +85,15 @@ themselves) check, in `e2e/`:
   it), the iPhone app to follow; the page is honest about Google Play; the numbers are the data's; what is coming says it
   is coming; no exclamation marks; a `/#place-id` link goes on to the map; and, in two more builds, the Android call with
   a public join link for the beta, and with the store address set (with the beta link too: the store link wins); and in
-  two more, the TestFlight link set beside the Android beta link (TF-03) and beside the store address (TF-04);
-- `ios.pw.ts`: the iPhone call's rule and the lines for every pair of states (TF-01), and with no TestFlight link the
-  iPhone call says to follow and nothing speaks of TestFlight (TF-02);
+  two more, the TestFlight link set beside the Android beta link (TF-03) and beside the store address (TF-04); in two
+  more, the App Store address set beside the Google Play address, with both beta links too (AS-02: both calls link to
+  the stores, and no page, place card or page description speaks of a beta or of testing), and beside the Android beta
+  link (AS-03); and a build by `scripts/site/build-site.sh` itself from both store address files (AS-05);
+- `ios.pw.ts`: the iPhone call's rules and the lines for every pair of states (TF-01, and AS-01 for the App Store
+  address), and with no TestFlight link the iPhone call says to follow and nothing speaks of TestFlight (TF-02);
+- `build-script.pw.ts`: how `scripts/site/build-site.sh` chooses the store addresses from their files, present, absent
+  and invalid, with an address in the environment and with `--test` (AS-04; `--dry-run`, in a scratch copy of the
+  script outside the repository);
 - `network.pw.ts`: no request goes to any host but the site itself on the home, credits and not-found pages; the map page
   adds only the tile host and the photo hosts; Geograph photos come from the site; no cookie and no local storage;
 - `map.pw.ts`: the reduced map draws places from the real tier 1 data; none of the removed controls are there; the
@@ -119,6 +129,10 @@ scripts/site/deploy-site.sh            # only prints: the files, the commands, a
 IR_SITE_HOST=<ssh name of the web host> scripts/site/deploy-site.sh --apply    # copies the files to /var/www/interesting-rocks there (rsync over ssh)
 ```
 
+When a store approves the app, commit its address file (`scripts/site/android-store-url.txt` or
+`scripts/site/ios-store-url.txt`, see "The Android call" and "The iPhone call"), then build without `--test`, read the
+closing lines (each call's state), and publish as above.
+
 `--apply` copies the files and checks they arrived. It does not change the web server. The copy uses
 `rsync --no-owner --no-group`, so the files belong to the receiving user (root on the host) and not to the sender's user
 id. The web server (Caddy on the host) needs the entry that the script prints: the paths that belong to the app's server
@@ -142,7 +156,7 @@ in `nuxt.config.ts`, which the build reads from the environment:
 |---|---|---|---|
 | By invitation (today) | neither | "Android beta / Ask to join by email": an email to `hello@interesting-rocks.org` with the subject "Please add me to the Interesting Rocks Android beta". Beside it on the home page: "To join the beta, email us the Google account address your Android phone uses. We add it to the testers and send you the link to install the app. We use the address only for that." | "Android beta: ask to join", to the home page's "Get Interesting Rocks" section (so the person reads what to send first) |
 | A public join link | `NUXT_PUBLIC_ANDROID_BETA_URL` | "Join the Android beta", linking there. Beside it: "Join the beta on Google Play, then install the app from there." | "Join the Android beta", linking there |
-| Public on Google Play | `NUXT_PUBLIC_ANDROID_STORE_URL` | "Get the app on Google Play", the store link; no sentence beside it | "Get it on Google Play" |
+| Public on Google Play | `NUXT_PUBLIC_ANDROID_STORE_URL`; a build made to be published takes it from `scripts/site/android-store-url.txt` (see below) | "Android / Get the app on Google Play", the store link; no sentence beside it | "Get it on Google Play" |
 
 ```
 NUXT_PUBLIC_ANDROID_BETA_URL='https://play.google.com/apps/testing/io.github.edwh.interestingrocks' scripts/site/build-site.sh
@@ -156,8 +170,15 @@ NUXT_PUBLIC_ANDROID_STORE_URL='https://play.google.com/store/apps/details?id=io.
 the first two states the hero line says "A phone app and a map, in beta testing on Android" and the closing section
 says "The Android app is in beta testing on Google Play, and you can help test it. The iPhone app will follow."; with
 the store address set they say "A phone app and a map" and "The Android app is on Google Play. The iPhone app will
-follow." (With the TestFlight link set these lines change: see "The iPhone call".) The build script says which state it
-built.
+follow." (With the TestFlight link or the App Store address set these lines change: see "The iPhone call".) The build
+script says which state it built.
+
+**When Google approves the app for production.** Commit `scripts/site/android-store-url.txt` holding the one line
+`https://play.google.com/store/apps/details?id=io.github.edwh.interestingrocks`. `scripts/site/build-site.sh` without
+`--test` then sets the store value from it by itself, in place of the beta link, unless either Android value is set in
+the environment (that wins). The file counts only if it holds one address of the store form above (spaces and the line
+end are ignored); a file holding anything else is named, said to be not used, and the build carries on as if it were
+not there. To go back to the beta link, delete the file. A `--test` build never reads it.
 
 The address `hello@interesting-rocks.org` must be a mailbox someone reads; the email is the whole of the by-invitation
 process (add the address to the internal testers list in the Play Console, then reply with the opt-in link).
@@ -178,16 +199,34 @@ badge image. The terms change, so read the guidelines at that time.
 ## The iPhone call
 
 The iPhone and iPad app (one universal build) is in beta testing on TestFlight, with a public join link. The iPhone
-call has two states, chosen by **one value**, `runtimeConfig.public.iosBetaUrl` (`NUXT_PUBLIC_IOS_BETA_URL`), and is
-independent of the Android call: every pair of states reads correctly.
+call has three states, chosen by **two values**, `runtimeConfig.public.iosBetaUrl` (`NUXT_PUBLIC_IOS_BETA_URL`) and
+`runtimeConfig.public.iosStoreUrl` (`NUXT_PUBLIC_IOS_STORE_URL`), and is independent of the Android call: every pair of
+states reads correctly.
 
 | State | Set | The call (home page, map card) | The bar on the map page |
 |---|---|---|---|
-| To follow | not set, or not a TestFlight join address | "iPhone / iPhone app to follow", not a link | "iPhone app to follow" |
-| The beta | `NUXT_PUBLIC_IOS_BETA_URL` | "iPhone and iPad beta / Join the iPhone and iPad beta", linking there. Beside it on the home page: "To join the iPhone and iPad beta on TestFlight, install Apple's TestFlight app, then open the link on your iPhone or iPad." | "Join the iPhone and iPad beta", linking there |
+| To follow | neither, or neither a valid address | "iPhone / iPhone app to follow", not a link | "iPhone app to follow" |
+| The beta | `NUXT_PUBLIC_IOS_BETA_URL`; a build made to be published takes it from `scripts/site/ios-beta-url.txt` | "iPhone and iPad beta / Join the iPhone and iPad beta", linking there. Beside it on the home page: "To join the iPhone and iPad beta on TestFlight, install Apple's TestFlight app, then open the link on your iPhone or iPad." | "Join the iPhone and iPad beta", linking there |
+| On the App Store | `NUXT_PUBLIC_IOS_STORE_URL`; a build made to be published takes it from `scripts/site/ios-store-url.txt` | "iPhone and iPad / Get the app on the App Store", the store link; no sentence beside it | "Get it on the App Store" |
 
-The value counts only if it is `https://testflight.apple.com/join/` followed by letters and digits; anything else is
-ignored. With it set:
+The beta value counts only if it is `https://testflight.apple.com/join/` followed by letters and digits, and the store
+value only if it is an App Store address of an app: `https://apps.apple.com/`, an optional two-letter country code and
+`/`, then `app/`, an optional name and `/`, then `id` and digits, and nothing else (no query, no closing `/`), as in
+`https://apps.apple.com/gb/app/interesting-rocks/id1234567890`. Anything else is ignored. If both are set, the store
+link wins.
+
+With the store address set:
+
+- the hero line does not name iPhone or iPad ("A phone app and a map", or "A phone app and a map, in beta testing on
+  Android" while the Android call is not the store link);
+- the closing section says "The Android app is on Google Play, and the iPhone and iPad app on the App Store." (with the
+  Android call not the store link: "The Android app is in beta testing on Google Play, and you can help test it. The
+  iPhone and iPad app is on the App Store.");
+- "What is coming" no longer lists an iPhone app, and the nearby alerts card adds "On iPhone and iPad it buzzes only
+  while the app is open.", as with the TestFlight link;
+- with the Google Play address set too, no page, place card or page description speaks of a beta or of testing.
+
+With the TestFlight link set (and no store address):
 
 - the hero line says "A phone app and a map, in beta testing on Android, iPhone and iPad" (or "..., in beta testing on
   iPhone and iPad" with the Android store address set);
@@ -198,18 +237,30 @@ ignored. With it set:
 - the nearby alerts card adds "On iPhone and iPad it buzzes only while the app is open." (alerts with the app closed
   are Android-only for now: `docs/app/ios-release.md`).
 
-**Where the value comes from.** `scripts/site/build-site.sh` without `--test` sets it, unless it is set already, from
-`scripts/site/ios-beta-url.txt` when that file exists and holds a TestFlight join address (one line; spaces are
-ignored). With no such file, or one holding anything else (the script says so), a published build keeps saying "iPhone
-app to follow". The file is committed when Apple has approved the TestFlight build for external testing, since the link
-does not work before then; to take the link down, delete the file. A `--test` build never reads it.
+**Where the values come from.** `scripts/site/build-site.sh` without `--test` sets them by itself from two committed
+files, each one line (spaces and the line end are ignored):
+
+- `scripts/site/ios-beta-url.txt`, a TestFlight join address, read unless `NUXT_PUBLIC_IOS_BETA_URL` is set. It is
+  committed when Apple has approved the TestFlight build for external testing, since the link does not work before then;
+- `scripts/site/ios-store-url.txt`, the App Store address, read unless either iPhone value is set in the environment
+  (that wins). It is committed when Apple approves the app for the App Store, since the address leads nowhere before
+  then. The TestFlight file may stay: the store address wins.
+
+With no such file, or one holding anything else (the script names it and says it is not used), a published build is
+as it would be without it: "iPhone app to follow" with neither. To take a link down, delete its file. A `--test` build
+never reads them. `scripts/site/build-site.sh --dry-run` says which values a build would use.
 
 ```
 NUXT_PUBLIC_IOS_BETA_URL='https://testflight.apple.com/join/<code>' scripts/site/build-site.sh
+NUXT_PUBLIC_IOS_STORE_URL='https://apps.apple.com/gb/app/<name>/id<digits>' scripts/site/build-site.sh
 ```
 
-When the app is on the App Store, add its address the same way (a value next to this one, and `app/lib/store.ts`), and
-follow Apple's badge rules as Google's are followed above.
+**Apple's badge rules.** The wording and shapes here are the site's own and imitate no badge. Apple offers a "Download
+on the App Store" badge, with its own rules (Apple's App Store marketing guidelines): to use it, take it from Apple as
+supplied, in the language of the page, keep its clear space and smallest size, link it only to the live listing, and
+give Apple's trademark line beside it as the guidelines word it. Then replace the text call in
+`app/components/InstallCalls.vue` (and the pill in `app/components/AppBar.vue`) with it. Read the guidelines at that
+time.
 
 ## The reduced map
 

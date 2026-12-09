@@ -3,8 +3,8 @@
 Written 9 December 2026 for the first App Store version of the universal iPhone and iPad app (bundle id
 `io.github.edwh.interestingrocks`, primary language English (U.K.)). It gives every question App Store Connect asks
 before a version can be submitted, the answer entered and the reason, in the manner of `play-declarations.md`. Every
-answer is a statement of fact made in the name of the owner's company. Section 12 says what was entered on the day and
-what was read back; section 13 lists the judgement calls for the owner.
+answer is a statement of fact made in the name of the owner's company. Section 11 says what was entered on the day and
+what was read back; section 12 lists the judgement calls for the owner.
 
 **The build these answers describe** is the one that will be submitted: the app as on `places-app` (0.2.x) plus the
 adverts of decision I-38 brought to the iPhone and iPad (branch `ads-admob`, finished for Android; the iPhone part is the
@@ -42,7 +42,7 @@ decisions I-22, I-25, I-31, I-37 and I-38.
 | Name (30 characters) | **Interesting Rocks** (17) | The app's name on the website and on Google Play. Fixed when the record was made. |
 | Subtitle (30 characters) | **Offline map of curious Britain** (30) | Says what it is and the one thing that sets it apart (A1). No superlative. |
 | Primary category | **Travel** | A guide to places to visit; the Play category is Travel and local. |
-| Secondary category | **Navigation** | An offline map with directions and "Which way?"; Apple's Navigation is "apps that help a user get to a physical location". Reference was the other candidate (section 13, item 6). |
+| Secondary category | **Navigation** | An offline map with directions and "Which way?"; Apple's Navigation is "apps that help a user get to a physical location". Reference was the other candidate (section 12). |
 | Privacy policy address | **https://interesting-rocks.org/privacy** | Served by our server from `core/text/privacy.en-GB.md`; the same address the app shows. |
 | Privacy choices address | Left empty | Optional. The consent choice is made in the app (Settings, Advertising choices). |
 | Content rights: does the app contain, show or access third-party content? | **Yes, it contains, shows or accesses third-party content, and I have the necessary rights to use it** (API value `USES_THIRD_PARTY_CONTENT`) | Places from Wikidata (CC0), OpenStreetMap (ODbL), open government lists; photos from Wikimedia Commons and Geograph under CC BY, CC BY-SA, CC0 or public domain; each credited on its place and on the credits page; sources whose terms forbid reuse are not used (`docs/app/research` usage-rights rules). |
@@ -127,7 +127,11 @@ Play questionnaire (`play-declarations.md` section 5) are made the same way wher
 | Kids age band | Not set | Not a Kids category app. |
 | Age rating override | None | The calculated rating fits the notice's 13 and over. |
 
-Result: section 12 records the rating App Store Connect calculated from these answers.
+Result, as App Store Connect calculated it on 9 December 2026 (App Information, Age Ratings): **13+** in 172 countries
+or regions (the United Kingdom and Ireland among them), 12+ in Vietnam and in the Republic of Korea, A14 in Brazil
+(the API: `appStoreAgeRating` TWELVE_PLUS, `brazilAgeRatingV2` SELF_RATED_FOURTEEN); on systems earlier than version 26,
+"Global rating of 12+ with regional exceptions". That fits the notice's 13 and over and Play's Teen and PEGI parental
+guidance.
 
 ## 5. App Review information
 
@@ -155,6 +159,8 @@ Interesting Rocks is a map of about 120,000 interesting places in Britain that w
 | Available in new countries Apple adds later | No | Keeps the list to the two. |
 | Pre-order | No | |
 | Distribution | Public on the App Store | |
+| iPhone and iPad apps on Apple silicon Macs; on Apple Vision Pro | Left at Apple's default: **available** (the page says version 1.0 is not compatible with Vision Pro, so it is not offered there) | Not asked for; section 12. |
+| Tax category | App Store software (Apple's default) | |
 
 ## 7. App Privacy
 
@@ -171,7 +177,7 @@ Top question, "Do you or your third-party partners collect data from this app?":
 **Tracking: No for every type.** The app never asks Apple's tracking question, so iOS gives no advertising identifier
 to Google's kit, and the app hands the kit nothing about the person (A9). Apple: an app that has not been given
 permission may not track. Google's own manifest marks the kit's Device ID "used for tracking" (A10); that is the first
-item of section 13.
+item of section 12.
 
 | Data type | Collected | Linked to the person | Tracking | Purposes | Reason |
 |---|---|---|---|---|---|
@@ -222,7 +228,9 @@ screenshot specifications (https://developer.apple.com/help/app-store-connect/re
 read 9 December 2026): the 6.9-inch iPhone display ("iPhone with Dynamic Island (large display)", type `APP_IPHONE_67`)
 accepts 1320 by 2868, 1290 by 2796 and 1260 by 2736 in portrait; the 6.5-inch set is required only if the 6.9-inch one
 is missing; the 13-inch iPad display (`APP_IPAD_PRO_3GEN_129`) accepts 2064 by 2752 or 2048 by 2732 and is "Required if
-app runs on iPad". Smaller displays use these scaled down.
+app runs on iPad". Smaller displays use these scaled down: after the upload the version page showed the iPhone slot
+it now lists first, "iPhone with Dynamic Island (medium display)" (1206 by 2622), as "Using Existing Assets", the
+6.9-inch set scaled, so no 6.3-inch or 6.5-inch set is needed. "iPhone Duo" and a header asset are offered, not required.
 
 iPhone, 6.9-inch (440 by 956 points at 3x = **1320 by 2868**), `store/ios/screenshots/`:
 
@@ -274,3 +282,74 @@ session was told; the Play screenshots show the same).
 - Apple, App privacy details: https://developer.apple.com/app-store/app-privacy-details/
 - Apple, Screenshot specifications: https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications
 - Apple, App Store Connect API (the attribute names and the accepted screenshot set types, as the API answered)
+
+## 11. Entered in App Store Connect, 9 December 2026, and read back
+
+Through the App Store Connect API (the firm's team key), every call logged in the private iPhone log:
+
+- App information (en-GB): subtitle and privacy policy address; categories Travel and Navigation; content rights
+  "uses third-party content"; the age rating answers of section 4.
+- The version (en-GB): description, keywords, promotional text, support and marketing addresses; copyright; release
+  automatically after approval (no phased release). The version string stays 1.0 and no build is chosen.
+- App Review information: contact copied from TestFlight, the demo account, the placeholder password, the notes of
+  section 5.
+- Price free from the United Kingdom's free price point; availability: United Kingdom and Ireland available, the other
+  173 territories not, not in new territories (Apple wants every territory named in one request).
+- Screenshots: the five of each set, in the order of section 8, all processed by Apple as COMPLETE at 1320 by 2868 and
+  2064 by 2752.
+
+In the owner's signed-in Chrome (team "Hibbert IT Services Ltd" shown at the top right), one tab of our own: App
+Privacy, "Get Started", Yes, the twelve data types of section 7, each type's purposes, linked and tracking answers, then
+**Publish** ("Publish Your App Privacy Responses? This privacy information will appear on your app's product page. By
+publishing, you agree that your responses are accurate, in compliance with App Store Review Guidelines and applicable
+law, and that you will promptly update your responses if your data practices change."). Screenshots before and after
+each step are in `build/ios/store/` (not in git).
+
+Read back after entry: every field through the API matched this document (`readback.mjs` in the private notes:
+"same" for content rights, name, subtitle, privacy policy, both categories, description, keywords, promotional text,
+support and marketing addresses, copyright, release type, phased release, review notes, price, base territory, new
+territories, available territories); the App Privacy page reads "Data Linked to You: Identifiers, Usage Data, Location,
+User Content, Contact Info; Data Not Linked to You: Diagnostics, Search History", no "Data Used to Track You", and each
+type's purposes as section 7; App Information shows Travel and Navigation and the ratings of section 4; Pricing and
+Availability shows "2 Available, 173 Not Available", base United Kingdom (GBP).
+
+What App Store Connect still shows or needs (the API has no check short of creating a review submission, which was not
+done, so this is from the pages and the API's records): the build; the version string; the "China mainland" banners
+(Security Assessment, AIGC declaration), which do not apply while the app is not offered in China; App Compliance's
+"Regulated Medical Devices" (not a medical app: nothing to declare) and the Digital Services Act trader status, already
+set for the team; App Accessibility labels (optional, not entered).
+
+## 12. For the owner to look at
+
+1. **Tracking: No, while Google's own manifest says Device ID is used for tracking.** The kit's `PrivacyInfo.xcprivacy`
+   (13.11.0) marks Device ID "tracking: true"; Apple counts as tracking "placing a third-party SDK in your app that
+   combines user data from your app with user data from other developers' apps to target advertising or measure
+   advertising efficiency, even if you don't use the SDK for these purposes". The app asks no tracking permission, so
+   iOS gives the kit no advertising identifier; whether Google's kit then joins anything about this device with other
+   apps' data (for example through its own app-bound ids or the internet address) is not stated by Google. The answers
+   say No, as the lead session's design has it. If Apple's review or the privacy report questions it, the two ways out
+   are: ask Apple's tracking question (as the owner's other app does) and declare Device ID "used for tracking", or ask
+   Google's kit for non-personalised adverts only and keep No. The manifest of the kit version actually shipped must be
+   read again (the plan moves to 13.12.0 or later for the coarse-location switch).
+2. **The privacy notice must be changed before the build goes to review** (section 9, item 1): today's text on the
+   adverts branch says the iPhone and iPad app carries no Google kit.
+3. **Linked or not linked for Google's data.** Coarse location, advertising data and product interaction are declared
+   linked, as Google's manifest says; diagnostics not linked. With no account sent to Google, "not linked" could be
+   argued; linked is the cautious answer and matches Google.
+4. **Age rating cautions**: sexual content or nudity "infrequent or mild" (sculpture), alcohol and tobacco references
+   "infrequent or mild" (ghost signs, inns), guns or other weapons "infrequent or mild" (memorials, forts). The result is
+   13+, which matches the notice's 13 and over. Any of the three set to None would not lower it below 13+ while the
+   nudity answer stands.
+5. **Search history to postcodes.io declared as collected, not linked**, as on Play; and OpenStreetMap's view of the
+   map area counted under coarse location. Both are cautious: Apple's "collect" excludes data not kept beyond the
+   request, which neither service promises.
+6. **Secondary category Navigation** (not Reference). Either fits; Navigation puts the app next to offline maps.
+7. **Mac and Vision Pro availability left at Apple's default (on).** The iPad app will be offered to Apple silicon Macs
+   in the two countries, untried there. Untick "Make this app available" under Pricing and Availability if it should
+   not be.
+8. **Copyright "2026 Hibbert IT Services Limited"** (the company's registered name; the team shows "Ltd").
+9. **The screenshots show the app's own placeholder in the advertisement slot**, not a Google advert; and at close zoom
+   the plain overview map, because online map detail is drawn beneath it in the current build (reported to the lead
+   session). New screenshots once that is fixed would show street detail.
+10. **Accessibility labels** (VoiceOver, larger text, dark interface and so on) can be declared on the App
+    Accessibility page; they are optional and were not entered.

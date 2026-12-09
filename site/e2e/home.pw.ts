@@ -1,7 +1,8 @@
 import { type Browser, type Page, expect, test } from '@playwright/test'
 import { execFileSync, spawn } from 'node:child_process'
+import { existsSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { LAYERS, PLACE_TOTAL, SITE, fmt } from './helpers'
+import { LAYERS, PLACE_TOTAL, REPO, SITE, fmt, runScript, scriptCopy } from './helpers'
 
 // The home page: its whole message is to get the app, and it says only what is true today (REQ-19).
 test.describe('the home page', () => {
@@ -144,6 +145,8 @@ test.describe('with the Google Play address set (and the beta link too: the stor
       expect(await page.locator('a[href^="mailto:"]').count()).toBe(0)
       await page.goto(`${base}/map/`)
       await expect(page.getByTestId('bar-android')).toHaveAttribute('href', STORE_URL)
+      // nothing on any page, nor in a page's description, speaks of a beta or of testing
+      await expectNoBetaWords(page, base)
       await page.close()
     })
   })
@@ -247,5 +250,138 @@ test.describe('with a TestFlight join link and the Google Play address set', () 
       expect(await page.locator('a[href^="mailto:"]').count()).toBe(0)
       await page.context().close()
     })
+  })
+})
+
+// The iPhone call with the App Store address set (the rules themselves: ios.pw.ts, AS-01). The Google Play store address
+// with the TestFlight link is TF-04 above.
+const AS_URL = 'https://apps.apple.com/gb/app/interesting-rocks/id6740000001'
+
+/** Nothing on any page, in the place card, or in a page's title and description speaks of a beta, of testing or of TestFlight. */
+async function expectNoBetaWords(page: Page, base: string) {
+  const words = /\bbeta\b|\btest(ing|ers?)?\b|testflight/i
+  const host = new URL(base).host
+  await page.route((url) => url.host !== host, (route) => route.abort('blockedbyclient'))
+  for (const p of ['/', '/map/', '/map/#angel-of-the-north', '/credits/', '/support/', '/no-such-page/']) {
+    await page.goto(`${base}${p}`)
+    if (p.includes('#')) await expect(page.getByTestId('card-app')).toBeVisible()
+    expect(await page.locator('body').innerText(), p).not.toMatch(words)
+    expect(await page.title(), p).not.toMatch(words)
+    const meta = await page.locator('meta[name="description"], meta[property^="og:"], meta[name^="twitter:"]').evaluateAll((els) => els.map((e) => e.getAttribute('content') ?? ''))
+    for (const m of meta) expect(m, p).not.toMatch(words)
+  }
+}
+
+/** What every page says with the App Store address set, whatever the Android call's state. Ends on the home page. */
+async function expectIphoneStore(page: Page, base: string) {
+  await page.goto(`${base}/`)
+  await noSidewaysScroll(page)
+  const calls = page.getByTestId('call-iphone')
+  await expect(calls).toHaveCount(2)
+  for (const c of await calls.all()) {
+    await expect(c).toHaveText(/iPhone and iPad\s*Get the app on the App Store/)
+    await expect(c).toHaveJSProperty('tagName', 'A')
+    await expect(c).toHaveAttribute('href', AS_URL)
+    await expect(c).toHaveAttribute('rel', 'noopener')
+  }
+  // no sentence beside it, as beside the Google Play link
+  await expect(page.getByTestId('calls-note-iphone')).toHaveCount(0)
+  // said once, where the site lists what the app does: it stays true after release
+  await expect(page.getByTestId('buzz-iphone')).toHaveCount(1)
+  await expect(page.locator('#section-what').getByTestId('buzz-iphone')).toHaveText(BUZZ_NOTE)
+  // it is no longer coming, nothing says it is to follow, and nothing speaks of TestFlight
+  await expect(page.locator('#section-coming')).not.toContainText('iPhone')
+  const text = await page.locator('body').innerText()
+  expect(text).not.toMatch(/to follow|will follow|until it is made|testflight/i)
+  expect(text).not.toMatch(/!|coming soon|download on the app store/i)
+  expect(await page.locator('a[href*="testflight"]').count()).toBe(0)
+  await page.goto(`${base}/map/`)
+  await expect(page.getByTestId('bar-iphone')).toHaveText('Get it on the App Store')
+  await expect(page.getByTestId('bar-iphone')).toHaveAttribute('href', AS_URL)
+  await expect(page.getByTestId('bar-iphone')).toBeInViewport({ ratio: 1 })
+  await noSidewaysScroll(page)
+  await page.goto(`${base}/map/#angel-of-the-north`)
+  const card = page.getByTestId('card-app')
+  await expect(card.getByTestId('call-iphone')).toHaveAttribute('href', AS_URL)
+  await expect(card.getByTestId('call-iphone')).toContainText('Get the app on the App Store')
+  const d = await page.getByTestId('card').evaluate((e) => ({ s: e.scrollWidth, c: e.clientWidth }))
+  expect(d.s).toBeLessThanOrEqual(d.c)
+  await page.goto(`${base}/`)
+}
+
+test.describe('with both store addresses set (and both beta links too: the stores win)', () => {
+  test.setTimeout(240_000)
+  test('AS-02 both calls link to the stores, the lines name both stores, and nothing speaks of a beta or of testing [REQ-19][REQ-20]', async ({ browser }) => {
+    const env = { NUXT_PUBLIC_ANDROID_STORE_URL: STORE_URL, NUXT_PUBLIC_ANDROID_BETA_URL: BETA_URL, NUXT_PUBLIC_IOS_STORE_URL: AS_URL, NUXT_PUBLIC_IOS_BETA_URL: TF_URL }
+    await withServedBuild(env, '.output-both-stores', '7486', async (base) => {
+      const page = await phonePage(browser, base)
+      await expectIphoneStore(page, base)
+      const android = page.getByTestId('call-android')
+      await expect(android).toHaveCount(2)
+      for (const c of await android.all()) {
+        await expect(c).toHaveText(/Android\s*Get the app on Google Play/)
+        await expect(c).toHaveAttribute('href', STORE_URL)
+      }
+      await expect(page.getByTestId('calls-note')).toHaveCount(0)
+      await expect(page.getByTestId('eyebrow')).toHaveText('A phone app and a map')
+      await expect(page.getByTestId('get-line')).toHaveText('The Android app is on Google Play, and the iPhone and iPad app on the App Store.')
+      expect(await page.locator('a[href^="mailto:"]').count()).toBe(0)
+      await page.goto(`${base}/map/`)
+      await expect(page.getByTestId('bar-android')).toHaveText('Get it on Google Play')
+      await expect(page.getByTestId('bar-android')).toHaveAttribute('href', STORE_URL)
+      await page.goto(`${base}/map/#angel-of-the-north`)
+      await expect(page.getByTestId('card-app').getByTestId('call-android')).toHaveAttribute('href', STORE_URL)
+      await expectNoBetaWords(page, base)
+      await page.context().close()
+    })
+  })
+})
+
+test.describe('with the App Store address and the Android beta link set', () => {
+  test.setTimeout(240_000)
+  test('AS-03 the iPhone call is the store link with no sentence, and the Android call joins the beta with its sentence [REQ-19][REQ-20]', async ({ browser }) => {
+    await withServedBuild({ NUXT_PUBLIC_IOS_STORE_URL: AS_URL, NUXT_PUBLIC_ANDROID_BETA_URL: BETA_URL }, '.output-as-beta', '7488', async (base) => {
+      const page = await phonePage(browser, base)
+      await expectIphoneStore(page, base)
+      await expect(page.getByTestId('call-android').first()).toHaveAttribute('href', BETA_URL)
+      await expect(page.getByTestId('calls-note').first()).toHaveText('Join the beta on Google Play, then install the app from there.')
+      await expect(page.getByTestId('eyebrow')).toHaveText('A phone app and a map, in beta testing on Android')
+      await expect(page.getByTestId('get-line')).toHaveText('The Android app is in beta testing on Google Play, and you can help test it. The iPhone and iPad app is on the App Store.')
+      await page.goto(`${base}/map/`)
+      await expect(page.getByTestId('bar-android')).toHaveAttribute('href', BETA_URL)
+      await page.context().close()
+    })
+  })
+})
+
+// AS-05: a build made to be published, by scripts/site/build-site.sh in a scratch copy holding both store address files
+// (and the TestFlight file, which the App Store address beats), into SITE_OUT_DIR: it links both calls to the stores and
+// says so, and leaves build/site/ and the tests' own generated files as they were. The other cases are AS-04
+// (build-script.pw.ts), which builds nothing.
+test.describe('a build made to be published, with both store address files committed', () => {
+  test.setTimeout(240_000)
+  test('AS-05 the build script takes both store addresses from the files, and its closing lines say both calls link to the stores [REQ-19]', () => {
+    const dir = scriptCopy({ 'android-store-url.txt': `${STORE_URL}\n`, 'ios-store-url.txt': `${AS_URL}\n`, 'ios-beta-url.txt': `${TF_URL}\n` })
+    const out = '.output-script'
+    const published = join(REPO, 'build', 'site', 'index.html')
+    const before = existsSync(published) ? statSync(published).mtimeMs : 0
+    try {
+      const r = runScript(dir, [], { SITE_OUT_DIR: out })
+      expect(r.status, `${r.out}\n${r.err}`).toBe(0)
+      expect(r.err).not.toContain('not used')
+      expect(r.out).toContain(`build-site.sh: the Android call links to the Google Play store listing (${STORE_URL})`)
+      expect(r.out).toContain(`build-site.sh: the iPhone call links to the App Store listing (${AS_URL})`)
+      const home = readFileSync(join(SITE, out, 'public', 'index.html'), 'utf8')
+      expect(home).toContain(`href="${STORE_URL}"`)
+      expect(home).toContain(`href="${AS_URL}"`)
+      expect(home).toContain('Get the app on the App Store')
+      expect(home).not.toContain('Join the iPhone and iPad beta')
+      // the copy for the web server and the tests' own files are left alone
+      expect(existsSync(published) ? statSync(published).mtimeMs : 0).toBe(before)
+      expect(existsSync(join(dir, 'build'))).toBe(false)
+      expect(existsSync(join(SITE, '.output', 'public', 'index.html'))).toBe(true)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

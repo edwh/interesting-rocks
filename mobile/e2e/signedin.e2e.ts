@@ -1,25 +1,17 @@
 // The main signed-in path against the real server, nothing faked inside the app (testing.md 4.3, decision I-25): sign in
 // by the emailed link opened on another device, mark places, log visits, sign out and in again. The mail is the file
 // the server's own mailer wrote (support/mail.ts); what the server holds is read from its database file.
-import { spawnSync } from 'node:child_process'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Browser, Page } from '@playwright/test'
 import { nav, testid } from './support/harness'
 import { linkStartingWith, mailTo } from './support/mail'
 import { closeSheet, openCardFromList, reloadApp, startOnMap } from './support/map'
 import { controlNetwork } from './support/net'
+import { serverRows } from './support/serverDb'
 
 const MAIL_DIR = process.env.IR_MAIL_DIR ?? ''
 const STATE_DIR = process.env.IR_STATE_DIR ?? ''
 const origin = (): string => `http://127.0.0.1:${process.env.IR_PORT_WEB}`
-
-/** Rows from the server's database (read only; the server keeps writing it). */
-function serverRows(sql: string): string[] {
-  const r = spawnSync('sqlite3', ['-readonly', join(STATE_DIR, 'rocks.db'), sql], { encoding: 'utf8' })
-  if (r.status !== 0) throw new Error(`sqlite3: ${r.stderr}`)
-  return r.stdout.split('\n').filter((l) => l !== '')
-}
 
 /**
  * Signs in through the real screens: the address typed, the server's mail read, its link opened in a second browser (another

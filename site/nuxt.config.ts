@@ -17,8 +17,10 @@ export default defineNuxtConfig({
       androidBetaUrl: '',
       // The iPhone call (site/README.md, "The iPhone call"), independent of the Android call. Unset, it says "iPhone app
       // to follow". NUXT_PUBLIC_IOS_BETA_URL=https://testflight.apple.com/join/<code> makes it "Join the iPhone and iPad
-      // beta"; anything else is ignored.
+      // beta"; anything else is ignored. NUXT_PUBLIC_IOS_STORE_URL=https://apps.apple.com/[<country>/]app/[<name>/]id<digits>
+      // (the app on the App Store) makes it the store link, and wins over the TestFlight link.
       iosBetaUrl: '',
+      iosStoreUrl: '',
     },
   },
   app: {

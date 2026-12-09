@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { api, apiWith, testid } from './support/harness'
-import { mapSettled, startOnMap } from './support/map'
+import { closeReturnedMenu, mapSettled, startOnMap } from './support/map'
 import { controlNetwork, tileZooms, tilesOf } from './support/net'
 
 // What the online map tells OpenStreetMap about where the person is (decision I-18, review 2 AP-01; REQ-14).
@@ -107,7 +107,7 @@ test.describe('privacy: map tiles and the position', () => {
     await testid(page, 'settings-online').click()
     await expect(testid(page, 'settings-online')).toHaveAttribute('aria-checked', 'false')
     await testid(page, 'route-back').click()
-    await expect(testid(page, 'page-map')).toBeVisible()
+    await closeReturnedMenu(page)
     await mapIdle(page)
     net.answered.length = 0
 

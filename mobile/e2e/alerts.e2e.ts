@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { testid } from './support/harness'
 import { controlNetwork } from './support/net'
-import { reloadApp, startOnMap } from './support/map'
+import { closeReturnedMenu, reloadApp, startOnMap } from './support/map'
 import { collectControls, collectText, contrastViolations, controlViolations, horizontalOverflow } from './support/a11y'
 import { backToMap, geoAsked, geoState, geoWillRefuse, installAlertsPage, openAlerts } from './alerts-kit'
 
@@ -115,6 +115,7 @@ test.describe('nearby alerts screens', () => {
     await testid(page, 'menu-settings').click()
     await testid(page, 'settings-units').getByLabel('Kilometres').check()
     await testid(page, 'route-back').click()
+    await closeReturnedMenu(page)
     await openAlerts(page)
     await expect(testid(page, 'alerts-near-hint')).toHaveText('About 100 metres')
     await expect(page.getByText('alerts stop above about 22 km/h')).toBeVisible()
