@@ -14,6 +14,7 @@ import { useMapStore } from '~/stores/map'
 import { useSettingsStore } from '~/stores/settings'
 import { useLocationStore } from '~/stores/location'
 import { useConnectivityStore } from '~/stores/connectivity'
+import { useDataStore } from '~/stores/data'
 import { delays, hooks } from '~/lib/testhooks'
 import { ClusterClient } from '~/lib/map/clusterClient'
 import { createInlineTransport, createWorkerTransport } from '~/lib/map/transports'
@@ -43,6 +44,7 @@ const map = useMapStore()
 const settings = useSettingsStore()
 const location = useLocationStore()
 const connectivity = useConnectivityStore()
+const data = useDataStore()
 const { busy, shown, ready, overviewOff, attribution, pinFilter } = storeToRefs(map)
 const instance = getCurrentInstance()
 
@@ -186,6 +188,30 @@ onMounted(async () => {
   }
   map.bindPins(loadPins)
   void loadPins().catch(() => undefined)
+
+  // The places were updated (data.md D-DATA-25, `dataChanged`): the points file of the new version goes to the same
+  // engine, and the filter is sent again, since the index of the old file is gone. A version first set while the map
+  // was mounting is not a change: the first load above read it.
+  cleanups.push(
+    watch(
+      () => data.dataVersion,
+      (now, before) => {
+        if (before === '' || now === '' || now === before) return
+        const attempt = (async () => {
+          const buf = await points.load()
+          const r = await client.reload(buf, Math.max(1, map.layers.length, data.layers.length))
+          log.info('map', 'points reloaded for new places', { n: r.n, ms: Math.round(r.ms), dataVersion: now })
+          if (pinFilter.value !== null) c.setFilter(pinFilter.value)
+          return r
+        })()
+        loading = attempt
+        attempt.catch((e: unknown) => {
+          if (loading === attempt) loading = null
+          log.error('map', 'the points file of the new places could not be read', { error: e instanceof Error ? e.message : String(e) })
+        })
+      },
+    ),
+  )
 
   emit('ready')
 })

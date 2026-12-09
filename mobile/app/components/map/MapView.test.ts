@@ -4,12 +4,13 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import { createPinia, setActivePinia } from 'pinia'
+import { createPinia, getActivePinia, setActivePinia } from 'pinia'
 import { SERVICES_KEY } from '~/composables/useServices'
 import { fakeServices } from '~/lib/adapters/fakes'
 import type { FakeServices } from '~/lib/adapters/fakes'
 import { VIEW_KEY } from '~/lib/map/rules'
 import { buildPoints, openFilter } from '~/lib/map/testkit'
+import { useDataStore } from '~/stores/data'
 import { useMapStore } from '~/stores/map'
 import MapView from './MapView.vue'
 
@@ -64,7 +65,8 @@ afterEach(() => {
 async function mountMap(tileUrl = ''): Promise<VueWrapper> {
   if (tileUrl !== '') fake = fakeServices({ points: { load: async () => PLACES.slice(0) } }, { tileUrl })
   void fake.fakes.prefs.set(VIEW_KEY, SAVED)
-  const w = mount(MapView, { attachTo: document.body, global: { provide: { [SERVICES_KEY as symbol]: fake.services } } })
+  // Pinia is installed on the component's app, so a store that needs the services (the data store) finds them.
+  const w = mount(MapView, { attachTo: document.body, global: { plugins: [getActivePinia()!], provide: { [SERVICES_KEY as symbol]: fake.services } } })
   wrappers.push(w)
   await flush()
   return w
@@ -167,6 +169,45 @@ describe('MapView', () => {
     wrappers = []
     m.flyTo([53, -1], 19) // no map: nothing happens, nothing throws
     expect(m.view?.zoom).toBe(17)
+  })
+
+  it('CT-MAP-07 reads the points file again when the places are updated, and draws the new places [REQ-05][REQ-03]', async () => {
+    const m = useMapStore()
+    m.setLayers(LAYERS)
+    m.setFilter(openFilter(2))
+    const UPDATED = buildPoints([
+      { n: 1, lat5: 5138000, lon5: -236000, layer: 0, access: 0 },
+      { n: 2, lat5: 5138100, lon5: -236300, layer: 1, access: 1 },
+      { n: 3, lat5: 5138200, lon5: -235700, layer: 0, access: 3 },
+      { n: 4, lat5: 5137900, lon5: -236100, layer: 1, access: 0 },
+      { n: 5, lat5: 5400000, lon5: -300000, layer: 0, access: 0 },
+    ], 2)
+    let file = PLACES
+    let loads = 0
+    fake = fakeServices({ points: { load: async () => (loads++, file.slice(0)) } }, { tileUrl: '' })
+    const w = await mountMap()
+    const data = useDataStore()
+    // the places are opened (boot): the map read the file at mount, so this is not a change
+    data.dataVersion = '2026-11-30.0.aaaa'
+    const settle = async () => {
+      fake.fakes.clock.advance(150)
+      await flush()
+      fake.fakes.clock.advance(60)
+      await flush()
+    }
+    await settle()
+    expect(w.findAll('.ir-marker')).toHaveLength(3)
+    expect(loads).toBe(1)
+    // the same version again (a store copy, a reconcile) reads nothing
+    data.dataVersion = '2026-11-30.0.aaaa'
+    await flush()
+    expect(loads).toBe(1)
+    file = UPDATED
+    data.dataVersion = '2026-11-30.1.bbbb'
+    await flush()
+    await settle()
+    expect(loads).toBe(2)
+    expect(w.findAll('.ir-marker')).toHaveLength(4)
   })
 
   it('CT-MAP-06 frees the map on unmount: no timers left, the engine disposed [REQ-03]', async () => {

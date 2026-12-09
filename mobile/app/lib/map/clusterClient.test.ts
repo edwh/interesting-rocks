@@ -245,6 +245,34 @@ describe('ClusterClient', () => {
     expect((await p)?.total).toBe(0)
   })
 
+  it('CU-CLIENT-15 a new points file (the places were updated) goes to the same worker; requests for the old index are answered with nothing [REQ-05][REQ-03]', async () => {
+    const s = setup()
+    await ready(s)
+    void s.client.filter(openFilter())
+    const stale = s.client.clusters(WORLD, 5)
+    const next = buildPoints(gridSeeds(3, 5138000, -236000, 50))
+    const p = s.client.reload(next, 8)
+    await expect(stale).resolves.toBeNull()
+    const sent = s.worker.last('init')
+    expect(sent.points.byteLength).toBe(next.byteLength)
+    expect(sent.points).not.toBe(next)
+    s.worker.reply({ t: 'ready', n: 9, ms: 1 })
+    await expect(p).resolves.toEqual({ n: 9, ms: 1 })
+    expect(s.client.mode).toBe('worker')
+
+    // on the main-thread engine, end to end: the new file's places are what a filter and clusters find
+    const i = setup({ worker: null, inline: () => createInlineTransport(() => 0) })
+    await i.client.init(buildPoints(GRID), 8)
+    await i.client.filter(openFilter())
+    await expect(i.client.reload(buildPoints(gridSeeds(3, 5138000, -236000, 50)), 8)).resolves.toMatchObject({ n: 9 })
+    await expect(i.client.filter(openFilter())).resolves.toMatchObject({ passing: 9 })
+    const r = await i.client.clusters(WORLD, 14)
+    expect(unpackItems((r as { items: Float64Array }).items)).toHaveLength(9)
+    // never started: a reload is the first init
+    const fresh = setup({ worker: null, inline: () => createInlineTransport(() => 0) })
+    await expect(fresh.client.reload(buildPoints(GRID), 8)).resolves.toMatchObject({ n: 25 })
+  })
+
   it('CU-CLIENT-12 closes the transport on dispose and answers nothing afterwards [REQ-03]', async () => {
     const s = setup()
     await ready(s)

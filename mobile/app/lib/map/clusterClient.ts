@@ -78,6 +78,28 @@ export class ClusterClient {
     })
   }
 
+  /**
+   * A new points file for the engine that is running (the places were updated, data.md D-DATA-25 `dataChanged`). The
+   * index built from the old file is gone: waiting requests are answered with nothing and the caller sends its filter
+   * again. Before the first init it is the first init.
+   */
+  reload(points: ArrayBuffer, layerCount: number): Promise<{ n: number; ms: number }> {
+    if (this.current === 'idle') return this.init(points, layerCount)
+    if (this.current === 'closed' || this.transport === null) return Promise.reject(new Error('the clustering engine is closed'))
+    this.initArgs = { points, layerCount }
+    this.epoch++
+    this.filterWait?.resolve(null)
+    this.filterWait = null
+    this.settleWaiting()
+    this.initDone?.reject(new Error('replaced by a newer points file'))
+    return new Promise((resolve, reject) => {
+      this.initDone = { resolve, reject }
+      // The worker gets a copy, so the original is still here for a fallback.
+      const copy = this.current === 'worker' ? points.slice(0) : points
+      this.transport?.post({ t: 'init', points: copy, layerCount }, this.current === 'worker' ? [copy] : undefined)
+    })
+  }
+
   /** A new filter: the index is rebuilt. Resolves with the count, or null when a newer filter came first. */
   filter(spec: PinFilter): Promise<{ passing: number; ms: number } | null> {
     this.epoch++
