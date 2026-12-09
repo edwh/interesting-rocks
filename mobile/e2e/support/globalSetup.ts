@@ -138,6 +138,8 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
         STATE_DIR: dbDir,
         MAIL_OUTBOX_DIR: join(dbDir, 'outbox'),
         REVIEWER_EMAILS: 'owner-e2e@example.test',
+        // Emailed links go through the host, as a phone's would go through the public address (testing.md 4.2 step 3).
+        PUBLIC_URL: `http://127.0.0.1:${ports.web}`,
       },
     })
     pids.server = server.pid as number
@@ -151,6 +153,11 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   writeFileSync(PIDS_FILE, JSON.stringify(pids))
   process.env.IR_PORT_WEB = String(ports.web)
   process.env.IR_PORT_SERVER = String(ports.server)
+  // Where the server writes each mail as a file (mail.ts reads it) and its state folder, for the signed-in tests.
+  if (dbDir) {
+    process.env.IR_MAIL_DIR = join(dbDir, 'outbox')
+    process.env.IR_STATE_DIR = dbDir
+  }
 
   return async () => {
     await host.close()

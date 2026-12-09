@@ -1,0 +1,151 @@
+// The main signed-in path against the real server, nothing faked inside the app (testing.md 4.3, decision I-25): sign in
+// by the emailed link opened on another device, mark places, log visits, sign out and in again. The mail is the file
+// the server's own mailer wrote (support/mail.ts); what the server holds is read from its database file.
+import { spawnSync } from 'node:child_process'
+import { join } from 'node:path'
+import { expect, test } from '@playwright/test'
+import type { Browser, Page } from '@playwright/test'
+import { nav, testid } from './support/harness'
+import { linkStartingWith, mailTo } from './support/mail'
+import { closeSheet, openCardFromList, reloadApp, startOnMap } from './support/map'
+import { controlNetwork } from './support/net'
+
+const MAIL_DIR = process.env.IR_MAIL_DIR ?? ''
+const STATE_DIR = process.env.IR_STATE_DIR ?? ''
+const origin = (): string => `http://127.0.0.1:${process.env.IR_PORT_WEB}`
+
+/** Rows from the server's database (read only; the server keeps writing it). */
+function serverRows(sql: string): string[] {
+  const r = spawnSync('sqlite3', ['-readonly', join(STATE_DIR, 'rocks.db'), sql], { encoding: 'utf8' })
+  if (r.status !== 0) throw new Error(`sqlite3: ${r.stderr}`)
+  return r.stdout.split('\n').filter((l) => l !== '')
+}
+
+/**
+ * Signs in through the real screens: the address typed, the server's mail read, its link opened in a second browser (another
+ * device, nothing in common) and its button pressed; the app's waiting screen completes by itself.
+ */
+async function signInAs(page: Page, browser: Browser, email: string): Promise<void> {
+  await nav(page, '/signin')
+  await expect(testid(page, 'signin-form')).toBeVisible()
+  const before = mailTo(MAIL_DIR, email).length
+  await testid(page, 'signin-email').fill(email)
+  await testid(page, 'signin-send').click()
+  await expect(testid(page, 'signin-waiting-status')).toBeVisible()
+  await expect.poll(() => mailTo(MAIL_DIR, email).length, { message: `a sign-in mail to ${email}` }).toBe(before + 1)
+  const mail = mailTo(MAIL_DIR, email)[before]
+  const link = linkStartingWith(mail!, origin())
+
+  const other = await browser.newContext()
+  try {
+    const p2 = await other.newPage()
+    await p2.goto(link)
+    await p2.getByRole('button').click()
+    await p2.waitForLoadState()
+  } finally {
+    await other.close()
+  }
+  await expect(testid(page, 'signin-done-title')).toBeVisible({ timeout: 20_000 })
+  await expect(testid(page, 'signin-done-body')).toContainText(email)
+  await testid(page, 'signin-done').click()
+}
+
+/** Back to the map with nothing on top: the card closed and the last toast gone (it sits over the List button). */
+async function backToMap(page: Page): Promise<void> {
+  await nav(page, '/')
+  if (await testid(page, 'layer-card').count()) await closeSheet(page)
+  await expect(testid(page, 'layer-card')).toHaveCount(0)
+  await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 })
+}
+
+async function openCard(page: Page, search: string, id: string): Promise<void> {
+  await backToMap(page)
+  await openCardFromList(page, { search, id })
+}
+
+async function expectMarked(page: Page, visited: number, wanted: number): Promise<void> {
+  await nav(page, '/places')
+  await expect(testid(page, 'page-places')).toBeVisible()
+  await expect(testid(page, 'places-tab-visited')).toHaveText(`Visited (${visited})`)
+  await expect(testid(page, 'places-tab-wanted')).toHaveText(`Want to visit (${wanted})`)
+}
+
+async function logVisit(page: Page, search: string, id: string, outcome: 'found' | 'not_found'): Promise<void> {
+  await openCard(page, search, id)
+  await testid(page, 'card-log').click()
+  await expect(testid(page, 'log-form')).toBeVisible()
+  await testid(page, `log-outcome-${outcome}`).check()
+  await testid(page, 'log-send').click()
+  await expect(testid(page, 'layer-log')).toHaveCount(0, { timeout: 15_000 })
+}
+
+test.describe('signed in through the real server', () => {
+  test('BE-SIGNEDIN-01 sign in by the emailed link, mark places, log two visits, sign out to read only, sign in again and the marks come back from the server [REQ-07][REQ-08][REQ-09]', async ({ page, context, browser }) => {
+    test.skip(MAIL_DIR === '' || STATE_DIR === '', 'the harness did not start the server')
+    test.setTimeout(180_000)
+    const email = `walker-${Date.now()}@example.test`
+    await controlNetwork(context)
+    await startOnMap(page, { hooks: { keepDb: true } })
+
+    // Sign in.
+    await signInAs(page, browser, email)
+    await nav(page, '/account')
+    await expect(testid(page, 'account-email')).toContainText(email)
+
+    // Mark one place visited and another wanted; a reload keeps both.
+    await openCard(page, 'angel', 'angel-of-the-north')
+    await expect(testid(page, 'card-signin-note')).toHaveCount(0)
+    await testid(page, 'card-visit-mark').click()
+    await expect(testid(page, 'card-visit-done')).toBeVisible()
+    await openCard(page, 'kelpies', 'kelpies')
+    await testid(page, 'card-want').click()
+    await expect(testid(page, 'card-want')).toHaveAttribute('aria-pressed', 'true')
+    await reloadApp(page)
+    await expectMarked(page, 1, 1)
+
+    // The server has them.
+    await expect
+      .poll(() => serverRows(`SELECT s.kind || ':' || s.place_id FROM sync_items s JOIN users u ON u.id = s.user_id WHERE u.email = '${email}' AND s.present = 1 ORDER BY 1`), {
+        message: 'the marks on the server',
+        timeout: 20_000,
+      })
+      .toEqual(['visited:angel-of-the-north', 'wishlist:kelpies'])
+
+    // Two reports, one found and one could not find; My reports lists both and the server holds both.
+    await logVisit(page, 'angel', 'angel-of-the-north', 'found')
+    await logVisit(page, 'kelpies', 'kelpies', 'not_found')
+    await nav(page, '/reports')
+    await expect(testid(page, 'page-reports')).toBeVisible()
+    await expect(page.locator('[data-testid^="report-"][data-status]')).toHaveCount(2, { timeout: 20_000 })
+    await expect
+      .poll(() => serverRows(`SELECT r.place_id || ':' || r.outcome FROM reports r JOIN users u ON u.id = r.user_id WHERE u.email = '${email}' ORDER BY 1`), {
+        message: 'the reports on the server',
+        timeout: 20_000,
+      })
+      .toEqual(['angel-of-the-north:found', 'kelpies:not_found'])
+
+    // Sign out: the card is read only again.
+    await nav(page, '/account')
+    await testid(page, 'account-signout').click()
+    await testid(page, 'dialog-confirm').click()
+    await expect(testid(page, 'account-out-title')).toBeVisible()
+    await openCard(page, 'angel', 'angel-of-the-north')
+    await expect(testid(page, 'card-signin-note')).toBeVisible()
+
+    // Sign in again as the same address: the marks are there.
+    await signInAs(page, browser, email)
+    await expectMarked(page, 1, 1)
+
+    // A new install (nothing on the phone) signed in to the same address gets them from the server.
+    const fresh = await browser.newContext({ baseURL: origin(), viewport: { width: 412, height: 860 }, isMobile: true, hasTouch: true, locale: 'en-GB', timezoneId: 'Europe/London' })
+    try {
+      const page2 = await fresh.newPage()
+      await controlNetwork(fresh)
+      await startOnMap(page2)
+      await signInAs(page2, browser, email)
+      await expectMarked(page2, 1, 1)
+    } finally {
+      await fresh.close()
+    }
+  })
+})
