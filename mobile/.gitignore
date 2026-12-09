@@ -28,5 +28,7 @@ android/app/src/main/res/xml/config.xml
 
 # The data snapshot bundled into the app is built by make data, not committed
 public/data/snapshot/
+# The overview map (a pmtiles file for the offline map) is written by make data too
+public/basemap/overview.pmtiles
 .output-e2e/
 .output-perf/
