@@ -5,6 +5,9 @@
 /server/** text=auto eol=lf
 /docs/app/** text=auto eol=lf
 /scripts/app/** text=auto eol=lf
+# The corrections round trip of the server (design server.md 8.4): its golden files compare lines exactly.
+/scripts/layers/test/** text=auto eol=lf
+/scripts/layers/apply-corrections.mjs text eol=lf
 /.circleci/** text eol=lf
 *.sh text eol=lf
 *.mk text eol=lf
