@@ -6,7 +6,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { loadConfig, plan, isDue } from './config.mjs'
-import { acquireLock, releaseLock } from './lock.mjs'
+import { acquireLock, releaseLock, updateLock, bootId } from './lock.mjs'
+import { stopGroup } from './stop.mjs'
+import os from 'node:os'
 import { waitForLoad } from './load.mjs'
 import { makeTree } from './shadow.mjs'
 import { runCommand } from './run-command.mjs'
@@ -86,7 +88,32 @@ export async function runCheck(o) {
     note(p, started, msg)
     return { status: 'locked', message: msg }
   }
-  if (lock.staleBecause) note(p, started, `took over the lock of process ${lock.holder?.pid ?? '?'} (since ${lock.holder?.started ?? '?'}): ${lock.staleBecause}`)
+  if (lock.staleBecause) {
+    note(p, started, `took over the lock of process ${lock.holder?.pid ?? '?'} (since ${lock.holder?.started ?? '?'}): ${lock.staleBecause}`)
+    // A fetch the killed run left running (same boot: a process group id from before a restart means nothing) is
+    // stopped, so two fetches never hit one service at once.
+    const child = lock.holder?.child
+    if (child && (!lock.holder.boot || lock.holder.boot === bootId()) && stopGroup(child)) note(p, started, `stopped the fetch (process group ${child}) the earlier run left running`)
+  }
+  // Runs that never finished: their copies of the repository go (their fetched files stay, for resuming).
+  if (fs.existsSync(p.runs)) {
+    for (const r of fs.readdirSync(p.runs)) if (!fs.existsSync(path.join(p.runs, r, 'run.json'))) fs.rmSync(path.join(p.runs, r, 'tree'), { recursive: true, force: true })
+  }
+  // Ctrl-C, a hang-up or a stop: stop the fetch under way (it runs in a process group of its own, which a terminal's
+  // Ctrl-C does not reach), remove the copy of the repository, keep the state so far, release the lock, and exit.
+  const live = { pid: null, tree: null, state: null }
+  const onSignal = (sig) => {
+    if (live.pid) stopGroup(live.pid)
+    if (live.tree) fs.rmSync(live.tree, { recursive: true, force: true })
+    if (live.state) writeJson(p.state, live.state)
+    note(p, clock(), `stopped by ${sig}${live.pid ? ` (the fetch under way, process group ${live.pid}, was stopped too)` : ''}`)
+    releaseLock(p.lock)
+    process.exit(128 + (os.constants.signals[sig] || 1))
+  }
+  const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP']
+  if (o.handleSignals !== false) for (const s of SIGNALS) process.on(s, onSignal)
+  const onSpawn = (pid) => { live.pid = pid; updateLock(p.lock, { child: pid }) }
+  const done = () => { live.pid = null; updateLock(p.lock, { child: null }) }
   let proxy
   try {
     if (o.loadWait !== false && config.load) {
@@ -102,6 +129,7 @@ export async function runCheck(o) {
     for (let n = 2; fs.existsSync(path.join(p.runs, name)); n++) name = `${runName(started)}-${n}`
     const runDir = path.join(p.runs, name)
     const tree = path.join(runDir, 'tree')
+    live.tree = tree
     fs.mkdirSync(runDir, { recursive: true })
     log(`check ${name}: copying the repository`)
     const { head } = makeTree({ repo: o.repo, tree })
@@ -110,6 +138,11 @@ export async function runCheck(o) {
     const layerConfigs = Object.fromEntries(layers.map((l) => [l.key, l]))
     const state = readJson(p.state, { jobs: {}, sources: {}, osm: {}, candidates: {} })
     state.jobs ||= {}; state.sources ||= {}; state.osm ||= {}; state.candidates ||= {}
+    live.state = state
+    // The run's own deadline, under the timer's 12-hour limit: no job starts after it, and a job under way is
+    // stopped at it, so that the build, the report and the state are always written.
+    const deadline = started.getTime() + (config.deadlineHours ?? 11) * 3600000
+    const saveState = () => writeJson(p.state, state)
     const notes = []
     const extraAlarms = []
     if (pl.uncovered.length) {
@@ -182,7 +215,11 @@ export async function runCheck(o) {
       const wanted = pl.jobs.some((j) => j.osm && decisions[j.name].due)
       if (wanted) {
         log('OpenStreetMap: asking Geofabrik for the date of its extract')
-        const runIn = (cmd, extra, logName) => runCommand(cmd, { cwd: tree, env: { ...env, ...extra }, timeoutMs: 90 * 60000, logFile: path.join(runDir, 'logs', logName), clock })
+        const runIn = async (cmd, extra, logName) => {
+          const r = await runCommand(cmd, { cwd: tree, env: { ...env, ...extra }, timeoutMs: 90 * 60000, logFile: path.join(runDir, 'logs', logName), clock, onSpawn })
+          done()
+          return r
+        }
         fs.mkdirSync(path.join(runDir, 'logs'), { recursive: true })
         osm = await prepareOsm({ cfg: config.osm, repo: o.repo, osmDir: p.osm, state: state.osm, now: started, force: force.includes('osm') || force.includes('all'), minFreeGB: config.minFreeGB,
           deps: {
@@ -191,7 +228,7 @@ export async function runCheck(o) {
             buildIndex: async (dir) => { const r = await runIn('python3 scripts/osm/osm_extract.py build', { OSM_EXTRACT_DIR: dir }, 'osm-index.log'); return { ok: r.exitCode === 0, error: `exit ${r.exitCode}` } },
             freeGB: () => { const s = fs.statfsSync(o.repo); return (s.bavail * s.bsize) / 2 ** 30 },
           } })
-        if (osm.status === 'refreshed') state.osm.lastIndexed = started.toISOString()
+        if (osm.status === 'refreshed') { state.osm.lastIndexed = started.toISOString(); saveState() }
         log(`OpenStreetMap: ${osm.status}: ${osm.note}`)
       } else {
         const meta = readJson(path.join(p.osm, 'poi.meta.json'), null)
@@ -210,10 +247,32 @@ export async function runCheck(o) {
     const sourceResults = {}
     const jobsDone = []
     fs.mkdirSync(path.join(runDir, 'logs'), { recursive: true })
+    const pendingFile = (s) => { const pd = state.sources[s]?.pending; return pd && path.join(p.dir, pd.file) }
     for (const job of pl.jobs) {
       const d = decisions[job.name]
       if (!d.due) {
+        // A job a run that was stopped had already fetched, against the same starting point: its result is used,
+        // not fetched again.
+        const resumable = job.writes.every((s) => { const f = pendingFile(s); return f && fs.existsSync(f) && state.sources[s].pending.baselineHash === baselineHashes[s] })
+        if (resumable && !d.unchanged) {
+          for (const s of job.writes) {
+            const pd = state.sources[s].pending
+            const recs = readRecords(pendingFile(s))
+            if (path.resolve(pendingFile(s)) !== path.join(runDir, 'sources', `${s}.json`)) copyFile(pendingFile(s), path.join(runDir, 'sources', `${s}.json`))
+            copyFile(pendingFile(s), path.join(tree, config.workLayers, `${s}.json`))
+            produced.add(s)
+            sourceResults[s] = { status: 'checked', health: pd.health || { ok: true }, after: recs, validator: pd.validator, resumedFrom: pd.run }
+          }
+          notes.push(`${job.name}: the result fetched by run ${state.sources[job.writes[0]].pending.run}, which was stopped before its report, is used`)
+          jobsDone.push({ name: job.name, status: `checked (fetched by run ${state.sources[job.writes[0]].pending.run})` })
+          continue
+        }
         for (const s of job.writes) sourceResults[s] = { status: d.unchanged ? 'unchanged at source' : 'not due', reason: d.reason, validator: d.validator }
+        continue
+      }
+      if (clock().getTime() >= deadline) {
+        for (const s of job.writes) sourceResults[s] = { status: 'not checked', reason: `the run reached its limit of ${config.deadlineHours ?? 11} hours; due again at the next run` }
+        jobsDone.push({ name: job.name, status: 'not run (time limit of the run)' })
         continue
       }
       if (job.osm && config.osm && !osm?.indexDir) {
@@ -227,10 +286,22 @@ export async function runCheck(o) {
       const logFile = path.join(runDir, 'logs', `${job.name}.log`)
       log(`fetch ${job.name}: ${job.commands.join(' ; ')}`)
       let res = { exitCode: 0, timedOut: false, seconds: 0 }
+      let cutByDeadline = false
       for (const c of job.commands) {
-        const r = await runCommand(c, { cwd: tree, env: { ...env, ...extra }, timeoutMs: (job.timeoutMinutes || config.jobTimeoutMinutes) * 60000, logFile, clock })
+        const own = (job.timeoutMinutes || config.jobTimeoutMinutes) * 60000
+        const left = deadline - clock().getTime()
+        const r = await runCommand(c, { cwd: tree, env: { ...env, ...extra }, timeoutMs: Math.max(1000, Math.min(own, left)), logFile, clock, onSpawn })
+        done()
+        cutByDeadline = r.timedOut && left < own
         res = { exitCode: r.exitCode, timedOut: r.timedOut, seconds: res.seconds + r.seconds }
         if (r.exitCode !== 0) break
+      }
+      if (cutByDeadline) {
+        // Stopped by the run's deadline, not by its own limit: not a failure of the source; due again next time.
+        for (const s of job.writes) { sourceResults[s] = { status: 'not checked', reason: `stopped at the run's limit of ${config.deadlineHours ?? 11} hours; due again at the next run` }; fs.rmSync(path.join(tree, config.workLayers, `${s}.json`), { force: true }) }
+        jobsDone.push({ name: job.name, status: 'stopped (time limit of the run)', seconds: res.seconds })
+        log(`fetch ${job.name}: stopped at the run's time limit`)
+        continue
       }
       const logText = fs.readFileSync(logFile, 'utf8')
       let allOk = true
@@ -243,14 +314,18 @@ export async function runCheck(o) {
           copyFile(file, path.join(runDir, 'sources', `${s}.json`))
           produced.add(s)
           sourceResults[s] = { status: 'checked', health: h, after: recs, validator: d.validator }
+          // Kept for a run that has to resume this one; cleared when a report has used it.
+          state.sources[s].pending = { run: name, file: path.relative(p.dir, path.join(runDir, 'sources', `${s}.json`)), baselineHash: baselineHashes[s], health: h, validator: d.validator }
         } else {
           allOk = false
+          delete state.sources[s].pending
           if (fs.existsSync(file)) { copyFile(file, path.join(runDir, 'failed', `${s}.json`)); fs.rmSync(file) }
           putBaseline(s)
           sourceResults[s] = { status: 'failed', health: h, reason: h.reason }
         }
       }
       state.jobs[job.name] = { lastAttempt: started.toISOString(), lastOk: allOk, validator: allOk ? d.validator : state.jobs[job.name]?.validator }
+      saveState() // after every job, so a run stopped later does not fetch this again
       jobsDone.push({ name: job.name, status: allOk ? 'checked' : 'failed', seconds: res.seconds })
       log(`fetch ${job.name}: ${allOk ? 'ok' : 'FAILED'} in ${res.seconds} s`)
     }
@@ -357,7 +432,10 @@ export async function runCheck(o) {
     fs.writeFileSync(p.latestName, name + '\n')
     fs.rmSync(p.latest, { force: true })
     fs.symlinkSync(path.join('runs', name), p.latest)
+    // A report has used every fetched file now: nothing is left to resume.
+    for (const s of Object.keys(state.sources)) delete state.sources[s].pending
     writeJson(p.state, state)
+    live.tree = null
     const removed = pruneRuns({ runsDir: p.runs, keep: config.keepRuns, maxBytes: config.maxDiskGB * 2 ** 30 - folderBytes(p.osm), protect: [name] })
     if (removed.length) note(p, finished, `removed old runs: ${removed.join(', ')}`)
     log(`check ${name} done: ${report.findings.alarms.length} alarms; report at ${path.relative(o.repo, path.join(runDir, 'report.md'))}`)
@@ -368,6 +446,7 @@ export async function runCheck(o) {
     }
     return { status: 'complete', name, runDir, message: `check ${name} complete` }
   } finally {
+    for (const s of SIGNALS) process.off(s, onSignal)
     if (proxy) await proxy.close()
     releaseLock(p.lock)
   }

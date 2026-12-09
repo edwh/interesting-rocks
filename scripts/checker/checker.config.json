@@ -8,6 +8,7 @@
  "minFreeGB": 15,
  "load": { "max": 16, "waitMinutes": 240, "everyMinutes": 10 },
  "jobTimeoutMinutes": 150,
+ "deadlineHours": 11,
  "slackDays": 0.5,
  "retryFailedDays": 7,
  "buildSeeds": ["photo-dates.json"],
