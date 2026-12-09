@@ -59,7 +59,7 @@ const SET_FIELDS = { name: 400, kind: 400, year: 400, artist: 400, about: 1000 }
 // The layers the site builds (a change for any other layer is refused, so a layer named "constructor" is not a layer).
 let LAYER_KEYS = null;
 try {
-  const cfg = JSON.parse(fs.readFileSync(new URL('../layers.config.json', import.meta.url), 'utf8'));
+  const cfg = JSON.parse(fs.readFileSync('scripts/layers.config.json', 'utf8'));
   if (Array.isArray(cfg)) LAYER_KEYS = new Set(cfg.map(l => l && l.key).filter(k => typeof k === 'string'));
 } catch { /* no config: the layer is not checked */ }
 
@@ -101,7 +101,7 @@ for (const c of Array.isArray(changes) ? changes : []) {
   if (LAYER_KEYS && !LAYER_KEYS.has(c.layer)) { console.log(`- ${label}: not a layer of the map, skipped`); continue; }
   // F-7: the build looks a record up by its src first; an id can be renamed by a collision.
   const key = typeof c.src === 'string' && c.src ? c.src : c.id;
-  if (badKey(key) || badKey(c.id)) { console.log(`- ${label}: the id or src is not a usable key, skipped`); continue; }
+  if (badKey(c.layer) || badKey(key) || badKey(c.id)) { console.log(`- ${label}: the id or src is not a usable key, skipped`); continue; }
   const old = hasOwn(overrides, c.layer) && hasOwn(overrides[c.layer], key) ? overrides[c.layer][key] : undefined;
   const built = builtKeys(c.layer);
   const rec = built && (built.get(String(c.src || '')) || built.get(String(c.id)));

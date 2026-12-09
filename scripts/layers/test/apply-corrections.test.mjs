@@ -183,3 +183,15 @@ test('ST-APPLY-15 apply-corrections SD-1 a move is measured from the built recor
   r = run(tree({ overrides: {}, input: { exported: EXPORT, changes: [{ id: 'stone-house', layer: 'rocks', name: 'Nice Pub', gone: '2026-12-01' }] }, layers }), [])
   assert.match(r.stdout, /!! name differs from the built record of rocks\/stone-house: "Nice Pub" and "Stone House"/)
 })
+
+test('ST-APPLY-16 apply-corrections SD-2 when the tree has scripts/layers.config.json a change for a layer that is not in it is skipped [REQ-10]', () => {
+  const dir = tree({ overrides: {}, input: { exported: EXPORT, changes: [
+    { id: 'a', layer: 'nowhere', name: 'A', gone: '2026-12-01' },
+    { id: 'b', layer: 'rocks', name: 'B', gone: '2026-12-01' },
+  ] } })
+  fs.writeFileSync(path.join(dir, 'scripts', 'layers.config.json'), JSON.stringify([{ key: 'rocks' }]))
+  const r = run(dir, ['--write'])
+  assert.equal(r.status, 0, r.stderr)
+  assert.deepEqual(JSON.parse(r.overrides), { rocks: { b: { access: 'gone', date: '2026-12-08' } } })
+  assert.match(r.stdout, /- nowhere\/a A: not a layer of the map, skipped/)
+})
