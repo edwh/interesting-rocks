@@ -128,6 +128,7 @@ for (const c of Array.isArray(changes) ? changes : []) {
   const warn = [];
   let changed = false;
   let stripped = false;
+  let moveIsNoop = false;
 
   if (c.to !== undefined && !inArea(c.to)) { console.log(`- ${label}: outside the map's area, skipped`); continue; }
   if (c.to) {
@@ -142,6 +143,11 @@ for (const c of Array.isArray(changes) ? changes : []) {
     if (isPos(fix.from) && metres(fix.from, c.to) <= MOVED_BACK) {
       delete fix.ll; delete fix.approx; delete fix.from;
       said.push('moved back to its first position');
+    } else if (isPos(from) && metres(from, c.to) <= MOVED_BACK) {
+      // SL-05: the place is already where the file puts it (a move back applied a second time, or two moves that
+      // cancel out in one file). Writing ll would only mark an approximate position exact and leave an override.
+      said.push('already there');
+      moveIsNoop = true;
     } else {
       fix.ll = c.to; fix.approx = false;
       if (isPos(from)) fix.from = from;
@@ -149,7 +155,7 @@ for (const c of Array.isArray(changes) ? changes : []) {
       if (far !== null && far > LARGE_MOVE) warn.push(`!! large move: ${c.layer}/${c.id} moved ${far} m`);
       if (isPos(c.from) && rec && rec.ll && metres(c.from, rec.ll) > LARGE_MOVE) warn.push(`!! the file's from is ${metres(c.from, rec.ll)} m from the built position of ${c.layer}/${c.id}: the file does not describe this place`);
     }
-    changed = true;
+    if (!moveIsNoop) changed = true;
   }
   if (c.gone) { fix.access = 'gone'; said.push(`gone (reported ${c.gone})`); changed = true; }
   else if (c.gone === false && fix.access === 'gone') { delete fix.access; said.push('no longer gone'); changed = true; } // F-2

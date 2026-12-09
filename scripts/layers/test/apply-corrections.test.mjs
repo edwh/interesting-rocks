@@ -255,3 +255,40 @@ test('ST-APPLY-19 apply-corrections SL-03 ZWJ and ZWNJ survive in notes and set 
   assert.doesNotMatch(r.stdout, /removed control or invisible characters from rocks\/j/)
   assert.match(r.stdout, /removed control or invisible characters from rocks\/k/)
 })
+
+// Review round 2, SL-05: a move to where the place already is must not leave a sticky override that marks an
+// approximate position exact.
+const A = [51.5, -0.1]
+const B = [51.5003, -0.1] // 33 m north of A
+const mv = (from, to, n = 1) => ({ exported: EXPORT, changes: [{ id: 'mv-1', layer: 'plaques', name: 'Moved', from, to, moved: '2026-12-07', n }] })
+
+test('ST-APPLY-20 apply-corrections F-3b SL-05 a move back applied a second time changes nothing (the built record is at its first position) [REQ-10]', () => {
+  const layers = { 'plaques-1.json': [{ id: 'mv-1', name: 'Moved', ll: A, approx: true }] }
+  const dir = tree({ overrides: {}, input: mv(A, B), layers })
+  let r = run(dir, ['--write'])
+  assert.deepEqual(JSON.parse(r.overrides).plaques['mv-1'], { ll: B, approx: false, from: A, date: '2026-12-08' })
+  fs.writeFileSync(path.join(dir, 'corrections.json'), JSON.stringify(mv(B, A)))
+  r = run(dir, ['--write'])
+  assert.deepEqual(JSON.parse(r.overrides).plaques['mv-1'], { date: '2026-12-08' })
+  assert.match(r.stdout, /moved back to its first position/)
+  const once = r.overrides
+  r = run(dir, ['--write'])
+  assert.equal(r.overrides, once, 'the move back replayed wrote an override')
+  assert.match(r.stdout, /- plaques\/mv-1 Moved: already there/)
+})
+
+test('ST-APPLY-21 apply-corrections F-3c SL-05 a net-zero move (from and to the same) writes nothing, with or without the built record [REQ-10]', () => {
+  for (const layers of [{}, { 'plaques-1.json': [{ id: 'mv-1', name: 'Moved', ll: A, approx: true }] }]) {
+    const r = run(tree({ overrides: {}, input: mv(A, [51.50001, -0.1], 2), layers }), ['--write'])
+    assert.equal(r.status, 0, r.stderr)
+    assert.deepEqual(JSON.parse(r.overrides), {}, JSON.stringify(layers))
+    assert.match(r.stdout, /- plaques\/mv-1 Moved: already there/)
+    assert.match(r.stdout, /Wrote 0 correction/)
+  }
+  // With another part, that part is applied and the position is left alone.
+  const input = mv(A, A)
+  input.changes[0].gone = '2026-12-07'
+  const r = run(tree({ overrides: {}, input }), ['--write'])
+  assert.deepEqual(JSON.parse(r.overrides), { plaques: { 'mv-1': { access: 'gone', date: '2026-12-08' } } })
+  assert.match(r.stdout, /\+ plaques\/mv-1 Moved: already there, gone \(reported 2026-12-07\)/)
+})
