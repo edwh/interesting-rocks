@@ -90,14 +90,16 @@ run-core:
 	$(call record,core,PASSED)
 
 # ---- data and scripts -------------------------------------------------------------------------------------------
-verify-data: ## data build tests, script tests, text, token, licence and matrix checks, then the real snapshot
-	$(call banner,data: data build tests; script tests; text and token and licence and matrix checks; the snapshot)
+verify-data: ## data build tests, script and layers tests, text, token, licence and matrix checks, then the real snapshot
+	$(call banner,data: data build tests; script and layers tests; text and token and licence and matrix checks; the snapshot)
 	@if ! command -v node >/dev/null 2>&1; then $(call skip,data,no node); \
 	elif [ "$$(node -p 'process.versions.node.split(".")[0]')" -lt 22 ]; then $(call skip,data,Node 22 or newer is needed for node:sqlite); \
 	fi; $(SUB) run-data
 run-data:
 	$(SUB) data-check
 	node --test $(SCRIPT_TESTS)
+	@# The corrections round trip of the server (apply-corrections.mjs, design server.md 8.4).
+	node --test $(sort $(wildcard scripts/layers/test/*.test.mjs))
 	node scripts/app/extract-text.mjs --check
 	node scripts/app/gen-tokens.mjs --check
 	node scripts/app/gen-native-text.mjs --check
@@ -112,14 +114,21 @@ check-matrix: ## tests per requirement and level; fails when a milestone-1 requi
 	node scripts/app/check-matrix.mjs
 
 # ---- server -----------------------------------------------------------------------------------------------------
-verify-server: ## Go server: vet and tests (race detector when cgo is available)
-	$(call banner,server: vet and tests)
-	@if ! command -v go >/dev/null 2>&1; then $(call skip,server,no go); fi; $(SUB) run-server
+verify-server: ## Go server: generated copies, gofmt, vet, tests (race detector when cgo is available), sizing budgets
+	$(call banner,server: generated copies; gofmt; vet; tests; sizing)
+	@if ! command -v go >/dev/null 2>&1; then $(call skip,server,no go); \
+	elif ! command -v node >/dev/null 2>&1; then $(call skip,server,no node for the generated-copy checks); \
+	fi; $(SUB) run-server
 run-server:
 	@cmp -s VERSION server/internal/version/VERSION || { echo 'server/internal/version/VERSION differs from VERSION: run make sync-version'; exit 1; }
+	@# The server's copies of the words (core/text/en-GB.json) and of the privacy notice (core/text/privacy.en-GB.md).
+	node scripts/app/gen-server-text.mjs --check
+	node scripts/app/gen-server-privacy.mjs --check
 	@test -z "$$(gofmt -l server)" || { gofmt -l server; echo 'gofmt: files above need formatting'; exit 1; }
 	cd server && go vet ./...
 	cd server && go build ./...
+	@# The sizing budgets of server.md 15 are held only without the race detector (it slows SQLite 10 to 20 times).
+	cd server && go test -count=1 -v -run TestSizing ./internal/api/ | grep -E '^(=== RUN|--- |\s+sizing_test.go:.*sizing:|ok|FAIL)'; test $${PIPESTATUS[0]} -eq 0
 	@if command -v gcc >/dev/null 2>&1; then \
 	  echo 'tests with the race detector (needs cgo)'; cd server && CGO_ENABLED=1 go test -race -count=1 ./... \
 	  && cd .. && mkdir -p $(STATE) && printf 'PASSED (with -race)\n' > $(STATE)/server.tmp; \
