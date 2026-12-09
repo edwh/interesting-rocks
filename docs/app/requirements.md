@@ -36,6 +36,9 @@ the reviews cite.
 > ideally, I would be able to put in a destination, see the Google Maps route that I'm likely to take, and
 > identify anything within a certain detour time of my route, but no buzzing alerts. (9 December 2026)
 
+> When get location, zoom in. Read only unless account, i.e. no check in. (9 December 2026, after trying the
+> first build on a phone)
+
 ## Requirements
 
 | Id | Requirement | How we know it is met |
@@ -45,10 +48,10 @@ the reviews cite.
 | REQ-03 See places | On first start, with or without a connection, the map shows places as pins and clusters, a list shows what is in view or nearest, and a place card shows the name, layer, where it is, what it is, the facts the web card shows, where the facts came from, "last seen", directions and more-info links. Photos load only when online, each credited with author, licence and source. | Browser tests on the fixture database; emulator test on the full database. |
 | REQ-04 Filter like the web | Layers in folded groups with all on, all off and "find a layer"; highlights only; hide visited; want to visit only; access; text search; "places near" a searched place or my position with a distance slider and a nearest-first list. Choices are remembered. Every row of `research/web-parity.md` marked "match" or "adapt" is met. | Unit tests of the filter logic against the web's rules; browser tests per filter. |
 | REQ-05 Offline database | The app carries a copy of the whole place database (no images) and works from it with no connection. When online it checks for a newer copy, downloads it, verifies it and swaps it in without losing the person's own data. | Tests with the network switched off; update tests including a corrupt or interrupted download. |
-| REQ-06 GPS offline | With no connection the app shows the person's position, the distance and direction to places, and a nearest-first list; a place can be navigated to by distance and bearing alone. | Browser tests with an injected position and the network off; emulator test with injected positions. |
+| REQ-06 GPS offline | When the app gets the person's position because they asked for it, the map goes to them and zooms in. With no connection the app shows the person's position, the distance and direction to places, and a nearest-first list; a place can be navigated to by distance and bearing alone. | Browser tests with an injected position and the network off; emulator test with injected positions. |
 | REQ-07 Sign in by email link | A person signs in by typing their email address and opening the link sent to it; no password. Signing out, expiry, a second request, a link opened on another device and rate limits behave sensibly. | Server tests for every edge case in the design; browser test of the whole flow with captured mail. |
 | REQ-08 Reports | Signed in, a person can report on a place, in the manner of geocaching logs: visited it (found it); could not find it; the location is wrong; the location is wrong and it is actually here (a corrected position); something else about it is wrong; what condition it is in; that it needs maintenance; that it has gone. A note can be added. Reports made offline are kept and sent once when a connection returns. A person can see and withdraw their own reports. | Unit tests of the outbox; server tests; browser tests online and offline; no duplicate after a retry. |
-| REQ-09 Visited and wishlist | Marking a place visited or wanted works at once, signed in or not, offline or not, and is kept on the phone. Signed in, they are also kept with the account. | Unit and browser tests. |
+| REQ-09 Visited and wishlist | Without an account the app is for looking: nothing can be marked or logged. Signed in, marking a place visited or wanted works at once, offline or not, and is kept on the phone and with the account. (Changed on 9 December 2026: until then marking needed no account.) | Unit and browser tests: signed out, the marking buttons lead to sign-in and write nothing; signed in, a mark survives a restart and reaches the account. |
 | REQ-10 Review | The owner can see what has been reported, accept or reject it, and export accepted corrections in the form `scripts/layers/apply-corrections.mjs` already reads, so the map is corrected for everyone by the existing build. Free text and moved pins are not shown to other people until accepted. | Server tests; an export round-trip test through `apply-corrections.mjs`. |
 | REQ-11 Suggest a data source | Tucked away (not on a main screen), a person can suggest a new source of places: what it is, where it is, what it covers and its licence if known. | Browser test; server test. |
 | REQ-12 Nearby alerts | The phone can follow its position while the app is not on screen and buzz when the person comes near a place they would care about, with a rich notification: the place's name, layer and distance, a picture when one can be fetched (with its credit), and actions that work from the notification. A place buzzes once, not every time. The person chooses whether alerts are on, for which places and how near. Alerts are for when the person is on foot: at driving speed the phone stays quiet (REQ-21). | JVM unit tests of the choosing and cool-down logic; emulator test with injected positions that reads the notification back. |
@@ -116,3 +119,12 @@ These are decisions, written here so they can be corrected in one place.
     the router; the privacy notice says so (decision I-23).
 15. **Mail.** The sign-in and other mails are designed properly: laid out with MJML and compiled into the
     server, in the app's look, with no remote pictures and no tracking (decision I-24).
+16. **Read only unless signed in.** "No check in" is read as: without an account nothing of the person's own
+    can be written: not a visited mark, not a wishlist entry, not a visit log or report. Looking, filtering,
+    searching, navigating and nearby alerts need no account. The marking buttons stay visible and lead to
+    sign-in. Marks made on a phone before this rule (the first test build) are kept and join the account at
+    the first sign-in (decision I-25).
+17. **Zoom to me.** Tapping the locate button now ends with the map centred on the person, zoomed in to
+    street level and following, as soon as the first position arrives; it no longer needs a second tap. When
+    the app starts with location already allowed, it opens on the person's position, unless it was opened by
+    a link to a place or the person has already moved the map (decision I-26).
