@@ -1,0 +1,58 @@
+// What the screens need from the account side, in one place (milestone 4, task app-account). A screen that sends
+// something to the server (Log a visit, My reports, Suggest a data source, the account pages) asks for this and never
+// builds a ServerClient, reads a token or knows how the sign-in is kept. The real one is built in stage B by
+// lib/account/wire.ts and provided by plugins/boot.client.ts; component tests provide the fake of ./fake.ts under the
+// same key, so a screen is tested without a server, a database or a router.
+import { inject } from 'vue'
+import type { InjectionKey, Ref } from 'vue'
+import type { ReportOutbox } from '@rocks/core/reports'
+import type { ServerApi } from '@rocks/core/server'
+import type { SyncJob, SyncReason, SyncStatus } from '@rocks/core/sync'
+
+/** Why the person is being asked to sign in; the sign-in screen may word its lede from it later. Free text keys. */
+export type SignInReason = 'report' | 'reports' | 'suggest' | 'account' | 'menu' | 'settings' | (string & {})
+
+export interface SyncAccess {
+  /**
+   * Adds a job to the sync engine (it runs after the jobs already there, in registration order). Works before the
+   * engine has started: the job is simply in the list when it does. Returns a function that removes it again.
+   */
+  registerJob(job: SyncJob): () => void
+  /** Asks for a run for this reason (architecture.md 8.1). 'enqueue' after a local write that needs sending. */
+  trigger(reason: SyncReason): void
+  /** The engine's state (running, retry time, needs sign-in, needs upgrade, one entry per job). Reactive. */
+  readonly status: Readonly<Ref<SyncStatus>>
+}
+
+export interface AccountAccess {
+  /** A server address is set in this copy of the app. When false every server feature says so plainly and stays quiet. */
+  readonly configured: Readonly<Ref<boolean>>
+  /** Signed in on this phone, as the server last said (remembered across restarts, so right while offline). */
+  readonly signedIn: Readonly<Ref<boolean>>
+  /** The signed-in address, or null. */
+  readonly email: Readonly<Ref<string | null>>
+  /** The typed server API; null when no server address is set. Every method throws ServerError, never a raw message. */
+  readonly api: ServerApi | null
+  /**
+   * The report outbox over the user database; null until the user database is open. Read it when it is used, not when
+   * the screen is set up. Its sends happen only through the 'outbox' sync job.
+   */
+  readonly outbox: ReportOutbox | null
+  readonly sync: SyncAccess
+  /**
+   * Takes the person to the sign-in screen (ROUTE.SIGNIN) when they are not signed in, and resolves true once they are,
+   * false when they leave without signing in. Resolves true at once when already signed in, and false at once when no
+   * server address is set (the screen then says so). The sign-in screen returns them to where they started.
+   */
+  requireSignIn(reason: SignInReason): Promise<boolean>
+}
+
+/** The key the real access is provided under; tests provide the fake under the same key. */
+export const ACCOUNT_ACCESS_KEY: InjectionKey<AccountAccess> = Symbol('rocks.accountAccess')
+
+/** The account side for a screen. Works inside a component's setup and inside a setup store. */
+export function useAccountAccess(): AccountAccess {
+  const a = inject(ACCOUNT_ACCESS_KEY, null)
+  if (a === null) throw new Error('useAccountAccess: no account access provided. Is the boot plugin installed?')
+  return a
+}
