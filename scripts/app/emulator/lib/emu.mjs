@@ -57,7 +57,19 @@ export function boot() {
   const r = emulatorSh('boot')
   if (/^SKIPPED/m.test(r.out)) throw Object.assign(new Error(r.out.trim()), { skipped: true })
   if (r.status !== 0) throw new Error(r.out.trim())
+  awake()
   return !was
+}
+
+/**
+ * Keeps the screen on while the emulator is "plugged in" and puts away the lock screen. On a slow, busy host the first
+ * start took long enough for the screen to time out and lock, and the back press meant for the Welcome sheet went to
+ * the lock screen (EM-START-02 failed so on 9 December with the host's load at 30 to 50).
+ */
+export function awake() {
+  adb(['shell', 'svc', 'power', 'stayon', 'true'], { allowFail: true })
+  adb(['shell', 'input', 'keyevent', 'KEYCODE_WAKEUP'], { allowFail: true })
+  adb(['shell', 'wm', 'dismiss-keyguard'], { allowFail: true })
 }
 
 export function stopEmulator() {
