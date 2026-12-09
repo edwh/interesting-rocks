@@ -40,12 +40,15 @@ export const BANDS: readonly PresenceBand[] = ['at', 'near', 'away', 'unknown']
 export const PLATFORMS: readonly ClientPlatform[] = ['android', 'ios', 'web']
 
 /** Parts each outcome may carry (api.md D-API-30). */
-export type PartName = 'presence' | 'condition' | 'needs' | 'gone' | 'access' | 'position' | 'details' | 'note'
+export type PartName = 'presence' | 'fix' | 'condition' | 'needs' | 'gone' | 'access' | 'position' | 'details' | 'note'
 export const PART_MATRIX: Record<Outcome, readonly PartName[]> = {
-  found: ['presence', 'condition', 'needs', 'access', 'position', 'details', 'note'],
-  not_found: ['presence', 'gone', 'access', 'details', 'note'],
+  found: ['presence', 'fix', 'condition', 'needs', 'access', 'position', 'details', 'note'],
+  not_found: ['presence', 'fix', 'gone', 'access', 'details', 'note'],
   not_looked: ['presence', 'details', 'note'],
 }
+
+/** The most a fix's accuracy may be, in whole metres (api.md 8.0.4): the presence rule's own limit. */
+export const FIX_ACCURACY_MAX_M = 100
 
 /** The UK and Ireland box of api.md. */
 export const BOX = { latMin: 49.8, latMax: 61, lonMin: -10.7, lonMax: 2 } as const
@@ -206,6 +209,9 @@ function check(input: unknown, nowMs: number): Report {
   // presence
   if (gate('presence')) report.presence = checkPresence(o.presence)
 
+  // fix: where the phone was (I-31)
+  if (gate('fix')) report.fix = checkFix(o.fix)
+
   // condition
   if (gate('condition')) {
     if (typeof o.condition !== 'string') bad('condition', 'wrong_type')
@@ -283,6 +289,23 @@ function checkPresence(v: unknown): NonNullable<Report['presence']> {
   }
   if (distanceM !== undefined || accuracyM !== undefined) inconsistent()
   return { band }
+}
+
+function reqInt(o: Obj, key: string, path: string): number {
+  const v = req(o, key, path)
+  return typeof v === 'number' && Number.isInteger(v) ? v : bad(path, 'wrong_type')
+}
+
+/** api.md 8.0.4: types of lat, lon, accuracyM in that order, then their ranges; lat and lon rounded before the range check. */
+function checkFix(v: unknown): NonNullable<Report['fix']> {
+  if (!isObj(v)) return bad('fix', 'wrong_type')
+  const lat = round5(reqNumber(v, 'lat', 'fix.lat'))
+  const lon = round5(reqNumber(v, 'lon', 'fix.lon'))
+  const accuracyM = reqInt(v, 'accuracyM', 'fix.accuracyM')
+  if (lat < -90 || lat > 90) bad('fix.lat', 'out_of_range')
+  if (lon < -180 || lon > 180) bad('fix.lon', 'out_of_range')
+  if (accuracyM < 0 || accuracyM > FIX_ACCURACY_MAX_M) bad('fix.accuracyM', 'out_of_range')
+  return { lat, lon, accuracyM }
 }
 
 function checkPosition(v: unknown, placePos: [number, number]): NonNullable<Report['position']> {

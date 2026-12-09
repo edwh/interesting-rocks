@@ -148,6 +148,12 @@ export interface ReportPosition {
   method: PositionMethod
   accuracyM?: number
 }
+/** Where the phone was when the report was written (api.md 8.0.4, decision I-31): 5 decimals, accuracy in whole metres 0 to 100. */
+export interface ReportFix {
+  lat: number
+  lon: number
+  accuracyM: number
+}
 export interface ReportDetail {
   field: DetailField
   text: string
@@ -160,6 +166,8 @@ export interface Report {
   outcome: Outcome
   origin?: Origin
   presence?: Presence
+  /** Never public; seen by the author and the reviewer only (I-31). */
+  fix?: ReportFix
   condition?: Condition
   needs?: Need[]
   access?: ReportAccess

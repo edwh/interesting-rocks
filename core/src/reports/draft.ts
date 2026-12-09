@@ -3,8 +3,9 @@
 // (nothing blank, nothing the outcome disallows) and runs the same validation the server runs, so a saved report is one the
 // server will accept.
 
-import type { ClientPlatform, Condition, Need, Outcome, Presence, Report, ReportAccess, ReportDetail, ReportPlace } from '../api/types'
+import type { ClientPlatform, Condition, Need, Outcome, Presence, Report, ReportAccess, ReportDetail, ReportFix, ReportPlace } from '../api/types'
 import { distanceMetres } from '../geo/distance'
+import { usableFix, type PresenceContext, type PresenceFix } from './presence'
 import { cleanText, codePointLength, countLineFeeds, round5 } from './text'
 import { BOX, MAX_MOVE_M, MIN_MOVE_M, PART_MATRIX, validateReport, type PartName, type ReportValidation } from './validate'
 
@@ -108,7 +109,27 @@ export interface ReportContext {
   /** The person's local date of the visit. */
   day: string
   presence?: Presence
+  /** Where the phone was, as reportFix gives it; null or absent with no usable fix (api.md 8.0.4). */
+  fix?: ReportFix | null
+  /** The person's switch on the sheet: false leaves the fix out. Absent means on (decision I-31). */
+  sendFix?: boolean
   client: { app: string; platform: ClientPlatform }
+}
+
+/**
+ * The `fix` part for a report written now (api.md 8.0.4, decision I-31): the fix the presence rule would use (usableFix: fresh,
+ * dated today, permission granted, not a mock, 100 m or better), with lat and lon at 5 decimals and the accuracy rounded up to a
+ * whole metre; null when there is none. Whether the report may carry it is fixWillSend's question.
+ */
+export function reportFix(fix: PresenceFix | null, ctx: PresenceContext): ReportFix | null {
+  const use = usableFix(fix, ctx)
+  if (use === null || use.accuracyM < 0) return null
+  return { lat: round5(use.lat), lon: round5(use.lon), accuracyM: Math.ceil(use.accuracyM) }
+}
+
+/** Whether a report of this outcome carries the fix: found or not found, a fix to send, and the switch not turned off. */
+export function fixWillSend(outcome: Outcome | null, fix: ReportFix | null | undefined, sendFix: boolean | undefined): boolean {
+  return outcome !== null && allowedParts(outcome).includes('fix') && fix !== null && fix !== undefined && sendFix !== false
 }
 
 /** The wire report for a draft, validated as the server will. Blank notes, empty needs and empty details are left out. */
@@ -116,6 +137,7 @@ export function buildReport(d: ReportDraft, c: ReportContext, nowMs: number): Re
   const raw: Record<string, unknown> = { v: 1, id: c.id, place: c.place, day: c.day }
   if (d.outcome !== null) raw.outcome = d.outcome
   if (c.presence) raw.presence = c.presence
+  if (fixWillSend(d.outcome, c.fix, c.sendFix)) raw.fix = c.fix
   if (d.condition !== undefined) raw.condition = d.condition
   if (d.needs.length > 0) raw.needs = d.needs
   if (d.access !== undefined) raw.access = d.access

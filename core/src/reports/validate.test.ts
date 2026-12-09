@@ -12,7 +12,7 @@ const invalidNames = listFixtures('reports/invalid').map((f) => f.replace(/\.jso
 
 describe('report validation against the golden fixtures', () => {
   it('CU-REPORT-01 the api.md fixture names are all present [REQ-08]', () => {
-    for (const n of ['minimal', 'full', 'found-condition-needs', 'not-found-gone', 'position-gps', 'position-map', 'not-looked-note', 'notification']) {
+    for (const n of ['minimal', 'full', 'found-condition-needs', 'not-found-gone', 'position-gps', 'position-map', 'not-looked-note', 'notification', 'fix-found', 'fix-not-found', 'fix-edges']) {
       expect(validNames, n).toContain(n)
     }
     for (const n of [
@@ -21,6 +21,8 @@ describe('report validation against the golden fixtures', () => {
       'map-with-accuracy', 'note-too-long', 'note-control-char', 'needs-duplicate', 'needs-unknown', 'details-too-many',
       'details-empty-text', 'day-format', 'day-in-future', 'day-too-old', 'id-not-v7', 'id-time-in-future', 'version-unsupported',
       'presence-inconsistent', 'place-id-bad',
+      'fix-with-not-looked', 'fix-with-notification', 'fix-lat-out-of-range', 'fix-lon-out-of-range', 'fix-accuracy-negative',
+      'fix-accuracy-over-100', 'fix-accuracy-not-integer', 'fix-accuracy-missing', 'fix-lat-missing', 'fix-lat-string', 'fix-not-object', 'fix-null',
     ]) {
       expect(invalidNames, n).toContain(n)
     }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { readFixture } from '../api/fixtures.testkit'
-import { allowedParts, buildNotificationReport, buildReport, draftIssues, emptyDraft, isDraftEmpty, setOutcome, type ReportDraft } from './draft'
+import { allowedParts, buildNotificationReport, buildReport, draftIssues, emptyDraft, fixWillSend, isDraftEmpty, reportFix, setOutcome, type ReportDraft } from './draft'
 import { newReportId, reportIdTime } from './id'
+import { derivePresence, type PresenceFix } from './presence'
 import { validateReport } from './validate'
 
 const NOW = 1796731200000
@@ -45,8 +46,8 @@ describe('the Log a visit draft', () => {
   const draft = (over: Partial<ReportDraft>): ReportDraft => ({ ...emptyDraft(), ...over })
 
   it('CU-DRAFT-10 each outcome allows the parts of the matrix and no others [REQ-08]', () => {
-    expect(allowedParts('found')).toEqual(['presence', 'condition', 'needs', 'access', 'position', 'details', 'note'])
-    expect(allowedParts('not_found')).toEqual(['presence', 'gone', 'access', 'details', 'note'])
+    expect(allowedParts('found')).toEqual(['presence', 'fix', 'condition', 'needs', 'access', 'position', 'details', 'note'])
+    expect(allowedParts('not_found')).toEqual(['presence', 'fix', 'gone', 'access', 'details', 'note'])
     expect(allowedParts('not_looked')).toEqual(['presence', 'details', 'note'])
   })
 
@@ -152,5 +153,75 @@ describe('the Log a visit draft', () => {
     if (r.ok) expect(r.report).toMatchObject({ origin: 'notification', outcome: 'found', presence: { band: 'at' } })
     const bare = buildNotificationReport(ctx, NOW)
     expect(bare.ok && Object.keys(bare.report).sort()).toEqual(['client', 'day', 'id', 'origin', 'outcome', 'place', 'v'])
+  })
+})
+
+describe('where the phone was: the fix part (api.md 8.0.4, decision I-31)', () => {
+  const draft = (over: Partial<ReportDraft>): ReportDraft => ({ ...emptyDraft(), ...over })
+  const fresh = { lat: 51.507412345, lon: -0.127705, accuracyM: 7.2, atMs: NOW - 30_000 }
+  const live = { nowMs: NOW, dayIsToday: true, permission: 'granted' as const }
+  const fix = { lat: 51.50741, lon: -0.12771, accuracyM: 8 }
+
+  it('CU-FIX-01 a fresh fix becomes lat and lon at five decimals and the accuracy rounded up to a whole metre [REQ-08][REQ-14]', () => {
+    expect(reportFix(fresh, live)).toEqual({ lat: 51.50741, lon: -0.12771, accuracyM: 8 })
+    expect(reportFix({ ...fresh, accuracyM: 100 }, live)).toEqual({ lat: 51.50741, lon: -0.12771, accuracyM: 100 })
+    expect(reportFix({ ...fresh, accuracyM: 0 }, live)?.accuracyM).toBe(0)
+  })
+
+  it('CU-FIX-02 the freshness rule is the presence rule: no fix exactly when presence is unknown, for every presence case [REQ-14]', () => {
+    interface Case { name: string; nowMs: number; dayIsToday: boolean; permission: 'granted' | 'approximate' | 'denied' | 'prompt'; fix: PresenceFix | null; place: { lat: number; lon: number; approximate: boolean } }
+    const cases = readFixture<Case[]>('reports/presence-cases.json')
+    for (const c of cases) {
+      const ctx2 = { nowMs: c.nowMs, dayIsToday: c.dayIsToday, permission: c.permission }
+      const unknown = derivePresence(c.fix, c.place, ctx2).band === 'unknown'
+      expect(reportFix(c.fix, ctx2) === null, c.name).toBe(unknown)
+    }
+  })
+
+  it('CU-FIX-03 no fix when it is stale, not today, not allowed, a mock, too rough, or not a number [REQ-14]', () => {
+    expect(reportFix(null, live)).toBeNull()
+    expect(reportFix({ ...fresh, atMs: NOW - 120_001 }, live)).toBeNull()
+    expect(reportFix(fresh, { ...live, dayIsToday: false })).toBeNull()
+    expect(reportFix(fresh, { ...live, permission: 'approximate' })).toBeNull()
+    expect(reportFix({ ...fresh, mock: true }, live)).toBeNull()
+    expect(reportFix({ ...fresh, accuracyM: 100.5 }, live)).toBeNull()
+    expect(reportFix({ ...fresh, accuracyM: -1 }, live)).toBeNull()
+    expect(reportFix({ ...fresh, lat: null }, live)).toBeNull()
+  })
+
+  it('CU-FIX-04 a found or not-found report carries the fix, and the built report passes the server rules [REQ-08][REQ-14]', () => {
+    for (const outcome of ['found', 'not_found'] as const) {
+      const r = buildReport(draft({ outcome }), { ...ctx, fix }, NOW)
+      expect(r.ok, outcome).toBe(true)
+      if (r.ok) expect(r.report.fix, outcome).toEqual(fix)
+    }
+  })
+
+  it('CU-FIX-05 did not look never carries it, nor does a report whose person switched it off or that has no fix [REQ-14]', () => {
+    const notLooked = buildReport(draft({ outcome: 'not_looked', note: 'passed by' }), { ...ctx, fix }, NOW)
+    expect(notLooked.ok && notLooked.report.fix).toBeUndefined()
+    const off = buildReport(draft({ outcome: 'found' }), { ...ctx, fix, sendFix: false }, NOW)
+    expect(off.ok && off.report.fix).toBeUndefined()
+    const none = buildReport(draft({ outcome: 'found' }), { ...ctx, fix: null }, NOW)
+    expect(none.ok && none.report.fix).toBeUndefined()
+    const on = buildReport(draft({ outcome: 'found' }), { ...ctx, fix, sendFix: true }, NOW)
+    expect(on.ok && on.report.fix).toEqual(fix)
+  })
+
+  it('CU-FIX-06 fixWillSend says the same as buildReport for every outcome, switch and fix [REQ-14]', () => {
+    for (const outcome of ['found', 'not_found', 'not_looked', null] as const) {
+      for (const sendFix of [undefined, true, false]) {
+        for (const f of [fix, null]) {
+          const r = buildReport(draft({ outcome, note: 'x' }), { ...ctx, fix: f, sendFix }, NOW)
+          const carried = r.ok && r.report.fix !== undefined
+          expect(fixWillSend(outcome, f, sendFix), `${outcome} ${sendFix} ${f === null}`).toBe(carried)
+        }
+      }
+    }
+  })
+
+  it('CU-FIX-07 a notification report never carries a fix [REQ-12][REQ-14]', () => {
+    const r = buildNotificationReport({ ...ctx, fix }, NOW)
+    expect(r.ok && r.report.fix).toBeUndefined()
   })
 })
