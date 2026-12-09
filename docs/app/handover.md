@@ -1,7 +1,7 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-9 December 2026, 03:40. Milestone 1 works; milestone 2 is being built.
+9 December 2026, 04:20. Milestone 1 works and has had one review round; milestone 2 is being proved on the emulator; the server is being built.
 
 ## In one paragraph
 
@@ -22,9 +22,9 @@ service, notifications and the alerts screens are being written. The server, sig
 | Requirements and readings (`docs/app/requirements.md`) | done |
 | Design (`docs/app/design/`, `docs/app/api.md`) | written; not yet through an adversarial review of its own |
 | Skeleton: `core/`, `mobile/`, `server/`, two native plugin shells, `make verify` | done; builds a debug APK |
-| M1 The map in your pocket | works in a browser and on the emulator (68 browser tests, six emulator scenarios, about 1,900 unit tests). First adversarial review and its fixes in progress. `make verify` still fails at one step: the generated list of third-party licences lacks five licence texts |
-| M2 Nearby alerts | engine done in TypeScript (238 tests) and Kotlin (208 tests), identical on 28 recorded walks; native service, notifications and the alerts screens in progress; nothing yet proved on the emulator |
-| M3 The server | not started (only a health endpoint and the database opener exist) |
+| M1 The map in your pocket | works in a browser and on the emulator. One adversarial review round done: two reviewers demonstrated 14 defects (one blocker, six major), all fixed with tests, plus eight known loose ends; see `reviews/review-1-milestone-1.md` |
+| M2 Nearby alerts | built: the engine in TypeScript and Kotlin (identical on 28 recorded walks), the native store, notifications, foreground service and plugin (666 JVM tests), the alerts screens and the in-app card (browser tests against a stand-in plugin). Being wired to the real plugin and proved on the emulator now; not yet reviewed |
+| M3 The server | being built now: sign-in spine first, then reports, community status, sync, review and export, privacy, data files and the deployment files. The shared sign-in and report logic for the app (`core/`) is being built alongside |
 | M4 Accounts and reports in the app | not started |
 | M5 Proof: end-to-end tests, emulator walks, review rounds | not started |
 
