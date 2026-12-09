@@ -58,6 +58,15 @@ export interface WayView {
 
 const norm = (deg: number): number => ((deg % 360) + 360) % 360
 
+/**
+ * How to turn the arrow and the north mark (S-10 "Arrow"): the arrow by bearing minus heading, the mark by minus
+ * the heading. With no heading the arrow is drawn on a north-up rose at the true bearing.
+ */
+export function arrowAngles(bearingDeg: number, headingDeg: number | null): { rotationDeg: number; roseDeg: number; northUp: boolean } {
+  if (headingDeg === null || !Number.isFinite(headingDeg)) return { rotationDeg: norm(bearingDeg), roseDeg: 0, northUp: true }
+  return { rotationDeg: norm(bearingDeg - headingDeg), roseDeg: norm(-headingDeg), northUp: false }
+}
+
 const EMPTY: Omit<WayView, 'state' | 'statusKey'> = {
   notes: [],
   hintKey: null,
@@ -91,7 +100,7 @@ export function wayView(i: WayInput): WayView {
   const usable = i.heading !== null && i.heading.accuracy !== 'unreliable'
   if (!usable) notes.push('way.northup')
   if (i.heading && (i.heading.accuracy === 'low' || i.heading.accuracy === 'unreliable')) notes.push('way.calibrate')
-  const heading = usable ? i.heading!.deg : null
+  const angles = arrowAngles(bearingDeg, usable ? i.heading!.deg : null)
   const arrived = isArrived({ distanceM, accuracyM: i.fix.accuracyM, approx: i.place.approx })
   return {
     state: 'fix',
@@ -102,9 +111,7 @@ export function wayView(i: WayInput): WayView {
     distanceText: fmtDistance(distanceM, i.units),
     directionWord: fmtBearing(bearingDeg),
     bearingDeg,
-    rotationDeg: heading === null ? bearingDeg : norm(bearingDeg - heading),
-    roseDeg: heading === null ? 0 : norm(-heading),
-    northUp: heading === null,
+    ...angles,
     rough,
     accuracyM: Math.round(i.fix.accuracyM),
     arrived,

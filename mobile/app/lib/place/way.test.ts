@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fmtBearing, fmtDistance } from '@rocks/core/format'
 import { t } from '@rocks/core/text'
-import { isArrived, wayView, WayThrottle, SLOW_AFTER_MS } from './way'
+import { arrowAngles, isArrived, wayView, WayThrottle, SLOW_AFTER_MS } from './way'
 import type { WayInput } from './way'
 
 // The fixture place sits 420 yd north-east of the start point (about 384 m at 45 degrees).
@@ -34,6 +34,16 @@ describe('isArrived', () => {
   it('AU-WAY-13 poor accuracy is never "here", whatever the distance [REQ-06]', () => {
     expect(isArrived({ distanceM: 3, accuracyM: 50.1, approx: false })).toBe(false)
     expect(isArrived({ distanceM: 3, accuracyM: 120, approx: true })).toBe(false)
+  })
+})
+
+describe('arrowAngles', () => {
+  it('AU-WAY-14 the arrow turns by bearing minus heading and the north mark by minus heading; with no heading it is north-up [REQ-06]', () => {
+    expect(arrowAngles(45, 90)).toEqual({ rotationDeg: 315, roseDeg: 270, northUp: false })
+    expect(arrowAngles(10, 350)).toEqual({ rotationDeg: 20, roseDeg: 10, northUp: false })
+    expect(arrowAngles(200, null)).toEqual({ rotationDeg: 200, roseDeg: 0, northUp: true })
+    expect(arrowAngles(200, Number.NaN)).toEqual({ rotationDeg: 200, roseDeg: 0, northUp: true })
+    expect(arrowAngles(0, 0)).toEqual({ rotationDeg: 0, roseDeg: 0, northUp: false })
   })
 })
 
