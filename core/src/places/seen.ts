@@ -19,6 +19,8 @@ export type LastSeen =
   | { kind: 'osm'; date: string; osmType: string; osmId: string; href: string; stale: boolean }
   | { kind: 'none'; stale: boolean }
 
+type WithoutStale<T> = T extends unknown ? Omit<T, 'stale'> : never
+
 const PHOTO_BY = /^(photo(graph)?\s+by|photo:)\s*/i
 
 /**
@@ -29,7 +31,7 @@ const PHOTO_BY = /^(photo(graph)?\s+by|photo:)\s*/i
 export function lastSeen(i: SeenInput): LastSeen {
   const mine = i.visitedOn ? i.visitedOn.slice(0, 10) : null
   let when = i.seen
-  let out: Omit<LastSeen, 'stale'>
+  let out: WithoutStale<LastSeen>
   if (mine && (!when || mine >= when)) {
     when = mine
     out = { kind: 'you', date: mine }
