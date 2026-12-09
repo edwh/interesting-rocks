@@ -1,34 +1,15 @@
-import type { AlertsPort, AlertsPlugin } from '@rocks/core/ports'
+import type { AlertsPort } from '@rocks/core/ports'
+import { isNativePlatform } from '../env'
+import type { AdapterEnv } from '../env'
+import { createBrowserPosition } from '../position/browser'
+import { createBrowserAlerts } from './browser'
+import { createPhoneAlerts } from './phone'
 
 /**
- * Milestone 1 has no alerts: the port exists so that Services is complete and the screens can ask `available`.
- * Every method rejects with `alerts_unavailable`; listeners are accepted and never fire. Milestone 2 replaces this
- * with the phone adapter that wraps the local plugin (architecture.md D-ARCH-12) and the web engine.
+ * The alerts port (alerts.md 2): the phone wraps the local plugin; a browser has the while-open mode only, decided by the
+ * page's own engine, so the port there holds permissions, the told-places store and the vibration. `available` is true
+ * only on the phone. Called with no argument by createServices, so the platform is read from the Capacitor bridge.
  */
-export function createAlerts(): AlertsPort {
-  const unavailable = (): Promise<never> => Promise.reject(new Error('alerts_unavailable'))
-  const methods: Record<keyof AlertsPlugin, unknown> = {
-    getCapabilities: unavailable,
-    checkPermissions: unavailable,
-    requestPermissions: unavailable,
-    openSettings: unavailable,
-    configure: unavailable,
-    setDataFiles: unavailable,
-    setMarks: unavailable,
-    start: unavailable,
-    stop: unavailable,
-    getStatus: unavailable,
-    drainOutbox: unavailable,
-    ackOutbox: unavailable,
-    takeTaps: unavailable,
-    ackTap: unavailable,
-    loadEngineState: unavailable,
-    applyStateOps: unavailable,
-    clearHistory: unavailable,
-    getDiagnostics: unavailable,
-    buzz: unavailable,
-    addListener: async () => ({ remove: async () => undefined }),
-    removeAllListeners: async () => undefined,
-  }
-  return { available: false, ...methods } as unknown as AlertsPort
+export function createAlerts(env: Pick<AdapterEnv, 'native'> = { native: isNativePlatform() }): AlertsPort {
+  return env.native ? createPhoneAlerts() : createBrowserAlerts({ position: createBrowserPosition() })
 }
