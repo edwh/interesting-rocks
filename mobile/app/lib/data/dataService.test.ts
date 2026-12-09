@@ -244,6 +244,21 @@ describe('the data service: first start and every cold start', () => {
     expect(await t.svc.user!.visitedIds()).toEqual(new Set(['a']))
   })
 
+  it('AU-DAT-09b in the browser a stored user database that cannot be used is the same failure as on the phone: openUser throws, the fallback runs, the stored copy is untouched [REQ-05][REQ-09]', async () => {
+    const a = await start()
+    const files = await (await import('../adapters/storage/fileStore')).openIdbFileStore(a.idb)
+    await files.put('me-db', new Uint8Array(8192).fill(3))
+    await expect(a.svc.openUser()).rejects.toBeInstanceOf(Error)
+    expect(a.svc.userInMemory).toBe(false)
+    const boot = a.svc.bootOpen(() => undefined)
+    await a.svc.openUserInMemory()
+    await boot
+    expect(a.svc.userInMemory).toBe(true)
+    await a.svc.user!.setVisited(snapFor('a', 'A', 'rocks', 5100000, -100000), '2026-12-01', 'local', 1)
+    await a.storage.flushDb()
+    expect(await files.get('me-db')).toEqual(new Uint8Array(8192).fill(3))
+  })
+
   it('AU-DAT-10 if the in-memory user database cannot be made either, the install that waits for it fails instead of hanging [REQ-05]', async () => {
     const t = await start()
     const failing = new DataService({

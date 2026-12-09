@@ -128,6 +128,13 @@ export class DataService {
 
   async openUser(): Promise<UserStore> {
     const u = await this.d.storage.openUser()
+    // The browser opens an empty session database itself when the stored copy is unreadable or from a newer app, and says
+    // why; here that is the same failure as on the phone, so boot takes its fallback and shows its banner.
+    const problem = (this.d.storage as { userDbProblem?: Error | null }).userDbProblem ?? null
+    if (problem !== null) {
+      await u.close().catch(() => undefined)
+      throw problem
+    }
     this._user = u
     this._userInMemory = false
     this.gate.resolve(u)
