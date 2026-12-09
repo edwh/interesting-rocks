@@ -26,7 +26,7 @@ describe('PlaceCardSheet', () => {
   it('CT-CARDSHEET-01 it reads the place and shows its name as the heading, with the facts and the credit [REQ-03]', async () => {
     const { w } = await open()
     expect(w.get('h2').text()).toBe('Sheepfold at Rydal')
-    expect(w.get('[data-testid=layer-card]').exists()).toBe(true)
+    expect(w.find('[data-testid=layer-card]').exists()).toBe(true)
     expect(w.findAll('[data-fact]').length).toBeGreaterThan(3)
     expect(w.get('[data-testid=card-credit]').text()).toBe('Photo: Jane Doe, CC BY-SA 2.0, via Geograph')
     expect(w.get('[data-testid=card-data]').text()).toContain('Wikidata (CC0)')

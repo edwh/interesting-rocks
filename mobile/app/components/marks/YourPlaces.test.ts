@@ -85,7 +85,7 @@ describe('YourPlaces', () => {
     const w = show({ tab: 'wanted' })
     expect(w.get('[data-testid=places-show-map]').attributes('disabled')).toBeDefined()
     expect(w.get('[data-testid=places-gpx]').attributes('disabled')).toBeDefined()
-    expect(w.get('[role=tablist]').exists()).toBe(true)
+    expect(w.find('[role=tablist]').exists()).toBe(true)
     expect(w.get('[data-testid=places-tab-wanted]').attributes('aria-selected')).toBe('true')
     expect(w.get('[data-testid=places-tab-visited]').attributes('aria-selected')).toBe('false')
   })
