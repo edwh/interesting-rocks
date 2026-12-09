@@ -1,7 +1,7 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-9 December 2026, 10:10. Resumed on another account of the pool; review round 2 and milestone 4 are running again.
+9 December 2026, 10:50. Five strands are running; see "Where it stands".
 
 ## In one paragraph
 
@@ -16,27 +16,30 @@ review pages, export to the corrections file, download and delete my data, deplo
 its tests pass, but it is not deployed anywhere. Sign-in and reports in the app are being built and
 proved against that server now.
 
-## Where it stands (9 December, 10:10)
+## Where it stands (9 December, 10:50)
 
-The pool ran out at 07:10 during review round 2. Work resumed at 09:45 on another account of the pool,
-which allows a limited amount of work in each five-hour window, so progress now comes in bursts.
+Five strands are running at once, each by its own agents:
 
-One run is doing everything that was unfinished, in this order:
+1. **Review round 2 and milestone 4** (one run): the open findings of review 2, the server follow-ups and the
+   sign-in, report and data-update screens; then the three review lenses that were cut off, second opinions and
+   fixes; then milestone 4 joined to the real server and proved. Record: `reviews/review-2-server-and-alerts.md`.
+2. **Google Play, internal testing only.** A signed release of the last fully proved state (the map and nearby
+   alerts, no sign-in yet) is being built from a separate checkout and taken to the internal testing track of
+   the owner's Play developer account, through his own browser. Nothing goes to any other track or to review.
+3. **The server on the owner's host**, at the app's own web address (requirement REQ-07 onwards needs it). It
+   waits for the new domain to be visible, then installs the service, the web entry and mail for the domain.
+4. **The advertisement slot** (REQ-18, decision I-21): stuck to the bottom of the screen, with a placeholder.
+5. **The website** (REQ-19): a placeholder site steering to the app, with the web map at reduced function.
+   It is built and tested locally; publishing it is a separate step after the server is in place.
 
-1. The open findings of review round 2 (nine in the server, two in the app), the server follow-ups, and
-   the unfinished milestone 4 screens (accounts and sign-in, Log a visit and My reports, data updates).
-2. The three review lenses that were cut off: the server's answers under load, the native side of alerts,
-   and whether the tests can fail. Each finding goes to a second agent told to refute it.
-3. Fixes for what is confirmed.
-4. Milestone 4 joined to the real server and proved in a browser and on the emulator.
+Private notes on the Play account, the host and the mail set-up are outside git, in
+`scripts/work/private/app-research/` (`play/`, `hosting.md`).
 
-After that come a review round for milestone 4 and a final `make verify` and emulator run.
-
-If this run is cut off again: it is the workflow `wf_ffca9dd2-9a1`, whose script is kept at
-`scripts/work/private/app-research/orchestration/wx.js` (not in git). In the same session it can be
-resumed from where it stopped. In a new session, say "continue the app build": finished agents' work is in
-git, `reviews/review-2-server-and-alerts.md` gives the state of each finding, and the list above is the
-order of what is left.
+Still to do after these: fit Google AdMob behind the advertisement slot if the owner opens an AdMob account
+(that means accepting Google's agreement, which is his to do; network advertisements also need a consent
+screen, a changed privacy notice and Play's declarations); publish the website; a second Play build with
+sign-in and reports; a review round for milestone 4, the advertisement slot and the website; a final
+`make verify` and emulator run.
 
 Decisions taken because of review round 2, for the owner to confirm (`design/decisions.md`):
 
