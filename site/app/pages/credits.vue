@@ -19,11 +19,11 @@
       </ul>
 
       <h2 id="photos">Photos</h2>
-      <p>Photos come from <a href="https://commons.wikimedia.org/" rel="noopener">Wikimedia Commons</a> and <a href="https://www.geograph.org.uk/" rel="noopener">Geograph</a>. Each one is shown with its author and licence (CC BY, CC BY-SA, CC0 or public domain) and a link to where it came from. Geograph photos used by the map are kept on this site's own server, as Geograph asks. Photos with no named author, or with a non-commercial or no-derivatives licence, are left out.</p>
+      <p>Photos come from <a href="https://commons.wikimedia.org/" rel="noopener">Wikimedia Commons</a> and <a href="https://www.geograph.org.uk/" rel="noopener">Geograph</a>. Each one is shown with its author and licence (CC BY, CC BY-SA, CC0 or public domain) and a link to where it came from. Geograph photos used by the map are kept on this site's own server, as Geograph asks. CC BY and CC BY-SA photos with no named author, and photos with a non-commercial or no-derivatives licence, are left out. A public-domain photo may have an unknown author, and is credited that way.</p>
       <p>The pictures of the app on this site show photos from Wikimedia Commons: the Angel of the North by David Wilson Clarke (CC BY 2.5) and Arbor Low by MichaelMaggs (CC BY-SA 4.0).</p>
 
       <h2 id="tiles">Map tiles</h2>
-      <p>The map is drawn on tiles from <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a>. Map &copy; OpenStreetMap contributors, available under the <a href="https://opendatacommons.org/licenses/odbl/" rel="noopener">Open Database Licence</a>. The tiles are fetched from tile.openstreetmap.org when you open the map page, and nowhere else on this site loads anything from another address.</p>
+      <p>The map is drawn on tiles from <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a>. Map &copy; OpenStreetMap contributors, available under the <a href="https://opendatacommons.org/licenses/odbl/" rel="noopener">Open Database Licence</a>. The tiles are fetched from tile.openstreetmap.org when you open the map page.</p>
 
       <h2 id="fonts">Fonts</h2>
       <p>The fonts are bundled with this site and are not fetched from a font service. All three are under the SIL Open Font Licence 1.1.</p>
@@ -41,7 +41,8 @@
       <p>If you look after one of these collections and would like its places on the map, we would be glad to hear from you: <a href="mailto:hello@interesting-rocks.org">hello@interesting-rocks.org</a>.</p>
 
       <h2 id="privacy">Your privacy</h2>
-      <p>This site sets no cookies and has no analytics. The notice for the app is at <a href="/privacy">/privacy</a>, and an account can be deleted at <a href="/account/delete">/account/delete</a>.</p>
+      <p>This site sets no cookies and has no analytics. Only the map page loads anything from another address: the map tiles from tile.openstreetmap.org (OpenStreetMap), and the photos of a place you open from upload.wikimedia.org and thumb.wikimedia.org (Wikimedia Commons). Your browser asks them directly, so they see your internet address and which tiles or photos it asks for, the part of the map you are looking at. Every other page loads only from this site.</p>
+      <p>The notice for the app is at <a href="/privacy">/privacy</a>, and an account can be deleted at <a href="/account/delete">/account/delete</a>.</p>
     </div>
   </div>
 </template>

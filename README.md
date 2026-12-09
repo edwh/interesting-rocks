@@ -129,8 +129,8 @@ every layer that is on, and on each place card).
 
 Not used, because their terms don't allow it: Atlas Obscura, the Woodland Trust Ancient Tree Inventory,
 the Megalithic Portal, the Ghostsigns archive (History of Advertising Trust), English Heritage's
-blue plaque data and the Milestone Society's database. Photos with non-commercial or no-derivatives licences, or with no named author, are
-dropped by the build.
+blue plaque data and the Milestone Society's database. Photos with non-commercial or no-derivatives licences, and CC BY or CC BY-SA
+photos with no named author, are dropped by the build. A public-domain photo may have an unknown author, and is credited that way.
 
 ## Licence
 
