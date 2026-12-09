@@ -10,7 +10,8 @@
 //   node scripts/app/check-matrix.mjs [--root DIR] [--json]
 //
 // Exit 1 when a requirement that is built (BUILT: REQ-01 to REQ-15, milestones 1 to 4) has no tagged test, or when a
-// tag names a requirement that requirements.md does not list; 0 otherwise. Not yet done (testing.md 10): per-level
+// tag names a requirement that requirements.md does not list, or when a test file that imports only fakes carries a
+// tag other than REQ-15 (a test of the test equipment proves no product requirement); 0 otherwise. Not yet done (testing.md 10): per-level
 // minimums from docs/app/test-matrix.json, named anchor ids, and reading test-results/ to see the tests ran and
 // passed.
 import { readdirSync, readFileSync } from 'node:fs'
@@ -195,6 +196,30 @@ export function extractTitles(src, lang) {
   return out
 }
 
+const RUNNER = /^(vitest|node:|@vue\/test-utils$|@playwright\/test$)/
+const FAKE = /(^|\/)(fakes?|fake-[\w-]+)(\.[mc]?[jt]s)?$/
+
+/** The modules a TypeScript or Node source imports at run time (import type is left out: it runs nothing). */
+export function importsOf(src) {
+  const code = codeOnly(src)
+  const out = []
+  for (const m of code.matchAll(/(?:^|[;\n])\s*(import|export)\b(\s+type\b)?(?:[^;'"`]*?\bfrom\s*|\s*)(['"])/g)) {
+    if (m[2]) continue
+    const str = readString(src, m.index + m[0].length - 1)
+    if (str) out.push(str[0])
+  }
+  return out
+}
+
+/**
+ * True when a test file imports nothing but test runners and fakes: it can only test the fakes, which are test
+ * equipment, so it may carry no requirement but REQ-15 (review 2, TQ-07).
+ */
+export function testsOnlyFakes(src) {
+  const mods = importsOf(src).filter((p) => !RUNNER.test(p))
+  return mods.length > 0 && mods.every((p) => FAKE.test(p))
+}
+
 function langOf(path) {
   if (/\.(test\.(ts|mts|js|mjs)|e2e\.ts)$/.test(path)) return 'ts'
   if (path.endsWith('_test.go')) return 'go'
@@ -217,6 +242,7 @@ export function matrix(root) {
   const known = new Set(reqs.map((r) => r.id))
   const byReq = Object.fromEntries(reqs.map((r) => [r.id, { ...Object.fromEntries(LEVELS.map((l) => [l, 0])), total: 0 }]))
   const unknown = []
+  const fakeOnly = []
   let skipped = 0
   let tests = 0
   for (const top of SCAN) {
@@ -224,7 +250,9 @@ export function matrix(root) {
       const rel = relative(root, file).split('\\').join('/')
       const lang = langOf(rel)
       if (!lang) continue
-      for (const { title, skipped: isSkipped } of extractTitles(readFileSync(file, 'utf8'), lang)) {
+      const src = readFileSync(file, 'utf8')
+      const ofFakes = lang === 'ts' && testsOnlyFakes(src)
+      for (const { title, skipped: isSkipped } of extractTitles(src, lang)) {
         const tags = tagsOf(title, lang)
         if (!tags.length) continue
         if (isSkipped) { skipped++; continue }
@@ -232,6 +260,7 @@ export function matrix(root) {
         const level = levelOf(title)
         for (const tag of tags) {
           if (!known.has(tag)) { unknown.push({ tag, file: rel, title }); continue }
+          if (ofFakes && tag !== 'REQ-15') { fakeOnly.push({ tag, file: rel, title }); continue }
           byReq[tag][level]++
           byReq[tag].total++
         }
@@ -239,7 +268,7 @@ export function matrix(root) {
     }
   }
   const missing = BUILT.filter((id) => !byReq[id] || byReq[id].total === 0)
-  return { reqs, byReq, missing, unknown, skipped, tests }
+  return { reqs, byReq, missing, unknown, fakeOnly, skipped, tests }
 }
 
 function main(argv) {
@@ -260,7 +289,8 @@ function main(argv) {
   }
   for (const id of m.missing) console.error(`check-matrix: ${id} is built but no test carries [${id}]: no test`)
   for (const u of m.unknown) console.error(`check-matrix: ${u.file}: "${u.title}" names ${u.tag}, which docs/app/requirements.md does not list`)
-  return m.missing.length || m.unknown.length ? 1 : 0
+  for (const u of m.fakeOnly) console.error(`check-matrix: ${u.file}: "${u.title}" names ${u.tag}, but the file imports only fakes, which no product change can make fail: tag it [REQ-15]`)
+  return m.missing.length || m.unknown.length || m.fakeOnly.length ? 1 : 0
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) process.exitCode = main(process.argv.slice(2))

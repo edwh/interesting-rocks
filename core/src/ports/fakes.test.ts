@@ -102,8 +102,10 @@ describe('MemoryPrefs', () => {
   })
 })
 
+// The fakes are test equipment: their tests carry REQ-15, not the requirement of the port they stand in for, since
+// no change to the product can make them fail (review 2, TQ-07).
 describe('MemorySecureStore', () => {
-  it('CU-PORT-11 get is null when absent, set and remove round-trip [REQ-14]', async () => {
+  it('CU-PORT-11 get is null when absent, set and remove round-trip [REQ-15]', async () => {
     const s = new MemorySecureStore()
     expect(await s.get('ir.device.token')).toBeNull()
     await s.set('ir.device.token', 'abc')
@@ -112,7 +114,7 @@ describe('MemorySecureStore', () => {
     expect(await s.get('ir.device.token')).toBeNull()
   })
 
-  it('CU-PORT-12 failNextGet answers null once for a key that exists, then recovers [REQ-14]', async () => {
+  it('CU-PORT-12 failNextGet answers null once for a key that exists, then recovers [REQ-15]', async () => {
     const s = new MemorySecureStore()
     await s.set('k', 'v')
     s.failNextGet()
@@ -120,7 +122,7 @@ describe('MemorySecureStore', () => {
     expect(await s.get('k')).toBe('v')
   })
 
-  it('CU-PORT-13 the failure switch rejects writes and reads null [REQ-14]', async () => {
+  it('CU-PORT-13 the failure switch rejects writes and reads null [REQ-15]', async () => {
     const s = new MemorySecureStore()
     await s.set('k', 'v')
     s.setFailing(true)
@@ -133,7 +135,7 @@ describe('MemorySecureStore', () => {
 })
 
 describe('MemoryFiles', () => {
-  it('CU-PORT-14 writeText, append, readText and remove round-trip, and a missing file reads null [REQ-14]', async () => {
+  it('CU-PORT-14 writeText, append, readText and remove round-trip, and a missing file reads null [REQ-15]', async () => {
     const f = new MemoryFiles()
     expect(await f.readText('logs/a.txt')).toBeNull()
     await f.writeText('logs/a.txt', 'one\n')
@@ -146,7 +148,7 @@ describe('MemoryFiles', () => {
     await f.remove('logs/a.txt')
   })
 
-  it('CU-PORT-15 exportFile records the export and answers as told [REQ-14]', async () => {
+  it('CU-PORT-15 exportFile records the export and answers as told [REQ-15]', async () => {
     const f = new MemoryFiles()
     expect(await f.exportFile({ fileName: 'log.txt', mime: 'text/plain', text: 'x' })).toBe('shared')
     f.exportResult = 'cancelled'
@@ -154,7 +156,7 @@ describe('MemoryFiles', () => {
     expect(f.exported.map((e) => e.fileName)).toEqual(['log.txt', 'b.txt'])
   })
 
-  it('CU-PORT-16 the failure switch rejects every call [REQ-14]', async () => {
+  it('CU-PORT-16 the failure switch rejects every call [REQ-15]', async () => {
     const f = new MemoryFiles()
     await f.writeText('a', 'x')
     f.setFailing(true)

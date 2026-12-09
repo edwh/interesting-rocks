@@ -62,7 +62,8 @@ describe('SecureStore unreadable keystore', () => {
     expect(await s.get('ir.device.token')).toBeNull()
   })
 
-  it('AU-ADAPT-23 the fake can be told to fail: the next reads answer null and writes can reject [REQ-14]', async () => {
+  // a test of the fake alone, so it proves the test equipment (REQ-15), not privacy (review 2, TQ-07)
+  it('AU-ADAPT-23 the fake can be told to fail: the next reads answer null and writes can reject [REQ-15]', async () => {
     const s = new FakeSecureStore()
     await s.set('ir.k', 'v')
     s.failNextGet(2)

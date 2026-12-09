@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { dirname, join } from 'node:path'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { BUILT, M1, extractTitles, levelOf, matrix, parseRequirements, tagsOf } from './check-matrix.mjs'
+import { BUILT, M1, extractTitles, importsOf, levelOf, matrix, parseRequirements, tagsOf, testsOnlyFakes } from './check-matrix.mjs'
 
 const script = fileURLToPath(new URL('./check-matrix.mjs', import.meta.url))
 const repo = fileURLToPath(new URL('../..', import.meta.url))
@@ -145,6 +145,25 @@ test('ST-MATRIX-10 a tag is REQ-nn in square brackets, one or a list; REQ-nn in 
   assert.equal(matrix(root).byReq['REQ-16'].total, 0)
 })
 
+test('ST-MATRIX-11 a test file that imports only fakes may carry only [REQ-15]: a product tag there fails and is named, and is not counted [REQ-15]', () => {
+  const fakesOnly = "import { describe, expect, it } from 'vitest'\nimport type { SecureStore } from '@rocks/core/ports'\nimport {\n  MemoryFiles,\n} from './fakes'\nimport { FakeLog } from '../log/fake'\n"
+  assert.deepEqual(importsOf(fakesOnly), ['vitest', './fakes', '../log/fake'])
+  assert.equal(testsOnlyFakes(fakesOnly), true)
+  assert.equal(testsOnlyFakes(`${fakesOnly}import { createStore } from './store'\n`), false, 'a product module is tested too')
+  assert.equal(testsOnlyFakes("import { it } from 'vitest'\nconst s = 'x'\n"), false, 'no import at all is not a test of fakes')
+  const root = tree({
+    'core/src/a.test.ts': allM1,
+    'core/src/ports/fakes.test.ts': `${fakesOnly}it('CU-F-01 the fake answers as told [REQ-14]', () => {})\nit('CU-F-02 the fake fails when told [REQ-15]', () => {})`,
+    'core/src/b.test.ts': `${fakesOnly}import { realThing } from './real'\nit('CU-F-03 the product with a fake [REQ-14]', () => {})`,
+  })
+  const m = matrix(root)
+  assert.deepEqual(m.fakeOnly, [{ tag: 'REQ-14', file: 'core/src/ports/fakes.test.ts', title: 'CU-F-01 the fake answers as told [REQ-14]' }])
+  assert.equal(m.byReq['REQ-14'].total, 2, 'the BUILT line and CU-F-03, not CU-F-01')
+  const r = spawnSync('node', [script, '--root', root], { encoding: 'utf8' })
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /fakes\.test\.ts.*CU-F-01.*imports only fakes/)
+})
+
 test('ST-MATRIX-07 the real requirements file lists REQ-01 onwards with no gap, and the real repository covers every built requirement (REQ-01 to REQ-15) [REQ-15]', () => {
   const reqs = parseRequirements(readFileSync(join(repo, 'docs/app/requirements.md'), 'utf8'))
   assert.ok(reqs.length >= 15, `${reqs.length} requirements`)
@@ -154,4 +173,5 @@ test('ST-MATRIX-07 the real requirements file lists REQ-01 onwards with no gap, 
   const m = matrix(repo)
   assert.deepEqual(m.missing, [])
   assert.deepEqual(m.unknown, [])
+  assert.deepEqual(m.fakeOnly, [])
 })
