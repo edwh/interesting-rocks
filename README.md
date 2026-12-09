@@ -101,11 +101,15 @@ what was not checked and why, and what to do next); every change with its old an
 
 To take the results: `node scripts/checker/check.mjs accept RUN` (or `--layers a,b` for some layers). It puts
 the run's fetched files in place, rebuilds the layers and stops: look at the changes, test, and commit by hand.
-It refuses while an alarm is unexamined; name each with `--alarm CODE` once you have looked.
-`node scripts/checker/check.mjs undo` puts everything back.
+It refuses while an alarm is unexamined, including an alarm on another layer that the chosen ones change through
+claims; name each with `--alarm CODE` once you have looked. `node scripts/checker/check.mjs undo` puts back the
+newest accept, and refuses if a file changed since.
 
-To run it weekly: `scripts/checker/systemd/install.sh --enable` (a systemd user timer, Sunday 03:30, low
-priority). To stop: `scripts/checker/systemd/uninstall.sh`. More in `scripts/checker/README.md`.
+It runs weekly from a systemd user timer (Sunday 03:30, low priority, an 11-hour limit of its own), installed with
+`scripts/checker/systemd/install.sh --enable`. A run that could check nothing exits 1 and the unit shows as
+failed; `status` warns when no check has finished for two weeks. To switch the timer off:
+`systemctl --user disable --now rocks-source-check.timer`; to remove it: `scripts/checker/systemd/uninstall.sh`.
+More in `scripts/checker/README.md`.
 
 ## Usage rights
 
