@@ -80,6 +80,14 @@ describe('the Nearby alerts view', () => {
     expect(w.get('[data-testid=alerts-mode]').text()).toContain(t('alerts.mode.unavailable'))
     expect((w.get('[data-testid=alerts-mode-whileOpen]').element as HTMLInputElement).disabled).toBe(false)
   })
+
+  it('CT-ALERT-14b with exploring chosen the view says a phone on silent will not buzz; with the other choices it says nothing [REQ-12]', () => {
+    expect(view({ mode: 'off' }).find('[data-testid=alerts-silent-note]').exists()).toBe(false)
+    expect(view({ mode: 'whileOpen' }).find('[data-testid=alerts-silent-note]').exists()).toBe(false)
+    const note = view({ mode: 'exploring' }).get('[data-testid=alerts-silent-note]').text()
+    expect(note).toBe(t('alerts.mode.silent_note'))
+    expect(note).toContain('silent')
+  })
 })
 
 describe('the settings form', () => {

@@ -73,6 +73,8 @@ const options = [
         </span>
       </label>
     </fieldset>
+    <!-- An exploring alert is a notification, and a phone on silent or do not disturb does not vibrate for one. -->
+    <p v-if="mode === 'exploring'" class="silent-note" data-testid="alerts-silent-note">{{ t('alerts.mode.silent_note') }}</p>
 
     <AlertSettingsForm
       :settings="settings" :units="units" :layer-summary="layerSummary" :silenced="setup.silencedChannel" :phone="phone" :forgot="forgot"
@@ -104,5 +106,6 @@ const options = [
 .mode-text { display: flex; flex-direction: column; }
 .mode-label { font-size: var(--fs-body); }
 .mode-hint { color: var(--muted); font-size: var(--fs-small); line-height: var(--lh-small); }
+.silent-note { margin: 0 0 var(--s-4); color: var(--muted); font-size: var(--fs-small); line-height: var(--lh-small); }
 .mode-off .mode-label { color: var(--muted); }
 </style>

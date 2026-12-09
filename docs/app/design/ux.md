@@ -1781,6 +1781,7 @@ alerts.md's `AlertSettings`.
 | `mode.exploring_hint` | Keeps watching your position, even with the screen off, and sends a notification. A notice stays on screen the whole time, with a Stop button. |
 | `mode.unavailable` | Exploring needs an Android phone. "While the app is open" works here. |
 | `mode.unavailable_ios` | On iPhone, alerts with the app closed come in a later version. "While the app is open" works now. |
+| `mode.silent_note` | On silent or do not disturb your phone will not buzz. Set it to vibrate, or let Interesting Rocks through do not disturb. |
 | `status.off` | Nearby alerts are off. |
 | `status.open` | Buzzes while the app is open. |
 | `status.ready` | Exploring is ready to start. |
