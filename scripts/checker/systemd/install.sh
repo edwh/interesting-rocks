@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Install the weekly source check as a systemd user timer.
+# Usage: scripts/checker/systemd/install.sh [--enable]
+#   Without --enable it writes the unit files and checks them, but starts nothing.
+#   With --enable it also enables and starts the timer (the first check runs at the next Sunday 03:30, or at once
+#   if one was missed). Remove with scripts/checker/systemd/uninstall.sh.
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+REPO="$(cd "$HERE/../../.." && pwd)"
+UNIT=rocks-source-check
+DEST="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+
+NODE="$(command -v node || true)"
+[ -n "$NODE" ] || { echo "node is not on PATH: open a shell where node works and run this again" >&2; exit 1; }
+NODE="$(readlink -f "$NODE")"
+MAJOR="$("$NODE" -p 'process.versions.node.split(".")[0]')"
+[ "$MAJOR" -ge 22 ] || { echo "Node 22 or newer is needed (found $MAJOR)" >&2; exit 1; }
+PY="$(command -v python3 || true)"
+[ -n "$PY" ] || { echo "python3 is not on PATH" >&2; exit 1; }
+# The folders the service needs on its PATH: Node's, the claude tool's (when installed; without it the advisory
+# step leaves its items queued), python3's, and the system's.
+DIRS="$(dirname "$NODE")"
+CLAUDE="$(command -v claude || true)"
+[ -n "$CLAUDE" ] && DIRS="$DIRS:$(dirname "$CLAUDE")"
+DIRS="$DIRS:$(dirname "$PY"):/usr/local/bin:/usr/bin:/bin"
+
+mkdir -p "$DEST"
+# Fill in the template (| is the sed separator, so paths with / are fine).
+sed -e "s|@REPO@|$REPO|g" -e "s|@NODE@|$NODE|g" -e "s|@PATH@|$DIRS|g" "$HERE/$UNIT.service.in" > "$DEST/$UNIT.service"
+cp "$HERE/$UNIT.timer" "$DEST/$UNIT.timer"
+systemd-analyze --user verify "$DEST/$UNIT.service" "$DEST/$UNIT.timer"
+systemctl --user daemon-reload
+echo "installed $DEST/$UNIT.service and $UNIT.timer"
+echo "  node: $NODE"
+echo "  claude: ${CLAUDE:-not found (the advisory AI step will leave its items queued)}"
+if [ "${1:-}" = "--enable" ]; then
+  systemctl --user enable --now "$UNIT.timer"
+  systemctl --user list-timers "$UNIT.timer" --no-pager
+else
+  echo "not enabled: run  systemctl --user enable --now $UNIT.timer  (or this script with --enable)"
+fi
+# A user timer runs only while the user's systemd instance runs; lingering keeps it running without a login.
+if [ "$(loginctl show-user "$USER" -p Linger --value 2>/dev/null || echo no)" != "yes" ]; then
+  echo "note: lingering is off, so the timer runs only while you are logged in (loginctl enable-linger to change that)"
+fi

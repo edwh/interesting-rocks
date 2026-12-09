@@ -1,0 +1,11 @@
+# Weekly, early on Sunday morning. Persistent: a week missed while the machine was off runs at the next start.
+[Unit]
+Description=Weekly check of the Interesting Rocks map's sources
+
+[Timer]
+OnCalendar=Sun *-*-* 03:30:00
+Persistent=true
+RandomizedDelaySec=30min
+
+[Install]
+WantedBy=timers.target

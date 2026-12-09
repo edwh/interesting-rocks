@@ -11,6 +11,8 @@
 # The corrections round trip of the server (design server.md 8.4): its golden files compare lines exactly.
 /scripts/layers/test/** text=auto eol=lf
 /scripts/layers/apply-corrections.mjs text eol=lf
+# The source checker: its systemd unit files are read by systemd and must stay LF.
+/scripts/checker/** text=auto eol=lf
 /.circleci/** text eol=lf
 *.sh text eol=lf
 *.mk text eol=lf

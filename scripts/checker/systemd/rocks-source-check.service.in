@@ -1,0 +1,24 @@
+# The weekly source check of the Interesting Rocks map, as a systemd user service. A template: install.sh fills in
+# @REPO@, @NODE@ and @PATH@ (a user service gets no login shell, so Node, which is often installed per user, must
+# be named with its full path, and so must the folder of the claude tool for the advisory AI step).
+# It reports only: it never changes the published data, commits or pushes.
+[Unit]
+Description=Interesting Rocks: check the map's sources for changes (report only)
+Documentation=file://@REPO@/scripts/checker/README.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=@REPO@
+Environment=PATH=@PATH@
+Environment=LANG=C.UTF-8
+ExecStart=@NODE@ @REPO@/scripts/checker/check.mjs run --timer
+# Low priority on a shared machine: the lowest CPU niceness, batch scheduling and idle disk priority, inherited by
+# every fetch script it starts. The check also waits (up to 4 hours) while the load average is high.
+Nice=19
+CPUSchedulingPolicy=batch
+IOSchedulingClass=idle
+# A time limit for the whole run (the slowest sources take an hour or two; a wait for a quiet machine up to four).
+TimeoutStartSec=12h
+# A oneshot unit never runs twice at once; the checker's own lock also stops a run by hand overlapping it.
