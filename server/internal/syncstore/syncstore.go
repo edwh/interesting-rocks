@@ -298,13 +298,17 @@ func nullStr(s string) any {
 	return s
 }
 
-// Sync pushes the rows and pulls the account's changes after the cursor, in one transaction (E10).
+// Sync pushes the rows and pulls the account's changes after the cursor, in one transaction (E10). When a new row
+// would take the account past MaxRows, that row is left out, the rest of the batch is still applied and committed,
+// and the answer is ErrFull (409 sync_full) with nothing pulled: the client keeps its rows and sends them again,
+// and the rows already applied are then no-ops.
 func Sync(ctx context.Context, db *store.DB, now time.Time, userID int64, syncID, deviceID, cursor string, limit int, items []map[string]any) (Result, error) {
 	res := Result{Items: []Row{}, Lost: []LostRow{}, Rejected: []Rejected{}}
 	since, err := ParseCursor(cursor, syncID)
 	if err != nil {
 		return res, err
 	}
+	full := false
 	err = db.Tx(ctx, func(tx *sql.Tx) error {
 		var top int64
 		if err := tx.QueryRowContext(ctx, `SELECT value FROM counters WHERE name = 'sync'`).Scan(&top); err != nil {
@@ -346,7 +350,10 @@ func Sync(ctx context.Context, db *store.DB, now time.Time, userID int64, syncID
 			}
 			if stored == nil {
 				if count >= MaxRows {
-					return ErrFull
+					// D-API-27: only the rows that would add past the cap are refused; the rest of the batch,
+					// updates of rows that exist above all, is still applied (review round 2, SL-04).
+					full = true
+					continue
 				}
 				count++
 			}
@@ -370,6 +377,9 @@ func Sync(ctx context.Context, db *store.DB, now time.Time, userID int64, syncID
 				return err
 			}
 			res.Accepted++
+		}
+		if full {
+			return nil // commit what was applied; the answer is sync_full, so nothing is pulled
 		}
 		rows, err := tx.QueryContext(ctx, `SELECT kind, place_id, present, day, at_ms, device_id, name, layer, lat5, lon5, seq FROM sync_items
 			WHERE user_id = ? AND seq > ? ORDER BY seq LIMIT ?`, userID, since, limit+1)
@@ -406,6 +416,9 @@ func Sync(ctx context.Context, db *store.DB, now time.Time, userID int64, syncID
 	})
 	if err != nil {
 		return Result{}, err
+	}
+	if full {
+		return Result{}, ErrFull
 	}
 	return res, nil
 }
