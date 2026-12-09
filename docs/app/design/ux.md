@@ -199,7 +199,7 @@ dismissible by Back, and does not come back once seen (`prefs.welcomeSeen`). (RE
 | `title` | Interesting Rocks |
 | `lede` | Land art, sculpture and odd corners of Britain. Tap a place for photos and directions, and mark it visited. |
 | `offline` | Works without a signal. The places are kept on this phone. |
-| `position` | The app does not send your position. Online map detail lets OpenStreetMap see roughly the area the map shows, and a report you send says how near the place you were. |
+| `position` | Your position is sent only with a report you write, to help place things, and you can leave it out. Online map detail lets OpenStreetMap see roughly the area the map shows. |
 | `account` | You do not need an account to look around or keep a list. Sign in only to send reports. |
 | `go` | See the map |
 | `privacy` | How your information is used |
@@ -421,7 +421,7 @@ while following; if no fix arrives for 30 s the chip reads `loc.lost`. Accuracy 
 | key (prefix `loc.`) | text |
 |---|---|
 | `explain_title` | Show where you are |
-| `explain_body` | Interesting Rocks shows your position on the map and the distance to places. It does not send your position; with online map detail on, OpenStreetMap sees roughly the area the map shows. |
+| `explain_body` | Interesting Rocks shows your position on the map and the distance to places. It sends your position only with a report you write, and you can leave it out; with online map detail on, OpenStreetMap sees roughly the area the map shows. |
 | `explain_allow` | Allow location |
 | `explain_later` | Not now |
 | `denied_title` | Location is off for this app |

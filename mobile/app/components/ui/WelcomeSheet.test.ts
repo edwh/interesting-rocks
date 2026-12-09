@@ -36,7 +36,7 @@ describe('WelcomeSheet', () => {
       'Interesting Rocks',
       'Land art, sculpture and odd corners of Britain.',
       'Works without a signal. The places are kept on this phone.',
-      'The app does not send your position.',
+      'Your position is sent only with a report you write, to help place things, and you can leave it out.',
       'You do not need an account to look around or keep a list.',
       'See the map',
       'How your information is used',
