@@ -147,7 +147,12 @@ export async function runCheck(o) {
     // Which jobs are due, and which can say cheaply that nothing changed.
     const force = o.force || []
     const decisions = {}
+    const only = o.only || []
     for (const job of pl.jobs) {
+      if (only.length && !only.includes(job.name) && !job.writes.some((s) => only.includes(s))) {
+        decisions[job.name] = { due: false, reason: 'not chosen with --only' }
+        continue
+      }
       const d = isDue(job, state.jobs[job.name], started, force, { slackDays: config.slackDays, retryFailedDays: config.retryFailedDays })
       decisions[job.name] = { ...d }
       if (d.due && job.probe && !force.includes('all') && !force.includes(job.name) && !job.writes.some((s) => force.includes(s))) {
@@ -164,6 +169,12 @@ export async function runCheck(o) {
     let osm = null
     const treeOsm = path.join(tree, config.workRaw, 'osm')
     if (config.osm) {
+      // The first time, the index the normal pipeline built is the starting point (a copy of the small index files,
+      // never of the extract), so an unchanged extract needs no download.
+      const sharedOsm = path.join(o.repo, config.osm.sharedDir)
+      if (!fs.existsSync(path.join(p.osm, 'poi.meta.json')) && fs.existsSync(path.join(sharedOsm, 'poi.meta.json'))) {
+        for (const f of ['poi.jsonl', 'poi.osm.pbf', 'poi.meta.json']) if (fs.existsSync(path.join(sharedOsm, f))) copyFile(path.join(sharedOsm, f), path.join(p.osm, f))
+      }
       const wanted = pl.jobs.some((j) => j.osm && decisions[j.name].due)
       if (wanted) {
         log('OpenStreetMap: asking Geofabrik for the date of its extract')

@@ -2,7 +2,7 @@
 // The source checker: re-reads the sources the map uses, in a copy of the repository, and reports what changed
 // since the data that is published. It never changes the published data by itself. See scripts/checker/README.md.
 //
-//   node scripts/checker/check.mjs run [--force NAME,...|all] [--no-judge] [--judge-limit N] [--no-load-wait] [--timer]
+//   node scripts/checker/check.mjs run [--force NAME,...|all] [--only NAME,...] [--no-judge] [--judge-limit N] [--no-load-wait] [--timer]
 //   node scripts/checker/check.mjs judge [RUN] [--limit N] [--calls N]
 //   node scripts/checker/check.mjs accept RUN [--layers a,b] [--alarm CODE]...
 //   node scripts/checker/check.mjs undo [ACCEPT]
@@ -28,7 +28,7 @@ async function main(argv) {
     args: argv, allowPositionals: true,
     options: {
       repo: { type: 'string' }, config: { type: 'string' }, 'tool-dir': { type: 'string' },
-      force: { type: 'string' }, 'no-judge': { type: 'boolean' }, 'judge-limit': { type: 'string' }, 'no-load-wait': { type: 'boolean' }, timer: { type: 'boolean' },
+      force: { type: 'string' }, only: { type: 'string' }, 'no-judge': { type: 'boolean' }, 'judge-limit': { type: 'string' }, 'no-load-wait': { type: 'boolean' }, timer: { type: 'boolean' },
       limit: { type: 'string' }, calls: { type: 'string' }, layers: { type: 'string' }, alarm: { type: 'string', multiple: true }, help: { type: 'boolean' },
     },
   })
@@ -44,7 +44,7 @@ async function main(argv) {
     try { os.setPriority(19) } catch { /* not allowed: carry on */ }
     const config = loadConfig(configFile)
     const judgeOn = !a['no-judge'] && config.judge?.enabled && (!a.timer || config.judge.onTimer)
-    const r = await runCheck({ ...common, force: (a.force || '').split(',').filter(Boolean), judge: judgeOn, judgeLimit: num(a['judge-limit']),
+    const r = await runCheck({ ...common, force: (a.force || '').split(',').filter(Boolean), only: (a.only || '').split(',').filter(Boolean), judge: judgeOn, judgeLimit: num(a['judge-limit']),
       loadWait: !a['no-load-wait'], log: (l) => console.log(l) })
     console.log(r.message)
     return 0
