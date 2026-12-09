@@ -1,23 +1,27 @@
 #!/usr/bin/env node
-// The requirement matrix (testing.md section 10, as built for milestone 1). It reads the requirement ids from
+// The requirement matrix (testing.md section 10, as built). It reads the requirement ids from
 // docs/app/requirements.md, finds every test title in core/, mobile/ (app, e2e and the plugins' Kotlin tests),
-// scripts/app/ and server/, and counts the [REQ-nn] tags (Kotlin writes REQ-nn without brackets) by level. The level
-// is the prefix of the test id that starts the title (CU, AU, CT, SV, JV, RB, DB, ST, BE, EM); a title without one
-// counts as "other". A skipped, todo or fixme test is not counted. Test groups (describe) are not tests.
+// scripts/app/, scripts/layers/ and server/, and counts the [REQ-nn] tags (Kotlin writes REQ-nn without brackets) by
+// level. The level is the prefix of the test id that starts the title (CU, AU, CT, SV, JV, RB, DB, ST, BE, EM); a
+// title without one counts as "other". A skipped, todo or fixme test is not counted. Test groups (describe) are not
+// tests.
 //
 //   node scripts/app/check-matrix.mjs [--root DIR] [--json]
 //
-// Exit 1 when a requirement that milestone 1 covers has no tagged test, or when a tag names a requirement that
-// requirements.md does not list; 0 otherwise. Not yet done (testing.md 10): per-level minimums from
-// docs/app/test-matrix.json, named anchor ids, and reading test-results/ to see the tests ran and passed.
+// Exit 1 when a requirement that is built (BUILT: REQ-01 to REQ-15, milestones 1 to 4) has no tagged test, or when a
+// tag names a requirement that requirements.md does not list; 0 otherwise. Not yet done (testing.md 10): per-level
+// minimums from docs/app/test-matrix.json, named anchor ids, and reading test-results/ to see the tests ran and
+// passed.
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 /** The requirements milestone 1 ("the map in your pocket") must show proof for. */
 export const M1 = ['REQ-01', 'REQ-02', 'REQ-03', 'REQ-04', 'REQ-05', 'REQ-06', 'REQ-09', 'REQ-13', 'REQ-15']
+/** The requirements built so far (milestones 1 to 4): each must show a tagged test. */
+export const BUILT = Array.from({ length: 15 }, (_, i) => `REQ-${String(i + 1).padStart(2, '0')}`)
 export const LEVELS = ['CU', 'AU', 'CT', 'SV', 'JV', 'RB', 'DB', 'ST', 'BE', 'EM', 'other']
-const SCAN = ['core', 'mobile', 'scripts/app', 'server']
+const SCAN = ['core', 'mobile', 'scripts/app', 'scripts/layers', 'server']
 const SKIP_DIRS = new Set(['node_modules', '.git', '.nuxt', '.output', '.output-e2e', 'build', 'dist', '.gradle', 'test-results', '.data'])
 const SKIPPED_MODIFIERS = new Set(['skip', 'todo', 'fixme', 'skipIf', 'runIf'])
 const TAG = /\bREQ-(\d{2})\b/g
@@ -136,7 +140,7 @@ export function matrix(root) {
       }
     }
   }
-  const missing = M1.filter((id) => !byReq[id] || byReq[id].total === 0)
+  const missing = BUILT.filter((id) => !byReq[id] || byReq[id].total === 0)
   return { reqs, byReq, missing, unknown, skipped, tests }
 }
 
@@ -147,16 +151,16 @@ function main(argv) {
   if (argv.includes('--json')) {
     console.log(JSON.stringify(m, null, 2))
   } else {
-    console.log('Tagged tests per requirement and level (* = milestone 1 must have one):')
+    console.log('Tagged tests per requirement and level (* = built, so it must have one):')
     for (const r of m.reqs) {
       const c = m.byReq[r.id]
       const levels = LEVELS.filter((l) => c[l]).map((l) => `${l} ${c[l]}`).join('  ')
-      const mark = M1.includes(r.id) ? '*' : ' '
-      console.log(`${mark} ${r.id} ${r.name.padEnd(22)} ${String(c.total).padStart(4)}  ${levels || (M1.includes(r.id) ? 'no test' : '-')}`)
+      const mark = BUILT.includes(r.id) ? '*' : ' '
+      console.log(`${mark} ${r.id} ${r.name.padEnd(22)} ${String(c.total).padStart(4)}  ${levels || (BUILT.includes(r.id) ? 'no test' : '-')}`)
     }
     console.log(`${m.tests} tagged tests; ${m.skipped} skipped ones not counted`)
   }
-  for (const id of m.missing) console.error(`check-matrix: ${id} is covered by milestone 1 but no test carries [${id}]: no test`)
+  for (const id of m.missing) console.error(`check-matrix: ${id} is built but no test carries [${id}]: no test`)
   for (const u of m.unknown) console.error(`check-matrix: ${u.file}: "${u.title}" names ${u.tag}, which docs/app/requirements.md does not list`)
   return m.missing.length || m.unknown.length ? 1 : 0
 }
