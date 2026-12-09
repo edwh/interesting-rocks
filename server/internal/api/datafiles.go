@@ -16,7 +16,8 @@ func init() {
 			// E26. The in-flight cap and the handler deadline of the pipeline do not apply under /data/.
 			{Pattern: "GET /data/{file}", Who: Anyone, Limits: []Limit{{"data_ip", ByIP}}, Handler: func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Access-Control-Allow-Origin", "*")
-				err := files.Serve(w, r, r.PathValue("file"))
+				key, _ := s.clientKey(r) // at most datafiles.PerClient downloads per address (SD-4)
+				err := files.ServeFor(w, r, r.PathValue("file"), key)
 				switch {
 				case err == nil:
 				case errors.Is(err, datafiles.ErrNotFound):

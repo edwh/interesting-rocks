@@ -194,6 +194,96 @@ func TestDownloadsCapped(t *testing.T) {
 	})
 }
 
+// deadlineWriter records the write deadlines set through http.ResponseController and the time of each write.
+type deadlineWriter struct {
+	*httptest.ResponseRecorder
+	mu        sync.Mutex
+	deadlines []time.Time
+	writes    int
+	bad       []string
+}
+
+func (d *deadlineWriter) SetWriteDeadline(t time.Time) error {
+	d.mu.Lock()
+	d.deadlines = append(d.deadlines, t)
+	d.mu.Unlock()
+	return nil
+}
+
+func (d *deadlineWriter) Write(p []byte) (int, error) {
+	d.mu.Lock()
+	now := time.Now()
+	if len(d.deadlines) == 0 || d.deadlines[len(d.deadlines)-1].After(now.Add(StallTime+time.Second)) || d.deadlines[len(d.deadlines)-1].Before(now) {
+		d.bad = append(d.bad, "write with no fresh deadline")
+	}
+	d.writes++
+	d.mu.Unlock()
+	return d.ResponseRecorder.Write(p)
+}
+
+func TestDownloadsShared(t *testing.T) {
+	t.Run("SV-DATA-12 SD-4 one client address holds at most PerClient downloads; another address is still served; the manifest never waits for a slot [REQ-05]", func(t *testing.T) {
+		f := New(dataDir(t), 6)
+		var held []*blockingWriter
+		done := make(chan error, PerClient)
+		for i := 0; i < PerClient; i++ {
+			bw := &blockingWriter{ResponseRecorder: httptest.NewRecorder(), entered: make(chan struct{}), release: make(chan struct{})}
+			held = append(held, bw)
+			go func() { done <- f.ServeFor(bw, httptest.NewRequest("GET", "/data/x", nil), dbName, "203.0.113.9") }()
+			<-bw.entered
+		}
+		rec := httptest.NewRecorder()
+		if err := f.ServeFor(rec, httptest.NewRequest("GET", "/data/x", nil), dbName, "203.0.113.9"); !errors.Is(err, ErrBusy) {
+			t.Fatalf("a third download from the same address: %v", err)
+		}
+		rec = httptest.NewRecorder()
+		if err := f.ServeFor(rec, httptest.NewRequest("GET", "/data/x", nil), dbName, "198.51.100.4"); err != nil || rec.Code != 200 {
+			t.Fatalf("another address: %v %d", err, rec.Code)
+		}
+		// With every slot taken (cap 2, both by one address), the manifest is still answered.
+		g := New(dataDir(t), PerClient)
+		var gh []*blockingWriter
+		gdone := make(chan error, PerClient)
+		for i := 0; i < PerClient; i++ {
+			bw := &blockingWriter{ResponseRecorder: httptest.NewRecorder(), entered: make(chan struct{}), release: make(chan struct{})}
+			gh = append(gh, bw)
+			go func() { gdone <- g.ServeFor(bw, httptest.NewRequest("GET", "/data/x", nil), dbName, "203.0.113.9") }()
+			<-bw.entered
+		}
+		rec = httptest.NewRecorder()
+		if err := g.ServeFor(rec, httptest.NewRequest("GET", "/data/x", nil), Manifest, "198.51.100.4"); err != nil || rec.Code != 200 {
+			t.Fatalf("manifest while the slots are full: %v %d", err, rec.Code)
+		}
+		for _, b := range append(held, gh...) {
+			close(b.release)
+		}
+		for i := 0; i < PerClient; i++ {
+			<-done
+			<-gdone
+		}
+	})
+
+	t.Run("SV-DATA-13 SD-4 a download that stops moving is cut: every write gets a fresh deadline of StallTime, never more than DownloadTime from the start [REQ-05]", func(t *testing.T) {
+		big := filepath.Join(t.TempDir(), "data")
+		os.Mkdir(big, 0o755)
+		os.WriteFile(filepath.Join(big, "big.bin"), bytes.Repeat([]byte("x"), 1<<20), 0o644)
+		f := New(big, 6)
+		dw := &deadlineWriter{ResponseRecorder: httptest.NewRecorder()}
+		start := time.Now()
+		if err := f.ServeFor(dw, httptest.NewRequest("GET", "/data/big.bin", nil), "big.bin", "203.0.113.9"); err != nil {
+			t.Fatal(err)
+		}
+		if dw.writes < 2 || len(dw.bad) > 0 || dw.Body.Len() != 1<<20 {
+			t.Fatalf("%d writes, %d bytes, problems %v", dw.writes, dw.Body.Len(), dw.bad)
+		}
+		for _, d := range dw.deadlines {
+			if d.After(start.Add(DownloadTime + time.Second)) {
+				t.Fatalf("deadline %v past the whole download's limit", d)
+			}
+		}
+	})
+}
+
 func TestAssetLinks(t *testing.T) {
 	const p1 = "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99"
 	const p2 = "11:22:33:44:55:66:77:88:99:00:AA:BB:CC:DD:EE:FF:11:22:33:44:55:66:77:88:99:00:AA:BB:CC:DD:EE:FF"

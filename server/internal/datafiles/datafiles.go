@@ -31,6 +31,14 @@ var (
 // DownloadTime is how long one download may take.
 const DownloadTime = 10 * time.Minute
 
+// StallTime is how long a download may make no progress (one write of the copy blocked because the client does
+// not read) before it is cut and its slot freed (SD-4). An I/O limit on the wall clock.
+const StallTime = 30 * time.Second
+
+// PerClient is how many downloads one client address may hold at once, so one address cannot take every slot
+// (SD-4). The manifest needs no slot.
+const PerClient = 2
+
 var nameRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$`)
 
 var contentTypes = map[string]string{
@@ -54,14 +62,65 @@ type Files struct {
 	dir   string
 	slots chan struct{}
 
-	mu    sync.Mutex
-	etags map[string]etagEntry
+	mu      sync.Mutex
+	etags   map[string]etagEntry
+	holding map[string]int // downloads in progress by client address
 }
 
 // New serves dir with at most maxDownloads at once (at least one).
 func New(dir string, maxDownloads int) *Files {
-	return &Files{dir: dir, slots: make(chan struct{}, max(maxDownloads, 1)), etags: map[string]etagEntry{}}
+	return &Files{dir: dir, slots: make(chan struct{}, max(maxDownloads, 1)), etags: map[string]etagEntry{}, holding: map[string]int{}}
 }
+
+// take reserves a download slot for client ("" counts against no address); false when the client already holds
+// PerClient downloads or every slot is busy. The returned function frees it.
+func (f *Files) take(client string) (release func(), ok bool) {
+	f.mu.Lock()
+	if client != "" && f.holding[client] >= PerClient {
+		f.mu.Unlock()
+		return nil, false
+	}
+	select {
+	case f.slots <- struct{}{}:
+	default:
+		f.mu.Unlock()
+		return nil, false
+	}
+	if client != "" {
+		f.holding[client]++
+	}
+	f.mu.Unlock()
+	return func() {
+		f.mu.Lock()
+		if client != "" {
+			if f.holding[client]--; f.holding[client] <= 0 {
+				delete(f.holding, client)
+			}
+		}
+		f.mu.Unlock()
+		<-f.slots
+	}, true
+}
+
+// progressWriter gives each write of a download a fresh deadline of StallTime, never past the download's end,
+// so a client that stops reading is cut after StallTime instead of holding its slot for DownloadTime.
+type progressWriter struct {
+	http.ResponseWriter
+	rc  *http.ResponseController
+	end time.Time
+}
+
+func (p *progressWriter) Write(b []byte) (int, error) {
+	d := time.Now().Add(StallTime)
+	if d.After(p.end) {
+		d = p.end
+	}
+	_ = p.rc.SetWriteDeadline(d)
+	return p.ResponseWriter.Write(b)
+}
+
+// Unwrap lets http.ResponseController reach the real writer.
+func (p *progressWriter) Unwrap() http.ResponseWriter { return p.ResponseWriter }
 
 // open finds a servable file: an allowed name and type, a regular file directly in the folder, not a link. The
 // file opened is checked to be the one inspected, so a swap between the two steps is refused.
@@ -113,19 +172,26 @@ func (f *Files) etag(name string, file *os.File, fi os.FileInfo) (string, error)
 	return tag, nil
 }
 
-// Serve answers GET or HEAD for one file name. It returns ErrNotFound or ErrBusy before writing anything, and nil
-// once it has answered (a client that goes away part-way is not an error here).
+// Serve answers GET or HEAD for one file name, counting against no client address (ServeFor).
 func (f *Files) Serve(w http.ResponseWriter, r *http.Request, name string) error {
+	return f.ServeFor(w, r, name, "")
+}
+
+// ServeFor answers GET or HEAD for one file name for a client address. It returns ErrNotFound or ErrBusy before
+// writing anything, and nil once it has answered (a client that goes away part-way is not an error here). Every
+// file but the manifest takes one of the download slots, at most PerClient of them for one address.
+func (f *Files) ServeFor(w http.ResponseWriter, r *http.Request, name, client string) error {
 	file, fi, ctype, err := f.open(name)
 	if err != nil {
 		return err
 	}
 	defer file.Close()
-	select {
-	case f.slots <- struct{}{}:
-		defer func() { <-f.slots }()
-	default:
-		return ErrBusy
+	if name != Manifest {
+		release, ok := f.take(client)
+		if !ok {
+			return ErrBusy
+		}
+		defer release()
 	}
 	tag, err := f.etag(name, file, fi)
 	if err != nil {
@@ -140,10 +206,11 @@ func (f *Files) Serve(w http.ResponseWriter, r *http.Request, name string) error
 	} else {
 		h.Set("Cache-Control", "public, max-age=31536000, immutable")
 	}
-	// A download may take longer than the server's write timeout: give this one its own deadline (an I/O
-	// limit, not a decision, so it uses the wall clock).
-	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(DownloadTime))
-	http.ServeContent(w, r, "", fi.ModTime(), file)
+	// A download may take longer than the server's write timeout: it gets its own limits (I/O limits, not
+	// decisions, so they use the wall clock): DownloadTime in all, and StallTime with no progress.
+	pw := &progressWriter{ResponseWriter: w, rc: http.NewResponseController(w), end: time.Now().Add(DownloadTime)}
+	_ = pw.rc.SetWriteDeadline(pw.end)
+	http.ServeContent(pw, r, "", fi.ModTime(), file)
 	return nil
 }
 
