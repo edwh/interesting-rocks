@@ -21,7 +21,7 @@ const emit = defineEmits<{ close: [] }>()
 const id = computed(() => props.placeId ?? props.layerKey ?? '')
 const ui = useUiStore()
 const marks = useMarksStore()
-const { links, haptics } = useServices()
+const { links, haptics, share } = useServices()
 const data = useCardData(() => id.value)
 
 const snap = ref<SheetSnap>('half')
@@ -57,6 +57,8 @@ const actions = new PlaceActions({
     if (target && placeId === id.value) data.source.value?.map.flyTo([target.lat5 / 1e5, target.lon5 / 1e5], zoom)
   },
   closeCard: () => emit('close'),
+  share,
+  siteUrl: () => data.source.value?.siteUrl() ?? '',
 })
 
 function withPlace(run: (p: ActionPlace) => void | Promise<void>): void {

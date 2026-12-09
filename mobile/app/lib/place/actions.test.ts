@@ -39,7 +39,7 @@ function setup(o: { online?: boolean; copyOk?: boolean } = {}) {
     showOnMap: (id, zoom) => shown.push([id, zoom]),
     closeCard: (id) => closed.push(id),
   }
-  return { actions: new PlaceActions(deps), marks, user, toasts, links, haptics, copied, shown, closed }
+  return { deps, actions: new PlaceActions(deps), marks, user, toasts, links, haptics, copied, shown, closed }
 }
 
 describe('PlaceActions', () => {
@@ -121,6 +121,19 @@ describe('PlaceActions', () => {
     const bad = setup({ copyOk: false })
     await bad.actions.copyCoordinates('1, 2')
     expect(bad.toasts).toEqual([])
+  })
+
+  it('AU-CARDACT-10 sharing gives the share sheet the name and the link on the public site; with no share port it says unsupported [REQ-03]', async () => {
+    const sent: { title?: string; url?: string }[] = []
+    const s = setup()
+    const withShare = new PlaceActions({
+      ...s.deps,
+      share: { share: async (o) => (sent.push(o), 'shared' as const) },
+      siteUrl: () => 'https://edwh.github.io/interesting-rocks/',
+    })
+    expect(await withShare.share(place)).toBe('shared')
+    expect(sent).toEqual([{ title: 'Sheepfold at Rydal', url: 'https://edwh.github.io/interesting-rocks/#a' }])
+    expect(await s.actions.share(place)).toBe('unsupported')
   })
 
   it('AU-CARDACT-09 Show on map closes the card and centres at zoom 15 [REQ-03]', () => {
