@@ -5,19 +5,31 @@ import { LAYERS, PLACE_TOTAL, SITE, fmt } from './helpers'
 
 // The home page: its whole message is to get the app, and it says only what is true today (REQ-19).
 test.describe('the home page', () => {
-  test('has the calls to install: Android coming soon, not a link, and the iPhone app to follow', async ({ page }) => {
+  test('has the calls to install: the Android beta by invitation, an email asking to join, and the iPhone app to follow', async ({ page }) => {
     await page.goto('/')
     const calls = page.getByTestId('install-calls').first()
     await expect(calls).toBeVisible()
+    await expect(page.getByTestId('eyebrow')).toHaveText('A phone app and a map, in beta testing on Android')
     const android = page.getByTestId('call-android').first()
-    await expect(android).toContainText(/coming soon to Google Play/i)
-    await expect(android).toHaveJSProperty('tagName', 'DIV')
+    await expect(android).toHaveText(/Android beta\s*Ask to join by email/)
+    await expect(android).toHaveJSProperty('tagName', 'A')
+    const href = (await android.getAttribute('href')) as string
+    expect(href).toMatch(/^mailto:hello@interesting-rocks\.org\?subject=/)
+    const mail = new URL(href)
+    expect(mail.searchParams.get('subject')).toBe('Please add me to the Interesting Rocks Android beta')
+    expect(mail.searchParams.get('body')).toContain('Google account address')
+    // beside it: what to send, what happens next, and that the address is used only for that
+    const note = page.getByTestId('calls-note').first()
+    await expect(note).toHaveText('To join the beta, email us the Google account address your Android phone uses. We add it to the testers and send you the link to install the app. We use the address only for that.')
     await expect(page.getByTestId('call-iphone').first()).toContainText('iPhone app to follow')
-    // honest: no link to a store, and no word of "download" or "available"
+    // the closing section says the same, with the same call and note
+    await expect(page.getByTestId('get-line')).toHaveText('The Android app is in beta testing on Google Play, and you can help test it. The iPhone app will follow.')
+    await expect(page.locator('#section-get').getByTestId('call-android')).toHaveAttribute('href', href)
+    await expect(page.locator('#section-get').getByTestId('calls-note')).toBeVisible()
+    // honest: no link to a store, no word of "download", "available" or "coming soon", and nothing of private testing
     expect(await page.locator('a[href*="play.google.com"], a[href*="apple.com"], a[href^="market:"]').count()).toBe(0)
     const text = (await page.locator('body').innerText()).toLowerCase()
-    expect(text).not.toMatch(/available on google play|download on the app store|get it on google play/)
-    await expect(page.getByTestId('calls-note').first()).toContainText('private testing')
+    expect(text).not.toMatch(/available on google play|download on the app store|get it on google play|coming soon|private testing/)
   })
 
   test('says what the app does today, with numbers from the data', async ({ page }) => {
@@ -78,27 +90,61 @@ test.describe('the home page', () => {
   })
 })
 
-// With the one configuration value set, the Android call becomes the store link. This builds a second copy of the site.
-test.describe('with the Google Play address set', () => {
+// The other two states of the Android call, each chosen by a configuration value. Each builds another copy of the site.
+const STORE_URL = 'https://play.google.com/store/apps/details?id=io.github.edwh.interestingrocks'
+const BETA_URL = 'https://play.google.com/apps/testing/io.github.edwh.interestingrocks'
+async function withBuild(env: Record<string, string>, out: string, port: string, fn: (base: string) => Promise<void>) {
+  execFileSync('npm', ['run', 'generate'], { cwd: SITE, env: { ...process.env, SITE_OUT_DIR: out, ...env }, stdio: 'pipe' })
+  const server = spawn('node', ['e2e/serve.mjs'], { cwd: SITE, env: { ...process.env, PORT: port, SITE_ROOT: join(SITE, out, 'public') }, stdio: 'ignore' })
+  try {
+    await new Promise((r) => setTimeout(r, 1500))
+    await fn(`http://127.0.0.1:${port}`)
+  } finally {
+    server.kill()
+  }
+}
+
+test.describe('with a public join link for the beta set', () => {
+  test.setTimeout(240_000)
+  test('the Android call is "Join the Android beta" and links there, and the iPhone call still says to follow', async ({ browser }) => {
+    await withBuild({ NUXT_PUBLIC_ANDROID_BETA_URL: BETA_URL }, '.output-beta', '7483', async (base) => {
+      const page = await browser.newPage()
+      await page.goto(`${base}/`)
+      const android = page.getByTestId('call-android').first()
+      await expect(android).toHaveText(/Join the Android beta/)
+      await expect(android).toHaveAttribute('href', BETA_URL)
+      await expect(android).toHaveJSProperty('tagName', 'A')
+      await expect(page.getByTestId('calls-note').first()).toHaveText('Join the beta on Google Play, then install the app from there.')
+      await expect(page.getByTestId('eyebrow')).toContainText('in beta testing on Android')
+      await expect(page.getByTestId('call-iphone').first()).toContainText('iPhone app to follow')
+      expect(await page.locator('a[href^="mailto:"]').count()).toBe(0)
+      await page.goto(`${base}/map/`)
+      await expect(page.getByTestId('bar-android')).toHaveText('Join the Android beta')
+      await expect(page.getByTestId('bar-android')).toHaveAttribute('href', BETA_URL)
+      await page.close()
+    })
+  })
+})
+
+test.describe('with the Google Play address set (and the beta link too: the store wins)', () => {
   test.setTimeout(240_000)
   test('the Android call is the store link, and the iPhone call still says to follow', async ({ browser }) => {
-    const url = 'https://play.google.com/store/apps/details?id=io.github.edwh.interestingrocks'
-    execFileSync('npm', ['run', 'generate'], { cwd: SITE, env: { ...process.env, SITE_OUT_DIR: '.output-store', NUXT_PUBLIC_ANDROID_STORE_URL: url }, stdio: 'pipe' })
-    const server = spawn('node', ['e2e/serve.mjs'], { cwd: SITE, env: { ...process.env, PORT: '7481', SITE_ROOT: join(SITE, '.output-store', 'public') }, stdio: 'ignore' })
-    try {
-      await new Promise((r) => setTimeout(r, 1500))
+    await withBuild({ NUXT_PUBLIC_ANDROID_STORE_URL: STORE_URL, NUXT_PUBLIC_ANDROID_BETA_URL: BETA_URL }, '.output-store', '7481', async (base) => {
       const page = await browser.newPage()
-      await page.goto('http://127.0.0.1:7481/')
+      await page.goto(`${base}/`)
       const android = page.getByTestId('call-android').first()
-      await expect(android).toHaveAttribute('href', url)
+      await expect(android).toHaveAttribute('href', STORE_URL)
       await expect(android).toHaveJSProperty('tagName', 'A')
+      await expect(android).toContainText('Get the app on Google Play')
       await expect(page.getByTestId('call-iphone').first()).toContainText('iPhone app to follow')
       await expect(page.getByTestId('calls-note')).toHaveCount(0)
-      await page.goto('http://127.0.0.1:7481/map/')
-      await expect(page.getByTestId('bar-android')).toHaveAttribute('href', url)
+      await expect(page.getByTestId('eyebrow')).toHaveText('A phone app and a map')
+      await expect(page.getByTestId('get-line')).toHaveText('The Android app is on Google Play. The iPhone app will follow.')
+      expect((await page.locator('body').innerText()).toLowerCase()).not.toMatch(/\bbeta\b/)
+      expect(await page.locator('a[href^="mailto:"]').count()).toBe(0)
+      await page.goto(`${base}/map/`)
+      await expect(page.getByTestId('bar-android')).toHaveAttribute('href', STORE_URL)
       await page.close()
-    } finally {
-      server.kill()
-    }
+    })
   })
 })

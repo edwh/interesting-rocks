@@ -6,7 +6,8 @@
 # Steps: install the site's packages from its lockfile if they are not there (npm ci, inside site/ only), copy the map's
 # data and the fonts from the rest of the repository, generate the static files, and copy them to build/site/.
 # --test runs the site's tests (site/e2e, headless Chromium, ports 7480 to 7489) on the generated files first.
-# The Google Play address is one value, read from NUXT_PUBLIC_ANDROID_STORE_URL; see site/README.md. Nothing is
+# The Android call is chosen by NUXT_PUBLIC_ANDROID_BETA_URL and NUXT_PUBLIC_ANDROID_STORE_URL (neither set: ask to
+# join the beta by email); see site/README.md, "The Android call". Nothing is
 # published: scripts/site/deploy-site.sh does that, and by default only prints what it would do.
 set -euo pipefail
 
@@ -50,8 +51,10 @@ cp -a .output/public/. "$OUT/"
 files=$(find "$OUT" -type f | wc -l)
 size=$(du -sh "$OUT" | cut -f1)
 echo "build-site.sh: $files files, $size, in $OUT"
-if grep -q 'Coming soon to Google Play' "$OUT/index.html"; then
-	echo "build-site.sh: the Android call says 'coming soon to Google Play' (no Google Play address set)"
+if grep -q 'Ask to join by email' "$OUT/index.html"; then
+	echo "build-site.sh: the Android call asks to join the beta by email (no Google Play address set)"
+elif grep -q 'Join the Android beta' "$OUT/index.html"; then
+	echo "build-site.sh: the Android call links to the beta join link that was set (NUXT_PUBLIC_ANDROID_BETA_URL)"
 else
-	echo "build-site.sh: the Android call links to the Google Play address that was set"
+	echo "build-site.sh: the Android call links to the Google Play store address that was set (NUXT_PUBLIC_ANDROID_STORE_URL)"
 fi

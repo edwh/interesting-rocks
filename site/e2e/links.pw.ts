@@ -33,6 +33,7 @@ test.describe('links', () => {
       }
       for (const l of found.links) {
         const u = new URL(l)
+        if (u.protocol === 'mailto:') { expect(u.pathname, l).toBe('hello@interesting-rocks.org'); continue } // asking to join the Android beta
         if (u.host !== '127.0.0.1:7480') { expect(u.protocol, l).toBe('https:'); continue }
         if (APP_SERVER.includes(u.pathname)) { appLinks.add(u.pathname); continue }
         if (/\.[a-z0-9]+$/.test(u.pathname)) { expect((await request.get(u.pathname)).status(), `${path} links to ${l}`).toBe(200); continue } // a file, not a page

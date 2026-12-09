@@ -16,7 +16,8 @@ test.describe('the generated site', () => {
 
   test('has the pages written out as HTML, not left to the browser', () => {
     const home = readFileSync(join(OUT, 'index.html'), 'utf8')
-    expect(home).toContain('Coming soon to Google Play')
+    expect(home).toContain('Ask to join by email')
+    expect(home).toContain('in beta testing on Android')
     expect(home).toContain('iPhone app to follow')
     expect(home).toContain('<title>')
     expect(readFileSync(join(OUT, 'credits/index.html'), 'utf8')).toContain('Credits and licences')
@@ -47,12 +48,25 @@ test.describe('the generated site', () => {
     expect(scan(OUT)).toEqual([])
   })
 
-  test('the Google Play address is one configuration value, and only a real Google Play address counts', async () => {
-    const { androidCall } = await import('../app/lib/store')
-    expect(androidCall('')).toEqual({ state: 'soon' })
-    expect(androidCall('https://example.com/store')).toEqual({ state: 'soon' })
-    expect(androidCall('http://play.google.com/store/apps/details?id=a.b')).toEqual({ state: 'soon' })
+  test('the Android call has three states, chosen by two configuration values that count only as Google Play addresses', async () => {
+    const { androidCall, BETA_MAILTO } = await import('../app/lib/store')
+    const invite = { state: 'invite', href: BETA_MAILTO }
+    expect(BETA_MAILTO).toMatch(/^mailto:hello@interesting-rocks\.org\?subject=[^&]+&body=/)
+    // by invitation: neither value, or values that are not Google Play addresses
+    expect(androidCall('')).toEqual(invite)
+    expect(androidCall('', '')).toEqual(invite)
+    expect(androidCall('https://example.com/store')).toEqual(invite)
+    expect(androidCall('http://play.google.com/store/apps/details?id=a.b')).toEqual(invite)
+    expect(androidCall('', 'https://example.com/play.google.com/apps/testing/a.b')).toEqual(invite)
+    expect(androidCall('', 'http://play.google.com/apps/testing/a.b')).toEqual(invite)
+    expect(androidCall('', 'https://play.google.com/')).toEqual(invite)
+    // a public join link for the beta
+    const beta = 'https://play.google.com/apps/testing/io.github.edwh.interestingrocks'
+    expect(androidCall('', beta)).toEqual({ state: 'beta', href: beta })
+    expect(androidCall('https://example.com/store', ` ${beta} `)).toEqual({ state: 'beta', href: beta })
+    // the store listing, which wins over the beta link
     const url = 'https://play.google.com/store/apps/details?id=io.github.edwh.interestingrocks'
     expect(androidCall(url)).toEqual({ state: 'link', href: url })
+    expect(androidCall(url, beta)).toEqual({ state: 'link', href: url })
   })
 })

@@ -115,7 +115,8 @@ test.describe('the removed functions are gone, and a pointer to the app stands w
     await expect(side.getByRole('link', { name: 'Get the app' })).toHaveAttribute('href', '/#section-get')
     const bar = page.getByTestId('appbar')
     await expect(bar).toContainText('Get the app')
-    await expect(page.getByTestId('bar-android')).toContainText(/coming soon to Google Play/i)
+    await expect(page.getByTestId('bar-android')).toHaveText('Android beta: ask to join')
+    await expect(page.getByTestId('bar-android')).toHaveAttribute('href', '/#section-get')
     await expect(page.getByTestId('bar-iphone')).toContainText('iPhone app to follow')
   })
 
@@ -148,7 +149,8 @@ test.describe('the removed functions are gone, and a pointer to the app stands w
     const app = page.getByTestId('card-app')
     await expect(app).toContainText('In the app')
     await expect(app).toContainText('Which way?')
-    await expect(app.getByTestId('call-android')).toContainText(/coming soon to Google Play/i)
+    await expect(app.getByTestId('call-android')).toContainText('Ask to join by email')
+    await expect(app.getByTestId('call-android')).toHaveAttribute('href', /^mailto:hello@interesting-rocks\.org\?/)
     await expect(app.getByTestId('call-iphone')).toContainText('iPhone app to follow')
     // the order: the facts, then what the app adds, then the calls
     const order = await card.evaluate((c) => {

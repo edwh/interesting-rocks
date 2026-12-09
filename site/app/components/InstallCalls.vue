@@ -5,24 +5,31 @@
         <PhoneIcon />
         <span class="l"><small>Android</small><b>Get the app on Google Play</b></span>
       </a>
-      <div v-else class="call soon" data-testid="call-android" role="group" aria-label="Android app, coming soon to Google Play">
+      <a v-else-if="android.state === 'beta'" class="call" :href="android.href" data-testid="call-android" rel="noopener">
         <PhoneIcon />
-        <span class="l"><small>Android</small><b>Coming soon to Google Play</b></span>
-      </div>
+        <span class="l"><small>Android beta</small><b>Join the Android beta</b></span>
+      </a>
+      <a v-else class="call" :href="android.href" data-testid="call-android">
+        <PhoneIcon />
+        <span class="l"><small>Android beta</small><b>Ask to join by email</b></span>
+      </a>
       <div class="call soon" data-testid="call-iphone">
         <PhoneIcon />
         <span class="l"><small>iPhone</small><b>iPhone app to follow</b></span>
       </div>
     </div>
-    <p v-if="note && android.state === 'soon'" class="calls-note" data-testid="calls-note">
-      The Android app is in private testing and is not yet on Google Play. The iPhone app is still to be made.
+    <p v-if="note && android.state === 'invite'" class="calls-note" :class="{ centre }" data-testid="calls-note">
+      To join the beta, email us the Google account address your Android phone uses. We add it to the testers and send
+      you the link to install the app. We use the address only for that.
+    </p>
+    <p v-else-if="note && android.state === 'beta'" class="calls-note" :class="{ centre }" data-testid="calls-note">
+      Join the beta on Google Play, then install the app from there.
     </p>
   </div>
 </template>
 
 <script setup lang="ts">
-import { androidCall } from '~/lib/store'
+import { androidCallFrom } from '~/lib/store'
 withDefaults(defineProps<{ centre?: boolean; note?: boolean }>(), { centre: false, note: false })
-const config = useRuntimeConfig()
-const android = androidCall(String(config.public.androidStoreUrl ?? ''))
+const android = androidCallFrom(useRuntimeConfig().public)
 </script>

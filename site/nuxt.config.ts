@@ -9,10 +9,12 @@ export default defineNuxtConfig({
   css: ['~/assets/generated/tokens.css', '~/assets/site.css'],
   runtimeConfig: {
     public: {
-      // THE ONE VALUE: the Google Play address of the Android app. Empty until the app is public on Google Play.
-      // Set it in the build with NUXT_PUBLIC_ANDROID_STORE_URL=https://play.google.com/store/apps/details?id=...
-      // (site/README.md, "Setting the Google Play address").
+      // The Android call (site/README.md, "The Android call"). With neither value set, the call asks to join the beta by
+      // email, as today. NUXT_PUBLIC_ANDROID_BETA_URL=https://play.google.com/... (a public join link for the beta)
+      // makes it "Join the Android beta". NUXT_PUBLIC_ANDROID_STORE_URL=https://play.google.com/store/apps/details?id=...
+      // (the app public on Google Play) makes it the store link, and wins if both are set.
       androidStoreUrl: '',
+      androidBetaUrl: '',
     },
   },
   app: {

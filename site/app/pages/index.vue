@@ -3,7 +3,7 @@
     <section class="hero">
       <div class="wrap">
         <div>
-          <p class="eyebrow">A phone app and a map</p>
+          <p class="eyebrow" data-testid="eyebrow">{{ android.state === 'link' ? 'A phone app and a map' : 'A phone app and a map, in beta testing on Android' }}</p>
           <h1>Interesting Rocks</h1>
           <p class="lede" data-testid="promise">
             Land art, holy wells, standing stones, follies and {{ fmt(PLACE_TOTAL) }} other odd corners of Britain, on a map that sits on your phone and works with no signal.
@@ -97,8 +97,8 @@
       <div class="wrap">
         <div class="cta">
           <h2>Get Interesting Rocks</h2>
-          <p>The Android app is in private testing and will be on Google Play. The iPhone app will follow.</p>
-          <InstallCalls centre />
+          <p data-testid="get-line">{{ android.state === 'link' ? 'The Android app is on Google Play. The iPhone app will follow.' : 'The Android app is in beta testing on Google Play, and you can help test it. The iPhone app will follow.' }}</p>
+          <InstallCalls centre note />
         </div>
       </div>
     </section>
@@ -107,6 +107,9 @@
 
 <script setup lang="ts">
 import { LAYERS, LAYER_TOTAL, PLACE_TOTAL, fmt } from '~/lib/layers'
+import { androidCallFrom } from '~/lib/store'
+
+const android = androidCallFrom(useRuntimeConfig().public)
 
 const TITLE = 'Interesting Rocks: the app and the map of odd corners of Britain'
 const BLURB = `A phone app with ${fmt(PLACE_TOTAL)} interesting places in Britain: land art, prehistoric sites, holy wells, follies, plaques and more. It carries the whole map and works with no signal.`

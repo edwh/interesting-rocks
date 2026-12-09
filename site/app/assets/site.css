@@ -52,6 +52,7 @@ p { margin: 0 0 1em }
 a.call:hover { background: var(--sand); border-color: var(--sand); color: var(--on-sand) }
 .call.soon { background: transparent; color: var(--ink); border: 1.5px dashed var(--edge); cursor: default }
 .calls-note { margin: 10px 0 0; font-size: .875rem; color: var(--muted); max-width: 46ch }
+.calls-note.centre { margin: 14px auto 0; text-align: center }
 
 /* Home: hero */
 .hero { padding: 48px 0 56px }
