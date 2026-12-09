@@ -10,6 +10,7 @@ import {
   cellOf,
   clampBox,
   colOf,
+  coveringBox,
   rowOf,
   type Box,
 } from './cell'
@@ -99,6 +100,30 @@ describe('cell', () => {
   it('CU-CELL-11 the first nearest step for London is the worked box of data.md [REQ-06]', () => {
     // data.md 1.6: lat5 5150740, lon5 -12780, 1000 m: dla5 899, dlo5 1444
     expect(boxAround(5150740, -12780, 1000)).toEqual({ la0: 5149841, la1: 5151639, lo0: -14224, lo1: -11336 })
+  })
+
+  it('CU-CELL-13 the covering box holds every place of a circle, including its widest part north of the centre [REQ-12]', () => {
+    // the design's boxAround misses the east and west edge of a 40 km circle; the covering box does not
+    const lat5 = 5150000
+    const lon5 = -20000
+    const rad = Math.PI / 180
+    const R = 6371000
+    const box = coveringBox(lat5, lon5, 40000)
+    expect(box).not.toBeNull()
+    for (let bearing = 0; bearing < 360; bearing += 1) {
+      const d = 40000 / R
+      const phi1 = (lat5 / 1e5) * rad
+      const phi2 = Math.asin(Math.sin(phi1) * Math.cos(d) + Math.cos(phi1) * Math.sin(d) * Math.cos(bearing * rad))
+      const lam = (lon5 / 1e5) * rad + Math.atan2(Math.sin(bearing * rad) * Math.sin(d) * Math.cos(phi1), Math.cos(d) - Math.sin(phi1) * Math.sin(phi2))
+      const la = (phi2 / rad) * 1e5
+      const lo = (lam / rad) * 1e5
+      expect(la).toBeGreaterThanOrEqual(box?.la0 ?? NaN)
+      expect(la).toBeLessThanOrEqual(box?.la1 ?? NaN)
+      expect(lo).toBeGreaterThanOrEqual(box?.lo0 ?? NaN)
+      expect(lo).toBeLessThanOrEqual(box?.lo1 ?? NaN)
+    }
+    const narrow = boxAround(lat5, lon5, 40000)
+    expect((narrow?.lo1 ?? 0) - (narrow?.lo0 ?? 0)).toBeLessThan((box?.lo1 ?? 0) - (box?.lo0 ?? 0))
   })
 
   it('CU-CELL-12 a box around a place near the edge is clamped to the bounds [REQ-06]', () => {

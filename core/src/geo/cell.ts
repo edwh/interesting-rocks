@@ -89,3 +89,20 @@ export function boxAround(lat5: number, lon5: number, radiusM: number): Box | nu
   const dlo5 = Math.ceil(radiusM / (METRES_PER_LAT5 * cosLat))
   return clampBox({ la0: lat5 - dla5, la1: lat5 + dla5, lo0: lon5 - dlo5, lo1: lon5 + dlo5 })
 }
+
+/**
+ * A box that holds every place within `radiusM` metres of a centre, whatever the radius: the longitude half-width
+ * is the exact extent of a circle on the sphere, asin(sin(r / R) / cos(latitude)), where `boxAround` scales by
+ * 1 / cos(latitude) alone and misses places near the east and west edges of a circle of some kilometres (the
+ * widest part of the circle lies north of its centre). The points file's radius search uses this one; the exact
+ * distance test decides each place, so a box that is a little too wide costs only a few extra records.
+ */
+export function coveringBox(lat5: number, lon5: number, radiusM: number): Box | null {
+  const R = 6371000
+  const angle = radiusM / R
+  const cosLat = Math.cos(((lat5 / 1e5) * Math.PI) / 180)
+  const dla5 = Math.ceil(((angle * 180) / Math.PI) * 1e5) + 1
+  const ratio = Math.sin(angle) / cosLat
+  const dlo5 = ratio >= 1 ? 36000000 : Math.ceil(((Math.asin(ratio) * 180) / Math.PI) * 1e5) + 1
+  return clampBox({ la0: lat5 - dla5, la1: lat5 + dla5, lo0: lon5 - dlo5, lo1: lon5 + dlo5 })
+}
