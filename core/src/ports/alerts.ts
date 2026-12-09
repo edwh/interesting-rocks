@@ -111,7 +111,8 @@ export type LocationValue = 'precise' | 'approximate' | 'prompt' | 'prompt-with-
 export type ChannelHealth = 'ok' | 'silenced' | 'blocked' | 'missing'
 
 export interface AlertCapabilities {
-  platform: 'android' | 'web'
+  /** 'ios': the page's own while-open alerts with the phone's position and haptics; no exploring yet (decision I-22). */
+  platform: 'android' | 'ios' | 'web'
   backgroundService: boolean
   nativeNotifications: boolean
   canBuzz: boolean

@@ -8,7 +8,7 @@ import type { Presence, ReportPlace } from '@rocks/core/api'
 import { todayLocal } from '@rocks/core/places'
 import type { CachedStatus } from '@rocks/core/reports'
 import { CommunityJob, CommunityStatusCache, SuggestionJob, SuggestionOutbox } from '@rocks/core/sync'
-import { isNativePlatform } from '~/lib/adapters/env'
+import { nativePlatform } from '~/lib/adapters/env'
 import { useAccountAccess } from '~/lib/account/access'
 import { useServices } from '~/composables/useServices'
 import { ReportsService } from '~/lib/reports/service'
@@ -54,7 +54,7 @@ export const useReportsStore = defineStore('reports', () => {
         clock,
         log,
         rand: () => Math.random(),
-        client: { app: config.version, platform: isNativePlatform() ? 'android' : 'web' },
+        client: { app: config.version, platform: nativePlatform() },
         account: { configured: () => access.configured.value, signedIn: () => access.signedIn.value },
         online: () => connectivity.online,
         trigger: (r) => access.sync.trigger(r),

@@ -36,7 +36,7 @@ export interface AppLifePort {
   onUrlOpen(cb: (url: string) => void): Cancel
   launchUrl(): Promise<string | null>
   minimize(): Promise<void>
-  info(): Promise<{ version: string; build: number; platform: 'android' | 'web' }>
+  info(): Promise<{ version: string; build: number; platform: 'android' | 'ios' | 'web' }>
 }
 
 export interface LinksPort {

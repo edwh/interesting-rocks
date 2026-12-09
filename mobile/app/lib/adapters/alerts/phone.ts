@@ -3,6 +3,8 @@
 // promise: it is held inside an object ({ p }), as the haptics adapter does. The plugin is loaded when first used, so
 // the browser build never pulls it in.
 import type { AlertsPlugin, AlertsPort, ListenerHandle } from '@rocks/core/ports'
+import { createPhonePosition } from '../position/phone'
+import { createIosAlerts } from './ios'
 
 type PluginEvent = 'statusChanged' | 'outboxChanged' | 'notificationTapped' | 'alertShown'
 
@@ -10,6 +12,25 @@ let loading: Promise<{ p: AlertsPlugin }> | null = null
 function load(): Promise<{ p: AlertsPlugin }> {
   loading ??= import('ir-alerts').then((m) => ({ p: m.IrAlerts as unknown as AlertsPlugin }))
   return loading
+}
+
+/**
+ * The iPhone's alerts port (ios.ts) with the real plugins: the position plugin, Haptics for the buzz, and the app's
+ * Settings page through the system's `app-settings:` address (the shell hands any address that is not the app's own
+ * to the system, as for mailto:).
+ */
+export function createIphoneAlerts(): AlertsPort {
+  return createIosAlerts({
+    position: createPhonePosition(),
+    vibrateOnce: async () => {
+      const { Haptics } = await import('@capacitor/haptics')
+      await Haptics.vibrate({ duration: 300 })
+    },
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    openAppSettings: async () => {
+      globalThis.location.href = 'app-settings:'
+    },
+  })
 }
 
 /** What the wrapper needs of the plugin, so a test can give its own (the real one loads only on a phone). */

@@ -1,4 +1,5 @@
 import type { AppLifePort, Cancel } from '@rocks/core/ports'
+import { nativePlatform } from '../env'
 
 interface Handle {
   remove(): Promise<void>
@@ -36,7 +37,8 @@ function listen<E>(event: string, fn: (e: E) => void): Cancel {
   }
 }
 
-export function createPhoneAppLife(): AppLifePort {
+/** `platform`: the phone the shell runs on (I-22); the Capacitor bridge says it, a test gives it. */
+export function createPhoneAppLife(platform: 'android' | 'ios' = nativePlatform() === 'ios' ? 'ios' : 'android'): AppLifePort {
   return {
     onForeground: (cb) => listen<{ isActive: boolean }>('appStateChange', (e) => e.isActive && cb()),
     onBackground: (cb) => listen<{ isActive: boolean }>('appStateChange', (e) => !e.isActive && cb()),
@@ -62,9 +64,9 @@ export function createPhoneAppLife(): AppLifePort {
       try {
         const { p } = await load()
         const i = await p.getInfo()
-        return { version: i.version, build: Number(i.build) || 0, platform: 'android' as const }
+        return { version: i.version, build: Number(i.build) || 0, platform }
       } catch {
-        return { version: '0.0.0', build: 0, platform: 'android' as const }
+        return { version: '0.0.0', build: 0, platform }
       }
     },
   }

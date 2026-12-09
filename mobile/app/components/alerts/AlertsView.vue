@@ -27,6 +27,8 @@ defineProps<{
   /** This is the phone app (notification settings exist). */
   phone: boolean
   forgot: boolean
+  /** An iPhone: exploring comes in a later version, and the screen says so (decision I-22). */
+  iphone?: boolean
 }>()
 const emit = defineEmits<{
   mode: [mode: AlertMode]
@@ -67,7 +69,7 @@ const options = [
         <span class="mode-dot" aria-hidden="true"></span>
         <span class="mode-text">
           <span class="mode-label">{{ t(o.label) }}</span>
-          <span class="mode-hint">{{ o.value === 'exploring' && !exploringAvailable ? t('alerts.mode.unavailable') : t(o.hint) }}</span>
+          <span class="mode-hint">{{ o.value === 'exploring' && !exploringAvailable ? t(iphone ? 'alerts.mode.unavailable_ios' : 'alerts.mode.unavailable') : t(o.hint) }}</span>
         </span>
       </label>
     </fieldset>

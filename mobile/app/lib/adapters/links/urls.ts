@@ -21,6 +21,14 @@ export function geoDirectionsUrl(p: { lat: number; lon: number; name: string }):
   return `geo:0,0?q=${fix(p.lat)},${fix(p.lon)}(${encodeURIComponent(cleanName(p.name))})`
 }
 
+/**
+ * An iPhone has no handler for geo: (decision I-22): Apple's map address, which iOS opens in the Maps app, with a pin
+ * at the place named. https://developer.apple.com/library/archive/featuredarticles/iPhoneURLScheme_Reference/MapLinks/MapLinks.html
+ */
+export function appleMapsUrl(p: { lat: number; lon: number; name: string }): string {
+  return `https://maps.apple.com/?ll=${fix(p.lat)},${fix(p.lon)}&q=${encodeURIComponent(cleanName(p.name))}`
+}
+
 /** The browser build opens OpenStreetMap at the place. */
 export function osmDirectionsUrl(p: { lat: number; lon: number }): string {
   return `https://www.openstreetmap.org/?mlat=${fix(p.lat)}&mlon=${fix(p.lon)}#map=17/${fix(p.lat)}/${fix(p.lon)}`

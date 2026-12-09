@@ -4,7 +4,7 @@
 import { watch } from 'vue'
 import type { Pinia } from 'pinia'
 import type { Services } from '@rocks/core/ports'
-import { isNativePlatform } from '~/lib/adapters/env'
+import { nativePlatform } from '~/lib/adapters/env'
 import type { Delays } from '~/lib/testhooks'
 import { useAccountStore } from '~/stores/account'
 import { useConnectivityStore } from '~/stores/connectivity'
@@ -38,7 +38,7 @@ export async function startAccount(o: StartAccountOptions): Promise<AccountSide>
     services,
     user,
     registry: sync.registry,
-    platform: isNativePlatform() ? 'android' : 'web',
+    platform: nativePlatform(),
     ...(label !== undefined ? { label } : {}),
     delays: o.delays,
     onMarksChanged: async () => {

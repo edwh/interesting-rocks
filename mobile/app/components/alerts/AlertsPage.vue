@@ -53,7 +53,7 @@ async function onForget(): Promise<void> {
   <AlertsView
     :mode="s.prefs.mode" :setup="s.setup" :status="s.status" :settings="s.prefs.settings" :units="settings.units" :offset-min="offsetMin"
     :busy="s.busy" :start-problem="s.startProblem" :layer-summary="layerSummary" :exploring-available="exploringAvailable"
-    :phone="alerts.available" :forgot="forgot"
+    :phone="alerts.available" :forgot="forgot" :iphone="s.capabilities?.platform === 'ios'"
     @mode="onMode" @action="onAction" @disclosure-continue="chain.acceptDisclosure()" @disclosure-cancel="chain.declineDisclosure()"
     @change="onChange" @layers="emit('layers')" @forget="onForget" @system="c.openSettings('notifications')"
     @fix-channel="(ch: ChannelKey) => c.openSettings('channel', ch)" @help="emit('help')"

@@ -134,11 +134,19 @@ export class SetupChain {
    * explanation, in its words), then the rest of the chain.
    */
   async turnOnExploring(): Promise<ChainEnd> {
+    return this.turnOn('exploring')
+  }
+
+  /**
+   * "Turn it on" for a mode: the offer showed that mode's explanation, so it is agreed to, and the rest of the chain
+   * follows. An iPhone, which cannot explore yet, is offered the while-open mode (decision I-22).
+   */
+  async turnOn(mode: Exclude<AlertMode, 'off'>): Promise<ChainEnd> {
     this.run++
     this.toSettings = false
-    await this.c.setMode('exploring')
+    await this.c.setMode(mode)
     if (this.c.state.prefs.disclosureVersion < REQUIRED_DISCLOSURE_VERSION) await this.c.acceptDisclosure()
-    return this.carryOn('exploring', false)
+    return this.carryOn(mode, false)
   }
 
   /** The status card's one button. Each one carries on with the whole chain from where it is. */

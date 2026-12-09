@@ -25,7 +25,7 @@ import { createAppliedLedger, createVisitedApplier } from '~/lib/alerts/outbox'
 import { forPlugin } from '~/lib/alerts/settings'
 import { TapHandler } from '~/lib/alerts/taps'
 import { WhileOpen } from '~/lib/alerts/whileOpen'
-import { isNativePlatform } from '~/lib/adapters/env'
+import { nativePlatform } from '~/lib/adapters/env'
 import { useAccountStore } from './account'
 import { useDataStore } from './data'
 import { useMarksStore } from './marks'
@@ -94,7 +94,6 @@ export const useAlertsStore = defineStore('alerts', () => {
   const chain = new SetupChain(controller)
 
   const marksSync = new MarksSync(alerts, log)
-  const native = isNativePlatform()
   const nav = shallowRef<AlertsNavigation | null>(null)
   let navigation: AlertsNavigation | null = null
   let taps: TapHandler | null = null
@@ -110,7 +109,8 @@ export const useAlertsStore = defineStore('alerts', () => {
       prefs: () => controller.prefsView(),
       units: () => settings.units,
       canMark,
-      dataFiles: () => resolveDataFiles({ installer: services.installer, native, pathsSource: loadPathsSource }),
+      // Paths only for Android's plugin; an iPhone's port, like a browser's, reads the page's own data (I-22).
+      dataFiles: () => resolveDataFiles({ installer: services.installer, native: nativePlatform() === 'android', pathsSource: loadPathsSource }),
       marks: markIds,
       applyVisited: async (rows) => {
         const user = data.user
@@ -210,6 +210,13 @@ export const useAlertsStore = defineStore('alerts', () => {
   let offerDecided = false
   let fromNotification = false
   const exploringAvailable = (): boolean => state.value.capabilities?.backgroundService === true
+  /**
+   * What the offer turns on: exploring where the phone can; on an iPhone, which cannot explore until Swift of its own
+   * exists, the while-open mode, with words that say so (decision I-22); in a browser, nothing (no offer).
+   */
+  const offerModeNow = (): 'exploring' | 'whileOpen' | null =>
+    exploringAvailable() ? 'exploring' : state.value.capabilities?.platform === 'ios' ? 'whileOpen' : null
+  const offerMode = computed(offerModeNow)
 
   async function setOffer(r: OfferRecord): Promise<void> {
     offer.value = r
@@ -226,7 +233,7 @@ export const useAlertsStore = defineStore('alerts', () => {
     if (offerDecided || !handedOver.value || offer.value === null || n === null) return
     const d = decideOffer({
       record: offer.value,
-      exploringAvailable: exploringAvailable(),
+      exploringAvailable: offerModeNow() !== null,
       mode: state.value.prefs.mode,
       welcomeSeen: settings.welcomeSeen && !ui.has(LAYER.WELCOME),
       layers: ui.depth,
@@ -260,7 +267,7 @@ export const useAlertsStore = defineStore('alerts', () => {
     async turnOn(): Promise<ChainEnd> {
       ui.closeLayer(LAYER.OFFER)
       if (offer.value !== 'done') await setOffer('done')
-      return afterOffer(await chain.turnOnExploring())
+      return afterOffer(await (offerModeNow() === 'whileOpen' ? chain.turnOn('whileOpen') : chain.turnOnExploring()))
     },
     /** "Not now", Back, or the offer leaving the screen unanswered: the card at the first Locate stays due. */
     notNow(): void {
@@ -270,14 +277,16 @@ export const useAlertsStore = defineStore('alerts', () => {
     /** A tap on Locate (the map calls this when the tap has finished): the card, once, if it is due. */
     locateUsed(): void {
       if (offer.value === null || !handedOver.value) return
-      if (!cardDue({ record: offer.value, exploringAvailable: exploringAvailable(), mode: state.value.prefs.mode })) return
+      if (!cardDue({ record: offer.value, exploringAvailable: offerModeNow() !== null, mode: state.value.prefs.mode })) return
       offerCard.value = true
       void setOffer('done')
     },
     /** The card's "Turn it on": straight to the chain when the explanation was agreed to before, else the explanation first. */
     async cardTurnOn(): Promise<ChainEnd | null> {
       offerCard.value = false
-      if (state.value.prefs.disclosureVersion >= REQUIRED_DISCLOSURE_VERSION) return afterOffer(await chain.turnOnExploring())
+      if (state.value.prefs.disclosureVersion >= REQUIRED_DISCLOSURE_VERSION) {
+        return afterOffer(await (offerModeNow() === 'whileOpen' ? chain.turnOn('whileOpen') : chain.turnOnExploring()))
+      }
       ui.openLayer(LAYER.OFFER, { props: { again: true } })
       return null
     },
@@ -363,6 +372,8 @@ export const useAlertsStore = defineStore('alerts', () => {
     attachNavigation, stageB, controller, chain,
     /** The first-start offer (I-27): the stored answer, the Locate card, and what their buttons do. */
     offer, offerCard, offerActions,
+    /** What the offer turns on: 'exploring', 'whileOpen' on an iPhone (I-22), or null where nothing is offered. */
+    offerMode,
     /** "Mark visited" on the card: true once the visit is written. The confirmation is the caller's (nearby.visited_done). */
     async cardVisited(): Promise<string | null> {
       const name = await controller.cardVisited()

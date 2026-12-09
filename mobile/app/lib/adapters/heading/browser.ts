@@ -23,12 +23,20 @@ export function headingFromEvent(e: OrientationLike, screenAngle: number): numbe
 export function createCompassHeading(
   clock: Clock,
   win: Pick<Window, 'addEventListener' | 'removeEventListener'> & { screen?: { orientation?: { angle?: number } } } = globalThis.window,
+  /**
+   * An iPhone's web view (decision I-22): the heading comes as `webkitCompassHeading` on plain `deviceorientation`,
+   * and the page must ask for the sensor first (`DeviceOrientationEvent.requestPermission`, which Capacitor's web view
+   * grants without a question). A refusal or an error leaves the compass unavailable; the course from the fixes stays.
+   */
+  iphone?: { requestPermission?: () => Promise<string> },
 ): HeadingPort {
   let available = false
+  const eventName = iphone ? 'deviceorientation' : 'deviceorientationabsolute'
   return {
     available: () => available,
     watch(on: (h: Heading) => void): Cancel {
       if (!win || typeof win.addEventListener !== 'function') return () => undefined
+      if (iphone?.requestPermission) void iphone.requestPermission().catch(() => 'denied')
       const handler = (ev: Event): void => {
         const e = ev as unknown as OrientationLike
         const deg = headingFromEvent(e, win.screen?.orientation?.angle ?? 0)
@@ -37,9 +45,9 @@ export function createCompassHeading(
         const acc = typeof e.webkitCompassAccuracy === 'number' ? (e.webkitCompassAccuracy < 0 ? 'unreliable' : e.webkitCompassAccuracy <= 15 ? 'high' : 'medium') : 'medium'
         on({ deg, accuracy: acc, atMs: clock.now() })
       }
-      win.addEventListener('deviceorientationabsolute', handler)
+      win.addEventListener(eventName, handler)
       return () => {
-        win.removeEventListener('deviceorientationabsolute', handler)
+        win.removeEventListener(eventName, handler)
       }
     },
   }

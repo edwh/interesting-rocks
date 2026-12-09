@@ -38,9 +38,17 @@ onBeforeUnmount(() => {
 <template>
   <section ref="root" class="offer" role="dialog" aria-modal="true" :aria-labelledby="titleId" data-testid="layer-offer">
     <div class="offer-body">
-      <h2 :id="titleId" ref="heading" class="offer-title" tabindex="-1">{{ t('alerts.disclosure.title') }}</h2>
-      <p class="offer-text" data-testid="offer-body">{{ t('alerts.disclosure.body') }}</p>
-      <p class="offer-text">{{ t('alerts.disclosure.body2') }}</p>
+      <template v-if="store.offerMode === 'whileOpen'">
+        <!-- an iPhone (decision I-22): the while-open mode's explanation, and that alerts with the app closed come later -->
+        <h2 :id="titleId" ref="heading" class="offer-title" tabindex="-1">{{ t('alerts.disclosure_open.title') }}</h2>
+        <p class="offer-text" data-testid="offer-body">{{ t('alerts.disclosure_open.body') }}</p>
+        <p class="offer-text" data-testid="offer-ios-later">{{ t('alerts.offer.ios_later') }}</p>
+      </template>
+      <template v-else>
+        <h2 :id="titleId" ref="heading" class="offer-title" tabindex="-1">{{ t('alerts.disclosure.title') }}</h2>
+        <p class="offer-text" data-testid="offer-body">{{ t('alerts.disclosure.body') }}</p>
+        <p class="offer-text">{{ t('alerts.disclosure.body2') }}</p>
+      </template>
       <p class="offer-text offer-later">{{ t('alerts.offer.later') }}</p>
     </div>
     <div class="offer-actions">

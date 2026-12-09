@@ -48,7 +48,7 @@ function directions(): void {
       :model="model" :photo-base="photoBase" :online="connectivity.online" :can-mark="account.canWrite"
       @open="open" @visited="store.cardVisited()" @directions="directions" @not-now="store.controller.cardNotNow()" @dismiss="store.controller.dismissCard()"
     />
-    <OfferCard v-else-if="store.offerCard" @on="store.offerActions.cardTurnOn()" @no="store.offerActions.cardNo()" />
+    <OfferCard v-else-if="store.offerCard" :while-open="store.offerMode === 'whileOpen'" @on="store.offerActions.cardTurnOn()" @no="store.offerActions.cardNo()" />
   </div>
 </template>
 

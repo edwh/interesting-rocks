@@ -26,6 +26,14 @@ export interface BrowserAlertsDeps {
   position: Pick<PositionPort, 'permission' | 'request'>
   storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
   nav?: Pick<Navigator, 'vibrate'> | { vibrate?: undefined }
+  /**
+   * The iPhone (decision I-22) runs this same port until Swift of its own exists: the while-open mode only, with the
+   * phone's position plugin, a buzz through the haptics plugin and the app's settings page. Omitted: a browser.
+   */
+  iphone?: {
+    vibrate(pattern: number[]): Promise<void>
+    openAppSettings(): Promise<void>
+  }
 }
 
 const OFF: AlertStatus = {
@@ -74,7 +82,8 @@ export function createBrowserAlerts(d: BrowserAlertsDeps): AlertsPort & {
     handedOver: () => ({ settings, files, marks }),
     async getCapabilities(): Promise<AlertCapabilities> {
       const nav = d.nav ?? (typeof navigator === 'undefined' ? {} : navigator)
-      return { platform: 'web', backgroundService: false, nativeNotifications: false, canBuzz: typeof nav.vibrate === 'function', playServices: false, debug: false, pluginVersion: 1, engineVersion: 1, sdkInt: null }
+      const canBuzz = d.iphone !== undefined || typeof nav.vibrate === 'function'
+      return { platform: d.iphone ? 'ios' : 'web', backgroundService: false, nativeNotifications: false, canBuzz, playServices: false, debug: false, pluginVersion: 1, engineVersion: 1, sdkInt: null }
     },
     checkPermissions: status,
     async requestPermissions(o): Promise<AlertPermissionStatus> {
@@ -82,6 +91,8 @@ export function createBrowserAlerts(d: BrowserAlertsDeps): AlertsPort & {
       return status()
     },
     async openSettings(): Promise<void> {
+      // an iPhone has one settings page for the app, which holds its location permission
+      if (d.iphone) return d.iphone.openAppSettings()
       throw pluginError('UNAVAILABLE', 'The phone settings cannot be opened from a browser.')
     },
     async configure(o): Promise<{ stored: true }> {
@@ -117,6 +128,11 @@ export function createBrowserAlerts(d: BrowserAlertsDeps): AlertsPort & {
     },
     getDiagnostics: async () => ({ entries: [] }),
     async buzz(o): Promise<void> {
+      if (d.iphone) {
+        // Safari has no navigator.vibrate; a failing buzz is never the person's problem
+        await d.iphone.vibrate(o.pattern).catch(() => undefined)
+        return
+      }
       const nav = d.nav ?? (typeof navigator === 'undefined' ? {} : navigator)
       try {
         nav.vibrate?.(o.pattern)
