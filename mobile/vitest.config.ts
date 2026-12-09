@@ -5,14 +5,28 @@ import vue from '@vitejs/plugin-vue'
 
 const version = readFileSync(fileURLToPath(new URL('../VERSION', import.meta.url)), 'utf8').trim()
 
+// Unit tests sit beside the code as x.test.ts (testing.md 2.1). Browser tests are e2e/**/*.e2e.ts and belong to
+// Playwright, so the two runners never meet. The build-time constants are given fixed test values.
 export default defineConfig({
   plugins: [vue()],
-  define: { __APP_VERSION__: JSON.stringify(version) },
+  define: {
+    __APP_VERSION__: JSON.stringify(version),
+    __IR_BUILD__: JSON.stringify('debug'),
+    __IR_SERVER_URL__: JSON.stringify(''),
+    __IR_DATA_URL__: JSON.stringify(''),
+    __IR_TILE_URL__: JSON.stringify(''),
+    __IR_GIT_DESCRIBE__: JSON.stringify('test'),
+    __IR_VERSION_CODE__: JSON.stringify(10000),
+  },
   resolve: {
     alias: {
       '@rocks/core': fileURLToPath(new URL('../core/src', import.meta.url)),
       '~': fileURLToPath(new URL('./app', import.meta.url)),
     },
   },
-  test: { environment: 'happy-dom', include: ['app/**/*.test.ts', 'tests/**/*.test.ts'] },
+  test: {
+    environment: 'happy-dom',
+    include: ['app/**/*.test.ts', 'tests/**/*.test.ts'],
+    exclude: ['e2e/**', 'node_modules/**'],
+  },
 })
