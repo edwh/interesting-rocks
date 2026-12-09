@@ -18,7 +18,10 @@ const connectivity = useConnectivityStore()
 watch(
   () => props.placeId,
   (id) => {
-    if (side !== null && side.access.configured.value && id !== '') void side.reports.watchPlace(id)
+    if (side === null || !side.access.configured.value || id === '') return
+    const { reports } = side
+    // start() registers the community job once, so the cache follows the changes feed from then on.
+    void reports.start().then(() => reports.watchPlace(id))
   },
   { immediate: true },
 )

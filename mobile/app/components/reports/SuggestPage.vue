@@ -36,6 +36,8 @@ function keep(d: SuggestionDraft): void {
 }
 
 onMounted(async () => {
+  // Registers the suggestion job (once), so a suggestion left queued is sent by the sync engine later.
+  await reports.start()
   const kept = await reports.suggestDrafts()?.get()
   if (kept) draft.value = kept
 })
