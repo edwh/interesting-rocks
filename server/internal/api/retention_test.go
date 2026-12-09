@@ -1,11 +1,46 @@
 package api_test
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"interestingrocks/internal/testutil"
 )
+
+func TestRetention_PreMigrateCopies(t *testing.T) {
+	t.Run("SV-PRUNE-21 SD-5 the daily clean-up removes pre-migrate copies older than 30 days, which would keep deleted accounts for ever, and leaves other files alone [REQ-14]", func(t *testing.T) {
+		h := testutil.New(t)
+		dir := filepath.Join(h.Cfg.StateDir, "backups")
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		now := h.Clock.Now()
+		files := map[string]time.Time{
+			"pre-migrate-2.db": now.Add(-31 * 24 * time.Hour), "pre-migrate-3.db": now.Add(-29 * 24 * time.Hour),
+			"rocks-20261101.db.gz": now.Add(-40 * 24 * time.Hour), "notes.txt": now.Add(-400 * 24 * time.Hour),
+		}
+		for name, at := range files {
+			p := filepath.Join(dir, name)
+			if err := os.WriteFile(p, []byte("x"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chtimes(p, at, at); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := h.Server.Prune(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		for name := range files {
+			_, err := os.Stat(filepath.Join(dir, name))
+			if gone := os.IsNotExist(err); gone != (name == "pre-migrate-2.db") {
+				t.Errorf("%s: removed %v", name, gone)
+			}
+		}
+	})
+}
 
 func TestRetentionStep(t *testing.T) {
 	t.Run("SV-PRUNE-20 the server's daily clean-up applies the whole retention table of design 3.4, sign-in's rows and the rest, by the fake clock [REQ-14]", func(t *testing.T) {
