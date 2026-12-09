@@ -42,6 +42,8 @@ p { margin: 0 0 1em }
 .btn:hover { background: var(--bg) }
 .calls { display: flex; flex-wrap: wrap; gap: 12px }
 .calls.centre { justify-content: center }
+.calls .call { flex: 1 1 290px; max-width: 340px }
+.m-app .calls .call { flex: 1 1 200px; max-width: none }
 .call { max-width: 100%; display: inline-flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 18px 8px 14px; border-radius: 8px; background: var(--ink); color: var(--bg); text-decoration: none; border: 1px solid var(--ink) }
 .call svg { flex: none }
 .call .l { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2 }
