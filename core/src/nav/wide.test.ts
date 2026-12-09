@@ -7,13 +7,13 @@ describe('the wide layout rule (ux.md 1.5)', () => {
     expect(isWide({ width: 719, height: 1024 })).toBe(false)
     expect(isWide({ width: 720, height: 1024 })).toBe(true)
     // An iPad upright and on its side, a large iPad on its side, an iPad mini upright.
-    for (const [width, height] of [[768, 1024], [1024, 768], [1366, 1024], [744, 1133]]) expect(isWide({ width, height })).toBe(true)
+    for (const [width, height] of [[768, 1024], [1024, 768], [1366, 1024], [744, 1133]] as Array<[number, number]>) expect(isWide({ width, height })).toBe(true)
     // A phone held sideways is wide in one direction only, and that is enough: its card goes beside the map.
     expect(isWide({ width: 844, height: 390 })).toBe(true)
   })
 
   it('CU-WIDE-02 a phone upright, and an iPad sharing its screen at half or a third, are narrow [REQ-03]', () => {
-    for (const [width, height] of [[390, 844], [412, 860], [360, 740], [683, 1024], [507, 1024], [320, 1024], [667, 375]]) {
+    for (const [width, height] of [[390, 844], [412, 860], [360, 740], [683, 1024], [507, 1024], [320, 1024], [667, 375]] as Array<[number, number]>) {
       expect(isWide({ width, height }), `${width} by ${height}`).toBe(false)
     }
     expect(isWide({ width: Number.NaN, height: 800 })).toBe(false)
