@@ -198,7 +198,7 @@ dismissible by Back, and does not come back once seen (`prefs.welcomeSeen`). (RE
 | `title` | Interesting Rocks |
 | `lede` | Land art, sculpture and odd corners of Britain. Tap a place for photos and directions, and mark it visited. |
 | `offline` | Works without a signal. The places are kept on this phone. |
-| `position` | Your position stays on this phone. |
+| `position` | The app does not send your position. Online map detail lets OpenStreetMap see roughly the area the map shows, and a report you send says how near the place you were. |
 | `account` | You do not need an account to look around or keep a list. Sign in only to send reports. |
 | `go` | See the map |
 | `privacy` | How your information is used |
@@ -412,7 +412,7 @@ while following; if no fix arrives for 30 s the chip reads `loc.lost`. Accuracy 
 | key (prefix `loc.`) | text |
 |---|---|
 | `explain_title` | Show where you are |
-| `explain_body` | Interesting Rocks shows your position on the map and the distance to places. Your position stays on this phone. |
+| `explain_body` | Interesting Rocks shows your position on the map and the distance to places. It does not send your position; with online map detail on, OpenStreetMap sees roughly the area the map shows. |
 | `explain_allow` | Allow location |
 | `explain_later` | Not now |
 | `denied_title` | Location is off for this app |
@@ -2055,6 +2055,7 @@ The data page (Settings, Places on this phone, `ROUTE.SETTINGS_DATA`):
 | `gone.confirm_yes` | Yes, it is |
 | `gone.confirm_no` | No, choose another |
 | `gone.relink_pick` | Choose the place it became |
+| `gone.relink_none` | There are no places within 2 km of where it was. |
 | `gone.relinked` | Relinked to {name}. |
 
 InstallErrorCode (data.md) maps to the words as: `offline` to `failed_offline`; `timeout` to `failed_timeout`; `http`
@@ -2109,7 +2110,7 @@ Tests:
 | `units_km` | Kilometres |
 | `map` | Map |
 | `online` | Online map detail |
-| `online_hint` | Shows streets and names from OpenStreetMap when you are online. Off: only the simple map that works without a connection. |
+| `online_hint` | Shows streets and names from OpenStreetMap when you are online. OpenStreetMap then sees the area the map shows: when the map follows you, roughly where you are, to about a mile. Off: only the simple offline map. |
 | `theme` | Look |
 | `theme_system` | Match my phone |
 | `theme_light` | Light |
@@ -2204,15 +2205,26 @@ Who we are
 Interesting Rocks is run by {owner}. You can write to {contact}.
 
 What stays on your phone
-The places, your position, your visited places and list, and your alert settings. Your position is never sent
-anywhere. Reports say whether you were at the place and how good the GPS was; they do not say where you are.
-The only position that is sent is a new position for a place, if you choose to give one.
+The places, your position, your visited places and list, and your alert settings. The app does not send your
+position to anyone. Two things say something about where you are, and both are yours to control: the map pictures
+that online map detail asks for (see below), and reports. A report says whether you were at the place, how far from
+it you were (rounded up in steps of 25 metres, and never more than 500 metres) and how good the GPS was; it does not
+say where you are. The only position that is sent is a new position for a place, if you choose to give one.
 
 What leaves your phone, and when
 - When you search for a town or postcode and ask it to look it up, the text you typed goes to postcodes.io.
-- When online map detail is on, your phone asks OpenStreetMap for the map of the area you are looking at.
-  Their servers can see your phone's internet address and the area.
-- When you open a photo, it is fetched from Wikimedia Commons or Geograph, who can see your internet address.
+- When online map detail is on, your phone asks OpenStreetMap for the map pictures of the area you are looking
+  at. If you have the map following you, that area is where you are: the pictures asked for then are no finer
+  than squares about 2.5 kilometres across (about 1.5 kilometres in the north of Britain). If you move the map
+  by hand to where you are and zoom in, the pictures are as fine as the street, and the address of each one says
+  roughly where you are. OpenStreetMap's servers can see your phone's internet address and those addresses.
+  Online map detail is on until you switch it off in Settings; with it off, no position or map area is sent.
+- When a place card opens, its photos are fetched from Wikimedia Commons or Geograph, or, for a few Geograph
+  photos that we keep a copy of, from GitHub Pages. Whoever serves a photo can see your internet address and which
+  photo you asked for.
+- The app asks our server, or the data host we use, whether there are newer places, and for what other people have
+  said about the places on a card. It does this without you signing in, and it says which places, never where you
+  are. They see your internet address for that moment and do not keep it beyond the short-lived logs below.
 - If you sign in: your email address, and the reports, visited places and list you send, go to our server.
   Reports keep the day, not the time.
 - When you suggest a data source, what you write goes to our server.
@@ -2241,7 +2253,13 @@ Interesting Rocks is for people aged 13 and over.
 
 Backups
 Android's backup can keep your lists and reports. It leaves out the places and your sign-in.
+
+Changes to this notice
+This version is dated 9 December 2026. The privacy page of our website always has the latest version.
 ```
+
+The block above is the notice as of review 2 (decision I-18); `core/text/privacy.en-GB.md` is the text that
+ships, and a test (AU-PRIV-07) fails when its first section is not the one shown here.
 
 Tests:
 - [data build] every layer in the manifest has an attribution, a licence line and a fetch date

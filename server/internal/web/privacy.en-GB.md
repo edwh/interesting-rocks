@@ -6,11 +6,11 @@ Interesting Rocks is run by {owner}. You can write to {contact}.
 
 ## What stays on your phone
 
-The places, your position, your visited places and list, and your alert settings. The app sends your position to
-no one, with one exception that you control: the map pictures (see below). Reports say whether you were at the
-place, how far from it you were (rounded up in steps of 25 metres, and never more than 500 metres) and how good
-the GPS was; they do not say where you are. The only position that is sent is a new position for a place, if you
-choose to give one.
+The places, your position, your visited places and list, and your alert settings. The app does not send your
+position to anyone. Two things say something about where you are, and both are yours to control: the map pictures
+that online map detail asks for (see below), and reports. A report says whether you were at the place, how far from
+it you were (rounded up in steps of 25 metres, and never more than 500 metres) and how good the GPS was; it does not
+say where you are. The only position that is sent is a new position for a place, if you choose to give one.
 
 ## What leaves your phone, and when
 

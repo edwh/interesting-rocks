@@ -39,7 +39,7 @@ test.describe('nearby alerts screens', () => {
     await check(page, 'alerts-mode-whileOpen')
     await testid(page, 'alerts-disclosure-continue').click()
     await expect(testid(page, 'alerts-explainer-title')).toHaveText('Show where you are')
-    await expect(testid(page, 'alerts-explainer-body')).toContainText('Your position stays on this phone.')
+    await expect(testid(page, 'alerts-explainer-body')).toContainText('It does not send your position')
     expect(await geoAsked(page)).toEqual([])
 
     // The person refuses in the browser: refused for good, and the only route is the phone's settings.

@@ -84,6 +84,25 @@ describe('the shipped notice says what the app does (REQ-14)', () => {
     expect(Math.abs(Number(km) - 2.5)).toBeLessThan(0.2)
   })
 
+  it('AU-PRIV-07 no word the app shows claims the position never leaves the phone, and the setting, the welcome and the location explainer say what the online map sees (I-18) [REQ-14]', async () => {
+    const fs = (await import('node:fs')) as unknown as { readFileSync(p: string, enc: 'utf8'): string }
+    const catalogue = JSON.parse(fs.readFileSync('../core/text/en-GB.json', 'utf8')) as Record<string, string>
+    const CLAIM = /position (stays on (this|your) phone|is never sent|is not sent anywhere|never leaves)|nothing about (your )?position/i
+    for (const [key, text] of Object.entries(catalogue)) expect(text, key).not.toMatch(CLAIM)
+    for (const key of ['settings.online_hint', 'welcome.position', 'loc.explain_body']) {
+      expect(catalogue[key], key).toContain('OpenStreetMap')
+      expect(catalogue[key], key).toMatch(/area/)
+    }
+    expect(catalogue['settings.online_hint']).toMatch(/follows you/)
+    // The notice as the design shows it (ux.md S-21) is the shipped notice's text, not an older one.
+    const ux = fs.readFileSync('../docs/app/design/ux.md', 'utf8').replace(/\s+/g, ' ')
+    expect(ux).not.toMatch(/position is never sent/i)
+    const notice = (await shippedNotice()).replace(/^#+ /gm, '').replace(/\s+/g, ' ')
+    const firstPara = /What stays on your phone (.*?) What leaves your phone/.exec(notice)?.[1]
+    expect(firstPara).toBeTruthy()
+    expect(ux).toContain(firstPara as string)
+  })
+
   it('AU-PRIV-06 the notice gives the report distance band the reports really send [REQ-14]', async () => {
     const notice = (await shippedNotice()).replace(/\s+/g, ' ')
     expect(notice).toContain('25 metres')

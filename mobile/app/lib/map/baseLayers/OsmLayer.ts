@@ -10,8 +10,9 @@ export const OSM_MAX_ZOOM = 19
 /**
  * While the map follows the person, tiles are asked for no finer than this zoom (a tile about 1.4 km across at 55 N).
  * The address of a tile is the area it covers, so a finer one asked for around a following map is the person's
- * position to a few tens of metres (REQ-14: the position is never sent anywhere). Closer than this the map shows
- * the zoom-14 tiles enlarged. The privacy notice says what is still sent.
+ * position to a few tens of metres (REQ-14, decision I-18: the tile server may learn the area to about a mile, not
+ * the spot). Closer than this the map shows the zoom-14 tiles enlarged. The privacy notice and the setting's hint
+ * say what is still sent.
  */
 export const OSM_FOLLOW_MAX_ZOOM = 14
 
