@@ -9,6 +9,7 @@ import { createBeacon } from './adapters/beacon'
 import { createClock } from './adapters/clock'
 import type { AdapterEnv } from './adapters/env'
 import { createFiles } from './adapters/files'
+import { createGeocoder } from './adapters/geocoder'
 import { createHaptics } from './adapters/haptics'
 import { createHeading } from './adapters/heading'
 import { createHttp } from './adapters/http'
@@ -24,7 +25,7 @@ import type { IrTest } from './testhooks'
 /** Where the person's developer-corner overrides live (architecture.md section 4). */
 export const DEV_OVERRIDES_KEY = 'ir.dev.overrides.v1'
 
-/** The pieces other tasks build: the storage and the postcode lookup. Left out, calling them says so loudly. */
+/** The pieces the storage task builds. Left out, using them says so loudly. The postcode lookup defaults to the real one. */
 export interface ServiceParts {
   storage?: StorageFactory
   points?: PointsStore
@@ -77,7 +78,7 @@ export async function createServices(env: ServiceEnv, hooks: IrTest | undefined,
   const geocoder =
     replaced.geocoder ??
     (typeof parts.geocoder === 'function' ? parts.geocoder({ http, clock }) : parts.geocoder) ??
-    missing<GeocoderPort>('geocoder')
+    createGeocoder({ http })
 
   const services: Services = {
     clock,

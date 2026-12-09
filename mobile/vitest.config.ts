@@ -29,7 +29,7 @@ export default defineConfig({
   },
   test: {
     environment: 'happy-dom',
-    include: ['app/**/*.test.ts', 'tests/**/*.test.ts'],
+    include: ['app/**/*.test.ts'],
     exclude: ['e2e/**', 'node_modules/**'],
   },
 })

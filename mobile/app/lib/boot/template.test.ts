@@ -48,6 +48,21 @@ describe('loading template', () => {
     expect((document.getElementById('ir-loading-details') as HTMLElement).textContent).toContain('no data')
   })
 
+  it('AU-BOOT-13 a place link of the website form in the page address is kept for the app and the address becomes the map route [REQ-03]', () => {
+    window.history.replaceState(null, '', '/#wells-01')
+    load()
+    expect((window as unknown as { __irLaunchFragment?: string }).__irLaunchFragment).toBe('#wells-01')
+    expect(window.location.hash).toBe('#/')
+  })
+
+  it('AU-BOOT-14 a route in the address is left alone and no fragment is kept [REQ-03]', () => {
+    delete (window as unknown as { __irLaunchFragment?: string }).__irLaunchFragment
+    window.history.replaceState(null, '', '/#/settings')
+    load()
+    expect((window as unknown as { __irLaunchFragment?: string }).__irLaunchFragment).toBeUndefined()
+    expect(window.location.hash).toBe('#/settings')
+  })
+
   it('AU-BOOT-12 after eight seconds it says it is still starting and shows the details button, not before [REQ-05]', () => {
     load()
     const still = document.getElementById('ir-loading-still') as HTMLElement

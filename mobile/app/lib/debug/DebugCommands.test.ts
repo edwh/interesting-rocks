@@ -1,0 +1,102 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { fakeServices } from '../adapters/fakes'
+import type { Fakes } from '../adapters/fakes'
+import { createDebugCommands, RESET_KEYS } from './DebugCommands'
+import type { DebugDeps } from './DebugCommands'
+
+let fakes: Fakes
+let layers: [string, string | undefined][]
+let links: string[]
+let resets: string[]
+let deps: DebugDeps
+
+beforeEach(() => {
+  const f = fakeServices()
+  fakes = f.fakes
+  layers = []
+  links = []
+  resets = []
+  deps = {
+    prefs: fakes.prefs,
+    links: fakes.links,
+    beacon: fakes.beacon,
+    log: fakes.log,
+    config: f.services.config,
+    openLayer: (kind, key) => void layers.push([kind, key]),
+    openLink: async (u) => void links.push(u),
+    snapshot: () => ({ stage: 'done', route: '/', layerDepth: 2 }),
+    resetPlaces: async () => void resets.push('places'),
+    resetUser: async () => void resets.push('user'),
+  }
+})
+
+describe('DebugCommands', () => {
+  it('AU-DBG-01 open-layer pushes the named layer so the back button can be tested without driving the screen [REQ-15]', async () => {
+    await createDebugCommands(deps)('open-layer', { kind: 'menu' })
+    expect(layers).toEqual([['menu', undefined]])
+  })
+
+  it('AU-DBG-02 open-layer refuses a kind that is not a layer constant, and logs it [REQ-15]', async () => {
+    await createDebugCommands(deps)('open-layer', { kind: 'nonsense' })
+    expect(layers).toEqual([])
+    expect(fakes.log.find('open-layer')).toHaveLength(1)
+  })
+
+  it('AU-DBG-03 open-link runs the same code as a link from the system, with the url given [REQ-15]', async () => {
+    await createDebugCommands(deps)('open-link', { url: 'interestingrocks://place/wells-01' })
+    expect(links).toEqual(['interestingrocks://place/wells-01'])
+  })
+
+  it('AU-DBG-04 beacon-state emits one beacon with the stage, the route and the layer depth [REQ-15]', async () => {
+    await createDebugCommands(deps)('beacon-state', {})
+    expect(fakes.beacon.events).toEqual([{ name: 'state', data: { stage: 'done', route: '/', layerDepth: 2 } }])
+  })
+
+  it('AU-DBG-05 directions calls the links port with the place given, as the card does [REQ-15]', async () => {
+    await createDebugCommands(deps)('directions', { lat: '50.81', lon: '-2.47', name: 'Cerne Abbas Giant' })
+    expect(fakes.links.directionsFor).toEqual([{ lat: 50.81, lon: -2.47, name: 'Cerne Abbas Giant' }])
+  })
+
+  it('AU-DBG-06 directions with a coordinate that is not a number does nothing and is logged [REQ-15]', async () => {
+    await createDebugCommands(deps)('directions', { lat: 'north', lon: '1', name: 'x' })
+    expect(fakes.links.directionsFor).toEqual([])
+    expect(fakes.log.find('directions')).toHaveLength(1)
+  })
+
+  it('AU-DBG-07 reset clears every key the app keeps, then the places marker and the user database [REQ-15]', async () => {
+    for (const k of RESET_KEYS) await fakes.prefs.set(k, 1)
+    await fakes.prefs.set('ir.unrelated', 1)
+    await createDebugCommands(deps)('reset', {})
+    for (const k of RESET_KEYS) expect(await fakes.prefs.get(k, 'gone')).toBe('gone')
+    expect(await fakes.prefs.get('ir.unrelated', 'gone')).toBe(1)
+    expect(resets).toEqual(['places', 'user'])
+  })
+
+  it('AU-DBG-08 settings sets the server and data addresses under the same rules as the developer corner [REQ-15]', async () => {
+    await createDebugCommands(deps)('settings', { server: 'http://10.0.2.2:7414', data: 'https://data.example.test/' })
+    expect(await fakes.prefs.get('ir.dev.overrides.v1', null)).toEqual({ serverUrl: 'http://10.0.2.2:7414/', dataUrl: 'https://data.example.test/' })
+  })
+
+  it('AU-DBG-09 an address the rules refuse is not stored and is logged [REQ-02][REQ-17]', async () => {
+    await createDebugCommands(deps)('settings', { server: 'http://evil.example.test/' })
+    expect(await fakes.prefs.get('ir.dev.overrides.v1', null)).toBeNull()
+    expect(fakes.log.find('refused')).toHaveLength(1)
+  })
+
+  it('AU-DBG-10 commands for features of later milestones say they are not in this build instead of failing [REQ-15]', async () => {
+    const run = createDebugCommands(deps)
+    for (const c of ['explore-start', 'explore-stop', 'sync', 'signin', 'report']) await run(c, {})
+    expect(fakes.log.find('not in this build')).toHaveLength(5)
+  })
+
+  it('AU-DBG-11 an unknown command is logged and does nothing [REQ-15]', async () => {
+    await createDebugCommands(deps)('rm-rf', {})
+    expect(fakes.log.find('unknown')).toHaveLength(1)
+  })
+
+  it('AU-DBG-12 a command that throws is logged and never reaches the caller [REQ-15]', async () => {
+    deps.openLink = async () => { throw new Error('boom') }
+    await expect(createDebugCommands(deps)('open-link', { url: 'x' })).resolves.toBeUndefined()
+    expect(fakes.log.find('failed')).toHaveLength(1)
+  })
+})

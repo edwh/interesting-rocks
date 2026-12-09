@@ -1,0 +1,56 @@
+// What happens when the system opens the app with a link, or a person taps one (architecture.md 7.4). The reading is
+// core's parseLink; this decides the action and hides every failure from the person except the one they should see.
+import { parseLink } from '@rocks/core/links'
+import type { RuntimeConfig } from '@rocks/core/config'
+import type { AppLog } from '@rocks/core/ports'
+import { t } from '@rocks/core/text'
+
+export interface LinkDeps {
+  config: Pick<RuntimeConfig, 'serverUrl' | 'build' | 'websiteUrl' | 'scheme'>
+  log: Pick<AppLog, 'info' | 'warn'>
+  toast(text: string): void
+  /** The place's position, or null when this version of the map does not have it. */
+  findPlace(id: string): Promise<{ lat: number; lon: number } | null>
+  /** Makes sure the route is the map, opens the card, flies to zoom 14 or more. Filters are not touched (WEB-110). */
+  showPlace(id: string, at: { lat: number; lon: number }): Promise<void>
+  /** Milestone 3: approve a sign-in link. Left out in milestone 1. */
+  signIn?(token: string): Promise<void>
+  /** Debug and e2e builds only (lib/debug/DebugCommands.ts). */
+  debug?(command: string, params: Record<string, string>): Promise<void>
+}
+
+const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e))
+
+/** `openLink(url)`: never rejects. */
+export function createLinkOpener(d: LinkDeps): (url: string) => Promise<void> {
+  return async (url: string): Promise<void> => {
+    const link = parseLink(url, { serverUrl: d.config.serverUrl, build: d.config.build, websiteUrl: d.config.websiteUrl, scheme: d.config.scheme })
+    try {
+      switch (link.kind) {
+        case 'place': {
+          let at: { lat: number; lon: number } | null = null
+          try {
+            at = await d.findPlace(link.id)
+          } catch (e) {
+            d.log.warn('links', 'could not look up the place of a link', { error: errText(e) })
+          }
+          if (at === null) d.toast(t('link.unknown'))
+          else await d.showPlace(link.id, at)
+          return
+        }
+        case 'signin':
+          // The token is a credential: it is never logged.
+          if (d.signIn) await d.signIn(link.token)
+          else d.log.info('links', 'a sign-in link arrived and was ignored, accounts are not in this build')
+          return
+        case 'debug':
+          await d.debug?.(link.command, link.params)
+          return
+        default:
+          d.log.info('links', 'an unrecognised link was ignored')
+      }
+    } catch (e) {
+      d.log.warn('links', 'a link could not be opened', { kind: link.kind, error: errText(e) })
+    }
+  }
+}

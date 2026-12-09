@@ -49,7 +49,7 @@ describe('createServices', () => {
     expect(log.find('address refused')).toHaveLength(1)
   })
 
-  it('AU-SEAM-01 the hooks cannot set the build kind in a release build [REQ-15]', async () => {
+  it('AU-SEAM-06 the hooks cannot set the build kind in a release build [REQ-15]', async () => {
     const { services } = await createServices({ native: false, defaults: { ...defaults, build: 'release' } }, { config: { build: 'debug', serverUrl: 'http://127.0.0.1:1/' } })
     expect(services.config.build).toBe('release')
     expect(services.config.serverUrl).toBe('')

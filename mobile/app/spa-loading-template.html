@@ -30,6 +30,12 @@
       if (details) details.hidden = false
     })
     window.__irStartedAt = Date.now()
+    // A place link of the website's form (#wells-01) is read here, before the hash router can mistake it for a route.
+    var launch = String(window.location.hash || '')
+    if (/^#[a-z0-9-]{1,80}$/.test(launch)) {
+      window.__irLaunchFragment = launch
+      window.history.replaceState(null, '', window.location.pathname + window.location.search + '#/')
+    }
     setTimeout(function () {
       var still = document.getElementById('ir-loading-still')
       var button = document.getElementById('ir-loading-details-button')

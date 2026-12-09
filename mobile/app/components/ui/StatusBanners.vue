@@ -1,0 +1,46 @@
+<script setup lang="ts">
+// The persistent notes start-up can raise over the map (architecture.md 6.2): the user database is running in memory,
+// the places layer could not be loaded (with Retry), and data that needs a newer app. None of them blocks anything.
+import { ref } from 'vue'
+import { t } from '@rocks/core/text'
+import { BOOT_WORDS, bootText } from '~/lib/boot/words'
+import type { Banner, Notice } from '~/lib/boot/boot'
+
+defineProps<{ banners: Record<Banner, boolean>; notices: Record<Notice, boolean> }>()
+const emit = defineEmits<{ 'retry-pins': [] }>()
+const noticeHidden = ref(false)
+</script>
+
+<template>
+  <div class="banners" data-testid="status-banners">
+    <p v-if="banners.userdb_memory" class="banner" role="status" data-testid="banner-userdb">
+      {{ bootText(BOOT_WORDS.userdb_memory) }}
+    </p>
+    <p v-if="banners.pins_failed" class="banner" role="status" data-testid="banner-pins">
+      <span>{{ bootText(BOOT_WORDS.pins_failed) }}</span>
+      <button type="button" class="banner-btn" data-testid="banner-pins-retry" @click="emit('retry-pins')">
+        {{ bootText(BOOT_WORDS.pins_retry) }}
+      </button>
+    </p>
+    <p v-if="notices.data_needs_newer_app && !noticeHidden" class="banner" role="status" data-testid="banner-newer-app">
+      <span>{{ t('data.incompatible') }}</span>
+      <button type="button" class="banner-btn" data-testid="banner-newer-app-close" @click="noticeHidden = true">
+        {{ t('common.close') }}
+      </button>
+    </p>
+  </div>
+</template>
+
+<style scoped>
+.banners {
+  position: fixed; left: 0; right: 0; bottom: calc(var(--bottom-clear, 0px) + var(--safe-bottom)); z-index: 20;
+  display: grid; gap: var(--s-2); padding: 0 var(--s-3) var(--s-3); pointer-events: none;
+}
+.banner {
+  pointer-events: auto; display: flex; align-items: center; justify-content: space-between; gap: var(--s-4);
+  margin: 0; padding: var(--s-3) var(--s-5); min-height: var(--target);
+  background: var(--panel); color: var(--ink); border: 1px solid var(--edge); border-radius: var(--r-panel);
+  box-shadow: var(--shadow-float); font-size: var(--fs-small); line-height: var(--lh-small);
+}
+.banner-btn { border: 0; background: transparent; color: var(--sand); font-weight: 600; min-height: var(--target); }
+</style>

@@ -1,0 +1,126 @@
+// Starts the app (architecture.md section 6): stage A runs at once so the start screen can report progress; stage B
+// starts when the app has mounted and stage A is over. Also wires the back button, the link handling, the debug
+// commands and the test seam's handles.
+import type { Router } from 'vue-router'
+import { createLinkOpener } from '~/lib/boot/links'
+import { buildTestApi } from '~/lib/boot/api'
+import { Boot } from '~/lib/boot/boot'
+import { watchInsets } from '~/lib/boot/insets'
+import { wireBoot } from '~/lib/boot/wire'
+import { LAYER, pressBack } from '~/lib/layers'
+import { delays, setApi } from '~/lib/testhooks'
+import { useAppStore } from '~/stores/app'
+import { useSettingsStore } from '~/stores/settings'
+import { useUiStore } from '~/stores/ui'
+import type { Services } from '@rocks/core/ports'
+
+// Replaced by the build: 'release' removes the debug commands from the bundle altogether.
+declare const __IR_BUILD__: string
+
+export default defineNuxtPlugin({
+  name: 'boot',
+  dependsOn: ['services'],
+  async setup(nuxtApp) {
+    const services = nuxtApp.$services as Services
+    const router = nuxtApp.$router as Router
+    const pinia = nuxtApp.$pinia
+    const app = useAppStore(pinia)
+    const ui = useUiStore(pinia)
+    app.setConfig(services.config)
+
+    // Layers belong to the page they were opened on: going to another route closes them all (architecture.md 7.2).
+    router.beforeEach(() => {
+      ui.closeAll()
+    })
+    router.afterEach(() => {
+      const state = window.history.state as { position?: number } | null
+      ui.setRouteDepth(state?.position ?? 0)
+    })
+
+    const wired = await wireBoot({
+      services,
+      pinia,
+      delays: delays(),
+      router: { replace: (p) => router.replace(p), currentRoutePath: () => router.currentRoute.value.path },
+    })
+
+    let debug: ((command: string, params: Record<string, string>) => Promise<void>) | undefined
+    if (__IR_BUILD__ !== 'release' && services.config.build !== 'release') {
+      const { createDebugCommands } = await import('~/lib/debug/DebugCommands')
+      debug = createDebugCommands({
+        prefs: services.prefs,
+        links: services.links,
+        beacon: services.beacon,
+        log: services.log,
+        config: services.config,
+        openLayer: (kind, key) => ui.openLayer(kind, { key }),
+        openLink: (u) => openLink(u),
+        snapshot: () => ({ stage: boot.stage(), route: router.currentRoute.value.path, layerDepth: ui.depth }),
+        resetPlaces: wired.resets.resetPlaces,
+        resetUser: wired.resets.resetUser,
+      })
+    }
+
+    const openLink = createLinkOpener({
+      config: services.config,
+      log: services.log,
+      toast: (text) => void ui.toast(text),
+      findPlace: wired.linkDeps.findPlace,
+      showPlace: wired.linkDeps.showPlace,
+      debug,
+    })
+    wired.deps.openLink = openLink
+
+    const boot = new Boot(wired.deps)
+    app.registerBoot({ retry: () => boot.retry(), reinstall: () => boot.reinstall(), retryPins: () => boot.retryPins() })
+
+    const press = () =>
+      pressBack({
+        layers: {
+          depth: () => ui.depth,
+          topKind: () => ui.top?.kind,
+          topGuarded: () => ui.topGuarded(),
+          closeTop: () => void ui.closeTop(),
+          askGuard: () => ui.askGuard(),
+        },
+        route: { path: () => router.currentRoute.value.path, canGoBack: () => ui.routeDepth > 0 },
+        router: { back: () => router.back(), replace: (p) => router.replace(p) },
+        appLife: services.appLife,
+      })
+    setApi(
+      buildTestApi({
+        services,
+        stage: () => boot.stage(),
+        ready: () => boot.ready(),
+        ui,
+        router: { push: (p) => router.push(p), path: () => router.currentRoute.value.path },
+        pressBack: press,
+        openLink,
+        idle: async () => {
+          await boot.pinsSettled()
+          await services.log.flush()
+          await useSettingsStore(pinia).settled()
+        },
+      }),
+    )
+
+    // The phone going to the background: write what is pending while there is still time.
+    services.appLife.onBackground(() => {
+      void services.log.flush()
+      void useSettingsStore(pinia).settled()
+    })
+
+    const mounted = new Promise<void>((resolve) => {
+      nuxtApp.hook('app:mounted', () => resolve())
+    })
+    void boot.runStageA().then(async () => {
+      services.appLife.onUrlOpen((url) => void openLink(url))
+      // The Welcome sheet is said once, on a first start, and never over a place a link has just opened.
+      const settings = useSettingsStore(pinia)
+      if (boot.stage() === 'ready' && !settings.welcomeSeen && ui.depth === 0) ui.openLayer(LAYER.WELCOME)
+      await mounted
+      watchInsets(document, window, services.beacon)
+      await boot.runStageB()
+    })
+  },
+})
