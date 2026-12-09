@@ -32,8 +32,11 @@ const noticeHidden = ref(false)
 </template>
 
 <style scoped>
+/* Above the map's bottom row (Filters, List, Locate) and the credit over it, and beside the zoom buttons, so that the
+   note covers no control and never the credit (D-UX-19). */
 .banners {
-  position: fixed; left: 0; right: 0; bottom: calc(var(--bottom-clear, 0px) + var(--safe-bottom)); z-index: 20;
+  position: fixed; left: 0; right: calc(var(--target) + var(--s-5) + var(--s-3) + var(--safe-right)); z-index: 20;
+  bottom: calc(var(--bottom-clear, 0px) + var(--safe-bottom) + var(--s-5) + var(--target) + var(--s-3) + var(--s-3) + 2.25rem + var(--s-3));
   display: grid; gap: var(--s-2); padding: 0 var(--s-3) var(--s-3); pointer-events: none;
 }
 .banner {

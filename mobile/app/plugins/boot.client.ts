@@ -91,7 +91,42 @@ export default defineNuxtPlugin({
     wired.deps.openLink = openLink
 
     const boot = new Boot(wired.deps)
-    app.registerBoot({ retry: () => boot.retry(), reinstall: () => boot.reinstall(), retryPins: () => boot.retryPins() })
+    // What follows a start that has reached the map: the Welcome sheet on a first start, then the second stage (position
+    // permission, connectivity). It follows the first start and also a start that failed and was put right from the
+    // fatal screen ("Try again", "Get the places again"), which would otherwise leave the app without connectivity
+    // and without its Welcome sheet.
+    const mounted = new Promise<void>((resolve) => {
+      nuxtApp.hook('app:mounted', () => resolve())
+    })
+    let linksWatched = false
+    const afterStageA = async (): Promise<void> => {
+      if (boot.stage() !== 'ready') return
+      if (!linksWatched) {
+        linksWatched = true
+        services.appLife.onUrlOpen((url) => void openLink(url))
+      }
+      // The Welcome sheet is said once, on a first start, and never over a place a link has just opened.
+      const settings = useSettingsStore(pinia)
+      if (!settings.welcomeSeen && ui.depth === 0) ui.openLayer(LAYER.WELCOME)
+      await mounted
+      if (!insetsWatched) {
+        insetsWatched = true
+        watchInsets(document, window, services.beacon)
+      }
+      await boot.runStageB()
+    }
+    let insetsWatched = false
+    app.registerBoot({
+      retry: async () => {
+        await boot.retry()
+        await afterStageA()
+      },
+      reinstall: async () => {
+        await boot.reinstall()
+        await afterStageA()
+      },
+      retryPins: () => boot.retryPins(),
+    })
 
     const press = () =>
       pressBack({
@@ -131,17 +166,13 @@ export default defineNuxtPlugin({
       void useSettingsStore(pinia).settled()
     })
 
-    const mounted = new Promise<void>((resolve) => {
-      nuxtApp.hook('app:mounted', () => resolve())
-    })
     void boot.runStageA().then(async () => {
-      services.appLife.onUrlOpen((url) => void openLink(url))
-      // The Welcome sheet is said once, on a first start, and never over a place a link has just opened.
-      const settings = useSettingsStore(pinia)
-      if (boot.stage() === 'ready' && !settings.welcomeSeen && ui.depth === 0) ui.openLayer(LAYER.WELCOME)
-      await mounted
-      watchInsets(document, window, services.beacon)
-      await boot.runStageB()
+      // A link opens while the app is running even when the first start failed (a later retry may succeed).
+      if (!linksWatched) {
+        linksWatched = true
+        services.appLife.onUrlOpen((url) => void openLink(url))
+      }
+      await afterStageA()
     })
   },
 })
