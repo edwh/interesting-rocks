@@ -369,3 +369,16 @@ test('ST-LIC-17 the check compares the rules with the release build Gradle resol
   assert.equal(broken.status, 1)
   assert.match(broken.stdout, /no dependency tree/)
 })
+
+test('ST-LIC-18 a licence text read with Windows line endings gets the same id and the same text as with Unix ones, so a build in a fresh checkout leaves the committed list unchanged [REQ-13]', () => {
+  const lf = 'GNU AFFERO GENERAL PUBLIC LICENSE\nVersion 3\n\nPreamble\n'
+  const crlf = lf.replace(/\n/g, '\r\n')
+  const ids = [`${APP}/node_modules/nolic/index.js`]
+  const a = collectLicences(ids, tree(files), { carried: () => lf })
+  const b = collectLicences(ids, tree(files), { carried: () => crlf })
+  assert.equal(a.packages[0].textId, b.packages[0].textId)
+  assert.equal(licenceFileText(a), licenceFileText(b))
+  assert.equal(b.texts[b.packages[0].textId], lf)
+  const own = collectLicences([`${APP}/node_modules/vue/dist/vue.js`], tree({ ...files, [`${APP}/node_modules/vue/LICENSE`]: MIT_TEXT.replace(/\n/g, '\r\n') }), {})
+  assert.equal(own.texts[own.packages[0].textId], MIT_TEXT.replace(/\r\n/g, '\n'))
+})

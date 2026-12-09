@@ -114,10 +114,13 @@ export function collectLicences(ids, reader, o = {}) {
     return null
   }
 
-  function add(row, text) {
+  function add(row, read) {
     const key = `${row.name}@${row.version}`
     if (byKey.has(key)) return
     let textId = ''
+    // Line endings depend on the checkout (a fresh one on a machine that converts them gives CRLF), not on the text:
+    // one form, so the id and the written list are the same wherever the build runs.
+    const text = typeof read === 'string' ? read.replace(/\r\n?/g, '\n') : null
     if (text !== null) {
       textId = textIdOf(text)
       texts[textId] = text
