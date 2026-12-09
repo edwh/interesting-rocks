@@ -164,4 +164,22 @@ describe('UserStore: another account signs in', () => {
     await (store as unknown as { wipeAll(): Promise<void> }).wipeAll()
     expect(await db.all('SELECT COUNT(*) AS n FROM marks_aside LIMIT 1')).toEqual([{ n: 0 }])
   })
+
+  it('AU-USR-60 a sent report from the first schema can wait as withdrawing, is listed by that state and kept across a restart, then becomes withdrawn [REQ-14][REQ-05]', async () => {
+    const old = openWasmDb(await loadSqliteForTests(), { strict: true })
+    await migrateUserDb(old, 5, MIGRATIONS.filter((m) => m.id === 1))
+    await old.run(
+      'INSERT INTO reports(client_id, place_id, state, created_at, updated_at, body, snap_name, snap_layer, snap_lat5, snap_lon5, attempts, sent_at, server_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      ['r1', 'p1', 'sent', 10, 10, '{}', 'N', 'rocks', 5, 6, 1, 20, 'srv-1'],
+    )
+    const first = await openUserStore(old, 99)
+    await first.updateReport('r1', { state: 'withdrawing' }, 30)
+    expect((await first.listReports({ states: ['withdrawing'], limit: 5 })).map((r) => r.clientId)).toEqual(['r1'])
+    const again = await openUserStore(old, 100)
+    expect(await again.getReport('r1')).toMatchObject({ state: 'withdrawing', serverId: 'srv-1', updatedAt: 30 })
+    expect((await again.listReports({ states: ['queued', 'sending', 'withdrawing'], limit: 5 })).map((r) => r.clientId)).toEqual(['r1'])
+    await again.updateReport('r1', { state: 'withdrawn' }, 40)
+    expect(await again.listReports({ states: ['withdrawing'], limit: 5 })).toEqual([])
+    expect(await again.getReport('r1')).toMatchObject({ state: 'withdrawn' })
+  })
 })
