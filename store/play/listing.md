@@ -1,6 +1,9 @@
-# Play store listing: draft text (en-GB)
+# Play store listing (en-GB)
 
-Written from the app as it stands (beta, internal testing). Nothing here has been sent to Google for review.
+The words below are the listing for the production release (written 9 December 2026 for version 0.3.0). The
+listing that went to Google with the testing releases said the app was in beta, and that the app sends no position
+but a corrected position for a place: since decision I-31 a logged visit carries the phone's position unless the
+person leaves it out, so that sentence was no longer true and is replaced here.
 
 ## App name (30 characters at most)
 
@@ -14,15 +17,17 @@ Land art, sculpture and odd places of Britain on a map that works offline.
 
 Interesting Rocks is a map of land art, sculpture and odd corners of Britain: about 120,000 places in all.
 
-The whole map is carried on your phone. Once the app is installed it works with no signal, so you can look places up on a hillside or a coast path where there is none.
+It works offline. Once the app is installed it needs no signal, so you can look places up on a hillside or a coast path where there is none.
 
 - Layers, filters and search help you find the kind of place you want, near you or anywhere on the map.
 - Tap a place for its photos and directions.
-- Start exploring and your phone buzzes when you walk near a place. Your position stays on your phone: the only position the app sends is a corrected position for a place, if you choose to give one. With online map detail on (you can switch it off), OpenStreetMap is asked for the map pictures of the area you are looking at.
-- Sign in with a link sent to your email address, with no password, to keep track of the places you visit.
+- Start exploring and your phone buzzes when you walk near a place.
+- Sign in with a link sent to your email address, with no password, to keep track of the places you visit and to log a visit.
 - You do not need an account to look around.
 
-The app is in beta. Some places are only approximately positioned, and those are marked.
+Your position is used on your phone. It is sent to us only with a visit you choose to log, to help put places in the right spot, and you can leave it out. With online map detail on (you can switch it off), OpenStreetMap is asked for the map pictures of the area you are looking at.
+
+The app shows advertisements, which help to keep it free. Some places are only approximately positioned, and those are marked.
 
 Place data: Wikidata (CC0), OpenStreetMap contributors (ODbL) and open government lists. Photos: Wikimedia Commons and Geograph, each credited on its place. Map: © OpenStreetMap contributors.
 
