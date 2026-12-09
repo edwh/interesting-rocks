@@ -1,13 +1,15 @@
 <script setup lang="ts">
 // Where the nearby card lives (ux.md S-17): an overlay, not a layer (no back entry), a polite live region under the top
 // bar. There is never more than one card: the store holds one model and a new alert replaces it. It does not cover the
-// bottom controls. Mounted once by the boot plugin, over whatever screen the person is on.
+// bottom controls. Mounted once by the boot plugin, over whatever screen the person is on. The same place holds the
+// one-time card offering alerts at the first Locate after "Not now" (decision I-27); a nearby card goes first.
 import { computed } from 'vue'
 import { useAccountStore } from '~/stores/account'
 import { useAlertsStore } from '~/stores/alerts'
 import { useConnectivityStore } from '~/stores/connectivity'
 import { useDataStore } from '~/stores/data'
 import NearbyCard from './NearbyCard.vue'
+import OfferCard from './OfferCard.vue'
 
 const props = defineProps<{
   openPlace: (id: string) => void
@@ -46,6 +48,7 @@ function directions(): void {
       :model="model" :photo-base="photoBase" :online="connectivity.online" :can-mark="account.canWrite"
       @open="open" @visited="store.cardVisited()" @directions="directions" @not-now="store.controller.cardNotNow()" @dismiss="store.controller.dismissCard()"
     />
+    <OfferCard v-else-if="store.offerCard" @on="store.offerActions.cardTurnOn()" @no="store.offerActions.cardNo()" />
   </div>
 </template>
 

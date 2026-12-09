@@ -21,6 +21,7 @@ import { useAlertsStore } from '~/stores/alerts'
 import { useAppStore } from '~/stores/app'
 import { useDataStore } from '~/stores/data'
 import { useLocationStore } from '~/stores/location'
+import { useMapStore } from '~/stores/map'
 import { useMarksStore } from '~/stores/marks'
 import { useSettingsStore } from '~/stores/settings'
 import { useSyncStore } from '~/stores/sync'
@@ -129,6 +130,8 @@ export default defineNuxtPlugin({
     const account = useAccountStore(pinia)
     nuxtApp.vueApp.provide(ACCOUNT_ACCESS_KEY, createAccountAccess({ account, sync: useSyncStore(pinia), router: { push: (to) => router.push(to) } }))
 
+    /** A link arrived while the app was running (for the first-start offer of alerts, I-27). */
+    let linkArrived = false
     const openLink = createLinkOpener({
       config: services.config,
       log: services.log,
@@ -162,6 +165,10 @@ export default defineNuxtPlugin({
         void onMap().then(() => ui.openLayer(LAYER.WAY, { key: id, props: { placeId: id } }))
       },
       openAlerts: (): void => void router.push(ROUTE.ALERTS),
+      // The first-start offer of nearby alerts (I-27) comes only on the map, and never when a link opened the app or a
+      // place in it (a notification is known to the alerts store itself).
+      onMap: (): boolean => router.currentRoute.value.path === ROUTE.MAP,
+      openedByLink: (): boolean => boot.openedByLink() || linkArrived || useMapStore(pinia).placeOpened,
     }
     const alertsStore = useAlertsStore(pinia)
     alertsStore.attachNavigation(alertsNav)
@@ -193,11 +200,15 @@ export default defineNuxtPlugin({
       nuxtApp.hook('app:mounted', () => resolve())
     })
     let linksWatched = false
+    const onUrl = (url: string): void => {
+      linkArrived = true
+      void openLink(url)
+    }
     const afterStageA = async (): Promise<void> => {
       if (boot.stage() !== 'ready') return
       if (!linksWatched) {
         linksWatched = true
-        services.appLife.onUrlOpen((url) => void openLink(url))
+        services.appLife.onUrlOpen(onUrl)
       }
       // The Welcome sheet is said once, on a first start, and never over a place a link has just opened.
       const settings = useSettingsStore(pinia)
@@ -264,7 +275,7 @@ export default defineNuxtPlugin({
       // A link opens while the app is running even when the first start failed (a later retry may succeed).
       if (!linksWatched) {
         linksWatched = true
-        services.appLife.onUrlOpen((url) => void openLink(url))
+        services.appLife.onUrlOpen(onUrl)
       }
       await afterStageA()
     })

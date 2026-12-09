@@ -59,7 +59,7 @@ const page = () => mount(AlertsPage, { global: global() })
 beforeEach(() => undefined)
 
 describe('AlertsPage', () => {
-  it('CT-ALERT-40 Start exploring runs the permission path: the disclosure, then the notification words and Allow, then location, then Start, then Stop [REQ-12][REQ-14]', async () => {
+  it('CT-ALERT-40 choosing exploring is the only tap (I-28): the disclosure, and after its Continue the notification question, the location question and the start follow by themselves; Stop turns it off [REQ-12][REQ-14]', async () => {
     await setup()
     const w = page()
     await flushPromises()
@@ -73,22 +73,10 @@ describe('AlertsPage', () => {
     await w.get('[data-testid=alerts-disclosure-continue]').trigger('click')
     await flushPromises()
     expect(w.find('[data-testid=alerts-disclosure]').exists()).toBe(false)
-    expect(w.get('[data-testid=alerts-explainer-title]').text()).toBe(t('alerts.notify.title'))
-    expect(alerts.calls).not.toContain('requestPermissions')
-
-    await w.get('[data-testid=alerts-primary]').trigger('click')
-    await flushPromises()
-    expect(w.get('[data-testid=alerts-explainer-title]').text()).toBe(t('loc.explain_title'))
-
-    await w.get('[data-testid=alerts-primary]').trigger('click')
-    await flushPromises()
-    expect(w.get('[data-testid=alerts-line]').text()).toBe(t('alerts.status.ready'))
     expect(alerts.log.filter((l) => l.name === 'requestPermissions').map((l) => l.args)).toEqual([{ notifications: true }, { location: true }])
-
-    await w.get('[data-testid=alerts-primary]').trigger('click')
-    await flushPromises()
     expect(w.get('[data-testid=alerts-running]').text()).toBe(t('alerts.status.running'))
     expect(alerts.status.state).toBe('running')
+    expect((w.get('[data-testid=alerts-mode-exploring]').element as HTMLInputElement).checked).toBe(true)
 
     await w.get('[data-testid=alerts-primary]').trigger('click')
     await flushPromises()
@@ -108,7 +96,7 @@ describe('AlertsPage', () => {
     expect(alerts.calls).not.toContain('requestPermissions')
   })
 
-  it('CT-ALERT-42 refused for good shows the settings route only; the button opens the phone settings; returning reads the state again [REQ-12]', async () => {
+  it('CT-ALERT-42 refused for good shows the settings route only; the button opens the phone settings; returning with them allowed carries on by itself to running (I-28) [REQ-12]', async () => {
     await setup({ saved: { v: 1, mode: 'exploring', disclosureVersion: 1 } })
     alerts.setPermissions({ notifications: 'denied', location: 'precise' })
     const w = page()
@@ -123,7 +111,8 @@ describe('AlertsPage', () => {
     t0.fakes.appLife.emitBackground()
     t0.fakes.appLife.emitForeground()
     await flushPromises()
-    expect(w.get('[data-testid=alerts-line]').text()).toBe(t('alerts.status.ready'))
+    expect(w.get('[data-testid=alerts-running]').text()).toBe(t('alerts.status.running'))
+    expect(alerts.calls).not.toContain('requestPermissions')
   })
 
   it('CT-ALERT-43 a paused plugin shows its line and Carry on exploring, which starts it again [REQ-12]', async () => {
@@ -166,7 +155,7 @@ describe('AlertsPage', () => {
     expect(alerts.openedSettings).toEqual([{ target: 'channel', channel: 'buzz' }])
   })
 
-  it('CT-ALERT-46 in a browser the while-open mode needs only location: disclosure (shorter), the explainer, then it is on; exploring is not offered [REQ-12]', async () => {
+  it('CT-ALERT-46 in a browser the while-open mode needs only location: the shorter disclosure, and after its Continue the location question follows by itself and the mode is on; exploring is not offered [REQ-12]', async () => {
     await setup({ phone: false })
     const w = page()
     await flushPromises()
@@ -175,9 +164,6 @@ describe('AlertsPage', () => {
     await flushPromises()
     expect(w.get('[data-testid=alerts-disclosure]').attributes('data-variant')).toBe('whileOpen')
     await w.get('[data-testid=alerts-disclosure-continue]').trigger('click')
-    await flushPromises()
-    expect(w.get('[data-testid=alerts-explainer-title]').text()).toBe(t('loc.explain_title'))
-    await w.get('[data-testid=alerts-primary]').trigger('click')
     await flushPromises()
     expect(w.get('[data-testid=alerts-line]').text()).toBe(t('alerts.status.open'))
     expect(useAlertsStore(t0.pinia).state.whileOpenRunning).toBe(true)

@@ -160,6 +160,7 @@ export class Boot {
       beacon.emit('boot-prefs')
     }
     this.heldLaunch = o.again ? this.heldLaunch : launch
+    if (launch !== null) this.launched = true
 
     // Steps 3 and 4 run side by side: the places and the user database do not depend on each other.
     this.setStage('data')
@@ -210,6 +211,12 @@ export class Boot {
   }
 
   private heldLaunch: string | null = null
+  private launched = false
+
+  /** The system opened the app with a link (a place link, a sign-in link): the first-start offer then waits (I-27). */
+  openedByLink(): boolean {
+    return this.launched
+  }
 
   private async openData(reinstall: boolean): Promise<DataOpened> {
     const d = this.d.data

@@ -149,6 +149,16 @@ describe('Boot stage A', () => {
     expect(r.calls.filter((c) => c.startsWith('link'))).toHaveLength(1)
   })
 
+  it('AU-BOOT-28 the start says whether a link opened the app, for the first-start offer of alerts (I-27) [REQ-12]', async () => {
+    r = rig({ launchUrl: async () => 'interestingrocks://place/wells-01' })
+    expect(r.boot.openedByLink()).toBe(false)
+    await r.boot.runStageA()
+    expect(r.boot.openedByLink()).toBe(true)
+    r = rig()
+    await r.boot.runStageA()
+    expect(r.boot.openedByLink()).toBe(false)
+  })
+
   it('AU-BOOT-25 a launch link that fails to open, or cannot be read, is logged and the app is ready anyway [REQ-03]', async () => {
     r = rig({ launchUrl: async () => 'x', openLink: async () => { throw new Error('nope') } })
     await r.boot.runStageA()

@@ -8,8 +8,14 @@ import { defineStore } from 'pinia'
 import { t } from '@rocks/core/text'
 import type { AlertSettings, ListenerHandle, NotificationTap } from '@rocks/core/ports'
 import { useServices } from '~/composables/useServices'
+import { SetupChain } from '~/lib/alerts/chain'
+import type { ChainEnd } from '~/lib/alerts/chain'
 import { AlertsController } from '~/lib/alerts/controller'
 import type { AlertsState } from '~/lib/alerts/controller'
+import { cardDue, decideOffer, loadOffer, saveOffer } from '~/lib/alerts/offer'
+import type { OfferRecord } from '~/lib/alerts/offer'
+import { REQUIRED_DISCLOSURE_VERSION } from '~/lib/alerts/setup'
+import { LAYER } from '~/lib/layers'
 import { loadPathsSource, resolveDataFiles } from '~/lib/alerts/dataFiles'
 import { MarksSync, drainOutbox, handOver } from '~/lib/alerts/handover'
 import type { HandoverDeps } from '~/lib/alerts/handover'
@@ -30,6 +36,10 @@ export interface AlertsNavigation {
   openPlaces(ids: string[]): void
   openWay(id: string): void
   openAlerts(): void
+  /** The map is the screen in front (read in a watcher, so it should be reactive). For the offer (I-27); without it, no offer. */
+  onMap?(): boolean
+  /** A link opened the app or a place in it during this start (the offer is then not shown, I-27). */
+  openedByLink?(): boolean
 }
 
 export const useAlertsStore = defineStore('alerts', () => {
@@ -78,9 +88,12 @@ export const useAlertsStore = defineStore('alerts', () => {
   controller.subscribe((s) => {
     state.value = s
   })
+  /** One tap does the whole set-up (decision I-28): the screens call the chain, which drives the controller. */
+  const chain = new SetupChain(controller)
 
   const marksSync = new MarksSync(alerts, log)
   const native = isNativePlatform()
+  const nav = shallowRef<AlertsNavigation | null>(null)
   let navigation: AlertsNavigation | null = null
   let taps: TapHandler | null = null
   let handles: ListenerHandle[] = []
@@ -119,15 +132,16 @@ export const useAlertsStore = defineStore('alerts', () => {
   }
 
   /** Gives the boot plugin's openers to the tap handler. */
-  function attachNavigation(nav: AlertsNavigation): void {
-    navigation = nav
+  function attachNavigation(n: AlertsNavigation): void {
+    navigation = n
+    nav.value = n
     taps = new TapHandler({
       alerts,
       log,
-      openPlace: (id) => nav.openPlace(id),
-      openPlaces: (ids) => nav.openPlaces(ids),
-      openWay: (id) => nav.openWay(id),
-      openAlerts: () => nav.openAlerts(),
+      openPlace: (id) => n.openPlace(id),
+      openPlaces: (ids) => n.openPlaces(ids),
+      openWay: (id) => n.openWay(id),
+      openAlerts: () => n.openAlerts(),
     })
   }
 
@@ -137,7 +151,10 @@ export const useAlertsStore = defineStore('alerts', () => {
       handles = [
         await alerts.addListener('statusChanged', (s) => controller.statusChanged(s)),
         await alerts.addListener('outboxChanged', () => void applyOutbox()),
-        await alerts.addListener('notificationTapped', (tap: NotificationTap) => void taps?.handle(tap)),
+        await alerts.addListener('notificationTapped', (tap: NotificationTap) => {
+          fromNotification = true
+          void taps?.handle(tap)
+        }),
         // While exploring runs and the app is on screen, the card replaces the notification (D-ALERT-15).
         await alerts.addListener('alertShown', (e) => controller.showCard(e.model)),
       ]
@@ -155,19 +172,114 @@ export const useAlertsStore = defineStore('alerts', () => {
   /**
    * Start-up stage B (architecture.md 6.1 step 8): read the saved choices, the phone and the status; give the plugin the
    * settings, the places and the marks; drain the outbox exactly once into visited marks; take pending notification taps
-   * and open them. Never throws, never prompts.
+   * and open them. Never prompts: exploring that the phone stopped starts again without a question (I-27), and the
+   * first-start offer is decided once the Welcome sheet is out of the way. Never throws.
    */
   async function stageB(): Promise<void> {
     await controller.load()
+    offer.value = await loadOffer(prefs, log)
     // The hand-over comes first, in the design's order (alerts.md 2.2); reading the phone's state follows it.
     const r = await handOver(handoverDeps(), marksSync)
     controller.adopt({ status: r.status, dataReady: alerts.available ? r.dataReady : data.open })
     await controller.refresh()
+    if (r.taps.length > 0) fromNotification = true
+    await resumeExploring()
     handedOver.value = true
     await listen()
     if (taps !== null) await taps.handleAll(r.taps)
     else if (r.taps.length > 0) log.warn('alerts', 'notification taps arrived before the screens could open them', { n: r.taps.length })
     await controller.syncWhileOpen()
+  }
+
+  /** Decision I-27: exploring that was on when the app or the phone stopped starts again on opening. Never throws. */
+  async function resumeExploring(): Promise<void> {
+    try {
+      if (await chain.resumeOnOpen()) log.info('alerts', 'exploring resumed on opening')
+    } catch (e) {
+      log.warn('alerts', 'exploring could not be resumed on opening', { error: e instanceof Error ? e.message : String(e) })
+    }
+  }
+
+  // ---- the first-start offer (decision I-27) ----
+  /** The stored answer to the offer; null until stage B has read it. */
+  const offer = ref<OfferRecord | null>(null)
+  /** The small card of the first Locate after "Not now". */
+  const offerCard = ref(false)
+  let offerDecided = false
+  let fromNotification = false
+  const exploringAvailable = (): boolean => state.value.capabilities?.backgroundService === true
+
+  async function setOffer(r: OfferRecord): Promise<void> {
+    offer.value = r
+    try {
+      await saveOffer(prefs, r)
+    } catch (e) {
+      log.warn('alerts', 'the answer to the alerts offer could not be saved', { error: e instanceof Error ? e.message : String(e) })
+    }
+  }
+
+  /** Decided once per start, at the first moment the Welcome sheet is out of the way. */
+  function considerOffer(): void {
+    const n = nav.value
+    if (offerDecided || !handedOver.value || offer.value === null || n === null) return
+    const d = decideOffer({
+      record: offer.value,
+      exploringAvailable: exploringAvailable(),
+      mode: state.value.prefs.mode,
+      welcomeSeen: settings.welcomeSeen && !ui.has(LAYER.WELCOME),
+      layers: ui.depth,
+      onMap: n.onMap?.() ?? false,
+      fromOutside: fromNotification || (n.openedByLink?.() ?? false),
+    })
+    if (d === 'wait') return
+    offerDecided = true
+    if (d === 'settled') void setOffer('done')
+    else if (d === 'offer') ui.openLayer(LAYER.OFFER)
+  }
+  watch(() => [handedOver.value, settings.welcomeSeen, ui.depth, offer.value, nav.value?.onMap?.()] as const, () => considerOffer())
+  // The card belongs to the map: it goes when the person leaves it.
+  watch(
+    () => nav.value?.onMap?.(),
+    (on) => {
+      if (on === false) offerCard.value = false
+    },
+  )
+
+  /** After the set-up from the offer or its card: a refusal opens Nearby alerts, whose card says what is missing. */
+  function afterOffer(end: ChainEnd): ChainEnd {
+    if (end === 'refused') navigation?.openAlerts()
+    return end
+  }
+
+  const offerActions = {
+    /** "Turn it on" (or Continue, from the card): the offer was the explanation; the rest of the chain follows. */
+    async turnOn(): Promise<ChainEnd> {
+      ui.closeLayer(LAYER.OFFER)
+      if (offer.value !== 'done') await setOffer('done')
+      return afterOffer(await chain.turnOnExploring())
+    },
+    /** "Not now", Back, or the offer leaving the screen unanswered: the card at the first Locate stays due. */
+    notNow(): void {
+      ui.closeLayer(LAYER.OFFER)
+      if (offer.value === 'new') void setOffer('not_now')
+    },
+    /** A tap on Locate (the map calls this when the tap has finished): the card, once, if it is due. */
+    locateUsed(): void {
+      if (offer.value === null || !handedOver.value) return
+      if (!cardDue({ record: offer.value, exploringAvailable: exploringAvailable(), mode: state.value.prefs.mode })) return
+      offerCard.value = true
+      void setOffer('done')
+    },
+    /** The card's "Turn it on": straight to the chain when the explanation was agreed to before, else the explanation first. */
+    async cardTurnOn(): Promise<ChainEnd | null> {
+      offerCard.value = false
+      if (state.value.prefs.disclosureVersion >= REQUIRED_DISCLOSURE_VERSION) return afterOffer(await chain.turnOnExploring())
+      ui.openLayer(LAYER.OFFER, { props: { again: true } })
+      return null
+    },
+    cardNo(): void {
+      offerCard.value = false
+    },
   }
 
   // ---- what changes while the app runs ----
@@ -220,6 +332,7 @@ export const useAlertsStore = defineStore('alerts', () => {
   async function resume(): Promise<void> {
     await controller.setVisible(true)
     if (!alerts.available || !handedOver.value) return
+    await resumeExploring()
     try {
       await applyOutbox()
     } catch (e) {
@@ -249,7 +362,9 @@ export const useAlertsStore = defineStore('alerts', () => {
 
   return {
     state, mode, setup, card, menuState, handedOver,
-    attachNavigation, stageB, controller,
+    attachNavigation, stageB, controller, chain,
+    /** The first-start offer (I-27): the stored answer, the Locate card, and what their buttons do. */
+    offer, offerCard, offerActions,
     /** "Mark visited" on the card: true once the visit is written. The confirmation is the caller's (nearby.visited_done). */
     async cardVisited(): Promise<string | null> {
       const name = await controller.cardVisited()
