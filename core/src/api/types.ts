@@ -162,7 +162,7 @@ export interface Report {
   presence?: Presence
   condition?: Condition
   needs?: Need[]
-  access?: Access
+  access?: ReportAccess
   gone?: true
   position?: ReportPosition
   details?: ReportDetail[]
