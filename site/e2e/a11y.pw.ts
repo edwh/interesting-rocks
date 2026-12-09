@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { SIZES, answerOutside, waitForMap } from './helpers'
 
 // Names for every control, text contrast, and no sideways scroll at 360 by 740 and at 1280 wide (REQ-19).
-const PAGES: [string, string][] = [['home', '/'], ['credits', '/credits/'], ['map', '/map/'], ['not found', '/no-such-page/'], ['map with a place', '/map/#angel-of-the-north']]
+const PAGES: [string, string][] = [['home', '/'], ['credits', '/credits/'], ['support', '/support/'], ['map', '/map/'], ['not found', '/no-such-page/'], ['map with a place', '/map/#angel-of-the-north']]
 
 test.beforeEach(async ({ context }) => {
   await answerOutside(context)

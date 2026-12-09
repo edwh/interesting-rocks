@@ -6,12 +6,12 @@ import { LAYERS, OUT, REPO, tier1Files } from './helpers'
 // The site generates, and the output holds everything the web server needs (REQ-19).
 test.describe('the generated site', () => {
   test('has its pages, pictures, fonts, robots.txt and sitemap', () => {
-    for (const f of ['index.html', 'map/index.html', 'credits/index.html', '404.html', 'robots.txt', 'sitemap.xml', 'favicon.svg', 'favicon-32.png', 'favicon-192.png', 'apple-touch-icon.png', 'images/og.jpg', 'fonts/fonts.css', 'fonts/LICENSES/Newsreader-OFL.txt']) {
+    for (const f of ['index.html', 'map/index.html', 'credits/index.html', 'support/index.html', '404.html', 'robots.txt', 'sitemap.xml', 'favicon.svg', 'favicon-32.png', 'favicon-192.png', 'apple-touch-icon.png', 'images/og.jpg', 'fonts/fonts.css', 'fonts/LICENSES/Newsreader-OFL.txt']) {
       expect(existsSync(join(OUT, f)), f).toBe(true)
     }
     expect(readFileSync(join(OUT, 'robots.txt'), 'utf8')).toContain('Sitemap: https://interesting-rocks.org/sitemap.xml')
     const sitemap = readFileSync(join(OUT, 'sitemap.xml'), 'utf8')
-    for (const p of ['/', '/map/', '/credits/']) expect(sitemap).toContain(`<loc>https://interesting-rocks.org${p}</loc>`)
+    for (const p of ['/', '/map/', '/credits/', '/support/']) expect(sitemap).toContain(`<loc>https://interesting-rocks.org${p}</loc>`)
   })
 
   test('has the pages written out as HTML, not left to the browser', () => {

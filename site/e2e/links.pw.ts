@@ -42,7 +42,7 @@ test.describe('links', () => {
         if (!seen.has(u.pathname)) queue.push(u.pathname)
       }
     }
-    expect([...seen].sort()).toEqual(['/', '/credits/', '/map/'].sort())
+    expect([...seen].sort()).toEqual(['/', '/credits/', '/map/', '/support/'].sort())
     expect([...appLinks].sort()).toEqual([...APP_SERVER].sort())
     for (const [from, to, id] of anchors) {
       await page.goto(to)
@@ -64,6 +64,6 @@ test.describe('links', () => {
     expect([301, 308]).toContain(r.status())
     expect(await (await request.get('/robots.txt')).text()).toContain('Sitemap:')
     expect(await (await request.get('/sitemap.xml')).text()).toContain('<urlset')
-    expect(PAGES.length).toBe(4)
+    expect(PAGES.length).toBe(5)
   })
 })
