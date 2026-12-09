@@ -231,7 +231,8 @@ defineExpose({
 </template>
 
 <style scoped>
-.map-wrap { position: absolute; inset: 0; overflow: hidden; }
+/* Its own stacking context: Leaflet's panes carry z-indexes up to 1000 and must not rise over the page's top bar and controls. */
+.map-wrap { position: absolute; inset: 0; overflow: hidden; z-index: 0; isolation: isolate; }
 .map-view { position: absolute; inset: 0; background: var(--map-bg); }
 
 /* Chips: text on a 90 percent panel plate, 12.4:1 or better (ux.md section A). */
@@ -250,7 +251,7 @@ defineExpose({
   z-index: 800;
   pointer-events: none;
 }
-.map-loading { bottom: calc(var(--safe-bottom) + var(--target) + var(--s-9)); }
+.map-loading { bottom: calc(var(--safe-bottom) + var(--target) + var(--s-9) + var(--s-9)); }
 .map-empty { top: 50%; }
 .map-overview-off {
   top: calc(var(--safe-top) + var(--target) + var(--s-8));
@@ -262,7 +263,8 @@ defineExpose({
 .map-attribution {
   position: absolute;
   left: var(--s-3);
-  bottom: calc(var(--safe-bottom) + var(--s-3));
+  /* Just above the page's bottom row (Filters, List, Locate), so no control covers it. */
+  bottom: calc(var(--safe-bottom) + var(--s-5) + var(--target) + var(--s-3) + var(--s-3));
   margin: 0;
   padding: var(--s-1) var(--s-3);
   border-radius: var(--r-ctl);

@@ -387,6 +387,30 @@ describe('MapController: busy, view and idle', () => {
     expect(idle).toBe(true)
   })
 
+  it('CT-MAP-21b is idle again after filters and moves that replaced each other inside their debounce [REQ-04]', async () => {
+    const s = setup()
+    await firstRequest(s)
+    s.client.reply([place(1)])
+    await flush()
+    s.c.setFilter(openFilter(8, { layers: [1] }))
+    s.clock.advance(50)
+    s.c.setFilter(openFilter(8, { layers: [2] }))
+    s.clock.advance(150)
+    await flush()
+    s.client.reply([place(1)])
+    s.map.setView([51.4, -2.3], 15, { animate: false })
+    s.clock.advance(20)
+    s.map.setView([51.5, -2.3], 15, { animate: false })
+    s.clock.advance(60)
+    await flush()
+    while (s.client.requests.length > 0) s.client.reply([place(1)])
+    await flush()
+    let idle = false
+    void s.c.idle().then(() => (idle = true))
+    await flush()
+    expect(idle).toBe(true)
+  })
+
   it('CT-MAP-22 flyTo keeps a closer zoom and moves to a farther one, and fit fits [REQ-03]', () => {
     const s = setup()
     s.c.flyTo([52, -1], 12)

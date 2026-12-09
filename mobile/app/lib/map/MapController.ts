@@ -177,7 +177,12 @@ export class MapController {
   /** Which places to show. Changes within the debounce are coalesced; only the latest is sent. */
   setFilter(spec: PinFilter): void {
     this.pendingFilter = spec
-    this.filterTimer?.()
+    if (this.filterTimer !== null) {
+      // The earlier wait is replaced by this one: it no longer counts as outstanding work.
+      this.filterTimer()
+      this.filterTimer = null
+      this.end()
+    }
     this.begin()
     this.filterTimer = this.d.clock.after(this.d.delays.mapFilterDebounceMs, () => {
       this.filterTimer = null
@@ -355,9 +360,13 @@ export class MapController {
     const move = this.currentMove(map)
     this.d.events.move(move)
     this.viewSaver.changed({ lat: move.centre[0], lon: move.centre[1], zoom: move.zoom })
-    this.moveTimer?.()
+    if (this.moveTimer !== null) {
+      this.moveTimer()
+      this.moveTimer = null
+      this.end()
+    }
     this.begin()
-    this.moveTimer = this.d.clock.after(this.d.delays.mapMoveDebounceMs, () => {
+    this.moveTimer =this.d.clock.after(this.d.delays.mapMoveDebounceMs, () => {
       this.moveTimer = null
       this.requestNow()
       this.end()
