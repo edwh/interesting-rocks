@@ -91,6 +91,14 @@ export async function api<T>(page: Page, fn: (api: unknown) => T | Promise<T>): 
   return page.evaluate(`(${fn.toString()})(window.__IR_TEST__.api)`) as Promise<T>
 }
 
+/** As `api`, with a value passed in (the function itself runs in the page and cannot see the test's variables). */
+export async function apiWith<A, T>(page: Page, fn: (api: unknown, arg: A) => T | Promise<T>, arg: A): Promise<T> {
+  return page.evaluate(
+    ({ src, value }) => (0, eval)(src)((window as unknown as { __IR_TEST__: { api: unknown } }).__IR_TEST__.api, value),
+    { src: `(${fn.toString()})`, value: arg },
+  ) as Promise<T>
+}
+
 /** Navigates through the router. After set-up a page.goto would reload and empty the in-memory databases. */
 export async function nav(page: Page, path: string): Promise<void> {
   await page.evaluate((p) => (window as unknown as { __IR_TEST__: { api: { router: { push(p: string): Promise<void> } } } }).__IR_TEST__.api.router.push(p), path)

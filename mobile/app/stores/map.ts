@@ -71,9 +71,17 @@ export const useMapStore = defineStore('map', () => {
   let pinsLoader: PinsLoader | null = null
   let shellWaiters: Array<() => void> = []
 
+  /** A place brought into view while no map was mounted (a link opened on another screen), flown to once one binds. */
+  let pendingFly: { point: LatLon; minZoom: number } | null = null
+
   function bind(c: MapCommandSet | null): void {
     bound = c
     if (c !== null) {
+      if (pendingFly !== null) {
+        const { point, minZoom } = pendingFly
+        pendingFly = null
+        c.flyTo(point, minZoom)
+      }
       const waiting = shellWaiters
       shellWaiters = []
       for (const release of waiting) release()
@@ -100,7 +108,8 @@ export const useMapStore = defineStore('map', () => {
   /** A link opened a place: bring it into view. */
   const flyToPlace = (_id: string, at: { lat: number; lon: number }, minZoom: number, animate: boolean): void => {
     void animate
-    flyTo([at.lat, at.lon], minZoom)
+    if (bound === null) pendingFly = { point: [at.lat, at.lon], minZoom }
+    else flyTo([at.lat, at.lon], minZoom)
   }
 
   return {

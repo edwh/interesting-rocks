@@ -108,6 +108,30 @@ describe('map store', () => {
     expect(calls.at(-1)).toEqual(['zoomBy', 1])
   })
 
+  it('AU-MAP-08 a place brought into view while no map is mounted is flown to when the map binds, once [REQ-03]', () => {
+    const m = useMapStore()
+    m.flyToPlace('wells-01', { lat: 54, lon: -2 }, 14, false)
+    const { c, calls } = commands()
+    m.bind(c)
+    expect(calls).toEqual([['flyTo', [54, -2], 14]])
+    // A map that binds again later (the screen came back) is not sent there a second time.
+    m.bind(null)
+    m.bind(c)
+    expect(calls).toHaveLength(1)
+  })
+
+  it('AU-MAP-09 a place brought into view with a map mounted is not remembered for the next one [REQ-03]', () => {
+    const m = useMapStore()
+    const first = commands()
+    m.bind(first.c)
+    m.flyToPlace('wells-01', { lat: 54, lon: -2 }, 14, false)
+    m.bind(null)
+    const second = commands()
+    m.bind(second.c)
+    expect(first.calls).toEqual([['flyTo', [54, -2], 14]])
+    expect(second.calls).toEqual([])
+  })
+
   it('AU-MAP-06 makes the selected pin of a place from its row [REQ-03]', () => {
     expect(selectedPin({ n: 7, lat5: 5138000, lon5: -236000, layer: 3, access: 2, tier: 1 })).toEqual({ row: 7, lat: 51.38, lon: -2.36, layer: 3, access: 2, tier: 1 })
   })
