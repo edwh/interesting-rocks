@@ -128,12 +128,25 @@ export const goHome = async () => {
 
 export const appIsResumed = () => sh('dumpsys activity activities | grep -E "topResumedActivity"', { allowFail: true }).includes(APP_ID)
 
+/** The other builds of the app (the release package, installed to try a store build on this emulator). */
+export const OTHER_BUILDS = ['io.github.edwh.interestingrocks', 'io.github.edwh.interestingrocks.dev'].filter((p) => p !== APP_ID)
+
+/**
+ * Stops any other build of the app that is installed here. A store build left exploring (seen on 9 December: 0.2.1,
+ * whose map kept its GPS watch behind the home screen) gives positions to every request and puts its own notices on
+ * the shade, so a scenario would prove nothing about this build. It is stopped, never uninstalled.
+ */
+export function stopOtherBuilds() {
+  for (const p of OTHER_BUILDS) sh(`am force-stop ${p}`, { allowFail: true })
+}
+
 /**
  * A clean start of the app with the permissions granted (or not), the welcome sheet closed, the settings the scenario
  * wants and, unless `explore` is false, exploring started from the page's own command. Returns when the plugin runs.
  */
 export async function freshApp({ grant = true, settings = QUIET_OFF, high = true, explore = true, parkAt = null } = {}) {
   collapseShade() // a previous scenario may have left the shade open, and Back would close that and not the app's layer
+  stopOtherBuilds()
   forceStop()
   pmClear()
   if (grant) grantAll()

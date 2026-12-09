@@ -13,7 +13,7 @@
 //   node scripts/app/emulator/em-alert-silence.mjs        prints PASSED or FAILED
 //   IR_APK=other.apk node scripts/app/emulator/em-alert-silence.mjs    the same walk with another build (an older one, to see the fault)
 import { adb, closeLayers, deviceNowMs, forceStop, launch, pmClear, scenario, waitBeacon, waitReady } from './lib/emu.mjs'
-import { FIXTURE_APK, PLACES, QUIET_OFF, alertNotifications, closeFirstStart, collapseShade, debugLink, diagnose, dumpState, geoFix, goHome, grantAll, metresNorth, setAlertSettings, setHighAccuracy, shadeShot, startExploring, until } from './lib/alerts.mjs'
+import { FIXTURE_APK, PLACES, QUIET_OFF, alertNotifications, closeFirstStart, collapseShade, debugLink, diagnose, dumpState, geoFix, goHome, grantAll, metresNorth, setAlertSettings, setHighAccuracy, shadeShot, startExploring, stopOtherBuilds, until } from './lib/alerts.mjs'
 
 const W = PLACES.ourLady
 const START_M = 900
@@ -25,6 +25,7 @@ const ANSWER_AT_ONCE_S = 5
 
 await scenario('EM-ALERT-12', 'with no position from a balanced request, exploring started 900 m from a lone holy well and a walk to it at 2 m/s gives the alert inside its 100 m with nobody touching the app [REQ-12]', async (note) => {
   collapseShade()
+  stopOtherBuilds() // another build left exploring holds GPS for everyone, and this walk would prove nothing
   forceStop()
   pmClear()
   // Location allowed before the start, as on most phones: the map starts its own high-accuracy watch (I-26). Behind the

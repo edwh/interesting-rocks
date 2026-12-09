@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { APK, OUT, boot, isUp, stopEmulator } from './lib/emu.mjs'
-import { FIXTURE_APK, REAL_APK, REVIEW_EMAIL } from './lib/alerts.mjs'
+import { FIXTURE_APK, OTHER_BUILDS, REAL_APK, REVIEW_EMAIL, stopOtherBuilds } from './lib/alerts.mjs'
 import { TEST_SERVER_PORT, startTestServer } from './lib/testserver.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -123,6 +123,9 @@ try {
   console.log('== the emulator ==')
   weStarted = boot()
   console.log(weStarted ? 'booted places-e2e (emulator-5580)' : 'places-e2e (emulator-5580) was already running')
+  // Another build of the app (a store build tried here) left running would hold GPS and post notices of its own.
+  stopOtherBuilds()
+  console.log(`stopped any other build of the app (${OTHER_BUILDS.join(', ')}); none is uninstalled`)
 
   // The alert scenarios install the APK with the fixture places and the one with the real snapshot: both are made by make apk-emulator.
   const missing = [FIXTURE_APK, REAL_APK].filter((f) => !existsSync(f))
