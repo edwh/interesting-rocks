@@ -35,7 +35,7 @@ top layer, a route change closes them all.
 | `CHOOSER` | `WhichPlaceSheet.vue` |
 | `VIEWER` | `PhotoViewer.vue` |
 | `WAY` | `WhichWay.vue` |
-| `LOG` | `LogVisitSheet.vue` |
+| `LOG` | `LogVisitLayer.vue` |
 | `PICK` | `PickPositionBar.vue` |
 | `DIALOG` | drawn by the host itself from `ui.confirm` |
 

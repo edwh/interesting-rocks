@@ -19,12 +19,12 @@ const FILE_OF: Readonly<Record<string, string>> = {
   [LAYER.CHOOSER]: 'WhichPlaceSheet',
   [LAYER.VIEWER]: 'PhotoViewer',
   [LAYER.WAY]: 'WhichWay',
-  [LAYER.LOG]: 'LogVisitSheet',
+  [LAYER.LOG]: 'LogVisitLayer',
   [LAYER.PICK]: 'PickPositionBar',
 }
 
 const loaders = import.meta.glob(
-  '../**/{WelcomeSheet,MenuSheet,FiltersSheet,ListSheet,PlaceCardSheet,WhichPlaceSheet,PhotoViewer,WhichWay,LogVisitSheet,PickPositionBar}.vue',
+  '../**/{WelcomeSheet,MenuSheet,FiltersSheet,ListSheet,PlaceCardSheet,WhichPlaceSheet,PhotoViewer,WhichWay,LogVisitLayer,PickPositionBar}.vue',
 ) as Record<string, () => Promise<{ default: Component }>>
 
 const loaderOf = (kind: string): (() => Promise<{ default: Component }>) | undefined => {
