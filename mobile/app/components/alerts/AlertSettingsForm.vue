@@ -89,6 +89,7 @@ function setTime(which: 'startMin' | 'endMin', text: string): void {
       <legend class="sr-only">{{ t('alerts.how.head') }}</legend>
       <label v-for="s in styles" :key="s.value" class="style-option">
         <input type="radio" :name="styleName" :value="s.value" :checked="settings.buzz === s.value" :data-testid="`alerts-style-${s.value}`" @change="emit('change', { buzz: s.value })" />
+        <span class="style-dot" aria-hidden="true"></span>
         <span class="style-text">
           <span class="style-label">{{ s.label }}</span>
           <span class="style-hint">{{ s.hint }}</span>
@@ -164,8 +165,12 @@ function setTime(which: 'startMin' | 'endMin', text: string): void {
 }
 .form-hint { margin: 0 0 var(--s-3); color: var(--muted); font-size: var(--fs-small); line-height: var(--lh-small); }
 .style { border: 0; margin: 0 0 var(--s-3); padding: 0; min-width: 0; }
-.style-option { display: flex; gap: var(--s-3); align-items: flex-start; min-height: var(--target); padding: var(--s-2) 0; }
-.style-option input { margin-top: var(--s-1); width: 20px; height: 20px; }
+/* The radio covers the whole row (a 48 px target); the dot is drawn beside the words. */
+.style-option { position: relative; display: flex; gap: var(--s-3); align-items: flex-start; min-height: var(--target); padding: var(--s-2) 0; }
+.style-option input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.style-dot { flex: none; position: relative; width: 20px; height: 20px; margin-top: var(--s-1); border: 2px solid var(--ink); border-radius: 50%; }
+.style-option input:checked + .style-dot::after { content: ''; position: absolute; inset: 3px; border-radius: 50%; background: var(--ink); }
+.style-option input:focus-visible + .style-dot { outline: var(--focus-ring) solid var(--sand); outline-offset: 2px; }
 .style-text { display: flex; flex-direction: column; }
 .style-label { font-size: var(--fs-body); }
 .style-hint { color: var(--muted); font-size: var(--fs-small); line-height: var(--lh-small); }

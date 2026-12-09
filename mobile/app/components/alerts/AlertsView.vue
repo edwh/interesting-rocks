@@ -51,6 +51,7 @@ const options = [
 
 <template>
   <div class="alerts" data-testid="alerts">
+    <div class="alerts-content" :inert="setup.state === 'needs_disclosure'">
     <SetupCard
       :setup="setup" :status="status" :units="units" :offset-min="offsetMin" :busy="busy" :start-problem="startProblem"
       @action="(a) => emit('action', a)" @help="emit('help')"
@@ -63,6 +64,7 @@ const options = [
           type="radio" :name="name" :value="o.value" :checked="mode === o.value" :disabled="o.value === 'exploring' && !exploringAvailable"
           :data-testid="`alerts-mode-${o.value}`" @change="emit('mode', o.value)"
         />
+        <span class="mode-dot" aria-hidden="true"></span>
         <span class="mode-text">
           <span class="mode-label">{{ t(o.label) }}</span>
           <span class="mode-hint">{{ o.value === 'exploring' && !exploringAvailable ? t('alerts.mode.unavailable') : t(o.hint) }}</span>
@@ -75,6 +77,7 @@ const options = [
       @change="(p) => emit('change', p)" @layers="emit('layers')" @forget="emit('forget')" @system="emit('system')"
       @fix-channel="(c) => emit('fix-channel', c)" @help="emit('help')"
     />
+    </div>
 
     <DisclosureScreen
       v-if="setup.state === 'needs_disclosure'" :variant="setup.disclosure"
@@ -89,8 +92,13 @@ const options = [
   padding: 0; margin-bottom: var(--s-2); font-size: var(--fs-label); line-height: var(--lh-label); letter-spacing: var(--ls-label);
   text-transform: uppercase; color: var(--muted); font-weight: 500;
 }
-.mode { display: flex; gap: var(--s-3); align-items: flex-start; min-height: var(--target); padding: var(--s-2) 0; }
-.mode input { margin-top: var(--s-1); width: 20px; height: 20px; }
+/* The radio itself covers the whole row (a 48 px target, as the segmented controls do); the dot is drawn beside the words. */
+.mode { position: relative; display: flex; gap: var(--s-3); align-items: flex-start; min-height: var(--target); padding: var(--s-2) 0; }
+.mode input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.mode-dot { flex: none; position: relative; width: 20px; height: 20px; margin-top: var(--s-1); border: 2px solid var(--ink); border-radius: 50%; }
+.mode input:checked + .mode-dot::after { content: ''; position: absolute; inset: 3px; border-radius: 50%; background: var(--ink); }
+.mode input:focus-visible + .mode-dot { outline: var(--focus-ring) solid var(--sand); outline-offset: 2px; }
+.mode input:disabled + .mode-dot { border-color: var(--muted); }
 .mode-text { display: flex; flex-direction: column; }
 .mode-label { font-size: var(--fs-body); }
 .mode-hint { color: var(--muted); font-size: var(--fs-small); line-height: var(--lh-small); }

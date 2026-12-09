@@ -13,7 +13,9 @@ const emit = defineEmits<{ continue: []; cancel: [] }>()
 const root = ref<HTMLElement | null>(null)
 const heading = ref<HTMLElement | null>(null)
 const titleId = `disclosure-title-${useId()}`
-useModalFocus(root, heading)
+// This screen is drawn inside the page (a route), which is the map root the layers make inert; so it does not inert it.
+// The part of the page behind it is made inert by AlertsView instead.
+useModalFocus(root, heading, { inertMap: false })
 </script>
 
 <template>
