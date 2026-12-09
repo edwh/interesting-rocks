@@ -3132,3 +3132,62 @@ Each with the default taken.
 - An in-app help centre or tour beyond the Welcome sheet and the alert help page.
 - Sound settings beyond Buzz, Buzz and sound, and Quiet; custom vibration patterns.
 - Home-screen widgets and app shortcuts.
+
+## As built (milestone 1)
+
+Recorded after milestone 1 was built. Where this list and the sections above disagree, this list says what
+the app does; the sections above are kept as designed.
+
+**Text and tokens.**
+- The text helpers are `core/src/text/text.ts` and `core/src/format/format.ts` behind their `index.ts`, not
+  `core/src/text.ts` and `format.ts`.
+- The formatting words (units, the eight compass words, One to Ten, month names, date patterns) are `fmt.*`
+  keys listed in `core/text/format-words.md`; `scripts/app/extract-text.mjs` reads this file after ux.md.
+- `gen-tokens.mjs` writes plain `mobile/app/assets/tokens.css` (every theme block sets every colour token), not
+  `_tokens.scss`. It adds a rule so stronger contrast on a dark phone with no `data-theme` stays dark.
+- The `_one`/`_other` rule allows one extra value (the count) in `_other`. Sentence case allows a list of names,
+  the quoted screen names Settings, Places and Stop, and abbreviations such as GPS.
+- Distance thresholds are on the raw value (435 to 439 yards read "440 yd"); short months use "Sep".
+- `tParts` marks every value bold unless the caller lists which.
+
+**Search and filters (S-06, S-07).**
+- Search needs 2 characters (data.md 13.2), not 1 as S-07 says, so the SQL and the list agree.
+- Find a layer folds accents as well as case. The empty-list message follows the list mode (wanted, search,
+  near, view): in search plus near it says "No places match".
+- The list is windowed and virtualised, but a box returns at most 5,000 rows and nearest at most 500; the count
+  line gives the true number from `countBox`. There is no text yet for "showing the first 5,000".
+- List rows read the artist or author from the card for the rows in view, because the places row has neither.
+- Layer-off Undo is in the filters store. The Locate explainer and "Location is off" use `ui.confirm`; the
+  denied dialog has no Open settings action (no port opens the phone's settings).
+- The Places near field and the top bar pieces are in `components/menu/` (FromBar, MapTopBar, MapControls,
+  MapPills). The sheets read their data through one seam, `BrowseSource` (`lib/list/browse.ts`), because
+  sheets drawn by the layer host are outside the page tree.
+
+**Map (S-03, S-04, D-UX-17 to 19).** See architecture.md 19: the chooser opens when several pins are under a
+tap and shows the first 8; first start fits Great Britain and Northern Ireland; the attribution is bottom left;
+the overview map is the light flavour in both themes; the "You are here" label is left off when accuracy is
+unknown.
+
+**Place card and Your places (S-08 to S-11).**
+- The place name is the sheet's heading, above the photo (BottomSheet has no header slot).
+- No Share button on the card: S-08 has none and the catalogue has no word for it; the logic exists.
+- Log a visit, recent visits, community status lines and Your reports are empty named slots (later milestones);
+  their keys are declared in `mobile/app/lib/place/seams.ts`.
+- A failed mark shows `error.unknown` (no key for a failed save). Show on map flies to at least zoom 15 and
+  does not zoom out a map that is closer.
+- Which way? asks for permission with the loc.explain words through `ui.confirm`, keeps the screen on through
+  `navigator.wakeLock` where it exists, and cannot show "The compass seems unsure" because the location store
+  does not expose heading accuracy. `isArrived` and `arrowAngles` are in `mobile/app/lib/place/way.ts`.
+- Test ids on the card's controls are readable names, not generated from keys (`testids.ts` is not built).
+
+**Settings, About and data (S-19 to S-21).**
+- No haptics row (S-20 has none; the setting is kept). "Download updates on mobile data" is S-19's choice
+  between Automatically on Wi-Fi and Ask first.
+- Check for updates only checks; an available update shows its size with no Update button (downloads are M4).
+- Nearby alerts, Account and Suggest a data source go to stand-in pages under `/settings/later/` with existing
+  words, until their screens exist.
+- The Licences page uses `about.licences` as its title and has no intro line (`licences.title` and
+  `licences.app` are not in the catalogue). Sizes use a literal "MB".
+- The developer corner shows where each address came from as code names, and Copy diagnostics is the one
+  button for diagnostics and the redacted log. Put the bundled places back only writes a log line.
+- Snackbars last 5 s, or 12 s with an action (S-24).
