@@ -9,14 +9,14 @@
 // app are a WebView that UI Automator cannot read, so the app's own beacons say where it is; the system's dialogs and
 // the shade are read with UI Automator.
 //
-// Changed for I-27 and I-28 without an emulator run (unproved until the owner of the emulator runs it): the taps on the
-// card's "Allow" buttons and on Start are gone, "Ask again" is tapped where the one-line card puts its button (the same
-// place as "Open settings", taken to be so), and the fresh start answers the first-start offer with Back.
+// Changed for I-27 and I-28: the taps on the card's "Allow" buttons and on Start are gone, "Ask again" is tapped where
+// the one-line card puts its button (the same place as "Open settings"), and the fresh start answers the first-start
+// offer with Back. Run and passed on emulator-5580 on 9 December, after the wait for the location dialog was added.
 //
 //   node scripts/app/emulator/em-alert-setup.mjs        prints PASSED or FAILED
 import { join } from 'node:path'
 import { APP_ID, OUT, adb, forceStop, launch, scenario, settledScreenshot, sh, until, waitBeacon, waitReady } from './lib/emu.mjs'
-import { FIXTURE_APK, LOCATION_FGS_TYPE, collapseShade, debugLink, diagnose, dumpState, freshApp, goHome, notifications, pluginCalls, serviceInfo, setHighAccuracy, stateBeacon, statusNotice, tapNode, tapShadeAction } from './lib/alerts.mjs'
+import { FIXTURE_APK, LOCATION_FGS_TYPE, collapseShade, debugLink, diagnose, dumpState, freshApp, goHome, notifications, pluginCalls, serviceInfo, setHighAccuracy, stateBeacon, statusNotice, tapNode, tapShadeAction, uiNodes } from './lib/alerts.mjs'
 
 const DONT_ALLOW = 'Don’t allow'
 const tapAt =(x, y) => adb(['shell', 'input', 'tap', String(x), String(y)])
@@ -33,6 +33,9 @@ async function alertsState() {
 async function waitState(want, what) {
   return until(`${what}: the screen's state to be ${want}`, async () => ((await alertsState()) === want ? want : null), { timeoutMs: 25_000, everyMs: 700 })
 }
+/** The system's location question is on the screen (its "While using the app" button, which only that dialog has). */
+const locationDialog = () =>
+  until('the location dialog', () => uiNodes().some((n) => n.id === 'com.android.permissioncontroller:id/permission_allow_foreground_only_button') || null, { timeoutMs: 20_000, everyMs: 700 })
 const permission = (name) => /granted=(true|false)/.exec(sh(`dumpsys package ${APP_ID} | grep "android.permission.${name}: granted"`, { allowFail: true }))?.[1]
 const fixedByUser = () => /android.permission.ACCESS_FINE_LOCATION: granted=false, flags=\[[^\]]*USER_FIXED/.test(sh(`dumpsys package ${APP_ID} | grep "android.permission.ACCESS_FINE_LOCATION: granted"`, { allowFail: true }))
 
@@ -81,10 +84,14 @@ await scenario('EM-ALERT-01', 'exploring is set up from the app\'s own screen, w
   note('after Continue the notification dialog came by itself and was allowed')
 
   // The location dialog follows by itself. The refused path, once: Don't allow twice (the phone then stops asking).
+  // Wait for the location dialog's own button first: the notification dialog, still fading, has a "Don't allow" too, at
+  // the place where the location dialog puts "While using the app" (a tap there granted location, seen 9 December).
+  await locationDialog()
   await tapNode({ text: DONT_ALLOW }) // the dialog's button, whatever resource id this Android version gives it
   await waitState('exploring/needs_location', 'after the first refusal (the person may be asked again; the card says "Ask again")')
   note('the location dialog came by itself after notifications; refused once, the card offers "Ask again"')
   tapAt(...AT.askAgain)
+  await locationDialog()
   await tapNode({ text: DONT_ALLOW })
   await until('the second refusal to be final', () => fixedByUser(), { timeoutMs: 15_000 })
   await waitState('exploring/location_refused', 'after the second refusal')
@@ -111,8 +118,10 @@ await scenario('EM-ALERT-01', 'exploring is set up from the app\'s own screen, w
     throw new Error(`the running notice is ${JSON.stringify({ channel: notice.channel, title: notice.title, actions: notice.actions, ongoing: notice.ongoing })}`)
   }
   const st = await dumpState()
-  if (st.plan.level !== 1 || st.plan.priority !== 'high' && st.plan.priority !== 'balanced') throw new Error(`the first plan is ${JSON.stringify(st.plan)}`)
-  note(`exploring runs: foreground service of type location, ongoing notice "${notice.title}: ${notice.text}" on ${notice.channel} with the action Stop; first plan level ${st.plan.level} ${st.plan.priority}`)
+  // The first plan is level 1 (alerts.md 4.7) until a position moves it: a request is often answered at once with the
+  // phone's last position, and even a coarse one moves the plan (4.4 step 2).
+  if (st.status.lastFixAtMs === null && st.plan.level !== 1) throw new Error(`the first plan, before any position, is ${JSON.stringify(st.plan)}`)
+  note(`exploring runs: foreground service of type location, ongoing notice "${notice.title}: ${notice.text}" on ${notice.channel} with the action Stop; plan level ${st.plan.level} ${st.plan.priority} (${st.status.lastFixAtMs === null ? 'no position yet' : `after a position, the engine said "${st.lastDecision}"`})`)
   await settledScreenshot(join(OUT, 'alerts-running.png'))
   await goHome()
 
