@@ -3,6 +3,7 @@
 import { resolveConfig } from '@rocks/core/config'
 import type { AddressOverrides, BuildDefaults, ResolvedConfig, RuntimeConfig } from '@rocks/core/config'
 import type { DataInstaller, GeocoderPort, PointsStore, Services, StorageFactory } from '@rocks/core/ports'
+import { createAds } from './adapters/ads'
 import { createAlerts } from './adapters/alerts'
 import { createAppLife } from './adapters/appLife'
 import { createBeacon } from './adapters/beacon'
@@ -94,6 +95,7 @@ export async function createServices(env: ServiceEnv, hooks: IrTest | undefined,
     appLife: replaced.appLife ?? createAppLife({ ...adapterEnv, launchFragment: env.launchFragment }),
     links: replaced.links ?? createLinks(env, log),
     alerts: replaced.alerts ?? createAlerts(),
+    ads: replaced.ads ?? createAds({ http, prefs, clock, config, log }),
     geocoder,
     log,
     beacon: replaced.beacon ?? createBeacon({ config, clock, silent: hooks?.noBeacon }),

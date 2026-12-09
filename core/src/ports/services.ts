@@ -1,4 +1,5 @@
 import type { RuntimeConfig } from '../config/types'
+import type { AdsPort } from './ads'
 import type { AlertsPort } from './alerts'
 import type { Clock } from './clock'
 import type {
@@ -40,6 +41,8 @@ export interface Services {
   appLife: AppLifePort
   links: LinksPort
   alerts: AlertsPort
+  /** The owner's list of advertisements (REQ-18). */
+  ads: AdsPort
   geocoder: GeocoderPort
   log: AppLog
   beacon: BeaconPort

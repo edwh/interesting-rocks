@@ -3,6 +3,7 @@
 import { resolveConfig } from '@rocks/core/config'
 import type { BuildDefaults, RuntimeConfig } from '@rocks/core/config'
 import type { DataInstaller, PointsStore, Services, StorageFactory } from '@rocks/core/ports'
+import { FakeAds } from './ads/fake'
 import { FakeAlerts } from './alerts/fake'
 import { FakeAppLife } from './appLife/fake'
 import { FakeBeacon } from './beacon/fake'
@@ -34,6 +35,7 @@ export interface Fakes {
   appLife: FakeAppLife
   links: FakeLinks
   alerts: FakeAlerts
+  ads: FakeAds
   geocoder: FakeGeocoder
   log: FakeLog
   beacon: FakeBeacon
@@ -84,6 +86,7 @@ export function fakeServices(over: Partial<Services> = {}, config: Partial<Runti
     appLife: new FakeAppLife(),
     links: new FakeLinks(),
     alerts: new FakeAlerts(),
+    ads: new FakeAds(() => clock.now()),
     geocoder: new FakeGeocoder(),
     log: new FakeLog(),
     beacon: new FakeBeacon(),
