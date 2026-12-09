@@ -61,14 +61,18 @@ export async function installAlertsPage(context: BrowserContext, o: { startMs?: 
         offsetMinutes: () => 0,
       }
       w.__alertsTime = { advance: (ms: number) => void (skew += ms), set: (epoch: number) => void (skew = epoch - Date.now()), now: () => clock.now() }
-      // The order of this script and startApp's own is not defined: take over a seam object that is already there too.
-      const existing = (window as unknown as { __IR_TEST__?: Record<string, unknown> }).__IR_TEST__
-      let seam: unknown = existing ? { ...existing, clock } : undefined
+      // The order of this script and startApp's own (and the fake plugin's) is not defined: take over a seam object that is
+      // already there, and pass what is assigned on to any accessor installed before this one.
+      const prior = Object.getOwnPropertyDescriptor(window, '__IR_TEST__')
+      const existing = prior?.get ? undefined : (prior?.value as Record<string, unknown> | undefined)
+      let own: unknown = existing ? { ...existing, clock } : undefined
       Object.defineProperty(window, '__IR_TEST__', {
         configurable: true,
-        get: () => seam,
+        get: () => (prior?.get ? prior.get.call(window) : own),
         set: (v: Record<string, unknown>) => {
-          seam = { ...v, clock }
+          const decorated = { ...v, clock }
+          if (prior?.set) prior.set.call(window, decorated)
+          else own = decorated
         },
       })
       // The vibration is recorded, never done.
@@ -147,3 +151,157 @@ export async function backToMap(page: Page): Promise<void> {
   await testid(page, 'route-back').click()
   await expect(testid(page, 'page-map')).toBeVisible()
 }
+
+// ---- a phone-like plugin in the page ----
+
+export interface PluginSeed {
+  perms?: { notifications: string; location: string; locationServices?: boolean | null; channels?: Record<string, string> | null }
+  /** What requestPermissions answers for each permission. */
+  answers?: { notifications: string; location: string }
+  status?: Record<string, unknown>
+  outbox?: Array<{ id: string; seq: number; action: 'visited'; placeId: string; atMs: number; alertId: string; snapshot: unknown }>
+  taps?: Array<{ tapId: string; kind: string; placeIds: string[]; navigate: boolean; problem: string | null }>
+}
+
+/**
+ * Puts a scriptable stand-in for the phone's plugin into the page (the app's `alerts` port through the test seam), with
+ * its state kept in sessionStorage so a reload of the page meets the same plugin. Before the app loads. The test
+ * reaches it as `window.__alertsFake`: `state()`, `emit(event, payload)`, `setStatus(patch)`, `addTap(tap, alive)`.
+ */
+export async function installFakePlugin(context: BrowserContext, seed: PluginSeed = {}): Promise<void> {
+  await context.addInitScript((s: PluginSeed) => {
+    const w = window as unknown as Record<string, unknown>
+    const KEY = '__alertsFakeState'
+    const initial = {
+      caps: { platform: 'android', backgroundService: true, nativeNotifications: true, canBuzz: true, playServices: true, debug: false, pluginVersion: 1, engineVersion: 1, sdkInt: 35 },
+      perms: s.perms ?? { notifications: 'prompt', location: 'prompt', locationServices: true, channels: { status: 'ok', buzz: 'ok', sound: 'ok', quiet: 'ok', attention: 'ok' } },
+      answers: s.answers ?? { notifications: 'granted', location: 'precise' },
+      status: { state: 'off', pausedReason: null, startedAtMs: null, lastFixAtMs: null, lastAlertAtMs: null, watching: null, warnings: [], lastExit: null, dataVersion: null, engineVersion: 1, ...(s.status ?? {}) },
+      outbox: s.outbox ?? [],
+      taps: s.taps ?? [],
+      acked: { outbox: [] as string[], taps: [] as string[] },
+      settings: null as unknown,
+      disclosure: 0,
+      files: null as unknown,
+      marks: { visited: [] as string[], wanted: [] as string[], hidden: [] as string[] },
+      calls: [] as string[],
+      opened: [] as unknown[],
+      cleared: 0,
+    }
+    const saved = sessionStorage.getItem(KEY)
+    const state = saved ? (JSON.parse(saved) as typeof initial) : initial
+    const save = () => sessionStorage.setItem(KEY, JSON.stringify(state))
+    const listeners: Record<string, Set<(e: unknown) => void>> = {}
+    const emit = (ev: string, p: unknown) => void [...(listeners[ev] ?? [])].forEach((f) => f(p))
+    const rec = (n: string) => {
+      state.calls.push(n)
+      save()
+    }
+    const err = (code: string) => Object.assign(new Error(code), { code })
+    const asks = (v: string) => v === 'prompt' || v === 'prompt-with-rationale'
+    const fake = {
+      available: true,
+      getCapabilities: async () => (rec('getCapabilities'), state.caps),
+      checkPermissions: async () => (rec('checkPermissions'), state.perms),
+      requestPermissions: async (o: { notifications?: boolean; location?: boolean }) => {
+        rec('requestPermissions')
+        if (o.notifications && asks(state.perms.notifications)) state.perms.notifications = state.answers.notifications
+        if (o.location && asks(state.perms.location)) state.perms.location = state.answers.location
+        save()
+        return state.perms
+      },
+      openSettings: async (o: unknown) => (rec('openSettings'), state.opened.push(o), save()),
+      configure: async (o: { settings: unknown; disclosureVersion: number }) => (rec('configure'), (state.settings = o.settings), (state.disclosure = o.disclosureVersion), save(), { stored: true }),
+      setDataFiles: async (o: unknown) => (rec('setDataFiles'), (state.files = o), save(), { ok: true, records: 0, layers: 0 }),
+      setMarks: async (o: { replace?: Record<string, string[]>; add?: Record<string, string[]>; remove?: Record<string, string[]> }) => {
+        rec('setMarks')
+        const m = state.marks as Record<string, string[]>
+        if (o.replace) for (const k of ['visited', 'wanted', 'hidden']) m[k] = [...(o.replace[k] ?? [])]
+        for (const k of ['visited', 'wanted', 'hidden']) {
+          if (o.add?.[k]) m[k] = [...new Set([...(m[k] as string[]), ...(o.add[k] as string[])])]
+          if (o.remove?.[k]) m[k] = (m[k] as string[]).filter((x) => !(o.remove?.[k] as string[]).includes(x))
+        }
+        save()
+        return { visited: m.visited?.length, wanted: m.wanted?.length, hidden: m.hidden?.length }
+      },
+      start: async () => {
+        rec('start')
+        const p = state.perms
+        if (state.disclosure < 1) throw err('DISCLOSURE_REQUIRED')
+        if (p.notifications !== 'granted') throw err('NOTIFICATIONS_NOT_ALLOWED')
+        if (p.location !== 'precise') throw err('LOCATION_NOT_ALLOWED')
+        if (!state.files) throw err('DATA_NOT_READY')
+        state.status = { ...state.status, state: 'running', pausedReason: null, startedAtMs: (w.__alertsTime as { now(): number }).now(), watching: { places: 12, withinM: 1609 }, warnings: ['battery_saver'] }
+        save()
+        emit('statusChanged', state.status)
+        return state.status
+      },
+      stop: async () => {
+        rec('stop')
+        state.status = { ...state.status, state: 'off', pausedReason: null, startedAtMs: null, watching: null, warnings: [] }
+        save()
+        emit('statusChanged', state.status)
+        return state.status
+      },
+      getStatus: async () => (rec('getStatus'), state.status),
+      drainOutbox: async (o?: { limit?: number }) => (rec('drainOutbox'), { rows: state.outbox.slice(0, o?.limit ?? 100), remaining: 0 }),
+      ackOutbox: async (o: { ids: string[] }) => {
+        rec('ackOutbox')
+        state.outbox = state.outbox.filter((r) => !o.ids.includes(r.id))
+        state.acked.outbox.push(...o.ids)
+        save()
+        return { acked: o.ids.length }
+      },
+      takeTaps: async () => (rec('takeTaps'), { taps: state.taps }),
+      ackTap: async (o: { tapId: string }) => {
+        rec('ackTap')
+        state.taps = state.taps.filter((t) => t.tapId !== o.tapId)
+        state.acked.taps.push(o.tapId)
+        save()
+      },
+      loadEngineState: async () => ({ fired: [], alertLog: [] }),
+      applyStateOps: async () => undefined,
+      clearHistory: async () => (rec('clearHistory'), void (state.cleared += 1), save()),
+      getDiagnostics: async () => ({ entries: [] }),
+      buzz: async () => undefined,
+      addListener: async (ev: string, fn: (e: unknown) => void) => {
+        ;(listeners[ev] ??= new Set()).add(fn)
+        return { remove: async () => void listeners[ev]?.delete(fn) }
+      },
+      removeAllListeners: async () => void Object.keys(listeners).forEach((k) => listeners[k]?.clear()),
+    }
+    w.__alertsFake = {
+      state: () => JSON.parse(JSON.stringify(state)),
+      emit,
+      setStatus: (patch: Record<string, unknown>) => {
+        state.status = { ...state.status, ...patch }
+        save()
+        emit('statusChanged', state.status)
+      },
+      setPerms: (patch: Record<string, unknown>) => void Object.assign(state.perms, patch) ?? save(),
+      addTap: (tap: Record<string, unknown>, alive: boolean) => {
+        const t = { kind: 'place', placeIds: [], navigate: false, problem: null, ...tap } as (typeof state.taps)[number]
+        state.taps.push(t)
+        save()
+        if (alive) emit('notificationTapped', t)
+      },
+    }
+    // The page's own seam gets this as its alerts adapter (the clock is added by installAlertsPage).
+    const prior = Object.getOwnPropertyDescriptor(window, '__IR_TEST__')
+    const wrap = (v: Record<string, unknown>) => ({ ...v, adapters: { ...((v.adapters as object) ?? {}), alerts: fake } })
+    const existing = prior?.get ? undefined : (prior?.value as Record<string, unknown> | undefined)
+    let seam: Record<string, unknown> | undefined = existing ? wrap(existing) : undefined
+    Object.defineProperty(window, '__IR_TEST__', {
+      configurable: true,
+      get: () => (prior?.get ? prior.get.call(window) : seam),
+      set: (v: Record<string, unknown>) => {
+        if (prior?.set) prior.set.call(window, wrap(v))
+        else seam = wrap(v)
+      },
+    })
+  }, seed)
+}
+
+export const fakeState = <T = Record<string, unknown>>(page: Page): Promise<T> => page.evaluate(() => (window as unknown as { __alertsFake: { state(): unknown } }).__alertsFake.state()) as Promise<T>
+export const fakeDo = <A>(page: Page, fn: (fake: unknown, a: A) => void, arg: A): Promise<void> =>
+  page.evaluate(({ src, a }) => (0, eval)(src)((window as unknown as { __alertsFake: unknown }).__alertsFake, a), { src: `(${fn.toString()})`, a: arg }) as Promise<void>
