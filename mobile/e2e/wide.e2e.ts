@@ -234,6 +234,41 @@ test.describe('a change of window size', () => {
   })
 })
 
+test.describe('the other screens on a wide window', () => {
+  test.use({ viewport: { width: 1024, height: 768 }, deviceScaleFactor: 1 })
+
+  test('BE-WIDE-06 Your places, Which way? and a dialog: the pages a column of readable width, the dialog its own size [REQ-03][REQ-06]', async ({ page, context }) => {
+    await controlNetwork(context)
+    await startOnMap(page)
+    await testid(page, 'map-menu').click()
+    await testid(page, 'menu-places').click()
+    const first = await box(testid(page, 'places-tab-visited'))
+    const last = await box(testid(page, 'places-tab-wanted'))
+    expect(first.x).toBeCloseTo((1024 - 40 * REM) / 2, 0)
+    expect(last.x + last.width).toBeCloseTo((1024 + 40 * REM) / 2, 0)
+    await shoot(page, 'ipad-landscape-your-places')
+    // Back from a page opened from the Menu comes back to the Menu (S-02), here the drawer.
+    await testid(page, 'route-back').click()
+    await expect(testid(page, 'layer-menu')).toHaveAttribute('data-shape', 'drawer')
+    await testid(page, 'sheet-close').click()
+    await expect(testid(page, 'layer-menu')).toHaveCount(0)
+
+    await openCardFromList(page, { search: 'angel', id: 'angel-of-the-north' })
+    await testid(page, 'card-way').click()
+    // The explanation before asking for the position: a dialog of its own size, in the middle.
+    const dialog = await box(testid(page, 'dialog'))
+    expect(dialog.width).toBeLessThanOrEqual(320)
+    expect(Math.abs(dialog.x + dialog.width / 2 - 512)).toBeLessThanOrEqual(2)
+    await shoot(page, 'ipad-landscape-dialog')
+    await testid(page, 'dialog-cancel').click()
+    await expect(testid(page, 'layer-way')).toHaveAttribute('data-shape', 'column')
+    const status = await box(testid(page, 'way-status'))
+    expect(status.x).toBeGreaterThanOrEqual((1024 - 40 * REM) / 2 - 1)
+    expect(status.x + status.width).toBeLessThanOrEqual((1024 + 40 * REM) / 2 + 1)
+    await shoot(page, 'ipad-landscape-which-way')
+  })
+})
+
 test.describe('a phone\'s window', () => {
   test.use({ viewport: PHONE })
 
