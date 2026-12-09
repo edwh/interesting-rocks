@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { setActivePinia } from 'pinia'
-import { flushPromises } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
+import { ref } from 'vue'
+import { ALERTS_CHROME_KEY } from '~/composables/useAlertsChrome'
+import type { AlertsChrome } from '~/composables/useAlertsChrome'
+import { SERVICES_KEY } from '~/composables/useServices'
 import type { VueWrapper } from '@vue/test-utils'
 import { LAYER } from '@rocks/core/nav'
 import { t } from '@rocks/core/text'
@@ -126,6 +130,24 @@ describe('map screen', () => {
     ui.answerDialog('confirm')
     await flushPromises()
     expect(fake.fakes.position.requested).toBe(1)
+  })
+
+  it('CT-PAGE-08 the Exploring pill shows while the app\'s alerts chrome says exploring runs, and its Stop stops it [REQ-12]', async () => {
+    w.unmount()
+    const exploring = ref(false)
+    let stops = 0
+    const chrome: AlertsChrome = { menuState: ref('off'), exploring, stop: () => void stops++ }
+    w = mount(Page, { attachTo: document.body, global: { plugins: [kit.pinia], provide: { [SERVICES_KEY as symbol]: kit.services, [ALERTS_CHROME_KEY as symbol]: chrome } } })
+    await flushPromises()
+    expect(w.find('[data-testid=map-exploring]').exists()).toBe(false)
+    exploring.value = true
+    await flushPromises()
+    expect(w.get('[data-testid=map-exploring]').text()).toContain(t('map.exploring'))
+    await w.get('[data-testid=map-exploring-stop]').trigger('click')
+    expect(stops).toBe(1)
+    exploring.value = false
+    await flushPromises()
+    expect(w.find('[data-testid=map-exploring]').exists()).toBe(false)
   })
 
   it('CT-PAGE-07 a start point saved earlier is restored with its name in the field [REQ-04]', async () => {

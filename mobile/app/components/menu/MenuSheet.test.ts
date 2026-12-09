@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
+import { ref } from 'vue'
+import { ALERTS_CHROME_KEY } from '~/composables/useAlertsChrome'
+import type { AlertsChrome } from '~/composables/useAlertsChrome'
+import { SERVICES_KEY } from '~/composables/useServices'
+import type { AlertsState } from './menuRows'
 import { ROUTE } from '@rocks/core/nav'
 import { t } from '@rocks/core/text'
 import { makeKit, mountWith, routerWith } from '~/lib/list/testkit'
@@ -33,6 +39,25 @@ describe('MenuSheet', () => {
     expect(row(w, 'places').text()).toContain('12 visited, 5 on your list')
     expect(row(w, 'reports').text()).toContain('2 waiting to send')
     expect(row(w, 'settings').text()).toContain(t('menu.settings'))
+  })
+
+  it('CT-MENU-10 with no alerts state given the Nearby alerts row says what the app\'s alerts chrome says, and follows it; a state given by the caller wins [REQ-12]', async () => {
+    const menuState = ref<AlertsState>('off')
+    const chrome: AlertsChrome = { menuState, exploring: ref(false), stop: () => undefined }
+    const w = mount(MenuSheet, {
+      attachTo: document.body,
+      global: { plugins: [kit.pinia, routerWith([ROUTE.ALERTS, ROUTE.PLACES, ROUTE.REPORTS, ROUTE.SIGNIN, ROUTE.ACCOUNT, ROUTE.SETTINGS])], provide: { [SERVICES_KEY as symbol]: kit.services, [ALERTS_CHROME_KEY as symbol]: chrome } },
+    })
+    wrappers.push(w)
+    expect(row(w, 'alerts').text()).toContain(t('menu.alerts_off'))
+    menuState.value = 'exploring'
+    await w.vm.$nextTick()
+    expect(row(w, 'alerts').text()).toContain(t('menu.alerts_exploring'))
+    menuState.value = 'problem'
+    await w.vm.$nextTick()
+    expect(row(w, 'alerts').text()).toContain(t('menu.alerts_problem'))
+    await w.setProps({ alerts: 'open' })
+    expect(row(w, 'alerts').text()).toContain(t('menu.alerts_open'))
   })
 
   it('CT-MENU-02 a signed-out person sees Sign in and a signed-in one sees the address [REQ-03]', () => {

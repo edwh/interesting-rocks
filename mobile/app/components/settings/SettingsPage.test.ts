@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { t } from '@rocks/core/text'
+import { ref } from 'vue'
+import { ALERTS_CHROME_KEY } from '~/composables/useAlertsChrome'
+import type { AlertsChrome } from '~/composables/useAlertsChrome'
+import type { AlertsState } from '~/components/menu/menuRows'
 import { SERVICES_KEY } from '~/composables/useServices'
 import { SETTINGS_KEY } from '~/lib/settings'
 import { makeTestApp } from '~/lib/storeTestkit'
@@ -29,6 +33,24 @@ describe('SettingsPage', () => {
     expect(useSettingsStore().values.contrast).toBe(true)
     expect(document.documentElement.getAttribute('data-contrast')).not.toBeNull()
     expect(await fakes.prefs.get<Record<string, unknown>>(SETTINGS_KEY, {})).toMatchObject({ units: 'km', theme: 'dark', contrast: true })
+  })
+
+  it('CT-SETTINGS-07 the Nearby alerts row says what the app\'s alerts chrome says and follows it [REQ-12]', async () => {
+    const menuState = ref<AlertsState>('off')
+    const chrome: AlertsChrome = { menuState, exploring: ref(false), stop: () => undefined }
+    const app = makeTestApp()
+    const w = mount(SettingsPage, {
+      props: { dataSummary: '' },
+      global: { plugins: [app.pinia], provide: { [SERVICES_KEY as symbol]: app.services, [ALERTS_CHROME_KEY as symbol]: chrome } },
+    })
+    const alertsRow = () => w.findAll('.setting-row')[0]?.text()
+    expect(alertsRow()).toBe(`${t('settings.alerts')}${t('menu.alerts_off')}`)
+    menuState.value = 'exploring'
+    await flushPromises()
+    expect(alertsRow()).toBe(`${t('settings.alerts')}${t('menu.alerts_exploring')}`)
+    menuState.value = 'problem'
+    await flushPromises()
+    expect(alertsRow()).toBe(`${t('settings.alerts')}${t('menu.alerts_problem')}`)
   })
 
   it('CT-SETTINGS-06 the alerts and account rows say what this version has, the places row its count; rows are raised [REQ-04]', async () => {

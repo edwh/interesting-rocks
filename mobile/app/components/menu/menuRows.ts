@@ -38,6 +38,9 @@ const ALERTS_SUB: Readonly<Record<AlertsState, Parameters<typeof t>[0]>> = {
   problem: 'menu.alerts_problem',
 }
 
+/** The words under "Nearby alerts" in the menu and in Settings for one alerts state. */
+export const alertsSub = (s: AlertsState): string => t(ALERTS_SUB[s])
+
 export function menuRows(s: MenuState, routeExists: (path: string) => boolean): MenuRow[] {
   const rows: MenuRow[] = [
     {

@@ -7,6 +7,8 @@
 // fixed "Off" and "Not signed in"; the alerts and account stores take over here when they exist.
 import { computed } from 'vue'
 import { t } from '@rocks/core/text'
+import { alertsSub } from '~/components/menu/menuRows'
+import { useAlertsChrome } from '~/composables/useAlertsChrome'
 import { useSettingsStore } from '~/stores/settings'
 import SettingsView from './SettingsView.vue'
 import type { SettingsChange, SettingsTarget, SettingsValues } from './settingsModel'
@@ -15,6 +17,7 @@ defineProps<{ dataSummary: string }>()
 const emit = defineEmits<{ open: [target: SettingsTarget] }>()
 
 const settings = useSettingsStore()
+const chrome = useAlertsChrome()
 const values = computed<SettingsValues>(() => {
   const v = settings.values
   return { units: v.units, theme: v.theme, contrast: v.contrast, textSize: v.textSize, onlineTiles: v.onlineTiles }
@@ -28,7 +31,7 @@ function change(c: SettingsChange): void {
 <template>
   <SettingsView
     :values="values"
-    :summaries="{ alerts: t('menu.alerts_off'), account: t('settings.account_out'), data: dataSummary }"
+    :summaries="{ alerts: alertsSub(chrome.menuState.value), account: t('settings.account_out'), data: dataSummary }"
     @change="change"
     @open="(target) => emit('open', target)"
   />

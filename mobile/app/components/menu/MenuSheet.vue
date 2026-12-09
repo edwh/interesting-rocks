@@ -8,6 +8,7 @@ import { useRouter } from 'vue-router'
 import { t } from '@rocks/core/text'
 import BottomSheet from '~/components/ui/BottomSheet.vue'
 import Icon from '~/components/ui/Icon.vue'
+import { useAlertsChrome } from '~/composables/useAlertsChrome'
 import { useMarksStore } from '~/stores/marks'
 import { menuRows } from './menuRows'
 import type { AlertsState } from './menuRows'
@@ -23,17 +24,19 @@ const props = withDefaults(
     visited?: number
     wanted?: number
   }>(),
-  { layerKey: undefined, alerts: 'off', waiting: 0, reportFailed: false, email: null, visited: undefined, wanted: undefined },
+  { layerKey: undefined, alerts: undefined, waiting: 0, reportFailed: false, email: null, visited: undefined, wanted: undefined },
 )
 const emit = defineEmits<{ go: [route: string]; close: [] }>()
 
 const router = useRouter()
 const marks = useMarksStore()
+/** The alerts row says what the app's nearby alerts are doing unless the caller gives a state. */
+const chrome = useAlertsChrome()
 
 const rows = computed(() =>
   menuRows(
     {
-      alerts: props.alerts,
+      alerts: props.alerts ?? chrome.menuState.value,
       visited: props.visited ?? marks.visited.size,
       wanted: props.wanted ?? marks.wanted.size,
       waiting: props.waiting,

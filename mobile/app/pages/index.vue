@@ -8,9 +8,11 @@ import MapControls from '~/components/menu/MapControls.vue'
 import MapPills from '~/components/menu/MapPills.vue'
 import MapTopBar from '~/components/menu/MapTopBar.vue'
 import FromBar from '~/components/near/FromBar.vue'
+import { useAlertsChrome } from '~/composables/useAlertsChrome'
 import { useMapScreen } from '~/lib/list/useMapScreen'
 
 const screen = useMapScreen()
+const alertsChrome = useAlertsChrome()
 const { filters, near } = screen
 
 const searchActive = computed(() => parseSearch(filters.searchText) !== null)
@@ -32,9 +34,9 @@ onMounted(() => void screen.start())
       </MapTopBar>
       <div class="pills">
         <MapPills
-          :exploring="false" :offline="screen.offline.value" :search-text="searchActive ? filters.searchText : ''"
+          :exploring="alertsChrome.exploring.value" :offline="screen.offline.value" :search-text="searchActive ? filters.searchText : ''"
           :empty="screen.listCount.value === 0" :loading="false" :overview-off="false"
-          @open-offline-info="screen.offlineInfo" @clear-search="screen.clearSearch"
+          @stop-exploring="alertsChrome.stop" @open-offline-info="screen.offlineInfo" @clear-search="screen.clearSearch"
         />
       </div>
     </div>
