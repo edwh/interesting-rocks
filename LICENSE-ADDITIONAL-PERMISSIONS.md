@@ -15,6 +15,21 @@ position for nearby alerts; where Play services is absent it uses the phone's ow
 library is distributed by Google under its own terms and is not part of this Program. This permission covers
 code whose copyright is held by the licensors of this Program; it does not extend to third-party code.
 
+**Google Mobile Ads and the User Messaging Platform.** If you modify this Program, or any covered work, by
+linking or combining it with the Google Mobile Ads SDK or the Google User Messaging Platform SDK (or a modified
+version of those libraries), containing parts covered by the terms of the Android Software Development Kit License
+Agreement or the Google APIs Terms of Service, the licensors of this Program grant you additional permission to
+convey the resulting work. Corresponding Source for a non-source form of such a combination shall not include the
+source code for the parts of the Google Mobile Ads SDK or the Google User Messaging Platform SDK used as well as
+that of the covered work.
+
+An Android build of the app that shows advertisements from Google's network, AdMob, uses the Mobile Ads SDK
+(`play-services-ads` and the libraries it brings) to show them and the User Messaging Platform
+(`user-messaging-platform`) to ask for the person's consent first (decision I-38 of the app's design). A build
+made without the AdMob ids carries neither. The libraries are distributed by Google under its own terms and are not
+part of this Program. This permission covers code whose copyright is held by the licensors of this Program; it does
+not extend to third-party code.
+
 ## Earlier versions
 
 Versions of this repository published before 9 December 2026 (the web map and its scripts) were offered under

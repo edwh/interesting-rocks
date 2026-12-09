@@ -30,6 +30,7 @@ The site's own files are in `site/` and `scripts/site/`. The full web map (`inde
 | `app/lib/map/` | pins, the source links and licence links (the full map's wording), types |
 | `app/assets/site.css` | the look: the app's colours and fonts, the shapes of the web map |
 | `public/images/app-*.webp` | pictures of the app (see "Pictures") |
+| `public/app-ads.txt` | the one line Google's AdMob reads at the root of the developer website named on the store listing, saying which advertising account may sell the app's advertising space (decision I-38, `docs/app/ads-release.md`) |
 | `scripts/prepare-data.mjs` | copies the data, fonts, icon drawings and colours from the rest of the repository |
 | `scripts/after-generate.mjs` | writes the page not found out in full as `404.html` |
 | `e2e/` | the tests |

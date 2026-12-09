@@ -2676,6 +2676,18 @@ placeholder, so the layout never jumps when an advertisement arrives or goes.
 - D-UX-95 Look. Background `--panel`, a 1 px `--rule` line along its top, label in `--muted`, title in `--ink`, text
   in `--muted`; focus ring as section B. No motion: an advertisement replaces another without a transition. (REQ-18,
   section A)
+- D-UX-96 Google's banner (decision I-38). In an Android build with Google's advertising kit, a Google AdMob banner
+  goes first in the slot, drawn by the phone over it; the slot then shows nothing of its own and keeps its label for
+  screen readers. Nothing is asked of Google before the Welcome sheet and the offer of nearby alerts are done with;
+  then Google's consent form comes first where the law asks for it. The banner is on the screen only while the slot is
+  and nothing is open over the screen: any sheet, full-height layer, the menu or a dialog, a text field with the focus
+  (the keyboard), anything else over the slot, offline, the app off the screen. Meanwhile the slot shows the owner's
+  advertisement or the placeholder as before. The slot's height above the gesture inset is 50 px, or the adaptive
+  banner's height for its width when that is taller (at most 90 px), kept from start to start so it does not jump.
+  A failed banner leaves the slot as before and is asked for again a minute later; a turn of the phone or a new
+  window width brings one of the new width. In a browser, on an iPhone or iPad and in an Android release without the
+  kit none of this exists. Settings offers "Advertising choices" when Google says the choice must be changeable (S-20).
+  (REQ-18)
 
 **States.**
 
@@ -2688,6 +2700,8 @@ placeholder, so the layout never jumps when an advertisement arrives or goes.
 | No data address in this copy of the app | The placeholder; nothing is fetched |
 | The picture fails to load | The advertisement without its picture |
 | Start-up, Welcome, a permission explanation, sign-in, account | No slot; the frame reaches the bottom edge |
+| Google's banner on the screen (Android with the kit, D-UX-96) | The banner over the slot; the slot shows nothing of its own |
+| Google's banner held off (a layer, the keyboard, offline, before the first-start screens are done) or failed | The advertisement or the placeholder, as without the kit |
 
 Tests:
 - [core unit] ads.json is read with at most 20 entries; each rule drops a bad entry and keeps the others; unknown fields are ignored
@@ -2700,6 +2714,8 @@ Tests:
 - [browser e2e] with a list, the advertisement shows at the bottom of the map and the bottom row and the credit strip are wholly above it; a tap opens exactly the list's address
 - [browser e2e] with no list (404) and with the network off the placeholder is in the same place at the same height
 - [browser e2e] the slot is uncovered with the list sheet, the place card, the photo viewer and Settings open, and absent on first start and on sign-in
+- [app unit] Google's banner (I-38): the consent order in every path, shown, hidden under each kind of cover, failed and retried after a minute, renewed on a new width, gone with the slot, nothing at all with the kit absent
+- [component] AdSlot with Google's banner: nothing asked before the first-start screens are done; the network fill; hidden under a layer, a dialog, the keyboard and anything over the slot; the owner's advertisement after a failure
 
 ## A. Design tokens (REQ-03, REQ-13)
 

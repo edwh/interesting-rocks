@@ -28,7 +28,7 @@ Checked 9 December 2026 against the code, `docs/app/design/decisions.md` (I-13, 
 | F9 | Photos: when a place card opens, its photos load from Wikimedia Commons or Geograph (or, for a few, GitHub Pages), each credited. Whoever serves a photo sees the internet address and which photo. | `core/src/places/photos.ts`; privacy notice |
 | F10 | Town and postcode look-ups: the typed text is sent to `api.postcodes.io` only when the person taps to look it up, never per keystroke. | `mobile/app/lib/adapters/geocoder/postcodes.ts` (header comment) |
 | F11 | Data updates: the app asks our server or the data host for newer places and for what other people have said about the places on a card. It says which places, never where the person is. | privacy notice |
-| F12 | Advertisements: one slot at the bottom of content screens showing an advertisement from the owner's own list (`ads.json` beside the data files: words, perhaps a small picture, a link), or a placeholder. No advertising network, no advertising identifier, no personalisation. The phone picks the advertisement from the date and time alone. Showing one sends nothing; a tap opens the advertiser's page in the phone's browser. | decision I-21; privacy notice "Advertisements"; merged manifest has no AD_ID permission and no ad SDK |
+| F12 | Advertisements: one slot at the bottom of content screens showing an advertisement from the owner's own list (`ads.json` beside the data files: words, perhaps a small picture, a link), or a placeholder. No advertising network, no advertising identifier, no personalisation. The phone picks the advertisement from the date and time alone. Showing one sends nothing; a tap opens the advertiser's page in the phone's browser. **From the first Android build made with the AdMob ids (decision I-38) this changes: the slot also shows Google AdMob banners, the build carries Google's Mobile Ads and consent kits and the advertising-ID permission, and section 18 gives every answer that changes.** A build made without the ids is as described here. | decision I-21; privacy notice "Advertisements"; merged manifest has no AD_ID permission and no ad SDK (`check-merged-manifest.mjs release` refuses them in a release made without the ids) |
 | F13 | No analytics, no crash reporting, no push service, no camera, no microphone, no contacts, no purchases, no subscriptions, no in-app browser. | merged manifest; `mobile/package.json` dependencies; privacy notice "We run no analytics and send no crash reports" |
 | F14 | Everything leaves the phone over HTTPS; release builds forbid cleartext. | `mobile/android/app/src/main/res/xml/network_security_config.xml` (`cleartextTrafficPermitted="false"`) |
 | F15 | A person can download their data and delete their account in the app (Menu, Account) or without the app at https://interesting-rocks.org/account/delete. Deletion removes the account and reports within 30 days (in practice at once); counts and corrections already used on the map stay, unlinked. Logs are kept 14 days. | privacy notice "Keeping and deleting"; `docs/app/design/server.md` 10.2 |
@@ -90,6 +90,12 @@ Basis: **differs: the owner's other app's Ads declaration reads "No, my app does
 9 December 2026); this app has the advertisement slot, so its truthful answer is Yes.** (The owner's other app marks some
 outbound shop links "Ad"; whether that makes its own answer wrong is the owner's to decide, and is noted in section 14.)
 Entered in the Console as a draft on 9 December 2026: "Yes, my app contains ads".
+
+**With Google's adverts (decision I-38, section 18):** "Does your app contain ads?" stays **Yes**. The policy facts gain:
+Google AdMob banners in the same slot, only on Android, only after Google's consent form where the law asks for one,
+never before the Welcome sheet and the offer of alerts are done with, never on a screen without the slot, hidden under
+any sheet, layer, dialog or the keyboard; the advertising ID is used by Google's kit (section 8); location is still
+never requested for ads and never handed to the kit.
 
 ## 5. Content rating (IARC questionnaire)
 
@@ -174,6 +180,15 @@ is section 11.
 Basis: **as the owner's other app** (its Advertising ID declaration reads "No", read in the Console on 9 December 2026);
 the facts behind the question are the same. Entered as a draft: "No".
 
+**With Google's adverts (decision I-38):** the answer becomes **Yes**, before the first build made with the AdMob ids is
+uploaded (Play refuses a build whose manifest has the permission while the declaration says No). Purposes:
+**Advertising or marketing**, **Analytics**, **Fraud prevention, security and compliance**: Google's own description of
+its Mobile Ads kit, which collects the Android advertising ID "for advertising, analytics, and fraud prevention purposes"
+(https://developers.google.com/admob/android/privacy/play-data-disclosure, read 9 December 2026). The permission
+`com.google.android.gms.permission.AD_ID` comes into the merged manifest with the kit (seen in the debug build's merged
+manifest on 9 December 2026, with ACCESS_ADSERVICES_AD_ID, ACCESS_ADSERVICES_ATTRIBUTION and ACCESS_ADSERVICES_TOPICS);
+the app's own code never reads the ID.
+
 ## 9. Data safety form in full
 
 ### 9.1 Definitions used (https://support.google.com/googleplay/android-developer/answer/10787469, read 9 December 2026)
@@ -225,6 +240,10 @@ tile servers, Wikimedia Commons, Geograph, GitHub Pages (a few photos) and postc
 | Financial info, Health and fitness | No | No | n/a | n/a | F13; section 7. |
 | Web browsing | No | No | n/a | n/a | No in-app browser; advertiser links open in the phone's browser and leave the app. |
 | App info and performance (crash logs, diagnostics, other performance data) | No | No | n/a | n/a | No crash reporting or analytics (F13). Server request lines (method, path, status, time, device id) are kept 14 days for fault finding; they hold nothing the Device ID row does not already declare. |
+
+**With Google's adverts (decision I-38) the rows Location: Approximate location, App interactions, Crash logs,
+Diagnostics and Device or other IDs change, and Advertising or marketing and Analytics are ticked where Google's kit
+collects: section 18.2.** The notes below are for a build without them.
 
 Notes on what is not declared and why:
 
@@ -321,6 +340,7 @@ Checked against the merged release manifest and Google's permissions policy (htt
 | DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION | Yes (AndroidX's own signature permission) | No. | Library. |
 | `<queries>` for `geo:` | Yes | No (package visibility for opening a place in a map app). | "Open in maps" hand-over. |
 | Not present | CAMERA, RECORD_AUDIO, contacts, SMS, call log, storage, AD_ID, QUERY_ALL_PACKAGES, exact alarm, full-screen intent | n/a | |
+| `com.google.android.gms.permission.AD_ID`; ACCESS_ADSERVICES_AD_ID, ACCESS_ADSERVICES_ATTRIBUTION, ACCESS_ADSERVICES_TOPICS | **Only in a build made with the AdMob ids** (decision I-38; merged in by Google's Mobile Ads kit; refused by `check-merged-manifest.mjs` in a release made without them) | Not on the permissions list, but AD_ID needs the **Advertising ID declaration** answered Yes first (sections 8 and 18). | Google's kit reads the advertising ID and Android's ad-services for the adverts it shows. |
 
 Basis: **differs: the owner's other app declares camera and purchase-related things and no location service; this app's
 permissions follow the table above.**
@@ -451,6 +471,8 @@ Where a fact could not be fixed from the code or a rule is a judgement, the more
 3. The foreground service video exists and its link is entered (section 10).
 4. The reviewer sign-in still works (section 3; the server holds `REVIEW_EMAIL`).
 5. The listing graphics are in place.
+6. Before the first build made with the AdMob ids: every answer of section 18 is entered and the live privacy notice
+   says what Google's kit collects (`docs/app/ads-release.md` gives the order).
 
 ## 16. Sources (all read 9 December 2026)
 
@@ -464,6 +486,8 @@ Where a fact could not be fixed from the code or a rule is a judgement, the more
 - Advertising ID: https://support.google.com/googleplay/android-developer/answer/6048248
 - Financial features: https://support.google.com/googleplay/android-developer/answer/13849271
 - News apps: https://support.google.com/googleplay/android-developer/answer/9949730
+- Google Mobile Ads kit, Play data disclosure (section 18): https://developers.google.com/admob/android/privacy/play-data-disclosure
+- AdMob, discouraged banner implementations (decision I-38): https://support.google.com/admob/answer/6275345
 
 ## 17. Completed and sent, 9 December 2026
 
@@ -493,3 +517,54 @@ What the release step added after the sections above, and what it found:
 - **For the owner (adds to section 14).** 19: the icon and the feature graphic are labelled as made with AI (above). If the
   logo was drawn by a person and only touched up, the label can be changed in the listing's Review step. Section 14's
   items 1 to 17 still stand; item 18 (screenshots) is done.
+
+## 18. With Google's adverts (decision I-38), written 9 December 2026, not yet entered
+
+Every answer that changes from the first Android build made with the AdMob ids (`IR_ADMOB_APP_ID` and
+`IR_ADMOB_BANNER_ID`; `docs/app/ads-release.md`). They are entered in the Console **before** that build is uploaded,
+and the live privacy notice carries the new text first. A build made without the ids keeps every answer above. The
+source for what Google's kit collects is Google's own page for its Mobile Ads kit, "Prepare for Google Play's data
+disclosure requirements" (https://developers.google.com/admob/android/privacy/play-data-disclosure, read 9 December
+2026), which says the kit "collects and shares" four kinds of data automatically, "for advertising, analytics, and
+fraud prevention purposes", all "encrypted in transit using the Transport Layer Security (TLS) protocol":
+the IP address ("may be used to estimate the general location of a device"), user product interactions ("app launch,
+taps, and video views"), diagnostic information (performance of the app and the kit: crash logs, launch time, hang
+rate, energy use) and device and account identifiers (the Android advertising ID, the app set ID and, where there are
+any, identifiers of accounts signed in on the device). Google's page does not describe its consent kit separately;
+what the consent kit sends goes to the same company for the same advertising, and is covered by the rows below.
+
+### 18.1 The answers outside the Data safety form
+
+| Question | Before (as sent 9 December 2026) | With Google's adverts | Reason |
+|---|---|---|---|
+| Ads: does your app contain ads? | Yes | **Yes** (unchanged) | Section 4. |
+| Advertising ID: does your app use it? | No | **Yes**: Advertising or marketing; Analytics; Fraud prevention, security and compliance | Section 8. |
+| Target audience | 13-15, 16-17, 18 and over | Unchanged | Children under 13 are still not in the audience, so the Families policy (and its list of certified ad kits) does not apply. Section 6's sentence "the ads are the owner's own" no longer holds for Android; Google's consent kit and its own rules for teen audiences govern its adverts. |
+| Privacy policy address | `https://interesting-rocks.org/privacy` | Unchanged; the page carries the new "Advertisements from Google" section first | Section 2. |
+
+### 18.2 Data safety rows that change
+
+| Data type | Before | With Google's adverts | Reason |
+|---|---|---|---|
+| Location: **Approximate location** | Collected, shared with OpenStreetMap, optional, App functionality | Collected; shared with **OpenStreetMap and Google**; **required**; purposes **App functionality, Advertising or marketing, Analytics, Fraud prevention, security and compliance** | Google's kit collects the IP address, from which it estimates a general location, whenever an advert is asked for; outside the regions with consent rules a person cannot use the Android app without that, so the type is required. |
+| App activity: **App interactions** | Collected, not shared, optional, App functionality | Collected; **shared with Google**; **required**; purposes **App functionality, Advertising or marketing, Analytics, Fraud prevention, security and compliance** | The kit collects app launches, taps and views of its adverts. |
+| App info and performance: **Crash logs** | Not collected | **Collected, shared with Google, required**; purposes **Analytics, Advertising or marketing, Fraud prevention, security and compliance** | The kit's diagnostic information includes crash logs. We still send none ourselves. |
+| App info and performance: **Diagnostics** | Not collected | **Collected, shared with Google, required**; the same purposes | Launch time, hang rate and energy use, per Google's page. |
+| **Device or other IDs** | Collected, not shared, required; App functionality, Account management, Fraud prevention | Collected; **shared with Google**; required; purposes add **Advertising or marketing** and **Analytics** | The kit collects the Android advertising ID and the app set ID. Our own random device id is unchanged and goes only to our server. |
+| Top-level: encrypted in transit | Yes | **Yes** (unchanged) | Google: TLS for everything its kit collects. |
+| Top-level: data shared with third parties | Location only | Location, app interactions, crash logs, diagnostics, device or other IDs | The rows above. |
+| "Processed ephemerally" | No everywhere | No everywhere | Not claimed for anything the kit collects. |
+
+Rows that do **not** change: precise location, email address, user IDs, in-app search history, other user-generated
+content, photos, files, contacts, messages, financial info, health, web browsing (advertisers' pages open in the phone's
+browser, not in the app). The kit's adverts are not personalised by anything the app gives it: no position, search,
+account or place is ever handed over (`mobile/app/lib/adapters/adNetwork/phone.ts`).
+
+### 18.3 The privacy notice, sentence by sentence
+
+| Before | With Google's adverts |
+|---|---|
+| "We run no analytics and send no crash reports." | "We run no analytics of our own and send no crash reports. Google's advertising kit, in the Android app, is described under Advertisements below." |
+| (no such section) | A new section, "Advertisements from Google": the Android app carries Google's advertising and consent kits, and Android starts a small part of the advertising kit when the app opens; the iPhone and iPad app has neither. Nothing is asked of the kit before the welcome screen and the offer of nearby alerts are closed; then, where the law asks for consent, Google's form asks first, and with no consent no Google advertisement is asked for. The app never gives Google the position, searches, account, email address or places. What the kit collects, as Google describes it (internet address and the rough location it gives, the advertising ID and the app set ID, interactions with the adverts, crash reports and performance), what Google uses it for, Google's own page. How to change the choice (Menu, Settings, Advertising choices) and how to reset or delete the advertising ID. The reason: to pay for running the app (legitimate interest), with consent where the law asks for it. |
+
+The "Advertisements" section about the owner's own advertisements is unchanged.

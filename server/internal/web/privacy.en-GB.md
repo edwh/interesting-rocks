@@ -38,7 +38,8 @@ place, if you choose to give one, is sent too. Apart from reports, the app does 
   A report says which day you were there and when the app made it, and our server notes when it arrives.
 - When you suggest a data source, what you write goes to our server.
 
-We run no analytics and send no crash reports.
+We run no analytics of our own and send no crash reports. Google's advertising kit, in the Android app, is described
+under Advertisements below.
 
 ## Advertisements
 
@@ -48,6 +49,31 @@ once a day, and asks for nothing else. Your phone chooses which advertisement to
 alone: it uses nothing about you, your position or the places you look at, and showing an advertisement sends nothing
 to anyone. Only when you tap one does the app open the advertiser's page in your browser, and from then on that site
 sees what any website you visit sees.
+
+## Advertisements from Google
+
+On Android, the strip can also show an advertisement from Google's advertising network, AdMob. For this the Android
+app carries Google's advertising kit and Google's consent kit, and Android starts a small part of the advertising kit
+when the app opens. The iPhone and iPad app has neither and shows no advertisements from Google.
+
+The app asks the kit for nothing until you have closed the welcome screen and the offer of nearby alerts. Then, where
+the law asks for your consent (in the UK and the European Economic Area, for example), Google's own form asks what you
+agree to before any advertisement is asked for. If your answer allows no advertisements, none is asked for, and the
+strip shows our own advertisements as before.
+
+The app never gives Google your position, what you search for, your account, your email address or the places you
+look at. When an advertisement is asked for, shown or tapped, Google's kit itself collects, as Google describes it:
+your phone's internet address, from which a rough location can be worked out; your phone's advertising ID and an ID
+for this app on your phone (the app set ID); what you do with the advertisements, such as the app opening, taps and
+views; and how the app and the kit are working, such as crash reports and the time the app takes to start. Google
+uses these to show and measure advertisements, to prevent fraud and, if your choice allows it, to choose
+advertisements for you. Google's own words on this are at https://policies.google.com/technologies/partner-sites.
+Tapping an advertisement opens the advertiser's page in your browser.
+
+You can change your choice at any time where the law gives you one: Menu, Settings, Advertising choices. You can
+reset or delete your phone's advertising ID in Android's own settings (under Privacy, Ads, or under Google, Ads,
+depending on the phone); deleted, it is not sent at all. Our reason for showing Google's advertisements is to pay for
+running the app (our legitimate interest), with your consent where the law asks for it.
 
 ## Your account
 
