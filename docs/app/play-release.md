@@ -62,7 +62,18 @@ release is built unsigned and Gradle says so.
   the Welcome words, the menu rows, a town as a starting point while following, the status bar, the sea at the
   whole-country zoom, and exploring left alone on a walk at 2 m/s from 900 m towards a lone holy well (told at 82 m).
   Internal testing: release "0.2.1 (20100)" with three sentences of notes (en-GB), rolled out at 16:18 (not
-  reviewed); the same two warnings as 0.2.0, nothing else. Open testing still carries 0.2.0 (20000), untouched.
+  reviewed); the same two warnings as 0.2.0, nothing else.
+- 0.2.1 to open testing, 9 December 2026: a new open-testing release "0.2.1 (20100)" with the same bundle added from the
+  library (not uploaded again), 0.2.0 not carried over, notes (en-GB) "Alerts now arrive when your phone has trouble
+  finding its position in open country. Tidier menus and search, and a clearer welcome. New icon.", full roll-out. The
+  Console gave the same two warnings (no deobfuscation file, no native debug symbols) and no errors. In the same
+  submission the store listing's app icon and feature graphic were replaced with the owner's simpler logo
+  (`store/play/icon-512.png`, `store/play/feature-1024x500.png`), labelled as made with AI as before, and the old ones
+  taken off the listing. Sent to Google for review at 16:30 UTC: exactly three changes (the open-testing release, the
+  app icon, the feature graphic); the quick checks passed a minute later ("Your changes are now in review"). The
+  Console's estimate: "Reviews are typically completed within seven days but may take longer." Until it is approved,
+  open testers keep 0.2.0 (20000) and the store shows the old images; managed publishing is off, so it goes live by
+  itself once approved.
 
 ## Later releases
 
