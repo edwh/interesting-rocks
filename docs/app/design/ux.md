@@ -1336,6 +1336,7 @@ Tests:
 | `last_checked` | Last checked {date}. |
 | `open_place` | Open the place |
 | `row_sr` | {place}, {summary}, {status}, {date} |
+| `show_more` | Show more |
 
 | key (prefix `report.`) | text |
 |---|---|
@@ -1362,6 +1363,27 @@ Tests:
 | `explain.rejected` | The person who looks after the map did not use this. The counts from it still show on the place. |
 | `explain.withdrawn` | You withdrew this report. It no longer counts. |
 | `explain.failed` | The server could not use this report: {reason}. |
+| `explain.update_needed` | This version of the app is too old to send this report. Update the app and it will be sent. |
+| `reason.missing` | something needed was left out |
+| `reason.wrong_type` | some of it was not in a form the server can read |
+| `reason.bad_value` | one of the choices was not recognised |
+| `reason.bad_format` | something was not written in the form expected |
+| `reason.bad_length` | something was too short or too long |
+| `reason.out_of_range` | a value was outside what is allowed |
+| `reason.in_future` | a date was in the future |
+| `reason.too_old` | the visit was too long ago |
+| `reason.duplicate` | something was listed twice |
+| `reason.too_many` | there was too much of something |
+| `reason.too_many_lines` | the note has too many lines |
+| `reason.control_char` | the text has a character that cannot be sent |
+| `reason.part_not_allowed` | a part does not fit what happened |
+| `reason.accuracy_required` | the position needs its accuracy |
+| `reason.accuracy_not_allowed` | a position chosen on the map cannot carry an accuracy |
+| `reason.move_too_small` | the new position is the same spot the map has |
+| `reason.move_too_far` | the new position is more than 50 km from where the map has it |
+| `reason.presence_inconsistent` | where you were does not add up |
+| `reason.report_version_unsupported` | this app is too old for this report |
+| `reason.other` | the server could not accept it |
 | `sum.found` | Found it |
 | `sum.not_found` | Could not find it |
 | `sum.not_looked` | Did not look |
@@ -1372,6 +1394,9 @@ Tests:
 | `sum.position_new` | New position |
 | `sum.details` | Details wrong |
 | `sum.access` | Access: {label} |
+| `sum.acc_open` | open to all |
+| `sum.acc_limited` | with conditions |
+| `sum.acc_restricted` | not open |
 | `sum.note` | Note |
 | `part.pending` | Waiting to be checked |
 | `part.accepted` | Accepted |
