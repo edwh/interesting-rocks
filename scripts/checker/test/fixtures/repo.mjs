@@ -17,8 +17,11 @@ const LAYER = (key, name, fetch) => ({ key, name, icon: 'star', color: '#e34948'
   source: 'Fixture', licence: 'CC0', attribution: 'Fixture data.', defaultOn: true, fetch })
 export const rec = (n, o = {}) => ({ id: `wd-q${n}`, name: `Stone ${n}`, ll: [54 + n / 100, -3], kind: 'Standing stone', src: `wikidata Q${n}`, fetched: '2026-11-21', ...o })
 
-/** keys: { key: records }. commands: { key: command } to replace a fetch command. settings: merged into the config. */
-export function makeRepo({ keys, commands = {}, settings = {} }) {
+/**
+ * keys: { key: records }, in layer order. commands: { key: command } to replace a fetch command. settings: merged
+ * into the checker's config. layers: { key: fields } added to a layer's entry (claims, for example).
+ */
+export function makeRepo({ keys, commands = {}, settings = {}, layers = {} }) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'checker-repo-'))
   const repo = path.join(root, 'repo')
   const up = path.join(root, 'upstream')
@@ -36,7 +39,7 @@ fs.writeFileSync('scripts/work/layers/' + k + '.json', fs.readFileSync(${JSON.st
     fs.writeFileSync(path.join(up, `${k}.json`), JSON.stringify(v))
     fs.writeFileSync(path.join(repo, 'scripts', 'work', 'layers', `${k}.json`), JSON.stringify(v))
   }
-  const f = { root, repo, up, cfg: path.join(repo, 'scripts', 'checker', 'checker.config.json'), keys: Object.keys(keys), settings }
+  const f = { root, repo, up, cfg: path.join(repo, 'scripts', 'checker', 'checker.config.json'), keys: Object.keys(keys), settings, layers }
   setCommands(f, commands)
   const b = spawnSync(process.execPath, ['scripts/build-layers.mjs'], { cwd: repo, encoding: 'utf8' })
   if (b.status !== 0) throw new Error(b.stderr)
@@ -46,7 +49,7 @@ fs.writeFileSync('scripts/work/layers/' + k + '.json', fs.readFileSync(${JSON.st
 /** Write the layers and the checker settings with these fetch commands. */
 export function setCommands(f, commands = {}) {
   const cmd = (k) => commands[k] || `node scripts/fetchers/fetch.mjs ${k}`
-  fs.writeFileSync(path.join(f.repo, 'scripts', 'layers.config.json'), JSON.stringify(f.keys.map((k) => LAYER(k, `Layer ${k}`, cmd(k))), null, 1))
+  fs.writeFileSync(path.join(f.repo, 'scripts', 'layers.config.json'), JSON.stringify(f.keys.map((k) => ({ ...LAYER(k, `Layer ${k}`, cmd(k)), ...(f.layers?.[k] || {}) })), null, 1))
   const config = JSON.parse(fs.readFileSync(path.join(REPO, 'scripts', 'checker', 'checker.config.json'), 'utf8'))
   Object.assign(config, {
     load: { max: 1e9, waitMinutes: 0, everyMinutes: 1 }, osm: null,

@@ -63,17 +63,34 @@ export function acceptRun({ repo, configFile, toolDir, run, layers: only, alarms
     const b = spawnSync(node, ['scripts/build-layers.mjs'], { cwd: repo, encoding: 'utf8', maxBuffer: 1 << 26 })
     if (b.status !== 0) {
       restore(repo, backup, manifest)
+      fs.rmSync(backup, { recursive: true, force: true })
       return { ok: false, message: `scripts/build-layers.mjs failed, so everything was put back: ${(b.stderr || '').trim().split('\n').pop()}` }
+    }
+    // The layers this accept changed: the chosen ones, and every other layer whose built places changed with them
+    // (a layer claims places from another, or drops duplicates of another's places). Their alarms must be named too.
+    const changed = layersChanged(repo, backup, manifest)
+    const others = changed.filter((l) => !chosen.includes(l))
+    const affected = [...new Set([...chosen, ...changed])]
+    const unnamed = info.alarms.filter((a) => (!a.layers.length || a.layers.some((l) => affected.includes(l))) && !named.includes(a.code)).map((a) => a.code)
+    if (unnamed.length) {
+      restore(repo, backup, manifest)
+      fs.rmSync(backup, { recursive: true, force: true })
+      return { ok: false, message: `refused: accepting ${chosen.join(', ')} also changes ${others.join(', ')} (claims and de-duplication between layers), and these alarms on them have not been examined: ${unnamed.join(', ')}. Read the run's report.md, then name each with --alarm CODE, or add those layers to --layers. Nothing was changed.` }
     }
     for (const s of sources) {
       copyFile(path.join(runDir, 'sources', `${s}.json`), path.join(p.baseline, `${s}.json`))
       state.sources[s] = { ...(state.sources[s] || {}), workHash: fileHash(path.join(repo, config.workLayers, `${s}.json`)), acceptedFrom: run }
     }
     writeJson(p.state, state)
+    // What the accept left, so that undo can tell whether anything changed since.
+    const left = {}
+    for (const rel of new Set([...manifest.saved, ...manifest.workFiles, ...dataFiles(repo), ...(withOsm ? OSM_FILES.map((f) => path.join(config.workRaw, 'osm', f)) : [])])) left[rel] = fileHash(path.join(repo, rel))
+    writeJson(path.join(backup, 'manifest.json'), { ...manifest, layersChanged: changed, left })
     const unhosted = /(\d+) Geograph photos dropped because they are not hosted yet/.exec(b.stdout || '')
     return {
       ok: true, id,
       message: [`accepted ${sources.length} sources from run ${run} (${sources.join(', ')}) and rebuilt the layers.`,
+        ...(others.length ? [`Other layers changed with them (claims and de-duplication between layers): ${others.join(', ')}.`] : []),
         ...(withOsm ? ['The OpenStreetMap index the run used was put in scripts/work/raw/osm.'] : []),
         ...(unhosted ? [`${unhosted[1]} Geograph photos are not hosted yet: run node scripts/photos/geograph.mjs, then node scripts/build-layers.mjs again.`] : []),
         'Nothing was committed. Look at git diff --stat data/, run make verify-data, then commit by hand.',
@@ -82,6 +99,24 @@ export function acceptRun({ repo, configFile, toolDir, run, layers: only, alarms
   } finally {
     releaseLock(p.lock)
   }
+}
+
+/** The layers whose built files differ between the backup (before the accept) and the repository now. */
+function layersChanged(repo, backup, manifest) {
+  const files = (root) => {
+    const m = readJson(path.join(root, 'data', 'layers.json'), [])
+    return Object.fromEntries(m.map((l) => [l.key, { entry: JSON.stringify({ ...l, files: undefined }), files: (l.files || []).map((f) => f.file) }]))
+  }
+  const before = files(path.join(backup, 'files'))
+  const after = files(repo)
+  const out = []
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    const b = before[key]
+    const a = after[key]
+    if (!a || !b || a.entry !== b.entry || a.files.join() !== b.files.join()) { out.push(key); continue }
+    if (a.files.some((f) => fileHash(path.join(repo, f)) !== fileHash(path.join(backup, 'files', f)))) out.push(key)
+  }
+  return out.sort()
 }
 
 function restore(repo, backup, manifest) {
@@ -94,23 +129,43 @@ function restore(repo, backup, manifest) {
   for (const rel of manifest.workFiles || []) if (!manifest.saved.includes(rel) && fs.existsSync(path.join(repo, rel))) fs.rmSync(path.join(repo, rel))
 }
 
-/** Undo an accept (the newest not yet undone, or the one named): every file it changed is put back byte for byte. */
+/**
+ * Undo the newest accept not yet undone: every file it changed is put back byte for byte. Accepts are undone in
+ * reverse order only (an older one's backup of data/ predates the later accepts, so restoring it alone would mix
+ * data from different accepts), and only while every file is as the accept left it (a refresh, a rebuild or a commit
+ * since would be overwritten without a word).
+ */
 export function undoAccept({ repo, configFile, toolDir, id, clock = () => new Date() }) {
   const config = loadConfig(configFile)
   const p = toolPaths(repo, config, toolDir)
   const all = fs.existsSync(p.accepts) ? fs.readdirSync(p.accepts).sort() : []
-  const candidates = all.filter((x) => !readJson(path.join(p.accepts, x, 'manifest.json'), {}).undone)
-  const pick = id || candidates.slice().sort((a, b) => {
-    const ca = readJson(path.join(p.accepts, a, 'manifest.json'), {}).created || ''
-    const cb = readJson(path.join(p.accepts, b, 'manifest.json'), {}).created || ''
+  const manifests = Object.fromEntries(all.map((x) => [x, readJson(path.join(p.accepts, x, 'manifest.json'), {})]))
+  const candidates = all.filter((x) => manifests[x].created && !manifests[x].undone).sort((a, b) => {
+    const ca = manifests[a].created
+    const cb = manifests[b].created
     return ca < cb ? -1 : ca > cb ? 1 : a < b ? -1 : 1
-  }).pop()
-  if (!pick || !candidates.includes(pick)) return { ok: false, message: id ? `no accept named ${id} that is not undone` : 'nothing to undo' }
+  })
+  const newest = candidates[candidates.length - 1]
+  if (!newest) return { ok: false, message: 'nothing to undo' }
+  if (id && !candidates.includes(id)) return { ok: false, message: `no accept named ${id} that is not undone` }
+  if (id && id !== newest) {
+    const later = candidates.slice(candidates.indexOf(id) + 1)
+    return { ok: false, message: `refused: ${id} is not the newest accept; undo the later ones first, newest first (${later.reverse().join(', ')}), then ${id}` }
+  }
+  const pick = newest
   const lock = acquireLock(p.lock, { now: clock() })
   if (!lock.ok) return { ok: false, message: 'a check is running; try again when it has finished' }
   try {
     const backup = path.join(p.accepts, pick)
     const manifest = readJson(path.join(backup, 'manifest.json'))
+    if (manifest.left) {
+      const now = new Set(dataFiles(repo))
+      const moved = Object.entries(manifest.left).filter(([rel, h]) => fileHash(path.join(repo, rel)) !== h).map(([rel]) => rel)
+      for (const rel of now) if (!(rel in manifest.left)) moved.push(rel)
+      if (moved.length) {
+        return { ok: false, message: `refused: ${moved.length} files changed since accept ${pick} (${moved.slice(0, 5).join(', ')}${moved.length > 5 ? ', ...' : ''}): a refresh, a rebuild or a commit since? Undo would overwrite them. Put them back as the accept left them (git checkout, or run the build again), or restore by hand from ${path.relative(repo, backup)}/files.` }
+      }
+    }
     restore(repo, backup, manifest)
     const state = readJson(p.state, { sources: {} })
     for (const s of manifest.sources) {
