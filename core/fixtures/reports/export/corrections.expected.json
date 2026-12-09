@@ -1,0 +1,73 @@
+{
+ "app": "Interesting Rocks",
+ "site": "https://rocks.example.org",
+ "exported": "2026-12-08T10:15:00.000Z",
+ "version": 2,
+ "changes": [
+  {
+   "id": "op-1201",
+   "layer": "plaques",
+   "name": "Blue plaque, Ada Lovelace",
+   "src": "openplaques 1201",
+   "from": [
+    51.5073,
+    -0.1276
+   ],
+   "to": [
+    51.50741,
+    -0.12771
+   ],
+   "moved": "2026-12-08",
+   "notes": [
+    {
+     "d": "2026-12-08",
+     "text": "Moss on the lower half."
+    }
+   ],
+   "n": 2
+  },
+  {
+   "id": "op-1202",
+   "layer": "plaques",
+   "name": "Blue plaque, Old Name",
+   "src": "openplaques 1202",
+   "set": {
+    "name": "Blue plaque, New Name"
+   },
+   "n": 1
+  },
+  {
+   "id": "op-1203",
+   "layer": "plaques",
+   "name": "Blue plaque, Gatehouse",
+   "src": "openplaques 1203",
+   "access": "limited",
+   "notes": [
+    {
+     "d": "2026-12-08",
+     "text": "No public access when reported."
+    }
+   ],
+   "n": 1
+  },
+  {
+   "id": "ada-stone",
+   "layer": "trail",
+   "name": "Ada's Stone",
+   "notes": [
+    {
+     "d": "2026-12-08",
+     "text": "Painted white again."
+    }
+   ],
+   "n": 1
+  },
+  {
+   "id": "lost-cross",
+   "layer": "trail",
+   "name": "Lost Cross",
+   "gone": "2026-12-08",
+   "n": 1
+  }
+ ]
+}

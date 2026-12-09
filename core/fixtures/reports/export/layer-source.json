@@ -1,0 +1,21 @@
+{
+  "about": "The minimal tree the round trip builds in: scripts/layers.config.json is 'config'; scripts/work/layers/<key>.json is each entry of 'sources'; scripts/layers/overrides.json starts as {} and data/layers/ starts empty. 'trail' is curated (readable ids); 'plaques' has source ids, so the build gives its records the ids op-<n> and looks overrides up by src.",
+  "config": [
+    { "key": "trail", "name": "Trail", "icon": "cairn", "color": "#e34948", "ink": "#ffffff", "description": "A small curated layer for the round trip.",
+      "source": "hand placement", "licence": "MIT (this project)", "curated": true },
+    { "key": "plaques", "name": "Plaques", "icon": "plaque", "color": "#1d4f91", "ink": "#ffffff", "description": "A small layer with source ids for the round trip.",
+      "source": "Open Plaques", "licence": "CC BY-SA 4.0" }
+  ],
+  "sources": {
+    "trail": [
+      { "id": "ada-stone", "name": "Ada's Stone", "ll": [54.5, -3.1], "note": "A boulder." },
+      { "id": "quiet-cairn", "name": "Quiet Cairn", "ll": [54.6, -3.2] },
+      { "id": "lost-cross", "name": "Lost Cross", "ll": [54.7, -3.3] }
+    ],
+    "plaques": [
+      { "id": "1201", "name": "Blue plaque, Ada Lovelace", "ll": [51.5073, -0.1276], "src": "openplaques 1201" },
+      { "id": "1202", "name": "Blue plaque, Old Name", "ll": [51.51, -0.13], "src": "openplaques 1202" },
+      { "id": "1203", "name": "Blue plaque, Gatehouse", "ll": [51.52, -0.14], "src": "openplaques 1203" }
+    ]
+  }
+}

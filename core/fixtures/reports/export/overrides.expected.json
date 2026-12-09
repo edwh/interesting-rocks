@@ -1,0 +1,36 @@
+{
+ "plaques": {
+  "openplaques 1201": {
+   "ll": [
+    51.50741,
+    -0.12771
+   ],
+   "approx": false,
+   "from": [
+    51.5073,
+    -0.1276
+   ],
+   "addNote": "Reported 2026-12-08: Moss on the lower half.",
+   "date": "2026-12-08"
+  },
+  "openplaques 1202": {
+   "name": "Blue plaque, New Name",
+   "date": "2026-12-08"
+  },
+  "openplaques 1203": {
+   "access": "limited",
+   "addNote": "Reported 2026-12-08: No public access when reported.",
+   "date": "2026-12-08"
+  }
+ },
+ "trail": {
+  "ada-stone": {
+   "addNote": "Reported 2026-12-08: Painted white again.",
+   "date": "2026-12-08"
+  },
+  "lost-cross": {
+   "access": "gone",
+   "date": "2026-12-08"
+  }
+ }
+}

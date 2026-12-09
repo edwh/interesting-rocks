@@ -1,0 +1,17 @@
+{
+  "about": "What node scripts/build-layers.mjs writes in data/layers/ of the round trip's tree, file by file: the moved plaque at its new position with approx false and its published note, the renamed plaque with its new name, the restricted plaque as limited with its dated note, the curated stone with the note appended to its own, the lost cross gone, and the quiet cairn unchanged.",
+  "files": {
+    "plaques-2.json": [
+      { "id": "op-1201", "cat": "plaques", "name": "Blue plaque, Ada Lovelace", "ll": [51.50741, -0.12771], "approx": false, "access": "open",
+        "note": "Reported 2026-12-08: Moss on the lower half.", "tier": 2, "src": "openplaques 1201", "photos": [] },
+      { "id": "op-1203", "cat": "plaques", "name": "Blue plaque, Gatehouse", "ll": [51.52, -0.14], "access": "limited",
+        "note": "Reported 2026-12-08: No public access when reported.", "tier": 2, "src": "openplaques 1203", "photos": [] },
+      { "id": "op-1202", "cat": "plaques", "name": "Blue plaque, New Name", "ll": [51.51, -0.13], "access": "open", "tier": 2, "src": "openplaques 1202", "photos": [] }
+    ],
+    "trail-1.json": [
+      { "id": "ada-stone", "cat": "trail", "name": "Ada's Stone", "ll": [54.5, -3.1], "access": "open", "note": "A boulder. Reported 2026-12-08: Painted white again.", "tier": 1, "photos": [] },
+      { "id": "lost-cross", "cat": "trail", "name": "Lost Cross", "ll": [54.7, -3.3], "access": "gone", "tier": 1, "photos": [] },
+      { "id": "quiet-cairn", "cat": "trail", "name": "Quiet Cairn", "ll": [54.6, -3.2], "access": "open", "tier": 1, "photos": [] }
+    ]
+  }
+}

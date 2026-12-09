@@ -1,0 +1,54 @@
+{
+  "about": "The export round trip of docs/app/design/server.md 8.5, written by hand from the design. The server's clock is fixed at 2026-12-08T10:15:00Z. Each report is sent through POST /v1/reports by its account, in order; then the reviewer (owner@example.org, on REVIEWER_EMAILS) makes the decisions in order through POST /v1/review/decisions, each answered with the review state given. The places are those of layer-source.json: a curated layer 'trail' (readable ids, no source ids) and a layer 'plaques' whose records have source ids (built ids op-<n>). The expected export is corrections.expected.json, the overrides apply-corrections then writes overrides.expected.json, and the layers the build then writes built.expected.json.",
+  "reviewer": "owner@example.org",
+  "reports": [
+    { "account": "alice@example.org", "report": {
+      "v": 1, "id": "01a25518-8500-7c3a-9d4e-00000000e001",
+      "place": { "id": "op-1201", "layer": "plaques", "name": "Blue plaque, Ada Lovelace", "pos": [51.5073, -0.1276], "src": "openplaques 1201" },
+      "day": "2026-12-08", "outcome": "found", "presence": { "band": "at", "distanceM": 25, "accuracyM": 10 },
+      "position": { "lat": 51.50741, "lon": -0.12771, "method": "gps", "accuracyM": 8 },
+      "note": "Moss on the lower half.",
+      "client": { "app": "1.0.0", "platform": "android" } } },
+    { "account": "bob@example.org", "report": {
+      "v": 1, "id": "01a25518-8500-7c3a-9d4e-00000000e002",
+      "place": { "id": "op-1201", "layer": "plaques", "name": "Blue plaque, Ada Lovelace", "pos": [51.5073, -0.1276], "src": "openplaques 1201" },
+      "day": "2026-12-08", "outcome": "found", "presence": { "band": "near", "distanceM": 100, "accuracyM": 20 },
+      "position": { "lat": 51.50745, "lon": -0.12775, "method": "map" },
+      "client": { "app": "1.0.0", "platform": "android" } } },
+    { "account": "alice@example.org", "report": {
+      "v": 1, "id": "01a25518-8500-7c3a-9d4e-00000000e003",
+      "place": { "id": "lost-cross", "layer": "trail", "name": "Lost Cross", "pos": [54.7, -3.3] },
+      "day": "2026-12-08", "outcome": "not_found", "presence": { "band": "at", "distanceM": 25, "accuracyM": 10 }, "gone": true,
+      "details": [ { "field": "other", "text": "Only a stump is left." } ],
+      "client": { "app": "1.0.0", "platform": "android" } } },
+    { "account": "bob@example.org", "report": {
+      "v": 1, "id": "01a25518-8500-7c3a-9d4e-00000000e004",
+      "place": { "id": "op-1202", "layer": "plaques", "name": "Blue plaque, Old Name", "pos": [51.51, -0.13], "src": "openplaques 1202" },
+      "day": "2026-12-08", "outcome": "found",
+      "details": [ { "field": "name", "text": "Blue plaque New Name" } ],
+      "client": { "app": "1.0.0", "platform": "web" } } },
+    { "account": "alice@example.org", "report": {
+      "v": 1, "id": "01a25518-8500-7c3a-9d4e-00000000e005",
+      "place": { "id": "op-1203", "layer": "plaques", "name": "Blue plaque, Gatehouse", "pos": [51.52, -0.14], "src": "openplaques 1203" },
+      "day": "2026-12-08", "outcome": "found", "access": "restricted",
+      "note": "Locked gate, ask Jo at the lodge.",
+      "client": { "app": "1.0.0", "platform": "android" } } },
+    { "account": "bob@example.org", "report": {
+      "v": 1, "id": "01a25518-8500-7c3a-9d4e-00000000e006",
+      "place": { "id": "ada-stone", "layer": "trail", "name": "Ada's Stone", "pos": [54.5, -3.1] },
+      "day": "2026-12-08", "outcome": "not_looked",
+      "note": "Painted white again, says Jo.",
+      "client": { "app": "1.0.0", "platform": "android" } } }
+  ],
+  "decisions": [
+    { "reportId": "01a25518-8500-7c3a-9d4e-00000000e001", "part": "position", "decision": "accept", "expect": "accepted" },
+    { "reportId": "01a25518-8500-7c3a-9d4e-00000000e001", "part": "note", "decision": "publish", "expect": "accepted" },
+    { "reportId": "01a25518-8500-7c3a-9d4e-00000000e002", "part": "position", "decision": "reject", "expect": "rejected" },
+    { "reportId": "01a25518-8500-7c3a-9d4e-00000000e003", "part": "gone", "decision": "accept", "expect": "accepted" },
+    { "reportId": "01a25518-8500-7c3a-9d4e-00000000e003", "part": "detail:0", "decision": "accept", "expect": "accepted" },
+    { "reportId": "01a25518-8500-7c3a-9d4e-00000000e004", "part": "detail:0", "decision": "accept", "text": "Blue plaque, New Name", "expect": "accepted" },
+    { "reportId": "01a25518-8500-7c3a-9d4e-00000000e005", "part": "access", "decision": "accept", "expect": "accepted" },
+    { "reportId": "01a25518-8500-7c3a-9d4e-00000000e005", "part": "note", "decision": "keep", "expect": "accepted" },
+    { "reportId": "01a25518-8500-7c3a-9d4e-00000000e006", "part": "note", "decision": "publish", "text": "Painted white again.", "expect": "accepted" }
+  ]
+}
