@@ -8,6 +8,7 @@ import { useAccountStore } from '~/stores/account'
 import { useAlertsStore } from '~/stores/alerts'
 import { useConnectivityStore } from '~/stores/connectivity'
 import { useDataStore } from '~/stores/data'
+import { useLayoutStore } from '~/stores/layout'
 import NearbyCard from './NearbyCard.vue'
 import OfferCard from './OfferCard.vue'
 
@@ -21,6 +22,7 @@ const store = useAlertsStore()
 const data = useDataStore()
 const connectivity = useConnectivityStore()
 const account = useAccountStore()
+const layout = useLayoutStore()
 
 const model = computed(() => store.card)
 const photoBase = computed(() => data.places?.info.photoBase ?? '')
@@ -42,7 +44,10 @@ function directions(): void {
 </script>
 
 <template>
-  <div class="nearby-host" role="status" aria-live="polite" data-testid="nearby-host">
+  <div
+    class="nearby-host" :class="{ wide: layout.wide }" :style="{ '--cover-left': `${layout.coverLeft}px` }"
+    role="status" aria-live="polite" data-testid="nearby-host"
+  >
     <NearbyCard
       v-if="model"
       :model="model" :photo-base="photoBase" :online="connectivity.online" :can-mark="account.canWrite"
@@ -54,5 +59,8 @@ function directions(): void {
 
 <style scoped>
 .nearby-host { position: fixed; z-index: 50; left: 0; right: 0; top: calc(var(--safe-top) + 64px); pointer-events: none; }
+/* A wide window (ux.md 1.5): under the search bar, as wide as it, beside an open side panel. The host is outside the
+   app's frame, so the layout comes from the layout store as a class and a variable. */
+.nearby-host.wide { left: var(--cover-left); right: auto; width: calc(100% - var(--cover-left)); max-width: calc(32rem + var(--safe-left)); }
 .nearby-host > * { pointer-events: auto; }
 </style>

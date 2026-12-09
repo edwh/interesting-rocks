@@ -1,4 +1,4 @@
-import { onBeforeUnmount, onMounted } from 'vue'
+import { onBeforeUnmount, onMounted, watch } from 'vue'
 import type { Ref } from 'vue'
 
 const FOCUSABLE =
@@ -23,13 +23,36 @@ function release(el: Element): void {
  * What a modal layer does for people who do not see it (ux.md section B): focus goes to its heading, Tab stays
  * inside, the map behind is `inert` while it is open, and focus returns to what opened it when it closes.
  * `heading` is the element to focus first; `root` is the layer's own element.
+ * `modal`, when given, may turn false while the layer is open (a side panel on a wide window, ux.md 1.5): the map
+ * beside it is then reachable and Tab leaves the panel; it is held inert again as soon as `modal` is true.
  */
-export function useModalFocus(root: Ref<HTMLElement | null>, heading: Ref<HTMLElement | null>, o: { inertMap?: boolean } = {}) {
+export function useModalFocus(
+  root: Ref<HTMLElement | null>,
+  heading: Ref<HTMLElement | null>,
+  o: { inertMap?: boolean; modal?: () => boolean } = {},
+) {
   let opener: Element | null = null
   const inerted: Element[] = []
+  const modal = (): boolean => o.modal?.() ?? true
+  let mounted = false
+
+  function holdMap(on: boolean): void {
+    if (o.inertMap === false) return
+    if (on && inerted.length === 0) {
+      const doc = root.value?.ownerDocument ?? document
+      for (const el of doc.querySelectorAll(MAP_ROOT_SELECTOR)) {
+        hold(el)
+        inerted.push(el)
+      }
+    } else if (!on) {
+      for (const el of inerted) release(el)
+      inerted.length = 0
+    }
+  }
+  if (o.modal !== undefined) watch(modal, (on) => mounted && holdMap(on))
 
   function onKey(e: KeyboardEvent): void {
-    if (e.key !== 'Tab' || root.value === null) return
+    if (e.key !== 'Tab' || root.value === null || !modal()) return
     const items = [...root.value.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !el.hasAttribute('hidden'))
     if (items.length === 0) {
       e.preventDefault()
@@ -51,20 +74,16 @@ export function useModalFocus(root: Ref<HTMLElement | null>, heading: Ref<HTMLEl
   onMounted(() => {
     const doc = root.value?.ownerDocument ?? document
     opener = doc.activeElement
-    if (o.inertMap !== false) {
-      for (const el of doc.querySelectorAll(MAP_ROOT_SELECTOR)) {
-        hold(el)
-        inerted.push(el)
-      }
-    }
+    mounted = true
+    holdMap(modal())
     heading.value?.focus()
     root.value?.addEventListener('keydown', onKey)
   })
 
   onBeforeUnmount(() => {
+    mounted = false
     root.value?.removeEventListener('keydown', onKey)
-    for (const el of inerted) release(el)
-    inerted.length = 0
+    holdMap(false)
     if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
     else (document.querySelector(MAP_ROOT_SELECTOR) as HTMLElement | null)?.focus?.()
   })

@@ -145,6 +145,7 @@ onMounted(async () => {
     watch([() => map.visitedRows, () => map.wantedRows], ([v, w]) => c.setMarks(v, w), { immediate: true }),
     watch(() => map.selected, (s) => c.setSelected(s), { immediate: true }),
     watch(() => map.near, (n) => c.setNear(n), { immediate: true }),
+    watch(() => map.coverLeft, (px) => c.setCoverLeft(px), { immediate: true }),
     watch([() => location.fix, () => location.headingDeg], ([fix, heading]) => c.setFix(fix, heading), { immediate: true }),
     watch(() => location.follow, (on) => c.setFollow(on ? 'centre' : 'off'), { immediate: true }),
     watch(
@@ -266,9 +267,10 @@ defineExpose({
 /* Chips: text on a 90 percent panel plate, 12.4:1 or better (ux.md section A). */
 .map-chip {
   position: absolute;
-  left: 50%;
+  /* In the middle of the part of the map an open side panel leaves (--cover-left, ux.md 1.5; 0 on a phone). */
+  left: calc(50% + var(--cover-left, 0px) / 2);
   transform: translateX(-50%);
-  max-width: calc(100% - 2 * var(--page-pad));
+  max-width: calc(100% - var(--cover-left, 0px) - 2 * var(--page-pad));
   padding: var(--s-2) var(--s-5);
   border: 1px solid var(--edge);
   border-radius: var(--r-pill);
@@ -290,7 +292,8 @@ defineExpose({
 /* The credit: bottom left, 12 px on a 90 percent panel, always shown with the map, never behind another control (D-UX-19). */
 .map-attribution {
   position: absolute;
-  left: var(--s-3);
+  /* Beside an open side panel and inside the left safe area (a phone on its side, ux.md 1.5). */
+  left: calc(var(--s-3) + var(--safe-left) + var(--cover-left, 0px));
   /* Just above the page's bottom row (Filters, List, Locate), so no control covers it. */
   bottom: calc(var(--safe-bottom) + var(--s-5) + var(--target) + var(--s-3) + var(--s-3));
   margin: 0;

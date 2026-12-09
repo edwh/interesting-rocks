@@ -78,7 +78,8 @@ function act(): void {
 
 <style scoped>
 .toasts {
-  position: fixed; left: var(--page-pad); right: var(--page-pad); z-index: 50; pointer-events: none;
+  /* Over the map beside an open side panel on a wide window (--cover-left, ux.md 1.5; 0 on a phone). */
+  position: fixed; left: calc(var(--page-pad) + var(--cover-left, 0px)); right: var(--page-pad); z-index: 50; pointer-events: none;
   bottom: calc(var(--bottom-clear, 0px) + var(--s-6) + var(--safe-bottom));
   display: flex; justify-content: center;
 }

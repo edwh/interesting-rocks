@@ -70,6 +70,8 @@ export const useMapStore = defineStore('map', () => {
   const wantedRows = shallowRef<ReadonlySet<number>>(new Set())
   const selected = shallowRef<SelectedPin | null>(null)
   const near = shallowRef<NearArea | null>(null)
+  /** The px at the left of the map an open side panel covers on a wide window (ux.md 1.5); the frame sets it. */
+  const coverLeft = ref(0)
   /** Names for the DOM markers' labels: PlacesStore.namesForNumbers. */
   const namesFor = shallowRef<((rows: number[]) => Promise<Map<number, string>>) | null>(null)
 
@@ -122,7 +124,7 @@ export const useMapStore = defineStore('map', () => {
 
   return {
     view, shown, busy, ready, overviewOff, movedByHand, placeOpened, attribution, box, centre, zoom,
-    layers, pinFilter, visitedRows, wantedRows, selected, near, namesFor,
+    layers, pinFilter, visitedRows, wantedRows, selected, near, namesFor, coverLeft,
     commands, bind, bindPins, flyTo, fit, reveal, zoomIn, zoomOut, mountShell, startOverview, loadPins, flyToPlace,
     reportMove: (m: MapMove): void => {
       view.value = m
@@ -153,6 +155,9 @@ export const useMapStore = defineStore('map', () => {
     },
     setSelected: (s: SelectedPin | null): void => {
       selected.value = s
+    },
+    setCoverLeft: (px: number): void => {
+      coverLeft.value = Math.max(0, Math.round(px))
     },
     setNear: (n: NearArea | null): void => {
       near.value = n

@@ -10,6 +10,10 @@
   --safe-left: env(safe-area-inset-left, 0px);
   /* The room the bottom controls or the open sheet's footer take; the snackbar sits above it. Set by the ui store. */
   --bottom-clear: 0px;
+  /* A wide window (ux.md 1.5): the readable width of a page's column, and of a card in the middle of the screen. In rem,
+     so a line holds as many words at every Text size. */
+  --col-w: 40rem;
+  --col-card: 34rem;
 }
 
 *, *::before, *::after { box-sizing: border-box; }

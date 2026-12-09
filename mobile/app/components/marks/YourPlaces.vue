@@ -139,4 +139,8 @@ p.account-body { margin: 0; }
 .sub, .date, .dist { font-size: var(--fs-small); color: var(--muted); }
 .row[data-removed='true'] .sub { color: var(--limited-text); }
 .kept { margin: var(--s-6) 0 0; font-size: var(--fs-small); color: var(--muted); max-width: 62ch; }
+/* A wide window (ux.md 1.5): the page fills the screen, its heading, tabs and rows are a column of readable width
+   (--col-w, app.css) in the middle, as in every route page. */
+.is-wide .head { padding-inline: max(var(--s-3), calc((100% - var(--col-w)) / 2 - var(--page-pad) + var(--s-3))); }
+.is-wide .tabs, .is-wide .account, .is-wide .body { padding-inline: max(var(--page-pad), calc((100% - var(--col-w)) / 2)); }
 </style>

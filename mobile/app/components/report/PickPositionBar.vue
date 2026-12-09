@@ -85,6 +85,8 @@ function mine(): void {
   padding: var(--s-5) var(--page-pad) calc(var(--s-5) + var(--safe-bottom)); box-shadow: var(--shadow-sheet);
   border-radius: var(--r-sheet) var(--r-sheet) 0 0;
 }
+/* A wide window (ux.md 1.5): the bar is a column of readable width under the cross, not stretched across the screen. */
+.is-wide .bar { left: 50%; right: auto; width: min(100%, 34rem); transform: translateX(-50%); }
 .text, .moved, .warn { margin: 0 0 var(--s-2); }
 .moved { color: var(--muted); font-size: var(--fs-small); }
 .warn { color: var(--limited-text); font-size: var(--fs-small); }

@@ -1,9 +1,15 @@
 <script setup lang="ts">
 // A bottom sheet over the map (ux.md D-UX-11, section 1.2). Closing by the close button, a tap on the dimmed map
 // above it, a swipe down on its handle and the Back button all raise the same `close` event.
-import { onBeforeUnmount, onMounted, ref, useId } from 'vue'
+//
+// On a wide window (ux.md 1.5) the same sheet is drawn in its layer's wide shape, decided by the layout store from
+// the layer value it is named by (`testid`): a side panel at the left, the map usable beside it (no scrim, not modal,
+// no handle); the menu's drawer at the left (modal, a tap on the map closes it); or a column of readable width in the
+// middle (modal). A change of window size redraws it in its new shape with nothing lost.
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { t } from '@rocks/core/text'
 import { useModalFocus } from '~/composables/useModalFocus'
+import { useLayoutStore } from '~/stores/layout'
 import { useUiStore } from '~/stores/ui'
 import Icon from './Icon.vue'
 
@@ -16,11 +22,15 @@ const props = withDefaults(defineProps<{ title: string; snap?: SheetSnap; testid
 const emit = defineEmits<{ close: []; snap: [state: SheetSnap] }>()
 
 const ui = useUiStore()
+const layout = useLayoutStore()
 const root = ref<HTMLElement | null>(null)
 const heading = ref<HTMLElement | null>(null)
 const footer = ref<HTMLElement | null>(null)
 const titleId = `sheet-title-${useId()}`
-useModalFocus(root, heading)
+/** sheet (the phone), side, drawer or column (a wide window). */
+const shape = computed(() => layout.shapeOf(props.testid))
+const modal = computed(() => shape.value !== 'side')
+useModalFocus(root, heading, { modal: () => modal.value })
 
 /** How far a swipe must travel to count, in pixels. */
 const SWIPE_PX = 48
@@ -46,10 +56,12 @@ function cancel(): void {
   startY = null
 }
 
-// The snackbar sits above this sheet's footer through --bottom-clear (ux.md 1.3).
+// The snackbar sits above this sheet's footer through --bottom-clear (ux.md 1.3). Beside the map or in the middle of
+// the screen the sheet does not reach the bottom edge under the snackbar, which keeps the place it had before.
 function measure(): void {
-  ui.setBottomClear(footer.value?.offsetHeight ?? 0)
+  ui.setBottomClear(shape.value === 'sheet' ? (footer.value?.offsetHeight ?? 0) : before)
 }
+watch(shape, () => measure(), { flush: 'post' })
 onMounted(() => {
   before = ui.bottomClear
   measure()
@@ -65,18 +77,19 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="sheet-host" :data-testid="`layer-${testid}`">
-    <div class="sheet-scrim" data-testid="sheet-scrim" @click="emit('close')" />
+  <div class="sheet-host" :class="`host-${shape}`" :data-testid="`layer-${testid}`" :data-shape="shape">
+    <div v-if="modal" class="sheet-scrim" data-testid="sheet-scrim" @click="emit('close')" />
     <section
       ref="root"
       class="sheet"
-      :class="`sheet-${snap}`"
+      :class="shape === 'sheet' ? `sheet-${snap}` : `sheet-${shape}`"
       role="dialog"
-      aria-modal="true"
+      :aria-modal="modal ? 'true' : 'false'"
       :aria-labelledby="titleId"
       :data-snap="snap"
     >
       <div
+        v-if="shape === 'sheet'"
         class="sheet-handle"
         data-testid="sheet-handle"
         aria-hidden="true"
@@ -136,5 +149,30 @@ onBeforeUnmount(() => {
 }
 .sheet-body:last-child { padding-bottom: calc(var(--s-3) + var(--safe-bottom)); }
 @keyframes sheet-up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* A wide window (ux.md 1.5). The side panel and the drawer stand at the left from the top of the frame to its bottom
+   (above the advertisement slot), their own width inside the left safe area; the frame's --side-w and --drawer-w come
+   from core's constants. */
+.sheet-side, .sheet-drawer {
+  top: 0; right: auto; width: calc(var(--side-w, 384px) + var(--safe-left));
+  padding-top: var(--safe-top); padding-right: 0;
+  border-radius: 0; border-right: 1px solid var(--rule);
+  animation-name: sheet-in;
+}
+.sheet-drawer { width: calc(var(--drawer-w, 320px) + var(--safe-left)); }
+.sheet-side .sheet-head, .sheet-drawer .sheet-head, .sheet-column .sheet-head { padding-top: var(--s-3); }
+/* The column: a card of readable width in the middle of the screen, inside every safe area. */
+.host-column {
+  display: flex; align-items: center; justify-content: center;
+  padding: calc(var(--safe-top) + var(--s-8)) calc(var(--safe-right) + var(--page-pad)) calc(var(--safe-bottom) + var(--s-8)) calc(var(--safe-left) + var(--page-pad));
+}
+.sheet-column {
+  position: relative; left: auto; right: auto; bottom: auto;
+  width: min(100%, var(--col-card, 34rem)); max-height: 100%;
+  padding: 0; border-radius: var(--r-sheet);
+}
+.sheet-column .sheet-body:last-child { padding-bottom: var(--s-5); }
+.sheet-column .sheet-foot { padding-bottom: var(--s-5); border-radius: 0 0 var(--r-sheet) var(--r-sheet); }
+@keyframes sheet-in { from { transform: translateX(-24px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
 </style>

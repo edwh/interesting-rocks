@@ -53,6 +53,27 @@ export function liftPan(pin: { x: number; y: number }, size: { x: number; y: num
   return { dx: pin.x - toX, dy: pin.y - toY }
 }
 
+/** Room kept between a pin and the bottom of a wide map: the Filters, List and Locate row, and the credit over it. */
+const SIDE_BOTTOM = 120
+
+/**
+ * The same for a wide window (ux.md 1.5), where the card is a panel covering the left `left` pixels of the map: the pan
+ * that puts the pin in the middle of the part beside the panel, or null when it already shows there with room round it.
+ * A pin that is only too high or too low moves up or down, not sideways.
+ */
+export function sidePan(pin: { x: number; y: number }, size: { x: number; y: number }, left: number): { dx: number; dy: number } | null {
+  const x0 = left + LIFT_SIDE
+  const x1 = Math.max(x0, size.x - LIFT_SIDE)
+  const top = Math.min(LIFT_TOP, size.y / 4)
+  const bottom = Math.max(top, size.y - SIDE_BOTTOM)
+  const insideX = pin.x >= x0 && pin.x <= x1
+  const insideY = pin.y >= top && pin.y <= bottom
+  if (insideX && insideY) return null
+  const toX = insideX ? pin.x : left + (size.x - left) / 2
+  const toY = insideY ? pin.y : (top + bottom) / 2
+  return { dx: pin.x - toX, dy: pin.y - toY }
+}
+
 // ---- the saved view -----------------------------------------------------------------------------------------
 
 export const VIEW_KEY = 'ir.map.view.v1'

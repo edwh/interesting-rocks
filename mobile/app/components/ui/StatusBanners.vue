@@ -35,10 +35,12 @@ const noticeHidden = ref(false)
 /* Above the map's bottom row (Filters, List, Locate) and the credit over it, and beside the zoom buttons, so that the
    note covers no control and never the credit (D-UX-19). */
 .banners {
-  position: fixed; left: 0; right: calc(var(--target) + var(--s-5) + var(--s-3) + var(--safe-right)); z-index: 20;
+  position: fixed; left: var(--cover-left, 0px); right: calc(var(--target) + var(--s-5) + var(--s-3) + var(--safe-right)); z-index: 20;
   bottom: calc(var(--bottom-clear, 0px) + var(--safe-bottom) + var(--s-5) + var(--target) + var(--s-3) + var(--s-3) + 2.25rem + var(--s-3));
   display: grid; gap: var(--s-2); padding: 0 var(--s-3) var(--s-3); pointer-events: none;
 }
+/* A wide window (ux.md 1.5): beside an open side panel (left above), and no wider than a line reads well. */
+.is-wide .banners { max-width: 36rem; padding-left: calc(var(--s-3) + var(--safe-left)); }
 .banner {
   pointer-events: auto; display: flex; align-items: center; justify-content: space-between; gap: var(--s-4);
   margin: 0; padding: var(--s-3) var(--s-5); min-height: var(--target);

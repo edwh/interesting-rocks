@@ -16,6 +16,7 @@ import {
   readView,
   startView,
   liftPan,
+  sidePan,
   withSelected,
 } from './rules'
 
@@ -156,6 +157,29 @@ describe('liftPan', () => {
   it('CU-LIFT-03 a pin just above the card, or under the buttons at the top, is moved too [REQ-03]', () => {
     expect(liftPan({ x: 200, y: 290 }, size)).not.toBeNull()
     expect(liftPan({ x: 200, y: 20 }, size)).not.toBeNull()
+  })
+})
+
+describe('sidePan', () => {
+  // An iPad on its side with the card panel covering the left 384 px.
+  const size = { x: 1024, y: 768 }
+  const left = 384
+
+  it('AU-WIDE-04 a pin under the side panel moves to the middle of the map beside it [REQ-03]', () => {
+    const pan = sidePan({ x: 200, y: 400 }, size, left) as { dx: number; dy: number }
+    expect(200 - pan.dx).toBe(384 + (1024 - 384) / 2)
+    expect(pan.dy).toBe(0)
+  })
+
+  it('AU-WIDE-05 a pin already beside the panel with room round it stays; one under the top bar or the bottom row moves up or down only [REQ-03]', () => {
+    expect(sidePan({ x: 700, y: 400 }, size, left)).toBeNull()
+    expect(sidePan({ x: 420, y: 100 }, size, left)).toBeNull()
+    const high = sidePan({ x: 700, y: 20 }, size, left) as { dx: number; dy: number }
+    expect(high.dx).toBe(0)
+    expect(20 - high.dy).toBeGreaterThan(72)
+    const low = sidePan({ x: 700, y: 740 }, size, left) as { dx: number; dy: number }
+    expect(low.dx).toBe(0)
+    expect(740 - low.dy).toBeLessThan(768 - 120)
   })
 })
 

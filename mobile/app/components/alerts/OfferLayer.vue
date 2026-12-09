@@ -64,6 +64,12 @@ onBeforeUnmount(() => {
   background: var(--panel); color: var(--ink);
   padding: calc(var(--safe-top) + var(--s-6)) calc(var(--page-pad) + var(--safe-right)) calc(var(--s-5) + var(--safe-bottom)) calc(var(--page-pad) + var(--safe-left));
 }
+/* A wide window (ux.md 1.5): the words and the buttons are a column of readable width (--col-card, app.css) in the middle. */
+.is-wide .offer {
+  padding-left: max(calc(var(--page-pad) + var(--safe-left)), calc((100% - var(--col-card)) / 2));
+  padding-right: max(calc(var(--page-pad) + var(--safe-right)), calc((100% - var(--col-card)) / 2));
+  justify-content: center; gap: var(--s-8);
+}
 .offer-body { overflow: auto; }
 .offer-title { margin: 0 0 var(--s-5); font-family: var(--serif); font-size: var(--fs-page-title); line-height: var(--lh-page-title); outline: none; }
 .offer-text { margin: 0 0 var(--s-4); font-size: var(--fs-body); line-height: var(--lh-body); }

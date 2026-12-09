@@ -55,6 +55,10 @@ onMounted(() => void screen.start())
 
 <style scoped>
 .screen { position: fixed; inset: 0; overflow: hidden; background: var(--map-bg); }
-.top { position: absolute; top: 0; left: 0; right: 0; z-index: 10; pointer-events: none; }
+.top { position: absolute; top: 0; left: var(--cover-left, 0px); right: 0; z-index: 10; pointer-events: none; }
+/* A wide window (ux.md 1.5): the search bar keeps clear of an open side panel and is no wider than a phone's would
+   read well; an open side panel lies over the left safe area, so the map's own controls beside it need no room for it. */
+.is-wide .top { right: auto; width: calc(100% - var(--cover-left, 0px)); max-width: calc(32rem + var(--safe-left)); }
+.side-open .screen { --safe-left: 0px; }
 .pills { padding: var(--s-3) calc(var(--s-5) + var(--safe-right)) 0 calc(var(--s-5) + var(--safe-left)); }
 </style>

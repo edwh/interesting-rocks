@@ -1,13 +1,18 @@
 <script setup lang="ts">
 // A full-height layer over the map or the card (Log a visit, Which way?, the photo viewer). Dismissed back to what
 // is underneath: the back arrow, and the Back button through the layer stack, both raise `close`.
-import { ref, useId } from 'vue'
+// On a wide window (ux.md 1.5) it still covers the screen, but its heading, body and footer are a column of readable
+// width in the middle; the dark one (the photo viewer) keeps the whole width for the photo.
+import { computed, ref, useId } from 'vue'
 import { t } from '@rocks/core/text'
 import { useModalFocus } from '~/composables/useModalFocus'
+import { useLayoutStore } from '~/stores/layout'
 import Icon from './Icon.vue'
 
-withDefaults(defineProps<{ title: string; testid?: string; dark?: boolean }>(), { testid: 'full', dark: false })
+const props = withDefaults(defineProps<{ title: string; testid?: string; dark?: boolean }>(), { testid: 'full', dark: false })
 const emit = defineEmits<{ close: [] }>()
+const layout = useLayoutStore()
+const column = computed(() => layout.wide && !props.dark)
 
 const root = ref<HTMLElement | null>(null)
 const heading = ref<HTMLElement | null>(null)
@@ -19,7 +24,8 @@ useModalFocus(root, heading)
   <section
     ref="root"
     class="full"
-    :class="{ 'full-dark': dark }"
+    :class="{ 'full-dark': dark, 'full-column': column }"
+    :data-shape="column ? 'column' : 'full'"
     role="dialog"
     aria-modal="true"
     :aria-labelledby="titleId"
@@ -53,4 +59,7 @@ useModalFocus(root, heading)
 .full-body { flex: 1; overflow: auto; padding: var(--s-3) var(--page-pad); overscroll-behavior: contain; }
 .full-body:last-child { padding-bottom: calc(var(--s-3) + var(--safe-bottom)); }
 .full-foot { flex: none; padding: var(--s-3) var(--page-pad) calc(var(--s-3) + var(--safe-bottom)); border-top: 1px solid var(--rule); }
+/* The column: --col-w (app.css) in the middle; the heading lines up with it, the scroll stays the whole layer's. */
+.full-column .full-head { padding-inline: max(var(--s-3), calc((100% - var(--col-w)) / 2 - var(--page-pad) + var(--s-3))); }
+.full-column .full-body, .full-column .full-foot { padding-inline: max(var(--page-pad), calc((100% - var(--col-w)) / 2)); }
 </style>

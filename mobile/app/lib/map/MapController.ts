@@ -26,7 +26,7 @@ import { LIGHT_PALETTE, readPalette } from './pinSprites'
 import type { Palette } from './pinSprites'
 import { itemCount, unpackItems } from './protocol'
 import type { MapItem, PinFilter } from './protocol'
-import { MAX_PAN_BOUNDS, ViewSaver, clusterZoom, drawOrder, liftPan, nextDrawMode, paddedBbox, startView, withSelected } from './rules'
+import { MAX_PAN_BOUNDS, ViewSaver, clusterZoom, drawOrder, liftPan, nextDrawMode, paddedBbox, sidePan, startView, withSelected } from './rules'
 import type { DrawMode, SavedView, SelectedPin } from './rules'
 
 export type ClusterPort = Pick<ClusterClient, 'filter' | 'clusters' | 'expand' | 'dispose'>
@@ -105,6 +105,8 @@ export class MapController {
   /** True while a move we started is under way, so it is not mistaken for the person's own. */
   private programmatic = false
   private moving = false
+  /** The px at the left a side panel covers on a wide window (setCoverLeft). */
+  private coverLeft = 0
   private zoomTarget: number | null = null
   private zoomTargetTimer: Cancel | null = null
   private dotGate: Throttled<Fix> | null = null
@@ -267,14 +269,37 @@ export class MapController {
       this.holdTiles()
     }
     this.programmatic = true
-    map.setView([point[0], point[1]],Math.max(map.getZoom(), minZoom), { animate: !this.d.reducedMotion() })
+    const zoom = Math.max(map.getZoom(), minZoom)
+    map.setView(this.besidePanel(point, zoom), zoom, { animate: !this.d.reducedMotion() })
   }
 
   fit(b: { minLat: number; maxLat: number; minLon: number; maxLon: number }, o: { padding: number; maxZoom?: number }): void {
     const map = this.map
     if (map === null) return
     this.programmatic = true
+    if (this.coverLeft > 0) {
+      // A side panel covers the left of the map (ux.md 1.5): the places are fitted into the part beside it.
+      const p = o.padding
+      map.fitBounds([[b.minLat, b.minLon], [b.maxLat, b.maxLon]], { paddingTopLeft: [p + this.coverLeft, p], paddingBottomRight: [p, p], maxZoom: o.maxZoom, animate: !this.d.reducedMotion() })
+      return
+    }
     map.fitBounds([[b.minLat, b.minLon], [b.maxLat, b.maxLon]], { padding: [o.padding, o.padding], maxZoom: o.maxZoom, animate: !this.d.reducedMotion() })
+  }
+
+  /**
+   * How many pixels at the left of the map a side panel covers on a wide window (ux.md 1.5), 0 when none does. A place
+   * flown to, fitted or revealed then shows in the middle of the part beside the panel, not under it.
+   */
+  setCoverLeft(px: number): void {
+    this.coverLeft = Math.max(0, px)
+  }
+
+  /** The centre that puts `point` in the middle of the part of the map beside the side panel (the point itself when none). */
+  private besidePanel(point: readonly [number, number], zoom: number): L.LatLngExpression {
+    const map = this.map
+    if (map === null || this.coverLeft <= 0) return [point[0], point[1]]
+    const at = map.project([point[0], point[1]], zoom)
+    return map.unproject(at.subtract([this.coverLeft / 2, 0]), zoom)
   }
 
   /**
@@ -291,7 +316,9 @@ export class MapController {
     }
     const size = map.getSize()
     const pin = map.latLngToContainerPoint([point[0], point[1]])
-    const pan = liftPan({ x: pin.x, y: pin.y }, { x: size.x, y: size.y })
+    const pan = this.coverLeft > 0
+      ? sidePan({ x: pin.x, y: pin.y }, { x: size.x, y: size.y }, this.coverLeft)
+      : liftPan({ x: pin.x, y: pin.y }, { x: size.x, y: size.y })
     if (pan === null) return
     this.programmatic = true
     map.panBy([pan.dx, pan.dy], { animate: !this.d.reducedMotion() })
@@ -576,7 +603,7 @@ export class MapController {
     if (map === null) return
     this.programmatic = true
     const zoom = start ? Math.max(map.getZoom(), FOLLOW_MIN_ZOOM) : map.getZoom()
-    map.setView([fix.lat, fix.lon], zoom, { animate: !this.d.reducedMotion() })
+    map.setView(this.besidePanel([fix.lat, fix.lon], zoom), zoom, { animate: !this.d.reducedMotion() })
   }
 
   private followEvent(e: FollowEvent): void {

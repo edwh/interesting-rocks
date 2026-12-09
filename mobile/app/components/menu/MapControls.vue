@@ -65,7 +65,8 @@ const listLabel = computed(() => (props.listCount === null ? t('map.list') : t('
   font-family: var(--mono); font-size: var(--fs-mono); pointer-events: auto;
 }
 .row {
-  position: absolute; left: calc(var(--s-5) + var(--safe-left)); right: calc(var(--s-5) + var(--safe-right)); bottom: calc(var(--s-5) + var(--safe-bottom));
+  /* Beside an open side panel on a wide window (--cover-left, ux.md 1.5; 0 on a phone). */
+  position: absolute; left: calc(var(--s-5) + var(--safe-left) + var(--cover-left, 0px)); right: calc(var(--s-5) + var(--safe-right)); bottom: calc(var(--s-5) + var(--safe-bottom));
   display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); pointer-events: auto;
 }
 .btn {
