@@ -193,7 +193,27 @@ export const useAlertsStore = defineStore('alerts', () => {
       })()
     },
   )
-  appLife.onForeground(() => void controller.setVisible(true))
+  /**
+   * Back at the front (alerts.md 7.3 step 5): apply and acknowledge what the notifications left in the outbox, and act on
+   * any tap nobody took, since the page may have been unable to hear the plugin's events while it was away. Taps already
+   * acted on are skipped by the handler, so a repeat is harmless. Never throws.
+   */
+  async function resume(): Promise<void> {
+    await controller.setVisible(true)
+    if (!alerts.available || !handedOver.value) return
+    try {
+      await applyOutbox()
+    } catch (e) {
+      log.warn('alerts', 'the outbox could not be applied on resume', { error: e instanceof Error ? e.message : String(e) })
+    }
+    try {
+      const found = (await alerts.takeTaps()).taps
+      if (taps !== null) await taps.handleAll(found)
+    } catch (e) {
+      log.warn('alerts', 'notification taps could not be read on resume', { error: e instanceof Error ? e.message : String(e) })
+    }
+  }
+  appLife.onForeground(() => void resume())
   appLife.onBackground(() => void controller.setVisible(false))
 
   const mode = computed(() => state.value.prefs.mode)

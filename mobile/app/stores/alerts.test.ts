@@ -98,6 +98,34 @@ describe('the alerts store', () => {
     expect(alerts.acked.taps).toEqual(['cold', 'warm'])
   })
 
+  it('AU-ALERT-92b coming back to the front applies and acknowledges a notification visit left in the outbox, and opens a tap nobody took [REQ-12][REQ-09]', async () => {
+    const opened: string[] = []
+    const s = useAlertsStore(t.pinia)
+    s.attachNavigation({
+      openPlace: async (id) => void opened.push(`place:${id}`),
+      openPlaces: () => undefined,
+      openWay: () => undefined,
+      openAlerts: () => undefined,
+    })
+    await s.stageB()
+    const place = (await places.byNumber(1))!
+    // while the page could not take the event, a row and a tap were left native (no outboxChanged, no notificationTapped)
+    alerts.outbox.push({ id: 'row-1', seq: 1, placeId: place.id, atMs: NOON - 1000, snapshot: { name: place.name, layerKey: 'wells', lat5: place.lat5, lon5: place.lon5 } } as never)
+    alerts.taps.push({ tapId: 'late', kind: 'place', placeIds: ['p9'], navigate: false, atMs: NOON } as never)
+    t.fakes.appLife.emitBackground()
+    t.fakes.appLife.emitForeground()
+    await vi.waitFor(() => expect(useMarksStore(t.pinia).visitedIds.has(place.id)).toBe(true))
+    expect(alerts.outbox).toEqual([])
+    expect(alerts.acked.outbox).toEqual(['row-1'])
+    expect(alerts.marks.visited).toContain(place.id)
+    await vi.waitFor(() => expect(opened).toEqual(['place:p9']))
+    expect(alerts.acked.taps).toEqual(['late'])
+    // a second foreground with nothing waiting does nothing more
+    t.fakes.appLife.emitForeground()
+    await vi.waitFor(() => expect(alerts.calls.filter((c) => c === 'takeTaps').length).toBeGreaterThan(1))
+    expect(opened).toEqual(['place:p9'])
+  })
+
   it('AU-ALERT-93 in a browser nothing native is called; the while-open mode needs the places open and the phone location allowed [REQ-12]', async () => {
     const browser = new FakeAlerts()
     browser.setAvailable(false)
