@@ -233,6 +233,8 @@ export const useAlertsStore = defineStore('alerts', () => {
     })
     if (d === 'wait') return
     offerDecided = true
+    // Said once per start, for the emulator scripts (which cannot read the screen) and the browser tests.
+    services.beacon.emit('alerts-offer', { decision: d })
     if (d === 'settled') void setOffer('done')
     else if (d === 'offer') ui.openLayer(LAYER.OFFER)
   }

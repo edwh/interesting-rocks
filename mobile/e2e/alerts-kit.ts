@@ -83,6 +83,9 @@ export async function installAlertsPage(context: BrowserContext, o: { startMs?: 
         // The person's answer to the browser's own location prompt, decided by the test.
         const state = { value: geo as string }
         w.__geoState = state
+        // What the person answers when the browser asks ('allow' unless a test says 'deny').
+        const answer = { value: 'allow' }
+        w.__geoAnswer = answer
         const real = navigator.geolocation
         Object.defineProperty(Navigator.prototype, 'permissions', {
           configurable: true,
@@ -96,6 +99,7 @@ export async function installAlertsPage(context: BrowserContext, o: { startMs?: 
           value: {
             getCurrentPosition: (ok: PositionCallback, err?: PositionErrorCallback) => {
               asked.push('getCurrentPosition')
+              if (state.value === 'prompt' && answer.value === 'deny') state.value = 'denied'
               if (state.value === 'denied') return err?.(deny as GeolocationPositionError)
               state.value = 'granted'
               real.getCurrentPosition(ok, err ?? undefined, { timeout: 5000 })
@@ -120,6 +124,8 @@ export const advanceTime = (page: Page, ms: number) => page.evaluate((n) => (win
 export const setTime = (page: Page, epochMs: number) => page.evaluate((n) => (window as unknown as { __alertsTime: { set(n: number): void } }).__alertsTime.set(n), epochMs)
 export const buzzes = (page: Page): Promise<number[][]> => page.evaluate(() => (window as unknown as { __buzzes: number[][] }).__buzzes)
 export const geoState = (page: Page): Promise<string> => page.evaluate(() => (window as unknown as { __geoState: { value: string } }).__geoState.value)
+/** The person will refuse the browser's location question when it is asked (it stays "prompt" until then). */
+export const geoWillRefuse = (page: Page): Promise<void> => page.evaluate(() => void ((window as unknown as { __geoAnswer: { value: string } }).__geoAnswer.value = 'deny'))
 export const geoAsked = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { __geoAsked: string[] }).__geoAsked)
 
 /** How many fixes the while-open mode has decided so far (it announces each, with a reason and never a position). */

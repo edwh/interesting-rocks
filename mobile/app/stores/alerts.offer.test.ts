@@ -79,6 +79,8 @@ describe('the first-start offer in the store', () => {
     expect(ui().has(LAYER.OFFER)).toBe(true)
     expect(alerts.calls).not.toContain('requestPermissions')
     expect(alerts.calls).not.toContain('start')
+    // The decision is announced once, for the emulator scripts.
+    expect(t.fakes.beacon.events.filter((e) => e.name === 'alerts-offer')).toEqual([{ name: 'alerts-offer', data: { decision: 'offer' } }])
   })
 
   it('AU-OFFER-08 an install from before the offer (Welcome long seen, no record) meets it right after the start [REQ-12]', async () => {
@@ -165,6 +167,7 @@ describe('the first-start offer in the store', () => {
     await flushPromises()
     expect(ui().has(LAYER.OFFER)).toBe(false)
     expect(await t.fakes.prefs.get(OFFER_KEY, null)).toBeNull()
+    expect(t.fakes.beacon.events.filter((e) => e.name === 'alerts-offer')).toEqual([{ name: 'alerts-offer', data: { decision: 'skip' } }])
 
     t = makeTestApp({ alerts, clock: new FakeClock({ nowMs: NOON }), installer: { readActive: async () => active as never } as never })
     seeWelcome()

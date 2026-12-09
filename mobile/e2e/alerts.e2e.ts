@@ -4,7 +4,7 @@ import { testid } from './support/harness'
 import { controlNetwork } from './support/net'
 import { reloadApp, startOnMap } from './support/map'
 import { collectControls, collectText, contrastViolations, controlViolations, horizontalOverflow } from './support/a11y'
-import { backToMap, geoAsked, geoState, installAlertsPage, openAlerts } from './alerts-kit'
+import { backToMap, geoAsked, geoState, geoWillRefuse, installAlertsPage, openAlerts } from './alerts-kit'
 
 // Nearby alerts, the screens (ux.md S-16): the explanation that comes before any permission is asked, the settings, the
 // layers that buzz, the help page. The while-open mode with positions is alerts-whileopen.e2e.ts [REQ-12][REQ-14].
@@ -39,7 +39,7 @@ test.describe('nearby alerts screens', () => {
     // refused for good, the mode stays chosen, and the only route is the phone's settings.
     await check(page, 'alerts-mode-whileOpen')
     expect(await geoAsked(page)).toEqual([])
-    await page.evaluate(() => ((window as unknown as { __geoState: { value: string } }).__geoState.value = 'denied'))
+    await geoWillRefuse(page)
     await testid(page, 'alerts-disclosure-continue').click()
     await expect(testid(page, 'alerts-line')).toHaveText("Location is off for this app. Allow it in your phone's settings, then try again.")
     await expect(testid(page, 'alerts-mode-whileOpen')).toBeChecked()
@@ -207,7 +207,7 @@ test.describe('nearby alerts screens', () => {
     await expect(testid(page, 'alerts-disclosure')).toBeVisible()
     await audit('the disclosure')
     // Continue asks the browser at once (I-28); the person refuses, and the card says so with its one button.
-    await page.evaluate(() => ((window as unknown as { __geoState: { value: string } }).__geoState.value = 'denied'))
+    await geoWillRefuse(page)
     await testid(page, 'alerts-disclosure-continue').click()
     await expect(testid(page, 'alerts-primary')).toHaveText('Open settings')
     await audit('the refusal')
