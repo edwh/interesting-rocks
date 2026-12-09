@@ -1,7 +1,7 @@
 // Helpers every browser test uses (testing.md 4.5). No test code lives here. The beacons are the app's own console
 // lines (`IR_BEACON {...}`), read with page.on('console'), so a test waits for a fact the app announced and never sleeps.
 import type { Page } from '@playwright/test'
-import { expect } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 
 export interface Beacon {
   name: string
@@ -102,6 +102,16 @@ export async function apiWith<A, T>(page: Page, fn: (api: unknown, arg: A) => T 
 /** Navigates through the router. After set-up a page.goto would reload and empty the in-memory databases. */
 export async function nav(page: Page, path: string): Promise<void> {
   await page.evaluate((p) => (window as unknown as { __IR_TEST__: { api: { router: { push(p: string): Promise<void> } } } }).__IR_TEST__.api.router.push(p), path)
+}
+
+/**
+ * The one way to skip (testing.md 2.2): it says why, and the report counts the test as skipped, never as a pass. Call it
+ * first in a test body.
+ */
+export function skipUnless(condition: boolean, reason: string): void {
+  if (condition) return
+  console.log(`SKIPPED: ${reason}`)
+  test.skip(true, reason)
 }
 
 /** `getByTestId` under the name the design uses. */

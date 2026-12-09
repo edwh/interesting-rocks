@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { startHost } from './host'
 import type { RunningHost } from './host'
+import { isPerfRun } from './perfRun'
 import { readPorts, repoRoot } from './ports'
 
 const root = repoRoot()
@@ -82,16 +83,24 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     }
   }
 
-  // 2. The e2e site, unless a caller says it is already built.
-  const out = '.output-e2e'
+  // 2. The e2e site, unless a caller says it is already built. The perf project (testing.md section 8) runs against a
+  // site that bundles the full data of build/app-data/data (119,573 places), in its own output folder.
+  const perf = isPerfRun()
+  // The test workers start after this and read it (they do not see the command line).
+  if (perf) process.env.IR_PERF = '1'
+  const fullData = join(root, 'build', 'app-data', 'data')
+  if (perf && !existsSync(join(fullData, 'manifest.json'))) {
+    throw new Error(`e2e set-up: the perf project needs the full data in ${fullData}; build it first (scripts/app/data.mk)`)
+  }
+  const out = perf ? '.output-perf' : '.output-e2e'
   const site = join(mobile, out, 'public')
   if (process.env.IR_E2E_SKIP_BUILD !== '1') {
-    run('generating the e2e site', 'npx', ['nuxt', 'generate'], {
+    run(perf ? 'generating the perf site' : 'generating the e2e site', 'npx', ['nuxt', 'generate'], {
       cwd: mobile,
       env: {
         IR_BUILD: 'e2e',
         IR_OUT: out,
-        IR_BUNDLED_DATA: join(fixtureRoot, 'v1'),
+        IR_BUNDLED_DATA: perf ? fullData : join(fixtureRoot, 'v1'),
         IR_SERVER_URL: `http://127.0.0.1:${ports.web}`,
         IR_DATA_URL: `http://127.0.0.1:${ports.web}/__data__/`,
         IR_TILE_URL: '',

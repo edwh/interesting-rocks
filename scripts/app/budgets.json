@@ -1,0 +1,10 @@
+{
+  "_about": "Performance budgets of docs/app/design/architecture.md section 13. status 'target' is a figure nobody has measured yet: the perf run prints WARN and counts it UNMEASURED, never a pass. status 'measured' fails when the figure is over limit (1.5 times the measured value). The browser figures are Chromium at a 4x CPU throttle on a shared machine, so they are relative, not phone numbers.",
+  "budgets": [
+    { "id": "PERF-02", "what": "filter change to new pins drawn, full data, browser at 4x", "unit": "ms", "target": 1000, "limit": null, "status": "target" },
+    { "id": "PERF-03", "what": "pan or zoom to pins drawn, browser at 4x (includes the 60 ms move debounce)", "unit": "ms", "target": 100, "limit": null, "status": "target" },
+    { "id": "PERF-05", "what": "points load plus index build, full data, browser at 4x", "unit": "ms", "target": 1500, "limit": null, "status": "target" },
+    { "id": "PERF-07", "what": "JS heap of the main thread, full data, browser", "unit": "MB", "target": 150, "limit": null, "status": "target" },
+    { "id": "PERF-08", "what": "DOM nodes inside the map pane, most seen", "unit": "nodes", "target": 400, "limit": null, "status": "target" }
+  ]
+}

@@ -29,3 +29,4 @@ android/app/src/main/res/xml/config.xml
 # The data snapshot bundled into the app is built by make data, not committed
 public/data/snapshot/
 .output-e2e/
+.output-perf/
