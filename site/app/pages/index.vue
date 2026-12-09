@@ -52,7 +52,7 @@
             <div class="feature">
               <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>
               <h3>Visited places</h3>
-              <p>Mark a place as visited when you have been, and look at your visited list whenever you like.</p>
+              <p>With a free account, mark a place as visited when you have been, and look at your visited list whenever you like.</p>
             </div>
             <div class="feature">
               <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.8l2.7 5.8 6.3.7-4.7 4.3 1.3 6.3L12 16.6l-5.6 3.3 1.3-6.3L3 9.3l6.3-.7z" /></svg></span>
@@ -62,7 +62,7 @@
             <div class="feature">
               <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg></span>
               <h3>Your position stays on your phone</h3>
-              <p>You do not need an account to look around or to keep a list.</p>
+              <p data-testid="account-line">You do not need an account to look around. A free account is needed to keep track of the places you visit.</p>
             </div>
           </div>
         </div>

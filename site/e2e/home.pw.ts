@@ -35,6 +35,13 @@ test.describe('the home page', () => {
     for (const l of LAYERS) await expect(rows.filter({ hasText: l.name }).first()).toContainText(fmt(l.count))
   })
 
+  test('says an account is needed to keep track of places, and not to look around (decision I-25)', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByTestId('account-line')).toHaveText('You do not need an account to look around. A free account is needed to keep track of the places you visit.')
+    const body = await page.locator('main').innerText()
+    expect(body).not.toMatch(/(do not|don't) need an account to[^.]*(keep|mark|list)/i)
+  })
+
   test('says that logging visits and reporting are coming, not here', async ({ page }) => {
     await page.goto('/')
     const coming = page.locator('#section-coming')
