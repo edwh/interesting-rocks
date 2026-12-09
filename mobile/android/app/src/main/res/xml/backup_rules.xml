@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and lower (android:fullBackupContent). With any <include>, only the named files are backed up:
+     the user database (visited, want to visit, reports). The places databases, the points file, active.json,
+     preferences and the device token stay out; getNoBackupFilesDir() is always excluded (data.md 11.7). -->
+<full-backup-content>
+    <include domain="database" path="meSQLite.db" />
+</full-backup-content>

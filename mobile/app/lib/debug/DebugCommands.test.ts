@@ -94,6 +94,36 @@ describe('DebugCommands', () => {
     expect(fakes.log.find('unknown')).toHaveLength(1)
   })
 
+  it('AU-DBG-13 mark visits or wants a place by id, then reports the counts in a marks beacon, so a script can prove it survived a restart [REQ-09][REQ-15]', async () => {
+    const calls: [string, string][] = []
+    deps.markPlace = async (id, as) => void calls.push([id, as])
+    deps.marksCount = () => ({ visited: 3, wishlist: 1 })
+    const run = createDebugCommands(deps)
+    await run('mark', { id: 'wells-01', as: 'visited' })
+    await run('mark', { id: 'wells-02', as: 'wishlist' })
+    await run('mark', { id: 'wells-01', as: 'none' })
+    await run('marks', {})
+    expect(calls).toEqual([['wells-01', 'visited'], ['wells-02', 'wishlist'], ['wells-01', 'none']])
+    expect(fakes.beacon.events).toEqual([
+      { name: 'marks', data: { visited: 3, wishlist: 1 } },
+      { name: 'marks', data: { visited: 3, wishlist: 1 } },
+      { name: 'marks', data: { visited: 3, wishlist: 1 } },
+      { name: 'marks', data: { visited: 3, wishlist: 1 } },
+    ])
+  })
+
+  it('AU-DBG-14 mark refuses an id that is not an id and a state it does not know, and marks nothing [REQ-09][REQ-15]', async () => {
+    const calls: string[] = []
+    deps.markPlace = async (id) => void calls.push(id)
+    deps.marksCount = () => ({ visited: 0, wishlist: 0 })
+    const run = createDebugCommands(deps)
+    await run('mark', { id: '../x', as: 'visited' })
+    await run('mark', { id: 'wells-01', as: 'loved' })
+    await run('mark', {})
+    expect(calls).toEqual([])
+    expect(fakes.log.find('mark:')).toHaveLength(3)
+  })
+
   it('AU-DBG-12 a command that throws is logged and never reaches the caller [REQ-15]', async () => {
     deps.openLink = async () => { throw new Error('boom') }
     await expect(createDebugCommands(deps)('open-link', { url: 'x' })).resolves.toBeUndefined()

@@ -1,7 +1,25 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { deflateRawSync } from 'node:zlib'
-import { cleartextProblems, openApk, readCentralDirectory, entryBytes } from './apk.mjs'
+import { backupProblems, cleartextProblems, linkFilterProblems, openApk, readCentralDirectory, entryBytes } from './apk.mjs'
+
+test('ST-APK-03 backup rules include only the user database, in both files and in the manifest [REQ-14]', () => {
+  const m = '<application android:fullBackupContent="@xml/backup_rules" android:dataExtractionRules="@xml/data_extraction_rules"/>'
+  const one = '<full-backup-content><include domain="database" path="meSQLite.db" /></full-backup-content>'
+  const two = '<data-extraction-rules><cloud-backup><include domain="database" path="meSQLite.db" /></cloud-backup><device-transfer><include domain="database" path="meSQLite.db"/></device-transfer></data-extraction-rules>'
+  assert.deepEqual(backupProblems(m, one, two), [])
+  assert.match(backupProblems('<application/>', one, two).join(), /fullBackupContent/)
+  assert.match(backupProblems(m, one.replace('meSQLite.db', 'places.db'), two).join(), /backup_rules.xml must include only/)
+  assert.match(backupProblems(m, one, two.replace('<device-transfer>', '<device-transfer><include domain="sharedpref" path="."/>')).join(), /data_extraction_rules.xml/)
+  assert.match(backupProblems(m, '<full-backup-content/>', two).join(), /found: nothing/)
+})
+
+test('ST-APK-04 the main activity must take interestingrocks:// links [REQ-03]', () => {
+  const f = '<intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="interestingrocks" /></intent-filter>'
+  assert.deepEqual(linkFilterProblems(`<activity>${f}</activity>`, 'interestingrocks'), [])
+  assert.equal(linkFilterProblems(`<activity>${f.replace('interestingrocks', 'other')}</activity>`, 'interestingrocks').length, 1)
+  assert.equal(linkFilterProblems(`<activity><!-- ${f} --></activity>`, 'interestingrocks').length, 1)
+})
 
 // A tiny zip writer for the test: entries are [name, bytes, method]; the CRC is not read by the reader.
 function zip(entries) {

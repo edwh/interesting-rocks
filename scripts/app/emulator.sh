@@ -122,8 +122,9 @@ cmd_geo() {
 
 cmd_notifications() { A shell dumpsys notification --noredact | grep -A40 "pkg=$APP_ID" || say "no notifications from $APP_ID"; }
 
-# Debug builds write one line per start-up stage to the log, tagged IRBEACON.
-cmd_beacons() { A logcat -d 2>/dev/null | grep -o 'IRBEACON.*' || say "no beacons in the log"; }
+# Debug builds write one console line per start-up stage, which Capacitor copies to the log as
+# `Capacitor/Console: File: ... - Msg: IR_BEACON {"name":"app-ready","t":1234}`.
+cmd_beacons() { A logcat -d 2>/dev/null | grep -o 'IR_BEACON.*' || say "no beacons in the log"; }
 
 cmd_stop() {
   running || { say "not running: $SERIAL"; return 0; }
@@ -146,7 +147,7 @@ cmd_smoke() {
     cmd_grant
     cmd_launch
     sleep 8   # the first start copies the map data; the beacon check below is what decides
-    if wait_for 90 bash -c "adb -s $SERIAL logcat -d 2>/dev/null | grep -q 'IRBEACON.*app-ready'"; then
+    if wait_for 90 bash -c "adb -s $SERIAL logcat -d 2>/dev/null | grep -q 'IR_BEACON.*app-ready'"; then
       say "the app reported app-ready"
     else
       say "NOTE: no app-ready beacon in the log within 90 s (builds before the start-up beacons exist have none)"

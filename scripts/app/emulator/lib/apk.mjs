@@ -65,3 +65,34 @@ export function cleartextProblems(manifestXml, netConfigs) {
   }
   return problems
 }
+
+const strip = (xml) => xml.replace(/<!--[\s\S]*?-->/g, '')
+
+/**
+ * data.md 11.7: both backup files name exactly one include, the user database, and the manifest points at both
+ * (so the places databases, the points file, active.json and the device token are never backed up).
+ */
+export function backupProblems(manifestXml, backupXml, extractionXml) {
+  const problems = []
+  if (!/fullBackupContent\s*=\s*"@xml\/backup_rules"/.test(manifestXml)) problems.push('the manifest does not point fullBackupContent at backup_rules')
+  if (!/dataExtractionRules\s*=\s*"@xml\/data_extraction_rules"/.test(manifestXml)) problems.push('the manifest does not point dataExtractionRules at data_extraction_rules')
+  const one = (name, xml, want) => {
+    const inc = [...strip(xml).matchAll(/<include\s+([^>]*?)\/?>/g)].map((m) => m[1].replace(/\s+/g, ' ').trim())
+    if (inc.length !== want || inc.some((i) => !/domain="database"/.test(i) || !/path="meSQLite\.db"/.test(i))) {
+      problems.push(`${name} must include only database meSQLite.db (${want} time${want === 1 ? '' : 's'}), found: ${inc.join(' | ') || 'nothing'}`)
+    }
+    if (/<exclude/.test(strip(xml))) problems.push(`${name} has an exclude: with an include present it is not needed`)
+  }
+  one('backup_rules.xml', backupXml, 1)
+  one('data_extraction_rules.xml', extractionXml, 2)
+  return problems
+}
+
+/** The custom-scheme link filter of the main activity (architecture.md 7.4). */
+export function linkFilterProblems(manifestXml, scheme) {
+  const filters = [...strip(manifestXml).matchAll(/<intent-filter>[\s\S]*?<\/intent-filter>/g)].map((m) => m[0])
+  const ok = filters.some((f) =>
+    f.includes('android.intent.action.VIEW') && f.includes('android.intent.category.DEFAULT') &&
+    f.includes('android.intent.category.BROWSABLE') && new RegExp(`<data\\s+android:scheme="${scheme}"\\s*/>`).test(f))
+  return ok ? [] : [`no VIEW filter for ${scheme}:// on the main activity`]
+}

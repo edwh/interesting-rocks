@@ -34,7 +34,13 @@ export interface DebugDeps {
   resetPlaces?(): Promise<void>
   /** Clears the user database (no confirmation: this is the test harness). */
   resetUser?(): Promise<void>
+  /** Marks a place visited (today), wanted, or neither, the way the card's buttons do. */
+  markPlace?(id: string, as: 'visited' | 'wishlist' | 'none'): Promise<void>
+  /** How many places are marked now, for the `marks` beacon. */
+  marksCount?(): { visited: number; wishlist: number }
 }
+
+const PLACE_ID = /^[a-z0-9-]{1,80}$/
 
 const LATER: readonly string[] = ['explore-start', 'explore-stop', 'sync', 'signin', 'report']
 const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e))
@@ -68,6 +74,19 @@ export function createDebugCommands(d: DebugDeps): (command: string, params: Rec
         await d.links.directions({ lat, lon, name: p.name ?? '' })
         return
       }
+      case 'mark': {
+        const as = p.as
+        if (!PLACE_ID.test(p.id ?? '') || (as !== 'visited' && as !== 'wishlist' && as !== 'none')) {
+          d.log.warn('debug', 'mark: an id and as=visited, wishlist or none are required')
+          return
+        }
+        await d.markPlace?.(p.id as string, as)
+        if (d.marksCount) d.beacon.emit('marks', d.marksCount())
+        return
+      }
+      case 'marks':
+        if (d.marksCount) d.beacon.emit('marks', d.marksCount())
+        return
       case 'reset':
         for (const k of RESET_KEYS) await d.prefs.remove(k)
         await d.resetPlaces?.()

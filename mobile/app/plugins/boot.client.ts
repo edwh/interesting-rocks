@@ -10,6 +10,8 @@ import { wireBoot } from '~/lib/boot/wire'
 import { LAYER, pressBack } from '~/lib/layers'
 import { delays, setApi } from '~/lib/testhooks'
 import { useAppStore } from '~/stores/app'
+import { useDataStore } from '~/stores/data'
+import { useMarksStore } from '~/stores/marks'
 import { useSettingsStore } from '~/stores/settings'
 import { useUiStore } from '~/stores/ui'
 import type { Services } from '@rocks/core/ports'
@@ -58,6 +60,21 @@ export default defineNuxtPlugin({
         snapshot: () => ({ stage: boot.stage(), route: router.currentRoute.value.path, layerDepth: ui.depth }),
         resetPlaces: wired.resets.resetPlaces,
         resetUser: wired.resets.resetUser,
+        // The emulator scripts cannot tap the card (a WebView is not readable by uiautomator), so they mark by id.
+        markPlace: async (id, as) => {
+          const dataStore = useDataStore(pinia)
+          const marks = useMarksStore(pinia)
+          const row = await dataStore.places?.byId(id)
+          if (!row) throw new Error(`mark: no place ${id}`)
+          const snap = { placeId: row.id, name: row.name, layer: dataStore.layers.find((l) => l.idx === row.layer)?.key ?? '', lat5: row.lat5, lon5: row.lon5 }
+          if (as === 'visited') await marks.markVisited(snap)
+          else if (as === 'wishlist') await marks.setWanted(snap)
+          else {
+            await marks.clearVisited(id)
+            await marks.clearWanted(id)
+          }
+        },
+        marksCount: () => ({ visited: useMarksStore(pinia).visited.size, wishlist: useMarksStore(pinia).wanted.size }),
       })
     }
 

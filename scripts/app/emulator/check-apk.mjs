@@ -15,7 +15,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { cleartextProblems, openApk, sha256 } from './lib/apk.mjs'
+import { backupProblems, cleartextProblems, linkFilterProblems, openApk, sha256 } from './lib/apk.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const android = join(root, 'mobile', 'android', 'app')
@@ -82,6 +82,10 @@ function checkRelease() {
   const mainNet = read(join(android, 'src', 'main', 'res', 'xml', 'network_security_config.xml'))
   const sources = cleartextProblems(mainManifest, [['src/main network_security_config.xml', mainNet]])
   for (const p of sources) bad(`release (sources): ${p}`)
+  const xml = (n) => read(join(android, 'src', 'main', 'res', 'xml', n))
+  for (const p of backupProblems(mainManifest, xml('backup_rules.xml'), xml('data_extraction_rules.xml'))) bad(`backup: ${p}`)
+  const identity = JSON.parse(read(join(root, 'mobile', 'app-identity.json')))
+  for (const p of linkFilterProblems(mainManifest, identity.scheme)) bad(`links: ${p}`)
   const merged = join(android, 'build', 'intermediates', 'merged_manifests', 'release', 'processReleaseManifest', 'AndroidManifest.xml')
   if (existsSync(merged)) {
     for (const p of cleartextProblems(read(merged), [['src/main network_security_config.xml', mainNet]])) bad(`release (merged manifest): ${p}`)
