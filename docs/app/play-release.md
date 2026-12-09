@@ -102,8 +102,12 @@ release is built unsigned and Gradle says so.
   threshold" (obfuscation 0%; "may impact your visibility and publishing capabilities", to be fixed by February 2027).
   **Sent to Google for review at 23:16 UTC**: six changes (the production release and its countries, the open-testing
   release, the full description, the phone screenshots, Data safety) with the Advertising ID declaration; the quick checks
-  passed two minutes later. Managed publishing is off, so each part goes live by itself once approved; until then open
-  testers keep 0.2.1 and the store shows the old words and pictures.
+  passed two minutes later. Managed publishing is off, so each part goes live by itself once approved.
+  **Approved and published at 23:25 the same evening**, nine minutes after it was sent: production is live in the United
+  Kingdom and Ireland ("Active, latest release 0.3.0 (30000), 2 countries/regions"), open testers get 0.3.0, and the
+  public store page shows the new description, the new screenshots and "Contains ads", with no word of early access.
+  The website's Android call was switched from the beta to the store listing at 23:49
+  (`scripts/site/android-store-url.txt`, `site/README.md`).
 
 ## Later releases
 

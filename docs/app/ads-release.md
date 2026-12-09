@@ -173,6 +173,22 @@ set the App Privacy answers back (the table above).
   answer it or use a release-style build.
 - Nothing about the person is ever handed to Google's kit by the app (decision I-38). What the kit collects by itself
   is in the privacy notice and in `play-declarations.md` section 18, and for the iPhone in section 5 above.
+- **Until AdMob approves the account, Google's consent kit has no form for the real application ids.** Seen on
+  9 December 2026 in the UK, for this app an hour after it was added to the published message and for the owner's
+  other app six hours after: the kit answers "not required" and says adverts may be requested, while a debug build
+  with Google's sample id gets the form on the same device. The app asks for an advert only when the consent status
+  is "obtained" (decision I-38, tests AU-ADNET-23 and 24), so until the account is approved a release asks Google for
+  nothing and the strip shows the app's own line. When the account is approved: start the release build in the UK
+  again and check that the form appears, that "Advertising choices" is in Settings, and that an advert then fills.
+- **After a store approves the app, link it in AdMob**: Apps, the app, App settings, App store details, Add; search the
+  store for the package name (Android) or the app (iPhone), choose the listing, confirm the package name, Save. Done
+  for Android at 23:52 on 9 December 2026, half an hour after Google Play published the production release. The
+  wizard's last step, "Verify app", reads the firm's line in `https://interesting-rocks.org/app-ads.txt`. It said
+  "We couldn't verify ... your details don't match the information in your AdMob account" straight away, and again
+  after "Check for updates", although the web server's log showed that Google had not yet fetched the file: those
+  words come before its crawl, so look in the web server's log for a fetch of `/app-ads.txt` before changing
+  anything, and press "Verify app" in the app's settings again later. Until the app is verified and reviewed AdMob
+  shows it as "Requires review" with limited ad serving.
 - The iPhone's simulator in CircleCI uses only Google's sample application id and test unit, and simulators are test
   devices to Google, so it never asks for a real advert. A debug iPhone build made by hand has no kit unless it is
   synced with `IR_IOS_ADS=1` and given the sample id in its Info.plist (`node scripts/app/ios-ads.mjs info-plist`).

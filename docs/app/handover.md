@@ -1,20 +1,73 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-9 December 2026, 11:19. See "Where it stands".
+9 December 2026, 23:55 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
+first; the sections after it are the day's history and say when each was true.
 
 ## In one paragraph
 
-The phone app is being built on branch `places-app` (local commits only; nothing has been pushed,
-published, deployed or emailed). The debug APK, on the project's emulator with the network off, shows all
-119,573 places over a built-in overview map with the website's layers, filters, search, places near, list
-and place card, the person's position, and visited and wishlist kept across restarts. Nearby alerts work
-on the emulator: with exploring switched on, walking past a place gives one notification with the place's
-name, layer, distance and direction, a credited picture when one can be fetched, and the buttons Mark
-visited, Directions and Not now. The server (sign-in by emailed link, reports, sync, community status,
-review pages, export to the corrections file, download and delete my data, deployment files) is built and
-its tests pass, but it is not deployed anywhere. Sign-in and reports in the app are being built and
-proved against that server now.
+The app is public. Version 0.3.0 (30000), the first with Google's advertising kit, is live on Google Play's
+production track for the United Kingdom and Ireland (Google approved it on 9 December 2026 at 23:25) and is with
+Apple's App Review for the App Store (iPhone and iPad, submitted at 23:02, to be released automatically on
+approval, the same two countries). The server is live at https://interesting-rocks.org at the same version and
+serves place data `2026-11-30.3.0b88d728` (119,573 places, 18 layers); the website there links to the Play
+listing. The source is this branch, pushed as `main` of the private repository (remote `app`). No advertisement
+is served yet: Google has not approved the firm's advertising account, and until it does its consent kit offers no
+form for the app, so the app asks Google for nothing and the strip shows the app's own line.
+
+## Where it stands now (9 December, 23:55)
+
+**Live.** Android 0.3.0 on Google Play: production and open testing (the United Kingdom and Ireland) and internal
+testing (`play-release.md`). The server at 0.3.0 with the privacy notice that covers Google's advertisements
+(redeploy 4 in the private `hosting.md`). The website, whose Android call became "Get the app on Google Play" at
+23:49 (`scripts/site/android-store-url.txt`).
+
+**With Apple.** 0.3.0, build 30000.208 (made with Xcode 26.6.0: the App Store refused the build of the
+pre-release 27.3.0), Waiting for Review since 23:02 (`ios-release.md`, `store/app-store.md`). On TestFlight the
+internal testers have it. Apple's Beta App Review, for outside testers, has not yet decided on any build (0.2.0,
+0.2.1 and 0.3.0's 30000.202 wait there), so the public TestFlight link still takes nobody.
+
+**The advertising account** (`ads-release.md`, its Notes; ids and every action in the private `admob.md` and
+`admob-log.md`). Its home page says "Your account isn't approved yet" (resubmitted at about 21:00 on 9 December;
+"typically up to 24 hours"). Both apps of this project are in the published European consent message. The Android
+app was linked to its Play listing at 23:52; its "App verification" reads "Not verified" because Google had not
+yet fetched `app-ads.txt` (the file is right: one line, served as text at the address the Play listing names).
+Until the account is approved Google's consent kit gives no form for the real ids (seen for both of the firm's
+apps), and since commit "Adverts are asked for only once Google's consent form has been answered" the app then
+asks for no advert.
+
+**Watching, as background commands of the lead session** (they end with it; start them again from the private
+notes' folder): `node keepalive/keepalive.mjs` (a page every seven minutes in the Play Console's and the
+advertising account's browsers; Apple's browser was signed out by Apple at 23:38 and only the owner can sign in
+again, but everything so far has gone through Apple's API); `node admob/wait-approval.mjs 10` (stops when the
+home page no longer says the account is not approved); `node ios/wait-app-review.mjs` (stops when Apple approves
+or rejects 0.3.0); `node ios/wait-beta-review.mjs`. A look at Google Play's state: `node play/review-state.mjs`.
+
+**Next, in this order.**
+
+1. When the advertising account is approved: start the 0.3.0 release build on the emulator in the UK and check
+   that Google's form appears, that Settings then has "Advertising choices", and that an advert fills; press
+   "Verify app" for the Android app in its AdMob settings; read the policy centre. If the form still does not
+   come, read the consent message's list of apps (tell the other app's session before and after any change under
+   Privacy & messaging).
+2. When Apple approves: commit `scripts/site/ios-store-url.txt` (the App Store address, `site/README.md`) and
+   publish the site; link the iPhone app to its App Store listing in AdMob as was done for Android; write the
+   outside tester the mail she was promised (the private `ios-notes.md`; the AI note first, from the project's
+   address). If Apple rejects it: read the message in App Store Connect through the API, fix what it names, answer.
+3. When Beta App Review approves a build: commit `scripts/site/ios-beta-url.txt` only if the App Store version is
+   not yet approved (the store link wins on the site anyway).
+4. Not holding anything: Google Play's warning that release builds are not optimised or obfuscated ("DEX code
+   optimisation is below our threshold ... Obfuscation (0%)", to be fixed by February 2027: switch R8 on for the
+   release build, with keep rules for the Capacitor plugins, and prove it on the emulator); Google's own badge for
+   the store link on the website (`site/README.md`, "Google's badge rules"); a released Xcode 27 before April
+   2027 (`.circleci/config.yml`, `ios_xcode`); the emulator scenarios the release agent ran after its verdict
+   (its notes: the private `play/release-030-notes.md`).
+
+**For the owner, none of it blocking:** whether "Do not consent" should mean no Google advertisements at all
+(today Google's kit then allows its limited ones, and the app shows them; the privacy notice allows that);
+whether the App Store version should be called 1.0 rather than 0.3.0; the Apple Admin invitation for his own
+address (it lapses on 12 December); closing the visible Apple browser when he is done with it; and the open
+decisions listed further down.
 
 ## The road to production (the owner's instruction, 9 December, about 19:50)
 
@@ -50,8 +103,8 @@ version number; the App Privacy answers published; `/support/` live on the websi
 **At about 21:00 the owner settled the duplicate** (he closed the older account himself; the account was
 resubmitted and is back in Google's review, its publisher id unchanged, so the ids and `app-ads.txt` stand). At
 21:16 the app's two entries were added to the published European consent message (the other app's session told
-before and after). So a build with the kit now shows Google's consent form in the United Kingdom and Ireland;
-adverts fill once Google approves the account.
+before and after). (Written at the time: "So a build with the kit now shows Google's consent form in the United
+Kingdom and Ireland". It does not, until Google approves the account: see "Where it stands now".)
 
 **At 21:50 version 0.3.0 was cut** (commit "Version 0.3.0 (30000)"; `ads-admob` is merged into `places-app`) and
 four agents were started together (workflow "places-app-0-3-0-to-production"; their gate files are under the
