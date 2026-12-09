@@ -1,14 +1,16 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-9 December 2026, 00:35, during milestone 1.
+9 December 2026, 01:35, during milestone 1.
 
 ## In one paragraph
 
 The phone app is being built on branch `places-app` (local commits only; nothing has been pushed,
 published, deployed or emailed). Research, requirements and the full design are written and committed.
-The repository skeleton builds a debug APK. Milestone 1 (the offline map with filters, list, place card,
-position, visited and wishlist) is being built now. Milestones 2 to 5 (nearby alerts, the server, accounts
+The repository skeleton builds a debug APK. The parts of milestone 1 (the offline map with filters, list,
+place card, position, visited and wishlist) are written, each with its own tests (about 1,500 in all), and
+are being joined into one working app and proved in a browser and on the emulator now. Until that joining
+is committed the APK does not yet show real places. Milestones 2 to 5 (nearby alerts, the server, accounts
 and reports in the app, the full proof and review rounds) have not started.
 
 ## Milestones
@@ -19,7 +21,7 @@ and reports in the app, the full proof and review rounds) have not started.
 | Requirements and readings (`docs/app/requirements.md`) | done |
 | Design (`docs/app/design/`, `docs/app/api.md`) | written; not yet through an adversarial review of its own |
 | Skeleton: `core/`, `mobile/`, `server/`, two native plugin shells, `make verify` | done; builds a debug APK |
-| M1 The map in your pocket | in progress |
+| M1 The map in your pocket | parts built and unit-tested (data build, shared rules, text, storage, shell, map, screens, native installer); joining and end-to-end proof in progress |
 | M2 Nearby alerts | not started |
 | M3 The server | not started (only a health endpoint and the database opener exist) |
 | M4 Accounts and reports in the app | not started |
