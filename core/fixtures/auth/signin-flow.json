@@ -1,0 +1,278 @@
+{
+  "format": 1,
+  "about": "Scripted sign-in scenarios (api.md sections 5.1 to 5.5; rules S-09 to S-30 of design/server.md section 5.2). The Go server plays them through httptest with a fake clock and a fake mailer; the app's side plays them against a scripted fake of the server. Written by hand from api.md.",
+  "publicUrl": "https://rocks.example.org",
+  "startMs": 1796724900000,
+  "startIso": "2026-12-08T10:15:00Z",
+  "setup": "A fresh server, its clock at startMs, no accounts, an empty mail outbox. Two devices, A and B, are registered (POST /v1/devices) before the first step; each has its own bearer token. The step field 'as' names whose bearer is sent: 'A', 'B', 'none' (no Authorization header) or 'bogus' (a well-formed token the server does not know).",
+  "vocabulary": {
+    "request": "{ do: 'request', as, method, path, body?, expect, save?, label? }. Sends the request. 'path' and any string value inside 'body' that is exactly '$name' take the value saved earlier under that name. 'save' is { name: 'a.b.c' }: the value at that path of the response body, kept under name.",
+    "expect": "{ status, body?, shape?, absent?, sameBodyAs? }. 'body' is a subset match: every key written must be present and equal (objects match recursively as subsets; arrays match exactly). 'shape' is { key: kind } for values that are random: 'base64url:N' (exactly N characters of A-Za-z0-9_-), 'rfc3339' (UTC with seconds, ending Z), 'int', 'string'. 'absent' lists keys that must not be in the body. 'sameBodyAs' names the label of an earlier step whose whole response body must be byte-identical to this one.",
+    "advance": "{ do: 'advance', ms } moves the server's clock forward.",
+    "mail": "{ do: 'mail', nth?, expect: { count, to? }, save? }. Reads the mail outbox. 'count' is the total number of messages sent so far; 'to' is the recipient of the message at index 'nth' (0 is the first, default the last). 'save' is { name: 'link' }: the sign-in link token found in that message after '<publicUrl>/signin?t='.",
+    "fault": "{ do: 'fault', on: 'approve_complete' } makes the next approval fail after the approval was recorded and before sign-in completed, so the whole approval must roll back. The server answers 500 internal."
+  },
+  "scenarios": [
+    {
+      "name": "ask-approve-poll",
+      "about": "Ask by email, open the link in a browser (no bearer), the asking device finds itself signed in by polling. A repeated poll gives the same answer. The other device is untouched.",
+      "steps": [
+        { "do": "request", "as": "A", "method": "GET", "path": "/v1/me", "expect": { "status": 200, "body": { "signedIn": false }, "absent": ["account"] } },
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/start", "body": { "email": "Person@Example.org " },
+          "expect": { "status": 200, "body": { "expiresAt": "2026-12-08T10:30:00Z", "pollAfterMs": 3000 }, "shape": { "request": "base64url:24" } },
+          "save": { "r1": "request" } },
+        { "do": "mail", "expect": { "count": 1, "to": "person@example.org" }, "save": { "l1": "link" } },
+        { "do": "request", "as": "A", "method": "GET", "path": "/v1/auth/poll/$r1", "expect": { "status": 200, "body": { "status": "pending" } } },
+        { "do": "request", "as": "none", "method": "POST", "path": "/v1/auth/approve", "body": { "link": "$l1" }, "expect": { "status": 200, "body": { "ok": true, "signedIn": false } } },
+        { "do": "request", "as": "A", "method": "GET", "path": "/v1/auth/poll/$r1",
+          "expect": { "status": 200, "body": { "status": "approved", "account": { "email": "person@example.org", "createdDay": "2026-12-08", "reviewer": false } }, "shape": { "account.syncId": "string" } } },
+        { "do": "request", "as": "A", "method": "GET", "path": "/v1/auth/poll/$r1", "expect": { "status": 200, "body": { "status": "approved", "account": { "email": "person@example.org" } } } },
+        { "do": "request", "as": "A", "method": "GET", "path": "/v1/me", "expect": { "status": 200, "body": { "signedIn": true, "account": { "email": "person@example.org", "reviewer": false } } } },
+        { "do": "request", "as": "B", "method": "GET", "path": "/v1/me", "expect": { "status": 200, "body": { "signedIn": false }, "absent": ["account"] } }
+      ]
+    },
+    {
+      "name": "approve-signs-in-without-a-poll",
+      "about": "The app was closed and never polled: opening the link signs the asking device in at once (D-API-12, S-15, S-30).",
+      "steps": [
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/start", "body": { "email": "person@example.org" }, "expect": { "status": 200 }, "save": { "r1": "request" } },
+        { "do": "mail", "expect": { "count": 1, "to": "person@example.org" }, "save": { "l1": "link" } },
+        { "do": "request", "as": "none", "method": "POST", "path": "/v1/auth/approve", "body": { "link": "$l1" }, "expect": { "status": 200, "body": { "ok": true, "signedIn": false } } },
+        { "do": "request", "as": "A", "method": "GET", "path": "/v1/me", "expect": { "status": 200, "body": { "signedIn": true, "account": { "email": "person@example.org" } } } }
+      ]
+    },
+    {
+      "name": "link-opened-in-the-app-with-the-askers-bearer",
+      "about": "The phone catches the link and sends it with its own bearer: the answer says signedIn so the app can skip a poll (D-API-16).",
+      "steps": [
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/start", "body": { "email": "person@example.org" }, "expect": { "status": 200 }, "save": { "r1": "request" } },
+        { "do": "mail", "expect": { "count": 1 }, "save": { "l1": "link" } },
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/approve", "body": { "link": "$l1" }, "expect": { "status": 200, "body": { "ok": true, "signedIn": true } } },
+        { "do": "request", "as": "A", "method": "GET", "path": "/v1/me", "expect": { "status": 200, "body": { "signedIn": true } } }
+      ]
+    },
+    {
+      "name": "link-opened-on-another-device",
+      "about": "Device B opens the link that device A asked for. A is signed in, B is not, and B is told signedIn false (S-18).",
+      "steps": [
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/start", "body": { "email": "person@example.org" }, "expect": { "status": 200 }, "save": { "r1": "request" } },
+        { "do": "mail", "expect": { "count": 1 }, "save": { "l1": "link" } },
+        { "do": "request", "as": "B", "method": "POST", "path": "/v1/auth/approve", "body": { "link": "$l1" }, "expect": { "status": 200, "body": { "ok": true, "signedIn": false } } },
+        { "do": "request", "as": "B", "method": "GET", "path": "/v1/me", "expect": { "status": 200, "body": { "signedIn": false } } },
+        { "do": "request", "as": "A", "method": "GET", "path": "/v1/me", "expect": { "status": 200, "body": { "signedIn": true, "account": { "email": "person@example.org" } } } },
+        { "do": "request", "as": "B", "method": "GET", "path": "/v1/auth/poll/$r1", "expect": { "status": 200, "body": { "status": "unknown" } } }
+      ]
+    },
+    {
+      "name": "second-request-same-address",
+      "about": "Two requests for the same address leave both links valid until one signs in; the older one may be the one that works (S-10). Signing in then withdraws the other waiting link (S-22).",
+      "steps": [
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/start", "body": { "email": "person@example.org" }, "expect": { "status": 200 }, "save": { "r1": "request" } },
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/start", "body": { "email": "person@example.org" }, "expect": { "status": 200 }, "save": { "r2": "request" } },
+        { "do": "mail", "expect": { "count": 2, "to": "person@example.org" }, "nth": 0, "save": { "l1": "link" } },
+        { "do": "mail", "expect": { "count": 2, "to": "person@example.org" }, "nth": 1, "save": { "l2": "link" } },
+        { "do": "request", "as": "A", "method": "GET", "path": "/v1/auth/poll/$r1", "expect": { "status": 200, "body": { "status": "pending" } } },
+        { "do": "request", "as": "A", "method": "GET", "path": "/v1/auth/poll/$r2", "expect": { "status": 200, "body": { "status": "pending" } } },
+        { "do": "request", "as": "none", "method": "POST", "path": "/v1/auth/approve", "body": { "link": "$l1" }, "expect": { "status": 200, "body": { "ok": true } } },
+        { "do": "request", "as": "A", "method": "GET", "path": "/v1/auth/poll/$r1", "expect": { "status": 200, "body": { "status": "approved" } } },
+        { "do": "request", "as": "A", "method": "GET", "path": "/v1/auth/poll/$r2", "expect": { "status": 200, "body": { "status": "unknown" } } },
+        { "do": "request", "as": "none", "method": "POST", "path": "/v1/auth/approve", "body": { "link": "$l2" }, "expect": { "status": 400, "body": { "error": "link_invalid" } } }
+      ]
+    },
+    {
+      "name": "different-address-withdraws-earlier-links",
+      "about": "Asking again for another address withdraws this device's unopened links to the first address (S-09).",
+      "steps": [
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/start", "body": { "email": "typo@example.org" }, "expect": { "status": 200 }, "save": { "r1": "request" } },
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/start", "body": { "email": "person@example.org" }, "expect": { "status": 200 }, "save": { "r2": "request" } },
+        { "do": "mail", "expect": { "count": 2, "to": "typo@example.org" }, "nth": 0, "save": { "l1": "link" } },
+        { "do": "mail", "expect": { "count": 2, "to": "person@example.org" }, "nth": 1, "save": { "l2": "link" } },
+        { "do": "request", "as": "A", "method": "GET", "path": "/v1/auth/poll/$r1", "expect": { "status": 200, "body": { "status": "unknown" } } },
+        { "do": "request", "as": "none", "method": "POST", "path": "/v1/auth/approve", "body": { "link": "$l1" }, "expect": { "status": 400, "body": { "error": "link_invalid" } } },
+        { "do": "request", "as": "none", "method": "POST", "path": "/v1/auth/approve", "body": { "link": "$l2" }, "expect": { "status": 200, "body": { "ok": true } } },
+        { "do": "request", "as": "A", "method": "GET", "path": "/v1/me", "expect": { "status": 200, "body": { "signedIn": true, "account": { "email": "person@example.org" } } } }
+      ]
+    },
+    {
+      "name": "other-devices-links-untouched",
+      "about": "A request from device B never withdraws device A's waiting link (S-11).",
+      "steps": [
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/start", "body": { "email": "person@example.org" }, "expect": { "status": 200 }, "save": { "r1": "request" } },
+        { "do": "request", "as": "B", "method": "POST", "path": "/v1/auth/start", "body": { "email": "other@example.org" }, "expect": { "status": 200 }, "save": { "r2": "request" } },
+        { "do": "mail", "expect": { "count": 2, "to": "person@example.org" }, "nth": 0, "save": { "l1": "link" } },
+        { "do": "request", "as": "A", "method": "GET", "path": "/v1/auth/poll/$r1", "expect": { "status": 200, "body": { "status": "pending" } } },
+        { "do": "request", "as": "none", "method": "POST", "path": "/v1/auth/approve", "body": { "link": "$l1" }, "expect": { "status": 200, "body": { "ok": true } } }
+      ]
+    },
+    {
+      "name": "link-works-until-fifteen-minutes",
+      "about": "At 14 minutes 59 seconds the link still works (S-14).",
+      "steps": [
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/start", "body": { "email": "person@example.org" }, "expect": { "status": 200 }, "save": { "r1": "request" } },
+        { "do": "mail", "expect": { "count": 1 }, "save": { "l1": "link" } },
+        { "do": "advance", "ms": 899000 },
+        { "do": "request", "as": "A", "method": "GET", "path": "/v1/auth/poll/$r1", "expect": { "status": 200, "body": { "status": "pending" } } },
+        { "do": "request", "as": "none", "method": "POST", "path": "/v1/auth/approve", "body": { "link": "$l1" }, "expect": { "status": 200, "body": { "ok": true } } },
+        { "do": "request", "as": "A", "method": "GET", "path": "/v1/auth/poll/$r1", "expect": { "status": 200, "body": { "status": "approved" } } }
+      ]
+    },
+    {
+      "name": "expiry",
+      "about": "After 15 minutes 1 second the link is refused and the poll says expired (S-14).",
+      "steps": [
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/start", "body": { "email": "person@example.org" }, "expect": { "status": 200 }, "save": { "r1": "request" } },
+        { "do": "mail", "expect": { "count": 1 }, "save": { "l1": "link" } },
+        { "do": "advance", "ms": 901000 },
+        { "do": "request", "as": "A", "method": "GET", "path": "/v1/auth/poll/$r1", "expect": { "status": 200, "body": { "status": "expired" } } },
+        { "do": "request", "as": "none", "method": "POST", "path": "/v1/auth/approve", "body": { "link": "$l1" }, "expect": { "status": 400, "body": { "error": "link_invalid" } } },
+        { "do": "request", "as": "A", "method": "GET", "path": "/v1/me", "expect": { "status": 200, "body": { "signedIn": false } } }
+      ]
+    },
+    {
+      "name": "link-works-once",
+      "about": "A second use of the same link is refused (S-13).",
+      "steps": [
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/start", "body": { "email": "person@example.org" }, "expect": { "status": 200 } },
+        { "do": "mail", "expect": { "count": 1 }, "save": { "l1": "link" } },
+        { "do": "request", "as": "none", "method": "POST", "path": "/v1/auth/approve", "body": { "link": "$l1" }, "expect": { "status": 200, "body": { "ok": true } } },
+        { "do": "request", "as": "none", "method": "POST", "path": "/v1/auth/approve", "body": { "link": "$l1" }, "expect": { "status": 400, "body": { "error": "link_invalid" } } },
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/approve", "body": { "link": "$l1" }, "expect": { "status": 400, "body": { "error": "link_invalid" } } }
+      ]
+    },
+    {
+      "name": "every-bad-link-gets-the-same-answer",
+      "about": "An unknown link, a used link and a withdrawn link give byte-identical bodies (S-19, D-API-15).",
+      "steps": [
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/start", "body": { "email": "first@example.org" }, "expect": { "status": 200 } },
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/start", "body": { "email": "second@example.org" }, "expect": { "status": 200 } },
+        { "do": "mail", "nth": 0, "expect": { "count": 2, "to": "first@example.org" }, "save": { "withdrawn": "link" } },
+        { "do": "mail", "nth": 1, "expect": { "count": 2, "to": "second@example.org" }, "save": { "used": "link" } },
+        { "do": "request", "as": "none", "method": "POST", "path": "/v1/auth/approve", "body": { "link": "$used" }, "expect": { "status": 200, "body": { "ok": true } } },
+        { "do": "request", "as": "none", "method": "POST", "path": "/v1/auth/approve", "body": { "link": "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE" }, "label": "unknown", "expect": { "status": 400, "body": { "error": "link_invalid" } } },
+        { "do": "request", "as": "none", "method": "POST", "path": "/v1/auth/approve", "body": { "link": "$used" }, "expect": { "status": 400, "body": { "error": "link_invalid" }, "sameBodyAs": "unknown" } },
+        { "do": "request", "as": "none", "method": "POST", "path": "/v1/auth/approve", "body": { "link": "$withdrawn" }, "expect": { "status": 400, "body": { "error": "link_invalid" }, "sameBodyAs": "unknown" } }
+      ]
+    },
+    {
+      "name": "signing-in-withdraws-other-waiting-links",
+      "about": "After a sign-in the device's other waiting links are dead, and a later sign-out does not revive them (S-22).",
+      "steps": [
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/start", "body": { "email": "person@example.org" }, "expect": { "status": 200 } },
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/start", "body": { "email": "person@example.org" }, "expect": { "status": 200 } },
+        { "do": "mail", "nth": 0, "expect": { "count": 2 }, "save": { "l1": "link" } },
+        { "do": "mail", "nth": 1, "expect": { "count": 2 }, "save": { "l2": "link" } },
+        { "do": "request", "as": "none", "method": "POST", "path": "/v1/auth/approve", "body": { "link": "$l1" }, "expect": { "status": 200, "body": { "ok": true } } },
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/signout", "expect": { "status": 200, "body": { "ok": true } } },
+        { "do": "request", "as": "none", "method": "POST", "path": "/v1/auth/approve", "body": { "link": "$l2" }, "expect": { "status": 400, "body": { "error": "link_invalid" } } },
+        { "do": "request", "as": "A", "method": "GET", "path": "/v1/me", "expect": { "status": 200, "body": { "signedIn": false } } }
+      ]
+    },
+    {
+      "name": "signing-out-withdraws-waiting-links",
+      "about": "Signing out kills links still waiting (S-26).",
+      "steps": [
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/start", "body": { "email": "person@example.org" }, "expect": { "status": 200 }, "save": { "r1": "request" } },
+        { "do": "mail", "expect": { "count": 1 }, "save": { "l1": "link" } },
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/signout", "expect": { "status": 200, "body": { "ok": true } } },
+        { "do": "request", "as": "A", "method": "GET", "path": "/v1/auth/poll/$r1", "expect": { "status": 200, "body": { "status": "unknown" } } },
+        { "do": "request", "as": "none", "method": "POST", "path": "/v1/auth/approve", "body": { "link": "$l1" }, "expect": { "status": 400, "body": { "error": "link_invalid" } } }
+      ]
+    },
+    {
+      "name": "sign-out-is-idempotent",
+      "about": "Signing out an anonymous device is fine; signing out twice is fine (S-27).",
+      "steps": [
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/signout", "expect": { "status": 200, "body": { "ok": true } } },
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/start", "body": { "email": "person@example.org" }, "expect": { "status": 200 } },
+        { "do": "mail", "expect": { "count": 1 }, "save": { "l1": "link" } },
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/approve", "body": { "link": "$l1" }, "expect": { "status": 200, "body": { "signedIn": true } } },
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/signout", "expect": { "status": 200, "body": { "ok": true } } },
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/signout", "expect": { "status": 200, "body": { "ok": true } } },
+        { "do": "request", "as": "A", "method": "GET", "path": "/v1/me", "expect": { "status": 200, "body": { "signedIn": false }, "absent": ["account"] } }
+      ]
+    },
+    {
+      "name": "poll-by-another-device-is-unknown",
+      "about": "Another device's request id is always unknown (S-28).",
+      "steps": [
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/start", "body": { "email": "person@example.org" }, "expect": { "status": 200 }, "save": { "r1": "request" } },
+        { "do": "request", "as": "B", "method": "GET", "path": "/v1/auth/poll/$r1", "expect": { "status": 200, "body": { "status": "unknown" } } },
+        { "do": "request", "as": "A", "method": "GET", "path": "/v1/auth/poll/Zz0000000000000000000000", "expect": { "status": 200, "body": { "status": "unknown" } } }
+      ]
+    },
+    {
+      "name": "poll-after-sign-out-is-unknown",
+      "about": "An approved request stays approved while the device stays signed in; after a sign-out it is unknown (S-29).",
+      "steps": [
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/start", "body": { "email": "person@example.org" }, "expect": { "status": 200 }, "save": { "r1": "request" } },
+        { "do": "mail", "expect": { "count": 1 }, "save": { "l1": "link" } },
+        { "do": "request", "as": "none", "method": "POST", "path": "/v1/auth/approve", "body": { "link": "$l1" }, "expect": { "status": 200, "body": { "ok": true } } },
+        { "do": "request", "as": "A", "method": "GET", "path": "/v1/auth/poll/$r1", "expect": { "status": 200, "body": { "status": "approved" } } },
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/signout", "expect": { "status": 200 } },
+        { "do": "request", "as": "A", "method": "GET", "path": "/v1/auth/poll/$r1", "expect": { "status": 200, "body": { "status": "unknown" } } }
+      ]
+    },
+    {
+      "name": "switching-account-on-one-device",
+      "about": "Signing in to another address on a device that is already signed in switches it; the first request is then unknown (S-28, S-32).",
+      "steps": [
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/start", "body": { "email": "person@example.org" }, "expect": { "status": 200 }, "save": { "r1": "request" } },
+        { "do": "mail", "expect": { "count": 1 }, "save": { "l1": "link" } },
+        { "do": "request", "as": "none", "method": "POST", "path": "/v1/auth/approve", "body": { "link": "$l1" }, "expect": { "status": 200 } },
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/start", "body": { "email": "other@example.org" }, "expect": { "status": 200 }, "save": { "r2": "request" } },
+        { "do": "mail", "expect": { "count": 2, "to": "other@example.org" }, "save": { "l2": "link" } },
+        { "do": "request", "as": "none", "method": "POST", "path": "/v1/auth/approve", "body": { "link": "$l2" }, "expect": { "status": 200 } },
+        { "do": "request", "as": "A", "method": "GET", "path": "/v1/me", "expect": { "status": 200, "body": { "signedIn": true, "account": { "email": "other@example.org" } } } },
+        { "do": "request", "as": "A", "method": "GET", "path": "/v1/auth/poll/$r1", "expect": { "status": 200, "body": { "status": "unknown" } } },
+        { "do": "request", "as": "A", "method": "GET", "path": "/v1/auth/poll/$r2", "expect": { "status": 200, "body": { "status": "approved", "account": { "email": "other@example.org" } } } }
+      ]
+    },
+    {
+      "name": "failed-completion-is-undone",
+      "about": "A failure while completing the sign-in rolls the approval back: 500, nobody signed in, the same link works afterwards (S-16).",
+      "steps": [
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/start", "body": { "email": "person@example.org" }, "expect": { "status": 200 }, "save": { "r1": "request" } },
+        { "do": "mail", "expect": { "count": 1 }, "save": { "l1": "link" } },
+        { "do": "fault", "on": "approve_complete" },
+        { "do": "request", "as": "none", "method": "POST", "path": "/v1/auth/approve", "body": { "link": "$l1" }, "expect": { "status": 500, "body": { "error": "internal" } } },
+        { "do": "request", "as": "A", "method": "GET", "path": "/v1/me", "expect": { "status": 200, "body": { "signedIn": false } } },
+        { "do": "request", "as": "A", "method": "GET", "path": "/v1/auth/poll/$r1", "expect": { "status": 200, "body": { "status": "pending" } } },
+        { "do": "request", "as": "none", "method": "POST", "path": "/v1/auth/approve", "body": { "link": "$l1" }, "expect": { "status": 200, "body": { "ok": true } } },
+        { "do": "request", "as": "A", "method": "GET", "path": "/v1/me", "expect": { "status": 200, "body": { "signedIn": true } } }
+      ]
+    },
+    {
+      "name": "bad-address-sends-nothing",
+      "about": "An address that fails normalisation is 400 bad_email and no mail is sent (S-01).",
+      "steps": [
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/start", "body": { "email": "a@b" }, "expect": { "status": 400, "body": { "error": "bad_email" } } },
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/start", "body": { "email": "" }, "expect": { "status": 400, "body": { "error": "bad_email" } } },
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/start", "body": { "email": "per son@example.org" }, "expect": { "status": 400, "body": { "error": "bad_email" } } },
+        { "do": "mail", "expect": { "count": 0 } }
+      ]
+    },
+    {
+      "name": "start-needs-a-known-device",
+      "about": "No bearer, or a made-up one, is 401 invalid_token and sends nothing (S-02).",
+      "steps": [
+        { "do": "request", "as": "none", "method": "POST", "path": "/v1/auth/start", "body": { "email": "person@example.org" }, "expect": { "status": 401, "body": { "error": "invalid_token" } } },
+        { "do": "request", "as": "bogus", "method": "POST", "path": "/v1/auth/start", "body": { "email": "person@example.org" }, "expect": { "status": 401, "body": { "error": "invalid_token" } } },
+        { "do": "mail", "expect": { "count": 0 } }
+      ]
+    },
+    {
+      "name": "start-answers-alike-for-known-and-new-addresses",
+      "about": "The answer for an address with an account has the same fields and status as for one without (S-03, D-API-15).",
+      "steps": [
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/start", "body": { "email": "person@example.org" }, "expect": { "status": 200 }, "save": { "r1": "request" } },
+        { "do": "mail", "expect": { "count": 1 }, "save": { "l1": "link" } },
+        { "do": "request", "as": "none", "method": "POST", "path": "/v1/auth/approve", "body": { "link": "$l1" }, "expect": { "status": 200 } },
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/signout", "expect": { "status": 200 } },
+        { "do": "request", "as": "A", "method": "POST", "path": "/v1/auth/start", "body": { "email": "person@example.org" },
+          "expect": { "status": 200, "body": { "pollAfterMs": 3000 }, "shape": { "request": "base64url:24", "expiresAt": "rfc3339" } } },
+        { "do": "request", "as": "B", "method": "POST", "path": "/v1/auth/start", "body": { "email": "nobody@example.org" },
+          "expect": { "status": 200, "body": { "pollAfterMs": 3000 }, "shape": { "request": "base64url:24", "expiresAt": "rfc3339" } } }
+      ]
+    }
+  ]
+}

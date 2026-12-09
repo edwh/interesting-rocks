@@ -1,0 +1,65 @@
+{
+  "format": 1,
+  "about": "The error table of api.md section 2 with the client action of D-API-10. Both test suites read it. 'action' is what the outbox and the sync queue do; 'kind' is the ServerErrorKind of the TypeScript client; 'retryable' is true only when the retry timer (the back-off table or Retry-After) schedules another try; the 401 and not_signed_in actions retry after their own step, so they are false here.",
+  "actions": {
+    "done": "2xx: finished, remove from the queue",
+    "re_register": "the server forgot this device: keep all local data, register a new device once (with the ten minute guard), then retry; a person who was signed in is shown as signed out",
+    "sign_in": "keep the item, ask the person to sign in, retry after sign-in",
+    "wait_retry_after": "wait Retry-After seconds (30 when absent), then retry",
+    "backoff": "retry after 30 s, 2 min, 10 min, then every hour, with up to 20 percent jitter",
+    "upgrade": "stop sending, show 'update the app', keep the queue",
+    "permanent": "mark the item failed with the error and reason; never retried automatically"
+  },
+  "backoff": { "stepsS": [30, 120, 600, 3600], "jitterMax": 0.2, "defaultRetryAfterS": 30, "retryAfterCapS": 3600 },
+  "errors": [
+    { "status": 400, "error": "bad_request", "kind": "invalid", "action": "permanent", "retryable": false, "field": true, "retryAfter": false },
+    { "status": 400, "error": "bad_email", "kind": "invalid", "action": "permanent", "retryable": false, "field": false, "retryAfter": false },
+    { "status": 400, "error": "link_invalid", "kind": "invalid", "action": "permanent", "retryable": false, "field": false, "retryAfter": false },
+    { "status": 400, "error": "code_invalid", "kind": "invalid", "action": "permanent", "retryable": false, "field": false, "retryAfter": false },
+    { "status": 401, "error": "invalid_token", "kind": "unauthorised", "action": "re_register", "retryable": false, "field": false, "retryAfter": false },
+    { "status": 403, "error": "not_signed_in", "kind": "forbidden", "action": "sign_in", "retryable": false, "field": false, "retryAfter": false },
+    { "status": 403, "error": "forbidden", "kind": "forbidden", "action": "permanent", "retryable": false, "field": false, "retryAfter": false },
+    { "status": 404, "error": "not_found", "kind": "not_found", "action": "permanent", "retryable": false, "field": false, "retryAfter": false },
+    { "status": 405, "error": "method_not_allowed", "kind": "invalid", "action": "permanent", "retryable": false, "field": false, "retryAfter": false },
+    { "status": 409, "error": "id_conflict", "kind": "conflict", "action": "permanent", "retryable": false, "field": false, "retryAfter": false },
+    { "status": 409, "error": "cursor_mismatch", "kind": "conflict", "action": "permanent", "retryable": false, "field": false, "retryAfter": false, "special": "sync and status: clear the cursor and pull everything; not an outbox failure" },
+    { "status": 409, "error": "sync_full", "kind": "conflict", "action": "permanent", "retryable": false, "field": false, "retryAfter": false },
+    { "status": 409, "error": "too_many_for_place", "kind": "conflict", "action": "permanent", "retryable": false, "field": false, "retryAfter": false },
+    { "status": 409, "error": "report_limit", "kind": "conflict", "action": "permanent", "retryable": false, "field": false, "retryAfter": false },
+    { "status": 413, "error": "too_large", "kind": "invalid", "action": "permanent", "retryable": false, "field": false, "retryAfter": false },
+    { "status": 415, "error": "bad_content_type", "kind": "invalid", "action": "permanent", "retryable": false, "field": false, "retryAfter": false },
+    { "status": 422, "error": "invalid", "kind": "invalid", "action": "permanent", "retryable": false, "field": true, "retryAfter": false, "special": "reason report_version_unsupported: keep the report until the app is updated (the app shows 'update the app', it is not a failure of the report)" },
+    { "status": 426, "error": "upgrade_required", "kind": "upgrade_required", "action": "upgrade", "retryable": false, "field": false, "retryAfter": false },
+    { "status": 429, "error": "rate_limited", "kind": "rate_limited", "action": "wait_retry_after", "retryable": true, "field": false, "retryAfter": true },
+    { "status": 500, "error": "internal", "kind": "server", "action": "backoff", "retryable": true, "field": false, "retryAfter": false },
+    { "status": 502, "error": "mail_failed", "kind": "server", "action": "backoff", "retryable": true, "field": false, "retryAfter": false },
+    { "status": 503, "error": "busy", "kind": "server", "action": "wait_retry_after", "retryable": true, "field": false, "retryAfter": true }
+  ],
+  "byStatusOnly": [
+    { "about": "Statuses with no usable error body (a proxy page, an empty body) are classified by the status alone.", "cases": [
+      { "status": 200, "action": "done" },
+      { "status": 201, "action": "done" },
+      { "status": 204, "action": "done" },
+      { "status": 400, "kind": "invalid", "action": "permanent", "retryable": false },
+      { "status": 401, "kind": "unauthorised", "action": "re_register", "retryable": false },
+      { "status": 403, "kind": "forbidden", "action": "permanent", "retryable": false },
+      { "status": 404, "kind": "not_found", "action": "permanent", "retryable": false },
+      { "status": 408, "kind": "timeout", "action": "wait_retry_after", "retryable": true },
+      { "status": 409, "kind": "conflict", "action": "permanent", "retryable": false },
+      { "status": 418, "kind": "invalid", "action": "permanent", "retryable": false },
+      { "status": 422, "kind": "invalid", "action": "permanent", "retryable": false },
+      { "status": 426, "kind": "upgrade_required", "action": "upgrade", "retryable": false },
+      { "status": 429, "kind": "rate_limited", "action": "wait_retry_after", "retryable": true },
+      { "status": 500, "kind": "server", "action": "backoff", "retryable": true },
+      { "status": 501, "kind": "server", "action": "permanent", "retryable": false },
+      { "status": 502, "kind": "server", "action": "backoff", "retryable": true },
+      { "status": 503, "kind": "server", "action": "wait_retry_after", "retryable": true },
+      { "status": 504, "kind": "server", "action": "backoff", "retryable": true },
+      { "status": 599, "kind": "server", "action": "backoff", "retryable": true }
+    ] }
+  ],
+  "transport": [
+    { "failure": "unreachable", "kind": "unreachable", "action": "backoff", "retryable": true },
+    { "failure": "timeout", "kind": "timeout", "action": "backoff", "retryable": true }
+  ]
+}
