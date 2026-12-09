@@ -1,5 +1,6 @@
 export * from './canonical'
 export * from './days'
+export * from './display'
 export * from './draft'
 export * from './id'
 export * from './outbox'
