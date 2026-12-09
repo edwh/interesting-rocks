@@ -12,11 +12,14 @@ import { countShown } from './query'
 /** The footer's count follows the filters 150 ms after the last change (ux.md S-05). */
 export const COUNT_DEBOUNCE_MS = 150
 
-/** Layers as rows: their own words, colour and glyph, how many places and how many are visited, and whether they are on. */
+/**
+ * Layers as rows: their own words, colour and glyph, how many places and how many are visited, and whether they are on.
+ * A layer's count is what the filters would show for it: its highlights (tier 1) while Highlights only is on (WEB-011).
+ */
 export function layerItems(layers: readonly LayerRow[], f: Filters, visitedByLayer: ReadonlyMap<string, number>): LayerItem[] {
   return layers.map((l) => ({
     idx: l.idx, key: l.key, name: l.name, description: l.description, family: l.family, defaultOn: l.defaultOn,
-    icon: l.icon, color: l.color, ink: l.ink, total: l.placeCount, done: visitedByLayer.get(l.key) ?? 0, on: isLayerOn(f, l),
+    icon: l.icon, color: l.color, ink: l.ink, total: f.highlightsOnly ? l.tier1Count : l.placeCount, done: visitedByLayer.get(l.key) ?? 0, on: isLayerOn(f, l),
   }))
 }
 
