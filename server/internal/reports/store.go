@@ -17,10 +17,10 @@ import (
 
 // Limits of E11 (api.md 8.1) that must survive a restart, so they are counted in SQL.
 const (
-	PerPlacePerDay   = 5
-	MaxActive        = 2000
-	PerDay           = 150
-	WithdrawnShown   = 30 * 24 * time.Hour
+	PerPlacePerDay = 5
+	MaxActive      = 2000
+	PerDay         = 150
+	WithdrawnShown = 30 * 24 * time.Hour
 )
 
 // Errors the API maps to its codes.
@@ -34,7 +34,9 @@ var (
 // DailyLimitError is the 150-a-day limit; RetryAfterS says when the oldest report of the window leaves it.
 type DailyLimitError struct{ RetryAfterS int }
 
-func (e *DailyLimitError) Error() string { return "reports: daily limit, retry after " + strconv.Itoa(e.RetryAfterS) + " s" }
+func (e *DailyLimitError) Error() string {
+	return "reports: daily limit, retry after " + strconv.Itoa(e.RetryAfterS) + " s"
+}
 
 // RecomputeError says the report was stored but the community status of its place could not be recomputed. The
 // answer to the caller is unchanged; the next recompute of the place puts it right.
