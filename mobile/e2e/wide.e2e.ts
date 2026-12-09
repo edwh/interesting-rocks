@@ -28,7 +28,11 @@ const PHONE = { width: 390, height: 844 }
 
 const shots = join(repoRoot(), 'build', 'wide')
 mkdirSync(shots, { recursive: true })
-const shoot = (page: Page, name: string) => page.screenshot({ path: join(shots, `${name}.png`) })
+/** A picture of the page once every sheet has finished sliding in. */
+async function shoot(page: Page, name: string): Promise<void> {
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)))
+  await page.screenshot({ path: join(shots, `${name}.png`) })
+}
 
 /** Where an element is drawn once its own animation (a sheet sliding in) has ended. */
 async function box(l: Locator): Promise<{ x: number; y: number; width: number; height: number }> {

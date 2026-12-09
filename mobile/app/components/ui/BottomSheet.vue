@@ -160,6 +160,9 @@ onBeforeUnmount(() => {
   animation-name: sheet-in;
 }
 .sheet-drawer { width: calc(var(--drawer-w, 320px) + var(--safe-left)); }
+/* The drawer and the column are modal: the map beside them is dimmed a little, so that what can be tapped is clear. */
+.host-drawer .sheet-scrim, .host-column .sheet-scrim { background: color-mix(in srgb, var(--scrim) 55%, transparent); animation: scrim-in var(--dur-sheet) ease-out; }
+@keyframes scrim-in { from { opacity: 0; } to { opacity: 1; } }
 .sheet-side .sheet-head, .sheet-drawer .sheet-head, .sheet-column .sheet-head { padding-top: var(--s-3); }
 /* The column: a card of readable width in the middle of the screen, inside every safe area. */
 .host-column {

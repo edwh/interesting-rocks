@@ -74,6 +74,10 @@ const listLabel = computed(() => (props.listCount === null ? t('map.list') : t('
   padding: 0 var(--s-4); border: 1px solid var(--edge); border-radius: var(--r-ctl); background: var(--panel); color: var(--ink); box-shadow: var(--shadow-float); font: inherit;
 }
 .wide { padding: 0 var(--s-6); }
+/* A wide window (ux.md 1.5): Filters and List side by side at the left, Locate at the right, rather than List alone in
+   the middle of a long row. */
+.is-wide .row { justify-content: flex-start; }
+.is-wide .locate { margin-left: auto; }
 .badge { font-family: var(--mono); font-size: var(--fs-mono); background: var(--sand); color: var(--on-sand); border-radius: var(--r-pill); padding: 0 var(--s-3); min-width: 1.5em; text-align: center; }
 .locate { min-width: var(--row); min-height: var(--row); border-radius: var(--r-pill); }
 .locate-following { color: var(--sand); border-color: var(--sand); }
