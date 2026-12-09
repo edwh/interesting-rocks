@@ -28,6 +28,7 @@ const SCENARIOS = [
   ['em-alert-group.mjs', ['EM-ALERT-08', 'EM-ALERT-09']],
   ['em-alert-life.mjs', ['EM-ALERT-10']],
   ['em-alert-real.mjs', ['EM-ALERT-11']],
+  ['em-alert-silence.mjs', ['EM-ALERT-12']],
 ]
 const ALERT_IDS = SCENARIOS.filter(([f]) => f.startsWith('em-alert-')).flatMap(([, ids]) => ids)
 
@@ -54,7 +55,7 @@ const alertLog = []
 const UNPROVED = [
   'Battery use over hours of exploring, and what a phone maker\'s battery saver (Xiaomi, Huawei, Samsung and others) does to a foreground service: the emulator has neither.',
   'A real walk: real GPS jitter, tunnels, buses (the speed gate was exercised with injected positions only), Wi-Fi and cell fixes where there is no GPS.',
-  'A request of balanced priority gets no position at all on this emulator (the Play services image gives the GPS provider to high-accuracy requests only), so the scenarios turn on the debug hook PRIORITY. On a phone, balanced fixes come from Wi-Fi and cell towers and are often coarser than the 60 m the engine accepts: that is a design question (see the report), not something this emulator can answer.',
+  'A request of balanced priority gets no position at all on this emulator (the Play services image gives the GPS provider to high-accuracy requests only), so the scenarios turn on the debug hook PRIORITY, except EM-ALERT-12, which proves the silence rule (alerts.md 4.7 rule 6) without it. On a phone, balanced fixes come from Wi-Fi and cell towers and are often coarser than the 60 m the engine accepts (they still move the plan, 4.4 step 2); how often a real phone in open country gets none is not something this emulator can answer.',
   'Boot: BOOT_COMPLETED and MY_PACKAGE_REPLACED (the resume notice after a restart or an update), a sticky restart after the system kills the service, and the Android 14 dismissal of the running notice are not run here.',
   'Revoking permissions or switching the location setting off while exploring runs, notification channels blocked by the person, and Battery Saver are covered by the Robolectric tests only.',
   'Phones without Play services (the framework location source), other Android versions than the emulator\'s (Android 16, API 36), and the lock screen (names hidden, Mark visited behind authentication).',

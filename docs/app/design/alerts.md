@@ -1411,6 +1411,7 @@ each fix sent twice with an altitude, TC problem 7) by `scripts/app/emulator/pla
 | E-22 | Rate limits with `INJECT_FIX`: seven separate places in an hour (needs seven fixture places in a row; if fewer exist the test uses `policy` overrides in debug settings). | Sixth alert posted, seventh waits. |
 | E-23 | Data swap while running: push a second fixture database and call `setDataFiles` through the debug autostart extras `ir_debug_data` (paths). | Service keeps running; told places stay told; new places alert. |
 | E-24 | Cleanup. | The notification list is empty, the service is stopped, `adb forward`/ports unchanged. |
+| E-25 (EM-ALERT-12, `em-alert-silence.mjs`) | No position from a balanced request (4.7 rule 6): the debug hook PRIORITY off, the permission granted after the app starts (so the map's own watch does not hold GPS), exploring started 900 m from a lone holy well, real positions sent at 2 m/s, nothing touched. | No position while the request is balanced; high accuracy asked for after about 60 s of silence, balanced again after a burst's positions show the well far; the alert inside the well's 100 m before it is reached. On the build before the rule the plan went to balanced at 769 m and no position or alert came for the rest of the walk; with the rule, told at 93 m. |
 
 If the emulator cannot start, every E scenario reports SKIPPED and `make verify` says SKIPPED, never PASSED.
 
