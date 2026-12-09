@@ -269,6 +269,50 @@ describe('the data service: first start and every cold start', () => {
     expect(await t.svc.user!.visitedIds()).toEqual(new Set(['a']))
   })
 
+  it('AU-DAT-09c an install made while the user database was in memory is reconciled at the next start, when the real one opens (data-integrity F2) [REQ-05][REQ-09]', async () => {
+    const idb = new FakeIdbFactory()
+    // Start 1: the first version installs, the person saves a place that version 2 moves.
+    const one = await start({ idb, bundled: v1 })
+    const [, user] = await Promise.all([one.svc.bootOpen(() => undefined), one.svc.openUser()])
+    const id = JSON.parse(readRoles('v1')).moved20.id as string
+    const row = (await one.svc.places!.byIds([id]))[0]!
+    await user.setVisited(snapFor(id, row.name, one.svc.places!.info.layers[row.layer]!.key, row.lat5, row.lon5), '2026-11-02', 'local', 1)
+    expect(await user.getSetting('data.reconciled')).toBe(v1.manifest.dataVersion)
+    await one.storage.flushDb()
+    // Start 2: the app brings version 2, but the real user database could not be opened: the install reconciles a throw-away one.
+    const two = await start({ idb, bundled: v2 })
+    const boot = two.svc.bootOpen(() => undefined)
+    await two.svc.openUserInMemory()
+    await boot
+    await until(() => two.svc.updater.lastResult?.kind === 'updated')
+    expect((await two.storage.installer.readActive())!.current.dataVersion).toBe(v2.manifest.dataVersion)
+    // Start 3: the real user database opens again; it was never reconciled with version 2, so this start does it.
+    const three = await start({ idb, bundled: v2 })
+    const [, real] = await Promise.all([three.svc.bootOpen(() => undefined), three.svc.openUser()])
+    await three.svc.whenReconciled()
+    expect(await real.getSetting('data.reconciled')).toBe(v2.manifest.dataVersion)
+    const moved = (await three.svc.places!.byIds([id]))[0]!
+    expect((await real.visitedPage(5, 0))[0]!.snapLat5).toBe(moved.lat5)
+    expect(moved.lat5).not.toBe(row.lat5)
+    // Start 4 finds nothing to do: the setting already names the active version.
+    await three.storage.flushDb()
+    const four = await start({ idb, bundled: v2 })
+    const [, again] = await Promise.all([four.svc.bootOpen(() => undefined), four.svc.openUser()])
+    await four.svc.whenReconciled()
+    expect(await again.getSetting('data.reconciled')).toBe(v2.manifest.dataVersion)
+  })
+
+  it('AU-DAT-09d after a rollback the saved places are reconciled against the older places (data-integrity F2, data.md 11.6) [REQ-05][REQ-09]', async () => {
+    const t = await start({ dataUrl: DATA, remote: v2 })
+    const [, user] = await Promise.all([t.svc.bootOpen(() => undefined), t.svc.openUser()])
+    await t.svc.check({ manual: true })
+    expect(await user.getSetting('data.reconciled')).toBe(v2.manifest.dataVersion)
+    const back = await t.svc.bootOpenPrevious()
+    await t.svc.whenReconciled()
+    expect(back.version).toBe(v1.manifest.dataVersion)
+    expect(await user.getSetting('data.reconciled')).toBe(v1.manifest.dataVersion)
+  })
+
   it('AU-DAT-09b in the browser a stored user database that cannot be used is the same failure as on the phone: openUser throws, the fallback runs, the stored copy is untouched [REQ-05][REQ-09]', async () => {
     const a = await start()
     const files = await (await import('../adapters/storage/fileStore')).openIdbFileStore(a.idb)

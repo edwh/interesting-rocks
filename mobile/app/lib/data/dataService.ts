@@ -7,8 +7,10 @@ import {
   checkPointsAgainst,
   compareAppVersion,
   createUpdater,
+  needsReconcile,
   parseManifest,
   planStartup,
+  reconcile,
   settledAfterHealthyStart,
 } from '@rocks/core/data'
 import type { ReconcileUser, UpdateResult, Updater, UpdaterState } from '@rocks/core/data'
@@ -57,6 +59,8 @@ export class DataService {
   private _userInMemory = false
   private _needsNewerApp = false
   private _changes = 0
+  private readonly reconcileUser: ReconcileUser
+  private reconciling: Promise<void> = Promise.resolve()
   private gate!: { resolve(u: UserStore): void; reject(e: unknown): void; promise: Promise<UserStore> }
 
   constructor(d: DataServiceDeps) {
@@ -70,7 +74,7 @@ export class DataService {
     promise.catch(() => undefined)
     this.gate = { resolve, reject, promise }
     const wait = () => this.gate.promise
-    const user: ReconcileUser = {
+    const user: ReconcileUser = this.reconcileUser = {
       listTracked: async (l, o) => (await wait()).listTracked(l, o),
       listOrphans: async (o) => (await wait()).listOrphans(o),
       refreshSnapshot: async (id, s) => (await wait()).refreshSnapshot(id, s),
@@ -289,7 +293,42 @@ export class DataService {
       throw new BootFailure('open_failed', errText(e))
     }
     await this.settle()
+    this.startReconcile()
     return this.opened()
+  }
+
+  /**
+   * What the person saved is brought up to the active places at any start where `data.reconciled` differs from the active
+   * data version (data.md 7, D-DATA-18): a version installed while the real user database could not be opened was
+   * reconciled into a throw-away one, and a version put back by a rollback was never reconciled at all. The user database
+   * is waited for as the updater waits for it, so start-up does not wait for this; one that is only in memory is left
+   * alone, since nothing of it is kept.
+   */
+  private startReconcile(): void {
+    this.reconciling = this.reconcileIfNeeded()
+  }
+
+  /** Resolves when the check at start (and the reconcile it may have made) is over; for the stores that read after it, and tests. */
+  whenReconciled(): Promise<void> {
+    return this.reconciling
+  }
+
+  private async reconcileIfNeeded(): Promise<void> {
+    const places = this._places
+    const a = this._active
+    if (places === null || a === null) return
+    try {
+      const user = await this.gate.promise
+      if (this._userInMemory) return
+      if (!needsReconcile(await user.getSetting('data.reconciled'), a.current.dataVersion)) return
+      this.d.log.info('data', 'reconciling the saved places with the active places', { dataVersion: a.current.dataVersion })
+      const r = await reconcile(places, this.reconcileUser, { dataVersion: a.current.dataVersion, now: this.d.clock.now() })
+      // Saved places that were relinked, orphaned or refreshed: what the stores hold of them is stale.
+      if (r.relinked + r.orphaned + r.refreshed + r.resolved > 0) this._changes++
+      this.d.onChange()
+    } catch (e) {
+      this.d.log.warn('data', 'the saved places could not be reconciled at start', { error: errText(e) })
+    }
   }
 
   /** The first healthy start after a switch: the old version is dropped (11.4 invariant 4). */
@@ -317,6 +356,7 @@ export class DataService {
     } catch (e) {
       throw new BootFailure('open_failed', errText(e))
     }
+    this.startReconcile()
     return this.opened()
   }
 
