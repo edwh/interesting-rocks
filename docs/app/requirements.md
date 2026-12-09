@@ -46,6 +46,11 @@ the reviews cite.
 > Also when [you] adjust the setting it's not clear that you need to click to enable notifs; needs to happen
 > automatically. (9 December 2026)
 
+> Website needs updating, say we're in beta testing. Play you can put on testing with a preview link, is
+> that right? [...] Open track then. (9 December 2026)
+
+> Adapt and use this logo on Play, app icon. (9 December 2026, with a picture)
+
 ## Requirements
 
 | Id | Requirement | How we know it is met |
@@ -142,3 +147,12 @@ These are decisions, written here so they can be corrected in one place.
     and location, then following starts. "Continuous" stays as reading 8 has it: following runs with the
     screen off and the app closed until it is stopped, with a notice that stays on screen, and does not use
     the "allow all the time" permission (decision I-27).
+19. **Beta on Google Play's open track.** The owner chose open testing: anyone with the link can join, and
+    Google reviews the app first. The store listing and every declaration are filled in from
+    `store/play-declarations.md`, where each answer has its reason, and the app is sent for review with the
+    build that has sign-in, reports, the advertisement slot and the new icon. The website says the app is in
+    beta testing and carries the join link once Google has approved it. Production release is not part of
+    this.
+20. **The logo.** The owner's picture is used whole on the store listing, and adapted for the phone's icon
+    shapes: the rocks and the magnifying glass in the middle on the same green, without the gold frame that
+    a round icon would cut through.
