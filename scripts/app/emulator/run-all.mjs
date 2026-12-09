@@ -1,19 +1,25 @@
 #!/usr/bin/env node
-// make verify-emulator: check the APK, boot the project's own emulator, run every scenario in order, write the
-// measurements, and stop the emulator if this run started it. Prints PASSED or FAILED (or SKIPPED, which is not a pass;
-// STRICT=1 makes a skip a failure). Exit 0 = passed or skipped, 1 = failed.
+// make verify-emulator: check the APK, boot the project's own emulator, start what the scenarios need on this machine
+// (the repository's server in test mode on port 7456, for the signed-in EM-ALERT-05; the scenarios start their own
+// picture host on 7450), run every scenario in order, write the measurements, and stop the server and, if this run
+// started it, the emulator. Prints PASSED or FAILED (or SKIPPED, which is not a pass; STRICT=1 makes a skip a failure).
+// Exit 0 = passed or skipped, 1 = failed. IR_TEST_SERVER set: that server is used and none is started.
 //
-//   node scripts/app/emulator/run-all.mjs [--keep-running]
+//   node scripts/app/emulator/run-all.mjs [--keep-running] [--no-alerts] [--only EM-ALERT-10,EM-ALERT-12]
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { APK, OUT, boot, isUp, stopEmulator } from './lib/emu.mjs'
-import { FIXTURE_APK, REAL_APK } from './lib/alerts.mjs'
+import { FIXTURE_APK, REAL_APK, REVIEW_EMAIL } from './lib/alerts.mjs'
+import { TEST_SERVER_PORT, startTestServer } from './lib/testserver.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const keep = process.argv.includes('--keep-running')
 const onlyOldScenarios = process.argv.includes('--no-alerts')
+/** --only ID,ID: run just the scripts that hold those scenarios (for a rerun of what failed). */
+const onlyArg = process.argv[process.argv.indexOf('--only') + 1]
+const only = process.argv.includes('--only') && onlyArg ? new Set(onlyArg.split(',')) : null
 const SCENARIOS = [
   ['em-start.mjs', ['EM-START-02']], // first: clears the app's data and starts it with the network off
   ['em-restart.mjs', ['EM-START-03']],
@@ -107,6 +113,7 @@ function writeMeasurements() {
 mkdirSync(OUT, { recursive: true })
 let weStarted = false
 let failed = false
+let testServer = null
 try {
   console.log('== the APK ==')
   const apk = run('check-apk.mjs')
@@ -120,8 +127,14 @@ try {
   const missing = [FIXTURE_APK, REAL_APK].filter((f) => !existsSync(f))
   if (missing.length && !onlyOldScenarios) throw new Error(`the alert scenarios need ${missing.join(' and ')}: run make apk-emulator first`)
 
-  outer: for (const [file, ids] of SCENARIOS) {
-    if (onlyOldScenarios && file.startsWith('em-alert-')) continue
+  const chosen = SCENARIOS.filter(([file, ids]) => !(onlyOldScenarios && file.startsWith('em-alert-')) && (only === null || ids.some((id) => only.has(id))))
+  if (chosen.some(([file]) => file === 'em-alert-actions.mjs') && !process.env.IR_TEST_SERVER) {
+    console.log('== the test server ==')
+    testServer = await startTestServer({ port: TEST_SERVER_PORT, reviewEmail: REVIEW_EMAIL })
+    console.log(`the repository's server in test mode at ${testServer.url} (the emulator reaches it as 10.0.2.2); log ${testServer.log}`)
+  }
+
+  outer: for (const [file, ids] of chosen) {
     console.log(`== ${ids.join(', ')} (${file}) ==`)
     const r = run(file)
     if (file.startsWith('em-alert-')) alertLog.push({ ids, file, out: r.out })
@@ -146,6 +159,10 @@ try {
     failed = true
   }
 } finally {
+  if (testServer) {
+    await testServer.close()
+    console.log('stopped the test server')
+  }
   if (results.length) writeMeasurements()
   writeAlertsReport()
   if (isUp() && weStarted && !keep) {
