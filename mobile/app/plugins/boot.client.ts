@@ -14,12 +14,16 @@ import { wireBoot } from '~/lib/boot/wire'
 import { LAYER, pressBack } from '~/lib/layers'
 import { ROUTE } from '~/lib/routes'
 import { delays, setApi } from '~/lib/testhooks'
+import { ACCOUNT_ACCESS_KEY } from '~/lib/account/access'
+import { createAccountAccess } from '~/lib/account/createAccess'
+import { useAccountStore } from '~/stores/account'
 import { useAlertsStore } from '~/stores/alerts'
 import { useAppStore } from '~/stores/app'
 import { useDataStore } from '~/stores/data'
 import { useLocationStore } from '~/stores/location'
 import { useMarksStore } from '~/stores/marks'
 import { useSettingsStore } from '~/stores/settings'
+import { useSyncStore } from '~/stores/sync'
 import { useUiStore } from '~/stores/ui'
 import type { Services } from '@rocks/core/ports'
 import { t } from '@rocks/core/text'
@@ -103,12 +107,22 @@ export default defineNuxtPlugin({
       })
     }
 
+    // Accounts (milestone 4): what the screens reach the server, the report outbox and the sync engine through, and the sign-in
+    // link that opened the app. The side itself is built in stage B (lib/boot/wire.ts); until then actions wait for it.
+    const account = useAccountStore(pinia)
+    nuxtApp.vueApp.provide(ACCOUNT_ACCESS_KEY, createAccountAccess({ account, sync: useSyncStore(pinia), router: { push: (to) => router.push(to) } }))
+
     const openLink = createLinkOpener({
       config: services.config,
       log: services.log,
       toast: (text) => void ui.toast(text),
       findPlace: wired.linkDeps.findPlace,
       showPlace: wired.linkDeps.showPlace,
+      // A verified sign-in link goes straight to "Signing you in…" and approves with this phone's own bearer.
+      signIn: async (token) => {
+        if (router.currentRoute.value.path !== ROUTE.SIGNIN) await router.push(ROUTE.SIGNIN)
+        await account.openLink(token)
+      },
       debug,
     })
     wired.deps.openLink = openLink

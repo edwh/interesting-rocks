@@ -1,0 +1,121 @@
+// Who is signed in on this phone (architecture.md 5.2): the sign-in machine's state mirrored for the screens, the remembered
+// address, and the account actions. Thin: the rules are in core/src/auth (SignInMachine, DeviceIdentity) and the work in
+// lib/account/side.ts, which stage B attaches; an action taken before that waits for it (a link that opened the app).
+import { computed, markRaw, ref, shallowRef } from 'vue'
+import { defineStore } from 'pinia'
+import type { AccountInfo } from '@rocks/core/api'
+import type { SignInState } from '@rocks/core/auth'
+import { t } from '@rocks/core/text'
+import { useServices } from '~/composables/useServices'
+import type { AccountSide, DeviceView } from '~/lib/account/side'
+import { useUiStore } from './ui'
+
+export const useAccountStore = defineStore('account', () => {
+  const { config } = useServices()
+  const ui = useUiStore()
+
+  /** A server address is set in this copy of the app. */
+  const configured = ref(config.serverUrl.trim() !== '')
+  const state = shallowRef<SignInState>({ kind: 'idle' })
+  const account = shallowRef<AccountInfo | null>(null)
+  const signedIn = computed(() => account.value !== null)
+  const email = computed(() => account.value?.email ?? null)
+  /** Only decides whether a link to the review pages is shown. */
+  const reviewer = computed(() => account.value?.reviewer ?? false)
+  /** True once stage B has built the account side. */
+  const ready = ref(false)
+
+  let side: AccountSide | null = null
+  let opened: (s: AccountSide) => void = () => undefined
+  const attached = new Promise<AccountSide>((resolve) => {
+    opened = resolve
+  })
+  /** Resolvers of requireSignIn waiting for the sign-in screen to finish. */
+  let requests: ((ok: boolean) => void)[] = []
+  /** A sign-out or a deletion the person asked for: the "you were signed out" notice is for the other kind. */
+  let intended = false
+
+  /** Stage B: follow this account side. */
+  function attach(s: AccountSide): void {
+    side = markRaw(s)
+    s.signIn.subscribe((st) => {
+      state.value = st
+      if (st.kind === 'done') account.value = st.account
+    })
+    s.signIn.onAccountChange((prev, next) => {
+      account.value = next
+      if (prev !== null && next === null && !intended) ui.toast(t('error.signed_out'))
+    })
+    ready.value = true
+    opened(s)
+  }
+
+  /** The side, waiting for stage B if it has not finished. */
+  const whenReady = (): Promise<AccountSide> => attached
+  /** The side or null (before stage B). */
+  const current = (): AccountSide | null => side
+
+  async function submit(address: string): Promise<void> {
+    await (await whenReady()).signIn.submit(address)
+  }
+  async function stopWaiting(): Promise<void> {
+    ;(await whenReady()).signIn.stopWaiting()
+  }
+  /** A sign-in link opened in this app (already parsed to its token). */
+  async function openLink(token: string): Promise<void> {
+    await (await whenReady()).signIn.openLink(token)
+  }
+  async function signOut(): Promise<void> {
+    const s = await whenReady()
+    intended = true
+    try {
+      await s.signIn.signOut()
+    } finally {
+      intended = false
+    }
+  }
+
+  const devices = async (): Promise<DeviceView[]> => (await whenReady()).devices()
+  async function signOutDevice(d: Pick<DeviceView, 'id' | 'current'>): Promise<void> {
+    const s = await whenReady()
+    intended = true
+    try {
+      await s.signOutDevice(d.id, { current: d.current })
+    } finally {
+      intended = false
+    }
+  }
+  const downloadData = async (): Promise<'shared' | 'saved' | 'cancelled'> => (await whenReady()).downloadData()
+  const requestDeletion = async (): Promise<{ sent: boolean; expiresAt: string }> => (await whenReady()).requestDeletion()
+  async function deleteAccount(code: string, o: { clearMarks: boolean }): Promise<void> {
+    const s = await whenReady()
+    intended = true
+    try {
+      await s.deleteAccount(code, o)
+    } finally {
+      intended = false
+    }
+  }
+
+  // ---- requireSignIn (lib/account/access.ts) ----
+
+  /** Called with the answer when the sign-in screen is left: true when the person is signed in. */
+  function waitForSignInScreen(): Promise<boolean> {
+    return new Promise((resolve) => {
+      requests.push(resolve)
+    })
+  }
+  function settleSignInRequests(): void {
+    const ok = signedIn.value
+    const waiting = requests
+    requests = []
+    for (const r of waiting) r(ok)
+  }
+
+  return {
+    configured, state, account, signedIn, email, reviewer, ready,
+    attach, whenReady, current, submit, stopWaiting, openLink, signOut,
+    devices, signOutDevice, downloadData, requestDeletion, deleteAccount,
+    waitForSignInScreen, settleSignInRequests,
+  }
+})

@@ -13,6 +13,7 @@ import { useMapStore } from '~/stores/map'
 import { useMarksStore } from '~/stores/marks'
 import { useSettingsStore } from '~/stores/settings'
 import { useUiStore } from '~/stores/ui'
+import { startAccount } from '../account/start'
 import type { BootDeps } from './boot'
 import type { LinkDeps } from './links'
 import type { Delays } from '../testhooks'
@@ -100,6 +101,9 @@ export async function wireBoot(o: WireOptions): Promise<Wired> {
       // Alerts (architecture.md 6.1 step 8): the saved choices, the hand-over to the plugin, the notification outbox
       // drained once into visited marks, the pending taps opened. Never prompts, never throws.
       { name: 'alerts', run: () => useAlertsStore(pinia).stageB() },
+      // Accounts and sync (architecture.md 6.1 step 8): the device identity, the remembered sign-in and the sync engine.
+      // With no server address nothing is sent; the first paint never waits for any of it.
+      { name: 'account', run: async () => void (await startAccount({ services, pinia, delays: o.delays, userAgent: typeof navigator === 'undefined' ? undefined : navigator.userAgent })) },
     ],
   }
 

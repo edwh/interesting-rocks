@@ -46,14 +46,14 @@ export const json = (status: number, body: unknown, headers: Record<string, stri
   text: JSON.stringify(body),
 })
 
-export async function harness(o: { serverUrl?: string; deps?: Partial<AccountSideDeps>; label?: string } = {}): Promise<Harness> {
+export async function harness(o: { serverUrl?: string; deps?: Partial<AccountSideDeps>; label?: string; registry?: SyncRegistry } = {}): Promise<Harness> {
   const serverUrl = o.serverUrl ?? SERVER
   const fake = fakeServices({}, { serverUrl })
   fake.fakes.clock.advance(NOW)
   const auth = new FakeAuthServer(fake.fakes.clock, serverUrl.replace(/\/$/, ''))
   const model = new ServerModel({ nowMs: () => fake.fakes.clock.now() })
   const user = await openUserStore(openWasmDb(await loadSqliteForTests(), { strict: true }), NOW)
-  const h: Harness = { fake, auth, model, user, registry: new SyncRegistry(), side: undefined as unknown as AccountSide, wire: [], requests: [], syncs: [], handlers: [], marksChanged: 0, ok: 0, failed: [] }
+  const h: Harness = { fake, auth, model, user, registry: o.registry ?? new SyncRegistry(), side: undefined as unknown as AccountSide, wire: [], requests: [], syncs: [], handlers: [], marksChanged: 0, ok: 0, failed: [] }
 
   const http: HttpPort = {
     async request(r: HttpRequest): Promise<HttpResponse> {
