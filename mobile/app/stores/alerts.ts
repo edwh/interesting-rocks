@@ -67,6 +67,7 @@ export const useAlertsStore = defineStore('alerts', () => {
     whileOpen,
     handover: { alerts, log, userAgent, prefs: () => controller.prefsView(), units: () => settings.units },
     markVisited: (snap) => marks.markVisited(snap),
+    clock,
   })
 
   const state = shallowRef<AlertsState>(controller.state)

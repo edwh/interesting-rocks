@@ -4,6 +4,7 @@
 // permission after its explanation, open the phone's settings, start and stop exploring, start the while-open mode
 // when everything is allowed and the app is visible. The stores of the app mirror `state`.
 import type { AlertMode, AlertModel, AlertPermissionStatus, AlertSettings, AlertStatus, AlertsPort, AppLog, Prefs, SettingsTarget } from '@rocks/core/ports'
+import { POLICY } from '@rocks/core/alerts'
 import { codeOf } from '../adapters/alerts/methods'
 import { configurePlugin } from './handover'
 import type { HandoverDeps } from './handover'
@@ -52,6 +53,7 @@ export interface AlertsControllerDeps {
   whileOpen: WhileOpenLike
   /** The app's own visited path (the marks store), by the place snapshot an alert model carries. */
   markVisited(snap: { placeId: string; name: string; layer: string; lat5: number; lon5: number }): Promise<boolean>
+  clock: { now(): number }
 }
 
 const START_PROBLEMS: Record<string, StartProblem> = {
@@ -338,8 +340,14 @@ export class AlertsController {
     if (model === null) return
     if (this.d.whileOpen.running) await this.d.whileOpen.notNow()
     else if (this.d.alerts.available) {
-      // Exploring decided this alert: the plugin owns the snooze, through the action of the same name.
-      this.d.log.info('alerts', 'not now on a card from exploring', { places: model.places.length })
+      // Exploring decided this alert and showed it as a card: the told places are in the plugin's store (D-ALERT-13), so the
+      // snooze is the same state operation the notification's Not now makes: the places may speak again after 24 hours.
+      const rearmMs = this.d.clock.now() + POLICY.snoozeMs
+      try {
+        await this.d.alerts.applyStateOps({ ops: model.places.map((p) => ({ op: 'rearm' as const, placeId: p.placeId, rearmMs })) })
+      } catch (e) {
+        this.d.log.warn('alerts', 'not now could not be stored', { error: errText(e) })
+      }
     }
   }
   /** "Mark visited": the app's own visited path; then the card goes. Returns the place's name for the confirmation, or null. */

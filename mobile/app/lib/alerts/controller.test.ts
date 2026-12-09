@@ -40,6 +40,7 @@ function rig(opts: { available?: boolean; phone?: boolean } = {}) {
     whileOpen,
     handover: { alerts, log, userAgent: 'ua', prefs: () => c.prefsView(), units: () => 'mi' },
     markVisited: async (s) => (visited.push(s.placeId), true),
+    clock: { now: () => 1_000_000 },
   })
   return { c, alerts, prefs, log, whileOpen, visited }
 }
@@ -280,6 +281,20 @@ describe('the in-app card', () => {
     await c.cardNotNow()
     expect(c.state.card).toBeNull()
     expect(whileOpen.calls).toEqual(['notNow'])
+  })
+
+  it('AU-ALERT-74 Not now on a card that exploring showed snoozes its places in the plugin store for 24 hours, as the notification action does [REQ-12]', async () => {
+    const { c, alerts, whileOpen } = rig()
+    alerts.engineState = { fired: [{ placeId: 'p1', firedMs: 1, rearmMs: 14 * 86_400_000, left: false, lat5: 0, lon5: 0, radiusM: 100 }], alertLog: [1] }
+    c.showCard(single('p1'))
+    await c.cardNotNow()
+    expect(c.state.card).toBeNull()
+    expect(whileOpen.calls).toEqual([])
+    expect(alerts.engineState.fired[0]?.rearmMs).toBe(1_000_000 + 24 * 3600 * 1000)
+    // a store that fails is logged, never thrown
+    alerts.failNext('applyStateOps')
+    c.showCard(single('p1'))
+    await expect(c.cardNotNow()).resolves.toBeUndefined()
   })
 
   it('AU-ALERT-73 the saved choices start from the defaults before they are loaded [REQ-12]', () => {
