@@ -1,0 +1,143 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import type { VueWrapper } from '@vue/test-utils'
+import { TransportError } from '@rocks/core/ports'
+import { t } from '@rocks/core/text'
+import { SERVICES_KEY } from '~/composables/useServices'
+import { harness, json, settle, SERVER } from '~/lib/account/testkit'
+import type { Harness } from '~/lib/account/testkit'
+import { makeTestApp } from '~/lib/storeTestkit'
+import type { TestApp } from '~/lib/storeTestkit'
+import { useAccountStore } from '~/stores/account'
+import { useConnectivityStore } from '~/stores/connectivity'
+import { useUiStore } from '~/stores/ui'
+import AccountPage from './AccountPage.vue'
+
+let h: Harness
+let app: TestApp
+let wrappers: VueWrapper[] = []
+afterEach(() => {
+  for (const w of wrappers) w.unmount()
+  wrappers = []
+})
+
+const DEVICES = [
+  { id: 'd2', label: 'Pixel 6', platform: 'android', createdDay: '2026-10-02', lastSeenDay: '2026-11-20', current: false },
+  { id: 'd1', label: 'Pixel 8', platform: 'android', createdDay: '2026-12-08', lastSeenDay: '2026-12-08', current: true },
+]
+
+async function setup(o: { serverUrl?: string; signIn?: boolean } = {}) {
+  h = await harness({ serverUrl: o.serverUrl ?? SERVER })
+  app = makeTestApp({ ...h.fake.services })
+  const account = useAccountStore(app.pinia)
+  account.attach(h.side)
+  await h.side.start()
+  await settle(h)
+  if (o.signIn !== false && (o.serverUrl ?? SERVER) !== '') {
+    await account.submit('me@example.org')
+    await h.auth.request({ method: 'POST', url: `${SERVER}v1/auth/approve`, body: JSON.stringify({ link: h.auth.linkIn() }), timeoutMs: 1000 })
+    h.fake.fakes.clock.advance(3000)
+    await settle(h)
+  }
+  let devices = [...DEVICES]
+  h.handlers.push((r, path) => {
+    if (path === '/v1/me/devices') return json(200, { devices })
+    const m = /^\/v1\/me\/devices\/(\w+)\/signout$/.exec(path)
+    if (m && r.method === 'POST') {
+      devices = devices.filter((d) => d.id !== m[1])
+      return json(200, { ok: true })
+    }
+    return undefined
+  })
+  const w = mount(AccountPage, { global: { plugins: [app.pinia], provide: { [SERVICES_KEY as symbol]: app.services } } })
+  wrappers.push(w)
+  await flush()
+  return { w, account, ui: useUiStore(app.pinia) }
+}
+async function flush(): Promise<void> {
+  await settle(h)
+  await flushPromises()
+}
+
+describe('AccountPage', () => {
+  it('CT-ACCOUNT-10 signed in it reads the devices, this phone first, and signs another device out with a notice [REQ-07]', async () => {
+    const { w, ui } = await setup()
+    expect(w.get('[data-testid=account-email]').text()).toBe(t('account.signed_in_as', { email: 'me@example.org' }))
+    const names = w.findAll('[data-testid=device-name]').map((x) => x.text())
+    expect(names).toEqual([t('account.this_device'), 'Pixel 6'])
+    await w.get('[data-testid=device-out]').trigger('click')
+    await flush()
+    expect(h.wire).toContain('POST /v1/me/devices/d2/signout')
+    expect(ui.toasts.map((x) => x.text)).toEqual([t('account.device_out_done', { label: 'Pixel 6' })])
+    expect(w.findAll('[data-testid=device-row]')).toHaveLength(1)
+  })
+
+  it('CT-ACCOUNT-11 devices that cannot be read say why in plain words [REQ-07]', async () => {
+    const { w } = await setup()
+    h.handlers.unshift((_r, path) => {
+      if (path === '/v1/me/devices') throw new TransportError('unreachable', 'down')
+      return undefined
+    })
+    w.unmount()
+    wrappers = []
+    const again = mount(AccountPage, { global: { plugins: [app.pinia], provide: { [SERVICES_KEY as symbol]: app.services } } })
+    wrappers.push(again)
+    await flush()
+    expect(again.get('[data-testid=account-devices-error]').text()).toBe(t('error.unreachable'))
+    expect(again.text()).not.toMatch(/down|Failed to fetch/)
+  })
+
+  it('CT-ACCOUNT-12 Download my data hands the file to the share sheet; offline or failing it says so [REQ-14]', async () => {
+    const { w } = await setup()
+    let answer: () => ReturnType<typeof json> = () => json(200, { format: 'interesting-rocks-export-1' })
+    h.handlers.unshift((_r, path) => (path === '/v1/me/export' ? answer() : undefined))
+    await w.get('[data-testid=account-download]').trigger('click')
+    await flush()
+    expect(h.fake.fakes.files.exported.map((x) => x.fileName)).toEqual(['interesting-rocks-data.json'])
+    expect(w.find('[data-testid=account-download-error]').exists()).toBe(false)
+
+    answer = () => json(500, { error: 'internal' })
+    await w.get('[data-testid=account-download]').trigger('click')
+    await flush()
+    expect(w.get('[data-testid=account-download-error]').text()).toBe(t('account.download_failed'))
+
+    useConnectivityStore(app.pinia).online = false
+    answer = () => {
+      throw new TransportError('unreachable', 'offline')
+    }
+    await w.get('[data-testid=account-download]').trigger('click')
+    await flush()
+    expect(w.get('[data-testid=account-download-error]').text()).toBe(t('account.download_offline'))
+    expect(h.fake.fakes.files.exported).toHaveLength(1)
+  })
+
+  it('CT-ACCOUNT-13 Sign out asks once and keeps the phone\'s data; the page becomes the sign-in prompt [REQ-07][REQ-09]', async () => {
+    const { w, ui, account } = await setup()
+    await w.get('[data-testid=account-signout]').trigger('click')
+    expect(ui.dialog?.title).toBe(t('signin.out_title'))
+    ui.answerDialog('confirm')
+    await flush()
+    expect(account.signedIn).toBe(false)
+    expect(ui.toasts.map((x) => x.text)).toEqual([t('signin.out_done')])
+    expect(w.get('[data-testid=account-out-title]').text()).toBe(t('account.out_title'))
+  })
+
+  it('CT-ACCOUNT-14 signed out it offers Sign in and Delete goes to its own screen; neither reads the devices [REQ-07]', async () => {
+    const { w } = await setup({ signIn: false })
+    expect(h.wire).not.toContain('GET /v1/me/devices')
+    await w.get('[data-testid=account-signin]').trigger('click')
+    expect(w.emitted('signIn')).toHaveLength(1)
+  })
+
+  it('CT-ACCOUNT-15 Delete my account goes out to its own screen [REQ-14]', async () => {
+    const { w } = await setup()
+    await w.get('[data-testid=account-delete]').trigger('click')
+    expect(w.emitted('delete')).toHaveLength(1)
+  })
+
+  it('CT-ACCOUNT-16 with no server address it says so and sends nothing [REQ-07]', async () => {
+    const { w } = await setup({ serverUrl: '' })
+    expect(w.get('[data-testid=account-noserver]').text()).toBe(t('signin.err.noserver'))
+    expect(h.wire).toEqual([])
+  })
+})

@@ -3,7 +3,6 @@
 // the Send again countdown, and the person's choices as store calls. Leaving goes out as `leave` (Done, Back, the no-server
 // Back) and the privacy link as `privacy`; the route file navigates. Leaving answers any requireSignIn waiting on this screen.
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { t } from '@rocks/core/text'
 import type { Cancel } from '@rocks/core/ports'
 import { useServices } from '~/composables/useServices'
 import { useAccountStore } from '~/stores/account'
@@ -11,6 +10,7 @@ import { useConnectivityStore } from '~/stores/connectivity'
 import { useUiStore } from '~/stores/ui'
 import SignInView from './SignInView.vue'
 import { signInView } from './signInModel'
+import { askSignOut } from './signOut'
 
 const emit = defineEmits<{ leave: []; privacy: [] }>()
 
@@ -100,11 +100,8 @@ function change(): void {
 }
 
 async function signOut(): Promise<void> {
-  const answer = await ui.confirm({ title: t('signin.out_title'), body: t('signin.out_body'), confirmLabel: t('signin.out_yes'), cancelLabel: t('signin.out_no') })
-  if (answer !== 'confirm') return
   try {
-    await account.signOut()
-    ui.toast(t('signin.out_done'))
+    await askSignOut(ui, account)
   } catch (e) {
     fail('sign out')(e)
   }
