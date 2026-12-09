@@ -68,6 +68,14 @@ After the release, in this order:
    accuracy (REQ-22, decision I-29; not yet designed). Later still: a person submits a new place, theirs to see at
    once and public only after review (REQ-23, decision I-32; not yet designed).
 
+Fixed on the branch after 0.2.0 (9 December, in the next build; proved in unit, component and browser tests, not on
+a device): the Welcome sheet's account words; a start point chosen while following; the menu's alerts and My reports
+lines; Back from a screen opened from the Menu returns to the Menu; long email addresses fit; the black status bar
+(the running theme's window background is the page colour again; to be looked at on a phone); the grey area of the
+overview (missing tiles are painted as sea); "about 30 yards" at the place itself (now "right here"); the website
+address (interesting-rocks.org, place links to /map/#id, old links still open); reports on the 74 places with very
+long names; the api.md and server.md lines left over from review round 2.
+
 Flaws known in 0.2.0, none blocking a testing release:
 
 - The Welcome sheet says no account is needed to keep a list; a list needs one (I-25).
