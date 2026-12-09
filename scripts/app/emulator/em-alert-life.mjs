@@ -64,10 +64,14 @@ await scenario('EM-ALERT-10', 'swiping the app away leaves exploring running, St
     await until('exploring to run again', async () => (await dumpState()).status.state === 'running', { timeoutMs: 30_000, everyMs: 700 })
     forceStop()
     await until('the service to be gone after the force-stop', () => !serviceInfo().present, { timeoutMs: 20_000 })
+    // Play services closes the GPS request a moment after the process ends (seen once on 9 December): wait for that,
+    // then watch that nothing opens it again.
+    await until('the position request to close after the force-stop', () => !gpsRequestOpen(), { timeoutMs: 20_000 })
     // Watch for a restart for 25 seconds (a sticky service would be back within a few).
     const watchUntil = Date.now() + 25_000
     while (Date.now() < watchUntil) {
-      if (serviceInfo().present || statusNotice() || gpsRequestOpen()) throw new Error(`after the force-stop something came back: service ${JSON.stringify(serviceInfo())}, notice ${Boolean(statusNotice())}, position request ${gpsRequestOpen()}`)
+      const seen = { service: serviceInfo(), notice: Boolean(statusNotice()), gps: gpsRequestOpen() ? sh('dumpsys location | grep -E "gps provider (request =|\\+registration)" | tail -3', { allowFail: true }).trim() : false }
+      if (seen.service.present || seen.notice || seen.gps) throw new Error(`after the force-stop something came back: ${JSON.stringify(seen)}`)
       await new Promise((r) => setTimeout(r, 2000))
     }
     note('after a force-stop, 25 seconds of watching: no service, no running notice, no position request')
