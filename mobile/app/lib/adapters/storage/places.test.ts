@@ -111,6 +111,18 @@ describe('PlacesStore on the fixture database through sqlite-wasm', () => {
     }
   })
 
+  it('AU-PLC-02b box with nearTo gives the places nearest that point first, so a cut box keeps the middle of the view [REQ-04][REQ-05]', async () => {
+    const all: PlaceFilter = {}
+    const whole: Box = { la0: -9e6, la1: 9e6, lo0: -9e6, lo1: 9e6 }
+    const c = { lat5: rows[0]!.lat5, lon5: rows[0]!.lon5 }
+    const got = await store.box(whole, all, 5, { nearTo: c })
+    expect(got.truncated).toBe(true)
+    const d = (r: { lat5: number; lon5: number }) => distanceMetres([c.lat5 / 1e5, c.lon5 / 1e5], [r.lat5 / 1e5, r.lon5 / 1e5])
+    const best = [...rows].sort((a, b) => d(a) - d(b) || a.n - b.n).slice(0, 5)
+    expect(got.rows.map((r) => d(r)).sort((a, b) => a - b)).toEqual(best.map(d).sort((a, b) => a - b))
+    expect(got.rows[0]!.n).toBe(rows[0]!.n)
+  })
+
   it('AU-PLC-03 the edges: places on the box border, longitude -5e-05, the bounds corners, an empty box and a box outside the data [REQ-03]', async () => {
     const all: PlaceFilter = {}
     for (const r of rows) {

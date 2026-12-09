@@ -159,6 +159,7 @@
   "list.hidden_more_one": "1 more place matches but is hidden by your filters.",
   "list.hidden_more_other": "{n} more places match but are hidden by your filters.",
   "list.hidden_show": "Search everything",
+  "list.partial": "Showing the {n} nearest the middle of the map.",
   "list.count_view": "{n} in view",
   "list.count_match_one": "1 match",
   "list.count_match_other": "{n} matches",

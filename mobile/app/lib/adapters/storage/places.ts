@@ -216,12 +216,19 @@ class SqlPlacesStore implements PlacesStoreWithMeta {
     return filterFragment(f, this.info.layers.length)
   }
 
-  async box(box: Box, f: PlaceFilter, limit: number): Promise<{ rows: PlaceRow[]; truncated: boolean }> {
+  async box(box: Box, f: PlaceFilter, limit: number, o: { nearTo?: { lat5: number; lon5: number } } = {}): Promise<{ rows: PlaceRow[]; truncated: boolean }> {
     if (!Number.isInteger(limit) || limit < 1 || limit > MAX_BOX_LIMIT) throw new RangeError(`box: limit ${limit} is not 1 to ${MAX_BOX_LIMIT}`)
     const flt = this.flt(f)
     const w = boxWhere(box)
     if (flt === null || w === null) return { rows: [], truncated: false }
-    const rows = await this.db.all(`SELECT ${PIN} FROM places p WHERE ${w.sql}${flt} LIMIT ?`, [...w.params, limit + 1])
+    const c = o.nearTo
+    const rows =
+      c === undefined
+        ? await this.db.all(`SELECT ${PIN} FROM places p WHERE ${w.sql}${flt} LIMIT ?`, [...w.params, limit + 1])
+        : await this.db.all(
+            `SELECT ${PIN} FROM places p WHERE ${w.sql}${flt} ORDER BY ((p.lat5 - ?) * (p.lat5 - ?) + (p.lon5 - ?) * (p.lon5 - ?) * ?), p.n LIMIT ?`,
+            [...w.params, c.lat5, c.lat5, c.lon5, c.lon5, Math.cos(((c.lat5 / 1e5) * Math.PI) / 180) ** 2, limit + 1],
+          )
     const truncated = rows.length > limit
     return { rows: (truncated ? rows.slice(0, limit) : rows).map(toPlace), truncated }
   }

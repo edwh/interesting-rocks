@@ -3,6 +3,7 @@
 // it returns. The rules themselves (modes, order, sections, tags) are @rocks/core/filters; this joins them to
 // the words and the formatting.
 // text-keys: list.count_view list.count_match_one list.count_match_other list.count_near list.count_wanted list.count_wanted_near list.alert_head list.count_match_near_one list.count_match_near_other
+// text-keys: list.partial
 // text-keys: list.empty_wanted_near list.empty_wanted list.empty_near list.empty_search list.empty_view
 import { buildSections, listCountKey, listEmptyKey, listLayout, rowSubtitle, rowTag } from '@rocks/core/filters'
 import type { ListLayout, ListMode, ListModeInput, RowTag } from '@rocks/core/filters'
@@ -17,7 +18,7 @@ import type { LatLon } from '@rocks/core/geo'
 
 /** A place as the list holds it: the row, how far it is from the start point (near mode), and the artist or author
  * when they have been read (the places row does not carry them, so the sheet fetches them for the rows in view). */
-export type ListPlace = PlaceRow & { distM?: number; artist?: string | null; author?: string | null }
+export type ListPlace = PlaceRow & { distM?: number; artist?: string | null; author?: string | null; count?: number | null }
 
 export interface ListContext {
   layers: readonly LayerRow[]
@@ -135,8 +136,8 @@ export function rowView(p: ListPlace, ctx: ListContext, withDistance: boolean): 
     visitedOn,
     wanted,
     distanceM: withDistance && p.distM !== undefined ? p.distM : null,
-    // The places row does not carry the number of parts; the card has it.
-    count: null,
+    // The places row does not carry the number of parts; the sheet reads it from the card for the rows it draws.
+    count: p.count ?? null,
   })
   const access = accessKey(p.access) ?? 'unknown'
   const subtitle = rowSubtitle(
@@ -254,6 +255,11 @@ export function emptyText(mode: ListMode, hasNear: boolean): string {
 export function hiddenMoreText(n: number): string {
   if (n <= 0) return ''
   return n === 1 ? t('list.hidden_more_one') : t('list.hidden_more_other', { n: fmtNumber(n) })
+}
+
+/** "Showing the 5,000 nearest the middle of the map." when the in view list holds only part of the view; else empty. */
+export function partialText(r: { truncated: boolean; places: readonly unknown[] }): string {
+  return r.truncated ? t('list.partial', { n: fmtNumber(r.places.length) }) : ''
 }
 
 /** The progress line's numbers, ready for `tParts`: "N of M places shown visited" (WEB-056). */

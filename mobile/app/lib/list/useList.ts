@@ -9,7 +9,7 @@ import { useServices } from '~/composables/useServices'
 import { useFiltersStore } from '~/stores/filters'
 import { useBrowseStore } from './browse'
 import type { BrowseSource } from './browse'
-import { buildListModel, countLine, emptyText, hiddenMoreText } from './model'
+import { buildListModel, countLine, emptyText, hiddenMoreText, partialText } from './model'
 import type { ListPlace } from './model'
 import { readExtras, runListQuery } from './query'
 import type { ListQuery, ListResult, RowExtra } from './query'
@@ -128,7 +128,7 @@ export function useList(o: { onMove: (m: ViewMove) => void }) {
     if (r === null || s === null) return null
     const places: ListPlace[] = r.places.map((p) => {
       const x = extras.value.get(p.n)
-      return x === undefined ? p : { ...p, artist: x.artist, author: x.author }
+      return x === undefined ? p : { ...p, artist: x.artist, author: x.author, count: x.count }
     })
     const view = viewSnap.value?.view
     const units = s.units()
@@ -166,6 +166,7 @@ export function useList(o: { onMove: (m: ViewMove) => void }) {
     const r = result.value
     return r === null || r.mode !== 'search' ? '' : hiddenMoreText(r.hiddenMore)
   })
+  const partial = computed(() => (result.value === null ? '' : partialText(result.value)))
   const hasSearch = computed(() => parseSearch(filters.searchText) !== null)
 
   /** Reads the artist of the rows being drawn (the places row does not carry it) and redraws them with it. */
@@ -184,5 +185,5 @@ export function useList(o: { onMove: (m: ViewMove) => void }) {
     cancelView?.()
   })
 
-  return { status, slow, result, model, line, empty, hiddenMore, hasSearch, refresh, wantExtras, nearName }
+  return { status, slow, result, model, line, empty, hiddenMore, partial, hasSearch, refresh, wantExtras, nearName }
 }

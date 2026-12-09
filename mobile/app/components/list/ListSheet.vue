@@ -124,6 +124,7 @@ async function share(): Promise<void> {
           {{ sharing ? t('list.gpx_busy') : t('list.gpx') }}
         </button>
       </div>
+      <p v-if="list.partial.value" class="hidden-more" data-testid="list-partial">{{ list.partial.value }}</p>
       <p class="sr" role="status" aria-live="polite" data-testid="list-announce">{{ announced }}</p>
       <NearChips v-if="chips" :chips="chips" @toggle="toggle" />
 

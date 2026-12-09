@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { t } from '@rocks/core/text'
 import { context, place } from './fixtures'
-import { buildListModel, countLine, emptyText, hiddenMoreText, rowView, stickyHeadingAt, windowItems } from './model'
+import { buildListModel, countLine, emptyText, hiddenMoreText, partialText, rowView, stickyHeadingAt, windowItems } from './model'
 import type { HeadingView, RowView } from './model'
 
 const view = { alert: false, wantedOnly: false, hasSearch: false, hasNear: false }
@@ -115,6 +115,15 @@ describe('list words', () => {
     expect(hiddenMoreText(0)).toBe('')
     expect(hiddenMoreText(1)).toBe(t('list.hidden_more_one'))
     expect(hiddenMoreText(1234)).toBe('1,234 more places match but are hidden by your filters.')
+    expect(partialText({ truncated: false, places: [1, 2] })).toBe('')
+    expect(partialText({ truncated: true, places: new Array(5000) })).toBe('Showing the 5,000 nearest the middle of the map.')
+  })
+
+  it('AU-LIST-10b a place of several parts says how many when nothing else is tagged, and a visited mark wins [REQ-04]', () => {
+    const many = { ...place({ id: 'ap', name: 'Another Place', layer: 0 }), count: 100 }
+    expect(rowView(many, context(), false).tagText).toBe('100 parts')
+    expect(rowView({ ...many, count: 1 }, context(), false).tagText).toBe('')
+    expect(rowView(many, context({ wanted: new Set(['ap']) }), false).tagText).toBe(t('list.wanted_tag'))
   })
 })
 

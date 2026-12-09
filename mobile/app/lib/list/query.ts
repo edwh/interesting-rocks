@@ -9,11 +9,11 @@ import { ACCESS_CODES, accessCode } from '@rocks/core/places'
 import type { Box, LayerRow, PlaceFilter, PlaceRow, PlacesStore } from '@rocks/core/ports'
 import type { ListMode } from '@rocks/core/filters'
 import { listMode } from '@rocks/core/filters'
+import { circleBox, placesInCircle, searchAll } from './exhaust'
 import type { ListPlace } from './model'
 
-/** The store's own limits (data.md 8.2): a box gives at most this many rows, a nearest query this many. */
+/** The store's own limits (data.md 8.2): a box gives at most this many rows, a search this many numbers. */
 export const BOX_LIMIT = 5000
-export const NEAREST_LIMIT = 500
 export const SEARCH_CAP = 5000
 
 export type SearchScope = 'shown' | 'everything'
@@ -41,7 +41,7 @@ export interface ListResult {
   places: ListPlace[]
   /** The number the count line states: every match, not only the rows held. */
   total: number
-  /** More places matched than the store would give; the list holds the first part. */
+  /** The in view list holds only the places nearest the middle of the map, `places.length` of `total`. */
   truncated: boolean
   /** Places the search found that the filters hide (the default scope only). */
   hiddenMore: number
@@ -130,60 +130,80 @@ export async function runListQuery(store: PlacesStore, q: ListQuery): Promise<Li
     return done(withDistances(shown, from), { narrowed: true })
   }
 
-  // 3. Typed words: the places that have every word, in the shown places or in everything.
+  // 3. Typed words: the places that have every word, in the shown places or in everything. Every match is read (the
+  //    store gives 5,000 at a time) and the start point's circle is part of the question, not applied to a cut list.
   if (search !== null) {
-    const filter: PlaceFilter | undefined = q.scope === 'shown' ? placeFilterFor(q.filters, q.layers) : undefined
-    const request = { text: q.text, scope: q.scope === 'shown' ? ('shown' as const) : ('everything' as const), filter, cap: SEARCH_CAP }
-    const found = await store.search(request)
-    const rows = found.ns.length === 0 ? [] : await store.byNumbers(found.ns)
-    const kept = q.scope === 'shown' ? onlyShown(rows, shownContext(q, { near: true })) : rows
+    const circle = near === null ? undefined : (circleBox(near.centre, near.radiusM) ?? undefined)
+    const inCircle = (r: PlaceRow): boolean => near === null || distanceMetres(near.centre, toLatLon(r)) <= near.radiusM
+    if (near !== null && circle === undefined) return done([], { narrowed: true })
+    const shownOnly = q.scope === 'shown'
+    const filter: PlaceFilter | undefined = shownOnly ? placeFilterFor(q.filters, q.layers) : undefined
+    const ns = await searchAll(store, { text: q.text, scope: shownOnly ? 'shown' : 'everything', filter }, circle)
+    const rows = ns.length === 0 ? [] : await store.byNumbers(ns)
+    const kept = (shownOnly ? onlyShown(rows, shownContext(q, { near: true })) : rows).filter(inCircle)
     let hiddenMore = 0
-    if (q.scope === 'shown') {
-      const everything = await store.countSearch({ text: q.text, scope: 'everything', cap: SEARCH_CAP })
+    if (shownOnly) {
+      // What the filters hide: the matches (inside the circle, when there is one) that are not in the list.
+      const everything =
+        near === null
+          ? await store.countSearch({ text: q.text, scope: 'everything', cap: SEARCH_CAP })
+          : (await store.byNumbers(await searchAll(store, { text: q.text, scope: 'everything' }, circle))).filter(inCircle).length
       hiddenMore = Math.max(0, everything - kept.length)
     }
-    return done(withDistances(kept, from), { truncated: found.truncated, hiddenMore, narrowed: near !== null })
+    return done(withDistances(kept, from), { hiddenMore, narrowed: near !== null })
   }
 
-  // 4. Places near: the nearest first from the start point, inside its distance.
+  // 4. Places near: every place inside the circle, nearest first (the list sorts), not only the nearest few hundred.
   if (near !== null) {
-    const rows = await store.nearest(
-      { lat5: Math.round(near.centre[0] * 100_000), lon5: Math.round(near.centre[1] * 100_000) },
-      NEAREST_LIMIT,
-      placeFilterFor(q.filters, q.layers),
-      { maxRadiusM: near.radiusM },
-    )
+    const rows = await placesInCircle(store, near.centre, near.radiusM, placeFilterFor(q.filters, q.layers))
     const shown = onlyShown(rows, shownContext(q, { near: true }))
-    return done(withDistances(shown, from), { truncated: rows.length >= NEAREST_LIMIT, narrowed: true })
+    return done(withDistances(shown, from).sort((a, b) => (a.distM as number) - (b.distM as number) || a.n - b.n), { narrowed: true })
   }
 
-  // 5. What is in view.
+  // 5. What is in view. A view with more places than the store gives holds the ones nearest its middle, and says so.
   if (q.box === null) return done([], { narrowed: false })
   const filter = placeFilterFor(q.filters, q.layers)
-  const { rows, truncated } = await store.box(q.box, filter, BOX_LIMIT)
+  const { rows, truncated } = await store.box(q.box, filter, BOX_LIMIT, { nearTo: middleOf(q.box) })
   const shown = onlyShown(rows, shownContext(q, { near: false }))
-  const total = truncated ? await store.countBox(q.box, filter) : shown.length
+  const total = truncated ? await countBoxShown(store, q, q.box) : shown.length
   return done(shown, { total, truncated, narrowed: false })
+}
+
+/** The middle of a box, as the store wants a point. */
+function middleOf(b: Box): { lat5: number; lon5: number } {
+  return { lat5: Math.round((b.la0 + b.la1) / 2), lon5: Math.round((b.lo0 + b.lo1) / 2) }
+}
+
+/** How many places the filters show inside a box: counted in SQL, less the visited ones when they are hidden. */
+async function countBoxShown(store: PlacesStore, q: ListQuery, box: Box): Promise<number> {
+  const filter = placeFilterFor(q.filters, q.layers)
+  const count = await store.countBox(box, filter)
+  if (!q.filters.hideVisited || q.visited.size === 0) return count
+  const here = (await allVisited(store, q.visited)).filter((r) => r.lat5 >= box.la0 && r.lat5 <= box.la1 && r.lon5 >= box.lo0 && r.lon5 <= box.lo1)
+  const shownVisited = onlyShown(here, shownContext(q, { near: false, hideVisited: false }))
+  return Math.max(0, count - shownVisited.length)
 }
 
 /** What the row does not carry: the artist or author, read from the card for the rows in view and kept. */
 export interface RowExtra {
   artist: string | null
   author: string | null
+  /** The number of parts of a multi-part place (the card's item count), else null. */
+  count: number | null
 }
 
 export async function readExtras(store: PlacesStore, rows: readonly { n: number }[], cache: Map<number, RowExtra>): Promise<void> {
   for (const r of rows) {
     if (cache.has(r.n)) continue
     const card = await store.card(r.n)
-    cache.set(r.n, { artist: card?.detail.artist ?? null, author: card?.detail.author ?? null })
+    cache.set(r.n, { artist: card?.detail.artist ?? null, author: card?.detail.author ?? null, count: card?.detail.itemCount ?? null })
   }
 }
 
 /**
  * How many places the filters show, anywhere on the map, for the sheet's footer ("33,135 places shown"). The layers,
  * highlights and access are counted in SQL; hide visited takes off the visited places that would otherwise show.
- * With a start point or the wishlist the rows are fetched and counted (a start point stops at the store's limit).
+ * With a start point or the wishlist the rows are fetched and counted (every place inside the circle).
  */
 export async function countShown(store: PlacesStore, q: ListQuery): Promise<number> {
   if (q.filters.wantedOnly) {
@@ -192,12 +212,7 @@ export async function countShown(store: PlacesStore, q: ListQuery): Promise<numb
   }
   const filter = placeFilterFor(q.filters, q.layers)
   if (q.near !== null) {
-    const rows = await store.nearest(
-      { lat5: Math.round(q.near.centre[0] * 100_000), lon5: Math.round(q.near.centre[1] * 100_000) },
-      NEAREST_LIMIT,
-      filter,
-      { maxRadiusM: q.near.radiusM },
-    )
+    const rows = await placesInCircle(store, q.near.centre, q.near.radiusM, filter)
     return onlyShown(rows, shownContext(q, { near: true })).length
   }
   if (filter.layers !== undefined && filter.layers.length === 0) return 0
@@ -214,7 +229,11 @@ export async function countShown(store: PlacesStore, q: ListQuery): Promise<numb
  * in the box. With a start point or the wishlist the count is of those, as the footer counts them.
  */
 export async function countInView(store: PlacesStore, q: ListQuery): Promise<number> {
-  if (q.filters.wantedOnly || q.near !== null) return countShown(store, { ...q, box: null })
+  if (q.filters.wantedOnly || q.near !== null) {
+    // The list's own answer, typed words included: the number on the button is the number the list would state.
+    if (parseSearch(q.text) !== null) return (await runListQuery(store, { ...q, box: null, withProgress: false })).total
+    return countShown(store, { ...q, box: null })
+  }
   if (q.box === null) return 0
   const box = q.box
   const filter = placeFilterFor(q.filters, q.layers)
@@ -226,9 +245,5 @@ export async function countInView(store: PlacesStore, q: ListQuery): Promise<num
     const ns = [...(await store.numbersForIds(onlyShown(await allVisited(store, q.visited), shownContext(q, { near: false, hideVisited: false })).map((r) => r.id))).values()]
     return ns.length === 0 ? found : Math.max(0, found - (await store.countSearch({ ...request, restrictTo: ns })))
   }
-  const count = await store.countBox(box, filter)
-  if (!q.filters.hideVisited || q.visited.size === 0) return count
-  const here = (await allVisited(store, q.visited)).filter((r) => r.lat5 >= box.la0 && r.lat5 <= box.la1 && r.lon5 >= box.lo0 && r.lon5 <= box.lo1)
-  const shownVisited = onlyShown(here, shownContext(q, { near: false, hideVisited: false }))
-  return Math.max(0, count - shownVisited.length)
+  return countBoxShown(store, q, box)
 }

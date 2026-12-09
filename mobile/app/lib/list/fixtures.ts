@@ -55,9 +55,17 @@ export class MemoryPlaces {
   get info() {
     return { layers: this.layers }
   }
-  async box(b: Box, f: PlaceFilter, limit: number) {
+  // The limits are the real store's (data.md 8.2): a box gives at most 5,000 rows, a nearest query 500, a search 5,000.
+  async box(b: Box, f: PlaceFilter, limit: number, o: { nearTo?: { lat5: number; lon5: number } } = {}) {
     this.calls.push('box')
-    const all = this.rows.filter((p) => inBox(p, b) && passes(p, f))
+    if (limit < 1 || limit > 5000) throw new RangeError(`box: limit ${limit} is not 1 to 5000`)
+    let all = this.rows.filter((p) => inBox(p, b) && passes(p, f))
+    const c = o.nearTo
+    if (c !== undefined) {
+      const at: [number, number] = [c.lat5 / 100_000, c.lon5 / 100_000]
+      const d = (p: PlaceRow) => distanceMetres(at, [p.lat5 / 100_000, p.lon5 / 100_000])
+      all = [...all].sort((x, y) => d(x) - d(y) || x.n - y.n)
+    }
     return { rows: all.slice(0, limit), truncated: all.length > limit }
   }
   async countBox(b: Box, f: PlaceFilter) {
@@ -66,6 +74,7 @@ export class MemoryPlaces {
   }
   async nearest(c: { lat5: number; lon5: number }, n: number, f: PlaceFilter, o?: { maxRadiusM?: number }) {
     this.calls.push('nearest')
+    if (n < 1 || n > 500) throw new RangeError(`nearest: n ${n} is not 1 to 500`)
     const at: [number, number] = [c.lat5 / 100_000, c.lon5 / 100_000]
     return this.rows
       .filter((p) => passes(p, f))
@@ -91,13 +100,15 @@ export class MemoryPlaces {
       (p) =>
         matchesSearch(placeSearchText({ name: p.name, place: p.place, kind: p.kind, artist: this.artists.get(p.n) }), query) &&
         (q.scope === 'everything' || passes(p, q.filter ?? {})) &&
+        (!q.box || inBox(p, q.box)) &&
         (!q.restrictTo || q.restrictTo.includes(p.n)),
     )
   }
   async search(q: SearchRequest) {
     this.calls.push('search')
     const all = this.matches(q)
-    return { ns: all.slice(0, q.cap).map((p) => p.n), truncated: all.length > q.cap }
+    const cap = Math.min(Math.max(1, q.cap), 5000)
+    return { ns: all.slice(0, cap).map((p) => p.n), truncated: all.length > cap }
   }
   async countSearch(q: SearchRequest) {
     this.calls.push('countSearch')

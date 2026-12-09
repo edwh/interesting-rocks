@@ -142,8 +142,11 @@ export interface SearchResult {
 export interface PlacesStore {
   /** meta + layers, read once at open. */
   readonly info: PlacesInfo
-  /** limit <= 5000. */
-  box(box: Box, f: PlaceFilter, limit: number): Promise<{ rows: PlaceRow[]; truncated: boolean }>
+  /**
+   * limit <= 5000. With `nearTo` the rows are the nearest to that point first, so a box with more places than the
+   * limit gives the ones round the point and not an arbitrary part (the list of what is in view).
+   */
+  box(box: Box, f: PlaceFilter, limit: number, o?: { nearTo?: { lat5: number; lon5: number } }): Promise<{ rows: PlaceRow[]; truncated: boolean }>
   countBox(box: Box, f: PlaceFilter): Promise<number>
   /** n <= 500 (1,000 with skipN). */
   nearest(
