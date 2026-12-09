@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { FakeClock, MemoryPrefs } from '@rocks/core/ports'
 import type { BuildDefaults } from '@rocks/core/config'
 import { fakeServices } from './adapters/fakes'
+import { FakeAppLife } from './adapters/appLife/fake'
+import { FakeHeading } from './adapters/heading/fake'
 import { FakeLog } from './adapters/log/fake'
+import { FakePosition } from './adapters/position/fake'
 import { DEV_OVERRIDES_KEY, createServices } from './services'
 
 const defaults: BuildDefaults = {
@@ -88,5 +91,23 @@ describe('createServices', () => {
     expect(services.config.serverUrl).toBe('')
     fakes.network.set({ online: false, type: 'none' })
     expect(fakes.network.listenerCount).toBe(0)
+  })
+
+  it('AU-SVC-07 the position and compass watches of the built services run only while the app is on screen [REQ-06][REQ-12]', async () => {
+    const position = new FakePosition('granted')
+    const heading = new FakeHeading()
+    const appLife = new FakeAppLife()
+    const { services } = await createServices({ native: false, defaults }, { adapters: { position, heading, appLife } })
+    const stop = services.position.watch({ highAccuracy: true }, () => undefined, () => undefined)
+    services.heading.watch(() => undefined)
+    expect(position.watcherCount).toBe(1)
+    appLife.emitBackground()
+    expect(position.watcherCount).toBe(0)
+    expect(heading.watcherCount).toBe(0)
+    appLife.emitForeground()
+    expect(position.watcherCount).toBe(1)
+    expect(heading.watcherCount).toBe(1)
+    stop()
+    expect(position.watcherCount).toBe(0)
   })
 })

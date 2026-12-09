@@ -21,6 +21,7 @@ import { createPosition } from './adapters/position'
 import { createPrefs } from './adapters/prefs'
 import { createSecureStore } from './adapters/secure'
 import { createShare } from './adapters/share'
+import { onScreenOnly } from './position/onScreen'
 import type { IrTest } from './testhooks'
 
 /** Where the person's developer-corner overrides live (architecture.md section 4). */
@@ -81,18 +82,26 @@ export async function createServices(env: ServiceEnv, hooks: IrTest | undefined,
     (typeof parts.geocoder === 'function' ? parts.geocoder({ http, clock }) : parts.geocoder) ??
     createGeocoder({ http })
 
+  const appLife = replaced.appLife ?? createAppLife({ ...adapterEnv, launchFragment: env.launchFragment })
+  // The web side uses position only while the app is on screen; the alerts plugin alone uses it in the background
+  // (alerts.md 4).
+  const onScreen = onScreenOnly(
+    { position: replaced.position ?? createPosition(env), heading: replaced.heading ?? createHeading(adapterEnv) },
+    appLife,
+  )
+
   const services: Services = {
     clock,
     prefs,
     secure: replaced.secure ?? createSecureStore(env, prefs),
     http,
-    position: replaced.position ?? createPosition(env),
-    heading: replaced.heading ?? createHeading(adapterEnv),
+    position: onScreen.position,
+    heading: onScreen.heading,
     network: replaced.network ?? createNetwork(env),
     haptics: replaced.haptics ?? createHaptics(env),
     share: replaced.share ?? createShare(env),
     files,
-    appLife: replaced.appLife ?? createAppLife({ ...adapterEnv, launchFragment: env.launchFragment }),
+    appLife,
     links: replaced.links ?? createLinks(env, log),
     alerts: replaced.alerts ?? createAlerts(),
     ads: replaced.ads ?? createAds({ http, prefs, clock, config, log }),
