@@ -16,67 +16,55 @@ review pages, export to the corrections file, download and delete my data, deplo
 its tests pass, but it is not deployed anywhere. Sign-in and reports in the app are being built and
 proved against that server now.
 
-## Right now (9 December, 15:25)
+## Right now (9 December, 19:20)
 
-Live: Android 0.2.0 on Google Play, on internal testing and on open testing for the United Kingdom and Ireland
-(approved at 14:15); the server at 0.2.0; the website with the owner's simpler logo, the Play link and the film.
-The code is `main` of the app's own private GitHub repository (the git remote `app`); nothing of the app goes to
-the two public remotes.
+Live:
 
-In hand, most important first. The token pool was nearly spent when this was written: if the work stopped, this
-is where to pick each piece up.
+- **Android 0.2.1** (20100) on Google Play, on internal testing and on open testing for the United Kingdom and
+  Ireland (Google approved it at 17:35), with the owner's simpler logo on the listing.
+- **iPhone and iPad** on TestFlight for internal testing: 0.2.1, build 20100.106, one universal build with the
+  wide-window layout, made with Xcode 27.3.0 (`ios-release.md`). A public TestFlight link exists (an external
+  group); two earlier builds wait for Apple's beta review, and the newest joins the queue when they are through.
+- **The server** at 0.2.1 with review round 3's fixes; place data revision 3 served, and
+  `scripts/app/baseline.json` names it (a release that carries data counts as publishing it: `play-release.md`).
+- **The website** with the Play link by default, the simpler logo and the fixed map page.
+- **The source checker** (`scripts/checker/`) with its weekly timer, Sundays at about 03:30.
+- **The code** is `main` of the app's own private GitHub repository (the git remote `app`); CircleCI runs the
+  ordinary checks on every push and the iPhone pipeline on request. Nothing of the app goes to the two public
+  remotes.
 
-1. **Version 0.2.1** (the first round of improvements). On the branch already: the flaws found in 0.2.0 (the
-   Welcome words, a search result as a starting point, the menu rows, a long address, the status bar, the sea
-   colour north-east of Britain, "right here", the new website address, places with very long names, Back to
-   the menu); the silence rule for alerts (`design/alerts.md`, D-ALERT-26: when no position comes for a while the
-   phone is asked for precise positions for a bounded time); the simpler logo everywhere; a line on the alerts
-   screen about a phone on silent. Still running: the emulator scenarios brought back to green
-   (`make verify-emulator`), then the release build and its roll-out to internal testing. If that was cut off:
-   give the scenarios an hour at most, then cut 0.2.1 as `play-release.md` says (VERSION, `make sync-version`,
-   the release checkout, the release script, a quick try on the emulator over 0.2.0) and put it on internal
-   testing. Then, in the Play Console: the new store icon and feature graphic (`store/play/icon-512.png`,
-   `store/play/feature-1024x500.png`; the Console still shows the first logo), the same version code added from
-   the library to open testing, and the changes sent for review.
-2. **The iPhone build** (REQ-20, decision I-22, `ios-release.md`). At Apple the app's identifier and its App
-   Store profile exist under the firm's team. CircleCI: the project is set up for the private repository under
-   the owner's own CircleCI organisation, with the context `interesting-rocks-ios`. The branch `ios-first-run`
-   (pushed) holds commits that are not yet on `places-app`: a parameter `ios_mac` that runs the Linux jobs alone,
-   a fix for a race between the test fixtures on a fresh checkout, the `data` job installing the packages the
-   licence check needs, and the notes. Merge them when the Linux jobs are green. No Mac run has been used (the
-   owner agreed to at most five for the first build). Waiting for the owner: he must sign in to App Store Connect
-   in the Chrome that is driven for him before the app record can be made (Apple has no API for that). Then: the
-   trial with the Mac (`ios_upload=false`), its fixes, the upload, and TestFlight internal testing with the owner
-   as the tester. Nothing is submitted for Apple's review.
-3. **The source checker** (`scripts/checker/`, asked for on 9 December): being built; after the build an
-   adversarial review, fixes, then its weekly timer is installed. If cut off: carry on from
-   `git log -- scripts/checker` and the tool's own README.
-4. **The website's default**: done. `scripts/site/build-site.sh` without `--test` links to the app's Play page by
-   itself, and `scripts/site/deploy-site.sh --apply` refuses a build that asks people to join by email.
+In hand, most important first:
 
-For the owner now, not only before a network (review 3, PC-1): the 1,196 London ghost signs rest on one email
-("If you want to grab a KML file from our map, please feel free", quoted in `scripts/layers/ghostsigns/london.py`),
-which says nothing of commercial use or of passing the data on. The app already carries the advertisement slot
-(I-21: Play's "contains ads" is yes, and the publisher is a trader), and the data is passed on as downloadable
-files (the places database at `/data/` and the website's map JSON). Write to him saying the app is free with
-advertisements, that the app and website make the data downloadable, and that a subscription may come; ask for a
-licence (CC BY 4.0 would fit) or a permission naming those uses; record his exact words in `london.py` and the
-README row. Until then the credits page's "Every place ... comes from a source whose licence allows reuse" is not
-strictly true of this layer. If he says no, rebuild the layer without the `london.py` merge (filtering the London
-records out would also drop the openly licensed Commons and Geograph pins merged into them).
+1. **Version 0.2.2.** One agent is still finishing: the map's own position watch stopping when the app is not
+   on screen (a battery fault: with exploring on, GPS stayed on), the search results under the map's controls,
+   the resume rule of decision I-34, the offer's words, `make verify-emulator` as one command. Already on the
+   branch for 0.2.2: review round 3's fixes in the app (what a person writes belongs to their account: migration
+   3 of the phone's user database, decision I-36; the alert engines no longer hold precise positioning for a
+   phone lying still, and their silence timer counts sleep, decision I-35), and the wide-window layout
+   (`design/ux.md` 1.5). Before 0.2.2 is released: on the emulator, an upgrade from 0.2.1 with real marks and a
+   queued report (migration 3), EM-ALERT-12, and the two new scenarios the alerts fixer described (coarse
+   positions from one spot; the alarm while the phone is idle). Then internal testing, then open testing, then
+   an iPhone build of the same commit.
+2. **When Apple approves a beta build:** put the public TestFlight link in `scripts/site/ios-beta-url.txt` (one
+   line; the link is in the private iPhone notes), commit, build the site without `--test`, deploy; send the
+   mail that was promised to the outside tester the owner added (the private iPhone notes say what was
+   promised); submit the newest build if Apple still wants that.
+3. **Adverts:** branch `ads-admob`, in a checkout of its own, finished and not merged; `docs/app/ads-release.md`
+   on that branch lists the steps. It waits for the owner's word: the app and banner unit in the advertising
+   account, `app-ads.txt` on the website, and a build that carries the kit (the store's declarations change
+   first). The advertising plugin must stay out of the iPhone build.
+4. **The source checker's first runs** wait for a person to accept them (`scripts/work/checker/latest/report.md`;
+   the caves and follies run changes nine ids once and lists the aliases to add). Nothing has been accepted.
+5. **The old public map** (the Pages site) still has the flaw review 3 found on the website's map (WS-01); the
+   fix is in `js/main.js` and `js/modal.js` here, and publishing it is a push to the public remote, which needs
+   the owner's word.
 
-Before any advertising network or subscription goes live (the owner asked on 9 December whether they change the
-terms of the data): settle the ghost signs as above; move the online map pictures off OpenStreetMap's own tile servers to a paid or self-hosted service; give
-trips a router of our own or a paid one; add any advertising or billing library to
-`LICENSE-ADDITIONAL-PERMISSIONS.md`. Everything else in the usage table allows commercial use as it stands.
-
-For the owner to settle, none of it holding work up: whether a sign-in link opened in a browser should need a
-short code the asking phone shows (review 3, WS-02: today, as S-18 and D-API-12 specify, a person who taps the
-button in a sign-in mail they did not ask for signs a stranger's phone into their account, which then reads their
-reports' positions; the App Links path, which carries the phone's own bearer, would need no code); the judgement calls in `store/play-declarations.md`
-section 14 (the content rating answered "nudity: yes" for photographs of sculpture; location declared as shared
-with the map-tile service); whether a switch "buzz even when the phone is on silent" is wanted; the questions
-at the end of `docs/research/sources-poland-lithuania.md`.
+For the owner to settle, none of it holding work up: the judgement calls in `store/play-declarations.md` section
+14 (the content rating answered "nudity: yes" for photographs of sculpture; location declared as shared with the
+map-tile service); whether a switch "buzz even when the phone is on silent" is wanted; whether a sign-in mail
+should carry a code to match (review 3, WS-02); the permission for the London ghost signs before any advert
+(review 3, PC-1); whether the checker's AI step stays on for the timer and whether a failed check should send
+mail; the questions at the end of `docs/research/sources-poland-lithuania.md`.
 
 ## Where it stood earlier (9 December, 14:00)
 

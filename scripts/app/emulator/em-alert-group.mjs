@@ -23,7 +23,10 @@ await scenario('EM-ALERT-08', 'places close together become one grouped alert, a
   try {
     await freshApp({ parkAt: TRAIL_ROUTE[0] })
     await goHome()
-    await walk(TRAIL_ROUTE.slice(1))
+    // Real positions at walking pace to 250 m south, then the last step to the middle of the trail put in with its time
+    // (a minute and more for 250 m): a paced walk of real positions would come into one place's radius before the others.
+    await walk(TRAIL_ROUTE.slice(1, 2))
+    await injectWalk([TRAIL_ROUTE[2], [metresNorth(TRAIL_MID.lat, 5), TRAIL_MID.lon]], { stepMs: 70_000 })
     const cluster = await waitNotification('the grouped alert', (n) => n.tag?.startsWith('alert-') && !n.summary, { timeoutMs: 60_000 })
     if (alertNotifications().length !== 1) throw new Error(`${alertNotifications().length} alerts, not one`)
     if (cluster.title !== '4 places near you') throw new Error(`title "${cluster.title}"`)

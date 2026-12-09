@@ -71,5 +71,10 @@ test('ST-EMAL-07 a walk goes at walking pace: each leg is at most 4 m/s times th
   assert.ok(Math.abs(distM(from, leg) - 20) < 0.01, `${distM(from, leg)}`)
   assert.ok(WALK_MPS < 6, 'under the engine speed gate')
   assert.equal(nextLeg(from, to, { sinceMs: 60_000 }), to)
-  assert.ok(Math.abs(distM(from, nextLeg(from, to, { sinceMs: 0 })) - 5) < 0.01, 'at least 5 m, so a walk always moves')
+  assert.ok(Math.abs(distM(from, nextLeg(from, to, { sinceMs: 0 })) - 10) < 0.01, 'at least 10 m, so a walk always moves')
+  // Less than 10 m would be left: the leg goes to the target (a 5 m minimum distance would drop so short a last step).
+  assert.equal(nextLeg(from, to, { sinceMs: 41_000 }), to)
+  assert.notEqual(nextLeg(from, to, { sinceMs: 36_000 }), to)
+  // A request with a minimum distance of 30 m: no leg is shorter than the minimum given.
+  assert.ok(Math.abs(distM(from, nextLeg(from, to, { sinceMs: 1000, minM: 35 })) - 35) < 0.01)
 })

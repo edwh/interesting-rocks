@@ -21,6 +21,12 @@ bundle id and its App Store profile at Apple (through the API), the app record (
 API cannot create one), the CircleCI project for the private repository with the context `interesting-rocks-ios`,
 the TestFlight test information and an internal group that is offered every build.
 
+Apple's mail on the second build (0.2.1, 20100.70) raised two things, both dealt with on 9 December: the build must be
+made with the iOS 27 SDK from April 2027 (the pipeline's Xcode is now the parameter `ios_xcode`, default 27.3.0,
+after a trial run built, launched and archived the app with it), and Info.plist must carry
+`NSLocationAlwaysAndWhenInUseUsageDescription` because the position plugin's code can reach that API (added, with the
+same words as location while in use; the app never asks for "always").
+
 Not proved yet, because only a real iPhone can show it: location and the compass, links opening the app, the
 sign-in link coming back from Safari, haptics, alerts while the app is open. Apple's warning on the upload: from April
 2027 an upload must be built with the iOS 27 SDK (a newer Xcode on the Mac executor).

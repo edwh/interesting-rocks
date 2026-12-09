@@ -5,6 +5,8 @@
  "workRaw": "scripts/work/raw",
  "keepRuns": 8,
  "maxDiskGB": 6,
+ "keepAccepts": 5,
+ "keepDays": 365,
  "minFreeGB": 15,
  "load": { "max": 16, "waitMinutes": 240, "everyMinutes": 10 },
  "jobTimeoutMinutes": 150,

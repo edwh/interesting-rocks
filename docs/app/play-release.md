@@ -26,6 +26,13 @@ release is built unsigned and Gradle says so.
    and `mobile/` of that checkout only.
 2. Raise `VERSION` for a new upload (`versionCode = MAJOR*1000000 + MINOR*10000 + PATCH*100 + RESPIN`, so 0.1.0 is
    10000; Play will not take the same code twice, so use RESPIN for a rebuild of the same version).
+   The place data the build carries counts as published the moment the build is released. So before a release: if
+   `make data` gives other content than `scripts/app/baseline.json` names under the same date and revision, raise
+   `scripts/app/data-revision.txt` first (the build refuses otherwise); and after the release, when that data is also
+   put on the server, write the baseline (`node --disable-warning=ExperimentalWarning scripts/app/build-app-db.mjs
+   --write-baseline`) and commit it. On 9 December 0.2.1 went out carrying revision 2 while the baseline still named
+   revision 1, so a later change to photo credits built as a second, different revision 2 unnoticed; revision 3
+   put that right.
 3. Run `scripts/app/release-aab.sh`. It runs `make data`, the web build with `IR_BUILD=release` and the live
    server's address and data address (`https://interesting-rocks.org`; version 0.1.0 was built with neither),
    `npx cap sync android`, and `./gradlew --no-daemon :app:bundleRelease :app:assembleRelease`, then

@@ -130,11 +130,13 @@ test('IOS-PROJ-04 Info.plist: the name, the location reason in the catalogue\'s 
   assert.equal(info.CFBundleShortVersionString, '$(MARKETING_VERSION)')
   assert.equal(info.CFBundleVersion, '$(CURRENT_PROJECT_VERSION)')
   assert.equal(info.NSLocationWhenInUseUsageDescription, catalogue['ios.location_when_in_use'])
+  // Apple requires this reason whenever the code can reach the "always" API (ITMS-90683); the app never asks for it
+  assert.equal(info.NSLocationAlwaysAndWhenInUseUsageDescription, catalogue['ios.location_when_in_use'])
   assert.equal(info.ITSAppUsesNonExemptEncryption, false)
   assert.equal(info.UILaunchStoryboardName, 'LaunchScreen')
   // decision I-22: no background location, no notifications, camera or photos until Swift of our own needs them
   for (const k of [
-    'NSLocationAlwaysAndWhenInUseUsageDescription', 'NSLocationAlwaysUsageDescription', 'NSCameraUsageDescription',
+    'NSLocationAlwaysUsageDescription', 'NSCameraUsageDescription',
     'NSPhotoLibraryUsageDescription', 'NSPhotoLibraryAddUsageDescription', 'NSUserTrackingUsageDescription',
     'NSMicrophoneUsageDescription', 'NSContactsUsageDescription', 'NSMotionUsageDescription', 'UIBackgroundModes',
     // the release talks to the live server over HTTPS only; a test build adds its own exception in CI

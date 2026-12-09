@@ -14,8 +14,8 @@ DEST="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 NODE="$(type -P node || true)"
 [ -n "$NODE" ] || { echo "node is not on PATH: open a shell where node works and run this again" >&2; exit 1; }
 NODE="$(readlink -f "$NODE")"
-MAJOR="$("$NODE" -p 'process.versions.node.split(".")[0]')"
-[ "$MAJOR" -ge 22 ] || { echo "Node 22 or newer is needed (found $MAJOR)" >&2; exit 1; }
+# Node 22.18 or newer: the checker imports TypeScript files. Tested by loading its modules, as the service will.
+bash "$HERE/check-node.sh" "$NODE" "$REPO"
 PY="$(type -P python3 || true)"
 [ -n "$PY" ] || { echo "python3 is not on PATH" >&2; exit 1; }
 # The folders the service needs on its PATH: Node's, the claude tool's (when installed; without it the advisory

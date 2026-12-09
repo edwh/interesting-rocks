@@ -32,7 +32,10 @@ changes anything.
    built in `osm/index.new/` and each file then moved over the old one, so a kept run's copy of the index never
    changes and a failed build leaves the old index whole. The extract is deleted at the end of the run, and an
    extract (or part of one) left by a run that was stopped is deleted at the start of the next. There is never a
-   second copy. A download needs 15 GB free besides the extract.
+   second copy. A download needs 15 GB free besides the extract. The sculpture job looks its OSM elements up by
+   id, which needs the full extract: the run's own when it downloaded one, otherwise the shared one in
+   `scripts/work/raw/osm` whatever its age (linked into the copy, never copied), and only when there is neither
+   does it ask Overpass, as its script does by itself without an extract (one query; the report's notes say which).
 5. **The fetches.** The due jobs run one at a time, with the same commands the pipeline uses, at the lowest CPU
    and disk priority, with a time limit (150 minutes each). Raw caches start empty, so a source is really re-read;
    the only seeds are caches of photo look-ups an ordinary refresh would reuse (`sculpture/photos.json`,
@@ -58,7 +61,9 @@ changes anything.
    `scripts/work/layers/` files as its starting point (copied). (b) Each place the map would show against the
    committed `data/layers/*.json`, by id. The same records in another order give the same report.
 9. **Sorting.** Each change is routine, needs judgement, or is an alarm, with the reasons written down. See below.
-10. **The report** goes into `runs/<name>/report.json` and `report.md`. The copy of the repository is deleted;
+10. **The report** goes into `runs/<name>/report.json` and `report.md`. Text from the sources, the scripts' logs and
+    the AI step is escaped in `report.md`, so a place name cannot make a link, an image or a table cell there; and
+    the page lists the alarms without a ready-made command that names them all. The copy of the repository is deleted;
     the fetched source files, the built layers and the OSM index the run used are kept for accepting.
 11. **The AI step** (optional) gives advice on queued judgement items. See below.
 
@@ -177,7 +182,9 @@ photos with `node scripts/photos/geograph.mjs` if the build says so, and commit 
 later at random, catching up after the machine was off) into `~/.config/systemd/user`, filling in the full paths
 of Node and the folders of `python3` and the `claude` tool (a user service has no login shell), and checks them
 with `systemd-analyze`. Add `--enable` to start the timer. The service runs at the lowest CPU and disk priority
-with a 12-hour limit. Run `install.sh` again after Node is upgraded (its path is written into the service).
+with a 12-hour limit. Run `install.sh` again after Node is upgraded (its path is written into the service). It
+refuses a Node that cannot load the checker (`check-node.sh`): the checker imports TypeScript files from `core/`,
+which needs Node 22.18 or newer.
 
 It is installed and enabled on the maintainer's machine since 9 December 2026 (lingering is on, so it runs
 without a login). See it with `systemctl --user list-timers rocks-source-check.timer` and
@@ -209,7 +216,9 @@ Everything the checker writes is under `scripts/work/checker/` (outside git):
 | `accepts/<id>/` | what an accept replaced, for undo, and what it left |
 | `lock`, `notes.log` | the lock; runs that stood down, stale locks taken over, interruptions, old runs removed |
 
-At most 8 runs and 6 GB are kept; the oldest go first.
+At most 8 runs and 6 GB are kept; the oldest go first. Only the newest 5 accepts keep their backups
+(`keepAccepts`; each holds the data files and the accepted work files, some 80 to 130 MB), so only those can be
+undone. Lines of `notes.log` and verdicts in `judged.json` are kept for a year (`keepDays`).
 
 ## Settings
 
@@ -236,4 +245,10 @@ the AI step with a stand-in and its queue, the lock (stale by process, boot, pro
 runs, the OSM index swap and a left-over extract, accept and undo (layers changed through claims, newest first,
 files changed since), Ctrl-C during a fetch, a lock with a fetch left running, a run killed outright and resumed,
 the run's deadline, the exit codes and status warning, and one run through the command line from fixture sources
-to a finished report. No network; the clock is `CHECKER_NOW`.
+to a finished report. `guards.test.mjs` holds a test for each guard a deliberately broken copy of the code once got
+past (accept after a later accept or with a failing build, undo of a data file an accept made, the AI step's
+spending cap and the AI step in a run, the accepted copy standing in for a failed or not-due source, pruning, the
+time limit stopping a command's children, the request counting, same-name pairing, the fetch environment, a working
+file changed by hand); `osm-run.test.mjs` runs the OpenStreetMap step through the command line with a stand-in
+Geofabrik; `unchecked.test.mjs` the writers' layer; `keep.test.mjs` the limits on accepts, notes and verdicts.
+No network; the clock is `CHECKER_NOW`.

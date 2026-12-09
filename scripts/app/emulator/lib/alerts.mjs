@@ -128,12 +128,25 @@ export const goHome = async () => {
 
 export const appIsResumed = () => sh('dumpsys activity activities | grep -E "topResumedActivity"', { allowFail: true }).includes(APP_ID)
 
+/** The other builds of the app (the release package, installed to try a store build on this emulator). */
+export const OTHER_BUILDS = ['io.github.edwh.interestingrocks', 'io.github.edwh.interestingrocks.dev'].filter((p) => p !== APP_ID)
+
+/**
+ * Stops any other build of the app that is installed here. A store build left exploring (seen on 9 December: 0.2.1,
+ * whose map kept its GPS watch behind the home screen) gives positions to every request and puts its own notices on
+ * the shade, so a scenario would prove nothing about this build. It is stopped, never uninstalled.
+ */
+export function stopOtherBuilds() {
+  for (const p of OTHER_BUILDS) sh(`am force-stop ${p}`, { allowFail: true })
+}
+
 /**
  * A clean start of the app with the permissions granted (or not), the welcome sheet closed, the settings the scenario
  * wants and, unless `explore` is false, exploring started from the page's own command. Returns when the plugin runs.
  */
 export async function freshApp({ grant = true, settings = QUIET_OFF, high = true, explore = true, parkAt = null } = {}) {
   collapseShade() // a previous scenario may have left the shade open, and Back would close that and not the app's layer
+  stopOtherBuilds()
   forceStop()
   pmClear()
   if (grant) grantAll()
@@ -219,11 +232,15 @@ let lastSent = null
 export const WALK_MPS = 4
 export const distM = (a, b) => Math.hypot((b[0] - a[0]) * 111_320, (b[1] - a[1]) * 111_320 * Math.cos((a[0] * Math.PI) / 180))
 
-/** The next position of a walk from `from` towards `to`: at most `paceMps` times the seconds since the last one (5 m at least). */
-export function nextLeg(from, to, { sinceMs, paceMps = WALK_MPS }) {
+/**
+ * The next position of a walk from `from` towards `to`: at most `paceMps` times the seconds since the last one, `minM`
+ * at least, and never leaving less than `minM` to go: a request delivers no position that moved less than its minimum
+ * distance (5 m at level 0, 30 m at level 1), so `minM` is that plus a margin.
+ */
+export function nextLeg(from, to, { sinceMs, paceMps = WALK_MPS, minM = 10 }) {
   const d = distM(from, to)
-  const step = Math.max(5, (paceMps * sinceMs) / 1000)
-  if (d <= step) return to
+  const step = Math.max(minM, (paceMps * sinceMs) / 1000)
+  if (d <= step + minM) return to
   const f = step / d
   return [from[0] + (to[0] - from[0]) * f, from[1] + (to[1] - from[1]) * f]
 }
@@ -238,9 +255,10 @@ export function nextLeg(from, to, { sinceMs, paceMps = WALK_MPS }) {
  */
 export async function walk(points, { settleMs = 800 } = {}) {
   let decided = 0
+  let minM = ((await dumpState()).plan?.minDistM ?? 30) + 5
   for (const target of points) {
     for (;;) {
-      const here = lastSent ? nextLeg(lastSent.p, target, { sinceMs: Date.now() - lastSent.at }) : target
+      const here = lastSent ? nextLeg(lastSent.p, target, { sinceMs: Date.now() - lastSent.at, minM }) : target
       const [lat, lon] = here
       const before = (await dumpState()).status.lastFixAtMs ?? 0
       const sentAt = deviceNowMs()
@@ -250,6 +268,7 @@ export async function walk(points, { settleMs = 800 } = {}) {
         return (s.status.lastFixAtMs ?? 0) > before ? s : null
       }, { timeoutMs: 60_000, everyMs: 700 })
       decided++
+      minM = (st.plan?.minDistM ?? 30) + 5
       const minGap = Math.max(0, Math.round((st.plan?.intervalMs ?? 20_000) / 2)) + settleMs
       const wait = sentAt + minGap - deviceNowMs()
       if (wait > 0) await until('the location request\'s minimum interval', () => deviceNowMs() >= sentAt + minGap, { timeoutMs: wait + 5_000, everyMs: 300 })

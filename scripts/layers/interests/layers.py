@@ -11,11 +11,21 @@ from q import sparql
 from op import op, osm_extract
 RAW=os.environ.get('LAYER_RAW',build.R);os.makedirs(RAW,exist_ok=True)
 Qd=H+'/queries/'
+NO_NI_FILTER={'caves'}  # the Northern Ireland filter times the cave query out; build.ingb leaves NI out by position
+def wd_query(theme,c):
+    tpl=open(Qd+'wikidata-theme.rq').read()
+    clause='VALUES ?cls{wd:%s}'%c if theme=='trees' else '?cls wdt:P279* wd:%s.'%c
+    ni='' if theme in NO_NI_FILTER else 'FILTER NOT EXISTS{?s wdt:P131* wd:Q26}'
+    return tpl.replace('{CLASS_CLAUSE}',clause).replace('{NI_CLAUSE}',ni)
+# The query service answers in no fixed order (it differs between its servers), and build.merge keeps the first of
+# two records it takes for one place (its name, its id): so the rows are taken in a fixed order, and the items are
+# returned by Q number, and the same answer always gives the same records.
+ROW=('s','co','p','art','locLabel','inc','cls','clsLabel','sLabel','sDescription')
+def row_key(b):return tuple(b.get(k,{}).get('value','') for k in ROW)
 def wd_fetch(theme):
-    out={};tpl=open(Qd+'wikidata-theme.rq').read();cl=json.load(open(Qd+'wikidata-themes.json'))[theme]
+    out={};cl=json.load(open(Qd+'wikidata-themes.json'))[theme]
     for c in cl:
-        clause='VALUES ?cls{wd:%s}'%c if theme=='trees' else '?cls wdt:P279* wd:%s.'%c
-        for b in sparql(tpl.replace('{CLASS_CLAUSE}',clause)):
+        for b in sorted(sparql(wd_query(theme,c)),key=row_key):
             qid=b['s']['value'].split('/')[-1]
             d=out.setdefault(qid,{'q':qid,'photos':[],'cls':set()})
             d['name']=b['sLabel']['value'];d['desc']=b.get('sDescription',{}).get('value','')
@@ -26,7 +36,7 @@ def wd_fetch(theme):
             if 'inc' in b:d['inc']=b['inc']['value'][:4]
         time.sleep(3)
     for d in out.values():d['cls']=sorted(d['cls'])
-    return list(out.values())
+    return sorted(out.values(),key=lambda d:int(d['q'][1:]))
 LAT=[49.8,51.5,52.5,53.5,54.5,55.5,57,61];LON=[-8,-3,2]
 def osm_fetch(k):
     q=open(Qd+'osm-%s.overpassql'%k).read();seen={}

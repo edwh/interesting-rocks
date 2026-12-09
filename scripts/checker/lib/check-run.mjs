@@ -13,7 +13,7 @@ import { waitForLoad } from './load.mjs'
 import { makeTree } from './shadow.mjs'
 import { runCommand } from './run-command.mjs'
 import { startCountingProxy, countingEnv, readNodeCounts, addCounts } from './requests.mjs'
-import { prepareOsm, linkIntoTree, unlinkPbf, UA } from './osm.mjs'
+import { prepareOsm, linkIntoTree, linkSharedExtract, unlinkPbf, UA } from './osm.mjs'
 import { probe } from './probe.mjs'
 import { sourceHealth, assessSource, assessLayer, crossLayerMoves, overridesIndex, THRESHOLDS, FAIL_MARKERS, candidateQuestion } from './rules.mjs'
 import { placeIndex } from './marks.mjs'
@@ -23,6 +23,7 @@ import { buildReport, renderMarkdown, reportJson } from './report.mjs'
 import { toItem, enqueue, judge, claudeRunner } from './judge.mjs'
 import { pruneRuns } from './retain.mjs'
 import { uncheckedSources, putPublicCopies } from './unchecked.mjs'
+import { pruneNotes, pruneJudged } from './housekeep.mjs'
 import { readJson, writeJson, fileHash, copyFile, runName, folderBytes } from './util.mjs'
 
 /** The paths of a checker folder. */
@@ -294,7 +295,13 @@ export async function runCheck(o) {
       }
       for (const s of job.reads || []) if (!produced.has(s)) putBaseline(s)
       for (const seed of globSeeds(path.join(o.repo, config.workRaw), job.seedRaw || [])) copyFile(path.join(o.repo, config.workRaw, seed), path.join(tree, config.workRaw, seed))
-      const extra = job.needsFullExtract && config.osm && !osm?.pbf ? { OSM_SOURCE: 'overpass' } : {}
+      // A job that looks OpenStreetMap elements up by id needs the full extract: this run's, else the shared one
+      // (any age), else it asks Overpass, as its script does by itself when there is no extract.
+      let extra = {}
+      if (job.needsFullExtract && config.osm && !osm?.pbf) {
+        if (linkSharedExtract(path.join(o.repo, config.osm.sharedDir), treeOsm)) notes.push(`${job.name}: OpenStreetMap elements looked up by id in the shared extract in ${config.osm.sharedDir}, as this run did not download one`)
+        else { extra = { OSM_SOURCE: 'overpass' }; notes.push(`${job.name}: OpenStreetMap elements looked up by id through Overpass: there is no full extract on this machine`) }
+      }
       const logFile = path.join(runDir, 'logs', `${job.name}.log`)
       log(`fetch ${job.name}: ${job.commands.join(' ; ')}`)
       let res = { exitCode: 0, timedOut: false, seconds: 0 }
@@ -458,6 +465,9 @@ export async function runCheck(o) {
     live.tree = null
     const removed = pruneRuns({ runsDir: p.runs, keep: config.keepRuns, maxBytes: config.maxDiskGB * 2 ** 30 - folderBytes(p.osm), protect: [name] })
     if (removed.length) note(p, finished, `removed old runs: ${removed.join(', ')}`)
+    // The notes log and the AI step's verdicts keep a year (keepDays).
+    pruneNotes(p.notes, finished, config.keepDays ?? 365)
+    pruneJudged(p.judged, finished, config.keepDays ?? 365)
     log(`check ${name} done: ${report.findings.alarms.length} alarms; report at ${path.relative(o.repo, path.join(runDir, 'report.md'))}`)
 
     if (o.judge) {
