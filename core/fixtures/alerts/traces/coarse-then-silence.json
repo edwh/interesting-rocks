@@ -1,7 +1,7 @@
 {
   "format": 1,
   "name": "coarse-then-silence",
-  "about": "A phone in a drawer that gets one 900 m cell position, 800 m from a well, and then nothing at all, or only more cell positions from where it lies. The one coarse position asks for high accuracy for at most 120 s; then the stationary level, and high accuracy again for 120 s at most every 10 minutes for as long as nothing better comes. A timer is always due. A cell position from another mast, within the two accuracies of the first, is not a movement (alerts.md 4.7 rules 6 and 7; review 3 FA-01).",
+  "about": "A phone in a drawer that gets one 900 m cell position, 800 m from a well, and then nothing at all, or only more cell positions from where it lies. The one coarse position asks for high accuracy for at most 120 s; then the stationary level, and high accuracy again for 120 s at most every 10 minutes for as long as nothing better comes. A timer is always due. A cell position from another mast, within the two accuracies of the first, is not a movement. Such a position does what the silence rule had due by its time, so a burst starts and ends on time while they come even when Android delivers the alarm late (alerts.md 4.7 rules 6 and 7, 8.3; review 3 FA-01 and FA-02).",
   "policyVersion": 1,
   "startWall": "2026-06-14T20:00:00Z",
   "utcOffsetMin": 0,
@@ -37,6 +37,14 @@
     { "t": 1460000, "silence": true,
       "expect": { "request": { "priority": "high", "intervalMs": 5000, "minDistM": 5, "maxDelayMs": 0 }, "silenceDue": 1580000 } },
     { "t": 1580000, "note": "2 minutes of high accuracy in every 12 for as long as this lasts", "silence": true,
-      "expect": { "request": { "priority": "balanced", "intervalMs": 120000, "minDistM": 50, "maxDelayMs": 240000 }, "silenceDue": 2180000 } }
+      "expect": { "request": { "priority": "balanced", "intervalMs": 120000, "minDistM": 50, "maxDelayMs": 240000 }, "silenceDue": 2180000 } },
+    { "t": 2200000, "note": "the phone is idle and the alarm for 2180000 has not come yet; a cell position that is not a movement does what was due: the next try, from now",
+      "fix": { "lat": 54.00000, "lon": -2.00000, "acc": 900 },
+      "expect": { "alert": null, "reason": "accuracy", "request": { "priority": "high", "intervalMs": 5000, "minDistM": 5, "maxDelayMs": 0 }, "silenceDue": 2320000 } },
+    { "t": 2330000, "note": "nor has the alarm for the burst's end: the next such position ends it, and the wait counts from now",
+      "fix": { "lat": 54.00000, "lon": -2.00000, "acc": 900 },
+      "expect": { "alert": null, "reason": "accuracy", "request": { "priority": "balanced", "intervalMs": 120000, "minDistM": 50, "maxDelayMs": 240000 }, "silenceDue": 2930000 } },
+    { "t": 2400000, "note": "the late alarm comes after all: nothing more was due, so nothing changes", "silence": true,
+      "expect": { "request": { "priority": "balanced", "intervalMs": 120000, "minDistM": 50, "maxDelayMs": 240000 }, "silenceDue": 2930000 } }
   ]
 }

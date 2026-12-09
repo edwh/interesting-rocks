@@ -126,15 +126,20 @@ export function silenceDue(state: PlanState, current: RequestPlan, policy: Polic
  * One that does not ask for level 0 is an ordinary position (`nextPlan`). One that does starts a burst of high accuracy,
  * bounded as the silence rule's are, when it is the first since exploring started or since a precise position showed the
  * phone moved, or when it lies farther from the last one that started a burst than their two accuracies together (the
- * phone has moved for sure, so the doubling starts again). Any other changes nothing: it is not a position for the
- * silence rule, so it neither ends a burst nor starts the clock again, and a phone lying still indoors gets high
- * accuracy for at most `planSilenceBurstMs` at the silence rule's waits. A burst that finds nothing gives way to the
- * stationary level. Returns the request now in force.
+ * phone has moved for sure, so the doubling starts again). Any other is not a position for the silence rule: it neither
+ * ends a burst nor starts the clock again, and only does at its time what the silence rule had due by then. So a phone
+ * lying still indoors gets high accuracy for at most `planSilenceBurstMs` at the silence rule's waits. A burst that
+ * finds nothing gives way to the stationary level. Returns the request now in force.
  */
 export function coarsePlan(state: PlanState, input: PlanInput, spot: CoarseSpot, current: RequestPlan, policy: Policy): RequestPlan {
   if (wantedLevel(input.nearestM, input.inside, input.stationary, policy) !== 0) return nextPlan(state, input, policy)
   const a = state.coarseAnchor
-  if (a !== null && distM(a.lat, a.lon, spot.lat, spot.lon) <= a.accM + spot.accM) return current
+  if (a !== null && distM(a.lat, a.lon, spot.lat, spot.lon) <= a.accM + spot.accM) {
+    // Not a position for the silence rule, but a moment it can act at: what was due by now is done now, so a burst ends
+    // on time while such positions come even when the platform's alarm is late (section 8.3).
+    const due = silenceDue(state, current, policy)
+    return due !== null && input.elapsedMs >= due ? silencePlan(state, input.elapsedMs, current, policy) : current
+  }
   if (a !== null) state.bursts = 0
   state.coarseAnchor = { ...spot }
   state.quietSinceMs = input.elapsedMs

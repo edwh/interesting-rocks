@@ -136,6 +136,8 @@ data class RuntimeSeams(
     val canResolve: ((Intent) -> Boolean)? = null,
     /** Asks Android for the foreground service; throws when Android refuses (a test makes it throw). */
     val serviceStarter: (Context, Intent) -> Unit = { c, i -> ContextCompat.startForegroundService(c, i) },
+    /** The silence timer (alerts.md 8.3); null means one on [scheduler], which only a test uses. */
+    val wakeTimer: WakeTimer? = null,
 ) {
     companion object {
         fun real(context: Context): RuntimeSeams {
@@ -157,6 +159,7 @@ data class RuntimeSeams(
                 foreground = ForegroundStarter { service, id, n, type -> ServiceCompat.startForeground(service, id, n, type) },
                 loader = null,
                 dirs = DataDirs(File(context.noBackupFilesDir, "data"), db, listOf(context.noBackupFilesDir, context.filesDir, db)),
+                wakeTimer = AlarmWakeTimer(context),
             )
         }
 
@@ -183,6 +186,9 @@ class AlertRuntime private constructor(val context: Context, val seams: RuntimeS
 
     val engineLoop: EngineLoop get() = seams.engine
     val scheduler: Scheduler get() = seams.scheduler
+
+    /** The silence timer: an alarm that counts deep sleep and wakes the phone (alerts.md 8.3). */
+    val wakeTimer: WakeTimer = seams.wakeTimer ?: SchedulerWakeTimer(seams.scheduler, seams.engine)
     val ids: IdSource get() = seams.ids
     val channels = Channels(context)
     val permissions = PermissionProbe(context, store)

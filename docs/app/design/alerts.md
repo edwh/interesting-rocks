@@ -677,8 +677,9 @@ Rules:
       position since exploring started or since an accepted position showed the phone 50 m from where it stood, or
       when it lies farther from the last one that asked for a burst (`coarseAnchor`) than their two accuracies
       together. That last case is a movement for sure, so the count of bursts starts again before this one is counted.
-   b. Any other changes nothing: not the level, not the silence clock, not a burst under way. It is not a position for
-      rule 6.
+   b. Any other is not a position for rule 6: it does not start the silence clock again or end a burst under way. It
+      only does at its time what rule 6 had due by then (a burst's end, the next try), as an `onSilence` call would, so
+      a burst ends on time while such positions come even when the platform's alarm is late (8.3; review 3, FA-02).
    An accepted fix is an ordinary position as before; the 50 m move of step 7 also forgets `coarseAnchor`.
 
    Why these figures. Positions over 60 m are what a phone gets indoors (Wi-Fi at 61 to 100 m, a cell mast at 500 m to
@@ -854,7 +855,7 @@ Required traces (file name, what it proves), each with the named test on both si
 | `silence-walk` | No position from a balanced request: silence steps up to high accuracy, positions step down, and a walk of 900 m to a standing stone is told at 140 m. |
 | `silence-drawer` | Bursts that find nothing double the wait to a 10-minute cap; a slower level is taken with no further position; standing still keeps the wait long; moving 50 m resets it; a coarse position counts, an unknown-accuracy one does not. |
 | `coarse-drawer` | One precise position 289 m from a well, then only 80 m Wi-Fi positions from where the phone lies: one burst of 120 s, then S and a try every 12 minutes; a coarse position 200 m on asks for high accuracy at once; level 0 held by a precise position ends after 120 s with no position (rule 6d, rule 7). |
-| `coarse-then-silence` | One 900 m cell position 800 m from a well, then nothing, or another mast's position within the two accuracies: high accuracy at most 2 minutes in 12, and a timer always due (rule 7). |
+| `coarse-then-silence` | One 900 m cell position 800 m from a well, then nothing, or another mast's position within the two accuracies: high accuracy at most 2 minutes in 12, and a timer always due; with the alarms late, such a position starts and ends the burst on time (rule 7, 8.3). |
 
 ## 5. What the native side reads
 
@@ -1219,6 +1220,31 @@ are still there. Nothing ever starts it with the app closed.
   and `onSilence` at the time `silenceDueMs` names when no position comes (section 4.7 rule 6). The controller keeps
   one timer for that, set again after each position and each silence step, never sooner than 1 s, taken down by a stop
   or a pause.
+- The silence timer (`WakeTimer`, decision I-35; review 3, FA-02) is an alarm, not a `Handler` delay: a `Handler` counts
+  on the clock that stops while the phone is in deep sleep, and the rule matters most when no position comes, which is
+  exactly when nothing else wakes the app, so with the screen off the 60 s wait and the 2-minute burst could each last
+  as long as the phone slept. `AlarmWakeTimer` asks `AlarmManager.setAndAllowWhileIdle(ELAPSED_REALTIME_WAKEUP, now +
+  delay, …)`: the elapsed clock counts deep sleep, the `_WAKEUP` type wakes the phone, and the allow-while-idle kind
+  may go off in Doze. It is inexact and needs no permission; no exact alarm (`SCHEDULE_EXACT_ALARM` or
+  `USE_EXACT_ALARM`, which would need their own declaration to Google and, from Android 14, the person's consent) and
+  no wake lock held through the wait. The alarm is a broadcast to the plugin's own `ActionReceiver` (not exported,
+  action `ACTION_SILENCE` with the wait's token); `goAsync` keeps the phone awake only while the engine thread runs the
+  silence step, and a token that is no longer the wait set (a stop, a later position) does nothing. The time asked is
+  set again only when it changes, so positions every 5 s do not each call the alarm manager.
+- What delay this can add. An inexact alarm is never early but may be late: Android batches it with other alarms, and
+  documents for the allow-while-idle kind that it dispatches them "not more than about every minute" in normal use and,
+  in low-power idle modes, at spacings "significantly longer, such as 15 minutes". So with the phone idle (screen off,
+  lying still) the 60 s wait or the 2-minute burst can run several minutes over, up to about 15. The plan tolerates it:
+  a late call acts at the time it comes and every wait after it counts from then, so lateness never makes the next
+  call early and never changes the doubling (rule 6); a coarse position that the plan otherwise ignores does what the
+  silence rule had due by its time (rule 7b), so while such positions come a burst ends on time with or without the
+  alarm. A walker is not lying still, so the phone is rarely in deep Doze; light idle still batches alarms. The
+  emulator never deep-sleeps on its own, so only a real phone shows the real figures; `adb shell dumpsys deviceidle
+  force-idle` forces the idle state on the emulator, and no scenario does that yet. `SilenceAlarmTest` (RB-ALARM-01
+  to 05) holds what is asked of the alarm manager.
+- A process killed while an alarm is set may be started once by that alarm; the receiver finds no wait set and does
+  nothing. The 15-minute tick of the auto-stop and the 60-minute location-off pause stay on the `Handler` (the
+  auto-stop is also checked on each position, and a late pause costs nothing while location is off).
 
 ### 8.4 Failure-mode table
 
@@ -1407,7 +1433,7 @@ repeated tap), `BootReceiverTest` (resume notice only when `explore_enabled`, ne
 (fake `LocationSource`: start order, plan applied, `startForeground` refused gives the resume notice, null-intent restart,
 permission and data pauses), `TapRouterTest` (cold, warm, replay from history, consumed, expired), `PluginTest` (rejection
 codes, `NOT_VISIBLE`, path check, argument validation, method list equals `definitions.ts`), `CreditStripTest` (bitmap
-drawn, credit present), `RuntimeLoadTest` (missing, corrupt and mismatched data files), `StatusTest` (status text, battery saver, heartbeat and `lastExit`), `NotifierTest` (blocked and silenced channels, picture update only while the notification is active), `FrameworkLocationSourceTest` (providers by plan, used when Play services are absent), `ServiceTest` (location-off warning and 60-minute pause).
+drawn, credit present), `RuntimeLoadTest` (missing, corrupt and mismatched data files), `StatusTest` (status text, battery saver, heartbeat and `lastExit`), `NotifierTest` (blocked and silenced channels, picture update only while the notification is active), `FrameworkLocationSourceTest` (providers by plan, used when Play services are absent), `ServiceTest` (location-off warning and 60-minute pause), `SilenceAlarmTest` (the silence timer is an inexact wake-up alarm on the elapsed clock, allowed while idle; a late one acts when it comes; a stale or stopped one does nothing).
 
 ### 12.4 Emulator (`scripts/app/emulator/`, device `emulator-5580`, harness by testing.md)
 

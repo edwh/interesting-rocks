@@ -33,6 +33,12 @@ class ManifestTest {
     }
 
     @Test
+    fun `JV-MANIFEST-08 no exact alarm and no wake lock is asked for, the silence timer being an inexact alarm (decision I-35) REQ-12`() {
+        val named = permissions().map { it.first }
+        for (p in listOf("SCHEDULE_EXACT_ALARM", "USE_EXACT_ALARM", "WAKE_LOCK")) assertFalse(p, p in named)
+    }
+
+    @Test
     fun `JV-MANIFEST-02 background location is never asked for, and any mention of it is a removal REQ-12`() {
         val mentions = permissions().filter { it.first == "ACCESS_BACKGROUND_LOCATION" }
         for (m in mentions) assertEquals("a declaration of background location, not a removal of it", "remove", m.second)

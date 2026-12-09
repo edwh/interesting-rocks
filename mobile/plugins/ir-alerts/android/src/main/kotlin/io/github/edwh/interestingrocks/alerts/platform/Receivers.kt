@@ -5,8 +5,8 @@ import android.content.Context
 import android.content.Intent
 
 /**
- * The buttons of the notifications (alerts.md 7.2): Mark visited, Not now, Stop and the running notice swiped away. One
- * receiver, not exported. `onReceive` only calls `goAsync()` and hands the work to the engine thread, which does one
+ * The buttons of the notifications (alerts.md 7.2): Mark visited, Not now, Stop and the running notice swiped away; and the
+ * silence timer's alarm (8.3), handled while the broadcast keeps the phone awake. One receiver, not exported. `onReceive` only calls `goAsync()` and hands the work to the engine thread, which does one
  * transaction (far inside the ten seconds a receiver has) and finishes the broadcast in a `finally`.
  */
 class ActionReceiver : BroadcastReceiver() {
@@ -47,6 +47,7 @@ object ActionHandler {
             }
             Intents.ACTION_STOP -> rt.controller.stop()
             Intents.ACTION_STATUS_DISMISSED -> rt.controller.onStatusDismissed()
+            Intents.ACTION_SILENCE -> rt.wakeTimer.delivered(intent.getLongExtra(Intents.EXTRA_SILENCE_TOKEN, -1L))
             else -> Unit
         }
     }

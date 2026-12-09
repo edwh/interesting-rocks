@@ -62,6 +62,8 @@ class ServiceRig(
     /** Real data files (the fixture dataset) instead of the one-place world; then the loader reads the pointer. */
     files: DataFixtures.Installed? = null,
     private val filesRoot: File? = null,
+    /** The app's own silence timer, an alarm (Robolectric's alarm manager, on the fake clock), instead of one on [scheduler]. */
+    alarms: Boolean = false,
 ) {
     val context: Application = ApplicationProvider.getApplicationContext()
     val nm: NotificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -130,6 +132,7 @@ class ServiceRig(
                 startRefused?.let { throw it }
                 androidx.core.content.ContextCompat.startForegroundService(c, i)
             },
+            wakeTimer = if (alarms) AlarmWakeTimer(context) { clock.elapsed } else null,
         )
         rt = AlertRuntime.installForTest(context, seams)
         rt.setEvents(events)

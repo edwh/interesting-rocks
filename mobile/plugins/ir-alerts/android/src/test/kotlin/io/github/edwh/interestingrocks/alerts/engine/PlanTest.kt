@@ -242,6 +242,20 @@ class PlanTest {
     }
 
     @Test
+    fun `JV-PLAN-25 a coarse call that is not a movement does at its time what the silence rule had due REQ-12`() {
+        val st = PlanState()
+        Plan.silence(st, 0, level1)
+        val high = Plan.coarse(st, near(20000), here, level1)
+        assertEquals(high, Plan.coarse(st, near(139999), here, high))
+        val rest = Plan.coarse(st, near(150000), here, high)
+        assertEquals(still, rest)
+        assertEquals(150000L + 600000L, Plan.silenceDue(st, rest))
+        val again = Plan.coarse(st, near(760000), here, rest)
+        assertEquals(0, again.level)
+        assertEquals(880000L, Plan.silenceDue(st, again))
+    }
+
+    @Test
     fun `JV-PLAN-24 a coarse position that does not ask for level 0 is an ordinary position REQ-12`() {
         val st = PlanState()
         Plan.silence(st, 0, level1)

@@ -36,6 +36,10 @@ object Intents {
     /** From the plugin's `start`, to the service, while the app is visible. */
     const val ACTION_START = PREFIX + "ACTION_START"
 
+    /** The silence timer's alarm (alerts.md 8.3), to [RECEIVER_CLASS]; [EXTRA_SILENCE_TOKEN] says which wait it was. */
+    const val ACTION_SILENCE = PREFIX + "ACTION_SILENCE"
+    const val EXTRA_SILENCE_TOKEN = "ir.silenceToken"
+
     /** The id the tap router records: an alert id, `status`, or `problem-<code>`. */
     const val EXTRA_TAP_ID = "ir.tapId"
     const val EXTRA_NAVIGATE = "ir.navigate"

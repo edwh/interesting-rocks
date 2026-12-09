@@ -234,6 +234,19 @@ describe('positions too coarse to decide on (alerts.md 4.7 rule 7, review 3 FA-0
     expect(silenceDue(st, moved, POLICY)).toBe(1020000)
   })
 
+  it('CU-ALERT-255 a coarse call that is not a movement does at its time what the silence rule had due, so a late alarm is not needed while they come (review 3 FA-02) [REQ-12]', () => {
+    const st = initialPlanState()
+    silencePlan(st, 0, level1, POLICY)
+    const high = coarsePlan(st, near(20000), here, level1, POLICY)
+    expect(coarsePlan(st, near(139999), here, high, POLICY)).toBe(high)
+    const rest = coarsePlan(st, near(150000), here, high, POLICY) // the burst's end was due at 140000
+    expect(rest).toEqual(still)
+    expect(silenceDue(st, rest, POLICY)).toBe(150000 + 600000)
+    const again = coarsePlan(st, near(760000), here, rest, POLICY) // the next try was due at 750000
+    expect([again.priority, again.level]).toEqual(['high', 0])
+    expect(silenceDue(st, again, POLICY)).toBe(880000)
+  })
+
   it('CU-ALERT-254 a coarse position that does not ask for level 0 is an ordinary position: it ends a burst and the plan moves by its rows [REQ-12]', () => {
     const st = initialPlanState()
     silencePlan(st, 0, level1, POLICY)

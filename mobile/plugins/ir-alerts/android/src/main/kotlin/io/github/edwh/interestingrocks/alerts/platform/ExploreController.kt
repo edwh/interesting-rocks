@@ -95,7 +95,6 @@ class ExploreController(private val rt: AlertRuntime) {
     private var lastWatchElapsed: Long? = null
     private var offTimer: Cancellable? = null
     private var tickTimer: Cancellable? = null
-    private var silenceTimer: Cancellable? = null
     private var modeReceiver: BroadcastReceiver? = null
     private val throttle = StatusThrottle()
     private var lastEmitted: ExploreStatus? = null
@@ -320,8 +319,7 @@ class ExploreController(private val rt: AlertRuntime) {
         offTimer = null
         tickTimer?.cancel()
         tickTimer = null
-        silenceTimer?.cancel()
-        silenceTimer = null
+        rt.wakeTimer.cancel()
         unregisterModeWatcher()
     }
 
@@ -403,14 +401,17 @@ class ExploreController(private val rt: AlertRuntime) {
 
     /**
      * Sets the one timer for the moment the engine wants to hear that no position has come: a balanced request may give
-     * nothing at all, and the engine then asks for high accuracy for a while.
+     * nothing at all, and the engine then asks for high accuracy for a while. The timer is [AlertRuntime.wakeTimer], an
+     * alarm that counts deep sleep and wakes the phone (alerts.md 8.3; review 3, FA-02).
      */
     private fun scheduleSilence() {
-        silenceTimer?.cancel()
-        silenceTimer = null
-        val due = rt.engine?.silenceDueMs() ?: return
+        val due = rt.engine?.silenceDueMs()
+        if (due == null) {
+            rt.wakeTimer.cancel()
+            return
+        }
         val delay = maxOf(SILENCE_MIN_DELAY_MS, due - clock.elapsedMs())
-        silenceTimer = rt.scheduler.after(delay) { rt.engineLoop.execute { silence() } }
+        rt.wakeTimer.set(delay) { silence() }
     }
 
     private fun silence() {
