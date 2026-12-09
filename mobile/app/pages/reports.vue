@@ -1,16 +1,28 @@
 <script setup lang="ts">
-// S-13 My reports (ux.md). The first, minimal form: the heading and the empty line. The list comes with the reports store.
+// S-13 My reports (ux.md). The container is components/reports/MyReportsPage.vue; this file navigates: a place opens on the
+// map with its card, and a draft opens again in Log a visit over that card.
+import { LAYER } from '@rocks/core/nav'
 import { t } from '@rocks/core/text'
+import MyReportsPage from '~/components/reports/MyReportsPage.vue'
 import RoutePage from '~/components/settings/RoutePage.vue'
 import { goBack } from '~/components/settings/back'
+import { openLogVisit } from '~/lib/reports/openLog'
 import { ROUTE } from '~/lib/routes'
+import { useUiStore } from '~/stores/ui'
 
 const router = useRouter()
+const ui = useUiStore()
 const back = () => goBack(router, ROUTE.REPORTS, window.history.state?.back)
+
+async function openPlace(placeId: string, log: boolean): Promise<void> {
+  await router.push(ROUTE.MAP)
+  ui.openLayer(LAYER.CARD, { key: placeId, props: { placeId } })
+  if (log) openLogVisit(ui, { placeId })
+}
 </script>
 
 <template>
   <RoutePage :title="t('reports.title')" testid="reports" @back="back">
-    <p data-testid="reports-empty">{{ t('reports.empty') }}</p>
+    <MyReportsPage @open-place="openPlace($event, false)" @continue="openPlace($event, true)" />
   </RoutePage>
 </template>
