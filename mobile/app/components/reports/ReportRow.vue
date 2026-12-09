@@ -8,10 +8,20 @@ import { t } from '@rocks/core/text'
 import { actionsFor, explainText, partRows, rowSr, statusWord, type ReportAction } from '~/lib/reports/myReports'
 import type { ReportItem } from '~/lib/reports/service'
 
-const props = withDefaults(defineProps<{ item: ReportItem; online: boolean; showPlace?: boolean }>(), { showPlace: true })
+const props = withDefaults(
+  defineProps<{
+    item: ReportItem
+    online: boolean
+    /** The place's name and "Open the place" (My reports); the card's own list leaves both out. */
+    showPlace?: boolean
+    /** The buttons its status allows (My reports); the card's list is for reading. */
+    withActions?: boolean
+  }>(),
+  { showPlace: true, withActions: true },
+)
 const emit = defineEmits<{ action: [action: ReportAction, item: ReportItem]; 'open-place': [placeId: string] }>()
 
-const actions = computed(() => actionsFor(props.item, { online: props.online }))
+const actions = computed(() => (props.withActions ? actionsFor(props.item, { online: props.online }) : []))
 const parts = computed(() => partRows(props.item))
 const explain = computed(() => explainText(props.item))
 const date = computed(() => (props.item.day ? fmtDate(props.item.day, 'short') : ''))

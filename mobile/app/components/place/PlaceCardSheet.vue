@@ -13,6 +13,11 @@ import { useMarksStore } from '~/stores/marks'
 import { useUiStore } from '~/stores/ui'
 import BottomSheet from '~/components/ui/BottomSheet.vue'
 import type { SheetSnap } from '~/components/ui/BottomSheet.vue'
+import CardCommunity from '~/components/reports/CardCommunity.vue'
+import CardLogButton from '~/components/reports/CardLogButton.vue'
+import CardMyReports from '~/components/reports/CardMyReports.vue'
+import type { LogPlace } from '~/lib/reports/openLog'
+import { useDataStore } from '~/stores/data'
 import PlaceCard from './PlaceCard.vue'
 
 const props = defineProps<{ placeId?: string; layerKey?: string }>()
@@ -66,6 +71,19 @@ function withPlace(run: (p: ActionPlace) => void | Promise<void>): void {
   if (p !== null) void run(p)
 }
 
+// ---- milestone 4: the report parts in the card's seams (components/reports/) ----
+const dataStore = useDataStore()
+/** The place as Log a visit needs it; null until it is read. */
+const logPlace = computed<LogPlace | null>(() => {
+  const tg = data.target.value
+  if (tg === null) return null
+  const p: LogPlace = { id: id.value, layer: tg.layerKey, name: tg.name, pos: [tg.lat5 / 1e5, tg.lon5 / 1e5], approx: tg.approx }
+  if (dataStore.dataVersion !== '') p.dataVersion = dataStore.dataVersion
+  return p
+})
+/** Choosing a position on the map: the card steps aside so the cross is over the map. */
+const picking = computed(() => ui.has(LAYER.PICK))
+
 function openWay(): void {
   ui.openLayer(LAYER.WAY, { key: id.value, props: { placeId: id.value } })
 }
@@ -75,7 +93,7 @@ function openPhotos(index: number): void {
 </script>
 
 <template>
-  <BottomSheet :title="title" :snap="snap" testid="card" @close="emit('close')" @snap="snap = $event">
+  <BottomSheet v-show="!picking" :title="title" :snap="snap" testid="card" @close="emit('close')" @snap="snap = $event">
     <p v-if="data.state.value === 'loading'" class="loading" data-testid="card-loading">{{ t('common.loading') }}</p>
     <PlaceCard
       v-else-if="data.model.value"
@@ -90,7 +108,11 @@ function openPhotos(index: number): void {
       @show-on-map="withPlace((p) => actions.showOnMap(p))"
       @open-way="openWay"
       @open-photos="openPhotos"
-    />
+    >
+      <template #community><CardCommunity v-if="!data.model.value.removed" :place-id="id" /></template>
+      <template #log><CardLogButton v-if="!data.model.value.removed" :place-id="id" :place="logPlace" /></template>
+      <template #mine><CardMyReports :place-id="id" /></template>
+    </PlaceCard>
   </BottomSheet>
 </template>
 
