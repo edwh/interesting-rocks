@@ -56,6 +56,8 @@ the reviews cite.
 
 > Position data is desirable to include along with accuracy, can help place things. (9 December 2026)
 
+> Code should be AGPL, or whatever [the owner's other app] is. (9 December 2026)
+
 ## Requirements
 
 | Id | Requirement | How we know it is met |

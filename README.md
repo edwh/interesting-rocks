@@ -110,7 +110,9 @@ dropped by the build.
 
 ## Licence
 
-Code: MIT (see LICENSE). Data files in `data/` keep their sources' licences: files derived from
+Code: GNU Affero General Public License, version 3 only (see `LICENSE`, and the additional permission for
+Google Play services in `LICENSE-ADDITIONAL-PERMISSIONS.md`). Versions published before 9 December 2026 were
+under the MIT licence. Data files in `data/` keep their sources' licences: files derived from
 OpenStreetMap are available under the Open Database Licence (ODbL); listed-building data under the Open
 Government Licence v3.0; Wikidata-derived data is CC0. Photos are not covered by this repository's
 licence: each is credited with its author and licence. Map tiles and data © OpenStreetMap contributors.

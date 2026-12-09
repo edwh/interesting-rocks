@@ -24,7 +24,7 @@ test.describe('the credits page', () => {
     await expect(page.getByRole('link', { name: 'Open Database Licence' })).toBeVisible()
     for (const f of ['Newsreader', 'IBM Plex Sans', 'IBM Plex Mono']) expect(text).toContain(f)
     expect(text).toContain('SIL Open Font Licence')
-    expect(text).toContain('MIT licence')
+    expect(text).toContain('GNU Affero General Public License, version 3')
     await expect(page.getByRole('link', { name: 'github.com/edwh/goldsworthy-map' })).toHaveAttribute('href', 'https://github.com/edwh/goldsworthy-map')
     expect(text).toMatch(/Wikimedia Commons/)
     expect(text).toMatch(/Geograph/)

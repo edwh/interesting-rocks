@@ -2,7 +2,7 @@
   "name": "interesting-rocks-mobile",
   "version": "0.1.0",
   "private": true,
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "scripts": {
     "prepare:nuxt": "nuxt prepare",
     "generate": "nuxt generate",

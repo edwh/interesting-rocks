@@ -18,8 +18,8 @@ export const DEFAULT_PHOTO_BASE = 'https://edwh.github.io/interesting-rocks/'
 
 export const LICENCE_NOTICE =
   'This database combines records under several licences, listed for each layer. Records derived from OpenStreetMap ' +
-  'are available under the Open Database Licence 1.0. The Interesting Rocks code is MIT licensed; that licence does ' +
-  'not cover this data.'
+  'are available under the Open Database Licence 1.0. The Interesting Rocks code is under the GNU AGPL version 3; that licence ' +
+  'does not cover this data.'
 
 export const DATA_LICENCES = [
   { name: 'Open Database Licence 1.0', url: 'https://opendatacommons.org/licenses/odbl/1-0/' },

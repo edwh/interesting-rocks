@@ -2231,7 +2231,7 @@ column, as given; review 2, AP-08). The place card also shows its own layer's
 "Data:" line. The attribution of each layer is also shown on the map when that layer is on, through the
 attribution strip (S-03).
 
-**Open-source licences.** `licences.title` "Open-source licences"; `licences.app` "Interesting Rocks is open source under the MIT licence. These are the parts it is built from."; then one row per package (name, version, licence) read from a file generated at build from the lockfile and the font packages (`mobile/app/assets/licences.json`); fonts are listed as OFL 1.1 with the licence text. Rows open the licence text. A test fails if any package's licence is outside the allowed list of the brief.
+**Open-source licences.** `licences.title` "Open-source licences"; `licences.app` "Interesting Rocks is free software under the GNU AGPL, version 3. These are the parts it is built from."; then one row per package (name, version, licence) read from a file generated at build from the lockfile and the font packages (`mobile/app/assets/licences.json`); fonts are listed as OFL 1.1 with the licence text. Rows open the licence text. A test fails if any package's licence is outside the allowed list of the brief.
 
 The native libraries of the APK (AndroidX, Kotlin, SQLCipher, Cordova, the Android halves of the plugins, Google Play
 services) are rows of the same list, from `scripts/app/android-licences.json` (review 2, AP-04). A native row has no
@@ -2241,7 +2241,7 @@ text. Google Play services is not open source (decision I-13): its row says so a
 | key (prefix `licences.`) | text |
 |---|---|
 | `title` | Open-source licences |
-| `app` | Interesting Rocks is open source under the MIT licence. These are the parts it is built from. |
+| `app` | Interesting Rocks is free software under the GNU AGPL, version 3. These are the parts it is built from. |
 | `holder` | © {holder} |
 | `includes` | Includes |
 | `terms` | Not open source: used under its maker's own terms. |

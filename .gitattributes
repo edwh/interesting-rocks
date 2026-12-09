@@ -4,6 +4,9 @@
 /mobile/** text=auto eol=lf
 /server/** text=auto eol=lf
 /docs/app/** text=auto eol=lf
+/site/** text=auto eol=lf
+/scripts/site/** text=auto eol=lf
+/store/** text=auto eol=lf
 /scripts/app/** text=auto eol=lf
 # The corrections round trip of the server (design server.md 8.4): its golden files compare lines exactly.
 /scripts/layers/test/** text=auto eol=lf

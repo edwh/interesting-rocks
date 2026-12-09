@@ -1,0 +1,26 @@
+# Additional permission under GNU AGPL version 3, section 7
+
+Interesting Rocks is licensed under the GNU Affero General Public License, version 3 only (see `LICENSE`).
+Its licensors grant the following additional permission, in the terms the Free Software Foundation suggests
+for linking with a library that is not free software.
+
+**Google Play services.** If you modify this Program, or any covered work, by linking or combining it with
+Google Play services (or a modified version of that library), containing parts covered by the terms of the
+Google APIs Terms of Service, the licensors of this Program grant you additional permission to convey the
+resulting work. Corresponding Source for a non-source form of such a combination shall not include the
+source code for the parts of Google Play services used as well as that of the covered work.
+
+The Android app uses the Play services location library (`play-services-location`) to follow the phone's
+position for nearby alerts; where Play services is absent it uses the phone's own location service. The
+library is distributed by Google under its own terms and is not part of this Program. This permission covers
+code whose copyright is held by the licensors of this Program; it does not extend to third-party code.
+
+## Earlier versions
+
+Versions of this repository published before 9 December 2026 (the web map and its scripts) were offered under
+the MIT licence, and anyone who received them then keeps that grant for those versions.
+
+## Data and pictures
+
+The licence covers the code. The place data keeps its sources' licences and each photo keeps its own, as the
+README and the app's credits say.

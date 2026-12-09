@@ -392,7 +392,7 @@ The manifest carries `dataLicences`, a fixed list written by the build script:
 
 and `meta.licence_notice` is: "This database combines records under several licences, listed for each
 layer. Records derived from OpenStreetMap are available under the Open Database Licence 1.0. The
-Interesting Rocks code is MIT licensed; that licence does not cover this data." The app's other credits
+Interesting Rocks code is under the GNU AGPL version 3; that licence does not cover this data." The app's other credits
 (overview basemap, OpenStreetMap tiles, postcodes.io) are constants in `core/src/credits.ts`; the
 basemap wording is in section 12.5.
 

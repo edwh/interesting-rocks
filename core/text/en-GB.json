@@ -905,7 +905,7 @@
   "credits.search_body": "Looked up by postcodes.io, only when you ask it to. Contains OS data © Crown copyright and database right; Royal Mail data © Royal Mail copyright and database right; National Statistics data © Crown copyright and database right.",
   "credits.source": "Source and corrections",
   "licences.title": "Open-source licences",
-  "licences.app": "Interesting Rocks is open source under the MIT licence. These are the parts it is built from.",
+  "licences.app": "Interesting Rocks is free software under the GNU AGPL, version 3. These are the parts it is built from.",
   "licences.holder": "© {holder}",
   "licences.includes": "Includes",
   "licences.terms": "Not open source: used under its maker's own terms.",

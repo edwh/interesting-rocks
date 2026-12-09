@@ -36,7 +36,10 @@ problem and its fix).
   targetSdk 36, play-services-location 21.3.0, JUnit, and Robolectric only where plain JUnit cannot reach.
 - Go 1.26 (`GOTOOLCHAIN=auto`), standard library `net/http`, `log/slog`, modernc.org/sqlite (pure Go,
   `CGO_ENABLED=0`).
-- Licences: MIT, BSD, ISC, Apache-2.0, and OFL for fonts. Nothing GPL, AGPL, MPL or commercial.
+- Licences: the project's own code is under the GNU AGPL, version 3 only, since 9 December 2026 (decision I-30;
+  it began under MIT). What it is built from: MIT, BSD, ISC, Apache-2.0, and OFL for fonts, all of which may be
+  combined with it; nothing commercial. Google Play services is used under its maker's terms with the
+  additional permission in `LICENSE-ADDITIONAL-PERMISSIONS.md`.
 - No Firebase, no push service, no analytics, no crash-reporting service, nothing that phones home.
 - No `@capacitor/local-notifications`: alert notifications are built natively by our own plugin.
 

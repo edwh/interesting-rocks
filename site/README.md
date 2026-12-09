@@ -230,4 +230,4 @@ leaflet 1.9.4, supercluster 9.1.0, @playwright/test 1.64.1, typescript 5.9.3, @t
 
 ## Licence
 
-The code is MIT, as the rest of the repository. The data keeps its sources' licences (see `/credits/`).
+The code is under the GNU Affero General Public License, version 3 only, as the rest of the repository. The data keeps its sources' licences (see `/credits/`).
