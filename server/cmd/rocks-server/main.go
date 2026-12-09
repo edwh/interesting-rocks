@@ -197,12 +197,40 @@ func serve(ctx context.Context, cfg *config.Config, _ []string, _ func(string) s
 		return 1
 	}
 	log.Info("listening", "addr", ln.Addr().String(), "version", version.Version(), "env", cfg.Env)
+	stopHup := ignoreHangup(ctx, log)
+	defer stopHup()
 	if err := srv.Run(ctx, ln); err != nil && !errors.Is(err, context.Canceled) {
 		log.Error("server stopped", "err", err.Error())
 		return 1
 	}
 	log.Info("stopped")
 	return 0
+}
+
+// ignoreHangup keeps a SIGHUP from stopping the server while it serves (SA-05: a Go program with no handler exits
+// on SIGHUP). The settings are not reloaded: systemd reads the root-only settings file once, when it starts the
+// service, so the process has nothing new to read; the log line says to restart, which drains requests in flight
+// (server.md "As built"). It returns a function that stops the handling.
+func ignoreHangup(ctx context.Context, log *slog.Logger) (stop func()) {
+	hup := make(chan os.Signal, 1)
+	signal.Notify(hup, syscall.SIGHUP)
+	done := make(chan struct{})
+	go func() {
+		for {
+			select {
+			case <-hup:
+				log.Warn("SIGHUP received and ignored: settings are read only at start; restart the service (systemctl restart interesting-rocks) to change them")
+			case <-ctx.Done():
+				return
+			case <-done:
+				return
+			}
+		}
+	}()
+	return func() {
+		signal.Stop(hup)
+		close(done)
+	}
 }
 
 func prune(ctx context.Context, cfg *config.Config, _ []string, _ func(string) string, stdout, stderr io.Writer) int {

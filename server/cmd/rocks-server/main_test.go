@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -27,6 +28,12 @@ func (w *syncW) Write(p []byte) (int, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.b.Write(p)
+}
+
+func (w *syncW) String() string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.b.String()
 }
 
 func devEnv(t *testing.T, extra map[string]string) map[string]string {
@@ -123,6 +130,59 @@ func TestCommands(t *testing.T) {
 			}
 		case <-time.After(15 * time.Second):
 			t.Fatal("serve did not stop")
+		}
+	})
+
+	t.Run("SV-CMD-05 SA-05 SIGHUP does not stop serve: it keeps answering and logs that settings change only by a restart [REQ-15]", func(t *testing.T) {
+		ln, err := smtpsink.ListenInRange()
+		if err != nil {
+			t.Fatal(err)
+		}
+		addr := ln.Addr().String()
+		ln.Close()
+		env := devEnv(t, map[string]string{"LISTEN": addr})
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		done := make(chan int, 1)
+		var out bytes.Buffer
+		logs := &syncW{b: &bytes.Buffer{}}
+		go func() { done <- run(ctx, []string{"serve"}, envOf(env), &out, logs) }()
+		health := func() int {
+			deadline := time.Now().Add(10 * time.Second)
+			for time.Now().Before(deadline) {
+				if resp, err := http.Get("http://" + addr + "/v1/health"); err == nil {
+					resp.Body.Close()
+					return resp.StatusCode
+				}
+				time.Sleep(5 * time.Millisecond) // a bounded poll for the listener
+			}
+			return 0
+		}
+		if health() != 200 {
+			t.Fatal("serve did not start")
+		}
+		// Without a handler a Go program exits on SIGHUP, and this whole test binary would die here.
+		if err := syscall.Kill(os.Getpid(), syscall.SIGHUP); err != nil {
+			t.Fatal(err)
+		}
+		deadline := time.Now().Add(5 * time.Second)
+		for !strings.Contains(logs.String(), "SIGHUP") {
+			if time.Now().After(deadline) {
+				t.Fatalf("no log line for SIGHUP:\n%s", logs.String())
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		if health() != 200 {
+			t.Fatal("serve stopped answering after SIGHUP")
+		}
+		select {
+		case code := <-done:
+			t.Fatalf("serve exited (%d) on SIGHUP", code)
+		default:
+		}
+		cancel()
+		if code := <-done; code != 0 {
+			t.Fatalf("exit %d", code)
 		}
 	})
 
