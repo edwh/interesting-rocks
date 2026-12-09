@@ -364,6 +364,7 @@ One report is one visit to one place. `outcome` is required; every other part is
   "outcome": "found",
   "origin": "sheet",
   "presence": { "band": "at", "distanceM": 25, "accuracyM": 10 },
+  "fix": { "lat": 51.50741, "lon": -0.12771, "accuracyM": 8 },
   "condition": "fair",
   "needs": ["clean", "signage"],
   "access": "limited",
@@ -373,6 +374,9 @@ One report is one visit to one place. `outcome` is required; every other part is
   "client": { "app": "1.0.0", "platform": "android" }
 }
 ```
+
+(The example's `fix` is where the phone was when the report was written, section 8.0.4; its `position` is the place's proposed new
+position. They are different things that happen to be the same here, because the person used "Use my position".)
 
 Minimal valid report: `{ "v":1, "id":"…", "place":{"id":"…","layer":"…","name":"…","pos":[…]}, "day":"…", "outcome":"not_looked", "client":{…} }`.
 
@@ -396,6 +400,7 @@ Minimal valid report: `{ "v":1, "id":"…", "place":{"id":"…","layer":"…","n
 | Part | `found` | `not_found` | `not_looked` |
 |---|---|---|---|
 | `presence` | yes | yes | yes |
+| `fix` (section 8.0.4) | yes | yes | no |
 | `condition` | yes | no | no |
 | `needs` | yes | no | no |
 | `gone` (only the value `true`) | no | yes | no |
@@ -421,6 +426,7 @@ it is actually here" is `found` plus `position`. A `position` part is itself a c
 | `place.dataVersion` | `^[A-Za-z0-9._-]{1,40}$`. |
 | `day` | A real calendar date `YYYY-MM-DD`: the person's local date of the visit. From 400 days before to 1 day after the server's UTC date. |
 | `presence` | Optional. Section 8.0.2. |
+| `fix` | Optional; `found` and `not_found` only. Section 8.0.4. |
 | `condition`, `needs`, `access`, `outcome`, `origin` | Values above; `needs` has no duplicates and is stored sorted. |
 | `gone` | Only `true`. `false` is invalid. |
 | `position.lat`, `position.lon` | In the box above; rounded to 5 decimals. |
@@ -441,9 +447,12 @@ the dates, the condition, the `needs` counts, the `access` counts, and "may be g
 Waits for the owner: `position`, `gone` (as a change to the map), `access` (as a change to the map), each `details` entry, the
 `note` text. Nothing on the map changes without the owner's acceptance. Not reviewed: `outcome`, `condition`, `needs`, `presence`.
 
+Never public, never reviewed as a part and never exported: `fix` (section 8.0.4). Only the reviewer sees it, as evidence.
+
 #### 8.0.2 How "was the person at the place" is worked out on the phone (D-API-33, REQ-14)
 
-The phone sends the answer, not its coordinates. The function is `derivePresence(fix, place, nowMs)` in `core/`; fixture
+The phone sends the answer. (Until decision I-31 it sent the answer and never its coordinates; since then a `found` or
+`not_found` report may also carry the fix itself, section 8.0.4. The presence is worked out and sent exactly as before.) The function is `derivePresence(fix, place, nowMs)` in `core/`; fixture
 `core/fixtures/reports/presence-cases.json` (inputs and expected outputs), read by the core tests and by the server's consistency test.
 
 1. The fix is the phone's latest position fix taken within 120 seconds before the person taps Save, and only if the report's `day` is the
@@ -469,9 +478,9 @@ All under `core/fixtures/reports/`; read by the TypeScript tests (`core/src/repo
 
 | File | Content | Read by |
 |---|---|---|
-| `valid/minimal.json`, `valid/full.json`, `valid/found-condition-needs.json`, `valid/not-found-gone.json`, `valid/position-gps.json`, `valid/position-map.json`, `valid/not-looked-note.json`, `valid/notification.json` | one valid report each | TS `validateReport`, Go `report.Validate` |
+| `valid/minimal.json`, `valid/full.json`, `valid/found-condition-needs.json`, `valid/not-found-gone.json`, `valid/position-gps.json`, `valid/position-map.json`, `valid/not-looked-note.json`, `valid/notification.json`, `valid/fix-found.json`, `valid/fix-not-found.json`, `valid/fix-edges.json` | one valid report each | TS `validateReport`, Go `report.Validate` |
 | `valid/*.canonical.json` | the canonical form of each | Go canonicaliser; TS `canonicalise` |
-| `invalid/<case>.json` | `{ "report": {…}, "expect": { "status": 422, "error": "invalid", "field": "…", "reason": "…" } }`, one per rule: `outcome-missing`, `outcome-unknown`, `part-condition-with-not-found`, `part-gone-with-found`, `part-position-with-not-found`, `part-needs-with-not-looked`, `gone-false`, `position-outside-box`, `move-too-small`, `move-too-far`, `gps-without-accuracy`, `map-with-accuracy`, `note-too-long` (501 code points), `note-control-char`, `needs-duplicate`, `needs-unknown`, `details-too-many`, `details-empty-text`, `day-format`, `day-in-future`, `day-too-old`, `id-not-v7`, `id-time-in-future`, `version-unsupported`, `presence-inconsistent`, `place-id-bad` | both |
+| `invalid/<case>.json` | `{ "report": {…}, "expect": { "status": 422, "error": "invalid", "field": "…", "reason": "…" } }`, one per rule: `outcome-missing`, `outcome-unknown`, `part-condition-with-not-found`, `part-gone-with-found`, `part-position-with-not-found`, `part-needs-with-not-looked`, `gone-false`, `position-outside-box`, `move-too-small`, `move-too-far`, `gps-without-accuracy`, `map-with-accuracy`, `note-too-long` (501 code points), `note-control-char`, `needs-duplicate`, `needs-unknown`, `details-too-many`, `details-empty-text`, `day-format`, `day-in-future`, `day-too-old`, `id-not-v7`, `id-time-in-future`, `version-unsupported`, `presence-inconsistent`, `place-id-bad`, and for `fix` (section 8.0.4): `fix-with-not-looked`, `fix-with-notification`, `fix-lat-out-of-range`, `fix-lon-out-of-range`, `fix-accuracy-negative`, `fix-accuracy-over-100`, `fix-accuracy-not-integer`, `fix-accuracy-missing`, `fix-lat-missing`, `fix-lat-string`, `fix-not-object`, `fix-null` | both |
 | `presence-cases.json` | `[ { "fix": {…}|null, "place": {…}, "nowMs": …, "dayIsToday": true, "expect": {…} } ]` | TS `derivePresence`; Go presence consistency |
 | `sync-cases.json` | `[ { "stored": {…}|null, "incoming": {…}, "expect": "accepted"|"noop"|"lost" } ]` | TS merge; Go merge |
 | `status-rollup.json` | scenarios `{ "nowDay": "…", "accounts": […], "reports": […], "expect": {…public status…} }` | Go roll-up; TS status parser |
@@ -485,6 +494,43 @@ Under `core/fixtures/auth/`:
 | `deep-links.json` | `[ { "url": "…", "token": "…"|null } ]`: accepted only for `https`, the configured host, path `/signin` (one trailing slash allowed), exactly one `t` of 43 base64url characters, no userinfo or port; look-alike hosts, `http`, extra path, empty and duplicate `t`, fragments | TS `parseSignInLink`; Go checks the links it builds |
 | `signin-flow.json` | named scripted scenarios (`start`, `approve`, `poll`, `signout`, `advance` the clock, `mail` read), each step with the expected status and body shape: ask then approve then poll; link opened on another device; second request; expiry; reuse; withdrawal on a different address; withdrawal on sign-in and sign-out; failed completion undone | Go (server, fake clock and mailer); TS (the app's auth store against a scripted fake) |
 | `error-codes.json` | the error table of section 2 with the client action of D-API-10 | TS error classifier; Go check that every emitted code is listed |
+
+#### 8.0.4 Where the phone was: `fix` (decision I-31, REQ-08, REQ-14)
+
+This supersedes the earlier rule that a report sends no coordinates except a proposed new position for the place (the old first
+sentence of 8.0.2). A report whose outcome is `found` or `not_found` may carry the phone's own position at the moment the report was
+written, and how accurate it was, so that the reviewer can place or move things. It is an optional part:
+
+```json
+"fix": { "lat": 51.50741, "lon": -0.12771, "accuracyM": 8 }
+```
+
+| Rule | Value |
+|---|---|
+| Which reports | `found` and `not_found`. `not_looked`: 422 `invalid`, `reason: "part_not_allowed"`, `field: "fix"`. A `notification` report allows nothing but `presence`, so a `fix` on one is the same 422. |
+| Shape | An object holding `lat`, `lon` and `accuracyM`, all three required. Not an object (`null` included): 400 `bad_request`, `wrong_type`, `field: "fix"`. One absent: 400 `missing` on `fix.lat`, `fix.lon` or `fix.accuracyM`. Unknown keys inside it are dropped, as everywhere. |
+| `lat`, `lon` | Numbers (else 400 `wrong_type` on that field), rounded by the server to 5 decimals (about a metre) half away from zero, as every position. After rounding `lat` must be -90 to 90 and `lon` -180 to 180, else 422 `out_of_range` on `fix.lat` or `fix.lon`. More decimals are not an error: they are rounded away (the phone rounds before it sends). There is no UK and Ireland box: the fix is where the phone was, not a position for a place. |
+| `accuracyM` | Whole metres, 0 to 100: the fix's accuracy rounded up to the metre. Not an integer: 400 `wrong_type`. Below 0 or above 100: 422 `out_of_range` on `fix.accuracyM`. 100 is the presence rule's own limit (8.0.2 step 2), so no fix the phone may use is refused. |
+| Order of checks | After `presence`, before `condition`. Inside it: the type of `lat`, of `lon`, of `accuracyM`, then the range of `lat`, of `lon`, of `accuracyM`. |
+| No cross-check | The server does not compare `fix` with `presence` or with `place.pos`: both are the phone's own reading, and an edge of rounding must not refuse an honest report. The reviewer sees both. |
+| Canonical form | As every part: the key `fix` sorts between `details` and `id`; inside it `accuracyM`, `lat`, `lon`; numbers in the shortest form. It is part of the content hash. |
+| Version | `v` stays `1`. A report without `fix` (every report an older app writes) is exactly as valid as before, and an older server drops the key as it drops any unknown one, so neither side has to be updated first. |
+
+**When the phone adds it** (`core/src/reports/draft.ts`, `reportFix`). When the report is written, if the outcome is `found` or
+`not_found`, the person has not switched it off on the Log a visit sheet, and the presence rule of 8.0.2 would use the fix (taken
+within 120 seconds, a visit dated today, permission granted, not a mock location, accuracy 100 m or better: the same checks, in one
+function), then `fix` is that fix with `lat` and `lon` rounded to 5 decimals and `accuracyM` rounded up to a whole metre. Otherwise
+the report has none. The switch is remembered on the phone for the next report. The sheet says, for found and not found, that the
+position is sent, why, and how accurate it is, or that none will be sent (ux.md S-12).
+
+**Who sees it.** The author: E12, E13 and the download of their data (E19). The reviewer: E22 and the review pages, which show it as a
+distance and compass direction from the place's pin with its accuracy and a link that opens it on a map, and group a place's found-it
+positions to show whether they agree with the pin. Never: the community status (section 9), the corrections export (section 14), any
+page or file other people can see, the server's logs. It is not a reviewable part: no `parts` entry, no review state.
+
+**When it goes.** Withdrawing the report (E14) removes `fix` from the stored report at once: the stored text is rewritten without it.
+The content hash kept for the idempotency check stays the hash of the report as it was sent, so sending the same report again still
+answers 200 and it stays withdrawn. Deleting the account (section 12) deletes the reports and their fixes with it.
 
 ### 8.1 E11 `POST /v1/reports`
 
@@ -526,7 +572,8 @@ Account. One of the caller's own reports in the E12 shape (the item, not the lis
 
 ### 8.4 E14 `DELETE /v1/reports/{id}`
 
-Account. Withdraws the report: it stops counting in the community status at once and its pending parts leave the review queue.
+Account. Withdraws the report: it stops counting in the community status at once, its pending parts leave the review queue and
+its `fix` (section 8.0.4) is removed from the stored report.
 Parts the owner already accepted stay accepted and stay on the map (a merged correction has no link to the person); the app warns
 before sending (REQ-14). Idempotent: 200 with the report (`status: "withdrawn"`) each time. Unknown or someone else's id: 404 (the
 client treats 404 on a delete as done). Tests: `TestReports_WithdrawRemovesFromStatus`, `TestReports_WithdrawLeavesAcceptedCorrection`,
@@ -634,8 +681,10 @@ Account. Limit 5 per hour per account. Response 200, `Content-Type: application/
   "wishlist": [ ],
   "reports": [ { "status": "active", "createdDay": "…", "parts": [ { "part": "note", "review": "pending" } ], "report": { } } ],
   "suggestions": [ { "id": "…", "name": "…", "status": "new", "createdDay": "…", "contactOk": false } ],
-  "notes": "Positions in reports are only those you chose to send for a place. Your phone's position is never stored." }
+  "notes": "…the sentence page.export.notes of the catalogue…" }
 ```
+
+A report's `report` is the stored canonical report, so it holds its `fix` (section 8.0.4) when it had one; the notes sentence says so.
 
 Tests: `TestExport_ContainsEverythingStored` (compares against a list of every table that holds the person's rows), `TestExport_OnlyOwnData`,
 `TestExport_DeletedAccountGets401or403`.
@@ -677,6 +726,10 @@ HTML review pages (section 16) use the same functions. The reviewer never sees a
      "corroboratedBy": 1, "flags": [], "createdDay": "2026-12-08" } ],
   "next": null, "pending": 37, "waiting": 0 }
 ```
+
+An item whose report carries a `fix` (section 8.0.4) has `"fix": { "lat": 51.50741, "lon": -0.12771, "accuracyM": 8, "distanceM": 14,
+"bearing": 328 }`: the fix, its great-circle distance from the report's `place.pos` in whole metres, and the initial compass bearing
+from the pin to the fix in whole degrees (0 is north, 90 east). Without one the key is absent.
 
 `payload` by part: `position` as shown; `gone` `{}`; `access` `{ "value": "limited" }`; `detail` `{ "field": "name", "text": "…" }`; `note` `{ "text": "…" }`.
 `flags` lists `url`, `email`, `phone` when the text contains one. `pending` is all pending parts; `waiting` is how many lie beyond the 300 shown.
