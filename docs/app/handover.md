@@ -1,7 +1,7 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-9 December 2026, 07:15. The token pool ran out during review round 2; milestone 4 is paused part built.
+9 December 2026, 10:10. Resumed on another account of the pool; review round 2 and milestone 4 are running again.
 
 ## In one paragraph
 
@@ -16,33 +16,39 @@ review pages, export to the corrections file, download and delete my data, deplo
 its tests pass, but it is not deployed anywhere. Sign-in and reports in the app are being built and
 proved against that server now.
 
-## Where it stopped, and what to do first
+## Where it stands (9 December, 10:10)
 
-The pool of tokens ran out at about 07:10 on 9 December, twenty minutes into the second review round.
+The pool ran out at 07:10 during review round 2. Work resumed at 09:45 on another account of the pool,
+which allows a limited amount of work in each five-hour window, so progress now comes in bursts.
 
-1. **Review round 2 is unfinished.** Three of six reviewers finished and reported 25 demonstrated
-   findings; second opinions confirmed 21 and refuted 4; the fixers had begun, most serious first, when
-   the tokens ran out. `reviews/review-2-server-and-alerts.md` gives the state of every finding ("fixed
-   in <commit>" or "not fixed yet"): finish the ones not fixed yet before anyone else uses the app. The
-   two that matter most are privacy findings:
-   - AP-01: with "online map detail" on (the default), following your own position fetches map tiles
-     for where you are from the tile server, which tells that server roughly where you are. Either the
-     default must be off until the person agrees, or the first-start screen and the privacy notice must
-     say so plainly. A fix was in progress in `mobile/app/lib/map/` (uncommitted files there belong to it).
-   - AP-02: agreeing to the short explanation for alerts "while the app is open" counted as agreeing to
-     the fuller one for exploring mode. Fixed in 15dbe3a.
-   The other three lenses (the server's answers under load; the native side of alerts; whether the tests
-   can fail) were stopped part way and must be run again from the start.
-2. **Milestone 4 is paused part built.** The account and sync wiring, the report rules and store, the
-   data-update flow and several server follow-ups were committed in its first ten minutes. A few files
-   are uncommitted in the working tree (`git status` shows them): they belong to that work and should be
-   kept. The screens for sign-in, Log a visit, My reports and Suggest a data source are not finished, and
-   nothing of milestone 4 has been joined to the real server or proved.
-3. **`make verify` has not been run end to end since the review-1 fixes.** Run it before trusting the tree.
+One run is doing everything that was unfinished, in this order:
 
-To carry on: in the same session the two workflows can be resumed (review round 2 and the milestone 4
-build); in a new session say "continue the app build" and start with this list, in this order: finish
-review round 2 and fix its findings, run `make verify`, then finish milestone 4, then review it.
+1. The open findings of review round 2 (nine in the server, two in the app), the server follow-ups, and
+   the unfinished milestone 4 screens (accounts and sign-in, Log a visit and My reports, data updates).
+2. The three review lenses that were cut off: the server's answers under load, the native side of alerts,
+   and whether the tests can fail. Each finding goes to a second agent told to refute it.
+3. Fixes for what is confirmed.
+4. Milestone 4 joined to the real server and proved in a browser and on the emulator.
+
+After that come a review round for milestone 4 and a final `make verify` and emulator run.
+
+If this run is cut off again: it is the workflow `wf_ffca9dd2-9a1`, whose script is kept at
+`scripts/work/private/app-research/orchestration/wx.js` (not in git). In the same session it can be
+resumed from where it stopped. In a new session, say "continue the app build": finished agents' work is in
+git, `reviews/review-2-server-and-alerts.md` gives the state of each finding, and the list above is the
+order of what is left.
+
+Decisions taken because of review round 2, for the owner to confirm (`design/decisions.md`):
+
+- I-18: online map detail stays on by default; while the map follows you it asks for coarse tiles only,
+  and the privacy notice says what a tile server can learn. You may prefer the default off.
+- I-08 (revised): a new account's reports count towards a place's public status after 48 hours;
+  the reviewer's own count at once.
+- I-19: sign-in mail may use at most 80% of the hourly mail ceiling, so deletion and review mail always
+  get through.
+- I-20: a stranger who knows an address can use up its six sign-in links an hour; kept as designed.
+- The README's usage table has no row for sheepfoldscumbria.co.uk, whose grid references the Goldsworthy
+  layer uses: that row and its terms are yours to add.
 
 ## Milestones
 
