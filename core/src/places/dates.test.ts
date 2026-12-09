@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isStaleYear, isValidVisitDay, localDay, parsePartialDate } from './dates'
+import { isStaleYear, isValidVisitDay, localDay, parsePartialDate, todayLocal } from './dates'
 
 describe('localDay (BUG-009, D-ARCH-17)', () => {
   const at = (iso: string) => Date.parse(iso)
@@ -17,6 +17,17 @@ describe('localDay (BUG-009, D-ARCH-17)', () => {
   it('CU-DATE-04 the end of a year and a leap day come out right [REQ-09]', () => {
     expect(localDay(at('2026-12-31T23:30:00Z'), 60)).toBe('2027-01-01')
     expect(localDay(at('2028-02-28T23:30:00Z'), 60)).toBe('2028-02-29')
+  })
+})
+
+describe('todayLocal', () => {
+  it('CU-DATE-10 today is the clock\'s time in the zone the clock says it has at that moment [REQ-09]', () => {
+    const clock = { now: () => Date.parse('2026-03-28T23:30:00Z'), offsetMinutes: (at: number) => (at >= Date.parse('2026-03-29T01:00:00Z') ? 60 : 0) }
+    expect(todayLocal(clock)).toBe('2026-03-28') // still before the clocks go forward
+    const later = { ...clock, now: () => Date.parse('2026-03-29T01:00:00Z') }
+    expect(todayLocal(later)).toBe('2026-03-29')
+    const bst = { now: () => Date.parse('2026-07-14T23:30:00Z'), offsetMinutes: () => 60 }
+    expect(todayLocal(bst)).toBe('2026-07-15')
   })
 })
 

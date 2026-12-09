@@ -3,6 +3,18 @@ export function localDay(nowMs: number, offsetMinutes: number): string {
   return new Date(nowMs + offsetMinutes * 60_000).toISOString().slice(0, 10)
 }
 
+/** The two things of a clock that today needs. The `Clock` port fits. */
+export interface DayClock {
+  now(): number
+  offsetMinutes(atMs: number): number
+}
+
+/** Today as the person's phone sees it: the day a visit or a wishlist entry is marked with (BUG-009). */
+export function todayLocal(clock: DayClock): string {
+  const now = clock.now()
+  return localDay(now, clock.offsetMinutes(now))
+}
+
 export interface PartialDate {
   year: number
   month?: number
