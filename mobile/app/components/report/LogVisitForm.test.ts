@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import type { Presence } from '@rocks/core/api'
-import { fmtAbout, fmtDate } from '@rocks/core/format'
+import { fmtDate } from '@rocks/core/format'
 import { t } from '@rocks/core/text'
 import { newDraftState, type DraftState } from '~/lib/reports/drafts'
 import LogVisitForm from './LogVisitForm.vue'
@@ -166,7 +166,8 @@ describe('LogVisitForm', () => {
 
   it('CT-LOG-11 the position check: today in words without coordinates, a past day says it is not used, no fix offers Check my position [REQ-14]', async () => {
     const w = show()
-    expect(w.get('[data-testid="log-presence"]').text()).toBe(t('log.pos.at', { about: fmtAbout(25, 'mi'), n: 10 }))
+    // the presence here is the first 25 m step, which is the place itself: "right here" (AU-LOGMODEL-27)
+    expect(w.get('[data-testid="log-presence"]').text()).toBe(t('log.pos.at', { about: t('notify.phrase.here'), n: 10 }))
     expect(w.text()).toContain(t('log.pos.note'))
     expect(w.text()).not.toMatch(/54\.45|2\.998/)
     expect(w.get('[data-testid="log-day"]').text()).toBe(t('log.when.today', { date: fmtDate(TODAY, 'long') }))

@@ -477,6 +477,14 @@ while following; if no fix arrives for 30 s the chip reads `loc.lost`. Accuracy 
 | `accuracy` | GPS ±{n} m |
 | `lost` | Lost your position. Still looking… |
 
+On an iPhone the phone's own location question shows the app's reason under it (Info.plist
+`NSLocationWhenInUseUsageDescription`, decision I-22; `scripts/app/ios-project.test.mjs` holds the two equal). The app asks
+only for location while it is in use: no "Always", no notifications, camera or photos in the first iPhone build.
+
+| key (prefix `ios.`) | text |
+|---|---|
+| `location_when_in_use` | Interesting Rocks shows your position on the map and the distance to places, and, if you turn on nearby alerts, buzzes while it is open when you are near one. It sends your position only with a report you write, and you can leave it out. |
+
 | key (prefix `locate.`) | text |
 |---|---|
 | `show` | Show where I am |
@@ -1349,7 +1357,7 @@ what no longer fits and shows `log.cleared` once. Words:
 | Required | Only the outcome. Send or Save is disabled until it is chosen; pressing it anyway shows `outcome.required` under the group and moves focus to it. |
 | Details | Up to five ticked; each ticked item opens a one-line box, 1 to 200 characters, labelled `details.text` with the item's name; empty boxes show `details.need_text` on Send. At most one "Something else" (api.md allows two; one is enough). |
 | Note | 1 to 500 characters when present, counted as typed; `note.left` under 100 left, `note.over` in `--limited-text` when over and Send disabled. |
-| Presence | The position check is the `derivePresence` band of api.md (section 8.0.2) from a fix no older than 120 seconds when Save is tapped, and only for a visit dated today (`pos.past` otherwise). `at` and `near` show `pos.at` and `pos.near` with `{about}` from `fmtAbout`; `away` shows `pos.away`; `unknown` shows `pos.none`, with `pos.check` as a button which runs the S-04 explainer if location has not been allowed. The report carries the band, the accuracy and the distance rounded as api.md says. |
+| Presence | The position check is the `derivePresence` band of api.md (section 8.0.2) from a fix no older than 120 seconds when Save is tapped, and only for a visit dated today (`pos.past` otherwise). `at` and `near` show `pos.at` and `pos.near` with `{about}` from `fmtAbout`, except that the first 25 m step (the distance is rounded up to it from anything between 0 and 25 m) reads "right here", never "about 30 yards"; `away` shows `pos.away`; `unknown` shows `pos.none`, with `pos.check` as a button which runs the S-04 explainer if location has not been allowed. The report carries the band, the accuracy and the distance rounded as api.md says. |
 | Where the phone was (decision I-31) | For "I found it" and "I looked but could not find it", the report also carries the phone's position and its accuracy (api.md 8.0.4, `fix`), so that the person who looks after the map can place or move things. It is taken by the same rule as the position check (`reportFix`: a fix no older than 120 seconds, a visit dated today, 100 m or better), when Send or Save is tapped. Under the position check, a box `fix.send` (ticked by default; the choice is kept on the phone and used for the next report) and one line: `fix.on` with the fix's accuracy when it will be sent, `fix.none` when there is no fix to send, `fix.off` when the box is cleared. "I did not look for it" shows `fix.not_looked` and no box. Only the person who looks after the map sees the position (on the review pages), never other people; it is in the person's download of their data, and goes when the report is withdrawn or the account deleted. This replaces the earlier rule that a report never carries coordinates except a corrected position. |
 | It has gone | Shown only for "I looked but could not find it", and enabled only when the band is `at`; otherwise `gone.locked` (no fix: `gone.waiting`). |
 | Corrected position | Two buttons: "Use my position" (needs a fix of 50 m or better, as api.md requires `accuracyM` 1 to 50; otherwise `position.rough`) and "Choose on the map", which opens pick mode (`LAYER.PICK`): a fixed cross at the centre of the map, the map moves under it, `pick.moved` updates live, Use this position and Cancel, and "Use my position" as a shortcut. A move under 5 m shows `position.too_small`; over 50 km `position.too_far` (both refuse). Over 500 m shows `position.far_warn`; over 5 km asks `position.far_title` first. A proposed position is a claim about the place, and is reviewed; the phone's own position (the row above) is evidence only. |
@@ -1769,6 +1777,7 @@ alerts.md's `AlertSettings`.
 | `mode.exploring` | While I am out exploring |
 | `mode.exploring_hint` | Keeps watching your position, even with the screen off, and sends a notification. A notice stays on screen the whole time, with a Stop button. |
 | `mode.unavailable` | Exploring needs an Android phone. "While the app is open" works here. |
+| `mode.unavailable_ios` | On iPhone, alerts with the app closed come in a later version. "While the app is open" works now. |
 | `status.off` | Nearby alerts are off. |
 | `status.open` | Buzzes while the app is open. |
 | `status.ready` | Exploring is ready to start. |
@@ -1875,6 +1884,8 @@ alerts.md's `AlertSettings`.
 | `offer.turn_on` | Turn it on |
 | `offer.later` | You can change this at any time from the menu. |
 | `offer.card_body` | Interesting Rocks can buzz when you are near a place, even with the screen off. |
+| `offer.card_body_open` | Interesting Rocks can buzz when you are near a place while it is open on your screen. |
+| `offer.ios_later` | On iPhone, alerts with the app closed come in a later version. |
 | `offer.card_no` | No thanks |
 | `help.title` | If exploring keeps stopping |
 | `help.body` | Some phones stop apps that run in the background to save power. If exploring stops on its own, tell your phone to let Interesting Rocks run without limits. |

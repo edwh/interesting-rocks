@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptyDraft, fixWillSend, type ReportDraft } from '@rocks/core/reports'
+import { derivePresence, emptyDraft, fixWillSend, type ReportDraft } from '@rocks/core/reports'
 import {
   addDetail,
   dateBounds,
@@ -99,6 +99,20 @@ describe('presenceLine: what the position check says (ux.md S-12 rules)', () => 
       key: 'log.pos.near',
       params: { about: 'about 300 m', n: 20 },
     })
+  })
+  it('AU-LOGMODEL-27 a phone standing on the place\'s own position reads right here, not the first step rounded up to 25 m ("about 30 yards") [REQ-14]', () => {
+    // The emulator's position at the place's listed point is a few centimetres off after its own rounding: the
+    // presence rule rounds that up to the first step of 25 m, which only says "within 25 m".
+    const presence = derivePresence(
+      { lat: 54.914120001, lon: -1.589260001, accuracyM: 5, atMs: 1_000 },
+      { lat: 54.91412, lon: -1.58926, approximate: false },
+      { nowMs: 2_000, dayIsToday: true, permission: 'granted' },
+    )
+    expect(presence).toEqual({ band: 'at', distanceM: 25, accuracyM: 5 })
+    expect(presenceLine(presence, { units: 'mi', dayIsToday: true }).params.about).toBe('right here')
+    expect(presenceLine(presence, { units: 'km', dayIsToday: true }).params.about).toBe('right here')
+    // The next step is still a distance.
+    expect(presenceLine({ band: 'at', distanceM: 50, accuracyM: 5 }, { units: 'km', dayIsToday: true }).params.about).toBe('about 50 m')
   })
   it('AU-LOGMODEL-15 away and unknown have their own lines, and a visit on another day says only today\'s position is used [REQ-14]', () => {
     expect(presenceLine({ band: 'away' }, { units: 'mi', dayIsToday: true })).toEqual({ key: 'log.pos.away', params: {} })

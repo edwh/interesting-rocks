@@ -63,13 +63,22 @@ export interface Line {
   params: Record<string, string | number>
 }
 
+/**
+ * The presence distance is rounded up to the next 25 m before it is kept and sent (api.md 8.0.2), so it is a step, not a
+ * reading: the first step means anywhere from 0 to 25 m, which at a phone's GPS is the place itself. Said as "right here",
+ * never as "about 30 yards" for a phone standing on the place's own position.
+ */
+const FIRST_STEP_M = 25
+
 /** What the position check says. The report carries the band; the words come from it. */
 export function presenceLine(p: Presence, o: { units: Units; dayIsToday: boolean }): Line {
   if (!o.dayIsToday) return { key: 'log.pos.past', params: {} }
   switch (p.band) {
     case 'at':
-    case 'near':
-      return { key: p.band === 'at' ? 'log.pos.at' : 'log.pos.near', params: { about: fmtAbout(p.distanceM ?? 0, o.units), n: p.accuracyM ?? 0 } }
+    case 'near': {
+      const d = p.distanceM ?? 0
+      return { key: p.band === 'at' ? 'log.pos.at' : 'log.pos.near', params: { about: fmtAbout(d <= FIRST_STEP_M ? 0 : d, o.units), n: p.accuracyM ?? 0 } }
+    }
     case 'away':
       return { key: 'log.pos.away', params: {} }
     default:
