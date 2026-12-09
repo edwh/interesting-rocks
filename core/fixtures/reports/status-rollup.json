@@ -1,0 +1,250 @@
+{
+  "format": "status-rollup-1",
+  "about": "Community status roll-up scenarios, written by hand from docs/app/design/server.md 7.1 and 7.2 (not produced by the code that reads them). Each scenario is one place. 'now' is nowDay at 12:00:00Z. Each account has its age in hours at now and whether it is muted or a sandbox (store-reviewer) account. Reports are listed in the order they were received (the received order breaks ties on equal days). A report has account, day, outcome, band (the presence band; 'unknown' when the report had no presence), and optionally status ('active' when absent), condition, needs, access, gone. minAccountAgeHours is the MinAccountAge the scenario is judged with (0 when absent, as decisions.md I-08). expect is the public record of api.md section 9 as a first recompute at now writes it (so 'day' is nowDay), or null when the place has no status.",
+  "scenarios": [
+    {
+      "name": "one find at the place",
+      "nowDay": "2026-12-08",
+      "place": "plaques-1201",
+      "accounts": [ { "id": "a", "ageHours": 2000 } ],
+      "reports": [ { "account": "a", "day": "2026-11-12", "outcome": "found", "band": "at" } ],
+      "expect": { "id": "plaques-1201", "found": { "n": 1, "last": "2026-11-12" }, "day": "2026-12-08" }
+    },
+    {
+      "name": "a young account does not count while MinAccountAge is 48 hours",
+      "nowDay": "2026-12-08",
+      "place": "plaques-1201",
+      "minAccountAgeHours": 48,
+      "accounts": [ { "id": "a", "ageHours": 47 }, { "id": "b", "ageHours": 48 } ],
+      "reports": [
+        { "account": "a", "day": "2026-12-08", "outcome": "not_found", "band": "at" },
+        { "account": "b", "day": "2026-12-07", "outcome": "found", "band": "near" }
+      ],
+      "expect": { "id": "plaques-1201", "found": { "n": 1, "last": "2026-12-07" }, "day": "2026-12-08" }
+    },
+    {
+      "name": "with MinAccountAge 0 a brand-new account counts at once",
+      "nowDay": "2026-12-08",
+      "place": "plaques-1201",
+      "accounts": [ { "id": "a", "ageHours": 0 } ],
+      "reports": [ { "account": "a", "day": "2026-12-08", "outcome": "not_found", "band": "at" } ],
+      "expect": { "id": "plaques-1201", "notFound": { "n": 1, "last": "2026-12-08" }, "day": "2026-12-08" }
+    },
+    {
+      "name": "could-not-find counts only after the latest find",
+      "nowDay": "2026-12-08",
+      "place": "wd-q42",
+      "accounts": [ { "id": "a", "ageHours": 5000 }, { "id": "b", "ageHours": 5000 }, { "id": "c", "ageHours": 5000 } ],
+      "reports": [
+        { "account": "b", "day": "2026-11-01", "outcome": "not_found", "band": "at" },
+        { "account": "a", "day": "2026-11-12", "outcome": "found", "band": "at" },
+        { "account": "c", "day": "2026-12-01", "outcome": "not_found", "band": "near" }
+      ],
+      "expect": { "id": "wd-q42", "found": { "n": 1, "last": "2026-11-12" }, "notFound": { "n": 1, "last": "2026-12-01" }, "day": "2026-12-08" }
+    },
+    {
+      "name": "a later find by the same person beats their earlier could-not-find",
+      "nowDay": "2026-12-08",
+      "place": "wd-q42",
+      "accounts": [ { "id": "a", "ageHours": 5000 } ],
+      "reports": [
+        { "account": "a", "day": "2026-11-01", "outcome": "not_found", "band": "at" },
+        { "account": "a", "day": "2026-11-20", "outcome": "found", "band": "at" }
+      ],
+      "expect": { "id": "wd-q42", "found": { "n": 1, "last": "2026-11-20" }, "day": "2026-12-08" }
+    },
+    {
+      "name": "a could-not-find on the same day as a find does not count (later means a later day)",
+      "nowDay": "2026-12-08",
+      "place": "wd-q42",
+      "accounts": [ { "id": "a", "ageHours": 5000 }, { "id": "b", "ageHours": 5000 } ],
+      "reports": [
+        { "account": "a", "day": "2026-12-01", "outcome": "found", "band": "at" },
+        { "account": "b", "day": "2026-12-01", "outcome": "not_found", "band": "at" }
+      ],
+      "expect": { "id": "wd-q42", "found": { "n": 1, "last": "2026-12-01" }, "day": "2026-12-08" }
+    },
+    {
+      "name": "the same person counts once however often they find it",
+      "nowDay": "2026-12-08",
+      "place": "plaques-1201",
+      "accounts": [ { "id": "a", "ageHours": 5000 }, { "id": "b", "ageHours": 5000 } ],
+      "reports": [
+        { "account": "a", "day": "2026-10-01", "outcome": "found", "band": "at" },
+        { "account": "a", "day": "2026-11-01", "outcome": "found", "band": "near" },
+        { "account": "a", "day": "2026-12-01", "outcome": "found", "band": "at" },
+        { "account": "b", "day": "2026-11-15", "outcome": "found", "band": "at" }
+      ],
+      "expect": { "id": "plaques-1201", "found": { "n": 2, "last": "2026-12-01" }, "day": "2026-12-08" }
+    },
+    {
+      "name": "away and unknown presence do not count, nor does a report that did not look",
+      "nowDay": "2026-12-08",
+      "place": "plaques-1201",
+      "accounts": [ { "id": "a", "ageHours": 5000 }, { "id": "b", "ageHours": 5000 }, { "id": "c", "ageHours": 5000 } ],
+      "reports": [
+        { "account": "a", "day": "2026-12-01", "outcome": "found", "band": "away", "condition": "poor" },
+        { "account": "b", "day": "2026-12-02", "outcome": "not_found", "band": "unknown", "gone": true },
+        { "account": "c", "day": "2026-12-03", "outcome": "not_looked", "band": "at" }
+      ],
+      "expect": null
+    },
+    {
+      "name": "three people who could not find it after the latest find: may be gone",
+      "nowDay": "2026-12-08",
+      "place": "rocks-7",
+      "accounts": [ { "id": "a", "ageHours": 9000 }, { "id": "b", "ageHours": 9000 }, { "id": "c", "ageHours": 9000 }, { "id": "d", "ageHours": 9000 } ],
+      "reports": [
+        { "account": "a", "day": "2026-06-01", "outcome": "found", "band": "at" },
+        { "account": "b", "day": "2026-09-01", "outcome": "not_found", "band": "at" },
+        { "account": "c", "day": "2026-10-01", "outcome": "not_found", "band": "near" },
+        { "account": "d", "day": "2026-11-01", "outcome": "not_found", "band": "at" }
+      ],
+      "expect": { "id": "rocks-7", "found": { "n": 1, "last": "2026-06-01" }, "notFound": { "n": 3, "last": "2026-11-01" }, "mayBeGone": true, "day": "2026-12-08" }
+    },
+    {
+      "name": "two people could not find it: not yet may-be-gone",
+      "nowDay": "2026-12-08",
+      "place": "rocks-7",
+      "accounts": [ { "id": "b", "ageHours": 9000 }, { "id": "c", "ageHours": 9000 } ],
+      "reports": [
+        { "account": "b", "day": "2026-09-01", "outcome": "not_found", "band": "at" },
+        { "account": "c", "day": "2026-10-01", "outcome": "not_found", "band": "near" }
+      ],
+      "expect": { "id": "rocks-7", "notFound": { "n": 2, "last": "2026-10-01" }, "day": "2026-12-08" }
+    },
+    {
+      "name": "two people whose latest log marks it gone: may be gone",
+      "nowDay": "2026-12-08",
+      "place": "rocks-8",
+      "accounts": [ { "id": "a", "ageHours": 9000 }, { "id": "b", "ageHours": 9000 }, { "id": "c", "ageHours": 9000 } ],
+      "reports": [
+        { "account": "a", "day": "2026-05-01", "outcome": "found", "band": "at" },
+        { "account": "b", "day": "2026-09-01", "outcome": "not_found", "band": "at", "gone": true },
+        { "account": "c", "day": "2026-10-01", "outcome": "not_found", "band": "near", "gone": true, "access": "restricted" }
+      ],
+      "expect": { "id": "rocks-8", "found": { "n": 1, "last": "2026-05-01" }, "notFound": { "n": 2, "last": "2026-10-01" }, "access": { "restricted": 1 }, "mayBeGone": true, "day": "2026-12-08" }
+    },
+    {
+      "name": "a gone flag before the latest find does not count towards may-be-gone",
+      "nowDay": "2026-12-08",
+      "place": "rocks-8",
+      "accounts": [ { "id": "a", "ageHours": 9000 }, { "id": "b", "ageHours": 9000 }, { "id": "c", "ageHours": 9000 } ],
+      "reports": [
+        { "account": "b", "day": "2026-09-01", "outcome": "not_found", "band": "at", "gone": true },
+        { "account": "a", "day": "2026-09-05", "outcome": "found", "band": "at" },
+        { "account": "c", "day": "2026-10-01", "outcome": "not_found", "band": "near", "gone": true }
+      ],
+      "expect": { "id": "rocks-8", "found": { "n": 1, "last": "2026-09-05" }, "notFound": { "n": 1, "last": "2026-10-01" }, "day": "2026-12-08" }
+    },
+    {
+      "name": "condition: the most common of each person's latest; cant_tell is not a condition",
+      "nowDay": "2026-12-08",
+      "place": "plaques-1201",
+      "accounts": [ { "id": "a", "ageHours": 9000 }, { "id": "b", "ageHours": 9000 }, { "id": "c", "ageHours": 9000 }, { "id": "d", "ageHours": 9000 } ],
+      "reports": [
+        { "account": "a", "day": "2026-10-01", "outcome": "found", "band": "at", "condition": "good" },
+        { "account": "a", "day": "2026-11-01", "outcome": "found", "band": "at", "condition": "fair" },
+        { "account": "b", "day": "2026-11-02", "outcome": "found", "band": "at", "condition": "fair" },
+        { "account": "c", "day": "2026-11-03", "outcome": "found", "band": "at", "condition": "poor" },
+        { "account": "d", "day": "2026-11-04", "outcome": "found", "band": "at", "condition": "cant_tell" }
+      ],
+      "expect": { "id": "plaques-1201", "found": { "n": 4, "last": "2026-11-04" }, "condition": { "value": "fair", "n": 2, "of": 3 }, "day": "2026-12-08" }
+    },
+    {
+      "name": "condition tie: the value whose latest day is later wins",
+      "nowDay": "2026-12-08",
+      "place": "plaques-1201",
+      "accounts": [ { "id": "a", "ageHours": 9000 }, { "id": "b", "ageHours": 9000 } ],
+      "reports": [
+        { "account": "a", "day": "2026-12-05", "outcome": "found", "band": "at", "condition": "good" },
+        { "account": "b", "day": "2026-12-01", "outcome": "found", "band": "at", "condition": "poor" }
+      ],
+      "expect": { "id": "plaques-1201", "found": { "n": 2, "last": "2026-12-05" }, "condition": { "value": "good", "n": 1, "of": 2 }, "day": "2026-12-08" }
+    },
+    {
+      "name": "condition tie on the same day: the worse wins",
+      "nowDay": "2026-12-08",
+      "place": "plaques-1201",
+      "accounts": [ { "id": "a", "ageHours": 9000 }, { "id": "b", "ageHours": 9000 } ],
+      "reports": [
+        { "account": "a", "day": "2026-12-01", "outcome": "found", "band": "at", "condition": "fair" },
+        { "account": "b", "day": "2026-12-01", "outcome": "found", "band": "near", "condition": "very_poor" }
+      ],
+      "expect": { "id": "plaques-1201", "found": { "n": 2, "last": "2026-12-01" }, "condition": { "value": "very_poor", "n": 1, "of": 2 }, "day": "2026-12-08" }
+    },
+    {
+      "name": "needs: each person's latest find counts, and a later find with no needs clears theirs",
+      "nowDay": "2026-12-08",
+      "place": "artwork-3",
+      "accounts": [ { "id": "a", "ageHours": 9000 }, { "id": "b", "ageHours": 9000 }, { "id": "c", "ageHours": 9000 } ],
+      "reports": [
+        { "account": "a", "day": "2026-11-01", "outcome": "found", "band": "at", "needs": ["clean", "repair"] },
+        { "account": "a", "day": "2026-12-01", "outcome": "found", "band": "at" },
+        { "account": "b", "day": "2026-11-05", "outcome": "found", "band": "at", "needs": ["clean", "path"] },
+        { "account": "c", "day": "2026-11-06", "outcome": "found", "band": "near", "needs": ["clean"] }
+      ],
+      "expect": { "id": "artwork-3", "found": { "n": 3, "last": "2026-12-01" }, "needs": { "clean": 2, "path": 1 }, "day": "2026-12-08" }
+    },
+    {
+      "name": "access: each person's latest report that carries access, tallied",
+      "nowDay": "2026-12-08",
+      "place": "artwork-3",
+      "accounts": [ { "id": "a", "ageHours": 9000 }, { "id": "b", "ageHours": 9000 }, { "id": "c", "ageHours": 9000 } ],
+      "reports": [
+        { "account": "a", "day": "2026-10-01", "outcome": "found", "band": "at", "access": "open" },
+        { "account": "a", "day": "2026-11-01", "outcome": "found", "band": "at", "access": "limited" },
+        { "account": "a", "day": "2026-11-20", "outcome": "found", "band": "at" },
+        { "account": "b", "day": "2026-11-02", "outcome": "found", "band": "at", "access": "limited" },
+        { "account": "c", "day": "2026-11-03", "outcome": "not_found", "band": "at", "access": "restricted" }
+      ],
+      "expect": { "id": "artwork-3", "found": { "n": 2, "last": "2026-11-20" }, "access": { "limited": 2, "restricted": 1 }, "day": "2026-12-08" }
+    },
+    {
+      "name": "windows: logs older than 24 months and attributes older than 365 days age out",
+      "nowDay": "2026-12-08",
+      "place": "milestones-9",
+      "accounts": [ { "id": "a", "ageHours": 30000 }, { "id": "b", "ageHours": 30000 }, { "id": "c", "ageHours": 30000 } ],
+      "reports": [
+        { "account": "a", "day": "2024-12-07", "outcome": "found", "band": "at", "condition": "good" },
+        { "account": "b", "day": "2024-12-08", "outcome": "found", "band": "at", "condition": "poor", "needs": ["vegetation"] },
+        { "account": "c", "day": "2025-12-08", "outcome": "found", "band": "near", "condition": "fair", "needs": ["signage"], "access": "open" }
+      ],
+      "expect": { "id": "milestones-9", "found": { "n": 2, "last": "2025-12-08" }, "condition": { "value": "fair", "n": 1, "of": 1 }, "needs": { "signage": 1 }, "access": { "open": 1 }, "day": "2026-12-08" }
+    },
+    {
+      "name": "withdrawn reports, muted and sandbox accounts never count",
+      "nowDay": "2026-12-08",
+      "place": "plaques-1201",
+      "accounts": [ { "id": "a", "ageHours": 9000 }, { "id": "m", "ageHours": 9000, "muted": true }, { "id": "s", "ageHours": 9000, "sandbox": true } ],
+      "reports": [
+        { "account": "a", "day": "2026-12-01", "outcome": "not_found", "band": "at", "status": "withdrawn" },
+        { "account": "m", "day": "2026-12-02", "outcome": "not_found", "band": "at", "gone": true },
+        { "account": "s", "day": "2026-12-03", "outcome": "found", "band": "at", "condition": "poor" }
+      ],
+      "expect": null
+    },
+    {
+      "name": "a found and an earlier withdrawn report of the same person: only the active one counts",
+      "nowDay": "2026-12-08",
+      "place": "plaques-1201",
+      "accounts": [ { "id": "a", "ageHours": 9000 } ],
+      "reports": [
+        { "account": "a", "day": "2026-12-05", "outcome": "not_found", "band": "at", "status": "withdrawn" },
+        { "account": "a", "day": "2026-12-01", "outcome": "found", "band": "at", "condition": "good", "needs": ["clean"] }
+      ],
+      "expect": { "id": "plaques-1201", "found": { "n": 1, "last": "2026-12-01" }, "condition": { "value": "good", "n": 1, "of": 1 }, "needs": { "clean": 1 }, "day": "2026-12-08" }
+    },
+    {
+      "name": "same day for one person: the later received log is the latest",
+      "nowDay": "2026-12-08",
+      "place": "plaques-1201",
+      "accounts": [ { "id": "a", "ageHours": 9000 } ],
+      "reports": [
+        { "account": "a", "day": "2026-12-01", "outcome": "found", "band": "at", "condition": "good" },
+        { "account": "a", "day": "2026-12-01", "outcome": "found", "band": "at", "condition": "poor" }
+      ],
+      "expect": { "id": "plaques-1201", "found": { "n": 1, "last": "2026-12-01" }, "condition": { "value": "poor", "n": 1, "of": 1 }, "day": "2026-12-08" }
+    }
+  ]
+}
