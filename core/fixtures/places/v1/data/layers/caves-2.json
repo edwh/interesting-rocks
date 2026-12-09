@@ -1,0 +1,6 @@
+[
+{"id":"wd-q17641824","cat":"caves","name":"Elderbush Cave","group":"Cave","ll":[53.0913,-1.85551],"place":"Wetton","region":"Midlands","access":"open","kind":"Cave","about":"Cave in Wetton, Staffordshire, England, UK","tier":2,"wikidata":"Q17641824","src":"wikidata Q17641824","fetched":"2026-11-21","photos":[]},
+{"id":"osm-n11039427572","cat":"caves","name":"Nookey hole","group":"Cave","ll":[50.53075,-2.43681],"place":"Portland","region":"South West","access":"unknown","kind":"Cave","about":"Cave at Portland.","tier":2,"src":"osm node 11039427572; osm node 11039427573","fetched":"2026-11-21","photos":[]},
+{"id":"wd-q136454682","cat":"caves","name":"P101b","group":"Cave","ll":[54.1754,-2.4011],"place":"Ingleton","region":"Yorkshire","access":"open","kind":"Cave","about":"Cave in Yorkshire, UK","tier":2,"wikidata":"Q136454682","src":"wikidata Q136454682","fetched":"2026-11-21","photos":[]},
+{"id":"wd-q122219667","cat":"caves","name":"Priory Farm Cave","group":"Cave","ll":[51.67881,-4.92483],"place":"Pembrokeshire","region":"Wales","access":"open","kind":"Cave","about":"Cave at Pembrokeshire.","tier":2,"wikidata":"Q122219667","src":"wikidata Q122219667","fetched":"2026-11-21","photos":[]}
+]

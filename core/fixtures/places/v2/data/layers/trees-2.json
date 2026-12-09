@@ -1,0 +1,5 @@
+[
+{"id":"osm-n8435204890","cat":"trees","name":"Majesty - the Fredville Oak","group":"Ancient tree","ll":[51.21537,1.23096],"place":"Nonington","region":"South East","access":"open","kind":"Notable tree","about":"Ancient tree at Nonington.","tier":2,"src":"osm node 8435204890","fetched":"2026-11-21","photos":[]},
+{"id":"osm-n5366973129","cat":"trees","name":"The Crewkerne Lucombe Oak","group":"Ancient tree","ll":[50.88391,-2.79316],"place":"Crewkerne","region":"South West","access":"open","kind":"Notable tree","about":"Ancient tree at Crewkerne.","tier":2,"src":"osm node 5366973129","fetched":"2026-11-21","photos":[]},
+{"id":"osm-n3340794505","cat":"trees","name":"The Trafalgar Oak","group":"Ancient tree","ll":[51.75982,-2.3723],"place":"Frampton on Severn","region":"South West","access":"open","kind":"Notable tree","about":"Ancient tree at Frampton on Severn.","tier":2,"src":"osm node 3340794505","fetched":"2026-11-21","photos":[]}
+]

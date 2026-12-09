@@ -1,0 +1,77 @@
+{
+  "added1": {
+    "id": "fx-added-rock",
+    "layer": "rocks",
+    "name": "Fixture Added Rock"
+  },
+  "added2": {
+    "id": "fx-added-well",
+    "layer": "wells",
+    "name": "Fixture Added Well"
+  },
+  "candidateFar": {
+    "id": "fx-near-110",
+    "layer": "rocks",
+    "name": "Willy Pott's Rock"
+  },
+  "candidateNear": {
+    "id": "fx-near-60",
+    "layer": "rocks",
+    "name": "Willy Pott's Rock"
+  },
+  "layerMoved": {
+    "id": "osm-n11910067712",
+    "layer": "trees",
+    "name": "Bunyan's Oak"
+  },
+  "layerMovedTo": {
+    "id": "fx-moved-tree",
+    "layer": "caves",
+    "name": "Bunyan's Oak"
+  },
+  "moved20": {
+    "id": "wd-q122219667",
+    "layer": "caves",
+    "name": "Priory Farm Cave"
+  },
+  "moved200": {
+    "id": "wd-q136454682",
+    "layer": "caves",
+    "name": "P101b"
+  },
+  "removedAlone": {
+    "id": "gcr-2409",
+    "layer": "rocks",
+    "name": "Millenderdale"
+  },
+  "removedTwin": {
+    "id": "wd-q18159614",
+    "layer": "artwork",
+    "name": "A Conversation with Oscar Wilde"
+  },
+  "removedTwoCandidates": {
+    "id": "osm-n2271607034",
+    "layer": "rocks",
+    "name": "Willy Pott's Rock"
+  },
+  "renamed": {
+    "id": "wd-q26616409",
+    "layer": "wells",
+    "name": "Holy Well To South East Of Manor House (renamed)"
+  },
+  "reusedId": {
+    "id": "artwork-wd-q6189579-41",
+    "layer": "artwork",
+    "name": "Charm Braclet Trail: FOUNDRY"
+  },
+  "reusedOriginal": {
+    "id": "fx-charm-original",
+    "layer": "artwork",
+    "name": "Charm Braclet Trail: ANCHOR"
+  },
+  "twin": {
+    "id": "wilde-a-conversation-with-oscar-wilde",
+    "layer": "writers",
+    "name": "A Conversation with Oscar Wilde"
+  }
+}

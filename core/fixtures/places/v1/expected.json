@@ -1,0 +1,48 @@
+{
+  "contentHash": "6c13c00295ec40bb3e3af57648786f1fd9230d43865a8dc2a842774f13522a0c",
+  "counts": {
+    "aliases": 0,
+    "layers": 18,
+    "photoRows": 197,
+    "places": 267,
+    "placesWithPhotos": 143,
+    "tier1": 196
+  },
+  "dataVersion": "2026-11-30.0.6c13c002",
+  "db": {
+    "bytes": 266240,
+    "gzipBytes": 75542,
+    "gzipSha256": "e12abcad348ac3ae769112bc7a85c091876ae72eb91265356dde3e8bbeedbdb3",
+    "sha256": "ff742be5460c9a1467f341fdb1e5fd66f34987f3b90a4e5b678bc848305a7a51"
+  },
+  "points": {
+    "bytes": 6120,
+    "gzipBytes": 4066,
+    "gzipSha256": "2a72a2fc8f89e2ae95ac6fb573c5cf78f443858652cac536bdda622af4e6f0e3",
+    "sha256": "f23f1f166558800f8db80ac5b530e6ec48ca01b7b15b7667c6703da41ae066cf"
+  },
+  "repairs": {
+    "emptyToNull": 0,
+    "idSynthesised": 1,
+    "namesTrimmed": 3,
+    "urlsDropped": 2,
+    "urlsGivenScheme": 3
+  },
+  "toolchain": {
+    "node": "22.21.1",
+    "sqlite": "3.50.4"
+  },
+  "warnings": {
+    "aboutOver1000": 0,
+    "duplicatePairs": 4,
+    "gridNotPlain": 13,
+    "httpLinks": 3,
+    "irelandPlaces": 3,
+    "namesNoLetter": 1,
+    "photoDatesBefore1990": 5,
+    "placesOverFourPhotos": 0,
+    "seenAfterDataDate": 0,
+    "seenBefore1900": 2,
+    "unstableIds": 12
+  }
+}

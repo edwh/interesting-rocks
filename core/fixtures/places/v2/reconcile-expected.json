@@ -1,0 +1,23 @@
+{
+  "description": "The expected outcome of the update scenarios of data.md 7.4 on the roles of v2/roles.json, for a person who saved each place while v1 was installed (snapshot = the v1 name, layer and position).",
+  "fixture": "places/v2/reconcile-expected",
+  "provenance": "typed from the table in data.md 7.4 and the reconcile rules of 7.2",
+  "scenarios": {
+    "RC-01": { "expect": { "verdict": "SAME", "changes": "none" }, "note": "any place of v1 that is unchanged in v2, for example the role angelOfTheNorth in v1/roles.json" },
+    "RC-02": { "expect": { "refreshed": "position", "verdict": "SAME" }, "role": "moved20", "setup": "same name, 20 m away" },
+    "RC-03": { "expect": { "refreshed": "position", "verdict": "SAME" }, "role": "moved200", "setup": "same name, 200 m away" },
+    "RC-04": { "expect": { "refreshed": "name", "verdict": "SAME" }, "role": "renamed", "setup": "name differs, 0 m" },
+    "RC-05": {
+      "expect": { "relink": { "how": "auto", "needsConfirm": 0, "to": "reusedOriginal" }, "verdict": "REUSED" },
+      "role": "reusedId",
+      "setup": "the id now names another stop 189 m away; the original stop is added under a new id at its old position"
+    },
+    "RC-06": { "expect": { "orphan": { "reason": "reused" }, "verdict": "REUSED" }, "role": "reusedId", "setup": "as RC-05 with reusedOriginal left out of the data" },
+    "RC-07": { "expect": { "orphan": { "candidate": null, "reason": "removed" }, "verdict": "REMOVED" }, "role": "removedAlone" },
+    "RC-08": { "expect": { "relink": { "how": "auto", "needsConfirm": 0, "to": "twin" }, "verdict": "REMOVED" }, "role": "removedTwin" },
+    "RC-09": { "expect": { "relink": { "how": "auto", "needsConfirm": 1, "to": "candidateNear" }, "verdict": "REMOVED" }, "role": "removedTwoCandidates" },
+    "RC-10": { "expect": { "relink": { "how": "alias", "needsConfirm": 0, "to": "layerMovedTo" }, "verdict": "REMOVED" }, "role": "layerMoved" },
+    "RC-13": { "expect": { "changes": "none" }, "role": "added1" }
+  },
+  "schema": 1
+}

@@ -1,0 +1,56 @@
+{
+  "description": "Real places the tests and the screens refer to by name; every one is in fixtures v1 and v2.",
+  "fixture": "places/named-places",
+  "places": [
+    {
+      "id": "angel-of-the-north",
+      "layer": "gormley",
+      "name": "Angel of the North",
+      "role": "angelOfTheNorth"
+    },
+    {
+      "id": "another-place",
+      "layer": "gormley",
+      "name": "Another Place",
+      "role": "anotherPlace"
+    },
+    {
+      "id": "kelpies",
+      "layer": "landart",
+      "name": "The Kelpies",
+      "role": "kelpies"
+    },
+    {
+      "id": "wd-q661855",
+      "layer": "prehistoric",
+      "name": "Avebury",
+      "role": "avebury"
+    },
+    {
+      "id": "wd-q7361310",
+      "layer": "prehistoric",
+      "name": "Rollright Stones",
+      "role": "rollrightStones"
+    },
+    {
+      "id": "wd-q1055469",
+      "layer": "follies",
+      "name": "Cerne Abbas Giant",
+      "role": "cerneAbbasGiant"
+    },
+    {
+      "id": "wd-q1056493",
+      "layer": "follies",
+      "name": "Uffington White Horse",
+      "role": "uffingtonWhiteHorse"
+    },
+    {
+      "id": "wd-q4274972",
+      "layer": "caves",
+      "name": "Wookey Hole Caves",
+      "role": "wookeyHoleCaves"
+    }
+  ],
+  "provenance": "chosen by hand from data/layers by name",
+  "schema": 1
+}

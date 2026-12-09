@@ -1,0 +1,892 @@
+{
+  "aboutLongest": {
+    "id": "geo-1693446",
+    "layer": "ghostsigns",
+    "name": "Cedars | Marshall"
+  },
+  "aboutWithNewline1": {
+    "id": "osm-n1249787967",
+    "layer": "artwork",
+    "name": "A walk with Robert Louis Stevenson"
+  },
+  "aboutWithNewline2": {
+    "id": "osm-n9792368062",
+    "layer": "artwork",
+    "name": "A walk with Robert Louis Stevenson"
+  },
+  "access_gone1": {
+    "id": "arch-at-goodwood",
+    "layer": "goldsworthy",
+    "name": "Arch at Goodwood"
+  },
+  "access_gone2": {
+    "id": "gravestones",
+    "layer": "goldsworthy",
+    "name": "Gravestones"
+  },
+  "access_gone3": {
+    "id": "stone-gathering",
+    "layer": "goldsworthy",
+    "name": "Stone Gathering"
+  },
+  "access_limited1": {
+    "id": "hanging-stones",
+    "layer": "goldsworthy",
+    "name": "Hanging Stones"
+  },
+  "access_limited2": {
+    "id": "stone-coppice",
+    "layer": "goldsworthy",
+    "name": "Stone Coppice"
+  },
+  "access_limited3": {
+    "id": "stone-house",
+    "layer": "goldsworthy",
+    "name": "Stone House"
+  },
+  "access_unknown1": {
+    "id": "cm-aa0b1d90",
+    "layer": "greenman",
+    "name": "2008 in the City of Westminster (Green Man)"
+  },
+  "access_unknown2": {
+    "id": "cm-a30bb26f",
+    "layer": "greenman",
+    "name": "2020 in the City of Westminster (Green Man)"
+  },
+  "access_unknown3": {
+    "id": "cm-d9c9e1be",
+    "layer": "greenman",
+    "name": "Aldwincle, All Saints Church, Gargoyles and grotesques 4 with a recarved green man (Green Man)"
+  },
+  "angelOfTheNorth": {
+    "id": "angel-of-the-north",
+    "layer": "gormley",
+    "name": "Angel of the North"
+  },
+  "anotherPlace": {
+    "id": "another-place",
+    "layer": "gormley",
+    "name": "Another Place"
+  },
+  "approxFalse1": {
+    "id": "wd-q4698590",
+    "layer": "rocks",
+    "name": "Aird of Kinloch"
+  },
+  "approxFalse2": {
+    "id": "wd-q30674667",
+    "layer": "rocks",
+    "name": "Aish Tor"
+  },
+  "approxTrue1": {
+    "id": "arch-at-goodwood",
+    "layer": "goldsworthy",
+    "name": "Arch at Goodwood"
+  },
+  "approxTrue2": {
+    "id": "chalk-stones-trail",
+    "layer": "goldsworthy",
+    "name": "Chalk Stones Trail"
+  },
+  "artworkAlsoListed1": {
+    "id": "wd-q17770643",
+    "layer": "artwork",
+    "name": "Hygeia Statue, Duthie Park, Aberdeen"
+  },
+  "artworkAlsoListed2": {
+    "id": "hes-lb20057",
+    "layer": "listed",
+    "name": "Hygeia Statue, Duthie Park, Aberdeen"
+  },
+  "artworkAlsoWriters1": {
+    "id": "wd-q18159614",
+    "layer": "artwork",
+    "name": "A Conversation with Oscar Wilde"
+  },
+  "artworkAlsoWriters2": {
+    "id": "wilde-a-conversation-with-oscar-wilde",
+    "layer": "writers",
+    "name": "A Conversation with Oscar Wilde"
+  },
+  "artworkTwin": {
+    "id": "artwork-wd-q2297133",
+    "layer": "artwork",
+    "name": "Town and Country"
+  },
+  "artworkTwinOriginal": {
+    "id": "wd-q2297133",
+    "layer": "artwork",
+    "name": "All Seasons Tree (Northfield Station Interchange)"
+  },
+  "avebury": {
+    "id": "wd-q661855",
+    "layer": "prehistoric",
+    "name": "Avebury"
+  },
+  "bareDomainUrl1": {
+    "id": "wd-q113043989",
+    "layer": "museums",
+    "name": "Frenchay Village Museum"
+  },
+  "bareDomainUrl2": {
+    "id": "wd-q113369878",
+    "layer": "museums",
+    "name": "Sanquhar Tolbooth Museum"
+  },
+  "bareDomainUrl3": {
+    "id": "osm-n4174289989",
+    "layer": "museums",
+    "name": "Toy Soldier Museum"
+  },
+  "cerneAbbasGiant": {
+    "id": "wd-q1055469",
+    "layer": "follies",
+    "name": "Cerne Abbas Giant"
+  },
+  "charmTrail1": {
+    "id": "artwork-wd-q6189579-41",
+    "layer": "artwork",
+    "name": "Charm Braclet Trail: ANCHOR"
+  },
+  "charmTrail2": {
+    "id": "artwork-wd-q6189579",
+    "layer": "artwork",
+    "name": "Charm Braclet Trail: BITS FOR SPITFIRES"
+  },
+  "charmTrail3": {
+    "id": "artwork-wd-q6189579-36",
+    "layer": "artwork",
+    "name": "Charm Braclet Trail: CHARTISTS"
+  },
+  "charmTrail4": {
+    "id": "artwork-wd-q6189579-42",
+    "layer": "artwork",
+    "name": "Charm Braclet Trail: HIS NIBS"
+  },
+  "charmTrail5": {
+    "id": "artwork-wd-q6189579-39",
+    "layer": "artwork",
+    "name": "Charm Braclet Trail: MATTHEW BOULTON"
+  },
+  "countOverOne1": {
+    "id": "chalk-stones-trail",
+    "layer": "goldsworthy",
+    "name": "Chalk Stones Trail"
+  },
+  "countOverOne2": {
+    "id": "clougha-pike-chambers",
+    "layer": "goldsworthy",
+    "name": "Clougha Pike Chambers"
+  },
+  "curatedEmptyPhotos1": {
+    "id": "drove-arch-hut-and-toby-s-fold",
+    "layer": "goldsworthy",
+    "name": "Drove Arch Hut and Toby's Fold"
+  },
+  "curatedEmptyPhotos2": {
+    "id": "fellside-drove-arch-fold",
+    "layer": "goldsworthy",
+    "name": "Fellside Drove Arch Fold"
+  },
+  "curlyApostropheName1": {
+    "id": "wd-q15262149",
+    "layer": "artwork",
+    "name": "Jewellery Quarter Gateway: ‘Made in’ Geology"
+  },
+  "curlyApostropheName2": {
+    "id": "wd-q121677764",
+    "layer": "artwork",
+    "name": "King’s Cross Light Tunnel"
+  },
+  "duplicateArtwork1": {
+    "id": "osm-n12986552648",
+    "layer": "artwork",
+    "name": "Large Nijinski on Anvil Point"
+  },
+  "duplicateArtwork2": {
+    "id": "osm-n12986635924",
+    "layer": "artwork",
+    "name": "Large Nijinski on Anvil Point"
+  },
+  "duplicateListed1": {
+    "id": "hes-lb7430",
+    "layer": "listed",
+    "name": "Almond Aqueduct, Union Canal"
+  },
+  "duplicateListed2": {
+    "id": "hes-lb27793",
+    "layer": "listed",
+    "name": "Almond Aqueduct, Union Canal"
+  },
+  "easternmost": {
+    "id": "osm-w224261295",
+    "layer": "artwork",
+    "name": "Ness Point Euroscope"
+  },
+  "gaelicName1": {
+    "id": "hes-lb46108",
+    "layer": "listed",
+    "name": "'Gunnraidh MhicLeòid' sabhal agus bàthach, a' gabhail a-steach balla-glèidhidh, Beàrnaraigh na Hearadh / ‘Macleod’s Gunnery’ barn and byre, including retaining wall, Ruisgarry, Berneray, Isle of North Uist"
+  },
+  "gaelicName2": {
+    "id": "nhle-1212871",
+    "layer": "listed",
+    "name": "Anglican Church of St Thomas à Becket Church of St Thomas of Canterbury"
+  },
+  "ghostsignsSons": {
+    "id": "ghostsigns-lgs-sons",
+    "layer": "ghostsigns",
+    "name": "...Sons"
+  },
+  "ghostsignsSons2": {
+    "id": "ghostsigns-lgs-sons-2",
+    "layer": "ghostsigns",
+    "name": "... & Sons"
+  },
+  "goneInCurated1": {
+    "id": "arch-at-goodwood",
+    "layer": "goldsworthy",
+    "name": "Arch at Goodwood"
+  },
+  "goneInCurated2": {
+    "id": "gravestones",
+    "layer": "goldsworthy",
+    "name": "Gravestones"
+  },
+  "gradeI": {
+    "id": "nhle-1276026",
+    "layer": "listed",
+    "name": "'a' Magazine, Museum Buildings"
+  },
+  "gradeIIStar": {
+    "id": "nhle-1234622",
+    "layer": "listed",
+    "name": "'e' Magazine (Building 436) and Enclosing Walls"
+  },
+  "gradeScottish1": {
+    "id": "hes-lb20299",
+    "layer": "listed",
+    "name": "'Chapter House', 245, 247 Don Street, Balgownie, Aberdeen"
+  },
+  "gradeScottish2": {
+    "id": "hes-lb46108",
+    "layer": "listed",
+    "name": "'Gunnraidh MhicLeòid' sabhal agus bàthach, a' gabhail a-steach balla-glèidhidh, Beàrnaraigh na Hearadh / ‘Macleod’s Gunnery’ barn and byre, including retaining wall, Ruisgarry, Berneray, Isle of North Uist"
+  },
+  "greekName": {
+    "id": "osm-n2454280632",
+    "layer": "artwork",
+    "name": "Πάντα ῥεῖ"
+  },
+  "greenmanNoRegion1": {
+    "id": "geo-5306985",
+    "layer": "greenman",
+    "name": "Green Man near Ashbourne"
+  },
+  "greenmanNoRegion2": {
+    "id": "geo-6855287",
+    "layer": "greenman",
+    "name": "Green Man near Binsted"
+  },
+  "gridRange": {
+    "id": "fellfoot-drove-folds-16",
+    "layer": "goldsworthy",
+    "name": "Fellfoot Drove Folds (16)"
+  },
+  "gridSixFigure": {
+    "id": "bolton-pinfold-cone",
+    "layer": "goldsworthy",
+    "name": "Bolton Pinfold Cone"
+  },
+  "hasAuthor1": {
+    "id": "stevenson-17-heriot-row",
+    "layer": "writers",
+    "name": "17 Heriot Row"
+  },
+  "hasAuthor2": {
+    "id": "wilde-a-conversation-with-oscar-wilde",
+    "layer": "writers",
+    "name": "A Conversation with Oscar Wilde"
+  },
+  "hasNote1": {
+    "id": "arch-at-goodwood",
+    "layer": "goldsworthy",
+    "name": "Arch at Goodwood"
+  },
+  "hasNote2": {
+    "id": "clougha-pike-chambers",
+    "layer": "goldsworthy",
+    "name": "Clougha Pike Chambers"
+  },
+  "httpUrl1": {
+    "id": "wd-q120671645",
+    "layer": "artwork",
+    "name": "A Pear and a Fig"
+  },
+  "httpUrl2": {
+    "id": "osm-n5195049310",
+    "layer": "artwork",
+    "name": "Equus Altus"
+  },
+  "junkUrl1": {
+    "id": "osm-n2317372239",
+    "layer": "artwork",
+    "name": "Community bollard: Roman Winchester"
+  },
+  "junkUrl2": {
+    "id": "osm-n12546579959",
+    "layer": "museums",
+    "name": "Old Police Cells Museum"
+  },
+  "kelpies": {
+    "id": "kelpies",
+    "layer": "landart",
+    "name": "The Kelpies"
+  },
+  "layerMoved": {
+    "id": "osm-n11910067712",
+    "layer": "trees",
+    "name": "Bunyan's Oak"
+  },
+  "listedNoAccess": {
+    "id": "nhle-1276026",
+    "layer": "listed",
+    "name": "'a' Magazine, Museum Buildings"
+  },
+  "listedNoKind": {
+    "id": "nhle-1276026",
+    "layer": "listed",
+    "name": "'a' Magazine, Museum Buildings"
+  },
+  "lonEast1": {
+    "id": "wd-q4969287",
+    "layer": "artwork",
+    "name": "Britannia Monument"
+  },
+  "lonEast2": {
+    "id": "wd-q136523903",
+    "layer": "artwork",
+    "name": "Britten as a Boy"
+  },
+  "lonNearZero1": {
+    "id": "osm-n13984149996",
+    "layer": "plaques",
+    "name": "EVERSDEN PAVILION / EXTENDED AND IMPROVED / AS A COMMUNITY PROJECT /…"
+  },
+  "lonNearZero2": {
+    "id": "osm-n13374876329",
+    "layer": "plaques",
+    "name": "Kevin Godley"
+  },
+  "londonCell1": {
+    "id": "wd-q17570725",
+    "layer": "artwork",
+    "name": "Alexander and Bucephalus"
+  },
+  "londonCell10": {
+    "id": "wd-q17570753",
+    "layer": "artwork",
+    "name": "Statue of David Livingstone"
+  },
+  "londonCell11": {
+    "id": "wd-q17570721",
+    "layer": "artwork",
+    "name": "Statue of George IV"
+  },
+  "londonCell12": {
+    "id": "wd-q17570768",
+    "layer": "artwork",
+    "name": "Statue of John Wilson"
+  },
+  "londonCell2": {
+    "id": "wd-q17570763",
+    "layer": "artwork",
+    "name": "Allan Ramsay Monument"
+  },
+  "londonCell3": {
+    "id": "wd-q5002065",
+    "layer": "artwork",
+    "name": "Bust of Carlo Antonio del Pozzo"
+  },
+  "londonCell4": {
+    "id": "wd-q17570765",
+    "layer": "artwork",
+    "name": "Equestrian statue of the Duke of Wellington"
+  },
+  "londonCell5": {
+    "id": "wd-q17570750",
+    "layer": "artwork",
+    "name": "Hopetoun Monument"
+  },
+  "londonCell6": {
+    "id": "wd-q17570686",
+    "layer": "artwork",
+    "name": "Melville Monument"
+  },
+  "londonCell7": {
+    "id": "wd-q17813285",
+    "layer": "artwork",
+    "name": "Royal Scots Greys Memorial"
+  },
+  "londonCell8": {
+    "id": "wd-q17569435",
+    "layer": "artwork",
+    "name": "Scotsman Steps, North Bridge, Edinburgh"
+  },
+  "londonCell9": {
+    "id": "wd-q17570709",
+    "layer": "artwork",
+    "name": "Statue of Adam Black"
+  },
+  "longId": {
+    "id": "belloc-grave-of-hilaire-belloc-our-lady-of-consolation-and-st-francis-churchyard",
+    "layer": "writers",
+    "name": "Grave of Hilaire Belloc, Our Lady Of Consolation and St Francis Churchyard"
+  },
+  "longestName": {
+    "id": "nhle-1392166",
+    "layer": "listed",
+    "name": "1-12, Felton House, with Attached Walls, Fences and Pergolas, 1-8 (Including Shop), Headlam House with Attached Walls, Fences and Pergolas, 1-43 Long Headlam, 1-81 Felton Walk with Attached Walls, Fences and Pergolas, St Lawrence Rc Church, Spires Lane and Attached Church Hall, Byker Crescent and 1-28 Byker Crescent with Attached Walls, Fences and Pergolas"
+  },
+  "longestUrl": {
+    "id": "wd-q26442776",
+    "layer": "museums",
+    "name": "Tudor Courthouse Museum"
+  },
+  "milestoneGradeII": {
+    "id": "nhle-1175079",
+    "layer": "milestones",
+    "name": "(Guessens) Milestone on Pavement Abutting Front Wall near North End of Range"
+  },
+  "moved20": {
+    "id": "wd-q122219667",
+    "layer": "caves",
+    "name": "Priory Farm Cave"
+  },
+  "moved200": {
+    "id": "wd-q136454682",
+    "layer": "caves",
+    "name": "P101b"
+  },
+  "museumOwnAccess1": {
+    "id": "wd-q17640788",
+    "layer": "museums",
+    "name": "13th Century Undercroft shop"
+  },
+  "museumOwnAccess2": {
+    "id": "wd-q103621847",
+    "layer": "museums",
+    "name": "1940s Swansea Bay"
+  },
+  "noId": {
+    "id": "h-ghostsigns-343b65a4",
+    "layer": "ghostsigns",
+    "name": "&"
+  },
+  "northernmost": {
+    "id": "hes-lb17479",
+    "layer": "listed",
+    "name": "North Unst Lighthouse, Muckle Flugga, Unst"
+  },
+  "photoArtist80": {
+    "id": "chalk-stones-trail",
+    "layer": "goldsworthy",
+    "name": "Chalk Stones Trail"
+  },
+  "photoArtistLineBreak": {
+    "id": "wd-q1025952",
+    "layer": "prehistoric",
+    "name": "Cairn Holy Chambered Cairns"
+  },
+  "photoLicenceCc0": {
+    "id": "alert-imperial-college",
+    "layer": "gormley",
+    "name": "Alert"
+  },
+  "photoLicenceCcBy25": {
+    "id": "angel-of-the-north",
+    "layer": "gormley",
+    "name": "Angel of the North"
+  },
+  "photoLicenceJurisdiction1": {
+    "id": "garden-of-cosmic-speculation",
+    "layer": "landart",
+    "name": "The Garden of Cosmic Speculation"
+  },
+  "photoLicenceJurisdiction2": {
+    "id": "wd-q18385481",
+    "layer": "artwork",
+    "name": "Blood Swept Lands and Seas of Red"
+  },
+  "photoLicenceJurisdiction3": {
+    "id": "op-10011",
+    "layer": "plaques",
+    "name": "Charles Hamilton"
+  },
+  "photoLicenceJurisdiction4": {
+    "id": "wd-q104206961",
+    "layer": "warmemorials",
+    "name": "Sizewell Gap Engelandvaarder Memorial"
+  },
+  "photoLicenceJurisdiction5": {
+    "id": "wd-q4947974",
+    "layer": "museums",
+    "name": "Boston Manor"
+  },
+  "photoLicenceJurisdiction6": {
+    "id": "wd-q6708161",
+    "layer": "museums",
+    "name": "Lyme Regis Museum"
+  },
+  "photoLicencePublicDomain": {
+    "id": "arch-at-goodwood",
+    "layer": "goldsworthy",
+    "name": "Arch at Goodwood"
+  },
+  "photoNoDate1": {
+    "id": "wd-q17570763",
+    "layer": "artwork",
+    "name": "Allan Ramsay Monument"
+  },
+  "photoNoDate2": {
+    "id": "osm-n3944803213",
+    "layer": "artwork",
+    "name": "Bexhill Rotary Club Coin Collector"
+  },
+  "photoRelative1": {
+    "id": "geo-5420068",
+    "layer": "greenman",
+    "name": "Green Man, Paul Church, Rock"
+  },
+  "photoRelative2": {
+    "id": "geo-1995331",
+    "layer": "greenman",
+    "name": "Green Man, St Edmund's Church, Costessey"
+  },
+  "photoRelative3": {
+    "id": "geo-5346397",
+    "layer": "greenman",
+    "name": "Green Man, St John's Church, Axbridge"
+  },
+  "photoSharedByThree1": {
+    "id": "wd-q4339544",
+    "layer": "artwork",
+    "name": "Annealing Silhouette Wedge"
+  },
+  "photoSharedByThree2": {
+    "id": "wd-q2397485",
+    "layer": "artwork",
+    "name": "Chainmaking Silhouette Wedge"
+  },
+  "photoSharedByThree3": {
+    "id": "wd-q5137828",
+    "layer": "artwork",
+    "name": "Mineworking Silhouette Wedge"
+  },
+  "photoSrcLongest": {
+    "id": "wd-q17570725",
+    "layer": "artwork",
+    "name": "Alexander and Bucephalus"
+  },
+  "photoYearOnly1": {
+    "id": "taking-a-wall-for-a-walk",
+    "layer": "goldsworthy",
+    "name": "Taking a Wall for a Walk"
+  },
+  "photoYearOnly2": {
+    "id": "angel-of-the-north",
+    "layer": "gormley",
+    "name": "Angel of the North"
+  },
+  "photosFour1": {
+    "id": "fellfoot-drove-folds-16",
+    "layer": "goldsworthy",
+    "name": "Fellfoot Drove Folds (16)"
+  },
+  "photosFour2": {
+    "id": "geo-5187928",
+    "layer": "greenman",
+    "name": "Green Man near Sproxton"
+  },
+  "plaqueNoPhotosKey": {
+    "id": "op-52164",
+    "layer": "plaques",
+    "name": "'Allo 'Allo!"
+  },
+  "prefixedId1": {
+    "id": "artwork-wd-q7020574",
+    "layer": "artwork",
+    "name": "An even bigger splash (Aston Newtown Interchange)"
+  },
+  "prefixedId2": {
+    "id": "artwork-wd-q7926830-4",
+    "layer": "artwork",
+    "name": "Art Trade Gable Relief"
+  },
+  "prefixedId3": {
+    "id": "artwork-wd-q18986056",
+    "layer": "artwork",
+    "name": "Aspire"
+  },
+  "prefixedId4": {
+    "id": "artwork-wd-q17533316",
+    "layer": "artwork",
+    "name": "Birmingham and Industry Statue"
+  },
+  "regionIreland1": {
+    "id": "o-brien-grave-of-flann-o-brien-deans-grange-cemetery",
+    "layer": "writers",
+    "name": "Grave of Flann O'Brien, Deans Grange Cemetery"
+  },
+  "regionIreland2": {
+    "id": "swift-grave-of-jonathan-swift-st-patrick-s-cathedral",
+    "layer": "writers",
+    "name": "Grave of Jonathan Swift, St Patrick's Cathedral"
+  },
+  "regionNorthernIreland": {
+    "id": "trollope-plaque-7222",
+    "layer": "writers",
+    "name": "Anthony Trollope plaque"
+  },
+  "removedAlone": {
+    "id": "gcr-2409",
+    "layer": "rocks",
+    "name": "Millenderdale"
+  },
+  "removedTwoCandidates": {
+    "id": "osm-n2271607034",
+    "layer": "rocks",
+    "name": "Willy Pott's Rock"
+  },
+  "renamed": {
+    "id": "wd-q26616409",
+    "layer": "wells",
+    "name": "Holy Well To South East Of Manor House"
+  },
+  "rollrightStones": {
+    "id": "wd-q7361310",
+    "layer": "prehistoric",
+    "name": "Rollright Stones"
+  },
+  "samePoint1": {
+    "id": "op-5964",
+    "layer": "plaques",
+    "name": "Arthur Lowe"
+  },
+  "samePoint2": {
+    "id": "op-5968",
+    "layer": "plaques",
+    "name": "Derek Nimmo"
+  },
+  "samePoint3": {
+    "id": "op-5930",
+    "layer": "plaques",
+    "name": "Dick Emery"
+  },
+  "samePoint4": {
+    "id": "op-5966",
+    "layer": "plaques",
+    "name": "Eric Morecambe"
+  },
+  "samePoint5": {
+    "id": "op-5988",
+    "layer": "plaques",
+    "name": "Harry H. Corbett"
+  },
+  "samePoint6": {
+    "id": "op-5928",
+    "layer": "plaques",
+    "name": "Jimmy Edwards"
+  },
+  "seenBefore19001": {
+    "id": "wd-q27957658",
+    "layer": "artwork",
+    "name": "Cochno Stone"
+  },
+  "seenBefore19002": {
+    "id": "wd-q1439502",
+    "layer": "artwork",
+    "name": "Napoleon as Mars the Peacemaker"
+  },
+  "seenByNode1": {
+    "id": "osm-n14177461745",
+    "layer": "artwork",
+    "name": "'Forward' Stained Glass"
+  },
+  "seenByNode2": {
+    "id": "osm-n440863989",
+    "layer": "artwork",
+    "name": "Alice and the White Rabbit"
+  },
+  "seenByRelation": {
+    "id": "osm-r21004730",
+    "layer": "artwork",
+    "name": "The Evolution of Darlaston"
+  },
+  "seenByWay": {
+    "id": "osm-w242959781",
+    "layer": "artwork",
+    "name": "Anamorphic Portico"
+  },
+  "seenYearMonth1": {
+    "id": "osm-n12702954219",
+    "layer": "artwork",
+    "name": "Cambodian Guard Lion"
+  },
+  "seenYearMonth2": {
+    "id": "wd-q117849017",
+    "layer": "artwork",
+    "name": "Fine Lady on a White Horse"
+  },
+  "seenYearOnly1": {
+    "id": "taking-a-wall-for-a-walk",
+    "layer": "goldsworthy",
+    "name": "Taking a Wall for a Walk"
+  },
+  "seenYearOnly2": {
+    "id": "present-time-mansfield",
+    "layer": "gormley",
+    "name": "Present Time"
+  },
+  "shortCoordinates1": {
+    "id": "gravestones",
+    "layer": "goldsworthy",
+    "name": "Gravestones"
+  },
+  "shortCoordinates2": {
+    "id": "taking-a-wall-for-a-walk",
+    "layer": "goldsworthy",
+    "name": "Taking a Wall for a Walk"
+  },
+  "slugWithDigits1": {
+    "id": "fellfoot-drove-folds-16",
+    "layer": "goldsworthy",
+    "name": "Fellfoot Drove Folds (16)"
+  },
+  "slugWithDigits2": {
+    "id": "mountjoy-farm-folds-2",
+    "layer": "goldsworthy",
+    "name": "Mountjoy Farm Folds (2)"
+  },
+  "southernmost": {
+    "id": "nhle-1328835",
+    "layer": "listed",
+    "name": "St Agnes Lighthouse"
+  },
+  "srcLongest": {
+    "id": "cm-1f1f955b",
+    "layer": "ghostsigns",
+    "name": "Bile Beans ghost sign, Lord Mayor's Walk, York"
+  },
+  "srcManyGeograph": {
+    "id": "geo-1956372",
+    "layer": "greenman",
+    "name": "Green Man, St Clement's Church, Norwich"
+  },
+  "symbolName": {
+    "id": null,
+    "layer": "ghostsigns",
+    "name": "&"
+  },
+  "tier1PlainArtwork1": {
+    "id": "osm-w570278857",
+    "layer": "artwork",
+    "name": "Albert Memorial"
+  },
+  "tier1PlainArtwork2": {
+    "id": "osm-n959170234",
+    "layer": "artwork",
+    "name": "Captain Mainwaring"
+  },
+  "uffingtonWhiteHorse": {
+    "id": "wd-q1056493",
+    "layer": "follies",
+    "name": "Uffington White Horse"
+  },
+  "untrimmedName1": {
+    "id": "osm-n7138777431",
+    "layer": "milestones",
+    "name": "Milestone: Charnock Richard. 7 Miles to Wigan. 10 Miles to Preston. 1837. Haigh "
+  },
+  "untrimmedName2": {
+    "id": "osm-n11096721304",
+    "layer": "milestones",
+    "name": "Milestone: SURBITON / 1 MILE / KINGSTON / 2 MILES : : ROYAL EXCHANGE / 15 MILES "
+  },
+  "untrimmedName3": {
+    "id": "nhle-1025070",
+    "layer": "listed",
+    "name": "80 and 80a Fore Street Including Warehouses to Rear (the Sale Room, the Crossway and Warehouse to South Fronting Wherry Quay) "
+  },
+  "warMemorialGrade1": {
+    "id": "hes-lb2269",
+    "layer": "warmemorials",
+    "name": "Dyke Parish Church (Church of Scotland), Church Hall, (Former Mausoleum), Burial Ground and War Memorial Gate Arch"
+  },
+  "warMemorialGrade2": {
+    "id": "hes-lb19978",
+    "layer": "warmemorials",
+    "name": "War Memorial And Cowdray Hall, Aberdeen Art Gallery, 78 Schoolhill, Aberdeen"
+  },
+  "welshName1": {
+    "id": "wd-q136368482",
+    "layer": "artwork",
+    "name": "Catrin ferch Owain Glyndŵr"
+  },
+  "welshName2": {
+    "id": "wd-q98608835",
+    "layer": "artwork",
+    "name": "Equestrian statue of Owain Glyndŵr"
+  },
+  "westernmost": {
+    "id": "wd-q3778175",
+    "layer": "rocks",
+    "name": "Stac Biorach"
+  },
+  "wookeyHoleCaves": {
+    "id": "wd-q4274972",
+    "layer": "caves",
+    "name": "Wookey Hole Caves"
+  },
+  "yearListed": {
+    "id": "nhle-1276026",
+    "layer": "listed",
+    "name": "'a' Magazine, Museum Buildings"
+  },
+  "yearOdd1": {
+    "id": "wd-q2297133",
+    "layer": "artwork",
+    "name": "All Seasons Tree (Northfield Station Interchange)"
+  },
+  "yearOdd2": {
+    "id": "artwork-wd-q7020574",
+    "layer": "artwork",
+    "name": "An even bigger splash (Aston Newtown Interchange)"
+  },
+  "yearOdd3": {
+    "id": "wd-q7960937",
+    "layer": "artwork",
+    "name": "Cascading Mountain (Wake Green Interchange)"
+  },
+  "yearOdd4": {
+    "id": "wd-q7406147",
+    "layer": "artwork",
+    "name": "Circular Dance (Saltley Interchange)"
+  },
+  "yearWords1": {
+    "id": "bolton-pinfold-cone",
+    "layer": "goldsworthy",
+    "name": "Bolton Pinfold Cone"
+  },
+  "yearWords2": {
+    "id": "brough-pinfold-cone",
+    "layer": "goldsworthy",
+    "name": "Brough Pinfold Cone"
+  },
+  "yearWords3": {
+    "id": "crosby-ravensworth-pinfold-cone",
+    "layer": "goldsworthy",
+    "name": "Crosby Ravensworth Pinfold Cone"
+  }
+}

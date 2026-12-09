@@ -1,0 +1,515 @@
+[
+ {
+  "key": "goldsworthy",
+  "name": "Andy Goldsworthy",
+  "icon": "cairn",
+  "color": "#e34948",
+  "ink": "#ffffff",
+  "description": "Sheepfolds, arches, cones and other permanent works.",
+  "source": "sheepfoldscumbria.co.uk grid references, Wikimedia Commons, hand placement",
+  "licence": "MIT (this project)",
+  "curated": true,
+  "defaultOn": true,
+  "attribution": "Photos credited individually (Wikimedia Commons, Geograph).",
+  "family": "art",
+  "files": [
+   {
+    "tier": 1,
+    "file": "data/layers/goldsworthy-1.json",
+    "count": 19
+   }
+  ],
+  "count": 19,
+  "photos": 13
+ },
+ {
+  "key": "gormley",
+  "name": "Antony Gormley",
+  "icon": "figure",
+  "color": "#e34948",
+  "ink": "#ffffff",
+  "description": "Iron figures on beaches, hills and rooftops, and the Angel of the North.",
+  "source": "Wikidata, OpenStreetMap, Wikimedia Commons",
+  "licence": "CC0 and ODbL",
+  "curated": true,
+  "defaultOn": true,
+  "attribution": "© OpenStreetMap contributors (ODbL); Wikidata (CC0); photos credited individually.",
+  "family": "art",
+  "fetched": "2026-11-21",
+  "files": [
+   {
+    "tier": 1,
+    "file": "data/layers/gormley-1.json",
+    "count": 7
+   }
+  ],
+  "count": 7,
+  "photos": 6
+ },
+ {
+  "key": "landart",
+  "name": "Land art and sculpture trails",
+  "icon": "spiral",
+  "color": "#e34948",
+  "ink": "#ffffff",
+  "description": "Skyspaces, landforms, Panopticons and forest sculpture trails.",
+  "source": "Wikidata, OpenStreetMap, Wikimedia Commons",
+  "licence": "CC0 and ODbL",
+  "curated": true,
+  "defaultOn": true,
+  "attribution": "© OpenStreetMap contributors (ODbL); Wikidata (CC0); photos credited individually.",
+  "family": "art",
+  "fetched": "2026-11-21",
+  "files": [
+   {
+    "tier": 1,
+    "file": "data/layers/landart-1.json",
+    "count": 6
+   }
+  ],
+  "count": 6,
+  "photos": 6
+ },
+ {
+  "key": "artwork",
+  "name": "Public art",
+  "icon": "star",
+  "color": "#e34948",
+  "ink": "#ffffff",
+  "description": "Named sculptures, statues and installations recorded in Wikidata and OpenStreetMap (not murals). Highlights have a photo, a Wikipedia article or a Wikidata entry.",
+  "source": "Wikidata; OpenStreetMap; Wikimedia Commons",
+  "licence": "CC0; ODbL 1.0",
+  "defaultOn": true,
+  "attribution": "Wikidata (CC0); © OpenStreetMap contributors (ODbL); photos credited individually.",
+  "family": "art",
+  "compact": true,
+  "fetched": "2026-11-21",
+  "files": [
+   {
+    "tier": 1,
+    "file": "data/layers/artwork-1.json",
+    "count": 53
+   },
+   {
+    "tier": 2,
+    "file": "data/layers/artwork-2.json",
+    "count": 12
+   }
+  ],
+  "count": 65,
+  "photos": 43
+ },
+ {
+  "key": "prehistoric",
+  "name": "Stone circles and standing stones",
+  "icon": "stones",
+  "color": "#6250d6",
+  "ink": "#ffffff",
+  "description": "Stone circles, henges, dolmens and notable standing stones.",
+  "source": "Wikidata; OpenStreetMap; Wikimedia Commons",
+  "licence": "CC0; ODbL 1.0",
+  "defaultOn": true,
+  "attribution": "Wikidata (CC0); © OpenStreetMap contributors (ODbL); photos credited individually.",
+  "family": "old",
+  "fetched": "2026-11-21",
+  "files": [
+   {
+    "tier": 1,
+    "file": "data/layers/prehistoric-1.json",
+    "count": 7
+   },
+   {
+    "tier": 2,
+    "file": "data/layers/prehistoric-2.json",
+    "count": 4
+   }
+  ],
+  "count": 11,
+  "photos": 7
+ },
+ {
+  "key": "wells",
+  "name": "Holy wells",
+  "icon": "well",
+  "color": "#6250d6",
+  "ink": "#ffffff",
+  "description": "Holy wells, healing springs and saints' wells.",
+  "source": "Wikidata; OpenStreetMap; Wikimedia Commons",
+  "licence": "CC0 and ODbL",
+  "defaultOn": true,
+  "attribution": "Wikidata (CC0); © OpenStreetMap contributors (ODbL); photos credited individually.",
+  "family": "old",
+  "fetched": "2026-11-21",
+  "files": [
+   {
+    "tier": 1,
+    "file": "data/layers/wells-1.json",
+    "count": 4
+   },
+   {
+    "tier": 2,
+    "file": "data/layers/wells-2.json",
+    "count": 5
+   }
+  ],
+  "count": 9,
+  "photos": 4
+ },
+ {
+  "key": "greenman",
+  "name": "Green Men",
+  "icon": "leaf",
+  "color": "#6250d6",
+  "ink": "#ffffff",
+  "description": "Churches with Green Man carvings, found from geotagged photos on Wikimedia Commons. Positions are where the photo was taken.",
+  "source": "Wikimedia Commons; Geograph",
+  "licence": "Per-photo licences: Commons (CC BY, CC BY-SA, CC0, public domain) and Geograph (CC BY-SA 2.0)",
+  "defaultOn": true,
+  "attribution": "Photos and positions from Wikimedia Commons and Geograph, credited individually.",
+  "family": "old",
+  "fetched": "2026-11-21",
+  "files": [
+   {
+    "tier": 1,
+    "file": "data/layers/greenman-1.json",
+    "count": 14
+   }
+  ],
+  "count": 14,
+  "photos": 14
+ },
+ {
+  "key": "follies",
+  "name": "Follies, grottoes and hill figures",
+  "icon": "tower",
+  "color": "#6250d6",
+  "ink": "#ffffff",
+  "description": "Follies, garden grottoes and chalk or turf hill figures.",
+  "source": "Wikidata; Wikimedia Commons",
+  "licence": "CC0",
+  "defaultOn": true,
+  "attribution": "Wikidata (CC0); photos credited individually.",
+  "family": "old",
+  "fetched": "2026-11-21",
+  "files": [
+   {
+    "tier": 1,
+    "file": "data/layers/follies-1.json",
+    "count": 5
+   },
+   {
+    "tier": 2,
+    "file": "data/layers/follies-2.json",
+    "count": 4
+   }
+  ],
+  "count": 9,
+  "photos": 5
+ },
+ {
+  "key": "milestones",
+  "name": "Milestones and guide posts",
+  "icon": "fingerpost",
+  "color": "#6250d6",
+  "ink": "#ffffff",
+  "description": "Milestones, mileposts and guide posts on old roads and turnpikes: listed ones in England from Historic England, plus others mapped in OpenStreetMap.",
+  "source": "Historic England National Heritage List (NHLE); OpenStreetMap; Wikimedia Commons",
+  "licence": "Open Government Licence v3.0 and ODbL",
+  "defaultOn": false,
+  "attribution": "Contains Historic England data © Historic England. © OpenStreetMap contributors (ODbL). Photos credited individually.",
+  "family": "old",
+  "compact": true,
+  "defaultAccess": "open",
+  "urls": {
+   "nhle-": "https://historicengland.org.uk/listing/the-list/list-entry/"
+  },
+  "fetched": "2026-11-21",
+  "files": [
+   {
+    "tier": 1,
+    "file": "data/layers/milestones-1.json",
+    "count": 7
+   },
+   {
+    "tier": 2,
+    "file": "data/layers/milestones-2.json",
+    "count": 4
+   }
+  ],
+  "count": 11,
+  "photos": 1
+ },
+ {
+  "key": "listed",
+  "name": "Listed buildings",
+  "icon": "columns",
+  "color": "#5b6770",
+  "ink": "#ffffff",
+  "description": "Grade I and II* listed buildings in England; Category A and B in Scotland; Grade I and II* in Wales. Highlights are Grade I and Category A.",
+  "source": "Historic England National Heritage List (NHLE); Historic Environment Scotland; Cadw",
+  "licence": "Open Government Licence v3.0",
+  "defaultOn": true,
+  "attribution": "Contains Historic England data © Historic England. Contains Historic Environment Scotland data © Crown copyright and database right. Designated Historic Asset GIS Data, The Welsh Historic Environment Service (Cadw), licensed under the Open Government Licence v3.0. Contains OS data © Crown copyright and database right.",
+  "family": "listed",
+  "compact": true,
+  "defaultAccess": "unknown",
+  "urls": {
+   "nhle-": "https://historicengland.org.uk/listing/the-list/list-entry/",
+   "hes-lb": "https://portal.historicenvironment.scot/designation/LB",
+   "cadw-": "https://cadwpublic-api.azurewebsites.net/reports/listedbuilding/FullReport?lang=en&id="
+  },
+  "kinds": {
+   "I": "Listed building, Grade I",
+   "II*": "Listed building, Grade II*",
+   "A": "Listed building, Category A",
+   "B": "Listed building, Category B"
+  },
+  "fetched": "2026-11-21",
+  "files": [
+   {
+    "tier": 1,
+    "file": "data/layers/listed-1.json",
+    "count": 12
+   },
+   {
+    "tier": 2,
+    "file": "data/layers/listed-2.json",
+    "count": 8
+   }
+  ],
+  "count": 20,
+  "photos": 0
+ },
+ {
+  "key": "trees",
+  "name": "Notable trees",
+  "icon": "tree",
+  "color": "#008300",
+  "ink": "#ffffff",
+  "description": "Named ancient and notable trees.",
+  "source": "Wikidata; OpenStreetMap; Wikimedia Commons",
+  "licence": "CC0 and ODbL",
+  "defaultOn": true,
+  "attribution": "Wikidata (CC0); © OpenStreetMap contributors (ODbL); photos credited individually.",
+  "family": "nature",
+  "fetched": "2026-11-21",
+  "files": [
+   {
+    "tier": 1,
+    "file": "data/layers/trees-1.json",
+    "count": 4
+   },
+   {
+    "tier": 2,
+    "file": "data/layers/trees-2.json",
+    "count": 3
+   }
+  ],
+  "count": 7,
+  "photos": 3
+ },
+ {
+  "key": "caves",
+  "name": "Caves and show mines",
+  "icon": "cave",
+  "color": "#008300",
+  "ink": "#ffffff",
+  "description": "Show caves and show mines, and named caves and potholes. Most caves need caving skills and kit.",
+  "source": "Wikidata; OpenStreetMap; Wikimedia Commons",
+  "licence": "CC0 and ODbL",
+  "defaultOn": true,
+  "attribution": "Wikidata (CC0); © OpenStreetMap contributors (ODbL); photos credited individually.",
+  "family": "nature",
+  "fetched": "2026-11-21",
+  "files": [
+   {
+    "tier": 1,
+    "file": "data/layers/caves-1.json",
+    "count": 5
+   },
+   {
+    "tier": 2,
+    "file": "data/layers/caves-2.json",
+    "count": 5
+   }
+  ],
+  "count": 10,
+  "photos": 5
+ },
+ {
+  "key": "rocks",
+  "name": "Interesting rocks",
+  "icon": "rock",
+  "color": "#008300",
+  "ink": "#ffffff",
+  "description": "Glacial erratics, tors, natural arches, sea stacks, limestone pavements, fossil sites and other geology worth a look. Highlights have a photo or a Wikipedia article.",
+  "source": "Wikidata; OpenStreetMap; Geological Conservation Review sites from NatureScot and Natural Resources Wales; Limestone Pavement Orders from Natural England; Wikimedia Commons",
+  "licence": "CC0; ODbL 1.0; Open Government Licence v3.0",
+  "defaultOn": true,
+  "attribution": "Wikidata (CC0); © OpenStreetMap contributors (ODbL); contains NatureScot information licensed under the Open Government Licence v3.0; contains Natural Resources Wales information © Natural Resources Wales and database right; © Natural England copyright; contains Ordnance Survey data © Crown copyright and database right; photos credited individually.",
+  "family": "nature",
+  "fetched": "2026-11-21",
+  "files": [
+   {
+    "tier": 1,
+    "file": "data/layers/rocks-1.json",
+    "count": 7
+   },
+   {
+    "tier": 2,
+    "file": "data/layers/rocks-2.json",
+    "count": 5
+   }
+  ],
+  "count": 12,
+  "photos": 6
+ },
+ {
+  "key": "writers",
+  "name": "Writers' places",
+  "icon": "book",
+  "color": "#eb6834",
+  "ink": "#ffffff",
+  "description": "Houses, graves, plaques, statues and other places tied to writers.",
+  "source": "Wikidata; Open Plaques; OpenStreetMap (Nominatim) for a few positions; Wikimedia Commons",
+  "licence": "CC0, public domain (Open Plaques) and ODbL",
+  "curated": true,
+  "defaultOn": true,
+  "attribution": "Wikidata (CC0); plaque data from Open Plaques (public domain); some positions © OpenStreetMap contributors (ODbL); photos credited individually.",
+  "family": "people",
+  "fetched": "2026-11-21",
+  "files": [
+   {
+    "tier": 1,
+    "file": "data/layers/writers-1.json",
+    "count": 10
+   }
+  ],
+  "count": 10,
+  "photos": 7
+ },
+ {
+  "key": "plaques",
+  "name": "Plaques",
+  "icon": "plaque",
+  "color": "#eb6834",
+  "ink": "#ffffff",
+  "description": "Blue, green and other commemorative plaques. Highlights are blue plaques and plaques to people with a Wikipedia article.",
+  "source": "Open Plaques bulk data; Wikidata; OpenStreetMap; Wikimedia Commons",
+  "licence": "Public domain (Open Plaques, PDDL 1.0); CC0; ODbL 1.0 for plaques found only in OpenStreetMap",
+  "defaultOn": true,
+  "attribution": "Plaque data from Open Plaques (public domain); Wikidata (CC0); © OpenStreetMap contributors (ODbL); photos credited individually.",
+  "family": "people",
+  "compact": true,
+  "urls": {
+   "op-": "https://openplaques.org/plaques/"
+  },
+  "fetched": "2026-11-21",
+  "files": [
+   {
+    "tier": 1,
+    "file": "data/layers/plaques-1.json",
+    "count": 12
+   },
+   {
+    "tier": 2,
+    "file": "data/layers/plaques-2.json",
+    "count": 6
+   }
+  ],
+  "count": 18,
+  "photos": 6
+ },
+ {
+  "key": "warmemorials",
+  "name": "War memorials",
+  "icon": "poppy",
+  "color": "#eb6834",
+  "ink": "#ffffff",
+  "description": "Cenotaphs, crosses, statues, plaques and rolls of honour remembering those who died in war. Highlights have a photo or a Wikipedia article.",
+  "source": "Wikidata; OpenStreetMap; Historic England, Historic Environment Scotland and Cadw listings; Open Plaques; Wikimedia Commons",
+  "licence": "CC0; ODbL 1.0; Open Government Licence v3.0; public domain (Open Plaques)",
+  "defaultOn": false,
+  "attribution": "Wikidata (CC0); © OpenStreetMap contributors (ODbL); listed memorials contain Historic England, Historic Environment Scotland and Cadw data under the Open Government Licence v3.0; Open Plaques (public domain); photos credited individually.",
+  "family": "people",
+  "compact": true,
+  "urls": {
+   "nhle-": "https://historicengland.org.uk/listing/the-list/list-entry/",
+   "hes-lb": "https://portal.historicenvironment.scot/designation/LB",
+   "cadw-": "https://cadwpublic-api.azurewebsites.net/reports/listedbuilding/FullReport?lang=en&id=",
+   "op-": "https://openplaques.org/plaques/"
+  },
+  "fetched": "2026-11-21",
+  "files": [
+   {
+    "tier": 1,
+    "file": "data/layers/warmemorials-1.json",
+    "count": 7
+   },
+   {
+    "tier": 2,
+    "file": "data/layers/warmemorials-2.json",
+    "count": 4
+   }
+  ],
+  "count": 11,
+  "photos": 5
+ },
+ {
+  "key": "ghostsigns",
+  "name": "Ghost signs",
+  "icon": "ghost",
+  "color": "#eb6834",
+  "ink": "#ffffff",
+  "description": "Faded hand-painted advertisements on walls. London signs come from Roy Reed's London Ghost Signs map; elsewhere from geotagged photos. Highlights are the signs in Ghost Signs: A London Story and signs that name what they advertised.",
+  "source": "London Ghost Signs map by Roy Reed (reeddesign.co.uk/ghostsignsmap); Wikimedia Commons; Geograph",
+  "licence": "London positions, names and lettering used with Roy Reed's permission; photos under their own CC licences (mostly CC BY-SA)",
+  "defaultOn": true,
+  "attribution": "London ghost signs from the London Ghost Signs map by Roy Reed, companion to Ghost Signs: A London Story, used with permission. Photos from Wikimedia Commons and Geograph, credited individually.",
+  "family": "people",
+  "fetched": "2026-11-30",
+  "files": [
+   {
+    "tier": 1,
+    "file": "data/layers/ghostsigns-1.json",
+    "count": 6
+   },
+   {
+    "tier": 2,
+    "file": "data/layers/ghostsigns-2.json",
+    "count": 7
+   }
+  ],
+  "count": 13,
+  "photos": 5
+ },
+ {
+  "key": "museums",
+  "name": "Museums and galleries",
+  "icon": "frame",
+  "color": "#2a6fb0",
+  "ink": "#ffffff",
+  "description": "Museums and public galleries mapped in OpenStreetMap, with photos and Wikipedia links from Wikidata. Highlights have a photo, a Wikipedia article or a Wikidata entry.",
+  "source": "OpenStreetMap; Wikidata; Wikimedia Commons",
+  "licence": "ODbL 1.0; CC0",
+  "defaultOn": true,
+  "attribution": "© OpenStreetMap contributors (ODbL); Wikidata (CC0); photos credited individually.",
+  "family": "museums",
+  "compact": true,
+  "fetched": "2026-11-21",
+  "files": [
+   {
+    "tier": 1,
+    "file": "data/layers/museums-1.json",
+    "count": 11
+   },
+   {
+    "tier": 2,
+    "file": "data/layers/museums-2.json",
+    "count": 6
+   }
+  ],
+  "count": 17,
+  "photos": 7
+ }
+]

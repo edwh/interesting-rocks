@@ -40,7 +40,10 @@ export const DETAIL_COLUMNS = [
 ]
 export const PHOTO_COLUMNS = ['pos', 'src', 'page', 'licence', 'artist', 'title', 'date']
 
-/** The CREATE statements in the order the build runs them (data.md 1.2). */
+/**
+ * The CREATE statements in the order the build runs them (data.md 1.2). The text is stored in the file, so line
+ * endings are made LF here: a checkout that turns this file into CRLF must not change the database bytes.
+ */
 export const CREATE_TABLES = [
   `CREATE TABLE meta(
   key   TEXT PRIMARY KEY NOT NULL,
@@ -121,7 +124,7 @@ export const CREATE_TABLES = [
   old_id TEXT PRIMARY KEY NOT NULL,
   id     TEXT NOT NULL
 ) WITHOUT ROWID`,
-]
+].map((sql) => sql.replace(/\r\n/g, '\n'))
 
 export const CREATE_INDEX = 'CREATE INDEX places_cell ON places(cell, layer, tier, access)'
 

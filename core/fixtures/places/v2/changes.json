@@ -1,0 +1,37 @@
+{
+  "changes": [
+    { "of": "removedAlone", "op": "remove", "role": "removedAlone" },
+    { "of": "artworkAlsoWriters1", "op": "remove", "role": "removedTwin", "twin": { "of": "artworkAlsoWriters2", "role": "twin" } },
+    { "of": "removedTwoCandidates", "op": "remove", "role": "removedTwoCandidates" },
+    { "dLat5": 54, "id": "fx-near-60", "like": "removedTwoCandidates", "op": "add", "role": "candidateNear" },
+    { "dLat5": 99, "id": "fx-near-110", "like": "removedTwoCandidates", "op": "add", "role": "candidateFar" },
+    { "dLat5": 18, "of": "moved20", "op": "move", "role": "moved20" },
+    { "dLat5": 180, "of": "moved200", "op": "move", "role": "moved200" },
+    { "of": "renamed", "op": "rename", "role": "renamed", "suffix": " (renamed)" },
+    {
+      "dLat5": 170,
+      "name": "Charm Braclet Trail: FOUNDRY",
+      "of": "charmTrail1",
+      "op": "reuse",
+      "original": { "id": "fx-charm-original", "role": "reusedOriginal" },
+      "role": "reusedId"
+    },
+    { "newId": "fx-moved-tree", "of": "layerMoved", "op": "layerMove", "role": "layerMoved", "to": { "layer": "caves", "role": "layerMovedTo" } },
+    {
+      "layer": "rocks",
+      "op": "addNew",
+      "record": { "access": "open", "cat": "rocks", "id": "fx-added-rock", "kind": "Rock formation", "ll": [54.4, -3.1], "name": "Fixture Added Rock", "tier": 2 },
+      "role": "added1"
+    },
+    {
+      "layer": "wells",
+      "op": "addNew",
+      "record": { "access": "limited", "cat": "wells", "id": "fx-added-well", "kind": "Holy well", "ll": [51.2, -2.6], "name": "Fixture Added Well", "tier": 2 },
+      "role": "added2"
+    }
+  ],
+  "description": "The edits that turn fixture v1 into fixture v2, by role (data.md 5). dLat5 moves a place north by that many 1e-5 degrees (1.1132 m each); 'like' copies a v1 role's record under a new id, without its photos and photo dates; 'of' names a v1 role.",
+  "fixture": "places/v2/changes",
+  "provenance": "hand-written from data.md sections 5 and 7.4",
+  "schema": 1
+}
