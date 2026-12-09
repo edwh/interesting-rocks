@@ -140,7 +140,9 @@ class AlertFlowTest {
         val r = alertOn(flow())
         val n = active("alert-${r.alertId}", 100)!!
         assertEquals("nearby_quiet_v1", n.channelId)
-        assertEquals(Notification.VISIBILITY_PRIVATE, n.visibility)
+        // Names off: the notification itself has the generic words (AN-01, review 2), so it is public.
+        assertEquals("A place is near you", n.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        assertEquals(Notification.VISIBILITY_PUBLIC, n.visibility)
     }
 
     @Test

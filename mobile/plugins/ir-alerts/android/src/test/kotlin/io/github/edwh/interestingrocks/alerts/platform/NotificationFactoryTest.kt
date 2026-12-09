@@ -135,8 +135,11 @@ class NotificationFactoryTest {
             build(post(single())),
             build(post(single(), picture = bitmap())),
             build(post(cluster(3))),
-            factory.summary(listOf("a", "b"), 2, ChannelKey.BUZZ).build(),
-            factory.visitedConfirmation("1a2b3c4d", "Holy well at Rydal").build(),
+            factory.summary(listOf("a", "b"), 2, ChannelKey.BUZZ, showNames = true).build(),
+            factory.visitedConfirmation("1a2b3c4d", "Holy well at Rydal", showName = true).build(),
+            build(post(single(), names = false, picture = bitmap())),
+            factory.summary(listOf("a", "b"), 2, ChannelKey.BUZZ, showNames = false).build(),
+            factory.visitedConfirmation("1a2b3c4d", "Holy well at Rydal", showName = false).build(),
             factory.status("x", 1L, false).build(),
         )
         for (n in all) {
@@ -184,16 +187,67 @@ class NotificationFactoryTest {
         assertNull(n.publicVersion)
     }
 
+    /** Every piece of text a notification carries (title, text, big text, summary, lines, ticker), its public version's too. */
+    private fun allText(n: Notification): String {
+        val out = StringBuilder()
+        n.tickerText?.let { out.append(it).append('\n') }
+        for (key in n.extras.keySet()) {
+            when (val v = n.extras.get(key)) {
+                is CharSequence -> out.append(v).append('\n')
+                is Array<*> -> v.filterIsInstance<CharSequence>().forEach { out.append(it).append('\n') }
+            }
+        }
+        n.publicVersion?.let { out.append(allText(it)) }
+        return out.toString()
+    }
+
+    /**
+     * AN-01 (review 2): a private notification with a public version shows the public one only when the person has also chosen
+     * Android's own "hide sensitive content"; with the phone's default the lock screen showed the place name. So with names
+     * off the notification itself carries no name, whatever the phone's setting, and it is public: there is nothing to hide.
+     */
     @Test
-    fun `RB-NOTIF-10 names off the lock screen make the alert private with a public version of the generic words REQ-12`() {
-        val n = build(post(single(), names = false))
-        assertEquals(Notification.VISIBILITY_PRIVATE, n.visibility)
-        val pub = n.publicVersion!!
-        assertEquals("A place is near you", pub.title())
-        assertEquals("Unlock your phone to see which.", pub.text())
-        assertEquals(n.channelId, pub.channelId)
-        assertEquals(R.drawable.ic_stat_nearby, pub.smallIcon.resId)
-        assertFalse(n.title() == pub.title())
+    fun `RB-NOTIF-10 names off the lock screen put no place name anywhere in the alert, for one place with or without a picture and for several REQ-12 REQ-14`() {
+        val withPicture = build(post(single(), names = false, picture = bitmap()))
+        val plain = build(post(single(withPhoto = false), names = false))
+        val several = build(post(cluster(7), names = false))
+        for (n in listOf(withPicture, plain, several)) {
+            assertEquals("A place is near you", n.title())
+            assertEquals("Unlock your phone to see which.", n.text())
+            assertEquals(Notification.VISIBILITY_PUBLIC, n.visibility)
+            val text = allText(n)
+            for (name in listOf("Holy well", "Holy wells", "Well 1", "Well 3", "Spring")) assertFalse("$name in: $text", text.contains(name))
+            assertFalse(hasPicture(n))
+            assertEquals(R.drawable.ic_stat_nearby, n.smallIcon.resId)
+        }
+        // The actions stay: Mark visited still needs the phone unlocked, and a tap opens the app on the place, where the name is.
+        assertEquals(listOf("Mark visited", "Directions", "Not now"), plain.actions.map { it.title.toString() })
+        assertTrue(NotificationCompat.getAction(plain, 0)!!.isAuthenticationRequired)
+        assertEquals("ir-alert://tap/1a2b3c4d", intentOf(plain.contentIntent).dataString)
+        assertEquals(listOf("Not now"), several.actions.map { it.title.toString() })
+    }
+
+    @Test
+    fun `RB-NOTIF-10b names on still show the name and the words of the model REQ-12`() {
+        val n = build(post(single(), names = true))
+        assertTrue(allText(n).contains("Holy well at Rydal"))
+    }
+
+    @Test
+    fun `RB-NOTIF-10c names off the lock screen leave the names out of the group summary and the Marked visited confirmation REQ-12 REQ-14`() {
+        val summary = factory.summary(listOf("Holy well at Rydal", "Well 2"), 2, ChannelKey.BUZZ, showNames = false).build()
+        assertEquals("2 alerts near you", summary.title())
+        assertEquals(Notification.VISIBILITY_PUBLIC, summary.visibility)
+        assertFalse(allText(summary), allText(summary).contains("Holy well") || allText(summary).contains("Well 2"))
+        val done = factory.visitedConfirmation("1a2b3c4d", "Holy well at Rydal", showName = false).build()
+        assertEquals("Marked visited", done.title())
+        assertEquals(Notification.VISIBILITY_PUBLIC, done.visibility)
+        assertFalse(allText(done), allText(done).contains("Holy well"))
+        // names on: both are public and name the places, as the alerts do
+        val named = factory.visitedConfirmation("1a2b3c4d", "Holy well at Rydal", showName = true).build()
+        assertEquals("Holy well at Rydal", named.text())
+        assertEquals(Notification.VISIBILITY_PUBLIC, named.visibility)
+        assertEquals(Notification.VISIBILITY_PUBLIC, factory.summary(listOf("a", "b"), 2, ChannelKey.BUZZ, showNames = true).build().visibility)
     }
 
     // ---- actions and pending intents ----
@@ -356,7 +410,7 @@ class NotificationFactoryTest {
     @Test
     fun `RB-NOTIF-24 the group summary has one line for each title up to five, is silent and has no actions REQ-12`() {
         val titles = (1..7).map { "Place $it" }
-        val n = factory.summary(titles, 7, ChannelKey.BUZZ).build()
+        val n = factory.summary(titles, 7, ChannelKey.BUZZ, showNames = true).build()
         assertEquals("7 alerts near you", n.title())
         assertTrue(n.flags and Notification.FLAG_GROUP_SUMMARY != 0)
         assertEquals(Notification.GROUP_ALERT_CHILDREN, n.groupAlertBehavior)
@@ -370,7 +424,7 @@ class NotificationFactoryTest {
 
     @Test
     fun `RB-NOTIF-25 the confirmation says Marked visited with the place name, quietly, for five seconds and with no actions REQ-12`() {
-        val n = factory.visitedConfirmation("1a2b3c4d", "Holy well at Rydal").build()
+        val n = factory.visitedConfirmation("1a2b3c4d", "Holy well at Rydal", showName = true).build()
         assertEquals("Marked visited", n.title())
         assertEquals("Holy well at Rydal", n.text())
         assertEquals("nearby_quiet_v1", n.channelId)
@@ -558,6 +612,6 @@ class NotificationFactoryTest {
     @Test
     fun `RB-NOTIF-36 the notification text comes from strings xml and not from the code REQ-12`() {
         assertEquals(context.getString(R.string.notify_act_visited), build(post(single())).actions[0].title.toString())
-        assertEquals(context.getString(R.string.notify_visited_done_title), factory.visitedConfirmation("1a2b3c4d", "x").build().title())
+        assertEquals(context.getString(R.string.notify_visited_done_title), factory.visitedConfirmation("1a2b3c4d", "x", showName = true).build().title())
     }
 }

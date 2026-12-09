@@ -1,6 +1,5 @@
 package io.github.edwh.interestingrocks.alerts.platform
 
-import android.app.Notification
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
@@ -70,12 +69,19 @@ class NotificationFactory(
 
     // ---- an alert ----
 
+    /**
+     * With names off the lock screen (AN-01, review 2) the notification itself carries only the generic words, no picture and
+     * no lines, and is public: a private notification's public version shows only when the person has also chosen Android's
+     * own "hide sensitive content", so with the phone's default setting the name would be on the lock screen. The name is
+     * one tap away: the tap opens the app on the place.
+     */
     fun alert(post: AlertPost): NotificationCompat.Builder {
         val m = post.model
         val key = Channels.keyFor(post.buzz)
+        val named = post.showNamesOnLockScreen
         val b = base(key, R.drawable.ic_stat_nearby)
-            .setContentTitle(m.title)
-            .setContentText(m.text)
+            .setContentTitle(if (named) m.title else context.getString(R.string.notify_lock_title))
+            .setContentText(if (named) m.text else context.getString(R.string.notify_lock_text))
             .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
             .setAutoCancel(true)
             .setTimeoutAfter(Policy.notificationTimeoutMs)
@@ -86,16 +92,13 @@ class NotificationFactory(
             .setWhen(post.detectionWallMs)
             .setShowWhen(true)
             .setContentIntent(tapIntent(post.alertId))
-        if (post.showNamesOnLockScreen) {
-            b.setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-        } else {
-            b.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            b.setPublicVersion(publicVersion(key))
-        }
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
         when (m.kind) {
             AlertKind.SINGLE -> {
                 val picture = post.picture
-                if (picture != null && m.credit != null) {
+                if (!named) {
+                    // No style: the generic words are all there is to show.
+                } else if (picture != null && m.credit != null) {
                     // No large icon at all (D-ALERT-10): the picture is the only image, with its credit in the summary line.
                     b.setStyle(
                         NotificationCompat.BigPictureStyle()
@@ -111,22 +114,17 @@ class NotificationFactory(
                 b.addAction(notNowAction(post.alertId))
             }
             AlertKind.CLUSTER -> {
-                val style = NotificationCompat.InboxStyle()
-                for (line in m.lines) style.addLine(line)
-                m.more?.let { style.setSummaryText(it) }
-                b.setStyle(style)
+                if (named) {
+                    val style = NotificationCompat.InboxStyle()
+                    for (line in m.lines) style.addLine(line)
+                    m.more?.let { style.setSummaryText(it) }
+                    b.setStyle(style)
+                }
                 b.addAction(notNowAction(post.alertId))
             }
         }
         return b
     }
-
-    /** What a lock screen shows when the person chose not to show names on it. */
-    private fun publicVersion(key: ChannelKey): Notification =
-        base(key, R.drawable.ic_stat_nearby)
-            .setContentTitle(context.getString(R.string.notify_lock_title))
-            .setContentText(context.getString(R.string.notify_lock_text))
-            .build()
 
     private fun visitedAction(alertId: String): NotificationCompat.Action =
         NotificationCompat.Action.Builder(0, context.getString(R.string.notify_act_visited), broadcast(Intents.ACTION_VISITED, Intents.actUri(alertId, Intents.WHAT_VISITED)))
@@ -157,25 +155,36 @@ class NotificationFactory(
 
     // ---- the group summary and the confirmation ----
 
-    /** The summary of two or more alerts showing: one line for each of the first five titles. Silent; the children alert. */
-    fun summary(titles: List<String>, count: Int, channel: ChannelKey): NotificationCompat.Builder {
-        val style = NotificationCompat.InboxStyle()
-        for (t in titles.take(Policy.maxLines)) style.addLine(t)
-        return base(channel, R.drawable.ic_stat_nearby)
+    /**
+     * The summary of two or more alerts showing: one line for each of the first five titles, or no lines at all when names are
+     * off the lock screen (the titles are the names). Public, like the alerts. Silent; the children alert.
+     */
+    fun summary(titles: List<String>, count: Int, channel: ChannelKey, showNames: Boolean): NotificationCompat.Builder {
+        val b = base(channel, R.drawable.ic_stat_nearby)
             .setContentTitle(context.getString(R.string.notify_summary_title, count.toString()))
-            .setStyle(style)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setGroup(NotificationIds.GROUP_KEY)
             .setGroupSummary(true)
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
             .setAutoCancel(true)
             .setLocalOnly(true)
+        if (showNames) {
+            val style = NotificationCompat.InboxStyle()
+            for (t in titles.take(Policy.maxLines)) style.addLine(t)
+            b.setStyle(style)
+        }
+        return b
     }
 
-    /** What replaces the alert after Mark visited (alerts.md 7.2): quiet, five seconds, no actions, a tap opens the place. */
-    fun visitedConfirmation(alertId: String, placeName: String): NotificationCompat.Builder =
+    /**
+     * What replaces the alert after Mark visited (alerts.md 7.2): quiet, five seconds, no actions, a tap opens the place. The
+     * place's name is its text only when names may show on the lock screen.
+     */
+    fun visitedConfirmation(alertId: String, placeName: String, showName: Boolean): NotificationCompat.Builder =
         base(ChannelKey.QUIET, R.drawable.ic_stat_nearby)
             .setContentTitle(context.getString(R.string.notify_visited_done_title))
-            .setContentText(placeName)
+            .apply { if (showName) setContentText(placeName) }
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setSilent(true)
             .setTimeoutAfter(Policy.confirmationTimeoutMs)
             .setAutoCancel(true)

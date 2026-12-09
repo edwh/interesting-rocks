@@ -211,6 +211,7 @@ class AlertRuntime private constructor(val context: Context, val seams: RuntimeS
         channels,
         seams.http?.let { RuntimePictureSource(it, this) },
         seams.picturePool,
+        namesOnLockScreen = { settings().showNamesOnLockScreen },
     ) { diag(it) }
 
     val actions = AlertActions(

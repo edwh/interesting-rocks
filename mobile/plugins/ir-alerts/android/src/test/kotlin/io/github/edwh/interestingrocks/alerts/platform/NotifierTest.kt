@@ -311,6 +311,42 @@ class NotifierTest {
         assertTrue(nf.health().values.all { it == ChannelHealth.OK })
     }
 
+    /** Every piece of text a notification carries, its public version's too. */
+    private fun allText(n: Notification): String {
+        val out = StringBuilder()
+        for (key in n.extras.keySet()) {
+            when (val v = n.extras.get(key)) {
+                is CharSequence -> out.append(v).append('\n')
+                is Array<*> -> v.filterIsInstance<CharSequence>().forEach { out.append(it).append('\n') }
+            }
+        }
+        n.publicVersion?.let { out.append(allText(it)) }
+        return out.toString()
+    }
+
+    @Test
+    fun `RB-NOTIFIER-23 with names off the lock screen no notification the notifier posts names a place, not the alerts, the summary, the picture update or the confirmation REQ-12 REQ-14`() {
+        source = fake { PictureResult.Ready(bitmap()) }
+        val nf = Notifier(context, NotificationFactory(context, canResolve = { true }), Channels(context), source, pool, namesOnLockScreen = { false }) { diags.add(it) }
+        fun off(id: String, model: AlertModel) = AlertPost(id, model, 9_000, BuzzStyle.VIBRATE, false)
+        nf.showAlert(off("aaaaaaaa", single("w1")))
+        nf.showAlert(off("bbbbbbbb", single("w2")))
+        assertEquals("no picture is fetched for an alert that may not name its place", 0, queued.size)
+        runPool()
+        fun noNames() {
+            for (sbn in nm.activeNotifications) {
+                val text = allText(sbn.notification)
+                assertFalse("${sbn.tag}: $text", text.contains("Well w") || text.contains("Holy wells"))
+            }
+        }
+        assertNotNull(active("nearby-summary", 101))
+        assertEquals(3, nm.activeNotifications.size)
+        noNames()
+        nf.confirmVisited("aaaaaaaa", "Well w1")
+        assertEquals("Marked visited", title(active("alert-aaaaaaaa", 100)!!))
+        noNames()
+    }
+
     @Test
     fun `RB-NOTIFIER-22 cancelAll removes every notification of the plugin REQ-12`() {
         val nf = notifier()

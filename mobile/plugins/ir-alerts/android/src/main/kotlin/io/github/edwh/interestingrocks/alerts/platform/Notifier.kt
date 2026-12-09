@@ -35,6 +35,8 @@ class Notifier(
     private val channels: Channels,
     private val pictures: PictureSource<Bitmap>?,
     private val picturePool: Executor,
+    /** The person's "Show place names on the lock screen": the summary and the Marked visited confirmation follow it too. */
+    private val namesOnLockScreen: () -> Boolean = { true },
     private val diag: (String) -> Unit,
 ) {
     private val nm: NotificationManager get() = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -74,7 +76,8 @@ class Notifier(
     private fun queuePicture(post: AlertPost) {
         val source = pictures ?: return
         val m = post.model
-        if (post.isUpdate || m.kind != AlertKind.SINGLE || m.photo == null) return
+        // With names off the lock screen the notification shows no picture (the picture would say which place it is).
+        if (post.isUpdate || !post.showNamesOnLockScreen || m.kind != AlertKind.SINGLE || m.photo == null) return
         picturePool.execute { fetchAndUpdate(source, post) }
     }
 
@@ -108,7 +111,7 @@ class Notifier(
                 ?.notification?.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()
             ?: ""
         synchronized(lock) { settled.add(alertId) }
-        nm.notify(tag, NotificationIds.ALERT, factory.visitedConfirmation(alertId, name).build())
+        nm.notify(tag, NotificationIds.ALERT, factory.visitedConfirmation(alertId, name, namesOnLockScreen()).build())
         refreshSummary()
     }
 
@@ -133,7 +136,7 @@ class Notifier(
             manager.cancel(NotificationIds.SUMMARY_TAG, NotificationIds.SUMMARY)
             return
         }
-        manager.notify(NotificationIds.SUMMARY_TAG, NotificationIds.SUMMARY, factory.summary(alerts.map { it.second }, alerts.size, summaryChannel).build())
+        manager.notify(NotificationIds.SUMMARY_TAG, NotificationIds.SUMMARY, factory.summary(alerts.map { it.second }, alerts.size, summaryChannel, namesOnLockScreen()).build())
     }
 
     // ---- the running notice ----
