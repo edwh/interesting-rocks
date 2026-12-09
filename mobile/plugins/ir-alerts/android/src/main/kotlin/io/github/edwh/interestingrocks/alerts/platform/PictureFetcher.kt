@@ -49,6 +49,11 @@ sealed class PictureResult<out T> {
     }
 }
 
+/** What the notifier asks for a picture; the fetcher is the real one and a test gives a fake. */
+interface PictureSource<T> {
+    fun fetch(model: AlertModel): PictureResult<T>
+}
+
 class PictureConfig(
     /** The address a relative photo address resolves against (the data's `photo_base`), or null. */
     val photoBase: String?,
@@ -75,14 +80,14 @@ class PictureFetcher<T : Any>(
     /** Milliseconds from any steady clock. */
     private val clock: () -> Long,
     private val config: PictureConfig,
-) {
+) : PictureSource<T> {
     private val allowedHosts: Set<String> = buildSet {
         add("upload.wikimedia.org")
         add("thumb.wikimedia.org")
         hostOf(config.photoBase)?.let { add(it) }
     }
 
-    fun fetch(model: AlertModel): PictureResult<T> {
+    override fun fetch(model: AlertModel): PictureResult<T> {
         if (model.kind != AlertKind.SINGLE) return PictureResult.Skipped("not_single")
         val photo = model.photo ?: return PictureResult.Skipped("no_photo")
         val credit = Credit.creditFor(photo) ?: return PictureResult.Skipped("no_credit")
