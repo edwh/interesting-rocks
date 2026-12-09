@@ -1,0 +1,214 @@
+# The Interesting Rocks website
+
+The public site at https://interesting-rocks.org (requirement REQ-19, reading 12 in
+`docs/app/requirements.md`). Its whole message is: get the app. It has
+
+- a **home page** with the calls to install (Android coming soon to Google Play, iPhone app to follow), real
+  pictures of the app, what the app does today, where the places come from, and what is coming;
+- a **reduced web map** at `/map/`, with a bar that stays on screen steering to the app;
+- a **credits and licences page** at `/credits/`;
+- a page not found (`404.html`), favicons, a social-card picture, `robots.txt` and `sitemap.xml`.
+
+It is a Nuxt site generated to static files (no server code runs). There is no analytics, no cookie, no third-party
+font or script: the fonts are the app's own, bundled. The page requests only go to the site itself, and the map page adds
+the OpenStreetMap tile server and the Wikimedia Commons photo hosts.
+
+The site's own files are in `site/` and `scripts/site/`. The full web map (`index.html`, `style.css`, `js/`) and the data
+(`data/`) are not changed by it.
+
+## What is where
+
+| Path | What |
+|---|---|
+| `app/pages/index.vue` | the home page |
+| `app/pages/map.vue` | the reduced map and its place card |
+| `app/pages/credits.vue` | credits and licences, made from `data/layers.json` |
+| `app/pages/not-found.vue`, `app/error.vue` | the page not found (written out as `404.html`) |
+| `app/components/` | header, footer, the calls to install (`InstallCalls.vue`), the bar on the map page (`AppBar.vue`), pins |
+| `app/lib/store.ts` | the Android call: a link only for a real Google Play address |
+| `app/lib/map/` | pins, the source links and licence links (the full map's wording), types |
+| `app/assets/site.css` | the look: the app's colours and fonts, the shapes of the web map |
+| `public/images/app-*.webp` | pictures of the app (see "Pictures") |
+| `scripts/prepare-data.mjs` | copies the data, fonts, icon drawings and colours from the rest of the repository |
+| `scripts/after-generate.mjs` | writes the page not found out in full as `404.html` |
+| `e2e/` | the tests |
+| `../scripts/site/` | `build-site.sh`, `deploy-site.sh`, `make-images.mjs` |
+
+Nothing from the rest of the repository is kept twice in git. `scripts/prepare-data.mjs` copies, on every build:
+
+- `data/layers.json`, the **tier 1** layer files (`data/layers/<key>-1.json`) and `data/photos` into
+  `public/map/data/` (so `/map/data/...`, not `/data/...`, which the web server hands to the app's server);
+- `mobile/app/assets/fonts` into `public/fonts/`, and `tokens.json` into a colour stylesheet;
+- `core/src/icons/website-svg.json` (the project's icon drawings) for the pins and the logo.
+
+These copies are ignored by git (`site/.gitignore`).
+
+## Build
+
+```
+scripts/site/build-site.sh            # install from the lockfile if needed, generate, copy to build/site/
+scripts/site/build-site.sh --test     # the same, running the tests on the generated files first
+```
+
+Or by hand, inside `site/`:
+
+```
+npm ci                 # exact versions from package-lock.json (see "Packages")
+npm run generate       # copies the data, generates .output/public, writes 404.html
+```
+
+`build/site/` is what to copy to a web server. `build/` is ignored by git.
+
+## Test
+
+```
+npm test               # = npm run generate, then playwright test
+npx playwright test    # on the files already generated
+```
+
+The tests (Playwright, headless Chromium, nothing from the internet: the tests answer the tile and photo hosts
+themselves) check, in `e2e/`:
+
+- `generate.pw.ts`: the site generates; every page and picture is there; the data is copied from the repository
+  byte for byte and holds only tier 1; no font service, script host or analytics address is anywhere in the output; the
+  Google Play value is only ever a Google Play address;
+- `home.pw.ts`: the calls to install; the iPhone app is to follow; the page is honest about Google Play; the numbers are
+  the data's; what is coming says it is coming; no exclamation marks; a `/#place-id` link goes on to the map; and, in a
+  second build with the Google Play address set, the Android call becomes the store link;
+- `network.pw.ts`: no request goes to any host but the site itself on the home, credits and not-found pages; the map page
+  adds only the tile host and the photo hosts; Geograph photos come from the site; no cookie and no local storage;
+- `map.pw.ts`: the reduced map draws places from the real tier 1 data; none of the removed controls are there; the
+  pointers are; the place card has its photo credit; `/map/#place-id` opens a place, including one of a layer that is
+  off at the start;
+- `credits.pw.ts`: every layer is named with its source, licence and credit;
+- `links.pw.ts`: every internal link and every file a page uses resolves; the page not found is a 404;
+- `a11y.pw.ts`: a name for every control, text contrast (light and dark colours), no sideways scroll at 360 by 740 and at
+  1280 by 800, the layers panel on a phone, and the keyboard.
+
+Preview and test servers use ports 7480 to 7489 only (`e2e/serve.mjs` refuses any other).
+
+## Preview
+
+```
+npm run generate
+PORT=7482 node e2e/serve.mjs          # http://127.0.0.1:7482/
+```
+
+`e2e/serve.mjs` serves the generated files the way the web server will: a file, a folder's `index.html`, and `404.html`
+with a 404 status for anything else. `npm run dev` runs Nuxt's own dev server on port 7482.
+
+## Publish
+
+Publishing is a separate, later step. `scripts/site/deploy-site.sh` prints what it would do and touches nothing:
+
+```
+scripts/site/build-site.sh
+scripts/site/deploy-site.sh            # only prints: the files, the commands, and the Caddy entry
+scripts/site/deploy-site.sh --apply    # copies the files to kindphone:/var/www/interesting-rocks (rsync over ssh)
+```
+
+`--apply` copies the files and checks they arrived. It does not change the web server. The web server (Caddy on the host)
+needs the entry that the script prints: the paths that belong to the app's server (`/v1/`, `/signin`, `/account/`,
+`/privacy`, `/review`, `/data/`, `/.well-known/`) go to it on `127.0.0.1:8480`, and everything else is served from
+`/var/www/interesting-rocks`, with `404.html` for what is not found. Put the entry in `/etc/caddy/Caddyfile` in place of
+the current one for the domain (keeping its log block), then `caddy validate` and reload. The entry has not been run
+through Caddy yet (there is none on the build machine), so validate it on the host first.
+
+## Setting the Google Play address
+
+The Android app is in private testing, so the site says "coming soon to Google Play" and the call is **not a link**. It
+becomes the store link when **one value** is set: `runtimeConfig.public.androidStoreUrl` in `nuxt.config.ts`, which the
+build reads from the environment:
+
+```
+NUXT_PUBLIC_ANDROID_STORE_URL='https://play.google.com/store/apps/details?id=io.github.edwh.interestingrocks' \
+  scripts/site/build-site.sh
+```
+
+(or put the address in `nuxt.config.ts` in place of `''`). Only an address of the form
+`https://play.google.com/store/apps/details?id=...` counts; anything else leaves the call as "coming soon". With it set,
+the home page's two calls and the bar on the map page change: Android becomes "Get the app on Google Play" and links to
+the store; the iPhone call still says "iPhone app to follow". The explanatory note about private testing disappears.
+The build script says which of the two it built.
+
+**Google's badge rules.** The wording and shapes here are the site's own and imitate no badge. When the app is public,
+Google asks that the link to the store listing use its official "Get it on Google Play" badge, so before launch:
+
+- take the badge from Google's badge generator (the Google Play brand guidelines), in the language of the page, and use it
+  as supplied: do not redraw, recolour, crop, animate, add effects or change its text;
+- keep the clear space around it that the guidelines give, and do not make it smaller than they allow;
+- link it to the app's store listing only after the listing is live;
+- say "Google Play and the Google Play logo are trademarks of Google LLC." beside it (the footer is the place);
+- do not use the badge, or the words "Get it on Google Play", before then, as the site does not.
+
+Then replace the text call in `app/components/InstallCalls.vue` (and the pill in `app/components/AppBar.vue`) with the
+badge image. The terms change, so read the guidelines at that time.
+
+The iPhone app does not exist, so the iPhone call is never a link. When it is published, add its address the same way
+(a second value next to the first, and `app/lib/store.ts`), and follow Apple's badge rules in the same way.
+
+## The reduced map
+
+The full map (`index.html`, `style.css`, `js/`, unchanged) stays as it was. The site has its own reduced copy, written fresh in
+`app/pages/map.vue`: Leaflet 1.9.4 and Supercluster 9.1.0 (the versions the app uses), OpenStreetMap tiles used as the full
+map uses them (`https://tile.openstreetmap.org/{z}/{x}/{y}.png`, credited), pins drawn from the same icon drawings.
+
+**Kept:** the map and its clusters; the best-known places only (the tier 1 files); the layers, switched on and off, with
+the layer's number of places; a search among the places of the layers that are on; the place card (name, layer, where it
+is, the photo with its author, licence and source, the description, the facts and the source lines); every source credited
+as the full map credits it (the footer for the layers that are on, and each photo).
+
+**Removed**, each with a pointer to the app where it was:
+
+| Removed | Where the pointer is |
+|---|---|
+| "Places near" a town or postcode, and "use my location" | a note over the map where the search was: "Places near a town or postcode: use the app." |
+| Visited list and "Mark as visited", the wishlist ("Want to visit"), hide visited, want-to-visit-only | one note under the layer list, and the card's "In the app" block |
+| Your corrections: move a pin, mark as gone, notes; "Share changes" | not offered; the card says reporting a problem is coming to the app |
+| Download GPX | in the same note under the layer list |
+| The Filters button (highlights only, access) | not needed: the map is highlights only |
+| "Directions", "Show on map", "More info" on the card | left to the app (Which way? and Directions) |
+
+**Decisions the request left open** (so they can be corrected in one place):
+
+1. *Layers that start on.* The layers that are on by default in the full map, except any whose tier 1 file holds more than
+   5,000 places (listed buildings, plaques), which start off and say "Large: loads when switched on". The first view is
+   6,985 places, about 5 MB of data before compression. The two layers that are off by default in the full map (milestones, war memorials)
+   also start off. All 18 layers can be switched on. (`BIG_LAYER` in `app/lib/map/types.ts`.)
+2. *Nothing is remembered.* Layers, searches and the open card are not kept in the browser. The site sets no cookie and
+   uses no storage of its own.
+3. *A place link.* `/map/#place-id` (the form the app shares) opens the place. If its layer is not loaded the other layers'
+   tier 1 files are fetched one after another, the likeliest first, until it is found; it switches its layer on. A place not
+   in tier 1 gets "That place is not on the web map. The app has all 119,573." with a call to install.
+   A link of the form `/#place-id` (the site's root, which the app's share link uses if its site address is the root)
+   goes on to `/map/#place-id`. Home page anchors begin `section-` so they never clash with a place id.
+4. *The photo hosts.* Photos are loaded from Wikimedia Commons (`upload.wikimedia.org`, `thumb.wikimedia.org`) as the
+   full map does, and Geograph photos from the site's own `/map/data/photos/geograph/`, as Geograph asks.
+5. *The bar.* A bar at the foot of the map page, always on screen (the page is a fixed-height layout, not a floating
+   element), says "Get the app", gives the number of places, and carries the Android and iPhone calls.
+
+## Pictures
+
+`public/images/app-*.webp` are screenshots of the app's own browser build (the generated app run with its test data,
+phone size, headless Chromium), resized to 480 px wide and compressed. They show the app, with OpenStreetMap map tiles,
+and two photos from Wikimedia Commons (the Angel of the North by David Wilson Clarke, CC BY 2.5; Arbor Low by MichaelMaggs,
+CC BY-SA 4.0), which the credits page credits. To make new ones: build the app (`mobile/`), serve `mobile/.output/public`
+on a port from 7480 to 7489, drive it with the test seam as `mobile/e2e/` does, and resize.
+
+The favicons and the social card (`public/favicon*.{svg,png}`, `apple-touch-icon.png`, `images/og.jpg`) are made from the
+project's own icon drawings, the app's colours and fonts by `node scripts/site/make-images.mjs`, and committed.
+
+## Packages
+
+`package.json` pins exact versions, the same as `mobile/package.json` where the same package is used (nuxt 4.6.3, vue 3.5.44,
+leaflet 1.9.4, supercluster 9.1.0, @playwright/test 1.64.1, typescript 5.9.3, @types/leaflet 1.9.23, @types/supercluster
+7.1.3). `package-lock.json` is committed: use `npm ci`. Two things to know:
+
+- If `npm install` crashes while resolving (`Cannot read properties of null (reading 'edgesOut')`), see
+  `docs/app/research/toolchain.md`, section 3.2. It did not crash for this project.
+- Nuxt 4.6.3 with the vite that npm resolves today fails its server build on `unctx` unless it is bundled, so
+  `nuxt.config.ts` has `build: { transpile: ['unctx'] }`. Remove it if a later Nuxt does not need it.
+
+## Licence
+
+The code is MIT, as the rest of the repository. The data keeps its sources' licences (see `/credits/`).

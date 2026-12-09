@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# Publishes the built website (build/site/) to the web server.
+#
+#   scripts/site/deploy-site.sh            only PRINTS what it would do: the files it would copy and the commands.
+#   scripts/site/deploy-site.sh --apply    copies the files to the host and checks the result. It does not touch the
+#                                          web server's own configuration: that is the Caddy entry printed below, which
+#                                          is put in place by hand (and the web server reloaded) as a separate step.
+#
+# The host is the ssh alias "kindphone"; the folder there is /var/www/interesting-rocks. Run scripts/site/build-site.sh first.
+set -euo pipefail
+
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+REPO=$(cd "$HERE/../.." && pwd)
+SRC="$REPO/build/site"
+HOST=kindphone
+DEST=/var/www/interesting-rocks
+APPLY=0
+for a in "$@"; do
+	case "$a" in
+	--apply) APPLY=1 ;;
+	-h | --help) sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+	*) echo "deploy-site.sh: unknown argument $a" >&2; exit 2 ;;
+	esac
+done
+
+[ -f "$SRC/index.html" ] || { echo "deploy-site.sh: $SRC is not built; run scripts/site/build-site.sh" >&2; exit 1; }
+[ -f "$SRC/404.html" ] || { echo "deploy-site.sh: $SRC has no 404.html" >&2; exit 1; }
+
+RSYNC=(rsync -a --delete --chmod=D755,F644 --itemize-changes "$SRC/" "$HOST:$DEST/")
+
+caddy_entry() {
+	cat <<'CADDY'
+# --- /etc/caddy/Caddyfile on the host: replaces the site entry for interesting-rocks.org ---------------------------
+# The paths that belong to the app's server go to it on loopback; everything else is the site's own files.
+# Keep the log block the current entry already has (the app's privacy notice says no address or token is kept).
+www.interesting-rocks.org {
+	redir https://interesting-rocks.org{uri} permanent
+}
+
+interesting-rocks.org {
+	root * /var/www/interesting-rocks
+	encode zstd gzip
+
+	@app path /v1/* /signin /signin/* /account/* /privacy /privacy/* /review /review/* /data/* /.well-known/*
+	handle @app {
+		request_body {
+			max_size 300KB
+		}
+		reverse_proxy 127.0.0.1:8480 {
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+
+	handle {
+		header {
+			X-Content-Type-Options nosniff
+			# the map's tiles need a Referer that names the site (OpenStreetMap's tile rules), so not no-referrer
+			Referrer-Policy strict-origin-when-cross-origin
+		}
+		header /_nuxt/* Cache-Control "public, max-age=31536000, immutable"
+		header /fonts/* Cache-Control "public, max-age=31536000, immutable"
+		header /images/* Cache-Control "public, max-age=86400"
+		header /map/data/* Cache-Control "public, max-age=3600"
+		file_server
+	}
+
+	# anything that is not a file: the page not found, with its 404 status
+	handle_errors {
+		rewrite * /{err.status_code}.html
+		file_server
+	}
+
+	# log { ... }   <- keep the one the current entry has
+}
+# ------------------------------------------------------------------------------------------------------------------
+CADDY
+}
+
+echo "deploy-site.sh: source  $SRC"
+echo "deploy-site.sh: target  $HOST:$DEST"
+files=$(find "$SRC" -type f | wc -l)
+size=$(du -sh "$SRC" | cut -f1)
+echo "deploy-site.sh: $files files, $size"
+echo
+echo "Top level of what would be copied:"
+(cd "$SRC" && find . -maxdepth 1 -mindepth 1 | sort | while read -r p; do
+	if [ -d "$p" ]; then printf '  %-22s %s files\n' "${p#./}/" "$(find "$p" -type f | wc -l)"; else printf '  %-22s\n' "${p#./}"; fi
+done)
+echo
+echo "Commands:"
+echo "  ssh $HOST 'mkdir -p $DEST'"
+echo "  ${RSYNC[*]}"
+echo "  curl -sS -o /dev/null -w '%{http_code}\n' https://interesting-rocks.org/map/   # after the Caddy entry is in place"
+echo
+echo "The web server needs this entry (it is not changed by this script):"
+echo
+caddy_entry
+echo
+echo "Then, on the host: caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy"
+
+if [ "$APPLY" = 1 ]; then
+	echo
+	echo "deploy-site.sh: --apply: copying"
+	ssh "$HOST" "mkdir -p $DEST"
+	"${RSYNC[@]}"
+	ssh "$HOST" "test -f $DEST/index.html && test -f $DEST/404.html && test -f $DEST/map/data/layers.json" && echo "deploy-site.sh: the files are in place; the Caddy entry above is still to be put in place by hand"
+else
+	echo
+	echo "deploy-site.sh: this was a print only. Nothing was copied and no host was touched. Add --apply to copy the files."
+fi
