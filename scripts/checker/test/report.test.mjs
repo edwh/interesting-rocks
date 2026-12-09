@@ -54,9 +54,30 @@ test('the page: alarms first, then layers, judgement items with verdicts, not ch
   assert.match(md, /2 h 30 min/)
   assert.match(md, /query\.wikidata\.org \| 12/)
   assert.match(md, /## What to do next/)
-  assert.match(md, /--alarm failed:rocks/)
+  assert.match(md, /named, once you have looked at it, with `--alarm CODE`/)
+  assert.ok(!/--alarm failed/.test(md), 'no ready-made command that names every alarm')
   assert.ok(!md.includes('/home/'), 'no home path')
   assert.ok(!reportJson(r).includes('/home/'), 'no home path in the file either')
+})
+
+test('text from the sources and the AI step cannot make a link, an image, HTML or a table cell in the page (review F18)', () => {
+  const hostile = '![x](https://example.org/t.png) <img src=https://example.org/i.png> a|b `code` [link](https://example.org)'
+  const input = inputs(1)
+  input.layers[0].findings[0].after.name = hostile
+  input.layers[0].findings[0].reasons = [`a kind of place this layer did not have before ("${hostile}")`]
+  input.sources[1].reason = `answered only in part: "${hostile}"`
+  input.candidates = [{ layer: 'gormley', id: 'osm-n1', name: hostile, artist: hostile, from: 'artwork' }]
+  input.judgement[0].data = { after: { name: hostile } }
+  const md = renderMarkdown(buildReport(input), { abc: { verdict: 'yes', reason: hostile, model: 'stand-in-model', date: '2026-12-09' } })
+  assert.ok(md.includes('\\!\\[x\\](https://example.org/t.png)'), 'the name is still there, escaped')
+  // Unescaped, any of these would be live Markdown or HTML.
+  const live = md.replace(/\\[\\`*_[\]<>|~!]/g, '')
+  assert.ok(!/!\[|\]\(|<img|`code`/.test(live), 'nothing live is left')
+  // Every table row still has its own number of cells.
+  for (const line of md.split('\n').filter((l) => l.startsWith('| '))) {
+    const cells = line.replace(/\\\|/g, '').split('|').length
+    assert.ok(cells === 9 || cells === 10 || cells === 4 || cells === 5, line)
+  }
 })
 
 test('an item not yet judged says it is queued', () => {

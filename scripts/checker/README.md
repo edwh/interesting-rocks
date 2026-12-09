@@ -61,7 +61,9 @@ changes anything.
    `scripts/work/layers/` files as its starting point (copied). (b) Each place the map would show against the
    committed `data/layers/*.json`, by id. The same records in another order give the same report.
 9. **Sorting.** Each change is routine, needs judgement, or is an alarm, with the reasons written down. See below.
-10. **The report** goes into `runs/<name>/report.json` and `report.md`. The copy of the repository is deleted;
+10. **The report** goes into `runs/<name>/report.json` and `report.md`. Text from the sources, the scripts' logs and
+    the AI step is escaped in `report.md`, so a place name cannot make a link, an image or a table cell there; and
+    the page lists the alarms without a ready-made command that names them all. The copy of the repository is deleted;
     the fetched source files, the built layers and the OSM index the run used are kept for accepting.
 11. **The AI step** (optional) gives advice on queued judgement items. See below.
 
