@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "about": "Golden cases for fmtBearing (ux.md D-UX-07, alerts.md 4.2): degrees clockwise from north to one of eight words, index = floor(((deg + 22.5) mod 360) / 45) after bringing deg into [0, 360). No case sits within 0.5 degrees of a boundary.",
+  "cases": [
+    { "deg": 0, "text": "north" },
+    { "deg": 21, "text": "north" },
+    { "deg": 24, "text": "north-east" },
+    { "deg": 45, "text": "north-east" },
+    { "deg": 90, "text": "east" },
+    { "deg": 135, "text": "south-east" },
+    { "deg": 180, "text": "south" },
+    { "deg": 200, "text": "south" },
+    { "deg": 225, "text": "south-west" },
+    { "deg": 270, "text": "west" },
+    { "deg": 315, "text": "north-west" },
+    { "deg": 336, "text": "north-west" },
+    { "deg": 339, "text": "north" },
+    { "deg": 359.9, "text": "north" },
+    { "deg": -10, "text": "north" },
+    { "deg": -90, "text": "west" },
+    { "deg": 810, "text": "east" }
+  ]
+}

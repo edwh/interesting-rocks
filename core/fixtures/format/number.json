@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "about": "Golden cases for fmtNumber (numbers as toLocaleString('en-GB') writes them; with digits, exactly that many decimals) and countWord (ux.md D-UX-08: One to Ten for 1 to 10, digits otherwise).",
+  "number": [
+    { "n": 0, "text": "0" },
+    { "n": 7, "text": "7" },
+    { "n": 999, "text": "999" },
+    { "n": 1000, "text": "1,000" },
+    { "n": 119573, "text": "119,573" },
+    { "n": -1234, "text": "-1,234" },
+    { "n": 1234.5, "text": "1,234.5" },
+    { "n": 3.14159, "digits": 1, "text": "3.1" },
+    { "n": 2, "digits": 1, "text": "2.0" },
+    { "n": 12345.678, "digits": 2, "text": "12,345.68" }
+  ],
+  "countWord": [
+    { "n": 0, "text": "0" },
+    { "n": 1, "text": "One" },
+    { "n": 2, "text": "Two" },
+    { "n": 3, "text": "Three" },
+    { "n": 4, "text": "Four" },
+    { "n": 5, "text": "Five" },
+    { "n": 6, "text": "Six" },
+    { "n": 7, "text": "Seven" },
+    { "n": 8, "text": "Eight" },
+    { "n": 9, "text": "Nine" },
+    { "n": 10, "text": "Ten" },
+    { "n": 11, "text": "11" },
+    { "n": 2500, "text": "2,500" }
+  ]
+}

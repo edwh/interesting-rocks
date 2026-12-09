@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "about": "Golden cases for fmtDate (ux.md D-UX-04). value is a calendar date as text: YYYY-MM-DD, YYYY-MM or YYYY. style short is for lists and tags, long for sentences. A partial date reads the same in both styles. A calendar date is never moved by a time zone (BUG-009). Text that is not a date gives an empty string.",
+  "cases": [
+    { "value": "2026-12-05", "style": "short", "text": "5 Dec 2026" },
+    { "value": "2026-12-05", "style": "long", "text": "5 December 2026" },
+    { "value": "2026-01-01", "style": "short", "text": "1 Jan 2026" },
+    { "value": "2026-09-30", "style": "short", "text": "30 Sep 2026" },
+    { "value": "2026-09-30", "style": "long", "text": "30 September 2026" },
+    { "value": "1999-06-15", "style": "long", "text": "15 June 1999" },
+    { "value": "2026-12", "style": "short", "text": "December 2026" },
+    { "value": "2026-12", "style": "long", "text": "December 2026" },
+    { "value": "2026", "style": "short", "text": "2026" },
+    { "value": "2026", "style": "long", "text": "2026" },
+    { "value": "2026-13-01", "style": "short", "text": "" },
+    { "value": "2026-02-30", "style": "short", "text": "" },
+    { "value": "yesterday", "style": "long", "text": "" },
+    { "value": "", "style": "long", "text": "" }
+  ]
+}
