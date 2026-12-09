@@ -175,6 +175,23 @@ func TestLoad(t *testing.T) {
 			t.Fatal("warned although set")
 		}
 	})
+
+	t.Run("SV-CONFIG-10 I-19 RATE_MAIL_SIGNIN_SHARE is a percentage from 1 to 100, 80 when unset, printed by check-config [REQ-07]", func(t *testing.T) {
+		for _, bad := range []string{"0", "101", "x", "-5"} {
+			e := production()
+			e["RATE_MAIL_SIGNIN_SHARE"] = bad
+			if _, err := Load(env(e)); err == nil || !strings.Contains(err.Error(), "RATE_MAIL_SIGNIN_SHARE") {
+				t.Fatalf("%q accepted: %v", bad, err)
+			}
+		}
+		c, err := Load(env(production()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.RateMailSignInShare != 80 || !strings.Contains(c.Redacted(), "RATE_MAIL_SIGNIN_SHARE=80") {
+			t.Fatalf("default %d\n%s", c.RateMailSignInShare, c.Redacted())
+		}
+	})
 }
 
 func TestPrepare(t *testing.T) {

@@ -43,6 +43,7 @@ func init() {
 	store.RegisterQuery("auth.poll", pollSQL)
 	store.RegisterQuery("auth.count_logins_by_email", "SELECT count(*), COALESCE(min(created_at), 0) FROM logins WHERE email = ? AND kind = 'app' AND created_at > ?")
 	store.RegisterQuery("auth.count_mail", "SELECT count(*), COALESCE(min(at), 0) FROM mail_log WHERE at > ?")
+	store.RegisterQuery("auth.count_signin_mail", countSignInMailSQL)
 	store.RegisterQuery("auth.user_by_email", "SELECT id, sync_id FROM users WHERE email = ?")
 }
 
@@ -52,6 +53,9 @@ type Settings struct {
 	ReviewEmail string // the store-reviewer address (lower-case); empty means the feature is off
 	Secret      []byte // HMAC key (blocked addresses, deletion codes)
 	MailPerHour int    // the overall mail ceiling (RATE_MAIL_PER_HOUR)
+	// MailSignInShare is the percentage of MailPerHour that sign-in mail may use (RATE_MAIL_SIGNIN_SHARE, 80;
+	// decisions.md I-19), so a flood of sign-in requests leaves room for deletion and review mail.
+	MailSignInShare int
 	// Unlimited switches every limit of sign-in off. It exists for the scripted scenarios of
 	// core/fixtures/auth/signin-flow.json, which do not test limits; it is never set by the program.
 	Unlimited bool
@@ -82,6 +86,9 @@ type Service struct {
 func New(db *store.DB, clk clock.Clock, m mail.Mailer, acc *accounts.Store, s Settings) *Service {
 	if s.MailPerHour <= 0 {
 		s.MailPerHour = 300
+	}
+	if s.MailSignInShare <= 0 || s.MailSignInShare > 100 {
+		s.MailSignInShare = 80
 	}
 	return &Service{
 		DB: db, Clock: clk, Mail: m, Accounts: acc, Settings: s,
@@ -228,9 +235,16 @@ func (s *Service) checkLimits(ctx context.Context, in StartInput, email string) 
 	if n >= 6 {
 		return &RateLimitError{RetryAfterS: untilFree(oldest, now)}
 	}
-	// The overall mail ceiling (from mail_log).
+	// The overall mail ceiling (from mail_log), and sign-in's share of it (I-19).
 	if err := s.CheckMailCeiling(ctx); err != nil {
 		return err
+	}
+	share := s.Settings.MailPerHour * s.Settings.MailSignInShare / 100
+	if err := s.DB.R.QueryRowContext(ctx, countSignInMailSQL, mail.KindSignIn, hourAgo).Scan(&n, &oldest); err != nil {
+		return fmt.Errorf("count sign-in mail: %w", err)
+	}
+	if n >= share {
+		return &RateLimitError{RetryAfterS: untilFree(oldest, now)}
 	}
 	for _, b := range []struct {
 		l   *ratelimit.Buckets
@@ -242,6 +256,8 @@ func (s *Service) checkLimits(ctx context.Context, in StartInput, email string) 
 	}
 	return nil
 }
+
+const countSignInMailSQL = "SELECT count(*), COALESCE(min(at), 0) FROM mail_log WHERE kind = ? AND at > ?"
 
 func untilFree(oldest int64, now time.Time) int {
 	wait := int(oldest + 3600 - now.Unix())

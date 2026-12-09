@@ -32,40 +32,41 @@ const ReviewDomain = "@review.invalid"
 
 // Config is the resolved configuration. Build it with Load.
 type Config struct {
-	Env                string
-	Listen             string
-	AllowPublicListen  bool
-	PublicURL          string // no trailing slash
-	StateDir           string
-	DBPath             string
-	DataDir            string
-	ExportDir          string
-	SecretFile         string
-	OwnerName          string
-	OwnerContactEmail  string
-	MailProvider       string   // the mail provider's name for the privacy notice ({mailer})
-	ReviewerEmails     []string // lower-case
-	ReviewEmail        string   // lower-case; the store-reviewer address
-	SMTPAddr           string
-	SMTPTLS            string // starttls, tls or none
-	SMTPUser           string
-	SMTPPasswordFile   string
-	MailFrom           string
-	MailOutboxDir      string
-	TrustedProxies     []netip.Prefix
-	CORSOrigins        []string
-	MinAppVersion      string
-	AppID              string
-	AssetlinksPrints   []string
-	AssetlinksDebug    string
-	MaxInflight        int
-	MaxDownloads       int
-	RateMailPerHour    int
-	RateDevicesPerHour int
-	LogLevel           string
-	PruneHour          int
-	BackupKeep         int
-	TestClockFile      string
+	Env                 string
+	Listen              string
+	AllowPublicListen   bool
+	PublicURL           string // no trailing slash
+	StateDir            string
+	DBPath              string
+	DataDir             string
+	ExportDir           string
+	SecretFile          string
+	OwnerName           string
+	OwnerContactEmail   string
+	MailProvider        string   // the mail provider's name for the privacy notice ({mailer})
+	ReviewerEmails      []string // lower-case
+	ReviewEmail         string   // lower-case; the store-reviewer address
+	SMTPAddr            string
+	SMTPTLS             string // starttls, tls or none
+	SMTPUser            string
+	SMTPPasswordFile    string
+	MailFrom            string
+	MailOutboxDir       string
+	TrustedProxies      []netip.Prefix
+	CORSOrigins         []string
+	MinAppVersion       string
+	AppID               string
+	AssetlinksPrints    []string
+	AssetlinksDebug     string
+	MaxInflight         int
+	MaxDownloads        int
+	RateMailPerHour     int
+	RateMailSignInShare int // percentage of RateMailPerHour sign-in mail may use (decisions.md I-19)
+	RateDevicesPerHour  int
+	LogLevel            string
+	PruneHour           int
+	BackupKeep          int
+	TestClockFile       string
 }
 
 // Production is true when ROCKS_ENV is production.
@@ -280,6 +281,10 @@ func Load(get func(string) string) (*Config, error) {
 	c.MaxInflight = l.integer("MAX_INFLIGHT", 32)
 	c.MaxDownloads = l.integer("MAX_DOWNLOADS", 6)
 	c.RateMailPerHour = l.integer("RATE_MAIL_PER_HOUR", 300)
+	c.RateMailSignInShare = l.integer("RATE_MAIL_SIGNIN_SHARE", 80)
+	if c.RateMailSignInShare < 1 || c.RateMailSignInShare > 100 {
+		l.fail("RATE_MAIL_SIGNIN_SHARE", "must be a percentage from 1 to 100")
+	}
 	c.RateDevicesPerHour = l.integer("RATE_DEVICES_PER_HOUR", 1000)
 	c.LogLevel = l.str("LOG_LEVEL", "info")
 	c.PruneHour = l.integer("PRUNE_HOUR", 3)
@@ -370,6 +375,7 @@ func (c *Config) Redacted() string {
 		"MAX_INFLIGHT":                 strconv.Itoa(c.MaxInflight),
 		"MAX_DOWNLOADS":                strconv.Itoa(c.MaxDownloads),
 		"RATE_MAIL_PER_HOUR":           strconv.Itoa(c.RateMailPerHour),
+		"RATE_MAIL_SIGNIN_SHARE":       strconv.Itoa(c.RateMailSignInShare),
 		"RATE_DEVICES_PER_HOUR":        strconv.Itoa(c.RateDevicesPerHour),
 		"LOG_LEVEL":                    c.LogLevel,
 		"PRUNE_HOUR":                   strconv.Itoa(c.PruneHour),

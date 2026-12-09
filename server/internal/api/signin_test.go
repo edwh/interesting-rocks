@@ -311,7 +311,7 @@ func TestSignIn_RateLimitPerDeviceAndOverall(t *testing.T) {
 			t.Fatalf("the 11th from one device: %d %s", r.Status, r.Raw)
 		}
 
-		h = testutil.New(t, testutil.WithEnv(map[string]string{"RATE_MAIL_PER_HOUR": "3"}))
+		h = testutil.New(t, testutil.WithEnv(map[string]string{"RATE_MAIL_PER_HOUR": "3", "RATE_MAIL_SIGNIN_SHARE": "100"}))
 		for i := 0; i < 3; i++ {
 			dev := h.NewDeviceFrom(fmt.Sprintf("192.0.2.%d:1", i+20))
 			if r := start(h, dev, fmt.Sprintf("q%d@example.org", i), testutil.Remote(fmt.Sprintf("192.0.2.%d:1", i+20))); r.Status != 200 {
@@ -326,6 +326,42 @@ func TestSignIn_RateLimitPerDeviceAndOverall(t *testing.T) {
 		h.Clock.Advance(61 * time.Minute)
 		if r := start(h, other, "q9@example.org", testutil.Remote("192.0.2.50:1")); r.Status != 200 {
 			t.Fatalf("an hour later: %d %s", r.Status, r.Raw)
+		}
+	})
+}
+
+func TestMailCeiling_SignInFloodDoesNotBlockDeletionOrReview(t *testing.T) {
+	t.Run("SV-AUTH-43 I-19 sign-in mail may use at most RATE_MAIL_SIGNIN_SHARE (80%) of the hourly ceiling, so deletion and review mail still go [REQ-07][REQ-10][REQ-14]", func(t *testing.T) {
+		h, _ := reviewHarness(t, testutil.WithEnv(map[string]string{"REVIEWER_EMAILS": owner, "RATE_MAIL_PER_HOUR": "10"}))
+		victim := h.NewDevice()
+		h.SignIn(victim, alice) // the owner's and alice's sign-ins: 2 sign-in mails of the 8 allowed
+		h.Clock.Advance(time.Minute)
+		sent := 0
+		for i := 0; i < 10; i++ {
+			from := testutil.Remote(fmt.Sprintf("192.0.2.%d:1", i+20))
+			dev := h.NewDeviceFrom(fmt.Sprintf("192.0.2.%d:1", i+20))
+			if r := start(h, dev, fmt.Sprintf("flood%d@example.org", i), from); r.Status == 200 {
+				sent++
+			} else if r.Status != 429 {
+				t.Fatalf("flood %d: %d %s", i, r.Status, r.Raw)
+			}
+		}
+		if sent != 6 {
+			t.Fatalf("%d flood sign-ins were mailed, want 6 (8 of the ceiling of 10, less the 2 before)", sent)
+		}
+		before := h.Mail.Count()
+		if r := h.Do("POST", "/v1/me/deletion", victim.Token, nil); r.Status != 200 {
+			t.Fatalf("deletion request after the flood: %d %s", r.Status, r.Raw)
+		}
+		if link := reviewLink(t, h, owner); link == "" {
+			t.Fatal("no review link after the flood")
+		}
+		if h.Mail.Count() != before+2 {
+			t.Fatalf("%d mails after the flood, want the deletion and the review mail", h.Mail.Count()-before)
+		}
+		// The overall ceiling still holds for every kind: the eleventh mail of the hour is held back.
+		if link := reviewLink(t, h, owner); link != "" {
+			t.Fatal("a review link past the overall ceiling")
 		}
 	})
 }

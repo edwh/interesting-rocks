@@ -90,7 +90,7 @@ func New(o Options) (*Server, error) {
 	}
 	s.Auth = auth.New(o.DB, o.Clock, o.Mailer, acc, auth.Settings{
 		PublicURL: o.Config.PublicURL, ReviewEmail: o.Config.ReviewEmail, Secret: o.Secret,
-		MailPerHour: o.Config.RateMailPerHour, Unlimited: o.Unlimited,
+		MailPerHour: o.Config.RateMailPerHour, MailSignInShare: o.Config.RateMailSignInShare, Unlimited: o.Unlimited,
 	})
 	s.Auth.Hooks = o.Hooks
 	list := append([]string(nil), o.Config.ReviewerEmails...)
