@@ -1,16 +1,152 @@
 <script setup lang="ts">
-// The Which way? layer (ux.md S-10). First version: the title and a back button, so the layer host can mount it.
+// The Which way? layer (ux.md S-10, container). It watches the position while it is open, turns the latest fix and
+// heading into a `WayView`, keeps the shown text and the reader line to their rates, buzzes once on arrival, and keeps
+// the screen on where the WebView allows it. Works with no map and no connection.
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { LAYER } from '@rocks/core/nav'
 import { t } from '@rocks/core/text'
+import { useServices } from '~/composables/useServices'
+import { PlaceActions } from '~/lib/place/actions'
+import type { ActionPlace } from '~/lib/place/actions'
+import { copyText } from '~/lib/place/clipboard'
+import { useCardData } from '~/lib/place/useCardData'
+import { WayThrottle, wayView } from '~/lib/place/way'
+import type { WayView } from '~/lib/place/way'
+import { useLocationStore } from '~/stores/location'
+import { useMarksStore } from '~/stores/marks'
 import { useUiStore } from '~/stores/ui'
+import WhichWayView from './WhichWayView.vue'
 
-defineProps<{ placeId: string }>()
+const props = defineProps<{ placeId?: string; layerKey?: string }>()
+const emit = defineEmits<{ close: [] }>()
+
+const id = computed(() => props.placeId ?? props.layerKey ?? '')
+const { clock, links, haptics } = useServices()
 const ui = useUiStore()
+const marks = useMarksStore()
+const location = useLocationStore()
+const data = useCardData(() => id.value)
+
+// ---- the position: watch while open, and stop only what this screen started -------------------------------------
+const startedHere = ref(false)
+const openedAt = clock.now()
+const nowMs = ref(openedAt)
+let tick: (() => void) | null = null
+let wake: { release(): Promise<void> } | null = null
+
+async function begin(): Promise<void> {
+  await location.refreshPermission()
+  if (location.permission === 'prompt') {
+    // The explanation first (S-04), then the system's own question.
+    const answer = await ui.confirm({
+      title: t('loc.explain_title'),
+      body: t('loc.explain_body'),
+      confirmLabel: t('loc.explain_allow'),
+      cancelLabel: t('loc.explain_later'),
+    })
+    if (answer === 'confirm') await location.request()
+  }
+  if (location.permission === 'granted' && !location.watching) {
+    location.start()
+    startedHere.value = true
+  }
+}
+
+onMounted(() => {
+  void begin()
+  tick = clock.every(1000, () => (nowMs.value = clock.now()))
+  const nav = navigator as Navigator & { wakeLock?: { request(type: 'screen'): Promise<{ release(): Promise<void> }> } }
+  void nav.wakeLock?.request('screen').then((w) => (wake = w), () => {})
+})
+onBeforeUnmount(() => {
+  tick?.()
+  if (startedHere.value) location.stop()
+  void wake?.release()
+})
+
+// ---- the view -----------------------------------------------------------------------------------------------------
+const throttle = new WayThrottle()
+const view = computed<WayView>(() => {
+  const target = data.target.value
+  const fix = location.fix
+  return wayView({
+    // A person who said "Not now" to the explainer sees the words for location being off.
+    permission: location.permission === 'granted' || location.permission === 'approximate' ? location.permission : 'denied',
+    fix: fix ? { lat: fix.lat, lon: fix.lon, accuracyM: fix.accuracyM } : null,
+    heading: location.headingDeg === null ? null : { deg: location.headingDeg, accuracy: 'high' },
+    waitedMs: nowMs.value - openedAt,
+    place: target ? { lat5: target.lat5, lon5: target.lon5, approx: target.approx } : { lat5: 0, lon5: 0, approx: false },
+    units: data.source.value?.units() ?? 'mi',
+  })
+})
+
+/** The shown reading changes at most every 2 seconds; arrival and the loss of the fix show at once. */
+const shown = computed<WayView>(() => {
+  const v = view.value
+  if (v.state !== 'fix') return v
+  const held = throttle.visible(nowMs.value, v)
+  return v.arrived !== held.arrived ? v : held
+})
+
+const announcement = ref('')
+watch(
+  () => [nowMs.value, view.value] as const,
+  ([now, v]) => {
+    const target = data.target.value
+    if (!target || v.state !== 'fix' || v.distanceM === null) return
+    if (throttle.announce(now, v)) announcement.value = t('way.distance_sr', { name: target.name, distance: v.distanceText, direction: v.directionWord })
+  },
+)
+
+// One buzz when the person arrives (the words are the visible equivalent).
+watch(
+  () => view.value.arrived,
+  (now, was) => {
+    if (now && !was) haptics.buzz('success')
+  },
+)
+
+// ---- the buttons ---------------------------------------------------------------------------------------------------
+const visited = computed(() => marks.visited.has(id.value))
+const place = computed<ActionPlace | null>(() => {
+  const target = data.target.value
+  const m = data.model.value
+  if (!target || !m) return null
+  return { snap: { placeId: m.id, name: target.name, layer: target.layerKey, lat5: target.lat5, lon5: target.lon5 }, moreUrl: m.moreUrl }
+})
+const actions = new PlaceActions({
+  marks,
+  toast: (text, action) => ui.toast(text, action),
+  links,
+  haptics,
+  copy: (text) => copyText(text),
+  online: () => data.online.value,
+  showOnMap: (placeId, zoom) => {
+    const target = data.target.value
+    if (target && placeId === id.value) data.source.value?.map.flyTo([target.lat5 / 1e5, target.lon5 / 1e5], zoom)
+  },
+  closeCard: () => {
+    // Leaves both this layer and the card beneath, so the map is what is left.
+    ui.closeLayer(LAYER.WAY, id.value)
+    ui.closeLayer(LAYER.CARD, id.value)
+  },
+})
+function run(f: (p: ActionPlace) => void | Promise<void>): void {
+  const p = place.value
+  if (p !== null) void f(p)
+}
 </script>
 
 <template>
-  <section :data-testid="`layer-${LAYER.WAY}`" role="dialog" aria-modal="true" :aria-label="t('way.title')">
-    <button type="button" data-testid="sheet-close" @click="ui.closeLayer(LAYER.WAY)">{{ t('way.back') }}</button>
-    <h2 tabindex="-1">{{ t('way.title') }}</h2>
-  </section>
+  <WhichWayView
+    :name="data.target.value?.name ?? ''"
+    :view="shown"
+    :heading="location.headingDeg"
+    :announcement="announcement"
+    :visited="visited"
+    @back="emit('close')"
+    @show-on-map="run((p) => actions.showOnMap(p))"
+    @directions="run((p) => actions.directions(p))"
+    @visit="run((p) => actions.visit(p, marks.today()))"
+  />
 </template>

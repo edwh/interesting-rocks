@@ -1,0 +1,100 @@
+// Helpers for the tests of the screens that read stores (the card layer, the photo viewer, Which way?, Your places): an
+// app with every service a fake, a small places database in memory, the browse seam attached, and the marks store
+// attached to an in-memory user store. Only tests import this file.
+import { reactive } from 'vue'
+import { FakeClock } from '@rocks/core/ports'
+import type { LayerRow, PhotoRow, PlaceCard, PlaceRow, PlacesInfo, PlacesStore } from '@rocks/core/ports'
+import type { LatLon } from '@rocks/core/geo'
+import type { Units } from '@rocks/core/format'
+import { SERVICES_KEY } from '~/composables/useServices'
+import { useBrowseStore } from '~/lib/list/browse'
+import type { BrowseSource } from '~/lib/list/browse'
+import { makeTestApp } from '~/lib/storeTestkit'
+import { useMarksStore } from '~/stores/marks'
+import { FakeMarksUser } from './fake-marks-user'
+import { NOW_MS, sampleCard, samplePhoto } from './testkit'
+
+export const SAMPLE_LAYER_ROW: LayerRow = {
+  idx: 1, key: 'sheepfolds', name: 'Sheepfolds', icon: 'fold', family: 'old', color: '#eb6834', ink: '#ffffff',
+  description: 'Stone sheepfolds', source: 'osm', licence: 'ODbL', attribution: 'Wikidata (CC0); © OpenStreetMap contributors (ODbL)',
+  fetched: '2026-12-01', curated: true, compact: false, defaultOn: true, defaultAccess: 0, placeCount: 1, tier1Count: 1, photoCount: 0,
+  urlPrefixes: { 'wd-': 'https://www.wikidata.org/wiki/' }, kinds: { a: 'Stone sheepfold' },
+}
+
+/** The part of PlacesStore the place screens read, over a few cards. The rest throws if reached. */
+export class FakePlacesDb {
+  readonly cards = new Map<string, PlaceCard>()
+  readonly aliasMap = new Map<string, string>()
+  failWith: Error | null = null
+  readonly info: PlacesInfo = {
+    dataVersion: 'v1', dataDate: '2026-12-01', contentHash: 'x', schemaVersion: 1, photoBase: 'https://example.test/', layers: [SAMPLE_LAYER_ROW],
+  }
+  add(c: PlaceCard): this {
+    this.cards.set(c.place.id, c)
+    return this
+  }
+  remove(id: string): void {
+    this.cards.delete(id)
+  }
+  asStore(): PlacesStore {
+    const rows = (): PlaceRow[] => [...this.cards.values()].map((c) => c.place)
+    const guard = (): void => {
+      if (this.failWith) throw this.failWith
+    }
+    const store = {
+      info: this.info,
+      byId: async (id: string) => (guard(), this.cards.get(id)?.place ?? null),
+      byIds: async (ids: readonly string[]) => (guard(), rows().filter((r) => ids.includes(r.id))),
+      card: async (n: number) => (guard(), [...this.cards.values()].find((c) => c.place.n === n) ?? null),
+      aliases: async (ids: readonly string[]) => new Map(ids.flatMap((i) => (this.aliasMap.has(i) ? [[i, this.aliasMap.get(i) as string] as [string, string]] : []))),
+    }
+    return new Proxy(store as unknown as PlacesStore, {
+      get: (t, p) => (p in t ? (t as never)[p as never] : () => { throw new Error(`FakePlacesDb: ${String(p)} is not faked`) }),
+    })
+  }
+}
+
+export interface SourceState {
+  units: Units
+  position: LatLon | null
+  online: boolean
+  dataVersion: string
+}
+
+export function makeSource(db: FakePlacesDb, o: Partial<SourceState> = {}) {
+  const state = reactive<SourceState>({ units: 'mi', position: null, online: true, dataVersion: 'v1', ...o }) as SourceState
+  const moves: { point: LatLon; minZoom: number }[] = []
+  const store = db.asStore()
+  const source: BrowseSource = {
+    places: () => store,
+    layers: () => db.info.layers,
+    units: () => state.units,
+    position: () => state.position,
+    view: () => ({ box: null, centre: null }),
+    visited: () => new Map(),
+    visitedByLayer: () => new Map(),
+    wanted: () => new Set(),
+    online: () => state.online,
+    dataVersion: () => state.dataVersion,
+    map: { flyTo: (point, minZoom) => moves.push({ point, minZoom }), fit: () => {} },
+    siteUrl: () => 'https://edwh.github.io/interesting-rocks/',
+  }
+  return { state, source, moves }
+}
+
+/** An app with all services faked, the clock at 9 December 2026, one place in the database and the marks attached. */
+export async function makeContainerApp(o: { withPlace?: boolean; online?: boolean } = {}) {
+  const clock = new FakeClock({ nowMs: NOW_MS })
+  const app = makeTestApp({ clock })
+  const db = new FakePlacesDb()
+  if (o.withPlace !== false) db.add(sampleCard({ photos: [samplePhoto(1), samplePhoto(2)] }))
+  const src = makeSource(db, { online: o.online ?? true })
+  useBrowseStore().attach(src.source)
+  const user = new FakeMarksUser()
+  const marks = useMarksStore()
+  await marks.attach(user)
+  const mountOptions = { global: { plugins: [app.pinia], provide: { [SERVICES_KEY as symbol]: app.services } }, attachTo: document.body }
+  return { ...app, clock, db, user, marks, ...src, mountOptions }
+}
+
+export type { PhotoRow }
