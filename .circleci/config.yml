@@ -128,6 +128,9 @@ jobs:
     environment: { STRICT: '1', CI_E2E: '1' }
     steps:
       - checkout
+      # The real data build from the data job (build/app-data/data/manifest.json), which the e2e run reads
+      # (first CI run, 9 December: "no such file or directory ... build/app-data/data/manifest.json").
+      - attach_workspace: { at: . }
       - need-node-22
       - npm-install: { dir: core }
       - npm-install: { dir: mobile }
@@ -153,7 +156,9 @@ jobs:
           name: JDK 21 and platform 36
           command: |
             java -version 2>&1 | grep -q 'version "21' || { sudo apt-get update -qq && sudo apt-get install -y -qq openjdk-21-jdk-headless; }
-            yes | sdkmanager --licenses >/dev/null
+            # "yes" is stopped by a closed pipe when sdkmanager has read enough, which pipefail reports as 141
+            # (first CI run, 9 December): the step's proof is the install on the next line.
+            yes 2>/dev/null | sdkmanager --licenses >/dev/null || true
             sdkmanager "platforms;android-36" "build-tools;36.0.0" >/dev/null
       - restore_cache:
           keys:
