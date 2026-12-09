@@ -1,0 +1,274 @@
+# App Store Connect answers for Interesting Rocks (iPhone and iPad)
+
+Written 9 December 2026 for the first App Store version of the universal iPhone and iPad app (bundle id
+`io.github.edwh.interestingrocks`, primary language English (U.K.)). It gives every question App Store Connect asks
+before a version can be submitted, the answer entered and the reason, in the manner of `play-declarations.md`. Every
+answer is a statement of fact made in the name of the owner's company. Section 12 says what was entered on the day and
+what was read back; section 13 lists the judgement calls for the owner.
+
+**The build these answers describe** is the one that will be submitted: the app as on `places-app` (0.2.x) plus the
+adverts of decision I-38 brought to the iPhone and iPad (branch `ads-admob`, finished for Android; the iPhone part is the
+lead session's work in progress on 9 December): Google AdMob banners in the slot at the bottom of the screen, shown only
+after Google's consent step, **no tracking permission asked** (no `NSUserTrackingUsageDescription`, no App Tracking
+Transparency prompt), and the kit kept from taking the phone's position. If the submitted build differs from that
+(no adverts, or Apple's tracking question asked), sections 7 and 9 change before submission.
+
+## 1. The facts every answer rests on
+
+The facts of `play-declarations.md` section 1 hold for the iPhone and iPad app except where this table says otherwise.
+Checked 9 December 2026 against the code on `places-app`, `mobile/ios/App/App/Info.plist`, `core/text/privacy.en-GB.md`,
+decisions I-22, I-25, I-31, I-37 and I-38.
+
+| # | Fact | Where it is checked |
+|---|---|---|
+| A1 | The same map and data as on Android: about 120,000 places (119,573 in 18 layers, data revision 3) in Britain and Northern Ireland, kept on the device, usable with no signal (F1). | `data/layers.json`; `build/app-data` manifest |
+| A2 | Looking around needs no account; marking visited, the want-to-visit list and Log a visit need a free account by emailed link, no password (F2, I-25). | decision I-25 |
+| A3 | First start registers an anonymous device with our server: a random device id, the platform, the app version, the model (F3). | `core/src/auth/device.ts` |
+| A4 | Signed in, our server holds the email address, the account's devices, visited and wishlist rows, reports with their optional phone position (about 1 m) and notes, until the account is deleted (F4, F5, I-31). | `docs/app/design/server.md` 10.1 |
+| A5 | Notes and moved positions are read by the owner before anyone else sees them; accepted ones can become public (F6). | `docs/app/api.md` 8.0.1 |
+| A6 | **Nearby alerts on iPhone and iPad work only while the app is open**: the browser engine's while-open mode with the phone's position plugin and a buzz; no background location, no region monitoring, no notifications of our own. The "While I am out exploring" choice says "On iPhone, alerts with the app closed come in a later version." | `mobile/app/lib/adapters/alerts/ios.ts`; decision I-22; `core/text/en-GB.json` `alerts.mode.unavailable_ios` |
+| A7 | Location permission: "when in use" only. `Info.plist` also carries `NSLocationAlwaysAndWhenInUseUsageDescription` because Apple asks for it whenever code can reach the "always" API (ITMS-90683); the app never asks for "always". | `Info.plist`; `docs/app/ios-release.md` |
+| A8 | Map pictures from `tile.openstreetmap.org` when online map detail is on, held to zoom 14 while the map follows the person (F8); photos from Wikimedia Commons, Geograph, GitHub Pages (F9); town and postcode look-ups to postcodes.io on a tap (F10); data updates name places, never where the person is (F11). | privacy notice |
+| A9 | **Adverts**: Google AdMob banners in the slot at the bottom of content screens (Google Mobile Ads kit and Google's consent kit, the User Messaging Platform); Google's consent form first where the law asks (the UK and the EEA); no advert is asked for before the Welcome sheet and the offer of alerts are done; "Advertising choices" in Settings when Google says the person must be able to change the choice; when Google's adverts may not be shown, the slot shows the owner's own advertisements or the placeholder "Advertisements help keep Interesting Rocks free." No tracking permission is asked, so iOS gives the kit no advertising identifier (IDFA); the app hands the kit nothing about the person (no position, search, account or place). | decision I-38 (branch `ads-admob`); the lead session's iPhone adverts work |
+| A10 | What the kit collects by itself, per Google's iOS page (https://developers.google.com/admob/ios/privacy/data-disclosure, "as of 13.12.0", page last updated 8 December 2026, read 9 December 2026): "Non-user related crash logs"; "User-associated performance data such as app launch time, hang rate, or energy usage"; "A Device ID, such as the device's advertising identifier or other app- or developer-bounded device identifiers, which may be used for the purpose of third-party advertising and analytics"; "Advertising data, such as advertisements the user has seen"; "Coarse location, including location derived from IP address or collected from the Approximate Location Services API, if allowed by users"; "Other user product interactions like app launch taps, and interaction information, like video views". The kit's own privacy manifest (`PrivacyInfo.xcprivacy` in Google's `googlemobileadsios-spm-13.11.0.zip`, the version `@capacitor-community/admob` 8.5.1 pins, read 9 December 2026) marks: Device ID linked and **tracking**; coarse location, advertising data and product interaction linked, not tracking; crash data, performance data and other diagnostic data not linked, not tracking; purposes third-party advertising, developer's advertising and analytics (crash data: analytics only). | Google's page and manifest as quoted |
+| A11 | No analytics of our own, no crash reporting of our own, no camera, microphone, contacts, photos library, purchases or subscriptions, no in-app browser (links open Safari) (F13). | `mobile/package.json`; `Info.plist` has no camera, microphone, photo or contacts key |
+| A12 | Everything leaves the device over HTTPS. `ITSAppUsesNonExemptEncryption` is `false` in `Info.plist`: the app uses only the encryption built into iOS for HTTPS. | `Info.plist` |
+| A13 | Deleting an account: in the app (Menu, Account) or at https://interesting-rocks.org/account/delete (F15). For people 13 and over (F16). | privacy notice |
+
+## 2. App information (shared by every version)
+
+| Question | Answer | Reason |
+|---|---|---|
+| Name (30 characters) | **Interesting Rocks** (17) | The app's name on the website and on Google Play. Fixed when the record was made. |
+| Subtitle (30 characters) | **Offline map of curious Britain** (30) | Says what it is and the one thing that sets it apart (A1). No superlative. |
+| Primary category | **Travel** | A guide to places to visit; the Play category is Travel and local. |
+| Secondary category | **Navigation** | An offline map with directions and "Which way?"; Apple's Navigation is "apps that help a user get to a physical location". Reference was the other candidate (section 13, item 6). |
+| Privacy policy address | **https://interesting-rocks.org/privacy** | Served by our server from `core/text/privacy.en-GB.md`; the same address the app shows. |
+| Privacy choices address | Left empty | Optional. The consent choice is made in the app (Settings, Advertising choices). |
+| Content rights: does the app contain, show or access third-party content? | **Yes, it contains, shows or accesses third-party content, and I have the necessary rights to use it** (API value `USES_THIRD_PARTY_CONTENT`) | Places from Wikidata (CC0), OpenStreetMap (ODbL), open government lists; photos from Wikimedia Commons and Geograph under CC BY, CC BY-SA, CC0 or public domain; each credited on its place and on the credits page; sources whose terms forbid reuse are not used (`docs/app/research` usage-rights rules). |
+| Age rating | Section 4 | |
+| Made for kids | No (`isOrEverWasMadeForKids` false, set when the record was made) | For 13 and over (A13). |
+
+## 3. The version (1.0 in App Store Connect; the lead session sets it to the build's version)
+
+| Question | Answer | Reason |
+|---|---|---|
+| Promotional text (170) | "Land art, sculpture, standing stones, holy wells, follies and plaques: about 120,000 places across Britain on a map that works with no signal." (142) | Can be changed without a new version. |
+| Description (4,000) | Below | True of the iPhone and iPad app as it will ship: no Android, Google Play, beta or testing; alerts only while the app is open (A6); the adverts (A9); sources in the closing line; no superlatives. |
+| Keywords (100, comma separated) | `offline map,land art,sculpture,standing stones,stone circle,holy well,folly,plaque,ghost sign,walks` (98) | No word of the name ("interesting", "rocks"): Apple indexes the name already. Singular forms; Apple matches plurals. |
+| Support address | **https://interesting-rocks.org/support/** | The page added for this (`site/app/pages/support.vue`): the contact address, deleting an account, the privacy notice, where the places come from. It must be deployed before submission. |
+| Marketing address | **https://interesting-rocks.org** | The website. |
+| Copyright | **2026 Hibbert IT Services Limited** | The company that publishes the app; the form the owner's other app uses. |
+| What's new | Not asked for a first version. | |
+| Version string | Left at **1.0** (as App Store Connect made it) | The API did not require a change; the lead session sets it to the build's version (for example 0.3.0) when the build exists. |
+| Build | Not chosen (the lead session's step). | |
+| Export compliance | Answered by the build: `ITSAppUsesNonExemptEncryption` = false (A12), so App Store Connect asks nothing. | |
+| Release | **Automatically release this version** after approval (`releaseType` AFTER_APPROVAL); no phased release. | The owner's instruction: "Get ad serving releases into prod". |
+| Sign-in required for review | Yes, a demo account (section 5) | Marking and logging need an account (A2). |
+
+### Description as entered
+
+```
+Interesting Rocks is a map of about 120,000 interesting places across Britain and Northern Ireland: land art and sculpture, standing stones and stone circles, holy wells, follies, caves, ghost signs, plaques, war memorials, listed buildings, museums and more.
+
+The places are kept on your iPhone or iPad, so the map works where there is no signal, on a hillside or a coast path.
+
+- Layers and filters show the kinds of place you want, near you or anywhere on the map.
+- Tap a place for its photographs, what it is, whether you can get in, and directions.
+- Places near: type a town or postcode, or use your location, and see what is within a few miles, nearest first.
+- Nearby alerts: while the app is open, your device buzzes when you come near a place of the kinds you have chosen.
+- With a free account (a link sent to your email address, no password) you can mark places as visited, keep a list of places to visit and log a visit. You do not need an account to look around.
+
+Your position stays on your device. The app sends it only with a report of a visit that you write, and you can leave it out. With online map detail on, OpenStreetMap is asked for the map pictures of the area you are looking at; you can switch it off in Settings.
+
+The app is free. A strip at the bottom of the screen shows advertisements. Where the law asks, Google's form asks for your choice before any advertisement is shown, and you can change it later in Settings. The app does not ask to track you.
+
+Some places are only approximately positioned, and those are marked.
+
+Place data: Wikidata (CC0), OpenStreetMap contributors (ODbL) and open government lists. Photos: Wikimedia Commons and Geograph, each credited on its place. Map: © OpenStreetMap contributors.
+```
+
+Checked against the facts: about 120,000 places (A1); offline (A1); layers, filters, card with photos, access and
+directions; Places near with "My location"; alerts only while open (A6); account by emailed link, optional (A2);
+position only in a report, can be left out (I-31; privacy notice); online map detail (A8); adverts and Google's form
+(A9); approximate positions are marked (`credits.places_body`); data credits (`data/layers.json`). Not claimed: trips,
+routes, alerts with the app closed, Android. The sentence "you can change it later in Settings" holds where Google says
+the choice must be changeable, which it does in the UK and Ireland (I-38).
+
+## 4. Age rating
+
+Apple's questionnaire (the 2025 form, as the API's `ageRatingDeclarations` fields have it). The judgement calls of the
+Play questionnaire (`play-declarations.md` section 5) are made the same way where the facts are the same.
+
+| Question (API field) | Answer | Reason |
+|---|---|---|
+| Parental controls (`parentalControls`) | No | None in the app. |
+| Age assurance (`ageAssurance`) | No | The app does not check age; the notice says 13 and over. |
+| Unrestricted web access (`unrestrictedWebAccess`) | **No** | No in-app browser; links open Safari, outside the app (A11). |
+| User-generated content (`userGeneratedContent`) | **Yes** | Notes can become public on the map after the owner has read and accepted them (A5); Play answered "users interact" the same way. |
+| Messaging and chat (`messagingAndChat`) | No | People cannot write to each other. |
+| Advertising (`advertising`) | **Yes** | A9. |
+| Social media (`socialMedia`, `socialMediaAgeRestricted`) | No | Not a social network. |
+| Dating and relationships (`datingAndRelationships`) | No | |
+| Shared location (`sharedLocation`) | No | A person's position is never shown to other people: the fix in a report is seen only by the owner (I-31). |
+| Health or wellness topics (`healthOrWellnessTopics`) | No | |
+| Medical or treatment information (`medicalOrTreatmentInformation`) | None | |
+| Gambling (`gambling`), simulated gambling (`gamblingSimulated`), contests (`contests`), loot boxes (`lootBox`) | No / None / None / No | Nothing is sold, won or drawn. |
+| Cartoon or fantasy violence (`violenceCartoonOrFantasy`) | None | |
+| Realistic violence (`violenceRealistic`) | None | A war memorial is a monument, not a depiction of violence (Play: No). |
+| Prolonged graphic or sadistic realistic violence (`violenceRealisticProlongedGraphicOrSadistic`) | None | |
+| Guns or other weapons (`gunsOrOtherWeapons`) | **Infrequent or mild** (cautious) | Photos of war memorials and of forts can show soldiers' statues with rifles, swords and cannon. Not depicted in use. The Play form had no such question. |
+| Horror or fear themes (`horrorOrFearThemes`) | None | |
+| Mature or suggestive themes (`matureOrSuggestiveThemes`) | None | |
+| Profanity or crude humour (`profanityOrCrudeHumor`) | None | Play: No (place names from open data; nothing chosen for offence). |
+| Alcohol, tobacco or drug use or references (`alcoholTobaccoOrDrugUseOrReferences`) | **Infrequent or mild** (cautious) | Apple's question includes alcohol and tobacco, unlike Play's ("illegal or recreational drugs", answered No): historic ghost signs advertise beer and tobacco, and some listed buildings are inns and breweries. |
+| Sexual content or nudity (`sexualContentOrNudity`) | **Infrequent or mild** | The literal truth, as on Play: photos of public sculpture can show nude figures (for example Antony Gormley's figures). |
+| Graphic sexual content and nudity (`sexualContentGraphicAndNudity`) | None | |
+| Kids age band | Not set | Not a Kids category app. |
+| Age rating override | None | The calculated rating fits the notice's 13 and over. |
+
+Result: section 12 records the rating App Store Connect calculated from these answers.
+
+## 5. App Review information
+
+| Field | Answer | Reason |
+|---|---|---|
+| Contact first name, last name, phone, email | The firm's contact, copied through the API from this app's TestFlight review details (never printed or stored in the repository). | The same contact person Apple already has for TestFlight. |
+| Sign-in required | Yes | A2. |
+| User name | The server's store-reviewer address (`REVIEW_EMAIL`, read on the server; kept out of the repository and the private notes) | `docs/app/design/server.md` S-35: signs in at once with no mail, emptied at each sign-in. |
+| Password | A placeholder (`none-needed`), as for TestFlight | The form asks for one; there is none. |
+| Notes | The TestFlight notes plus one sentence on the adverts (below) | |
+| Attachment | None | |
+
+Notes as entered:
+
+```
+Interesting Rocks is a map of about 120,000 interesting places in Britain that works offline. No account is needed for the map, search, filters or nearby alerts. To try the signed-in features (marking a place visited, the want-to-visit list, logging a visit): open the menu (top left), choose Sign in, type the demo address given as the user name, and tap "Email me a link". You are signed in at once: no email is sent and there is no password or code (the password field here is a placeholder). It is a test account that the server empties at each sign-in. The app asks for location while in use, to show where you are on the map and to buzz when you are near a place while the app is open. Adverts: after the welcome screen and the offer of nearby alerts, Google's consent form appears in the UK and the EEA before any advert is requested; the banner then shows in the strip at the bottom of the map, the app does not ask to track (no App Tracking Transparency prompt, so no advertising identifier is used), and Menu, Settings, Advertising choices reopens Google's form.
+```
+
+## 6. Pricing and availability
+
+| Question | Answer | Reason |
+|---|---|---|
+| Price | **Free** (base territory United Kingdom, price tier 0) | A11: no purchases. |
+| Countries and regions | **United Kingdom and Ireland only** | As on Google Play (`play-declarations.md` section 17): the data covers Britain and Northern Ireland; Ireland is the near neighbour. |
+| Available in new countries Apple adds later | No | Keeps the list to the two. |
+| Pre-order | No | |
+| Distribution | Public on the App Store | |
+
+## 7. App Privacy
+
+Definitions (Apple, https://developer.apple.com/app-store/app-privacy-details/, read 9 December 2026): data is
+**collected** when it is transmitted off the device in a way that lets the developer or its third-party partners keep
+it longer than needed to service the request in real time; data collected by third-party code in the app (here Google's
+kits) counts as collected by the app. **Linked** means tied to the person's identity (account, device id and the like).
+**Tracking** means linking data from this app with data from other companies' apps or websites for targeted advertising
+or measurement, or sharing it with data brokers. Purposes: Third-Party Advertising; Developer's Advertising or
+Marketing; Analytics; Product Personalisation; App Functionality; Other Purposes.
+
+Top question, "Do you or your third-party partners collect data from this app?": **Yes**.
+
+**Tracking: No for every type.** The app never asks Apple's tracking question, so iOS gives no advertising identifier
+to Google's kit, and the app hands the kit nothing about the person (A9). Apple: an app that has not been given
+permission may not track. Google's own manifest marks the kit's Device ID "used for tracking" (A10); that is the first
+item of section 13.
+
+| Data type | Collected | Linked to the person | Tracking | Purposes | Reason |
+|---|---|---|---|---|---|
+| Contact info: Email address | **Yes** | Yes | No | App Functionality | The sign-in address (A2, A4); also used, if the person ticks the box, to write about a suggestion (App Functionality). Only our server and our mail server have it. |
+| Contact info: Name, Phone number, Physical address, Other contact info | No | | | | Not asked. |
+| Health and fitness; Financial info; Sensitive info; Contacts | No | | | | A11. |
+| Location: Precise location | **Yes** | Yes | No | App Functionality | A report carries by default where the phone was, to about 1 m, unless the person unticks it (I-31), and a corrected position for a place can be the GPS fix (F5). Sent only with a report, which needs an account. |
+| Location: Coarse location | **Yes** | Yes | No | App Functionality; Third-Party Advertising; Developer's Advertising or Marketing; Analytics | Ours: a report's presence band, rounded distance and accuracy within 500 m of a known place (F5). Google's kit: "location derived from IP address" (A10), linked and for advertising and analytics in its manifest; the kit is kept from the phone's own position (A9). Map tiles: OpenStreetMap sees the area on screen (A8), declared here too, as on Play. |
+| User content: Emails or text messages, Photos or videos, Audio, Gameplay content, Customer support | No | | | | No such content leaves the app (A11). |
+| User content: Other user content | **Yes** | Yes | No | App Functionality | Notes in reports and the text of data-source suggestions (A4, A5). |
+| Browsing history | No | | | | No in-app browser (A11). |
+| Search history | **Yes** | No | No | App Functionality | A town or postcode the person asks to look up goes to postcodes.io (A8), with no identifier of the person. Declared as on Play (in-app search history, collected). |
+| Identifiers: User ID | **Yes** | Yes | No | App Functionality | The account's id on our server, after sign-in (A4). |
+| Identifiers: Device ID | **Yes** | Yes | No | App Functionality; Third-Party Advertising; Developer's Advertising or Marketing; Analytics | Ours: the random device id registered at first start for everyone (A3). Google's kit: "A Device ID, such as the device's advertising identifier or other app- or developer-bounded device identifiers" (A10); without the tracking permission iOS gives it no advertising identifier, so it is the vendor or app-bound id. |
+| Purchases | No | | | | A11. |
+| Usage data: Product interaction | **Yes** | Yes | No | App Functionality; Third-Party Advertising; Developer's Advertising or Marketing; Analytics | Ours: visited and want-to-visit marks and the outcome of a report, kept with the account (A4; Play's "app interactions"). Google's kit: "app launch taps, and interaction information, like video views" (A10). |
+| Usage data: Advertising data | **Yes** | Yes | No | Third-Party Advertising; Developer's Advertising or Marketing; Analytics | Google's kit: "advertisements the user has seen" (A10). |
+| Usage data: Other usage data | No | | | | |
+| Diagnostics: Crash data | **Yes** | No | No | Analytics | Google's kit only: "Non-user related crash logs" (A10). We run no crash reporting. |
+| Diagnostics: Performance data | **Yes** | No | No | Third-Party Advertising; Developer's Advertising or Marketing; Analytics | Google's kit only: "app launch time, hang rate, or energy usage" (A10; its manifest says not linked). |
+| Diagnostics: Other diagnostic data | **Yes** | No | No | Third-Party Advertising; Developer's Advertising or Marketing; Analytics | Google's kit's manifest lists it (A10). Our server's 14-day request logs hold nothing beyond the device id declared above. |
+| Surroundings: Environment scanning; Body: Hands, Head | No | | | | |
+| Other data | No | | | | |
+
+What the store page will then show: "Data Used to Track You": none; "Data Linked to You": contact info, location,
+user content, identifiers, usage data; "Data Not Linked to You": search history, diagnostics.
+
+What is not declared, and why:
+
+- Photos' hosts (Wikimedia, Geograph, GitHub Pages) see the internet address and which photo: part of the coarse
+  location line, as on Play.
+- The anonymous device's platform, app version and model name (A3): sent with the device id and covered by its line;
+  Apple has no separate type for them.
+- Server request logs (14 days, for fault finding): no type beyond the device id.
+
+## 8. Screenshots
+
+Made from the app's own web build (`IR_BUILD=e2e`, the real data of revision 3 built by `build-app-db.mjs`, served on
+this machine with a local copy of our server; signed out; the online map pictures from OpenStreetMap) in headless
+Chromium at each display's own size in points and scale. The one line of the bundle that reports the platform was made
+to say "ios" in the browser, so the alerts screen reads as on an iPhone (the iPhone app runs the same browser alerts
+port with platform "ios": `ios.ts`). No status bar is drawn. The advertisement slot shows its ordinary placeholder
+("Advertisements help keep Interesting Rocks free."): Google's adverts cannot be shown in a screenshot made here.
+
+Display types, from the API (9 December 2026: the screenshot set types it accepts include `APP_IPHONE_67`,
+`APP_IPHONE_65`, `APP_IPHONE_61`, `APP_IPAD_PRO_3GEN_129` and others; there is no separate 6.9-inch type) and Apple's
+screenshot specifications (https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications,
+read 9 December 2026): the 6.9-inch iPhone display ("iPhone with Dynamic Island (large display)", type `APP_IPHONE_67`)
+accepts 1320 by 2868, 1290 by 2796 and 1260 by 2736 in portrait; the 6.5-inch set is required only if the 6.9-inch one
+is missing; the 13-inch iPad display (`APP_IPAD_PRO_3GEN_129`) accepts 2064 by 2752 or 2048 by 2732 and is "Required if
+app runs on iPad". Smaller displays use these scaled down.
+
+iPhone, 6.9-inch (440 by 956 points at 3x = **1320 by 2868**), `store/ios/screenshots/`:
+
+1. `iphone-69-01-map.png`: the map of Britain and Northern Ireland with the places in numbered clusters, Filters and
+   List at the foot, the advertisement placeholder below.
+2. `iphone-69-02-card.png`: the place card of the Angel of the North, its photograph with the credit "Photo: David
+   Wilson Clarke, CC BY 2.5, via Wikimedia Commons", its layer (Antony Gormley), where it is and what it is.
+3. `iphone-69-03-filters.png`: the layers and filters sheet: Highlights only, Hide visited, Want to visit only and the
+   access filters, "33,135 places shown".
+4. `iphone-69-04-near.png`: Places near Avebury: "Within 10 miles of Avebury" with its distance slider, and the list,
+   "138 within 10 miles of Avebury", by layer.
+5. `iphone-69-05-alerts.png`: Nearby alerts set to "While the app is open" ("Buzzes while the app is open."), with
+   "On iPhone, alerts with the app closed come in a later version" under the exploring choice, and what buzzes.
+
+iPad, 13-inch (1032 by 1376 points at 2x = **2064 by 2752**), the wide layout of I-37:
+
+1. `ipad-13-01-map.png`: the map of Britain and Ireland with its clusters.
+2. `ipad-13-02-card.png`: the Angel of the North's card as a panel at the left (photo and credit, facts, source,
+   the buttons that lead to sign-in) with the map beside it.
+3. `ipad-13-03-filters.png`: layers and filters as a panel beside the map, down to the layer list.
+4. `ipad-13-04-near.png`: Places near Avebury: the list as a panel (by layer, then nearest first: Avebury 10 yd, Great
+   Barn 230 yd and on) beside the map with the places within 10 miles.
+5. `ipad-13-05-alerts.png`: Nearby alerts set to "While the app is open", in a column of reading width, down to quiet
+   hours (22:00 to 07:00).
+
+Looked at, every one, on 9 December 2026: nothing cut off, no test artefact, no "beta", "testing", Android or Google
+Play wording, no personal data, the placeholder in the slot. What they show as the app really is: the map pictures at
+close zoom are the overview map's plain shapes, because the OpenStreetMap layer is drawn under the overview (the lead
+session was told; the Play screenshots show the same).
+
+## 9. What must be true before this version is submitted
+
+1. The privacy notice says what Google's kits collect **on iPhone and iPad** too. The text on branch `ads-admob` says
+   "The iPhone and iPad app has neither and shows no advertisements from Google" and speaks of Android's advertising ID
+   and settings; with the iPhone adverts that is false. It must be changed and the server redeployed before the build
+   goes to review.
+2. https://interesting-rocks.org/support/ is deployed (the site's `/support/` page).
+3. The build: chosen by the lead session, with the AdMob ids, Google's `SKAdNetworkItems` and `GADApplicationIdentifier`
+   in `Info.plist`, no `NSUserTrackingUsageDescription`, the kit's coarse location from the phone switched off.
+4. The version string set to the build's version.
+5. The AdMob app for iOS added to the published European consent message (else the consent form cannot show).
+
+## 10. Sources (read 9 December 2026)
+
+- Google, App Store data disclosure (iOS): https://developers.google.com/admob/ios/privacy/data-disclosure
+- Google Mobile Ads iOS kit 13.11.0, `PrivacyInfo.xcprivacy`, from https://github.com/googleads/swift-package-manager-google-mobile-ads (tag 13.11.0, its binary download)
+- Apple, App privacy details: https://developer.apple.com/app-store/app-privacy-details/
+- Apple, Screenshot specifications: https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications
+- Apple, App Store Connect API (the attribute names and the accepted screenshot set types, as the API answered)
