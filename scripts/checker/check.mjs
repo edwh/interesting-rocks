@@ -9,7 +9,9 @@
 //   node scripts/checker/check.mjs status
 // Common: --repo DIR (default: this repository), --config FILE (default scripts/checker/checker.config.json),
 // --tool-dir DIR (default from the config: scripts/work/checker).
-// Exit code 0 done (also when the run stood down for a busy machine or another run), 1 refused or failed, 2 usage.
+// Exit code 0 done (also with alarms, and when the run stood down for a busy machine or another live run), 1 refused
+// or failed (for run: the dry-run build failed, or jobs were due and no source could be checked), 2 usage. Stopped by
+// Ctrl-C or a signal: 128 + the signal's number.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -46,7 +48,11 @@ async function main(argv) {
     const judgeOn = !a['no-judge'] && config.judge?.enabled && (!a.timer || config.judge.onTimer)
     const r = await runCheck({ ...common, force: (a.force || '').split(',').filter(Boolean), only: (a.only || '').split(',').filter(Boolean), judge: judgeOn, judgeLimit: num(a['judge-limit']),
       loadWait: !a['no-load-wait'], log: (l) => console.log(l) })
+    // Under the timer the journal takes a <N> prefix as the line's priority: 3 error, 4 warning.
+    const tag = (n) => (a.timer ? `<${n}>` : '')
+    if (r.status === 'failed') { console.error(`${tag(3)}${r.message}`); return 1 }
     console.log(r.message)
+    if (r.alarms?.length) console.error(`${tag(4)}check ${r.name}: ${r.alarms.length} alarms to examine before accepting (${r.alarms.slice(0, 8).join(', ')}${r.alarms.length > 8 ? ', ...' : ''}); report at ${path.relative(repo, path.join(r.runDir, 'report.md'))}`)
     return 0
   }
   if (cmd === 'judge') {
@@ -71,6 +77,11 @@ async function main(argv) {
     const state = readJson(p.state, { jobs: {} })
     const queue = readJson(p.queue, { items: {} })
     console.log(`latest run: ${latest || 'none'}${latest ? ` (report: ${path.relative(repo, path.join(p.runs, latest, 'report.md'))})` : ''}`)
+    const last = state.lastRun
+    if (last) console.log(`  finished ${last.finished}: ${last.failure ? `FAILED (${last.failure})` : `${last.alarms} alarms`}`)
+    // A weekly check that has not finished for two weeks has stopped working (a timer that is off, a lock, a fault).
+    const ageDays = last ? (clock() - new Date(last.finished)) / 86400000 : Infinity
+    if (ageDays > 14) console.log(`WARNING: no check has finished ${last ? `since ${last.finished.slice(0, 10)}` : 'yet'}; see notes.log, journalctl --user -u rocks-source-check, and systemctl --user list-timers`)
     for (const [k, v] of Object.entries(state.jobs || {}).sort()) console.log(`  ${k.padEnd(18)} last tried ${v.lastAttempt?.slice(0, 10)}${v.lastOk ? '' : ' (failed)'}`)
     console.log(`judgement items queued: ${Object.keys(queue.items || {}).length}`)
     if (fs.existsSync(p.notes)) console.log('recent notes:\n' + fs.readFileSync(p.notes, 'utf8').trim().split('\n').slice(-5).map((l) => '  ' + l).join('\n'))

@@ -78,7 +78,9 @@ test("the run's own deadline: a fetch under way is stopped at it, later jobs are
   const f = makeRepo({ keys: keys(), commands: { stones: 'sleep 20; node scripts/fetchers/fetch.mjs stones' }, settings: { deadlineHours: 1 / 3600 } })
   const t0 = Date.now()
   const r = cli(f, ['run', '--no-judge'], { CHECKER_NOW: '' }) // the real clock
-  assert.equal(r.status, 0, r.stderr + r.stdout)
+  // Nothing could be checked in the time: a failed run (exit 1), with its report.
+  assert.equal(r.status, 1, r.stderr + r.stdout)
+  assert.match(r.stderr, /no source was checked \(stones: stopped \(time limit of the run\)\)/)
   assert.ok(Date.now() - t0 < 15000, 'it did not wait for the 20-second fetch')
   const rep = report(f)
   const by = Object.fromEntries(rep.findings.sources.map((s) => [s.name, s]))

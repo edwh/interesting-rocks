@@ -438,6 +438,11 @@ export async function runCheck(o) {
     fs.symlinkSync(path.join('runs', name), p.latest)
     // A report has used every fetched file now: nothing is left to resume.
     for (const s of Object.keys(state.sources)) delete state.sources[s].pending
+    // Did the run do its job? Not when the dry-run build failed, or when jobs were due and none of them was checked.
+    const due = jobsDone.filter((j) => !/^not run \(time limit/.test(j.status))
+    const failure = !built ? 'the dry-run build failed'
+      : due.length && !due.some((j) => j.status.startsWith('checked')) ? `no source was checked (${due.map((j) => `${j.name}: ${j.status}`).join('; ')})` : null
+    state.lastRun = { name, finished: finished.toISOString(), alarms: report.findings.alarms.length, ...(failure ? { failure } : {}) }
     writeJson(p.state, state)
     live.tree = null
     const removed = pruneRuns({ runsDir: p.runs, keep: config.keepRuns, maxBytes: config.maxDiskGB * 2 ** 30 - folderBytes(p.osm), protect: [name] })
@@ -448,7 +453,9 @@ export async function runCheck(o) {
       const r = await runJudge({ repo: o.repo, configFile: o.configFile, toolDir: o.toolDir, run: name, clock, limit: o.judgeLimit, haveLock: true })
       log(`judgement: ${r.message}`)
     }
-    return { status: 'complete', name, runDir, message: `check ${name} complete` }
+    const alarmCodes = report.findings.alarms.map((a) => a.code)
+    return { status: failure ? 'failed' : 'complete', name, runDir, alarms: alarmCodes, failure,
+      message: failure ? `check ${name} failed: ${failure}; report at ${path.relative(o.repo, path.join(runDir, 'report.md'))}` : `check ${name} complete` }
   } finally {
     for (const s of SIGNALS) process.off(s, onSignal)
     if (proxy) await proxy.close()

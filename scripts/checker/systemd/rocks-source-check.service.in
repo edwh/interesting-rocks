@@ -21,4 +21,9 @@ CPUSchedulingPolicy=batch
 IOSchedulingClass=idle
 # A time limit for the whole run (the slowest sources take an hour or two; a wait for a quiet machine up to four).
 TimeoutStartSec=12h
+# The checker's own deadline is 11 hours, so it writes its report and state before this limit. At the limit systemd
+# sends SIGTERM to the checker and the fetch under way; the checker stops the fetch, keeps its state and exits.
 # A oneshot unit never runs twice at once; the checker's own lock also stops a run by hand overlapping it.
+# A run that could check nothing exits 1, so the unit shows as failed (systemctl --user --failed); alarms are logged
+# at warning priority (journalctl --user -u rocks-source-check -p warning). No OnFailure= unit: there is nothing on
+# this machine to notify; `node scripts/checker/check.mjs status` warns when no check has finished for two weeks.
