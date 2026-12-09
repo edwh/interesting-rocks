@@ -14,6 +14,7 @@ interface Fake {
   acked: { outbox: string[]; taps: string[] }
   settings: { nearness?: string; units?: string } | null
   disclosure: number
+  canMark: boolean | null
   files: unknown
   marks: { visited: string[]; wanted: string[]; hidden: string[] }
   opened: unknown[]
@@ -83,29 +84,29 @@ test.describe('nearby alerts at start-up, with the plugin', () => {
     expect((await state(page)).acked.taps).toEqual(['warm-1', 'warm-2', 'warm-3'])
   })
 
-  test('BE-ALERT-33 a Mark visited tapped on a notification becomes a visited mark once, is acknowledged, and a restart finds nothing to do [REQ-12][REQ-09]', async ({ page, context }) => {
+  // Signed in, the row becomes a visited mark once and is acknowledged: that browser test waits for the harness to sign in
+  // through the real server (the rule is covered by AU-ALERT-91 and 91b and AU-ALERT-46d).
+  test('BE-ALERT-33 signed out (I-25): the plugin is told marking is not allowed, and a Mark visited left by an older notification writes nothing, is not acknowledged and waits, also after a restart [REQ-12][REQ-09]', async ({ page, context }) => {
     await controlNetwork(context)
     await installAlertsPage(context)
     await installFakePlugin(context, { outbox: [rowOf(1, ANGEL, Date.UTC(2026, 11, 8, 15, 0, 0))] })
     await startOnMap(page, { hooks: { keepDb: true } })
     await waitBeacon(page, 'stage-b-done')
     let s = await state(page)
-    expect(s.acked.outbox).toEqual(['row-1'])
-    expect(s.outbox).toEqual([])
-    // the plugin is told the visit, after it was applied
-    expect(s.marks.visited).toEqual([ANGEL])
-    expect(s.calls.indexOf('ackOutbox')).toBeLessThan(s.calls.indexOf('setMarks'))
+    expect(s.canMark).toBe(false)
+    expect(s.acked.outbox).toEqual([])
+    expect(s.outbox).toHaveLength(1)
+    expect(s.marks.visited).toEqual([])
 
     await apiWith(page, (a, u) => (a as { openLink(u: string): Promise<void> }).openLink(u), `interestingrocks://place/${ANGEL}`)
-    await expect(testid(page, 'card-visit-done')).toBeVisible()
-    await expect(testid(page, 'card-visit-date')).toHaveValue('2026-12-08')
+    await expect(testid(page, 'card-visit-mark')).toBeVisible()
+    await expect(testid(page, 'card-visit-done')).toHaveCount(0)
 
     await reloadApp(page)
     await waitBeacon(page, 'stage-b-done')
     s = await state(page)
-    expect(s.acked.outbox).toEqual(['row-1'])
-    await apiWith(page, (a, u) => (a as { openLink(u: string): Promise<void> }).openLink(u), `interestingrocks://place/${ANGEL}`)
-    await expect(testid(page, 'card-visit-done')).toBeVisible()
+    expect(s.acked.outbox).toEqual([])
+    expect(s.outbox).toHaveLength(1)
   })
 })
 

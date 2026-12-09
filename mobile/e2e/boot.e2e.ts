@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { controlNetwork } from './support/net'
 import { api, beaconsOf, startApp, testid, waitBeacon } from './support/harness'
-import { closeSheet, mapSettled, openCardFromList, reloadApp, startOnMap } from './support/map'
+import { closeSheet, mapSettled, markAsBefore, openCardFromList, reloadApp, startOnMap } from './support/map'
 
 // The start-up failures architecture.md 6.2 lists: a bundled snapshot that cannot be read gives the plain screen with
 // its words and two ways on, and a user database that cannot be opened gives the banner while the app runs
@@ -61,8 +61,9 @@ test.describe('start-up failures', () => {
   test('BE-BOOT-07 a user database that cannot be opened gives the banner, the app still works, and the stored file is left exactly as it was [REQ-09]', async ({ page, context }) => {
     await controlNetwork(context)
     await startOnMap(page, { hooks: { keepDb: true } })
+    // A mark on the phone (from before I-25: signed out the app itself marks nothing).
+    await markAsBefore(page, 'angel-of-the-north')
     await openCardFromList(page, { search: 'angel', id: 'angel-of-the-north' })
-    await testid(page, 'card-visit-mark').click()
     await expect(testid(page, 'card-visit-done')).toBeVisible()
     await closeSheet(page)
     await api(page, (a) => (a as { idle(): Promise<void> }).idle())
@@ -113,9 +114,9 @@ test.describe('start-up failures', () => {
       expect(apart, `${id} is not covered by the banner`).toBe(true)
     }
 
-    // The map and the card still work; a mark made now lives only for this session.
+    // The map and the card still work; a mark put on the phone now lives only for this session.
+    await markAsBefore(page, 'kelpies', 'wishlist')
     await openCardFromList(page, { search: 'kelpies', id: 'kelpies' })
-    await testid(page, 'card-want').click()
     await expect(testid(page, 'card-want')).toHaveAttribute('aria-pressed', 'true')
     await closeSheet(page)
     await api(page, (a) => (a as { idle(): Promise<void> }).idle())
@@ -128,8 +129,9 @@ test.describe('start-up failures', () => {
     await controlNetwork(context)
     await startOnMap(page, { hooks: { keepDb: true } })
     await expect(testid(page, 'banner-userdb')).toHaveCount(0)
+    // A mark on the phone (from before I-25: signed out the app itself marks nothing; signed in, waits for the harness).
+    await markAsBefore(page, 'angel-of-the-north')
     await openCardFromList(page, { search: 'angel', id: 'angel-of-the-north' })
-    await testid(page, 'card-visit-mark').click()
     await expect(testid(page, 'card-visit-done')).toBeVisible()
     await closeSheet(page)
     await api(page, (a) => (a as { idle(): Promise<void> }).idle())

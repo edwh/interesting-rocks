@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { testid } from './support/harness'
-import { closeSheet, expectPlacesDrawn, openCardFromList, reloadApp, settledCount, startOnMap, viewBritain } from './support/map'
+import { closeSheet, expectPlacesDrawn, markAsBefore, reloadApp, settledCount, startOnMap, viewBritain } from './support/map'
 import { controlNetwork } from './support/net'
 
 // What Your places and the map do together (ux.md S-11, S-05, S-06): "Show on the map" turns on Want to visit only and
@@ -11,13 +11,9 @@ test.describe('the map after another screen', () => {
   test('BE-MARKS-02 "Show on the map" in Your places turns on Want to visit only, so the map and its count show just the wishlist, and the choice is not kept after a restart [REQ-09][REQ-04]', async ({ page, context }) => {
     await controlNetwork(context)
     await startOnMap(page, { hooks: { keepDb: true } })
-    for (const [search, id] of [['kelpies', 'kelpies'], ['angel', 'angel-of-the-north']] as const) {
-      await openCardFromList(page, { search, id })
-      await testid(page, 'card-want').click()
-      await expect(testid(page, 'card-want')).toHaveAttribute('aria-pressed', 'true')
-      await closeSheet(page)
-      await testid(page, 'map-search-chip-clear').click()
-    }
+    // Two places on the list, on the phone from before I-25 (signed out the app itself adds none; signed in, the same
+    // through the card waits for the browser sign-in harness).
+    for (const id of ['kelpies', 'angel-of-the-north']) await markAsBefore(page, id, 'wishlist')
     await testid(page, 'map-menu').click()
     await testid(page, 'menu-places').click()
     await testid(page, 'places-tab-wanted').click()

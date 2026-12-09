@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { BrowserContext, Page } from '@playwright/test'
 import { api, testid } from './support/harness'
 import { fixturePlace } from './support/fixtures'
-import { closeSheet, drawn, openCardFromList, startOnMap } from './support/map'
+import { closeSheet, drawn, markAsBefore, openCardFromList, startOnMap } from './support/map'
 import { controlNetwork } from './support/net'
 
 // The place card's actions, the photo viewer and Which way? (ux.md S-08, S-09, S-10): what each button hands to the
@@ -226,10 +226,15 @@ test.describe('Which way?', () => {
     await expect(testid(page, 'way-status')).toHaveText('You are here.')
     await expect(testid(page, 'way-hint')).toContainText('Look around.')
     await expect(testid(page, 'way-note-rough')).toHaveCount(0)
+    // Signed out (I-25) it goes to the sign-in screen and marks nothing; signed in, the mark is made here (waits for the
+    // browser sign-in harness; CT-WAYLAYER-07 and 07b hold both).
     await testid(page, 'way-visit').click()
-    await expect(testid(page, 'way-visit')).toHaveCount(0)
-    await testid(page, 'layer-back').click()
-    await expect(testid(page, 'card-visit-done')).toBeVisible()
+    await expect(testid(page, 'signin')).toBeVisible()
+    await testid(page, 'route-back').click()
+    await expect(testid(page, 'page-map')).toBeVisible()
+    await openAngel(page)
+    await expect(testid(page, 'card-visit-mark')).toBeVisible()
+    await expect(testid(page, 'card-visit-done')).toHaveCount(0)
   })
 
   test('BE-WAY-04 a place whose position is only approximate is reached from further off, and the hint says to look further around [REQ-06]', async ({ page, context }) => {
@@ -266,19 +271,23 @@ test.describe('Which way?', () => {
 })
 
 test.describe('the marks on the card', () => {
-  test('BE-CARD-06 a visit marked from the card is announced, can be removed and put back with Undo on the same day [REQ-09]', async ({ page, context }) => {
+  // Signed in, a visit marked from the card is announced, can be removed and put back with Undo on the same day: that
+  // browser test waits for the harness to sign in through the real server (CT-CARDSHEET-02 and 03 hold it).
+  test('BE-CARD-06 signed out (I-25), a visit already on the phone shows its day, and removing it goes to the sign-in screen and keeps it [REQ-09]', async ({ page, context }) => {
     await controlNetwork(context)
     await startOnMap(page)
+    await markAsBefore(page, ANGEL.id)
     await openAngel(page)
-    await testid(page, 'card-visit-mark').click()
-    await expect(testid(page, 'snackbar')).toContainText('Marked as visited.')
+    await expect(testid(page, 'card-signin-note')).toBeVisible()
     await expect(testid(page, 'card-visit-done')).toBeVisible()
     const day = await testid(page, 'card-visit-date').inputValue()
     expect(day).toMatch(/^\d{4}-\d{2}-\d{2}$/)
 
     await testid(page, 'card-visit-done').click()
-    await expect(testid(page, 'snackbar')).toContainText('Visit removed.')
-    await testid(page, 'snackbar-action').click()
+    await expect(testid(page, 'signin')).toBeVisible()
+    await testid(page, 'route-back').click()
+    await expect(testid(page, 'page-map')).toBeVisible()
+    await openAngel(page)
     await expect(testid(page, 'card-visit-done')).toBeVisible()
     await expect(testid(page, 'card-visit-date')).toHaveValue(day)
     await closeSheet(page)

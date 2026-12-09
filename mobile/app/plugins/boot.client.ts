@@ -26,6 +26,7 @@ import { useSettingsStore } from '~/stores/settings'
 import { useSyncStore } from '~/stores/sync'
 import { useUiStore } from '~/stores/ui'
 import type { Services } from '@rocks/core/ports'
+import { todayLocal } from '@rocks/core/places'
 import { t } from '@rocks/core/text'
 
 // Replaced by the build: 'release' removes the debug commands from the bundle altogether.
@@ -79,12 +80,28 @@ export default defineNuxtPlugin({
           const row = await dataStore.places?.byId(id)
           if (!row) throw new Error(`mark: no place ${id}`)
           const snap = { placeId: row.id, name: row.name, layer: dataStore.layers.find((l) => l.idx === row.layer)?.key ?? '', lat5: row.lat5, lon5: row.lon5 }
-          if (as === 'visited') await marks.markVisited(snap)
-          else if (as === 'wishlist') await marks.setWanted(snap)
-          else {
-            await marks.clearVisited(id)
-            await marks.clearWanted(id)
+          if (useAccountStore(pinia).canWrite) {
+            if (as === 'visited') await marks.markVisited(snap)
+            else if (as === 'wishlist') await marks.setWanted(snap)
+            else {
+              await marks.clearVisited(id)
+              await marks.clearWanted(id)
+            }
+            return
           }
+          // Signed out the app writes no mark (decision I-25). A debug build can still put one on the phone as a build from
+          // before the rule left it, for the tests and emulator scripts of what happens to marks already there (a data
+          // update, a restart, the first sign-in).
+          const user = dataStore.user
+          if (user === null) throw new Error('mark: the user database is not open')
+          const now = services.clock.now()
+          if (as === 'visited') await user.setVisited(snap, todayLocal(services.clock), 'local', now)
+          else if (as === 'wishlist') await user.setWishlist(snap, todayLocal(services.clock), now)
+          else {
+            await user.clearVisited(id, now)
+            await user.clearWishlist(id, now)
+          }
+          await marks.load()
         },
         locate: async () => void (await useLocationStore(pinia).start()),
         marksCount: () => ({ visited: useMarksStore(pinia).visited.size, wishlist: useMarksStore(pinia).wanted.size }),

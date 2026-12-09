@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { api, apiWith, testid } from './support/harness'
 import { fixtureLayers, fixturePlace, metresBetween } from './support/fixtures'
 import { headingsOf, readList, rowsOf } from './support/list'
-import { closeSheet, openCardFromList, settledCount, startOnMap } from './support/map'
+import { closeSheet, markAsBefore, openCardFromList, settledCount, startOnMap } from './support/map'
 
 // The list in each of its modes (ux.md S-07, WEB-050 to WEB-056): what is in view, what a search matches, what is near
 // a start point, and the wishlist. Each is read by scrolling it to the end, so a place the list only shows after a
@@ -152,13 +152,8 @@ test.describe('the list', () => {
     await testid(page, 'map-filters').click()
     await testid(page, 'filters-wanted').click()
     await closeSheet(page)
-    for (const [search, id] of [['kelpies', 'kelpies'], ['angel', 'angel-of-the-north']] as const) {
-      await openCardFromList(page, { search, id })
-      await testid(page, 'card-want').click()
-      await expect(testid(page, 'card-want')).toHaveAttribute('aria-pressed', 'true')
-      await closeSheet(page)
-      await testid(page, 'map-search-chip-clear').click()
-    }
+    // Two places on the list, on the phone from before I-25 (signed out the app itself adds none).
+    for (const id of ['kelpies', 'angel-of-the-north']) await markAsBefore(page, id, 'wishlist')
     await testid(page, 'map-filters').click()
     await testid(page, 'filters-wanted').click()
     await closeSheet(page)

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { api, apiWith, nav, startApp, testid } from './support/harness'
-import { closeSheet, openCardFromList, startOnMap } from './support/map'
+import { closeSheet, markAsBefore, openCardFromList, startOnMap } from './support/map'
 import { controlNetwork } from './support/net'
 
 // The Android back button through the test seam (architecture.md 7.3): the top layer closes first, then the route goes
@@ -54,11 +54,8 @@ test.describe('the back order', () => {
 
   test('BE-BACK-02 a layer opened over a screen closes before the screen does, and a screen reached by the menu goes back to the map [REQ-03][REQ-09]', async ({ page }) => {
     await startOnMap(page)
-    // One place visited, so Your places has a row to open.
-    await openCardFromList(page, { search: 'angel', id: 'angel-of-the-north' })
-    await testid(page, 'card-visit-mark').click()
-    await expect(testid(page, 'card-visit-done')).toBeVisible()
-    await closeSheet(page)
+    // One place visited, so Your places has a row to open (on the phone from before I-25: signed out the app marks nothing).
+    await markAsBefore(page, 'angel-of-the-north')
 
     await testid(page, 'map-menu').click()
     await testid(page, 'menu-places').click()

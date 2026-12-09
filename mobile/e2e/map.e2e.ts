@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { testid, waitBeacon } from './support/harness'
-import { closeSheet, expectPlacesDrawn, goOffline, listCount, mapSettled, openCardFromList, placesIn, startOnMap, viewBritain } from './support/map'
+import { closeSheet, expectPlacesDrawn, goOffline, listCount, mapSettled, markAsBefore, openCardFromList, placesIn, startOnMap, viewBritain } from './support/map'
 
 test.describe('the map with the fixture places', () => {
   test('BE-MAP-01 a first start with the network off shows every place as pins and clusters over the overview map, and asks nobody [REQ-03][REQ-05]', async ({ page, context }) => {
@@ -67,9 +67,10 @@ test.describe('the map with the fixture places', () => {
     await closeSheet(page)
     await agree(all)
 
-    // Hide visited: one place marked visited leaves the map and the count.
+    // Hide visited: one place marked visited leaves the map and the count (a mark on the phone from before I-25: signed
+    // out the app itself marks nothing).
+    await markAsBefore(page, 'angel-of-the-north')
     await openCardFromList(page, { search: 'angel', id: 'angel-of-the-north' })
-    await testid(page, 'card-visit-mark').click()
     await expect(testid(page, 'card-visit-done')).toBeVisible()
     await closeSheet(page)
     // The typed words stay on the map as a chip until they are cleared.

@@ -96,9 +96,10 @@ test.describe('with the network off', () => {
     await expect(testid(page, 'card-credit')).toContainText('CC BY 2.5')
     await expect(card.locator('img')).toHaveCount(0)
     await expectCleanText(page, 'the card')
-    // The marks work on the phone.
-    await testid(page, 'card-want').click()
-    await expect(testid(page, 'card-want')).toHaveAttribute('aria-pressed', 'true')
+    // Signed out (I-25) the marking buttons stay, with the note that they need an account; signed in they work with the
+    // network off (that browser test waits for the sign-in harness; CT-CARDSHEET-04 holds it).
+    await expect(testid(page, 'card-want')).toBeVisible()
+    await expect(testid(page, 'card-signin-note')).toBeVisible()
     await expect(testid(page, 'card-way')).toBeVisible()
     expect(await leftThePhone(page, net)).toEqual([])
   })

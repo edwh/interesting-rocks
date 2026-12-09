@@ -103,17 +103,20 @@ test.describe('nearby alerts while the app is open', () => {
     expect(await buzzes(page)).toHaveLength(2)
   })
 
-  test('BE-ALERT-12 Mark visited writes the visit, says so, closes the card, and the place card then shows it visited [REQ-12][REQ-09]', async ({ page, context }) => {
+  // Signed in, Mark visited writes the visit, says so and closes the card: that browser test waits for the harness to sign in
+  // through the real server (the rule is covered by CT-ALERT-51 and 51b).
+  test('BE-ALERT-12 signed out (I-25) the card has no Mark visited, keeps Directions and Not now, and the place stays unvisited [REQ-12][REQ-09]', async ({ page, context }) => {
     const well = aloneWell()
     await controlNetwork(context)
     await begin(page, context, well)
     await walkIn(page, context, well)
     await expect(cards(page)).toHaveCount(1)
-    await testid(page, 'nearby-visited').click()
-    await expect(cards(page)).toHaveCount(0)
-    await expect(page.getByText(`Marked ${well.name.length > 60 ? well.name.slice(0, 59) + '…' : well.name} as visited.`, { exact: false })).toBeVisible()
+    await expect(testid(page, 'nearby-visited')).toHaveCount(0)
+    await expect(testid(page, 'nearby-directions')).toBeVisible()
+    await expect(testid(page, 'nearby-not-now')).toBeVisible()
     await apiWith(page, (a, u) => (a as { openLink(u: string): Promise<void> }).openLink(u), `interestingrocks://place/${well.id}`)
-    await expect(testid(page, 'card-visit-done')).toBeVisible()
+    await expect(testid(page, 'card-visit-mark')).toBeVisible()
+    await expect(testid(page, 'card-visit-done')).toHaveCount(0)
   })
 
   test('BE-ALERT-13 Directions opens Which way? for that place and the card goes; tapping the card opens the place [REQ-12]', async ({ page, context }) => {

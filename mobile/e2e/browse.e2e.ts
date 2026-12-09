@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { api, nav, startApp, testid } from './support/harness'
-import { closeSheet, expectPlacesDrawn, goOffline, listCount, mapSettled, openCardFromList, reloadApp, startOnMap, zoomAtRest } from './support/map'
+import { closeSheet, expectPlacesDrawn, goOffline, listCount, mapSettled, markAsBefore, openCardFromList, reloadApp, startOnMap, zoomAtRest } from './support/map'
 
 /** A distance as the list writes it ("210 yd", "0.7 mi"), in metres. */
 function metres(text: string): number {
@@ -134,16 +134,19 @@ test.describe('distance and direction', () => {
 })
 
 test.describe('marks kept on the phone', () => {
-  test('BE-MARKS-01 visited and want to visit survive a reload, show on the map pins and are listed in Your places [REQ-09]', async ({ page }) => {
+  // Signed out the app writes no mark (I-25; the signed-out taps are BE-READONLY-01). These marks are on the phone from
+  // before the rule, which keeps and shows them; marking them signed in through the card waits for the browser sign-in
+  // harness.
+  test('BE-MARKS-01 visited and want to visit already on the phone survive a reload, show on the map pins and are listed in Your places [REQ-09]', async ({ page }) => {
     await hermetic(page)
     await startOnMap(page)
+    await markAsBefore(page, 'angel-of-the-north')
+    await markAsBefore(page, 'kelpies', 'wishlist')
     await openCardFromList(page, { search: 'angel', id: 'angel-of-the-north' })
-    await testid(page, 'card-visit-mark').click()
     await expect(testid(page, 'card-visit-done')).toBeVisible()
     await closeSheet(page)
     await testid(page, 'map-search-chip-clear').click()
     await openCardFromList(page, { search: 'kelpies', id: 'kelpies' })
-    await testid(page, 'card-want').click()
     await expect(testid(page, 'card-want')).toHaveAttribute('aria-pressed', 'true')
     await closeSheet(page)
     // The pins carry the badges at once.

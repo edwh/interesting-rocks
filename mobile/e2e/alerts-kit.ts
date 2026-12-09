@@ -182,6 +182,8 @@ export async function installFakePlugin(context: BrowserContext, seed: PluginSee
       acked: { outbox: [] as string[], taps: [] as string[] },
       settings: null as unknown,
       disclosure: 0,
+      /** What the last configure said about "Mark visited" (decision I-25); null before any. */
+      canMark: null as boolean | null,
       files: null as unknown,
       marks: { visited: [] as string[], wanted: [] as string[], hidden: [] as string[] },
       calls: [] as string[],
@@ -211,7 +213,7 @@ export async function installFakePlugin(context: BrowserContext, seed: PluginSee
         return state.perms
       },
       openSettings: async (o: unknown) => (rec('openSettings'), state.opened.push(o), save()),
-      configure: async (o: { settings: unknown; disclosureVersion: number }) => (rec('configure'), (state.settings = o.settings), (state.disclosure = o.disclosureVersion), save(), { stored: true }),
+      configure: async (o: { settings: unknown; disclosureVersion: number; canMarkVisited?: boolean }) => (rec('configure'), (state.settings = o.settings), (state.disclosure = o.disclosureVersion), (state.canMark = o.canMarkVisited ?? null), save(), { stored: true }),
       setDataFiles: async (o: unknown) => (rec('setDataFiles'), (state.files = o), save(), { ok: true, records: 0, layers: 0 }),
       setMarks: async (o: { replace?: Record<string, string[]>; add?: Record<string, string[]>; remove?: Record<string, string[]> }) => {
         rec('setMarks')

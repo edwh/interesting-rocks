@@ -966,7 +966,7 @@ Tests:
 - [browser e2e] Card opens from a pin, a list row and a link; Back closes it; photo credit matches `Photo: .+(CC|Public domain)`
 - [app unit] signed out, the marks ask for sign-in and are made after it; back without signing in writes nothing (AU-CARDACT-11 to 13)
 - [component] the card in both states: signed out the note shows and the buttons lead to sign-in; signed in they mark at once
-- [browser e2e] signed out, Mark as visited and Want to visit lead to the sign-in screen and write nothing (BE-MARKS-01); signed in, they work with the network off and survive a reload (waits for the browser sign-in harness)
+- [browser e2e] signed out, Mark as visited and Want to visit lead to the sign-in screen and write nothing, Log a visit opens no sheet, Your places and the filters say what is missing (BE-READONLY-01 to 03); marks already on the phone are shown, survive a reload and are listed (BE-MARKS-01); signed in, they work with the network off and survive a reload (waits for the browser sign-in harness)
 - [emulator] Opening a place from a link shows its card
 
 ## S-09. Photo viewer (full-height layer) (REQ-03, REQ-13)

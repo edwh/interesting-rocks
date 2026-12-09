@@ -111,6 +111,18 @@ export async function zoomAtRest(page: Page): Promise<void> {
 }
 
 /** Reloads the page and waits for the app to announce a new start (the beacons of the page before are still held). */
+/**
+ * A mark already on the phone, as a build from before decision I-25 left it (signed out the app itself writes none):
+ * through the debug link the emulator scripts use, which, signed out, writes it straight into the user database and
+ * reads the marks again. For the tests of what happens to marks that are there (a restart, a data update, the lists).
+ */
+export async function markAsBefore(page: Page, id: string, as: 'visited' | 'wishlist' = 'visited'): Promise<void> {
+  await page.evaluate(
+    (u) => (window as unknown as { __IR_TEST__: { api: { openLink(u: string): Promise<void> } } }).__IR_TEST__.api.openLink(u),
+    `interestingrocks://debug/mark?id=${id}&as=${as}`,
+  )
+}
+
 export async function reloadApp(page: Page): Promise<void> {
   const before = beaconsOf(page).filter((b) => b.name === 'app-ready').length
   await page.reload()
