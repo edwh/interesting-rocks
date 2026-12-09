@@ -4,6 +4,35 @@ Decision I-22 (`design/decisions.md`). Written 9 December 2026. There is no Mac 
 the pipeline and the iPhone paths of the app were written by reading, and are proved by CircleCI on a Mac and by
 TestFlight on a real iPhone.
 
+## 0.3.0 submitted to the App Store (9 December 2026, 23:02 UTC)
+
+Version **0.3.0, build 30000.208** (branch `main` at 1f27d22, which holds the commit the Android emulator proof passed,
+4b6465d), built with Google's adverts (`ios_ads=on`), is in **App Review**: review submission made through the API at
+23:02:41 UTC, state **Waiting for Review**, release **automatically after approval**, in the United Kingdom and Ireland.
+TestFlight: in the "Public beta" group and given to the internal testers; Beta App Review refused it for now ("Another
+build in the same train is already in beta review"), because build 30000.202 of the same version is waiting there.
+
+It took two upload runs:
+
+1. Pipeline 34 (`ios_testflight=true, ios_upload=true, ios_ads=on`): every job passed, the Mac job in 4.8 minutes, and
+   Apple processed **30000.202** as valid in under two minutes. It is on TestFlight (internal testers, "Public beta",
+   submitted to Beta App Review, Waiting for Review). But App Store Connect would not take it for the App Store: adding
+   the version to a review submission answered `BUILD_SDK_NOT_ALLOWED_FOR_APP_STORE_SUBMISSION` ("Build SDK build is not
+   yet supported.") and `BUILD_XCODE_NOT_ALLOWED_FOR_APP_STORE_SUBMISSION` ("Build Xcode build is not yet supported.").
+   The pipeline's default Xcode, 27.3.0 (iOS 27.3 SDK), is a pre-release: TestFlight accepts its builds, the App Store
+   does not.
+2. Pipeline 35, the same with `ios_xcode=26.6.0` (no file changed): every job passed, the Mac job in 5.3 minutes
+   (Xcode 26.6, iOS 26.5 SDK), and Apple processed **30000.208** as valid; with it chosen, the version went into the
+   review submission with nothing reported missing. Apple's warnings on the upload: the April 2027 SDK notice, and no
+   symbols for Google's two frameworks (crash symbols only).
+
+So until CircleCI offers a released Xcode 27, a build meant for the App Store is made with `ios_xcode=26.6.0` (or the
+default changed to it); from April 2027 Apple will want the iOS 27 SDK from a released Xcode 27.
+
+In both runs the simulator's log said the kit's own coarse location collection is off, and the screenshot after the
+second start shows the app's own line in the slot, not Google's test banner: since 4b6465d no advert is asked for
+until Google's consent form has been answered on the phone, and the scripted simulator run does not answer it.
+
 ## The first build (9 December 2026, 16:00)
 
 Version 0.2.0, build 20000.40, is on TestFlight for internal testing. It took two runs of the Mac job:
@@ -23,7 +52,8 @@ the TestFlight test information and an internal group that is offered every buil
 
 Apple's mail on the second build (0.2.1, 20100.70) raised two things, both dealt with on 9 December: the build must be
 made with the iOS 27 SDK from April 2027 (the pipeline's Xcode is now the parameter `ios_xcode`, default 27.3.0,
-after a trial run built, launched and archived the app with it), and Info.plist must carry
+after a trial run built, launched and archived the app with it; but the App Store refuses builds of that pre-release
+Xcode, see 0.3.0 above), and Info.plist must carry
 `NSLocationAlwaysAndWhenInUseUsageDescription` because the position plugin's code can reach that API (added, with the
 same words as location while in use; the app never asks for "always").
 

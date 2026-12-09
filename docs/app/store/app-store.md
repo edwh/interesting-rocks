@@ -49,7 +49,7 @@ decisions I-22, I-25, I-31, I-37 and I-38.
 | Age rating | Section 4 | |
 | Made for kids | No (`isOrEverWasMadeForKids` false, set when the record was made) | For 13 and over (A13). |
 
-## 3. The version (1.0 in App Store Connect; the lead session sets it to the build's version)
+## 3. The version (0.3.0, submitted for review on 9 December 2026)
 
 | Question | Answer | Reason |
 |---|---|---|
@@ -60,8 +60,8 @@ decisions I-22, I-25, I-31, I-37 and I-38.
 | Marketing address | **https://interesting-rocks.org** | The website. |
 | Copyright | **2026 Hibbert IT Services Limited** | The company that publishes the app; the form the owner's other app uses. |
 | What's new | Not asked for a first version. | |
-| Version string | Left at **1.0** (as App Store Connect made it) | The API did not require a change; the lead session sets it to the build's version (for example 0.3.0) when the build exists. |
-| Build | Not chosen (the lead session's step). | |
+| Version string | **0.3.0** (set 9 December 2026; App Store Connect had made it 1.0) | The build's version. |
+| Build | **0.3.0 (30000.208)**, built with Google's adverts by Xcode 26.6 (iOS 26.5 SDK) | 30000.202, built by the pre-release Xcode 27.3, was refused for the App Store ("Build SDK build is not yet supported."; `docs/app/ios-release.md`). |
 | Export compliance | Answered by the build: `ITSAppUsesNonExemptEncryption` = false (A12), so App Store Connect asks nothing. | |
 | Release | **Automatically release this version** after approval (`releaseType` AFTER_APPROVAL); no phased release. | The owner's instruction: "Get ad serving releases into prod". |
 | Sign-in required for review | Yes, a demo account (section 5) | Marking and logging need an account (A2). |
@@ -147,7 +147,7 @@ guidance.
 Notes as entered:
 
 ```
-Interesting Rocks is a map of about 120,000 interesting places in Britain that works offline. No account is needed for the map, search, filters or nearby alerts. To try the signed-in features (marking a place visited, the want-to-visit list, logging a visit): open the menu (top left), choose Sign in, type the demo address given as the user name, and tap "Email me a link". You are signed in at once: no email is sent and there is no password or code (the password field here is a placeholder). It is a test account that the server empties at each sign-in. The app asks for location while in use, to show where you are on the map and to buzz when you are near a place while the app is open. Adverts: after the welcome screen and the offer of nearby alerts, Google's consent form appears in the UK and the EEA before any advert is requested; the banner then shows in the strip at the bottom of the map, the app does not ask to track (no App Tracking Transparency prompt, so no advertising identifier is used), and Menu, Settings, Advertising choices reopens Google's form.
+Interesting Rocks is a map of about 120,000 interesting places in Britain that works offline. No account is needed for the map, search, filters or nearby alerts. To try the signed-in features (marking a place visited, the want-to-visit list, logging a visit): open the menu (top left), choose Sign in, type the demo address given as the user name, and tap "Email me a link". You are signed in at once: no email is sent and there is no password or code (the password field here is a placeholder). It is a test account that the server empties at each sign-in. The app asks for location while in use, to show where you are on the map and to buzz when you are near a place while the app is open. Adverts: after the welcome screen and the offer of nearby alerts, Google's consent form appears in the UK and the EEA before any advert is requested; the banner then shows in the strip at the bottom of the map, the app does not ask to track (no App Tracking Transparency prompt, so no advertising identifier is used), and Menu, Settings, Advertising choices reopens Google's form. Until Google has approved the app's advertising account, and wherever Google's consent form is not shown (outside the UK and the EEA), no advert is requested and the strip shows only the app's own line "Advertisements help keep Interesting Rocks free."
 ```
 
 ## 6. Pricing and availability
@@ -256,12 +256,19 @@ iPad, 13-inch (1032 by 1376 points at 2x = **2064 by 2752**), the wide layout of
 5. `ipad-13-05-alerts.png`: Nearby alerts set to "While the app is open", in a column of reading width, down to quiet
    hours (22:00 to 07:00).
 
-Looked at, every one, on 9 December 2026: nothing cut off, no test artefact, no "beta", "testing", Android or Google
-Play wording, no personal data, the placeholder in the slot. What they show as the app really is: the map pictures at
-close zoom are the overview map's plain shapes, because the OpenStreetMap layer is drawn under the overview (the lead
-session was told; the Play screenshots show the same).
+Retaken on 9 December 2026 (evening) from the web build of 5ba3d8e (0.3.0) with the same script, subjects and sizes,
+because the first set was taken before online map detail was drawn above the overview: the card, filters and Places near
+pictures of both sets now show OpenStreetMap's street detail behind the card and where the map is close in (the map of
+Britain and the alerts screen came out byte for byte the same). Looked at, every one: nothing cut off, no test artefact,
+no "beta", "testing", Android or Google Play wording, signed out, no personal data, the placeholder in the slot. Both sets
+in App Store Connect were replaced with them, in the same order, all processed by Apple as COMPLETE.
 
 ## 9. What must be true before this version is submitted
+
+All met on 9 December 2026 before the submission at 23:02 UTC: the notice with the iPhone and iPad adverts is live
+(server 5ba3d8e, 21:52 UTC; https://interesting-rocks.org/privacy answered with its section "Advertisements from
+Google"), https://interesting-rocks.org/support/ answered, the build is 0.3.0 (30000.208) with the adverts, and the version
+string is 0.3.0. Item 5 is the owner's (the consent message covers the app, per the handover). The list as it was:
 
 1. The privacy notice says what Google's kits collect **on iPhone and iPad** too. The text on branch `ads-admob` says
    "The iPhone and iPad app has neither and shows no advertisements from Google" and speaks of Android's advertising ID
@@ -319,6 +326,21 @@ done, so this is from the pages and the API's records): the build; the version s
 "Regulated Medical Devices" (not a medical app: nothing to declare) and the Digital Services Act trader status, already
 set for the team; App Accessibility labels (optional, not entered).
 
+### Submitted for App Review, 9 December 2026, 23:02 UTC
+
+Read back first through the API: every field above still the same (21 compared, none different), the demo account
+present, the same store-reviewer address as TestFlight's review details, with the placeholder password and the notes.
+Then, through the API:
+
+- The version string set from 1.0 to 0.3.0; build 0.3.0 (30000.208) chosen.
+- The review notes given one more sentence (section 5): since 4b6465d no advert is asked for until Google's consent form
+  has been answered, so a reviewer outside the UK and the EEA, or anyone before Google approves the advertising account,
+  sees only the app's own line in the strip.
+- A review submission for the app (iOS), the version added to it (Apple reported nothing missing or invalid with build
+  30000.208; with 30000.202 it had refused the build's pre-release Xcode and SDK), then marked submitted at
+  **2026-12-09 23:02:41 UTC**. State read back: submission **Waiting for Review**, version 0.3.0 **Waiting for Review**,
+  release automatically after approval.
+
 ## 12. For the owner to look at
 
 1. **Tracking: No, while Google's own manifest says Device ID is used for tracking.** The kit's `PrivacyInfo.xcprivacy`
@@ -348,8 +370,7 @@ set for the team; App Accessibility labels (optional, not entered).
    in the two countries, untried there. Untick "Make this app available" under Pricing and Availability if it should
    not be.
 8. **Copyright "2026 Hibbert IT Services Limited"** (the company's registered name; the team shows "Ltd").
-9. **The screenshots show the app's own placeholder in the advertisement slot**, not a Google advert; and at close zoom
-   the plain overview map, because online map detail is drawn beneath it in the current build (reported to the lead
-   session). New screenshots once that is fixed would show street detail.
+9. **The screenshots show the app's own placeholder in the advertisement slot**, not a Google advert. Since the retake
+   of 9 December evening they show street detail at close zoom.
 10. **Accessibility labels** (VoiceOver, larger text, dark interface and so on) can be declared on the App
     Accessibility page; they are optional and were not entered.
