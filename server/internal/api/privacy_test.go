@@ -1,0 +1,296 @@
+package api_test
+
+import (
+	"encoding/json"
+	"errors"
+	"net/url"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"interestingrocks/internal/mail"
+	"interestingrocks/internal/testutil"
+)
+
+var (
+	codeRE       = regexp.MustCompile(`\b(\d{6})\b`)
+	deleteLinkRE = regexp.MustCompile(`/account/delete/confirm\?t=([A-Za-z0-9_-]+)`)
+)
+
+// deletionMail returns the code and link token of the newest deletion mail.
+func deletionMail(t *testing.T, h *testutil.Harness) (code, link string) {
+	t.Helper()
+	m := h.Mail.Last()
+	if m.Kind != mail.KindDeletion {
+		t.Fatalf("last mail is %q", m.Kind)
+	}
+	c, l := codeRE.FindStringSubmatch(m.Text), deleteLinkRE.FindStringSubmatch(m.Text)
+	if c == nil || l == nil {
+		t.Fatalf("no code or link in %q", m.Text)
+	}
+	return c[1], l[1]
+}
+
+// waitMail polls, with a deadline, until the fake mailer holds n messages (the web form sends from a queue).
+func waitMail(t *testing.T, h *testutil.Harness, n int) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for h.Mail.Count() < n {
+		if time.Now().After(deadline) {
+			t.Fatalf("%d mails, want %d", h.Mail.Count(), n)
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+}
+
+func TestExportAPI(t *testing.T) {
+	t.Run("SV-PRIV-30 GET /v1/me/export is an attachment, never cached, holding the account's data; 5 an hour [REQ-14]", func(t *testing.T) {
+		h := testutil.New(t)
+		d := h.NewDevice()
+		h.SignIn(d, "alice@example.org")
+		h.Do("POST", "/v1/suggestions", d.Token, suggestion(sugID(h, 1)))
+		r := h.Do("GET", "/v1/me/export", d.Token, nil)
+		if r.Status != 200 {
+			t.Fatalf("%d %s", r.Status, r.Raw)
+		}
+		if r.Header.Get("Content-Type") != "application/json" || r.Header.Get("Content-Disposition") != `attachment; filename="interesting-rocks-data.json"` || r.Header.Get("Cache-Control") != "no-store" {
+			t.Fatalf("%v", r.Header)
+		}
+		var m map[string]any
+		if err := json.Unmarshal(r.Raw, &m); err != nil {
+			t.Fatal(err)
+		}
+		if m["format"] != "interesting-rocks-export-1" || m["account"].(map[string]any)["email"] != "alice@example.org" {
+			t.Fatalf("%s", r.Raw)
+		}
+		if devs := m["devices"].([]any); len(devs) != 1 || devs[0].(map[string]any)["id"] != d.ID {
+			t.Fatalf("%s", r.Raw)
+		}
+		if s := m["suggestions"].([]any); len(s) != 1 {
+			t.Fatalf("%s", r.Raw)
+		}
+		for i := 0; i < 4; i++ {
+			h.Do("GET", "/v1/me/export", d.Token, nil)
+		}
+		if r := h.Do("GET", "/v1/me/export", d.Token, nil); r.Status != 429 || r.Header.Get("Content-Disposition") != "" {
+			t.Fatalf("sixth export in an hour: %d %v", r.Status, r.Header)
+		}
+	})
+
+	t.Run("SV-PRIV-31 TestExport_DeletedAccountGets401or403: an anonymous device is 403, a deleted account's token 401 [REQ-14]", func(t *testing.T) {
+		h := testutil.New(t)
+		d := h.NewDevice()
+		if r := h.Do("GET", "/v1/me/export", d.Token, nil); r.Status != 403 {
+			t.Fatalf("%d", r.Status)
+		}
+		h.SignIn(d, "alice@example.org")
+		h.Do("POST", "/v1/me/deletion", d.Token, nil)
+		code, _ := deletionMail(t, h)
+		if r := h.Do("POST", "/v1/me/delete", d.Token, map[string]string{"code": code}); r.Status != 200 {
+			t.Fatalf("%d %s", r.Status, r.Raw)
+		}
+		if r := h.Do("GET", "/v1/me/export", d.Token, nil); r.Status != 401 || r.Str("error") != "invalid_token" {
+			t.Fatalf("%d %s", r.Status, r.Raw)
+		}
+	})
+}
+
+func TestDeleteAPI(t *testing.T) {
+	t.Run("SV-PRIV-32 TestDelete_RequestNeedsSignIn: asking for and confirming a deletion need a signed-in account [REQ-14]", func(t *testing.T) {
+		h := testutil.New(t)
+		d := h.NewDevice()
+		for _, p := range []string{"/v1/me/deletion", "/v1/me/delete"} {
+			var body any
+			if p == "/v1/me/delete" {
+				body = map[string]string{"code": "123456"}
+			}
+			if r := h.Do("POST", p, "", body); r.Status != 401 {
+				t.Fatalf("%s no bearer: %d", p, r.Status)
+			}
+			if r := h.Do("POST", p, d.Token, body); r.Status != 403 || r.Str("error") != "not_signed_in" {
+				t.Fatalf("%s anonymous: %d %s", p, r.Status, r.Raw)
+			}
+		}
+		if h.Mail.Count() != 0 {
+			t.Fatal("mail sent")
+		}
+	})
+
+	t.Run("SV-PRIV-33 TestDelete_InAppWithCode and TestDelete_TokensDeadAfterwards: the mailed code deletes, counts are answered, every device of the account is 401 afterwards [REQ-14]", func(t *testing.T) {
+		h := testutil.New(t)
+		a1, a2, b := h.NewDevice(), h.NewDevice(), h.NewDevice()
+		h.SignIn(a1, "alice@example.org")
+		h.SignIn(a2, "alice@example.org")
+		h.SignIn(b, "bob@example.org")
+		h.Do("POST", "/v1/suggestions", a1.Token, suggestion(sugID(h, 1)))
+		r := h.Do("POST", "/v1/me/deletion", a1.Token, nil)
+		if r.Status != 200 || r.JSON()["sent"] != true || r.Str("expiresAt") != h.Clock.Now().Add(30*time.Minute).UTC().Format("2006-01-02T15:04:05Z") {
+			t.Fatalf("%d %s", r.Status, r.Raw)
+		}
+		if m := h.Mail.Last(); m.To != "alice@example.org" {
+			t.Fatalf("mail to %q", m.To)
+		}
+		code, _ := deletionMail(t, h)
+		wrong := "000000"
+		if code == wrong {
+			wrong = "111111"
+		}
+		if r := h.Do("POST", "/v1/me/delete", a2.Token, map[string]string{"code": wrong}); r.Status != 400 || r.Str("error") != "code_invalid" {
+			t.Fatalf("wrong code: %d %s", r.Status, r.Raw)
+		}
+		r = h.Do("POST", "/v1/me/delete", a2.Token, map[string]string{"code": code})
+		if r.Status != 200 || r.JSON()["deleted"] != true {
+			t.Fatalf("%d %s", r.Status, r.Raw)
+		}
+		rm := r.JSON()["removed"].(map[string]any)
+		if rm["devices"] != 2.0 || rm["suggestions"] != 1.0 || rm["reports"] != 0.0 || rm["syncRows"] != 0.0 {
+			t.Fatalf("%s", r.Raw)
+		}
+		for _, d := range []testutil.Device{a1, a2} {
+			for _, call := range [][2]string{{"GET", "/v1/me"}, {"GET", "/v1/suggestions"}, {"POST", "/v1/me/deletion"}} {
+				if r := h.Do(call[0], call[1], d.Token, nil); r.Status != 401 || r.Str("error") != "invalid_token" {
+					t.Fatalf("%s %s after deletion: %d", call[0], call[1], r.Status)
+				}
+			}
+		}
+		if r := h.Do("GET", "/v1/me", b.Token, nil); r.Status != 200 || r.JSON()["signedIn"] != true {
+			t.Fatal("bob was affected")
+		}
+		if n := h.SQLInt("SELECT count(*) FROM users WHERE email = 'alice@example.org'"); n != 0 {
+			t.Fatal("user kept")
+		}
+	})
+
+	t.Run("SV-PRIV-34 asking for a deletion is 3 an hour per account, logged against the mail ceiling, and 502 mail_failed when the mail cannot go [REQ-14]", func(t *testing.T) {
+		h := testutil.New(t)
+		d := h.NewDevice()
+		h.SignIn(d, "alice@example.org")
+		for i := 0; i < 3; i++ {
+			if r := h.Do("POST", "/v1/me/deletion", d.Token, nil); r.Status != 200 {
+				t.Fatalf("%d: %d", i, r.Status)
+			}
+		}
+		if r := h.Do("POST", "/v1/me/deletion", d.Token, nil); r.Status != 429 {
+			t.Fatalf("fourth: %d", r.Status)
+		}
+		if n := h.SQLInt("SELECT count(*) FROM mail_log WHERE kind = 'deletion'"); n != 3 {
+			t.Fatalf("%d deletion mails logged", n)
+		}
+		h2 := testutil.New(t)
+		d2 := h2.NewDevice()
+		h2.SignIn(d2, "alice@example.org")
+		h2.Mail.SetError(errors.New("relay down"))
+		if r := h2.Do("POST", "/v1/me/deletion", d2.Token, nil); r.Status != 502 || r.Str("error") != "mail_failed" {
+			t.Fatalf("%d %s", r.Status, r.Raw)
+		}
+	})
+
+	t.Run("SV-PRIV-35 a code from another account's mail does not delete this one [REQ-14]", func(t *testing.T) {
+		h := testutil.New(t)
+		a, b := h.NewDevice(), h.NewDevice()
+		h.SignIn(a, "alice@example.org")
+		h.SignIn(b, "bob@example.org")
+		h.Do("POST", "/v1/me/deletion", a.Token, nil)
+		code, _ := deletionMail(t, h)
+		if r := h.Do("POST", "/v1/me/delete", b.Token, map[string]string{"code": code}); r.Status != 400 || r.Str("error") != "code_invalid" {
+			t.Fatalf("%d %s", r.Status, r.Raw)
+		}
+		if h.SQLInt("SELECT count(*) FROM users") != 2 {
+			t.Fatal("deleted")
+		}
+	})
+}
+
+func TestDeletePagesAPI(t *testing.T) {
+	t.Run("SV-PAGE-40 TestPages_DeleteWithoutApp: the form mails a link; opening it changes nothing; the button deletes; the link works once [REQ-14]", func(t *testing.T) {
+		h := testutil.New(t)
+		d := h.NewDevice()
+		h.SignIn(d, "alice@example.org")
+		before := h.Mail.Count()
+		r := h.Do("POST", "/account/delete", "", nil, testutil.Form("email="+url.QueryEscape(" Alice@Example.org ")))
+		if r.Status != 200 || r.Header.Get("X-Robots-Tag") != "noindex" || !strings.Contains(r.Header.Get("Content-Security-Policy"), "default-src 'none'") {
+			t.Fatalf("%d %v", r.Status, r.Header)
+		}
+		waitMail(t, h, before+1)
+		_, link := deletionMail(t, h)
+		if !strings.Contains(h.Mail.Last().Text, testutil.PublicURL+"/account/delete/confirm?t=") {
+			t.Fatalf("%q", h.Mail.Last().Text)
+		}
+		sum := h.Checksum(map[string][]string{"devices": {"last_seen_day"}})
+		for _, m := range []string{"GET", "HEAD"} {
+			if r := h.Do(m, "/account/delete/confirm?t="+link, "", nil); r.Status != 200 {
+				t.Fatalf("%s: %d", m, r.Status)
+			}
+		}
+		if h.Checksum(map[string][]string{"devices": {"last_seen_day"}}) != sum {
+			t.Fatal("opening the link changed the database")
+		}
+		r = h.Do("POST", "/account/delete/confirm", "", nil, testutil.Form("t="+link))
+		if r.Status != 200 || !strings.Contains(string(r.Raw), "deleted") {
+			t.Fatalf("%d %s", r.Status, r.Raw)
+		}
+		if r := h.Do("GET", "/v1/me", d.Token, nil); r.Status != 401 {
+			t.Fatalf("token alive: %d", r.Status)
+		}
+		if r := h.Do("POST", "/account/delete/confirm", "", nil, testutil.Form("t="+link)); r.Status != 400 {
+			t.Fatalf("second use: %d", r.Status)
+		}
+	})
+
+	t.Run("SV-PAGE-41 TestPages_DeleteFormNeutralAnswer: an unknown address gets the same page and no mail; one address gets at most 3 mails an hour [REQ-14]", func(t *testing.T) {
+		h := testutil.New(t)
+		d := h.NewDevice()
+		h.SignIn(d, "alice@example.org")
+		base := h.Mail.Count()
+		known := h.Do("POST", "/account/delete", "", nil, testutil.Form("email=alice%40example.org"))
+		unknown := h.Do("POST", "/account/delete", "", nil, testutil.Form("email=nobody%40example.org"))
+		junk := h.Do("POST", "/account/delete", "", nil, testutil.Form("email=%3Cscript%3E"))
+		if known.Status != 200 || string(known.Raw) != string(unknown.Raw) || string(junk.Raw) != string(known.Raw) {
+			t.Fatal("answers differ")
+		}
+		waitMail(t, h, base+1)
+		for i := 0; i < 3; i++ {
+			h.Do("POST", "/account/delete", "", nil, testutil.Form("email=alice%40example.org"), testutil.Remote("198.51.100."+string(rune('1'+i))+":1"))
+		}
+		waitMail(t, h, base+3)
+		h.Server.MailQueue().Close() // drain: nothing more can arrive
+		if h.Mail.Count() != base+3 {
+			t.Fatalf("%d mails for one address in an hour", h.Mail.Count()-base)
+		}
+		for _, m := range h.Mail.All()[base:] {
+			if m.To != "alice@example.org" {
+				t.Fatalf("mail to %q", m.To)
+			}
+		}
+	})
+
+	t.Run("SV-PAGE-42 the form is 5 an hour per client address [REQ-14]", func(t *testing.T) {
+		h := testutil.New(t)
+		for i := 0; i < 5; i++ {
+			if r := h.Do("POST", "/account/delete", "", nil, testutil.Form("email=x"+string(rune('a'+i))+"%40example.org")); r.Status != 200 {
+				t.Fatalf("%d: %d", i, r.Status)
+			}
+		}
+		if r := h.Do("POST", "/account/delete", "", nil, testutil.Form("email=z%40example.org")); r.Status != 429 {
+			t.Fatalf("sixth: %d", r.Status)
+		}
+	})
+
+	t.Run("SV-PAGE-43 /privacy through the whole server: page headers, the owner's name and contact from the configuration [REQ-14][REQ-17]", func(t *testing.T) {
+		h := testutil.New(t, testutil.WithEnv(map[string]string{"OWNER_NAME": "Ada Example", "OWNER_CONTACT_EMAIL": "owner@example.org"}))
+		r := h.Do("GET", "/privacy", "", nil)
+		body := string(r.Raw)
+		if r.Status != 200 || !strings.Contains(r.Header.Get("Content-Security-Policy"), "default-src 'none'") || r.Header.Get("X-Frame-Options") != "DENY" {
+			t.Fatalf("%d %v", r.Status, r.Header)
+		}
+		for _, want := range []string{"Ada Example", "owner@example.org", testutil.PublicURL + "/account/delete", "kept for 14 days", "[MAIL_PROVIDER]"} {
+			if !strings.Contains(body, want) {
+				t.Errorf("lacks %q", want)
+			}
+		}
+		if r := h.Do("GET", "/account/delete", "", nil); r.Status != 200 || !strings.Contains(string(r.Raw), `href="/privacy"`) {
+			t.Fatalf("%d", r.Status)
+		}
+	})
+}

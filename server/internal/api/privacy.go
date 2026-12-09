@@ -1,0 +1,214 @@
+package api
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"io"
+	"net/http"
+	"strings"
+
+	"interestingrocks/internal/auth"
+	"interestingrocks/internal/mail"
+	"interestingrocks/internal/privacy"
+	"interestingrocks/internal/store"
+	"interestingrocks/internal/web"
+)
+
+// LogRetentionDays is how long log lines are kept (journald MaxRetentionSec and the proxy's rotation, design 10.1);
+// the privacy notice states it.
+const LogRetentionDays = "14"
+
+func init() {
+	RegisterLimiter("export_user", fixed(5, 5.0/3600))
+	RegisterLimiter("delete_user", fixed(3, 3.0/3600))
+	RegisterLimiter("delete_form_addr", fixed(3, 3.0/3600))
+	RegisterLimiter("delete_form_ip", fixed(5, 5.0/3600))
+	store.RegisterQuery("privacy.user_by_email", userByEmailSQL)
+	RegisterFeature("privacy", func(s *Server) []Route {
+		notice := web.NoticeValues{
+			Owner: s.Cfg.OwnerName, Contact: s.Cfg.OwnerContactEmail,
+			DeleteURL: s.Cfg.PublicURL + "/account/delete", LogDays: LogRetentionDays,
+		}
+		return []Route{
+			{Pattern: "GET /v1/me/export", Who: Account, Limits: []Limit{{"export_user", ByAccount}}, Handler: s.exportMyData},
+			{Pattern: "POST /v1/me/deletion", Who: Account, BodyCap: 4 << 10, Limits: []Limit{{"delete_user", ByAccount}}, Handler: s.askDeletion},
+			{Pattern: "POST /v1/me/delete", Who: Account, BodyCap: 1 << 10, Handler: s.confirmDeletion},
+			{Pattern: "GET /privacy", Who: Anyone, Page: true, Handler: web.PrivacyPage(notice)},
+			{Pattern: "GET /account/delete", Who: Anyone, Page: true, Handler: web.DeleteFormPage},
+			{Pattern: "POST /account/delete", Who: Anyone, Page: true, Limits: []Limit{{"delete_form_ip", ByIP}}, Handler: web.DeleteFormPost(s.askDeletionByEmail)},
+			{Pattern: "GET /account/delete/confirm", Who: Anyone, Page: true, Handler: web.DeleteConfirmPage},
+			{Pattern: "POST /account/delete/confirm", Who: Anyone, Page: true, Limits: []Limit{{"approve_ip", ByIP}}, Handler: web.DeleteConfirmPost(s.confirmDeletionLink)},
+		}
+	})
+}
+
+const userByEmailSQL = "SELECT id, sandbox FROM users WHERE email = ?"
+
+// exportWriter knows whether anything of the export has been written yet.
+type exportWriter struct {
+	w io.Writer
+	n int64
+}
+
+func (c *exportWriter) Write(b []byte) (int, error) {
+	n, err := c.w.Write(b)
+	c.n += int64(n)
+	return n, err
+}
+
+// exportMyData is E19: the whole account as one JSON attachment, streamed.
+func (s *Server) exportMyData(w http.ResponseWriter, r *http.Request) {
+	acc, _ := AccountFrom(r.Context())
+	h := w.Header()
+	h.Set("Content-Type", "application/json")
+	h.Set("Content-Disposition", `attachment; filename="interesting-rocks-data.json"`)
+	h.Set("Cache-Control", "no-store")
+	cw := &exportWriter{w: w}
+	err := privacy.WriteExport(r.Context(), s.DB.R, acc.UserID, s.Clock.Now(), cw)
+	if err == nil {
+		return
+	}
+	if cw.n == 0 {
+		h.Del("Content-Disposition")
+		if errors.Is(err, privacy.ErrNoAccount) {
+			s.WriteError(w, r, Errf(http.StatusUnauthorized, CodeInvalidToken, "The device token is missing or not known."))
+			return
+		}
+		s.WriteError(w, r, err)
+		return
+	}
+	// Part of the document has gone: cut the connection so the download fails instead of looking complete.
+	s.log.Error("export failed while streaming", "req", RequestID(r.Context()), "err", err.Error())
+	panic(http.ErrAbortHandler)
+}
+
+// newDeletion records a deletion request and logs its mail against the ceiling, in one transaction.
+func (s *Server) newDeletion(ctx context.Context, userID int64) (privacy.Request, error) {
+	now := s.Clock.Now()
+	var req privacy.Request
+	err := s.DB.Tx(ctx, func(tx *sql.Tx) error {
+		var err error
+		if req, err = privacy.NewRequestTx(ctx, tx, s.Secret, userID, now); err != nil {
+			return err
+		}
+		return auth.LogMailTx(tx, mail.KindDeletion, now)
+	})
+	return req, err
+}
+
+func (s *Server) deletionLink(link string) string {
+	return s.Cfg.PublicURL + "/account/delete/confirm?t=" + link
+}
+
+// askDeletion is E20: a link and a code are mailed to the account's address. The review (sandbox) account has an
+// address that cannot receive mail: it is answered the same and nothing is recorded or sent.
+func (s *Server) askDeletion(w http.ResponseWriter, r *http.Request) {
+	acc, _ := AccountFrom(r.Context())
+	ctx := r.Context()
+	if acc.Sandbox {
+		WriteJSON(w, http.StatusOK, map[string]any{"sent": true, "expiresAt": rfc3339(s.Clock.Now().Add(privacy.TTL))})
+		return
+	}
+	var rl *auth.RateLimitError
+	if err := s.Auth.CheckMailCeiling(ctx); err != nil {
+		if errors.As(err, &rl) {
+			s.WriteError(w, r, RateLimited(rl.RetryAfterS))
+			return
+		}
+		s.WriteError(w, r, err)
+		return
+	}
+	req, err := s.newDeletion(ctx, acc.UserID)
+	if err != nil {
+		s.WriteError(w, r, err)
+		return
+	}
+	if err := s.Mail.Send(ctx, mail.Deletion(acc.Email, s.deletionLink(req.Link), req.Code)); err != nil {
+		s.log.Warn("deletion mail failed", "req", RequestID(ctx), "err", strings.ReplaceAll(err.Error(), "@", "(at)"))
+		s.WriteError(w, r, Errf(http.StatusBadGateway, CodeMailFailed, "The email could not be sent. Try again in a minute."))
+		return
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"sent": true, "expiresAt": rfc3339(req.ExpiresAt)})
+}
+
+type deletionCodeBody struct {
+	Code *string `json:"code"`
+}
+
+// confirmDeletion is E21: the mailed code deletes the account at once.
+func (s *Server) confirmDeletion(w http.ResponseWriter, r *http.Request) {
+	acc, _ := AccountFrom(r.Context())
+	var b deletionCodeBody
+	if err := ReadJSON(r, &b); err != nil {
+		s.WriteError(w, r, err)
+		return
+	}
+	if b.Code == nil {
+		s.WriteError(w, r, BadRequest("code", "code is required."))
+		return
+	}
+	res, err := privacy.ConfirmCode(r.Context(), s.DB, s.Secret, acc.UserID, *b.Code, s.Clock.Now())
+	switch {
+	case err == nil:
+	case errors.Is(err, privacy.ErrCodeInvalid), errors.Is(err, privacy.ErrNoAccount):
+		s.WriteError(w, r, Errf(http.StatusBadRequest, CodeCodeInvalid, "The code is wrong, expired or used up."))
+		return
+	default:
+		s.WriteError(w, r, err)
+		return
+	}
+	s.logDeletionRecompute(r.Context(), res)
+	WriteJSON(w, http.StatusOK, map[string]any{"deleted": true, "removed": res.Removed})
+}
+
+func (s *Server) logDeletionRecompute(ctx context.Context, res privacy.Result) {
+	for _, e := range res.RecomputeErrors {
+		s.log.Warn("recompute after deletion failed", "req", RequestID(ctx), "err", e.Error())
+	}
+}
+
+// confirmDeletionLink is the web confirmation's call: the link alone deletes.
+func (s *Server) confirmDeletionLink(ctx context.Context, link string) error {
+	res, err := privacy.ConfirmLink(ctx, s.DB, s.Secret, link, s.Clock.Now())
+	if err != nil {
+		return err
+	}
+	s.logDeletionRecompute(ctx, res)
+	return nil
+}
+
+// askDeletionByEmail runs after the deletion form has answered. It sends a link only to an address that has an
+// account (never the review account), at most 3 an hour per address, within the overall mail ceiling. It reports
+// nothing back: every refusal is silent.
+func (s *Server) askDeletionByEmail(ctx context.Context, typed string) {
+	email, ok := auth.NormaliseEmail(typed)
+	if !ok {
+		return
+	}
+	if ok, _ := s.Allow("delete_form_addr", email); !ok {
+		return
+	}
+	var userID int64
+	var sandbox bool
+	err := s.DB.R.QueryRowContext(ctx, userByEmailSQL, email).Scan(&userID, &sandbox)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && sandbox) {
+		return
+	}
+	if err != nil {
+		s.log.Error("deletion form lookup failed", "req", RequestID(ctx), "err", err.Error())
+		return
+	}
+	if err := s.Auth.CheckMailCeiling(ctx); err != nil {
+		s.log.Warn("deletion form mail held back by the mail ceiling", "req", RequestID(ctx))
+		return
+	}
+	req, err := s.newDeletion(ctx, userID)
+	if err != nil {
+		s.log.Error("deletion form request failed", "req", RequestID(ctx), "err", err.Error())
+		return
+	}
+	if !s.MailQueue().Enqueue(mail.Deletion(email, s.deletionLink(req.Link), req.Code)) {
+		s.log.Warn("deletion form mail dropped: the queue is full", "req", RequestID(ctx))
+	}
+}
