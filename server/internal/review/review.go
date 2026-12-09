@@ -351,10 +351,8 @@ func cleanFinal(kind string, text *string) (*string, error) {
 	if n < 1 || n > max {
 		return nil, errBadText
 	}
-	for _, r := range s {
-		if (r < 0x20 || (r >= 0x7f && r <= 0x9f)) && !(kind == "note" && r == '\n') {
-			return nil, errBadText
-		}
+	if reports.HasControl(s, kind == "note") {
+		return nil, errBadText
 	}
 	return &s, nil
 }

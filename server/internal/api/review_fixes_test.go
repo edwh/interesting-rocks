@@ -59,3 +59,23 @@ func TestMute_AmbiguousHandleIsRefused(t *testing.T) {
 		}
 	})
 }
+
+func TestInvisibleCharacters_RefusedEverywherePersonTextEnters(t *testing.T) {
+	rlo := string(rune(0x202e))
+	t.Run("SV-REP-22 a report note, a reviewer's wording and a suggestion all refuse a right-to-left override [REQ-10]", func(t *testing.T) {
+		h, rv := reviewHarness(t)
+		a := rkAccount(h, "alice@example.org")
+		rkPost(t, h, a, rkRep("plaques-1", "plaques").with("note", "mark "+rlo+" evil"), 422)
+		r := rkRep("plaques-2", "plaques").with("note", "A fine note")
+		rkPost(t, h, a, r, 201)
+		res := decide(t, h, rv, dec(r.id(), "note", "publish", "better "+rlo+" text"))
+		if res[0].(map[string]any)["error"] != "bad_text" {
+			t.Fatalf("reviewer wording %s", rkJSON(res))
+		}
+		body := suggestion(sugID(h, 3))
+		body["why"] = "because " + rlo + " reasons"
+		if res := h.Do("POST", "/v1/suggestions", a.Token, body); res.Status != 422 {
+			t.Fatalf("suggestion: %d %s", res.Status, res.Raw)
+		}
+	})
+}

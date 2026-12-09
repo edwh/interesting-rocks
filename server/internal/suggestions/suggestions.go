@@ -17,9 +17,9 @@ import (
 	"regexp"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
+	"interestingrocks/internal/reports"
 	"interestingrocks/internal/store"
 )
 
@@ -143,10 +143,8 @@ func text(field string, v *string, required bool, max int) (string, *FieldError)
 	if !utf8.ValidString(s) {
 		return "", &FieldError{Field: field, Reason: "control_char", Message: field + " is not valid text."}
 	}
-	for _, c := range s {
-		if unicode.IsControl(c) {
-			return "", &FieldError{Field: field, Reason: "control_char", Message: field + " must not contain control characters."}
-		}
+	if reports.HasControl(s, false) { // controls, direction changers, invisibles and line separators
+		return "", &FieldError{Field: field, Reason: "control_char", Message: field + " must not contain control characters."}
 	}
 	return s, nil
 }

@@ -295,9 +295,22 @@ func CleanText(s string) string {
 	return strings.Trim(NFC(s), " \t\n\r")
 }
 
-func hasControl(s string, allowLF bool) bool {
+func hasControl(s string, allowLF bool) bool { return HasControl(s, allowLF) }
+
+// HasControl is true when s holds a character that must not be in free text: a C0 or C1 control (U+0000 to U+001F
+// and U+007F to U+009F; line feed is allowed with allowLF), a character that changes the direction text is drawn
+// in (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069), an invisible one (U+200B zero-width space,
+// U+2060 word joiner, U+FEFF), or the line and paragraph separators (U+2028, U+2029). One unclosed override can
+// reverse the rest of a line, including other people's notes after it. The joiners U+200C and U+200D stay, because
+// emoji sequences and some scripts need them. The reviewer's wording is held to the same rule.
+func HasControl(s string, allowLF bool) bool {
 	for _, r := range s {
-		if (r < 0x20 || (r >= 0x7f && r <= 0x9f)) && !(allowLF && r == '\n') {
+		switch {
+		case r == '\n' && allowLF:
+		case r < 0x20 || (r >= 0x7f && r <= 0x9f):
+			return true
+		case r == 0x061c, r == 0x200b, r == 0x200e, r == 0x200f, r >= 0x202a && r <= 0x202e,
+			r == 0x2028, r == 0x2029, r == 0x2060, r >= 0x2066 && r <= 0x2069, r == 0xfeff:
 			return true
 		}
 	}
@@ -392,6 +405,9 @@ func check(input any, nowMs int64) *Report {
 		s := CleanText(*src)
 		if utf8.RuneCountInString(s) > 200 {
 			bad("place.src", "bad_length")
+		}
+		if hasControl(s, false) {
+			bad("place.src", "control_char")
 		}
 		r.Place.Src = &s
 	}
