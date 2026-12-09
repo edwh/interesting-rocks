@@ -1,0 +1,53 @@
+// Test support for the reports store and the screens that use it: an app with Pinia, the fake services and the fake account side
+// provided, the user database open in the data store, and the fake report server behind the account side's API. No test code in
+// the app itself.
+import { createApp } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
+import type { Pinia } from 'pinia'
+import type { Services, UserStore } from '@rocks/core/ports'
+import { ReportOutbox } from '@rocks/core/reports'
+import { SERVICES_KEY } from '~/composables/useServices'
+import { ACCOUNT_ACCESS_KEY } from '~/lib/account/access'
+import { createFakeAccountAccess } from '~/lib/account/fake'
+import type { FakeAccountAccess } from '~/lib/account/fake'
+import { fakeServices } from '~/lib/adapters/fakes'
+import type { Fakes } from '~/lib/adapters/fakes'
+import { openWasmDb } from '~/lib/adapters/storage/sqlWasm'
+import { loadSqliteForTests } from '~/lib/adapters/storage/testing/loadSqlite'
+import { openUserStore } from '~/lib/adapters/storage/user'
+import { useDataStore } from '~/stores/data'
+import { FakeReportServer, NOW } from './testkit'
+
+export interface StoreEnv {
+  pinia: Pinia
+  services: Services
+  fakes: Fakes
+  access: FakeAccountAccess
+  user: UserStore
+  server: FakeReportServer
+  /** Vue's `global` options for mounting a component in this environment. */
+  global: { plugins: Pinia[]; provide: Record<symbol, unknown> }
+}
+
+export async function makeStoreEnv(o: { configured?: boolean; signedIn?: boolean; userOpen?: boolean } = {}): Promise<StoreEnv> {
+  const { services, fakes } = fakeServices({}, { serverUrl: o.configured === false ? '' : 'https://rocks.example.org/' })
+  fakes.clock.advance(NOW)
+  const user = await openUserStore(openWasmDb(await loadSqliteForTests(), { strict: true }), NOW)
+  const server = new FakeReportServer(() => fakes.clock.now())
+  const api = server.api()
+  const log = { debug: () => undefined, info: () => undefined, warn: () => undefined, error: () => undefined }
+  const access = createFakeAccountAccess({
+    configured: o.configured ?? true,
+    signedIn: o.signedIn ?? true,
+    api: o.configured === false ? null : api,
+    outbox: new ReportOutbox({ store: user, clock: fakes.clock, api, log }),
+  })
+  const app = createApp({ render: () => null })
+  const pinia = createPinia()
+  app.use(pinia)
+  app.provide(SERVICES_KEY, services)
+  app.provide(ACCOUNT_ACCESS_KEY, access)
+  setActivePinia(pinia)
+  if (o.userOpen !== false) useDataStore().user = user
+  return { pinia, services, fakes, access, user, server, global: { plugins: [pinia], provide: { [SERVICES_KEY as symbol]: services, [ACCOUNT_ACCESS_KEY as symbol]: access } } }
+}

@@ -1,0 +1,223 @@
+// The person's reports (architecture.md 5.2): the list My reports shows, what the Log a visit sheet needs to keep and send a report,
+// the community status of the places the person looks at, and suggestions of data sources. Thin: the rules are
+// lib/reports/service.ts (reports), core's CommunityStatusCache (status) and SuggestionOutbox (suggestions); this holds the
+// reactive copies and tells the sync engine about the two jobs it owns.
+import { computed, ref, shallowRef, watch } from 'vue'
+import { defineStore } from 'pinia'
+import type { Presence, ReportPlace } from '@rocks/core/api'
+import { todayLocal } from '@rocks/core/places'
+import type { CachedStatus } from '@rocks/core/reports'
+import { CommunityJob, CommunityStatusCache, SuggestionJob, SuggestionOutbox } from '@rocks/core/sync'
+import { isNativePlatform } from '~/lib/adapters/env'
+import { useAccountAccess } from '~/lib/account/access'
+import { useServices } from '~/composables/useServices'
+import { ReportsService } from '~/lib/reports/service'
+import type { ReportItem } from '~/lib/reports/service'
+import type { DraftState } from '~/lib/reports/drafts'
+import { SuggestionDrafts } from '~/lib/reports/suggestDraft'
+import { useConnectivityStore } from './connectivity'
+import { useDataStore } from './data'
+
+/** The places the card has shown lately, asked about by the community job. */
+const WATCH_MAX = 50
+
+export const useReportsStore = defineStore('reports', () => {
+  const { clock, log, config } = useServices()
+  const access = useAccountAccess()
+  const data = useDataStore()
+  const connectivity = useConnectivityStore()
+
+  const items = shallowRef<ReportItem[]>([])
+  const loaded = ref(false)
+  const checking = ref(false)
+  const newsAt = ref<number | null>(null)
+  /** The community status of places the card asked about, keyed by place id; null is "asked, nothing cached". */
+  const community = shallowRef<ReadonlyMap<string, CachedStatus | null>>(new Map())
+
+  let svc: ReportsService | null = null
+  let svcFor: unknown = null
+  let cache: CommunityStatusCache | null = null
+  let suggestions: SuggestionOutbox | null = null
+  let started = false
+  const watched: string[] = []
+
+  /** The reports service over the open user database; null until it is open. Rebuilt when the database is replaced. */
+  function service(): ReportsService | null {
+    const user = data.user
+    if (user === null) return null
+    if (svc === null || svcFor !== user) {
+      svcFor = user
+      svc = new ReportsService({
+        user,
+        outbox: () => access.outbox,
+        api: () => access.api,
+        clock,
+        log,
+        rand: () => Math.random(),
+        client: { app: config.version, platform: isNativePlatform() ? 'android' : 'web' },
+        account: { configured: () => access.configured.value, signedIn: () => access.signedIn.value },
+        online: () => connectivity.online,
+        trigger: (r) => access.sync.trigger(r),
+      })
+      cache = null
+      suggestions = null
+    }
+    return svc
+  }
+
+  function statusCache(): CommunityStatusCache | null {
+    const user = data.user
+    const api = access.api
+    if (user === null || api === null) return null
+    service()
+    cache ??= new CommunityStatusCache({ store: user, api, clock, log })
+    return cache
+  }
+
+  /** The suggestion sender; null with no server address or no user database. */
+  function suggester(): SuggestionOutbox | null {
+    const user = data.user
+    const api = access.api
+    if (user === null || api === null) return null
+    service()
+    suggestions ??= new SuggestionOutbox({ store: user, api, clock, log })
+    return suggestions
+  }
+
+  function suggestDrafts(): SuggestionDrafts | null {
+    return data.user === null ? null : new SuggestionDrafts(data.user)
+  }
+
+  const waiting = computed(() => items.value.filter((i) => ['draft', 'waiting', 'waiting_signin', 'waiting_server', 'update_needed', 'sending', 'failed'].includes(i.status)))
+  const waitingToSend = computed(() => items.value.filter((i) => ['waiting', 'waiting_signin', 'waiting_server', 'sending'].includes(i.status)).length)
+  const hasFailed = computed(() => items.value.some((i) => i.status === 'failed'))
+
+  async function refresh(): Promise<void> {
+    const s = service()
+    if (s === null) return
+    items.value = await s.list()
+    newsAt.value = await s.newsAt()
+    loaded.value = true
+  }
+
+  /**
+   * Registers the two jobs this store owns with the sync engine, once, and reads the list. Called by the first screen that needs
+   * either; a second call only reads the list again.
+   */
+  async function start(): Promise<void> {
+    if (!started && data.user !== null) {
+      started = true
+      const c = statusCache()
+      if (c !== null) access.sync.registerJob(new CommunityJob({ cache: c, watched: () => watchedIds() }))
+      const sg = suggester()
+      if (sg !== null) access.sync.registerJob(new SuggestionJob(sg))
+    }
+    await refresh()
+  }
+
+  function watchedIds(): string[] {
+    return [...new Set([...watched, ...items.value.map((i) => i.placeId)])]
+  }
+
+  // ---- the owner's news ----
+
+  /** Asks the server what became of the sent reports. Returns the words of a failure, or null. */
+  async function refreshNews(force = false): Promise<'ok' | 'skipped' | 'failed'> {
+    const s = service()
+    if (s === null) return 'skipped'
+    checking.value = true
+    try {
+      const r = await s.refreshNews({ force })
+      await refresh()
+      return r === 'skipped' ? 'skipped' : 'ok'
+    } catch (e) {
+      log.info('reports', 'the news about the reports could not be fetched', { error: String(e) })
+      return 'failed'
+    } finally {
+      checking.value = false
+    }
+  }
+
+  // ---- community status of a place ----
+
+  /** Called when a place card opens: the cached status at once, then a fresh one when online. */
+  async function watchPlace(placeId: string): Promise<void> {
+    const c = statusCache()
+    if (c === null) return
+    const at = watched.indexOf(placeId)
+    if (at >= 0) watched.splice(at, 1)
+    watched.push(placeId)
+    if (watched.length > WATCH_MAX) watched.shift()
+    const put = (v: CachedStatus | null): void => {
+      community.value = new Map(community.value).set(placeId, v)
+    }
+    put(await c.cached(placeId))
+    if (!connectivity.online) return
+    try {
+      await c.refresh([placeId])
+      put(await c.cached(placeId))
+    } catch (e) {
+      log.debug('community', 'the status of a place could not be fetched', { error: String(e) })
+    }
+  }
+
+  // ---- actions that wrap the service ----
+
+  const need = (): ReportsService => {
+    const s = service()
+    if (s === null) throw new Error('reports: the user database is not open yet')
+    return s
+  }
+
+  async function sendNow(): Promise<void> {
+    await need().sendQueued()
+    await refresh()
+  }
+  async function withdraw(id: string): Promise<void> {
+    await need().withdraw(id)
+    await refresh()
+  }
+  async function remove(id: string): Promise<(() => Promise<void>) | null> {
+    const undo = await need().remove(id)
+    await refresh()
+    if (undo === null) return null
+    return async () => {
+      await undo()
+      await refresh()
+    }
+  }
+
+  const openDraft = (place: ReportPlace, today?: string): Promise<DraftState> => need().openDraft(place, today ?? todayLocal(clock))
+  const saveDraft = async (s: DraftState, entered: boolean): Promise<void> => {
+    await need().saveDraft(s, entered)
+  }
+  const dropDraft = async (placeId: string): Promise<void> => {
+    await need().dropDraft(placeId)
+    await refresh()
+  }
+  const submit = async (s: DraftState, presence: Presence) => {
+    const r = await need().submit(s, presence)
+    await refresh()
+    return r
+  }
+  const attempt = async (id: string) => {
+    const r = await need().attempt(id)
+    await refresh()
+    return r
+  }
+  const forPlace = async (placeId: string): Promise<ReportItem[]> => (service() === null ? [] : need().forPlace(placeId))
+
+  // The engine ran: a report may have been sent, or the owner's news fetched, since the list was read.
+  watch(
+    () => access.sync.status.value.lastRunAt,
+    () => {
+      if (loaded.value) void refresh()
+    },
+  )
+
+  return {
+    items, loaded, checking, newsAt, community, waiting, waitingToSend, hasFailed,
+    service, start, refresh, refreshNews, watchPlace, sendNow, withdraw, remove, openDraft, saveDraft, dropDraft, submit, attempt, forPlace,
+    suggester, suggestDrafts,
+  }
+})

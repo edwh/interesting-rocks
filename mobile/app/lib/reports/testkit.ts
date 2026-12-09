@@ -7,6 +7,7 @@ import { ReportOutbox, canonicalise, validateReport } from '@rocks/core/reports'
 import type { ServerApi } from '@rocks/core/server'
 import { ServerError } from '@rocks/core/server'
 import type { SyncReason } from '@rocks/core/sync'
+import { FakeStatusServer } from '@rocks/core/sync/communityJob.testkit'
 import { fakeServerApi, serverError } from '~/lib/account/fake'
 import { openWasmDb } from '~/lib/adapters/storage/sqlWasm'
 import { loadSqliteForTests } from '~/lib/adapters/storage/testing/loadSqlite'
@@ -37,8 +38,13 @@ export class FakeReportServer {
     if (s) s.parts = parts
   }
 
+  /** The community status half of the server (api.md 9): records and a numbered change feed. */
+  readonly statuses = new FakeStatusServer()
+
   api(): ServerApi {
     return fakeServerApi({
+      status: (ids) => this.statuses.status(ids),
+      statusChanges: (o) => this.statuses.statusChanges(o),
       reports: {
         create: async (report: Report): Promise<CreateReportResponse> => {
           this.createCalls.push(report.id)
