@@ -1,0 +1,42 @@
+{
+  "boxes": [
+    {
+      "box": { "la0": 5150000, "la1": 5152000, "lo0": -14000, "lo1": -11000 },
+      "name": "viewport lat 51.50 to 51.52, lon -0.14 to -0.11 (data.md 1.6)",
+      "ranges": [[512543, 512544], [514591, 514592], [516639, 516640]]
+    },
+    {
+      "box": { "la0": 4000000, "la1": 4500000, "lo0": -14000, "lo1": -11000 },
+      "name": "wholly south of the data bounds is empty",
+      "ranges": []
+    },
+    {
+      "box": { "la0": 5150000, "la1": 5152000, "lo0": 300000, "lo1": 400000 },
+      "name": "wholly east of the data bounds is empty",
+      "ranges": []
+    },
+    {
+      "box": { "la0": 4900000, "la1": 4985000, "lo0": -1200000, "lo1": -1066000 },
+      "name": "a box spilling over the south-west corner is clamped to it",
+      "ranges": [[163855, 163857], [165903, 165905], [167951, 167953], [169999, 170001], [172047, 172049], [174095, 174097]]
+    },
+    {
+      "box": { "la0": 5147000, "la1": 5147999, "lo0": -2000, "lo1": 1999 },
+      "name": "edges on cell borders: the box spans columns 549 to 550 of one row",
+      "ranges": [[506405, 506406]]
+    }
+  ],
+  "description": "Grid cells of data.md section 1.6: the worked examples, and the box examples with their cell ranges.",
+  "fixture": "places/grid-vectors",
+  "points": [
+    { "cell": 512543, "col": 543, "lat5": 5150740, "lon5": -12780, "name": "Charing Cross area, 51.50740, -0.12780", "row": 250 },
+    { "cell": 506405, "col": 549, "lat5": 5147693, "lon5": -5, "name": "Greenwich meridian, a place at -0.00005", "row": 247 },
+    { "cell": 506406, "col": 550, "lat5": 5147693, "lon5": 0, "name": "the same latitude at exactly 0.00000", "row": 247 },
+    { "cell": 163855, "col": 15, "lat5": 4980000, "lon5": -1070000, "name": "south-west corner of the bounds", "row": 80 },
+    { "cell": 2458250, "col": 650, "lat5": 6100000, "lon5": 200000, "name": "north-east corner of the bounds", "row": 1200 },
+    { "cell": 506405, "col": 549, "lat5": 5147999, "lon5": -2000, "name": "the last point of cell 549 (lat just below the next row, lon on the column border)", "row": 247 },
+    { "cell": 508453, "col": 549, "lat5": 5148000, "lon5": -2000, "name": "one lat5 north starts the next row", "row": 248 }
+  ],
+  "provenance": "worked by hand from the formula and the table in data.md section 1.6, checked with integer arithmetic",
+  "schema": 1
+}
