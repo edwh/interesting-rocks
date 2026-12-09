@@ -6,7 +6,9 @@ export const SCHEMA_VERSION = 1
 export const POINTS_FORMAT = 1
 export const MANIFEST_FORMAT = 1
 export const SCRIPT_VERSION = 1
-export const MIN_APP_VERSION = '1.0.0'
+// The first app version that reads this schema. It is a property of the data format, not of today's app:
+// raise it only when the format changes in a way older apps cannot read.
+export const MIN_APP_VERSION = '0.1.0'
 export const APPLICATION_ID = 0x49524b53 // "IRKS"
 export const PAGE_SIZE = 4096
 

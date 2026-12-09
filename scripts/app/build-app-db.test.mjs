@@ -368,7 +368,7 @@ describe('points file and manifest', () => {
       assert.equal(m.schemaVersion, 1)
       assert.equal(m.pointsFormat, 1)
       assert.equal(m.foldVersion, FOLD_VERSION)
-      assert.equal(m.minAppVersion, '1.0.0')
+      assert.equal(m.minAppVersion, '0.1.0')
       assert.equal(m.db.pageSize, 4096)
       assert.equal(m.points.records, m.counts.places)
       assert.equal(m.counts.layers, 18)
