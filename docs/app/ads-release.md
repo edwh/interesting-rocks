@@ -97,8 +97,9 @@ both ids.
 
 ### In CircleCI (owner, or an organisation admin)
 
-18. In the context **`interesting-rocks-ios`** (the one the Mac job already reads), add two variables. They are not
-    secrets, but they are kept out of the repository:
+18. In a context of their own, **`interesting-rocks-ads`** (attached to the Linux job `ios-web` and to the Mac job;
+    the signing secrets stay in `interesting-rocks-ios`, which only the Mac job reads), add two variables. They are
+    not secrets, but they are kept out of the repository:
 
     | Variable | Holds |
     |---|---|

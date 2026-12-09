@@ -24,7 +24,7 @@
 # ios_mac=false runs the Linux jobs of that pipeline alone, with no Mac (workflow ios-linux).
 #
 # Google's adverts in the iPhone build (decision I-38, docs/app/ads-release.md), added 9 December 2026 and NEVER RUN:
-# the build has them when the context interesting-rocks-ios holds IR_ADMOB_IOS_APP_ID and IR_ADMOB_IOS_BANNER_ID (the
+# the build has them when the context interesting-rocks-ads holds IR_ADMOB_IOS_APP_ID and IR_ADMOB_IOS_BANNER_ID (the
 # iPhone app's AdMob ids; not secrets, but kept out of the repository) and ios_ads allows it: auto (the default) when both
 # are there, on to require them, off for a build without adverts whatever the context holds. scripts/app/ios-ads.mjs
 # decides; a build with adverts takes the advertising plugin at cap sync with Google's kit lifted to the version that can
@@ -210,7 +210,7 @@ jobs:
   # a run in CI never registers a device on the live server; a build with no server address is read-only, I-25).
   # With adverts (ios-ads-decide), the release build asks for the iPhone's banner unit and the simulator's only for
   # Google's iOS test unit; without, neither holds any AdMob id. It reads the two ids from the context
-  # interesting-rocks-ios, the Mac job's own.
+  # interesting-rocks-ads, a context of their own, so that this Linux job never sees the Mac job's signing secrets.
   ios-web:
     docker: [{ image: 'cimg/node:22.21' }]
     resource_class: large
@@ -520,11 +520,12 @@ workflows:
       - data
       - server
       - mobile: { requires: [core, data] }
-      # the context for the iPhone's two AdMob ids, which the web build needs as the Mac job does (decision I-38)
-      - ios-web: { requires: [data], context: [interesting-rocks-ios] }
+      # interesting-rocks-ads: the iPhone's two AdMob ids, which the web build needs as the Mac job does (decision I-38);
+      # interesting-rocks-ios: the signing secrets, for the Mac job alone
+      - ios-web: { requires: [data], context: [interesting-rocks-ads] }
       - ios-build:
           requires: [core, server, mobile, ios-web]
-          context: [interesting-rocks-ios]
+          context: [interesting-rocks-ios, interesting-rocks-ads]
           upload: << pipeline.parameters.ios_upload >>
 
   # ios_testflight=true with ios_mac=false: the same Linux jobs, no Mac (costs a little, proves the web builds).
@@ -538,7 +539,7 @@ workflows:
       - data
       - server
       - mobile: { requires: [core, data] }
-      - ios-web: { requires: [data], context: [interesting-rocks-ios] }
+      - ios-web: { requires: [data], context: [interesting-rocks-ads] }
 
   # A tag ios-v<VERSION> (tags run nothing else).
   ios-testflight-tag:
@@ -549,9 +550,9 @@ workflows:
       - data: *ios-tag-only
       - server: *ios-tag-only
       - mobile: { requires: [core, data], <<: *ios-tag-only }
-      - ios-web: { requires: [data], context: [interesting-rocks-ios], <<: *ios-tag-only }
+      - ios-web: { requires: [data], context: [interesting-rocks-ads], <<: *ios-tag-only }
       - ios-build:
           <<: *ios-tag-only
           requires: [core, server, mobile, ios-web]
-          context: [interesting-rocks-ios]
+          context: [interesting-rocks-ios, interesting-rocks-ads]
           upload: true

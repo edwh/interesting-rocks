@@ -125,7 +125,7 @@ Pushes never run the Mac: an ordinary push runs the Linux workflow `verify` only
 ## Google's adverts in the iPhone build (decision I-38)
 
 The committed project is the build without adverts. A pipeline builds with them when the context
-`interesting-rocks-ios` holds `IR_ADMOB_IOS_APP_ID` and `IR_ADMOB_IOS_BANNER_ID` (the iPhone app's AdMob application id
+`interesting-rocks-ads` holds `IR_ADMOB_IOS_APP_ID` and `IR_ADMOB_IOS_BANNER_ID` (the iPhone app's AdMob application id
 and banner unit; not secrets, kept out of the repository) and the parameter `ios_ads` allows it: `auto` (the default)
 when both are there, `on` to require them, `off` for a build without adverts whatever the context holds. The jobs
 `ios-web` and `ios-build` read the same context. `scripts/app/ios-ads.mjs` does each step, and `docs/app/ads-release.md`
