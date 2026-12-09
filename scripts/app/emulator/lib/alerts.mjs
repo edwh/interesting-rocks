@@ -243,12 +243,22 @@ export function approach(place, { fromM = 700, endM = 25, steps = 5 } = {}) {
  * The notifications of the app as `dumpsys notification --noredact` holds them:
  * { id, tag, channel, flags[], group, summary, title, text, bigText, summaryText, picture, template, actions[], ongoing, timeout, vis, lines[] }.
  */
-export function parseNotifications(text, pkg = APP_ID) {
+export function parseNotifications(source, pkg = APP_ID) {
   const out = []
+  // Only the live list ("Notification List"): later sections (the attention state, the archive, the ranking) name the same
+  // records again. A record is also kept once whatever happens to be repeated within the list.
+  const start = source.indexOf('Notification List:')
+  const rest = start < 0 ? source : source.slice(start)
+  const end = rest.search(/\n {2}(?!Notification List)\S/)
+  const text = end < 0 ? rest : rest.slice(0, end)
+  const seen = new Set()
   const parts = text.split(/\n(?=\s*NotificationRecord\()/)
   for (const part of parts) {
     const head = /NotificationRecord\(\S+ pkg=(\S+) user=\S+ id=(-?\d+) tag=(\S+) importance=(\d+)/.exec(part)
     if (!head || head[1] !== pkg) continue
+    const key = `${head[2]}|${head[3]}`
+    if (seen.has(key)) continue
+    seen.add(key)
     const block = part.split(/\n\s*NotificationRecord\(/)[0] ?? part
     const channel = /Notification\(channel=(\S+)/.exec(block)?.[1] ?? null
     const flags = (/\n\s+flags=(\S*)/.exec(block)?.[1] ?? '').split('|').filter(Boolean)

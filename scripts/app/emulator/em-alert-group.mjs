@@ -44,8 +44,8 @@ await scenario('EM-ALERT-08', 'places close together become one grouped alert, a
     // A second alert, for another place 150 km away (positions put in with a minute between them: a person did not teleport).
     await injectWalk([southOf(AX, 60), southOf(AX, 25)], { stepMs: 70_000 })
     await waitNotification('the second alert', (n) => n.tag?.startsWith('alert-') && !n.summary && n.title === AX.name, { timeoutMs: 30_000 })
-    const summary = await waitNotification('the group summary', (n) => n.summary, { timeoutMs: 30_000 })
-    if (summary.group !== 'io.github.edwh.interestingrocks.NEARBY') throw new Error(`summary group ${summary.group}`)
+    // (Android also makes a summary of its own for a while, in the group "Aggregate_AlertingSection": the app's is the one in its group.)
+    const summary = await waitNotification("the app's group summary", (n) => n.summary && n.group === 'io.github.edwh.interestingrocks.NEARBY', { timeoutMs: 30_000 })
     if (summary.title !== '2 alerts near you') throw new Error(`summary title "${summary.title}"`)
     if (summary.actions.length !== 0) throw new Error(`the summary has actions ${summary.actions}`)
     const live = alertNotifications()

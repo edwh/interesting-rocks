@@ -44,6 +44,15 @@ test('ST-EMAL-03 a notification of another package is not returned, and a dump w
   assert.deepEqual(parseNotifications('Current Notification Manager state:\n  Notification List:\n', PKG), [])
 })
 
+test('ST-EMAL-05 a record that the dump shows again in a later section (found on the emulator) is one notification, and only the live list counts [REQ-12]', () => {
+  const live = single.slice(0, single.indexOf('  Notification attention state:'))
+  const alert = live.slice(live.indexOf('    NotificationRecord(0x02f6816c'), live.indexOf('    NotificationRecord(0x06aeb296'))
+  const again = `${live}  Notification attention state:\n  Archived or enqueued:\n${alert}`
+  const all = parseNotifications(again, PKG)
+  assert.equal(all.filter((n) => n.tag === 'alert-0e337153').length, 1)
+  assert.equal(all.length, 2)
+})
+
 test('ST-EMAL-04 an approach walks from the stated distance south to the end distance along a meridian in equal steps [REQ-12]', () => {
   const place = { lat: 51.0, lon: -2.0 }
   const pts = approach(place, { fromM: 700, endM: 20, steps: 5 })
