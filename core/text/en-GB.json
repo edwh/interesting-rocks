@@ -330,6 +330,7 @@
   "log.outcome.not_looked": "I did not look for it",
   "log.outcome.not_looked_hint": "Use this to add a note or report a problem without saying you found it.",
   "log.outcome.required": "Choose what happened first.",
+  "log.outcome.not_looked_needs": "Add a note or tick what is wrong, so the report has something to say.",
   "log.when.head": "When",
   "log.when.today": "Today, {date}",
   "log.when.on": "{date}",

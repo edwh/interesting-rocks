@@ -1133,6 +1133,7 @@ what no longer fits and shows `log.cleared` once. Words:
 | `outcome.not_looked` | I did not look for it |
 | `outcome.not_looked_hint` | Use this to add a note or report a problem without saying you found it. |
 | `outcome.required` | Choose what happened first. |
+| `outcome.not_looked_needs` | Add a note or tick what is wrong, so the report has something to say. |
 | `when.head` | When |
 | `when.today` | Today, {date} |
 | `when.on` | {date} |
