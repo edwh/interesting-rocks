@@ -11,7 +11,7 @@ const layers = [
   { key: 'stones', name: 'Standing stones', attribution: 'OpenStreetMap contributors', licence: 'ODbL', fetched: null },
 ]
 
-function page(props: Record<string, unknown>) {
+function page(props: { layers: typeof layers | null; licenceNotice: string | null }) {
   const app = makeTestApp()
   const w = mount(CreditsPage, { props, global: { plugins: [app.pinia], provide: { [SERVICES_KEY as symbol]: app.services } } })
   return { w, ...app }

@@ -7,6 +7,8 @@ import DeveloperPage from '~/components/settings/DeveloperPage.vue'
 import RoutePage from '~/components/settings/RoutePage.vue'
 import { goBack } from '~/components/settings/back'
 import { isDevOn } from '~/components/settings/devCorner'
+import { checkLine } from '~/components/settings/dataWords'
+import { usePlacesStatus } from '~/components/settings/usePlacesStatus'
 import { useServices } from '~/composables/useServices'
 import { ROUTE } from '~/lib/routes'
 
@@ -20,11 +22,15 @@ onMounted(async () => {
   if (!allowed.value) void router.replace(ROUTE.SETTINGS_ABOUT)
 })
 
-// The data store owns checking for new places and reinstalling the bundled ones; until it is wired here the
-// buttons are logged and say nothing.
+// Checking for new places is the check of the data page; putting the bundled places back needs the data
+// installer's reinstall, which the data store of a later step owns, so for now it is logged.
+const { status, runCheck } = usePlacesStatus()
 const dataStatus = ref<string | null>(null)
-function checkData(): void {
-  log.info('dev', 'check for new places asked')
+const checking = ref(false)
+async function checkData(): Promise<void> {
+  checking.value = true
+  dataStatus.value = checkLine(await runCheck())
+  checking.value = false
 }
 function resetPlaces(): void {
   log.info('dev', 'bundled places asked')
@@ -33,6 +39,6 @@ function resetPlaces(): void {
 
 <template>
   <RoutePage :title="t('dev.title')" testid="settings-developer" @back="back">
-    <DeveloperPage v-if="allowed" :data-version="null" :data-status="dataStatus" :busy="false" @check-data="checkData" @reset-places="resetPlaces" />
+    <DeveloperPage v-if="allowed" :data-version="status?.dataVersion ?? null" :data-status="dataStatus" :busy="checking" @check-data="checkData" @reset-places="resetPlaces" />
   </RoutePage>
 </template>

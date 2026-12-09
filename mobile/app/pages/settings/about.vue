@@ -5,10 +5,13 @@ import AboutPage from '~/components/about/AboutPage.vue'
 import type { AboutTarget } from '~/components/about/AboutView.vue'
 import RoutePage from '~/components/settings/RoutePage.vue'
 import { goBack } from '~/components/settings/back'
+import { usePlacesStatus } from '~/components/settings/usePlacesStatus'
 import { ROUTE } from '~/lib/routes'
 
 const router = useRouter()
 const back = () => goBack(router, ROUTE.SETTINGS_ABOUT, window.history.state?.back)
+
+const { status } = usePlacesStatus()
 
 const TO: Record<Exclude<AboutTarget, 'source'>, string> = {
   credits: ROUTE.SETTINGS_CREDITS,
@@ -21,6 +24,6 @@ const TO: Record<Exclude<AboutTarget, 'source'>, string> = {
 
 <template>
   <RoutePage :title="t('about.title')" testid="settings-about" @back="back">
-    <AboutPage :data-date="null" @open="(target) => router.push(TO[target])" />
+    <AboutPage :data-date="status?.dataDate ?? null" @open="(target) => router.push(TO[target])" />
   </RoutePage>
 </template>
