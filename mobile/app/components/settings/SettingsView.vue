@@ -9,8 +9,10 @@ import SettingRow from './SettingRow.vue'
 import SwitchRow from './SwitchRow.vue'
 import type { SettingsChange, SettingsTarget, SettingsValues, TextSize, Theme, Units } from './settingsModel'
 
-defineProps<{ values: SettingsValues; summaries: { alerts: string; account: string; data: string } }>()
-const emit = defineEmits<{ change: [change: SettingsChange]; open: [target: SettingsTarget] }>()
+// `adChoices`: the advertising network's consent kit says the person must be able to change their choice (decision I-38);
+// the row opens Google's own form (`adChoices`). Never shown where the network is absent.
+withDefaults(defineProps<{ values: SettingsValues; summaries: { alerts: string; account: string; data: string }; adChoices?: boolean }>(), { adChoices: false })
+const emit = defineEmits<{ change: [change: SettingsChange]; open: [target: SettingsTarget]; adChoices: [] }>()
 
 const units = computed(() => [
   { value: 'mi' as Units, label: t('settings.units_mi') },
@@ -73,6 +75,13 @@ const sizes = computed(() => [
       <SettingRow :label="t('settings.alerts')" :summary="summaries.alerts" testid="settings-row-alerts" @open="emit('open', 'alerts')" />
       <SettingRow :label="t('settings.account')" :summary="summaries.account" testid="settings-row-account" @open="emit('open', 'account')" />
       <SettingRow :label="t('settings.data')" :summary="summaries.data" testid="settings-row-data" @open="emit('open', 'data')" />
+      <SettingRow
+        v-if="adChoices"
+        :label="t('settings.ad_choices')"
+        :summary="t('settings.ad_choices_summary')"
+        testid="settings-row-ad-choices"
+        @open="emit('adChoices')"
+      />
       <SettingRow :label="t('settings.about')" testid="settings-row-about" @open="emit('open', 'about')" />
     </nav>
   </div>

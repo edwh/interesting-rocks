@@ -207,7 +207,8 @@ export const useAlertsStore = defineStore('alerts', () => {
   const offer = ref<OfferRecord | null>(null)
   /** The small card of the first Locate after "Not now". */
   const offerCard = ref(false)
-  let offerDecided = false
+  // Reactive: the network's advertisement waits for the offer to be decided and closed (decision I-38).
+  const offerDecided = ref(false)
   let fromNotification = false
   const exploringAvailable = (): boolean => state.value.capabilities?.backgroundService === true
   /**
@@ -230,7 +231,7 @@ export const useAlertsStore = defineStore('alerts', () => {
   /** Decided once per start, at the first moment the Welcome sheet is out of the way. */
   function considerOffer(): void {
     const n = nav.value
-    if (offerDecided || !handedOver.value || offer.value === null || n === null) return
+    if (offerDecided.value || !handedOver.value || offer.value === null || n === null) return
     const d = decideOffer({
       record: offer.value,
       exploringAvailable: offerModeNow() !== null,
@@ -241,7 +242,7 @@ export const useAlertsStore = defineStore('alerts', () => {
       fromOutside: fromNotification || (n.openedByLink?.() ?? false),
     })
     if (d === 'wait') return
-    offerDecided = true
+    offerDecided.value = true
     // Said once per start, for the emulator scripts (which cannot read the screen) and the browser tests.
     services.beacon.emit('alerts-offer', { decision: d })
     if (d === 'settled') void setOffer('done')
@@ -372,6 +373,8 @@ export const useAlertsStore = defineStore('alerts', () => {
     attachNavigation, stageB, controller, chain,
     /** The first-start offer (I-27): the stored answer, the Locate card, and what their buttons do. */
     offer, offerCard, offerActions,
+    /** The offer has been decided this start and is not open (decision I-38: no network advert before then). */
+    offerSettled: computed(() => offerDecided.value && !ui.has(LAYER.OFFER)),
     /** What the offer turns on: 'exploring', 'whileOpen' on an iPhone (I-22), or null where nothing is offered. */
     offerMode,
     /** "Mark visited" on the card: true once the visit is written. The confirmation is the caller's (nearby.visited_done). */

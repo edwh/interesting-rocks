@@ -10,8 +10,10 @@ export interface PackageLicence {
   holder?: string
   /** Native libraries: the Maven coordinates the row covers ("group:artifact version"). */
   parts?: string[]
-  /** The decision that accepts terms outside the allow-list (only I-13, Google Play services). */
+  /** The decision that accepts terms outside the allow-list (I-13 Google Play services, I-38 Google's advertising kits). */
   terms?: string
+  /** Only in an Android build with the advertising kit (decision I-38). */
+  ads?: boolean
 }
 
 export interface LicenceFile {
@@ -33,6 +35,7 @@ export interface ExtraLicence {
   holder?: string
   parts?: string[]
   terms?: string
+  ads?: boolean
 }
 
 export function moduleFile(id: string): string | null

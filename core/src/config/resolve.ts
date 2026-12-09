@@ -18,6 +18,8 @@ export interface BuildDefaults {
   serverUrl?: string
   dataUrl?: string
   tileUrl?: string
+  /** The AdMob banner unit this build asks for, '' or absent for none (decision I-38). Not an address, not overridable. */
+  adBannerUnit?: string
 }
 
 export interface RefusedAddress {

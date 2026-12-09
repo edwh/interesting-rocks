@@ -29,6 +29,8 @@ export interface SlotInput {
   list: readonly Ad[] | null
   nowMs: number
   offsetMinutes: number
+  /** The network's banner is on the screen over the slot (decision I-38); absent or false: it is not. */
+  networkShown?: boolean
 }
 
 /** One source of things to show. The first source that offers something fills the slot. */
@@ -40,11 +42,15 @@ export const listSource: SlotSource = (i) => {
   return ad === null ? null : { kind: 'ad', source: 'list', ad }
 }
 
+/** The network's banner (I-21 item 1, decision I-38): first, whenever it is on the screen. */
+export const networkSource: SlotSource = (i) => (i.networkShown === true ? NETWORK : null)
+const NETWORK: SlotFill = Object.freeze({ kind: 'network' }) as SlotFill
+
 /**
- * What the slot shows. Sources are asked in order (a network banner, when one is fitted, goes before the list); with
- * no connection, or when none offers anything, the placeholder (I-21 item 3).
+ * What the slot shows. Sources are asked in order (the network's banner, then the owner's list); with no connection,
+ * or when none offers anything, the placeholder (I-21 item 3).
  */
-export function chooseFill(i: SlotInput, sources: readonly SlotSource[] = [listSource]): SlotFill {
+export function chooseFill(i: SlotInput, sources: readonly SlotSource[] = [networkSource, listSource]): SlotFill {
   if (!i.online) return PLACEHOLDER
   for (const s of sources) {
     const f = s(i)

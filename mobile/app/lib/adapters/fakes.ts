@@ -3,6 +3,7 @@
 import { resolveConfig } from '@rocks/core/config'
 import type { BuildDefaults, RuntimeConfig } from '@rocks/core/config'
 import type { DataInstaller, PointsStore, Services, StorageFactory } from '@rocks/core/ports'
+import { FakeAdNetwork } from './adNetwork/fake'
 import { FakeAds } from './ads/fake'
 import { FakeAlerts } from './alerts/fake'
 import { FakeAppLife } from './appLife/fake'
@@ -36,6 +37,8 @@ export interface Fakes {
   links: FakeLinks
   alerts: FakeAlerts
   ads: FakeAds
+  /** Absent ('browser') unless a test makes a network of its own: the slot then behaves exactly as before the network. */
+  adNetwork: FakeAdNetwork
   geocoder: FakeGeocoder
   log: FakeLog
   beacon: FakeBeacon
@@ -87,6 +90,7 @@ export function fakeServices(over: Partial<Services> = {}, config: Partial<Runti
     links: new FakeLinks(),
     alerts: new FakeAlerts(),
     ads: new FakeAds(() => clock.now()),
+    adNetwork: new FakeAdNetwork('browser'),
     geocoder: new FakeGeocoder(),
     log: new FakeLog(),
     beacon: new FakeBeacon(),

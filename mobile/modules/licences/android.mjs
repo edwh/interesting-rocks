@@ -21,6 +21,19 @@
 
 /** The command whose report is the list (the release build's runtime classpath, as the APK gets it). */
 export const GRADLE_ARGS = ['--no-daemon', '-q', ':app:dependencies', '--configuration', 'releaseRuntimeClasspath']
+/**
+ * The command whose report is the list of a build with the advertising kit (decision I-38). The debug build always
+ * carries the kit, and a release given the AdMob ids carries exactly the same libraries, so its runtime classpath is
+ * that list (kept as `resolvedWithAds`). A rule marked `ads: true` covers only libraries of the kit's: it must cover
+ * something in that list and nothing in the release list, which is how the check knows that a release made without
+ * the ids carries none of the kit.
+ */
+export const GRADLE_ARGS_ADS = ['--no-daemon', '-q', ':app:dependencies', '--configuration', 'debugRuntimeClasspath']
+
+/** Every dependency of the two lists, sorted and without repeats. */
+export function allDependencies(file) {
+  return [...new Set([...(file.resolved?.dependencies ?? []), ...(file.resolvedWithAds?.dependencies ?? [])])].sort()
+}
 
 /** A dependency as one string: `group:artifact:version`, or `project :name`. */
 export function depId(d) {
@@ -73,19 +86,27 @@ function patternRe(p) {
   return new RegExp(`^${p.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`)
 }
 
-/** True when the rule covers the dependency: a pattern `group:artifact` (Maven) or `project :name` (Gradle project). */
+/**
+ * True when the rule covers the dependency: a pattern `group:artifact` (Maven) or `project :name` (Gradle project),
+ * and none of the rule's `except` patterns (a wide rule leaving a narrower one its part, as Play services leaves the
+ * advertising kit's libraries to the rule of decision I-38).
+ */
 export function ruleCovers(rule, dep) {
   const subject = dep.kind === 'project' ? `project :${dep.name}` : `${dep.group}:${dep.artifact}`
-  return (rule.match ?? []).some((p) => patternRe(p).test(subject))
+  return (rule.match ?? []).some((p) => patternRe(p).test(subject)) && !(rule.except ?? []).some((p) => patternRe(p).test(subject))
 }
 
 /**
  * Which rule covers each dependency, and what is wrong with the coverage.
  * @param {AndroidLicences} file
- * @param {string[]} [deps] the resolved list (default: the one in the file)
+ * @param {string[]} [deps] the resolved list (default: both lists in the file, the release's and the advertising kit's)
+ * @param {string[]} [releaseDeps] which of them the release build has (default: the file's release list when `deps`
+ *   is not given, else all of `deps`)
  * @returns {{ byRule: Map<string, Dependency[]>, problems: string[] }}
  */
-export function coverage(file, deps = file.resolved?.dependencies ?? []) {
+export function coverage(file, deps, releaseDeps) {
+  const release = new Set(releaseDeps ?? (deps === undefined ? (file.resolved?.dependencies ?? []) : deps))
+  deps = deps ?? allDependencies(file)
   const problems = []
   const rules = file.rules ?? []
   /** @type {Map<string, Dependency[]>} */
@@ -104,11 +125,20 @@ export function coverage(file, deps = file.resolved?.dependencies ?? []) {
       continue
     }
     const hits = rules.filter((r) => ruleCovers(r, d))
-    if (hits.length === 0) problems.push(`${s} is in the release build, but no rule in scripts/app/android-licences.json covers it`)
+    const where = release.has(s) ? 'the release build' : 'a build with the advertising kit'
+    if (hits.length === 0) problems.push(`${s} is in ${where}, but no rule in scripts/app/android-licences.json covers it`)
     else if (hits.length > 1) problems.push(`${s} is covered by more than one rule (${hits.map((r) => r.id).join(', ')})`)
-    else byRule.get(hits[0].id)?.push(d)
+    else {
+      byRule.get(hits[0].id)?.push(d)
+      if (hits[0].ads === true && release.has(s)) problems.push(`rule ${hits[0].id} is the advertising kit's, but covers ${s} in the release build (a release without the AdMob ids must carry none of the kit)`)
+    }
   }
-  for (const r of rules) if ((byRule.get(r.id) ?? []).length === 0) problems.push(`rule ${r.id} covers nothing in the release build: remove it or fix its pattern`)
+  for (const r of rules) {
+    const covered = byRule.get(r.id) ?? []
+    if (r.ads === true) {
+      if (covered.length === 0) problems.push(`rule ${r.id} covers nothing in a build with the advertising kit: remove it or fix its pattern`)
+    } else if (!covered.some((d) => release.has(depId(d)))) problems.push(`rule ${r.id} covers nothing in the release build: remove it or fix its pattern`)
+  }
   return { byRule, problems }
 }
 
@@ -122,8 +152,8 @@ export function coverage(file, deps = file.resolved?.dependencies ?? []) {
  * @param {string[]} [deps]
  * @returns {{ rows: AndroidRow[], problems: string[] }}
  */
-export function androidRows(file, read, deps) {
-  const { byRule, problems } = coverage(file, deps)
+export function androidRows(file, read, deps, releaseDeps) {
+  const { byRule, problems } = coverage(file, deps, releaseDeps)
   const rows = []
   for (const r of file.rules ?? []) {
     const covered = byRule.get(r.id) ?? []
@@ -155,6 +185,7 @@ export function androidRows(file, read, deps) {
       text: r.notice ? `${r.notice.trim()}\n\n${body}` : body,
     }
     if (r.terms) row.terms = r.terms
+    if (r.ads === true) row.ads = true
     rows.push(row)
   }
   return { rows, problems }

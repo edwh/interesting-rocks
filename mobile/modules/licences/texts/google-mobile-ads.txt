@@ -1,0 +1,10 @@
+Google Mobile Ads and Google's consent kit are not open source.
+
+An Android build of the app that shows Google's advertisements (decision I-38) carries the Google Mobile Ads kit
+(play-services-ads, with play-services-ads-api, play-services-ads-identifier, play-services-appset and the
+play-services-measurement libraries it needs) and Google's consent kit, the User Messaging Platform
+(user-messaging-platform), with com.google.android.play:hsdp, which the Mobile Ads kit needs. A build without the
+advertisements carries none of them. These libraries are made by Google LLC and are used under Google's own terms,
+the Android Software Development Kit License Agreement:
+
+https://developer.android.com/studio/terms

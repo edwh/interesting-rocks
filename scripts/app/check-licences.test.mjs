@@ -277,7 +277,9 @@ test('ST-LIC-13 a Gradle dependency with no android-licences rule fails the chec
 test('ST-LIC-14 a native library outside the allow-list fails unless it is the accepted exception, Play services under Google\'s terms (I-13); every rule needs a holder, a link and a text [REQ-13][REQ-01]', () => {
   const deps = parseGradleDependencies(GRADLE_REPORT)
   const withRules = (rules) => ({ rules, resolved: { command: 'x', dependencies: deps } })
-  assert.deepEqual(Object.keys(TERMS), ['I-13'])
+  // The accepted exceptions, each a decision: Play services (I-13) and, since 9 December 2026, Google's Mobile Ads and
+  // consent kits in a build with adverts (I-38; ST-LIC-19 holds that it covers only those).
+  assert.deepEqual(Object.keys(TERMS), ['I-13', 'I-38'])
   // Without the named decision, Google's terms are outside the allow-list.
   const noTerms = RULES.rules.map((r) => (r.id === 'play' ? { ...r, terms: undefined } : r))
   assert.ok(checkAndroid(withRules(noTerms), READ).some((p) => /Google Play services.*outside the allow-list/.test(p)))
@@ -381,4 +383,62 @@ test('ST-LIC-18 a licence text read with Windows line endings gets the same id a
   assert.equal(b.texts[b.packages[0].textId], lf)
   const own = collectLicences([`${APP}/node_modules/vue/dist/vue.js`], tree({ ...files, [`${APP}/node_modules/vue/LICENSE`]: MIT_TEXT.replace(/\n/g, '\r\n') }), {})
   assert.equal(own.texts[own.packages[0].textId], MIT_TEXT.replace(/\r\n/g, '\n'))
+})
+
+// The advertising kit (decision I-38): a build with it has a second list; a rule marked `ads` covers only that list.
+const ADS_RULE = {
+  id: 'ads', ads: true, match: ['com.google.android.gms:play-services-ads', 'com.google.android.ump:user-messaging-platform'],
+  name: "Google Mobile Ads and Google's consent kit", licence: 'Android Software Development Kit License', terms: 'I-38',
+  holder: 'Google LLC', homepage: 'https://developer.android.com/studio/terms', text: 'google.txt',
+}
+const PLAY_EXCEPT = { ...RULES.rules[2], except: ['com.google.android.gms:play-services-ads'] }
+const KIT = ['com.google.android.gms:play-services-ads:25.4.0', 'com.google.android.ump:user-messaging-platform:4.0.0']
+
+test('ST-LIC-19 the kit\'s rule covers what only a build with adverts has, under its own decision; Play services leaves it those parts [REQ-13][REQ-18]', () => {
+  const release = parseGradleDependencies(GRADLE_REPORT)
+  const file = { rules: [RULES.rules[0], RULES.rules[1], PLAY_EXCEPT, RULES.rules[3], ADS_RULE], resolved: { command: 'x', dependencies: release }, resolvedWithAds: { command: 'y', dependencies: [...release, ...KIT].sort() } }
+  assert.deepEqual(checkAndroid(file, READ), [])
+  const { rows } = androidRows(file, READ)
+  const kit = rows.find((r) => r.name === ADS_RULE.name)
+  assert.equal(kit.terms, 'I-38')
+  assert.equal(kit.ads, true)
+  assert.deepEqual(kit.parts, ['com.google.android.gms:play-services-ads 25.4.0', 'com.google.android.ump:user-messaging-platform 4.0.0'])
+  assert.equal(rows.find((r) => r.name === 'Google Play services').ads, undefined)
+  // Without the exception, Play services would claim the ads library as well: two rules.
+  const both = { ...file, rules: file.rules.map((r) => (r.id === 'play' ? RULES.rules[2] : r)) }
+  assert.ok(checkAndroid(both, READ).some((p) => /play-services-ads:25\.4\.0 is covered by more than one rule \(play, ads\)/.test(p)))
+  // The decision covers only the kit: another library cannot borrow I-38.
+  const borrowed = file.rules.map((r) => (r.id === 'kotlin' ? { ...r, licence: 'Proprietary', terms: 'I-38' } : r))
+  assert.ok(checkAndroid({ ...file, rules: borrowed }, READ).some((p) => /^Kotlin.*Proprietary/.test(p)))
+})
+
+test('ST-LIC-20 a release made without the ids carries none of the kit: a kit rule covering the release list fails, as does one covering nothing, and a kit library with no rule [REQ-13][REQ-18]', () => {
+  const release = parseGradleDependencies(GRADLE_REPORT)
+  const rules = [RULES.rules[0], RULES.rules[1], PLAY_EXCEPT, RULES.rules[3], ADS_RULE]
+  // the kit has slipped into the release list
+  const leaked = { rules, resolved: { command: 'x', dependencies: [...release, KIT[0]].sort() }, resolvedWithAds: { command: 'y', dependencies: [...release, ...KIT].sort() } }
+  assert.ok(checkAndroid(leaked, READ).some((p) => /rule ads is the advertising kit's, but covers com\.google\.android\.gms:play-services-ads:25\.4\.0 in the release build/.test(p)))
+  // no list with the kit at all: the kit's rule covers nothing
+  const none = { rules, resolved: { command: 'x', dependencies: release } }
+  assert.ok(checkAndroid(none, READ).includes('rule ads covers nothing in a build with the advertising kit: remove it or fix its pattern'))
+  // a library only the kit's build has, which no rule covers
+  const stray = { rules, resolved: { command: 'x', dependencies: release }, resolvedWithAds: { command: 'y', dependencies: [...release, ...KIT, 'org.example:adlib:1.0'].sort() } }
+  assert.ok(checkAndroid(stray, READ).includes('org.example:adlib:1.0 is in a build with the advertising kit, but no rule in scripts/app/android-licences.json covers it'))
+  // a rule not marked as the kit's that covers only the kit's build is refused like any rule covering nothing in the release
+  const unmarked = { ...stray, rules: [...rules, { ...RULES.rules[0], id: 'adlib', match: ['org.example:adlib'] }] }
+  assert.ok(checkAndroid(unmarked, READ).includes('rule adlib covers nothing in the release build: remove it or fix its pattern'))
+})
+
+test('ST-LIC-21 the committed rules: the kit\'s list is the debug build\'s, it holds the Mobile Ads and consent kits and the plugin, and the release list holds none of them [REQ-13][REQ-18]', () => {
+  const android = JSON.parse(readFileSync(ANDROID_PATH, 'utf8'))
+  assert.match(android.resolvedWithAds.command, /debugRuntimeClasspath/)
+  const kit = ['com.google.android.gms:play-services-ads:', 'com.google.android.ump:user-messaging-platform:', 'project :capacitor-community-admob']
+  for (const must of kit) {
+    assert.ok(android.resolvedWithAds.dependencies.some((d) => d.startsWith(must)), `${must} is in the list with the kit`)
+    assert.ok(!android.resolved.dependencies.some((d) => d.startsWith(must)), `${must} is not in the release list`)
+  }
+  assert.deepEqual(coverage(android).problems, [])
+  const ads = android.rules.find((r) => r.terms === 'I-38')
+  assert.equal(ads.ads, true)
+  assert.equal(licenceAllowed(ads.licence), false, 'the kits are not listed as open source')
 })

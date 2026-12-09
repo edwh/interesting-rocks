@@ -3,13 +3,26 @@
 // the layout decides when it shows and keeps everything else above it (--ad-slot-h). With an advertisement the whole
 // slot is one link, opened through the links port with exactly the list's address; with the placeholder it is quiet
 // words, not a link and not focusable, at the same height, so nothing moves when an advertisement comes or goes.
-import { computed, inject, onMounted, ref, watch } from 'vue'
+//
+// The advertising network (decision I-38), where this copy of the app has it (an Android build with Google's kit): its
+// banner is drawn natively over this slot, so the slot says, every time something changes, whether it is on the screen
+// and uncovered (lib/ads/cover.ts), and shows nothing of its own while the banner is there. Anything that opens over
+// the screen (a sheet, a layer, the menu, a dialog), the keyboard, anything else standing over the slot, the app going
+// off the screen and the slot itself going takes the banner off; under it the slot shows the owner's advertisement or
+// the placeholder as before. Where the network is absent (a browser, an iPhone or iPad, an Android release without the
+// AdMob ids) none of this runs.
+import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { t } from '@rocks/core/text'
 import { ACCOUNT_ACCESS_KEY } from '~/lib/account/access'
+import { bannerHold, slotCovered, takesText } from '~/lib/ads/cover'
 import { useServices } from '~/composables/useServices'
+import { useAdNetworkStore } from '~/stores/adNetwork'
 import { useAdsStore } from '~/stores/ads'
+import { useUiStore } from '~/stores/ui'
 
+const props = withDefaults(defineProps<{ networkReady?: boolean }>(), { networkReady: false })
 const ads = useAdsStore()
+const net = useAdNetworkStore()
 const { links, log } = useServices()
 // The account side, when the app provides it, runs the ads job on the sync engine (taken here: inject works in setup).
 const sync = inject(ACCOUNT_ACCESS_KEY, null)?.sync ?? null
@@ -35,12 +48,81 @@ function open(e: Event): void {
 onMounted(() => {
   void ads.start(sync)
 })
+
+// ---- the network's banner (decision I-38) ----
+const root = ref<HTMLElement | null>(null)
+const typing = ref(false)
+const covered = ref(false)
+const visible = ref(typeof document === 'undefined' || document.visibilityState !== 'hidden')
+const width = ref(0)
+let ui: ReturnType<typeof useUiStore> | null = null
+let looking: ReturnType<typeof setTimeout> | null = null
+
+function measure(): void {
+  const el = root.value
+  if (el === null || typeof document === 'undefined') return
+  width.value = el.getBoundingClientRect().width || (typeof window === 'undefined' ? 0 : window.innerWidth)
+  covered.value = typeof document.elementFromPoint === 'function' && slotCovered(el, (x, y) => document.elementFromPoint(x, y))
+}
+/** Looks now, and once more when an opening or closing layer has had time to settle. */
+function look(): void {
+  measure()
+  if (looking !== null) clearTimeout(looking)
+  looking = setTimeout(() => {
+    looking = null
+    measure()
+  }, 250)
+}
+const onFocus = (): void => {
+  typing.value = takesText(document.activeElement)
+}
+const onVisibility = (): void => {
+  visible.value = document.visibilityState !== 'hidden'
+}
+
+if (!net.absent) {
+  ui = useUiStore()
+  const u = ui
+  const hold = computed(() =>
+    bannerHold({
+      slotShown: true,
+      firstStartDone: props.networkReady,
+      layersOpen: u.depth,
+      typing: typing.value,
+      covered: covered.value,
+      online: ads.online,
+      visible: visible.value,
+    }),
+  )
+  watch([hold, width], ([h, w]) => void net.want(h === null, w).catch(() => undefined), { flush: 'post' })
+  watch([() => u.depth, () => u.toasts.length, () => props.networkReady], look, { flush: 'post' })
+  onMounted(() => {
+    look()
+    document.addEventListener('focusin', onFocus)
+    document.addEventListener('focusout', onFocus)
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('resize', look)
+    void net.want(hold.value === null, width.value).catch(() => undefined)
+  })
+  onBeforeUnmount(() => {
+    if (looking !== null) clearTimeout(looking)
+    document.removeEventListener('focusin', onFocus)
+    document.removeEventListener('focusout', onFocus)
+    document.removeEventListener('visibilitychange', onVisibility)
+    window.removeEventListener('resize', look)
+    // The slot goes (a screen without it): the banner goes with it.
+    void net.want(false, width.value).catch(() => undefined)
+  })
+}
+const networkShown = computed(() => ads.fill.kind === 'network')
 </script>
 
 <template>
-  <aside class="ad-slot" data-testid="ad-slot" :data-fill="ad ? 'ad' : 'placeholder'" :aria-label="t('ad.label')">
+  <aside ref="root" class="ad-slot" data-testid="ad-slot" :data-fill="networkShown ? 'network' : ad ? 'ad' : 'placeholder'" :aria-label="t('ad.label')">
+    <!-- The network's banner is drawn by the phone over this place; the slot keeps it clear and shows nothing of its own. -->
+    <div v-if="networkShown" class="ad-network" data-testid="ad-slot-network" />
     <a
-      v-if="ad"
+      v-else-if="ad"
       class="ad-link"
       data-testid="ad-slot-link"
       :href="ad.url"
@@ -91,6 +173,7 @@ onMounted(() => {
   color: inherit; text-decoration: none;
 }
 .ad-quiet { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
+.ad-network { height: 100%; }
 /* A wide window (ux.md 1.5): the strip keeps its place along the bottom; what is in it stays a phone's width, in the middle. */
 .is-wide .ad-link, .is-wide .ad-quiet { max-width: 36rem; margin: 0 auto; }
 .ad-link:focus-visible { outline: 3px solid var(--sand); outline-offset: -3px; }

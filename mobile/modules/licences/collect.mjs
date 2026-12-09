@@ -147,6 +147,8 @@ export function collectLicences(ids, reader, o = {}) {
     if (typeof e.holder === 'string' && e.holder !== '') more.holder = e.holder
     if (Array.isArray(e.parts) && e.parts.length > 0) more.parts = [...e.parts]
     if (typeof e.terms === 'string' && e.terms !== '') more.terms = e.terms
+    // only in an Android build with the advertising kit (decision I-38)
+    if (e.ads === true) more.ads = true
     add({ name: e.name, version: e.version, licence: e.licence, homepage: e.homepage, ...more }, e.text)
   }
 

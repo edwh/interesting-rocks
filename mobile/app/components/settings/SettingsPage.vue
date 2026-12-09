@@ -8,7 +8,10 @@ import { computed } from 'vue'
 import { t } from '@rocks/core/text'
 import { alertsSub } from '~/components/menu/menuRows'
 import { useAlertsChrome } from '~/composables/useAlertsChrome'
+import { useServices } from '~/composables/useServices'
 import { useAccountStore } from '~/stores/account'
+import { useAdNetworkStore } from '~/stores/adNetwork'
+import { useUiStore } from '~/stores/ui'
 import { useSettingsStore } from '~/stores/settings'
 import SettingsView from './SettingsView.vue'
 import type { SettingsChange, SettingsTarget, SettingsValues } from './settingsModel'
@@ -28,13 +31,26 @@ const values = computed<SettingsValues>(() => {
 function change(c: SettingsChange): void {
   settings.change(c)
 }
+
+// "Advertising choices" (decision I-38): Google's form, offered when its consent kit says the choice must be changeable.
+const net = useAdNetworkStore()
+const ui = useUiStore()
+const { log } = useServices()
+function adChoices(): void {
+  net.showChoices().catch((e: unknown) => {
+    log.warn('ads', 'the advertising choices could not be opened', { error: e instanceof Error ? e.message : String(e) })
+    ui.toast(t('settings.ad_choices_failed'))
+  })
+}
 </script>
 
 <template>
   <SettingsView
     :values="values"
     :summaries="{ alerts: alertsSub(chrome.menuState.value), account: accountSummary, data: dataSummary }"
+    :ad-choices="net.choicesOffered"
     @change="change"
     @open="(target) => emit('open', target)"
+    @ad-choices="adChoices"
   />
 </template>

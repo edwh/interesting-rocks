@@ -2259,6 +2259,13 @@ Tests:
 | `account_out` | Not signed in |
 | `data` | Places on this phone |
 | `about` | About |
+| `ad_choices` | Advertising choices |
+| `ad_choices_summary` | Google's form |
+| `ad_choices_failed` | The advertising choices could not be opened. Try again later. |
+
+The "Advertising choices" row (decision I-38) stands before About, and only in an Android build with Google's
+advertising kit where Google's consent kit says the person must be able to change their choice (in the UK and the
+European Economic Area, for example). It opens Google's own form; whatever is chosen there applies at once.
 
 Rules: every control applies at once and is remembered; Units and Online map detail change the map and list
 without a restart; "Online map detail" off removes the OpenStreetMap tiles and shows only the overview map
@@ -2329,7 +2336,10 @@ attribution strip (S-03).
 The native libraries of the APK (AndroidX, Kotlin, SQLCipher, Cordova, the Android halves of the plugins, Google Play
 services) are rows of the same list, from `scripts/app/android-licences.json` (review 2, AP-04). A native row has no
 single version when it covers several libraries; open, it shows the holder and the libraries it covers before the
-text. Google Play services is not open source (decision I-13): its row says so and links Google's terms.
+text. Google Play services is not open source (decision I-13): its row says so and links Google's terms. The rows of
+the advertising kit (decision I-38: Google Mobile Ads and Google's consent kit, also not open source, and the
+libraries only they bring) say `ads_only` under their licence: they are in the list of every copy, but only an
+Android build with adverts carries them.
 
 | key (prefix `licences.`) | text |
 |---|---|
@@ -2339,6 +2349,7 @@ text. Google Play services is not open source (decision I-13): its row says so a
 | `includes` | Includes |
 | `terms` | Not open source: used under its maker's own terms. |
 | `terms_link` | Read the terms |
+| `ads_only` | Only in Android versions that show Google's advertisements. |
 
 **Privacy notice.** Plain words, one page, rendered from `core/text/privacy.en-GB.md`; the server serves the same
 file at its privacy page (the Appendix). `{owner}` and `{contact}` come from the build's owner configuration and

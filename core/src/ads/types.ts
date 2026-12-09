@@ -23,8 +23,11 @@ export interface Ad {
   until?: string
 }
 
-/** What the slot shows: an advertisement from the owner's list, or the quiet placeholder. */
-export type SlotFill = { kind: 'ad'; source: 'list'; ad: Ad } | { kind: 'placeholder' }
+/**
+ * What the slot shows: the advertising network's banner (I-21 item 1, decision I-38; drawn natively over the slot, so
+ * the slot itself shows nothing under it), an advertisement from the owner's list, or the quiet placeholder.
+ */
+export type SlotFill = { kind: 'network' } | { kind: 'ad'; source: 'list'; ad: Ad } | { kind: 'placeholder' }
 
 export const PLACEHOLDER: SlotFill = Object.freeze({ kind: 'placeholder' }) as SlotFill
 

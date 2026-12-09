@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { SAMPLE_BANNER_ID } from '../scripts/app/ad-ids.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = join(here, '..')
@@ -52,6 +53,12 @@ export function readBuildInfo(env = process.env) {
     serverUrl: env.IR_SERVER_URL ?? '',
     dataUrl: env.IR_DATA_URL ?? '',
     tileUrl: env.IR_TILE_URL ?? '',
+    /**
+     * The AdMob banner unit the app asks for (decision I-38): a release asks for the one in IR_ADMOB_BANNER_ID, or for
+     * none ('': a release without the advertising kit); every other build asks only for Google's test unit, which can
+     * only ever show test adverts. Used only where the build carries the kit (an Android build; see adapters/adNetwork).
+     */
+    adBannerUnit: build === 'release' ? (env.IR_ADMOB_BANNER_ID ?? '').trim() : SAMPLE_BANNER_ID,
     /** Folder holding the snapshot copied into the app; '' means mobile/public/data/snapshot is used as it is. */
     bundledData: env.IR_BUNDLED_DATA ?? '',
     /** Nuxt output folder; the e2e build uses .output-e2e. */

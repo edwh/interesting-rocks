@@ -47,6 +47,8 @@ export interface PackageLicence {
   parts?: string[]
   /** The decision that accepts terms outside the allow-list (I-13: Google Play services, not open source). */
   terms?: string
+  /** Only in an Android build with the advertising kit (decision I-38). */
+  ads?: boolean
 }
 
 export interface CreditLayer {

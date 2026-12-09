@@ -1,4 +1,5 @@
 import type { RuntimeConfig } from '../config/types'
+import type { AdNetworkPort } from './adNetwork'
 import type { AdsPort } from './ads'
 import type { AlertsPort } from './alerts'
 import type { Clock } from './clock'
@@ -43,6 +44,8 @@ export interface Services {
   alerts: AlertsPort
   /** The owner's list of advertisements (REQ-18). */
   ads: AdsPort
+  /** The advertising network's banner (decision I-38): Android builds with Google's kit only; elsewhere it is absent. */
+  adNetwork: AdNetworkPort
   geocoder: GeocoderPort
   log: AppLog
   beacon: BeaconPort

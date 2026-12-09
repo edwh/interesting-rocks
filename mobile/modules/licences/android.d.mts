@@ -14,11 +14,17 @@ export interface AndroidRule {
   notice?: string
   terms?: string
   note?: string
+  /** Patterns the rule leaves to another rule. */
+  except?: string[]
+  /** Only in a build with the advertising kit (decision I-38). */
+  ads?: boolean
 }
 
 export interface AndroidLicences {
   rules: AndroidRule[]
   resolved: { command: string; dependencies: string[] }
+  /** The runtime list of a build with the advertising kit (decision I-38). */
+  resolvedWithAds?: { command: string; dependencies: string[] }
 }
 
 export interface AndroidRow {
@@ -30,6 +36,8 @@ export interface AndroidRow {
   holder?: string
   parts?: string[]
   terms?: string
+  /** Only in Android builds with the advertising kit (decision I-38). */
+  ads?: boolean
 }
 
 export interface AndroidReader {
@@ -38,9 +46,11 @@ export interface AndroidReader {
 }
 
 export const GRADLE_ARGS: string[]
+export const GRADLE_ARGS_ADS: string[]
+export function allDependencies(file: AndroidLicences): string[]
 export function depId(d: Dependency): string
 export function parseDepId(s: string): Dependency | null
 export function parseGradleDependencies(text: string): string[]
 export function ruleCovers(rule: AndroidRule, dep: Dependency): boolean
-export function coverage(file: AndroidLicences, deps?: string[]): { byRule: Map<string, Dependency[]>; problems: string[] }
-export function androidRows(file: AndroidLicences, read: AndroidReader, deps?: string[]): { rows: AndroidRow[]; problems: string[] }
+export function coverage(file: AndroidLicences, deps?: string[], releaseDeps?: string[]): { byRule: Map<string, Dependency[]>; problems: string[] }
+export function androidRows(file: AndroidLicences, read: AndroidReader, deps?: string[], releaseDeps?: string[]): { rows: AndroidRow[]; problems: string[] }

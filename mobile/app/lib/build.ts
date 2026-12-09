@@ -13,6 +13,7 @@ declare const __IR_WEBSITE_URL__: string
 declare const __IR_SERVER_URL__: string
 declare const __IR_DATA_URL__: string
 declare const __IR_TILE_URL__: string
+declare const __IR_AD_BANNER_UNIT__: string
 
 const KINDS: readonly string[] = ['release', 'debug', 'e2e']
 
@@ -32,5 +33,6 @@ export function buildDefaults(): BuildDefaults {
     serverUrl: given(__IR_SERVER_URL__),
     dataUrl: given(__IR_DATA_URL__),
     tileUrl: given(__IR_TILE_URL__),
+    adBannerUnit: typeof __IR_AD_BANNER_UNIT__ === 'string' ? __IR_AD_BANNER_UNIT__ : '',
   }
 }

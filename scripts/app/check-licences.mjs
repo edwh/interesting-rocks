@@ -29,7 +29,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { GRADLE_ARGS, androidRows, parseGradleDependencies } from '../../mobile/modules/licences/android.mjs'
+import { GRADLE_ARGS, GRADLE_ARGS_ADS, androidRows, parseGradleDependencies } from '../../mobile/modules/licences/android.mjs'
 import { npmPackageReader } from '../../mobile/modules/licences/collect.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -46,6 +46,8 @@ const ANDROID_DIR = join(ROOT, 'mobile', 'android')
  */
 export const TERMS = {
   'I-13': { name: 'Google Play services', licence: 'Android Software Development Kit License' },
+  // I-38: Google's Mobile Ads and consent kits, only in a build with the advertising kit (LICENSE-ADDITIONAL-PERMISSIONS.md).
+  'I-38': { name: "Google Mobile Ads and Google's consent kit", licence: 'Android Software Development Kit License' },
 }
 
 /** The project's own packages (mobile/plugins), under the repository's own licence (decision I-30). */
@@ -174,8 +176,8 @@ export function androidReader() {
  * @param {string[]} [deps] the resolved list to check against (default: the file's)
  * @returns {string[]} problems
  */
-export function checkAndroid(file, read, deps) {
-  const { rows, problems } = androidRows(file, read, deps)
+export function checkAndroid(file, read, deps, releaseDeps) {
+  const { rows, problems } = androidRows(file, read, deps, releaseDeps)
   for (const r of rows) {
     const who = r.version ? `${r.name}@${r.version}` : r.name
     if (!r.licence) problems.push(`${who} (a native library) has no licence`)
@@ -200,8 +202,8 @@ function androidHome() {
 }
 
 /** What Gradle resolves now for the release build, or an error. */
-function runGradle(sdk) {
-  const r = spawnSync('./gradlew', GRADLE_ARGS, { cwd: ANDROID_DIR, env: { ...process.env, ANDROID_HOME: sdk }, encoding: 'utf8', timeout: 900_000, maxBuffer: 64 * 1024 * 1024 })
+function runGradle(sdk, args = GRADLE_ARGS) {
+  const r = spawnSync('./gradlew', args, { cwd: ANDROID_DIR, env: { ...process.env, ANDROID_HOME: sdk }, encoding: 'utf8', timeout: 900_000, maxBuffer: 64 * 1024 * 1024 })
   if (r.status !== 0) return { error: `gradle failed (${r.error?.message ?? `exit ${r.status}`}): ${(r.stderr || r.stdout || '').trim().split('\n').slice(-5).join(' | ')}` }
   return { text: r.stdout }
 }
@@ -268,6 +270,9 @@ export function main(argv = process.argv.slice(2)) {
   let deps = android.resolved?.dependencies ?? []
   let source = 'the resolved list kept in android-licences.json'
   let report = null
+  // The list of a build with the advertising kit (decision I-38): kept in the file, compared with Gradle's when Gradle runs.
+  let adsDeps = android.resolvedWithAds?.dependencies ?? []
+  let adsReport = null
   const saved = argValue(argv, '--gradle-output', null)
   if (saved !== null) {
     report = { text: readFileSync(saved, 'utf8') }
@@ -276,9 +281,29 @@ export function main(argv = process.argv.slice(2)) {
     const sdk = androidHome()
     if (sdk !== null && existsSync(join(ANDROID_DIR, 'gradlew'))) {
       report = runGradle(sdk)
+      adsReport = runGradle(sdk, GRADLE_ARGS_ADS)
       source = 'Gradle report of this checkout'
     } else {
       source += ' (no Android SDK here, Gradle not run)'
+    }
+  }
+  if (adsReport !== null) {
+    let liveAds = null
+    if (adsReport.error) problems.push(adsReport.error)
+    else {
+      try {
+        liveAds = parseGradleDependencies(adsReport.text)
+      } catch (e) {
+        problems.push(String(e.message))
+      }
+    }
+    if (liveAds !== null) {
+      if (argv.includes('--refresh-android')) {
+        android.resolvedWithAds = { command: `cd mobile/android && ANDROID_HOME=$HOME/Android/Sdk ./gradlew ${GRADLE_ARGS_ADS.join(' ')}`, ...android.resolvedWithAds, dependencies: liveAds }
+      } else if (JSON.stringify(liveAds) !== JSON.stringify(adsDeps)) {
+        problems.push("the resolved list of a build with the advertising kit in scripts/app/android-licences.json is not Gradle's: run node scripts/app/check-licences.mjs --refresh-android")
+      }
+      adsDeps = liveAds
     }
   }
   if (report !== null) {
@@ -305,8 +330,9 @@ export function main(argv = process.argv.slice(2)) {
     }
   }
   if (report === null || deps.length > 0) {
-    problems.push(...checkAndroid(android, read, deps))
-    problems.push(...checkAndroidInList(list, androidRows(android, read, deps).rows))
+    const all = [...new Set([...deps, ...adsDeps])].sort()
+    problems.push(...checkAndroid(android, read, all, deps))
+    problems.push(...checkAndroidInList(list, androidRows(android, read, all, deps).rows))
   }
 
   for (const p of problems) console.log(`FAIL ${p}`)
@@ -316,6 +342,7 @@ export function main(argv = process.argv.slice(2)) {
   }
   console.log(`licences: ${list.packages.length} shipped packages inside the allow-list, build-only tree clear`)
   console.log(`android: ${deps.length} native dependencies of the release build, each covered by a rule (${source})`)
+  console.log(`android: ${adsDeps.length} native dependencies of a build with the advertising kit, each covered by a rule; none of the kit's in the release build`)
   return 0
 }
 

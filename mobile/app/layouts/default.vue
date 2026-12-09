@@ -17,10 +17,13 @@ import { useRoute } from 'vue-router'
 import { DRAWER_WIDTH, LAYER, SIDE_PANEL_WIDTH } from '@rocks/core/nav'
 import { useBackButton } from '~/composables/useBackButton'
 import { ROUTE } from '~/lib/routes'
+import { useAdNetworkStore } from '~/stores/adNetwork'
 import { useAdHoldsStore } from '~/stores/ads'
+import { useAlertsStore } from '~/stores/alerts'
 import { useAppStore } from '~/stores/app'
 import { useLayoutStore } from '~/stores/layout'
 import { useMapStore } from '~/stores/map'
+import { useSettingsStore } from '~/stores/settings'
 import { useUiStore } from '~/stores/ui'
 import AdSlot from '~/components/ads/AdSlot.vue'
 import AppToasts from '~/components/ui/AppToasts.vue'
@@ -46,10 +49,17 @@ const adShown = computed(() => mapVisible.value && !NO_AD_ROUTES.includes(route.
 
 const layout = useLayoutStore()
 const mapStore = useMapStore()
+// The advertising network (decision I-38): where this copy of the app has it, its banner waits until the Welcome sheet
+// and the offer of nearby alerts are done with this start; the slot grows to the banner's height when that is taller.
+// Where it is absent (a browser, an iPhone or iPad, an Android release without the AdMob ids) neither ever changes.
+const net = useAdNetworkStore()
+const settings = useSettingsStore()
+const networkReady = computed(() => !net.absent && settings.welcomeSeen && !ui.has(LAYER.WELCOME) && useAlertsStore().offerSettled)
 const rootStyle = computed(() => ({
   '--side-w': `${SIDE_PANEL_WIDTH}px`,
   '--drawer-w': `${DRAWER_WIDTH}px`,
   '--cover-left': `${layout.coverLeft}px`,
+  '--ad-slot-inner': `${net.slotHeight}px`,
 }))
 // The map brings a place into the part a side panel leaves (show on the map, the card's own pin).
 watch(() => layout.coverLeft, (px) => mapStore.setCoverLeft(px), { immediate: true })
@@ -69,13 +79,14 @@ watch(() => layout.coverLeft, (px) => mapStore.setCoverLeft(px), { immediate: tr
       <AppToasts />
       <StartScreen v-if="!mapVisible" :fatal="fatal" :progress="progress" @retry="app.retry()" @reinstall="app.reinstall()" />
     </div>
-    <AdSlot v-if="adShown" />
+    <AdSlot v-if="adShown" :network-ready="networkReady" />
   </div>
 </template>
 
 <style scoped>
 .app-root { --ad-slot-h: 0px; position: fixed; inset: 0; overflow: hidden; }
-.app-root.has-ad { --ad-slot-h: calc(50px + var(--safe-bottom)); }
+/* --ad-slot-inner is 50 px, or the network banner's height when that is taller (at most 90 px; decision I-38). */
+.app-root.has-ad { --ad-slot-h: calc(var(--ad-slot-inner, 50px) + var(--safe-bottom)); }
 /* contain: layout makes the frame the containing block of its fixed descendants, so their inset 0 ends at the slot. */
 .app-frame { position: absolute; top: 0; left: 0; right: 0; bottom: var(--ad-slot-h); contain: layout; overflow: hidden; }
 /* With the slot showing, the slot clears the gesture bar: inside the frame the bottom inset is 0. */

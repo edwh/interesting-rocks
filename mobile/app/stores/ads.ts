@@ -10,6 +10,7 @@ import type { Ad, SlotFill } from '@rocks/core/ads'
 import type { AdsRefresh, Cancel } from '@rocks/core/ports'
 import type { SyncJob, SyncReason } from '@rocks/core/sync'
 import { useServices } from '~/composables/useServices'
+import { useAdNetworkStore } from './adNetwork'
 
 /** What the store needs of the account side's sync access (lib/account/access.ts SyncAccess). */
 export interface AdsSyncAccess {
@@ -28,12 +29,15 @@ export const useAdsStore = defineStore('ads', () => {
   let cancels: Cancel[] = []
   let unregister: (() => void) | null = null
 
+  // The network's banner, when it is on the screen over the slot, goes first (decision I-38).
+  const adNetwork = useAdNetworkStore()
   const fill = computed<SlotFill>(() =>
     chooseFill({
       online: online.value,
       list: config.dataUrl === '' ? null : kept.value,
       nowMs: nowMs.value,
       offsetMinutes: clock.offsetMinutes(nowMs.value),
+      networkShown: adNetwork.shown,
     }),
   )
   function took(r: AdsRefresh): void {

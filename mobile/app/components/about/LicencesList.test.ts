@@ -66,6 +66,21 @@ describe('LicencesList', () => {
     expect(w.emitted('open-link')).toEqual([['https://developer.android.com/studio/terms']])
   })
 
+  it('CT-LIC-04 a row of the advertising kit says it is only in the Android versions with Google\'s advertisements (I-38) [REQ-13][REQ-18]', () => {
+    const kit = {
+      packages: [
+        { name: "Google Mobile Ads and Google's consent kit", version: '', licence: 'Android Software Development Kit License', homepage: 'https://developer.android.com/studio/terms', textId: 'g', terms: 'I-38', ads: true },
+        { name: 'vue', version: '3.5.44', licence: 'MIT', homepage: 'https://vuejs.org/', textId: 'm' },
+      ],
+      texts: { g: 'Google Mobile Ads and Google\'s consent kit are not open source.', m: 'MIT licence text' },
+    }
+    const w = mount(LicencesList, { props: { file: kit, loading: false } })
+    const only = w.findAll('[data-testid=licence-ads-only]')
+    expect(only).toHaveLength(1)
+    expect(only[0]!.text()).toBe(t('licences.ads_only'))
+    expect(w.get('[data-testid="licence-Google Mobile Ads and Google\'s consent kit"]').text()).toContain(t('licences.terms'))
+  })
+
   it('CT-LIC-02 says it is loading, and says so when the list cannot be read [REQ-13]', () => {
     expect(mount(LicencesList, { props: { file: null, loading: true } }).get('[role=status]').text()).toBe(t('common.loading'))
     expect(mount(LicencesList, { props: { file: null, loading: false } }).get('[role=alert]').text()).toBe(t('error.unknown'))

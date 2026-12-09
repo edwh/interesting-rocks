@@ -67,4 +67,17 @@ describe('SettingsView', () => {
     // "Suggest a data source" is reached only through About (D-UX-12).
     expect(w.text()).not.toContain(t('about.suggest'))
   })
+
+  it('CT-SETTINGS-10 "Advertising choices" shows only when the consent kit says the choice must be changeable, before About, and asks for Google\'s form (I-38) [REQ-18]', async () => {
+    expect(view().find('[data-testid=settings-row-ad-choices]').exists()).toBe(false)
+    const w = mount(SettingsView, { props: { values, summaries, adChoices: true } })
+    const row = w.get('[data-testid=settings-row-ad-choices]')
+    expect(row.text()).toBe(`${t('settings.ad_choices')}${t('settings.ad_choices_summary')}`)
+    expect(t('settings.ad_choices')).toBe('Advertising choices')
+    const order = w.findAll('.settings-rows > *').map((r) => r.attributes('data-testid'))
+    expect(order.slice(-2)).toEqual(['settings-row-ad-choices', 'settings-row-about'])
+    await row.trigger('click')
+    expect(w.emitted('adChoices')).toHaveLength(1)
+    expect(w.emitted('open')).toBeUndefined()
+  })
 })

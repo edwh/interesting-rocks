@@ -33,6 +33,7 @@ function toggle(key: string): void {
           <span class="licence-name">{{ p.name }}</span>
           <span class="licence-meta">{{ p.version ? `${p.version} · ${p.licence}` : p.licence }}</span>
           <span v-if="p.terms" class="licence-meta licence-terms">{{ t('licences.terms') }}</span>
+          <span v-if="p.ads" class="licence-meta licence-ads" data-testid="licence-ads-only">{{ t('licences.ads_only') }}</span>
           <Icon :name="open === `${p.name}@${p.version}` ? 'chevron-up' : 'chevron-down'" />
         </button>
         <template v-if="open === `${p.name}@${p.version}`">
@@ -63,7 +64,7 @@ function toggle(key: string): void {
 .licence-name { flex: 1 1 auto; font-size: var(--fs-body); line-height: var(--lh-body); }
 .licence-meta { margin: 0 0 var(--s-2); color: var(--muted); font-size: var(--fs-small); line-height: var(--lh-small); }
 .licence-head .licence-meta { margin: 0; }
-.licence-terms { flex-basis: 100%; }
+.licence-terms, .licence-ads { flex-basis: 100%; }
 .licence-link-row { margin: 0 0 var(--s-2); }
 .licence-link-row a { color: inherit; display: inline-block; min-height: var(--target); line-height: var(--target); }
 .licence-parts {

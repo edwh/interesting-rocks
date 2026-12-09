@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ROTATE_MS, adsForDay, chooseAd, chooseFill, listSource, sameFill } from './choose'
+import { ROTATE_MS, adsForDay, chooseAd, chooseFill, listSource, networkSource, sameFill } from './choose'
 import type { SlotSource } from './choose'
 import { PLACEHOLDER } from './types'
 import type { Ad } from './types'
@@ -72,5 +72,18 @@ describe('choosing what the slot shows', () => {
     expect(sameFill(a, { kind: 'ad', source: 'list', ad: ad('b') })).toBe(false)
     expect(sameFill(a, PLACEHOLDER)).toBe(false)
     expect(sameFill(PLACEHOLDER, { kind: 'placeholder' })).toBe(true)
+  })
+
+  it('CU-ADS-17 the network banner on the screen goes before the owner\'s list; not shown, the list or the placeholder as before; offline, the placeholder [REQ-18]', () => {
+    const input = { online: true, list: [ad('a')], nowMs: NOON, offsetMinutes: 0 }
+    expect(chooseFill({ ...input, networkShown: true })).toEqual({ kind: 'network' })
+    expect(chooseFill({ ...input, list: null, networkShown: true })).toEqual({ kind: 'network' })
+    expect(chooseFill({ ...input, networkShown: false })).toEqual({ kind: 'ad', source: 'list', ad: ad('a') })
+    expect(chooseFill(input)).toEqual({ kind: 'ad', source: 'list', ad: ad('a') })
+    expect(chooseFill({ ...input, list: null, networkShown: false })).toEqual(PLACEHOLDER)
+    expect(chooseFill({ ...input, online: false, networkShown: true })).toEqual(PLACEHOLDER)
+    expect(networkSource({ ...input, networkShown: true })).toEqual({ kind: 'network' })
+    expect(sameFill({ kind: 'network' }, { kind: 'network' })).toBe(true)
+    expect(sameFill({ kind: 'network' }, PLACEHOLDER)).toBe(false)
   })
 })
