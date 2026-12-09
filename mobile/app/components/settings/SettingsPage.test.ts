@@ -8,6 +8,7 @@ import type { AlertsState } from '~/components/menu/menuRows'
 import { SERVICES_KEY } from '~/composables/useServices'
 import { SETTINGS_KEY } from '~/lib/settings'
 import { makeTestApp } from '~/lib/storeTestkit'
+import { useAccountStore } from '~/stores/account'
 import { useSettingsStore } from '~/stores/settings'
 import SettingsPage from './SettingsPage.vue'
 
@@ -51,6 +52,15 @@ describe('SettingsPage', () => {
     menuState.value = 'problem'
     await flushPromises()
     expect(alertsRow()).toBe(`${t('settings.alerts')}${t('menu.alerts_problem')}`)
+  })
+
+  it('CT-SETTINGS-08 the Account row says Not signed in, or the signed-in address, following the account store [REQ-07]', async () => {
+    const { w } = page()
+    const accountRow = () => w.findAll('.setting-row')[1]?.text()
+    expect(accountRow()).toBe(`${t('settings.account')}${t('settings.account_out')}`)
+    useAccountStore().account = { email: 'me@example.org', createdDay: '2026-12-01', reviewer: false, syncId: 'abcdefgh' }
+    await flushPromises()
+    expect(accountRow()).toBe(`${t('settings.account')}me@example.org`)
   })
 
   it('CT-SETTINGS-06 the alerts and account rows say what this version has, the places row its count; rows are raised [REQ-04]', async () => {
