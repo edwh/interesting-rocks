@@ -112,7 +112,7 @@ import { androidCallFrom } from '~/lib/store'
 const android = androidCallFrom(useRuntimeConfig().public)
 
 const TITLE = 'Interesting Rocks: the app and the map of odd corners of Britain'
-const BLURB = `A phone app with ${fmt(PLACE_TOTAL)} interesting places in Britain: land art, prehistoric sites, holy wells, follies, plaques and more. It carries the whole map and works with no signal.`
+const BLURB = `A phone app with ${fmt(PLACE_TOTAL)} interesting places in Britain: land art, prehistoric sites, holy wells, follies, plaques and more. Works offline.`
 const IMAGE_ALT = 'The Interesting Rocks app: a map of Britain and the card for the Angel of the North.'
 useHead({ title: TITLE, link: [{ rel: 'canonical', href: 'https://interesting-rocks.org/' }] })
 useSeoMeta({
