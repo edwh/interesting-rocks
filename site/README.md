@@ -3,7 +3,7 @@
 The public site at https://interesting-rocks.org (requirement REQ-19, reading 12 in
 `docs/app/requirements.md`). Its whole message is: get the app. It has
 
-- a **home page** with the calls to install (Android coming soon to Google Play, iPhone app to follow), real
+- a **home page** with the calls to install (the Android app in beta testing, iPhone app to follow), real
   pictures of the app, what the app does today, where the places come from, and what is coming;
 - a **reduced web map** at `/map/`, with a bar that stays on screen steering to the app;
 - a **credits and licences page** at `/credits/`;
@@ -25,7 +25,7 @@ The site's own files are in `site/` and `scripts/site/`. The full web map (`inde
 | `app/pages/credits.vue` | credits and licences, made from `data/layers.json` |
 | `app/pages/not-found.vue`, `app/error.vue` | the page not found (written out as `404.html`) |
 | `app/components/` | header, footer, the calls to install (`InstallCalls.vue`), the bar on the map page (`AppBar.vue`), pins |
-| `app/lib/store.ts` | the Android call: a link only for a real Google Play address |
+| `app/lib/store.ts` | the Android call and its three states (ask to join the beta, join link, store link) |
 | `app/lib/map/` | pins, the source links and licence links (the full map's wording), types |
 | `app/assets/site.css` | the look: the app's colours and fonts, the shapes of the web map |
 | `public/images/app-*.webp` | pictures of the app (see "Pictures") |
@@ -71,10 +71,11 @@ themselves) check, in `e2e/`:
 
 - `generate.pw.ts`: the site generates; every page and picture is there; the data is copied from the repository
   byte for byte and holds only tier 1; no font service, script host or analytics address is anywhere in the output; the
-  Google Play value is only ever a Google Play address;
-- `home.pw.ts`: the calls to install; the iPhone app is to follow; the page is honest about Google Play; the numbers are
-  the data's; what is coming says it is coming; no exclamation marks; a `/#place-id` link goes on to the map; and, in a
-  second build with the Google Play address set, the Android call becomes the store link;
+  Android call's three states, and that the two Google Play values count only as Google Play addresses;
+- `home.pw.ts`: the calls to install: the Android beta by invitation (the email, its subject, and the sentence beside
+  it), the iPhone app to follow; the page is honest about Google Play; the numbers are the data's; what is coming says it
+  is coming; no exclamation marks; a `/#place-id` link goes on to the map; and, in two more builds, the Android call with
+  a public join link for the beta, and with the store address set (with the beta link too: the store link wins);
 - `network.pw.ts`: no request goes to any host but the site itself on the home, credits and not-found pages; the map page
   adds only the tile host and the photo hosts; Geograph photos come from the site; no cookie and no local storage;
 - `map.pw.ts`: the reduced map draws places from the real tier 1 data; none of the removed controls are there; the
@@ -119,22 +120,35 @@ whose names are fingerprinted, are cached for a year; `/fonts/`, whose names are
 at the top of the new site block (it then logs the site's own pages with the same filtering), then validate as the
 caddy user (`sudo -u caddy caddy validate --config /etc/caddy/Caddyfile`) and reload.
 
-## Setting the Google Play address
+## The Android call
 
-The Android app is in private testing, so the site says "coming soon to Google Play" and the call is **not a link**. It
-becomes the store link when **one value** is set: `runtimeConfig.public.androidStoreUrl` in `nuxt.config.ts`, which the
-build reads from the environment:
+The Android app is in beta testing on Google Play, by invitation (Play's internal testing: a tester's Google account
+address is added to the list of testers, and that person can then install the app from a link). The Android call has
+three states, chosen by **two values**, `runtimeConfig.public.androidBetaUrl` and `runtimeConfig.public.androidStoreUrl`
+in `nuxt.config.ts`, which the build reads from the environment:
+
+| State | Set | The call (home page, map card) | The bar on the map page |
+|---|---|---|---|
+| By invitation (today) | neither | "Android beta / Ask to join by email": an email to `hello@interesting-rocks.org` with the subject "Please add me to the Interesting Rocks Android beta". Beside it on the home page: "To join the beta, email us the Google account address your Android phone uses. We add it to the testers and send you the link to install the app. We use the address only for that." | "Android beta: ask to join", to the home page's "Get Interesting Rocks" section (so the person reads what to send first) |
+| A public join link | `NUXT_PUBLIC_ANDROID_BETA_URL` | "Join the Android beta", linking there. Beside it: "Join the beta on Google Play, then install the app from there." | "Join the Android beta", linking there |
+| Public on Google Play | `NUXT_PUBLIC_ANDROID_STORE_URL` | "Get the app on Google Play", the store link; no sentence beside it | "Get it on Google Play" |
 
 ```
+NUXT_PUBLIC_ANDROID_BETA_URL='https://play.google.com/apps/testing/io.github.edwh.interestingrocks' scripts/site/build-site.sh
 NUXT_PUBLIC_ANDROID_STORE_URL='https://play.google.com/store/apps/details?id=io.github.edwh.interestingrocks' \
   scripts/site/build-site.sh
 ```
 
-(or put the address in `nuxt.config.ts` in place of `''`). Only an address of the form
-`https://play.google.com/store/apps/details?id=...` counts; anything else leaves the call as "coming soon". With it set,
-the home page's two calls and the bar on the map page change: Android becomes "Get the app on Google Play" and links to
-the store; the iPhone call still says "iPhone app to follow". The explanatory note about private testing disappears.
-The build script says which of the two it built.
+(or put the address in `nuxt.config.ts` in place of `''`). The beta value counts only if it is an
+`https://play.google.com/...` address, and the store value only if it is of the form
+`https://play.google.com/store/apps/details?id=...`; anything else is ignored. If both are set, the store link wins. In
+the first two states the hero line says "A phone app and a map, in beta testing on Android" and the closing section
+says "The Android app is in beta testing on Google Play, and you can help test it. The iPhone app will follow."; with
+the store address set they say "A phone app and a map" and "The Android app is on Google Play. The iPhone app will
+follow." The iPhone call says "iPhone app to follow" in every state. The build script says which state it built.
+
+The address `hello@interesting-rocks.org` must be a mailbox someone reads; the email is the whole of the by-invitation
+process (add the address to the internal testers list in the Play Console, then reply with the opt-in link).
 
 **Google's badge rules.** The wording and shapes here are the site's own and imitate no badge. When the app is public,
 Google asks that the link to the store listing use its official "Get it on Google Play" badge, so before launch:
