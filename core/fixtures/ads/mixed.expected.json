@@ -1,0 +1,24 @@
+{
+  "ids": ["good-one", "good-two"],
+  "ignored": 1,
+  "dropped": [
+    { "index": 1, "reason": "not_an_object" },
+    { "index": 2, "reason": "id" },
+    { "index": 3, "reason": "id" },
+    { "index": 4, "reason": "advertiser" },
+    { "index": 5, "reason": "advertiser" },
+    { "index": 6, "reason": "title" },
+    { "index": 7, "reason": "title" },
+    { "index": 8, "reason": "text" },
+    { "index": 9, "reason": "url" },
+    { "index": 10, "reason": "url" },
+    { "index": 11, "reason": "url" },
+    { "index": 12, "reason": "image" },
+    { "index": 13, "reason": "image" },
+    { "index": 14, "reason": "image" },
+    { "index": 15, "reason": "from" },
+    { "index": 16, "reason": "until" },
+    { "index": 17, "reason": "dates_reversed" },
+    { "index": 18, "reason": "duplicate_id" }
+  ]
+}

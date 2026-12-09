@@ -1,0 +1,29 @@
+{
+  "v": 1,
+  "ads": [
+    {
+      "id": "stone-walks",
+      "advertiser": "Dale Stone Walks",
+      "title": "Guided walks to the dry-stone sculptures",
+      "text": "Small groups, every Saturday from April. Boots needed, no experience.",
+      "url": "https://walks.example.org/sculpture-trail?from=app",
+      "image": "ads/stone-walks.png"
+    },
+    {
+      "id": "tea-room",
+      "advertiser": "The Old Quarry Tea Room",
+      "title": "Cake and a view of the quarry",
+      "url": "https://tearoom.example.org/"
+    },
+    {
+      "id": "winter-talks",
+      "advertiser": "Rock Talks",
+      "title": "Winter talks on land art",
+      "text": "Six evenings, online and free.",
+      "url": "https://talks.example.org/winter",
+      "from": "2026-12-01",
+      "until": "2027-02-28",
+      "colour": "ignored: an unknown field"
+    }
+  ]
+}

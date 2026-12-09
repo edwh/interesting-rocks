@@ -1,0 +1,27 @@
+{
+  "v": 1,
+  "note": "an unknown top-level field is ignored",
+  "ads": [
+    { "id": "good-one", "advertiser": "Good Advertiser", "title": "A fine day out", "url": "https://good.example.org/" },
+    "not an object",
+    { "advertiser": "No Id", "title": "Missing id", "url": "https://x.example.org/" },
+    { "id": "has space", "advertiser": "Bad Id", "title": "Id with a space", "url": "https://x.example.org/" },
+    { "id": "no-advertiser", "title": "No advertiser", "url": "https://x.example.org/" },
+    { "id": "html-advertiser", "advertiser": "<b>Bold</b>", "title": "Markup in the name", "url": "https://x.example.org/" },
+    { "id": "empty-title", "advertiser": "Someone", "title": "   ", "url": "https://x.example.org/" },
+    { "id": "long-title", "advertiser": "Someone", "title": "This title is far too long to fit the slot and goes past sixty", "url": "https://x.example.org/" },
+    { "id": "long-text", "advertiser": "Someone", "title": "Fine title", "text": "This text is far too long for the slot: it runs on and on past the ninety characters it may have", "url": "https://x.example.org/" },
+    { "id": "http-url", "advertiser": "Someone", "title": "Plain http", "url": "http://x.example.org/" },
+    { "id": "js-url", "advertiser": "Someone", "title": "Script address", "url": "javascript:alert(1)" },
+    { "id": "user-url", "advertiser": "Someone", "title": "A user name in the address", "url": "https://good.example.org@evil.example.net/" },
+    { "id": "abs-image", "advertiser": "Someone", "title": "Picture elsewhere", "url": "https://x.example.org/", "image": "https://tracker.example.net/pixel.png" },
+    { "id": "up-image", "advertiser": "Someone", "title": "Picture above the data", "url": "https://x.example.org/", "image": "../secret.png" },
+    { "id": "root-image", "advertiser": "Someone", "title": "Picture from the root", "url": "https://x.example.org/", "image": "/ads/a.png" },
+    { "id": "bad-from", "advertiser": "Someone", "title": "Bad first day", "url": "https://x.example.org/", "from": "2026-02-30" },
+    { "id": "bad-until", "advertiser": "Someone", "title": "Bad last day", "url": "https://x.example.org/", "until": "next week" },
+    { "id": "reversed", "advertiser": "Someone", "title": "Ends before it starts", "url": "https://x.example.org/", "from": "2026-12-10", "until": "2026-12-01" },
+    { "id": "good-one", "advertiser": "Again", "title": "Same id twice", "url": "https://again.example.org/" },
+    { "id": "good-two", "advertiser": "Café Ëmile", "title": "Accents are plain text – and so is a dash", "text": "Open 9 to 5, £3 a cup.", "url": "https://two.example.org/menu#tea", "image": "ads/cafe_2.jpg", "until": "2027-01-31" },
+    { "id": "past-twenty", "advertiser": "Too Late", "title": "The twenty-first entry is not read", "url": "https://late.example.org/" }
+  ]
+}
