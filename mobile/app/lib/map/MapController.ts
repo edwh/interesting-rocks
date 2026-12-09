@@ -96,6 +96,8 @@ export class MapController {
   private heading: number | null = null
   /** True while a move we started is under way, so it is not mistaken for the person's own. */
   private programmatic = false
+  private zoomTarget: number | null = null
+  private zoomTargetTimer: Cancel | null = null
   private dotGate: Throttled<Fix> | null = null
   private coneGate: Throttled<{ fix: Fix | null; heading: number | null }> | null = null
 
@@ -144,7 +146,10 @@ export class MapController {
     else map.fitBounds(start.bounds, { padding: [start.padding, start.padding], animate: false })
 
     map.on('moveend', () => this.onMoveEnd())
-    map.on('zoomend', () => this.position?.refreshCircle(this.fix))
+    map.on('zoomend', () => {
+      this.position?.refreshCircle(this.fix)
+      this.continueZoom(map)
+    })
     map.on('click', (e: L.LeafletMouseEvent) => this.tap(e.containerPoint))
     map.on('dragstart', () => this.followEvent('drag'))
     map.on('zoomstart', () => {
@@ -248,8 +253,35 @@ export class MapController {
     map.fitBounds([[b.minLat, b.minLon], [b.maxLat, b.maxLon]], { padding: [o.padding, o.padding], maxZoom: o.maxZoom, animate: !this.d.reducedMotion() })
   }
 
+  /**
+   * A zoom button. Leaflet does nothing with a zoom asked for while a zoom animation runs, and its zoom is the old one
+   * until the animation ends, so a second tap would be lost (or ask for the same level again). The level asked for is
+   * kept: the next tap starts from it, and the map goes on to it when the animation ends. It is forgotten after a second.
+   */
   zoomBy(delta: 1 | -1): void {
-    this.map?.setZoom(Math.max(4, Math.min(19, (this.map?.getZoom() ?? 5) + delta)))
+    const map = this.map
+    if (map === null) return
+    const from = this.zoomTarget ?? map.getZoom()
+    const next = Math.max(4, Math.min(19, from + delta))
+    if (next === from) return
+    this.zoomTarget = next
+    this.zoomTargetTimer?.()
+    this.zoomTargetTimer = this.d.clock.after(1000, () => {
+      this.zoomTarget = null
+      this.zoomTargetTimer = null
+    })
+    map.setZoom(next)
+  }
+
+  /** The animation ended: go on to the level the last tap asked for, if the map is not there yet. */
+  private continueZoom(map: L.Map): void {
+    const want = this.zoomTarget
+    if (want === null) return
+    if (map.getZoom() === want) {
+      this.zoomTarget = null
+      this.zoomTargetTimer?.()
+      this.zoomTargetTimer = null
+    } else map.setZoom(want)
   }
 
   /** The online tiles over the overview, or off. */
@@ -283,6 +315,7 @@ export class MapController {
     this.filterTimer?.()
     this.moveTimer?.()
     this.busyTimer?.()
+    this.zoomTargetTimer?.()
     this.dotGate?.cancel()
     this.coneGate?.cancel()
     this.canvas?.hide()

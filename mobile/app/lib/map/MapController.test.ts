@@ -531,3 +531,52 @@ describe('MapController: move events', () => {
     expect(Number.isInteger(m.box.lo0)).toBe(true)
   })
 })
+
+describe('MapController: the zoom buttons', () => {
+  /** Leaflet answers a zoom asked during a zoom animation with "already on it" and does nothing (Map._tryAnimatedZoom). */
+  function animating(s: ReturnType<typeof setup>) {
+    const real = s.map.setZoom.bind(s.map)
+    const asked: number[] = []
+    let running: number | null = null
+    s.map.setZoom = ((z: number) => {
+      asked.push(z)
+      if (running === null) running = z
+      return s.map
+    }) as typeof s.map.setZoom
+    return {
+      asked,
+      finish: () => {
+        const z = running as number
+        running = null
+        real(z, { animate: false })
+      },
+    }
+  }
+
+  it('CT-MAP-32 a tap on a zoom button during a zoom animation is not lost: the map goes on to the zoom it asked for [REQ-03]', () => {
+    const s = setup()
+    const a = animating(s)
+    s.c.zoomBy(1)
+    s.c.zoomBy(1)
+    s.c.zoomBy(1)
+    a.finish()
+    expect(s.map.getZoom()).toBe(16)
+    a.finish()
+    expect(s.map.getZoom()).toBe(18)
+    // Nothing further is waiting: the next tap starts from where the map is.
+    s.c.zoomBy(-1)
+    a.finish()
+    expect(s.map.getZoom()).toBe(17)
+  })
+
+  it('CT-MAP-33 the zoom buttons stop at the closest and the widest zoom the map allows [REQ-03]', () => {
+    const s = setup({ saved: { lat: 51.38, lon: -2.36, zoom: 18 } })
+    const a = animating(s)
+    s.c.zoomBy(1)
+    s.c.zoomBy(1)
+    s.c.zoomBy(1)
+    a.finish()
+    expect(s.map.getZoom()).toBe(19)
+    expect(a.asked).toEqual([19])
+  })
+})
