@@ -22,6 +22,7 @@ import { curatedCandidates } from './curated.mjs'
 import { buildReport, renderMarkdown, reportJson } from './report.mjs'
 import { toItem, enqueue, judge, claudeRunner } from './judge.mjs'
 import { pruneRuns } from './retain.mjs'
+import { uncheckedSources, putPublicCopies } from './unchecked.mjs'
 import { readJson, writeJson, fileHash, copyFile, runName, folderBytes } from './util.mjs'
 
 /** The paths of a checker folder. */
@@ -150,9 +151,19 @@ export async function runCheck(o) {
       extraAlarms.push({ code: 'config:uncovered', level: 'config', layers: [], message: `the checker's settings do not match scripts/layers.config.json: ${pl.uncovered.join('; ')}` })
     }
 
+    // The sources only layers that are not checked read (the writers' layer: its work file holds fields derived from
+    // the owner's private inputs). No accepted copy of them is kept, and one an earlier version kept is removed; the
+    // build in the copy gets their public fields only.
+    const unchecked = uncheckedSources(pl.layerSources, config.notChecked)
+    for (const s of Object.keys(unchecked).sort()) {
+      const kept = path.join(p.baseline, `${s}.json`)
+      if (fs.existsSync(kept)) { fs.rmSync(kept); note(p, started, `removed the accepted copy of ${s}: only layers that are not checked read it (${unchecked[s].join(', ')})`) }
+      delete state.sources[s]
+    }
+    putPublicCopies({ repo: o.repo, tree, workLayers: config.workLayers, unchecked })
     // The starting point of every source: the accepted copy, or the working file when there is none yet or when
     // the working file was changed outside the checker since.
-    const allSources = [...new Set(Object.values(pl.layerSources).flat())].sort()
+    const allSources = [...new Set(Object.values(pl.layerSources).flat())].filter((s) => !unchecked[s]).sort()
     const workDir = path.join(o.repo, config.workLayers)
     const baselineHashes = {}
     for (const s of allSources) {

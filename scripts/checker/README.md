@@ -120,7 +120,10 @@ person when there are two), or orphaned.
 element vanished or moved shows up. Candidates for these layers (and for Goldsworthy) come only from what the
 existing fetches already bring in: works in the bulk layers credited to the layer's artists (those named in the
 settings, or with at least two works on the layer's list), not near or named like a listed work. The writers'
-layer is not checked: its inputs are private. Goldsworthy has no source records to re-read.
+layer is not checked: its inputs are private, and its work file holds a field derived from them that the map never
+publishes. The checker keeps no copy of a source that only unchecked layers read (one an earlier version kept is
+deleted, with a line in `notes.log`); the build in the copy gets that work file with only the fields the published
+data already carries. Goldsworthy has no source records to re-read.
 
 ## The AI step
 
