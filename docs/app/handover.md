@@ -147,7 +147,7 @@ permission; no public server yet; reports reviewed before they change the map; A
 
 ## The token pool
 
-The build draws on the Migrating Dragons pool, which other work shares. If the pool runs out, the build
+The build draws on a token pool that other work shares. If the pool runs out, the build
 stops where it is. Everything finished is committed. To carry on, start a session in this folder and say
 "continue the app build": the memory note `places-app-build`, this file and `design/decisions.md` say
 where it stands and what comes next.

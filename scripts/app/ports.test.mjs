@@ -10,7 +10,7 @@ import { MAIN_BASE, NAMES, checkFree, isMainCheckout, pickPorts, slotOf } from '
 const script = fileURLToPath(new URL('./ports.mjs', import.meta.url))
 
 test('ST-PORTS-01 the main checkout gets 7410 to 7415 in the order of the table [REQ-15]', () => {
-  const p = pickPorts({ root: '/home/edward/goldsworthy-map', main: true, env: {} })
+  const p = pickPorts({ root: '/srv/work/goldsworthy-map', main: true, env: {} })
   assert.deepEqual(p, { web: 7410, server: 7411, smtp: 7412, spare: 7413, 'emu-server': 7414, 'emu-smtp': 7415 })
   assert.equal(MAIN_BASE, 7410)
   assert.deepEqual(NAMES, ['web', 'server', 'smtp', 'spare', 'emu-server', 'emu-smtp'])

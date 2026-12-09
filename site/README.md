@@ -105,7 +105,7 @@ Publishing is a separate, later step. `scripts/site/deploy-site.sh` prints what 
 ```
 scripts/site/build-site.sh
 scripts/site/deploy-site.sh            # only prints: the files, the commands, and the Caddy entry
-scripts/site/deploy-site.sh --apply    # copies the files to kindphone:/var/www/interesting-rocks (rsync over ssh)
+IR_SITE_HOST=<ssh name of the web host> scripts/site/deploy-site.sh --apply    # copies the files to /var/www/interesting-rocks there (rsync over ssh)
 ```
 
 `--apply` copies the files and checks they arrived. It does not change the web server. The copy uses

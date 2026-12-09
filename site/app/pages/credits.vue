@@ -34,7 +34,7 @@
       </ul>
 
       <h2 id="code">The code</h2>
-      <p>The code of the site, the map and the app is free software under the GNU Affero General Public License, version 3. The source is at <a href="https://github.com/edwh/goldsworthy-map" rel="noopener">github.com/edwh/goldsworthy-map</a>. The data files keep their sources' licences, as listed above.</p>
+      <p>The code of the site, the map and the app is free software under the GNU Affero General Public License, version 3. The source is at <a href="https://github.com/edwh/interesting-rocks" rel="noopener">github.com/edwh/interesting-rocks</a>. The data files keep their sources' licences, as listed above.</p>
 
       <h2 id="not-used">Not used</h2>
       <p>Some well-known collections are not used, because their terms do not allow it: Atlas Obscura, the Woodland Trust Ancient Tree Inventory, the Megalithic Portal, the Ghostsigns archive, English Heritage's blue plaque data and the Milestone Society's database.</p>

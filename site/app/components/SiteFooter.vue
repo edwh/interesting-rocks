@@ -10,7 +10,7 @@
         <NuxtLink to="/credits/">Credits and licences</NuxtLink>
         <a href="/privacy">Privacy</a>
         <a href="/account/delete">Delete your account</a>
-        <a href="https://github.com/edwh/goldsworthy-map" rel="noopener">Source code</a>
+        <a href="https://github.com/edwh/interesting-rocks" rel="noopener">Source code</a>
       </nav>
     </div>
   </footer>

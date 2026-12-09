@@ -25,7 +25,7 @@ test.describe('the credits page', () => {
     for (const f of ['Newsreader', 'IBM Plex Sans', 'IBM Plex Mono']) expect(text).toContain(f)
     expect(text).toContain('SIL Open Font Licence')
     expect(text).toContain('GNU Affero General Public License, version 3')
-    await expect(page.getByRole('link', { name: 'github.com/edwh/goldsworthy-map' })).toHaveAttribute('href', 'https://github.com/edwh/goldsworthy-map')
+    await expect(page.getByRole('link', { name: 'github.com/edwh/interesting-rocks' })).toHaveAttribute('href', 'https://github.com/edwh/interesting-rocks')
     expect(text).toMatch(/Wikimedia Commons/)
     expect(text).toMatch(/Geograph/)
     // each licence text of the fonts is on the site

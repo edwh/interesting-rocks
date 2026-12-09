@@ -6,13 +6,14 @@
 #                                          web server's own configuration: that is the Caddy entry printed below, which
 #                                          is put in place by hand (and the web server reloaded) as a separate step.
 #
-# The host is the ssh alias "kindphone"; the folder there is /var/www/interesting-rocks. Run scripts/site/build-site.sh first.
+# The host is the ssh name in IR_SITE_HOST (needed for --apply); the folder there is /var/www/interesting-rocks.
+# Run scripts/site/build-site.sh first.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REPO=$(cd "$HERE/../.." && pwd)
 SRC="$REPO/build/site"
-HOST=kindphone
+HOST=${IR_SITE_HOST:-the-web-host}
 DEST=/var/www/interesting-rocks
 APPLY=0
 for a in "$@"; do
@@ -24,6 +25,7 @@ for a in "$@"; do
 done
 
 [ -f "$SRC/index.html" ] || { echo "deploy-site.sh: $SRC is not built; run scripts/site/build-site.sh" >&2; exit 1; }
+[ "$APPLY" = 0 ] || [ -n "${IR_SITE_HOST:-}" ] || { echo "deploy-site.sh: set IR_SITE_HOST to the ssh name of the web host" >&2; exit 1; }
 [ -f "$SRC/404.html" ] || { echo "deploy-site.sh: $SRC has no 404.html" >&2; exit 1; }
 
 # --no-owner --no-group: the files belong to the receiving user (root on the host), not to this machine's user id.
