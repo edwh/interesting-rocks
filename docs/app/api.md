@@ -524,7 +524,8 @@ the report has none. The switch is remembered on the phone for the next report. 
 position is sent, why, and how accurate it is, or that none will be sent (ux.md S-12).
 
 **Who sees it.** The author: E12, E13 and the download of their data (E19). The reviewer: E22 and the review pages, which show it as a
-distance and compass direction from the place's pin with its accuracy and a link that opens it on a map, and group a place's found-it
+distance and compass direction from the place's pin with its accuracy and a `geo:` link that opens it in the reviewer's own map
+program (never a web map's address, which would hand the position to that site: decision I-33), and group a place's found-it
 positions to show whether they agree with the pin. Never: the community status (section 9), the corrections export (section 14), any
 page or file other people can see, the server's logs. It is not a reviewable part: no `parts` entry, no review state.
 

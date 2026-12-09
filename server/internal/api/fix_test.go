@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -298,7 +299,7 @@ func TestReportFix(t *testing.T) {
 		page, _ := pageCSRF(t, h, c)
 		for _, want := range []string{
 			"The phone was 14 m north-west of the pin, accurate to 8 m.",
-			`href="https://www.openstreetmap.org/?mlat=51.50741&amp;mlon=-0.12771#map=18/51.50741/-0.12771"`,
+			`href="geo:51.50741,-0.12771"`,
 			"Where phones were when people found it",
 			"3 found-it positions. 2 of them are within their accuracy plus 30 m of the pin.",
 			"Their middle is 14 m north-west of the pin.",
@@ -309,8 +310,24 @@ func TestReportFix(t *testing.T) {
 				t.Fatalf("the page lacks %q:\n%s", want, page)
 			}
 		}
-		if strings.Contains(page, "mlat=51.5&amp;") || strings.Contains(page, "mlon=-0.2#") {
+		if strings.Contains(page, "geo:51.5,-0.2") {
 			t.Fatal("a could-not-find position is listed among the found-it ones")
+		}
+	})
+
+	t.Run("SV-FIX-09 I-31 a report's position stays on our pages: the review page's map links are geo: links and no position is in any outside address, so no other site receives it [REQ-14][REQ-10]", func(t *testing.T) {
+		anyAge(t)
+		h, _ := reviewHarness(t, testutil.Unlimited())
+		rkPost(t, h, rkAccount(h, "a@example.org"), rkRep("plaques-1201", "plaques").with("note", "Moss.", "fix", map[string]any{"lat": 51.50741, "lon": -0.12771, "accuracyM": 8}), 201)
+		page, _ := pageCSRF(t, h, reviewSession(t, h, owner))
+		if !strings.Contains(page, "accurate to 8 m") {
+			t.Fatalf("the fix is not on the page:\n%s", page)
+		}
+		if m := regexp.MustCompile(`(src|href|action)="https?://[^"]*`).FindString(page); m != "" {
+			t.Fatalf("the page links to another site: %s", m)
+		}
+		if strings.Contains(strings.ToLower(page), "openstreetmap") {
+			t.Fatal("the page names a map site the position would go to")
 		}
 	})
 }

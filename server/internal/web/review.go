@@ -27,8 +27,11 @@ type ReviewItem struct {
 	Fix                          *FixLine // where the report's phone was, if it says (decision I-31)
 }
 
-// FixLine is a sentence about where a phone was and a plain link that opens that position on a map.
-type FixLine struct{ Text, URL string }
+// FixLine is a sentence about where a phone was and a geo: link that opens that position in the reviewer's own map.
+type FixLine struct {
+	Text string
+	URL  template.URL
+}
 
 // FixGroup is a place's found-it positions: whether they agree with the pin, their middle, and the newest of them.
 type FixGroup struct {
@@ -216,10 +219,12 @@ func itemLines(it review.Item) []string {
 	return lines
 }
 
-// MapURL is a plain link that opens a position on OpenStreetMap's map, with a marker on it.
-func MapURL(lat, lon float64) string {
-	la, lo := strconv.FormatFloat(lat, 'f', -1, 64), strconv.FormatFloat(lon, 'f', -1, 64)
-	return "https://www.openstreetmap.org/?mlat=" + la + "&mlon=" + lo + "#map=18/" + la + "/" + lo
+// MapURL is a geo: link (RFC 5870) that opens a position in the reviewer's own map program. It is never the address
+// of a web map: the position would then reach that site's servers, and the privacy notice says only the reviewer
+// sees it, on our pages (decision I-33, review 3 WS-03). template.URL because html/template allows only http, https
+// and mailto links by itself; the text is built here from two numbers, so it can hold nothing else.
+func MapURL(lat, lon float64) template.URL {
+	return template.URL("geo:" + strconv.FormatFloat(lat, 'f', -1, 64) + "," + strconv.FormatFloat(lon, 'f', -1, 64))
 }
 
 // fixText says where a fix is from the pin: "{distance} m {direction}", or at the pin under a metre.
