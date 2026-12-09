@@ -57,6 +57,22 @@ describe('the real data', () => {
     }
   })
 
+  test('DB-REAL-05 no existing id changed: the ids in the database are exactly the ids of the source files plus the one made up [REQ-09]', () => {
+    const source = new Set()
+    for (const L of readJson(path.join(ROOT, 'data/layers.json'))) {
+      for (const f of L.files) for (const r of readJson(path.join(ROOT, f.file))) if (r.id) source.add(r.id)
+    }
+    const db = new DatabaseSync(result.files.db, { readOnly: true })
+    try {
+      const ids = new Set(db.prepare('SELECT id FROM places').all().map((r) => r.id))
+      source.add('h-ghostsigns-343b65a4')
+      assert.equal(ids.size, source.size)
+      for (const id of source) assert.ok(ids.has(id), id)
+    } finally {
+      db.close()
+    }
+  })
+
   test('DB-REAL-04 a second build with another time zone and the Turkish locale has the same content hash and the same bytes [REQ-15]', () => {
     const out = path.join(scratch(`${NAME}-second`), 'o')
     try {
