@@ -70,6 +70,10 @@ class ExploreController(private val rt: AlertRuntime) {
     @Volatile
     private var lastExit: LastExit? = null
 
+    /** Told each time the plan the source runs on changes (a debug build logs them). Set from any thread. */
+    @Volatile
+    var planObserver: ((RequestPlan) -> Unit)? = null
+
     private val warnings = java.util.Collections.synchronizedSet(LinkedHashSet<Warn>())
     private var source: LocationSource? = null
     private var plan: RequestPlan? = null
@@ -331,6 +335,7 @@ class ExploreController(private val rt: AlertRuntime) {
         if (next != plan) {
             plan = next
             source?.update(next)
+            planObserver?.invoke(next)
             if (refreshSaver()) changed = true
         }
         if (result.route == RouteTaken.BLOCKED) {

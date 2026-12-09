@@ -55,6 +55,9 @@ class ServiceRig(
     val well: TestPlace = TestPlace(1, "wells-a", 0, 51.5, -1.0, name = "The Well", kind = "Spring"),
     /** What the store holds before the process "starts": a service the system killed, for example. */
     seedMeta: Map<String, String> = emptyMap(),
+    /** Real data files (the fixture dataset) instead of the one-place world; then the loader reads the pointer. */
+    files: DataFixtures.Installed? = null,
+    private val filesRoot: File? = null,
 ) {
     val context: Application = ApplicationProvider.getApplicationContext()
     val nm: NotificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -70,6 +73,8 @@ class ServiceRig(
     var exit: LastExit? = null
     var foregroundFail: RuntimeException? = null
     var loaderFail: DataException? = null
+    var startRefused: RuntimeException? = null
+    val startRequests = ArrayList<Intent>()
     val foregroundCalls = ArrayList<Pair<Int, Int>>()
     val sourceChoices = ArrayList<Boolean>()
     var loads = 0
@@ -105,13 +110,18 @@ class ServiceRig(
                 foregroundFail?.let { throw it }
                 ServiceCompat.startForeground(service, id, n, type)
             },
-            loader = WorldLoader {
+            loader = if (files != null) null else WorldLoader {
                 loads++
                 loaderFail?.let { throw it }
                 LoadedWorld(world.index, world.directory, "test-data", null, 1)
             },
-            dirs = DataDirs(File(tmp, "data"), File(tmp, "db"), listOf(tmp)),
+            dirs = if (files != null) DataDirs(files.dataDir, files.dbDir, listOf(filesRoot ?: files.dataDir.parentFile!!)) else DataDirs(File(tmp, "data"), File(tmp, "db"), listOf(tmp)),
             canResolve = { true },
+            serviceStarter = { c, i ->
+                startRequests.add(i)
+                startRefused?.let { throw it }
+                androidx.core.content.ContextCompat.startForegroundService(c, i)
+            },
         )
         rt = AlertRuntime.installForTest(context, seams)
         rt.setEvents(events)

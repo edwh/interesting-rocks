@@ -22,6 +22,7 @@ import io.github.edwh.interestingrocks.alerts.engine.AlertSettings
 import io.github.edwh.interestingrocks.alerts.engine.EngineParts
 import io.github.edwh.interestingrocks.alerts.engine.MarkKind
 import io.github.edwh.interestingrocks.alerts.engine.Marks
+import io.github.edwh.interestingrocks.alerts.engine.PersistedEngineState
 import io.github.edwh.interestingrocks.alerts.engine.PlaceDirectory
 import io.github.edwh.interestingrocks.alerts.engine.PointIndex
 import io.github.edwh.interestingrocks.alerts.engine.PointsFile
@@ -133,6 +134,8 @@ data class RuntimeSeams(
     val loader: WorldLoader?,
     val dirs: DataDirs,
     val canResolve: ((Intent) -> Boolean)? = null,
+    /** Asks Android for the foreground service; throws when Android refuses (a test makes it throw). */
+    val serviceStarter: (Context, Intent) -> Unit = { c, i -> ContextCompat.startForegroundService(c, i) },
 ) {
     companion object {
         fun real(context: Context): RuntimeSeams {
@@ -199,6 +202,7 @@ class AlertRuntime private constructor(val context: Context, val seams: RuntimeS
     private var world: LoadedWorld? = null
     private var engineRef: AlertEngine? = null
     private var flowRef: AlertFlow? = null
+    @Volatile
     private var settingsCache: AlertSettings? = null
     val marks = Marks()
 
@@ -297,6 +301,17 @@ class AlertRuntime private constructor(val context: Context, val seams: RuntimeS
         marks.setFromIds(MarkKind.HIDDEN, ids.hidden, directory)
     }
 
+    /** Opens exactly the files the page named in `setDataFiles` (the pointer is not consulted). @throws DataException */
+    fun openStored(s: StoredDataFiles): LoadedWorld =
+        seams.loader?.load(s)
+            ?: FilesWorldLoader.open(DataLoader.load(DataFiles(File(s.pointsPath), File(s.placesPath), s.dataVersion, s.contentHash, null, DataFiles.Source.STORED)))
+
+    /** Told places and the rate log were cleared in the store: the engine starts again from nothing (marks and settings stay). */
+    fun clearEngineState() {
+        val w = world ?: return
+        engineRef?.reload(w.index, w.directory, marks, settings(), PersistedEngineState())
+    }
+
     /** Closes the loaded data so the next use loads it again (the files were replaced or removed). The engine keeps its told places. */
     fun forgetWorld() {
         world?.close()
@@ -318,7 +333,7 @@ class AlertRuntime private constructor(val context: Context, val seams: RuntimeS
     /** Asks Android for the foreground service. @throws RuntimeException when Android refuses. */
     fun startService(action: String) {
         val intent = Intent(action).setClassName(context.packageName, Intents.SERVICE_CLASS)
-        ContextCompat.startForegroundService(context, intent)
+        seams.serviceStarter(context, intent)
     }
 
     companion object {

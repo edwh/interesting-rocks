@@ -291,6 +291,9 @@ class StartWaiter(private val scheduler: Scheduler, private val timeoutMs: Long 
 
     fun failed(why: PausedWhy) = finishAll(StartGate.ofPause(why))
 
+    /** Android refused the service, or another check failed after the page was already waiting. */
+    fun reject(r: StartRejection) = finishAll(r)
+
     private fun finishAll(result: StartRejection?) {
         val all = synchronized(this) { waiters.toList() }
         for (w in all) finish(w, result)
