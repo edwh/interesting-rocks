@@ -172,7 +172,7 @@ func TestReviewPages(t *testing.T) {
 			t.Fatal("a refused form decided something")
 		}
 		res := h.Do("POST", "/review/decide", "", nil, cookie(c), testutil.Form(decideForm+"&csrf="+csrf), testutil.Header("Origin", testutil.PublicURL))
-		if res.Status != 303 || res.Header.Get("Location") != "/review" {
+		if res.Status != 303 || res.Header.Get("Location") != "/review?done=saved" {
 			t.Fatalf("decide: %d %v", res.Status, res.Header)
 		}
 		if got := h.SQLInt("SELECT count(*) FROM corrections WHERE kind = 'note' AND payload = '{\"text\":\"Moss on the lower half.\"}'"); got != 1 {

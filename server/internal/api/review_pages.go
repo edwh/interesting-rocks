@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -114,7 +115,7 @@ func toSignIn(w http.ResponseWriter, r *http.Request) {
 
 // reviewPage is the queue as HTML, 50 parts a page, filtered by kind.
 func (s *Server) reviewPage(w http.ResponseWriter, r *http.Request) {
-	sess, _, ok := s.session(r)
+	sess, acc, ok := s.session(r)
 	if !ok {
 		toSignIn(w, r)
 		return
@@ -129,12 +130,16 @@ func (s *Server) reviewPage(w http.ResponseWriter, r *http.Request) {
 		offset = 0
 	}
 	queue, err := review.LoadQueue(r.Context(), s.DB, s.Secret, kind, offset, 50)
+	var recent []review.Recent
+	if err == nil {
+		recent, err = review.RecentDecisions(r.Context(), s.DB, s.Clock.Now(), acc.UserID)
+	}
 	if err != nil {
 		s.log.Error("review page failed", "req", RequestID(r.Context()), "err", err.Error())
 		web.Render(w, http.StatusInternalServerError, web.Page{Title: webtext.Get("page.review.title")})
 		return
 	}
-	web.RenderReview(w, web.BuildReviewPage(queue, kind, review.CSRF(s.Secret, sess.Cookie)))
+	web.RenderReview(w, web.BuildReviewPage(queue, kind, review.CSRF(s.Secret, sess.Cookie), q.Get("done"), recent))
 }
 
 // sameOrigin is true when the request's Origin (or, without one, its Referer) is absent or PUBLIC_URL's origin.
@@ -183,8 +188,24 @@ func (s *Server) reviewDecide(w http.ResponseWriter, r *http.Request, _ review.S
 		text := r.PostForm.Get("text")
 		d.Text = &text
 	}
-	review.Decide(r.Context(), s.DB, s.Clock.Now(), acc.UserID, []review.Decision{d})
-	http.Redirect(w, r, "/review", http.StatusSeeOther)
+	res := review.Decide(r.Context(), s.DB, s.Clock.Now(), acc.UserID, []review.Decision{d})[0]
+	// The redirect target is built only from the server's own result codes (design 13: no redirect to a value
+	// taken from the request); the page turns the code into a sentence.
+	done := "saved"
+	switch {
+	case res.Error == "internal":
+		s.log.Error("review decision failed", "req", RequestID(r.Context()))
+		done = ""
+	case res.Error != "":
+		done = res.Error
+	case d.Decision == "undo":
+		done = "undone"
+	}
+	if !slices.Contains(web.DoneCodes, done) {
+		http.Redirect(w, r, "/review", http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, "/review?done="+done, http.StatusSeeOther)
 }
 
 func (s *Server) reviewMuteForm(mute bool) reviewAction {

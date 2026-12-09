@@ -37,14 +37,21 @@ type ReviewOption struct {
 	Selected     bool
 }
 
+// RecentLine is one of the reviewer's recent decisions with its undo form.
+type RecentLine struct {
+	Text, ReportID, Part string
+}
+
 // ReviewPage is the queue page.
 type ReviewPage struct {
 	CSRF    string
+	Notice  string // the result of the last form ("" for none)
 	Counts  string
 	Empty   string
 	Kinds   []ReviewOption
 	Groups  []ReviewGroup
 	NextURL string
+	Recent  []RecentLine
 	T       map[string]string
 }
 
@@ -70,6 +77,7 @@ button{font:inherit;font-weight:600;color:#fff;background:#1d4f91;border:0;borde
 button.quiet{background:#5b636b}
 button:focus-visible,a:focus-visible{outline:3px solid #1b1b1b;outline-offset:2px}
 a{color:#1d4f91}
+.notice{font-weight:600}
 form.inline{display:inline}
 @media (prefers-color-scheme:dark){body{background:#14181d;color:#eef0f2}.item,h2{border-color:#3a434c}button{background:#8fb8f0;color:#10151a}button.quiet{background:#a9b2bb}a{color:#8fb8f0}textarea,input,select{background:#1d232a;color:#eef0f2}}
 </style>
@@ -77,7 +85,9 @@ form.inline{display:inline}
 <body>
 <main>
 <h1>{{.T.title}}</h1>
-<form method="get" action="/review" class="row">
+<p><a href="/review/suggestions">{{.T.to_suggestions}}</a></p>
+{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>
+{{end}}<form method="get" action="/review" class="row">
 <label for="kind">{{.T.show}}</label>
 <select id="kind" name="kind">{{range .Kinds}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
 <button type="submit" class="quiet">{{.T.show}}</button>
@@ -103,7 +113,18 @@ form.inline{display:inline}
 </div>
 {{end}}{{end}}
 {{if .NextURL}}<p><a href="{{.NextURL}}">{{.T.next}}</a></p>{{end}}
-<h2>{{.T.unmute}}</h2>
+{{if .Recent}}<h2>{{.T.recent}}</h2>
+<p>{{.T.recent_body}}</p>
+{{range .Recent}}<div class="item">
+<p>{{.Text}}</p>
+<form method="post" action="/review/decide" class="row">
+<input type="hidden" name="csrf" value="{{$.CSRF}}">
+<input type="hidden" name="reportId" value="{{.ReportID}}">
+<input type="hidden" name="part" value="{{.Part}}">
+<button type="submit" name="decision" value="undo" class="quiet">{{$.T.undo}}</button>
+</form>
+</div>
+{{end}}{{end}}<h2>{{.T.unmute}}</h2>
 <form method="post" action="/review/unmute" class="row">
 <input type="hidden" name="csrf" value="{{.CSRF}}">
 <label for="author">{{.T.author}}</label>
@@ -183,10 +204,26 @@ func toInt(v any) int64 {
 
 // BuildReviewPage turns a queue into the page: parts of the same place under one heading, in queue order of each
 // place's first part.
-func BuildReviewPage(q review.Queue, kind, csrf string) ReviewPage {
+//
+// done is the result of the last form as the server's redirect named it: "saved", "undone" or an E23 item error;
+// anything else shows nothing. recent are the reviewer's own decisions that can still be undone.
+func BuildReviewPage(q review.Queue, kind, csrf, done string, recent []review.Recent) ReviewPage {
 	p := ReviewPage{CSRF: csrf, T: map[string]string{}}
-	for _, k := range []string{"title", "show", "text", "mute", "unmute", "author", "next", "signout"} {
+	for _, k := range []string{"title", "show", "text", "mute", "unmute", "author", "next", "signout", "to_suggestions", "recent", "recent_body", "undo"} {
 		p.T[k] = rt(k)
+	}
+	p.Notice = DoneNotice(done)
+	for _, r := range recent {
+		decision := r.Review
+		switch {
+		case r.Review == "rejected":
+		case r.Kind() == "note" && r.Publish:
+			decision = "published"
+		case r.Kind() == "note":
+			decision = "kept"
+		}
+		p.Recent = append(p.Recent, RecentLine{ReportID: r.ReportID, Part: r.Part, Text: webtext.Format("page.review.recent_item",
+			"kind", rt("kind."+r.Kind()), "place", r.PlaceName, "decision", rt("decision."+decision), "day", r.DecidedDay)})
 	}
 	p.Kinds = []ReviewOption{{Value: "", Label: rt("all"), Selected: kind == ""}}
 	for _, k := range []string{"gone", "position", "access", "detail", "note"} {
@@ -225,6 +262,20 @@ func BuildReviewPage(q review.Queue, kind, csrf string) ReviewPage {
 		}
 	}
 	return p
+}
+
+// DoneCodes are the results a decision form can end with, as the server names them in its redirect.
+var DoneCodes = []string{"saved", "undone", "not_found", "not_pending", "bad_decision", "already_exported", "bad_text"}
+
+// DoneNotice is the sentence for a result code, or "" for anything that is not one.
+func DoneNotice(code string) string {
+	switch code {
+	case "saved", "undone":
+		return rt(code)
+	case "not_found", "not_pending", "bad_decision", "already_exported", "bad_text":
+		return rt("error." + code)
+	}
+	return ""
 }
 
 // RenderReview writes the queue page.
