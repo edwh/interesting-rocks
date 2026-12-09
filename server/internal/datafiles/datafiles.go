@@ -1,0 +1,187 @@
+// Package datafiles serves the place data files (api.md section 14, REQ-05) from one configured folder, and builds
+// the Android App Links statement (section 15).
+//
+// A file is served only when its name is a plain name of an allowed type that is a regular file directly in the
+// folder: no sub-folders, no links, nothing hidden. The bytes served are the bytes on disk: a .gz is
+// application/gzip and never carries Content-Encoding. Range, If-Range, If-None-Match and Last-Modified are handled
+// by net/http's ServeContent against a strong ETag (the SHA-256 of the file, kept until the file changes).
+package datafiles
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Errors the API maps to its codes.
+var (
+	ErrNotFound = errors.New("datafiles: no such file")
+	ErrBusy     = errors.New("datafiles: too many downloads at once")
+)
+
+// DownloadTime is how long one download may take.
+const DownloadTime = 10 * time.Minute
+
+var nameRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$`)
+
+var contentTypes = map[string]string{
+	".json": "application/json",
+	".gz":   "application/gzip",
+	".db":   "application/octet-stream",
+	".bin":  "application/octet-stream",
+}
+
+// Manifest is the one file that changes in place; every other file's name carries its version.
+const Manifest = "manifest.json"
+
+type etagEntry struct {
+	mod  time.Time
+	size int64
+	etag string
+}
+
+// Files serves one folder.
+type Files struct {
+	dir   string
+	slots chan struct{}
+
+	mu    sync.Mutex
+	etags map[string]etagEntry
+}
+
+// New serves dir with at most maxDownloads at once (at least one).
+func New(dir string, maxDownloads int) *Files {
+	return &Files{dir: dir, slots: make(chan struct{}, max(maxDownloads, 1)), etags: map[string]etagEntry{}}
+}
+
+// open finds a servable file: an allowed name and type, a regular file directly in the folder, not a link. The
+// file opened is checked to be the one inspected, so a swap between the two steps is refused.
+func (f *Files) open(name string) (*os.File, os.FileInfo, string, error) {
+	if !nameRE.MatchString(name) {
+		return nil, nil, "", ErrNotFound
+	}
+	ctype, ok := contentTypes[strings.ToLower(filepath.Ext(name))]
+	if !ok {
+		return nil, nil, "", ErrNotFound
+	}
+	path := filepath.Join(f.dir, name)
+	lst, err := os.Lstat(path)
+	if err != nil || !lst.Mode().IsRegular() {
+		return nil, nil, "", ErrNotFound
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, nil, "", ErrNotFound
+	}
+	fst, err := file.Stat()
+	if err != nil || !os.SameFile(lst, fst) {
+		file.Close()
+		return nil, nil, "", ErrNotFound
+	}
+	return file, fst, ctype, nil
+}
+
+// etag returns the strong ETag of an open file, computing the SHA-256 only when the name's size or modification
+// time differs from what was last seen.
+func (f *Files) etag(name string, file *os.File, fi os.FileInfo) (string, error) {
+	f.mu.Lock()
+	e, ok := f.etags[name]
+	f.mu.Unlock()
+	if ok && e.mod.Equal(fi.ModTime()) && e.size == fi.Size() {
+		return e.etag, nil
+	}
+	h := sha256.New()
+	if _, err := io.Copy(h, file); err != nil {
+		return "", err
+	}
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		return "", err
+	}
+	tag := `"` + hex.EncodeToString(h.Sum(nil)) + `"`
+	f.mu.Lock()
+	f.etags[name] = etagEntry{mod: fi.ModTime(), size: fi.Size(), etag: tag}
+	f.mu.Unlock()
+	return tag, nil
+}
+
+// Serve answers GET or HEAD for one file name. It returns ErrNotFound or ErrBusy before writing anything, and nil
+// once it has answered (a client that goes away part-way is not an error here).
+func (f *Files) Serve(w http.ResponseWriter, r *http.Request, name string) error {
+	file, fi, ctype, err := f.open(name)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	select {
+	case f.slots <- struct{}{}:
+		defer func() { <-f.slots }()
+	default:
+		return ErrBusy
+	}
+	tag, err := f.etag(name, file, fi)
+	if err != nil {
+		return err
+	}
+	h := w.Header()
+	h.Set("Content-Type", ctype)
+	h.Set("ETag", tag)
+	h.Set("Accept-Ranges", "bytes")
+	if name == Manifest {
+		h.Set("Cache-Control", "no-cache")
+	} else {
+		h.Set("Cache-Control", "public, max-age=31536000, immutable")
+	}
+	// A download may take longer than the server's write timeout: give this one its own deadline (an I/O
+	// limit, not a decision, so it uses the wall clock).
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(DownloadTime))
+	http.ServeContent(w, r, "", fi.ModTime(), file)
+	return nil
+}
+
+type statement struct {
+	Relation []string `json:"relation"`
+	Target   target   `json:"target"`
+}
+
+type target struct {
+	Namespace   string   `json:"namespace"`
+	PackageName string   `json:"package_name"`
+	Prints      []string `json:"sha256_cert_fingerprints"`
+}
+
+// AssetLinks builds /.well-known/assetlinks.json: one statement for appID with the release fingerprints, and one
+// for appID + ".dev" with the debug fingerprint when it is set. Fingerprints are upper-cased. ok is false when
+// there is no fingerprint at all: the path must then answer 404, not an empty list that claims nothing.
+func AssetLinks(appID string, prints []string, debug string) (body []byte, ok bool) {
+	var list []statement
+	rel := []string{"delegate_permission/common.handle_all_urls"}
+	var release []string
+	for _, p := range prints {
+		if p = strings.ToUpper(strings.TrimSpace(p)); p != "" {
+			release = append(release, p)
+		}
+	}
+	if len(release) > 0 {
+		list = append(list, statement{Relation: rel, Target: target{Namespace: "android_app", PackageName: appID, Prints: release}})
+	}
+	if d := strings.ToUpper(strings.TrimSpace(debug)); d != "" {
+		list = append(list, statement{Relation: rel, Target: target{Namespace: "android_app", PackageName: appID + ".dev", Prints: []string{d}}})
+	}
+	if len(list) == 0 {
+		return nil, false
+	}
+	b, err := json.Marshal(list)
+	if err != nil {
+		return nil, false
+	}
+	return b, true
+}

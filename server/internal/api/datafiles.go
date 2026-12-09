@@ -1,0 +1,45 @@
+package api
+
+import (
+	"errors"
+	"net/http"
+
+	"interestingrocks/internal/datafiles"
+)
+
+func init() {
+	RegisterLimiter("data_ip", fixed(20, 20.0/60))
+	RegisterFeature("datafiles", func(s *Server) []Route {
+		files := datafiles.New(s.Cfg.DataDir, s.Cfg.MaxDownloads)
+		links, haveLinks := datafiles.AssetLinks(s.Cfg.AppID, s.Cfg.AssetlinksPrints, s.Cfg.AssetlinksDebug)
+		return []Route{
+			// E26. The in-flight cap and the handler deadline of the pipeline do not apply under /data/.
+			{Pattern: "GET /data/{file}", Who: Anyone, Limits: []Limit{{"data_ip", ByIP}}, Handler: func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Access-Control-Allow-Origin", "*")
+				err := files.Serve(w, r, r.PathValue("file"))
+				switch {
+				case err == nil:
+				case errors.Is(err, datafiles.ErrNotFound):
+					s.WriteError(w, r, NotFound())
+				case errors.Is(err, datafiles.ErrBusy):
+					s.WriteError(w, r, &Error{Status: http.StatusServiceUnavailable, Code: CodeBusy, Message: "Too many downloads at once. Try again in a moment.", RetryAfterS: 30})
+				default:
+					s.WriteError(w, r, err)
+				}
+			}},
+			// E27.
+			{Pattern: "GET /.well-known/assetlinks.json", Who: Anyone, Handler: func(w http.ResponseWriter, r *http.Request) {
+				if !haveLinks {
+					s.WriteError(w, r, NotFound())
+					return
+				}
+				w.Header().Set("Content-Type", "application/json")
+				w.Header().Set("Cache-Control", "public, max-age=3600")
+				w.WriteHeader(http.StatusOK)
+				if r.Method != http.MethodHead {
+					_, _ = w.Write(links)
+				}
+			}},
+		}
+	})
+}
