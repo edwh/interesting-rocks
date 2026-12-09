@@ -64,6 +64,7 @@ object WireJson {
                 "snapshot",
                 r.snapshot?.let { JSONObject().put("name", it.name).put("layerKey", it.layerKey).put("lat5", it.lat5).put("lon5", it.lon5) } ?: NULL,
             )
+            .put("account", r.account ?: NULL)
 
     private fun place(p: AlertPlace): JSONObject =
         JSONObject()

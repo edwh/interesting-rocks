@@ -89,9 +89,10 @@ class PluginHandlersTest {
         "pictures":false,"autoStopHours":8}"""
 
     /** `canMark` null leaves the field out, as an app from before decision I-25 does; signed in (true) by default. */
-    private fun configureArgs(settings: String = goodSettings, disclosure: Int = 1, agent: String = "InterestingRocks/1.0", canMark: Boolean? = true): JsonArgs {
+    private fun configureArgs(settings: String = goodSettings, disclosure: Int = 1, agent: String = "InterestingRocks/1.0", canMark: Boolean? = true, account: String? = null): JsonArgs {
         val mark = if (canMark == null) "" else ",\"canMarkVisited\":$canMark"
-        return args("""{"settings":$settings,"disclosureVersion":$disclosure,"userAgent":"$agent"$mark}""")
+        val acct = if (account == null) "" else ",\"markAccount\":\"$account\""
+        return args("""{"settings":$settings,"disclosureVersion":$disclosure,"userAgent":"$agent"$mark$acct}""")
     }
 
     // ---- getCapabilities ----
@@ -224,6 +225,21 @@ class PluginHandlersTest {
         run { h.configure(configureArgs(canMark = true), it) }.ok()
         run { h.configure(configureArgs(canMark = null), it) }.ok()
         assertFalse(rig.rt.config.canMarkVisited())
+    }
+
+    @Test
+    fun `RB-PLG-11c configure keeps the account the visits are marked for only while marking is allowed, and refuses one that is not a short text REQ-12 REQ-09`() {
+        assertNull(rig.rt.config.markAccount())
+        run { h.configure(configureArgs(canMark = true, account = "sync-a"), it) }.ok()
+        assertEquals("sync-a", rig.rt.config.markAccount())
+        run { h.configure(configureArgs(canMark = true, account = "sync-b"), it) }.ok()
+        assertEquals("sync-b", rig.rt.config.markAccount())
+        run { h.configure(configureArgs(canMark = false, account = "sync-b"), it) }.ok()
+        assertNull(rig.rt.config.markAccount())
+        run { h.configure(configureArgs(canMark = true, account = "sync-a"), it) }.ok()
+        run { h.configure(configureArgs(canMark = true), it) }.ok()
+        assertNull(rig.rt.config.markAccount())
+        run { h.configure(configureArgs(canMark = true, account = "x".repeat(201)), it) }.rejected("BAD_ARGUMENT")
     }
 
     @Test

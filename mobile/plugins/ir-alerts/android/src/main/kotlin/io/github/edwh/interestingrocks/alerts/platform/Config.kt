@@ -95,14 +95,21 @@ class AlertConfig(private val store: AlertStore) {
      */
     fun canMarkVisited(): Boolean = store.getMeta("can_mark_visited") == "1"
 
-    /** The values of `configure`, stored together. A missing `canMarkVisited` is stored as not allowed. */
-    fun saveSettings(settings: AlertSettings, disclosureVersion: Int, userAgent: String, canMarkVisited: Boolean = false) {
+    /**
+     * The account a visit marked on a notification belongs to (decision I-36: the sync id of the account signed in, as
+     * `configure` last named it), recorded with each outbox row. Null while marking is not allowed or none was named.
+     */
+    fun markAccount(): String? = store.getMeta("mark_account")?.takeIf { it.isNotEmpty() && canMarkVisited() }
+
+    /** The values of `configure`, stored together. A missing `canMarkVisited` is stored as not allowed; the account is kept only while it is allowed. */
+    fun saveSettings(settings: AlertSettings, disclosureVersion: Int, userAgent: String, canMarkVisited: Boolean = false, markAccount: String? = null) {
         store.putMetaAll(
             mapOf(
                 "settings_json" to SettingsJson.toJson(settings),
                 "disclosure_version" to disclosureVersion.toString(),
                 "user_agent" to userAgent,
                 "can_mark_visited" to if (canMarkVisited) "1" else "0",
+                "mark_account" to if (canMarkVisited) (markAccount ?: "") else "",
             ),
         )
     }

@@ -265,6 +265,8 @@ class AlertStore(
         rowId: String,
         nowMs: Long,
         ops: List<StateOp> = emptyList(),
+        /** The account the visit is marked for (I-36), as `configure` last named it; null when none was named. */
+        account: String? = null,
     ): VisitResult =
         tx("visit") { db ->
             val alert = alertIn(db, alertId)
@@ -276,6 +278,7 @@ class AlertStore(
                 put("action", "visited")
                 put("at_ms", atMs)
                 put("snapshot", snapshot?.let { snapshotJson(it) })
+                put("account", account)
             }
             val inserted = db.insertWithOnConflict("outbox", null, values, SQLiteDatabase.CONFLICT_IGNORE) != -1L
             hook?.at("visit.after_outbox")
@@ -306,11 +309,19 @@ class AlertStore(
         val db = readableDatabase
         val max = if (limit < 0) 0 else limit
         val rows = db.rawQuery(
-            "SELECT seq, id, alert_id, place_id, at_ms, snapshot FROM outbox WHERE acked = 0 ORDER BY seq LIMIT $max",
+            "SELECT seq, id, alert_id, place_id, at_ms, snapshot, account FROM outbox WHERE acked = 0 ORDER BY seq LIMIT $max",
             null,
         ).use { c ->
             val out = ArrayList<OutboxEntry>()
-            while (c.moveToNext()) out.add(OutboxEntry(c.getString(1), c.getLong(0), c.getString(2), c.getString(3), c.getLong(4), snapshotOf(if (c.isNull(5)) null else c.getString(5))))
+            while (c.moveToNext()) {
+                out.add(
+                    OutboxEntry(
+                        c.getString(1), c.getLong(0), c.getString(2), c.getString(3), c.getLong(4),
+                        snapshotOf(if (c.isNull(5)) null else c.getString(5)),
+                        if (c.isNull(6)) null else c.getString(6),
+                    ),
+                )
+            }
             out
         }
         return DrainResult(rows, pendingIn(db) - rows.size)
@@ -447,5 +458,10 @@ object Migrations {
         "CREATE TABLE diag(seq INTEGER PRIMARY KEY AUTOINCREMENT, at_ms INTEGER NOT NULL, code TEXT NOT NULL, detail TEXT NOT NULL)",
     )
 
-    val ALL: List<List<String>> = listOf(V1)
+    /** Decision I-36: the account a visit was marked for (its sync id); null on rows written before (0.2.1). */
+    private val V2 = listOf(
+        "ALTER TABLE outbox ADD COLUMN account TEXT",
+    )
+
+    val ALL: List<List<String>> = listOf(V1, V2)
 }

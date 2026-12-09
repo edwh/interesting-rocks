@@ -54,6 +54,8 @@ export const useAlertsStore = defineStore('alerts', () => {
   /** Decision I-25: "Mark visited" on an alert, in the notification and on the card, only while signed in. */
   const account = useAccountStore()
   const canMark = (): boolean => account.canWrite
+  /** Decision I-36: the account a visit marked on a notification now belongs to (its sync id), or null while none may write. */
+  const markAccount = (): string | null => (account.canWrite ? (account.account?.syncId ?? null) : null)
 
   const userAgent = config.userAgentToken
   const markIds = () => ({ visited: marks.visitedIds, wanted: marks.wantedIds, hidden: new Set<string>() as ReadonlySet<string> })
@@ -81,7 +83,7 @@ export const useAlertsStore = defineStore('alerts', () => {
     prefs,
     log,
     whileOpen,
-    handover: { alerts, log, userAgent, prefs: () => controller.prefsView(), units: () => settings.units, canMark },
+    handover: { alerts, log, userAgent, prefs: () => controller.prefsView(), units: () => settings.units, canMark, markAccount },
     markVisited: (snap) => marks.markVisited(snap),
     clock,
   })
@@ -109,6 +111,7 @@ export const useAlertsStore = defineStore('alerts', () => {
       prefs: () => controller.prefsView(),
       units: () => settings.units,
       canMark,
+      markAccount,
       // Paths only for Android's plugin; an iPhone's port, like a browser's, reads the page's own data (I-22).
       dataFiles: () => resolveDataFiles({ installer: services.installer, native: nativePlatform() === 'android', pathsSource: loadPathsSource }),
       marks: markIds,
@@ -125,6 +128,7 @@ export const useAlertsStore = defineStore('alerts', () => {
           log,
           applied: createAppliedLedger(prefs, clock, log),
           canWrite: canMark,
+          account: markAccount,
           // The marks store reads the user database again so the map and the lists show the visit at once.
           written: () => marks.load(),
         })
@@ -165,11 +169,33 @@ export const useAlertsStore = defineStore('alerts', () => {
     }
   }
 
-  /** The outbox gained a row while the page was alive: apply it, tell the plugin the new marks. */
-  async function applyOutbox(): Promise<void> {
-    await drainOutbox(handoverDeps())
-    await marksSync.sync(markIds())
+  /** What the plugin must be told about marking: '' while nobody may mark, else the account's sync id. */
+  function markingKey(): string {
+    return markAccount() ?? ''
   }
+
+  /** Tells the plugin the marking rule as it is now and, when marking is allowed, applies the waiting visits. Never throws. */
+  async function followMarking(): Promise<void> {
+    try {
+      await controller.markingChanged()
+      if (canMark() && alerts.available) await applyOutbox()
+    } catch (e) {
+      log.warn('alerts', 'the change of sign-in could not be handed to the plugin', { error: e instanceof Error ? e.message : String(e) })
+    }
+  }
+
+  /** The outbox gained a row while the page was alive: apply it, tell the plugin the new marks. */
+  function applyOutbox(): Promise<void> {
+    // One at a time (an event, a return to the front and a new account's marks can ask together): two drains at once would
+    // both meet the same rows before either acknowledged them.
+    const run = async (): Promise<void> => {
+      await drainOutbox(handoverDeps())
+      await marksSync.sync(markIds())
+    }
+    outboxQueue = outboxQueue.then(run, run)
+    return outboxQueue
+  }
+  let outboxQueue: Promise<void> = Promise.resolve()
 
   /**
    * Start-up stage B (architecture.md 6.1 step 8): read the saved choices, the phone and the status; give the plugin the
@@ -180,13 +206,17 @@ export const useAlertsStore = defineStore('alerts', () => {
   async function stageB(): Promise<void> {
     await controller.load()
     offer.value = await loadOffer(prefs, log)
-    // The hand-over comes first, in the design's order (alerts.md 2.2); reading the phone's state follows it.
+    // The hand-over comes first, in the design's order (alerts.md 2.2); reading the phone's state follows it. What the plugin
+    // is told about marking is read as the hand-over starts: the account side runs beside this in stage B, and a sign-in it
+    // restores before handedOver is set is followed below (the watcher skips it until then; EM-ALERT-05).
+    const told = markingKey()
     const r = await handOver(handoverDeps(), marksSync)
     controller.adopt({ status: r.status, dataReady: alerts.available ? r.dataReady : data.open })
     await controller.refresh()
     if (r.taps.length > 0) fromNotification = true
     await resumeExploring()
     handedOver.value = true
+    if (markingKey() !== told) await followMarking()
     await listen()
     if (taps !== null) await taps.handleAll(r.taps)
     else if (r.taps.length > 0) log.warn('alerts', 'notification taps arrived before the screens could open them', { n: r.taps.length })
@@ -300,8 +330,9 @@ export const useAlertsStore = defineStore('alerts', () => {
     () => marks.revision,
     () => {
       if (!handedOver.value) return
-      // Only the phone's plugin keeps marks of its own; a page holds them itself.
-      if (alerts.available) void marksSync.sync(markIds())
+      // Only the phone's plugin keeps marks of its own; a page holds them itself. The marks read again may be a new
+      // account's (I-36): its visits marked on notifications, which waited for the phone to hold its marks, are applied.
+      if (alerts.available) void (canMark() ? applyOutbox() : marksSync.sync(markIds())).catch((e: unknown) => log.warn('alerts', 'the marks could not be handed to the plugin', { error: e instanceof Error ? e.message : String(e) }))
       void controller.marksChanged()
     },
   )
@@ -311,18 +342,12 @@ export const useAlertsStore = defineStore('alerts', () => {
       if (handedOver.value) void controller.unitsChanged()
     },
   )
-  // Signed in or out (I-25; also when stage B restores a sign-in after the hand-over): the plugin is told whether alerts
-  // carry "Mark visited", and once marking is allowed the visits waiting in the outbox are applied.
-  watch(
-    () => account.canWrite,
-    (on) => {
-      if (!handedOver.value) return
-      void (async () => {
-        await controller.markingChanged()
-        if (on && alerts.available) await applyOutbox()
-      })().catch((e: unknown) => log.warn('alerts', 'the change of sign-in could not be handed to the plugin', { error: e instanceof Error ? e.message : String(e) }))
-    },
-  )
+  // Signed in or out, or another account signed in (I-25, I-36; also when stage B restores a sign-in): the plugin is told
+  // whether alerts carry "Mark visited" and for which account, and once marking is allowed the visits waiting in the outbox
+  // are applied. Before the hand-over has finished stage B follows the change itself.
+  watch(markingKey, () => {
+    if (handedOver.value) void followMarking()
+  })
   watch(
     () => data.changes,
     () => {

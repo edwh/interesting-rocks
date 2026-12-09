@@ -230,7 +230,10 @@ export class AccountSide {
     void prev
     if (next === null) return
     try {
-      if (await adoptAccountRows(this.d.user, next.syncId, this.d.services.clock.now())) await this.d.onMarksChanged()
+      await adoptAccountRows(this.d.user, next.syncId, this.d.services.clock.now())
+      // Read again even when no row moved: the phone's marks are now this account's, so the visits marked on notifications
+      // that waited for it can be written (the alerts store applies the outbox when the marks are read again, I-36).
+      await this.d.onMarksChanged()
     } catch (e) {
       log.warn('account', 'the marks could not be made this account\'s', { error: errText(e) })
     }

@@ -99,7 +99,19 @@ class AlertFlowTest {
             { marks },
             if (engineOps) engine::onAction else { _, _, _ -> emptyList() },
             canMarkVisited = { canMark },
+            markAccount = { account },
         )
+
+    /** The account the app said visits are marked for (I-36); null as from an app that did not say. */
+    private var account: String? = null
+
+    @Test
+    fun `RB-ACT-01c Mark visited records with the row the account the app last named, the one signed in when it was tapped (I-36) REQ-12 REQ-09`() {
+        account = "sync-a"
+        val id = posted()
+        actions().visited(id, w0 + 9_000)
+        assertEquals("sync-a", store.drain(10).rows.single().account)
+    }
 
     private fun fixAt(tMs: Long, south: Double) = Fix(w0 + tMs, tMs, TestWorlds.northBy(well.lat, -south), well.lon, 30.0, 1.4, 0)
 

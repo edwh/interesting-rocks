@@ -311,8 +311,11 @@ export interface UserStore {
   visitedIds(): Promise<Set<string>>
   /** ORDER BY visited_on DESC, place_id; limit <= 500. */
   visitedPage(limit: number, offset: number): Promise<VisitedRow[]>
-  /** INSERT OR REPLACE. */
-  setVisited(snap: PlaceSnap, on: string, source: string, now: number): Promise<void>
+  /**
+   * INSERT OR REPLACE. The row is the account's whose marks the phone holds, or, given `account`, that account's (a visit
+   * from a notification belongs to the account that tapped it, decision I-36).
+   */
+  setVisited(snap: PlaceSnap, on: string, source: string, now: number, account?: string): Promise<void>
   /** Tombstone: removed = 1, dirty = 1. */
   clearVisited(placeId: string, now: number): Promise<void>
   /** dirty = 1, limit <= 200. */

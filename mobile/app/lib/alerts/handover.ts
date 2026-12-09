@@ -40,6 +40,8 @@ export interface HandoverDeps {
   units(): 'mi' | 'km'
   /** Whether "Mark visited" is allowed on an alert (decision I-25: signed in); told to the plugin with the settings. */
   canMark(): boolean
+  /** The sync id of the account signed in while marking is allowed, or null; the plugin records it with each visit (I-36). */
+  markAccount?(): string | null
   /** The paths of the active places, or null when none are installed (then the plugin says "data missing" itself). */
   dataFiles(): Promise<AlertDataFiles | null>
   marks(): MarkIds
@@ -111,15 +113,17 @@ export class MarksSync {
 }
 
 /** Only the settings (every change in the settings screen goes to the plugin at once, ux.md S-16 "Writing settings"). */
-export async function configurePlugin(d: Pick<HandoverDeps, 'alerts' | 'log' | 'userAgent' | 'prefs' | 'units' | 'canMark'>): Promise<boolean> {
+export async function configurePlugin(d: Pick<HandoverDeps, 'alerts' | 'log' | 'userAgent' | 'prefs' | 'units' | 'canMark' | 'markAccount'>): Promise<boolean> {
   if (!d.alerts.available) return false
   const p = d.prefs()
+  const canMark = d.canMark()
   try {
     await d.alerts.configure({
       settings: forPlugin(p.settings, d.units()),
       disclosureVersion: Math.min(p.disclosureVersion, REQUIRED_DISCLOSURE_VERSION),
       userAgent: d.userAgent,
-      canMarkVisited: d.canMark(),
+      canMarkVisited: canMark,
+      markAccount: canMark ? (d.markAccount?.() ?? null) : null,
     })
     return true
   } catch (e) {

@@ -26,6 +26,8 @@ data class OutboxEntry(
     val placeId: String,
     val atMs: Long,
     val snapshot: VisitSnapshot?,
+    /** The account the visit was marked for (I-36); null on a row from before the rule. */
+    val account: String? = null,
 )
 
 data class DrainResult(val rows: List<OutboxEntry>, val remaining: Int)

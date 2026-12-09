@@ -68,13 +68,13 @@ class AlertStoreTest {
     // ---- schema and migrations ----
 
     @Test
-    fun `RB-STORE-01 a new database has the tables of section 10, user_version 1 and write-ahead logging REQ-12`() {
+    fun `RB-STORE-01 a new database has the tables of section 10, user_version 2 and write-ahead logging REQ-12`() {
         val s = store()
         val db = s.readableDatabase
         val tables = db.rawQuery("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'android_%'", null)
             .use { c -> generateSequence { if (c.moveToNext()) c.getString(0) else null }.toSet() }
         assertEquals(setOf("meta", "fired", "alert_log", "marks", "alerts", "outbox", "diag"), tables)
-        assertEquals(1, db.version)
+        assertEquals(2, db.version)
         assertTrue(db.isWriteAheadLoggingEnabled)
     }
 
@@ -86,21 +86,21 @@ class AlertStoreTest {
     }
 
     @Test
-    fun `RB-STORE-03 migrations are forward only numbered steps and a version 2 step runs once and keeps the rows REQ-12`() {
+    fun `RB-STORE-03 migrations are forward only numbered steps and a further step runs once and keeps the rows REQ-12`() {
         val v1 = store()
         v1.putMeta("settings_json", "{}")
         v1.applyOps(listOf(fire("a")))
         v1.close()
         val step2 = listOf("ALTER TABLE fired ADD COLUMN note TEXT", "CREATE TABLE extra(k TEXT PRIMARY KEY)")
         val v2 = store(migrations = Migrations.ALL + listOf(step2))
-        assertEquals(2, v2.readableDatabase.version)
+        assertEquals(Migrations.ALL.size + 1, v2.readableDatabase.version)
         assertEquals("{}", v2.getMeta("settings_json"))
         assertEquals(listOf("a"), v2.loadEngineState().fired.map { it.placeId })
         assertEquals(0, count(v2, "extra"))
     }
 
     @Test
-    fun `RB-STORE-04 a failing migration step rolls the whole upgrade back and keeps version 1 REQ-12`() {
+    fun `RB-STORE-04 a failing migration step rolls the whole upgrade back and keeps the version before it REQ-12`() {
         val v1 = store()
         v1.putMeta("k", "v")
         v1.close()
@@ -109,7 +109,7 @@ class AlertStoreTest {
         assertThrows(Exception::class.java) { broken.writableDatabase }
         broken.close()
         val again = store()
-        assertEquals(1, again.readableDatabase.version)
+        assertEquals(Migrations.ALL.size, again.readableDatabase.version)
         assertEquals("v", again.getMeta("k"))
         val tables = again.readableDatabase.rawQuery("SELECT name FROM sqlite_master WHERE name = 'ok_table'", null).use { it.count }
         assertEquals(0, tables)
@@ -527,6 +527,30 @@ class AlertStoreTest {
         assertEquals(1, count(s, "marks"))
         assertEquals(1, count(s, "outbox"))
         assertEquals("{}", s.getMeta("settings_json"))
+    }
+
+    @Test
+    fun `RB-STORE-38 a visit records the account it was marked for, drained with the row, and a row without one drains with none REQ-12 REQ-09`() {
+        val s = store()
+        s.recordAlert("aaaaaaaa", cluster("w1", "w2"), 1000)
+        s.visit("aaaaaaaa", "w1", null, 2000, "row-1", 2000, account = "sync-a")
+        s.visit("aaaaaaaa", "w2", null, 2100, "row-2", 2100)
+        val rows = s.drain(10).rows
+        assertEquals(listOf("sync-a", null), rows.map { it.account })
+    }
+
+    @Test
+    fun `RB-STORE-39 the store of the first release (version 1) with a waiting visit opens on version 2 with the row kept, its account empty, and new rows carry theirs REQ-12 REQ-09`() {
+        val v1 = store(migrations = Migrations.ALL.take(1))
+        v1.recordAlert("aaaaaaaa", cluster("w1", "w2"), 1000)
+        v1.writableDatabase.execSQL("INSERT INTO outbox(id, alert_id, place_id, action, at_ms, snapshot) VALUES ('old-row', 'aaaaaaaa', 'w1', 'visited', 2000, NULL)")
+        v1.close()
+        val v2 = store()
+        assertEquals(2, v2.readableDatabase.version)
+        assertEquals(listOf("old-row"), v2.drain(10).rows.map { it.id })
+        assertNull(v2.drain(10).rows[0].account)
+        v2.visit("aaaaaaaa", "w2", null, 3000, "new-row", 3000, account = "sync-b")
+        assertEquals(listOf(null, "sync-b"), v2.drain(10).rows.map { it.account })
     }
 
     @Test
