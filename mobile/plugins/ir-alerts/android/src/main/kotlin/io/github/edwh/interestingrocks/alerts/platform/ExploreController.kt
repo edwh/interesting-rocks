@@ -1,0 +1,482 @@
+package io.github.edwh.interestingrocks.alerts.platform
+
+import android.app.Notification
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.location.LocationManager
+import androidx.core.content.ContextCompat
+import io.github.edwh.interestingrocks.alerts.engine.Fix
+import io.github.edwh.interestingrocks.alerts.engine.Policy
+import io.github.edwh.interestingrocks.alerts.engine.RequestPlan
+
+/** What the foreground service lets the controller do to it. The service is the only implementation. */
+interface ServiceHandle {
+    /** `stopForeground(STOP_FOREGROUND_REMOVE)`: the running notice goes. */
+    fun leaveForeground()
+
+    /** `stopSelf()`. */
+    fun end()
+}
+
+/** The commands the service understands (alerts.md 3.5): a null intent is the system's restart after a kill. */
+enum class ExploreCommand {
+    START,
+    RESUME,
+    STOP,
+    RESTART,
+    ;
+
+    companion object {
+        fun of(action: String?): ExploreCommand = when (action) {
+            Intents.ACTION_START -> START
+            Intents.ACTION_RESUME -> RESUME
+            Intents.ACTION_STOP -> STOP
+            else -> RESTART
+        }
+    }
+}
+
+/**
+ * The life of exploring (alerts.md 3.5 and 8.4): what the foreground service does at each event. It owns the location
+ * source while running and feeds each position to [AlertFlow]; every row of the lifecycle and failure tables ends in one of
+ * `begin`, `stop`, `pause`, `onFix`, `recheckLocation` or `tick`. Everything runs on the engine thread except
+ * [foregroundNotification] (main thread, before the first line of the service's own work) and [attach].
+ *
+ * It never starts the service and never restarts it: after a kill, a restart of the phone or an update it posts "tap to
+ * resume" and waits for the person.
+ */
+class ExploreController(private val rt: AlertRuntime) {
+    @Volatile
+    var phase: RunState = RunState.OFF
+        private set
+
+    @Volatile
+    private var pausedWhy: PausedWhy? = null
+
+    @Volatile
+    private var handle: ServiceHandle? = null
+
+    @Volatile
+    private var startedAtMs: Long? = null
+
+    @Volatile
+    private var lastFixMs: Long? = null
+
+    @Volatile
+    private var watching: Watching? = null
+
+    @Volatile
+    private var lastExit: LastExit? = null
+
+    private val warnings = java.util.Collections.synchronizedSet(LinkedHashSet<Warn>())
+    private var source: LocationSource? = null
+    private var plan: RequestPlan? = null
+    private var lastHeartbeat: Long? = null
+    private var lastWatchElapsed: Long? = null
+    private var offTimer: Cancellable? = null
+    private var tickTimer: Cancellable? = null
+    private var modeReceiver: BroadcastReceiver? = null
+    private val throttle = StatusThrottle()
+    private var lastEmitted: ExploreStatus? = null
+
+    init {
+        // A process that starts with the store saying "running" has lost its service: the status says so until the person resumes.
+        when (rt.store.getMeta("explore_state")) {
+            "running", "starting" -> {
+                phase = RunState.PAUSED
+                pausedWhy = PausedWhy.KILLED
+            }
+            "paused" -> {
+                phase = RunState.PAUSED
+                pausedWhy = PausedWhy.ofWire(rt.store.getMeta("explore_paused_reason")) ?: PausedWhy.KILLED
+            }
+        }
+    }
+
+    private val store get() = rt.store
+    private val clock get() = rt.clock
+
+    /** The service gives itself here when it starts, and takes itself away when it is destroyed. */
+    fun attach(h: ServiceHandle?) {
+        handle = h
+    }
+
+    fun isAttached(): Boolean = handle != null
+
+    // ---- step 1: the running notice (main thread) ----
+
+    /** The notice for `startForeground`: with the same time as the status will report as the start. */
+    fun foregroundNotification(): Notification {
+        val running = phase == RunState.RUNNING
+        val started = if (running) startedAtMs ?: clock.wallMs() else clock.wallMs().also { startedAtMs = it }
+        val text = rt.notifier.statusText(ExploreRules.statusSituation(Warn.LOCATION_OFF in warnings && running, false, if (running) watching?.places else null, rt.settings().units))
+        return rt.notifier.statusNotification(text, started, running && Warn.LOCATION_OFF in warnings)
+    }
+
+    /** Android refused `startForeground`, or it threw: the person has to tap (alerts.md 3.5 step 1). */
+    fun foregroundRefused(permissionLost: Boolean) {
+        rt.diag("fgs_refused")
+        rt.engineLoop.execute {
+            if (permissionLost) pause(PausedWhy.PERMISSION_LOCATION, endService = false) else pause(PausedWhy.KILLED, endService = false)
+        }
+    }
+
+    // ---- the commands (engine thread) ----
+
+    fun begin(cmd: ExploreCommand) {
+        try {
+            when (cmd) {
+                ExploreCommand.STOP -> stop()
+                ExploreCommand.RESTART -> restarted()
+                ExploreCommand.START, ExploreCommand.RESUME -> startExploring()
+            }
+        } catch (e: Throwable) {
+            rt.diag("begin_error", e.javaClass.simpleName)
+            pause(PausedWhy.KILLED)
+        }
+    }
+
+    /** The system restarted the service after a kill: never silently. */
+    private fun restarted() {
+        if (store.getMeta("explore_enabled") != "1") {
+            handle?.leaveForeground()
+            handle?.end()
+            return
+        }
+        pause(PausedWhy.KILLED)
+    }
+
+    private fun startExploring() {
+        if (phase == RunState.RUNNING && source != null) {
+            rt.startWaiter.running()
+            return
+        }
+        phase = RunState.STARTING
+        pausedWhy = null
+        lastExit = null
+        val now = clock.wallMs()
+        val started = startedAtMs ?: now
+        startedAtMs = started
+        // Step 2: permissions.
+        if (!rt.permissions.fineLocation()) return pause(PausedWhy.PERMISSION_LOCATION)
+        if (!rt.permissions.notificationsEnabled()) return pause(PausedWhy.NOTIFICATIONS_BLOCKED)
+        val key = Channels.keyFor(rt.settings().buzz)
+        if (rt.notifier.health()[key] == ChannelHealth.BLOCKED) return pause(PausedWhy.CHANNEL_BLOCKED)
+        // Step 3: data.
+        try {
+            rt.ensureLoaded(force = true)
+        } catch (e: DataException) {
+            rt.diag(e.diagCode)
+            return pause(PausedWhy.DATA_MISSING)
+        }
+        rt.store.pruneAlerts(now)
+        val engine = rt.engine ?: return pause(PausedWhy.DATA_MISSING)
+        // Step 4: the source.
+        val playServices = rt.seams.playServices.available()
+        warnings.clear()
+        if (!playServices) warnings.add(Warn.NO_PLAY_SERVICES)
+        warnings.add(Warn.NO_FIX_YET)
+        val src = rt.seams.sources.create(playServices, rt.engineLoop.looper, clock)
+        // Step 5: ask for positions with the engine's first plan.
+        val first = engine.currentRequest()
+        try {
+            src.start(first, ::onFix, { recheckLocation() })
+        } catch (e: SecurityException) {
+            warnings.remove(Warn.NO_FIX_YET)
+            return pause(PausedWhy.PERMISSION_LOCATION)
+        }
+        source = src
+        plan = first
+        watching = null
+        lastWatchElapsed = null
+        lastHeartbeat = null
+        lastFixMs = null
+        phase = RunState.RUNNING
+        store.putMetaAll(
+            mapOf("explore_state" to "running", "explore_started_ms" to started.toString(), "explore_enabled" to "1"),
+        )
+        store.deleteMeta("explore_paused_reason")
+        rt.notifier.cancelResume()
+        rt.notifier.cancelProblem()
+        throttle.reset()
+        throttle.force(rt.notifier.statusText(ExploreRules.statusSituation(false, false, null, rt.settings().units)), clock.elapsedMs())
+        registerModeWatcher()
+        refreshSaver()
+        scheduleTick()
+        recheckLocation()
+        emit()
+        rt.startWaiter.running()
+    }
+
+    /** The person (or the page) stopped exploring: `explore_enabled` goes to 0 and everything the service held is released. */
+    fun stop() {
+        release()
+        phase = RunState.OFF
+        pausedWhy = null
+        startedAtMs = null
+        lastExit = null
+        warnings.clear()
+        watching = null
+        store.putMetaAll(mapOf("explore_state" to "off", "explore_enabled" to "0"))
+        store.deleteMeta("explore_paused_reason")
+        rt.notifier.cancelResume()
+        rt.notifier.cancelProblem()
+        throttle.reset()
+        handle?.leaveForeground()
+        handle?.end()
+        emit()
+    }
+
+    /**
+     * Exploring cannot go on. The location request is removed, the running notice goes, the notice that fits the reason is
+     * posted where posting is possible, and the reason is stored. `explore_enabled` stays 1 (the person did not choose this)
+     * except for the auto-stop, which was chosen.
+     */
+    fun pause(why: PausedWhy, endService: Boolean = true) {
+        release()
+        phase = RunState.PAUSED
+        pausedWhy = why
+        watching = null
+        throttle.reset()
+        store.putMetaAll(
+            mapOf(
+                "explore_state" to "paused",
+                "explore_paused_reason" to why.wire,
+                "explore_enabled" to if (why == PausedWhy.STOPPED_AUTO) "0" else "1",
+            ),
+        )
+        if (endService) {
+            handle?.leaveForeground()
+        }
+        when (why) {
+            PausedWhy.RESTARTED -> rt.notifier.showResume(PauseWhy.RESTARTED)
+            PausedWhy.UPDATED -> rt.notifier.showResume(PauseWhy.UPDATED)
+            PausedWhy.KILLED -> rt.notifier.showResume(PauseWhy.KILLED)
+            PausedWhy.LOCATION_OFF_TIMEOUT -> rt.notifier.showProblem(ProblemKind.LOCATION_OFF)
+            PausedWhy.PERMISSION_LOCATION -> rt.notifier.showProblem(ProblemKind.PERMISSION_LOCATION)
+            PausedWhy.PERMISSION_NOTIFICATIONS, PausedWhy.NOTIFICATIONS_BLOCKED, PausedWhy.CHANNEL_BLOCKED -> rt.notifier.showProblem(ProblemKind.NOTIFICATIONS_BLOCKED)
+            PausedWhy.DATA_MISSING -> rt.notifier.showProblem(ProblemKind.DATA_MISSING)
+            PausedWhy.STOPPED_AUTO -> rt.notifier.showProblem(ProblemKind.STOPPED_AUTO)
+        }
+        handle?.end()
+        rt.startWaiter.failed(why)
+        emit()
+    }
+
+    /** Takes the location request, the timers and the watcher down. */
+    private fun release() {
+        try {
+            source?.stop()
+        } catch (e: RuntimeException) {
+            rt.diag("source_stop_error")
+        }
+        source = null
+        plan = null
+        offTimer?.cancel()
+        offTimer = null
+        tickTimer?.cancel()
+        tickTimer = null
+        unregisterModeWatcher()
+    }
+
+    fun releaseForTest() {
+        release()
+    }
+
+    /** The service was destroyed by the system while running: nothing is held, and the store keeps saying "running". */
+    fun onServiceDestroyed() {
+        handle = null
+        if (phase == RunState.RUNNING) {
+            rt.engineLoop.execute {
+                release()
+                phase = RunState.PAUSED
+                pausedWhy = PausedWhy.KILLED
+            }
+        }
+    }
+
+    // ---- positions (engine thread) ----
+
+    fun onFix(fix: Fix) {
+        if (phase != RunState.RUNNING) return
+        try {
+            handleFix(fix)
+        } catch (e: Throwable) {
+            rt.diag("fix_error", e.javaClass.simpleName)
+        }
+    }
+
+    private fun handleFix(fix: Fix) {
+        val flow = rt.flow ?: return
+        val result = flow.onFix(fix)
+        var changed = false
+        lastFixMs = fix.wallMs
+        if (warnings.remove(Warn.NO_FIX_YET)) changed = true
+        if (ExploreRules.heartbeatDue(lastHeartbeat, fix.wallMs)) {
+            store.putMeta("last_fix_ms", fix.wallMs.toString())
+            lastHeartbeat = fix.wallMs
+        }
+        if (Warn.LOCATION_OFF in warnings) recheckLocation()
+        val next = result.decision.request
+        if (next != plan) {
+            plan = next
+            source?.update(next)
+            if (refreshSaver()) changed = true
+        }
+        if (result.route == RouteTaken.BLOCKED) {
+            return pause(if (rt.permissions.notificationsEnabled()) PausedWhy.CHANNEL_BLOCKED else PausedWhy.NOTIFICATIONS_BLOCKED)
+        }
+        val settings = rt.settings()
+        val last = lastWatchElapsed
+        var first = false
+        if (last == null || fix.elapsedMs - last >= Policy.statusUpdateMinMs || fix.elapsedMs < last) {
+            first = watching == null
+            lastWatchElapsed = fix.elapsedMs
+            val radius = ExploreRules.watchRadiusM(settings.units)
+            val count = rt.engine?.watching(fix.lat, fix.lon, radius.toDouble()) ?: 0
+            watching = Watching(count, radius)
+            changed = true
+        }
+        // The first count replaces "Waiting for a GPS fix" at once; later changes keep to one in 30 seconds.
+        updateStatusText(force = first)
+        val started = startedAtMs ?: fix.wallMs
+        if (ExploreRules.autoStopDue(started, fix.wallMs, settings.autoStopHours)) return pause(PausedWhy.STOPPED_AUTO)
+        if (result.route != RouteTaken.NONE) changed = true
+        if (changed) emit()
+    }
+
+    // ---- the status notice ----
+
+    private fun updateStatusText(force: Boolean) {
+        if (phase != RunState.RUNNING) return
+        val off = Warn.LOCATION_OFF in warnings
+        val sit = ExploreRules.statusSituation(off, Warn.BATTERY_SAVER in warnings, watching?.places, rt.settings().units)
+        val text = rt.notifier.statusText(sit)
+        val now = clock.elapsedMs()
+        val post = if (force) throttle.force(text, now) else throttle.offer(text, now)
+        if (post) {
+            rt.notifier.updateStatus(text, startedAtMs ?: clock.wallMs(), off)
+            if (warnings.remove(Warn.NOTIFICATION_DISMISSED)) emit()
+        }
+    }
+
+    /** The person swiped the running notice away (Android 14 and later): remembered, and it comes back with the next text change. */
+    fun onStatusDismissed() {
+        if (phase == RunState.RUNNING && warnings.add(Warn.NOTIFICATION_DISMISSED)) emit()
+    }
+
+    /** Reads Battery Saver; true when the warning changed. */
+    private fun refreshSaver(): Boolean {
+        val saver = rt.seams.power.batterySaver()
+        val changed = if (saver) warnings.add(Warn.BATTERY_SAVER) else warnings.remove(Warn.BATTERY_SAVER)
+        if (changed) updateStatusText(force = true)
+        return changed
+    }
+
+    // ---- location switched off or on (alerts.md 3.5, 8.4) ----
+
+    /** Reads the system's location switch (the sources' own availability calls only prompt this look). */
+    fun recheckLocation() {
+        if (phase != RunState.RUNNING) return
+        if (rt.permissions.locationServicesOn()) locationBack() else locationOff()
+    }
+
+    private fun locationOff() {
+        if (!warnings.add(Warn.LOCATION_OFF)) return
+        updateStatusText(force = true)
+        rt.notifier.showProblem(ProblemKind.LOCATION_OFF)
+        offTimer?.cancel()
+        offTimer = rt.scheduler.after(Policy.locationOffGraceMs) { rt.engineLoop.execute { if (phase == RunState.RUNNING && Warn.LOCATION_OFF in warnings) pause(PausedWhy.LOCATION_OFF_TIMEOUT) } }
+        emit()
+    }
+
+    private fun locationBack() {
+        if (!warnings.remove(Warn.LOCATION_OFF)) return
+        offTimer?.cancel()
+        offTimer = null
+        rt.notifier.cancelProblem()
+        updateStatusText(force = true)
+        emit()
+    }
+
+    private fun registerModeWatcher() {
+        unregisterModeWatcher()
+        val r = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                rt.engineLoop.execute { recheckLocation() }
+            }
+        }
+        ContextCompat.registerReceiver(rt.context, r, IntentFilter(LocationManager.MODE_CHANGED_ACTION), ContextCompat.RECEIVER_NOT_EXPORTED)
+        modeReceiver = r
+    }
+
+    private fun unregisterModeWatcher() {
+        val r = modeReceiver ?: return
+        modeReceiver = null
+        try {
+            rt.context.unregisterReceiver(r)
+        } catch (e: IllegalArgumentException) {
+            // Already gone.
+        }
+    }
+
+    // ---- the quarter-hour tick ----
+
+    private fun scheduleTick() {
+        tickTimer?.cancel()
+        tickTimer = rt.scheduler.after(ExploreRules.TICK_MS) { rt.engineLoop.execute { tick() } }
+    }
+
+    private fun tick() {
+        if (phase != RunState.RUNNING) return
+        refreshSaver()
+        val started = startedAtMs ?: clock.wallMs()
+        if (ExploreRules.autoStopDue(started, clock.wallMs(), rt.settings().autoStopHours)) return pause(PausedWhy.STOPPED_AUTO)
+        scheduleTick()
+    }
+
+    // ---- the status the page reads ----
+
+    /** `AlertStatus`. A process with no service that the store says was running reports `paused` for `killed`. */
+    fun status(): ExploreStatus {
+        val now = clock.wallMs()
+        val started = startedAtMs ?: store.getMeta("explore_started_ms")?.toLongOrNull()
+        val lastFix = lastFixMs ?: store.getMeta("last_fix_ms")?.toLongOrNull()
+        var state = phase
+        var why = pausedWhy
+        var exit = lastExit
+        val stale = ExploreRules.heartbeatStale(state == RunState.RUNNING, lastFix, started, now)
+        if ((state == RunState.PAUSED && why == PausedWhy.KILLED) || stale) {
+            if (exit == null) exit = rt.seams.exits.latest(started ?: 0L)?.also { lastExit = it }
+            if (exit?.reason == ExitReason.USER_REQUESTED && state != RunState.RUNNING) {
+                // The person stopped the app from the system's list of active apps: that is a stop, not a failure.
+                store.putMetaAll(mapOf("explore_state" to "off", "explore_enabled" to "0"))
+                store.deleteMeta("explore_paused_reason")
+                phase = RunState.OFF
+                pausedWhy = null
+                state = RunState.OFF
+                why = null
+            }
+        }
+        return ExploreStatus(
+            state = state,
+            pausedReason = if (state == RunState.PAUSED) why else null,
+            startedAtMs = if (state == RunState.OFF) null else started,
+            lastFixAtMs = lastFix,
+            lastAlertAtMs = store.getMeta("last_alert_ms")?.toLongOrNull(),
+            watching = if (state == RunState.RUNNING) watching else null,
+            warnings = warnings.sortedBy { it.ordinal },
+            lastExit = exit,
+            dataVersion = rt.loadedWorld?.dataVersion ?: store.getMeta("data_version"),
+        )
+    }
+
+    private fun emit() {
+        val s = status()
+        if (s == lastEmitted) return
+        lastEmitted = s
+        rt.events()?.statusChanged(s)
+    }
+}

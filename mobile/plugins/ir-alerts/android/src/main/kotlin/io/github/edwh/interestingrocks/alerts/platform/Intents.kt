@@ -33,6 +33,9 @@ object Intents {
     const val ACTION_STATUS_DISMISSED = PREFIX + "ACTION_STATUS_DISMISSED"
     const val ACTION_RESUME = PREFIX + "ACTION_RESUME"
 
+    /** From the plugin's `start`, to the service, while the app is visible. */
+    const val ACTION_START = PREFIX + "ACTION_START"
+
     /** The id the tap router records: an alert id, `status`, or `problem-<code>`. */
     const val EXTRA_TAP_ID = "ir.tapId"
     const val EXTRA_NAVIGATE = "ir.navigate"
