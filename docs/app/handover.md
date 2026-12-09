@@ -1,7 +1,7 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-9 December 2026, 10:50. Five strands are running; see "Where it stands".
+9 December 2026, 10:26. Five strands are running; see "Where it stands".
 
 ## In one paragraph
 
@@ -16,7 +16,7 @@ review pages, export to the corrections file, download and delete my data, deplo
 its tests pass, but it is not deployed anywhere. Sign-in and reports in the app are being built and
 proved against that server now.
 
-## Where it stands (9 December, 10:50)
+## Where it stands (9 December, 10:26)
 
 Five strands are running at once, each by its own agents:
 
