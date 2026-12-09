@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Text lint (ux.md section 0 and section D): checks core/text/en-GB.json against the voice and character rules.
 //
-//   node scripts/app/lint-text.mjs            the rules on the catalogue alone
+//   node scripts/app/lint-text.mjs            the rules on the catalogue and the privacy notice
 //   node scripts/app/lint-text.mjs --usage    also: every key used in mobile/app exists, and every key is used
 //
 // The catalogue rules: _one and _other come in pairs with the same values (n and Count aside); no "!" and no emoji;
@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 export const CATALOGUE_PATH = join(ROOT, 'core', 'text', 'en-GB.json')
+export const PRIVACY_PATH = join(ROOT, 'core', 'text', 'privacy.en-GB.md')
 const APP_DIR = join(ROOT, 'mobile', 'app')
 
 const MAX_LENGTH = 240
@@ -151,6 +152,40 @@ export function lintCatalogue(catalogue) {
   return problems
 }
 
+/** The values the privacy notice may hold, filled from the owner configuration at build (ux.md S-21, D-UX table 7). */
+export const PRIVACY_VALUES = ['owner', 'contact', 'mailer', 'delete_url', 'log_days']
+/** Services the notice must name, because the app sends something to each (ux.md S-21 tests). */
+const PRIVACY_MENTIONS = ['postcodes.io', 'OpenStreetMap', 'Wikimedia Commons', 'Geograph']
+
+/**
+ * Lints the privacy notice (core/text/privacy.en-GB.md): the character and voice rules of the catalogue other
+ * than sentence case and length, only the owner values as placeholders, and every service it must name.
+ */
+export function lintPrivacy(markdown) {
+  const problems = []
+  const lines = markdown.split('\n')
+  const text = lines.join(' ')
+  const say = (msg) => problems.push(`privacy.en-GB.md: ${msg}`)
+  if (text.includes('!')) say('no exclamation marks')
+  if (EMOJI.test(text)) say('no emoji')
+  if (CURLY.test(text)) say('quotes and apostrophes are straight (D-UX-03)')
+  for (const ch of markdown) {
+    const cp = ch.codePointAt(0)
+    if (!allowedChar(cp)) { say(`character U+${cp.toString(16).toUpperCase().padStart(4, '0')} is outside the Latin font subset`); break }
+  }
+  const american = AMERICAN.exec(text)
+  if (american) say(`British spelling: "${american[0]}"`)
+  for (const re of JARGON) {
+    const m = re.exec(text)
+    if (m) say(`jargon: "${m[0]}"`)
+  }
+  if (DATABASE.test(text)) say('jargon: "database" outside "database right"')
+  for (const name of placeholders(markdown)) if (!PRIVACY_VALUES.includes(name)) say(`unknown value {${name}}`)
+  if (/[{}]/.test(markdown.replace(PLACEHOLDER, ''))) say('a brace that is not part of a {name} placeholder')
+  for (const m of PRIVACY_MENTIONS) if (!text.includes(m)) say(`must name ${m}`)
+  return problems
+}
+
 /**
  * Keys used in source files: t('x.y'), tn('x.y', ...), tParts('x.y', ...) and the same with double quotes. A
  * template t(`x.y.${v}`) uses every key starting "x.y.". Other keys built at run time cannot be seen; a file may
@@ -199,6 +234,7 @@ function walk(dir, out = []) {
 function main(argv) {
   const catalogue = JSON.parse(readFileSync(CATALOGUE_PATH, 'utf8'))
   const problems = lintCatalogue(catalogue)
+  problems.push(...lintPrivacy(readFileSync(PRIVACY_PATH, 'utf8')))
   if (argv.includes('--usage')) {
     const files = [...walk(APP_DIR), ...walk(join(ROOT, 'core', 'src'))]
     const sources = new Map(files.map((f) => [relative(ROOT, f), readFileSync(f, 'utf8')]))

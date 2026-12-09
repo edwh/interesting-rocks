@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { CATALOGUE_PATH, keysUsed, lintCatalogue, lintUsage, sentenceCaseErrors } from './lint-text.mjs'
+import { CATALOGUE_PATH, PRIVACY_PATH, keysUsed, lintCatalogue, lintPrivacy, lintUsage, sentenceCaseErrors } from './lint-text.mjs'
 
 const good = {
   'a.title': 'Places near you',
@@ -92,4 +92,13 @@ test('ST-TLINT-09 usage: a used key must exist and every key must be used [REQ-1
   assert.deepEqual(lintUsage(catalogue, ok), [])
   const bad = new Map([['x.vue', "t('a.one') t('a.three') tn('a.p', 2) t(`m.${month}`)"]])
   assert.deepEqual(lintUsage(catalogue, bad), ['x.vue: uses the missing key a.three', 'a.two: not used anywhere'])
+})
+
+test('ST-TLINT-10 the privacy notice keeps the voice, holds only the owner values and names every service [REQ-14]', () => {
+  assert.deepEqual(lintPrivacy(readFileSync(PRIVACY_PATH, 'utf8')), [])
+  const ok = 'Run by {owner}. Write to {contact}. postcodes.io, OpenStreetMap, Wikimedia Commons and Geograph.'
+  assert.deepEqual(lintPrivacy(ok), [])
+  assert.match(lintPrivacy(ok + ' Hello {name}.').join(), /unknown value \{name\}/)
+  assert.match(lintPrivacy(ok + ' We sync it!').join(), /exclamation.*jargon/)
+  assert.match(lintPrivacy('Run by {owner}.').join(), /must name postcodes\.io/)
 })
