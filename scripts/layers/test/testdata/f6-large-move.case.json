@@ -1,0 +1,15 @@
+{
+ "about": "F-6: a move over 500 m is warned about and still applied when --max-move is not given.",
+ "before": "{}\n",
+ "input": { "exported": "2026-12-08T10:15:00.000Z", "changes": [ { "id": "l-1", "layer": "rocks", "name": "L", "from": [52, -1], "to": [52.01, -1] } ] },
+ "args": ["--write"],
+ "expect": {
+  "overrides": { "rocks": { "l-1": { "ll": [52.01, -1], "approx": false, "from": [52, -1], "date": "2026-12-08" } } },
+  "stdout": [
+   "!! large move: rocks/l-1 moved 1112 m",
+   "+ rocks/l-1 L: moved 1112 m",
+   "",
+   "Wrote 1 correction(s) to scripts/layers/overrides.json. Now run: node scripts/build-layers.mjs"
+  ]
+ }
+}

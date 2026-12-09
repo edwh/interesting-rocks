@@ -1,0 +1,16 @@
+{
+ "about": "F-1: a note already in addNote is not added again; a new one is appended after a space.",
+ "before": { "greenman": { "green-man-12": { "addNote": "Reported 2026-11-20: Hidden behind ivy.", "date": "2026-11-30" } } },
+ "input": { "app": "Interesting Rocks", "exported": "2026-12-08T10:15:00.000Z", "version": 2, "changes": [
+  { "id": "green-man-12", "layer": "greenman", "name": "Green Man",
+    "notes": [ { "d": "2026-11-20", "text": "Hidden behind ivy." }, { "d": "2026-12-01", "text": "Gate fixed." } ], "n": 2 } ] },
+ "args": ["--write", "--publish-notes"],
+ "expect": {
+  "overrides": { "greenman": { "green-man-12": { "addNote": "Reported 2026-11-20: Hidden behind ivy. Reported 2026-12-01: Gate fixed.", "date": "2026-12-08" } } },
+  "stdout": [
+   "+ greenman/green-man-12 Green Man: 1 note(s) published, 1 note(s) already there",
+   "",
+   "Wrote 1 correction(s) to scripts/layers/overrides.json. Now run: node scripts/build-layers.mjs"
+  ]
+ }
+}

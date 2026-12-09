@@ -1,0 +1,19 @@
+{
+ "about": "F-7: when the layers folder holds the layer's built files and neither the src nor the id is among their records, a warning is printed and the change still applied.",
+ "before": "{}\n",
+ "layers": { "plaques-1.json": [ { "id": "known", "name": "K", "ll": [51.5, -0.1] } ], "plaques-2.json": [ { "id": "also-known", "name": "A", "ll": [51.5, -0.1] } ] },
+ "input": { "exported": "2026-12-08T10:15:00.000Z", "changes": [
+  { "id": "nope", "layer": "plaques", "name": "N", "gone": "2026-12-01" },
+  { "id": "also-known", "layer": "plaques", "name": "A", "gone": "2026-12-01" } ] },
+ "args": ["--write"],
+ "expect": {
+  "overrides": { "plaques": { "nope": { "access": "gone", "date": "2026-12-08" }, "also-known": { "access": "gone", "date": "2026-12-08" } } },
+  "stdout": [
+   "!! not in built data: plaques/nope",
+   "+ plaques/nope N: gone (reported 2026-12-01)",
+   "+ plaques/also-known A: gone (reported 2026-12-01)",
+   "",
+   "Wrote 2 correction(s) to scripts/layers/overrides.json. Now run: node scripts/build-layers.mjs"
+  ]
+ }
+}

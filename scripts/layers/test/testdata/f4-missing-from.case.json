@@ -1,0 +1,14 @@
+{
+ "about": "F-4: a to with no from is applied with no from, and the distance is said to be unknown.",
+ "before": "{}\n",
+ "input": { "exported": "2026-12-08T10:15:00.000Z", "changes": [ { "id": "x-1", "layer": "rocks", "name": "X", "to": [52.1, -1.2] } ] },
+ "args": ["--write"],
+ "expect": {
+  "overrides": { "rocks": { "x-1": { "ll": [52.1, -1.2], "approx": false, "date": "2026-12-08" } } },
+  "stdout": [
+   "+ rocks/x-1 X: moved (distance unknown)",
+   "",
+   "Wrote 1 correction(s) to scripts/layers/overrides.json. Now run: node scripts/build-layers.mjs"
+  ]
+ }
+}

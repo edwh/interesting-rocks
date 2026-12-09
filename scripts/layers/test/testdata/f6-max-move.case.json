@@ -1,0 +1,14 @@
+{
+ "about": "F-6: with --max-move a longer move skips the whole change.",
+ "before": "{}\n",
+ "input": { "exported": "2026-12-08T10:15:00.000Z", "changes": [ { "id": "l-1", "layer": "rocks", "name": "L", "from": [52, -1], "to": [52.01, -1] } ] },
+ "args": ["--write", "--max-move", "1000"],
+ "expect": {
+  "overrides": {},
+  "stdout": [
+   "- rocks/l-1 L: moved 1112 m, over --max-move 1000, skipped",
+   "",
+   "Wrote 0 correction(s) to scripts/layers/overrides.json. Now run: node scripts/build-layers.mjs"
+  ]
+ }
+}

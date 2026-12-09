@@ -1,0 +1,15 @@
+{
+ "about": "F-3: a second move keeps the first from (where the place was in the source data) and replaces ll.",
+ "before": { "plaques": { "p-1": { "ll": [51.50741, -0.12771], "approx": false, "from": [51.5073, -0.1276], "date": "2026-12-01" } } },
+ "input": { "exported": "2026-12-08T10:15:00.000Z", "version": 2, "changes": [
+  { "id": "p-1", "layer": "plaques", "name": "P one", "from": [51.50741, -0.12771], "to": [51.5075, -0.1278], "moved": "2026-12-07", "n": 1 } ] },
+ "args": ["--write"],
+ "expect": {
+  "overrides": { "plaques": { "p-1": { "ll": [51.5075, -0.1278], "approx": false, "from": [51.5073, -0.1276], "date": "2026-12-08" } } },
+  "stdout": [
+   "+ plaques/p-1 P one: moved 12 m",
+   "",
+   "Wrote 1 correction(s) to scripts/layers/overrides.json. Now run: node scripts/build-layers.mjs"
+  ]
+ }
+}

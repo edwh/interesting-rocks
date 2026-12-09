@@ -1,0 +1,16 @@
+{
+ "about": "F-7: a change with src is keyed by src, which the build looks up first and which survives an id renamed by a collision.",
+ "before": "{}\n",
+ "layers": { "plaques-1.json": [ { "id": "built-id-2", "name": "S", "src": "openplaques 1201", "ll": [51.5, -0.1] } ] },
+ "input": { "exported": "2026-12-08T10:15:00.000Z", "version": 2, "changes": [
+  { "id": "built-id-2", "layer": "plaques", "name": "S", "src": "openplaques 1201", "gone": "2026-12-01", "n": 1 } ] },
+ "args": ["--write"],
+ "expect": {
+  "overrides": { "plaques": { "openplaques 1201": { "access": "gone", "date": "2026-12-08" } } },
+  "stdout": [
+   "+ plaques/built-id-2 S: gone (reported 2026-12-01)",
+   "",
+   "Wrote 1 correction(s) to scripts/layers/overrides.json. Now run: node scripts/build-layers.mjs"
+  ]
+ }
+}

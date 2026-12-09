@@ -1,0 +1,20 @@
+{
+ "about": "F-5: keys the script does not know are ignored without a word; a known key with a value it cannot use is ignored with a warning (access not one of open, limited, gone; a set value that is not a string or is too long, 400 characters, about 1,000; hide not true).",
+ "before": "{}\n",
+ "input": { "exported": "2026-12-08T10:15:00.000Z", "version": 2, "changes": [
+  { "id": "a-1", "layer": "artwork", "name": "A", "colour": "red", "access": "closed", "hide": "yes",
+    "set": { "name": 5, "nickname": "x", "kind": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk", "year": "1901" } } ] },
+ "args": ["--write"],
+ "expect": {
+  "overrides": { "artwork": { "a-1": { "year": "1901", "date": "2026-12-08" } } },
+  "stdout": [
+   "!! ignored: artwork/a-1 access",
+   "!! ignored: artwork/a-1 set.name",
+   "!! ignored: artwork/a-1 set.kind",
+   "!! ignored: artwork/a-1 hide",
+   "+ artwork/a-1 A: set year",
+   "",
+   "Wrote 1 correction(s) to scripts/layers/overrides.json. Now run: node scripts/build-layers.mjs"
+  ]
+ }
+}

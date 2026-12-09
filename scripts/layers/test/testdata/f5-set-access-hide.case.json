@@ -1,0 +1,23 @@
+{
+ "about": "F-5: access (open, limited, gone), set (name, kind, year, artist, about) and hide reach the overrides the build already merges.",
+ "before": "{}\n",
+ "input": { "exported": "2026-12-08T10:15:00.000Z", "version": 2, "changes": [
+  { "id": "a-1", "layer": "artwork", "name": "A", "access": "limited",
+    "set": { "name": "New name", "kind": "mural", "year": "1990", "artist": "Someone", "about": "Painted on the end wall." }, "n": 6 },
+  { "id": "a-2", "layer": "artwork", "name": "B", "hide": true },
+  { "id": "a-3", "layer": "artwork", "name": "C", "access": "gone", "n": 1 } ] },
+ "args": ["--write"],
+ "expect": {
+  "overrides": { "artwork": {
+   "a-1": { "access": "limited", "name": "New name", "kind": "mural", "year": "1990", "artist": "Someone", "about": "Painted on the end wall.", "date": "2026-12-08" },
+   "a-2": { "hide": true, "date": "2026-12-08" },
+   "a-3": { "access": "gone", "date": "2026-12-08" } } },
+  "stdout": [
+   "+ artwork/a-1 A: access limited, set name, set kind, set year, set artist, set about",
+   "+ artwork/a-2 B: hidden",
+   "+ artwork/a-3 C: access gone",
+   "",
+   "Wrote 3 correction(s) to scripts/layers/overrides.json. Now run: node scripts/build-layers.mjs"
+  ]
+ }
+}

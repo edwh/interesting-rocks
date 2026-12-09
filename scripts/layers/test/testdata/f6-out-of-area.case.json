@@ -1,0 +1,17 @@
+{
+ "about": "F-6: a to that is not two finite numbers inside lat 49.8 to 61, lon -10.7 to 2 skips the whole change (the build would drop the place).",
+ "before": "{}\n",
+ "input": { "exported": "2026-12-08T10:15:00.000Z", "changes": [
+  { "id": "o-1", "layer": "rocks", "name": "O", "from": [51.5, -0.1], "to": [48.85, 2.35], "gone": "2026-12-01" },
+  { "id": "o-2", "layer": "rocks", "name": "P", "to": ["a", 1] } ] },
+ "args": ["--write"],
+ "expect": {
+  "overrides": {},
+  "stdout": [
+   "- rocks/o-1 O: outside the map's area, skipped",
+   "- rocks/o-2 P: outside the map's area, skipped",
+   "",
+   "Wrote 0 correction(s) to scripts/layers/overrides.json. Now run: node scripts/build-layers.mjs"
+  ]
+ }
+}

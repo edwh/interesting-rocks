@@ -1,0 +1,17 @@
+{
+ "about": "F-2: gone false removes an override's access gone; a place the source itself marks gone has no such override and is left alone.",
+ "before": { "rocks": { "stone-1": { "access": "gone", "date": "2026-11-01" }, "stone-2": { "kind": "standing stone" } } },
+ "input": { "exported": "2026-12-08T10:15:00.000Z", "version": 2, "changes": [
+  { "id": "stone-1", "layer": "rocks", "name": "Stone one", "gone": false, "n": 2 },
+  { "id": "stone-2", "layer": "rocks", "name": "Stone two", "gone": false, "n": 2 } ] },
+ "args": ["--write"],
+ "expect": {
+  "overrides": { "rocks": { "stone-1": { "date": "2026-12-08" }, "stone-2": { "kind": "standing stone" } } },
+  "stdout": [
+   "+ rocks/stone-1 Stone one: no longer gone",
+   "- rocks/stone-2 Stone two: nothing to apply",
+   "",
+   "Wrote 1 correction(s) to scripts/layers/overrides.json. Now run: node scripts/build-layers.mjs"
+  ]
+ }
+}
