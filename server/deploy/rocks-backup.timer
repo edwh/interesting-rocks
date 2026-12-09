@@ -1,0 +1,12 @@
+# Runs rocks-backup.service daily at 02:30 (before the prune at PRUNE_HOUR, 03:00 by default).
+# Install as /etc/systemd/system/rocks-backup.timer and enable with: systemctl enable --now rocks-backup.timer
+[Unit]
+Description=Daily Interesting Rocks database backup
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

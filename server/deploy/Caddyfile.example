@@ -1,0 +1,41 @@
+# Caddy in front of the Interesting Rocks server. Caddy gets and renews the certificate itself. Replace the host
+# name. Check the log filter syntax against the installed Caddy version: caddy validate --config Caddyfile
+#
+# The log keeps no client address, no headers and no sign-in token from the query. Caddy appends the client
+# address to X-Forwarded-For; the server uses the rightmost entry that is not a trusted proxy, so a forged earlier
+# entry is ignored.
+
+rocks.example.invalid {
+	encode {
+		match {
+			header Content-Type application/json*
+			header Content-Type text/html*
+		}
+		gzip
+	}
+	request_body {
+		max_size 300KB
+	}
+	log {
+		output file /var/log/caddy/rocks.access.log {
+			roll_keep 14
+			roll_keep_for 336h
+		}
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip delete
+				request>remote_port delete
+				request>client_ip delete
+				request>headers delete
+				resp_headers delete
+				request>uri query {
+					delete t
+				}
+			}
+		}
+	}
+	reverse_proxy 127.0.0.1:8480 {
+		header_up X-Forwarded-Proto {scheme}
+	}
+}
