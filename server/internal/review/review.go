@@ -142,23 +142,19 @@ func detailIndex(part string) (int, bool) {
 	return n, err == nil && n >= 0
 }
 
-// buildItem fills the queue item of one part from its stored report.
-func buildItem(secret []byte, seq, userID, created int64, id, part, place, layer, day, body string) (Item, error) {
-	st, err := reports.ParseStored(body)
-	if err != nil {
-		return Item{}, err
-	}
+// buildItem fills the queue item of one part from its stored report (parsed once per report: st is only read).
+func buildItem(secret []byte, seq, userID, created int64, id, part, place, layer, day string, st reports.Stored) (Item, error) {
 	it := Item{
 		ReportID: id, Part: part, PlaceID: place, Layer: layer, PlaceName: st.Place.Name, Day: day,
 		Author: Handle(secret, userID), Flags: []string{}, CreatedDay: time.Unix(created, 0).UTC().Format("2006-01-02"),
 		seq: seq, userID: userID, created: created, agree: agreeKey{kind: KindOf(part), place: place},
 	}
-	if st.Place.Src != nil {
-		it.PlaceSrc = *st.Place.Src
-	}
 	if st.Presence != nil {
 		it.Presence = st.Presence
 		it.band = st.Presence.Band
+	}
+	if st.Place.Src != nil {
+		it.PlaceSrc = *st.Place.Src
 	}
 	switch k := KindOf(part); k {
 	case "position":
@@ -223,6 +219,7 @@ func LoadQueue(ctx context.Context, db *store.DB, secret []byte, kind string, of
 	}
 	var pending []Item
 	var accepted []Item
+	parsed := map[int64]reports.Stored{} // a report's parts share its body
 	for rows.Next() {
 		var seq, user, created int64
 		var part, rv, id, place, layer, day, body, rstatus string
@@ -230,7 +227,15 @@ func LoadQueue(ctx context.Context, db *store.DB, secret []byte, kind string, of
 			rows.Close()
 			return Queue{}, fmt.Errorf("review queue: %w", err)
 		}
-		it, err := buildItem(secret, seq, user, created, id, part, place, layer, day, body)
+		st, ok := parsed[seq]
+		if !ok {
+			if st, err = reports.ParseStored(body); err != nil {
+				rows.Close()
+				return Queue{}, fmt.Errorf("review queue: %w", err)
+			}
+			parsed[seq] = st
+		}
+		it, err := buildItem(secret, seq, user, created, id, part, place, layer, day, st)
 		if err != nil {
 			rows.Close()
 			return Queue{}, fmt.Errorf("review queue: %w", err)
@@ -246,13 +251,22 @@ func LoadQueue(ctx context.Context, db *store.DB, secret []byte, kind string, of
 	if err != nil {
 		return Queue{}, fmt.Errorf("review queue: %w", err)
 	}
-	all := append(append([]Item(nil), pending...), accepted...)
+	// Only parts of the same kind at the same place can agree, so compare within those groups (a scan of every
+	// pair was quadratic: 2 seconds for 14,000 pending parts, found by the sizing test).
+	type group struct{ kind, place string }
+	groups := map[group][]Item{}
+	for _, lists := range [][]Item{pending, accepted} {
+		for _, it := range lists {
+			g := group{it.agree.kind, it.agree.place}
+			groups[g] = append(groups[g], it)
+		}
+	}
 	for i := range pending {
 		if pending[i].agree.kind == "note" {
 			continue
 		}
 		others := map[int64]bool{}
-		for _, o := range all {
+		for _, o := range groups[group{pending[i].agree.kind, pending[i].agree.place}] {
 			if o.userID != pending[i].userID && agrees(pending[i].agree, o.agree) {
 				others[o.userID] = true
 			}
@@ -546,6 +560,7 @@ func UserByHandle(ctx context.Context, q interface {
 		return 0, err
 	}
 	defer rows.Close()
+	found, matches := int64(0), 0
 	for rows.Next() {
 		var id int64
 		if err := rows.Scan(&id); err != nil {
@@ -566,7 +581,6 @@ func UserByHandle(ctx context.Context, q interface {
 	}
 	return 0, ErrAmbiguousHandle
 }
-	found, matches := int64(0), 0
 
 // Mute hides (or, with mute false, shows again) an author's reports from the status and the queue, and recomputes
 // every place they reported, in one transaction. The author is not told.
