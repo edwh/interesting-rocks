@@ -23,6 +23,7 @@ export class PinCanvasLayer {
   private ctx: CanvasContext | null = null
   private readonly sprites = new SpriteCache()
   private dpr = 1
+  private palette: Palette | null = null
   private readonly onMove = (): void => this.redraw()
   private readonly onZoomAnim = (e: L.ZoomAnimEvent): void => this.animateZoom(e)
 
@@ -54,11 +55,19 @@ export class PinCanvasLayer {
     this.canvas = null
   }
 
+  /** The layers' colours or glyphs changed (a new database): the sprites are drawn again. */
+  invalidate(): void {
+    this.sprites.clear()
+  }
+
   /** What to draw and how. Redraws at once when shown. */
   set(items: MapItem[], ctx: CanvasContext): void {
     this.items = items
     this.ctx = ctx
-    if (ctx.palette !== undefined) this.sprites.setPalette(ctx.palette)
+    if (ctx.palette !== this.palette) {
+      this.palette = ctx.palette
+      this.sprites.setPalette(ctx.palette) // the sprites are drawn again only when the colours changed
+    }
     this.ordered = drawOrder(items, ctx.selectedRow)
     this.redraw()
   }

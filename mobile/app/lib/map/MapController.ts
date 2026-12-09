@@ -163,6 +163,7 @@ export class MapController {
   setLayers(rows: ReadonlyArray<{ idx: number; color: string; ink: string; icon: string; name: string }>): void {
     this.looks = layerLooks(rows)
     this.layerNames = new Map(rows.map((r) => [r.idx, r.name]))
+    this.canvas?.invalidate()
     this.render()
   }
 
