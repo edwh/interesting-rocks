@@ -1,0 +1,127 @@
+<script setup lang="ts">
+// The place card (ux.md S-08), in the website's order: photo block and credit, eyebrow, place, the distance chip,
+// about and note, the "hidden by filters" line, [seam: recent visits], facts, the "Data:" line, the actions,
+// [seam: your reports]. The name is the heading of the sheet around it (PlaceCardSheet), which sits above this.
+// It takes everything as props and raises events; the container (PlaceCardSheet) owns the stores and the services.
+import { t } from '@rocks/core/text'
+import type { CardModel, DistanceChip } from '~/lib/place/card-model'
+import Icon from '~/components/ui/Icon.vue'
+import VisitButton from '~/components/marks/VisitButton.vue'
+import WantButton from '~/components/marks/WantButton.vue'
+import FactsTable from './FactsTable.vue'
+import PhotoCarousel from './PhotoCarousel.vue'
+
+withDefaults(
+  defineProps<{
+    model: CardModel
+    /** How far and which way, or null with no position fix. */
+    chip: DistanceChip | null
+    /** Today's local day, the latest a visit can be dated. */
+    today: string
+    photoIndex?: number
+  }>(),
+  { photoIndex: 0 },
+)
+const emit = defineEmits<{
+  'show-on-map': [id: string]
+  'open-way': [id: string]
+  'open-photos': [index: number]
+  /** `date` is empty to remove the visit. */
+  visit: [id: string, date: string]
+  want: [id: string, on: boolean]
+  directions: [id: string]
+  more: [id: string]
+  'copy-coordinates': [text: string]
+  photo: [index: number]
+}>()
+</script>
+
+<template>
+  <article class="card" :data-testid="`card-${model.id}`">
+    <PhotoCarousel
+      v-if="!model.removed && model.photos.length"
+      :photos="model.photos"
+      :index="photoIndex"
+      @open-viewer="emit('open-photos', $event)"
+      @index="emit('photo', $event)"
+    />
+
+    <p class="eyebrow" data-testid="card-eyebrow">
+      <span class="dot" :style="{ background: model.eyebrow.color }" aria-hidden="true" />
+      <span>{{ model.eyebrow.text }}</span>
+    </p>
+    <p v-if="model.placeLine" class="place" data-testid="card-place">{{ model.placeLine }}</p>
+
+    <button
+      v-if="chip && !model.removed"
+      type="button"
+      class="chip"
+      data-testid="card-chip"
+      :aria-label="chip.sr"
+      @click="emit('open-way', model.id)"
+    >
+      <span>{{ chip.label }}</span>
+      <Icon name="back" :size="18" class="chev" />
+    </button>
+
+    <p v-if="model.removed" class="removed" data-testid="card-removed">{{ t('card.removed') }}</p>
+    <p v-if="model.about" class="about" data-testid="card-about">{{ model.about }}</p>
+    <p v-if="model.note" class="note" data-testid="card-note">{{ model.note }}</p>
+    <p v-if="model.hidden" class="hidden-line" data-testid="card-hidden">{{ t('card.hidden') }}</p>
+
+    <!-- SEAM (milestone 4): "Recent visits", the community status of this place, goes here, from the status record
+         that the server returns. Nothing is built for it in milestone 1; the slot is the whole contract. -->
+    <slot name="community" />
+
+    <FactsTable :facts="model.facts" @copy-coordinates="emit('copy-coordinates', $event)" />
+    <p v-if="model.dataLine" class="data" data-testid="card-data">{{ model.dataLine }}</p>
+
+    <div class="actions" data-testid="card-actions">
+      <VisitButton
+        :visited-on="model.visited?.on ?? null"
+        :visited-text="model.visited?.text ?? null"
+        :today="today"
+        @mark="emit('visit', model.id, today)"
+        @unmark="emit('visit', model.id, '')"
+        @change-date="emit('visit', model.id, $event)"
+      />
+      <!-- SEAM (milestone 4): the "Log a visit" button sits here, beside "Want to visit". -->
+      <slot name="log" />
+      <WantButton :on="model.wanted" @toggle="emit('want', model.id, $event)" />
+      <template v-if="!model.removed">
+        <button type="button" class="act" data-testid="card-way" @click="emit('open-way', model.id)">{{ t('card.way') }}</button>
+        <button type="button" class="act" data-testid="card-directions" @click="emit('directions', model.id)">{{ t('card.dir') }}</button>
+        <button type="button" class="act" data-testid="card-zoom" @click="emit('show-on-map', model.id)">{{ t('card.zoom') }}</button>
+        <button v-if="model.moreUrl" type="button" class="act" data-testid="card-more" @click="emit('more', model.id)">{{ t('card.more') }}</button>
+      </template>
+    </div>
+
+    <!-- SEAM (milestone 4): "Your reports on this place" goes here. -->
+    <slot name="mine" />
+  </article>
+</template>
+
+<style scoped>
+.card { display: block; color: var(--ink); max-width: 100%; }
+.eyebrow {
+  display: flex; align-items: center; gap: var(--s-2); margin: var(--s-4) 0 var(--s-1); text-transform: uppercase;
+  letter-spacing: var(--ls-label); font-size: var(--fs-label); line-height: var(--lh-label); color: var(--muted);
+}
+.dot { width: 10px; height: 10px; border-radius: var(--r-pill); flex: none; }
+.place { margin: 0 0 var(--s-3); color: var(--muted); font-size: var(--fs-small); }
+.chip {
+  display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--target); margin: 0 0 var(--s-3); padding: 0 var(--s-5);
+  border: 1px solid var(--edge); border-radius: var(--r-pill); background: var(--panel); color: var(--ink); font: inherit;
+}
+.chev { transform: scaleX(-1); }
+.about { max-width: 62ch; margin: var(--s-3) 0; font-size: var(--fs-body); line-height: var(--lh-body); }
+.note { max-width: 62ch; margin: var(--s-3) 0; font-size: var(--fs-small); line-height: var(--lh-small); color: var(--muted); }
+.removed, .hidden-line { margin: var(--s-3) 0; font-size: var(--fs-small); color: var(--limited-text); }
+.data { margin: 0 0 var(--s-5); font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--muted); }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); margin-bottom: var(--s-6); }
+.actions > :first-child { grid-column: 1 / -1; }
+.act {
+  min-height: var(--target); padding: 0 var(--s-5); border: 1px solid var(--edge); border-radius: var(--r-ctl);
+  background: var(--panel); color: var(--ink); font: inherit;
+}
+</style>

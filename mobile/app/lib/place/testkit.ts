@@ -4,8 +4,9 @@ import { createApp } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import type { Pinia } from 'pinia'
 import { FakeClock, MemoryPrefs } from '@rocks/core/ports'
-import type { AppLog, BuzzKind, LogEntry, Services } from '@rocks/core/ports'
+import type { AppLog, BuzzKind, LogEntry, PhotoRow, PlaceCard, PlaceDetail, PlaceRow, Services } from '@rocks/core/ports'
 import { SERVICES_KEY } from '~/composables/useServices'
+import type { CardLayer } from './card-model'
 
 export class FakeLog implements AppLog {
   readonly lines: LogEntry[] = []
@@ -36,6 +37,39 @@ export class FakeHaptics {
   readonly buzzes: BuzzKind[] = []
   buzz(kind: BuzzKind): void { this.buzzes.push(kind) }
   setEnabled(): void {}
+}
+
+/** A layer and a card record like the ones the database gives, for the tests of the card and its parts. */
+export const SAMPLE_LAYER: CardLayer = {
+  key: 'sheepfolds',
+  name: 'Sheepfolds',
+  icon: 'fold',
+  color: '#eb6834',
+  attribution: 'Wikidata (CC0); © OpenStreetMap contributors (ODbL)',
+  licence: 'CC0, ODbL',
+  kinds: { a: 'Stone sheepfold' },
+  urlPrefixes: { 'wd-': 'https://www.wikidata.org/wiki/' },
+}
+
+export function samplePhoto(n: number, over: Partial<PhotoRow> = {}): PhotoRow {
+  return { pos: n, src: `p${n}.jpg`, page: `https://www.geograph.org.uk/photo/${n}`, licence: 'CC BY-SA 2.0', artist: 'Jane Doe', title: null, date: null, ...over }
+}
+
+export function sampleCard(over: { place?: Partial<PlaceRow>; detail?: Partial<PlaceDetail>; photos?: PhotoRow[] } = {}): PlaceCard {
+  return {
+    place: {
+      n: 7, id: 'wd-q123', layer: 1, tier: 1, access: 0, approx: 0, photos: 0, lat5: 5445123, lon5: -299871,
+      name: 'Sheepfold at Rydal', kind: 'Sheepfold', grade: null, place: 'Rydal, Cumbria', seen: '2025-05-05',
+      ...over.place,
+    },
+    detail: {
+      groupName: 'Andy Goldsworthy', artist: 'Andy Goldsworthy', author: null, region: 'Cumbria', year: '1997',
+      about: 'A ring of stones.', note: 'Check before you go.', url: null, grid: 'NY 36556 06226',
+      wikidata: 'Q123', src: 'osm node 99', seenBy: null, itemCount: 3,
+      ...over.detail,
+    },
+    photos: over.photos ?? [],
+  }
 }
 
 export interface PlaceKit {
