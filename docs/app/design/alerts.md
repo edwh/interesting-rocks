@@ -48,6 +48,7 @@ Research is cited, not repeated: `../research/location-alerts.md` ("LA"), `../re
 | D-ALERT-23 | Distances in alerts are yards when the units setting is miles and metres when kilometres, rounded to 10, because alerts are always under 400 m. | Brief L: miles by default; yards read naturally at that range. | 12 |
 | D-ALERT-24 | No battery-optimisation exemption is ever requested. After a detected kill the page may offer a link to the system battery settings. | Play policy (LA 3.4). | 12 |
 | D-ALERT-25 | The engine rejects position jumps (more than 55 m/s over 20 s or less) unless the next fix agrees with the jump. | A 400 m GPS spike must not fire alerts. | 12 |
+| D-ALERT-26 | Silence is a signal: when a request that is not already high accuracy gives no position for its interval plus its maximum delay, the plan asks for high accuracy for at most 2 minutes, and steps down by its ordinary rules once positions come (section 4.7 rule 6). | A balanced request can give nothing at all in open country (no Wi-Fi, a weak or absent signal, or the phone's location accuracy switched off), and the plan moved only on positions, so a walker could reach a standing stone with GPS never asked for (found on 0.2.0 on the emulator, which has no network position provider). | 12 |
 
 ## 2. The plugin's TypeScript interface
 
@@ -503,7 +504,11 @@ Marks (`visited`, `wanted`, `hidden`, sets of `n`) are inputs, not engine state.
 ```
 onFix(f):
  1. if f.lat/lon not finite, or outside -90..90 / -180..180, or (lat==0 and lon==0): return none('invalid').
- 2. if f.accuracyM == null or f.accuracyM > fixMaxAccuracyM (60): return none('accuracy').
+ 2. if f.accuracyM == null or f.accuracyM > fixMaxAccuracyM (60): return none('accuracy'), but first, when
+    f.accuracyM is known and finite and f.elapsedMs > last.elapsedMs (or last == null), run the plan step (9) with
+    nearestM = max(0, nearest(f) - f.accuracyM), stationary = false and the speed and streaks as they are; nothing
+    else changes (not last, the speed, the anchor, the streaks, the nearest reported). A coarse fix can move the plan but
+    never decide an alert (review 2, AN-02; trace coarse-fix-walk).
  3. if last != null and f.elapsedMs <= last.elapsedMs: return none('stale').
  4. dt = f.elapsedMs - last.elapsedMs; d = dist(last, f)                  (when last != null)
     jump gate: if last != null and 0 < dt <= jumpWindowMs (20000) and d/dt*1000 > jumpSpeedMps (55):
@@ -622,8 +627,42 @@ Rules:
    when `nearCache` is empty, or the person has moved 150 m or more from `nearCache`'s position, or the cache is older than
    120 s; in between it is `max(0, cache.nearestM - movedSinceCache)`. Marks, settings and data changes empty the cache.
    No place within the box means `nearestM = null` (level 3).
+6. Silence (D-ALERT-26). A position here is one that runs the plan step: an accepted fix, or a fix over the 60 m gate
+   with a known accuracy (4.4 step 2). `onSilence(elapsedMs)` is called by the platform when exploring starts (which
+   starts the clock) and then at `silenceDueMs()`, the earliest of the times below; the engine never reads a clock.
+   a. A slower level wanted by the last position for 60 s (`planSlowerHoldMs`) is taken at that time even when no
+      further position has come (otherwise a phone that loses its positions while the plan holds level 0 would keep
+      GPS on for ever).
+   b. At any level but 0, no position for `wait` asks for level 0 (high accuracy, 5 s), a burst. `wait` is the request's
+      `intervalMs + maxDelayMs`, the time by which a position is overdue even when the phone batches them: 60 s at
+      level 1, 135 s at level 2 far out, 270 s at level 3, 360 s standing still. It doubles for each burst in a row
+      that has not found the phone 50 m (`stationaryMoveM`) from where it last stood, and is held to
+      `planSilenceMaxWaitMs` (600000) unless the request's own figure is longer. A position 50 m or more from the
+      stationary anchor (not the first position) starts the count again.
+   c. A burst ends at the first position, from which the ordinary rules carry on (a slower level after 60 s). With no
+      position in `planSilenceBurstMs` (120000) the level and request from before the burst come back and the clock
+      starts again.
 
-The initial plan when exploring starts is level 1.
+   Why these figures. The wait is the plan's own: the request was made in the expectation of a position within its
+   interval, and the batching delay is how late Android may hand it over. At level 1 the walker of the plan's worst
+   case, 2 m/s (`planWorstWalkMps`), covers 120 m in the 60 s wait; with the 60 s hold that follows a burst's position,
+   a phone that gets nothing from balanced is asked for high accuracy at least every 2 minutes or so, and once a
+   position shows a place under 300 m away level 0 stays. The worst case is a burst's last position at just over 300 m:
+   60 s of silence later the walker is at most 120 m nearer, about 180 m away, still outside the largest radius of an
+   ordinary place (150 m), and level 0 stays from there (trace `silence-walk`: told at 140 m from a standing stone
+   whose radius is 150 m). The burst of 2 minutes is long enough for a warm GPS start; the doubling and the 10-minute
+   cap are for a phone that finds itself nowhere, in a drawer or a bag (trace `silence-drawer`): then GPS is asked for
+   at most 2 minutes in 12, and a phone that does get positions but has not moved is asked once in 10 minutes and
+   steps down after 60 s. Rule b asks nothing at level 0, which is already high accuracy; a phone that loses GPS while
+   a place is under 300 m away keeps asking, as before.
+
+   Cost: in open country with no balanced positions at all, a walker's phone runs GPS about half the time (60 s of a
+   burst's positions and hold, 60 s of balanced silence), against all the time if the plan simply asked for high
+   accuracy everywhere. On a phone whose balanced request does answer, nothing changes: a walker moving the request's
+   minimum distance gets positions well within the wait. A phone standing still with a balanced request gets no
+   positions by design (the minimum distance), so it sees a burst after 6 minutes standing still, then every 10.
+
+The initial plan when exploring starts is level 1 (`startPlan`, also when exploring starts again in the same process).
 
 ### 4.8 Policy constants (`core/src/alerts/policy.ts`, `Policy.kt`, `core/fixtures/alerts/policy.json`)
 
@@ -651,7 +690,7 @@ The initial plan when exploring starts is level 1.
 | `jumpSpeedMps`, `jumpWindowMs`, `jumpAgreeM`, `jumpAgreeWindowMs` | 55, 20000, 100, 60000 | step 4 |
 | `quietDefault` | 1320 to 420 minutes | settings default |
 | `stationaryMoveM`, `stationaryAfterMs` | 50, 180000 | step 7 |
-| `planLevels`, `planWideBoxM` (3000), `planCacheMoveM` (150), `planCacheAgeMs` (120000), `planSlowerHoldMs` (60000), `planWorstWalkMps` (2.0), `planWorstFastMps` (8.0), `planFastAboveMps` (3.0), `planGapTriggerM` (150), `planMinIntervalMs` (5000) | section 4.7 | `Plan` |
+| `planLevels`, `planWideBoxM` (3000), `planCacheMoveM` (150), `planCacheAgeMs` (120000), `planSlowerHoldMs` (60000), `planWorstWalkMps` (2.0), `planWorstFastMps` (8.0), `planFastAboveMps` (3.0), `planGapTriggerM` (150), `planMinIntervalMs` (5000), `planSilenceBurstMs` (120000), `planSilenceMaxWaitMs` (600000) | section 4.7 | `Plan` |
 | `maxPlacesInModel` | 12 | step 15 |
 | `maxLines` | 5 | texts |
 | `maxFiredEntries` | 5000 | prune |
@@ -724,7 +763,9 @@ Rules of the format:
   `layerKeys` must be written out when it matters. `policy` (optional object) may override named constants of 4.8
   for a trace that needs a short cool-down.
 - A fix has `lat`, `lon`, `acc` (or `null`), `speed` (or `null`; absent means `null`).
-- A step has exactly one of `fix`, `action`, `marks`, `settings`, `skewMs`, `reload`. `action.alert` is the index of an
+- A step has exactly one of `fix`, `action`, `marks`, `settings`, `skewMs`, `reload`, `silence`. `silence: true` calls
+  `onSilence(t)` (4.7 rule 6); its `expect` may have only `request` (the request in force after it) and `silenceDue`
+  (the elapsed time `silenceDueMs()` names, or null). A fix step's `expect` may also have `silenceDue`. `action.alert` is the index of an
   earlier emitted alert (0 is the first). `marks` has `add`, `remove`, `replace` of id lists. `reload` swaps in a
   `places` list (new `n` values) to test that state keyed by id survives.
 - `expect` is optional on a fix step. Missing means "no alert" (`alert: null`) and nothing else is compared. When
@@ -774,6 +815,9 @@ Required traces (file name, what it proves), each with the named test on both si
 | `data-reload-ids` | `reload` with new `n` values: told places stay told; marks follow the ids. |
 | `texts-units-compass` | Yards and metres, rounding to 10, "right here" under 15 m, all eight compass words, credit text and its truncation, a name of 80 characters. |
 | `settings-change` | A `settings` step removes a layer: its places stop alerting at once and `nearestM` changes. |
+| `coarse-fix-walk` | Fixes over 60 m still move the plan (from the nearest place less the accuracy) and never alert; unknown accuracy moves nothing. |
+| `silence-walk` | No position from a balanced request: silence steps up to high accuracy, positions step down, and a walk of 900 m to a standing stone is told at 140 m. |
+| `silence-drawer` | Bursts that find nothing double the wait to a 10-minute cap; a slower level is taken with no further position; standing still keeps the wait long; moving 50 m resets it; a coarse position counts, an unknown-accuracy one does not. |
 
 ## 5. What the native side reads
 
@@ -919,9 +963,13 @@ All alerts: `setCategory(CATEGORY_RECOMMENDATION)`, `setAutoCancel(true)`, `setT
 update, `setSmallIcon(ic_stat_nearby)` (monochrome), `setColor(<accent from ux.md>)`,
 `setAllowSystemGeneratedContextualActions(false)`, `setLocalOnly(true)`.
 
-Lock screen: `showNamesOnLockScreen` true: `VISIBILITY_PUBLIC`. False: `VISIBILITY_PRIVATE` with
-`setPublicVersion` of title `A place is near you`, text `Unlock your phone to see which.` (same small icon, same
-channel).
+Lock screen: every alert, the group summary and the confirmation after Mark visited are `VISIBILITY_PUBLIC`.
+`showNamesOnLockScreen` true: the notification as above. False: the notification itself has the title
+`A place is near you` and the text `Unlock your phone to see which.`, with no style, no picture and no lines (same small
+icon, same channel, same actions); the group summary has no lines (the titles are the names); the confirmation has no
+name. A private notification with a public version would show the name on the lock screen unless the person had also
+chosen Android's own "hide sensitive content", so the generic words are the notification itself, and the same words
+show in the shade after unlocking; the name is one tap away (review 2, AN-01).
 
 Group summary (posted once two or more alert notifications are active, removed by the system when no child remains):
 `InboxStyle` with one line per active alert title (at most 5), title `{k} alerts near you`, `setGroupSummary(true)`,
@@ -999,7 +1047,10 @@ notification cannot name an arbitrary place.
 
 While the app is visible and exploring is on (D-ALERT-15) the Kotlin engine's alert is delivered as
 `alertShown { alertId, model }` and not posted. The row in `alerts` is still written (so the page's actions work through
-the same store) and the told places are recorded as for a notification.
+the same store) and the told places are recorded as for a notification. If no listener is attached it posts the
+notification (D-ALERT-15): `EventSink.alertShown` returns whether a listener heard the event, and an alert nobody heard
+(the seconds between the activity resuming and the page attaching its listener, or a reload of the page) is posted as
+a notification rather than lost (review 2, AN-04).
 
 ## 7. The outbox, taps and cold starts
 
@@ -1122,7 +1173,11 @@ opened the settings (3b, 4a, 4b, 5), coming back carries on. At stage B and on e
 - A `Location` becomes a `Fix`: `elapsedMs = location.elapsedRealtimeNanos / 1_000_000`, `wallMs = System.currentTimeMillis()`,
   `accuracyM = hasAccuracy ? accuracy : null`, `speedMps = hasSpeed ? speed : null`, `utcOffsetMin = TimeZone.getDefault().getOffset(wallMs) / 60000`.
 - Mock locations are accepted (the emulator's `geo fix` arrives as an ordinary fix).
-- Start: one level-1 plan; then `Plan.next` after every accepted fix (section 4.7).
+- Start: `startPlan` gives one level-1 plan and starts the silence clock; then `Plan.next` after every accepted fix and
+  after every fix over the 60 m gate with a known accuracy and newer than the last accepted fix (section 4.4 step 2),
+  and `onSilence` at the time `silenceDueMs` names when no position comes (section 4.7 rule 6). The controller keeps
+  one timer for that, set again after each position and each silence step, never sooner than 1 s, taken down by a stop
+  or a pause.
 
 ### 8.4 Failure-mode table
 
@@ -1131,6 +1186,7 @@ opened the settings (3b, 4a, 4b, 5), coming back carries on. At stage B and on e
 | Location services off | `isLocationEnabled`, `onLocationAvailability(false)`, `MODE_CHANGED_ACTION` | Warning `location_off`; status text; attention notice; pause after 60 min | E-13, `ServiceTest.locationOff` |
 | Location permission revoked | process end; `SecurityException` on request; step 2 of start | Pause `permission_location`; attention notice | E-11 |
 | Only approximate location | `checkPermissions` | `start` rejects `LOCATION_NOT_PRECISE` | E-08, component |
+| No position from a balanced request (no Wi-Fi or signal, location accuracy off, the emulator) | no position for the request's interval plus its delay | High accuracy for up to 2 minutes, then the ordinary plan (4.7 rule 6) | traces `silence-walk`, `silence-drawer`, `RB-SVC-48`, `RB-SVC-49`, EM-ALERT-12 |
 | Notifications blocked at start | `areNotificationsEnabled` | `start` rejects `NOTIFICATIONS_NOT_ALLOWED` | E-07 |
 | Notifications blocked while running | check at each alert and status update | Pause `notifications_blocked` (D-ALERT-22) | E-12 |
 | Channel blocked | `Channels.health` | Pause `channel_blocked`; the page can offer another sound setting | `NotifierTest` |

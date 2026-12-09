@@ -1,7 +1,7 @@
 {
   "format": 1,
   "name": "silence-drawer",
-  "about": "A phone left exploring in a drawer, 5.6 km from the nearest place, that gets no position from a balanced request. Each time of high accuracy lasts at most 120 s; each one in a row that does not find the phone moved doubles the wait before the next, up to 10 minutes; a position steps down by the plan's own rules, and a slower level wanted for 60 s is taken even when no further position comes. A position 50 m or more from where the phone stood starts the waits again from the plan's own figure, and a coarse position counts as a position (alerts.md 4.7 rule 6, D-ALERT-31).",
+  "about": "A phone left exploring in a drawer, 5.6 km from the nearest place, that gets no position from a balanced request. Each time of high accuracy lasts at most 120 s; each one in a row that does not find the phone moved doubles the wait before the next, up to 10 minutes; a position steps down by the plan's own rules, and a slower level wanted for 60 s is taken even when no further position comes. A position 50 m or more from where the phone stood starts the waits again from the plan's own figure, and a coarse position counts as a position (alerts.md 4.7 rule 6, D-ALERT-26).",
   "policyVersion": 1,
   "startWall": "2026-06-14T20:00:00Z",
   "utcOffsetMin": 0,

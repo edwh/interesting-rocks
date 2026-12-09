@@ -23,7 +23,9 @@ is no generator, so there is nothing to regenerate: to change a trace, edit it a
 - Every key that may appear is listed in `core/src/alerts/fixtures.testkit.ts` (`validateTrace`). **An unknown key
   anywhere is an error**, in both languages.
 - A step has `t` (the elapsed time in ms) and exactly one of `fix`, `action`, `marks`, `settings`, `skewMs`,
-  `reload`. It may also have `wall` (an ISO time that replaces the wall time of that one fix), `note` (a sentence for
+  `reload`, `silence`. `"silence": true` says no position has come and calls the engine's `onSilence(t)` (alerts.md
+  4.7 rule 6); its `expect` may have only `request` and `silenceDue`. `expect.silenceDue` (on a silence or a fix step)
+  is the elapsed time the engine names for its next silence step, or null. It may also have `wall` (an ISO time that replaces the wall time of that one fix), `note` (a sentence for
   the reader; ignored) and `expect`.
 - A fix has `lat`, `lon`, `acc`, `speed` and may have `utcOffsetMin`. JSON has no NaN: **a `lat` or `lon` of `null`
   means NaN** (for the invalid-fix trace). `acc: null` is an unknown accuracy; a missing `speed` is `null`.

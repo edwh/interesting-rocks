@@ -1,7 +1,7 @@
 {
   "format": 1,
   "name": "silence-walk",
-  "about": "A phone that gets no position at all from a balanced request (no Wi-Fi, no signal, or location accuracy switched off) walks 900 m to a standing stone and is told at 140 m. No position for the request's interval plus its maximum delay (60 s at level 1) steps up to high accuracy; the positions that follow step down again by the plan's own rules (a slower level after 60 s), so the walker is asked for a precise position at least every two minutes until one shows the stone is under 300 m away, and then high accuracy stays (alerts.md 4.7 rule 6, D-ALERT-31).",
+  "about": "A phone that gets no position at all from a balanced request (no Wi-Fi, no signal, or location accuracy switched off) walks 900 m to a standing stone and is told at 140 m. No position for the request's interval plus its maximum delay (60 s at level 1) steps up to high accuracy; the positions that follow step down again by the plan's own rules (a slower level after 60 s), so the walker is asked for a precise position at least every two minutes until one shows the stone is under 300 m away, and then high accuracy stays (alerts.md 4.7 rule 6, D-ALERT-26).",
   "policyVersion": 1,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,
