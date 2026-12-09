@@ -51,7 +51,8 @@ Section owner: ux. Written 8 December 2026. Works inside `brief.md` and `../requ
 |---|---|---|
 | Menu, the "Places near" field, Filters, List, Locate, zoom, any pin, the Exploring pill | Place card actions (Mark as visited, Want to visit, Directions); Your places; My reports; Nearby alerts; Settings; Sign in | Suggest a data source (Menu, Settings, About, then its last row); Credits; Licences; Privacy notice; Developer corner (About, tap Version seven times); Delete my account (Account, Delete my account, then an emailed code) |
 
-D-UX-10 The map is the only home. There is no tab bar and no drawer. The map fills the screen behind the status
+D-UX-10 The map is the only home. There is no tab bar and no drawer (on a wide window the Menu sheet is drawn at the
+side, section 1.5). The map fills the screen behind the status
 bar and the gesture bar; controls sit inside the safe-area insets. (REQ-03, `WEB-120`)
 
 D-UX-11 Every screen is either a **route** or a **layer**, by the architecture's rule (a route is a destination
@@ -141,6 +142,57 @@ Tests:
 - [component] BottomSheet closes on handle swipe, scrim tap and close button with the same event
 - [browser e2e] Back closes card, then list, then leaves the map in background (the minimise call is seen)
 - [browser e2e] "Suggest a data source" is found only under Settings, About and nowhere on the map or the Menu
+
+### 1.5 Wide windows: an iPad, a tablet, a phone on its side
+
+Added 9 December 2026 (decision I-37; the owner: "we want the screen layout to adapt").
+
+D-UX-96 The rule. A window is **wide** when it is at least 720 CSS px wide, whatever its height. It is decided from
+the size of the app's own window, never from the kind of device: an iPad sharing its screen with another app at half
+or a third, and Slide Over, are narrow and get the phone layout unchanged; a phone held on its side (844 by 390) is wide,
+because a card beside the map leaves more of the map than a sheet over 62 percent of a short screen. One place decides
+it (`isWide` in `core/src/nav/wide.ts`, read by the layout store `mobile/app/stores/layout.ts` on every resize and turn);
+the frame puts it on its root (`is-wide`, `data-layout`) and CSS follows. A change of size or a turn redraws what is
+open in its new shape at once: the layer stack, the back order and every rule of section 1.4 are the same at every
+width. (REQ-03)
+
+D-UX-97 What each thing becomes. On a wide window the map keeps the whole screen and the sheets become panels beside
+it. A side panel is 384 px wide (a phone's width, which every sheet is made for) plus the left safe area, from the top
+of the frame to its bottom above the advertisement; it is not modal: no scrim, no handle, the map beside it stays
+usable (a pin tapped changes the card in the panel, a tap on empty map still closes the card), and the search bar,
+the map's controls, its credit and chips, the banners and the snackbar keep clear of it. A place brought into view
+(Show on map, the card's own pin, following) goes to the middle of the part of the map beside the panel. The drawer
+and the column are modal and dim the map a little. Nothing a phone shows is hidden. (REQ-03, REQ-04)
+
+| Thing | Narrow (a phone) | Wide |
+|---|---|---|
+| Place card, List, Layers and filters, "Which place?" | Sheet across the bottom | Side panel at the left, the map usable beside it |
+| Menu | Sheet | Drawer at the left, 320 px, modal |
+| Welcome sheet | Sheet | Card in the middle, 34rem at most, modal |
+| Show on map (card) | Closes the card, centres the place | Keeps the card, centres the place beside it |
+| Routes (Settings, About, Nearby alerts, Your places, My reports, Sign in, Account and the rest) | Full screen | Full screen, heading and body a column of 40rem in the middle |
+| Log a visit, Which way? | Full height | Full height, a column of 40rem in the middle |
+| Photo viewer, pick-a-position cross | Full screen | Full screen (the bar under the cross a column of 34rem) |
+| Alerts offer, alerts explanation | Full height | Full height, words and buttons a column of 34rem in the middle |
+| Search bar and chips | Across the top | At the top left beside any side panel, 32rem at most |
+| Filters, List, Locate row | Across the bottom | Filters and List at the left beside any side panel, Locate at the right |
+| Nearby card | Under the top bar, full width | Under the search bar, as wide as it |
+| Dialogs, snackbar | As designed | Unchanged sizes; the snackbar over the map beside any side panel |
+| Advertisement strip | Along the bottom | Along the bottom; what is in it at most 36rem, in the middle |
+| "Places near" suggestions | Under the field | Under the field, as wide as the bar (not otherwise changed) |
+
+D-UX-98 Safe areas on every side. A side panel and the drawer lie over the left safe area and keep their content
+inside it; the map's controls beside an open panel do not leave room for it again. The top bar, the controls and the
+credit keep inside the left and right insets (a phone on its side with its camera at either side, all four
+orientations), and the column and drawer inside the top and bottom ones (an iPad's rounded corners and home bar).
+(REQ-03)
+
+Tests:
+- [core unit] the rule: 720 px of width and up is wide at any height; a phone upright and an iPad at half or a third are narrow (CU-WIDE-01, 02)
+- [core unit] each layer's shape on a wide and a narrow window; a side panel is open only with a side-shaped layer and no pick (CU-WIDE-03 to 05)
+- [app unit] the layout store follows the window's size and keeps what is open (AU-WIDE-01 to 03); a pin under a side panel is brought out beside it and a place flown to is centred beside it (AU-WIDE-04 to 07)
+- [component] the bottom sheet as side panel, drawer and column, and back, with the map reachable only beside a side panel; the route page and the full-height layer as a column (CT-WIDE-01 to 10); Show on map keeps a side card (CT-WIDE-11)
+- [browser e2e] at 1024 by 768, 768 by 1024 and 1366 by 1024: Welcome, map, list, card with the map usable and a pin tapped, filters, menu, Settings (BE-WIDE-01, 02); a card kept through wide, narrow and wide again (BE-WIDE-03); insets on every side (BE-WIDE-04); the phone at 390 by 844 unchanged (BE-WIDE-05)
 
 ## S-01. Start-up and first start (REQ-02, REQ-03, REQ-05)
 
@@ -1001,7 +1053,7 @@ seen, Grid ref, Lat long, Source), the "Data:" line, actions, Your reports.
 | Want to visit | A toggle (`aria-pressed`), gold border when on, with a snackbar. Signed in only, as Mark as visited. |
 | Signed out (I-25) | Mark as visited, Want to visit and Log a visit stay visible, with `signin_note` above them. A tap on any of them goes to the sign-in screen (S-14) with the reason; when the person comes back signed in, the mark is made (or Log a visit opens); back without signing in, nothing is written. Marks already on the phone from before the rule are shown as usual, and changing one also asks for sign-in. In a copy with no server address the line is `noserver_note` and the buttons do nothing. |
 | Directions | A `geo:` link to the phone's maps app with the place's position and name. |
-| Show on map | Closes the card, centres the map at zoom 15 (`WEB-078`). |
+| Show on map | Closes the card, centres the map at zoom 15 (`WEB-078`). On a wide window the card stays beside the map and the place is centred in the part beside it (section 1.5). |
 | More info | Only when a link exists; opens the system browser; refuses with `more_offline` when offline. |
 | Photos | At most four. Swipe or the arrow buttons move between them and wrap round. Tapping the photo opens the viewer (S-09). Photos load only when online; each is credited with author link, licence link and host (`WEB-071`). Offline the block shows `photo_offline` and the credit text still shows from the database. A slow photo shows `photo_loading`; a failed one `photo_failed` with Try again. Geograph copies resolve against the public site's address. (REQ-03, REQ-13) |
 | Layer off | The pin is drawn as "selected" even if its layer is off. |
@@ -3243,8 +3295,9 @@ corner; S-24 dialogs, snackbars, errors, links; S-25 the advertisement slot.
 
 Every test named in this document, by level (section in brackets). Names are the names the test files use for their cases. "Core unit" runs in `core/`; "app unit" and "component" run in `mobile/` under Vitest; "server" is Go; "JVM" and "Robolectric" are the native plugin; "data build" is Node's runner; "browser e2e" is Playwright against the real server and the fixture database with the network switched off where stated; "emulator" is the `places-e2e` virtual device.
 
-### core unit (32)
+### core unit (33)
 
+- the wide rule: 720 px of width and up is wide at any height, and each layer's shape on a wide and a narrow window [1.5]
 - clusterDiameter and fmtCount give 30, 36, 42, 48 at 9, 99, 999, 1000 and "33k" at 33,135 [S-03]
 - pinVariant returns the right class for each access, visited, wanted and count combination [S-03]
 - isShown over the full table of layer, access, tier, visited, wishlist and near combinations (`WEB-025`) [S-05]
@@ -3278,9 +3331,10 @@ Every test named in this document, by level (section in brackets). Names are the
 - icon data: 18 glyphs used by the manifest exist in `core/src/icons.ts` and an unknown name falls back to the star (`WEB-062`) [A]
 - fmtDate, fmtDistance, fmtBearing, fmtNumber and countWord against golden files (shared with Kotlin where marked in S-18) [D]
 
-### app unit (31)
+### app unit (32)
 
 - backAction table returns the right action for each of the seven rows [1]
+- the layout store follows the window's size and turns and keeps what is open; a place is brought into the map beside a side panel [1.5]
 - ROUTE and LAYER constants match this section and every screen is in exactly one [1]
 - map view is saved on move end and restored; first start fits Great Britain [S-03]
 - locate state machine moves between the six states on grant, deny, fix, drag and stop [S-04]
@@ -3312,9 +3366,10 @@ Every test named in this document, by level (section in brackets). Names are the
 - `t` and `tn` fill params, pick plurals, throw on a missing param and `tParts` marks the bold value [D]
 - every key used in a component exists and every key is used somewhere [D]
 
-### component (54)
+### component (55)
 
 - BottomSheet closes on handle swipe, scrim tap and close button with the same event [1]
+- BottomSheet as side panel (map reachable), drawer and column (modal) on a wide window and back to a sheet; RoutePage and FullLayer as a column [1.5]
 - StartScreen shows preparing text with the percentage and a progressbar role [S-01]
 - WelcomeSheet shows once, stores `welcomeSeen`, and the link opens the privacy page [S-01]
 - MenuSheet shows the right subtitle for each alerts state and the waiting-report count [S-02]
@@ -3369,8 +3424,9 @@ Every test named in this document, by level (section in brackets). Names are the
 - BottomSheet moves focus to its heading, traps focus, makes the map inert, and returns focus on close [B]
 - MapView and PlaceRow expose the names and roles above; the map has the count label [B]
 
-### browser e2e (38)
+### browser e2e (39)
 
+- At 1024 by 768, 768 by 1024 and 1366 by 1024 the sheets are panels beside a usable map, the menu a drawer, Welcome and Settings columns; a card survives wide to narrow and back; the phone at 390 by 844 is unchanged [1.5]
 - Back closes card, then list, then leaves the map in background (the minimise call is seen) [1]
 - "Suggest a data source" is found only under Settings, About and nowhere on the map or the Menu [1]
 - First start with the network off shows the map, pins and the Welcome sheet and asks for no permission [S-01]
@@ -3559,7 +3615,6 @@ Each with the default taken.
 - An always-on alert mode, geofences, and any server push (brief G).
 - iPhone screens and iOS-specific patterns.
 - Languages other than British English; right-to-left layouts.
-- A tablet or landscape-specific layout (the phone layout scales; nothing is locked).
 - Map rotation and a compass-mode map (the Which way? screen is the compass).
 - Long-press on the map to start a search from that spot.
 - Comments, names or any public view of other people's reports.
@@ -3625,3 +3680,9 @@ unknown.
 - The developer corner shows where each address came from as code names, and Copy diagnostics is the one
   button for diagnostics and the redacted log. Put the bundled places back only writes a log line.
 - Snackbars last 5 s, or 12 s with an action (S-24).
+
+**Wide windows (section 1.5, 9 December 2026).** "A tablet or landscape-specific layout (the phone layout scales;
+nothing is locked)" was listed under Not in this version; the layout now adapts to a wide window as section 1.5 says.
+Still not built: larger type or larger controls on a tablet (every size is the phone's), two columns of rows in a page,
+and a wide shape for the "Places near" suggestions, which were being changed at the time and are only as wide as the
+search bar.
