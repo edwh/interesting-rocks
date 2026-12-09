@@ -1,0 +1,58 @@
+[
+ {
+  "input": "Angel of the North",
+  "folded": "angel of the north"
+ },
+ {
+  "input": "St Mary’s Church",
+  "folded": "st marys church"
+ },
+ {
+  "input": "Πάντα ῥεῖ",
+  "folded": "παντα ρει"
+ },
+ {
+  "input": "Café ÅNGSTRÖM",
+  "folded": "cafe angstrom"
+ },
+ {
+  "input": "İstanbul I",
+  "folded": "istanbul i"
+ },
+ {
+  "input": "Ynys Môn",
+  "folded": "ynys mon"
+ },
+ {
+  "input": "Sgoil Ghàidhlig",
+  "folded": "sgoil ghaidhlig"
+ },
+ {
+  "input": "Straße  Æther Ørsted",
+  "folded": "strasse aether orsted"
+ },
+ {
+  "input": "Łódź",
+  "folded": "lodz"
+ },
+ {
+  "input": "ﬁne",
+  "folded": "fine"
+ },
+ {
+  "input": "A–B",
+  "folded": "a-b"
+ },
+ {
+  "input": "  spaced \t out\n name  ",
+  "folded": "spaced out name"
+ },
+ {
+  "input": "zero​width",
+  "folded": "zerowidth"
+ },
+ {
+  "input": "O’Brien’s `Hill´",
+  "folded": "obriens hill"
+ }
+]
