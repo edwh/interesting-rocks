@@ -83,7 +83,7 @@ const ui = () => useUiStore(t.pinia)
 const seeWelcome = () => useSettingsStore(t.pinia).change({ key: 'welcomeSeen', value: true })
 
 describe('nearby alerts on an iPhone (I-22)', () => {
-  it('AU-IOS-ALERT-01 the first-start offer opens and offers the while-open mode; Turn it on asks only the location question and the mode is on [REQ-12]', async () => {
+  it('AU-IOS-ALERT-01 the first-start offer opens and offers the while-open mode; Turn it on asks only the location question and the mode is on [REQ-20][REQ-12]', async () => {
     seeWelcome()
     const s = store()
     await s.stageB()

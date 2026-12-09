@@ -19,7 +19,7 @@ const shell = (platform: string | null) => {
 afterEach(() => shell(null))
 
 describe('which phone the shell runs on', () => {
-  it('AU-IOS-ENV-01 an iPhone, an Android phone and a browser are told apart; a bridge that throws is not an iPhone [REQ-15]', () => {
+  it('AU-IOS-ENV-01 an iPhone, an Android phone and a browser are told apart; a bridge that throws is not an iPhone [REQ-20][REQ-15]', () => {
     shell('ios')
     expect([isNativePlatform(), nativePlatform(), isIosPlatform()]).toEqual([true, 'ios', true])
     shell('android')
@@ -56,7 +56,7 @@ describe('the alerts port on an iPhone', () => {
     }
   }
 
-  it('AU-IOS-ALERT-10 is the page\'s own (not available, no exploring, no notifications) and says it is an iPhone; the factory picks it on an iPhone only [REQ-12]', async () => {
+  it('AU-IOS-ALERT-10 is the page\'s own (not available, no exploring, no notifications) and says it is an iPhone; the factory picks it on an iPhone only [REQ-20][REQ-12]', async () => {
     const { d } = deps()
     const a = createIosAlerts(d)
     expect(a.available).toBe(false)
@@ -103,7 +103,7 @@ describe('the alerts port on an iPhone', () => {
 })
 
 describe('links on an iPhone', () => {
-  it('AU-IOS-LINK-01 directions open Apple Maps at the place (an iPhone has no geo: handler); Android keeps geo:; other links are unchanged [REQ-03][REQ-06]', async () => {
+  it('AU-IOS-LINK-01 directions open Apple Maps at the place (an iPhone has no geo: handler); Android keeps geo:; other links are unchanged [REQ-20][REQ-03][REQ-06]', async () => {
     const opened: string[] = []
     const win = { open: (u: string | URL | undefined) => (opened.push(String(u)), null), location: { href: '' } } as unknown as Pick<Window, 'open' | 'location'>
     const log = { warn: () => undefined }
@@ -119,7 +119,7 @@ describe('links on an iPhone', () => {
 })
 
 describe('the compass on an iPhone', () => {
-  it('AU-IOS-HEAD-01 listens to deviceorientation, asks for the sensor once per watch, and reads webkitCompassHeading [REQ-06]', async () => {
+  it('AU-IOS-HEAD-01 listens to deviceorientation, asks for the sensor once per watch, and reads webkitCompassHeading [REQ-20][REQ-06]', async () => {
     const listeners = new Map<string, (e: Event) => void>()
     const win = {
       addEventListener: (n: string, f: (e: Event) => void) => void listeners.set(n, f),

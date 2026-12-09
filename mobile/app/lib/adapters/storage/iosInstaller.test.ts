@@ -85,7 +85,7 @@ const req = (source: { kind: 'asset'; dir: string } | { kind: 'network'; baseUrl
 const activeFor = (m: Manifest, source: 'asset' | 'network' = 'asset'): ActiveState => ({ format: 1, current: activeVersionFor(m, source, 5), previous: null, healthyStarts: 0 })
 
 describe('the iPhone installer', () => {
-  it('AU-IOS-DATA-01 installs the bundled snapshot from the app\'s own folder into the SQLite plugin\'s folder, and the places open through the plugin [REQ-05][REQ-03]', async () => {
+  it('AU-IOS-DATA-01 installs the bundled snapshot from the app\'s own folder into the SQLite plugin\'s folder, and the places open through the plugin [REQ-20][REQ-05][REQ-03]', async () => {
     const { lib, inst, log } = setup()
     const seen: StageProgress[] = []
     await inst.stage(req(), (p) => seen.push(p))
@@ -120,7 +120,7 @@ describe('the iPhone installer', () => {
     expect(await sha256Hex(pts)).toBe(fx.manifest.points.sha256)
   })
 
-  it('AU-IOS-DATA-02 an update comes from the data address; the network is metered on a mobile connection; free space is not known', async () => {
+  it('AU-IOS-DATA-02 an update comes from the data address; the network is metered on a mobile connection; free space is not known [REQ-20][REQ-05]', async () => {
     const { inst, log } = setup({ metered: true })
     await inst.stage(req({ kind: 'network', baseUrl: DATA }), () => undefined)
     expect(log.filter((u) => u.startsWith(DATA))).toEqual([`${DATA}${fx.manifest.db.file}`, `${DATA}${fx.manifest.points.file}`])
@@ -129,7 +129,7 @@ describe('the iPhone installer', () => {
     expect(inst.kind).toBe('native')
   })
 
-  it('AU-IOS-DATA-03 a damaged download fails with its code and leaves nothing staged or live', async () => {
+  it('AU-IOS-DATA-03 a damaged download fails with its code and leaves nothing staged or live [REQ-20][REQ-05]', async () => {
     const bad = fx.dbGz.slice()
     bad[100] = bad[100]! ^ 0xff
     const { lib, inst } = setup({ files: { [`${APP}data/snapshot/${fx.manifest.db.file}`]: bad } })
@@ -180,7 +180,7 @@ describe('the iPhone installer', () => {
     expect(await inst.readActive()).toEqual(a)
   })
 
-  it('AU-IOS-DATA-08 createStorage on an iPhone uses the iPhone\'s plugins, and on Android the ir-data ones', async () => {
+  it('AU-IOS-DATA-08 createStorage on an iPhone uses the iPhone\'s plugins, and on Android the ir-data ones [REQ-20]', async () => {
     const used: string[] = []
     const fake = (name: string) => async () => (used.push(name), { facade: new FakeSqlitePlugin(await loadSqliteForTests()), installer: setup().inst })
     const ios = createStorage({ native: true, ios: true, plugins: fake('ios') })
@@ -216,7 +216,7 @@ describe('the Filesystem plugin under the iPhone installer', () => {
     return { fs, calls, files, lib: filesOverFilesystem(fs, (u) => u.replace('file://', 'capacitor://localhost/_capacitor_file_')) }
   }
 
-  it('AU-IOS-DATA-09 bytes go over the bridge as base64 in 1 MiB slices into the Library folder; text as UTF-8', async () => {
+  it('AU-IOS-DATA-09 bytes go over the bridge as base64 in 1 MiB slices into the Library folder; text as UTF-8 [REQ-20]', async () => {
     const { calls, lib } = fakeFs()
     const bytes = new Uint8Array(WRITE_SLICE * 2 + 5).map((_, i) => i % 251)
     await lib.writeBytes('CapacitorDatabase/ir-data/staging/v.db', bytes)

@@ -86,7 +86,7 @@ function appConfig(name) {
   return out
 }
 
-test('IOS-PROJ-01 the bundle id is the Android package, the version and build number come from VERSION as on Android, and the app is for iPhone', () => {
+test('IOS-PROJ-01 the bundle id is the Android package, the version and build number come from VERSION as on Android, and the app is for iPhone [REQ-20]', () => {
   assert.equal(identity.appId, 'io.github.edwh.interestingrocks')
   for (const name of ['Debug', 'Release']) {
     const c = appConfig(name)
@@ -99,7 +99,7 @@ test('IOS-PROJ-01 the bundle id is the Android package, the version and build nu
   assert.deepEqual(versionProblems(pbx, VERSION), [])
 })
 
-test('IOS-PROJ-02 a release is signed by hand with the App Store profile (as the owner\'s other app), and no Apple team id is in the public project', () => {
+test('IOS-PROJ-02 a release is signed by hand with the App Store profile (as the owner\'s other app), and no Apple team id is in the public project [REQ-20]', () => {
   const r = appConfig('Release')
   assert.equal(r.CODE_SIGN_STYLE, 'Manual')
   assert.equal(r.CODE_SIGN_IDENTITY, 'Apple Distribution')
@@ -123,7 +123,7 @@ test('IOS-PROJ-03 ios-version.mjs writes VERSION into every configuration and it
   assert.equal(withVersion(stale, VERSION), pbx)
 })
 
-test('IOS-PROJ-04 Info.plist: the name, the location reason in the catalogue\'s words, only standard encryption, and nothing asked that the first build does not use', () => {
+test('IOS-PROJ-04 Info.plist: the name, the location reason in the catalogue\'s words, only standard encryption, and nothing asked that the first build does not use [REQ-20][REQ-14]', () => {
   const info = parsePlist(read(path.join(APP, 'Info.plist')))
   assert.equal(info.CFBundleDisplayName, identity.name)
   assert.equal(info.CFBundleIdentifier, '$(PRODUCT_BUNDLE_IDENTIFIER)')
@@ -142,7 +142,7 @@ test('IOS-PROJ-04 Info.plist: the name, the location reason in the catalogue\'s 
   ]) assert.ok(!(k in info), `Info.plist must not have ${k}`)
 })
 
-test('IOS-PROJ-05 the privacy manifest is bundled and declares no tracking, the required-reason APIs of the plugins in use, and what the store declarations say is collected', () => {
+test('IOS-PROJ-05 the privacy manifest is bundled and declares no tracking, the required-reason APIs of the plugins in use, and what the store declarations say is collected [REQ-20][REQ-14]', () => {
   assert.match(pbx, /PrivacyInfo\.xcprivacy in Resources \*\/,\n/, 'in the App target\'s resources')
   const p = parsePlist(read(path.join(APP, 'PrivacyInfo.xcprivacy')))
   assert.equal(p.NSPrivacyTracking, false)

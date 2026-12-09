@@ -31,7 +31,7 @@ function view(iphone: boolean) {
 }
 
 describe('nearby alerts on an iPhone', () => {
-  it('CT-IOS-ALERT-01 the alerts screen says that alerts with the app closed come later, and exploring cannot be chosen [REQ-12]', () => {
+  it('CT-IOS-ALERT-01 the alerts screen says that alerts with the app closed come later, and exploring cannot be chosen [REQ-20][REQ-12]', () => {
     const w = view(true)
     expect(w.text()).toContain(t('alerts.mode.unavailable_ios'))
     expect(w.text()).not.toContain(t('alerts.mode.unavailable'))

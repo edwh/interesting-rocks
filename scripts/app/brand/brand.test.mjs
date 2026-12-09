@@ -187,7 +187,7 @@ test('ST-BRAND-05 the splash screen is the flat green with the icon, and none of
   assert.equal(fs.readFileSync(path.join(RES, 'values/ic_launcher_background.xml'), 'utf8').includes('#FFFFFF'), false)
 })
 
-test('ST-BRAND-08 the iPhone app: its icon is the App Store icon, its launch screen is the flat green with the emblem, and Capacitor\'s default art is gone', () => {
+test('ST-BRAND-08 the iPhone app: its icon is the App Store icon, its launch screen is the flat green with the emblem, and Capacitor\'s default art is gone [REQ-20]', () => {
   const IOS = path.join(ROOT, 'mobile/ios/App/App')
   const icons = path.join(IOS, 'Assets.xcassets/AppIcon.appiconset')
   const iconSet = JSON.parse(fs.readFileSync(path.join(icons, 'Contents.json'), 'utf8'))
