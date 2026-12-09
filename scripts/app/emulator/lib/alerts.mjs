@@ -98,7 +98,7 @@ export const appIsResumed = () => sh('dumpsys activity activities | grep -E "top
  * A clean start of the app with the permissions granted (or not), the welcome sheet closed, the settings the scenario
  * wants and, unless `explore` is false, exploring started from the page's own command. Returns when the plugin runs.
  */
-export async function freshApp({ grant = true, settings = QUIET_OFF, high = true, explore = true } = {}) {
+export async function freshApp({ grant = true, settings = QUIET_OFF, high = true, explore = true, parkAt = null } = {}) {
   forceStop()
   pmClear()
   if (grant) grantAll()
@@ -107,8 +107,25 @@ export async function freshApp({ grant = true, settings = QUIET_OFF, high = true
   await closeLayers() // the Welcome sheet of a first start
   if (settings) await setAlertSettings(settings)
   if (high) setHighAccuracy(true)
-  if (explore) await startExploring()
+  // The phone is put where the walk starts before exploring begins: a request is answered at once with the phone's last
+  // position, which would otherwise be wherever the previous scenario left it (even inside a place's radius).
+  // The emulator's location provider only remembers positions while someone is listening, so the page listens (the locate
+  // button's own watch) while the phone is put there.
+  if (parkAt) {
+    const since = debugLink('locate')
+    await sleepUntilWatching()
+    geoFix(...parkAt)
+    await waitBeacon('fix', { since, timeoutMs: 60_000 })
+  }
+  if (explore) {
+    await startExploring()
+    if (parkAt) await until('the first position', async () => (await dumpState()).status.lastFixAtMs !== null, { timeoutMs: 60_000, everyMs: 700 })
+  }
 }
+
+/** The gps provider has a listener from the app (Android says so), which is when a sent position is kept. */
+const sleepUntilWatching = () =>
+  until('the page to listen for positions', () => /gps provider \+registration[^\n]*Request\[[^\n]*HIGH_ACCURACY/.test(sh('dumpsys location | grep "gps provider +registration" | tail -1', { allowFail: true })) && /gps provider request = ProviderRequest\[(?!OFF)/.test(sh('dumpsys location | grep "gps provider request =" | tail -1', { allowFail: true })), { timeoutMs: 30_000, everyMs: 500 })
 
 export async function stateBeacon() {
   const since = debugLink('beacon-state')
@@ -307,6 +324,21 @@ export function pluginCalls(since = 0) {
 }
 
 export const alertsCount = async () => (await dumpState()).alerts.length
+
+/** For `scenario(..., { onFail: diagnose })`: the plugin's state, the notifications and the location log, saved beside the screenshots. */
+export async function diagnose(id) {
+  const parts = []
+  try {
+    parts.push('== plugin state ==', JSON.stringify(await dumpState(), null, 1))
+  } catch (e) {
+    parts.push(`(no plugin state: ${e.message})`)
+  }
+  parts.push('== notifications of the app ==', JSON.stringify(notifications().map(({ raw, ...n }) => n), null, 1))
+  parts.push('== location providers (the app\'s lines) ==', sh('dumpsys location | grep -E "gps provider|fused provider" | tail -20', { allowFail: true }))
+  parts.push('== the service ==', JSON.stringify(serviceInfo()))
+  const file = saveText(`failure-${id}.txt`, parts.join('\n'))
+  console.log(`  diagnosis saved: ${file}`)
+}
 
 export function saveText(name, text) {
   mkdirSync(OUT, { recursive: true })

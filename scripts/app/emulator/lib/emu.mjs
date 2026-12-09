@@ -236,7 +236,9 @@ export async function netOn() {
  * Runs one scenario: prints `PASSED: <id> <title>` or `FAILED: <id> <title>: <why>` and sets the exit code.
  * `body` receives a `note(text)` function for the figures that go into the measurements file.
  */
-export async function scenario(id, title, body, { network = false, apk = APK, grant = true } = {}) {
+export async function scenario(id, title, body, { network = false, apk = APK, grant = true, onFail } = {}) {
+  // IR_ONLY=EM-ALERT-03 (a comma list) runs just those scenarios of a file that holds several, for finding out why one failed.
+  if (process.env.IR_ONLY && !process.env.IR_ONLY.split(',').includes(id)) return { skipped: true, notes: [] }
   const notes = []
   const note = (t) => {
     notes.push(t)
@@ -273,6 +275,12 @@ export async function scenario(id, title, body, { network = false, apk = APK, gr
       return { skipped: true, notes }
     }
     why = e.message
+    // What the phone looked like when it failed, for whoever reads the failure (a scenario passes `onFail`).
+    try {
+      await onFail?.(id)
+    } catch {
+      // the diagnosis must not hide the failure
+    }
   } finally {
     await restore()
   }

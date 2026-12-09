@@ -111,6 +111,18 @@ class ExploreController(private val rt: AlertRuntime) {
     private val store get() = rt.store
     private val clock get() = rt.clock
 
+    /**
+     * What the location source stamps a position with. It reads the runtime's clock at each position and not once at the start,
+     * because a debug build replaces that clock (SET_CLOCK) while the service runs and real positions must follow it.
+     */
+    private val liveClock = object : PlatformClock {
+        override fun wallMs(): Long = rt.clock.wallMs()
+
+        override fun elapsedMs(): Long = rt.clock.elapsedMs()
+
+        override fun utcOffsetMin(wallMs: Long): Int = rt.clock.utcOffsetMin(wallMs)
+    }
+
     /** The service gives itself here when it starts, and takes itself away when it is destroyed. */
     fun attach(h: ServiceHandle?) {
         handle = h
@@ -193,7 +205,7 @@ class ExploreController(private val rt: AlertRuntime) {
         warnings.clear()
         if (!playServices) warnings.add(Warn.NO_PLAY_SERVICES)
         warnings.add(Warn.NO_FIX_YET)
-        val src = rt.seams.sources.create(playServices, rt.engineLoop.looper, clock)
+        val src = rt.seams.sources.create(playServices, rt.engineLoop.looper, liveClock)
         // Step 5: ask for positions with the engine's first plan.
         val first = engine.currentRequest()
         try {

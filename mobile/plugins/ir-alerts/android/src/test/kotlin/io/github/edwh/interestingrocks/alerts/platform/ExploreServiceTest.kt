@@ -140,6 +140,17 @@ class ExploreServiceTest {
     }
 
     @Test
+    fun `RB-SVC-07c the clock the location source stamps its fixes with follows the runtime's clock when that is replaced after the start, as the debug clock offset does REQ-12`() {
+        rig.startService()
+        val given = rig.sourceClock!!
+        val before = given.wallMs()
+        rig.rt.clock = OffsetClock(rig.rt.clock, 25 * 3_600_000L)
+        assertEquals("a fix stamped after SET_CLOCK carries the moved wall time", before + 25 * 3_600_000L, given.wallMs())
+        assertEquals(rig.rt.clock.elapsedMs(), given.elapsedMs())
+        assertEquals(rig.rt.clock.utcOffsetMin(before), given.utcOffsetMin(before))
+    }
+
+    @Test
     fun `RB-SVC-08 the heartbeat is written at most once a minute REQ-12`() {
         rig.startService()
         rig.source.deliver(rig.fix(0, 60.0))

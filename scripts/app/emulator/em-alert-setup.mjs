@@ -10,7 +10,7 @@
 //   node scripts/app/emulator/em-alert-setup.mjs        prints PASSED or FAILED
 import { join } from 'node:path'
 import { APP_ID, OUT, adb, forceStop, launch, scenario, settledScreenshot, sh, until, waitBeacon, waitReady } from './lib/emu.mjs'
-import { FIXTURE_APK, LOCATION_FGS_TYPE, collapseShade, debugLink, dumpState, freshApp, goHome, notifications, pluginCalls, serviceInfo, setHighAccuracy, stateBeacon, statusNotice, tapNode, tapShadeAction } from './lib/alerts.mjs'
+import { FIXTURE_APK, LOCATION_FGS_TYPE, collapseShade, debugLink, diagnose, dumpState, freshApp, goHome, notifications, pluginCalls, serviceInfo, setHighAccuracy, stateBeacon, statusNotice, tapNode, tapShadeAction } from './lib/alerts.mjs'
 
 const DONT_ALLOW = 'Don’t allow'
 const tapAt =(x, y) => adb(['shell', 'input', 'tap', String(x), String(y)])
@@ -121,4 +121,4 @@ await scenario('EM-ALERT-01', 'exploring is set up from the app\'s own screen, w
   const after = await dumpState()
   if (after.meta.explore_enabled !== '0') throw new Error(`explore_enabled is ${after.meta.explore_enabled} after Stop`)
   note('Stop on the notice: the service is gone, the notice is gone, explore_enabled is 0')
-}, { apk: FIXTURE_APK, grant: false })
+}, { apk: FIXTURE_APK, grant: false, onFail: diagnose })

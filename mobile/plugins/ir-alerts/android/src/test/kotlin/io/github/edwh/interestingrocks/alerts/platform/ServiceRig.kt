@@ -77,6 +77,9 @@ class ServiceRig(
     val startRequests = ArrayList<Intent>()
     val foregroundCalls = ArrayList<Pair<Int, Int>>()
     val sourceChoices = ArrayList<Boolean>()
+
+    /** The clock the location source was given when the service started. */
+    var sourceClock: PlatformClock? = null
     var loads = 0
 
     val rt: AlertRuntime
@@ -96,8 +99,9 @@ class ServiceRig(
             engine = InlineEngineLoop(),
             scheduler = scheduler,
             playServices = PlayServicesCheck { playServices },
-            sources = SourceFactory { ps, _, _ ->
+            sources = SourceFactory { ps, _, c ->
                 sourceChoices.add(ps)
+                sourceClock = c
                 source
             },
             http = null,
