@@ -22,7 +22,7 @@ func NoticeSource() string { return notice }
 type NoticeValues struct {
 	Owner     string // {owner}: OWNER_NAME
 	Contact   string // {contact}: OWNER_CONTACT_EMAIL
-	Mailer    string // {mailer}: the mail provider, named by the owner; no setting holds it yet
+	Mailer    string // {mailer}: the mail provider, named by the owner in MAIL_PROVIDER
 	DeleteURL string // {delete_url}: PUBLIC_URL + /account/delete
 	LogDays   string // {log_days}: days log lines are kept (14, design 10.1)
 }

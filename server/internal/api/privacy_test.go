@@ -349,4 +349,12 @@ func TestDeletePagesAPI(t *testing.T) {
 			t.Fatalf("%d", r.Status)
 		}
 	})
+
+	t.Run("SV-PAGE-44 /privacy names the mail provider from MAIL_PROVIDER in place of the [MAIL_PROVIDER] marker [REQ-14]", func(t *testing.T) {
+		h := testutil.New(t, testutil.WithEnv(map[string]string{"MAIL_PROVIDER": "Example Mail Ltd"}))
+		body := string(h.Do("GET", "/privacy", "", nil).Raw)
+		if !strings.Contains(body, "Example Mail Ltd") || strings.Contains(body, "[MAIL_PROVIDER]") {
+			t.Fatalf("notice:\n%s", body)
+		}
+	})
 }

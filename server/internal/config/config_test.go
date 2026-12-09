@@ -151,10 +151,28 @@ func TestLoad(t *testing.T) {
 			t.Fatal(err)
 		}
 		w := strings.Join(c.Warnings(), "\n")
-		for _, want := range []string{"SMTP_ADDR", "ASSETLINKS_FINGERPRINTS", "REVIEWER_EMAILS"} {
+		for _, want := range []string{"SMTP_ADDR", "ASSETLINKS_FINGERPRINTS", "REVIEWER_EMAILS", "MAIL_PROVIDER"} {
 			if !strings.Contains(w, want) {
 				t.Errorf("no warning about %s in:\n%s", want, w)
 			}
+		}
+	})
+
+	t.Run("SV-CONFIG-09 MAIL_PROVIDER names the mail provider for the privacy notice: read trimmed, printed by check-config, no warning once set [REQ-14]", func(t *testing.T) {
+		e := production()
+		e["MAIL_PROVIDER"] = "  Example Mail Ltd (UK)  "
+		c, err := Load(env(e))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.MailProvider != "Example Mail Ltd (UK)" {
+			t.Fatalf("MailProvider %q", c.MailProvider)
+		}
+		if !strings.Contains(c.Redacted(), "MAIL_PROVIDER=Example Mail Ltd (UK)") {
+			t.Fatalf("check-config lacks it:\n%s", c.Redacted())
+		}
+		if strings.Contains(strings.Join(c.Warnings(), "\n"), "MAIL_PROVIDER") {
+			t.Fatal("warned although set")
 		}
 	})
 }

@@ -43,6 +43,7 @@ type Config struct {
 	SecretFile         string
 	OwnerName          string
 	OwnerContactEmail  string
+	MailProvider       string   // the mail provider's name for the privacy notice ({mailer})
 	ReviewerEmails     []string // lower-case
 	ReviewEmail        string   // lower-case; the store-reviewer address
 	SMTPAddr           string
@@ -201,6 +202,7 @@ func Load(get func(string) string) (*Config, error) {
 
 	c.OwnerName = l.str("OWNER_NAME", "")
 	c.OwnerContactEmail = l.str("OWNER_CONTACT_EMAIL", "")
+	c.MailProvider = l.str("MAIL_PROVIDER", "")
 	if c.Env == EnvProduction {
 		if c.OwnerName == "" {
 			l.fail("OWNER_NAME", "required in production")
@@ -323,6 +325,9 @@ func (c *Config) Warnings() []string {
 	if len(c.ReviewerEmails) == 0 {
 		w = append(w, "REVIEWER_EMAILS is empty: nobody can review")
 	}
+	if c.MailProvider == "" {
+		w = append(w, "MAIL_PROVIDER is not set: the privacy notice shows [MAIL_PROVIDER] where the mail provider's name belongs")
+	}
 	return w
 }
 
@@ -347,6 +352,7 @@ func (c *Config) Redacted() string {
 		"SECRET_FILE":                  set(c.SecretFile),
 		"OWNER_NAME":                   set(c.OwnerName),
 		"OWNER_CONTACT_EMAIL":          set(c.OwnerContactEmail),
+		"MAIL_PROVIDER":                c.MailProvider,
 		"REVIEWER_EMAILS":              set(strings.Join(c.ReviewerEmails, ",")),
 		"REVIEW_EMAIL":                 set(c.ReviewEmail),
 		"SMTP_ADDR":                    c.SMTPAddr,

@@ -27,7 +27,7 @@ func init() {
 	store.RegisterQuery("privacy.user_by_email", userByEmailSQL)
 	RegisterFeature("privacy", func(s *Server) []Route {
 		notice := web.NoticeValues{
-			Owner: s.Cfg.OwnerName, Contact: s.Cfg.OwnerContactEmail,
+			Owner: s.Cfg.OwnerName, Contact: s.Cfg.OwnerContactEmail, Mailer: s.Cfg.MailProvider,
 			DeleteURL: s.Cfg.PublicURL + "/account/delete", LogDays: LogRetentionDays,
 		}
 		return []Route{
