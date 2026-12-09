@@ -167,7 +167,8 @@ export const useAlertsStore = defineStore('alerts', () => {
     () => marks.revision,
     () => {
       if (!handedOver.value) return
-      void marksSync.sync(markIds())
+      // Only the phone's plugin keeps marks of its own; a page holds them itself.
+      if (alerts.available) void marksSync.sync(markIds())
       void controller.marksChanged()
     },
   )

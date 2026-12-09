@@ -4,7 +4,7 @@ import { POLICY } from '../../core/src/alerts/policy'
 import { apiWith, skipUnless, testid } from './support/harness'
 import type { FixturePlace } from './support/fixtures'
 import { controlNetwork } from './support/net'
-import { startOnMap } from './support/map'
+import { reloadApp, startOnMap } from './support/map'
 import { advanceTime, aloneWell, backToMap, buzzes, decidedFixes, installAlertsPage, northOf, openAlerts, reasons, step } from './alerts-kit'
 
 // The while-the-app-is-open mode (alerts.md section 9, ux.md S-17): positions are injected into the browser, the page's
@@ -217,6 +217,20 @@ test.describe('nearby alerts while the app is open', () => {
     await expect(testid(page, 'nearby-photo')).toHaveCount(0)
     await expect(testid(page, 'nearby-credit')).toHaveCount(0)
     await expect(testid(page, 'nearby-text')).toBeVisible()
+  })
+
+  test('BE-ALERT-21 the mode is kept: after a restart it is on again with no tap, and a walk past a place still shows the card [REQ-12]', async ({ page, context }) => {
+    const well = aloneWell()
+    await controlNetwork(context)
+    await begin(page, context, well)
+    const before = decidedFixes(page)
+    await reloadApp(page)
+    // The first position is decided as soon as the page is up, with no tap on anything.
+    await expect.poll(() => decidedFixes(page), { message: 'the first fix after the restart' }).toBeGreaterThan(before)
+    await advanceTime(page, 60_000)
+    await walkIn(page, context, well)
+    await expect(cards(page)).toHaveCount(1)
+    expect(await buzzes(page)).toHaveLength(1)
   })
 
   test('BE-ALERT-20 a place with no photo shows no picture and no credit [REQ-12][REQ-13]', async ({ page, context }) => {
