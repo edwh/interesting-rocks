@@ -207,7 +207,9 @@ export function installedFiles() {
     active: run(`cat no_backup/data/active.json`),
     activeStat: run(`stat -c '%Y %s' no_backup/data/active.json`),
     points: run(`ls -l no_backup/data/points`),
-    databases: run(`ls -l databases`),
+    // The places and user databases the installer made. The alerts plugin keeps its own store (ir-alerts.db and its WAL files)
+    // in the same folder, and that changes at every start; it is not what a second start must leave alone.
+    databases: run(`ls -l databases | grep -v -e ir-alerts -e '^total'`),
     staging: run(`ls no_backup/data/staging`),
     base,
   }
