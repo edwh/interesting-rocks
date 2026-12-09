@@ -26,11 +26,11 @@ const (
 	sizingUsers   = 500    // accounts the reports come from
 	sizingRuns    = 15     // timed runs of each request; the median is held to the budget
 
-	budgetChanges  = 50 * time.Millisecond  // a changes page of 1,000 (server.md 15)
-	budgetByIDs    = 20 * time.Millisecond  // a status lookup of 100 ids (server.md 15)
-	budgetQueue    = 250 * time.Millisecond // the review queue, JSON or page (server.md 15 gives no figure: chosen here, a reviewer's page load)
-	budgetResident = 150 << 20              // resident memory after the load (server.md 15)
-	concurrent     = 50                     // requests at once with no "database is locked" (server.md 15)
+	budgetChanges  = 50 * time.Millisecond // a changes page of 1,000 (server.md 15)
+	budgetByIDs    = 20 * time.Millisecond // a status lookup of 100 ids (server.md 15)
+	budgetQueue    = time.Second           // the review queue, JSON or page (server.md 15 gives no figure: chosen here, a reviewer's page load; about 6 times the 160 ms measured on a quiet machine, as the others allow for a busy one)
+	budgetResident = 150 << 20             // resident memory after the load (server.md 15)
+	concurrent     = 50                    // requests at once with no "database is locked" (server.md 15)
 )
 
 // sizingLoad fills a harness with the full-size data set and returns it with a reviewer's device.
