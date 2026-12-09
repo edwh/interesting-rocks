@@ -207,3 +207,19 @@ export async function countShown(store: PlacesStore, q: ListQuery): Promise<numb
   const visited = onlyShown(await allVisited(store, q.visited), shownContext(q, { near: false, hideVisited: false }))
   return Math.max(0, count - visited.length)
 }
+
+/**
+ * How many places the filters show in the map's view (the number on the List button). The layers, highlights and
+ * access are counted in SQL for the box; hide visited takes off the visited places that would otherwise show and lie
+ * in the box. With a start point or the wishlist the count is of those, as the footer counts them.
+ */
+export async function countInView(store: PlacesStore, q: ListQuery): Promise<number> {
+  if (q.filters.wantedOnly || q.near !== null) return countShown(store, { ...q, box: null })
+  if (q.box === null) return 0
+  const box = q.box
+  const count = await store.countBox(box, placeFilterFor(q.filters, q.layers))
+  if (!q.filters.hideVisited || q.visited.size === 0) return count
+  const here = (await allVisited(store, q.visited)).filter((r) => r.lat5 >= box.la0 && r.lat5 <= box.la1 && r.lon5 >= box.lo0 && r.lon5 <= box.lo1)
+  const shownVisited = onlyShown(here, shownContext(q, { near: false, hideVisited: false }))
+  return Math.max(0, count - shownVisited.length)
+}

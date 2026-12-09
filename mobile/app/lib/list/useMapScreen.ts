@@ -4,7 +4,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { LAYER } from '@rocks/core/nav'
 import type { Box } from '@rocks/core/ports'
-import { parseSearch, placeFilterFor } from '@rocks/core/filters'
+import { parseSearch } from '@rocks/core/filters'
 import type { LatLon } from '@rocks/core/geo'
 import { t } from '@rocks/core/text'
 import { useServices } from '~/composables/useServices'
@@ -22,7 +22,7 @@ import type { MapCommands } from './browse'
 import { useDataAccess } from './dataAccess'
 import { LocateFlow } from './locateFlow'
 import { locateChip, locateState } from './locate'
-import { countShown, SEARCH_CAP } from './query'
+import { countInView, SEARCH_CAP } from './query'
 import { useNear } from './useNear'
 import { moveForWishlist } from './view'
 import type { ViewMove } from './view'
@@ -186,13 +186,10 @@ export function useMapScreen() {
     const mine = ++counting
     try {
       const source = browse.source
-      const n =
-        filters.filters.wantedOnly || filters.hasNear
-          ? await countShown(store, {
-              filters: filters.filters, layers: source?.layers() ?? [], visited: new Set(source?.visited().keys()), wanted: source?.wanted() ?? new Set(),
-              near: filters.nearArea(settings.units, position.value), box: null, text: '', scope: 'shown',
-            })
-          : await store.countBox(v.box, placeFilterFor(filters.filters, store.info.layers))
+      const n = await countInView(store, {
+        filters: filters.filters, layers: source?.layers() ?? [], visited: new Set(source?.visited().keys()), wanted: source?.wanted() ?? new Set(),
+        near: filters.nearArea(settings.units, position.value), box: v.box, text: '', scope: 'shown',
+      })
       if (mine === counting) listCount.value = n
     } catch (e) {
       log.warn('map', 'the number of places in view could not be counted', { error: String(e) })

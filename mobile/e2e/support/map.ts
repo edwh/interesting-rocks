@@ -1,0 +1,96 @@
+// Reading the map and the app from a browser test (testing.md 4.5). No test code lives here: only ways to look at what
+// the app drew and what it announced, through the test seam (window.__IR_TEST__.api.map) and the page.
+import type { BrowserContext, Page } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { startApp, testid } from './harness'
+import type { Beacon, StartOptions } from './harness'
+
+export interface DrawnItem {
+  kind: 'cluster' | 'place'
+  count?: number
+  row?: number
+  layer?: number
+  lat: number
+  lon: number
+}
+export interface Drawn {
+  mode: string | null
+  items: DrawnItem[]
+}
+
+/** What the map has drawn now: its mode and every pin and cluster. */
+export async function drawn(page: Page): Promise<Drawn> {
+  return page.evaluate(() => (window as unknown as { __IR_TEST__: { api: { map: { drawn(): unknown } } } }).__IR_TEST__.api.map.drawn()) as Promise<Drawn>
+}
+
+/** The number of places the drawn pins and clusters stand for. */
+export function placesIn(d: Drawn): number {
+  return d.items.reduce((sum, i) => sum + (i.kind === 'cluster' ? (i.count ?? 0) : 1), 0)
+}
+
+/** Waits until the map has settled and has drawn at least one item. */
+export async function mapSettled(page: Page): Promise<Drawn> {
+  await page.evaluate(() => (window as unknown as { __IR_TEST__: { api: { map: { idle(): Promise<void> } } } }).__IR_TEST__.api.map.idle())
+  await expect.poll(async () => (await drawn(page)).items.length, { timeout: 15_000 }).toBeGreaterThan(0)
+  return drawn(page)
+}
+
+/** Waits until the places drawn add up to `n`. The map is asked again after each change, so this polls. */
+export async function expectPlacesDrawn(page: Page, n: number): Promise<void> {
+  await expect.poll(async () => placesIn(await drawn(page)), { timeout: 15_000, message: `places drawn on the map` }).toBe(n)
+}
+
+/** The number on the List button (the places in view that the filters let through). */
+export async function listCount(page: Page): Promise<number> {
+  const label = (await testid(page, 'map-list').getAttribute('aria-label')) ?? ''
+  const m = /(\d[\d,]*)/.exec(label)
+  return m ? Number(m[1].replace(/,/g, '')) : NaN
+}
+
+/** Starts the app and closes the Welcome sheet, so the map is what is in front. */
+export async function startOnMap(page: Page, o: StartOptions = {}): Promise<Beacon[]> {
+  const beacons = await startApp(page, o)
+  await testid(page, 'welcome-go').click()
+  await expect(testid(page, 'layer-welcome')).toHaveCount(0)
+  return beacons
+}
+
+/**
+ * No connection: the browser says it is offline and every request that is not to the app's own address is refused and
+ * remembered. Returns the list of addresses that were tried.
+ */
+export async function goOffline(context: BrowserContext): Promise<string[]> {
+  const tried: string[] = []
+  await context.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => false })
+  })
+  await context.route(
+    (url) => url.hostname !== '127.0.0.1' && url.hostname !== 'localhost',
+    (route) => {
+      tried.push(route.request().url())
+      return route.abort('internetdisconnected')
+    },
+  )
+  return tried
+}
+
+/** Opens a place's card from the list: Search in the list, then the row of the place with this id. */
+export async function openCardFromList(page: Page, o: { search: string; id: string }): Promise<void> {
+  await testid(page, 'map-list').click()
+  await testid(page, 'list-search').fill(o.search)
+  await testid(page, `place-row-${o.id}`).click()
+  await expect(testid(page, 'layer-card')).toBeVisible()
+  await expect(testid(page, 'card-place')).toBeVisible()
+}
+
+/** Closes whatever sheet is on top with its close button. */
+export async function closeSheet(page: Page): Promise<void> {
+  await testid(page, 'sheet-close').click()
+}
+
+/** The whole of Britain in view again, as at the first start (the test seam moves the map and waits for it to settle). */
+export async function viewBritain(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    (window as unknown as { __IR_TEST__: { api: { map: { setView(a: number, o: number, z: number): Promise<void> } } } }).__IR_TEST__.api.map.setView(55.78, -3.2, 5),
+  )
+}

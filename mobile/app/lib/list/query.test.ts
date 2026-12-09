@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { defaultFilters, setLayerOn } from '@rocks/core/filters'
 import type { Filters } from '@rocks/core/filters'
 import { LAYERS, MemoryPlaces, place } from './fixtures'
-import { countShown, readExtras, runListQuery } from './query'
+import { countInView, countShown, readExtras, runListQuery } from './query'
 import type { ListQuery } from './query'
 
 // Positions: 1 degree of latitude is 100,000 units; the box below is 54.0 to 54.1 north, 2.6 to 2.4 west.
@@ -136,6 +136,16 @@ describe('shown count', () => {
     expect(await countShown(s(), query({ visited: new Set(['a-gold', 'd-rock']) }, { hideVisited: true }))).toBe(3)
     expect(await countShown(s(), query({}, { accessShown: [] }))).toBe(0)
     expect(await countShown(s(), { ...query(), filters: { ...defaultFilters(), highlightsOnly: false, layerOverrides: { art: false, wells: false } } })).toBe(0)
+  })
+
+  it('AU-LISTQ-13 the count on the List button is of the places in view, and leaves out visited places when they are hidden [REQ-04]', async () => {
+    const s = () => store().asStore()
+    expect(await countInView(s(), query())).toBe(3)
+    // d-rock is on a layer that is off, e-far is outside the box: hiding them changes nothing; a-gold is shown and in view.
+    expect(await countInView(s(), query({ visited: new Set(['a-gold', 'd-rock', 'e-far']) }, { hideVisited: true }))).toBe(2)
+    expect(await countInView(s(), query({ visited: new Set(['a-gold']) }))).toBe(3)
+    // With the wishlist or a start point the count is of those, as the footer counts them.
+    expect(await countInView(s(), query({ wanted: new Set(['a-gold', 'e-far']) }, { wantedOnly: true }))).toBe(2)
   })
 
   it('AU-LISTQ-12 with the wishlist or a start point the count is of the places inside them [REQ-04][REQ-09]', async () => {
