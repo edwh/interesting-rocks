@@ -16,7 +16,51 @@ review pages, export to the corrections file, download and delete my data, deplo
 its tests pass, but it is not deployed anywhere. Sign-in and reports in the app are being built and
 proved against that server now.
 
-## Where it stands (9 December, 14:00)
+## Right now (9 December, 15:25)
+
+Live: Android 0.2.0 on Google Play, on internal testing and on open testing for the United Kingdom and Ireland
+(approved at 14:15); the server at 0.2.0; the website with the owner's simpler logo, the Play link and the film.
+The code is `main` of the app's own private GitHub repository (the git remote `app`); nothing of the app goes to
+the two public remotes.
+
+In hand, most important first. The token pool was nearly spent when this was written: if the work stopped, this
+is where to pick each piece up.
+
+1. **Version 0.2.1** (the first round of improvements). On the branch already: the flaws found in 0.2.0 (the
+   Welcome words, a search result as a starting point, the menu rows, a long address, the status bar, the sea
+   colour north-east of Britain, "right here", the new website address, places with very long names, Back to
+   the menu); the silence rule for alerts (`design/alerts.md`, D-ALERT-26: when no position comes for a while the
+   phone is asked for precise positions for a bounded time); the simpler logo everywhere; a line on the alerts
+   screen about a phone on silent. Still running: the emulator scenarios brought back to green
+   (`make verify-emulator`), then the release build and its roll-out to internal testing. If that was cut off:
+   give the scenarios an hour at most, then cut 0.2.1 as `play-release.md` says (VERSION, `make sync-version`,
+   the release checkout, the release script, a quick try on the emulator over 0.2.0) and put it on internal
+   testing. Then, in the Play Console: the new store icon and feature graphic (`store/play/icon-512.png`,
+   `store/play/feature-1024x500.png`; the Console still shows the first logo), the same version code added from
+   the library to open testing, and the changes sent for review.
+2. **The iPhone build** (REQ-20, decision I-22, `ios-release.md`). At Apple the app's identifier and its App
+   Store profile exist under the firm's team. CircleCI: the project is set up for the private repository under
+   the owner's own CircleCI organisation, with the context `interesting-rocks-ios`. The branch `ios-first-run`
+   (pushed) holds commits that are not yet on `places-app`: a parameter `ios_mac` that runs the Linux jobs alone,
+   a fix for a race between the test fixtures on a fresh checkout, the `data` job installing the packages the
+   licence check needs, and the notes. Merge them when the Linux jobs are green. No Mac run has been used (the
+   owner agreed to at most five for the first build). Waiting for the owner: he must sign in to App Store Connect
+   in the Chrome that is driven for him before the app record can be made (Apple has no API for that). Then: the
+   trial with the Mac (`ios_upload=false`), its fixes, the upload, and TestFlight internal testing with the owner
+   as the tester. Nothing is submitted for Apple's review.
+3. **The source checker** (`scripts/checker/`, asked for on 9 December): being built; after the build an
+   adversarial review, fixes, then its weekly timer is installed. If cut off: carry on from
+   `git log -- scripts/checker` and the tool's own README.
+4. **The website's default**: the Play address is given to the site build by hand
+   (`NUXT_PUBLIC_ANDROID_BETA_URL`, `site/README.md`). Make it the site's default and bring the four tests that
+   expect "Ask to join by email" into line, so that a plain build cannot take the Play link away.
+
+For the owner to settle, none of it holding work up: the judgement calls in `store/play-declarations.md`
+section 14 (the content rating answered "nudity: yes" for photographs of sculpture; location declared as shared
+with the map-tile service); whether a switch "buzz even when the phone is on silent" is wanted; the questions
+at the end of `docs/research/sources-poland-lithuania.md`.
+
+## Where it stood earlier (9 December, 14:00)
 
 The owner's steer at 13:00: "Don't get bogged down in detail, get a public testing version out, keep improving.
 Don't let best be enemy of the good." Since then the release comes first and the wider proof follows it.
