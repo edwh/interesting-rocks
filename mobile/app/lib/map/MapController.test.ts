@@ -44,6 +44,12 @@ class FakeClient implements ClusterPort {
 
 class Stub implements BaseLayer {
   s: 'ok' | 'off' = 'off'
+  /** What the layer was told about following, each with the map's zoom at that moment. */
+  following: Array<{ on: boolean; zoom: number | null }> = []
+  zoomNow: () => number | null = () => null
+  setFollowing(on: boolean) {
+    this.following.push({ on, zoom: this.zoomNow() })
+  }
   constructor(readonly id: BaseLayer['id']) {}
   async attach() {
     this.s = 'ok'
@@ -97,7 +103,8 @@ function setup(over: { saved?: SavedView | null } = {}) {
     follow: (m) => log.follow.push(m),
     base: (s) => log.base.push(s),
   }
-  const bases = new BaseLayerManager({ overview: new Stub('overview'), osm: new Stub('osm'), plain: new Stub('plain'), log: () => undefined, onChange: () => undefined })
+  const osm = new Stub('osm')
+  const bases = new BaseLayerManager({ overview: new Stub('overview'), osm, plain: new Stub('plain'), log: () => undefined, onChange: () => undefined })
   const c = new MapController({
     clock, delays: DELAYS, client, bases, labels: null, saveView: (v) => saved.push(v), log: () => undefined, reducedMotion: () => true, events,
   })
@@ -110,8 +117,9 @@ function setup(over: { saved?: SavedView | null } = {}) {
   document.body.appendChild(el)
   els.push(el)
   const map = c.mount(el, over.saved === undefined ? CENTRE : over.saved)
+  osm.zoomNow = () => map.getZoom()
   c.setLayers(LAYERS)
-  return { clock, client, saved, log, c, el, map }
+  return { clock, client, saved, log, c, el, map, osm }
 }
 
 /** The request the first move end makes once its debounce has passed. */
@@ -482,6 +490,19 @@ describe('MapController: my position', () => {
     expect(s.log.follow).toEqual([])
     s.map.setZoom(16, { animate: false }) // the person
     expect(s.log.follow).toEqual(['off'])
+  })
+
+  it('CT-MAP-27b the online tiles are held to the coarse zoom before the map moves to the person, and let go when following stops [REQ-14]', () => {
+    const s = setup({ saved: { lat: 52, lon: -1, zoom: 10 } })
+    s.c.setFix(fix(51.5, -2.5), null)
+    s.c.setFollow('centre')
+    // told while the map was still at zoom 10, so no finer tile is ever asked for around the person
+    expect(s.osm.following).toEqual([{ on: true, zoom: 10 }])
+    s.map.fire('dragstart')
+    expect(s.osm.following.at(-1)).toMatchObject({ on: false })
+    s.c.setFollow('centre')
+    s.c.setFollow('off')
+    expect(s.osm.following.map((f) => f.on)).toEqual([true, false, true, false])
   })
 
   it('CT-MAP-28 keeps the dot updates to one a second and applies the latest [REQ-06]', () => {

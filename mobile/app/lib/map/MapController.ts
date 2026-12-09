@@ -242,6 +242,8 @@ export class MapController {
   setFollow(mode: FollowMode): void {
     const step = followStep(this.followMode, mode === 'centre' ? 'locate' : 'stop')
     this.followMode = step.mode
+    // Before the map moves to the person: the tiles asked for there must already be the coarse ones.
+    this.d.bases.setFollowing(step.mode === 'centre')
     if (step.recentre && this.fix !== null) this.centreOn(this.fix, true)
   }
 
@@ -567,6 +569,7 @@ export class MapController {
     const step = followStep(this.followMode, e)
     if (step.mode === this.followMode) return
     this.followMode = step.mode
+    this.d.bases.setFollowing(false) // every event that reaches here ends the following
     this.d.events.follow(step.mode)
   }
 

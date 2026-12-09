@@ -11,6 +11,8 @@ export interface BaseLayer {
   readonly id: 'overview' | 'osm' | 'plain'
   /** Resolves when the layer is usable; rejects on failure (the manager logs it and falls back). */
   attach(map: L.Map): Promise<void>
+  /** Optional: told whether the map follows the person, so a layer that asks a third party for a map can ask for less. */
+  setFollowing?(on: boolean): void
   detach(): void
   /** 'off' before attach and after detach, 'failed' after an attach that rejected or a drawing error. */
   status(): 'ok' | 'failed' | 'off'

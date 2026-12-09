@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import type L from 'leaflet'
+import L from 'leaflet'
 import { PMTiles } from 'pmtiles'
 import { MAP_ATTRIBUTION_HREF, MAP_ATTRIBUTION_TEXT } from '@rocks/core/credits'
 import { BaseLayerManager, osmWanted } from './manager'
 import { MemorySource, checkOverviewHeader } from './memorySource'
 import { OverviewLayer } from './OverviewLayer'
-import { OsmLayer } from './OsmLayer'
+import { OSM_FOLLOW_MAX_ZOOM, OsmLayer } from './OsmLayer'
 import { PlainBackground } from './PlainBackground'
 import type { AttributionItem, BaseLayer } from './BaseLayer'
 
@@ -162,6 +162,67 @@ describe('OsmLayer and PlainBackground', () => {
     expect(layer.attribution()).toEqual([{ text: MAP_ATTRIBUTION_TEXT, href: MAP_ATTRIBUTION_HREF }])
     layer.detach()
     expect(layer.status()).toBe('off')
+  })
+
+  it('CU-BASE-11b while the map follows the person no tile finer than zoom 14 is asked for, and the layer is redrawn when that changes [REQ-14]', async () => {
+    const made: Array<{ options: L.TileLayerOptions; redraws: number; redraw: () => void }> = []
+    const layer = new OsmLayer({
+      tileUrl: 'https://tiles.example/{z}/{x}/{y}.png',
+      makeLayer: (_url, options) => {
+        const l = { options: { ...options }, redraws: 0, redraw() { this.redraws++ }, addTo: () => undefined, remove: () => undefined }
+        made.push(l)
+        return l as unknown as L.Layer
+      },
+    })
+    await layer.attach({} as L.Map)
+    expect(made[0]?.options.maxNativeZoom).toBe(19)
+    layer.setFollowing(true)
+    expect(made[0]?.options.maxNativeZoom).toBe(OSM_FOLLOW_MAX_ZOOM)
+    expect(OSM_FOLLOW_MAX_ZOOM).toBeLessThanOrEqual(14)
+    expect(made[0]?.redraws).toBe(1)
+    layer.setFollowing(true)
+    expect(made[0]?.redraws).toBe(1)
+    layer.setFollowing(false)
+    expect(made[0]?.options.maxNativeZoom).toBe(19)
+    // following already on when the layer is attached (switched on while following): coarse from the first tile
+    layer.setFollowing(true)
+    layer.detach()
+    await layer.attach({} as L.Map)
+    expect(made[1]?.options.maxNativeZoom).toBe(OSM_FOLLOW_MAX_ZOOM)
+  })
+
+  it('CU-BASE-11c with the real tile layer, the addresses asked for around a following map stay at zoom 14 or coarser at every map zoom [REQ-14]', async () => {
+    const el = document.createElement('div')
+    Object.defineProperty(el, 'clientWidth', { value: 400 })
+    Object.defineProperty(el, 'clientHeight', { value: 700 })
+    document.body.appendChild(el)
+    const map = L.map(el, { center: [54.9712, -1.6123], zoom: 12, zoomAnimation: false, fadeAnimation: false })
+    const asked: string[] = []
+    const layer = new OsmLayer({
+      tileUrl: 'https://tiles.example/{z}/{x}/{y}.png',
+      makeLayer: (url, options) => {
+        // A tile is asked for when its image address is made.
+        class Watched extends L.TileLayer {
+          override getTileUrl(coords: L.Coords): string {
+            asked.push(`${coords.z}`)
+            return super.getTileUrl(coords)
+          }
+        }
+        return new Watched(url, options)
+      },
+    })
+    await layer.attach(map)
+    layer.setFollowing(true)
+    asked.length = 0
+    for (const z of [14, 15, 17, 19]) map.setView([54.9712, -1.6123], z, { animate: false })
+    expect(asked.length).toBeGreaterThan(0)
+    expect(Math.max(...asked.map(Number))).toBeLessThanOrEqual(14)
+    layer.setFollowing(false)
+    asked.length = 0
+    for (const z of [17, 19]) map.setView([54.9712, -1.6123], z, { animate: false })
+    expect(Math.max(...asked.map(Number))).toBe(19)
+    map.remove()
+    el.remove()
   })
 
   it('CU-BASE-12 refuses to attach without a tile address [REQ-13]', async () => {

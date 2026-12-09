@@ -62,6 +62,11 @@ export class BaseLayerManager {
     this.d.onChange(this.state())
   }
 
+  /** The map follows the person or stops: the layers that ask a third party for map pictures hold back the fine ones. */
+  setFollowing(on: boolean): void {
+    this.d.osm.setFollowing?.(on)
+  }
+
   state(): BaseState {
     return { overview: this.d.overview.status(), osm: this.d.osm.status(), overviewOff: this.overviewOff }
   }
