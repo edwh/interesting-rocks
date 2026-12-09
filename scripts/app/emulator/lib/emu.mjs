@@ -141,6 +141,17 @@ export async function appState() {
   return waitBeacon('state', { since, timeoutMs: 15_000 })
 }
 
+/** Presses the back button until no layer is open (a first start opens the Welcome sheet). Returns how many it closed. */
+export async function closeLayers() {
+  let closed = 0
+  for (let d = (await appState()).layerDepth; d > 0; d--) {
+    adb(['shell', 'input', 'keyevent', 'KEYCODE_BACK'])
+    await until('a layer to close', async () => (await appState()).layerDepth < d, { timeoutMs: 20_000, everyMs: 300 })
+    closed++
+  }
+  return closed
+}
+
 export function screenshot(file) {
   mkdirSync(dirname(file), { recursive: true })
   const r = spawnSync(ADB, ['-s', SERIAL, 'exec-out', 'screencap', '-p'], { maxBuffer: 64 * 1024 * 1024, timeout: 30_000 })

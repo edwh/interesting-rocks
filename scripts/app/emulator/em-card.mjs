@@ -5,17 +5,14 @@
 //
 //   node scripts/app/emulator/em-card.mjs        prints PASSED or FAILED
 import { join } from 'node:path'
-import { OUT, adb, appState, forceStop, launch, netOff, scenario, sendLink, settledScreenshot, until, waitReady } from './lib/emu.mjs'
+import { OUT, appState, closeLayers, forceStop, launch, netOff, scenario, sendLink, settledScreenshot, until, waitReady } from './lib/emu.mjs'
 
 await scenario('EM-CARD-01', 'a place link opens the place card [REQ-03][REQ-04]', async (note) => {
   forceStop()
   const { since } = launch()
   await waitReady(since)
   // Close whatever the start opened (the Welcome sheet on a first start).
-  for (let d = (await appState()).layerDepth; d > 0; d--) {
-    adb(['shell', 'input', 'keyevent', 'KEYCODE_BACK'])
-    await until('a layer to close', async () => (await appState()).layerDepth < d, { timeoutMs: 20_000, everyMs: 300 })
-  }
+  await closeLayers()
   await netOff()
   note('network off: the card must come from the phone alone')
   sendLink('interestingrocks://place/wd-q1055469')

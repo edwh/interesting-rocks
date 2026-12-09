@@ -37,7 +37,7 @@ Never `npm install`: the lockfiles are the pins (`design/architecture.md` 11.1).
 | `make verify-e2e` | Playwright in headless Chromium; its global set-up builds fixture data v1, the e2e site and the Go server, and starts them on the ports of `scripts/app/ports.mjs` |
 | `make verify-android` | the JVM tests of both plugins (`:ir-alerts:testDebugUnitTest`, `:ir-data:testDebugUnitTest`), then `assembleDebug` |
 | `make apk` | `make data`, then `nuxt generate`, `cap sync android` and `assembleDebug`; prints the APK's path |
-| `make verify-emulator` | boots the project's own emulator `places-e2e` (serial `emulator-5580`) headless, installs the debug APK, starts it, takes a screenshot, stops it |
+| `make verify-emulator` | `scripts/app/emulator/run-all.mjs`: checks what the debug APK holds (`check-apk.mjs`), boots the project's own emulator `places-e2e` (serial `emulator-5580`) headless, and runs the scenarios in `scripts/app/emulator/` (`em-start`: first start with the network off; `em-restart`: a second start installs nothing; `em-geo`: an injected position; `em-marks`: a visited place survives force-stop; `em-back`: the back button; `em-card`: a place card). Each prints PASSED or FAILED. Screenshots and `measurements.txt` go to `build/emulator/`. It stops the emulator if it started it. `make verify-emulator-smoke` is the one-screen smoke test |
 | `make check-matrix` | how many tests carry each `[REQ-nn]` tag, by level; fails if a milestone-1 requirement has none |
 | `make data` | builds the real places into `mobile/public/data/snapshot/` and copies the overview map to `mobile/public/basemap/overview.pmtiles` |
 | `make data-fixture` | builds fixtures v1 and v2 into `build/fixture-data/v1` and `v2` |

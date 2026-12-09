@@ -9,7 +9,7 @@
 # Each verify-<part> checks what the part needs and then runs run-<part>, so a skip stops the part at once.
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
-.PHONY: help install sync-version verify summary check-matrix verify-emulator apk clean \
+.PHONY: help install sync-version verify summary check-matrix verify-emulator verify-emulator-smoke apk clean \
         verify-core verify-data verify-server verify-mobile verify-e2e verify-android \
         run-core run-data run-server run-mobile run-e2e run-android android-build
 
@@ -29,7 +29,7 @@ PARTS := core data server mobile e2e android
 # The JVM tests of both native plugins (Gradle project names from mobile/android/capacitor.settings.gradle).
 PLUGINS := ir-alerts ir-data
 # The scripts' own tests other than the data build's (data-check in scripts/app/data.mk runs build-*.test.mjs).
-SCRIPT_TESTS := $(sort $(filter-out scripts/app/build-%,$(wildcard scripts/app/*.test.mjs)))
+SCRIPT_TESTS := $(sort $(filter-out scripts/app/build-%,$(wildcard scripts/app/*.test.mjs))) $(sort $(wildcard scripts/app/emulator/lib/*.test.mjs))
 SNAPSHOT_MANIFEST := mobile/public/data/snapshot/manifest.json
 SUB := $(MAKE) --no-print-directory
 
@@ -182,8 +182,12 @@ apk: data ## build the real data, then the debug APK, and print where it is
 	$(GRADLE) assembleDebug
 	@echo "APK: $(CURDIR)/$(APK)"; ls -l $(APK)
 
-verify-emulator: ## boot places-e2e headless, install the debug APK, launch, screenshot, stop
-	$(call banner,emulator smoke test (places-e2e on serial emulator-5580))
+verify-emulator: ## check the debug APK, boot places-e2e headless, run the scenarios (offline first start, restart, position, marks, back, card), write build/emulator/measurements.txt, stop it
+	$(call banner,emulator scenarios (places-e2e on serial emulator-5580))
+	@test -f $(APK) || { echo "no debug APK: run make apk first"; exit 1; }
+	@node scripts/app/emulator/run-all.mjs
+
+verify-emulator-smoke: ## the older one-screen smoke test: boot, install, launch, screenshot, stop
 	@bash scripts/app/emulator.sh smoke
 
 clean: ## remove build outputs (not node_modules)

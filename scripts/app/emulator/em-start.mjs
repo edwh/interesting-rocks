@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   APP_ID, OUT, ROOT, adb, appPid, emulatorHostRssKb, forceStop, installedFiles, launch, memory, netOff, pmClear, record, resumed,
-  scenario, settledScreenshot, sh, sendLink, until, waitBeacon, waitReady,
+  scenario, settledScreenshot, sendLink, until, waitBeacon,
 } from './lib/emu.mjs'
 
 const manifest = JSON.parse(readFileSync(join(ROOT, 'mobile', 'public', 'data', 'snapshot', 'manifest.json'), 'utf8'))
@@ -67,5 +67,4 @@ await scenario('EM-START-02', 'first start with the network off installs the bun
     pinsReadyMs: pins.ms, amStartTotalMs: totalTimeMs, places: pins.n, pssKb: mem.pssKb, rssKb: mem.rssKb, emulatorHostRssKb: host,
     appId: APP_ID,
   })
-  void sh
-}, { network: true })
+},{ network: true })

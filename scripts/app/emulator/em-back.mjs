@@ -3,7 +3,7 @@
 // A layer is opened with the debug command open-layer; the app reports its layer depth with beacon-state.
 //
 //   node scripts/app/emulator/em-back.mjs        prints PASSED or FAILED
-import { adb, appState, forceStop, launch, resumed, scenario, sendLink, until, waitBeacon, waitReady } from './lib/emu.mjs'
+import { adb, appState, forceStop, launch, resumed, scenario, sendLink, until, waitReady } from './lib/emu.mjs'
 
 const back = () => adb(['shell', 'input', 'keyevent', 'KEYCODE_BACK'])
 const depth = async () => (await appState()).layerDepth
@@ -24,7 +24,7 @@ await scenario('EM-BACK-01', 'the back button closes a layer before it leaves th
     d0 = want
   }
 
-  const t0 = sendLink('interestingrocks://debug/open-layer?kind=menu')
+  sendLink('interestingrocks://debug/open-layer?kind=menu')
   await until('the menu layer to open', async () => (await depth()) === 1, { timeoutMs: 20_000, everyMs: 300 })
   note('the menu layer is open (depth 1)')
 
@@ -36,6 +36,4 @@ await scenario('EM-BACK-01', 'the back button closes a layer before it leaves th
   back()
   await until('the app to leave the screen', () => !resumed(), { timeoutMs: 20_000, everyMs: 400 })
   note('second back press, nothing open: the app left the screen')
-  void t0
-  void waitBeacon
 })
