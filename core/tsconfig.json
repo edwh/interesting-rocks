@@ -13,5 +13,6 @@
     "erasableSyntaxOnly": true,
     "types": []
   },
-  "include": ["src", "test", "vitest.config.ts"]
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts"]
 }
