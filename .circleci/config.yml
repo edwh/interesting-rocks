@@ -20,7 +20,8 @@
 # version). Either runs the Linux jobs that prove the commit (core, data, server, mobile), the two web builds for the
 # iPhone on Linux (ios-web), then the Mac job: the simulator build, launched, with the place data checked as installed
 # through the SQLite plugin, then the release archive signed by hand and uploaded to TestFlight. Every secret comes from
-# the context interesting-rocks-ios. ios_upload=false stops before signing (a trial that needs no Apple set-up).
+# the context interesting-rocks-ios. ios_upload=false stops before signing (a trial that needs no Apple set-up);
+# ios_mac=false runs the Linux jobs of that pipeline alone, with no Mac (workflow ios-linux).
 version: 2.1
 
 parameters:
@@ -28,6 +29,11 @@ parameters:
     type: boolean
     default: false
   ios_upload:
+    type: boolean
+    default: true
+  # false runs the Linux part of the iPhone pipeline only (core, data, server, mobile, ios-web), no Mac: for proving
+  # a fix to those jobs without spending the Mac's credits
+  ios_mac:
     type: boolean
     default: true
 
@@ -81,7 +87,11 @@ jobs:
     steps:
       - checkout
       - need-node-22
-      # check-licences reads mobile/package-lock.json only; the data build needs no npm packages.
+      # The data build needs no npm packages, but verify-data also runs the licence check, whose rules for the
+      # native libraries look at the Capacitor packages installed in mobile/ (first CI run, 9 December: "the npm
+      # package @capacitor/android is not installed").
+      - npm-install: { dir: core }
+      - npm-install: { dir: mobile }
       - run: make verify-data
       - persist_to_workspace:
           root: .
@@ -378,7 +388,8 @@ workflows:
 
   # A pipeline started with ios_testflight=true (on any branch).
   ios-testflight:
-    when: << pipeline.parameters.ios_testflight >>
+    when:
+      and: [<< pipeline.parameters.ios_testflight >>, << pipeline.parameters.ios_mac >>]
     jobs:
       - core
       - data
@@ -389,6 +400,19 @@ workflows:
           requires: [core, server, mobile, ios-web]
           context: [interesting-rocks-ios]
           upload: << pipeline.parameters.ios_upload >>
+
+  # ios_testflight=true with ios_mac=false: the same Linux jobs, no Mac (costs a little, proves the web builds).
+  ios-linux:
+    when:
+      and:
+        - << pipeline.parameters.ios_testflight >>
+        - not: << pipeline.parameters.ios_mac >>
+    jobs:
+      - core
+      - data
+      - server
+      - mobile: { requires: [core, data] }
+      - ios-web: { requires: [data] }
 
   # A tag ios-v<VERSION> (tags run nothing else).
   ios-testflight-tag:
