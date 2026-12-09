@@ -4,7 +4,8 @@
 // no notice and no position request for as long as the phone is watched, and the app's next start does not start it either.
 //
 //   node scripts/app/emulator/em-alert-life.mjs        prints PASSED or FAILED
-import { APP_ID, adb, forceStop, launch, scenario, sh, until, waitReady } from './lib/emu.mjs'
+import { join } from 'node:path'
+import { APP_ID, OUT, adb, forceStop, launch, scenario, settledScreenshot, sh, until, waitReady } from './lib/emu.mjs'
 import { startPicServer } from './lib/picserver.mjs'
 import { FIXTURE_APK, PIC_PORT, PLACES, alertNotifications, approach, collapseShade, diagnose, dumpState, freshApp, goHome, notifications, pluginCalls, serviceInfo, statusNotice, tapShadeAction, walk, waitNotification } from './lib/alerts.mjs'
 import { ROOT } from './lib/emu.mjs'
@@ -21,11 +22,17 @@ await scenario('EM-ALERT-10', 'swiping the app away leaves exploring running, St
     if (!serviceInfo().foreground) throw new Error('the service is not in the foreground')
 
     // Swipe the app away from the recent apps.
-    adb(['shell', 'input', 'keyevent', 'KEYCODE_APP_SWITCH'])
-    await until('the recent apps', () => inRecents(), { timeoutMs: 15_000 })
-    await until('the recents screen to settle', () => sh('dumpsys activity activities | grep topResumedActivity', { allowFail: true }).includes('launcher'), { timeoutMs: 15_000 })
-    adb(['shell', 'input', 'swipe', '540', '1300', '540', '150', '120'])
-    await until('the app to leave the recent apps', () => !inRecents(), { timeoutMs: 20_000 })
+    // A swipe on the recents screen is sometimes taken for a tap while the screen is still moving: look at the result and try again.
+    let gone = false
+    for (let attempt = 1; attempt <= 4 && !gone; attempt++) {
+      adb(['shell', 'input', 'keyevent', 'KEYCODE_APP_SWITCH'])
+      await until('the recent apps', () => inRecents(), { timeoutMs: 15_000 })
+      await until('the recents screen to settle', () => sh('dumpsys activity activities | grep topResumedActivity', { allowFail: true }).includes('launcher'), { timeoutMs: 15_000 })
+      await settledScreenshot(join(OUT, 'recents.png'))
+      adb(['shell', 'input', 'swipe', '540', '1300', '540', '150', '120'])
+      gone = await until('the app to leave the recent apps', () => !inRecents(), { timeoutMs: 8_000 }).then(() => true, () => false)
+    }
+    if (!gone) throw new Error('the app would not leave the recent apps after four swipes (see build/emulator/recents.png)')
     await goHome()
     const svc = serviceInfo()
     if (!svc.present || !svc.foreground) throw new Error(`after the swipe the service is ${JSON.stringify(svc)}`)
