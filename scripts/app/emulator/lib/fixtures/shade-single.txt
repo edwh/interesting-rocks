@@ -1,0 +1,70 @@
+Current Notification Manager state:
+  Notification List:
+    NotificationRecord(0x02f6816c: pkg=io.github.edwh.interestingrocks.dev user=UserHandle{0} id=100 tag=alert-0e337153 importance=4 key=0|io.github.edwh.interestingrocks.dev|100|alert-0e337153|10219: Notification(channel=nearby_buzz_v1 shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONLY_ALERT_ONCE|AUTO_CANCEL|LOCAL_ONLY color=0xffa5442b category=recommendation groupKey=io.github.edwh.interestingrocks.NEARBY actions=3 vis=PUBLIC))
+      uid=10219 userId=0
+      opPkg=io.github.edwh.interestingrocks.dev
+      icon=Icon(typ=RESOURCE pkg=io.github.edwh.interestingrocks.dev id=0x7f08007a)
+      flags=ONLY_ALERT_ONCE|AUTO_CANCEL|LOCAL_ONLY
+      originalFlags=ONLY_ALERT_ONCE|AUTO_CANCEL|LOCAL_ONLY
+      pri=0
+      key=0|io.github.edwh.interestingrocks.dev|100|alert-0e337153|10219
+      seen=true
+      groupKey=0|io.github.edwh.interestingrocks.dev|g:io.github.edwh.interestingrocks.NEARBY
+      notification=
+            fullscreenIntent=null
+            number=0
+            groupAlertBehavior=0
+            when=1796790908306/1796790908306
+            vis=1
+            timeout=PT45M
+            actions={
+                [0] "Mark visited" -> PendingIntent{32a23ca: PendingIntentRecord{4dbb15b io.github.edwh.interestingrocks.dev broadcastIntent (allowlist: 76e4a1b:+30s0ms/0/NOTIFICATION_SERVICE/NotificationManagerService)}}
+                [1] "Directions" -> PendingIntent{814f93b: PendingIntentRecord{8f66df8 io.github.edwh.interestingrocks.dev startActivity (allowlist: 76e4a1b:+30s0ms/0/NOTIFICATION_SERVICE/NotificationManagerService)}}
+                [2] "Not now" -> PendingIntent{3804858: PendingIntentRecord{c3e92d1 io.github.edwh.interestingrocks.dev broadcastIntent (allowlist: 76e4a1b:+30s0ms/0/NOTIFICATION_SERVICE/NotificationManagerService)}}
+              }
+            extras={
+                android.title=String (Green Man, St John's Church, Axbridge)
+                android.reduced.images=Boolean (true)
+                android.subText=null
+                android.template=String (android.app.Notification$BigPictureStyle)
+                android.showChronometer=Boolean (false)
+                android.text=String (Green Men, about 50 yards north)
+                android.progress=Integer (0)
+                androidx.core.app.extra.COMPAT_TEMPLATE=String (androidx.core.app.NotificationCompat$BigPictureStyle)
+                android.largeIcon.big=null
+                android.picture=Bitmap (1024x512)
+                android.showWhen=Boolean (true)
+                android.largeIcon=null
+                android.summaryText=String (Green Men, about 50 yards north. Photo: Neil Owen, CC BY-SA 2.0, via Geograph)
+                android.showBigPictureWhenCollapsed=Boolean (false)
+            }
+      publicNotification=
+            None
+      mImportance=HIGH
+    NotificationRecord(0x06aeb296: pkg=io.github.edwh.interestingrocks.dev user=UserHandle{0} id=1 tag=null importance=2 key=0|io.github.edwh.interestingrocks.dev|1|null|10219: Notification(channel=explore_status_v1 shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONGOING_EVENT|ONLY_ALERT_ONCE|NO_CLEAR|FOREGROUND_SERVICE color=0xffa5442b category=service actions=1 vis=PUBLIC))
+      uid=10219 userId=0
+      flags=ONGOING_EVENT|ONLY_ALERT_ONCE|NO_CLEAR|FOREGROUND_SERVICE
+      key=0|io.github.edwh.interestingrocks.dev|1|null|10219
+      groupKey=0|io.github.edwh.interestingrocks.dev|1|null|10219
+      notification=
+            timeout=PT72H
+            actions={
+                [0] "Stop" -> PendingIntent{eec93ed: PendingIntentRecord{d0607a9 io.github.edwh.interestingrocks.dev broadcastIntent (allowlist: 76e4a1b:+30s0ms/0/NOTIFICATION_SERVICE/NotificationManagerService)}}
+              }
+            extras={
+                android.title=String (Exploring)
+                android.subText=null
+                android.text=String (Watching 1 place within 1 mile)
+                android.progress=Integer (0)
+            }
+      publicNotification=
+            None
+    NotificationRecord(0x0e8a7be6: pkg=android user=UserHandle{-1} id=55 tag=null importance=4 key=-1|android|55|null|1000: Notification(channel=ALERTS flags=ONGOING_EVENT|NO_CLEAR actions=0 vis=PUBLIC))
+      flags=ONGOING_EVENT|NO_CLEAR
+      groupKey=-1|android|55|null|1000
+      notification=
+            extras={
+                android.title=String (Serial console enabled)
+                android.text=String (Performance is impacted. To disable, check bootloader.)
+            }
+  Notification attention state:

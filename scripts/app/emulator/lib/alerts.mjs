@@ -1,0 +1,318 @@
+// Helpers of the nearby-alert emulator scenarios (alerts.md 12.4): the debug hooks of the plugin, the notification shade as
+// Android holds it, walks with injected positions, taps on the system's own dialogs and on the shade. Everything goes
+// to the project's own emulator through emu.mjs; every wait is a poll with a deadline.
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { APP_ID, OUT, ROOT, SERIAL, adb, appPid, beacons, closeLayers, deviceNowMs, forceStop, launch, pmClear, screenshot, sendLink, sh, sleep, until, waitBeacon, waitReady } from './emu.mjs'
+
+export const DEBUG = 'io.github.edwh.interestingrocks.alerts.debug.'
+export const FIXTURE_APK = join(ROOT, 'build', 'emulator', 'apk-fixture.apk')
+export const REAL_APK = join(ROOT, 'build', 'emulator', 'apk-real.apk')
+/** The picture host's port (the fixture data's photo base is http://10.0.2.2:7450/). */
+export const PIC_PORT = 7450
+export const PERMISSIONS = ['ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'POST_NOTIFICATIONS']
+
+// ---- the fixture places the scenarios walk past (core/fixtures/places/v1; checked by the scenario that uses them) ----
+export const PLACES = {
+  /** A green man carving in Axbridge: alone, with a Geograph photo that the fixture data keeps as data/photos/geograph/8441617.jpg. */
+  axbridge: { id: 'geo-5346397', name: "Green Man, St John's Church, Axbridge", lat: 51.28768, lon: -2.81674, layer: 'greenman', radiusM: 100 },
+  /** Four artworks of a trail within 150 m of one another (Charm Bracelet Trail). */
+  trail: { ids: ['artwork-wd-q6189579-36', 'artwork-wd-q6189579-39', 'artwork-wd-q6189579-41', 'artwork-wd-q6189579-42'], lat: 52.48326, lon: -1.91106 },
+}
+
+export const metresNorth = (lat, m) => lat + m / 111_320
+export const metresEast = (lat, lon, m) => lon + m / (111_320 * Math.cos((lat * Math.PI) / 180))
+
+// ---- the plugin's debug receiver ------------------------------------------------------------------------------------
+
+/** Extras are typed for `am broadcast`: { lat: ['d', 51.2] } double, 'f' float, 'l' long, 'z' boolean, 's' string. */
+export function debugBroadcast(action, extras = {}) {
+  const args = ['shell', 'am', 'broadcast', '-n', `${APP_ID}/${DEBUG}DebugReceiver`, '-a', DEBUG + action]
+  for (const [k, [type, v]] of Object.entries(extras)) {
+    const flag = { d: '--ed', f: '--ef', l: '--el', z: '--ez', s: '--es' }[type]
+    args.push(flag, k, String(v))
+  }
+  const out = adb(args)
+  if (!/Broadcast completed: result=0/.test(out)) throw new Error(`the debug receiver did not take ${action}: ${out.trim()}`)
+}
+
+/** `files/debug/state.json` after a fresh DUMP_STATE: { meta, engineState, marks, outbox, alerts, plan, status, diag }. */
+export async function dumpState() {
+  sh(`run-as ${APP_ID} rm -f files/debug/state.json`, { allowFail: true })
+  debugBroadcast('DUMP_STATE')
+  const text = await until('the debug state file', () => {
+    const t = sh(`run-as ${APP_ID} cat files/debug/state.json`, { allowFail: true })
+    return t.trim().endsWith('}') ? t : null
+  }, { timeoutMs: 15_000, everyMs: 250 })
+  return JSON.parse(text)
+}
+
+export const setClockOffset = (ms) => debugBroadcast('SET_CLOCK', { offset_ms: ['l', ms] })
+export const setHighAccuracy = (on) => debugBroadcast('PRIORITY', { high: ['z', on] })
+export const resetPlugin = () => debugBroadcast('RESET')
+
+/** One injected fix as the location callback would deliver it (alerts.md 11): `at` is ms after now on both clocks. */
+export function injectFix(lat, lon, { acc = 10, speed, atMs = 0, wall, elapsed } = {}) {
+  const extras = { lat: ['d', lat], lon: ['d', lon], acc: ['f', acc] }
+  if (speed !== undefined) extras.speed = ['f', speed]
+  if (wall !== undefined) extras.wall = ['l', wall]
+  if (elapsed !== undefined) extras.elapsed = ['l', elapsed]
+  void atMs
+  debugBroadcast('INJECT_FIX', extras)
+}
+
+// ---- app links (the debug commands of the page) ------------------------------------------------------------------
+
+export const debugLink = (command, params = {}) => {
+  const q = Object.entries(params).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')
+  return sendLink(`interestingrocks://debug/${command}${q ? '?' + q : ''}`)
+}
+
+export const QUIET_OFF = { quietHours: { enabled: false, startMin: 1320, endMin: 420 } }
+
+export async function setAlertSettings(patch) {
+  debugLink('alerts-settings', { json: JSON.stringify(patch) })
+  // The page writes the choice, then hands it to the plugin: wait until the plugin's store holds it.
+  await until('the settings in the plugin', async () => {
+    const s = JSON.parse((await dumpState()).meta.settings_json ?? '{}')
+    return Object.entries(patch).every(([k, v]) => JSON.stringify(s[k]) === JSON.stringify(v))
+  }, { timeoutMs: 20_000, everyMs: 500 })
+}
+
+// ---- the phone ------------------------------------------------------------------------------------------------------
+
+export function grantAll() {
+  for (const p of PERMISSIONS) adb(['shell', 'pm', 'grant', APP_ID, `android.permission.${p}`], { allowFail: true })
+}
+
+export const goHome = async () => {
+  adb(['shell', 'input', 'keyevent', 'KEYCODE_HOME'])
+  await until('the app to leave the screen', () => !sh('dumpsys activity activities | grep -E "topResumedActivity"', { allowFail: true }).includes(APP_ID), { timeoutMs: 15_000 })
+}
+
+export const appIsResumed = () => sh('dumpsys activity activities | grep -E "topResumedActivity"', { allowFail: true }).includes(APP_ID)
+
+/**
+ * A clean start of the app with the permissions granted (or not), the welcome sheet closed, the settings the scenario
+ * wants and, unless `explore` is false, exploring started from the page's own command. Returns when the plugin runs.
+ */
+export async function freshApp({ grant = true, settings = QUIET_OFF, high = true, explore = true } = {}) {
+  forceStop()
+  pmClear()
+  if (grant) grantAll()
+  const first = launch()
+  await waitReady(first.since)
+  await closeLayers() // the Welcome sheet of a first start
+  if (settings) await setAlertSettings(settings)
+  if (high) setHighAccuracy(true)
+  if (explore) await startExploring()
+}
+
+export async function stateBeacon() {
+  const since = debugLink('beacon-state')
+  return waitBeacon('state', { since, timeoutMs: 15_000 })
+}
+
+/** The page's "Start exploring" (mode, disclosure, start) and the wait until the plugin and Android say it runs. */
+export async function startExploring() {
+  debugLink('explore-start')
+  await until('exploring to run', async () => (await dumpState()).status.state === 'running', { timeoutMs: 30_000, everyMs: 700 })
+  await until('the foreground service', () => serviceInfo().foreground, { timeoutMs: 15_000, everyMs: 500 })
+}
+
+export const stopExploringFromPage = async () => {
+  debugLink('explore-stop')
+  await until('exploring to stop', async () => (await dumpState()).status.state === 'off', { timeoutMs: 20_000, everyMs: 700 })
+}
+
+/** What `dumpsys activity services` says of the explore service: { present, foreground, types }. */
+export function serviceInfo() {
+  const text = sh(`dumpsys activity services ${APP_ID}`, { allowFail: true })
+  const i = text.indexOf('alerts.platform.ExploreService')
+  if (i < 0) return { present: false, foreground: false, types: null }
+  const block = text.slice(i, i + 4000).split(/\n  \* ServiceRecord/)[0]
+  const m = /isForeground=true foregroundId=(\d+) types=(0x[0-9a-f]+)/.exec(block)
+  return { present: true, foreground: m !== null, types: m ? Number(m[2]) : null }
+}
+export const LOCATION_FGS_TYPE = 0x8
+
+// ---- walks with positions --------------------------------------------------------------------------------------------
+
+/** One position through the emulator's console (longitude first; sent twice, the second with an altitude: TC problem 7). */
+export function geoFix(lat, lon) {
+  adb(['emu', 'geo', 'fix', String(lon), String(lat)])
+  adb(['emu', 'geo', 'fix', String(lon), String(lat), '10'])
+}
+
+/**
+ * Walks the points in order with real positions. After each one it waits until the plugin has decided a fix newer than
+ * before (the status's lastFixAtMs moves) and then until the request's own minimum interval has passed, so that the
+ * location provider does not drop the next position. Returns the number of fixes the plugin decided.
+ */
+export async function walk(points, { settleMs = 800 } = {}) {
+  let decided = 0
+  for (const [lat, lon] of points) {
+    const before = (await dumpState()).status.lastFixAtMs ?? 0
+    const sentAt = deviceNowMs()
+    geoFix(lat, lon)
+    const st = await until(`a fix after (${lat}, ${lon})`, async () => {
+      const s = await dumpState()
+      return (s.status.lastFixAtMs ?? 0) > before ? s : null
+    }, { timeoutMs: 60_000, everyMs: 700 })
+    decided++
+    const minGap = Math.max(0, Math.round((st.plan?.intervalMs ?? 20_000) / 2)) + settleMs
+    const wait = sentAt + minGap - deviceNowMs()
+    if (wait > 0) await until('the location request\'s minimum interval', () => deviceNowMs() >= sentAt + minGap, { timeoutMs: wait + 5_000, everyMs: 300 })
+  }
+  return decided
+}
+
+/** The route of a walk towards a place along a meridian from `fromM` metres south, in `steps` steps ending `endM` metres south of it. */
+export function approach(place, { fromM = 700, endM = 25, steps = 5 } = {}) {
+  const pts = []
+  for (let i = 0; i < steps; i++) {
+    const m = fromM + ((endM - fromM) * i) / (steps - 1)
+    pts.push([metresNorth(place.lat, -m), place.lon])
+  }
+  return pts
+}
+
+// ---- the notification shade -------------------------------------------------------------------------------------------
+
+/**
+ * The notifications of the app as `dumpsys notification --noredact` holds them:
+ * { id, tag, channel, flags[], group, summary, title, text, bigText, summaryText, picture, template, actions[], ongoing, timeout, vis, lines[] }.
+ */
+export function parseNotifications(text, pkg = APP_ID) {
+  const out = []
+  const parts = text.split(/\n(?=\s*NotificationRecord\()/)
+  for (const part of parts) {
+    const head = /NotificationRecord\(\S+ pkg=(\S+) user=\S+ id=(-?\d+) tag=(\S+) importance=(\d+)/.exec(part)
+    if (!head || head[1] !== pkg) continue
+    const block = part.split(/\n\s*NotificationRecord\(/)[0] ?? part
+    const channel = /Notification\(channel=(\S+)/.exec(block)?.[1] ?? null
+    const flags = (/\n\s+flags=(\S*)/.exec(block)?.[1] ?? '').split('|').filter(Boolean)
+    const groupKey = /\n\s+groupKey=(\S+)/.exec(block)?.[1] ?? ''
+    const group = /\|g:([^|\s]+)/.exec(groupKey)?.[1] ?? null
+    const extra = (name) => {
+      const m = new RegExp(`\\n\\s+${name.replace(/\./g, '\\.')}=(?:String|CharSequence|SpannableString|SpannableStringBuilder) \\(([\\s\\S]*?)\\)(?=\\n\\s+\\S+=|\\n\\s+\\}|$)`).exec(block)
+      return m ? m[1] : null
+    }
+    const actions = [...block.matchAll(/\n\s+\[(\d+)\] "([^"]*)" ->/g)].map((m) => m[2])
+    const picture = /android\.picture=Bitmap \((\d+)x(\d+)\)/.exec(block)
+    const lines = (/android\.textLines=CharSequence\[\] \(([\s\S]*?)\)\n\s+\S+=/.exec(block)?.[1] ?? '').split(/,\s*(?=\S)/).filter(Boolean)
+    out.push({
+      id: Number(head[2]),
+      tag: head[3] === 'null' ? null : head[3],
+      importance: Number(head[4]),
+      channel,
+      flags,
+      group,
+      summary: flags.includes('GROUP_SUMMARY'),
+      ongoing: flags.includes('ONGOING_EVENT'),
+      title: extra('android.title'),
+      text: extra('android.text'),
+      bigText: extra('android.bigText'),
+      summaryText: extra('android.summaryText'),
+      picture: picture ? { w: Number(picture[1]), h: Number(picture[2]) } : null,
+      template: /android\.template=String \((\S+)\)/.exec(block)?.[1] ?? null,
+      actions,
+      timeout: /timeout=(\S+)/.exec(block)?.[1] ?? null,
+      lines,
+      raw: block,
+    })
+  }
+  return out
+}
+
+export const notifications = () => parseNotifications(sh('dumpsys notification --noredact', { timeout: 60_000 }))
+/** Alert notifications only (tag alert-*), not the status notice, the confirmations or the group summary. */
+export const alertNotifications = () => notifications().filter((n) => n.tag?.startsWith('alert-') && !n.summary)
+export const statusNotice = () => notifications().find((n) => n.id === 1)
+
+export async function waitNotification(what, pred, { timeoutMs = 60_000 } = {}) {
+  return until(what, () => notifications().find(pred) ?? null, { timeoutMs, everyMs: 700 })
+}
+
+export function shadeShot(name) {
+  adb(['shell', 'cmd', 'statusbar', 'expand-notifications'])
+  const file = join(OUT, name)
+  return until('the shade to open', () => {
+    screenshot(file)
+    return true
+  }, { timeoutMs: 15_000, everyMs: 1000 }).then(() => file)
+}
+
+export const collapseShade = () => adb(['shell', 'cmd', 'statusbar', 'collapse'], { allowFail: true })
+
+// ---- UI Automator on the system's own screens (the WebView's content is not readable, the shade and dialogs are) -----
+
+function uiDump() {
+  adb(['shell', 'uiautomator', 'dump', '/sdcard/ir-ui.xml'], { allowFail: true })
+  return adb(['shell', 'cat', '/sdcard/ir-ui.xml'], { allowFail: true })
+}
+
+/** Nodes of the current screen: { text, id, bounds: [x1,y1,x2,y2], cx, cy }. */
+export function uiNodes() {
+  const xml = uiDump()
+  const nodes = []
+  for (const m of xml.matchAll(/<node [^>]*?text="([^"]*)"[^>]*?resource-id="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)) {
+    const [x1, y1, x2, y2] = m.slice(3, 7).map(Number)
+    nodes.push({ text: m[1], id: m[2], bounds: [x1, y1, x2, y2], cx: Math.round((x1 + x2) / 2), cy: Math.round((y1 + y2) / 2) })
+  }
+  return nodes
+}
+
+/** Taps the node with this resource id or exact text; waits for it to appear. */
+export async function tapNode(match, { timeoutMs = 20_000 } = {}) {
+  const n = await until(`the screen element ${JSON.stringify(match)}`, () => uiNodes().find((x) => (match.id ? x.id === match.id : x.text === match.text)) ?? null, { timeoutMs, everyMs: 700 })
+  adb(['shell', 'input', 'tap', String(n.cx), String(n.cy)])
+  return n
+}
+
+/** Opens the shade and taps the action button of a notification by its label. */
+export async function tapShadeAction(label) {
+  adb(['shell', 'cmd', 'statusbar', 'expand-notifications'])
+  try {
+    await tapNode({ text: label }, { timeoutMs: 20_000 })
+  } catch (e) {
+    // a collapsed notification shows no actions: open the first one once more and look again
+    const header = uiNodes().find((x) => x.id.endsWith('expand_button'))
+    if (header) adb(['shell', 'input', 'tap', String(header.cx), String(header.cy)])
+    await tapNode({ text: label }, { timeoutMs: 15_000 })
+  }
+}
+
+/** Taps a notification's body (not an action) by its title text. */
+export async function tapShadeTitle(title) {
+  adb(['shell', 'cmd', 'statusbar', 'expand-notifications'])
+  await tapNode({ text: title })
+}
+
+// ---- reading beacons and logs --------------------------------------------------------------------------------------------
+
+/** The names of the plugin's methods the page called, in order, from the Capacitor log (`methodName: x`). */
+export function pluginCalls(since = 0) {
+  const text = adb(['logcat', '-d', '-v', 'epoch', '-s', 'Capacitor/Plugin:V'], { allowFail: true, timeout: 60_000 })
+  const calls = []
+  for (const line of text.split('\n')) {
+    const m = /pluginId: IrAlerts, methodName: (\w+)/.exec(line)
+    if (!m) continue
+    const at = Number(line.trim().split(/\s+/)[0]) * 1000
+    if (at >= since) calls.push(m[1])
+  }
+  return calls
+}
+
+export const alertsCount = async () => (await dumpState()).alerts.length
+
+export function saveText(name, text) {
+  mkdirSync(OUT, { recursive: true })
+  const file = join(OUT, name)
+  writeFileSync(file, text)
+  return file
+}
+
+export { appPid, beacons, forceStop, launch, sleep, until, waitBeacon, waitReady, existsSync, dirname, homedir, SERIAL, spawnSync }

@@ -66,9 +66,10 @@ export function stopEmulator() {
   return r.out.trim()
 }
 
-export function install(apk = APK) {
-  if (!existsSync(apk)) throw new Error(`no APK at ${apk} (run make apk)`)
+export function install(apk = APK, { grant = true } = {}) {
+  if (!existsSync(apk)) throw new Error(`no APK at ${apk} (run make apk${apk === APK ? '' : ' and make apk-fixture'})`)
   adb(['install', '-r', apk], { timeout: 180_000 })
+  if (!grant) return
   for (const p of ['ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'POST_NOTIFICATIONS']) {
     adb(['shell', 'pm', 'grant', APP_ID, `android.permission.${p}`], { allowFail: true })
   }
@@ -235,7 +236,7 @@ export async function netOn() {
  * Runs one scenario: prints `PASSED: <id> <title>` or `FAILED: <id> <title>: <why>` and sets the exit code.
  * `body` receives a `note(text)` function for the figures that go into the measurements file.
  */
-export async function scenario(id, title, body, { network = false } = {}) {
+export async function scenario(id, title, body, { network = false, apk = APK, grant = true } = {}) {
   const notes = []
   const note = (t) => {
     notes.push(t)
@@ -262,7 +263,7 @@ export async function scenario(id, title, body, { network = false } = {}) {
   try {
     const started = boot()
     if (started) note('the emulator was not running: this scenario started it')
-    install()
+    install(apk, { grant })
     await body(note)
     ok = true
   } catch (e) {

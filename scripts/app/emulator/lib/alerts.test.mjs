@@ -1,0 +1,56 @@
+// ST-EMAL-nn: the readers of the alert scenarios, run on a real `dumpsys notification --noredact` taken from the emulator.
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { test } from 'node:test'
+import { approach, metresEast, metresNorth, parseNotifications } from './alerts.mjs'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const single = readFileSync(join(here, 'fixtures', 'shade-single.txt'), 'utf8')
+const PKG = 'io.github.edwh.interestingrocks.dev'
+
+test('ST-EMAL-01 a picture alert is read as channel, tag, title, text, summary, picture size, three actions and its group [REQ-12]', () => {
+  const all = parseNotifications(single, PKG)
+  assert.equal(all.length, 2, 'only this app\'s notifications, not the system\'s')
+  const a = all.find((n) => n.tag === 'alert-0e337153')
+  assert.equal(a.id, 100)
+  assert.equal(a.channel, 'nearby_buzz_v1')
+  assert.equal(a.group, 'io.github.edwh.interestingrocks.NEARBY')
+  assert.equal(a.title, "Green Man, St John's Church, Axbridge")
+  assert.equal(a.text, 'Green Men, about 50 yards north')
+  assert.equal(a.summaryText, 'Green Men, about 50 yards north. Photo: Neil Owen, CC BY-SA 2.0, via Geograph')
+  assert.deepEqual(a.picture, { w: 1024, h: 512 })
+  assert.deepEqual(a.actions, ['Mark visited', 'Directions', 'Not now'])
+  assert.equal(a.timeout, 'PT45M')
+  assert.equal(a.summary, false)
+  assert.equal(a.ongoing, false)
+})
+
+test('ST-EMAL-02 the running notice is read as ongoing, on its own channel, with the Stop action and no group [REQ-12]', () => {
+  const s = parseNotifications(single, PKG).find((n) => n.id === 1)
+  assert.equal(s.channel, 'explore_status_v1')
+  assert.equal(s.ongoing, true)
+  assert.equal(s.title, 'Exploring')
+  assert.equal(s.text, 'Watching 1 place within 1 mile')
+  assert.deepEqual(s.actions, ['Stop'])
+  assert.equal(s.group, null)
+  assert.equal(s.picture, null)
+  assert.equal(s.tag, null)
+})
+
+test('ST-EMAL-03 a notification of another package is not returned, and a dump with none gives an empty list [REQ-12]', () => {
+  assert.deepEqual(parseNotifications(single, 'com.example.other'), [])
+  assert.deepEqual(parseNotifications('Current Notification Manager state:\n  Notification List:\n', PKG), [])
+})
+
+test('ST-EMAL-04 an approach walks from the stated distance south to the end distance along a meridian in equal steps [REQ-12]', () => {
+  const place = { lat: 51.0, lon: -2.0 }
+  const pts = approach(place, { fromM: 700, endM: 20, steps: 5 })
+  assert.equal(pts.length, 5)
+  assert.ok(pts.every(([, lon]) => lon === -2.0))
+  const south = pts.map(([lat]) => Math.round((place.lat - lat) * 111_320))
+  assert.deepEqual(south, [700, 530, 360, 190, 20])
+  assert.ok(Math.abs(metresNorth(51, 111.32) - 51.001) < 1e-9)
+  assert.ok(metresEast(51, -2, 100) > -2)
+})
