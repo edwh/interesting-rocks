@@ -1,12 +1,17 @@
-# One entry point for everything that can be checked.
-#   make verify           every part, in order, stopping at the first failure; ends with a summary
-#   make apk              the debug APK (prints its path)
+# One entry point for everything that can be checked (architecture.md 11.2, as built: see docs/app/README.md).
+#   make verify           every part in order (core data server mobile e2e android), stopping at the first
+#                         failure; ends with a summary
+#   make verify-<part>    one part on its own
+#   make apk              the real data, then the debug APK (prints its path)
 #   make verify-emulator  start the project's own emulator, install the debug APK, look at it, stop it
-# A part that cannot run on this machine prints SKIPPED with the reason. A skip is never reported as a pass.
+# A part that cannot run on this machine prints "SKIPPED (not a pass): <reason>". A skip is never reported as a
+# pass, and STRICT=1 (as in CI) turns every skip into a failure.
+# Each verify-<part> checks what the part needs and then runs run-<part>, so a skip stops the part at once.
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
-.PHONY: help install sync-version verify verify-core verify-server verify-mobile verify-e2e verify-android \
-        verify-emulator apk summary clean
+.PHONY: help install sync-version verify summary check-matrix verify-emulator apk clean \
+        verify-core verify-data verify-server verify-mobile verify-e2e verify-android \
+        run-core run-data run-server run-mobile run-e2e run-android android-build
 
 # Tools live outside the default PATH on this machine; set here, not in shell profiles.
 export ANDROID_HOME ?= $(HOME)/Android/Sdk
@@ -14,12 +19,19 @@ export ANDROID_SDK_ROOT := $(ANDROID_HOME)
 export PATH := $(ANDROID_HOME)/platform-tools:$(ANDROID_HOME)/emulator:$(ANDROID_HOME)/cmdline-tools/latest/bin:$(PATH)
 export GOTOOLCHAIN ?= auto
 export CGO_ENABLED := 0
+export STRICT ?= 0
 
 VERSION := $(shell tr -d '[:space:]' < VERSION)
 STATE := .verify
 APK := mobile/android/app/build/outputs/apk/debug/app-debug.apk
 GRADLE := cd mobile/android && ./gradlew --no-daemon -q
-PARTS := core server mobile e2e android
+PARTS := core data server mobile e2e android
+# The JVM tests of both native plugins (Gradle project names from mobile/android/capacitor.settings.gradle).
+PLUGINS := ir-alerts ir-data
+# The scripts' own tests other than the data build's (data-check in scripts/app/data.mk runs build-*.test.mjs).
+SCRIPT_TESTS := $(sort $(filter-out scripts/app/build-%,$(wildcard scripts/app/*.test.mjs)))
+SNAPSHOT_MANIFEST := mobile/public/data/snapshot/manifest.json
+SUB := $(MAKE) --no-print-directory
 
 # banner TEXT
 define banner
@@ -29,9 +41,11 @@ endef
 define record
 	@mkdir -p $(STATE) && printf '%s\n' '$(2)' > $(STATE)/$(1)
 endef
+# skip PART REASON: shell text that records the skip and ends the recipe line (exit 1 under STRICT=1).
+skip = { r='SKIPPED (not a pass): $(2)'; echo "$$r"; mkdir -p $(STATE); echo "$$r" > $(STATE)/$(1); if [ "$(STRICT)" = 1 ]; then echo 'STRICT=1: a skipped part is a failure'; exit 1; fi; exit 0; }
 
 help: ## list the targets
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
+	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
 
 install: ## npm ci in core/ and mobile/, go mod download
 	cd core && npm ci --no-audit --no-fund
@@ -41,11 +55,14 @@ install: ## npm ci in core/ and mobile/, go mod download
 sync-version: ## copy VERSION into the Go server's embedded copy
 	cp VERSION server/internal/version/VERSION
 
-verify: ## everything, in order, stopping at the first failure
+verify: ## every part in order, stopping at the first failure, then the summary
 	@rm -rf $(STATE) && mkdir -p $(STATE)
 	@for p in $(PARTS); do \
-	  $(MAKE) --no-print-directory verify-$$p || { printf 'FAILED: verify-%s\n' $$p > $(STATE)/$$p; $(MAKE) --no-print-directory summary; exit 1; }; \
-	done; $(MAKE) --no-print-directory summary
+	  $(SUB) verify-$$p || { \
+	    if grep -qs '^SKIPPED' $(STATE)/$$p; then printf 'FAILED (STRICT=1): %s\n' "$$(cat $(STATE)/$$p)" > $(STATE)/$$p; \
+	    else printf 'FAILED: verify-%s\n' $$p > $(STATE)/$$p; fi; \
+	    $(SUB) summary; exit 1; }; \
+	done; $(SUB) summary
 
 summary:
 	@printf '\n==== make verify: summary ====\n'; failed=0; skipped=0; \
@@ -55,71 +72,122 @@ summary:
 	  printf '  %-8s %s\n' $$p "$$r"; \
 	done; \
 	if [ $$failed = 1 ]; then echo 'RESULT: FAILED (or stopped before every part ran)'; exit 1; \
-	elif [ $$skipped = 1 ]; then echo 'RESULT: everything that could run passed; SKIPPED parts above did NOT run'; \
+	elif [ $$skipped = 1 ] && [ "$(STRICT)" = 1 ]; then echo 'RESULT: FAILED: STRICT=1 and a part was SKIPPED'; exit 1; \
+	elif [ $$skipped = 1 ]; then echo 'RESULT: everything that could run passed; the SKIPPED parts above did NOT run (SKIPPED is not a pass)'; \
 	else echo 'RESULT: all parts passed'; fi
 
-verify-core: ## shared TypeScript: typecheck and tests
+# ---- core -------------------------------------------------------------------------------------------------------
+verify-core: ## shared TypeScript: both typecheck programs, no platform types in the source, tests
 	$(call banner,core: typecheck and tests)
+	@if [ ! -d core/node_modules ]; then $(call skip,core,core/node_modules missing: run make install); fi; $(SUB) run-core
+run-core:
 	cd core && npx tsc --noEmit
+	@# R1: the source program must load no @types package (one /// <reference types> anywhere brings Node in).
+	@cd core && leaked=$$(npx tsc --noEmit --listFilesOnly | grep '/node_modules/@types/' || true); \
+	  if [ -n "$$leaked" ]; then echo "$$leaked" | head -5; echo 'core: the source program loads platform types (architecture.md R1)'; exit 1; fi
+	cd core && npx tsc --noEmit -p tsconfig.test.json
 	cd core && npx vitest run
 	$(call record,core,PASSED)
 
+# ---- data and scripts -------------------------------------------------------------------------------------------
+verify-data: ## data build tests, script tests, text, token, licence and matrix checks, then the real snapshot
+	$(call banner,data: data build tests; script tests; text and token and licence and matrix checks; the snapshot)
+	@if ! command -v node >/dev/null 2>&1; then $(call skip,data,no node); \
+	elif [ "$$(node -p 'process.versions.node.split(".")[0]')" -lt 22 ]; then $(call skip,data,Node 22 or newer is needed for node:sqlite); \
+	fi; $(SUB) run-data
+run-data:
+	$(SUB) data-check
+	node --test $(SCRIPT_TESTS)
+	node scripts/app/extract-text.mjs --check
+	node scripts/app/gen-tokens.mjs --check
+	node scripts/app/lint-text.mjs
+	node scripts/app/check-licences.mjs
+	node scripts/app/check-matrix.mjs
+	$(SUB) data
+	$(SUB) data-verify
+	$(call record,data,PASSED)
+
+check-matrix: ## tests per requirement and level; fails when a milestone-1 requirement has none
+	node scripts/app/check-matrix.mjs
+
+# ---- server -----------------------------------------------------------------------------------------------------
 verify-server: ## Go server: vet and tests (race detector when cgo is available)
 	$(call banner,server: vet and tests)
+	@if ! command -v go >/dev/null 2>&1; then $(call skip,server,no go); fi; $(SUB) run-server
+run-server:
 	@cmp -s VERSION server/internal/version/VERSION || { echo 'server/internal/version/VERSION differs from VERSION: run make sync-version'; exit 1; }
 	@test -z "$$(gofmt -l server)" || { gofmt -l server; echo 'gofmt: files above need formatting'; exit 1; }
 	cd server && go vet ./...
 	cd server && go build ./...
 	@if command -v gcc >/dev/null 2>&1; then \
 	  echo 'tests with the race detector (needs cgo)'; cd server && CGO_ENABLED=1 go test -race -count=1 ./... \
-	  && cd .. && printf 'PASSED (with -race)\n' > $(STATE)/server.tmp; \
+	  && cd .. && mkdir -p $(STATE) && printf 'PASSED (with -race)\n' > $(STATE)/server.tmp; \
 	else \
 	  echo 'gcc not found: running the tests WITHOUT -race'; cd server && go test -count=1 ./... \
-	  && cd .. && printf 'PASSED (race detector SKIPPED: no gcc)\n' > $(STATE)/server.tmp; \
+	  && cd .. && mkdir -p $(STATE) && printf 'PASSED (race detector SKIPPED: no gcc)\n' > $(STATE)/server.tmp; \
 	fi
-	@mkdir -p $(STATE) && mv $(STATE)/server.tmp $(STATE)/server
+	@mv $(STATE)/server.tmp $(STATE)/server
 
-verify-mobile: ## the app: typecheck, unit tests, static build
-	$(call banner,mobile: typecheck, unit tests, static build)
+# ---- mobile -----------------------------------------------------------------------------------------------------
+verify-mobile: ## the app: typecheck, unit tests, static build with the real snapshot, licence check of the build
+	$(call banner,mobile: typecheck; unit tests; static build; licence check)
+	@if [ ! -d mobile/node_modules ]; then $(call skip,mobile,mobile/node_modules missing: run make install); fi; $(SUB) run-mobile
+run-mobile:
 	cd mobile && npx nuxt prepare && npx vue-tsc --noEmit
 	cd mobile && npx vitest run
+	@test -f $(SNAPSHOT_MANIFEST) || $(SUB) data
 	cd mobile && npx nuxt generate
+	node scripts/app/check-licences.mjs
 	$(call record,mobile,PASSED)
 
-verify-e2e: ## Playwright against the generated site and the real Go server
+# ---- e2e --------------------------------------------------------------------------------------------------------
+verify-e2e: ## Playwright against the e2e site and the real Go server (its globalSetup builds both)
 	$(call banner,e2e: Playwright with the real Go server)
-	@test -f mobile/.output/public/index.html || (cd mobile && npx nuxt generate)
+	@if [ ! -d mobile/node_modules ]; then $(call skip,e2e,mobile/node_modules missing: run make install); \
+	elif ! command -v go >/dev/null 2>&1; then $(call skip,e2e,no go for the server the browser tests start); \
+	elif ! (cd mobile && node -e "const {chromium}=require('@playwright/test');process.exit(require('fs').existsSync(chromium.executablePath())?0:1)"); then \
+	  $(call skip,e2e,no Playwright Chromium: cd mobile && npx playwright install chromium); \
+	fi; $(SUB) run-e2e
+run-e2e:
 	cd mobile && DISPLAY= npx playwright test
 	$(call record,e2e,PASSED)
 
-verify-android: ## the plugin's JVM tests and the debug build
-	$(call banner,android: plugin JVM tests and assembleDebug)
+# ---- android ----------------------------------------------------------------------------------------------------
+verify-android: ## the JVM tests of both plugins (ir-alerts, ir-data), then assembleDebug
+	$(call banner,android: JVM tests of $(PLUGINS) and assembleDebug)
 	@if [ ! -d "$(ANDROID_HOME)/platforms" ] || ! command -v java >/dev/null 2>&1; then \
-	  r='SKIPPED: no Android SDK at $(ANDROID_HOME) or no java'; echo "$$r"; mkdir -p $(STATE); echo "$$r" > $(STATE)/android; exit 0; fi; \
-	$(MAKE) --no-print-directory android-build && $(MAKE) --no-print-directory android-test-and-record
-.PHONY: android-build android-test-and-record
-android-build:
-	@test -f mobile/.output/public/index.html || (cd mobile && npx nuxt generate)
-	cd mobile && npx cap sync android
-android-test-and-record:
-	$(GRADLE) :ir-alerts:testDebugUnitTest
-	@grep -ho 'tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*"' mobile/plugins/ir-alerts/android/build/test-results/testDebugUnitTest/*.xml
+	  $(call skip,android,no Android SDK at $(ANDROID_HOME) or no java); \
+	elif [ ! -d mobile/node_modules ]; then $(call skip,android,mobile/node_modules missing: run make install); \
+	fi; $(SUB) run-android
+run-android: android-build
+	$(GRADLE) $(foreach p,$(PLUGINS),:$(p):testDebugUnitTest)
+	@for p in $(PLUGINS); do \
+	  printf '%s JVM tests: ' $$p; cat mobile/plugins/$$p/android/build/test-results/testDebugUnitTest/*.xml \
+	  | grep -o 'testsuite [^>]*tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' \
+	  | awk -F'"' '{t+=$$(NF-7); s+=$$(NF-5); f+=$$(NF-3); e+=$$(NF-1)} END {printf "%d run, %d skipped, %d failed, %d errors\n", t, s, f, e; exit (t==0 || s+f+e>0)}' \
+	  || { echo "$$p: no JVM test ran, or one was skipped or failed"; exit 1; }; \
+	done
 	$(GRADLE) assembleDebug
 	@ls -l $(APK)
 	$(call record,android,PASSED)
+android-build:
+	@test -f $(SNAPSHOT_MANIFEST) || $(SUB) data
+	@test -f mobile/.output/public/index.html || (cd mobile && npx nuxt generate)
+	cd mobile && npx cap sync android
 
-apk: ## build the debug APK and print where it is
+# ---- the APK and the emulator -----------------------------------------------------------------------------------
+apk: data ## build the real data, then the debug APK, and print where it is
 	$(call banner,debug APK)
 	cd mobile && npx nuxt generate && npx cap sync android
 	$(GRADLE) assembleDebug
 	@echo "APK: $(CURDIR)/$(APK)"; ls -l $(APK)
 
 verify-emulator: ## boot places-e2e headless, install the debug APK, launch, screenshot, stop
-	$(call banner,emulator smoke test (places-e2e, serial emulator-5580))
+	$(call banner,emulator smoke test (places-e2e on serial emulator-5580))
 	@bash scripts/app/emulator.sh smoke
 
 clean: ## remove build outputs (not node_modules)
-	rm -rf $(STATE) mobile/.nuxt mobile/.output mobile/dist mobile/android/app/build mobile/android/build server/bin
+	rm -rf $(STATE) mobile/.nuxt mobile/.output mobile/.output-e2e mobile/dist mobile/android/app/build mobile/android/build server/bin
 
-# The data build adds its own targets (data, data-fixture, data-check).
+# The data build adds its own targets (data, data-basemap, data-fixture, data-check, data-verify).
 -include scripts/app/data.mk
