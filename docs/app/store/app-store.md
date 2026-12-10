@@ -400,7 +400,12 @@ section records what was entered and when. In short:
 - **App Privacy** (section 7). "User Content, Photos or Videos" and "Contact Info, Name" (the name a person chooses
   to be credited with): each collected, linked to the person, not used for tracking, for app functionality.
   "Location, Precise" and "User Content, Other User Content" stay as they are; their reasons gain photos. The
-  build's own privacy manifest says the same since 10 December (IOS-PROJ-05).
+  build's own privacy manifest says the same since 10 December (IOS-PROJ-05). Both answers were entered and published
+  in App Store Connect on 10 December 2026 (Name at 14:31 UTC, Photos or Videos at 14:32 UTC), and the site's product
+  page preview then read: "Data Linked to You": Usage Data (Product Interaction, Advertising Data), Identifiers (Device
+  ID, User ID), Location (Precise Location, Coarse Location), Contact Info (Name, Email Address), User Content (Other
+  User Content, Photos or Videos); "Data Not Linked to You": Diagnostics (Performance Data, Other Diagnostic Data,
+  Crash Data), Search History; no "Data Used to Track You".
 - **Purpose strings** in the build (IOS-PHOTO-01): the camera, asked at the first "Take a photo"; the photo
   library, for "Choose from phone"; and saving to the library, which the app never does but the camera library's
   code refers to.
