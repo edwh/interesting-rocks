@@ -118,7 +118,7 @@ The router is in hash mode (architecture.md); paths below are shown without the 
 | `SETTINGS_PRIVACY` | `/settings/privacy` | S-21 |
 | `SETTINGS_SUGGEST` | `/settings/suggest` | S-22 |
 | `SETTINGS_DEVELOPER` | `/settings/developer` | S-23 |
-| `SETTINGS_RULES` | `/settings/rules` | S-21 (the rules for photos, `page.rules.*`; its row in About only while photos are on) |
+| `SETTINGS_RULES` | `/settings/rules` | S-21 (the rules for photos, comments and places, `page.rules.*`; its row in About only while photos, places or comments are on, comments.md 4.2) |
 
 | Constant `LAYER.*` | Value | Kind | Screen |
 |---|---|---|---|
