@@ -128,13 +128,14 @@ test('IOS-PROJ-05 the privacy manifest is bundled and declares no tracking, the 
     NSPrivacyAccessedAPICategoryFileTimestamp: ['C617.1'],
   })
   const collected = Object.fromEntries(p.NSPrivacyCollectedDataTypes.map((d) => [d.NSPrivacyCollectedDataType.replace('NSPrivacyCollectedDataType', ''), d]))
-  assert.deepEqual(Object.keys(collected).sort(), ['CoarseLocation', 'DeviceID', 'EmailAddress', 'OtherUserContent', 'PreciseLocation', 'SearchHistory', 'UserID'])
+  // Name and PhotosorVideos since photos from people (decision I-29): the name a person is credited with, and the photos they send
+  assert.deepEqual(Object.keys(collected).sort(), ['CoarseLocation', 'DeviceID', 'EmailAddress', 'Name', 'OtherUserContent', 'PhotosorVideos', 'PreciseLocation', 'SearchHistory', 'UserID'])
   for (const [name, d] of Object.entries(collected)) {
     assert.equal(d.NSPrivacyCollectedDataTypeTracking, false, name)
     assert.deepEqual(d.NSPrivacyCollectedDataTypePurposes, ['NSPrivacyCollectedDataTypePurposeAppFunctionality'], name)
   }
   // linked to the person: what our server keeps with an account or a device; not: what third parties see in passing
-  assert.deepEqual(Object.keys(collected).filter((k) => collected[k].NSPrivacyCollectedDataTypeLinked).sort(), ['DeviceID', 'EmailAddress', 'OtherUserContent', 'PreciseLocation', 'UserID'])
+  assert.deepEqual(Object.keys(collected).filter((k) => collected[k].NSPrivacyCollectedDataTypeLinked).sort(), ['DeviceID', 'EmailAddress', 'Name', 'OtherUserContent', 'PhotosorVideos', 'PreciseLocation', 'UserID'])
   // the plugins whose required-reason APIs are declared above are the ones the iPhone build carries
   const pkg = read(path.join(IOS, 'App/CapApp-SPM/Package.swift'))
   for (const plugin of ['CapacitorPreferences', 'CapacitorFilesystem']) assert.match(pkg, new RegExp(`name: "${plugin}"`))
