@@ -260,3 +260,10 @@ These are decisions, written here so they can be corrected in one place.
     a move now ends following, as a drag does. And, by his rule of the same night ("no repeat queries unless
     moved enough"), what is looked up from the position (the list, Places near me) waits for 25 m of movement,
     and the nearest-place read behind the debug beacon is not made at all in a release build.
+28. **The owner is told when there is something to review** ("Add email review notification, no more than once
+    per hour"; it belongs to REQ-10). Read as decision I-40 records it (`design/server.md` 8.6): one mail to each
+    reviewer's address when something new has come into the review queue or the list of suggested sources; no
+    other for an hour, whatever arrives, and what arrives meanwhile is counted in the next; none at all while
+    nothing new has come in, however long the queue (it is not a reminder). The mail holds counts and the link to
+    the review page, and nothing a person typed, no place and nothing about who reported. The setting
+    `REVIEW_NOTICE_MINUTES` (60 unless set; 0 is off; less than 60 is refused). Server tests SV-NOTICE-01 to 14.
