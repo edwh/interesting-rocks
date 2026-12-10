@@ -254,10 +254,15 @@ the browser was signed out, and is not to be started again until the owner has s
 3. Comments on a place (stage B of REQ-22; the owner, 9 December: "Third wave should allow upload of photos,
    comments, with server side review."): designed on 10 December in `design/comments.md` (decisions I-47 to I-52;
    `requirements.md`, reading 34; merged here at 607aac7), which has its build plan (section 9) and ten lines
-   for the owner (section 11). Its step 1, the words and the shared fixtures, has been running since 17:06 on 10
-   December on the branch `comments` (checkout `../goldsworthy-map-photos`; the agent "comments-words"). Then the
-   server (steps 2 and 3) and the app (steps 4 to 6) side by side, the browser tests, the emulator, and a release
-   as version 0.6.0 behind the server's switch `COMMENTS_ENABLED`. After it: trips (REQ-21, designed in
+   for the owner (section 11). Its step 1 was done by 17:19 on 10 December on the branch `comments` (checkout
+   `../goldsworthy-map-photos`): 153 new texts and 11 changed ones in `ux.md`'s tables, the privacy notice's
+   section "Comments you write", and the shared records `core/fixtures/comments/`; the two new error codes were
+   added for both sides at 346b975. NOT merged here: the branch changes words of the released screens (for
+   example "Rules for photos, comments and places"), so it joins the main line only when comments are ready to
+   release. Running since 17:22, side by side: the server, steps 2 and 3 (the agent "comments-server", branch
+   `comments-server`, checkout `../goldsworthy-map-places-server`), and the phone's storage and job, steps 4 and
+   5 (the agent "comments-app-1", on `comments`). Then the screens (step 6), the browser tests, the emulator, and
+   a release as version 0.6.0 behind the server's switch `COMMENTS_ENABLED`. After it: trips (REQ-21, designed in
    `design/trips.md`, nothing built) and photos with a proposal (`design/new-places.md`, stage two).
 4. When the advertising account is approved: start the newest release build on the emulator in the UK and check
    that Google's form appears, that Settings then has "Advertising choices", and that an advert fills; press
