@@ -157,6 +157,35 @@ describe('the card\'s Comments section (CT-COMMENT-03)', () => {
     expect(w.find('[data-testid=comments-licence]').exists()).toBe(true)
   })
 
+  it('CT-COMMENT-03 Send again on a comment refused because the rules changed goes through the agreement and sends the same words with a new id; Not now leaves it [REQ-22]', async () => {
+    let old = ''
+    const { env, w } = await section({
+      answer: { comments: [], more: false },
+      own: async (e) => {
+        old = await ownComment(e, 'Refused by the rules.', { state: 'failed', attempts: 1, lastError: JSON.stringify({ code: 'agreement_outdated', status: 409, at: NOW }) })
+      },
+    })
+    const ui = useUiStore()
+    const answerAgreement = async (a: { version: number; atMs: number; name: string } | null) => {
+      await vi.waitFor(() => expect(ui.has(LAYER.AGREE, commentKey(PLACE.id))).toBe(true))
+      const entry = ui.layers.find((l) => l.kind === LAYER.AGREE)!
+      expect(entry.props).toMatchObject({ topic: 'comments' })
+      ;(entry.props.onAnswer as (x: typeof a) => void)(a)
+      ui.closeLayer(LAYER.AGREE, commentKey(PLACE.id))
+      await settle()
+    }
+    await w.get('[data-testid=comment-send-again]').trigger('click')
+    await answerAgreement(null)
+    expect((await env.access.comments!.mine()).map((r) => r.clientId)).toEqual([old])
+    await w.get('[data-testid=comment-send-again]').trigger('click')
+    await answerAgreement({ version: COMMENT_AGREEMENT_VERSION, atMs: env.fakes.clock.now(), name: 'Jo B.' })
+    const rows = await env.access.comments!.mine()
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.clientId).not.toBe(old)
+    expect(rows[0]).toMatchObject({ state: 'queued', text: 'Refused by the rules.', credit: 'Jo B.', day: '2026-12-08' })
+    expect(items(w).map((i) => i.get('[data-testid=comment-state]').text())).toEqual([t('comment.state.waiting')])
+  })
+
   it('CT-COMMENT-03 a failed comment shows the server\'s reason in the report words; the limits say theirs [REQ-22]', async () => {
     const { w } = await section({
       answer: { comments: [], more: false },
