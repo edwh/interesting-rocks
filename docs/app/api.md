@@ -121,6 +121,8 @@ branch on `error`. `field` (a dotted path such as `position.lat`) and `reason` (
 | 503 | `photos_full` | The server has no room for new photos; `Retry-After: 21600`. |
 | 409 | `place_limit` | A new-place limit (section 19.1): `reason` is `pending` (20 waiting; the app tries again after 6 hours) or `total` (500 held). |
 | 409 | `place_exists` | The account already has a waiting or accepted place of the same name within 25 m (section 19.1). |
+| 409 | `comment_limit` | A comment limit (section 20; `design/comments.md` 4.4): `reason` is `per_place` (5 held on one place), `pending` (20 waiting; the app tries again after 6 hours) or `total` (500 held). |
+| 409 | `comment_exists` | The account already has a waiting or accepted comment of the same words on that place (section 20). |
 
 **D-API-10. Client retry rule** (REQ-08; the outbox and the sync queue follow it; fixture `core/fixtures/auth/error-codes.json`
 holds this table and both test suites read it):

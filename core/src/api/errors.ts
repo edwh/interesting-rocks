@@ -32,6 +32,9 @@ export const API_ERROR_STATUS = {
   // New places (docs/app/design/new-places.md 4.4).
   place_limit: 409,
   place_exists: 409,
+  // Comments (docs/app/design/comments.md 4.4).
+  comment_limit: 409,
+  comment_exists: 409,
 } as const
 
 export type ApiErrorCode = keyof typeof API_ERROR_STATUS
