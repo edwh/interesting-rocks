@@ -155,9 +155,30 @@ func TestLoad(t *testing.T) {
 			t.Fatal(err)
 		}
 		w := strings.Join(c.Warnings(), "\n")
-		for _, want := range []string{"SMTP_ADDR", "ASSETLINKS_FINGERPRINTS", "REVIEWER_EMAILS", "MAIL_PROVIDER"} {
+		for _, want := range []string{"SMTP_ADDR", "ASSETLINKS_FINGERPRINTS", "APPLE_TEAM_ID", "REVIEWER_EMAILS", "MAIL_PROVIDER"} {
 			if !strings.Contains(w, want) {
 				t.Errorf("no warning about %s in:\n%s", want, w)
+			}
+		}
+	})
+
+	t.Run("SV-CONFIG-11 APPLE_TEAM_ID is the ten letters and digits of an Apple team: read trimmed, refused in any other shape, no warning once set [REQ-07]", func(t *testing.T) {
+		e := production()
+		e["APPLE_TEAM_ID"] = " ABCDE12345 "
+		c, err := Load(env(e))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.AppleTeamID != "ABCDE12345" {
+			t.Fatalf("%q", c.AppleTeamID)
+		}
+		if strings.Contains(strings.Join(c.Warnings(), "\n"), "APPLE_TEAM_ID") {
+			t.Fatalf("a warning although it is set: %v", c.Warnings())
+		}
+		for _, bad := range []string{"abcde12345", "ABCDE1234", "ABCDE123456", "ABCDE-2345", "ABCDE12345.io.example"} {
+			e["APPLE_TEAM_ID"] = bad
+			if _, err := Load(env(e)); err == nil || !strings.Contains(err.Error(), "APPLE_TEAM_ID") {
+				t.Errorf("%q accepted: %v", bad, err)
 			}
 		}
 	})

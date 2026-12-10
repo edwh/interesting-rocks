@@ -5,8 +5,11 @@
 // exported that need not be, the geo queries entry, the foreground-service location permission and the service itself.
 // And the advertising kit (decision I-38): a debug build carries it under Google's sample application id; a release
 // carries it, under exactly the id given, only when IR_ADMOB_APP_ID is set, and otherwise has no trace of it.
+// And the sign-in link (decision I-39): the app claims https://<host>/signin, verified, for the host given to the build in
+// IR_LINK_HOST, and no other web address; a build given no host claims no real one.
 //
-//   node scripts/app/check-merged-manifest.mjs [release|debug ...]   default: both (IR_ADMOB_APP_ID as for the build)
+//   node scripts/app/check-merged-manifest.mjs [release|debug ...]   default: both (IR_ADMOB_APP_ID and IR_LINK_HOST as
+//                                                                    for the build)
 //
 // The manifests are the ones `gradlew :app:processReleaseMainManifest :app:processDebugMainManifest` writes (make
 // run-android runs those first). Exit 1 and one line per problem when a check fails; 0 and one line when all pass.
@@ -143,6 +146,72 @@ export function checkAdsKit(source, { variant, expect }) {
   return problems
 }
 
+/** The host a build given no IR_LINK_HOST writes into its sign-in link filter: a name that can never be a real host. */
+export const NO_LINK_HOST = 'signin.invalid'
+
+/**
+ * Which host a build's sign-in link filter must claim (decision I-39, mobile/android/app/build.gradle): the one given
+ * to the build in IR_LINK_HOST, or null when none was given.
+ */
+export function expectedLinkHost(env = process.env) {
+  const host = (env.IR_LINK_HOST ?? '').trim()
+  return host === '' ? null : host
+}
+
+/** Every intent filter that names a web scheme: { owner, autoVerify, actions, categories, schemes, hosts, paths, otherPaths }. */
+function webFilters(xml) {
+  const out = []
+  const components = /<(activity|activity-alias|service|receiver|provider)\b([^>]*?)>([\s\S]*?)<\/\1>/g
+  for (const c of xml.matchAll(components)) {
+    for (const f of c[3].matchAll(/<intent-filter\b([^>]*)>([\s\S]*?)<\/intent-filter>/g)) {
+      const all = (tag, name) => [...f[2].matchAll(new RegExp(`<${tag}\\b[^>]*>`, 'g'))].map((m) => attr(m[0], name)).filter((v) => v !== null)
+      const schemes = all('data', 'scheme')
+      if (!schemes.some((x) => x === 'https' || x === 'http')) continue
+      out.push({
+        owner: attr(c[2], 'name') ?? '',
+        autoVerify: attr(f[1], 'autoVerify'),
+        actions: all('action', 'name'),
+        categories: all('category', 'name'),
+        schemes,
+        hosts: all('data', 'host'),
+        paths: all('data', 'path'),
+        otherPaths: [...all('data', 'pathPrefix'), ...all('data', 'pathPattern'), ...all('data', 'pathSuffix'), ...all('data', 'pathAdvancedPattern')],
+      })
+    }
+  }
+  return out
+}
+
+/**
+ * The sign-in link in a merged manifest (decision I-39): the emailed link https://<server>/signin?t=... opens the app.
+ * One web filter in the whole manifest, on the launcher activity, for a person's tap in a browser or a mail app (VIEW,
+ * DEFAULT, BROWSABLE), for https only and for exactly the path /signin. With `expect` a host: that host, verified
+ * (autoVerify), so that Android opens the link in the app without asking; the server's /.well-known/assetlinks.json
+ * is the other half. With `expect` null the build was given no host: it must claim only NO_LINK_HOST and ask for no
+ * verification, so that a debug or test build never takes a real link.
+ */
+export function checkSignInLink(source, { variant, expect }) {
+  const problems = []
+  const xml = source.replace(/<!--[\s\S]*?-->/g, '')
+  const filters = webFilters(xml)
+  if (filters.length === 0) return [`${variant}: no sign-in link filter (an intent filter for https://<host>/signin on the launcher activity)`]
+  if (filters.length > 1) problems.push(`${variant}: more than one intent filter for web addresses (the app claims only the sign-in link)`)
+  const wantHost = expect ?? NO_LINK_HOST
+  for (const f of filters) {
+    if (f.owner !== `${PKG}.MainActivity`) problems.push(`${variant}: a web link filter is on ${f.owner}, not on ${PKG}.MainActivity`)
+    if (f.schemes.some((x) => x !== 'https')) problems.push(`${variant}: the sign-in link filter takes ${f.schemes.filter((x) => x !== 'https').join(', ')} (only https; plain http must never open the app)`)
+    if (!f.actions.includes('android.intent.action.VIEW')) problems.push(`${variant}: the sign-in link filter has no VIEW action`)
+    for (const c of ['android.intent.category.DEFAULT', 'android.intent.category.BROWSABLE']) {
+      if (!f.categories.includes(c)) problems.push(`${variant}: the sign-in link filter lacks the category ${c.split('.').pop()}`)
+    }
+    if (f.hosts.length !== 1 || f.hosts[0] !== wantHost) problems.push(`${variant}: the sign-in link filter's host is ${f.hosts.join(', ') || 'missing'}, not ${wantHost}${expect === null ? ' (the build was given no IR_LINK_HOST)' : ''}`)
+    if (f.paths.length !== 1 || f.paths[0] !== '/signin' || f.otherPaths.length > 0) problems.push(`${variant}: the sign-in link filter must claim exactly the path /signin (path: ${f.paths.join(', ') || 'none'}; prefixes and patterns: ${f.otherPaths.join(', ') || 'none'})`)
+    if (expect !== null && f.autoVerify !== 'true') problems.push(`${variant}: the sign-in link filter has no autoVerify="true" (Android would ask which app opens the link, or open the browser)`)
+    if (expect === null && f.autoVerify === 'true') problems.push(`${variant}: the sign-in link filter asks for autoVerify although the build was given no IR_LINK_HOST`)
+  }
+  return problems
+}
+
 function main(argv) {
   const variants = argv.length ? argv : ['release', 'debug']
   let failed = false
@@ -154,7 +223,11 @@ function main(argv) {
       continue
     }
     const source = readFileSync(file, 'utf8')
-    const problems = [...checkManifest(source, { variant }), ...checkAdsKit(source, { variant, expect: expectedAdsAppId(variant) })]
+    const problems = [
+      ...checkManifest(source, { variant }),
+      ...checkAdsKit(source, { variant, expect: expectedAdsAppId(variant) }),
+      ...checkSignInLink(source, { variant, expect: expectedLinkHost() }),
+    ]
     for (const p of problems) console.log(`FAILED: ${p}`)
     if (problems.length) failed = true
     else console.log(`merged ${variant} manifest: ok`)

@@ -58,6 +58,7 @@ type Config struct {
 	AppID               string
 	AssetlinksPrints    []string
 	AssetlinksDebug     string
+	AppleTeamID         string // the Apple team's id; with AppID it names the iPhone app in apple-app-site-association
 	MaxInflight         int
 	MaxDownloads        int
 	RateMailPerHour     int
@@ -140,6 +141,19 @@ func (l *loader) list(name, def string) []string {
 		}
 	}
 	return out
+}
+
+// isAppleTeamID says whether s has the shape of an Apple developer team id: ten capital letters and digits.
+func isAppleTeamID(s string) bool {
+	if len(s) != 10 {
+		return false
+	}
+	for _, r := range s {
+		if !(r >= 'A' && r <= 'Z') && !(r >= '0' && r <= '9') {
+			return false
+		}
+	}
+	return true
 }
 
 func isLoopbackHost(host string) bool {
@@ -281,6 +295,10 @@ func Load(get func(string) string) (*Config, error) {
 	c.AppID = l.str("APP_ID", "io.github.edwh.interestingrocks")
 	c.AssetlinksPrints = l.list("ASSETLINKS_FINGERPRINTS", "")
 	c.AssetlinksDebug = l.str("ASSETLINKS_DEBUG_FINGERPRINT", "")
+	c.AppleTeamID = strings.TrimSpace(l.str("APPLE_TEAM_ID", ""))
+	if c.AppleTeamID != "" && !isAppleTeamID(c.AppleTeamID) {
+		l.fail("APPLE_TEAM_ID", "%q is not an Apple team id (ten capital letters and digits)", c.AppleTeamID)
+	}
 	c.MaxInflight = l.integer("MAX_INFLIGHT", 32)
 	c.MaxDownloads = l.integer("MAX_DOWNLOADS", 6)
 	c.RateMailPerHour = l.integer("RATE_MAIL_PER_HOUR", 300)
@@ -334,6 +352,9 @@ func (c *Config) Warnings() []string {
 	if len(c.AssetlinksPrints) == 0 {
 		w = append(w, "ASSETLINKS_FINGERPRINTS is not set: /.well-known/assetlinks.json answers 404 and App Links do not verify")
 	}
+	if c.AppleTeamID == "" {
+		w = append(w, "APPLE_TEAM_ID is not set: /.well-known/apple-app-site-association answers 404 and the sign-in link does not open the iPhone app")
+	}
 	if len(c.ReviewerEmails) == 0 {
 		w = append(w, "REVIEWER_EMAILS is empty: nobody can review")
 	}
@@ -379,6 +400,7 @@ func (c *Config) Redacted() string {
 		"APP_ID":                       c.AppID,
 		"ASSETLINKS_FINGERPRINTS":      fmt.Sprintf("%d set", len(c.AssetlinksPrints)),
 		"ASSETLINKS_DEBUG_FINGERPRINT": set(c.AssetlinksDebug),
+		"APPLE_TEAM_ID":                set(c.AppleTeamID),
 		"MAX_INFLIGHT":                 strconv.Itoa(c.MaxInflight),
 		"MAX_DOWNLOADS":                strconv.Itoa(c.MaxDownloads),
 		"RATE_MAIL_PER_HOUR":           strconv.Itoa(c.RateMailPerHour),

@@ -23,6 +23,13 @@ if (releaseHasAds) {
     if (admobReleaseAppId == ADMOB_SAMPLE_APP_ID) throw new GradleException("IR_ADMOB_APP_ID is Google's sample id, which a release must never carry")
 }
 
+// The sign-in link (decision I-39): the emailed link https://<host>/signin?t=... opens the app. The host is given to
+// the build in IR_LINK_HOST (scripts/app/release-aab.sh sets it to the release server's host); the manifest's filter
+// then claims it and asks Android to verify it against that host's /.well-known/assetlinks.json. A build given no
+// host writes a name that is no real host, with no verification (scripts/app/check-merged-manifest.mjs holds both).
+def linkHost = (System.getenv('IR_LINK_HOST') ?: '').trim()
+if (!linkHost.isEmpty() && !(linkHost ==~ /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/)) throw new GradleException('IR_LINK_HOST is not a host name like example.org (lower case, no scheme, no path)')
+
 android {
     namespace = "io.github.edwh.interestingrocks"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -33,6 +40,8 @@ android {
         versionCode appVersionCode
         versionName appVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        // The sign-in link's host and whether Android verifies it (linkHost above; the build types add their own).
+        manifestPlaceholders = [irLinkHost: linkHost ?: 'signin.invalid', irLinkAutoVerify: linkHost ? 'true' : 'false']
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61

@@ -822,6 +822,22 @@ debug build (`<APP_ID>.dev`). When no fingerprint is set the path answers 404 (a
 The app's intent filter (the mobile design owns it): `autoVerify`, scheme `https`, host from `PUBLIC_URL`, path `/signin`. Tests:
 `TestAssetLinks_Json`, `TestAssetLinks_404WhenUnset`, `TestAssetLinks_DebugEntry`.
 
+### E27b `GET /.well-known/apple-app-site-association`
+
+The same for the iPhone and iPad app (decision I-39). No authentication. 200 `application/json` (the path has no file extension, and Apple
+requires JSON with no redirect), `Cache-Control: public, max-age=3600`. Built from `APPLE_TEAM_ID` (the Apple developer team's id, ten capital
+letters and digits) and `APP_ID` (the bundle id is the same as the Android application id). When `APPLE_TEAM_ID` is not set the path answers 404.
+
+```json
+{ "applinks": { "details": [ { "appIDs": ["ABCDE12345.io.github.edwh.interestingrocks"],
+    "components": [ { "/": "/signin", "comment": "the emailed sign-in link opens the app" } ] } ] } }
+```
+
+It claims the path `/signin` and nothing else: no web credentials, no other page. The app's side is the associated domain
+`applinks:<host of PUBLIC_URL>` in its entitlements (the mobile design owns it). Apple's servers fetch the file, not the phone, and keep
+their copy for a time: publish it before a build that carries the entitlement reaches people. Tests: `TestAppleAssociation_Json`,
+`TestAppleAssociation_404WhenUnset`, and SV-DATA-23 through the server.
+
 ## 16. E28 pages the server renders
 
 HTML, server rendered, no scripts, no external resources, no cookies except review sessions. Every page sends the security headers in

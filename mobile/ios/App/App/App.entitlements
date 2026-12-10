@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- The emailed sign-in link (https://interesting-rocks.org/signin?t=...) opens the app, as it does on Android
+	     (decision I-39). The server lists this app in /.well-known/apple-app-site-association for that one path, and
+	     the App Store provisioning profile must carry the Associated Domains capability (docs/app/ios-release.md).
+	     https://developer.apple.com/documentation/xcode/supporting-associated-domains -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:interesting-rocks.org</string>
+	</array>
+</dict>
+</plist>

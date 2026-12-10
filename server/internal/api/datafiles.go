@@ -12,6 +12,7 @@ func init() {
 	RegisterFeature("datafiles", func(s *Server) []Route {
 		files := datafiles.New(s.Cfg.DataDir, s.Cfg.MaxDownloads)
 		links, haveLinks := datafiles.AssetLinks(s.Cfg.AppID, s.Cfg.AssetlinksPrints, s.Cfg.AssetlinksDebug)
+		apple, haveApple := datafiles.AppleAppSiteAssociation(s.Cfg.AppleTeamID, s.Cfg.AppID)
 		return []Route{
 			// E26. The in-flight cap and the handler deadline of the pipeline do not apply under /data/.
 			{Pattern: "GET /data/{file}", Who: Anyone, Limits: []Limit{{"data_ip", ByIP}}, Handler: func(w http.ResponseWriter, r *http.Request) {
@@ -39,6 +40,19 @@ func init() {
 				w.WriteHeader(http.StatusOK)
 				if r.Method != http.MethodHead {
 					_, _ = w.Write(links)
+				}
+			}},
+			// E28. The file an iPhone or iPad reads: no file extension, and it must be JSON with no redirect.
+			{Pattern: "GET /.well-known/apple-app-site-association", Who: Anyone, Handler: func(w http.ResponseWriter, r *http.Request) {
+				if !haveApple {
+					s.WriteError(w, r, NotFound())
+					return
+				}
+				w.Header().Set("Content-Type", "application/json")
+				w.Header().Set("Cache-Control", "public, max-age=3600")
+				w.WriteHeader(http.StatusOK)
+				if r.Method != http.MethodHead {
+					_, _ = w.Write(apple)
 				}
 			}},
 		}

@@ -3,7 +3,7 @@
 // the server's own mailer wrote (support/mail.ts); what the server holds is read from its database file.
 import { expect, test } from '@playwright/test'
 import type { Browser, Page } from '@playwright/test'
-import { nav, testid } from './support/harness'
+import { apiWith, nav, testid } from './support/harness'
 import { linkStartingWith, mailTo } from './support/mail'
 import { closeSheet, openCardFromList, reloadApp, startOnMap } from './support/map'
 import { controlNetwork } from './support/net'
@@ -167,5 +167,37 @@ test.describe('signed in through the real server', () => {
     } finally {
       await fresh.close()
     }
+  })
+
+  test('BE-SIGNEDIN-07 the emailed link opened in the app itself, as the phone does once the app has claimed the link, signs this phone in at once with no web page and no button; opened again it is refused [REQ-07]', async ({ page, context }) => {
+    test.skip(MAIL_DIR === '' || STATE_DIR === '', 'the harness did not start the server')
+    const email = `tapsthelink${Date.now()}@example.test`
+    await controlNetwork(context)
+    await startOnMap(page, { hooks: { keepDb: true } })
+    await nav(page, '/signin')
+    await expect(testid(page, 'signin-form')).toBeVisible()
+    const before = mailTo(MAIL_DIR, email).length
+    await testid(page, 'signin-email').fill(email)
+    await testid(page, 'signin-send').click()
+    await expect(testid(page, 'signin-waiting-status')).toBeVisible()
+    // the waiting screen says what a tap on the link does now (decision I-39)
+    await expect(testid(page, 'signin-waiting-body')).toContainText('Tap it on this phone and you are signed in.')
+    await expect.poll(() => mailTo(MAIL_DIR, email).length, { message: `a sign-in mail to ${email}` }).toBe(before + 1)
+    const link = linkStartingWith(mailTo(MAIL_DIR, email)[before]!, origin())
+
+    // The person left for the mail app and tapped the link there: the system hands it to the app, wherever the app was.
+    await nav(page, '/')
+    const open = (u: string) => apiWith(page, (a, v) => (a as { openLink(v: string): Promise<void> }).openLink(v), u)
+    await open(link)
+    await expect(testid(page, 'signin-done-title')).toBeVisible({ timeout: 20_000 })
+    await expect(testid(page, 'signin-done-body')).toContainText(email)
+    await nav(page, '/account')
+    await expect(testid(page, 'account-email')).toContainText(email)
+
+    // The link is spent: handed to the app a second time it signs nobody in, and the person is told why. They stay signed in.
+    await open(link)
+    await expect(testid(page, 'signin-error')).toBeVisible({ timeout: 20_000 })
+    await nav(page, '/account')
+    await expect(testid(page, 'account-email')).toContainText(email)
   })
 })

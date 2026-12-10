@@ -401,7 +401,7 @@ export interface RuntimeConfig {
 | `IR_SERVER_URL`, `IR_DATA_URL`, `IR_TILE_URL` | the three defaults above; empty by default (REQ-17: no public server yet) |
 | `IR_BUNDLED_DATA` | folder holding the snapshot copied into the app (default `build/app-data/`, the full database; the e2e build points at the fixture build) |
 | `IR_OUT` | Nuxt output folder (default `.output`; e2e uses `.output-e2e`; section 11) |
-| `IR_LINK_HOST` | host for the sign-in App Link intent filter (Gradle property `irLinkHost`; empty means the filter is written with an unmatchable host and `autoVerify` false) |
+| `IR_LINK_HOST` | host for the sign-in App Link intent filter (read by `app/build.gradle` into the manifest's `irLinkHost` and `irLinkAutoVerify`; empty means the filter is written with the unmatchable host `signin.invalid` and `autoVerify` false). `scripts/app/release-aab.sh` sets it to the release server's host (decision I-39) |
 
 URL rules (`core/src/config/urls.ts`, test `CU-CONFIG-01..06`): trailing slash added; `https:` accepted
 anywhere; `http:` accepted only when `build !== 'release'` and the host is `10.0.2.2`, `localhost` or

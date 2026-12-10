@@ -1614,10 +1614,12 @@ they started.
  --- waiting ---
  Check your email
  We have emailed a sign-in link to
- a@example.com. Open it and tap the button on
- the page. You will be signed in here, with
- nothing more to do. The link works for 15
- minutes, on this phone or any other.
+ a@example.com. Tap it on this phone and you
+ are signed in. If it opens a web page
+ instead, or you open it on another device,
+ tap the button on that page and you are
+ signed in here. The link works for 15
+ minutes.
  Waiting for you to open the link…
  [ Send the link again ]   (after 60 s)
  [ Change email address ]
@@ -1634,7 +1636,7 @@ they started.
 | `send` | Email me a link |
 | `sending` | Sending… |
 | `waiting_title` | Check your email |
-| `waiting_body` | We have emailed a sign-in link to {email}. Open it and tap the button on the page. You will be signed in here, with nothing more to do. The link works for 15 minutes, on this phone or any other. |
+| `waiting_body` | We have emailed a sign-in link to {email}. Tap it on this phone and you are signed in. If it opens a web page instead, or you open it on another device, tap the button on that page and you are signed in here. The link works for 15 minutes. |
 | `waiting_status` | Waiting for you to open the link… |
 | `again` | Send the link again |
 | `again_in` | Send again in {s} s |
@@ -3138,15 +3140,15 @@ server.md's.
 | key | text |
 |---|---|
 | `mail.signin.subject` | Your Interesting Rocks sign-in link |
-| `mail.signin.body` | Open this link and tap the button on the page to sign in to Interesting Rocks:\n{link}\n\nThe link works for 15 minutes and only once. If you did not ask for it, ignore this email and nothing will happen. |
+| `mail.signin.body` | Tap this link to sign in to Interesting Rocks:\n{link}\n\nOn the phone with the app it opens the app; elsewhere, tap the button on the page.\n\nIt works once, for 15 minutes. If you did not ask for it, ignore this email and nothing will happen. |
 | `mail.name` | Interesting Rocks |
 | `mail.fallback` | Or paste this address into your browser: |
 | `mail.unasked` | If you did not ask for this, ignore this email and nothing will happen. |
 | `mail.footer.run` | Interesting Rocks is run by {operator}. |
 | `mail.signin.preview` | Your link to sign in is here. It lasts 15 minutes and works once. |
 | `mail.signin.heading` | Sign in to Interesting Rocks |
-| `mail.signin.intro` | Follow the link, then tap {button} on the page that opens. |
-| `mail.signin.button` | Open the sign-in page |
+| `mail.signin.intro` | Tap the button below. On the phone with the app, it opens the app and you are signed in. Anywhere else it opens a page, where you tap {button}. |
+| `mail.signin.button` | Sign in |
 | `mail.signin.lasts` | The link works once, for 15 minutes. |
 | `mail.delete.subject` | Your Interesting Rocks account |
 | `mail.delete.preview` | Your code to delete your account is here. It lasts 30 minutes. |

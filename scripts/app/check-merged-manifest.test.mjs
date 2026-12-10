@@ -1,7 +1,7 @@
 // ST-MANIFEST-nn: the merged-manifest check, run on a good manifest and on one broken in each way (alerts.md 11, 14).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { checkAdsKit, checkManifest, componentsOf, expectedAdsAppId } from './check-merged-manifest.mjs'
+import { checkAdsKit, checkManifest, checkSignInLink, componentsOf, expectedAdsAppId, expectedLinkHost, NO_LINK_HOST } from './check-merged-manifest.mjs'
 
 const PKG = 'io.github.edwh.interestingrocks'
 
@@ -146,4 +146,55 @@ test('ST-MANIFEST-11 which kit each variant must have: debug always with Google\
   assert.equal(expectedAdsAppId('release', {}), null)
   assert.equal(expectedAdsAppId('release', { IR_ADMOB_APP_ID: '  ' }), null)
   assert.equal(expectedAdsAppId('release', { IR_ADMOB_APP_ID: ' THE-ID-GIVEN ' }), 'THE-ID-GIVEN')
+})
+
+// The sign-in App Link (decision I-39): the emailed link https://<server>/signin?t=... opens the app.
+const linkFilter = ({ host = 'rocks.example.org', verify = 'true', path = 'android:path="/signin"', scheme = 'https', extra = '' } = {}) => `
+      <intent-filter android:autoVerify="${verify}">
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />${extra}
+        <data android:host="${host}" ${path} android:scheme="${scheme}" />
+      </intent-filter>`
+const withLink = (filter, xml = GOOD_RELEASE) => xml.replace('<intent-filter><action android:name="android.intent.action.MAIN" /></intent-filter>', `<intent-filter><action android:name="android.intent.action.MAIN" /></intent-filter>${filter}`)
+const linkProblems = (xml, expect, variant = 'release') => checkSignInLink(xml, { variant, expect })
+
+test('ST-MANIFEST-13 a build given a link host claims exactly https://<host>/signin on the launcher activity, verified, and passes [REQ-07]', () => {
+  assert.deepEqual(linkProblems(withLink(linkFilter()), 'rocks.example.org'), [])
+  // Gradle may write the attributes in any order, and the scheme, host and path in separate data elements
+  const split = linkFilter().replace(/<data [^>]*\/>/, '<data android:scheme="https" />\n        <data android:host="rocks.example.org" />\n        <data android:path="/signin" />')
+  assert.deepEqual(linkProblems(withLink(split), 'rocks.example.org'), [])
+})
+
+test('ST-MANIFEST-14 with a link host, each way of claiming the wrong thing is refused: another host, no verification, more than the one path, plain http, a second web filter, a filter on another component, none at all [REQ-07]', () => {
+  const one = (filter, re) => {
+    const p = linkProblems(withLink(filter), 'rocks.example.org')
+    assert.equal(p.length >= 1 && p.some((x) => re.test(x)), true, `${re}: ${JSON.stringify(p)}`)
+  }
+  one(linkFilter({ host: 'other.example.org' }), /host/)
+  one(linkFilter({ verify: 'false' }), /autoVerify/)
+  one(linkFilter({ path: 'android:pathPrefix="/signin"' }), /path/)
+  one(linkFilter({ path: 'android:pathPattern="/.*"' }), /path/)
+  one(linkFilter({ path: '' }), /path/)
+  one(linkFilter({ scheme: 'http' }), /http/)
+  one(linkFilter() + linkFilter({ host: 'rocks.example.org', path: 'android:path="/map/"' }), /more than one|path/)
+  one(linkFilter().replace('<category android:name="android.intent.category.BROWSABLE" />', ''), /BROWSABLE/)
+  // on another component
+  const elsewhere = GOOD_RELEASE.replace('<receiver android:name="io.github.edwh.interestingrocks.alerts.platform.ActionReceiver" android:exported="false" />', `<activity android:name="x.Other" android:exported="true">${linkFilter()}</activity>`)
+  assert.equal(linkProblems(elsewhere, 'rocks.example.org').some((x) => /MainActivity/.test(x)), true)
+  // none at all
+  assert.equal(linkProblems(GOOD_RELEASE, 'rocks.example.org').some((x) => /no sign-in link filter/.test(x)), true)
+})
+
+test('ST-MANIFEST-15 a build given no link host claims no real host and asks for no verification; a real host or a verification there is refused [REQ-07]', () => {
+  assert.deepEqual(linkProblems(withLink(linkFilter({ host: NO_LINK_HOST, verify: 'false' })), null), [])
+  assert.equal(linkProblems(withLink(linkFilter({ verify: 'false' })), null).some((x) => /host/.test(x)), true)
+  assert.equal(linkProblems(withLink(linkFilter({ host: NO_LINK_HOST })), null).some((x) => /autoVerify/.test(x)), true)
+  assert.match(NO_LINK_HOST, /\.invalid$/) // a name that can never be a real host (RFC 2606)
+})
+
+test('ST-MANIFEST-16 which host a build must claim: the one in IR_LINK_HOST, trimmed; none without it [REQ-07]', () => {
+  assert.equal(expectedLinkHost({ IR_LINK_HOST: ' rocks.example.org ' }), 'rocks.example.org')
+  assert.equal(expectedLinkHost({ IR_LINK_HOST: '' }), null)
+  assert.equal(expectedLinkHost({}), null)
 })

@@ -34,6 +34,18 @@
                 <data android:scheme="interestingrocks" />
             </intent-filter>
 
+            <!-- The emailed sign-in link https://<server>/signin?t=... opens the app (decision I-39): an Android App
+                 Link, verified against the server's /.well-known/assetlinks.json, so Android asks nothing and opens
+                 no browser. The host is the build's (IR_LINK_HOST, app/build.gradle); a build given none writes a name
+                 that is no real host and asks for no verification, so a debug or test build never takes a real link.
+                 Exactly the one path: the app claims no other page of the site. -->
+            <intent-filter android:autoVerify="${irLinkAutoVerify}">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="${irLinkHost}" android:path="/signin" />
+            </intent-filter>
+
         </activity>
 
         <provider

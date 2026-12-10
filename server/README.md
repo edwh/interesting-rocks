@@ -86,6 +86,7 @@ every one with a comment, and a test checks it against what the server reads.
 | `APP_ID` | `io.github.edwh.interestingrocks` | Android application id for App Links. |
 | `ASSETLINKS_FINGERPRINTS` | empty | Release certificate SHA-256 fingerprints. Empty: `/.well-known/assetlinks.json` is 404. |
 | `ASSETLINKS_DEBUG_FINGERPRINT` | empty | Adds `<APP_ID>.dev`. |
+| `APPLE_TEAM_ID` | empty | The Apple team's id; with `APP_ID` it names the iPhone app in `/.well-known/apple-app-site-association`, so that the emailed sign-in link opens the app. Empty: that path is 404. |
 | `CORS_ORIGINS` | `https://localhost,capacitor://localhost,http://localhost` | WebView origins for `/v1`. |
 | `MIN_APP_VERSION` | empty | Older apps get 426 on `/v1` (except health and me). |
 | `MAX_INFLIGHT` | `32` | Requests at once, downloads not counted. |
