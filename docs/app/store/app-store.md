@@ -476,4 +476,5 @@ goes through what the stores ask). In App Store Connect:
   and say what it is. It is on your own map at once, and joins the map for everyone once it has been checked."
 
 Version 0.5.0 with build 50000.364 was submitted for review at 16:43:05 UTC on 10 December 2026, to be released
-automatically (`ios-release.md`). Apple found nothing missing when the version was added to the submission.
+automatically (`ios-release.md`). Apple found nothing missing when the version was added to the submission, took
+it into review by 19:03 and approved it by 19:25; the reviewer raised nothing.

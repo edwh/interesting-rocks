@@ -4,7 +4,12 @@ Decision I-22 (`design/decisions.md`). Written 9 December 2026. There is no Mac 
 the pipeline and the iPhone paths of the app were written by reading, and are proved by CircleCI on a Mac and by
 TestFlight on a real iPhone.
 
-## 0.5.0 is with App Review (10 December 2026, 16:43 UTC)
+## 0.5.0 is on the App Store (10 December 2026, 19:25 UTC)
+
+Apple took version 0.5.0 into review by 19:03 UTC and approved it by 19:25 (read every five minutes), two hours and
+forty minutes after it was submitted; the release being automatic, it went on the App Store at once, in every
+country and region but mainland China. The reviewer raised nothing and left nothing on the server. With it, adding
+a place is in the released app on both stores. How it was made and sent:
 
 Version **0.5.0, build 50000.364**, the first with which a person can add a place the map does not have
 (`design/new-places.md`). Nothing native changed for it: no new library, purpose string or permission, and the
