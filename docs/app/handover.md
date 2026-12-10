@@ -271,7 +271,14 @@ the browser was signed out, and is not to be started again until the owner has s
    the stores' reviewers among them). He was promised the first real figures when they appear: read them with
    the private `node play/stats-look.mjs` (the Play Console's browser) and `node ios/store/downloads-look.mjs`
    or `store/trends-look.mjs` (Apple's website, which needs a sign-in of his that is not more than eight hours
-   old), and tell him.
+   old), and tell him. Apple's website session ended at 22:26 on 10 December, so since 23:30 that day Apple
+   also makes its analytics reports for the app for the API (an ongoing report request made with the team key;
+   it changes nothing about the app; the private `ios-log.md` has its id and undo): `node
+   ios/store/downloads-api.mjs` reads them with no sign-in once Apple has made the first, a day or two later
+   (Apple leaves out rows it thinks too small, so an empty answer does not mean no downloads). Apple's exact
+   count of units is in its sales reports, which the API gives only with the firm's vendor number: read that
+   number from the Sales and Trends page the next time the owner is signed in to Apple's website. Google Play
+   still showed no figures at 23:27.
 2b. Watch the review page and the notice mail for the first real photo and the first real place. An accepted
    place needs a data update to be public ("Adding a place" above). The owner has not yet tried either feature
    on a real iPhone.
