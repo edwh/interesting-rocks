@@ -151,6 +151,16 @@ export class PhotoOutbox {
     this.changed()
   }
 
+  /**
+   * The signed-in person's own photos of a place or of one visit log, newest first, in every state they can see (not those
+   * being removed or removed). None when signed out.
+   */
+  async mine(o: { placeId?: string; reportClientId?: string }): Promise<MyPhotoRow[]> {
+    const account = this.d.account()
+    if (account === null) return []
+    return this.d.store.listMyPhotos({ account, ...o, states: ['waiting', 'sending', 'sent', 'failed'], limit: 200 })
+  }
+
   /** My reports or a place card wants to know what became of the person's photos: read E30 on the next run (at most once a minute). */
   askForNews(): void {
     this.newsAsked = true

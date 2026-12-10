@@ -9,6 +9,7 @@ import type { ReportItem } from '~/lib/reports/service'
 import { ROUTE } from '~/lib/routes'
 import { useConnectivityStore } from '~/stores/connectivity'
 import ReportRow from './ReportRow.vue'
+import OwnPhotos from '~/components/photos/OwnPhotos.vue'
 
 const props = defineProps<{ placeId: string }>()
 
@@ -37,6 +38,8 @@ const shown = computed(() => items.value)
     </ul>
     <button type="button" class="link" data-testid="card-mine-all" @click="router?.push(ROUTE.REPORTS)">{{ t('card.mine.all') }}</button>
   </section>
+  <!-- "Your photos of this place", in every state (photos.md section 7); nothing while photos are off or there are none -->
+  <OwnPhotos v-if="side !== null" :place-id="placeId" :heading="t('photo.mine_head')" />
 </template>
 
 <style scoped>

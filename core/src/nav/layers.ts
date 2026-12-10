@@ -14,6 +14,8 @@ export const LAYER = {
   PICK: 'pick',
   DIALOG: 'dialog',
   OFFER: 'offer',
+  /** The photo agreement over Log a visit (photos.md section 8). */
+  AGREE: 'agree',
 } as const
 
 export type LayerKind = (typeof LAYER)[keyof typeof LAYER]
@@ -32,6 +34,7 @@ export const LAYER_KIND: Readonly<Record<LayerKind, LayerStyle>> = {
   pick: 'bar',
   dialog: 'dialog',
   offer: 'full',
+  agree: 'full',
 }
 
 export interface LayerEntry {

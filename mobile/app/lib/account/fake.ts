@@ -5,6 +5,7 @@ import { computed, ref, shallowRef } from 'vue'
 import type { Ref } from 'vue'
 import { ServerError } from '@rocks/core/server'
 import type { ServerApi } from '@rocks/core/server'
+import type { PhotoOutbox } from '@rocks/core/photos'
 import type { ReportOutbox } from '@rocks/core/reports'
 import type { SyncJob, SyncReason, SyncStatus } from '@rocks/core/sync'
 import { ACCOUNT_ACCESS_KEY, canWriteOwn } from './access'
@@ -56,6 +57,8 @@ export interface FakeAccountAccess extends AccountAccess {
   email: Ref<string | null>
   api: ServerApi | null
   outbox: ReportOutbox | null
+  photosOn: Ref<boolean>
+  photos: PhotoOutbox | null
   /** The reasons requireSignIn was asked with, in order. */
   signInRequests: SignInReason[]
   /**
@@ -76,6 +79,8 @@ export interface FakeAccessOptions {
   email?: string
   api?: ServerApi | null
   outbox?: ReportOutbox | null
+  photosOn?: boolean
+  photos?: PhotoOutbox | null
   signInResult?: boolean
 }
 
@@ -92,6 +97,8 @@ export function createFakeAccountAccess(o: FakeAccessOptions = {}): FakeAccountA
     email,
     api: o.api === undefined ? (configured.value ? fakeServerApi() : null) : o.api,
     outbox: o.outbox ?? null,
+    photosOn: ref(o.photosOn ?? false),
+    photos: o.photos ?? null,
     signInRequests: [],
     signInResult: o.signInResult ?? true,
     signedInAs: o.email ?? 'a@example.com',

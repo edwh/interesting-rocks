@@ -27,12 +27,18 @@ import { useReportsStore } from '~/stores/reports'
 import { useSettingsStore } from '~/stores/settings'
 import { discardGuard, useUiStore, type DialogAnswer } from '~/stores/ui'
 import LogVisitForm from './LogVisitForm.vue'
+import LogPhotos from '~/components/photos/LogPhotos.vue'
+import { AGREEMENT_PREF, needsAgreement, type PhotoAgreement } from '@rocks/core/photos'
+import type { CaptureSource } from '@rocks/core/ports'
+import { newReportId } from '@rocks/core/reports'
+import { capturePhoto, type DraftPhoto } from '~/lib/photos/captureFlow'
+import { MAX_LOG_PHOTOS, ensureAgreement, photoLine, queuePhotos, type LogPhotoView } from '~/lib/photos/logPhotos'
 
 const props = defineProps<{ placeId?: string; layerKey?: string; origin?: 'sheet' | 'notification'; place?: LogPlace }>()
 const emit = defineEmits<{ close: [] }>()
 
 const id = computed(() => props.placeId ?? props.layerKey ?? '')
-const { clock, log, alerts } = useServices()
+const { clock, log, alerts, prefs, capture } = useServices()
 const access = useAccountAccess()
 const reports = useReportsStore()
 const ui = useUiStore()
@@ -90,7 +96,85 @@ function onChange(next: DraftState): void {
   error.value = null
   void keep(() => reports.saveDraft(next, isEntered(next.draft)))
 }
-const entered = (): boolean => !finished && state.value !== null && isEntered(state.value.draft)
+const entered = (): boolean => !finished && state.value !== null && (isEntered(state.value.draft) || draftPhotos.value.length > 0)
+
+// ---- photos (photos.md section 2): only while the server has them switched on ----
+const photosOn = computed(() => access.photosOn.value)
+const draftPhotos = shallowRef<DraftPhoto[]>([])
+const photoUrls = new Map<string, string>()
+const tooMany = ref(false)
+const capturing = ref(false)
+const canMakeUrls = (): boolean => typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
+const photoViews = computed<LogPhotoView[]>(() =>
+  draftPhotos.value.map((p) => ({ id: p.id, src: photoUrls.get(p.id) ?? null, line: photoLine(p), hasPos: p.pos !== null, send: p.send })),
+)
+
+function openAgreement(): Promise<PhotoAgreement | null> {
+  return new Promise((resolve) => ui.openLayer(LAYER.AGREE, { key: id.value, props: { onAnswer: resolve } }))
+}
+
+async function addPhoto(source: CaptureSource): Promise<void> {
+  const s = state.value
+  if (s === null || capturing.value) return
+  if (draftPhotos.value.length >= MAX_LOG_PHOTOS) {
+    tooMany.value = true
+    return
+  }
+  capturing.value = true
+  try {
+    if ((await ensureAgreement(prefs, openAgreement)) === null) return
+    mockFix.value = await readMock()
+    const p = await capturePhoto(source, {
+      capture,
+      confirm: (spec) => ui.confirm(spec),
+      toast: (text) => void ui.toast(text),
+      openSettings: () => alerts.openSettings({ target: 'app' }),
+      fix: () => ({ fix: latestFix(), permission: location.permission }),
+      now: () => clock.now(),
+      newId: () => newReportId(clock.now(), Math.random),
+      sendDefault: sendFix.value,
+      takenDay: s.day,
+      log,
+    })
+    if (p === null) return
+    if (canMakeUrls()) photoUrls.set(p.id, URL.createObjectURL(p.data instanceof Blob ? p.data : new Blob([await p.data.arrayBuffer()])))
+    draftPhotos.value = [...draftPhotos.value, p]
+  } catch (e) {
+    log.warn('photos', 'a photo could not be added', { error: String(e) })
+    ui.toast(t('photo.read_failed'))
+  } finally {
+    capturing.value = false
+  }
+}
+function dropPhotoUrl(pid: string): void {
+  const u = photoUrls.get(pid)
+  if (u !== undefined && canMakeUrls()) URL.revokeObjectURL(u)
+  photoUrls.delete(pid)
+}
+function removePhoto(pid: string): void {
+  dropPhotoUrl(pid)
+  draftPhotos.value = draftPhotos.value.filter((p) => p.id !== pid)
+  tooMany.value = false
+}
+function setPhotoSend(pid: string, on: boolean): void {
+  draftPhotos.value = draftPhotos.value.map((p) => (p.id === pid ? { ...p, send: on } : p))
+}
+
+/** Save report has queued the report: its photos follow it, in the order they were added (photos.md section 2 step 1). */
+async function queueDraftPhotos(s: DraftState): Promise<void> {
+  const list = draftPhotos.value
+  const outbox = access.photos
+  const pl = place.value
+  if (list.length === 0 || outbox === null || pl === null || !photosOn.value) return
+  const agreement = await prefs.get<unknown>(AGREEMENT_PREF, null)
+  const failed =
+    needsAgreement(agreement)
+      ? list.map((p) => p.id)
+      : await queuePhotos(outbox, list, { report: { id: s.id, day: s.day, place: { id: pl.id, layer: pl.layer, name: pl.name, pos: pl.pos } }, agreement: agreement as PhotoAgreement }, log)
+  if (failed.length > 0) ui.toast(t('photo.read_failed'))
+  for (const p of list) dropPhotoUrl(p.id)
+  draftPhotos.value = []
+}
 
 // ---- presence, from the latest fix; and the fix itself by the same rule (decision I-31) ----
 // A position from a mock-location app never makes presence or a fix (api.md 8.0.2 step 2, 8.0.4). Only Android can tell: the
@@ -234,7 +318,10 @@ async function onSend(): Promise<void> {
     mockFix.value = await readMock()
     const now = clock.now()
     const r = await reports.submit(s, presenceAt(now), { fix: fixAt(now), sendFix: sendFix.value })
-    if (r.kind === 'sent' || r.kind === 'saved') await markVisited(s)
+    if (r.kind === 'sent' || r.kind === 'saved') {
+      await queueDraftPhotos(s)
+      await markVisited(s)
+    }
     const act = afterSubmit(r)
     if (act.close) {
       finished = true
@@ -275,6 +362,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   unguard?.()
+  for (const pid of [...photoUrls.keys()]) dropPhotoUrl(pid)
   if (startedHere) location.stop()
 })
 </script>
@@ -306,7 +394,19 @@ onBeforeUnmount(() => {
       @pick="pick"
       @check-position="watchPosition(true)"
       @send-fix="onSendFix"
-    />
+    >
+      <template v-if="photosOn" #photos>
+        <LogPhotos
+          :photos="photoViews"
+          :too-many="tooMany"
+          :busy="capturing"
+          @take="addPhoto('camera')"
+          @choose="addPhoto('library')"
+          @remove="removePhoto"
+          @send="setPhotoSend"
+        />
+      </template>
+    </LogVisitForm>
     <p v-else-if="error" class="err" data-testid="log-error">{{ error }}</p>
     <p v-else class="loading" data-testid="log-loading">{{ t('common.loading') }}</p>
   </FullLayer>

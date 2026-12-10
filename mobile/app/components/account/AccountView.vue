@@ -39,6 +39,8 @@ const emit = defineEmits<{
 
     <template v-else>
       <p class="account-body" data-testid="account-email">{{ t('account.signed_in_as', { email: email ?? '' }) }}</p>
+      <!-- the credit name of the person's photos, filled only while the server has photos on (photos.md section 7) -->
+      <slot name="credit" />
 
       <h2 class="account-head">{{ t('account.devices') }}</h2>
       <p v-if="devicesError" class="account-error" role="alert" data-testid="account-devices-error">{{ devicesError }}</p>

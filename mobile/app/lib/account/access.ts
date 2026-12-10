@@ -5,6 +5,7 @@
 // same key, so a screen is tested without a server, a database or a router.
 import { inject } from 'vue'
 import type { InjectionKey, Ref } from 'vue'
+import type { PhotoOutbox } from '@rocks/core/photos'
 import type { ReportOutbox } from '@rocks/core/reports'
 import type { ServerApi } from '@rocks/core/server'
 import type { SyncJob, SyncReason, SyncStatus } from '@rocks/core/sync'
@@ -50,6 +51,13 @@ export interface AccountAccess {
    * the screen is set up. Its sends happen only through the 'outbox' sync job.
    */
   readonly outbox: ReportOutbox | null
+  /**
+   * The server has photos switched on (E03's features.photos, photos.md 6.2). Every photo screen shows only while this is
+   * true; false or never said, every screen is as it was before photos.
+   */
+  readonly photosOn: Readonly<Ref<boolean>>
+  /** The photo outbox; null until stage B. Read it when it is used. */
+  readonly photos: PhotoOutbox | null
   readonly sync: SyncAccess
   /**
    * Takes the person to the sign-in screen (ROUTE.SIGNIN) when they are not signed in, and resolves true once they are,

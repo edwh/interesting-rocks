@@ -361,6 +361,9 @@ const id = (s: string): string => `${uid}-${s}`
         <p class="hint">{{ t('log.note.warn') }}</p>
       </section>
 
+      <!-- Photos (photos.md section 2 step 1), for every outcome; the layer fills it only while the server has photos on -->
+      <slot name="photos" />
+
       <label v-if="offerVisited" class="row" data-testid="log-row-also-visited">
         <input type="checkbox" :checked="state.alsoVisited" data-testid="log-also-visited" @change="put(d, { alsoVisited: ($event.target as HTMLInputElement).checked })" />
         <span>{{ t('log.also_visited') }}</span>

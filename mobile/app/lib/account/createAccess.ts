@@ -35,6 +35,10 @@ export function createAccountAccess(d: AccessDeps): AccountAccess {
     get outbox() {
       return account.current()?.outbox ?? null
     },
+    photosOn: computed(() => account.photosOn),
+    get photos() {
+      return account.current()?.photos ?? null
+    },
     sync: {
       registerJob: (job) => sync.register(job),
       trigger: (reason) => sync.trigger(reason),

@@ -5,6 +5,7 @@ import { createApp } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import type { Pinia } from 'pinia'
 import type { Services, UserStore } from '@rocks/core/ports'
+import { PhotoOutbox } from '@rocks/core/photos'
 import { ReportOutbox } from '@rocks/core/reports'
 import { SERVICES_KEY } from '~/composables/useServices'
 import { ACCOUNT_ACCESS_KEY } from '~/lib/account/access'
@@ -29,7 +30,7 @@ export interface StoreEnv {
   global: { plugins: Pinia[]; provide: Record<symbol, unknown> }
 }
 
-export async function makeStoreEnv(o: { configured?: boolean; signedIn?: boolean; userOpen?: boolean } = {}): Promise<StoreEnv> {
+export async function makeStoreEnv(o: { configured?: boolean; signedIn?: boolean; userOpen?: boolean; photos?: boolean } = {}): Promise<StoreEnv> {
   const { services, fakes } = fakeServices({}, { serverUrl: o.configured === false ? '' : 'https://rocks.example.org/' })
   fakes.clock.advance(NOW)
   const user = await openUserStore(openWasmDb(await loadSqliteForTests(), { strict: true }), NOW)
@@ -45,6 +46,20 @@ export async function makeStoreEnv(o: { configured?: boolean; signedIn?: boolean
     outbox: new ReportOutbox({ store: user, clock: fakes.clock, api, log, account: () => who() }),
   })
   who = () => (access.signedIn.value ? `acct-${access.email.value ?? 'a'}` : null)
+  // Photos (photos.md): the outbox over the same database, the fake files and upload; on only when asked for.
+  access.photos = new PhotoOutbox({
+    store: user,
+    files: fakes.photoFiles,
+    upload: fakes.upload,
+    api,
+    clock: fakes.clock,
+    log,
+    account: () => who(),
+    baseUrl: () => (o.configured === false ? null : 'https://rocks.example.org/'),
+    token: async () => 'tok-1',
+    enabled: () => access.photosOn.value,
+  })
+  access.photosOn.value = o.photos === true
   // The phone holds the rows of the account the fake signs in as, as after its sign-in: signed out, its reports still show.
   await user.setSync('marks.account', `acct-${access.signedInAs}`)
   const app = createApp({ render: () => null })

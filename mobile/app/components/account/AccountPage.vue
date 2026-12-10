@@ -13,6 +13,7 @@ import { useAccountStore } from '~/stores/account'
 import { useConnectivityStore } from '~/stores/connectivity'
 import { useUiStore } from '~/stores/ui'
 import AccountView from './AccountView.vue'
+import CreditName from './CreditName.vue'
 import { askSignOut } from './signOut'
 
 const emit = defineEmits<{ signIn: []; delete: [] }>()
@@ -110,5 +111,7 @@ async function signOut(): Promise<void> {
     @download="download"
     @sign-out="signOut"
     @delete="emit('delete')"
-  />
+  >
+    <template v-if="account.photosOn" #credit><CreditName /></template>
+  </AccountView>
 </template>

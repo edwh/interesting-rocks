@@ -7,6 +7,7 @@ import { fmtDate } from '@rocks/core/format'
 import { t } from '@rocks/core/text'
 import { actionsFor, explainText, partRows, rowSr, statusWord, type ReportAction } from '~/lib/reports/myReports'
 import type { ReportItem } from '~/lib/reports/service'
+import OwnPhotos from '~/components/photos/OwnPhotos.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -51,6 +52,8 @@ const LABEL: Record<ReportAction, () => string> = {
         <dd :data-testid="`report-part-${p.part}`">{{ p.review }}</dd>
       </template>
     </dl>
+    <!-- the report's own photos, in every state, in My reports (photos.md section 2 step 7); nothing while photos are off -->
+    <OwnPhotos v-if="showPlace && item.kind === 'report'" class="photos" :report-client-id="item.id" :heading="t('log.photo.head')" />
     <div v-if="actions.length || showPlace" class="btns">
       <button
         v-for="a in actions"
@@ -79,6 +82,7 @@ const LABEL: Record<ReportAction, () => string> = {
 .parts { display: grid; grid-template-columns: auto 1fr; gap: var(--s-1) var(--s-5); margin: var(--s-2) 0; font-size: var(--fs-small); }
 .parts dt { color: var(--muted); }
 .parts dd { margin: 0; }
+.photos { margin: var(--s-3) 0 0; }
 .btns { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-3); align-items: center; }
 .btn {
   min-height: var(--target); padding: 0 var(--s-5); border: 1px solid var(--edge); border-radius: var(--r-ctl); background: var(--panel);

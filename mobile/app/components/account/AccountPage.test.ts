@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
+import { AGREEMENT_PREF, PHOTO_AGREEMENT_VERSION } from '@rocks/core/photos'
 import { TransportError } from '@rocks/core/ports'
 import { t } from '@rocks/core/text'
 import { SERVICES_KEY } from '~/composables/useServices'
@@ -26,9 +27,10 @@ const DEVICES = [
   { id: 'd1', label: 'Pixel 8', platform: 'android', createdDay: '2026-12-08', lastSeenDay: '2026-12-08', current: true },
 ]
 
-async function setup(o: { serverUrl?: string; signIn?: boolean } = {}) {
-  h = await harness({ serverUrl: o.serverUrl ?? SERVER })
+async function setup(o: { serverUrl?: string; signIn?: boolean; photos?: boolean; agreement?: unknown } = {}) {
+  h = await harness({ serverUrl: o.serverUrl ?? SERVER, ...(o.photos ? { deps: { forcePhotos: true } } : {}) })
   app = makeTestApp({ ...h.fake.services })
+  if (o.agreement !== undefined) await h.fake.services.prefs.set(AGREEMENT_PREF, o.agreement)
   const account = useAccountStore(app.pinia)
   account.attach(h.side)
   await h.side.start()
@@ -139,5 +141,32 @@ describe('AccountPage', () => {
     const { w } = await setup({ serverUrl: '' })
     expect(w.get('[data-testid=account-noserver]').text()).toBe(t('signin.err.noserver'))
     expect(h.wire).toEqual([])
+  })
+
+  const AGREED = { version: PHOTO_AGREEMENT_VERSION, atMs: 1796727000000, name: 'Jo Bloggs' }
+
+  it('CT-PHOTO-03 with photos on, Account shows the credit name; a new one is checked by the rule and used from now on [REQ-22]', async () => {
+    const { w } = await setup({ photos: true, agreement: AGREED })
+    expect(w.get('[data-testid=account-credit-name]').text()).toBe(t('account.credit_name', { name: 'Jo Bloggs' }))
+    expect(w.text()).toContain(t('account.credit_hint'))
+    await w.get('[data-testid=account-credit-change]').trigger('click')
+    await w.get('[data-testid=account-credit-input]').setValue('jo@example.org')
+    await w.get('[data-testid=account-credit-done]').trigger('click')
+    await flush()
+    expect(w.get('[data-testid=account-credit-bad]').text()).toBe(t('photo_agree.name_bad'))
+    await w.get('[data-testid=account-credit-input]').setValue(' Jo O’Neill ')
+    await w.get('[data-testid=account-credit-done]').trigger('click')
+    await flush()
+    expect(w.get('[data-testid=account-credit-name]').text()).toBe(t('account.credit_name', { name: 'Jo O’Neill' }))
+    expect(await app.services.prefs.get(AGREEMENT_PREF, null)).toEqual({ ...AGREED, name: 'Jo O’Neill' })
+  })
+
+  it('CT-PHOTO-03 with photos off (or never said by the server), Account is as before photos, an agreement kept or not [REQ-22]', async () => {
+    const { w } = await setup({ agreement: AGREED })
+    expect(w.find('[data-testid=account-credit]').exists()).toBe(false)
+    expect(w.text()).not.toContain(t('account.credit_hint'))
+    // on, but no agreement yet: nothing to show either
+    const again = await setup({ photos: true })
+    expect(again.w.find('[data-testid=account-credit]').exists()).toBe(false)
   })
 })
