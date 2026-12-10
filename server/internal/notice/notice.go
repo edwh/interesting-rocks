@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"interestingrocks/internal/auth"
+	"interestingrocks/internal/comments"
 	"interestingrocks/internal/mail"
 	"interestingrocks/internal/photo"
 	"interestingrocks/internal/places"
@@ -42,11 +43,15 @@ const (
 	metaPhotoSeq      = "review_notice_photo_seq"      // the same for photos (written only while photos are on)
 	metaFlagSeq       = "review_notice_flag_seq"       // the same for reports of photos (likewise)
 	metaPlaceSeq      = "review_notice_place_seq"      // the same for new places (written only while places are on)
+	// The same for comments and for reports of comments (written only while comments are on).
+	metaCommentSeq     = "review_notice_comment_seq"
+	metaCommentFlagSeq = "review_notice_comment_flag_seq"
 )
 
 const (
 	stateSQL = `SELECT key, value FROM meta WHERE key IN ('review_notice_sent', 'review_notice_failed', 'review_notice_report_seq',
-		'review_notice_suggestion_seq', 'review_notice_photo_seq', 'review_notice_flag_seq', 'review_notice_place_seq')`
+		'review_notice_suggestion_seq', 'review_notice_photo_seq', 'review_notice_flag_seq', 'review_notice_place_seq',
+		'review_notice_comment_seq', 'review_notice_comment_flag_seq')`
 	// newestSQL reads the newest server number ever given to a report and to a suggestion (AUTOINCREMENT never reuses
 	// one, so a deleted row cannot make a later one look old).
 	newestSQL = `SELECT COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'reports'), 0), COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'suggestions'), 0)`
@@ -54,6 +59,8 @@ const (
 	newestPhotoSQL = `SELECT COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'photos'), 0), COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'photo_flags'), 0)`
 	// newestPlaceSQL is the same for new places.
 	newestPlaceSQL = `SELECT COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'proposals'), 0)`
+	// newestCommentSQL is the same for comments and for reports of comments.
+	newestCommentSQL = `SELECT COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'comments'), 0), COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'comment_flags'), 0)`
 )
 
 func init() {
@@ -61,15 +68,17 @@ func init() {
 	store.RegisterQuery("notice.newest", newestSQL)
 	store.RegisterQuery("notice.newest_photo", newestPhotoSQL)
 	store.RegisterQuery("notice.newest_place", newestPlaceSQL)
+	store.RegisterQuery("notice.newest_comment", newestCommentSQL)
 }
 
 // State is what the last notice left behind. A zero State is the first run: nothing was ever told, so everything
 // that waits counts as new, and nothing is sent while nothing waits.
 type State struct {
-	Sent, Failed             int64 // unix seconds; 0 for never
-	ReportSeq, SuggestionSeq int64 // counted up to
-	PhotoSeq, FlagSeq        int64
-	PlaceSeq                 int64
+	Sent, Failed               int64 // unix seconds; 0 for never
+	ReportSeq, SuggestionSeq   int64 // counted up to
+	PhotoSeq, FlagSeq          int64
+	PlaceSeq                   int64
+	CommentSeq, CommentFlagSeq int64
 }
 
 // Due says whether a notice may go at now: every has passed since the last one, and RetryAfter since the last
@@ -87,18 +96,21 @@ func Due(st State, now time.Time, every time.Duration) bool {
 // Counts are what a notice tells, and the server numbers it counted up to.
 type Counts struct {
 	mail.NoticeCounts
-	ReportSeq, SuggestionSeq int64
-	PhotoSeq, FlagSeq        int64
-	PlaceSeq                 int64
+	ReportSeq, SuggestionSeq   int64
+	PhotoSeq, FlagSeq          int64
+	PlaceSeq                   int64
+	CommentSeq, CommentFlagSeq int64
 }
 
 // Kinds are the optional kinds a notice counts: photos and reported photos (PHOTOS_ENABLED), new places
-// (PLACES_ENABLED). Their watermarks are written only while they are counted.
-type Kinds struct{ Photos, Places bool }
+// (PLACES_ENABLED), comments and reported comments (COMMENTS_ENABLED). Their watermarks are written only while they
+// are counted.
+type Kinds struct{ Photos, Places, Comments bool }
 
-// New is the number of new things: report items, suggestions, photos, reported photos and new places together.
+// New is the number of new things: report items, suggestions, photos, reported photos, new places, comments and
+// reported comments together.
 func (c Counts) New() int {
-	return c.NewItems + c.NewSuggestions + c.NewPhotos + c.NewFlags + c.NewPlaces
+	return c.NewItems + c.NewSuggestions + c.NewPhotos + c.NewFlags + c.NewPlaces + c.NewComments + c.NewCommentFlags
 }
 
 // LoadState reads the state from the meta table.
@@ -133,6 +145,10 @@ func LoadState(ctx context.Context, r *sql.DB) (State, error) {
 			st.FlagSeq = n
 		case metaPlaceSeq:
 			st.PlaceSeq = n
+		case metaCommentSeq:
+			st.CommentSeq = n
+		case metaCommentFlagSeq:
+			st.CommentFlagSeq = n
 		}
 	}
 	if err := rows.Err(); err != nil {
@@ -144,7 +160,8 @@ func LoadState(ctx context.Context, r *sql.DB) (State, error) {
 // Count takes the counts in one read transaction, so the numbers and the newest server numbers agree: what came
 // in after them is counted by the next notice. With photos, pending photos (by the photo queue's own rule) and
 // photos with open reports are counted too, as two more kinds (photos.md 6.4); with places, pending proposals (by
-// the place queue's own rule) as one more (new-places.md 4.5); a kind not counted is 0.
+// the place queue's own rule) as one more (new-places.md 4.5); with comments, pending comments (by the comment
+// queue's own rule) and accepted comments with open reports as two more (comments.md 4.6); a kind not counted is 0.
 func Count(ctx context.Context, r *sql.DB, st State, k Kinds) (Counts, error) {
 	photos := k.Photos
 	tx, err := r.BeginTx(ctx, nil)
@@ -181,10 +198,22 @@ func Count(ctx context.Context, r *sql.DB, st State, k Kinds) (Counts, error) {
 			return Counts{}, err
 		}
 	}
+	if k.Comments {
+		if err := tx.QueryRowContext(ctx, newestCommentSQL).Scan(&c.CommentSeq, &c.CommentFlagSeq); err != nil {
+			return Counts{}, fmt.Errorf("review notice count: %w", err)
+		}
+		if c.Comments, c.NewComments, err = comments.CountQueue(ctx, tx, st.CommentSeq); err != nil {
+			return Counts{}, err
+		}
+		if c.CommentFlags, c.NewCommentFlags, err = comments.CountFlagged(ctx, tx, st.CommentFlagSeq); err != nil {
+			return Counts{}, err
+		}
+	}
 	// A watermark never goes back (the numbers only grow; this is a guard).
 	c.ReportSeq, c.SuggestionSeq = max(c.ReportSeq, st.ReportSeq), max(c.SuggestionSeq, st.SuggestionSeq)
 	c.PhotoSeq, c.FlagSeq = max(c.PhotoSeq, st.PhotoSeq), max(c.FlagSeq, st.FlagSeq)
 	c.PlaceSeq = max(c.PlaceSeq, st.PlaceSeq)
+	c.CommentSeq, c.CommentFlagSeq = max(c.CommentSeq, st.CommentSeq), max(c.CommentFlagSeq, st.CommentFlagSeq)
 	return c, nil
 }
 
@@ -207,6 +236,9 @@ func recordSent(ctx context.Context, db *store.DB, now time.Time, c Counts, k Ki
 	}
 	if k.Places {
 		rows = append(rows, kv{metaPlaceSeq, c.PlaceSeq})
+	}
+	if k.Comments {
+		rows = append(rows, kv{metaCommentSeq, c.CommentSeq}, kv{metaCommentFlagSeq, c.CommentFlagSeq})
 	}
 	return db.Tx(ctx, func(tx *sql.Tx) error {
 		for _, kv := range rows {
@@ -241,6 +273,12 @@ type Notifier struct {
 	Photos bool
 	// Places is PLACES_ENABLED: count new places as one more kind.
 	Places bool
+	// Comments is COMMENTS_ENABLED: count comments and reported comments as two more kinds.
+	Comments bool
+}
+
+func (n *Notifier) kinds() Kinds {
+	return Kinds{Photos: n.Photos, Places: n.Places, Comments: n.Comments}
 }
 
 // Check sends a notice to every reviewer if one is due at now and something new waits; otherwise it does nothing.
@@ -266,7 +304,7 @@ func (n *Notifier) Check(ctx context.Context, now time.Time) error {
 	if !Due(st, now, n.Every) {
 		return nil
 	}
-	c, err := Count(ctx, n.DB.R, st, Kinds{Photos: n.Photos, Places: n.Places})
+	c, err := Count(ctx, n.DB.R, st, n.kinds())
 	if err != nil {
 		return err
 	}
@@ -313,6 +351,9 @@ func (n *Notifier) Check(ctx context.Context, now time.Time) error {
 	if n.Places {
 		attrs = append(attrs, "places", c.Places)
 	}
+	if n.Comments {
+		attrs = append(attrs, "comments", c.Comments, "comment_flags", c.CommentFlags)
+	}
 	log.Info("review notice sent", attrs...)
-	return recordSent(ctx, n.DB, now, c, Kinds{Photos: n.Photos, Places: n.Places})
+	return recordSent(ctx, n.DB, now, c, n.kinds())
 }

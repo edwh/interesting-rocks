@@ -19,6 +19,7 @@ func (s *Server) notifier() *notice.Notifier {
 		Room:      s.Auth.CheckMailRoom,
 		Photos:    s.Cfg.PhotosEnabled,
 		Places:    s.Cfg.PlacesEnabled,
+		Comments:  s.Cfg.CommentsEnabled,
 	}
 }
 

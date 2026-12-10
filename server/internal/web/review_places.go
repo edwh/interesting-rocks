@@ -68,6 +68,7 @@ type PlacePage struct {
 	NextURL                                  string
 	Recent                                   []PlaceRecent
 	T                                        map[string]string
+	CommentsTab                              string // the Comments tab while comments are on
 }
 
 func plt(key string) string { return webtext.Get("page.review.place." + key) }
@@ -298,7 +299,7 @@ a{color:#1d4f91}
 <body>
 <main>
 <h1>{{.Title}}</h1>
-<p><a href="/review">{{.T.to_queue}}</a> · <a href="/review/suggestions">{{.T.to_suggestions}}</a> · <a href="/review/places">{{.T.tab}}</a></p>
+<p><a href="/review">{{.T.to_queue}}</a> · <a href="/review/suggestions">{{.T.to_suggestions}}</a> · <a href="/review/places">{{.T.tab}}</a>{{if .CommentsTab}} · <a href="/review/comments">{{.CommentsTab}}</a>{{end}}</p>
 <p><a href="{{.WaitingURL}}">{{.T.waiting}}</a> · <a href="{{.AcceptedURL}}">{{.T.accepted_tab}}</a></p>
 {{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>
 {{end}}{{if .Counts}}<p>{{.Counts}}</p>

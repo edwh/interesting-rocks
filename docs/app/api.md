@@ -82,6 +82,9 @@ Facts from outside, checked 8 December 2026:
 | E47 | `GET /v1/me/comments` | account | 20.3 |
 | E48 | `DELETE /v1/comments/{id}` | account | 20.4 |
 | E49 | `POST /v1/comments/{key}/flags` | device | 20.5 |
+| E50 | `GET /v1/review/comments`, `GET /v1/review/comment-flags` | reviewer | 20.6 |
+| E51 | `POST /v1/review/comments/decisions` | reviewer | 20.7 |
+| E52 | pages: `/review/comments`, `/review/comments/decide` (and the comments part of `/rules`) | reviewer by cookie / anyone | 20.8 |
 
 E29 to E38 exist only while the server's `PHOTOS_ENABLED` is `1`; otherwise every one of them is 404 like any unknown path,
 and E03 carries no `features` (section 18). E39 to E44 exist only while `PLACES_ENABLED` is `1`, by the same rule (section 19),
@@ -1264,7 +1267,7 @@ and their own answers do not change. Tests: SV-PLACE-08, 09.
 |---|---|---|
 | `/review/places` | GET | The tab Waiting (the queue as HTML, 20 a page): per place the name, the layer chosen or not sure, the position with its method and accuracy, where the phone was (distance, direction, accuracy), each with a `geo:` link (decision I-33); the places on the map nearby as the phone showed them, with the data version; other proposals nearby; the note with its text flags; the days seen and sent; the sender's handle and history; the form of E43 with name, layer (the 18, the sent one chosen), latitude, longitude and description filled; Accept; a reason and Not accept; Mute; and the reviewer's rejections of the last 24 hours with Undo. `?tab=accepted`: the accepted places, newest decided first, each saying whether it is exported, with a reason and Take off the map, and Undo while not exported. |
 | `/review/places/decide` | POST | Form (`item`, `decision`, `name`, `layer`, `lat`, `lon`, `about`, `reason`, `back`, `csrf`): E43, then back to the tab with the result. An empty name or position keeps the sent one. CSRF, origin and `Referrer-Policy: same-origin` as the other review forms. |
-| `/rules` | GET | Anyone, while photos or places are on: the rules for photos (while photos are on), then the part for places (`page.rules.places_*`, while places are on). |
+| `/rules` | GET | Anyone, while photos, places or comments are on: the rules for photos (while photos are on), then the part for places (`page.rules.places_*`, while places are on), then the part for comments (`page.rules.comments_*`, while comments are on; section 20.8). |
 
 Every review page (`/review`, `/review/suggestions`, `/review/photos`, `/review/flags`, `/review/places`) has the tab "New places"
 while places are on. The page draws no image. Session, cookie and CSRF as in section 16. Tests: SV-PLACE-07.
@@ -1364,6 +1367,9 @@ Account. The writer removes a comment, in any state: it becomes `removed`, its t
 Idempotent: 200 `{ "comment": <item> }` each time while the row is kept. Unknown or another account's id: 404 (the phone treats
 it as done). Tests: SV-COMMENT-06.
 
+Deleting the account (E21) deletes every comment of it, accepted ones too, and the reports of comments its devices made
+(decision I-51); E21's `removed` is unchanged. Tests: SV-COMMENT-12.
+
 ### 20.5 E49 `POST /v1/comments/{key}/flags`
 
 Device (no account needed); limit `flag_device`, the one limiter of E34: 10 reports an hour per device, photos and comments
@@ -1373,6 +1379,59 @@ with no control, direction-changing or invisible character (`control_char`), exa
 comment: a repeat is 200 and changes nothing. When three devices have open reports on a comment it is hidden from everyone until
 the reviewer decides. 200 `{ "ok": true }` for the key of any accepted comment, hidden or not; any other key (unknown, pending,
 rejected, removed, taken down) is 404 with the same body. Tests: SV-COMMENT-07.
+
+### 20.6 E50 `GET /v1/review/comments?cursor=&limit=` and `GET /v1/review/comment-flags`
+
+Reviewer (section 13). The queue: pending comments of accounts neither muted nor the store reviewer's, oldest first; `limit`
+1 to 100, default 50; `next` is the server number of the last item (`null` on the last page); a cursor the server did not give
+is 400; `pending` counts the whole queue.
+
+```json
+{ "comments": [ { "key": "Jm3x9Qe2kTzA1bC4dE5fGh", "author": "a1b2c3", "credit": "Jo Bloggs",
+                  "place": { "id": "goldsworthy-12", "layer": "goldsworthy", "name": "Sheepfold at Rydal", "pos": [54.45123, -2.99871] },
+                  "day": "2026-12-08", "createdDay": "2026-12-08", "text": "Call 0161 496 0000 or see www.example.org …",
+                  "flags": ["url", "phone"], "hidden": false } ],
+  "next": null, "pending": 1 }
+```
+
+`author` is the review handle (section 13), never E46's; `place.pos` is the pin as the writer's phone showed it; `flags` names a
+web address, an email address or a phone number found in the text (`url`, `email`, `phone`). The reported list,
+`GET /v1/review/comment-flags`: accepted comments with open reports, one entry a comment, the longest waiting first, at most 100,
+`{ "comments": [ <the item above> + { "devices": 3, "reasons": ["offensive", "private"], "notes": ["…"], "firstDay": "2026-12-08",
+"latestDay": "2026-12-09" } ] }`: how many devices reported it, the reasons given (each once, in E49's order), the words typed,
+and the days of the first and the latest report; `hidden` is true once three devices' reports hide it. Tests: SV-COMMENT-08.
+
+### 20.7 E51 `POST /v1/review/comments/decisions`
+
+Reviewer. One decision a request, body at most 1 KB: `{ "key": "Jm3x9Qe2kTzA1bC4dE5fGh", "decision": "reject", "reason": "personal" }`.
+There is no field for a changed text: a comment is accepted as written or not at all (a `text` sent is ignored, as any unknown
+field).
+
+| `decision` | From | Effect |
+|---|---|---|
+| `accept` | `pending` | `accepted`: in E46 on the next request. |
+| `reject` | `pending` | `rejected`; `reason` required (`bad_reason`): `personal`, `offensive`, `advert`, `off_topic`, `unsafe`, `copied`, `rules`. The writer sees the reason (E47) and keeps the text. |
+| `keep` | `accepted` with open reports | The open reports are answered kept and the comment is shown again. |
+| `take_down` | `accepted` | `taken_down`, its open reports answered so; out of E46 at once; the writer keeps the text. |
+| `undo` | `accepted` or `rejected` | The latest accept, keep or reject of the comment, within 24 hours: an accept or a reject back to `pending` (the reason goes), a keep's reports open again (and the comment hidden again while three devices report it). Otherwise `cannot_undo`. A take-down cannot be undone. |
+
+Response 200 `{ "key": "…", "state": "rejected", "reason": "personal", "hidden": false }`, or 200 `{ "key": "…", "error": "…" }`
+with an item error and nothing changed: `not_found`, `not_pending` (not in a state the decision applies to), `bad_decision`,
+`bad_reason`, `cannot_undo`. A missing `key` or `decision` is 400. The writer is never told who decided. Muting is E24 by the
+handle: the writer's accepted comments leave E46 and their pending ones the queue and the notice at once; their own answers do
+not change; unmute restores. Tests: SV-COMMENT-09, 10.
+
+### 20.8 E52 pages
+
+| Path | Method | Behaviour |
+|---|---|---|
+| `/review/comments` | GET | The tab Waiting (the queue as HTML, 20 a page): per comment the place's name, layer and id, the checklist (`page.review.comment.check_*`), the text in a block that keeps its line breaks (`white-space: pre-line`, `dir="auto"`, escaped, never a link), the days written and sent with the writer's handle, the credit, the text flags; Accept, and Do not use with a reason (the app's `comment.reason.*` words); Mute; and the reviewer's accepts and rejections of the last 24 hours with Undo. `?tab=reported`: the accepted comments with open reports, each with how many phones, the reasons and the words typed, whether it is hidden, Keep it shown and Take it down, and the keeps of the last 24 hours with Undo. There is no field to change a text. |
+| `/review/comments/decide` | POST | Form (`key`, `decision`, `reason`, `back`, `csrf`): E51, then back to the tab with the result (`?done=`). CSRF, origin and `Referrer-Policy: same-origin` as the other review forms. |
+| `/rules` | GET | Anyone, while photos, places or comments are on: after the other parts, the part for comments (`page.rules.comments_*`) while comments are on, with `OWNER_CONTACT_EMAIL`. |
+
+Every review page (`/review`, `/review/suggestions`, `/review/photos`, `/review/flags`, `/review/places`, `/review/comments`) has
+the tab "Comments" while comments are on. No page draws an image: `default-src 'none'` as the other pages. The review notice
+counts new comments and newly reported comments as two kinds of their own (`design/server.md` 8.6). Tests: SV-COMMENT-11, 14.
 
 ## Tests
 

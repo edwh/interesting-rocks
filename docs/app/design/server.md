@@ -309,7 +309,7 @@ transaction, so a failure in one does not stop the rest. After the steps it runs
 | `comments` | only while `COMMENTS_ENABLED=1`: `pending` older than 90 days becomes `expired` (`decided_at` the time of the prune; the text kept for the writer); `removed` rows deleted 30 days after their removal | One reviewer; nothing waits for ever. The writer's other phones learn of a removal meanwhile (`comments.md` 4.7). |
 | `comment_flags` | only while `COMMENTS_ENABLED=1`: decided (`kept`, `taken_down`) older than 180 days after the decision deleted; open ones kept | The privacy notice's promise for reports of comments. |
 | `export_batches`, `corrections` | kept | Public in git once applied. |
-| `meta` rows `review_notice_*` | kept (four rows, six while photos are on, one more while places are on, overwritten in place) | The review notice's state (8.6): times and server numbers, nothing about a person. |
+| `meta` rows `review_notice_*` | kept (four rows, six while photos are on, one more while places are on, two more while comments are on, overwritten in place) | The review notice's state (8.6): times and server numbers, nothing about a person. |
 | `sync_items` | tombstones kept for the account's life | Needed so a deletion is remembered after weeks offline. |
 | Roll-up window sweep | recompute places that have a report whose `day` crossed a window boundary since `meta.last_window_sweep` | Old logs age out of the status. |
 
@@ -690,6 +690,9 @@ restart reads them, so it neither repeats a notice nor loses one. No migration. 
 write of the state: the next check would then send that notice again. While photos are on, two more rows,
 `review_notice_photo_seq` and `review_notice_flag_seq`, are written with the others; with photos off they are neither read for
 anything nor written, so the meta table holds what it held before photos. While places are on, `review_notice_place_seq` likewise.
+While comments are on, `review_notice_comment_seq` (the newest comment number counted: pending comments of writers neither muted
+nor the store reviewer's above it are new) and `review_notice_comment_flag_seq` (the newest report of a comment counted: an accepted
+comment with an open report numbered above it is new) likewise (`comments.md` 4.6).
 
 **First run.** With no state, nothing was ever told, so everything that waits counts as new: if anything waits, the first check sends one
 notice that tells all of it (once); if nothing waits, nothing is sent and nothing is written. So after an upgrade nobody is mailed about
@@ -707,7 +710,8 @@ sign-in may need (I-19). Held back, it waits like a failed send. Each send attem
 subject "Interesting Rocks: {n} new items to review" (n = new report items and suggestions together); the heading; one paragraph with how
 many are new and how many wait in all, report items and suggestions named apart only where there are both ("Newly arrived: 2 report items
 and 1 data source suggestion. Waiting in all: 7 report items and 1 data source suggestion."); with photos the kinds that are not 0,
-in the order report items, suggestions, photos, reported photos, new places (`mail.notice.places_*`), two joined by `mail.notice.and` and more by `mail.notice.list` ("1
+in the order report items, suggestions, photos, reported photos, new places (`mail.notice.places_*`), comments
+(`mail.notice.comments_*`), reported comments (`mail.notice.comment_flags_*`), two joined by `mail.notice.and` and more by `mail.notice.list` ("1
 report item, 1 photo and 1 reported photo"), and n counts them all; a button and the plain link to
 `PUBLIC_URL/review`; "at most once an hour, and only when something new has come in"; who it goes to; the footer of the other mails. It
 holds counts only: no note or detail text, no place name, id or position, no reporter's address or handle. Log lines name the kind and
@@ -1227,3 +1231,18 @@ integration); the reject reasons the reviewer chooses from are the app's own `ph
 `gen-server-text.mjs` copies to the server as well, shown with a capital letter, so the reviewer picks exactly the
 words the sender is told. `/rules` exists only while photos are on. E34's limit `flag_device` counts a repeat. The prune's file sweeps
 use the wall clock (file times), not the injected one.
+
+**Comments (`comments.md` build steps 2 and 3, 10 December 2026).** Package `internal/comments`; handlers
+`api/comments.go` (E45 to E49) and `api/comment_review.go` (E50 to E52); the page `web/review_comments.go`. The text is
+held to a report's note by the same functions (`reports.CleanText`, `HasControl`, `TextFlags`), the credit to a photo's
+(`photo.CreditOK`), the duplicate rule to a place's fold (`places.Fold`), and hiding to `photo.HideAt`: none is copied.
+E46's `author` and E33's are one function, `Server.publicAuthor`; E34 and E49 read their body with one function,
+`readFlagBody`, and share the limiter `flag_device`. The limits are counted in the insert's transaction, in the order
+of `comments.md` 4.4's table: per day, waiting, on one place, in all, then the duplicate. A comment id is unique per
+account (the design's `UNIQUE (user_id, id)`), so another account may use the same id: unlike a proposal, whose id
+becomes a place's. A removal keeps a rejection's reason on the row (only the text is cleared). E50's reported list is
+`GET /v1/review/comment-flags` answering `{ comments: [...] }`; E51 takes one decision a request with E37's shape and
+item errors. Undo of an accept, a keep or a rejection within 24 hours: whichever came last; a take-down cannot be
+undone, and keeps the text for its writer. Account deletion (step 3c) and the download of my data were built in step 2,
+with the comments themselves, so the export's table guard held from the first commit. The corrections export does not
+read the comment tables. `gen-server-text.mjs` copies `comment.reason.*` for the reviewer's choices.

@@ -425,11 +425,22 @@ func TestComments_Create(t *testing.T) {
 		}
 	})
 
-	t.Run("SV-COMMENT-02 with COMMENTS_ENABLED=1 the comment routes of step 2 are E45 to E49, each with who may call it [REQ-22]", func(t *testing.T) {
+	t.Run("SV-COMMENT-02 with COMMENTS_ENABLED=1 the comment routes are E45 to E52, each with who may call it [REQ-22]", func(t *testing.T) {
 		h := commentsOn(t)
 		want := map[string]api.Who{
 			"POST /v1/comments": api.Account, "GET /v1/places/{placeId}/comments": api.Device, "GET /v1/me/comments": api.Account,
 			"DELETE /v1/comments/{id}": api.Account, "POST /v1/comments/{key}/flags": api.Device,
+			"GET /v1/review/comments": api.Reviewer, "GET /v1/review/comment-flags": api.Reviewer, "POST /v1/review/comments/decisions": api.Reviewer,
+			"GET /review/comments": api.Anyone, "POST /review/comments/decide": api.Anyone, "GET /rules": api.Anyone,
+		}
+		n := 0
+		for _, rt := range h.Server.Routes() {
+			if strings.Contains(rt.Pattern, "comment") {
+				n++
+			}
+		}
+		if n != len(want)-1 {
+			t.Errorf("%d comment routes, want %d", n, len(want)-1)
 		}
 		for p, who := range want {
 			found := false

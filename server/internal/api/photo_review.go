@@ -37,16 +37,17 @@ func init() {
 		}
 	})
 	RegisterFeature("rules", func(s *Server) []Route {
-		if !s.Cfg.PhotosEnabled && !s.Cfg.PlacesEnabled {
+		if !s.Cfg.PhotosEnabled && !s.Cfg.PlacesEnabled && !s.Cfg.CommentsEnabled {
 			return nil
 		}
 		return []Route{{Pattern: "GET /rules", Who: Anyone, Page: true, Handler: s.rulesPage}}
 	})
 }
 
-// rulesPage is /rules (photos.md 9.3, new-places.md 6): the rules for photos while photos are on and the part for
-// places while places are on, for anybody, with the owner's contact. It exists only while one of them is on: with
-// both off nobody can send either, the app links to it from nowhere, and the server answers exactly as before.
+// rulesPage is /rules (photos.md 9.3, new-places.md 6, comments.md 6): the rules for photos while photos are on, the
+// part for places while places are on and the part for comments while comments are on, for anybody, with the
+// owner's contact. It exists only while one of them is on: with all off nobody can send any, the app links to it
+// from nowhere, and the server answers exactly as before.
 func (s *Server) rulesPage(w http.ResponseWriter, r *http.Request) {
 	p := web.Page{Title: webtext.Get("page.rules.title")}
 	if s.Cfg.PhotosEnabled {
@@ -59,6 +60,12 @@ func (s *Server) rulesPage(w http.ResponseWriter, r *http.Request) {
 		for _, k := range []string{"head", "seen", "private", "copy", "enforce", "report"} {
 			p.Paragraphs = append(p.Paragraphs, webtext.Get("page.rules.places_"+k))
 		}
+	}
+	if s.Cfg.CommentsEnabled {
+		for _, k := range []string{"head", "own", "people", "safe", "content", "enforce"} {
+			p.Paragraphs = append(p.Paragraphs, webtext.Get("page.rules.comments_"+k))
+		}
+		p.Paragraphs = append(p.Paragraphs, webtext.Format("page.rules.comments_report", "contact", s.Cfg.OwnerContactEmail))
 	}
 	web.Render(w, http.StatusOK, p)
 }
@@ -256,6 +263,7 @@ func (s *Server) reviewPhotosPage(flags bool) http.HandlerFunc {
 		}
 		page := web.BuildPhotoPage(in)
 		page.PlacesTab = web.PlacesTab(s.Cfg.PlacesEnabled)
+		page.CommentsTab = web.CommentsTab(s.Cfg.CommentsEnabled)
 		web.RenderPhotoPage(w, page)
 	}
 }
@@ -270,6 +278,8 @@ func backTo(r *http.Request) string {
 		return "/review/flags"
 	case "places":
 		return "/review/places"
+	case "comments":
+		return "/review/comments"
 	}
 	return "/review"
 }
