@@ -83,4 +83,13 @@ describe('PhotoCarousel', () => {
     expect(w.get('[data-testid=card-credit]').text()).toContain('Artist 2')
     expect(w.get('[data-testid=card-photo-offline]').text()).toBe(t('card.photo_offline'))
   })
+
+  it('CT-PHOTO-04 a person\'s photo carries its key on the slide (data-photo-key) and the data\'s own photos carry none, so a browser test can tell them apart [REQ-22]', async () => {
+    const own = photos(1)[0]!
+    const person: CardPhoto = { ...own, url: 'https://example.test/photos/Jm3x9Qe2kTzA1bC4dE5fGh-t.jpg', people: { key: 'Jm3x9Qe2kTzA1bC4dE5fGh', author: 'x7Qm2LkP0aZr' } }
+    const w = show([own, person])
+    expect(w.get('[data-testid=card-photo]').attributes('data-photo-key')).toBeUndefined()
+    await w.get('[data-testid=card-photo-next]').trigger('click')
+    expect(w.get('[data-testid=card-photo]').attributes('data-photo-key')).toBe('Jm3x9Qe2kTzA1bC4dE5fGh')
+  })
 })

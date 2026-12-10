@@ -201,6 +201,14 @@ describe('proxy to the real server', () => {
     expect(upstreamCalls).toEqual(['GET /account/delete', 'GET /account/delete/confirm?t=x', 'GET /review/signin'])
   })
 
+  it('ST-HOST-20 the public copies of accepted photos and the rules for photos are the server\'s, as on the live address [REQ-22]', async () => {
+    await fetch(url('/photos/Jm3x9Qe2kTzA1bC4dE5fGh-d.jpg'))
+    await fetch(url('/rules'))
+    await fetch(url('/photosish'))
+    await fetch(url('/rulesbook'))
+    expect(upstreamCalls).toEqual(['GET /photos/Jm3x9Qe2kTzA1bC4dE5fGh-d.jpg', 'GET /rules'])
+  })
+
   it('ST-HOST-19 drop-once with a path waits for a request to that path and lets the others through [REQ-08]', async () => {
     await control('proxy', { mode: 'drop-once', path: '/v1/reports' })
     expect((await fetch(url('/v1/me'))).status).toBe(200)

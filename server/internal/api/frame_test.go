@@ -381,6 +381,25 @@ func TestHeaders(t *testing.T) {
 			t.Error("the JSON API sends a page policy")
 		}
 	})
+
+	// Under Referrer-Policy no-referrer a browser sends "Origin: null" with a form post even to its own origin (Fetch,
+	// "serializing a request origin"), and the review forms' origin check refused every one: no decision could be made on
+	// the review pages from a real browser (found by BE-PHOTO-01, 10 December 2026). The review pages that hold forms
+	// send same-origin instead: the browser then names its real origin, and still sends no referrer to another site.
+	// /review/session keeps no-referrer: its address holds the emailed link.
+	t.Run("SV-API-27 the review pages with forms send Referrer-Policy same-origin, so a browser's form post names its origin; the review link's page and every other page keep no-referrer [REQ-10][REQ-14]", func(t *testing.T) {
+		h := testutil.New(t)
+		for _, p := range []string{"/review", "/review/signin", "/review/photos", "/review/flags", "/review/suggestions"} {
+			if got := h.Do("GET", p, "", nil).Header.Get("Referrer-Policy"); got != "same-origin" {
+				t.Errorf("%s: Referrer-Policy %q", p, got)
+			}
+		}
+		for _, p := range []string{"/review/session?t=" + strings.Repeat("A", 43), "/reviewer", "/signin", "/privacy", "/v1/health", "/account/delete"} {
+			if got := h.Do("GET", p, "", nil).Header.Get("Referrer-Policy"); got != "no-referrer" {
+				t.Errorf("%s: Referrer-Policy %q", p, got)
+			}
+		}
+	})
 }
 
 func TestCORS_AllowListOnly(t *testing.T) {

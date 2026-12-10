@@ -292,11 +292,22 @@ func isPagePath(path string) bool {
 	return !isAPI(path) && !isData(path) && !strings.HasPrefix(path, "/.well-known/")
 }
 
+// referrerPolicy is no-referrer everywhere but the review pages that hold forms. Under no-referrer a browser sends
+// "Origin: null" with a form post even to its own origin, so the review forms' origin check (sameOrigin) refused every
+// decision made from a real browser; same-origin lets the browser name its origin and still sends nothing to another
+// site. /review/session keeps no-referrer: its address holds the emailed link.
+func referrerPolicy(path string) string {
+	if (path == "/review" || strings.HasPrefix(path, "/review/")) && path != "/review/session" {
+		return "same-origin"
+	}
+	return "no-referrer"
+}
+
 func (s *Server) securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Referrer-Policy", referrerPolicy(r.URL.Path))
 		if isData(r.URL.Path) {
 			h.Set("Cross-Origin-Resource-Policy", "cross-origin")
 		} else {
