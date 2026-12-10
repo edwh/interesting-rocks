@@ -1,34 +1,35 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-10 December 2026, 15:45 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
+10 December 2026, 16:45 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
 first; the sections after it are the day's history and say when each was true.
 
 ## In one paragraph
 
-The app is public on both stores, free, in every country (the App Store all but mainland China). On Google Play
-version 0.4.0 (40000) has been live since 12:11 on 10 December 2026: photos from people on a visit log, checked by
-the owner before anyone else sees them. On the App Store version 0.4.0 has been live since 15:38 on 10
-December (approved an hour after it was submitted). Both stores now carry photos. The
-server is live at https://interesting-rocks.org at 0.4.0 with photos switched on, and serves place data
+The app is public on both stores, free, in every country (the App Store all but mainland China). Version 0.4.0
+(photos from people on a visit log, checked by the owner before anyone else sees them) has been live on Google
+Play since 12:11 and on the App Store since 15:38 on 10 December 2026. Version 0.5.0 (50000), with which a
+signed-in person can add a place the map does not have (REQ-23), was sent to Google at 16:37 on 10 December and
+is with its review; its iPhone and iPad build was made at 16:34 and goes to App Review next. The server is
+live at https://interesting-rocks.org at 0.5.0 with photos and adding places switched on, and serves place data
 `2026-11-30.3.0b88d728` (119,573 places, 18 layers); it mails the reviewers when something new waits for review,
-at most once an hour. Proposing a place the map does not have (REQ-23) is designed and built as far as its
-screens, on the branch `new-places`, and is being tested. The source is this branch, pushed as `main` of the
-private repository (remote `app`). No advertisement is served yet: Google has not approved the firm's advertising
-account, and until it does its consent kit offers no form for the app, so the app asks Google for nothing and the
-strip shows the app's own line.
+at most once an hour. An added place is checked by the owner on the review pages and joins the map for everyone
+only with the next data update, which the operator runs ("Adding a place" below). The source is this branch,
+pushed as `main` of the private repository (remote `app`). No advertisement is served yet: Google has not
+approved the firm's advertising account, and until it does its consent kit offers no form for the app, so the app
+asks Google for nothing and the strip shows the app's own line.
 
-## Where it stands now (10 December, 15:45)
+## Where it stands now (10 December, 16:45)
 
 **Live.** Android 0.4.0 on Google Play: production, open testing and internal testing, published at 12:11 on 10
 December (0.3.2 at 06:34, 0.3.1 at 05:09; `play-release.md`; Google's Deep links page says "All links working"). iPhone and iPad 0.4.0,
 build 40000.361, on the App Store since 15:38 on 10 December (`ios-release.md`, `store/app-store.md`):
-`https://apps.apple.com/gb/app/interesting-rocks/id6845099286`. The server at 0.4.0 (redeploys 5 to 8 in the
+`https://apps.apple.com/gb/app/interesting-rocks/id6845099286`. The server at 0.5.0 (redeploys 5 to 9 in the
 private `hosting.md`): it answers the two files that let the emailed sign-in link open the app
 (`/.well-known/assetlinks.json` and `/.well-known/apple-app-site-association`), it sends the review notice, its
 review pages' forms work from a real browser (a fault live until 07:47 on 10 December: every decision was refused
 as "expired", because the pages forbade the browser to name its origin; found by the first browser test that acts
-as the reviewer, SV-API-27), and it has photos switched on (below).
+as the reviewer, SV-API-27), and it has photos and adding places switched on (below).
 The website, whose calls are "Get the app on Google Play" and "Get the app on the App Store"
 (`scripts/site/android-store-url.txt`, `ios-store-url.txt`), with the owner's section "Why" in his own words and,
 since 05:32 on 10 December, the new pins for Listed buildings and Museums.
@@ -133,20 +134,46 @@ lists ten choices made for the owner. Where it stands (10 December, 12:15):
 
 **Adding a place the map does not have** (the owner, 9 December: "For later: submit a new place. User should
 always see their own submissions even if rejected but need review before public"; 10 December: "Does it let you
-add places yet?"; REQ-23). Designed in `design/new-places.md` (decisions I-32, I-44 to I-46). Built on the branch
-`new-places` (checkout `../goldsworthy-map-photos`; not merged here, so that a fix to 0.4.0 can go out without
-it): its steps 1 to 7 are done (words and fixtures; the server with migration 0006, E39 to E44, the review tab
-"New places", the notice, the export and the data build's new source; the phone's storage, queue and screens;
-all behind `PLACES_ENABLED` and `features.places`). Running: step 8, the browser tests BE-PLACE-01 to 05
-(the agent "photos-e2e"). Then: step 9 on the emulator, merge, `make verify`, a version of its own, release
-(the privacy notice and the server first). Pictures of its screens: `build/places/` (not in git). Its section 10
-lists ten choices made for the owner.
+add places yet?"; REQ-23). Designed in `design/new-places.md` (decisions I-32, I-44 to I-46): a signed-in person
+puts a place on the map (at the phone's position when that is good to 50 m, or by moving the map under a cross),
+chooses a layer or "I am not sure", and gives a name and a note; it is on their own map at once as a square pin
+and under Your places, "Added by you", in every state; the owner checks it on the review pages (the tab "New
+places"); an accepted place joins the map for everyone with the next data update, credited "Added through
+Interesting Rocks" under CC0 with no name; all behind a switch on the server. Its section 10 lists ten choices
+made for the owner. Where it stands (10 December, 16:45):
+
+- **Built, by the plan's steps 1 to 9,** and merged here (merge a278114): the words and fixtures; the server
+  (migration 0006, E39 to E44, the review tab, the notice, the export and the data build's new source); the
+  phone's storage, queue and screens; the browser tests BE-PLACE-01 to 05; the emulator scenarios EM-PLACE-01 to
+  03 on the full database (the last whole emulator run passed 27 of 27). `make verify` passed in full on the
+  0.5.0 commit 6d27448 at 16:26 on 10 December (1,959 app unit tests; 158 browser tests with photos and places
+  on).
+- **The server** has run 0.5.0 since 16:13 and with `PLACES_ENABLED=1` since 16:26 (redeploy 9 in the private
+  `hosting.md`); the privacy notice's section "Places you add" went live with it. One proposal was sent through
+  the live server as the store-reviewer test account and removed again. To switch adding places off: take the
+  line out of the server's settings and restart the unit; the apps then hide it.
+- **Android:** the signed release was checked on the emulator against the live server as the store-reviewer test
+  account at 16:35 (the update over 0.4.0; signed out, "Add a place" leads to Sign in and carries on after it; a
+  place put by hand, stored by the server as waiting, drawn as a square pin, listed, and removed again; photos
+  as before; no crash), and sent to Google at 16:37 with no declaration changed (`store/play-declarations.md`,
+  section 20; `play-release.md`). It is with Google's review.
+- **iPhone and iPad:** build 50000.364 was made and uploaded at 16:34 (pipeline 76, the thirteenth Mac run, 7
+  minutes) and is being processed by Apple; then TestFlight, its App Store version and App Review
+  (`ios-release.md`). No App Privacy answer changes (`store/app-store.md`, section 14). NOT tried on a real
+  iPhone or iPad by anyone of this project: the form with the keyboard, and "Use my position" outdoors.
+- **When the owner accepts a place** it is public only after a data update, which is the operator's to run
+  (`design/new-places.md`, section 5.2): on the server `rocks-server export-corrections`; here `node
+  scripts/layers/apply-corrections.mjs FILE --write`, which writes the place into
+  `scripts/layers/app-places.json`; then the data build and its publication as for any data update. Nobody has
+  done this with a real place yet: the first accepted place is its proof on the live system (the round trip is
+  covered by SV-PLACE-14 and BE-PLACE-04).
+- **Not built:** photos with a proposal, and changing a proposal after it is sent (the design's stage two).
 
 **CircleCI is for the iPhone and iPad build only** (the owner, 10 December: "Android should be testable locally,
 don't need that. CI is only for IOS test and build."). A push starts nothing there. The gate for everything else
 is `make verify` on this machine: it passed in full on the commit that holds the released 0.3.1 app and the
-server with the review notice (10 December, 05:05), and on the 0.3.2 commit (05:52). Mac runs so far: 11 of the
-`ios-testflight` workflow.
+server with the review notice (10 December, 05:05), on the 0.3.2 commit (05:52), on the photos commit (09:29)
+and on the 0.5.0 commit (16:26). Mac runs so far: 13 of the `ios-testflight` workflow.
 
 **The review notice** (the owner, 10 December: "Add email review notification, no more than once per hour";
 decision I-40, `design/server.md` 8.6). Live since 04:46 on 10 December. One mail to each reviewer's address when
@@ -180,19 +207,23 @@ advert.
 
 **Watching, as background commands of the lead session** (they end with it; start them again from the private
 notes' folder): `node keepalive/keepalive.mjs` (a page every seven minutes in the Play Console's and the
-advertising account's browsers; Apple's browser was signed out by Apple at 23:38 on 9 December and only the
-owner can sign in again, but everything so far has gone through Apple's API); `node admob/wait-approval.mjs 10`
+advertising account's browsers; Apple's website ends a session in the visible browser about eight hours after
+a sign-in whatever is done to keep it, the last sign-in was the owner's at 14:25 on 10 December, and only he can
+give another; only the App Privacy answers have needed the website, everything else goes through Apple's API); `node admob/wait-approval.mjs 10`
 (stops when the home page no longer says the account is not approved). A look at Google Play's state:
 `node play/review-state.mjs`; at the App Store's: `node ios/store-state.mjs`; at the App Store's countries:
 `node ios/store/avail-state.mjs`.
 
 **Next, in this order.**
 
-1. (Done: 0.4.0 with photos is live on both stores. Watch the review page and the notice mail for the first real
-   photo; the owner has not yet tried the feature on a real iPhone.)
-2. Adding a place: finish and release it ("Adding a place" above).
-3. Photos on a visit log: follow the build plan in `design/photos.md`, section 16; the dependencies (Uppy, the
-   camera plugin) are added by whoever runs the build, between steps (decision I-16).
+1. Version 0.5.0 (adding a place): Google's review, then Apple's ("Adding a place" above). When both stores
+   carry it, publish the website, whose home page then says that photos and adding a place are in the app (it
+   is built and tested at commit 6d27448 and not yet published; the live page still lists both as coming).
+2. Watch the review page and the notice mail for the first real photo and the first real place. An accepted
+   place needs a data update to be public ("Adding a place" above). The owner has not yet tried either feature
+   on a real iPhone.
+3. Comments (stage B of `design/photos.md`), then photos with a proposal (`design/new-places.md`, stage two):
+   neither is built, and the owner has asked for neither since.
 4. When the advertising account is approved: start the newest release build on the emulator in the UK and check
    that Google's form appears, that Settings then has "Advertising choices", and that an advert fills; press
    "Verify app" for each app in its AdMob settings (the button is live although its row is marked as switched
@@ -223,11 +254,15 @@ the person's dot can sit under the card; under the "Show where you are" dialog t
 beneath the dimmed layer and the map moves; the slot is not dimmed under the app's own dialogs; Back from Your
 places goes to the Menu, not to the map; on a place card the "Marked as visited" message covers the Log a visit
 and Want to visit row for a few seconds, which invites a stray tap; with the default quiet hours (22:00 to
-07:00) nobody testing alerts at night sees one, which is the app's rule and not a fault.
+07:00) nobody testing alerts at night sees one, which is the app's rule and not a fault; while a search "Within 10 miles of ..." is on, its panel stays over
+the top of the map in pick mode (placing a new place or correcting a position), so part of the map is covered
+until the person closes it.
 
 **For the owner.** Nothing holds work up (the CircleCI credits were bought on 10 December). None of this is
 blocking: the ten choices made for him in the design of photos (`design/photos.md`, section 17: the licence, what
-deleting an account does to photos, the limits, where photo files are backed up); whether "Do not consent" should mean no Google advertisements at all
+deleting an account does to photos, the limits, where photo files are backed up); the ten made for him in the
+design of adding a place (`design/new-places.md`, section 10: public only at a data update, CC0 with no name,
+which layers are open, the limits); whether "Do not consent" should mean no Google advertisements at all
 (today Google's kit then allows its limited ones, and the app shows them; the privacy notice allows that);
 whether adverts should be asked for outside the United Kingdom and Europe, where the app asks for none today
 (reading 29; it would need the rule, the privacy notice's sentence and, for some American states, Google's

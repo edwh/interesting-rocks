@@ -630,3 +630,26 @@ and approved and published at 12:11:
   before anyone else sees it. Report this photo: under any photo credited 'via Interesting Rocks' in the photo viewer."
   The address, the empty password and the full-access certification are unchanged.
 - **Permissions**: none new; the Console asked for no declaration.
+
+## 20. With places added by people (decision I-32), written 10 December 2026: nothing to enter for 0.5.0
+
+Version 0.5.0 (50000) lets a signed-in person add a place the map does not have (`design/new-places.md`). No answer
+in the Console changes with it (that file, section 6):
+
+- **Data safety.** What a person sends with a place (its name, its layer, a note, the day, where it is and, when it
+  was put by hand, the phone's own position unless they untick that) is "Other user-generated content" and
+  "Location, Precise", both declared since 9 December as collected, not shared, optional, app functionality. No row
+  is added.
+- **Content rating.** The answers of section 19 stand. Every place is checked by a person before anyone else sees
+  it; an added place carries no name of its sender; a public place of any source takes a visit log, which is how a
+  wrong one is reported.
+- **Permissions.** The bundle's permissions are exactly those of 0.4.0 (compared with aapt2 before the upload); the
+  Console asked for no declaration.
+- **App access.** The design would add "New places: Menu, Add a place; checked on the review pages before anyone
+  else sees them." The field holds at most 500 characters and holds 493 (section 19), so the sentence was NOT added.
+  The test account can add a place without it (the row is in the Menu in plain sight), and its places are never
+  queued for review or published. If Google asks how to reach it, shorten the sentence about photos to make room.
+- **Privacy policy.** The notice at the same address gained its section "Places you add" at 16:13 UTC on 10 December
+  2026, before the build was sent.
+
+Sent to Google with the release at 16:37 UTC on 10 December 2026 (`play-release.md`).

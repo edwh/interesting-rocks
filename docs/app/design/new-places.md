@@ -2,8 +2,9 @@
 
 Owner: this file. It settles what I-32 left open. Where it changes another design file (`server.md`, `api.md`, `ux.md`,
 `data.md`, `architecture.md`, `testing.md`, the privacy notice, the store files), the build step that does the work
-brings that file into line; until then this file wins for proposed places. Written 10 December 2026, on paper only:
-nothing here is built.
+brings that file into line; until then this file wins for proposed places. Written 10 December 2026 and built the
+same day by the plan of section 9: steps 1 to 9 are merged, and step 10 (the release, as version 0.5.0) was begun at
+16:13 UTC; where it stands is in `../handover.md`. Stage two (step 11) is not built.
 
 The owner's words: "For later: submit a new place. User should always see their own submissions even if rejected but
 need review before public." (9 December 2026). "Does it let you add places yet?" (10 December 2026). How he works:
@@ -461,6 +462,10 @@ side by side: the server (2, 3), the data pipeline (4, after 2's migration exist
     declarations' reasons and review notes of section 6. The first accepted place then goes through steps 5.1 to 5.3
     by the owner's hand. Cannot be proved without a real phone: Use my position outdoors with real GPS; the form and
     the keyboard on an iPhone and an iPad (the next iPhone build carries it; no native change, one Mac run).
+    Done on 10 December 2026 as version 0.5.0: the notice and the server at 16:13 UTC, the switch at 16:26, one
+    proposal through the live server by the stores' test account, the release build checked on the emulator against
+    the live server, then the stores (`../handover.md`). The App access text on Google Play did not gain its sentence:
+    the field was full (`../store/play-declarations.md`, section 20).
 11. **Stage two: photos with a proposal** (its own follow-up of this file), then editing a waiting proposal if asked.
 
 ## 10. For the owner
