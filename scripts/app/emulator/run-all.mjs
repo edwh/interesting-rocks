@@ -5,7 +5,7 @@
 // started it, the emulator. Prints PASSED or FAILED (or SKIPPED, which is not a pass; STRICT=1 makes a skip a failure).
 // Exit 0 = passed or skipped, 1 = failed. IR_TEST_SERVER set: that server is used and none is started.
 //
-//   node scripts/app/emulator/run-all.mjs [--keep-running] [--no-alerts] [--only EM-ALERT-10,EM-ALERT-12]
+//   node scripts/app/emulator/run-all.mjs [--keep-running] [--no-alerts] [--long] [--only EM-ALERT-10,EM-ALERT-12]
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -17,6 +17,8 @@ import { TEST_SERVER_PORT, startTestServer } from './lib/testserver.mjs'
 const here = dirname(fileURLToPath(import.meta.url))
 const keep = process.argv.includes('--keep-running')
 const onlyOldScenarios = process.argv.includes('--no-alerts')
+/** --long: the long scenarios too (EM-ALERT-14 and 15, about 40 minutes more); --only names them one by one. */
+const withLong = process.argv.includes('--long')
 /** --only ID,ID: run just the scripts that hold those scenarios (for a rerun of what failed). */
 const onlyArg = process.argv[process.argv.indexOf('--only') + 1]
 const only = process.argv.includes('--only') && onlyArg ? new Set(onlyArg.split(',')) : null
@@ -36,6 +38,9 @@ const SCENARIOS = [
   ['em-alert-real.mjs', ['EM-ALERT-11']],
   ['em-alert-silence.mjs', ['EM-ALERT-12']],
   ['em-alert-background.mjs', ['EM-ALERT-13']],
+  // Long scenarios (15 to 25 minutes each): run only when named with --only, or all of them with --long.
+  ['em-alert-coarse.mjs', ['EM-ALERT-14'], { long: true }],
+  ['em-alert-idle.mjs', ['EM-ALERT-15'], { long: true }],
 ]
 const ALERT_IDS = SCENARIOS.filter(([f]) => f.startsWith('em-alert-')).flatMap(([, ids]) => ids)
 
@@ -44,7 +49,8 @@ let skipped = false
 const started = Date.now()
 
 function run(file, args = []) {
-  const r = spawnSync('node', [join(here, file), ...args], { stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', timeout: 20 * 60_000 })
+  const long = SCENARIOS.find(([f]) => f === file)?.[2]?.long === true
+  const r = spawnSync('node', [join(here, file), ...args], { stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', timeout: (long ? 40 : 20) * 60_000 })
   process.stdout.write(r.stdout ?? '')
   return { status: r.status, out: r.stdout ?? '' }
 }
@@ -131,7 +137,7 @@ try {
   const missing = [FIXTURE_APK, REAL_APK].filter((f) => !existsSync(f))
   if (missing.length && !onlyOldScenarios) throw new Error(`the alert scenarios need ${missing.join(' and ')}: run make apk-emulator first`)
 
-  const chosen = SCENARIOS.filter(([file, ids]) => !(onlyOldScenarios && file.startsWith('em-alert-')) && (only === null || ids.some((id) => only.has(id))))
+  const chosen = SCENARIOS.filter(([file, ids, o]) => !(onlyOldScenarios && file.startsWith('em-alert-')) && (only === null ? !o?.long || withLong : ids.some((id) => only.has(id))))
   if (chosen.some(([file]) => file === 'em-alert-actions.mjs') && !process.env.IR_TEST_SERVER) {
     console.log('== the test server ==')
     testServer = await startTestServer({ port: TEST_SERVER_PORT, reviewEmail: REVIEW_EMAIL })

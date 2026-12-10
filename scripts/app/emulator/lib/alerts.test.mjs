@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
-import { WALK_MPS, approach, distM, metresEast, metresNorth, nextLeg, parseNotifications } from './alerts.mjs'
+import { WALK_MPS, approach, distM, highRuns, metresEast, metresNorth, nextLeg, parseNotifications } from './alerts.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const single = readFileSync(join(here, 'fixtures', 'shade-single.txt'), 'utf8')
@@ -77,4 +77,17 @@ test('ST-EMAL-07 a walk goes at walking pace: each leg is at most 4 m/s times th
   assert.notEqual(nextLeg(from, to, { sinceMs: 36_000 }), to)
   // A request with a minimum distance of 30 m: no leg is shorter than the minimum given.
   assert.ok(Math.abs(distM(from, nextLeg(from, to, { sinceMs: 1000, minM: 35 })) - 35) < 0.01)
+})
+
+test('ST-EMAL-08 the plans the plugin applied are read as runs of high accuracy: a repeat of high continues a run, a balanced plan ends it, one still on ends at the end [REQ-12]', () => {
+  const plans = [
+    { at: 0, priority: 'balanced' },
+    { at: 10, priority: 'high' },
+    { at: 20, priority: 'high' },
+    { at: 130, priority: 'balanced' },
+    { at: 140, priority: 'balanced' },
+    { at: 700, priority: 'high' },
+  ]
+  assert.deepEqual(highRuns(plans, 800), [{ from: 10, to: 130, ms: 120 }, { from: 700, to: 800, ms: 100, open: true }])
+  assert.deepEqual(highRuns([{ at: 5, priority: 'balanced' }], 50), [])
 })

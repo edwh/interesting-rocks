@@ -499,4 +499,66 @@ export function saveText(name, text) {
   return file
 }
 
+// ---- a phone whose GPS finds nothing (indoors, in a drawer) -------------------------------------------------------------
+
+/**
+ * Puts Android's test provider in place of the emulator's GPS: with no position set on it, a request of high accuracy
+ * gets nothing, as a phone indoors gets no GPS. (The emulator's own GPS repeats the last position sent through the
+ * console at every request's interval, so a burst would otherwise always find a precise position.) The shell needs the
+ * mock-location permission for it. Always call `restoreGps` in a finally.
+ */
+export function silenceGps() {
+  sh('appops set com.android.shell android:mock_location allow')
+  sh('cmd location providers add-test-provider gps --supportsAltitude --supportsSpeed --supportsBearing')
+  sh('cmd location providers set-test-provider-enabled gps true')
+}
+
+/** One position from the test provider that stands in for GPS (after `silenceGps`), with the accuracy given. */
+export function gpsTestFix(lat, lon, acc) {
+  sh(`cmd location providers set-test-provider-location gps --location ${lat},${lon} --accuracy ${acc}`)
+}
+
+/** Takes the test provider away (the emulator's own GPS comes back) and the shell's mock-location permission with it. */
+export function restoreGps() {
+  sh('cmd location providers remove-test-provider gps', { allowFail: true })
+  sh('appops set com.android.shell android:mock_location default', { allowFail: true })
+}
+
+/**
+ * The plugin's log of every plan it applies (`IrAlertsPlan` lines), on or off; read with `planLog`. Turning it on also
+ * makes the log buffer 16 MB, so that the lines of a scenario of 15 minutes or more are still there at its end.
+ */
+export function setPlanLog(on) {
+  if (on) adb(['logcat', '-G', '16M'], { allowFail: true })
+  debugBroadcast('PLAN_LOG', { on: ['z', on] })
+}
+
+/** The plans the plugin applied since `since` (device epoch ms): [{ at, level, priority, intervalMs }]. */
+export function planLog(since = 0) {
+  const text = adb(['logcat', '-d', '-v', 'epoch', '-s', 'IrAlertsPlan:D'], { allowFail: true, timeout: 60_000 })
+  const out = []
+  for (const line of text.split('\n')) {
+    const m = /plan level=(\d+) (\w+) interval=(\d+)/.exec(line)
+    if (!m) continue
+    const at = Math.round(Number(line.trim().split(/\s+/)[0]) * 1000)
+    if (at >= since) out.push({ at, level: Number(m[1]), priority: m[2], intervalMs: Number(m[3]) })
+  }
+  return out
+}
+
+/** Runs of high accuracy in a sequence of plans [{ at, priority }], up to `endAt`: [{ from, to, ms }] (an open run ends at endAt). */
+export function highRuns(plans, endAt) {
+  const runs = []
+  let open = null
+  for (const p of plans) {
+    if (p.priority === 'high' && open === null) open = p.at
+    else if (p.priority !== 'high' && open !== null) {
+      runs.push({ from: open, to: p.at, ms: p.at - open })
+      open = null
+    }
+  }
+  if (open !== null) runs.push({ from: open, to: endAt, ms: endAt - open, open: true })
+  return runs
+}
+
 export { appPid, beacons, forceStop, launch, sleep, until, waitBeacon, waitReady, existsSync, dirname, homedir, SERIAL, spawnSync }
