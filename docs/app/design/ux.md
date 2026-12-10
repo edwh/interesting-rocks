@@ -455,7 +455,7 @@ style's own attribution field. (REQ-13)
 | Starting | S-01 screen, then the map |
 | Drawing is slow (over 400 ms) | `map.loading` pill above the bottom row, `role=status` |
 | Offline | `map.offline` chip (top right, 32 px tall, tappable, 48 px target) opening a small dialog with `map.offline_title` and `map.offline_body` |
-| Nothing in view | `map.empty_hint` chip, centred |
+| Nothing in view | `map.empty_hint` chip, centred. When the view's centre is outside the places' area (`GB_BOUNDS`, the data's own box: the near Continent, the open sea, the west of Ireland) the chip reads `map.empty_far` instead, with a `map.empty_far_show` button that fits the first view (the whole country) |
 | Text search active | `map.search_chip` under the top bar with a clear button; the map shows only matches |
 | Exploring on | `map.exploring` pill with a Stop button (S-16) |
 | Overview map file missing or broken | The plain background `--map-bg` shows with pins, position and distances; a chip reads `map.overview_off` (once per run, tappable, closes itself after 6 s) |
@@ -476,6 +476,7 @@ Tests:
 - [browser e2e] Pins and clusters are drawn from the fixture database with the network off
 - [browser e2e] Tap on a cluster zooms; tap on a pin opens its card; overlapping pins open the chooser
 - [browser e2e] Attribution is visible and opens Credits
+- [app unit] an empty view outside the places' area says where they are, with its button; inside it the ordinary note (CU-FAR-02, CT-PILLS-03, CT-PAGE-11; browser: BE-MAP-01c over Paris, BE-MAP-01b over the North Sea)
 - [browser e2e] Opening `#<id>` of a place on a layer that is off shows its card and does not change saved layers
 - [emulator] Map shows pins on the full database after first start
 
@@ -514,6 +515,19 @@ near me keep following. On Android the phone is asked for a position every 2 sec
 (`lib/adapters/position/phone.ts`; it was every 20, by the plugin's default, and the map moved in jumps); an iPhone
 gives positions as they come. A "GPS ±{n} m" chip sits above the button while following; if no fix arrives for
 30 s the chip reads `loc.lost`. Accuracy is always in metres.
+
+Far from the places (10 December 2026, after the app was offered in every country). A position outside the map's
+area (`MAX_PAN_BOUNDS`, the box the map can be dragged in; `outsideMapArea` in `lib/map/rules.ts`) is one the map
+cannot show: sent there, the map's limit would hold it at its nearest corner, in open sea, at every position. So a
+tap on Locate with such a position does not go to the person and does not follow: the map shows the whole country
+(the first view) and the snackbar `loc.far`; the button stays `idle`, and a later tap does the same. A position
+outside the area that arrives while the map follows ends the following, with the same note. A start with location
+allowed leaves the map alone (the person asked for nothing). "My location" in Places near (S-06) there sets no start
+point (its circle would be empty and out of reach) and shows the same note; the list sorted by nearest is unchanged.
+The one-time card offering alerts (I-27) comes when the tap has its first position, and not when that position is
+outside the area. A later position inside the area (the person has travelled) and everything works as above. The map
+never centres on such a position, whoever asks (`MapController.centreOn`). A person inside the area but outside the
+places' area (Paris, Brussels) is followed as anywhere else; the empty map there says where the places are (S-03).
 
 ```
  +---------------------------------+
@@ -577,6 +591,8 @@ Tests:
 - [app unit] a second refusal chooses the "Location is off" dialog, not the explainer
 - [app unit] zoom to me (I-26): asked and waiting, already allowed at the start, opened by a link, the map moved first, a card open (AU-LOCFLOW-06 to 10, AU-LOC-44, CT-MAP-27d)
 - [browser e2e] one tap on Locate and the permission: centred at zoom 15 or more and following; a start with location allowed opens on the position without following (BE-LOCATE-01, 02)
+- [app unit] far from the places: Locate shows the whole country with `loc.far` and does not follow, also after waiting for the position; following ends on a position outside the map's area; the start leaves the map alone; the map never centres on such a position; My location sets no start point; no offer of alerts (CU-FAR-01, 03, AU-LOCFLOW-11 to 14, CT-MAP-26b, AU-NEAR-10, CT-PAGE-09, CT-PAGE-10)
+- [browser e2e] a person in New York taps Locate: the note, Britain in view, not following, the map still while positions arrive; in Kendal it follows (BE-LOCATE-05); My location there: the note and no circle (BE-NEAR-03)
 - [component] LocateButton shows the right accessible name and chip for each state
 - [browser e2e] With an injected position and the network off, Locate shows the dot, centres, follows, and stops on drag
 - [browser e2e] Permission denied shows the dialog and no console error (`BUG-008`)
