@@ -1045,10 +1045,11 @@ func TestPhotos_Routes(t *testing.T) {
 			"GET /v1/review/photos": api.Reviewer, "POST /v1/review/photos/decisions": api.Reviewer,
 			"GET /review/photos": api.Anyone, "POST /review/photos/decide": api.Anyone, "GET /review/photos/{key}/{size}": api.Anyone,
 			"GET /v1/review/flags": api.Reviewer, "GET /review/flags": api.Anyone,
+			"POST /v1/photos/{key}/flags": api.Device, "GET /rules": api.Anyone,
 		}
 		seen := 0
 		for _, rt := range h.Server.Routes() {
-			if !strings.Contains(rt.Pattern, "photos") && !strings.Contains(rt.Pattern, "flags") {
+			if !strings.Contains(rt.Pattern, "photos") && !strings.Contains(rt.Pattern, "flags") && !strings.Contains(rt.Pattern, "/rules") {
 				continue
 			}
 			seen++

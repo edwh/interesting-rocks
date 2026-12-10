@@ -9,11 +9,13 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"interestingrocks/internal/photo"
 	"interestingrocks/internal/reports"
@@ -39,8 +41,10 @@ func init() {
 			{Pattern: "DELETE /v1/photos/{id}", Who: Account, Handler: p.remove},
 			{Pattern: "GET /v1/places/{placeId}/photos", Who: Device, Handler: p.ofPlace},
 			{Pattern: "GET /photos/{file}", Who: Anyone, Limits: []Limit{{"data_ip", ByIP}}, Handler: p.publicFile},
+			{Pattern: "POST /v1/photos/{key}/flags", Who: Device, BodyCap: 4 << 10, Limits: []Limit{{"flag_device", ByDevice}}, Handler: p.flag},
 		}
 	})
+	RegisterLimiter("flag_device", fixed(10, 10.0/3600))
 	RegisterPrune("photos", func(ctx context.Context, s *Server) error {
 		if !s.Cfg.PhotosEnabled {
 			return nil
@@ -503,6 +507,58 @@ func (p *photoAPI) publicFile(w http.ResponseWriter, r *http.Request) {
 	h.Set("ETag", `"`+key+"-"+size+`"`) // a key's files are written once and never change
 	h.Set("Cross-Origin-Resource-Policy", "cross-origin")
 	p.serveCopy(w, r, key, size)
+}
+
+type flagBody struct {
+	Reason *string `json:"reason"`
+	Note   *string `json:"note"`
+}
+
+// flag is E34: a device, signed in or not, reports an accepted photo. One report per device and photo (a repeat is
+// 200 and changes nothing); three devices' open reports hide the photo until the reviewer decides. 404 for any key
+// that is not an accepted photo, the same for every reason.
+func (p *photoAPI) flag(w http.ResponseWriter, r *http.Request) {
+	dev, _ := DeviceFrom(r.Context())
+	key := r.PathValue("key")
+	if !keyRE.MatchString(key) {
+		p.s.WriteError(w, r, NotFound())
+		return
+	}
+	var b flagBody
+	if err := ReadJSON(r, &b); err != nil {
+		p.s.WriteError(w, r, err)
+		return
+	}
+	if b.Reason == nil {
+		p.s.WriteError(w, r, BadRequest("reason", "reason is required."))
+		return
+	}
+	if !slices.Contains(photo.FlagReasons, *b.Reason) {
+		p.s.WriteError(w, r, Invalid("reason", "bad_value", "reason is not one of the reasons of a report."))
+		return
+	}
+	var note *string
+	if b.Note != nil {
+		n := reports.CleanText(*b.Note)
+		switch {
+		case utf8.RuneCountInString(n) > photo.MaxFlagNote:
+			p.s.WriteError(w, r, Invalid("note", "bad_length", "note is at most 300 characters."))
+			return
+		case reports.HasControl(n, true):
+			p.s.WriteError(w, r, Invalid("note", "control_char", "note holds a character that is not allowed."))
+			return
+		}
+		note = &n
+	}
+	_, err := photo.Flag(r.Context(), p.s.DB, p.s.Clock.Now(), key, dev.ID, *b.Reason, note)
+	switch {
+	case errors.Is(err, photo.ErrNotFound):
+		p.s.WriteError(w, r, NotFound())
+	case err != nil:
+		p.s.WriteError(w, r, err)
+	default:
+		WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	}
 }
 
 // SweepPhotoTemp deletes uploads left in PHOTO_DIR/tmp more than an hour old (a stopped server's), and says how many.

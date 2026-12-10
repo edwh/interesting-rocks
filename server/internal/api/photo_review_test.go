@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"html"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -543,12 +544,185 @@ func TestPhotoReviewNotice(t *testing.T) {
 	})
 }
 
+// flagBy sends E34 from a device.
+func flagBy(h *testutil.Harness, d testutil.Device, key string, body map[string]any) *testutil.Response {
+	h.T.Helper()
+	return h.Do("POST", "/v1/photos/"+key+"/flags", d.Token, body)
+}
+
+func TestPhotoFlags(t *testing.T) {
+	t.Run("SV-PHOTO-14 E34: any device reports an accepted photo once; three devices hide it until decided; keep shows it again and undo reopens; take down deletes its files; the rules of the body; 10 an hour per device [REQ-22]", func(t *testing.T) {
+		h, rv := photoReviewHarness(t)
+		a := rkAccount(h, alice)
+		k := uploadKey(t, h, a, 1)
+		pending := uploadKey(t, h, a, 2)
+		decidePhoto(t, h, rv, k, "accept", "")
+		var d []testutil.Device
+		for i := 1; i <= 5; i++ {
+			d = append(d, h.NewDeviceFrom(fmt.Sprintf("192.0.2.%d:1234", i)))
+		}
+		offensive := map[string]any{"reason": "offensive", "note": "  Rude words on the sign.  "}
+
+		if res := h.Do("POST", "/v1/photos/"+k+"/flags", "", offensive); res.Status != 401 {
+			t.Fatalf("no device: %d", res.Status)
+		}
+		for name, key := range map[string]string{"pending": pending, "unknown": "AAAAAAAAAAAAAAAAAAAAAA", "malformed": "x"} {
+			if res := flagBy(h, d[0], key, offensive); res.Status != 404 {
+				t.Errorf("%s: %d", name, res.Status)
+			}
+		}
+		for _, c := range []struct {
+			body   map[string]any
+			status int
+			field  string
+		}{
+			{map[string]any{}, 400, "reason"}, {map[string]any{"reason": "ugly"}, 422, "reason"},
+			{map[string]any{"reason": "other", "note": strings.Repeat("é", 301)}, 422, "note"},
+			{map[string]any{"reason": "other", "note": "a‮b"}, 422, "note"},
+		} {
+			if res := flagBy(h, d[0], k, c.body); res.Status != c.status || res.Str("field") != c.field {
+				t.Errorf("%v: %d %s", c.body, res.Status, res.Raw)
+			}
+		}
+		if res := flagBy(h, d[0], k, offensive); res.Status != 200 || res.JSON()["ok"] != true {
+			t.Fatalf("report: %d %s", res.Status, res.Raw)
+		}
+		if res := flagBy(h, d[0], k, map[string]any{"reason": "copy"}); res.Status != 200 {
+			t.Fatalf("repeat: %d", res.Status)
+		}
+		if n := h.SQLInt("SELECT count(*) FROM photo_flags WHERE reason = 'offensive' AND note = 'Rude words on the sign.'"); n != 1 ||
+			h.SQLInt("SELECT count(*) FROM photo_flags") != 1 {
+			t.Fatal("a repeat changed the report, or the note was not kept trimmed")
+		}
+		flagBy(h, a, k, map[string]any{"reason": "wrong_place"}) // a signed-in device, the author's own included
+		if res := h.Do("GET", "/photos/"+k+"-t.jpg", "", nil); res.Status != 200 {
+			t.Fatal("hidden after two devices")
+		}
+		flagBy(h, d[1], k, map[string]any{"reason": "person"})
+		if res := h.Do("GET", "/photos/"+k+"-t.jpg", "", nil); res.Status != 404 {
+			t.Fatal("not hidden after three devices")
+		}
+		if res := h.Do("GET", "/v1/places/plaques-1201/photos", d[4].Token, nil); strings.Contains(string(res.Raw), k) {
+			t.Fatal("a hidden photo is listed on its place")
+		}
+		fl := h.Do("GET", "/v1/review/flags", rv.Token, nil).JSON()["flags"].([]any)
+		if len(fl) != 1 {
+			t.Fatalf("%d flagged photos", len(fl))
+		}
+		f := fl[0].(map[string]any)
+		if f["key"] != k || f["devices"] != float64(3) || f["hidden"] != true || fmt.Sprint(f["reasons"]) != "[person offensive wrong_place]" ||
+			fmt.Sprint(f["notes"]) != "[Rude words on the sign.]" {
+			t.Fatalf("flags: %v", f)
+		}
+		c := reviewSession(t, h, owner)
+		page := string(h.Do("GET", "/review/flags", "", nil, cookie(c)).Raw)
+		for _, want := range []string{`src="/review/photos/` + k + `/d"`, `value="keep"`, `value="take_down"`, webtext.Get("page.review.photo.hidden"),
+			"Reported by 3 phones", "Words with a report: Rude words on the sign.", "1 reported photos waiting"} {
+			if !strings.Contains(page, want) {
+				t.Errorf("flags page lacks %q", want)
+			}
+		}
+
+		if res := decidePhoto(t, h, rv, k, "keep", ""); res["state"] != "accepted" || res["hidden"] != false {
+			t.Fatalf("keep: %v", res)
+		}
+		if res := h.Do("GET", "/photos/"+k+"-t.jpg", "", nil); res.Status != 200 {
+			t.Fatal("kept photo not shown again")
+		}
+		if l := h.Do("GET", "/v1/review/flags", rv.Token, nil).JSON()["flags"].([]any); len(l) != 0 {
+			t.Fatal("kept reports still open")
+		}
+		flagBy(h, d[2], k, map[string]any{"reason": "other"})
+		if res := h.Do("GET", "/photos/"+k+"-t.jpg", "", nil); res.Status != 200 {
+			t.Fatal("hidden by one new report after a keep")
+		}
+		if res := decidePhoto(t, h, rv, k, "undo", ""); res["state"] != "accepted" || res["hidden"] != true {
+			t.Fatalf("undo of the keep: %v", res)
+		}
+		if n := h.SQLInt("SELECT count(*) FROM photo_flags WHERE state = 'open'"); n != 4 {
+			t.Fatalf("%d open reports after the undo", n)
+		}
+		if res := decidePhoto(t, h, rv, k, "take_down", ""); res["state"] != "taken_down" {
+			t.Fatalf("take down: %v", res)
+		}
+		if filesOf(t, h, k) != 0 || h.SQLInt("SELECT count(*) FROM photo_flags WHERE state = 'taken_down'") != 4 ||
+			h.SQLInt("SELECT count(*) FROM photos WHERE key = ? AND pos_lat5 IS NULL AND disk_bytes = 0", k) != 1 {
+			t.Fatal("take down kept files, position or open reports")
+		}
+		if res := decidePhoto(t, h, rv, k, "undo", ""); res["error"] != "cannot_undo" {
+			t.Fatalf("undo of a take-down: %v", res)
+		}
+		if res := h.Do("GET", "/v1/me/photos", a.Token, nil); !strings.Contains(string(res.Raw), `"state":"taken_down"`) {
+			t.Fatalf("the author does not see the take-down: %s", res.Raw)
+		}
+		if res := flagBy(h, d[3], k, offensive); res.Status != 404 {
+			t.Fatalf("report of a taken-down photo: %d", res.Status)
+		}
+
+		// flag_device: 10 an hour per device (a repeat counts), then 429; another device is not held back.
+		k2 := uploadKey(t, h, a, 3)
+		decidePhoto(t, h, rv, k2, "accept", "")
+		for i := 0; i < 9; i++ { // d[3]'s report above was its first
+			if res := flagBy(h, d[3], k2, offensive); res.Status != 200 {
+				t.Fatalf("report %d: %d", i+2, res.Status)
+			}
+		}
+		if res := flagBy(h, d[3], k2, offensive); res.Status != 429 || res.Header.Get("Retry-After") == "" {
+			t.Fatalf("eleventh: %d", res.Status)
+		}
+		if res := flagBy(h, d[4], k2, offensive); res.Status != 200 {
+			t.Fatalf("another device: %d", res.Status)
+		}
+	})
+
+	t.Run("SV-PHOTO-14 the prune deletes reports of photos 180 days after they were decided, and keeps open ones [REQ-22]", func(t *testing.T) {
+		h, rv := photoReviewHarness(t)
+		a := rkAccount(h, alice)
+		k := uploadKey(t, h, a, 1)
+		k2 := uploadKey(t, h, a, 2)
+		decidePhoto(t, h, rv, k, "accept", "")
+		decidePhoto(t, h, rv, k2, "accept", "")
+		flagPhoto(h, k, "dev-1", h.Clock.Now())
+		decidePhoto(t, h, rv, k, "keep", "")
+		flagPhoto(h, k2, "dev-1", h.Clock.Now())
+		h.Clock.Advance(181 * 24 * time.Hour)
+		if err := h.Server.Prune(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if h.SQLInt("SELECT count(*) FROM photo_flags WHERE state = 'kept'") != 0 || h.SQLInt("SELECT count(*) FROM photo_flags WHERE state = 'open'") != 1 {
+			t.Fatal("the prune of reports")
+		}
+	})
+
+	t.Run("SV-PHOTO-14 /rules: the rules for photos for anybody, with the owner's contact, under the pages' headers; 404 while photos are off [REQ-22]", func(t *testing.T) {
+		h, _ := photoReviewHarness(t, map[string]string{"OWNER_CONTACT_EMAIL": "rocks@example.org"})
+		res := h.Do("GET", "/rules", "", nil)
+		page := string(res.Raw)
+		if res.Status != 200 || !strings.HasPrefix(res.Header.Get("Content-Security-Policy"), "default-src 'none'") {
+			t.Fatalf("rules %d %v", res.Status, res.Header)
+		}
+		for _, k := range []string{"title", "own", "place", "people", "private", "content", "name", "enforce"} {
+			if !strings.Contains(page, html.EscapeString(webtext.Get("page.rules."+k))) {
+				t.Errorf("rules page lacks page.rules.%s", k)
+			}
+		}
+		if !strings.Contains(page, html.EscapeString(webtext.Format("page.rules.report", "contact", "rocks@example.org"))) {
+			t.Error("rules page lacks the contact")
+		}
+		off := testutil.New(t)
+		if res := off.Do("GET", "/rules", "", nil); res.Status != 404 {
+			t.Fatalf("off: /rules %d", res.Status)
+		}
+	})
+}
+
 func TestPhotoReviewOff(t *testing.T) {
 	t.Run("SV-PHOTO-03 with PHOTOS_ENABLED empty the review of photos does not exist: its routes are 404, /review has no photo tabs, the notice counts no photos and writes no photo state, the prune and the export do nothing new [REQ-22]", func(t *testing.T) {
 		h, rv := noticeHarness(t)
 		a := rkAccount(h, alice)
 		for _, c := range [][2]string{{"GET", "/v1/review/photos"}, {"GET", "/v1/review/flags"}, {"POST", "/v1/review/photos/decisions"},
-			{"GET", "/review/photos"}, {"GET", "/review/flags"}, {"POST", "/review/photos/decide"}, {"GET", "/review/photos/AAAAAAAAAAAAAAAAAAAAAA/d"}} {
+			{"GET", "/review/photos"}, {"GET", "/review/flags"}, {"POST", "/review/photos/decide"}, {"GET", "/review/photos/AAAAAAAAAAAAAAAAAAAAAA/d"},
+			{"POST", "/v1/photos/AAAAAAAAAAAAAAAAAAAAAA/flags"}, {"GET", "/rules"}} {
 			if res := h.Do(c[0], c[1], rv.Token, map[string]any{}); res.Status != 404 {
 				t.Errorf("off: %s %s %d", c[0], c[1], res.Status)
 			}
