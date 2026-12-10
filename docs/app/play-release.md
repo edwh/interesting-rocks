@@ -141,6 +141,20 @@ release is built unsigned and Gradle says so.
   Ireland), instead of an empty map. New pins for listed buildings and for museums and galleries." No errors; the same
   two warnings (no deobfuscation file, no native debug symbols). **Sent to Google for review at 06:16 UTC**: exactly the
   two releases; quick checks passed by 06:21; **approved and published at 06:34**, eighteen minutes after it was sent.
+- Version 0.4.0, version code 40000, 10 December 2026: the first with photos from people (the owner, 9 December:
+  "Third wave should allow upload of photos, comments, with server side review"). Bundle SHA-256
+  `c2cc0044419b63140aa46014b56fd8a7f0ad3282afe1cc34ac4198058297f782`, checked before upload; the same permissions as
+  0.3.2 (no camera, no media permission), and the Console asked for no permission declaration. Uploaded once, to internal
+  testing, rolled out at 10:24 UTC; added from the library to open testing and production at 100% (production
+  "Available in all targeted countries", all 178, unchanged). Release name "0.4.0 (40000)", notes (en-GB): "New: add
+  photos to a visit log. Take a photo or choose one from your phone. Each photo is checked before anyone else sees it,
+  then shown on the place with your name. You can report a photo, or hide one person's photos." No errors; the same two
+  warnings. With it, the declarations of `store/play-declarations.md` section 19: Data safety gained Photos and Name;
+  the content rating questionnaire was redone with block and report Yes (ratings unchanged); the reviewer's sign-in
+  instructions gained the photo steps (reworded to fit the form's 500 characters). Held until the release build had
+  been checked on the emulator against the live server, then **sent to Google for review at 11:53 UTC**: the two
+  releases, the content rating and Data safety, with the sign-in instructions under "What you've told us"; quick checks
+  passed within a minute; **approved and published at 12:11**, nineteen minutes after it was sent.
 
 ## The sign-in link opens the app (decision I-39, from version 0.3.1)
 

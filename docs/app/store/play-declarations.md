@@ -587,7 +587,7 @@ account or place is ever handed over (`mobile/app/lib/adapters/adNetwork/phone.t
 
 The "Advertisements" section about the owner's own advertisements is unchanged.
 
-## 19. With photos from people (decision I-29), written 10 December 2026: NOT YET ENTERED
+## 19. With photos from people (decision I-29), written 10 December 2026, entered in the Console the same day for 0.4.0
 
 To be entered in the Console with the first build that has photos (version 0.4.0), not before: until then every
 answer above stands. The new answers and their reasons are the table "Google Play" in `design/photos.md`, section
@@ -609,4 +609,24 @@ answer above stands. The new answers and their reasons are the table "Google Pla
 - **Privacy policy.** The notice at the same address gains its section "Photos you send" and is live before the
   build is sent (section 2).
 
-Entered: (not yet).
+Entered in the Console on 10 December 2026 for version 0.4.0 (40000), sent to Google with the release at 11:53 UTC
+and approved and published at 12:11:
+
+- **Data safety** (saved about 10:30): two rows added, nothing else changed. Photos and videos, Photos: collected, not
+  shared, not processed ephemerally, optional ("Users can choose whether this data is collected"), App functionality.
+  Personal info, Name: the same. The form's preview read before saving showed every other row as in sections 9 and 18.
+- **Content rating** (saved 10:34): a new questionnaire with the answers of section 5 except "Does the app include the
+  ability to block users or user-generated content?" Yes and "Does the app include the ability to report users or
+  user-generated content?" Yes; the IARC terms box ("I agree to the Terms of Use as outlined by the International Age
+  Rating Coalition (IARC).") ticked again. The summary now lists "Users or user-generated content can be blocked",
+  "can be reported" and "Moderated chat". Ratings unchanged: ClassInd 14+ (Nudity, Sexual content), ESRB Teen (Diverse
+  content: Discretion advised), PEGI Parental guidance, USK 16+, IARC generic 12+, Russia 12+, South Korea 12+, each
+  with "Users interact"; the IARC certificate id is unchanged.
+- **App access** (saved 10:41): the instructions field holds at most 500 characters and already held 437, so the sentence could not
+  simply be added; the whole text was replaced (493 characters), keeping every step: "Test account. Open the menu,
+  tap Sign in, type the address above, tap Email me a link: you are signed in at once, with no password, email or code.
+  The server empties this account at each sign-in. Then marking visited, want-to-visit, Log a visit and My reports
+  work. Nearby alerts: Menu, Nearby alerts. Photos: open a place, Log a visit, Photos. A photo is checked by the owner
+  before anyone else sees it. Report this photo: under any photo credited 'via Interesting Rocks' in the photo viewer."
+  The address, the empty password and the full-access certification are unchanged.
+- **Permissions**: none new; the Console asked for no declaration.
