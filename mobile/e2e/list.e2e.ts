@@ -206,8 +206,9 @@ test.describe('the list', () => {
 
   test('BE-LIST-07 nothing within the distance says what to do [REQ-04][REQ-06]', async ({ page, context }) => {
     await context.grantPermissions(['geolocation'])
-    // In the Atlantic, a long way from every place.
-    await context.setGeolocation({ latitude: 45, longitude: -30, accuracy: 20 })
+    // In the North Sea, miles from every place. Not further: a person outside the map's area is told where the places are
+    // and gets no start point (BE-NEAR-03).
+    await context.setGeolocation({ latitude: 55.8, longitude: 1.0, accuracy: 20 })
     await startOnMap(page)
     await testid(page, 'map-locate').click()
     await testid(page, 'from-field').click()
