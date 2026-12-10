@@ -122,5 +122,26 @@ export function createUppyUpload(load: () => Promise<UppyKit> = loadUppy): Uploa
       if (x === null || x.readyState !== 4 || x.status === 0) throw new TransportError('unreachable', 'the upload got no answer')
       return { status: x.status, headers: parseHeaderLines(x.getAllResponseHeaders()), text: x.responseText }
     },
+    fetchImage: fetchImageWith((u, i) => fetch(u, i)),
+  }
+}
+
+/**
+ * E31 (the author's own small copy) with the WebView's fetch: a GET with the bearer, cross-origin like the upload (the
+ * server's CORS allows Authorization for both app origins). No cookies, no cache (the server says no-store).
+ */
+export function fetchImageWith(f: (url: string, init: RequestInit) => Promise<Response>): UploadPort['fetchImage'] {
+  return async (r) => {
+    const ctl = new AbortController()
+    const timer = setTimeout(() => ctl.abort(), r.timeoutMs)
+    try {
+      const res = await f(r.url, { method: 'GET', headers: r.token === null ? {} : { Authorization: `Bearer ${r.token}` }, credentials: 'omit', cache: 'no-store', signal: ctl.signal })
+      if (res.status !== 200) return { status: res.status, data: null }
+      return { status: 200, data: await res.blob() }
+    } catch {
+      return { status: 0, data: null }
+    } finally {
+      clearTimeout(timer)
+    }
   }
 }

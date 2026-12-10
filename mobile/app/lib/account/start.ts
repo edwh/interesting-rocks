@@ -5,7 +5,7 @@ import { watch } from 'vue'
 import type { Pinia } from 'pinia'
 import type { Services } from '@rocks/core/ports'
 import { nativePlatform } from '~/lib/adapters/env'
-import type { Delays } from '~/lib/testhooks'
+import { hooks, type Delays } from '~/lib/testhooks'
 import { useAccountStore } from '~/stores/account'
 import { useConnectivityStore } from '~/stores/connectivity'
 import { useDataStore } from '~/stores/data'
@@ -51,6 +51,7 @@ export async function startAccount(o: StartAccountOptions): Promise<AccountSide>
     },
     onServerOk: () => connectivity.noteServerOk(),
     onServerFailure: (kind) => connectivity.noteServerFailure(kind),
+    ...(hooks()?.features?.photos !== undefined ? { forcePhotos: hooks()?.features?.photos } : {}),
   })
   sync.attach(side.engine)
   account.attach(side)

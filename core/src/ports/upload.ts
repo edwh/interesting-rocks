@@ -25,9 +25,20 @@ export interface UploadRequest {
   onProgress?: (sent: number, total: number) => void
 }
 
+export interface ImageRequest {
+  url: string
+  token: string | null
+  timeoutMs: number
+}
+
 export interface UploadPort {
   /** The server's answer, whatever its status (header names lower-case). Rejects only with TransportError. */
   send(r: UploadRequest): Promise<HttpResponse>
+  /**
+   * Fetches a picture of the person's own (E31, the author's small copy) with the device's bearer: the bytes on a 200, else
+   * null with the status (0 when the server could not be reached). Never rejects. The HTTP port carries JSON text only.
+   */
+  fetchImage(r: ImageRequest): Promise<{ status: number; data: PhotoData | null }>
 }
 
 /**
@@ -41,6 +52,17 @@ export interface PhotoFilesPort {
   read(name: string): Promise<PhotoData | null>
   /** Removing a file that is not there is not an error. */
   remove(name: string): Promise<void>
+  /** Every name kept, in no order: for deleting the files whose rows are gone. */
+  list(): Promise<string[]>
+}
+
+/** The file name of the small copy kept for a photo with no copy of its own on this phone (E31). */
+export const photoThumbName = (clientId: string): string => `${clientId}-t.jpg`
+
+/** The photo's client id a kept file belongs to, or null for a name of no photo. */
+export function photoIdOfFile(name: string): string | null {
+  const m = /^([0-9a-f-]{36})(-t)?\.jpg$/.exec(name)
+  return m === null ? null : (m[1] as string)
 }
 
 /** The file name of a photo's own copy. */

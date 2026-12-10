@@ -13,8 +13,10 @@ async function contract(files: PhotoFilesPort): Promise<void> {
   const back = await files.read('a.jpg')
   expect(back?.size).toBe(4)
   expect([...new Uint8Array(await back!.arrayBuffer())]).toEqual([0xff, 0xd8, 0xff, 7])
+  expect(await files.list()).toEqual(['a.jpg'])
   await files.remove('a.jpg')
   expect(await files.read('a.jpg')).toBeNull()
+  expect(await files.list()).toEqual([])
   await files.remove('a.jpg') // not there: no error
 }
 

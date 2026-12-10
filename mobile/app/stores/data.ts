@@ -32,7 +32,7 @@ export interface DataSyncAccess {
 }
 
 export const useDataStore = defineStore('data', () => {
-  const { storage, installer, points, clock, log, config, network, appLife } = useServices()
+  const { storage, installer, points, clock, log, config, network, appLife, photoFiles } = useServices()
   // taken now, so they are this app's stores whatever Pinia is active when an update ends
   const ui = useUiStore()
   const settingsStore = useSettingsStore()
@@ -88,6 +88,7 @@ export const useDataStore = defineStore('data', () => {
     autoDownload: () => (settingsStore.values.dataMode === 'ask' ? 'ask' : 'unmetered'),
     meteredHint: async () => (await network.status()).type === 'cellular',
     onUpdated: told,
+    photoFiles,
   })
 
   // The connection turning metered stops an automatic download (the offer stays).

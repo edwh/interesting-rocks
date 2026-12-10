@@ -38,6 +38,8 @@ export interface AccountSideDeps {
   /** Any answer from the server came back, or a request could not reach it (the connectivity store's two notes). */
   onServerOk?: () => void
   onServerFailure?: (kind: 'unreachable' | 'timeout') => void
+  /** The test seam's features.photos: when set, photos are on (or off) whatever the server says. Never set in a release. */
+  forcePhotos?: boolean
 }
 
 export interface DeviceView {
@@ -62,6 +64,7 @@ export class AccountSide {
   readonly photos: PhotoOutbox
   /** E03's features.photos as last read; false until the server says otherwise. */
   private photosOn = false
+  private photoListeners: ((on: boolean) => void)[] = []
   private skewMs = 0
   private started = false
   private readonly d: AccountSideDeps
@@ -99,7 +102,7 @@ export class AccountSide {
     const readMe = this.api.me
     this.api.me = async () => {
       const me = await readMe()
-      this.photosOn = me.features?.photos === true
+      this.setPhotos(me.features?.photos === true)
       return me
     }
     this.device = new DeviceIdentity({
@@ -146,10 +149,8 @@ export class AccountSide {
       account: () => this.account()?.syncId ?? null,
       baseUrl: () => (config.serverUrl.trim() === '' ? null : config.serverUrl),
       token: () => this.device.token(),
-      enabled: () => this.photosOn,
-      onDisabled: () => {
-        this.photosOn = false
-      },
+      enabled: () => this.photosEnabled(),
+      onDisabled: () => this.setPhotos(false),
       trigger: () => this.engine?.trigger('enqueue'),
       clockCorrectionMs: () => this.skewMs,
     })
@@ -171,6 +172,29 @@ export class AccountSide {
       },
     })
     deps.registry.attach(this.engine)
+  }
+
+  /**
+   * Photos are on (E03's features.photos, photos.md 6.2): the Photos row, own photos and the credit name are shown, and the
+   * photo job runs, only while this is true. A test build may force it (the test seam's features.photos).
+   */
+  photosEnabled(): boolean {
+    return this.d.forcePhotos ?? this.photosOn
+  }
+
+  /** Called with the new value whenever photosEnabled() changes. Returns the function that stops it. */
+  onPhotosChange(cb: (on: boolean) => void): () => void {
+    this.photoListeners.push(cb)
+    return () => {
+      this.photoListeners = this.photoListeners.filter((x) => x !== cb)
+    }
+  }
+
+  private setPhotos(on: boolean): void {
+    const before = this.photosEnabled()
+    this.photosOn = on
+    const after = this.photosEnabled()
+    if (after !== before) for (const cb of this.photoListeners) cb(after)
   }
 
   /** A server address is set in this copy of the app. */
@@ -234,6 +258,8 @@ export class AccountSide {
     // Housekeeping while signed out too: what was kept for an account that has not been back for 90 days goes (I-36).
     try {
       await this.d.user.pruneAside(this.d.services.clock.now(), ASIDE_MAX_AGE_MS)
+      // the photos' rows went with their account: their files go too
+      await this.photos.sweepFiles()
     } catch (e) {
       log.warn('account', 'rows kept for other accounts could not be tidied', { error: errText(e) })
     }
@@ -307,8 +333,17 @@ export class AccountSide {
    * and registers a new device so signing in again can work. The places database is never touched.
    */
   async deleteAccount(code: string, o: { clearMarks: boolean }): Promise<void> {
+    const gone = this.account()?.syncId ?? null
     await this.api.account.deleteAccount(code)
     const { log } = this.d.services
+    // Every photo went with the account on the server (I-43): its rows and files go from this phone too.
+    if (gone !== null) {
+      try {
+        await this.photos.forgetAccount(gone)
+      } catch (e) {
+        log.warn('account', 'the photos of the deleted account could not be deleted here', { error: errText(e) })
+      }
+    }
     try {
       await this.signIn.signOut()
     } catch (e) {

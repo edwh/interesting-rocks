@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { TransportError } from '@rocks/core/ports'
 import type { UploadPort, UploadRequest } from '@rocks/core/ports'
 import { FakeUpload } from './fake'
-import { createUppyUpload, ensureAbortSignalAny, parseHeaderLines } from './uppy'
+import { createUppyUpload, ensureAbortSignalAny, fetchImageWith, parseHeaderLines } from './uppy'
 
 type Reply = { status: number; text: string; headers?: string; progress?: number[] } | 'never' | 'no_answer'
 
@@ -184,5 +184,24 @@ describe('the upload fake keeps the same contract (D-ARCH-04)', () => {
 
   it('AU-PHOTO-04 Uppy holds the same contract [REQ-22]', async () => {
     await contract(createUppyUpload(), (status) => void (FakeXhr.reply = { status, text: '{}', progress: [100] }))
+  })
+
+  it('AU-PHOTO-04 the author\'s small copy (E31) is fetched with the bearer and no cookies; anything but 200, or no answer, is null [REQ-22]', async () => {
+    const seen: [string, RequestInit][] = []
+    const answer: { r: Response | Error } = { r: new Response(new Uint8Array([0xff, 0xd8, 0xff]), { status: 200 }) }
+    const get = fetchImageWith(async (u, i) => {
+      seen.push([u, i])
+      if (answer.r instanceof Error) throw answer.r
+      return answer.r
+    })
+    const ok = await get({ url: 'https://s.example/v1/me/photos/x/image?size=t', token: 'tok', timeoutMs: 1000 })
+    expect(ok.status).toBe(200)
+    expect(ok.data?.size).toBe(3)
+    expect(seen[0]![1]).toMatchObject({ method: 'GET', headers: { Authorization: 'Bearer tok' }, credentials: 'omit', cache: 'no-store' })
+    answer.r = new Response('', { status: 404 })
+    expect(await get({ url: 'u', token: null, timeoutMs: 1000 })).toEqual({ status: 404, data: null })
+    expect(seen[1]![1].headers).toEqual({})
+    answer.r = new TypeError('Failed to fetch')
+    expect(await get({ url: 'u', token: 'tok', timeoutMs: 1000 })).toEqual({ status: 0, data: null })
   })
 })

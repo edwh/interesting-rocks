@@ -9,7 +9,7 @@ import type { MyPhotoItem, MyPhotoListResponse, UploadPhotoResponse } from '../a
 import type { Clock } from '../ports/clock'
 import type { AppLog } from '../ports/log'
 import type { MyPhotoRow, UserStore } from '../ports/storage'
-import { photoFileName, type PhotoData, type PhotoFilesPort, type UploadPort } from '../ports/upload'
+import { photoFileName, photoIdOfFile, photoThumbName, type PhotoData, type PhotoFilesPort, type UploadPort } from '../ports/upload'
 import type { StoredError } from '../reports/outbox'
 import { sha256HexOfBytes } from '../reports/sha256'
 import type { ServerApi } from '../server/api'
@@ -79,6 +79,8 @@ export class PhotoOutbox {
   private lastNewsAt: number | null = null
   private readonly progressById = new Map<string, number>()
   private listeners: (() => void)[] = []
+  private readonly pictures = new Map<string, Promise<PhotoData | null>>()
+  private readonly pictureTriedAt = new Map<string, number>()
 
   constructor(deps: PhotoOutboxDeps) {
     this.d = deps
@@ -166,6 +168,89 @@ export class PhotoOutbox {
     return () => {
       this.listeners = this.listeners.filter((x) => x !== cb)
     }
+  }
+
+  /**
+   * The picture to show for one of the person's own photos (photos.md section 2 step 7): the phone's own copy; else the
+   * small copy kept before; else, for one sent from another phone and still pending or accepted, the author's small copy
+   * from the server (E31), fetched the first time it is shown and kept with the row. null when there is none (a grey tile).
+   */
+  picture(row: Pick<MyPhotoRow, 'clientId' | 'account' | 'file' | 'thumb' | 'serverState' | 'state'>): Promise<PhotoData | null> {
+    const running = this.pictures.get(row.clientId)
+    if (running) return running
+    const p = this.readPicture(row).finally(() => this.pictures.delete(row.clientId))
+    this.pictures.set(row.clientId, p)
+    return p
+  }
+
+  private async readPicture(row: Pick<MyPhotoRow, 'clientId' | 'account' | 'file' | 'thumb' | 'serverState' | 'state'>): Promise<PhotoData | null> {
+    for (const name of [row.file, row.thumb]) {
+      if (name === null) continue
+      try {
+        const d = await this.d.files.read(name)
+        if (d !== null) return d
+      } catch (e) {
+        this.d.log.warn('photos', 'a photo file could not be read', { error: e instanceof Error ? e.name : 'error' })
+      }
+    }
+    if (row.state !== 'sent' || (row.serverState !== 'pending' && row.serverState !== 'accepted')) return null
+    const base = this.d.baseUrl()
+    if (base === null || base.trim() === '' || this.d.account() !== row.account || !this.d.enabled()) return null
+    const tried = this.pictureTriedAt.get(row.clientId)
+    if (tried !== undefined && this.d.clock.now() - tried < PHOTO_NEWS_MIN_GAP_MS) return null
+    this.pictureTriedAt.set(row.clientId, this.d.clock.now())
+    const res = await this.d.upload.fetchImage({
+      url: `${base.replace(/\/+$/, '')}/v1/me/photos/${encodeURIComponent(row.clientId)}/image?size=t`,
+      token: await this.d.token(),
+      timeoutMs: 30000,
+    })
+    if (res.data === null) {
+      this.d.log.debug('photos', `a small copy could not be fetched: ${res.status}`)
+      return null
+    }
+    const name = photoThumbName(row.clientId)
+    try {
+      await this.d.files.write(name, res.data)
+      const now = await this.d.store.getMyPhoto(row.clientId)
+      if (now !== null && now.state !== 'removing' && now.state !== 'removed') await this.d.store.updateMyPhoto(row.clientId, { thumb: name }, this.d.clock.now())
+      else await this.d.files.remove(name)
+    } catch (e) {
+      this.d.log.warn('photos', 'a small copy could not be kept', { error: e instanceof Error ? e.name : 'error' })
+    }
+    return res.data
+  }
+
+  /**
+   * Deletes every kept photo file whose row is gone or no longer names it (after the 90-day rule of I-36 has deleted an
+   * account's rows, or anything else left a file behind). Returns how many went.
+   */
+  async sweepFiles(): Promise<number> {
+    let gone = 0
+    for (const name of await this.d.files.list()) {
+      const id = photoIdOfFile(name)
+      const row = id === null ? null : await this.d.store.getMyPhoto(id)
+      if (row !== null && (row.file === name || row.thumb === name)) continue
+      await this.d.files.remove(name)
+      gone++
+    }
+    if (gone > 0) this.d.log.info('photos', `${gone} photo files with no photo were deleted`)
+    return gone
+  }
+
+  /** The account was deleted (the server deleted every photo with it, I-43): its rows and files go from this phone too. */
+  async forgetAccount(account: string): Promise<number> {
+    let n = 0
+    for (;;) {
+      const rows = await this.d.store.listMyPhotos({ account, limit: 500 })
+      if (rows.length === 0) break
+      for (const r of rows) {
+        await this.dropFiles(r)
+        await this.d.store.deleteMyPhoto(r.clientId)
+        n++
+      }
+    }
+    this.changed()
+    return n
   }
 
   // ---- sending ----

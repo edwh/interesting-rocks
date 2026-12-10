@@ -12,6 +12,7 @@ import { openUserStore } from '../adapters/storage/user'
 import { openWasmDb } from '../adapters/storage/sqlWasm'
 import { BootFailure } from '../boot/boot'
 import { DataService, progressFraction } from './dataService'
+import { MemoryPhotoFiles } from '../adapters/photoFiles/fake'
 
 const SITE = 'http://site.test/'
 const DATA = 'https://data.test/data/'
@@ -85,6 +86,7 @@ async function start(o: Setup = {}) {
   const storage = o.oneConnectionPerName ? onePerName(browserStorage) : browserStorage
   const changes: number[] = []
   const warnings: string[] = []
+  const photoFiles = new MemoryPhotoFiles()
   const svc = new DataService({
     storage,
     installer: storage.installer,
@@ -95,8 +97,9 @@ async function start(o: Setup = {}) {
     readBundledManifest: async () => (bundled === null ? null : bundled.manifestText),
     memoryUser: async () => openUserStore(openWasmDb(sqlite3, {}), clock.now()),
     onChange: () => void changes.push(1),
+    photoFiles,
   })
-  return { svc, storage, idb, log, clock, changes, warnings }
+  return { svc, storage, idb, log, clock, changes, warnings, photoFiles }
 }
 
 /** Waits for a condition by yielding, with a deadline counted in turns (no timers). */
@@ -367,9 +370,12 @@ describe('the data service: first start and every cold start', () => {
     expect(await t.svc.placeLatLon('nope')).toBeNull()
     await user.setVisited(snapFor('a', 'A', 'rocks', 1, 2), '2026-12-01', 'local', 1)
     await user.setSetting('ui.x', '1')
+    await t.photoFiles.write('01a2554f-7380-7a1b-9c2d-3e4f5a6b7c8d.jpg', new Blob([new Uint8Array([0xff, 0xd8, 0xff])]))
     await t.svc.resetUser()
     expect(await user.visitedIds()).toEqual(new Set())
     expect(await user.getSetting('ui.x')).toBeNull()
+    // the photos' own copies go with the database [REQ-22]
+    expect(t.photoFiles.names()).toEqual([])
     await t.svc.resetPlaces()
     expect((await t.svc.places!.byNumber(1))!.id).toBeTruthy()
     expect(t.svc.updater.lastResult).toEqual({ kind: 'updated', dataVersion: v1.manifest.dataVersion })

@@ -399,4 +399,55 @@ describe('the photo outbox (photos.md section 3)', () => {
     expect(await h.user.getMyPhoto(id)).toMatchObject({ state: 'removed', file: null })
     expect(h.files.names()).toEqual([])
   })
+
+  it('AU-PHOTO-03 a photo sent from another phone shows the server\'s small copy (E31), fetched once when first shown and kept [REQ-22]', async () => {
+    const h = await make()
+    const other = '01a2554f-7380-7a1b-9c2d-3e4f5a6b7c8d'
+    h.server.stored.set(other, { id: other, key: 'kother', sha256: 'x', by: 'tok-1', placeId: 'wells-9', report: null, state: 'pending', reason: null, createdDay: '2026-12-07' })
+    h.outbox.askForNews()
+    await h.outbox.sendDue()
+    const url = `https://rocks.example.org/v1/me/photos/${other}/image?size=t`
+    h.upload.images.set(url, jpeg(9))
+    const row = (await h.user.getMyPhoto(other))!
+    const [a, b] = await Promise.all([h.outbox.picture(row), h.outbox.picture(row)])
+    expect(a?.size).toBe(7)
+    expect(b).toBe(a)
+    expect(h.upload.fetches).toEqual([{ url, token: 'tok-1' }])
+    expect(await h.user.getMyPhoto(other)).toMatchObject({ thumb: `${other}-t.jpg` })
+    expect(h.files.names()).toEqual([`${other}-t.jpg`])
+    // shown again: from the phone, not fetched
+    expect((await h.outbox.picture((await h.user.getMyPhoto(other))!))?.size).toBe(7)
+    expect(h.upload.fetches).toHaveLength(1)
+    // the phone's own copy is shown as it is; a rejected one from elsewhere has no copy to fetch: a grey tile
+    const mine = await addPhoto(h)
+    expect((await h.outbox.picture((await h.user.getMyPhoto(mine))!))?.size).toBe(7)
+    const rejected = { clientId: '01a2554f-7380-7a1b-9c2d-3e4f5a6b7c8e', account: 'acct-a', file: null, thumb: null, state: 'sent', serverState: 'rejected' }
+    expect(await h.outbox.picture(rejected)).toBeNull()
+    expect(h.upload.fetches).toHaveLength(1)
+    // a failed fetch is not tried again within the minute
+    const missing = { ...rejected, serverState: 'pending' }
+    expect(await h.outbox.picture(missing)).toBeNull()
+    expect(await h.outbox.picture(missing)).toBeNull()
+    expect(h.upload.fetches).toHaveLength(2)
+  })
+
+  it('AU-PHOTO-03 the files of rows that are gone are deleted, and a deleted account\'s photos go from the phone, rows and files [REQ-22][REQ-14]', async () => {
+    const h = await make()
+    const kept = await addPhoto(h, {}, 1)
+    const gone = await addPhoto(h, {}, 2)
+    await h.files.write('01a2554f-7380-7a1b-9c2d-3e4f5a6b7c8d-t.jpg', jpeg(3))
+    await h.files.write('stray.txt', jpeg(4))
+    await h.user.deleteMyPhoto(gone)
+    expect(await h.outbox.sweepFiles()).toBe(3)
+    expect(h.files.names()).toEqual([`${kept}.jpg`])
+    // another account's photo stays; this account's go, files too
+    h.state.account = 'acct-b'
+    const theirs = await addPhoto(h, {}, 5)
+    h.state.account = 'acct-a'
+    await h.outbox.sendDue()
+    expect(await h.outbox.forgetAccount('acct-a')).toBe(1)
+    expect(await h.user.getMyPhoto(kept)).toBeNull()
+    expect(await h.user.getMyPhoto(theirs)).not.toBeNull()
+    expect(h.files.names()).toEqual([`${theirs}.jpg`])
+  })
 })

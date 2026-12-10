@@ -7,6 +7,7 @@ interface FsPlugin {
   writeFile(o: { path: string; data: string; directory: string; recursive: boolean }): Promise<{ uri: string }>
   readFile(o: { path: string; directory: string }): Promise<{ data: string | Blob }>
   deleteFile(o: { path: string; directory: string }): Promise<void>
+  readdir(o: { path: string; directory: string }): Promise<{ files: (string | { name: string })[] }>
 }
 // Capacitor's Directory.Data, written out so no enum import is needed.
 const DATA = 'DATA'
@@ -62,6 +63,15 @@ export function createPhonePhotoFiles(): PhotoFilesPort {
         await p.deleteFile({ path: pathOf(name), directory: DATA })
       } catch {
         // not there: nothing to remove
+      }
+    },
+    async list(): Promise<string[]> {
+      const { p } = await loadFs()
+      try {
+        const r = await p.readdir({ path: DIR, directory: DATA })
+        return r.files.map((f) => (typeof f === 'string' ? f : f.name))
+      } catch {
+        return [] // no folder yet
       }
     },
   }

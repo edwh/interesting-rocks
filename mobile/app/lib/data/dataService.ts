@@ -23,6 +23,7 @@ import type {
   LayerRow,
   Manifest,
   NearRow,
+  PhotoFilesPort,
   PlacesStore,
   StageProgress,
   StorageFactory,
@@ -56,6 +57,8 @@ export interface DataServiceDeps {
   meteredHint?(): Promise<boolean>
   /** The places were replaced by an update (not the first install, a repair or a rollback): the one notice of ux.md S-19. */
   onUpdated?(n: UpdateNotice): void
+  /** The phone's own copies of the person's photos: emptied with the user database. */
+  photoFiles?: Pick<PhotoFilesPort, 'list' | 'remove'>
 }
 
 /** What the person is told once after an update switched in (ux.md S-19: data.done, data.removed_*, data.new_layers). */
@@ -251,6 +254,9 @@ export class DataService {
     const u = (await this.gate.promise) as Partial<UserStoreWithWipe>
     if (typeof u.wipeAll !== 'function') throw new Error('this user database cannot be emptied')
     await u.wipeAll()
+    // the photos' own copies are files, not rows: they go with the database (photos.md section 2 step 10)
+    const files = this.d.photoFiles
+    if (files) for (const name of await files.list()) await files.remove(name)
     this.d.onChange()
   }
 

@@ -19,6 +19,10 @@ export class MemoryPhotoFiles implements PhotoFilesPort {
     this.map.delete(name)
   }
 
+  async list(): Promise<string[]> {
+    this.check()
+    return [...this.map.keys()]
+  }
   /** Names present, sorted, for tests. */
   names(): string[] {
     return [...this.map.keys()].sort()

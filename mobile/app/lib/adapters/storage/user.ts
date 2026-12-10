@@ -410,6 +410,7 @@ class SqlUserStore implements UserStoreWithWipe {
       // Every account with rows here that is not the owner is put aside; note since when, the first time it is seen.
       await tx.run(`INSERT OR IGNORE INTO accounts_aside(sync_id, since) SELECT DISTINCT sync_id, ? FROM marks_aside WHERE sync_id IS NOT ${OWNER}`, [now, OWNER_KEY])
       await tx.run(`INSERT OR IGNORE INTO accounts_aside(sync_id, since) SELECT DISTINCT account, ? FROM reports WHERE account IS NOT NULL AND account IS NOT ${OWNER}`, [now, OWNER_KEY])
+      await tx.run(`INSERT OR IGNORE INTO accounts_aside(sync_id, since) SELECT DISTINCT account, ? FROM my_photos WHERE account IS NOT ${OWNER}`, [now, OWNER_KEY])
       await tx.run('UPDATE accounts_aside SET since = ? WHERE since IS NULL', [now])
       await tx.run(`DELETE FROM accounts_aside WHERE sync_id IS ${OWNER}`, [OWNER_KEY])
       const old = await tx.all<{ sync_id: string }>('SELECT sync_id FROM accounts_aside WHERE since <= ? ORDER BY sync_id LIMIT 500', [now - maxAgeMs])
@@ -417,6 +418,8 @@ class SqlUserStore implements UserStoreWithWipe {
         const id = String(r.sync_id)
         await tx.run('DELETE FROM marks_aside WHERE sync_id = ?', [id])
         await tx.run('DELETE FROM reports WHERE account = ?', [id])
+        // the photos' files go after, by PhotoOutbox.sweepFiles (a file is not a row of this database)
+        await tx.run('DELETE FROM my_photos WHERE account = ?', [id])
         await tx.run('DELETE FROM accounts_aside WHERE sync_id = ?', [id])
       }
       return old.length

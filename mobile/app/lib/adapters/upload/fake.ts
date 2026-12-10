@@ -1,7 +1,7 @@
 // A scriptable UploadPort (D-ARCH-04): it records every send (with the record text, the file's size and the bearer), answers
 // with a handler or a queue of scripted replies, can fail without an answer, and reports progress as a real upload does.
 import { TransportError } from '@rocks/core/ports'
-import type { HttpResponse, UploadPort, UploadRequest } from '@rocks/core/ports'
+import type { HttpResponse, ImageRequest, PhotoData, UploadPort, UploadRequest } from '@rocks/core/ports'
 
 export interface FakeUploadSend {
   url: string
@@ -24,6 +24,16 @@ export class FakeUpload implements UploadPort {
   /** The next send rejects with this transport error after it is recorded (no answer came). */
   failNext(kind: TransportError['kind'] = 'unreachable'): void {
     this.failures.push(kind)
+  }
+
+  /** E31's pictures by URL; a URL not here answers 404. Every fetch is recorded. */
+  readonly images = new Map<string, PhotoData>()
+  readonly fetches: { url: string; token: string | null }[] = []
+
+  async fetchImage(r: ImageRequest): Promise<{ status: number; data: PhotoData | null }> {
+    this.fetches.push({ url: r.url, token: r.token })
+    const d = this.images.get(r.url)
+    return d === undefined ? { status: 404, data: null } : { status: 200, data: d }
   }
 
   async send(r: UploadRequest): Promise<HttpResponse> {

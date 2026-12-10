@@ -42,5 +42,8 @@ export function createBrowserPhotoFiles(idb: IDBFactory | undefined = globalThis
     async remove(name: string): Promise<void> {
       await request((await store('readwrite')).delete(name))
     },
+    async list(): Promise<string[]> {
+      return ((await request((await store('readonly')).getAllKeys())) as IDBValidKey[]).map(String)
+    },
   }
 }

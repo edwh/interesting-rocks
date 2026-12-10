@@ -27,6 +27,11 @@ export const useAccountStore = defineStore('account', () => {
   const reviewer = computed(() => account.value?.reviewer ?? false)
   /** True once stage B has built the account side. */
   const ready = ref(false)
+  /**
+   * The server has photos switched on (E03's features.photos, photos.md 6.2). Every photo screen shows only while this is
+   * true; with it false or never said, every screen is exactly as it was before photos.
+   */
+  const photosOn = ref(false)
   /** A sign-in link opened in this app is being approved ("Signing you in…"); the machine itself reports it as sending. */
   const linking = ref(false)
 
@@ -51,6 +56,8 @@ export const useAccountStore = defineStore('account', () => {
       account.value = next
       if (prev !== null && next === null && !intended) ui.toast(t('error.signed_out'))
     })
+    photosOn.value = s.photosEnabled()
+    s.onPhotosChange((on) => (photosOn.value = on))
     ready.value = true
     opened(s)
   }
@@ -130,7 +137,7 @@ export const useAccountStore = defineStore('account', () => {
   }
 
   return {
-    configured, state, account, signedIn, canWrite, email, reviewer, ready, linking,
+    configured, state, account, signedIn, canWrite, email, reviewer, ready, linking, photosOn,
     attach, whenReady, current, submit, stopWaiting, openLink, signOut,
     devices, signOutDevice, downloadData, requestDeletion, deleteAccount,
     waitForSignInScreen, settleSignInRequests,

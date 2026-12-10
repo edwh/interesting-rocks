@@ -383,7 +383,11 @@ describe('the account side', () => {
     expect(h.fake.fakes.upload.sends).toEqual([])
     expect(h.wire.filter((w) => w.includes('photos'))).toEqual([])
     expect(h.side.engine.status().jobs.photos).toMatchObject({ state: 'skipped', skipped: 'photos_off' })
-    // the server switches photos on: the next read of E03 says so, and the photo goes, under this device's bearer
+    // the server switches photos on: the next read of E03 says so, the screens hear of it, and the photo goes, under this
+    // device's bearer
+    const heard: boolean[] = []
+    h.side.onPhotosChange((on) => void heard.push(on))
+    expect(h.side.photosEnabled()).toBe(false)
     photosOn = true
     h.fake.fakes.upload.handler = () => ({ status: 201, headers: {}, text: JSON.stringify({ photo: { id, key: 'k1', state: 'pending', placeId: 'plaques-1201' } }) })
     h.fake.fakes.clock.advance(31000)
@@ -394,6 +398,51 @@ describe('the account side', () => {
     expect(h.fake.fakes.upload.sends).toHaveLength(1)
     expect(h.fake.fakes.upload.sends[0]).toMatchObject({ url: `${SERVER}v1/photos`, token: await h.fake.fakes.secure.get(DEVICE_KEYS.token) })
     expect(await h.user.getMyPhoto(id)).toMatchObject({ state: 'sent', serverKey: 'k1', account: h.side.account()!.syncId })
+    expect(heard).toEqual([true])
+    expect(h.side.photosEnabled()).toBe(true)
+  })
+
+  it('AU-PHOTO-03 the test seam can force photos on whatever the server says, for the screens\' tests [REQ-22]', async () => {
+    const h = await harness({ deps: { forcePhotos: true } })
+    await h.side.start()
+    await settle(h)
+    expect(h.side.photosEnabled()).toBe(true)
+  })
+
+  it('AU-PHOTO-03 deleting the account deletes its photos on this phone too, rows and files [REQ-22][REQ-14]', async () => {
+    const h = await harness()
+    await deletable(h)
+    const id = newReportId(NOW_BEFORE + 60000, () => 0.25)
+    const photo = {
+      id,
+      place: { id: 'plaques-1201', layer: 'plaques', name: 'Blue plaque', pos: [51.5073, -0.1276] as const },
+      takenDay: '2026-12-08',
+      source: 'library' as const,
+      credit: 'Jo Bloggs',
+      agreement: { version: 1, atMs: NOW_BEFORE },
+    }
+    expect(await h.side.photos.add(photo, new Blob([new Uint8Array([0xff, 0xd8, 0xff, 2])], { type: 'image/jpeg' }))).toEqual({ ok: true })
+    expect(h.fake.fakes.photoFiles.names()).toEqual([`${id}.jpg`])
+    await h.side.deleteAccount('123456', { clearMarks: false })
+    expect(await h.user.getMyPhoto(id)).toBeNull()
+    expect(h.fake.fakes.photoFiles.names()).toEqual([])
+  })
+
+  it('AU-PHOTO-03 the 90-day rule of I-36 deletes the photos of an account gone that long, rows and files, at start [REQ-22][REQ-14]', async () => {
+    const h = await harness()
+    const old = '01a2554f-7380-7a1b-9c2d-3e4f5a6b7c8d'
+    await h.user.insertMyPhoto({ clientId: old, account: 'acct-gone', reportClientId: null, placeId: 'p', placeSnapshot: '{}', file: `${old}.jpg`, record: '{}', sha256: 'x', state: 'waiting', createdAt: NOW_BEFORE })
+    await h.fake.fakes.photoFiles.write(`${old}.jpg`, new Blob([new Uint8Array([0xff, 0xd8, 0xff])]))
+    // first seen put aside now; still there 89 days on
+    await h.user.pruneAside(h.fake.fakes.clock.now(), 90 * 86_400_000)
+    h.fake.fakes.clock.advance(89 * 86_400_000)
+    await h.user.pruneAside(h.fake.fakes.clock.now(), 90 * 86_400_000)
+    expect(await h.user.getMyPhoto(old)).not.toBeNull()
+    h.fake.fakes.clock.advance(2 * 86_400_000)
+    await h.side.start()
+    await settle(h)
+    expect(await h.user.getMyPhoto(old)).toBeNull()
+    expect(h.fake.fakes.photoFiles.names()).toEqual([])
   })
 })
 
