@@ -38,6 +38,11 @@ export function serverEnv({ port, stateDir, reviewEmail }) {
     PHOTO_MIN_FREE_MB: '256',
     // Adding places (new-places.md 4.6), as on the live server once released.
     PLACES_ENABLED: '1',
+    // Comments (comments.md 4.7), as on the live server once released.
+    COMMENTS_ENABLED: '1',
+    // The address the server writes into its mails (sign-in links, the review link) and its public photo addresses: the
+    // one the emulator reaches it at. The scenarios read the token out of a mail and use it from this machine.
+    PUBLIC_URL: `http://10.0.2.2:${port}`,
     REVIEWER_EMAILS: PHOTO_REVIEWER,
     OWNER_CONTACT_EMAIL: CONTACT,
   }
