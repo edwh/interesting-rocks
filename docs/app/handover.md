@@ -123,9 +123,12 @@ lists ten choices made for the owner. Where it stands (10 December, 12:15):
 - **iPhone and iPad:** build 40000.361 (pipeline 70, the twelfth Mac run) is with the internal testers and with
   Beta App Review for outside testers. NOT submitted to the App Store. It waits for the owner: (a) to try "Take a
   photo" and "Choose from phone" on his own iPhone (the picker with a real HEIC photo, the camera question and
-  its refusal, and an upload on a mobile connection cannot be proved without a real phone); (b) to accept one of
-  his own photos on the review page, so that Apple's reviewer can find a published photo with "Report this
-  photo" under it; (c) to sign in again in the visible Apple browser, because the App Privacy answers ("Photos or
+  its refusal, and an upload on a mobile connection cannot be proved without a real phone; on 10 December he
+  wrote that he is outside the UK and cannot take a photo, so this stays unproved); (b) DONE without him, at
+  his word ("Find a second photo of somewhere, with suitable rights, and do it yourself"): since 13:55 on 10
+  December the Angel of the North carries one photo from "a person", by Nadia Wahab, CC BY-SA 4.0, from
+  Wikimedia Commons, put there by the operator (`store/app-store.md` section 13; `requirements.md` reading 33;
+  the private `hosting.md` says how, and how to take it away); (c) to sign in again in the visible Apple browser, because the App Privacy answers ("Photos or
   Videos", "Name") can only be changed on App Store Connect's website (the API has nothing for them: tried). Then:
   the answers of `store/app-store.md` section 13, the App Store version 0.4.0 with that build, and its review
   notes with the name of the place that has the published photo.
