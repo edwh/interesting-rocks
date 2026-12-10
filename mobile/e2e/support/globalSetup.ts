@@ -133,11 +133,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     // The server's own command and settings (server/README.md): test mode, a state folder of its own, and each mail
     // written as a file under it, where a test can read the sign-in link.
     mkdirSync(join(dbDir, 'outbox'), { recursive: true })
-    server = spawn(bin, ['serve'], {
-      cwd: root,
-      stdio: ['ignore', log, log],
-      env: {
-        ...process.env,
+    const settings: Record<string, string> = {
         ROCKS_ENV: 'test',
         LISTEN: `127.0.0.1:${ports.server}`,
         STATE_DIR: dbDir,
@@ -155,8 +151,13 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
         PHOTO_DIR: join(dbDir, 'photos'),
         PHOTO_MIN_FREE_MB: '64',
         OWNER_CONTACT_EMAIL: OWNER_CONTACT,
-      },
-    })
+        // Adding a place on as well (new-places.md 4.6), as the live server will run: E03 says places too.
+        PLACES_ENABLED: '1',
+    }
+    server = spawn(bin, ['serve'], { cwd: root, stdio: ['ignore', log, log], env: { ...process.env, ...settings } })
+    // The server's other commands (export-corrections, for the round trip of an added place) run with the same settings.
+    process.env.IR_SERVER_BIN = bin
+    process.env.IR_SERVER_SETTINGS = JSON.stringify(settings)
     pids.server = server.pid as number
     await waitUntil('the server', 20_000, async () => (await fetch(`http://127.0.0.1:${ports.server}/v1/health`)).ok)
   }

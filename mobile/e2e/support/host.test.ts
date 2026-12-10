@@ -56,7 +56,8 @@ const control = (name: string, body: unknown) =>
 
 describe('scenario rules', () => {
   it('ST-HOST-01 every scenario names the folder it starts from, and a flipped byte keeps the length and changes the content [REQ-15]', () => {
-    expect(SCENARIOS.map((s) => baseOf(s))).toEqual(['v1', 'v2', 'v2', 'v2', 'v2', 'v2', 'v2', 'v2', 'v1'])
+    // `places` is the folder a test of adding a place builds at run time (v1 and the places the server exported).
+    expect(SCENARIOS.map((s) => baseOf(s))).toEqual(['v1', 'v2', 'v2', 'v2', 'v2', 'v2', 'v2', 'v2', 'v1', 'places'])
     const b = Buffer.from('hello world')
     const f = flipByte(b)
     expect(f).toHaveLength(b.length)

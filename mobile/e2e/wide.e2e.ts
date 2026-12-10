@@ -243,7 +243,8 @@ test.describe('the other screens on a wide window', () => {
     await testid(page, 'map-menu').click()
     await testid(page, 'menu-places').click()
     const first = await box(testid(page, 'places-tab-visited'))
-    const last = await box(testid(page, 'places-tab-wanted'))
+    // With adding a place on (the server says so, as the live one does) the last tab is "Added by you" (new-places.md 2.1).
+    const last = await box(testid(page, 'places-tab-added'))
     expect(first.x).toBeCloseTo((1024 - 40 * REM) / 2, 0)
     expect(last.x + last.width).toBeCloseTo((1024 + 40 * REM) / 2, 0)
     await shoot(page, 'ipad-landscape-your-places')

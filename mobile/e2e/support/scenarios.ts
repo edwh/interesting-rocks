@@ -12,6 +12,7 @@ export const SCENARIOS = [
   'missing', // 404 for everything
   'old-schema', // the manifest asks for an app newer than this one
   'not-modified', // the same as v1; the manifest answers 304 to its own ETag
+  'places', // v1 with the places added through the app that the server exported, built by a test at run time (support/placesData.ts)
 ] as const
 export type Scenario = (typeof SCENARIOS)[number]
 
@@ -20,7 +21,10 @@ export function isScenario(s: unknown): s is Scenario {
 }
 
 /** The folder of fixture data a scenario starts from. */
-export function baseOf(s: Scenario): 'v1' | 'v2' {
+export type Base = 'v1' | 'v2' | 'places'
+
+export function baseOf(s: Scenario): Base {
+  if (s === 'places') return 'places'
   return s === 'v1' || s === 'not-modified' ? 'v1' : 'v2'
 }
 
@@ -75,7 +79,7 @@ export interface DataReply {
 export function dataReply(
   scenario: Scenario,
   name: string,
-  read: (base: 'v1' | 'v2', name: string) => Buffer | null,
+  read: (base: Base, name: string) => Buffer | null,
   o: { ifNoneMatch?: string; slowRate: number },
 ): DataReply {
   if (scenario === 'missing') return { status: 404, headers: { 'content-type': 'text/plain' }, body: Buffer.from('not found') }
