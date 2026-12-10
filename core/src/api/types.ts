@@ -38,6 +38,8 @@ export interface MeResponse {
   account?: AccountInfo
   api: { version: number; minApp: string }
   serverNowMs: number
+  /** Features the server has switched on (photos.md 6.2: `photos` when PHOTOS_ENABLED=1). Absent: none. */
+  features?: { photos?: boolean }
 }
 
 // ---- E04 to E07 sign-in ----
@@ -261,4 +263,28 @@ export interface DeletionRequestResponse {
 export interface DeleteAccountResponse {
   deleted: boolean
   removed: { reports: number; syncRows: number; devices: number; suggestions: number }
+}
+
+// ---- E29 to E32 the person's own photos (photos.md section 6.2) ----
+/** One own photo as E30 lists it (and E29 answers it). Position, credit and the address are not read by the outbox. */
+export interface MyPhotoItem {
+  id: string
+  key: string
+  placeId: string
+  report?: string | null
+  takenDay?: string
+  state: 'pending' | 'accepted' | 'rejected' | 'removed' | 'taken_down' | 'expired' | string
+  reason?: string | null
+  credit?: string
+  createdDay?: string
+  decidedDay?: string | null
+  url?: string
+}
+export interface UploadPhotoResponse {
+  photo: MyPhotoItem
+}
+/** E30. The envelope follows E10's list (ReportListResponse): the page and the cursor of the next, null at the end. */
+export interface MyPhotoListResponse {
+  photos: MyPhotoItem[]
+  next: string | null
 }

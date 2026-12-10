@@ -156,6 +156,39 @@ export const MIGRATIONS: readonly Migration[] = [
       'INSERT OR IGNORE INTO accounts_aside(sync_id, since) SELECT DISTINCT sync_id, NULL FROM marks_aside',
     ],
   },
+  {
+    id: 4,
+    name: 'photos',
+    statements: [
+      // the person's own photos (photos.md section 3, REQ-22): queued on this phone, sent one at a time under the account they
+      // were written under, or learnt of from the server (E30) for a photo sent from another phone. state: waiting, sending,
+      // sent, failed, removing, removed. file and thumb name the phone's own copies (PhotoFilesPort); record is the JSON sent
+      // as E29's part record, which may hold where the photo was taken, and is cleared when the photo is removed.
+      // server_state and reason are the server's last word (pending, accepted, rejected, removed, taken_down, expired).
+      `CREATE TABLE my_photos(
+  client_id TEXT PRIMARY KEY NOT NULL,
+  account TEXT,
+  report_client_id TEXT,
+  place_id TEXT NOT NULL,
+  place_snapshot TEXT NOT NULL,
+  file TEXT,
+  thumb TEXT,
+  record TEXT,
+  sha256 TEXT,
+  state TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  last_error TEXT,
+  server_key TEXT,
+  server_state TEXT,
+  reason TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+)`,
+      'CREATE INDEX my_photos_state ON my_photos(state, created_at)',
+      'CREATE INDEX my_photos_place ON my_photos(place_id, created_at)',
+      'CREATE INDEX my_photos_report ON my_photos(report_client_id)',
+    ],
+  },
 ]
 
 /** The database was written by a newer app: never write to it. */

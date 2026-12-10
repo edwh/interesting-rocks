@@ -17,10 +17,13 @@ import { FakeHttp } from './http/fake'
 import { FakeLinks } from './links/fake'
 import { FakeLog } from './log/fake'
 import { FakeNetwork } from './network/fake'
+import { FakeCapture } from './capture/fake'
+import { MemoryPhotoFiles } from './photoFiles/fake'
 import { FakePosition } from './position/fake'
 import { FakePrefs } from './prefs/fake'
 import { FakeSecureStore } from './secure/fake'
 import { FakeShare } from './share/fake'
+import { FakeUpload } from './upload/fake'
 
 export interface Fakes {
   clock: FakeClock
@@ -40,6 +43,9 @@ export interface Fakes {
   /** Absent ('browser') unless a test makes a network of its own: the slot then behaves exactly as before the network. */
   adNetwork: FakeAdNetwork
   geocoder: FakeGeocoder
+  upload: FakeUpload
+  photoFiles: MemoryPhotoFiles
+  capture: FakeCapture
   log: FakeLog
   beacon: FakeBeacon
 }
@@ -92,6 +98,9 @@ export function fakeServices(over: Partial<Services> = {}, config: Partial<Runti
     ads: new FakeAds(() => clock.now()),
     adNetwork: new FakeAdNetwork('browser'),
     geocoder: new FakeGeocoder(),
+    upload: new FakeUpload(),
+    photoFiles: new MemoryPhotoFiles(),
+    capture: new FakeCapture(),
     log: new FakeLog(),
     beacon: new FakeBeacon(),
   }

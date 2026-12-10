@@ -501,7 +501,7 @@ test('ST-PHOTO-02 the licence lists carry the camera plugin\'s native libraries 
   // The JavaScript side: what the app build found in the bundle (mobile/app/assets/licences.json, written by the build).
   const shippedList = JSON.parse(readFileSync(join(ROOT, 'mobile', 'app', 'assets', 'licences.json'), 'utf8'))
   const names = new Map(shippedList.packages.map((p) => [p.name, p]))
-  for (const name of ['@capacitor/camera']) {
+  for (const name of ['@capacitor/camera', '@uppy/core', '@uppy/xhr-upload', 'preact']) {
     assert.ok(names.has(name), `${name} is in the app's list`)
     assert.ok(licenceAllowed(names.get(name).licence), `${name}: ${names.get(name).licence}`)
   }

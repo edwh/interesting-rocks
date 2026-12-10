@@ -131,6 +131,16 @@ release is built unsigned and Gradle says so.
   keeping apart; the closed track, which has no release, shares production's list as before. The release had already
   been sent, so this went as a second set: **sent at 05:19 UTC**, three changes (add 175 countries and regions, add rest
   of world, open testing synced with production), quick checks passed a minute later, **published at 05:28**.
+- Version 0.3.2, version code 30200, 10 December 2026: far from the places the app says so and shows where they are
+  (decided after the worldwide change), and new pins for listed buildings (two old houses) and for museums and galleries
+  (the owner at 05:23 UTC: "Two old houses and yes to museum change"). Built from commit 9334412; bundle SHA-256
+  `63738120049456d13481e770d23d32865df6ba367c076f15bda4c7dfac850b8a`, checked before upload. Uploaded once, to internal
+  testing, rolled out at 06:12 UTC; added from the library to open testing and production, each at 100% (production
+  "Available in all targeted countries", all 178, checked and not changed). Release name "0.3.2 (30200)", notes (en-GB):
+  "If you are a long way from the places, the app now says so and shows you where they are (Britain and Northern
+  Ireland), instead of an empty map. New pins for listed buildings and for museums and galleries." No errors; the same
+  two warnings (no deobfuscation file, no native debug symbols). **Sent to Google for review at 06:16 UTC**: exactly the
+  two releases; quick checks passed by 06:21; **approved and published at 06:34**, eighteen minutes after it was sent.
 
 ## The sign-in link opens the app (decision I-39, from version 0.3.1)
 

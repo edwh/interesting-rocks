@@ -13,7 +13,8 @@ import type { HttpPort, HttpRequest, HttpResponse, Services, UserStore } from '@
 import { ReportOutbox } from '@rocks/core/reports'
 import { ServerClient, createServerApi } from '@rocks/core/server'
 import type { ServerApi } from '@rocks/core/server'
-import { DEFAULT_SYNC_DELAYS, DeviceJob, OutboxJob, SyncEngine } from '@rocks/core/sync'
+import { PhotoOutbox } from '@rocks/core/photos'
+import { DEFAULT_SYNC_DELAYS, DeviceJob, OutboxJob, PhotosJob, SyncEngine } from '@rocks/core/sync'
 import type { SyncDelays } from '@rocks/core/sync'
 import { DEVICE_ID_KEY } from '../adapters/storage/user'
 import { ASIDE_MAX_AGE_MS, AccountMarksJob, adoptAccountRows } from '../sync/marks'
@@ -23,7 +24,7 @@ import { UserDbAccountStore } from './record'
 export const EXPORT_FILE_NAME = 'interesting-rocks-data.json'
 
 export interface AccountSideDeps {
-  services: Pick<Services, 'clock' | 'prefs' | 'secure' | 'http' | 'network' | 'appLife' | 'log' | 'config' | 'files'>
+  services: Pick<Services, 'clock' | 'prefs' | 'secure' | 'http' | 'network' | 'appLife' | 'log' | 'config' | 'files' | 'upload' | 'photoFiles'>
   /** The open user database. */
   user: UserStore
   registry: SyncRegistry
@@ -58,6 +59,9 @@ export class AccountSide {
   readonly outbox: ReportOutbox
   readonly engine: SyncEngine
   readonly record: UserDbAccountStore
+  readonly photos: PhotoOutbox
+  /** E03's features.photos as last read; false until the server says otherwise. */
+  private photosOn = false
   private skewMs = 0
   private started = false
   private readonly d: AccountSideDeps
@@ -90,6 +94,14 @@ export class AccountSide {
       platform: deps.platform,
     })
     this.api = createServerApi(this.client)
+    // E03 says which features the server has on (photos.md 6.2): every answer to me() sets them, so the photo job neither sends
+    // nor asks anything until the server has said photos are on (and stops again when it says they are off).
+    const readMe = this.api.me
+    this.api.me = async () => {
+      const me = await readMe()
+      this.photosOn = me.features?.photos === true
+      return me
+    }
     this.device = new DeviceIdentity({
       secure: services.secure,
       prefs: services.prefs,
@@ -122,7 +134,26 @@ export class AccountSide {
       onRowsChanged: () => deps.onMarksChanged(),
       onSkew: (ms) => (this.skewMs = ms),
     })
-    deps.registry.prepend([new DeviceJob(this.device), new OutboxJob(this.outbox), marks])
+    // The person's photos (photos.md section 3): written under, and sent only under, the account signed in now, after the
+    // report they belong to has gone; nothing at all while the server's feature flag is off.
+    this.photos = new PhotoOutbox({
+      store: deps.user,
+      files: services.photoFiles,
+      upload: services.upload,
+      api: this.api,
+      clock,
+      log,
+      account: () => this.account()?.syncId ?? null,
+      baseUrl: () => (config.serverUrl.trim() === '' ? null : config.serverUrl),
+      token: () => this.device.token(),
+      enabled: () => this.photosOn,
+      onDisabled: () => {
+        this.photosOn = false
+      },
+      trigger: () => this.engine?.trigger('enqueue'),
+      clockCorrectionMs: () => this.skewMs,
+    })
+    deps.registry.prepend([new DeviceJob(this.device), new OutboxJob(this.outbox), new PhotosJob(this.photos), marks])
     this.engine = new SyncEngine({
       clock,
       network: services.network,

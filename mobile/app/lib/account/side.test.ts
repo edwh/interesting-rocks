@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEVICE_KEYS } from '@rocks/core/auth'
 import { TransportError } from '@rocks/core/ports'
+import { newReportId } from '@rocks/core/reports'
 import { ServerError } from '@rocks/core/server'
 import type { SyncJob } from '@rocks/core/sync'
 import { DEVICE_ID_KEY } from '../adapters/storage/user'
@@ -165,10 +166,10 @@ describe('the account side', () => {
     const off = h.registry.register(late)
     h.registry.trigger('manual')
     await settle(h)
-    expect(h.registry.jobs.map((j) => j.name)).toEqual(['device', 'outbox', 'marks', 'early', 'late'])
+    expect(h.registry.jobs.map((j) => j.name)).toEqual(['device', 'outbox', 'photos', 'marks', 'early', 'late'])
     expect(late.runs.at(-1)).toBe('manual')
     off()
-    expect(h.registry.jobs.map((j) => j.name)).toEqual(['device', 'outbox', 'marks', 'early'])
+    expect(h.registry.jobs.map((j) => j.name)).toEqual(['device', 'outbox', 'photos', 'marks', 'early'])
     expect(() => h.registry.register(early)).toThrow(/already registered/)
   })
 
@@ -352,6 +353,47 @@ describe('the account side', () => {
     await signInAs(h, 'a@example.org')
     expect(h.side.account()!.syncId).toBe(a)
     expect(h.syncs.flatMap((s) => s.items.map((i) => `${i.placeId}:${i.present}`)).sort()).toEqual(['angel:false', 'kelpies:true'])
+  })
+
+  it('AU-PHOTO-01 the photos job runs after outbox; with no feature flag from the server it sends nothing and asks nothing, and once E03 says photos are on the photo goes [REQ-22]', async () => {
+    const h = await harness()
+    let photosOn = false
+    h.handlers.push(async (r, path) => {
+      if (r.method !== 'GET' || path !== '/v1/me') return undefined
+      const res = await h.auth.request(r)
+      return photosOn ? { ...res, text: JSON.stringify({ ...JSON.parse(res.text), features: { photos: true } }) } : res
+    })
+    await h.side.start()
+    await settle(h)
+    await signInAs(h, 'me@example.org')
+    expect(h.registry.jobs.map((j) => j.name)).toEqual(['device', 'outbox', 'photos', 'marks'])
+    const id = newReportId(NOW_BEFORE + 60000, () => 0.5)
+    const photo = {
+      id,
+      place: { id: 'plaques-1201', layer: 'plaques', name: 'Blue plaque', pos: [51.5073, -0.1276] as const },
+      takenDay: '2026-12-08',
+      source: 'library' as const,
+      credit: 'Jo Bloggs',
+      agreement: { version: 1, atMs: NOW_BEFORE },
+    }
+    expect(await h.side.photos.add(photo, new Blob([new Uint8Array([0xff, 0xd8, 0xff, 1])], { type: 'image/jpeg' }))).toEqual({ ok: true })
+    h.registry.trigger('manual')
+    await settle(h)
+    // the server has said nothing of photos: no upload, no read of own photos, the job says why
+    expect(h.fake.fakes.upload.sends).toEqual([])
+    expect(h.wire.filter((w) => w.includes('photos'))).toEqual([])
+    expect(h.side.engine.status().jobs.photos).toMatchObject({ state: 'skipped', skipped: 'photos_off' })
+    // the server switches photos on: the next read of E03 says so, and the photo goes, under this device's bearer
+    photosOn = true
+    h.fake.fakes.upload.handler = () => ({ status: 201, headers: {}, text: JSON.stringify({ photo: { id, key: 'k1', state: 'pending', placeId: 'plaques-1201' } }) })
+    h.fake.fakes.clock.advance(31000)
+    h.fake.fakes.appLife.emitForeground()
+    await settle(h)
+    h.registry.trigger('manual')
+    await settle(h)
+    expect(h.fake.fakes.upload.sends).toHaveLength(1)
+    expect(h.fake.fakes.upload.sends[0]).toMatchObject({ url: `${SERVER}v1/photos`, token: await h.fake.fakes.secure.get(DEVICE_KEYS.token) })
+    expect(await h.user.getMyPhoto(id)).toMatchObject({ state: 'sent', serverKey: 'k1', account: h.side.account()!.syncId })
   })
 })
 

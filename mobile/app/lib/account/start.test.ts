@@ -37,7 +37,7 @@ describe('startAccount (stage B)', () => {
     const { h, account, sync } = await boot()
     expect(account.ready).toBe(true)
     expect(account.signedIn).toBe(false)
-    expect(sync.registry.jobs.map((j) => j.name).slice(0, 3)).toEqual(['device', 'outbox', 'marks'])
+    expect(sync.registry.jobs.map((j) => j.name).slice(0, 4)).toEqual(['device', 'outbox', 'photos', 'marks'])
     expect(h.wire.filter((w) => w === 'POST /v1/devices')).toHaveLength(1)
     expect(JSON.parse(h.requests.find((r) => r.url.endsWith('/v1/devices'))!.body!)).toMatchObject({ label: 'Pixel 8' })
     expect(h.wire.filter((w) => w !== 'POST /v1/devices' && w !== 'GET /v1/me')).toEqual([])

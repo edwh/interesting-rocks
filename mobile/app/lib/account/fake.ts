@@ -33,6 +33,7 @@ export function fakeServerApi(over: DeepPartial<ServerApi> = {}): ServerApi {
     status: nope('status'),
     statusChanges: nope('statusChanges'),
     suggestions: { create: nope('suggestions.create'), list: nope('suggestions.list') },
+    photos: { mine: nope('photos.mine'), remove: nope('photos.remove') },
   }
   return {
     ...base,
@@ -42,6 +43,7 @@ export function fakeServerApi(over: DeepPartial<ServerApi> = {}): ServerApi {
     account: { ...base.account, ...over.account },
     reports: { ...base.reports, ...over.reports },
     suggestions: { ...base.suggestions, ...over.suggestions },
+    photos: { ...base.photos, ...over.photos },
   }
 }
 type DeepPartial<T> = { [K in keyof T]?: T[K] extends (...a: never[]) => unknown ? T[K] : Partial<T[K]> }

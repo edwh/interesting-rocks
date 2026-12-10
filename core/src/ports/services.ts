@@ -2,6 +2,7 @@ import type { RuntimeConfig } from '../config/types'
 import type { AdNetworkPort } from './adNetwork'
 import type { AdsPort } from './ads'
 import type { AlertsPort } from './alerts'
+import type { CapturePort } from './capture'
 import type { Clock } from './clock'
 import type {
   AppLifePort,
@@ -19,6 +20,7 @@ import type { AppLog } from './log'
 import type { HeadingPort, PositionPort } from './position'
 import type { Prefs, SecureStore } from './prefs'
 import type { PointsStore, StorageFactory } from './storage'
+import type { PhotoFilesPort, UploadPort } from './upload'
 
 /**
  * Every port the app uses, built once by createServices (mobile/app/lib/services.ts) and reached in
@@ -47,6 +49,12 @@ export interface Services {
   /** The advertising network's banner (decision I-38): Android builds with Google's kit only; elsewhere it is absent. */
   adNetwork: AdNetworkPort
   geocoder: GeocoderPort
+  /** The photo upload (photos.md section 3): Uppy's XHR upload in the WebView. */
+  upload: UploadPort
+  /** The phone's own copies of the person's photos (photos.md section 2 step 10). */
+  photoFiles: PhotoFilesPort
+  /** Taking or choosing a photo (photos.md sections 2 and 4): the camera plugin on a phone, a file input in the browser. */
+  capture: CapturePort
   log: AppLog
   beacon: BeaconPort
   config: RuntimeConfig

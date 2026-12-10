@@ -1,17 +1,17 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-10 December 2026, 06:10 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
+10 December 2026, 06:40 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
 first; the sections after it are the day's history and say when each was true.
 
 ## In one paragraph
 
 The app is public on both stores, free, and since 10 December 2026 in every country (the App Store all but
-mainland China). On Google Play version 0.3.1 (30100) has been live since 05:09 on 10 December: the emailed
-sign-in link opens the app, and the map moves with the person after the centre button. On the App Store version
+mainland China). On Google Play version 0.3.2 (30200) has been live since 06:34 on 10 December (0.3.1 since 05:09): the
+emailed sign-in link opens the app, the map moves with the person after the centre button, a person far from the
+places is told where they are, and Listed buildings and Museums have new pins. On the App Store version
 0.3.0 (30000) is live (approved on 10 December at 01:53) and 0.3.1 has been with App Review since 05:47 (built on
-CircleCI, whose plan has credits again). Version 0.3.2 (30200) is checked, built and on its way to Google Play: it tells a person far from the places
-where they are, and draws Listed buildings and Museums with new pins. Photos on a visit log (REQ-22) are designed
+CircleCI, whose plan has credits again). The iPhone build of 0.3.2 waits for Apple's answer on 0.3.1. Photos on a visit log (REQ-22) are designed
 (`design/photos.md`) and being built. The server is live at https://interesting-rocks.org at 0.3.1 and serves
 place data `2026-11-30.3.0b88d728` (119,573 places, 18 layers); since 04:46 on 10 December it mails the reviewers
 when something new waits for review, at most once an hour. The website there links to both store listings and
@@ -20,10 +20,11 @@ advertisement is served yet: Google has not approved the firm's advertising acco
 consent kit offers no form for the app, so the app asks Google for nothing and the strip shows the app's own
 line.
 
-## Where it stands now (10 December, 06:10)
+## Where it stands now (10 December, 06:40)
 
-**Live.** Android 0.3.1 on Google Play: production, open testing and internal testing, published at 05:09 on 10
-December (`play-release.md`; Google's Deep links page for it says "All links working"). iPhone and iPad 0.3.0,
+**Live.** Android 0.3.2 on Google Play: production, open testing and internal testing, published at 06:34 on 10
+December, 18 minutes after it was sent (0.3.1 at 05:09; `play-release.md`; Google's Deep links page says "All links
+working"). iPhone and iPad 0.3.0,
 build 30000.208, on the App Store (`ios-release.md`, `store/app-store.md`):
 `https://apps.apple.com/gb/app/interesting-rocks/id6845099286`. The server at 0.3.1 (redeploys 5 and 6 in the
 private `hosting.md`): it answers the two files that let the emailed sign-in link open the app
@@ -95,17 +96,38 @@ tests); the release was built by `scripts/app/release-aab.sh` (every check PASSE
 the signed release APK at 06:07: the update over 0.3.1; in New York the centre button shows the whole country
 with the note and stays idle while positions keep arriving; in Paris the map goes there and the note above it
 offers "Show them", which shows the whole country; in Kendal the map follows as before, Museums show the classical
-front and a Listed building the two houses; no crash. It was handed to Google Play from 06:10 (the agent
-"play-031" again: `play-release.md`). The commit is also the branch `release/0.3.2` of the private repository,
+front and a Listed building the two houses; no crash. Google Play published it at 06:34 on all three tracks
+(`play-release.md`). The commit is also the branch `release/0.3.2` of the private repository,
 for the iPhone build, which waits until Apple has answered on 0.3.1.
 
 **Photos on a visit log** (the owner, 10 December: "Did you add photo upload for visit logging?", then "Then back
 to building photo upload."; REQ-22). Designed in `design/photos.md` (decisions I-29, I-41 to I-43): up to four
 photos on a visit log, taken or chosen, made small on the phone, uploaded once with Uppy, checked by the owner
 before anyone else sees them, shown on the place with credit under CC BY-SA 4.0, with reporting and hiding as the
-stores require, all behind a switch on the server. Its build plan is section 16 of that file. Being built by
-agents of the lead session: the words (step 5) on this branch, and the server's photo package and upload (steps 1
-and 2) on the branch `photos-server` in its own checkout. Its section 17 lists ten choices made for the owner.
+stores require, all behind a switch on the server. Its build plan is section 16 of that file; its section 17
+lists ten choices made for the owner. Where the build stands (10 December, 06:35), by the plan's step numbers:
+
+- Done on this branch: 5 (the words: 139 texts and the privacy notice's section on photos) and 6 (the packages
+  `@uppy/core`, `@uppy/xhr-upload` and `@capacitor/camera` with the native projects, licence lists and the
+  iPhone's purpose strings; the phone's photo queue, upload and records). Nothing of it shows in the app, and
+  nothing is sent, until the server says photos are on.
+- Done on the branch `photos-server` (its own checkout, `../goldsworthy-map-photos`; not merged): 1 and 2 (the
+  image checks and copies, the upload, own photos, limits, the disk budget; with photos switched off a deploy
+  changes only the database's schema to 5).
+- Being built by agents of the lead session: 3 and 4 on `photos-server` ("photos-server-2": review pages,
+  reports of photos, the rules page, account deletion, the notice's counts); 7 and 8 on this branch
+  ("photos-app-2": the camera and the picker, the agreement, the Photos row in Log a visit, own photos).
+- Then: 9 (other people's photos on the card, reporting, hiding), the merge of the two branches, 10 (browser tests
+  against the real server), 12 (emulator), 13 (one iPhone build), 14 (release: the server first, then the app,
+  with the store declarations of `design/photos.md` section 13).
+- To settle when the two branches are merged (found by the agents comparing their work): (a) the server's record
+  checks follow the app's shared fixtures `core/fixtures/photos/records.json` in the seven cases where they
+  differ (a phone position without accuracy is 400 missing; `pos.from` must match the source; the agreement's
+  reason word; any positive agreement time; a declared size over 8 MB is 422), the typographic apostrophe stays
+  allowed in a credit name on both sides, and the server's own folder of record fixtures goes; (b) both branches
+  added the same four error codes to `core/src/api/errors.ts` and `error-codes.json`; (c) an upload from the
+  WebView does not carry the app's own User-Agent, so the server's minimum-version answer (426) never reaches
+  it: the upload must name the app's version in a header the server reads.
 
 **CircleCI is for the iPhone and iPad build only** (the owner, 10 December: "Android should be testable locally,
 don't need that. CI is only for IOS test and build."). A push starts nothing there. The gate for everything else
@@ -155,7 +177,7 @@ owner can sign in again, but everything so far has gone through Apple's API); `n
 1. iPhone and iPad 0.3.1: Apple's answer. Approved, it is released by itself: check the store page and say so in
    `ios-release.md`. Refused, or something asked: read it, fix what it names, answer (the private `ios/` scripts
    hold each request).
-2. Version 0.3.2: Google's answer for Android (`play-release.md`); then, once Apple has answered on 0.3.1, the
+2. Version 0.3.2 for iPhone and iPad (Android has it): once Apple has answered on 0.3.1, the
    iPhone build from the branch `release/0.3.2` (a pipeline on that branch with `ios_testflight=true`,
    `ios_upload=true`, `ios_ads=on`) and its submission.
 3. Photos on a visit log: follow the build plan in `design/photos.md`, section 16; the dependencies (Uppy, the

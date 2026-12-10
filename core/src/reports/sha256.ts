@@ -37,13 +37,20 @@ function rotr(x: number, n: number): number {
 
 /** Lower-case hex SHA-256 of the UTF-8 bytes of `text`. */
 export function sha256Hex(text: string): string {
-  const bytes = utf8Bytes(text)
-  const bitLen = bytes.length * 8
-  bytes.push(0x80)
-  while (bytes.length % 64 !== 56) bytes.push(0)
+  return sha256HexOfBytes(Uint8Array.from(utf8Bytes(text)))
+}
+
+/** Lower-case hex SHA-256 of `data` (a photo's file, photos.md section 3: the record carries it for the idempotency check). */
+export function sha256HexOfBytes(data: Uint8Array): string {
+  const bitLen = data.length * 8
+  // the message, the 0x80 marker, zeros, then the bit length in the last 8 bytes of a whole number of 64-byte blocks
+  const total = Math.ceil((data.length + 9) / 64) * 64
+  const bytes = new Uint8Array(total)
+  bytes.set(data)
+  bytes[data.length] = 0x80
   const hi = Math.floor(bitLen / 0x100000000)
   const lo = bitLen >>> 0
-  bytes.push((hi >>> 24) & 255, (hi >>> 16) & 255, (hi >>> 8) & 255, hi & 255, (lo >>> 24) & 255, (lo >>> 16) & 255, (lo >>> 8) & 255, lo & 255)
+  bytes.set([(hi >>> 24) & 255, (hi >>> 16) & 255, (hi >>> 8) & 255, hi & 255, (lo >>> 24) & 255, (lo >>> 16) & 255, (lo >>> 8) & 255, lo & 255], total - 8)
 
   const h = new Uint32Array([0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19])
   const w = new Uint32Array(64)
