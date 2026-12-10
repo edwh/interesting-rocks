@@ -95,6 +95,10 @@ the reviews cite.
 
 > Did you add photo upload for visit logging? (10 December 2026)
 
+> I'm outside the UK and I can't take a photo. Find a second photo of somewhere, with suitable rights, and do it
+> yourself. (10 December 2026, on being asked to send one photo of his own and accept it, so that the stores'
+> reviewers can find a published photo from a person)
+
 > Does it let you add places yet? (10 December 2026, as the version with photos went to the stores)
 
 ## Requirements
@@ -321,3 +325,12 @@ These are decisions, written here so they can be corrected in one place.
     review pages, and an accepted place joins the map for everyone at his next data update, credited "Added through
     Interesting Rocks" with no name, under CC0. Photos with a proposal come a step later. Reading 22 stands, except that this now comes before comments. The design is
     `design/new-places.md` (decisions I-32, I-44 to I-46).
+33. **One example photo, put there by the operator** ("Find a second photo of somewhere, with suitable rights,
+    and do it yourself"). The stores' reviewers must be able to find a photo from a person, with "Report this
+    photo" under it, and the owner could not send one. Read as: one photo by somebody else, under the very
+    licence the app's own photos carry (CC BY-SA 4.0, so nothing is relabelled), with a named author, of a place
+    that already has photos; sent through the app's own upload route under an account of the operator's own
+    (never the owner's, never the stores' test account), accepted, credited to its author in the app, and its
+    source given with a link on the website's Credits page (the app's credit line for people's photos has no
+    place for one). It is REQ-13's rule applied to one photo: a licensed source, the credit shown, the source
+    and the day recorded (`store/app-store.md`, section 13). It can be taken away again at any time.

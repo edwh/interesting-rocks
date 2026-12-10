@@ -416,4 +416,17 @@ section records what was entered and when. In short:
   (place), open it, swipe to the photo credited via Interesting Rocks, tap it, and Report this photo is under
   it. The rules are in Menu, Settings, About, Rules for photos."
 
+**The published photo the notes point to** (10 December 2026, 13:55 UTC; the owner: "Find a second photo of
+somewhere, with suitable rights, and do it yourself"; `requirements.md`, reading 33). Place: **Angel of the North**
+(layer Antony Gormley, id `angel-of-the-north`), which has three photos of the data's own; the person's photo is
+the fourth and last in its row of photos. The photo: "Angel of The North.jpg" by Nadia Wahab, taken 15 August
+2015, licence CC BY-SA 4.0, from Wikimedia Commons,
+https://commons.wikimedia.org/wiki/File:Angel_of_The_North.jpg, fetched 10 December 2026 at 2048 px wide; the
+server made its two copies from that (2048 by 1536 and a small one), with no metadata. It is shown as "Photo:
+Nadia Wahab, CC BY-SA 4.0, via Interesting Rocks", and the website's Credits page gives the source with a link and
+says it was made smaller. It was sent through the app's upload route under an account of the operator's own
+(`example-photos@` at the app's domain, which receives no mail) and accepted; how, and how to take it away
+again, is in the private `hosting.md`. So the notes' "(place)" is: tap List, search for Angel, open Angel of the
+North, swipe to the last photo.
+
 Entered: (not yet).
