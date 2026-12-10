@@ -61,8 +61,14 @@
               <p>Save the places you want to see, then show only those on the map.</p>
             </div>
             <div class="feature">
+              <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></svg></span>
+              <h3>Say what you found</h3>
+              <p data-testid="log-line">Log a visit: the day, whether you found it, what state it is in, and whether the pin is in the right spot. It works with no signal and is sent later. Anything that would change the map is checked before it changes the map for everyone.</p>
+              <p data-testid="log-position-line">A report says where your phone was, which helps to put the pin right. You can untick that.</p>
+            </div>
+            <div class="feature">
               <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg></span>
-              <h3>Your position stays on your phone</h3>
+              <h3>Look around without an account</h3>
               <p data-testid="account-line">You do not need an account to look around. A free account is needed to keep track of the places you visit.</p>
             </div>
           </div>
@@ -87,8 +93,9 @@
         <h2>What is coming</h2>
         <p class="sub"><span class="tag">Coming</span> These are not in the app yet.</p>
         <ul>
-          <li>Logging a visit, with the day and a note.</li>
-          <li>Reporting what you find: a place that has gone, a pin in the wrong spot, or a place that is missing.</li>
+          <li>Suggesting a place the map does not have.</li>
+          <li>Photos and comments from people who have been.</li>
+          <li>Journeys: what is worth a short detour on the way.</li>
           <li v-if="ios.state === 'soon'">An iPhone app. Until it is made, this site and the Android app are the only ways in.</li>
         </ul>
       </div>
@@ -162,6 +169,8 @@ useHead({
 .keep { display: grid; gap: 32px; align-items: center }
 .keep h2 { text-align: left; margin-bottom: 24px }
 .features { display: grid; gap: 22px }
+/* A second paragraph of a feature sits under the first, beside the icon, not beneath it. */
+.feature p + p { grid-column: 2; margin-top: 6px }
 .keepshot { justify-self: center }
 @media (min-width: 860px) { .keep { grid-template-columns: 1.4fr 1fr } }
 .coming h2 { margin-bottom: 10px }

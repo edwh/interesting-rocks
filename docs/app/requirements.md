@@ -229,3 +229,11 @@ These are decisions, written here so they can be corrected in one place.
     use of the network is the picture of an alert. Left open and said to the owner: while the app is on screen
     every position the system gives is checked (locally), with no gate on movement; a gate there would change
     the rules both engines share and their recorded traces, so it would be a change of its own.
+25. **The website says what the app does today** (REQ-19; found on 10 December 2026 while answering the owner's
+    "What happens to reports?"). The home page still listed logging a visit and reporting under "What is coming",
+    though both have been in the app since reports were built, and it said "Your position stays on your phone",
+    which stopped being exactly true when a report began to carry the phone's position (I-31). Now: "Say what you
+    found" is among the things the app does, with the sentence "A report says where your phone was, which helps
+    to put the pin right. You can untick that."; the account feature is headed "Look around without an account";
+    and "What is coming" lists what is still to come (suggesting a place, photos and comments, journeys). Site
+    test LOG-01.

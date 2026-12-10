@@ -39,7 +39,7 @@ test.describe('the home page', () => {
     await expect(page.locator('h1')).toHaveText('Interesting Rocks')
     const body = await page.locator('main').innerText()
     expect(body).toContain(`${fmt(PLACE_TOTAL)} places in ${LAYERS.length} layers`)
-    for (const h of ['What the app does', 'The whole map, on your phone', 'Layers and filters', 'A buzz when you walk near something', 'Visited places', 'A wishlist', 'Where the places come from', 'What is coming', 'Get Interesting Rocks']) {
+    for (const h of ['What the app does', 'The whole map, on your phone', 'Layers and filters', 'A buzz when you walk near something', 'Visited places', 'A wishlist', 'Say what you found', 'Where the places come from', 'What is coming', 'Get Interesting Rocks']) {
       await expect(page.getByRole('heading', { name: h })).toBeVisible()
     }
     // the layer counts are the data's
@@ -55,13 +55,26 @@ test.describe('the home page', () => {
     expect(body).not.toMatch(/(do not|don't) need an account to[^.]*(keep|mark|list)/i)
   })
 
-  test('says that logging visits and reporting are coming, not here', async ({ page }) => {
+  test('LOG-01 says that logging a visit and reporting what you find are in the app, checked before they change the map, and is honest about the position a report carries; what is still coming is named as coming [REQ-08][REQ-19]', async ({ page }) => {
     await page.goto('/')
+    // in the app today: under "Keep track", beside visited places and the wishlist
+    const keep = page.locator('#section-keep')
+    await expect(keep.getByRole('heading', { name: 'Say what you found' })).toBeVisible()
+    const log = page.getByTestId('log-line')
+    await expect(log).toContainText('Log a visit')
+    await expect(log).toContainText('whether you found it')
+    await expect(log).toContainText('checked before it changes the map')
+    // a report says where the phone was unless the person unticks it: the page says so, and no longer says the position stays on the phone
+    await expect(page.getByTestId('log-position-line')).toHaveText('A report says where your phone was, which helps to put the pin right. You can untick that.')
+    expect(await page.locator('main').innerText()).not.toMatch(/position stays on your phone/i)
+    await expect(keep.getByRole('heading', { name: 'Look around without an account' })).toBeVisible()
+    // still to come, and said to be
     const coming = page.locator('#section-coming')
     await expect(coming).toContainText('These are not in the app yet')
-    await expect(coming).toContainText(/Logging a visit/)
-    await expect(coming).toContainText(/Reporting what you find/)
     await expect(coming.locator('.tag')).toHaveText('Coming')
+    await expect(coming).toContainText('Suggesting a place the map does not have.')
+    await expect(coming).toContainText('Photos and comments')
+    await expect(coming).not.toContainText(/Logging a visit|Reporting what you find/)
   })
 
   test('WHY-01 says who is building it and why, in his own voice and with his picture, and the header links to it [REQ-24]', async ({ page }) => {

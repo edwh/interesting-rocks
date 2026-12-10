@@ -84,8 +84,9 @@ themselves) check, in `e2e/`:
   byte for byte and holds only tier 1; no font service, script host or analytics address is anywhere in the output; the
   Android call's three states, and that the two Google Play values count only as Google Play addresses;
 - `home.pw.ts`: the calls to install: the Android beta by invitation (the email, its subject, and the sentence beside
-  it), the iPhone app to follow; the page is honest about Google Play; the numbers are the data's; what is coming says it
-  is coming; the owner's own account of why he is building it, with his picture and the header's link to it
+  it), the iPhone app to follow; the page is honest about Google Play; the numbers are the data's; logging a visit and
+  reporting are said to be in the app, with the position a report carries, and what is still coming says it is coming
+  (LOG-01); the owner's own account of why he is building it, with his picture and the header's link to it
   (WHY-01); no exclamation marks; a `/#place-id` link goes on to the map; and, in two more builds, the Android call with
   a public join link for the beta, and with the store address set (with the beta link too: the store link wins); and in
   two more, the TestFlight link set beside the Android beta link (TF-03) and beside the store address (TF-04); in two
