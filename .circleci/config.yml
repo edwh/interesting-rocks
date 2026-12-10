@@ -1,9 +1,11 @@
 # CircleCI for the Interesting Rocks app (architecture.md 11.6, adapted to the folders and make targets as built).
 #
-# NO JOB HAS RUN. This file was written on 9 December 2026 (brought up to date with the make targets the same day,
-# after milestone 4's server work) and nothing has been pushed, so every image tag, cache key and step below is
-# UNVERIFIED until the first pipeline. It was checked only by parsing the YAML and by `circleci config validate`
-# (syntax and schema), and every make target it names exists (make -n).
+# NOTHING RUNS ON A PUSH. Every workflow here is started on purpose, because the plan's credits are few: on
+# 9 December 2026 the check suite ran on each of 38 pushes (about 14,600 credits) beside nine iPhone builds (about
+# 8,400), and by the early hours of the 10th the plan had none left and every job was refused ("no credits are
+# available on your plan"). The same checks run on the build machine with `make verify`; run them here when a second
+# machine's word is wanted: a pipeline started with verify=true (the web page's "Trigger pipeline", or the API).
+# Every job below has run and passed here (the check suite from pipeline 28 on, the iPhone build from pipeline 8 on).
 #
 # What each part runs is in the Makefile: core (both typechecks, vitest), data (data build tests, script tests,
 # scripts/layers tests, text, token, licence and matrix checks, the real snapshot), server (generated copies, gofmt,
@@ -35,6 +37,10 @@
 version: 2.1
 
 parameters:
+  # true runs the check suite (workflow verify) on the commit the pipeline is started for. A push runs nothing.
+  verify:
+    type: boolean
+    default: false
   ios_testflight:
     type: boolean
     default: false
@@ -503,9 +509,12 @@ jobs:
 
 workflows:
   verify:
-    # every push; never when the iPhone build was asked for (that pipeline runs the same jobs in ios-testflight)
+    # only when asked for (verify=true), never on a push (see the top of this file); and never when the iPhone build
+    # was asked for (that pipeline runs the same jobs in ios-testflight)
     when:
-      not: << pipeline.parameters.ios_testflight >>
+      and:
+        - << pipeline.parameters.verify >>
+        - not: << pipeline.parameters.ios_testflight >>
     jobs:
       - core
       - data
