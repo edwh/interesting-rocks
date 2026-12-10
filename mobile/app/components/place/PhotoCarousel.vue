@@ -55,6 +55,7 @@ const src = computed(() => {
           type="button"
           class="photo"
           data-testid="card-photo"
+          :data-photo-key="current.people?.key"
           :aria-label="t('card.photo_full')"
           @click="emit('open-viewer', at)"
         >

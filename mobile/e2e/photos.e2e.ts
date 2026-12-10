@@ -13,7 +13,7 @@ import { codeIn, linkStartingWith, mailTo } from './support/mail'
 import { closeSheet, openCardFromList, reloadApp, startOnMap } from './support/map'
 import { controlNetwork, isLocal } from './support/net'
 import type { TestImage, TestImages } from './support/photos'
-import { jpegShape, makeTestImages, metadataMarkers, pixelAt, placePhotos, publicFile, publicUrl, registerDevice, words } from './support/photos'
+import { flagPhoto, jpegShape, makeTestImages, metadataMarkers, pixelAt, placePhotos, publicFile, publicUrl, registerDevice, words } from './support/photos'
 import { serverRows } from './support/serverDb'
 
 const MAIL_DIR = process.env.IR_MAIL_DIR ?? ''
@@ -70,6 +70,7 @@ async function choosePhoto(page: Page, image: TestImage, agreeAs?: string): Prom
   await testid(page, 'log-photo-choose').click()
   if (agreeAs !== undefined) {
     await expect(testid(page, 'photo-agree')).toBeVisible()
+    await expectNoPlaceholder(page, 'the agreement')
     await testid(page, 'photo-agree-name').fill(agreeAs)
     await testid(page, 'photo-agree-yes').click()
   }
@@ -135,18 +136,86 @@ async function reviewerSignsIn(browser: Browser): Promise<{ context: BrowserCont
   return { context, page }
 }
 
-/** On /review/photos the reviewer finds the photo by its key (the form's hidden field) and decides; a reason first for Do not use. */
-async function reviewPhoto(page: Page, key: string, decision: 'accept' | { reject: string }): Promise<void> {
-  await page.goto('/review/photos')
+/**
+ * On /review/photos (or /review/flags for Take it down) the reviewer finds the photo by its key (the form's hidden field)
+ * and decides; a reason first for Do not use.
+ */
+async function reviewPhoto(page: Page, key: string, decision: 'accept' | 'take_down' | { reject: string }): Promise<void> {
+  await page.goto(decision === 'take_down' ? '/review/flags' : '/review/photos')
   const form = page.locator(`form[action="/review/photos/decide"]:has(input[name="key"][value="${key}"])`).first()
-  await expect(form, 'the photo is in the review queue').toBeVisible()
-  if (decision === 'accept') {
-    await form.locator('button[name="decision"][value="accept"]').click()
+  await expect(form, 'the photo is on the review page').toBeVisible()
+  if (decision === 'accept' || decision === 'take_down') {
+    await form.locator(`button[name="decision"][value="${decision}"]`).click()
   } else {
     await form.locator('select[name="reason"]').selectOption(decision.reject)
     await form.locator('button[name="decision"][value="reject"]').click()
   }
   await page.waitForLoadState()
+}
+
+// ---- another person's phone, signed out ----
+
+const PHONE = { viewport: { width: 412, height: 860 }, isMobile: true, hasTouch: true, locale: 'en-GB', timezoneId: 'Europe/London' }
+
+/** A phone of someone else: a new install, never signed in, online. Close its context when done. */
+async function anotherPhone(browser: Browser): Promise<{ context: BrowserContext; page: Page }> {
+  const ctx = await browser.newContext({ baseURL: origin(), ...PHONE })
+  await controlNetwork(ctx)
+  const p = await ctx.newPage()
+  await startOnMap(p, { hooks: FAST })
+  return { context: ctx, page: p }
+}
+
+/** The number of slides in the card's carousel (0 with no photo block). */
+async function slides(page: Page): Promise<number> {
+  if ((await testid(page, 'card-photo-block').count()) === 0) return 0
+  if ((await testid(page, 'card-photo-count').count()) === 0) return 1
+  const m = /\/\s*(\d+)/.exec((await testid(page, 'card-photo-count').textContent()) ?? '')
+  return m ? Number(m[1]) : 1
+}
+
+/** The keys of people's photos in the card's carousel, in its order (the data's own photos carry none); the carousel is walked once round. */
+async function peopleKeysOnCard(page: Page): Promise<string[]> {
+  const n = await slides(page)
+  const keys: string[] = []
+  for (let i = 0; i < n; i++) {
+    const k = await testid(page, 'card-photo').getAttribute('data-photo-key')
+    if (k) keys.push(k)
+    if (n > 1) await testid(page, 'card-photo-next').click()
+  }
+  return keys
+}
+
+/** Moves the carousel to the person's photo with this key. */
+async function goToKey(page: Page, key: string): Promise<void> {
+  const n = await slides(page)
+  for (let i = 0; i < n; i++) {
+    if ((await testid(page, 'card-photo').getAttribute('data-photo-key')) === key) return
+    await testid(page, 'card-photo-next').click()
+  }
+  throw new Error(`no slide holds the photo ${key}`)
+}
+
+/** The card has asked the server for the place's people's photos and had the answer (E33 through the host). */
+async function placeAsked(page: Page, placeId: string, since: number): Promise<void> {
+  await expect
+    .poll(async () => (await hostRequests(page)).filter((r) => r.path === `/v1/places/${placeId}/photos` && r.status === 200).length, {
+      message: `the card asked for the people's photos of ${placeId}`,
+      timeout: 20_000,
+    })
+    .toBeGreaterThan(since)
+}
+const placeAskedCount = async (page: Page, placeId: string): Promise<number> =>
+  (await hostRequests(page)).filter((r) => r.path === `/v1/places/${placeId}/photos` && r.status === 200).length
+
+/** The credit line of a person's photo, as the card and the viewer write it. */
+const creditOf = (name: string): string => words('card.credit', { artist: name, licence: 'CC BY-SA 4.0', host: words('card.host.app') })
+
+/** No screen shows the owner's contact as a placeholder: the build was given it, as the release build is. */
+async function expectNoPlaceholder(page: Page, where: string): Promise<void> {
+  const text = await page.evaluate(() => document.body.innerText)
+  expect(text, `${where} shows the {contact} placeholder`).not.toContain('{contact}')
+  expect(text, `${where} shows an owner placeholder`).not.toMatch(/\[OWNER_[A-Z_]+\]/)
 }
 
 // ---- checks of what anyone can get ----
@@ -248,8 +317,36 @@ test.describe('photos from people, through the real server', () => {
     expect(r1 > 200 && g1 < 70 && b1 < 70, `the top-right corner is red (${r1}, ${g1}, ${b1})`).toBe(true)
     const [r2, g2, b2] = await pixelAt(page, upright, 40, 40)
     expect(r2 > 200 && g2 < 70 && b2 < 70, `the top-left corner is not red (${r2}, ${g2}, ${b2})`).toBe(false)
-    // PHASE 2: a second browser context, another person, sees both on the card, credited "Photo: Ada Rockwell, CC BY-SA 4.0,
-    // via Interesting Rocks".
+
+    // Another person, on a phone of their own and never signed in, sees both on the card after the data's own, credited;
+    // the viewer shows the credit and "Report this photo", which the data's own photos do not have.
+    const other = await anotherPhone(browser)
+    try {
+      await openCard(other.page, place.search, place.id)
+      await expect
+        .poll(async () => (await peopleKeysOnCard(other.page)).sort(), { message: 'people\'s photos on another phone\'s card', timeout: 20_000 })
+        .toEqual(rows.map((r) => r.key).sort())
+      // after the place's own three photos, in the one carousel with one counter
+      expect(await slides(other.page)).toBe(fixturePlace(place.id).photos + rows.length)
+      await goToKey(other.page, rows[0]!.key)
+      await expect(testid(other.page, 'card-credit')).toHaveText(creditOf(credit))
+      await testid(other.page, 'card-photo').click()
+      await expect(testid(other.page, 'layer-viewer')).toBeVisible()
+      await expect(testid(other.page, 'layer-viewer').getByTestId('card-credit')).toHaveText(creditOf(credit))
+      await expect(testid(other.page, 'viewer-report')).toBeVisible()
+      await expect(testid(other.page, 'viewer-photo')).toHaveAttribute('src', gps.url)
+      await expectNoPlaceholder(other.page, 'the viewer')
+      // the place's own photo (the first slide) has no report button
+      await testid(other.page, 'viewer-close').click()
+      await expect(testid(other.page, 'layer-viewer')).toHaveCount(0)
+      while ((await testid(other.page, 'card-photo').getAttribute('data-photo-key')) !== null) await testid(other.page, 'card-photo-next').click()
+      await testid(other.page, 'card-photo').click()
+      await expect(testid(other.page, 'layer-viewer')).toBeVisible()
+      await expect(testid(other.page, 'viewer-photo')).toBeVisible()
+      await expect(testid(other.page, 'viewer-report')).toHaveCount(0)
+    } finally {
+      await other.context.close()
+    }
   })
 
   test('BE-PHOTO-02 offline, a visit log with a photo is queued on the phone; back online the report and then the photo are sent, and an answer lost after the server stored the photo leaves one photo on the server, not two [REQ-22][REQ-05][REQ-08]', async ({ page, context, browser }) => {
@@ -328,13 +425,31 @@ test.describe('photos from people, through the real server', () => {
     await expect.poll(() => statesOf(email), { timeout: 30_000 }).toEqual(['pending'])
     const key = photosOf(email)[0]!.key
 
-    const reviewer = await reviewerSignsIn(browser)
+    // Another person's phone, while the photo waits to be checked: the card asks and shows none of it.
+    const other = await anotherPhone(browser)
     try {
-      await reviewPhoto(reviewer.page, key, { reject: 'other_place' })
+      let asked = await placeAskedCount(other.page, place.id)
+      await openCard(other.page, place.search, place.id)
+      await placeAsked(other.page, place.id, asked)
+      expect(await peopleKeysOnCard(other.page)).toEqual([])
+
+      const reviewer = await reviewerSignsIn(browser)
+      try {
+        await reviewPhoto(reviewer.page, key, { reject: 'other_place' })
+      } finally {
+        await reviewer.context.close()
+      }
+      expect(photosOf(email).map((r) => [r.state, r.reason])).toEqual([['rejected', 'other_place']])
+
+      // and once it is not used, opened again on a fresh start: still none
+      await reloadApp(other.page)
+      asked = await placeAskedCount(other.page, place.id)
+      await openCard(other.page, place.search, place.id)
+      await placeAsked(other.page, place.id, asked)
+      expect(await peopleKeysOnCard(other.page)).toEqual([])
     } finally {
-      await reviewer.context.close()
+      await other.context.close()
     }
-    expect(photosOf(email).map((r) => [r.state, r.reason])).toEqual([['rejected', 'other_place']])
 
     await reloadApp(page)
     await openCard(page, place.search, place.id)
@@ -346,7 +461,6 @@ test.describe('photos from people, through the real server', () => {
     expect((await publicFile(publicUrl(key, 'd'))).status).toBe(404)
     expect((await publicFile(publicUrl(key, 't'))).status).toBe(404)
     expect(await placePhotos(await registerDevice(), place.id)).toEqual([])
-    // PHASE 2: another browser context opens the place's card and never sees it.
   })
 
   test('BE-PHOTO-05 the account deleted in the app: its accepted photo\'s public address answers 404, the place\'s list is empty and the server holds no photo of it [REQ-22][REQ-14]', async ({ page, context, browser }) => {
@@ -369,6 +483,10 @@ test.describe('photos from people, through the real server', () => {
     const device = await registerDevice()
     expect((await placePhotos(device, place.id)).map((p) => p.key)).toEqual([key])
     expect((await publicFile(publicUrl(key, 'd'))).status).toBe(200)
+    // Another person sees it on the card.
+    const other = await anotherPhone(browser)
+    await openCard(other.page, place.search, place.id)
+    await expect.poll(() => peopleKeysOnCard(other.page), { timeout: 20_000 }).toEqual([key])
 
     // Delete my account, with the code the server mails.
     await nav(page, '/account')
@@ -386,6 +504,162 @@ test.describe('photos from people, through the real server', () => {
     expect((await publicFile(publicUrl(key, 'd'))).status).toBe(404)
     expect((await publicFile(publicUrl(key, 't'))).status).toBe(404)
     expect(await placePhotos(device, place.id)).toEqual([])
-    // PHASE 2: another browser context that saw the photo on the card no longer sees it.
+
+    // The other person opens the app again (a card keeps the list it was given for 10 minutes, photos.md 6.7): it is gone.
+    try {
+      await reloadApp(other.page)
+      const asked = await placeAskedCount(other.page, place.id)
+      await openCard(other.page, place.search, place.id)
+      await placeAsked(other.page, place.id, asked)
+      expect(await peopleKeysOnCard(other.page)).toEqual([])
+    } finally {
+      await other.context.close()
+    }
+  })
+
+  test('BE-PHOTO-04 a signed-out phone reports a person\'s photo through "Report this photo" with the tick: both of that person\'s photos leave its card at once and after a restart, Settings says one person is hidden, "Show them again" brings back the other and not the reported one; three phones\' reports hide it from everybody; the reviewer takes it down from the reported photos; its files answer 404 and the author sees "Taken down after a report" [REQ-22][REQ-14]', async ({ page, context, browser }) => {
+    test.setTimeout(300_000)
+    const pics = await pictures(browser)
+    const email = `reported${Date.now()}@example.test`
+    const place = { search: 'wookey', id: 'wd-q4274972' }
+    const contact = process.env.IR_OWNER_CONTACT ?? ''
+    expect(contact, 'the harness gave the build and the server a contact').toContain('@')
+    await controlNetwork(context)
+    await startOnMap(page, { hooks: FAST })
+    await signInAs(page, browser, email)
+    await logVisitWithPhotos(page, place, [pics.gps, pics.turned], 'Pot Holer')
+    await expect.poll(() => statesOf(email), { timeout: 30_000 }).toEqual(['pending', 'pending'])
+    const [k1, k2] = photosOf(email).map((r) => r.key) as [string, string]
+    const reviewer = await reviewerSignsIn(browser)
+    try {
+      await reviewPhoto(reviewer.page, k1, 'accept')
+      await reviewPhoto(reviewer.page, k2, 'accept')
+
+      // Someone else's phone, never signed in, reports the first with "Also hide photos by this person on this phone".
+      const d1 = await anotherPhone(browser)
+      try {
+        const p = d1.page
+        await openCard(p, place.search, place.id)
+        await expect.poll(async () => (await peopleKeysOnCard(p)).sort(), { timeout: 20_000 }).toEqual([k1, k2].sort())
+        await goToKey(p, k1)
+        await testid(p, 'card-photo').click()
+        await expect(testid(p, 'layer-viewer')).toBeVisible()
+        await testid(p, 'viewer-report').click()
+        await expect(testid(p, 'layer-flag')).toBeVisible()
+        await expect(testid(p, 'flag-contact')).toHaveText(words('photo_flag.contact', { contact }))
+        await expect(testid(p, 'flag-rules')).toHaveAttribute('href', `${origin()}/rules`)
+        await expectNoPlaceholder(p, 'the report of a photo')
+        await expect(testid(p, 'flag-send')).toBeDisabled()
+        await testid(p, 'layer-flag').locator('input[type="radio"][value="offensive"]').check()
+        await testid(p, 'flag-note').fill('Rude words painted on the rock.')
+        await testid(p, 'flag-hide').locator('input[type="checkbox"]').check()
+        await testid(p, 'flag-send').click()
+        await expect(testid(p, 'layer-flag')).toHaveCount(0)
+        await expect(p.locator('.toast-text')).toHaveText(words('photo_flag.sent'))
+        await expect
+          .poll(() => serverRows(`SELECT f.reason || ':' || f.state FROM photo_flags f JOIN photos ph ON ph.seq = f.photo_seq WHERE ph.key = '${k1}'`), { timeout: 15_000 })
+          .toEqual(['offensive:open'])
+        if (await testid(p, 'layer-viewer').count()) await testid(p, 'viewer-close').click()
+        await expect(testid(p, 'layer-viewer')).toHaveCount(0)
+        // gone from this phone's card at once, both of them (the place's own photo stays)
+        await expect.poll(() => peopleKeysOnCard(p), { timeout: 10_000 }).toEqual([])
+        expect(await slides(p)).toBe(fixturePlace(place.id).photos)
+        // one report hides nothing for anybody else
+        expect((await placePhotos(await registerDevice(), place.id)).map((x) => x.key).sort()).toEqual([k1, k2].sort())
+
+        // Settings says so; and after a restart they are still gone.
+        await nav(p, '/settings')
+        await expect(testid(p, 'settings-row-hidden')).toContainText(words('settings.hidden_people_one'))
+        await expectNoPlaceholder(p, 'Settings')
+        await reloadApp(p)
+        let asked = await placeAskedCount(p, place.id)
+        await openCard(p, place.search, place.id)
+        await placeAsked(p, place.id, asked)
+        expect(await peopleKeysOnCard(p)).toEqual([])
+
+        // "Show them again": the person's other photo comes back, the reported one does not.
+        await nav(p, '/settings')
+        await testid(p, 'settings-unhide').click()
+        await expect(testid(p, 'settings-row-hidden')).toHaveCount(0)
+        asked = await placeAskedCount(p, place.id)
+        await openCard(p, place.search, place.id)
+        await expect.poll(() => peopleKeysOnCard(p), { timeout: 20_000 }).toEqual([k2])
+
+        // The rules, from About, name the contact.
+        await nav(p, '/settings/about')
+        await testid(p, 'about-rules').click()
+        await expect(testid(p, 'rules')).toBeVisible()
+        await expect(testid(p, 'rules')).toContainText(contact)
+        await expectNoPlaceholder(p, 'the rules')
+      } finally {
+        await d1.context.close()
+      }
+
+      // Two more phones report it: three open reports hide it from everybody.
+      for (const reason of ['offensive', 'private']) expect(await flagPhoto(await registerDevice(), k1, reason)).toBe(200)
+      expect((await placePhotos(await registerDevice(), place.id)).map((x) => x.key)).toEqual([k2])
+      expect((await publicFile(publicUrl(k1, 'd'))).status).toBe(404)
+      expect((await publicFile(publicUrl(k2, 'd'))).status).toBe(200)
+
+      // The reviewer finds it under the reported photos and takes it down.
+      await reviewPhoto(reviewer.page, k1, 'take_down')
+    } finally {
+      await reviewer.context.close()
+    }
+    expect(photosOf(email).map((r) => r.state)).toEqual(['taken_down', 'accepted'])
+    expect(serverRows(`SELECT f.state FROM photo_flags f JOIN photos ph ON ph.seq = f.photo_seq WHERE ph.key = '${k1}' ORDER BY f.seq`)).toEqual(['taken_down', 'taken_down', 'taken_down'])
+    expect((await publicFile(publicUrl(k1, 'd'))).status).toBe(404)
+    expect((await publicFile(publicUrl(k1, 't'))).status).toBe(404)
+    expect((await placePhotos(await registerDevice(), place.id)).map((x) => x.key)).toEqual([k2])
+
+    // The author, opening the app again, sees what became of it.
+    await reloadApp(page)
+    await openCard(page, place.search, place.id)
+    await expect
+      .poll(async () => (await ownPhotosOnCard(page)).map(([word]) => word).sort(), { timeout: 30_000 })
+      .toEqual([words('photo.state.accepted'), words('photo.state.taken_down')].sort())
+  })
+
+  test('BE-PHOTO-06 a visit log with a photo kept for later ("Keep draft") and opened again after the app is restarted still has its photo, and sending it then works [REQ-22][REQ-08]', async ({ page, context, browser }) => {
+    test.setTimeout(180_000)
+    const pics = await pictures(browser)
+    const email = `later${Date.now()}@example.test`
+    const place = { search: 'jenny', id: 'wd-q26293905' }
+    await controlNetwork(context)
+    await startOnMap(page, { hooks: FAST })
+    await signInAs(page, browser, email)
+
+    await openCard(page, place.search, place.id)
+    await testid(page, 'card-log').click()
+    await expect(testid(page, 'log-form')).toBeVisible()
+    await testid(page, 'log-outcome-found').check()
+    await choosePhoto(page, pics.gps, 'Lantern Lover')
+    await expect(testid(page, 'log-photo')).toHaveCount(1, { timeout: 15_000 })
+    // Back: "Keep this report for later?", Keep draft.
+    await testid(page, 'layer-back').click()
+    await expect(testid(page, 'dialog-confirm')).toHaveText(words('log.discard_keep'))
+    await testid(page, 'dialog-confirm').click()
+    await expect(testid(page, 'layer-log')).toHaveCount(0)
+    await expect(page.locator('.toast-text')).toHaveText(words('log.draft_kept'))
+    expect(statesOf(email)).toEqual([])
+
+    // The app is closed and started again; the visit log opens with its photo.
+    await reloadApp(page)
+    await openCard(page, place.search, place.id)
+    await testid(page, 'card-log').click()
+    await expect(testid(page, 'log-form')).toBeVisible()
+    await expect(testid(page, 'log-outcome-found')).toBeChecked()
+    await expect(testid(page, 'log-photo')).toHaveCount(1, { timeout: 15_000 })
+    await expect(testid(page, 'log-photo-pos')).toHaveText(words('photo.pos.file'))
+    await expect(testid(page, 'log-photo').locator('img')).toHaveJSProperty('complete', true)
+    expect(await testid(page, 'log-photo').locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0)
+
+    await testid(page, 'log-send').click()
+    await expect(testid(page, 'layer-log')).toHaveCount(0, { timeout: 15_000 })
+    await expect.poll(() => statesOf(email), { message: 'the kept photo on the server', timeout: 30_000 }).toEqual(['pending'])
+    expect(serverRows(`SELECT r.outcome FROM reports r JOIN users u ON u.id = r.user_id WHERE u.email = '${email}'`)).toEqual(['found'])
+    expect(serverRows(`SELECT COALESCE(p.pos_from, '-') FROM photos p JOIN users u ON u.id = p.user_id WHERE u.email = '${email}'`)).toEqual(['file'])
+    await openCard(page, place.search, place.id)
+    await expect.poll(() => ownPhotosOnCard(page), { timeout: 20_000 }).toEqual([[words('photo.state.pending'), words('photo.explain.pending')]])
   })
 })

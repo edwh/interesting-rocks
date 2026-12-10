@@ -259,6 +259,17 @@ export async function placePhotos(token: string, placeId: string): Promise<Publi
   return ((await r.json()) as { photos: PublicPhoto[] }).photos
 }
 
+/** A report of a photo from a phone (E34), signed out: the device's token only. Returns the status. */
+export async function flagPhoto(token: string, key: string, reason: string): Promise<number> {
+  const r = await fetch(`${serverBase()}/v1/photos/${encodeURIComponent(key)}/flags`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ reason }),
+  })
+  await r.arrayBuffer()
+  return r.status
+}
+
 /** The public address of a copy (E35), as the server builds it on its public address (here the host, which proxies it). */
 export const publicUrl = (key: string, size: 'd' | 't'): string => `http://127.0.0.1:${process.env.IR_PORT_WEB}/photos/${key}-${size}.jpg`
 

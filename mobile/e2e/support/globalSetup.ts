@@ -19,6 +19,8 @@ const root = repoRoot()
 const mobile = join(root, 'mobile')
 const results = join(root, 'test-results', 'e2e')
 export const PIDS_FILE = join(results, 'pids.json')
+/** The owner's published contact, given to the server and to the app's build alike (the tests read it as IR_OWNER_CONTACT). */
+export const OWNER_CONTACT = 'contact-e2e@example.test'
 
 function tail(file: string, lines = 30): string {
   try {
@@ -104,6 +106,9 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
         IR_SERVER_URL: `http://127.0.0.1:${ports.web}`,
         IR_DATA_URL: `http://127.0.0.1:${ports.web}/__data__/`,
         IR_TILE_URL: '',
+        // The owner's contact, as the release build is given it (scripts/app/release-aab.sh): the report of a photo, the
+        // rules and the privacy notice show it; without it they show the placeholder {contact}.
+        OWNER_CONTACT_EMAIL: OWNER_CONTACT,
       },
       log: join(results, 'generate.log'),
       limitMs: 240_000,
@@ -149,7 +154,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
         PHOTOS_ENABLED: '1',
         PHOTO_DIR: join(dbDir, 'photos'),
         PHOTO_MIN_FREE_MB: '64',
-        OWNER_CONTACT_EMAIL: 'contact-e2e@example.test',
+        OWNER_CONTACT_EMAIL: OWNER_CONTACT,
       },
     })
     pids.server = server.pid as number
@@ -163,6 +168,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   writeFileSync(PIDS_FILE, JSON.stringify(pids))
   process.env.IR_PORT_WEB = String(ports.web)
   process.env.IR_PORT_SERVER = String(ports.server)
+  process.env.IR_OWNER_CONTACT = OWNER_CONTACT
   // Where the server writes each mail as a file (mail.ts reads it) and its state folder, for the signed-in tests.
   if (dbDir) {
     process.env.IR_MAIL_DIR = join(dbDir, 'outbox')
