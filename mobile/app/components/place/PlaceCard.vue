@@ -24,8 +24,13 @@ withDefaults(
      * with no server address the line says marking is not switched on.
      */
     marksNote?: 'signin' | 'noserver' | null
+    /**
+     * A place added through the app (its id starts ir-, new-places.md 5.4): card.added_app; 'mine' when this person added it,
+     * card.added_by_you as well. null for every other place.
+     */
+    added?: 'app' | 'mine' | null
   }>(),
-  { photoIndex: 0, marksNote: null },
+  { photoIndex: 0, marksNote: null, added: null },
 )
 const emit = defineEmits<{
   'show-on-map': [id: string]
@@ -56,6 +61,8 @@ const emit = defineEmits<{
       <span>{{ model.eyebrow.text }}</span>
     </p>
     <p v-if="model.placeLine" class="place" data-testid="card-place">{{ model.placeLine }}</p>
+    <p v-if="added" class="place" data-testid="card-added-app">{{ t('card.added_app') }}</p>
+    <p v-if="added === 'mine'" class="place" data-testid="card-added-by-you">{{ t('card.added_by_you') }}</p>
 
     <button
       v-if="chip && !model.removed"

@@ -1,23 +1,25 @@
 // The places the person added (new-places.md sections 2.6 and 3, ux.md S-08 and S-11): the rows of my_places the screens
 // draw, read from the place outbox and read again whenever a row changes, the person signs in or out, or the server's
 // switch changes. The square pins, the list's own rows, Your places' tab "Added by you" and the proposal's card all read
-// this one copy. With no account side (a test of an unrelated screen) or no outbox yet it holds nothing.
+// this one copy. The screens bind it to the account side they were given (`bind`); with none, or no outbox yet, it holds
+// nothing.
 import { computed, inject, shallowRef, watch } from 'vue'
 import { defineStore } from 'pinia'
 import type { MyPlaceRow } from '@rocks/core/ports'
 import { placeStatus, proposalIdOfPlace } from '@rocks/core/proposals'
 import type { PlaceOutbox } from '@rocks/core/proposals'
 import { SERVICES_KEY } from '~/composables/useServices'
-import { ACCOUNT_ACCESS_KEY } from '~/lib/account/access'
+import type { AccountAccess } from '~/lib/account/access'
 
 export const useMyPlacesStore = defineStore('myPlaces', () => {
-  const access = inject(ACCOUNT_ACCESS_KEY, null)
   const services = inject(SERVICES_KEY, null)
+  let access: AccountAccess | null = null
   const rows = shallowRef<readonly MyPlaceRow[]>([])
   /** The rows have been read at least once. */
   const ready = shallowRef(false)
   let watched: PlaceOutbox | null = null
   let unsubscribe: (() => void) | null = null
+  let stopWatch: (() => void) | null = null
   let seq = 0
 
   /** Reads the rows again. Safe to call often: the newest answer wins. */
@@ -44,7 +46,15 @@ export const useMyPlacesStore = defineStore('myPlaces', () => {
     }
   }
 
-  if (access !== null) watch([access.signedIn, access.placesOn], () => void refresh())
+  /** Follows this account side (the screens give the one they were given) and reads the rows. */
+  function bind(a: AccountAccess | null): Promise<void> {
+    if (a !== null && a !== access) {
+      access = a
+      stopWatch?.()
+      stopWatch = watch([a.signedIn, a.placesOn], () => void refresh())
+    }
+    return refresh()
+  }
 
   /** The rows drawn as square pins and merged into the list: not yet in the public data (section 3.4). */
   const squares = computed(() => rows.value.filter((r) => placeStatus(r)?.square === true))
@@ -55,5 +65,5 @@ export const useMyPlacesStore = defineStore('myPlaces', () => {
     return rows.value.find((r) => r.clientId === cid) ?? null
   }
 
-  return { rows, ready, squares, refresh, find }
+  return { rows, ready, squares, refresh, bind, find }
 })

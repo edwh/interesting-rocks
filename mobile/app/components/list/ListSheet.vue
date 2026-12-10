@@ -151,7 +151,7 @@ async function share(): Promise<void> {
       <EmptyState v-else-if="empty" :message="list.empty.value" />
       <ListBody
         v-else-if="list.model.value" :items="list.model.value.items"
-        @open="open" @toggle="toggle" @visible="(ns) => list.wantExtras(ns)"
+        @open="open" @toggle="toggle" @visible="(ns) => list.wantExtras(ns.filter((n) => n >= 0))"
       />
       <button v-if="addLine" type="button" class="add-missing" data-testid="list-add-missing" @click="addPlace">{{ t('list.add_missing') }}</button>
     </div>

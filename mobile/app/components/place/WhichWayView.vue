@@ -18,6 +18,8 @@ const props = defineProps<{
   visited: boolean
   /** Log a visit is offered on arrival (milestone 4). */
   canLog?: boolean
+  /** No Mark as visited on arrival: a place the person added that is not on the map for everyone (new-places.md 3.4). */
+  noMarks?: boolean
 }>()
 const emit = defineEmits<{ back: []; 'show-on-map': []; directions: []; visit: []; log: [] }>()
 
@@ -82,7 +84,7 @@ const hintText = computed(() => {
           {{ t('card.log') }}
         </button>
         <button
-          v-if="view.arrived && !visited"
+          v-if="view.arrived && !visited && !noMarks"
           type="button"
           class="btn"
           :class="{ primary: !canLog }"

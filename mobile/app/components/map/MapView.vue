@@ -3,13 +3,14 @@
 // hands what the stores say to it and hands what it reports to the map store. The page mounts <MapView /> once,
 // feeds the map store (layers, filter, marks, selected place, start point) and listens for the events below.
 // Words from t(); colours from the tokens in map.css.
-import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, getCurrentInstance, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import 'leaflet/dist/leaflet.css'
 import './map.css'
 import { t } from '@rocks/core/text'
 import { LAYER, ROUTE } from '@rocks/core/nav'
 import { proposalIdOfPlace } from '@rocks/core/proposals'
+import { ACCOUNT_ACCESS_KEY } from '~/lib/account/access'
 import { ownPins } from '~/lib/places/pins'
 import { useMyPlacesStore } from '~/stores/myPlaces'
 import { useUiStore } from '~/stores/ui'
@@ -54,6 +55,7 @@ const connectivity = useConnectivityStore()
 const data = useDataStore()
 const layout = useLayoutStore()
 const myPlaces = useMyPlacesStore()
+const accountAccess = inject(ACCOUNT_ACCESS_KEY, null)
 const ui = useUiStore()
 /** The client id of the own place whose card is open, if one is. */
 const openOwn = computed(() => {
@@ -242,7 +244,7 @@ onMounted(async () => {
     ),
     watch(() => data.dataVersion, () => void myPlaces.refresh()),
   )
-  void myPlaces.refresh()
+  void myPlaces.bind(accountAccess)
 
   emit('ready')
 })

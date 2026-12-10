@@ -190,7 +190,7 @@ async function save(agreement: PlaceAgreement, retried: boolean): Promise<void> 
   emit('close')
   map.flyTo([p.lat, p.lon], 17)
   ui.toast(connectivity.online && access.signedIn.value ? t('propose.saved') : t('propose.saved_offline'))
-  void myPlaces.refresh()
+  void myPlaces.bind(access)
 }
 async function onSend(): Promise<void> {
   if (busy.value) return

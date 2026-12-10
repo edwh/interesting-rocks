@@ -6,6 +6,9 @@ import { LAYER } from '@rocks/core/nav'
 import YourPlacesPage from '~/components/marks/YourPlacesPage.vue'
 import { goBack } from '~/components/settings/back'
 import { ROUTE } from '~/lib/routes'
+import { useServices } from '~/composables/useServices'
+import { useAccountAccess } from '~/lib/account/access'
+import { startAddPlace } from '~/lib/places/addPlace'
 import { useUiStore } from '~/stores/ui'
 
 const router = useRouter()
@@ -21,8 +24,16 @@ async function openPlace(id: string): Promise<void> {
 async function showOnMap(): Promise<void> {
   await router.replace(ROUTE.MAP)
 }
+// Add a place opens over the map (ux.md S-26): the page goes back to the map first.
+const access = useAccountAccess()
+const { prefs } = useServices()
+async function addPlace(): Promise<void> {
+  await router.replace(ROUTE.MAP)
+  await nextTick()
+  await startAddPlace({ ui, access, prefs })
+}
 </script>
 
 <template>
-  <YourPlacesPage @back="back" @open-place="openPlace" @show-on-map="showOnMap" />
+  <YourPlacesPage @back="back" @open-place="openPlace" @show-on-map="showOnMap" @add-place="addPlace" />
 </template>

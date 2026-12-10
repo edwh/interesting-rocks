@@ -21,6 +21,9 @@ import { useAccountAccess } from '~/lib/account/access'
 import { openLogVisit, type LogPlace } from '~/lib/reports/openLog'
 import { useDataStore } from '~/stores/data'
 import { useLayoutStore } from '~/stores/layout'
+import { isAddedPlace, placeStatus, proposalIdOfPlace } from '@rocks/core/proposals'
+import MyPlaceSheet from '~/components/places/MyPlaceSheet.vue'
+import { useMyPlacesStore } from '~/stores/myPlaces'
 import PlaceCard from './PlaceCard.vue'
 
 const props = defineProps<{ placeId?: string; layerKey?: string }>()
@@ -105,6 +108,18 @@ const logPlace = computed<LogPlace | null>(() => {
 /** Choosing a position on the map: the card steps aside so the cross is over the map. */
 const picking = computed(() => ui.has(LAYER.PICK))
 
+// ---- places added through the app (new-places.md 2.6, 3.4 and 5.4) ----
+// One of the person's own that the public data does not hold has a card of its own (MyPlaceSheet); a public place whose id
+// starts ir- says it was added through the app, and by this person when it was theirs.
+const myPlaces = useMyPlacesStore()
+const ownId = computed(() => proposalIdOfPlace(id.value))
+if (ownId.value !== null) void myPlaces.bind(access)
+const ownRow = computed(() => (ownId.value === null ? null : myPlaces.find(ownId.value)))
+const showOwn = computed(() => ownRow.value !== null && placeStatus(ownRow.value)?.square === true)
+/** Until the person's own places are read, an ir- place not in the data is not yet called removed. */
+const loadingOwn = computed(() => ownId.value !== null && !myPlaces.ready && data.state.value !== 'ready')
+const added = computed(() => (!isAddedPlace(id.value) ? null : ownRow.value !== null ? 'mine' : 'app'))
+
 function openWay(): void {
   ui.openLayer(LAYER.WAY, { key: id.value, props: { placeId: id.value } })
 }
@@ -114,11 +129,13 @@ function openPhotos(index: number): void {
 </script>
 
 <template>
-  <BottomSheet v-show="!picking" :title="title" :snap="snap" testid="card" @close="emit('close')" @snap="snap = $event">
-    <p v-if="data.state.value === 'loading'" class="loading" data-testid="card-loading">{{ t('common.loading') }}</p>
+  <MyPlaceSheet v-if="showOwn && ownId" :client-id="ownId" @close="emit('close')" />
+  <BottomSheet v-else v-show="!picking" :title="title" :snap="snap" testid="card" @close="emit('close')" @snap="snap = $event">
+    <p v-if="data.state.value === 'loading' || loadingOwn" class="loading" data-testid="card-loading">{{ t('common.loading') }}</p>
     <PlaceCard
       v-else-if="model"
       :model="model"
+      :added="added"
       :chip="data.chip.value"
       :today="data.today.value"
       :marks-note="access.canWrite.value ? null : access.configured.value ? 'signin' : 'noserver'"
