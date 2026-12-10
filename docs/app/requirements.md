@@ -334,3 +334,14 @@ These are decisions, written here so they can be corrected in one place.
     source given with a link on the website's Credits page (the app's credit line for people's photos has no
     place for one). It is REQ-13's rule applied to one photo: a licensed source, the credit shown, the source
     and the day recorded (`store/app-store.md`, section 13). It can be taken away again at any time.
+34. **Comments come next, after adding a place** (REQ-22's second stage; reading 31). Adding a place was built and
+    released on 10 December as version 0.5.0 (reading 32), so the stage reading 32 put after it is built next: comments
+    from people on a place. Read as: signed in, a person writes a short plain text about a place on its card; it is
+    theirs at once, offline too, in every state, until they remove it; the owner checks it on the review pages before
+    anyone else sees it and accepts it as written or not, with a reason; an accepted comment is shown on the place to
+    everyone with the name the person chose and the day, under the photos' licence (CC BY-SA 4.0), as REQ-13 credits a
+    photo; anybody can report a comment and hide a person's photos and comments on their phone, and the owner can take
+    one down and mute its writer, as the stores require of shown content from users. "Comments" is read as remarks
+    about the place, not a conversation: no replies, likes or editing in this stage. The note of a visit log stays
+    private, as reading 31 said. Releasable alone as version 0.6.0. The design is `design/comments.md` (decisions
+    I-47 to I-52).
