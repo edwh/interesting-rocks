@@ -126,29 +126,44 @@ func Deletion(to, link, code string) Message {
 // suggestions that came in since the last notice, and how many of each wait in all.
 type NoticeCounts struct {
 	NewItems, NewSuggestions, Items, Suggestions int
+	// Photos waiting for review and photos with open reports (photos.md 6.4); always 0 while photos are off.
+	NewPhotos, NewFlags, Photos, Flags int
+}
+
+// noticeWhat names the counts that are not 0, in the order report items, suggestions, photos, reported photos:
+// one alone, two joined by mail.notice.and, more listed by mail.notice.list. With every count 0 it says "0 report
+// items".
+func noticeWhat(items, suggestions, photos, flags int) string {
+	var parts []string
+	for _, k := range []struct {
+		key string
+		n   int
+	}{{"mail.notice.items", items}, {"mail.notice.suggestions", suggestions}, {"mail.notice.photos", photos}, {"mail.notice.flags", flags}} {
+		if k.n > 0 {
+			parts = append(parts, webtext.Plural(k.key, k.n))
+		}
+	}
+	switch len(parts) {
+	case 0:
+		return webtext.Plural("mail.notice.items", 0)
+	case 1:
+		return parts[0]
+	case 2:
+		return webtext.Format("mail.notice.and", "first", parts[0], "second", parts[1])
+	}
+	return webtext.Format("mail.notice.list", "items", strings.Join(parts[:len(parts)-1], ", "), "last", parts[len(parts)-1])
 }
 
 // ReviewNotice is the mail to a reviewer that something new waits for review (design 8.6, decision I-40). It
 // holds counts and the link to the review page, and nothing a person typed or anything about who reported. The
-// subject carries the number of new things; report items and suggestions are named apart only where there are both.
+// subject carries the number of new things; report items, suggestions, photos and reported photos are named apart.
 func ReviewNotice(to, link string, c NoticeCounts) Message {
-	what := func(items, suggestions int) string {
-		switch {
-		case items > 0 && suggestions > 0:
-			return webtext.Format("mail.notice.and", "first", webtext.Plural("mail.notice.items", items),
-				"second", webtext.Plural("mail.notice.suggestions", suggestions))
-		case suggestions > 0:
-			return webtext.Plural("mail.notice.suggestions", suggestions)
-		default:
-			return webtext.Plural("mail.notice.items", items)
-		}
-	}
 	w := func(k string) string { return webtext.Get("mail.notice." + k) }
 	v := mailView{
-		Subject: webtext.Plural("mail.notice.subject", c.NewItems+c.NewSuggestions), Name: webtext.Get("mail.name"),
+		Subject: webtext.Plural("mail.notice.subject", c.NewItems+c.NewSuggestions+c.NewPhotos+c.NewFlags), Name: webtext.Get("mail.name"),
 		Preview: w("preview"), Heading: w("heading"),
-		Intro: webtext.Format("mail.notice.new", "what", what(c.NewItems, c.NewSuggestions)) + " " +
-			webtext.Format("mail.notice.total", "what", what(c.Items, c.Suggestions)),
+		Intro: webtext.Format("mail.notice.new", "what", noticeWhat(c.NewItems, c.NewSuggestions, c.NewPhotos, c.NewFlags)) + " " +
+			webtext.Format("mail.notice.total", "what", noticeWhat(c.Items, c.Suggestions, c.Photos, c.Flags)),
 		Button: w("button"), Link: link, Fallback: webtext.Get("mail.fallback"), Lasts: w("lasts"), Unasked: w("unasked"),
 		PrivacyURL: privacyURL(link), PrivacyText: webtext.Get("page.home.privacy"),
 	}

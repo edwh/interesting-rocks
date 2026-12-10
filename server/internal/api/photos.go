@@ -45,12 +45,41 @@ func init() {
 		if !s.Cfg.PhotosEnabled {
 			return nil
 		}
-		n, err := photo.PruneRemoved(ctx, s.DB, s.Clock.Now())
-		if err == nil {
-			s.log.Info("pruned", "step", "photos", "removed_rows", n)
-		}
-		return err
+		return s.prunePhotos(ctx)
 	})
+}
+
+// prunePhotos is the daily photo step of the prune (photos.md 6.1 and 6.3, design server.md 3.4): photos pending for
+// 90 days become expired and their files go; removed rows go 30 days after their removal; decided reports of photos
+// go after 180 days; then any file no pending or accepted row keeps (a delete that failed, a crash between a write
+// and its row) and any upload left in PHOTO_DIR/tmp, each over an hour old. Each part runs whatever the others did.
+func (s *Server) prunePhotos(ctx context.Context) error {
+	now := s.Clock.Now()
+	var errs []error
+	expired, err := photo.ExpirePending(ctx, s.DB, now)
+	if err != nil {
+		errs = append(errs, err)
+	}
+	s.deletePhotoFiles("prune", expired...)
+	removed, err := photo.PruneRemoved(ctx, s.DB, now)
+	if err != nil {
+		errs = append(errs, err)
+	}
+	flags, err := photo.PruneFlags(ctx, s.DB, now)
+	if err != nil {
+		errs = append(errs, err)
+	}
+	// File times are the file system's, so the sweeps measure age by the wall clock, not the injected one.
+	var orphans, failed int
+	if keep, err := photo.WithFiles(ctx, s.DB.R); err != nil {
+		errs = append(errs, err)
+	} else {
+		orphans, failed = s.photoFiles().Sweep(keep, time.Now(), photo.OrphanMinAge)
+	}
+	tmp := photo.SweepTmp(filepath.Join(s.Cfg.PhotoDir, "tmp"), time.Now(), time.Hour)
+	s.log.Info("pruned", "step", "photos", "expired", len(expired), "removed_rows", removed, "flags", flags,
+		"orphan_files", orphans, "orphan_failed", failed, "tmp_files", tmp)
+	return errors.Join(errs...)
 }
 
 // UploadReadTime is how long an upload's body may take to arrive (E29): a photo of about 1 MB on a weak signal.
@@ -329,10 +358,7 @@ func (p *photoAPI) isFull(ctx context.Context, now time.Time) (bool, error) {
 }
 
 func (p *photoAPI) deleteFiles(r *http.Request, key string) {
-	if err := p.files.Delete(key); err != nil {
-		// The daily prune of build step 3 deletes any file whose key has no row that keeps files.
-		p.s.log.Error("photo files not deleted", "req", RequestID(r.Context()), "err", err.Error())
-	}
+	p.s.deletePhotoFiles(RequestID(r.Context()), key)
 }
 
 // listOwn is E30: the caller's own photos in every state, newest first.

@@ -46,6 +46,7 @@ type Item struct {
 	ID, Key                   string
 	UserID                    int64
 	PlaceID, Layer, PlaceName string
+	PlacePos                  [2]float64 // the pin as the author's phone showed it
 	Report                    *string
 	TakenDay, Source          string
 	Pos                       *Pos
@@ -64,7 +65,7 @@ type Item struct {
 // HasFiles says whether a row in this state keeps its two files.
 func HasFiles(state string) bool { return state == "pending" || state == "accepted" }
 
-const cols = `p.seq, p.id, p.user_id, p.key, p.place_id, p.layer, p.place_name, p.report_id, p.taken_day, p.source,
+const cols = `p.seq, p.id, p.user_id, p.key, p.place_id, p.layer, p.place_name, p.place_lat5, p.place_lon5, p.report_id, p.taken_day, p.source,
 	p.pos_lat5, p.pos_lon5, p.pos_acc_m, p.pos_from, p.credit, p.licence, p.agreement, p.agreed_at, p.sha256,
 	p.width, p.height, p.disk_bytes, p.state, p.reason, p.hidden, p.created_at, p.decided_at`
 
@@ -75,6 +76,7 @@ const public = `p.state = 'accepted' AND p.hidden = 0 AND u.muted_at IS NULL AND
 const (
 	qOwnByID   = `SELECT ` + cols + ` FROM photos p WHERE p.user_id = ? AND p.id = ?`
 	qBySeq     = `SELECT ` + cols + ` FROM photos p WHERE p.seq = ?`
+	qByKey     = `SELECT ` + cols + ` FROM photos p WHERE p.key = ?`
 	qPerVisit  = `SELECT count(*) FROM photos WHERE user_id = ? AND report_id = ? AND state IN ('pending','accepted')`
 	qDay       = `SELECT count(*), COALESCE(min(created_at), 0) FROM photos WHERE user_id = ? AND created_at > ?`
 	qHeld      = `SELECT COALESCE(sum(state IN ('pending','accepted')), 0), COALESCE(sum(state = 'pending'), 0) FROM photos WHERE user_id = ?`
@@ -88,7 +90,7 @@ const (
 
 func init() {
 	for name, q := range map[string]string{
-		"photo.own_by_id": qOwnByID, "photo.by_seq": qBySeq, "photo.per_visit": qPerVisit, "photo.day": qDay, "photo.held": qHeld,
+		"photo.own_by_id": qOwnByID, "photo.by_seq": qBySeq, "photo.by_key": qByKey, "photo.per_visit": qPerVisit, "photo.day": qDay, "photo.held": qHeld,
 		"photo.used": qUsed, "photo.list_own": qListOwn, "photo.list_place": qListPlace, "photo.of_place": qOfPlace, "photo.public": qPublic,
 	} {
 		store.RegisterQuery(name, q)
@@ -100,17 +102,19 @@ type querier interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
 }
 
-func scan(row interface{ Scan(...any) error }) (Item, error) {
+// scan reads the columns of cols, then any extra columns of the query into extra.
+func scan(row interface{ Scan(...any) error }, extra ...any) (Item, error) {
 	var it Item
 	var report, from, reason sql.NullString
 	var lat, lon, acc, decided sql.NullInt64
-	var hidden int64
-	err := row.Scan(&it.Seq, &it.ID, &it.UserID, &it.Key, &it.PlaceID, &it.Layer, &it.PlaceName, &report, &it.TakenDay, &it.Source,
+	var hidden, plat, plon int64
+	dest := append([]any{&it.Seq, &it.ID, &it.UserID, &it.Key, &it.PlaceID, &it.Layer, &it.PlaceName, &plat, &plon, &report, &it.TakenDay, &it.Source,
 		&lat, &lon, &acc, &from, &it.Credit, &it.Licence, &it.Agreement, &it.AgreedAt, &it.SHA256,
-		&it.W, &it.H, &it.DiskBytes, &it.State, &reason, &hidden, &it.CreatedAt, &decided)
-	if err != nil {
+		&it.W, &it.H, &it.DiskBytes, &it.State, &reason, &hidden, &it.CreatedAt, &decided}, extra...)
+	if err := row.Scan(dest...); err != nil {
 		return Item{}, err
 	}
+	it.PlacePos = [2]float64{float64(plat) / 1e5, float64(plon) / 1e5}
 	if report.Valid {
 		it.Report = &report.String
 	}

@@ -1037,15 +1037,18 @@ func TestPhotos_ReadTime(t *testing.T) {
 }
 
 func TestPhotos_Routes(t *testing.T) {
-	t.Run("SV-PHOTO-03 with PHOTOS_ENABLED=1 the photo routes are E29 to E33 and E35, each with who may call it [REQ-22]", func(t *testing.T) {
+	t.Run("SV-PHOTO-03 with PHOTOS_ENABLED=1 the photo routes are E29 to E33, E35 to E38, each with who may call it (the review pages check their session themselves) [REQ-22]", func(t *testing.T) {
 		h := photosOn(t)
 		want := map[string]api.Who{
 			"POST /v1/photos": api.Account, "GET /v1/me/photos": api.Account, "GET /v1/me/photos/{id}/image": api.Account,
 			"DELETE /v1/photos/{id}": api.Account, "GET /v1/places/{placeId}/photos": api.Device, "GET /photos/{file}": api.Anyone,
+			"GET /v1/review/photos": api.Reviewer, "POST /v1/review/photos/decisions": api.Reviewer,
+			"GET /review/photos": api.Anyone, "POST /review/photos/decide": api.Anyone, "GET /review/photos/{key}/{size}": api.Anyone,
+			"GET /v1/review/flags": api.Reviewer, "GET /review/flags": api.Anyone,
 		}
 		seen := 0
 		for _, rt := range h.Server.Routes() {
-			if !strings.Contains(rt.Pattern, "photos") {
+			if !strings.Contains(rt.Pattern, "photos") && !strings.Contains(rt.Pattern, "flags") {
 				continue
 			}
 			seen++
