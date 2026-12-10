@@ -1036,6 +1036,44 @@ func TestPhotos_ReadTime(t *testing.T) {
 	})
 }
 
+func TestPhotos_AppVersion(t *testing.T) {
+	t.Run("SV-PHOTO-23 D-API-07 the app's token is found anywhere in the agent: an old app's upload from its web view is 426, a new one is taken, a browser's agent without the token is allowed as before [REQ-22]", func(t *testing.T) {
+		h := photosOn(t, map[string]string{"MIN_APP_VERSION": "0.4.0"})
+		d := rkAccount(h, alice)
+		file := plainJPEG(t)
+		webView := func(v string) string {
+			return "Mozilla/5.0 (Linux; Android 15; Pixel 8 Build/AP4A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 " +
+				"Chrome/131.0.0.0 Mobile Safari/537.36 InterestingRocks/" + v + " (+https://interesting-rocks.org)"
+		}
+		iPhone := "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 InterestingRocks/0.3.2 (+https://interesting-rocks.org)"
+		post := func(n int, agent string) *testutil.Response {
+			rj, _ := json.Marshal(photoRec(n, file))
+			ct, body := multipartOf(t, mpart{"record", "", rj}, mpart{"file", "p.jpg", file})
+			return h.Do("POST", "/v1/photos", d.Token, nil, testutil.RawBody(ct, string(body)), testutil.Header("User-Agent", agent))
+		}
+		for _, agent := range []string{webView("0.3.2"), iPhone, "InterestingRocks/0.3.9 (android)", webView("0.3.99-beta.1")} {
+			if r := post(1, agent); r.Status != 426 || r.Str("error") != "upgrade_required" {
+				t.Errorf("%q: %d %s", agent, r.Status, r.Raw)
+			}
+		}
+		if r := post(2, webView("0.4.0")); r.Status != 201 {
+			t.Fatalf("the minimum version: %d %s", r.Status, r.Raw)
+		}
+		for i, agent := range []string{
+			"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36", "",
+			"Mozilla/5.0 NotInterestingRocks/0.1.0", "Mozilla/5.0 InterestingRocks/old",
+		} {
+			if r := post(3+i, agent); r.Status != 201 {
+				t.Errorf("%q: %d %s", agent, r.Status, r.Raw)
+			}
+		}
+		// The rule is the pipeline's, not the upload's: the same web-view agent is refused on any other /v1 route too.
+		if r := h.Do("GET", "/v1/me/photos", d.Token, nil, testutil.Header("User-Agent", webView("0.3.2"))); r.Status != 426 {
+			t.Errorf("another route: %d", r.Status)
+		}
+	})
+}
+
 func TestPhotos_Routes(t *testing.T) {
 	t.Run("SV-PHOTO-03 with PHOTOS_ENABLED=1 the photo routes are E29 to E33, E35 to E38, each with who may call it (the review pages check their session themselves) [REQ-22]", func(t *testing.T) {
 		h := photosOn(t)

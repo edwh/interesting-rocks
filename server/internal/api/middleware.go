@@ -362,7 +362,10 @@ func (s *Server) cors(next http.Handler) http.Handler {
 	})
 }
 
-var agentRE = regexp.MustCompile(`^InterestingRocks/(\d+)\.(\d+)\.(\d+)`)
+// agentRE finds the app's token anywhere in the agent, as a word of its own: the native HTTP client sends it first
+// ("InterestingRocks/0.3.2 (android)"), the web view's own requests (the photo upload) end with it, because the app
+// appends "InterestingRocks/<version> (+<website>)" to the system's agent (mobile/capacitor.config.ts).
+var agentRE = regexp.MustCompile(`(?:^|[\s(;,])InterestingRocks/(\d+)\.(\d+)\.(\d+)`)
 
 func semverOf(v string) ([3]int, bool) {
 	var out [3]int
@@ -385,8 +388,8 @@ func semverOf(v string) ([3]int, bool) {
 }
 
 // upgradeCheck answers 426 upgrade_required on every /v1 path except health and me when the app's version
-// (User-Agent: InterestingRocks/<semver> (<platform>)) is below MIN_APP_VERSION. A missing or unparsable agent
-// is allowed.
+// (the token InterestingRocks/<semver> wherever it stands in the User-Agent) is below MIN_APP_VERSION. A missing or
+// unparsable agent, or one without the token (a browser), is allowed.
 func (s *Server) upgradeCheck(next http.Handler) http.Handler {
 	min, ok := semverOf(s.Cfg.MinAppVersion)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
