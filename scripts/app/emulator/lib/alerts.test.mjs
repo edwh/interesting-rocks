@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
-import { WALK_MPS, approach, distM, highRuns, metresEast, metresNorth, nextLeg, parseNotifications } from './alerts.mjs'
+import { WALK_MPS, approach, distM, highRuns, metresEast, metresNorth, parseNotifications, pathAt, pathLength } from './alerts.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const single = readFileSync(join(here, 'fixtures', 'shade-single.txt'), 'utf8')
@@ -64,19 +64,24 @@ test('ST-EMAL-04 an approach walks from the stated distance south to the end dis
   assert.ok(metresEast(51, -2, 100) > -2)
 })
 
-test('ST-EMAL-07 a walk goes at walking pace: each leg is at most 4 m/s times the time since the last position, and the last leg ends on the target [REQ-12]', () => {
-  const from = [51, -2]
-  const to = [metresNorth(51, 170), -2]
-  const leg = nextLeg(from, to, { sinceMs: 5000 })
-  assert.ok(Math.abs(distM(from, leg) - 20) < 0.01, `${distM(from, leg)}`)
-  assert.ok(WALK_MPS < 6, 'under the engine speed gate')
-  assert.equal(nextLeg(from, to, { sinceMs: 60_000 }), to)
-  assert.ok(Math.abs(distM(from, nextLeg(from, to, { sinceMs: 0 })) - 10) < 0.01, 'at least 10 m, so a walk always moves')
-  // Less than 10 m would be left: the leg goes to the target (a 5 m minimum distance would drop so short a last step).
-  assert.equal(nextLeg(from, to, { sinceMs: 41_000 }), to)
-  assert.notEqual(nextLeg(from, to, { sinceMs: 36_000 }), to)
-  // A request with a minimum distance of 30 m: no leg is shorter than the minimum given.
-  assert.ok(Math.abs(distM(from, nextLeg(from, to, { sinceMs: 1000, minM: 35 })) - 35) < 0.01)
+test('ST-EMAL-07 a walk is a steady walker: the position every second is where the pace has carried it along the path, a few metres on, and it ends on the last point [REQ-12]', () => {
+  // A stepped walk (legs of 4 m/s times the time since the last position) sent 160 to 190 m at once when the plan went from
+  // its 20 to 45 s requests to the 5 s one; Google's fused provider then estimated 21 to 23 m/s and the engine said
+  // "speed" (EM-ALERT-02, 03, 05 to 07, 10 December 2026). A person's positions move a little every second.
+  const a = [51, -2]
+  const b = [metresNorth(51, 300), -2]
+  const c = [metresNorth(51, 300), -1.99]
+  const path = [a, b, c]
+  const len = pathLength(path)
+  assert.ok(Math.abs(len - (300 + distM(b, c))) < 0.01)
+  assert.deepEqual(pathAt(path, 0), a)
+  assert.ok(Math.abs(distM(a, pathAt(path, 150)) - 150) < 0.01)
+  assert.ok(Math.abs(distM(b, pathAt(path, 310)) - 10) < 0.01, 'on the second leg')
+  assert.deepEqual(pathAt(path, len + 50), c, 'stays at the end')
+  assert.ok(WALK_MPS < 6 && WALK_MPS >= 1, 'a walking pace, under the engine speed gate')
+  // One second apart, consecutive positions are WALK_MPS metres apart: nothing jumps.
+  const steps = Array.from({ length: Math.ceil(len / WALK_MPS) }, (_, i) => pathAt(path, i * WALK_MPS))
+  for (let i = 1; i < steps.length; i++) assert.ok(distM(steps[i - 1], steps[i]) <= WALK_MPS + 1e-6)
 })
 
 test('ST-EMAL-08 the plans the plugin applied are read as runs of high accuracy: a repeat of high continues a run, a balanced plan ends it, one still on ends at the end [REQ-12]', () => {
