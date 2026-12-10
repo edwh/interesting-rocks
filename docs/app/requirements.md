@@ -372,3 +372,15 @@ These are decisions, written here so they can be corrected in one place.
     layer", the round button and the layer's pin sit on one line, centred on the row; and each row says what belongs
     in that layer, in words written for someone choosing where a new place goes, not the description of where the
     map's existing places came from.
+37. **Journeys are built next, as two slices** (REQ-21; reading 14). Comments were built and released on 10 December as
+    version 0.6.0 (reading 34), and the website lists journeys as the one thing still coming. Read as: first, released
+    alone, "Quiet when I am driving": once the phone has gone faster than about 25 mph, alerts stay quiet until it has
+    been at walking pace for two minutes, so traffic lights, queues and car parks no longer buzz; it needs no new
+    permission and changes no store answer. Then trips: a destination, the likely road route drawn on the map, the
+    places within a chosen detour time of it in route order, no buzzing, and the chosen places handed to Google Maps as
+    stops. The route comes from the free public service of FOSSGIS e.V. in Germany, asked by the phone. Its terms
+    permit commercial use where the service is not a substantial part of the offering; a trip is one optional screen
+    of a map of places with a handful of users, so the use is read as allowed although the app now shows Google's
+    advertisements. One file on our server can switch trip planning off or to another service without an app update,
+    and a route service of our own follows if journeys become common or the service objects. The owner may say
+    otherwise. The design is `design/trips.md` (decisions I-23, I-54 to I-57).
