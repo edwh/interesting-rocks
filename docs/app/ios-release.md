@@ -4,7 +4,12 @@ Decision I-22 (`design/decisions.md`). Written 9 December 2026. There is no Mac 
 the pipeline and the iPhone paths of the app were written by reading, and are proved by CircleCI on a Mac and by
 TestFlight on a real iPhone.
 
-## 0.3.2 is with App Review (10 December 2026, 07:22 UTC)
+## 0.3.2 is on the App Store (10 December 2026, 08:29 UTC)
+
+Apple approved version 0.3.2 by 08:29 UTC (read every five minutes), about an hour after it was submitted; the
+release being automatic, it went on the App Store at once, in every country and region but mainland China. The
+reviewer raised nothing. How it was made and sent:
+
 
 Version **0.3.2, build 30200.358**: a person far from the places is told where they are, and Listed buildings and
 Museums and galleries have new pins (`handover.md`, "Version 0.3.2"). Built by pipeline 65 on the branch
