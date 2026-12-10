@@ -13,8 +13,8 @@ and never more than 500 metres) and how good the GPS was. A report that you foun
 find it, also carries where your phone was when you wrote it (to about a metre) and how accurate that was, unless you
 untick "Send my phone's position with this report" on the Log a visit screen; the app remembers that choice. It is
 sent only when your phone has a position from the last two minutes and the visit is today. A new position for a
-place, if you choose to give one, is sent too. Apart from reports and photos, the app does not send your position to
-anyone. A photo you take in the app is kept in the app's own storage, not added to your phone's pictures; once it has
+place, if you choose to give one, is sent too. Apart from reports, photos and places you add, the app does not send
+your position to anyone. A photo you take in the app is kept in the app's own storage, not added to your phone's pictures; once it has
 been checked only a small copy of it stays.
 
 ## What leaves your phone, and when
@@ -43,6 +43,10 @@ been checked only a small copy of it stays.
   Unless you switch it off for that photo, so does where it was taken and how accurate that was: for a photo you take
   in the app, your phone's position at that moment; for a photo you choose, the position written in the picture's own
   details, if it has one.
+- If you add a place: its name, the layer you chose, your note, the day you saw it, where you put it and how (from
+  your phone's position with its accuracy, or by hand on the map), the places the app showed you nearby and your
+  agreement to the rules for places go to our server. If you put it by hand, your phone's own position and its
+  accuracy go too, unless you untick that.
 - When you suggest a data source, what you write goes to our server.
 
 We run no analytics of our own and send no crash reports. Google's advertising kit, in the versions of the app that
@@ -127,11 +131,26 @@ Anyone using the app can report a photo. A report sends which photo, the reason 
 phone's device id to our server, where the person who looks after the map reads it; it is deleted 180 days after it is
 decided. Hiding someone's photos is kept on your phone only.
 
+## Places you add
+
+The person who looks after the map checks every place before anyone else sees it. Until then, and if it is not
+accepted, only you and that person see it, and the app keeps showing it to you, with the reason, until you remove it. An
+accepted place joins the map for everyone at the next update of the places, marked as added through Interesting Rocks
+and not with your name. Its name, position, layer and any description made from your note are then published under
+Creative Commons Zero (CC0), so anyone may use them, and copies already made cannot be taken back. Your note itself,
+where your phone was and who sent it are never published. Our reason for holding them is to keep the map right and add
+to it (our legitimate interest), and you choose each place you send.
+
+You can remove a place you added at any time in the app. Before it is accepted, that deletes it from our server. After,
+it stays on the map as a fact about the world, and our server keeps only the place itself, with nothing linking it to
+you.
+
 ## Keeping and deleting
 
 You can download your data and delete your account in the app (Menu, Account) or without the app at {delete_url}.
-We delete your account, your reports and your photos, accepted ones too, within 30 days. Counts and corrections already used on the map stay, with
-nothing linking them to you. Short-lived logs are kept for {log_days} days.
+We delete your account, your reports, your photos (accepted ones too) and the places you added that were not accepted,
+within 30 days. Counts, corrections and accepted places already on the map stay, with nothing linking them to you.
+Short-lived logs are kept for {log_days} days.
 
 If someone else signs in on your phone, your reports and the marks you have not yet sent stay on the phone, hidden
 from them and sent only when you sign in again; if you have not signed in on that phone again within 90 days, they
