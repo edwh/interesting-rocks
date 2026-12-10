@@ -13,8 +13,15 @@ rocks.example.invalid {
 		}
 		gzip
 	}
-	request_body {
+	# Bodies: 300 KB everywhere but the photo upload, which may send 8 MB and its form (photos.md 6.2). Every
+	# request_body handler whose matcher fits a request applies to it, the smaller cap winning, so the 300 KB one
+	# must leave /v1/photos out by its matcher rather than being overridden by the second.
+	@not_upload not path /v1/photos
+	request_body @not_upload {
 		max_size 300KB
+	}
+	request_body /v1/photos {
+		max_size 9MB
 	}
 	log {
 		output file /var/log/caddy/rocks.access.log {
@@ -35,6 +42,10 @@ rocks.example.invalid {
 			}
 		}
 	}
+	# Every path goes to the server: the API, the data files, the pages, and with photos on /photos/* (the public
+	# photo files, decided on each request by the server) and /rules. Caddy sets no time limit on reading a request
+	# body unless the global options set servers { timeouts { read_body } }: if yours do, allow at least 130s, the
+	# upload's own limit being 120 s.
 	reverse_proxy 127.0.0.1:8480 {
 		header_up X-Forwarded-Proto {scheme}
 	}

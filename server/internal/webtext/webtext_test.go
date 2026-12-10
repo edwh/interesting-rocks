@@ -28,11 +28,11 @@ func repoCatalogue(t *testing.T) map[string]string {
 }
 
 func TestWebText(t *testing.T) {
-	t.Run("SV-TEXT-01 the embedded copy holds exactly the mail and page keys of the catalogue, unchanged [REQ-07]", func(t *testing.T) {
+	t.Run("SV-TEXT-01 the embedded copy holds exactly the mail and page keys of the catalogue, and the photo reject reasons it shares with the app, unchanged [REQ-07]", func(t *testing.T) {
 		cat := repoCatalogue(t)
 		want := map[string]string{}
 		for k, v := range cat {
-			if strings.HasPrefix(k, "mail.") || strings.HasPrefix(k, "page.") {
+			if strings.HasPrefix(k, "mail.") || strings.HasPrefix(k, "page.") || strings.HasPrefix(k, "photo.reason.") {
 				want[k] = v
 			}
 		}

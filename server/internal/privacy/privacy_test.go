@@ -454,7 +454,7 @@ func TestDeletionRequests(t *testing.T) {
 func exportOf(t *testing.T, db *store.DB, user int64) (map[string]any, string) {
 	t.Helper()
 	var buf bytes.Buffer
-	if err := WriteExport(context.Background(), db.R, user, t0, &buf); err != nil {
+	if err := WriteExport(context.Background(), db.R, user, t0, ExportOptions{}, &buf); err != nil {
 		t.Fatal(err)
 	}
 	var m map[string]any
@@ -495,7 +495,7 @@ func TestExport(t *testing.T) {
 		// Every table with a link to a person: exported, or not, with the reason.
 		exported := map[string]string{
 			"users": "account", "devices": "devices", "sync_items": "visited and wishlist", "reports": "reports",
-			"report_parts": "reports[].parts", "suggestions": "suggestions",
+			"report_parts": "reports[].parts", "suggestions": "suggestions", "photos": "photos",
 		}
 		notExported := map[string]string{
 			"logins":       "a sign-in in progress: a hash and the address already in account, gone 24 hours after expiry",
@@ -531,7 +531,7 @@ func TestExport(t *testing.T) {
 	t.Run("SV-PRIV-22 an export of an account that does not exist is an error before anything is written [REQ-14]", func(t *testing.T) {
 		db := openDB(t)
 		var buf bytes.Buffer
-		if err := WriteExport(context.Background(), db.R, 5, t0, &buf); !errors.Is(err, ErrNoAccount) || buf.Len() != 0 {
+		if err := WriteExport(context.Background(), db.R, 5, t0, ExportOptions{Photos: true}, &buf); !errors.Is(err, ErrNoAccount) || buf.Len() != 0 {
 			t.Fatalf("%v %q", err, buf.String())
 		}
 	})

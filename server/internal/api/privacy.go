@@ -65,7 +65,8 @@ func (s *Server) exportMyData(w http.ResponseWriter, r *http.Request) {
 	h.Set("Content-Disposition", `attachment; filename="interesting-rocks-data.json"`)
 	h.Set("Cache-Control", "no-store")
 	cw := &exportWriter{w: w}
-	err := privacy.WriteExport(r.Context(), s.DB.R, acc.UserID, s.Clock.Now(), cw)
+	err := privacy.WriteExport(r.Context(), s.DB.R, acc.UserID, s.Clock.Now(),
+		privacy.ExportOptions{Photos: s.Cfg.PhotosEnabled, PublicURL: s.Cfg.PublicURL}, cw)
 	if err == nil {
 		return
 	}
@@ -162,7 +163,13 @@ func (s *Server) confirmDeletion(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, map[string]any{"deleted": true, "removed": res.Removed})
 }
 
+// logDeletionRecompute finishes a deletion after its commit: the files of its photos go (while photos are on; with
+// them off the files stay until the prune of a server with photos on finds no row for them), and the failures of
+// the recompute are logged.
 func (s *Server) logDeletionRecompute(ctx context.Context, res privacy.Result) {
+	if s.Cfg.PhotosEnabled {
+		s.deletePhotoFiles(RequestID(ctx), res.PhotoKeys...)
+	}
 	for _, e := range res.RecomputeErrors {
 		s.log.Warn("recompute after deletion failed", "req", RequestID(ctx), "err", e.Error())
 	}

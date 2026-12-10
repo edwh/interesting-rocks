@@ -57,6 +57,22 @@ The server listens on `127.0.0.1:8480` and is reached through a proxy that holds
 Both keep no client address and no query string in their logs (sign-in links travel in the query). The server trusts
 `X-Forwarded-For` only from `TRUSTED_PROXIES` (default the loopback addresses).
 
+**Photos** (`PHOTOS_ENABLED=1`). Both examples cap request bodies at 300 KB, which would refuse every photo upload,
+so `POST /v1/photos` alone has its own cap of 9 MB (a photo of at most 8 MB and its form). The proxy must also let
+that body take up to 120 seconds to arrive, the server's own limit for this route (other routes: 10 seconds): nginx
+waits 120 s between two reads of it (`client_body_timeout`); Caddy sets no limit unless the global options set
+`servers { timeouts { read_body } }`, which must then be at least 130s. The public photo files `/photos/...` and the
+rules page `/rules` go to the server like every other path: nothing else is needed for them. Caddy applies every
+`request_body` whose matcher fits a request, so the 300 KB one is written with a matcher that leaves `/v1/photos` out.
+The Caddy example was parsed by Caddy 2.11.7 on 10 December 2026 (`caddy adapt --config Caddyfile --adapter
+caddyfile`, which reads the file and loads nothing): it gives two body caps, 300 KB and 9 MB, each with its own
+matcher. Neither example has been run in front of the server with photos: check a copy with `caddy validate --config
+Caddyfile` or `nginx -t` before using it, and send one photo through it.
+
+**The live proxy is changed by hand at release.** The proxy entry on the live machine is not this file and no deploy
+step edits it. Before `PHOTOS_ENABLED=1` is set there, make the same change to that entry (the upload's 9 MB cap,
+every other path left at its own, the 120 s body time), validate it, reload the proxy, and try one upload.
+
 ## 4. The unit
 
 ```
@@ -144,6 +160,18 @@ sudo systemctl start interesting-rocks
 
 Phones that synced after the backup was taken hold newer cursors; the server answers them `cursor_mismatch` and
 they resynchronise from the start.
+
+**Photos** (only once `PHOTOS_ENABLED=1`). The database backup holds the photos' rows, not their files: the copies
+in `PHOTO_DIR/files` (default `/var/lib/interesting-rocks/photos/files`) are written once and never changed, and are
+not copied on the machine (the same disk, and they count against `PHOTO_BUDGET_MB`). For an offsite copy, if you want
+one, mirror that folder nightly the same way:
+
+```
+rsync -a --delete you@rocks.example.org:/var/lib/interesting-rocks/photos/files/ /srv/backups/rocks-photos/
+```
+
+`--delete` matters: a photo removed by its author, refused or taken down must go from the copy too. Keep
+`PHOTO_DIR` under `/var/lib/interesting-rocks` (the unit may only write there).
 
 ## 9. Later deploys
 

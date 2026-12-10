@@ -51,6 +51,11 @@ const (
 	CodeInternal         = "internal"
 	CodeMailFailed       = "mail_failed"
 	CodeBusy             = "busy"
+	// Photos (docs/app/design/photos.md 6.2).
+	CodePhotoLimit        = "photo_limit"        // 409, with a reason: per_visit, total or pending
+	CodeBadImage          = "bad_image"          // 422: not a JPEG, over the pixel limit, or cannot be decoded
+	CodeAgreementOutdated = "agreement_outdated" // 422: the record names another photo agreement than the one in force
+	CodePhotosFull        = "photos_full"        // 503: the disk budget or the free-space floor, Retry-After 21600
 )
 
 // Errf makes an Error with a status, a code and a message.
@@ -125,6 +130,10 @@ func (s *Server) writeAPIError(w http.ResponseWriter, r *http.Request, e *Error)
 			body.Reason = nil
 		}
 	}
+	if e.Status == http.StatusConflict && e.Reason != "" { // photo_limit says which limit (photos.md 6.6)
+		rs := e.Reason
+		body.Reason = &rs
+	}
 	h := w.Header()
 	if e.RetryAfterS > 0 && (e.Status == 429 || e.Status == 503) {
 		ra := e.RetryAfterS
@@ -190,11 +199,17 @@ func isJSON(contentType string) bool {
 	return err == nil && strings.EqualFold(mt, "application/json")
 }
 
+func isMultipart(contentType string) bool {
+	mt, _, err := mime.ParseMediaType(contentType)
+	return err == nil && strings.EqualFold(mt, "multipart/form-data")
+}
+
 // errCodes lists every code above, for the test that checks them against the fixture.
 func errCodes() []string {
 	return []string{CodeBadRequest, CodeBadEmail, CodeLinkInvalid, CodeCodeInvalid, CodeInvalidToken, CodeNotSignedIn, CodeForbidden,
 		CodeNotFound, CodeMethodNotAllowed, CodeIDConflict, CodeCursorMismatch, CodeSyncFull, CodeTooManyForPlace, CodeReportLimit,
-		CodeTooLarge, CodeBadContentType, CodeInvalid, CodeUpgradeRequired, CodeRateLimited, CodeInternal, CodeMailFailed, CodeBusy}
+		CodeTooLarge, CodeBadContentType, CodeInvalid, CodeUpgradeRequired, CodeRateLimited, CodeInternal, CodeMailFailed, CodeBusy,
+		CodePhotoLimit, CodeBadImage, CodeAgreementOutdated, CodePhotosFull}
 }
 
 // ErrCodes is errCodes for tests in other packages.

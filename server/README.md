@@ -96,6 +96,12 @@ every one with a comment, and a test checks it against what the server reads.
 | `LOG_LEVEL` | `info` | |
 | `ROCKS_TEST_CLOCK_FILE` | empty | Test only; refused otherwise. |
 | `ROCKS_TEST_UNLIMITED` | empty | `1` switches every rate limit off, for the browser tests (each test is a new install from one address). Test only; refused otherwise. |
+| `PHOTOS_ENABLED` | empty | `1` switches photos from people on (`docs/app/design/photos.md`, api.md 18). Empty: the photo routes are 404, `/v1/me` names no feature and `PHOTO_DIR` is not touched. |
+| `PHOTO_DIR` | `$STATE_DIR/photos` | The photo copies (`files/`) and uploads in progress (`tmp/`). Must be writable when photos are on. Not in the database backup. |
+| `PHOTO_BUDGET_MB` | `2000` | All copies plus 3 MB must stay under it; else uploads are 503 `photos_full`. |
+| `PHOTO_MIN_FREE_MB` | `2048` | Free space the photo file system must keep; else uploads are 503 `photos_full`. |
+| `PHOTO_AGREEMENT` | `1` | The photo agreement in force; raise it when the rules or licence words change. |
+| `MAX_PHOTO_UPLOADS` | `2` | Uploads at once (one per account); decoding is one at a time regardless. |
 | `GOMEMLIMIT`, `GOMAXPROCS` | set in the unit (`256MiB`, `1`) | Go runtime. |
 
 ### Privacy notice

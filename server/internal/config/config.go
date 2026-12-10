@@ -74,6 +74,14 @@ type Config struct {
 	// TestUnlimited switches every rate limit off (ROCKS_TEST_UNLIMITED=1, only with ROCKS_ENV=test): the browser tests
 	// start a fresh install from one address for every test, far past the per-address limit on new devices.
 	TestUnlimited bool
+	// Photos from people (docs/app/design/photos.md 6.7). PhotosEnabled empty: the photo routes do not exist (404),
+	// E03 names no feature, and PHOTO_DIR is not looked at.
+	PhotosEnabled   bool
+	PhotoDir        string // files/ holds the copies, tmp/ the uploads while their request runs
+	PhotoBudgetMB   int    // all copies together, plus 3 MB of room, must stay under this
+	PhotoMinFreeMB  int    // the file system must keep this much free
+	PhotoAgreement  int    // the version of the photo agreement in force
+	MaxPhotoUploads int    // uploads at once in the whole server (one per account)
 }
 
 // Production is true when ROCKS_ENV is production.
@@ -329,6 +337,19 @@ func Load(get func(string) string) (*Config, error) {
 		l.fail("ROCKS_TEST_UNLIMITED", "is read only when ROCKS_ENV=test")
 	}
 
+	c.PhotosEnabled = l.flag("PHOTOS_ENABLED")
+	c.PhotoDir = l.str("PHOTO_DIR", filepath.Join(c.StateDir, "photos"))
+	c.PhotoBudgetMB = l.integer("PHOTO_BUDGET_MB", 2000)
+	c.PhotoMinFreeMB = l.integer("PHOTO_MIN_FREE_MB", 2048)
+	c.PhotoAgreement = l.integer("PHOTO_AGREEMENT", 1)
+	if c.PhotoAgreement < 1 {
+		l.fail("PHOTO_AGREEMENT", "must be 1 or more: the version of the photo agreement in force")
+	}
+	c.MaxPhotoUploads = l.integer("MAX_PHOTO_UPLOADS", 2)
+	if c.MaxPhotoUploads < 1 {
+		l.fail("MAX_PHOTO_UPLOADS", "must be 1 or more")
+	}
+
 	if len(l.errs) > 0 {
 		return nil, errors.New(strings.Join(l.errs, "\n"))
 	}
@@ -367,6 +388,9 @@ func (c *Config) Warnings() []string {
 	}
 	if c.MailProvider == "" {
 		w = append(w, "MAIL_PROVIDER is not set: the privacy notice shows [MAIL_PROVIDER] where the mail provider's name belongs")
+	}
+	if c.PhotosEnabled && len(c.ReviewerEmails) == 0 {
+		w = append(w, "PHOTOS_ENABLED is on but REVIEWER_EMAILS is empty: photos are taken in and never shown")
 	}
 	if c.ReviewNoticeMinutes > 0 {
 		if len(c.ReviewerEmails) == 0 {
@@ -427,6 +451,12 @@ func (c *Config) Redacted() string {
 		"BACKUP_KEEP":                  strconv.Itoa(c.BackupKeep),
 		"ROCKS_TEST_CLOCK_FILE":        set(c.TestClockFile),
 		"ROCKS_TEST_UNLIMITED":         strconv.FormatBool(c.TestUnlimited),
+		"PHOTOS_ENABLED":               strconv.FormatBool(c.PhotosEnabled),
+		"PHOTO_DIR":                    c.PhotoDir,
+		"PHOTO_BUDGET_MB":              strconv.Itoa(c.PhotoBudgetMB),
+		"PHOTO_MIN_FREE_MB":            strconv.Itoa(c.PhotoMinFreeMB),
+		"PHOTO_AGREEMENT":              strconv.Itoa(c.PhotoAgreement),
+		"MAX_PHOTO_UPLOADS":            strconv.Itoa(c.MaxPhotoUploads),
 	}
 	keys := make([]string, 0, len(m))
 	for k := range m {
@@ -458,6 +488,19 @@ func (c *Config) Prepare() ([]byte, error) {
 		}
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			return nil, fmt.Errorf("STATE_DIR: cannot make %s: %w", d, err)
+		}
+	}
+	if c.PhotosEnabled {
+		for _, d := range []string{filepath.Join(c.PhotoDir, "files"), filepath.Join(c.PhotoDir, "tmp")} {
+			if err := os.MkdirAll(d, 0o700); err != nil {
+				return nil, fmt.Errorf("PHOTO_DIR: cannot make %s: %w", d, err)
+			}
+			probe, err := os.CreateTemp(d, ".writable-*")
+			if err != nil {
+				return nil, fmt.Errorf("PHOTO_DIR: %s is not writable: %w", d, err)
+			}
+			probe.Close()
+			os.Remove(probe.Name())
 		}
 	}
 	b, err := os.ReadFile(c.SecretFile)

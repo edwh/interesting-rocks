@@ -3518,6 +3518,32 @@ server.md's.
 | `page.review.photo.hidden` | Hidden until you decide: three phones reported it. |
 | `page.review.photo.space` | Photo space: {used} MB of {budget} MB. |
 | `page.review.photo.space_low` | Photo space is nearly full. New photos are refused at {budget} MB. |
+| `page.review.photo.counts_one` | 1 photo waiting for review. |
+| `page.review.photo.counts_other` | {n} photos waiting for review. |
+| `page.review.photo.flag_counts_one` | 1 reported photo waiting for a decision. |
+| `page.review.photo.flag_counts_other` | {n} reported photos waiting for a decision. |
+| `page.review.photo.flag_empty` | No reported photos are waiting. |
+| `page.review.photo.alt` | The photo sent for {place} |
+| `page.review.photo.kind` | Photo |
+| `page.review.photo.decision.kept` | kept shown |
+| `page.review.photo.recent_body` | An accept or a keep can be undone for 24 hours. A photo not used or taken down cannot: its files are gone. |
+| `page.review.photo.undone` | Undone. |
+| `page.review.photo.error.not_found` | That photo is no longer here. Its sender may have removed it or deleted their account. |
+| `page.review.photo.error.not_pending` | That photo was already decided, or was removed by its sender. |
+| `page.review.photo.error.bad_decision` | That choice does not fit this photo. |
+| `page.review.photo.error.bad_reason` | Choose why the photo is not used, then press the button again. |
+| `page.review.photo.error.cannot_undo` | That decision can no longer be undone: only an accept or a keep can, for 24 hours. |
+| `page.review.photo.no_reason` | Choose a reason |
+| `page.review.photo.flag.person` | a person can be recognised |
+| `page.review.photo.flag.offensive` | offensive or unpleasant |
+| `page.review.photo.flag.unlawful` | may be unlawful |
+| `page.review.photo.flag.private` | something private |
+| `page.review.photo.flag.copy` | someone else's photo |
+| `page.review.photo.flag.wrong_place` | not this place |
+| `page.review.photo.flag.other` | something else |
+| `page.review.photo.outcome.found` | found it |
+| `page.review.photo.outcome.not_found` | did not find it |
+| `page.review.photo.outcome.not_looked` | did not look for it |
 | `page.rules.title` | Rules for photos |
 | `page.rules.own` | Send only photos you took yourself. |
 | `page.rules.place` | Show the place: what it is, what state it is in, how to find it. |
@@ -3536,7 +3562,11 @@ server.md's.
 The photo words (REQ-22, photos.md): `mail.notice.photos_*` and `mail.notice.flags_*` are the two new kinds the review
 notice counts, joined by `mail.notice.and` or, for three kinds, `mail.notice.list`; `page.review.photo.*` are the
 "Photos" and "Reported photos" review pages; `page.rules.*` are the photo rules, served at `/rules` and shown by the
-app from the same keys (About, and the links from the agreement and the report dialog).
+app from the same keys (About, and the links from the agreement and the report dialog). The reasons the reviewer
+chooses from when a photo is not used are the app's own `photo.reason.*`, the words its sender reads ("It was not used
+because {reason}."), which the server also copies and shows with a capital letter: one key, so the reviewer chooses
+exactly what the sender will be told. `page.review.photo.flag.*` are the reasons of a report of a photo, shortened from
+the app's `photo_flag.*`; `page.review.photo.outcome.*` fill `page.review.photo.visit`.
 
 Tests:
 - [server] approve, delete and privacy pages and both mails use exactly these words (read from the shared file)

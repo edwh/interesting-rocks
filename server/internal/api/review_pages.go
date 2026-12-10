@@ -10,6 +10,7 @@ import (
 	"interestingrocks/internal/accounts"
 	"interestingrocks/internal/auth"
 	"interestingrocks/internal/mail"
+	"interestingrocks/internal/photo"
 	"interestingrocks/internal/review"
 	"interestingrocks/internal/web"
 	"interestingrocks/internal/webtext"
@@ -149,7 +150,15 @@ func (s *Server) reviewPage(w http.ResponseWriter, r *http.Request) {
 		web.Render(w, http.StatusInternalServerError, web.Page{Title: webtext.Get("page.review.title")})
 		return
 	}
-	web.RenderReview(w, web.BuildReviewPage(queue, kind, review.CSRF(s.Secret, sess.Cookie), q.Get("done"), recent, fixes))
+	page := web.BuildReviewPage(queue, kind, review.CSRF(s.Secret, sess.Cookie), q.Get("done"), recent, fixes)
+	if s.Cfg.PhotosEnabled {
+		used, err := photo.Used(r.Context(), s.DB.R)
+		if err != nil {
+			s.log.Error("photo space failed", "req", RequestID(r.Context()), "err", err.Error())
+		}
+		page.PhotoTabs = web.NewPhotoTabs(used, s.Cfg.PhotoBudgetMB)
+	}
+	web.RenderReview(w, page)
 }
 
 // sameOrigin is true when the request's Origin (or, without one, its Referer) is absent or PUBLIC_URL's origin.
@@ -224,7 +233,7 @@ func (s *Server) reviewMuteForm(mute bool) reviewAction {
 		if err != nil && !errors.Is(err, review.ErrNotFound) {
 			s.log.Error("review mute failed", "req", RequestID(r.Context()), "err", err.Error())
 		}
-		http.Redirect(w, r, "/review", http.StatusSeeOther)
+		http.Redirect(w, r, backTo(r), http.StatusSeeOther) // the photo pages' mute forms return to them
 	}
 }
 

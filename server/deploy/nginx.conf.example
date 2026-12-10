@@ -48,6 +48,19 @@ server {
         gzip off;
     }
 
+    # The photo upload (photos.md 6.2): 8 MB and its form, over a weak signal. The server allows 120 s for the
+    # body; nginx reads it first (request buffering on), so its own wait between two reads is 120 s here too.
+    location = /v1/photos {
+        proxy_pass http://127.0.0.1:8480;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        client_max_body_size 9m;
+        client_body_timeout 120s;
+        proxy_read_timeout 60s;
+    }
+
+    # Everything else, the pages and, with photos on, /photos/ (the public photo files) and /rules included.
     location / {
         proxy_pass http://127.0.0.1:8480;
         proxy_set_header Host $host;

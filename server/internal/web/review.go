@@ -69,6 +69,18 @@ type ReviewPage struct {
 	NextURL string
 	Recent  []RecentLine
 	T       map[string]string
+	// PhotoTabs, set only while photos are on, adds the tabs of the photo pages and, from SpaceLowAt of the budget,
+	// the warning that photo space is nearly full. Nil leaves the page exactly as it was before photos.
+	PhotoTabs *PhotoTabs
+}
+
+// PhotoTabs are the links to the photo review pages, and the space warning ("" for none).
+type PhotoTabs struct{ Photos, Flags, SpaceLow string }
+
+// NewPhotoTabs is the tabs, with the space warning for used bytes of a budget.
+func NewPhotoTabs(used int64, budgetMB int) *PhotoTabs {
+	_, low := SpaceLines(used, budgetMB)
+	return &PhotoTabs{Photos: pt("to_photos"), Flags: pt("to_flags"), SpaceLow: low}
 }
 
 var reviewTpl = template.Must(template.New("review").Parse(`<!DOCTYPE html>
@@ -103,8 +115,9 @@ form.inline{display:inline}
 <body>
 <main>
 <h1>{{.T.title}}</h1>
-<p><a href="/review/suggestions">{{.T.to_suggestions}}</a></p>
-{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>
+<p><a href="/review/suggestions">{{.T.to_suggestions}}</a>{{with .PhotoTabs}} · <a href="/review/photos">{{.Photos}}</a> · <a href="/review/flags">{{.Flags}}</a>{{end}}</p>
+{{with .PhotoTabs}}{{if .SpaceLow}}<p class="notice">{{.SpaceLow}}</p>
+{{end}}{{end}}{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>
 {{end}}<form method="get" action="/review" class="row">
 <label for="kind">{{.T.show}}</label>
 <select id="kind" name="kind">{{range .Kinds}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>

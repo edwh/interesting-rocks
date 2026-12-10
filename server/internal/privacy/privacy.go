@@ -54,6 +54,9 @@ func init() {
 	store.RegisterQuery("privacy.reports", reportsSQL)
 	store.RegisterQuery("privacy.parts", partsSQL)
 	store.RegisterQuery("privacy.suggestions", suggestionsSQL)
+	store.RegisterQuery("privacy.photo_count", photoCountSQL)
+	store.RegisterQuery("privacy.photos", photosSQL)
+	store.RegisterQuery("privacy.photo_keys", deletedPhotoKeysSQL)
 	store.RegisterQuery("privacy.newest_request", newestRequestSQL)
 }
 
@@ -123,13 +126,19 @@ type Removed struct {
 	SyncRows    int64 `json:"syncRows"`
 	Devices     int64 `json:"devices"`
 	Suggestions int64 `json:"suggestions"`
+	// Photos is not in E21's answer, which photos leave unchanged: the photo rows deleted.
+	Photos int64 `json:"-"`
 }
+
+// deletedPhotoKeysSQL are the keys of an account's photos that keep files (pending and accepted).
+const deletedPhotoKeysSQL = "SELECT key FROM photos WHERE user_id = ? AND state IN ('pending','accepted') ORDER BY seq"
 
 // Result is the outcome of a deletion. RecomputeErrors are failures of the hooks after the commit: the account is
 // deleted all the same, and the next sweep of the community status catches up.
 type Result struct {
 	Removed         Removed
 	PlaceIDs        []string
+	PhotoKeys       []string // the photos whose files the caller deletes after the commit
 	RecomputeErrors []error
 }
 
@@ -142,79 +151,102 @@ func affected(r sql.Result, err error) (int64, error) {
 
 // DeleteAccountTx deletes an account inside the caller's transaction (design 10.2, D-SRV-24), in this order: a
 // muted account's address is blocked by its HMAC; corrections lose the number of the person's reports; their
-// devices, logins (by account or address), deletion requests, browser sessions, sync rows and reports (the parts
+// photos and the reports of photos their devices made are deleted (the keys returned name the files to delete after
+// the commit); their devices, logins (by account or address), deletion requests, browser sessions, sync rows and reports (the parts
 // follow) are deleted; suggestions are deleted unless accepted or done, which stay with no account and no
 // permission to contact; decisions they made as a reviewer stay without their name; the user row goes. It returns
 // the counts and the places whose reports went, for the recompute after the commit.
-func DeleteAccountTx(ctx context.Context, tx *sql.Tx, secret []byte, userID int64, now time.Time) (Removed, []string, error) {
-	var rm Removed
+func DeleteAccountTx(ctx context.Context, tx *sql.Tx, secret []byte, userID int64, now time.Time) (rm Removed, places, keys []string, err error) {
 	var email string
 	var muted sql.NullInt64
-	err := tx.QueryRowContext(ctx, "SELECT email, muted_at FROM users WHERE id = ?", userID).Scan(&email, &muted)
+	err = tx.QueryRowContext(ctx, "SELECT email, muted_at FROM users WHERE id = ?", userID).Scan(&email, &muted)
 	if errors.Is(err, sql.ErrNoRows) {
-		return rm, nil, ErrNoAccount
+		return rm, nil, nil, ErrNoAccount
 	}
 	if err != nil {
-		return rm, nil, err
+		return rm, nil, nil, err
 	}
 	if muted.Valid {
 		if err := auth.BlockEmailTx(tx, secret, email, now); err != nil {
-			return rm, nil, err
+			return rm, nil, nil, err
 		}
 	}
 	rows, err := tx.QueryContext(ctx, "SELECT DISTINCT place_id FROM reports WHERE user_id = ? ORDER BY place_id", userID)
 	if err != nil {
-		return rm, nil, err
+		return rm, nil, nil, err
 	}
-	var places []string
 	for rows.Next() {
 		var p string
 		if err := rows.Scan(&p); err != nil {
 			rows.Close()
-			return rm, nil, err
+			return rm, nil, nil, err
 		}
 		places = append(places, p)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
-		return rm, nil, err
+		return rm, nil, nil, err
 	}
 	if _, err := tx.ExecContext(ctx, "UPDATE corrections SET report_seq = NULL WHERE report_seq IN (SELECT seq FROM reports WHERE user_id = ?)", userID); err != nil {
-		return rm, nil, err
+		return rm, nil, nil, err
+	}
+	// Photos (photos.md 6.7 and 10, decision I-43): every row of the account, accepted ones too, and the reports of
+	// photos its devices made. The files of the rows that kept them are deleted by the caller after the commit.
+	krows, err := tx.QueryContext(ctx, deletedPhotoKeysSQL, userID)
+	if err != nil {
+		return rm, nil, nil, err
+	}
+	for krows.Next() {
+		var k string
+		if err := krows.Scan(&k); err != nil {
+			krows.Close()
+			return rm, nil, nil, err
+		}
+		keys = append(keys, k)
+	}
+	krows.Close()
+	if err := krows.Err(); err != nil {
+		return rm, nil, nil, err
+	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM photo_flags WHERE device_id IN (SELECT id FROM devices WHERE user_id = ?)", userID); err != nil {
+		return rm, nil, nil, err
+	}
+	if rm.Photos, err = affected(tx.ExecContext(ctx, "DELETE FROM photos WHERE user_id = ?", userID)); err != nil {
+		return rm, nil, nil, err
 	}
 	if rm.Devices, err = affected(tx.ExecContext(ctx, "DELETE FROM devices WHERE user_id = ?", userID)); err != nil {
-		return rm, nil, err
+		return rm, nil, nil, err
 	}
 	if _, err := tx.ExecContext(ctx, "DELETE FROM logins WHERE user_id = ?", userID); err != nil {
-		return rm, nil, err
+		return rm, nil, nil, err
 	}
 	if err := auth.ForgetEmailTx(tx, email); err != nil {
-		return rm, nil, err
+		return rm, nil, nil, err
 	}
 	for _, q := range []string{"DELETE FROM deletions WHERE user_id = ?", "DELETE FROM web_sessions WHERE user_id = ?"} {
 		if _, err := tx.ExecContext(ctx, q, userID); err != nil {
-			return rm, nil, err
+			return rm, nil, nil, err
 		}
 	}
 	if rm.SyncRows, err = affected(tx.ExecContext(ctx, "DELETE FROM sync_items WHERE user_id = ?", userID)); err != nil {
-		return rm, nil, err
+		return rm, nil, nil, err
 	}
 	if rm.Reports, err = affected(tx.ExecContext(ctx, "DELETE FROM reports WHERE user_id = ?", userID)); err != nil {
-		return rm, nil, err
+		return rm, nil, nil, err
 	}
 	if rm.Suggestions, err = affected(tx.ExecContext(ctx, "DELETE FROM suggestions WHERE user_id = ? AND status NOT IN ('accepted', 'done')", userID)); err != nil {
-		return rm, nil, err
+		return rm, nil, nil, err
 	}
 	if _, err := tx.ExecContext(ctx, "UPDATE suggestions SET user_id = NULL, contact_ok = 0, updated_at = ? WHERE user_id = ?", now.Unix(), userID); err != nil {
-		return rm, nil, err
+		return rm, nil, nil, err
 	}
 	if _, err := tx.ExecContext(ctx, "UPDATE report_parts SET decided_by = NULL WHERE decided_by = ?", userID); err != nil {
-		return rm, nil, err
+		return rm, nil, nil, err
 	}
 	if _, err := tx.ExecContext(ctx, "DELETE FROM users WHERE id = ?", userID); err != nil {
-		return rm, nil, err
+		return rm, nil, nil, err
 	}
-	return rm, places, nil
+	return rm, places, keys, nil
 }
 
 // DeleteAccount deletes an account in one transaction, then runs the recompute hooks for its places.
@@ -222,7 +254,7 @@ func DeleteAccount(ctx context.Context, db *store.DB, secret []byte, userID int6
 	var res Result
 	err := db.Tx(ctx, func(tx *sql.Tx) error {
 		var err error
-		res.Removed, res.PlaceIDs, err = DeleteAccountTx(ctx, tx, secret, userID, now)
+		res.Removed, res.PlaceIDs, res.PhotoKeys, err = DeleteAccountTx(ctx, tx, secret, userID, now)
 		return err
 	})
 	if err != nil {
@@ -289,7 +321,7 @@ func ConfirmCode(ctx context.Context, db *store.DB, secret []byte, userID int64,
 		if _, err := tx.ExecContext(ctx, "UPDATE deletions SET used_at = ? WHERE id = ?", now.Unix(), id); err != nil {
 			return err
 		}
-		res.Removed, res.PlaceIDs, err = DeleteAccountTx(ctx, tx, secret, userID, now)
+		res.Removed, res.PlaceIDs, res.PhotoKeys, err = DeleteAccountTx(ctx, tx, secret, userID, now)
 		return err
 	})
 	switch {
@@ -325,7 +357,7 @@ func ConfirmLink(ctx context.Context, db *store.DB, secret []byte, link string, 
 		if _, err := tx.ExecContext(ctx, "UPDATE deletions SET used_at = ? WHERE id = ?", now.Unix(), id); err != nil {
 			return err
 		}
-		res.Removed, res.PlaceIDs, err = DeleteAccountTx(ctx, tx, secret, userID, now)
+		res.Removed, res.PlaceIDs, res.PhotoKeys, err = DeleteAccountTx(ctx, tx, secret, userID, now)
 		if errors.Is(err, ErrNoAccount) {
 			return ErrLinkInvalid
 		}
@@ -440,11 +472,95 @@ type exportSuggestion struct {
 	CreatedDay string `json:"createdDay"`
 }
 
+// ExportOptions are what the export needs from the server's settings.
+type ExportOptions struct {
+	// Photos is PHOTOS_ENABLED: the export then always has "photos", empty or not. With photos off it has the key
+	// only when the account holds photos (rows left from a time photos were on), so an export with photos off is
+	// exactly what it was before photos, and nothing held is ever left out.
+	Photos bool
+	// PublicURL is PUBLIC_URL, for the address of an accepted photo.
+	PublicURL string
+}
+
+const (
+	photoCountSQL = "SELECT count(*) FROM photos WHERE user_id = ?"
+	photosSQL     = `SELECT id, key, place_id, layer, place_name, report_id, taken_day, source, pos_lat5, pos_lon5, pos_acc_m, pos_from,
+		credit, licence, agreement, agreed_at, state, reason, width, height, created_at, decided_at FROM photos WHERE user_id = ? ORDER BY seq`
+)
+
+type exportPos struct {
+	Lat       float64 `json:"lat"`
+	Lon       float64 `json:"lon"`
+	AccuracyM *int64  `json:"accuracyM,omitempty"`
+	From      string  `json:"from"`
+}
+
+type exportAgreement struct {
+	Version int64  `json:"version"`
+	At      string `json:"at"` // when the person agreed, UTC, to the second
+}
+
+type exportPhoto struct {
+	ID         string          `json:"id"`
+	Key        string          `json:"key"`
+	PlaceID    string          `json:"placeId"`
+	Layer      string          `json:"layer"`
+	PlaceName  string          `json:"placeName"`
+	Report     *string         `json:"report"`
+	TakenDay   string          `json:"takenDay"`
+	Source     string          `json:"source"`
+	State      string          `json:"state"`
+	Reason     *string         `json:"reason"`
+	Pos        *exportPos      `json:"pos"`
+	Credit     string          `json:"credit"`
+	Licence    string          `json:"licence"`
+	Agreement  exportAgreement `json:"agreement"`
+	W          int             `json:"w"`
+	H          int             `json:"h"`
+	CreatedDay string          `json:"createdDay"`
+	DecidedDay *string         `json:"decidedDay"`
+	URL        string          `json:"url,omitempty"` // the public address, only while accepted
+}
+
+func scanExportPhoto(rows *sql.Rows, publicURL string) (exportPhoto, error) {
+	var p exportPhoto
+	var report, from, reason sql.NullString
+	var lat, lon, acc, decided sql.NullInt64
+	var agreedAt, created int64
+	if err := rows.Scan(&p.ID, &p.Key, &p.PlaceID, &p.Layer, &p.PlaceName, &report, &p.TakenDay, &p.Source, &lat, &lon, &acc, &from,
+		&p.Credit, &p.Licence, &p.Agreement.Version, &agreedAt, &p.State, &reason, &p.W, &p.H, &created, &decided); err != nil {
+		return p, err
+	}
+	if report.Valid {
+		p.Report = &report.String
+	}
+	if reason.Valid {
+		p.Reason = &reason.String
+	}
+	if lat.Valid && lon.Valid && from.Valid {
+		p.Pos = &exportPos{Lat: float64(lat.Int64) / 1e5, Lon: float64(lon.Int64) / 1e5, From: from.String}
+		if acc.Valid {
+			a := acc.Int64
+			p.Pos.AccuracyM = &a
+		}
+	}
+	p.Agreement.At = time.Unix(agreedAt, 0).UTC().Format(time.RFC3339)
+	p.CreatedDay = day(created)
+	if decided.Valid {
+		d := day(decided.Int64)
+		p.DecidedDay = &d
+	}
+	if p.State == "accepted" && publicURL != "" {
+		p.URL = publicURL + "/photos/" + p.Key + "-d.jpg"
+	}
+	return p, nil
+}
+
 // WriteExport writes everything held about an account as one JSON document (api.md section 11), reading in one
 // read transaction so the parts agree. Rows are streamed: memory does not grow with the account. ErrNoAccount
 // comes before anything is written; an error after that leaves the document unfinished (the caller must not let
 // it pass as complete).
-func WriteExport(ctx context.Context, r *sql.DB, userID int64, now time.Time, out io.Writer) error {
+func WriteExport(ctx context.Context, r *sql.DB, userID int64, now time.Time, opts ExportOptions, out io.Writer) error {
 	tx, err := r.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return fmt.Errorf("export: %w", err)
@@ -609,6 +725,29 @@ func WriteExport(ctx context.Context, r *sql.DB, userID int64, now time.Time, ou
 		return fmt.Errorf("export suggestions: %w", err)
 	}
 	j.raw("]")
+
+	// photos: while photos are on, or whenever the account holds any (photos.md 6.7)
+	var held int
+	if err := tx.QueryRowContext(ctx, photoCountSQL, userID).Scan(&held); err != nil {
+		return fmt.Errorf("export photos: %w", err)
+	}
+	if opts.Photos || held > 0 {
+		j.raw(`,"photos":[`)
+		if err := eachRow(ctx, tx, photosSQL, userID, func(rows *sql.Rows, first bool) error {
+			p, err := scanExportPhoto(rows, opts.PublicURL)
+			if err != nil {
+				return err
+			}
+			if !first {
+				j.raw(",")
+			}
+			j.val(p)
+			return j.err
+		}); err != nil {
+			return fmt.Errorf("export photos: %w", err)
+		}
+		j.raw("]")
+	}
 
 	if notes, ok := webtext.Lookup(NotesKey); ok {
 		j.field(false, "notes", notes)

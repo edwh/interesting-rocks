@@ -278,6 +278,45 @@ func TestLoad(t *testing.T) {
 			t.Fatalf("default %d\n%s", c.RateMailSignInShare, c.Redacted())
 		}
 	})
+
+	t.Run("SV-PHOTO-03 the photo settings: off by default with the design's defaults, printed by check-config; an agreement or an upload count under 1 is refused [REQ-22]", func(t *testing.T) {
+		c, err := Load(env(production()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.PhotosEnabled || c.PhotoDir != "/var/lib/interesting-rocks/photos" || c.PhotoBudgetMB != 2000 || c.PhotoMinFreeMB != 2048 ||
+			c.PhotoAgreement != 1 || c.MaxPhotoUploads != 2 {
+			t.Fatalf("defaults %+v", c)
+		}
+		for _, w := range c.Warnings() {
+			if strings.Contains(w, "PHOTO") {
+				t.Errorf("a photo warning with photos off: %s", w)
+			}
+		}
+		e := production()
+		e["PHOTOS_ENABLED"], e["PHOTO_DIR"], e["PHOTO_BUDGET_MB"], e["PHOTO_MIN_FREE_MB"], e["PHOTO_AGREEMENT"], e["MAX_PHOTO_UPLOADS"] =
+			"1", "/srv/photos", "500", "100", "3", "4"
+		c, err = Load(env(e))
+		if err != nil {
+			t.Fatal(err)
+		}
+		red := c.Redacted()
+		for _, want := range []string{"PHOTOS_ENABLED=true", "PHOTO_DIR=/srv/photos", "PHOTO_BUDGET_MB=500", "PHOTO_MIN_FREE_MB=100", "PHOTO_AGREEMENT=3", "MAX_PHOTO_UPLOADS=4"} {
+			if !strings.Contains(red, want+"\n") {
+				t.Errorf("check-config lacks %s", want)
+			}
+		}
+		if ws := strings.Join(c.Warnings(), "\n"); !strings.Contains(ws, "PHOTOS_ENABLED is on but REVIEWER_EMAILS is empty") {
+			t.Errorf("no warning of photos with nobody to review them: %s", ws)
+		}
+		e["PHOTO_AGREEMENT"], e["MAX_PHOTO_UPLOADS"], e["PHOTO_BUDGET_MB"] = "0", "0", "lots"
+		_, err = Load(env(e))
+		for _, name := range []string{"PHOTO_AGREEMENT", "MAX_PHOTO_UPLOADS", "PHOTO_BUDGET_MB"} {
+			if err == nil || !strings.Contains(err.Error(), name+":") {
+				t.Errorf("%s not refused: %v", name, err)
+			}
+		}
+	})
 }
 
 func TestPrepare(t *testing.T) {

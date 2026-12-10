@@ -17,6 +17,7 @@ func (s *Server) notifier() *notice.Notifier {
 		Link:      s.Cfg.PublicURL + "/review",
 		Reviewers: func() []string { return append([]string(nil), *s.reviewers.Load()...) },
 		Room:      s.Auth.CheckMailRoom,
+		Photos:    s.Cfg.PhotosEnabled,
 	}
 }
 

@@ -16,13 +16,13 @@ Facts from outside, checked 8 December 2026:
 
 | Id | Decision | Reason / requirement |
 |---|---|---|
-| D-API-01 | All JSON endpoints live under `/v1`. Bodies are UTF-8 JSON, `Content-Type: application/json` (a charset parameter is accepted). Anything else on a POST with a body gets 415 `bad_content_type`. | One versioned surface. |
+| D-API-01 | All JSON endpoints live under `/v1`. Bodies are UTF-8 JSON, `Content-Type: application/json` (a charset parameter is accepted). Anything else on a POST with a body gets 415 `bad_content_type`. The one exception is the photo upload E29, whose body is `multipart/form-data` (anything else is 415 there). | One versioned surface. |
 | D-API-02 | Authentication is `Authorization: Bearer <device token>`. No cookies are used on `/v1`. The token is 43 base64url characters (32 random bytes). | REQ-07; brief H. |
 | D-API-03 | Requests are read leniently and validated strictly: unknown fields are ignored; every known field is checked. Clients must ignore unknown response fields. | A queued report written by a newer app must still be accepted by an older server (REQ-08). |
 | D-API-04 | Instants appear only where the protocol needs one (`expiresAt` as RFC 3339 UTC with seconds, `at` and `serverNowMs` as integer milliseconds since the Unix epoch). Everything else is a day, `YYYY-MM-DD`. | REQ-14 minimisation. |
 | D-API-05 | One error shape for every failure (section 2). | One client path. |
 | D-API-06 | Every response carries `X-Request-Id` (16 hex characters). The same id is in the server's log line. | Support without logging bodies. |
-| D-API-07 | Clients send `User-Agent: InterestingRocks/<semver> (<platform>)`. If the version is below the server's `MIN_APP_VERSION`, every `/v1` endpoint except `health` and `me` answers 426 `upgrade_required`. A missing or unparsable agent is allowed. | Retire a broken client. |
+| D-API-07 | Clients send `User-Agent: InterestingRocks/<semver> (<platform>)`. Requests the app's web view makes itself (the photo upload E29, an XHR that cannot set the agent) carry the system's agent with `InterestingRocks/<semver> (+<website>)` appended at its end. The server finds the token `InterestingRocks/<semver>` wherever it stands in the agent, as a word of its own; if the version is below the server's `MIN_APP_VERSION`, every `/v1` endpoint except `health` and `me` answers 426 `upgrade_required`. A missing or unparsable agent, or one without the token (a browser), is allowed. | Retire a broken client, uploads included. |
 | D-API-08 | Place ids match `^[a-z0-9][a-z0-9-]{0,79}$`; layer keys match `^[a-z0-9-]{1,32}$`. The server does not hold the places database and accepts ids it does not know. | The phone's database is the authority; a report for an id that has since disappeared must still be accepted (data design, section 14). |
 | D-API-09 | Pagination uses opaque `cursor` strings and `limit`; a response with `"more": true` or `"next": "<cursor>"` has another page. | One idiom. |
 
@@ -61,6 +61,19 @@ Facts from outside, checked 8 December 2026:
 | E26 | `GET /data/manifest.json`, `GET /data/{file}` (also `HEAD`) | anyone | 14 |
 | E27 | `GET /.well-known/assetlinks.json` | anyone | 15 |
 | E28 | pages (HTML): `/`, `/privacy`, `/signin`, `/account/delete`, `/account/delete/confirm`, `/review/...`, `/robots.txt` | anyone / reviewer by cookie | 16 |
+| E29 | `POST /v1/photos` | account | 18.1 |
+| E30 | `GET /v1/me/photos` | account | 18.2 |
+| E31 | `GET /v1/me/photos/{id}/image` | account | 18.3 |
+| E32 | `DELETE /v1/photos/{id}` | account | 18.4 |
+| E33 | `GET /v1/places/{placeId}/photos` | device | 18.5 |
+| E34 | `POST /v1/photos/{key}/flags` | device | 18.7 |
+| E35 | `GET /photos/{key}-{d\|t}.jpg` (also `HEAD`) | anyone | 18.6 |
+| E36 | `GET /v1/review/photos`, `GET /v1/review/flags` | reviewer | 18.8 |
+| E37 | `POST /v1/review/photos/decisions` | reviewer | 18.9 |
+| E38 | pages: `/review/photos`, `/review/flags`, `/review/photos/{key}/{d\|t}`, `/review/photos/decide`, `/rules` | reviewer by cookie / anyone | 18.10 |
+
+E29 to E38 exist only while the server's `PHOTOS_ENABLED` is `1`; otherwise every one of them is 404 like any unknown path,
+and E03 carries no `features` (section 18).
 
 ## 2. Errors
 
@@ -70,7 +83,7 @@ Facts from outside, checked 8 December 2026:
 
 `error` is a snake_case code from the table. `message` is plain English for a person and may change; clients
 branch on `error`. `field` (a dotted path such as `position.lat`) and `reason` (a short code) appear on 400 and
-422 only. `retryAfterS` appears on 429 and 503 and equals the `Retry-After` header.
+422 only, and `reason` also on 409 `photo_limit`. `retryAfterS` appears on 429 and 503 and equals the `Retry-After` header.
 
 | Status | `error` | Meaning |
 |---|---|---|
@@ -95,7 +108,11 @@ branch on `error`. `field` (a dotted path such as `position.lat`) and `reason` (
 | 429 | `rate_limited` | With `Retry-After`. Never says whether an address has an account. |
 | 500 | `internal` | Nothing about the cause is revealed. |
 | 502 | `mail_failed` | The sign-in email could not be handed to the mail system. |
-| 503 | `busy` | Server over its concurrent request cap; `Retry-After: 2`. |
+| 503 | `busy` | Server over its concurrent request cap; `Retry-After: 2` (photo uploads at once: `Retry-After: 30`, section 18.1). |
+| 409 | `photo_limit` | A photo limit (section 18.1): `reason` is `per_visit`, `total` or `pending`. |
+| 422 | `bad_image` | The photo is not a JPEG by its first bytes, is over 6000 px a side or 24 million pixels, or cannot be decoded. |
+| 422 | `agreement_outdated` | The photo record names another photo agreement than the one in force (`field` `agreement.version`, `reason` `bad_value`). |
+| 503 | `photos_full` | The server has no room for new photos; `Retry-After: 21600`. |
 
 **D-API-10. Client retry rule** (REQ-08; the outbox and the sync queue follow it; fixture `core/fixtures/auth/error-codes.json`
 holds this table and both test suites read it):
@@ -114,12 +131,12 @@ holds this table and both test suites read it):
 
 | Limit | Value | Where enforced |
 |---|---|---|
-| Request body | 16 KB unless the endpoint says otherwise (sync 256 KB, deletion and sign-in 4 KB) | `http.MaxBytesReader`, 413 `too_large` |
+| Request body | 16 KB unless the endpoint says otherwise (sync 256 KB, deletion and sign-in 4 KB, photo upload 8 MB and 64 KB) | `http.MaxBytesReader`, 413 `too_large` |
 | Request line plus headers | 16 KB | `http.Server.MaxHeaderBytes` |
 | Requests per device | bucket of 60, refilling 4 per second | 429, `Retry-After` |
 | Requests per client address | bucket of 300, refilling 10 per second | 429 |
 | Requests in flight | 32 | 503 `busy` |
-| Read of a whole request | 15 s (data files: 10 min to write) | server timeouts |
+| Read of a whole request | 15 s (data files: 10 min to write; a photo upload's body: 120 s) | server timeouts |
 
 Endpoint-specific limits are in each section. All limiter sizes, keys and memory bounds are in `design/server.md`.
 
@@ -187,7 +204,9 @@ Device. Always 200 for a known device. The app calls it at start and on resume.
 ```
 
 `account` is absent when `signedIn` is false. `reviewer` is true only for allow-listed addresses and only decides whether
-the app shows a link to the review pages; the server checks the allow-list again on every review call. Tests:
+the app shows a link to the review pages; the server checks the allow-list again on every review call. With the server's
+`PHOTOS_ENABLED` set the body also carries `"features": { "photos": true }`, signed in or not; the app shows photos (the Photos row
+of Log a visit, people's photos on the card) only when it is there (section 18). With photos off there is no `features` key at all. Tests:
 `TestMe_AnonymousDevice`, `TestMe_ShowsEmailEvenIfAppNeverPolled`, `TestMe_ReviewerFlagFollowsAllowList`.
 
 ### 5.2 E04 `POST /v1/auth/start`
@@ -689,6 +708,22 @@ Account. Limit 5 per hour per account. Response 200, `Content-Type: application/
 
 A report's `report` is the stored canonical report, so it holds its `fix` (section 8.0.4) when it had one; the notes sentence says so.
 
+**Photos** (section 18, `design/photos.md` 6.7): while `PHOTOS_ENABLED` is `1` the export has `"photos"`, every own photo in
+every state, oldest first; with photos off the key is there only when the account still holds photos (so an export is
+otherwise what it was before photos, and nothing held is left out):
+
+```json
+"photos": [ { "id": "0193f0c2-…", "key": "Jm3x9Qe2kTzA1bC4dE5fGh", "placeId": "plaques-1201", "layer": "plaques",
+              "placeName": "Blue plaque, Ada Lovelace", "report": "0193f0c2-…", "takenDay": "2026-12-08", "source": "camera",
+              "state": "accepted", "reason": null, "pos": { "lat": 51.50744, "lon": -0.12772, "accuracyM": 8, "from": "phone" },
+              "credit": "Ada L.", "licence": "CC-BY-SA-4.0", "agreement": { "version": 1, "at": "2026-12-08T10:11:12Z" },
+              "w": 2048, "h": 1365, "createdDay": "2026-12-08", "decidedDay": "2026-12-09",
+              "url": "https://rocks.example.org/photos/Jm3x9Qe2kTzA1bC4dE5fGh-d.jpg" } ]
+```
+
+`url` (the public address) only while accepted; `pos` is `null` once the photo has lost its files. The images themselves
+are not in the export. Tests: SV-PHOTO-18.
+
 Tests: `TestExport_ContainsEverythingStored` (compares against a list of every table that holds the person's rows), `TestExport_OnlyOwnData`,
 `TestExport_DeletedAccountGets401or403`.
 
@@ -860,6 +895,7 @@ website's tokens in one inline stylesheet (`ux.md` owns the tokens; this server 
 | `/review` | GET | Queue page (E22 as HTML), 50 per page, filter by part kind; each item has Accept and Reject buttons (a form POST to `/review/decide`). Needs a session cookie, else redirects to `/review/signin`. |
 | `/review/decide`, `/review/mute`, `/review/unmute`, `/review/signout` | POST | Form posts with a CSRF field; same effects as E23 and E24. |
 | `/review/suggestions` | GET, POST | List and status change (E25 as HTML). |
+| `/review/photos`, `/review/flags`, `/rules` and the rest of E38 | GET, POST | Only while photos are on: section 18.10. |
 
 Tests: `TestPages_SigninGetDoesNotApprove`, `TestPages_SigninHeadDoesNotApprove`, `TestPages_SigninPostApproves`, `TestPages_SigninSameForBadToken`,
 `TestPages_DeleteFormNeutralAnswer`, `TestPages_DeleteConfirmGetDoesNotDelete`, `TestPages_DeleteWithoutApp`, `TestPages_ReviewNeedsSession`,
@@ -876,6 +912,187 @@ The app, not this file, owns these; the server design assumes them.
 | The outbox sends in order, one request at a time, and honours D-API-10. | No duplicates. |
 | Sync rows carry `at` and the writing device's id in the phone's database, because pulled rows must compare. | D-API-22. |
 | Signing in to a different account on the same phone puts the previous account's rows aside, synced or not, and clears the sync cursor; a report, a withdrawal, a mark or a removal is sent only under the account it was written under, so a 404 to a withdrawal is never another account's answer (decision I-36, `data.md` 6.4). | D-API-24; 8.0.4 (the fix goes only to its author). |
+
+## 18. Photos from people (REQ-22)
+
+The design, the reasons and what is still to be built are in `design/photos.md` (decisions I-29, I-41 to I-43); this section is
+the wire contract of what the server has (build steps 1 to 4 of that file). Everything here exists only while `PHOTOS_ENABLED` is
+`1`: otherwise E29 to E38 are 404 and E03 has no `features`. A photo is in one of the states `pending` (on upload), `accepted`,
+`rejected`, `expired`, `taken_down` and `removed`; nobody but its author sees any state but `accepted`, and only `pending` and
+`accepted` keep files. A photo's position is never public: only its author (E30) and the reviewer see it.
+
+### 18.1 E29 `POST /v1/photos`
+
+Account. Body `multipart/form-data`, at most 8 MB and 64 KB, in this order: the part `record` (JSON, at most 4 KB), then the part
+`file` (the JPEG, at most 8 MB). The body may take 120 s to arrive (not the 10 s of other routes). Fixtures:
+`core/fixtures/photos/records.json` (every record case, read by both the app's and the server's tests; its `about` holds
+the order of the checks) and `core/fixtures/photos/images/` (pictures).
+
+```json
+{ "v": 1, "id": "0193f0c2-7b1e-7c3a-9d4e-5a1b2c3d4f01",
+  "place": { "id": "plaques-1201", "layer": "plaques", "name": "Blue plaque, Ada Lovelace", "pos": [51.5073, -0.1276] },
+  "report": "0193f0c2-7b1e-7c3a-9d4e-5a1b2c3d4e01", "takenDay": "2026-12-08", "source": "camera",
+  "pos": { "lat": 51.50744, "lon": -0.12772, "accuracyM": 8, "from": "phone" },
+  "credit": "Ada L.", "licence": "CC-BY-SA-4.0", "agreement": { "version": 1, "atMs": 1796731100000 },
+  "sha256": "0b6c…b8c7", "bytes": 912345 }
+```
+
+| Field | Rule |
+|---|---|
+| `v`, `id`, `place`, `takenDay` | As the report's `v`, `id`, `place` (id, layer, name, pos) and `day` (section 8.0). |
+| `report` | Optional: the client id of the visit log the photo belongs to (a UUIDv7; the report need not have arrived). |
+| `source` | `camera` or `library`. |
+| `pos` | Optional. `lat`, `lon` (5 decimals), `accuracyM` (whole metres 0 to 100; required when `from` is `phone`: absent there is 400 `missing`), `from` `phone` or `file`, and it must match `source`: `phone` for `camera`, `file` for `library` (else 422 `bad_value` on `pos.from`; a chosen photo never carries the phone's fix). |
+| `credit` | The name to credit: 2 to 40 characters after trimming, letters, digits, spaces and `. - '` (and `’`); so no email or web address. |
+| `licence` | `CC-BY-SA-4.0`. |
+| `agreement` | `version` must be the server's `PHOTO_AGREEMENT`, else 422 `agreement_outdated` (`reason` `bad_value`); `atMs` when the person agreed, any positive integer (0 or less is 422 `out_of_range`: a phone with a wrong clock is not locked out). |
+| `sha256`, `bytes` | Of the file: 64 lower-case hexadecimal characters, and 1 to 8388608 (else 422 `invalid`, `out_of_range` on `bytes`, before the file is read; a body that really is larger is 413 `too_large`). The file must match both, else 422 `invalid` with `field` `sha256` or `bytes` and `reason` `mismatch`. |
+
+In order: the record is checked before the file is read. A photo of the account with the same `id` is answered at once, before
+the file is read (D-API-35): 200 with the stored item when the `sha256` is the same, 409 `id_conflict` otherwise. Then the server
+takes an upload slot (2 in the server, `MAX_PHOTO_UPLOADS`, and 1 per account; else 503 `busy`, Retry-After 30); applies the limits
+below; checks its disk budget (all copies plus 3 MB under `PHOTO_BUDGET_MB`, and `PHOTO_MIN_FREE_MB` free, else 503
+`photos_full`, Retry-After 21600, nothing written); and only then reads the file: JPEG by its first bytes, at most 6000 px a side
+and 24 million pixels by its header before any pixel is decoded, else 422 `bad_image`. The server keeps two copies made from the
+decoded pixels, turned upright by the EXIF orientation, with no metadata at all (display at most 2048 px on the long side, thumb
+at most 480 px); it does not keep the file sent.
+
+| Limit | Value | Answer |
+|---|---|---|
+| Per visit log | 4 pending or accepted photos with the same `report` | 409 `photo_limit`, `reason: "per_visit"` |
+| Per account per day | 20 uploads in 24 hours, removed ones included | 429 `rate_limited`, Retry-After until the oldest is 24 hours old |
+| Per account in all | 200 pending or accepted; 30 pending | 409 `photo_limit`, `reason: "total"` or `"pending"` |
+| Rate | bucket of 10, refilling 1 a minute, per account | 429 |
+
+Response 201 (200 for a repeat): `{ "photo": <the E30 item> }`. A muted author is answered exactly the same.
+Errors: 400 (also when `record` is not the first part, `field: "record"`, or `file` is missing, `field: "file"`), 401, 403, 409
+(`id_conflict`, `photo_limit`), 413, 415, 422 (`invalid`, `bad_image`, `agreement_outdated`), 426, 429, 503 (`busy`, `photos_full`).
+CORS: the preflight from the app's origins (`CORS_ORIGINS`) allows `POST` with `Authorization` as for every `/v1` route.
+Tests: SV-PHOTO-02 to 05, 07, 08, 20 and 22 (`server/internal/api/photos_test.go`, `server/internal/photo/`).
+
+### 18.2 E30 `GET /v1/me/photos?cursor=&limit=&place=`
+
+Account. The caller's own photos in every state, newest first; `limit` 1 to 100, default 50; `place` filters by place id; `next`
+is `null` on the last page. A removed photo is listed for 30 days, then its row is deleted.
+
+```json
+{ "photos": [ { "id": "0193f0c2-…", "key": "Jm3x9Qe2kTzA1bC4dE5fGh", "placeId": "plaques-1201", "report": "0193f0c2-…",
+                "takenDay": "2026-12-08", "state": "accepted", "reason": null,
+                "pos": { "lat": 51.50744, "lon": -0.12772, "accuracyM": 8, "from": "phone" },
+                "credit": "Ada L.", "createdDay": "2026-12-08", "decidedDay": "2026-12-09", "w": 2048, "h": 1365,
+                "url": "https://rocks.example.org/photos/Jm3x9Qe2kTzA1bC4dE5fGh-d.jpg" } ],
+  "next": null }
+```
+
+`reason` is the reject reason code (`photos.md` 6.2, E37) or `null`; `pos` is `null` when none was sent and once the photo is
+rejected, expired, taken down or removed; `decidedDay` is the day of the decision or removal; `url` is there only when accepted.
+Tests: SV-PHOTO-11.
+
+### 18.3 E31 `GET /v1/me/photos/{id}/image?size=t|d`
+
+Account. The author's own copy, thumb (`t`) or display (`d`), of a pending or accepted photo: `image/jpeg`,
+`Cache-Control: private, no-store`. Any other state, another account's id or an unknown id: 404. `size` other than `t` or `d`:
+400. Tests: SV-PHOTO-11.
+
+### 18.4 E32 `DELETE /v1/photos/{id}`
+
+Account. The author removes the photo, in any state: it becomes `removed`, its position is cleared, its files are deleted after
+the change is stored, and it leaves the place at once. Idempotent: 200 `{ "photo": <item> }` each time. Unknown or another
+account's id: 404 (the client treats it as done). Tests: SV-PHOTO-12.
+
+### 18.5 E33 `GET /v1/places/{placeId}/photos`
+
+Device. The place's accepted photos that are not hidden, of accounts neither muted nor the store reviewer's, newest decided
+first, at most 8. A bad place id is 400.
+
+```json
+{ "photos": [ { "key": "Jm3x9Qe2kTzA1bC4dE5fGh", "url": "https://rocks.example.org/photos/Jm3x9Qe2kTzA1bC4dE5fGh-d.jpg",
+                "thumbUrl": "https://rocks.example.org/photos/Jm3x9Qe2kTzA1bC4dE5fGh-t.jpg", "w": 2048, "h": 1365,
+                "credit": "Ada L.", "licence": "CC-BY-SA-4.0", "takenDay": "2026-12-08", "author": "x7Qm2LkP0aZr" } ],
+  "day": "2026-12-08" }
+```
+
+`author` is 12 base64url characters of HMAC(server secret, `"photo-author:"` + account number): the same for every photo of one
+account, enough to hide that person's photos on a phone, and unlinkable to the review handle. No position, no id, no address.
+`day` is the server's date. Tests: SV-PHOTO-10, 19.
+
+### 18.6 E35 `GET /photos/{key}-{d|t}.jpg` (also `HEAD`)
+
+Anyone; through the data limiter (20 a minute per client address). The display (`d`) or thumb (`t`) copy of an accepted photo
+that is not hidden, of an account neither muted nor the store reviewer's, after one look-up by `key` on each request; in every
+other case 404 with the same body. `image/jpeg`, `Cache-Control: public, max-age=3600`, a strong `ETag` (the files of a key never
+change; `If-None-Match` gives 304), `Cross-Origin-Resource-Policy: cross-origin`, `X-Content-Type-Options: nosniff`. Served by the
+Go server, not by the proxy from a folder, so a decision, a removal or a mute takes effect on the next request. Tests: SV-PHOTO-09.
+
+### 18.7 E34 `POST /v1/photos/{key}/flags`
+
+Device, signed in or not (a report of a photo needs no account); limit `flag_device`, 10 an hour per device (a repeat
+counts), else 429. Body (at most 4 KB): `{ "reason": "offensive", "note": "Rude words on the sign." }`.
+
+| Field | Rule |
+|---|---|
+| `reason` | Required: `person`, `offensive`, `unlawful`, `private`, `copy`, `wrong_place` or `other` (400 when missing, 422 `invalid` `bad_value` otherwise). |
+| `note` | Optional: at most 300 characters after trimming (422 `bad_length`); no control, direction-changing or invisible characters (422 `control_char`), as a report's note. |
+
+200 `{ "ok": true }` for any `key` of an accepted photo, hidden or not; 404 otherwise, the same for every reason (pending,
+decided, removed, unknown, malformed). One report per device and photo: a repeat is 200 and changes nothing, whatever became
+of the first. When three devices have open reports on a photo it is hidden (E33 and E35 leave it out) until the reviewer
+decides: keep shows it again, take down deletes it (E37). Tests: SV-PHOTO-14.
+
+### 18.8 E36 `GET /v1/review/photos?cursor=&limit=` and `GET /v1/review/flags`
+
+Reviewer (section 13). The queue: pending photos of accounts neither muted nor the store reviewer's, oldest first; `limit` 1
+to 100, default 50; `next` is the cursor of the next page (`null` on the last); a cursor the server did not give is 400.
+
+```json
+{ "photos": [ { "key": "Jm3x9Qe2kTzA1bC4dE5fGh", "author": "a1b2c3", "credit": "Ada L.",
+                "place": { "id": "plaques-1201", "layer": "plaques", "name": "Blue plaque, Ada Lovelace", "pos": [51.5073, -0.1276] },
+                "report": "0193f0c2-…", "visit": "found", "takenDay": "2026-12-08", "source": "camera", "createdDay": "2026-12-08",
+                "pos": { "lat": 51.50744, "lon": -0.12772, "accuracyM": 8, "from": "phone", "distanceM": 18, "bearing": 332 },
+                "w": 2048, "h": 1365, "hidden": false, "image": "/review/photos/Jm3x9Qe2kTzA1bC4dE5fGh/d" } ],
+  "next": null, "pending": 1, "space": { "usedMB": 812, "budgetMB": 2000 } }
+```
+
+`author` is the review handle (section 13); `visit` is the outcome of the visit log the photo names when that report is stored
+and active, else `null`; `pos` is `null` when none came, and otherwise carries the distance (whole metres) and initial bearing
+(whole degrees) from `place.pos`, as a report's `fix` in E22; `image` is the copy under a review browser session (18.10), not
+reachable with a bearer.
+
+`GET /v1/review/flags`: accepted photos with open reports, grouped by photo, the longest waiting first, at most 100: the item
+above (without `visit`) plus `devices` (how many devices reported it), `reasons` (each reason given, once), `notes` (the words
+typed), `firstDay` and `latestDay`: `{ "flags": [ … ] }`. Tests: SV-PHOTO-13, 14.
+
+### 18.9 E37 `POST /v1/review/photos/decisions`
+
+Reviewer. One decision a request: `{ "key": "Jm3x9Qe2kTzA1bC4dE5fGh", "decision": "reject", "reason": "blurry" }`.
+
+| `decision` | From | Effect |
+|---|---|---|
+| `accept` | `pending` | `accepted`: public on the next request (E33, E35). |
+| `reject` | `pending` | `rejected`; `reason` required: `blurry`, `other_place`, `people`, `private`, `rules`, `copy`, `duplicate`. Position cleared, files deleted. |
+| `keep` | `accepted` with open reports | The reports are answered kept; the photo is shown again. |
+| `take_down` | `accepted` | `taken_down`; its open reports are answered so; position cleared, files deleted. |
+| `undo` | `accepted` | The latest accept or keep, if within 24 hours: an accept goes back to `pending`; a keep reopens its reports (hidden again when three devices still report it). A reject or a take-down cannot be undone: the files are gone. |
+
+Response 200 `{ "key": "…", "state": "rejected", "reason": "blurry", "hidden": false }`, or 200 `{ "key": "…", "error": "…" }` with an
+item error and nothing changed: `not_found`, `not_pending` (not in a state the decision applies to), `bad_decision`, `bad_reason`,
+`cannot_undo`. A missing `key` or `decision` is 400. The author is never told who decided; their own list (E30) shows the state
+and the reason. Muting is E24 as for reports: it keeps the author's pending photos out of the queue and their accepted ones out of
+E33 and E35 at once. Tests: SV-PHOTO-13, 14.
+
+### 18.10 E38 pages
+
+| Path | Method | Behaviour |
+|---|---|---|
+| `/review/photos` | GET | The queue as HTML, 20 photos a page, the checklist of `design/photos.md` 11 above every photo, each photo drawn from `/review/photos/{key}/d`; Accept, and Do not use with a reason; Mute this author; the reviewer's accepts of the last 24 hours with Undo; the space line, and from 80 per cent of `PHOTO_BUDGET_MB` the warning. |
+| `/review/flags` | GET | The reported photos, with how many phones, the reasons and words, whether hidden; Keep it shown, Take it down, Mute; the keeps of the last 24 hours with Undo. |
+| `/review/photos/decide` | POST | Form (`key`, `decision`, `reason`, `back`, `csrf`): E37, then back to the page with the result. CSRF and origin as the other review forms. |
+| `/review/photos/{key}/{d\|t}` | GET | The copy of a pending or accepted photo for a live review session; otherwise 404. `Cache-Control: private, no-store`. |
+| `/rules` | GET | Anyone: the rules for photos (`page.rules.*`) with `OWNER_CONTACT_EMAIL`. |
+
+`/review/photos` and `/review/flags` send `img-src 'self'` in their content security policy; every other page keeps
+`default-src 'none'` with no image source. `/review` gains the tabs "Photos" and "Reported photos" and the space warning.
+Session, cookie and CSRF as in section 16. Tests: SV-PHOTO-13, 14, 03 (off).
 
 ## Tests
 
@@ -918,7 +1135,7 @@ Server tests are Go (`go test -race`) through `httptest` with a fake mailer and 
 
 ## Not in this version
 
-Photo uploads; push notifications; a missing-place report (a new place goes through "Suggest a data source"); anonymous (signed-out) reports; a typed fallback code for sign-in; an admin API outside the allow-list; webhooks; bulk status download as a file; GraphQL; server-side search; importing visits from the website through the API (the app imports locally and then syncs); end-to-end encryption of sync rows.
+Photos attached to a report itself (photos go with a visit log through section 18 instead); push notifications; a missing-place report (a new place goes through "Suggest a data source"); anonymous (signed-out) reports; a typed fallback code for sign-in; an admin API outside the allow-list; webhooks; bulk status download as a file; GraphQL; server-side search; importing visits from the website through the API (the app imports locally and then syncs); end-to-end encryption of sync rows.
 
 ## As built
 

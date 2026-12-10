@@ -33,7 +33,11 @@
     { "status": 429, "error": "rate_limited", "kind": "rate_limited", "action": "wait_retry_after", "retryable": true, "field": false, "retryAfter": true },
     { "status": 500, "error": "internal", "kind": "server", "action": "backoff", "retryable": true, "field": false, "retryAfter": false },
     { "status": 502, "error": "mail_failed", "kind": "server", "action": "backoff", "retryable": true, "field": false, "retryAfter": false },
-    { "status": 503, "error": "busy", "kind": "server", "action": "wait_retry_after", "retryable": true, "field": false, "retryAfter": true }
+    { "status": 503, "error": "busy", "kind": "server", "action": "wait_retry_after", "retryable": true, "field": false, "retryAfter": true },
+    { "status": 409, "error": "photo_limit", "kind": "conflict", "action": "permanent", "retryable": false, "field": false, "retryAfter": false, "special": "photos (photos.md 6.6): the body's reason says which limit, per_visit, total or pending" },
+    { "status": 422, "error": "bad_image", "kind": "invalid", "action": "permanent", "retryable": false, "field": false, "retryAfter": false },
+    { "status": 422, "error": "agreement_outdated", "kind": "invalid", "action": "permanent", "retryable": false, "field": true, "retryAfter": false, "special": "photos: the app asks for the new agreement before the photo is sent again" },
+    { "status": 503, "error": "photos_full", "kind": "server", "action": "wait_retry_after", "retryable": true, "field": false, "retryAfter": true }
   ],
   "byStatusOnly": [
     { "about": "Statuses with no usable error body (a proxy page, an empty body) are classified by the status alone.", "cases": [

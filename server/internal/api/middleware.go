@@ -162,8 +162,15 @@ func (s *Server) inflightCap(next http.Handler) http.Handler {
 			return
 		}
 		if r.Body != nil && r.Body != http.NoBody {
-			// The body must arrive within BodyReadTime of taking the slot, not the server's 15 s ReadTimeout.
-			_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(BodyReadTime))
+			// The body must arrive within BodyReadTime of taking the slot, not the server's 15 s ReadTimeout; a route
+			// with its own ReadTime (the photo upload) has that instead, and as long again to write its answer.
+			rc := http.NewResponseController(w)
+			if long := s.readTimeOf(r); long > 0 {
+				_ = rc.SetReadDeadline(time.Now().Add(long))
+				_ = rc.SetWriteDeadline(time.Now().Add(long + HandlerDeadline))
+			} else {
+				_ = rc.SetReadDeadline(time.Now().Add(BodyReadTime))
+			}
 		}
 		next.ServeHTTP(w, r)
 	})
@@ -202,10 +209,18 @@ func (s *Server) deadline(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), HandlerDeadline)
+		ctx, cancel := context.WithTimeout(r.Context(), HandlerDeadline+s.readTimeOf(r))
 		defer cancel()
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+// readTimeOf is the ReadTime of the route a request is for, or 0 (exact paths only, so no routing is needed).
+func (s *Server) readTimeOf(r *http.Request) time.Duration {
+	if len(s.readTimes) == 0 {
+		return 0
+	}
+	return s.readTimes[r.Method+" "+r.URL.Path]
 }
 
 // clientKey works out the client address: the peer, unless the peer is a trusted proxy, in which case the
@@ -347,7 +362,10 @@ func (s *Server) cors(next http.Handler) http.Handler {
 	})
 }
 
-var agentRE = regexp.MustCompile(`^InterestingRocks/(\d+)\.(\d+)\.(\d+)`)
+// agentRE finds the app's token anywhere in the agent, as a word of its own: the native HTTP client sends it first
+// ("InterestingRocks/0.3.2 (android)"), the web view's own requests (the photo upload) end with it, because the app
+// appends "InterestingRocks/<version> (+<website>)" to the system's agent (mobile/capacitor.config.ts).
+var agentRE = regexp.MustCompile(`(?:^|[\s(;,])InterestingRocks/(\d+)\.(\d+)\.(\d+)`)
 
 func semverOf(v string) ([3]int, bool) {
 	var out [3]int
@@ -370,8 +388,8 @@ func semverOf(v string) ([3]int, bool) {
 }
 
 // upgradeCheck answers 426 upgrade_required on every /v1 path except health and me when the app's version
-// (User-Agent: InterestingRocks/<semver> (<platform>)) is below MIN_APP_VERSION. A missing or unparsable agent
-// is allowed.
+// (the token InterestingRocks/<semver> wherever it stands in the User-Agent) is below MIN_APP_VERSION. A missing or
+// unparsable agent, or one without the token (a browser), is allowed.
 func (s *Server) upgradeCheck(next http.Handler) http.Handler {
 	min, ok := semverOf(s.Cfg.MinAppVersion)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
