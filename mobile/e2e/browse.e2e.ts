@@ -67,6 +67,19 @@ test.describe('search, places near and the place card', () => {
     // The words say which way and how far, from my position, with units from the settings.
     expect(texts[0]).toMatch(/\d+ (yd|mi)/)
   })
+
+  test('BE-NEAR-03 "My location" for a person far from the places says where they are and draws no empty circle [REQ-04][REQ-06]', async ({ page, context }) => {
+    await context.grantPermissions(['geolocation'])
+    await context.setGeolocation({ latitude: 40.7128, longitude: -74.006, accuracy: 20 })
+    await startOnMap(page)
+    await testid(page, 'from-field').click()
+    await testid(page, 'from-option-mine').click()
+    await expect(testid(page, 'snackbar')).toContainText('You are a long way from these places. They are in Britain and Northern Ireland.')
+    await expect(testid(page, 'near-label')).toHaveCount(0)
+    await expect(page.locator('path.ir-near')).toHaveCount(0)
+    // The places are still all there to see.
+    await expect.poll(() => listCount(page), { timeout: 15_000 }).toBeGreaterThan(100)
+  })
 })
 
 test.describe('the place card', () => {

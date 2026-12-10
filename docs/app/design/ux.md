@@ -386,6 +386,8 @@ map component's code design belongs to architecture.md; what the person sees is 
 | `zoom_out` | Zoom out |
 | `loading` | Loading places… |
 | `empty_hint` | No places here. Zoom out or turn on more layers. |
+| `empty_far` | No places here. They are in Britain and Northern Ireland. |
+| `empty_far_show` | Show them |
 | `offline` | Offline |
 | `offline_title` | You are offline |
 | `offline_body` | Places, your position and distances still work. The map is less detailed, and photos, town and postcode search and signing in need a connection. |
@@ -539,6 +541,7 @@ gives positions as they come. A "GPS ±{n} m" chip sits above the button while f
 | `still_looking` | Still looking for your position. It helps to go outside. |
 | `accuracy` | GPS ±{n} m |
 | `lost` | Lost your position. Still looking… |
+| `far` | You are a long way from these places. They are in Britain and Northern Ireland. |
 
 On an iPhone the phone's own location question shows the app's reason under it (Info.plist
 `NSLocationWhenInUseUsageDescription`, decision I-22; `scripts/app/ios-project.test.mjs` holds the two equal). The app asks

@@ -56,7 +56,7 @@ export const NAMES = new Set([
   // the word "I" and "OK"
   'I', 'OK',
   // the app, places and services
-  'Interesting', 'Rocks', 'Britain', 'England', 'Scotland', 'Wales', 'Devon', 'OpenStreetMap', 'Geograph',
+  'Interesting', 'Rocks', 'Britain', 'England', 'Scotland', 'Wales', 'Northern', 'Ireland', 'Devon', 'OpenStreetMap', 'Geograph',
   'Wikimedia', 'Commons', 'Wikipedia', 'Wikidata', 'Google', 'Play', 'Android', 'Battery', 'Saver', 'Wi-Fi',
   // bodies, data and licences named in credits
   'Crown', 'OS', 'Royal', 'Mail', 'National', 'Statistics', 'Environment', 'Open', 'Government', 'Database',

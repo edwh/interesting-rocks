@@ -97,6 +97,58 @@ test.describe('Locate: zoom to me', () => {
     await expect(testid(page, 'map-locate')).toHaveClass(/locate-following/)
   })
 
+  test('BE-LOCATE-05 a person far from the places is told where they are, and the map shows the whole country [REQ-06]', async ({ page, context }) => {
+    const NEW_YORK = { latitude: 40.7128, longitude: -74.006, accuracy: 15 }
+    await context.grantPermissions(['geolocation'])
+    await context.setGeolocation(NEW_YORK)
+    await startOnMap(page)
+    await mapSettled(page)
+    const button = testid(page, 'map-locate')
+    // A tap with the first view moved off, so that the whole country coming back is the app's doing.
+    await page.evaluate(() => (window as unknown as { __IR_TEST__: { api: { map: { setView(a: number, o: number, z: number): Promise<void> } } } }).__IR_TEST__.api.map.setView(54.33, -2.73, 12))
+    await button.click()
+    await expect(testid(page, 'snackbar')).toContainText('You are a long way from these places. They are in Britain and Northern Ireland.')
+    await expect(button).not.toHaveClass(/locate-following/)
+    // Britain in view: the whole country, as at the first start.
+    await expect.poll(async () => (await view(page)).zoom, { timeout: 15_000 }).toBeLessThanOrEqual(7)
+    await api(page, (a) => (a as { map: { idle(): Promise<void> } }).map.idle())
+    const shown = await view(page)
+    expect(shown.lat).toBeGreaterThan(52)
+    expect(shown.lat).toBeLessThan(57.5)
+    expect(shown.lon).toBeGreaterThan(-6)
+    expect(shown.lon).toBeLessThan(0)
+    // Three more positions there: the map stays where it is and the button stays idle.
+    const fixes = () => beaconsOf(page).filter((b) => b.name === 'fix').length
+    for (let i = 1; i <= 3; i++) {
+      const before = fixes()
+      await context.setGeolocation({ ...NEW_YORK, latitude: NEW_YORK.latitude + i * 0.001 })
+      await expect.poll(fixes, { timeout: 15_000 }).toBeGreaterThan(before)
+    }
+    await api(page, (a) => (a as { map: { idle(): Promise<void> } }).map.idle())
+    const still = await view(page)
+    expect(still).toEqual(shown)
+    await expect(button).not.toHaveClass(/locate-following/)
+    await expect(testid(page, 'offer-card')).toHaveCount(0)
+    // A later tap does the same again.
+    await button.click()
+    await expect(testid(page, 'snackbar')).toContainText('You are a long way from these places.')
+    await expect(button).not.toHaveClass(/locate-following/)
+
+    // The person has travelled: in Kendal the button follows them as before.
+    const KENDAL = { latitude: 54.328, longitude: -2.7285, accuracy: 15 }
+    const before = fixes()
+    await context.setGeolocation(KENDAL)
+    await expect.poll(fixes, { timeout: 15_000 }).toBeGreaterThan(before)
+    await button.click()
+    await expect(button).toHaveClass(/locate-following/)
+    await expect
+      .poll(async () => {
+        const v = await view(page)
+        return Math.max(Math.abs(v.lat - KENDAL.latitude), Math.abs(v.lon - KENDAL.longitude))
+      }, { timeout: 15_000 })
+      .toBeLessThan(0.002)
+  })
+
   test('BE-LOCATE-03 choosing a found address in Places near while the map follows the person stops the following and leaves the map on the address, also after the next fix [REQ-04][REQ-06]', async ({ page, context }) => {
     // postcodes.io is answered from here (testing.md 2.3).
     await context.route('https://api.postcodes.io/**', (route) =>

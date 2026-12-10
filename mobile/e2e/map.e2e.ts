@@ -24,8 +24,9 @@ test.describe('the map with the fixture places', () => {
   test('BE-MAP-01b where the map shows no place it says so once, above the map and not in the middle of it (the note was drawn twice, the second over the person\'s own dot) [REQ-03]', async ({ page }) => {
     await startOnMap(page)
     await mapSettled(page)
-    // open sea west of Ireland, close in: nothing is there
-    await page.evaluate(() => (window as unknown as { __IR_TEST__: { api: { map: { setView(lat: number, lon: number, zoom: number): Promise<void> } } } }).__IR_TEST__.api.map.setView(53.5, -14.5, 15))
+    // open sea inside the places' area (the North Sea off Northumberland), close in: nothing is there. Over the sea west
+    // of Ireland, outside that area, the note now says where the places are (BE-MAP-01c).
+    await page.evaluate(() => (window as unknown as { __IR_TEST__: { api: { map: { setView(lat: number, lon: number, zoom: number): Promise<void> } } } }).__IR_TEST__.api.map.setView(55.8, 1.0, 15))
     await mapSettled(page).catch(() => undefined) // nothing is drawn there, which is the point
     await expect.poll(() => listCount(page), { timeout: 15_000 }).toBe(0)
     const notes = page.getByText('No places here. Zoom out or turn on more layers.')
@@ -35,6 +36,25 @@ test.describe('the map with the fixture places', () => {
     const map = (await testid(page, 'page-map').boundingBox())!
     const note = (await notes.boundingBox())!
     expect(note.y + note.height).toBeLessThan(map.y + map.height / 3)
+    await expect(testid(page, 'map-empty-far')).toHaveCount(0)
+  })
+
+  test('BE-MAP-01c a view with no place outside the places\' area says where they are, and its button brings Britain into view [REQ-03]', async ({ page }) => {
+    await startOnMap(page)
+    await mapSettled(page)
+    // Paris, at a street zoom
+    await page.evaluate(() => (window as unknown as { __IR_TEST__: { api: { map: { setView(lat: number, lon: number, zoom: number): Promise<void> } } } }).__IR_TEST__.api.map.setView(48.8566, 2.3522, 15))
+    await mapSettled(page).catch(() => undefined)
+    await expect.poll(() => listCount(page), { timeout: 15_000 }).toBe(0)
+    await expect(testid(page, 'map-empty-hint')).toContainText('No places here. They are in Britain and Northern Ireland.')
+    await expect(page.getByText('Zoom out or turn on more layers.')).toHaveCount(0)
+    await testid(page, 'map-empty-far').click()
+    await expect.poll(() => listCount(page), { timeout: 15_000 }).toBeGreaterThan(100)
+    await expect(testid(page, 'map-empty-hint')).toHaveCount(0)
+    const v = await page.evaluate(() => (window as unknown as { __IR_TEST__: { api: { map: { view(): { lat: number; lon: number; zoom: number } } } } }).__IR_TEST__.api.map.view())
+    expect(v.zoom).toBeLessThanOrEqual(7)
+    expect(v.lat).toBeGreaterThan(52)
+    expect(v.lat).toBeLessThan(57.5)
   })
 
   test('BE-MAP-02 a layer switched off and on, highlights only, hide visited and access each change what is drawn and counted [REQ-04]', async ({ page }) => {
