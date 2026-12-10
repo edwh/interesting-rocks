@@ -259,10 +259,12 @@ the browser was signed out, and is not to be started again until the owner has s
    section "Comments you write", and the shared records `core/fixtures/comments/`; the two new error codes were
    added for both sides at 346b975. NOT merged here: the branch changes words of the released screens (for
    example "Rules for photos, comments and places"), so it joins the main line only when comments are ready to
-   release. Running since 17:22, side by side: the server, steps 2 and 3 (the agent "comments-server", branch
-   `comments-server`, checkout `../goldsworthy-map-places-server`), and the phone's storage and job, steps 4 and
-   5 (the agent "comments-app-1", on `comments`). Then the screens (step 6), the browser tests, the emulator, and
-   a release as version 0.6.0 behind the server's switch `COMMENTS_ENABLED`. After it: trips (REQ-21, designed in
+   release. The phone's record, storage, job and data (steps 4 and 5) were done by 17:46 on `comments` (commits
+   124ec04 and 5831cd2; the app's unit tests went from 1,960 to 1,991; nothing shows in the app yet). Running:
+   the server, steps 2 and 3, since 17:22 (the agent "comments-server", branch `comments-server`, checkout
+   `../goldsworthy-map-places-server`), and the screens, step 6, since 17:47 (the agent "comments-app-2", on
+   `comments`). Then the two lines are merged, the browser tests (step 7), the emulator (step 8), and a release
+   as version 0.6.0 behind the server's switch `COMMENTS_ENABLED`. After it: trips (REQ-21, designed in
    `design/trips.md`, nothing built) and photos with a proposal (`design/new-places.md`, stage two).
 4. When the advertising account is approved: start the newest release build on the emulator in the UK and check
    that Google's form appears, that Settings then has "Advertising choices", and that an advert fills; press
