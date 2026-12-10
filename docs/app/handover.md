@@ -1,7 +1,7 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-10 December 2026, 19:25 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
+10 December 2026, 20:40 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
 first; the sections after it are the day's history and say when each was true.
 
 ## In one paragraph
@@ -10,8 +10,12 @@ The app is public on both stores, free, in every country (the App Store all but 
 (photos from people on a visit log, checked by the owner before anyone else sees them) has been live on Google
 Play since 12:11 and on the App Store since 15:38 on 10 December 2026. Version 0.5.0 (50000), with which a
 signed-in person can add a place the map does not have (REQ-23), has been live on Google Play since 16:54 and
-on the App Store since 19:25 on 10 December. The server is
-live at https://interesting-rocks.org at 0.5.0 with photos and adding places switched on, and serves place data
+on the App Store since 19:25 on 10 December. Version 0.6.0 (60000) was cut at 20:33 on 10 December (commit
+377a752) and is being proved for release: comments on a place (REQ-22's second stage), and what the owner asked
+for that evening after trying 0.5.0 on his phone (the note of an added place is published and may be edited
+first; the layer rows of Add a place). The server is
+live at https://interesting-rocks.org at 0.6.0 (since 20:38) with photos and adding places switched on and
+comments still off, and serves place data
 `2026-11-30.3.0b88d728` (119,573 places, 18 layers); it mails the reviewers when something new waits for review,
 at most once an hour. An added place is checked by the owner on the review pages and joins the map for everyone
 only with the next data update, which the operator runs ("Adding a place" below). The source is this branch,
@@ -19,17 +23,17 @@ pushed as `main` of the private repository (remote `app`). No advertisement is s
 approved the firm's advertising account, and until it does its consent kit offers no form for the app, so the app
 asks Google for nothing and the strip shows the app's own line.
 
-## Where it stands now (10 December, 19:25)
+## Where it stands now (10 December, 20:40)
 
 **Live.** Android 0.5.0 on Google Play: production, open testing and internal testing, published at 16:54 on 10
 December (0.4.0 at 12:11, 0.3.2 at 06:34, 0.3.1 at 05:09; `play-release.md`; Google's Deep links page says "All links working"). iPhone and iPad 0.5.0,
 build 50000.364, on the App Store since 19:25 on 10 December (0.4.0 at 15:38; `ios-release.md`, `store/app-store.md`):
-`https://apps.apple.com/gb/app/interesting-rocks/id6845099286`. The server at 0.5.0 (redeploys 5 to 9 in the
+`https://apps.apple.com/gb/app/interesting-rocks/id6845099286`. The server at 0.6.0 (redeploys 5 to 10 in the
 private `hosting.md`): it answers the two files that let the emailed sign-in link open the app
 (`/.well-known/assetlinks.json` and `/.well-known/apple-app-site-association`), it sends the review notice, its
 review pages' forms work from a real browser (a fault live until 07:47 on 10 December: every decision was refused
 as "expired", because the pages forbade the browser to name its origin; found by the first browser test that acts
-as the reviewer, SV-API-27), and it has photos and adding places switched on (below).
+as the reviewer, SV-API-27), and it has photos and adding places switched on, and comments built in but still off (below).
 The website, whose calls are "Get the app on Google Play" and "Get the app on the App Store"
 (`scripts/site/android-store-url.txt`, `ios-store-url.txt`), with the owner's section "Why" in his own words,
 since 05:32 on 10 December the new pins for Listed buildings and Museums, and since 16:57 a home page that says
@@ -185,6 +189,18 @@ made for the owner. Where it stands (10 December, 16:45):
      first, the manifest last, no restart; `/v1/health` then names the new data version and phones take it at
      their next check. The sender's square pin gives way to the ordinary pin (AU-PLACE-04, BE-PLACE-04).
   6. Build and publish the website again, whose map reads the same layers, and commit the changed files by path.
+- **Changed on the evening of 10 December, after the owner tried 0.5.0 on his phone** (`requirements.md`,
+  readings 35 and 36; decision I-53; in version 0.6.0). "Terms for adding a place say your note itself is not
+  shown, unclear what this means", then "Note when adding will be public, may be edited.": the note is now the
+  place's description, published under CC0 with the name and the position; the review page fills "Description
+  for the map" with the note for the reviewer to edit or clear; the rules for places are version 2 and say so, as
+  do the hint under the note, the line on one's own card and the privacy notice; an updated phone shows the rules
+  once more. The released 0.5.0 said the note itself would never be published, so the server still takes its
+  version 1 (`PLACE_AGREEMENT_MIN`) and keeps that promise: for such a place the description is left empty and
+  the review page says why. "Icon and select are not vertically centred" and "The text here doesn't make sense.
+  If you are adding, you don't need source info for the existing ones.": each layer row of the form now says what
+  belongs in the layer (thirteen lines of its own, `propose.what.<key>`), and its round button and pin share one
+  middle line (measured in a browser). Pictures: `build/places/terms-and-layer-rows-20261210.png` (not in git).
 - **Not built:** photos with a proposal, and changing a proposal after it is sent (the design's stage two).
 
 **CircleCI is for the iPhone and iPad build only** (the owner, 10 December: "Android should be testable locally,
@@ -258,18 +274,23 @@ the browser was signed out, and is not to be started again until the owner has s
    section "Comments you write", and the shared records `core/fixtures/comments/`; the two new error codes were
    added for both sides at 346b975. NOT merged here: the branch changes words of the released screens (for
    example "Rules for photos, comments and places"), so it joins the main line only when comments are ready to
-   release. Steps 2 to 6 were done by 18:22 and are together on `comments` at b0b91dd: the server (migration
-   0007, E45 to E52, the review tab "Comments", mute, the notice's two kinds, the prune, account deletion; the
-   two sides' answers and reasons were checked against each other), the phone's record, storage and `comments`
-   job, and the screens (the card's Comments section, Add a comment, the agreement with the one credit name, Report
-   this comment, My reports' two tabs); the app's unit tests went from 1,960 to 2,036 and the server's 25
-   packages pass. Pictures of the screens: `build/comments/` (not in git). Running since 18:23, side by side: the
-   browser tests, step 7 (the agent "photos-e2e", on `comments` in `../goldsworthy-map-photos`), and the emulator
-   scenarios, step 8 (the agent "photos-emulator", branch `comments-emulator` in `../goldsworthy-map-release`).
-   Then: merge both into the main line, `make verify`, version 0.6.0, the privacy notice and the server first
-   with `COMMENTS_ENABLED=1`, one example comment for the stores' reviewers (`design/comments.md`, step 9), the
-   stores (one more Mac run, the fourteenth). After it: trips (REQ-21, designed in `design/trips.md`, nothing
-   built) and photos with a proposal (`design/new-places.md`, stage two).
+   release. Steps 1 to 8 are done and merged here (merges 2d01ca2 and 5f69b8d): the words and shared records; the
+   server (migration 0007, E45 to E52, the review tab "Comments", mute, the notice's two kinds, the prune, account
+   deletion); the phone's record, storage and `comments` job; the screens (the card's Comments section, Add a
+   comment, the agreement with the one credit name, Report this comment, My reports' two tabs); the browser tests
+   BE-COMMENT-01 to 05 (the browser suite of 163 passed with comments on); the emulator scenarios EM-COMMENT-01
+   to 03, which found one fault, mended: after a start with no connection the app had forgotten which features the
+   server has on, so a comment written offline vanished from the card (the app now remembers the server's last
+   answer). The last whole emulator run passed 28 of 30: EM-ALERT-10 failed as before on Android's recent-apps
+   screen, and EM-ALERT-05 failed once and passed alone; neither touches comments. Pictures of the screens:
+   `build/comments/` (not in git). Step 9, the release as version 0.6.0, is under way (20:40): the server has run
+   0.6.0 with `COMMENTS_ENABLED` empty since 20:38 (redeploy 10 in the private `hosting.md`), and the privacy
+   notice's section "Comments you write" went live with it; `make verify` is running on commit 377a752. Then:
+   `COMMENTS_ENABLED=1`, one comment through the live server by the stores' test account, the release build and
+   its check on the emulator against the live server, one example comment for the stores' reviewers
+   (`design/comments.md`, step 9), Google Play, and the iPhone build (one more Mac run, the fourteenth) with its
+   review notes. After it: trips (REQ-21, designed in `design/trips.md`, nothing built) and photos with a
+   proposal (`design/new-places.md`, stage two).
 4. When the advertising account is approved: start the newest release build on the emulator in the UK and check
    that Google's form appears, that Settings then has "Advertising choices", and that an advert fills; press
    "Verify app" for each app in its AdMob settings (the button is live although its row is marked as switched
