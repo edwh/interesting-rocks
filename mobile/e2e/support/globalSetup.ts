@@ -142,6 +142,14 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
         PUBLIC_URL: `http://127.0.0.1:${ports.web}`,
         // Every test is a new install from one address: the limit of five new devices per address would refuse the sixth.
         ROCKS_TEST_UNLIMITED: '1',
+        // Photos on, as the live server will run (photos.md 6.7): every signed-in app is told so by E03, so the whole suite
+        // runs with the Photos row, own photos and the credit name present. The files go in the run's own folder; the
+        // free-space floor is lowered so a nearly full disk on a shared machine cannot fail an upload (the floor itself is
+        // SV-PHOTO-08's). The contact address is the one /rules shows.
+        PHOTOS_ENABLED: '1',
+        PHOTO_DIR: join(dbDir, 'photos'),
+        PHOTO_MIN_FREE_MB: '64',
+        OWNER_CONTACT_EMAIL: 'contact-e2e@example.test',
       },
     })
     pids.server = server.pid as number
