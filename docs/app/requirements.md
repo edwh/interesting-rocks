@@ -89,6 +89,8 @@ the reviews cite.
 > No need to worry about tile load until we have actual users. (10 December 2026, on being told that more
 > people means more load on OpenStreetMap's tile servers)
 
+> Did you add photo upload for visit logging? (10 December 2026)
+
 ## Requirements
 
 | Id | Requirement | How we know it is met |
@@ -287,3 +289,10 @@ These are decisions, written here so they can be corrected in one place.
     until we have actual users") takes the load on OpenStreetMap's tile servers off the list of things to settle
     until the app is in real use. What was done on each store: `play-release.md` and `store/app-store.md`
     section 6.
+30. **Photos on a visit log first, comments second** ("Did you add photo upload for visit logging?"; REQ-22). Not yet:
+    it was to start once the release in hand was out. Read as: the third wave's first stage is photos added to a visit
+    log on Log a visit, taken with the camera or chosen from the phone, checked by the owner before anyone else sees
+    them, then shown on the place credited under CC BY-SA 4.0, with what the stores require of shown user content
+    (rules accepted first, reporting by anybody, hiding a person's photos, the owner taking down and muting, a
+    published contact); that stage can be released alone. Comments that other people can read come second, through
+    the same review. The design is `design/photos.md` (decisions I-29, I-41 to I-43).

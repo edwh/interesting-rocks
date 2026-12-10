@@ -110,8 +110,8 @@ server for their report, and withdrawing a report does not remove its photos (it
 
 **Content security policy and Capacitor.** The app sets no content security policy of its own today, so none changes.
 The upload is a cross-origin XHR from `https://localhost` (Android) or `capacitor://localhost` (iPhone): both are
-already in `CORS_ORIGINS`, and the preflight already allows `POST`, `DELETE`, `Authorization` and `Content-Type`; E29
-is added to the CORS routes. Public photo files are `<img>` loads and need no CORS. Capacitor's HTTP patch stays off.
+already in `CORS_ORIGINS`, E29 is under `/v1`, and the preflight already allows `POST`, `DELETE`, `Authorization` and
+`Content-Type`, so CORS needs no change. E29 is the one exception to D-API-01: its body is `multipart/form-data`. Public photo files are `<img>` loads and need no CORS. Capacitor's HTTP patch stays off.
 Android needs no manifest change for the camera or the picker (section 13).
 
 **Size and licences.** `@uppy/core` and `@uppy/xhr-upload` (MIT, copyright Transloadit) and their dependencies come into
