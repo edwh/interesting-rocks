@@ -329,6 +329,8 @@ Tests:
 | `alerts_problem` | Needs your attention |
 | `places` | Your places |
 | `places_sub` | {visited} visited, {wanted} on your list |
+| `add_place` | Add a place |
+| `add_place_sub` | Somewhere the map does not have yet |
 | `reports` | My reports |
 | `reports_waiting_one` | 1 waiting to send |
 | `reports_waiting_other` | {n} waiting to send |
@@ -346,6 +348,11 @@ The alerts row says what is happening now, not the mode chosen (`alertsMenuState
 when nothing is chosen (or exploring cannot run on this phone); `alerts_exploring` only while exploring runs;
 `alerts_ready` when exploring is chosen but stopped or its set-up is not finished; `alerts_open` for the while-open
 mode; `alerts_problem` when a permission was refused, the position is approximate, location is off or exploring paused.
+
+**Add a place (REQ-23; behaviour in new-places.md section 2).** The row `add_place` with `add_place_sub` comes after
+Your places and opens the way to propose a place the map does not have (S-26): sign-in first when signed out, then the
+agreement once, then pick mode. It is there only while the server's `features.places` is present; without it the row
+is hidden.
 
 Rows are 56 px tall, the whole row is the target, and a row with a problem (alerts needing attention, a report
 that failed) shows a small filled dot in `--limited`, with the words as well. Each row opens its full screen;
@@ -891,6 +898,13 @@ wishlist. 72 % of the screen high, draggable to full height.
 | `empty_near` | Nothing within this distance. Move the slider further, or turn on more layers. |
 | `empty_search` | No places match. Try another word, or turn on more layers. |
 | `empty_view` | No places in view. Zoom out, move the map or turn on more layers. |
+| `add_missing` | Know a place that is missing? Add a place |
+
+**Places you added (REQ-23; new-places.md section 2).** In the view and near modes the person's own proposals that
+are not yet on the map for everyone are merged in by distance, with the square mini pin, `place_mine.badge` and their
+state word (S-08); they are never in search results or the want-to-visit list. Under `empty_view` and `empty_near`,
+and at the foot of a list in those modes, the line `add_missing` opens Add a place (S-26). While the server's
+`features.places` is absent the line is hidden; places already added stay.
 
 **Modes** (tested in this order, `WEB-050`): wishlist only; search text; Places near; in view. A fifth mode, **alert places**, opens from a tap on a notification or card that named several places: the list shows exactly those places, lead first, headed `list.alert_head`, each row tagged with its distance as of the alert; closing it returns to the map. The count line uses
 the first matching `count_*` key. Numbers use thousands separators.
@@ -992,6 +1006,8 @@ half height and 42 % at full height. (one-handed use, `WEB-070`)
 | `distance_sr` | {distance} {direction}. Which way? |
 | `hidden` | Your filters hide this place on the map. It is shown here because you opened it. |
 | `removed` | This place is no longer in the map. |
+| `added_app` | Added through Interesting Rocks. |
+| `added_by_you` | You added this place. |
 | `fact.artist` | Artist |
 | `fact.author` | Writer |
 | `fact.type` | Type |
@@ -1139,6 +1155,71 @@ state, its explanation and Remove. The same state words are used in My reports (
 | `remove_yes` | Remove |
 | `remove_no` | Keep it |
 | `removed` | Photo removed. |
+
+**Places added through the app (REQ-23; behaviour in new-places.md sections 2.6, 2.8, 3.4 and 5.4).** The card of
+any place whose id starts `ir-` says `card.added_app` (worked out from the id; the layer's attribution says the rest),
+and, when the person added it, `card.added_by_you` as well.
+
+Until it is on the map for everyone, the person's own proposal has a card of its own (`MyPlaceCard`, in the place
+card's sheet), opened from its square pin, its list row or its row in Your places: the name; the layer or
+`place_mine.layer_none`; `place_mine.badge`; the state line (with the reason, and `place_mine.changed` when the owner
+changed something on accepting); `place_mine.added_on`; the position line (`place_mine.pos_gps` or `pos_map`); the
+note under `place_mine.note_head` with `place_mine.note_private`; Directions and Which way? as on any card; and Remove.
+No photos, marks, Log a visit, community status or share. A row that could not be sent shows its words and Remove; one
+refused because the rules for places changed shows `propose.send_again` (S-26), which goes through the agreement
+first.
+
+The pin (new-places.md 2.6) is a 20 px rounded square, never a circle, named `place_mine.pin_label` with the state
+word; drawn above the public pins, never clustered, whatever the filters. Remove asks `place_mine.remove_title` with
+the body for its state: `remove_unsent` before it is sent, `remove_sent` once sent and not accepted (waiting, not
+accepted, not checked in time, taken off), `remove_accepted` once accepted; `remove_yes` removes it and shows
+`place_mine.removed`. In every case the row leaves this phone at once and the person's other phones at the next
+refresh. The state words, by state: on this phone `waiting`, `sending`, `failed`; from the server `pending`,
+`accepted`, `rejected`, `expired`, `taken_down`; `on_map` once the public data holds the place, when its row opens the
+public card instead. `place_mine.changed` lists what changed (`changed_name`, `changed_layer`, `changed_pos`) joined by
+`place_mine.and` for two and `place_mine.list` for three. The reasons (`place_mine.reason.*`) are also the words the
+reviewer chooses from on the review page (Appendix). Words:
+
+| key (prefix `place_mine.`) | text |
+|---|---|
+| `badge` | Added by you |
+| `pin_label` | {name}, added by you, {state} |
+| `state.waiting` | Waiting to send |
+| `state.sending` | Sending… |
+| `state.failed` | Could not be sent |
+| `state.pending` | Waiting to be checked |
+| `state.accepted` | Accepted. It joins the map for everyone at the next update of the places. |
+| `state.on_map` | On the map for everyone |
+| `state.rejected` | Not accepted: {reason}. Only you can see it. |
+| `state.expired` | Not checked in time. Only you can see it. |
+| `state.taken_down` | Taken off the map: {reason}. Only you can see it. |
+| `reason.exists` | it is already on the map |
+| `reason.unconfirmed` | there was not enough to be sure it is there |
+| `reason.no_layer` | it does not fit any of the map's layers |
+| `reason.private` | it is a home or on private land |
+| `reason.outside` | it is outside the map's area |
+| `reason.copied` | it seems to be copied from another source |
+| `reason.rules` | it breaks the rules for places |
+| `changed` | Changed when it was accepted: {what}. |
+| `changed_name` | the name |
+| `changed_layer` | the layer |
+| `changed_pos` | the position |
+| `and` | {first} and {second} |
+| `list` | {items} and {last} |
+| `layer_none` | Layer not chosen |
+| `added_on` | Added on {date} |
+| `pos_gps` | From your phone, GPS ±{n} m |
+| `pos_map` | Placed by hand |
+| `note_head` | Your note |
+| `note_private` | Only you and the person who checks it can see your note. |
+| `remove` | Remove this place |
+| `remove_title` | Remove this place? |
+| `remove_unsent` | It has not been sent. It goes from this phone. |
+| `remove_sent` | It goes from your map and from our server. |
+| `remove_accepted` | It stays on the map for everyone, with nothing linking it to you. It goes from your list of places you added. |
+| `remove_yes` | Remove |
+| `remove_no` | Keep it |
+| `removed` | Place removed. |
 
 Tests:
 - [core unit] lastSeen: every branch of `WEB-075` including partial dates and the 2015 and 2016 edge in 2026
@@ -1289,6 +1370,16 @@ Tests:
 | `account_body` | With a free account you can mark the places you have visited and keep a list of places you want to visit. They are kept on this phone and with your account. |
 | `account_signin` | Sign in |
 | `noserver` | Marking places is not switched on in this copy of the app. |
+| `tab_added` | Added by you ({n}) |
+| `empty_added` | You have not added any places. Tap "Add a place" to add one the map does not have. |
+| `add` | Add a place |
+
+**Added by you (REQ-23; new-places.md section 2).** A third tab, `tab_added`, lists the places the person proposed,
+newest first, each row as in the list (S-07: the square mini pin, `place_mine.badge`, the state word); a row opens the
+proposal's card (S-08), or the public card once the place is on the map for everyone. The tab holds the button `add`,
+which opens Add a place (S-26); with none yet it shows `empty_added`. Opening the tab refreshes the states from the
+server (at most once in 10 minutes). While the server's `features.places` is absent the button is hidden; places
+already added stay.
 
 Signed out (decision I-25): above the tabs the page says what an account gives (`account_body`) with a Sign in
 button (`account_signin`, to S-14 with the reason, back here after); the tabs, the counts and any marks already on
@@ -1517,6 +1608,11 @@ what no longer fits and shows `log.cleared` once. Words:
 | `mine` | Use my position |
 | `cancel` | Cancel |
 | `cross` | The place is under the cross |
+| `new_text` | Move the map so the cross sits on the place. |
+| `out_of_area` | The map covers Britain and Ireland only. Move the cross onto a place there. |
+
+Pick mode also places a new place (S-26): there `new_text` replaces `text`, and with the cross outside the map's box
+(lat 49.8 to 61, lon -10.7 to 2) the bar shows `out_of_area` and Use this position is disabled.
 
 **Photos (REQ-22; behaviour in photos.md sections 2, 3 and 4).** The Photos row (`log.photo.*` above) comes after
 "Add a note" for every outcome, with one line under each photo about its position (`pos.*`), the camera and picture
@@ -1915,7 +2011,7 @@ Menu and Settings. Signed out, the screen is a short sign-in prompt. Shapes are 
 | key (prefix `delete.`) | text |
 |---|---|
 | `title` | Delete my account |
-| `body` | This deletes your account, the reports you sent and your photos from our server, straight away. The counts from your reports come off the places. Anything already used to correct the map for everyone stays, with nothing linking it to you. |
+| `body` | This deletes your account and the reports, photos and places you sent from our server, straight away. Counts come off the places. Accepted places and corrections stay on the map, with nothing linking them to you. |
 | `phone` | This phone keeps its own copy of your visited places and list unless you tick the box below. |
 | `clear_phone` | Also clear my visited places and list on this phone |
 | `send_code` | Send me a code |
@@ -2952,6 +3048,146 @@ Tests:
 - [app unit] Google's banner (I-38): the consent order in every path, shown, hidden under each kind of cover, failed and retried after a minute, renewed on a new width, gone with the slot, nothing at all with the kit absent
 - [component] AdSlot with Google's banner: nothing asked before the first-start screens are done; the network fill; hidden under a layer, a dialog, the keyboard and anything over the slot; the owner's advertisement after a failure
 
+## S-26. Add a place (full-height layer) (REQ-23)
+
+**Purpose.** Propose a place the map does not have: where it is, which layer, a name, a note and the day it was
+seen. It is the person's at once, offline too, and nobody else sees it until the person who looks after the map has
+accepted it. The behaviour is new-places.md's (sections 2 and 3, decisions I-32, I-44 to I-46); this section is the
+screen and its words. The form is `LAYER.PROPOSE`, full height, over the map.
+
+```
+ [x] Add a place
+ WHERE IT IS
+ From your phone's position, GPS ±6 m.  [Change]
+ ALREADY ON THE MAP NEARBY
+ Is it one of these? Then log a visit there
+ instead: you can say its pin is in the wrong place.
+ (pin) Harbour lamp, Public art, 40 yd away
+                           [This is the one]
+ WHICH LAYER
+ Choose the one it fits best. The person who
+ checks it can change it.
+ ( ) (glyph) Public art    one-line description
+ ( ) (glyph) Plaques       one-line description
+ ...
+ ( ) I am not sure
+ Some layers come from one collection...
+ Name [                                    ]
+ As it reads on the place, or what people call it.
+ What it is, and how to find it
+ [                                         ]
+ Seen on   Today, 10 December 2026  [Change date]
+ Only what you saw yourself. Do not copy from
+ other maps, books or websites.
+ [x] Mark it visited when it is on the map
+ [ Send ]
+```
+
+**The way in** (new-places.md 2.1 to 2.4). From the Menu row `menu.add_place` (S-02), the button `places.add` on Your
+places, tab Added by you (S-11), or the list's line `list.add_missing` (S-07); all three are hidden while the server's
+`features.places` is absent. Signed out, every way in goes to sign-in (S-14) with `signin_needed` and carries on after
+(I-25); a copy with no server address shows `noserver` and nothing else. Before the first proposal, and whenever the
+server's agreement version for places rises, the agreement opens (`LAYER.AGREE`, the photo agreement's component with
+the `place_agree.*` words below, headed by `place_agree.changed` when the version rose): "I agree" is the act of
+agreeing, records the version and the time on the phone and carries on; "Not now" goes back with nothing made. No name
+is asked: places carry no personal credit. Then pick mode (`LAYER.PICK`, S-12) places it, with `pick.new_text` in place
+of `pick.text`: the map starts on the person's last fix of the last two minutes at zoom 17, else where it is; the bar
+has Use this position, Use my position (±n m; it needs a fix of 50 m or better, else `log.position.rough`) and Cancel.
+Use my position gives a position taken by GPS with its accuracy; the cross gives one placed by hand. Outside the map's
+box the bar shows `pick.out_of_area` and Use this position is disabled. Back from pick mode cancels the whole proposal
+(nothing typed yet).
+
+| key (prefix `propose.`) | text |
+|---|---|
+| `title` | Add a place |
+| `where_head` | Where it is |
+| `where_gps` | From your phone's position, GPS ±{n} m. |
+| `where_map` | Placed by hand on the map. |
+| `where_change` | Change |
+| `near_head` | Already on the map nearby |
+| `near_hint` | Is it one of these? Then log a visit there instead: you can say its pin is in the wrong place. |
+| `near_row` | {name}, {layer}, {distance} away |
+| `near_same` | This is the one |
+| `near_mine` | You added this |
+| `near_none` | Nothing on the map within {distance}. |
+| `same_snack` | Tap "Log a visit" to say what you found, or that its pin is in the wrong place. |
+| `layer_head` | Which layer |
+| `layer_hint` | Choose the one it fits best. The person who checks it can change it. |
+| `layer_unsure` | I am not sure |
+| `layer_closed` | Some layers come from one collection, such as listed buildings or one artist's works, and are not open to new places. |
+| `layer_need` | Choose a layer, or "I am not sure". |
+| `name_label` | Name |
+| `name_hint` | As it reads on the place, or what people call it. |
+| `name_bad` | Use 2 to 120 characters, with no web or email address. |
+| `note_label` | What it is, and how to find it |
+| `note_placeholder` | What you saw, what it looks like, where exactly it stands… |
+| `note_short` | Say a little more: at least 10 characters. |
+| `note_left` | {n} left |
+| `note_warn` | Your note is read by the person who checks it. Do not include names, phone numbers or addresses. |
+| `day_label` | Seen on |
+| `fix_send` | Send my phone's position with this place |
+| `fix_hint` | Your phone's position (GPS ±{n} m) helps the person who checks it. Only they see it. |
+| `fix_none` | Your phone has no recent position, so none is sent. |
+| `own_line` | Only what you saw yourself. Do not copy from other maps, books or websites. |
+| `also_visited` | Mark it visited when it is on the map |
+| `send` | Send |
+| `saved` | Place saved. It is on your map, waiting to be checked. |
+| `saved_offline` | Place saved. It will be sent when you have a connection. |
+| `discard_title` | Throw this place away? |
+| `discard_body` | You have not sent it. |
+| `discard_drop` | Throw it away |
+| `discard_back` | Carry on |
+| `signin_needed` | Sign in to add a place. |
+| `noserver` | Adding places is not switched on in this copy of the app. |
+| `limit.day` | You have sent 10 places today. This one is kept and sent tomorrow. |
+| `limit.pending` | You have 20 places waiting to be checked. This one is kept and sent when some have been checked. |
+| `limit.total` | You have added 500 places. Remove some to send more. |
+| `err.exists` | You have already added a place with this name here. |
+| `err.invalid` | This place could not be sent: {reason}. |
+| `send_again` | Send again |
+
+**The agreement for places** (new-places.md section 6; I-44). Words:
+
+| key (prefix `place_agree.`) | text |
+|---|---|
+| `title` | Before you add a place |
+| `check` | Every place is checked by the person who looks after the map before anyone else sees it. |
+| `public` | A place that is accepted joins the map for everyone, marked as added through Interesting Rocks. Your name is not shown. |
+| `licence` | Its name, position and any description made from your note are published under "Creative Commons Zero" (CC0): anyone may use them for anything. |
+| `means` | That cannot be taken back for copies already made. Your note itself and where your phone was are never published. |
+| `promise_head` | By sending a place you confirm that: |
+| `promise_own` | you have seen it yourself; |
+| `promise_copy` | nothing you send is copied from another map, book or website; |
+| `promise_rules` | it follows the rules for places. |
+| `rules_link` | Read the rules |
+| `licence_link` | Read about CC0 |
+| `agree` | I agree |
+| `later` | Not now |
+| `changed` | The rules for places have changed. Please read them again before you add the next one. |
+
+**Rules** (new-places.md 2.5, 2.7 and 2.9).
+
+| Rule | Value |
+|---|---|
+| Where | `where_gps` with the accuracy, or `where_map`, with `where_change`, which goes back into pick mode and keeps the form. |
+| Already on the map nearby | The places within 150 m of the position (every layer, whatever the filters) and the person's own proposals within 150 m, nearest first, at most five, each with its mini pin, name, layer and distance (`near_row`). `near_same` throws the form away (asking first if anything was typed), opens that place's card and shows the snackbar `same_snack`. An own proposal reads `near_mine` and opens its own card (S-08). With none: `near_none`, the distance 150 m. The list the person saw is sent with the place. |
+| Which layer | Rows of the 13 layers open to proposals (`core/fixtures/places/open-layers.json`), grouped by family in the data's order, each with its pin glyph, name and the layer's one-line description from the data; last `layer_unsure`. Under them `layer_closed`. One must be chosen ("I am not sure" counts), else `layer_need`. |
+| Name | 2 to 120 characters after trimming, at least one letter, no control characters, no `://`, `www.` or `@`; else `name_bad`. |
+| Note | Required: 10 to 500 characters by the rules of a report's note (S-12): `note_short` under 10, `note_left` near the end, and `note_warn`. |
+| Seen on | `day_label`: today, or a date by the native picker, up to 400 days back. |
+| The phone's position | Only when the place was put by hand: the tick `fix_send` (on by default, remembered with the report's tick, which it shares) with `fix_hint`, or `fix_none` when there is no fix to send; the fix by the rule of a report's (`reportFix`, api.md 8.0.4). With a position from the phone's own GPS no separate fix is sent: the position is the fix. |
+| Before Send | `own_line`, then the tick `also_visited` (on): the place is marked visited, on the day seen, once it is on the map for everyone. |
+| Send | Saves the proposal on the phone and closes the form onto the map, centred on the new square pin, with `saved` (or `saved_offline`). Sending happens in the background, signed in and online. |
+| Closing | Back or Close with anything typed asks `discard_title`: `discard_drop` or `discard_back`; with nothing typed it closes. There are no drafts. |
+| Offline | Everything works from the moment it is made: the row, the pin, the card and the list; it is sent when there is a connection. |
+| Limits and refusals | `limit.day`: kept, sent later. `limit.pending`: kept, tried again every 6 hours. `limit.total`: failed, the person removes some. `err.exists`: failed. `err.invalid` with the reason for any other rule broken. A failed row shows its words and Remove (S-08); one refused because the agreement changed shows `send_again`, which goes through the agreement first. |
+
+Tests (named in new-places.md section 8):
+- [component] the agreement: "I agree" records the version and the time, "Not now" makes nothing, a raised version asks again (CT-PLACE-01)
+- [component] pick mode for a new place: Use my position needs 50 m; outside the box refused (CT-PLACE-02)
+- [component] the form: the nearby list and "This is the one"; the open layers and "I am not sure", the closed line; the name and note rules; the fix tick only by hand (CT-PLACE-03)
+- [component] the Menu row and the list's line hidden while `features.places` is absent (CT-PLACE-06)
+
 ## A. Design tokens (REQ-03, REQ-13)
 
 Carried over from the website (`style.css:2-16`, `WEB-016`). The single source is the machine-readable file
@@ -3349,7 +3585,7 @@ server.md's.
 | `page.signin.done` | You are signed in. Go back to the app. |
 | `page.signin.failed` | This link has expired or has already been used. Ask for a new one in the app. |
 | `page.delete.title` | Delete your Interesting Rocks account |
-| `page.delete.body` | This deletes your account, your reports and your photos, straight away. Their counts come off the places. Corrections already made to the map stay, with nothing linking them to you. Backups and logs holding your details go within 14 days. |
+| `page.delete.body` | This deletes your account, reports, photos and places not accepted, straight away. Their counts come off the places. Accepted places and corrections stay, with nothing linking them to you. Backups and logs go within 14 days. |
 | `page.delete.email` | Email address |
 | `page.delete.send` | Send me a link |
 | `page.delete.neutral` | If that address has an account we have emailed it a link. It works for 30 minutes. |
@@ -3381,6 +3617,8 @@ server.md's.
 | `mail.notice.flags_one` | 1 reported photo |
 | `mail.notice.flags_other` | {n} reported photos |
 | `mail.notice.list` | {items} and {last} |
+| `mail.notice.places_one` | 1 new place |
+| `mail.notice.places_other` | {n} new places |
 | `mail.notice.button` | Open the review page |
 | `mail.notice.lasts` | These emails come at most once an hour, and only when something new has come in. |
 | `mail.notice.unasked` | This email goes only to the people who review Interesting Rocks. It holds counts and nothing from the reports themselves. |
@@ -3559,7 +3797,43 @@ server.md's.
 | `page.review.photo.outcome.found` | found it |
 | `page.review.photo.outcome.not_found` | did not find it |
 | `page.review.photo.outcome.not_looked` | did not look for it |
-| `page.rules.title` | Rules for photos |
+| `page.review.place.tab` | New places |
+| `page.review.place.title` | New places to check |
+| `page.review.place.waiting` | Waiting |
+| `page.review.place.accepted_tab` | Accepted |
+| `page.review.place.empty` | No new places are waiting. |
+| `page.review.place.counts` | {n} waiting to be checked. |
+| `page.review.place.meta` | Seen {day}, sent {created} by {author}. |
+| `page.review.place.history` | {author}: {accepted} accepted, {rejected} not accepted, {pending} waiting; {reports} reports; account {days} days old. |
+| `page.review.place.layer` | Layer chosen: {layer} |
+| `page.review.place.layer_unsure` | Layer: not sure |
+| `page.review.place.pos_gps` | Where the phone stood, accurate to {accuracy} m: {lat}, {lon}. |
+| `page.review.place.pos_map` | Placed by hand on the map: {lat}, {lon}. |
+| `page.review.place.fix` | The phone was {distance} m {direction} of it, accurate to {accuracy} m. |
+| `page.review.place.near_head` | On the map nearby, as the phone showed it (data {version}) |
+| `page.review.place.near_row` | {name} ({layer}), {distance} m {direction} |
+| `page.review.place.near_none` | The phone showed nothing on the map within 150 m. |
+| `page.review.place.others_head` | Other places sent nearby |
+| `page.review.place.others_row` | {name} ({layer}), {distance} m {direction}, {state}, from {author} |
+| `page.review.place.note` | Note: {text} |
+| `page.review.place.field_name` | Name |
+| `page.review.place.field_layer` | Layer |
+| `page.review.place.field_lat` | Latitude |
+| `page.review.place.field_lon` | Longitude |
+| `page.review.place.field_about` | Description for the map (leave it empty for none) |
+| `page.review.place.accept` | Accept |
+| `page.review.place.reject` | Not accept |
+| `page.review.place.reason` | Reason |
+| `page.review.place.take_down` | Take off the map |
+| `page.review.place.undo` | Undo |
+| `page.review.place.exported` | Accepted {day}; published in export {batch}. |
+| `page.review.place.not_exported` | Accepted {day}; not exported yet. |
+| `page.review.place.err_layer` | Choose a layer before accepting. |
+| `page.review.place.err_far` | That position is more than 5 km from where it was sent. |
+| `page.review.place.err_outside` | That position is outside the map's area. |
+| `page.review.place.err_name` | The name must be 2 to 120 characters. |
+| `page.review.place.err_undo` | This can no longer be undone. Take it off the map instead. |
+| `page.rules.title` | Rules for photos and places |
 | `page.rules.own` | Send only photos you took yourself. |
 | `page.rules.place` | Show the place: what it is, what state it is in, how to find it. |
 | `page.rules.people` | Nobody should be recognisable unless they agreed, and never a child. |
@@ -3568,8 +3842,14 @@ server.md's.
 | `page.rules.name` | The name you are credited with follows the same rules. |
 | `page.rules.enforce` | Photos that break these rules are not used, are taken down when reported, and can stop you sending more. |
 | `page.rules.report` | To report a photo, tap "Report this photo" under it, or write to {contact}. |
+| `page.rules.places_head` | Places |
+| `page.rules.places_seen` | Add only places you have seen yourself, that anyone can see from a public place. |
+| `page.rules.places_private` | No homes, private gardens, or anything that would lead people onto private land. |
+| `page.rules.places_copy` | Do not copy names or descriptions from other maps, books or websites. |
+| `page.rules.places_enforce` | Places that break these rules are not added, and can stop you sending more. |
+| `page.rules.places_report` | To say a place on the map is wrong or gone, open it and tap "Log a visit". |
 | `page.export.restricted_note` | No public access when reported. |
-| `page.export.notes` | Everything the Interesting Rocks server keeps about your account: your address, your devices, the places you marked, and the reports, photos and suggestions you sent. A report or photo holds where it was made, unless you said no. |
+| `page.export.notes` | Everything our server keeps about your account: your address, your devices, the places you marked, and the reports, photos, places and suggestions you sent. A report, photo or place holds where it was made, unless you said no. |
 | `page.home.title` | Interesting Rocks |
 | `list.partial` | Showing the {n} nearest the middle of the map. |
 | `card.seen.osm_link` | see the map entry |
@@ -3583,6 +3863,14 @@ because {reason}."), which the server also copies and shows with a capital lette
 exactly what the sender will be told. `page.review.photo.flag.*` are the reasons of a report of a photo, shortened from
 the app's `photo_flag.*`; `page.review.photo.outcome.*` fill `page.review.photo.visit`.
 
+The words for new places (REQ-23, new-places.md sections 4.2 and 4.5): `mail.notice.places_*` is one more kind the
+review notice counts, joined as the others; `page.review.place.*` are the "New places" review page (`tab` is the tab
+on every review page, `waiting` and `accepted_tab` its two tabs, `exported` and `not_exported` the state of an
+accepted one); `page.rules.places_*` are the part of the rules for places under `page.rules.places_head`, served at
+`/rules` and shown by the app with the photo rules, whose title now names both. The reasons the reviewer chooses from
+when a place is not accepted or is taken off the map are the app's own `place_mine.reason.*` (S-08), the words its
+sender reads, as for photos: one key, so the reviewer chooses exactly what the sender will be told.
+
 Tests:
 - [server] approve, delete and privacy pages and both mails use exactly these words (read from the shared file)
 - [server] the sign-in page changes nothing on a GET and only its button approves (REQ-07)
@@ -3593,7 +3881,7 @@ S-01 start-up and first start; S-02 menu; S-03 map; S-04 location; S-05 layers a
 S-07 list; S-08 place card; S-09 photo viewer; S-10 which way; S-11 your places; S-12 log a visit; S-13 my
 reports; S-14 sign in; S-15 account and delete; S-16 nearby alerts; S-17 nearby card; S-18 notifications; S-19
 data updates; S-20 settings; S-21 about, credits, licences, privacy; S-22 suggest a data source; S-23 developer
-corner; S-24 dialogs, snackbars, errors, links; S-25 the advertisement slot.
+corner; S-24 dialogs, snackbars, errors, links; S-25 the advertisement slot; S-26 add a place.
 
 ## Tests
 
@@ -3670,7 +3958,7 @@ Every test named in this document, by level (section in brackets). Names are the
 - `t` and `tn` fill params, pick plurals, throw on a missing param and `tParts` marks the bold value [D]
 - every key used in a component exists and every key is used somewhere [D]
 
-### component (55)
+### component (59)
 
 - BottomSheet closes on handle swipe, scrim tap and close button with the same event [1]
 - BottomSheet as side panel (map reachable), drawer and column (modal) on a wide window and back to a sheet; RoutePage and FullLayer as a column [1.5]
@@ -3727,6 +4015,10 @@ Every test named in this document, by level (section in brackets). Names are the
 - every interactive element in each sheet has an accessible name and a target of at least 48 px (checked from computed style) [B]
 - BottomSheet moves focus to its heading, traps focus, makes the map inert, and returns focus on close [B]
 - MapView and PlaceRow expose the names and roles above; the map has the count label [B]
+- the agreement: "I agree" records the version and the time, "Not now" makes nothing, a raised version asks again (CT-PLACE-01) [S-26]
+- pick mode for a new place: Use my position needs 50 m; outside the box refused (CT-PLACE-02) [S-26]
+- the form: the nearby list and "This is the one"; the open layers and "I am not sure", the closed line; the name and note rules; the fix tick only by hand (CT-PLACE-03) [S-26]
+- the Menu row and the list's line hidden while `features.places` is absent (CT-PLACE-06) [S-26]
 
 ### browser e2e (39)
 
