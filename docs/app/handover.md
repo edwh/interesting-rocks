@@ -111,11 +111,13 @@ lists ten choices made for the owner. Where the build stands (10 December, 06:35
   `@uppy/core`, `@uppy/xhr-upload` and `@capacitor/camera` with the native projects, licence lists and the
   iPhone's purpose strings; the phone's photo queue, upload and records). Nothing of it shows in the app, and
   nothing is sent, until the server says photos are on.
-- Done on the branch `photos-server` (its own checkout, `../goldsworthy-map-photos`; not merged): 1 and 2 (the
-  image checks and copies, the upload, own photos, limits, the disk budget; with photos switched off a deploy
-  changes only the database's schema to 5).
-- Being built by agents of the lead session: 3 and 4 on `photos-server` ("photos-server-2": review pages,
-  reports of photos, the rules page, account deletion, the notice's counts); 7 and 8 on this branch
+- Done on the branch `photos-server` (its own checkout, `../goldsworthy-map-photos`; not merged): 1 to 4, the
+  whole server side (the image checks and copies, the upload, own photos, limits, the disk budget; the review
+  pages with their checklist, decisions and undo; reports of photos and the three-phones rule; the `/rules`
+  page; the notice's counts; the prune; account deletion; the download of my data). With photos switched off a
+  deploy changes only the database's schema to 5. `make verify-server` passes on it.
+- Being built by agents of the lead session (06:45): on `photos-server`, the points (a), (c) and (e) below and
+  the review pages' words moved from Go constants into the catalogue ("photos-server"); on this branch 7 and 8
   ("photos-app-2": the camera and the picker, the agreement, the Photos row in Log a visit, own photos).
 - Then: 9 (other people's photos on the card, reporting, hiding), the merge of the two branches, 10 (browser tests
   against the real server), 12 (emulator), 13 (one iPhone build), 14 (release: the server first, then the app,
@@ -125,9 +127,13 @@ lists ten choices made for the owner. Where the build stands (10 December, 06:35
   differ (a phone position without accuracy is 400 missing; `pos.from` must match the source; the agreement's
   reason word; any positive agreement time; a declared size over 8 MB is 422), the typographic apostrophe stays
   allowed in a credit name on both sides, and the server's own folder of record fixtures goes; (b) both branches
-  added the same four error codes to `core/src/api/errors.ts` and `error-codes.json`; (c) an upload from the
-  WebView does not carry the app's own User-Agent, so the server's minimum-version answer (426) never reaches
-  it: the upload must name the app's version in a header the server reads.
+  added the same four error codes to `core/src/api/errors.ts` and `error-codes.json`; (c) a request made by the
+  app's web view carries a User-Agent that ends with the app's token, while the server's minimum-version rule
+  (426) only reads one that begins with it: the rule must find the token wherever it stands; (d) at release the
+  live web server's own entry for the site has to change by hand (the private `hosting.md` rules: back up,
+  validate, reload): it caps request bodies at 300 KB, which refuses every upload, so `/v1/photos` needs 9 MB;
+  and its list of paths handed to the server has to gain `/photos/*` and `/rules`; (e) the proxy examples in
+  `server/deploy/` say the same.
 
 **CircleCI is for the iPhone and iPad build only** (the owner, 10 December: "Android should be testable locally,
 don't need that. CI is only for IOS test and build."). A push starts nothing there. The gate for everything else
