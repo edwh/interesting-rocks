@@ -1,7 +1,7 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-10 December 2026, 20:40 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
+10 December 2026, 21:11 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
 first; the sections after it are the day's history and say when each was true.
 
 ## In one paragraph
@@ -10,12 +10,12 @@ The app is public on both stores, free, in every country (the App Store all but 
 (photos from people on a visit log, checked by the owner before anyone else sees them) has been live on Google
 Play since 12:11 and on the App Store since 15:38 on 10 December 2026. Version 0.5.0 (50000), with which a
 signed-in person can add a place the map does not have (REQ-23), has been live on Google Play since 16:54 and
-on the App Store since 19:25 on 10 December. Version 0.6.0 (60000) was cut at 20:33 on 10 December (commit
-377a752) and is being proved for release: comments on a place (REQ-22's second stage), and what the owner asked
-for that evening after trying 0.5.0 on his phone (the note of an added place is published and may be edited
-first; the layer rows of Add a place). The server is
-live at https://interesting-rocks.org at 0.6.0 (since 20:38) with photos and adding places switched on and
-comments still off, and serves place data
+on the App Store since 19:25 on 10 December. Version 0.6.0 (60000), cut at 20:33 on 10 December (commit
+377a752), was sent to Google at 21:10 and submitted to Apple at 21:10, and is with both reviews: comments on a
+place (REQ-22's second stage), and what the owner asked for that evening after trying 0.5.0 on his phone (the
+note of an added place is published and may be edited first; the layer rows of Add a place). The server is
+live at https://interesting-rocks.org at 0.6.0 (since 20:38) with photos, adding places and, since 20:54,
+comments switched on, and serves place data
 `2026-11-30.3.0b88d728` (119,573 places, 18 layers); it mails the reviewers when something new waits for review,
 at most once an hour. An added place is checked by the owner on the review pages and joins the map for everyone
 only with the next data update, which the operator runs ("Adding a place" below). The source is this branch,
@@ -23,7 +23,7 @@ pushed as `main` of the private repository (remote `app`). No advertisement is s
 approved the firm's advertising account, and until it does its consent kit offers no form for the app, so the app
 asks Google for nothing and the strip shows the app's own line.
 
-## Where it stands now (10 December, 20:40)
+## Where it stands now (10 December, 21:11)
 
 **Live.** Android 0.5.0 on Google Play: production, open testing and internal testing, published at 16:54 on 10
 December (0.4.0 at 12:11, 0.3.2 at 06:34, 0.3.1 at 05:09; `play-release.md`; Google's Deep links page says "All links working"). iPhone and iPad 0.5.0,
@@ -33,7 +33,7 @@ private `hosting.md`): it answers the two files that let the emailed sign-in lin
 (`/.well-known/assetlinks.json` and `/.well-known/apple-app-site-association`), it sends the review notice, its
 review pages' forms work from a real browser (a fault live until 07:47 on 10 December: every decision was refused
 as "expired", because the pages forbade the browser to name its origin; found by the first browser test that acts
-as the reviewer, SV-API-27), and it has photos and adding places switched on, and comments built in but still off (below).
+as the reviewer, SV-API-27), and it has photos, adding places and comments switched on (below).
 The website, whose calls are "Get the app on Google Play" and "Get the app on the App Store"
 (`scripts/site/android-store-url.txt`, `ios-store-url.txt`), with the owner's section "Why" in his own words,
 since 05:32 on 10 December the new pins for Listed buildings and Museums, and since 16:57 a home page that says
@@ -283,14 +283,22 @@ the browser was signed out, and is not to be started again until the owner has s
    server has on, so a comment written offline vanished from the card (the app now remembers the server's last
    answer). The last whole emulator run passed 28 of 30: EM-ALERT-10 failed as before on Android's recent-apps
    screen, and EM-ALERT-05 failed once and passed alone; neither touches comments. Pictures of the screens:
-   `build/comments/` (not in git). Step 9, the release as version 0.6.0, is under way (20:40): the server has run
-   0.6.0 with `COMMENTS_ENABLED` empty since 20:38 (redeploy 10 in the private `hosting.md`), and the privacy
-   notice's section "Comments you write" went live with it; `make verify` is running on commit 377a752. Then:
-   `COMMENTS_ENABLED=1`, one comment through the live server by the stores' test account, the release build and
-   its check on the emulator against the live server, one example comment for the stores' reviewers
-   (`design/comments.md`, step 9), Google Play, and the iPhone build (one more Mac run, the fourteenth) with its
-   review notes. After it: trips (REQ-21, designed in `design/trips.md`, nothing built) and photos with a
-   proposal (`design/new-places.md`, stage two).
+   `build/comments/` (not in git). Step 9, the release as version 0.6.0 (21:11): `make verify` passed in full on
+   commit 377a752 at 20:53 (2,039 app unit tests; 163 browser tests with photos, places and comments on); the
+   server has run 0.6.0 since 20:38 and with `COMMENTS_ENABLED=1` since 20:54 (redeploy 10 in the private
+   `hosting.md`), the privacy notice's section "Comments you write" live with it; one comment went through the
+   live server as the stores' test account and was removed; one example comment, saying that it is one and
+   credited "Interesting Rocks team", is on Angel of the North for the stores' reviewers (`store/app-store.md`,
+   section 15; to take it away: the private `hosting.md`); the signed Android release was checked on the emulator
+   against the live server at 21:09 (nine steps, all passed: the update over 0.5.0, the example comment and its
+   report screen, a comment added, kept across a restart with no connection and removed, the changed rules and
+   layer rows of adding a place, photos, no crash) and sent to Google at 21:10; the iPhone and iPad build
+   60000.367 (pipeline 94, the fourteenth Mac run) was submitted to App Review at 21:10 (`ios-release.md`). To
+   switch comments off: take the line out of the server's settings and restart the unit; the apps then hide
+   them. Seen in the release check and left for the next version: when "Add a comment" sends a signed-out person
+   to sign in, the comment is saved after it but the app goes back to the map, not to the place's card. NOT
+   tried on a real iPhone or iPad: the comment form with its keyboard. After it: trips (REQ-21, designed in
+   `design/trips.md`, nothing built) and photos with a proposal (`design/new-places.md`, stage two).
 4. When the advertising account is approved: start the newest release build on the emulator in the UK and check
    that Google's form appears, that Settings then has "Advertising choices", and that an advert fills; press
    "Verify app" for each app in its AdMob settings (the button is live although its row is marked as switched

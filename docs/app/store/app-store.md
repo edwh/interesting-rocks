@@ -478,3 +478,43 @@ goes through what the stores ask). In App Store Connect:
 Version 0.5.0 with build 50000.364 was submitted for review at 16:43:05 UTC on 10 December 2026, to be released
 automatically (`ios-release.md`). Apple found nothing missing when the version was added to the submission, took
 it into review by 19:03 and approved it by 19:25; the reviewer raised nothing.
+
+## 15. With comments from people (decision I-47), written 10 December 2026: only the review notes change for 0.6.0
+
+Version 0.6.0 lets a signed-in person write a comment on a place (`design/comments.md`, whose section 6 goes
+through what the stores ask) and publishes the note of an added place as its description (decision I-53). In App
+Store Connect:
+
+- **App Privacy** (section 7). No answer changes, so nothing on Apple's website was needed. A comment is "User
+  Content, Other User Content"; the name it is shown with is "Contact Info, Name" (entered with photos, section
+  13). Both are collected, linked to the person, not used for tracking, for app functionality. The build's privacy
+  manifest already names both and is unchanged.
+- **Purpose strings and permissions.** None is new.
+- **Age rating** (section 4). Unchanged: user-generated content was already Yes; every comment is checked by a
+  person before anyone else sees it.
+- **Guideline 1.2** (content from users): terms accepted before the first comment (the agreement); the rules page
+  has a part for comments; filtering before anything is public (the review pages); reporting ("Report this
+  comment" under every comment that is not one's own); blocking (the report can hide all photos and comments by
+  that person on the phone; the owner can mute a writer); the published contact as before.
+- **The published comment the notes point to** (10 December 2026, 20:55 UTC; `design/comments.md`, build step 9).
+  A reviewer has to be able to find "Report this comment", and no visitor had written one. So one comment was put
+  on **Angel of the North** by the operator, saying plainly what it is: "An example comment, to show where
+  comments appear. Comments from visitors are checked before anyone sees them.", credited "Interesting Rocks
+  team". It was sent through the app's own route under an account of the operator's own (a second one, not the
+  account that sent the example photo of section 13, so that hiding its writer does not also hide that photo) and
+  accepted; how, and how to take it away again, is in the private `hosting.md`. It is not presented as a
+  visitor's, and can be taken away once real comments exist or whenever the owner says.
+- **App Review notes** (section 5), brought into line through the API at 21:05 UTC on 10 December (3,706
+  characters): "New places (new in this version)" became "New places"; the About row is named "Rules for photos,
+  comments and places"; and this paragraph was added: "Comments (new in this version): signed in with the demo
+  account, open a place, scroll to Comments and tap Add a comment; the first time, the app shows its terms with
+  the name to credit. Type a comment and tap Send. It is its writer's own at once, marked "Waiting to be checked",
+  on the place and under Menu, My reports, Comments. The owner checks every comment before anyone else can see it,
+  and comments from the demo account are never published. To see a published comment and how to report it or hide
+  its writer: tap List, type Angel in its search box, open Angel of the North and scroll to Comments; "Report this
+  comment" is under the comment, and the report can also hide all photos and comments by that person. A writer can
+  remove a comment at any time (Remove this comment)."
+- **What's new**: as quoted in `ios-release.md`.
+
+Version 0.6.0 with build 60000.367 was submitted for review at 21:10:36 UTC on 10 December 2026, to be released
+automatically (`ios-release.md`). Apple found nothing missing when the version was added to the submission.

@@ -4,6 +4,25 @@ Decision I-22 (`design/decisions.md`). Written 9 December 2026. There is no Mac 
 the pipeline and the iPhone paths of the app were written by reading, and are proved by CircleCI on a Mac and by
 TestFlight on a real iPhone.
 
+## 0.6.0 is with App Review (10 December 2026, 21:10 UTC)
+
+Version **0.6.0, build 60000.367**: comments on a place (`design/comments.md`), and the changes to adding a place
+that the owner asked for on trying 0.5.0 (the note is published and may be edited first, under rules of version 2;
+the layer rows; `handover.md`). Nothing native changed for it: no new library, purpose string or permission, and
+the privacy manifest is as it was. Built by pipeline 94 on `main` (commit 9da9c1c: the source of 377a752, on which
+`make verify` had passed at 20:53, and documents) in 8 minutes, the fourteenth Mac run, at 20:54 UTC; processed by
+Apple by 21:03; with the internal testers at once; and this time Apple took it for outside testers' Beta App Review
+(21:04). Then, through the API: the App Store version 0.6.0, "What's new" ("New: comments. Open a place and tap Add
+a comment to say what it is like now or how to find it. Each comment is checked before anyone else sees it. Also:
+when you add a place, your note is now shown with the place once it is accepted, and the list of layers says what
+belongs in each."), the build, the review notes with their paragraph on comments (`store/app-store.md`, section
+15); Apple found nothing missing; **submitted for review at 21:10:36 UTC**, to be released automatically. No App
+Privacy answer changes. The server had run 0.6.0 with comments switched on since 20:54, one example comment was on
+the place the notes name, and the same source's Android release build had been checked against the live server on
+the emulator. NOT tried on a real iPhone or iPad by anyone of this project: the comment form with the iPhone's
+keyboard. Apple's reviewer is the first to try it; the server's switch turns comments off for every app at once if
+they misbehave.
+
 ## 0.5.0 is on the App Store (10 December 2026, 19:25 UTC)
 
 Apple took version 0.5.0 into review by 19:03 UTC and approved it by 19:25 (read every five minutes), two hours and
