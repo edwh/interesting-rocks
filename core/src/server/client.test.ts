@@ -217,6 +217,24 @@ describe('ServerApi', () => {
     ])
   })
 
+  it('CU-SRV-20b the photo endpoints use the method, path and body of api.md section 18, with the device bearer [REQ-22]', async () => {
+    const { http, api } = make()
+    http.respond(() => jsonResponse(200, { ok: true, photos: [], next: null }))
+    await api.photos.mine({ limit: 100, place: 'p-1' })
+    await api.photos.remove('0193f0c2-7b1e-7c3a-9d4e-5a1b2c3d4f01')
+    await api.photos.place('wd-q1/2')
+    await api.photos.flag('Jm3x9Qe2kTzA1bC4dE5fGh', { reason: 'offensive', note: 'Rude words.' })
+    await api.photos.flag('k-2', { reason: 'other' })
+    expect(http.requests.map((r) => `${r.method} ${r.url.replace('https://rocks.example.org', '')}${r.body ? ' ' + r.body : ''}`)).toEqual([
+      'GET /v1/me/photos?limit=100&place=p-1',
+      'DELETE /v1/photos/0193f0c2-7b1e-7c3a-9d4e-5a1b2c3d4f01',
+      'GET /v1/places/wd-q1%2F2/photos',
+      'POST /v1/photos/Jm3x9Qe2kTzA1bC4dE5fGh/flags {"reason":"offensive","note":"Rude words."}',
+      'POST /v1/photos/k-2/flags {"reason":"other"}',
+    ])
+    expect(http.requests.map((r) => r.headers?.authorization)).toEqual(Array(5).fill('Bearer tok-123'))
+  })
+
   it('CU-SRV-21 sign-in approve and device registration are sent with the token rules of api.md [REQ-07]', async () => {
     const { http, api } = make()
     http.respond(() => jsonResponse(200, { ok: true, deviceId: 'd', token: 't', signedIn: false }))

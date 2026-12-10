@@ -22,6 +22,7 @@ describe('ROUTE and LAYER constants', () => {
       SETTINGS_PRIVACY: '/settings/privacy',
       SETTINGS_SUGGEST: '/settings/suggest',
       SETTINGS_DEVELOPER: '/settings/developer',
+      SETTINGS_RULES: '/settings/rules',
     })
   })
 
@@ -46,6 +47,7 @@ describe('ROUTE and LAYER constants', () => {
       DIALOG: 'dialog',
       OFFER: 'offer',
       AGREE: 'agree',
+      FLAG: 'flag',
     })
     expect(LAYER_KIND).toEqual({
       welcome: 'sheet',
@@ -61,6 +63,7 @@ describe('ROUTE and LAYER constants', () => {
       dialog: 'dialog',
       offer: 'full',
       agree: 'full',
+      flag: 'full',
     })
     expect(Object.keys(LAYER_KIND).sort()).toEqual(Object.values(LAYER).sort())
   })

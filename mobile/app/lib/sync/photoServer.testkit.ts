@@ -83,6 +83,15 @@ export class FakePhotoServer {
           p.state = 'removed'
           return { ok: true }
         },
+        // E33 and E34 are the card's and the viewer's, never the outbox's
+        place: async (placeId: string) => {
+          this.calls.push(`GET /v1/places/${placeId}/photos`)
+          return { photos: [] }
+        },
+        flag: async (key: string) => {
+          this.calls.push(`POST /v1/photos/${key}/flags`)
+          return { ok: true }
+        },
       },
     }
   }

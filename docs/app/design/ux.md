@@ -118,6 +118,7 @@ The router is in hash mode (architecture.md); paths below are shown without the 
 | `SETTINGS_PRIVACY` | `/settings/privacy` | S-21 |
 | `SETTINGS_SUGGEST` | `/settings/suggest` | S-22 |
 | `SETTINGS_DEVELOPER` | `/settings/developer` | S-23 |
+| `SETTINGS_RULES` | `/settings/rules` | S-21 (the rules for photos, `page.rules.*`; its row in About only while photos are on) |
 
 | Constant `LAYER.*` | Value | Kind | Screen |
 |---|---|---|---|
@@ -133,6 +134,8 @@ The router is in hash mode (architecture.md); paths below are shown without the 
 | `PICK` | `pick` | bar over the map | S-12 |
 | `DIALOG` | `dialog` | dialog | S-24 |
 | `OFFER` | `offer` | full height | S-01 (the nearby alerts offer, decision I-27) |
+| `AGREE` | `agree` | full height | S-12 (the photo agreement over Log a visit, photos.md section 8) |
+| `FLAG` | `flag` | full height | S-09 (Report this photo, over the photo viewer, photos.md section 9.2) |
 
 The nearby card (S-17) and snackbars are overlays, not layers: they take no back entry.
 
