@@ -29,7 +29,7 @@ server/
     config/       env -> Config; validation; Redacted() for check-config; refusals (section 12)
     clock/        Clock, Real, Fake, FileClock (test only)
     db/           Open (pragmas), RunMigrations, WriterTx helper
-      migrations/ 0001_core.sql 0002_reports.sql 0003_sync.sql 0004_suggestions.sql 0005_photos.sql 0006_proposals.sql   (embedded)
+      migrations/ 0001_core.sql 0002_reports.sql 0003_sync.sql 0004_suggestions.sql 0005_photos.sql 0006_proposals.sql 0007_comments.sql   (embedded)
     ids/          random tokens, base64url, SHA-256 and HMAC helpers, UUIDv7 parse and time
     auth/         NormaliseEmail, devices, logins state machine, web sessions, deletion requests, reviewer check, sandbox account
     mail/         Mailer interface; SMTP, File, Log and Fake mailers; MIME builder; templates (embedded); async Queue
@@ -44,10 +44,14 @@ server/
                   the review queue and decisions, reports of photos, and the photo prune
     places/       new places proposed by people (new-places.md): the proposal record's checks and canonical form, the
                   proposals store, the limits, removal and release, the review queue and decisions, the prune, the export's places
+    comments/     comments on a place (comments.md): the comment record's checks and canonical form, the comments and
+                  comment_flags store, the limits and the duplicate rule, removal, reports and hiding, the review queue and
+                  decisions, the prune, deletion and the export's comments
     data/         static data handler
     ratelimit/    bounded token buckets
     api/          route table, middleware, JSON helpers, handlers E01 to E25, E29 to E35 (photos.go), E36 to E38 (photo_review.go),
-                  E39 to E41 (places.go) and E42 to E44 (place_review.go)
+                  E39 to E41 (places.go), E42 to E44 (place_review.go), E45 to E49 (comments.go) and E50 to E52
+                  (comment_review.go)
     web/          HTML templates (embedded), page handlers (E28), session cookie, CSRF
     prune/        daily job
     notice/       the review notice: when to tell the reviewers, its state in meta (section 8.6)
@@ -271,6 +275,12 @@ table has it). The id is unique over all accounts (the place id is `ir-` and the
 `user_id`, `note`, `fix_*`, `flags` cleared, `nearby` `'[]'` and `body_hash` empty. The migration runs whether or not
 `PLACES_ENABLED` is set; with places off the table stays empty.
 
+`0007_comments.sql` adds `comments` and `comment_flags` exactly as `comments.md` 4.1 gives them, both `STRICT`. A comment's id
+is unique per account (`UNIQUE (user_id, id)`), its `key` (22 random base64url characters, 128 bits) over all. `user_id` is
+`ON DELETE CASCADE` and `comment_seq` too, but a deletion never relies on it: step 3c of 10.2 deletes them first. `body` is
+`''` once removed and `decided_at` of a `removed` row is when it was removed. The migration runs whether or not
+`COMMENTS_ENABLED` is set; with comments off the tables stay empty.
+
 The 120,000-place sizing: `place_status` holds one row per place with a report, about 200 bytes each, so 24 MB at worst; `changes` reads
 `WHERE seq > ? ORDER BY seq LIMIT n` on `place_status_seq` (the test checks the query plan uses the index and no sort).
 
@@ -296,8 +306,10 @@ transaction, so a failure in one does not stop the rest. After the steps it runs
 | `PHOTO_DIR/files` | only while `PHOTOS_ENABLED=1`: a copy whose key has no `pending` or `accepted` row, and a half-written `.w-*`, deleted once over an hour old (file time, wall clock) | A delete that failed after a decision, or a crash between writing the copies and storing the row; the hour keeps an upload in flight safe. |
 | `PHOTO_DIR/tmp` | files older than an hour deleted at start (`Run`) and by the daily prune | An upload's temporary file lives only while its request runs. |
 | `proposals` | only while `PLACES_ENABLED=1`: `pending` older than 90 days becomes `expired` (`decided_at` the time of the prune); nothing is deleted by age | One reviewer; nothing waits for ever. The sender keeps seeing it with its state (`new-places.md` 4.6). |
+| `comments` | only while `COMMENTS_ENABLED=1`: `pending` older than 90 days becomes `expired` (`decided_at` the time of the prune; the text kept for the writer); `removed` rows deleted 30 days after their removal | One reviewer; nothing waits for ever. The writer's other phones learn of a removal meanwhile (`comments.md` 4.7). |
+| `comment_flags` | only while `COMMENTS_ENABLED=1`: decided (`kept`, `taken_down`) older than 180 days after the decision deleted; open ones kept | The privacy notice's promise for reports of comments. |
 | `export_batches`, `corrections` | kept | Public in git once applied. |
-| `meta` rows `review_notice_*` | kept (four rows, six while photos are on, one more while places are on, overwritten in place) | The review notice's state (8.6): times and server numbers, nothing about a person. |
+| `meta` rows `review_notice_*` | kept (four rows, six while photos are on, one more while places are on, two more while comments are on, overwritten in place) | The review notice's state (8.6): times and server numbers, nothing about a person. |
 | `sync_items` | tombstones kept for the account's life | Needed so a deletion is remembered after weeks offline. |
 | Roll-up window sweep | recompute places that have a report whose `day` crossed a window boundary since `meta.last_window_sweep` | Old logs age out of the status. |
 
@@ -678,6 +690,9 @@ restart reads them, so it neither repeats a notice nor loses one. No migration. 
 write of the state: the next check would then send that notice again. While photos are on, two more rows,
 `review_notice_photo_seq` and `review_notice_flag_seq`, are written with the others; with photos off they are neither read for
 anything nor written, so the meta table holds what it held before photos. While places are on, `review_notice_place_seq` likewise.
+While comments are on, `review_notice_comment_seq` (the newest comment number counted: pending comments of writers neither muted
+nor the store reviewer's above it are new) and `review_notice_comment_flag_seq` (the newest report of a comment counted: an accepted
+comment with an open report numbered above it is new) likewise (`comments.md` 4.6).
 
 **First run.** With no state, nothing was ever told, so everything that waits counts as new: if anything waits, the first check sends one
 notice that tells all of it (once); if nothing waits, nothing is sent and nothing is written. So after an upgrade nobody is mailed about
@@ -695,7 +710,8 @@ sign-in may need (I-19). Held back, it waits like a failed send. Each send attem
 subject "Interesting Rocks: {n} new items to review" (n = new report items and suggestions together); the heading; one paragraph with how
 many are new and how many wait in all, report items and suggestions named apart only where there are both ("Newly arrived: 2 report items
 and 1 data source suggestion. Waiting in all: 7 report items and 1 data source suggestion."); with photos the kinds that are not 0,
-in the order report items, suggestions, photos, reported photos, new places (`mail.notice.places_*`), two joined by `mail.notice.and` and more by `mail.notice.list` ("1
+in the order report items, suggestions, photos, reported photos, new places (`mail.notice.places_*`), comments
+(`mail.notice.comments_*`), reported comments (`mail.notice.comment_flags_*`), two joined by `mail.notice.and` and more by `mail.notice.list` ("1
 report item, 1 photo and 1 reported photo"), and n counts them all; a button and the plain link to
 `PUBLIC_URL/review`; "at most once an hour, and only when something new has come in"; who it goes to; the footer of the other mails. It
 holds counts only: no note or detail text, no place name, id or position, no reporter's address or handle. Log lines name the kind and
@@ -739,6 +755,8 @@ SV-TEXT-05.
 | Where a photo was taken and how accurately | `photos` columns, never a file | Review | Cleared when the photo loses its files; with the account |
 | Reports of photos (photo, reporting device id, reason, words) | `photo_flags` | Review | 180 days after the decision; a device's reports with its account; with the photo |
 | New places proposed (only while `PLACES_ENABLED=1`; `new-places.md` 4): name, layer, note, position with its method and accuracy, the phone's position when placed by hand, the day seen, the places the phone showed nearby, the agreement version and time, state, reason, the reviewer's accepted values | `proposals` | Review, the map's data | Until removed (deleted, or released once accepted or exported), with the account (the same); an accepted place itself stays, released, with nothing linking it to the person (decision I-45) |
+| Comments on a place (only while `COMMENTS_ENABLED=1`; `comments.md` 4): the text, the place (id, layer, name, the pin's position as the phone showed it), the day written, the credit name, licence, agreement version and time, text flags, state, reason | `comments` | Showing places, review | The text until removed (then the row 30 days); rejected, expired and taken-down ones keep their text for the writer; all with the account, accepted ones too (decision I-51) |
+| Reports of comments (comment, reporting device id, reason, words) | `comment_flags` | Review | 180 days after the decision; a device's reports with its account; with the comment |
 
 Never stored: the phone's track, or its position except as a proposed place position the person sends, as the `fix` of a found or not-found report (decision I-31, api.md 8.0.4: in the report's stored body, seen by the author and the reviewer only, removed when the report is withdrawn and deleted with the account) and as where a photo was taken (above); the client address; the file a phone sent with a photo; analytics; advertising ids; the text of a mail sent.
 
@@ -754,6 +772,10 @@ Never stored: the phone's track, or its position except as a proposed place posi
 3b. Each of its `proposals` (`new-places.md` 4.6, decision I-45): deleted when never exported and not accepted, otherwise
    released (`user_id`, `note`, `fix_*`, `flags` cleared, `nearby` `'[]'`, `body_hash` empty; the place and its days, state and
    batches kept). Whatever `PLACES_ENABLED` is. E21's `removed` is unchanged.
+3c. Delete the `comment_flags` made by its devices and every `comments` row of it, accepted ones too (the reports of its
+   comments follow by `ON DELETE CASCADE`), `comments.md` 4.7 and decision I-51. Whatever `COMMENTS_ENABLED` is. E21's
+   `removed` is unchanged. A comment of another person hidden by reports that included this account's devices stays hidden
+   until the reviewer decides, as for photos.
 4. Delete its devices, its `logins` (by `user_id` or by email), its `deletions`, `web_sessions`, `sync_items`, `reports` (parts follow), and its `suggestions` unless `accepted` or `done`, which have `user_id` set to NULL and `contact_ok` set to 0.
 5. `UPDATE report_parts SET decided_by = NULL` for decisions it made as a reviewer (by `ON DELETE SET NULL`).
 6. Delete the `users` row.
@@ -832,12 +854,14 @@ Environment variables only; no values here. Lists are comma separated. Booleans 
 | `PLACES_ENABLED` | empty | `1` switches new places on (`new-places.md`; api.md 19). Empty: E39 to E44 are 404, E03 does not name `places`, `/review` has no New places tab, the review notice counts no places and writes no place state, the place prune step does nothing, and E19 has `places` only for an account still holding some. The export writes `places` and `removed` whenever there are some, whatever the setting (accepted places left from a time places were on are still published), and with none the file is what it was. A deletion deletes or releases proposals either way. On with an empty `REVIEWER_EMAILS`: one warning. |
 | `PLACE_AGREEMENT` | `2` | The version of the place agreement in force. Version 2 (10 December 2026, decision I-53) says the note is published with the place, edited or not by the reviewer. Under 1 is refused. |
 | `PLACE_AGREEMENT_MIN` | `1` | The oldest place agreement still taken: a proposal naming a version outside `PLACE_AGREEMENT_MIN` to `PLACE_AGREEMENT` is 422 `agreement_outdated`. A phone on an older app can only show the rules it was built with; the review page does not offer the note of a place sent under version 1 as its description. Under 1, or over `PLACE_AGREEMENT`, is refused. |
+| `COMMENTS_ENABLED` | empty | `1` switches comments on a place on (`comments.md`; api.md 20). Empty: E45 to E52 are 404, E03 does not name `comments`, `/review` has no Comments tab, `/rules` has no part for comments, the review notice counts no comments and writes no comment state, the comment prune step does nothing, and E19 has `comments` only for an account still holding some. A deletion deletes comments either way. On with an empty `REVIEWER_EMAILS`: one warning. |
+| `COMMENT_AGREEMENT` | `1` | The version of the comment agreement in force; a comment naming another is 422 `agreement_outdated`. Under 1 is refused. |
 | `MAX_PHOTO_UPLOADS` | `2` | Photo uploads at once in the server (one per account); more are 503 `busy`. Decoding is one at a time whatever it is. Under 1 is refused. |
 | `GOMEMLIMIT`, `GOMAXPROCS` | set in the unit | Runtime settings. |
 
 Start-up refusals (each a test, `TestConfig_Refusals`): missing or non-https `PUBLIC_URL` in production; non-loopback `LISTEN` without the allow flag; `SMTP_TLS=none` for a non-loopback `SMTP_ADDR`; `MAIL_FROM` missing with SMTP; a file mailer in production; the review-address rules (S-35);
 a test clock outside test; `STATE_DIR` not writable; a database newer than the binary; an unreadable `SECRET_FILE` (a short one is an error; a missing one is created); `REVIEW_NOTICE_MINUTES` from 1 to 59; `PHOTO_DIR` not writable while
-`PHOTOS_ENABLED=1`; `PHOTO_AGREEMENT` or `MAX_PHOTO_UPLOADS` under 1.
+`PHOTOS_ENABLED=1`; `PHOTO_AGREEMENT`, `PLACE_AGREEMENT`, `COMMENT_AGREEMENT` or `MAX_PHOTO_UPLOADS` under 1.
 Optional features that are misconfigured degrade with one warning line and never crash (no SMTP in production; no fingerprints; an empty allow-list; review notices on with no reviewer or no way to send mail).
 
 ## 13. Security
@@ -1208,3 +1232,18 @@ integration); the reject reasons the reviewer chooses from are the app's own `ph
 `gen-server-text.mjs` copies to the server as well, shown with a capital letter, so the reviewer picks exactly the
 words the sender is told. `/rules` exists only while photos are on. E34's limit `flag_device` counts a repeat. The prune's file sweeps
 use the wall clock (file times), not the injected one.
+
+**Comments (`comments.md` build steps 2 and 3, 10 December 2026).** Package `internal/comments`; handlers
+`api/comments.go` (E45 to E49) and `api/comment_review.go` (E50 to E52); the page `web/review_comments.go`. The text is
+held to a report's note by the same functions (`reports.CleanText`, `HasControl`, `TextFlags`), the credit to a photo's
+(`photo.CreditOK`), the duplicate rule to a place's fold (`places.Fold`), and hiding to `photo.HideAt`: none is copied.
+E46's `author` and E33's are one function, `Server.publicAuthor`; E34 and E49 read their body with one function,
+`readFlagBody`, and share the limiter `flag_device`. The limits are counted in the insert's transaction, in the order
+of `comments.md` 4.4's table: per day, waiting, on one place, in all, then the duplicate. A comment id is unique per
+account (the design's `UNIQUE (user_id, id)`), so another account may use the same id: unlike a proposal, whose id
+becomes a place's. A removal keeps a rejection's reason on the row (only the text is cleared). E50's reported list is
+`GET /v1/review/comment-flags` answering `{ comments: [...] }`; E51 takes one decision a request with E37's shape and
+item errors. Undo of an accept, a keep or a rejection within 24 hours: whichever came last; a take-down cannot be
+undone, and keeps the text for its writer. Account deletion (step 3c) and the download of my data were built in step 2,
+with the comments themselves, so the export's table guard held from the first commit. The corrections export does not
+read the comment tables. `gen-server-text.mjs` copies `comment.reason.*` for the reviewer's choices.

@@ -158,10 +158,11 @@ func (p *photoAPI) own(it photo.Item) map[string]any {
 	return m
 }
 
-// author is E33's handle of a photo's author: 12 base64url characters of HMAC(secret, "photo-author:" + user id),
-// enough to hide one person's photos, unlinkable to the review handle.
-func (p *photoAPI) author(userID int64) string {
-	return base64.RawURLEncoding.EncodeToString(tokens.MAC(p.s.Secret, "photo-author:"+strconv.FormatInt(userID, 10)))[:12]
+// publicAuthor is the public handle of a person whose photos (E33) and comments (E46) are shown: 12 base64url
+// characters of HMAC(secret, "photo-author:" + user id), enough to hide one person's photos and comments on a phone
+// (comments.md 3.4), unlinkable to the review handle. Both endpoints call this one function, so they never differ.
+func (s *Server) publicAuthor(userID int64) string {
+	return base64.RawURLEncoding.EncodeToString(tokens.MAC(s.Secret, "photo-author:"+strconv.FormatInt(userID, 10)))[:12]
 }
 
 func recordFault(f *reports.Fault) *Error {
@@ -471,7 +472,7 @@ func (p *photoAPI) ofPlace(w http.ResponseWriter, r *http.Request) {
 	for i, it := range items {
 		out[i] = map[string]any{
 			"key": it.Key, "url": p.url(it.Key, "d"), "thumbUrl": p.url(it.Key, "t"), "w": it.W, "h": it.H,
-			"credit": it.Credit, "licence": it.Licence, "takenDay": it.TakenDay, "author": p.author(it.UserID),
+			"credit": it.Credit, "licence": it.Licence, "takenDay": it.TakenDay, "author": p.s.publicAuthor(it.UserID),
 		}
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{"photos": out, "day": p.s.Clock.Now().UTC().Format("2006-01-02")})
@@ -512,6 +513,33 @@ type flagBody struct {
 	Note   *string `json:"note"`
 }
 
+// readFlagBody reads the body of a report of a photo (E34) or a comment (E49), { reason, note? }: reason required
+// (400) and one of reasons (422 bad_value); note cleaned, at most 300 characters (bad_length) and with no control,
+// direction-changing or invisible character (control_char). An empty note is none.
+func readFlagBody(r *http.Request, reasons []string) (reason string, note *string, err error) {
+	var b flagBody
+	if err := ReadJSON(r, &b); err != nil {
+		return "", nil, err
+	}
+	if b.Reason == nil {
+		return "", nil, BadRequest("reason", "reason is required.")
+	}
+	if !slices.Contains(reasons, *b.Reason) {
+		return "", nil, Invalid("reason", "bad_value", "reason is not one of the reasons of a report.")
+	}
+	if b.Note != nil {
+		n := reports.CleanText(*b.Note)
+		switch {
+		case utf8.RuneCountInString(n) > photo.MaxFlagNote:
+			return "", nil, Invalid("note", "bad_length", "note is at most 300 characters.")
+		case reports.HasControl(n, true):
+			return "", nil, Invalid("note", "control_char", "note holds a character that is not allowed.")
+		}
+		note = &n
+	}
+	return *b.Reason, note, nil
+}
+
 // flag is E34: a device, signed in or not, reports an accepted photo. One report per device and photo (a repeat is
 // 200 and changes nothing); three devices' open reports hide the photo until the reviewer decides. 404 for any key
 // that is not an accepted photo, the same for every reason.
@@ -522,33 +550,12 @@ func (p *photoAPI) flag(w http.ResponseWriter, r *http.Request) {
 		p.s.WriteError(w, r, NotFound())
 		return
 	}
-	var b flagBody
-	if err := ReadJSON(r, &b); err != nil {
+	reason, note, err := readFlagBody(r, photo.FlagReasons)
+	if err != nil {
 		p.s.WriteError(w, r, err)
 		return
 	}
-	if b.Reason == nil {
-		p.s.WriteError(w, r, BadRequest("reason", "reason is required."))
-		return
-	}
-	if !slices.Contains(photo.FlagReasons, *b.Reason) {
-		p.s.WriteError(w, r, Invalid("reason", "bad_value", "reason is not one of the reasons of a report."))
-		return
-	}
-	var note *string
-	if b.Note != nil {
-		n := reports.CleanText(*b.Note)
-		switch {
-		case utf8.RuneCountInString(n) > photo.MaxFlagNote:
-			p.s.WriteError(w, r, Invalid("note", "bad_length", "note is at most 300 characters."))
-			return
-		case reports.HasControl(n, true):
-			p.s.WriteError(w, r, Invalid("note", "control_char", "note holds a character that is not allowed."))
-			return
-		}
-		note = &n
-	}
-	_, err := photo.Flag(r.Context(), p.s.DB, p.s.Clock.Now(), key, dev.ID, *b.Reason, note)
+	_, err = photo.Flag(r.Context(), p.s.DB, p.s.Clock.Now(), key, dev.ID, reason, note)
 	switch {
 	case errors.Is(err, photo.ErrNotFound):
 		p.s.WriteError(w, r, NotFound())

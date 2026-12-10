@@ -17,6 +17,8 @@ import type { SheetSnap } from '~/components/ui/BottomSheet.vue'
 import CardCommunity from '~/components/reports/CardCommunity.vue'
 import CardLogButton from '~/components/reports/CardLogButton.vue'
 import CardMyReports from '~/components/reports/CardMyReports.vue'
+import CardComments from '~/components/comments/CardComments.vue'
+import type { CommentPlace } from '~/lib/comments/addComment'
 import { useAccountAccess } from '~/lib/account/access'
 import { openLogVisit, type LogPlace } from '~/lib/reports/openLog'
 import { useDataStore } from '~/stores/data'
@@ -105,6 +107,11 @@ const logPlace = computed<LogPlace | null>(() => {
   if (dataStore.dataVersion !== '') p.dataVersion = dataStore.dataVersion
   return p
 })
+/** The place as Add a comment needs it (comments.md 4.2, E45's place); null until it is read. */
+const commentPlace = computed<CommentPlace | null>(() => {
+  const p = logPlace.value
+  return p === null ? null : { id: p.id, layer: p.layer, name: p.name, pos: p.pos }
+})
 /** Choosing a position on the map: the card steps aside so the cross is over the map. */
 const picking = computed(() => ui.has(LAYER.PICK))
 
@@ -149,6 +156,9 @@ function openPhotos(index: number): void {
       @open-photos="openPhotos"
     >
       <template #community><CardCommunity v-if="!model.removed" :place-id="id" /></template>
+      <template #comments>
+        <CardComments v-if="!model.removed" :place-id="id" :place="commentPlace" :online="data.online.value" @reveal="snap = 'full'" />
+      </template>
       <template #log><CardLogButton v-if="!model.removed" :place-id="id" :place="logPlace" /></template>
       <template #mine><CardMyReports :place-id="id" /></template>
     </PlaceCard>

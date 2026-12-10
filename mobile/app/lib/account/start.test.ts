@@ -38,7 +38,7 @@ describe('startAccount (stage B)', () => {
     const { h, account, sync } = await boot()
     expect(account.ready).toBe(true)
     expect(account.signedIn).toBe(false)
-    expect(sync.registry.jobs.map((j) => j.name).slice(0, 5)).toEqual(['device', 'outbox', 'photos', 'places', 'marks'])
+    expect(sync.registry.jobs.map((j) => j.name).slice(0, 6)).toEqual(['device', 'outbox', 'photos', 'places', 'comments', 'marks'])
     // the data store runs the side's step after each swap of the places (new-places.md 3.4)
     expect((dataStub.current as { swapHooks: unknown[] }).swapHooks).toHaveLength(1)
     expect(h.wire.filter((w) => w === 'POST /v1/devices')).toHaveLength(1)

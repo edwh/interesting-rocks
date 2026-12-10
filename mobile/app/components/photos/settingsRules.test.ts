@@ -37,10 +37,10 @@ describe('Settings: photos hidden from people (photos.md 9.2)', () => {
     await settings.hide({ key: 'k1', author: 'auth-a' })
     await flushPromises()
     expect(w.get('[data-testid=settings-row-hidden]').text()).toContain(tn('settings.hidden_people', 1))
-    expect(tn('settings.hidden_people', 1)).toBe('Photos hidden from 1 person')
+    expect(tn('settings.hidden_people', 1)).toBe('Photos and comments hidden from 1 person')
     await settings.hide({ key: 'k2', author: 'auth-b' })
     await flushPromises()
-    expect(w.get('[data-testid=settings-row-hidden]').text()).toContain('Photos hidden from 2 people')
+    expect(w.get('[data-testid=settings-row-hidden]').text()).toContain('Photos and comments hidden from 2 people')
     expect(w.get('[data-testid=settings-unhide]').text()).toBe(t('settings.unhide'))
     await w.get('[data-testid=settings-unhide]').trigger('click')
     await flushPromises()
@@ -58,7 +58,7 @@ describe('Settings: photos hidden from people (photos.md 9.2)', () => {
     const w = mount(SettingsPage, { props: { dataSummary: '' }, global: a.global })
     wrappers.push(w)
     await flushPromises()
-    expect(w.get('[data-testid=settings-row-hidden]').text()).toContain('Photos hidden from 3 people')
+    expect(w.get('[data-testid=settings-row-hidden]').text()).toContain('Photos and comments hidden from 3 people')
   })
 
   it('CT-PHOTO-06 with photos off there is no such row, whatever is hidden [REQ-22]', async () => {

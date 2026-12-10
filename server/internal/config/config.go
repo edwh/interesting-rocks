@@ -89,6 +89,10 @@ type Config struct {
 	// The oldest place agreement still taken (PLACE_AGREEMENT_MIN): a phone on an older app can only show the rules
 	// it was built with, and what it was promised is kept (places.NotePublicFrom).
 	PlaceAgreementMin int
+	// Comments on a place (docs/app/design/comments.md 4.7). CommentsEnabled empty: the routes of comments and their
+	// review do not exist (404) and E03 does not name the feature.
+	CommentsEnabled  bool
+	CommentAgreement int // the version of the comment agreement in force
 }
 
 // Production is true when ROCKS_ENV is production.
@@ -367,6 +371,12 @@ func Load(get func(string) string) (*Config, error) {
 		l.fail("PLACE_AGREEMENT_MIN", "must be from 1 to PLACE_AGREEMENT: the oldest place agreement still taken")
 	}
 
+	c.CommentsEnabled = l.flag("COMMENTS_ENABLED")
+	c.CommentAgreement = l.integer("COMMENT_AGREEMENT", 1)
+	if c.CommentAgreement < 1 {
+		l.fail("COMMENT_AGREEMENT", "must be 1 or more: the version of the comment agreement in force")
+	}
+
 	if len(l.errs) > 0 {
 		return nil, errors.New(strings.Join(l.errs, "\n"))
 	}
@@ -411,6 +421,9 @@ func (c *Config) Warnings() []string {
 	}
 	if c.PlacesEnabled && len(c.ReviewerEmails) == 0 {
 		w = append(w, "PLACES_ENABLED is on but REVIEWER_EMAILS is empty: new places are taken in and never checked")
+	}
+	if c.CommentsEnabled && len(c.ReviewerEmails) == 0 {
+		w = append(w, "COMMENTS_ENABLED is on but REVIEWER_EMAILS is empty: comments are taken in and never shown")
 	}
 	if c.ReviewNoticeMinutes > 0 {
 		if len(c.ReviewerEmails) == 0 {
@@ -480,6 +493,8 @@ func (c *Config) Redacted() string {
 		"PLACES_ENABLED":               strconv.FormatBool(c.PlacesEnabled),
 		"PLACE_AGREEMENT":              strconv.Itoa(c.PlaceAgreement),
 		"PLACE_AGREEMENT_MIN":          strconv.Itoa(c.PlaceAgreementMin),
+		"COMMENTS_ENABLED":             strconv.FormatBool(c.CommentsEnabled),
+		"COMMENT_AGREEMENT":            strconv.Itoa(c.CommentAgreement),
 	}
 	keys := make([]string, 0, len(m))
 	for k := range m {

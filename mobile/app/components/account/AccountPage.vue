@@ -112,6 +112,6 @@ async function signOut(): Promise<void> {
     @sign-out="signOut"
     @delete="emit('delete')"
   >
-    <template v-if="account.photosOn" #credit><CreditName /></template>
+    <template v-if="account.photosOn || account.commentsOn" #credit><CreditName /></template>
   </AccountView>
 </template>

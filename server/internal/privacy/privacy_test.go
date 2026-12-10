@@ -496,6 +496,7 @@ func TestExport(t *testing.T) {
 		exported := map[string]string{
 			"users": "account", "devices": "devices", "sync_items": "visited and wishlist", "reports": "reports",
 			"report_parts": "reports[].parts", "suggestions": "suggestions", "photos": "photos", "proposals": "places",
+			"comments": "comments",
 		}
 		notExported := map[string]string{
 			"logins":       "a sign-in in progress: a hash and the address already in account, gone 24 hours after expiry",

@@ -166,10 +166,10 @@ describe('the account side', () => {
     const off = h.registry.register(late)
     h.registry.trigger('manual')
     await settle(h)
-    expect(h.registry.jobs.map((j) => j.name)).toEqual(['device', 'outbox', 'photos', 'places', 'marks', 'early', 'late'])
+    expect(h.registry.jobs.map((j) => j.name)).toEqual(['device', 'outbox', 'photos', 'places', 'comments', 'marks', 'early', 'late'])
     expect(late.runs.at(-1)).toBe('manual')
     off()
-    expect(h.registry.jobs.map((j) => j.name)).toEqual(['device', 'outbox', 'photos', 'places', 'marks', 'early'])
+    expect(h.registry.jobs.map((j) => j.name)).toEqual(['device', 'outbox', 'photos', 'places', 'comments', 'marks', 'early'])
     expect(() => h.registry.register(early)).toThrow(/already registered/)
   })
 
@@ -366,7 +366,7 @@ describe('the account side', () => {
     await h.side.start()
     await settle(h)
     await signInAs(h, 'me@example.org')
-    expect(h.registry.jobs.map((j) => j.name)).toEqual(['device', 'outbox', 'photos', 'places', 'marks'])
+    expect(h.registry.jobs.map((j) => j.name)).toEqual(['device', 'outbox', 'photos', 'places', 'comments', 'marks'])
     const id = newReportId(NOW_BEFORE + 60000, () => 0.5)
     const photo = {
       id,
@@ -500,7 +500,7 @@ describe('the account side and the places people add (new-places.md section 3)',
     await h.side.start()
     await settle(h)
     await signInAs(h, 'me@example.org')
-    expect(h.registry.jobs.map((j) => j.name)).toEqual(['device', 'outbox', 'photos', 'places', 'marks'])
+    expect(h.registry.jobs.map((j) => j.name)).toEqual(['device', 'outbox', 'photos', 'places', 'comments', 'marks'])
     expect(h.side.placesEnabled()).toBe(false)
     const id = newReportId(NOW_BEFORE + 60000, () => 0.75)
     expect(await h.side.places.add(proposal(id))).toEqual({ ok: true, clientId: id, placeId: `ir-${id}` })
@@ -573,6 +573,123 @@ describe('the account side and the places people add (new-places.md section 3)',
     await h.side.deleteAccount('123456', { clearMarks: false })
     expect(await h.user.getMyPlace(mine)).toBeNull()
     expect(await h.user.getMyPlace(other)).not.toBeNull()
+  })
+})
+
+/** A comment as the form would hand it over (comments.md section 2 step 5). */
+function commentInput(id: string, text = 'The fold is in good repair.') {
+  return {
+    id,
+    place: { id: 'goldsworthy-12', layer: 'goldsworthy', name: 'Sheepfold at Rydal', pos: [54.45123, -2.99871] as [number, number] },
+    day: '2026-12-08',
+    text,
+    credit: 'Jo Bloggs',
+    agreement: { version: 1, atMs: NOW_BEFORE },
+  }
+}
+
+/** E45, E47 and E48 on the harness's wire: what the server holds, by id. */
+function commentsServer(h: Harness, o: { on: () => boolean }) {
+  const held = new Map<string, Record<string, unknown>>()
+  h.handlers.push(async (r, path) => {
+    if (r.method === 'GET' && path === '/v1/me') {
+      const res = await h.auth.request(r)
+      return o.on() ? { ...res, text: JSON.stringify({ ...JSON.parse(res.text), features: { comments: true } }) } : res
+    }
+    if (!path.startsWith('/v1/comments') && !path.startsWith('/v1/me/comments')) return undefined
+    if (!o.on()) return json(404, { error: 'not_found' })
+    const item = (rec: Record<string, unknown>) => ({ ...rec, key: `key-${String(rec.id).slice(-4)}`, placeId: (rec.place as { id: string }).id, state: 'pending', reason: null, decidedDay: null })
+    if (r.method === 'POST' && path === '/v1/comments') {
+      const rec = JSON.parse(r.body!) as Record<string, unknown>
+      held.set(String(rec.id), rec)
+      return json(201, { comment: item(rec) })
+    }
+    if (r.method === 'GET' && path === '/v1/me/comments') return json(200, { comments: [...held.values()].map(item), next: null })
+    if (r.method === 'DELETE') {
+      const id = path.split('/').pop()!
+      return held.delete(id) ? json(200, { comment: { id, state: 'removed', text: '' } }) : json(404, { error: 'not_found' })
+    }
+    return undefined
+  })
+  return held
+}
+
+describe('the account side and comments (comments.md section 3)', () => {
+  it('AU-COMMENT-01 the comments job runs after places; with no feature flag from the server it sends nothing and asks nothing, and once E03 says comments are on the comment goes once, under this device\'s bearer [REQ-22]', async () => {
+    const h = await harness()
+    let on = false
+    const held = commentsServer(h, { on: () => on })
+    const heard: boolean[] = []
+    h.side.onCommentsChange((v) => heard.push(v))
+    await h.side.start()
+    await settle(h)
+    await signInAs(h, 'me@example.org')
+    expect(h.registry.jobs.map((j) => j.name)).toEqual(['device', 'outbox', 'photos', 'places', 'comments', 'marks'])
+    expect(h.side.commentsEnabled()).toBe(false)
+    const id = newReportId(NOW_BEFORE + 60000, () => 0.35)
+    expect(await h.side.comments.add(commentInput(id))).toEqual({ ok: true, clientId: id })
+    h.registry.trigger('manual')
+    await settle(h)
+    // the server has said nothing of comments: no comment sent, no read of own comments, the job says why
+    expect(h.wire.filter((w) => w.includes('comments'))).toEqual([])
+    expect(h.side.engine.status().jobs.comments).toMatchObject({ state: 'skipped', skipped: 'comments_off' })
+    expect(await h.side.comments.mine()).toHaveLength(1)
+    // the server switches comments on: the next read of E03 says so, the screens hear of it, and the comment goes once
+    on = true
+    h.fake.fakes.clock.advance(31000)
+    h.fake.fakes.appLife.emitForeground()
+    await settle(h)
+    h.registry.trigger('manual')
+    await settle(h)
+    expect(heard).toEqual([true])
+    expect(h.side.commentsEnabled()).toBe(true)
+    expect(h.side.photosEnabled()).toBe(false)
+    expect(h.side.placesEnabled()).toBe(false)
+    expect(h.wire.filter((w) => w === 'POST /v1/comments')).toHaveLength(1)
+    const sent = h.requests.find((r) => r.url.endsWith('/v1/comments'))!
+    expect(sent.headers?.authorization ?? sent.headers?.Authorization).toBe(`Bearer ${await h.fake.fakes.secure.get(DEVICE_KEYS.token)}`)
+    expect(held.has(id)).toBe(true)
+    expect(await h.user.getMyComment(id)).toMatchObject({ state: 'sent', serverState: 'pending', account: h.side.account()!.syncId })
+    expect(h.wire.filter((w) => w === 'GET /v1/me/comments').length).toBeGreaterThanOrEqual(1)
+  })
+
+  it('AU-COMMENT-01 the test seam can force comments on whatever the server says, for the screens\' tests; it turns nothing else on [REQ-22]', async () => {
+    const h = await harness({ deps: { forceComments: true } })
+    await h.side.start()
+    await settle(h)
+    expect(h.side.commentsEnabled()).toBe(true)
+    expect(h.side.photosEnabled()).toBe(false)
+    expect(h.side.placesEnabled()).toBe(false)
+  })
+
+  it('AU-COMMENT-05 deleting the account deletes its comments on this phone too; another account\'s stay [REQ-22][REQ-14]', async () => {
+    const h = await harness()
+    commentsServer(h, { on: () => false })
+    await h.side.start()
+    await settle(h)
+    await signInAs(h, 'me@example.org')
+    const mine = newReportId(NOW_BEFORE + 60000, () => 0.45)
+    expect(await h.side.comments.add(commentInput(mine))).toMatchObject({ ok: true })
+    const other = newReportId(NOW_BEFORE + 60000, () => 0.55)
+    await h.user.insertMyComment({ clientId: other, account: 'acct-other', state: 'sent', body: '{}', placeId: 'p', placeSnapshot: '{}', text: 'x', credit: 'X Y', day: '2026-12-08', createdAt: NOW_BEFORE })
+    h.handlers.unshift((r, path) => (path === '/v1/me/delete' ? json(200, { deleted: true, removed: { reports: 0, syncRows: 0, devices: 1, suggestions: 0 } }) : undefined))
+    await h.side.deleteAccount('123456', { clearMarks: false })
+    expect(await h.user.getMyComment(mine)).toBeNull()
+    expect(await h.user.getMyComment(other)).not.toBeNull()
+  })
+
+  it('AU-COMMENT-05 the 90-day rule of I-36 deletes the comments of an account gone that long, at start [REQ-22][REQ-14]', async () => {
+    const h = await harness()
+    const old = newReportId(NOW_BEFORE, () => 0.65)
+    await h.user.insertMyComment({ clientId: old, account: 'acct-gone', state: 'queued', body: '{}', placeId: 'p', placeSnapshot: '{}', text: 'x', credit: 'X Y', day: '2026-12-08', createdAt: NOW_BEFORE })
+    await h.user.pruneAside(h.fake.fakes.clock.now(), 90 * 86_400_000)
+    h.fake.fakes.clock.advance(89 * 86_400_000)
+    await h.user.pruneAside(h.fake.fakes.clock.now(), 90 * 86_400_000)
+    expect(await h.user.getMyComment(old)).not.toBeNull()
+    h.fake.fakes.clock.advance(2 * 86_400_000)
+    await h.side.start()
+    await settle(h)
+    expect(await h.user.getMyComment(old)).toBeNull()
   })
 })
 

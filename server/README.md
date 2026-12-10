@@ -105,6 +105,8 @@ every one with a comment, and a test checks it against what the server reads.
 | `PLACES_ENABLED` | empty | `1` switches new places proposed by people on (`docs/app/design/new-places.md`, api.md 19). Empty: their routes and review are 404 and `/v1/me` does not name `places`. |
 | `PLACE_AGREEMENT` | `2` | The place agreement in force; raise it when the rules for places or the licence words change. Version 2 says the note is published with the place. |
 | `PLACE_AGREEMENT_MIN` | `1` | The oldest place agreement still taken, for phones on an older app, which can only show the rules they were built with. From 1 to `PLACE_AGREEMENT`. |
+| `COMMENTS_ENABLED` | empty | `1` switches comments on a place on (`docs/app/design/comments.md`, api.md 20). Empty: their routes and review are 404 and `/v1/me` does not name `comments`. |
+| `COMMENT_AGREEMENT` | `1` | The comment agreement in force; raise it when the rules for comments or the licence words change. |
 | `GOMEMLIMIT`, `GOMAXPROCS` | set in the unit (`256MiB`, `1`) | Go runtime. |
 
 ### Privacy notice

@@ -39,7 +39,9 @@
     { "status": 422, "error": "agreement_outdated", "kind": "invalid", "action": "permanent", "retryable": false, "field": true, "retryAfter": false, "special": "photos: the app asks for the new agreement before the photo is sent again" },
     { "status": 503, "error": "photos_full", "kind": "server", "action": "wait_retry_after", "retryable": true, "field": false, "retryAfter": true },
     { "status": 409, "error": "place_limit", "kind": "conflict", "action": "permanent", "retryable": false, "field": false, "retryAfter": false, "special": "new places (new-places.md 4.4): the body's reason says which limit, pending or total; the app tries a pending one again after 6 hours" },
-    { "status": 409, "error": "place_exists", "kind": "conflict", "action": "permanent", "retryable": false, "field": false, "retryAfter": false, "special": "new places (new-places.md 4.4): the account already has a waiting or accepted place of the same name within 25 m" }
+    { "status": 409, "error": "place_exists", "kind": "conflict", "action": "permanent", "retryable": false, "field": false, "retryAfter": false, "special": "new places (new-places.md 4.4): the account already has a waiting or accepted place of the same name within 25 m" },
+    { "status": 409, "error": "comment_limit", "kind": "conflict", "action": "permanent", "retryable": false, "field": false, "retryAfter": false, "special": "comments (comments.md 4.4): the body's reason says which limit, per_place, pending or total; the app tries a pending one again after 6 hours" },
+    { "status": 409, "error": "comment_exists", "kind": "conflict", "action": "permanent", "retryable": false, "field": false, "retryAfter": false, "special": "comments (comments.md 4.4): the account already has a waiting or accepted comment of the same words on that place" }
   ],
   "byStatusOnly": [
     { "about": "Statuses with no usable error body (a proxy page, an empty body) are classified by the status alone.", "cases": [

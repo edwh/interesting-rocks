@@ -118,7 +118,7 @@ The router is in hash mode (architecture.md); paths below are shown without the 
 | `SETTINGS_PRIVACY` | `/settings/privacy` | S-21 |
 | `SETTINGS_SUGGEST` | `/settings/suggest` | S-22 |
 | `SETTINGS_DEVELOPER` | `/settings/developer` | S-23 |
-| `SETTINGS_RULES` | `/settings/rules` | S-21 (the rules for photos, `page.rules.*`; its row in About only while photos are on) |
+| `SETTINGS_RULES` | `/settings/rules` | S-21 (the rules for photos, comments and places, `page.rules.*`; its row in About only while photos, places or comments are on, comments.md 4.2) |
 
 | Constant `LAYER.*` | Value | Kind | Screen |
 |---|---|---|---|
@@ -134,8 +134,9 @@ The router is in hash mode (architecture.md); paths below are shown without the 
 | `PICK` | `pick` | bar over the map | S-12 |
 | `DIALOG` | `dialog` | dialog | S-24 |
 | `OFFER` | `offer` | full height | S-01 (the nearby alerts offer, decision I-27) |
-| `AGREE` | `agree` | full height | S-12 (the photo agreement over Log a visit, photos.md section 8) |
-| `FLAG` | `flag` | full height | S-09 (Report this photo, over the photo viewer, photos.md section 9.2) |
+| `AGREE` | `agree` | full height | S-12 (the photo agreement over Log a visit, photos.md section 8; also the agreements for places, S-26, and for comments, S-27) |
+| `FLAG` | `flag` | full height | S-09 (Report this photo, over the photo viewer, photos.md section 9.2; also Report this comment, over the card, comments.md 3.4) |
+| `COMMENT` | `comment` | full height | S-27 (Add a comment, over the card, comments.md section 2) |
 
 The nearby card (S-17) and snackbars are overlays, not layers: they take no back entry.
 
@@ -1223,6 +1224,73 @@ reviewer chooses from on the review page (Appendix). Words:
 | `remove_no` | Keep it |
 | `removed` | Place removed. |
 
+**Comments (REQ-22 stage B; behaviour in comments.md sections 2 and 3, decisions I-47 to I-52).** A section headed
+`comment.head` after Recent visits, drawn only while the server's `features.comments` is present (comments already on
+the phone stay, and are listed in My reports, S-13); never on a proposal's own card (`MyPlaceCard`) nor on the card of
+a place that has left the map. In order: the person's own comments that are not accepted, and own accepted ones the
+server did not return, newest first, each with its text, `byline` (their credit name and the day written), the state
+word and its explanation (with the reason when not used) and Remove; then, online, other people's accepted comments,
+newest day first, at most 20, each with its text, `byline` and Report this comment (S-09); an own accepted comment is
+drawn once, in its place among them, marked `mine`, with Remove and without Report; comments reported on this phone and
+those of a hidden person are left out; `more` when the server has more than 20; `none` when nothing is left to show;
+`licence`, linked to the deed, under any shown; last, the button `add`, which opens Add a comment (S-27). Loading: own
+comments, then `loading`. Failed: own comments, then `failed` with `retry`. Offline: own comments in every state, then
+`offline`. Every comment is plain text with its line breaks kept and its direction its own (`dir="auto"`), never a
+link, never formatted.
+
+The state words, by state: on this phone `waiting`, `sending`, `failed`; from the server `pending`, `accepted`,
+`rejected`, `expired`, `taken_down`. Remove asks `remove_title` with `remove_unsent` before it is sent or `remove_sent`
+once sent, in any state; `remove_yes` takes it off this phone's card and list at once and shows `removed`, and the
+person's other phones lose it at their next refresh. A failed comment shows its words and Remove; one refused because
+the rules for comments changed shows `send_again`, which goes through the agreement first. The reasons
+(`comment.reason.*`) are also the words the reviewer chooses from on the review page (Appendix). `row_sr` names a
+comment's row in My reports (S-13). Words:
+
+| key (prefix `comment.`) | text |
+|---|---|
+| `head` | Comments |
+| `add` | Add a comment |
+| `none` | No comments yet. |
+| `offline` | Comments from other people show here when you are online. |
+| `loading` | Loading comments… |
+| `failed` | The comments could not be loaded. |
+| `retry` | Try again |
+| `byline` | {name}, {date} |
+| `mine` | Yours |
+| `licence` | Comments are shared under CC BY-SA 4.0. |
+| `more` | Only the newest {n} are shown. |
+| `state.waiting` | Waiting to send |
+| `state.sending` | Sending… |
+| `state.failed` | Could not be sent |
+| `state.pending` | Waiting to be checked |
+| `state.accepted` | Shown on the place |
+| `state.rejected` | Not used |
+| `state.expired` | Not checked in time |
+| `state.taken_down` | Taken down after a report |
+| `explain.waiting` | It will be sent when you are online. |
+| `explain.pending` | The person who looks after the map checks every comment before anyone else sees it. |
+| `explain.accepted` | Everyone can see it on this place, credited to {name}. |
+| `explain.rejected` | It was not used because {reason}. Only you can see this. |
+| `explain.expired` | Nobody checked it within 90 days. Only you can see this. |
+| `explain.taken_down` | It was taken down after a report. Only you can see this. |
+| `explain.failed` | The server could not take this comment: {reason}. |
+| `reason.personal` | it gives names or details of people |
+| `reason.offensive` | it is rude or unkind |
+| `reason.advert` | it advertises something |
+| `reason.off_topic` | it is not about this place |
+| `reason.unsafe` | it encourages something unsafe or unlawful |
+| `reason.copied` | it seems to be copied from somewhere else |
+| `reason.rules` | it breaks the rules for comments |
+| `remove` | Remove this comment |
+| `remove_title` | Remove this comment? |
+| `remove_unsent` | It has not been sent. It goes from this phone. |
+| `remove_sent` | It goes from our server and from the place at once. Copies others made while it was shown are allowed by its licence. |
+| `remove_yes` | Remove |
+| `remove_no` | Keep it |
+| `removed` | Comment removed. |
+| `send_again` | Send again |
+| `row_sr` | {place}, {status}, {date} |
+
 Tests:
 - [core unit] lastSeen: every branch of `WEB-075` including partial dates and the 2015 and 2016 edge in 2026
 - [core unit] sourceRefs builds the nine recognised sources, collapses repeats, hides leaking strings and rebuilds compact-layer links
@@ -1237,6 +1305,7 @@ Tests:
 - [component] the card in both states: signed out the note shows and the buttons lead to sign-in; signed in they mark at once
 - [browser e2e] signed out, Mark as visited and Want to visit lead to the sign-in screen and write nothing, Log a visit opens no sheet, Your places and the filters say what is missing (BE-READONLY-01 to 03); marks already on the phone are shown, survive a reload and are listed (BE-MARKS-01); signed in, they work with the network off and survive a reload (waits for the browser sign-in harness)
 - [emulator] Opening a place from a link shows its card
+- [component] the card's comments: others' with byline and the licence line linked to the deed, Report only on others', own ones in each state with Remove, the offline, loading, failed and none lines; no section while `features.comments` is absent (CT-COMMENT-03)
 
 ## S-09. Photo viewer (full-height layer) (REQ-03, REQ-13)
 
@@ -1271,11 +1340,38 @@ online (`offline` says so). Words:
 | `wrong_place` | It is not this place |
 | `other` | Something else |
 | `note_label` | Anything to add (optional) |
-| `hide` | Also hide photos by this person on this phone |
+| `hide` | Also hide photos and comments by this person on this phone |
 | `send` | Send report |
 | `cancel` | Cancel |
 | `sent` | Thank you. The person who looks after the map will look at it. It is hidden on this phone. |
 | `offline` | You are offline. The photo is hidden on this phone, and your report will be sent when you are online. |
+| `contact` | You can also write to {contact}. |
+
+**Report this comment (REQ-22 stage B; comments.md section 3.4, decision I-50).** Under each comment on the card
+(S-08) that is not the person's own, signed in or not, the button `comment_flag.button` opens the same dialog
+(`LAYER.FLAG`, over the card) with the words below: six reasons, an optional note of up to 300 characters, the tick
+`hide` and the contact line. Send hides the comment on this phone at once whatever the answer;
+offline the report is kept on the phone and sent when the next place card opens online (`offline` says so). Hiding a
+person hides both their photos and their comments, by one list on the phone, which is why both ticks name both.
+Words:
+
+| key (prefix `comment_flag.`) | text |
+|---|---|
+| `button` | Report this comment |
+| `title` | Report this comment |
+| `why` | What is wrong with it? |
+| `offensive` | It is offensive or unpleasant |
+| `private` | It gives someone's personal details |
+| `spam` | It is advertising or spam |
+| `misleading` | It is wrong, or could lead someone into danger |
+| `unlawful` | It may be unlawful |
+| `other` | Something else |
+| `note_label` | Anything to add (optional) |
+| `hide` | Also hide photos and comments by this person on this phone |
+| `send` | Send report |
+| `cancel` | Cancel |
+| `sent` | Thank you. The person who looks after the map will look at it. It is hidden on this phone. |
+| `offline` | You are offline. The comment is hidden on this phone, and your report will be sent when you are online. |
 | `contact` | You can also write to {contact}. |
 
 Reduced motion: no zoom animation. Offline: cannot open (there is no photo); the card's placeholder is not a link.
@@ -1283,6 +1379,7 @@ Reduced motion: no zoom animation. Offline: cannot open (there is no photo); the
 Tests:
 - [component] PhotoViewer shows the credit with its links, wraps between photos, and clamps zoom to 1 to 4
 - [browser e2e] Pinch is not needed: the buttons zoom and move between photos
+- [component] Report this comment: six reasons, the note, the hide tick, the offline line, the contact (CT-COMMENT-04)
 
 ## S-10. Which way? (full-height layer) (REQ-06)
 
@@ -1661,7 +1758,7 @@ when the photo rules change. The tap on "I agree" is the act of agreeing; there 
 | `rules_link` | Read the photo rules |
 | `licence_link` | Read the licence |
 | `name_label` | Name to credit you with |
-| `name_hint` | Shown with every photo you send. Any name you like, but not your email address. |
+| `name_hint` | Shown with every photo and comment you send. Any name you like, but not your email address. |
 | `name_bad` | Use 2 to 40 letters, numbers or spaces, and no email or web address. |
 | `agree` | I agree |
 | `later` | Not now |
@@ -1754,6 +1851,17 @@ Tests:
 | `row_sr` | {place}, {summary}, {status}, {date} |
 | `show_more` | Show more |
 | `withdraw_photos` | Its photos stay. Remove them one by one if you want them gone too. |
+| `tab_reports` | Visit logs ({n}) |
+| `tab_comments` | Comments ({n}) |
+| `comments_empty` | You have not added any comments. Open a place and tap "Add a comment". |
+
+**Comments (REQ-22 stage B; comments.md section 2.6).** While the server's `features.comments` is present, or the
+phone holds any of the person's comments, the page has two tabs: `tab_reports`, the page exactly as above, and
+`tab_comments`, every comment of the person's, newest first. Each row is the place's name (`places.removed` when the
+place is no longer in the data, and then the row opens nothing), the first line of the text (at most 80 characters,
+then "…"), the state word (`comment.state.*`, S-08) and the day, named `comment.row_sr`; a tap opens the place's card
+at its Comments section; each row has Remove (`comment.remove_*`). With none: `comments_empty`. Opening the tab asks
+the server for news (at most once a minute).
 
 | key (prefix `report.`) | text |
 |---|---|
@@ -1858,6 +1966,7 @@ Tests:
 - [component] ReportDetail shows each part's review state and the right button for each status
 - [browser e2e] Sent report moves from Waiting to Sent; withdraw shows the dialog, then "Withdrawn"
 - [server] report list returns per-part review and withdrawn state for the signed-in person only
+- [component] My reports' Comments tab; Settings' hidden row; Account's name row; About's rules row while only comments are on (CT-COMMENT-05)
 
 ## S-14. Sign in (route) (REQ-07)
 
@@ -2009,15 +2118,15 @@ Menu and Settings. Signed out, the screen is a short sign-in prompt. Shapes are 
 | `download_failed` | The file could not be made. Try again. |
 | `download_offline` | You need a connection to download your data. |
 | `delete` | Delete my account |
-| `delete_hint` | Removes your account, your reports and your photos from our server. |
-| `credit_name` | Name on your photos: {name} |
+| `delete_hint` | Removes your account, your reports, your photos and your comments from our server. |
+| `credit_name` | Name on your photos and comments: {name} |
 | `credit_change` | Change |
-| `credit_hint` | A new name is used for photos you send from now on. |
+| `credit_hint` | A new name is used for photos and comments you send from now on. |
 
 | key (prefix `delete.`) | text |
 |---|---|
 | `title` | Delete my account |
-| `body` | This deletes your account and the reports, photos and places you sent from our server, straight away. Counts come off the places. Accepted places and corrections stay on the map, with nothing linking them to you. |
+| `body` | This deletes your account and the reports, photos, comments and places you sent from our server, straight away. Counts come off the places. Accepted places and corrections stay on the map, with nothing linking them to you. |
 | `phone` | This phone keeps its own copy of your visited places and list unless you tick the box below. |
 | `clear_phone` | Also clear my visited places and list on this phone |
 | `send_code` | Send me a code |
@@ -2580,8 +2689,8 @@ Tests:
 | `account` | Account |
 | `account_out` | Not signed in |
 | `data` | Places on this phone |
-| `hidden_people_one` | Photos hidden from 1 person |
-| `hidden_people_other` | Photos hidden from {n} people |
+| `hidden_people_one` | Photos and comments hidden from 1 person |
+| `hidden_people_other` | Photos and comments hidden from {n} people |
 | `unhide` | Show them again |
 | `about` | About |
 | `ad_choices` | Advertising choices |
@@ -2593,9 +2702,12 @@ advertising kit where Google's consent kit says the person must be able to chang
 European Economic Area, for example). It opens Google's own form; whatever is chosen there applies at once.
 
 The row `hidden_people_one` / `_other` with the button `unhide` (photos.md 9.2) stands after "Places on this phone", only
-while the server has photos on and the person has hidden somebody's photos ("Also hide photos by this person on this
-phone" in the report of a photo). "Show them again" brings every hidden person's photos back; the photos the person
+while the server has photos on and the person has hidden somebody's photos (the tick `photo_flag.hide` in the report
+of a photo). "Show them again" brings every hidden person's photos back; the photos the person
 reported stay hidden. The lists are kept on the phone only (`ir.photos.hidden.v1`).
+Comments (comments.md 3.4, decision I-50): hiding a person hides their comments too, by the same list, so the row
+counts the people hidden from either kind ("Also hide photos and comments by this person on this phone" in the report
+of a photo or of a comment), and "Show them again" brings back both their photos and their comments.
 
 Rules: every control applies at once and is remembered; Units and Online map detail change the map and list
 without a restart; "Online map detail" off removes the OpenStreetMap tiles and shows only the overview map
@@ -2638,7 +2750,8 @@ in debug builds. The "Suggest a data source" row is last and nothing else leads 
 
 While the server has photos on, a row `page.rules.title` ("Rules for photos") follows "Privacy notice" and opens the
 rules (`SETTINGS_RULES`): the words `page.rules.*` of the appendix, the same as the server's `/rules`, with the owner's
-contact (photos.md 9.3).
+contact (photos.md 9.3). With comments (comments.md 4.2 and 6) the row and `/rules` are there while photos, places or
+comments are on, and the page gains the part for comments (`page.rules.comments_*`).
 
 **Credits and sources** (REQ-13): one scrolling page.
 
@@ -3207,6 +3320,103 @@ Tests (named in new-places.md section 8):
 - [component] the form: the nearby list and "This is the one"; the open layers and "I am not sure", the closed line; the name and note rules; the fix tick only by hand (CT-PLACE-03)
 - [component] the Menu row and the list's line hidden while `features.places` is absent (CT-PLACE-06)
 
+## S-27. Add a comment (full-height layer) (REQ-22)
+
+**Purpose.** Write a short plain text about a place: what it is like now, how to find it, what to look out for. It is
+the person's at once, offline too, and nobody else sees it until the person who looks after the map has accepted it,
+as written or not at all. The behaviour is comments.md's (sections 2 and 3, decisions I-47 to I-52); this section is the
+screen and its words. The form is `LAYER.COMMENT`, full height, over the card, so the keyboard never covers it.
+
+```
+ [x] Add a comment
+ On Sheepfold at Rydal
+ Your comment
+ [ What it is like now, how to find it,    ]
+ [ what to look out for…                   ]
+                     (counter, under 100 left)
+ Checked before anyone else sees it. Leave out
+ names, phone numbers, and email or web addresses.
+ If it is used, everyone can see it on this
+ place with your name, Jo, and the day, under
+ CC BY-SA 4.0.
+ [ Send ]
+```
+
+**The way in** (comments.md 2.1 to 2.3). Only from the button `comment.add` at the foot of the card's Comments
+section (S-08), which is drawn only while the server's `features.comments` is present; a copy with no server address
+never shows it. Signed out, it goes to sign-in (S-14) with `signin_needed` and, signed in, opens the form (I-25).
+Before the first comment, and whenever the server's agreement version for comments (`COMMENT_AGREEMENT`) rises, the
+agreement opens (`LAYER.AGREE`, the photo agreement's component with the `comment_agree.*` words below, headed by
+`comment_agree.changed` when the version rose). It has the photo agreement's name field (`name_label`, `name_hint`,
+the rule words `photo_agree.name_bad`), filled in with the name of the photo agreement when there is one, empty and
+required otherwise. "I agree" records the version, the time and the name on the phone (`ir.comments.agreement`),
+writes the name into the photo agreement's record too when that exists, and carries on to the form; "Not now" goes back
+with nothing made. One name serves both: Account's row (`account.credit_name`, Change, S-15) writes both, and the
+photo agreement, when it is next shown, is filled in from this one. The name is frozen with each comment.
+
+| key (prefix `comment_add.`) | text |
+|---|---|
+| `title` | Add a comment |
+| `about` | On {place} |
+| `label` | Your comment |
+| `placeholder` | What it is like now, how to find it, what to look out for… |
+| `hint` | Checked before anyone else sees it. Leave out names, phone numbers, and email or web addresses. |
+| `left` | {n} left |
+| `over` | {n} too many |
+| `short` | Write a little more. |
+| `public` | If it is used, everyone can see it on this place with your name, {name}, and the day, under CC BY-SA 4.0. |
+| `send` | Send |
+| `saved` | Comment saved. It is checked before anyone else sees it. |
+| `saved_offline` | Comment saved. It will be sent when you have a connection. |
+| `discard_title` | Throw this comment away? |
+| `discard_body` | You have not sent it. |
+| `discard_drop` | Throw it away |
+| `discard_back` | Carry on |
+| `signin_needed` | Sign in to add a comment. |
+| `limit.day` | You have sent 10 comments today. This one is kept and sent tomorrow. |
+| `limit.pending` | You have 20 comments waiting to be checked. This one is kept and sent when some have been checked. |
+| `limit.per_place` | You have 5 comments on this place. Remove one to add another. |
+| `limit.total` | Your account holds 500 comments. Remove some to send more. |
+| `err.exists` | You have already sent this comment on this place. |
+| `err.invalid` | This comment could not be sent: {reason}. |
+
+**The agreement for comments** (comments.md sections 2.3, 5 and 6; I-48, I-49). The name's rule words are
+`photo_agree.name_bad`. Words:
+
+| key (prefix `comment_agree.`) | text |
+|---|---|
+| `title` | Before your first comment |
+| `check` | Every comment is checked by the person who looks after the map before anyone else sees it. |
+| `licence` | A comment that is used is shown to everyone on its place with your name and the day, under the licence "Creative Commons Attribution-ShareAlike 4.0" (CC BY-SA 4.0). |
+| `means` | Anyone may then copy and use it, if they credit you and share what they make from it under the same licence. That cannot be taken back for copies already made. |
+| `remove` | You can remove your comment from Interesting Rocks at any time. |
+| `promise_head` | By sending a comment you confirm that: |
+| `promise_own` | the words are your own, not copied from somewhere else; |
+| `promise_people` | it gives no one's name, address or other details without their agreement; |
+| `promise_rules` | it follows the rules for comments. |
+| `rules_link` | Read the rules |
+| `licence_link` | Read the licence |
+| `name_label` | Name to credit you with |
+| `name_hint` | Shown with every comment and photo you send. Any name you like, but not your email address. |
+| `agree` | I agree |
+| `later` | Not now |
+| `changed` | The rules for comments have changed. Please read them again before your next comment. |
+
+**Rules** (comments.md 1, 2.4 to 2.9 and 4.5).
+
+| Rule | Value |
+|---|---|
+| Order | `title`; `about` with the place's name; one multi-line text field with `label` and `placeholder`; the counter; `hint` under the field; `public` with the credit name, above Send; Send. |
+| The text | Plain text, 2 to 500 characters after trimming, with at least one letter or digit; else `short` (under 2, or no letter or digit). The counter shows `left` when under 100 are left and `over` when over, and Send is then disabled. The server's further rules (no control, direction-changing or invisible characters, at most 8 line feeds) are checked on Send as the server will check them (comments.md 4.5). The text is never shown with links, mentions or any formatting, here or anywhere. |
+| Send | Checks the record as the server will, saves it on the phone under the account signed in now (I-36), and closes the layer onto the card, scrolled to the Comments section, where the comment now stands at the top with its state; shows `saved` (or `saved_offline`). Sending happens in the background, signed in and online. |
+| Closing | Back or Close with anything typed asks `discard_title` with `discard_body`: `discard_drop` or `discard_back`; with nothing typed it closes. There are no drafts: the text lives only while the layer is open. |
+| Offline | Everything works from the moment it is made: the comment, its state and Remove on the card and in My reports; it is sent when there is a connection. |
+| Limits and refusals | `limit.day`: kept, sent later. `limit.pending`: kept, tried again every 6 hours. `limit.per_place`: failed, the person removes one. `limit.total`: failed. `err.exists` (the same words on the same place again): failed. `err.invalid` with the reason in the words of `report.reason.*` for any other rule broken. A failed comment shows its words and Remove (S-08); one refused because the agreement changed shows `comment.send_again`, which goes through the agreement first and sends a new record with a new id. |
+
+Tests (named in comments.md section 8):
+- [component] the agreement: the name filled in or asked, "I agree" records the version, the time and the name, "Not now" makes nothing, a raised version asks again (CT-COMMENT-01)
+- [component] Add a comment: the counter, 2 to 500, the public line with the name, discard asked only with text, Send saves and scrolls to the comment (CT-COMMENT-02)
+
 ## A. Design tokens (REQ-03, REQ-13)
 
 Carried over from the website (`style.css:2-16`, `WEB-016`). The single source is the machine-readable file
@@ -3604,7 +3814,7 @@ server.md's.
 | `page.signin.done` | You are signed in. Go back to the app. |
 | `page.signin.failed` | This link has expired or has already been used. Ask for a new one in the app. |
 | `page.delete.title` | Delete your Interesting Rocks account |
-| `page.delete.body` | This deletes your account, reports, photos and places not accepted, straight away. Their counts come off the places. Accepted places and corrections stay, with nothing linking them to you. Backups and logs go within 14 days. |
+| `page.delete.body` | This deletes your account, reports, photos, comments and places not accepted, straight away. Their counts come off the places. Accepted places and corrections stay, with nothing linking them to you. Backups and logs go within 14 days. |
 | `page.delete.email` | Email address |
 | `page.delete.send` | Send me a link |
 | `page.delete.neutral` | If that address has an account we have emailed it a link. It works for 30 minutes. |
@@ -3638,6 +3848,10 @@ server.md's.
 | `mail.notice.list` | {items} and {last} |
 | `mail.notice.places_one` | 1 new place |
 | `mail.notice.places_other` | {n} new places |
+| `mail.notice.comments_one` | 1 comment |
+| `mail.notice.comments_other` | {n} comments |
+| `mail.notice.comment_flags_one` | 1 reported comment |
+| `mail.notice.comment_flags_other` | {n} reported comments |
 | `mail.notice.button` | Open the review page |
 | `mail.notice.lasts` | These emails come at most once an hour, and only when something new has come in. |
 | `mail.notice.unasked` | This email goes only to the people who review Interesting Rocks. It holds counts and nothing from the reports themselves. |
@@ -3867,7 +4081,49 @@ server.md's.
 | `page.review.place.state_accepted` | accepted |
 | `page.review.place.kind` | New place |
 | `page.review.place.about` | Description: {text} |
-| `page.rules.title` | Rules for photos and places |
+| `page.review.comment.tab` | Comments |
+| `page.review.comment.title` | Comments to check |
+| `page.review.comment.waiting` | Waiting |
+| `page.review.comment.reported_tab` | Reported |
+| `page.review.comment.empty` | No comments are waiting. |
+| `page.review.comment.flag_empty` | No reported comments are waiting. |
+| `page.review.comment.counts_one` | 1 comment waiting for review. |
+| `page.review.comment.counts_other` | {n} comments waiting for review. |
+| `page.review.comment.flag_counts_one` | 1 reported comment waiting for a decision. |
+| `page.review.comment.flag_counts_other` | {n} reported comments waiting for a decision. |
+| `page.review.comment.meta` | Written {day}, sent {created} by {author}, on {place}. |
+| `page.review.comment.credit` | Credit: {credit} |
+| `page.review.comment.check_head` | Before you accept |
+| `page.review.comment.check_place` | It is about this place. |
+| `page.review.comment.check_people` | It gives no one's name, address or other personal details. |
+| `page.review.comment.check_content` | Nothing rude, hateful, threatening, sexual, unlawful or advertising. |
+| `page.review.comment.check_safe` | It does not urge anyone onto private land or into danger. |
+| `page.review.comment.check_copy` | It does not look copied from a book or a website. |
+| `page.review.comment.accept` | Accept |
+| `page.review.comment.reject` | Do not use |
+| `page.review.comment.reason` | Why not |
+| `page.review.comment.no_reason` | Choose a reason |
+| `page.review.comment.flag_meta` | Reported by {count} phones. Latest {day}: {reasons}. |
+| `page.review.comment.flag_note` | Words with a report: {note} |
+| `page.review.comment.keep` | Keep it shown |
+| `page.review.comment.take_down` | Take it down |
+| `page.review.comment.hidden` | Hidden until you decide: three phones reported it. |
+| `page.review.comment.kind` | Comment |
+| `page.review.comment.decision.kept` | kept shown |
+| `page.review.comment.recent_body` | An accept, a keep or a decision not to use it can be undone for 24 hours. A take-down cannot. |
+| `page.review.comment.undone` | Undone. |
+| `page.review.comment.error.not_found` | That comment is no longer here. Its writer may have removed it or deleted their account. |
+| `page.review.comment.error.not_pending` | That comment was already decided, or was removed by its writer. |
+| `page.review.comment.error.bad_decision` | That choice does not fit this comment. |
+| `page.review.comment.error.bad_reason` | Choose why the comment is not used, then press the button again. |
+| `page.review.comment.error.cannot_undo` | That decision can no longer be undone: only the last 24 hours' decisions can, and never a take-down. |
+| `page.review.comment.flag.offensive` | offensive or unpleasant |
+| `page.review.comment.flag.private` | personal details |
+| `page.review.comment.flag.spam` | advertising or spam |
+| `page.review.comment.flag.misleading` | wrong or dangerous |
+| `page.review.comment.flag.unlawful` | may be unlawful |
+| `page.review.comment.flag.other` | something else |
+| `page.rules.title` | Rules for photos, comments and places |
 | `page.rules.own` | Send only photos you took yourself. |
 | `page.rules.place` | Show the place: what it is, what state it is in, how to find it. |
 | `page.rules.people` | Nobody should be recognisable unless they agreed, and never a child. |
@@ -3882,8 +4138,15 @@ server.md's.
 | `page.rules.places_copy` | Do not copy names or descriptions from other maps, books or websites. |
 | `page.rules.places_enforce` | Places that break these rules are not added, and can stop you sending more. |
 | `page.rules.places_report` | To say a place on the map is wrong or gone, open it and tap "Log a visit". |
+| `page.rules.comments_head` | Comments |
+| `page.rules.comments_own` | Write only your own words, about the place: what it is like, how to find it, what to look out for. |
+| `page.rules.comments_people` | Leave out names, addresses, phone numbers and anything else about other people. |
+| `page.rules.comments_safe` | Do not urge anyone onto private land or into danger. |
+| `page.rules.comments_content` | Nothing rude, hateful, threatening, sexual, unlawful or advertising. The name you are credited with follows the same rules. |
+| `page.rules.comments_enforce` | Comments that break these rules are not used, are taken down when reported, and can stop you sending more. |
+| `page.rules.comments_report` | To report a comment, tap "Report this comment" under it, or write to {contact}. |
 | `page.export.restricted_note` | No public access when reported. |
-| `page.export.notes` | Everything our server keeps about your account: your address, your devices, the places you marked, and the reports, photos, places and suggestions you sent. A report, photo or place holds where it was made, unless you said no. |
+| `page.export.notes` | Everything our server keeps about your account: your address, your devices, the places you marked, and the reports, photos, comments, places and suggestions you sent. A report, photo or place holds where it was made, unless you said no. |
 | `page.home.title` | Interesting Rocks |
 | `list.partial` | Showing the {n} nearest the middle of the map. |
 | `card.seen.osm_link` | see the map entry |
@@ -3905,6 +4168,17 @@ accepted one); `page.rules.places_*` are the part of the rules for places under 
 when a place is not accepted or is taken off the map are the app's own `place_mine.reason.*` (S-08), the words its
 sender reads, as for photos: one key, so the reviewer chooses exactly what the sender will be told.
 
+The words for comments (REQ-22 stage B, comments.md sections 4.2, 4.6 and 6): `mail.notice.comments_*` and
+`mail.notice.comment_flags_*` are two more kinds the review notice counts, joined as the others; `page.review.comment.*`
+are the "Comments" review page (`tab` is the tab on every review page while comments are on, `waiting` and
+`reported_tab` its two tabs, `check_*` the checklist, `flag.*` the reasons of a report of a comment, shortened from the
+app's `comment_flag.*`); its text flags reuse `page.review.flags` and `page.review.flag.*`, and Mute and Undo reuse
+`page.review.mute` and `page.review.undo`. `page.rules.comments_*` are the part of the rules for comments under
+`page.rules.comments_head`, served at `/rules` and shown by the app with the others, whose title now names all three.
+The reasons the reviewer chooses from when a comment is not used are the app's own `comment.reason.*` (S-08), the words
+its writer reads ("It was not used because {reason}."), as for photos and places: one key, so the reviewer chooses
+exactly what the writer will be told.
+
 Tests:
 - [server] approve, delete and privacy pages and both mails use exactly these words (read from the shared file)
 - [server] the sign-in page changes nothing on a GET and only its button approves (REQ-07)
@@ -3915,7 +4189,7 @@ S-01 start-up and first start; S-02 menu; S-03 map; S-04 location; S-05 layers a
 S-07 list; S-08 place card; S-09 photo viewer; S-10 which way; S-11 your places; S-12 log a visit; S-13 my
 reports; S-14 sign in; S-15 account and delete; S-16 nearby alerts; S-17 nearby card; S-18 notifications; S-19
 data updates; S-20 settings; S-21 about, credits, licences, privacy; S-22 suggest a data source; S-23 developer
-corner; S-24 dialogs, snackbars, errors, links; S-25 the advertisement slot; S-26 add a place.
+corner; S-24 dialogs, snackbars, errors, links; S-25 the advertisement slot; S-26 add a place; S-27 add a comment.
 
 ## Tests
 
@@ -4054,6 +4328,11 @@ Every test named in this document, by level (section in brackets). Names are the
 - pick mode for a new place: Use my position needs 50 m; outside the box refused (CT-PLACE-02) [S-26]
 - the form: the nearby list and "This is the one"; the open layers and "I am not sure", the closed line; the name and note rules; the fix tick only by hand (CT-PLACE-03) [S-26]
 - the Menu row and the list's line hidden while `features.places` is absent (CT-PLACE-06) [S-26]
+- the card's comments: others' with byline and the licence line linked to the deed, Report only on others', own ones in each state with Remove, the offline, loading, failed and none lines; no section while `features.comments` is absent (CT-COMMENT-03) [S-08]
+- Report this comment: six reasons, the note, the hide tick, the offline line, the contact (CT-COMMENT-04) [S-09]
+- My reports' Comments tab; Settings' hidden row; Account's name row; About's rules row while only comments are on (CT-COMMENT-05) [S-13]
+- the agreement for comments: the name filled in or asked, "I agree" records the version, the time and the name, "Not now" makes nothing, a raised version asks again (CT-COMMENT-01) [S-27]
+- Add a comment: the counter, 2 to 500, the public line with the name, discard asked only with text, Send saves and scrolls to the comment (CT-COMMENT-02) [S-27]
 
 ### browser e2e (39)
 

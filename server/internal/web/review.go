@@ -74,6 +74,8 @@ type ReviewPage struct {
 	PhotoTabs *PhotoTabs
 	// PlacesTab, set only while places are on, is the tab of the new places page ("" leaves the page as it was).
 	PlacesTab string
+	// CommentsTab, set only while comments are on, is the tab of the comments page ("" leaves the page as it was).
+	CommentsTab string
 }
 
 // PlacesTab is the words of the New places tab on every review page while places are on, else "".
@@ -82,6 +84,14 @@ func PlacesTab(on bool) string {
 		return ""
 	}
 	return webtext.Get("page.review.place.tab")
+}
+
+// CommentsTab is the words of the Comments tab on every review page while comments are on, else "".
+func CommentsTab(on bool) string {
+	if !on {
+		return ""
+	}
+	return webtext.Get("page.review.comment.tab")
 }
 
 // PhotoTabs are the links to the photo review pages, and the space warning ("" for none).
@@ -125,7 +135,7 @@ form.inline{display:inline}
 <body>
 <main>
 <h1>{{.T.title}}</h1>
-<p><a href="/review/suggestions">{{.T.to_suggestions}}</a>{{with .PhotoTabs}} · <a href="/review/photos">{{.Photos}}</a> · <a href="/review/flags">{{.Flags}}</a>{{end}}{{if .PlacesTab}} · <a href="/review/places">{{.PlacesTab}}</a>{{end}}</p>
+<p><a href="/review/suggestions">{{.T.to_suggestions}}</a>{{with .PhotoTabs}} · <a href="/review/photos">{{.Photos}}</a> · <a href="/review/flags">{{.Flags}}</a>{{end}}{{if .PlacesTab}} · <a href="/review/places">{{.PlacesTab}}</a>{{end}}{{if .CommentsTab}} · <a href="/review/comments">{{.CommentsTab}}</a>{{end}}</p>
 {{with .PhotoTabs}}{{if .SpaceLow}}<p class="notice">{{.SpaceLow}}</p>
 {{end}}{{end}}{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>
 {{end}}<form method="get" action="/review" class="row">

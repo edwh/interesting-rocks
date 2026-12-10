@@ -32,6 +32,8 @@ type SuggestionsPage struct {
 	T        map[string]string
 	// PlacesTab is the New places tab while places are on ("" for none).
 	PlacesTab string
+	// CommentsTab is the Comments tab while comments are on ("" for none).
+	CommentsTab string
 }
 
 var suggestionsTpl = template.Must(template.New("suggestions").Parse(`<!DOCTYPE html>
@@ -61,7 +63,7 @@ a{color:#1d4f91}
 <body>
 <main>
 <h1>{{.T.title}}</h1>
-<p><a href="/review">{{.T.to_queue}}</a>{{if .PlacesTab}} · <a href="/review/places">{{.PlacesTab}}</a>{{end}}</p>
+<p><a href="/review">{{.T.to_queue}}</a>{{if .PlacesTab}} · <a href="/review/places">{{.PlacesTab}}</a>{{end}}{{if .CommentsTab}} · <a href="/review/comments">{{.CommentsTab}}</a>{{end}}</p>
 <form method="get" action="/review/suggestions" class="row">
 <label for="status">{{.T.show}}</label>
 <select id="status" name="status">{{range .Statuses}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>

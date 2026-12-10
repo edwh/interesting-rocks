@@ -153,6 +153,8 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
         OWNER_CONTACT_EMAIL: OWNER_CONTACT,
         // Adding a place on as well (new-places.md 4.6), as the live server will run: E03 says places too.
         PLACES_ENABLED: '1',
+        // Comments on as well (comments.md 4.7), as the live server will run: E03 says comments too.
+        COMMENTS_ENABLED: '1',
     }
     server = spawn(bin, ['serve'], { cwd: root, stdio: ['ignore', log, log], env: { ...process.env, ...settings } })
     // The server's other commands (export-corrections, for the round trip of an added place) run with the same settings.

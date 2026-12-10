@@ -2,6 +2,7 @@
 // marksJob.ts. Each is a few lines because the work is in DeviceIdentity and ReportOutbox.
 
 import type { DeviceIdentity } from '../auth/device'
+import type { CommentOutbox } from '../comments/outbox'
 import type { PhotoOutbox } from '../photos/outbox'
 import type { PlaceOutbox } from '../proposals/outbox'
 import type { ReportOutbox } from '../reports/outbox'
@@ -64,6 +65,29 @@ export class PlacesJob implements SyncJob {
   async run(_ctx: SyncJobContext): Promise<JobResult> {
     if (!this.places.isEnabled()) return { skipped: 'places_off' }
     await this.places.sendDue()
+    return {}
+  }
+}
+
+/**
+ * The comments the person wrote (comments.md section 3.2), run after `places`: queued comments one at a time, oldest first,
+ * then queued removals, then the refresh from E47 when asked. Needs the network and a sign-in. With the server's feature flag
+ * off (or not yet read) it does nothing at all and asks nothing.
+ */
+export class CommentsJob implements SyncJob {
+  readonly name = 'comments'
+  readonly needsNetwork = true
+  readonly needsSignIn = true
+  private readonly comments: Pick<CommentOutbox, 'sendDue' | 'hasWork' | 'isEnabled'>
+  constructor(comments: Pick<CommentOutbox, 'sendDue' | 'hasWork' | 'isEnabled'>) {
+    this.comments = comments
+  }
+  hasWork(): Promise<boolean> {
+    return this.comments.hasWork()
+  }
+  async run(_ctx: SyncJobContext): Promise<JobResult> {
+    if (!this.comments.isEnabled()) return { skipped: 'comments_off' }
+    await this.comments.sendDue()
     return {}
   }
 }

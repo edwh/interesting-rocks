@@ -77,9 +77,18 @@ Facts from outside, checked 8 December 2026:
 | E42 | `GET /v1/review/places` | reviewer | 19.4 |
 | E43 | `POST /v1/review/places/decisions` | reviewer | 19.5 |
 | E44 | pages: `/review/places`, `/review/places/decide` (and the places part of `/rules`) | reviewer by cookie / anyone | 19.6 |
+| E45 | `POST /v1/comments` | account | 20.1 |
+| E46 | `GET /v1/places/{placeId}/comments` | device | 20.2 |
+| E47 | `GET /v1/me/comments` | account | 20.3 |
+| E48 | `DELETE /v1/comments/{id}` | account | 20.4 |
+| E49 | `POST /v1/comments/{key}/flags` | device | 20.5 |
+| E50 | `GET /v1/review/comments`, `GET /v1/review/comment-flags` | reviewer | 20.6 |
+| E51 | `POST /v1/review/comments/decisions` | reviewer | 20.7 |
+| E52 | pages: `/review/comments`, `/review/comments/decide` (and the comments part of `/rules`) | reviewer by cookie / anyone | 20.8 |
 
 E29 to E38 exist only while the server's `PHOTOS_ENABLED` is `1`; otherwise every one of them is 404 like any unknown path,
-and E03 carries no `features` (section 18). E39 to E44 exist only while `PLACES_ENABLED` is `1`, by the same rule (section 19).
+and E03 carries no `features` (section 18). E39 to E44 exist only while `PLACES_ENABLED` is `1`, by the same rule (section 19),
+and E45 to E52 only while `COMMENTS_ENABLED` is `1` (section 20).
 
 ## 2. Errors
 
@@ -121,6 +130,8 @@ branch on `error`. `field` (a dotted path such as `position.lat`) and `reason` (
 | 503 | `photos_full` | The server has no room for new photos; `Retry-After: 21600`. |
 | 409 | `place_limit` | A new-place limit (section 19.1): `reason` is `pending` (20 waiting; the app tries again after 6 hours) or `total` (500 held). |
 | 409 | `place_exists` | The account already has a waiting or accepted place of the same name within 25 m (section 19.1). |
+| 409 | `comment_limit` | A comment limit (section 20; `design/comments.md` 4.4): `reason` is `per_place` (5 held on one place), `pending` (20 waiting; the app tries again after 6 hours) or `total` (500 held). |
+| 409 | `comment_exists` | The account already has a waiting or accepted comment of the same words on that place (section 20). |
 
 **D-API-10. Client retry rule** (REQ-08; the outbox and the sync queue follow it; fixture `core/fixtures/auth/error-codes.json`
 holds this table and both test suites read it):
@@ -216,7 +227,8 @@ the app shows a link to the review pages; the server checks the allow-list again
 `PHOTOS_ENABLED` set the body also carries `"features": { "photos": true }`, signed in or not; the app shows photos (the Photos row
 of Log a visit, people's photos on the card) only when it is there (section 18). With `PLACES_ENABLED` set it carries
 `"places": true` beside it (`{ "photos": true, "places": true }` with both on); the app shows Add a place only then (section 19).
-With neither on there is no `features` key at all. Tests:
+With `COMMENTS_ENABLED` set it carries `"comments": true` beside them; the app shows the card's Comments section only then
+(section 20). With none on there is no `features` key at all. Tests:
 `TestMe_AnonymousDevice`, `TestMe_ShowsEmailEvenIfAppNeverPolled`, `TestMe_ReviewerFlagFollowsAllowList`.
 
 ### 5.2 E04 `POST /v1/auth/start`
@@ -738,6 +750,18 @@ are not in the export. Tests: SV-PHOTO-18.
 own proposal oldest first, each exactly the E40 item (section 19.2), the note and the phone's position (`fix`) included.
 Released proposals belong to nobody and are not in it. Tests: SV-PLACE-12.
 
+**Comments** (section 20, `design/comments.md` 4.7): by the same rule with `COMMENTS_ENABLED`, the export has `"comments"`, every
+own comment in every state, oldest first:
+
+```json
+"comments": [ { "id": "01a2554f-…", "key": "Jm3x9Qe2kTzA1bC4dE5fGh", "place": { "id": "goldsworthy-12", "layer": "goldsworthy",
+                "name": "Sheepfold at Rydal" }, "day": "2026-12-08", "text": "The fold is in good repair. …", "credit": "Jo Bloggs",
+                "licence": "CC-BY-SA-4.0", "agreement": { "version": 1, "at": "2026-12-08T10:50:00Z" }, "state": "rejected",
+                "reason": "personal", "createdDay": "2026-12-08", "decidedDay": "2026-12-09" } ]
+```
+
+`text` is `""` once removed (a removed comment is listed until its row goes, 30 days later). Tests: SV-COMMENT-13.
+
 Tests: `TestExport_ContainsEverythingStored` (compares against a list of every table that holds the person's rows), `TestExport_OnlyOwnData`,
 `TestExport_DeletedAccountGets401or403`.
 
@@ -1243,7 +1267,7 @@ and their own answers do not change. Tests: SV-PLACE-08, 09.
 |---|---|---|
 | `/review/places` | GET | The tab Waiting (the queue as HTML, 20 a page): per place the name, the layer chosen or not sure, the position with its method and accuracy, where the phone was (distance, direction, accuracy), each with a `geo:` link (decision I-33); the places on the map nearby as the phone showed them, with the data version; other proposals nearby; the note with its text flags; the days seen and sent; the sender's handle and history; the form of E43 with name, layer (the 18, the sent one chosen), latitude, longitude and description filled; Accept; a reason and Not accept; Mute; and the reviewer's rejections of the last 24 hours with Undo. `?tab=accepted`: the accepted places, newest decided first, each saying whether it is exported, with a reason and Take off the map, and Undo while not exported. |
 | `/review/places/decide` | POST | Form (`item`, `decision`, `name`, `layer`, `lat`, `lon`, `about`, `reason`, `back`, `csrf`): E43, then back to the tab with the result. An empty name or position keeps the sent one. CSRF, origin and `Referrer-Policy: same-origin` as the other review forms. |
-| `/rules` | GET | Anyone, while photos or places are on: the rules for photos (while photos are on), then the part for places (`page.rules.places_*`, while places are on). |
+| `/rules` | GET | Anyone, while photos, places or comments are on: the rules for photos (while photos are on), then the part for places (`page.rules.places_*`, while places are on), then the part for comments (`page.rules.comments_*`, while comments are on; section 20.8). |
 
 Every review page (`/review`, `/review/suggestions`, `/review/photos`, `/review/flags`, `/review/places`) has the tab "New places"
 while places are on. The page draws no image. Session, cookie and CSRF as in section 16. Tests: SV-PLACE-07.
@@ -1255,6 +1279,159 @@ and exported places taken down since into `"removed"` (version 3); `scripts/laye
 `scripts/layers/app-places.json`, and `scripts/build-layers.mjs` adds each to its layer under its `ir-` id, credited "Places
 added through Interesting Rocks (CC0)." in the layer's attribution (`design/new-places.md` 5). Until the owner's next data
 update an accepted place is seen only by its sender (E40). Tests: SV-PLACE-13, 14, DB-PLACE-01 to 04.
+
+## 20. Comments on a place (REQ-22)
+
+The design, the reasons and the app's side are in `design/comments.md` (decisions I-47 to I-52); this section is the wire
+contract of what the server has (build steps 2 and 3 of that file). Everything here exists only while `COMMENTS_ENABLED` is
+`1`: otherwise E45 to E52 are 404 and E03 does not name `comments`. A comment is in one of the states `pending` (when sent),
+`accepted`, `rejected`, `removed` (by its writer), `taken_down` and `expired` (90 days undecided); only an `accepted` one is
+ever seen by anyone but its writer and the reviewer. A comment is plain text: the server never makes markup, a link or a
+mention of it, and every page shows it as text.
+
+### 20.1 E45 `POST /v1/comments`
+
+Account; limit `comment_user` (a bucket of 10, refilling 1 a minute, per account: 429). JSON body, at most 16 KB. Fixtures:
+`core/fixtures/comments/records.json` (every valid record with its canonical form, hash and text flags, every invalid one with its
+answer; its `about` holds the order of the checks and every rule), read by both the app's and the server's tests.
+
+```json
+{ "v": 1, "id": "01a2554f-7380-7c1d-8e2f-3a4b5c6d7e8f",
+  "place": { "id": "goldsworthy-12", "layer": "goldsworthy", "name": "Sheepfold at Rydal", "pos": [54.45123, -2.99871] },
+  "day": "2026-12-08", "text": "The fold is in good repair. Park in the lay-by and follow the wall uphill for ten minutes.",
+  "credit": "Jo Bloggs", "licence": "CC-BY-SA-4.0", "agreement": { "version": 1, "atMs": 1796727000000 } }
+```
+
+| Field | Rule |
+|---|---|
+| `v`, `id`, `place`, `day` | As a report's and a photo's (section 8.0): `v` the integer 1 (else 422 `bad_value`); `id` a lower-case UUIDv7, its time from 2026 to a day ahead; `place.id` and `place.layer` by D-API-08; `place.name` 1 to 200 characters after NFC and trimming, no control character; `place.pos` `[lat, lon]` rounded to 5 decimals inside the box of the map; `day` a real date from 400 days back to a day ahead. |
+| `text` | NFC, then trimmed of spaces, tabs and line ends at both ends; 2 to 500 characters (`bad_length`); at least one letter or digit (`bad_format`); no control, direction-changing or invisible character, the line feed and the joiners U+200C and U+200D allowed (`control_char`); at most 8 line feeds (`too_many_lines`). The rules and the functions of a report's note. A web address, an email address or a phone number (seven or more digits) is not refused: it is flagged for the reviewer. |
+| `credit` | As a photo's: 2 to 40 characters after NFC and trimming, letters, digits, spaces and `.-'’` only, never `@` or `://`. |
+| `licence` | Exactly `CC-BY-SA-4.0` (else `bad_value`). |
+| `agreement` | `version` must be the server's `COMMENT_AGREEMENT`, else 422 `agreement_outdated` (`field: "agreement.version"`, `reason: "bad_value"`); `atMs` any positive integer. |
+
+Every field is required. Checks run in the order of the record and the first failure is the answer; a missing field or a value of
+the wrong JSON type is 400 `bad_request` (`reason` `missing` or `wrong_type`), a well-typed value that breaks a rule is 422
+`invalid` with `field` and `reason`. Unknown fields at any level are dropped (a `client` block too). The record is stored in its
+canonical form (a report's), and its SHA-256 is the idempotency check (D-API-35): the same account, `id` and hash is 200 with the
+stored item; the same account and `id` with another hash is 409 `id_conflict`. Ids are the account's own: another account may
+use the same id for its own comment. Then the limits, counted in the same transaction as the insert, in this order:
+
+| Limit | Value | Answer |
+|---|---|---|
+| Per account per day | 10 created in the last 24 hours, removed ones included | 429 `rate_limited`, Retry-After until the oldest is 24 hours old |
+| Waiting | 20 `pending` | 409 `comment_limit`, `reason: "pending"` |
+| On one place | 5 `pending` or `accepted` with the same `place.id` | 409 `comment_limit`, `reason: "per_place"` |
+| In all | 500 `pending` or `accepted` | 409 `comment_limit`, `reason: "total"` |
+| Duplicate of one's own | a `pending` or `accepted` comment of the account on the same `place.id` whose text folds to the same (lower case, letters and digits only) | 409 `comment_exists` |
+
+Response 201 (200 for a repeat): `{ "comment": <the E47 item> }`, `state` `pending`. Errors: 400, 401, 403, 409 (`id_conflict`,
+`comment_limit`, `comment_exists`), 413, 415, 422 (`invalid`, `agreement_outdated`), 426, 429. A muted writer is answered exactly
+the same. Tests: SV-COMMENT-02 to 04 (`server/internal/api/comments_test.go`, `server/internal/comments/`).
+
+### 20.2 E46 `GET /v1/places/{placeId}/comments`
+
+Device (no account needed). The place's accepted comments that are not hidden, of accounts neither muted nor the store
+reviewer's, newest `day` first, then the newest sent first, at most 20. A bad place id is 400.
+
+```json
+{ "comments": [ { "key": "Jm3x9Qe2kTzA1bC4dE5fGh", "text": "The fold is in good repair. …", "credit": "Jo Bloggs",
+                  "licence": "CC-BY-SA-4.0", "day": "2026-12-08", "author": "x7Qm2LkP0aZr" } ],
+  "more": false, "day": "2026-12-08" }
+```
+
+`author` is exactly E33's for the same account (one function makes both), so a phone's list of hidden people hides their
+photos and comments alike, and it is unlinkable to the review handle. `more` is true when the place has more than 20 such
+comments; `day` is the server's date. No id, position, email or handle. Computed from the database on each request: a
+decision, a removal, a mute or a third report takes effect on the next. Tests: SV-COMMENT-05.
+
+### 20.3 E47 `GET /v1/me/comments?cursor=&limit=`
+
+Account. The caller's own comments in every state, newest first; `limit` 1 to 500, default 100; `next` is `null` on the last
+page; a cursor the server did not give is 400.
+
+```json
+{ "comments": [ { "id": "01a2554f-7380-7c1d-8e2f-3a4b5c6d7e8f", "key": "Jm3x9Qe2kTzA1bC4dE5fGh", "placeId": "goldsworthy-12",
+                  "place": { "name": "Sheepfold at Rydal", "layer": "goldsworthy" }, "day": "2026-12-08",
+                  "text": "The fold is in good repair. …", "credit": "Jo Bloggs", "state": "rejected", "reason": "personal",
+                  "createdDay": "2026-12-08", "decidedDay": "2026-12-09" } ],
+  "next": null }
+```
+
+`reason` is the reject reason code (E51) or `null`; `decidedDay` the day of the last decision, expiry or removal, else `null`;
+`text` is `""` once removed. A removed comment is listed for 30 days, then its row is deleted. Tests: SV-COMMENT-06.
+
+### 20.4 E48 `DELETE /v1/comments/{id}`
+
+Account. The writer removes a comment, in any state: it becomes `removed`, its text is cleared, and it leaves E46 at once.
+Idempotent: 200 `{ "comment": <item> }` each time while the row is kept. Unknown or another account's id: 404 (the phone treats
+it as done). Tests: SV-COMMENT-06.
+
+Deleting the account (E21) deletes every comment of it, accepted ones too, and the reports of comments its devices made
+(decision I-51); E21's `removed` is unchanged. Tests: SV-COMMENT-12.
+
+### 20.5 E49 `POST /v1/comments/{key}/flags`
+
+Device (no account needed); limit `flag_device`, the one limiter of E34: 10 reports an hour per device, photos and comments
+together. Body at most 4 KB: `{ "reason": "spam", "note": "…" }`. `reason` is one of `offensive`, `private`, `spam`, `misleading`,
+`unlawful`, `other` (missing 400, else 422 `bad_value`); `note` is optional, cleaned, at most 300 characters (`bad_length`) and
+with no control, direction-changing or invisible character (`control_char`), exactly as E34's. One report per device and
+comment: a repeat is 200 and changes nothing. When three devices have open reports on a comment it is hidden from everyone until
+the reviewer decides. 200 `{ "ok": true }` for the key of any accepted comment, hidden or not; any other key (unknown, pending,
+rejected, removed, taken down) is 404 with the same body. Tests: SV-COMMENT-07.
+
+### 20.6 E50 `GET /v1/review/comments?cursor=&limit=` and `GET /v1/review/comment-flags`
+
+Reviewer (section 13). The queue: pending comments of accounts neither muted nor the store reviewer's, oldest first; `limit`
+1 to 100, default 50; `next` is the server number of the last item (`null` on the last page); a cursor the server did not give
+is 400; `pending` counts the whole queue.
+
+```json
+{ "comments": [ { "key": "Jm3x9Qe2kTzA1bC4dE5fGh", "author": "a1b2c3", "credit": "Jo Bloggs",
+                  "place": { "id": "goldsworthy-12", "layer": "goldsworthy", "name": "Sheepfold at Rydal", "pos": [54.45123, -2.99871] },
+                  "day": "2026-12-08", "createdDay": "2026-12-08", "text": "Call 0161 496 0000 or see www.example.org …",
+                  "flags": ["url", "phone"], "hidden": false } ],
+  "next": null, "pending": 1 }
+```
+
+`author` is the review handle (section 13), never E46's; `place.pos` is the pin as the writer's phone showed it; `flags` names a
+web address, an email address or a phone number found in the text (`url`, `email`, `phone`). The reported list,
+`GET /v1/review/comment-flags`: accepted comments with open reports, one entry a comment, the longest waiting first, at most 100,
+`{ "comments": [ <the item above> + { "devices": 3, "reasons": ["offensive", "private"], "notes": ["…"], "firstDay": "2026-12-08",
+"latestDay": "2026-12-09" } ] }`: how many devices reported it, the reasons given (each once, in E49's order), the words typed,
+and the days of the first and the latest report; `hidden` is true once three devices' reports hide it. Tests: SV-COMMENT-08.
+
+### 20.7 E51 `POST /v1/review/comments/decisions`
+
+Reviewer. One decision a request, body at most 1 KB: `{ "key": "Jm3x9Qe2kTzA1bC4dE5fGh", "decision": "reject", "reason": "personal" }`.
+There is no field for a changed text: a comment is accepted as written or not at all (a `text` sent is ignored, as any unknown
+field).
+
+| `decision` | From | Effect |
+|---|---|---|
+| `accept` | `pending` | `accepted`: in E46 on the next request. |
+| `reject` | `pending` | `rejected`; `reason` required (`bad_reason`): `personal`, `offensive`, `advert`, `off_topic`, `unsafe`, `copied`, `rules`. The writer sees the reason (E47) and keeps the text. |
+| `keep` | `accepted` with open reports | The open reports are answered kept and the comment is shown again. |
+| `take_down` | `accepted` | `taken_down`, its open reports answered so; out of E46 at once; the writer keeps the text. |
+| `undo` | `accepted` or `rejected` | The latest accept, keep or reject of the comment, within 24 hours: an accept or a reject back to `pending` (the reason goes), a keep's reports open again (and the comment hidden again while three devices report it). Otherwise `cannot_undo`. A take-down cannot be undone. |
+
+Response 200 `{ "key": "…", "state": "rejected", "reason": "personal", "hidden": false }`, or 200 `{ "key": "…", "error": "…" }`
+with an item error and nothing changed: `not_found`, `not_pending` (not in a state the decision applies to), `bad_decision`,
+`bad_reason`, `cannot_undo`. A missing `key` or `decision` is 400. The writer is never told who decided. Muting is E24 by the
+handle: the writer's accepted comments leave E46 and their pending ones the queue and the notice at once; their own answers do
+not change; unmute restores. Tests: SV-COMMENT-09, 10.
+
+### 20.8 E52 pages
+
+| Path | Method | Behaviour |
+|---|---|---|
+| `/review/comments` | GET | The tab Waiting (the queue as HTML, 20 a page): per comment the place's name, layer and id, the checklist (`page.review.comment.check_*`), the text in a block that keeps its line breaks (`white-space: pre-line`, `dir="auto"`, escaped, never a link), the days written and sent with the writer's handle, the credit, the text flags; Accept, and Do not use with a reason (the app's `comment.reason.*` words); Mute; and the reviewer's accepts and rejections of the last 24 hours with Undo. `?tab=reported`: the accepted comments with open reports, each with how many phones, the reasons and the words typed, whether it is hidden, Keep it shown and Take it down, and the keeps of the last 24 hours with Undo. There is no field to change a text. |
+| `/review/comments/decide` | POST | Form (`key`, `decision`, `reason`, `back`, `csrf`): E51, then back to the tab with the result (`?done=`). CSRF, origin and `Referrer-Policy: same-origin` as the other review forms. |
+| `/rules` | GET | Anyone, while photos, places or comments are on: after the other parts, the part for comments (`page.rules.comments_*`) while comments are on, with `OWNER_CONTACT_EMAIL`. |
+
+Every review page (`/review`, `/review/suggestions`, `/review/photos`, `/review/flags`, `/review/places`, `/review/comments`) has
+the tab "Comments" while comments are on. No page draws an image: `default-src 'none'` as the other pages. The review notice
+counts new comments and newly reported comments as two kinds of their own (`design/server.md` 8.6). Tests: SV-COMMENT-11, 14.
 
 ## Tests
 

@@ -60,6 +60,7 @@ describe('what this phone hides (AU-PHOTO-06)', () => {
     expect(readHidden({ v: 1, photos: ['k1', 7, 'k1'], authors: [null, 'a'], flags: [{ key: 'k1', reason: 'other', at: 1 }, { key: 2 }] })).toEqual({
       v: 1,
       photos: ['k1'],
+      comments: [],
       authors: ['a'],
       flags: [{ key: 'k1', reason: 'other', at: 1 }],
     })

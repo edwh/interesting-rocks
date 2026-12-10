@@ -43,6 +43,10 @@ export function createAccountAccess(d: AccessDeps): AccountAccess {
     get places() {
       return account.current()?.places ?? null
     },
+    commentsOn: computed(() => account.commentsOn),
+    get comments() {
+      return account.current()?.comments ?? null
+    },
     sync: {
       registerJob: (job) => sync.register(job),
       trigger: (reason) => sync.trigger(reason),

@@ -234,6 +234,39 @@ export const MIGRATIONS: readonly Migration[] = [
       'CREATE INDEX my_places_account ON my_places(account, created_at)',
     ],
   },
+  {
+    id: 7,
+    name: 'my_comments',
+    statements: [
+      // the comments the person wrote on places (comments.md section 3.1, REQ-22): queued on this phone, sent one at a time under
+      // the account they were written under, or learnt of from the server (E47) for one written on another phone. state: queued,
+      // sending, sent, failed, removing; a row the server says is removed is deleted. body is the E45 record as sent (it holds the
+      // person's words); place_snapshot is JSON {name, layer, pos}, so the row is listed even if the place leaves the data; text
+      // is as sent, then as the server holds it, '' once removed there. server_key marks the own comment in E46's list.
+      `CREATE TABLE my_comments(
+  client_id TEXT PRIMARY KEY NOT NULL,
+  account TEXT,
+  state TEXT NOT NULL,
+  body TEXT NOT NULL,
+  place_id TEXT NOT NULL,
+  place_snapshot TEXT NOT NULL,
+  text TEXT NOT NULL,
+  credit TEXT NOT NULL,
+  day TEXT NOT NULL,
+  server_key TEXT,
+  server_state TEXT,
+  reason TEXT,
+  decided_day TEXT,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  next_attempt_at INTEGER,
+  last_error TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+)`,
+      'CREATE INDEX my_comments_account ON my_comments(account, created_at)',
+      'CREATE INDEX my_comments_place ON my_comments(place_id, created_at)',
+    ],
+  },
 ]
 
 /** The database was written by a newer app: never write to it. */

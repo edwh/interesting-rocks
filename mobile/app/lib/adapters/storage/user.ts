@@ -5,10 +5,13 @@ import { migrateUserDb } from '@rocks/core/data'
 import type {
   AlertEventRow,
   LinkRow,
+  MyCommentPatch,
+  MyCommentRow,
   MyPhotoPatch,
   MyPhotoRow,
   MyPlacePatch,
   MyPlaceRow,
+  NewMyCommentRow,
   NewMyPhotoRow,
   NewMyPlaceRow,
   NewOutboxRow,
@@ -144,6 +147,28 @@ function toMyPlace(r: Row): MyPlaceRow {
     updatedAt: num(r.updated_at),
   }
 }
+function toMyComment(r: Row): MyCommentRow {
+  return {
+    clientId: String(r.client_id),
+    account: optStr(r.account),
+    state: String(r.state),
+    body: String(r.body),
+    placeId: String(r.place_id),
+    placeSnapshot: String(r.place_snapshot),
+    text: String(r.text),
+    credit: String(r.credit),
+    day: String(r.day),
+    serverKey: optStr(r.server_key),
+    serverState: optStr(r.server_state),
+    reason: optStr(r.reason),
+    decidedDay: optStr(r.decided_day),
+    attempts: num(r.attempts),
+    nextAttemptAt: optNum(r.next_attempt_at),
+    lastError: optStr(r.last_error),
+    createdAt: num(r.created_at),
+    updatedAt: num(r.updated_at),
+  }
+}
 function toMyPhoto(r: Row): MyPhotoRow {
   return {
     clientId: String(r.client_id),
@@ -247,6 +272,18 @@ const MY_PLACE_COLUMNS = {
   finalLon5: 'final_lon5',
   onMap: 'on_map',
   markVisited: 'mark_visited',
+  attempts: 'attempts',
+  nextAttemptAt: 'next_attempt_at',
+  lastError: 'last_error',
+} as const
+const MY_COMMENT_COLUMNS = {
+  state: 'state',
+  body: 'body',
+  text: 'text',
+  serverKey: 'server_key',
+  serverState: 'server_state',
+  reason: 'reason',
+  decidedDay: 'decided_day',
   attempts: 'attempts',
   nextAttemptAt: 'next_attempt_at',
   lastError: 'last_error',
@@ -463,6 +500,7 @@ class SqlUserStore implements UserStoreWithWipe {
       await tx.run(`INSERT OR IGNORE INTO accounts_aside(sync_id, since) SELECT DISTINCT account, ? FROM reports WHERE account IS NOT NULL AND account IS NOT ${OWNER}`, [now, OWNER_KEY])
       await tx.run(`INSERT OR IGNORE INTO accounts_aside(sync_id, since) SELECT DISTINCT account, ? FROM my_photos WHERE account IS NOT ${OWNER}`, [now, OWNER_KEY])
       await tx.run(`INSERT OR IGNORE INTO accounts_aside(sync_id, since) SELECT DISTINCT account, ? FROM my_places WHERE account IS NOT NULL AND account IS NOT ${OWNER}`, [now, OWNER_KEY])
+      await tx.run(`INSERT OR IGNORE INTO accounts_aside(sync_id, since) SELECT DISTINCT account, ? FROM my_comments WHERE account IS NOT NULL AND account IS NOT ${OWNER}`, [now, OWNER_KEY])
       await tx.run('UPDATE accounts_aside SET since = ? WHERE since IS NULL', [now])
       await tx.run(`DELETE FROM accounts_aside WHERE sync_id IS ${OWNER}`, [OWNER_KEY])
       const old = await tx.all<{ sync_id: string }>('SELECT sync_id FROM accounts_aside WHERE since <= ? ORDER BY sync_id LIMIT 500', [now - maxAgeMs])
@@ -473,6 +511,7 @@ class SqlUserStore implements UserStoreWithWipe {
         // the photos' files go after, by PhotoOutbox.sweepFiles (a file is not a row of this database)
         await tx.run('DELETE FROM my_photos WHERE account = ?', [id])
         await tx.run('DELETE FROM my_places WHERE account = ?', [id])
+        await tx.run('DELETE FROM my_comments WHERE account = ?', [id])
         await tx.run('DELETE FROM accounts_aside WHERE sync_id = ?', [id])
       }
       return old.length
@@ -633,6 +672,62 @@ class SqlUserStore implements UserStoreWithWipe {
   }
   async deleteMyPlace(clientId: string): Promise<void> {
     await this.db.run('DELETE FROM my_places WHERE client_id = ?', [clientId])
+  }
+
+  // ---- the person's own comments (migration 7, comments.md section 3.1) --------------------------------------
+
+  async insertMyComment(r: NewMyCommentRow): Promise<void> {
+    if (r.account === null || r.account === '') throw new RangeError('a comment is written only under a signed-in account')
+    if (r.placeId === '') throw new RangeError('a comment needs a place')
+    await this.db.run(
+      `INSERT INTO my_comments(client_id, account, state, body, place_id, place_snapshot, text, credit, day, server_key, server_state, reason, decided_day, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        r.clientId, r.account, r.state, r.body, r.placeId, r.placeSnapshot, r.text, r.credit, r.day,
+        r.serverKey ?? null, r.serverState ?? null, r.reason ?? null, r.decidedDay ?? null, r.createdAt, r.createdAt,
+      ],
+    )
+  }
+  async getMyComment(clientId: string): Promise<MyCommentRow | null> {
+    const rows = await this.db.all('SELECT * FROM my_comments WHERE client_id = ? LIMIT 1', [clientId])
+    return rows[0] === undefined ? null : toMyComment(rows[0])
+  }
+  async listMyComments(o: { account?: string | null; placeId?: string; states?: readonly string[]; limit: number }): Promise<MyCommentRow[]> {
+    const limit = limitOf('listMyComments', o.limit, MAX_PAGE)
+    let sql = 'SELECT * FROM my_comments WHERE 1 = 1'
+    const params: SqlValue[] = []
+    if (o.account === null) {
+      // signed out: the last account's (the one whose marks this phone holds), none when there is none
+      sql += ` AND account = ${OWNER}`
+      params.push(OWNER_KEY)
+    } else if (o.account !== undefined) {
+      sql += ' AND account = ?'
+      params.push(o.account)
+    }
+    if (o.placeId !== undefined) {
+      sql += ' AND place_id = ?'
+      params.push(o.placeId)
+    }
+    if (o.states !== undefined) {
+      if (o.states.length === 0) return []
+      sql += ` AND state IN (${marks(o.states.length)})`
+      params.push(...o.states)
+    }
+    return (await this.db.all(`${sql} ORDER BY created_at DESC, client_id LIMIT ?`, [...params, limit])).map(toMyComment)
+  }
+  async nextMyCommentToSend(account: string, now: number): Promise<MyCommentRow | null> {
+    const rows = await this.db.all(
+      'SELECT * FROM my_comments WHERE state = ? AND account = ? AND (next_attempt_at IS NULL OR next_attempt_at <= ?) ORDER BY created_at, client_id LIMIT 1',
+      ['queued', account, now],
+    )
+    return rows[0] === undefined ? null : toMyComment(rows[0])
+  }
+  async updateMyComment(clientId: string, patch: MyCommentPatch, now: number): Promise<void> {
+    const s = setClause(patch, MY_COMMENT_COLUMNS)
+    await this.db.run(`UPDATE my_comments SET ${s.sql === '' ? '' : `${s.sql}, `}updated_at = ? WHERE client_id = ?`, [...s.params, now, clientId])
+  }
+  async deleteMyComment(clientId: string): Promise<void> {
+    await this.db.run('DELETE FROM my_comments WHERE client_id = ?', [clientId])
   }
 
   async insertOutbox(o: NewOutboxRow): Promise<void> {
@@ -840,7 +935,7 @@ class SqlUserStore implements UserStoreWithWipe {
 
   async wipeAll(): Promise<void> {
     await this.db.transaction(async (tx) => {
-      for (const table of ['visited', 'wishlist', 'marks_aside', 'accounts_aside', 'reports', 'my_photos', 'my_places', 'outbox', 'community_status', 'sync_state', 'alert_history', 'place_links', 'orphans', 'settings']) {
+      for (const table of ['visited', 'wishlist', 'marks_aside', 'accounts_aside', 'reports', 'my_photos', 'my_places', 'my_comments', 'outbox', 'community_status', 'sync_state', 'alert_history', 'place_links', 'orphans', 'settings']) {
         await tx.run(`DELETE FROM ${table}`)
       }
     })

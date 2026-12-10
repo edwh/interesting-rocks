@@ -42,7 +42,8 @@ export function usePeoplePhotos(o: { placeId: () => string; placeName: () => str
       const api = access?.api
       if (!online || id === '' || !api) return
       void store.load(id, api)
-      if (o.sendQueued === true) void store.sendQueued(api)
+      // the reports of photos, and of comments while comments are on (comments.md 3.4)
+      if (o.sendQueued === true) void store.sendQueued({ photos: api.photos, ...(access?.commentsOn.value === true ? { comments: api.comments } : {}) })
     },
     { immediate: true },
   )

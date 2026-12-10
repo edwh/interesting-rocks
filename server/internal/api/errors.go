@@ -58,6 +58,8 @@ const (
 	CodePhotosFull        = "photos_full"        // 503: the disk budget or the free-space floor, Retry-After 21600
 	CodePlaceLimit        = "place_limit"        // 409, with a reason: pending or total (new-places.md 4.4)
 	CodePlaceExists       = "place_exists"       // 409: the account's own place of the same name within 25 m
+	CodeCommentLimit      = "comment_limit"      // 409, with a reason: per_place, pending or total (comments.md 4.4)
+	CodeCommentExists     = "comment_exists"     // 409: the account's own comment of the same words on that place
 )
 
 // Errf makes an Error with a status, a code and a message.
@@ -211,7 +213,8 @@ func errCodes() []string {
 	return []string{CodeBadRequest, CodeBadEmail, CodeLinkInvalid, CodeCodeInvalid, CodeInvalidToken, CodeNotSignedIn, CodeForbidden,
 		CodeNotFound, CodeMethodNotAllowed, CodeIDConflict, CodeCursorMismatch, CodeSyncFull, CodeTooManyForPlace, CodeReportLimit,
 		CodeTooLarge, CodeBadContentType, CodeInvalid, CodeUpgradeRequired, CodeRateLimited, CodeInternal, CodeMailFailed, CodeBusy,
-		CodePhotoLimit, CodeBadImage, CodeAgreementOutdated, CodePhotosFull, CodePlaceLimit, CodePlaceExists}
+		CodePhotoLimit, CodeBadImage, CodeAgreementOutdated, CodePhotosFull, CodePlaceLimit, CodePlaceExists,
+		CodeCommentLimit, CodeCommentExists}
 }
 
 // ErrCodes is errCodes for tests in other packages.

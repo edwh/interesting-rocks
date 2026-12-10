@@ -2,6 +2,8 @@
 // My reports, the container (ux.md S-13): the reports store's list, the owner's news asked for when the screen opens, when the
 // app comes back to the front and on Check for news (never more than once a minute: the service keeps that rule), Send now,
 // signing in, withdraw and delete with their questions and Undo. Leaving for a place is the route page's (it navigates).
+// While comments are on, or the phone holds any of the person's comments, two tabs: the visit logs (the page as before) and
+// the person's comments (comments.md 2.6, ux.md S-13 "Comments").
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { t } from '@rocks/core/text'
 import { useServices } from '~/composables/useServices'
@@ -13,8 +15,10 @@ import { useConnectivityStore } from '~/stores/connectivity'
 import { useReportsStore } from '~/stores/reports'
 import { useUiStore } from '~/stores/ui'
 import MyReportsView from './MyReportsView.vue'
+import MyCommentsList from '~/components/comments/MyCommentsList.vue'
+import { useMyComments } from '~/lib/comments/useMyComments'
 
-const emit = defineEmits<{ 'open-place': [placeId: string]; continue: [placeId: string] }>()
+const emit = defineEmits<{ 'open-place': [placeId: string]; continue: [placeId: string]; 'open-comments': [placeId: string] }>()
 
 const { appLife, log } = useServices()
 const access = useAccountAccess()
@@ -97,10 +101,39 @@ onMounted(() => {
 onBeforeUnmount(() => offForeground?.())
 
 const items = computed(() => reports.items)
+
+// ---- comments (comments.md 2.6): two tabs while comments are on or the phone holds any of the person's ----
+const comments = useMyComments()
+const tabs = computed(() => access.commentsOn.value || comments.rows.value.length > 0)
+const tab = ref<'reports' | 'comments'>('reports')
+function showTab(which: 'reports' | 'comments'): void {
+  if (tab.value === which) return
+  tab.value = which
+  if (which === 'comments') {
+    comments.askForNews()
+    void comments.load()
+  }
+}
 </script>
 
 <template>
+  <div v-if="tabs" class="tabs" role="tablist" data-testid="reports-tabs">
+    <button type="button" role="tab" class="tab" :aria-selected="tab === 'reports'" data-testid="reports-tab-reports" @click="showTab('reports')">
+      {{ t('reports.tab_reports', { n: items.length }) }}
+    </button>
+    <button type="button" role="tab" class="tab" :aria-selected="tab === 'comments'" data-testid="reports-tab-comments" @click="showTab('comments')">
+      {{ t('reports.tab_comments', { n: comments.rows.value.length }) }}
+    </button>
+  </div>
+  <MyCommentsList
+    v-if="tabs && tab === 'comments'"
+    :rows="comments.rows.value"
+    :gone="comments.gone.value"
+    @open="emit('open-comments', $event)"
+    @remove="comments.remove"
+  />
   <MyReportsView
+    v-else
     :items="items"
     :configured="access.configured.value"
     :signed-in="access.signedIn.value"
@@ -115,3 +148,12 @@ const items = computed(() => reports.items)
     @open-place="emit('open-place', $event)"
   />
 </template>
+
+<style scoped>
+.tabs { display: flex; gap: var(--s-2); margin: 0 0 var(--s-3); border-bottom: 1px solid var(--rule); }
+.tab {
+  flex: 1; min-height: var(--target); padding: 0 var(--s-3); border: 0; border-bottom: 3px solid transparent; background: transparent;
+  color: var(--muted); font: inherit; font-weight: 600;
+}
+.tab[aria-selected='true'] { color: var(--ink); border-bottom-color: var(--ink); }
+</style>

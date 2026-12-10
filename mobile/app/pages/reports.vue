@@ -8,6 +8,7 @@ import RoutePage from '~/components/settings/RoutePage.vue'
 import { goBack } from '~/components/settings/back'
 import { useAccountAccess } from '~/lib/account/access'
 import { openLogVisit } from '~/lib/reports/openLog'
+import { focusComments } from '~/lib/comments/addComment'
 import { ROUTE } from '~/lib/routes'
 import { useUiStore } from '~/stores/ui'
 
@@ -21,10 +22,15 @@ async function openPlace(placeId: string, log: boolean): Promise<void> {
   ui.openLayer(LAYER.CARD, { key: placeId, props: { placeId } })
   if (log) await openLogVisit(ui, { placeId }, access)
 }
+/** A row of the Comments tab: the place's card, scrolled to its Comments section (comments.md 2.6). */
+async function openComments(placeId: string): Promise<void> {
+  focusComments(placeId)
+  await openPlace(placeId, false)
+}
 </script>
 
 <template>
   <RoutePage :title="t('reports.title')" testid="reports" @back="back">
-    <MyReportsPage @open-place="openPlace($event, false)" @continue="openPlace($event, true)" />
+    <MyReportsPage @open-place="openPlace($event, false)" @continue="openPlace($event, true)" @open-comments="openComments" />
   </RoutePage>
 </template>

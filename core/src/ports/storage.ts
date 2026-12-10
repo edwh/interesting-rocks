@@ -354,6 +354,49 @@ export type MyPlacePatch = Partial<
   >
 >
 
+/**
+ * A row of my_comments (user database migration 7, comments.md section 3.1): a comment the person wrote on a place, queued on
+ * this phone, sent, or learnt of from the server (E47) for one written on another phone. States: queued, sending, sent,
+ * failed, removing. A row whose server state becomes `removed` is deleted.
+ */
+export type MyCommentState = 'queued' | 'sending' | 'sent' | 'failed' | 'removing'
+export interface MyCommentRow {
+  /** UUIDv7, the record's id. */
+  clientId: string
+  /** The syncId of the account it was written under; it is sent and shown only under that account (I-36). */
+  account: string | null
+  state: MyCommentState | string
+  /** The E45 record as sent (canonical JSON text); for one learnt of from E47, that listing's item. */
+  body: string
+  placeId: string
+  /** JSON { name, layer, pos } of the place as the person saw it ({ name, layer } for one learnt of from E47): the row is listed even if the place leaves the data. */
+  placeSnapshot: string
+  /** As sent; the server's text once it has said; '' once removed on the server. */
+  text: string
+  /** The name it is credited with, frozen. */
+  credit: string
+  /** The day written. */
+  day: string
+  /** E47's key once known: marks the own comment in E46's list. */
+  serverKey: string | null
+  /** pending, accepted, rejected, removed, taken_down or expired, as the server last said; null until it has. */
+  serverState: string | null
+  /** The reviewer's reason (comment.reason.*) for a rejected comment. */
+  reason: string | null
+  decidedDay: string | null
+  attempts: number
+  nextAttemptAt: number | null
+  /** As the report outbox's: JSON { code, status?, reason?, field?, at }. */
+  lastError: string | null
+  createdAt: number
+  updatedAt: number
+}
+export type NewMyCommentRow = Pick<MyCommentRow, 'clientId' | 'account' | 'state' | 'body' | 'placeId' | 'placeSnapshot' | 'text' | 'credit' | 'day' | 'createdAt'> &
+  Partial<Pick<MyCommentRow, 'serverKey' | 'serverState' | 'reason' | 'decidedDay'>>
+export type MyCommentPatch = Partial<
+  Pick<MyCommentRow, 'state' | 'body' | 'text' | 'serverKey' | 'serverState' | 'reason' | 'decidedDay' | 'attempts' | 'nextAttemptAt' | 'lastError'>
+>
+
 export interface OutboxRow {
   clientId: string
   /** 'suggestion' (further kinds come from api.md). */
@@ -525,6 +568,21 @@ export interface UserStore {
   nextMyPlaceToSend(account: string, now: number): Promise<MyPlaceRow | null>
   updateMyPlace(clientId: string, patch: MyPlacePatch, now: number): Promise<void>
   deleteMyPlace(clientId: string): Promise<void>
+
+  // the person's own comments (migration 7, comments.md section 3.1)
+  /** account must be a syncId: comments are written only while signed in. */
+  insertMyComment(r: NewMyCommentRow): Promise<void>
+  getMyComment(clientId: string): Promise<MyCommentRow | null>
+  /**
+   * Newest first, limit <= 500. `account` absent: every row. A syncId: that account's rows. null: the rows of the account whose
+   * marks this phone holds (sync_state marks.account, the last one signed in), none when there is none. placeId and states
+   * narrow further.
+   */
+  listMyComments(o: { account?: string | null; placeId?: string; states?: readonly string[]; limit: number }): Promise<MyCommentRow[]>
+  /** The oldest `queued` row of `account` whose next attempt is due at `now` (or never set). null when none. */
+  nextMyCommentToSend(account: string, now: number): Promise<MyCommentRow | null>
+  updateMyComment(clientId: string, patch: MyCommentPatch, now: number): Promise<void>
+  deleteMyComment(clientId: string): Promise<void>
 
   // community status cache
   /** Chunks of 500. */

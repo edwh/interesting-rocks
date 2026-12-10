@@ -33,9 +33,10 @@ function change(c: SettingsChange): void {
   settings.change(c)
 }
 
-// People whose photos are hidden on this phone (photos.md 9.2): the row shows only while photos are on and somebody is hidden.
+// People whose photos and comments are hidden on this phone (photos.md 9.2, comments.md 3.4: one list for both): the row shows
+// only while photos or comments are on and somebody is hidden.
 const access = inject(ACCOUNT_ACCESS_KEY, null)
-const hiddenPeople = computed(() => (access?.photosOn.value === true && settings.hiddenPeople > 0 ? settings.hiddenPeople : null))
+const hiddenPeople = computed(() => ((access?.photosOn.value === true || access?.commentsOn.value === true) && settings.hiddenPeople > 0 ? settings.hiddenPeople : null))
 function unhide(): void {
   void settings.unhide()
 }

@@ -47,6 +47,8 @@ been checked only a small copy of it stays.
   your phone's position with its accuracy, or by hand on the map), the places the app showed you nearby and your
   agreement to the rules for places go to our server. If you put it by hand, your phone's own position and its
   accuracy go too, unless you untick that.
+- If you add a comment to a place: your words, which place, the day you wrote it, the name you chose to be credited
+  with and your agreement to the rules and licence for comments go to our server. A comment carries no position.
 - When you suggest a data source, what you write goes to our server.
 
 We run no analytics of our own and send no crash reports. Google's advertising kit, in the versions of the app that
@@ -129,7 +131,23 @@ interest), and you choose each photo you send.
 
 Anyone using the app can report a photo. A report sends which photo, the reason chosen, any words typed and the
 phone's device id to our server, where the person who looks after the map reads it; it is deleted 180 days after it is
-decided. Hiding someone's photos is kept on your phone only.
+decided. Hiding someone's photos also hides their comments, and that is kept on your phone only.
+
+## Comments you write
+
+The person who looks after the map checks every comment before anyone else sees it. Until then, and if it is not used,
+only you and that person see it, and the app keeps showing it to you, with the reason, until you remove it. An accepted
+comment is shown to everyone on its place, with the name you chose, the day you wrote it and the licence you agreed to
+(Creative Commons Attribution-ShareAlike 4.0), and anyone may copy it under that licence. Please leave out names,
+addresses and anything else about other people. Our reason for holding your comments is to show the places and what
+people found there (our legitimate interest), and you choose each comment you send.
+
+You can remove any of your comments in the app at any time: it goes from our server and from the place at once. Copies
+that other people made while it was shown, which the licence allows, are outside our control.
+
+Anyone using the app can report a comment. A report sends which comment, the reason chosen, any words typed and the
+phone's device id to our server, where the person who looks after the map reads it; it is deleted 180 days after it is
+decided. Hiding someone's photos also hides their comments, and that is kept on your phone only.
 
 ## Places you add
 
@@ -150,8 +168,8 @@ you.
 ## Keeping and deleting
 
 You can download your data and delete your account in the app (Menu, Account) or without the app at {delete_url}.
-We delete your account, your reports, your photos (accepted ones too) and the places you added that were not accepted,
-within 30 days. Counts, corrections and accepted places already on the map stay, with nothing linking them to you.
+We delete your account, your reports, your photos and comments (accepted ones too) and the places you added that were
+not accepted, within 30 days. Counts, corrections and accepted places already on the map stay, with nothing linking them to you.
 Short-lived logs are kept for {log_days} days.
 
 If someone else signs in on your phone, your reports and the marks you have not yet sent stay on the phone, hidden
