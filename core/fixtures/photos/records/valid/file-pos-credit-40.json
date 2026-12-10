@@ -1,0 +1,21 @@
+{
+  "record": {
+    "v": 1,
+    "id": "01a25518-8500-7c3a-9d4e-5a1b2c3d4f03",
+    "place": { "id": "stones-77", "layer": "stones", "name": "Standing stone", "pos": [54.1, -3.2] },
+    "takenDay": "2026-12-09",
+    "source": "library",
+    "pos": { "from": "file", "lon": 179.999996, "lat": -90 },
+    "credit": "Abcdefghij Abcdefghij Abcdefghij Abcdefg",
+    "licence": "CC-BY-SA-4.0",
+    "agreement": { "version": 1, "atMs": 1796731200000 },
+    "sha256": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
+    "bytes": 1
+  },
+  "expect": {
+    "place": { "id": "stones-77", "layer": "stones", "name": "Standing stone", "pos": [54.1, -3.2] },
+    "report": null,
+    "pos": { "lat": -90, "lon": 180, "accuracyM": null, "from": "file" },
+    "credit": "Abcdefghij Abcdefghij Abcdefghij Abcdefg"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "record": {
+    "v": 1,
+    "id": "01a25518-8500-7c3a-9d4e-5a1b2c3d4f02",
+    "place": { "id": "plaques-1201", "layer": "plaques", "name": "Blue plaque, Ada Lovelace", "pos": [51.5073, -0.1276] },
+    "takenDay": "2025-11-04",
+    "source": "library",
+    "credit": "Siobhán O’Brien-Kelly",
+    "licence": "CC-BY-SA-4.0",
+    "agreement": { "version": 1, "atMs": 1767225600000 },
+    "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "bytes": 8388608
+  },
+  "expect": {
+    "place": { "id": "plaques-1201", "layer": "plaques", "name": "Blue plaque, Ada Lovelace", "pos": [51.5073, -0.1276] },
+    "report": null,
+    "pos": null,
+    "credit": "Siobhán O’Brien-Kelly"
+  }
+}
