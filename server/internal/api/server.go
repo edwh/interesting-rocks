@@ -194,6 +194,7 @@ func (s *Server) Run(ctx context.Context, ln net.Listener) error {
 	}
 	go s.RunPrune(bg)
 	go s.RunHourly(bg)
+	go s.RunReviewNotice(bg)
 
 	srv := s.HTTPServer()
 	errc := make(chan error, 1)

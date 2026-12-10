@@ -44,6 +44,7 @@ server/
     api/          route table, middleware, JSON helpers, handlers E01 to E25
     web/          HTML templates (embedded), page handlers (E28), session cookie, CSRF
     prune/        daily job
+    notice/       the review notice: when to tell the reviewers, its state in meta (section 8.6)
     testutil/     server harness, fake mailer, fixtures loader, log capture
   deploy/         interesting-rocks.service, server.env.example, nginx.conf.example, Caddyfile.example,
                   rocks-backup.service, rocks-backup.timer, deploy.sh, README.md

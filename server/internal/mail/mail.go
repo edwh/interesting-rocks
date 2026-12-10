@@ -140,6 +140,13 @@ func (unconfigured) Send(context.Context, Message) error { return ErrNotConfigur
 // sign-in answers 502 mail_failed instead of pretending.
 func Unconfigured() Mailer { return unconfigured{} }
 
+// Configured is false for the mailer Unconfigured returns: one that can never send. Work that would only fail
+// and fill the mail log (the review notice) does not start then.
+func Configured(m Mailer) bool {
+	_, none := m.(unconfigured)
+	return !none
+}
+
 // File writes each message as <unix-ms>-<n>.json (to, subject, text, html) in a folder, for local development
 // and for a harness that reads the mail.
 type File struct {

@@ -125,6 +125,9 @@ token, link, code, cookie, address, body or query string in a log call: `s.Log()
 
 - A daily clean-up step: `RegisterPrune("reports", func(ctx context.Context, s *Server) error {...})` from `init()`; it runs
   with the sign-in steps at `PRUNE_HOUR`, 60 seconds after start, and on `rocks-server prune`. Each step does its own `Tx`.
+- The review notice (`internal/notice`, design 8.6): `Server.RunReviewNotice` checks once a minute of the injected clock
+  (started by `Run` beside the prune and the hourly jobs, stopped by the same context); `Server.ReviewNotice` is one check,
+  for tests. What it counts is `review.CountQueue` and `suggestions.CountWaiting`, the queue's and the list's own rules.
 - A command (`export-corrections`, `backup`): add `server/cmd/rocks-server/commands_<name>.go` with an `init()` that sets
   `commands["name"] = func(ctx, cfg, args, env, stdout, stderr) int`. (`cmd/` belongs to the frame: ask for the file.)
 - Migrations: do not add or change one. Schema changes are requests to the frame.

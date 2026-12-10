@@ -30,6 +30,7 @@ var ErrAmbiguousHandle = errors.New("review: author handle is shared by more tha
 
 func init() {
 	store.RegisterQuery("review.candidates", candidatesSQL)
+	store.RegisterQuery("review.count_queue", countQueueSQL)
 	store.RegisterQuery("review.users", `SELECT id FROM users`)
 }
 
@@ -114,9 +115,34 @@ type Queue struct {
 // have a pending one, of accounts that are neither muted nor sandbox: the queue is built from the pending ones,
 // corroboration from all.
 const candidatesSQL = `SELECT p.report_seq, p.part, p.review, p.created_at, r.id, r.user_id, r.place_id, r.layer, r.day, r.body, r.status
-	FROM report_parts p JOIN reports r ON r.seq = p.report_seq JOIN users u ON u.id = r.user_id
-	WHERE u.muted_at IS NULL AND u.sandbox = 0 AND ((p.review = 'pending' AND r.status = 'active') OR (p.review = 'accepted' AND r.place_id IN
+	` + queueFrom + `
+	WHERE ` + authorCounts + ` AND ((` + partWaits + `) OR (p.review = 'accepted' AND r.place_id IN
 	  (SELECT r2.place_id FROM report_parts p2 JOIN reports r2 ON r2.seq = p2.report_seq WHERE p2.review = 'pending' AND r2.status = 'active')))`
+
+// The queue's rule (design 8.1), in one place: a part is in the queue when its author counts and the part waits.
+// LoadQueue and CountQueue (the review notice, design 8.6) both use it.
+const (
+	queueFrom    = `FROM report_parts p JOIN reports r ON r.seq = p.report_seq JOIN users u ON u.id = r.user_id`
+	authorCounts = `u.muted_at IS NULL AND u.sandbox = 0`
+	partWaits    = `p.review = 'pending' AND r.status = 'active'`
+)
+
+// countQueueSQL counts the parts in the queue, and those of them whose report's server number is above ?.
+const countQueueSQL = `SELECT count(*), COALESCE(sum(r.seq > ?), 0) ` + queueFrom + ` WHERE ` + authorCounts + ` AND ` + partWaits
+
+// Querier is a *sql.DB or a *sql.Tx.
+type Querier interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+// CountQueue counts the parts in the review queue by the queue's own rule (the same as LoadQueue's Pending), and
+// how many of them belong to reports whose server number is above afterSeq: the ones that came in since then.
+func CountQueue(ctx context.Context, q Querier, afterSeq int64) (all, newer int, err error) {
+	if err := q.QueryRowContext(ctx, countQueueSQL, afterSeq).Scan(&all, &newer); err != nil {
+		return 0, 0, fmt.Errorf("count the review queue: %w", err)
+	}
+	return all, newer, nil
+}
 
 type agreeKey struct {
 	kind  string
