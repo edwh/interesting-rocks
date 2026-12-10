@@ -1,0 +1,402 @@
+// The photo outbox and its job (photos.md section 3) against a real user database (wasm SQLite, migration 4), the fake
+// upload and photo files, and the photo half of the server (photoServer.testkit.ts).
+import { describe, expect, it } from 'vitest'
+import { FakeClock } from '@rocks/core/ports'
+import { PHOTO_NOT_BEFORE_KEY, PhotoOutbox, PHOTO_AGREEMENT_VERSION } from '@rocks/core/photos'
+import type { PhotoRecordInput } from '@rocks/core/photos'
+import { newReportId, parseLastError } from '@rocks/core/reports'
+import { ServerError } from '@rocks/core/server'
+import { PhotosJob } from '@rocks/core/sync'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { MemoryPhotoFiles } from '../adapters/photoFiles/fake'
+import { openWasmDb } from '../adapters/storage/sqlWasm'
+import { loadSqliteForTests } from '../adapters/storage/testing/loadSqlite'
+import { openUserStore } from '../adapters/storage/user'
+import { FakeUpload } from '../adapters/upload/fake'
+import { FakePhotoServer } from './photoServer.testkit'
+
+const NOW = 1796731200000
+const SERVER = 'https://rocks.example.org/'
+const quiet = { debug: () => undefined, info: () => undefined, warn: () => undefined, error: () => undefined }
+
+let seed = 1
+const rand = (): number => {
+  seed = (seed * 16807) % 2147483647
+  return seed / 2147483647
+}
+
+async function make() {
+  const clock = new FakeClock()
+  clock.advance(NOW)
+  const user = await openUserStore(openWasmDb(await loadSqliteForTests(), { strict: true }), NOW)
+  const files = new MemoryPhotoFiles()
+  const upload = new FakeUpload()
+  const server = new FakePhotoServer()
+  upload.handler = (r) => server.upload(r)
+  const state = { account: 'acct-a' as string | null, on: true, disabled: 0, triggers: 0 }
+  const build = () =>
+    new PhotoOutbox({
+      store: user,
+      files,
+      upload,
+      api: server.api(),
+      clock,
+      log: quiet,
+      account: () => state.account,
+      baseUrl: () => SERVER,
+      token: async () => 'tok-1',
+      enabled: () => state.on,
+      onDisabled: () => {
+        state.on = false
+        state.disabled++
+      },
+      trigger: () => void state.triggers++,
+    })
+  return { clock, user, files, upload, server, state, outbox: build(), build }
+}
+type H = Awaited<ReturnType<typeof make>>
+
+const jpeg = (n: number): Blob => new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, n, n, n])], { type: 'image/jpeg' })
+
+function input(h: H, o: { report?: string | null; source?: 'camera' | 'library' } = {}): Omit<PhotoRecordInput, 'sha256' | 'bytes'> {
+  return {
+    id: newReportId(h.clock.now(), rand),
+    place: { id: 'plaques-1201', layer: 'plaques', name: 'Blue plaque, Ada Lovelace', pos: [51.5073, -0.1276] },
+    report: o.report ?? null,
+    takenDay: '2026-12-08',
+    source: o.source ?? 'camera',
+    pos: (o.source ?? 'camera') === 'camera' ? { lat: 51.50741, lon: -0.12771, accuracyM: 8, from: 'phone' } : null,
+    credit: 'Jo Bloggs',
+    agreement: { version: PHOTO_AGREEMENT_VERSION, atMs: NOW - 60000 },
+  }
+}
+
+async function addPhoto(h: H, o: Parameters<typeof input>[1] = {}, n = 1): Promise<string> {
+  const i = input(h, o)
+  expect(await h.outbox.add(i, jpeg(n))).toEqual({ ok: true })
+  h.clock.advance(1000)
+  return i.id
+}
+
+async function addReport(h: H, state: string, account = 'acct-a'): Promise<string> {
+  const id = newReportId(h.clock.now(), rand)
+  await h.user.insertReport({ clientId: id, placeId: 'plaques-1201', state: 'queued', createdAt: h.clock.now(), body: '{}', snapName: 'Blue plaque', snapLayer: 'plaques', snapLat5: 5150730, snapLon5: -12760, account })
+  if (state !== 'queued') await h.user.updateReport(id, { state }, h.clock.now())
+  h.clock.advance(1000)
+  return id
+}
+
+async function failure(p: Promise<unknown>): Promise<ServerError> {
+  try {
+    await p
+  } catch (e) {
+    if (e instanceof ServerError) return e
+    throw e
+  }
+  throw new Error('expected a ServerError')
+}
+
+describe('the photo outbox (photos.md section 3)', () => {
+  it('AU-PHOTO-01 a photo goes once, by its id, only after its visit log has left the phone, oldest first, with the record before the file and the bearer [REQ-22]', async () => {
+    const h = await make()
+    const report = await addReport(h, 'queued')
+    const first = await addPhoto(h, { report }, 1)
+    const second = await addPhoto(h, { report }, 2)
+    const loose = await addPhoto(h, { report: null, source: 'library' }, 3)
+    expect(h.state.triggers).toBe(3) // each queued photo asks the engine for a run
+    // the report is still queued: only the photo of no visit log may go
+    let run = await h.outbox.sendDue()
+    expect(run.sent).toBe(1)
+    expect(h.upload.sends.map((s) => JSON.parse(s.record).id)).toEqual([loose])
+    // the report went: its photos follow, oldest first, one at a time
+    await h.user.updateReport(report, { state: 'sent' }, h.clock.now())
+    run = await h.outbox.sendDue()
+    expect(run.sent).toBe(2)
+    expect(h.upload.sends.map((s) => JSON.parse(s.record).id)).toEqual([loose, first, second])
+    const s = h.upload.sends[1]!
+    expect(s).toMatchObject({ url: 'https://rocks.example.org/v1/photos', token: 'tok-1', fileName: `${first}.jpg`, stallMs: 60000, size: 7 })
+    expect(JSON.parse(s.record)).toMatchObject({ v: 1, id: first, report, source: 'camera', licence: 'CC-BY-SA-4.0', credit: 'Jo Bloggs', bytes: 7 })
+    expect(JSON.parse(s.record).sha256).toMatch(/^[0-9a-f]{64}$/)
+    const row = (await h.user.getMyPhoto(first))!
+    expect(row).toMatchObject({ state: 'sent', serverState: 'pending', account: 'acct-a', reportClientId: report, attempts: 1, lastError: null })
+    expect(row.serverKey).toBe(h.server.stored.get(first)!.key)
+    // nothing more to send
+    expect((await h.outbox.sendDue()).sent).toBe(0)
+    expect(h.upload.sends).toHaveLength(3)
+    // a failed or withdrawn report lets its photos go as well
+    for (const st of ['failed', 'withdrawn']) {
+      const r = await addReport(h, st)
+      const p = await addPhoto(h, { report: r }, 4)
+      await h.outbox.sendDue()
+      expect((await h.user.getMyPhoto(p))!.state, st).toBe('sent')
+    }
+  })
+
+  it('AU-PHOTO-01 an answer lost after the server stored the photo: the photo waits, and the next try is answered with the stored one; one photo on the server [REQ-22][REQ-05]', async () => {
+    const h = await make()
+    const id = await addPhoto(h)
+    h.server.loseAnswers = 1
+    const e = await failure(h.outbox.sendDue())
+    expect(e).toMatchObject({ kind: 'timeout', retryable: true })
+    expect((await h.user.getMyPhoto(id))!).toMatchObject({ state: 'waiting', attempts: 1 })
+    expect(parseLastError((await h.user.getMyPhoto(id))!.lastError)).toMatchObject({ code: 'timeout' })
+    expect((await h.outbox.sendDue()).sent).toBe(1)
+    expect(h.upload.sends.map((s) => JSON.parse(s.record).id)).toEqual([id, id])
+    expect(h.server.stored.size).toBe(1)
+    expect((await h.user.getMyPhoto(id))!).toMatchObject({ state: 'sent', attempts: 2, lastError: null })
+  })
+
+  it('AU-PHOTO-01 a photo is sent only under the account it was written under; another account signed in sends none of it, and an account change stops a run [REQ-22][REQ-14]', async () => {
+    const h = await make()
+    const a = await addPhoto(h, {}, 1)
+    h.state.account = 'acct-b'
+    expect(await h.outbox.hasWork()).toBe(false)
+    expect((await h.outbox.sendDue()).sent).toBe(0)
+    expect(h.upload.sends).toHaveLength(0)
+    const b = await addPhoto(h, {}, 2)
+    expect((await h.user.getMyPhoto(b))!.account).toBe('acct-b')
+    await h.outbox.sendDue()
+    expect(h.upload.sends.map((s) => JSON.parse(s.record).id)).toEqual([b])
+    // signed out: nothing is written or sent
+    h.state.account = null
+    expect(await h.outbox.add(input(h), jpeg(9))).toMatchObject({ ok: false, reason: 'not_signed_in' })
+    expect((await h.outbox.sendDue()).sent).toBe(0)
+    // back to the first account: its photo goes; if the account changes while one is going, the next waits
+    h.state.account = 'acct-a'
+    const a2 = await addPhoto(h, {}, 3)
+    h.upload.handler = (r) => {
+      h.state.account = 'acct-b'
+      return h.server.upload(r)
+    }
+    await h.outbox.sendDue()
+    expect(h.upload.sends.map((s) => JSON.parse(s.record).id)).toEqual([b, a])
+    expect((await h.user.getMyPhoto(a2))!.state).toBe('waiting')
+  })
+
+  it('AU-PHOTO-01 a record the server would refuse is not queued, and the same id with the same file again is no second photo [REQ-22]', async () => {
+    const h = await make()
+    const i = input(h)
+    expect(await h.outbox.add(i, jpeg(1))).toEqual({ ok: true })
+    expect(await h.outbox.add(i, jpeg(1))).toEqual({ ok: true })
+    expect(await h.outbox.add(i, jpeg(2))).toMatchObject({ ok: false, status: 409, reason: 'id_in_use' })
+    expect(await h.outbox.add({ ...input(h), credit: 'jo@example.org' }, jpeg(3))).toMatchObject({ ok: false, field: 'credit', reason: 'bad_format' })
+    expect(await h.outbox.add({ ...input(h), agreement: { version: 0, atMs: NOW } }, jpeg(4))).toMatchObject({ ok: false, reason: 'agreement_outdated' })
+    expect(await h.outbox.add({ ...input(h), source: 'library' }, jpeg(5))).toMatchObject({ ok: false, field: 'pos.from' })
+    expect(await h.user.listMyPhotos({ limit: 10 })).toHaveLength(1)
+    expect(h.files.names()).toEqual([`${i.id}.jpg`])
+  })
+
+  it('AU-PHOTO-01 with the server\'s feature flag off the job asks nothing and sends nothing, and a 404 from the upload switches it off [REQ-22]', async () => {
+    const h = await make()
+    await addPhoto(h)
+    h.state.on = false
+    const job = new PhotosJob(h.outbox)
+    expect(await job.hasWork()).toBe(false)
+    expect(await job.run({ reason: 'manual', online: true })).toEqual({ skipped: 'photos_off' })
+    h.outbox.askForNews()
+    expect(await h.outbox.sendDue()).toEqual({ sent: 0, failed: 0, removed: 0, refreshed: false })
+    expect(h.upload.sends).toEqual([])
+    expect(h.server.calls).toEqual([])
+    // on: it goes; a server that has switched photos off answers 404, and the photo waits for it
+    h.state.on = true
+    h.upload.scripted.push({ status: 404, headers: {}, text: JSON.stringify({ error: 'not_found' }) })
+    const id = (await h.user.listMyPhotos({ limit: 1 }))[0]!.clientId
+    expect(await job.run({ reason: 'manual', online: true })).toEqual({})
+    expect(h.state).toMatchObject({ on: false, disabled: 1 })
+    expect((await h.user.getMyPhoto(id))!.state).toBe('waiting')
+    expect(h.upload.sends).toHaveLength(1)
+  })
+
+  it('AU-PHOTO-02 the outbox follows D-API-10 for every row of error-codes.json [REQ-22][REQ-08]', async () => {
+    const fx = JSON.parse(readFileSync(path.resolve(process.cwd(), '../core/fixtures/auth/error-codes.json'), 'utf8')) as {
+      errors: { status: number; error: string; action: string; field: boolean; retryAfter: boolean }[]
+    }
+    for (const row of fx.errors) {
+      const h = await make()
+      const id = await addPhoto(h)
+      const body: Record<string, unknown> = { error: row.error }
+      if (row.field) Object.assign(body, { field: 'f', reason: 'bad_value' })
+      if (row.retryAfter) body.retryAfterS = 5
+      h.upload.scripted.push({ status: row.status, headers: {}, text: JSON.stringify(body) })
+      const stored = async () => (await h.user.getMyPhoto(id))!
+      if (row.status === 404) {
+        // E29 is 404 only while photos are off on the server: kept, not failed
+        await h.outbox.sendDue()
+        expect((await stored()).state, row.error).toBe('waiting')
+        expect(h.state.on).toBe(false)
+      } else if (row.action === 'permanent') {
+        const run = await h.outbox.sendDue()
+        expect(run.failed, `${row.status} ${row.error}`).toBe(1)
+        expect((await stored()).state, row.error).toBe('failed')
+        expect(parseLastError((await stored()).lastError)).toMatchObject({ code: row.error, status: row.status })
+        // a failed photo is never retried by itself
+        await h.outbox.sendDue()
+        expect(h.upload.sends, row.error).toHaveLength(1)
+      } else {
+        const e = await failure(h.outbox.sendDue())
+        expect(e.action, row.error).toBe(row.action)
+        expect((await stored()).state, `${row.status} ${row.error} waits`).toBe('waiting')
+        expect(parseLastError((await stored()).lastError), row.error).toMatchObject({ code: row.error, status: row.status })
+      }
+    }
+  })
+
+  it('AU-PHOTO-02 the photo answers: photos_full and the day\'s limit keep it and wait out Retry-After; 30 pending keeps it for 6 hours; the total, a visit\'s four, an old agreement and a bad image fail it [REQ-22]', async () => {
+    const answer = (status: number, body: Record<string, unknown>, headers: Record<string, string> = {}) => ({ status, headers, text: JSON.stringify(body) })
+    // kept, and not tried again before the server's time: a whole photo is not sent to be refused
+    for (const [res, code, waitMs] of [
+      [answer(503, { error: 'photos_full' }, { 'retry-after': '21600' }), 'photos_full', 21600000],
+      [answer(429, { error: 'rate_limited', retryAfterS: 7200 }), 'rate_limited', 7200000],
+    ] as const) {
+      const h = await make()
+      const id = await addPhoto(h)
+      h.upload.scripted.push(res)
+      const e = await failure(h.outbox.sendDue())
+      expect(e.retryable, code).toBe(true)
+      expect((await h.user.getMyPhoto(id))!.state).toBe('waiting')
+      expect(parseLastError((await h.user.getMyPhoto(id))!.lastError)?.code).toBe(code)
+      expect(Number(await h.user.getSync(PHOTO_NOT_BEFORE_KEY))).toBe(h.clock.now() + waitMs)
+      h.clock.advance(waitMs - 1000)
+      await h.outbox.sendDue()
+      expect(h.upload.sends, code).toHaveLength(1)
+      h.clock.advance(1000)
+      expect((await h.outbox.sendDue()).sent, code).toBe(1)
+    }
+    // 30 waiting to be checked: kept, not failed, tried again in 6 hours
+    {
+      const h = await make()
+      const id = await addPhoto(h)
+      h.upload.scripted.push(answer(409, { error: 'photo_limit', reason: 'pending' }))
+      expect((await h.outbox.sendDue()).failed).toBe(0)
+      expect((await h.user.getMyPhoto(id))!.state).toBe('waiting')
+      expect(Number(await h.user.getSync(PHOTO_NOT_BEFORE_KEY))).toBe(h.clock.now() + 6 * 3600000)
+    }
+    // failed for good, with the code and reason the status words read
+    for (const [res, code, reason] of [
+      [answer(409, { error: 'photo_limit', reason: 'total' }), 'photo_limit', 'total'],
+      [answer(409, { error: 'photo_limit', reason: 'per_visit' }), 'photo_limit', 'per_visit'],
+      [answer(422, { error: 'agreement_outdated', field: 'agreement.version' }), 'agreement_outdated', undefined],
+      [answer(422, { error: 'bad_image' }), 'bad_image', undefined],
+      [answer(413, { error: 'too_large' }), 'too_large', undefined],
+    ] as const) {
+      const h = await make()
+      const id = await addPhoto(h)
+      const other = await addPhoto(h, {}, 2)
+      h.upload.scripted.push(res)
+      const run = await h.outbox.sendDue()
+      expect(run, code).toMatchObject({ failed: 1, sent: 1 }) // the next photo still goes
+      const err = parseLastError((await h.user.getMyPhoto(id))!.lastError)
+      expect((await h.user.getMyPhoto(id))!.state, code).toBe('failed')
+      expect(err, code).toMatchObject({ code, ...(reason ? { reason } : {}) })
+      expect((await h.user.getMyPhoto(other))!.state).toBe('sent')
+    }
+    // an answer that is not the photo is a lost answer: kept and retried
+    {
+      const h = await make()
+      const id = await addPhoto(h)
+      h.upload.scripted.push({ status: 201, headers: {}, text: '<html>wifi sign-in</html>' })
+      expect((await failure(h.outbox.sendDue())).kind).toBe('bad_response')
+      expect((await h.user.getMyPhoto(id))!.state).toBe('waiting')
+    }
+  })
+
+  it('AU-PHOTO-03 a queued photo survives a restart, file and row; one found sending is waiting again and goes once [REQ-22][REQ-05]', async () => {
+    const h = await make()
+    const id = await addPhoto(h)
+    const other = await addPhoto(h, {}, 2)
+    // the app was killed mid-upload
+    await h.user.updateMyPhoto(id, { state: 'sending' }, h.clock.now())
+    const after = h.build() // same database and files, a new outbox: a restart
+    expect(h.files.names()).toEqual([`${id}.jpg`, `${other}.jpg`].sort())
+    expect(await after.hasWork()).toBe(true)
+    const run = await after.sendDue()
+    expect(run.sent).toBe(2)
+    expect(h.upload.sends.map((s) => JSON.parse(s.record).id)).toEqual([id, other])
+    expect(h.upload.sends[0]!.size).toBe(7)
+    // a photo whose file is gone fails with its own reason, never silently
+    const lost = await addPhoto(h, {}, 3)
+    await h.files.remove(`${lost}.jpg`)
+    await after.sendDue()
+    expect(parseLastError((await h.user.getMyPhoto(lost))!.lastError)?.code).toBe('local_missing')
+  })
+
+  it('AU-PHOTO-03 removing: unsent, it goes from the phone at once; sent, a removal queued offline is sent later, the file and the record go [REQ-22][REQ-14]', async () => {
+    const h = await make()
+    const unsent = await addPhoto(h, {}, 1)
+    await h.outbox.remove(unsent)
+    expect(await h.user.getMyPhoto(unsent)).toBeNull()
+    expect(h.files.names()).toEqual([])
+    const sent = await addPhoto(h, {}, 2)
+    await h.outbox.sendDue()
+    expect((await h.user.getMyPhoto(sent))!.state).toBe('sent')
+    // offline: the removal is only queued
+    await h.outbox.remove(sent)
+    expect((await h.user.getMyPhoto(sent))!.state).toBe('removing')
+    expect(h.server.calls).toEqual([])
+    // the app restarts, then comes online
+    const after = h.build()
+    expect(await after.hasWork()).toBe(true)
+    const run = await after.sendDue()
+    expect(run.removed).toBe(1)
+    expect(h.server.calls).toEqual([`DELETE /v1/photos/${sent}`])
+    expect(h.server.stored.get(sent)!.state).toBe('removed')
+    expect(await h.user.getMyPhoto(sent)).toMatchObject({ state: 'removed', file: null, record: null })
+    expect(h.files.names()).toEqual([])
+    // a removal the server does not know (already gone) is done too
+    const gone = await addPhoto(h, {}, 3)
+    await after.sendDue()
+    h.server.stored.delete(gone)
+    await after.remove(gone)
+    await after.sendDue()
+    expect((await h.user.getMyPhoto(gone))!.state).toBe('removed')
+  })
+
+  it('AU-PHOTO-03 a photo removed while it was going stays removed: the answer keeps it removing and the removal follows [REQ-22]', async () => {
+    const h = await make()
+    const id = await addPhoto(h)
+    h.upload.handler = async (r) => {
+      await h.outbox.remove(id)
+      return h.server.upload(r)
+    }
+    const run = await h.outbox.sendDue()
+    expect(run).toMatchObject({ sent: 1, removed: 1 })
+    expect(h.server.stored.get(id)!.state).toBe('removed')
+    expect((await h.user.getMyPhoto(id))!.state).toBe('removed')
+  })
+
+  it('AU-PHOTO-03 news of own photos is read when asked, at most once a minute: decisions arrive, a lost answer is put right, and photos sent from another phone appear [REQ-22]', async () => {
+    const h = await make()
+    const id = await addPhoto(h)
+    h.server.loseAnswers = 1
+    await failure(h.outbox.sendDue())
+    expect((await h.user.getMyPhoto(id))!.state).toBe('waiting')
+    // the reviewer decided meanwhile, and another phone of the account sent one
+    h.server.stored.get(id)!.state = 'rejected'
+    h.server.stored.get(id)!.reason = 'blurry'
+    h.server.stored.set('01a2554f-7380-7a1b-9c2d-3e4f5a6b7c8d', { id: '01a2554f-7380-7a1b-9c2d-3e4f5a6b7c8d', key: 'kother', sha256: 'x', by: 'tok-1', placeId: 'wells-9', report: null, state: 'accepted', reason: null, createdDay: '2026-12-07' })
+    // not asked: not read (the waiting photo is sent again and answered with the stored one)
+    await h.outbox.sendDue()
+    expect(h.server.calls).toEqual([])
+    h.outbox.askForNews()
+    const run = await h.outbox.sendDue()
+    expect(run.refreshed).toBe(true)
+    expect(h.server.calls).toEqual(['GET /v1/me/photos'])
+    expect(await h.user.getMyPhoto(id)).toMatchObject({ state: 'sent', serverState: 'rejected', reason: 'blurry' })
+    expect(await h.user.getMyPhoto('01a2554f-7380-7a1b-9c2d-3e4f5a6b7c8d')).toMatchObject({ state: 'sent', serverState: 'accepted', account: 'acct-a', placeId: 'wells-9', file: null, record: null })
+    // asked again within the minute: not read again; after it: read
+    h.outbox.askForNews()
+    await h.outbox.sendDue()
+    expect(h.server.calls).toHaveLength(1)
+    h.clock.advance(60000)
+    await h.outbox.sendDue()
+    expect(h.server.calls).toHaveLength(2)
+    // removed on another phone: removed here, its file gone
+    h.server.stored.get(id)!.state = 'removed'
+    h.clock.advance(60000)
+    h.outbox.askForNews()
+    await h.outbox.sendDue()
+    expect(await h.user.getMyPhoto(id)).toMatchObject({ state: 'removed', file: null })
+    expect(h.files.names()).toEqual([])
+  })
+})

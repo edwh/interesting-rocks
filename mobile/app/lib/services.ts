@@ -18,10 +18,12 @@ import { createHttp } from './adapters/http'
 import { createLinks } from './adapters/links'
 import { createLog } from './adapters/log'
 import { createNetwork } from './adapters/network'
+import { createPhotoFiles } from './adapters/photoFiles'
 import { createPosition } from './adapters/position'
 import { createPrefs } from './adapters/prefs'
 import { createSecureStore } from './adapters/secure'
 import { createShare } from './adapters/share'
+import { createUpload } from './adapters/upload'
 import { onScreenOnly } from './position/onScreen'
 import type { IrTest } from './testhooks'
 
@@ -108,6 +110,8 @@ export async function createServices(env: ServiceEnv, hooks: IrTest | undefined,
     ads: replaced.ads ?? createAds({ http, prefs, clock, config, log }),
     adNetwork: replaced.adNetwork ?? createAdNetwork({ native: env.native, unit: env.defaults.adBannerUnit ?? '', unitIos: env.defaults.adBannerUnitIos ?? '' }),
     geocoder,
+    upload: replaced.upload ?? createUpload(env),
+    photoFiles: replaced.photoFiles ?? createPhotoFiles(env),
     log,
     beacon: replaced.beacon ?? createBeacon({ config, clock, silent: hooks?.noBeacon }),
     config,

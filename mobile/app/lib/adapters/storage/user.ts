@@ -5,6 +5,9 @@ import { migrateUserDb } from '@rocks/core/data'
 import type {
   AlertEventRow,
   LinkRow,
+  MyPhotoPatch,
+  MyPhotoRow,
+  NewMyPhotoRow,
   NewOutboxRow,
   NewReportRow,
   OrphanRow,
@@ -112,6 +115,27 @@ function toReport(r: Row): ReportRow {
     account: optStr(r.account),
   }
 }
+function toMyPhoto(r: Row): MyPhotoRow {
+  return {
+    clientId: String(r.client_id),
+    account: optStr(r.account),
+    reportClientId: optStr(r.report_client_id),
+    placeId: String(r.place_id),
+    placeSnapshot: String(r.place_snapshot),
+    file: optStr(r.file),
+    thumb: optStr(r.thumb),
+    record: optStr(r.record),
+    sha256: optStr(r.sha256),
+    state: String(r.state),
+    attempts: num(r.attempts),
+    lastError: optStr(r.last_error),
+    serverKey: optStr(r.server_key),
+    serverState: optStr(r.server_state),
+    reason: optStr(r.reason),
+    createdAt: num(r.created_at),
+    updatedAt: num(r.updated_at),
+  }
+}
 function toOutbox(r: Row): OutboxRow {
   return {
     clientId: String(r.client_id),
@@ -164,6 +188,17 @@ const REPORT_COLUMNS = {
   lastError: 'last_error',
   sentAt: 'sent_at',
   serverId: 'server_id',
+} as const
+const MY_PHOTO_COLUMNS = {
+  state: 'state',
+  attempts: 'attempts',
+  lastError: 'last_error',
+  serverKey: 'server_key',
+  serverState: 'server_state',
+  reason: 'reason',
+  file: 'file',
+  thumb: 'thumb',
+  record: 'record',
 } as const
 const OUTBOX_COLUMNS = { state: 'state', body: 'body', attempts: 'attempts', nextAttemptAt: 'next_attempt_at', lastError: 'last_error' } as const
 
@@ -443,6 +478,54 @@ class SqlUserStore implements UserStoreWithWipe {
     await this.db.run('DELETE FROM reports WHERE client_id = ? AND state IN (?, ?)', [clientId, 'draft', 'withdrawn'])
   }
 
+  // ---- the person's own photos (migration 4, photos.md section 3) ------------------------------------------
+
+  async insertMyPhoto(r: NewMyPhotoRow): Promise<void> {
+    if (r.account === null || r.account === '') throw new RangeError('a photo is written only under a signed-in account')
+    if (r.placeId === '') throw new RangeError('a photo needs a place')
+    await this.db.run(
+      'INSERT INTO my_photos(client_id, account, report_client_id, place_id, place_snapshot, file, record, sha256, state, server_key, server_state, reason, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [r.clientId, r.account, r.reportClientId, r.placeId, r.placeSnapshot, r.file, r.record, r.sha256, r.state, r.serverKey ?? null, r.serverState ?? null, r.reason ?? null, r.createdAt, r.createdAt],
+    )
+  }
+  async getMyPhoto(clientId: string): Promise<MyPhotoRow | null> {
+    const rows = await this.db.all('SELECT * FROM my_photos WHERE client_id = ? LIMIT 1', [clientId])
+    return rows[0] === undefined ? null : toMyPhoto(rows[0])
+  }
+  async listMyPhotos(o: { account?: string; placeId?: string; reportClientId?: string; states?: readonly string[]; limit: number }): Promise<MyPhotoRow[]> {
+    const limit = limitOf('listMyPhotos', o.limit, MAX_PAGE)
+    let sql = 'SELECT * FROM my_photos WHERE 1 = 1'
+    const params: SqlValue[] = []
+    for (const [col, v] of [['account', o.account], ['place_id', o.placeId], ['report_client_id', o.reportClientId]] as const) {
+      if (v === undefined) continue
+      sql += ` AND ${col} = ?`
+      params.push(v)
+    }
+    if (o.states !== undefined) {
+      if (o.states.length === 0) return []
+      sql += ` AND state IN (${marks(o.states.length)})`
+      params.push(...o.states)
+    }
+    return (await this.db.all(`${sql} ORDER BY created_at DESC, client_id LIMIT ?`, [...params, limit])).map(toMyPhoto)
+  }
+  async nextMyPhotoToSend(account: string): Promise<MyPhotoRow | null> {
+    // Its visit log has left the phone (sent, failed or withdrawn) or is not here at all: a photo never goes ahead of its report.
+    const rows = await this.db.all(
+      `SELECT p.* FROM my_photos p LEFT JOIN reports r ON r.client_id = p.report_client_id
+       WHERE p.state = ? AND p.account = ? AND (p.report_client_id IS NULL OR r.client_id IS NULL OR r.state IN (?, ?, ?))
+       ORDER BY p.created_at, p.client_id LIMIT 1`,
+      ['waiting', account, 'sent', 'failed', 'withdrawn'],
+    )
+    return rows[0] === undefined ? null : toMyPhoto(rows[0])
+  }
+  async updateMyPhoto(clientId: string, patch: MyPhotoPatch, now: number): Promise<void> {
+    const s = setClause(patch, MY_PHOTO_COLUMNS)
+    await this.db.run(`UPDATE my_photos SET ${s.sql === '' ? '' : `${s.sql}, `}updated_at = ? WHERE client_id = ?`, [...s.params, now, clientId])
+  }
+  async deleteMyPhoto(clientId: string): Promise<void> {
+    await this.db.run('DELETE FROM my_photos WHERE client_id = ?', [clientId])
+  }
+
   async insertOutbox(o: NewOutboxRow): Promise<void> {
     await this.db.run('INSERT INTO outbox(client_id, kind, state, created_at, updated_at, body) VALUES (?, ?, ?, ?, ?, ?)', [o.clientId, o.kind, o.state, o.createdAt, o.createdAt, o.body])
   }
@@ -648,7 +731,7 @@ class SqlUserStore implements UserStoreWithWipe {
 
   async wipeAll(): Promise<void> {
     await this.db.transaction(async (tx) => {
-      for (const table of ['visited', 'wishlist', 'marks_aside', 'accounts_aside', 'reports', 'outbox', 'community_status', 'sync_state', 'alert_history', 'place_links', 'orphans', 'settings']) {
+      for (const table of ['visited', 'wishlist', 'marks_aside', 'accounts_aside', 'reports', 'my_photos', 'outbox', 'community_status', 'sync_state', 'alert_history', 'place_links', 'orphans', 'settings']) {
         await tx.run(`DELETE FROM ${table}`)
       }
     })

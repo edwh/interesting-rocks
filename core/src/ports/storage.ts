@@ -248,6 +248,44 @@ export type NewReportRow = Pick<
   'clientId' | 'placeId' | 'state' | 'createdAt' | 'body' | 'snapName' | 'snapLayer' | 'snapLat5' | 'snapLon5' | 'account'
 >
 
+/**
+ * A row of my_photos (user database migration 4, photos.md section 3): one of the person's own photos, queued, sent or
+ * learnt of from the server (E30). States: waiting, sending, sent, failed, removing, removed.
+ */
+export type MyPhotoState = 'waiting' | 'sending' | 'sent' | 'failed' | 'removing' | 'removed'
+export interface MyPhotoRow {
+  clientId: string
+  /** The syncId of the account it was written under; it is sent only under that account (I-36). */
+  account: string | null
+  /** The visit log it belongs to (its client id). */
+  reportClientId: string | null
+  placeId: string
+  /** JSON { id, layer, name, lat5, lon5 } of the place as the person saw it; { id } alone for a photo sent from another phone. */
+  placeSnapshot: string
+  /** The phone's own copy (PhotoFilesPort name), until the photo is removed; null for a photo sent from another phone. */
+  file: string | null
+  /** The small copy kept once the server has decided (a later step writes it). */
+  thumb: string | null
+  /** The record sent as E29's part `record` (JSON text); null for a photo sent from another phone and once removed. */
+  record: string | null
+  sha256: string | null
+  state: MyPhotoState | string
+  attempts: number
+  /** As the report outbox's: JSON { code, status?, reason?, at }. */
+  lastError: string | null
+  /** The server's public key of the photo, once sent. */
+  serverKey: string | null
+  /** pending, accepted, rejected, removed, taken_down or expired, as the server last said. */
+  serverState: string | null
+  /** The reviewer's reason for a rejected photo. */
+  reason: string | null
+  createdAt: number
+  updatedAt: number
+}
+export type NewMyPhotoRow = Pick<MyPhotoRow, 'clientId' | 'account' | 'reportClientId' | 'placeId' | 'placeSnapshot' | 'file' | 'record' | 'sha256' | 'state' | 'createdAt'> &
+  Partial<Pick<MyPhotoRow, 'serverKey' | 'serverState' | 'reason'>>
+export type MyPhotoPatch = Partial<Pick<MyPhotoRow, 'state' | 'attempts' | 'lastError' | 'serverKey' | 'serverState' | 'reason' | 'file' | 'thumb' | 'record'>>
+
 export interface OutboxRow {
   clientId: string
   /** 'suggestion' (further kinds come from api.md). */
@@ -391,6 +429,20 @@ export interface UserStore {
     patch: Partial<Pick<OutboxRow, 'state' | 'body' | 'attempts' | 'nextAttemptAt' | 'lastError'>>,
     now: number,
   ): Promise<void>
+
+  // the person's own photos (migration 4, photos.md section 3)
+  /** account must be a syncId: photos are written only while signed in. */
+  insertMyPhoto(r: NewMyPhotoRow): Promise<void>
+  getMyPhoto(clientId: string): Promise<MyPhotoRow | null>
+  /** Newest first, limit <= 500. account: that account's rows only; placeId, reportClientId and states narrow further. */
+  listMyPhotos(o: { account?: string; placeId?: string; reportClientId?: string; states?: readonly string[]; limit: number }): Promise<MyPhotoRow[]>
+  /**
+   * The oldest `waiting` photo of `account` whose visit log has left the phone: its report is sent, failed or withdrawn, or
+   * is not on this phone at all. null when none.
+   */
+  nextMyPhotoToSend(account: string): Promise<MyPhotoRow | null>
+  updateMyPhoto(clientId: string, patch: MyPhotoPatch, now: number): Promise<void>
+  deleteMyPhoto(clientId: string): Promise<void>
 
   // community status cache
   /** Chunks of 500. */

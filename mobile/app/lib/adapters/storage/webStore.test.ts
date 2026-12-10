@@ -126,7 +126,7 @@ describe('the browser user database', () => {
     await (await openWebUser(await deps(files, null))).flush()
     expect(files.writes).toContain(USER_DB_KEY)
     const stored = openWasmDb(await loadSqliteForTests(), { bytes: (await files.get(USER_DB_KEY))! })
-    expect(await stored.all('SELECT id FROM schema_migrations LIMIT 5')).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }])
+    expect(await stored.all('SELECT id FROM schema_migrations LIMIT 5')).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }])
   })
 
   it('AU-WEBU-03 a transaction of many changes is one persist, not one per statement [REQ-09]', async () => {

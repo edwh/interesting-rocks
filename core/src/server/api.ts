@@ -9,6 +9,7 @@ import type {
   DevicesResponse,
   HealthResponse,
   MeResponse,
+  MyPhotoListResponse,
   OkResponse,
   PollResponse,
   RegisterDeviceRequest,
@@ -60,6 +61,13 @@ export interface ServerApi {
     create(req: SuggestionRequest): Promise<SuggestionResponse>
     list(): Promise<SuggestionListResponse>
   }
+  /** The person's own photos (photos.md 6.2). The upload itself (E29) is multipart and goes through UploadPort. */
+  photos: {
+    /** E30: own photos in every state, newest first. */
+    mine(o?: { cursor?: string; limit?: number; place?: string }): Promise<MyPhotoListResponse>
+    /** E32: the author removes one; idempotent (an unknown id is 404, which the caller takes as done). */
+    remove(id: string): Promise<OkResponse>
+  }
 }
 
 const enc = encodeURIComponent
@@ -103,6 +111,10 @@ export function createServerApi(c: ServerClient): ServerApi {
     suggestions: {
       create: (req) => c.request({ method: 'POST', path: '/v1/suggestions', body: req }),
       list: () => c.request({ method: 'GET', path: '/v1/suggestions' }),
+    },
+    photos: {
+      mine: (o) => c.request({ method: 'GET', path: `/v1/me/photos${query([['cursor', o?.cursor], ['limit', o?.limit], ['place', o?.place]])}` }),
+      remove: (id) => c.request({ method: 'DELETE', path: `/v1/photos/${enc(id)}` }),
     },
   }
 }

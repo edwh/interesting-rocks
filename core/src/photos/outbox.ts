@@ -1,0 +1,455 @@
+// The photo outbox (photos.md section 3): a state machine over the user database's my_photos rows. Photos go one at a time,
+// oldest first, each under the account it was written under (I-36), and only once the visit log it belongs to has left the
+// phone (its report is sent, failed or withdrawn). The record's client id is the idempotency key and the record carries the
+// file's SHA-256, so a repeat after a lost answer is answered 200 and never makes a second photo. The upload port never
+// retries; the engine owns the timing (one retry policy). With the server's feature flag off nothing is sent at all.
+// Row states: waiting, sending, sent, failed, removing, removed. Nothing here logs a position, a token or a name.
+
+import type { MyPhotoItem, MyPhotoListResponse, UploadPhotoResponse } from '../api/types'
+import type { Clock } from '../ports/clock'
+import type { AppLog } from '../ports/log'
+import type { MyPhotoRow, UserStore } from '../ports/storage'
+import { photoFileName, type PhotoData, type PhotoFilesPort, type UploadPort } from '../ports/upload'
+import type { StoredError } from '../reports/outbox'
+import { sha256HexOfBytes } from '../reports/sha256'
+import type { ServerApi } from '../server/api'
+import { badResponse, classifyResponse, classifyTransport, notConfigured, ServerError } from '../server/error'
+import { buildPhotoRecord, photoRecordText, type PhotoRecord, type PhotoRecordInput } from './record'
+
+export type PhotoStore = Pick<UserStore, 'insertMyPhoto' | 'getMyPhoto' | 'listMyPhotos' | 'nextMyPhotoToSend' | 'updateMyPhoto' | 'deleteMyPhoto' | 'getSync' | 'setSync'>
+
+/** No progress for this long ends an upload as a timeout (photos.md section 3). */
+export const PHOTO_STALL_MS = 60000
+/** Own photos are read again from the server (E30) at most this often. */
+export const PHOTO_NEWS_MIN_GAP_MS = 60000
+/** 30 photos already waiting to be checked: the rest wait this long before the next try. */
+export const PHOTO_PENDING_WAIT_MS = 6 * 3600000
+/** A Retry-After longer than the engine's longest back-off is kept here, so the next tries do not send a whole photo to be refused. */
+export const PHOTO_NOT_BEFORE_KEY = 'photos.notBefore'
+const ENGINE_LONGEST_WAIT_MS = 900000
+const E30_PAGE = 100
+const E30_PAGES = 5
+
+export interface PhotoOutboxDeps {
+  store: PhotoStore
+  files: PhotoFilesPort
+  upload: UploadPort
+  api: Pick<ServerApi, 'photos'>
+  clock: Clock
+  log: Pick<AppLog, 'debug' | 'info' | 'warn' | 'error'>
+  /** The syncId of the account signed in now, or null. */
+  account: () => string | null
+  /** The server address from the runtime config, or null when none is set. */
+  baseUrl: () => string | null
+  /** The device token, read for each send. */
+  token: () => Promise<string | null>
+  /** The server's `features.photos` as last read (E03). False, or not yet known: nothing is sent or asked. */
+  enabled: () => boolean
+  /** E29 answered 404: the server has photos switched off. */
+  onDisabled?: () => void
+  /** Ask the engine for a run (a photo was queued or removed, or news was asked for). */
+  trigger?: () => void
+  /** Milliseconds to add to the phone clock to get server time (D-API-26), for the validation of ids and days. */
+  clockCorrectionMs?: () => number
+}
+
+export interface PhotoRun {
+  sent: number
+  failed: number
+  removed: number
+  refreshed: boolean
+}
+
+export type PhotoSaveResult = { ok: true } | { ok: false; status: number; field: string; reason: string }
+
+/** The place as the person saw it, kept with the row (data.md D-DATA-16's snapshot rule). */
+export interface PhotoPlaceSnapshot {
+  id: string
+  layer?: string
+  name?: string
+  lat5?: number
+  lon5?: number
+}
+
+const NOT_SENDABLE = 'local_corrupt'
+
+export class PhotoOutbox {
+  private readonly d: PhotoOutboxDeps
+  private newsAsked = false
+  private lastNewsAt: number | null = null
+  private readonly progressById = new Map<string, number>()
+  private listeners: (() => void)[] = []
+
+  constructor(deps: PhotoOutboxDeps) {
+    this.d = deps
+  }
+
+  /** The server has photos switched on, as far as this phone knows. */
+  isEnabled(): boolean {
+    return this.d.enabled()
+  }
+
+  // ---- the person's actions ----
+
+  /**
+   * Queues a photo of a visit log: hashes the file, builds and checks the record as the server will, keeps the file in the
+   * app's own storage and writes the row `waiting`. The same id with the same file again is a no-op.
+   */
+  async add(input: Omit<PhotoRecordInput, 'sha256' | 'bytes'>, data: PhotoData): Promise<PhotoSaveResult> {
+    const acct = this.d.account()
+    if (acct === null) return { ok: false, status: 403, field: '', reason: 'not_signed_in' }
+    const bytes = new Uint8Array(await data.arrayBuffer())
+    const sha256 = sha256HexOfBytes(bytes)
+    const built = buildPhotoRecord({ ...input, sha256, bytes: bytes.length }, { nowMs: this.serverNow() })
+    if (!built.ok) return { ok: false, status: built.status, field: built.field, reason: built.error === 'agreement_outdated' ? 'agreement_outdated' : built.reason }
+    const rec = built.record
+    const existing = await this.d.store.getMyPhoto(rec.id)
+    if (existing) return existing.sha256 === sha256 ? { ok: true } : { ok: false, status: 409, field: 'id', reason: 'id_in_use' }
+    const file = photoFileName(rec.id)
+    await this.d.files.write(file, data)
+    const snapshot: PhotoPlaceSnapshot = { id: rec.place.id, layer: rec.place.layer, name: rec.place.name, lat5: Math.round(rec.place.pos[0] * 1e5), lon5: Math.round(rec.place.pos[1] * 1e5) }
+    await this.d.store.insertMyPhoto({
+      clientId: rec.id,
+      account: acct,
+      reportClientId: rec.report ?? null,
+      placeId: rec.place.id,
+      placeSnapshot: JSON.stringify(snapshot),
+      file,
+      record: photoRecordText(rec),
+      sha256,
+      state: 'waiting',
+      createdAt: this.d.clock.now(),
+    })
+    this.changed()
+    this.d.trigger?.()
+    return { ok: true }
+  }
+
+  /**
+   * "Remove this photo": one never sent is deleted from the phone at once; one the server may hold is marked `removing`
+   * (it leaves the place on this phone at once) and the removal is sent by the next run.
+   */
+  async remove(clientId: string): Promise<void> {
+    const row = await this.d.store.getMyPhoto(clientId)
+    if (!row) return
+    switch (row.state) {
+      case 'waiting':
+      case 'failed':
+        await this.dropFiles(row)
+        await this.d.store.deleteMyPhoto(clientId)
+        break
+      case 'sending':
+      case 'sent':
+        await this.d.store.updateMyPhoto(clientId, { state: 'removing' }, this.d.clock.now())
+        this.d.trigger?.()
+        break
+      default:
+        return
+    }
+    this.changed()
+  }
+
+  /** My reports or a place card wants to know what became of the person's photos: read E30 on the next run (at most once a minute). */
+  askForNews(): void {
+    this.newsAsked = true
+    this.d.trigger?.()
+  }
+
+  /** The upload's progress, 0 to 100, while a photo is sending; undefined otherwise. */
+  progress(clientId: string): number | undefined {
+    return this.progressById.get(clientId)
+  }
+
+  /** Called whenever a row or a progress figure changes. Returns the function that stops it. */
+  subscribe(cb: () => void): () => void {
+    this.listeners.push(cb)
+    return () => {
+      this.listeners = this.listeners.filter((x) => x !== cb)
+    }
+  }
+
+  // ---- sending ----
+
+  /** Photos, removals and news a run could do: for the engine's tick. */
+  async hasWork(): Promise<boolean> {
+    const acct = this.d.account()
+    if (acct === null || !this.d.enabled()) return false
+    if (this.newsAsked) return true
+    return (await this.d.store.listMyPhotos({ account: acct, states: ['waiting', 'sending', 'removing'], limit: 1 })).length > 0
+  }
+
+  /** A row found `sending` at start was interrupted: it is waiting again (the id makes a repeat safe). */
+  async recover(): Promise<number> {
+    const rows = await this.d.store.listMyPhotos({ states: ['sending'], limit: 500 })
+    for (const r of rows) await this.d.store.updateMyPhoto(r.clientId, { state: 'waiting' }, this.d.clock.now())
+    return rows.length
+  }
+
+  /**
+   * Sends every waiting photo of the signed-in account whose visit log has left the phone, oldest first, one at a time; then
+   * every queued removal; then, when asked, reads the account's photos from the server. A permanent refusal fails that photo
+   * and carries on. Any other failure puts the photo back to waiting and throws the ServerError for the engine to time.
+   */
+  async sendDue(): Promise<PhotoRun> {
+    const run: PhotoRun = { sent: 0, failed: 0, removed: 0, refreshed: false }
+    const acct = this.d.account()
+    if (acct === null || !this.d.enabled()) return run
+    await this.recover()
+    const notBefore = Number((await this.d.store.getSync(PHOTO_NOT_BEFORE_KEY)) ?? 0) || 0
+    if (this.d.clock.now() >= notBefore) {
+      for (;;) {
+        if (this.d.account() !== acct || !this.d.enabled()) return run
+        const row = await this.d.store.nextMyPhotoToSend(acct)
+        if (!row) break
+        if ((await this.sendOne(row, run)) === 'stop') break
+      }
+    }
+    const removing = (await this.d.store.listMyPhotos({ account: acct, states: ['removing'], limit: 500 })).reverse()
+    for (const row of removing) {
+      if (this.d.account() !== acct) return run
+      await this.removeOne(row, acct, run)
+    }
+    await this.refresh(acct, run)
+    return run
+  }
+
+  // ---- internals ----
+
+  private serverNow(): number {
+    return this.d.clock.now() + (this.d.clockCorrectionMs?.() ?? 0)
+  }
+
+  private changed(): void {
+    for (const cb of this.listeners) cb()
+  }
+
+  private async dropFiles(row: Pick<MyPhotoRow, 'file' | 'thumb'>): Promise<void> {
+    for (const name of [row.file, row.thumb]) {
+      if (name === null) continue
+      try {
+        await this.d.files.remove(name)
+      } catch (e) {
+        this.d.log.warn('photos', 'a photo file could not be deleted', { error: e instanceof Error ? e.name : 'error' })
+      }
+    }
+  }
+
+  private async fail(row: MyPhotoRow, code: string, run: PhotoRun, e?: ServerError): Promise<void> {
+    const now = this.d.clock.now()
+    await this.d.store.updateMyPhoto(row.clientId, { state: 'failed', lastError: errorText(code, e, now) }, now)
+    run.failed++
+    this.d.log.info('photos', `a photo was refused: ${code}${e?.reason ? ' ' + e.reason : ''}`)
+    this.changed()
+  }
+
+  /** 'stop' ends this run's sending (the server will not take more now); 'next' goes on to the next photo. */
+  private async sendOne(row: MyPhotoRow, run: PhotoRun): Promise<'next' | 'stop'> {
+    if (row.record === null || row.file === null) {
+      await this.fail(row, NOT_SENDABLE, run)
+      return 'next'
+    }
+    const data = await this.d.files.read(row.file)
+    if (data === null) {
+      await this.fail(row, 'local_missing', run)
+      return 'next'
+    }
+    const base = this.d.baseUrl()
+    if (base === null || base.trim() === '') throw notConfigured()
+    const store = this.d.store
+    await store.updateMyPhoto(row.clientId, { state: 'sending', attempts: row.attempts + 1 }, this.d.clock.now())
+    this.progressById.set(row.clientId, 0)
+    this.changed()
+    let err: ServerError | null
+    let answer: UploadPhotoResponse | null = null
+    try {
+      const res = await this.d.upload.send({
+        url: `${base.replace(/\/+$/, '')}/v1/photos`,
+        token: await this.d.token(),
+        record: row.record,
+        file: data,
+        fileName: photoFileName(row.clientId),
+        stallMs: PHOTO_STALL_MS,
+        onProgress: (sent, total) => {
+          this.progressById.set(row.clientId, total > 0 ? Math.min(100, Math.floor((sent / total) * 100)) : 0)
+          this.changed()
+        },
+      })
+      err = classifyResponse(res.status, res.headers, res.text)
+      if (err === null) {
+        answer = parseAnswer(res.text)
+        if (answer === null) err = badResponse('the answer to a photo is not { photo: { id, key, state } }')
+      }
+    } catch (e) {
+      err = classifyTransport(e)
+    } finally {
+      this.progressById.delete(row.clientId)
+    }
+    const now = this.d.clock.now()
+    // The person may have removed it while it was going: it stays `removing`, and the removal goes after.
+    const removing = (await store.getMyPhoto(row.clientId))?.state === 'removing'
+    if (err === null && answer !== null) {
+      await store.updateMyPhoto(
+        row.clientId,
+        { state: removing ? 'removing' : 'sent', serverKey: answer.photo.key, serverState: answer.photo.state, reason: answer.photo.reason ?? null, lastError: null },
+        now,
+      )
+      run.sent++
+      this.changed()
+      return 'next'
+    }
+    const e = err as ServerError
+    if (removing) {
+      await store.updateMyPhoto(row.clientId, { lastError: errorText(e.code ?? e.kind, e, now) }, now)
+      this.changed()
+      if (e.retryable) throw e
+      return 'next'
+    }
+    if (e.kind === 'not_found' && e.status === 404) {
+      // E29 is 404 while the server has photos switched off: keep the photo, stop asking until the flag is on again.
+      await store.updateMyPhoto(row.clientId, { state: 'waiting', lastError: errorText('photos_off', e, now) }, now)
+      this.d.onDisabled?.()
+      this.changed()
+      return 'stop'
+    }
+    if (e.code === 'photo_limit' && e.reason === 'pending') {
+      // 30 photos wait to be checked: the rest are kept and tried again later, without failing.
+      await store.updateMyPhoto(row.clientId, { state: 'waiting', lastError: errorText(e.code, e, now) }, now)
+      await store.setSync(PHOTO_NOT_BEFORE_KEY, String(now + PHOTO_PENDING_WAIT_MS))
+      this.changed()
+      return 'stop'
+    }
+    if (e.action === 'permanent') {
+      await this.fail(row, e.code ?? e.kind, run, e)
+      return 'next'
+    }
+    await store.updateMyPhoto(row.clientId, { state: 'waiting', lastError: errorText(e.code ?? e.kind, e, now) }, now)
+    if (e.retryAfterMs !== undefined && e.retryAfterMs > ENGINE_LONGEST_WAIT_MS) await store.setSync(PHOTO_NOT_BEFORE_KEY, String(now + e.retryAfterMs))
+    this.changed()
+    throw e
+  }
+
+  private async removeOne(row: MyPhotoRow, acct: string, run: PhotoRun): Promise<void> {
+    try {
+      await this.d.api.photos.remove(row.clientId)
+    } catch (e) {
+      if (!(e instanceof ServerError)) throw e
+      const now = this.d.clock.now()
+      if (e.kind === 'not_found') {
+        // Not on the server under this account: nothing to remove, unless the account changed while the request was out.
+        if (this.d.account() !== acct) return
+      } else {
+        await this.d.store.updateMyPhoto(row.clientId, { lastError: errorText(e.code ?? e.kind, e, now) }, now)
+        if (e.retryable || e.action === 'sign_in' || e.action === 're_register' || e.action === 'upgrade') throw e
+        this.d.log.warn('photos', `a removal was refused: ${e.code ?? e.kind}`)
+        return
+      }
+    }
+    await this.dropFiles(row)
+    await this.d.store.updateMyPhoto(row.clientId, { state: 'removed', file: null, thumb: null, record: null, lastError: null }, this.d.clock.now())
+    run.removed++
+    this.changed()
+  }
+
+  /** Reads the account's photos from E30 when asked, at most once a minute. Quiet: a failure is only logged. */
+  private async refresh(acct: string, run: PhotoRun): Promise<void> {
+    if (!this.newsAsked) return
+    const now = this.d.clock.now()
+    if (this.lastNewsAt !== null && now - this.lastNewsAt < PHOTO_NEWS_MIN_GAP_MS) return
+    this.newsAsked = false
+    this.lastNewsAt = now
+    let cursor: string | undefined
+    try {
+      for (let page = 0; page < E30_PAGES; page++) {
+        const res: MyPhotoListResponse = await this.d.api.photos.mine({ ...(cursor !== undefined ? { cursor } : {}), limit: E30_PAGE })
+        if (this.d.account() !== acct) return
+        for (const item of Array.isArray(res.photos) ? res.photos : []) await this.apply(item, acct)
+        if (typeof res.next !== 'string' || res.next === '') break
+        cursor = res.next
+      }
+      run.refreshed = true
+      this.changed()
+    } catch (e) {
+      this.d.log.debug('photos', `own photos could not be read: ${e instanceof ServerError ? e.kind : 'error'}`)
+    }
+  }
+
+  private async apply(item: MyPhotoItem, acct: string): Promise<void> {
+    if (!item || typeof item.id !== 'string' || typeof item.key !== 'string' || typeof item.placeId !== 'string' || typeof item.state !== 'string') return
+    const now = this.d.clock.now()
+    const local = await this.d.store.getMyPhoto(item.id)
+    if (local) {
+      if (local.account !== acct || local.state === 'removing' || local.state === 'removed') return
+      if (item.state === 'removed') {
+        // removed on another phone
+        await this.dropFiles(local)
+        await this.d.store.updateMyPhoto(item.id, { state: 'removed', serverKey: item.key, serverState: 'removed', file: null, thumb: null, record: null }, now)
+        return
+      }
+      await this.d.store.updateMyPhoto(
+        item.id,
+        {
+          serverKey: item.key,
+          serverState: item.state,
+          reason: item.reason ?? null,
+          // the server has it: an answer was lost on the way back
+          ...(local.state === 'waiting' || local.state === 'failed' ? { state: 'sent', lastError: null } : {}),
+        },
+        now,
+      )
+      return
+    }
+    if (item.state === 'removed') return
+    // sent from another phone of the same account: the person sees it here too (E30)
+    await this.d.store.insertMyPhoto({
+      clientId: item.id,
+      account: acct,
+      reportClientId: typeof item.report === 'string' ? item.report : null,
+      placeId: item.placeId,
+      placeSnapshot: JSON.stringify({ id: item.placeId }),
+      file: null,
+      record: null,
+      sha256: null,
+      state: 'sent',
+      serverKey: item.key,
+      serverState: item.state,
+      reason: item.reason ?? null,
+      createdAt: dayMs(item.createdDay) ?? now,
+    })
+  }
+}
+
+function parseAnswer(text: string): UploadPhotoResponse | null {
+  let v: unknown
+  try {
+    v = JSON.parse(text)
+  } catch {
+    return null
+  }
+  const p = (v as { photo?: unknown } | null)?.photo as Partial<MyPhotoItem> | undefined
+  if (!p || typeof p !== 'object' || typeof p.key !== 'string' || typeof p.state !== 'string') return null
+  return { photo: p as MyPhotoItem }
+}
+
+function dayMs(day: string | undefined): number | null {
+  if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null
+  const ms = Date.parse(`${day}T12:00:00Z`)
+  return Number.isFinite(ms) ? ms : null
+}
+
+function errorText(code: string, e: ServerError | undefined, at: number): string {
+  const o: StoredError = { code, at }
+  if (e?.status !== undefined) o.status = e.status
+  if (e?.reason !== undefined) o.reason = e.reason
+  if (e?.field !== undefined) o.field = e.field
+  return JSON.stringify(o)
+}
+
+/** The record of a queued photo, for the screens (its credit, day and position line); null when unreadable or gone. */
+export function photoRecordOf(row: Pick<MyPhotoRow, 'record'>): PhotoRecord | null {
+  if (row.record === null) return null
+  try {
+    return JSON.parse(row.record) as PhotoRecord
+  } catch {
+    return null
+  }
+}
