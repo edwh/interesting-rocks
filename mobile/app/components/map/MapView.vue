@@ -47,7 +47,7 @@ const location = useLocationStore()
 const connectivity = useConnectivityStore()
 const data = useDataStore()
 const layout = useLayoutStore()
-const { busy, shown, ready, overviewOff, attribution, pinFilter } = storeToRefs(map)
+const { busy, overviewOff, attribution, pinFilter } = storeToRefs(map)
 const instance = getCurrentInstance()
 
 const root = ref<HTMLDivElement | null>(null)
@@ -241,13 +241,9 @@ defineExpose({
 <template>
   <div class="map-wrap">
     <div ref="root" class="map-view" data-map-root data-testid="map" />
+    <!-- "No places here" is said once, by the pills above the map (MapPills). It used to be drawn here too, in the
+         middle of the map, where it sat over the person's own dot while the map followed them. -->
     <div v-if="busy" class="map-chip map-loading" role="status" data-testid="map-loading">{{ t('map.loading') }}</div>
-    <div
-      v-else-if="ready && pinFilter !== null && shown.indexed && shown.items === 0"
-      class="map-chip map-empty"
-      role="status"
-      data-testid="map-empty"
-    >{{ t('map.empty_hint') }}</div>
     <button v-if="overviewChip" type="button" class="map-chip map-overview-off" data-testid="map-overview-off" @click="overviewChip = false">
       {{ t('map.overview_off') }}
     </button>
@@ -285,7 +281,6 @@ defineExpose({
   pointer-events: none;
 }
 .map-loading { bottom: calc(var(--safe-bottom) + var(--target) + var(--s-9) + var(--s-9)); }
-.map-empty { top: 50%; }
 .map-overview-off {
   top: calc(var(--safe-top) + var(--target) + var(--s-8));
   pointer-events: auto;

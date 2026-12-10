@@ -21,6 +21,22 @@ test.describe('the map with the fixture places', () => {
     expect(tried).toEqual([])
   })
 
+  test('BE-MAP-01b where the map shows no place it says so once, above the map and not in the middle of it (the note was drawn twice, the second over the person\'s own dot) [REQ-03]', async ({ page }) => {
+    await startOnMap(page)
+    await mapSettled(page)
+    // open sea west of Ireland, close in: nothing is there
+    await page.evaluate(() => (window as unknown as { __IR_TEST__: { api: { map: { setView(lat: number, lon: number, zoom: number): Promise<void> } } } }).__IR_TEST__.api.map.setView(53.5, -14.5, 15))
+    await mapSettled(page).catch(() => undefined) // nothing is drawn there, which is the point
+    await expect.poll(() => listCount(page), { timeout: 15_000 }).toBe(0)
+    const notes = page.getByText('No places here. Zoom out or turn on more layers.')
+    await expect(notes).toHaveCount(1)
+    await expect(testid(page, 'map-empty-hint')).toBeVisible()
+    // it is near the top of the map, clear of the middle, where the person's dot is when the map follows them
+    const map = (await testid(page, 'page-map').boundingBox())!
+    const note = (await notes.boundingBox())!
+    expect(note.y + note.height).toBeLessThan(map.y + map.height / 3)
+  })
+
   test('BE-MAP-02 a layer switched off and on, highlights only, hide visited and access each change what is drawn and counted [REQ-04]', async ({ page }) => {
     await startOnMap(page)
     await mapSettled(page)
