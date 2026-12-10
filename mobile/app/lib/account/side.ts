@@ -20,6 +20,8 @@ import { DEVICE_ID_KEY } from '../adapters/storage/user'
 import { ASIDE_MAX_AGE_MS, AccountMarksJob, adoptAccountRows } from '../sync/marks'
 import type { SyncRegistry } from '../sync/registry'
 import { UserDbAccountStore } from './record'
+import { draftPhotoFiles } from '../reports/drafts'
+import { canvasRedraw } from '../adapters/capture/redraw'
 
 export const EXPORT_FILE_NAME = 'interesting-rocks-data.json'
 
@@ -153,6 +155,8 @@ export class AccountSide {
       onDisabled: () => this.setPhotos(false),
       trigger: () => this.engine?.trigger('enqueue'),
       clockCorrectionMs: () => this.skewMs,
+      // once the server has decided, the full copy is replaced by a 480 px one drawn by the WebView (photos.md 2, step 10)
+      redraw: canvasRedraw,
     })
     deps.registry.prepend([new DeviceJob(this.device), new OutboxJob(this.outbox), new PhotosJob(this.photos), marks])
     this.engine = new SyncEngine({
@@ -258,8 +262,8 @@ export class AccountSide {
     // Housekeeping while signed out too: what was kept for an account that has not been back for 90 days goes (I-36).
     try {
       await this.d.user.pruneAside(this.d.services.clock.now(), ASIDE_MAX_AGE_MS)
-      // the photos' rows went with their account: their files go too
-      await this.photos.sweepFiles()
+      // the photos' rows went with their account: their files go too; those of a visit log kept for later stay
+      await this.photos.sweepFiles(await draftPhotoFiles(this.d.user))
     } catch (e) {
       log.warn('account', 'rows kept for other accounts could not be tidied', { error: errText(e) })
     }

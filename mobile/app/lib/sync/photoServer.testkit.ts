@@ -17,6 +17,8 @@ export interface StoredPhoto {
   state: string
   reason: string | null
   createdDay: string
+  /** The name it is credited with (E30's credit), when the test gives one. */
+  credit?: string
 }
 
 const json = (status: number, body: unknown): HttpResponse => ({ status, headers: { 'content-type': 'application/json' }, text: JSON.stringify(body) })
@@ -61,7 +63,7 @@ export class FakePhotoServer {
   }
 
   item(p: StoredPhoto): MyPhotoItem {
-    return { id: p.id, key: p.key, placeId: p.placeId, report: p.report, state: p.state, reason: p.reason, createdDay: p.createdDay }
+    return { id: p.id, key: p.key, placeId: p.placeId, report: p.report, state: p.state, reason: p.reason, createdDay: p.createdDay, ...(p.credit !== undefined ? { credit: p.credit } : {}) }
   }
 
   /** E30 and E32 as ServerApi methods (the rest of ServerApi is not the outbox's). */
@@ -81,6 +83,15 @@ export class FakePhotoServer {
           const p = this.stored.get(id)
           if (!p || p.by !== this.bearer) throw new ServerError({ kind: 'not_found', action: 'permanent', retryable: false, status: 404, code: 'not_found', detail: '404' })
           p.state = 'removed'
+          return { ok: true }
+        },
+        // E33 and E34 are the card's and the viewer's, never the outbox's
+        place: async (placeId: string) => {
+          this.calls.push(`GET /v1/places/${placeId}/photos`)
+          return { photos: [] }
+        },
+        flag: async (key: string) => {
+          this.calls.push(`POST /v1/photos/${key}/flags`)
           return { ok: true }
         },
       },

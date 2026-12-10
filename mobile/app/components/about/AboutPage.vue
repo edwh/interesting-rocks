@@ -2,7 +2,8 @@
 // S-21 About, the container (ux.md section C, P): the version from the configuration, whether the developer corner
 // is on (always in debug builds; in release once the version is tapped seven times, remembered), the snackbar that
 // says so, and "Source code and corrections", which opens the website. Other rows go out as `open`.
-import { onMounted, ref } from 'vue'
+import { computed, inject, onMounted, ref } from 'vue'
+import { ACCOUNT_ACCESS_KEY } from '~/lib/account/access'
 import { t } from '@rocks/core/text'
 import { useServices } from '~/composables/useServices'
 import { useUiStore } from '~/stores/ui'
@@ -16,6 +17,9 @@ const emit = defineEmits<{ open: [target: Exclude<AboutTarget, 'source'>] }>()
 const { config, prefs, clock, links, log } = useServices()
 const ui = useUiStore()
 const devOn = ref(config.build !== 'release')
+// the rules for photos, only while the server has photos on (photos.md 9.2)
+const access = inject(ACCOUNT_ACCESS_KEY, null)
+const rules = computed(() => access?.photosOn.value === true)
 
 onMounted(async () => {
   devOn.value = await isDevOn(prefs, config.build)
@@ -37,5 +41,5 @@ function open(target: AboutTarget): void {
 </script>
 
 <template>
-  <AboutView :version="config.version" :data-date="dataDate" :dev-on="devOn" :now="() => clock.monotonic()" @open="open" @dev-on="turnOn" />
+  <AboutView :version="config.version" :data-date="dataDate" :dev-on="devOn" :rules="rules" :now="() => clock.monotonic()" @open="open" @dev-on="turnOn" />
 </template>

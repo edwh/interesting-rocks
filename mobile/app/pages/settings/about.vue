@@ -17,6 +17,7 @@ const TO: Record<Exclude<AboutTarget, 'source'>, string> = {
   credits: ROUTE.SETTINGS_CREDITS,
   licences: ROUTE.SETTINGS_LICENCES,
   privacy: ROUTE.SETTINGS_PRIVACY,
+  rules: ROUTE.SETTINGS_RULES,
   suggest: ROUTE.SETTINGS_SUGGEST,
   developer: ROUTE.SETTINGS_DEVELOPER,
 }

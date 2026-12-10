@@ -279,12 +279,14 @@ export interface MyPhotoRow {
   serverState: string | null
   /** The reviewer's reason for a rejected photo. */
   reason: string | null
+  /** The name the server credits the photo with (E30's credit, migration 5); null until it has said. */
+  credit: string | null
   createdAt: number
   updatedAt: number
 }
 export type NewMyPhotoRow = Pick<MyPhotoRow, 'clientId' | 'account' | 'reportClientId' | 'placeId' | 'placeSnapshot' | 'file' | 'record' | 'sha256' | 'state' | 'createdAt'> &
-  Partial<Pick<MyPhotoRow, 'serverKey' | 'serverState' | 'reason'>>
-export type MyPhotoPatch = Partial<Pick<MyPhotoRow, 'state' | 'attempts' | 'lastError' | 'serverKey' | 'serverState' | 'reason' | 'file' | 'thumb' | 'record'>>
+  Partial<Pick<MyPhotoRow, 'serverKey' | 'serverState' | 'reason' | 'credit'>>
+export type MyPhotoPatch = Partial<Pick<MyPhotoRow, 'state' | 'attempts' | 'lastError' | 'serverKey' | 'serverState' | 'reason' | 'file' | 'thumb' | 'record' | 'credit'>>
 
 export interface OutboxRow {
   clientId: string

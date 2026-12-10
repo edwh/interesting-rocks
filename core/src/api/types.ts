@@ -283,6 +283,36 @@ export interface MyPhotoItem {
 export interface UploadPhotoResponse {
   photo: MyPhotoItem
 }
+// ---- E33, E34 people's photos of a place, and a report of one (photos.md sections 7 and 9) ----
+/** One accepted photo of a place as E33 lists it: no position, no id, no address. */
+export interface PlacePhotoItem {
+  key: string
+  /** The display copy (at most 2048 px), E35. */
+  url: string
+  /** The small copy (at most 480 px), E35. */
+  thumbUrl: string
+  w: number
+  h: number
+  /** The name its sender chose to be credited with, frozen with the photo. */
+  credit: string
+  /** `CC-BY-SA-4.0`. */
+  licence: string
+  takenDay?: string
+  /** The same for every photo of one account, and nothing else: what hiding a person's photos on a phone goes by. */
+  author: string
+}
+/** E33: newest decided first, at most 8. `day` is the server's date. */
+export interface PlacePhotosResponse {
+  photos: PlacePhotoItem[]
+  day?: string
+}
+export type PhotoFlagReason = 'person' | 'offensive' | 'unlawful' | 'private' | 'copy' | 'wrong_place' | 'other'
+/** E34's body. */
+export interface PhotoFlagRequest {
+  reason: PhotoFlagReason
+  note?: string
+}
+
 /** E30. The envelope follows E10's list (ReportListResponse): the page and the cursor of the next, null at the end. */
 export interface MyPhotoListResponse {
   photos: MyPhotoItem[]

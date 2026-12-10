@@ -4,8 +4,9 @@
 // route file navigates.
 //
 // The Nearby alerts row follows the alerts chrome; the Account row says "Not signed in" or the signed-in address.
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
 import { t } from '@rocks/core/text'
+import { ACCOUNT_ACCESS_KEY } from '~/lib/account/access'
 import { alertsSub } from '~/components/menu/menuRows'
 import { useAlertsChrome } from '~/composables/useAlertsChrome'
 import { useServices } from '~/composables/useServices'
@@ -32,6 +33,13 @@ function change(c: SettingsChange): void {
   settings.change(c)
 }
 
+// People whose photos are hidden on this phone (photos.md 9.2): the row shows only while photos are on and somebody is hidden.
+const access = inject(ACCOUNT_ACCESS_KEY, null)
+const hiddenPeople = computed(() => (access?.photosOn.value === true && settings.hiddenPeople > 0 ? settings.hiddenPeople : null))
+function unhide(): void {
+  void settings.unhide()
+}
+
 // "Advertising choices" (decision I-38): Google's form, offered when its consent kit says the choice must be changeable.
 const net = useAdNetworkStore()
 const ui = useUiStore()
@@ -49,7 +57,9 @@ function adChoices(): void {
     :values="values"
     :summaries="{ alerts: alertsSub(chrome.menuState.value), account: accountSummary, data: dataSummary }"
     :ad-choices="net.choicesOffered"
+    :hidden-people="hiddenPeople"
     @change="change"
+    @unhide="unhide"
     @open="(target) => emit('open', target)"
     @ad-choices="adChoices"
   />

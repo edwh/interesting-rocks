@@ -4,7 +4,7 @@
 import { fmtBearing, fmtDate, fmtDistance } from '@rocks/core/format'
 import type { Units } from '@rocks/core/format'
 import { bearingDegrees, distanceMetres } from '@rocks/core/geo'
-import { accessKey, eyebrow, factRows, photoCredit, photoUrl, placeUrl } from '@rocks/core/places'
+import { accessKey, eyebrow, factRows, licenceUrl, photoCredit, photoUrl, placeUrl } from '@rocks/core/places'
 import type { FactRow, SourceRef } from '@rocks/core/places'
 import type { PlaceCard } from '@rocks/core/ports'
 import { t } from '@rocks/core/text'
@@ -44,8 +44,12 @@ export interface CreditPart {
 export interface CardPhoto {
   /** The address to load, or null offline. */
   url: string | null
+  /** A larger copy for the viewer, when there is one (people's photos: the card loads the small copy). */
+  fullUrl?: string
   alt: string
   credit: { text: string; parts: CreditPart[] }
+  /** A photo a person sent (photos.md section 7): its key and author, for "Report this photo". Absent for the data's own. */
+  people?: { key: string; author: string }
 }
 
 export type FactValue =
@@ -135,16 +139,46 @@ const MARK = '\u0000'
 function creditOf(p: { artist: string; licence: string; page: string }): CardPhoto['credit'] {
   const c = photoCredit(p)
   const artist = c.artist || t('card.seen.unknown_who')
-  const hrefs: Record<string, string | null> = { A: c.artistHref, L: c.licenceHref, H: c.hostHref }
-  const values: Record<string, string> = { A: artist, L: c.licence, H: hostText(c.host) }
+  return creditParts({ A: artist, L: c.licence, H: hostText(c.host) }, { A: c.artistHref, L: c.licenceHref, H: c.hostHref })
+}
+
+function creditParts(values: Record<'A' | 'L' | 'H', string>, hrefs: Record<'A' | 'L' | 'H', string | null>): CardPhoto['credit'] {
   // The catalogue line is filled with markers, then split on them, so the order of the three parts is the catalogue's.
   const line = t('card.credit', { artist: `${MARK}A${MARK}`, licence: `${MARK}L${MARK}`, host: `${MARK}H${MARK}` })
   const parts: CreditPart[] = []
   line.split(new RegExp(`${MARK}([ALH])${MARK}`)).forEach((piece, i) => {
-    if (i % 2 === 1) parts.push({ text: values[piece] as string, href: hrefs[piece] ?? null })
+    const k = piece as 'A' | 'L' | 'H'
+    if (i % 2 === 1) parts.push({ text: values[k], href: hrefs[k] ?? null })
     else if (piece !== '') parts.push({ text: piece, href: null })
   })
   return { text: parts.map((x) => x.text).join(''), parts }
+}
+
+/** The licence code a photo record carries (`CC-BY-SA-4.0`) as the credit writes it ("CC BY-SA 4.0"). */
+export function licenceName(code: string): string {
+  const m = /^CC-(BY(?:-SA)?)-(\d\.\d)$/i.exec(code)
+  return m ? `CC ${(m[1] as string).toUpperCase()} ${m[2]}` : code
+}
+
+/**
+ * People's accepted photos for the card's photo block (photos.md section 7), after the data's own: the small copy on the card
+ * and the display copy in the viewer, credited "Photo: {credit}, CC BY-SA 4.0, via Interesting Rocks": the name with no link,
+ * the licence linked to its deed, the app linked to the rules (`rulesUrl`, the server's /rules; no link when there is none).
+ */
+export function peopleCardPhotos(
+  list: readonly { key: string; url: string; thumbUrl: string; credit: string; licence: string; author: string }[],
+  o: { placeName: string; rulesUrl: string | null },
+): CardPhoto[] {
+  return list.map((p) => {
+    const licence = licenceName(p.licence)
+    return {
+      url: p.thumbUrl,
+      fullUrl: p.url,
+      alt: t('card.photo_alt', { name: o.placeName, artist: p.credit }),
+      credit: creditParts({ A: p.credit, L: licence, H: t('card.host.app') }, { A: null, L: licenceUrl(licence), H: o.rulesUrl }),
+      people: { key: p.key, author: p.author },
+    }
+  })
 }
 
 function factView(row: FactRow): FactView {

@@ -12,7 +12,9 @@ import Icon from '~/components/ui/Icon.vue'
 import CreditLine from './CreditLine.vue'
 
 const props = withDefaults(defineProps<{ photos: CardPhoto[]; index?: number }>(), { index: 0 })
-const emit = defineEmits<{ close: []; index: [index: number] }>()
+// `report`: "Report this photo" under a person's photo (photos.md section 9), never under the data's own. The slot `foot`
+// goes under the credit (one's own photo: its state and Remove, section 7).
+const emit = defineEmits<{ close: []; index: [index: number]; report: [photo: CardPhoto] }>()
 const { clock } = useServices()
 
 const at = ref(Math.min(Math.max(0, props.index), Math.max(0, props.photos.length - 1)))
@@ -39,6 +41,13 @@ function go(step: number): void {
   at.value = (at.value + step + n) % n
   emit('index', at.value)
 }
+// A photo taken out of the list (reported on this phone) leaves the viewer on the next one.
+watch(
+  () => props.photos.length,
+  (n) => {
+    if (at.value > n - 1) at.value = Math.max(0, n - 1)
+  },
+)
 // A new photo starts at 1 times, centred.
 watch(at, () => {
   zoom.value = 1
@@ -119,7 +128,7 @@ function onCancel(e: PointerEvent): void {
         :key="at"
         class="photo"
         data-testid="viewer-photo"
-        :src="current.url"
+        :src="current.fullUrl ?? current.url"
         :alt="current.alt"
         draggable="false"
         :style="style"
@@ -142,7 +151,11 @@ function onCancel(e: PointerEvent): void {
           <Icon name="back" class="flip" />
         </button>
       </div>
-      <CreditLine v-if="current" class="foot-credit" :credit="current.credit" />
+      <CreditLine v-if="current && current.credit.parts.length" class="foot-credit" :credit="current.credit" />
+      <div v-if="current?.people" class="report-row">
+        <button type="button" class="report" data-testid="viewer-report" @click="emit('report', current)">{{ t('photo_flag.button') }}</button>
+      </div>
+      <slot name="foot" />
     </template>
   </FullLayer>
 </template>
@@ -160,4 +173,9 @@ function onCancel(e: PointerEvent): void {
 .controls { display: flex; justify-content: center; gap: var(--s-4); }
 .foot-credit.credit { color: var(--on-visited-badge); text-align: center; }
 .foot-credit :deep(.ext-link) { color: var(--snack-action); }
+.report-row { display: flex; justify-content: center; }
+.report {
+  min-height: var(--target); padding: 0 var(--s-5); border: 0; background: transparent; color: var(--on-visited-badge);
+  text-decoration: underline; font: inherit; font-size: var(--fs-small);
+}
 </style>

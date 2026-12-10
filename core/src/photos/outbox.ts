@@ -14,6 +14,7 @@ import type { StoredError } from '../reports/outbox'
 import { sha256HexOfBytes } from '../reports/sha256'
 import type { ServerApi } from '../server/api'
 import { badResponse, classifyResponse, classifyTransport, notConfigured, ServerError } from '../server/error'
+import type { RedrawFn } from './prepare'
 import { buildPhotoRecord, photoRecordText, type PhotoRecord, type PhotoRecordInput } from './record'
 
 export type PhotoStore = Pick<UserStore, 'insertMyPhoto' | 'getMyPhoto' | 'listMyPhotos' | 'nextMyPhotoToSend' | 'updateMyPhoto' | 'deleteMyPhoto' | 'getSync' | 'setSync'>
@@ -51,7 +52,18 @@ export interface PhotoOutboxDeps {
   trigger?: () => void
   /** Milliseconds to add to the phone clock to get server time (D-API-26), for the validation of ids and days. */
   clockCorrectionMs?: () => number
+  /**
+   * Draws a picture smaller (the WebView's canvas): once the server has decided on a photo, the phone's full copy is replaced
+   * by a small one (photos.md section 2 step 10). Absent, or failing, the full copy stays and it is tried at the next news.
+   */
+  redraw?: RedrawFn
 }
+
+/** The long side of the small copy kept once the server has decided, and its JPEG quality (the server's thumb's). */
+export const PHOTO_KEPT_SIDE = 480
+const PHOTO_KEPT_QUALITY = 0.75
+/** The server's word for a photo it has decided on: the phone keeps only a small copy from then on. */
+const DECIDED = ['accepted', 'rejected', 'expired', 'taken_down']
 
 export interface PhotoRun {
   sent: number
@@ -161,6 +173,14 @@ export class PhotoOutbox {
     return this.d.store.listMyPhotos({ account, ...o, states: ['waiting', 'sending', 'sent', 'failed'], limit: 200 })
   }
 
+  /** One of the signed-in person's own photos, in a state they can see; null otherwise (another account's, removed, gone). */
+  async one(clientId: string): Promise<MyPhotoRow | null> {
+    const account = this.d.account()
+    if (account === null) return null
+    const row = await this.d.store.getMyPhoto(clientId)
+    return row !== null && row.account === account && ['waiting', 'sending', 'sent', 'failed'].includes(row.state) ? row : null
+  }
+
   /** My reports or a place card wants to know what became of the person's photos: read E30 on the next run (at most once a minute). */
   askForNews(): void {
     this.newsAsked = true
@@ -232,11 +252,13 @@ export class PhotoOutbox {
 
   /**
    * Deletes every kept photo file whose row is gone or no longer names it (after the 90-day rule of I-36 has deleted an
-   * account's rows, or anything else left a file behind). Returns how many went.
+   * account's rows, or anything else left a file behind). `keep` names files to leave whatever the rows say (the photos of a
+   * visit log kept for later, which have no row until it is sent). Returns how many went.
    */
-  async sweepFiles(): Promise<number> {
+  async sweepFiles(keep: ReadonlySet<string> = new Set()): Promise<number> {
     let gone = 0
     for (const name of await this.d.files.list()) {
+      if (keep.has(name)) continue
       const id = photoIdOfFile(name)
       const row = id === null ? null : await this.d.store.getMyPhoto(id)
       if (row !== null && (row.file === name || row.thumb === name)) continue
@@ -486,11 +508,13 @@ export class PhotoOutbox {
           serverKey: item.key,
           serverState: item.state,
           reason: item.reason ?? null,
+          ...(typeof item.credit === 'string' && item.credit !== '' ? { credit: item.credit } : {}),
           // the server has it: an answer was lost on the way back
           ...(local.state === 'waiting' || local.state === 'failed' ? { state: 'sent', lastError: null } : {}),
         },
         now,
       )
+      if (DECIDED.includes(item.state) && local.file !== null) await this.keepSmall(local)
       return
     }
     if (item.state === 'removed') return
@@ -508,8 +532,38 @@ export class PhotoOutbox {
       serverKey: item.key,
       serverState: item.state,
       reason: item.reason ?? null,
+      ...(typeof item.credit === 'string' && item.credit !== '' ? { credit: item.credit } : {}),
       createdAt: dayMs(item.createdDay) ?? now,
     })
+  }
+
+  /**
+   * The server has decided on a photo (accepted, not used, expired, taken down): the phone's full copy is replaced by a small
+   * one kept with the row (photos.md section 2 step 10). A small copy already kept (E31's) is kept and the full copy goes.
+   * With no way to draw, or a failure, nothing changes and it is tried at the next news.
+   */
+  private async keepSmall(row: Pick<MyPhotoRow, 'clientId' | 'file' | 'thumb'>): Promise<void> {
+    if (row.file === null) return
+    const name = photoThumbName(row.clientId)
+    try {
+      if (row.thumb === null) {
+        if (this.d.redraw === undefined) return
+        const full = await this.d.files.read(row.file)
+        if (full === null) return
+        const small = await this.d.redraw(full, { maxSide: PHOTO_KEPT_SIDE, quality: PHOTO_KEPT_QUALITY, turn: false })
+        if (small === null) return
+        await this.d.files.write(name, small.data)
+      }
+      const now = await this.d.store.getMyPhoto(row.clientId)
+      if (now === null || now.state === 'removing' || now.state === 'removed') {
+        if (row.thumb === null) await this.d.files.remove(name)
+        return
+      }
+      await this.d.store.updateMyPhoto(row.clientId, { file: null, thumb: row.thumb ?? name }, this.d.clock.now())
+      await this.d.files.remove(row.file)
+    } catch (e) {
+      this.d.log.warn('photos', 'a small copy could not be made', { error: e instanceof Error ? e.name : 'error' })
+    }
   }
 }
 

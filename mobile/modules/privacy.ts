@@ -1,5 +1,6 @@
 // The privacy notice inside the app (ux.md S-21): core/text/privacy.en-GB.md with the owner's values filled in at
-// build, as the virtual module `#rocks-privacy` (its default export is the notice as Markdown text).
+// build, as the virtual module `#rocks-privacy` (its default export is the notice as Markdown text; `contact` is the owner's
+// contact address alone, empty when the build was not given one).
 //
 // The values come from the same environment as the server's (ux.md, server.md section on owner configuration):
 //   OWNER_NAME, OWNER_CONTACT_EMAIL, OWNER_MAILER_NAME (the mail provider), OWNER_DELETE_URL, OWNER_LOG_DAYS.
@@ -31,13 +32,17 @@ export default defineNuxtModule({
   setup(_options, nuxt) {
     const tpl = addTemplate({
       filename: 'rocks/privacy.mjs',
-      getContents: () => `export default ${JSON.stringify(fillPrivacy(readFileSync(NOTICE, 'utf8'), ownerValues(process.env)))}\n`,
+      // `contact` is also given alone, for the photo rules and the report of a photo (photos.md 9.2: published contact)
+      getContents: () => {
+        const values = ownerValues(process.env)
+        return `export default ${JSON.stringify(fillPrivacy(readFileSync(NOTICE, 'utf8'), values))}\nexport const contact = ${JSON.stringify(values.contact)}\n`
+      },
       write: true,
     })
     nuxt.options.alias['#rocks-privacy'] = tpl.dst
     addTypeTemplate({
       filename: 'types/rocks-privacy.d.ts',
-      getContents: () => "declare module '#rocks-privacy' {\n  const notice: string\n  export default notice\n}\n",
+      getContents: () => "declare module '#rocks-privacy' {\n  const notice: string\n  export default notice\n  export const contact: string\n}\n",
     })
   },
 })

@@ -20,6 +20,8 @@ export const ROUTE = {
   SETTINGS_PRIVACY: '/settings/privacy',
   SETTINGS_SUGGEST: '/settings/suggest',
   SETTINGS_DEVELOPER: '/settings/developer',
+  /** The rules for photos (photos.md 9.3), from About while the server has photos on. */
+  SETTINGS_RULES: '/settings/rules',
 } as const
 
 export type RoutePattern = (typeof ROUTE)[keyof typeof ROUTE]

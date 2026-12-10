@@ -4,7 +4,25 @@ Decision I-22 (`design/decisions.md`). Written 9 December 2026. There is no Mac 
 the pipeline and the iPhone paths of the app were written by reading, and are proved by CircleCI on a Mac and by
 TestFlight on a real iPhone.
 
-## 0.3.1 is with App Review (10 December 2026, 05:47 UTC)
+## 0.3.2 is with App Review (10 December 2026, 07:22 UTC)
+
+Version **0.3.2, build 30200.358**: a person far from the places is told where they are, and Listed buildings and
+Museums and galleries have new pins (`handover.md`, "Version 0.3.2"). Built by pipeline 65 on the branch
+`release/0.3.2` (commit 9334412, on which `make verify` had passed at 05:52; the same pipeline settings as 0.3.1) in
+7 minutes, the eleventh Mac run, at 06:59 UTC, while 0.3.1 was still with Apple, so that it could follow at once.
+Apple had processed it by 07:08; the internal testers have it; it was sent to Beta App Review for outside testers
+at 07:13. When 0.3.1 had been approved (below), the App Store version 0.3.2 was made through the API (texts,
+review details and screenshots carried over; "What's new" reads "If you are a long way from the places, the app
+now says so and shows you where they are (Britain and Northern Ireland), instead of an empty map. New pins for
+listed buildings and for museums and galleries."), the build chosen, nothing found missing, and **submitted for
+review at 07:22:37 UTC**, to be released automatically when approved.
+
+## 0.3.1 is on the App Store (10 December 2026, 07:21 UTC)
+
+Apple took version 0.3.1 into review at 06:43 and approved it by 07:21 (read every five minutes: not yet at 07:16),
+about an hour and a half after it was submitted; the release being automatic, it went on the App Store at once,
+in every country and region but mainland China. The reviewer raised nothing. How it was made and sent:
+
 
 Version **0.3.1, build 30100.355**: the emailed sign-in link opens the app (the associated domain
 `applinks:interesting-rocks.org`, decision I-39), and the map follows the person after the centre button as

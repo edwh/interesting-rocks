@@ -23,10 +23,11 @@ const FILE_OF: Readonly<Record<string, string>> = {
   [LAYER.PICK]: 'PickPositionBar',
   [LAYER.OFFER]: 'OfferLayer',
   [LAYER.AGREE]: 'PhotoAgreeLayer',
+  [LAYER.FLAG]: 'PhotoFlagLayer',
 }
 
 const loaders = import.meta.glob(
-  '../**/{WelcomeSheet,MenuSheet,FiltersSheet,ListSheet,PlaceCardSheet,WhichPlaceSheet,PhotoViewer,WhichWay,LogVisitLayer,PickPositionBar,OfferLayer,PhotoAgreeLayer}.vue',
+  '../**/{WelcomeSheet,MenuSheet,FiltersSheet,ListSheet,PlaceCardSheet,WhichPlaceSheet,PhotoViewer,WhichWay,LogVisitLayer,PickPositionBar,OfferLayer,PhotoAgreeLayer,PhotoFlagLayer}.vue',
 ) as Record<string, () => Promise<{ default: Component }>>
 
 const loaderOf = (kind: string): (() => Promise<{ default: Component }>) | undefined => {

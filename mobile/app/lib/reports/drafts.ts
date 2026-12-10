@@ -2,7 +2,8 @@
 // It is stored as one setting per place, `reports.draft.<placeId>`, because the reports table holds only reports that can be sent
 // (a draft with no outcome is not a report). A dropped draft is the empty text: the settings table has no delete.
 import type { ReportPlace } from '@rocks/core/api'
-import type { UserStore } from '@rocks/core/ports'
+import type { CaptureSource, UserStore } from '@rocks/core/ports'
+import type { PhotoPos } from '@rocks/core/photos'
 import { emptyDraft, type ReportDraft } from '@rocks/core/reports'
 
 export const DRAFT_PREFIX = 'reports.draft.'
@@ -18,6 +19,30 @@ export interface DraftState {
   alsoVisited: boolean
   draft: ReportDraft
   updatedAt: number
+  /**
+   * The photos added to it (photos.md section 2), each kept in the app's own photo files under `file` while the draft is kept,
+   * so "Keep for later" loses none of them; deleted when the draft is discarded, handed to the photo outbox when it is sent.
+   */
+  photos?: KeptDraftPhoto[]
+}
+
+/** A photo of a kept draft: everything but the bytes, which are in the photo files under `file`. */
+export interface KeptDraftPhoto {
+  id: string
+  source: CaptureSource
+  width: number
+  height: number
+  pos: PhotoPos | null
+  send: boolean
+  takenDay: string
+  file: string
+}
+
+/** The photo files every kept draft names (they are not deleted by the sweep of files whose photo row is gone). */
+export async function draftPhotoFiles(store: Slice): Promise<Set<string>> {
+  const out = new Set<string>()
+  for (const d of await new DraftStore(store).list()) for (const p of Array.isArray(d.photos) ? d.photos : []) if (typeof p?.file === 'string') out.add(p.file)
+  return out
 }
 
 export function newDraftState(o: { id: string; place: ReportPlace; day: string; nowMs: number }): DraftState {

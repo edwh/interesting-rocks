@@ -1,7 +1,7 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-10 December 2026, 06:40 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
+10 December 2026, 07:25 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
 first; the sections after it are the day's history and say when each was true.
 
 ## In one paragraph
@@ -10,8 +10,8 @@ The app is public on both stores, free, and since 10 December 2026 in every coun
 mainland China). On Google Play version 0.3.2 (30200) has been live since 06:34 on 10 December (0.3.1 since 05:09): the
 emailed sign-in link opens the app, the map moves with the person after the centre button, a person far from the
 places is told where they are, and Listed buildings and Museums have new pins. On the App Store version
-0.3.0 (30000) is live (approved on 10 December at 01:53) and 0.3.1 has been with App Review since 05:47 (built on
-CircleCI, whose plan has credits again). The iPhone build of 0.3.2 waits for Apple's answer on 0.3.1. Photos on a visit log (REQ-22) are designed
+0.3.1 (30100) has been live since 07:21 on 10 December (0.3.0 since 01:53), and 0.3.2 has been with App Review
+since 07:22 (both built on CircleCI, whose plan has credits again). Photos on a visit log (REQ-22) are designed
 (`design/photos.md`) and being built. The server is live at https://interesting-rocks.org at 0.3.1 and serves
 place data `2026-11-30.3.0b88d728` (119,573 places, 18 layers); since 04:46 on 10 December it mails the reviewers
 when something new waits for review, at most once an hour. The website there links to both store listings and
@@ -20,12 +20,12 @@ advertisement is served yet: Google has not approved the firm's advertising acco
 consent kit offers no form for the app, so the app asks Google for nothing and the strip shows the app's own
 line.
 
-## Where it stands now (10 December, 06:40)
+## Where it stands now (10 December, 07:25)
 
 **Live.** Android 0.3.2 on Google Play: production, open testing and internal testing, published at 06:34 on 10
 December, 18 minutes after it was sent (0.3.1 at 05:09; `play-release.md`; Google's Deep links page says "All links
-working"). iPhone and iPad 0.3.0,
-build 30000.208, on the App Store (`ios-release.md`, `store/app-store.md`):
+working"). iPhone and iPad 0.3.1,
+build 30100.355, on the App Store since 07:21 on 10 December (`ios-release.md`, `store/app-store.md`):
 `https://apps.apple.com/gb/app/interesting-rocks/id6845099286`. The server at 0.3.1 (redeploys 5 and 6 in the
 private `hosting.md`): it answers the two files that let the emailed sign-in link open the app
 (`/.well-known/assetlinks.json` and `/.well-known/apple-app-site-association`) and it sends the review notice.
@@ -64,13 +64,11 @@ Where it is:
   same link handed over again after the process was reclaimed; following with Android listing the app's request
   at 2 seconds, through zooms, the screen off and on, and a drag that ends it; and the update over the released
   0.3.0, after which Android showed the link as verified.
-- **iPhone and iPad.** With Apple's App Review since 05:47 on 10 December (`ios-release.md`): the owner bought
-  CircleCI credits ("Circle. Credits bought, retry every 10 minutes for an hour for it to work", 05:32), pipeline
-  62 on `main` (commit 07c957f) built and uploaded build 30100.355 in 9 minutes (the tenth Mac run), the internal
-  testers have it, it is with Beta App Review for outside testers, and the App Store version 0.3.1 was submitted
-  with it, to be released automatically when approved. A background command of the lead session waits for
-  Apple's answer (`node ios/wait-review-v.mjs 0.3.1 30100.355` in the private notes' folder). The universal link
-  has not been tried on a real iPhone.
+- **iPhone and iPad.** Live since 07:21 on 10 December (`ios-release.md`): the owner bought CircleCI credits
+  ("Circle. Credits bought, retry every 10 minutes for an hour for it to work", 05:32), pipeline 62 on `main`
+  (commit 07c957f) built and uploaded build 30100.355 in 9 minutes (the tenth Mac run), it was submitted at
+  05:47, taken into review at 06:43 and approved by 07:21, and released by itself. For outside testers it is
+  with Beta App Review. The universal link has not been tried on a real iPhone by anyone of this project.
 - Two faults were found on the emulator in earlier builds of 0.3.1 and fixed before anything was uploaded (those
   builds are kept beside the release, marked not to be used): an app started by the link stayed on "Signing you
   in"; and after a start by a link every later start came up on "Sign in" with "That sign-in link has expired or
@@ -97,48 +95,52 @@ the signed release APK at 06:07: the update over 0.3.1; in New York the centre b
 with the note and stays idle while positions keep arriving; in Paris the map goes there and the note above it
 offers "Show them", which shows the whole country; in Kendal the map follows as before, Museums show the classical
 front and a Listed building the two houses; no crash. Google Play published it at 06:34 on all three tracks
-(`play-release.md`). The commit is also the branch `release/0.3.2` of the private repository,
-for the iPhone build, which waits until Apple has answered on 0.3.1.
+(`play-release.md`). The commit is also the branch `release/0.3.2` of the private repository:
+the iPhone and iPad build was made from it at 06:59 (pipeline 65, the eleventh Mac run, 7 minutes): build
+30200.358, processed by Apple, with the internal testers, and sent to Beta App Review for outside testers. Its
+App Store version was made and submitted at 07:22, a minute after Apple approved 0.3.1; a background command of
+the lead session waits for the answer (`node ios/wait-review-v.mjs 0.3.2 30200.358` in the private notes'
+folder).
 
 **Photos on a visit log** (the owner, 10 December: "Did you add photo upload for visit logging?", then "Then back
 to building photo upload."; REQ-22). Designed in `design/photos.md` (decisions I-29, I-41 to I-43): up to four
 photos on a visit log, taken or chosen, made small on the phone, uploaded once with Uppy, checked by the owner
 before anyone else sees them, shown on the place with credit under CC BY-SA 4.0, with reporting and hiding as the
 stores require, all behind a switch on the server. Its build plan is section 16 of that file; its section 17
-lists ten choices made for the owner. Where the build stands (10 December, 06:35), by the plan's step numbers:
+lists ten choices made for the owner. Where the build stands (10 December, 07:15), by the plan's step numbers:
 
-- Done on this branch: 5 (the words: 139 texts and the privacy notice's section on photos) and 6 (the packages
-  `@uppy/core`, `@uppy/xhr-upload` and `@capacitor/camera` with the native projects, licence lists and the
-  iPhone's purpose strings; the phone's photo queue, upload and records). Nothing of it shows in the app, and
-  nothing is sent, until the server says photos are on.
-- Done on the branch `photos-server` (its own checkout, `../goldsworthy-map-photos`; not merged): 1 to 4, the
-  whole server side (the image checks and copies, the upload, own photos, limits, the disk budget; the review
-  pages with their checklist, decisions and undo; reports of photos and the three-phones rule; the `/rules`
-  page; the notice's counts; the prune; account deletion; the download of my data). With photos switched off a
-  deploy changes only the database's schema to 5. `make verify-server` passes on it.
-- Being built by agents of the lead session (06:45): on `photos-server`, the points (a), (c) and (e) below and
-  the review pages' words moved from Go constants into the catalogue ("photos-server"); on this branch 7 and 8
-  ("photos-app-2": the camera and the picker, the agreement, the Photos row in Log a visit, own photos).
-- Then: 9 (other people's photos on the card, reporting, hiding), the merge of the two branches, 10 (browser tests
-  against the real server), 12 (emulator), 13 (one iPhone build), 14 (release: the server first, then the app,
-  with the store declarations of `design/photos.md` section 13).
-- To settle when the two branches are merged (found by the agents comparing their work): (a) the server's record
-  checks follow the app's shared fixtures `core/fixtures/photos/records.json` in the seven cases where they
-  differ (a phone position without accuracy is 400 missing; `pos.from` must match the source; the agreement's
-  reason word; any positive agreement time; a declared size over 8 MB is 422), the typographic apostrophe stays
-  allowed in a credit name on both sides, and the server's own folder of record fixtures goes; (b) both branches
-  added the same four error codes to `core/src/api/errors.ts` and `error-codes.json`; (c) a request made by the
-  app's web view carries a User-Agent that ends with the app's token, while the server's minimum-version rule
-  (426) only reads one that begins with it: the rule must find the token wherever it stands; (d) at release the
+- Done and on this branch: 1 to 4, the whole server side (the image checks and copies, the upload, own photos,
+  limits, the disk budget; the review pages with their checklist, decisions and undo; reports of photos and the
+  three-phones rule; the `/rules` page; the notice's counts; the prune; account deletion; the download of my
+  data; with photos switched off a deploy changes only the database's schema to 5); 5 (the words and the privacy
+  notice's section on photos); 6 (the packages `@uppy/core`, `@uppy/xhr-upload` and `@capacitor/camera`, the
+  phone's photo queue and upload); 7 and 8 (the camera and the picker, the agreement, the Photos row in Log a
+  visit, one's own photos on the place card and in My reports, the credit name in Account). The two sides were
+  made to agree before the merge: the server's record checks follow the shared fixtures
+  `core/fixtures/photos/records.json`; the minimum-version rule finds the app's token wherever it stands in the
+  User-Agent; the proxy examples in `server/deploy/` let an upload through (the Caddy one parsed by the live
+  server's Caddy version). On the merged tree the shared and app unit suites (1,217 and 1,848 tests), the
+  server's gate and the text checks pass. Nothing of photos shows in the app, and nothing is sent, until the
+  server says photos are on. Pictures of the new screens: `build/photos/screens-own-photos.png` (not in git).
+- Being built by agents of the lead session, each in its own checkout: 9 on this branch ("photos-app-3": other
+  people's photos on the card, the viewer's "Report this photo", the report dialog, hiding, the rules in About,
+  and that a visit log kept for later keeps its photos); 10 on the branch `photos-e2e` in
+  `../goldsworthy-map-photos` ("photos-e2e": the browser suite with photos on in its server, and BE-PHOTO-01 to
+  05; its second phase waits for step 9); 12 on the branch `photos-emulator` in `../goldsworthy-map-release`
+  ("photos-emulator": the camera, the picker and the upload on the Android emulator, EM-PHOTO-01 to 04).
+- Then: merge the three, `make verify`, version 0.4.0, 13 (the iPhone build), 14 (release: the privacy notice and
+  the server first, with the web server's entry changed by hand as below, then the app, with the store
+  declarations of `design/photos.md` section 13).
+- For the release: at release the
   live web server's own entry for the site has to change by hand (the private `hosting.md` rules: back up,
   validate, reload): it caps request bodies at 300 KB, which refuses every upload, so `/v1/photos` needs 9 MB;
-  and its list of paths handed to the server has to gain `/photos/*` and `/rules`; (e) the proxy examples in
-  `server/deploy/` say the same.
+  and its list of paths handed to the server has to gain `/photos/*` and `/rules`.
 
 **CircleCI is for the iPhone and iPad build only** (the owner, 10 December: "Android should be testable locally,
 don't need that. CI is only for IOS test and build."). A push starts nothing there. The gate for everything else
 is `make verify` on this machine: it passed in full on the commit that holds the released 0.3.1 app and the
-server with the review notice (10 December, 05:05). Mac runs so far: 10 of the `ios-testflight` workflow.
+server with the review notice (10 December, 05:05), and on the 0.3.2 commit (05:52). Mac runs so far: 11 of the
+`ios-testflight` workflow.
 
 **The review notice** (the owner, 10 December: "Add email review notification, no more than once per hour";
 decision I-40, `design/server.md` 8.6). Live since 04:46 on 10 December. One mail to each reviewer's address when
@@ -180,12 +182,10 @@ owner can sign in again, but everything so far has gone through Apple's API); `n
 
 **Next, in this order.**
 
-1. iPhone and iPad 0.3.1: Apple's answer. Approved, it is released by itself: check the store page and say so in
+1. iPhone and iPad 0.3.2: Apple's answer. Approved, it is released by itself: check the store page and say so in
    `ios-release.md`. Refused, or something asked: read it, fix what it names, answer (the private `ios/` scripts
    hold each request).
-2. Version 0.3.2 for iPhone and iPad (Android has it): once Apple has answered on 0.3.1, the
-   iPhone build from the branch `release/0.3.2` (a pipeline on that branch with `ios_testflight=true`,
-   `ios_upload=true`, `ios_ads=on`) and its submission.
+2. (Done: 0.3.2 is live on Google Play and submitted to Apple.)
 3. Photos on a visit log: follow the build plan in `design/photos.md`, section 16; the dependencies (Uppy, the
    camera plugin) are added by whoever runs the build, between steps (decision I-16).
 4. When the advertising account is approved: start the newest release build on the emulator in the UK and check

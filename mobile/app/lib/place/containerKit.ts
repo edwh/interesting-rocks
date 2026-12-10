@@ -12,6 +12,9 @@ import type { BrowseSource } from '~/lib/list/browse'
 import { makeTestApp } from '~/lib/storeTestkit'
 import { ACCOUNT_ACCESS_KEY } from '~/lib/account/access'
 import { createAccountAccess } from '~/lib/account/createAccess'
+import { fakeServerApi } from '~/lib/account/fake'
+import { testConfig } from '~/lib/adapters/fakes'
+import type { ServerApi } from '@rocks/core/server'
 import { signInForTest } from '~/lib/account/testSignIn'
 import { useAccountStore } from '~/stores/account'
 import { useMarksStore } from '~/stores/marks'
@@ -93,9 +96,19 @@ export function makeSource(db: FakePlacesDb, o: Partial<SourceState> = {}) {
  * account store, so the screens and the stores read the same rule; its sign-in screen is a stand-in that records the
  * reason and signs the person in unless `signInResult` is false.
  */
-export async function makeContainerApp(o: { withPlace?: boolean; online?: boolean; signedIn?: boolean; signInResult?: boolean; configured?: boolean } = {}) {
+export async function makeContainerApp(
+  o: {
+    withPlace?: boolean
+    online?: boolean
+    signedIn?: boolean
+    signInResult?: boolean
+    configured?: boolean
+    /** The server has photos on (photos.md): these answer E33 and E34; the server address is rocks.example.org. */
+    photos?: Partial<ServerApi['photos']>
+  } = {},
+) {
   const clock = new FakeClock({ nowMs: NOW_MS })
-  const app = makeTestApp({ clock })
+  const app = makeTestApp(o.photos ? { clock, config: testConfig({ serverUrl: 'https://rocks.example.org/' }) } : { clock })
   const db = new FakePlacesDb()
   if (o.withPlace !== false) db.add(sampleCard({ photos: [samplePhoto(1), samplePhoto(2)] }))
   const src = makeSource(db, { online: o.online ?? true })
@@ -118,6 +131,10 @@ export async function makeContainerApp(o: { withPlace?: boolean; online?: boolea
       },
     },
   })
+  if (o.photos) {
+    account.photosOn = true
+    ;(access as { api: ServerApi | null }).api = fakeServerApi({ photos: o.photos })
+  }
   const mountOptions = {
     global: { plugins: [app.pinia], provide: { [SERVICES_KEY as symbol]: app.services, [ACCOUNT_ACCESS_KEY as symbol]: access } },
     attachTo: document.body,

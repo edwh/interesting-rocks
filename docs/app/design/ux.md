@@ -118,6 +118,7 @@ The router is in hash mode (architecture.md); paths below are shown without the 
 | `SETTINGS_PRIVACY` | `/settings/privacy` | S-21 |
 | `SETTINGS_SUGGEST` | `/settings/suggest` | S-22 |
 | `SETTINGS_DEVELOPER` | `/settings/developer` | S-23 |
+| `SETTINGS_RULES` | `/settings/rules` | S-21 (the rules for photos, `page.rules.*`; its row in About only while photos are on) |
 
 | Constant `LAYER.*` | Value | Kind | Screen |
 |---|---|---|---|
@@ -133,6 +134,8 @@ The router is in hash mode (architecture.md); paths below are shown without the 
 | `PICK` | `pick` | bar over the map | S-12 |
 | `DIALOG` | `dialog` | dialog | S-24 |
 | `OFFER` | `offer` | full height | S-01 (the nearby alerts offer, decision I-27) |
+| `AGREE` | `agree` | full height | S-12 (the photo agreement over Log a visit, photos.md section 8) |
+| `FLAG` | `flag` | full height | S-09 (Report this photo, over the photo viewer, photos.md section 9.2) |
 
 The nearby card (S-17) and snackbars are overlays, not layers: they take no back entry.
 
@@ -1167,7 +1170,10 @@ foot, with its links. Buttons are 48 px: close (top right), previous, next, zoom
 
 **Report this photo (REQ-22; photos.md section 9).** Under a person's photo, never under the data's own, a button
 opens the report dialog: a reason, an optional note, the tick to hide the author's photos on this phone, and the
-contact line. Signed in or not. Words:
+contact line. Signed in or not. It is a full-height layer (`LAYER.FLAG`, section 1.4) because of its seven reasons; its
+rules link (`photo_agree.rules_link`) opens the server's `/rules`, as the agreement's does. Send hides the photo on this
+phone at once whatever the answer; offline the report is kept on the phone and sent when the next place card opens
+online (`offline` says so). Words:
 
 | key (prefix `photo_flag.`) | text |
 |---|---|
@@ -1186,7 +1192,7 @@ contact line. Signed in or not. Words:
 | `send` | Send report |
 | `cancel` | Cancel |
 | `sent` | Thank you. The person who looks after the map will look at it. It is hidden on this phone. |
-| `offline` | You are offline. The photo is hidden on this phone. Report it again when you are online. |
+| `offline` | You are offline. The photo is hidden on this phone, and your report will be sent when you are online. |
 | `contact` | You can also write to {contact}. |
 
 Reduced motion: no zoom animation. Offline: cannot open (there is no photo); the card's placeholder is not a link.
@@ -1901,7 +1907,7 @@ Menu and Settings. Signed out, the screen is a short sign-in prompt. Shapes are 
 | `download_failed` | The file could not be made. Try again. |
 | `download_offline` | You need a connection to download your data. |
 | `delete` | Delete my account |
-| `delete_hint` | Removes your account and your reports from our server. |
+| `delete_hint` | Removes your account, your reports and your photos from our server. |
 | `credit_name` | Name on your photos: {name} |
 | `credit_change` | Change |
 | `credit_hint` | A new name is used for photos you send from now on. |
@@ -2484,6 +2490,11 @@ The "Advertising choices" row (decision I-38) stands before About, and only in a
 advertising kit where Google's consent kit says the person must be able to change their choice (in the UK and the
 European Economic Area, for example). It opens Google's own form; whatever is chosen there applies at once.
 
+The row `hidden_people_one` / `_other` with the button `unhide` (photos.md 9.2) stands after "Places on this phone", only
+while the server has photos on and the person has hidden somebody's photos ("Also hide photos by this person on this
+phone" in the report of a photo). "Show them again" brings every hidden person's photos back; the photos the person
+reported stay hidden. The lists are kept on the phone only (`ir.photos.hidden.v1`).
+
 Rules: every control applies at once and is remembered; Units and Online map detail change the map and list
 without a restart; "Online map detail" off removes the OpenStreetMap tiles and shows only the overview map
 (brief E, `WEB-064`). The Menu is not repeated here. Text size multiplies the root size by 1, 1.15 and 1.3 on top
@@ -2522,6 +2533,10 @@ Tests:
 
 Tapping the version row seven times in a row turns on the developer corner (S-23) and says `dev_on`. It is also on
 in debug builds. The "Suggest a data source" row is last and nothing else leads to it (section 1).
+
+While the server has photos on, a row `page.rules.title` ("Rules for photos") follows "Privacy notice" and opens the
+rules (`SETTINGS_RULES`): the words `page.rules.*` of the appendix, the same as the server's `/rules`, with the owner's
+contact (photos.md 9.3).
 
 **Credits and sources** (REQ-13): one scrolling page.
 

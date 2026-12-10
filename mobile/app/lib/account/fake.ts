@@ -34,7 +34,7 @@ export function fakeServerApi(over: DeepPartial<ServerApi> = {}): ServerApi {
     status: nope('status'),
     statusChanges: nope('statusChanges'),
     suggestions: { create: nope('suggestions.create'), list: nope('suggestions.list') },
-    photos: { mine: nope('photos.mine'), remove: nope('photos.remove') },
+    photos: { mine: nope('photos.mine'), remove: nope('photos.remove'), place: nope('photos.place'), flag: nope('photos.flag') },
   }
   return {
     ...base,

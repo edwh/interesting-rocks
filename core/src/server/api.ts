@@ -11,6 +11,8 @@ import type {
   MeResponse,
   MyPhotoListResponse,
   OkResponse,
+  PhotoFlagRequest,
+  PlacePhotosResponse,
   PollResponse,
   RegisterDeviceRequest,
   RegisterDeviceResponse,
@@ -67,6 +69,10 @@ export interface ServerApi {
     mine(o?: { cursor?: string; limit?: number; place?: string }): Promise<MyPhotoListResponse>
     /** E32: the author removes one; idempotent (an unknown id is 404, which the caller takes as done). */
     remove(id: string): Promise<OkResponse>
+    /** E33: the place's accepted photos, any device. */
+    place(placeId: string): Promise<PlacePhotosResponse>
+    /** E34: a report of a photo, any device, signed in or not; a repeat is 200; a key that is not an accepted photo is 404. */
+    flag(key: string, body: PhotoFlagRequest): Promise<OkResponse>
   }
 }
 
@@ -115,6 +121,8 @@ export function createServerApi(c: ServerClient): ServerApi {
     photos: {
       mine: (o) => c.request({ method: 'GET', path: `/v1/me/photos${query([['cursor', o?.cursor], ['limit', o?.limit], ['place', o?.place]])}` }),
       remove: (id) => c.request({ method: 'DELETE', path: `/v1/photos/${enc(id)}` }),
+      place: (placeId) => c.request({ method: 'GET', path: `/v1/places/${enc(placeId)}/photos` }),
+      flag: (key, body) => c.request({ method: 'POST', path: `/v1/photos/${enc(key)}/flags`, body }),
     },
   }
 }

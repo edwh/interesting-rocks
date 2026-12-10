@@ -10,7 +10,10 @@ import type { PresenceContext, PresenceFix } from '@rocks/core/reports'
 import { t, type TextKey } from '@rocks/core/text'
 import type { DialogAnswer, DialogSpec } from '~/stores/ui'
 
-/** A photo added to the visit log being written: kept in memory until Save report hands it to the photo outbox. */
+/**
+ * A photo added to the visit log being written, until Save report hands it to the photo outbox; its bytes are also kept in the
+ * app's photo files and named in the draft, so a visit log kept for later keeps its photos (LogVisitLayer).
+ */
 export interface DraftPhoto {
   /** The photo record's client id (UUIDv7), made when it was added. */
   id: string

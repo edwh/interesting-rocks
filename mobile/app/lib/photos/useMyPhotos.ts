@@ -22,7 +22,8 @@ export interface OwnPhotoView {
   src: string | null
 }
 
-export type OwnPhotoFilter = { placeId?: string; reportClientId?: string } | null
+/** A place's, a visit log's, or one photo (`clientId`: the viewer). */
+export type OwnPhotoFilter = { placeId?: string; reportClientId?: string; clientId?: string } | null
 
 const canMakeUrls = (): boolean => typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
 
@@ -33,6 +34,8 @@ export function useMyPhotos(filter: () => OwnPhotoFilter) {
   const warn = (m: string, e: unknown): void => services?.log.warn('photos', m, { error: e instanceof Error ? e.name : 'error' })
   const on = computed(() => access?.photosOn.value === true)
   const rows = ref<MyPhotoRow[]>([])
+  /** The rows have been read at least once (or there is nothing to read). */
+  const loaded = ref(false)
   const urls = ref<Record<string, string | null>>({})
   let agreedName = ''
   let stop: (() => void) | null = null
@@ -57,12 +60,18 @@ export function useMyPhotos(filter: () => OwnPhotoFilter) {
     const f = filter()
     if (!on.value || !photos || f === null) {
       rows.value = []
+      loaded.value = true
       return
     }
     if (stop === null) stop = photos.subscribe(() => void load())
-    const next = await photos.mine(f)
+    let next: MyPhotoRow[]
+    if (f.clientId !== undefined) {
+      const one = await photos.one(f.clientId)
+      next = one === null ? [] : [one]
+    } else next = await photos.mine(f)
     if (gone) return
     rows.value = next
+    loaded.value = true
     for (const r of next) void picture(r)
     // what is no longer listed lets its picture go
     const keep = new Set(next.map((r) => r.clientId))
@@ -78,7 +87,9 @@ export function useMyPhotos(filter: () => OwnPhotoFilter) {
   const items = computed<OwnPhotoView[]>(() =>
     rows.value.flatMap((r) => {
       const photos = access?.photos
-      const credit = photoRecordOf(r)?.credit ?? agreedName
+      // the name the server holds the photo under (sent from another phone, or after a change of name), else the one it was sent
+      // with, else this phone's agreement name
+      const credit = r.credit ?? photoRecordOf(r)?.credit ?? agreedName
       const s = photoStatus(
         { state: r.state, serverState: r.serverState, reason: r.reason, lastError: r.lastError },
         { percent: photos?.progress(r.clientId) ?? 0, credit },
@@ -120,5 +131,5 @@ export function useMyPhotos(filter: () => OwnPhotoFilter) {
     if (canMakeUrls()) for (const u of Object.values(urls.value)) if (u !== null) URL.revokeObjectURL(u)
   })
 
-  return { on, items, remove, reload: load }
+  return { on, items, loaded, remove, reload: load }
 }
