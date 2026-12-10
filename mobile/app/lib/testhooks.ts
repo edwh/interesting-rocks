@@ -121,8 +121,11 @@ export interface IrTest {
   /** Browser build: the link the app was started with, as the phone's system would hand one over (a cold start by a link). */
   launchUrl?: string
   noBeacon?: boolean
-  /** The server's features as if E03 said so, whatever it says (photos.md 6.2: features.photos). */
-  features?: { photos?: boolean }
+  /**
+   * The server's features as if E03 said so, whatever it says (photos.md 6.2: features.photos; new-places.md 4.2:
+   * features.places).
+   */
+  features?: { photos?: boolean; places?: boolean }
   /** Filled by the app once start-up has begun. */
   api?: IrTestApi
 }

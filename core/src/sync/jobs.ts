@@ -3,6 +3,7 @@
 
 import type { DeviceIdentity } from '../auth/device'
 import type { PhotoOutbox } from '../photos/outbox'
+import type { PlaceOutbox } from '../proposals/outbox'
 import type { ReportOutbox } from '../reports/outbox'
 import type { JobResult, SyncJob, SyncJobContext } from './engine'
 
@@ -40,6 +41,29 @@ export class PhotosJob implements SyncJob {
   async run(_ctx: SyncJobContext): Promise<JobResult> {
     if (!this.photos.isEnabled()) return { skipped: 'photos_off' }
     await this.photos.sendDue()
+    return {}
+  }
+}
+
+/**
+ * The places the person proposed (new-places.md section 3.2), run after `photos`: queued proposals one at a time, oldest
+ * first, then queued removals, then the refresh from E40 when asked. Needs the network and a sign-in. With the server's
+ * feature flag off (or not yet read) it does nothing at all and asks nothing.
+ */
+export class PlacesJob implements SyncJob {
+  readonly name = 'places'
+  readonly needsNetwork = true
+  readonly needsSignIn = true
+  private readonly places: Pick<PlaceOutbox, 'sendDue' | 'hasWork' | 'isEnabled'>
+  constructor(places: Pick<PlaceOutbox, 'sendDue' | 'hasWork' | 'isEnabled'>) {
+    this.places = places
+  }
+  hasWork(): Promise<boolean> {
+    return this.places.hasWork()
+  }
+  async run(_ctx: SyncJobContext): Promise<JobResult> {
+    if (!this.places.isEnabled()) return { skipped: 'places_off' }
+    await this.places.sendDue()
     return {}
   }
 }

@@ -955,6 +955,14 @@ Migration 4 (`photos`) made `my_photos`, the person's own photos (photos.md sect
 photos build step 9) adds `my_photos.credit TEXT`: the name the server credits the photo with (E30's `credit`, frozen
 per photo), so a photo sent from another phone is credited as the server holds it; NULL until the server has said.
 
+Migration 6 (`my_places`, new-places.md section 3.1, REQ-23) made `my_places`, the places the person proposed, with the
+columns and the index `my_places_account(account, created_at)` that section gives; `UserStore` gained `insertMyPlace`,
+`getMyPlace`, `listMyPlaces` (an account, or null for the last account signed in), `nextMyPlaceToSend(account, now)`,
+`updateMyPlace` and `deleteMyPlace`. Its rows are an account's like reports and photos (I-36): `pruneAside` notes and
+removes them with the account's other rows after 90 days, and `wipeAll` empties the table. `on_map` is worked out from
+the active places database at start and by the data service after it swaps in new places and before the stores read them
+(`DataService.addSwapHook`), so the square pin of a proposal never shows beside its public pin.
+
 ### 6.4 Migrations 2 and 3: accounts on one phone (decision I-36)
 
 Migration 2 (`accounts`) added `writer` to `visited` and `wishlist` (the device that made the mark, D-API-22)

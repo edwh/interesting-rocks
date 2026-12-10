@@ -70,6 +70,8 @@ interface Setup {
   metered?: boolean
   /** The user database, wrapped: for a relink that fails on the nth call. */
   failRelinkAt?: number
+  /** Called whenever the service tells the stores something changed. */
+  onChange?: () => void
 }
 
 async function start(o: Setup = {}) {
@@ -109,7 +111,7 @@ async function start(o: Setup = {}) {
     dataUrl: () => DATA,
     readBundledManifest: async () => bundled.manifestText,
     memoryUser: async () => openUserStore(openWasmDb(sqlite3, {}), clock.now()),
-    onChange: () => undefined,
+    onChange: () => o.onChange?.(),
     autoDownload: () => state.auto,
     meteredHint: async () => state.metered,
     onUpdated: (n) => void notices.push(n),
@@ -195,6 +197,34 @@ describe('when an update may download (D-DATA-26)', () => {
     expect(await t.svc.lastCheckAt()).toBeNull()
     await t.svc.check()
     expect(await t.svc.lastCheckAt()).toBe(t.clock.now())
+  })
+})
+
+describe('the step after a swap of the places (new-places.md 3.4)', () => {
+  it('AU-PLACE-04 an installed update runs the swap step with the new places open, before the stores are told; a failing step does not stop the swap [REQ-23][REQ-05]', async () => {
+    const told: string[] = []
+    let svc: DataService | null = null
+    const t = await start({ onChange: () => void told.push(svc?.places?.info.dataVersion ?? '') })
+    svc = t.svc
+    const seen: { version: string; toldNewBefore: boolean }[] = []
+    const off = t.svc.addSwapHook(async (p) => {
+      seen.push({ version: p.info.dataVersion, toldNewBefore: told.includes(p.info.dataVersion) })
+      expect(t.svc.places).toBe(p)
+    })
+    t.svc.addSwapHook(async () => {
+      throw new Error('a step that fails')
+    })
+    await t.svc.check()
+    await until(() => t.svc.places?.info.dataVersion === v2.manifest.dataVersion && t.svc.update.kind === 'Idle')
+    expect(seen.map((s) => s.version)).toContain(v2.manifest.dataVersion)
+    expect(seen.find((s) => s.version === v2.manifest.dataVersion)!.toldNewBefore).toBe(false)
+    expect(told).toContain(v2.manifest.dataVersion)
+    off()
+    const n = seen.length
+    // the step removed: a repair to the bundled places swaps again without it
+    await t.svc.resetPlaces()
+    expect(t.svc.places?.info.dataVersion).toBe(v1.manifest.dataVersion)
+    expect(seen.length).toBe(n)
   })
 })
 

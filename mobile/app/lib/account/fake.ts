@@ -6,6 +6,7 @@ import type { Ref } from 'vue'
 import { ServerError } from '@rocks/core/server'
 import type { ServerApi } from '@rocks/core/server'
 import type { PhotoOutbox } from '@rocks/core/photos'
+import type { PlaceOutbox } from '@rocks/core/proposals'
 import type { ReportOutbox } from '@rocks/core/reports'
 import type { SyncJob, SyncReason, SyncStatus } from '@rocks/core/sync'
 import { ACCOUNT_ACCESS_KEY, canWriteOwn } from './access'
@@ -35,6 +36,7 @@ export function fakeServerApi(over: DeepPartial<ServerApi> = {}): ServerApi {
     statusChanges: nope('statusChanges'),
     suggestions: { create: nope('suggestions.create'), list: nope('suggestions.list') },
     photos: { mine: nope('photos.mine'), remove: nope('photos.remove'), place: nope('photos.place'), flag: nope('photos.flag') },
+    places: { create: nope('places.create'), mine: nope('places.mine'), remove: nope('places.remove') },
   }
   return {
     ...base,
@@ -45,6 +47,7 @@ export function fakeServerApi(over: DeepPartial<ServerApi> = {}): ServerApi {
     reports: { ...base.reports, ...over.reports },
     suggestions: { ...base.suggestions, ...over.suggestions },
     photos: { ...base.photos, ...over.photos },
+    places: { ...base.places, ...over.places },
   }
 }
 type DeepPartial<T> = { [K in keyof T]?: T[K] extends (...a: never[]) => unknown ? T[K] : Partial<T[K]> }
@@ -59,6 +62,8 @@ export interface FakeAccountAccess extends AccountAccess {
   outbox: ReportOutbox | null
   photosOn: Ref<boolean>
   photos: PhotoOutbox | null
+  placesOn: Ref<boolean>
+  places: PlaceOutbox | null
   /** The reasons requireSignIn was asked with, in order. */
   signInRequests: SignInReason[]
   /**
@@ -81,6 +86,8 @@ export interface FakeAccessOptions {
   outbox?: ReportOutbox | null
   photosOn?: boolean
   photos?: PhotoOutbox | null
+  placesOn?: boolean
+  places?: PlaceOutbox | null
   signInResult?: boolean
 }
 
@@ -99,6 +106,8 @@ export function createFakeAccountAccess(o: FakeAccessOptions = {}): FakeAccountA
     outbox: o.outbox ?? null,
     photosOn: ref(o.photosOn ?? false),
     photos: o.photos ?? null,
+    placesOn: ref(o.placesOn ?? false),
+    places: o.places ?? null,
     signInRequests: [],
     signInResult: o.signInResult ?? true,
     signedInAs: o.email ?? 'a@example.com',

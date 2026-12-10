@@ -10,7 +10,9 @@ import type {
   HealthResponse,
   MeResponse,
   MyPhotoListResponse,
+  MyPlaceListResponse,
   OkResponse,
+  ProposePlaceResponse,
   PhotoFlagRequest,
   PlacePhotosResponse,
   PollResponse,
@@ -74,6 +76,15 @@ export interface ServerApi {
     /** E34: a report of a photo, any device, signed in or not; a repeat is 200; a key that is not an accepted photo is 404. */
     flag(key: string, body: PhotoFlagRequest): Promise<OkResponse>
   }
+  /** The places the person proposes (new-places.md 4.2). 404 while the server has places switched off. */
+  places: {
+    /** E39: the record (its id is the idempotency key); the same id and content again is 200 with the stored one. */
+    create(record: unknown): Promise<ProposePlaceResponse>
+    /** E40: own proposals in every state, newest first. */
+    mine(o?: { cursor?: string; limit?: number }): Promise<MyPlaceListResponse>
+    /** E41: the sender removes one; idempotent (an unknown id is 404, which the caller takes as done). */
+    remove(id: string): Promise<OkResponse>
+  }
 }
 
 const enc = encodeURIComponent
@@ -123,6 +134,11 @@ export function createServerApi(c: ServerClient): ServerApi {
       remove: (id) => c.request({ method: 'DELETE', path: `/v1/photos/${enc(id)}` }),
       place: (placeId) => c.request({ method: 'GET', path: `/v1/places/${enc(placeId)}/photos` }),
       flag: (key, body) => c.request({ method: 'POST', path: `/v1/photos/${enc(key)}/flags`, body }),
+    },
+    places: {
+      create: (record) => c.request({ method: 'POST', path: '/v1/places', body: record }),
+      mine: (o) => c.request({ method: 'GET', path: `/v1/me/places${query([['cursor', o?.cursor], ['limit', o?.limit]])}` }),
+      remove: (id) => c.request({ method: 'DELETE', path: `/v1/places/${enc(id)}` }),
     },
   }
 }

@@ -32,6 +32,11 @@ export const useAccountStore = defineStore('account', () => {
    * true; with it false or never said, every screen is exactly as it was before photos.
    */
   const photosOn = ref(false)
+  /**
+   * The server has adding places switched on (E03's features.places, new-places.md 4.2). The ways in to Add a place show only
+   * while this is true; with it false or never said, every screen is exactly as it was before.
+   */
+  const placesOn = ref(false)
   /** A sign-in link opened in this app is being approved ("Signing you in…"); the machine itself reports it as sending. */
   const linking = ref(false)
 
@@ -58,6 +63,8 @@ export const useAccountStore = defineStore('account', () => {
     })
     photosOn.value = s.photosEnabled()
     s.onPhotosChange((on) => (photosOn.value = on))
+    placesOn.value = s.placesEnabled()
+    s.onPlacesChange((on) => (placesOn.value = on))
     ready.value = true
     opened(s)
   }
@@ -137,7 +144,7 @@ export const useAccountStore = defineStore('account', () => {
   }
 
   return {
-    configured, state, account, signedIn, canWrite, email, reviewer, ready, linking, photosOn,
+    configured, state, account, signedIn, canWrite, email, reviewer, ready, linking, photosOn, placesOn,
     attach, whenReady, current, submit, stopWaiting, openLink, signOut,
     devices, signOutDevice, downloadData, requestDeletion, deleteAccount,
     waitForSignInScreen, settleSignInRequests,

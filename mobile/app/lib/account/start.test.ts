@@ -19,7 +19,8 @@ const snap = (id: string) => ({ placeId: id, name: id, layer: 'rocks', lat5: 510
 async function boot(serverUrl = SERVER) {
   const h: Harness = await harness({ serverUrl })
   const app = makeTestApp({ ...h.fake.services })
-  dataStub.current = reactive({ user: shallowRef(h.user) })
+  const swapHooks: unknown[] = []
+  dataStub.current = reactive({ user: shallowRef(h.user), places: null, swapHooks, addSwapHook: (hook: unknown) => (swapHooks.push(hook), () => undefined) })
   const marks = useMarksStore(app.pinia)
   await marks.attach(h.user)
   const side = await startAccount({ services: app.services, pinia: app.pinia, delays: DEFAULT_DELAYS, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit' })
@@ -37,7 +38,9 @@ describe('startAccount (stage B)', () => {
     const { h, account, sync } = await boot()
     expect(account.ready).toBe(true)
     expect(account.signedIn).toBe(false)
-    expect(sync.registry.jobs.map((j) => j.name).slice(0, 4)).toEqual(['device', 'outbox', 'photos', 'marks'])
+    expect(sync.registry.jobs.map((j) => j.name).slice(0, 5)).toEqual(['device', 'outbox', 'photos', 'places', 'marks'])
+    // the data store runs the side's step after each swap of the places (new-places.md 3.4)
+    expect((dataStub.current as { swapHooks: unknown[] }).swapHooks).toHaveLength(1)
     expect(h.wire.filter((w) => w === 'POST /v1/devices')).toHaveLength(1)
     expect(JSON.parse(h.requests.find((r) => r.url.endsWith('/v1/devices'))!.body!)).toMatchObject({ label: 'Pixel 8' })
     expect(h.wire.filter((w) => w !== 'POST /v1/devices' && w !== 'GET /v1/me')).toEqual([])

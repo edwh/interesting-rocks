@@ -249,6 +249,8 @@ export const useDataStore = defineStore('data', () => {
     resetPlaces: () => service.resetPlaces(),
     resetUser: () => service.resetUser(),
     placeLatLon: (id: string) => service.placeLatLon(id),
+    // a step after each swap of the places, before the stores read them (the account side's added places, new-places.md 3.4)
+    addSwapHook: (hook: (p: PlacesStore) => Promise<void>) => service.addSwapHook(hook),
     // the points file for the map's clustering
     loadPoints: () => points.load(),
     // updates (automatic once a day through the data-update job; "Check for updates" is manual)
