@@ -586,3 +586,27 @@ account or place is ever handed over (`mobile/app/lib/adapters/adNetwork/phone.t
 | (no such section) | A new section, "Advertisements from Google": the Android app carries Google's advertising and consent kits, and Android starts a small part of the advertising kit when the app opens; the iPhone and iPad app has neither. Nothing is asked of the kit before the welcome screen and the offer of nearby alerts are closed; then, where the law asks for consent, Google's form asks first, and with no consent no Google advertisement is asked for. The app never gives Google the position, searches, account, email address or places. What the kit collects, as Google describes it (internet address and the rough location it gives, the advertising ID and the app set ID, interactions with the adverts, crash reports and performance), what Google uses it for, Google's own page. How to change the choice (Menu, Settings, Advertising choices) and how to reset or delete the advertising ID. The reason: to pay for running the app (legitimate interest), with consent where the law asks for it. |
 
 The "Advertisements" section about the owner's own advertisements is unchanged.
+
+## 19. With photos from people (decision I-29), written 10 December 2026: NOT YET ENTERED
+
+To be entered in the Console with the first build that has photos (version 0.4.0), not before: until then every
+answer above stands. The new answers and their reasons are the table "Google Play" in `design/photos.md`, section
+13, kept there once; this section records what was entered and when. In short:
+
+- **Data safety.** "Photos and videos, Photos": collected, not shared, optional, app functionality. "Personal info,
+  Name": collected, not shared, optional, app functionality (the name a person chooses to be credited with).
+  "Location, Precise" and "Other user-generated content": the answers stay, their reasons gain photos and reports
+  of photos.
+- **Content rating.** The follow-up questions on users' content: users can report content and can block content
+  (hide a person's photos): Yes to both. Content from users is not the app's main purpose; nudity and graphic
+  violence are not shared (the rules forbid them and every photo is checked by a person before it is shown).
+- **Permissions.** None is new: the system camera takes the photo and the system picker chooses one, so the app
+  declares neither CAMERA nor any media permission (checked in every build by `check-merged-manifest.mjs`,
+  ST-PHOTO-01). No "Photo and video permissions" declaration is needed.
+- **App access** (how a reviewer signs in, section 3), one sentence added: "Photos: open a place, Log a visit,
+  Photos. A photo is checked by the owner before anyone else sees it. Report this photo: under any photo credited
+  'via Interesting Rocks' in the photo viewer."
+- **Privacy policy.** The notice at the same address gains its section "Photos you send" and is live before the
+  build is sent (section 2).
+
+Entered: (not yet).

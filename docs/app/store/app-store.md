@@ -390,3 +390,30 @@ the advertising account (`ads-release.md`, Notes).
    of 9 December evening they show street detail at close zoom.
 10. **Accessibility labels** (VoiceOver, larger text, dark interface and so on) can be declared on the App
     Accessibility page; they are optional and were not entered.
+
+## 13. With photos from people (decision I-29), written 10 December 2026: NOT YET ENTERED
+
+To be entered in App Store Connect with the first build that has photos (version 0.4.0), not before. The new
+answers and their reasons are the table "App Store" in `design/photos.md`, section 13, kept there once; this
+section records what was entered and when. In short:
+
+- **App Privacy** (section 7). "User Content, Photos or Videos" and "Contact Info, Name" (the name a person chooses
+  to be credited with): each collected, linked to the person, not used for tracking, for app functionality.
+  "Location, Precise" and "User Content, Other User Content" stay as they are; their reasons gain photos. The
+  build's own privacy manifest says the same since 10 December (IOS-PROJ-05).
+- **Purpose strings** in the build (IOS-PHOTO-01): the camera, asked at the first "Take a photo"; the photo
+  library, for "Choose from phone"; and saving to the library, which the app never does but the camera library's
+  code refers to.
+- **Age rating** (section 4). Unchanged: user-generated content was already Yes for notes; every photo is checked
+  by a person before it is shown, and the rules forbid what the other questions ask about.
+- **App Review notes** (section 5), a paragraph added, which must name a place that has an accepted photo from a
+  person at the time (Guideline 1.2 asks for a way to filter, to report, to block and to reach the owner, and a
+  reviewer has to be able to find the report): "Photos (new in this version): signed in with the demo account,
+  open a place, tap Log a visit, then Take a photo or Choose from phone; the first time, the app shows its terms
+  and asks for a name to credit. Every photo is checked by the owner before anyone else can see it; until then
+  only its sender sees it, marked Waiting to be checked, and photos from the demo account are never published. To
+  see a published photo from another person, and how to report it or hide that person's photos: search for
+  (place), open it, swipe to the photo credited via Interesting Rocks, tap it, and Report this photo is under
+  it. The rules are in Menu, Settings, About, Rules for photos."
+
+Entered: (not yet).
