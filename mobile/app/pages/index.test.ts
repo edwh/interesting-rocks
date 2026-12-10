@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setActivePinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
@@ -160,8 +160,9 @@ describe('map screen', () => {
     const ui = useUiStore()
     fake.fakes.position.setPermission('prompt')
     await w.get('[data-testid=map-locate]').trigger('click')
-    await flushPromises()
-    expect(ui.dialog?.title).toBe(t('loc.explain_title'))
+    // waited for by name: under a loaded machine one turn of the event loop has not always been enough for the
+    // explainer to be up (seen once in a whole-suite run on 10 December 2026; alone the test never failed)
+    await vi.waitFor(() => expect(ui.dialog?.title).toBe(t('loc.explain_title')))
     expect(used).toBe(0)
     ui.answerDialog('confirm')
     await flushPromises()
