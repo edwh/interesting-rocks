@@ -43,10 +43,31 @@ type ReviewItem struct {
 const reviewListSQL = `SELECT s.seq, s.id, s.name, COALESCE(s.url, ''), s.covers, COALESCE(s.layer, ''), COALESCE(s.size, ''), s.format, s.licence,
 	COALESCE(s.why, ''), s.i_run_it, s.contact_ok, s.status, s.created_at, s.user_id, CASE WHEN s.contact_ok = 1 THEN u.email END
 	FROM suggestions s LEFT JOIN users u ON u.id = s.user_id
-	WHERE s.status = ? AND s.seq > ? AND (u.id IS NULL OR u.sandbox = 0) ORDER BY s.seq LIMIT ?`
+	WHERE s.status = ? AND s.seq > ? AND ` + listed + ` ORDER BY s.seq LIMIT ?`
+
+// listed is the reviewer's rule for whose suggestions are shown: not the store-reviewer account's (a deleted
+// sender's still show). ReviewList and CountWaiting both use it.
+const listed = `(u.id IS NULL OR u.sandbox = 0)`
+
+// countWaitingSQL counts the suggestions that await the reviewer (status new, as the list shows them), and those of
+// them whose server number is above ?.
+const countWaitingSQL = `SELECT count(*), COALESCE(sum(s.seq > ?), 0) FROM suggestions s LEFT JOIN users u ON u.id = s.user_id
+	WHERE s.status = 'new' AND ` + listed
 
 func init() {
 	store.RegisterQuery("suggestions.review_list", reviewListSQL)
+	store.RegisterQuery("suggestions.count_waiting", countWaitingSQL)
+}
+
+// CountWaiting counts the suggestions that await the reviewer (status new, by the list's own rule), and how many of
+// them have a server number above afterSeq: the ones that came in since then. q is a *sql.DB or a *sql.Tx.
+func CountWaiting(ctx context.Context, q interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}, afterSeq int64) (all, newer int, err error) {
+	if err := q.QueryRowContext(ctx, countWaitingSQL, afterSeq).Scan(&all, &newer); err != nil {
+		return 0, 0, fmt.Errorf("count waiting suggestions: %w", err)
+	}
+	return all, newer, nil
 }
 
 // ParseItem reads an item (or a list cursor) as the list gave it: the decimal server number of a suggestion.

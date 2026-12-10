@@ -44,6 +44,7 @@ server/
     api/          route table, middleware, JSON helpers, handlers E01 to E25
     web/          HTML templates (embedded), page handlers (E28), session cookie, CSRF
     prune/        daily job
+    notice/       the review notice: when to tell the reviewers, its state in meta (section 8.6)
     testutil/     server harness, fake mailer, fixtures loader, log capture
   deploy/         interesting-rocks.service, server.env.example, nginx.conf.example, Caddyfile.example,
                   rocks-backup.service, rocks-backup.timer, deploy.sh, README.md
@@ -82,7 +83,7 @@ All tables are `STRICT`. Foreign keys are on.
 -- 0001_core.sql
 CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at INTEGER NOT NULL);
 
-CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);         -- 'created_at', 'last_window_sweep', 'last_maturity_sweep'
+CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);         -- 'created_at', 'last_window_sweep', 'last_maturity_sweep', 'review_notice_*' (8.6)
 CREATE TABLE counters (name TEXT PRIMARY KEY, value INTEGER NOT NULL);  -- 'sync', 'status'
 INSERT INTO counters(name, value) VALUES ('sync', 0), ('status', 0);
 
@@ -145,7 +146,7 @@ CREATE TABLE web_sessions (
   last_seen_at INTEGER NOT NULL                         -- idle limit 2 h
 );
 
-CREATE TABLE mail_log (at INTEGER NOT NULL, kind TEXT NOT NULL);       -- sign-in, deletion, review; for the hourly ceiling
+CREATE TABLE mail_log (at INTEGER NOT NULL, kind TEXT NOT NULL);       -- signin, deletion, review, review_notice; for the hourly ceiling
 CREATE INDEX mail_log_at ON mail_log(at);
 
 CREATE TABLE blocked_emails (email_hmac BLOB PRIMARY KEY, created_at INTEGER NOT NULL);   -- muted accounts that were deleted
@@ -275,6 +276,7 @@ transaction, so a failure in one does not stop the rest. After the steps it runs
 | `blocked_emails` | older than 365 days deleted | |
 | `suggestions` | `declined` older than 180 days deleted | |
 | `export_batches`, `corrections` | kept | Public in git once applied. |
+| `meta` rows `review_notice_*` | kept (four rows, overwritten in place) | The review notice's state (8.6): times and server numbers, nothing about a person. |
 | `sync_items` | tombstones kept for the account's life | Needed so a deletion is remembered after weeks offline. |
 | Roll-up window sweep | recompute places that have a report whose `day` crossed a window boundary since `meta.last_window_sweep` | Old logs age out of the status. |
 
@@ -386,7 +388,7 @@ Only the newest unused row for an account is valid (older ones are marked used).
 ## 6. Mail (REQ-07)
 
 ```go
-type Message struct { To, Subject, Text, HTML, Kind string }   // Kind: signin | deletion | review
+type Message struct { To, Subject, Text, HTML, Kind string }   // Kind: signin | deletion | review | review_notice (8.6)
 type Mailer interface { Send(ctx context.Context, m Message) error }
 ```
 
@@ -400,7 +402,8 @@ type Mailer interface { Send(ctx context.Context, m Message) error }
 | D-SRV-16 | Every send attempt writes a `mail_log` row (used by the hourly ceiling). |
 
 Templates are embedded text and `html/template` files in `internal/mail/templates/`; the HTML is a single column of inline-styled paragraphs and one link as a button and as plain text.
-Subjects: "Your Interesting Rocks sign-in link", "Confirm deleting your Interesting Rocks account", "Interesting Rocks review sign-in".
+Subjects: "Your Interesting Rocks sign-in link", "Confirm deleting your Interesting Rocks account", "Interesting Rocks review sign-in",
+and for the review notice to reviewers "Interesting Rocks: {n} new items to review" (section 8.6).
 
 Sign-in text (the HTML says the same):
 
@@ -596,6 +599,62 @@ One residual risk, written as a test rather than hidden: a `set.name` on a recor
 6. Run the export again: it writes nothing ("no new corrections") and exits 0.
 7. Run `apply-corrections` a second time on the same file: the overrides are unchanged (F-1).
 
+### 8.6 The review notice (decision I-40)
+
+The owner asked (10 December 2026): "Add email review notification, no more than once per hour." Package `internal/notice`; wired in
+`internal/api/review_notice.go`.
+
+**The rule.** Every address in `REVIEWER_EMAILS` gets one mail when something new waits for review and a notice is due:
+
+- *New* is a part in the review queue (section 8.1, counted by `review.CountQueue`, which uses the same SQL rule as the queue: pending,
+  of an active report, of an account neither muted nor sandbox) whose report's server number is above the one the last notice counted
+  up to; or a suggestion that awaits the reviewer (status `new`, not the store reviewer's, counted by `suggestions.CountWaiting` with the
+  list's own rule) whose server number is above the one counted up to. A part that returns to the queue by an undo, or by unmuting its
+  author, is not new (it came in before), and neither is anything the reviewer does.
+- *Due* is: `REVIEW_NOTICE_MINUTES` (60) have passed since the last notice, and five minutes (`RetryAfter`) since the last try that
+  failed or was held back. After a notice none goes for the hour however much arrives; what arrives meanwhile is in the next one.
+- Nothing new: nothing is sent, however long the queue. It is not an hourly reminder.
+- The running server checks once a minute (`CheckEvery`) on the injected clock (`Server.RunReviewNotice`, started and stopped by `Run`
+  with the prune and the hourly jobs, waiting through the same `Wait`), so the first new thing after a quiet hour is told within a
+  minute. With the setting 0, or with no mailer that can send (production without `SMTP_ADDR`), the loop does not start.
+- The counts are taken at the moment of sending, in one read transaction with the newest report and suggestion numbers
+  (`sqlite_sequence`, which never goes back): a report withdrawn or an author muted before then is not counted, and can leave
+  nothing to send. What arrives after that read is counted by the next notice.
+
+**The state** is four rows of `meta` (unix seconds and server numbers): `review_notice_sent`, `review_notice_report_seq`,
+`review_notice_suggestion_seq` (written together, in one transaction, after a notice reached at least one reviewer) and
+`review_notice_failed` (written when every send failed or the ceiling held the notice back; deleted by the next notice that goes). A
+restart reads them, so it neither repeats a notice nor loses one. No migration. The only window is a crash between the send and the
+write of the state: the next check would then send that notice again.
+
+**First run.** With no state, nothing was ever told, so everything that waits counts as new: if anything waits, the first check sends one
+notice that tells all of it (once); if nothing waits, nothing is sent and nothing is written. So after an upgrade nobody is mailed about
+nothing, and nothing that already waits goes unmentioned.
+
+**Several reviewers.** One mail each. The notice counts as sent when it reached at least one of them; a reviewer whose send failed is
+not sent that notice again (the next notice gives the totals). With one reviewer, a failed send is retried after five minutes.
+
+**The mail ceiling.** Before sending, `auth.CheckMailRoom(n)` (n = the number of reviewers): the mail of every kind but sign-in in the
+last hour, plus n, must stay within `RATE_MAIL_PER_HOUR` less sign-in's share (`RATE_MAIL_SIGNIN_SHARE`), so a notice never takes room
+sign-in may need (I-19). Held back, it waits like a failed send. Each send attempt writes a `mail_log` row of kind `review_notice` first
+(D-SRV-16). (With `RATE_MAIL_SIGNIN_SHARE=100` no notice can go.)
+
+**The mail** (`mail.ReviewNotice`, the one layout of section 6, kind `review_notice`; words `mail.notice.*` in ux.md's appendix): the
+subject "Interesting Rocks: {n} new items to review" (n = new report items and suggestions together); the heading; one paragraph with how
+many are new and how many wait in all, report items and suggestions named apart only where there are both ("Newly arrived: 2 report items
+and 1 data source suggestion. Waiting in all: 7 report items and 1 data source suggestion."); a button and the plain link to
+`PUBLIC_URL/review`; "at most once an hour, and only when something new has come in"; who it goes to; the footer of the other mails. It
+holds counts only: no note or detail text, no place name, id or position, no reporter's address or handle. Log lines name the kind and
+counts, never an address.
+
+Tests (`internal/api/review_notice_test.go`): SV-NOTICE-01 a new part, one notice to each reviewer, logged as its kind; 02 the running
+server checks every minute of the injected clock; 03 a second part ten minutes later waits for the hour and is then counted; 04 nothing
+new, nothing sent for two days; 05 sandbox and muted reports bring none; 06 a withdrawn part is not counted and can leave nothing to send;
+07 a new suggestion, and both kinds counted apart; 08 restarts neither repeat nor lose; 09 a failed send is not recorded and is retried
+after five minutes, not before; 10 no address, handle, note, place or position in the mail; 11 the ceiling; 12 the setting 0 and 90;
+13 the first run after an upgrade; 14 no reviewer or no mailer. The mail: SV-MAIL-42, 43; the setting: SV-CONFIG-12, 13; `webtext.Plural`:
+SV-TEXT-05.
+
 ## 9. Reports, sync and suggestions: store behaviour
 
 - **Create report** (one transaction): check account is signed in and not deleted; check the per-account and per-place limits; look up `(user_id, id)`; if found compare `body_hash` (equal: return the stored result and 200; different: 409 `id_conflict`); else insert the report and one `report_parts` row per reviewable part present; `flags` set by regular expressions over note and details text (URL: `https?://|www\.`; email: `[^\s@]+@[^\s@]+\.[^\s@]+`; phone: seven or more digits ignoring spaces, dashes, brackets and a leading plus); then (after commit) `Recompute(place)`. A muted account's report is stored with its parts but is excluded from queue and status (section 8.1, 7.2); the answer is identical.
@@ -677,6 +736,7 @@ Environment variables only; no values here. Lists are comma separated. Booleans 
 | `OWNER_NAME`, `OWNER_CONTACT_EMAIL` | none (required in production) | Shown on the notice and the deletion page. |
 | `REVIEWER_EMAILS` | empty | Allow-list. Empty means nobody can review. |
 | `REVIEW_EMAIL` | empty | Store-reviewer address; rules in S-35. |
+| `REVIEW_NOTICE_MINUTES` | `60` | The least time between two review notices (section 8.6, I-40). `0` switches them off; 1 to 59 is refused at start, naming the setting. On with an empty `REVIEWER_EMAILS` or with neither `SMTP_ADDR` nor `MAIL_OUTBOX_DIR`: one warning, no failure. |
 | `SMTP_ADDR` | empty | `host:port`. Empty selects the file or log mailer. |
 | `SMTP_TLS` | `starttls` (`none` if loopback) | `starttls`, `tls`, `none`. |
 | `SMTP_USER` | empty | |
@@ -701,8 +761,8 @@ Environment variables only; no values here. Lists are comma separated. Booleans 
 | `GOMEMLIMIT`, `GOMAXPROCS` | set in the unit | Runtime settings. |
 
 Start-up refusals (each a test, `TestConfig_Refusals`): missing or non-https `PUBLIC_URL` in production; non-loopback `LISTEN` without the allow flag; `SMTP_TLS=none` for a non-loopback `SMTP_ADDR`; `MAIL_FROM` missing with SMTP; a file mailer in production; the review-address rules (S-35);
-a test clock outside test; `STATE_DIR` not writable; a database newer than the binary; an unreadable `SECRET_FILE` (a short one is an error; a missing one is created).
-Optional features that are misconfigured degrade with one warning line and never crash (no SMTP in production; no fingerprints; an empty allow-list).
+a test clock outside test; `STATE_DIR` not writable; a database newer than the binary; an unreadable `SECRET_FILE` (a short one is an error; a missing one is created); `REVIEW_NOTICE_MINUTES` from 1 to 59.
+Optional features that are misconfigured degrade with one warning line and never crash (no SMTP in production; no fingerprints; an empty allow-list; review notices on with no reviewer or no way to send mail).
 
 ## 13. Security
 

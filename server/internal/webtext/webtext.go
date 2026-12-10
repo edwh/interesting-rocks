@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"regexp"
 	"sort"
+	"strconv"
 )
 
 //go:embed en-GB.json
@@ -56,6 +57,22 @@ func Format(key string, kv ...string) string {
 		args[kv[i]] = kv[i+1]
 	}
 	return fill(Get(key), args)
+}
+
+// Plural returns the text of key_one when n is 1 and of key_other otherwise (the catalogue's plural pairs, as the
+// app's tn picks them), with {n} replaced by the count and each other {name} by the value paired with it in kv.
+// A value named n in kv does not replace the count.
+func Plural(key string, n int, kv ...string) string {
+	form := key + "_other"
+	if n == 1 {
+		form = key + "_one"
+	}
+	args := make(map[string]string, len(kv)/2+1)
+	for i := 0; i+1 < len(kv); i += 2 {
+		args[kv[i]] = kv[i+1]
+	}
+	args["n"] = strconv.Itoa(n)
+	return fill(Get(form), args)
 }
 
 // placeholder is a {name} in a template: lower-case letters, digits and underscores.

@@ -44,6 +44,7 @@ func init() {
 	store.RegisterQuery("auth.count_logins_by_email", "SELECT count(*), COALESCE(min(created_at), 0) FROM logins WHERE email = ? AND kind = 'app' AND created_at > ?")
 	store.RegisterQuery("auth.count_mail", "SELECT count(*), COALESCE(min(at), 0) FROM mail_log WHERE at > ?")
 	store.RegisterQuery("auth.count_signin_mail", countSignInMailSQL)
+	store.RegisterQuery("auth.count_other_mail", countOtherMailSQL)
 	store.RegisterQuery("auth.user_by_email", "SELECT id, sync_id FROM users WHERE email = ?")
 }
 
@@ -280,6 +281,29 @@ func (s *Service) CheckMailCeiling(ctx context.Context) error {
 		return fmt.Errorf("count mail: %w", err)
 	}
 	if n >= s.Settings.MailPerHour {
+		return &RateLimitError{RetryAfterS: untilFree(oldest, now)}
+	}
+	return nil
+}
+
+const countOtherMailSQL = "SELECT count(*), COALESCE(min(at), 0) FROM mail_log WHERE kind <> ? AND at > ?"
+
+// CheckMailRoom refuses (RateLimitError) unless n more messages fit in the part of the hourly ceiling that sign-in
+// mail may not use: the mail of every other kind sent in the last hour, plus n, must stay within RATE_MAIL_PER_HOUR
+// less sign-in's share (RATE_MAIL_SIGNIN_SHARE). The review notice (design 8.6, I-40) calls it, so a notice never
+// takes room that sign-in may need. Counted from mail_log, so a restart does not reset it.
+func (s *Service) CheckMailRoom(ctx context.Context, n int) error {
+	if s.Settings.Unlimited {
+		return nil
+	}
+	now := s.Clock.Now()
+	var others int
+	var oldest int64
+	if err := s.DB.R.QueryRowContext(ctx, countOtherMailSQL, mail.KindSignIn, now.Add(-time.Hour).Unix()).Scan(&others, &oldest); err != nil {
+		return fmt.Errorf("count mail: %w", err)
+	}
+	room := s.Settings.MailPerHour - s.Settings.MailPerHour*s.Settings.MailSignInShare/100
+	if others+n > room {
 		return &RateLimitError{RetryAfterS: untilFree(oldest, now)}
 	}
 	return nil

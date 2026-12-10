@@ -26,6 +26,7 @@ const (
 	KindSignIn   = "signin"
 	KindDeletion = "deletion"
 	KindReview   = "review"
+	KindNotice   = "review_notice" // the notice to reviewers that something new waits (design 8.6)
 )
 
 // Message is one email to one person.
@@ -34,7 +35,7 @@ type Message struct {
 	Subject string
 	Text    string
 	HTML    string
-	Kind    string // signin | deletion | review
+	Kind    string // signin | deletion | review | review_notice
 }
 
 // Mailer delivers a message or says why it could not.
@@ -138,6 +139,13 @@ func (unconfigured) Send(context.Context, Message) error { return ErrNotConfigur
 // Unconfigured is the mailer of a production server with no SMTP_ADDR: every send fails with ErrNotConfigured, so
 // sign-in answers 502 mail_failed instead of pretending.
 func Unconfigured() Mailer { return unconfigured{} }
+
+// Configured is false for the mailer Unconfigured returns: one that can never send. Work that would only fail
+// and fill the mail log (the review notice) does not start then.
+func Configured(m Mailer) bool {
+	_, none := m.(unconfigured)
+	return !none
+}
 
 // File writes each message as <unix-ms>-<n>.json (to, subject, text, html) in a folder, for local development
 // and for a harness that reads the mail.

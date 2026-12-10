@@ -201,6 +201,67 @@ func TestLoad(t *testing.T) {
 		}
 	})
 
+	t.Run("SV-CONFIG-12 I-40 REVIEW_NOTICE_MINUTES: 60 when unset, 0 switches the notices off, more than 60 is allowed, 1 to 59 is refused naming the setting, printed by check-config [REQ-10]", func(t *testing.T) {
+		c, err := Load(env(production()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.ReviewNoticeMinutes != 60 || !strings.Contains(c.Redacted(), "REVIEW_NOTICE_MINUTES=60\n") {
+			t.Fatalf("default %d\n%s", c.ReviewNoticeMinutes, c.Redacted())
+		}
+		for v, want := range map[string]int{"0": 0, "60": 60, "90": 90, " 120 ": 120} {
+			e := production()
+			e["REVIEW_NOTICE_MINUTES"] = v
+			c, err := Load(env(e))
+			if err != nil || c.ReviewNoticeMinutes != want {
+				t.Fatalf("%q: %v %+v", v, err, c)
+			}
+		}
+		for _, bad := range []string{"1", "30", "59", "x", "-60"} {
+			e := production()
+			e["REVIEW_NOTICE_MINUTES"] = bad
+			_, err := Load(env(e))
+			if err == nil || !strings.Contains(err.Error(), "REVIEW_NOTICE_MINUTES") {
+				t.Fatalf("%q accepted: %v", bad, err)
+			}
+			if bad == "30" && !strings.Contains(err.Error(), "once an hour") {
+				t.Fatalf("the refusal does not say why: %v", err)
+			}
+		}
+	})
+
+	t.Run("SV-CONFIG-13 I-40 notices on with no reviewer address or no way to send mail give a warning naming REVIEW_NOTICE_MINUTES, and the server still starts; off, or with both, no such warning [REQ-10]", func(t *testing.T) {
+		warned := func(e map[string]string) bool {
+			c, err := Load(env(e))
+			if err != nil {
+				t.Fatalf("a warning case must not be a refusal: %v", err)
+			}
+			return strings.Contains(strings.Join(c.Warnings(), "\n"), "REVIEW_NOTICE_MINUTES")
+		}
+		e := production()
+		e["SMTP_ADDR"], e["MAIL_FROM"] = "mail.example.org:587", "Rocks <rocks@example.org>"
+		if !warned(e) {
+			t.Error("no reviewer address: no warning")
+		}
+		e["REVIEWER_EMAILS"] = "owner@example.org"
+		if warned(e) {
+			t.Error("a warning although there are reviewers and SMTP")
+		}
+		delete(e, "SMTP_ADDR")
+		delete(e, "MAIL_FROM")
+		if !warned(e) {
+			t.Error("no way to send mail: no warning")
+		}
+		e["REVIEW_NOTICE_MINUTES"] = "0"
+		if warned(e) {
+			t.Error("a warning although the notices are off")
+		}
+		dev := map[string]string{"ROCKS_ENV": "development", "REVIEWER_EMAILS": "owner@example.org", "MAIL_OUTBOX_DIR": "/tmp/outbox"}
+		if warned(dev) {
+			t.Error("the file mailer is a way to send mail in development")
+		}
+	})
+
 	t.Run("SV-CONFIG-10 I-19 RATE_MAIL_SIGNIN_SHARE is a percentage from 1 to 100, 80 when unset, printed by check-config [REQ-07]", func(t *testing.T) {
 		for _, bad := range []string{"0", "101", "x", "-5"} {
 			e := production()
