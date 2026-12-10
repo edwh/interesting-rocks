@@ -1142,7 +1142,7 @@ layers open to proposals and the 5 closed), read by both the app's and the serve
 | `pos` | `lat`, `lon` rounded to 5 decimals inside the box of the map (lat 49.8 to 61, lon -10.7 to 2), `method` `gps` (then `accuracyM` 1 to 50, required) or `map` (then no `accuracyM`). |
 | `fix` | Only with `method: "map"` (with `gps` 422 `part_not_allowed`): where the phone was, exactly a report's `fix` (section 8.0.4). |
 | `nearby` | Required: what the phone showed as already on the map within 150 m, 0 to 5 entries `{id, name, layer, distM}` (`distM` 0 to 150), in the order sent. |
-| `agreement` | `version` must be the server's `PLACE_AGREEMENT`, else 422 `agreement_outdated`; `atMs` any positive integer. |
+| `agreement` | `version` must be from the server's `PLACE_AGREEMENT_MIN` to its `PLACE_AGREEMENT` (1 to 2 since 10 December 2026: version 2 says the note is published with the place; a phone on app 0.5.0 sends version 1, whose note stays private), else 422 `agreement_outdated`; `atMs` any positive integer. |
 
 Unknown fields are dropped. The record is stored in its canonical form (a report's), and its SHA-256 is the idempotency check
 (D-API-35): the same `id` and hash from the same account is 200 with the stored item; any other stored use of the `id` (other

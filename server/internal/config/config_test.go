@@ -318,12 +318,12 @@ func TestLoad(t *testing.T) {
 		}
 	})
 
-	t.Run("SV-PLACE-02 the place settings: off by default, agreement 1, printed by check-config; an agreement under 1 is refused [REQ-23]", func(t *testing.T) {
+	t.Run("SV-PLACE-02 the place settings: off by default, agreement 2 with 1 still taken, printed by check-config; an agreement under 1, or an oldest one under 1 or over the one in force, is refused [REQ-23]", func(t *testing.T) {
 		c, err := Load(env(production()))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if c.PlacesEnabled || c.PlaceAgreement != 1 {
+		if c.PlacesEnabled || c.PlaceAgreement != 2 || c.PlaceAgreementMin != 1 {
 			t.Fatalf("defaults %+v", c)
 		}
 		for _, w := range c.Warnings() {
@@ -332,13 +332,13 @@ func TestLoad(t *testing.T) {
 			}
 		}
 		e := production()
-		e["PLACES_ENABLED"], e["PLACE_AGREEMENT"] = "1", "2"
+		e["PLACES_ENABLED"], e["PLACE_AGREEMENT"] = "1", "3"
 		c, err = Load(env(e))
 		if err != nil {
 			t.Fatal(err)
 		}
 		red := c.Redacted()
-		for _, want := range []string{"PLACES_ENABLED=true", "PLACE_AGREEMENT=2"} {
+		for _, want := range []string{"PLACES_ENABLED=true", "PLACE_AGREEMENT=3", "PLACE_AGREEMENT_MIN=1"} {
 			if !strings.Contains(red, want+"\n") {
 				t.Errorf("check-config lacks %s", want)
 			}
@@ -349,6 +349,16 @@ func TestLoad(t *testing.T) {
 		e["PLACE_AGREEMENT"] = "0"
 		if _, err = Load(env(e)); err == nil || !strings.Contains(err.Error(), "PLACE_AGREEMENT:") {
 			t.Errorf("PLACE_AGREEMENT 0 not refused: %v", err)
+		}
+		e["PLACE_AGREEMENT"], e["PLACE_AGREEMENT_MIN"] = "2", "2"
+		if c, err = Load(env(e)); err != nil || c.PlaceAgreementMin != 2 {
+			t.Errorf("an oldest agreement equal to the one in force: %v", err)
+		}
+		for _, bad := range []string{"0", "3"} {
+			e["PLACE_AGREEMENT_MIN"] = bad
+			if _, err = Load(env(e)); err == nil || !strings.Contains(err.Error(), "PLACE_AGREEMENT_MIN:") {
+				t.Errorf("PLACE_AGREEMENT_MIN %s with PLACE_AGREEMENT 2 not refused: %v", bad, err)
+			}
 		}
 	})
 }

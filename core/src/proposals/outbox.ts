@@ -551,10 +551,10 @@ function errorText(code: string, e: ServerError | undefined, at: number): string
 }
 
 /** The record of a proposal as sent (or as E40 listed it), for the card's note and position line; null when unreadable. */
-export function placeBodyOf(row: Pick<MyPlaceRow, 'body'>): { note?: string; pos?: PlaceItemPos; day?: string } | null {
+export function placeBodyOf(row: Pick<MyPlaceRow, 'body'>): { note?: string; pos?: PlaceItemPos; day?: string; agreement?: { version?: number } } | null {
   try {
     const v = JSON.parse(row.body) as unknown
-    return v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as { note?: string; pos?: PlaceItemPos; day?: string }) : null
+    return v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as { note?: string; pos?: PlaceItemPos; day?: string; agreement?: { version?: number } }) : null
   } catch {
     return null
   }

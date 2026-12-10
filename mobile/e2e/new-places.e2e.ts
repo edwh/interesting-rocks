@@ -414,12 +414,13 @@ test.describe('adding a place, through the real server', () => {
       const file = join(work, 'corrections.json')
       const exp = exportCorrections(file)
       const mine = (exp.places ?? []).find((p) => p.id === `ir-${id}`)
-      expect(mine, 'the export holds the accepted place').toEqual({ id: `ir-${id}`, layer: 'rocks', name: accepted, ll: [at.lat, at.lon], added: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) })
+      // The sender's note is the description, as the review page offered it and the reviewer left it (decision I-53:
+      // the note is published with the place; the rules the sender agreed to, version 2, say so). Nothing of who sent it.
+      expect(mine, 'the export holds the accepted place').toEqual({ id: `ir-${id}`, layer: 'rocks', name: accepted, ll: [at.lat, at.lon], about: NOTE, added: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) })
       expect(JSON.stringify(exp)).not.toContain(email)
-      expect(JSON.stringify(exp)).not.toContain(NOTE)
       const built = buildDataWithAddedPlaces(file)
       expect(built.applied).toContain(`+ app place ir-${id} ${accepted}: added`)
-      expect(built.records.rocks?.find((r) => r.id === `ir-${id}`)).toMatchObject({ name: accepted, ll: [at.lat, at.lon], src: `interesting-rocks ir-${id}` })
+      expect(built.records.rocks?.find((r) => r.id === `ir-${id}`)).toMatchObject({ name: accepted, ll: [at.lat, at.lon], about: NOTE, src: `interesting-rocks ir-${id}` })
 
       // Another person's phone, before the update: nothing there.
       other = await anotherPhone(browser, FAST)
@@ -470,6 +471,8 @@ test.describe('adding a place, through the real server', () => {
       await expect(testid(other.page, 'layer-card').getByRole('heading').first()).toHaveText(accepted)
       await expect(testid(other.page, 'card-added-app')).toHaveText(words('card.added_app'))
       await expect(testid(other.page, 'card-added-by-you')).toHaveCount(0)
+      // what the sender wrote about it is there for the next visitor
+      await expect(testid(other.page, 'card-about')).toHaveText(NOTE)
       await expect(testid(other.page, 'card-visit-mark')).toBeVisible()
     } finally {
       // The data address is the host's, shared by every test file: the others expect the snapshot the app shipped with.

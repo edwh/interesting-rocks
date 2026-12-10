@@ -54,7 +54,9 @@ sources stop at these coasts; one reviewer cannot check places abroad. Widening 
      Under them `layer_closed`. One must be chosen (not sure counts).
    - **Name** (2 to 120 characters after trimming, at least one letter, no control characters, no `://`, `www.` or
      `@`: `name_bad`). **Note**, required: 10 to 500 characters by the rules of a report's note (`note_short`,
-     `note_left`, `note_warn`). **Seen on**: today, or a date by the native picker, up to 400 days back.
+     `note_left`, `note_warn`). The note is published with the place as its description once it is accepted, edited
+     or not by the reviewer (decision I-53, 10 December 2026: the owner's "Note when adding will be public, may be
+     edited."; until then this file kept the note for the reviewer alone). **Seen on**: today, or a date by the native picker, up to 400 days back.
    - **The phone's position**, only when the place was put by hand: the tick `fix_send` (on by default, remembered with
      the report's tick, which it shares) and `fix_hint`; the fix by the rule of api.md 8.0.4 (`reportFix`). With
      `method: "gps"` no separate fix is sent: the position is the fix.
@@ -74,7 +76,8 @@ sources stop at these coasts; one reviewer cannot check places abroad. Widening 
    state word. Not in search results or the want-to-visit list. *Your places*, tab "Added by you": newest first, the
    same row. *The proposal's card* (`MyPlaceCard`, the place card's sheet): name, layer or `layer_none`, `badge`, the
    state line (with reason, and `changed` when the owner changed something), `added_on`, the position line, the note
-   under `note_head` with `note_private`, Directions and Which way? as on any card, and Remove. No photos, marks, Log
+   under `note_head` with `note_public` (`note_private` for a place sent under the first rules, agreement 1),
+   Directions and Which way? as on any card, and Remove. No photos, marks, Log
    a visit, community status or share. *My reports* is unchanged: a proposal is not a report. When the place is on the
    map for everyone (section 3.4) the row opens the public card, which says `card.added_by_you`.
 7. **Offline** from the moment it is made: the row, the pin, the card and the list work with no connection; it is sent
@@ -239,7 +242,9 @@ A tab "New places" on the review pages, its own queue; the report queue and its 
 the name, the layer chosen or "not sure", the position with its method and accuracy or "placed by hand", where the phone
 was (distance, direction, accuracy), the places on the map nearby as the phone showed them (with the data version), other
 proposals nearby, the note with its text flags, the day seen and sent, and the sender's handle and history. He accepts
-with the power to correct name, layer and position and to write a description, does not accept with a reason, takes an
+with the power to correct name, layer and position and to edit the description, which the page fills with the sender's
+note on one line (I-53; left empty, with a line saying why, for a place sent under the first rules, agreement 1, which
+promised that the note would not be published), does not accept with a reason, takes an
 accepted place off the map, or mutes the sender (whose proposals then leave the queue; the sender is not told).
 
 **The review notice** (I-40) counts one more kind by the same rules: pending proposals of accounts neither muted nor
@@ -360,11 +365,12 @@ A new section after **Photos you send**:
 The person who looks after the map checks every place before anyone else sees it. Until then, and if it is not
 accepted, only you and that person see it, and the app keeps showing it to you, with the reason, until you remove it. An
 accepted place joins the map for everyone at the next update of the places, marked as added through Interesting Rocks
-and not with your name. Its name, position and layer are then published under Creative Commons Zero (CC0), so anyone
-may use them, and copies already made cannot be taken back. Only the person who checks the place reads your note; they
-may use it to write a short description of the place, which is published in the same way. Where your phone was and who
-sent the place are never published. Our reason for holding them is to keep the map right and add to it (our legitimate
-interest), and you choose each place you send.
+and not with your name. Its name, position and layer, and your note as the description of the place, are then
+published under Creative Commons Zero (CC0), so anyone may use them, and copies already made cannot be taken back. The
+person who checks the place may edit your note first, or leave it out. Where your phone was and who sent the place are
+never published. A place sent from an older version of the app, whose rules said the note would not be published,
+keeps that: its note is not published. Our reason for holding them is to keep the map right and add to it (our
+legitimate interest), and you choose each place you send.
 
 You can remove a place you added at any time in the app. Before it is accepted, that deletes it from our server. After,
 it stays on the map as a fact about the world, and our server keeps only the place itself, with nothing linking it to
@@ -481,6 +487,9 @@ side by side: the server (2, 3), the data pipeline (4, after 2's migration exist
 8. Proposals waiting 90 days unchecked expire, as photos do.
 9. Your own proposals do not buzz and cannot be marked or logged until they are on the map.
 10. The server never reads the places data: it shows you what the phone found nearby, and the build catches the rest.
+11. Since your word of 10 December ("Note when adding will be public, may be edited."): the note is the place's
+    description, which you may edit or clear on the review page before accepting. The rules people agree to are
+    version 2 and say so; a place sent from app 0.5.0 under the first rules keeps its note private.
 
 ## Sources (read 10 December 2026)
 

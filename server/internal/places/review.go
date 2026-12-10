@@ -8,6 +8,7 @@ import (
 	"math"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -367,4 +368,10 @@ func ExpirePending(ctx context.Context, db *store.DB, now time.Time) (n int64, e
 		return 0, fmt.Errorf("places: expire: %w", err)
 	}
 	return n, nil
+}
+
+// OneLine is a note as the review page offers it for the description: its line breaks and runs of spaces made single
+// spaces, so that it passes the description's own rule (one line, AboutMax code points; a note is shorter than that).
+func OneLine(note string) string {
+	return strings.Join(strings.Fields(note), " ")
 }

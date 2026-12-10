@@ -257,6 +257,34 @@ func TestPlaceReview(t *testing.T) {
 		}
 	})
 
+	t.Run("SV-PLACE-16 the description field holds the sender's note, on one line, for a place sent under the rules that say the note is published (agreement 2); for one sent under the first rules it is empty and the page says why; an accepted place then carries the note, as edited, as its description [REQ-23]", func(t *testing.T) {
+		h, rv := placeReviewHarness(t)
+		a := rkAccount(h, alice)
+		proposed(t, h, a, 1, "note", "Brass plaque on the harbour wall,\nleft of the steps.  Easy to miss.", "agreement", map[string]any{"version": 2, "atMs": 1796727000000})
+		proposed(t, h, a, 2, "name", "Lifeboat bell", "note", "A bell by the old boathouse door.", "pos", map[string]any{"lat": 54.2, "lon": -3.2, "method": "map"}, "fix", nil, "nearby", []any{})
+		c := reviewSession(t, h, owner)
+		page := string(h.Do("GET", "/review/places", "", nil, cookie(c)).Raw)
+		filled := `name="about" value="Brass plaque on the harbour wall, left of the steps. Easy to miss."`
+		if !strings.Contains(page, filled) {
+			t.Errorf("the description is not the note on one line:\n%s", page)
+		}
+		if n := strings.Count(page, `name="about" value=""`); n != 1 {
+			t.Errorf("%d empty description fields, want 1 (the place sent under the first rules)", n)
+		}
+		if n := strings.Count(page, webtext.Get("page.review.place.note_first_rules")); n != 1 {
+			t.Errorf("the line about the first rules shows %d times, want 1", n)
+		}
+		if strings.Contains(page, `value="A bell by the old boathouse door."`) {
+			t.Error("a note sent under the first rules was put into the description")
+		}
+		// Accepted as the page would send it: the note, edited, is the description that the export carries.
+		got := decidePlace(t, h, rv, map[string]any{"item": itemOf(t, h, rv, 1, "pending"), "decision": "accept", "layer": "plaques",
+			"about": "Brass plaque on the harbour wall, left of the steps."})
+		if got["state"] != "accepted" || got["about"] != "Brass plaque on the harbour wall, left of the steps." {
+			t.Fatalf("accept %v", got)
+		}
+	})
+
 	t.Run("SV-PLACE-07 /review/places: the tab on every review page, both tabs, the fields filled, the reasons, the geo: links; CSRF and origin on the form; no script, no address [REQ-23]", func(t *testing.T) {
 		h, _ := placeReviewHarness(t, testutil.WithEnv(map[string]string{"PHOTOS_ENABLED": "1"}))
 		a := rkAccount(h, alice)

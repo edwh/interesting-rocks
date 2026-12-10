@@ -100,6 +100,17 @@ the reviews cite.
 > reviewers can find a published photo from a person)
 
 > Does it let you add places yet? (10 December 2026, as the version with photos went to the stores)
+>
+> Terms for adding a place say your note itself is not shown, unclear what this means (10 December 2026, reading the
+> terms of version 0.5.0 on his phone)
+>
+> Note when adding will be public, may be edited. (10 December 2026, a few minutes later)
+>
+> Looks. Like. Icon and select are not vertically centred (10 December 2026, with a picture of the layer rows of Add
+> a place)
+>
+> The text here doesn't make sense. If you are adding, you don't need source info for the existing ones. (10 December
+> 2026, of the same rows, which showed each layer's description from the data)
 
 ## Requirements
 
@@ -345,3 +356,19 @@ These are decisions, written here so they can be corrected in one place.
     about the place, not a conversation: no replies, likes or editing in this stage. The note of a visit log stays
     private, as reading 31 said. Releasable alone as version 0.6.0. The design is `design/comments.md` (decisions
     I-47 to I-52).
+35. **The note of an added place is public, and may be edited** ("Terms for adding a place say your note itself is
+    not shown, unclear what this means", then "Note when adding will be public, may be edited."; REQ-23). The design
+    had kept the note for the person who checks the place, who could write a description from it; the owner, reading
+    the terms on his phone, found that unclear and settled it the other way. Read as: what a person writes about a
+    place they add is shown with the place as its description once it is accepted; the person who checks it may edit
+    it first, or leave it out; it is published under CC0 with the name and the position, with no name of its sender;
+    where the phone was stays private. The terms, the hint under the note, the line on the person's own card and the
+    privacy notice say so. The first terms (version 1, in app 0.5.0) said the note itself would never be published,
+    so the new terms are version 2: an updated phone shows them once more before the next place, and a place sent
+    under version 1 keeps what it was promised (the review page does not offer its note as the description). Decision
+    I-53.
+36. **The layer rows of Add a place** ("Looks. Like. Icon and select are not vertically centred"; "The text here
+    doesn't make sense. If you are adding, you don't need source info for the existing ones."). Read as: in "Which
+    layer", the round button and the layer's pin sit on one line, centred on the row; and each row says what belongs
+    in that layer, in words written for someone choosing where a new place goes, not the description of where the
+    map's existing places came from.

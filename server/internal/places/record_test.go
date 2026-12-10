@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"sort"
 	"testing"
@@ -123,6 +124,29 @@ func TestRecord(t *testing.T) {
 		}
 		if places.IsLayer("castles") || places.IsOpen("listed") || !places.IsOpen("plaques") {
 			t.Error("IsLayer or IsOpen is wrong")
+		}
+	})
+
+	t.Run("SV-PLACE-15 an older agreement is still taken, down to the oldest the server names, and none newer than the one in force: a phone on an older app keeps the rules it showed [REQ-23]", func(t *testing.T) {
+		with := func(v int) []byte {
+			return fx.build(proposalCase{Change: map[string]json.RawMessage{"agreement": json.RawMessage(fmt.Sprintf(`{"version":%d,"atMs":1796727000000}`, v))}})
+		}
+		for _, c := range []struct {
+			oldest, inForce int64
+			v               int
+			ok              bool
+		}{{1, 2, 1, true}, {1, 2, 2, true}, {1, 2, 3, false}, {1, 2, 0, false}, {2, 2, 1, false}, {2, 2, 2, true}, {1, 1, 2, false}} {
+			r, f := places.ValidateRecordFrom(with(c.v), now, c.oldest, c.inForce)
+			switch {
+			case c.ok && (f != nil || r.Agreement != int64(c.v)):
+				t.Errorf("version %d with %d to %d: refused %+v", c.v, c.oldest, c.inForce, f)
+			case !c.ok && (f == nil || f.Status != 422 || f.Code != "agreement_outdated" || f.Field != "agreement.version" || f.Reason != "bad_value"):
+				t.Errorf("version %d with %d to %d: got %+v, want 422 agreement_outdated", c.v, c.oldest, c.inForce, f)
+			}
+		}
+		// The one-number form is the strict one the shared fixtures are written for.
+		if _, f := places.ValidateRecord(with(1), now, 2); f == nil || f.Code != "agreement_outdated" {
+			t.Errorf("ValidateRecord took an older agreement: %+v", f)
 		}
 	})
 

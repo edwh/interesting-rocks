@@ -173,7 +173,8 @@ describe('the proposal\'s own card (CT-PLACE-05)', () => {
     expect(c.get('[data-testid=myplace-pos]').text()).toBe(t('place_mine.pos_map'))
     expect(c.get('[data-testid=myplace-note]').text()).toBe('A stone trough under the holly, left of the gate.')
     expect(c.text()).toContain(t('place_mine.note_head'))
-    expect(c.text()).toContain(t('place_mine.note_private'))
+    // sent under the first rules (no agreement of version 2 in its record): the note was to stay private
+    expect(c.get('[data-testid=myplace-note-line]').text()).toBe(t('place_mine.note_private'))
     expect(c.find('[data-testid=card-way]').exists()).toBe(true)
     expect(c.find('[data-testid=card-directions]').exists()).toBe(true)
     for (const gone of ['card-visit', 'card-want', 'card-log', 'card-more', 'card-zoom']) expect(c.find(`[data-testid=${gone}]`).exists()).toBe(false)
@@ -234,6 +235,14 @@ describe('the proposal\'s own card (CT-PLACE-05)', () => {
     }
   })
 
+  it('CT-PLACE-05 a place sent under the rules that publish the note (agreement 2) says under the note that it is shown with the place once accepted and may be edited first [REQ-23][REQ-14]', async () => {
+    const body = JSON.stringify({ note: 'A stone trough under the holly, left of the gate.', pos: { lat: 54.03, lon: -2.505, method: 'map' }, day: '2026-12-08', agreement: { version: 2, atMs: 5 } })
+    const { w } = await card(myRow({ clientId: CID.a, body }))
+    expect(w.get('[data-testid=myplace-note]').text()).toBe('A stone trough under the holly, left of the gate.')
+    expect(w.get('[data-testid=myplace-note-line]').text()).toBe(t('place_mine.note_public'))
+    expect(w.text()).not.toContain(t('place_mine.note_private'))
+  })
+
   it('CT-PLACE-05 one refused because the rules changed offers Send again, which goes through the agreement and adds it again with a new id [REQ-23]', async () => {
     const row = myRow({ clientId: CID.a, state: 'failed', serverState: null, lastError: '{"code":"agreement_outdated","at":1}' })
     const { w, outbox } = await card(row)
@@ -246,7 +255,7 @@ describe('the proposal\'s own card (CT-PLACE-05)', () => {
     await settle()
     expect(outbox.added).toHaveLength(1)
     expect(outbox.added[0]!.id).not.toBe(CID.a)
-    expect(outbox.added[0]).toMatchObject({ name: 'Trough by the gate', layer: 'wells', note: 'A stone trough under the holly, left of the gate.', agreement: { version: 1, atMs: 5 } })
+    expect(outbox.added[0]).toMatchObject({ name: 'Trough by the gate', layer: 'wells', note: 'A stone trough under the holly, left of the gate.', agreement: { version: 2, atMs: 5 } })
     expect(outbox.removed).toEqual([CID.a])
   })
 })

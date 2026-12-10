@@ -209,6 +209,16 @@ func placeCard(in PlaceCardInput, accepted bool) PlaceCard {
 			}
 			c.Lines = append(c.Lines, webtext.Format("page.review.flags", "flags", strings.Join(words, ", ")))
 		}
+		// The note is the description unless the reviewer changes it (the owner, 10 December 2026: "Note when adding
+		// will be public, may be edited"), but only for a place sent under rules that say so: under the first rules
+		// the phone said the note itself would never be published.
+		if !accepted {
+			if it.Agreement >= places.NotePublicFrom {
+				c.About = places.OneLine(*it.Note)
+			} else {
+				c.Lines = append(c.Lines, plt("note_first_rules"))
+			}
+		}
 	}
 	c.Reasons = []ReviewOption{{Value: "", Label: plt("no_reason"), Selected: true}}
 	for _, r := range places.Reasons {

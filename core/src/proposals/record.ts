@@ -11,8 +11,14 @@ import { cleanText, codePointLength, countLineFeeds, hasControlChar, round5 } fr
 import { BOX, EARLIEST_ID_MS, FIX_ACCURACY_MAX_M, PLATFORMS } from '../reports/validate'
 import openLayers from '../../fixtures/places/open-layers.json' with { type: 'json' }
 
-/** The version of the rules for places this app shows (the server's PLACE_AGREEMENT). A record under another is refused. */
-export const PLACE_AGREEMENT_VERSION = 1
+/**
+ * The version of the rules for places this app shows (the server's PLACE_AGREEMENT). Version 2 (10 December 2026) says the
+ * note is published with the place and may be edited first; version 1 said the note itself would never be published. The
+ * server still takes a record under version 1 from a phone on an older app, and keeps that promise.
+ */
+export const PLACE_AGREEMENT_VERSION = 2
+/** From this version of the rules on, a place's note is published with it (the server's places.NotePublicFrom). */
+export const PLACE_NOTE_PUBLIC_FROM = 2
 /** The layers a person may propose into, in the data's order (new-places.md 3.3; the shared fixture open-layers.json). */
 export const OPEN_LAYERS: readonly string[] = Object.freeze([...openLayers.open])
 /** The closed layers, each with why (shown to nobody: the form says `propose.layer_closed`). */

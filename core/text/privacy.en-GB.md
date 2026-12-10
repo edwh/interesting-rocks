@@ -136,11 +136,12 @@ decided. Hiding someone's photos is kept on your phone only.
 The person who looks after the map checks every place before anyone else sees it. Until then, and if it is not
 accepted, only you and that person see it, and the app keeps showing it to you, with the reason, until you remove it. An
 accepted place joins the map for everyone at the next update of the places, marked as added through Interesting Rocks
-and not with your name. Its name, position and layer are then published under Creative Commons Zero (CC0), so anyone
-may use them, and copies already made cannot be taken back. Only the person who checks the place reads your note; they
-may use it to write a short description of the place, which is published in the same way. Where your phone was and who
-sent the place are never published. Our reason for holding them is to keep the map right and add to it (our legitimate
-interest), and you choose each place you send.
+and not with your name. Its name, position and layer, and your note as the description of the place, are then
+published under Creative Commons Zero (CC0), so anyone may use them, and copies already made cannot be taken back. The
+person who checks the place may edit your note first, or leave it out. Where your phone was and who sent the place are
+never published. A place sent from an older version of the app, whose rules said the note would not be published,
+keeps that: its note is not published. Our reason for holding them is to keep the map right and add to it (our
+legitimate interest), and you choose each place you send.
 
 You can remove a place you added at any time in the app. Before it is accepted, that deletes it from our server. After,
 it stays on the map as a fact about the world, and our server keeps only the place itself, with nothing linking it to

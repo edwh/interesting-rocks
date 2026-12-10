@@ -5,7 +5,7 @@
 import { fmtDate } from '@rocks/core/format'
 import { localDay } from '@rocks/core/places'
 import type { LayerRow, MyPlaceRow } from '@rocks/core/ports'
-import { placeBodyOf, placeStatus, shownPlace, type PlaceAddInput, type PlaceAgreement, type ProposalRecord } from '@rocks/core/proposals'
+import { PLACE_NOTE_PUBLIC_FROM, placeBodyOf, placeStatus, shownPlace, type PlaceAddInput, type PlaceAgreement, type ProposalRecord } from '@rocks/core/proposals'
 import { t } from '@rocks/core/text'
 import type { ClientPlatform } from '@rocks/core/api'
 
@@ -25,6 +25,8 @@ export interface MyPlaceCardView {
   addedText: string
   posText: string | null
   note: string | null
+  /** Who sees the note, by the rules the place was sent under: published with the place, or only the person and the checker. */
+  noteLine: string
 }
 
 /** The card, or null for a row that is not shown (being removed). */
@@ -50,6 +52,8 @@ export function myPlaceCard(row: MyPlaceRow, layers: readonly LayerRow[], offset
     addedText: t('place_mine.added_on', { date: fmtDate(localDay(row.createdAt, offsetMinutes(row.createdAt)), 'long') }),
     posText: pos === undefined ? null : pos.method === 'gps' ? t('place_mine.pos_gps', { n: pos.accuracyM ?? 0 }) : t('place_mine.pos_map'),
     note: typeof body?.note === 'string' && body.note !== '' ? body.note : null,
+    // A record with no agreement of version 2 or later was sent under the first rules, which kept the note private.
+    noteLine: t(Number(body?.agreement?.version) >= PLACE_NOTE_PUBLIC_FROM ? 'place_mine.note_public' : 'place_mine.note_private'),
   }
 }
 

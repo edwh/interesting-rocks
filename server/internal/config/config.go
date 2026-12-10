@@ -86,6 +86,9 @@ type Config struct {
 	// proposals and their review do not exist (404) and E03 does not name the feature.
 	PlacesEnabled  bool
 	PlaceAgreement int // the version of the place agreement in force
+	// The oldest place agreement still taken (PLACE_AGREEMENT_MIN): a phone on an older app can only show the rules
+	// it was built with, and what it was promised is kept (places.NotePublicFrom).
+	PlaceAgreementMin int
 }
 
 // Production is true when ROCKS_ENV is production.
@@ -355,9 +358,13 @@ func Load(get func(string) string) (*Config, error) {
 	}
 
 	c.PlacesEnabled = l.flag("PLACES_ENABLED")
-	c.PlaceAgreement = l.integer("PLACE_AGREEMENT", 1)
+	c.PlaceAgreement = l.integer("PLACE_AGREEMENT", 2)
 	if c.PlaceAgreement < 1 {
 		l.fail("PLACE_AGREEMENT", "must be 1 or more: the version of the place agreement in force")
+	}
+	c.PlaceAgreementMin = l.integer("PLACE_AGREEMENT_MIN", 1)
+	if c.PlaceAgreementMin < 1 || (c.PlaceAgreement >= 1 && c.PlaceAgreementMin > c.PlaceAgreement) {
+		l.fail("PLACE_AGREEMENT_MIN", "must be from 1 to PLACE_AGREEMENT: the oldest place agreement still taken")
 	}
 
 	if len(l.errs) > 0 {
@@ -472,6 +479,7 @@ func (c *Config) Redacted() string {
 		"MAX_PHOTO_UPLOADS":            strconv.Itoa(c.MaxPhotoUploads),
 		"PLACES_ENABLED":               strconv.FormatBool(c.PlacesEnabled),
 		"PLACE_AGREEMENT":              strconv.Itoa(c.PlaceAgreement),
+		"PLACE_AGREEMENT_MIN":          strconv.Itoa(c.PlaceAgreementMin),
 	}
 	keys := make([]string, 0, len(m))
 	for k := range m {

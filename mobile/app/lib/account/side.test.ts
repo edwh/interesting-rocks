@@ -456,7 +456,8 @@ function proposal(id: string) {
     pos: { lat: 54.12345, lon: -3.23456, method: 'map' as const },
     day: '2026-12-08',
     nearby: [],
-    agreement: { version: 1, atMs: NOW_BEFORE },
+    // the app's own version of the rules for places (2 since the note became public)
+    agreement: { version: 2, atMs: NOW_BEFORE },
     client: { app: '1.4.0', platform: 'android' as const },
     alsoVisited: true,
   }

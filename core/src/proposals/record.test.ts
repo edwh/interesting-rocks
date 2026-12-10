@@ -36,14 +36,17 @@ function apply(change: Record<string, unknown> | undefined): Record<string, unkn
   return out
 }
 const recordOf = (c: { change?: Record<string, unknown>; record?: unknown }): unknown => (c.record !== undefined ? c.record : apply(c.change))
+/** Judged as the fixtures say: at their instant, by a server whose agreement in force is theirs. */
+const AT = { nowMs: fx.nowMs, agreementVersion: fx.agreementVersion }
 
 describe('proposal records against the shared fixtures (core/fixtures/places/proposals.json)', () => {
   it('CU-PLACE-01 every valid record is accepted, its canonical text and hash are the fixture\'s, its place id is ir- and its id; every invalid one gets its status, error, field and reason [REQ-23]', () => {
-    expect(fx.agreementVersion).toBe(PLACE_AGREEMENT_VERSION)
+    // The fixtures are written for a server whose agreement in force is theirs; the app's own is that or a later one.
+    expect(PLACE_AGREEMENT_VERSION).toBeGreaterThanOrEqual(fx.agreementVersion)
     expect(fx.valid.length).toBeGreaterThanOrEqual(7)
     expect(fx.invalid.length).toBeGreaterThanOrEqual(90)
     for (const c of fx.valid) {
-      const r = validateProposal(recordOf(c), { nowMs: fx.nowMs })
+      const r = validateProposal(recordOf(c), AT)
       expect(r.ok, `${c.name}: ${JSON.stringify(r)}`).toBe(true)
       if (!r.ok) continue
       const text = proposalText(r.record)
@@ -51,11 +54,11 @@ describe('proposal records against the shared fixtures (core/fixtures/places/pro
       expect(sha256Hex(text), c.name).toBe(c.sha256)
       expect(proposalPlaceId(r.record.id), c.name).toBe(c.placeId)
       // the canonical text is a fixed point: read back and checked again, it is the same text
-      const again = validateProposal(JSON.parse(text), { nowMs: fx.nowMs })
+      const again = validateProposal(JSON.parse(text), AT)
       expect(again.ok && proposalText(again.record), c.name).toBe(text)
     }
     for (const c of fx.invalid) {
-      const r = validateProposal(recordOf(c), { nowMs: fx.nowMs })
+      const r = validateProposal(recordOf(c), AT)
       expect(r.ok, c.name).toBe(false)
       if (!r.ok) expect({ status: r.status, error: r.error, field: r.field, reason: r.reason }, c.name).toEqual({ status: c.status, error: c.error, field: c.field, reason: c.reason })
     }
@@ -65,7 +68,7 @@ describe('proposal records against the shared fixtures (core/fixtures/places/pro
     expect(OPEN_LAYERS).toEqual(layers.open)
     expect(Object.keys(CLOSED_LAYERS).sort()).toEqual(Object.keys(layers.closed).sort())
     for (const key of Object.keys(CLOSED_LAYERS)) {
-      const r = validateProposal({ ...fx.base, layer: key }, { nowMs: fx.nowMs })
+      const r = validateProposal({ ...fx.base, layer: key }, AT)
       expect(r, key).toMatchObject({ ok: false, field: 'layer', reason: 'layer_closed' })
     }
   })
@@ -82,10 +85,10 @@ describe('proposal records against the shared fixtures (core/fixtures/places/pro
       day: '2026-12-08',
       nearby: [],
       dataVersion: '',
-      agreement: { version: PLACE_AGREEMENT_VERSION, atMs: 1796727000000 },
+      agreement: { version: fx.agreementVersion, atMs: 1796727000000 },
       client: base.client,
     }
-    const built = buildProposal(input, { nowMs: fx.nowMs })
+    const built = buildProposal(input, AT)
     expect(built.ok).toBe(true)
     if (!built.ok) return
     expect(built.record).toEqual({
@@ -100,10 +103,17 @@ describe('proposal records against the shared fixtures (core/fixtures/places/pro
       client: { app: '1.4.0', platform: 'android' },
     })
     expect(proposalText(built.record).startsWith('{"agreement":{"atMs":1796727000000,"version":1},"client":{"app":"1.4.0","platform":"android"},"day":"2026-12-08","id":')).toBe(true)
-    expect(buildProposal({ ...input, layer: 'listed' }, { nowMs: fx.nowMs })).toMatchObject({ ok: false, reason: 'layer_closed' })
-    expect(buildProposal({ ...input, name: 'www.example.org' }, { nowMs: fx.nowMs })).toMatchObject({ ok: false, field: 'name', reason: 'bad_format' })
-    expect(buildProposal({ ...input, pos: { lat: 54.1, lon: -3.2, method: 'gps', accuracyM: 6 }, fix: { lat: 54.1, lon: -3.2, accuracyM: 6 } }, { nowMs: fx.nowMs })).toMatchObject({ ok: false, field: 'fix', reason: 'part_not_allowed' })
-    expect(buildProposal({ ...input, agreement: { version: 0, atMs: 1 } }, { nowMs: fx.nowMs })).toMatchObject({ ok: false, error: 'agreement_outdated' })
+    expect(buildProposal({ ...input, layer: 'listed' }, AT)).toMatchObject({ ok: false, reason: 'layer_closed' })
+    expect(buildProposal({ ...input, name: 'www.example.org' }, AT)).toMatchObject({ ok: false, field: 'name', reason: 'bad_format' })
+    expect(buildProposal({ ...input, pos: { lat: 54.1, lon: -3.2, method: 'gps', accuracyM: 6 }, fix: { lat: 54.1, lon: -3.2, accuracyM: 6 } }, AT)).toMatchObject({ ok: false, field: 'fix', reason: 'part_not_allowed' })
+    expect(buildProposal({ ...input, agreement: { version: 0, atMs: 1 } }, AT)).toMatchObject({ ok: false, error: 'agreement_outdated' })
+  })
+
+  it('CU-PLACE-01 the app builds under its own version of the rules, 2, which says the note is published: a record under it passes by default and one under the first rules does not [REQ-23]', () => {
+    expect(PLACE_AGREEMENT_VERSION).toBe(2)
+    const under = (version: number) => ({ ...(fx.base as Record<string, unknown>), agreement: { version, atMs: 1796727000000 } })
+    expect(validateProposal(under(2), { nowMs: fx.nowMs }).ok).toBe(true)
+    expect(validateProposal(under(1), { nowMs: fx.nowMs })).toMatchObject({ ok: false, error: 'agreement_outdated' })
   })
 
   it('CU-PLACE-01 the form\'s own checks agree with the record\'s: name, note, the box and Use my position\'s 50 m [REQ-23]', () => {

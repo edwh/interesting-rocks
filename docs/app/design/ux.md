@@ -1165,7 +1165,7 @@ Until it is on the map for everyone, the person's own proposal has a card of its
 card's sheet), opened from its square pin, its list row or its row in Your places: the name; the layer or
 `place_mine.layer_none`; `place_mine.badge`; the state line (with the reason, and `place_mine.changed` when the owner
 changed something on accepting); `place_mine.added_on`; the position line (`place_mine.pos_gps` or `pos_map`); the
-note under `place_mine.note_head` with `place_mine.note_private`; Directions and Which way? as on any card; and Remove.
+note under `place_mine.note_head` with `place_mine.note_public` (or `place_mine.note_private` for a place sent under the first rules, agreement 1, which said the note would not be published); Directions and Which way? as on any card; and Remove.
 No photos, marks, Log a visit, community status or share. A row that could not be sent shows its words and Remove; one
 refused because the rules for places changed shows `propose.send_again` (S-26), which goes through the agreement
 first.
@@ -1213,6 +1213,7 @@ reviewer chooses from on the review page (Appendix). Words:
 | `pos_map` | Placed by hand |
 | `note_head` | Your note |
 | `note_private` | Only you and the person who checks it can see your note. |
+| `note_public` | Your note is shown with the place once it is accepted. It may be edited first. |
 | `remove` | Remove this place |
 | `remove_title` | Remove this place? |
 | `remove_unsent` | It has not been sent. It goes from this phone. |
@@ -3128,7 +3129,7 @@ box the bar shows `pick.out_of_area` and Use this position is disabled. Back fro
 | `note_placeholder` | What you saw, what it looks like, where exactly it stands… |
 | `note_short` | Say a little more: at least 10 characters. |
 | `note_left` | {n} left |
-| `note_warn` | Only the person who checks the place reads your note. Do not include names, phone numbers or addresses. |
+| `note_warn` | Your note is shown with the place once it is accepted, and may be edited first. Do not include names, phone numbers or addresses. |
 | `day_label` | Seen on |
 | `fix_send` | Send my phone's position with this place |
 | `fix_hint` | Your phone's position (GPS ±{n} m) helps the person who checks it. Only they see it. |
@@ -3158,8 +3159,8 @@ box the bar shows `pick.out_of_area` and Use this position is disabled. Back fro
 | `title` | Before you add a place |
 | `check` | Every place is checked by the person who looks after the map before anyone else sees it. |
 | `public` | A place that is accepted joins the map for everyone, marked as added through Interesting Rocks. Your name is not shown. |
-| `licence` | Its name and position are published under "Creative Commons Zero" (CC0): anyone may use them for anything. That cannot be taken back for copies already made. |
-| `means` | Only the person who checks the place reads the note you write about it. They may use it to write a short description, which is published in the same way. Where your phone was is never published. |
+| `licence` | Its name, its position and your note are published under "Creative Commons Zero" (CC0): anyone may use them for anything. That cannot be taken back for copies already made. |
+| `means` | Your note says what the place is and how to find it, and is shown with the place. The person who checks the place may edit it first. Where your phone was is never published. |
 | `promise_head` | By sending a place you confirm that: |
 | `promise_own` | you have seen it yourself; |
 | `promise_copy` | nothing you send is copied from another map, book or website; |
@@ -3821,11 +3822,12 @@ server.md's.
 | `page.review.place.others_head` | Other places sent nearby |
 | `page.review.place.others_row` | {name} ({layer}), {distance} m {direction}, {state}, from {author} |
 | `page.review.place.note` | Note: {text} |
+| `page.review.place.note_first_rules` | Sent under the first rules, which said the note would not be published: write the description yourself. |
 | `page.review.place.field_name` | Name |
 | `page.review.place.field_layer` | Layer |
 | `page.review.place.field_lat` | Latitude |
 | `page.review.place.field_lon` | Longitude |
-| `page.review.place.field_about` | Description for the map (leave it empty for none) |
+| `page.review.place.field_about` | Description for the map: the note, which you may edit (leave it empty for none) |
 | `page.review.place.accept` | Accept |
 | `page.review.place.reject` | Not accept |
 | `page.review.place.reason` | Reason |

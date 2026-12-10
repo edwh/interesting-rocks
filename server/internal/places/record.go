@@ -140,6 +140,19 @@ type obj = map[string]any
 // the first failure is the answer. A missing field or a wrong JSON type is 400 bad_request; a bad value 422 invalid;
 // an agreement other than the one in force 422 agreement_outdated, reason bad_value.
 func ValidateRecord(raw []byte, now time.Time, agreement int64) (r *Record, fault *reports.Fault) {
+	return ValidateRecordFrom(raw, now, agreement, agreement)
+}
+
+// NotePublicFrom is the first version of the place agreement that says the sender's note is published with the place
+// (the owner, 10 December 2026: "Note when adding will be public, may be edited"). Under version 1 the phone said the
+// note itself would never be published, so a proposal sent under it keeps that promise (review page, SV-PLACE-16).
+const NotePublicFrom = 2
+
+// ValidateRecordFrom is ValidateRecord for a server that still takes older agreements: any version from oldest
+// (PLACE_AGREEMENT_MIN) to inForce (PLACE_AGREEMENT) is accepted and kept with the proposal, so that a phone on an
+// older app, which can only show the rules it was built with, is not locked out; anything else is 422
+// agreement_outdated as before.
+func ValidateRecordFrom(raw []byte, now time.Time, oldest, inForce int64) (r *Record, fault *reports.Fault) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
 	var v any
@@ -158,7 +171,7 @@ func ValidateRecord(raw []byte, now time.Time, agreement int64) (r *Record, faul
 			r, fault = nil, &f.f
 		}
 	}()
-	r = check(v, now.UnixMilli(), agreement)
+	r = check(v, now.UnixMilli(), oldest, inForce)
 	r.Canonical = reports.CanonicalJSON(r.tree())
 	r.Hash = sha256.Sum256(r.Canonical)
 	return r, nil
@@ -255,7 +268,7 @@ func NameOK(name string) string {
 	return ""
 }
 
-func check(input any, nowMs, agreement int64) *Record {
+func check(input any, nowMs, oldest, inForce int64) *Record {
 	o, ok := input.(map[string]any)
 	if !ok {
 		bad("", "wrong_type")
@@ -375,7 +388,7 @@ func check(input any, nowMs, agreement int64) *Record {
 
 	a := reqObj(o, "agreement", "agreement")
 	r.Agreement = reqInt(a, "version", "agreement.version")
-	if r.Agreement != agreement {
+	if r.Agreement < oldest || r.Agreement > inForce {
 		panic(failure{reports.Fault{Status: 422, Code: "agreement_outdated", Field: "agreement.version", Reason: "bad_value"}})
 	}
 	// Any positive time: a phone with a wrong clock must not be locked out.

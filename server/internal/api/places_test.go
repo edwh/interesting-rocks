@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -20,9 +21,10 @@ import (
 
 // placeFx is core/fixtures/places/proposals.json, read as the server's tests read it.
 type placeFx struct {
-	NowMs   int64                      `json:"nowMs"`
-	Base    map[string]json.RawMessage `json:"base"`
-	Invalid []struct {
+	NowMs     int64                      `json:"nowMs"`
+	Agreement int64                      `json:"agreementVersion"`
+	Base      map[string]json.RawMessage `json:"base"`
+	Invalid   []struct {
 		Name   string                     `json:"name"`
 		Change map[string]json.RawMessage `json:"change"`
 		Record json.RawMessage            `json:"record"`
@@ -344,9 +346,11 @@ func TestPlaces_Propose(t *testing.T) {
 
 func TestPlaces_Validation(t *testing.T) {
 	t.Run("SV-PLACE-03 by HTTP: every invalid record of core/fixtures/places/proposals.json is answered with its status, error, field and reason, and nothing is stored [REQ-23]", func(t *testing.T) {
-		h := placesOn(t, testutil.Unlimited())
-		d := rkAccount(h, alice)
+		// The shared fixtures are written for a server whose agreement in force is theirs and which takes no older one.
 		fx := readPlaceFx(t)
+		v := strconv.FormatInt(fx.Agreement, 10)
+		h := placesOn(t, testutil.Unlimited(), testutil.WithEnv(map[string]string{"PLACE_AGREEMENT": v, "PLACE_AGREEMENT_MIN": v}))
+		d := rkAccount(h, alice)
 		for _, c := range fx.Invalid {
 			body := c.Record
 			if body == nil {

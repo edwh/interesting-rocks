@@ -56,7 +56,7 @@ func (s *Server) proposePlace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := s.Clock.Now()
-	rec, fault := places.ValidateRecord(raw, now, int64(s.Cfg.PlaceAgreement))
+	rec, fault := places.ValidateRecordFrom(raw, now, int64(s.Cfg.PlaceAgreementMin), int64(s.Cfg.PlaceAgreement))
 	if fault != nil {
 		s.WriteError(w, r, placeFault(fault))
 		return
