@@ -15,7 +15,7 @@ import FullLayer from '~/components/ui/FullLayer.vue'
 import { useServices } from '~/composables/useServices'
 import { useAccountAccess } from '~/lib/account/access'
 import { useCardData } from '~/lib/place/useCardData'
-import type { DraftState } from '~/lib/reports/drafts'
+import type { DraftState, KeptDraftPhoto } from '~/lib/reports/drafts'
 import { afterSubmit, proposePosition, type Proposed } from '~/lib/reports/logFlow'
 import { isEntered } from '~/lib/reports/logModel'
 import { registerLogGuard, type LogPlace } from '~/lib/reports/openLog'
@@ -29,7 +29,7 @@ import { discardGuard, useUiStore, type DialogAnswer } from '~/stores/ui'
 import LogVisitForm from './LogVisitForm.vue'
 import LogPhotos from '~/components/photos/LogPhotos.vue'
 import { AGREEMENT_PREF, needsAgreement, type PhotoAgreement } from '@rocks/core/photos'
-import type { CaptureSource } from '@rocks/core/ports'
+import { photoFileName, type CaptureSource } from '@rocks/core/ports'
 import { newReportId } from '@rocks/core/reports'
 import { capturePhoto, type DraftPhoto } from '~/lib/photos/captureFlow'
 import { MAX_LOG_PHOTOS, ensureAgreement, photoLine, queuePhotos, type LogPhotoView } from '~/lib/photos/logPhotos'
@@ -38,7 +38,7 @@ const props = defineProps<{ placeId?: string; layerKey?: string; origin?: 'sheet
 const emit = defineEmits<{ close: [] }>()
 
 const id = computed(() => props.placeId ?? props.layerKey ?? '')
-const { clock, log, alerts, prefs, capture } = useServices()
+const { clock, log, alerts, prefs, capture, photoFiles } = useServices()
 const access = useAccountAccess()
 const reports = useReportsStore()
 const ui = useUiStore()
@@ -81,6 +81,7 @@ async function open(p: LogPlace): Promise<void> {
     const { approx: _approx, ...snap } = p
     void _approx
     state.value = await reports.openDraft(snap, today.value)
+    await restorePhotos()
     await loadSendFix()
   } catch (e) {
     log.warn('reports', 'the draft could not be opened', { error: String(e) })
@@ -94,7 +95,14 @@ watch(place, (p) => {
 function onChange(next: DraftState): void {
   state.value = next
   error.value = null
-  void keep(() => reports.saveDraft(next, isEntered(next.draft)))
+  persist()
+}
+/** Keeps the draft as it is now, with its photos named (decision of build step 9: "Keep for later" keeps them). */
+function persist(): void {
+  const s = state.value
+  if (s === null) return
+  const kept = withPhotos(s)
+  void keep(() => reports.saveDraft(kept, isEntered(kept.draft) || (kept.photos?.length ?? 0) > 0))
 }
 const entered = (): boolean => !finished && state.value !== null && (isEntered(state.value.draft) || draftPhotos.value.length > 0)
 
@@ -108,6 +116,44 @@ const canMakeUrls = (): boolean => typeof URL !== 'undefined' && typeof URL.crea
 const photoViews = computed<LogPhotoView[]>(() =>
   draftPhotos.value.map((p) => ({ id: p.id, src: photoUrls.get(p.id) ?? null, line: photoLine(p), hasPos: p.pos !== null, send: p.send })),
 )
+
+// A visit log put aside with "Keep for later" keeps its photos: each is written to the app's own photo files when it is added
+// (PhotoFilesPort, named as the photo outbox will name it) and named in the draft, read back when the draft opens again,
+// deleted when the draft is discarded, and handed to the photo outbox on Save report (which keeps the same file).
+// `restored` says the draft's photos have been read into the row; until then the draft's list is kept as it is.
+let restored = false
+const keptOf = (p: DraftPhoto): KeptDraftPhoto => ({ id: p.id, source: p.source, width: p.width, height: p.height, pos: p.pos, send: p.send, takenDay: p.takenDay, file: photoFileName(p.id) })
+function withPhotos(s: DraftState): DraftState {
+  if (!restored) return s
+  const { photos: _old, ...rest } = s
+  void _old
+  return draftPhotos.value.length === 0 ? rest : { ...rest, photos: draftPhotos.value.map(keptOf) }
+}
+async function restorePhotos(): Promise<void> {
+  const s = state.value
+  if (s === null || restored || !photosOn.value) return
+  restored = true
+  const out: DraftPhoto[] = []
+  for (const k of (Array.isArray(s.photos) ? s.photos : []).slice(0, MAX_LOG_PHOTOS)) {
+    try {
+      const data = await photoFiles.read(k.file)
+      if (data === null) continue
+      out.push({ id: k.id, source: k.source, data, width: k.width, height: k.height, pos: k.pos, send: k.send, takenDay: k.takenDay })
+      if (canMakeUrls()) photoUrls.set(k.id, URL.createObjectURL(data instanceof Blob ? data : new Blob([await data.arrayBuffer()])))
+    } catch (e) {
+      log.warn('photos', 'a photo of a kept visit log could not be read', { error: e instanceof Error ? e.name : 'error' })
+    }
+  }
+  if (out.length > 0) draftPhotos.value = [...out, ...draftPhotos.value].slice(0, MAX_LOG_PHOTOS)
+}
+// photos switched on after the sheet opened: the draft's photos are read then
+watch(photosOn, (on) => {
+  if (on) void restorePhotos()
+})
+async function forgetPhotoFiles(): Promise<void> {
+  const names = new Set([...draftPhotos.value.map((p) => photoFileName(p.id)), ...(state.value?.photos ?? []).map((k) => k.file)])
+  for (const n of names) await photoFiles.remove(n).catch((e: unknown) => log.warn('photos', 'a photo file could not be deleted', { error: String(e) }))
+}
 
 function openAgreement(): Promise<PhotoAgreement | null> {
   return new Promise((resolve) => ui.openLayer(LAYER.AGREE, { key: id.value, props: { onAnswer: resolve } }))
@@ -138,7 +184,14 @@ async function addPhoto(source: CaptureSource): Promise<void> {
     })
     if (p === null) return
     if (canMakeUrls()) photoUrls.set(p.id, URL.createObjectURL(p.data instanceof Blob ? p.data : new Blob([await p.data.arrayBuffer()])))
+    try {
+      await photoFiles.write(photoFileName(p.id), p.data)
+    } catch (e) {
+      log.warn('photos', 'a photo of the visit log could not be kept on the phone', { error: e instanceof Error ? e.name : 'error' })
+    }
+    await restorePhotos()
     draftPhotos.value = [...draftPhotos.value, p]
+    persist()
   } catch (e) {
     log.warn('photos', 'a photo could not be added', { error: String(e) })
     ui.toast(t('photo.read_failed'))
@@ -155,9 +208,12 @@ function removePhoto(pid: string): void {
   dropPhotoUrl(pid)
   draftPhotos.value = draftPhotos.value.filter((p) => p.id !== pid)
   tooMany.value = false
+  void photoFiles.remove(photoFileName(pid)).catch((e: unknown) => log.warn('photos', 'a photo file could not be deleted', { error: String(e) }))
+  persist()
 }
 function setPhotoSend(pid: string, on: boolean): void {
   draftPhotos.value = draftPhotos.value.map((p) => (p.id === pid ? { ...p, send: on } : p))
+  persist()
 }
 
 /** Save report has queued the report: its photos follow it, in the order they were added (photos.md section 2 step 1). */
@@ -342,7 +398,10 @@ async function onSend(): Promise<void> {
 // ---- closing ----
 function answered(a: DialogAnswer): void {
   if (a === 'confirm') ui.toast(t('log.draft_kept'))
-  else if (a === 'third') void keep(() => reports.dropDraft(id.value))
+  else if (a === 'third') void keep(async () => {
+    await forgetPhotoFiles()
+    await reports.dropDraft(id.value)
+  })
 }
 async function onClose(): Promise<void> {
   if (!entered()) {

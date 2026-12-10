@@ -17,9 +17,8 @@ const { items, remove } = useMyPhotos((): OwnPhotoFilter => {
 })
 
 /** A tap on the picture opens it in the viewer, with its state and Remove (photos.md section 7). */
-const ui = useUiStore()
 function open(id: string): void {
-  ui.openLayer(LAYER.VIEWER, { key: `own-${id}`, props: { ownId: id } })
+  useUiStore().openLayer(LAYER.VIEWER, { key: `own-${id}`, props: { ownId: id } })
 }
 </script>
 

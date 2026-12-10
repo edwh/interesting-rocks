@@ -240,11 +240,13 @@ export class PhotoOutbox {
 
   /**
    * Deletes every kept photo file whose row is gone or no longer names it (after the 90-day rule of I-36 has deleted an
-   * account's rows, or anything else left a file behind). Returns how many went.
+   * account's rows, or anything else left a file behind). `keep` names files to leave whatever the rows say (the photos of a
+   * visit log kept for later, which have no row until it is sent). Returns how many went.
    */
-  async sweepFiles(): Promise<number> {
+  async sweepFiles(keep: ReadonlySet<string> = new Set()): Promise<number> {
     let gone = 0
     for (const name of await this.d.files.list()) {
+      if (keep.has(name)) continue
       const id = photoIdOfFile(name)
       const row = id === null ? null : await this.d.store.getMyPhoto(id)
       if (row !== null && (row.file === name || row.thumb === name)) continue
