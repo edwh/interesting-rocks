@@ -82,6 +82,10 @@ type Config struct {
 	PhotoMinFreeMB  int    // the file system must keep this much free
 	PhotoAgreement  int    // the version of the photo agreement in force
 	MaxPhotoUploads int    // uploads at once in the whole server (one per account)
+	// New places proposed by people (docs/app/design/new-places.md 4.6). PlacesEnabled empty: the routes of
+	// proposals and their review do not exist (404) and E03 does not name the feature.
+	PlacesEnabled  bool
+	PlaceAgreement int // the version of the place agreement in force
 }
 
 // Production is true when ROCKS_ENV is production.
@@ -350,6 +354,12 @@ func Load(get func(string) string) (*Config, error) {
 		l.fail("MAX_PHOTO_UPLOADS", "must be 1 or more")
 	}
 
+	c.PlacesEnabled = l.flag("PLACES_ENABLED")
+	c.PlaceAgreement = l.integer("PLACE_AGREEMENT", 1)
+	if c.PlaceAgreement < 1 {
+		l.fail("PLACE_AGREEMENT", "must be 1 or more: the version of the place agreement in force")
+	}
+
 	if len(l.errs) > 0 {
 		return nil, errors.New(strings.Join(l.errs, "\n"))
 	}
@@ -391,6 +401,9 @@ func (c *Config) Warnings() []string {
 	}
 	if c.PhotosEnabled && len(c.ReviewerEmails) == 0 {
 		w = append(w, "PHOTOS_ENABLED is on but REVIEWER_EMAILS is empty: photos are taken in and never shown")
+	}
+	if c.PlacesEnabled && len(c.ReviewerEmails) == 0 {
+		w = append(w, "PLACES_ENABLED is on but REVIEWER_EMAILS is empty: new places are taken in and never checked")
 	}
 	if c.ReviewNoticeMinutes > 0 {
 		if len(c.ReviewerEmails) == 0 {
@@ -457,6 +470,8 @@ func (c *Config) Redacted() string {
 		"PHOTO_MIN_FREE_MB":            strconv.Itoa(c.PhotoMinFreeMB),
 		"PHOTO_AGREEMENT":              strconv.Itoa(c.PhotoAgreement),
 		"MAX_PHOTO_UPLOADS":            strconv.Itoa(c.MaxPhotoUploads),
+		"PLACES_ENABLED":               strconv.FormatBool(c.PlacesEnabled),
+		"PLACE_AGREEMENT":              strconv.Itoa(c.PlaceAgreement),
 	}
 	keys := make([]string, 0, len(m))
 	for k := range m {

@@ -3833,6 +3833,20 @@ server.md's.
 | `page.review.place.err_outside` | That position is outside the map's area. |
 | `page.review.place.err_name` | The name must be 2 to 120 characters. |
 | `page.review.place.err_undo` | This can no longer be undone. Take it off the map instead. |
+| `page.review.place.err_gone` | That place is no longer here, or was already decided. Its sender may have removed it. |
+| `page.review.place.err_reason` | Choose a reason, then press the button again. |
+| `page.review.place.err_about` | The description must be at most 1,000 characters, on one line. |
+| `page.review.place.err_choice` | That choice does not fit this place. |
+| `page.review.place.undone` | Undone. The place is waiting again. |
+| `page.review.place.no_reason` | Choose a reason |
+| `page.review.place.accepted_empty` | No accepted places to show. |
+| `page.review.place.released` | Its sender removed it from their list or deleted their account: nothing links it to anyone now. |
+| `page.review.place.near_row_far` | {name} ({layer}), {distance} m away |
+| `page.review.place.layer_none` | not sure |
+| `page.review.place.state_pending` | waiting |
+| `page.review.place.state_accepted` | accepted |
+| `page.review.place.kind` | New place |
+| `page.review.place.about` | Description: {text} |
 | `page.rules.title` | Rules for photos and places |
 | `page.rules.own` | Send only photos you took yourself. |
 | `page.rules.place` | Show the place: what it is, what state it is in, how to find it. |

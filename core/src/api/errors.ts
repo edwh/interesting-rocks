@@ -29,6 +29,9 @@ export const API_ERROR_STATUS = {
   bad_image: 422,
   agreement_outdated: 422,
   photos_full: 503,
+  // New places (docs/app/design/new-places.md 4.4).
+  place_limit: 409,
+  place_exists: 409,
 } as const
 
 export type ApiErrorCode = keyof typeof API_ERROR_STATUS

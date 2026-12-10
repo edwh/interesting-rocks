@@ -20,6 +20,7 @@ mail, store, limiters) is finished; reports, sync, status, review, suggestions, 
 | `web` | HTML pages: `web.Render(w, status, web.Page{...})`, the sign-in approval page. |
 | `api` | The pipeline, the route table, the error shape, CORS, headers, and the handlers of the frame. Features add files here. |
 | `photo` | Photos from people (`docs/app/design/photos.md`): the upload record's checks, the JPEG and pixel checks, EXIF orientation, area-average scaling and the two copies with no metadata (one decode at a time in the server), the `photos` store and the copy files. Its handlers are `api/photos.go`; with `PHOTOS_ENABLED` empty they are not registered. |
+| `places` | New places proposed by people (`docs/app/design/new-places.md`): the proposal record's checks and canonical form (held to `core/fixtures/places/`), the `proposals` store, the limits, removal and release, review, the prune and the export's places. Its handlers are `api/places.go` and `api/place_review.go`; with `PLACES_ENABLED` empty they are not registered. |
 | `testutil` | `testutil.New(t)` builds a whole server over a temporary database with a fake clock and fake mailer. `testutil/fixtures` reads `core/fixtures`. |
 
 Rules that hold everywhere (D-SRV-05, D-SRV-07): anything that decides something is a function of plain values in its own

@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"interestingrocks/internal/auth"
+	proposals "interestingrocks/internal/places"
 	"interestingrocks/internal/store"
 	"interestingrocks/internal/tokens"
 	"interestingrocks/internal/webtext"
@@ -128,6 +129,10 @@ type Removed struct {
 	Suggestions int64 `json:"suggestions"`
 	// Photos is not in E21's answer, which photos leave unchanged: the photo rows deleted.
 	Photos int64 `json:"-"`
+	// Places and PlacesReleased are not in E21's answer either: the proposals deleted and those released
+	// (new-places.md 4.6, decision I-45).
+	Places         int64 `json:"-"`
+	PlacesReleased int64 `json:"-"`
 }
 
 // deletedPhotoKeysSQL are the keys of an account's photos that keep files (pending and accepted).
@@ -212,6 +217,11 @@ func DeleteAccountTx(ctx context.Context, tx *sql.Tx, secret []byte, userID int6
 		return rm, nil, nil, err
 	}
 	if rm.Photos, err = affected(tx.ExecContext(ctx, "DELETE FROM photos WHERE user_id = ?", userID)); err != nil {
+		return rm, nil, nil, err
+	}
+	// New places (new-places.md 4.6, step 3b of server.md 10.2, decision I-45): a proposal never exported and not
+	// accepted is deleted; any other is released, the place kept with nothing linking it to the person.
+	if rm.Places, rm.PlacesReleased, err = proposals.DeleteAccountTx(ctx, tx, userID); err != nil {
 		return rm, nil, nil, err
 	}
 	if rm.Devices, err = affected(tx.ExecContext(ctx, "DELETE FROM devices WHERE user_id = ?", userID)); err != nil {
@@ -478,6 +488,8 @@ type ExportOptions struct {
 	// only when the account holds photos (rows left from a time photos were on), so an export with photos off is
 	// exactly what it was before photos, and nothing held is ever left out.
 	Photos bool
+	// Places is PLACES_ENABLED, by the same rule for "places" (new-places.md 4.6): every own proposal as E40 gives it.
+	Places bool
 	// PublicURL is PUBLIC_URL, for the address of an accepted photo.
 	PublicURL string
 }
@@ -745,6 +757,22 @@ func WriteExport(ctx context.Context, r *sql.DB, userID int64, now time.Time, op
 			return j.err
 		}); err != nil {
 			return fmt.Errorf("export photos: %w", err)
+		}
+		j.raw("]")
+	}
+
+	// places: while places are on, or whenever the account holds any (new-places.md 4.6); at most 500 rows
+	own, err := proposals.AllOwn(ctx, tx, userID)
+	if err != nil {
+		return fmt.Errorf("export places: %w", err)
+	}
+	if opts.Places || len(own) > 0 {
+		j.raw(`,"places":[`)
+		for i, it := range own {
+			if i > 0 {
+				j.raw(",")
+			}
+			j.val(it.Own())
 		}
 		j.raw("]")
 	}

@@ -17,15 +17,18 @@ import (
 	"sort"
 	"time"
 
+	"interestingrocks/internal/places"
 	"interestingrocks/internal/reports"
 	"interestingrocks/internal/store"
 	"interestingrocks/internal/webtext"
 )
 
-// Format of the file.
+// Format of the file. A file with new places or places removed (new-places.md 5.1) is VersionPlaces; one with
+// neither is exactly what it was before them, Version.
 const (
-	AppName = "Interesting Rocks"
-	Version = 2
+	AppName       = "Interesting Rocks"
+	Version       = 2
+	VersionPlaces = 3
 )
 
 // restrictedNote is the dated note a restricted access adds (design 8.3). The words are the catalogue's when it
@@ -84,22 +87,70 @@ type Change struct {
 
 // File is the whole file.
 type File struct {
-	App      string   `json:"app"`
-	Site     string   `json:"site"`
-	Exported string   `json:"exported"`
-	Version  int      `json:"version"`
-	Changes  []Change `json:"changes"`
+	App      string         `json:"app"`
+	Site     string         `json:"site"`
+	Exported string         `json:"exported"`
+	Version  int            `json:"version"`
+	Changes  []Change       `json:"changes"`
+	Places   []AddedPlace   `json:"places,omitempty"`
+	Removed  []RemovedPlace `json:"removed,omitempty"`
+}
+
+// AddedPlace is an accepted new place (new-places.md 5.1): the reviewer's values, the day of acceptance, and the
+// published description only when written. Nothing of its sender.
+type AddedPlace struct {
+	ID    string     `json:"id"`
+	Layer string     `json:"layer"`
+	Name  string     `json:"name"`
+	LL    [2]float64 `json:"ll"`
+	About string     `json:"about,omitempty"`
+	Added string     `json:"added"`
+}
+
+// RemovedPlace is an added place taken off the map after it was exported.
+type RemovedPlace struct {
+	ID    string `json:"id"`
+	Layer string `json:"layer"`
 }
 
 // Summary is what the command prints.
 type Summary struct {
 	Rows, Places, Moves, Gone, Access, Notes int
 	LargestMoveM                             int64
+	PlacesAdded, PlacesRemoved               int
 }
 
 func (s Summary) String() string {
-	return fmt.Sprintf("changes %d, places %d, moves %d, gone %d, access %d, notes published %d, largest move %d m",
+	line := fmt.Sprintf("changes %d, places %d, moves %d, gone %d, access %d, notes published %d, largest move %d m",
 		s.Rows, s.Places, s.Moves, s.Gone, s.Access, s.Notes, s.LargestMoveM)
+	if s.PlacesAdded > 0 || s.PlacesRemoved > 0 {
+		line += fmt.Sprintf(", places added %d, places removed %d", s.PlacesAdded, s.PlacesRemoved)
+	}
+	return line
+}
+
+// addPlaces puts the new and removed places into the file and the summary, and makes it VersionPlaces when there
+// is either.
+func addPlaces(f *File, sum *Summary, added, removed []places.Item) {
+	for _, it := range added {
+		name, layer := it.Shown()
+		p := AddedPlace{ID: it.PlaceID(), Layer: layer, Name: name, LL: it.At()}
+		if it.About != nil {
+			p.About = *it.About
+		}
+		if it.DecidedAt != nil {
+			p.Added = places.DayOf(*it.DecidedAt)
+		}
+		f.Places = append(f.Places, p)
+	}
+	for _, it := range removed {
+		_, layer := it.Shown()
+		f.Removed = append(f.Removed, RemovedPlace{ID: it.PlaceID(), Layer: layer})
+	}
+	sum.PlacesAdded, sum.PlacesRemoved = len(added), len(removed)
+	if len(added) > 0 || len(removed) > 0 {
+		f.Version = VersionPlaces
+	}
 }
 
 type movePayload struct {
@@ -331,6 +382,11 @@ func Run(ctx context.Context, db *store.DB, now time.Time, o Options, stdout io.
 		if err != nil {
 			return Result{}, err
 		}
+		added, removed, err := places.InBatch(ctx, db.R, o.Redo)
+		if err != nil {
+			return Result{}, err
+		}
+		addPlaces(&f, &sum, added, removed)
 		if o.DryRun {
 			_, err = stdout.Write(Encode(f))
 			return Result{Batch: o.Redo, Summary: sum}, err
@@ -344,13 +400,18 @@ func Run(ctx context.Context, db *store.DB, now time.Time, o Options, stdout io.
 		if err != nil {
 			return err
 		}
-		if len(rows) == 0 {
+		added, removed, err := places.ForExport(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if len(rows) == 0 && len(added) == 0 && len(removed) == 0 {
 			return ErrNothing
 		}
 		f, sum, err := Build(rows, now, o.Site)
 		if err != nil {
 			return err
 		}
+		addPlaces(&f, &sum, added, removed)
 		res.Summary = sum
 		data := Encode(f)
 		if o.DryRun {
@@ -373,6 +434,9 @@ func Run(ctx context.Context, db *store.DB, now time.Time, o Options, stdout io.
 			if _, err := tx.ExecContext(ctx, `UPDATE corrections SET exported_in = ? WHERE id = ? AND exported_in IS NULL`, res.Batch, r.ID); err != nil {
 				return err
 			}
+		}
+		if err := places.MarkExported(ctx, tx, res.Batch, added, removed); err != nil {
+			return err
 		}
 		res.Path = path
 		return nil

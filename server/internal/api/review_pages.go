@@ -158,6 +158,7 @@ func (s *Server) reviewPage(w http.ResponseWriter, r *http.Request) {
 		}
 		page.PhotoTabs = web.NewPhotoTabs(used, s.Cfg.PhotoBudgetMB)
 	}
+	page.PlacesTab = web.PlacesTab(s.Cfg.PlacesEnabled)
 	web.RenderReview(w, page)
 }
 

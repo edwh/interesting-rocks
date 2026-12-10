@@ -16,6 +16,15 @@ func Canonical(r *Report) []byte {
 	return []byte(b.String())
 }
 
+// CanonicalJSON writes any tree of maps, lists, strings, booleans, float64 and int64 numbers in the canonical form of
+// Canonical (keys sorted by code point, no spaces, the shortest numbers): the proposal record of a new place uses it
+// (docs/app/design/new-places.md 4.2, "canonical form and hash as reports").
+func CanonicalJSON(v any) []byte {
+	var b strings.Builder
+	writeValue(&b, v)
+	return []byte(b.String())
+}
+
 // tree is the report as nested maps and lists, with float64 and int64 numbers.
 func (r *Report) tree() map[string]any {
 	place := map[string]any{"id": r.Place.ID, "layer": r.Place.Layer, "name": r.Place.Name, "pos": []any{r.Place.Pos[0], r.Place.Pos[1]}}

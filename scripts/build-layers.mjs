@@ -57,6 +57,16 @@ const KEEP = ['id', 'cat', 'name', 'artist', 'author', 'group', 'year', 'll', 'a
 const COMPACT_DROP = ['cat', 'src', 'fetched', 'region', 'tier'];
 const overrides = fs.existsSync('scripts/layers/overrides.json')
   ? JSON.parse(fs.readFileSync('scripts/layers/overrides.json', 'utf8')) : {};
+// Places added through the app (docs/app/design/new-places.md 5.3), keyed by their permanent id "ir-" + the
+// proposal's id, written by scripts/layers/apply-corrections.mjs from the server's export. Each is one more source of
+// its layer, added after the layer's own sources and claims, never claimed by another layer, published under CC0.
+const appPlaces = fs.existsSync('scripts/layers/app-places.json')
+  ? JSON.parse(fs.readFileSync('scripts/layers/app-places.json', 'utf8')) : {};
+const APP_SRC = 'interesting-rocks ';
+const APP_ATTRIBUTION = 'Places added through Interesting Rocks (CC0).';
+const APP_SAME_PLACE_M = 50;
+const appFor = key => Object.entries(appPlaces).filter(([, p]) => p && p.layer === key)
+  .map(([id, p]) => ({ id, name: p.name, ll: p.ll, about: p.about, src: APP_SRC + id, fetched: p.added, photos: [], _app: true }));
 
 const config = JSON.parse(fs.readFileSync('scripts/layers.config.json', 'utf8'));
 const used = new Set();
@@ -124,6 +134,8 @@ const hash8 = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 8)
 function stableId(r) {
   const src = String(r.src || '');
   let m;
+  // A place added through the app keeps the id the phone made when it was sent (decision I-46).
+  if ((m = /^interesting-rocks (ir-[0-9a-f-]{36})$/.exec(src))) return m[1];
   if ((m = /openplaques (\d+)/.exec(src))) return 'op-' + m[1];
   if ((m = /wikidata (Q\d+)/.exec(src)) || (r.wikidata && (m = [0, r.wikidata]))) return 'wd-' + m[1].toLowerCase();
   if ((m = /nhle (\d+)/.exec(src))) return 'nhle-' + m[1];
@@ -151,15 +163,17 @@ function regionFor(r) {
   return 'South East';
 }
 
-function load(layer) {
+function load(layer, withApp = false) {
+  const app = withApp ? appFor(layer.key) : [];
   if (layer.key === 'goldsworthy') {
-    return JSON.parse(fs.readFileSync('data/sites.json', 'utf8')).map(s => ({ ...s, artist: 'Andy Goldsworthy' }));
+    return JSON.parse(fs.readFileSync('data/sites.json', 'utf8')).map(s => ({ ...s, artist: 'Andy Goldsworthy' })).concat(app);
   }
   const files = (layer.sources || [layer.key]).map(k => `scripts/work/layers/${k}.json`);
   return files.flatMap((f, from) => {
     if (!fs.existsSync(f)) { problems.push(`${layer.key}: no source file ${f} (run its fetch script)`); return []; }
     return JSON.parse(fs.readFileSync(f, 'utf8')).map(r => ({ ...r, _from: from }));
-  }).concat((claimed[layer.key] || []).map(r => ({ ...r, _from: files.length })));
+  }).concat((claimed[layer.key] || []).map(r => ({ ...r, _from: files.length })))
+    .concat(app.map(r => ({ ...r, _from: files.length + 1 })));
 }
 
 // A layer can collect matching places from other layers ("claims"): a war memorial recorded as public art,
@@ -192,7 +206,8 @@ for (const layer of config) {
   const out = [];
   const fix = overrides[layer.key] || {};
   const seenInLayer = (layer.sources || []).length > 1 ? withinLayerDedupe(layer) : () => false;
-  for (const raw of load(layer)) {
+  let appCount = 0;
+  for (const raw of load(layer, true)) {
     // Corrections are keyed by the record's src, its source id, or the id the app shows (which is what
     // scripts/layers/apply-corrections.mjs writes).
     const o = fix[raw.src] || fix[raw.id] || (!layer.curated && fix[stableId(raw)]) || undefined;
@@ -207,7 +222,16 @@ for (const layer of config) {
     const [lat, lon] = r.ll;
     if (lat < 49.8 || lat > 61 || lon < -10.7 || lon > 2) { problems.push(`${layer.key}/${r.id}: outside UK/Ireland, skipped`); continue; }
     r.ll = [+lat.toFixed(5), +lon.toFixed(5)];
-    const to = claimFor(layer.key, r);
+    if (raw._app) {
+      // The reviewer chose its layer: never claimed. A record of the layer's own sources this close with the same
+      // name means a source now lists the place: the added one is left out, and phones relink by the alias.
+      const other = out.find(c => metres(c.ll, r.ll) < APP_SAME_PLACE_M && sameName(c.name, r.name));
+      if (other) {
+        console.log(`!! app place ${raw.id} is now ${other.id}: add "${raw.id}": "${other.id}" to scripts/layers/id-aliases.json`);
+        continue;
+      }
+    }
+    const to = raw._app ? null : claimFor(layer.key, r);
     if (to) {
       if (manifest.some(m => m.key === to)) throw new Error(`${to} claims from ${layer.key}, so it must come after it in layers.config.json`);
       (claimed[to] ||= []).push({ ...raw, ...(o || {}) });
@@ -215,7 +239,7 @@ for (const layer of config) {
       continue;
     }
     if (layer.curated) { refsOf(r).forEach(x => curatedRefs.add(x)); curatedPlaces.push(r); }
-    else if (duplicateOfCurated(r, layer) || seenInLayer(r)) { (dropped[layer.key] ||= []).push(r.name); continue; }
+    else if (!raw._app && (duplicateOfCurated(r, layer) || seenInLayer(r))) { (dropped[layer.key] ||= []).push(r.name); continue; }
     r.region = regionFor(r);
     if (layer.accessMap?.[r.access]) r.access = layer.accessMap[r.access];
     if (!ACCESS.has(r.access)) r.access = layer.defaultAccess || 'open';
@@ -238,6 +262,10 @@ for (const layer of config) {
     if (used.has(id)) id = `${layer.key}-${id}`;
     for (let n = 2; used.has(id); n++) id = id.replace(/-\d+$/, '') + '-' + n;
     used.add(id);
+    // An ir- id belongs to a place added through the app only: from any other source it would take that place's
+    // marks and visits, so the build stops.
+    if (id.startsWith('ir-') && !(raw._app && id === raw.id)) throw new Error(`${layer.key}: the record ${r.name} would get the id ${id}, which only a place added through the app may have`);
+    if (raw._app) appCount++;
     r.id = id;
     r.tier = layer.curated ? 1 : (r.tier || (r.photos.length ? 1 : 2));
     const rec = {};
@@ -245,7 +273,8 @@ for (const layer of config) {
     out.push(rec);
   }
   out.sort((a, b) => a.name.localeCompare(b.name));
-  const fetched = out.map(r => r.fetched).filter(Boolean).sort().pop();
+  // The day a place was added through the app is not a fetch of the layer's sources.
+  const fetched = out.filter(r => !String(r.src || '').startsWith(APP_SRC)).map(r => r.fetched).filter(Boolean).sort().pop();
   const photos = out.filter(r => r.photos.length).length;
   // One file per interest tier, so the app loads the highlights first and the rest only when asked.
   const files = [];
@@ -257,6 +286,7 @@ for (const layer of config) {
     files.push({ tier, file, count: recs.length });
   }
   const { sources, ...meta } = layer;
+  if (appCount) meta.attribution = [meta.attribution, APP_ATTRIBUTION].filter(Boolean).join(' ');
   manifest.push({ ...meta, files, count: out.length, photos, ...(fetched ? { fetched } : {}) });
 }
 fs.writeFileSync('data/layers.json', JSON.stringify(manifest, null, 1));

@@ -130,6 +130,7 @@ every layer that is on, and on each place card).
 | Wikimedia Commons | Per photo: CC BY, CC BY-SA, CC0 or public domain | Photos; ghost-sign and Green Man positions |
 | Geograph | CC BY-SA 2.0 | Photos (copies hosted in `data/photos/geograph`, as Geograph asks) |
 | London Ghost Signs map (Roy Reed) | Used with permission (email, 25 Nov 2026); his photos are not used | London ghost sign positions, names, lettering and status |
+| Interesting Rocks users | CC0 1.0 | Places added through the app (checked before publication; `scripts/layers/app-places.json`) |
 
 Not used, because their terms don't allow it: Atlas Obscura, the Woodland Trust Ancient Tree Inventory,
 the Megalithic Portal, the Ghostsigns archive (History of Advertising Trust), English Heritage's
