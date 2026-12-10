@@ -1,7 +1,7 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-10 December 2026, 05:45 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
+10 December 2026, 06:10 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
 first; the sections after it are the day's history and say when each was true.
 
 ## In one paragraph
@@ -10,8 +10,8 @@ The app is public on both stores, free, and since 10 December 2026 in every coun
 mainland China). On Google Play version 0.3.1 (30100) has been live since 05:09 on 10 December: the emailed
 sign-in link opens the app, and the map moves with the person after the centre button. On the App Store version
 0.3.0 (30000) is live (approved on 10 December at 01:53) and 0.3.1 has been with App Review since 05:47 (built on
-CircleCI, whose plan has credits again). Version 0.3.2 (30200) is cut and being checked: it tells a person far from the places where they
-are, and draws Listed buildings and Museums with new pins. Photos on a visit log (REQ-22) are designed
+CircleCI, whose plan has credits again). Version 0.3.2 (30200) is checked, built and on its way to Google Play: it tells a person far from the places
+where they are, and draws Listed buildings and Museums with new pins. Photos on a visit log (REQ-22) are designed
 (`design/photos.md`) and being built. The server is live at https://interesting-rocks.org at 0.3.1 and serves
 place data `2026-11-30.3.0b88d728` (119,573 places, 18 layers); since 04:46 on 10 December it mails the reviewers
 when something new waits for review, at most once an hour. The website there links to both store listings and
@@ -20,7 +20,7 @@ advertisement is served yet: Google has not approved the firm's advertising acco
 consent kit offers no form for the app, so the app asks Google for nothing and the strip shows the app's own
 line.
 
-## Where it stands now (10 December, 05:45)
+## Where it stands now (10 December, 06:10)
 
 **Live.** Android 0.3.1 on Google Play: production, open testing and internal testing, published at 05:09 on 10
 December (`play-release.md`; Google's Deep links page for it says "All links working"). iPhone and iPad 0.3.0,
@@ -90,9 +90,14 @@ Where it is:
   Museums and galleries take the classical front (`requirements.md`, reading 30; `design/ux.md`, under the layer
   groups). The place data is not changed, so a phone on an older version keeps the old pins.
 
-Next for it: `make verify` on that commit (running in the release checkout as this was written), the release
-build, a look on the emulator with a position in New York and one in Paris, then Google Play; the iPhone build
-after 0.3.1's has gone to Apple.
+Where it is: `make verify` passed in full on that commit (05:52 on 10 December: 1,803 app unit tests, 147 browser
+tests); the release was built by `scripts/app/release-aab.sh` (every check PASSED) and proved on the emulator with
+the signed release APK at 06:07: the update over 0.3.1; in New York the centre button shows the whole country
+with the note and stays idle while positions keep arriving; in Paris the map goes there and the note above it
+offers "Show them", which shows the whole country; in Kendal the map follows as before, Museums show the classical
+front and a Listed building the two houses; no crash. It was handed to Google Play from 06:10 (the agent
+"play-031" again: `play-release.md`). The commit is also the branch `release/0.3.2` of the private repository,
+for the iPhone build, which waits until Apple has answered on 0.3.1.
 
 **Photos on a visit log** (the owner, 10 December: "Did you add photo upload for visit logging?", then "Then back
 to building photo upload."; REQ-22). Designed in `design/photos.md` (decisions I-29, I-41 to I-43): up to four
@@ -150,7 +155,9 @@ owner can sign in again, but everything so far has gone through Apple's API); `n
 1. iPhone and iPad 0.3.1: Apple's answer. Approved, it is released by itself: check the store page and say so in
    `ios-release.md`. Refused, or something asked: read it, fix what it names, answer (the private `ios/` scripts
    hold each request).
-2. Version 0.3.2: the steps under "Version 0.3.2" above.
+2. Version 0.3.2: Google's answer for Android (`play-release.md`); then, once Apple has answered on 0.3.1, the
+   iPhone build from the branch `release/0.3.2` (a pipeline on that branch with `ios_testflight=true`,
+   `ios_upload=true`, `ios_ads=on`) and its submission.
 3. Photos on a visit log: follow the build plan in `design/photos.md`, section 16; the dependencies (Uppy, the
    camera plugin) are added by whoever runs the build, between steps (decision I-16).
 4. When the advertising account is approved: start the newest release build on the emulator in the UK and check
