@@ -49,7 +49,7 @@ decisions I-22, I-25, I-31, I-37 and I-38.
 | Age rating | Section 4 | |
 | Made for kids | No (`isOrEverWasMadeForKids` false, set when the record was made) | For 13 and over (A13). |
 
-## 3. The version (0.3.0, submitted for review on 9 December 2026)
+## 3. The version (0.3.0, submitted for review on 9 December 2026, approved and released on 10 December)
 
 | Question | Answer | Reason |
 |---|---|---|
@@ -340,6 +340,16 @@ Then, through the API:
   30000.208; with 30000.202 it had refused the build's pre-release Xcode and SDK), then marked submitted at
   **2026-12-09 23:02:41 UTC**. State read back: submission **Waiting for Review**, version 0.3.0 **Waiting for Review**,
   release automatically after approval.
+
+### Approved and released, 10 December 2026, 01:53 UTC
+
+Apple took the version into review at 01:47 and approved it at 01:53, under three hours after it was submitted; the
+reviewer raised nothing. Read back through the API: version 0.3.0 **Ready for Distribution**, build 30000.208, the
+review submission complete, no phased release, available in the United Kingdom and Ireland. The public pages
+`https://apps.apple.com/gb/app/interesting-rocks/id6845099286` and the same under `/ie/` answered a minute later; their
+"Developer Website" link is https://interesting-rocks.org and their privacy link the notice. The website's iPhone call
+links to the store listing since 01:54 (`scripts/site/ios-store-url.txt`), and the app is linked to this listing in
+the advertising account (`ads-release.md`, Notes).
 
 ## 12. For the owner to look at
 

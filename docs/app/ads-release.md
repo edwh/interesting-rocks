@@ -190,7 +190,9 @@ set the App Privacy answers back (the table above).
   again and check that the form appears, that "Advertising choices" is in Settings, and that an advert then fills.
 - **After a store approves the app, link it in AdMob**: Apps, the app, App settings, App store details, Add; search the
   store for the package name (Android) or the app (iPhone), choose the listing, confirm the package name, Save. Done
-  for Android at 23:52 on 9 December 2026, half an hour after Google Play published the production release. The
+  for Android at 23:52 on 9 December 2026, half an hour after Google Play published the production release, and for
+  the iPhone app at 02:00 on 10 December, minutes after Apple released it (a search by the bare store id found
+  nothing for so new a listing; a search by the listing's address found it at once). The
   wizard's last step, "Verify app", reads the firm's line in `https://interesting-rocks.org/app-ads.txt`. It said
   "We couldn't verify ... your details don't match the information in your AdMob account" straight away, and again
   after "Check for updates", although the web server's log showed that Google had not yet fetched the file: those

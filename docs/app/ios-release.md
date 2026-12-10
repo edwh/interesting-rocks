@@ -4,6 +4,18 @@ Decision I-22 (`design/decisions.md`). Written 9 December 2026. There is no Mac 
 the pipeline and the iPhone paths of the app were written by reading, and are proved by CircleCI on a Mac and by
 TestFlight on a real iPhone.
 
+## 0.3.0 is on the App Store (10 December 2026, 01:53 UTC)
+
+Apple approved version **0.3.0, build 30000.208** at 01:53 UTC on 10 December (In Review from 01:47; submitted the
+evening before at 23:02) and, the release being automatic, it went on the App Store at once: iPhone and iPad, free,
+the United Kingdom and Ireland, `https://apps.apple.com/gb/app/interesting-rocks/id6845099286`. The website links to it
+(`scripts/site/ios-store-url.txt`). TestFlight for outside testers: Apple's Beta App Review approved its first build
+(0.2.0, 20000.40) at 00:26 the same night, so the public TestFlight link takes testers (they get that older build until
+a 0.3.0 build is approved there; 30000.202 waits in that queue, and 30000.208 can be submitted once it is decided).
+The next release follows the same steps ("How a TestFlight build is made" below, with `ios_xcode` left at its
+default; then the version string, the build and the review submission through the API, as `store/app-store.md`
+section 11 records for this one).
+
 ## 0.3.0 submitted to the App Store (9 December 2026, 23:02 UTC)
 
 Version **0.3.0, build 30000.208** (branch `main` at 1f27d22, which holds the commit the Android emulator proof passed,

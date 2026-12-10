@@ -1,73 +1,76 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-9 December 2026, 23:55 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
+10 December 2026, 02:10 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
 first; the sections after it are the day's history and say when each was true.
 
 ## In one paragraph
 
-The app is public. Version 0.3.0 (30000), the first with Google's advertising kit, is live on Google Play's
-production track for the United Kingdom and Ireland (Google approved it on 9 December 2026 at 23:25) and is with
-Apple's App Review for the App Store (iPhone and iPad, submitted at 23:02, to be released automatically on
-approval, the same two countries). The server is live at https://interesting-rocks.org at the same version and
-serves place data `2026-11-30.3.0b88d728` (119,573 places, 18 layers); the website there links to the Play
-listing. The source is this branch, pushed as `main` of the private repository (remote `app`). No advertisement
-is served yet: Google has not approved the firm's advertising account, and until it does its consent kit offers no
-form for the app, so the app asks Google for nothing and the strip shows the app's own line.
+The app is public on both stores. Version 0.3.0 (30000), the first with Google's advertising kit, is live on
+Google Play's production track (Google approved it on 9 December 2026 at 23:25) and on the App Store for iPhone
+and iPad (Apple approved it on 10 December at 01:53, and it was released at once), each for the United Kingdom
+and Ireland, free. The server is live at https://interesting-rocks.org at the same version and serves place data
+`2026-11-30.3.0b88d728` (119,573 places, 18 layers); the website there links to both store listings. The source
+is this branch, pushed as `main` of the private repository (remote `app`). No advertisement is served yet: Google
+has not approved the firm's advertising account, and until it does its consent kit offers no form for the app, so
+the app asks Google for nothing and the strip shows the app's own line.
 
-## Where it stands now (9 December, 23:55)
+## Where it stands now (10 December, 02:10)
 
 **Live.** Android 0.3.0 on Google Play: production and open testing (the United Kingdom and Ireland) and internal
-testing (`play-release.md`). The server at 0.3.0 with the privacy notice that covers Google's advertisements
-(redeploy 4 in the private `hosting.md`). The website, whose Android call became "Get the app on Google Play" at
-23:49 (`scripts/site/android-store-url.txt`).
+testing (`play-release.md`). iPhone and iPad 0.3.0, build 30000.208, on the App Store for the same two countries
+(`ios-release.md`, `store/app-store.md`): `https://apps.apple.com/gb/app/interesting-rocks/id6845099286`. The
+server at 0.3.0 with the privacy notice that covers Google's advertisements (redeploy 4 in the private
+`hosting.md`). The website, whose calls are "Get the app on Google Play" (since 23:49 on 9 December,
+`scripts/site/android-store-url.txt`) and "Get the app on the App Store" (since 01:54 on 10 December,
+`scripts/site/ios-store-url.txt`); no page speaks of a beta any more.
 
-**With Apple.** 0.3.0, build 30000.208 (made with Xcode 26.6.0: the App Store refused the build of the
-pre-release 27.3.0), Waiting for Review since 23:02 (`ios-release.md`, `store/app-store.md`). On TestFlight the
-internal testers have it. Apple's Beta App Review, for outside testers, approved its first build (0.2.0, 20000.40)
-on 10 December at 00:26; 0.2.1 (20100.70) was then in review and 0.3.0's 30000.202 waiting. So the public
-TestFlight link takes testers now (an older build until the 0.3.0 one is approved), and the website's iPhone call
-links to it since 00:28 (`scripts/site/ios-beta-url.txt`). Still owed: the mail to the outside tester, to be sent
-when the 0.3.0 build is approved for testers or at 06:30 on 10 December, whichever is first (`node
-ios/wait-beta-next.mjs 06:30` is waiting for that); and build 30000.208, the App Store's own, can be submitted to
-Beta App Review once 30000.202 has been decided.
+**TestFlight.** The internal testers have 30000.208. For outside testers Apple's Beta App Review approved its first
+build (0.2.0, 20000.40) on 10 December at 00:26, so the public link takes testers, who get that older build until
+a 0.3.0 build is approved there (0.2.1's 20100.70 was in review and 0.3.0's 30000.202 waiting; 30000.208 can be
+submitted once 30000.202 is decided). The link's address stays in `scripts/site/ios-beta-url.txt`; the website
+does not show it while the store address is set. The outside tester the owner named was sent the mail she had
+been promised at 01:56 on 10 December (the App Store link first, TestFlight as the other way): nothing more is
+owed to her.
 
 **The advertising account** (`ads-release.md`, its Notes; ids and every action in the private `admob.md` and
 `admob-log.md`). Its home page says "Your account isn't approved yet" (resubmitted at about 21:00 on 9 December;
-"typically up to 24 hours"). Both apps of this project are in the published European consent message. The Android
-app was linked to its Play listing at 23:52; its "App verification" reads "Not verified" (the file is right: one
-line, served as text at the address the Play listing names; AdMob's own page says its crawler may take up to 7
-days to learn a listing's website, and "Verify app" keeps answering "We couldn't verify" until then).
-Until the account is approved Google's consent kit gives no form for the real ids (seen for both of the firm's
-apps), and since commit "Adverts are asked for only once Google's consent form has been answered" the app then
-asks for no advert.
+"typically up to 24 hours"). Both apps of this project are in the published European consent message, and each is
+linked to its store listing (Android at 23:52 on 9 December, iPhone at 02:00 on 10 December). Each reads "App
+verification: Not verified" and "Requires review, limited ad serving, verify app to lift limit", as do the firm's
+other app's two: `app-ads.txt` is right (one line, served as text at the website both listings name), AdMob's own
+page says its crawler may take up to 7 days to learn a listing's website, and "Verify app" keeps answering "We
+couldn't verify" until then; the home page says that verifying an app is what prompts its review. Until the
+account is approved Google's consent kit gives no form for the real ids (seen for both of the firm's apps), and
+since commit "Adverts are asked for only once Google's consent form has been answered" the app then asks for no
+advert.
 
 **Watching, as background commands of the lead session** (they end with it; start them again from the private
 notes' folder): `node keepalive/keepalive.mjs` (a page every seven minutes in the Play Console's and the
-advertising account's browsers; Apple's browser was signed out by Apple at 23:38 and only the owner can sign in
-again, but everything so far has gone through Apple's API); `node admob/wait-approval.mjs 10` (stops when the
-home page no longer says the account is not approved); `node ios/wait-app-review.mjs` (stops when Apple approves
-or rejects 0.3.0); `node ios/wait-beta-review.mjs`. A look at Google Play's state: `node play/review-state.mjs`.
+advertising account's browsers; Apple's browser was signed out by Apple at 23:38 on 9 December and only the
+owner can sign in again, but everything so far has gone through Apple's API); `node admob/wait-approval.mjs 10`
+(stops when the home page no longer says the account is not approved); `node ios/wait-beta-next.mjs` (stops when
+Beta App Review decides on a 0.3.0 build). A look at Google Play's state: `node play/review-state.mjs`; at the
+App Store's: `node ios/store-state.mjs`.
 
 **Next, in this order.**
 
 1. When the advertising account is approved: start the 0.3.0 release build on the emulator in the UK and check
    that Google's form appears, that Settings then has "Advertising choices", and that an advert fills; press
-   "Verify app" for the Android app in its AdMob settings; read the policy centre. If the form still does not
-   come, read the consent message's list of apps (tell the other app's session before and after any change under
-   Privacy & messaging).
-2. When Apple approves: commit `scripts/site/ios-store-url.txt` (the App Store address, `site/README.md`) and
-   publish the site; link the iPhone app to its App Store listing in AdMob as was done for Android; write the
-   outside tester the mail she was promised (the private `ios-notes.md`; the AI note first, from the project's
-   address). If Apple rejects it: read the message in App Store Connect through the API, fix what it names, answer.
-3. Done on 10 December at 00:28: Beta App Review approved a build and the TestFlight link went on the website. When
-   the 0.3.0 build is approved for testers: the mail to the outside tester (item 2), and submit 30000.208.
+   "Verify app" for each app in its AdMob settings (the button is live although its row is marked as switched
+   off, so a scripted click has to be forced); read the policy centre. If the form still does not come, read the
+   consent message's list of apps (tell the other app's session before and after any change under Privacy &
+   messaging). The same check on an iPhone or iPad needs a real device: the owner's, added as a test device first.
+2. When Beta App Review approves 0.3.0's 30000.202 (or refuses it): submit 30000.208 to it, so that outside
+   testers get the build that is on the App Store.
+3. Whatever either store or the advertising account raises about the released version: read it, fix what it
+   names, answer. Nothing was raised by either store's review.
 4. Not holding anything: Google Play's warning that release builds are not optimised or obfuscated ("DEX code
    optimisation is below our threshold ... Obfuscation (0%)", to be fixed by February 2027: switch R8 on for the
    release build, with keep rules for the Capacitor plugins, and prove it on the emulator); Google's own badge for
-   the store link on the website (`site/README.md`, "Google's badge rules"); a released Xcode 27 before April
-   2027 (`.circleci/config.yml`, `ios_xcode`); the emulator scenarios the release agent ran after its verdict
-   (its notes: the private `play/release-030-notes.md`).
+   the store link on the website (`site/README.md`, "Google's badge rules") and Apple's for the App Store link; a
+   released Xcode 27 before April 2027 (`.circleci/config.yml`, `ios_xcode`); the emulator scenarios the release
+   agent ran after its verdict (its notes: the private `play/release-030-notes.md`).
 
 **Running since 00:10 on 10 December:** one follow-up agent of the lead session on the emulator ("emulator-followup";
 its notes are the private `play/followup-030-notes.md`): the emulator suite, which was red in four scenarios
