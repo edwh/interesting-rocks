@@ -29,6 +29,7 @@ const SCENARIOS = [
   ['em-marks.mjs', ['EM-DB-01']],
   ['em-back.mjs', ['EM-BACK-01']],
   ['em-card.mjs', ['EM-CARD-01']],
+  ['em-ads.mjs', ['EM-ADS-01']], // Google's test banner on the debug build, after its consent form (I-38)
   // Nearby alerts (alerts.md 12.4): the fixture APK, a picture host on this machine, positions sent to the emulator.
   ['em-alert-setup.mjs', ['EM-ALERT-01']],
   ['em-alert-walk.mjs', ['EM-ALERT-02', 'EM-ALERT-03', 'EM-ALERT-04']],
