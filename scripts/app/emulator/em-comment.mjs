@@ -452,6 +452,8 @@ await run('EM-COMMENT-03', 'the layer open with words typed: Back asks before th
           await typeKeys(page3, 'comment-add-text', ['Large text.'])
           const kb2 = await keyboardCheck(page3, 'comment-keyboard-font130', ['comment-add-text', 'comment-add-public', 'comment-add-send'])
           note(`at 130 % text: ${kbLine(kb2)}`)
+          await restoreFont(fontBefore)
+          note(`the font scale put back to ${sh('settings get system font_scale', { allowFail: true }).trim()}`)
         } finally {
           page3.close()
         }
@@ -460,9 +462,21 @@ await run('EM-COMMENT-03', 'the layer open with words typed: Back asks before th
       }
     })
   } finally {
-    sh(`settings put system font_scale ${/^[0-9.]+$/.test(fontBefore) ? fontBefore : '1.0'}`, { allowFail: true })
+    await restoreFont(fontBefore)
   }
 })
+
+/**
+ * Puts the system font scale back and waits until Android reads it back: the whole suite stops the emulator moments after
+ * the last scenario, and once a scale of 1.3 outlived the run (10 December 2026).
+ */
+async function restoreFont(before) {
+  const want = /^[0-9.]+$/.test(before) ? before : '1.0'
+  sh(`settings put system font_scale ${want}`, { allowFail: true })
+  await until(`the font scale back at ${want}`, () => Number(sh('settings get system font_scale', { allowFail: true }).trim()) === Number(want), { timeoutMs: 10_000, everyMs: 500 }).catch(() => undefined)
+  // the settings provider writes its file a moment later
+  await new Promise((r) => setTimeout(r, 3000))
+}
 
 if (own) {
   await own.close()
