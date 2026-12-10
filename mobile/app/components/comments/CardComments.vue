@@ -18,6 +18,7 @@ import { useAccountAccess } from '~/lib/account/access'
 import { askCommentAgreement, commentsFocus, startAddComment, type CommentPlace } from '~/lib/comments/addComment'
 import { MAX_PEOPLE_COMMENTS, type CardComment, type PeopleComment } from '~/lib/comments/peopleComments'
 import { usePeopleComments } from '~/lib/comments/usePeopleComments'
+import { usePeopleCommentsStore } from '~/stores/peopleComments'
 import { useUiStore } from '~/stores/ui'
 import CommentItem from './CommentItem.vue'
 
@@ -51,6 +52,8 @@ async function remove(row: MyCommentRow): Promise<void> {
   if (answer !== 'confirm') return
   try {
     if ((await access.comments?.remove(row.clientId)) == null) return
+    // an accepted one is also in the server's list kept for the card: it goes from there too, so it is not shown as another's
+    if (row.serverKey !== null) usePeopleCommentsStore().drop(props.placeId, row.serverKey)
     await people.reloadOwn()
     ui.toast(t('comment.removed'))
   } catch (e) {

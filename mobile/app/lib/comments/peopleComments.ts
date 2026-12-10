@@ -90,6 +90,18 @@ export class PeopleCommentCache {
     return p
   }
 
+  /**
+   * The kept answer for the place without one comment (the person removed their own accepted comment: it leaves the card at
+   * once and must not come back from the answer kept, comments.md 2.8); its time is kept. Null when nothing is kept.
+   */
+  without(placeId: string, key: string): PlaceComments | null {
+    const k = this.kept.get(placeId)
+    if (k === undefined) return null
+    const answer = { ...k.answer, comments: k.answer.comments.filter((c) => c.key !== key) }
+    this.kept.set(placeId, { at: k.at, answer })
+    return answer
+  }
+
   /** Forgets the answer for one place (Try again after a failure asks at once) or every answer (comments switched off). */
   clear(placeId?: string): void {
     if (placeId === undefined) this.kept.clear()

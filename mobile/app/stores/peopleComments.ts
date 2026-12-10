@@ -47,6 +47,14 @@ export const usePeopleCommentsStore = defineStore('peopleComments', () => {
     return load(placeId, from)
   }
 
+  /** The person removed their own accepted comment: it leaves the place's kept answer at once (comments.md 2.8). */
+  function drop(placeId: string, key: string): void {
+    const kept = cache.without(placeId, key)
+    const shown = byPlace.value.get(placeId)
+    if (shown === undefined) return
+    byPlace.value = new Map(byPlace.value).set(placeId, kept ?? { ...shown, comments: shown.comments.filter((c) => c.key !== key) })
+  }
+
   /** Comments were switched off, or the server changed: nothing of the old answers is shown again. */
   function forget(): void {
     cache.clear()
@@ -54,5 +62,5 @@ export const usePeopleCommentsStore = defineStore('peopleComments', () => {
     failed.value = new Set()
   }
 
-  return { byPlace, asking, failed, load, retry, forget }
+  return { byPlace, asking, failed, load, retry, drop, forget }
 })

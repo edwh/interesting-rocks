@@ -270,6 +270,20 @@ describe('the card\'s Comments section (CT-COMMENT-03)', () => {
     expect((await env.user.listMyComments({ limit: 10 })).map((r) => r.state).sort()).toEqual(['queued', 'removing'])
   })
 
+  it('CT-COMMENT-03 removing one\'s own accepted comment takes it off the card at once; it never comes back as another person\'s [REQ-22][REQ-14]', async () => {
+    const { w } = await section({
+      answer: { comments: [theirs('k1'), theirs('k-mine', { credit: 'Jo Bloggs', text: 'Accepted words.' })], more: false },
+      own: async (env) => void (await ownComment(env, 'Accepted words.', { state: 'sent', attempts: 1, serverKey: 'k-mine', serverState: 'accepted' })),
+    })
+    const ui = useUiStore()
+    const mine = items(w).find((i) => i.find('[data-testid=comment-mine]').exists())!
+    await mine.get('[data-testid=comment-remove]').trigger('click')
+    await vi.waitFor(() => expect(ui.dialog).toMatchObject({ body: t('comment.remove_sent') }))
+    ui.answerDialog('confirm')
+    await settle()
+    expect(items(w).map((i) => i.get('[data-testid=comment-text]').text())).toEqual(['Words of k1.'])
+  })
+
   it('CT-COMMENT-03 Report this comment opens the report layer for that comment and its writer; Add a comment opens the form [REQ-22]', async () => {
     const { env, w } = await section()
     const ui = useUiStore()
