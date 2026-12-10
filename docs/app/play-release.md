@@ -123,6 +123,14 @@ release is built unsigned and Gradle says so.
   and open testing on 0.3.1. The Console's Deep links page for version code 30100 says "All links working": the web link
   `/signin` (exact path) on interesting-rocks.org over https is "Deep linked", the domain interesting-rocks.org shows "No
   issues found", and the `interestingrocks://` scheme is "Deep linked".
+- Worldwide, 10 December 2026. The owner, at 04:52 UTC: "Can you relax countries to worldwide? Not sure there's any reason
+  not to?" Production's countries went from 2 (the United Kingdom and Ireland) to all 178 the Console offers (177
+  countries and regions and "Rest of world"); none came with a condition, and the only notice was "If you sell
+  subscriptions, make sure you set prices for the countries / regions you want to add" (the app sells nothing). Open
+  testing now uses the Console's "Sync" with production ("Synced with production", 178), so its list no longer needs
+  keeping apart; the closed track, which has no release, shares production's list as before. The release had already
+  been sent, so this went as a second set: **sent at 05:19 UTC**, three changes (add 175 countries and regions, add rest
+  of world, open testing synced with production), quick checks passed a minute later, **published at 05:28**.
 
 ## The sign-in link opens the app (decision I-39, from version 0.3.1)
 
@@ -143,6 +151,7 @@ Raise `VERSION`, build and check as above, then upload the bundle **once**, to I
 name "x.y.z (code)", release notes, Save as draft, Next, Save and publish). For open testing use Create new release, then
 **Add from library** to pick the same version code, the same name and notes, Save, then read the list in Publishing
 overview and send it for review. Since 0.3.0 the same goes for **Production** (Create new release, Add from library,
-the same name and notes, Save); its countries are its own list (United Kingdom and Ireland). Play refuses a second
+the same name and notes, Save); its countries are every one the Console offers, with "Rest of world", since 10 December 2026, and open testing is
+synced with it. Play refuses a second
 upload of the same version code. A build without the advertising kit must not be released while the Advertising ID
 declaration says Yes (`docs/app/ads-release.md`, "Switching them off again").
