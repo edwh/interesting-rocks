@@ -347,7 +347,7 @@
   "photo_flag.send": "Send report",
   "photo_flag.cancel": "Cancel",
   "photo_flag.sent": "Thank you. The person who looks after the map will look at it. It is hidden on this phone.",
-  "photo_flag.offline": "You are offline. The photo is hidden on this phone. Report it again when you are online.",
+  "photo_flag.offline": "You are offline. The photo is hidden on this phone, and your report will be sent when you are online.",
   "photo_flag.contact": "You can also write to {contact}.",
   "way.title": "Which way?",
   "way.to": "To {name}",

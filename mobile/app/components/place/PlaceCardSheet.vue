@@ -9,6 +9,7 @@ import { PlaceActions } from '~/lib/place/actions'
 import type { ActionPlace } from '~/lib/place/actions'
 import { copyText } from '~/lib/place/clipboard'
 import { useCardData } from '~/lib/place/useCardData'
+import { usePeoplePhotos } from '~/lib/photos/usePeoplePhotos'
 import { useMarksStore } from '~/stores/marks'
 import { useUiStore } from '~/stores/ui'
 import BottomSheet from '~/components/ui/BottomSheet.vue'
@@ -34,6 +35,15 @@ const data = useCardData(() => id.value)
 
 const snap = ref<SheetSnap>('half')
 const title = computed(() => data.model.value?.name ?? t('common.loading'))
+
+// People's accepted photos join the photo block after the data's own (photos.md section 7), only online and while photos are
+// on; the card also sends the reports of photos made with no connection.
+const people = usePeoplePhotos({ placeId: () => id.value, placeName: () => data.model.value?.name ?? '', online: () => data.online.value, sendQueued: true })
+const model = computed(() => {
+  const m = data.model.value
+  if (m === null || m.removed || people.photos.value.length === 0) return m
+  return { ...m, photos: [...m.photos, ...people.photos.value] }
+})
 
 /** What an action needs of this place: what to save and where More info goes. */
 const place = computed<ActionPlace | null>(() => {
@@ -107,8 +117,8 @@ function openPhotos(index: number): void {
   <BottomSheet v-show="!picking" :title="title" :snap="snap" testid="card" @close="emit('close')" @snap="snap = $event">
     <p v-if="data.state.value === 'loading'" class="loading" data-testid="card-loading">{{ t('common.loading') }}</p>
     <PlaceCard
-      v-else-if="data.model.value"
-      :model="data.model.value"
+      v-else-if="model"
+      :model="model"
       :chip="data.chip.value"
       :today="data.today.value"
       :marks-note="access.canWrite.value ? null : access.configured.value ? 'signin' : 'noserver'"
@@ -121,8 +131,8 @@ function openPhotos(index: number): void {
       @open-way="openWay"
       @open-photos="openPhotos"
     >
-      <template #community><CardCommunity v-if="!data.model.value.removed" :place-id="id" /></template>
-      <template #log><CardLogButton v-if="!data.model.value.removed" :place-id="id" :place="logPlace" /></template>
+      <template #community><CardCommunity v-if="!model.removed" :place-id="id" /></template>
+      <template #log><CardLogButton v-if="!model.removed" :place-id="id" :place="logPlace" /></template>
       <template #mine><CardMyReports :place-id="id" /></template>
     </PlaceCard>
   </BottomSheet>

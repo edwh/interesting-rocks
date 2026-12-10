@@ -27,6 +27,8 @@ export default defineConfig({
     alias: {
       '@rocks/core': fileURLToPath(new URL('../core/src', import.meta.url)),
       '~': fileURLToPath(new URL('./app', import.meta.url)),
+      // the build's virtual module of the privacy notice and the owner's contact (modules/privacy.ts)
+      '#rocks-privacy': fileURLToPath(new URL('./test-stubs/rocks-privacy.ts', import.meta.url)),
     },
   },
   test: {

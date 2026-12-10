@@ -1170,7 +1170,10 @@ foot, with its links. Buttons are 48 px: close (top right), previous, next, zoom
 
 **Report this photo (REQ-22; photos.md section 9).** Under a person's photo, never under the data's own, a button
 opens the report dialog: a reason, an optional note, the tick to hide the author's photos on this phone, and the
-contact line. Signed in or not. Words:
+contact line. Signed in or not. It is a full-height layer (`LAYER.FLAG`, section 1.4) because of its seven reasons; its
+rules link (`photo_agree.rules_link`) opens the server's `/rules`, as the agreement's does. Send hides the photo on this
+phone at once whatever the answer; offline the report is kept on the phone and sent when the next place card opens
+online (`offline` says so). Words:
 
 | key (prefix `photo_flag.`) | text |
 |---|---|
@@ -1189,7 +1192,7 @@ contact line. Signed in or not. Words:
 | `send` | Send report |
 | `cancel` | Cancel |
 | `sent` | Thank you. The person who looks after the map will look at it. It is hidden on this phone. |
-| `offline` | You are offline. The photo is hidden on this phone. Report it again when you are online. |
+| `offline` | You are offline. The photo is hidden on this phone, and your report will be sent when you are online. |
 | `contact` | You can also write to {contact}. |
 
 Reduced motion: no zoom animation. Offline: cannot open (there is no photo); the card's placeholder is not a link.
