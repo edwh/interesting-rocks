@@ -2,27 +2,37 @@
 // The report of a photo (ux.md S-09 "Report this photo", photos.md section 9.2): what is wrong with it (one of seven
 // reasons), anything to add (optional, at most 300 characters, as E34 takes), the tick that hides that person's photos on
 // this phone, the rules and the owner's contact, Send and Cancel. Drawn from props; it never sends or writes.
+// With `topic: 'comment'` it is the report of a comment (ux.md S-09 "Report this comment", comments.md 3.4): the six reasons
+// and the words of comment_flag.*, the note as E49 takes it, and the rules link of the comment agreement.
 import { computed, ref, useId } from 'vue'
-import type { PhotoFlagReason } from '@rocks/core/api'
-import { t } from '@rocks/core/text'
+import type { CommentFlagReason, PhotoFlagReason } from '@rocks/core/api'
+import { t, type TextKey } from '@rocks/core/text'
 import ExtLink from '~/components/place/ExtLink.vue'
+import { COMMENT_FLAG_REASONS } from '~/lib/photos/hidden'
 
 export interface FlagAnswer {
-  reason: PhotoFlagReason
+  reason: PhotoFlagReason | CommentFlagReason
   /** Trimmed; absent when nothing was typed. */
   note?: string
   hideAuthor: boolean
 }
 
-const REASONS: readonly PhotoFlagReason[] = ['person', 'offensive', 'unlawful', 'private', 'copy', 'wrong_place', 'other']
-/** E34's limit on the note. */
+const PHOTO_REASONS: readonly PhotoFlagReason[] = ['person', 'offensive', 'unlawful', 'private', 'copy', 'wrong_place', 'other']
+/** E34's limit on the note, and E49's. */
 const NOTE_MAX = 300
 
-const props = withDefaults(defineProps<{ contact: string; rulesUrl?: string | null; busy?: boolean }>(), { rulesUrl: null, busy: false })
+const props = withDefaults(defineProps<{ contact: string; rulesUrl?: string | null; busy?: boolean; topic?: 'photo' | 'comment' }>(), {
+  rulesUrl: null,
+  busy: false,
+  topic: 'photo',
+})
 const emit = defineEmits<{ send: [answer: FlagAnswer]; cancel: [] }>()
 
+const forComment = props.topic === 'comment'
+const REASONS: readonly (PhotoFlagReason | CommentFlagReason)[] = forComment ? COMMENT_FLAG_REASONS : PHOTO_REASONS
+const w = (k: string): TextKey => `${forComment ? 'comment_flag' : 'photo_flag'}.${k}` as TextKey
 const uid = useId()
-const reason = ref<PhotoFlagReason | null>(null)
+const reason = ref<PhotoFlagReason | CommentFlagReason | null>(null)
 const note = ref('')
 const hide = ref(false)
 const ready = computed(() => reason.value !== null && !props.busy)
@@ -39,27 +49,27 @@ function send(): void {
 <template>
   <form class="flag" data-testid="flag-form" @submit.prevent="send">
     <fieldset class="reasons">
-      <legend class="label">{{ t('photo_flag.why') }}</legend>
+      <legend class="label">{{ t(w('why')) }}</legend>
       <label v-for="r in REASONS" :key="r" class="reason" data-testid="flag-reason">
         <input v-model="reason" type="radio" :name="`${uid}-reason`" :value="r" />
-        <span>{{ t(`photo_flag.${r}`) }}</span>
+        <span>{{ t(w(r)) }}</span>
       </label>
     </fieldset>
     <label class="field" :for="`${uid}-note`">
-      <span class="label">{{ t('photo_flag.note_label') }}</span>
+      <span class="label">{{ t(w('note_label')) }}</span>
       <textarea :id="`${uid}-note`" v-model="note" rows="3" :maxlength="NOTE_MAX" data-testid="flag-note" />
     </label>
     <label class="tick" data-testid="flag-hide">
       <input v-model="hide" type="checkbox" />
-      <span>{{ t('photo_flag.hide') }}</span>
+      <span>{{ t(w('hide')) }}</span>
     </label>
     <p class="small">
-      <ExtLink v-if="rulesUrl" :href="rulesUrl" data-testid="flag-rules">{{ t('photo_agree.rules_link') }}</ExtLink>
+      <ExtLink v-if="rulesUrl" :href="rulesUrl" data-testid="flag-rules">{{ t(forComment ? 'comment_agree.rules_link' : 'photo_agree.rules_link') }}</ExtLink>
     </p>
-    <p class="small" data-testid="flag-contact">{{ t('photo_flag.contact', { contact }) }}</p>
+    <p class="small" data-testid="flag-contact">{{ t(w('contact'), { contact }) }}</p>
     <div class="foot">
-      <button type="submit" class="primary" data-testid="flag-send" :disabled="!ready">{{ t('photo_flag.send') }}</button>
-      <button type="button" class="btn" data-testid="flag-cancel" @click="emit('cancel')">{{ t('photo_flag.cancel') }}</button>
+      <button type="submit" class="primary" data-testid="flag-send" :disabled="!ready">{{ t(w('send')) }}</button>
+      <button type="button" class="btn" data-testid="flag-cancel" @click="emit('cancel')">{{ t(w('cancel')) }}</button>
     </div>
   </form>
 </template>
