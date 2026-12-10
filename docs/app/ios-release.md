@@ -4,7 +4,13 @@ Decision I-22 (`design/decisions.md`). Written 9 December 2026. There is no Mac 
 the pipeline and the iPhone paths of the app were written by reading, and are proved by CircleCI on a Mac and by
 TestFlight on a real iPhone.
 
-## 0.4.0 is with App Review (10 December 2026, 14:36 UTC)
+## 0.4.0 is on the App Store (10 December 2026, 15:38 UTC)
+
+Apple approved version 0.4.0 by 15:38 UTC (read every five minutes), about an hour after it was submitted; the
+release being automatic, it went on the App Store at once, in every country and region but mainland China. The
+reviewer raised nothing, reported no photo and left nothing waiting on the server. With it, photos from people
+are in the released app on both stores. How it was made and sent:
+
 
 Version **0.4.0, build 40000.361**, the first with photos from people (`design/photos.md`): the camera library
 linked, the three purpose strings, the privacy manifest naming photos and the name a person is credited with.
