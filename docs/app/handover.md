@@ -259,13 +259,18 @@ the browser was signed out, and is not to be started again until the owner has s
    section "Comments you write", and the shared records `core/fixtures/comments/`; the two new error codes were
    added for both sides at 346b975. NOT merged here: the branch changes words of the released screens (for
    example "Rules for photos, comments and places"), so it joins the main line only when comments are ready to
-   release. The phone's record, storage, job and data (steps 4 and 5) were done by 17:46 on `comments` (commits
-   124ec04 and 5831cd2; the app's unit tests went from 1,960 to 1,991; nothing shows in the app yet). Running:
-   the server, steps 2 and 3, since 17:22 (the agent "comments-server", branch `comments-server`, checkout
-   `../goldsworthy-map-places-server`), and the screens, step 6, since 17:47 (the agent "comments-app-2", on
-   `comments`). Then the two lines are merged, the browser tests (step 7), the emulator (step 8), and a release
-   as version 0.6.0 behind the server's switch `COMMENTS_ENABLED`. After it: trips (REQ-21, designed in
-   `design/trips.md`, nothing built) and photos with a proposal (`design/new-places.md`, stage two).
+   release. Steps 2 to 6 were done by 18:22 and are together on `comments` at b0b91dd: the server (migration
+   0007, E45 to E52, the review tab "Comments", mute, the notice's two kinds, the prune, account deletion; the
+   two sides' answers and reasons were checked against each other), the phone's record, storage and `comments`
+   job, and the screens (the card's Comments section, Add a comment, the agreement with the one credit name, Report
+   this comment, My reports' two tabs); the app's unit tests went from 1,960 to 2,036 and the server's 25
+   packages pass. Pictures of the screens: `build/comments/` (not in git). Running since 18:23, side by side: the
+   browser tests, step 7 (the agent "photos-e2e", on `comments` in `../goldsworthy-map-photos`), and the emulator
+   scenarios, step 8 (the agent "photos-emulator", branch `comments-emulator` in `../goldsworthy-map-release`).
+   Then: merge both into the main line, `make verify`, version 0.6.0, the privacy notice and the server first
+   with `COMMENTS_ENABLED=1`, one example comment for the stores' reviewers (`design/comments.md`, step 9), the
+   stores (one more Mac run, the fourteenth). After it: trips (REQ-21, designed in `design/trips.md`, nothing
+   built) and photos with a proposal (`design/new-places.md`, stage two).
 4. When the advertising account is approved: start the newest release build on the emulator in the UK and check
    that Google's form appears, that Settings then has "Advertising choices", and that an advert fills; press
    "Verify app" for each app in its AdMob settings (the button is live although its row is marked as switched
