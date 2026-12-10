@@ -162,7 +162,8 @@ async function save(agreement: PlaceAgreement, retried: boolean): Promise<void> 
   mockFix.value = await readMock()
   const now = clock.now()
   const p = pos.value
-  const dataVersion = browse.source?.dataVersion() ?? ''
+  // the data's own version (the browse seam's dataVersion() carries a change counter after it)
+  const dataVersion = browse.source?.places()?.info.dataVersion ?? ''
   const r = await outbox.add({
     id: newReportId(now, Math.random),
     layer: state.value.layer ?? null,
@@ -178,6 +179,8 @@ async function save(agreement: PlaceAgreement, retried: boolean): Promise<void> 
     alsoVisited: state.value.alsoVisited,
   })
   if (!r.ok) {
+    // which rule refused it (a field name and a reason code, nothing the person wrote)
+    log.info('places', 'the place was refused before saving', { field: r.field, reason: r.reason })
     if (r.reason === 'agreement_outdated' && !retried) {
       const again = await askPlaceAgreement(ui)
       if (again !== null) await save(again, true)

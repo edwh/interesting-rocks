@@ -11,7 +11,7 @@ import type { Fix } from '@rocks/core/ports'
 import { PLACE_AGREEMENT_PREF, PLACE_AGREEMENT_VERSION, makePlaceAgreement, type NearbyPlace, type ProposalPos } from '@rocks/core/proposals'
 import { t } from '@rocks/core/text'
 import { useBrowseStore } from '~/lib/list/browse'
-import { fakeBrowse, MemoryPlaces } from '~/lib/list/fixtures'
+import { fakeBrowse, LAYERS, MemoryPlaces } from '~/lib/list/fixtures'
 import { CID, FakePlaceOutbox } from '~/lib/places/testkit'
 import { makeStoreEnv, type StoreEnv } from '~/lib/reports/storeKit'
 import { useConnectivityStore } from '~/stores/connectivity'
@@ -48,7 +48,10 @@ async function open(o: { pos?: ProposalPos; nearby?: NearbyPlace[] } = {}): Prom
   env.access.places = outbox.asOutbox()
   env.access.placesOn.value = true
   await env.services.prefs.set(PLACE_AGREEMENT_PREF, makePlaceAgreement(env.fakes.clock.now() - 1000))
-  useBrowseStore().attach(fakeBrowse(new MemoryPlaces([])).source)
+  // the data's own version; the browse seam's carries a change counter after it ("v#n"), which is not a data version
+  const places = new MemoryPlaces([])
+  Object.defineProperty(places, 'info', { value: { layers: LAYERS, dataVersion: '2026-11-30.0.6c13c002' }, writable: true, configurable: true })
+  useBrowseStore().attach(fakeBrowse(places, { dataVersion: '2026-11-30.0.6c13c002#2' }).source)
   const flown: [number, number, number][] = []
   useMapStore().bind({ flyTo: (p, z) => flown.push([p[0], p[1], z]), fit: () => undefined, zoomBy: () => undefined, reveal: () => undefined })
   const w = mount(AddPlaceLayer, { props: { pos: o.pos ?? BY_HAND }, global: env.global, attachTo: document.body })
@@ -212,6 +215,7 @@ describe('the form of Add a place (CT-PLACE-03)', () => {
       // own proposals of no layer are left out of what is sent (CU-PLACE-03)
       nearby: [{ id: WELL.id, name: 'Angel well', layer: 'wells', distM: 40 }],
       agreement: { version: PLACE_AGREEMENT_VERSION, atMs: env.fakes.clock.now() - 1000 },
+      dataVersion: '2026-11-30.0.6c13c002',
       alsoVisited: false,
     })
     expect(w.emitted('close')).toHaveLength(1)
