@@ -24,6 +24,11 @@ export const API_ERROR_STATUS = {
   internal: 500,
   mail_failed: 502,
   busy: 503,
+  // Photos (docs/app/design/photos.md 6.2).
+  photo_limit: 409,
+  bad_image: 422,
+  agreement_outdated: 422,
+  photos_full: 503,
 } as const
 
 export type ApiErrorCode = keyof typeof API_ERROR_STATUS

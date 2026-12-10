@@ -19,6 +19,7 @@ mail, store, limiters) is finished; reports, sync, status, review, suggestions, 
 | `webtext` | The words the server shows, a generated copy of keys `mail.*` and `page.*` of `core/text/en-GB.json`. Run `node scripts/app/gen-server-text.mjs` after changing the catalogue; a test fails when the copy is stale. |
 | `web` | HTML pages: `web.Render(w, status, web.Page{...})`, the sign-in approval page. |
 | `api` | The pipeline, the route table, the error shape, CORS, headers, and the handlers of the frame. Features add files here. |
+| `photo` | Photos from people (`docs/app/design/photos.md`): the upload record's checks, the JPEG and pixel checks, EXIF orientation, area-average scaling and the two copies with no metadata (one decode at a time in the server), the `photos` store and the copy files. Its handlers are `api/photos.go`; with `PHOTOS_ENABLED` empty they are not registered. |
 | `testutil` | `testutil.New(t)` builds a whole server over a temporary database with a fake clock and fake mailer. `testutil/fixtures` reads `core/fixtures`. |
 
 Rules that hold everywhere (D-SRV-05, D-SRV-07): anything that decides something is a function of plain values in its own
@@ -73,6 +74,10 @@ fields, filled from the `Server`.
 - `Page: true` marks an HTML page or form: the body may be a form (`r.ParseForm()`), the content type is not checked, and
   the pipeline adds the page security headers (CSP, frame, permissions, `noindex` under `/signin`, `/account/`, `/review`).
   Pages never send CORS headers. Render with `web.Render`.
+- `Multipart: true` marks a `multipart/form-data` body (only the photo upload, E29): any other content type is 415. Read it
+  with `r.MultipartReader()`, part by part, so nothing is held in memory or on disk that the handler did not ask for.
+- `ReadTime` gives a route with an exact path (no `{name}`) longer than the 10 seconds a body may take to arrive; its handler
+  deadline and write deadline grow by as much. Only the photo upload has one (120 s).
 
 A `GET` or `HEAD` route must not change state (S-37 walks the table and compares a checksum of every table). The only write
 allowed is `devices.last_seen_day`, and it is written by the wrapper, not by you.

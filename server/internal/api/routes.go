@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"time"
 
 	"interestingrocks/internal/accounts"
 	"interestingrocks/internal/config"
@@ -54,8 +55,14 @@ type Route struct {
 	// BodyCap is the most bytes of body: 16 KB when zero for a JSON route, 4 KB for a Page.
 	BodyCap int64
 	// Page marks an HTML page or form: the body may be a form, and the content type is not required to be JSON.
-	Page    bool
-	Handler http.HandlerFunc
+	Page bool
+	// Multipart marks a route whose body is multipart/form-data (E29, the one exception to D-API-01): any other
+	// content type is 415.
+	Multipart bool
+	// ReadTime, when set, replaces the 10 seconds a body may take to arrive (BodyReadTime) for this route, and the
+	// handler deadline and the write deadline grow by as much. Only an exact path can have one (no {name}).
+	ReadTime time.Duration
+	Handler  http.HandlerFunc
 }
 
 // Feature returns the routes of one feature, given the built server. Register one from an init() function in a
@@ -218,7 +225,11 @@ func (s *Server) wrap(rt Route) http.Handler {
 				s.WriteError(w, r, Errf(http.StatusRequestEntityTooLarge, CodeTooLarge, "The request is too large."))
 				return
 			}
-			if !rt.Page && r.ContentLength != 0 && !isJSON(r.Header.Get("Content-Type")) {
+			if rt.Multipart && !isMultipart(r.Header.Get("Content-Type")) {
+				s.WriteError(w, r, Errf(http.StatusUnsupportedMediaType, CodeBadContentType, "Send multipart/form-data."))
+				return
+			}
+			if !rt.Page && !rt.Multipart && r.ContentLength != 0 && !isJSON(r.Header.Get("Content-Type")) {
 				s.WriteError(w, r, Errf(http.StatusUnsupportedMediaType, CodeBadContentType, "Send application/json."))
 				return
 			}

@@ -162,8 +162,15 @@ func (s *Server) inflightCap(next http.Handler) http.Handler {
 			return
 		}
 		if r.Body != nil && r.Body != http.NoBody {
-			// The body must arrive within BodyReadTime of taking the slot, not the server's 15 s ReadTimeout.
-			_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(BodyReadTime))
+			// The body must arrive within BodyReadTime of taking the slot, not the server's 15 s ReadTimeout; a route
+			// with its own ReadTime (the photo upload) has that instead, and as long again to write its answer.
+			rc := http.NewResponseController(w)
+			if long := s.readTimeOf(r); long > 0 {
+				_ = rc.SetReadDeadline(time.Now().Add(long))
+				_ = rc.SetWriteDeadline(time.Now().Add(long + HandlerDeadline))
+			} else {
+				_ = rc.SetReadDeadline(time.Now().Add(BodyReadTime))
+			}
 		}
 		next.ServeHTTP(w, r)
 	})
@@ -202,10 +209,18 @@ func (s *Server) deadline(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), HandlerDeadline)
+		ctx, cancel := context.WithTimeout(r.Context(), HandlerDeadline+s.readTimeOf(r))
 		defer cancel()
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+// readTimeOf is the ReadTime of the route a request is for, or 0 (exact paths only, so no routing is needed).
+func (s *Server) readTimeOf(r *http.Request) time.Duration {
+	if len(s.readTimes) == 0 {
+		return 0
+	}
+	return s.readTimes[r.Method+" "+r.URL.Path]
 }
 
 // clientKey works out the client address: the peer, unless the peer is a trusted proxy, in which case the

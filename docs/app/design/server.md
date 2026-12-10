@@ -29,7 +29,7 @@ server/
     config/       env -> Config; validation; Redacted() for check-config; refusals (section 12)
     clock/        Clock, Real, Fake, FileClock (test only)
     db/           Open (pragmas), RunMigrations, WriterTx helper
-      migrations/ 0001_core.sql 0002_reports.sql 0003_sync.sql 0004_suggestions.sql   (embedded)
+      migrations/ 0001_core.sql 0002_reports.sql 0003_sync.sql 0004_suggestions.sql 0005_photos.sql   (embedded)
     ids/          random tokens, base64url, SHA-256 and HMAC helpers, UUIDv7 parse and time
     auth/         NormaliseEmail, devices, logins state machine, web sessions, deletion requests, reviewer check, sandbox account
     mail/         Mailer interface; SMTP, File, Log and Fake mailers; MIME builder; templates (embedded); async Queue
@@ -39,9 +39,11 @@ server/
     review/       queue, decisions, mute, corrections table, Export
     suggest/      model, validate, store
     privacy/      ExportAccount, DeleteAccount
+    photo/        photos from people (photos.md): the upload record's checks, the JPEG check, pixel limits, EXIF orientation,
+                  area-average scaling, the two copies with no metadata (one decode at a time), the photos store, the files
     data/         static data handler
     ratelimit/    bounded token buckets
-    api/          route table, middleware, JSON helpers, handlers E01 to E25
+    api/          route table, middleware, JSON helpers, handlers E01 to E25, and E29 to E33, E35 (photos.go)
     web/          HTML templates (embedded), page handlers (E28), session cookie, CSRF
     prune/        daily job
     notice/       the review notice: when to tell the reviewers, its state in meta (section 8.6)
@@ -255,6 +257,10 @@ CREATE INDEX suggestions_status ON suggestions(status, seq);
 
 (`UNIQUE (user_id, id)` with a NULL `user_id` is allowed more than once in SQLite, which is intended: anonymised suggestions never collide.)
 
+`0005_photos.sql` adds `photos` and `photo_flags` exactly as `photos.md` 6.1 gives them, both `STRICT`. Positions are columns
+(`pos_lat5`, `pos_lon5`, `pos_acc_m`, `pos_from`) and never in a file; `decided_at` of a `removed` row is when it was removed. The
+migration runs whether or not `PHOTOS_ENABLED` is set; with photos off the tables stay empty.
+
 The 120,000-place sizing: `place_status` holds one row per place with a report, about 200 bytes each, so 24 MB at worst; `changes` reads
 `WHERE seq > ? ORDER BY seq LIMIT n` on `place_status_seq` (the test checks the query plan uses the index and no sort).
 
@@ -275,6 +281,8 @@ transaction, so a failure in one does not stop the rest. After the steps it runs
 | `place_status` | rows with `removed = 1` older than 400 days deleted | Clients full-resync after 300 days. |
 | `blocked_emails` | older than 365 days deleted | |
 | `suggestions` | `declined` older than 180 days deleted | |
+| `photos` | `removed` rows deleted 30 days after their removal (only while `PHOTOS_ENABLED=1`); the rest of the photo prune is `photos.md` build step 3 | Other phones of the author learn of a removal meanwhile (`photos.md` 6.3). |
+| `PHOTO_DIR/tmp` | files older than an hour deleted at start (`Run`) | An upload's temporary file lives only while its request runs. |
 | `export_batches`, `corrections` | kept | Public in git once applied. |
 | `meta` rows `review_notice_*` | kept (four rows, overwritten in place) | The review notice's state (8.6): times and server numbers, nothing about a person. |
 | `sync_items` | tombstones kept for the account's life | Needed so a deletion is remembered after weeks offline. |
@@ -289,6 +297,8 @@ router then wrappers then handler.
 - Server timeouts (`http.Server`): `ReadHeaderTimeout` 5 s, `ReadTimeout` 15 s, `WriteTimeout` 30 s, `IdleTimeout` 60 s, `MaxHeaderBytes` 16 KB. Handlers
   for `/data/` call `http.ResponseController.SetWriteDeadline` for 10 minutes and `SetReadDeadline` for the request only.
 - Every handler gets a context with a 20 s deadline (data files excepted); store calls take it.
+- A route may declare its own `ReadTime` (only the photo upload E29 does: 120 s): its body may take that long to arrive instead
+  of 10 s, and its handler deadline and write deadline grow by as much (`photos.md` 6.2).
 - Graceful stop: on SIGINT or SIGTERM stop accepting, wait up to 20 s, close the pools, exit 0.
 - Body reading: `http.MaxBytesReader` with the endpoint's cap, one JSON value, trailing data is 400 `bad_request`; `Content-Type` must be JSON on POST bodies.
 - Log line (one per request, `slog` JSON to stderr): `ts`, `req` id, `method`, `path` (never the query string), `status`, `ms`, `bytes`, `dev` (device id when known),
@@ -758,19 +768,26 @@ Environment variables only; no values here. Lists are comma separated. Booleans 
 | `BACKUP_KEEP` | `14` | Daily backups kept. |
 | `ROCKS_TEST_CLOCK_FILE` | empty | Only read when `ROCKS_ENV=test`; refused otherwise. |
 | `ROCKS_TEST_UNLIMITED` | empty | `1` switches every rate limit off, for the browser harness (every test is a new install from one address). Only read when `ROCKS_ENV=test`; refused otherwise. |
+| `PHOTOS_ENABLED` | empty | `1` switches photos from people on (`photos.md`; api.md 18). Empty: E29 to E35 are 404, E03 has no `features`, `PHOTO_DIR` is not touched, and the photo prune step does nothing. On with an empty `REVIEWER_EMAILS`: one warning. |
+| `PHOTO_DIR` | `$STATE_DIR/photos` | `files/` holds the two copies of each photo, `tmp/` the uploads while their request runs. Made with mode 0700 and checked writable at start when photos are on. Not in the database backup (`photos.md` 6.7). |
+| `PHOTO_BUDGET_MB` | `2000` | All copies (`SUM(photos.disk_bytes)`) plus 3 MB must stay under it, else uploads are 503 `photos_full`. |
+| `PHOTO_MIN_FREE_MB` | `2048` | The file system of `PHOTO_DIR` must keep this free (`statfs`), else uploads are 503 `photos_full`. |
+| `PHOTO_AGREEMENT` | `1` | The version of the photo agreement in force; a record naming another is 422 `agreement_outdated`. Under 1 is refused. |
+| `MAX_PHOTO_UPLOADS` | `2` | Photo uploads at once in the server (one per account); more are 503 `busy`. Decoding is one at a time whatever it is. Under 1 is refused. |
 | `GOMEMLIMIT`, `GOMAXPROCS` | set in the unit | Runtime settings. |
 
 Start-up refusals (each a test, `TestConfig_Refusals`): missing or non-https `PUBLIC_URL` in production; non-loopback `LISTEN` without the allow flag; `SMTP_TLS=none` for a non-loopback `SMTP_ADDR`; `MAIL_FROM` missing with SMTP; a file mailer in production; the review-address rules (S-35);
-a test clock outside test; `STATE_DIR` not writable; a database newer than the binary; an unreadable `SECRET_FILE` (a short one is an error; a missing one is created); `REVIEW_NOTICE_MINUTES` from 1 to 59.
+a test clock outside test; `STATE_DIR` not writable; a database newer than the binary; an unreadable `SECRET_FILE` (a short one is an error; a missing one is created); `REVIEW_NOTICE_MINUTES` from 1 to 59; `PHOTO_DIR` not writable while
+`PHOTOS_ENABLED=1`; `PHOTO_AGREEMENT` or `MAX_PHOTO_UPLOADS` under 1.
 Optional features that are misconfigured degrade with one warning line and never crash (no SMTP in production; no fingerprints; an empty allow-list; review notices on with no reviewer or no way to send mail).
 
 ## 13. Security
 
 | Topic | Rule (D-SRV-25) |
 |---|---|
-| Headers, all responses | `X-Content-Type-Options: nosniff`; `Referrer-Policy: no-referrer`; `Cross-Origin-Resource-Policy: same-site` (data files: `cross-origin`); `Strict-Transport-Security: max-age=31536000` when the request came through a trusted proxy with `X-Forwarded-Proto: https`; API and token pages `Cache-Control: no-store`. |
+| Headers, all responses | `X-Content-Type-Options: nosniff`; `Referrer-Policy: no-referrer`; `Cross-Origin-Resource-Policy: same-site` (data files: `cross-origin`); `Strict-Transport-Security: max-age=31536000` when the request came through a trusted proxy with `X-Forwarded-Proto: https`; API and token pages `Cache-Control: no-store`. Public photo files (E35): `Cross-Origin-Resource-Policy: cross-origin`, `Cache-Control: public, max-age=3600`; an author's own copy (E31): `private, no-store`. |
 | HTML pages | `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`; `X-Frame-Options: DENY`; `Permissions-Policy: geolocation=(), camera=(), microphone=()`; `X-Robots-Tag: noindex` on `/signin`, `/account/`, `/review`. No script, no image, no font, no remote resource. |
-| CORS | `/v1` only. A request whose `Origin` is in `CORS_ORIGINS` gets `Access-Control-Allow-Origin: <that origin>`, `Vary: Origin`, methods `GET, POST, DELETE, OPTIONS`, headers `Authorization, Content-Type`, `Access-Control-Max-Age: 600`; no credentials flag (the API uses a bearer, not cookies). Preflight is answered for `/v1` paths only. `/data/` allows `*` for GET and HEAD. Pages and review routes send none. |
+| CORS | `/v1` only. A request whose `Origin` is in `CORS_ORIGINS` gets `Access-Control-Allow-Origin: <that origin>`, `Vary: Origin`, methods `GET, POST, DELETE, OPTIONS`, headers `Authorization, Content-Type`, `Access-Control-Max-Age: 600`; no credentials flag (the API uses a bearer, not cookies). Preflight is answered for `/v1` paths only. `/data/` allows `*` for GET and HEAD. Pages and review routes send none. The photo upload (E29, `multipart/form-data` with a bearer) needs nothing more: its preflight from both app origins is proved by SV-PHOTO-20; public photo files are `<img>` loads and need no CORS. |
 | Cookies | Only `ir_review` on `/review`: random 32 bytes, stored as a hash; `HttpOnly; Secure` (when `PUBLIC_URL` is https); `SameSite=Strict; Path=/review`; 12 hours absolute, 2 hours idle. |
 | CSRF | Every review POST needs the `csrf` field (HMAC of the session id) and an `Origin` or `Referer` that is `PUBLIC_URL`'s origin or absent. The sign-in and deletion POSTs are protected by their token, which an attacker cannot know. |
 | Body caps | Section 3 of api.md; 413 before reading further. |

@@ -1,0 +1,493 @@
+package api
+
+import (
+	"context"
+	"encoding/base64"
+	"errors"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"interestingrocks/internal/photo"
+	"interestingrocks/internal/reports"
+	"interestingrocks/internal/tokens"
+)
+
+// Photos from people, build step 2 of docs/app/design/photos.md (section 6.2): E29 upload, E30 and E31 own photos,
+// E32 removal, E33 a place's photos, E35 the public files. The rules and the store are in package photo; this file
+// decodes, calls and encodes. With PHOTOS_ENABLED empty none of these routes exists (404) and PHOTO_DIR is not used.
+func init() {
+	RegisterLimiter("photo_user", fixed(10, 1.0/60))
+	RegisterFeature("photos", func(s *Server) []Route {
+		if !s.Cfg.PhotosEnabled {
+			return nil
+		}
+		p := &photoAPI{s: s, files: photo.Files(filepath.Join(s.Cfg.PhotoDir, "files")), tmp: filepath.Join(s.Cfg.PhotoDir, "tmp"),
+			slots: make(chan struct{}, s.Cfg.MaxPhotoUploads), busy: map[int64]bool{}}
+		return []Route{
+			{Pattern: "POST /v1/photos", Who: Account, Multipart: true, BodyCap: photo.MaxFileBytes + 64<<10, ReadTime: UploadReadTime,
+				Limits: []Limit{{"photo_user", ByAccount}}, Handler: p.upload},
+			{Pattern: "GET /v1/me/photos", Who: Account, Handler: p.listOwn},
+			{Pattern: "GET /v1/me/photos/{id}/image", Who: Account, Handler: p.ownImage},
+			{Pattern: "DELETE /v1/photos/{id}", Who: Account, Handler: p.remove},
+			{Pattern: "GET /v1/places/{placeId}/photos", Who: Device, Handler: p.ofPlace},
+			{Pattern: "GET /photos/{file}", Who: Anyone, Limits: []Limit{{"data_ip", ByIP}}, Handler: p.publicFile},
+		}
+	})
+	RegisterPrune("photos", func(ctx context.Context, s *Server) error {
+		if !s.Cfg.PhotosEnabled {
+			return nil
+		}
+		n, err := photo.PruneRemoved(ctx, s.DB, s.Clock.Now())
+		if err == nil {
+			s.log.Info("pruned", "step", "photos", "removed_rows", n)
+		}
+		return err
+	})
+}
+
+// UploadReadTime is how long an upload's body may take to arrive (E29): a photo of about 1 MB on a weak signal.
+const UploadReadTime = 120 * time.Second
+
+// The answers of section 6.6 that wait.
+const (
+	busyRetryS = 30
+	fullRetryS = 21600
+	ofPlaceMax = 8
+)
+
+// photoUploadHook is for the tests (export_test.go): called once an upload holds its slot.
+var photoUploadHook atomic.Pointer[func()]
+
+type photoAPI struct {
+	s     *Server
+	files photo.Files
+	tmp   string
+	slots chan struct{} // MAX_PHOTO_UPLOADS
+	mu    sync.Mutex
+	busy  map[int64]bool // accounts with an upload in progress
+	full  string         // the day the last "photos full" line was logged
+}
+
+// enter takes an upload slot for an account: false when the server has MAX_PHOTO_UPLOADS going or the account one.
+func (p *photoAPI) enter(userID int64) (release func(), ok bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.busy[userID] {
+		return nil, false
+	}
+	select {
+	case p.slots <- struct{}{}:
+	default:
+		return nil, false
+	}
+	p.busy[userID] = true
+	return func() {
+		p.mu.Lock()
+		delete(p.busy, userID)
+		p.mu.Unlock()
+		<-p.slots
+	}, true
+}
+
+func (p *photoAPI) url(key, size string) string {
+	return p.s.Cfg.PublicURL + "/photos/" + key + "-" + size + ".jpg"
+}
+
+func day(unix int64) string { return time.Unix(unix, 0).UTC().Format("2006-01-02") }
+
+// own is the E30 item: what the author sees of their own photo, in any state.
+func (p *photoAPI) own(it photo.Item) map[string]any {
+	m := map[string]any{
+		"id": it.ID, "key": it.Key, "placeId": it.PlaceID, "report": it.Report, "takenDay": it.TakenDay, "state": it.State,
+		"reason": it.Reason, "pos": nil, "credit": it.Credit, "createdDay": day(it.CreatedAt), "decidedDay": nil, "w": it.W, "h": it.H,
+	}
+	if it.Pos != nil {
+		pos := map[string]any{"lat": it.Pos.Lat, "lon": it.Pos.Lon, "from": it.Pos.From}
+		if it.Pos.AccuracyM != nil {
+			pos["accuracyM"] = *it.Pos.AccuracyM
+		}
+		m["pos"] = pos
+	}
+	if it.DecidedAt != nil {
+		m["decidedDay"] = day(*it.DecidedAt)
+	}
+	if it.State == "accepted" {
+		m["url"] = p.url(it.Key, "d")
+	}
+	return m
+}
+
+// author is E33's handle of a photo's author: 12 base64url characters of HMAC(secret, "photo-author:" + user id),
+// enough to hide one person's photos, unlinkable to the review handle.
+func (p *photoAPI) author(userID int64) string {
+	return base64.RawURLEncoding.EncodeToString(tokens.MAC(p.s.Secret, "photo-author:"+strconv.FormatInt(userID, 10)))[:12]
+}
+
+func recordFault(f *reports.Fault) *Error {
+	msg := "The photo record breaks a rule."
+	switch {
+	case f.Status == http.StatusBadRequest:
+		msg = "The photo record is missing a field or a field has the wrong type."
+	case f.Code == CodeAgreementOutdated:
+		msg = "The photo agreement has changed: agree to the new one first."
+	case f.Code == CodeTooLarge:
+		msg = "The photo is over 8 MB."
+	}
+	return &Error{Status: f.Status, Code: f.Code, Message: msg, Field: f.Field, Reason: f.Reason}
+}
+
+func tooLarge() *Error {
+	return Errf(http.StatusRequestEntityTooLarge, CodeTooLarge, "The request is too large.")
+}
+
+func isTooBig(err error) bool {
+	var mbe *http.MaxBytesError
+	return errors.As(err, &mbe) || errors.Is(err, photo.ErrTooLarge)
+}
+
+// upload is E29. In order: the record part (first, at most 4 KB) and its checks; a stored photo of the same id is
+// answered at once, before the file is read (200, or 409 for another SHA-256); an upload slot; the counted limits;
+// the disk budget; then the file part is spooled to PHOTO_DIR/tmp while hashed, checked against the record, made
+// into its two copies, written under a new key, and the row is stored in one transaction. The temporary file is
+// deleted whatever happens.
+func (p *photoAPI) upload(w http.ResponseWriter, r *http.Request) {
+	s := p.s
+	ctx := r.Context()
+	acc, _ := AccountFrom(ctx)
+	mr, err := r.MultipartReader()
+	if err != nil {
+		s.WriteError(w, r, BadRequest("", "The body is not multipart/form-data with a boundary."))
+		return
+	}
+	part, err := mr.NextPart()
+	if err != nil || part.FormName() != "record" {
+		if isTooBig(err) {
+			s.WriteError(w, r, tooLarge())
+			return
+		}
+		s.WriteError(w, r, &Error{Status: http.StatusBadRequest, Code: CodeBadRequest, Message: "The part record must come first.", Field: "record", Reason: "missing"})
+		return
+	}
+	raw, err := io.ReadAll(io.LimitReader(part, photo.MaxRecordBytes+1))
+	if err != nil {
+		if isTooBig(err) {
+			s.WriteError(w, r, tooLarge())
+			return
+		}
+		s.WriteError(w, r, BadRequest("record", "The record could not be read."))
+		return
+	}
+	if len(raw) > photo.MaxRecordBytes {
+		s.WriteError(w, r, &Error{Status: http.StatusRequestEntityTooLarge, Code: CodeTooLarge, Message: "The record is over 4 KB."})
+		return
+	}
+	now := s.Clock.Now()
+	rec, fault := photo.ValidateRecord(raw, now, int64(s.Cfg.PhotoAgreement))
+	if fault != nil {
+		s.WriteError(w, r, recordFault(fault))
+		return
+	}
+
+	switch old, err := photo.FindOwn(ctx, s.DB.R, acc.UserID, rec.ID); {
+	case err == nil:
+		if string(old.SHA256) != string(rec.SHA256[:]) {
+			s.WriteError(w, r, Errf(http.StatusConflict, CodeIDConflict, "A photo with this id already exists with another file."))
+			return
+		}
+		WriteJSON(w, http.StatusOK, map[string]any{"photo": p.own(old)})
+		return
+	case !errors.Is(err, photo.ErrNotFound):
+		s.WriteError(w, r, err)
+		return
+	}
+
+	release, ok := p.enter(acc.UserID)
+	if !ok {
+		s.WriteError(w, r, &Error{Status: http.StatusServiceUnavailable, Code: CodeBusy, Message: "Other photos are being sent. Try again shortly.", RetryAfterS: busyRetryS})
+		return
+	}
+	defer release()
+	if f := photoUploadHook.Load(); f != nil {
+		(*f)()
+	}
+
+	if err := photo.CheckLimits(ctx, s.DB.R, now, acc.UserID, rec.Report); err != nil {
+		var lim *photo.LimitError
+		var daily *photo.DailyLimitError
+		switch {
+		case errors.As(err, &lim):
+			s.WriteError(w, r, &Error{Status: http.StatusConflict, Code: CodePhotoLimit, Message: "The account holds as many photos as it may.", Reason: lim.Reason})
+		case errors.As(err, &daily):
+			s.WriteError(w, r, RateLimited(daily.RetryAfterS))
+		default:
+			s.WriteError(w, r, err)
+		}
+		return
+	}
+	if full, err := p.isFull(ctx, now); err != nil || full {
+		if err == nil {
+			err = &Error{Status: http.StatusServiceUnavailable, Code: CodePhotosFull, Message: "There is no room for new photos just now.", RetryAfterS: fullRetryS}
+		}
+		s.WriteError(w, r, err)
+		return
+	}
+
+	part, err = mr.NextPart()
+	if err != nil || part.FormName() != "file" {
+		if isTooBig(err) {
+			s.WriteError(w, r, tooLarge())
+			return
+		}
+		s.WriteError(w, r, &Error{Status: http.StatusBadRequest, Code: CodeBadRequest, Message: "The part file must follow the record.", Field: "file", Reason: "missing"})
+		return
+	}
+	sp, err := photo.Spool(p.tmp, part)
+	if err != nil {
+		if isTooBig(err) {
+			s.WriteError(w, r, &Error{Status: http.StatusRequestEntityTooLarge, Code: CodeTooLarge, Message: "The photo is over 8 MB."})
+			return
+		}
+		var pe *os.PathError
+		if errors.As(err, &pe) {
+			s.WriteError(w, r, err) // the server's own folder: 500, logged
+			return
+		}
+		s.WriteError(w, r, BadRequest("file", "The file could not be read."))
+		return
+	}
+	defer sp.Remove()
+	if f := sp.Matches(rec); f != nil {
+		s.WriteError(w, r, recordFault(f))
+		return
+	}
+	f, err := os.Open(sp.Path)
+	if err != nil {
+		s.WriteError(w, r, err)
+		return
+	}
+	copies, err := photo.Make(ctx, f)
+	f.Close()
+	if err != nil {
+		if errors.Is(err, photo.ErrNotJPEG) || errors.Is(err, photo.ErrPixels) || errors.Is(err, photo.ErrBadImage) {
+			s.WriteError(w, r, &Error{Status: http.StatusUnprocessableEntity, Code: CodeBadImage, Message: "The file is not a JPEG this server can use."})
+			return
+		}
+		s.WriteError(w, r, err)
+		return
+	}
+	key := tokens.New(16)
+	if err := p.files.Write(key, copies); err != nil {
+		s.WriteError(w, r, err)
+		return
+	}
+	it, created, err := photo.Insert(ctx, s.DB, now, acc.UserID, rec, key, copies)
+	if err != nil || !created {
+		p.deleteFiles(r, key)
+	}
+	switch {
+	case errors.Is(err, photo.ErrIDConflict):
+		s.WriteError(w, r, Errf(http.StatusConflict, CodeIDConflict, "A photo with this id already exists with another file."))
+	case err != nil:
+		s.WriteError(w, r, err)
+	case !created:
+		WriteJSON(w, http.StatusOK, map[string]any{"photo": p.own(it)})
+	default:
+		WriteJSON(w, http.StatusCreated, map[string]any{"photo": p.own(it)})
+	}
+}
+
+// isFull is the disk budget of section 6.6: all copies plus the room of one more upload must stay under
+// PHOTO_BUDGET_MB, and the file system must keep PHOTO_MIN_FREE_MB free. While it lasts one line a day is logged.
+func (p *photoAPI) isFull(ctx context.Context, now time.Time) (bool, error) {
+	used, err := photo.Used(ctx, p.s.DB.R)
+	if err != nil {
+		return false, err
+	}
+	budget := int64(p.s.Cfg.PhotoBudgetMB) << 20
+	free, known := photo.FreeBytes(string(p.files))
+	floor := uint64(p.s.Cfg.PhotoMinFreeMB) << 20
+	if used+photo.BudgetRoomMB<<20 < budget && (!known || free >= floor) {
+		return false, nil
+	}
+	p.mu.Lock()
+	today := now.UTC().Format("2006-01-02")
+	first := p.full != today
+	p.full = today
+	p.mu.Unlock()
+	if first {
+		p.s.log.Warn("photos full", "used_mb", used>>20, "budget_mb", p.s.Cfg.PhotoBudgetMB, "free_mb", free>>20, "min_free_mb", p.s.Cfg.PhotoMinFreeMB)
+	}
+	return true, nil
+}
+
+func (p *photoAPI) deleteFiles(r *http.Request, key string) {
+	if err := p.files.Delete(key); err != nil {
+		// The daily prune of build step 3 deletes any file whose key has no row that keeps files.
+		p.s.log.Error("photo files not deleted", "req", RequestID(r.Context()), "err", err.Error())
+	}
+}
+
+// listOwn is E30: the caller's own photos in every state, newest first.
+func (p *photoAPI) listOwn(w http.ResponseWriter, r *http.Request) {
+	s := p.s
+	acc, _ := AccountFrom(r.Context())
+	q := r.URL.Query()
+	limit, err := intParam(q.Get("limit"), 50, 1, 100, "limit")
+	if err != nil {
+		s.WriteError(w, r, err)
+		return
+	}
+	var before int64
+	if c := q.Get("cursor"); c != "" {
+		n, e := strconv.ParseInt(c, 10, 64)
+		if e != nil || n < 1 {
+			s.WriteError(w, r, BadRequest("cursor", "cursor is not one this server gave."))
+			return
+		}
+		before = n
+	}
+	place := q.Get("place")
+	if place != "" && !reports.PlaceIDRE.MatchString(place) {
+		s.WriteError(w, r, BadRequest("place", "place is not a place id."))
+		return
+	}
+	items, next, err := photo.ListOwn(r.Context(), s.DB, acc.UserID, place, before, limit)
+	if err != nil {
+		s.WriteError(w, r, err)
+		return
+	}
+	out := make([]any, len(items))
+	for i, it := range items {
+		out[i] = p.own(it)
+	}
+	var nextV any
+	if next != 0 {
+		nextV = strconv.FormatInt(next, 10)
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"photos": out, "next": nextV})
+}
+
+// serveCopy writes one copy file.
+func (p *photoAPI) serveCopy(w http.ResponseWriter, r *http.Request, key, size string) {
+	f, err := os.Open(p.files.Path(key, size))
+	if err != nil {
+		p.s.log.Error("photo file missing", "req", RequestID(r.Context()), "size", size)
+		p.s.WriteError(w, r, NotFound())
+		return
+	}
+	defer f.Close()
+	w.Header().Set("Content-Type", "image/jpeg")
+	http.ServeContent(w, r, "", time.Time{}, f)
+}
+
+// ownImage is E31: the author's own copy of a pending or accepted photo, never kept by a cache.
+func (p *photoAPI) ownImage(w http.ResponseWriter, r *http.Request) {
+	acc, _ := AccountFrom(r.Context())
+	size := r.URL.Query().Get("size")
+	if size != "t" && size != "d" {
+		p.s.WriteError(w, r, BadRequest("size", "size is t or d."))
+		return
+	}
+	it, err := photo.FindOwn(r.Context(), p.s.DB.R, acc.UserID, r.PathValue("id"))
+	if errors.Is(err, photo.ErrNotFound) || (err == nil && !photo.HasFiles(it.State)) {
+		p.s.WriteError(w, r, NotFound())
+		return
+	}
+	if err != nil {
+		p.s.WriteError(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	p.serveCopy(w, r, it.Key, size)
+}
+
+// remove is E32: the author removes a photo in any state; idempotent; the files go after the commit.
+func (p *photoAPI) remove(w http.ResponseWriter, r *http.Request) {
+	acc, _ := AccountFrom(r.Context())
+	it, hadFiles, err := photo.Remove(r.Context(), p.s.DB, p.s.Clock.Now(), acc.UserID, r.PathValue("id"))
+	if errors.Is(err, photo.ErrNotFound) {
+		p.s.WriteError(w, r, NotFound())
+		return
+	}
+	if err != nil {
+		p.s.WriteError(w, r, err)
+		return
+	}
+	if hadFiles {
+		p.deleteFiles(r, it.Key)
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"photo": p.own(it)})
+}
+
+// ofPlace is E33: what everyone sees of a place's photos. No position, no id, no address.
+func (p *photoAPI) ofPlace(w http.ResponseWriter, r *http.Request) {
+	place := r.PathValue("placeId")
+	if !reports.PlaceIDRE.MatchString(place) {
+		p.s.WriteError(w, r, BadRequest("placeId", "placeId is not a place id."))
+		return
+	}
+	items, err := photo.OfPlace(r.Context(), p.s.DB, place, ofPlaceMax)
+	if err != nil {
+		p.s.WriteError(w, r, err)
+		return
+	}
+	out := make([]any, len(items))
+	for i, it := range items {
+		out[i] = map[string]any{
+			"key": it.Key, "url": p.url(it.Key, "d"), "thumbUrl": p.url(it.Key, "t"), "w": it.W, "h": it.H,
+			"credit": it.Credit, "licence": it.Licence, "takenDay": it.TakenDay, "author": p.author(it.UserID),
+		}
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"photos": out, "day": p.s.Clock.Now().UTC().Format("2006-01-02")})
+}
+
+var keyRE = regexp.MustCompile(`^[A-Za-z0-9_-]{22}$`)
+
+// publicFile is E35: a copy of an accepted photo, after one indexed look-up; any other case is the same 404.
+func (p *photoAPI) publicFile(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("file")
+	key, size := "", ""
+	switch {
+	case strings.HasSuffix(name, "-d.jpg"):
+		key, size = strings.TrimSuffix(name, "-d.jpg"), "d"
+	case strings.HasSuffix(name, "-t.jpg"):
+		key, size = strings.TrimSuffix(name, "-t.jpg"), "t"
+	}
+	if !keyRE.MatchString(key) {
+		p.s.WriteError(w, r, NotFound())
+		return
+	}
+	if _, err := photo.Public(r.Context(), p.s.DB, key); err != nil {
+		if !errors.Is(err, photo.ErrNotFound) {
+			p.s.log.Error("photo look-up failed", "req", RequestID(r.Context()), "err", err.Error())
+		}
+		p.s.WriteError(w, r, NotFound())
+		return
+	}
+	h := w.Header()
+	h.Set("Cache-Control", "public, max-age=3600")
+	h.Set("ETag", `"`+key+"-"+size+`"`) // a key's files are written once and never change
+	h.Set("Cross-Origin-Resource-Policy", "cross-origin")
+	p.serveCopy(w, r, key, size)
+}
+
+// SweepPhotoTemp deletes uploads left in PHOTO_DIR/tmp more than an hour old (a stopped server's), and says how many.
+// Run calls it at start when photos are on.
+func (s *Server) SweepPhotoTemp() int {
+	if !s.Cfg.PhotosEnabled {
+		return 0
+	}
+	n := photo.SweepTmp(filepath.Join(s.Cfg.PhotoDir, "tmp"), time.Now(), time.Hour)
+	if n > 0 {
+		s.log.Info("photo uploads swept", "files", n)
+	}
+	return n
+}

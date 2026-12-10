@@ -501,6 +501,9 @@ func TestExport(t *testing.T) {
 			"logins":       "a sign-in in progress: a hash and the address already in account, gone 24 hours after expiry",
 			"deletions":    "a deletion in progress: hashes only, gone within a day",
 			"web_sessions": "a reviewer's browser session: a hash only, 12 hours",
+			// Build step 3 of docs/app/design/photos.md adds photos to the download (section 6.7) and takes this line out;
+			// until then PHOTOS_ENABLED stays empty on the live server, so no row exists.
+			"photos": "photos from people: into the download in photos.md build step 3, before photos are switched on",
 		}
 		for _, uc := range userColumns(t, db) {
 			if _, ok := exported[uc[0]]; ok {

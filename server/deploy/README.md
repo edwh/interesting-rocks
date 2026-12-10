@@ -145,6 +145,18 @@ sudo systemctl start interesting-rocks
 Phones that synced after the backup was taken hold newer cursors; the server answers them `cursor_mismatch` and
 they resynchronise from the start.
 
+**Photos** (only once `PHOTOS_ENABLED=1`). The database backup holds the photos' rows, not their files: the copies
+in `PHOTO_DIR/files` (default `/var/lib/interesting-rocks/photos/files`) are written once and never changed, and are
+not copied on the machine (the same disk, and they count against `PHOTO_BUDGET_MB`). For an offsite copy, if you want
+one, mirror that folder nightly the same way:
+
+```
+rsync -a --delete you@rocks.example.org:/var/lib/interesting-rocks/photos/files/ /srv/backups/rocks-photos/
+```
+
+`--delete` matters: a photo removed by its author, refused or taken down must go from the copy too. Keep
+`PHOTO_DIR` under `/var/lib/interesting-rocks` (the unit may only write there).
+
 ## 9. Later deploys
 
 ```

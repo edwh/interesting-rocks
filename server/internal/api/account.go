@@ -30,6 +30,10 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 		"api":         map[string]any{"version": 1, "minApp": minApp},
 		"serverNowMs": s.Clock.Now().UnixMilli(),
 	}
+	if s.Cfg.PhotosEnabled {
+		// The app shows photos only when this is there (photos.md 6.2); with photos off nothing is added.
+		body["features"] = map[string]bool{"photos": true}
+	}
 	if dev.SignedIn() {
 		acc, err := s.Accounts.AccountByID(r.Context(), dev.UserID)
 		if err != nil {

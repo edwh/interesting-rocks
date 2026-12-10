@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -69,6 +70,7 @@ type Server struct {
 	queueOnce sync.Once
 	manifest  manifestCache
 	wait      func(time.Duration) <-chan time.Time
+	readTimes map[string]time.Duration // "METHOD /path" of routes with their own ReadTime
 }
 
 // New builds the server: limiters, routes of every registered feature, the pipeline.
@@ -87,6 +89,7 @@ func New(o Options) (*Server, error) {
 		Cfg: o.Config, DB: o.DB, Clock: o.Clock, Mail: o.Mailer, Accounts: acc, Secret: o.Secret, Version: o.Version,
 		log: o.Logger, mux: http.NewServeMux(), limiters: map[string]*ratelimit.Buckets{}, unlimited: o.Unlimited,
 		inflight: make(chan struct{}, max(o.Config.MaxInflight, 1)), slotsBy: map[string]int{}, wait: o.Wait,
+		readTimes: map[string]time.Duration{},
 	}
 	if s.wait == nil {
 		s.wait = time.After
@@ -110,6 +113,12 @@ func New(o Options) (*Server, error) {
 			if _, ok := s.limiters[l.Name]; !ok {
 				return nil, errors.New("api: route " + rt.Pattern + " uses an unregistered limiter " + l.Name)
 			}
+		}
+		if rt.ReadTime > 0 {
+			if strings.Contains(rt.Pattern, "{") {
+				return nil, errors.New("api: route " + rt.Pattern + " has a ReadTime but no exact path")
+			}
+			s.readTimes[rt.Pattern] = rt.ReadTime
 		}
 		s.mux.Handle(rt.Pattern, s.wrap(rt))
 	}
@@ -195,6 +204,9 @@ func (s *Server) Run(ctx context.Context, ln net.Listener) error {
 	go s.RunPrune(bg)
 	go s.RunHourly(bg)
 	go s.RunReviewNotice(bg)
+	if s.Cfg.PhotosEnabled {
+		s.SweepPhotoTemp() // uploads a stopped server left in PHOTO_DIR/tmp (photos.md 4)
+	}
 
 	srv := s.HTTPServer()
 	errc := make(chan error, 1)
