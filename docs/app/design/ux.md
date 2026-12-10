@@ -3121,6 +3121,19 @@ box the bar shows `pick.out_of_area` and Use this position is disabled. Back fro
 | `layer_hint` | Choose the one it fits best. The person who checks it can change it. |
 | `layer_unsure` | I am not sure |
 | `layer_closed` | Some layers come from one collection, such as listed buildings or one artist's works, and are not open to new places. |
+| `what.artwork` | Sculptures, statues and installations in public places. Not murals. |
+| `what.prehistoric` | Stone circles, henges, dolmens and standing stones. |
+| `what.wells` | Holy wells, healing springs and saints' wells. |
+| `what.greenman` | A Green Man carving, in a church or on another building. |
+| `what.follies` | Follies, garden grottoes and chalk or turf hill figures. |
+| `what.milestones` | Milestones, mileposts and old guide posts by a road. |
+| `what.trees` | Named, ancient or otherwise notable trees. |
+| `what.caves` | Show caves and show mines, and named caves and potholes. |
+| `what.rocks` | Glacial erratics, tors, natural arches, sea stacks, limestone pavements, fossil sites and other geology worth a look. |
+| `what.plaques` | Blue, green and other plaques that remember a person or an event. |
+| `what.warmemorials` | Cenotaphs, crosses, statues, plaques and rolls of honour to those who died in war. |
+| `what.ghostsigns` | Faded hand-painted advertisements on walls. |
+| `what.museums` | Museums and public galleries. |
 | `layer_need` | Choose a layer, or "I am not sure". |
 | `name_label` | Name |
 | `name_hint` | As it reads on the place, or what people call it. |
@@ -3177,7 +3190,7 @@ box the bar shows `pick.out_of_area` and Use this position is disabled. Back fro
 |---|---|
 | Where | `where_gps` with the accuracy, or `where_map`, with `where_change`, which goes back into pick mode and keeps the form. |
 | Already on the map nearby | The places within 150 m of the position (every layer, whatever the filters) and the person's own proposals within 150 m, nearest first, at most five, each with its mini pin, name, layer and distance (`near_row`). `near_same` throws the form away (asking first if anything was typed), opens that place's card and shows the snackbar `same_snack`. An own proposal reads `near_mine` and opens its own card (S-08). With none: `near_none`, the distance 150 m. The list the person saw is sent with the place. |
-| Which layer | Rows of the 13 layers open to proposals (`core/fixtures/places/open-layers.json`), grouped by family in the data's order, each with its pin glyph, name and the layer's one-line description from the data; last `layer_unsure`. Under them `layer_closed`. One must be chosen ("I am not sure" counts), else `layer_need`. |
+| Which layer | Rows of the 13 layers open to proposals (`core/fixtures/places/open-layers.json`), grouped by family in the data's order, each with its round button and its pin glyph on one line, centred on the row, its name, and a line saying what belongs in it (`what.<key>`, written for someone adding a place: never the data's description of the layer, which says where the map's existing places came from; a layer with no such line shows its name alone); last `layer_unsure`. Under them `layer_closed`. One must be chosen ("I am not sure" counts), else `layer_need`. |
 | Name | 2 to 120 characters after trimming, at least one letter, no control characters, no `://`, `www.` or `@`; else `name_bad`. |
 | Note | Required: 10 to 500 characters by the rules of a report's note (S-12): `note_short` under 10, `note_left` near the end, and `note_warn`. |
 | Seen on | `day_label`: today, or a date by the native picker, up to 400 days back. |

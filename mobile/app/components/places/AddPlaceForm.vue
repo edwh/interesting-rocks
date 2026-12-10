@@ -198,9 +198,12 @@ async function send(): Promise<void> {
 .sub { text-transform: none; letter-spacing: 0; font-size: var(--fs-body); color: var(--ink); margin-bottom: 0; }
 .line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-2); margin: var(--s-1) 0; }
 .row { display: flex; align-items: center; gap: var(--s-3); min-height: var(--target); }
-.row input { width: 22px; height: 22px; flex: none; }
+/* margin 0: a radio button's own margin in the browser (3px above, none below) set it lower than the pin beside it. */
+.row input { width: 22px; height: 22px; flex: none; margin: 0; }
 .layer-row { padding: var(--s-1) 0; }
 .layer-text { display: flex; flex-direction: column; min-width: 0; }
+/* the line under the name carries no space of its own, so the button and the pin sit at the middle of the words */
+.layer-text .small { margin: 0; }
 .layer-name { font-weight: 500; }
 .hint, .small { color: var(--muted); font-size: var(--fs-small); margin: var(--s-1) 0; }
 .warn { color: var(--limited-text); font-size: var(--fs-small); margin: var(--s-1) 0; }

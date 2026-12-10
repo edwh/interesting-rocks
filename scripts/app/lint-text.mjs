@@ -63,6 +63,8 @@ export const NAMES = new Set([
   'Licence', 'Plaques', 'Geological', 'Conservation', 'Review', 'Limestone', 'Pavement', 'Order',
   // names of screens and buttons quoted in a sentence ("Open Settings, Places on this phone", "a Stop button")
   'Settings', 'Places', 'Stop',
+  // the Green Man, the carved face the layer "Green Men" is named for
+  'Green', 'Man',
 ])
 
 const PLACEHOLDER = /\{([A-Za-z][A-Za-z0-9_]*)\}/g

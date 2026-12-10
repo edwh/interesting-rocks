@@ -8,8 +8,9 @@ import { fmtDistance } from '@rocks/core/format'
 import { LAYER } from '@rocks/core/nav'
 import { todayLocal } from '@rocks/core/places'
 import type { Fix } from '@rocks/core/ports'
-import { PLACE_AGREEMENT_PREF, PLACE_AGREEMENT_VERSION, makePlaceAgreement, type NearbyPlace, type ProposalPos } from '@rocks/core/proposals'
-import { t } from '@rocks/core/text'
+import { OPEN_LAYERS, PLACE_AGREEMENT_PREF, PLACE_AGREEMENT_VERSION, makePlaceAgreement, type NearbyPlace, type ProposalPos } from '@rocks/core/proposals'
+import { hasText, t } from '@rocks/core/text'
+import { layerChoices } from '~/lib/places/form'
 import { useBrowseStore } from '~/lib/list/browse'
 import { fakeBrowse, LAYERS, MemoryPlaces } from '~/lib/list/fixtures'
 import { CID, FakePlaceOutbox } from '~/lib/places/testkit'
@@ -128,7 +129,13 @@ describe('the form of Add a place (CT-PLACE-03)', () => {
     const keys = w.findAll('[data-testid^=propose-layer-]').map((x) => x.attributes('data-testid')).filter((k) => k !== 'propose-layer-need')
     // the fixture data's layers: art (closed: not a key open to proposals), wells and rocks (open)
     expect(keys).toEqual(['propose-layer-wells', 'propose-layer-rocks', 'propose-layer-unsure', 'propose-layer-closed'])
-    expect(w.get('[data-testid=propose-layer]').text()).toContain('Springs with a story')
+    // Each row says what belongs in the layer, in words written for someone adding a place; never the data's own
+    // description, which says where the map's existing places came from (the owner, 10 December 2026: "If you are
+    // adding, you don't need source info for the existing ones").
+    const rows = w.findAll('[data-testid=propose-layer] label.layer-row').map((r) => r.text())
+    expect(rows[0]).toContain(t('propose.what.wells'))
+    expect(rows[1]).toContain(t('propose.what.rocks'))
+    expect(w.get('[data-testid=propose-layer]').text()).not.toContain('Springs with a story')
     expect(w.get('[data-testid=propose-layer-closed]').text()).toBe(t('propose.layer_closed'))
     await w.get('[data-testid=propose-name]').setValue('Trough by the lych gate')
     await w.get('[data-testid=propose-note]').setValue('A stone trough under the holly, left of the gate.')
@@ -139,6 +146,18 @@ describe('the form of Add a place (CT-PLACE-03)', () => {
     await send(w)
     expect(outbox.added).toHaveLength(1)
     expect(outbox.added[0]!.layer).toBeNull()
+  })
+
+  it('CT-PLACE-03 every layer open to new places has its own line saying what belongs in it; a layer without one shows its name alone, never the data\'s description [REQ-23]', () => {
+    for (const key of OPEN_LAYERS) expect(hasText(`propose.what.${key}`), `propose.what.${key}`).toBe(true)
+    const row = (key: string) => ({ ...LAYERS[1]!, key, name: 'A layer', description: 'Places found from somebody\'s photos. Positions are where the photo was taken.' })
+    const made = layerChoices(OPEN_LAYERS.map(row))
+    expect(made.map((c) => c.key)).toEqual([...OPEN_LAYERS])
+    for (const c of made) {
+      expect(c.description.length).toBeGreaterThan(10)
+      expect(c.description).not.toContain('photos')
+    }
+    expect(made.find((c) => c.key === 'greenman')!.description).toBe(t('propose.what.greenman'))
   })
 
   it('CT-PLACE-03 the name needs 2 to 120 characters with no web or email address; the note at least 10 [REQ-23]', async () => {

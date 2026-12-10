@@ -13,7 +13,7 @@ import {
   type NearbyPlace,
 } from '@rocks/core/proposals'
 import { reasonWords } from '@rocks/core/reports'
-import { t } from '@rocks/core/text'
+import { hasText, t, type TextKey } from '@rocks/core/text'
 import { ownLook, type OwnLook } from './look'
 
 export interface ProposeState {
@@ -74,7 +74,12 @@ export function seenBounds(today: string): { min: string; max: string } {
   return { min: dayOf(dayMs(today) - PROPOSAL_DAY_MAX_AGE_DAYS * DAY_MS), max: today }
 }
 
-/** One open layer as a row of "Which layer": its glyph, name and one-line description from the data. */
+/**
+ * One open layer as a row of "Which layer": its glyph, its name and a line saying what belongs in it (`propose.what.<key>`),
+ * written for someone adding a place. Not the data's description of the layer, which says where the map's existing places
+ * came from ("found from geotagged photos on Wikimedia Commons", "Highlights have a photo"): the owner, 10 December 2026,
+ * "If you are adding, you don't need source info for the existing ones." A layer with no line of its own shows its name alone.
+ */
 export interface LayerChoice {
   key: string
   name: string
@@ -82,12 +87,14 @@ export interface LayerChoice {
   look: OwnLook
 }
 
+const whatBelongs = (key: string): string => (hasText(`propose.what.${key}`) ? t(`propose.what.${key}` as TextKey) : '')
+
 /** The open layers (new-places.md 3.3) the data has, in the data's order (which keeps families together). */
 export function layerChoices(layers: readonly LayerRow[]): LayerChoice[] {
   const open = new Set(OPEN_LAYERS)
   return layers
     .filter((l) => open.has(l.key))
-    .map((l) => ({ key: l.key, name: l.name, description: l.description, look: ownLook(l.key, layers) }))
+    .map((l) => ({ key: l.key, name: l.name, description: whatBelongs(l.key), look: ownLook(l.key, layers) }))
 }
 
 /** One row of "Already on the map nearby". */
