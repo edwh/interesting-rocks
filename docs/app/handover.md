@@ -63,6 +63,20 @@ or rejects 0.3.0); `node ios/wait-beta-review.mjs`. A look at Google Play's stat
    2027 (`.circleci/config.yml`, `ios_xcode`); the emulator scenarios the release agent ran after its verdict
    (its notes: the private `play/release-030-notes.md`).
 
+**Running since 00:10 on 10 December:** one follow-up agent of the lead session on the emulator ("emulator-followup";
+its notes are the private `play/followup-030-notes.md`): the emulator suite, which was red in four scenarios
+after the release (the suspected cause is that the scenarios never answer Google's consent form, which the debug
+build now shows in the UK; to be proved for each); the two alert scenarios that have never been run (coarse
+positions from one spot; the silence timer with the phone idle); and the release script's licence check, which
+ends "FAILED" for any release with adverts because it assumes a release never carries the kit (all 17 lines for
+0.3.0 are explained in the release's own notes).
+
+**Small flaws seen in 0.3.0 and left as they are:** under the "Show where you are" dialog the advertisement slot
+folds away beneath the dimmed layer and the map moves; the slot is not dimmed under the app's own dialogs; Back
+from Your places goes to the Menu, not to the map; on a place card the "Marked as visited" message covers the
+Log a visit and Want to visit row for a few seconds, which invites a stray tap; with the default quiet hours
+(22:00 to 07:00) nobody testing alerts at night sees one, which is the app's rule and not a fault.
+
 **For the owner, none of it blocking:** whether "Do not consent" should mean no Google advertisements at all
 (today Google's kit then allows its limited ones, and the app shows them; the privacy notice allows that);
 whether the App Store version should be called 1.0 rather than 0.3.0; the Apple Admin invitation for his own
@@ -280,8 +294,8 @@ Flaws known in 0.2.0, none blocking a testing release:
   the first store screenshot).
 - Exploring between 300 m and 1 km from a place asks for a coarse position, which the emulator cannot give; to
   be confirmed on a real phone.
-- The app still carries the old website address (`mobile/app-identity.json`), so its share links lead to the old
-  map, which still answers.
+- (Settled at 14:28 that day: the app's website address is now https://interesting-rocks.org/.) The app still
+  carried the old website address (`mobile/app-identity.json`), so its share links led to the old map.
 - The place data in the build and on the server have the same version but different bytes (the licence
   sentence inside changed, I-30). The app never compares them; the next data refresh ends it.
 - At most 5 new installs may register from one internet address at a time (then one every two minutes): several
