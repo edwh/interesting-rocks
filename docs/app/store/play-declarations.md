@@ -358,7 +358,7 @@ permissions follow the table above.**
 | Contact email | `hello@interesting-rocks.org` | Catch-all forwarding works (hosting.md, 9 December). Public on the store page. **Not entered in the Console yet**: the "Store Listing contact details" dialog has only a "Save and publish" button, which publishes at once; that is outside what the preparation step may press, so the later step enters it. |
 | Website | `https://interesting-rocks.org` | Live. |
 | Phone number | None (optional) | |
-| Countries for testing | **United Kingdom** and **Ireland** to begin with | The data covers Britain and Northern Ireland; the privacy notice and the map are written for that area; Ireland is the near neighbour with a visitor interest. Not chosen on a track in this step. |
+| Countries | **Every country and region** the Console offers (177 and "Rest of world") on production and open testing, since 10 December 2026, 05:28 UTC. Until then the **United Kingdom** and **Ireland**. | The owner, 10 December: "Can you relax countries to worldwide? Not sure there's any reason not to?" (`requirements.md`, reading 29; what was entered and what Google answered: `play-release.md`). The two had been a default taken for the first release: the data covers Britain and Northern Ireland, and Ireland is the near neighbour with a visitor interest. No declaration in this file depends on the countries. |
 | Default language | English (United Kingdom), en-GB | |
 
 ### Store listing words
@@ -505,7 +505,7 @@ What the release step added after the sections above, and what it found:
   icon and the feature graphic** labelled. The screenshots, which show the app, were not labelled.
 - **Contact details (section 12).** `hello@interesting-rocks.org` and `https://interesting-rocks.org`, no phone. They were
   published at once, because the dialog's only button is "Save and publish".
-- **Open testing.** Countries United Kingdom and Ireland only. The track's countries are now managed apart from production;
+- **Open testing.** Countries United Kingdom and Ireland only (changed on 10 December to follow production, which has every country: section 12). The track's countries are now managed apart from production;
   production itself was not touched. Testers: anyone (Unlimited), with feedback to `hello@interesting-rocks.org`. The new
   track showed "This track is paused" and was resumed, a change that went with the rest.
 - **Managed publishing is off**, so changes go live by themselves once approved.
