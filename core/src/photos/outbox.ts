@@ -161,6 +161,14 @@ export class PhotoOutbox {
     return this.d.store.listMyPhotos({ account, ...o, states: ['waiting', 'sending', 'sent', 'failed'], limit: 200 })
   }
 
+  /** One of the signed-in person's own photos, in a state they can see; null otherwise (another account's, removed, gone). */
+  async one(clientId: string): Promise<MyPhotoRow | null> {
+    const account = this.d.account()
+    if (account === null) return null
+    const row = await this.d.store.getMyPhoto(clientId)
+    return row !== null && row.account === account && ['waiting', 'sending', 'sent', 'failed'].includes(row.state) ? row : null
+  }
+
   /** My reports or a place card wants to know what became of the person's photos: read E30 on the next run (at most once a minute). */
   askForNews(): void {
     this.newsAsked = true

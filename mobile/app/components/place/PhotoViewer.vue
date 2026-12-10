@@ -1,39 +1,17 @@
 <script setup lang="ts">
-// The photo viewer layer (ux.md S-09, container): reads the place's photos and shows them in `PhotoViewerView`: the data's own,
-// then people's accepted photos while photos are on and the phone is online (photos.md section 7, the same list as the card's,
-// from the answer kept in memory), each of those with "Report this photo", which opens the report (LAYER.FLAG).
-// A place with no photos has nothing to show, so the layer closes itself (the card never opens it offline).
-import { computed, watch } from 'vue'
-import { LAYER } from '@rocks/core/nav'
-import type { CardPhoto } from '~/lib/place/card-model'
-import { useCardData } from '~/lib/place/useCardData'
-import { usePeoplePhotos } from '~/lib/photos/usePeoplePhotos'
-import { useUiStore } from '~/stores/ui'
-import PhotoViewerView from './PhotoViewerView.vue'
+// The photo viewer layer (ux.md S-09, LAYER.VIEWER): a place's photos (PlacePhotoViewer, opened from the card's photo block),
+// or one of the person's own photos (OwnPhotoViewer, opened from "Your photos of this place" or a report in My reports, with
+// its state and Remove; photos.md section 7), chosen by `ownId`.
+import { computed } from 'vue'
+import OwnPhotoViewer from '~/components/photos/OwnPhotoViewer.vue'
+import PlacePhotoViewer from './PlacePhotoViewer.vue'
 
-const props = withDefaults(defineProps<{ placeId?: string; layerKey?: string; index?: number }>(), { index: 0 })
+const props = withDefaults(defineProps<{ placeId?: string; layerKey?: string; index?: number; ownId?: string }>(), { index: 0 })
 const emit = defineEmits<{ close: [] }>()
-
-const id = computed(() => props.placeId ?? props.layerKey ?? '')
-const data = useCardData(() => id.value)
-const people = usePeoplePhotos({ placeId: () => id.value, placeName: () => data.model.value?.name ?? '', online: () => data.online.value })
-const photos = computed(() => [...(data.model.value?.photos ?? []), ...people.photos.value])
-const ui = useUiStore()
-
-watch(
-  () => [data.state.value, photos.value.length] as const,
-  ([state, n]) => {
-    if (state !== 'loading' && n === 0) emit('close')
-  },
-  { immediate: true },
-)
-
-function report(p: CardPhoto): void {
-  if (!p.people) return
-  ui.openLayer(LAYER.FLAG, { key: p.people.key, props: { photoKey: p.people.key, author: p.people.author } })
-}
+const own = computed(() => props.ownId ?? '')
 </script>
 
 <template>
-  <PhotoViewerView v-if="photos.length" :photos="photos" :index="props.index" @close="emit('close')" @report="report" />
+  <OwnPhotoViewer v-if="own" :id="own" @close="emit('close')" />
+  <PlacePhotoViewer v-else :place-id="placeId" :layer-key="layerKey" :index="index" @close="emit('close')" />
 </template>
