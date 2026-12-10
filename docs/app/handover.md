@@ -252,9 +252,12 @@ the browser was signed out, and is not to be started again until the owner has s
    place needs a data update to be public ("Adding a place" above). The owner has not yet tried either feature
    on a real iPhone.
 3. Comments on a place (stage B of REQ-22; the owner, 9 December: "Third wave should allow upload of photos,
-   comments, with server side review."): being designed since 16:50 on 10 December on the branch `comments`
-   (checkout `../goldsworthy-map-photos`; the agent "comments-design"; its file will be `design/comments.md`).
-   Then its build by that file's plan, and a version of its own (0.6.0). After it: trips (REQ-21, designed in
+   comments, with server side review."): designed on 10 December in `design/comments.md` (decisions I-47 to I-52;
+   `requirements.md`, reading 34; merged here at 607aac7), which has its build plan (section 9) and ten lines
+   for the owner (section 11). Its step 1, the words and the shared fixtures, has been running since 17:06 on 10
+   December on the branch `comments` (checkout `../goldsworthy-map-photos`; the agent "comments-words"). Then the
+   server (steps 2 and 3) and the app (steps 4 to 6) side by side, the browser tests, the emulator, and a release
+   as version 0.6.0 behind the server's switch `COMMENTS_ENABLED`. After it: trips (REQ-21, designed in
    `design/trips.md`, nothing built) and photos with a proposal (`design/new-places.md`, stage two).
 4. When the advertising account is approved: start the newest release build on the emulator in the UK and check
    that Google's form appears, that Settings then has "Advertising choices", and that an advert fills; press
