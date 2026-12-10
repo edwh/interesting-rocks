@@ -1,7 +1,7 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-10 December 2026, 17:00 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
+10 December 2026, 17:10 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
 first; the sections after it are the day's history and say when each was true.
 
 ## In one paragraph
@@ -19,7 +19,7 @@ pushed as `main` of the private repository (remote `app`). No advertisement is s
 approved the firm's advertising account, and until it does its consent kit offers no form for the app, so the app
 asks Google for nothing and the strip shows the app's own line.
 
-## Where it stands now (10 December, 17:00)
+## Where it stands now (10 December, 17:10)
 
 **Live.** Android 0.5.0 on Google Play: production, open testing and internal testing, published at 16:54 on 10
 December (0.4.0 at 12:11, 0.3.2 at 06:34, 0.3.1 at 05:09; `play-release.md`; Google's Deep links page says "All links working"). iPhone and iPad 0.4.0,
@@ -222,12 +222,22 @@ account is approved Google's consent kit gives no form for the real ids (seen fo
 since commit "Adverts are asked for only once Google's consent form has been answered" the app then asks for no
 advert.
 
+**The advertising account's browser is signed out** (10 December): Google ended its session between about 16:49
+and 16:57, some 21 hours after the owner signed in, with the keep-alive running; the account chooser shows both
+logins "Signed out" and gives no reason. The owner was told at once. Only he can sign in again (his password and
+Google's own checks). Until he does, nobody of this project can read the account's home page, so its approval
+cannot be watched there (Google mails him when it is approved), and "Verify app" and the policy centre wait.
+Another way to see that the account has been approved, with no browser: the release build on the emulator in the
+UK is then offered Google's consent form (item 4 of "Next"). The Play Console's browser and Apple's are still
+signed in.
+
 **Watching, as background commands of the lead session** (they end with it; start them again from the private
 notes' folder): `node keepalive/keepalive.mjs` (a page every seven minutes in the Play Console's and the
-advertising account's browsers; Apple's website ends a session in the visible browser about eight hours after
+advertising account's browsers, the second signed out since 16:57 on 10 December; Apple's website ends a session in the visible browser about eight hours after
 a sign-in whatever is done to keep it, the last sign-in was the owner's at 14:25 on 10 December, and only he can
 give another; only the App Privacy answers have needed the website, everything else goes through Apple's API); `node admob/wait-approval.mjs 10`
-(stops when the home page no longer says the account is not approved). A look at Google Play's state:
+(stops when the home page no longer says the account is not approved; it stopped at 17:01 on 10 December because
+the browser was signed out, and is not to be started again until the owner has signed in). A look at Google Play's state:
 `node play/review-state.mjs`; at the App Store's: `node ios/store-state.mjs`; at the App Store's countries:
 `node ios/store/avail-state.mjs`.
 
