@@ -29,7 +29,7 @@ server/
     config/       env -> Config; validation; Redacted() for check-config; refusals (section 12)
     clock/        Clock, Real, Fake, FileClock (test only)
     db/           Open (pragmas), RunMigrations, WriterTx helper
-      migrations/ 0001_core.sql 0002_reports.sql 0003_sync.sql 0004_suggestions.sql 0005_photos.sql   (embedded)
+      migrations/ 0001_core.sql 0002_reports.sql 0003_sync.sql 0004_suggestions.sql 0005_photos.sql 0006_proposals.sql   (embedded)
     ids/          random tokens, base64url, SHA-256 and HMAC helpers, UUIDv7 parse and time
     auth/         NormaliseEmail, devices, logins state machine, web sessions, deletion requests, reviewer check, sandbox account
     mail/         Mailer interface; SMTP, File, Log and Fake mailers; MIME builder; templates (embedded); async Queue
@@ -42,9 +42,12 @@ server/
     photo/        photos from people (photos.md): the upload record's checks, the JPEG check, pixel limits, EXIF orientation,
                   area-average scaling, the two copies with no metadata (one decode at a time), the photos store, the files,
                   the review queue and decisions, reports of photos, and the photo prune
+    places/       new places proposed by people (new-places.md): the proposal record's checks and canonical form, the
+                  proposals store, the limits, removal and release, the review queue and decisions, the prune, the export's places
     data/         static data handler
     ratelimit/    bounded token buckets
-    api/          route table, middleware, JSON helpers, handlers E01 to E25, E29 to E35 (photos.go) and E36 to E38 (photo_review.go)
+    api/          route table, middleware, JSON helpers, handlers E01 to E25, E29 to E35 (photos.go), E36 to E38 (photo_review.go),
+                  E39 to E41 (places.go) and E42 to E44 (place_review.go)
     web/          HTML templates (embedded), page handlers (E28), session cookie, CSRF
     prune/        daily job
     notice/       the review notice: when to tell the reviewers, its state in meta (section 8.6)
@@ -261,6 +264,12 @@ CREATE INDEX suggestions_status ON suggestions(status, seq);
 `0005_photos.sql` adds `photos` and `photo_flags` exactly as `photos.md` 6.1 gives them, both `STRICT`. Positions are columns
 (`pos_lat5`, `pos_lon5`, `pos_acc_m`, `pos_from`) and never in a file; `decided_at` of a `removed` row is when it was removed. The
 migration runs whether or not `PHOTOS_ENABLED` is set; with photos off the tables stay empty.
+
+`0006_proposals.sql` adds `proposals` exactly as `new-places.md` 4.1 gives it, `STRICT` (the design's text lacked the word; every
+table has it). The id is unique over all accounts (the place id is `ir-` and the id). `user_id` and `decided_by` are
+`ON DELETE SET NULL`, but a deletion never relies on it: step 3b of 10.2 deletes or releases each row first. A released row has
+`user_id`, `note`, `fix_*`, `flags` cleared, `nearby` `'[]'` and `body_hash` empty. The migration runs whether or not
+`PLACES_ENABLED` is set; with places off the table stays empty.
 
 The 120,000-place sizing: `place_status` holds one row per place with a report, about 200 bytes each, so 24 MB at worst; `changes` reads
 `WHERE seq > ? ORDER BY seq LIMIT n` on `place_status_seq` (the test checks the query plan uses the index and no sort).
@@ -704,6 +713,7 @@ SV-TEXT-05.
 | Photos from people (only while `PHOTOS_ENABLED=1`): the row (place, visit log id, day taken, source, credit name, licence, agreement version and time, size, state, reason) and two copies with no metadata | `photos`, `PHOTO_DIR/files` | Showing places, review | Copies until the photo is rejected, expired (90 days undecided), taken down or removed; rows for the account's life (a removed one 30 days); all with the account |
 | Where a photo was taken and how accurately | `photos` columns, never a file | Review | Cleared when the photo loses its files; with the account |
 | Reports of photos (photo, reporting device id, reason, words) | `photo_flags` | Review | 180 days after the decision; a device's reports with its account; with the photo |
+| New places proposed (only while `PLACES_ENABLED=1`; `new-places.md` 4): name, layer, note, position with its method and accuracy, the phone's position when placed by hand, the day seen, the places the phone showed nearby, the agreement version and time, state, reason, the reviewer's accepted values | `proposals` | Review, the map's data | Until removed (deleted, or released once accepted or exported), with the account (the same); an accepted place itself stays, released, with nothing linking it to the person (decision I-45) |
 
 Never stored: the phone's track, or its position except as a proposed place position the person sends, as the `fix` of a found or not-found report (decision I-31, api.md 8.0.4: in the report's stored body, seen by the author and the reviewer only, removed when the report is withdrawn and deleted with the account) and as where a photo was taken (above); the client address; the file a phone sent with a photo; analytics; advertising ids; the text of a mail sent.
 
@@ -716,6 +726,9 @@ Never stored: the phone's track, or its position except as a proposed place posi
 3. `UPDATE corrections SET report_seq = NULL WHERE report_seq IN (its reports)`.
 3a. Remember the keys of its `pending` and `accepted` photos; delete the `photo_flags` made by its devices and every `photos` row
    of it, accepted ones too (the reports of its photos follow by `ON DELETE CASCADE`), `photos.md` 10 and decision I-43.
+3b. Each of its `proposals` (`new-places.md` 4.6, decision I-45): deleted when never exported and not accepted, otherwise
+   released (`user_id`, `note`, `fix_*`, `flags` cleared, `nearby` `'[]'`, `body_hash` empty; the place and its days, state and
+   batches kept). Whatever `PLACES_ENABLED` is. E21's `removed` is unchanged.
 4. Delete its devices, its `logins` (by `user_id` or by email), its `deletions`, `web_sessions`, `sync_items`, `reports` (parts follow), and its `suggestions` unless `accepted` or `done`, which have `user_id` set to NULL and `contact_ok` set to 0.
 5. `UPDATE report_parts SET decided_by = NULL` for decisions it made as a reviewer (by `ON DELETE SET NULL`).
 6. Delete the `users` row.
@@ -791,6 +804,8 @@ Environment variables only; no values here. Lists are comma separated. Booleans 
 | `PHOTO_BUDGET_MB` | `2000` | All copies (`SUM(photos.disk_bytes)`) plus 3 MB must stay under it, else uploads are 503 `photos_full`. |
 | `PHOTO_MIN_FREE_MB` | `2048` | The file system of `PHOTO_DIR` must keep this free (`statfs`), else uploads are 503 `photos_full`. |
 | `PHOTO_AGREEMENT` | `1` | The version of the photo agreement in force; a record naming another is 422 `agreement_outdated`. Under 1 is refused. |
+| `PLACES_ENABLED` | empty | `1` switches new places on (`new-places.md`; api.md 19). Empty: E39 to E44 are 404, E03 does not name `places`, `/review` has no New places tab, the review notice counts no places and writes no place state, the place prune step does nothing, the export writes no `places` or `removed`, and E19 has `places` only for an account still holding some. A deletion deletes or releases proposals either way. On with an empty `REVIEWER_EMAILS`: one warning. |
+| `PLACE_AGREEMENT` | `1` | The version of the place agreement in force; a proposal naming another is 422 `agreement_outdated`. Under 1 is refused. |
 | `MAX_PHOTO_UPLOADS` | `2` | Photo uploads at once in the server (one per account); more are 503 `busy`. Decoding is one at a time whatever it is. Under 1 is refused. |
 | `GOMEMLIMIT`, `GOMAXPROCS` | set in the unit | Runtime settings. |
 

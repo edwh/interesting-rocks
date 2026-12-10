@@ -317,6 +317,40 @@ func TestLoad(t *testing.T) {
 			}
 		}
 	})
+
+	t.Run("SV-PLACE-02 the place settings: off by default, agreement 1, printed by check-config; an agreement under 1 is refused [REQ-23]", func(t *testing.T) {
+		c, err := Load(env(production()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.PlacesEnabled || c.PlaceAgreement != 1 {
+			t.Fatalf("defaults %+v", c)
+		}
+		for _, w := range c.Warnings() {
+			if strings.Contains(w, "PLACE") {
+				t.Errorf("a place warning with places off: %s", w)
+			}
+		}
+		e := production()
+		e["PLACES_ENABLED"], e["PLACE_AGREEMENT"] = "1", "2"
+		c, err = Load(env(e))
+		if err != nil {
+			t.Fatal(err)
+		}
+		red := c.Redacted()
+		for _, want := range []string{"PLACES_ENABLED=true", "PLACE_AGREEMENT=2"} {
+			if !strings.Contains(red, want+"\n") {
+				t.Errorf("check-config lacks %s", want)
+			}
+		}
+		if ws := strings.Join(c.Warnings(), "\n"); !strings.Contains(ws, "PLACES_ENABLED is on but REVIEWER_EMAILS is empty") {
+			t.Errorf("no warning of places with nobody to review them: %s", ws)
+		}
+		e["PLACE_AGREEMENT"] = "0"
+		if _, err = Load(env(e)); err == nil || !strings.Contains(err.Error(), "PLACE_AGREEMENT:") {
+			t.Errorf("PLACE_AGREEMENT 0 not refused: %v", err)
+		}
+	})
 }
 
 func TestPrepare(t *testing.T) {
