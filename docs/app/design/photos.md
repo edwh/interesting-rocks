@@ -14,7 +14,7 @@ December, of proposed places; applied here.) "Did you add photo upload for visit
 | Stage | What is in it | Why |
 |---|---|---|
 | **A: photos on a visit log** | Signed in, a person adds up to four photos to a visit log (Log a visit, S-12), taken with the camera or chosen from the phone. Each is queued on the phone, uploaded once, held on the server until the owner accepts it on the review pages, then shown on the place to everyone, credited. Anybody can report a shown photo and hide one person's photos on their phone; the owner can take a photo down and mute its author. The person sees their own photos in every state, and can remove any of them. | It is what the owner asked about on 10 December. It needs everything the stores require of user content (report, hide, rules, contact), so it can be released alone. |
-| **B: comments** | A short text on a place ("Add a comment" on the place card), shown under the place with the writer's name and date once accepted, through the same review queue, reports, hiding, removal and account deletion as photos. | Text needs no new permission and no new store answer beyond "Other user content", which is already declared. It reuses all of A, so it is small once A exists. The note of a visit log stays as it is: private to the owner unless he publishes it into the map. |
+| **B: comments** | A short text on a place ("Add a comment" on the place card), shown under the place with the writer's name and date once accepted, through the same review queue, reports, hiding, removal and account deletion as photos. | Text needs no new permission and no new store answer beyond "Other user content", which is already declared. It reuses all of A, so it is small once A exists. The note of a visit log stays as it is: private to the owner unless he publishes it into the map. Stage B is designed in `comments.md`, whose endpoints are E45 to E52, not the E39 to E42 of step 15 below (new places took those numbers). |
 
 Not in either: video, editing or cropping in the app, photos of a proposed place (I-32 takes them when it is built),
 automatic scanning of images, photos in the offline data or in the corrections export.
@@ -534,7 +534,8 @@ the server (1 to 4) and the app (5 to 9); 10 and 11 need both; 12 and 13 need 11
     the build; the privacy notice live first.
 15. **Stage B, comments.** Endpoints E39 to E42 (create, place list, delete own, report) on the same tables' pattern
     (`comments`, `comment_flags`), the card's Comments section, the same review, notice, hiding and deletion; its words
-    and tests in a follow-up of this file.
+    and tests in a follow-up of this file. That follow-up is `comments.md`, which numbers the endpoints E45 to E52
+    (new places took E39 to E44) and has its own build plan.
 
 ## 17. For the owner
 
