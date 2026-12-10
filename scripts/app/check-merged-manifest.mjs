@@ -7,6 +7,7 @@
 // carries it, under exactly the id given, only when IR_ADMOB_APP_ID is set, and otherwise has no trace of it.
 // And the sign-in link (decision I-39): the app claims https://<host>/signin, verified, for the host given to the build in
 // IR_LINK_HOST, and no other web address; a build given no host claims no real one.
+// And photos (REQ-22, photos.md 13): no CAMERA, READ_MEDIA_*, READ_EXTERNAL_STORAGE or ACCESS_MEDIA_LOCATION.
 //
 //   node scripts/app/check-merged-manifest.mjs [release|debug ...]   default: both (IR_ADMOB_APP_ID and IR_LINK_HOST as
 //                                                                    for the build)
@@ -61,6 +62,9 @@ export function componentsOf(xml) {
   return out
 }
 
+/** Permissions photos must never bring in (photos.md 13): the camera, the media reads, and the photo's hidden position. */
+const PHOTO_REFUSED = /^android\.permission\.(CAMERA|READ_MEDIA_[A-Z_]+|READ_EXTERNAL_STORAGE|ACCESS_MEDIA_LOCATION)$/
+
 /** The problems of one merged manifest; variant is 'release' or 'debug'. An empty list means it passes. */
 export function checkManifest(source, { variant }) {
   const problems = []
@@ -68,6 +72,11 @@ export function checkManifest(source, { variant }) {
   const permissions = [...xml.matchAll(/<uses-permission(?:-sdk-23)?\b[^>]*android:name="([^"]*)"/g)].map((m) => m[1])
   if (permissions.some((p) => p === 'android.permission.ACCESS_BACKGROUND_LOCATION') || /ACCESS_BACKGROUND_LOCATION/.test(xml)) {
     problems.push(`${variant}: the manifest asks for ACCESS_BACKGROUND_LOCATION (alerts run in a foreground service, never in the background)`)
+  }
+  // Photos (REQ-22, photos.md 13, ST-PHOTO-01): the system camera and the system photo picker need no permission, so none
+  // is held. Declaring CAMERA without holding it would even make the system camera intent fail.
+  for (const p of permissions) {
+    if (PHOTO_REFUSED.test(p)) problems.push(`${variant}: the manifest asks for ${p.split('.').pop()} (photos use the system camera and picker, which need no permission)`)
   }
   if (!permissions.includes('android.permission.FOREGROUND_SERVICE_LOCATION')) {
     problems.push(`${variant}: the permission FOREGROUND_SERVICE_LOCATION is missing`)

@@ -198,3 +198,29 @@ test('ST-MANIFEST-16 which host a build must claim: the one in IR_LINK_HOST, tri
   assert.equal(expectedLinkHost({ IR_LINK_HOST: '' }), null)
   assert.equal(expectedLinkHost({}), null)
 })
+
+test('ST-PHOTO-01 photos need no permission: a manifest asking for CAMERA, any READ_MEDIA_*, READ_EXTERNAL_STORAGE or ACCESS_MEDIA_LOCATION is refused, in either variant and in either form of the element [REQ-22]', () => {
+  for (const p of [
+    'android.permission.CAMERA',
+    'android.permission.READ_MEDIA_IMAGES',
+    'android.permission.READ_MEDIA_VIDEO',
+    'android.permission.READ_MEDIA_VISUAL_USER_SELECTED',
+    'android.permission.READ_EXTERNAL_STORAGE',
+    'android.permission.ACCESS_MEDIA_LOCATION',
+  ]) {
+    for (const [variant, good] of [['release', GOOD_RELEASE], ['debug', GOOD_DEBUG]]) {
+      for (const tag of ['uses-permission', 'uses-permission-sdk-23']) {
+        const xml = good.replace(permissions(), permissions(`\n  <${tag} android:name="${p}" android:maxSdkVersion="32" />`))
+        assert.notEqual(xml, good)
+        const found = problems(xml, variant)
+        assert.equal(found.length, 1, `${variant} ${tag} ${p}: ${JSON.stringify(found)}`)
+        assert.match(found[0], new RegExp(`${variant}: the manifest asks for ${p.split('.').pop()}`))
+      }
+    }
+  }
+  // the camera plugin's own entries need no permission and pass: its queries for the system camera and the pickers
+  const queries = GOOD_RELEASE.replace('</queries>', '<intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent><intent><action android:name="android.intent.action.PICK" /></intent></queries>')
+  assert.deepEqual(problems(queries, 'release'), [])
+  // a permission removed by the app's manifest (tools:node="remove") is not in the merged manifest, and a comment never counts
+  assert.deepEqual(problems(GOOD_RELEASE.replace('<application', '<!-- android.permission.CAMERA --><application'), 'release'), [])
+})

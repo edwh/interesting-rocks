@@ -75,6 +75,16 @@
 	     the words are the same as for location while in use, held equal by scripts/app/ios-project.test.mjs. -->
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Interesting Rocks shows your position on the map and the distance to places, and, if you turn on nearby alerts, buzzes while it is open when you are near one. It sends your position only with a report you write, and you can leave it out.</string>
+	<!-- Photos (REQ-22, docs/app/design/photos.md section 13): an iPhone upload is refused once a camera library is linked
+	     without these. The camera is asked for only at the first tap on Take a photo; Apple's own picker needs no
+	     permission, and the app never saves to the library (saveToGallery false), but the camera plugin's code refers to
+	     both. The words are section 13's, held equal by scripts/app/ios-project.test.mjs (IOS-PHOTO-01). -->
+	<key>NSCameraUsageDescription</key>
+	<string>Interesting Rocks uses the camera only when you tap Take a photo, to add your photo of a place to your visit log.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Interesting Rocks opens your photos only when you tap Choose from phone, so you can add one to your visit log.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Interesting Rocks does not save photos to your library.</string>
 	<!-- Only the encryption built into iOS is used (HTTPS); the SQLite plugin's encryption is never switched on. -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>

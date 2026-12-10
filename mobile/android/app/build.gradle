@@ -133,6 +133,17 @@ dependencies {
 
 apply from: 'capacitor.build.gradle'
 
+// The camera plugin's Ionic library (io.ionic.libs:ioncamera-android 1.0.5) lists JUnit, and through it Hamcrest, as
+// runtime libraries in its Maven record: test tools that the app never runs, and JUnit is under the EPL, outside the
+// licence allow-list (architecture.md 12). They are kept out of what the app carries, and only that: the unit tests'
+// own classpaths still have them (photos.md, ST-PHOTO-02; scripts/app/android-licences.json).
+configurations.configureEach { c ->
+    if (c.name == 'debugRuntimeClasspath' || c.name == 'releaseRuntimeClasspath') {
+        c.exclude group: 'junit', module: 'junit'
+        c.exclude group: 'org.hamcrest', module: 'hamcrest-core'
+    }
+}
+
 try {
     def servicesJSON = file('google-services.json')
     if (servicesJSON.text) {
