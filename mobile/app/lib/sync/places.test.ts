@@ -421,6 +421,19 @@ describe('when the public data holds a proposal (new-places.md 3.4)', () => {
     expect(await h.user.getMyPlace(id)).toMatchObject({ markVisited: null })
     expect([...(await h.user.visitedIds())]).toEqual([`ir-${id}`])
   })
+
+  it('AU-PLACE-04 a proposal first learnt of from E40 (made on another phone) that the active data already holds is matched at once: no square beside its public pin until the next start [REQ-23]', async () => {
+    const h = await make()
+    const elsewhere = newReportId(h.clock.now(), rand)
+    h.server.storeFromElsewhere({ v: 1, id: elsewhere, name: 'Wishing well', note: 'A small well under the oak, with a stone lid.', pos: { lat: 54.2, lon: -3.1, method: 'gps', accuracyM: 6 }, day: '2026-12-07', nearby: [] })
+    h.server.decide(elsewhere, 'accepted')
+    const data = dataHolding([elsewhere])
+    const outbox = new PlaceOutbox({ store: h.user, api: h.server.api(), clock: h.clock, log: quiet, account: () => h.state.account, enabled: () => true, places: () => data })
+    outbox.askForNews()
+    expect((await outbox.sendDue()).refreshed).toBe(true)
+    expect(await h.user.getMyPlace(elsewhere)).toMatchObject({ state: 'sent', onMap: 1 })
+    expect(placeStatus((await h.user.getMyPlace(elsewhere))!)).toMatchObject({ shown: 'on_map', square: false })
+  })
 })
 
 describe('removing a place (new-places.md 2.8)', () => {

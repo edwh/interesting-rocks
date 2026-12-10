@@ -182,6 +182,8 @@ export class AccountSide {
       trigger: () => this.engine?.trigger('enqueue'),
       clockCorrectionMs: () => this.skewMs,
       onMarksWritten: () => deps.onMarksChanged(),
+      // after each read of E40, so one learnt of from the server that the data already holds is never a square (3.4)
+      places: () => deps.places?.() ?? null,
     })
     deps.registry.prepend([new DeviceJob(this.device), new OutboxJob(this.outbox), new PhotosJob(this.photos), new PlacesJob(this.places), marks])
     this.engine = new SyncEngine({

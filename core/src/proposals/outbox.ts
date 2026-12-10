@@ -56,6 +56,11 @@ export interface PlaceOutboxDeps {
   clockCorrectionMs?: () => number
   /** A visited mark was written for a place that arrived (the marks store reads them again). */
   onMarksWritten?: () => void | Promise<void>
+  /**
+   * The active places database, or null while none is open. After each read of E40 the rows are matched with it (syncOnMap),
+   * so a proposal first learnt of from the server that the data already holds is never drawn beside its public pin.
+   */
+  places?: () => Pick<PlacesStore, 'numbersForIds' | 'byId' | 'info'> | null
 }
 
 export interface PlaceRun {
@@ -455,6 +460,9 @@ export class PlaceOutbox {
         }
       }
       run.refreshed = true
+      // rows learnt of just now (made on another phone) may already be in the public data (new-places.md 3.4)
+      const data = this.d.places?.() ?? null
+      if (data !== null) await this.syncOnMap(data)
       this.changed()
     } catch (e) {
       this.newsAsked = true
