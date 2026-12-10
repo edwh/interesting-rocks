@@ -8,9 +8,10 @@ import SettingRow from '~/components/settings/SettingRow.vue'
 import icon from '~/assets/brand/icon-192.png'
 import { createDevTaps } from './devTaps'
 
-export type AboutTarget = 'credits' | 'licences' | 'privacy' | 'source' | 'suggest' | 'developer'
+export type AboutTarget = 'credits' | 'licences' | 'privacy' | 'rules' | 'source' | 'suggest' | 'developer'
 
-const props = defineProps<{ version: string; dataDate: string | null; devOn: boolean; now: () => number }>()
+// `rules`: the row "Rules for photos" (page.rules.title, photos.md 9.2), shown only while the server has photos on.
+const props = withDefaults(defineProps<{ version: string; dataDate: string | null; devOn: boolean; now: () => number; rules?: boolean }>(), { rules: false })
 const emit = defineEmits<{ open: [target: AboutTarget]; 'dev-on': [] }>()
 
 const taps = createDevTaps(() => props.now())
@@ -38,6 +39,7 @@ function tapVersion(): void {
       <SettingRow :label="t('about.credits')" testid="about-credits" @open="emit('open', 'credits')" />
       <SettingRow :label="t('about.licences')" testid="about-licences" @open="emit('open', 'licences')" />
       <SettingRow :label="t('about.privacy')" testid="about-privacy" @open="emit('open', 'privacy')" />
+      <SettingRow v-if="rules" :label="t('page.rules.title')" testid="about-rules" @open="emit('open', 'rules')" />
       <SettingRow :label="t('about.source')" testid="about-source" @open="emit('open', 'source')" />
       <SettingRow v-if="devOn" :label="t('about.dev')" testid="about-dev" @open="emit('open', 'developer')" />
       <SettingRow :label="t('about.suggest')" testid="about-suggest" @open="emit('open', 'suggest')" />

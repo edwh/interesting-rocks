@@ -2490,6 +2490,11 @@ The "Advertising choices" row (decision I-38) stands before About, and only in a
 advertising kit where Google's consent kit says the person must be able to change their choice (in the UK and the
 European Economic Area, for example). It opens Google's own form; whatever is chosen there applies at once.
 
+The row `hidden_people_one` / `_other` with the button `unhide` (photos.md 9.2) stands after "Places on this phone", only
+while the server has photos on and the person has hidden somebody's photos ("Also hide photos by this person on this
+phone" in the report of a photo). "Show them again" brings every hidden person's photos back; the photos the person
+reported stay hidden. The lists are kept on the phone only (`ir.photos.hidden.v1`).
+
 Rules: every control applies at once and is remembered; Units and Online map detail change the map and list
 without a restart; "Online map detail" off removes the OpenStreetMap tiles and shows only the overview map
 (brief E, `WEB-064`). The Menu is not repeated here. Text size multiplies the root size by 1, 1.15 and 1.3 on top
@@ -2528,6 +2533,10 @@ Tests:
 
 Tapping the version row seven times in a row turns on the developer corner (S-23) and says `dev_on`. It is also on
 in debug builds. The "Suggest a data source" row is last and nothing else leads to it (section 1).
+
+While the server has photos on, a row `page.rules.title` ("Rules for photos") follows "Privacy notice" and opens the
+rules (`SETTINGS_RULES`): the words `page.rules.*` of the appendix, the same as the server's `/rules`, with the owner's
+contact (photos.md 9.3).
 
 **Credits and sources** (REQ-13): one scrolling page.
 
