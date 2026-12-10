@@ -7,7 +7,10 @@ import type {
   LinkRow,
   MyPhotoPatch,
   MyPhotoRow,
+  MyPlacePatch,
+  MyPlaceRow,
   NewMyPhotoRow,
+  NewMyPlaceRow,
   NewOutboxRow,
   NewReportRow,
   OrphanRow,
@@ -115,6 +118,32 @@ function toReport(r: Row): ReportRow {
     account: optStr(r.account),
   }
 }
+function toMyPlace(r: Row): MyPlaceRow {
+  return {
+    clientId: String(r.client_id),
+    account: optStr(r.account),
+    state: String(r.state),
+    body: String(r.body),
+    name: String(r.name),
+    layer: optStr(r.layer),
+    lat5: num(r.lat5),
+    lon5: num(r.lon5),
+    serverState: optStr(r.server_state),
+    reason: optStr(r.reason),
+    decidedDay: optStr(r.decided_day),
+    finalName: optStr(r.final_name),
+    finalLayer: optStr(r.final_layer),
+    finalLat5: optNum(r.final_lat5),
+    finalLon5: optNum(r.final_lon5),
+    onMap: num(r.on_map) === 1 ? 1 : 0,
+    markVisited: optStr(r.mark_visited),
+    attempts: num(r.attempts),
+    nextAttemptAt: optNum(r.next_attempt_at),
+    lastError: optStr(r.last_error),
+    createdAt: num(r.created_at),
+    updatedAt: num(r.updated_at),
+  }
+}
 function toMyPhoto(r: Row): MyPhotoRow {
   return {
     clientId: String(r.client_id),
@@ -201,6 +230,26 @@ const MY_PHOTO_COLUMNS = {
   thumb: 'thumb',
   record: 'record',
   credit: 'credit',
+} as const
+const MY_PLACE_COLUMNS = {
+  state: 'state',
+  body: 'body',
+  name: 'name',
+  layer: 'layer',
+  lat5: 'lat5',
+  lon5: 'lon5',
+  serverState: 'server_state',
+  reason: 'reason',
+  decidedDay: 'decided_day',
+  finalName: 'final_name',
+  finalLayer: 'final_layer',
+  finalLat5: 'final_lat5',
+  finalLon5: 'final_lon5',
+  onMap: 'on_map',
+  markVisited: 'mark_visited',
+  attempts: 'attempts',
+  nextAttemptAt: 'next_attempt_at',
+  lastError: 'last_error',
 } as const
 const OUTBOX_COLUMNS = { state: 'state', body: 'body', attempts: 'attempts', nextAttemptAt: 'next_attempt_at', lastError: 'last_error' } as const
 
@@ -413,6 +462,7 @@ class SqlUserStore implements UserStoreWithWipe {
       await tx.run(`INSERT OR IGNORE INTO accounts_aside(sync_id, since) SELECT DISTINCT sync_id, ? FROM marks_aside WHERE sync_id IS NOT ${OWNER}`, [now, OWNER_KEY])
       await tx.run(`INSERT OR IGNORE INTO accounts_aside(sync_id, since) SELECT DISTINCT account, ? FROM reports WHERE account IS NOT NULL AND account IS NOT ${OWNER}`, [now, OWNER_KEY])
       await tx.run(`INSERT OR IGNORE INTO accounts_aside(sync_id, since) SELECT DISTINCT account, ? FROM my_photos WHERE account IS NOT ${OWNER}`, [now, OWNER_KEY])
+      await tx.run(`INSERT OR IGNORE INTO accounts_aside(sync_id, since) SELECT DISTINCT account, ? FROM my_places WHERE account IS NOT NULL AND account IS NOT ${OWNER}`, [now, OWNER_KEY])
       await tx.run('UPDATE accounts_aside SET since = ? WHERE since IS NULL', [now])
       await tx.run(`DELETE FROM accounts_aside WHERE sync_id IS ${OWNER}`, [OWNER_KEY])
       const old = await tx.all<{ sync_id: string }>('SELECT sync_id FROM accounts_aside WHERE since <= ? ORDER BY sync_id LIMIT 500', [now - maxAgeMs])
@@ -422,6 +472,7 @@ class SqlUserStore implements UserStoreWithWipe {
         await tx.run('DELETE FROM reports WHERE account = ?', [id])
         // the photos' files go after, by PhotoOutbox.sweepFiles (a file is not a row of this database)
         await tx.run('DELETE FROM my_photos WHERE account = ?', [id])
+        await tx.run('DELETE FROM my_places WHERE account = ?', [id])
         await tx.run('DELETE FROM accounts_aside WHERE sync_id = ?', [id])
       }
       return old.length
@@ -529,6 +580,59 @@ class SqlUserStore implements UserStoreWithWipe {
   }
   async deleteMyPhoto(clientId: string): Promise<void> {
     await this.db.run('DELETE FROM my_photos WHERE client_id = ?', [clientId])
+  }
+
+  // ---- the places the person proposed (migration 6, new-places.md section 3.1) ------------------------------
+
+  async insertMyPlace(r: NewMyPlaceRow): Promise<void> {
+    if (r.account === null || r.account === '') throw new RangeError('a place is proposed only under a signed-in account')
+    if (!Number.isInteger(r.lat5) || !Number.isInteger(r.lon5)) throw new RangeError('the position of a proposed place is not integers of 1e-5 degree')
+    await this.db.run(
+      `INSERT INTO my_places(client_id, account, state, body, name, layer, lat5, lon5, server_state, reason, decided_day, final_name, final_layer, final_lat5, final_lon5, on_map, mark_visited, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        r.clientId, r.account, r.state, r.body, r.name, r.layer, r.lat5, r.lon5,
+        r.serverState ?? null, r.reason ?? null, r.decidedDay ?? null, r.finalName ?? null, r.finalLayer ?? null, r.finalLat5 ?? null, r.finalLon5 ?? null,
+        r.onMap ?? 0, r.markVisited ?? null, r.createdAt, r.createdAt,
+      ],
+    )
+  }
+  async getMyPlace(clientId: string): Promise<MyPlaceRow | null> {
+    const rows = await this.db.all('SELECT * FROM my_places WHERE client_id = ? LIMIT 1', [clientId])
+    return rows[0] === undefined ? null : toMyPlace(rows[0])
+  }
+  async listMyPlaces(o: { account?: string | null; states?: readonly string[]; limit: number }): Promise<MyPlaceRow[]> {
+    const limit = limitOf('listMyPlaces', o.limit, MAX_PAGE)
+    let sql = 'SELECT * FROM my_places WHERE 1 = 1'
+    const params: SqlValue[] = []
+    if (o.account === null) {
+      // signed out: the last account's (the one whose marks this phone holds), none when there is none
+      sql += ` AND account = ${OWNER}`
+      params.push(OWNER_KEY)
+    } else if (o.account !== undefined) {
+      sql += ' AND account = ?'
+      params.push(o.account)
+    }
+    if (o.states !== undefined) {
+      if (o.states.length === 0) return []
+      sql += ` AND state IN (${marks(o.states.length)})`
+      params.push(...o.states)
+    }
+    return (await this.db.all(`${sql} ORDER BY created_at DESC, client_id LIMIT ?`, [...params, limit])).map(toMyPlace)
+  }
+  async nextMyPlaceToSend(account: string, now: number): Promise<MyPlaceRow | null> {
+    const rows = await this.db.all(
+      'SELECT * FROM my_places WHERE state = ? AND account = ? AND (next_attempt_at IS NULL OR next_attempt_at <= ?) ORDER BY created_at, client_id LIMIT 1',
+      ['queued', account, now],
+    )
+    return rows[0] === undefined ? null : toMyPlace(rows[0])
+  }
+  async updateMyPlace(clientId: string, patch: MyPlacePatch, now: number): Promise<void> {
+    const s = setClause(patch, MY_PLACE_COLUMNS)
+    await this.db.run(`UPDATE my_places SET ${s.sql === '' ? '' : `${s.sql}, `}updated_at = ? WHERE client_id = ?`, [...s.params, now, clientId])
+  }
+  async deleteMyPlace(clientId: string): Promise<void> {
+    await this.db.run('DELETE FROM my_places WHERE client_id = ?', [clientId])
   }
 
   async insertOutbox(o: NewOutboxRow): Promise<void> {
@@ -736,7 +840,7 @@ class SqlUserStore implements UserStoreWithWipe {
 
   async wipeAll(): Promise<void> {
     await this.db.transaction(async (tx) => {
-      for (const table of ['visited', 'wishlist', 'marks_aside', 'accounts_aside', 'reports', 'my_photos', 'outbox', 'community_status', 'sync_state', 'alert_history', 'place_links', 'orphans', 'settings']) {
+      for (const table of ['visited', 'wishlist', 'marks_aside', 'accounts_aside', 'reports', 'my_photos', 'my_places', 'outbox', 'community_status', 'sync_state', 'alert_history', 'place_links', 'orphans', 'settings']) {
         await tx.run(`DELETE FROM ${table}`)
       }
     })

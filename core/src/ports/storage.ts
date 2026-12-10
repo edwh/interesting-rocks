@@ -288,6 +288,72 @@ export type NewMyPhotoRow = Pick<MyPhotoRow, 'clientId' | 'account' | 'reportCli
   Partial<Pick<MyPhotoRow, 'serverKey' | 'serverState' | 'reason' | 'credit'>>
 export type MyPhotoPatch = Partial<Pick<MyPhotoRow, 'state' | 'attempts' | 'lastError' | 'serverKey' | 'serverState' | 'reason' | 'file' | 'thumb' | 'record' | 'credit'>>
 
+/**
+ * A row of my_places (user database migration 6, new-places.md section 3.1): a place the person proposed, queued on this
+ * phone, sent, or learnt of from the server (E40) for one proposed on another phone. States: queued, sending, sent, failed,
+ * removing. Positions are integers of 1e-5 degree. The square pin and the card draw the final columns when set, else the
+ * sent ones.
+ */
+export type MyPlaceState = 'queued' | 'sending' | 'sent' | 'failed' | 'removing'
+export interface MyPlaceRow {
+  /** UUIDv7; the place id is 'ir-' followed by it. */
+  clientId: string
+  /** The syncId of the account it was written under; it is sent and shown only under that account (I-36). */
+  account: string | null
+  state: MyPlaceState | string
+  /** The E39 record as sent (canonical JSON text); for one learnt of from E40, that listing's item. */
+  body: string
+  name: string
+  /** null: "I am not sure". */
+  layer: string | null
+  lat5: number
+  lon5: number
+  /** pending, accepted, rejected, expired or taken_down, as the server last said; null until it has. */
+  serverState: string | null
+  /** The reviewer's reason (place_mine.reason.*) for a rejected or taken-down place. */
+  reason: string | null
+  decidedDay: string | null
+  finalName: string | null
+  finalLayer: string | null
+  finalLat5: number | null
+  finalLon5: number | null
+  /** 1 while the active places database holds 'ir-' || client_id: the square pin is then not drawn. */
+  onMap: 0 | 1
+  /** The day to mark it visited once it is on the map; null when done or not asked. */
+  markVisited: string | null
+  attempts: number
+  nextAttemptAt: number | null
+  /** As the report outbox's: JSON { code, status?, reason?, field?, at }. */
+  lastError: string | null
+  createdAt: number
+  updatedAt: number
+}
+export type NewMyPlaceRow = Pick<MyPlaceRow, 'clientId' | 'account' | 'state' | 'body' | 'name' | 'layer' | 'lat5' | 'lon5' | 'createdAt'> &
+  Partial<Pick<MyPlaceRow, 'serverState' | 'reason' | 'decidedDay' | 'finalName' | 'finalLayer' | 'finalLat5' | 'finalLon5' | 'onMap' | 'markVisited'>>
+export type MyPlacePatch = Partial<
+  Pick<
+    MyPlaceRow,
+    | 'state'
+    | 'body'
+    | 'name'
+    | 'layer'
+    | 'lat5'
+    | 'lon5'
+    | 'serverState'
+    | 'reason'
+    | 'decidedDay'
+    | 'finalName'
+    | 'finalLayer'
+    | 'finalLat5'
+    | 'finalLon5'
+    | 'onMap'
+    | 'markVisited'
+    | 'attempts'
+    | 'nextAttemptAt'
+    | 'lastError'
+  >
+>
+
 export interface OutboxRow {
   clientId: string
   /** 'suggestion' (further kinds come from api.md). */
@@ -445,6 +511,20 @@ export interface UserStore {
   nextMyPhotoToSend(account: string): Promise<MyPhotoRow | null>
   updateMyPhoto(clientId: string, patch: MyPhotoPatch, now: number): Promise<void>
   deleteMyPhoto(clientId: string): Promise<void>
+
+  // the places the person proposed (migration 6, new-places.md section 3.1)
+  /** account must be a syncId: places are proposed only while signed in. */
+  insertMyPlace(r: NewMyPlaceRow): Promise<void>
+  getMyPlace(clientId: string): Promise<MyPlaceRow | null>
+  /**
+   * Newest first, limit <= 500. `account` absent: every row. A syncId: that account's rows. null: the rows of the account whose
+   * marks this phone holds (sync_state marks.account, the last one signed in), none when there is none. states narrows further.
+   */
+  listMyPlaces(o: { account?: string | null; states?: readonly string[]; limit: number }): Promise<MyPlaceRow[]>
+  /** The oldest `queued` row of `account` whose next attempt is due at `now` (or never set). null when none. */
+  nextMyPlaceToSend(account: string, now: number): Promise<MyPlaceRow | null>
+  updateMyPlace(clientId: string, patch: MyPlacePatch, now: number): Promise<void>
+  deleteMyPlace(clientId: string): Promise<void>
 
   // community status cache
   /** Chunks of 500. */
