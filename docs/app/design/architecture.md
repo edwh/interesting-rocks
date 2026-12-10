@@ -419,7 +419,9 @@ for exactly `10.0.2.2`, `localhost` and `127.0.0.1`; `android/app/src/debug/Andr
 application at it. The main manifest has no `usesCleartextTraffic` and no network-security config, so a release
 build refuses all cleartext. The emulator reaches a test server on the build machine's loopback at `10.0.2.2`.
 Because the page is served from `https://localhost`, a WebView `fetch` to `http://10.0.2.2` would be blocked as
-mixed content; the explicit native `CapacitorHttp.request` of D-ARCH-05 is not. `check-apk.mjs` reads the merged
+mixed content; the explicit native `CapacitorHttp.request` of D-ARCH-05 is not. The photo upload is the one request the
+page makes itself (Uppy's XHR, photos.md section 3), so a debug or e2e build sets `android.allowMixedContent` (EM-PHOTO-01
+found the upload blocked on 10 December 2026; ST-CAPCFG-01); a release build does not. `check-apk.mjs` reads the merged
 manifest and fails a release if cleartext is allowed anywhere (CI section 5 of the research).
 
 ## 5. Application state
@@ -978,7 +980,7 @@ by `capacitor.config.ts`, by `android/app/build.gradle` (through `groovy.json.Js
 | `appId`, `appName`, `webDir` | from the identity file; `.output/public` |
 | `server.androidScheme` | `https` (the default), `allowNavigation` empty |
 | `android.appendUserAgent` | `InterestingRocks/<VERSION> (+https://interesting-rocks.org/)` |
-| `android.allowMixedContent` | `false` |
+| `android.allowMixedContent` | `true` for debug and e2e (the photo upload to a test server over http, D-ARCH-15), `false` for release |
 | `android.webContentsDebuggingEnabled` | `true` for debug and e2e, `false` for release |
 | `android.loggingBehavior` | `debug` for debug and e2e, `none` for release |
 | `plugins.SystemBars` | `{ insetsHandling: 'native' }` with `viewport-fit=cover` in the page and only `env(safe-area-inset-*)` in CSS (the reference app doubled insets with the default; TC and reference notes); checked by `EM-INSETS-01` on the emulator |

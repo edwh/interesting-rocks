@@ -33,7 +33,10 @@ const config: CapacitorConfig = {
   android: {
     // Identifies the app to map-tile servers and our own server, as their usage policies ask.
     appendUserAgent: `InterestingRocks/${version} (+${identity.websiteUrl})`,
-    allowMixedContent: false,
+    // A debug build's page (https://localhost) uploads photos with an XHR of its own to a test server at http://10.0.2.2
+    // (photos.md section 3; EM-PHOTO-01 found it blocked as mixed content): allowed there only. A release build allows none,
+    // and refuses cleartext anyway (D-ARCH-15).
+    allowMixedContent: !release,
     webContentsDebuggingEnabled: !release,
     loggingBehavior: release ? 'none' : 'debug',
     includePlugins: plugins,
