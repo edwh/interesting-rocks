@@ -9,6 +9,7 @@ import type { LatLon } from '@rocks/core/geo'
 import { t } from '@rocks/core/text'
 import { useAlertsChrome } from '~/composables/useAlertsChrome'
 import { useServices } from '~/composables/useServices'
+import { COUNTRY_VIEW, outsideMapArea, outsidePlacesArea } from '~/lib/map/rules'
 import { useMapFeed } from '~/lib/map/useMapFeed'
 import { nearestPlaceNamer } from '~/lib/position/nearestPlace'
 import { steadyPosition } from '~/lib/position/steady'
@@ -177,6 +178,22 @@ export function useMapScreen() {
 
   // ---- Locate and My location -------------------------------------------------------------------------------
 
+  /** The whole country, as at the first start. */
+  function showCountry(): void {
+    const [[minLat, minLon], [maxLat, maxLon]] = COUNTRY_VIEW.bounds
+    applyMove({ kind: 'fit', bounds: { minLat, minLon, maxLat, maxLon }, padding: COUNTRY_VIEW.padding })
+  }
+  /**
+   * The person is outside the map's area (ux.md S-04): the map is not sent towards them, it shows the whole country,
+   * and a note says where the places are (once while it is still showing).
+   */
+  function farAway(): void {
+    const text = t('loc.far')
+    if (ui.currentToast?.text !== text) ui.toast(text)
+    showCountry()
+  }
+  const farFix = (): boolean => location.fix !== null && outsideMapArea(location.fix.lat, location.fix.lon)
+
   const locateFlow = new LocateFlow(
     {
       state: () => ({ permission: location.permission, status: location.status, fix: location.fix, follow: location.follow }),
@@ -199,6 +216,7 @@ export function useMapScreen() {
         await ui.confirm({ title: t('loc.denied_title'), body: t('loc.denied_body'), confirmLabel: t('common.ok'), cancelLabel: t('common.close') })
       },
       offNote: () => void ui.toast(t('loc.off_body')),
+      far: () => farAway(),
     },
     (fix, minZoom) => commands.flyTo([fix.lat, fix.lon], minZoom),
     () => (location.fix === null ? null : { lat: location.fix.lat, lon: location.fix.lon }),
@@ -216,7 +234,29 @@ export function useMapScreen() {
 
   // ---- Places near ---------------------------------------------------------------------------------------------
 
-  const near = useNear({ ensureLocation: () => locateFlow.ensure(), onMove: applyMove, stopFollowing: () => location.setFollow(false) })
+  const near = useNear({ ensureLocation: () => locateFlow.ensure(), onMove: applyMove, stopFollowing: () => location.setFollow(false), farAway })
+
+  // ---- the offer of alerts after Locate ----------------------------------------------------------------------
+
+  // The one-time card offering alerts comes when the tap has finished (I-27): a tap that waits for the first position
+  // is finished by it. A person outside the map's area is not offered alerts (S-04); a later tap inside it may be.
+  let offerOnFix = false
+  function offerIfNear(): void {
+    if (!farFix()) alertsChrome.locateUsed?.()
+  }
+  function locateTapped(): void {
+    if (locateFlow.awaitingFix) offerOnFix = true
+    else offerIfNear()
+  }
+  watch(
+    () => location.fix,
+    (f) => {
+      if (!offerOnFix || f === null) return
+      offerOnFix = false
+      offerIfNear()
+    },
+    { flush: 'post' },
+  )
 
   // ---- the numbers on the buttons ----------------------------------------------------------------------------
 
@@ -285,7 +325,13 @@ export function useMapScreen() {
     zoomIn: () => mapStore.zoomIn(),
     zoomOut: () => mapStore.zoomOut(),
     // When the tap has finished (its explainer and question too), the one-time card offering alerts may show (I-27).
-    onLocate: () => void locateFlow.tap().then(() => alertsChrome.locateUsed?.()),
+    onLocate: () => void locateFlow.tap().then(locateTapped),
+    // The view's centre is outside the places' area: an empty view there says where they are, with a button (S-03).
+    farView: computed(() => {
+      const c = view.value?.centre
+      return c !== undefined && outsidePlacesArea(c[0], c[1])
+    }),
+    showPlaces: showCountry,
     onSelect, onChoose, onEmptyTap, offlineInfo,
     busy: computed(() => mapStore.busy),
     overviewOff: computed(() => mapStore.overviewOff),

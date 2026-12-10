@@ -19,6 +19,7 @@ import { useConnectivityStore } from '~/stores/connectivity'
 import { useDataStore } from '~/stores/data'
 import { useMapStore } from '~/stores/map'
 import { useFiltersStore } from '~/stores/filters'
+import { useLocationStore } from '~/stores/location'
 import { useUiStore } from '~/stores/ui'
 import Page from './index.vue'
 
@@ -164,7 +165,80 @@ describe('map screen', () => {
     expect(used).toBe(0)
     ui.answerDialog('confirm')
     await flushPromises()
+    // The tap is finished by the first position (I-26), which says whether the person is near the places (S-04).
+    expect(used).toBe(0)
+    fake.fakes.position.emit({ lat: 54.328, lon: -2.7285, accuracyM: 10, atMs: 0 })
+    await flushPromises()
     expect(used).toBe(1)
+  })
+
+  it('CT-PAGE-10 a person far from the places taps Locate: the note, the whole country, no following and no offer of alerts; once in Kendal the button follows [REQ-06][REQ-12]', async () => {
+    w.unmount()
+    let used = 0
+    const chrome: AlertsChrome = { menuState: ref('off'), exploring: ref(false), stop: () => undefined, locateUsed: () => void used++ }
+    w = mount(Page, { attachTo: document.body, global: { plugins: [kit.pinia], provide: { [SERVICES_KEY as symbol]: kit.services, [ALERTS_CHROME_KEY as symbol]: chrome } } })
+    await flushPromises()
+    const moves: string[] = []
+    useMapStore(kit.pinia).bind({ flyTo: (p) => void moves.push(`fly ${p[0]}`), fit: (b) => void moves.push(`fit ${b.minLat} ${b.minLon} ${b.maxLat} ${b.maxLon}`), zoomBy: () => undefined })
+    const ui = useUiStore()
+    const location = useLocationStore()
+    const nyc = (i: number) => ({ lat: 40.7128 + i * 0.001, lon: -74.006, accuracyM: 10, atMs: Date.now() })
+    fake.fakes.position.setPermission('granted')
+    await w.get('[data-testid=map-locate]').trigger('click')
+    await flushPromises()
+    fake.fakes.position.emit(nyc(0))
+    await flushPromises()
+    expect(ui.toasts.map((x) => x.text)).toEqual([t('loc.far')])
+    expect(moves).toEqual(['fit 49.9 -8.2 60.9 1.8'])
+    expect(location.follow).toBe(false)
+    expect(used).toBe(0)
+    for (let i = 1; i <= 3; i++) {
+      fake.fakes.position.emit(nyc(i))
+      await flushPromises()
+    }
+    expect(moves).toHaveLength(1)
+    expect(ui.toasts).toHaveLength(1)
+    // a later tap does the same again, and still offers nothing
+    await w.get('[data-testid=map-locate]').trigger('click')
+    await flushPromises()
+    expect(moves).toEqual(['fit 49.9 -8.2 60.9 1.8', 'fit 49.9 -8.2 60.9 1.8'])
+    expect(location.follow).toBe(false)
+    expect(used).toBe(0)
+    // the person has travelled
+    fake.fakes.position.emit({ lat: 54.328, lon: -2.7285, accuracyM: 10, atMs: Date.now() })
+    await flushPromises()
+    await w.get('[data-testid=map-locate]').trigger('click')
+    await flushPromises()
+    expect(location.follow).toBe(true)
+    expect(moves.at(-1)).toBe('fly 54.328')
+    expect(used).toBe(1)
+  })
+
+  it('CT-PAGE-11 an empty view over the near Continent says where the places are and its button shows the whole country; an empty view inside their area keeps the ordinary note [REQ-03]', async () => {
+    const store = {
+      info: { dataVersion: 'v1', layers: [] },
+      countBox: async () => 0,
+      search: async () => ({ ns: [], truncated: false }),
+      byId: async () => null,
+      namesForNumbers: async () => new Map(),
+    }
+    useDataStore(kit.pinia).places = store as unknown as PlacesStore
+    const map = useMapStore(kit.pinia)
+    const moves: string[] = []
+    map.bind({ flyTo: () => undefined, fit: (b) => void moves.push(`fit ${b.minLat} ${b.minLon} ${b.maxLat} ${b.maxLon}`), zoomBy: () => undefined })
+    map.view = { centre: [48.8566, 2.3522], zoom: 15, box: { la0: 4885000, la1: 4886000, lo0: 234000, lo1: 236000 } }
+    await flushPromises()
+    fake.fakes.clock.advance(300) // the count follows the map a moment after it stops
+    await flushPromises()
+    expect(w.get('[data-testid=map-empty-hint]').text()).toContain(t('map.empty_far'))
+    await w.get('[data-testid=map-empty-far]').trigger('click')
+    expect(moves).toEqual(['fit 49.9 -8.2 60.9 1.8'])
+    map.view = { centre: [55.8, 1.0], zoom: 15, box: { la0: 5579000, la1: 5581000, lo0: 99000, lo1: 101000 } }
+    await flushPromises()
+    fake.fakes.clock.advance(300)
+    await flushPromises()
+    expect(w.get('[data-testid=map-empty-hint]').text()).toBe(t('map.empty_hint'))
+    expect(w.find('[data-testid=map-empty-far]').exists()).toBe(false)
   })
 
   it('CT-PAGE-07 a start point saved earlier is restored with its name in the field [REQ-04]', async () => {

@@ -43,6 +43,7 @@ async function start(o: { position?: [number, number] | null } = {}) {
           ensureLocation: async () => (located++, true),
           onMove: (m) => (moves.push(m), log.push('move')),
           stopFollowing: () => log.push('stop following'),
+          farAway: () => log.push('far'),
         })
         return () => h('div')
       },
@@ -157,5 +158,33 @@ describe('useNear', () => {
     c.api.pick({ kind: 'mine' })
     await flushPromises()
     expect(c.log).not.toContain('stop following')
+  })
+
+  it('AU-NEAR-10 My location for a person outside the map\'s area: the note, no start point and so no empty circle, and no move to them [REQ-04][REQ-06]', async () => {
+    const a = await start({ position: [40.7128, -74.006] })
+    a.api.pick({ kind: 'mine' })
+    await flushPromises()
+    expect(a.log).toEqual(['far'])
+    expect(a.filters.filters.near.mode).toBe('off')
+    expect(a.api.near.value).toBeNull()
+    expect(a.moves).toEqual([])
+    // the position came after the choice: the same, once the far position is known (one screen at a time: they share
+    // the stores)
+    for (const w of wrappers.splice(0)) w.unmount()
+    const b = await start({ position: null })
+    b.api.pick({ kind: 'mine' })
+    await flushPromises()
+    expect(b.filters.filters.near.mode).toBe('me')
+    b.fake.state.position = [40.7128, -74.006]
+    await flushPromises()
+    expect(b.log).toEqual(['far'])
+    expect(b.filters.filters.near.mode).toBe('off')
+    expect(b.moves).toEqual([])
+    // inside the area (Paris is, though it has no places): My location as before
+    const c = await start({ position: [48.8566, 2.3522] })
+    c.api.pick({ kind: 'mine' })
+    await flushPromises()
+    expect(c.filters.filters.near.mode).toBe('me')
+    expect(c.log).not.toContain('far')
   })
 })

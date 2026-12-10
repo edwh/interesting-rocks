@@ -64,6 +64,20 @@ describe('MapPills', () => {
     expect(['stop-exploring', 'open-offline-info', 'clear-search', 'dismiss-overview'].map((e) => w.emitted(e)?.length)).toEqual([1, 1, 1, 1])
     expect(w.get('[data-testid=map-search-chip-clear]').attributes('aria-label')).toBe(t('map.search_chip_clear'))
   })
+
+  it('CT-PILLS-03 an empty view outside the places\' area says where they are, with a button that asks for them; inside it the ordinary note, with no button [REQ-03]', async () => {
+    const far = pills({ empty: true, far: true })
+    expect(far.get('[data-testid=map-empty-hint]').text()).toContain(t('map.empty_far'))
+    expect(far.get('[data-testid=map-empty-hint]').text()).not.toContain(t('map.empty_hint'))
+    expect(far.get('[data-testid=map-empty-far]').text()).toBe(t('map.empty_far_show'))
+    await far.get('[data-testid=map-empty-far]').trigger('click')
+    expect(far.emitted('show-places')).toHaveLength(1)
+    const near = pills({ empty: true, far: false })
+    expect(near.get('[data-testid=map-empty-hint]').text()).toBe(t('map.empty_hint'))
+    expect(near.find('[data-testid=map-empty-far]').exists()).toBe(false)
+    // a view outside the area with places in it (none today, but a layer may have some) shows no note at all
+    expect(pills({ empty: false, far: true }).find('[data-testid=map-empty-hint]').exists()).toBe(false)
+  })
 })
 
 describe('MapTopBar', () => {

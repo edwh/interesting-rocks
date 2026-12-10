@@ -19,6 +19,7 @@ function flow(loc: FakeLocation, o: { allow?: boolean; fix?: { lat: number; lon:
     explain: async () => (seen.push('explain'), o.allow ?? true),
     denied: async () => void seen.push('denied'),
     offNote: () => void seen.push('off'),
+    far: () => void seen.push('far'),
   }
   const centred: { fix: { lat: number; lon: number }; minZoom: number }[] = []
   const at = { fix: o.fix === undefined ? { lat: 54, lon: -2 } : o.fix }
@@ -183,5 +184,70 @@ describe('Zoom to me (I-26)', () => {
     w.f.onFix()
     expect(w.centred).toEqual([{ fix: { lat: 50, lon: -4 }, minZoom: 15 }])
     expect(loc.calls).toEqual(['follow'])
+  })
+})
+
+// A person far from the places (ux.md S-04): the map cannot show where they are, so it is not sent there.
+describe('far from the places', () => {
+  const NEW_YORK = { lat: 40.7128, lon: -74.006 }
+  const KENDAL = { lat: 54.328, lon: -2.7285 }
+
+  it('AU-LOCFLOW-11 a tap with a position outside the map\'s area shows the whole country with the note, does not follow, and a later tap does the same [REQ-06]', async () => {
+    const loc = new FakeLocation(fixed, 'granted')
+    const { f, seen, centred, at } = flow(loc, { fix: NEW_YORK })
+    await f.tap()
+    expect(seen).toEqual(['far'])
+    expect(centred).toEqual([])
+    expect(loc.calls).toEqual([])
+    await f.tap()
+    expect(seen).toEqual(['far', 'far'])
+    expect(loc.calls).toEqual([])
+    // the person has travelled: the button works as it always has
+    at.fix = KENDAL
+    await f.tap()
+    expect(centred).toEqual([{ fix: KENDAL, minZoom: 15 }])
+    expect(loc.calls).toEqual(['follow'])
+    expect(seen).toEqual(['far', 'far'])
+  })
+
+  it('AU-LOCFLOW-12 a tap that waits for the first position, which is outside the map\'s area: the note and the whole country, no following [REQ-06]', async () => {
+    const loc = new FakeLocation(unasked, 'prompt')
+    const { f, seen, centred, at } = flow(loc, { fix: null })
+    await f.tap()
+    expect(f.awaitingFix).toBe(true)
+    at.fix = NEW_YORK
+    f.onFix()
+    expect(f.awaitingFix).toBe(false)
+    expect(seen).toEqual(['explain', 'far'])
+    expect(centred).toEqual([])
+    expect(loc.calls).toEqual(['refresh', 'request'])
+    f.onFix()
+    expect(seen).toEqual(['explain', 'far'])
+  })
+
+  it('AU-LOCFLOW-13 while following, a position outside the map\'s area ends the following with the note, once [REQ-06]', () => {
+    const loc = new FakeLocation({ ...fixed, follow: true }, 'granted')
+    const { f, seen, at } = flow(loc, { fix: KENDAL })
+    f.onFix()
+    expect(seen).toEqual([])
+    at.fix = NEW_YORK
+    f.onFix()
+    expect(seen).toEqual(['far'])
+    expect(loc.calls).toEqual(['unfollow'])
+    loc.input = { ...fixed, follow: false }
+    f.onFix()
+    f.onFix()
+    expect(seen).toEqual(['far'])
+    expect(loc.calls).toEqual(['unfollow'])
+  })
+
+  it('AU-LOCFLOW-14 a start with location allowed and the first position outside the map\'s area leaves the map alone and says nothing (the person asked for nothing) [REQ-06]', () => {
+    const loc = new FakeLocation({ ...unasked, permission: 'granted', status: 'waiting' }, 'granted')
+    const { f, seen, centred, at } = flow(loc, { fix: null })
+    f.armStart()
+    at.fix = NEW_YORK
+    f.onFix()
+    expect(centred).toEqual([])
+    expect(seen).toEqual([])
   })
 })

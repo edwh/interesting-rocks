@@ -2,6 +2,7 @@
 // after the explainer and only when the person has asked for it. The location store is behind a small interface so
 // this can be tested with a fake; the page gives it the real store and the dialogs.
 import type { PositionPermission } from '@rocks/core/ports'
+import { outsideMapArea } from '~/lib/map/rules'
 import { locateState, locateTap } from './locate'
 import type { LocateInput } from './locate'
 
@@ -21,7 +22,11 @@ export interface LocateDialogs {
   denied(): Promise<void>
   /** The phone's location is switched off: a snackbar. */
   offNote(): void
+  /** The person is outside the map's area (ux.md S-04): the note `loc.far`, and the whole country shown. */
+  far(): void
 }
+
+const isFar = (fix: { lat: number; lon: number }): boolean => outsideMapArea(fix.lat, fix.lon)
 
 /** Locate centres at this zoom or closer (S-04). */
 const LOCATE_ZOOM = 15
@@ -49,17 +54,38 @@ export class LocateFlow {
     if (this.pending === null && this.fixOf() === null) this.pending = 'start'
   }
 
-  /** A fix arrived (the page calls this on every fix; only the first after arming does anything). */
+  /** A tap is waiting for its first fix, which will finish it. */
+  get awaitingFix(): boolean {
+    return this.pending === 'tap'
+  }
+
+  /**
+   * A fix arrived (the page calls this on every fix). The first after arming finishes the tap or the start; and while
+   * the map follows, a fix outside the map's area ends the following with the note (S-04: positions can jump).
+   */
   onFix(): void {
     const p = this.pending
     const fix = this.fixOf()
-    if (p === null || fix === null) return
+    if (fix === null) return
+    if (p === null) {
+      if (this.location.state().follow && isFar(fix)) {
+        this.location.setFollow(false)
+        this.dialogs.far()
+      }
+      return
+    }
     this.pending = null
     if (p === 'tap') this.follow(fix)
-    else if (!this.startBlocked()) this.centreOn(fix, LOCATE_ZOOM)
+    else if (!this.startBlocked() && !isFar(fix)) this.centreOn(fix, LOCATE_ZOOM)
   }
 
+  /** Centres on the person and follows; a person the map cannot show is told so and shown the whole country instead. */
   private follow(fix: { lat: number; lon: number }): void {
+    if (isFar(fix)) {
+      if (this.location.state().follow) this.location.setFollow(false)
+      this.dialogs.far()
+      return
+    }
     this.centreOn(fix, LOCATE_ZOOM)
     this.location.setFollow(true)
   }
@@ -98,8 +124,8 @@ export class LocateFlow {
         break
       case 'follow': {
         const fix = this.fixOf()
-        if (fix !== null) this.centreOn(fix, LOCATE_ZOOM)
-        this.location.setFollow(true)
+        if (fix !== null) this.follow(fix)
+        else this.location.setFollow(true)
         break
       }
       case 'stop':

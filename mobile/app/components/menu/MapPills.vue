@@ -11,10 +11,12 @@ defineProps<{
   offline: boolean
   searchText: string
   empty: boolean
+  /** The view's centre is outside the places' area (the near Continent, the open sea): the empty note says where they are. */
+  far?: boolean
   loading: boolean
   overviewOff: boolean
 }>()
-const emit = defineEmits<{ 'stop-exploring': []; 'open-offline-info': []; 'clear-search': []; 'dismiss-overview': [] }>()
+const emit = defineEmits<{ 'stop-exploring': []; 'open-offline-info': []; 'clear-search': []; 'dismiss-overview': []; 'show-places': [] }>()
 </script>
 
 <template>
@@ -29,7 +31,10 @@ const emit = defineEmits<{ 'stop-exploring': []; 'open-offline-info': []; 'clear
       <button type="button" class="pill-btn" data-testid="map-search-chip-clear" :aria-label="t('map.search_chip_clear')" @click="emit('clear-search')"><Icon name="close" :size="20" /></button>
     </div>
     <button v-if="overviewOff" type="button" class="pill pill-btn-whole" data-testid="map-overview-off" @click="emit('dismiss-overview')">{{ t('map.overview_off') }}</button>
-    <p v-if="empty" class="pill hint" data-testid="map-empty-hint" role="status">{{ t('map.empty_hint') }}</p>
+    <div v-if="empty" class="pill hint" data-testid="map-empty-hint">
+      <span role="status">{{ far ? t('map.empty_far') : t('map.empty_hint') }}</span>
+      <button v-if="far" type="button" class="pill-btn show" data-testid="map-empty-far" @click="emit('show-places')">{{ t('map.empty_far_show') }}</button>
+    </div>
     <p v-if="loading" class="pill loading" data-testid="map-loading" role="status">{{ t('map.loading') }}</p>
   </div>
 </template>
@@ -45,4 +50,5 @@ const emit = defineEmits<{ 'stop-exploring': []; 'open-offline-info': []; 'clear
 .pill-btn-whole { min-height: var(--target); cursor: pointer; }
 .clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hint, .loading { align-self: center; }
+.show { font-weight: 600; text-decoration: underline; flex: none; }
 </style>

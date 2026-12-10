@@ -1,7 +1,8 @@
 // "Places near" for the page (ux.md S-06): the typed text, the places offered while typing, the explicit lookup, the
 // start point chosen and its distance. It turns the FromBar's events into filters-store calls and map moves. Nothing
 // is sent while typing; the lookup goes out only when asked for (D-UX-25).
-import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { outsideMapArea } from '~/lib/map/rules'
 import type { LatLon } from '@rocks/core/geo'
 import type { GeoHit } from '@rocks/core/ports'
 import { t } from '@rocks/core/text'
@@ -24,7 +25,11 @@ export interface NearDeps {
    * the next fix would bring it back to the person and the circle would be off screen.
    */
   stopFollowing: () => void
+  /** The person is outside the map's area (ux.md S-04): the note `loc.far`, and the whole country shown. */
+  farAway: () => void
 }
+
+const isFar = (p: LatLon | null): boolean => p !== null && outsideMapArea(p[0], p[1])
 
 export function useNear(d: NearDeps) {
   const { geocoder, log } = useServices()
@@ -75,16 +80,33 @@ export function useNear(d: NearDeps) {
   }
 
   function fitCircle(): void {
+    if (isFar(position.value)) return
     const a = area.value
     if (a !== null) d.onMove(moveForNear(a.centre, a.radiusM))
   }
 
+  // My location chosen before the position was known, and the position is outside the map's area: the same as choosing
+  // it there (S-06).
+  watch(
+    () => filters.filters.near.mode === 'me' && isFar(position.value),
+    (far) => {
+      if (!far) return
+      filters.clearNear()
+      d.farAway()
+    },
+  )
+
   function pick(p: StartPoint): void {
     if (p.kind === 'mine') {
       text.value = ''
-      filters.setNearMe()
-      void d.ensureLocation().then(() => fitCircle())
-      fitCircle()
+      if (isFar(position.value)) {
+        // A circle round a person the map cannot show would be empty and out of reach: say where the places are instead.
+        d.farAway()
+      } else {
+        filters.setNearMe()
+        void d.ensureLocation().then(() => fitCircle())
+        fitCircle()
+      }
     } else if (p.kind === 'place') {
       const ll: LatLon = [p.lat5 / 100_000, p.lon5 / 100_000]
       text.value = p.label
