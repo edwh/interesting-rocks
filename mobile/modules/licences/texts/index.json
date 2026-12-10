@@ -1,6 +1,8 @@
 {
  "@protomaps/basemaps": "protomaps.txt",
  "pmtiles": "protomaps.txt",
+ "mime-match": "isc-mime-match.txt",
+ "wildcard": "mit-wildcard.txt",
  "@sqlite.org/sqlite-wasm": "apache-2.0.txt",
  "ir-data": "../../../../LICENSE",
  "ir-alerts": "../../../../LICENSE"
