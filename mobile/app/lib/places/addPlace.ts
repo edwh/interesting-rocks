@@ -8,7 +8,7 @@ import type { Prefs } from '@rocks/core/ports'
 import { PLACE_AGREEMENT_PREF, needsPlaceAgreement, type PlaceAgreement, type ProposalPos } from '@rocks/core/proposals'
 import { t } from '@rocks/core/text'
 import type { AccountAccess } from '~/lib/account/access'
-import type { useUiStore } from '~/stores/ui'
+import type { DialogSpec, useUiStore } from '~/stores/ui'
 
 type Ui = Pick<ReturnType<typeof useUiStore>, 'openLayer' | 'toast'>
 
@@ -38,6 +38,38 @@ export function pickNewPlace(ui: Ui, onPlaced: (pos: ProposalPos) => void, start
   ui.openLayer(LAYER.PICK, { key: NEW_PLACE_KEY, props: { mode: 'new', start, onPlaced } })
 }
 
+// Back on the form with anything typed asks propose.discard_* (ux.md S-26 "Closing"). The guard is given when the layer is
+// opened, before the form exists, so the form registers what it has entered here.
+let formEntered: () => boolean = () => false
+/** The form tells the guard whether anything is entered. Returns the function that stops it. */
+export function registerProposeGuard(entered: () => boolean): () => void {
+  formEntered = entered
+  return () => {
+    if (formEntered === entered) formEntered = () => false
+  }
+}
+
+/** "Throw this place away?" */
+export function discardPlaceSpec(): DialogSpec {
+  return {
+    title: t('propose.discard_title'),
+    body: t('propose.discard_body'),
+    confirmLabel: t('propose.discard_drop'),
+    cancelLabel: t('propose.discard_back'),
+    destructive: true,
+  }
+}
+
+/** Opens the form on a position placed in pick mode. */
+export function openProposeForm(ui: Ui, pos: ProposalPos): void {
+  ui.openLayer(LAYER.PROPOSE, {
+    key: NEW_PLACE_KEY,
+    props: { pos },
+    guard: () => (formEntered() ? 'confirm' : 'ok'),
+    guardSpec: { dialog: discardPlaceSpec() },
+  })
+}
+
 /** Starts Add a place. Resolves once pick mode is open ('picking'; the form follows it), or when the person stopped before. */
 export async function startAddPlace(d: AddPlaceDeps): Promise<'picking' | 'noserver' | 'signed_out' | 'not_agreed'> {
   if (!d.access.configured.value) {
@@ -49,6 +81,6 @@ export async function startAddPlace(d: AddPlaceDeps): Promise<'picking' | 'noser
     if (!(await d.access.requireSignIn('place'))) return 'signed_out'
   }
   if ((await ensurePlaceAgreement(d)) === null) return 'not_agreed'
-  pickNewPlace(d.ui, (pos) => d.ui.openLayer(LAYER.PROPOSE, { key: NEW_PLACE_KEY, props: { pos } }))
+  pickNewPlace(d.ui, (pos) => openProposeForm(d.ui, pos))
   return 'picking'
 }
