@@ -7,6 +7,7 @@ let log: FakeLog
 let toasts: string[]
 let shown: { id: string; lat: number; lon: number }[]
 let signIns: string[]
+let screens: string[]
 let debugs: [string, Record<string, string>][]
 let deps: LinkDeps
 
@@ -15,6 +16,7 @@ beforeEach(() => {
   toasts = []
   shown = []
   signIns = []
+  screens = []
   debugs = []
   deps = {
     config: { serverUrl: 'https://rocks.example.test/', build: 'debug', websiteUrl: 'https://edwh.github.io/interesting-rocks/', scheme: 'interestingrocks' },
@@ -22,7 +24,7 @@ beforeEach(() => {
     toast: (t) => void toasts.push(t),
     findPlace: async (id) => (id === 'wells-01' ? { lat: 51.2, lon: -2.64 } : null),
     showPlace: async (id, ll) => void shown.push({ id, ...ll }),
-    signIn: async (token) => void signIns.push(token),
+    signIn: { show: async () => void screens.push('signin'), approve: async (token) => void signIns.push(token) },
     debug: async (command, params) => void debugs.push([command, params]),
   }
 })
@@ -57,6 +59,37 @@ describe('link opener', () => {
   it('AU-LINK-06 a sign-in link on the configured server hands its token to the sign-in seam [REQ-07]', async () => {
     await createLinkOpener(deps)('https://rocks.example.test/signin?t=abcdefghijklmnop1234')
     expect(signIns).toEqual(['abcdefghijklmnop1234'])
+  })
+
+  it('AU-LINK-11 a sign-in link shows the sign-in screen and starts the approval without waiting for it: at a cold start the approval can only finish after start-up does, and start-up waits for the link [REQ-07]', async () => {
+    const order: string[] = []
+    let approved = ''
+    deps.signIn = {
+      show: async () => void order.push('show'),
+      // never answers, as at a cold start, where the account side is built only after the link has been opened
+      approve: (token) => {
+        order.push('approve')
+        approved = token
+        return new Promise<void>(() => undefined)
+      },
+    }
+    await createLinkOpener(deps)('https://rocks.example.test/signin?t=abcdefghijklmnop1234')
+    expect(order).toEqual(['show', 'approve'])
+    expect(approved).toBe('abcdefghijklmnop1234')
+  })
+
+  it('AU-LINK-12 an approval that fails later is logged without the token and troubles nobody; a sign-in screen that cannot be shown starts no approval [REQ-07]', async () => {
+    deps.signIn = { show: async () => undefined, approve: async () => { throw new Error('the account side broke') } }
+    await createLinkOpener(deps)('https://rocks.example.test/signin?t=abcdefghijklmnop1234')
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(log.find('could not be approved')).toHaveLength(1)
+    expect(JSON.stringify(log.entries())).not.toContain('abcdefghijklmnop1234')
+    const started: string[] = []
+    deps.signIn = { show: async () => { throw new Error('no router') }, approve: async (t) => void started.push(t) }
+    await createLinkOpener(deps)('https://rocks.example.test/signin?t=abcdefghijklmnop1234')
+    expect(started).toEqual([])
+    expect(log.find('could not be opened')).toHaveLength(1)
   })
 
   it('AU-LINK-07 with no sign-in seam (milestone 1) a sign-in link is ignored and logged without its token [REQ-07]', async () => {

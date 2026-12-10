@@ -201,10 +201,11 @@ export class Boot {
       log.warn('boot', 'marks could not be loaded, pins drawn without badges', { error: errText(e) })
     }
 
-    // Step 7: the link the app was opened with, then ready.
+    // Step 7: the link the app was opened with, then ready. Whatever opening it does, the start never waits for it for
+    // ever: a link that has not opened in the time allowed is left to finish by itself.
     const link = this.heldLaunch
     this.heldLaunch = null
-    if (link !== null) await this.safe(() => this.d.openLink(link), undefined, 'launch link could not be opened')
+    if (link !== null) await this.openLaunch(link)
     this.setStage('ready')
     beacon.emit('app-ready')
     this.markReady()
@@ -212,6 +213,20 @@ export class Boot {
 
   private heldLaunch: string | null = null
   private launched = false
+
+  /** Opens the launch link, logged and ignored if it throws or gives no answer in time. The link itself is never logged. */
+  private async openLaunch(link: string): Promise<void> {
+    let cancel: () => void = () => undefined
+    const timeout = new Promise<'timeout'>((resolve) => {
+      cancel = this.d.clock.after(this.d.delays.launchLinkMs, () => resolve('timeout'))
+    })
+    try {
+      const r = await Promise.race([this.safe(() => this.d.openLink(link), undefined, 'launch link could not be opened').then(() => 'ok' as const), timeout])
+      if (r === 'timeout') this.d.log.warn('boot', 'launch link gave no answer, left to finish by itself')
+    } finally {
+      cancel()
+    }
+  }
 
   /** The system opened the app with a link (a place link, a sign-in link): the first-start offer then waits (I-27). */
   openedByLink(): boolean {

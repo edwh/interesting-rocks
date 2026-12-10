@@ -519,11 +519,13 @@ sign-in state, the position or the alerts plugin.
 | 4 | A | Open the user database and migrate. | `userdb-open` |
 | 5 | A | Mount the map shell with the plain background at once; start `OverviewBaseLayer` (6 MB, plain `fetch`). Start `PointsStore.load()` then `ClusterClient.init()`. The map is usable (pan, zoom, own position) before pins arrive. | `map-shell`, then `pins-ready` with `n`, `ms` |
 | 6 | A | Load `marks` and compute the visited and wanted row sets (`PlacesDb.rowsForIds`), then `ClusterClient.filter` | `marks-ready` |
-| 7 | A | Act on the launch URL if any (`openLink`). Resolve `api.ready()`. | `app-ready` |
+| 7 | A | Act on the launch URL if any (`openLink`), for at most `launchLinkMs` (10 s). Resolve `api.ready()`. A sign-in link (decision I-39) shows the sign-in screen and starts the approval without waiting for it: the approval needs the account side, which is built in step 8. | `app-ready` |
 | 8 | B | After `app:mounted` and either `pins-ready` or 3 s: `DeviceIdentity.ensure()` if online and a server is set; `SyncEngine.start()`; `position.permission()` (never prompts); `alerts.status()`; native outbox drain; trim the log | `stage-b-done` |
 
 Steps 3 and 4 run in parallel; step 5 starts as soon as step 3 finishes. Stage B never awaits anything that
-stage A needs.
+stage A needs, and stage A never awaits anything that stage B builds. (It once did: the first build that claimed
+the sign-in link waited in step 7 for the account side of step 8, and an app started by such a link stayed on
+"Signing you in…" for good. Found on the emulator on 10 December 2026, before that build was released.)
 
 ### 6.2 Failure paths
 
@@ -540,6 +542,7 @@ stage A needs.
 | 5 | points file missing or checksum wrong | map without pins and a banner "The place layer could not be loaded", Retry reloads; the list and search still work from the database | `AU-BOOT-07` |
 | 6 | `rowsForIds` fails | pins drawn without visited and wanted badges; retried on the next marks change | `AU-BOOT-08` |
 | 7 | unknown id in the launch link | toast "That place is not in this version of the map" (WEB-110, wording `ux.md`); filters not changed | `AU-LINK-04` |
+| 7 | the launch link's opening throws, or gives no answer within `launchLinkMs` | logged without the link (it may be a credential), left to finish by itself; the start goes on to `app-ready` and stage B | `AU-BOOT-25`, `AU-BOOT-30`; a sign-in link that starts the app: `AU-LINK-11`, `AU-LINK-12`, `BE-SIGNEDIN-08` |
 | 8 | any stage-B call throws or hangs | logged, ignored; sync retries by section 8 | `AU-BOOT-05` |
 
 D-ARCH-19 (REQ-05). Stage A has a budget (section 13, `PERF-01`): `app-ready` within 4 s of process start on

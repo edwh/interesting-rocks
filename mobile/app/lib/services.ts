@@ -83,7 +83,7 @@ export async function createServices(env: ServiceEnv, hooks: IrTest | undefined,
     (typeof parts.geocoder === 'function' ? parts.geocoder({ http, clock }) : parts.geocoder) ??
     createGeocoder({ http })
 
-  const appLife = replaced.appLife ?? createAppLife({ ...adapterEnv, launchFragment: env.launchFragment })
+  const appLife = replaced.appLife ?? createAppLife({ ...adapterEnv, launchFragment: env.launchFragment, launchUrl: hooks?.launchUrl })
   // The web side uses position only while the app is on screen; the alerts plugin alone uses it in the background
   // (alerts.md 4).
   const onScreen = onScreenOnly(

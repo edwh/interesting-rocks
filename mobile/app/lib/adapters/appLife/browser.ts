@@ -6,10 +6,12 @@ const PLACE_FRAGMENT = /^#([a-z0-9-]{1,80})$/
 /**
  * The page's own life. `visibilitychange` is foreground and background; Back never fires (the browser has its own);
  * the launch link is the page's URL fragment `#<place id>` (WEB-110), given in the website's form so parseLink reads
- * it. `launchFragment` is taken once at start-up, before the router rewrites the hash.
+ * it. `launchFragment` is taken once at start-up, before the router rewrites the hash. `launchUrl` is the test seam's
+ * (testhooks.ts): the link a browser test says the app was started with, as the phone's system would hand one over;
+ * when given it wins.
  */
 export function createBrowserAppLife(
-  o: { version: string; build: number; websiteUrl: string; launchFragment?: string },
+  o: { version: string; build: number; websiteUrl: string; launchFragment?: string; launchUrl?: string },
   doc: Pick<Document, 'addEventListener' | 'removeEventListener' | 'visibilityState'> = globalThis.document,
 ): AppLifePort {
   const visibility = (wantVisible: boolean) => (cb: () => void): Cancel => {
@@ -26,6 +28,7 @@ export function createBrowserAppLife(
     onBack: () => () => undefined,
     onUrlOpen: () => () => undefined,
     async launchUrl(): Promise<string | null> {
+      if (o.launchUrl !== undefined) return o.launchUrl === '' ? null : o.launchUrl
       return frag ? placeShareUrl(siteMapUrl(o.websiteUrl), frag) : null
     },
     async minimize(): Promise<void> {

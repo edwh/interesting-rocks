@@ -33,6 +33,8 @@ export interface Delays {
   stageBWaitMs: number
   /** A stage B job that has not finished after this long is given up on and logged (6.2 step 8). */
   stageBJobMs: number
+  /** The link the app was started with is given this long to open; then start-up goes on without it (6.1 step 7). */
+  launchLinkMs: number
 }
 
 export const DEFAULT_DELAYS: Readonly<Delays> = {
@@ -58,6 +60,7 @@ export const DEFAULT_DELAYS: Readonly<Delays> = {
   workerReadyMs: 3000,
   stageBWaitMs: 3000,
   stageBJobMs: 10000,
+  launchLinkMs: 10000,
 }
 
 export type BootStage =
@@ -115,6 +118,8 @@ export interface IrTest {
   delays?: Partial<Delays>
   /** Browser build: keep the in-memory databases across reloads. */
   keepDb?: boolean
+  /** Browser build: the link the app was started with, as the phone's system would hand one over (a cold start by a link). */
+  launchUrl?: string
   noBeacon?: boolean
   /** Filled by the app once start-up has begun. */
   api?: IrTestApi

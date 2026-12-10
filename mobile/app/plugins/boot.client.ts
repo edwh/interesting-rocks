@@ -142,10 +142,13 @@ export default defineNuxtPlugin({
       toast: (text) => void ui.toast(text),
       findPlace: wired.linkDeps.findPlace,
       showPlace: wired.linkDeps.showPlace,
-      // A verified sign-in link goes straight to "Signing you in…" and approves with this phone's own bearer.
-      signIn: async (token) => {
-        if (router.currentRoute.value.path !== ROUTE.SIGNIN) await router.push(ROUTE.SIGNIN)
-        await account.openLink(token)
+      // A verified sign-in link goes straight to "Signing you in…" and approves with this phone's own bearer. The
+      // opener shows the screen and does not wait for the approval (lib/boot/links.ts says why).
+      signIn: {
+        show: async () => {
+          if (router.currentRoute.value.path !== ROUTE.SIGNIN) await router.push(ROUTE.SIGNIN)
+        },
+        approve: (token) => account.openLink(token),
       },
       debug,
     })

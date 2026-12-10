@@ -13,8 +13,11 @@ export interface LinkDeps {
   findPlace(id: string): Promise<{ lat: number; lon: number } | null>
   /** Makes sure the route is the map, opens the card, flies to zoom 14 or more. Filters are not touched (WEB-110). */
   showPlace(id: string, at: { lat: number; lon: number }): Promise<void>
-  /** Milestone 3: approve a sign-in link. Left out in milestone 1. */
-  signIn?(token: string): Promise<void>
+  /**
+   * Milestone 3: a sign-in link (decision I-39). `show` brings the sign-in screen up; `approve` signs this phone in with
+   * the link's token. Left out in milestone 1.
+   */
+  signIn?: { show(): Promise<void>; approve(token: string): Promise<void> }
   /** Debug and e2e builds only (lib/debug/DebugCommands.ts). */
   debug?(command: string, params: Record<string, string>): Promise<void>
 }
@@ -47,11 +50,21 @@ export function createLinkOpener(d: LinkDeps): (url: string) => Promise<void> {
           else await d.showPlace(link.id, at)
           return
         }
-        case 'signin':
+        case 'signin': {
           // The token is a credential: it is never logged.
-          if (d.signIn) await d.signIn(link.token)
-          else d.log.info('links', 'a sign-in link arrived and was ignored, accounts are not in this build')
+          const signIn = d.signIn
+          if (!signIn) {
+            d.log.info('links', 'a sign-in link arrived and was ignored, accounts are not in this build')
+            return
+          }
+          await signIn.show()
+          // Started, never waited for. The approval needs the account side, and when the link is what started the app,
+          // start-up builds that side only after this link has been opened (stage B follows stage A, whose last step is
+          // the launch link). Waiting here stopped such a start for good, on "Signing you in…" (found on the emulator
+          // with the first build that claimed the link, 10 December 2026).
+          void signIn.approve(link.token).catch((e: unknown) => d.log.warn('links', 'a sign-in link could not be approved', { error: errText(e) }))
           return
+        }
         case 'debug':
           await d.debug?.(link.command, link.params)
           return

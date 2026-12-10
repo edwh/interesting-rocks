@@ -159,6 +159,32 @@ describe('Boot stage A', () => {
     expect(r.boot.openedByLink()).toBe(false)
   })
 
+  it('AU-BOOT-30 a launch link whose opening never answers does not stop the start: after the time allowed it is logged, left to finish by itself, and the app is ready [REQ-03][REQ-07]', async () => {
+    r = rig({ launchUrl: async () => 'https://rocks.example.test/signin?t=abcdefghijklmnop1234', openLink: () => new Promise<void>(() => undefined) })
+    const a = r.boot.runStageA()
+    // the opener has been called and holds the guard's timer; only then does time move
+    await vi.waitFor(() => expect(r.clock.pending()).toBeGreaterThan(0))
+    expect(r.boot.stage()).toBe('marks')
+    r.clock.advance(r.deps.delays.launchLinkMs - 1)
+    await Promise.resolve()
+    expect(r.boot.stage()).toBe('marks')
+    r.clock.advance(1)
+    await a
+    expect(r.boot.stage()).toBe('ready')
+    expect(r.beacon.names().at(-1)).toBe('app-ready')
+    expect(r.log.find('launch link gave no answer')).toHaveLength(1)
+    // the link is a credential: its text is in no log line
+    expect(JSON.stringify(r.log.entries())).not.toContain('abcdefghijklmnop1234')
+  })
+
+  it('AU-BOOT-30b a launch link that opens in time leaves no timer behind [REQ-03]', async () => {
+    r = rig({ launchUrl: async () => 'interestingrocks://place/wells-01' })
+    await r.boot.runStageA()
+    expect(r.boot.stage()).toBe('ready')
+    expect(r.clock.pending()).toBe(0)
+    expect(r.log.find('launch link')).toHaveLength(0)
+  })
+
   it('AU-BOOT-25 a launch link that fails to open, or cannot be read, is logged and the app is ready anyway [REQ-03]', async () => {
     r = rig({ launchUrl: async () => 'x', openLink: async () => { throw new Error('nope') } })
     await r.boot.runStageA()

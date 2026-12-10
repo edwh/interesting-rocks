@@ -3,7 +3,7 @@
 // the server's own mailer wrote (support/mail.ts); what the server holds is read from its database file.
 import { expect, test } from '@playwright/test'
 import type { Browser, Page } from '@playwright/test'
-import { apiWith, nav, testid } from './support/harness'
+import { apiWith, beaconsOf, nav, testid } from './support/harness'
 import { linkStartingWith, mailTo } from './support/mail'
 import { closeSheet, openCardFromList, reloadApp, startOnMap } from './support/map'
 import { controlNetwork } from './support/net'
@@ -197,6 +197,36 @@ test.describe('signed in through the real server', () => {
     // The link is spent: handed to the app a second time it signs nobody in, and the person is told why. They stay signed in.
     await open(link)
     await expect(testid(page, 'signin-error')).toBeVisible({ timeout: 20_000 })
+    await nav(page, '/account')
+    await expect(testid(page, 'account-email')).toContainText(email)
+  })
+
+  test('BE-SIGNEDIN-08 the app closed by the phone while the person was in their mail, and started again by the tap on the emailed link: it starts all the way and is signed in [REQ-07]', async ({ page, context }) => {
+    test.skip(MAIL_DIR === '' || STATE_DIR === '', 'the harness did not start the server')
+    const email = `startedbythelink${Date.now()}@example.test`
+    await controlNetwork(context)
+    await startOnMap(page, { hooks: { keepDb: true } })
+    await nav(page, '/signin')
+    await expect(testid(page, 'signin-form')).toBeVisible()
+    const before = mailTo(MAIL_DIR, email).length
+    await testid(page, 'signin-email').fill(email)
+    await testid(page, 'signin-send').click()
+    await expect(testid(page, 'signin-waiting-status')).toBeVisible()
+    await expect.poll(() => mailTo(MAIL_DIR, email).length, { message: `a sign-in mail to ${email}` }).toBe(before + 1)
+    const link = linkStartingWith(mailTo(MAIL_DIR, email)[before]!, origin())
+
+    // The app is gone; the tap on the link starts it, and the link is what it is started with. The first build that
+    // claimed the link never finished such a start: it waited on "Signing you in…" for a part of itself that only
+    // starts once the start is over (found on the emulator, 10 December 2026).
+    const stageB = beaconsOf(page).filter((b) => b.name === 'stage-b-done').length
+    await page.addInitScript((u) => {
+      ;(window as unknown as { __IR_TEST__: { launchUrl?: string } }).__IR_TEST__.launchUrl = u
+    }, link)
+    await reloadApp(page) // waits for the start to finish
+    await expect(testid(page, 'signin-done-title')).toBeVisible({ timeout: 20_000 })
+    await expect(testid(page, 'signin-done-body')).toContainText(email)
+    // and the second stage of the start ran too (connectivity, alerts, the account's own sync)
+    await expect.poll(() => beaconsOf(page).filter((b) => b.name === 'stage-b-done').length, { timeout: 20_000 }).toBe(stageB + 1)
     await nav(page, '/account')
     await expect(testid(page, 'account-email')).toContainText(email)
   })

@@ -110,6 +110,14 @@ describe('AppLifePort details', () => {
     expect((await b.info()).platform).toBe('web')
   })
 
+  it('AU-ADAPT-106 the browser build can be told the link it was started with (the test seam), which wins over the page fragment [REQ-15]', async () => {
+    const link = 'https://rocks.example.test/signin?t=abcdefghijklmnop1234'
+    const b = createBrowserAppLife({ version: '1', build: 1, websiteUrl: 'https://w.test/site/', launchFragment: '#wells-01', launchUrl: link }, fakeDoc().doc)
+    expect(await b.launchUrl()).toBe(link)
+    const none = createBrowserAppLife({ version: '1', build: 1, websiteUrl: 'https://w.test/site/', launchUrl: '' }, fakeDoc().doc)
+    expect(await none.launchUrl()).toBeNull()
+  })
+
   it('AU-ADAPT-105 the fake counts minimise calls, delivers back and url events and can be made to fail [REQ-03]', async () => {
     const f = new FakeAppLife()
     const backs: boolean[] = []
