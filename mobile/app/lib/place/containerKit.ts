@@ -16,6 +16,10 @@ import { fakeServerApi } from '~/lib/account/fake'
 import { testConfig } from '~/lib/adapters/fakes'
 import type { ServerApi } from '@rocks/core/server'
 import { signInForTest } from '~/lib/account/testSignIn'
+import { CommentOutbox } from '@rocks/core/comments'
+import { openWasmDb } from '~/lib/adapters/storage/sqlWasm'
+import { loadSqliteForTests } from '~/lib/adapters/storage/testing/loadSqlite'
+import { openUserStore } from '~/lib/adapters/storage/user'
 import { useAccountStore } from '~/stores/account'
 import { useMarksStore } from '~/stores/marks'
 import { useSyncStore } from '~/stores/sync'
@@ -105,10 +109,15 @@ export async function makeContainerApp(
     configured?: boolean
     /** The server has photos on (photos.md): these answer E33 and E34; the server address is rocks.example.org. */
     photos?: Partial<ServerApi['photos']>
+    /**
+     * The server has comments on (comments.md): these answer E45 to E49; the server address is rocks.example.org, and the
+     * person's own comments are kept by a comment outbox over a user database in memory.
+     */
+    comments?: Partial<ServerApi['comments']>
   } = {},
 ) {
   const clock = new FakeClock({ nowMs: NOW_MS })
-  const app = makeTestApp(o.photos ? { clock, config: testConfig({ serverUrl: 'https://rocks.example.org/' }) } : { clock })
+  const app = makeTestApp(o.photos || o.comments ? { clock, config: testConfig({ serverUrl: 'https://rocks.example.org/' }) } : { clock })
   const db = new FakePlacesDb()
   if (o.withPlace !== false) db.add(sampleCard({ photos: [samplePhoto(1), samplePhoto(2)] }))
   const src = makeSource(db, { online: o.online ?? true })
@@ -131,15 +140,23 @@ export async function makeContainerApp(
       },
     },
   })
-  if (o.photos) {
-    account.photosOn = true
-    ;(access as { api: ServerApi | null }).api = fakeServerApi({ photos: o.photos })
+  if (o.photos || o.comments) {
+    ;(access as { api: ServerApi | null }).api = fakeServerApi({ ...(o.photos ? { photos: o.photos } : {}), ...(o.comments ? { comments: o.comments } : {}) })
+  }
+  if (o.photos) account.photosOn = true
+  let comments: CommentOutbox | null = null
+  if (o.comments) {
+    const user = await openUserStore(openWasmDb(await loadSqliteForTests(), { strict: true }), NOW_MS)
+    const quiet = { debug: () => undefined, info: () => undefined, warn: () => undefined, error: () => undefined }
+    comments = new CommentOutbox({ store: user, api: access.api!, clock, log: quiet, account: () => (account.signedIn ? 'acct-test' : null), enabled: () => account.commentsOn })
+    Object.defineProperty(access, 'comments', { get: () => comments, configurable: true })
+    account.commentsOn = true
   }
   const mountOptions = {
     global: { plugins: [app.pinia], provide: { [SERVICES_KEY as symbol]: app.services, [ACCOUNT_ACCESS_KEY as symbol]: access } },
     attachTo: document.body,
   }
-  return { ...app, clock, db, user, marks, ...src, mountOptions, access, signInScreens }
+  return { ...app, clock, db, user, marks, ...src, mountOptions, access, signInScreens, comments }
 }
 
 export type { PhotoRow }

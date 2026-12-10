@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The place card (ux.md S-08), in the website's order: photo block and credit, eyebrow, place, the distance chip,
-// about and note, the "hidden by filters" line, [seam: recent visits], facts, the "Data:" line, the actions,
+// about and note, the "hidden by filters" line, [seam: recent visits], [seam: comments], facts, the "Data:" line, the actions,
 // [seam: your reports]. The name is the heading of the sheet around it (PlaceCardSheet), which sits above this.
 // It takes everything as props and raises events; the container (PlaceCardSheet) owns the stores and the services.
 import { t } from '@rocks/core/text'
@@ -84,6 +84,8 @@ const emit = defineEmits<{
     <!-- SEAM (milestone 4): "Recent visits", the community status of this place, goes here, from the status record
          that the server returns. Nothing is built for it in milestone 1; the slot is the whole contract. -->
     <slot name="community" />
+    <!-- Comments (comments.md 2.1): after Recent visits, drawn by the container only while the server has comments on. -->
+    <slot name="comments" />
 
     <FactsTable :facts="model.facts" @copy-coordinates="emit('copy-coordinates', $event)" />
     <p v-if="model.dataLine" class="data" data-testid="card-data">{{ model.dataLine }}</p>
