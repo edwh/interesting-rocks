@@ -177,8 +177,9 @@ set the App Privacy answers back (the table above).
   Since 10 December 2026 a release made with `IR_ADMOB_APP_ID` set must resolve exactly the list of a build with the
   kit (`resolvedWithAds` in `scripts/app/android-licences.json`), which the kit's rules then cover (test ST-LIC-22);
   without the ids nothing changed, and the kit in a release still fails. Seen to pass with Gradle on this checkout
-  and on the 0.3.0 release APK with an application id set; the whole of `release-aab.sh`, which needs the firm's ids
-  and the upload key, has not been run since, so its PASSED for a release with adverts is still to be seen.
+  and on the 0.3.0 release APK with an application id set, and then in the whole of `release-aab.sh` with the firm's
+  ids and the upload key: the 0.3.1 release build of 10 December 2026 ended with every check PASSED ("108 native
+  dependencies of the release build, which carries the advertising kit ... each covered by a rule").
 - Nothing about the person is ever handed to Google's kit by the app (decision I-38). What the kit collects by itself
   is in the privacy notice and in `play-declarations.md` section 18, and for the iPhone in section 5 above.
 - **Until AdMob approves the account, Google's consent kit has no form for the real application ids.** Seen on
