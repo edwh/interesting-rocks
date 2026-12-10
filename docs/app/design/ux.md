@@ -2698,9 +2698,9 @@ and never more than 500 metres) and how good the GPS was. A report that you foun
 find it, also carries where your phone was when you wrote it (to about a metre) and how accurate that was, unless you
 untick "Send my phone's position with this report" on the Log a visit screen; the app remembers that choice. It is
 sent only when your phone has a position from the last two minutes and the visit is today. A new position for a
-place, if you choose to give one, is sent too. Apart from reports and photos, the app does not send your position to
-anyone. A photo you take in the app is kept in the app's own storage, not added to your phone's pictures; once it has
-been checked only a small copy of it stays.
+place, if you choose to give one, is sent too. Apart from reports, photos and places you add, the app does not send
+your position to anyone. A photo you take in the app is kept in the app's own storage, not added to your phone's
+pictures; once it has been checked only a small copy of it stays.
 
 What leaves your phone, and when
 - When you search for a town or postcode and ask it to look it up, the text you typed goes to postcodes.io.
