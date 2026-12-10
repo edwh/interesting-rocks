@@ -39,7 +39,7 @@ test.describe('the home page', () => {
     await expect(page.locator('h1')).toHaveText('Interesting Rocks')
     const body = await page.locator('main').innerText()
     expect(body).toContain(`${fmt(PLACE_TOTAL)} places in ${LAYERS.length} layers`)
-    for (const h of ['What the app does', 'The whole map, on your phone', 'Layers and filters', 'A buzz when you walk near something', 'Visited places', 'A wishlist', 'Say what you found', 'Where the places come from', 'What is coming', 'Get Interesting Rocks']) {
+    for (const h of ['What the app does', 'The whole map, on your phone', 'Layers and filters', 'A buzz when you walk near something', 'Visited places', 'A wishlist', 'Say what you found', 'Add a place the map is missing', 'Where the places come from', 'What is coming', 'Get Interesting Rocks']) {
       await expect(page.getByRole('heading', { name: h })).toBeVisible()
     }
     // the layer counts are the data's
@@ -72,9 +72,18 @@ test.describe('the home page', () => {
     const coming = page.locator('#section-coming')
     await expect(coming).toContainText('These are not in the app yet')
     await expect(coming.locator('.tag')).toHaveText('Coming')
-    await expect(coming).toContainText('Suggesting a place the map does not have.')
-    await expect(coming).toContainText('Photos and comments')
+    await expect(coming).toContainText('Comments from people who have been.')
     await expect(coming).not.toContainText(/Logging a visit|Reporting what you find/)
+  })
+
+  test('LOG-02 says that photos on a visit log and adding a place are in the app, each checked before anyone else sees it; neither is listed as coming any more [REQ-22][REQ-23][REQ-19]', async ({ page }) => {
+    await page.goto('/')
+    const keep = page.locator('#section-keep')
+    await expect(page.getByTestId('log-photo-line')).toHaveText('Add photos of your own to a visit log. Each one is checked before anyone else sees it, then shown on the place with your name.')
+    await expect(keep.getByRole('heading', { name: 'Add a place the map is missing' })).toBeVisible()
+    await expect(page.getByTestId('add-place-line')).toHaveText('Found something that is not on the map? Add it: where it is, what it is and how to find it. It is on your own map at once, and joins the map for everyone once it has been checked.')
+    const coming = page.locator('#section-coming')
+    await expect(coming).not.toContainText(/Suggesting a place|Photos/)
   })
 
   test('WHY-01 says who is building it and why, in his own voice and with his picture, and the header links to it [REQ-24]', async ({ page }) => {

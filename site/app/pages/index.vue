@@ -65,6 +65,12 @@
               <h3>Say what you found</h3>
               <p data-testid="log-line">Log a visit: the day, whether you found it, what state it is in, and whether the pin is in the right spot. It works with no signal and is sent later. Anything that would change the map is checked before it changes the map for everyone.</p>
               <p data-testid="log-position-line">A report says where your phone was, which helps to put the pin right. You can untick that.</p>
+              <p data-testid="log-photo-line">Add photos of your own to a visit log. Each one is checked before anyone else sees it, then shown on the place with your name.</p>
+            </div>
+            <div class="feature">
+              <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.6-6-10a6 6 0 0 1 12 0c0 4.4-6 10-6 10z" /><path d="M12 8v6M9 11h6" /></svg></span>
+              <h3>Add a place the map is missing</h3>
+              <p data-testid="add-place-line">Found something that is not on the map? Add it: where it is, what it is and how to find it. It is on your own map at once, and joins the map for everyone once it has been checked.</p>
             </div>
             <div class="feature">
               <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg></span>
@@ -93,8 +99,7 @@
         <h2>What is coming</h2>
         <p class="sub"><span class="tag">Coming</span> These are not in the app yet.</p>
         <ul>
-          <li>Suggesting a place the map does not have.</li>
-          <li>Photos and comments from people who have been.</li>
+          <li>Comments from people who have been.</li>
           <li>Journeys: what is worth a short detour on the way.</li>
           <li v-if="ios.state === 'soon'">An iPhone app. Until it is made, this site and the Android app are the only ways in.</li>
         </ul>
