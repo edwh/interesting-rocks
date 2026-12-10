@@ -167,6 +167,20 @@ release is built unsigned and Gradle says so.
   errors; the same two warnings. Held until the release build had been checked on the emulator against the live
   server, then **sent to Google for review at 16:37 UTC**: exactly the two releases; quick checks passed by 16:40;
   **approved and published at 16:54**, seventeen minutes after it was sent.
+- Version 0.6.0, version code 60000, 10 December 2026: comments on a place (the owner, 9 December: "Third wave should
+  allow upload of photos, comments, with server side review"), and three changes to adding a place asked for by the
+  owner that evening (the note is shown with an accepted place; the layer list says what belongs in each; the icon and
+  choice are centred). Bundle SHA-256 `ddd17a016d50e2b53173d9464bef5937b5bb7a770d16a438d1c36930865bc993`, checked
+  before upload; the same permissions as 0.5.0, and nothing declared changed (a comment is "Other user-generated
+  content" shown with the chosen name, both declared; it is checked before it is shown and can be reported, as the
+  content rating already says); the Console asked for no declaration. Uploaded once, to internal testing, rolled out
+  at 21:00 UTC; added from the library to open testing and production at 100% (production "Available in all targeted
+  countries", all 178, unchanged). Release name "0.6.0 (60000)", notes (en-GB): "New: comments. Open a place and tap
+  Add a comment to say what it is like now or how to find it. Each comment is checked before anyone else sees it.
+  Also: when you add a place, your note is now shown with the place once it is accepted, and the list of layers says
+  what belongs in each." No errors; the same two warnings. Held until the release build had been checked on the
+  emulator against the live server, then **sent to Google for review at 21:10 UTC**: exactly the two releases; quick
+  checks passed by 21:11; **approved and published at 21:34**, twenty-three minutes after it was sent.
 
 ## The sign-in link opens the app (decision I-39, from version 0.3.1)
 
