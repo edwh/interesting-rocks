@@ -652,4 +652,5 @@ in the Console changes with it (that file, section 6):
 - **Privacy policy.** The notice at the same address gained its section "Places you add" at 16:13 UTC on 10 December
   2026, before the build was sent.
 
-Sent to Google with the release at 16:37 UTC on 10 December 2026 (`play-release.md`).
+Sent to Google with the release at 16:37 UTC on 10 December 2026 and published at 16:54 on production and open
+testing; the Console asked for no declaration and raised nothing (`play-release.md`).

@@ -1,7 +1,7 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-10 December 2026, 16:45 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
+10 December 2026, 17:00 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
 first; the sections after it are the day's history and say when each was true.
 
 ## In one paragraph
@@ -9,8 +9,8 @@ first; the sections after it are the day's history and say when each was true.
 The app is public on both stores, free, in every country (the App Store all but mainland China). Version 0.4.0
 (photos from people on a visit log, checked by the owner before anyone else sees them) has been live on Google
 Play since 12:11 and on the App Store since 15:38 on 10 December 2026. Version 0.5.0 (50000), with which a
-signed-in person can add a place the map does not have (REQ-23), was sent to Google at 16:37 on 10 December and
-is with its review; its iPhone and iPad build was submitted to Apple at 16:43 and is with App Review. The server is
+signed-in person can add a place the map does not have (REQ-23), has been live on Google Play since 16:54 on 10
+December; its iPhone and iPad build was submitted to Apple at 16:43 and is with App Review. The server is
 live at https://interesting-rocks.org at 0.5.0 with photos and adding places switched on, and serves place data
 `2026-11-30.3.0b88d728` (119,573 places, 18 layers); it mails the reviewers when something new waits for review,
 at most once an hour. An added place is checked by the owner on the review pages and joins the map for everyone
@@ -19,10 +19,10 @@ pushed as `main` of the private repository (remote `app`). No advertisement is s
 approved the firm's advertising account, and until it does its consent kit offers no form for the app, so the app
 asks Google for nothing and the strip shows the app's own line.
 
-## Where it stands now (10 December, 16:45)
+## Where it stands now (10 December, 17:00)
 
-**Live.** Android 0.4.0 on Google Play: production, open testing and internal testing, published at 12:11 on 10
-December (0.3.2 at 06:34, 0.3.1 at 05:09; `play-release.md`; Google's Deep links page says "All links working"). iPhone and iPad 0.4.0,
+**Live.** Android 0.5.0 on Google Play: production, open testing and internal testing, published at 16:54 on 10
+December (0.4.0 at 12:11, 0.3.2 at 06:34, 0.3.1 at 05:09; `play-release.md`; Google's Deep links page says "All links working"). iPhone and iPad 0.4.0,
 build 40000.361, on the App Store since 15:38 on 10 December (`ios-release.md`, `store/app-store.md`):
 `https://apps.apple.com/gb/app/interesting-rocks/id6845099286`. The server at 0.5.0 (redeploys 5 to 9 in the
 private `hosting.md`): it answers the two files that let the emailed sign-in link open the app
@@ -31,8 +31,9 @@ review pages' forms work from a real browser (a fault live until 07:47 on 10 Dec
 as "expired", because the pages forbade the browser to name its origin; found by the first browser test that acts
 as the reviewer, SV-API-27), and it has photos and adding places switched on (below).
 The website, whose calls are "Get the app on Google Play" and "Get the app on the App Store"
-(`scripts/site/android-store-url.txt`, `ios-store-url.txt`), with the owner's section "Why" in his own words and,
-since 05:32 on 10 December, the new pins for Listed buildings and Museums.
+(`scripts/site/android-store-url.txt`, `ios-store-url.txt`), with the owner's section "Why" in his own words,
+since 05:32 on 10 December the new pins for Listed buildings and Museums, and since 16:57 a home page that says
+photos on a visit log and adding a place are in the app (comments and journeys are what it lists as coming).
 
 **Every country** (the owner, 10 December, 04:52: "Can you relax countries to worldwide? Not sure there's any
 reason not to?"; `requirements.md`, reading 29). The App Store: every country and region but mainland China since
@@ -156,7 +157,8 @@ made for the owner. Where it stands (10 December, 16:45):
   account at 16:35 (the update over 0.4.0; signed out, "Add a place" leads to Sign in and carries on after it; a
   place put by hand, stored by the server as waiting, drawn as a square pin, listed, and removed again; photos
   as before; no crash), and sent to Google at 16:37 with no declaration changed (`store/play-declarations.md`,
-  section 20; `play-release.md`). It is with Google's review.
+  section 20; `play-release.md`). Google published it at 16:54 on production and open testing, in all 178
+  countries; nothing was raised.
 - **iPhone and iPad:** build 50000.364 was made and uploaded at 16:34 (pipeline 76, the thirteenth Mac run, 7
   minutes), processed by Apple by 16:41, and its App Store version was submitted for review at 16:43, to be
   released automatically (`ios-release.md`). It is with App Review. No App Privacy answer changes, so Apple's
@@ -231,9 +233,9 @@ give another; only the App Privacy answers have needed the website, everything e
 
 **Next, in this order.**
 
-1. Version 0.5.0 (adding a place): Google's review, then Apple's ("Adding a place" above). When both stores
-   carry it, publish the website, whose home page then says that photos and adding a place are in the app (it
-   is built and tested at commit 6d27448 and not yet published; the live page still lists both as coming).
+1. Version 0.5.0 (adding a place) on the iPhone and iPad: Apple's review ("Adding a place" above); the
+   background command `node ios/wait-review-v.mjs 0.5.0 50000.364` reads its state every five minutes. Google
+   Play and the website already carry it.
 2. Watch the review page and the notice mail for the first real photo and the first real place. An accepted
    place needs a data update to be public ("Adding a place" above). The owner has not yet tried either feature
    on a real iPhone.
