@@ -24,9 +24,12 @@ test.describe('the generated site', () => {
     expect(readFileSync(join(OUT, '404.html'), 'utf8')).toContain('Page not found')
   })
 
-  test('copies the data from the repository: layers.json, every tier 1 file and the photos, and nothing of tier 2', () => {
+  test('copies the data from the repository: layers.json (with the glyph the app draws for each layer), every tier 1 file and the photos, and nothing of tier 2', () => {
     const data = join(OUT, 'map', 'data')
-    expect(readFileSync(join(data, 'layers.json'))).toEqual(readFileSync(join(REPO, 'data/layers.json')))
+    // the layer list is the repository's, but for the layers the app draws with another glyph than their data names
+    const drawn = JSON.parse(readFileSync(join(REPO, 'core/src/icons/layer-glyphs.json'), 'utf8')) as Record<string, string>
+    const listed = JSON.parse(readFileSync(join(REPO, 'data/layers.json'), 'utf8')) as { key: string; icon: string }[]
+    expect(JSON.parse(readFileSync(join(data, 'layers.json'), 'utf8'))).toEqual(listed.map((l) => (Object.hasOwn(drawn, l.key) ? { ...l, icon: drawn[l.key] } : l)))
     for (const l of LAYERS) for (const f of tier1Files(l)) {
       const copy = join(OUT, 'map', f.file)
       expect(existsSync(copy), f.file).toBe(true)
@@ -36,6 +39,20 @@ test.describe('the generated site', () => {
     expect(files.length).toBe(LAYERS.length)
     expect(files.every((f) => f.endsWith('-1.json'))).toBe(true)
     expect(readdirSync(join(data, 'photos', 'geograph')).length).toBe(readdirSync(join(REPO, 'data/photos/geograph')).length)
+  })
+
+  test('draws Listed buildings as two old houses and Museums and galleries as the classical front, as the app does (the owner, 10 December 2026: the listed building pin "looks too much like a museum")', () => {
+    const shown = JSON.parse(readFileSync(join(OUT, 'map', 'data', 'layers.json'), 'utf8')) as { key: string; icon: string }[]
+    const icon = (key: string) => shown.find((l) => l.key === key)!.icon
+    expect(icon('listed')).toBe('houses')
+    expect(icon('museums')).toBe('columns')
+    expect(icon('plaques')).toBe('plaque')
+    expect(new Set(shown.map((l) => l.icon)).size).toBe(shown.length)
+    // the home page's band of pins is written out with the drawings themselves: the two houses are there, the picture frame is gone
+    const home = readFileSync(join(OUT, 'index.html'), 'utf8')
+    expect(home).toContain('M1.2 10.8V6.3L3.6 3.9 5.6 5.9V4.4L8.2 1.8l2.6 2.6v6.4z')
+    expect(home).toContain('M1.2 4.2 6 1.4l4.8 2.8z')
+    expect(home).not.toContain('M3 8.6l2.2-2.8 1.6 1.7 1.2-1.1L9 8.6z')
   })
 
   test('holds no address of a font service, a script host or an analytics service', () => {
