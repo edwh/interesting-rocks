@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { answerAdConsent } from './adconsent.mjs'
 import { APP_ID, OUT, ROOT, SERIAL, adb, appPid, appState, beacons, closeLayers, deviceNowMs, forceStop, launch, pmClear, screenshot, sendLink, settledScreenshot, sh, sleep, until, waitBeacon, waitReady } from './emu.mjs'
 
 export const DEBUG = 'io.github.edwh.interestingrocks.alerts.debug.'
@@ -153,6 +154,7 @@ export async function freshApp({ grant = true, settings = QUIET_OFF, high = true
   const first = launch()
   await waitReady(first.since)
   await closeFirstStart(first.since) // the Welcome sheet of a first start, and the offer of alerts after it
+  await answerAdConsent(first.since) // then Google's consent form over the map, as in the UK (lib/adconsent.mjs)
   if (settings) await setAlertSettings(settings)
   if (high) setHighAccuracy(true)
   // The phone is put where the walk starts before exploring begins: a request is answered at once with the phone's last
@@ -474,6 +476,18 @@ export async function diagnose(id) {
   parts.push('== notifications of the app ==', JSON.stringify(notifications().map(({ raw, ...n }) => n), null, 1))
   parts.push('== location providers (the app\'s lines) ==', sh('dumpsys location | grep -E "gps provider|fused provider" | tail -20', { allowFail: true }))
   parts.push('== the service ==', JSON.stringify(serviceInfo()))
+  // What was on the screen when it failed: the window in front, the readable text of the screen, and a screenshot to look at.
+  parts.push('== the window in front ==', sh('dumpsys window | grep -E "mCurrentFocus|mFocusedApp"', { allowFail: true }).trim())
+  try {
+    parts.push('== the screen\'s readable text ==', uiNodes().filter((n) => n.text).map((n) => `${n.text} [${n.id}]`).join('\n'))
+  } catch (e) {
+    parts.push(`(no window dump: ${e.message})`)
+  }
+  try {
+    parts.push(`== screenshot ==\n${screenshot(join(OUT, `failure-${id}.png`))}`)
+  } catch (e) {
+    parts.push(`(no screenshot: ${e.message})`)
+  }
   const file = saveText(`failure-${id}.txt`, parts.join('\n'))
   console.log(`  diagnosis saved: ${file}`)
 }

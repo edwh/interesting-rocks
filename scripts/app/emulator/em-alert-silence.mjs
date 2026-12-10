@@ -12,6 +12,7 @@
 //
 //   node scripts/app/emulator/em-alert-silence.mjs        prints PASSED or FAILED
 //   IR_APK=other.apk node scripts/app/emulator/em-alert-silence.mjs    the same walk with another build (an older one, to see the fault)
+import { answerAdConsent } from './lib/adconsent.mjs'
 import { adb, closeLayers, deviceNowMs, forceStop, launch, pmClear, scenario, waitBeacon, waitReady } from './lib/emu.mjs'
 import { FIXTURE_APK, PLACES, QUIET_OFF, alertNotifications, closeFirstStart, collapseShade, debugLink, diagnose, dumpState, geoFix, goHome, grantAll, metresNorth, setAlertSettings, setHighAccuracy, shadeShot, startExploring, stopOtherBuilds, until } from './lib/alerts.mjs'
 
@@ -39,6 +40,7 @@ await scenario('EM-ALERT-12', 'with no position from a balanced request, explori
     adb(['shell', 'input', 'keyevent', 'KEYCODE_BACK'])
     await closeLayers()
   })
+  await answerAdConsent(first.since) // Google's consent form over the map, as in the UK (lib/adconsent.mjs)
   await setAlertSettings(QUIET_OFF)
   setHighAccuracy(false) // the hook is in memory only; said again so that nothing left from another scenario can hide the fault
   // The phone is put at the start with the map listening (the emulator keeps a sent position only while someone listens),
