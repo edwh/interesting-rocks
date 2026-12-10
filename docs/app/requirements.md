@@ -89,6 +89,10 @@ the reviews cite.
 > No need to worry about tile load until we have actual users. (10 December 2026, on being told that more
 > people means more load on OpenStreetMap's tile servers)
 
+> Icon for listed building looks too much like a museum. Options? (10 December 2026) ... Two old houses and yes
+> to museum change. (the same morning, on being sent six drawings and the thought that the classical front could
+> move to Museums and galleries)
+
 ## Requirements
 
 | Id | Requirement | How we know it is met |
@@ -287,3 +291,11 @@ These are decisions, written here so they can be corrected in one place.
     until we have actual users") takes the load on OpenStreetMap's tile servers off the list of things to settle
     until the app is in real use. What was done on each store: `play-release.md` and `store/app-store.md`
     section 6.
+30. **The Listed buildings pin** ("Icon for listed building looks too much like a museum. Options?", then "Two
+    old houses and yes to museum change"; it belongs to REQ-04). Listed buildings are drawn as two old houses,
+    and Museums and galleries take the classical front that Listed buildings had, in place of the picture frame:
+    in the app from version 0.3.2 and on the website's map at once. Read as a change to how the two layers are
+    drawn everywhere a layer's glyph appears (pins, the filter rows, the list, the place card, the website's
+    band of pins), not to their names, colours or data. The places database is left naming the old glyphs, so
+    that a phone still on an older version of the app goes on drawing them (`design/ux.md`, under the layer
+    groups).

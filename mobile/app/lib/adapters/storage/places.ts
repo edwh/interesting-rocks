@@ -4,6 +4,7 @@
 import { checkMeta } from '@rocks/core/data'
 import { BOUNDS, METRES_PER_LAT5, boxCellRanges, coveringBox, distanceMetres } from '@rocks/core/geo'
 import { parseSearch } from '@rocks/core/filters'
+import { layerGlyph } from '@rocks/core/icons'
 import type {
   ActiveVersion,
   Box,
@@ -92,7 +93,7 @@ function toLayer(r: Row): LayerRow {
     idx: Number(r.idx),
     key: String(r.key),
     name: String(r.name),
-    icon: String(r.icon),
+    icon: layerGlyph(String(r.key), String(r.icon)),
     family: String(r.family),
     color: String(r.color),
     ink: String(r.ink),

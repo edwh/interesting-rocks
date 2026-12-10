@@ -96,6 +96,17 @@ describe('PlacesStore on the fixture database through sqlite-wasm', () => {
     expect(store.info.layers.find((l) => l.key === 'goldsworthy')!.kinds ?? null).toBeNull()
   })
 
+  it('AU-PLC-23 a layer\'s row names the glyph the app draws it with: Listed buildings as two old houses and Museums and galleries as the classical front, though the database (built from the fixture, which names the classical front and the picture frame) says otherwise; the other layers as the database names them (the owner, 10 December 2026: the listed building pin "looks too much like a museum") [REQ-04]', () => {
+    const icon = (key: string) => store.info.layers.find((l) => l.key === key)!.icon
+    expect(icon('listed')).toBe('houses')
+    expect(icon('museums')).toBe('columns')
+    expect(icon('goldsworthy')).toBe('cairn')
+    expect(icon('plaques')).toBe('plaque')
+    expect(icon('warmemorials')).toBe('poppy')
+    // no two layers are drawn alike
+    expect(new Set(store.info.layers.map((l) => l.icon)).size).toBe(store.info.layers.length)
+  })
+
   it('AU-PLC-02 box equals a JavaScript filter for 300 seeded boxes and filters, with the truncation flag [REQ-03][REQ-05]', async () => {
     for (let i = 0; i < 300; i++) {
       const box = randomBox()

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import layersJson from '../../../data/layers.json'
 import website from './website-svg.json'
-import { GLYPHS, glyphFor, glyphNames, glyphSvg } from './glyphs'
+import { GLYPHS, LAYER_GLYPH, glyphFor, glyphNames, glyphSvg, layerGlyph } from './glyphs'
 
 /** Reads the markup into comparable parts, so attribute order and ".9" against "0.9" do not matter. */
 function parts(svg: string): string[] {
@@ -16,8 +16,8 @@ function parts(svg: string): string[] {
 }
 
 describe('glyph data (WEB-062)', () => {
-  it('CU-ICON-01 there are 23 glyphs, 18 of them used by the manifest [REQ-04]', () => {
-    expect(glyphNames()).toHaveLength(23)
+  it('CU-ICON-01 there are 24 glyphs, 18 of them named by the manifest [REQ-04]', () => {
+    expect(glyphNames()).toHaveLength(24)
     const used = new Set((layersJson as { icon: string }[]).map((l) => l.icon))
     expect(used.size).toBe(18)
     for (const name of used) expect(GLYPHS[name], name).toBeDefined()
@@ -48,6 +48,26 @@ describe('glyph data (WEB-062)', () => {
     expect(plain).not.toContain('var(')
     expect(plain).toContain('fill="#ffffff"')
     expect(plain).toContain('stroke="#e34948"')
+  })
+  it('CU-ICON-08 Listed buildings are drawn as two old houses and Museums and galleries as the classical front, whatever their data names; every other layer as its data names it (the owner, 10 December 2026: the listed building pin "looks too much like a museum") [REQ-04]', () => {
+    expect(layerGlyph('listed', 'columns')).toBe('houses')
+    expect(layerGlyph('museums', 'frame')).toBe('columns')
+    expect(layerGlyph('plaques', 'plaque')).toBe('plaque')
+    expect(layerGlyph('a-layer-of-a-later-data-release', 'tree')).toBe('tree')
+    // a key that is also a property of every object is still only a layer key
+    expect(layerGlyph('constructor', 'rock')).toBe('rock')
+    expect(layerGlyph('toString', 'rock')).toBe('rock')
+  })
+  it('CU-ICON-09 every glyph the app chooses for a layer exists, the layers it is chosen for are in the manifest, and no two layers of the manifest are drawn alike [REQ-04]', () => {
+    const layers = layersJson as { key: string; icon: string }[]
+    for (const [key, name] of Object.entries(LAYER_GLYPH)) {
+      expect(GLYPHS[name], `${key} -> ${name}`).toBeDefined()
+      expect(layers.some((l) => l.key === key), key).toBe(true)
+    }
+    const drawn = layers.map((l) => layerGlyph(l.key, l.icon))
+    expect(new Set(drawn).size).toBe(layers.length)
+    // before the change two layers would have shared the classical front had only Museums been changed
+    expect(drawn.filter((n) => n === 'columns')).toHaveLength(1)
   })
   it('CU-ICON-07 only roles from the three allowed are used, and every shape has what its tag needs [REQ-04]', () => {
     for (const name of glyphNames()) {

@@ -1,6 +1,19 @@
 import { GLYPHS, type GlyphRole, type GlyphShape } from './glyph-data'
+import layerGlyphs from './layer-glyphs.json' with { type: 'json' }
 
 export { GLYPHS, type GlyphRole, type GlyphShape }
+
+/**
+ * The layers the app draws with another glyph than the one their data names, by layer key. The data's `icon` is what
+ * versions before 0.3.2 draw, and they draw a name they do not know as a star: so a layer's drawing is changed here,
+ * and its data is left naming the old one. The website reads the same file (site/scripts/prepare-data.mjs).
+ */
+export const LAYER_GLYPH: Readonly<Record<string, string>> = layerGlyphs
+
+/** The glyph a layer is drawn with: the app's own choice for that layer, else the one its data names. */
+export function layerGlyph(key: string, icon: string): string {
+  return Object.hasOwn(LAYER_GLYPH, key) ? (LAYER_GLYPH[key] as string) : icon
+}
 
 /** The names of every glyph, in the order the website defined them. */
 export function glyphNames(): string[] {

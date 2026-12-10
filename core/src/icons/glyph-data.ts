@@ -1,5 +1,6 @@
 // The glyphs drawn inside map pins, layer rows and chips, on a 12 by 12 grid. Ported from the website's js/icons.js
-// (WEB-062); this file is the source of the artwork now and the website's copy is not read. Colours are roles:
+// (WEB-062); this file is the source of the artwork now and the website's copy is not read. `houses` (two old houses)
+// was drawn here on 10 December 2026 for Listed buildings, whose classical front read as a museum. Colours are roles:
 // 'ink' is the glyph colour (currentColor on the web), 'cut' is the layer colour showing through as a cut-out
 // (var(--c) on the web). A shape with no fill or stroke says nothing, as the original markup did.
 
@@ -112,5 +113,11 @@ export const GLYPHS: Readonly<Record<string, readonly GlyphShape[]>> = {
   fingerpost: [
     { tag: 'path', d: 'M6 11.2V1.2', stroke: 'ink', strokeWidth: 1.5, linecap: 'round' },
     { tag: 'path', d: 'M6.4 2.2h3.4l1.4 1.4-1.4 1.4H6.4zM5.6 5.8H2.2L.8 7.2l1.4 1.4h3.4z', fill: 'ink' },
+  ],
+  houses: [
+    { tag: 'path', d: 'M1.2 10.8V6.3L3.6 3.9 5.6 5.9V4.4L8.2 1.8l2.6 2.6v6.4z', fill: 'ink' },
+    { tag: 'rect', x: 7.45, y: 8, width: 1.5, height: 2.8, fill: 'cut' },
+    { tag: 'rect', x: 2.7, y: 7.1, width: 1.4, height: 1.5, fill: 'cut' },
+    { tag: 'rect', x: 7.45, y: 5, width: 1.5, height: 1.4, fill: 'cut' },
   ],
 }

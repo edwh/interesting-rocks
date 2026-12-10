@@ -680,6 +680,16 @@ Tests:
 Layer names, descriptions, colours, glyphs and attributions come from the places database (the manifest),
 not from the text file. The group is the layer's `family`; `old` and `listed` share one group (`WEB-010`).
 
+Two layers are drawn with another glyph than the one the database names (the owner, 10 December 2026: the
+Listed buildings pin "looks too much like a museum"; of six drawings sent to him he chose "Two old houses and
+yes to museum change"): **Listed buildings** as two old houses (`houses`, drawn for the app), and **Museums and
+galleries** as the classical front (`columns`, the usual sign for a museum, which Listed buildings had) in place
+of the picture frame. The choice is a table by layer key, `core/src/icons/layer-glyphs.json`, applied where a
+layer's row is read (`layerGlyph`, tests CU-ICON-08 and 09, AU-PLC-23), and the website's build reads the same
+file. The database goes on naming the old glyphs on purpose: versions before 0.3.2 draw what it names, and draw
+a name they do not know as a star, so a new name there would turn 60,000 pins into stars on a phone that has not
+updated the app. No two layers are drawn alike (CU-ICON-09).
+
 **Controls.**
 
 | Control | What it does |

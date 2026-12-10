@@ -22,9 +22,13 @@ const reset = (dir) => {
 
 // the map's data
 const layers = JSON.parse(readFileSync(need(join(repo, 'data/layers.json')), 'utf8'))
+// The website draws each layer as the app does: where the app chooses another glyph than the one the data names
+// (core/src/icons/layer-glyphs.json, by layer key), the site's own copies of the layer list name that glyph.
+const layerGlyphs = JSON.parse(readFileSync(need(join(repo, 'core/src/icons/layer-glyphs.json')), 'utf8'))
+const layersShown = JSON.stringify(layers.map((l) => (Object.hasOwn(layerGlyphs, l.key) ? { ...l, icon: layerGlyphs[l.key] } : l)), null, 1) + '\n'
 reset(out('public/map/data'))
 mkdirSync(out('public/map/data/layers'), { recursive: true })
-cpSync(join(repo, 'data/layers.json'), out('public/map/data/layers.json'))
+writeFileSync(out('public/map/data/layers.json'), layersShown)
 let files = 0
 for (const l of layers) {
   for (const f of l.files) {
@@ -37,7 +41,7 @@ cpSync(need(join(repo, 'data/photos')), out('public/map/data/photos'), { recursi
 
 // what the pages read at build time
 reset(out('app/generated'))
-cpSync(join(repo, 'data/layers.json'), out('app/generated/layers.json'))
+writeFileSync(out('app/generated/layers.json'), layersShown)
 cpSync(need(join(repo, 'core/src/icons/website-svg.json')), out('app/generated/glyphs.json'))
 
 // fonts
