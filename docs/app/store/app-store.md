@@ -305,7 +305,9 @@ Through the App Store Connect API (the firm's team key), every call logged in th
   Changed on 10 December 2026 between 04:57 and 05:01 UTC, at the owner's word (section 6): one request for each of
   172 territories (`PATCH /v1/territoryAvailabilities/{id}`, available true), every one answered 200. Read back at
   05:01: 174 of 175 territories available, 143 with the status AVAILABLE and 31 still PROCESSING_TO_AVAILABLE;
-  mainland China not available. To take a territory off again: the same request with available false.
+  mainland China not available. By 05:18 all 174 read AVAILABLE, and the app's public page answered in the United
+  States, France, Germany, Australia, Japan, Brazil and India. To take a territory off again: the same request with
+  available false.
 - Screenshots: the five of each set, in the order of section 8, all processed by Apple as COMPLETE at 1320 by 2868 and
   2064 by 2752.
 
