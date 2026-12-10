@@ -56,7 +56,7 @@ const emit = defineEmits<{ take: []; choose: []; remove: [id: string]; send: [id
 .pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .rm {
   position: absolute; top: var(--s-1); right: var(--s-1); width: var(--target); height: var(--target); border: 0; border-radius: 50%;
-  background: rgb(0 0 0 / 55%); color: #fff; display: grid; place-items: center; padding: 0;
+  background: var(--panel); color: var(--ink); box-shadow: 0 0 0 1px var(--edge); display: grid; place-items: center; padding: 0;
 }
 .row { display: flex; align-items: center; gap: var(--s-2); min-height: var(--target); font-size: var(--fs-small); }
 .row input { width: 22px; height: 22px; flex: none; }
