@@ -1122,6 +1122,8 @@ state, its explanation and Remove. The same state words are used in My reports (
 | `explain.accepted` | Everyone can see it on this place, credited to {name}. |
 | `explain.rejected` | It was not used because {reason}. Only you can see this. |
 | `explain.failed` | The server could not use this photo: {reason}. |
+| `explain.refused` | Our server refused this photo. Remove it and add it again. |
+| `explain.missing` | The copy on this phone is gone. Remove it and add it again. |
 | `reason.blurry` | it is too dark or blurred to show the place |
 | `reason.other_place` | it does not show this place |
 | `reason.people` | people can be recognised in it |

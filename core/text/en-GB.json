@@ -314,6 +314,8 @@
   "photo.explain.accepted": "Everyone can see it on this place, credited to {name}.",
   "photo.explain.rejected": "It was not used because {reason}. Only you can see this.",
   "photo.explain.failed": "The server could not use this photo: {reason}.",
+  "photo.explain.refused": "Our server refused this photo. Remove it and add it again.",
+  "photo.explain.missing": "The copy on this phone is gone. Remove it and add it again.",
   "photo.reason.blurry": "it is too dark or blurred to show the place",
   "photo.reason.other_place": "it does not show this place",
   "photo.reason.people": "people can be recognised in it",

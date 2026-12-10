@@ -60,7 +60,8 @@ describe('what a person is told about their own photo (photos.md section 2 step 
     expect(photoStatus(row('failed', { lastError: err('photo_limit', { status: 409, reason: 'per_visit' }) }))?.explain?.key).toBe('log.photo.max')
     expect(photoStatus(row('failed', { lastError: err('agreement_outdated', { status: 422 }) }))?.explain?.key).toBe('photo_agree.changed')
     for (const code of ['bad_image', 'too_large', 'bad_content_type']) expect(photoStatus(row('failed', { lastError: err(code) }))?.explain?.key, code).toBe('photo.bad_format')
-    expect(photoStatus(row('failed', { lastError: err('local_missing') }))?.explain?.key).toBe('photo.read_failed')
+    for (const code of ['local_missing', 'local_corrupt']) expect(photoStatus(row('failed', { lastError: err(code) }))?.explain?.key, code).toBe('photo.explain.missing')
+    for (const code of ['id_conflict', 'invalid', 'bad_request']) expect(photoStatus(row('failed', { lastError: err(code, { status: 409 }) }))?.explain?.key, code).toBe('photo.explain.refused')
   })
 
   it('CU-PHOTO-03 the agreement is asked for before the first photo and again when its version rises; it records version, time and name [REQ-22]', () => {

@@ -49,7 +49,9 @@ function failedExplain(lastError: string | null): PhotoWords | null {
   if (e.code === 'photo_limit') return e.reason === 'per_visit' ? words('log.photo.max') : words('photo.limit.total')
   if (e.code === 'agreement_outdated') return words('photo_agree.changed')
   if (e.code === 'bad_image' || e.code === 'too_large' || e.code === 'bad_content_type') return words('photo.bad_format')
-  if (e.code === 'local_missing') return words('photo.read_failed')
+  if (e.code === 'local_missing' || e.code === 'local_corrupt') return words('photo.explain.missing')
+  // the same id with another file, or a record the server would not take: only sending it again as a new photo helps
+  if (e.code === 'id_conflict' || e.code === 'invalid' || e.code === 'bad_request') return words('photo.explain.refused')
   return null
 }
 
