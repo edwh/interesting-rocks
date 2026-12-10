@@ -15,7 +15,7 @@ const emit = defineEmits<{ open: [id: string] }>()
   <button
     type="button" class="row" :data-testid="`place-row-${row.id}`" :aria-label="row.accessibleName" @click="emit('open', row.id)"
   >
-    <MiniPin :icon="row.icon" :colour="row.colour" :ink="row.ink" />
+    <MiniPin :icon="row.icon" :colour="row.colour" :ink="row.ink" :square="row.own !== undefined" :faded="row.own?.faded ?? false" />
     <span class="text">
       <span class="name">{{ row.name }}</span>
       <span v-if="row.subtitle" class="sub">{{ row.subtitle }}</span>

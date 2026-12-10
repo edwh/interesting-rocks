@@ -166,10 +166,10 @@ describe('the account side', () => {
     const off = h.registry.register(late)
     h.registry.trigger('manual')
     await settle(h)
-    expect(h.registry.jobs.map((j) => j.name)).toEqual(['device', 'outbox', 'photos', 'marks', 'early', 'late'])
+    expect(h.registry.jobs.map((j) => j.name)).toEqual(['device', 'outbox', 'photos', 'places', 'marks', 'early', 'late'])
     expect(late.runs.at(-1)).toBe('manual')
     off()
-    expect(h.registry.jobs.map((j) => j.name)).toEqual(['device', 'outbox', 'photos', 'marks', 'early'])
+    expect(h.registry.jobs.map((j) => j.name)).toEqual(['device', 'outbox', 'photos', 'places', 'marks', 'early'])
     expect(() => h.registry.register(early)).toThrow(/already registered/)
   })
 
@@ -366,7 +366,7 @@ describe('the account side', () => {
     await h.side.start()
     await settle(h)
     await signInAs(h, 'me@example.org')
-    expect(h.registry.jobs.map((j) => j.name)).toEqual(['device', 'outbox', 'photos', 'marks'])
+    expect(h.registry.jobs.map((j) => j.name)).toEqual(['device', 'outbox', 'photos', 'places', 'marks'])
     const id = newReportId(NOW_BEFORE + 60000, () => 0.5)
     const photo = {
       id,
@@ -443,6 +443,135 @@ describe('the account side', () => {
     await settle(h)
     expect(await h.user.getMyPhoto(old)).toBeNull()
     expect(h.fake.fakes.photoFiles.names()).toEqual([])
+  })
+})
+
+/** A proposal as the form would hand it over (new-places.md section 2 step 5). */
+function proposal(id: string) {
+  return {
+    id,
+    layer: 'plaques',
+    name: 'Harbour wall plaque',
+    note: 'Brass plaque on the harbour wall, left of the steps.',
+    pos: { lat: 54.12345, lon: -3.23456, method: 'map' as const },
+    day: '2026-12-08',
+    nearby: [],
+    agreement: { version: 1, atMs: NOW_BEFORE },
+    client: { app: '1.4.0', platform: 'android' as const },
+    alsoVisited: true,
+  }
+}
+
+/** E39 to E41 on the harness's wire: what the server holds, by id. */
+function placesServer(h: Harness, o: { on: () => boolean }) {
+  const held = new Map<string, Record<string, unknown>>()
+  h.handlers.push(async (r, path) => {
+    if (r.method === 'GET' && path === '/v1/me') {
+      const res = await h.auth.request(r)
+      return o.on() ? { ...res, text: JSON.stringify({ ...JSON.parse(res.text), features: { places: true } }) } : res
+    }
+    if (!path.startsWith('/v1/places') && !path.startsWith('/v1/me/places')) return undefined
+    if (!o.on()) return json(404, { error: 'not_found' })
+    if (r.method === 'POST' && path === '/v1/places') {
+      const rec = JSON.parse(r.body!) as { id: string; name: string; pos: unknown }
+      held.set(rec.id, rec)
+      return json(201, { place: { id: rec.id, placeId: `ir-${rec.id}`, state: 'pending', name: rec.name, pos: rec.pos, final: null } })
+    }
+    if (r.method === 'GET' && path === '/v1/me/places') {
+      return json(200, { places: [...held.values()].map((rec) => ({ id: rec.id, state: 'pending', name: rec.name, pos: rec.pos, final: null })), next: null })
+    }
+    if (r.method === 'DELETE') {
+      const id = path.split('/').pop()!
+      return held.delete(id) ? json(200, { ok: true }) : json(404, { error: 'not_found' })
+    }
+    return undefined
+  })
+  return held
+}
+
+describe('the account side and the places people add (new-places.md section 3)', () => {
+  it('AU-PLACE-01 the places job runs after photos; with no feature flag from the server it sends nothing and asks nothing, and once E03 says places are on the place goes, under this device\'s bearer [REQ-23]', async () => {
+    const h = await harness()
+    let on = false
+    const held = placesServer(h, { on: () => on })
+    const heard: boolean[] = []
+    h.side.onPlacesChange((v) => heard.push(v))
+    await h.side.start()
+    await settle(h)
+    await signInAs(h, 'me@example.org')
+    expect(h.registry.jobs.map((j) => j.name)).toEqual(['device', 'outbox', 'photos', 'places', 'marks'])
+    expect(h.side.placesEnabled()).toBe(false)
+    const id = newReportId(NOW_BEFORE + 60000, () => 0.75)
+    expect(await h.side.places.add(proposal(id))).toEqual({ ok: true, clientId: id, placeId: `ir-${id}` })
+    h.registry.trigger('manual')
+    await settle(h)
+    // the server has said nothing of places: no proposal, no read of own places, the job says why
+    expect(h.wire.filter((w) => w.includes('places'))).toEqual([])
+    expect(h.side.engine.status().jobs.places).toMatchObject({ state: 'skipped', skipped: 'places_off' })
+    expect(await h.side.places.mine()).toHaveLength(1)
+    // the server switches places on: the next read of E03 says so, and the place goes once
+    on = true
+    h.fake.fakes.clock.advance(31000)
+    h.fake.fakes.appLife.emitForeground()
+    await settle(h)
+    h.registry.trigger('manual')
+    await settle(h)
+    expect(heard).toEqual([true])
+    expect(h.side.placesEnabled()).toBe(true)
+    expect(h.wire.filter((w) => w === 'POST /v1/places')).toHaveLength(1)
+    const sent = h.requests.find((r) => r.url.endsWith('/v1/places'))!
+    expect(sent.headers?.authorization ?? sent.headers?.Authorization).toBe(`Bearer ${await h.fake.fakes.secure.get(DEVICE_KEYS.token)}`)
+    expect(held.has(id)).toBe(true)
+    expect(await h.user.getMyPlace(id)).toMatchObject({ state: 'sent', serverState: 'pending', account: h.side.account()!.syncId })
+    expect(h.wire.filter((w) => w === 'GET /v1/me/places').length).toBeGreaterThanOrEqual(1)
+  })
+
+  it('AU-PLACE-01 the test seam can force places on whatever the server says, for the screens\' tests; it never turns photos on [REQ-23]', async () => {
+    const h = await harness({ deps: { forcePlaces: true } })
+    await h.side.start()
+    await settle(h)
+    expect(h.side.placesEnabled()).toBe(true)
+    expect(h.side.photosEnabled()).toBe(false)
+  })
+
+  it('AU-PLACE-04 at start and after a sign-in the side works out which places the data holds and marks an arrived one visited for its account; the marks are read again [REQ-23]', async () => {
+    const id = newReportId(NOW_BEFORE + 60000, () => 0.6)
+    const placeId = `ir-${id}`
+    let inData = false
+    const places = {
+      info: { layers: [{ idx: 0, key: 'plaques' }] },
+      numbersForIds: async (ids: readonly string[]) => new Map(inData && ids.includes(placeId) ? [[placeId, 7]] : []),
+      byId: async (x: string) => (inData && x === placeId ? { n: 7, id: placeId, layer: 0, lat5: 5412300, lon5: -323400, name: 'The harbour plaque' } : null),
+    }
+    const h = await harness({ deps: { places: () => places as never } })
+    placesServer(h, { on: () => true })
+    await h.side.start()
+    await settle(h)
+    await signInAs(h, 'me@example.org')
+    expect(await h.side.places.add(proposal(id))).toMatchObject({ ok: true })
+    // a data update that holds it, while the person is signed in: the swap step marks it
+    inData = true
+    h.marksChanged = 0
+    await h.side.syncPlacesOnMap()
+    expect(await h.user.getMyPlace(id)).toMatchObject({ onMap: 1, markVisited: null })
+    expect(await h.user.visitedIds()).toEqual(new Set([placeId]))
+    expect(h.marksChanged).toBe(1)
+  })
+
+  it('AU-PLACE-06 deleting the account deletes its places on this phone too; another account\'s stay [REQ-23][REQ-14]', async () => {
+    const h = await harness()
+    placesServer(h, { on: () => false })
+    await h.side.start()
+    await settle(h)
+    await signInAs(h, 'me@example.org')
+    const mine = newReportId(NOW_BEFORE + 60000, () => 0.3)
+    expect(await h.side.places.add(proposal(mine))).toMatchObject({ ok: true })
+    const other = newReportId(NOW_BEFORE + 60000, () => 0.4)
+    await h.user.insertMyPlace({ clientId: other, account: 'acct-other', state: 'sent', body: '{}', name: 'Other', layer: null, lat5: 1, lon5: 2, createdAt: NOW_BEFORE })
+    h.handlers.unshift((r, path) => (path === '/v1/me/delete' ? json(200, { deleted: true, removed: { reports: 0, syncRows: 0, devices: 1, suggestions: 0 } }) : undefined))
+    await h.side.deleteAccount('123456', { clearMarks: false })
+    expect(await h.user.getMyPlace(mine)).toBeNull()
+    expect(await h.user.getMyPlace(other)).not.toBeNull()
   })
 })
 

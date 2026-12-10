@@ -28,7 +28,10 @@ await scenario('EM-ALERT-10', 'swiping the app away leaves exploring running, St
     for (let attempt = 1; attempt <= 4 && !gone; attempt++) {
       adb(['shell', 'input', 'keyevent', 'KEYCODE_APP_SWITCH'])
       await until('the recent apps', () => inRecents(), { timeoutMs: 15_000 })
-      await until('the recents screen to settle', () => sh('dumpsys activity activities | grep topResumedActivity', { allowFail: true }).includes('launcher'), { timeoutMs: 15_000 })
+      // The key is sometimes not taken and the app stays in front (10 December 2026, twice, failure-EM-ALERT-10.png: the
+      // map, no recents screen): that attempt is lost, and the next presses the key again.
+      const shown = await until('the recents screen to settle', () => sh('dumpsys activity activities | grep topResumedActivity', { allowFail: true }).includes('launcher'), { timeoutMs: 10_000 }).then(() => true, () => false)
+      if (!shown) continue
       await settledScreenshot(join(OUT, 'recents.png'))
       adb(['shell', 'input', 'swipe', '540', '1300', '540', '150', '120'])
       gone = await until('the app to leave the recent apps', () => !inRecents(), { timeoutMs: 8_000 }).then(() => true, () => false)

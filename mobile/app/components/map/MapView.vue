@@ -3,12 +3,17 @@
 // hands what the stores say to it and hands what it reports to the map store. The page mounts <MapView /> once,
 // feeds the map store (layers, filter, marks, selected place, start point) and listens for the events below.
 // Words from t(); colours from the tokens in map.css.
-import { getCurrentInstance, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, getCurrentInstance, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import 'leaflet/dist/leaflet.css'
 import './map.css'
 import { t } from '@rocks/core/text'
-import { ROUTE } from '@rocks/core/nav'
+import { LAYER, ROUTE } from '@rocks/core/nav'
+import { proposalIdOfPlace } from '@rocks/core/proposals'
+import { ACCOUNT_ACCESS_KEY } from '~/lib/account/access'
+import { ownPins } from '~/lib/places/pins'
+import { useMyPlacesStore } from '~/stores/myPlaces'
+import { useUiStore } from '~/stores/ui'
 import { useServices } from '~/composables/useServices'
 import { useMapStore } from '~/stores/map'
 import { useSettingsStore } from '~/stores/settings'
@@ -32,6 +37,8 @@ const emit = defineEmits<{
   ready: []
   /** One place was tapped, or activated from the keyboard: its row number. */
   select: [row: number]
+  /** One of the person's own places (a square pin) was tapped: its client id. Open its card. */
+  'select-own': [clientId: string]
   /** Several places are under the tap: row numbers, nearest to the touch first. Open the "Which place?" chooser. */
   choose: [rows: number[]]
   /** A tap on empty map: close the open card. */
@@ -47,6 +54,14 @@ const location = useLocationStore()
 const connectivity = useConnectivityStore()
 const data = useDataStore()
 const layout = useLayoutStore()
+const myPlaces = useMyPlacesStore()
+const accountAccess = inject(ACCOUNT_ACCESS_KEY, null)
+const ui = useUiStore()
+/** The client id of the own place whose card is open, if one is. */
+const openOwn = computed(() => {
+  const key = ui.layers.find((l) => l.kind === LAYER.CARD)?.key
+  return key === undefined ? null : proposalIdOfPlace(key)
+})
 const { busy, overviewOff, attribution, pinFilter } = storeToRefs(map)
 const instance = getCurrentInstance()
 
@@ -116,6 +131,7 @@ onMounted(async () => {
     events: {
       move: (v) => map.reportMove(v),
       select: (row) => emit('select', row),
+      selectOwn: (clientId) => emit('select-own', clientId),
       choose: (rows) => emit('choose', rows),
       emptyTap: () => emit('empty-tap'),
       shown: (s) => map.reportShown(s),
@@ -217,6 +233,18 @@ onMounted(async () => {
       },
     ),
   )
+
+  // The person's own places not yet in the public data: square pins on their own pane (new-places.md 2.6), the one whose card
+  // is open drawn selected. Read again when the places are replaced (which may put one on the map for everyone).
+  cleanups.push(
+    watch(
+      [() => myPlaces.rows, () => data.layers, openOwn],
+      ([rows, layers, sel]) => c.setOwnPins(ownPins(rows, layers, sel)),
+      { immediate: true },
+    ),
+    watch(() => data.dataVersion, () => void myPlaces.refresh()),
+  )
+  void myPlaces.bind(accountAccess)
 
   emit('ready')
 })

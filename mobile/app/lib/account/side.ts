@@ -9,12 +9,13 @@ import type { AccountInfo, AccountDevice, ClientPlatform } from '@rocks/core/api
 import { DEVICE_KEYS, DeviceIdentity, SignInMachine } from '@rocks/core/auth'
 import type { SignInDelays } from '@rocks/core/auth'
 import { TransportError } from '@rocks/core/ports'
-import type { HttpPort, HttpRequest, HttpResponse, Services, UserStore } from '@rocks/core/ports'
+import type { HttpPort, HttpRequest, HttpResponse, PlacesStore, Services, UserStore } from '@rocks/core/ports'
 import { ReportOutbox } from '@rocks/core/reports'
 import { ServerClient, createServerApi } from '@rocks/core/server'
 import type { ServerApi } from '@rocks/core/server'
 import { PhotoOutbox } from '@rocks/core/photos'
-import { DEFAULT_SYNC_DELAYS, DeviceJob, OutboxJob, PhotosJob, SyncEngine } from '@rocks/core/sync'
+import { PlaceOutbox } from '@rocks/core/proposals'
+import { DEFAULT_SYNC_DELAYS, DeviceJob, OutboxJob, PhotosJob, PlacesJob, SyncEngine } from '@rocks/core/sync'
 import type { SyncDelays } from '@rocks/core/sync'
 import { DEVICE_ID_KEY } from '../adapters/storage/user'
 import { ASIDE_MAX_AGE_MS, AccountMarksJob, adoptAccountRows } from '../sync/marks'
@@ -42,6 +43,10 @@ export interface AccountSideDeps {
   onServerFailure?: (kind: 'unreachable' | 'timeout') => void
   /** The test seam's features.photos: when set, photos are on (or off) whatever the server says. Never set in a release. */
   forcePhotos?: boolean
+  /** The test seam's features.places: when set, adding places is on (or off) whatever the server says. Never set in a release. */
+  forcePlaces?: boolean
+  /** The active places database, or null while none is open: which proposals the public data holds (new-places.md 3.4). */
+  places?: () => Pick<PlacesStore, 'numbersForIds' | 'byId' | 'info'> | null
 }
 
 export interface DeviceView {
@@ -67,6 +72,10 @@ export class AccountSide {
   /** E03's features.photos as last read; false until the server says otherwise. */
   private photosOn = false
   private photoListeners: ((on: boolean) => void)[] = []
+  readonly places: PlaceOutbox
+  /** E03's features.places as last read; false until the server says otherwise. */
+  private placesOn = false
+  private placeListeners: ((on: boolean) => void)[] = []
   private skewMs = 0
   private started = false
   private readonly d: AccountSideDeps
@@ -105,6 +114,7 @@ export class AccountSide {
     this.api.me = async () => {
       const me = await readMe()
       this.setPhotos(me.features?.photos === true)
+      this.setPlaces(me.features?.places === true)
       return me
     }
     this.device = new DeviceIdentity({
@@ -158,7 +168,24 @@ export class AccountSide {
       // once the server has decided, the full copy is replaced by a 480 px one drawn by the WebView (photos.md 2, step 10)
       redraw: canvasRedraw,
     })
-    deps.registry.prepend([new DeviceJob(this.device), new OutboxJob(this.outbox), new PhotosJob(this.photos), marks])
+    // The places the person proposes (new-places.md section 3): written under, and sent and shown only under, the account
+    // signed in now; nothing at all while the server's feature flag is off. A visited mark asked for on the form is written
+    // when the place arrives in the data, and the marks are read again.
+    this.places = new PlaceOutbox({
+      store: deps.user,
+      api: this.api,
+      clock,
+      log,
+      account: () => this.account()?.syncId ?? null,
+      enabled: () => this.placesEnabled(),
+      onDisabled: () => this.setPlaces(false),
+      trigger: () => this.engine?.trigger('enqueue'),
+      clockCorrectionMs: () => this.skewMs,
+      onMarksWritten: () => deps.onMarksChanged(),
+      // after each read of E40, so one learnt of from the server that the data already holds is never a square (3.4)
+      places: () => deps.places?.() ?? null,
+    })
+    deps.registry.prepend([new DeviceJob(this.device), new OutboxJob(this.outbox), new PhotosJob(this.photos), new PlacesJob(this.places), marks])
     this.engine = new SyncEngine({
       clock,
       network: services.network,
@@ -199,6 +226,43 @@ export class AccountSide {
     this.photosOn = on
     const after = this.photosEnabled()
     if (after !== before) for (const cb of this.photoListeners) cb(after)
+  }
+
+  /**
+   * Adding places is on (E03's features.places, new-places.md 4.2): the ways in to Add a place show, and the places job runs,
+   * only while this is true; places already made stay either way. A test build may force it (the test seam's features.places).
+   */
+  placesEnabled(): boolean {
+    return this.d.forcePlaces ?? this.placesOn
+  }
+
+  /** Called with the new value whenever placesEnabled() changes. Returns the function that stops it. */
+  onPlacesChange(cb: (on: boolean) => void): () => void {
+    this.placeListeners.push(cb)
+    return () => {
+      this.placeListeners = this.placeListeners.filter((x) => x !== cb)
+    }
+  }
+
+  private setPlaces(on: boolean): void {
+    const before = this.placesEnabled()
+    this.placesOn = on
+    const after = this.placesEnabled()
+    if (after !== before) for (const cb of this.placeListeners) cb(after)
+  }
+
+  /**
+   * Which of the person's proposals the active places hold (new-places.md 3.4), and "mark it visited" for those that arrived.
+   * At start, after a sign-in, and from the data service after each swap of the places (start.ts). Never throws.
+   */
+  async syncPlacesOnMap(places?: Pick<PlacesStore, 'numbersForIds' | 'byId' | 'info'> | null): Promise<void> {
+    const p = places ?? this.d.places?.() ?? null
+    if (p === null) return
+    try {
+      await this.places.syncOnMap(p)
+    } catch (e) {
+      this.d.services.log.warn('account', 'the added places could not be matched with the places', { error: errText(e) })
+    }
   }
 
   /** A server address is set in this copy of the app. */
@@ -267,12 +331,16 @@ export class AccountSide {
     } catch (e) {
       log.warn('account', 'rows kept for other accounts could not be tidied', { error: errText(e) })
     }
+    // which added places the public data holds, before anything draws them (new-places.md 3.4)
+    await this.syncPlacesOnMap()
     this.engine.start()
     try {
       await this.signIn.start({ ask: online })
     } catch (e) {
       log.warn('account', 'sign-in state could not be read', { error: errText(e) })
     }
+    // the remembered account is known now: a place that arrived while it was away is marked visited
+    if (this.account() !== null) await this.syncPlacesOnMap()
   }
 
   stop(): void {
@@ -298,6 +366,9 @@ export class AccountSide {
     } catch (e) {
       log.warn('account', 'the marks could not be made this account\'s', { error: errText(e) })
     }
+    // this account's places: read from the server now (whoever was read last), and marked visited if they arrived meanwhile
+    this.places.askForNews({ fresh: true })
+    await this.syncPlacesOnMap()
     this.engine.trigger('manual')
   }
 
@@ -346,6 +417,12 @@ export class AccountSide {
         await this.photos.forgetAccount(gone)
       } catch (e) {
         log.warn('account', 'the photos of the deleted account could not be deleted here', { error: errText(e) })
+      }
+      // its places were deleted or released on the server (I-45): its rows go from this phone too
+      try {
+        await this.places.forgetAccount(gone)
+      } catch (e) {
+        log.warn('account', 'the places of the deleted account could not be deleted here', { error: errText(e) })
       }
     }
     try {

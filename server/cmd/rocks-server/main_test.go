@@ -88,7 +88,7 @@ func TestCommands(t *testing.T) {
 		}
 		db, _ = store.OpenWriter(filepath.Join(env["STATE_DIR"], "rocks.db"))
 		defer db.Close()
-		if v, _ := store.SchemaVersion(db); v != 5 {
+		if v, _ := store.SchemaVersion(db); v != 6 {
 			t.Fatalf("version %d after migrate", v)
 		}
 		if _, err := os.Stat(filepath.Join(env["STATE_DIR"], "backups", "pre-migrate-2.db")); err != nil {

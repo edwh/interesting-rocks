@@ -4,6 +4,8 @@
 import { onMounted, ref, useId } from 'vue'
 import { t } from '@rocks/core/text'
 import type { YourList, YourPlaceRow } from '~/lib/place/your-places'
+import type { AddedRow } from '~/lib/places/rows'
+import MiniPin from '~/components/list/MiniPin.vue'
 import Icon from '~/components/ui/Icon.vue'
 
 defineProps<{
@@ -14,6 +16,13 @@ defineProps<{
   kept: string
   /** Signed out (I-25): what an account gives, with Sign in; or that marking is off in this copy; null when signed in. */
   account?: 'signin' | 'noserver' | null
+  /**
+   * The places the person added (tab "Added by you", new-places.md 2.1 b), or null when the tab is not shown: places are off
+   * on the server and none were added, and the page is as it was before.
+   */
+  added?: AddedRow[] | null
+  /** The server has adding places on: the tab holds the button Add a place. */
+  canAdd?: boolean
 }>()
 const emit = defineEmits<{
   back: []
@@ -22,6 +31,7 @@ const emit = defineEmits<{
   'open-place': [id: string]
   'show-on-map': []
   'share-gpx': [tab: YourList]
+  'add-place': []
 }>()
 
 const heading = ref<HTMLElement | null>(null)
@@ -65,9 +75,39 @@ onMounted(() => heading.value?.focus({ preventScroll: true }))
       >
         {{ t('places.tab_wanted', { n: wanted.length }) }}
       </button>
+      <button
+        v-if="added"
+        type="button"
+        role="tab"
+        class="tab"
+        data-testid="places-tab-added"
+        :aria-selected="tab === 'added'"
+        @click="emit('tab', 'added')"
+      >
+        {{ t('places.tab_added', { n: added.length }) }}
+      </button>
     </div>
 
-    <div class="body" role="tabpanel">
+    <div v-if="tab === 'added' && added" class="body" role="tabpanel" data-testid="places-added">
+      <div v-if="canAdd" class="tools">
+        <button type="button" class="tool" data-testid="places-add" @click="emit('add-place')">{{ t('places.add') }}</button>
+      </div>
+      <p v-if="added.length === 0" class="empty" data-testid="places-empty">{{ t('places.empty_added') }}</p>
+      <ul v-else class="rows" data-testid="places-rows">
+        <li v-for="r in added" :key="r.id">
+          <button type="button" class="row own-row" :data-testid="`places-row-${r.id}`" @click="emit('open-place', r.id)">
+            <MiniPin :icon="r.look.icon" :colour="r.look.colour" :ink="r.look.ink" :square="r.square" :faded="r.faded" :size="20" />
+            <span class="main">
+              <span class="name">{{ r.name }}</span>
+              <span class="sub">{{ r.layerName }} · {{ t('place_mine.badge') }}</span>
+              <span class="sub state">{{ r.stateText }}</span>
+            </span>
+          </button>
+        </li>
+      </ul>
+    </div>
+
+    <div v-else class="body" role="tabpanel">
       <div class="tools">
         <button v-if="tab === 'wanted'" type="button" class="tool" data-testid="places-show-map" :disabled="wanted.length === 0" @click="emit('show-on-map')">
           {{ t('places.show_map') }}
@@ -138,6 +178,8 @@ p.account-body { margin: 0; }
 .name { font-weight: 600; overflow-wrap: anywhere; }
 .sub, .date, .dist { font-size: var(--fs-small); color: var(--muted); }
 .row[data-removed='true'] .sub { color: var(--limited-text); }
+.own-row { justify-content: flex-start; align-items: center; }
+.own-row .main { flex: 1; min-width: 0; }
 .kept { margin: var(--s-6) 0 0; font-size: var(--fs-small); color: var(--muted); max-width: 62ch; }
 /* A wide window (ux.md 1.5): the page fills the screen, its heading, tabs and rows are a column of readable width
    (--col-w, app.css) in the middle, as in every route page. */

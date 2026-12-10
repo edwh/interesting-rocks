@@ -37,15 +37,20 @@ export interface MenuState {
   reportFailed: boolean
   /** The signed-in address, or null when signed out. */
   email: string | null
+  /** The server has adding places switched on (features.places): the row Add a place shows (new-places.md 2.1). */
+  placesOn?: boolean
 }
 
 export interface MenuRow {
   /** Test id and key: `menu-alerts`, `menu-places` and so on (the text key with the dot made a hyphen). */
-  id: 'alerts' | 'places' | 'reports' | 'account' | 'settings'
+  id: 'alerts' | 'places' | 'add_place' | 'reports' | 'account' | 'settings'
   icon: string
   label: string
   sub: string
+  /** The screen the row opens; empty for a row that starts something instead (`action`). */
   route: string
+  /** Add a place is not a screen of its own: the row starts it over the map (ux.md S-26 "The way in"). */
+  action?: 'add_place'
   /** A small filled dot in the warning colour, with the words as well. */
   problem: boolean
 }
@@ -80,6 +85,9 @@ export function menuRows(s: MenuState, routeExists: (path: string) => boolean): 
       id: 'places', icon: 'star', label: t('menu.places'),
       sub: t('menu.places_sub', { visited: fmtNumber(s.visited), wanted: fmtNumber(s.wanted) }), route: ROUTE.PLACES, problem: false,
     },
+    ...(s.placesOn === true
+      ? [{ id: 'add_place' as const, icon: 'plus', label: t('menu.add_place'), sub: t('menu.add_place_sub'), route: '', action: 'add_place' as const, problem: false }]
+      : []),
     {
       id: 'reports', icon: 'list', label: t('menu.reports'),
       sub: reportsSub(s),
@@ -90,5 +98,5 @@ export function menuRows(s: MenuState, routeExists: (path: string) => boolean): 
       : { id: 'account', icon: 'info', label: t('menu.account_in'), sub: t('menu.account_in_sub', { email: s.email }), route: ROUTE.ACCOUNT, problem: false },
     { id: 'settings', icon: 'settings', label: t('menu.settings'), sub: '', route: ROUTE.SETTINGS, problem: false },
   ]
-  return rows.filter((r) => routeExists(r.route))
+  return rows.filter((r) => r.action !== undefined || routeExists(r.route))
 }

@@ -36,6 +36,8 @@ export function serverEnv({ port, stateDir, reviewEmail }) {
     PHOTO_DIR: join(stateDir, 'photos'),
     // The temporary folder's disk is shared with everything else on this machine: the floor is kept small.
     PHOTO_MIN_FREE_MB: '256',
+    // Adding places (new-places.md 4.6), as on the live server once released.
+    PLACES_ENABLED: '1',
     REVIEWER_EMAILS: PHOTO_REVIEWER,
     OWNER_CONTACT_EMAIL: CONTACT,
   }

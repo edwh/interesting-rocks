@@ -10,7 +10,7 @@ import {
   APP_ID, OUT, ROOT, adb, appPid, emulatorHostRssKb, forceStop, installedFiles, launch, memory, netOff, pmClear, record, resumed,
   scenario, settledScreenshot, sendLink, until, waitBeacon,
 } from './lib/emu.mjs'
-import { closeFirstStart } from './lib/alerts.mjs'
+import { closeFirstStart, diagnose } from './lib/alerts.mjs'
 
 const manifest = JSON.parse(readFileSync(join(ROOT, 'mobile', 'public', 'data', 'snapshot', 'manifest.json'), 'utf8'))
 const PLACES = manifest.counts.places
@@ -75,4 +75,4 @@ await scenario('EM-START-02', 'first start with the network off installs the bun
     pinsReadyMs: pins.ms, amStartTotalMs: totalTimeMs, places: pins.n, pssKb: mem.pssKb, rssKb: mem.rssKb, emulatorHostRssKb: host,
     appId: APP_ID,
   })
-},{ network: true })
+}, { network: true, onFail: diagnose }) // the screen and its words at a failure (it failed once on 10 December waiting for the offer)

@@ -2,7 +2,10 @@
 // filters, the search and the map after they settle, and keeps the previous rows showing while a newer answer is on
 // its way. The rules are in model.ts, query.ts and view.ts; this is the timing and the wiring. The list is not
 // drawn while the sheet is closed, because nothing here runs until the sheet is mounted (BUG-028).
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { ACCOUNT_ACCESS_KEY } from '~/lib/account/access'
+import { ownListPlaces } from '~/lib/places/rows'
+import { useMyPlacesStore } from '~/stores/myPlaces'
 import { parseSearch } from '@rocks/core/filters'
 import { t } from '@rocks/core/text'
 import { useServices } from '~/composables/useServices'
@@ -27,6 +30,8 @@ export function useList(o: { onMove: (m: ViewMove) => void }) {
   const { clock, log } = useServices()
   const browse = useBrowseStore()
   const filters = useFiltersStore()
+  const myPlaces = useMyPlacesStore()
+  void myPlaces.bind(inject(ACCOUNT_ACCESS_KEY, null))
 
   const status = ref<ListStatus>('loading')
   const slow = ref(false)
@@ -133,6 +138,9 @@ export function useList(o: { onMove: (m: ViewMove) => void }) {
     const view = viewSnap.value?.view
     const units = s.units()
     const near = filters.nearArea(units, s.position())
+    // the person's own places not yet on the map for everyone, merged in by distance in view and near modes (S-07)
+    if (r.mode === 'view' && view?.box) places.push(...ownListPlaces(myPlaces.rows, s.layers(), { box: view.box }))
+    else if (r.mode === 'near' && near !== null) places.push(...ownListPlaces(myPlaces.rows, s.layers(), { near }))
     return buildListModel({
       places,
       mode: { alert: r.mode === 'alert', wantedOnly: filters.filters.wantedOnly, hasSearch: r.hasSearch, hasNear: r.hasNear },

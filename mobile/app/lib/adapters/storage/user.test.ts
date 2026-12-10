@@ -32,7 +32,7 @@ describe('UserStore: the database and its migrations', () => {
   it('AU-USR-01 a fresh database gets every table of data.md 6.3, and opening again changes nothing [REQ-09][REQ-05]', async () => {
     const tables = (await db.all<{ name: string }>('SELECT name FROM sqlite_master WHERE type = ? ORDER BY name LIMIT 100', ['table'])).map((r) => r.name)
     expect(tables).toEqual(
-      ['accounts_aside', 'alert_history', 'community_status', 'marks_aside', 'my_photos', 'orphans', 'outbox', 'place_links', 'reports', 'schema_migrations', 'settings', 'sync_state', 'visited', 'wishlist'].sort(),
+      ['accounts_aside', 'alert_history', 'community_status', 'marks_aside', 'my_photos', 'my_places', 'orphans', 'outbox', 'place_links', 'reports', 'schema_migrations', 'settings', 'sync_state', 'visited', 'wishlist'].sort(),
     )
     const before = await db.all('SELECT * FROM schema_migrations LIMIT 10')
     await openUserStore(db, 99999)
@@ -43,6 +43,7 @@ describe('UserStore: the database and its migrations', () => {
       { id: 3, name: 'owners', applied_at: 1000 },
       { id: 4, name: 'photos', applied_at: 1000 },
       { id: 5, name: 'photo_credit', applied_at: 1000 },
+      { id: 6, name: 'my_places', applied_at: 1000 },
     ])
   })
 

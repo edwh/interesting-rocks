@@ -26,7 +26,7 @@ onMounted(() => void screen.start())
 
 <template>
   <div class="screen" data-testid="page-map">
-    <MapView @select="screen.onSelect" @choose="screen.onChoose" @empty-tap="screen.onEmptyTap" />
+    <MapView @select="screen.onSelect" @select-own="screen.onSelectOwn" @choose="screen.onChoose" @empty-tap="screen.onEmptyTap" />
     <div class="top">
       <MapTopBar @open-menu="screen.openMenu">
         <FromBar

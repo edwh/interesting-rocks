@@ -297,7 +297,11 @@ by id, as for any place.
 
 A source "added through the app" within each layer, not a layer of its own: a place belongs to the layer of what it is,
 with its pin and filters. `build-layers.mjs` reads `scripts/layers/app-places.json` and, after a layer's own sources and
-claims, adds its entries as records `{ id, name, ll, about, src: "interesting-rocks <id>", fetched: added, photos: [] }`.
+claims, adds its entries as records `{ id, name, ll, about, src: "interesting-rocks <id>", fetched: added, photos: [] }`,
+each a highlight (tier 1), as a curated layer's places are, since each was checked by hand on the review page. (Built as
+tier 2 by the bulk layers' rule, no photo, an accepted place was hidden by "Highlights only", which is on by default:
+after the data update its sender's square went and no ordinary pin came, so the sender no longer saw their own place,
+and nobody else did either. Found by BE-PLACE-04 on 10 December 2026.)
 `stableId` returns the `ir-` id for such a `src` first, and a curated layer's slug of it is the same string, so the id
 survives every rebuild. Added places are never claimed by another layer (the reviewer chose). Before adding one, the build
 looks for a record of the same layer within 50 m with the same name (its `sameName`): if one exists, a source now lists
@@ -368,170 +372,19 @@ In **Keeping and deleting**, the second and third sentences become: "We delete y
 (accepted ones too) and the places you added that were not accepted, within 30 days. Counts, corrections and accepted
 places already on the map stay, with nothing linking them to you." The date line becomes the day the build is released.
 
-## 7. Texts (planned; entered into `ux.md` in build step 1, not before)
+## 7. Texts (entered in build step 1, 10 December 2026)
 
-New keys, by screen. Changed keys are marked "(changed)".
-
-| key | text |
-|---|---|
-| `menu.add_place` | Add a place |
-| `menu.add_place_sub` | Somewhere the map does not have yet |
-| `list.add_missing` | Know a place that is missing? Add a place |
-| `places.tab_added` | Added by you ({n}) |
-| `places.empty_added` | You have not added any places. Tap "Add a place" to add one the map does not have. |
-| `places.add` | Add a place |
-| `pick.new_text` | Move the map so the cross sits on the place. |
-| `pick.out_of_area` | The map covers Britain and Ireland only. Move the cross onto a place there. |
-| `propose.title` | Add a place |
-| `propose.where_head` | Where it is |
-| `propose.where_gps` | From your phone's position, GPS ±{n} m. |
-| `propose.where_map` | Placed by hand on the map. |
-| `propose.where_change` | Change |
-| `propose.near_head` | Already on the map nearby |
-| `propose.near_hint` | Is it one of these? Then log a visit there instead: you can say its pin is in the wrong place. |
-| `propose.near_row` | {name}, {layer}, {distance} away |
-| `propose.near_same` | This is the one |
-| `propose.near_mine` | You added this |
-| `propose.near_none` | Nothing on the map within {distance}. |
-| `propose.same_snack` | Tap "Log a visit" to say what you found, or that its pin is in the wrong place. |
-| `propose.layer_head` | Which layer |
-| `propose.layer_hint` | Choose the one it fits best. The person who checks it can change it. |
-| `propose.layer_unsure` | I am not sure |
-| `propose.layer_closed` | Some layers come from one collection, such as listed buildings or one artist's works, and are not open to new places. |
-| `propose.layer_need` | Choose a layer, or "I am not sure". |
-| `propose.name_label` | Name |
-| `propose.name_hint` | As it reads on the place, or what people call it. |
-| `propose.name_bad` | Use 2 to 120 characters, with no web or email address. |
-| `propose.note_label` | What it is, and how to find it |
-| `propose.note_placeholder` | What you saw, what it looks like, where exactly it stands… |
-| `propose.note_short` | Say a little more: at least 10 characters. |
-| `propose.note_left` | {n} left |
-| `propose.note_warn` | Your note is read by the person who checks it. Do not include names, phone numbers or addresses. |
-| `propose.day_label` | Seen on |
-| `propose.fix_send` | Send my phone's position with this place |
-| `propose.fix_hint` | Your phone's position (GPS ±{n} m) helps the person who checks it. Only they see it. |
-| `propose.fix_none` | Your phone has no recent position, so none is sent. |
-| `propose.own_line` | Only what you saw yourself. Do not copy from other maps, books or websites. |
-| `propose.also_visited` | Mark it visited when it is on the map |
-| `propose.send` | Send |
-| `propose.saved` | Place saved. It is on your map, waiting to be checked. |
-| `propose.saved_offline` | Place saved. It will be sent when you have a connection. |
-| `propose.discard_title` | Throw this place away? |
-| `propose.discard_body` | You have not sent it. |
-| `propose.discard_drop` | Throw it away |
-| `propose.discard_back` | Carry on |
-| `propose.signin_needed` | Sign in to add a place. |
-| `propose.noserver` | Adding places is not switched on in this copy of the app. |
-| `propose.limit.day` | You have sent 10 places today. This one is kept and sent tomorrow. |
-| `propose.limit.pending` | You have 20 places waiting to be checked. This one is kept and sent when some have been checked. |
-| `propose.limit.total` | You have added 500 places. Remove some to send more. |
-| `propose.err.exists` | You have already added a place with this name here. |
-| `propose.err.invalid` | This place could not be sent: {reason}. |
-| `propose.send_again` | Send again |
-| `place_agree.title` | Before you add a place |
-| `place_agree.check` | Every place is checked by the person who looks after the map before anyone else sees it. |
-| `place_agree.public` | A place that is accepted joins the map for everyone, marked as added through Interesting Rocks. Your name is not shown. |
-| `place_agree.licence` | Its name, position and any description made from your note are published under "Creative Commons Zero" (CC0): anyone may use them for anything. |
-| `place_agree.means` | That cannot be taken back for copies already made. Your note itself and where your phone was are never published. |
-| `place_agree.promise_head` | By sending a place you confirm that: |
-| `place_agree.promise_own` | you have seen it yourself; |
-| `place_agree.promise_copy` | nothing you send is copied from another map, book or website; |
-| `place_agree.promise_rules` | it follows the rules for places. |
-| `place_agree.rules_link` | Read the rules |
-| `place_agree.licence_link` | Read about CC0 |
-| `place_agree.agree` | I agree |
-| `place_agree.later` | Not now |
-| `place_agree.changed` | The rules for places have changed. Please read them again before you add the next one. |
-| `place_mine.badge` | Added by you |
-| `place_mine.pin_label` | {name}, added by you, {state} |
-| `place_mine.state.waiting` | Waiting to send |
-| `place_mine.state.sending` | Sending… |
-| `place_mine.state.failed` | Could not be sent |
-| `place_mine.state.pending` | Waiting to be checked |
-| `place_mine.state.accepted` | Accepted. It joins the map for everyone at the next update of the places. |
-| `place_mine.state.on_map` | On the map for everyone |
-| `place_mine.state.rejected` | Not accepted: {reason}. Only you can see it. |
-| `place_mine.state.expired` | Not checked in time. Only you can see it. |
-| `place_mine.state.taken_down` | Taken off the map: {reason}. Only you can see it. |
-| `place_mine.reason.exists` | it is already on the map |
-| `place_mine.reason.unconfirmed` | there was not enough to be sure it is there |
-| `place_mine.reason.no_layer` | it does not fit any of the map's layers |
-| `place_mine.reason.private` | it is a home or on private land |
-| `place_mine.reason.outside` | it is outside the map's area |
-| `place_mine.reason.copied` | it seems to be copied from another source |
-| `place_mine.reason.rules` | it breaks the rules for places |
-| `place_mine.changed` | Changed when it was accepted: {what}. |
-| `place_mine.changed_name` | the name |
-| `place_mine.changed_layer` | the layer |
-| `place_mine.changed_pos` | the position |
-| `place_mine.and` | {first} and {second} |
-| `place_mine.list` | {items} and {last} |
-| `place_mine.layer_none` | Layer not chosen |
-| `place_mine.added_on` | Added on {date} |
-| `place_mine.pos_gps` | From your phone, GPS ±{n} m |
-| `place_mine.pos_map` | Placed by hand |
-| `place_mine.note_head` | Your note |
-| `place_mine.note_private` | Only you and the person who checks it can see your note. |
-| `place_mine.remove` | Remove this place |
-| `place_mine.remove_title` | Remove this place? |
-| `place_mine.remove_unsent` | It has not been sent. It goes from this phone. |
-| `place_mine.remove_sent` | It goes from your map and from our server. |
-| `place_mine.remove_accepted` | It stays on the map for everyone, with nothing linking it to you. It goes from your list of places you added. |
-| `place_mine.remove_yes` | Remove |
-| `place_mine.remove_no` | Keep it |
-| `place_mine.removed` | Place removed. |
-| `card.added_app` | Added through Interesting Rocks. |
-| `card.added_by_you` | You added this place. |
-| `delete.body` (changed) | This deletes your account and the reports, photos and places you sent from our server, straight away. Counts come off the places. Accepted places and corrections stay on the map, with nothing linking them to you. |
-| `mail.notice.places_one` | 1 new place |
-| `mail.notice.places_other` | {n} new places |
-| `page.rules.title` (changed) | Rules for photos and places |
-| `page.rules.places_head` | Places |
-| `page.rules.places_seen` | Add only places you have seen yourself, that anyone can see from a public place. |
-| `page.rules.places_private` | No homes, private gardens, or anything that would lead people onto private land. |
-| `page.rules.places_copy` | Do not copy names or descriptions from other maps, books or websites. |
-| `page.rules.places_enforce` | Places that break these rules are not added, and can stop you sending more. |
-| `page.rules.places_report` | To say a place on the map is wrong or gone, open it and tap "Log a visit". |
-| `page.delete.body` (changed) | This deletes your account, reports, photos and places not accepted, straight away. Their counts come off the places. Accepted places and corrections stay, with nothing linking them to you. Backups and logs go within 14 days. |
-| `page.export.notes` (changed) | Everything our server keeps about your account: your address, your devices, the places you marked, and the reports, photos, places and suggestions you sent. A report, photo or place holds where it was made, unless you said no. |
-| `page.review.place.tab` | New places |
-| `page.review.place.title` | New places to check |
-| `page.review.place.waiting` | Waiting |
-| `page.review.place.accepted_tab` | Accepted |
-| `page.review.place.empty` | No new places are waiting. |
-| `page.review.place.counts` | {n} waiting to be checked. |
-| `page.review.place.meta` | Seen {day}, sent {created} by {author}. |
-| `page.review.place.history` | {author}: {accepted} accepted, {rejected} not accepted, {pending} waiting; {reports} reports; account {days} days old. |
-| `page.review.place.layer` | Layer chosen: {layer} |
-| `page.review.place.layer_unsure` | Layer: not sure |
-| `page.review.place.pos_gps` | Where the phone stood, accurate to {accuracy} m: {lat}, {lon}. |
-| `page.review.place.pos_map` | Placed by hand on the map: {lat}, {lon}. |
-| `page.review.place.fix` | The phone was {distance} m {direction} of it, accurate to {accuracy} m. |
-| `page.review.place.near_head` | On the map nearby, as the phone showed it (data {version}) |
-| `page.review.place.near_row` | {name} ({layer}), {distance} m {direction} |
-| `page.review.place.near_none` | The phone showed nothing on the map within 150 m. |
-| `page.review.place.others_head` | Other places sent nearby |
-| `page.review.place.others_row` | {name} ({layer}), {distance} m {direction}, {state}, from {author} |
-| `page.review.place.note` | Note: {text} |
-| `page.review.place.field_name` | Name |
-| `page.review.place.field_layer` | Layer |
-| `page.review.place.field_lat` | Latitude |
-| `page.review.place.field_lon` | Longitude |
-| `page.review.place.field_about` | Description for the map (leave it empty for none) |
-| `page.review.place.accept` | Accept |
-| `page.review.place.reject` | Not accept |
-| `page.review.place.reason` | Reason |
-| `page.review.place.take_down` | Take off the map |
-| `page.review.place.undo` | Undo |
-| `page.review.place.exported` | Accepted {day}; published in export {batch}. |
-| `page.review.place.not_exported` | Accepted {day}; not exported yet. |
-| `page.review.place.err_layer` | Choose a layer before accepting. |
-| `page.review.place.err_far` | That position is more than 5 km from where it was sent. |
-| `page.review.place.err_outside` | That position is outside the map's area. |
-| `page.review.place.err_name` | The name must be 2 to 120 characters. |
-| `page.review.place.err_undo` | This can no longer be undone. Take it off the map instead. |
-
-The reasons on the review page are the `place_mine.reason.*` words. The privacy notice's words are in section 6.
+The words are no longer kept here: they live in `ux.md`'s word tables, beside their screens, from which
+`core/text/en-GB.json` and the server's copy are generated. S-02: `menu.add_place`, `menu.add_place_sub`. S-07:
+`list.add_missing`. S-08: `card.added_app`, `card.added_by_you`, and the `place_mine.*` table (the proposal's card,
+its pin, states, reasons and Remove). S-11: `places.tab_added`, `places.empty_added`, `places.add`. S-12:
+`pick.new_text`, `pick.out_of_area` in the `pick.` table. A new screen S-26, Add a place: the `propose.*` table (the
+form, limits and refusals) and the `place_agree.*` table (the agreement). S-15: `delete.body` changed. The appendix:
+`mail.notice.places_*`, `page.review.place.*`, `page.rules.places_*`; `page.rules.title`, `page.delete.body` and
+`page.export.notes` changed. The reasons on the review page are the `place_mine.reason.*` words. All 156 are as first
+written here: the text lint asked for no change. The privacy notice's words (section 6) are in
+`core/text/privacy.en-GB.md`, which also now says, in What stays on your phone, that apart from reports, photos and
+places you add the app does not send your position to anyone (the sentence named only reports and photos).
 
 ## 8. Tests planned (tags `[REQ-23]`, plus `[REQ-13]` or `[REQ-14]` where noted)
 
@@ -552,7 +405,7 @@ The reasons on the review page are the `place_mine.reason.*` words. The privacy 
 | SV-PLACE-13 | server | Export: `places` and `removed` as section 5.1, version 3; a file with neither is byte-identical to before; no handle, note or fix in it. [REQ-14] |
 | SV-PLACE-14 | server | Round trip: proposals accepted through the API, exported, applied by `apply-corrections.mjs`, built by `build-layers.mjs`: the place is in its layer under its `ir-` id with the CC0 attribution; a take-down then removes it. [REQ-13] |
 | DB-PLACE-01 | data build | `apply-corrections` writes `places` into `app-places.json`, idempotent; `removed` deletes; bad id, layer or position skipped. |
-| DB-PLACE-02 | data build | The build adds app places to their layer with their `ir-` id, never claimed, tier 2, attribution extended. [REQ-13] |
+| DB-PLACE-02 | data build | The build adds app places to their layer with their `ir-` id, never claimed, tier 1 (changed from tier 2 on 10 December 2026, section 5.3), attribution extended. [REQ-13] |
 | DB-PLACE-03 | data build | An app place within 50 m of a same-named record of its layer is left out and the alias line printed. |
 | DB-PLACE-04 | data build | An `ir-` id from any other source fails the build. |
 | DB-PLACE-05 | data build | `open-layers.json` and `layers.config.json` agree (every key known, every layer in one list). |

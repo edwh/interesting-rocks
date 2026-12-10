@@ -18,6 +18,7 @@ func (s *Server) notifier() *notice.Notifier {
 		Reviewers: func() []string { return append([]string(nil), *s.reviewers.Load()...) },
 		Room:      s.Auth.CheckMailRoom,
 		Photos:    s.Cfg.PhotosEnabled,
+		Places:    s.Cfg.PlacesEnabled,
 	}
 }
 

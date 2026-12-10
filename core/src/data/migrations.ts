@@ -198,6 +198,42 @@ export const MIGRATIONS: readonly Migration[] = [
       'ALTER TABLE my_photos ADD COLUMN credit TEXT',
     ],
   },
+  {
+    id: 6,
+    name: 'my_places',
+    statements: [
+      // the places the person proposed (new-places.md section 3.1, REQ-23): queued on this phone, sent one at a time under the
+      // account they were written under, or learnt of from the server (E40) for one proposed on another phone. state: queued,
+      // sending, sent, failed, removing. body is the E39 record as sent (it holds the note and where the phone was). The
+      // final columns are the owner's values on accepting; on_map is 1 while the active places database holds 'ir-' ||
+      // client_id (the square pin is then not drawn); mark_visited is the day to mark it visited once it is on the map.
+      `CREATE TABLE my_places(
+  client_id TEXT PRIMARY KEY NOT NULL,
+  account TEXT,
+  state TEXT NOT NULL,
+  body TEXT NOT NULL,
+  name TEXT NOT NULL,
+  layer TEXT,
+  lat5 INTEGER NOT NULL,
+  lon5 INTEGER NOT NULL,
+  server_state TEXT,
+  reason TEXT,
+  decided_day TEXT,
+  final_name TEXT,
+  final_layer TEXT,
+  final_lat5 INTEGER,
+  final_lon5 INTEGER,
+  on_map INTEGER NOT NULL DEFAULT 0,
+  mark_visited TEXT,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  next_attempt_at INTEGER,
+  last_error TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+)`,
+      'CREATE INDEX my_places_account ON my_places(account, created_at)',
+    ],
+  },
 ]
 
 /** The database was written by a newer app: never write to it. */

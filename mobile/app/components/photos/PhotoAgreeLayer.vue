@@ -8,10 +8,16 @@ import { AGREEMENT_PREF, makeAgreement, type PhotoAgreement as Agreement } from 
 import { t } from '@rocks/core/text'
 import FullLayer from '~/components/ui/FullLayer.vue'
 import { useServices } from '~/composables/useServices'
+import type { PlaceAgreement } from '@rocks/core/proposals'
+import PlaceAgreeLayer from '~/components/places/PlaceAgreeLayer.vue'
 import PhotoAgreement from './PhotoAgreement.vue'
 
-const props = defineProps<{ onAnswer?: (a: Agreement | null) => void }>()
+// The same layer kind carries the agreement for places (new-places.md section 2 step 3): `topic: 'places'` draws that one,
+// with its own words and record, and nothing below runs for it.
+const props = defineProps<{ onAnswer?: ((a: Agreement | null) => void) | ((a: PlaceAgreement | null) => void); topic?: 'photos' | 'places' }>()
 const emit = defineEmits<{ close: [] }>()
+const forPlaces = props.topic === 'places'
+const placeAnswer = props.onAnswer as ((a: PlaceAgreement | null) => void) | undefined
 const { prefs, clock, config, log } = useServices()
 
 const name = ref('')
@@ -21,6 +27,7 @@ let answered = false
 const rulesUrl = config.serverUrl.trim() === '' ? null : `${config.serverUrl.replace(/\/+$/, '')}/rules`
 
 onMounted(async () => {
+  if (forPlaces) return
   const kept = await prefs.get<{ version?: unknown; name?: unknown } | null>(AGREEMENT_PREF, null)
   if (typeof kept?.name === 'string') name.value = kept.name
   // an agreement kept under an older version: the rules changed
@@ -28,7 +35,7 @@ onMounted(async () => {
 })
 
 function answer(a: Agreement | null): void {
-  if (answered) return
+  if (answered || forPlaces) return
   answered = true
   props.onAnswer?.(a)
 }
@@ -55,7 +62,8 @@ onBeforeUnmount(() => answer(null))
 </script>
 
 <template>
-  <FullLayer :title="t('photo_agree.title')" testid="photo-agree" @close="later">
+  <PlaceAgreeLayer v-if="forPlaces" :on-answer="placeAnswer" @close="emit('close')" />
+  <FullLayer v-else :title="t('photo_agree.title')" testid="photo-agree" @close="later">
     <PhotoAgreement :name="name" :rules-url="rulesUrl" :changed="changed" :busy="busy" @agree="agree" @later="later" />
   </FullLayer>
 </template>

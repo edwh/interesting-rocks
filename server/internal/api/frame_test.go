@@ -87,7 +87,7 @@ func TestHealth_OkAndDown(t *testing.T) {
 		h := testutil.New(t)
 		r := h.Do("GET", "/v1/health", "", nil)
 		j := r.JSON()
-		if r.Status != 200 || j["ok"] != true || j["version"] != "9.9.9" || j["schemaVersion"] != float64(5) || j["dataVersion"] != nil {
+		if r.Status != 200 || j["ok"] != true || j["version"] != "9.9.9" || j["schemaVersion"] != float64(6) || j["dataVersion"] != nil {
 			t.Fatalf("%d %s", r.Status, r.Raw)
 		}
 		if int64(j["serverNowMs"].(float64)) != testutil.StartTime.UnixMilli() {

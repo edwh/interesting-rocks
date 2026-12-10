@@ -54,6 +54,7 @@ type PhotoPage struct {
 	Recent                       []PhotoRecent
 	RecentBody                   string
 	T                            map[string]string
+	PlacesTab                    string // the New places tab while places are on
 }
 
 // PhotoPageInput is what the server loaded for a photo review page.
@@ -260,7 +261,7 @@ a{color:#1d4f91}
 <body>
 <main>
 <h1>{{.Title}}</h1>
-<p><a href="/review">{{.T.to_queue}}</a> · <a href="/review/suggestions">{{.T.to_suggestions}}</a> · <a href="/review/photos">{{.T.to_photos}}</a> · <a href="/review/flags">{{.T.to_flags}}</a></p>
+<p><a href="/review">{{.T.to_queue}}</a> · <a href="/review/suggestions">{{.T.to_suggestions}}</a> · <a href="/review/photos">{{.T.to_photos}}</a> · <a href="/review/flags">{{.T.to_flags}}</a>{{if .PlacesTab}} · <a href="/review/places">{{.PlacesTab}}</a>{{end}}</p>
 {{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>
 {{end}}{{if .SpaceLow}}<p class="notice">{{.SpaceLow}}</p>
 {{end}}<p>{{.Space}}</p>

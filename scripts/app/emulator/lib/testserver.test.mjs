@@ -16,9 +16,10 @@ test('ST-EMSV-01 the scenarios\' server runs in test mode on this machine\'s loo
   assert.equal(TEST_SERVER_PORT, 7456)
 })
 
-test('ST-EMSV-03 photos are on, kept in the run\'s own folder, with a reviewer and a contact address that are never real [REQ-15]', () => {
+test('ST-EMSV-03 photos and adding places are on, photos kept in the run\'s own folder, with a reviewer and a contact address that are never real [REQ-15]', () => {
   const env = serverEnv({ port: 7456, stateDir: '/tmp/x', reviewEmail: 'emulator.store.reviewer.account@review.invalid' })
   assert.equal(env.PHOTOS_ENABLED, '1')
+  assert.equal(env.PLACES_ENABLED, '1')
   assert.equal(env.PHOTO_DIR, '/tmp/x/photos')
   assert.match(env.REVIEWER_EMAILS, /@example\.invalid$/)
   assert.match(env.OWNER_CONTACT_EMAIL, /@example\.invalid$/)

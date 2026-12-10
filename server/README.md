@@ -102,6 +102,8 @@ every one with a comment, and a test checks it against what the server reads.
 | `PHOTO_MIN_FREE_MB` | `2048` | Free space the photo file system must keep; else uploads are 503 `photos_full`. |
 | `PHOTO_AGREEMENT` | `1` | The photo agreement in force; raise it when the rules or licence words change. |
 | `MAX_PHOTO_UPLOADS` | `2` | Uploads at once (one per account); decoding is one at a time regardless. |
+| `PLACES_ENABLED` | empty | `1` switches new places proposed by people on (`docs/app/design/new-places.md`, api.md 19). Empty: their routes and review are 404 and `/v1/me` does not name `places`. |
+| `PLACE_AGREEMENT` | `1` | The place agreement in force; raise it when the rules for places or the licence words change. |
 | `GOMEMLIMIT`, `GOMAXPROCS` | set in the unit (`256MiB`, `1`) | Go runtime. |
 
 ### Privacy notice

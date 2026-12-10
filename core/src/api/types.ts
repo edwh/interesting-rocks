@@ -38,8 +38,11 @@ export interface MeResponse {
   account?: AccountInfo
   api: { version: number; minApp: string }
   serverNowMs: number
-  /** Features the server has switched on (photos.md 6.2: `photos` when PHOTOS_ENABLED=1). Absent: none. */
-  features?: { photos?: boolean }
+  /**
+   * Features the server has switched on (photos.md 6.2: `photos` when PHOTOS_ENABLED=1; new-places.md 4.2: `places` when
+   * PLACES_ENABLED=1). Absent: none.
+   */
+  features?: { photos?: boolean; places?: boolean }
 }
 
 // ---- E04 to E07 sign-in ----
@@ -316,5 +319,42 @@ export interface PhotoFlagRequest {
 /** E30. The envelope follows E10's list (ReportListResponse): the page and the cursor of the next, null at the end. */
 export interface MyPhotoListResponse {
   photos: MyPhotoItem[]
+  next: string | null
+}
+
+// ---- E39 to E41 the places the person proposed (new-places.md section 4.2) ----
+/** A position as E39 sends it and E40 lists it. */
+export interface PlaceItemPos {
+  lat: number
+  lon: number
+  method?: PositionMethod
+  accuracyM?: number
+}
+/**
+ * One own proposal as E40 lists it (and E39 answers it). `final` is the owner's values once accepted, else null. The phone
+ * reads id, state, reason, layer, name, pos, decidedDay and final; the rest it keeps as the row's body.
+ */
+export interface MyPlaceItem {
+  id: string
+  placeId?: string
+  state: 'pending' | 'accepted' | 'rejected' | 'expired' | 'taken_down' | string
+  reason?: string | null
+  layer?: string | null
+  name: string
+  note?: string
+  pos: PlaceItemPos
+  fix?: { lat: number; lon: number; accuracyM: number } | null
+  day?: string
+  createdDay?: string
+  decidedDay?: string | null
+  final?: { layer: string; name: string; pos: PlaceItemPos } | null
+}
+/** E39's answer, 201 (made) or 200 (the same id and content again). */
+export interface ProposePlaceResponse {
+  place: MyPlaceItem
+}
+/** E40: newest first; the cursor of the next page, null at the end. */
+export interface MyPlaceListResponse {
+  places: MyPlaceItem[]
   next: string | null
 }

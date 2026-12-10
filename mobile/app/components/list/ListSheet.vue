@@ -2,7 +2,7 @@
 // The list layer (ux.md S-07): what is in view, what matches a search, what is near a start point or on the wishlist.
 // The sheet is a container: it reads the filters and the browse seam, gives the list its rows and turns its events
 // into store calls. The rules (modes, order, headings, words) are in lib/list. It draws nothing while it is closed.
-import { computed, ref, watch } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
 import { LAYER } from '@rocks/core/nav'
 import { fmtNumber } from '@rocks/core/format'
 import { t, tParts } from '@rocks/core/text'
@@ -11,7 +11,9 @@ import type { SheetSnap } from '~/components/ui/BottomSheet.vue'
 import Spinner from '~/components/ui/Spinner.vue'
 import SearchBox from '~/components/search/SearchBox.vue'
 import { useServices } from '~/composables/useServices'
+import { ACCOUNT_ACCESS_KEY } from '~/lib/account/access'
 import { useBrowseStore } from '~/lib/list/browse'
+import { startAddPlace } from '~/lib/places/addPlace'
 import { shareGpx } from '~/lib/list/gpx'
 import { useList } from '~/lib/list/useList'
 import { moveForRow } from '~/lib/list/view'
@@ -25,7 +27,7 @@ import NearChips from './NearChips.vue'
 defineProps<{ layerKey?: string }>()
 const emit = defineEmits<{ close: [] }>()
 
-const { clock, files, log } = useServices()
+const { clock, files, log, prefs } = useServices()
 const ui = useUiStore()
 const browse = useBrowseStore()
 const filters = useFiltersStore()
@@ -77,6 +79,18 @@ function toggle(key: string, on: boolean): void {
 
 function onSearch(text: string): void {
   filters.setSearch(text)
+}
+
+// Add a place (new-places.md 2.1 c): in view and near modes, under the empty words and at the foot of the list, while the
+// server has adding places switched on.
+const access = inject(ACCOUNT_ACCESS_KEY, null)
+const addLine = computed(() => {
+  const mode = list.result.value?.mode
+  return access !== null && access.placesOn.value && list.status.value === 'ready' && (mode === 'view' || mode === 'near')
+})
+function addPlace(): void {
+  emit('close')
+  if (access !== null) void startAddPlace({ ui, access, prefs })
 }
 
 const sharing = ref(false)
@@ -137,8 +151,9 @@ async function share(): Promise<void> {
       <EmptyState v-else-if="empty" :message="list.empty.value" />
       <ListBody
         v-else-if="list.model.value" :items="list.model.value.items"
-        @open="open" @toggle="toggle" @visible="(ns) => list.wantExtras(ns)"
+        @open="open" @toggle="toggle" @visible="(ns) => list.wantExtras(ns.filter((n) => n >= 0))"
       />
+      <button v-if="addLine" type="button" class="add-missing" data-testid="list-add-missing" @click="addPlace">{{ t('list.add_missing') }}</button>
     </div>
   </BottomSheet>
 </template>
@@ -162,4 +177,8 @@ async function share(): Promise<void> {
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .loading { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-5) 0; }
 .bar { display: block; height: 2.5rem; border-radius: var(--r-ctl); background: var(--rule); }
+.add-missing {
+  flex: none; min-height: var(--target); margin: 0 0 var(--s-3); padding: 0 var(--s-3); border: 0; background: transparent;
+  color: var(--ink); font: inherit; text-decoration: underline; text-align: center;
+}
 </style>

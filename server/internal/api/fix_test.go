@@ -207,7 +207,7 @@ func TestReportFix(t *testing.T) {
 		if res.Status != 200 || !strings.Contains(string(res.Raw), `"fix":{"accuracyM":9,"lat":51.51357,"lon":-0.13579}`) {
 			t.Fatalf("E19: %d %s", res.Status, res.Raw)
 		}
-		if !strings.Contains(string(res.Raw), "A report or photo holds where it was made") {
+		if !strings.Contains(string(res.Raw), "A report, photo or place holds where it was made") {
 			t.Fatalf("the notes do not say the reports hold it: %s", res.Raw)
 		}
 	})

@@ -6,6 +6,7 @@
 import { inject } from 'vue'
 import type { InjectionKey, Ref } from 'vue'
 import type { PhotoOutbox } from '@rocks/core/photos'
+import type { PlaceOutbox } from '@rocks/core/proposals'
 import type { ReportOutbox } from '@rocks/core/reports'
 import type { ServerApi } from '@rocks/core/server'
 import type { SyncJob, SyncReason, SyncStatus } from '@rocks/core/sync'
@@ -58,6 +59,13 @@ export interface AccountAccess {
   readonly photosOn: Readonly<Ref<boolean>>
   /** The photo outbox; null until stage B. Read it when it is used. */
   readonly photos: PhotoOutbox | null
+  /**
+   * The server has adding places switched on (E03's features.places, new-places.md 4.2). The ways in to Add a place (the
+   * Menu row, the Your places button, the list's line) show only while this is true; places already made stay either way.
+   */
+  readonly placesOn: Readonly<Ref<boolean>>
+  /** The place outbox (the person's proposals); null until stage B. Read it when it is used. */
+  readonly places: PlaceOutbox | null
   readonly sync: SyncAccess
   /**
    * Takes the person to the sign-in screen (ROUTE.SIGNIN) when they are not signed in, and resolves true once they are,

@@ -66,7 +66,7 @@ func (s *Server) exportMyData(w http.ResponseWriter, r *http.Request) {
 	h.Set("Cache-Control", "no-store")
 	cw := &exportWriter{w: w}
 	err := privacy.WriteExport(r.Context(), s.DB.R, acc.UserID, s.Clock.Now(),
-		privacy.ExportOptions{Photos: s.Cfg.PhotosEnabled, PublicURL: s.Cfg.PublicURL}, cw)
+		privacy.ExportOptions{Photos: s.Cfg.PhotosEnabled, Places: s.Cfg.PlacesEnabled, PublicURL: s.Cfg.PublicURL}, cw)
 	if err == nil {
 		return
 	}

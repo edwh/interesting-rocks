@@ -122,6 +122,8 @@ export class DataService {
   private layersBefore: readonly LayerRow[] | null = null
   /** Unzipped bytes of each version whose manifest the app has seen (the bundled one, installed ones). */
   private readonly sizes = new Map<string, number>()
+  /** Run after each swap of the places, before the stores are told (addSwapHook). */
+  private swapHooks: ((places: PlacesStore) => Promise<void>)[] = []
 
   constructor(d: DataServiceDeps) {
     this.d = d
@@ -217,6 +219,18 @@ export class DataService {
     return this.updater.lastResult
   }
 
+  /**
+   * A step run after every swap of the places (an update, a repair, a rollback) with the new places open and before the
+   * stores read them: the account side works out which added places the new data holds (new-places.md 3.4), so a square pin
+   * is never drawn beside its public pin. A failure is logged; the swap goes on. Returns the function that removes it.
+   */
+  addSwapHook(hook: (places: PlacesStore) => Promise<void>): () => void {
+    this.swapHooks.push(hook)
+    return () => {
+      this.swapHooks = this.swapHooks.filter((h) => h !== hook)
+    }
+  }
+
   // ---- the user database ------------------------------------------------------------------------------------
 
   async openUser(): Promise<UserStore> {
@@ -307,6 +321,14 @@ export class DataService {
     this._places = next
     this._active = a
     this._needsNewerApp = compareAppVersion(next.meta.min_app_version ?? '0', this.d.appVersion) > 0
+    // before the stores read the new places (and the map is rebuilt from them): new-places.md 3.4's on_map
+    for (const hook of [...this.swapHooks]) {
+      try {
+        await hook(next)
+      } catch (e) {
+        this.d.log.warn('data', 'a step after the places changed failed', { error: errText(e) })
+      }
+    }
     this.d.onChange()
     if (old !== null && old !== next) await old.close().catch((e) => this.d.log.warn('data', 'the old places database did not close', { error: errText(e) }))
   }

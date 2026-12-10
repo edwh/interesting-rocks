@@ -29,7 +29,7 @@ server/
     config/       env -> Config; validation; Redacted() for check-config; refusals (section 12)
     clock/        Clock, Real, Fake, FileClock (test only)
     db/           Open (pragmas), RunMigrations, WriterTx helper
-      migrations/ 0001_core.sql 0002_reports.sql 0003_sync.sql 0004_suggestions.sql 0005_photos.sql   (embedded)
+      migrations/ 0001_core.sql 0002_reports.sql 0003_sync.sql 0004_suggestions.sql 0005_photos.sql 0006_proposals.sql   (embedded)
     ids/          random tokens, base64url, SHA-256 and HMAC helpers, UUIDv7 parse and time
     auth/         NormaliseEmail, devices, logins state machine, web sessions, deletion requests, reviewer check, sandbox account
     mail/         Mailer interface; SMTP, File, Log and Fake mailers; MIME builder; templates (embedded); async Queue
@@ -42,9 +42,12 @@ server/
     photo/        photos from people (photos.md): the upload record's checks, the JPEG check, pixel limits, EXIF orientation,
                   area-average scaling, the two copies with no metadata (one decode at a time), the photos store, the files,
                   the review queue and decisions, reports of photos, and the photo prune
+    places/       new places proposed by people (new-places.md): the proposal record's checks and canonical form, the
+                  proposals store, the limits, removal and release, the review queue and decisions, the prune, the export's places
     data/         static data handler
     ratelimit/    bounded token buckets
-    api/          route table, middleware, JSON helpers, handlers E01 to E25, E29 to E35 (photos.go) and E36 to E38 (photo_review.go)
+    api/          route table, middleware, JSON helpers, handlers E01 to E25, E29 to E35 (photos.go), E36 to E38 (photo_review.go),
+                  E39 to E41 (places.go) and E42 to E44 (place_review.go)
     web/          HTML templates (embedded), page handlers (E28), session cookie, CSRF
     prune/        daily job
     notice/       the review notice: when to tell the reviewers, its state in meta (section 8.6)
@@ -262,6 +265,12 @@ CREATE INDEX suggestions_status ON suggestions(status, seq);
 (`pos_lat5`, `pos_lon5`, `pos_acc_m`, `pos_from`) and never in a file; `decided_at` of a `removed` row is when it was removed. The
 migration runs whether or not `PHOTOS_ENABLED` is set; with photos off the tables stay empty.
 
+`0006_proposals.sql` adds `proposals` exactly as `new-places.md` 4.1 gives it, `STRICT` (the design's text lacked the word; every
+table has it). The id is unique over all accounts (the place id is `ir-` and the id). `user_id` and `decided_by` are
+`ON DELETE SET NULL`, but a deletion never relies on it: step 3b of 10.2 deletes or releases each row first. A released row has
+`user_id`, `note`, `fix_*`, `flags` cleared, `nearby` `'[]'` and `body_hash` empty. The migration runs whether or not
+`PLACES_ENABLED` is set; with places off the table stays empty.
+
 The 120,000-place sizing: `place_status` holds one row per place with a report, about 200 bytes each, so 24 MB at worst; `changes` reads
 `WHERE seq > ? ORDER BY seq LIMIT n` on `place_status_seq` (the test checks the query plan uses the index and no sort).
 
@@ -286,8 +295,9 @@ transaction, so a failure in one does not stop the rest. After the steps it runs
 | `photo_flags` | only while `PHOTOS_ENABLED=1`: decided (`kept`, `taken_down`) older than 180 days after the decision deleted; open ones kept | The privacy notice's promise for reports of photos. |
 | `PHOTO_DIR/files` | only while `PHOTOS_ENABLED=1`: a copy whose key has no `pending` or `accepted` row, and a half-written `.w-*`, deleted once over an hour old (file time, wall clock) | A delete that failed after a decision, or a crash between writing the copies and storing the row; the hour keeps an upload in flight safe. |
 | `PHOTO_DIR/tmp` | files older than an hour deleted at start (`Run`) and by the daily prune | An upload's temporary file lives only while its request runs. |
+| `proposals` | only while `PLACES_ENABLED=1`: `pending` older than 90 days becomes `expired` (`decided_at` the time of the prune); nothing is deleted by age | One reviewer; nothing waits for ever. The sender keeps seeing it with its state (`new-places.md` 4.6). |
 | `export_batches`, `corrections` | kept | Public in git once applied. |
-| `meta` rows `review_notice_*` | kept (four rows, six while photos are on, overwritten in place) | The review notice's state (8.6): times and server numbers, nothing about a person. |
+| `meta` rows `review_notice_*` | kept (four rows, six while photos are on, one more while places are on, overwritten in place) | The review notice's state (8.6): times and server numbers, nothing about a person. |
 | `sync_items` | tombstones kept for the account's life | Needed so a deletion is remembered after weeks offline. |
 | Roll-up window sweep | recompute places that have a report whose `day` crossed a window boundary since `meta.last_window_sweep` | Old logs age out of the status. |
 
@@ -577,6 +587,14 @@ File:
 Changes are sorted by layer then id; keys appear in the order above; `site` comes from `--site` or `PUBLIC_URL`. The file holds no email, no handle, no report id, no user id, no time other than `exported`. (REQ-14)
 Export refuses (exit 2, nothing marked) a `to` outside the UK and Ireland box or a move over 50 km, which should be impossible because the report was validated.
 
+**New places** (`new-places.md` 5.1, build step 4). The same transaction reads the accepted proposals with `exported_in IS NULL`
+and the taken-down ones that were exported and not yet removed; the file then gains `"places"` (`{id, layer, name, ll, about?,
+added}`: the `ir-` id, the reviewer's values, `about` only when written, `added` the day of acceptance) and `"removed"` (`{id,
+layer}`), each sorted by id, after `changes`, and its `version` becomes 3; the batch is set in `exported_in` and `removed_in`. A run
+with places and no corrections writes `"changes": []`. A file with neither key is byte for byte what it was (version 2). The summary
+line ends with "places added n, places removed n" when either is not 0. `--redo N` writes the places of `exported_in = N` and the
+removals of `removed_in = N` again. No handle, note, fix or account is in the file. Tests: SV-PLACE-13, 14.
+
 ### 8.4 Fixes to `scripts/layers/apply-corrections.mjs` (D-SRV-22)
 
 All backward compatible: a file in the website's old shape produces exactly the output the current script produces (golden `F-0`, written from the current script's output **before** any change).
@@ -598,6 +616,20 @@ The tests are `scripts/layers/apply-corrections.test.mjs` (Node test runner; eac
 The build needs no change: it already merges `ll`, `approx`, `access`, `name`, `kind`, `year`, `artist`, `about`, `hide` and `addNote` from overrides, looking records up by `src`, `id` or `stableId`.
 One residual risk, written as a test rather than hidden: a `set.name` on a record with no `src` and no stable id changes the slug fallback id; `TestExport_NameChangeOnSluggedIdIsExcluded` makes the export leave out `set.name` for a place whose id equals its folded name slug
 (the reviewer is told "name change would change the id" in the queue).
+
+New places (`new-places.md` 5.2 and 5.3, build step 4): `--app-places PATH` (default `scripts/layers/app-places.json`, committed
+as `{}`). A file with `places` or `removed` writes each place keyed by its id as `{layer, name, ll, about?, added}` after checking
+an `ir-` UUIDv7 id, a layer of `scripts/layers.config.json`, a position in the box and a name of 1 to 400 characters after `clean`
+(`about` over 1,000 characters is dropped with a warning); the same values print "already there", new ones "updated"; each of
+`removed` is deleted ("removed", or "not there"). A file with neither never reads or writes it, so the lines of a version 2 file
+are what they were. `build-layers.mjs` reads the file, adds each entry after its layer's own sources and claims as
+`{id, name, ll, about, src: "interesting-rocks <id>", fetched: added, photos: []}`, never claimed and never dropped as a
+duplicate of another source; `stableId` returns the `ir-` id for such a `src` first (a curated layer's slug of it is the same
+string). An entry within 50 m of a record of its layer with the same name (`sameName`) is left out, and the build prints `!! app
+place <id> is now <other id>: add "<id>": "<other id>" to scripts/layers/id-aliases.json`. Any other record that would get an `ir-`
+id stops the build. A layer holding added places has " Places added through Interesting Rocks (CC0)." at the end of its
+attribution; their added day does not count as the layer's fetch date. CC0 1.0 was already among the data licences. Tests:
+DB-PLACE-01 to 04 (`scripts/layers/test/app-places.test.mjs`), SV-PLACE-14.
 
 ### 8.5 The round-trip test (D-SRV-23)
 
@@ -626,7 +658,9 @@ The owner asked (10 December 2026): "Add email review notification, no more than
   pending photo of an account neither muted nor sandbox (`photo.CountQueue`, the photo queue's own rule) numbered above the photo
   counted up to, and an accepted photo with an open report numbered above the report counted up to (`photo.CountFlagged`; the mail
   counts photos, not reports). A part that returns to the queue by an undo, or by unmuting its author, is not new (it came in
-  before), and neither is anything the reviewer does; the same holds for photos and reports of photos.
+  before), and neither is anything the reviewer does; the same holds for photos and reports of photos. While `PLACES_ENABLED=1`, one
+  more kind (`new-places.md` 4.5): a pending proposal of an account neither muted nor sandbox (`places.CountQueue`, the place
+  queue's own rule) numbered above the proposal counted up to; an undo back to pending is not new.
 - *Due* is: `REVIEW_NOTICE_MINUTES` (60) have passed since the last notice, and five minutes (`RetryAfter`) since the last try that
   failed or was held back. After a notice none goes for the hour however much arrives; what arrives meanwhile is in the next one.
 - Nothing new: nothing is sent, however long the queue. It is not an hourly reminder.
@@ -643,7 +677,7 @@ The owner asked (10 December 2026): "Add email review notification, no more than
 restart reads them, so it neither repeats a notice nor loses one. No migration. The only window is a crash between the send and the
 write of the state: the next check would then send that notice again. While photos are on, two more rows,
 `review_notice_photo_seq` and `review_notice_flag_seq`, are written with the others; with photos off they are neither read for
-anything nor written, so the meta table holds what it held before photos.
+anything nor written, so the meta table holds what it held before photos. While places are on, `review_notice_place_seq` likewise.
 
 **First run.** With no state, nothing was ever told, so everything that waits counts as new: if anything waits, the first check sends one
 notice that tells all of it (once); if nothing waits, nothing is sent and nothing is written. So after an upgrade nobody is mailed about
@@ -661,7 +695,7 @@ sign-in may need (I-19). Held back, it waits like a failed send. Each send attem
 subject "Interesting Rocks: {n} new items to review" (n = new report items and suggestions together); the heading; one paragraph with how
 many are new and how many wait in all, report items and suggestions named apart only where there are both ("Newly arrived: 2 report items
 and 1 data source suggestion. Waiting in all: 7 report items and 1 data source suggestion."); with photos the kinds that are not 0,
-in the order report items, suggestions, photos, reported photos, two joined by `mail.notice.and` and more by `mail.notice.list` ("1
+in the order report items, suggestions, photos, reported photos, new places (`mail.notice.places_*`), two joined by `mail.notice.and` and more by `mail.notice.list` ("1
 report item, 1 photo and 1 reported photo"), and n counts them all; a button and the plain link to
 `PUBLIC_URL/review`; "at most once an hour, and only when something new has come in"; who it goes to; the footer of the other mails. It
 holds counts only: no note or detail text, no place name, id or position, no reporter's address or handle. Log lines name the kind and
@@ -704,6 +738,7 @@ SV-TEXT-05.
 | Photos from people (only while `PHOTOS_ENABLED=1`): the row (place, visit log id, day taken, source, credit name, licence, agreement version and time, size, state, reason) and two copies with no metadata | `photos`, `PHOTO_DIR/files` | Showing places, review | Copies until the photo is rejected, expired (90 days undecided), taken down or removed; rows for the account's life (a removed one 30 days); all with the account |
 | Where a photo was taken and how accurately | `photos` columns, never a file | Review | Cleared when the photo loses its files; with the account |
 | Reports of photos (photo, reporting device id, reason, words) | `photo_flags` | Review | 180 days after the decision; a device's reports with its account; with the photo |
+| New places proposed (only while `PLACES_ENABLED=1`; `new-places.md` 4): name, layer, note, position with its method and accuracy, the phone's position when placed by hand, the day seen, the places the phone showed nearby, the agreement version and time, state, reason, the reviewer's accepted values | `proposals` | Review, the map's data | Until removed (deleted, or released once accepted or exported), with the account (the same); an accepted place itself stays, released, with nothing linking it to the person (decision I-45) |
 
 Never stored: the phone's track, or its position except as a proposed place position the person sends, as the `fix` of a found or not-found report (decision I-31, api.md 8.0.4: in the report's stored body, seen by the author and the reviewer only, removed when the report is withdrawn and deleted with the account) and as where a photo was taken (above); the client address; the file a phone sent with a photo; analytics; advertising ids; the text of a mail sent.
 
@@ -716,6 +751,9 @@ Never stored: the phone's track, or its position except as a proposed place posi
 3. `UPDATE corrections SET report_seq = NULL WHERE report_seq IN (its reports)`.
 3a. Remember the keys of its `pending` and `accepted` photos; delete the `photo_flags` made by its devices and every `photos` row
    of it, accepted ones too (the reports of its photos follow by `ON DELETE CASCADE`), `photos.md` 10 and decision I-43.
+3b. Each of its `proposals` (`new-places.md` 4.6, decision I-45): deleted when never exported and not accepted, otherwise
+   released (`user_id`, `note`, `fix_*`, `flags` cleared, `nearby` `'[]'`, `body_hash` empty; the place and its days, state and
+   batches kept). Whatever `PLACES_ENABLED` is. E21's `removed` is unchanged.
 4. Delete its devices, its `logins` (by `user_id` or by email), its `deletions`, `web_sessions`, `sync_items`, `reports` (parts follow), and its `suggestions` unless `accepted` or `done`, which have `user_id` set to NULL and `contact_ok` set to 0.
 5. `UPDATE report_parts SET decided_by = NULL` for decisions it made as a reviewer (by `ON DELETE SET NULL`).
 6. Delete the `users` row.
@@ -791,6 +829,8 @@ Environment variables only; no values here. Lists are comma separated. Booleans 
 | `PHOTO_BUDGET_MB` | `2000` | All copies (`SUM(photos.disk_bytes)`) plus 3 MB must stay under it, else uploads are 503 `photos_full`. |
 | `PHOTO_MIN_FREE_MB` | `2048` | The file system of `PHOTO_DIR` must keep this free (`statfs`), else uploads are 503 `photos_full`. |
 | `PHOTO_AGREEMENT` | `1` | The version of the photo agreement in force; a record naming another is 422 `agreement_outdated`. Under 1 is refused. |
+| `PLACES_ENABLED` | empty | `1` switches new places on (`new-places.md`; api.md 19). Empty: E39 to E44 are 404, E03 does not name `places`, `/review` has no New places tab, the review notice counts no places and writes no place state, the place prune step does nothing, and E19 has `places` only for an account still holding some. The export writes `places` and `removed` whenever there are some, whatever the setting (accepted places left from a time places were on are still published), and with none the file is what it was. A deletion deletes or releases proposals either way. On with an empty `REVIEWER_EMAILS`: one warning. |
+| `PLACE_AGREEMENT` | `1` | The version of the place agreement in force; a proposal naming another is 422 `agreement_outdated`. Under 1 is refused. |
 | `MAX_PHOTO_UPLOADS` | `2` | Photo uploads at once in the server (one per account); more are 503 `busy`. Decoding is one at a time whatever it is. Under 1 is refused. |
 | `GOMEMLIMIT`, `GOMAXPROCS` | set in the unit | Runtime settings. |
 

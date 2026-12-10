@@ -24,7 +24,8 @@ export interface StartAccountOptions {
 
 export async function startAccount(o: StartAccountOptions): Promise<AccountSide> {
   const { services, pinia } = o
-  const user = useDataStore(pinia).user
+  const data = useDataStore(pinia)
+  const user = data.user
   if (user === null) throw new Error('the user database is not open')
   const marks = useMarksStore(pinia)
   const connectivity = useConnectivityStore(pinia)
@@ -52,9 +53,14 @@ export async function startAccount(o: StartAccountOptions): Promise<AccountSide>
     onServerOk: () => connectivity.noteServerOk(),
     onServerFailure: (kind) => connectivity.noteServerFailure(kind),
     ...(hooks()?.features?.photos !== undefined ? { forcePhotos: hooks()?.features?.photos } : {}),
+    ...(hooks()?.features?.places !== undefined ? { forcePlaces: hooks()?.features?.places } : {}),
+    places: () => data.places,
   })
   sync.attach(side.engine)
   account.attach(side)
+  // Each swap of the places (an update, a repair, a rollback): which added places the new data holds is worked out before
+  // the stores read the new places, so a square pin never shows beside its public pin (new-places.md 3.4).
+  data.addSwapHook((places) => side.syncPlacesOnMap(places))
   // A mark made or undone on this phone is sent (debounced, ignored while a retry is pending).
   watch(
     () => marks.revision,

@@ -6,7 +6,8 @@ import { distanceMetres } from '@rocks/core/geo'
 import { t } from '@rocks/core/text'
 import type { MarkEntry } from './marks'
 
-export type YourList = 'visited' | 'wanted'
+/** The tabs: the two lists of marks, and the places the person added (new-places.md 2.1 b; only while there is one or places are on). */
+export type YourList = 'visited' | 'wanted' | 'added'
 
 export interface YourPlaceRow {
   id: string

@@ -128,17 +128,20 @@ type NoticeCounts struct {
 	NewItems, NewSuggestions, Items, Suggestions int
 	// Photos waiting for review and photos with open reports (photos.md 6.4); always 0 while photos are off.
 	NewPhotos, NewFlags, Photos, Flags int
+	// New places waiting for review (new-places.md 4.5); always 0 while places are off.
+	NewPlaces, Places int
 }
 
-// noticeWhat names the counts that are not 0, in the order report items, suggestions, photos, reported photos:
-// one alone, two joined by mail.notice.and, more listed by mail.notice.list. With every count 0 it says "0 report
-// items".
-func noticeWhat(items, suggestions, photos, flags int) string {
+// noticeWhat names the counts that are not 0, in the order report items, suggestions, photos, reported photos, new
+// places: one alone, two joined by mail.notice.and, more listed by mail.notice.list. With every count 0 it says "0
+// report items".
+func noticeWhat(items, suggestions, photos, flags, places int) string {
 	var parts []string
 	for _, k := range []struct {
 		key string
 		n   int
-	}{{"mail.notice.items", items}, {"mail.notice.suggestions", suggestions}, {"mail.notice.photos", photos}, {"mail.notice.flags", flags}} {
+	}{{"mail.notice.items", items}, {"mail.notice.suggestions", suggestions}, {"mail.notice.photos", photos}, {"mail.notice.flags", flags},
+		{"mail.notice.places", places}} {
 		if k.n > 0 {
 			parts = append(parts, webtext.Plural(k.key, k.n))
 		}
@@ -160,10 +163,10 @@ func noticeWhat(items, suggestions, photos, flags int) string {
 func ReviewNotice(to, link string, c NoticeCounts) Message {
 	w := func(k string) string { return webtext.Get("mail.notice." + k) }
 	v := mailView{
-		Subject: webtext.Plural("mail.notice.subject", c.NewItems+c.NewSuggestions+c.NewPhotos+c.NewFlags), Name: webtext.Get("mail.name"),
+		Subject: webtext.Plural("mail.notice.subject", c.NewItems+c.NewSuggestions+c.NewPhotos+c.NewFlags+c.NewPlaces), Name: webtext.Get("mail.name"),
 		Preview: w("preview"), Heading: w("heading"),
-		Intro: webtext.Format("mail.notice.new", "what", noticeWhat(c.NewItems, c.NewSuggestions, c.NewPhotos, c.NewFlags)) + " " +
-			webtext.Format("mail.notice.total", "what", noticeWhat(c.Items, c.Suggestions, c.Photos, c.Flags)),
+		Intro: webtext.Format("mail.notice.new", "what", noticeWhat(c.NewItems, c.NewSuggestions, c.NewPhotos, c.NewFlags, c.NewPlaces)) + " " +
+			webtext.Format("mail.notice.total", "what", noticeWhat(c.Items, c.Suggestions, c.Photos, c.Flags, c.Places)),
 		Button: w("button"), Link: link, Fallback: webtext.Get("mail.fallback"), Lasts: w("lasts"), Unasked: w("unasked"),
 		PrivacyURL: privacyURL(link), PrivacyText: webtext.Get("page.home.privacy"),
 	}

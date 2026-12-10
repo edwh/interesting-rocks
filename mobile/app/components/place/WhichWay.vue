@@ -19,7 +19,12 @@ import { useMarksStore } from '~/stores/marks'
 import { useUiStore } from '~/stores/ui'
 import WhichWayView from './WhichWayView.vue'
 
-const props = defineProps<{ placeId?: string; layerKey?: string }>()
+const props = defineProps<{
+  placeId?: string
+  layerKey?: string
+  /** A place the person added that the public data does not hold (new-places.md 2.6): where it is; no marks or Log a visit. */
+  own?: { name: string; lat5: number; lon5: number; layerKey: string }
+}>()
 const emit = defineEmits<{ close: [] }>()
 
 const id = computed(() => props.placeId ?? props.layerKey ?? '')
@@ -28,6 +33,7 @@ const ui = useUiStore()
 const marks = useMarksStore()
 const location = useLocationStore()
 const data = useCardData(() => id.value)
+const wayTarget = computed(() => (props.own ? { ...props.own, approx: false } : data.target.value))
 
 // ---- the position: watch while open, and stop only what this screen started -------------------------------------
 const startedHere = ref(false)
@@ -69,7 +75,7 @@ onBeforeUnmount(() => {
 // ---- the view -----------------------------------------------------------------------------------------------------
 const throttle = new WayThrottle()
 const view = computed<WayView>(() => {
-  const target = data.target.value
+  const target = wayTarget.value
   const fix = location.fix
   return wayView({
     // A person who said "Not now" to the explainer sees the words for location being off.
@@ -98,7 +104,7 @@ const announcement = ref('')
 watch(
   () => [nowMs.value, view.value] as const,
   ([now, v]) => {
-    const target = data.target.value
+    const target = wayTarget.value
     if (!target || v.state !== 'fix' || v.distanceM === null) return
     if (throttle.announce(now, v)) announcement.value = t('way.distance_sr', { name: target.name, distance: v.distanceText, direction: v.directionWord })
   },
@@ -115,7 +121,8 @@ watch(
 // ---- the buttons ---------------------------------------------------------------------------------------------------
 const visited = computed(() => marks.visited.has(id.value))
 const place = computed<ActionPlace | null>(() => {
-  const target = data.target.value
+  const target = wayTarget.value
+  if (props.own && target) return { snap: { placeId: id.value, name: target.name, layer: target.layerKey, lat5: target.lat5, lon5: target.lon5 }, moreUrl: null }
   const m = data.model.value
   if (!target || !m) return null
   return { snap: { placeId: m.id, name: target.name, layer: target.layerKey, lat5: target.lat5, lon5: target.lon5 }, moreUrl: m.moreUrl }
@@ -130,7 +137,7 @@ const actions = new PlaceActions({
   copy: (text) => copyText(text),
   online: () => data.online.value,
   showOnMap: (placeId, zoom) => {
-    const target = data.target.value
+    const target = wayTarget.value
     if (target && placeId === id.value) data.source.value?.map.flyTo([target.lat5 / 1e5, target.lon5 / 1e5], zoom)
   },
   closeCard: () => {
@@ -157,15 +164,16 @@ function logVisit(): void {
 
 <template>
   <WhichWayView
-    :name="data.target.value?.name ?? ''"
+    :name="wayTarget?.name ?? ''"
     :view="shown"
     :heading="location.headingDeg"
     :announcement="announcement"
     :visited="visited"
+    :no-marks="!!own"
     @back="emit('close')"
     @show-on-map="run((p) => actions.showOnMap(p))"
     @directions="run((p) => actions.directions(p))"
-    :can-log="true"
+    :can-log="!own"
     @visit="run((p) => actions.visit(p, marks.today()))"
     @log="logVisit"
   />

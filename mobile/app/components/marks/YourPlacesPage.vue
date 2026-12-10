@@ -15,10 +15,12 @@ import { useFiltersStore } from '~/stores/filters'
 import { useLocationStore } from '~/stores/location'
 import { useMarksStore } from '~/stores/marks'
 import { useUiStore } from '~/stores/ui'
+import { useMyPlacesStore } from '~/stores/myPlaces'
+import { addedRows } from '~/lib/places/rows'
 import YourPlaces from './YourPlaces.vue'
 
 const props = withDefaults(defineProps<{ initialTab?: YourList }>(), { initialTab: 'visited' })
-const emit = defineEmits<{ back: []; 'open-place': [id: string]; 'show-on-map': [] }>()
+const emit = defineEmits<{ back: []; 'open-place': [id: string]; 'show-on-map': []; 'add-place': [] }>()
 
 const { clock, files, log } = useServices()
 const browse = useBrowseStore()
@@ -75,6 +77,17 @@ function signIn(): void {
   void access.requireSignIn('places')
 }
 
+// The places the person added (new-places.md 2.1 b and 2.6): a third tab while places are on or any were added; opening it
+// asks the server for news of them (at most once in ten minutes).
+const myPlaces = useMyPlacesStore()
+void myPlaces.bind(access)
+const added = computed(() => (access.placesOn.value || myPlaces.rows.length > 0 ? addedRows(myPlaces.rows, browse.source?.layers() ?? []) : null))
+function chooseTab(next: YourList): void {
+  tab.value = next
+  if (next === 'added') access.places?.askForNews()
+}
+if (tab.value === 'added') access.places?.askForNews()
+
 function showOnMap(): void {
   filters.setWantedOnly(true)
   emit('show-on-map')
@@ -114,9 +127,12 @@ async function share(which: YourList): Promise<void> {
     :wanted="rows.wanted"
     :kept="kept"
     :account="account"
+    :added="added"
+    :can-add="access.placesOn.value"
     @back="emit('back')"
     @sign-in="signIn"
-    @tab="tab = $event"
+    @tab="chooseTab"
+    @add-place="emit('add-place')"
     @open-place="emit('open-place', $event)"
     @show-on-map="showOnMap"
     @share-gpx="share"

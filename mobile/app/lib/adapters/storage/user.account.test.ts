@@ -30,7 +30,7 @@ describe('UserStore: migration 2, writers and set-aside rows', () => {
     const upgraded = await openUserStore(old, 99)
     expect((await upgraded.visitedPage(10, 0))[0]).toEqual({ placeId: 'a', visitedOn: '2026-01-02', snapName: 'Alpha', snapLayer: 'rocks', snapLat5: 1, snapLon5: 2, source: 'local', updatedAt: 50, removed: 0, dirty: 1 })
     expect(await old.all('SELECT place_id, removed, writer FROM wishlist LIMIT 5')).toEqual([{ place_id: 'w', removed: 1, writer: null }])
-    expect((await old.all('SELECT id, name FROM schema_migrations ORDER BY id LIMIT 9')).map((r) => r.id)).toEqual([1, 2, 3, 4, 5])
+    expect((await old.all('SELECT id, name FROM schema_migrations ORDER BY id LIMIT 9')).map((r) => r.id)).toEqual([1, 2, 3, 4, 5, 6])
   })
 
   it('AU-USR-51 the second schema adds writer to visited and wishlist and a table for rows set aside, and nothing else [REQ-09]', async () => {

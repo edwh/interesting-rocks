@@ -14,8 +14,11 @@ import { useAlertsChrome } from '~/composables/useAlertsChrome'
 import { useAccountStore } from '~/stores/account'
 import { useMarksStore } from '~/stores/marks'
 import { useReportsStore } from '~/stores/reports'
+import { SERVICES_KEY } from '~/composables/useServices'
+import { startAddPlace } from '~/lib/places/addPlace'
+import { useUiStore } from '~/stores/ui'
 import { menuRows } from './menuRows'
-import type { AlertsState } from './menuRows'
+import type { AlertsState, MenuRow } from './menuRows'
 
 const props = withDefaults(
   defineProps<{
@@ -42,10 +45,13 @@ const chrome = useAlertsChrome()
  * The reports row counts what waits and what was sent, read again whenever the Menu opens (the list is otherwise read
  * only by the screens that show reports). Only when the app provides the account side, as AdSlot does.
  */
-const reports = inject(ACCOUNT_ACCESS_KEY, null) === null ? null : useReportsStore()
+const access = inject(ACCOUNT_ACCESS_KEY, null)
+const reports = access === null ? null : useReportsStore()
 onMounted(() => {
   void reports?.refresh().catch(() => undefined)
 })
+const ui = useUiStore()
+const services = inject(SERVICES_KEY, null)
 
 const rows = computed(() =>
   menuRows(
@@ -57,10 +63,21 @@ const rows = computed(() =>
       sent: reports?.sent ?? 0,
       reportFailed: props.reportFailed ?? reports?.hasFailed ?? false,
       email: props.email !== undefined ? props.email : account.email,
+      placesOn: access?.placesOn.value ?? false,
     },
     (path) => router.resolve(path).matched.length > 0,
   ),
 )
+
+function tap(row: MenuRow): void {
+  if (row.action === 'add_place') {
+    // Add a place opens over the map, not as a screen: the Menu closes and the way in begins (ux.md S-26).
+    emit('close')
+    if (access !== null && services !== null) void startAddPlace({ ui, access, prefs: services.prefs })
+    return
+  }
+  go(row.route)
+}
 
 function go(route: string): void {
   emit('close')
@@ -75,7 +92,7 @@ function go(route: string): void {
   <BottomSheet :title="t('menu.title')" testid="menu" @close="emit('close')">
     <ul class="menu" data-testid="menu-rows">
       <li v-for="row in rows" :key="row.id">
-        <button type="button" class="menu-row" :data-testid="`menu-${row.id}`" @click="go(row.route)">
+        <button type="button" class="menu-row" :data-testid="`menu-${row.id}`" @click="tap(row)">
           <Icon :name="row.icon" class="menu-icon" />
           <span class="menu-text">
             <span class="menu-label">{{ row.label }}</span>

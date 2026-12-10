@@ -71,9 +71,15 @@ Facts from outside, checked 8 December 2026:
 | E36 | `GET /v1/review/photos`, `GET /v1/review/flags` | reviewer | 18.8 |
 | E37 | `POST /v1/review/photos/decisions` | reviewer | 18.9 |
 | E38 | pages: `/review/photos`, `/review/flags`, `/review/photos/{key}/{d\|t}`, `/review/photos/decide`, `/rules` | reviewer by cookie / anyone | 18.10 |
+| E39 | `POST /v1/places` | account | 19.1 |
+| E40 | `GET /v1/me/places` | account | 19.2 |
+| E41 | `DELETE /v1/places/{id}` | account | 19.3 |
+| E42 | `GET /v1/review/places` | reviewer | 19.4 |
+| E43 | `POST /v1/review/places/decisions` | reviewer | 19.5 |
+| E44 | pages: `/review/places`, `/review/places/decide` (and the places part of `/rules`) | reviewer by cookie / anyone | 19.6 |
 
 E29 to E38 exist only while the server's `PHOTOS_ENABLED` is `1`; otherwise every one of them is 404 like any unknown path,
-and E03 carries no `features` (section 18).
+and E03 carries no `features` (section 18). E39 to E44 exist only while `PLACES_ENABLED` is `1`, by the same rule (section 19).
 
 ## 2. Errors
 
@@ -83,7 +89,7 @@ and E03 carries no `features` (section 18).
 
 `error` is a snake_case code from the table. `message` is plain English for a person and may change; clients
 branch on `error`. `field` (a dotted path such as `position.lat`) and `reason` (a short code) appear on 400 and
-422 only, and `reason` also on 409 `photo_limit`. `retryAfterS` appears on 429 and 503 and equals the `Retry-After` header.
+422 only, and `reason` also on 409 `photo_limit` and `place_limit`. `retryAfterS` appears on 429 and 503 and equals the `Retry-After` header.
 
 | Status | `error` | Meaning |
 |---|---|---|
@@ -111,8 +117,10 @@ branch on `error`. `field` (a dotted path such as `position.lat`) and `reason` (
 | 503 | `busy` | Server over its concurrent request cap; `Retry-After: 2` (photo uploads at once: `Retry-After: 30`, section 18.1). |
 | 409 | `photo_limit` | A photo limit (section 18.1): `reason` is `per_visit`, `total` or `pending`. |
 | 422 | `bad_image` | The photo is not a JPEG by its first bytes, is over 6000 px a side or 24 million pixels, or cannot be decoded. |
-| 422 | `agreement_outdated` | The photo record names another photo agreement than the one in force (`field` `agreement.version`, `reason` `bad_value`). |
+| 422 | `agreement_outdated` | The photo record, or the new place, names another agreement than the one in force (`field` `agreement.version`, `reason` `bad_value`). |
 | 503 | `photos_full` | The server has no room for new photos; `Retry-After: 21600`. |
+| 409 | `place_limit` | A new-place limit (section 19.1): `reason` is `pending` (20 waiting; the app tries again after 6 hours) or `total` (500 held). |
+| 409 | `place_exists` | The account already has a waiting or accepted place of the same name within 25 m (section 19.1). |
 
 **D-API-10. Client retry rule** (REQ-08; the outbox and the sync queue follow it; fixture `core/fixtures/auth/error-codes.json`
 holds this table and both test suites read it):
@@ -206,7 +214,9 @@ Device. Always 200 for a known device. The app calls it at start and on resume.
 `account` is absent when `signedIn` is false. `reviewer` is true only for allow-listed addresses and only decides whether
 the app shows a link to the review pages; the server checks the allow-list again on every review call. With the server's
 `PHOTOS_ENABLED` set the body also carries `"features": { "photos": true }`, signed in or not; the app shows photos (the Photos row
-of Log a visit, people's photos on the card) only when it is there (section 18). With photos off there is no `features` key at all. Tests:
+of Log a visit, people's photos on the card) only when it is there (section 18). With `PLACES_ENABLED` set it carries
+`"places": true` beside it (`{ "photos": true, "places": true }` with both on); the app shows Add a place only then (section 19).
+With neither on there is no `features` key at all. Tests:
 `TestMe_AnonymousDevice`, `TestMe_ShowsEmailEvenIfAppNeverPolled`, `TestMe_ReviewerFlagFollowsAllowList`.
 
 ### 5.2 E04 `POST /v1/auth/start`
@@ -724,6 +734,10 @@ otherwise what it was before photos, and nothing held is left out):
 `url` (the public address) only while accepted; `pos` is `null` once the photo has lost its files. The images themselves
 are not in the export. Tests: SV-PHOTO-18.
 
+**Places** (section 19, `design/new-places.md` 4.6): by the same rule with `PLACES_ENABLED`, the export has `"places"`, every
+own proposal oldest first, each exactly the E40 item (section 19.2), the note and the phone's position (`fix`) included.
+Released proposals belong to nobody and are not in it. Tests: SV-PLACE-12.
+
 Tests: `TestExport_ContainsEverythingStored` (compares against a list of every table that holds the person's rows), `TestExport_OnlyOwnData`,
 `TestExport_DeletedAccountGets401or403`.
 
@@ -1093,6 +1107,154 @@ E33 and E35 at once. Tests: SV-PHOTO-13, 14.
 `/review/photos` and `/review/flags` send `img-src 'self'` in their content security policy; every other page keeps
 `default-src 'none'` with no image source. `/review` gains the tabs "Photos" and "Reported photos" and the space warning.
 Session, cookie and CSRF as in section 16. Tests: SV-PHOTO-13, 14, 03 (off).
+
+## 19. New places proposed by people (REQ-23)
+
+The design, the reasons and the app's side are in `design/new-places.md` (decisions I-32, I-44 to I-46); this section is the
+wire contract of what the server has (build steps 2 to 4 of that file). Everything here exists only while `PLACES_ENABLED` is
+`1`: otherwise E39 to E44 are 404 and E03 does not name `places`. A proposal is in one of the states `pending` (when sent),
+`accepted`, `rejected`, `expired` (90 days undecided) and `taken_down`; nobody but its sender and the reviewer ever sees one.
+An accepted place reaches other people only through the owner's next data update, under its permanent id `ir-` followed by
+the proposal's id (decision I-46).
+
+### 19.1 E39 `POST /v1/places`
+
+Account; limit `place_user` (a bucket of 10, refilling 1 a minute, per account: 429). JSON body, at most 16 KB. Fixtures:
+`core/fixtures/places/proposals.json` (every valid record with its canonical form, hash and place id, every invalid one with
+its answer; its `about` holds the order of the checks and every rule) and `core/fixtures/places/open-layers.json` (the 13
+layers open to proposals and the 5 closed), read by both the app's and the server's tests.
+
+```json
+{ "v": 1, "id": "01a2554f-7380-7b2c-8d3e-4f5a6b7c8d9e", "layer": "plaques", "name": "Harbour wall plaque",
+  "note": "Brass plaque on the harbour wall, left of the steps down to the slipway.",
+  "pos": { "lat": 54.12345, "lon": -3.23456, "method": "map" }, "fix": { "lat": 54.12361, "lon": -3.23411, "accuracyM": 9 },
+  "day": "2026-12-08", "nearby": [ { "id": "artwork-88", "name": "Seal on the slipway", "layer": "artwork", "distM": 64 } ],
+  "dataVersion": "2026-11-30.286e0343", "agreement": { "version": 1, "atMs": 1796727000000 },
+  "client": { "app": "1.4.0", "platform": "android" } }
+```
+
+| Field | Rule |
+|---|---|
+| `v`, `id`, `day`, `dataVersion`, `client` | As a report's (section 8.0): `v` the integer 1 (else 422 `bad_value`); `id` a lower-case UUIDv7, its time from 2026 to a day ahead; `day` a real date from 400 days back to a day ahead; `dataVersion` optional. |
+| `layer` | Optional (absent: "I am not sure"); when present one of the 13 open layers, anything else 422 `layer_closed`; `null` is 400. |
+| `name` | 2 to 120 characters after NFC and trimming, no control characters, at least one letter, none of `://`, `@`, `www.`. |
+| `note` | Required: 10 to 500 characters, at most 8 line feeds, by the rules of a report's note. |
+| `pos` | `lat`, `lon` rounded to 5 decimals inside the box of the map (lat 49.8 to 61, lon -10.7 to 2), `method` `gps` (then `accuracyM` 1 to 50, required) or `map` (then no `accuracyM`). |
+| `fix` | Only with `method: "map"` (with `gps` 422 `part_not_allowed`): where the phone was, exactly a report's `fix` (section 8.0.4). |
+| `nearby` | Required: what the phone showed as already on the map within 150 m, 0 to 5 entries `{id, name, layer, distM}` (`distM` 0 to 150), in the order sent. |
+| `agreement` | `version` must be the server's `PLACE_AGREEMENT`, else 422 `agreement_outdated`; `atMs` any positive integer. |
+
+Unknown fields are dropped. The record is stored in its canonical form (a report's), and its SHA-256 is the idempotency check
+(D-API-35): the same `id` and hash from the same account is 200 with the stored item; any other stored use of the `id` (other
+content, another account, a removed and released place) is 409 `id_conflict`. Ids are unique over all accounts, since the id
+becomes the place's. Then the limits, counted in the same transaction as the insert:
+
+| Limit | Value | Answer |
+|---|---|---|
+| Per account per day | 10 created in the last 24 hours | 429 `rate_limited`, Retry-After until the oldest is 24 hours old |
+| Waiting | 20 `pending` | 409 `place_limit`, `reason: "pending"` |
+| In all | 500 held, any state | 409 `place_limit`, `reason: "total"` |
+| Duplicate of one's own | a `pending` or `accepted` proposal of the account within 25 m whose name, or accepted name, folds to the same (lower case, letters and digits only) | 409 `place_exists` |
+
+Response 201 (200 for a repeat): `{ "place": <the E40 item> }`. Errors: 400, 401, 403, 409 (`id_conflict`, `place_limit`,
+`place_exists`), 413, 415, 422 (`invalid`, `agreement_outdated`), 426, 429. A muted sender is answered exactly the same.
+Tests: SV-PLACE-02 to 04 (`server/internal/api/places_test.go`, `server/internal/places/`).
+
+### 19.2 E40 `GET /v1/me/places?cursor=&limit=`
+
+Account. The caller's own proposals in every state, newest first; `limit` 1 to 500, default 100; `next` is `null` on the last
+page; a cursor the server did not give is 400.
+
+```json
+{ "places": [ { "id": "01a2554f-…", "placeId": "ir-01a2554f-…", "state": "accepted", "reason": null, "layer": "plaques",
+                "name": "Harbour wall plaque", "note": "Brass plaque on the harbour wall, …",
+                "pos": { "lat": 54.12345, "lon": -3.23456, "method": "map" },
+                "fix": { "lat": 54.12361, "lon": -3.23411, "accuracyM": 9 }, "day": "2026-12-08",
+                "createdDay": "2026-12-08", "decidedDay": "2026-12-09",
+                "final": { "layer": "plaques", "name": "Harbour wall plaque", "pos": { "lat": 54.12346, "lon": -3.23455 } } } ],
+  "next": null }
+```
+
+`layer` is `null` for "I am not sure"; `pos` has `accuracyM` only for `gps`; `fix` is `null` when none was sent; `reason` is the
+reason code of a rejection or take-down (E43) or `null`; `decidedDay` the day of the last decision (or expiry); `final` the
+values the reviewer accepted (`layer`, `name`, `pos` as `{lat, lon}`), there while `accepted` or `taken_down`, else `null`. Released
+proposals (19.3) are never listed. Tests: SV-PLACE-05.
+
+### 19.3 E41 `DELETE /v1/places/{id}`
+
+Account. The sender removes a proposal: one never exported and not accepted is deleted; any other (accepted, or taken down
+after an export) is released: the place stays, with nothing of the person (account, note, the phone's position, the nearby
+list and the hash are cleared), and it is never listed or undone again. 200 `{ "id": "01a2554f-…", "removed": "deleted" }` (or
+`"released"`). A repeat, an unknown id or another account's is 404 `not_found`, which the phone treats as done (the row is gone
+or no longer the person's, so the server cannot tell a repeat from a stranger). Tests: SV-PLACE-06.
+
+Deleting the account (E21) does the same to each of its proposals (decision I-45). Tests: SV-PLACE-11.
+
+### 19.4 E42 `GET /v1/review/places?state=&cursor=&limit=`
+
+Reviewer (section 13). `state` `pending` (the default: senders neither muted nor the store reviewer's, oldest first) or
+`accepted` (newest decided first, released ones included); anything else is 400. `limit` 1 to 100, default 50; `next` is the
+cursor of the next page (`null` on the last; a server number for `pending`, `"<decidedAt>.<number>"` for `accepted`); a cursor the
+server did not give is 400. `pending` counts the whole queue.
+
+```json
+{ "places": [ { "item": "17", "id": "01a2554f-…", "placeId": "ir-01a2554f-…", "author": "a1b2c3", "state": "pending",
+                "reason": null, "layer": "plaques", "name": "Harbour wall plaque", "note": "Brass plaque on …", "flags": [],
+                "pos": { "lat": 54.12345, "lon": -3.23456, "method": "map" },
+                "fix": { "lat": 54.12361, "lon": -3.23411, "accuracyM": 9, "distanceM": 34, "bearing": 59 },
+                "day": "2026-12-08", "createdDay": "2026-12-08", "decidedDay": null, "dataVersion": "2026-11-30.286e0343",
+                "agreement": { "version": 1, "atDay": "2026-12-08" },
+                "nearby": [ { "id": "artwork-88", "name": "Seal on the slipway", "layer": "artwork", "distM": 64, "bearing": null } ],
+                "history": { "accepted": 0, "rejected": 0, "pending": 1, "reports": 1, "accountDays": 0 },
+                "others": [ { "name": "Lifeboat bell", "layer": "plaques", "distanceM": 22, "bearing": 0, "state": "pending", "author": "d4e5f6" } ],
+                "final": null, "about": null, "exportedIn": null, "removedIn": null } ],
+  "next": null, "pending": 1 }
+```
+
+`author` is the review handle (section 13), `null` once released, and then `history` is `null` too; `flags` names a web
+address, an email address or a phone number found in the note (`url`, `email`, `phone`); `fix` carries the distance (whole
+metres) and initial bearing (whole degrees) from the proposed position; `nearby` is the list the phone showed, and its `bearing`
+is always `null`: the phone sends no position for those places, only the distance. `others` are proposals of any account, pending
+or accepted, within 150 m of where this one stands (its accepted position once accepted), nearest first, with their accepted name,
+layer and position when accepted. Tests: SV-PLACE-07.
+
+### 19.5 E43 `POST /v1/review/places/decisions`
+
+Reviewer. One decision a request, body at most 4 KB: `{ "item": "17", "decision": "accept", "name": "Harbour wall plaque",
+"layer": "plaques", "lat": 54.12346, "lon": -3.23455, "about": "Brass plaque left of the harbour steps." }`.
+
+| `decision` | From | Effect |
+|---|---|---|
+| `accept` | `pending` | `accepted`, the final values written: `layer` the given one (any of the 18 layers, closed ones included), else the one sent; none is the item error `bad_layer`. `name` the given one (2 to 120 characters by the record's rule, else `bad_name`), else the sent one. `lat` and `lon` together (else `outside`), rounded to 5 decimals, inside the box (`outside`) and within 5 km of the sent position (`too_far`), else the sent position. `about` 0 to 1,000 characters on one line (`bad_about`); empty is none. |
+| `reject` | `pending` | `rejected`; `reason` required (`bad_reason`): `exists`, `unconfirmed`, `no_layer`, `private`, `outside`, `copied`, `rules`. |
+| `take_down` | `accepted` | `taken_down`, with a reason as `reject`; the final values stay. Once it was exported, the next export lists it in `removed`. |
+| `undo` | `accepted` or `rejected` | An accepted place back to `pending` while it is not exported and still has its sender (its final values go); a rejected one within 24 hours of the decision. Otherwise `cannot_undo`. A take-down cannot be undone. |
+
+Response 200 `{ "item": "17", "state": "accepted", "reason": null, "final": { "layer": …, "name": …, "pos": {…} }, "about": … }`, or
+200 `{ "item": "17", "error": "…" }` with an item error and nothing changed: `not_found`, `not_pending` (not in a state the decision
+applies to), `bad_decision`, `bad_reason`, `bad_layer`, `bad_name`, `outside`, `too_far`, `bad_about`, `cannot_undo`. A missing
+`item` or `decision`, or an `item` that is not a number, is 400. The sender is never told who decided; E40 shows the state, the
+reason and the final values. Muting is E24 by the handle: the sender's pending proposals leave the queue and the notice at once,
+and their own answers do not change. Tests: SV-PLACE-08, 09.
+
+### 19.6 E44 pages
+
+| Path | Method | Behaviour |
+|---|---|---|
+| `/review/places` | GET | The tab Waiting (the queue as HTML, 20 a page): per place the name, the layer chosen or not sure, the position with its method and accuracy, where the phone was (distance, direction, accuracy), each with a `geo:` link (decision I-33); the places on the map nearby as the phone showed them, with the data version; other proposals nearby; the note with its text flags; the days seen and sent; the sender's handle and history; the form of E43 with name, layer (the 18, the sent one chosen), latitude, longitude and description filled; Accept; a reason and Not accept; Mute; and the reviewer's rejections of the last 24 hours with Undo. `?tab=accepted`: the accepted places, newest decided first, each saying whether it is exported, with a reason and Take off the map, and Undo while not exported. |
+| `/review/places/decide` | POST | Form (`item`, `decision`, `name`, `layer`, `lat`, `lon`, `about`, `reason`, `back`, `csrf`): E43, then back to the tab with the result. An empty name or position keeps the sent one. CSRF, origin and `Referrer-Policy: same-origin` as the other review forms. |
+| `/rules` | GET | Anyone, while photos or places are on: the rules for photos (while photos are on), then the part for places (`page.rules.places_*`, while places are on). |
+
+Every review page (`/review`, `/review/suggestions`, `/review/photos`, `/review/flags`, `/review/places`) has the tab "New places"
+while places are on. The page draws no image. Session, cookie and CSRF as in section 16. Tests: SV-PLACE-07.
+
+### 19.7 Into the map's data
+
+Not an endpoint: `rocks-server export-corrections` (`design/server.md` 8.3) writes accepted places into its file's `"places"`
+and exported places taken down since into `"removed"` (version 3); `scripts/layers/apply-corrections.mjs` writes them into
+`scripts/layers/app-places.json`, and `scripts/build-layers.mjs` adds each to its layer under its `ir-` id, credited "Places
+added through Interesting Rocks (CC0)." in the layer's attribution (`design/new-places.md` 5). Until the owner's next data
+update an accepted place is seen only by its sender (E40). Tests: SV-PLACE-13, 14, DB-PLACE-01 to 04.
 
 ## Tests
 

@@ -15,10 +15,19 @@ import type { LayerRow, NearRow, PlaceRow } from '@rocks/core/ports'
 import { t } from '@rocks/core/text'
 import type { TextKey } from '@rocks/core/text'
 import type { LatLon } from '@rocks/core/geo'
+import { NO_LAYER_IDX } from '~/lib/places/rows'
+import type { OwnListInfo } from '~/lib/places/rows'
 
 /** A place as the list holds it: the row, how far it is from the start point (near mode), and the artist or author
  * when they have been read (the places row does not carry them, so the sheet fetches them for the rows in view). */
-export type ListPlace = PlaceRow & { distM?: number; artist?: string | null; author?: string | null; count?: number | null }
+export type ListPlace = PlaceRow & {
+  distM?: number
+  artist?: string | null
+  author?: string | null
+  count?: number | null
+  /** One of the person's own places not yet on the map for everyone (new-places.md 2.6), merged into view and near modes. */
+  own?: OwnListInfo
+}
 
 export interface ListContext {
   layers: readonly LayerRow[]
@@ -53,6 +62,8 @@ export interface RowView {
   accessibleName: string
   visited: boolean
   wanted: boolean
+  /** One of the person's own places: the square mini pin, faded when not accepted. */
+  own?: { faded: boolean }
 }
 
 export interface HeadingView {
@@ -172,6 +183,38 @@ export function rowView(p: ListPlace, ctx: ListContext, withDistance: boolean): 
   }
 }
 
+/**
+ * One of the person's own places as a row (ux.md S-07 "Places you added"): the square mini pin in its look, the badge and the
+ * state word as the second line, the distance in near mode; no access, visited or wanted.
+ */
+export function ownRowView(p: ListPlace & { own: OwnListInfo }, ctx: ListContext, withDistance: boolean): RowView {
+  const layer = ctx.layers.find((l) => l.idx === p.layer)
+  const tag: RowTag | null = withDistance && p.distM !== undefined ? { kind: 'distance', metres: p.distM } : null
+  const layerName = layer?.name ?? t('place_mine.layer_none')
+  const badge = t('place_mine.badge')
+  return {
+    kind: 'row',
+    id: p.id,
+    n: p.n,
+    layer: p.layer,
+    layerKey: layer?.key ?? '',
+    layerName,
+    colour: p.own.look.colour,
+    ink: p.own.look.ink,
+    icon: p.own.look.icon,
+    name: p.name,
+    subtitle: `${badge} · ${p.own.stateText}`,
+    tag,
+    tagText: tagText(tag, ctx.units),
+    access: 'open',
+    accessText: '',
+    accessibleName: [p.name, layerName, badge, p.own.stateText].join('. '),
+    visited: false,
+    wanted: false,
+    own: { faded: p.own.faded },
+  }
+}
+
 /** Sorted, sectioned and turned into the flat list of headings and rows the sheet draws (WEB-052, WEB-053). */
 export function buildListModel(input: ListInput): ListModel {
   const layout = listLayout(input.mode)
@@ -187,7 +230,8 @@ export function buildListModel(input: ListInput): ListModel {
       }
     } else {
       const layer = byIdx.get(section.layer)
-      const name = layer?.name ?? ''
+      // the person's own places of no layer ("I am not sure") are listed under "Layer not chosen"
+      const name = layer?.name ?? (section.layer === NO_LAYER_IDX ? t('place_mine.layer_none') : '')
       const switches = layout.layerSwitches === 'headings'
       items.push({
         kind: 'heading',
@@ -200,7 +244,8 @@ export function buildListModel(input: ListInput): ListModel {
       })
     }
     for (const p of section.rows) {
-      items.push(rowView(p, input.context, nearMode || layout.mode === 'alert'))
+      const withDistance = nearMode || layout.mode === 'alert'
+      items.push(p.own ? ownRowView(p as ListPlace & { own: OwnListInfo }, input.context, withDistance) : rowView(p, input.context, withDistance))
       count++
     }
   }
