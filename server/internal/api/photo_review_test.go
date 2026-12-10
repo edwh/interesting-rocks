@@ -617,7 +617,7 @@ func TestPhotoFlags(t *testing.T) {
 		c := reviewSession(t, h, owner)
 		page := string(h.Do("GET", "/review/flags", "", nil, cookie(c)).Raw)
 		for _, want := range []string{`src="/review/photos/` + k + `/d"`, `value="keep"`, `value="take_down"`, webtext.Get("page.review.photo.hidden"),
-			"Reported by 3 phones", "Words with a report: Rude words on the sign.", "1 reported photos waiting"} {
+			"Reported by 3 phones", "Words with a report: Rude words on the sign.", "1 reported photo waiting for a decision."} {
 			if !strings.Contains(page, want) {
 				t.Errorf("flags page lacks %q", want)
 			}
