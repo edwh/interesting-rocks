@@ -39,7 +39,7 @@ test.describe('the home page', () => {
     await expect(page.locator('h1')).toHaveText('Interesting Rocks')
     const body = await page.locator('main').innerText()
     expect(body).toContain(`${fmt(PLACE_TOTAL)} places in ${LAYERS.length} layers`)
-    for (const h of ['What the app does', 'The whole map, on your phone', 'Layers and filters', 'A buzz when you walk near something', 'Visited places', 'A wishlist', 'Say what you found', 'Add a place the map is missing', 'Where the places come from', 'What is coming', 'Get Interesting Rocks']) {
+    for (const h of ['What the app does', 'The whole map, on your phone', 'Layers and filters', 'A buzz when you walk near something', 'Visited places', 'A wishlist', 'Say what you found', 'Add a place the map is missing', 'Comment on a place', 'Where the places come from', 'What is coming', 'Get Interesting Rocks']) {
       await expect(page.getByRole('heading', { name: h })).toBeVisible()
     }
     // the layer counts are the data's
@@ -72,7 +72,7 @@ test.describe('the home page', () => {
     const coming = page.locator('#section-coming')
     await expect(coming).toContainText('These are not in the app yet')
     await expect(coming.locator('.tag')).toHaveText('Coming')
-    await expect(coming).toContainText('Comments from people who have been.')
+    await expect(coming).toContainText('Journeys: what is worth a short detour on the way.')
     await expect(coming).not.toContainText(/Logging a visit|Reporting what you find/)
   })
 
@@ -84,6 +84,14 @@ test.describe('the home page', () => {
     await expect(page.getByTestId('add-place-line')).toHaveText('Found something that is not on the map? Add it: where it is, what it is and how to find it. It is on your own map at once, and joins the map for everyone once it has been checked.')
     const coming = page.locator('#section-coming')
     await expect(coming).not.toContainText(/Suggesting a place|Photos/)
+  })
+
+  test('LOG-03 says that comments on a place are in the app, checked before anyone else sees them and shown with the name the writer chose; they are no longer listed as coming [REQ-22][REQ-19]', async ({ page }) => {
+    await page.goto('/')
+    const keep = page.locator('#section-keep')
+    await expect(keep.getByRole('heading', { name: 'Comment on a place' })).toBeVisible()
+    await expect(page.getByTestId('comment-line')).toHaveText('Say what a place is like now, how to find it or what to look out for. Each comment is checked before anyone else sees it, then shown on the place with the name you choose.')
+    await expect(page.locator('#section-coming')).not.toContainText(/Comments/)
   })
 
   test('WHY-01 says who is building it and why, in his own voice and with his picture, and the header links to it [REQ-24]', async ({ page }) => {

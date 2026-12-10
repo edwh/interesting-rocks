@@ -73,6 +73,11 @@
               <p data-testid="add-place-line">Found something that is not on the map? Add it: where it is, what it is and how to find it. It is on your own map at once, and joins the map for everyone once it has been checked.</p>
             </div>
             <div class="feature">
+              <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14v10H10l-5 4z" /><path d="M9 9h6M9 12h4" /></svg></span>
+              <h3>Comment on a place</h3>
+              <p data-testid="comment-line">Say what a place is like now, how to find it or what to look out for. Each comment is checked before anyone else sees it, then shown on the place with the name you choose.</p>
+            </div>
+            <div class="feature">
               <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg></span>
               <h3>Look around without an account</h3>
               <p data-testid="account-line">You do not need an account to look around. A free account is needed to keep track of the places you visit.</p>
@@ -99,7 +104,6 @@
         <h2>What is coming</h2>
         <p class="sub"><span class="tag">Coming</span> These are not in the app yet.</p>
         <ul>
-          <li>Comments from people who have been.</li>
           <li>Journeys: what is worth a short detour on the way.</li>
           <li v-if="ios.state === 'soon'">An iPhone app. Until it is made, this site and the Android app are the only ways in.</li>
         </ul>
