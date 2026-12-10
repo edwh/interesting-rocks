@@ -25,12 +25,12 @@ export function serverPhotos(db) {
   return r.stdout.trim() === '' ? [] : JSON.parse(r.stdout)
 }
 
-/** How many photo uploads (POST /v1/photos) the test server has answered, with their statuses, from its log. */
-export function uploadsInLog(log) {
+/** The statuses of the POSTs to `path` (the photo uploads by default) the test server has answered, from its log. */
+export function uploadsInLog(log, path = '/v1/photos') {
   if (!existsSync(log)) return []
   return readFileSync(log, 'utf8')
     .split('\n')
-    .filter((l) => l.includes('"method":"POST"') && l.includes('"path":"/v1/photos"'))
+    .filter((l) => l.includes('"method":"POST"') && l.includes(`"path":"${path}"`))
     .map((l) => JSON.parse(l).status)
 }
 

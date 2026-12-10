@@ -298,16 +298,19 @@ or `data-update-failed {code}`, `layout {safeTop,safeBottom}`.
 | `EM-PHOTO-02` | a 3000 px JPEG with a GPS position in its EXIF pushed to Pictures and scanned; "Choose from phone"; the system photo picker, the newest photo | no permission dialog; the file the plugin hands over has its coordinates emptied by Android; the sheet's line is `photo.pos.none` with no switch; the server's row has no position; the copies as in 01, 2048 px, upright (sky above grass) | 22, 14 |
 | `EM-PHOTO-03` | a HEIC (`fixtures/photos/upright.heic`, made by `lib/heic.mjs`) pushed and chosen the same way | the plugin hands over a JPEG; it arrives on the server as an upright JPEG | 22 |
 | `EM-PHOTO-04` | network off, a photo taken and saved; then network on | the card says "Waiting to send" and the server hears nothing for 15 s; back online: one upload (201), one row with its id, nothing more in the next 30 s; then "Waiting to be checked" | 22, 08 |
+| `EM-PLACE-01` (`em-place.mjs`) | the APK with the full data (about 120,000 places), a fresh start signed in at the test server (places on); positions from Android's test provider in the place of GPS, 25 m north of the Axbridge green man; Menu, Add a place, the agreement, pick mode; Use my position at 80 m, then at 8 m; a layer, a name, a note typed on the phone's keyboard; Send | at 80 m the button shows ±80 m and a tap gives `log.position.rough`, pick mode stays; at 8 m it places the point (`where_gps`); the places within 150 m from the real data (at most five, the green man among them), timed from the tap; no fix tick for a GPS point; the square pin drawn at the middle of the map, timed from Send; the phone's row and the server's (pending, `gps`, 8 m, the spot, no separate fix, the nearby list); "Added by you" says waiting to be checked | 23 |
+| `EM-PLACE-02` | network off; a place put by moving the map under the cross ("Use this position"); Send; `am force-stop` and a start, still offline; network on | `saved_offline`, the square pin, the row `queued` and "Waiting to send"; after the restart still queued and drawn, and the server has heard nothing; back online: one POST (201), one row with its id, nothing more in 30 s | 23, 08 |
+| `EM-PLACE-03` | a place saved; then the app force-stopped in pick mode, and again in the form after the position, a layer and a name | each start comes back on the map with no pick mode or form; no row and no pin for the half-made place (no drafts, new-places.md 3.1); the saved proposal and its pin remain | 23 |
 
-The photo scenarios run with the others in `make verify-emulator` (about 2 to 3 minutes each; `--only EM-PHOTO-01,...`
-or `IR_ONLY` for one). run-all starts the test server with photos on and names its folder and log to them
+The photo and place scenarios run with the others in `make verify-emulator` (about 2 to 4 minutes each; `--only
+EM-PHOTO-01,...` or `IR_ONLY` for one). run-all starts the test server with photos and places on and names its folder and log to them
 (`IR_TEST_SERVER_STATE`, `IR_TEST_SERVER_LOG`); run alone, `em-photo.mjs` starts its own. Pushed pictures are deleted
 again, and the network is switched back on in a `finally`.
 
 D-TEST-08 (REQ-15). The emulator suite asserts on beacons, `dumpsys`, `logcat` and screenshots, never on
 WebView text (TC section 4: `uiautomator` shows none). Attaching Playwright to the WebView over the debugging
 socket is a later experiment (OI-ARCH-08), not a dependency. Exception, decided 10 December 2026 for the photo
-scenarios only: a photo must be added through the same buttons a person taps (no debug command adds one), so
+and place scenarios only: a photo or a place must be added through the same buttons a person taps (no debug command adds one), so
 `lib/webview.mjs` attaches to the debug build's WebView over its DevTools socket (`adb -s emulator-5580 forward
 tcp:7471`) to find elements by `data-testid` and to read the sheet's and the card's words; every tap is still a real
 touch (`input tap` at the element's place on the screen). A release build has no such socket.
