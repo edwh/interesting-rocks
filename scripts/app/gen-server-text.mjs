@@ -20,7 +20,8 @@ export const SERVER_TEXT = join(ROOT, 'server', 'internal', 'webtext', 'en-GB.js
 // photo.reason.* are the app's words for why a photo was not used; the photo review page offers the same words to the
 // reviewer, so that one key says what the reviewer chose and what the sender is told (ux.md, the photo words).
 // place_mine.reason.* are the same for a new place not accepted or taken off the map (ux.md, the words for new places).
-export const SERVER_PREFIXES = ['mail.', 'page.', 'photo.reason.', 'place_mine.reason.']
+// comment.reason.* are the same for a comment not used (ux.md, S-08's comment words; comments.md 7).
+export const SERVER_PREFIXES = ['mail.', 'page.', 'photo.reason.', 'place_mine.reason.', 'comment.reason.']
 
 /** The catalogue keys the server needs, in catalogue order. */
 export function serverKeys(catalogue) {

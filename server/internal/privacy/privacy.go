@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"interestingrocks/internal/auth"
+	"interestingrocks/internal/comments"
 	proposals "interestingrocks/internal/places"
 	"interestingrocks/internal/store"
 	"interestingrocks/internal/tokens"
@@ -133,6 +134,8 @@ type Removed struct {
 	// (new-places.md 4.6, decision I-45).
 	Places         int64 `json:"-"`
 	PlacesReleased int64 `json:"-"`
+	// Comments is not in E21's answer either: the comment rows deleted (comments.md 4.7, decision I-51).
+	Comments int64 `json:"-"`
 }
 
 // deletedPhotoKeysSQL are the keys of an account's photos that keep files (pending and accepted).
@@ -222,6 +225,11 @@ func DeleteAccountTx(ctx context.Context, tx *sql.Tx, secret []byte, userID int6
 	// New places (new-places.md 4.6, step 3b of server.md 10.2, decision I-45): a proposal never exported and not
 	// accepted is deleted; any other is released, the place kept with nothing linking it to the person.
 	if rm.Places, rm.PlacesReleased, err = proposals.DeleteAccountTx(ctx, tx, userID); err != nil {
+		return rm, nil, nil, err
+	}
+	// Comments (comments.md 4.7, step 3c of server.md 10.2, decision I-51): every comment of the account, accepted
+	// ones too, and the reports of comments its devices made, before the devices go.
+	if rm.Comments, err = comments.DeleteAccountTx(ctx, tx, userID); err != nil {
 		return rm, nil, nil, err
 	}
 	if rm.Devices, err = affected(tx.ExecContext(ctx, "DELETE FROM devices WHERE user_id = ?", userID)); err != nil {
@@ -490,6 +498,8 @@ type ExportOptions struct {
 	Photos bool
 	// Places is PLACES_ENABLED, by the same rule for "places" (new-places.md 4.6): every own proposal as E40 gives it.
 	Places bool
+	// Comments is COMMENTS_ENABLED, by the same rule for "comments" (comments.md 4.7).
+	Comments bool
 	// PublicURL is PUBLIC_URL, for the address of an accepted photo.
 	PublicURL string
 }
@@ -773,6 +783,22 @@ func WriteExport(ctx context.Context, r *sql.DB, userID int64, now time.Time, op
 				j.raw(",")
 			}
 			j.val(it.Own())
+		}
+		j.raw("]")
+	}
+
+	// comments: while comments are on, or whenever the account holds any (comments.md 4.7); at most a few hundred
+	cs, err := comments.AllOwn(ctx, tx, userID)
+	if err != nil {
+		return fmt.Errorf("export comments: %w", err)
+	}
+	if opts.Comments || len(cs) > 0 {
+		j.raw(`,"comments":[`)
+		for i, it := range cs {
+			if i > 0 {
+				j.raw(",")
+			}
+			j.val(it.Export())
 		}
 		j.raw("]")
 	}

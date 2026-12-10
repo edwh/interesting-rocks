@@ -314,7 +314,9 @@ func (s *Server) reviewPlacesPage(w http.ResponseWriter, r *http.Request) {
 		web.Render(w, http.StatusInternalServerError, web.Page{Title: webtext.Get("page.review.place.title")})
 		return
 	}
-	web.RenderPlacePage(w, web.BuildPlacePage(in))
+	page := web.BuildPlacePage(in)
+	page.CommentsTab = web.CommentsTab(s.Cfg.CommentsEnabled)
+	web.RenderPlacePage(w, page)
 }
 
 // formOpt is a form field as a decision's optional value: nil when the field is absent.

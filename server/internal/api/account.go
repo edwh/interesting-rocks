@@ -30,14 +30,17 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 		"api":         map[string]any{"version": 1, "minApp": minApp},
 		"serverNowMs": s.Clock.Now().UnixMilli(),
 	}
-	// The app shows photos and Add a place only when their key is here (photos.md 6.2, new-places.md 4.2); with
-	// neither on there is no features key.
+	// The app shows photos, Add a place and comments only when their key is here (photos.md 6.2, new-places.md 4.2,
+	// comments.md 4.2); with none on there is no features key.
 	features := map[string]bool{}
 	if s.Cfg.PhotosEnabled {
 		features["photos"] = true
 	}
 	if s.Cfg.PlacesEnabled {
 		features["places"] = true
+	}
+	if s.Cfg.CommentsEnabled {
+		features["comments"] = true
 	}
 	if len(features) > 0 {
 		body["features"] = features
