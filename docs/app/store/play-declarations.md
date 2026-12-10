@@ -654,3 +654,23 @@ in the Console changes with it (that file, section 6):
 
 Sent to Google with the release at 16:37 UTC on 10 December 2026 and published at 16:54 on production and open
 testing; the Console asked for no declaration and raised nothing (`play-release.md`).
+
+## 21. With comments from people (decision I-47), written 10 December 2026: nothing to enter for 0.6.0
+
+Version 0.6.0 (60000) lets a signed-in person write a comment on a place (`design/comments.md`, whose section 6 goes
+through what the stores ask), and publishes the note of an added place as its description (decision I-53). No answer
+in the Console changes with it:
+
+- **Data safety.** A comment is text a person writes: "Other user-generated content", declared since 9 December as
+  collected, not shared, optional, app functionality. It is shown with the name the person chose: "Personal info,
+  Name", declared with photos on 10 December (section 19). The note of an added place was already "Other
+  user-generated content"; that it is now published changes no answer (the form asks what is collected and shared
+  with other companies, not what the app shows). No row is added.
+- **Content rating.** The answers of section 19 stand: users' content can be reported (Report this comment) and
+  blocked (hiding a person hides their photos and their comments), and every comment is checked by a person before
+  anyone else sees it.
+- **Permissions.** The bundle's permissions are exactly those of 0.5.0 (compared with aapt2 before the upload).
+- **App access.** Not changed: the field is full (493 of 500 characters, section 19). "Add a comment" is on every
+  place's card, and the test account's comments are never queued for review or shown.
+- **Privacy policy.** The notice at the same address gained its section "Comments you write", and its words on the
+  note of an added place, at 20:38 UTC on 10 December 2026, before the build was sent.

@@ -3,7 +3,9 @@
 Owner: this file. It settles stage B of `photos.md` (its section 1 and build step 15), which was left there in a few
 lines. Where it changes another design file (`server.md`, `api.md`, `ux.md`, `data.md`, `architecture.md`,
 `testing.md`, the privacy notice, the store files), the build step that does the work brings that file into line; until
-then this file wins for comments. Written 10 December 2026, on paper only: nothing here is built.
+then this file wins for comments. Written 10 December 2026 and built the same day by the plan of section 9: steps 1
+to 8 are merged, and step 9 (the release, as version 0.6.0) was begun at 20:38 UTC; where it stands is in
+`../handover.md`.
 
 The owner's words: "Third wave should allow upload of photos, comments, with server side review. So will need camera
 perms." (9 December 2026). How he works: "Don't get bogged down in detail, get a public testing version out, keep
