@@ -155,6 +155,18 @@ release is built unsigned and Gradle says so.
   been checked on the emulator against the live server, then **sent to Google for review at 11:53 UTC**: the two
   releases, the content rating and Data safety, with the sign-in instructions under "What you've told us"; quick checks
   passed within a minute; **approved and published at 12:11**, nineteen minutes after it was sent.
+- Version 0.5.0, version code 50000, 10 December 2026: a person can add a place the map does not have (the owner, 9
+  December: "For later: submit a new place. User should always see their own submissions even if rejected but need
+  review before public."). Bundle SHA-256 `1f649deda3adef736ca53611c61d0f534a6dd0b43764eaccb96c10a77faf3bd5`, checked
+  before upload; the same permissions as 0.4.0, and nothing declared changed (a new place's name, note and position are
+  the "Other user-generated content" and "Precise location" declared since 9 December); the Console asked for no
+  declaration. Uploaded once, to internal testing, rolled out at 16:32 UTC; added from the library to open testing and
+  production at 100% (production "Available in all targeted countries", all 178, unchanged). Release name "0.5.0
+  (50000)", notes (en-GB): "New: add a place the map is missing. In the Menu, tap Add a place: put it on the map, name
+  it and say what it is. It is on your own map at once, and joins the map for everyone once it has been checked." No
+  errors; the same two warnings. Held until the release build had been checked on the emulator against the live
+  server, then **sent to Google for review at 16:37 UTC**: exactly the two releases; quick checks passed by 16:40;
+  **approved and published at 16:54**, seventeen minutes after it was sent.
 
 ## The sign-in link opens the app (decision I-39, from version 0.3.1)
 
