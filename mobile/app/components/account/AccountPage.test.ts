@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { AGREEMENT_PREF, PHOTO_AGREEMENT_VERSION } from '@rocks/core/photos'
+import { COMMENT_AGREEMENT_PREF, COMMENT_AGREEMENT_VERSION } from '@rocks/core/comments'
 import { TransportError } from '@rocks/core/ports'
 import { t } from '@rocks/core/text'
 import { SERVICES_KEY } from '~/composables/useServices'
@@ -27,10 +28,11 @@ const DEVICES = [
   { id: 'd1', label: 'Pixel 8', platform: 'android', createdDay: '2026-12-08', lastSeenDay: '2026-12-08', current: true },
 ]
 
-async function setup(o: { serverUrl?: string; signIn?: boolean; photos?: boolean; agreement?: unknown } = {}) {
-  h = await harness({ serverUrl: o.serverUrl ?? SERVER, ...(o.photos ? { deps: { forcePhotos: true } } : {}) })
+async function setup(o: { serverUrl?: string; signIn?: boolean; photos?: boolean; comments?: boolean; agreement?: unknown; commentAgreement?: unknown } = {}) {
+  h = await harness({ serverUrl: o.serverUrl ?? SERVER, deps: { ...(o.photos ? { forcePhotos: true } : {}), ...(o.comments ? { forceComments: true } : {}) } })
   app = makeTestApp({ ...h.fake.services })
   if (o.agreement !== undefined) await h.fake.services.prefs.set(AGREEMENT_PREF, o.agreement)
+  if (o.commentAgreement !== undefined) await h.fake.services.prefs.set(COMMENT_AGREEMENT_PREF, o.commentAgreement)
   const account = useAccountStore(app.pinia)
   account.attach(h.side)
   await h.side.start()
@@ -168,5 +170,36 @@ describe('AccountPage', () => {
     // on, but no agreement yet: nothing to show either
     const again = await setup({ photos: true })
     expect(again.w.find('[data-testid=account-credit]').exists()).toBe(false)
+  })
+
+  const COMMENT_AGREED = { version: COMMENT_AGREEMENT_VERSION, atMs: 1796727000000, name: 'Jo Bloggs' }
+
+  it('CT-COMMENT-05 with only comments on, the name row shows the comment agreement\'s name, and a change is written to both agreements [REQ-22][REQ-13]', async () => {
+    const { w } = await setup({ comments: true, commentAgreement: COMMENT_AGREED })
+    expect(w.get('[data-testid=account-credit-name]').text()).toBe(t('account.credit_name', { name: 'Jo Bloggs' }))
+    await w.get('[data-testid=account-credit-change]').trigger('click')
+    expect((w.get('[data-testid=account-credit-input]').element as HTMLInputElement).value).toBe('Jo Bloggs')
+    await w.get('[data-testid=account-credit-input]').setValue('Jo B.')
+    await w.get('[data-testid=account-credit-done]').trigger('click')
+    await flush()
+    expect(w.get('[data-testid=account-credit-name]').text()).toBe(t('account.credit_name', { name: 'Jo B.' }))
+    expect(await app.services.prefs.get(COMMENT_AGREEMENT_PREF, null)).toEqual({ ...COMMENT_AGREED, name: 'Jo B.' })
+    expect(await app.services.prefs.get(AGREEMENT_PREF, null)).toBeNull()
+
+    // both agreements kept: the one name goes into both
+    const both = await setup({ photos: true, comments: true, agreement: AGREED, commentAgreement: COMMENT_AGREED })
+    await both.w.get('[data-testid=account-credit-change]').trigger('click')
+    await both.w.get('[data-testid=account-credit-input]').setValue('Ada L.')
+    await both.w.get('[data-testid=account-credit-done]').trigger('click')
+    await flush()
+    expect(await app.services.prefs.get(AGREEMENT_PREF, null)).toEqual({ ...AGREED, name: 'Ada L.' })
+    expect(await app.services.prefs.get(COMMENT_AGREEMENT_PREF, null)).toEqual({ ...COMMENT_AGREED, name: 'Ada L.' })
+  })
+
+  it('CT-COMMENT-05 with photos and comments off, no name row, whichever agreement is kept [REQ-22]', async () => {
+    const { w } = await setup({ commentAgreement: COMMENT_AGREED })
+    expect(w.find('[data-testid=account-credit]').exists()).toBe(false)
+    const on = await setup({ comments: true })
+    expect(on.w.find('[data-testid=account-credit]').exists()).toBe(false)
   })
 })
