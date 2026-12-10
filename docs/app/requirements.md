@@ -71,6 +71,11 @@ the reviews cite.
 > You need a section like [his other app's] about me and why I'm building it, in the website. (10 December 2026,
 > once both stores had the app)
 
+> Sign in should open app not Web, as [his other app] does. (10 December 2026)
+
+> Make sure that is efficient - only local data, no repeat queries unless moved enough. (10 December 2026, of
+> following the phone's position while the app is not on screen)
+
 ## Requirements
 
 | Id | Requirement | How we know it is met |
@@ -214,3 +219,13 @@ These are decisions, written here so they can be corrected in one place.
     from is cut down to that thanks and that invitation (the project's contact address, which reaches him; the
     credits page lists the sources), milestones and manicules are among the things he likes to find, and the
     sentence is added.
+24. **Following the position must be efficient** ("only local data, no repeat queries unless moved enough"; it
+    belongs to REQ-12). Checked against the code on 10 December 2026 and found to be so already, so nothing was
+    changed: the Android service reads only the points file on the phone (and the phone's own database for the
+    name of a place about to be told); it asks the system for a position only after a movement that depends on
+    how near the nearest place is (5 m under 300 m, 30 m under 1 km, 75 m under 3 km, 150 m beyond, 50 m once
+    the phone has been still for 3 minutes: `alerts.md` 4.7, `Policy.planLevels`), and keeps the wide search for
+    the nearest place until the phone has moved 150 m or 2 minutes have passed (test JV-ENGINE-57). The only
+    use of the network is the picture of an alert. Left open and said to the owner: while the app is on screen
+    every position the system gives is checked (locally), with no gate on movement; a gate there would change
+    the rules both engines share and their recorded traces, so it would be a change of its own.
