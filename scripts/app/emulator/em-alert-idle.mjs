@@ -77,7 +77,9 @@ await scenario('EM-ALERT-15', 'with exploring on, the screen off, the idle state
     while (deviceNowMs() - t0 < WATCH_MS) {
       await sleep(15_000)
       if (deepState() !== 'IDLE' && notIdle === null) notIdle = { at: deviceNowMs(), state: deepState() }
-      if (alarmSteps(planLog(t0)).length >= 2) break
+      // Three steps: the first wait, the burst it leads to, and the burst's end.
+      const s = alarmSteps(planLog(t0))
+      if (s.length >= 3 && s.some((p, i) => i > 0 && p.priority !== 'high' && s[i - 1].priority === 'high')) break
     }
     const end = deviceNowMs()
     const alarmsAfter = appAlarms()
@@ -86,7 +88,10 @@ await scenario('EM-ALERT-15', 'with exploring on, the screen off, the idle state
     const told = plans.map((p) => `${rel(p.at)} L${p.level} ${p.priority}`).join('; ')
     saveText('idle-alarms.txt', `== the app in dumpsys alarm when idle was forced ==\n${alarmsAtIdle}\n== after ==\n${alarmsAfter}\n== plans ==\n${told}\n`)
     note(`plans applied (seconds from the start of exploring): ${told}`)
-    note(`the app's alarm when idle was forced: ${/setAndAllowWhileIdle|ALLOW_WHILE_IDLE|flags=0x[0-9a-f]*[4cC]/.test(alarmsAtIdle) ? 'an allow-while-idle alarm' : 'see build/emulator/idle-alarms.txt'}`)
+    // setAndAllowWhileIdle shows as flags 0x20 (allow while idle, the kind for apps of Android 12 and later) or 0x4.
+    const flags = /ACTION_SILENCE[\s\S]{0,200}?type=(\S+)[^\n]*window=(\S+)[^\n]*flags=(0x[0-9a-f]+)/.exec(alarmsAtIdle)
+    note(`the app's alarm when idle was forced: ${flags ? `ACTION_SILENCE, ${flags[1]}, window ${flags[2]}, flags ${flags[3]}${(Number(flags[3]) & 0x24) !== 0 ? ' (allow while idle)' : ' (NOT allow while idle)'}` : 'none found (see build/emulator/idle-alarms.txt)'}`)
+    if (!flags || (Number(flags[3]) & 0x24) === 0) throw new Error('the app had no allow-while-idle silence alarm when idle was forced')
     if (notIdle) note(`the phone left the idle state ${rel(notIdle.at)} (${notIdle.state}): what came after that proves less`)
 
     const steps = alarmSteps(plans)
@@ -102,8 +107,11 @@ await scenario('EM-ALERT-15', 'with exploring on, the screen off, the idle state
     if (secondLate > LATE_MS) throw new Error(`the second step came ${Math.round(secondLate / 60_000)} minutes after the longest wait, over ${LATE_MS / 60_000}`)
     const runs = highRuns(plans, end)
     const longest = Math.max(0, ...runs.map((r) => r.ms))
-    note(`high accuracy while idle: ${runs.map((r) => `${rel(r.from)} to ${rel(r.to)}`).join('; ') || 'none'}; the longest ${Math.round(longest / 1000)} s (a burst is 120 s, late by the idle spacing at worst)`)
+    note(`high accuracy while idle: ${runs.map((r) => `${rel(r.from)} to ${rel(r.to)}${r.open ? ' (still on at the end)' : ''}`).join('; ') || 'none'}; the longest ${Math.round(longest / 1000)} s (a burst is 120 s, late by the idle spacing at worst)`)
     if (longest > 120_000 + LATE_MS) throw new Error(`high accuracy ran ${Math.round(longest / 60_000)} minutes at a time with the phone idle`)
+    const ended = runs.find((r) => !r.open && steps.some((p) => p.at === r.to))
+    if (!ended) throw new Error(`no burst was ended by the alarm while the phone was idle (${told})`)
+    note(`a burst begun at ${rel(ended.from)} was ended by the alarm at ${rel(ended.to)}: ${Math.round(ended.ms / 1000)} s, ${Math.round((ended.ms - 120_000) / 1000)} s over the burst's 120 s`)
     if (notIdle && notIdle.at < steps[1].at) note('NOTE: the phone was not idle the whole time, so this does not prove delivery in deep idle alone')
     note(`verdict: the alarm went off with the phone idle, late by ${Math.round(firstLate / 1000)} s at the first wait${notIdle ? ' (with the caveat above)' : ''}`)
   } finally {
