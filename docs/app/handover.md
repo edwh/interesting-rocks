@@ -317,8 +317,25 @@ the browser was signed out, and is not to be started again until the owner has s
    them. Seen in the release check: when "Add a comment" sends a signed-out person to sign in, the comment is
    saved after it but 0.6.0 goes back to the map, not to the place's card (mended in the source for the next
    version: the card is opened again under the form, CT-COMMENT-02). NOT
-   tried on a real iPhone or iPad: the comment form with its keyboard. After it: trips (REQ-21, designed in
-   `design/trips.md`, nothing built) and photos with a proposal (`design/new-places.md`, stage two).
+   tried on a real iPhone or iPad: the comment form with its keyboard.
+3a. A review of the three features released on 10 December (photos, adding a place, comments), which went out
+   unreviewed by the owner's rule of shipping first (REQ-16: "lots of phases of adversarial review"). Running since
+   23:35 on 10 December: three independent reviewers, each reading the released source in a checkout of its own
+   (`../goldsworthy-map-review`, commit 0ee3297, never changed): the server's security (the agent "review-server"),
+   what people are told about their data against what the code does ("review-privacy"), and the phone's keeping
+   and sending ("review-phone"). Then: each finding checked by the lead session before anything is changed; the
+   real ones mended test first; a version 0.6.1 with them and with the two small fixes already in the source
+   (Add a comment after signing in lands on the place's card; nothing else waits).
+3b. Journeys (REQ-21, the last requirement with nothing built; the website lists them as coming): designed on 9
+   December in `design/trips.md`, before the other three features. Running since 23:35: the agent "trips-plan" (branch
+   `trips`, checkout `../goldsworthy-map-photos`) brings that design into line with the app as it stands, re-reads
+   the free routing service's terms now that the app carries Google's advertising kit, says whether any store
+   declaration changes (Apple's can be changed only by the owner on its website), and adds a build plan in two
+   slices: "Quiet when I am driving" first, which needs no routing service, then trips proper. The lead session's
+   reading, to be recorded as decision I-54 unless the terms forbid it: build against the public routing server
+   as the design says (its terms allow commercial use where routing is not a substantial part of the offering),
+   with `routing.json` as the off switch; the owner is told and may say otherwise.
+3c. After those: photos with a proposal (`design/new-places.md`, stage two).
 4. When the advertising account is approved: start the newest release build on the emulator in the UK and check
    that Google's form appears, that Settings then has "Advertising choices", and that an advert fills; press
    "Verify app" for each app in its AdMob settings (the button is live although its row is marked as switched
