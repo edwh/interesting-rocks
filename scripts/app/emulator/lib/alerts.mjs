@@ -230,54 +230,95 @@ export function geoFix(lat, lon) {
 /** The last position sent through the console and when: where a walk goes on from. */
 let lastSent = null
 
-/** The walker's pace in a walk: under the engine's speed gate of 6 m/s (Policy.speedGateMps). */
-export const WALK_MPS = 4
-export const distM = (a, b) => Math.hypot((b[0] - a[0]) * 111_320, (b[1] - a[1]) * 111_320 * Math.cos((a[0] * Math.PI) / 180))
+/**
+ * Each step of the walks so far, for a failure's diagnosis: when it was sent (device ms), how far it went, the plugin's last
+ * fix time before and after it (wall ms of delivery), their gap, and the engine's decision. Distances only, no positions.
+ */
+export const walkTrace = []
 
 /**
- * The next position of a walk from `from` towards `to`: at most `paceMps` times the seconds since the last one, `minM`
- * at least, and never leaving less than `minM` to go: a request delivers no position that moved less than its minimum
- * distance (5 m at level 0, 30 m at level 1), so `minM` is that plus a margin.
+ * The speed of the fused provider's last location (what the plugin receives: Google's own estimate, while the emulator's GPS
+ * fixes say 0), in m/s, or null; read from `dumpsys location`, never the position.
  */
-export function nextLeg(from, to, { sinceMs, paceMps = WALK_MPS, minM = 10 }) {
-  const d = distM(from, to)
-  const step = Math.max(minM, (paceMps * sinceMs) / 1000)
-  if (d <= step + minM) return to
-  const f = step / d
-  return [from[0] + (to[0] - from[0]) * f, from[1] + (to[1] - from[1]) * f]
+export function fusedSpeed() {
+  const m = /last location=Location\[fused [^\]]*?vel=([0-9.]+)/.exec(sh('dumpsys location', { allowFail: true, timeout: 30_000 }))
+  return m ? Math.round(Number(m[1]) * 100) / 100 : null
+}
+
+/** The walker's pace in a walk: a brisk walk, well under the engine's speed gate of 6 m/s (Policy.speedGateMps). */
+export const WALK_MPS = 3
+export const distM = (a, b) => Math.hypot((b[0] - a[0]) * 111_320, (b[1] - a[1]) * 111_320 * Math.cos((a[0] * Math.PI) / 180))
+
+/** The length of a path of points, in metres. */
+export const pathLength = (points) => points.slice(1).reduce((s, p, i) => s + distM(points[i], p), 0)
+
+/** The point `metres` along a path (its first point at 0, its last beyond the end). */
+export function pathAt(points, metres) {
+  let left = Math.max(0, metres)
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]
+    const b = points[i]
+    const d = distM(a, b)
+    if (left <= d) {
+      const f = d === 0 ? 0 : left / d
+      return f === 0 ? a : [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]
+    }
+    left -= d
+  }
+  return points[points.length - 1]
+}
+
+/** One position through the console as a walk sends it: once a second, with an altitude. */
+const stepFix = (lat, lon) => {
+  adb(['emu', 'geo', 'fix', String(lon), String(lat), '10'])
+  lastSent = { at: Date.now(), p: [lat, lon] }
 }
 
 /**
- * Walks to the points in order with real positions, at walking pace: each position is at most WALK_MPS times the time
- * since the last one from it, because the phone works out a speed between real positions, and a step of 150 m a few
- * seconds after the last position is a car to the engine's speed gate (until 0.2.2 the map's own watch went on behind
- * the home screen, and its extra positions hid that). After each position it waits until the plugin has decided a fix
- * newer than before (the status's lastFixAtMs moves) and then until the request's own minimum interval has passed, so
- * that the location provider does not drop the next position. Returns the number of fixes the plugin decided.
+ * Walks to the points in order as a person does: a position every second, where a steady pace of `paceMps` has carried the
+ * walker along the path in real time (a few metres each), from the last position sent. The phone's fused provider works out
+ * a speed of its own from the positions, and the engine takes it: a walk of big steps (160 to 190 m at once when the plan
+ * moved from its 20 to 45 s requests to the 5 s one) read as 21 to 23 m/s and the engine said "speed" (EM-ALERT-02, 03, 05
+ * to 07, 10 December 2026). At the end it goes on sending the last point until the plugin has decided a position taken
+ * there (a request delivers nothing that moved less than its minimum distance, so a position within that of the end
+ * counts). Returns the number of new fixes the plugin decided (seen by polling, so at least that many).
  */
-export async function walk(points, { settleMs = 800 } = {}) {
+export async function walk(points, { paceMps = WALK_MPS } = {}) {
+  const path = lastSent ? [lastSent.p, ...points] : points
+  const len = pathLength(path)
+  const end = path[path.length - 1]
   let decided = 0
-  let minM = ((await dumpState()).plan?.minDistM ?? 30) + 5
-  for (const target of points) {
-    for (;;) {
-      const here = lastSent ? nextLeg(lastSent.p, target, { sinceMs: Date.now() - lastSent.at, minM }) : target
-      const [lat, lon] = here
-      const before = (await dumpState()).status.lastFixAtMs ?? 0
-      const sentAt = deviceNowMs()
-      geoFix(lat, lon)
-      const st = await until(`a fix after (${lat}, ${lon})`, async () => {
-        const s = await dumpState()
-        return (s.status.lastFixAtMs ?? 0) > before ? s : null
-      }, { timeoutMs: 60_000, everyMs: 700 })
-      decided++
-      minM = (st.plan?.minDistM ?? 30) + 5
-      const minGap = Math.max(0, Math.round((st.plan?.intervalMs ?? 20_000) / 2)) + settleMs
-      const wait = sentAt + minGap - deviceNowMs()
-      if (wait > 0) await until('the location request\'s minimum interval', () => deviceNowMs() >= sentAt + minGap, { timeoutMs: wait + 5_000, everyMs: 300 })
-      if (here === target) break
+  let lastFix = (await dumpState()).status.lastFixAtMs ?? 0
+  let nearEndAt = null
+  let lastPoll = 0
+  let minDist = (await dumpState()).plan?.minDistM ?? 30
+  // The plugin's fix times are the phone's wall clock: the walk's own times are put on it.
+  const deviceOffset = deviceNowMs() - Date.now()
+  const t0 = Date.now()
+  for (let tick = 0; ; tick++) {
+    const walked = Math.min(len, (paceMps * (Date.now() - t0)) / 1000)
+    const here = pathAt(path, walked)
+    stepFix(here[0], here[1])
+    // The first moment a position near the end was sent (a second's margin): within the request's minimum distance and 15 m
+    // more, because the fused provider smooths positions a few metres behind, and once its last delivered one is within the
+    // minimum distance of the end it delivers no more.
+    if (nearEndAt === null && distM(here, end) <= minDist + 15) nearEndAt = Date.now() + deviceOffset - 1000
+    if (Date.now() - lastPoll >= 4000 || walked >= len) {
+      lastPoll = Date.now()
+      const s = await dumpState()
+      minDist = s.plan?.minDistM ?? minDist
+      if ((s.status.lastFixAtMs ?? 0) > lastFix) {
+        decided++
+        lastFix = s.status.lastFixAtMs
+        walkTrace.push({ sentAt: deviceNowMs(), walkedM: Math.round(walked), leftM: Math.round(len - walked), fixAt: lastFix, fusedSpeed: fusedSpeed(), decision: s.lastDecision })
+        if (process.env.IR_WALK_TRACE === '1') console.log(`  walk ${JSON.stringify(walkTrace[walkTrace.length - 1])}`)
+      }
+      if (walked >= len && nearEndAt !== null && lastFix >= nearEndAt) return decided
     }
+    if (Date.now() - t0 > (len / paceMps) * 1000 + 90_000) throw new Error(`the walk of ${Math.round(len)} m ended, and the plugin decided no position near its end within 90 s (last fix ${lastFix}, near the end from ${nearEndAt}, minimum distance ${minDist} m)`)
+    const wait = t0 + (tick + 1) * 1000 - Date.now()
+    if (wait > 0) await sleep(wait)
   }
-  return decided
 }
 
 const uptimeMs = () => Math.round(Number(sh('cat /proc/uptime').split(' ')[0]) * 1000)
@@ -476,6 +517,7 @@ export async function diagnose(id) {
   parts.push('== notifications of the app ==', JSON.stringify(notifications().map(({ raw, ...n }) => n), null, 1))
   parts.push('== location providers (the app\'s lines) ==', sh('dumpsys location | grep -E "gps provider|fused provider" | tail -20', { allowFail: true }))
   parts.push('== the service ==', JSON.stringify(serviceInfo()))
+  if (walkTrace.length) parts.push('== the walk\'s steps (sent at, metres, plugin fix before and after, gap ms, decision) ==', ...walkTrace.map((w) => JSON.stringify(w)))
   // What was on the screen when it failed: the window in front, the readable text of the screen, and a screenshot to look at.
   parts.push('== the window in front ==', sh('dumpsys window | grep -E "mCurrentFocus|mFocusedApp"', { allowFail: true }).trim())
   try {

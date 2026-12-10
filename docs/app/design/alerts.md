@@ -1657,8 +1657,13 @@ after review round 2 (9 December 2026) did differently from the sections above, 
 - The status text throttle uses the monotonic clock, and the first count replaces "Waiting for a GPS fix" at once.
 - The scenarios on the emulator use a debug-only hook that asks for high accuracy at every plan level (a balanced
   request gets no position on the emulator), a second APK with fixture data and a local picture host, and injected
-  repeat walks (console positions seconds apart look like a vehicle). The emulator reports speed 0, so the speed gate
-  is proved only by the engine tests and the injected walks.
+  repeat walks (console positions seconds apart look like a vehicle). The emulator's GPS reports speed 0, but the fused
+  locations the plugin receives carry Google's own speed estimate, which the engine takes (step 5): a walk of console
+  positions must therefore be a steady walker, a position every second a few metres on (`lib/alerts.mjs` walk, 3 m/s).
+  A walk of big steps (160 to 190 m at once when the plan went from its 20 to 45 s requests to the 5 s one) read as 21
+  to 23 m/s and the engine said "speed" (10 December 2026, EM-ALERT-02, 03, 05 to 07). A person walking at 1.4 m/s
+  with a position every second, the app on screen with its 2 s watch or behind the home screen, was told at 92 and 88 m
+  with no "speed" decision (fused speed about 1 m/s).
 
 **After review round 2.**
 - AP-02: the short while-open disclosure and the background disclosure are accepted separately (8.2):

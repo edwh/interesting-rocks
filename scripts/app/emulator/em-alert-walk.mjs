@@ -129,8 +129,9 @@ await scenario('EM-ALERT-04', 'quiet hours suppress the alert, and it comes when
     // Quiet hours end (switched off here, as the person can): the next position inside the radius alerts.
     await setAlertSettings(QUIET_OFF)
     await goHome()
-    // (60 m south of the place, 35 m from the last position: nearer than the 5 m the request asks for would be dropped)
-    geoFix(metresNorth(AX.lat, -60), AX.lon)
+    // (walked back to 60 m south of the place, 35 m: a position nearer than the 5 m the request asks for would be dropped,
+    // and one sent 35 m away at once would read as a vehicle to the fused provider's speed)
+    await walk([[metresNorth(AX.lat, -60), AX.lon]])
     const a = await waitNotification('the alert when quiet hours end', (n) => n.tag?.startsWith('alert-') && !n.summary, { timeoutMs: 60_000 })
     note(`quiet hours off, the next position inside the radius alerts: "${a.title}"`)
   })
