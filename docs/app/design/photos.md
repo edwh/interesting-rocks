@@ -358,7 +358,7 @@ be read; no home, garden or window is the subject; nothing sexual, violent, hate
 not look copied (a watermark, a print, a screenshot). If it may show the abuse of a child: reject it with "breaks the
 rules" (the file is deleted at once), keep no copy, and report it to the Internet Watch Foundation.
 
-## 12. The privacy notice (`core/text/privacy.en-GB.md`; final words, entered in build step 10)
+## 12. The privacy notice (`core/text/privacy.en-GB.md`; final words, entered in build step 5)
 
 In **What stays on your phone**, the last sentence becomes: "Apart from reports and photos, the app does not send your
 position to anyone. A photo you take in the app is kept in the app's own storage, not added to your phone's pictures;
@@ -425,151 +425,24 @@ accepted ones too, within 30 days." The date line becomes the day the build that
 | Age rating: other answers | Unchanged | Pre-moderation and the rules keep nudity, violence and the rest where they are. |
 | App Review notes | Add how to add a photo with the review account, where Report this photo is, and that every photo is checked before it is shown (1.2) | |
 
-## 14. Texts (planned: not in `ux.md` or `core/text` yet; build step 5 moves them there)
+## 14. Texts (entered in build step 5, 10 December 2026)
 
-| key | text |
-|---|---|
-| `log.photo.head` | Photos |
-| `log.photo.hint` | Add up to four photos of the place. They are checked before anyone else sees them. |
-| `log.photo.take` | Take a photo |
-| `log.photo.choose` | Choose from phone |
-| `log.photo.remove` | Remove this photo |
-| `log.photo.max` | You can add up to four photos to one visit. |
-| `log.photo.public_warn` | If a photo is used, everyone can see it on the place with your name, under CC BY-SA 4.0. |
-| `photo.pos.camera` | Where it was taken is sent with it (GPS ±{n} m). |
-| `photo.pos.file` | Where it was taken, from the photo's own details, is sent with it. |
-| `photo.pos.none` | No position is sent with this photo. |
-| `photo.pos.off` | Where it was taken will not be sent. |
-| `photo.pos.switch` | Send where it was taken |
-| `photo.pos.why` | It helps the person who looks after the map put the pin in the right place. Only they see it. |
-| `photo.camera_off_title` | The camera is off for Interesting Rocks |
-| `photo.camera_off_body` | You can still choose a photo from your phone, or allow the camera in your phone's settings. |
-| `photo.camera_settings` | Open settings |
-| `photo.camera_none` | This phone has no camera the app can use. |
-| `photo.bad_format` | This picture cannot be sent. Try another one. |
-| `photo.too_small` | This picture is too small to show the place. Try another one. |
-| `photo.read_failed` | The picture could not be read. Try again. |
-| `photo.state.waiting` | Waiting to send |
-| `photo.state.sending` | Sending… {percent}% |
-| `photo.state.failed` | Could not be sent |
-| `photo.state.pending` | Waiting to be checked |
-| `photo.state.accepted` | Shown on the place |
-| `photo.state.rejected` | Not used |
-| `photo.state.expired` | Not checked in time |
-| `photo.state.taken_down` | Taken down after a report |
-| `photo.explain.waiting` | It will be sent when you are online. |
-| `photo.explain.pending` | The person who looks after the map checks every photo before anyone else sees it. |
-| `photo.explain.accepted` | Everyone can see it on this place, credited to {name}. |
-| `photo.explain.rejected` | It was not used because {reason}. Only you can see this. |
-| `photo.explain.failed` | The server could not use this photo: {reason}. |
-| `photo.reason.blurry` | it is too dark or blurred to show the place |
-| `photo.reason.other_place` | it does not show this place |
-| `photo.reason.people` | people can be recognised in it |
-| `photo.reason.private` | it shows something private, such as a home or a number plate |
-| `photo.reason.rules` | it breaks the photo rules |
-| `photo.reason.copy` | it may be someone else's photo |
-| `photo.reason.duplicate` | the place already has photos like it |
-| `photo.limit.day` | You have sent 20 photos today. The rest are kept on this phone and sent tomorrow. |
-| `photo.limit.total` | Your account holds 200 photos. Remove some to send more. |
-| `photo.limit.pending` | You have 30 photos waiting to be checked. The rest are sent once some are checked. |
-| `photo.limit.server` | There is no room for new photos on our server just now. Yours is kept on this phone and sent later. |
-| `photo.remove_title` | Remove this photo? |
-| `photo.remove_body` | It goes from our server and from the place at once. Copies others made while it was shown are allowed by its licence. |
-| `photo.remove_yes` | Remove |
-| `photo.remove_no` | Keep it |
-| `photo.removed` | Photo removed. |
-| `photo.mine_head` | Your photos of this place |
-| `report.sum.photos_one` | 1 photo |
-| `report.sum.photos_other` | {n} photos |
-| `reports.withdraw_photos` | Its photos stay. Remove them one by one if you want them gone too. |
-| `photo_agree.title` | Before your first photo |
-| `photo_agree.check` | Every photo is checked by the person who looks after the map before anyone else sees it. |
-| `photo_agree.licence` | A photo that is used is shown to everyone on its place with your name, under the licence Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0). |
-| `photo_agree.means` | Anyone may then copy and use it, even to make money, if they credit you and share what they make from it under the same licence. That cannot be taken back for copies already made. |
-| `photo_agree.remove` | You can remove your photo from Interesting Rocks at any time. |
-| `photo_agree.promise_head` | By sending a photo you confirm that: |
-| `photo_agree.promise_own` | you took it yourself; |
-| `photo_agree.promise_people` | nobody can be recognised in it unless they agreed, and no child at all; |
-| `photo_agree.promise_rules` | it follows the photo rules. |
-| `photo_agree.rules_link` | Read the photo rules |
-| `photo_agree.licence_link` | Read the licence |
-| `photo_agree.name_label` | Name to credit you with |
-| `photo_agree.name_hint` | Shown with every photo you send. Any name you like, but not your email address. |
-| `photo_agree.name_bad` | Use 2 to 40 letters, numbers or spaces, and no email or web address. |
-| `photo_agree.agree` | I agree |
-| `photo_agree.later` | Not now |
-| `photo_agree.changed` | The photo rules have changed. Please read them again before your next photo. |
-| `photo_flag.button` | Report this photo |
-| `photo_flag.title` | Report this photo |
-| `photo_flag.why` | What is wrong with it? |
-| `photo_flag.person` | It shows a person who can be recognised |
-| `photo_flag.offensive` | It is offensive or unpleasant |
-| `photo_flag.unlawful` | It may be unlawful |
-| `photo_flag.private` | It shows something private |
-| `photo_flag.copy` | It is someone else's photo, used without permission |
-| `photo_flag.wrong_place` | It is not this place |
-| `photo_flag.other` | Something else |
-| `photo_flag.note_label` | Anything to add (optional) |
-| `photo_flag.hide` | Also hide photos by this person on this phone |
-| `photo_flag.send` | Send report |
-| `photo_flag.cancel` | Cancel |
-| `photo_flag.sent` | Thank you. The person who looks after the map will look at it. It is hidden on this phone. |
-| `photo_flag.offline` | You are offline. The photo is hidden on this phone. Report it again when you are online. |
-| `photo_flag.contact` | You can also write to {contact}. |
-| `card.host.app` | Interesting Rocks |
-| `settings.hidden_people` | Photos hidden from {n} people |
-| `settings.unhide` | Show them again |
-| `account.credit_name` | Name on your photos: {name} |
-| `account.credit_change` | Change |
-| `account.credit_hint` | A new name is used for photos you send from now on. |
-| `delete.body` (changed) | This deletes your account, the reports you sent and your photos from our server, straight away. The counts from your reports come off the places. Anything already used to correct the map for everyone stays, with nothing linking it to you. |
-| `page.delete.body` (changed) | This deletes your account, your reports and your photos, straight away. Their counts come off the places. Corrections already made to the map stay, with nothing linking them to you. Backups and logs holding your details go within 14 days. |
-| `page.export.notes` (changed) | Everything the Interesting Rocks server keeps about your account: your address, your devices, the places you marked, and the reports, photos and suggestions you sent. A report or photo holds where it was made, unless you said no. |
-| `mail.notice.photos_one` | 1 photo |
-| `mail.notice.photos_other` | {n} photos |
-| `mail.notice.flags_one` | 1 reported photo |
-| `mail.notice.flags_other` | {n} reported photos |
-| `mail.notice.list` | {items} and {last} |
-| `page.review.photo.title` | Photos waiting for review |
-| `page.review.photo.to_photos` | Photos |
-| `page.review.photo.to_flags` | Reported photos |
-| `page.review.photo.empty` | No photos are waiting. |
-| `page.review.photo.meta` | Sent {created} by {author} for {place}, taken {day}, {source}. |
-| `page.review.photo.source.camera` | taken in the app |
-| `page.review.photo.source.library` | chosen from the phone |
-| `page.review.photo.credit` | Credit: {credit} |
-| `page.review.photo.visit` | Visit log: {outcome}. |
-| `page.review.photo.no_visit` | No visit log goes with it. |
-| `page.review.photo.pos_phone` | Where it was taken, by the phone: {distance} m {direction} of the pin, accurate to {accuracy} m. |
-| `page.review.photo.pos_file` | Where it was taken, from the photo's file: {distance} m {direction} of the pin. |
-| `page.review.photo.pos_none` | No position came with it. |
-| `page.review.photo.check_head` | Before you accept |
-| `page.review.photo.check_place` | It shows this place. |
-| `page.review.photo.check_faces` | No face can be recognised, unless small and by chance; never a child's. |
-| `page.review.photo.check_plates` | No number plate can be read. |
-| `page.review.photo.check_private` | No home, garden or window is the subject. |
-| `page.review.photo.check_content` | Nothing sexual, violent, hateful, unlawful or advertising. |
-| `page.review.photo.check_copy` | It does not look copied: no watermark, print or screenshot. |
-| `page.review.photo.check_abuse` | If it may show the abuse of a child, do not use it (breaks the rules), keep no copy, and report it to the Internet Watch Foundation. |
-| `page.review.photo.accept` | Accept |
-| `page.review.photo.reject` | Do not use |
-| `page.review.photo.reason` | Why not |
-| `page.review.photo.flag_meta` | Reported by {count} phones. Latest {day}: {reasons}. |
-| `page.review.photo.flag_note` | Words with a report: {note} |
-| `page.review.photo.keep` | Keep it shown |
-| `page.review.photo.take_down` | Take it down |
-| `page.review.photo.hidden` | Hidden until you decide: three phones reported it. |
-| `page.review.photo.space` | Photo space: {used} MB of {budget} MB. |
-| `page.review.photo.space_low` | Photo space is nearly full. New photos are refused at {budget} MB. |
-| `page.rules.title` | Rules for photos |
-| `page.rules.own` | Send only photos you took yourself. |
-| `page.rules.place` | Show the place: what it is, what state it is in, how to find it. |
-| `page.rules.people` | Nobody should be recognisable unless they agreed, and never a child. |
-| `page.rules.private` | Leave out number plates, the inside of homes and gardens, and anything else private. |
-| `page.rules.content` | Nothing sexual, violent, hateful, threatening, unlawful or advertising. |
-| `page.rules.name` | The name you are credited with follows the same rules. |
-| `page.rules.enforce` | Photos that break these rules are not used, are taken down when reported, and can stop you sending more. |
-| `page.rules.report` | To report a photo, tap Report under it, or write to {contact}. |
+The words are no longer kept here: they live in `ux.md`'s word tables, beside their screens, from which
+`core/text/en-GB.json` and the server's copy are generated. S-08: `card.host.app`, and the `photo.*` table of one's own
+photos (`photo.mine_head`, `photo.state.*`, `photo.explain.*`, `photo.reason.*`, `photo.remove_*`, `photo.removed`).
+S-09: the `photo_flag.*` table (Report this photo). S-12: `log.photo.*` in the `log.` table, the `photo.*` table of
+position lines, camera and picture problems and limits (`photo.pos.*`, `photo.camera_*`, `photo.bad_format`,
+`photo.too_small`, `photo.read_failed`, `photo.limit.*`), and the `photo_agree.*` table (the agreement). S-13:
+`reports.withdraw_photos`, `report.sum.photos_*`. S-15: `account.credit_*`; `delete.body` changed. S-20:
+`settings.hidden_people_*`, `settings.unhide`. The appendix: `mail.notice.photos_*`, `mail.notice.flags_*`,
+`mail.notice.list`, `page.review.photo.*`, `page.rules.*`; `page.delete.body` and `page.export.notes` changed. The
+privacy notice's words (section 12) are in `core/text/privacy.en-GB.md`.
+
+Changed from the words first written here: `settings.hidden_people` became the plural pair `settings.hidden_people_one`
+("Photos hidden from 1 person") and `_other`; the text lint's sentence case put the licence's name in
+`photo_agree.licence` and the name in `page.review.photo.check_abuse` in quotes ("Creative Commons
+Attribution-ShareAlike 4.0", "Internet Watch Foundation"), and `page.rules.report` names the button, `tap "Report this
+photo" under it`.
 
 ## 15. Tests planned (ids in testing.md's manner; tags `[REQ-22]`, plus `[REQ-13]` or `[REQ-14]` where noted)
 
@@ -636,7 +509,9 @@ the server (1 to 4) and the app (5 to 9); 10 and 11 need both; 12 and 13 need 11
    SV-PHOTO-13, 15 to 18.
 4. **Server: reports of photos and the rules page.** E34, `/rules`, flags in review. SV-PHOTO-14.
 5. **Words.** Section 14 into `ux.md` (S-08, S-09, S-12, S-13, S-15, S-20 and the appendix), section 12 into
-   `privacy.en-GB.md`, `make text`. Proved by the three text checks and the server's text tests. Before 6 to 9.
+   `privacy.en-GB.md`, then the generators (`scripts/app/extract-text.mjs`, `gen-server-text.mjs`,
+   `gen-native-text.mjs`, `gen-server-privacy.mjs`). Proved by the text checks and the server's text tests. Before 6
+   to 9. Done 10 December 2026.
 6. **App: outbox and upload.** Dependencies `@uppy/core`, `@uppy/xhr-upload` and `@capacitor/camera` added by the
    build runner first (I-16). `UploadPort` (phone, browser, fake), user database migration 4, the `photos` job,
    core record builder and position rule. CU-PHOTO-01 to 03, AU-PHOTO-01 to 04; bundle size into `budgets.json`.
