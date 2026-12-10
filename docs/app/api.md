@@ -66,11 +66,14 @@ Facts from outside, checked 8 December 2026:
 | E31 | `GET /v1/me/photos/{id}/image` | account | 18.3 |
 | E32 | `DELETE /v1/photos/{id}` | account | 18.4 |
 | E33 | `GET /v1/places/{placeId}/photos` | device | 18.5 |
-| E34 | `POST /v1/photos/{key}/flags` (not built yet: photos.md build step 4) | device | `design/photos.md` 6.2 |
+| E34 | `POST /v1/photos/{key}/flags` | device | 18.7 |
 | E35 | `GET /photos/{key}-{d\|t}.jpg` (also `HEAD`) | anyone | 18.6 |
+| E36 | `GET /v1/review/photos`, `GET /v1/review/flags` | reviewer | 18.8 |
+| E37 | `POST /v1/review/photos/decisions` | reviewer | 18.9 |
+| E38 | pages: `/review/photos`, `/review/flags`, `/review/photos/{key}/{d\|t}`, `/review/photos/decide`, `/rules` | reviewer by cookie / anyone | 18.10 |
 
-E29 to E35 exist only while the server's `PHOTOS_ENABLED` is `1`; otherwise every one of them is 404 like any unknown path,
-and E03 carries no `features` (section 18). E36 to E38 (the photo review) are planned in `design/photos.md` 6.2.
+E29 to E38 exist only while the server's `PHOTOS_ENABLED` is `1`; otherwise every one of them is 404 like any unknown path,
+and E03 carries no `features` (section 18).
 
 ## 2. Errors
 
@@ -705,6 +708,22 @@ Account. Limit 5 per hour per account. Response 200, `Content-Type: application/
 
 A report's `report` is the stored canonical report, so it holds its `fix` (section 8.0.4) when it had one; the notes sentence says so.
 
+**Photos** (section 18, `design/photos.md` 6.7): while `PHOTOS_ENABLED` is `1` the export has `"photos"`, every own photo in
+every state, oldest first; with photos off the key is there only when the account still holds photos (so an export is
+otherwise what it was before photos, and nothing held is left out):
+
+```json
+"photos": [ { "id": "0193f0c2-…", "key": "Jm3x9Qe2kTzA1bC4dE5fGh", "placeId": "plaques-1201", "layer": "plaques",
+              "placeName": "Blue plaque, Ada Lovelace", "report": "0193f0c2-…", "takenDay": "2026-12-08", "source": "camera",
+              "state": "accepted", "reason": null, "pos": { "lat": 51.50744, "lon": -0.12772, "accuracyM": 8, "from": "phone" },
+              "credit": "Ada L.", "licence": "CC-BY-SA-4.0", "agreement": { "version": 1, "at": "2026-12-08T10:11:12Z" },
+              "w": 2048, "h": 1365, "createdDay": "2026-12-08", "decidedDay": "2026-12-09",
+              "url": "https://rocks.example.org/photos/Jm3x9Qe2kTzA1bC4dE5fGh-d.jpg" } ]
+```
+
+`url` (the public address) only while accepted; `pos` is `null` once the photo has lost its files. The images themselves
+are not in the export. Tests: SV-PHOTO-18.
+
 Tests: `TestExport_ContainsEverythingStored` (compares against a list of every table that holds the person's rows), `TestExport_OnlyOwnData`,
 `TestExport_DeletedAccountGets401or403`.
 
@@ -876,6 +895,7 @@ website's tokens in one inline stylesheet (`ux.md` owns the tokens; this server 
 | `/review` | GET | Queue page (E22 as HTML), 50 per page, filter by part kind; each item has Accept and Reject buttons (a form POST to `/review/decide`). Needs a session cookie, else redirects to `/review/signin`. |
 | `/review/decide`, `/review/mute`, `/review/unmute`, `/review/signout` | POST | Form posts with a CSRF field; same effects as E23 and E24. |
 | `/review/suggestions` | GET, POST | List and status change (E25 as HTML). |
+| `/review/photos`, `/review/flags`, `/rules` and the rest of E38 | GET, POST | Only while photos are on: section 18.10. |
 
 Tests: `TestPages_SigninGetDoesNotApprove`, `TestPages_SigninHeadDoesNotApprove`, `TestPages_SigninPostApproves`, `TestPages_SigninSameForBadToken`,
 `TestPages_DeleteFormNeutralAnswer`, `TestPages_DeleteConfirmGetDoesNotDelete`, `TestPages_DeleteWithoutApp`, `TestPages_ReviewNeedsSession`,
@@ -896,8 +916,8 @@ The app, not this file, owns these; the server design assumes them.
 ## 18. Photos from people (REQ-22)
 
 The design, the reasons and what is still to be built are in `design/photos.md` (decisions I-29, I-41 to I-43); this section is
-the wire contract of what the server has (build steps 1 and 2 of that file). Everything here exists only while `PHOTOS_ENABLED` is
-`1`: otherwise E29 to E35 are 404 and E03 has no `features`. A photo is in one of the states `pending` (on upload), `accepted`,
+the wire contract of what the server has (build steps 1 to 4 of that file). Everything here exists only while `PHOTOS_ENABLED` is
+`1`: otherwise E29 to E38 are 404 and E03 has no `features`. A photo is in one of the states `pending` (on upload), `accepted`,
 `rejected`, `expired`, `taken_down` and `removed`; nobody but its author sees any state but `accepted`, and only `pending` and
 `accepted` keep files. A photo's position is never public: only its author (E30) and the reviewer see it.
 
@@ -1002,6 +1022,76 @@ that is not hidden, of an account neither muted nor the store reviewer's, after 
 other case 404 with the same body. `image/jpeg`, `Cache-Control: public, max-age=3600`, a strong `ETag` (the files of a key never
 change; `If-None-Match` gives 304), `Cross-Origin-Resource-Policy: cross-origin`, `X-Content-Type-Options: nosniff`. Served by the
 Go server, not by the proxy from a folder, so a decision, a removal or a mute takes effect on the next request. Tests: SV-PHOTO-09.
+
+### 18.7 E34 `POST /v1/photos/{key}/flags`
+
+Device, signed in or not (a report of a photo needs no account); limit `flag_device`, 10 an hour per device (a repeat
+counts), else 429. Body (at most 4 KB): `{ "reason": "offensive", "note": "Rude words on the sign." }`.
+
+| Field | Rule |
+|---|---|
+| `reason` | Required: `person`, `offensive`, `unlawful`, `private`, `copy`, `wrong_place` or `other` (400 when missing, 422 `invalid` `bad_value` otherwise). |
+| `note` | Optional: at most 300 characters after trimming (422 `bad_length`); no control, direction-changing or invisible characters (422 `control_char`), as a report's note. |
+
+200 `{ "ok": true }` for any `key` of an accepted photo, hidden or not; 404 otherwise, the same for every reason (pending,
+decided, removed, unknown, malformed). One report per device and photo: a repeat is 200 and changes nothing, whatever became
+of the first. When three devices have open reports on a photo it is hidden (E33 and E35 leave it out) until the reviewer
+decides: keep shows it again, take down deletes it (E37). Tests: SV-PHOTO-14.
+
+### 18.8 E36 `GET /v1/review/photos?cursor=&limit=` and `GET /v1/review/flags`
+
+Reviewer (section 13). The queue: pending photos of accounts neither muted nor the store reviewer's, oldest first; `limit` 1
+to 100, default 50; `next` is the cursor of the next page (`null` on the last); a cursor the server did not give is 400.
+
+```json
+{ "photos": [ { "key": "Jm3x9Qe2kTzA1bC4dE5fGh", "author": "a1b2c3", "credit": "Ada L.",
+                "place": { "id": "plaques-1201", "layer": "plaques", "name": "Blue plaque, Ada Lovelace", "pos": [51.5073, -0.1276] },
+                "report": "0193f0c2-…", "visit": "found", "takenDay": "2026-12-08", "source": "camera", "createdDay": "2026-12-08",
+                "pos": { "lat": 51.50744, "lon": -0.12772, "accuracyM": 8, "from": "phone", "distanceM": 18, "bearing": 332 },
+                "w": 2048, "h": 1365, "hidden": false, "image": "/review/photos/Jm3x9Qe2kTzA1bC4dE5fGh/d" } ],
+  "next": null, "pending": 1, "space": { "usedMB": 812, "budgetMB": 2000 } }
+```
+
+`author` is the review handle (section 13); `visit` is the outcome of the visit log the photo names when that report is stored
+and active, else `null`; `pos` is `null` when none came, and otherwise carries the distance (whole metres) and initial bearing
+(whole degrees) from `place.pos`, as a report's `fix` in E22; `image` is the copy under a review browser session (18.10), not
+reachable with a bearer.
+
+`GET /v1/review/flags`: accepted photos with open reports, grouped by photo, the longest waiting first, at most 100: the item
+above (without `visit`) plus `devices` (how many devices reported it), `reasons` (each reason given, once), `notes` (the words
+typed), `firstDay` and `latestDay`: `{ "flags": [ … ] }`. Tests: SV-PHOTO-13, 14.
+
+### 18.9 E37 `POST /v1/review/photos/decisions`
+
+Reviewer. One decision a request: `{ "key": "Jm3x9Qe2kTzA1bC4dE5fGh", "decision": "reject", "reason": "blurry" }`.
+
+| `decision` | From | Effect |
+|---|---|---|
+| `accept` | `pending` | `accepted`: public on the next request (E33, E35). |
+| `reject` | `pending` | `rejected`; `reason` required: `blurry`, `other_place`, `people`, `private`, `rules`, `copy`, `duplicate`. Position cleared, files deleted. |
+| `keep` | `accepted` with open reports | The reports are answered kept; the photo is shown again. |
+| `take_down` | `accepted` | `taken_down`; its open reports are answered so; position cleared, files deleted. |
+| `undo` | `accepted` | The latest accept or keep, if within 24 hours: an accept goes back to `pending`; a keep reopens its reports (hidden again when three devices still report it). A reject or a take-down cannot be undone: the files are gone. |
+
+Response 200 `{ "key": "…", "state": "rejected", "reason": "blurry", "hidden": false }`, or 200 `{ "key": "…", "error": "…" }` with an
+item error and nothing changed: `not_found`, `not_pending` (not in a state the decision applies to), `bad_decision`, `bad_reason`,
+`cannot_undo`. A missing `key` or `decision` is 400. The author is never told who decided; their own list (E30) shows the state
+and the reason. Muting is E24 as for reports: it keeps the author's pending photos out of the queue and their accepted ones out of
+E33 and E35 at once. Tests: SV-PHOTO-13, 14.
+
+### 18.10 E38 pages
+
+| Path | Method | Behaviour |
+|---|---|---|
+| `/review/photos` | GET | The queue as HTML, 20 photos a page, the checklist of `design/photos.md` 11 above every photo, each photo drawn from `/review/photos/{key}/d`; Accept, and Do not use with a reason; Mute this author; the reviewer's accepts of the last 24 hours with Undo; the space line, and from 80 per cent of `PHOTO_BUDGET_MB` the warning. |
+| `/review/flags` | GET | The reported photos, with how many phones, the reasons and words, whether hidden; Keep it shown, Take it down, Mute; the keeps of the last 24 hours with Undo. |
+| `/review/photos/decide` | POST | Form (`key`, `decision`, `reason`, `back`, `csrf`): E37, then back to the page with the result. CSRF and origin as the other review forms. |
+| `/review/photos/{key}/{d\|t}` | GET | The copy of a pending or accepted photo for a live review session; otherwise 404. `Cache-Control: private, no-store`. |
+| `/rules` | GET | Anyone: the rules for photos (`page.rules.*`) with `OWNER_CONTACT_EMAIL`. |
+
+`/review/photos` and `/review/flags` send `img-src 'self'` in their content security policy; every other page keeps
+`default-src 'none'` with no image source. `/review` gains the tabs "Photos" and "Reported photos" and the space warning.
+Session, cookie and CSRF as in section 16. Tests: SV-PHOTO-13, 14, 03 (off).
 
 ## Tests
 

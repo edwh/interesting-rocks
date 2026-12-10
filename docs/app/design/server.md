@@ -40,10 +40,11 @@ server/
     suggest/      model, validate, store
     privacy/      ExportAccount, DeleteAccount
     photo/        photos from people (photos.md): the upload record's checks, the JPEG check, pixel limits, EXIF orientation,
-                  area-average scaling, the two copies with no metadata (one decode at a time), the photos store, the files
+                  area-average scaling, the two copies with no metadata (one decode at a time), the photos store, the files,
+                  the review queue and decisions, reports of photos, and the photo prune
     data/         static data handler
     ratelimit/    bounded token buckets
-    api/          route table, middleware, JSON helpers, handlers E01 to E25, and E29 to E33, E35 (photos.go)
+    api/          route table, middleware, JSON helpers, handlers E01 to E25, E29 to E35 (photos.go) and E36 to E38 (photo_review.go)
     web/          HTML templates (embedded), page handlers (E28), session cookie, CSRF
     prune/        daily job
     notice/       the review notice: when to tell the reviewers, its state in meta (section 8.6)
@@ -281,10 +282,12 @@ transaction, so a failure in one does not stop the rest. After the steps it runs
 | `place_status` | rows with `removed = 1` older than 400 days deleted | Clients full-resync after 300 days. |
 | `blocked_emails` | older than 365 days deleted | |
 | `suggestions` | `declined` older than 180 days deleted | |
-| `photos` | `removed` rows deleted 30 days after their removal (only while `PHOTOS_ENABLED=1`); the rest of the photo prune is `photos.md` build step 3 | Other phones of the author learn of a removal meanwhile (`photos.md` 6.3). |
-| `PHOTO_DIR/tmp` | files older than an hour deleted at start (`Run`) | An upload's temporary file lives only while its request runs. |
+| `photos` | only while `PHOTOS_ENABLED=1`: `pending` older than 90 days becomes `expired` (position and disk cleared, files deleted after the commit); `removed` rows deleted 30 days after their removal | One reviewer; nothing waits for ever. Other phones of the author learn of a removal meanwhile (`photos.md` 6.3). |
+| `photo_flags` | only while `PHOTOS_ENABLED=1`: decided (`kept`, `taken_down`) older than 180 days after the decision deleted; open ones kept | The privacy notice's promise for reports of photos. |
+| `PHOTO_DIR/files` | only while `PHOTOS_ENABLED=1`: a copy whose key has no `pending` or `accepted` row, and a half-written `.w-*`, deleted once over an hour old (file time, wall clock) | A delete that failed after a decision, or a crash between writing the copies and storing the row; the hour keeps an upload in flight safe. |
+| `PHOTO_DIR/tmp` | files older than an hour deleted at start (`Run`) and by the daily prune | An upload's temporary file lives only while its request runs. |
 | `export_batches`, `corrections` | kept | Public in git once applied. |
-| `meta` rows `review_notice_*` | kept (four rows, overwritten in place) | The review notice's state (8.6): times and server numbers, nothing about a person. |
+| `meta` rows `review_notice_*` | kept (four rows, six while photos are on, overwritten in place) | The review notice's state (8.6): times and server numbers, nothing about a person. |
 | `sync_items` | tombstones kept for the account's life | Needed so a deletion is remembered after weeks offline. |
 | Roll-up window sweep | recompute places that have a report whose `day` crossed a window boundary since `meta.last_window_sweep` | Old logs age out of the status. |
 
@@ -619,8 +622,11 @@ The owner asked (10 December 2026): "Add email review notification, no more than
 - *New* is a part in the review queue (section 8.1, counted by `review.CountQueue`, which uses the same SQL rule as the queue: pending,
   of an active report, of an account neither muted nor sandbox) whose report's server number is above the one the last notice counted
   up to; or a suggestion that awaits the reviewer (status `new`, not the store reviewer's, counted by `suggestions.CountWaiting` with the
-  list's own rule) whose server number is above the one counted up to. A part that returns to the queue by an undo, or by unmuting its
-  author, is not new (it came in before), and neither is anything the reviewer does.
+  list's own rule) whose server number is above the one counted up to. While `PHOTOS_ENABLED=1`, two more kinds (`photos.md` 6.4): a
+  pending photo of an account neither muted nor sandbox (`photo.CountQueue`, the photo queue's own rule) numbered above the photo
+  counted up to, and an accepted photo with an open report numbered above the report counted up to (`photo.CountFlagged`; the mail
+  counts photos, not reports). A part that returns to the queue by an undo, or by unmuting its author, is not new (it came in
+  before), and neither is anything the reviewer does; the same holds for photos and reports of photos.
 - *Due* is: `REVIEW_NOTICE_MINUTES` (60) have passed since the last notice, and five minutes (`RetryAfter`) since the last try that
   failed or was held back. After a notice none goes for the hour however much arrives; what arrives meanwhile is in the next one.
 - Nothing new: nothing is sent, however long the queue. It is not an hourly reminder.
@@ -635,7 +641,9 @@ The owner asked (10 December 2026): "Add email review notification, no more than
 `review_notice_suggestion_seq` (written together, in one transaction, after a notice reached at least one reviewer) and
 `review_notice_failed` (written when every send failed or the ceiling held the notice back; deleted by the next notice that goes). A
 restart reads them, so it neither repeats a notice nor loses one. No migration. The only window is a crash between the send and the
-write of the state: the next check would then send that notice again.
+write of the state: the next check would then send that notice again. While photos are on, two more rows,
+`review_notice_photo_seq` and `review_notice_flag_seq`, are written with the others; with photos off they are neither read for
+anything nor written, so the meta table holds what it held before photos.
 
 **First run.** With no state, nothing was ever told, so everything that waits counts as new: if anything waits, the first check sends one
 notice that tells all of it (once); if nothing waits, nothing is sent and nothing is written. So after an upgrade nobody is mailed about
@@ -652,7 +660,9 @@ sign-in may need (I-19). Held back, it waits like a failed send. Each send attem
 **The mail** (`mail.ReviewNotice`, the one layout of section 6, kind `review_notice`; words `mail.notice.*` in ux.md's appendix): the
 subject "Interesting Rocks: {n} new items to review" (n = new report items and suggestions together); the heading; one paragraph with how
 many are new and how many wait in all, report items and suggestions named apart only where there are both ("Newly arrived: 2 report items
-and 1 data source suggestion. Waiting in all: 7 report items and 1 data source suggestion."); a button and the plain link to
+and 1 data source suggestion. Waiting in all: 7 report items and 1 data source suggestion."); with photos the kinds that are not 0,
+in the order report items, suggestions, photos, reported photos, two joined by `mail.notice.and` and more by `mail.notice.list` ("1
+report item, 1 photo and 1 reported photo"), and n counts them all; a button and the plain link to
 `PUBLIC_URL/review`; "at most once an hour, and only when something new has come in"; who it goes to; the footer of the other mails. It
 holds counts only: no note or detail text, no place name, id or position, no reporter's address or handle. Log lines name the kind and
 counts, never an address.
@@ -691,8 +701,11 @@ SV-TEXT-05.
 | Request log lines (method, path, status, time, device id, request id) | journald | Fault finding | 14 days (`SystemMaxFileSec`; configured in the deploy README) |
 | Proxy log (method, path without query, status, bytes, time; no address) | the proxy | Fault finding | 14 days |
 | Backups of the database | `STATE_DIR/backups` | Recovery | 14 days (`BACKUP_KEEP`) |
+| Photos from people (only while `PHOTOS_ENABLED=1`): the row (place, visit log id, day taken, source, credit name, licence, agreement version and time, size, state, reason) and two copies with no metadata | `photos`, `PHOTO_DIR/files` | Showing places, review | Copies until the photo is rejected, expired (90 days undecided), taken down or removed; rows for the account's life (a removed one 30 days); all with the account |
+| Where a photo was taken and how accurately | `photos` columns, never a file | Review | Cleared when the photo loses its files; with the account |
+| Reports of photos (photo, reporting device id, reason, words) | `photo_flags` | Review | 180 days after the decision; a device's reports with its account; with the photo |
 
-Never stored: the phone's track, or its position except as a proposed place position the person sends and as the `fix` of a found or not-found report (decision I-31, api.md 8.0.4: in the report's stored body, seen by the author and the reviewer only, removed when the report is withdrawn and deleted with the account); the client address; photos; analytics; advertising ids; the text of a mail sent.
+Never stored: the phone's track, or its position except as a proposed place position the person sends, as the `fix` of a found or not-found report (decision I-31, api.md 8.0.4: in the report's stored body, seen by the author and the reviewer only, removed when the report is withdrawn and deleted with the account) and as where a photo was taken (above); the client address; the file a phone sent with a photo; analytics; advertising ids; the text of a mail sent.
 
 ### 10.2 Deletion (D-SRV-24)
 
@@ -701,10 +714,15 @@ Never stored: the phone's track, or its position except as a proposed place posi
 1. If the account is muted, insert `blocked_emails(HMAC(email))`.
 2. Remember the place ids of its reports.
 3. `UPDATE corrections SET report_seq = NULL WHERE report_seq IN (its reports)`.
+3a. Remember the keys of its `pending` and `accepted` photos; delete the `photo_flags` made by its devices and every `photos` row
+   of it, accepted ones too (the reports of its photos follow by `ON DELETE CASCADE`), `photos.md` 10 and decision I-43.
 4. Delete its devices, its `logins` (by `user_id` or by email), its `deletions`, `web_sessions`, `sync_items`, `reports` (parts follow), and its `suggestions` unless `accepted` or `done`, which have `user_id` set to NULL and `contact_ok` set to 0.
 5. `UPDATE report_parts SET decided_by = NULL` for decisions it made as a reviewer (by `ON DELETE SET NULL`).
 6. Delete the `users` row.
-7. After commit, recompute the remembered places.
+7. After commit, recompute the remembered places, and (while `PHOTOS_ENABLED=1`) delete the files of the remembered photos; a
+   file whose delete fails, or one left while photos were off, goes with the daily prune's orphan sweep. E21's `removed` is
+   unchanged (it does not count photos). A photo hidden by reports that included this account's devices stays hidden until the
+   reviewer decides.
 
 **Survives without a link to the person:** corrections already accepted (and any already applied to the public map, which cannot be recalled from git history), the export batches, an accepted data-source suggestion's text,
 backups for up to 14 days, and log lines for up to 14 days (they hold a device id, not an address). **Removed at once:** everything else in the table above. The deletion page and the notice say this in these words.
@@ -768,7 +786,7 @@ Environment variables only; no values here. Lists are comma separated. Booleans 
 | `BACKUP_KEEP` | `14` | Daily backups kept. |
 | `ROCKS_TEST_CLOCK_FILE` | empty | Only read when `ROCKS_ENV=test`; refused otherwise. |
 | `ROCKS_TEST_UNLIMITED` | empty | `1` switches every rate limit off, for the browser harness (every test is a new install from one address). Only read when `ROCKS_ENV=test`; refused otherwise. |
-| `PHOTOS_ENABLED` | empty | `1` switches photos from people on (`photos.md`; api.md 18). Empty: E29 to E35 are 404, E03 has no `features`, `PHOTO_DIR` is not touched, and the photo prune step does nothing. On with an empty `REVIEWER_EMAILS`: one warning. |
+| `PHOTOS_ENABLED` | empty | `1` switches photos from people on (`photos.md`; api.md 18). Empty: E29 to E38 (`/rules` included) are 404, E03 has no `features`, `/review` has no photo tabs, the review notice counts no photos and writes no photo state, `PHOTO_DIR` is not touched, the photo prune step does nothing, a deletion leaves photo files alone and E19 has `photos` only for an account still holding some. On with an empty `REVIEWER_EMAILS`: one warning. |
 | `PHOTO_DIR` | `$STATE_DIR/photos` | `files/` holds the two copies of each photo, `tmp/` the uploads while their request runs. Made with mode 0700 and checked writable at start when photos are on. Not in the database backup (`photos.md` 6.7). |
 | `PHOTO_BUDGET_MB` | `2000` | All copies (`SUM(photos.disk_bytes)`) plus 3 MB must stay under it, else uploads are 503 `photos_full`. |
 | `PHOTO_MIN_FREE_MB` | `2048` | The file system of `PHOTO_DIR` must keep this free (`statfs`), else uploads are 503 `photos_full`. |
@@ -786,7 +804,7 @@ Optional features that are misconfigured degrade with one warning line and never
 | Topic | Rule (D-SRV-25) |
 |---|---|
 | Headers, all responses | `X-Content-Type-Options: nosniff`; `Referrer-Policy: no-referrer`; `Cross-Origin-Resource-Policy: same-site` (data files: `cross-origin`); `Strict-Transport-Security: max-age=31536000` when the request came through a trusted proxy with `X-Forwarded-Proto: https`; API and token pages `Cache-Control: no-store`. Public photo files (E35): `Cross-Origin-Resource-Policy: cross-origin`, `Cache-Control: public, max-age=3600`; an author's own copy (E31): `private, no-store`. |
-| HTML pages | `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`; `X-Frame-Options: DENY`; `Permissions-Policy: geolocation=(), camera=(), microphone=()`; `X-Robots-Tag: noindex` on `/signin`, `/account/`, `/review`. No script, no image, no font, no remote resource. |
+| HTML pages | `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`; `X-Frame-Options: DENY`; `Permissions-Policy: geolocation=(), camera=(), microphone=()`; `X-Robots-Tag: noindex` on `/signin`, `/account/`, `/review`. No script, no image, no font, no remote resource. The two photo review pages (`/review/photos`, `/review/flags`, while photos are on) alone add `img-src 'self'`, for the copies they draw from `/review/photos/{key}/{d\|t}` under the review session (`Cache-Control: private, no-store`); their forms carry the CSRF field and pass the origin check like every review form. |
 | CORS | `/v1` only. A request whose `Origin` is in `CORS_ORIGINS` gets `Access-Control-Allow-Origin: <that origin>`, `Vary: Origin`, methods `GET, POST, DELETE, OPTIONS`, headers `Authorization, Content-Type`, `Access-Control-Max-Age: 600`; no credentials flag (the API uses a bearer, not cookies). Preflight is answered for `/v1` paths only. `/data/` allows `*` for GET and HEAD. Pages and review routes send none. The photo upload (E29, `multipart/form-data` with a bearer) needs nothing more: its preflight from both app origins is proved by SV-PHOTO-20; public photo files are `<img>` loads and need no CORS. |
 | Cookies | Only `ir_review` on `/review`: random 32 bytes, stored as a hash; `HttpOnly; Secure` (when `PUBLIC_URL` is https); `SameSite=Strict; Path=/review`; 12 hours absolute, 2 hours idle. |
 | CSRF | Every review POST needs the `csrf` field (HMAC of the session id) and an `Origin` or `Referer` that is `PUBLIC_URL`'s origin or absent. The sign-in and deletion POSTs are protected by their token, which an attacker cannot know. |
@@ -1051,7 +1069,7 @@ None that make a requirement impossible. Three points where this design reads th
 
 ## Not in this version
 
-Push notifications; photo uploads; a second server or any clustering; a typed sign-in code; admin impersonation; a web app for ordinary users; per-report public comments; automatic acceptance of any correction; automatic archive of a place; server-side search; analytics or metrics export (`/v1/health` only); automatic offsite backup; a "report this" control for other people's content (no other person's content is shown); rate limits shared across machines; a CAPTCHA.
+Push notifications; photo uploads (since built behind `PHOTOS_ENABLED`, `photos.md`, with its own "Report this photo", E34); a second server or any clustering; a typed sign-in code; admin impersonation; a web app for ordinary users; per-report public comments; automatic acceptance of any correction; automatic archive of a place; server-side search; analytics or metrics export (`/v1/health` only); automatic offsite backup; a "report this" control for other people's content (no other person's content is shown); rate limits shared across machines; a CAPTCHA.
 
 ## As built
 
@@ -1138,3 +1156,13 @@ review queue in about 160 ms (no figure in the text; budget set at 1 s), 50 requ
 120 ms with no locked database, 55 MB resident (budget 150). The queue compares agreement only within each (kind,
 place) group (a scan of every pair took 2 s). Under `-race` the times and memory are logged, not held; `make
 verify-server` runs the sizing tests without `-race` first.
+
+**Photo review and reports of photos (`photos.md` build steps 3 and 4, 10 December 2026).** E37 takes one decision a
+request, and answers an item error (`not_found`, `not_pending`, `bad_decision`, `bad_reason`, `cannot_undo`) in a 200,
+as E23 does, so no new error code is needed. Undo applies to the latest accept or keep within 24 hours. The queue's
+cursor is the photo's server number. `/review/photos` shows 20 photos a page at display size (they load lazily);
+`/review/flags` at most 100. A photo decision by a reviewer on a muted author's photo is allowed (the page never shows
+one). The words the catalogue lacks for these pages (counts, the reject and report reasons as the reviewer reads them,
+the visit outcome, the result sentences) are held in `internal/web/photo_words.go`, each named for the key it should
+become. `/rules` exists only while photos are on. E34's limit `flag_device` counts a repeat. The prune's file sweeps
+use the wall clock (file times), not the injected one.
