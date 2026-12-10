@@ -108,6 +108,21 @@ release is built unsigned and Gradle says so.
   public store page shows the new description, the new screenshots and "Contains ads", with no word of early access.
   The website's Android call was switched from the beta to the store listing at 23:49
   (`scripts/site/android-store-url.txt`, `site/README.md`).
+- Version 0.3.1, version code 30100, 10 December 2026: the emailed sign-in link opens the app (below), and after the
+  centre button the map moves with the person, also when they zoom. Built from commit a5f52a7; bundle SHA-256
+  `8258326a54a365552823840ee9c0e4913f3e24fd5cbb3b6575959b05073f786d`, checked before upload (three earlier builds of the
+  same version code had faults and were never uploaded). Uploaded once, to internal testing, and rolled out there at
+  04:46 UTC; then added from the library to open testing (full roll-out) and production. Release name "0.3.1 (30100)",
+  notes (en-GB) on all three: "A tap on the emailed sign-in link now opens the app and signs you in. After the centre
+  button the map moves with you as you walk, also when you zoom. Smaller fixes." No errors; the same two warnings as
+  before (no deobfuscation file, no native debug symbols); the advertising-ID error of 0.3.0 did not come back. A second
+  production release, unlike the first, has a staged roll-out percentage (the Console proposed 100%, kept) and "Available
+  in all targeted countries" (kept); the countries stay the United Kingdom and Ireland. **Sent to Google for review at
+  04:49 UTC**: exactly two changes, the production and open-testing releases, nothing else; quick checks passed by
+  04:56. **Approved and published at 05:09**, twenty minutes after it was sent: production "Available on Google Play"
+  and open testing on 0.3.1. The Console's Deep links page for version code 30100 says "All links working": the web link
+  `/signin` (exact path) on interesting-rocks.org over https is "Deep linked", the domain interesting-rocks.org shows "No
+  issues found", and the `interestingrocks://` scheme is "Deep linked".
 
 ## The sign-in link opens the app (decision I-39, from version 0.3.1)
 
