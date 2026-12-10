@@ -51,7 +51,7 @@
    at every size; the layer colour, a white glyph, the white rim and a pin's shadow. Waiting to send or to be checked: a 2 px
    dashed ring in --ink outside the rim. Accepted: plain. Not accepted, not checked in time, taken off or failed: white fill,
    glyph in the layer colour, the whole pin at 45 per cent. Never a visited or wanted badge. */
-.ir-marker .pin.own { border-radius: 5px; color: #fff; }
+.ir-marker .pin.own { border-radius: 5px; color: var(--pin-rim); }
 .ir-marker .pin.own::before, .ir-marker .pin.own::after { content: none; }
 .ir-marker .pin.own-waiting { outline: 2px dashed var(--ink); outline-offset: 1px; }
 .ir-marker .pin.own-faded { background: var(--pin-rim); color: var(--c); border-color: var(--c); opacity: 0.45; }
