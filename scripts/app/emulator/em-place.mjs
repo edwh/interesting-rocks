@@ -98,7 +98,15 @@ async function openAddPlace(page, note) {
 
 /** The form: a layer, a name and a note, the keyboard put away. */
 async function fillForm(page, { layer, name, noteText }) {
-  await tapTestId(page, `propose-layer-${layer}`)
+  // The layer's radio, checked: a tap made while the form still moved (the nearby list arriving above it) can land beside it
+  // (EM-PLACE-01 in the whole suite on 10 December: no layer chosen at Send, failure-EM-PLACE-01.png), so it is looked at
+  // and tapped again.
+  for (let i = 0; i < 3; i++) {
+    await tapTestId(page, `propose-layer-${layer}`)
+    const on = await until(`the layer ${layer} chosen`, () => page.eval(`document.querySelector('[data-testid="propose-layer-${layer}"]').checked || null`), { timeoutMs: 3000, everyMs: 200 }).catch(() => false)
+    if (on) break
+    if (i === 2) throw new Error(`three taps on the layer ${layer} did not choose it`)
+  }
   await typeInto(page, 'propose-name', name)
   await typeInto(page, 'propose-note', noteText)
   await tapTestId(page, 'propose-where-line') // away from the fields: the keyboard goes
