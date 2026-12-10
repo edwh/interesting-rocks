@@ -9,8 +9,8 @@ first; the sections after it are the day's history and say when each was true.
 The app is public on both stores, free, and since 10 December 2026 in every country (the App Store all but
 mainland China). On Google Play version 0.3.1 (30100) has been live since 05:09 on 10 December: the emailed
 sign-in link opens the app, and the map moves with the person after the centre button. On the App Store version
-0.3.0 (30000) is live (approved on 10 December at 01:53) and 0.3.1 is being built on CircleCI, whose plan has
-credits again. Version 0.3.2 (30200) is cut and being checked: it tells a person far from the places where they
+0.3.0 (30000) is live (approved on 10 December at 01:53) and 0.3.1 has been with App Review since 05:47 (built on
+CircleCI, whose plan has credits again). Version 0.3.2 (30200) is cut and being checked: it tells a person far from the places where they
 are, and draws Listed buildings and Museums with new pins. Photos on a visit log (REQ-22) are designed
 (`design/photos.md`) and being built. The server is live at https://interesting-rocks.org at 0.3.1 and serves
 place data `2026-11-30.3.0b88d728` (119,573 places, 18 layers); since 04:46 on 10 December it mails the reviewers
@@ -63,11 +63,13 @@ Where it is:
   same link handed over again after the process was reclaimed; following with Android listing the app's request
   at 2 seconds, through zooms, the screen off and on, and a drag that ends it; and the update over the released
   0.3.0, after which Android showed the link as verified.
-- **iPhone and iPad.** Being built: the owner bought CircleCI credits ("Circle. Credits bought, retry every 10
-  minutes for an hour for it to work", 05:32 on 10 December) and pipeline 62 on `main` (commit 07c957f, with
-  `ios_testflight=true`, `ios_upload=true`, `ios_ads=on`) started at 05:34 on the first try: the tenth Mac run.
-  When it has uploaded: send the build to Beta App Review, set the App Store version to 0.3.1 and submit it
-  (`ios-release.md`). The universal link has not been tried on a real iPhone.
+- **iPhone and iPad.** With Apple's App Review since 05:47 on 10 December (`ios-release.md`): the owner bought
+  CircleCI credits ("Circle. Credits bought, retry every 10 minutes for an hour for it to work", 05:32), pipeline
+  62 on `main` (commit 07c957f) built and uploaded build 30100.355 in 9 minutes (the tenth Mac run), the internal
+  testers have it, it is with Beta App Review for outside testers, and the App Store version 0.3.1 was submitted
+  with it, to be released automatically when approved. A background command of the lead session waits for
+  Apple's answer (`node ios/wait-review-v.mjs 0.3.1 30100.355` in the private notes' folder). The universal link
+  has not been tried on a real iPhone.
 - Two faults were found on the emulator in earlier builds of 0.3.1 and fixed before anything was uploaded (those
   builds are kept beside the release, marked not to be used): an app started by the link stayed on "Signing you
   in"; and after a start by a link every later start came up on "Sign in" with "That sign-in link has expired or
@@ -145,8 +147,9 @@ owner can sign in again, but everything so far has gone through Apple's API); `n
 
 **Next, in this order.**
 
-1. iPhone and iPad 0.3.1: when pipeline 62 has uploaded its build, Beta App Review and the App Store submission
-   (the steps are under "Version 0.3.1" above; the private `ios/` scripts hold each request).
+1. iPhone and iPad 0.3.1: Apple's answer. Approved, it is released by itself: check the store page and say so in
+   `ios-release.md`. Refused, or something asked: read it, fix what it names, answer (the private `ios/` scripts
+   hold each request).
 2. Version 0.3.2: the steps under "Version 0.3.2" above.
 3. Photos on a visit log: follow the build plan in `design/photos.md`, section 16; the dependencies (Uppy, the
    camera plugin) are added by whoever runs the build, between steps (decision I-16).
