@@ -7,7 +7,7 @@ import { readJpeg, type RedrawFn } from '@rocks/core/photos'
 import { makeTestJpeg, type TestJpeg } from '@rocks/core/photos/jpeg.testkit'
 import { createBrowserCapture } from './browser'
 import { FakeCapture } from './fake'
-import { CHOOSE_OPTIONS, TAKE_OPTIONS, createPhoneCapture, mediaShape, problemOf, type CameraLike, type MediaShape, type PluginMedia } from './phone'
+import { CHOOSE_OPTIONS, PICK_OPTIONS_ANDROID, TAKE_OPTIONS, createPhoneCapture, mediaShape, problemOf, type CameraLike, type LegacyPhoto, type MediaShape, type PluginMedia } from './phone'
 
 const blob = (b: Uint8Array): Blob => new Blob([b as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' })
 const bytesOf = async (d: PhotoData): Promise<Uint8Array> => new Uint8Array(await d.arrayBuffer())
@@ -15,9 +15,13 @@ const jpeg = (w: number, h: number, extra: Partial<TestJpeg> = {}): Uint8Array =
 const redrawn: RedrawFn = async () => ({ data: blob(jpeg(1600, 1200)), width: 1600, height: 1200 })
 const cannotDraw: RedrawFn = async () => null
 
-function plugin(o: { take?: () => Promise<PluginMedia>; choose?: () => Promise<{ results: PluginMedia[] }> }): { cam: CameraLike; calls: [string, Record<string, unknown>][] } {
+function plugin(o: { take?: () => Promise<PluginMedia>; choose?: () => Promise<{ results: PluginMedia[] }>; pick?: () => Promise<LegacyPhoto> }): { cam: CameraLike; calls: [string, Record<string, unknown>][] } {
   const calls: [string, Record<string, unknown>][] = []
   const cam: CameraLike = {
+    getPhoto: async (opts) => {
+      calls.push(['getPhoto', opts])
+      return (o.pick ?? (() => Promise.reject(new Error('no pick'))))()
+    },
     takePhoto: async (opts) => {
       calls.push(['takePhoto', opts])
       return (o.take ?? (() => Promise.reject(new Error('no take'))))()
@@ -31,7 +35,8 @@ function plugin(o: { take?: () => Promise<PluginMedia>; choose?: () => Promise<{
 }
 const coded = (code: string, message = 'x'): Error => Object.assign(new Error(message), { code })
 
-function phone(cam: CameraLike, files: Record<string, Uint8Array>, redraw: RedrawFn = cannotDraw): CapturePort {
+/** The phone's adapter; `ios` true unless said (the iPhone chooses through chooseFromGallery, Android through getPhoto). */
+function phone(cam: CameraLike, files: Record<string, Uint8Array>, redraw: RedrawFn = cannotDraw, ios = true): CapturePort {
   return createPhoneCapture({
     load: async () => ({ p: cam }),
     read: async (m) => {
@@ -40,6 +45,7 @@ function phone(cam: CameraLike, files: Record<string, Uint8Array>, redraw: Redra
       return blob(b)
     },
     redraw,
+    ios,
   })
 }
 
@@ -111,6 +117,31 @@ describe('the capture port', () => {
     expect(await failing.capture('library')).toEqual({ ok: false, problem: 'read_failed' })
   })
 
+  it('AU-PHOTO-05 on Android a chosen photo, a HEIC too, comes back from the plugin as a small upright JPEG (getPhoto from the photo picker), as EM-PHOTO-03 found it must [REQ-22]', async () => {
+    // What Android's plugin did on the emulator (EM-PHOTO-02 and 03, 10 December 2026): chooseFromGallery ignores the target
+    // size and hands back the picked file as it is, so a HEIC arrived as HEIC, which the WebView's canvas cannot draw.
+    const heic = new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63])
+    const { cam, calls } = plugin({
+      choose: async () => ({ results: [{ webPath: 'w/a.heic', metadata: { format: 'heic', exif: {} } }] }),
+      pick: async () => ({ webPath: 'w/a.jpeg', format: 'jpeg', exif: { Orientation: '1', GPSLatitude: '51/1,30/1,0/1', GPSLatitudeRef: 'N', GPSLongitude: '0/1,6/1,0/1', GPSLongitudeRef: 'W' } }),
+    })
+    const files = { 'w/a.heic': heic, 'w/a.jpeg': jpeg(2048, 1536) }
+    const chosen = await phone(cam, files, cannotDraw, false).capture('library')
+    expect(chosen.ok && [chosen.photo.width, chosen.photo.height]).toEqual([2048, 1536])
+    // The position the plugin reads from the file still counts (Android hides it unless the app may read it: none then).
+    expect(chosen.ok && chosen.photo.filePos?.lat).toBeCloseTo(51.5, 5)
+    expect(calls).toEqual([['getPhoto', PICK_OPTIONS_ANDROID]])
+    expect(PICK_OPTIONS_ANDROID).toMatchObject({ source: 'PHOTOS', resultType: 'uri', width: 2048, height: 2048, quality: 85, correctOrientation: true, saveToGallery: false, allowEditing: false })
+    // The camera on Android, and both on the iPhone, are as before.
+    const { cam: cam2, calls: calls2 } = plugin({ take: async () => ({ webPath: 'w/a.jpeg' }), choose: async () => ({ results: [{ webPath: 'w/a.jpeg' }] }) })
+    expect((await phone(cam2, files, cannotDraw, false).capture('camera')).ok).toBe(true)
+    expect((await phone(cam2, files, cannotDraw, true).capture('library')).ok).toBe(true)
+    expect(calls2.map((c) => c[0])).toEqual(['takePhoto', 'chooseFromGallery'])
+    // Cancelled in the picker: the plugin rejects "User cancelled photos app".
+    const { cam: none } = plugin({ pick: () => Promise.reject(new Error('User cancelled photos app')) })
+    expect(await phone(none, {}, cannotDraw, false).capture('library')).toEqual({ ok: false, problem: 'cancelled' })
+  })
+
   it('the fake answers what is queued, in order, and cancels when nothing is', async () => {
     const f = new FakeCapture()
     f.next({ ok: false, problem: 'camera_denied' }).next(async () => ({ ok: false, problem: 'too_small' }))
@@ -129,17 +160,25 @@ describe('the capture port', () => {
       read: async () => blob(jpeg(1600, 1200, { orientation: 6, gps: { lat: 51.51234, lon: -2.11667 } })),
       redraw: redrawn,
       inspect: (s) => seen.push(s),
+      ios: true,
     })
     expect((await port.capture('library')).ok).toBe(true)
     expect(seen).toHaveLength(1)
     const s = seen[0] as MediaShape
-    expect(s).toMatchObject({ source: 'library', webPath: 'https://localhost/_capacitor_file_/….jpg', exifType: 'object', exifTags: 'Make,Orientation', exifGpsTags: 4, exifOrientation: '1', format: 'jpeg', head: 'ff d8 ff e0', jpegWidth: 1600, jpegHeight: 1200, jpegOrientation: 6, jpegGps: true })
+    expect(s).toMatchObject({ source: 'library', webPath: 'https://localhost/_capacitor_file_/….jpg', exifType: 'object', exifTags: 'Make,Orientation', exifGpsTags: 4, exifGpsValues: 'empty 0, zero 0, value 4', exifOrientation: '1', format: 'jpeg', head: 'ff d8 ff e0', jpegWidth: 1600, jpegHeight: 1200, jpegOrientation: 6, jpegGps: true, jpegGpsZero: false })
     const text = JSON.stringify(s)
-    for (const leak of ['51/1', '1234/100', '2/1,7/1', '51.5', '-2.1', 'GPSLatitude', 'IMG_secret', 'data/user']) expect(text).not.toContain(leak)
+    for (const leak of ['51/1', '1234/100', '2/1,7/1', '51.5', '-2.1', 'IMG_secret', 'data/user']) expect(text).not.toContain(leak)
     // A string exif (the plugin's declared type) is read the same way; a failing report never stops the photo.
     const str = mediaShape('camera', { webPath: 'x', metadata: { exif: JSON.stringify({ Orientation: 6 }) } }, jpeg(800, 600))
     expect(str).toMatchObject({ exifType: 'string', exifTags: 'Orientation', exifOrientation: '6', webPath: '(1 characters, no scheme)' })
-    const throwing = createPhoneCapture({ load: async () => ({ p: cam }), read: async () => blob(jpeg(1600, 1200)), redraw: redrawn, inspect: () => { throw new Error('x') } })
+    // Redacted GPS (Android zeroes it for an app that may not read positions) is told apart from none and from a real one.
+    const redacted = mediaShape('library', { webPath: 'x', metadata: { exif: { GPSLatitude: '0/1,0/1,0/1', GPSLongitude: '0/1,0/1,0/1', GPSLatitudeRef: '', GPSAltitude: null } } }, jpeg(800, 600))
+    expect(redacted.exifGpsValues).toBe('empty 2, zero 2, value 0')
+    expect(redacted.exifGpsValued).toBe('')
+    expect(s.exifGpsValued).toBe('GPSLatitude,GPSLatitudeRef,GPSLongitude,GPSLongitudeRef')
+    const zeroed = mediaShape('library', { webPath: 'x' }, jpeg(800, 600, { gps: { lat: 0, lon: 0 } }))
+    expect([zeroed.jpegGps, zeroed.jpegGpsZero]).toEqual([false, true])
+    const throwing = createPhoneCapture({ load: async () => ({ p: cam }), read: async () => blob(jpeg(1600, 1200)), redraw: redrawn, inspect: () => { throw new Error('x') }, ios: true })
     expect((await throwing.capture('library')).ok).toBe(true)
   })
 })
