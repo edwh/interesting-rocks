@@ -155,8 +155,8 @@ Interesting Rocks is a map of about 120,000 interesting places in Britain that w
 | Question | Answer | Reason |
 |---|---|---|
 | Price | **Free** (base territory United Kingdom, price tier 0) | A11: no purchases. |
-| Countries and regions | **United Kingdom and Ireland only** | As on Google Play (`play-declarations.md` section 17): the data covers Britain and Northern Ireland; Ireland is the near neighbour. |
-| Available in new countries Apple adds later | No | Keeps the list to the two. |
+| Countries and regions | **Every country and region but mainland China** (174 of Apple's 175), since 10 December 2026, 05:01 UTC. Until then the United Kingdom and Ireland only. | The owner, 10 December: "Can you relax countries to worldwide? Not sure there's any reason not to?" (`requirements.md`, reading 29). The two had been a default, because the places are in Britain and Northern Ireland. Mainland China is left out: Apple offers an app there only with an ICP filing number from the Chinese authorities (the territory's status would read `ICP_NUMBER_MISSING`), which only the owner could obtain. |
+| Available in new countries Apple adds later | No, still | It was entered as No with the first list and Apple's API has no request that changes it (there is a request to create the record and one to change a territory, none for this field). It is a tick on the Pricing and Availability page of App Store Connect, for the owner if he wants it. |
 | Pre-order | No | |
 | Distribution | Public on the App Store | |
 | iPhone and iPad apps on Apple silicon Macs; on Apple Vision Pro | Left at Apple's default: **available** (the page says version 1.0 is not compatible with Vision Pro, so it is not offered there) | Not asked for; section 12. |
@@ -302,6 +302,10 @@ Through the App Store Connect API (the firm's team key), every call logged in th
   section 5.
 - Price free from the United Kingdom's free price point; availability: United Kingdom and Ireland available, the other
   173 territories not, not in new territories (Apple wants every territory named in one request).
+  Changed on 10 December 2026 between 04:57 and 05:01 UTC, at the owner's word (section 6): one request for each of
+  172 territories (`PATCH /v1/territoryAvailabilities/{id}`, available true), every one answered 200. Read back at
+  05:01: 174 of 175 territories available, 143 with the status AVAILABLE and 31 still PROCESSING_TO_AVAILABLE;
+  mainland China not available. To take a territory off again: the same request with available false.
 - Screenshots: the five of each set, in the order of section 8, all processed by Apple as COMPLETE at 1320 by 2868 and
   2064 by 2752.
 
@@ -377,7 +381,7 @@ the advertising account (`ads-release.md`, Notes).
    request, which neither service promises.
 6. **Secondary category Navigation** (not Reference). Either fits; Navigation puts the app next to offline maps.
 7. **Mac and Vision Pro availability left at Apple's default (on).** The iPad app will be offered to Apple silicon Macs
-   in the two countries, untried there. Untick "Make this app available" under Pricing and Availability if it should
+   wherever the app is offered, untried there. Untick "Make this app available" under Pricing and Availability if it should
    not be.
 8. **Copyright "2026 Hibbert IT Services Limited"** (the company's registered name; the team shows "Ltd").
 9. **The screenshots show the app's own placeholder in the advertisement slot**, not a Google advert. Since the retake

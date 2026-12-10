@@ -8,7 +8,8 @@ TestFlight on a real iPhone.
 
 Apple approved version **0.3.0, build 30000.208** at 01:53 UTC on 10 December (In Review from 01:47; submitted the
 evening before at 23:02) and, the release being automatic, it went on the App Store at once: iPhone and iPad, free,
-the United Kingdom and Ireland, `https://apps.apple.com/gb/app/interesting-rocks/id6845099286`. The website links to it
+the United Kingdom and Ireland (since 05:01 UTC the same day every country and region but mainland China, at the
+owner's word: `store/app-store.md` section 6), `https://apps.apple.com/gb/app/interesting-rocks/id6845099286`. The website links to it
 (`scripts/site/ios-store-url.txt`). TestFlight for outside testers: Apple's Beta App Review approved its first build
 (0.2.0, 20000.40) at 00:26 the same night, and 0.3.0's build 30000.202 at 02:07, so the public TestFlight link gives
 testers 0.3.0 (the same source as the App Store's build, made with the pre-release Xcode). Build 30000.208 could not

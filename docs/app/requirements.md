@@ -83,6 +83,12 @@ the reviews cite.
 
 > Make sure if you've hit the centre button then the map pans as you move. (10 December 2026)
 
+> Can you relax countries to worldwide? Not sure there's any reason not to? (10 December 2026, of the two
+> countries in which the stores offered the app)
+
+> No need to worry about tile load until we have actual users. (10 December 2026, on being told that more
+> people means more load on OpenStreetMap's tile servers)
+
 ## Requirements
 
 | Id | Requirement | How we know it is met |
@@ -267,3 +273,17 @@ These are decisions, written here so they can be corrected in one place.
     nothing new has come in, however long the queue (it is not a reminder). The mail holds counts and the link to
     the review page, and nothing a person typed, no place and nothing about who reported. The setting
     `REVIEW_NOTICE_MINUTES` (60 unless set; 0 is off; less than 60 is refused). Server tests SV-NOTICE-01 to 14.
+29. **The app is offered in every country** ("Can you relax countries to worldwide? Not sure there's any reason
+    not to?"). A store setting, not a change to the app. The two countries (the United Kingdom and Ireland) had
+    been a default taken for the first release, because the places are in Britain and Northern Ireland; nothing
+    in the licences of the data, the privacy notice or the stores' rules ties the app to them. Read as: every
+    country and region each store can offer a free app in, on production and on open testing. Left out: mainland
+    China on the App Store, where Apple asks for a filing number from the Chinese authorities that only the owner
+    could obtain. What a person abroad sees is the whole map on first start and "No places here" around
+    themselves; saying plainly where the places are is the follow-up. Outside Europe and the United Kingdom
+    Google's consent kit shows no form, so advertisements are shown there without one (that is Google's rule for
+    where the form is needed; a message for the American states that give an opt-out exists in the advertising
+    account and is not switched on). His second sentence of the same night ("No need to worry about tile load
+    until we have actual users") takes the load on OpenStreetMap's tile servers off the list of things to settle
+    until the app is in real use. What was done on each store: `play-release.md` and `store/app-store.md`
+    section 6.
