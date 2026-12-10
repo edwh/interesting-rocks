@@ -237,8 +237,11 @@ give another; only the App Privacy answers have needed the website, everything e
 2. Watch the review page and the notice mail for the first real photo and the first real place. An accepted
    place needs a data update to be public ("Adding a place" above). The owner has not yet tried either feature
    on a real iPhone.
-3. Comments (stage B of `design/photos.md`), then photos with a proposal (`design/new-places.md`, stage two):
-   neither is built, and the owner has asked for neither since.
+3. Comments on a place (stage B of REQ-22; the owner, 9 December: "Third wave should allow upload of photos,
+   comments, with server side review."): being designed since 16:55 on 10 December on the branch `comments`
+   (checkout `../goldsworthy-map-photos`; the agent "comments-design"; its file will be `design/comments.md`).
+   Then its build by that file's plan, and a version of its own (0.6.0). After it: trips (REQ-21, designed in
+   `design/trips.md`, nothing built) and photos with a proposal (`design/new-places.md`, stage two).
 4. When the advertising account is approved: start the newest release build on the emulator in the UK and check
    that Google's form appears, that Settings then has "Advertising choices", and that an advert fills; press
    "Verify app" for each app in its AdMob settings (the button is live although its row is marked as switched
@@ -272,7 +275,9 @@ and Want to visit row for a few seconds, which invites a stray tap; with the def
 07:00) nobody testing alerts at night sees one, which is the app's rule and not a fault; in the released 0.5.0, while a search "Within 10 miles of ..." is on,
 its panel stays over the top of the map in pick mode (placing a new place or correcting a position), so part of
 the map is covered until the person closes it (mended in the source for the next version: the panel is not drawn
-in pick mode, CT-FROM-13).
+in pick mode, CT-FROM-13); a new place put with "Use my position" while a mock-location app feeds the phone is
+recorded as put at the phone's position (the rule for a report's own position refuses a mock; the rule for a
+place's position does not ask), which the reviewer cannot tell from a real one.
 
 **For the owner.** Nothing holds work up (the CircleCI credits were bought on 10 December). None of this is
 blocking: the ten choices made for him in the design of photos (`design/photos.md`, section 17: the licence, what
