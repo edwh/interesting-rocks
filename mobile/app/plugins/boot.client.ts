@@ -6,6 +6,7 @@ import type { Router } from 'vue-router'
 import NearbyHost from '~/components/alerts/NearbyHost.vue'
 import { ALERTS_CHROME_KEY } from '~/composables/useAlertsChrome'
 import { REQUIRED_DISCLOSURE_VERSION } from '~/lib/alerts/setup'
+import { createAnsweredLinks } from '~/lib/account/answeredLinks'
 import { createLinkOpener, isPersonLink } from '~/lib/boot/links'
 import { buildTestApi } from '~/lib/boot/api'
 import { Boot } from '~/lib/boot/boot'
@@ -149,6 +150,7 @@ export default defineNuxtPlugin({
           if (router.currentRoute.value.path !== ROUTE.SIGNIN) await router.push(ROUTE.SIGNIN)
         },
         approve: (token) => account.openLink(token),
+        answered: createAnsweredLinks({ prefs: services.prefs }),
       },
       debug,
     })

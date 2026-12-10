@@ -169,7 +169,7 @@ test.describe('signed in through the real server', () => {
     }
   })
 
-  test('BE-SIGNEDIN-07 the emailed link opened in the app itself, as the phone does once the app has claimed the link, signs this phone in at once with no web page and no button; opened again it is refused [REQ-07]', async ({ page, context }) => {
+  test('BE-SIGNEDIN-07 the emailed link opened in the app itself, as the phone does once the app has claimed the link, signs this phone in at once with no web page and no button; handed over again it is passed over in silence [REQ-07]', async ({ page, context }) => {
     test.skip(MAIL_DIR === '' || STATE_DIR === '', 'the harness did not start the server')
     const email = `tapsthelink${Date.now()}@example.test`
     await controlNetwork(context)
@@ -194,9 +194,12 @@ test.describe('signed in through the real server', () => {
     await nav(page, '/account')
     await expect(testid(page, 'account-email')).toContainText(email)
 
-    // The link is spent: handed to the app a second time it signs nobody in, and the person is told why. They stay signed in.
+    // The system may hand the same link over again (the link opener says when). It has had its answer: nothing is
+    // shown, nothing is asked of the server, and the person stays where they are, signed in.
+    await nav(page, '/')
     await open(link)
-    await expect(testid(page, 'signin-error')).toBeVisible({ timeout: 20_000 })
+    await expect(testid(page, 'page-map')).toBeVisible()
+    await expect(testid(page, 'signin')).toHaveCount(0)
     await nav(page, '/account')
     await expect(testid(page, 'account-email')).toContainText(email)
   })
@@ -227,6 +230,16 @@ test.describe('signed in through the real server', () => {
     await expect(testid(page, 'signin-done-body')).toContainText(email)
     // and the second stage of the start ran too (connectivity, alerts, the account's own sync)
     await expect.poll(() => beaconsOf(page).filter((b) => b.name === 'stage-b-done').length, { timeout: 20_000 }).toBe(stageB + 1)
+    await nav(page, '/account')
+    await expect(testid(page, 'account-email')).toContainText(email)
+
+    // Later the phone reclaims the app's memory and the person opens it again: Android starts it with the same link
+    // once more (seen on the emulator: the app came up on "Sign in" with "That sign-in link has expired"). The link has
+    // had its answer, so the app comes up on the map, as on any other start, and the person is still signed in.
+    await nav(page, '/') // a phone's start begins at the map; the browser build would reload the page it is on
+    await reloadApp(page)
+    await expect(testid(page, 'page-map')).toBeVisible()
+    await expect(testid(page, 'signin')).toHaveCount(0)
     await nav(page, '/account')
     await expect(testid(page, 'account-email')).toContainText(email)
   })

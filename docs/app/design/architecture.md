@@ -622,7 +622,13 @@ the website's map form (`https://interesting-rocks.org/map/#<id>`) so a link wor
 home page's own `#` anchors are not place links. The app registers the custom scheme only, plus the
 sign-in App Link when `IR_LINK_HOST` is set (verification needs `assetlinks.json`, `server.md`). Place links are not
 registered as App Links yet: the old host `edwh.github.io` could not be verified, and `interesting-rocks.org` could
-be, once its `/.well-known/assetlinks.json` names the release signing key (open issue OI-ARCH-05). `openLink(url)`: `place` makes sure the route is
+be, once its `/.well-known/assetlinks.json` names the release signing key (open issue OI-ARCH-05). A sign-in link is acted on
+once, however often the system hands it over (`lib/account/answeredLinks.ts`: Android gives a link that started the
+app to every later start of it until the app is swiped away, and an iPhone gives a launch link both as the launch link
+and as an event): the same link arriving while it is being approved is the same tap, and a link the server has answered
+(signed in, or no good) is kept as a digest in the settings store and passed over in silence from then on; one the
+server could not be asked about (no connection) is not kept, so a second tap tries again (`AU-LINK-13` to `15`,
+`AU-ACCOUNT-63`, `BE-SIGNEDIN-07`, `BE-SIGNEDIN-08`). `openLink(url)`: `place` makes sure the route is
 the map, pushes the `place` layer, flies to zoom 14 or more (not animated under reduced motion), and does not
 change saved filters (WEB-110); an id absent from the database shows the toast of 6.2. Tests
 `CU-LINK-01..12`, `AU-LINK-01..05`, `BE-LINK-01`.

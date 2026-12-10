@@ -14,10 +14,16 @@ export interface LinkDeps {
   /** Makes sure the route is the map, opens the card, flies to zoom 14 or more. Filters are not touched (WEB-110). */
   showPlace(id: string, at: { lat: number; lon: number }): Promise<void>
   /**
-   * Milestone 3: a sign-in link (decision I-39). `show` brings the sign-in screen up; `approve` signs this phone in with
-   * the link's token. Left out in milestone 1.
+   * Milestone 3: a sign-in link (decision I-39). `show` brings the sign-in screen up. `approve` signs this phone in with
+   * the link's token, and resolves true when the server answered the link (signed in, or the link was no good) and
+   * false when it could not be asked (no connection), in which case the same link may be tried again. `answered` is
+   * the record of links that have had their answer (lib/account/answeredLinks.ts). Left out in milestone 1.
    */
-  signIn?: { show(): Promise<void>; approve(token: string): Promise<void> }
+  signIn?: {
+    show(): Promise<void>
+    approve(token: string): Promise<boolean>
+    answered?: { has(token: string): Promise<boolean>; add(token: string): Promise<void> }
+  }
   /** Debug and e2e builds only (lib/debug/DebugCommands.ts). */
   debug?(command: string, params: Record<string, string>): Promise<void>
 }
@@ -35,6 +41,8 @@ export function isPersonLink(url: string, config: LinkDeps['config']): boolean {
 
 /** `openLink(url)`: never rejects. */
 export function createLinkOpener(d: LinkDeps): (url: string) => Promise<void> {
+  /** Sign-in links being shown or approved now: the same link arriving again meanwhile is the same tap. */
+  const inHand = new Set<string>()
   return async (url: string): Promise<void> => {
     const link = parseLink(url, { serverUrl: d.config.serverUrl, build: d.config.build, websiteUrl: d.config.websiteUrl, scheme: d.config.scheme })
     try {
@@ -57,12 +65,35 @@ export function createLinkOpener(d: LinkDeps): (url: string) => Promise<void> {
             d.log.info('links', 'a sign-in link arrived and was ignored, accounts are not in this build')
             return
           }
-          await signIn.show()
+          const token = link.token
+          // A sign-in link is acted on once, however often the system hands it over (lib/account/answeredLinks.ts).
+          if (inHand.has(token)) {
+            d.log.info('links', 'a sign-in link handed over twice was acted on once')
+            return
+          }
+          inHand.add(token)
+          let shown = false
+          try {
+            if (signIn.answered && (await signIn.answered.has(token))) {
+              d.log.info('links', 'a sign-in link already answered on this phone was ignored')
+              return
+            }
+            await signIn.show()
+            shown = true
+          } finally {
+            if (!shown) inHand.delete(token)
+          }
           // Started, never waited for. The approval needs the account side, and when the link is what started the app,
           // start-up builds that side only after this link has been opened (stage B follows stage A, whose last step is
           // the launch link). Waiting here stopped such a start for good, on "Signing you in…" (found on the emulator
           // with the first build that claimed the link, 10 December 2026).
-          void signIn.approve(link.token).catch((e: unknown) => d.log.warn('links', 'a sign-in link could not be approved', { error: errText(e) }))
+          void signIn
+            .approve(token)
+            .then(async (answered) => {
+              if (answered) await signIn.answered?.add(token)
+            })
+            .catch((e: unknown) => d.log.warn('links', 'a sign-in link could not be approved', { error: errText(e) }))
+            .finally(() => inHand.delete(token))
           return
         }
         case 'debug':

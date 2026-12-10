@@ -66,11 +66,18 @@ export const useAccountStore = defineStore('account', () => {
   async function stopWaiting(): Promise<void> {
     ;(await whenReady()).signIn.stopWaiting()
   }
-  /** A sign-in link opened in this app (already parsed to its token). */
-  async function openLink(token: string): Promise<void> {
+  /**
+   * A sign-in link opened in this app (already parsed to its token). True when the server answered the link: this phone
+   * is signed in, or the link was no good (spent, expired, or another phone's). False when the server could not be asked
+   * (no connection), so the same link is worth another try.
+   */
+  async function openLink(token: string): Promise<boolean> {
     linking.value = true
     try {
-      await (await whenReady()).signIn.openLink(token)
+      const s = await whenReady()
+      await s.signIn.openLink(token)
+      const st = s.signIn.state()
+      return st.kind === 'done' || (st.kind === 'error' && (st.code === 'link_used_or_expired' || st.code === 'link_for_other_device'))
     } finally {
       linking.value = false
     }

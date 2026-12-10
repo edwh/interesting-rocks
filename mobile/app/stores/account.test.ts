@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { t } from '@rocks/core/text'
 import { testConfig } from '~/lib/adapters/fakes'
-import { harness, json, settle, SERVER } from '~/lib/account/testkit'
+import { harness, json, settle, SERVER, TransportError } from '~/lib/account/testkit'
 import type { Harness } from '~/lib/account/testkit'
 import { createFakeAccountAccess } from '~/lib/account/fake'
 import { createAccountAccess } from '~/lib/account/createAccess'
@@ -48,6 +48,26 @@ describe('account store', () => {
     expect(account.state.kind).toBe('done')
     expect(account.signedIn).toBe(true)
     expect(account.email).toBe('me@example.org')
+  })
+
+  it('AU-ACCOUNT-63 a sign-in link opened in the app says whether the server answered it: yes when it signed in, yes when the link was no good, no when the server could not be reached [REQ-07]', async () => {
+    const { account } = await app()
+    account.attach(h.side)
+    await h.side.start()
+    await settle(h)
+    await account.submit('me@example.org')
+    const link = h.auth.linkIn()
+    // no connection: nothing was answered, and the link is still good
+    h.auth.setDown(new TransportError('unreachable', 'no route'))
+    expect(await account.openLink(link)).toBe(false)
+    expect(account.signedIn).toBe(false)
+    h.auth.setDown(null)
+    expect(await account.openLink(link)).toBe(true)
+    expect(account.signedIn).toBe(true)
+    expect(account.linking).toBe(false)
+    // the same link again: the server says it is spent, which is an answer; the person stays signed in
+    expect(await account.openLink(link)).toBe(true)
+    expect(account.signedIn).toBe(true)
   })
 
   it('AU-ACCOUNT-52 a stale sign-in wait never reports over a newer one [REQ-07]', async () => {

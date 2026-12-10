@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakeLog } from '../adapters/log/fake'
 import { createLinkOpener, isPersonLink } from './links'
 import type { LinkDeps } from './links'
@@ -24,7 +24,7 @@ beforeEach(() => {
     toast: (t) => void toasts.push(t),
     findPlace: async (id) => (id === 'wells-01' ? { lat: 51.2, lon: -2.64 } : null),
     showPlace: async (id, ll) => void shown.push({ id, ...ll }),
-    signIn: { show: async () => void screens.push('signin'), approve: async (token) => void signIns.push(token) },
+    signIn: { show: async () => void screens.push('signin'), approve: async (token) => (signIns.push(token), true) },
     debug: async (command, params) => void debugs.push([command, params]),
   }
 })
@@ -70,7 +70,7 @@ describe('link opener', () => {
       approve: (token) => {
         order.push('approve')
         approved = token
-        return new Promise<void>(() => undefined)
+        return new Promise<boolean>(() => undefined)
       },
     }
     await createLinkOpener(deps)('https://rocks.example.test/signin?t=abcdefghijklmnop1234')
@@ -86,10 +86,67 @@ describe('link opener', () => {
     expect(log.find('could not be approved')).toHaveLength(1)
     expect(JSON.stringify(log.entries())).not.toContain('abcdefghijklmnop1234')
     const started: string[] = []
-    deps.signIn = { show: async () => { throw new Error('no router') }, approve: async (t) => void started.push(t) }
+    deps.signIn = { show: async () => { throw new Error('no router') }, approve: async (t) => (started.push(t), true) }
     await createLinkOpener(deps)('https://rocks.example.test/signin?t=abcdefghijklmnop1234')
     expect(started).toEqual([])
     expect(log.find('could not be opened')).toHaveLength(1)
+  })
+
+  it('AU-LINK-14 the system can hand the same sign-in link over more than once (Android gives a link that started the app again at every later restart; an iPhone gives a launch link twice): it is acted on once [REQ-07]', async () => {
+    const LINK = 'https://rocks.example.test/signin?t=abcdefghijklmnop1234'
+    const answered = new Set<string>()
+    let finish: (answered: boolean) => void = () => undefined
+    deps.signIn = {
+      show: async () => void screens.push('signin'),
+      approve: (token) => {
+        signIns.push(token)
+        return new Promise<boolean>((resolve) => {
+          finish = resolve
+        })
+      },
+      answered: { has: async (t) => answered.has(t), add: async (t) => void answered.add(t) },
+    }
+    const open = createLinkOpener(deps)
+    // twice in one run, the second while the first is still being approved
+    await open(LINK)
+    await open(LINK)
+    expect(signIns).toEqual(['abcdefghijklmnop1234'])
+    expect(screens).toEqual(['signin'])
+    // the server answers: the link is remembered as answered
+    finish(true)
+    await vi.waitFor(() => expect(answered.has('abcdefghijklmnop1234')).toBe(true))
+    // handed over again, now or after a restart (a new opener over the same record): nothing is shown and nothing is sent
+    await open(LINK)
+    await createLinkOpener(deps)(LINK)
+    expect(signIns).toHaveLength(1)
+    expect(screens).toHaveLength(1)
+    expect(log.find('already answered')).toHaveLength(2)
+    expect(JSON.stringify(log.entries())).not.toContain('abcdefghijklmnop1234')
+    // another link is another matter
+    await open('https://rocks.example.test/signin?t=zyxwvutsrqponmlk9876')
+    expect(signIns).toHaveLength(2)
+  })
+
+  it('AU-LINK-15 a link the server could not be asked about (no connection) is not remembered: handed over again, it is tried again [REQ-07]', async () => {
+    const LINK = 'https://rocks.example.test/signin?t=abcdefghijklmnop1234'
+    const answered = new Set<string>()
+    let reachable = false
+    deps.signIn = {
+      show: async () => void screens.push('signin'),
+      approve: async (token) => (signIns.push(token), reachable),
+      answered: { has: async (t) => answered.has(t), add: async (t) => void answered.add(t) },
+    }
+    const open = createLinkOpener(deps)
+    await open(LINK)
+    await vi.waitFor(() => expect(signIns).toHaveLength(1))
+    await Promise.resolve()
+    expect(answered.size).toBe(0)
+    reachable = true
+    await vi.waitFor(async () => {
+      await open(LINK)
+      expect(signIns).toHaveLength(2)
+    })
+    await vi.waitFor(() => expect(answered.size).toBe(1))
   })
 
   it('AU-LINK-07 with no sign-in seam (milestone 1) a sign-in link is ignored and logged without its token [REQ-07]', async () => {
