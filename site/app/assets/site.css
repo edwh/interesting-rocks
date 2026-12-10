@@ -259,6 +259,7 @@ dialog.nophoto .close { background: var(--bg); color: var(--ink); border: 1px so
   .brand { font-size: 1.15rem; white-space: nowrap; gap: 8px }
   .brand svg, .brand img { width: 26px; height: 26px }
   .nav a { padding: 8px 9px }
+  .nav a.roomy { display: none }
   :root { --pad: 16px }
 }
 

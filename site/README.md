@@ -5,7 +5,8 @@ The public site at https://interesting-rocks.org (requirement REQ-19, reading 12
 
 - a **home page** with the calls to install (the Android app in beta testing, or on Google Play once that address is
   set; the iPhone app to follow, or its TestFlight beta, or the App Store once those addresses are set), real
-  pictures of the app, what the app does today, where the places come from, and what is coming;
+  pictures of the app, what the app does today, where the places come from, what is coming, and the owner's own
+  account of why he is building it (see "Why I'm building this");
 - a **reduced web map** at `/map/`, with a bar that stays on screen steering to the app;
 - a **credits and licences page** at `/credits/`;
 - a **help and support page** at `/support/` (the support address given on the App Store listing): the contact
@@ -33,6 +34,7 @@ The site's own files are in `site/` and `scripts/site/`. The full web map (`inde
 | `app/lib/map/` | pins, the source links and licence links (the full map's wording), types |
 | `app/assets/site.css` | the look: the app's colours and fonts, the shapes of the web map |
 | `public/images/app-*.webp` | pictures of the app (see "Pictures") |
+| `public/images/edward.webp` | the owner's picture, beside "Why I'm building this" on the home page |
 | `public/app-ads.txt` | the one line Google's AdMob reads at the root of the developer website named on the store listing, saying which advertising account may sell the app's advertising space (decision I-38, `docs/app/ads-release.md`) |
 | `scripts/prepare-data.mjs` | copies the data, fonts, icon drawings and colours from the rest of the repository |
 | `scripts/after-generate.mjs` | writes the page not found out in full as `404.html` |
@@ -83,7 +85,8 @@ themselves) check, in `e2e/`:
   Android call's three states, and that the two Google Play values count only as Google Play addresses;
 - `home.pw.ts`: the calls to install: the Android beta by invitation (the email, its subject, and the sentence beside
   it), the iPhone app to follow; the page is honest about Google Play; the numbers are the data's; what is coming says it
-  is coming; no exclamation marks; a `/#place-id` link goes on to the map; and, in two more builds, the Android call with
+  is coming; the owner's own account of why he is building it, with his picture and the header's link to it
+  (WHY-01); no exclamation marks; a `/#place-id` link goes on to the map; and, in two more builds, the Android call with
   a public join link for the beta, and with the store address set (with the beta link too: the store link wins); and in
   two more, the TestFlight link set beside the Android beta link (TF-03) and beside the store address (TF-04); in two
   more, the App Store address set beside the Google Play address, with both beta links too (AS-02: both calls link to
@@ -144,6 +147,16 @@ whose names are fingerprinted, are cached for a year; `/fonts/`, whose names are
 `/etc/caddy/Caddyfile` in place of the current one for the domain, keeping the current entry's log block word for word
 at the top of the new site block (it then logs the site's own pages with the same filtering), then validate as the
 caddy user (`sudo -u caddy caddy validate --config /etc/caddy/Caddyfile`) and reload.
+
+## Why I'm building this
+
+The home page's section `#section-why` (requirement REQ-24, reading 23 in `docs/app/requirements.md`) is the owner
+speaking for himself, in the manner of the same section on the site of his other app: his picture
+(`public/images/edward.webp`, the one he publishes there), a heading and five short paragraphs, before the closing
+call to install. The header links to it ("Why", a plain link to `/#section-why`; hidden up to 480 px wide, where three
+links do not fit beside the name). The two numbers in it (all the places, and how many are Andy Goldsworthy's works)
+come from the data. Every sentence is something the owner has said or published himself; change the words only at
+his word, and add nothing about him that he has not said.
 
 ## The Android call
 

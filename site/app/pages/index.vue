@@ -94,6 +94,24 @@
       </div>
     </section>
 
+    <!-- The owner's own account of it (REQ-24), in the manner of the same section on the site of his other app. It
+         says only what he has said himself; the numbers are the data's. -->
+    <section id="section-why" class="section">
+      <div class="wrap">
+        <div class="why">
+          <img class="me" src="/images/edward.webp" alt="Edward" width="128" height="128" loading="lazy" decoding="async" />
+          <div>
+            <h2>Why I'm building this</h2>
+            <p>I'm Edward. I like going to find things: a sculpture up on a fell, a stone circle in a field, a faded advert still clinging to the end of a terrace. This began as a map of Andy Goldsworthy's works, so that I could plan days out to see them.</p>
+            <p>Then I wondered what else was out there. Quite a lot, it turns out: the map now has {{ fmt(PLACE_TOTAL) }} places, of which {{ fmt(GOLDSWORTHY) }} are his. The lists already existed, but scattered among official heritage registers, Wikidata, OpenStreetMap and the patient work of people who photograph plaques and milestones. I have used only the collections whose terms allow it, and every one is credited.</p>
+            <p>A map is fine for planning. But I also wanted to stumble across things when I was out anyway. So the app keeps the whole map on the phone, where it works with no signal, and buzzes when I walk near something.</p>
+            <p>These things fade, fall over and get moved. I'd like Interesting Rocks to grow into a way of keeping an eye on them, a bit like geocaching: the people who go and look say whether a thing is still there and what state it is in.</p>
+            <p>I build things like this in my spare time. Another of my projects is <a href="https://www.ilovefreegle.org" target="_blank" rel="noopener">Freegle</a>, which helps people give away things they no longer need instead of throwing them out.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="section-get" class="section">
       <div class="wrap">
         <div class="cta">
@@ -112,6 +130,8 @@ import { androidCallFrom, eyebrowLine, getLine, iosCallFrom } from '~/lib/store'
 
 const android = androidCallFrom(useRuntimeConfig().public)
 const ios = iosCallFrom(useRuntimeConfig().public)
+/** How many of the places are Andy Goldsworthy's works: where the map began (the section "Why I'm building this"). */
+const GOLDSWORTHY = LAYERS.find((l) => l.key === 'goldsworthy')?.count ?? 0
 
 const TITLE = 'Interesting Rocks: the app and the map of odd corners of Britain'
 const BLURB = `A phone app with ${fmt(PLACE_TOTAL)} interesting places in Britain: land art, prehistoric sites, holy wells, follies, plaques and more. Works offline.`
@@ -147,4 +167,14 @@ useHead({
 .keepshot { justify-self: center }
 @media (min-width: 860px) { .keep { grid-template-columns: 1.4fr 1fr } }
 .coming h2 { margin-bottom: 10px }
+/* Why I'm building this: his picture beside a column of plain text, the picture above it on a narrow screen. */
+.why { display: grid; gap: 22px; max-width: 760px; margin: 0 auto; justify-items: start }
+.why h2 { text-align: left; margin-bottom: 14px }
+.why p { max-width: 62ch }
+.why p:last-child { margin-bottom: 0 }
+.why .me { width: 104px; height: 104px; border-radius: 50%; object-fit: cover; box-shadow: 0 1px 5px rgba(0, 0, 0, .25) }
+@media (min-width: 640px) {
+  .why { grid-template-columns: auto minmax(0, 1fr); gap: 32px }
+  .why .me { width: 128px; height: 128px }
+}
 </style>

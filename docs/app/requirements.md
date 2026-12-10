@@ -68,6 +68,9 @@ the reviews cite.
 
 > You need to have an iPad version. (9 December 2026, after the first TestFlight build)
 
+> You need a section like [his other app's] about me and why I'm building it, in the website. (10 December 2026,
+> once both stores had the app)
+
 ## Requirements
 
 | Id | Requirement | How we know it is met |
@@ -95,6 +98,7 @@ the reviews cite.
 | REQ-21 Alerts by what you are doing, and trips | On foot, the phone buzzes within a chosen distance of a place (REQ-12). Driving, it stays quiet. For a journey, the person puts in a destination, sees the likely route, and gets a list of the places within a chosen detour time of it, with no buzzing; chosen places can be handed to the phone's navigation app as stops. | Engine tests for quiet at driving speed; unit tests of the detour rules against recorded routes; browser tests of the trip screens with a stand-in router; one real route checked by hand. |
 | REQ-22 Photos and comments (third wave) | Signed in, a person can add photos and comments to a place, taking a photo with the phone's camera or choosing one. Uploads use Uppy and survive a poor connection. Nothing a person sends is shown to anyone else until the owner has reviewed it on the server. Every photo shown is credited, under a licence its taker agreed to. | Server tests of the upload, the review queue and what is public; app tests of taking, choosing, queuing offline and sending once; a browser test end to end; the store declarations updated for the camera and for photos. |
 | REQ-23 Submit a new place (later) | Signed in, a person can propose a place the map does not have: where it is, which layer it belongs in, a name and a note. From the moment they send it, it is on their own map and lists, on every phone they sign in on, marked as theirs with its state (waiting, accepted, not accepted), and it stays there whatever the owner decides. Nobody else sees it until the owner has reviewed and accepted it on the server; an accepted place joins the public data at the next data update. | Server tests of the review queue and of who can see what (the sender always; others only after acceptance; a place not accepted never public but still its sender's); app tests of proposing offline and sending once, and of the person's own places on the map in each state; a browser test end to end; the export that carries accepted places into the map's data, credited. |
+| REQ-24 About the owner, on the website | The home page has a section, "Why I'm building this", in the owner's own voice and with his picture, in the manner of the same section on the site of his other app; the header links to it. It says only what he has said himself. | The site's test WHY-01: the heading, his name, how the map began with the numbers the data gives, what the app is for, his picture drawn with a name, the link to his other project as he words it, its place on the page, and the header's link from another page. |
 
 ## Readings taken where the request was open
 
@@ -193,3 +197,14 @@ These are decisions, written here so they can be corrected in one place.
     is the phone's fix with its accuracy, or a pin the person places. The sender says it is their own
     observation and agrees to its publication; the app warns of a place already on the map nearby
     (decision I-32).
+23. **A section about the owner on the website** (REQ-24). Read as: on the home page, before the closing call to
+    install, a section headed "Why I'm building this", written in the first person, with his picture beside it and
+    a link to it in the header (not on a phone, where three links do not fit beside the name). The model is the
+    section of that name on the site of the owner's other app: the picture is the one he publishes there, and the
+    last paragraph (that he builds such things in his spare time, and his other project) is his own published
+    wording. The rest says only what he has said in asking for this map and app: that it began as a map of Andy
+    Goldsworthy's works for planning days out; that he then wanted the other things of that kind on one map,
+    only from collections whose terms allow it, each credited; that the app is to help him stumble across things
+    when out, with the map kept on the phone; and that he would like it to grow, with geocaching as the model,
+    into people saying whether a thing is still there and what state it is in. Nothing else about him is
+    stated: no surname, address or place. The words are his to change.

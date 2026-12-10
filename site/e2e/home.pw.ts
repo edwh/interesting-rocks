@@ -64,6 +64,37 @@ test.describe('the home page', () => {
     await expect(coming.locator('.tag')).toHaveText('Coming')
   })
 
+  test('WHY-01 says who is building it and why, in his own voice and with his picture, and the header links to it [REQ-24]', async ({ page }) => {
+    await page.goto('/')
+    const why = page.locator('#section-why')
+    await expect(why.getByRole('heading', { name: "Why I'm building this" })).toBeVisible()
+    await expect(why).toContainText("I'm Edward.")
+    // how it began, with the numbers the data gives today
+    await expect(why).toContainText("Andy Goldsworthy's works")
+    const goldsworthy = LAYERS.find((l) => l.key === 'goldsworthy') as (typeof LAYERS)[number]
+    await expect(why).toContainText(`the map now has ${fmt(PLACE_TOTAL)} places, of which ${fmt(goldsworthy.count)} are his`)
+    // what the app is for, and where he would like it to go
+    await expect(why).toContainText('stumble across')
+    await expect(why).toContainText('geocaching')
+    // his picture is drawn, and has a name for people who cannot see it
+    const picture = why.locator('img')
+    await expect(picture).toHaveAttribute('alt', 'Edward')
+    await picture.scrollIntoViewIfNeeded()
+    await expect.poll(() => picture.evaluate((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0)).toBe(true)
+    // his other project, in the words he uses for it himself
+    await expect(why.getByRole('link', { name: 'Freegle' })).toHaveAttribute('href', 'https://www.ilovefreegle.org')
+    // it comes after what the app does and before the closing call to install
+    const order = await page.locator('main section[id]').evaluateAll((all) => all.map((s) => s.id))
+    expect(order.indexOf('section-why')).toBeGreaterThan(order.indexOf('section-places'))
+    expect(order.indexOf('section-why')).toBeLessThan(order.indexOf('section-get'))
+    // the header's link goes to it, from another page too
+    await expect(page.locator('.site-header').getByRole('link', { name: 'Why', exact: true })).toHaveAttribute('href', '/#section-why')
+    await page.goto('/credits/')
+    await page.locator('.site-header').getByRole('link', { name: 'Why', exact: true }).click()
+    await expect(page).toHaveURL(/\/#section-why$/)
+    await expect(page.locator('#section-why')).toBeInViewport()
+  })
+
   test('is in plain words: no exclamation marks', async ({ page }) => {
     for (const p of ['/', '/credits/', '/support/', '/map/']) {
       await page.goto(p)
