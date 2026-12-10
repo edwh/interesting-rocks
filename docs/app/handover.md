@@ -263,7 +263,15 @@ the browser was signed out, and is not to be started again until the owner has s
 **Next, in this order.**
 
 1. (Done: version 0.5.0 with adding a place is live on both stores and the website says so.)
-2. Watch the review page and the notice mail for the first real photo and the first real place. An accepted
+2. Download figures: the owner asked "How many downloads so far?" at about 20:10 on 10 December and was told
+   that neither store had any yet (Google Play: "Data is not yet available"; Apple's sales reports ended on 9
+   December, the day before the app went on sale, and App Analytics said "Not Enough Data"), with what the
+   server could say meanwhile (7 real Android phone models and 27 iPhone or iPad registrations, test runs and
+   the stores' reviewers among them). He was promised the first real figures when they appear: read them with
+   the private `node play/stats-look.mjs` (the Play Console's browser) and `node ios/store/downloads-look.mjs`
+   or `store/trends-look.mjs` (Apple's website, which needs a sign-in of his that is not more than eight hours
+   old), and tell him.
+2b. Watch the review page and the notice mail for the first real photo and the first real place. An accepted
    place needs a data update to be public ("Adding a place" above). The owner has not yet tried either feature
    on a real iPhone.
 3. Comments on a place (stage B of REQ-22; the owner, 9 December: "Third wave should allow upload of photos,
