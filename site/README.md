@@ -154,9 +154,10 @@ The home page's section `#section-why` (requirement REQ-24, reading 23 in `docs/
 speaking for himself, in the manner of the same section on the site of his other app: his picture
 (`public/images/edward.webp`, the one he publishes there), a heading and five short paragraphs, before the closing
 call to install. The header links to it ("Why", a plain link to `/#section-why`; hidden up to 480 px wide, where three
-links do not fit beside the name). The two numbers in it (all the places, and how many are Andy Goldsworthy's works)
-come from the data. Every sentence is something the owner has said or published himself; change the words only at
-his word, and add nothing about him that he has not said.
+links do not fit beside the name). The owner read the words on 10 December 2026 and changed them (his list of things
+to find, a paragraph cut down to his thanks to the people who did the mapping and an invitation to people with a
+dataset to write to him, a sentence added): they are his. Change them only at his word, and add nothing about
+him that he has not said.
 
 ## The Android call
 

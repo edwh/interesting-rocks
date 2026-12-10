@@ -69,13 +69,19 @@ test.describe('the home page', () => {
     const why = page.locator('#section-why')
     await expect(why.getByRole('heading', { name: "Why I'm building this" })).toBeVisible()
     await expect(why).toContainText("I'm Edward.")
-    // how it began, with the numbers the data gives today
+    // what he likes to find (his own list, with the words he chose), and how it began
+    for (const thing of ['a milestone', 'a manicule', 'a faded advertisement']) await expect(why).toContainText(thing)
     await expect(why).toContainText("Andy Goldsworthy's works")
-    const goldsworthy = LAYERS.find((l) => l.key === 'goldsworthy') as (typeof LAYERS)[number]
-    await expect(why).toContainText(`the map now has ${fmt(PLACE_TOTAL)} places, of which ${fmt(goldsworthy.count)} are his`)
     // what the app is for, and where he would like it to go
     await expect(why).toContainText('stumble across')
+    await expect(why).toContainText("get moved. Don't we all?")
     await expect(why).toContainText('geocaching')
+    // his thanks to the people who did the mapping, and his invitation to people who hold a dataset to write to him
+    await expect(why).toContainText('the patient and generous mapping that many people have done over the years')
+    await expect(why.getByRole('link', { name: 'hello@interesting-rocks.org' })).toHaveAttribute('href', 'mailto:hello@interesting-rocks.org')
+    // five paragraphs: the long one about where the lists come from was taken out at his word, the thanks kept
+    await expect(why.locator('p')).toHaveCount(5)
+    await expect(why).not.toContainText('Then I wondered')
     // his picture is drawn, and has a name for people who cannot see it
     const picture = why.locator('img')
     await expect(picture).toHaveAttribute('alt', 'Edward')
@@ -125,6 +131,13 @@ test.describe('the home page', () => {
 // The other two states of the Android call, each chosen by a configuration value. Each builds another copy of the site.
 const STORE_URL = 'https://play.google.com/store/apps/details?id=io.github.edwh.interestingrocks'
 const BETA_URL = 'https://play.google.com/apps/testing/io.github.edwh.interestingrocks'
+/**
+ * How many links on the page ask to join by email: a mail link inside a call to install, or one that carries a subject
+ * (the by-invitation call's does). The owner's invitation to people who hold a dataset to write to him, in "Why I'm
+ * building this", is a mail link too and is not one of these (WHY-01 checks it).
+ */
+const mailCalls = (page: Page) => page.locator('[data-testid="install-calls"] a[href^="mailto:"], a[href^="mailto:"][href*="subject="]').count()
+
 async function withBuild(env: Record<string, string>, out: string, port: string, fn: (base: string) => Promise<void>) {
   execFileSync('npm', ['run', 'generate'], { cwd: SITE, env: { ...process.env, SITE_OUT_DIR: out, ...env }, stdio: 'pipe' })
   const server = spawn('node', ['e2e/serve.mjs'], { cwd: SITE, env: { ...process.env, PORT: port, SITE_ROOT: join(SITE, out, 'public') }, stdio: 'ignore' })
@@ -149,7 +162,7 @@ test.describe('with a public join link for the beta set', () => {
       await expect(page.getByTestId('calls-note').first()).toHaveText('Join the beta on Google Play, then install the app from there.')
       await expect(page.getByTestId('eyebrow')).toContainText('in beta testing on Android')
       await expect(page.getByTestId('call-iphone').first()).toContainText('iPhone app to follow')
-      expect(await page.locator('a[href^="mailto:"]').count()).toBe(0)
+      expect(await mailCalls(page)).toBe(0)
       await page.goto(`${base}/map/`)
       await expect(page.getByTestId('bar-android')).toHaveText('Join the Android beta')
       await expect(page.getByTestId('bar-android')).toHaveAttribute('href', BETA_URL)
@@ -173,7 +186,7 @@ test.describe('with the Google Play address set (and the beta link too: the stor
       await expect(page.getByTestId('eyebrow')).toHaveText('A phone app and a map')
       await expect(page.getByTestId('get-line')).toHaveText('The Android app is on Google Play. The iPhone app will follow.')
       expect((await page.locator('body').innerText()).toLowerCase()).not.toMatch(/\bbeta\b/)
-      expect(await page.locator('a[href^="mailto:"]').count()).toBe(0)
+      expect(await mailCalls(page)).toBe(0)
       await page.goto(`${base}/map/`)
       await expect(page.getByTestId('bar-android')).toHaveAttribute('href', STORE_URL)
       // nothing on any page, nor in a page's description, speaks of a beta or of testing
@@ -278,7 +291,7 @@ test.describe('with a TestFlight join link and the Google Play address set', () 
       await expect(page.getByTestId('calls-note')).toHaveCount(0)
       await expect(page.getByTestId('eyebrow')).toHaveText('A phone app and a map, in beta testing on iPhone and iPad')
       await expect(page.getByTestId('get-line')).toHaveText('The Android app is on Google Play. The iPhone and iPad app is in beta testing on TestFlight, and you can help test it.')
-      expect(await page.locator('a[href^="mailto:"]').count()).toBe(0)
+      expect(await mailCalls(page)).toBe(0)
       await page.context().close()
     })
   })
@@ -356,7 +369,7 @@ test.describe('with both store addresses set (and both beta links too: the store
       await expect(page.getByTestId('calls-note')).toHaveCount(0)
       await expect(page.getByTestId('eyebrow')).toHaveText('A phone app and a map')
       await expect(page.getByTestId('get-line')).toHaveText('The Android app is on Google Play, and the iPhone and iPad app on the App Store.')
-      expect(await page.locator('a[href^="mailto:"]').count()).toBe(0)
+      expect(await mailCalls(page)).toBe(0)
       await page.goto(`${base}/map/`)
       await expect(page.getByTestId('bar-android')).toHaveText('Get it on Google Play')
       await expect(page.getByTestId('bar-android')).toHaveAttribute('href', STORE_URL)
