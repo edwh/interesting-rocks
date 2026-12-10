@@ -159,4 +159,6 @@ The fixtures (`core/fixtures/places/v1` and `v2`) change only through `scripts/a
 
 ## CI
 
-`.circleci/config.yml` runs one job per part with `STRICT=1`. No pipeline has run yet: nothing has been pushed.
+`.circleci/config.yml` builds the iPhone and iPad app and nothing else, and only when asked (`docs/app/ios-release.md`);
+a push runs nothing. Every check of the code is `make verify` on the build machine: the owner's rule since 10 December
+2026 ("Android should be testable locally, don't need that. CI is only for IOS test and build.").

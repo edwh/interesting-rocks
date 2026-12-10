@@ -148,15 +148,16 @@ and file timestamps (C617.1, Filesystem).
 
 1. `VERSION` holds the version. After changing it run `make sync-version` (it also writes the iPhone project's
    `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` through `scripts/app/ios-version.mjs`) and commit.
-2. Push the branch to the map's repository on GitHub (CircleCI builds from GitHub). Search the tree for anything private
-   first (I-22).
+2. Run `make verify` on the build machine and see it pass: CircleCI no longer checks the commit (the owner, 10 December
+   2026: "CI is only for IOS test and build"; the pipeline's Linux check jobs were taken out that day). Then push the
+   branch to the map's repository on GitHub (CircleCI builds from GitHub; a push by itself runs nothing there). Search
+   the tree for anything private first (I-22).
 3. Start the build, one of:
    - push a tag `ios-v<VERSION>` (for example `ios-v0.2.1`; `ios-v0.2.1-2` for a second build of the same version);
    - in CircleCI, Trigger Pipeline on the branch with the parameter `ios_testflight` = true. Add `ios_upload` = false
      for a trial that builds and runs the simulator but stops before signing (needs none of the Apple items below).
-     Add `ios_mac` = false to run only the Linux jobs of that pipeline (no Mac, no Mac credits).
-4. The pipeline runs, on Linux, `core`, `data`, `server` and `mobile` (the proof of the commit: type checks, unit
-   tests, the server's tests with the race detector, the text, token and licence checks, the real data build) and
+     Add `ios_mac` = false to run only the two Linux jobs of that pipeline (no Mac, no Mac credits).
+4. The pipeline runs, on Linux, `data` (the real place data built, and what it built checked) and
    `ios-web` (the release web build with the live server `https://interesting-rocks.org`, the data address
    `https://interesting-rocks.org/data/` and the owner's values for the privacy notice, as `scripts/app/release-aab.sh`;
    and a copy without a server address for the simulator). Then on a Mac (`ios-build`, Xcode 26.6.0, `m4pro.medium`,

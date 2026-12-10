@@ -1,54 +1,43 @@
-# CircleCI for the Interesting Rocks app (architecture.md 11.6, adapted to the folders and make targets as built).
+# CircleCI for the Interesting Rocks app: THE IPHONE AND IPAD BUILD ONLY.
 #
-# NOTHING RUNS ON A PUSH. Every workflow here is started on purpose, because the plan's credits are few: on
-# 9 December 2026 the check suite ran on each of 38 pushes (about 14,600 credits) beside nine iPhone builds (about
-# 8,400), and by the early hours of the 10th the plan had none left and every job was refused ("no credits are
-# available on your plan"). The same checks run on the build machine with `make verify`; run them here when a second
-# machine's word is wanted: a pipeline started with verify=true (the web page's "Trigger pipeline", or the API).
-# Every job below has run and passed here (the check suite from pipeline 28 on, the iPhone build from pipeline 8 on).
+# The owner, 10 December 2026: "Android should be testable locally, don't need that. CI is only for IOS test and
+# build." So nothing here runs on a push, and nothing here checks what the build machine can check itself: the whole
+# check suite (core, data, server, mobile, the browser tests, the Android build and its tests) is `make verify` on the
+# build machine, and it is run there before an iPhone build is asked for (docs/app/ios-release.md). What needs a Mac is
+# all that is left here. (Until that day the check suite also ran here on every push: on 9 December it ran 38 times,
+# about 14,600 credits, beside nine iPhone builds, about 8,400, and the plan had no credits left by the early hours of
+# the 10th. Its jobs passed here from pipeline 28 on; they are in this file's history.)
 #
-# What each part runs is in the Makefile: core (both typechecks, vitest), data (data build tests, script tests,
-# scripts/layers tests, text, token, licence and matrix checks, the real snapshot), server (generated copies, gofmt,
-# vet, sizing budgets, tests with -race), mobile, e2e (Playwright with the real Go server) and android.
+# The iPhone build (decision I-22, docs/app/ios-release.md): a Mac costs 200 credits a minute, so it runs only when
+# asked: a pipeline started with ios_testflight=true (the web page's "Trigger pipeline" or the API), or a tag
+# ios-v<VERSION> (ios-v0.2.1, or ios-v0.2.1-2 for a second build of one version). Either builds the place data and
+# checks what it built (data), makes the two web builds for the iPhone on Linux, where a minute costs a tenth of the
+# Mac's (ios-web), then runs the Mac job: the simulator build, launched, with the place data checked as installed
+# through the SQLite plugin (the iPhone test), then the release archive signed by hand and uploaded to TestFlight (the
+# iPhone build). Every secret comes from the context interesting-rocks-ios. ios_upload=false stops before signing (a
+# trial that needs no Apple set-up); ios_mac=false runs the two Linux jobs alone, with no Mac (workflow ios-linux).
 #
-# Each job runs one part of `make verify` (see the Makefile) with STRICT=1, so a part that would print
-# "SKIPPED (not a pass)" fails the job instead. The emulator part is not run in CI (architecture.md 11.6).
-# Not here yet, because their make targets do not exist: check-versions, check-stack, check-imports,
-# check-sources, check-apk and the release workflow (make bundle, check-bundle, the signing context).
-#
-# The iPhone build (decision I-22, docs/app/ios-release.md), added 9 December 2026 and NEVER RUN: a Mac costs 200
-# credits a minute, so it runs only when asked, never on a push: a pipeline started with ios_testflight=true (the web
-# page's "Trigger pipeline" or the API), or a tag ios-v<VERSION> (ios-v0.2.1, or ios-v0.2.1-2 for a second build of one
-# version). Either runs the Linux jobs that prove the commit (core, data, server, mobile), the two web builds for the
-# iPhone on Linux (ios-web), then the Mac job: the simulator build, launched, with the place data checked as installed
-# through the SQLite plugin, then the release archive signed by hand and uploaded to TestFlight. Every secret comes from
-# the context interesting-rocks-ios. ios_upload=false stops before signing (a trial that needs no Apple set-up);
-# ios_mac=false runs the Linux jobs of that pipeline alone, with no Mac (workflow ios-linux).
-#
-# Google's adverts in the iPhone build (decision I-38, docs/app/ads-release.md), added 9 December 2026 and NEVER RUN:
-# the build has them when the context interesting-rocks-ads holds IR_ADMOB_IOS_APP_ID and IR_ADMOB_IOS_BANNER_ID (the
-# iPhone app's AdMob ids; not secrets, but kept out of the repository) and ios_ads allows it: auto (the default) when both
-# are there, on to require them, off for a build without adverts whatever the context holds. scripts/app/ios-ads.mjs
-# decides; a build with adverts takes the advertising plugin at cap sync with Google's kit lifted to the version that can
-# keep the phone's position out of it, Google's application id and SKAdNetwork list in its Info.plist and the kit's data
-# in its privacy manifest. The committed project is never changed. The job fails if a build meant to carry adverts lacks
-# Google's application id in its built Info.plist, its kit is older than the location switch or the switch is not set,
-# and if a build not meant to carry them has any trace of the kit.
+# Google's adverts in the iPhone build (decision I-38, docs/app/ads-release.md): the build has them when the context
+# interesting-rocks-ads holds IR_ADMOB_IOS_APP_ID and IR_ADMOB_IOS_BANNER_ID (the iPhone app's AdMob ids; not secrets,
+# but kept out of the repository) and ios_ads allows it: auto (the default) when both are there, on to require them, off
+# for a build without adverts whatever the context holds. scripts/app/ios-ads.mjs decides; a build with adverts takes
+# the advertising plugin at cap sync with Google's kit lifted to the version that can keep the phone's position out of
+# it, Google's application id and SKAdNetwork list in its Info.plist and the kit's data in its privacy manifest. The
+# committed project is never changed. The job fails if a build meant to carry adverts lacks Google's application id in
+# its built Info.plist, its kit is older than the location switch or the switch is not set, and if a build not meant to
+# carry them has any trace of the kit.
+
 version: 2.1
 
 parameters:
-  # true runs the check suite (workflow verify) on the commit the pipeline is started for. A push runs nothing.
-  verify:
-    type: boolean
-    default: false
   ios_testflight:
     type: boolean
     default: false
   ios_upload:
     type: boolean
     default: true
-  # false runs the Linux part of the iPhone pipeline only (core, data, server, mobile, ios-web), no Mac: for proving
-  # a fix to those jobs without spending the Mac's credits
+  # false runs the Linux part of the iPhone pipeline only (data, ios-web), no Mac: for proving a fix to those jobs
+  # without spending the Mac's credits
   ios_mac:
     type: boolean
     default: true
@@ -110,109 +99,19 @@ commands:
           command: node -v && test "$(node -p 'process.versions.node.split(".")[0]')" -ge 22
 
 jobs:
-  core:
-    docker: [{ image: 'cimg/node:22.21' }]
-    environment: { STRICT: '1' }
-    steps:
-      - checkout
-      - need-node-22
-      - npm-install: { dir: core }
-      - run: make verify-core
-
+  # The place data the iPhone app carries: built from the repository's layer files and checked (hashes, integrity,
+  # the points file against the database). No tests run here: they are `make verify` on the build machine.
   data:
     docker: [{ image: 'cimg/node:22.21' }]
     resource_class: large
-    environment: { STRICT: '1' }
     steps:
       - checkout
       - need-node-22
-      # The data build needs no npm packages, but verify-data also runs the licence check, whose rules for the
-      # native libraries look at the Capacitor packages installed in mobile/ (first CI run, 9 December: "the npm
-      # package @capacitor/android is not installed").
-      - npm-install: { dir: core }
-      - npm-install: { dir: mobile }
-      - run: make verify-data
+      - run: make data
+      - run: make data-verify
       - persist_to_workspace:
           root: .
           paths: [build/app-data/data, mobile/public/data/snapshot, mobile/public/basemap]
-
-  server:
-    # Node for the generated-copy checks (gen-server-text, gen-server-privacy); gcc (in the image) for -race.
-    docker: [{ image: 'cimg/go:1.26-node' }]
-    environment: { STRICT: '1' }
-    steps:
-      - checkout
-      - need-node-22
-      - restore_cache: { keys: ['go-mod-v1-{{ checksum "server/go.sum" }}'] }
-      # Copies, gofmt, vet, build, the sizing budgets without -race (logged), then every test with -race.
-      - run: make verify-server
-      - save_cache: { key: 'go-mod-v1-{{ checksum "server/go.sum" }}', paths: [~/go/pkg/mod] }
-
-  mobile:
-    docker: [{ image: 'cimg/node:22.21' }]
-    resource_class: large
-    environment: { STRICT: '1' }
-    steps:
-      - checkout
-      - attach_workspace: { at: . }
-      - need-node-22
-      - npm-install: { dir: core }
-      - npm-install: { dir: mobile }
-      - run: make verify-mobile
-      - persist_to_workspace: { root: ., paths: [mobile/.output/public] }
-
-  e2e:
-    docker: [{ image: 'cimg/go:1.26-node' }]
-    resource_class: large
-    environment: { STRICT: '1', CI_E2E: '1' }
-    steps:
-      - checkout
-      # The real data build from the data job (build/app-data/data/manifest.json), which the e2e run reads
-      # (first CI run, 9 December: "no such file or directory ... build/app-data/data/manifest.json").
-      - attach_workspace: { at: . }
-      - need-node-22
-      - npm-install: { dir: core }
-      - npm-install: { dir: mobile }
-      - restore_cache: { keys: ['playwright-v1-{{ checksum "mobile/package-lock.json" }}'] }
-      - run: cd mobile && npx playwright install --with-deps chromium
-      - save_cache: { key: 'playwright-v1-{{ checksum "mobile/package-lock.json" }}', paths: [~/.cache/ms-playwright] }
-      # Playwright's globalSetup builds fixture data v1, the e2e site and the Go server itself.
-      - run: make verify-e2e
-      - store_test_results: { path: test-results }
-      - store_artifacts: { path: test-results/e2e, destination: e2e, when: on_fail }
-
-  android-debug:
-    docker: [{ image: 'cimg/android:2026.11-node' }]
-    resource_class: large
-    environment: { STRICT: '1', GRADLE_OPTS: '-Dorg.gradle.daemon=false -Xmx3g' }
-    steps:
-      - checkout
-      - attach_workspace: { at: . }
-      - need-node-22
-      - npm-install: { dir: core }
-      - npm-install: { dir: mobile }
-      - run:
-          name: JDK 21 and platform 36
-          command: |
-            java -version 2>&1 | grep -q 'version "21' || { sudo apt-get update -qq && sudo apt-get install -y -qq openjdk-21-jdk-headless; }
-            # "yes" is stopped by a closed pipe when sdkmanager has read enough, which pipefail reports as 141
-            # (first CI run, 9 December): the step's proof is the install on the next line.
-            yes 2>/dev/null | sdkmanager --licenses >/dev/null || true
-            sdkmanager "platforms;android-36" "build-tools;36.0.0" >/dev/null
-      - restore_cache:
-          keys:
-            - 'gradle-v1-{{ checksum "mobile/android/gradle/wrapper/gradle-wrapper.properties" }}-{{ checksum "mobile/package-lock.json" }}'
-            - 'gradle-v1-{{ checksum "mobile/android/gradle/wrapper/gradle-wrapper.properties" }}-'
-      # The JVM tests of ir-alerts and ir-data, then assembleDebug with the real snapshot from the data job.
-      - run: make verify-android
-      - save_cache:
-          key: 'gradle-v1-{{ checksum "mobile/android/gradle/wrapper/gradle-wrapper.properties" }}-{{ checksum "mobile/package-lock.json" }}'
-          paths: [~/.gradle/caches, ~/.gradle/wrapper]
-      - run:
-          when: always
-          command: mkdir -p test-results/android && find mobile -path '*build/test-results/*' -name '*.xml' -exec cp {} test-results/android/ \;
-      - store_test_results: { path: test-results }
-      - store_artifacts: { path: mobile/android/app/build/outputs/apk/debug/app-debug.apk, destination: interesting-rocks-debug.apk }
 
   # The two web builds the iPhone app carries, made on Linux so the Mac's minutes go to Xcode only: the release build
   # (the live server and data address, the owner's values) and the simulator's (the same, without a server address, so
@@ -508,49 +407,28 @@ jobs:
       - store_artifacts: { path: export.log }
 
 workflows:
-  verify:
-    # only when asked for (verify=true), never on a push (see the top of this file); and never when the iPhone build
-    # was asked for (that pipeline runs the same jobs in ios-testflight)
-    when:
-      and:
-        - << pipeline.parameters.verify >>
-        - not: << pipeline.parameters.ios_testflight >>
-    jobs:
-      - core
-      - data
-      - server
-      - mobile: { requires: [core, data] }
-      - e2e: { requires: [mobile, server] }
-      - android-debug: { requires: [mobile] }
-
-  # A pipeline started with ios_testflight=true (on any branch).
+  # A pipeline started with ios_testflight=true (on any branch). Run `make verify` on the build machine first.
   ios-testflight:
     when:
       and: [<< pipeline.parameters.ios_testflight >>, << pipeline.parameters.ios_mac >>]
     jobs:
-      - core
       - data
-      - server
-      - mobile: { requires: [core, data] }
       # interesting-rocks-ads: the iPhone's two AdMob ids, which the web build needs as the Mac job does (decision I-38);
       # interesting-rocks-ios: the signing secrets, for the Mac job alone
       - ios-web: { requires: [data], context: [interesting-rocks-ads] }
       - ios-build:
-          requires: [core, server, mobile, ios-web]
+          requires: [ios-web]
           context: [interesting-rocks-ios, interesting-rocks-ads]
           upload: << pipeline.parameters.ios_upload >>
 
-  # ios_testflight=true with ios_mac=false: the same Linux jobs, no Mac (costs a little, proves the web builds).
+  # ios_testflight=true with ios_mac=false: the two Linux jobs, no Mac (costs a little, proves the web builds).
   ios-linux:
     when:
       and:
         - << pipeline.parameters.ios_testflight >>
         - not: << pipeline.parameters.ios_mac >>
     jobs:
-      - core
       - data
-      - server
-      - mobile: { requires: [core, data] }
       - ios-web: { requires: [data], context: [interesting-rocks-ads] }
 
   # A tag ios-v<VERSION> (tags run nothing else).
@@ -558,13 +436,10 @@ workflows:
     when:
       not: << pipeline.parameters.ios_testflight >>
     jobs:
-      - core: *ios-tag-only
       - data: *ios-tag-only
-      - server: *ios-tag-only
-      - mobile: { requires: [core, data], <<: *ios-tag-only }
       - ios-web: { requires: [data], context: [interesting-rocks-ads], <<: *ios-tag-only }
       - ios-build:
           <<: *ios-tag-only
-          requires: [core, server, mobile, ios-web]
+          requires: [ios-web]
           context: [interesting-rocks-ios, interesting-rocks-ads]
           upload: true

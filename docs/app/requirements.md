@@ -76,6 +76,11 @@ the reviews cite.
 > Make sure that is efficient - only local data, no repeat queries unless moved enough. (10 December 2026, of
 > following the phone's position while the app is not on screen)
 
+> Add email review notification, no more than once per hour. (10 December 2026)
+
+> Android should be testable locally, don't need that. CI is only for IOS test and build. (10 December 2026, on
+> seeing failed CircleCI runs: the check suite had run there on every push and used the plan's credits)
+
 ## Requirements
 
 | Id | Requirement | How we know it is met |
@@ -237,3 +242,7 @@ These are decisions, written here so they can be corrected in one place.
     to put the pin right. You can untick that."; the account feature is headed "Look around without an account";
     and "What is coming" lists what is still to come (suggesting a place, photos and comments, journeys). Site
     test LOG-01.
+26. **What CircleCI is for** ("Android should be testable locally, don't need that. CI is only for IOS test and
+    build."). Read as: CircleCI builds and tests the iPhone and iPad app, which needs a Mac, and nothing else;
+    nothing runs on a push; every other check is `make verify` on the build machine, run before a release and
+    before an iPhone build is asked for. REQ-01's "a CircleCI configuration" is now that pipeline alone.

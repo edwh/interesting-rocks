@@ -999,6 +999,15 @@ handover lists what the owner supplies (CI section 6).
 
 ### 11.6 CircleCI
 
+**As it stands since 10 December 2026: CircleCI is for the iPhone and iPad build only** (the owner: "Android should
+be testable locally, don't need that. CI is only for IOS test and build."). Nothing runs on a push. The check suite
+described below (`make verify`: core, data, server, mobile, the browser tests, the Android tests and build) runs on
+the build machine, and is run there before an iPhone build is asked for. `.circleci/config.yml` now holds three jobs:
+`data` (the place data built and checked), `ios-web` (the iPhone's two web builds, on Linux) and `ios-build` (the
+Mac: the simulator build launched and checked, then the signed archive uploaded); `docs/app/ios-release.md` says how
+a build is started. What follows is the design as first written, kept for the reasons it gives; its Linux jobs ran
+and passed on CircleCI on 9 December and were then taken out (they used the plan's credits: about 14,600 in a day).
+
 File `.circleci/config.yml`. It adapts CI section 2 to the real folders. Notes: the emulator is not run in CI
 (CircleCI says it is possible but not recommended in the Docker image, CI section 2); `STRICT=1` is set so a
 skipped part fails; iOS is not included (Not in this version). UNVERIFIED until a first run: the `-node`
