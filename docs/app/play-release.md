@@ -109,6 +109,19 @@ release is built unsigned and Gradle says so.
   The website's Android call was switched from the beta to the store listing at 23:49
   (`scripts/site/android-store-url.txt`, `site/README.md`).
 
+## The sign-in link opens the app (decision I-39, from version 0.3.1)
+
+A tap on the emailed link `https://interesting-rocks.org/signin?t=...` on an Android phone that has the app opens the
+app, which signs in at once (an Android App Link). `scripts/app/release-aab.sh` gives the build its host
+(`IR_LINK_HOST`, the release server's), the manifest then claims exactly `https://<host>/signin` with `autoVerify`, and
+Android verifies the claim against `https://<host>/.well-known/assetlinks.json` when the app is installed or updated.
+That file is the server's (`ASSETLINKS_FINGERPRINTS`) and must name BOTH certificates: the upload key's, which signs
+what this machine builds, and Google Play's app signing key's, which signs what Play hands to people (Play Console,
+Test and release, App signing). Both have been there since 9 December 2026. The release script checks the built APK's
+claim and that the file names the certificate the APK is signed with. On a phone:
+`adb shell pm get-app-links io.github.edwh.interestingrocks` shows the host as `verified`. If it does not, the link
+opens the browser and the server's page, whose button still signs the waiting app in.
+
 ## Later releases
 
 Raise `VERSION`, build and check as above, then upload the bundle **once**, to Internal testing (Create new release,

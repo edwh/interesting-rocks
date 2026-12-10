@@ -193,6 +193,28 @@ Privacy answers).
 
 `AppDelegate.swift` is the same in both: with no kit in the app its switch does nothing.
 
+## The sign-in link opens the app (decision I-39, from version 0.3.1)
+
+A tap on the emailed link `https://interesting-rocks.org/signin?t=...` on an iPhone or iPad that has the app opens the
+app, which signs in at once (a universal link). Four things make it so, and each must be in place:
+
+1. `mobile/ios/App/App/App.entitlements` names the associated domain `applinks:interesting-rocks.org`, and both build
+   configurations sign with it (`CODE_SIGN_ENTITLEMENTS`; test IOS-PROJ-09).
+2. The app's identifier has the **Associated Domains** capability, and the App Store provisioning profile was made
+   after it was added (rows 2 and 6 below). An archive signed with an older profile fails with "doesn't include the
+   com.apple.developer.associated-domains entitlement".
+3. The server answers `https://interesting-rocks.org/.well-known/apple-app-site-association` (its setting
+   `APPLE_TEAM_ID`; `docs/app/api.md` E27b), naming this app for the path `/signin` only. Apple's own servers fetch
+   that file, not the phone, and a phone asks Apple for it when the app is installed or updated: so the file must be
+   live before a build with the entitlement reaches people. It has been since 10 December 2026, 03:07 UTC.
+4. `SceneDelegate.swift` hands a continued web activity, and the links the app is started with, to Capacitor, whose
+   App plugin tells the web side (`appUrlOpen`, `getLaunchUrl`); from there it is the same path as on Android.
+
+Not everything opens a universal link: a link typed or pasted into Safari's address bar stays in Safari, and some mail
+apps open links in a browser of their own. For those the server's page with its button remains, and the app, waiting,
+is signed in when the button is pressed. Not proved on a real iPhone or iPad from this machine: the first person to
+install 0.3.1 and tap a sign-in link in Apple's Mail proves it.
+
 ## What must exist before the first run
 
 "Shared" means the owner's other app already has it under the same Apple team and CircleCI organisation, and its
@@ -201,11 +223,11 @@ value can be used again here; "new" means it must be made for this app.
 | # | What | Who can create it, where | Shared or new |
 |---|---|---|---|
 | 1 | The Apple developer team the app belongs to (Apple Developer Program, organisation) | The Account Holder, developer.apple.com | Shared: the owner's organisation team, if the app is to be published by the same company as on Play (Hibbert IT Services) |
-| 2 | The bundle id `io.github.edwh.interestingrocks`, explicit, no capabilities | Account Holder or Admin: Certificates, Identifiers & Profiles, Identifiers | New; **registered 9 Dec 2026** |
+| 2 | The bundle id `io.github.edwh.interestingrocks`, explicit, with the capability **Associated Domains** (added 10 Dec 2026 for the sign-in link, decision I-39) | Account Holder or Admin: Certificates, Identifiers & Profiles, Identifiers | New; **registered 9 Dec 2026** |
 | 3 | The app record: iOS, name "Interesting Rocks" (if taken, a variant such as "Interesting Rocks Map"), the bundle id above, a SKU such as `interesting-rocks-ios`, primary language English (U.K.) | Account Holder, Admin or App Manager: App Store Connect, Apps, + (there is no API for this) | New |
 | 4 | An App Store Connect API key (a team key) with the Admin role; its key id, the issuer id and the `.p8` file (downloadable once) | Account Holder or Admin: App Store Connect, Users and Access, Integrations | Shared: a team key serves every app of the team |
 | 5 | An Apple Distribution certificate as a `.p12` with its password | Account Holder or Admin: Certificates (or Xcode) | Shared: one per team, it signs every app |
-| 6 | An App Store provisioning profile named exactly **Interesting Rocks App Store** for the bundle id and that certificate | Account Holder or Admin: Profiles, + , App Store Connect distribution | New (profiles belong to one app); **made 9 Dec 2026**, expires November 2027 |
+| 6 | An App Store provisioning profile named exactly **Interesting Rocks App Store** for the bundle id and that certificate | Account Holder or Admin: Profiles, + , App Store Connect distribution | New (profiles belong to one app); **made 9 Dec 2026, and made again on 10 Dec 2026** after the Associated Domains capability was added (a profile made before a capability does not carry its entitlement, and Apple marks it invalid; the old one was deleted and a new one made under the same name, and `IOS_PROFILE_BASE64` in the context set again), expires November 2027 |
 | 7 | The CircleCI project for the map's GitHub repository | An owner of the GitHub repository: CircleCI, Projects, Set Up Project | New |
 | 8 | A CircleCI plan that includes macOS (`m4pro.medium`) | The CircleCI organisation's admin | Shared, if the project is in the same CircleCI organisation |
 | 9 | The context `interesting-rocks-ios`, with `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64` (`base64 -i AuthKey_<id>.p8`), `IOS_DIST_P12_BASE64`, `IOS_DIST_P12_PASSWORD`, `IOS_PROFILE_BASE64` (`base64 -i <profile>.mobileprovision`) | A CircleCI organisation admin: Organization Settings, Contexts | The context is new; the same seven names are used by the owner's other app, so items 1, 4 and 5 can be copied; `IOS_PROFILE_BASE64` is new. For a build with Google's adverts, also `IR_ADMOB_IOS_APP_ID` and `IR_ADMOB_IOS_BANNER_ID` (this app's own; `ads-release.md` section 5) |
