@@ -4,6 +4,24 @@ Decision I-22 (`design/decisions.md`). Written 9 December 2026. There is no Mac 
 the pipeline and the iPhone paths of the app were written by reading, and are proved by CircleCI on a Mac and by
 TestFlight on a real iPhone.
 
+## 0.5.0 is with App Review (10 December 2026, 16:43 UTC)
+
+Version **0.5.0, build 50000.364**, the first with which a person can add a place the map does not have
+(`design/new-places.md`). Nothing native changed for it: no new library, purpose string or permission, and the
+privacy manifest is as it was. Built by pipeline 76 on `main` (commit 6d27448, on which `make verify` had passed at
+16:26) in 7 minutes, the thirteenth Mac run, at 16:27 UTC; processed by Apple by 16:41; with the internal testers
+at once. For outside testers Apple refused the request for Beta App Review ("Submission limit has been reached"):
+the build is in the group "Public beta" but not submitted; the public link matters little now that the app is on
+the App Store. Then, through the API: the App Store version 0.5.0, "What's new" ("New: add a place the map is
+missing. In the Menu, tap Add a place: put it on the map, name it and say what it is. It is on your own map at
+once, and joins the map for everyone once it has been checked."), the build, the review notes with their paragraph
+on adding a place (`store/app-store.md`, section 14); Apple found nothing missing; **submitted for review at
+16:43:05 UTC**, to be released automatically. No App Privacy answer changes, so Apple's website was not needed.
+The server had run 0.5.0 with adding places switched on since 16:26, and the same source's Android release build
+had been checked against it on the emulator. NOT tried on a real iPhone or iPad by anyone of this project: the
+form with the keyboard, the map under the cross, "Use my position" outdoors. Apple's reviewer is the first to try
+them; the server's switch turns adding places off for every app at once if it misbehaves.
+
 ## 0.4.0 is on the App Store (10 December 2026, 15:38 UTC)
 
 Apple approved version 0.4.0 by 15:38 UTC (read every five minutes), about an hour after it was submitted; the

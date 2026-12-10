@@ -391,9 +391,10 @@ the advertising account (`ads-release.md`, Notes).
 10. **Accessibility labels** (VoiceOver, larger text, dark interface and so on) can be declared on the App
     Accessibility page; they are optional and were not entered.
 
-## 13. With photos from people (decision I-29), written 10 December 2026: NOT YET ENTERED
+## 13. With photos from people (decision I-29), written 10 December 2026, entered the same day for 0.4.0
 
-To be entered in App Store Connect with the first build that has photos (version 0.4.0), not before. The new
+Entered in App Store Connect with the first build that has photos (version 0.4.0); what was entered and when is at
+the end of this section. The new
 answers and their reasons are the table "App Store" in `design/photos.md`, section 13, kept there once; this
 section records what was entered and when. In short:
 
@@ -444,3 +445,35 @@ social media for under-13s and dating are each answered No). Version 0.4.0 with 
 review at 14:36:45 UTC, to be released automatically (`ios-release.md`). Not entered, because the app is not
 offered there: Apple's two new declarations for mainland China (a security assessment, and AI-generated content),
 which the App Compliance page shows as "Missing Info".
+
+## 14. With places added by people (decision I-32), written 10 December 2026: only the review notes change for 0.5.0
+
+Version 0.5.0 lets a signed-in person add a place the map does not have (`design/new-places.md`, whose section 6
+goes through what the stores ask). In App Store Connect:
+
+- **App Privacy** (section 7). No answer changes, so nothing on Apple's website was needed. What a person sends with
+  a place (its name, its layer, a note, the day, where it is and, when it was put by hand, the phone's own position
+  unless they untick that) is "User Content, Other User Content" and "Location, Precise Location", both already
+  collected, linked to the person, not used for tracking, for app functionality. The build's privacy manifest
+  already names both (IOS-PROJ-05) and is unchanged.
+- **Purpose strings and permissions.** None is new: the position is the one the app already asks for while in use.
+- **Age rating** (section 4). Unchanged: user-generated content was already Yes; every place is checked by a person
+  before anyone else sees it, and an added place carries no name of its sender.
+- **Guideline 1.2** (content from users): terms accepted before the first place (the agreement); the rules page
+  now has a part for places; filtering before anything is public (the review pages); reporting (any public place,
+  an added one included, takes a visit log with "it has gone" or "something else is wrong"); no user to block, since
+  an added place shows nothing of its sender (the owner can mute a sender); the published contact as before.
+- **App Review notes** (section 5), brought into line through the API at 16:42 UTC on 10 December (2,936
+  characters): "Photos (new in this version)" became "Photos"; the About row is named "Rules for photos and
+  places"; and this paragraph was added: "New places (new in this version): signed in with the demo account, open
+  the menu and tap Add a place; the first time, the app shows its terms. Move the map so the cross sits on the spot
+  and tap Use this position, then choose a layer, type a name and a note of at least 10 characters, and tap Send.
+  The place is on its sender's own map at once, as a square pin, and under Your places, Added by you, marked
+  "Waiting to be checked". The owner checks every place before anyone else can see it; an accepted place joins the
+  map for everyone with the next update of the place data, with no name of its sender, and places from the demo
+  account are never published. Its sender can remove it from its card (Remove this place)."
+- **What's new**: "New: add a place the map is missing. In the Menu, tap Add a place: put it on the map, name it
+  and say what it is. It is on your own map at once, and joins the map for everyone once it has been checked."
+
+Version 0.5.0 with build 50000.364 was submitted for review at 16:43:05 UTC on 10 December 2026, to be released
+automatically (`ios-release.md`). Apple found nothing missing when the version was added to the submission.

@@ -10,7 +10,7 @@ The app is public on both stores, free, in every country (the App Store all but 
 (photos from people on a visit log, checked by the owner before anyone else sees them) has been live on Google
 Play since 12:11 and on the App Store since 15:38 on 10 December 2026. Version 0.5.0 (50000), with which a
 signed-in person can add a place the map does not have (REQ-23), was sent to Google at 16:37 on 10 December and
-is with its review; its iPhone and iPad build was made at 16:34 and goes to App Review next. The server is
+is with its review; its iPhone and iPad build was submitted to Apple at 16:43 and is with App Review. The server is
 live at https://interesting-rocks.org at 0.5.0 with photos and adding places switched on, and serves place data
 `2026-11-30.3.0b88d728` (119,573 places, 18 layers); it mails the reviewers when something new waits for review,
 at most once an hour. An added place is checked by the owner on the review pages and joins the map for everyone
@@ -158,15 +158,19 @@ made for the owner. Where it stands (10 December, 16:45):
   as before; no crash), and sent to Google at 16:37 with no declaration changed (`store/play-declarations.md`,
   section 20; `play-release.md`). It is with Google's review.
 - **iPhone and iPad:** build 50000.364 was made and uploaded at 16:34 (pipeline 76, the thirteenth Mac run, 7
-  minutes) and is being processed by Apple; then TestFlight, its App Store version and App Review
-  (`ios-release.md`). No App Privacy answer changes (`store/app-store.md`, section 14). NOT tried on a real
+  minutes), processed by Apple by 16:41, and its App Store version was submitted for review at 16:43, to be
+  released automatically (`ios-release.md`). It is with App Review. No App Privacy answer changes, so Apple's
+  website was not needed; the review notes gained a paragraph (`store/app-store.md`, section 14). Apple refused
+  the build for outside testers' Beta App Review ("Submission limit has been reached"). NOT tried on a real
   iPhone or iPad by anyone of this project: the form with the keyboard, and "Use my position" outdoors.
 - **When the owner accepts a place** it is public only after a data update, which is the operator's to run
   (`design/new-places.md`, section 5.2): on the server `rocks-server export-corrections`; here `node
   scripts/layers/apply-corrections.mjs FILE --write`, which writes the place into
-  `scripts/layers/app-places.json`; then the data build and its publication as for any data update. Nobody has
-  done this with a real place yet: the first accepted place is its proof on the live system (the round trip is
-  covered by SV-PLACE-14 and BE-PLACE-04).
+  `scripts/layers/app-places.json`; then the layers and the data are built and published as for any data update
+  (the pattern is "Data revision 3 published" of 9 December in the private `hosting.md`: the two data files
+  first, the manifest last, no restart), and the website is built and published again so that its map has the
+  place too. Nobody has done this with a real place yet: the first accepted place is its proof on the live
+  system (the round trip is covered by SV-PLACE-14 and BE-PLACE-04).
 - **Not built:** photos with a proposal, and changing a proposal after it is sent (the design's stage two).
 
 **CircleCI is for the iPhone and iPad build only** (the owner, 10 December: "Android should be testable locally,
