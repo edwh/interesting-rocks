@@ -17,6 +17,8 @@ export interface StoredPhoto {
   state: string
   reason: string | null
   createdDay: string
+  /** The name it is credited with (E30's credit), when the test gives one. */
+  credit?: string
 }
 
 const json = (status: number, body: unknown): HttpResponse => ({ status, headers: { 'content-type': 'application/json' }, text: JSON.stringify(body) })
@@ -61,7 +63,7 @@ export class FakePhotoServer {
   }
 
   item(p: StoredPhoto): MyPhotoItem {
-    return { id: p.id, key: p.key, placeId: p.placeId, report: p.report, state: p.state, reason: p.reason, createdDay: p.createdDay }
+    return { id: p.id, key: p.key, placeId: p.placeId, report: p.report, state: p.state, reason: p.reason, createdDay: p.createdDay, ...(p.credit !== undefined ? { credit: p.credit } : {}) }
   }
 
   /** E30 and E32 as ServerApi methods (the rest of ServerApi is not the outbox's). */

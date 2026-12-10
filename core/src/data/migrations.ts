@@ -189,6 +189,15 @@ export const MIGRATIONS: readonly Migration[] = [
       'CREATE INDEX my_photos_report ON my_photos(report_client_id)',
     ],
   },
+  {
+    id: 5,
+    name: 'photo_credit',
+    statements: [
+      // the name the server holds a photo's credit under (E30's credit, frozen per photo, photos.md section 7): a photo sent from
+      // another phone is credited with it, not with this phone's agreement name. NULL until the server has said.
+      'ALTER TABLE my_photos ADD COLUMN credit TEXT',
+    ],
+  },
 ]
 
 /** The database was written by a newer app: never write to it. */

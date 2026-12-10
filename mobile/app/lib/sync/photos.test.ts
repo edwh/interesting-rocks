@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { FakeClock } from '@rocks/core/ports'
 import { PHOTO_NOT_BEFORE_KEY, PhotoOutbox, PHOTO_AGREEMENT_VERSION } from '@rocks/core/photos'
-import type { PhotoRecordInput } from '@rocks/core/photos'
+import type { PhotoRecordInput, RedrawFn } from '@rocks/core/photos'
 import { newReportId, parseLastError } from '@rocks/core/reports'
 import { ServerError } from '@rocks/core/server'
 import { PhotosJob } from '@rocks/core/sync'
@@ -26,7 +26,7 @@ const rand = (): number => {
   return seed / 2147483647
 }
 
-async function make() {
+async function make(o: { redraw?: RedrawFn } = {}) {
   const clock = new FakeClock()
   clock.advance(NOW)
   const user = await openUserStore(openWasmDb(await loadSqliteForTests(), { strict: true }), NOW)
@@ -52,6 +52,7 @@ async function make() {
         state.disabled++
       },
       trigger: () => void state.triggers++,
+      ...(o.redraw ? { redraw: o.redraw } : {}),
     })
   return { clock, user, files, upload, server, state, outbox: build(), build }
 }
@@ -449,5 +450,83 @@ describe('the photo outbox (photos.md section 3)', () => {
     expect(await h.user.getMyPhoto(kept)).toBeNull()
     expect(await h.user.getMyPhoto(theirs)).not.toBeNull()
     expect(h.files.names()).toEqual([`${theirs}.jpg`])
+  })
+})
+
+describe('once the server has decided (photos.md section 2 step 10, section 7; build step 9)', () => {
+  /** A drawing that records what it was asked and gives a small JPEG back. */
+  function drawing(fail = false) {
+    const asked: { maxSide: number; quality: number; turn: boolean }[] = []
+    const redraw: RedrawFn = async (_data, o) => {
+      asked.push(o)
+      return fail ? null : { data: jpeg(48), width: 480, height: 320 }
+    }
+    return { asked, redraw }
+  }
+
+  it('AU-PHOTO-09 a decision (accepted, not used, expired, taken down) replaces the phone\'s full copy by a 480 px one kept with the row; pending keeps the full copy [REQ-22]', async () => {
+    const d = drawing()
+    const h = await make({ redraw: d.redraw })
+    const ids: Record<string, string> = {}
+    for (const s of ['pending', 'accepted', 'rejected', 'expired', 'taken_down']) ids[s] = await addPhoto(h, {}, s.length)
+    await h.outbox.sendDue()
+    for (const [s, id] of Object.entries(ids)) h.server.stored.get(id)!.state = s
+    h.outbox.askForNews()
+    await h.outbox.sendDue()
+    expect(await h.user.getMyPhoto(ids.pending!)).toMatchObject({ file: `${ids.pending}.jpg`, thumb: null })
+    for (const s of ['accepted', 'rejected', 'expired', 'taken_down']) {
+      const id = ids[s]!
+      expect(await h.user.getMyPhoto(id), s).toMatchObject({ file: null, thumb: `${id}-t.jpg`, serverState: s })
+      expect((await h.files.read(`${id}-t.jpg`))?.size, s).toBe(7)
+    }
+    expect(d.asked).toHaveLength(4)
+    expect(d.asked[0]).toEqual({ maxSide: 480, quality: 0.75, turn: false })
+    expect(h.files.names()).toEqual([`${ids.pending}.jpg`, ...['accepted', 'rejected', 'expired', 'taken_down'].map((s) => `${ids[s]}-t.jpg`)].sort())
+    // the small copy is what the card shows from now on, and the sweep of files keeps it
+    expect((await h.outbox.picture((await h.user.getMyPhoto(ids.accepted!))!))?.size).toBe(7)
+    expect(await h.outbox.sweepFiles()).toBe(0)
+    // news again changes nothing more
+    h.clock.advance(60000)
+    h.outbox.askForNews()
+    await h.outbox.sendDue()
+    expect(d.asked).toHaveLength(4)
+  })
+
+  it('AU-PHOTO-09 with no way to draw, or a drawing that fails, the full copy stays and is made small at the next news [REQ-22]', async () => {
+    const failing = drawing(true)
+    const h = await make({ redraw: failing.redraw })
+    const id = await addPhoto(h)
+    await h.outbox.sendDue()
+    h.server.stored.get(id)!.state = 'accepted'
+    h.outbox.askForNews()
+    await h.outbox.sendDue()
+    expect(await h.user.getMyPhoto(id)).toMatchObject({ file: `${id}.jpg`, thumb: null, serverState: 'accepted' })
+    const ok = drawing()
+    const later = h.build
+    void later
+    const h2 = { ...h, outbox: new PhotoOutbox({ store: h.user, files: h.files, upload: h.upload, api: h.server.api(), clock: h.clock, log: quiet, account: () => 'acct-a', baseUrl: () => SERVER, token: async () => 'tok-1', enabled: () => true, redraw: ok.redraw }) }
+    h2.outbox.askForNews()
+    await h2.outbox.sendDue()
+    expect(await h.user.getMyPhoto(id)).toMatchObject({ file: null, thumb: `${id}-t.jpg` })
+    expect(h.files.names()).toEqual([`${id}-t.jpg`])
+  })
+
+  it('AU-PHOTO-10 the credit the server holds (E30) is kept with the row: a photo sent from another phone is credited with it, not this phone\'s name [REQ-22][REQ-13]', async () => {
+    const h = await make()
+    const other = '01a2554f-7380-7a1b-9c2d-3e4f5a6b7c8d'
+    h.server.stored.set(other, { id: other, key: 'kother', sha256: 'x', by: 'tok-1', placeId: 'wells-9', report: null, state: 'accepted', reason: null, createdDay: '2026-12-07', credit: 'Jo B. on the tablet' })
+    const mine = await addPhoto(h)
+    await h.outbox.sendDue()
+    h.server.stored.get(mine)!.credit = 'Jo Bloggs'
+    h.outbox.askForNews()
+    await h.outbox.sendDue()
+    expect(await h.user.getMyPhoto(other)).toMatchObject({ credit: 'Jo B. on the tablet', record: null })
+    expect(await h.user.getMyPhoto(mine)).toMatchObject({ credit: 'Jo Bloggs' })
+    // an answer with no credit keeps the one known
+    delete h.server.stored.get(other)!.credit
+    h.clock.advance(60000)
+    h.outbox.askForNews()
+    await h.outbox.sendDue()
+    expect(await h.user.getMyPhoto(other)).toMatchObject({ credit: 'Jo B. on the tablet' })
   })
 })

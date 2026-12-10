@@ -69,6 +69,15 @@ describe('one\'s own photo in the viewer (CT-PHOTO-03)', () => {
     expect((await env.user.getMyPhoto(ID))!.state).toBe('removing')
   })
 
+  it('CT-PHOTO-03 an accepted photo sent from another phone is credited with the name the server holds for it, not this phone\'s agreement name [REQ-22][REQ-13]', async () => {
+    const env = await makeStoreEnv({ photos: true })
+    await env.services.prefs.set('ir.photos.agreement', { version: 1, atMs: 1, name: 'Name On This Phone' })
+    await row(env, { file: null, record: null, credit: 'Jo B. on the tablet' })
+    const w = keep(mount(CardMyReports, { props: { placeId: PLACE }, global: env.global }))
+    await vi.waitFor(() => expect(w.find('[data-testid=own-photo-explain]').exists()).toBe(true))
+    expect(w.get('[data-testid=own-photo-explain]').text()).toBe(t('photo.explain.accepted', { name: 'Jo B. on the tablet' }))
+  })
+
   it('CT-PHOTO-03 with photos off, or a photo that is not the signed-in person\'s, the viewer closes at once and shows nothing [REQ-22]', async () => {
     const off = await makeStoreEnv()
     await row(off)

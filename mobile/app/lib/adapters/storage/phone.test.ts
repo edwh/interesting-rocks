@@ -141,6 +141,6 @@ describe('the native storage factory', () => {
     await user.setSetting('a', '1')
     expect(await user.getSetting('a')).toBe('1')
     const applied = await plug.databaseFor('me', false).all('SELECT applied_at FROM schema_migrations LIMIT 5')
-    expect(applied).toEqual([{ applied_at: 4242 }, { applied_at: 4242 }, { applied_at: 4242 }, { applied_at: 4242 }])
+    expect(applied).toEqual([{ applied_at: 4242 }, { applied_at: 4242 }, { applied_at: 4242 }, { applied_at: 4242 }, { applied_at: 4242 }])
   })
 })

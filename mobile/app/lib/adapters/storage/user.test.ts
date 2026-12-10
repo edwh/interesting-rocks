@@ -42,6 +42,7 @@ describe('UserStore: the database and its migrations', () => {
       { id: 2, name: 'accounts', applied_at: 1000 },
       { id: 3, name: 'owners', applied_at: 1000 },
       { id: 4, name: 'photos', applied_at: 1000 },
+      { id: 5, name: 'photo_credit', applied_at: 1000 },
     ])
   })
 

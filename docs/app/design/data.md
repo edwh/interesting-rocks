@@ -951,6 +951,10 @@ Notes.
 - A place id in these tables may name a place that is not in the current database: that is allowed and
   is the whole reason for the snapshot columns.
 
+Migration 4 (`photos`) made `my_photos`, the person's own photos (photos.md section 3). Migration 5 (`photo_credit`,
+photos build step 9) adds `my_photos.credit TEXT`: the name the server credits the photo with (E30's `credit`, frozen
+per photo), so a photo sent from another phone is credited as the server holds it; NULL until the server has said.
+
 ### 6.4 Migrations 2 and 3: accounts on one phone (decision I-36)
 
 Migration 2 (`accounts`) added `writer` to `visited` and `wishlist` (the device that made the mark, D-API-22)

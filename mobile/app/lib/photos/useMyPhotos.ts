@@ -87,7 +87,9 @@ export function useMyPhotos(filter: () => OwnPhotoFilter) {
   const items = computed<OwnPhotoView[]>(() =>
     rows.value.flatMap((r) => {
       const photos = access?.photos
-      const credit = photoRecordOf(r)?.credit ?? agreedName
+      // the name the server holds the photo under (sent from another phone, or after a change of name), else the one it was sent
+      // with, else this phone's agreement name
+      const credit = r.credit ?? photoRecordOf(r)?.credit ?? agreedName
       const s = photoStatus(
         { state: r.state, serverState: r.serverState, reason: r.reason, lastError: r.lastError },
         { percent: photos?.progress(r.clientId) ?? 0, credit },

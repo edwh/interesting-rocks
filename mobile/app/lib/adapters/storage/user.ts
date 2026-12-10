@@ -132,6 +132,7 @@ function toMyPhoto(r: Row): MyPhotoRow {
     serverKey: optStr(r.server_key),
     serverState: optStr(r.server_state),
     reason: optStr(r.reason),
+    credit: optStr(r.credit),
     createdAt: num(r.created_at),
     updatedAt: num(r.updated_at),
   }
@@ -199,6 +200,7 @@ const MY_PHOTO_COLUMNS = {
   file: 'file',
   thumb: 'thumb',
   record: 'record',
+  credit: 'credit',
 } as const
 const OUTBOX_COLUMNS = { state: 'state', body: 'body', attempts: 'attempts', nextAttemptAt: 'next_attempt_at', lastError: 'last_error' } as const
 
@@ -487,8 +489,8 @@ class SqlUserStore implements UserStoreWithWipe {
     if (r.account === null || r.account === '') throw new RangeError('a photo is written only under a signed-in account')
     if (r.placeId === '') throw new RangeError('a photo needs a place')
     await this.db.run(
-      'INSERT INTO my_photos(client_id, account, report_client_id, place_id, place_snapshot, file, record, sha256, state, server_key, server_state, reason, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [r.clientId, r.account, r.reportClientId, r.placeId, r.placeSnapshot, r.file, r.record, r.sha256, r.state, r.serverKey ?? null, r.serverState ?? null, r.reason ?? null, r.createdAt, r.createdAt],
+      'INSERT INTO my_photos(client_id, account, report_client_id, place_id, place_snapshot, file, record, sha256, state, server_key, server_state, reason, credit, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [r.clientId, r.account, r.reportClientId, r.placeId, r.placeSnapshot, r.file, r.record, r.sha256, r.state, r.serverKey ?? null, r.serverState ?? null, r.reason ?? null, r.credit ?? null, r.createdAt, r.createdAt],
     )
   }
   async getMyPhoto(clientId: string): Promise<MyPhotoRow | null> {
