@@ -17,6 +17,10 @@ const PLACES = manifest.counts.places
 
 await scenario('EM-START-02', 'first start with the network off installs the bundled snapshot and shows every place [REQ-02][REQ-03][REQ-05][REQ-06]', async (note) => {
   forceStop()
+  // The crash log is the emulator's since it booted: it held a crash of UI Automator itself (the tool the alert
+  // scenarios read the shade with) from an earlier run, twice on 9 and 10 December, and that failed this start. Only
+  // what crashes during this first start counts.
+  adb(['logcat', '-b', 'crash', '-c'], { allowFail: true })
   pmClear()
   await netOff()
   note('network: Wi-Fi and mobile data off, Android reports no default network')
