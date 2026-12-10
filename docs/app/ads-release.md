@@ -170,7 +170,15 @@ set the App Privacy answers back (the table above).
 - A debug build always carries the kit, under Google's published sample application id, and asks only for Google's
   test banner, which can only show test adverts. In the UK, Google's consent form may appear on a debug build's map
   screen after the Welcome sheet and the offer of alerts; a scripted emulator run that does not expect it has to
-  answer it or use a release-style build.
+  answer it or use a release-style build. The emulator scenarios answer it "Consent" where they start the app
+  (`scripts/app/emulator/lib/adconsent.mjs`), as a person in the UK would.
+- The release checks' licence step (`check-apk.mjs`, which runs `check-licences.mjs` with the environment of
+  `release-aab.sh`) failed for 0.3.0 with 17 lines, all because the check assumed a release never carries the kit.
+  Since 10 December 2026 a release made with `IR_ADMOB_APP_ID` set must resolve exactly the list of a build with the
+  kit (`resolvedWithAds` in `scripts/app/android-licences.json`), which the kit's rules then cover (test ST-LIC-22);
+  without the ids nothing changed, and the kit in a release still fails. Seen to pass with Gradle on this checkout
+  and on the 0.3.0 release APK with an application id set; the whole of `release-aab.sh`, which needs the firm's ids
+  and the upload key, has not been run since, so its PASSED for a release with adverts is still to be seen.
 - Nothing about the person is ever handed to Google's kit by the app (decision I-38). What the kit collects by itself
   is in the privacy notice and in `play-declarations.md` section 18, and for the iPhone in section 5 above.
 - **Until AdMob approves the account, Google's consent kit has no form for the real application ids.** Seen on
