@@ -5,6 +5,7 @@ import { computed, ref, shallowRef } from 'vue'
 import type { Ref } from 'vue'
 import { ServerError } from '@rocks/core/server'
 import type { ServerApi } from '@rocks/core/server'
+import type { CommentOutbox } from '@rocks/core/comments'
 import type { PhotoOutbox } from '@rocks/core/photos'
 import type { PlaceOutbox } from '@rocks/core/proposals'
 import type { ReportOutbox } from '@rocks/core/reports'
@@ -66,6 +67,8 @@ export interface FakeAccountAccess extends AccountAccess {
   photos: PhotoOutbox | null
   placesOn: Ref<boolean>
   places: PlaceOutbox | null
+  commentsOn: Ref<boolean>
+  comments: CommentOutbox | null
   /** The reasons requireSignIn was asked with, in order. */
   signInRequests: SignInReason[]
   /**
@@ -90,6 +93,8 @@ export interface FakeAccessOptions {
   photos?: PhotoOutbox | null
   placesOn?: boolean
   places?: PlaceOutbox | null
+  commentsOn?: boolean
+  comments?: CommentOutbox | null
   signInResult?: boolean
 }
 
@@ -110,6 +115,8 @@ export function createFakeAccountAccess(o: FakeAccessOptions = {}): FakeAccountA
     photos: o.photos ?? null,
     placesOn: ref(o.placesOn ?? false),
     places: o.places ?? null,
+    commentsOn: ref(o.commentsOn ?? false),
+    comments: o.comments ?? null,
     signInRequests: [],
     signInResult: o.signInResult ?? true,
     signedInAs: o.email ?? 'a@example.com',

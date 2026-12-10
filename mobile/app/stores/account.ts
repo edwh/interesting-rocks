@@ -37,6 +37,11 @@ export const useAccountStore = defineStore('account', () => {
    * while this is true; with it false or never said, every screen is exactly as it was before.
    */
   const placesOn = ref(false)
+  /**
+   * The server has comments switched on (E03's features.comments, comments.md 4.2). The card's Comments section, Add a comment
+   * and My reports' tabs show only while this is true; comments already on the phone stay either way.
+   */
+  const commentsOn = ref(false)
   /** A sign-in link opened in this app is being approved ("Signing you in…"); the machine itself reports it as sending. */
   const linking = ref(false)
 
@@ -65,6 +70,8 @@ export const useAccountStore = defineStore('account', () => {
     s.onPhotosChange((on) => (photosOn.value = on))
     placesOn.value = s.placesEnabled()
     s.onPlacesChange((on) => (placesOn.value = on))
+    commentsOn.value = s.commentsEnabled()
+    s.onCommentsChange((on) => (commentsOn.value = on))
     ready.value = true
     opened(s)
   }
@@ -144,7 +151,7 @@ export const useAccountStore = defineStore('account', () => {
   }
 
   return {
-    configured, state, account, signedIn, canWrite, email, reviewer, ready, linking, photosOn, placesOn,
+    configured, state, account, signedIn, canWrite, email, reviewer, ready, linking, photosOn, placesOn, commentsOn,
     attach, whenReady, current, submit, stopWaiting, openLink, signOut,
     devices, signOutDevice, downloadData, requestDeletion, deleteAccount,
     waitForSignInScreen, settleSignInRequests,

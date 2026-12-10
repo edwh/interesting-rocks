@@ -123,9 +123,9 @@ export interface IrTest {
   noBeacon?: boolean
   /**
    * The server's features as if E03 said so, whatever it says (photos.md 6.2: features.photos; new-places.md 4.2:
-   * features.places).
+   * features.places; comments.md 4.2: features.comments).
    */
-  features?: { photos?: boolean; places?: boolean }
+  features?: { photos?: boolean; places?: boolean; comments?: boolean }
   /** Filled by the app once start-up has begun. */
   api?: IrTestApi
 }

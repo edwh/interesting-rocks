@@ -5,6 +5,7 @@
 // same key, so a screen is tested without a server, a database or a router.
 import { inject } from 'vue'
 import type { InjectionKey, Ref } from 'vue'
+import type { CommentOutbox } from '@rocks/core/comments'
 import type { PhotoOutbox } from '@rocks/core/photos'
 import type { PlaceOutbox } from '@rocks/core/proposals'
 import type { ReportOutbox } from '@rocks/core/reports'
@@ -66,6 +67,14 @@ export interface AccountAccess {
   readonly placesOn: Readonly<Ref<boolean>>
   /** The place outbox (the person's proposals); null until stage B. Read it when it is used. */
   readonly places: PlaceOutbox | null
+  /**
+   * The server has comments switched on (E03's features.comments, comments.md 4.2). The card's Comments section, Add a
+   * comment and My reports' two tabs show only while this is true (the tabs also while the phone holds any of the person's
+   * comments); comments already made stay either way.
+   */
+  readonly commentsOn: Readonly<Ref<boolean>>
+  /** The comment outbox (the person's own comments); null until stage B. Read it when it is used. */
+  readonly comments: CommentOutbox | null
   readonly sync: SyncAccess
   /**
    * Takes the person to the sign-in screen (ROUTE.SIGNIN) when they are not signed in, and resolves true once they are,

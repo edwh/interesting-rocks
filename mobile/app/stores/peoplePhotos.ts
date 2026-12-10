@@ -34,7 +34,9 @@ export const usePeoplePhotosStore = defineStore('peoplePhotos', () => {
   let sending = false
   /**
    * Sends the reports made with no connection, of photos and of comments together (comments.md 3.4), oldest first; stops at
-   * the first that must wait. The card of either kind calls this when it opens online; one run at a time.
+   * the first that must wait. The card of either kind calls this when it opens online, handing in the halves of the API whose
+   * feature is on: a report of the other kind is left for later (a 404 while that feature is off would drop it). One run at a
+   * time.
    */
   async function sendQueued(from: Partial<Pick<ServerApi, 'photos' | 'comments'>>): Promise<void> {
     const settings = useSettingsStore()
@@ -43,6 +45,7 @@ export const usePeoplePhotosStore = defineStore('peoplePhotos', () => {
     const done: string[] = []
     try {
       for (const f of settings.hidden.flags) {
+        if (f.kind === 'comment' ? from.comments === undefined : from.photos === undefined) continue
         if ((await sendFlag(from, f)) === 'later') break
         done.push(flagId(f))
       }

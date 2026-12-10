@@ -54,6 +54,7 @@ export async function startAccount(o: StartAccountOptions): Promise<AccountSide>
     onServerFailure: (kind) => connectivity.noteServerFailure(kind),
     ...(hooks()?.features?.photos !== undefined ? { forcePhotos: hooks()?.features?.photos } : {}),
     ...(hooks()?.features?.places !== undefined ? { forcePlaces: hooks()?.features?.places } : {}),
+    ...(hooks()?.features?.comments !== undefined ? { forceComments: hooks()?.features?.comments } : {}),
     places: () => data.places,
   })
   sync.attach(side.engine)

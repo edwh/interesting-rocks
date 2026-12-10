@@ -15,7 +15,8 @@ import { ServerClient, createServerApi } from '@rocks/core/server'
 import type { ServerApi } from '@rocks/core/server'
 import { PhotoOutbox } from '@rocks/core/photos'
 import { PlaceOutbox } from '@rocks/core/proposals'
-import { DEFAULT_SYNC_DELAYS, DeviceJob, OutboxJob, PhotosJob, PlacesJob, SyncEngine } from '@rocks/core/sync'
+import { CommentOutbox } from '@rocks/core/comments'
+import { CommentsJob, DEFAULT_SYNC_DELAYS, DeviceJob, OutboxJob, PhotosJob, PlacesJob, SyncEngine } from '@rocks/core/sync'
 import type { SyncDelays } from '@rocks/core/sync'
 import { DEVICE_ID_KEY } from '../adapters/storage/user'
 import { ASIDE_MAX_AGE_MS, AccountMarksJob, adoptAccountRows } from '../sync/marks'
@@ -45,6 +46,8 @@ export interface AccountSideDeps {
   forcePhotos?: boolean
   /** The test seam's features.places: when set, adding places is on (or off) whatever the server says. Never set in a release. */
   forcePlaces?: boolean
+  /** The test seam's features.comments: when set, comments are on (or off) whatever the server says. Never set in a release. */
+  forceComments?: boolean
   /** The active places database, or null while none is open: which proposals the public data holds (new-places.md 3.4). */
   places?: () => Pick<PlacesStore, 'numbersForIds' | 'byId' | 'info'> | null
 }
@@ -76,6 +79,10 @@ export class AccountSide {
   /** E03's features.places as last read; false until the server says otherwise. */
   private placesOn = false
   private placeListeners: ((on: boolean) => void)[] = []
+  readonly comments: CommentOutbox
+  /** E03's features.comments as last read; false until the server says otherwise. */
+  private commentsOn = false
+  private commentListeners: ((on: boolean) => void)[] = []
   private skewMs = 0
   private started = false
   private readonly d: AccountSideDeps
@@ -115,6 +122,7 @@ export class AccountSide {
       const me = await readMe()
       this.setPhotos(me.features?.photos === true)
       this.setPlaces(me.features?.places === true)
+      this.setComments(me.features?.comments === true)
       return me
     }
     this.device = new DeviceIdentity({
@@ -185,7 +193,27 @@ export class AccountSide {
       // after each read of E40, so one learnt of from the server that the data already holds is never a square (3.4)
       places: () => deps.places?.() ?? null,
     })
-    deps.registry.prepend([new DeviceJob(this.device), new OutboxJob(this.outbox), new PhotosJob(this.photos), new PlacesJob(this.places), marks])
+    // The comments the person writes (comments.md section 3): written under, and sent and shown only under, the account signed
+    // in now; nothing at all while the server's feature flag is off. Other people's comments are never kept here (3.3).
+    this.comments = new CommentOutbox({
+      store: deps.user,
+      api: this.api,
+      clock,
+      log,
+      account: () => this.account()?.syncId ?? null,
+      enabled: () => this.commentsEnabled(),
+      onDisabled: () => this.setComments(false),
+      trigger: () => this.engine?.trigger('enqueue'),
+      clockCorrectionMs: () => this.skewMs,
+    })
+    deps.registry.prepend([
+      new DeviceJob(this.device),
+      new OutboxJob(this.outbox),
+      new PhotosJob(this.photos),
+      new PlacesJob(this.places),
+      new CommentsJob(this.comments),
+      marks,
+    ])
     this.engine = new SyncEngine({
       clock,
       network: services.network,
@@ -249,6 +277,30 @@ export class AccountSide {
     this.placesOn = on
     const after = this.placesEnabled()
     if (after !== before) for (const cb of this.placeListeners) cb(after)
+  }
+
+  /**
+   * Comments are on (E03's features.comments, comments.md 4.2): the card's Comments section, Add a comment and My reports'
+   * tabs show, and the comments job runs, only while this is true; comments already on the phone stay either way. A test
+   * build may force it (the test seam's features.comments).
+   */
+  commentsEnabled(): boolean {
+    return this.d.forceComments ?? this.commentsOn
+  }
+
+  /** Called with the new value whenever commentsEnabled() changes. Returns the function that stops it. */
+  onCommentsChange(cb: (on: boolean) => void): () => void {
+    this.commentListeners.push(cb)
+    return () => {
+      this.commentListeners = this.commentListeners.filter((x) => x !== cb)
+    }
+  }
+
+  private setComments(on: boolean): void {
+    const before = this.commentsEnabled()
+    this.commentsOn = on
+    const after = this.commentsEnabled()
+    if (after !== before) for (const cb of this.commentListeners) cb(after)
   }
 
   /**
@@ -368,6 +420,8 @@ export class AccountSide {
     }
     // this account's places: read from the server now (whoever was read last), and marked visited if they arrived meanwhile
     this.places.askForNews({ fresh: true })
+    // and its comments, written on its other phones and decided since (comments.md 3.2: "after sign-in")
+    this.comments.askForNews({ fresh: true })
     await this.syncPlacesOnMap()
     this.engine.trigger('manual')
   }
@@ -423,6 +477,12 @@ export class AccountSide {
         await this.places.forgetAccount(gone)
       } catch (e) {
         log.warn('account', 'the places of the deleted account could not be deleted here', { error: errText(e) })
+      }
+      // every comment went with the account on the server, accepted ones too (I-51): its rows go from this phone too
+      try {
+        await this.comments.forgetAccount(gone)
+      } catch (e) {
+        log.warn('account', 'the comments of the deleted account could not be deleted here', { error: errText(e) })
       }
     }
     try {
