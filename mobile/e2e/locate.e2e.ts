@@ -33,6 +33,57 @@ test.describe('Locate: zoom to me', () => {
     await expect(button).toHaveClass(/locate-following/)
   })
 
+  test('BE-LOCATE-04 after the centre button the map moves with the person as they walk, also after they have zoomed in or out by hand; a drag is what stops it [REQ-06]', async ({ page, context }) => {
+    await startOnMap(page)
+    await mapSettled(page)
+    const button = testid(page, 'map-locate')
+    await button.click()
+    await context.grantPermissions(['geolocation'])
+    await context.setGeolocation(HERE)
+    await testid(page, 'dialog-confirm').click()
+    await expectCentredOnHere(page)
+    const centredOn = async (lat: number, lon: number): Promise<void> => {
+      await expect
+        .poll(async () => {
+          const v = await view(page)
+          return Math.max(Math.abs(v.lat - lat), Math.abs(v.lon - lon))
+        }, { timeout: 15_000 })
+        .toBeLessThan(0.0005)
+    }
+    // a walk of about 300 m north: the map goes with the person
+    await context.setGeolocation({ ...HERE, latitude: HERE.latitude + 0.003 })
+    await centredOn(HERE.latitude + 0.003, HERE.longitude)
+    // the person looks closer with the map's own button: still following, at their zoom
+    await testid(page, 'map-zoom-in').click()
+    await expect.poll(async () => (await view(page)).zoom).toBeGreaterThanOrEqual(16)
+    const zoomed = (await view(page)).zoom
+    await expect(button).toHaveClass(/locate-following/)
+    await context.setGeolocation({ ...HERE, latitude: HERE.latitude + 0.006 })
+    await centredOn(HERE.latitude + 0.006, HERE.longitude)
+    expect((await view(page)).zoom).toBe(zoomed)
+    // and wider again
+    await testid(page, 'map-zoom-out').click()
+    await testid(page, 'map-zoom-out').click()
+    await expect.poll(async () => (await view(page)).zoom).toBeLessThan(zoomed - 1)
+    await context.setGeolocation({ ...HERE, latitude: HERE.latitude + 0.009 })
+    await centredOn(HERE.latitude + 0.009, HERE.longitude)
+    await expect(button).toHaveClass(/locate-following/)
+    // a drag takes the map away from the person: following stops, and the next position leaves the map alone
+    const box = (await testid(page, 'page-map').boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2 - 120, box.y + box.height / 2 - 60, { steps: 6 })
+    await page.mouse.up()
+    await expect(button).not.toHaveClass(/locate-following/)
+    await mapSettled(page) // the drag glides on for a moment after the finger lifts
+    await page.waitForTimeout(600)
+    const left = await view(page)
+    await context.setGeolocation({ ...HERE, latitude: HERE.latitude + 0.012 })
+    await page.waitForTimeout(1500)
+    const after = await view(page)
+    expect(Math.abs(after.lat - left.lat)).toBeLessThan(0.0002)
+  })
+
   test('BE-LOCATE-02 a start with location already allowed opens on the position at zoom 15, without following [REQ-06]', async ({ page, context }) => {
     await startOnMap(page)
     await mapSettled(page)

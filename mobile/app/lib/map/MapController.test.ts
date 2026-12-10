@@ -307,6 +307,22 @@ describe('MapController: taps', () => {
     expect(s.log.select).toEqual([])
   })
 
+  it('CT-MAP-12b a cluster opened while the map follows the person ends the following: the person has sent the map to look at it, and the next position must not pull it back [REQ-03][REQ-06]', async () => {
+    const here = (lat: number, lon: number): Fix => ({ lat, lon, accuracyM: 20, atMs: 0 })
+    const s = await drawn([cluster(42, 30)])
+    s.c.setFix(here(CENTRE.lat, CENTRE.lon), null)
+    s.c.setFollow('centre')
+    expect(s.log.follow).toEqual([])
+    tap(s, at(s, CENTRE.lat, CENTRE.lon))
+    ;(s.client.expands.at(-1) as { resolve: (z: number) => void }).resolve(17)
+    await flush()
+    expect(s.log.follow).toEqual(['off'])
+    const where = s.map.getCenter()
+    s.clock.advance(2000)
+    s.c.setFix(here(CENTRE.lat + 0.01, CENTRE.lon), null)
+    expect(s.map.getCenter().lat).toBeCloseTo(where.lat, 5)
+  })
+
   it('CT-MAP-13 leaves the zoom alone when the engine has no answer for the cluster [REQ-03]', async () => {
     const s = await drawn([cluster(42, 30)])
     tap(s, at(s, CENTRE.lat, CENTRE.lon))
@@ -507,13 +523,77 @@ describe('MapController: my position', () => {
     expect(s.map.getCenter().lat).toBeCloseTo(51.51, 4)
   })
 
-  it('CT-MAP-27 stops following on a zoom by hand but not on the zoom it made itself [REQ-06]', () => {
+  it('CT-MAP-27 keeps following through a zoom by hand, at the zoom the person chose, and still stops on a drag [REQ-06]', () => {
     const s = setup({ saved: { lat: 52, lon: -1, zoom: 10 } })
     s.c.setFix(fix(51.5, -2.5), null)
     s.c.setFollow('centre') // zooms 10 to 15 itself
     expect(s.log.follow).toEqual([])
-    s.map.setZoom(16, { animate: false }) // the person
+    s.map.setZoom(17, { animate: false }) // the person looks closer
+    expect(s.log.follow).toEqual([]) // still following
+    s.clock.advance(1000)
+    s.c.setFix(fix(51.51, -2.49), null)
+    expect(s.map.getCenter().lat).toBeCloseTo(51.51, 4) // the map moved with the person
+    expect(s.map.getZoom()).toBe(17) // and kept the person's zoom
+    s.map.setZoom(13, { animate: false }) // and wider, below the zoom following starts at
+    s.clock.advance(1000)
+    s.c.setFix(fix(51.52, -2.48), null)
+    expect(s.map.getCenter().lat).toBeCloseTo(51.52, 4)
+    expect(s.map.getZoom()).toBe(13)
+    expect(s.log.follow).toEqual([])
+    s.map.fire('dragstart')
     expect(s.log.follow).toEqual(['off'])
+  })
+
+  it('CT-MAP-27e while the map follows the person the online tiles stay coarse however far the person zooms in, so the tile server still learns the area and not the spot (I-18) [REQ-14]', () => {
+    const s = setup({ saved: { lat: 52, lon: -1, zoom: 10 } })
+    s.c.setFix(fix(51.5, -2.5), null)
+    s.c.setFollow('centre')
+    s.map.setZoom(18, { animate: false })
+    s.clock.advance(1000)
+    s.c.setFix(fix(51.5001, -2.5001), null)
+    expect(s.osm.following.every((f) => f.on)).toBe(true) // never let go while following
+    s.map.fire('dragstart') // the person takes the map: following ends and the detail may come
+    expect(s.osm.following.at(-1)).toMatchObject({ on: false })
+  })
+
+  it('CT-MAP-27f a zoom by hand about another point (a pinch about the fingers) ends with the map back on the person, without waiting for the next position [REQ-06]', () => {
+    const s = setup({ saved: { lat: 52, lon: -1, zoom: 10 } })
+    s.c.setFix(fix(51.5, -2.5), null)
+    s.c.setFollow('centre')
+    s.map.setView([51.503, -2.497], 17, { animate: false }) // the person's own zoom, which also moved the centre
+    expect(s.map.getZoom()).toBe(17)
+    expect(s.map.getCenter().lat).toBeCloseTo(51.5, 4)
+    expect(s.map.getCenter().lng).toBeCloseTo(-2.5, 4)
+    expect(s.log.follow).toEqual([])
+  })
+
+  it('CT-MAP-27g sending the map somewhere else ends the following: a fly to a place, or a fit of places that do not hold the person; a fly to the person and a fit around them do not [REQ-06]', () => {
+    const start = () => {
+      const s = setup({ saved: { lat: 52, lon: -1, zoom: 10 } })
+      s.c.setFix(fix(51.5, -2.5), null)
+      s.c.setFollow('centre')
+      return s
+    }
+    // a place a mile off (the list's "show on map", a link, a search result)
+    let s = start()
+    s.c.flyTo([51.52, -2.5], 15)
+    expect(s.log.follow).toEqual(['off'])
+    s.clock.advance(2000)
+    s.c.setFix(fix(51.5002, -2.5), null)
+    expect(s.map.getCenter().lat).toBeCloseTo(51.52, 3) // the next position leaves the map on the place
+    expect(s.osm.following.at(-1)).toMatchObject({ on: false }) // and the detail there may come
+    // places somewhere else, fitted
+    s = start()
+    s.c.fit({ minLat: 53, maxLat: 53.1, minLon: -2, maxLon: -1.9 }, { padding: 20 })
+    expect(s.log.follow).toEqual(['off'])
+    // the person's own position (My location), and a circle around them (Places near me): still following
+    s = start()
+    s.c.flyTo([51.50001, -2.50001], 15)
+    s.c.fit({ minLat: 51.49, maxLat: 51.51, minLon: -2.52, maxLon: -2.48 }, { padding: 20 })
+    expect(s.log.follow).toEqual([])
+    s.clock.advance(2000)
+    s.c.setFix(fix(51.501, -2.5), null)
+    expect(s.map.getCenter().lat).toBeCloseTo(51.501, 4)
   })
 
   it('CT-MAP-27b the online tiles are held to the coarse zoom before the map moves to the person, and let go when following stops [REQ-14]', () => {

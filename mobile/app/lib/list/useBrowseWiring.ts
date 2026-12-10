@@ -1,7 +1,8 @@
 // The BrowseSource the sheets and the screens read (lib/list/browse.ts), made from the stores and attached for as long
 // as the app frame stands. It used to be attached by the map page, but Your places and Credits are other routes that
 // read it too, and the page goes while they are shown. Called once from the default layout.
-import { computed, onScopeDispose } from 'vue'
+import { onScopeDispose, shallowRef, watch } from 'vue'
+import { steadyPosition } from '~/lib/position/steady'
 import type { LatLon } from '@rocks/core/geo'
 import { siteMapUrl } from '@rocks/core/links'
 import { useServices } from '~/composables/useServices'
@@ -26,7 +27,16 @@ export function useBrowseWiring(): void {
   const location = useLocationStore()
   const connectivity = useConnectivityStore()
 
-  const position = computed<LatLon | null>(() => (location.fix === null ? null : [location.fix.lat, location.fix.lon]))
+  // Held until the person has moved a few paces, so that nothing is looked up again at every position (lib/position/steady.ts).
+  const position = shallowRef<LatLon | null>(null)
+  watch(
+    () => location.fix,
+    (f) => {
+      const held = steadyPosition(position.value, f === null ? null : [f.lat, f.lon])
+      if (held !== position.value) position.value = held
+    },
+    { immediate: true },
+  )
   browse.attach(
     createBrowseSource({
       data,

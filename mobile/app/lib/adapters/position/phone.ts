@@ -6,7 +6,7 @@ interface GeoPlugin {
   requestPermissions(o?: { permissions: string[] }): Promise<{ location: string; coarseLocation: string }>
   getCurrentPosition(o: { enableHighAccuracy: boolean; timeout: number; maximumAge: number }): Promise<GeolocationPosition>
   watchPosition(
-    o: { enableHighAccuracy: boolean; timeout: number; maximumAge: number },
+    o: { enableHighAccuracy: boolean; timeout: number; maximumAge: number; interval: number; minimumUpdateInterval: number },
     cb: (p: GeolocationPosition | null, err?: unknown) => void,
   ): Promise<string>
   clearWatch(o: { id: string }): Promise<void>
@@ -26,6 +26,15 @@ export function permissionFrom(s: { location: string; coarseLocation: string }):
 }
 
 const WATCH_TIMEOUT_MS = 20000
+/**
+ * How often a watch asks Android for a position, and the fastest it takes one. Given explicitly: the plugin's own
+ * default for the interval is the timeout above, and with that the map got a position every 20 seconds and moved in
+ * jumps, and its "position lost" note came up whenever one was late (seen on the emulator, 10 December 2026: Android's
+ * own list showed the app's request at 20 s). The watch runs only while the app is on screen (lib/position/onScreen.ts).
+ * Android only: an iPhone gives positions as they come.
+ */
+const WATCH_INTERVAL_MS = 2000
+const WATCH_MIN_INTERVAL_MS = 1000
 
 export function createPhonePosition(): PositionPort {
   return {
@@ -69,7 +78,7 @@ export function createPhonePosition(): PositionPort {
             return
           }
           const got = await p.watchPosition(
-            { enableHighAccuracy: o.highAccuracy, maximumAge: 0, timeout: WATCH_TIMEOUT_MS },
+            { enableHighAccuracy: o.highAccuracy, maximumAge: 0, timeout: WATCH_TIMEOUT_MS, interval: WATCH_INTERVAL_MS, minimumUpdateInterval: WATCH_MIN_INTERVAL_MS },
             (pos, err) => {
               if (stopped) return
               if (pos) {

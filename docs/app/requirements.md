@@ -81,6 +81,8 @@ the reviews cite.
 > Android should be testable locally, don't need that. CI is only for IOS test and build. (10 December 2026, on
 > seeing failed CircleCI runs: the check suite had run there on every push and used the plan's credits)
 
+> Make sure if you've hit the centre button then the map pans as you move. (10 December 2026)
+
 ## Requirements
 
 | Id | Requirement | How we know it is met |
@@ -246,3 +248,15 @@ These are decisions, written here so they can be corrected in one place.
     build."). Read as: CircleCI builds and tests the iPhone and iPad app, which needs a Mac, and nothing else;
     nothing runs on a push; every other check is `make verify` on the build machine, run before a release and
     before an iPhone build is asked for. REQ-01's "a CircleCI configuration" is now that pipeline alone.
+27. **The map follows the person after the centre button** ("Make sure if you've hit the centre button then the
+    map pans as you move"; REQ-06). Following was built and tested, and on the emulator with the release build it
+    worked; but three things made it fail in the hand. (a) On Android the app asked for a position only every 20
+    seconds (the position plugin takes the timeout for the interval when none is given), so the map moved in
+    jumps and its note said the position was lost whenever one came late: now every 2 seconds while the app is on
+    screen. (b) A zoom by hand, the + button included, ended following without a word: now it does not, and each
+    zoom ends back on the person; the online tiles stay coarse while the map follows (I-18), which is the price
+    of not telling the tile server the exact spot. (c) With positions coming often, anything the person sent
+    the map to look at (a cluster, a place from the list) would have been pulled back within two seconds: such
+    a move now ends following, as a drag does. And, by his rule of the same night ("no repeat queries unless
+    moved enough"), what is looked up from the position (the list, Places near me) waits for 25 m of movement,
+    and the nearest-place read behind the debug beacon is not made at all in a release build.

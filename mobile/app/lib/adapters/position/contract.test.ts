@@ -7,6 +7,7 @@ import { createPhonePosition, permissionFrom } from './phone'
 
 const geo = vi.hoisted(() => ({
   perm: { location: 'granted', coarseLocation: 'granted' } as { location: string; coarseLocation: string },
+  watchOptions: [] as Record<string, unknown>[],
   callbacks: [] as ((p: unknown, err?: unknown) => void)[],
   watchCalls: 0,
   cleared: [] as string[],
@@ -22,7 +23,8 @@ vi.mock('@capacitor/geolocation', async () => {
         if (geo.current instanceof Error) throw geo.current
         return geo.current
       },
-      watchPosition: async (_o: unknown, cb: (p: unknown, err?: unknown) => void) => {
+      watchPosition: async (o: Record<string, unknown>, cb: (p: unknown, err?: unknown) => void) => {
+        geo.watchOptions.push(o)
         geo.callbacks.push(cb)
         geo.watchCalls++
         return `w${geo.watchCalls}`
@@ -138,6 +140,17 @@ describe('PositionPort phone and browser behaviour', () => {
     expect(geo.cleared).toEqual(['w1'])
     geo.callbacks[1]?.(null, { code: 3, message: 'Timeout expired' })
     expect(errs.map((e) => e.code)).toEqual(['timeout'])
+  })
+
+  it('AU-ADAPT-50 the phone asks for a position every two seconds while it watches, not every twenty: the plugin takes the timeout as the interval when none is given, and the map then moved in twenty-second jumps [REQ-06]', async () => {
+    geo.perm = { location: 'granted', coarseLocation: 'granted' }
+    geo.watchOptions.length = 0
+    const stop = createPhonePosition().watch({ highAccuracy: true }, () => undefined, () => undefined)
+    await vi.waitFor(() => expect(geo.watchOptions).toHaveLength(1))
+    expect(geo.watchOptions[0]).toMatchObject({ enableHighAccuracy: true, maximumAge: 0, interval: 2000, minimumUpdateInterval: 1000 })
+    // the timeout keeps its own meaning (how long to wait for a position) and is not the interval
+    expect(geo.watchOptions[0]?.timeout).toBe(20000)
+    stop()
   })
 
   it('AU-ADAPT-46 current rejects with a PositionError when the plugin throws [REQ-06]', async () => {

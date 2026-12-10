@@ -501,9 +501,17 @@ without following, unless the app was opened by a link or a notification tap, a 
 open, or the person has already moved the map (a drag, a pinch or the zoom buttons) since the start. Every move the
 app makes to the person's own position is held to the coarse tiles of decision I-18 until the person moves the map.
 
-Dragging or zooming the map by hand while following stops following (`following` to `idle`). While following,
-the map re-centres on each fix, animated unless reduced motion is on. A "GPS ±{n} m" chip sits above the button
-while following; if no fix arrives for 30 s the chip reads `loc.lost`. Accuracy is always in metres.
+While following, the map re-centres on each fix, animated unless reduced motion is on (the owner, 10 December 2026:
+"if you've hit the centre button then the map pans as you move"). What ends following (`following` to `idle`) is
+the person taking the map somewhere else: a drag, a tap on a cluster, a place or a set of places shown on the map
+(a list row, a link, a search result, Show on the map), or a second tap on the button. A zoom by hand does not end
+it: the person looks closer or wider and the map still moves with them, ending each zoom back on them (a pinch
+zooms about the fingers); the online tiles stay coarse for as long as the map follows them, however far in they
+zoom (I-18), so the street detail sharpens only once following has ended. My location and the circle of Places
+near me keep following. On Android the phone is asked for a position every 2 seconds while the app is on screen
+(`lib/adapters/position/phone.ts`; it was every 20, by the plugin's default, and the map moved in jumps); an iPhone
+gives positions as they come. A "GPS ±{n} m" chip sits above the button while following; if no fix arrives for
+30 s the chip reads `loc.lost`. Accuracy is always in metres.
 
 ```
  +---------------------------------+
@@ -561,6 +569,8 @@ moving faster than 1 m/s; otherwise no cone is drawn and Which way? shows a nort
 
 Tests:
 - [app unit] locate state machine moves between the six states on grant, deny, fix, drag and stop
+- [app unit] following: a zoom by hand keeps it and ends on the person, the tiles stay coarse meanwhile, and a fly elsewhere, a cluster opened or a fit of other places ends it (CU-POS-06b, CT-MAP-12b, CT-MAP-27, CT-MAP-27e to 27g); the phone's watch asks every 2 s (AU-ADAPT-50); what is looked up from the position waits for 25 m of movement (AU-POS-60, 61)
+- [browser e2e] after the centre button the map moves with the person, also after zooming in and out by hand, and a drag stops it (BE-LOCATE-04)
 - [app unit] a second refusal chooses the "Location is off" dialog, not the explainer
 - [app unit] zoom to me (I-26): asked and waiting, already allowed at the start, opened by a link, the map moved first, a card open (AU-LOCFLOW-06 to 10, AU-LOC-44, CT-MAP-27d)
 - [browser e2e] one tap on Locate and the permission: centred at zoom 15 or more and following; a start with location allowed opens on the position without following (BE-LOCATE-01, 02)

@@ -24,8 +24,10 @@ export type FollowMode = 'off' | 'centre'
 export type FollowEvent = 'locate' | 'stop' | 'drag' | 'zoom-by-hand' | 'fix'
 
 /**
- * Follow mode: `locate` and each `fix` while following re-centre; `stop`, a drag and a zoom by hand end it and leave
- * the dot where it is (S-04). It never rotates the map.
+ * Follow mode: `locate` and each `fix` while following re-centre; `stop` and a drag end it and leave the dot where it
+ * is (S-04). A zoom by hand does not end it (the owner, 10 December 2026: "if you've hit the centre button then the
+ * map pans as you move"): the person looks closer or wider and the map still moves with them, and the next fix brings
+ * it back onto them (a pinch zooms about the fingers, not the dot). It never rotates the map.
  */
 export function followStep(mode: FollowMode, e: FollowEvent): { mode: FollowMode; recentre: boolean } {
   switch (e) {
@@ -33,6 +35,8 @@ export function followStep(mode: FollowMode, e: FollowEvent): { mode: FollowMode
       return { mode: 'centre', recentre: true }
     case 'fix':
       return { mode, recentre: mode === 'centre' }
+    case 'zoom-by-hand':
+      return { mode, recentre: false }
     default:
       return { mode: 'off', recentre: false }
   }

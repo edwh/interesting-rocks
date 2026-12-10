@@ -35,11 +35,18 @@ describe('followStep', () => {
     expect(followStep('centre', 'locate')).toEqual({ mode: 'centre', recentre: true })
   })
 
-  it('CU-POS-06 stops following on stop, on a drag and on a zoom by hand, and the dot stays [REQ-06]', () => {
-    for (const e of ['stop', 'drag', 'zoom-by-hand'] as const) {
+  it('CU-POS-06 stops following on stop and on a drag, and the dot stays [REQ-06]', () => {
+    for (const e of ['stop', 'drag'] as const) {
       expect(followStep('centre', e)).toEqual({ mode: 'off', recentre: false })
       expect(followStep('off', e)).toEqual({ mode: 'off', recentre: false })
     }
+  })
+
+  it('CU-POS-06b a zoom by hand does not stop following: the person looks closer or wider and the map still moves with them (the owner, 10 December 2026) [REQ-06]', () => {
+    expect(followStep('centre', 'zoom-by-hand')).toEqual({ mode: 'centre', recentre: false })
+    expect(followStep('off', 'zoom-by-hand')).toEqual({ mode: 'off', recentre: false })
+    // and the next position brings the map back onto the person (a pinch zooms about the fingers, not the dot)
+    expect(followStep(followStep('centre', 'zoom-by-hand').mode, 'fix')).toEqual({ mode: 'centre', recentre: true })
   })
 
   it('CU-POS-07 re-centres on each fix only while following [REQ-06]', () => {

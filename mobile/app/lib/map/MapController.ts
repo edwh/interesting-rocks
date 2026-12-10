@@ -170,6 +170,9 @@ export class MapController {
     map.on('zoomend', () => {
       this.position?.refreshCircle(this.fix)
       this.continueZoom(map)
+      // While the map follows the person a zoom ends with the map on them: a pinch zooms about the fingers, and a
+      // position that came while the zoom was being drawn could not move the map (the move was lost with the zoom).
+      if (this.followMode === 'centre' && this.fix !== null) this.centreOn(this.fix, false)
     })
     map.on('click', (e: L.LeafletMouseEvent) => this.tap(e.containerPoint))
     map.on('dragstart', () => this.followEvent('drag'))
@@ -268,9 +271,12 @@ export class MapController {
     if (map === null) return
     // A move to the person's own position (Locate flies there before it starts following; My location flies there
     // without following) is held to the coarse tiles before it starts (decision I-18), until the person moves the map.
+    // A move anywhere else is the person sending the map to look at something: it no longer follows them.
     if (this.fix !== null && L.latLng(point[0], point[1]).distanceTo([this.fix.lat, this.fix.lon]) <= AT_FIX_M) {
       this.atFix = true
       this.holdTiles()
+    } else {
+      this.leaveFollow()
     }
     this.programmatic = true
     const zoom = Math.max(map.getZoom(), minZoom)
@@ -280,6 +286,9 @@ export class MapController {
   fit(b: { minLat: number; maxLat: number; minLon: number; maxLon: number }, o: { padding: number; maxZoom?: number }): void {
     const map = this.map
     if (map === null) return
+    // Places somewhere else end the following; a fit that holds the person (the circle of Places near me) does not.
+    const me = this.fix
+    if (me === null || me.lat < b.minLat || me.lat > b.maxLat || me.lon < b.minLon || me.lon > b.maxLon) this.leaveFollow()
     this.programmatic = true
     const cover = this.coverLeft()
     if (cover > 0) {
@@ -596,6 +605,7 @@ export class MapController {
     if (map === null) return
     void this.d.client.expand(clusterId).then((z) => {
       if (z === null || this.map === null) return
+      this.leaveFollow() // the person has sent the map to look at the cluster
       this.programmatic = true
       const target = at ?? this.map.getCenter()
       this.map.setView(target, Math.min(Math.max(z, this.map.getZoom() + 1), this.map.getMaxZoom()), { animate: !this.d.reducedMotion() })
@@ -610,9 +620,22 @@ export class MapController {
     map.setView(this.besidePanel([fix.lat, fix.lon], zoom), zoom, { animate: !this.d.reducedMotion() })
   }
 
+  /**
+   * The person has sent the map somewhere other than their own position (a place, a cluster, a set of places): it no
+   * longer follows them, or the next position, a second or two later, would pull the map straight back.
+   */
+  private leaveFollow(): void {
+    if (this.followMode === 'off') return
+    this.followMode = 'off'
+    this.atFix = false
+    this.holdTiles()
+    this.d.events.follow('off')
+  }
+
   private followEvent(e: FollowEvent): void {
     this.d.events.handMove?.()
-    // A drag or a zoom by hand: the map is now where the person put it, so the tiles are no longer held back.
+    // A drag or a zoom by hand: the map is now where the person put it, so the tiles are no longer held back, unless
+    // the map still follows the person (a zoom by hand does not end following): then they stay coarse (I-18).
     if (this.atFix) {
       this.atFix = false
       this.holdTiles()

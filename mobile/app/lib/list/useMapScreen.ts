@@ -11,6 +11,7 @@ import { useAlertsChrome } from '~/composables/useAlertsChrome'
 import { useServices } from '~/composables/useServices'
 import { useMapFeed } from '~/lib/map/useMapFeed'
 import { nearestPlaceNamer } from '~/lib/position/nearestPlace'
+import { steadyPosition } from '~/lib/position/steady'
 import { useAdHoldsStore } from '~/stores/ads'
 import { useConnectivityStore } from '~/stores/connectivity'
 import { useDataStore } from '~/stores/data'
@@ -43,7 +44,7 @@ const COUNT_FOLLOW_MS = 250
 const CHOOSER_ROWS = 8
 
 export function useMapScreen() {
-  const { clock, log } = useServices()
+  const { clock, log, config } = useServices()
   const ui = useUiStore()
   const adHolds = useAdHoldsStore()
   const filters = useFiltersStore()
@@ -67,14 +68,26 @@ export function useMapScreen() {
   }
   const commands: MapCommands = mapStore.commands
 
-  const position = computed<LatLon | null>(() => (location.fix === null ? null : [location.fix.lat, location.fix.lon]))
-  // The emulator's position beacon names the nearest place: an id and a distance, read in the background (REQ-06).
-  location.setNearest(
-    nearestPlaceNamer(
-      () => data.places(),
-      (e) => log.warn('map', 'the nearest place to the position could not be read', { error: String(e) }),
-    ),
+  // Held until the person has moved a few paces, so that nothing is looked up again at every position (lib/position/steady.ts).
+  const position = shallowRef<LatLon | null>(null)
+  watch(
+    () => location.fix,
+    (f) => {
+      const held = steadyPosition(position.value, f === null ? null : [f.lat, f.lon])
+      if (held !== position.value) position.value = held
+    },
+    { immediate: true },
   )
+  // The emulator's position beacon names the nearest place: an id and a distance, read in the background (REQ-06).
+  // A release build has no beacons, so it has no reason to read the nearest place at all.
+  if (config.build !== 'release') {
+    location.setNearest(
+      nearestPlaceNamer(
+        () => data.places(),
+        (e) => log.warn('map', 'the nearest place to the position could not be read', { error: String(e) }),
+      ),
+    )
+  }
 
   // ---- what the map is told ---------------------------------------------------------------------------------
 
