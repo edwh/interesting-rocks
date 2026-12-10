@@ -17,6 +17,8 @@ import type { AttributionItem } from './baseLayers/BaseLayer'
 import { LabelCache } from './LabelCache'
 import { PinCanvasLayer } from './PinCanvasLayer'
 import { PinDomLayer } from './PinDomLayer'
+import { OWN_PANE_Z, OwnPinLayer } from './OwnPinLayer'
+import type { OwnPin } from './OwnPinLayer'
 import { NearLayer, PositionLayer } from './PositionLayer'
 import { FOLLOW_MIN_ZOOM, Throttled, followStep } from './position'
 import type { FollowEvent, FollowMode } from './position'
@@ -45,6 +47,8 @@ export interface MapEvents {
   select(row: number): void
   /** Several places lie under the tap: the "Which place?" chooser, nearest to the touch first. */
   choose(rows: number[]): void
+  /** One of the person's own places (a square pin) was tapped or activated from the keyboard: its client id. */
+  selectOwn?(clientId: string): void
   /** A tap on empty map. */
   emptyTap(): void
   /** What is drawn after each answer: items, places they stand for, and the mode. */
@@ -78,7 +82,7 @@ export interface ControllerDeps {
 }
 
 /** The pane names: pins below the position layers, the start point's circle below the pins. */
-const PANE = { near: 'ir-near', canvas: 'ir-pins-canvas', dom: 'ir-pins-dom', position: 'ir-position' } as const
+const PANE = { near: 'ir-near', canvas: 'ir-pins-canvas', dom: 'ir-pins-dom', own: 'ir-pins-own', position: 'ir-position' } as const
 /** A fly to a point this close to the fix is a move to the person's own position. */
 const AT_FIX_M = 50
 
@@ -86,6 +90,8 @@ export class MapController {
   private map: L.Map | null = null
   private canvas: PinCanvasLayer | null = null
   private dom: PinDomLayer | null = null
+  private own: OwnPinLayer | null = null
+  private ownPins: readonly OwnPin[] = []
   private position: PositionLayer | null = null
   private near: NearLayer | null = null
   private root: HTMLElement | null = null
@@ -145,11 +151,14 @@ export class MapController {
     pane(PANE.near, 560, true)
     pane(PANE.canvas, 600, true)
     pane(PANE.dom, 601, false)
+    pane(PANE.own, OWN_PANE_Z, false)
     pane(PANE.position, 650, true)
 
     this.palette = readPalette(el)
     this.canvas = new PinCanvasLayer(map, PANE.canvas)
     this.dom = new PinDomLayer(map, PANE.dom, { onActivate: (item, point) => this.activate(item, point) })
+    this.own = new OwnPinLayer(map, PANE.own, (clientId) => this.d.events.selectOwn?.(clientId))
+    this.own.set(this.ownPins)
     this.position = new PositionLayer(map, PANE.position)
     this.near = new NearLayer(map, PANE.near)
     const clock = this.d.clock
@@ -194,6 +203,12 @@ export class MapController {
     this.layerNames = new Map(rows.map((r) => [r.idx, r.name]))
     this.canvas?.invalidate()
     this.render()
+  }
+
+  /** The person's own places not yet in the public data: square pins on their own pane (new-places.md 2.6). */
+  setOwnPins(pins: readonly OwnPin[]): void {
+    this.ownPins = pins
+    this.own?.set(pins)
   }
 
   /** Visited and wanted rows: a badge changes without any rebuild of the index. */
@@ -404,6 +419,7 @@ export class MapController {
     this.coneGate?.cancel()
     this.canvas?.hide()
     this.dom?.hide()
+    this.own?.clear()
     this.position?.clear()
     this.near?.clear()
     this.d.bases.dispose()
@@ -427,8 +443,11 @@ export class MapController {
     hit(x: number, y: number): unknown
     setView(lat: number, lon: number, zoom: number): Promise<void>
     idle(): Promise<void>
+    ownPins(): { clientId: string; lat: number; lon: number; label: string; look: string | null }[]
   } {
     return {
+      ownPins: () =>
+        (this.own?.pins() ?? []).map((p) => ({ clientId: p.clientId, lat: p.lat, lon: p.lon, label: p.label, look: /data-look="(\w+)"/.exec(p.html)?.[1] ?? null })),
       view: () => {
         const m = this.view()
         return { lat: m?.centre[0] ?? 0, lon: m?.centre[1] ?? 0, zoom: m?.zoom ?? 0 }

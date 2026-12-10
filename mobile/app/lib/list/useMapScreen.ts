@@ -5,6 +5,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { LAYER } from '@rocks/core/nav'
 import type { Box } from '@rocks/core/ports'
 import { parseSearch } from '@rocks/core/filters'
+import { proposalPlaceId } from '@rocks/core/proposals'
 import type { LatLon } from '@rocks/core/geo'
 import { t } from '@rocks/core/text'
 import { useAlertsChrome } from '~/composables/useAlertsChrome'
@@ -160,6 +161,11 @@ export function useMapScreen() {
     } catch (e) {
       log.warn('map', 'the tapped place could not be read', { error: String(e) })
     }
+  }
+  /** One of the person's own places (a square pin) tapped: its own card (new-places.md 2.6, MyPlaceCard). */
+  function onSelectOwn(clientId: string): void {
+    const placeId = proposalPlaceId(clientId)
+    ui.openLayer(LAYER.CARD, { key: placeId, props: { placeId } })
   }
   /** Pins overlapping under the tap: the chooser, with the places in the order the map gave them (nearest first). */
   async function onChoose(rows: number[]): Promise<void> {
@@ -332,7 +338,7 @@ export function useMapScreen() {
       return c !== undefined && outsidePlacesArea(c[0], c[1])
     }),
     showPlaces: showCountry,
-    onSelect, onChoose, onEmptyTap, offlineInfo,
+    onSelect, onSelectOwn, onChoose, onEmptyTap, offlineInfo,
     busy: computed(() => mapStore.busy),
     overviewOff: computed(() => mapStore.overviewOff),
     clearSearch: () => filters.setSearch(''),
