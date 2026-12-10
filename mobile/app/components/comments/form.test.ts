@@ -184,6 +184,19 @@ describe('the way in to Add a comment (CT-COMMENT-02, comments.md 2.2 and 2.3)',
     ui.closeLayer(LAYER.AGREE, commentKey(PLACE.id))
     expect(await going).toBe('open')
     expect(ui.has(LAYER.COMMENT, commentKey(PLACE.id))).toBe(true)
+    // The sign-in screen is a page of its own and closed the place's card: it is open again under the form, so that Send
+    // lands on the place with the new comment, not on the map (seen in the release check of 0.6.0, 10 December 2026).
+    expect(ui.layers.map((l) => l.kind)).toEqual([LAYER.CARD, LAYER.COMMENT])
+    expect(ui.layers[0]).toMatchObject({ kind: LAYER.CARD, key: PLACE.id, props: { placeId: PLACE.id } })
+  })
+
+  it('CT-COMMENT-02 with the place\'s card already open, as it is when the person was signed in, no second card is opened [REQ-22]', async () => {
+    const env = await makeStoreEnv({ comments: true })
+    await agreed(env)
+    const ui = useUiStore()
+    ui.openLayer(LAYER.CARD, { key: PLACE.id, props: { placeId: PLACE.id } })
+    expect(await startAddComment({ ui, access: env.access, prefs: env.services.prefs }, PLACE)).toBe('open')
+    expect(ui.layers.map((l) => l.kind)).toEqual([LAYER.CARD, LAYER.COMMENT])
   })
 
   it('CT-COMMENT-02 "Not now" on the agreement opens no form; a copy with no server address does nothing [REQ-22]', async () => {

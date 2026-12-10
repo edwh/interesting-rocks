@@ -295,8 +295,9 @@ the browser was signed out, and is not to be started again until the owner has s
    layer rows of adding a place, photos, no crash) and sent to Google at 21:10; the iPhone and iPad build
    60000.367 (pipeline 94, the fourteenth Mac run) was submitted to App Review at 21:10 (`ios-release.md`). To
    switch comments off: take the line out of the server's settings and restart the unit; the apps then hide
-   them. Seen in the release check and left for the next version: when "Add a comment" sends a signed-out person
-   to sign in, the comment is saved after it but the app goes back to the map, not to the place's card. NOT
+   them. Seen in the release check: when "Add a comment" sends a signed-out person to sign in, the comment is
+   saved after it but 0.6.0 goes back to the map, not to the place's card (mended in the source for the next
+   version: the card is opened again under the form, CT-COMMENT-02). NOT
    tried on a real iPhone or iPad: the comment form with its keyboard. After it: trips (REQ-21, designed in
    `design/trips.md`, nothing built) and photos with a proposal (`design/new-places.md`, stage two).
 4. When the advertising account is approved: start the newest release build on the emulator in the UK and check

@@ -11,7 +11,7 @@ import { t } from '@rocks/core/text'
 import type { AccountAccess } from '~/lib/account/access'
 import type { DialogSpec, useUiStore } from '~/stores/ui'
 
-type Ui = Pick<ReturnType<typeof useUiStore>, 'openLayer' | 'toast'>
+type Ui = Pick<ReturnType<typeof useUiStore>, 'openLayer' | 'toast' | 'has'>
 
 /** The place a comment is about, as the form and its record need it (comments.md 4.2, E45's `place`). */
 export interface CommentPlace {
@@ -81,6 +81,9 @@ export async function startAddComment(d: AddCommentDeps, place: CommentPlace): P
   if (!d.access.signedIn.value) {
     d.ui.toast(t('comment_add.signin_needed'))
     if (!(await d.access.requireSignIn('comment'))) return 'signed_out'
+    // The sign-in screen is a page of its own and closed the place's card. Open it again, under the agreement and the
+    // form, so that the person is back on the place whatever they answer and Send lands on the new comment, not on the map.
+    if (!d.ui.has(LAYER.CARD, place.id)) d.ui.openLayer(LAYER.CARD, { key: place.id, props: { placeId: place.id } })
   }
   if ((await ensureCommentAgreement(d, place.id)) === null) return 'not_agreed'
   openCommentForm(d.ui, place)

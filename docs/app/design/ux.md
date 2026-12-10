@@ -3344,7 +3344,9 @@ screen and its words. The form is `LAYER.COMMENT`, full height, over the card, s
 
 **The way in** (comments.md 2.1 to 2.3). Only from the button `comment.add` at the foot of the card's Comments
 section (S-08), which is drawn only while the server's `features.comments` is present; a copy with no server address
-never shows it. Signed out, it goes to sign-in (S-14) with `signin_needed` and, signed in, opens the form (I-25).
+never shows it. Signed out, it goes to sign-in (S-14) with `signin_needed` and, signed in, opens the form (I-25);
+the sign-in screen is a page of its own and closes the card, so the card is opened again under the agreement and the
+form, and Send lands on the place with the new comment (CT-COMMENT-02; in the released 0.6.0 it landed on the map).
 Before the first comment, and whenever the server's agreement version for comments (`COMMENT_AGREEMENT`) rises, the
 agreement opens (`LAYER.AGREE`, the photo agreement's component with the `comment_agree.*` words below, headed by
 `comment_agree.changed` when the version rose). It has the photo agreement's name field (`name_label`, `name_hint`,
