@@ -186,4 +186,21 @@ describe('FromBar', () => {
     expect(w.emitted('commit')).toEqual([[6]])
     expect(w.emitted('clear')).toHaveLength(1)
   })
+
+  it('CT-FROM-13 while a position is picked on the map the distance card is not drawn over it, the field stays, and the card is back when pick mode closes [REQ-08][REQ-23]', async () => {
+    const w = bar({ near: { name: 'PR3 2NX', waiting: false } })
+    const ui = useUiStore()
+    expect(w.find('[data-testid=near-label]').exists()).toBe(true)
+    ui.openLayer(LAYER.PICK)
+    await w.vm.$nextTick()
+    expect(w.find('[data-testid=near-label]').exists()).toBe(false)
+    expect(w.find('[data-testid=near-clear]').exists()).toBe(false)
+    expect(w.find('[data-testid=from-field]').exists()).toBe(true)
+    ui.closeLayer(LAYER.PICK)
+    await w.vm.$nextTick()
+    expect(w.get('[data-testid=near-label]').text()).toBe('Within 10 miles of PR3 2NX')
+    // nothing was said to the page meanwhile: the start point and its distance are as they were
+    expect(w.emitted('clear')).toBeUndefined()
+    expect(w.emitted('step')).toBeUndefined()
+  })
 })

@@ -833,6 +833,7 @@ Tests:
 - [app unit] no network call is made while typing; one call is made on Enter
 - [component] FromBar shows My location first, local rows from 3 characters, a lookup row with its note, and disables lookup offline
 - [component] DistanceCard shows the label for one mile, many miles and kilometres, and the slider's valuetext
+- [component] FromBar does not draw the distance card while pick mode is open, and draws it again after (CT-FROM-13)
 - [browser e2e] Places near "PR3 2NX" shows "Within 10 miles of PR3 2NX"; reload restores it; My location is not restored
 - [browser e2e] With the network off, My location with an injected position gives a nearest-first list
 - [emulator] Places near My location with a mock position lists the nearest place first
@@ -1613,6 +1614,10 @@ what no longer fits and shows `log.cleared` once. Words:
 
 Pick mode also places a new place (S-26): there `new_text` replaces `text`, and with the cross outside the map's box
 (lat 49.8 to 61, lon -10.7 to 2) the bar shows `out_of_area` and Use this position is disabled.
+
+While pick mode is open, the distance card of Places near (S-06) is not drawn: it lay over the top of the map the
+person is moving (seen on the emulator with the 0.5.0 release build, 10 December 2026). The field stays, the start
+point and its distance are kept, and the card is back when pick mode closes (CT-FROM-13).
 
 **Photos (REQ-22; behaviour in photos.md sections 2, 3 and 4).** The Photos row (`log.photo.*` above) comes after
 "Add a note" for every outcome, with one line under each photo about its position (`pos.*`), the camera and picture
@@ -3988,6 +3993,7 @@ Every test named in this document, by level (section in brackets). Names are the
 - FilterSheet access tick boxes include "Access not recorded" and the unticked count feeds the badge [S-05]
 - FromBar shows My location first, local rows from 3 characters, a lookup row with its note, and disables lookup offline [S-06]
 - DistanceCard shows the label for one mile, many miles and kilometres, and the slider's valuetext [S-06]
+- FromBar does not draw the distance card while pick mode is open, and draws it again after [S-06]
 - ListSheet shows each of the five empty messages for its mode [S-07]
 - ListSheet shows the hidden-by-filters line with the right plural and the Search everything link [S-07]
 - PlaceRow accessible name includes the layer, the access text and the visited date [S-07]

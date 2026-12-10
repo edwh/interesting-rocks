@@ -6,6 +6,7 @@
 // no row highlighted (D-UX-25).
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import type { Units } from '@rocks/core/format'
+import { LAYER } from '@rocks/core/nav'
 import type { GeoHit } from '@rocks/core/ports'
 import { t } from '@rocks/core/text'
 import Icon from '~/components/ui/Icon.vue'
@@ -48,6 +49,10 @@ const emit = defineEmits<{
 const text = defineModel<string>('text', { default: '' })
 
 const ui = useUiStore()
+// While a position is picked on the map (ux.md S-12, pick mode: correcting a place's position or placing a new one) the
+// distance card is not drawn: it lay over the top of the map the person is trying to see. The start point and its
+// distance are kept; the card is back when pick mode closes.
+const picking = computed(() => ui.has(LAYER.PICK))
 const uid = useId()
 const listId = `from-list-${uid}`
 const input = ref<HTMLInputElement | null>(null)
@@ -214,7 +219,7 @@ function clearField(): void {
       </template>
     </ul>
     <DistanceCard
-      v-if="near" :name="near.name" :waiting="near.waiting" :step-index="stepIndex" :units="units"
+      v-if="near && !picking" :name="near.name" :waiting="near.waiting" :step-index="stepIndex" :units="units"
       @step="(i) => emit('step', i)" @commit="(i) => emit('commit', i)" @clear="emit('clear')"
     />
   </div>

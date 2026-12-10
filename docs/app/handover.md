@@ -258,9 +258,10 @@ the person's dot can sit under the card; under the "Show where you are" dialog t
 beneath the dimmed layer and the map moves; the slot is not dimmed under the app's own dialogs; Back from Your
 places goes to the Menu, not to the map; on a place card the "Marked as visited" message covers the Log a visit
 and Want to visit row for a few seconds, which invites a stray tap; with the default quiet hours (22:00 to
-07:00) nobody testing alerts at night sees one, which is the app's rule and not a fault; while a search "Within 10 miles of ..." is on, its panel stays over
-the top of the map in pick mode (placing a new place or correcting a position), so part of the map is covered
-until the person closes it.
+07:00) nobody testing alerts at night sees one, which is the app's rule and not a fault; in the released 0.5.0, while a search "Within 10 miles of ..." is on,
+its panel stays over the top of the map in pick mode (placing a new place or correcting a position), so part of
+the map is covered until the person closes it (mended in the source for the next version: the panel is not drawn
+in pick mode, CT-FROM-13).
 
 **For the owner.** Nothing holds work up (the CircleCI credits were bought on 10 December). None of this is
 blocking: the ten choices made for him in the design of photos (`design/photos.md`, section 17: the licence, what
