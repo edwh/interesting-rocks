@@ -238,7 +238,7 @@ give another; only the App Privacy answers have needed the website, everything e
    place needs a data update to be public ("Adding a place" above). The owner has not yet tried either feature
    on a real iPhone.
 3. Comments on a place (stage B of REQ-22; the owner, 9 December: "Third wave should allow upload of photos,
-   comments, with server side review."): being designed since 16:55 on 10 December on the branch `comments`
+   comments, with server side review."): being designed since 16:50 on 10 December on the branch `comments`
    (checkout `../goldsworthy-map-photos`; the agent "comments-design"; its file will be `design/comments.md`).
    Then its build by that file's plan, and a version of its own (0.6.0). After it: trips (REQ-21, designed in
    `design/trips.md`, nothing built) and photos with a proposal (`design/new-places.md`, stage two).
