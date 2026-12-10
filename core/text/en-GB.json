@@ -713,7 +713,7 @@
   "account.download_failed": "The file could not be made. Try again.",
   "account.download_offline": "You need a connection to download your data.",
   "account.delete": "Delete my account",
-  "account.delete_hint": "Removes your account and your reports from our server.",
+  "account.delete_hint": "Removes your account, your reports and your photos from our server.",
   "account.credit_name": "Name on your photos: {name}",
   "account.credit_change": "Change",
   "account.credit_hint": "A new name is used for photos you send from now on.",

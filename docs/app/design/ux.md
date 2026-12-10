@@ -1907,7 +1907,7 @@ Menu and Settings. Signed out, the screen is a short sign-in prompt. Shapes are 
 | `download_failed` | The file could not be made. Try again. |
 | `download_offline` | You need a connection to download your data. |
 | `delete` | Delete my account |
-| `delete_hint` | Removes your account and your reports from our server. |
+| `delete_hint` | Removes your account, your reports and your photos from our server. |
 | `credit_name` | Name on your photos: {name} |
 | `credit_change` | Change |
 | `credit_hint` | A new name is used for photos you send from now on. |

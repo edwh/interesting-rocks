@@ -67,6 +67,12 @@ describe('AccountView', () => {
     expect(w.get('[data-testid=account-download-error]').text()).toBe(t('account.download_offline'))
   })
 
+  it('CT-ACCOUNT-03b the caption under Delete my account names the photos too, as the delete dialog does (true with photos off: there are then none) [REQ-14][REQ-22]', () => {
+    const w = show({})
+    expect(t('account.delete_hint')).toBe('Removes your account, your reports and your photos from our server.')
+    expect(w.text()).toContain('Removes your account, your reports and your photos from our server.')
+  })
+
   it('CT-ACCOUNT-04 the devices that could not be read say why, and the rest of the page still works [REQ-07]', () => {
     const w = show({ devices: null, devicesError: t('error.unreachable') })
     expect(w.get('[data-testid=account-devices-error]').text()).toBe(t('error.unreachable'))
