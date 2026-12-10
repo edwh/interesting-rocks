@@ -297,7 +297,11 @@ by id, as for any place.
 
 A source "added through the app" within each layer, not a layer of its own: a place belongs to the layer of what it is,
 with its pin and filters. `build-layers.mjs` reads `scripts/layers/app-places.json` and, after a layer's own sources and
-claims, adds its entries as records `{ id, name, ll, about, src: "interesting-rocks <id>", fetched: added, photos: [] }`.
+claims, adds its entries as records `{ id, name, ll, about, src: "interesting-rocks <id>", fetched: added, photos: [] }`,
+each a highlight (tier 1), as a curated layer's places are, since each was checked by hand on the review page. (Built as
+tier 2 by the bulk layers' rule, no photo, an accepted place was hidden by "Highlights only", which is on by default:
+after the data update its sender's square went and no ordinary pin came, so the sender no longer saw their own place,
+and nobody else did either. Found by BE-PLACE-04 on 10 December 2026.)
 `stableId` returns the `ir-` id for such a `src` first, and a curated layer's slug of it is the same string, so the id
 survives every rebuild. Added places are never claimed by another layer (the reviewer chose). Before adding one, the build
 looks for a record of the same layer within 50 m with the same name (its `sameName`): if one exists, a source now lists
@@ -401,7 +405,7 @@ places you add the app does not send your position to anyone (the sentence named
 | SV-PLACE-13 | server | Export: `places` and `removed` as section 5.1, version 3; a file with neither is byte-identical to before; no handle, note or fix in it. [REQ-14] |
 | SV-PLACE-14 | server | Round trip: proposals accepted through the API, exported, applied by `apply-corrections.mjs`, built by `build-layers.mjs`: the place is in its layer under its `ir-` id with the CC0 attribution; a take-down then removes it. [REQ-13] |
 | DB-PLACE-01 | data build | `apply-corrections` writes `places` into `app-places.json`, idempotent; `removed` deletes; bad id, layer or position skipped. |
-| DB-PLACE-02 | data build | The build adds app places to their layer with their `ir-` id, never claimed, tier 2, attribution extended. [REQ-13] |
+| DB-PLACE-02 | data build | The build adds app places to their layer with their `ir-` id, never claimed, tier 1 (changed from tier 2 on 10 December 2026, section 5.3), attribution extended. [REQ-13] |
 | DB-PLACE-03 | data build | An app place within 50 m of a same-named record of its layer is left out and the alias line printed. |
 | DB-PLACE-04 | data build | An `ir-` id from any other source fails the build. |
 | DB-PLACE-05 | data build | `open-layers.json` and `layers.config.json` agree (every key known, every layer in one list). |

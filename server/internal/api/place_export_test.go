@@ -209,7 +209,7 @@ func TestPlaceExport(t *testing.T) {
 			return out
 		}
 		p1 := find("plaques", "ir-"+placeID(1))
-		if p1 == nil || p1["name"] != "Harbour wall plaque" || p1["about"] != "Brass plaque left of the harbour steps." || p1["tier"] != 2.0 ||
+		if p1 == nil || p1["name"] != "Harbour wall plaque" || p1["about"] != "Brass plaque left of the harbour steps." || p1["tier"] != 1.0 ||
 			!reflect.DeepEqual(p1["ll"], []any{54.12345, -3.23456}) {
 			t.Fatalf("the plaque in the built data: %v", p1)
 		}

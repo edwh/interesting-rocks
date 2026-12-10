@@ -267,7 +267,9 @@ for (const layer of config) {
     if (id.startsWith('ir-') && !(raw._app && id === raw.id)) throw new Error(`${layer.key}: the record ${r.name} would get the id ${id}, which only a place added through the app may have`);
     if (raw._app) appCount++;
     r.id = id;
-    r.tier = layer.curated ? 1 : (r.tier || (r.photos.length ? 1 : 2));
+    // A place added through the app was checked by hand on the review page, as a curated layer's are: a highlight, so
+    // "Highlights only" (on by default) shows it to its sender and to everybody (new-places.md 5.3).
+    r.tier = layer.curated || raw._app ? 1 : (r.tier || (r.photos.length ? 1 : 2));
     const rec = {};
     for (const k of KEEP) if (r[k] !== undefined && r[k] !== null && r[k] !== '') rec[k] = r[k];
     out.push(rec);

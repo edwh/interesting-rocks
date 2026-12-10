@@ -110,7 +110,11 @@ test('DB-PLACE-01 apply-corrections writes places into app-places.json by id, id
   assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(other, 'elsewhere.json'), 'utf8'))), [ID1])
 })
 
-test('DB-PLACE-02 the build adds app places to their layer under their ir- id, never claimed, tier 2 in a bulk layer, the attribution extended; a layer with none is unchanged [REQ-23][REQ-13]', () => {
+// Tier 1 (a highlight) in every layer, as a curated layer's places are: each was checked by hand on the review page. As
+// tier 2 an accepted place was hidden by "Highlights only", which is on by default: after the data update its sender's
+// square pin went (the data holds it) and no ordinary pin came, so the sender no longer saw their own place on the map or
+// in the list, nor did anybody else (found by BE-PLACE-04, 10 December 2026).
+test('DB-PLACE-02 the build adds app places to their layer under their ir- id, never claimed, tier 1 in a bulk layer as in a curated one, the attribution extended; a layer with none is unchanged [REQ-23][REQ-13]', () => {
   const { id, ...entry } = P1
   const dir = tree({
     appPlaces: {
@@ -124,7 +128,8 @@ test('DB-PLACE-02 the build adds app places to their layer under their ir- id, n
   const plaques = built(dir, 'plaques')
   const p1 = plaques.find((x) => x.id === ID1)
   assert.ok(p1, 'the added plaque is built')
-  assert.equal(p1.tier, 2)
+  assert.equal(p1.tier, 1, 'an accepted place is a highlight, shown with "Highlights only"')
+  assert.equal(plaques.find((x) => x.name === 'Blue plaque, Ada Lovelace')?.tier, 2, 'the layer\'s own places keep the usual rule (no photo: tier 2)')
   assert.equal(p1.about, 'Brass plaque left of the harbour steps.')
   assert.deepEqual(p1.ll, [54.12345, -3.23456])
   assert.equal(p1.src, `interesting-rocks ${ID1}`)
