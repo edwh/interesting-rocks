@@ -4,7 +4,8 @@
 // it on the place card. The reviewer's side through the server's own review pages in a browser of their own (signed in by
 // the review mail, Accept or Do not use on /review/photos). What anyone sees: the place's list (E33) as any registered
 // phone asks for it, and the public files (E35) fetched signed out. The pictures are drawn at run time (support/photos.ts).
-// Each test uses its own place, so one test's accepted photos never stand in another's list.
+// Each test uses its own place, one no other browser test uses, so accepted photos (which stay for the rest of the run)
+// never stand in another test's list or count.
 import { expect, test } from '@playwright/test'
 import type { Browser, BrowserContext, Page } from '@playwright/test'
 import { clearHostRequests, control, hostRequests, nav, testid } from './support/harness'
@@ -25,7 +26,7 @@ const FAST = { keepDb: true, delays: { retryBaseMs: [500, 1000, 2000, 4000], syn
 
 let images: TestImages | null = null
 async function pictures(browser: Browser): Promise<TestImages> {
-  images ??= await makeTestImages(browser, fixturePlace('angel-of-the-north'))
+  images ??= await makeTestImages(browser, fixturePlace('wd-q1056493'))
   return images
 }
 
@@ -245,7 +246,9 @@ test.describe('photos from people, through the real server', () => {
     const pics = await pictures(browser)
     const email = `photographer${Date.now()}@example.test`
     const credit = 'Ada Rockwell'
-    const place = { search: 'angel', id: 'angel-of-the-north' }
+    // A place no other browser test counts the photos of: the server's database lasts the whole run, and accepted photos
+    // stay on their place for every later test (the Angel's count in place.e2e.ts went from 3 to 5).
+    const place = { search: 'uffington', id: 'wd-q1056493' }
     await controlNetwork(context)
     await startOnMap(page, { hooks: FAST })
     await signInAs(page, browser, email)
@@ -326,7 +329,7 @@ test.describe('photos from people, through the real server', () => {
       await expect
         .poll(async () => (await peopleKeysOnCard(other.page)).sort(), { message: 'people\'s photos on another phone\'s card', timeout: 20_000 })
         .toEqual(rows.map((r) => r.key).sort())
-      // after the place's own three photos, in the one carousel with one counter
+      // after the place's own photos, in the one carousel with one counter
       expect(await slides(other.page)).toBe(fixturePlace(place.id).photos + rows.length)
       await goToKey(other.page, rows[0]!.key)
       await expect(testid(other.page, 'card-credit')).toHaveText(creditOf(credit))
