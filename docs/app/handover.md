@@ -24,14 +24,20 @@ testing (`play-release.md`). The server at 0.3.0 with the privacy notice that co
 
 **With Apple.** 0.3.0, build 30000.208 (made with Xcode 26.6.0: the App Store refused the build of the
 pre-release 27.3.0), Waiting for Review since 23:02 (`ios-release.md`, `store/app-store.md`). On TestFlight the
-internal testers have it. Apple's Beta App Review, for outside testers, has not yet decided on any build (0.2.0,
-0.2.1 and 0.3.0's 30000.202 wait there), so the public TestFlight link still takes nobody.
+internal testers have it. Apple's Beta App Review, for outside testers, approved its first build (0.2.0, 20000.40)
+on 10 December at 00:26; 0.2.1 (20100.70) was then in review and 0.3.0's 30000.202 waiting. So the public
+TestFlight link takes testers now (an older build until the 0.3.0 one is approved), and the website's iPhone call
+links to it since 00:28 (`scripts/site/ios-beta-url.txt`). Still owed: the mail to the outside tester, to be sent
+when the 0.3.0 build is approved for testers or at 06:30 on 10 December, whichever is first (`node
+ios/wait-beta-next.mjs 06:30` is waiting for that); and build 30000.208, the App Store's own, can be submitted to
+Beta App Review once 30000.202 has been decided.
 
 **The advertising account** (`ads-release.md`, its Notes; ids and every action in the private `admob.md` and
 `admob-log.md`). Its home page says "Your account isn't approved yet" (resubmitted at about 21:00 on 9 December;
 "typically up to 24 hours"). Both apps of this project are in the published European consent message. The Android
-app was linked to its Play listing at 23:52; its "App verification" reads "Not verified" because Google had not
-yet fetched `app-ads.txt` (the file is right: one line, served as text at the address the Play listing names).
+app was linked to its Play listing at 23:52; its "App verification" reads "Not verified" (the file is right: one
+line, served as text at the address the Play listing names; AdMob's own page says its crawler may take up to 7
+days to learn a listing's website, and "Verify app" keeps answering "We couldn't verify" until then).
 Until the account is approved Google's consent kit gives no form for the real ids (seen for both of the firm's
 apps), and since commit "Adverts are asked for only once Google's consent form has been answered" the app then
 asks for no advert.
@@ -54,8 +60,8 @@ or rejects 0.3.0); `node ios/wait-beta-review.mjs`. A look at Google Play's stat
    publish the site; link the iPhone app to its App Store listing in AdMob as was done for Android; write the
    outside tester the mail she was promised (the private `ios-notes.md`; the AI note first, from the project's
    address). If Apple rejects it: read the message in App Store Connect through the API, fix what it names, answer.
-3. When Beta App Review approves a build: commit `scripts/site/ios-beta-url.txt` only if the App Store version is
-   not yet approved (the store link wins on the site anyway).
+3. Done on 10 December at 00:28: Beta App Review approved a build and the TestFlight link went on the website. When
+   the 0.3.0 build is approved for testers: the mail to the outside tester (item 2), and submit 30000.208.
 4. Not holding anything: Google Play's warning that release builds are not optimised or obfuscated ("DEX code
    optimisation is below our threshold ... Obfuscation (0%)", to be fixed by February 2027: switch R8 on for the
    release build, with keep rules for the Capacitor plugins, and prove it on the emulator); Google's own badge for

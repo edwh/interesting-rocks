@@ -187,8 +187,10 @@ set the App Privacy answers back (the table above).
   "We couldn't verify ... your details don't match the information in your AdMob account" straight away, and again
   after "Check for updates", although the web server's log showed that Google had not yet fetched the file: those
   words come before its crawl, so look in the web server's log for a fetch of `/app-ads.txt` before changing
-  anything, and press "Verify app" in the app's settings again later. Until the app is verified and reviewed AdMob
-  shows it as "Requires review" with limited ad serving.
+  anything, and press "Verify app" in the app's settings again later. A crawler did fetch the file half an hour
+  later and the words stayed the same; the account's own page (Apps, app-ads.txt) explains it: "It may take up to 7
+  days before the Google crawler detects changes to domain URLs", and it lists no crawled address for any app until
+  then. Until the app is verified and reviewed AdMob shows it as "Requires review" with limited ad serving.
 - The iPhone's simulator in CircleCI uses only Google's sample application id and test unit, and simulators are test
   devices to Google, so it never asks for a real advert. A debug iPhone build made by hand has no kit unless it is
   synced with `IR_IOS_ADS=1` and given the sample id in its Info.plist (`node scripts/app/ios-ads.mjs info-plist`).
