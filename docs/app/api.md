@@ -74,6 +74,9 @@ Facts from outside, checked 8 December 2026:
 | E39 | `POST /v1/places` | account | 19.1 |
 | E40 | `GET /v1/me/places` | account | 19.2 |
 | E41 | `DELETE /v1/places/{id}` | account | 19.3 |
+| E42 | `GET /v1/review/places` | reviewer | 19.4 |
+| E43 | `POST /v1/review/places/decisions` | reviewer | 19.5 |
+| E44 | pages: `/review/places`, `/review/places/decide` (and the places part of `/rules`) | reviewer by cookie / anyone | 19.6 |
 
 E29 to E38 exist only while the server's `PHOTOS_ENABLED` is `1`; otherwise every one of them is 404 like any unknown path,
 and E03 carries no `features` (section 18). E39 to E44 exist only while `PLACES_ENABLED` is `1`, by the same rule (section 19).
@@ -1186,6 +1189,64 @@ list and the hash are cleared), and it is never listed or undone again. 200 `{ "
 or no longer the person's, so the server cannot tell a repeat from a stranger). Tests: SV-PLACE-06.
 
 Deleting the account (E21) does the same to each of its proposals (decision I-45). Tests: SV-PLACE-11.
+
+### 19.4 E42 `GET /v1/review/places?state=&cursor=&limit=`
+
+Reviewer (section 13). `state` `pending` (the default: senders neither muted nor the store reviewer's, oldest first) or
+`accepted` (newest decided first, released ones included); anything else is 400. `limit` 1 to 100, default 50; `next` is the
+cursor of the next page (`null` on the last; a server number for `pending`, `"<decidedAt>.<number>"` for `accepted`); a cursor the
+server did not give is 400. `pending` counts the whole queue.
+
+```json
+{ "places": [ { "item": "17", "id": "01a2554f-…", "placeId": "ir-01a2554f-…", "author": "a1b2c3", "state": "pending",
+                "reason": null, "layer": "plaques", "name": "Harbour wall plaque", "note": "Brass plaque on …", "flags": [],
+                "pos": { "lat": 54.12345, "lon": -3.23456, "method": "map" },
+                "fix": { "lat": 54.12361, "lon": -3.23411, "accuracyM": 9, "distanceM": 34, "bearing": 59 },
+                "day": "2026-12-08", "createdDay": "2026-12-08", "decidedDay": null, "dataVersion": "2026-11-30.286e0343",
+                "agreement": { "version": 1, "atDay": "2026-12-08" },
+                "nearby": [ { "id": "artwork-88", "name": "Seal on the slipway", "layer": "artwork", "distM": 64, "bearing": null } ],
+                "history": { "accepted": 0, "rejected": 0, "pending": 1, "reports": 1, "accountDays": 0 },
+                "others": [ { "name": "Lifeboat bell", "layer": "plaques", "distanceM": 22, "bearing": 0, "state": "pending", "author": "d4e5f6" } ],
+                "final": null, "about": null, "exportedIn": null, "removedIn": null } ],
+  "next": null, "pending": 1 }
+```
+
+`author` is the review handle (section 13), `null` once released, and then `history` is `null` too; `flags` names a web
+address, an email address or a phone number found in the note (`url`, `email`, `phone`); `fix` carries the distance (whole
+metres) and initial bearing (whole degrees) from the proposed position; `nearby` is the list the phone showed, and its `bearing`
+is always `null`: the phone sends no position for those places, only the distance. `others` are proposals of any account, pending
+or accepted, within 150 m of where this one stands (its accepted position once accepted), nearest first, with their accepted name,
+layer and position when accepted. Tests: SV-PLACE-07.
+
+### 19.5 E43 `POST /v1/review/places/decisions`
+
+Reviewer. One decision a request, body at most 4 KB: `{ "item": "17", "decision": "accept", "name": "Harbour wall plaque",
+"layer": "plaques", "lat": 54.12346, "lon": -3.23455, "about": "Brass plaque left of the harbour steps." }`.
+
+| `decision` | From | Effect |
+|---|---|---|
+| `accept` | `pending` | `accepted`, the final values written: `layer` the given one (any of the 18 layers, closed ones included), else the one sent; none is the item error `bad_layer`. `name` the given one (2 to 120 characters by the record's rule, else `bad_name`), else the sent one. `lat` and `lon` together (else `outside`), rounded to 5 decimals, inside the box (`outside`) and within 5 km of the sent position (`too_far`), else the sent position. `about` 0 to 1,000 characters on one line (`bad_about`); empty is none. |
+| `reject` | `pending` | `rejected`; `reason` required (`bad_reason`): `exists`, `unconfirmed`, `no_layer`, `private`, `outside`, `copied`, `rules`. |
+| `take_down` | `accepted` | `taken_down`, with a reason as `reject`; the final values stay. Once it was exported, the next export lists it in `removed`. |
+| `undo` | `accepted` or `rejected` | An accepted place back to `pending` while it is not exported and still has its sender (its final values go); a rejected one within 24 hours of the decision. Otherwise `cannot_undo`. A take-down cannot be undone. |
+
+Response 200 `{ "item": "17", "state": "accepted", "reason": null, "final": { "layer": …, "name": …, "pos": {…} }, "about": … }`, or
+200 `{ "item": "17", "error": "…" }` with an item error and nothing changed: `not_found`, `not_pending` (not in a state the decision
+applies to), `bad_decision`, `bad_reason`, `bad_layer`, `bad_name`, `outside`, `too_far`, `bad_about`, `cannot_undo`. A missing
+`item` or `decision`, or an `item` that is not a number, is 400. The sender is never told who decided; E40 shows the state, the
+reason and the final values. Muting is E24 by the handle: the sender's pending proposals leave the queue and the notice at once,
+and their own answers do not change. Tests: SV-PLACE-08, 09.
+
+### 19.6 E44 pages
+
+| Path | Method | Behaviour |
+|---|---|---|
+| `/review/places` | GET | The tab Waiting (the queue as HTML, 20 a page): per place the name, the layer chosen or not sure, the position with its method and accuracy, where the phone was (distance, direction, accuracy), each with a `geo:` link (decision I-33); the places on the map nearby as the phone showed them, with the data version; other proposals nearby; the note with its text flags; the days seen and sent; the sender's handle and history; the form of E43 with name, layer (the 18, the sent one chosen), latitude, longitude and description filled; Accept; a reason and Not accept; Mute; and the reviewer's rejections of the last 24 hours with Undo. `?tab=accepted`: the accepted places, newest decided first, each saying whether it is exported, with a reason and Take off the map, and Undo while not exported. |
+| `/review/places/decide` | POST | Form (`item`, `decision`, `name`, `layer`, `lat`, `lon`, `about`, `reason`, `back`, `csrf`): E43, then back to the tab with the result. An empty name or position keeps the sent one. CSRF, origin and `Referrer-Policy: same-origin` as the other review forms. |
+| `/rules` | GET | Anyone, while photos or places are on: the rules for photos (while photos are on), then the part for places (`page.rules.places_*`, while places are on). |
+
+Every review page (`/review`, `/review/suggestions`, `/review/photos`, `/review/flags`, `/review/places`) has the tab "New places"
+while places are on. The page draws no image. Session, cookie and CSRF as in section 16. Tests: SV-PLACE-07.
 
 ## Tests
 

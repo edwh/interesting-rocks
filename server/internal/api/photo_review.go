@@ -34,20 +34,32 @@ func init() {
 			{Pattern: "GET /review/flags", Who: Anyone, Page: true, Handler: s.reviewPhotosPage(true)},
 			{Pattern: "POST /review/photos/decide", Who: Anyone, Page: true, Handler: s.reviewForm(s.reviewPhotoDecideForm)},
 			{Pattern: "GET /review/photos/{key}/{size}", Who: Anyone, Page: true, Handler: s.reviewPhotoImage},
-			{Pattern: "GET /rules", Who: Anyone, Page: true, Handler: s.rulesPage},
 		}
+	})
+	RegisterFeature("rules", func(s *Server) []Route {
+		if !s.Cfg.PhotosEnabled && !s.Cfg.PlacesEnabled {
+			return nil
+		}
+		return []Route{{Pattern: "GET /rules", Who: Anyone, Page: true, Handler: s.rulesPage}}
 	})
 }
 
-// rulesPage is /rules (photos.md 9.3): the rules for photos, for anybody, with the owner's contact. It exists only
-// while photos are on, like everything else of photos: with them off nobody can send a photo, the app links to it
-// from nowhere, and the server answers exactly as before photos.
+// rulesPage is /rules (photos.md 9.3, new-places.md 6): the rules for photos while photos are on and the part for
+// places while places are on, for anybody, with the owner's contact. It exists only while one of them is on: with
+// both off nobody can send either, the app links to it from nowhere, and the server answers exactly as before.
 func (s *Server) rulesPage(w http.ResponseWriter, r *http.Request) {
 	p := web.Page{Title: webtext.Get("page.rules.title")}
-	for _, k := range []string{"own", "place", "people", "private", "content", "name", "enforce"} {
-		p.Paragraphs = append(p.Paragraphs, webtext.Get("page.rules."+k))
+	if s.Cfg.PhotosEnabled {
+		for _, k := range []string{"own", "place", "people", "private", "content", "name", "enforce"} {
+			p.Paragraphs = append(p.Paragraphs, webtext.Get("page.rules."+k))
+		}
+		p.Paragraphs = append(p.Paragraphs, webtext.Format("page.rules.report", "contact", s.Cfg.OwnerContactEmail))
 	}
-	p.Paragraphs = append(p.Paragraphs, webtext.Format("page.rules.report", "contact", s.Cfg.OwnerContactEmail))
+	if s.Cfg.PlacesEnabled {
+		for _, k := range []string{"head", "seen", "private", "copy", "enforce", "report"} {
+			p.Paragraphs = append(p.Paragraphs, webtext.Get("page.rules.places_"+k))
+		}
+	}
 	web.Render(w, http.StatusOK, p)
 }
 
@@ -242,7 +254,9 @@ func (s *Server) reviewPhotosPage(flags bool) http.HandlerFunc {
 			web.Render(w, http.StatusInternalServerError, web.Page{Title: webtext.Get("page.review.photo.title")})
 			return
 		}
-		web.RenderPhotoPage(w, web.BuildPhotoPage(in))
+		page := web.BuildPhotoPage(in)
+		page.PlacesTab = web.PlacesTab(s.Cfg.PlacesEnabled)
+		web.RenderPhotoPage(w, page)
 	}
 }
 
@@ -254,6 +268,8 @@ func backTo(r *http.Request) string {
 		return "/review/photos"
 	case "flags":
 		return "/review/flags"
+	case "places":
+		return "/review/places"
 	}
 	return "/review"
 }

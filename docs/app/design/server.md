@@ -295,8 +295,9 @@ transaction, so a failure in one does not stop the rest. After the steps it runs
 | `photo_flags` | only while `PHOTOS_ENABLED=1`: decided (`kept`, `taken_down`) older than 180 days after the decision deleted; open ones kept | The privacy notice's promise for reports of photos. |
 | `PHOTO_DIR/files` | only while `PHOTOS_ENABLED=1`: a copy whose key has no `pending` or `accepted` row, and a half-written `.w-*`, deleted once over an hour old (file time, wall clock) | A delete that failed after a decision, or a crash between writing the copies and storing the row; the hour keeps an upload in flight safe. |
 | `PHOTO_DIR/tmp` | files older than an hour deleted at start (`Run`) and by the daily prune | An upload's temporary file lives only while its request runs. |
+| `proposals` | only while `PLACES_ENABLED=1`: `pending` older than 90 days becomes `expired` (`decided_at` the time of the prune); nothing is deleted by age | One reviewer; nothing waits for ever. The sender keeps seeing it with its state (`new-places.md` 4.6). |
 | `export_batches`, `corrections` | kept | Public in git once applied. |
-| `meta` rows `review_notice_*` | kept (four rows, six while photos are on, overwritten in place) | The review notice's state (8.6): times and server numbers, nothing about a person. |
+| `meta` rows `review_notice_*` | kept (four rows, six while photos are on, one more while places are on, overwritten in place) | The review notice's state (8.6): times and server numbers, nothing about a person. |
 | `sync_items` | tombstones kept for the account's life | Needed so a deletion is remembered after weeks offline. |
 | Roll-up window sweep | recompute places that have a report whose `day` crossed a window boundary since `meta.last_window_sweep` | Old logs age out of the status. |
 
@@ -635,7 +636,9 @@ The owner asked (10 December 2026): "Add email review notification, no more than
   pending photo of an account neither muted nor sandbox (`photo.CountQueue`, the photo queue's own rule) numbered above the photo
   counted up to, and an accepted photo with an open report numbered above the report counted up to (`photo.CountFlagged`; the mail
   counts photos, not reports). A part that returns to the queue by an undo, or by unmuting its author, is not new (it came in
-  before), and neither is anything the reviewer does; the same holds for photos and reports of photos.
+  before), and neither is anything the reviewer does; the same holds for photos and reports of photos. While `PLACES_ENABLED=1`, one
+  more kind (`new-places.md` 4.5): a pending proposal of an account neither muted nor sandbox (`places.CountQueue`, the place
+  queue's own rule) numbered above the proposal counted up to; an undo back to pending is not new.
 - *Due* is: `REVIEW_NOTICE_MINUTES` (60) have passed since the last notice, and five minutes (`RetryAfter`) since the last try that
   failed or was held back. After a notice none goes for the hour however much arrives; what arrives meanwhile is in the next one.
 - Nothing new: nothing is sent, however long the queue. It is not an hourly reminder.
@@ -652,7 +655,7 @@ The owner asked (10 December 2026): "Add email review notification, no more than
 restart reads them, so it neither repeats a notice nor loses one. No migration. The only window is a crash between the send and the
 write of the state: the next check would then send that notice again. While photos are on, two more rows,
 `review_notice_photo_seq` and `review_notice_flag_seq`, are written with the others; with photos off they are neither read for
-anything nor written, so the meta table holds what it held before photos.
+anything nor written, so the meta table holds what it held before photos. While places are on, `review_notice_place_seq` likewise.
 
 **First run.** With no state, nothing was ever told, so everything that waits counts as new: if anything waits, the first check sends one
 notice that tells all of it (once); if nothing waits, nothing is sent and nothing is written. So after an upgrade nobody is mailed about
@@ -670,7 +673,7 @@ sign-in may need (I-19). Held back, it waits like a failed send. Each send attem
 subject "Interesting Rocks: {n} new items to review" (n = new report items and suggestions together); the heading; one paragraph with how
 many are new and how many wait in all, report items and suggestions named apart only where there are both ("Newly arrived: 2 report items
 and 1 data source suggestion. Waiting in all: 7 report items and 1 data source suggestion."); with photos the kinds that are not 0,
-in the order report items, suggestions, photos, reported photos, two joined by `mail.notice.and` and more by `mail.notice.list` ("1
+in the order report items, suggestions, photos, reported photos, new places (`mail.notice.places_*`), two joined by `mail.notice.and` and more by `mail.notice.list` ("1
 report item, 1 photo and 1 reported photo"), and n counts them all; a button and the plain link to
 `PUBLIC_URL/review`; "at most once an hour, and only when something new has come in"; who it goes to; the footer of the other mails. It
 holds counts only: no note or detail text, no place name, id or position, no reporter's address or handle. Log lines name the kind and

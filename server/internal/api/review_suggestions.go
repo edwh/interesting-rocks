@@ -117,7 +117,9 @@ func (s *Server) reviewSuggestionsPage(w http.ResponseWriter, r *http.Request) {
 		web.Render(w, http.StatusInternalServerError, web.Page{Title: webtext.Get("page.review.suggestions.title")})
 		return
 	}
-	web.RenderSuggestions(w, web.BuildSuggestionsPage(items, status, more, q.Get("done"), review.CSRF(s.Secret, sess.Cookie)))
+	page := web.BuildSuggestionsPage(items, status, more, q.Get("done"), review.CSRF(s.Secret, sess.Cookie))
+	page.PlacesTab = web.PlacesTab(s.Cfg.PlacesEnabled)
+	web.RenderSuggestions(w, page)
 }
 
 // reviewSuggestionsForm is POST /review/suggestions (fields id and status, after the session, origin and CSRF

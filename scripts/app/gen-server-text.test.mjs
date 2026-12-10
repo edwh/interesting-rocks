@@ -14,6 +14,8 @@ test('ST-SERVERTEXT-01 only the mail and page keys are copied, in catalogue orde
   assert.ok(keys.includes('page.signin.button'))
   assert.ok(keys.includes('photo.reason.blurry'), 'the reject reasons are shared with the photo review page')
   assert.ok(!keys.some((k) => k.startsWith('photo.') && !k.startsWith('photo.reason.')), 'other photo words stay in the app')
+  assert.ok(keys.includes('place_mine.reason.exists'), 'the reasons a place is not accepted are shared with the New places review page')
+  assert.ok(!keys.some((k) => k.startsWith('place_mine.') && !k.startsWith('place_mine.reason.')), 'other words of a proposal stay in the app')
   assert.ok(!keys.some((k) => k.startsWith('signin.') || k.startsWith('map.')), 'app words stay in the app')
   const order = Object.keys(catalogue).filter((k) => keys.includes(k))
   assert.deepEqual(keys, order)
