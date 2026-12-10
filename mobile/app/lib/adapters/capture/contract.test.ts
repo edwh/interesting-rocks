@@ -7,7 +7,7 @@ import { readJpeg, type RedrawFn } from '@rocks/core/photos'
 import { makeTestJpeg, type TestJpeg } from '@rocks/core/photos/jpeg.testkit'
 import { createBrowserCapture } from './browser'
 import { FakeCapture } from './fake'
-import { CHOOSE_OPTIONS, TAKE_OPTIONS, createPhoneCapture, problemOf, type CameraLike, type PluginMedia } from './phone'
+import { CHOOSE_OPTIONS, TAKE_OPTIONS, createPhoneCapture, mediaShape, problemOf, type CameraLike, type MediaShape, type PluginMedia } from './phone'
 
 const blob = (b: Uint8Array): Blob => new Blob([b as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' })
 const bytesOf = async (d: PhotoData): Promise<Uint8Array> => new Uint8Array(await d.arrayBuffer())
@@ -118,5 +118,28 @@ describe('the capture port', () => {
     expect(await f.capture('library')).toEqual({ ok: false, problem: 'too_small' })
     expect(await f.capture('library')).toEqual({ ok: false, problem: 'cancelled' })
     expect(f.calls).toEqual(['camera', 'library', 'library'])
+  })
+
+  it('AU-PHOTO-05 the debug report of a plugin answer gives its shape and never a position or a whole path [REQ-22][REQ-14]', async () => {
+    const exif = { Orientation: '1', Make: 'Google', GPSLatitude: '51/1,30/1,1234/100', GPSLatitudeRef: 'N', GPSLongitude: '2/1,7/1,0/1', GPSLongitudeRef: 'W' }
+    const seen: MediaShape[] = []
+    const { cam } = plugin({ choose: async () => ({ results: [{ webPath: 'https://localhost/_capacitor_file_/data/user/0/app/cache/IMG_secret.jpg', metadata: { format: 'jpeg', exif } }] }) })
+    const port = createPhoneCapture({
+      load: async () => ({ p: cam }),
+      read: async () => blob(jpeg(1600, 1200, { orientation: 6, gps: { lat: 51.51234, lon: -2.11667 } })),
+      redraw: redrawn,
+      inspect: (s) => seen.push(s),
+    })
+    expect((await port.capture('library')).ok).toBe(true)
+    expect(seen).toHaveLength(1)
+    const s = seen[0] as MediaShape
+    expect(s).toMatchObject({ source: 'library', webPath: 'https://localhost/_capacitor_file_/….jpg', exifType: 'object', exifTags: 'Make,Orientation', exifGpsTags: 4, exifOrientation: '1', format: 'jpeg', head: 'ff d8 ff e0', jpegWidth: 1600, jpegHeight: 1200, jpegOrientation: 6, jpegGps: true })
+    const text = JSON.stringify(s)
+    for (const leak of ['51/1', '1234/100', '2/1,7/1', '51.5', '-2.1', 'GPSLatitude', 'IMG_secret', 'data/user']) expect(text).not.toContain(leak)
+    // A string exif (the plugin's declared type) is read the same way; a failing report never stops the photo.
+    const str = mediaShape('camera', { webPath: 'x', metadata: { exif: JSON.stringify({ Orientation: 6 }) } }, jpeg(800, 600))
+    expect(str).toMatchObject({ exifType: 'string', exifTags: 'Orientation', exifOrientation: '6', webPath: '(1 characters, no scheme)' })
+    const throwing = createPhoneCapture({ load: async () => ({ p: cam }), read: async () => blob(jpeg(1600, 1200)), redraw: redrawn, inspect: () => { throw new Error('x') } })
+    expect((await throwing.capture('library')).ok).toBe(true)
   })
 })
