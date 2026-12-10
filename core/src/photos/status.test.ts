@@ -80,7 +80,7 @@ describe('what a person is told about their own photo (photos.md section 2 step 
   })
 
   it('CU-PHOTO-03 the credit name: 2 to 40 letters, digits, spaces and . - \', no email and no web address [REQ-22]', () => {
-    for (const ok of ['Jo', 'Jo Bloggs', "Anne-Marie O'Neill", 'J. R. Smith', 'Zoë Ångström', 'Rocks 4 ever', 'Ōkubo Tarō', 'Siân Lloyd']) {
+    for (const ok of ['Jo', 'Jo Bloggs', "Anne-Marie O'Neill", 'J. R. Smith', 'Zoë Ångström', 'Rocks 4 ever', 'Ōkubo Tarō', 'Siân Lloyd', 'Anne-Marie O’Neill']) {
       expect(checkCredit(ok), ok).toEqual({ ok: true, credit: ok.normalize('NFC') })
     }
     expect(checkCredit('  Jo Bloggs\t')).toEqual({ ok: true, credit: 'Jo Bloggs' })
