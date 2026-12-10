@@ -35,5 +35,6 @@ function report(p: CardPhoto): void {
 </script>
 
 <template>
-  <PhotoViewerView v-if="photos.length" :photos="photos" :index="props.index" @close="emit('close')" @report="report" />
+  <!-- drawn once the place is read, so the tapped photo's place in the list counts the data's own photos before people's -->
+  <PhotoViewerView v-if="photos.length && data.state.value !== 'loading'" :photos="photos" :index="props.index" @close="emit('close')" @report="report" />
 </template>

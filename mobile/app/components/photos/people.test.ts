@@ -111,6 +111,12 @@ describe('people\'s photos on the card (CT-PHOTO-04)', () => {
     expect(w.get('[data-testid=card-credit]').text()).toBe('Photo: Ada L., CC BY-SA 4.0, via Interesting Rocks')
     const report = w.get('[data-testid=viewer-report]')
     expect(report.text()).toBe(t('photo_flag.button'))
+    // opened again at a person's photo, with the answer already kept: it opens on that photo, not before the data's own load
+    const again = mount(PhotoViewer, { props: { placeId: PLACE, index: 3 }, ...app.mountOptions })
+    wrappers.push(again)
+    await flushPromises()
+    expect(again.get('h2').text()).toBe(t('viewer.count', { i: 4, n: 5 }))
+    expect(again.get('[data-testid=viewer-photo]').attributes('src')).toBe('https://rocks.example.org/photos/k2-d.jpg')
     await report.trigger('click')
     const ui = useUiStore()
     expect(ui.layers.at(-1)).toMatchObject({ kind: LAYER.FLAG, key: 'k1', props: { photoKey: 'k1', author: 'auth-a' } })
