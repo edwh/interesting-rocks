@@ -4,7 +4,27 @@ Decision I-22 (`design/decisions.md`). Written 9 December 2026. There is no Mac 
 the pipeline and the iPhone paths of the app were written by reading, and are proved by CircleCI on a Mac and by
 TestFlight on a real iPhone.
 
+## 0.4.0 is with App Review (10 December 2026, 14:36 UTC)
+
+Version **0.4.0, build 40000.361**, the first with photos from people (`design/photos.md`): the camera library
+linked, the three purpose strings, the privacy manifest naming photos and the name a person is credited with.
+Built by pipeline 70 on `main` (commit cdcfa2d, on which `make verify` had passed at 09:29) in 7 minutes, the
+twelfth Mac run, at 09:30 UTC; processed by 09:41; with the internal testers at once and sent to Beta App Review
+for outside testers. Its submission waited for two things the API cannot do or prove. The App Privacy answers
+("Photos or Videos", "Name") exist only on the website: the owner, travelling without his own Apple device, had
+the lead session sign in for him (his password and the code Apple texted him were his to give; `store/app-store.md`
+section 13), and they were published at 14:32. And a published photo from a person, for the reviewer to find
+"Report this photo" under: one was put on the Angel of the North by the operator at the owner's word, with its
+source and licence recorded (the same section). Then, through the API: the App Store version 0.4.0, "What's new"
+("New: add photos to a visit log. Take a photo or choose one from your phone. Each photo is checked before anyone
+else sees it, then shown on the place with your name. You can report a photo, or hide one person's photos."), the
+build, the review notes with their paragraph on photos; Apple found nothing missing; **submitted for review at
+14:36:45 UTC**, to be released automatically. NOT tried on a real iPhone or iPad by anyone of this project: the
+camera question and its refusal, the photo picker with a real HEIC photo, an upload on a mobile connection. Apple's
+reviewer is the first to try them; the server's switch turns photos off for every app at once if they misbehave.
+
 ## 0.3.2 is on the App Store (10 December 2026, 08:29 UTC)
+
 
 Apple approved version 0.3.2 by 08:29 UTC (read every five minutes), about an hour after it was submitted; the
 release being automatic, it went on the App Store at once, in every country and region but mainland China. The

@@ -1,15 +1,15 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-10 December 2026, 12:15 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
+10 December 2026, 14:40 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
 first; the sections after it are the day's history and say when each was true.
 
 ## In one paragraph
 
 The app is public on both stores, free, in every country (the App Store all but mainland China). On Google Play
 version 0.4.0 (40000) has been live since 12:11 on 10 December 2026: photos from people on a visit log, checked by
-the owner before anyone else sees them. On the App Store version 0.3.2 (30200) is live; the iPhone build of
-0.4.0 is in TestFlight and waits for three things only the owner can do (below) before it is submitted. The
+the owner before anyone else sees them. On the App Store version 0.3.2 (30200) is live; version 0.4.0
+has been with App Review since 14:36 on 10 December. The
 server is live at https://interesting-rocks.org at 0.4.0 with photos switched on, and serves place data
 `2026-11-30.3.0b88d728` (119,573 places, 18 layers); it mails the reviewers when something new waits for review,
 at most once an hour. Proposing a place the map does not have (REQ-23) is designed and built as far as its
@@ -18,7 +18,7 @@ private repository (remote `app`). No advertisement is served yet: Google has no
 account, and until it does its consent kit offers no form for the app, so the app asks Google for nothing and the
 strip shows the app's own line.
 
-## Where it stands now (10 December, 12:15)
+## Where it stands now (10 December, 14:40)
 
 **Live.** Android 0.4.0 on Google Play: production, open testing and internal testing, published at 12:11 on 10
 December (0.3.2 at 06:34, 0.3.1 at 05:09; `play-release.md`; Google's Deep links page says "All links working"). iPhone and iPad 0.3.2,
@@ -120,18 +120,17 @@ lists ten choices made for the owner. Where it stands (10 December, 12:15):
   account at 11:52 (the update over 0.3.2, a photo taken and one chosen, both stored and shown as waiting to be
   checked, removed again), sent to Google at 11:53 with the declarations of `store/play-declarations.md` section
   19, and published at 12:11 on production and open testing (`play-release.md`). Every rating stayed as it was.
-- **iPhone and iPad:** build 40000.361 (pipeline 70, the twelfth Mac run) is with the internal testers and with
-  Beta App Review for outside testers. NOT submitted to the App Store. It waits for the owner: (a) to try "Take a
-  photo" and "Choose from phone" on his own iPhone (the picker with a real HEIC photo, the camera question and
-  its refusal, and an upload on a mobile connection cannot be proved without a real phone; on 10 December he
-  wrote that he is outside the UK and cannot take a photo, so this stays unproved); (b) DONE without him, at
-  his word ("Find a second photo of somewhere, with suitable rights, and do it yourself"): since 13:55 on 10
-  December the Angel of the North carries one photo from "a person", by Nadia Wahab, CC BY-SA 4.0, from
-  Wikimedia Commons, put there by the operator (`store/app-store.md` section 13; `requirements.md` reading 33;
-  the private `hosting.md` says how, and how to take it away); (c) to sign in again in the visible Apple browser, because the App Privacy answers ("Photos or
-  Videos", "Name") can only be changed on App Store Connect's website (the API has nothing for them: tried). Then:
-  the answers of `store/app-store.md` section 13, the App Store version 0.4.0 with that build, and its review
-  notes with the name of the place that has the published photo.
+- **iPhone and iPad:** build 40000.361 (pipeline 70, the twelfth Mac run) is with the internal testers, with Beta
+  App Review for outside testers, and, since 14:36 on 10 December, with App Review as version 0.4.0, to be
+  released automatically (`ios-release.md`; `store/app-store.md` section 13). What it had waited for: the App
+  Privacy answers ("Photos or Videos", "Name"), which exist only on Apple's website: the owner, travelling, had
+  the lead session sign in for him (he gave his password and the code Apple texted him: 14:25), and they were
+  published at 14:32; and a published photo from a person for the reviewer to find: one was put on the Angel of
+  the North by the operator at his word (`requirements.md`, reading 33). A background command of the lead session
+  waits for Apple's answer (`node ios/wait-review-v.mjs 0.4.0 40000.361`). NOT tried on a real iPhone or iPad:
+  the camera question and its refusal, the picker with a real HEIC photo, an upload on a mobile connection.
+  Apple's website session in the visible browser ends about eight hours after 14:25: anything else that only
+  the website can do must be done before then, or needs him again.
 - **Comments** (stage B of `design/photos.md`) are not built; the owner was told that adding places comes first.
 
 **Adding a place the map does not have** (the owner, 9 December: "For later: submit a new place. User should
@@ -191,7 +190,8 @@ owner can sign in again, but everything so far has gone through Apple's API); `n
 
 **Next, in this order.**
 
-1. iPhone and iPad 0.4.0: the three things from the owner, then the submission ("Photos on a visit log" above).
+1. iPhone and iPad 0.4.0: Apple's answer. Approved, it is released by itself: check the store page and say so in
+   `ios-release.md`. Refused, or something asked: read it, fix what it names, answer.
 2. Adding a place: finish and release it ("Adding a place" above).
 3. Photos on a visit log: follow the build plan in `design/photos.md`, section 16; the dependencies (Uppy, the
    camera plugin) are added by whoever runs the build, between steps (decision I-16).

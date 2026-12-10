@@ -434,4 +434,13 @@ says it was made smaller. It was sent through the app's upload route under an ac
 again, is in the private `hosting.md`. So the notes' "(place)" is: tap List, search for Angel, open Angel of the
 North, swipe to the last photo.
 
-Entered: (not yet).
+Entered, 10 December 2026: the two App Privacy answers on the website at 14:31 and 14:32 UTC (above), in a browser
+session the owner opened for it that day (his password and the texted code were his to give, and he gave them:
+"You trigger the text, I'll give you the code."); the paragraph on photos added to the App Review notes through the
+API at 14:34, with the place filled in ("tap List, type Angel in its search box, open Angel of the North, swipe to
+the last photo") and a sentence that no camera or photo-library permission is asked before "Take a photo" or
+"Choose from phone" is tapped; the age rating read and left as it was (Apple's new questions on shared location,
+social media for under-13s and dating are each answered No). Version 0.4.0 with build 40000.361 was submitted for
+review at 14:36:45 UTC, to be released automatically (`ios-release.md`). Not entered, because the app is not
+offered there: Apple's two new declarations for mainland China (a security assessment, and AI-generated content),
+which the App Compliance page shows as "Missing Info".
