@@ -11,6 +11,8 @@
 # (IR_RELEASE_SERVER_URL and IR_RELEASE_DATA_URL override them); IR_TILE_URL is left unset.
 # The privacy notice inside the app is filled with the owner's values (mobile/modules/privacy.ts), the ones the live
 # server's /privacy page shows; each OWNER_* variable already set overrides its default here.
+# The sign-in link (decision I-39): the release claims https://<host>/signin, so that the emailed link opens the app.
+# The host is the release server's; IR_LINK_HOST overrides it (set to empty, the release claims no link at all).
 # Adverts (decision I-38, docs/app/ads-release.md): IR_ADMOB_APP_ID (the app's AdMob application id, into the manifest)
 # and IR_ADMOB_BANNER_ID (the banner unit, into the web build) are both set, or neither. Neither: the release carries
 # no advertising kit at all, and the merged-manifest check below refuses any trace of it. Both: the release carries
@@ -25,6 +27,8 @@ export IR_UPLOAD_PROPERTIES=${IR_UPLOAD_PROPERTIES:-$HOME/interesting-rocks-keys
 export IR_BUILD=release
 export IR_SERVER_URL=${IR_RELEASE_SERVER_URL:-https://interesting-rocks.org}
 export IR_DATA_URL=${IR_RELEASE_DATA_URL:-https://interesting-rocks.org/data/}
+if [ -z "${IR_LINK_HOST+x}" ]; then IR_LINK_HOST=$(printf '%s' "$IR_SERVER_URL" | sed -E 's#^https://([^/:]+).*$#\1#'); fi
+export IR_LINK_HOST
 export OWNER_NAME=${OWNER_NAME:-Hibbert IT Services}
 export OWNER_CONTACT_EMAIL=${OWNER_CONTACT_EMAIL:-hello@interesting-rocks.org}
 export OWNER_MAILER_NAME=${OWNER_MAILER_NAME:-our own mail server}
@@ -74,8 +78,27 @@ grep -q "^targetSdkVersion:'36'" <<< "$BADGING" || bad "targetSdk is not 36"
 grep -q 'application-debuggable' <<< "$BADGING" && bad "the APK is debuggable"
 grep -q 'ACCESS_BACKGROUND_LOCATION' <<< "$BADGING" && bad "ACCESS_BACKGROUND_LOCATION is requested"
 TREE=$("$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK")
-grep -q 'usesCleartextTraffic.*=(type 0x12)0xffffffff' <<< "$TREE" && bad "usesCleartextTraffic is true"
-grep -q 'debuggable.*=(type 0x12)0xffffffff' <<< "$TREE" && bad "debuggable is true"
+# aapt2 writes a true attribute as "=true" (the older aapt wrote "=(type 0x12)0xffffffff"): both are read.
+TRUE='=(true|\(type 0x12\)0xffffffff)'
+grep -Eq "usesCleartextTraffic[^=]*$TRUE" <<< "$TREE" && bad "usesCleartextTraffic is true"
+grep -Eq "debuggable[^=]*$TRUE" <<< "$TREE" && bad "debuggable is true"
+
+# The sign-in link (decision I-39): the APK's own manifest claims https://<IR_LINK_HOST>/signin, verified; and that
+# host's /.well-known/assetlinks.json names the certificate this APK is signed with (the upload key; Google Play signs
+# what it hands out with the app signing key, which the same file must name too: docs/app/play-release.md).
+if [ -n "$IR_LINK_HOST" ]; then
+  grep -Fq "android:host(0x01010028)=\"$IR_LINK_HOST\"" <<< "$TREE" || bad "the APK's manifest does not claim the sign-in link's host $IR_LINK_HOST"
+  grep -Fq 'android:path(0x0101002a)="/signin"' <<< "$TREE" || bad "the APK's manifest does not claim the path /signin"
+  grep -Eq "autoVerify[^=]*$TRUE" <<< "$TREE" || bad "the APK's sign-in link filter does not ask Android to verify it (autoVerify)"
+  if LINKS=$(curl -fsS -m 20 "https://$IR_LINK_HOST/.well-known/assetlinks.json" 2>/dev/null); then
+    grep -Fq "$APK_SHA" <<< "$LINKS" || bad "https://$IR_LINK_HOST/.well-known/assetlinks.json does not name this APK's signing certificate ($APK_SHA): the link would open the browser"
+    grep -Fq "\"$APP_ID\"" <<< "$LINKS" || bad "https://$IR_LINK_HOST/.well-known/assetlinks.json does not name the package $APP_ID"
+  else
+    bad "could not read https://$IR_LINK_HOST/.well-known/assetlinks.json (the sign-in link is verified against it)"
+  fi
+else
+  echo "the release claims NO sign-in link: IR_LINK_HOST is empty"
+fi
 
 # The advertising kit (decision I-38): the merged manifest has exactly the kit the ids asked for (none without them;
 # the application id given, with them), and the APK's own manifest agrees about the advertising-ID permission.
