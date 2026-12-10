@@ -223,8 +223,10 @@ since commit "Adverts are asked for only once Google's consent form has been ans
 advert.
 
 **The advertising account's browser is signed out** (10 December): Google ended its session between about 16:49
-and 16:57, some 21 hours after the owner signed in, with the keep-alive running; the account chooser shows both
-logins "Signed out" and gives no reason. The owner was told at once. Only he can sign in again (his password and
+and 16:57, with the keep-alive running; the account chooser shows both logins "Signed out" and gives no reason.
+That is about a day after the session began (the session of the owner's other app, which shares the browser,
+says its profile was made from another browser's at about 17:00 on 9 December; it did nothing there either), so
+a limit of a day on that login is the likeliest cause, not proved. The owner was told at once. Only he can sign in again (his password and
 Google's own checks). Until he does, nobody of this project can read the account's home page, so its approval
 cannot be watched there (Google mails him when it is approved), and "Verify app" and the policy centre wait.
 Another way to see that the account has been approved, with no browser: the release build on the emulator in the
