@@ -523,6 +523,33 @@ describe('MapController: my position', () => {
     expect(s.map.getCenter().lat).toBeCloseTo(51.51, 4)
   })
 
+  it('CT-MAP-26b never moves to a position outside the map\'s area, however many arrive, and follows as before once one is inside it [REQ-06]', () => {
+    const s = setup({ saved: { lat: 54, lon: -2, zoom: 6 } })
+    s.c.setFix(fix(40.7128, -74.006), null)
+    s.c.setFollow('centre')
+    const at = () => ({ lat: s.map.getCenter().lat, lon: s.map.getCenter().lng, zoom: s.map.getZoom() })
+    const before = at()
+    expect(before.lat).toBeCloseTo(54, 3) // not sent to the corner of the map's limit
+    expect(before.zoom).toBe(6)
+    for (let i = 1; i <= 3; i++) {
+      s.clock.advance(2000)
+      s.c.setFix(fix(40.7128 + i * 0.001, -74.006), null)
+      expect(at()).toEqual(before)
+    }
+    s.map.setZoom(7, { animate: false }) // a zoom ends with the map where the person put it
+    expect(s.map.getCenter().lat).toBeCloseTo(54, 2)
+    // the person has travelled to Kendal: the button follows them as today
+    s.c.setFollow('off')
+    s.clock.advance(2000)
+    s.c.setFix(fix(54.328, -2.7285), null)
+    s.c.setFollow('centre')
+    expect(s.map.getCenter().lat).toBeCloseTo(54.328, 4)
+    expect(s.map.getZoom()).toBe(15)
+    s.clock.advance(2000)
+    s.c.setFix(fix(54.33, -2.73), null)
+    expect(s.map.getCenter().lat).toBeCloseTo(54.33, 4)
+  })
+
   it('CT-MAP-27 keeps following through a zoom by hand, at the zoom the person chose, and still stops on a drag [REQ-06]', () => {
     const s = setup({ saved: { lat: 52, lon: -1, zoom: 10 } })
     s.c.setFix(fix(51.5, -2.5), null)

@@ -82,6 +82,27 @@ export const GB_BOUNDS: [[number, number], [number, number]] = [[49.9, -8.2], [6
 /** The map cannot be dragged far from Britain and Ireland, where the places and the overview map are (K7): the data's own box with room round it. */
 export const MAX_PAN_BOUNDS: [[number, number], [number, number]] = [[47.5, -14], [63.5, 6]]
 
+function outside(box: [[number, number], [number, number]], lat: number, lon: number): boolean {
+  const [[s, w], [n, e]] = box
+  return lat < s || lat > n || lon < w || lon > e
+}
+
+/**
+ * A position the map cannot show (ux.md S-04, far from the places): the person is a long way from the places, so the
+ * centre button shows the whole country with a note instead of going to them and following.
+ */
+export function outsideMapArea(lat: number, lon: number): boolean {
+  return outside(MAX_PAN_BOUNDS, lat, lon)
+}
+
+/** A point outside the data's own box (the near Continent, the open sea): the empty map says where the places are (S-03). */
+export function outsidePlacesArea(lat: number, lon: number): boolean {
+  return outside(GB_BOUNDS, lat, lon)
+}
+
+/** The whole country, as at the first start: where a person far from the places is shown them. */
+export const COUNTRY_VIEW = { kind: 'fit', bounds: GB_BOUNDS, padding: 16 } as const
+
 export interface SavedView {
   lat: number
   lon: number

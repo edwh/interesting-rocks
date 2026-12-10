@@ -26,7 +26,7 @@ import { LIGHT_PALETTE, readPalette } from './pinSprites'
 import type { Palette } from './pinSprites'
 import { itemCount, unpackItems } from './protocol'
 import type { MapItem, PinFilter } from './protocol'
-import { MAX_PAN_BOUNDS, ViewSaver, clusterZoom, drawOrder, liftPan, nextDrawMode, paddedBbox, sidePan, startView, withSelected } from './rules'
+import { MAX_PAN_BOUNDS, ViewSaver, outsideMapArea, clusterZoom, drawOrder, liftPan, nextDrawMode, paddedBbox, sidePan, startView, withSelected } from './rules'
 import type { DrawMode, SavedView, SelectedPin } from './rules'
 
 export type ClusterPort = Pick<ClusterClient, 'filter' | 'clusters' | 'expand' | 'dispose'>
@@ -615,6 +615,9 @@ export class MapController {
   private centreOn(fix: Fix, start: boolean): void {
     const map = this.map
     if (map === null) return
+    // A position the map cannot show (far from the places, S-04): the map's limit would pull it back to its nearest
+    // corner, at every position. It stays where it is; the app says why and shows the whole country (LocateFlow).
+    if (outsideMapArea(fix.lat, fix.lon)) return
     this.programmatic = true
     const zoom = start ? Math.max(map.getZoom(), FOLLOW_MIN_ZOOM) : map.getZoom()
     map.setView(this.besidePanel([fix.lat, fix.lon], zoom), zoom, { animate: !this.d.reducedMotion() })

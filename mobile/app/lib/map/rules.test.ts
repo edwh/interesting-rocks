@@ -5,8 +5,11 @@ import { FakeClock } from '@rocks/core/ports'
 import { DOM_BACK, DOM_MAX } from './protocol'
 import type { MapItem } from './protocol'
 import {
+  COUNTRY_VIEW,
   GB_BOUNDS,
   MAX_PAN_BOUNDS,
+  outsideMapArea,
+  outsidePlacesArea,
   VIEW_KEY,
   ViewSaver,
   clusterZoom,
@@ -196,5 +199,39 @@ describe('withSelected', () => {
     const items = [place(1, 51), place(99, 52.2)]
     expect(withSelected(items, sel)).toHaveLength(2)
     expect(withSelected(items, null)).toBe(items)
+  })
+})
+
+describe('far from the places', () => {
+  it('CU-FAR-01 a position outside the box the map can show is outside the map\'s area: New York, Sydney, Madrid; Kendal, Paris and Brussels are not [REQ-06]', () => {
+    expect(outsideMapArea(40.7128, -74.006)).toBe(true)
+    expect(outsideMapArea(-33.87, 151.21)).toBe(true)
+    expect(outsideMapArea(40.42, -3.7)).toBe(true)
+    expect(outsideMapArea(54.328, -2.7285)).toBe(false)
+    expect(outsideMapArea(48.8566, 2.3522)).toBe(false)
+    expect(outsideMapArea(50.85, 4.35)).toBe(false)
+    // the edges of MAX_PAN_BOUNDS are inside
+    const [[s, w], [n, e]] = MAX_PAN_BOUNDS
+    expect(outsideMapArea(s, w)).toBe(false)
+    expect(outsideMapArea(n, e)).toBe(false)
+    expect(outsideMapArea(s - 0.01, w)).toBe(true)
+    expect(outsideMapArea(n, e + 0.01)).toBe(true)
+  })
+
+  it('CU-FAR-02 a point outside the data\'s own box is outside the places\' area: Paris, the sea west of Ireland; Kendal, Belfast and the North Sea off Northumberland are not [REQ-03]', () => {
+    expect(outsidePlacesArea(48.8566, 2.3522)).toBe(true)
+    expect(outsidePlacesArea(53.5, -14.5)).toBe(true)
+    expect(outsidePlacesArea(40.7128, -74.006)).toBe(true)
+    expect(outsidePlacesArea(54.328, -2.7285)).toBe(false)
+    expect(outsidePlacesArea(54.6, -5.93)).toBe(false)
+    expect(outsidePlacesArea(55.8, 1.0)).toBe(false)
+    const [[s, w], [n, e]] = GB_BOUNDS
+    expect(outsidePlacesArea(s, w)).toBe(false)
+    expect(outsidePlacesArea(n, e)).toBe(false)
+    expect(outsidePlacesArea(s - 0.01, w)).toBe(true)
+  })
+
+  it('CU-FAR-03 the whole-country view is the first start\'s view [REQ-03]', () => {
+    expect(COUNTRY_VIEW).toEqual(startView(null))
   })
 })
