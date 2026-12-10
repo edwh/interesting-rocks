@@ -111,7 +111,7 @@ branch on `error`. `field` (a dotted path such as `position.lat`) and `reason` (
 | 503 | `busy` | Server over its concurrent request cap; `Retry-After: 2` (photo uploads at once: `Retry-After: 30`, section 18.1). |
 | 409 | `photo_limit` | A photo limit (section 18.1): `reason` is `per_visit`, `total` or `pending`. |
 | 422 | `bad_image` | The photo is not a JPEG by its first bytes, is over 6000 px a side or 24 million pixels, or cannot be decoded. |
-| 422 | `agreement_outdated` | The photo record names another photo agreement than the one in force (`field` `agreement.version`, `reason` `outdated`). |
+| 422 | `agreement_outdated` | The photo record names another photo agreement than the one in force (`field` `agreement.version`, `reason` `bad_value`). |
 | 503 | `photos_full` | The server has no room for new photos; `Retry-After: 21600`. |
 
 **D-API-10. Client retry rule** (REQ-08; the outbox and the sync queue follow it; fixture `core/fixtures/auth/error-codes.json`
@@ -925,7 +925,8 @@ the wire contract of what the server has (build steps 1 to 4 of that file). Ever
 
 Account. Body `multipart/form-data`, at most 8 MB and 64 KB, in this order: the part `record` (JSON, at most 4 KB), then the part
 `file` (the JPEG, at most 8 MB). The body may take 120 s to arrive (not the 10 s of other routes). Fixtures:
-`core/fixtures/photos/records/` (record cases) and `core/fixtures/photos/images/` (pictures); their README has the rules.
+`core/fixtures/photos/records.json` (every record case, read by both the app's and the server's tests; its `about` holds
+the order of the checks) and `core/fixtures/photos/images/` (pictures).
 
 ```json
 { "v": 1, "id": "0193f0c2-7b1e-7c3a-9d4e-5a1b2c3d4f01",
@@ -941,11 +942,11 @@ Account. Body `multipart/form-data`, at most 8 MB and 64 KB, in this order: the 
 | `v`, `id`, `place`, `takenDay` | As the report's `v`, `id`, `place` (id, layer, name, pos) and `day` (section 8.0). |
 | `report` | Optional: the client id of the visit log the photo belongs to (a UUIDv7; the report need not have arrived). |
 | `source` | `camera` or `library`. |
-| `pos` | Optional. `lat`, `lon` (5 decimals), `accuracyM` (whole metres 0 to 100; required when `from` is `phone`), `from` `phone` or `file`. |
+| `pos` | Optional. `lat`, `lon` (5 decimals), `accuracyM` (whole metres 0 to 100; required when `from` is `phone`: absent there is 400 `missing`), `from` `phone` or `file`, and it must match `source`: `phone` for `camera`, `file` for `library` (else 422 `bad_value` on `pos.from`; a chosen photo never carries the phone's fix). |
 | `credit` | The name to credit: 2 to 40 characters after trimming, letters, digits, spaces and `. - '` (and `’`); so no email or web address. |
 | `licence` | `CC-BY-SA-4.0`. |
-| `agreement` | `version` must be the server's `PHOTO_AGREEMENT`, else 422 `agreement_outdated`; `atMs` when the person agreed. |
-| `sha256`, `bytes` | Of the file: 64 lower-case hexadecimal characters, and 1 to 8388608 (more is 413 `too_large` at once). The file must match both, else 422 `invalid` with `field` `sha256` or `bytes` and `reason` `mismatch`. |
+| `agreement` | `version` must be the server's `PHOTO_AGREEMENT`, else 422 `agreement_outdated` (`reason` `bad_value`); `atMs` when the person agreed, any positive integer (0 or less is 422 `out_of_range`: a phone with a wrong clock is not locked out). |
+| `sha256`, `bytes` | Of the file: 64 lower-case hexadecimal characters, and 1 to 8388608 (else 422 `invalid`, `out_of_range` on `bytes`, before the file is read; a body that really is larger is 413 `too_large`). The file must match both, else 422 `invalid` with `field` `sha256` or `bytes` and `reason` `mismatch`. |
 
 In order: the record is checked before the file is read. A photo of the account with the same `id` is answered at once, before
 the file is read (D-API-35): 200 with the stored item when the `sha256` is the same, 409 `id_conflict` otherwise. Then the server

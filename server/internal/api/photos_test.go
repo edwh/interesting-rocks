@@ -387,13 +387,13 @@ func TestPhotos_Upload(t *testing.T) {
 		}
 	})
 
-	t.Run("SV-PHOTO-05 by HTTP: a record declaring over 8 MB and a file over 8 MB are 413; over the pixel limit 422; a SHA-256 mismatch 422; nothing is left behind [REQ-22]", func(t *testing.T) {
+	t.Run("SV-PHOTO-05 by HTTP: a record declaring over 8 MB is 422 out_of_range, a file that is over 8 MB is 413; over the pixel limit 422; a SHA-256 mismatch 422; nothing is left behind [REQ-22]", func(t *testing.T) {
 		h := photosOn(t)
 		d := rkAccount(h, alice)
 		file := plainJPEG(t)
 		rec := photoRec(1, file)
 		rec["bytes"] = 8<<20 + 1
-		if r := upload(h, d.Token, rec, file); r.Status != 413 || r.Str("error") != "too_large" {
+		if r := upload(h, d.Token, rec, file); r.Status != 422 || r.Str("error") != "invalid" || r.Str("field") != "bytes" || r.Str("reason") != "out_of_range" {
 			t.Fatalf("declared 8 MB + 1: %d %s", r.Status, r.Raw)
 		}
 		big := append(append([]byte{}, file...), bytes.Repeat([]byte{0}, 8<<20+1-len(file))...)

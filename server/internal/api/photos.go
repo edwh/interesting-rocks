@@ -171,8 +171,6 @@ func recordFault(f *reports.Fault) *Error {
 		msg = "The photo record is missing a field or a field has the wrong type."
 	case f.Code == CodeAgreementOutdated:
 		msg = "The photo agreement has changed: agree to the new one first."
-	case f.Code == CodeTooLarge:
-		msg = "The photo is over 8 MB."
 	}
 	return &Error{Status: f.Status, Code: f.Code, Message: msg, Field: f.Field, Reason: f.Reason}
 }

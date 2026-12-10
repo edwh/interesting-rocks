@@ -83,11 +83,11 @@ func bad(field, reason string) {
 type obj = map[string]any
 
 // ValidateRecord decodes and checks an upload record at now, with agreement the version of the photo agreement in
-// force (PHOTO_AGREEMENT). The checks run in this order and the first failure is the answer (the fixtures under
-// core/fixtures/photos/records hold every case): v, id, place (id, layer, name, pos: the report model's rules),
-// report, takenDay (the report model's day rules), source, pos, credit, licence, agreement, sha256, bytes. A missing
-// field or a wrong JSON type is 400 bad_request; a bad value 422 invalid; an agreement other than the one in force 422
-// agreement_outdated; a declared size over 8 MB 413 too_large.
+// force (PHOTO_AGREEMENT). The checks run in this order and the first failure is the answer (the shared fixtures
+// core/fixtures/photos/records.json, which the app's tests read too, hold every case): v, id, place (id, layer, name,
+// pos: the report model's rules), report, takenDay (the report model's day rules), source, pos (then pos.from against
+// the source), credit, licence, agreement, sha256, bytes. A missing field or a wrong JSON type is 400 bad_request; a
+// bad value 422 invalid; an agreement other than the one in force 422 agreement_outdated, reason bad_value.
 func ValidateRecord(raw []byte, now time.Time, agreement int64) (r *Record, fault *reports.Fault) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
@@ -267,6 +267,10 @@ func check(input any, nowMs, agreement int64) *Record {
 
 	if v, ok := o["pos"]; ok {
 		r.Pos = checkPos(v)
+		// A taken photo carries the phone's fix, a chosen one only its file's (photos.md 2, step 5).
+		if want := map[string]string{"camera": "phone", "library": "file"}[r.Source]; r.Pos.From != want {
+			bad("pos.from", "bad_value")
+		}
 	}
 
 	r.Credit = reports.CleanText(reqString(o, "credit", "credit"))
@@ -285,14 +289,12 @@ func check(input any, nowMs, agreement int64) *Record {
 	a := reqObj(o, "agreement", "agreement")
 	r.Agreement = reqInt(a, "version", "agreement.version")
 	if r.Agreement != agreement {
-		panic(failure{reports.Fault{Status: 422, Code: "agreement_outdated", Field: "agreement.version", Reason: "outdated"}})
+		panic(failure{reports.Fault{Status: 422, Code: "agreement_outdated", Field: "agreement.version", Reason: "bad_value"}})
 	}
+	// Any positive time: a phone with a wrong clock must not be locked out, and the row has its own time of arrival.
 	r.AgreedAtMs = reqInt(a, "atMs", "agreement.atMs")
-	if r.AgreedAtMs < reports.EarliestIDMs {
-		bad("agreement.atMs", "too_old")
-	}
-	if r.AgreedAtMs > nowMs+dayMs {
-		bad("agreement.atMs", "in_future")
+	if r.AgreedAtMs < 1 {
+		bad("agreement.atMs", "out_of_range")
 	}
 
 	sum := reqString(o, "sha256", "sha256")
@@ -302,18 +304,15 @@ func check(input any, nowMs, agreement int64) *Record {
 	_, _ = hex.Decode(r.SHA256[:], []byte(sum))
 
 	r.Bytes = reqInt(o, "bytes", "bytes")
-	if r.Bytes < 1 {
+	if r.Bytes < 1 || r.Bytes > MaxFileBytes { // a body that really is too large is still 413 (Spool)
 		bad("bytes", "out_of_range")
-	}
-	if r.Bytes > MaxFileBytes {
-		panic(failure{reports.Fault{Status: 413, Code: "too_large", Field: "bytes", Reason: "out_of_range"}})
 	}
 	return r
 }
 
 // checkPos is section 5: the types of lat, lon, accuracyM (optional, an integer) and from, then lat and lon rounded to
 // 5 decimals within -90 to 90 and -180 to 180, from one of phone and file, accuracyM 0 to 100 and required from the
-// phone.
+// phone (absent there: 400 missing, as any required field). The caller then checks from against the source.
 func checkPos(v any) *Pos {
 	o, ok := v.(map[string]any)
 	if !ok {
@@ -339,7 +338,7 @@ func checkPos(v any) *Pos {
 	}
 	p.From = oneOf(from, PosFroms, "pos.from")
 	if p.AccuracyM == nil && p.From == "phone" {
-		bad("pos.accuracyM", "accuracy_required")
+		bad("pos.accuracyM", "missing")
 	}
 	if p.AccuracyM != nil && (*p.AccuracyM < 0 || *p.AccuracyM > reports.FixAccuracyMaxM) {
 		bad("pos.accuracyM", "out_of_range")
