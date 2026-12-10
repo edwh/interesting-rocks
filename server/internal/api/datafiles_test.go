@@ -68,4 +68,23 @@ func TestDataRoutes(t *testing.T) {
 			t.Fatalf("unset: %d", r.Status)
 		}
 	})
+
+	t.Run("SV-DATA-23 the file Apple reads for the sign-in link through the server: JSON for an hour naming the team's app, with no redirect and to anyone; 404 with no team id [REQ-07]", func(t *testing.T) {
+		h := testutil.New(t, testutil.WithEnv(map[string]string{"APPLE_TEAM_ID": "ABCDE12345", "APP_ID": "org.example.rocks"}))
+		for _, m := range []string{"GET", "HEAD"} {
+			r := h.Do(m, "/.well-known/apple-app-site-association", "", nil)
+			if r.Status != 200 || r.Header.Get("Content-Type") != "application/json" || r.Header.Get("Cache-Control") != "public, max-age=3600" || r.Header.Get("Location") != "" {
+				t.Fatalf("%s: %d %v %s", m, r.Status, r.Header, r.Raw)
+			}
+			if m == "GET" && (!strings.Contains(string(r.Raw), `"appIDs":["ABCDE12345.org.example.rocks"]`) || !strings.Contains(string(r.Raw), `"/":"/signin"`)) {
+				t.Fatalf("%s", r.Raw)
+			}
+			if m == "HEAD" && len(r.Raw) != 0 {
+				t.Fatalf("HEAD has a body: %s", r.Raw)
+			}
+		}
+		if r := testutil.New(t).Do("GET", "/.well-known/apple-app-site-association", "", nil); r.Status != 404 {
+			t.Fatalf("unset: %d", r.Status)
+		}
+	})
 }

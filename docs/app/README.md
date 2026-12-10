@@ -103,6 +103,7 @@ server reads):
 | `RATE_DEVICES_PER_HOUR`, `MAX_INFLIGHT`, `MAX_DOWNLOADS` | registrations an hour; requests and downloads at once |
 | `REVIEWER_EMAILS`, `REVIEW_EMAIL` | the reviewers' allow-list; the app-store reviewer's address |
 | `APP_ID`, `ASSETLINKS_FINGERPRINTS`, `ASSETLINKS_DEBUG_FINGERPRINT` | Android App Links |
+| `APPLE_TEAM_ID` | the iPhone and iPad app's claim on the sign-in link (`/.well-known/apple-app-site-association`) |
 | `CORS_ORIGINS`, `MIN_APP_VERSION` | the WebView origins; the oldest app version served |
 | `LOG_LEVEL`, `ROCKS_TEST_CLOCK_FILE` | logging; a clock file for browser tests (test only) |
 

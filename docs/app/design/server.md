@@ -688,6 +688,7 @@ Environment variables only; no values here. Lists are comma separated. Booleans 
 | `MIN_APP_VERSION` | empty | Below it, `/v1` is 426. |
 | `APP_ID` | `io.github.edwh.interestingrocks` | |
 | `ASSETLINKS_FINGERPRINTS`, `ASSETLINKS_DEBUG_FINGERPRINT` | empty | |
+| `APPLE_TEAM_ID` | empty | The Apple developer team's id (ten capital letters and digits). Empty: `/.well-known/apple-app-site-association` is 404 and the sign-in link opens the web page on an iPhone (decision I-39). |
 | `MAX_INFLIGHT` | `32` | |
 | `MAX_DOWNLOADS` | `6` | |
 | `RATE_MAIL_PER_HOUR` | `300` | The overall mail ceiling. |

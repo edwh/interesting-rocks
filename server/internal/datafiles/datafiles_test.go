@@ -324,3 +324,40 @@ func TestAssetLinks(t *testing.T) {
 		}
 	})
 }
+
+func TestAppleAppSiteAssociation(t *testing.T) {
+	t.Run("SV-DATA-14 TestAppleAssociation_Json: the app's identifier (team and bundle id) claims the sign-in link's path and no other [REQ-07]", func(t *testing.T) {
+		b, ok := AppleAppSiteAssociation(" ABCDE12345 ", "io.github.edwh.interestingrocks")
+		if !ok {
+			t.Fatal("not built")
+		}
+		var v struct {
+			Applinks struct {
+				Details []struct {
+					AppIDs     []string            `json:"appIDs"`
+					Components []map[string]string `json:"components"`
+				} `json:"details"`
+			} `json:"applinks"`
+		}
+		if err := json.Unmarshal(b, &v); err != nil {
+			t.Fatal(err)
+		}
+		d := v.Applinks.Details
+		if len(d) != 1 || strings.Join(d[0].AppIDs, ",") != "ABCDE12345.io.github.edwh.interestingrocks" || len(d[0].Components) != 1 || d[0].Components[0]["/"] != "/signin" {
+			t.Fatalf("%s", b)
+		}
+		// nothing else is claimed: no web credentials, no app clips, no wildcard path
+		if strings.Contains(string(b), "webcredentials") || strings.Contains(string(b), "appclips") || strings.Contains(string(b), "*") {
+			t.Fatalf("claims more than the sign-in link: %s", b)
+		}
+	})
+
+	t.Run("SV-DATA-15 TestAppleAssociation_404WhenUnset: no team id, or no app id, means no file [REQ-07]", func(t *testing.T) {
+		if _, ok := AppleAppSiteAssociation("", "io.github.edwh.interestingrocks"); ok {
+			t.Fatal("built with no team id")
+		}
+		if _, ok := AppleAppSiteAssociation("ABCDE12345", " "); ok {
+			t.Fatal("built with no app id")
+		}
+	})
+}

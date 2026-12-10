@@ -225,6 +225,39 @@ type target struct {
 	Prints      []string `json:"sha256_cert_fingerprints"`
 }
 
+// AppleAppSiteAssociation builds /.well-known/apple-app-site-association, the file an iPhone or iPad reads to learn
+// that the emailed sign-in link (PUBLIC_URL/signin?t=...) opens the app: one entry for the app's identifier, which
+// is the Apple team's id, a dot, and the bundle id (the same as the Android application id here), claiming the
+// path /signin and nothing else. ok is false when either part is missing: the path must then answer 404.
+func AppleAppSiteAssociation(teamID, appID string) (body []byte, ok bool) {
+	teamID, appID = strings.TrimSpace(teamID), strings.TrimSpace(appID)
+	if teamID == "" || appID == "" {
+		return nil, false
+	}
+	type component struct {
+		Path    string `json:"/"`
+		Comment string `json:"comment"`
+	}
+	type detail struct {
+		AppIDs     []string    `json:"appIDs"`
+		Components []component `json:"components"`
+	}
+	var doc struct {
+		Applinks struct {
+			Details []detail `json:"details"`
+		} `json:"applinks"`
+	}
+	doc.Applinks.Details = []detail{{
+		AppIDs:     []string{teamID + "." + appID},
+		Components: []component{{Path: "/signin", Comment: "the emailed sign-in link opens the app"}},
+	}}
+	b, err := json.Marshal(doc)
+	if err != nil {
+		return nil, false
+	}
+	return b, true
+}
+
 // AssetLinks builds /.well-known/assetlinks.json: one statement for appID with the release fingerprints, and one
 // for appID + ".dev" with the debug fingerprint when it is set. Fingerprints are upper-cased. ok is false when
 // there is no fingerprint at all: the path must then answer 404, not an empty list that claims nothing.
