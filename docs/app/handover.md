@@ -1,7 +1,7 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-10 December 2026, 06:10 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
+10 December 2026, 06:35 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
 first; the sections after it are the day's history and say when each was true.
 
 ## In one paragraph
@@ -20,7 +20,7 @@ advertisement is served yet: Google has not approved the firm's advertising acco
 consent kit offers no form for the app, so the app asks Google for nothing and the strip shows the app's own
 line.
 
-## Where it stands now (10 December, 06:10)
+## Where it stands now (10 December, 06:35)
 
 **Live.** Android 0.3.1 on Google Play: production, open testing and internal testing, published at 05:09 on 10
 December (`play-release.md`; Google's Deep links page for it says "All links working"). iPhone and iPad 0.3.0,
@@ -103,9 +103,30 @@ for the iPhone build, which waits until Apple has answered on 0.3.1.
 to building photo upload."; REQ-22). Designed in `design/photos.md` (decisions I-29, I-41 to I-43): up to four
 photos on a visit log, taken or chosen, made small on the phone, uploaded once with Uppy, checked by the owner
 before anyone else sees them, shown on the place with credit under CC BY-SA 4.0, with reporting and hiding as the
-stores require, all behind a switch on the server. Its build plan is section 16 of that file. Being built by
-agents of the lead session: the words (step 5) on this branch, and the server's photo package and upload (steps 1
-and 2) on the branch `photos-server` in its own checkout. Its section 17 lists ten choices made for the owner.
+stores require, all behind a switch on the server. Its build plan is section 16 of that file; its section 17
+lists ten choices made for the owner. Where the build stands (10 December, 06:35), by the plan's step numbers:
+
+- Done on this branch: 5 (the words: 139 texts and the privacy notice's section on photos) and 6 (the packages
+  `@uppy/core`, `@uppy/xhr-upload` and `@capacitor/camera` with the native projects, licence lists and the
+  iPhone's purpose strings; the phone's photo queue, upload and records). Nothing of it shows in the app, and
+  nothing is sent, until the server says photos are on.
+- Done on the branch `photos-server` (its own checkout, `../goldsworthy-map-photos`; not merged): 1 and 2 (the
+  image checks and copies, the upload, own photos, limits, the disk budget; with photos switched off a deploy
+  changes only the database's schema to 5).
+- Being built by agents of the lead session: 3 and 4 on `photos-server` ("photos-server-2": review pages,
+  reports of photos, the rules page, account deletion, the notice's counts); 7 and 8 on this branch
+  ("photos-app-2": the camera and the picker, the agreement, the Photos row in Log a visit, own photos).
+- Then: 9 (other people's photos on the card, reporting, hiding), the merge of the two branches, 10 (browser tests
+  against the real server), 12 (emulator), 13 (one iPhone build), 14 (release: the server first, then the app,
+  with the store declarations of `design/photos.md` section 13).
+- To settle when the two branches are merged (found by the agents comparing their work): (a) the server's record
+  checks follow the app's shared fixtures `core/fixtures/photos/records.json` in the seven cases where they
+  differ (a phone position without accuracy is 400 missing; `pos.from` must match the source; the agreement's
+  reason word; any positive agreement time; a declared size over 8 MB is 422), the typographic apostrophe stays
+  allowed in a credit name on both sides, and the server's own folder of record fixtures goes; (b) both branches
+  added the same four error codes to `core/src/api/errors.ts` and `error-codes.json`; (c) an upload from the
+  WebView does not carry the app's own User-Agent, so the server's minimum-version answer (426) never reaches
+  it: the upload must name the app's version in a header the server reads.
 
 **CircleCI is for the iPhone and iPad build only** (the owner, 10 December: "Android should be testable locally,
 don't need that. CI is only for IOS test and build."). A push starts nothing there. The gate for everything else
