@@ -49,6 +49,7 @@ describe('ROUTE and LAYER constants', () => {
       AGREE: 'agree',
       FLAG: 'flag',
       PROPOSE: 'propose',
+      COMMENT: 'comment',
     })
     expect(LAYER_KIND).toEqual({
       welcome: 'sheet',
@@ -66,6 +67,7 @@ describe('ROUTE and LAYER constants', () => {
       agree: 'full',
       flag: 'full',
       propose: 'full',
+      comment: 'full',
     })
     expect(Object.keys(LAYER_KIND).sort()).toEqual(Object.values(LAYER).sort())
   })

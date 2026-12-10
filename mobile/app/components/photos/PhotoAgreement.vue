@@ -3,21 +3,31 @@
 // means, the promises, links to the rules and the licence deed, the name to be credited with, "I agree" and "Not now". The
 // tap on "I agree" is the act of agreeing; there is no box to tick. The name is checked by the credit rule (core
 // checkCredit) before "I agree" is emitted with it. Drawn from props; it never writes.
+// With `topic: 'comments'` it is the agreement for comments (ux.md S-27, comments.md 2.3): the same layout and name field
+// with the comment_agree.* words (the name's rule words stay photo_agree.name_bad) and test ids starting comment-agree.
 import { computed, ref, useId, watch } from 'vue'
 import { checkCredit } from '@rocks/core/photos'
-import { t } from '@rocks/core/text'
+import { t, type TextKey } from '@rocks/core/text'
 import ExtLink from '~/components/place/ExtLink.vue'
 
-/** The licence deed (decision I-42). */
+/** The licence deed (decision I-42; comments share it, I-48). */
 const LICENCE_DEED ='https://creativecommons.org/licenses/by-sa/4.0/'
 
-const props = withDefaults(defineProps<{ name?: string; rulesUrl?: string | null; changed?: boolean; busy?: boolean }>(), {
-  name: '',
-  rulesUrl: null,
-  changed: false,
-  busy: false,
-})
+const props = withDefaults(
+  defineProps<{ name?: string; rulesUrl?: string | null; changed?: boolean; busy?: boolean; topic?: 'photos' | 'comments' }>(),
+  {
+    name: '',
+    rulesUrl: null,
+    changed: false,
+    busy: false,
+    topic: 'photos',
+  },
+)
 const emit = defineEmits<{ agree: [name: string]; later: [] }>()
+
+const prefix = props.topic === 'comments' ? 'comment_agree' : 'photo_agree'
+const w = (k: string): string => t(`${prefix}.${k}` as TextKey)
+const id = props.topic === 'comments' ? 'comment-agree' : 'photo-agree'
 
 const uid = useId()
 const typed = ref(props.name)
@@ -40,40 +50,40 @@ function agree(): void {
 </script>
 
 <template>
-  <div class="agree" data-testid="photo-agree">
-    <p v-if="changed" class="note" role="status" data-testid="photo-agree-changed">{{ t('photo_agree.changed') }}</p>
-    <p>{{ t('photo_agree.check') }}</p>
-    <p>{{ t('photo_agree.licence') }}</p>
-    <p>{{ t('photo_agree.means') }}</p>
-    <p>{{ t('photo_agree.remove') }}</p>
-    <p class="promise">{{ t('photo_agree.promise_head') }}</p>
+  <div class="agree" :data-testid="id">
+    <p v-if="changed" class="note" role="status" :data-testid="`${id}-changed`">{{ w('changed') }}</p>
+    <p>{{ w('check') }}</p>
+    <p>{{ w('licence') }}</p>
+    <p>{{ w('means') }}</p>
+    <p>{{ w('remove') }}</p>
+    <p class="promise">{{ w('promise_head') }}</p>
     <ul class="promises">
-      <li>{{ t('photo_agree.promise_own') }}</li>
-      <li>{{ t('photo_agree.promise_people') }}</li>
-      <li>{{ t('photo_agree.promise_rules') }}</li>
+      <li>{{ w('promise_own') }}</li>
+      <li>{{ w('promise_people') }}</li>
+      <li>{{ w('promise_rules') }}</li>
     </ul>
     <p class="links">
-      <ExtLink v-if="rulesUrl" :href="rulesUrl" data-testid="photo-agree-rules">{{ t('photo_agree.rules_link') }}</ExtLink>
-      <ExtLink :href="LICENCE_DEED" data-testid="photo-agree-licence">{{ t('photo_agree.licence_link') }}</ExtLink>
+      <ExtLink v-if="rulesUrl" :href="rulesUrl" :data-testid="`${id}-rules`">{{ w('rules_link') }}</ExtLink>
+      <ExtLink :href="LICENCE_DEED" :data-testid="`${id}-licence`">{{ w('licence_link') }}</ExtLink>
     </p>
     <label class="field" :for="`${uid}-name`">
-      <span class="label">{{ t('photo_agree.name_label') }}</span>
+      <span class="label">{{ w('name_label') }}</span>
       <input
         :id="`${uid}-name`"
         v-model="typed"
         type="text"
         autocomplete="name"
         maxlength="80"
-        data-testid="photo-agree-name"
+        :data-testid="`${id}-name`"
         :aria-invalid="bad"
         :aria-describedby="`${uid}-hint`"
       />
-      <span :id="`${uid}-hint`" class="hint">{{ t('photo_agree.name_hint') }}</span>
-      <span v-if="bad" class="warn" role="alert" data-testid="photo-agree-name-bad">{{ t('photo_agree.name_bad') }}</span>
+      <span :id="`${uid}-hint`" class="hint">{{ w('name_hint') }}</span>
+      <span v-if="bad" class="warn" role="alert" :data-testid="`${id}-name-bad`">{{ t('photo_agree.name_bad') }}</span>
     </label>
     <div class="foot">
-      <button type="button" class="primary" data-testid="photo-agree-yes" :disabled="busy" @click="agree">{{ t('photo_agree.agree') }}</button>
-      <button type="button" class="btn" data-testid="photo-agree-later" @click="emit('later')">{{ t('photo_agree.later') }}</button>
+      <button type="button" class="primary" :data-testid="`${id}-yes`" :disabled="busy" @click="agree">{{ w('agree') }}</button>
+      <button type="button" class="btn" :data-testid="`${id}-later`" @click="emit('later')">{{ w('later') }}</button>
     </div>
   </div>
 </template>

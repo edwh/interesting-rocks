@@ -25,10 +25,11 @@ const FILE_OF: Readonly<Record<string, string>> = {
   [LAYER.AGREE]: 'PhotoAgreeLayer',
   [LAYER.FLAG]: 'PhotoFlagLayer',
   [LAYER.PROPOSE]: 'AddPlaceLayer',
+  [LAYER.COMMENT]: 'AddCommentLayer',
 }
 
 const loaders = import.meta.glob(
-  '../**/{WelcomeSheet,MenuSheet,FiltersSheet,ListSheet,PlaceCardSheet,WhichPlaceSheet,PhotoViewer,WhichWay,LogVisitLayer,PickPositionBar,OfferLayer,PhotoAgreeLayer,PhotoFlagLayer,AddPlaceLayer}.vue',
+  '../**/{WelcomeSheet,MenuSheet,FiltersSheet,ListSheet,PlaceCardSheet,WhichPlaceSheet,PhotoViewer,WhichWay,LogVisitLayer,PickPositionBar,OfferLayer,PhotoAgreeLayer,PhotoFlagLayer,AddPlaceLayer,AddCommentLayer}.vue',
 ) as Record<string, () => Promise<{ default: Component }>>
 
 const loaderOf = (kind: string): (() => Promise<{ default: Component }>) | undefined => {
