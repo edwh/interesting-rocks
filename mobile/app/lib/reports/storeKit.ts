@@ -6,6 +6,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import type { Pinia } from 'pinia'
 import type { Services, UserStore } from '@rocks/core/ports'
 import { PhotoOutbox } from '@rocks/core/photos'
+import { PlaceOutbox } from '@rocks/core/proposals'
 import { ReportOutbox } from '@rocks/core/reports'
 import { SERVICES_KEY } from '~/composables/useServices'
 import { ACCOUNT_ACCESS_KEY } from '~/lib/account/access'
@@ -30,7 +31,7 @@ export interface StoreEnv {
   global: { plugins: Pinia[]; provide: Record<symbol, unknown> }
 }
 
-export async function makeStoreEnv(o: { configured?: boolean; signedIn?: boolean; userOpen?: boolean; photos?: boolean } = {}): Promise<StoreEnv> {
+export async function makeStoreEnv(o: { configured?: boolean; signedIn?: boolean; userOpen?: boolean; photos?: boolean; places?: boolean } = {}): Promise<StoreEnv> {
   const { services, fakes } = fakeServices({}, { serverUrl: o.configured === false ? '' : 'https://rocks.example.org/' })
   fakes.clock.advance(NOW)
   const user = await openUserStore(openWasmDb(await loadSqliteForTests(), { strict: true }), NOW)
@@ -60,6 +61,17 @@ export async function makeStoreEnv(o: { configured?: boolean; signedIn?: boolean
     enabled: () => access.photosOn.value,
   })
   access.photosOn.value = o.photos === true
+  // Places the person adds (new-places.md section 3): the outbox over the same database; on only when asked for.
+  access.places = new PlaceOutbox({
+    store: user,
+    api,
+    clock: fakes.clock,
+    log,
+    account: () => who(),
+    enabled: () => access.placesOn.value,
+    trigger: () => access.sync.trigger('enqueue'),
+  })
+  access.placesOn.value = o.places === true
   // The phone holds the rows of the account the fake signs in as, as after its sign-in: signed out, its reports still show.
   await user.setSync('marks.account', `acct-${access.signedInAs}`)
   const app = createApp({ render: () => null })

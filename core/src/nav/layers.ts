@@ -18,6 +18,8 @@ export const LAYER = {
   AGREE: 'agree',
   /** "Report this photo" over the photo viewer (photos.md section 9.2). */
   FLAG: 'flag',
+  /** Add a place, the form (new-places.md section 2 step 5, ux.md S-26). */
+  PROPOSE: 'propose',
 } as const
 
 export type LayerKind = (typeof LAYER)[keyof typeof LAYER]
@@ -38,6 +40,7 @@ export const LAYER_KIND: Readonly<Record<LayerKind, LayerStyle>> = {
   offer: 'full',
   agree: 'full',
   flag: 'full',
+  propose: 'full',
 }
 
 export interface LayerEntry {
