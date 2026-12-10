@@ -1,7 +1,7 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-10 December 2026, 21:36 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
+10 December 2026, 23:25 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
 first; the sections after it are the day's history and say when each was true.
 
 ## In one paragraph
@@ -11,10 +11,9 @@ The app is public on both stores, free, in every country (the App Store all but 
 Play since 12:11 and on the App Store since 15:38 on 10 December 2026. Version 0.5.0 (50000), with which a
 signed-in person can add a place the map does not have (REQ-23), has been live on Google Play since 16:54 and
 on the App Store since 19:25 on 10 December. Version 0.6.0 (60000), cut at 20:33 on 10 December (commit
-377a752), has been live on Google Play since 21:34 and was submitted to Apple at 21:10, where it is with App
-Review: comments on a place (REQ-22's second stage), and what the owner asked for that evening after trying
-0.5.0 on his phone (the note of an added place is published and may be edited first; the layer rows of Add a
-place). The server is
+377a752), has been live on Google Play since 21:34 and on the App Store since 23:25: comments on a place
+(REQ-22's second stage), and what the owner asked for that evening after trying 0.5.0 on his phone (the note of
+an added place is published and may be edited first; the layer rows of Add a place). The server is
 live at https://interesting-rocks.org at 0.6.0 (since 20:38) with photos, adding places and, since 20:54,
 comments switched on, and serves place data
 `2026-11-30.3.0b88d728` (119,573 places, 18 layers); it mails the reviewers when something new waits for review,
@@ -24,11 +23,11 @@ pushed as `main` of the private repository (remote `app`). No advertisement is s
 approved the firm's advertising account, and until it does its consent kit offers no form for the app, so the app
 asks Google for nothing and the strip shows the app's own line.
 
-## Where it stands now (10 December, 21:36)
+## Where it stands now (10 December, 23:25)
 
 **Live.** Android 0.6.0 on Google Play: production, open testing and internal testing, published at 21:34 on 10
-December (0.5.0 at 16:54, 0.4.0 at 12:11, 0.3.2 at 06:34, 0.3.1 at 05:09; `play-release.md`; Google's Deep links page says "All links working"). iPhone and iPad 0.5.0,
-build 50000.364, on the App Store since 19:25 on 10 December (0.4.0 at 15:38; `ios-release.md`, `store/app-store.md`):
+December (0.5.0 at 16:54, 0.4.0 at 12:11, 0.3.2 at 06:34, 0.3.1 at 05:09; `play-release.md`; Google's Deep links page says "All links working"). iPhone and iPad 0.6.0,
+build 60000.367, on the App Store since 23:25 on 10 December (0.5.0 at 19:25, 0.4.0 at 15:38; `ios-release.md`, `store/app-store.md`):
 `https://apps.apple.com/gb/app/interesting-rocks/id6845099286`. The server at 0.6.0 (redeploys 5 to 10 in the
 private `hosting.md`): it answers the two files that let the emailed sign-in link open the app
 (`/.well-known/assetlinks.json` and `/.well-known/apple-app-site-association`), it sends the review notice, its
@@ -208,7 +207,8 @@ made for the owner. Where it stands (10 December, 16:45):
 don't need that. CI is only for IOS test and build."). A push starts nothing there. The gate for everything else
 is `make verify` on this machine: it passed in full on the commit that holds the released 0.3.1 app and the
 server with the review notice (10 December, 05:05), on the 0.3.2 commit (05:52), on the photos commit (09:29)
-and on the 0.5.0 commit (16:26). Mac runs so far: 13 of the `ios-testflight` workflow.
+on the 0.5.0 commit (16:26) and on the 0.6.0 commit (20:53). Mac runs so far: 14 of the `ios-testflight`
+workflow.
 
 **The review notice** (the owner, 10 December: "Add email review notification, no more than once per hour";
 decision I-40, `design/server.md` 8.6). Live since 04:46 on 10 December. One mail to each reviewer's address when
@@ -263,7 +263,7 @@ the browser was signed out, and is not to be started again until the owner has s
 
 **Next, in this order.**
 
-1. (Done: version 0.5.0 with adding a place is live on both stores and the website says so.)
+1. (Done: versions 0.5.0, adding a place, and 0.6.0, comments, are live on both stores and the website says so.)
 2. Download figures: the owner asked "How many downloads so far?" at about 20:10 on 10 December and was told
    that neither store had any yet (Google Play: "Data is not yet available"; Apple's sales reports ended on 9
    December, the day before the app went on sale, and App Analytics said "Not Enough Data"), with what the
@@ -304,7 +304,8 @@ the browser was signed out, and is not to be started again until the owner has s
    layer rows of adding a place, photos, no crash), sent to Google at 21:10 and published at 21:34 on
    production and open testing in all 178 countries (nothing raised; `play-release.md`); the website's home page
    says so since 21:36; the iPhone and iPad build
-   60000.367 (pipeline 94, the fourteenth Mac run) was submitted to App Review at 21:10 (`ios-release.md`). To
+   60000.367 (pipeline 94, the fourteenth Mac run) was submitted to App Review at 21:10, taken into review by
+   23:08 and approved by 23:25: it is on the App Store (`ios-release.md`); the reviewer raised nothing. To
    switch comments off: take the line out of the server's settings and restart the unit; the apps then hide
    them. Seen in the release check: when "Add a comment" sends a signed-out person to sign in, the comment is
    saved after it but 0.6.0 goes back to the map, not to the place's card (mended in the source for the next

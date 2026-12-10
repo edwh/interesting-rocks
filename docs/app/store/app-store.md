@@ -517,4 +517,5 @@ Store Connect:
 - **What's new**: as quoted in `ios-release.md`.
 
 Version 0.6.0 with build 60000.367 was submitted for review at 21:10:36 UTC on 10 December 2026, to be released
-automatically (`ios-release.md`). Apple found nothing missing when the version was added to the submission.
+automatically (`ios-release.md`). Apple found nothing missing when the version was added to the submission, took
+it into review by 23:08 and approved it by 23:25; the reviewer raised nothing.

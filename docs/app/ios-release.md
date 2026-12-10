@@ -4,7 +4,13 @@ Decision I-22 (`design/decisions.md`). Written 9 December 2026. There is no Mac 
 the pipeline and the iPhone paths of the app were written by reading, and are proved by CircleCI on a Mac and by
 TestFlight on a real iPhone.
 
-## 0.6.0 is with App Review (10 December 2026, 21:10 UTC)
+## 0.6.0 is on the App Store (10 December 2026, 23:25 UTC)
+
+Apple took version 0.6.0 into review by 23:08 UTC and approved it by 23:25 (read every five minutes), two and a
+quarter hours after it was submitted; the release being automatic, it went on the App Store at once, in every
+country and region but mainland China. The reviewer raised nothing, reported neither the example comment nor the
+example photo, and left nothing waiting on the server. With it, comments are in the released app on both stores.
+How it was made and sent:
 
 Version **0.6.0, build 60000.367**: comments on a place (`design/comments.md`), and the changes to adding a place
 that the owner asked for on trying 0.5.0 (the note is published and may be edited first, under rules of version 2;
