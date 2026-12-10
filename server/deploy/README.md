@@ -64,8 +64,10 @@ waits 120 s between two reads of it (`client_body_timeout`); Caddy sets no limit
 `servers { timeouts { read_body } }`, which must then be at least 130s. The public photo files `/photos/...` and the
 rules page `/rules` go to the server like every other path: nothing else is needed for them. Caddy applies every
 `request_body` whose matcher fits a request, so the 300 KB one is written with a matcher that leaves `/v1/photos` out.
-Neither example has been run against a live proxy here: check a copy with `caddy validate --config Caddyfile` or
-`nginx -t` before using it.
+The Caddy example was parsed by Caddy 2.11.7 on 10 December 2026 (`caddy adapt --config Caddyfile --adapter
+caddyfile`, which reads the file and loads nothing): it gives two body caps, 300 KB and 9 MB, each with its own
+matcher. Neither example has been run in front of the server with photos: check a copy with `caddy validate --config
+Caddyfile` or `nginx -t` before using it, and send one photo through it.
 
 **The live proxy is changed by hand at release.** The proxy entry on the live machine is not this file and no deploy
 step edits it. Before `PHOTOS_ENABLED=1` is set there, make the same change to that entry (the upload's 9 MB cap,
