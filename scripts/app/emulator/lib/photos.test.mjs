@@ -23,14 +23,14 @@ const half = (g) => g.map((row) => [...row].reverse()).reverse()
 const house = grid(10, 10, (x, y) => (y === 3 && x > 2 && x < 8 ? ROOF : y === 7 && x === 5 ? DOOR : W))
 const fixture = grid(12, 9, (x, y) => (y === 0 && x === 0 ? RED : y === 0 && x === 11 ? YELLOW : y < 4 ? SKY : GRASS))
 
-test('ST-EMPHOTO-01 the camera scene is upright when the door is below the roof, turned after a quarter or half turn, unknown without them [REQ-22]', () => {
+test('ST-EMPHOTO-01 the camera scene is upright when the door is below the roof, turned after a quarter or half turn, unknown without them [REQ-15]', () => {
   assert.equal(judgeUpright(house, 'camera').verdict, 'upright')
   assert.equal(judgeUpright(turn(house), 'camera').verdict, 'turned')
   assert.equal(judgeUpright(half(house), 'camera').verdict, 'turned')
   assert.equal(judgeUpright(grid(4, 4, () => W), 'camera').verdict, 'unknown')
 })
 
-test('ST-EMPHOTO-02 the fixture picture is upright only with sky above grass, red top left and yellow top right [REQ-22]', () => {
+test('ST-EMPHOTO-02 the fixture picture is upright only with sky above grass, red top left and yellow top right [REQ-15]', () => {
   assert.equal(judgeUpright(fixture, 'fixture').verdict, 'upright')
   assert.equal(judgeUpright(turn(fixture), 'fixture').verdict, 'turned')
   assert.equal(judgeUpright(half(fixture), 'fixture').verdict, 'turned')
@@ -38,7 +38,7 @@ test('ST-EMPHOTO-02 the fixture picture is upright only with sky above grass, re
   assert.deepEqual(centroid(grid(2, 2, () => W), () => false), null)
 })
 
-test('ST-EMPHOTO-03 a JPEG\'s segments and size are read, and metadata segments named; anything else is no JPEG [REQ-22][REQ-14]', () => {
+test('ST-EMPHOTO-03 a JPEG\'s segments and size are read, and metadata segments named; anything else is no JPEG [REQ-15]', () => {
   const seg = (m, data) => [0xff, m, (data.length + 2) >> 8, (data.length + 2) & 255, ...data]
   const sof = seg(0xc0, [8, 0x05, 0xdc, 0x07, 0xd0, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1])
   const plain = Buffer.from([0xff, 0xd8, ...seg(0xe0, [0x4a, 0x46, 0x49, 0x46, 0]), ...sof, ...seg(0xda, [3, 1, 0, 2, 0x11, 3, 0x11, 0, 0x3f, 0]), 0x12, 0xff, 0xd9])
@@ -49,7 +49,7 @@ test('ST-EMPHOTO-03 a JPEG\'s segments and size are read, and metadata segments 
   assert.equal(jpegSegments(Buffer.from('not a jpeg')).jpeg, false)
 })
 
-test('ST-EMPHOTO-04 the HEIC fixture is a HEIF still image: ftyp heic, a meta box, the frame in mdat [REQ-22]', () => {
+test('ST-EMPHOTO-04 the HEIC fixture is a HEIF still image: ftyp heic, a meta box, the frame in mdat [REQ-15]', () => {
   const heic = readFileSync(HEIC_FIXTURE)
   const top = boxes(heic).map((b) => b.type)
   assert.deepEqual(top, ['ftyp', 'meta', 'mdat'])

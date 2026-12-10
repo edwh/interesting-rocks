@@ -292,10 +292,23 @@ or `data-update-failed {code}`, `layout {safeTop,safeBottom}`.
 | `EM-ADS-01` (`em-ads.mjs`) | a fresh start of the debug build (Google's sample ids): Back on the Welcome sheet, Not now on the offer, then Google's consent form answered "Consent" (`lib/adconsent.mjs`, which every scenario uses where it starts the app); open the menu, Back | the app's calls to the kit in the log: the consent asked only after the offer, the kit started only after the form, Google's test unit asked for and `bannerAdLoaded`; the menu hides the banner and the map shows it again; no click ever reported; screenshots kept. Nothing on the banner is tapped | 18 |
 | `EM-INSETS-01` | launch, `layout` beacon, screenshot | `safeTop` is not more than the status bar height from `dumpsys window` (no double count); records the screenshot for review. UNVERIFIED how the values read under `insetsHandling: 'native'`; the first run fixes the numbers. | 03 |
 | `EM-PERF-01`, `-06`, `-10`, `-04` | section 8 | | 03 |
+| `EM-PHOTO-01` (`em-photo.mjs`) | the fixture APK, a fresh start signed in at the test server (photos on); a place's card, Log a visit, "I found it", "Take a photo"; the agreement with a name typed on the phone's keyboard; the system camera (`com.android.camera2`, the emulator's emulated back camera: a house scene) driven by UI Automator, shutter then confirmation; Send report | no permission dialog for the app, and `dumpsys package` shows none of CAMERA, READ_MEDIA_*, READ/WRITE_EXTERNAL_STORAGE, ACCESS_MEDIA_LOCATION requested or held; nothing added to the shared pictures; the plugin's answer (beacon `photo-media`: shape only); the photo in the sheet; the server's row (pending, camera, the credit, the visit log), both copies JPEG within 2048 and 480 px with no APP1, APP13 or COM, the display copy upright judged from the picture (the roof above the door); the card says "Waiting to be checked" | 22, 14 |
+| `EM-PHOTO-02` | a 3000 px JPEG with a GPS position in its EXIF pushed to Pictures and scanned; "Choose from phone"; the system photo picker, the newest photo | no permission dialog; the file the plugin hands over has its coordinates emptied by Android; the sheet's line is `photo.pos.none` with no switch; the server's row has no position; the copies as in 01, 2048 px, upright (sky above grass) | 22, 14 |
+| `EM-PHOTO-03` | a HEIC (`fixtures/photos/upright.heic`, made by `lib/heic.mjs`) pushed and chosen the same way | the plugin hands over a JPEG; it arrives on the server as an upright JPEG | 22 |
+| `EM-PHOTO-04` | network off, a photo taken and saved; then network on | the card says "Waiting to send" and the server hears nothing for 15 s; back online: one upload (201), one row with its id, nothing more in the next 30 s; then "Waiting to be checked" | 22, 08 |
+
+The photo scenarios run with the others in `make verify-emulator` (about 2 to 3 minutes each; `--only EM-PHOTO-01,...`
+or `IR_ONLY` for one). run-all starts the test server with photos on and names its folder and log to them
+(`IR_TEST_SERVER_STATE`, `IR_TEST_SERVER_LOG`); run alone, `em-photo.mjs` starts its own. Pushed pictures are deleted
+again, and the network is switched back on in a `finally`.
 
 D-TEST-08 (REQ-15). The emulator suite asserts on beacons, `dumpsys`, `logcat` and screenshots, never on
 WebView text (TC section 4: `uiautomator` shows none). Attaching Playwright to the WebView over the debugging
-socket is a later experiment (OI-ARCH-08), not a dependency.
+socket is a later experiment (OI-ARCH-08), not a dependency. Exception, decided 10 December 2026 for the photo
+scenarios only: a photo must be added through the same buttons a person taps (no debug command adds one), so
+`lib/webview.mjs` attaches to the debug build's WebView over its DevTools socket (`adb -s emulator-5580 forward
+tcp:7471`) to find elements by `data-testid` and to read the sheet's and the card's words; every tap is still a real
+touch (`input tap` at the element's place on the screen). A release build has no such socket.
 
 ### 5.4 SKIPPED, honestly
 
