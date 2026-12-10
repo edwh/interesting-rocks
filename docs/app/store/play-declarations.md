@@ -674,3 +674,6 @@ in the Console changes with it:
   place's card, and the test account's comments are never queued for review or shown.
 - **Privacy policy.** The notice at the same address gained its section "Comments you write", and its words on the
   note of an added place, at 20:38 UTC on 10 December 2026, before the build was sent.
+
+Sent to Google with the release at 21:10 UTC on 10 December 2026 and published at 21:34 on production and open
+testing; the Console asked for no declaration and raised nothing (`play-release.md`).
