@@ -62,6 +62,20 @@ test('IOS-PROJ-02 a release is signed by hand with the App Store profile (as the
   assert.equal(exportOptions.signingStyle, 'manual')
 })
 
+test('IOS-PROJ-09 the emailed sign-in link opens the app: the entitlements name the server\'s host as an associated domain and nothing else, both configurations sign with them, and a link the system hands over reaches Capacitor [REQ-07][REQ-20]', () => {
+  // The host is the one the release talks to and whose /.well-known/apple-app-site-association names this app
+  // (decision I-39): the website's own, as in app-identity.json.
+  const host = new URL(identity.websiteUrl).host
+  const entitlements = parsePlist(read(path.join(APP, 'App.entitlements')))
+  assert.deepEqual(entitlements, { 'com.apple.developer.associated-domains': [`applinks:${host}`] })
+  for (const name of ['Debug', 'Release']) assert.equal(appConfig(name).CODE_SIGN_ENTITLEMENTS, 'App/App.entitlements', name)
+  // A link opened while the app runs comes to the scene as a continued web activity; one that starts the app comes in
+  // the connection options. Both go to Capacitor, whose App plugin tells the web side (appUrlOpen, getLaunchUrl).
+  const scene = read(path.join(APP, 'SceneDelegate.swift'))
+  assert.match(scene, /func scene\(_ scene: UIScene, continue userActivity: NSUserActivity\) \{\s*SceneDelegateProxy\.shared\.scene\(scene, continue: userActivity\)/)
+  assert.match(scene, /SceneDelegateProxy\.shared\.scene\(scene, willConnectTo: session, options: connectionOptions\)/)
+})
+
 test('IOS-PROJ-03 ios-version.mjs writes VERSION into every configuration and its check finds a stale one', () => {
   const stale = withVersion(pbx, '1.2.3')
   assert.deepEqual(settingValues(stale, 'MARKETING_VERSION'), ['1.2.3', '1.2.3'])
