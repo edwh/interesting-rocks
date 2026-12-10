@@ -64,6 +64,9 @@ type Config struct {
 	RateMailPerHour     int
 	RateMailSignInShare int // percentage of RateMailPerHour sign-in mail may use (decisions.md I-19)
 	RateDevicesPerHour  int
+	// ReviewNoticeMinutes is the least time between two review notices (REVIEW_NOTICE_MINUTES, decisions.md I-40):
+	// 0 is off, otherwise 60 or more, because the owner's rule is no more than one notice an hour.
+	ReviewNoticeMinutes int
 	LogLevel            string
 	PruneHour           int
 	BackupKeep          int
@@ -307,6 +310,10 @@ func Load(get func(string) string) (*Config, error) {
 		l.fail("RATE_MAIL_SIGNIN_SHARE", "must be a percentage from 1 to 100")
 	}
 	c.RateDevicesPerHour = l.integer("RATE_DEVICES_PER_HOUR", 1000)
+	c.ReviewNoticeMinutes = l.integer("REVIEW_NOTICE_MINUTES", 60)
+	if c.ReviewNoticeMinutes > 0 && c.ReviewNoticeMinutes < 60 {
+		l.fail("REVIEW_NOTICE_MINUTES", "%d is too short: 0 (off) or 60 or more, because review notices go no more than once an hour", c.ReviewNoticeMinutes)
+	}
 	c.LogLevel = l.str("LOG_LEVEL", "info")
 	c.PruneHour = l.integer("PRUNE_HOUR", 3)
 	if c.PruneHour > 23 {
@@ -361,6 +368,14 @@ func (c *Config) Warnings() []string {
 	if c.MailProvider == "" {
 		w = append(w, "MAIL_PROVIDER is not set: the privacy notice shows [MAIL_PROVIDER] where the mail provider's name belongs")
 	}
+	if c.ReviewNoticeMinutes > 0 {
+		if len(c.ReviewerEmails) == 0 {
+			w = append(w, "REVIEW_NOTICE_MINUTES is on but REVIEWER_EMAILS is empty: no review notice is sent")
+		}
+		if c.SMTPAddr == "" && c.MailOutboxDir == "" {
+			w = append(w, "REVIEW_NOTICE_MINUTES is on but SMTP_ADDR is not set: review notices cannot be sent")
+		}
+	}
 	return w
 }
 
@@ -406,6 +421,7 @@ func (c *Config) Redacted() string {
 		"RATE_MAIL_PER_HOUR":           strconv.Itoa(c.RateMailPerHour),
 		"RATE_MAIL_SIGNIN_SHARE":       strconv.Itoa(c.RateMailSignInShare),
 		"RATE_DEVICES_PER_HOUR":        strconv.Itoa(c.RateDevicesPerHour),
+		"REVIEW_NOTICE_MINUTES":        strconv.Itoa(c.ReviewNoticeMinutes),
 		"LOG_LEVEL":                    c.LogLevel,
 		"PRUNE_HOUR":                   strconv.Itoa(c.PruneHour),
 		"BACKUP_KEEP":                  strconv.Itoa(c.BackupKeep),

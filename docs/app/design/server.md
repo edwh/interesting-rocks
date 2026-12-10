@@ -677,6 +677,7 @@ Environment variables only; no values here. Lists are comma separated. Booleans 
 | `OWNER_NAME`, `OWNER_CONTACT_EMAIL` | none (required in production) | Shown on the notice and the deletion page. |
 | `REVIEWER_EMAILS` | empty | Allow-list. Empty means nobody can review. |
 | `REVIEW_EMAIL` | empty | Store-reviewer address; rules in S-35. |
+| `REVIEW_NOTICE_MINUTES` | `60` | The least time between two review notices (section 8.6, I-40). `0` switches them off; 1 to 59 is refused at start, naming the setting. On with an empty `REVIEWER_EMAILS` or with neither `SMTP_ADDR` nor `MAIL_OUTBOX_DIR`: one warning, no failure. |
 | `SMTP_ADDR` | empty | `host:port`. Empty selects the file or log mailer. |
 | `SMTP_TLS` | `starttls` (`none` if loopback) | `starttls`, `tls`, `none`. |
 | `SMTP_USER` | empty | |
@@ -701,8 +702,8 @@ Environment variables only; no values here. Lists are comma separated. Booleans 
 | `GOMEMLIMIT`, `GOMAXPROCS` | set in the unit | Runtime settings. |
 
 Start-up refusals (each a test, `TestConfig_Refusals`): missing or non-https `PUBLIC_URL` in production; non-loopback `LISTEN` without the allow flag; `SMTP_TLS=none` for a non-loopback `SMTP_ADDR`; `MAIL_FROM` missing with SMTP; a file mailer in production; the review-address rules (S-35);
-a test clock outside test; `STATE_DIR` not writable; a database newer than the binary; an unreadable `SECRET_FILE` (a short one is an error; a missing one is created).
-Optional features that are misconfigured degrade with one warning line and never crash (no SMTP in production; no fingerprints; an empty allow-list).
+a test clock outside test; `STATE_DIR` not writable; a database newer than the binary; an unreadable `SECRET_FILE` (a short one is an error; a missing one is created); `REVIEW_NOTICE_MINUTES` from 1 to 59.
+Optional features that are misconfigured degrade with one warning line and never crash (no SMTP in production; no fingerprints; an empty allow-list; review notices on with no reviewer or no way to send mail).
 
 ## 13. Security
 

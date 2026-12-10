@@ -102,6 +102,7 @@ server reads):
 | `RATE_MAIL_PER_HOUR`, `RATE_MAIL_SIGNIN_SHARE` | the hourly mail ceiling, and the share of it sign-in mail may use (decisions.md I-19) |
 | `RATE_DEVICES_PER_HOUR`, `MAX_INFLIGHT`, `MAX_DOWNLOADS` | registrations an hour; requests and downloads at once |
 | `REVIEWER_EMAILS`, `REVIEW_EMAIL` | the reviewers' allow-list; the app-store reviewer's address |
+| `REVIEW_NOTICE_MINUTES` | the email to the reviewers when something new waits for review: at most once in this many minutes (60; 0 is off; under 60 refused) (decisions.md I-40) |
 | `APP_ID`, `ASSETLINKS_FINGERPRINTS`, `ASSETLINKS_DEBUG_FINGERPRINT` | Android App Links |
 | `APPLE_TEAM_ID` | the iPhone and iPad app's claim on the sign-in link (`/.well-known/apple-app-site-association`) |
 | `CORS_ORIGINS`, `MIN_APP_VERSION` | the WebView origins; the oldest app version served |

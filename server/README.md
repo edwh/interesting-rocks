@@ -82,6 +82,7 @@ every one with a comment, and a test checks it against what the server reads.
 | `RATE_MAIL_PER_HOUR` | `300` | All mail together. |
 | `RATE_MAIL_SIGNIN_SHARE` | `80` | The percentage of that ceiling sign-in mail may use, so deletion and review mail always have room (decisions.md I-19). |
 | `REVIEWER_EMAILS` | empty | Allow-list of reviewers. Empty: nobody can review. Like every setting it is read at start: after a change, `systemctl restart interesting-rocks` (a SIGHUP is logged and ignored). |
+| `REVIEW_NOTICE_MINUTES` | `60` | Review notices: an email to every reviewer when something new waits for review, at most once in this many minutes and never when nothing new has come in (counts only; design 8.6, decisions.md I-40). `0`: off. 1 to 59 is refused. A start-up warning when on with no reviewer or no way to send mail. |
 | `REVIEW_EMAIL` | empty | The app-store reviewer's address: ends `@review.invalid`, local part at least 20 characters, not a reviewer. |
 | `APP_ID` | `io.github.edwh.interestingrocks` | Android application id for App Links. |
 | `ASSETLINKS_FINGERPRINTS` | empty | Release certificate SHA-256 fingerprints. Empty: `/.well-known/assetlinks.json` is 404. |
