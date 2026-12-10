@@ -1,29 +1,96 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-10 December 2026, 02:15 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
+10 December 2026, 05:15 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
 first; the sections after it are the day's history and say when each was true.
 
 ## In one paragraph
 
-The app is public on both stores. Version 0.3.0 (30000), the first with Google's advertising kit, is live on
+The app is public on both stores, free. Version 0.3.0 (30000), the first with Google's advertising kit, is live on
 Google Play's production track (Google approved it on 9 December 2026 at 23:25) and on the App Store for iPhone
-and iPad (Apple approved it on 10 December at 01:53, and it was released at once), each for the United Kingdom
-and Ireland, free. The server is live at https://interesting-rocks.org at the same version and serves place data
-`2026-11-30.3.0b88d728` (119,573 places, 18 layers); the website there links to both store listings. The source
-is this branch, pushed as `main` of the private repository (remote `app`). No advertisement is served yet: Google
-has not approved the firm's advertising account, and until it does its consent kit offers no form for the app, so
-the app asks Google for nothing and the strip shows the app's own line.
+and iPad (Apple approved it on 10 December at 01:53, and it was released at once). It was offered in the United
+Kingdom and Ireland; on 10 December the owner asked for every country, which the App Store has had since 05:01
+(all but mainland China) and which Google Play was being given as this was written. Version 0.3.1 (30100)
+follows: the emailed sign-in link opens the app, and the map moves with the person after the centre button. For
+Android it was built, proved on the emulator and handed to Google Play from 04:45 on 10 December; for iPhone and
+iPad it is not built, because the project's CircleCI plan has no credits left. The server is live at
+https://interesting-rocks.org at 0.3.1 and serves place data `2026-11-30.3.0b88d728` (119,573 places, 18 layers);
+since 04:46 on 10 December it mails the reviewers when something new waits for review, at most once an hour. The
+website there links to both store listings. The source is this branch, pushed as `main` of the private repository
+(remote `app`). No advertisement is served yet: Google has not approved the firm's advertising account, and until
+it does its consent kit offers no form for the app, so the app asks Google for nothing and the strip shows the
+app's own line.
 
-## Where it stands now (10 December, 02:10)
+## Where it stands now (10 December, 05:15)
 
-**Live.** Android 0.3.0 on Google Play: production and open testing (the United Kingdom and Ireland) and internal
-testing (`play-release.md`). iPhone and iPad 0.3.0, build 30000.208, on the App Store for the same two countries
-(`ios-release.md`, `store/app-store.md`): `https://apps.apple.com/gb/app/interesting-rocks/id6845099286`. The
-server at 0.3.0 with the privacy notice that covers Google's advertisements (redeploy 4 in the private
-`hosting.md`). The website, whose calls are "Get the app on Google Play" (since 23:49 on 9 December,
-`scripts/site/android-store-url.txt`) and "Get the app on the App Store" (since 01:54 on 10 December,
-`scripts/site/ios-store-url.txt`); no page speaks of a beta any more.
+**Live.** Android 0.3.0 on Google Play: production, open testing and internal testing (`play-release.md`). iPhone
+and iPad 0.3.0, build 30000.208, on the App Store (`ios-release.md`, `store/app-store.md`):
+`https://apps.apple.com/gb/app/interesting-rocks/id6845099286`. The server at 0.3.1 (redeploys 5 and 6 in the
+private `hosting.md`): it answers the two files that let the emailed sign-in link open the app
+(`/.well-known/assetlinks.json` and `/.well-known/apple-app-site-association`) and it sends the review notice.
+The website, whose calls are "Get the app on Google Play" and "Get the app on the App Store"
+(`scripts/site/android-store-url.txt`, `ios-store-url.txt`), with the owner's section "Why" in his own words
+(published at 02:49 on 10 December).
+
+**Version 0.3.1 (30100)**, asked for by the owner on 10 December ("Sign in should open app not Web", "Make sure if
+you've hit the centre button then the map pans as you move"; `requirements.md`, decision I-39). What it holds:
+
+- A tap on the emailed sign-in link opens the app, which approves the link itself and is signed in (an Android
+  App Link and an iPhone universal link for exactly `/signin`; anywhere else the link opens the web page as
+  before). A link is acted on once, however often the phone hands it over.
+- After the centre button the map moves with the person. On Android the app had been given a position only every
+  20 seconds (the position plugin takes its timeout for the interval when none is given); it now asks every 2
+  seconds while it is on screen. A zoom by hand keeps following; a drag, a second tap, opening a cluster or
+  sending the map somewhere else ends it (`design/ux.md`, S-04). While the map follows the person the online
+  street map stays at the coarser level that the rule about map tiles allows (decision I-18), so a close zoom
+  looks soft until following ends.
+- What is looked up from the position (the list, Places near me) waits until the person has moved 25 m.
+- "No places here" is said once, above the map (it was drawn a second time over the person's own dot).
+
+Where it is:
+
+- **Android.** The release was built from commit a5f52a7 by `scripts/app/release-aab.sh` (every check PASSED, the
+  licence check with the advertising kit among them) and proved on the emulator with the signed release APK: a
+  first start by a sign-in link; the same link handed over again after the process was reclaimed; a second link
+  while open; following with Android listing the app's request at 2 seconds, through zooms, the screen off and
+  on, and a drag that ends it; and the update over the released 0.3.0, after which Android showed the link as
+  verified. It was handed to Google Play from 04:45 on 10 December (internal testing, then open testing and
+  production, sent for review) by an agent of the lead session ("play-031"): what was sent and what Google
+  answered is in `play-release.md` when it has finished, and action by action in the private `play/log.md`.
+- **iPhone and iPad.** Not built. The project's CircleCI plan ran out of credits at about 02:50 on 10 December
+  ("This job has been blocked because no credits are available on your plan"), and the Mac job there is the only
+  way this build is made. When there are credits: `make verify` here, then a pipeline with `ios_testflight=true`,
+  `ios_upload=true` and `ios_ads=on` (`ios-release.md`); send the build to Beta App Review, set the App Store
+  version to 0.3.1 and submit it. The entitlement, the capability on the app's identifier and the server's
+  association file are in place; the universal link itself has not been tried on a real iPhone.
+- Two faults were found on the emulator in earlier builds of 0.3.1 and fixed before anything was uploaded (those
+  builds are kept beside the release, marked not to be used): an app started by the link stayed on "Signing you
+  in"; and after a start by a link every later start came up on "Sign in" with "That sign-in link has expired or
+  has already been used", because Android hands the link that started an app to every later start of it.
+
+**Every country** (the owner, 10 December, 04:52: "Can you relax countries to worldwide? Not sure there's any
+reason not to?"; `requirements.md`, reading 29). The App Store: every country and region but mainland China since
+05:01 (`store/app-store.md`, section 6; Apple asks for a Chinese filing number there, and its tick for countries
+it adds later cannot be changed through the API). Google Play: the agent releasing 0.3.1 was told to add every
+country to production and to open testing in the same visit (`play-release.md`). A person abroad sees the whole
+map on first start and "No places here" around themselves: saying where the places are is the next small change
+to the app (below). Outside Europe and the United Kingdom Google's consent kit shows no form, so once adverts are
+served they are shown there without one.
+
+**CircleCI is for the iPhone and iPad build only** (the owner, 10 December: "Android should be testable locally,
+don't need that. CI is only for IOS test and build."). A push starts nothing there. The gate for everything else
+is `make verify` on this machine: it passed in full on the commit that holds the released app and the server
+with the review notice (10 December, 05:05: core, data, the server under the race detector, 1,790 app unit tests,
+144 browser tests against the real server, the Android unit tests and debug build). Mac runs so far: 9 of the
+`ios-testflight` workflow. The credits are the owner's to add; nothing about the plan was touched.
+
+**The review notice** (the owner, 10 December: "Add email review notification, no more than once per hour";
+decision I-40, `design/server.md` 8.6). Live since 04:46 on 10 December. One mail to each reviewer's address when
+something new has come into the review queue or the suggested sources; no other for an hour; none while nothing
+new has come in. It holds counts and the link to the review page, nothing from the reports. Nothing was waiting
+when it went live, so no mail has gone yet: the first real report is its proof on the live server (the rule
+itself is covered by server tests SV-NOTICE-01 to 14). `REVIEW_NOTICE_MINUTES=0` in the server's settings switches
+it off.
 
 **TestFlight.** The internal testers have 30000.208. For outside testers Apple's Beta App Review approved 0.2.0
 (20000.40) at 00:26 on 10 December, then 0.2.1 (20100.70), then 0.3.0's build 30000.202 at 02:07, so the public
@@ -51,51 +118,68 @@ advert.
 notes' folder): `node keepalive/keepalive.mjs` (a page every seven minutes in the Play Console's and the
 advertising account's browsers; Apple's browser was signed out by Apple at 23:38 on 9 December and only the
 owner can sign in again, but everything so far has gone through Apple's API); `node admob/wait-approval.mjs 10`
-(stops when the home page no longer says the account is not approved). A look at Google Play's state: `node play/review-state.mjs`; at the
-App Store's: `node ios/store-state.mjs`.
+(stops when the home page no longer says the account is not approved). A look at Google Play's state:
+`node play/review-state.mjs`; at the App Store's: `node ios/store-state.mjs`; at the App Store's countries:
+`node ios/store/avail-state.mjs`.
 
 **Next, in this order.**
 
-1. When the advertising account is approved: start the 0.3.0 release build on the emulator in the UK and check
+1. Google Play: read what the agent left (`play-release.md`, the private `play/log.md`): 0.3.1 on the three
+   tracks, the countries, and what Google's review said. If it stopped part way, carry on from the Console's
+   present state; a second upload of the same version code is refused, which means it is already there.
+2. When the advertising account is approved: start the 0.3.1 release build on the emulator in the UK and check
    that Google's form appears, that Settings then has "Advertising choices", and that an advert fills; press
    "Verify app" for each app in its AdMob settings (the button is live although its row is marked as switched
    off, so a scripted click has to be forced); read the policy centre. If the form still does not come, read the
    consent message's list of apps (tell the other app's session before and after any change under Privacy &
    messaging). The same check on an iPhone or iPad needs a real device: the owner's, added as a test device first.
-2. (Settled at 02:07 on 10 December: Beta App Review approved 0.3.0 for outside testers; see TestFlight above.)
-3. Whatever either store or the advertising account raises about the released version: read it, fix what it
-   names, answer. Nothing was raised by either store's review.
-4. Not holding anything: Google Play's warning that release builds are not optimised or obfuscated ("DEX code
+3. iPhone and iPad 0.3.1, as soon as CircleCI has credits (the steps are under "Version 0.3.1" above).
+4. Say where the places are to a person far from them (it follows from "Every country"): where nothing is near,
+   "No places here" should say that the places are in Britain and Northern Ireland and offer to show them. For
+   the next version, with its tests.
+5. Photos on a visit log, then comments (REQ-22, decision I-29: to be researched and designed first, on the fixed
+   points the decision lists). The owner asked on 10 December whether photo upload for visit logging was there;
+   it is not.
+6. Whatever either store or the advertising account raises about a released version: read it, fix what it
+   names, answer. Nothing was raised by either store's review of 0.3.0.
+7. Not holding anything: Google Play's warning that release builds are not optimised or obfuscated ("DEX code
    optimisation is below our threshold ... Obfuscation (0%)", to be fixed by February 2027: switch R8 on for the
    release build, with keep rules for the Capacitor plugins, and prove it on the emulator); Google's own badge for
    the store link on the website (`site/README.md`, "Google's badge rules") and Apple's for the App Store link; a
-   released Xcode 27 before April 2027 (`.circleci/config.yml`, `ios_xcode`); the emulator scenarios the release
-   agent ran after its verdict (its notes: the private `play/release-030-notes.md`).
+   released Xcode 27 before April 2027 (`.circleci/config.yml`, `ios_xcode`).
 
-**Running since 00:10 on 10 December:** one follow-up agent of the lead session on the emulator ("emulator-followup";
-its notes are the private `play/followup-030-notes.md`): the emulator suite, which was red in four scenarios
-after the release (the suspected cause is that the scenarios never answer Google's consent form, which the debug
-build now shows in the UK; to be proved for each); the two alert scenarios that have never been run (coarse
-positions from one spot; the silence timer with the phone idle); and the release script's licence check, which
-ends "FAILED" for any release with adverts because it assumes a release never carries the kit (all 17 lines for
-0.3.0 are explained in the release's own notes).
+**The follow-up on the emulator finished at 03:15 on 10 December** (the agent "emulator-followup"; its notes are
+the private `play/followup-030-notes.md`). It found nothing wrong in the released app. The four red scenarios
+had one cause outside the app: Google's test consent form, which the debug build shows in the UK, lay over the
+screen; the scenarios now answer it where they start the app (`scripts/app/emulator/lib/adconsent.mjs`). Its last
+whole run passed all 20 scenarios. New: EM-ADS-01 (the form, the test advert in the slot, no click), and two
+alert scenarios that run only when asked (`run-all.mjs --long`): EM-ALERT-14, coarse positions from one spot
+(no alert, as designed), and EM-ALERT-15, the silence timer with the phone idle (late by up to 90 seconds, never
+missing). The release script's licence check now passes for a release with adverts (`ads-release.md`, Notes).
 
-**Small flaws seen in 0.3.0 and left as they are:** under the "Show where you are" dialog the advertisement slot
-folds away beneath the dimmed layer and the map moves; the slot is not dimmed under the app's own dialogs; Back
-from Your places goes to the Menu, not to the map; on a place card the "Marked as visited" message covers the
-Log a visit and Want to visit row for a few seconds, which invites a stray tap; with the default quiet hours
-(22:00 to 07:00) nobody testing alerts at night sees one, which is the app's rule and not a fault.
+**Small flaws seen and left as they are:** on a first start by a sign-in link the Welcome sheet opens over the
+Sign in page; a phone that opens a link asked for on another device is told "That sign-in link has expired or has
+already been used", which is not quite what happened; with a place card open while the map follows the person,
+the person's dot can sit under the card; under the "Show where you are" dialog the advertisement slot folds away
+beneath the dimmed layer and the map moves; the slot is not dimmed under the app's own dialogs; Back from Your
+places goes to the Menu, not to the map; on a place card the "Marked as visited" message covers the Log a visit
+and Want to visit row for a few seconds, which invites a stray tap; with the default quiet hours (22:00 to
+07:00) nobody testing alerts at night sees one, which is the app's rule and not a fault.
 
-**For the owner, none of it blocking:** whether "Do not consent" should mean no Google advertisements at all
+**For the owner.** One thing holds work up: the CircleCI plan's credits, without which there is no iPhone build
+of 0.3.1. None of the rest is blocking: whether "Do not consent" should mean no Google advertisements at all
 (today Google's kit then allows its limited ones, and the app shows them; the privacy notice allows that);
-whether the App Store version should be called 1.0 rather than 0.3.0; the Apple Admin invitation for his own
-address (it lapses on 12 December); closing the visible Apple browser when he is done with it; and the open
-decisions listed further down.
+whether the advertising account's ready-made message for the American states should be switched on for this
+app, now that it is offered there (it is shared with the firm's other app); mainland China on the App Store,
+which needs a filing number only he could obtain, and Apple's tick for countries it adds later; whether the App
+Store version should be called 1.0 rather than 0.3.x; the Apple Admin invitation for his own address (it lapses
+on 12 December); signing in again to the visible Apple browser, or closing it; and the open decisions listed
+further down.
 
 ## The road to production (the owner's instruction, 9 December, about 19:50)
 
 "I'm away. Progress this. Keep sessions active so they don't time out. Wait for ad approval and resolve any
-issues. Get ad serving releases into prod on play and ios." and "Coordinate with booktastic session". This is
+issues. Get ad serving releases into prod on play and ios." and "Coordinate with [his other app's] session". This is
 his go for what waited on him: the firm's advertising account used for this app, `app-ads.txt` (live since
 20:00), a production release on Google Play and a release on the App Store, both with adverts. What stays his
 alone: passwords, codes, robot checks, agreements. The private notes (outside git, under
@@ -329,6 +413,11 @@ Decisions taken because of review round 2, for the owner to confirm (`design/dec
 
 ## Milestones
 
+(This table and the sections after it were written before the first release and are kept as they were, except
+where a line gives a later date. Since then the server was deployed, sign-in and reports were joined to it, an
+iPhone and iPad build was made, and the app was released on both stores: "Where it stands now" is the present
+state.)
+
 | Milestone | State |
 |---|---|
 | Research (`docs/app/research/`) | done |
@@ -355,21 +444,21 @@ release build because its id ends `.dev`. To put it on a phone: `adb install -r 
 
 ## What only the owner can supply
 
-None of these blocks the build; each has a default taken.
+As of 10 December 2026, 05:15. The first is the only one that holds work up.
 
-| Needed for | What | Default taken |
+| Needed for | What | Meanwhile |
 |---|---|---|
-| Signing in and sending reports from a real phone | A public address for the server with a certificate, and a way for it to send mail (a local mail server with SPF, DKIM and DMARC, or a relay account) | The server is built and tested but not deployed; reports wait on the phone |
-| Data updates over the network | Where `manifest.json` and the data files are published | The app runs from the copy inside it |
-| A store release | Confirm the application id `io.github.edwh.interestingrocks` (permanent after the first upload), an upload keystore, the store listing, a privacy policy address, the data-safety answers, the foreground-service declaration | Debug builds need none of these |
-| The privacy notice | Who the controller is, a contact address, the mail provider's name | Placeholders |
-| Play services | Confirm use of Google's location library under its terms | Used, with the phone's own location source as the fallback |
+| The iPhone and iPad build of 0.3.1 and of every later version | Credits on the project's CircleCI plan (it ran out on 10 December) | Android is released from this machine; the iPhone build waits |
+| Things Apple's API cannot do (the tick for countries Apple adds later, anything Apple asks of the account holder) | His sign-in in the visible Apple browser, which Apple signed out on 9 December | Everything so far went through the API |
+| Mainland China on the App Store | A filing number from the Chinese authorities | The app is offered everywhere else |
+| Adverts being served at all | Nothing of his: Google's approval of the advertising account, asked for again on 9 December | The strip shows the app's own line |
+| The open decisions | His word on each ("For the owner" above, and `requirements.md`) | A default is taken and written down |
 
 ## Things decided without asking
 
 They are listed in `requirements.md` ("Readings taken") and `design/decisions.md`. The ones most worth a
 second look: the app's name and id; alerts as a mode that is switched on rather than a permanent background
-permission; no public server yet; reports reviewed before they change the map; Android only.
+permission; reports reviewed before they change the map.
 
 ## The token pool
 
@@ -383,6 +472,7 @@ where it stands and what comes next.
 - The design documents (about 10,000 lines) were written by five designers in parallel and reconciled by
   hand in `design/decisions.md`; they have not had their own adversarial review. Each milestone's code is
   reviewed instead.
-- Nothing has run on a real phone. Battery cost of alerts, behaviour under phone makers' battery savers
-  and the system-bar insets can only be checked on one.
-- An iPhone build is not attempted.
+- (10 December.) The released app runs on real phones, but the build has measured nothing on one: the battery
+  cost of alerts and behaviour under phone makers' battery savers can only be measured there.
+- (10 December.) The iPhone and iPad build is on the App Store; the sign-in link opening the app (0.3.1) is
+  untried on a real iPhone.
