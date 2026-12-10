@@ -164,13 +164,24 @@ made for the owner. Where it stands (10 December, 16:45):
   the build for outside testers' Beta App Review ("Submission limit has been reached"). NOT tried on a real
   iPhone or iPad by anyone of this project: the form with the keyboard, and "Use my position" outdoors.
 - **When the owner accepts a place** it is public only after a data update, which is the operator's to run
-  (`design/new-places.md`, section 5.2): on the server `rocks-server export-corrections`; here `node
-  scripts/layers/apply-corrections.mjs FILE --write`, which writes the place into
-  `scripts/layers/app-places.json`; then the layers and the data are built and published as for any data update
-  (the pattern is "Data revision 3 published" of 9 December in the private `hosting.md`: the two data files
-  first, the manifest last, no restart), and the website is built and published again so that its map has the
-  place too. Nobody has done this with a real place yet: the first accepted place is its proof on the live
-  system (the round trip is covered by SV-PLACE-14 and BE-PLACE-04).
+  (`design/new-places.md`, section 5.2). Nobody has done it with a real place yet. The steps, rehearsed on 10
+  December at 16:47 in a throwaway checkout with a made-up place (nothing of it published):
+  1. On the server, as the unit's user with its settings: `rocks-server export-corrections --dry-run` to look,
+     then `--out FILE` (this marks the accepted places as exported, in one transaction). Bring the file here.
+  2. In the main checkout, which has the fetched sources the layer build reads (`scripts/work/layers` and
+     `scripts/work/raw`, not in git): `node scripts/layers/apply-corrections.mjs FILE` to look, then with
+     `--write`: it writes the place into `scripts/layers/app-places.json`.
+  3. `node scripts/build-layers.mjs` (seconds). With nothing added it reproduces the committed layers exactly;
+     with one place it changed only the layer's own file, `data/layers.json` (the count, and the attribution
+     gains "Places added through Interesting Rocks (CC0).") and `scripts/layers/SOURCES.md`. If it prints `!! app
+     place <id> is now <other id>`, a source now lists the place: add the alias line it names.
+  4. Raise `scripts/app/data-revision.txt` by one (the data build refuses changed content under the same
+     revision, F-16), then `make data` and `make data-verify`. In the rehearsal: `2026-11-30.4.f323f2ed`,
+     119,574 places, the place in its layer as a highlight under its `ir-` id.
+  5. Publish as "Data revision 3 published" of 9 December in the private `hosting.md`: the two data files
+     first, the manifest last, no restart; `/v1/health` then names the new data version and phones take it at
+     their next check. The sender's square pin gives way to the ordinary pin (AU-PLACE-04, BE-PLACE-04).
+  6. Build and publish the website again, whose map reads the same layers, and commit the changed files by path.
 - **Not built:** photos with a proposal, and changing a proposal after it is sent (the design's stage two).
 
 **CircleCI is for the iPhone and iPad build only** (the owner, 10 December: "Android should be testable locally,
