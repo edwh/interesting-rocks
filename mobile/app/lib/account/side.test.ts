@@ -5,6 +5,8 @@ import { newReportId } from '@rocks/core/reports'
 import { ServerError } from '@rocks/core/server'
 import type { SyncJob } from '@rocks/core/sync'
 import { DEVICE_ID_KEY } from '../adapters/storage/user'
+import { SyncRegistry } from '../sync/registry'
+import { AccountSide } from './side'
 import { json, harness, settle, SERVER } from './testkit'
 import type { Harness } from './testkit'
 
@@ -650,6 +652,32 @@ describe('the account side and comments (comments.md section 3)', () => {
     expect(held.has(id)).toBe(true)
     expect(await h.user.getMyComment(id)).toMatchObject({ state: 'sent', serverState: 'pending', account: h.side.account()!.syncId })
     expect(h.wire.filter((w) => w === 'GET /v1/me/comments').length).toBeGreaterThanOrEqual(1)
+  })
+
+  it('AU-COMMENT-01 a start with no connection keeps what the server last said: comments, photos and places stay on, so the card still shows the person\'s comment waiting to send (EM-COMMENT-02) [REQ-22][REQ-08]', async () => {
+    const h = await harness()
+    commentsServer(h, { on: () => true })
+    await h.side.start()
+    await settle(h)
+    await signInAs(h, 'me@example.org')
+    expect(h.side.commentsEnabled()).toBe(true)
+    // The app is killed and started again with no connection: a new account side over the same phone.
+    h.fake.fakes.network.set({ online: false, type: 'none' })
+    const again = new AccountSide({ services: h.fake.services, user: h.user, registry: new SyncRegistry(), platform: 'android', rand: () => 0.5, onMarksChanged: () => undefined })
+    const heard: boolean[] = []
+    again.onCommentsChange((v) => heard.push(v))
+    await again.start()
+    for (let j = 0; j < 200; j++) await Promise.resolve()
+    expect(again.commentsEnabled()).toBe(true)
+    expect(heard).toEqual([true])
+    expect(again.photosEnabled()).toBe(false)
+    // and once the server says comments are off, that is what the next start remembers
+    const off = await harness()
+    commentsServer(off, { on: () => false })
+    await off.side.start()
+    await settle(off)
+    await signInAs(off, 'me@example.org')
+    expect(off.side.commentsEnabled()).toBe(false)
   })
 
   it('AU-COMMENT-01 the test seam can force comments on whatever the server says, for the screens\' tests; it turns nothing else on [REQ-22]', async () => {

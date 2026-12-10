@@ -26,6 +26,8 @@ import { draftPhotoFiles } from '../reports/drafts'
 import { canvasRedraw } from '../adapters/capture/redraw'
 
 export const EXPORT_FILE_NAME = 'interesting-rocks-data.json'
+/** E03's features as last answered (photos, places, comments), for a start with no connection. */
+export const FEATURES_KEY = 'ir.features.v1'
 
 export interface AccountSideDeps {
   services: Pick<Services, 'clock' | 'prefs' | 'secure' | 'http' | 'network' | 'appLife' | 'log' | 'config' | 'files' | 'upload' | 'photoFiles'>
@@ -83,6 +85,8 @@ export class AccountSide {
   /** E03's features.comments as last read; false until the server says otherwise. */
   private commentsOn = false
   private commentListeners: ((on: boolean) => void)[] = []
+  /** E03 has answered since this start: what it said wins over what was remembered. */
+  private featuresHeard = false
   private skewMs = 0
   private started = false
   private readonly d: AccountSideDeps
@@ -120,9 +124,14 @@ export class AccountSide {
     const readMe = this.api.me
     this.api.me = async () => {
       const me = await readMe()
-      this.setPhotos(me.features?.photos === true)
-      this.setPlaces(me.features?.places === true)
-      this.setComments(me.features?.comments === true)
+      this.featuresHeard = true
+      const f = { photos: me.features?.photos === true, places: me.features?.places === true, comments: me.features?.comments === true }
+      this.setPhotos(f.photos)
+      this.setPlaces(f.places)
+      this.setComments(f.comments)
+      // Remembered for a start with no connection (EM-COMMENT-02: after an offline restart the card's Comments section,
+      // with the person's own comment waiting to send, was not drawn, because nothing had told the app comments were on).
+      void services.prefs.set(FEATURES_KEY, f).catch(() => undefined)
       return me
     }
     this.device = new DeviceIdentity({
@@ -336,6 +345,13 @@ export class AccountSide {
     if (this.started) return
     this.started = true
     const { log } = this.d.services
+    // What the server last said of its features, until it answers again (a start with no connection asks nothing).
+    const remembered = await this.d.services.prefs.get<{ photos?: boolean; places?: boolean; comments?: boolean } | null>(FEATURES_KEY, null).catch(() => null)
+    if (remembered !== null && !this.featuresHeard) {
+      this.setPhotos(remembered.photos === true)
+      this.setPlaces(remembered.places === true)
+      this.setComments(remembered.comments === true)
+    }
     this.signIn.onAccountChange((prev, next) => void this.accountChanged(prev, next))
     this.signIn.subscribe((s) => {
       // The server forgot this device: register a new one (at most once in ten minutes) so the next try can work.

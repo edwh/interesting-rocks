@@ -17,6 +17,7 @@ export const RESET_KEYS: readonly string[] = [
   'ir.sync.state.v1',
   'ir.device.issued.v1',
   'ir.device.grace.v1',
+  'ir.features.v1',
 ]
 
 const OVERRIDES_KEY = 'ir.dev.overrides.v1'
