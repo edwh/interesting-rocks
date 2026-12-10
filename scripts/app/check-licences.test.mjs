@@ -482,3 +482,27 @@ test('ST-LIC-21 the committed rules: the kit\'s list is the debug build\'s, it h
   assert.equal(ads.ads, true)
   assert.equal(licenceAllowed(ads.licence), false, 'the kits are not listed as open source')
 })
+
+test('ST-PHOTO-02 the licence lists carry the camera plugin\'s native libraries and Uppy\'s packages, each under an allowed licence, and no test tool rides along [REQ-22][REQ-13]', () => {
+  const android = JSON.parse(readFileSync(ANDROID_PATH, 'utf8'))
+  const rule = (dep) => android.rules.find((r) => r.match.some((p) => new RegExp(`^${p.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`).test(dep)))
+  for (const list of [android.resolved.dependencies, android.resolvedWithAds.dependencies]) {
+    for (const dep of ['project :capacitor-camera', 'io.ionic.libs:ioncamera-android', 'com.google.android.material:material', 'androidx.camera:camera-core']) {
+      const found = list.find((d) => d === dep || d.startsWith(`${dep}:`))
+      assert.ok(found, `${dep} is in the resolved list`)
+      const r = rule(found.startsWith('project ') ? found : found.split(':').slice(0, 2).join(':'))
+      assert.ok(r, `${dep} has a rule`)
+      assert.ok(r.npm === '@capacitor/camera' || licenceAllowed(r.licence), `${dep}: ${r.licence}`)
+    }
+    // the camera library's Maven record lists JUnit at run time: the app's build.gradle keeps it (EPL) and Hamcrest out
+    assert.equal(list.some((d) => /^(junit:junit|org\.hamcrest:)/.test(d)), false, 'no JUnit or Hamcrest in what the app carries')
+  }
+  assert.deepEqual(coverage(android).problems, [])
+  // The JavaScript side: what the app build found in the bundle (mobile/app/assets/licences.json, written by the build).
+  const shippedList = JSON.parse(readFileSync(join(ROOT, 'mobile', 'app', 'assets', 'licences.json'), 'utf8'))
+  const names = new Map(shippedList.packages.map((p) => [p.name, p]))
+  for (const name of ['@capacitor/camera']) {
+    assert.ok(names.has(name), `${name} is in the app's list`)
+    assert.ok(licenceAllowed(names.get(name).licence), `${name}: ${names.get(name).licence}`)
+  }
+})

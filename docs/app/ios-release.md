@@ -4,6 +4,23 @@ Decision I-22 (`design/decisions.md`). Written 9 December 2026. There is no Mac 
 the pipeline and the iPhone paths of the app were written by reading, and are proved by CircleCI on a Mac and by
 TestFlight on a real iPhone.
 
+## 0.3.1 is with App Review (10 December 2026, 05:47 UTC)
+
+Version **0.3.1, build 30100.355**: the emailed sign-in link opens the app (the associated domain
+`applinks:interesting-rocks.org`, decision I-39), and the map follows the person after the centre button as
+`design/ux.md` S-04 now says. Built by pipeline 62 on `main` (commit 07c957f, Xcode 26.6.0, `ios_testflight=true`,
+`ios_upload=true`, `ios_ads=on`) in 9 minutes, the tenth Mac run, started at 05:34 UTC on the first try after the
+owner bought CircleCI credits (the plan had refused every job since about 02:50 for lack of them). `make verify`
+had passed on that commit at 05:05. Apple had processed the build by 05:46 (VALID, no non-exempt encryption) and
+the internal testers had it at once. For outside testers it was added to the public group and sent to Beta App
+Review at 05:46 ("what to test" says to sign in by the emailed link on the device itself and to walk with the map
+following). For the App Store a new version 0.3.1 was made through the API: the texts, the review details and
+both sets of screenshots came over from 0.3.0 by themselves; "What's new" reads "A tap on the emailed sign-in link
+now opens the app and signs you in. After the centre button the map moves with you as you walk, also when you
+zoom. Smaller fixes."; the build was chosen; Apple found nothing missing; **submitted for review at 05:47:45 UTC**,
+to be released automatically when approved, in every country and region but mainland China. Not yet tried by
+anyone on a real iPhone: the link opening the app.
+
 ## 0.3.0 is on the App Store (10 December 2026, 01:53 UTC)
 
 Apple approved version **0.3.0, build 30000.208** at 01:53 UTC on 10 December (In Review from 01:47; submitted the

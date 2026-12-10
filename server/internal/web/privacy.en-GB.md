@@ -13,7 +13,9 @@ and never more than 500 metres) and how good the GPS was. A report that you foun
 find it, also carries where your phone was when you wrote it (to about a metre) and how accurate that was, unless you
 untick "Send my phone's position with this report" on the Log a visit screen; the app remembers that choice. It is
 sent only when your phone has a position from the last two minutes and the visit is today. A new position for a
-place, if you choose to give one, is sent too. Apart from reports, the app does not send your position to anyone.
+place, if you choose to give one, is sent too. Apart from reports and photos, the app does not send your position to
+anyone. A photo you take in the app is kept in the app's own storage, not added to your phone's pictures; once it has
+been checked only a small copy of it stays.
 
 ## What leaves your phone, and when
 
@@ -36,6 +38,11 @@ place, if you choose to give one, is sent too. Apart from reports, the app does 
   need a free account to mark places as visited, keep a list of places to visit or log a visit; without one the
   app is for looking around, and nothing of yours is written or sent.
   A report says which day you were there and when the app made it, and our server notes when it arrives.
+- If you add a photo to a visit log: the photo, the day it was taken, whether it came from the camera or from your
+  phone's pictures, the name you chose to be credited with and your agreement to the photo licence go to our server.
+  Unless you switch it off for that photo, so does where it was taken and how accurate that was: for a photo you take
+  in the app, your phone's position at that moment; for a photo you choose, the position written in the picture's own
+  details, if it has one.
 - When you suggest a data source, what you write goes to our server.
 
 We run no analytics of our own and send no crash reports. Google's advertising kit, in the versions of the app that
@@ -100,10 +107,30 @@ it is to keep the map right (our legitimate interest), and you can leave it out 
 A note is read by the person who looks after the map. If it is used to correct the map for everyone it becomes
 public, and public notes cannot be taken back. Please leave out names, phone numbers and addresses.
 
+## Photos you send
+
+The person who looks after the map checks every photo before anyone else sees it. Until then, and if it is not used,
+only you and that person see it. An accepted photo is shown to everyone on its place, with the name you chose and the
+licence you agreed to (Creative Commons Attribution-ShareAlike 4.0), and anyone may copy it under that licence. Our
+server keeps two smaller copies of each photo, with everything else in the file taken out, including any position,
+date and camera details; it does not keep the file your phone sent. Where the photo was taken is seen only by the
+person who looks after the map, on our review pages, as a distance and direction from the place's pin; it is never
+shown to other people or put on the map.
+
+You can remove any of your photos in the app at any time: it goes from our server and from the place at once. Copies
+that other people made while it was shown, which the licence allows, are outside our control. A photo that is not used
+is deleted from our server when that is decided; the app still shows you that you sent it and why it was not used. Our
+reason for holding your photos and where they were taken is to show the places and keep the map right (our legitimate
+interest), and you choose each photo you send.
+
+Anyone using the app can report a photo. A report sends which photo, the reason chosen, any words typed and the
+phone's device id to our server, where the person who looks after the map reads it; it is deleted 180 days after it is
+decided. Hiding someone's photos is kept on your phone only.
+
 ## Keeping and deleting
 
 You can download your data and delete your account in the app (Menu, Account) or without the app at {delete_url}.
-We delete your account and reports within 30 days. Counts and corrections already used on the map stay, with
+We delete your account, your reports and your photos, accepted ones too, within 30 days. Counts and corrections already used on the map stay, with
 nothing linking them to you. Short-lived logs are kept for {log_days} days.
 
 If someone else signs in on your phone, your reports and the marks you have not yet sent stay on the phone, hidden
@@ -125,4 +152,4 @@ Android's backup can keep your lists and reports. It leaves out the places and y
 
 ## Changes to this notice
 
-This version is dated 9 December 2026. The privacy page of our website always has the latest version.
+This version is dated 10 December 2026. The privacy page of our website always has the latest version.

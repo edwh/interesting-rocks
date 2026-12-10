@@ -46,11 +46,16 @@ export function bannerSlotHeight(bannerPx: number | null): number {
 
 /**
  * Whether adverts may be asked for under Google's answer. Google's own rule is `canRequestAds`, which is true when no
- * choice is needed (status not_required) as well as when one was given. The app is offered only in the UK and Ireland,
- * where the law asks for consent, so "no choice needed" there only means that no consent message reaches the app (its
- * message not yet published, or not yet delivered): then none is asked for, as the privacy notice says (Google's form
- * first, before any advertisement is asked for). So an advert is asked for only once Google's form has been answered on
- * this phone (status obtained) in a way that allows it.
+ * choice is needed (status not_required) as well as when one was given. The rule was written when the app was offered
+ * only in the UK and Ireland, where the law asks for consent, so "no choice needed" there only means that no consent
+ * message reaches the app (its message not yet published, or not yet delivered): then none is asked for, as the privacy
+ * notice says (Google's form first, before any advertisement is asked for). So an advert is asked for only once Google's
+ * form has been answered on this phone (status obtained) in a way that allows it.
+ *
+ * Since 10 December 2026 the app is offered in every country. Where Google asks for no choice (outside the UK and
+ * Europe) the status stays not_required, so under this rule no advert is asked for there at all. That is left so on
+ * purpose until the owner says otherwise (requirements.md, reading 29): asking there would change this rule and the
+ * privacy notice's sentence about the form.
  */
 export function mayAskForAdverts(info: AdConsentInfo): boolean {
   return info.canRequestAds && info.status === 'obtained'

@@ -29,6 +29,13 @@
    "textId": "e8f989836e88"
   },
   {
+   "name": "@capacitor/camera",
+   "version": "8.2.8",
+   "licence": "MIT",
+   "homepage": "https://github.com/ionic-team/capacitor-camera",
+   "textId": "eb99a0d61b50"
+  },
+  {
    "name": "@capacitor/core",
    "version": "8.6.0",
    "licence": "MIT",
@@ -174,22 +181,31 @@
     "androidx.arch.core:core-runtime 2.2.0",
     "androidx.biometric:biometric 1.1.0",
     "androidx.browser:browser 1.8.0",
+    "androidx.camera:camera-core 1.4.2",
+    "androidx.cardview:cardview 1.0.0",
     "androidx.collection:collection 1.4.2",
     "androidx.collection:collection-jvm 1.4.2",
     "androidx.concurrent:concurrent-futures 1.1.0",
+    "androidx.concurrent:concurrent-futures-ktx 1.1.0",
+    "androidx.constraintlayout:constraintlayout 2.2.1",
+    "androidx.constraintlayout:constraintlayout-core 1.1.1",
     "androidx.coordinatorlayout:coordinatorlayout 1.3.0",
     "androidx.core:core 1.17.0",
     "androidx.core:core-ktx 1.17.0",
     "androidx.core:core-splashscreen 1.2.0",
     "androidx.core:core-viewtree 1.0.0",
     "androidx.cursoradapter:cursoradapter 1.0.0",
-    "androidx.customview:customview 1.0.0",
+    "androidx.customview:customview 1.1.0",
     "androidx.datastore:datastore 1.0.0",
     "androidx.datastore:datastore-core 1.0.0",
-    "androidx.drawerlayout:drawerlayout 1.0.0",
+    "androidx.drawerlayout:drawerlayout 1.1.1",
+    "androidx.dynamicanimation:dynamicanimation 1.1.0",
     "androidx.emoji2:emoji2 1.3.0",
     "androidx.emoji2:emoji2-views-helper 1.3.0",
+    "androidx.exifinterface:exifinterface 1.4.1",
     "androidx.fragment:fragment 1.8.9",
+    "androidx.graphics:graphics-shapes 1.0.1",
+    "androidx.graphics:graphics-shapes-android 1.0.1",
     "androidx.interpolator:interpolator 1.0.0",
     "androidx.lifecycle:lifecycle-common 2.6.2",
     "androidx.lifecycle:lifecycle-livedata 2.6.2",
@@ -205,6 +221,7 @@
     "androidx.privacysandbox.ads:ads-adservices 1.0.0-beta05",
     "androidx.privacysandbox.ads:ads-adservices-java 1.0.0-beta05",
     "androidx.profileinstaller:profileinstaller 1.4.0",
+    "androidx.recyclerview:recyclerview 1.2.1",
     "androidx.resourceinspection:resourceinspection-annotation 1.0.1",
     "androidx.room:room-common 2.6.1",
     "androidx.room:room-runtime 2.6.1",
@@ -215,9 +232,11 @@
     "androidx.sqlite:sqlite-framework 2.4.0",
     "androidx.startup:startup-runtime 1.1.1",
     "androidx.tracing:tracing 1.2.0",
+    "androidx.transition:transition 1.5.0",
     "androidx.vectordrawable:vectordrawable 1.1.0",
     "androidx.vectordrawable:vectordrawable-animated 1.1.0",
     "androidx.versionedparcelable:versionedparcelable 1.1.1",
+    "androidx.viewpager2:viewpager2 1.0.0",
     "androidx.viewpager:viewpager 1.0.0",
     "androidx.webkit:webkit 1.14.0",
     "androidx.work:work-runtime 2.7.0"
@@ -234,6 +253,17 @@
     "org.apache.cordova:framework 14.0.1"
    ],
    "textId": "19b46ca25bd9"
+  },
+  {
+   "name": "AutoValue annotations",
+   "version": "1.6.3",
+   "licence": "Apache-2.0",
+   "homepage": "https://github.com/google/auto",
+   "holder": "Google LLC",
+   "parts": [
+    "com.google.auto.value:auto-value-annotations 1.6.3"
+   ],
+   "textId": "aabd86aee66f"
   },
   {
    "name": "capacitor-secure-storage-plugin",
@@ -413,6 +443,17 @@
    "textId": "de884404585e"
   },
   {
+   "name": "Ionic native library (camera)",
+   "version": "1.0.5",
+   "licence": "MIT",
+   "homepage": "https://github.com/ionic-team/ion-android-camera",
+   "holder": "Ionic",
+   "parts": [
+    "io.ionic.libs:ioncamera-android 1.0.5"
+   ],
+   "textId": "5eee4ddf7b28"
+  },
+  {
    "name": "ir-alerts",
    "version": "0.1.0",
    "licence": "AGPL-3.0-only",
@@ -475,6 +516,7 @@
    "homepage": "https://kotlinlang.org/",
    "holder": "JetBrains s.r.o. and Kotlin Programming Language contributors",
    "parts": [
+    "org.jetbrains.kotlin:kotlin-bom 1.8.22",
     "org.jetbrains.kotlin:kotlin-stdlib 2.2.20",
     "org.jetbrains.kotlin:kotlin-stdlib-jdk7 1.8.22",
     "org.jetbrains.kotlin:kotlin-stdlib-jdk8 1.8.22",
@@ -493,6 +535,17 @@
    "licence": "BSD-2-Clause",
    "homepage": "https://leafletjs.com/",
    "textId": "bbc959aaef74"
+  },
+  {
+   "name": "Material Components for Android",
+   "version": "1.13.0",
+   "licence": "Apache-2.0",
+   "homepage": "https://github.com/material-components/material-components-android",
+   "holder": "The Android Open Source Project",
+   "parts": [
+    "com.google.android.material:material 1.13.0"
+   ],
+   "textId": "aabd86aee66f"
   },
   {
    "name": "Newsreader",
@@ -660,6 +713,7 @@
   "57dcf8781bbc": "MIT License\n\nCopyright (c) Marais Rossouw <me@marais.dev>\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.",
   "58c86fab9ba4": "MIT License\n\nCopyright (c) 2016 Vladimir Agafonkin\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in\nall copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN\nTHE SOFTWARE.\n",
   "5b09a507df6f": "Copyright (c) 2024, Mapbox\n\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without modification,\nare permitted provided that the following conditions are met:\n\n    * Redistributions of source code must retain the above copyright notice,\n      this list of conditions and the following disclaimer.\n    * Redistributions in binary form must reproduce the above copyright notice,\n      this list of conditions and the following disclaimer in the documentation\n      and/or other materials provided with the distribution.\n    * Neither the name of Mapbox nor the names of its contributors\n      may be used to endorse or promote products derived from this software\n      without specific prior written permission.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS\n\"AS IS\" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT\nLIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR\nA PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR\nCONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,\nEXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,\nPROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR\nPROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF\nLIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING\nNEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS\nSOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\n",
+  "5eee4ddf7b28": "MIT License\n\nCopyright (c) 2026 Ionic\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n",
   "7636c1b53714": "WebView Native UI engine (io.github.webview-native-ui:engine), published by rdlabo under the MIT licence, as its\nMaven record says; the library carries no licence file of its own.\n\nMIT License\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n",
   "85a46bda3ddc": "Copyright (c) 2024, Mapbox\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n* Redistributions of source code must retain the above copyright notice, this\n  list of conditions and the following disclaimer.\n\n* Redistributions in binary form must reproduce the above copyright notice,\n  this list of conditions and the following disclaimer in the documentation\n  and/or other materials provided with the distribution.\n\n* Neither the name of pbf nor the names of its\n  contributors may be used to endorse or promote products derived from\n  this software without specific prior written permission.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\n",
   "91a2845c4db4": "The MIT License (MIT)\n\nCopyright (c) 2019-present Eduardo San Martin Morote\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n",

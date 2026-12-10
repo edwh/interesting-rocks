@@ -95,16 +95,26 @@ test('IOS-PROJ-04 Info.plist: the name, the location reason in the catalogue\'s 
   assert.equal(info.NSLocationAlwaysAndWhenInUseUsageDescription, catalogue['ios.location_when_in_use'])
   assert.equal(info.ITSAppUsesNonExemptEncryption, false)
   assert.equal(info.UILaunchStoryboardName, 'LaunchScreen')
-  // decision I-22: no background location, no notifications, camera or photos until Swift of our own needs them
+  // decision I-22: no background location, no notifications; the camera and photo reasons are IOS-PHOTO-01's
   for (const k of [
-    'NSLocationAlwaysUsageDescription', 'NSCameraUsageDescription',
-    'NSPhotoLibraryUsageDescription', 'NSPhotoLibraryAddUsageDescription', 'NSUserTrackingUsageDescription',
+    'NSLocationAlwaysUsageDescription', 'NSUserTrackingUsageDescription',
     'NSMicrophoneUsageDescription', 'NSContactsUsageDescription', 'NSMotionUsageDescription', 'UIBackgroundModes',
     // the release talks to the live server over HTTPS only; a test build adds its own exception in CI
     'NSAppTransportSecurity',
     // Google's advertising kit (decision I-38): only the pipeline adds these, to the copy built with adverts
     'GADApplicationIdentifier', 'SKAdNetworkItems',
   ]) assert.ok(!(k in info), `Info.plist must not have ${k}`)
+})
+
+test('IOS-PHOTO-01 Info.plist holds the three purpose strings of photos.md section 13 in its words, and the iPhone build carries the camera plugin they are for [REQ-22]', () => {
+  // The words are photos.md section 13's; the text catalogue has no key for them (only Info.plist shows them).
+  const info = parsePlist(read(path.join(APP, 'Info.plist')))
+  assert.equal(info.NSCameraUsageDescription, 'Interesting Rocks uses the camera only when you tap Take a photo, to add your photo of a place to your visit log.')
+  assert.equal(info.NSPhotoLibraryUsageDescription, 'Interesting Rocks opens your photos only when you tap Choose from phone, so you can add one to your visit log.')
+  assert.equal(info.NSPhotoLibraryAddUsageDescription, 'Interesting Rocks does not save photos to your library.')
+  const pkg = read(path.join(IOS, 'App/CapApp-SPM/Package.swift'))
+  assert.match(pkg, /\.package\(name: "CapacitorCamera", path: "\.\.\/\.\.\/\.\.\/node_modules\/@capacitor\/camera"\)/)
+  assert.match(pkg, /\.product\(name: "CapacitorCamera", package: "CapacitorCamera"\)/)
 })
 
 test('IOS-PROJ-05 the privacy manifest is bundled and declares no tracking, the required-reason APIs of the plugins in use, and what the store declarations say is collected [REQ-20][REQ-14]', () => {
