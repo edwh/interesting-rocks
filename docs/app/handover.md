@@ -1,7 +1,7 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-10 December 2026, 02:10 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
+10 December 2026, 02:15 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
 first; the sections after it are the day's history and say when each was true.
 
 ## In one paragraph
@@ -25,13 +25,15 @@ server at 0.3.0 with the privacy notice that covers Google's advertisements (red
 `scripts/site/android-store-url.txt`) and "Get the app on the App Store" (since 01:54 on 10 December,
 `scripts/site/ios-store-url.txt`); no page speaks of a beta any more.
 
-**TestFlight.** The internal testers have 30000.208. For outside testers Apple's Beta App Review approved its first
-build (0.2.0, 20000.40) on 10 December at 00:26, so the public link takes testers, who get that older build until
-a 0.3.0 build is approved there (0.2.1's 20100.70 was in review and 0.3.0's 30000.202 waiting; 30000.208 can be
-submitted once 30000.202 is decided). The link's address stays in `scripts/site/ios-beta-url.txt`; the website
-does not show it while the store address is set. The outside tester the owner named was sent the mail she had
-been promised at 01:56 on 10 December (the App Store link first, TestFlight as the other way): nothing more is
-owed to her.
+**TestFlight.** The internal testers have 30000.208. For outside testers Apple's Beta App Review approved 0.2.0
+(20000.40) at 00:26 on 10 December, then 0.2.1 (20100.70), then 0.3.0's build 30000.202 at 02:07, so the public
+link gives testers 0.3.0. That build is the same source as the App Store's 30000.208, made with the pre-release
+Xcode; 30000.208 itself cannot be sent to Beta App Review any more ("This version and prior versions are closed
+for beta review submission. Please create a new version"): Apple closes a version for outside testing once it is
+on the App Store, so the next build for outside testers is the next version's. The link's address stays in
+`scripts/site/ios-beta-url.txt`; the website does not show it while the store address is set. The outside tester
+the owner named was sent the mail she had been promised at 01:56 on 10 December (the App Store link first,
+TestFlight as the other way): nothing more is owed to her.
 
 **The advertising account** (`ads-release.md`, its Notes; ids and every action in the private `admob.md` and
 `admob-log.md`). Its home page says "Your account isn't approved yet" (resubmitted at about 21:00 on 9 December;
@@ -49,8 +51,7 @@ advert.
 notes' folder): `node keepalive/keepalive.mjs` (a page every seven minutes in the Play Console's and the
 advertising account's browsers; Apple's browser was signed out by Apple at 23:38 on 9 December and only the
 owner can sign in again, but everything so far has gone through Apple's API); `node admob/wait-approval.mjs 10`
-(stops when the home page no longer says the account is not approved); `node ios/wait-beta-next.mjs` (stops when
-Beta App Review decides on a 0.3.0 build). A look at Google Play's state: `node play/review-state.mjs`; at the
+(stops when the home page no longer says the account is not approved). A look at Google Play's state: `node play/review-state.mjs`; at the
 App Store's: `node ios/store-state.mjs`.
 
 **Next, in this order.**
@@ -61,8 +62,7 @@ App Store's: `node ios/store-state.mjs`.
    off, so a scripted click has to be forced); read the policy centre. If the form still does not come, read the
    consent message's list of apps (tell the other app's session before and after any change under Privacy &
    messaging). The same check on an iPhone or iPad needs a real device: the owner's, added as a test device first.
-2. When Beta App Review approves 0.3.0's 30000.202 (or refuses it): submit 30000.208 to it, so that outside
-   testers get the build that is on the App Store.
+2. (Settled at 02:07 on 10 December: Beta App Review approved 0.3.0 for outside testers; see TestFlight above.)
 3. Whatever either store or the advertising account raises about the released version: read it, fix what it
    names, answer. Nothing was raised by either store's review.
 4. Not holding anything: Google Play's warning that release builds are not optimised or obfuscated ("DEX code

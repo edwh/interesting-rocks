@@ -10,8 +10,12 @@ Apple approved version **0.3.0, build 30000.208** at 01:53 UTC on 10 December (I
 evening before at 23:02) and, the release being automatic, it went on the App Store at once: iPhone and iPad, free,
 the United Kingdom and Ireland, `https://apps.apple.com/gb/app/interesting-rocks/id6845099286`. The website links to it
 (`scripts/site/ios-store-url.txt`). TestFlight for outside testers: Apple's Beta App Review approved its first build
-(0.2.0, 20000.40) at 00:26 the same night, so the public TestFlight link takes testers (they get that older build until
-a 0.3.0 build is approved there; 30000.202 waits in that queue, and 30000.208 can be submitted once it is decided).
+(0.2.0, 20000.40) at 00:26 the same night, and 0.3.0's build 30000.202 at 02:07, so the public TestFlight link gives
+testers 0.3.0 (the same source as the App Store's build, made with the pre-release Xcode). Build 30000.208 could not
+then be sent to Beta App Review: "This version and prior versions are closed for beta review submission. Please create
+a new version to upload a build for external testing." Apple closes a version for outside testing once it is on the
+App Store; so for a version meant for outside testers too, submit its build to Beta App Review before, or together
+with, the App Store submission.
 The next release follows the same steps ("How a TestFlight build is made" below, with `ios_xcode` left at its
 default; then the version string, the build and the review submission through the API, as `store/app-store.md`
 section 11 records for this one).
