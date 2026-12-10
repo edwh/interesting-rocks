@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"interestingrocks/internal/photo"
 	"interestingrocks/internal/reports"
@@ -68,15 +70,15 @@ type PhotoPageInput struct {
 	BudgetMB   int
 }
 
-// fill replaces each {name} of a constant's words, as webtext.Format does for the catalogue's.
-func fill(words string, kv ...string) string {
-	for i := 0; i+1 < len(kv); i += 2 {
-		words = strings.ReplaceAll(words, "{"+kv[i]+"}", kv[i+1])
-	}
-	return words
-}
-
 func pt(key string) string { return webtext.Get("page.review.photo." + key) }
+
+// rejectLabel is a reason a photo is not used as the reviewer chooses it: the app's own photo.reason.* (the words its
+// sender reads after "It was not used because"), one key for both, with a capital letter.
+func rejectLabel(reason string) string {
+	w := webtext.Get("photo.reason." + reason)
+	first, n := utf8.DecodeRuneInString(w)
+	return string(unicode.ToUpper(first)) + w[n:]
+}
 
 func unixDay(t int64) string { return time.Unix(t, 0).UTC().Format("2006-01-02") }
 
@@ -114,7 +116,7 @@ func photoPosLine(it photo.Item) (string, *FixLine) {
 func photoCard(it photo.Item, handle func(int64) string) PhotoCard {
 	c := PhotoCard{
 		Key: it.Key, Heading: it.PlaceName + " (" + it.Layer + ")", Ref: webtext.Format("page.review.place_ref", "id", it.PlaceID),
-		Alt: fill(wordPhotoAlt, "place", it.PlaceName), Author: handle(it.UserID), ImageURL: "/review/photos/" + it.Key + "/d", W: it.W, H: it.H,
+		Alt: webtext.Format("page.review.photo.alt", "place", it.PlaceName), Author: handle(it.UserID), ImageURL: "/review/photos/" + it.Key + "/d", W: it.W, H: it.H,
 	}
 	c.Lines = append(c.Lines,
 		webtext.Format("page.review.photo.meta", "created", unixDay(it.CreatedAt), "author", c.Author, "place", it.PlaceName,
@@ -137,17 +139,17 @@ func DonePhotoNotice(code string) string {
 	case "saved":
 		return rt("saved")
 	case "undone":
-		return wordPhotoUndone
+		return pt("undone")
 	case photo.ErrCodeNotFound:
-		return wordPhotoErrNotFound
+		return pt("error.not_found")
 	case photo.ErrCodeNotPending:
-		return wordPhotoErrNotPending
+		return pt("error.not_pending")
 	case photo.ErrCodeBadDecision:
-		return wordPhotoErrBadDecision
+		return pt("error.bad_decision")
 	case photo.ErrCodeBadReason:
-		return wordPhotoErrBadReason
+		return pt("error.bad_reason")
 	case photo.ErrCodeCannotUndo:
-		return wordPhotoErrCannotUndo
+		return pt("error.cannot_undo")
 	}
 	return ""
 }
@@ -163,12 +165,12 @@ func BuildPhotoPage(in PhotoPageInput) PhotoPage {
 		p.T[k] = v
 	}
 	p.Space, p.SpaceLow = SpaceLines(in.UsedBytes, in.BudgetMB)
-	p.RecentBody = wordPhotoRecentBody
+	p.RecentBody = pt("recent_body")
 	if in.Flags {
 		p.Back, p.Title = "flags", pt("to_flags")
-		p.Counts = fill(wordFlagCounts, "n", strconv.Itoa(len(in.Flagged)))
+		p.Counts = webtext.Plural("page.review.photo.flag_counts", len(in.Flagged))
 		if len(in.Flagged) == 0 {
-			p.Empty = wordFlagEmpty
+			p.Empty = pt("flag_empty")
 		}
 		for _, f := range in.Flagged {
 			c := photoCard(f.Item, in.Handle)
@@ -177,7 +179,7 @@ func BuildPhotoPage(in PhotoPageInput) PhotoPage {
 			}
 			reasons := make([]string, len(f.Reasons))
 			for i, r := range f.Reasons {
-				reasons[i] = wordFlagReason[r]
+				reasons[i] = pt("flag." + r)
 			}
 			c.Lines = append(c.Lines, webtext.Format("page.review.photo.flag_meta", "count", strconv.Itoa(f.Devices), "day", unixDay(f.Latest),
 				"reasons", strings.Join(reasons, ", ")))
@@ -188,7 +190,7 @@ func BuildPhotoPage(in PhotoPageInput) PhotoPage {
 			p.Cards = append(p.Cards, c)
 		}
 	} else {
-		p.Counts = fill(wordPhotoCounts, "n", strconv.Itoa(in.Pending))
+		p.Counts = webtext.Plural("page.review.photo.counts", in.Pending)
 		if len(in.Queue) == 0 {
 			p.Empty = pt("empty")
 		}
@@ -198,15 +200,15 @@ func BuildPhotoPage(in PhotoPageInput) PhotoPage {
 		}
 		for _, q := range in.Queue {
 			c := photoCard(q.Item, in.Handle)
-			if w, ok := wordOutcome[q.Outcome]; ok {
+			if w, ok := webtext.Lookup("page.review.photo.outcome." + q.Outcome); ok && q.Outcome != "" {
 				c.Lines = append(c.Lines, webtext.Format("page.review.photo.visit", "outcome", w))
 			} else {
 				c.Lines = append(c.Lines, pt("no_visit"))
 			}
 			c.Buttons = []ReviewButton{{"accept", pt("accept")}, {"reject", pt("reject")}}
-			c.Reasons = []ReviewOption{{Value: "", Label: wordPhotoNoReason, Selected: true}}
+			c.Reasons = []ReviewOption{{Value: "", Label: pt("no_reason"), Selected: true}}
 			for _, r := range photo.RejectReasons {
-				c.Reasons = append(c.Reasons, ReviewOption{Value: r, Label: wordRejectReason[r]})
+				c.Reasons = append(c.Reasons, ReviewOption{Value: r, Label: rejectLabel(r)})
 			}
 			p.Cards = append(p.Cards, c)
 		}
@@ -217,12 +219,12 @@ func BuildPhotoPage(in PhotoPageInput) PhotoPage {
 	for _, r := range in.Recent {
 		decision := rt("decision.accepted")
 		if r.Decision == "kept" {
-			decision = wordDecisionKept
+			decision = pt("decision.kept")
 		}
 		if (r.Decision == "kept") != in.Flags {
 			continue // accepts on the photos page, keeps on the reported photos page
 		}
-		p.Recent = append(p.Recent, PhotoRecent{Key: r.Key, Text: webtext.Format("page.review.recent_item", "kind", wordPhotoKind,
+		p.Recent = append(p.Recent, PhotoRecent{Key: r.Key, Text: webtext.Format("page.review.recent_item", "kind", pt("kind"),
 			"place", r.PlaceName, "decision", decision, "day", unixDay(r.At))})
 	}
 	return p

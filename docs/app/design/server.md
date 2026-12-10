@@ -1162,7 +1162,8 @@ request, and answers an item error (`not_found`, `not_pending`, `bad_decision`, 
 as E23 does, so no new error code is needed. Undo applies to the latest accept or keep within 24 hours. The queue's
 cursor is the photo's server number. `/review/photos` shows 20 photos a page at display size (they load lazily);
 `/review/flags` at most 100. A photo decision by a reviewer on a muted author's photo is allowed (the page never shows
-one). The words the catalogue lacks for these pages (counts, the reject and report reasons as the reviewer reads them,
-the visit outcome, the result sentences) are held in `internal/web/photo_words.go`, each named for the key it should
-become. `/rules` exists only while photos are on. E34's limit `flag_device` counts a repeat. The prune's file sweeps
+one). Every word of these pages is in the catalogue (`page.review.photo.*` in the ux.md appendix, entered at
+integration); the reject reasons the reviewer chooses from are the app's own `photo.reason.*`, which
+`gen-server-text.mjs` copies to the server as well, shown with a capital letter, so the reviewer picks exactly the
+words the sender is told. `/rules` exists only while photos are on. E34's limit `flag_device` counts a repeat. The prune's file sweeps
 use the wall clock (file times), not the injected one.
