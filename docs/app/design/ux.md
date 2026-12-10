@@ -3128,7 +3128,7 @@ box the bar shows `pick.out_of_area` and Use this position is disabled. Back fro
 | `note_placeholder` | What you saw, what it looks like, where exactly it stands… |
 | `note_short` | Say a little more: at least 10 characters. |
 | `note_left` | {n} left |
-| `note_warn` | Your note is read by the person who checks it. Do not include names, phone numbers or addresses. |
+| `note_warn` | Only the person who checks the place reads your note. Do not include names, phone numbers or addresses. |
 | `day_label` | Seen on |
 | `fix_send` | Send my phone's position with this place |
 | `fix_hint` | Your phone's position (GPS ±{n} m) helps the person who checks it. Only they see it. |
@@ -3158,8 +3158,8 @@ box the bar shows `pick.out_of_area` and Use this position is disabled. Back fro
 | `title` | Before you add a place |
 | `check` | Every place is checked by the person who looks after the map before anyone else sees it. |
 | `public` | A place that is accepted joins the map for everyone, marked as added through Interesting Rocks. Your name is not shown. |
-| `licence` | Its name, position and any description made from your note are published under "Creative Commons Zero" (CC0): anyone may use them for anything. |
-| `means` | That cannot be taken back for copies already made. Your note itself and where your phone was are never published. |
+| `licence` | Its name and position are published under "Creative Commons Zero" (CC0): anyone may use them for anything. That cannot be taken back for copies already made. |
+| `means` | Only the person who checks the place reads the note you write about it. They may use it to write a short description, which is published in the same way. Where your phone was is never published. |
 | `promise_head` | By sending a place you confirm that: |
 | `promise_own` | you have seen it yourself; |
 | `promise_copy` | nothing you send is copied from another map, book or website; |
