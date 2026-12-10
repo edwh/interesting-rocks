@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // make verify-emulator: check the APK, boot the project's own emulator, start what the scenarios need on this machine
-// (the repository's server in test mode on port 7456, photos and places on, for the signed-in EM-ALERT-05, EM-PHOTO-01 to 04
-// and EM-PLACE-01 to 03; the
+// (the repository's server in test mode on port 7456, photos, places and comments on, for the signed-in EM-ALERT-05,
+// EM-PHOTO-01 to 04, EM-PLACE-01 to 03 and EM-COMMENT-01 to 03; the
 // scenarios start their own picture host on 7450), run every scenario in order (--no-alerts leaves out every scenario on
 // the fixture APK: the alerts and the photos), write the measurements, and stop the server and, if this run
 // started it, the emulator. Prints PASSED or FAILED (or SKIPPED, which is not a pass; STRICT=1 makes a skip a failure).
@@ -47,6 +47,9 @@ const SCENARIOS = [
   // Adding a place (new-places.md 8, build step 9): the APK with the full data, signed in at the test server, positions from
   // Android's test provider; about 2 to 4 minutes each.
   ['em-place.mjs', ['EM-PLACE-01', 'EM-PLACE-02', 'EM-PLACE-03']],
+  // Comments (comments.md 8, build step 8): an ordinary account signed in by its mail, the phone's keyboard, the review
+  // page; about 3 to 4 minutes each.
+  ['em-comment.mjs', ['EM-COMMENT-01', 'EM-COMMENT-02', 'EM-COMMENT-03']],
   // Long scenarios (15 to 25 minutes each): run only when named with --only, or all of them with --long.
   ['em-alert-coarse.mjs', ['EM-ALERT-14'], { long: true }],
   ['em-alert-idle.mjs', ['EM-ALERT-15'], { long: true }],
@@ -55,7 +58,7 @@ const ALERT_IDS = SCENARIOS.filter(([f]) => f.startsWith('em-alert-')).flatMap((
 /** The scenarios on the fixture APK (alerts, photos): each starts the app afresh, so one failing does not stop the rest. */
 const onFixture = (file) => file.startsWith('em-alert-') || file.startsWith('em-photo')
 /** Scenarios that start the app afresh each time (alerts, photos, places): one failing does not stop the rest. */
-const startsAfresh = (file) => onFixture(file) || file.startsWith('em-place')
+const startsAfresh = (file) => onFixture(file) || file.startsWith('em-place') || file.startsWith('em-comment')
 
 const results = []
 let skipped = false
@@ -151,13 +154,13 @@ try {
   if (missing.length && !onlyOldScenarios) throw new Error(`the alert scenarios need ${missing.join(' and ')}: run make apk-emulator first`)
 
   const chosen = SCENARIOS.filter(([file, ids, o]) => !(onlyOldScenarios && onFixture(file)) && (only === null ? !o?.long || withLong : ids.some((id) => only.has(id))))
-  if (chosen.some(([file]) => file === 'em-alert-actions.mjs' || file === 'em-photo.mjs' || file === 'em-place.mjs') && !process.env.IR_TEST_SERVER) {
+  if (chosen.some(([file]) => file === 'em-alert-actions.mjs' || file === 'em-photo.mjs' || file === 'em-place.mjs' || file === 'em-comment.mjs') && !process.env.IR_TEST_SERVER) {
     console.log('== the test server ==')
     testServer = await startTestServer({ port: TEST_SERVER_PORT, reviewEmail: REVIEW_EMAIL })
     // The photo scenarios read its database and its photos' copies, and count the uploads in its log.
     process.env.IR_TEST_SERVER_STATE = testServer.stateDir
     process.env.IR_TEST_SERVER_LOG = testServer.log
-    console.log(`the repository's server in test mode, photos and places on, at ${testServer.url} (the emulator reaches it as 10.0.2.2); log ${testServer.log}`)
+    console.log(`the repository's server in test mode, photos, places and comments on, at ${testServer.url} (the emulator reaches it as 10.0.2.2); log ${testServer.log}`)
   }
 
   outer: for (const [file, ids] of chosen) {
