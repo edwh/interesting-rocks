@@ -57,6 +57,20 @@ The server listens on `127.0.0.1:8480` and is reached through a proxy that holds
 Both keep no client address and no query string in their logs (sign-in links travel in the query). The server trusts
 `X-Forwarded-For` only from `TRUSTED_PROXIES` (default the loopback addresses).
 
+**Photos** (`PHOTOS_ENABLED=1`). Both examples cap request bodies at 300 KB, which would refuse every photo upload,
+so `POST /v1/photos` alone has its own cap of 9 MB (a photo of at most 8 MB and its form). The proxy must also let
+that body take up to 120 seconds to arrive, the server's own limit for this route (other routes: 10 seconds): nginx
+waits 120 s between two reads of it (`client_body_timeout`); Caddy sets no limit unless the global options set
+`servers { timeouts { read_body } }`, which must then be at least 130s. The public photo files `/photos/...` and the
+rules page `/rules` go to the server like every other path: nothing else is needed for them. Caddy applies every
+`request_body` whose matcher fits a request, so the 300 KB one is written with a matcher that leaves `/v1/photos` out.
+Neither example has been run against a live proxy here: check a copy with `caddy validate --config Caddyfile` or
+`nginx -t` before using it.
+
+**The live proxy is changed by hand at release.** The proxy entry on the live machine is not this file and no deploy
+step edits it. Before `PHOTOS_ENABLED=1` is set there, make the same change to that entry (the upload's 9 MB cap,
+every other path left at its own, the 120 s body time), validate it, reload the proxy, and try one upload.
+
 ## 4. The unit
 
 ```

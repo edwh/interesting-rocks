@@ -349,8 +349,8 @@ func TestProxyExamples(t *testing.T) {
 		if format == nil || strings.Contains(format[1], "remote_addr") || strings.Contains(format[1], "$request ") || strings.Contains(format[1], "$request_uri") || strings.Contains(format[1], "$args") {
 			t.Errorf("nginx log format: %v", format)
 		}
-		if strings.Contains(n, "$proxy_add_x_forwarded_for") || strings.Count(n, "proxy_set_header X-Forwarded-For $remote_addr;") != 2 {
-			t.Error("nginx must overwrite X-Forwarded-For in both locations")
+		if strings.Contains(n, "$proxy_add_x_forwarded_for") || strings.Count(n, "proxy_set_header X-Forwarded-For $remote_addr;") != strings.Count(n, "    location ") {
+			t.Error("nginx must overwrite X-Forwarded-For in every location")
 		}
 		if strings.Contains(n, "application/gzip") && !strings.Contains(n, "not application/gzip") {
 			t.Error("nginx compresses gzip files")
@@ -364,6 +364,44 @@ func TestProxyExamples(t *testing.T) {
 			if !strings.Contains(c, want) {
 				t.Errorf("Caddyfile lacks %q", want)
 			}
+		}
+	})
+
+	t.Run("SV-PHOTO-25 the proxy examples let a photo upload through: /v1/photos alone may send 9 MB over 120 s, every other path stays at 300 KB, and every path reaches the server [REQ-22][REQ-17]", func(t *testing.T) {
+		cd, _ := os.ReadFile("Caddyfile.example")
+		c := string(cd)
+		// Two request_body handlers would both apply to an upload, the smaller cap winning: the 300 KB one must leave
+		// /v1/photos out by its matcher.
+		small := regexp.MustCompile(`(?m)^\s*@(\w+) not path /v1/photos\s*$`).FindStringSubmatch(c)
+		if small == nil {
+			t.Fatal("Caddyfile: no matcher that leaves out /v1/photos")
+		}
+		if !regexp.MustCompile(`request_body @` + small[1] + ` \{\s*max_size 300KB\s*\}`).MatchString(c) {
+			t.Error("Caddyfile: the 300 KB cap is not under that matcher")
+		}
+		if !regexp.MustCompile(`request_body /v1/photos \{\s*max_size 9MB\s*\}`).MatchString(c) {
+			t.Error("Caddyfile: no 9 MB cap for /v1/photos")
+		}
+		if n := len(regexp.MustCompile(`(?m)^\s*request_body `).FindAllString(c, -1)); n != 2 {
+			t.Errorf("Caddyfile: %d request_body handlers, want the two", n)
+		}
+		if strings.Count(c, "reverse_proxy ") != 1 || strings.Contains(c, "handle_path") || strings.Contains(c, "\thandle ") {
+			t.Error("Caddyfile: every path must go to the one reverse_proxy (/photos/*, /rules and the rest)")
+		}
+
+		ng, _ := os.ReadFile("nginx.conf.example")
+		n := string(ng)
+		up := regexp.MustCompile(`(?s)location = /v1/photos \{(.*?)\n    \}`).FindStringSubmatch(n)
+		if up == nil {
+			t.Fatal("nginx: no location = /v1/photos")
+		}
+		for _, want := range []string{"client_max_body_size 9m;", "client_body_timeout 120s;", "proxy_pass http://127.0.0.1:8480;", "proxy_set_header X-Forwarded-Proto $scheme;"} {
+			if !strings.Contains(up[1], want) {
+				t.Errorf("nginx upload location lacks %q", want)
+			}
+		}
+		if !strings.Contains(n, "client_max_body_size 300k;") || !strings.Contains(n, "    location / {") {
+			t.Error("nginx: the 300 KB cap or the catch-all location (which takes /photos/ and /rules) is gone")
 		}
 	})
 }
