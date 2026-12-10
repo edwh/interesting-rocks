@@ -1248,6 +1248,14 @@ and their own answers do not change. Tests: SV-PLACE-08, 09.
 Every review page (`/review`, `/review/suggestions`, `/review/photos`, `/review/flags`, `/review/places`) has the tab "New places"
 while places are on. The page draws no image. Session, cookie and CSRF as in section 16. Tests: SV-PLACE-07.
 
+### 19.7 Into the map's data
+
+Not an endpoint: `rocks-server export-corrections` (`design/server.md` 8.3) writes accepted places into its file's `"places"`
+and exported places taken down since into `"removed"` (version 3); `scripts/layers/apply-corrections.mjs` writes them into
+`scripts/layers/app-places.json`, and `scripts/build-layers.mjs` adds each to its layer under its `ir-` id, credited "Places
+added through Interesting Rocks (CC0)." in the layer's attribution (`design/new-places.md` 5). Until the owner's next data
+update an accepted place is seen only by its sender (E40). Tests: SV-PLACE-13, 14, DB-PLACE-01 to 04.
+
 ## Tests
 
 Server tests are Go (`go test -race`) through `httptest` with a fake mailer and a fake clock; "core unit" is Vitest in `core/`; "app unit" is Vitest in `mobile/`;

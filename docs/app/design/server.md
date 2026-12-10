@@ -587,6 +587,14 @@ File:
 Changes are sorted by layer then id; keys appear in the order above; `site` comes from `--site` or `PUBLIC_URL`. The file holds no email, no handle, no report id, no user id, no time other than `exported`. (REQ-14)
 Export refuses (exit 2, nothing marked) a `to` outside the UK and Ireland box or a move over 50 km, which should be impossible because the report was validated.
 
+**New places** (`new-places.md` 5.1, build step 4). The same transaction reads the accepted proposals with `exported_in IS NULL`
+and the taken-down ones that were exported and not yet removed; the file then gains `"places"` (`{id, layer, name, ll, about?,
+added}`: the `ir-` id, the reviewer's values, `about` only when written, `added` the day of acceptance) and `"removed"` (`{id,
+layer}`), each sorted by id, after `changes`, and its `version` becomes 3; the batch is set in `exported_in` and `removed_in`. A run
+with places and no corrections writes `"changes": []`. A file with neither key is byte for byte what it was (version 2). The summary
+line ends with "places added n, places removed n" when either is not 0. `--redo N` writes the places of `exported_in = N` and the
+removals of `removed_in = N` again. No handle, note, fix or account is in the file. Tests: SV-PLACE-13, 14.
+
 ### 8.4 Fixes to `scripts/layers/apply-corrections.mjs` (D-SRV-22)
 
 All backward compatible: a file in the website's old shape produces exactly the output the current script produces (golden `F-0`, written from the current script's output **before** any change).
@@ -608,6 +616,20 @@ The tests are `scripts/layers/apply-corrections.test.mjs` (Node test runner; eac
 The build needs no change: it already merges `ll`, `approx`, `access`, `name`, `kind`, `year`, `artist`, `about`, `hide` and `addNote` from overrides, looking records up by `src`, `id` or `stableId`.
 One residual risk, written as a test rather than hidden: a `set.name` on a record with no `src` and no stable id changes the slug fallback id; `TestExport_NameChangeOnSluggedIdIsExcluded` makes the export leave out `set.name` for a place whose id equals its folded name slug
 (the reviewer is told "name change would change the id" in the queue).
+
+New places (`new-places.md` 5.2 and 5.3, build step 4): `--app-places PATH` (default `scripts/layers/app-places.json`, committed
+as `{}`). A file with `places` or `removed` writes each place keyed by its id as `{layer, name, ll, about?, added}` after checking
+an `ir-` UUIDv7 id, a layer of `scripts/layers.config.json`, a position in the box and a name of 1 to 400 characters after `clean`
+(`about` over 1,000 characters is dropped with a warning); the same values print "already there", new ones "updated"; each of
+`removed` is deleted ("removed", or "not there"). A file with neither never reads or writes it, so the lines of a version 2 file
+are what they were. `build-layers.mjs` reads the file, adds each entry after its layer's own sources and claims as
+`{id, name, ll, about, src: "interesting-rocks <id>", fetched: added, photos: []}`, never claimed and never dropped as a
+duplicate of another source; `stableId` returns the `ir-` id for such a `src` first (a curated layer's slug of it is the same
+string). An entry within 50 m of a record of its layer with the same name (`sameName`) is left out, and the build prints `!! app
+place <id> is now <other id>: add "<id>": "<other id>" to scripts/layers/id-aliases.json`. Any other record that would get an `ir-`
+id stops the build. A layer holding added places has " Places added through Interesting Rocks (CC0)." at the end of its
+attribution; their added day does not count as the layer's fetch date. CC0 1.0 was already among the data licences. Tests:
+DB-PLACE-01 to 04 (`scripts/layers/test/app-places.test.mjs`), SV-PLACE-14.
 
 ### 8.5 The round-trip test (D-SRV-23)
 
@@ -807,7 +829,7 @@ Environment variables only; no values here. Lists are comma separated. Booleans 
 | `PHOTO_BUDGET_MB` | `2000` | All copies (`SUM(photos.disk_bytes)`) plus 3 MB must stay under it, else uploads are 503 `photos_full`. |
 | `PHOTO_MIN_FREE_MB` | `2048` | The file system of `PHOTO_DIR` must keep this free (`statfs`), else uploads are 503 `photos_full`. |
 | `PHOTO_AGREEMENT` | `1` | The version of the photo agreement in force; a record naming another is 422 `agreement_outdated`. Under 1 is refused. |
-| `PLACES_ENABLED` | empty | `1` switches new places on (`new-places.md`; api.md 19). Empty: E39 to E44 are 404, E03 does not name `places`, `/review` has no New places tab, the review notice counts no places and writes no place state, the place prune step does nothing, the export writes no `places` or `removed`, and E19 has `places` only for an account still holding some. A deletion deletes or releases proposals either way. On with an empty `REVIEWER_EMAILS`: one warning. |
+| `PLACES_ENABLED` | empty | `1` switches new places on (`new-places.md`; api.md 19). Empty: E39 to E44 are 404, E03 does not name `places`, `/review` has no New places tab, the review notice counts no places and writes no place state, the place prune step does nothing, and E19 has `places` only for an account still holding some. The export writes `places` and `removed` whenever there are some, whatever the setting (accepted places left from a time places were on are still published), and with none the file is what it was. A deletion deletes or releases proposals either way. On with an empty `REVIEWER_EMAILS`: one warning. |
 | `PLACE_AGREEMENT` | `1` | The version of the place agreement in force; a proposal naming another is 422 `agreement_outdated`. Under 1 is refused. |
 | `MAX_PHOTO_UPLOADS` | `2` | Photo uploads at once in the server (one per account); more are 503 `busy`. Decoding is one at a time whatever it is. Under 1 is refused. |
 | `GOMEMLIMIT`, `GOMAXPROCS` | set in the unit | Runtime settings. |

@@ -14,11 +14,14 @@
 //                over 50 km). The distance is measured from the built record's position when the layers folder has it,
 //                never only from the file's own "from", which the person who reported can set to anything.
 //   --today      the date written on each correction (default the file's export day)
+//   --app-places the file of places added through the app (default scripts/layers/app-places.json): a file from the
+//                server with "places" (version 3) writes each one there by its ir- id, and "removed" deletes them
+//                (docs/app/design/new-places.md 5.2); a file with neither never reads or writes it.
 // Then rebuild: node scripts/build-layers.mjs
 import fs from 'fs';
 import path from 'path';
 
-const VALUE_FLAGS = new Set(['--overrides', '--layers-dir', '--max-move', '--today']);
+const VALUE_FLAGS = new Set(['--overrides', '--layers-dir', '--max-move', '--today', '--app-places']);
 const argv = process.argv.slice(2);
 const opts = {};
 const plain = [];
@@ -39,8 +42,9 @@ const LAYERS_DIR = opts['--layers-dir'] || 'data/layers';
 const maxMove = opts['--max-move'] !== undefined ? Number(opts['--max-move']) : null;
 if (maxMove !== null && !(maxMove > 0)) { console.log('--max-move needs a number of metres'); process.exit(1); }
 if (opts['--today'] !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(opts['--today'])) { console.log('--today needs YYYY-MM-DD'); process.exit(1); }
+const APP_PLACES = opts['--app-places'] || 'scripts/layers/app-places.json';
 const overrides = JSON.parse(fs.readFileSync(OVERRIDES, 'utf8'));
-const { changes = [], exported } = JSON.parse(fs.readFileSync(file, 'utf8'));
+const { changes = [], exported, places: appAdded, removed: appRemoved } = JSON.parse(fs.readFileSync(file, 'utf8'));
 const day = opts['--today'] || (exported || new Date().toISOString()).slice(0, 10);
 
 const metres = (a, b) => {
@@ -201,9 +205,53 @@ for (const c of Array.isArray(changes) ? changes : []) {
   applied++;
   console.log(`+ ${label}: ${said.join(', ')}`);
 }
+// Places added through the app (new-places.md 5.2): written to their own file keyed by their permanent id, which the
+// build adds to their layer as one more source. Each is checked as the build would read it; a bad one is skipped.
+const APP_ID = /^ir-[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const hasAppPart = Array.isArray(appAdded) || Array.isArray(appRemoved);
+let appChanged = 0;
+let appPlaces = null;
+if (hasAppPart) {
+  try { appPlaces = JSON.parse(fs.readFileSync(APP_PLACES, 'utf8')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  if (appPlaces === null || typeof appPlaces !== 'object' || Array.isArray(appPlaces)) appPlaces = {};
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  for (const p of Array.isArray(appAdded) ? appAdded : []) {
+    const id = p && typeof p.id === 'string' ? p.id : String(p?.id);
+    const why = !APP_ID.test(id) ? 'not an id of a place added through the app'
+      : typeof p.layer !== 'string' || badKey(p.layer) || (LAYER_KEYS && !LAYER_KEYS.has(p.layer)) ? 'not a layer of the map'
+      : !inArea(p.ll) ? "outside the map's area"
+      : typeof p.name !== 'string' || !clean(p.name) || clean(p.name).length > 400 ? 'no usable name' : '';
+    if (why) { console.log(`- app place ${id}: ${why}, skipped`); continue; }
+    const entry = { layer: p.layer, name: clean(p.name), ll: p.ll };
+    if (typeof p.about === 'string' && clean(p.about)) {
+      if (clean(p.about).length <= SET_FIELDS.about) entry.about = clean(p.about);
+      else console.log(`!! ignored: app place ${id} about`);
+    }
+    entry.added = typeof p.added === 'string' && DAY.test(p.added) ? p.added : day;
+    const label = `app place ${id} ${entry.name}`;
+    if (hasOwn(appPlaces, id) && same(appPlaces[id], entry)) { console.log(`- ${label}: already there`); continue; }
+    console.log(`+ ${label}: ${hasOwn(appPlaces, id) ? 'updated' : 'added'}`);
+    appPlaces[id] = entry;
+    appChanged++;
+  }
+  for (const p of Array.isArray(appRemoved) ? appRemoved : []) {
+    const id = p && typeof p.id === 'string' ? p.id : String(p?.id);
+    if (!APP_ID.test(id) || !hasOwn(appPlaces, id)) { console.log(`- app place ${id}: not there`); continue; }
+    delete appPlaces[id];
+    appChanged++;
+    console.log(`- app place ${id}: removed`);
+  }
+}
 if (write) {
   fs.writeFileSync(OVERRIDES, JSON.stringify(overrides, null, 1) + '\n');
+  if (hasAppPart) {
+    const sorted = Object.fromEntries(Object.keys(appPlaces).sort().map(k => [k, appPlaces[k]]));
+    fs.writeFileSync(APP_PLACES, JSON.stringify(sorted, null, 1) + '\n');
+  }
   console.log(`\nWrote ${applied} correction(s) to ${OVERRIDES}. Now run: node scripts/build-layers.mjs`);
+  if (hasAppPart) console.log(`Wrote ${appChanged} change(s) of places added through the app to ${APP_PLACES}.`);
 } else {
   console.log(`\n${applied} correction(s) would be applied. Check them, then run again with --write.`);
+  if (hasAppPart) console.log(`${appChanged} change(s) of places added through the app would be written to ${APP_PLACES}.`);
 }
