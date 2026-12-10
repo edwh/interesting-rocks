@@ -286,10 +286,14 @@ These are decisions, written here so they can be corrected in one place.
     country and region each store can offer a free app in, on production and on open testing. Left out: mainland
     China on the App Store, where Apple asks for a filing number from the Chinese authorities that only the owner
     could obtain. What a person abroad sees is the whole map on first start and "No places here" around
-    themselves; saying plainly where the places are is the follow-up. Outside Europe and the United Kingdom
-    Google's consent kit shows no form, so advertisements are shown there without one (that is Google's rule for
-    where the form is needed; a message for the American states that give an opt-out exists in the advertising
-    account and is not switched on). His second sentence of the same night ("No need to worry about tile load
+    themselves; saying plainly where the places are is the follow-up. Outside the United Kingdom and Europe
+    Google's consent kit shows no form, and the app asks for an advertisement only once that form has been
+    answered (`mayAskForAdverts`, `mobile/app/lib/ads/banner.ts`): so no advertisement is shown there at all, and
+    the strip shows the app's own line. (The lead session first told the owner that adverts would show there
+    without a form; that was wrong and was put right the same morning.) Whether adverts should be asked for
+    where no consent is needed is his to decide: it would change that rule and the privacy notice's sentence
+    about the form, and in the American states that give an opt-out Google's ready-made message would then be
+    wanted. His second sentence of the same night ("No need to worry about tile load
     until we have actual users") takes the load on OpenStreetMap's tile servers off the list of things to settle
     until the app is in real use. What was done on each store: `play-release.md` and `store/app-store.md`
     section 6.

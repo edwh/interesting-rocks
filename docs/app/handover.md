@@ -36,9 +36,10 @@ since 05:32 on 10 December, the new pins for Listed buildings and Museums.
 reason not to?"; `requirements.md`, reading 29). The App Store: every country and region but mainland China since
 05:01 (`store/app-store.md`, section 6; Apple asks for a Chinese filing number there, and its tick for countries
 it adds later cannot be changed through the API). Google Play: all 178 the Console offers (177 and "Rest of
-world") on production and open testing, sent at 05:19 and published at 05:28 (`play-release.md`). Outside Europe
-and the United Kingdom Google's consent kit shows no form, so once adverts are served they are shown there without
-one.
+world") on production and open testing, sent at 05:19 and published at 05:28 (`play-release.md`). Outside the
+United Kingdom and Europe Google's consent kit shows no form, and the app asks for an advertisement only once that
+form has been answered, so no advertisement is shown there at all (`requirements.md`, reading 29; whether to ask
+for adverts where no consent is needed is the owner's to decide).
 
 **Version 0.3.1 (30100)**, asked for by the owner on 10 December ("Sign in should open app not Web", "Make sure if
 you've hit the centre button then the map pans as you move"; `requirements.md`, decision I-39). What it holds:
@@ -185,8 +186,9 @@ and Want to visit row for a few seconds, which invites a stray tap; with the def
 blocking: the ten choices made for him in the design of photos (`design/photos.md`, section 17: the licence, what
 deleting an account does to photos, the limits, where photo files are backed up); whether "Do not consent" should mean no Google advertisements at all
 (today Google's kit then allows its limited ones, and the app shows them; the privacy notice allows that);
-whether the advertising account's ready-made message for the American states should be switched on for this
-app, now that it is offered there (it is shared with the firm's other app); mainland China on the App Store,
+whether adverts should be asked for outside the United Kingdom and Europe, where the app asks for none today
+(reading 29; it would need the rule, the privacy notice's sentence and, for some American states, Google's
+ready-made message in the advertising account that is shared with the firm's other app); mainland China on the App Store,
 which needs a filing number only he could obtain, and Apple's tick for countries it adds later; whether the App
 Store version should be called 1.0 rather than 0.3.x; the Apple Admin invitation for his own address (it lapses
 on 12 December); signing in again to the visible Apple browser, or closing it; and the open decisions listed
