@@ -95,6 +95,8 @@ the reviews cite.
 
 > Did you add photo upload for visit logging? (10 December 2026)
 
+> Does it let you add places yet? (10 December 2026, as the version with photos went to the stores)
+
 ## Requirements
 
 | Id | Requirement | How we know it is met |
@@ -312,3 +314,10 @@ These are decisions, written here so they can be corrected in one place.
     (rules accepted first, reporting by anybody, hiding a person's photos, the owner taking down and muting, a
     published contact); that stage can be released alone. Comments that other people can read come second, through
     the same review. The design is `design/photos.md` (decisions I-29, I-41 to I-43).
+32. **Proposing a place comes next** ("Does it let you add places yet?"; REQ-23). Not yet. Read as: proposing a new place
+    is built next, before comments (reading 31's second stage), because he asked for it by name and comments he has not
+    asked about since. Its first stage, releasable alone: a signed-in person proposes a place (where it is, its layer or
+    "not sure", a name and a note), sees it at once as theirs on every phone in every state, the owner checks it on the
+    review pages, and an accepted place joins the map for everyone at his next data update, credited "Added through
+    Interesting Rocks" with no name, under CC0. Photos with a proposal come a step later. Reading 22 stands, except that this now comes before comments. The design is
+    `design/new-places.md` (decisions I-32, I-44 to I-46).
