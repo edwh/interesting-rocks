@@ -351,6 +351,40 @@ func TestLoad(t *testing.T) {
 			t.Errorf("PLACE_AGREEMENT 0 not refused: %v", err)
 		}
 	})
+
+	t.Run("SV-COMMENT-02 the comment settings: off by default, agreement 1, printed by check-config; an agreement under 1 is refused [REQ-22]", func(t *testing.T) {
+		c, err := Load(env(production()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.CommentsEnabled || c.CommentAgreement != 1 {
+			t.Fatalf("defaults %+v", c)
+		}
+		for _, w := range c.Warnings() {
+			if strings.Contains(w, "COMMENT") {
+				t.Errorf("a comment warning with comments off: %s", w)
+			}
+		}
+		e := production()
+		e["COMMENTS_ENABLED"], e["COMMENT_AGREEMENT"] = "1", "2"
+		c, err = Load(env(e))
+		if err != nil {
+			t.Fatal(err)
+		}
+		red := c.Redacted()
+		for _, want := range []string{"COMMENTS_ENABLED=true", "COMMENT_AGREEMENT=2"} {
+			if !strings.Contains(red, want+"\n") {
+				t.Errorf("check-config lacks %s", want)
+			}
+		}
+		if ws := strings.Join(c.Warnings(), "\n"); !strings.Contains(ws, "COMMENTS_ENABLED is on but REVIEWER_EMAILS is empty") {
+			t.Errorf("no warning of comments with nobody to review them: %s", ws)
+		}
+		e["COMMENT_AGREEMENT"] = "0"
+		if _, err = Load(env(e)); err == nil || !strings.Contains(err.Error(), "COMMENT_AGREEMENT:") {
+			t.Errorf("COMMENT_AGREEMENT 0 not refused: %v", err)
+		}
+	})
 }
 
 func TestPrepare(t *testing.T) {
