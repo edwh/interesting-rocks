@@ -8,6 +8,7 @@ import { createAds } from './adapters/ads'
 import { createAlerts } from './adapters/alerts'
 import { createAppLife } from './adapters/appLife'
 import { createBeacon } from './adapters/beacon'
+import { createCapture } from './adapters/capture'
 import { createClock } from './adapters/clock'
 import type { AdapterEnv } from './adapters/env'
 import { createFiles } from './adapters/files'
@@ -112,6 +113,7 @@ export async function createServices(env: ServiceEnv, hooks: IrTest | undefined,
     geocoder,
     upload: replaced.upload ?? createUpload(env),
     photoFiles: replaced.photoFiles ?? createPhotoFiles(env),
+    capture: replaced.capture ?? createCapture(env),
     log,
     beacon: replaced.beacon ?? createBeacon({ config, clock, silent: hooks?.noBeacon }),
     config,

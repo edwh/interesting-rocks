@@ -17,6 +17,7 @@ import { FakeHttp } from './http/fake'
 import { FakeLinks } from './links/fake'
 import { FakeLog } from './log/fake'
 import { FakeNetwork } from './network/fake'
+import { FakeCapture } from './capture/fake'
 import { MemoryPhotoFiles } from './photoFiles/fake'
 import { FakePosition } from './position/fake'
 import { FakePrefs } from './prefs/fake'
@@ -44,6 +45,7 @@ export interface Fakes {
   geocoder: FakeGeocoder
   upload: FakeUpload
   photoFiles: MemoryPhotoFiles
+  capture: FakeCapture
   log: FakeLog
   beacon: FakeBeacon
 }
@@ -98,6 +100,7 @@ export function fakeServices(over: Partial<Services> = {}, config: Partial<Runti
     geocoder: new FakeGeocoder(),
     upload: new FakeUpload(),
     photoFiles: new MemoryPhotoFiles(),
+    capture: new FakeCapture(),
     log: new FakeLog(),
     beacon: new FakeBeacon(),
   }

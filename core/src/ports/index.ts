@@ -1,6 +1,7 @@
 export * from './adNetwork'
 export * from './ads'
 export * from './alerts'
+export * from './capture'
 export * from './clock'
 export * from './device'
 export * from './fakes'
