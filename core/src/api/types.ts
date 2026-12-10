@@ -40,9 +40,9 @@ export interface MeResponse {
   serverNowMs: number
   /**
    * Features the server has switched on (photos.md 6.2: `photos` when PHOTOS_ENABLED=1; new-places.md 4.2: `places` when
-   * PLACES_ENABLED=1). Absent: none.
+   * PLACES_ENABLED=1; comments.md 4.2: `comments` when COMMENTS_ENABLED=1). Absent: none.
    */
-  features?: { photos?: boolean; places?: boolean }
+  features?: { photos?: boolean; places?: boolean; comments?: boolean }
 }
 
 // ---- E04 to E07 sign-in ----
@@ -313,6 +313,60 @@ export type PhotoFlagReason = 'person' | 'offensive' | 'unlawful' | 'private' | 
 /** E34's body. */
 export interface PhotoFlagRequest {
   reason: PhotoFlagReason
+  note?: string
+}
+
+// ---- E45 to E49 comments on a place (comments.md section 4.2) ----
+/**
+ * One own comment as E47 lists it (and E45 and E48 answer it). `text` is "" once removed; `reason` is the reviewer's code
+ * for a rejected comment, else null. No position.
+ */
+export interface MyCommentItem {
+  id: string
+  key: string
+  placeId: string
+  place?: { name: string; layer: string }
+  day: string
+  text: string
+  credit: string
+  state: 'pending' | 'accepted' | 'rejected' | 'removed' | 'taken_down' | 'expired' | string
+  reason?: string | null
+  createdDay?: string
+  decidedDay?: string | null
+}
+/** E45's answer, 201 (made) or 200 (the same id and content again), and E48's. */
+export interface CommentResponse {
+  comment: MyCommentItem
+}
+/** E47: newest first; the cursor of the next page, null at the end. */
+export interface MyCommentListResponse {
+  comments: MyCommentItem[]
+  next: string | null
+}
+/** One accepted comment of a place as E46 lists it: no id, no position, no email, no handle. */
+export interface PlaceCommentItem {
+  /** The public id (22 random characters): what a report and the phone's own-comment match go by. */
+  key: string
+  text: string
+  /** The name its writer chose to be credited with, frozen with the comment. */
+  credit: string
+  /** `CC-BY-SA-4.0`. */
+  licence: string
+  /** The day written. */
+  day: string
+  /** E33's author for the same account: what hiding a person on a phone goes by, for photos and comments alike. */
+  author: string
+}
+/** E46: newest day first, at most 20; `more` when the place has more; `day` the server's date. */
+export interface PlaceCommentsResponse {
+  comments: PlaceCommentItem[]
+  more?: boolean
+  day?: string
+}
+export type CommentFlagReason = 'offensive' | 'private' | 'spam' | 'misleading' | 'unlawful' | 'other'
+/** E49's body. */
+export interface CommentFlagRequest {
+  reason: CommentFlagReason
   note?: string
 }
 

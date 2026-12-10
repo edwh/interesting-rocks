@@ -963,6 +963,23 @@ removes them with the account's other rows after 90 days, and `wipeAll` empties 
 the active places database at start and by the data service after it swaps in new places and before the stores read them
 (`DataService.addSwapHook`), so the square pin of a proposal never shows beside its public pin.
 
+Migration 7 (`my_comments`, comments.md section 3.1, REQ-22) made `my_comments`, the comments the person wrote on places,
+with the columns of that section and the indexes `my_comments_account(account, created_at)` and
+`my_comments_place(place_id, created_at)`; `UserStore` gained `insertMyComment` (only under a signed-in account),
+`getMyComment`, `listMyComments` (an account, or null for the last account signed in; a place and states narrow it),
+`nextMyCommentToSend(account, now)`, `updateMyComment` (state, body, text, server key, state, reason and day of decision,
+and the bookkeeping; never the credit or the place) and `deleteMyComment`. Its rows are an account's like reports, photos
+and places (I-36): `pruneAside` notes and removes them with the account's other rows after 90 days, and `wipeAll` empties
+the table. Other people's comments are never written to this database (comments.md 3.3): they are kept in memory only,
+ten minutes a place.
+
+The preference `ir.photos.hidden.v1` (what this phone hides of people's photos, photos.md 9.2) keeps its key and `v: 1` and
+holds comments too (comments.md 3.4): `comments`, the keys of comments reported on this phone (at most 500), and on each
+queued report a `kind`, `photo` when absent or `comment`. A value written before comments reads exactly as before; one list
+of hidden authors hides both a person's photos and their comments. The agreement to the rules for comments is kept under
+`ir.comments.agreement` (`{version, atMs, name}`, comments.md 2.3); its name and `ir.photos.agreement`'s are one name,
+written to both.
+
 ### 6.4 Migrations 2 and 3: accounts on one phone (decision I-36)
 
 Migration 2 (`accounts`) added `writer` to `visited` and `wishlist` (the device that made the mark, D-API-22)

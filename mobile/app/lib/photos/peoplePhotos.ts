@@ -3,7 +3,7 @@
 // may pass (the interactive read of architecture.md 8.2), and the answer is kept in memory for ten minutes for that place. It
 // is written nowhere. Each item is checked before use; anything malformed is left out. Framework-free: the store holds the
 // reactive copy, the card and the viewer read it.
-import type { PhotoFlagRequest, PlacePhotoItem, PlacePhotosResponse } from '@rocks/core/api'
+import type { CommentFlagRequest, PhotoFlagRequest, PlacePhotoItem, PlacePhotosResponse } from '@rocks/core/api'
 import type { Clock } from '@rocks/core/ports'
 import { classifyTransport, type ServerApi } from '@rocks/core/server'
 import type { HiddenPhotos, QueuedFlag } from './hidden'
@@ -119,15 +119,27 @@ export class PeoplePhotoCache {
 }
 
 /**
- * Sends one report of a photo (E34). 'done' when the server took it, and when it refused it for good (404: the photo is no
- * longer shown, or anything else a repeat cannot change); 'later' when it may pass (no connection, a timeout, the hourly limit,
- * a busy server). Never rejects.
+ * Sends one report: of a photo (E34), or of a comment (E49) for a report of `kind: 'comment'` (comments.md 3.4; the two go
+ * out together, oldest first, when a card opens online). 'done' when the server took it, and when it refused it for good
+ * (404: the photo or comment is no longer shown, or anything else a repeat cannot change); 'later' when it may pass (no
+ * connection, a timeout, the hourly limit shared by both kinds, a busy server) or when `api` lacks the half it needs. Never
+ * rejects.
  */
-export async function sendFlag(api: { photos: Pick<ServerApi['photos'], 'flag'> }, f: QueuedFlag): Promise<'done' | 'later'> {
-  const body: PhotoFlagRequest = { reason: f.reason }
-  if (f.note !== undefined && f.note.trim() !== '') body.note = f.note.trim()
+export async function sendFlag(
+  api: { photos?: Pick<ServerApi['photos'], 'flag'>; comments?: Pick<ServerApi['comments'], 'flag'> },
+  f: QueuedFlag,
+): Promise<'done' | 'later'> {
+  const note = f.note !== undefined && f.note.trim() !== '' ? f.note.trim() : undefined
   try {
-    await api.photos.flag(f.key, body)
+    if (f.kind === 'comment') {
+      if (api.comments === undefined) return 'later'
+      const body: CommentFlagRequest = { reason: f.reason, ...(note !== undefined ? { note } : {}) }
+      await api.comments.flag(f.key, body)
+    } else {
+      if (api.photos === undefined) return 'later'
+      const body: PhotoFlagRequest = { reason: f.reason, ...(note !== undefined ? { note } : {}) }
+      await api.photos.flag(f.key, body)
+    }
     return 'done'
   } catch (e) {
     const err = classifyTransport(e)

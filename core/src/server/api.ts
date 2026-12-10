@@ -3,17 +3,21 @@
 
 import type {
   ApproveResponse,
+  CommentFlagRequest,
+  CommentResponse,
   CreateReportResponse,
   DeleteAccountResponse,
   DeletionRequestResponse,
   DevicesResponse,
   HealthResponse,
   MeResponse,
+  MyCommentListResponse,
   MyPhotoListResponse,
   MyPlaceListResponse,
   OkResponse,
   ProposePlaceResponse,
   PhotoFlagRequest,
+  PlaceCommentsResponse,
   PlacePhotosResponse,
   PollResponse,
   RegisterDeviceRequest,
@@ -85,6 +89,19 @@ export interface ServerApi {
     /** E41: the sender removes one; idempotent (an unknown id is 404, which the caller takes as done). */
     remove(id: string): Promise<OkResponse>
   }
+  /** Comments on a place (comments.md 4.2). 404 while the server has comments switched off. */
+  comments: {
+    /** E45: the record (its id is the idempotency key); the same id and content again is 200 with the stored one. */
+    create(record: unknown): Promise<CommentResponse>
+    /** E46: the place's accepted comments, any device, newest day first, at most 20. */
+    place(placeId: string): Promise<PlaceCommentsResponse>
+    /** E47: own comments in every state, newest first. */
+    mine(o?: { cursor?: string; limit?: number }): Promise<MyCommentListResponse>
+    /** E48: the writer removes one, in any state; idempotent (an unknown id is 404, which the caller takes as done). */
+    remove(id: string): Promise<CommentResponse>
+    /** E49: a report of a comment, any device, signed in or not; a repeat is 200; a key that is not an accepted comment is 404. */
+    flag(key: string, body: CommentFlagRequest): Promise<OkResponse>
+  }
 }
 
 const enc = encodeURIComponent
@@ -139,6 +156,13 @@ export function createServerApi(c: ServerClient): ServerApi {
       create: (record) => c.request({ method: 'POST', path: '/v1/places', body: record }),
       mine: (o) => c.request({ method: 'GET', path: `/v1/me/places${query([['cursor', o?.cursor], ['limit', o?.limit]])}` }),
       remove: (id) => c.request({ method: 'DELETE', path: `/v1/places/${enc(id)}` }),
+    },
+    comments: {
+      create: (record) => c.request({ method: 'POST', path: '/v1/comments', body: record }),
+      place: (placeId) => c.request({ method: 'GET', path: `/v1/places/${enc(placeId)}/comments` }),
+      mine: (o) => c.request({ method: 'GET', path: `/v1/me/comments${query([['cursor', o?.cursor], ['limit', o?.limit]])}` }),
+      remove: (id) => c.request({ method: 'DELETE', path: `/v1/comments/${enc(id)}` }),
+      flag: (key, body) => c.request({ method: 'POST', path: `/v1/comments/${enc(key)}/flags`, body }),
     },
   }
 }

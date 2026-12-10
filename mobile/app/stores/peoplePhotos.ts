@@ -5,6 +5,7 @@ import { shallowRef } from 'vue'
 import { defineStore } from 'pinia'
 import type { ServerApi } from '@rocks/core/server'
 import { useServices } from '~/composables/useServices'
+import { flagId } from '~/lib/photos/hidden'
 import { PeoplePhotoCache, sendFlag, type PeoplePhoto } from '~/lib/photos/peoplePhotos'
 import { useSettingsStore } from './settings'
 
@@ -31,8 +32,11 @@ export const usePeoplePhotosStore = defineStore('peoplePhotos', () => {
   }
 
   let sending = false
-  /** Sends the reports made with no connection, oldest first; stops at the first that must wait. */
-  async function sendQueued(from: PhotosApi): Promise<void> {
+  /**
+   * Sends the reports made with no connection, of photos and of comments together (comments.md 3.4), oldest first; stops at
+   * the first that must wait. The card of either kind calls this when it opens online; one run at a time.
+   */
+  async function sendQueued(from: Partial<Pick<ServerApi, 'photos' | 'comments'>>): Promise<void> {
     const settings = useSettingsStore()
     if (sending || settings.hidden.flags.length === 0) return
     sending = true
@@ -40,13 +44,13 @@ export const usePeoplePhotosStore = defineStore('peoplePhotos', () => {
     try {
       for (const f of settings.hidden.flags) {
         if ((await sendFlag(from, f)) === 'later') break
-        done.push(f.key)
+        done.push(flagId(f))
       }
     } finally {
       sending = false
       await settings.flagsDone(done)
     }
-    if (done.length > 0) log.info('photos', `${done.length} reports of photos made offline were sent`)
+    if (done.length > 0) log.info('photos', `${done.length} reports made offline were sent`)
   }
 
   return { byPlace, load, forget, sendQueued }

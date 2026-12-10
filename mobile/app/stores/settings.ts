@@ -1,13 +1,25 @@
 // The person's settings (architecture.md 5.2). Thin: the rules (defaults, merging, the look) are lib/settings.ts.
 // A change is applied at once and written behind it; a failed write is logged and the value stays for this run.
-// It also holds what this phone hides of people's photos (photos.md section 9.2; the rules are lib/photos/hidden.ts),
-// kept under a key of its own.
+// It also holds what this phone hides of people's photos and comments (photos.md section 9.2, comments.md 3.4; the rules
+// are lib/photos/hidden.ts), kept under a key of its own.
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { useServices } from '~/composables/useServices'
 import { DEFAULT_SETTINGS, applyToDocument, loadSettings, saveSettings } from '~/lib/settings'
 import type { Settings } from '~/lib/settings'
-import { HIDDEN_PREF, dropFlags, emptyHidden, hideAuthor, hidePhoto, queueFlag, readHidden, unhideAuthors, type HiddenPhotos, type QueuedFlag } from '~/lib/photos/hidden'
+import {
+  HIDDEN_PREF,
+  dropFlags,
+  emptyHidden,
+  hideAuthor,
+  hideComment as hideCommentKey,
+  hidePhoto,
+  queueFlag,
+  readHidden,
+  unhideAuthors,
+  type HiddenPhotos,
+  type QueuedFlag,
+} from '~/lib/photos/hidden'
 
 /** Every settings key and its value type, as the Settings screen raises them. */
 export type SettingsChange = { [K in keyof Omit<Settings, 'v'>]: { key: K; value: Settings[K] } }[keyof Omit<Settings, 'v'>]
@@ -55,6 +67,7 @@ export const useSettingsStore = defineStore('settings', () => {
       const now = hidden.value
       let merged = kept
       for (const k of now.photos) merged = hidePhoto(merged, k)
+      for (const k of now.comments) merged = hideCommentKey(merged, k)
       for (const a of now.authors) merged = hideAuthor(merged, a)
       for (const f of now.flags) merged = queueFlag(merged, f)
       hidden.value = merged
@@ -78,15 +91,25 @@ export const useSettingsStore = defineStore('settings', () => {
     if (o.queue !== undefined) h = queueFlag(h, o.queue)
     return setHidden(h)
   }
+  /**
+   * A comment reported here (comments.md 3.4): hidden at once; with `author`, that person's photos and comments too; with
+   * `queue` (a report of kind 'comment'), the report waits to be sent with the queued reports of photos.
+   */
+  function hideComment(o: { key: string; author?: string; queue?: QueuedFlag }): Promise<void> {
+    let h = hideCommentKey(hidden.value, o.key)
+    if (o.author !== undefined) h = hideAuthor(h, o.author)
+    if (o.queue !== undefined) h = queueFlag(h, o.queue)
+    return setHidden(h)
+  }
   /** "Show them again". */
   const unhide = (): Promise<void> => setHidden(unhideAuthors(hidden.value))
-  /** Reports that have gone (or never will). */
-  const flagsDone = (keys: readonly string[]): Promise<void> => (keys.length === 0 ? Promise.resolve() : setHidden(dropFlags(hidden.value, keys)))
+  /** Reports that have gone (or never will), by flagId (a photo's report by its key, a comment's by `comment:` and its key). */
+  const flagsDone = (ids: readonly string[]): Promise<void> => (ids.length === 0 ? Promise.resolve() : setHidden(dropFlags(hidden.value, ids)))
 
   /** Resolves when every write started so far has finished (tests, and the app going to the background). */
   function settled(): Promise<void> {
     return writes
   }
 
-  return { values, loaded, units, welcomeSeen, load, change, settled, hidden, hiddenPeople, loadHidden, hide, unhide, flagsDone }
+  return { values, loaded, units, welcomeSeen, load, change, settled, hidden, hiddenPeople, loadHidden, hide, hideComment, unhide, flagsDone }
 })
