@@ -429,6 +429,46 @@ test('ST-LIC-20 a release made without the ids carries none of the kit: a kit ru
   assert.ok(checkAndroid(unmarked, READ).includes('rule adlib covers nothing in the release build: remove it or fix its pattern'))
 })
 
+test('ST-LIC-22 a release made with the AdMob ids (IR_ADMOB_APP_ID set) must resolve the list with the kit, which its rules then cover, with a row in the app list for each; without the ids that list still fails [REQ-13][REQ-18]', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'lic-ads-'))
+  const android = JSON.parse(readFileSync(ANDROID_PATH, 'utf8'))
+  const treeOf = (deps) => `${deps.map((d) => `+--- ${d}`).join('\n')}\n`
+  const { IR_ADMOB_APP_ID: _drop, ...plain } = process.env
+  // Google's published sample id (scripts/app/ad-ids.mjs): the check reads only whether the id is set, never which.
+  const withIds = { ...plain, IR_ADMOB_APP_ID: 'ca-app-pub-3940256099942544~3347511713' }
+  const run = (deps, env) => {
+    writeFileSync(join(dir, 'report.txt'), treeOf(deps))
+    return spawnSync(process.execPath, [join(ROOT, 'scripts', 'app', 'check-licences.mjs'), '--gradle-output', join(dir, 'report.txt')], { encoding: 'utf8', env })
+  }
+  // With the ids, the release build's list is the one with the kit (as on 9 December for 0.3.0): it passes.
+  const ads = run(android.resolvedWithAds.dependencies, withIds)
+  assert.equal(ads.status, 0, ads.stdout + ads.stderr)
+  assert.match(ads.stdout, new RegExp(`android: ${android.resolvedWithAds.dependencies.length} native dependencies of the release build, which carries the advertising kit \\(IR_ADMOB_APP_ID set\\): the list of a build with the kit, each covered by a rule`))
+  // With the ids, a release list without the kit is wrong: the ids would be in a build that cannot show adverts.
+  const noKit = run(android.resolved.dependencies, withIds)
+  assert.equal(noKit.status, 1)
+  assert.match(noKit.stdout, /FAIL a release with the AdMob ids \(IR_ADMOB_APP_ID set\) must resolve exactly the list of a build with the advertising kit \(resolvedWithAds in scripts\/app\/android-licences\.json\), and it does not/)
+  // With the ids, a library the kit's list does not have fails as a stale list, and as one no rule covers.
+  const extra = run([...android.resolvedWithAds.dependencies, 'org.example:newlib:1.0'].sort(), withIds)
+  assert.equal(extra.status, 1)
+  assert.match(extra.stdout, /FAIL a release with the AdMob ids \(IR_ADMOB_APP_ID set\) must resolve exactly the list/)
+  assert.match(extra.stdout, /FAIL org\.example:newlib:1\.0 is in a build with the advertising kit, but no rule/)
+  // With the ids, the app's list must still hold a row for each rule of that build.
+  const list = JSON.parse(readFileSync(join(ROOT, 'mobile', 'app', 'assets', 'licences.json'), 'utf8'))
+  const kitRow = android.rules.find((r) => r.ads === true).name
+  writeFileSync(join(dir, 'list.json'), JSON.stringify({ ...list, packages: list.packages.filter((p) => p.name !== kitRow) }))
+  writeFileSync(join(dir, 'report.txt'), treeOf(android.resolvedWithAds.dependencies))
+  const noRow = spawnSync(process.execPath, [join(ROOT, 'scripts', 'app', 'check-licences.mjs'), '--gradle-output', join(dir, 'report.txt'), '--list', join(dir, 'list.json')], { encoding: 'utf8', env: withIds })
+  assert.equal(noRow.status, 1)
+  assert.ok(noRow.stdout.includes(`FAIL the app list has no row for ${kitRow} (a native library)`), noRow.stdout)
+  // Without the ids nothing changes: the kit in the release list fails (a release without the ids carries none of it).
+  const leaked = run(android.resolvedWithAds.dependencies, plain)
+  assert.equal(leaked.status, 1)
+  assert.match(leaked.stdout, /FAIL rule \S+ is the advertising kit's, but covers \S+ in the release build/)
+  assert.match(leaked.stdout, /FAIL the resolved list in scripts\/app\/android-licences\.json is not the release build's/)
+  assert.equal(run(android.resolved.dependencies, plain).status, 0)
+})
+
 test('ST-LIC-21 the committed rules: the kit\'s list is the debug build\'s, it holds the Mobile Ads and consent kits and the plugin, and the release list holds none of them [REQ-13][REQ-18]', () => {
   const android = JSON.parse(readFileSync(ANDROID_PATH, 'utf8'))
   assert.match(android.resolvedWithAds.command, /debugRuntimeClasspath/)

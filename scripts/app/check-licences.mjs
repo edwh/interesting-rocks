@@ -250,7 +250,11 @@ function argValue(argv, flag, fallback) {
   return i >= 0 && argv[i + 1] ? argv[i + 1] : fallback
 }
 
-export function main(argv = process.argv.slice(2)) {
+export function main(argv = process.argv.slice(2), env = process.env) {
+  // A release made with the AdMob ids (scripts/app/release-aab.sh, decision I-38) carries the advertising kit, and its
+  // runtime classpath is then exactly the list of a build with the kit (resolvedWithAds), which the kit's rules cover.
+  // Without the ids a release must carry none of the kit, as before.
+  const withAds = (env.IR_ADMOB_APP_ID ?? '').trim() !== ''
   const listPath = argValue(argv, '--list', LIST_PATH)
   const lockPath = argValue(argv, '--lock', LOCK_PATH)
   const exceptionsPath = argValue(argv, '--exceptions', EXCEPTIONS_PATH)
@@ -317,7 +321,12 @@ export function main(argv = process.argv.slice(2)) {
       }
     }
     if (live !== null) {
-      if (argv.includes('--refresh-android')) {
+      if (withAds) {
+        if (argv.includes('--refresh-android')) problems.push('--refresh-android writes the list of a release without the AdMob ids: run it with IR_ADMOB_APP_ID unset')
+        else if (JSON.stringify(live) !== JSON.stringify(adsDeps)) {
+          problems.push('a release with the AdMob ids (IR_ADMOB_APP_ID set) must resolve exactly the list of a build with the advertising kit (resolvedWithAds in scripts/app/android-licences.json), and it does not: run node scripts/app/check-licences.mjs --refresh-android with the ids unset, and look at what differs')
+        }
+      } else if (argv.includes('--refresh-android')) {
         android.resolved = { ...android.resolved, dependencies: live }
         writeFileSync(androidPath, `${JSON.stringify(android, null, 1)}\n`)
         console.log(`android: wrote ${live.length} resolved dependencies into ${androidPath}`)
@@ -329,7 +338,14 @@ export function main(argv = process.argv.slice(2)) {
       deps = []
     }
   }
-  if (report === null || deps.length > 0) {
+  if (withAds && deps.length > 0) {
+    // The kit's rules may cover this release's libraries; that a release without the ids carries none of the kit is
+    // still checked, against the release list kept in the file. The rows are those the app build writes (both lists).
+    const withoutIds = android.resolved?.dependencies ?? []
+    const all = [...new Set([...withoutIds, ...adsDeps, ...deps])].sort()
+    problems.push(...checkAndroid(android, read, all, withoutIds))
+    problems.push(...checkAndroidInList(list, androidRows(android, read, all, withoutIds).rows))
+  } else if (report === null || deps.length > 0) {
     const all = [...new Set([...deps, ...adsDeps])].sort()
     problems.push(...checkAndroid(android, read, all, deps))
     problems.push(...checkAndroidInList(list, androidRows(android, read, all, deps).rows))
@@ -341,8 +357,13 @@ export function main(argv = process.argv.slice(2)) {
     return 1
   }
   console.log(`licences: ${list.packages.length} shipped packages inside the allow-list, build-only tree clear`)
-  console.log(`android: ${deps.length} native dependencies of the release build, each covered by a rule (${source})`)
-  console.log(`android: ${adsDeps.length} native dependencies of a build with the advertising kit, each covered by a rule; none of the kit's in the release build`)
+  if (withAds) {
+    console.log(`android: ${deps.length} native dependencies of the release build, which carries the advertising kit (IR_ADMOB_APP_ID set): the list of a build with the kit, each covered by a rule (${source})`)
+    console.log(`android: a release without the ids would carry none of the kit (the release list kept in scripts/app/android-licences.json)`)
+  } else {
+    console.log(`android: ${deps.length} native dependencies of the release build, each covered by a rule (${source})`)
+    console.log(`android: ${adsDeps.length} native dependencies of a build with the advertising kit, each covered by a rule; none of the kit's in the release build`)
+  }
   return 0
 }
 
