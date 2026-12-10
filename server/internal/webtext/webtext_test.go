@@ -79,6 +79,21 @@ func TestWebText(t *testing.T) {
 		}
 	})
 
+	t.Run("SV-TEXT-05 Plural takes the _one text for 1 and the _other text for any other count, with {n} and the other values filled in [REQ-10]", func(t *testing.T) {
+		if got := Plural("mail.notice.items", 1); got != Get("mail.notice.items_one") {
+			t.Fatalf("1: %q", got)
+		}
+		for n, want := range map[int]string{0: "0", 2: "2", 1234: "1234"} {
+			got := Plural("mail.notice.items", n)
+			if got != Format("mail.notice.items_other", "n", want) || strings.Contains(got, "{n}") || !strings.Contains(got, want) {
+				t.Fatalf("%d: %q", n, got)
+			}
+		}
+		if got := Plural("mail.notice.subject", 3, "n", "ignored"); !strings.Contains(got, "3") {
+			t.Fatalf("a value named n must not replace the count: %q", got)
+		}
+	})
+
 	t.Run("SV-TEXT-03 a key that is not in the copy is a loud failure, not an empty string [REQ-07]", func(t *testing.T) {
 		defer func() {
 			if recover() == nil {

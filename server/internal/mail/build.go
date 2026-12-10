@@ -71,6 +71,11 @@ func compose(to, kind, key, link, code, button string) Message {
 		v.LinkIntro = w("link_intro")
 		v.Unasked = w("unasked")
 	}
+	return render(to, kind, v)
+}
+
+// render fills in the footer and makes both parts of a mail from its view.
+func render(to, kind string, v mailView) Message {
 	if name := operator.Load(); name != nil && *name != "" {
 		v.FooterRun = webtext.Format("mail.footer.run", "operator", *name)
 	}
@@ -115,6 +120,39 @@ func Review(to, link string) Message {
 // Deletion is the account-deletion mail: the six-digit code for the app, and the link to the confirmation page.
 func Deletion(to, link, code string) Message {
 	return compose(to, KindDeletion, "delete", link, code, "")
+}
+
+// NoticeCounts are the numbers a review notice tells: the report items (parts in the review queue) and the
+// suggestions that came in since the last notice, and how many of each wait in all.
+type NoticeCounts struct {
+	NewItems, NewSuggestions, Items, Suggestions int
+}
+
+// ReviewNotice is the mail to a reviewer that something new waits for review (design 8.6, decision I-40). It
+// holds counts and the link to the review page, and nothing a person typed or anything about who reported. The
+// subject carries the number of new things; report items and suggestions are named apart only where there are both.
+func ReviewNotice(to, link string, c NoticeCounts) Message {
+	what := func(items, suggestions int) string {
+		switch {
+		case items > 0 && suggestions > 0:
+			return webtext.Format("mail.notice.and", "first", webtext.Plural("mail.notice.items", items),
+				"second", webtext.Plural("mail.notice.suggestions", suggestions))
+		case suggestions > 0:
+			return webtext.Plural("mail.notice.suggestions", suggestions)
+		default:
+			return webtext.Plural("mail.notice.items", items)
+		}
+	}
+	w := func(k string) string { return webtext.Get("mail.notice." + k) }
+	v := mailView{
+		Subject: webtext.Plural("mail.notice.subject", c.NewItems+c.NewSuggestions), Name: webtext.Get("mail.name"),
+		Preview: w("preview"), Heading: w("heading"),
+		Intro: webtext.Format("mail.notice.new", "what", what(c.NewItems, c.NewSuggestions)) + " " +
+			webtext.Format("mail.notice.total", "what", what(c.Items, c.Suggestions)),
+		Button: w("button"), Link: link, Fallback: webtext.Get("mail.fallback"), Lasts: w("lasts"), Unasked: w("unasked"),
+		PrivacyURL: privacyURL(link), PrivacyText: webtext.Get("page.home.privacy"),
+	}
+	return render(to, KindNotice, v)
 }
 
 var urlRE = regexp.MustCompile(`https?://[^\s<>"']+`)
