@@ -381,7 +381,9 @@ that with the step-by-step test.
 **Check.** Confirmed from the code, and it contradicts 6.2's own sentence ("and so does one pulling slowly away").
 
 **Decision.** A step of which nothing can be known (no stated speed after a gap longer than the engine's speed
-reset) moves the start of the walk to itself and never ends driving. And each step's own speed counts again: the
+reset) never ends driving, and leaves the start of the walk where it was (as first decided it moved the start to
+itself; the builder measured that a person who sat three minutes in the parked car then lost the place 60 m away
+in 29 runs of 200, and the gentler form costs two more buzzes in 800 stops). And each step's own speed counts again: the
 stated one, or one worked out over a step of 10 seconds to 2 minutes. What remains is named among the things the
 rule cannot know: with positions a minute apart that state no speed, a red light and a slow pull-away can look
 like a walk.

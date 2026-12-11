@@ -375,9 +375,10 @@ These are decisions, written here so they can be corrected in one place.
 37. **Journeys are built next, as two slices** (REQ-21; reading 14). Comments were built and released on 10 December as
     version 0.6.0 (reading 34), and the website lists journeys as the one thing still coming. Read as: first, released
     alone, "Quiet when I am driving": once the phone has really travelled faster than about 25 mph, alerts stay quiet
-    until the person has walked about 80 m (five minutes at most), so traffic lights, queues and car parks no longer
-    buzz; it needs no new permission and changes no store answer. (The rule first designed, two minutes at walking
-    pace, was reviewed before release and replaced: review 5, decision I-63.) Then trips: a destination, the likely road route drawn on the map, the
+    until the person has walked about 80 m (five minutes at most), so most traffic lights no longer buzz (a car at
+    walking pace, as in a slow car park, cannot be told from a walker and is not mended); it needs no new permission
+    and changes no store answer. (The rule first designed, two minutes at walking
+    pace, was reviewed three times before release and is in its fourth form: review 5, decision I-63.) Then trips: a destination, the likely road route drawn on the map, the
     places within a chosen detour time of it in route order, no buzzing, and the chosen places handed to Google Maps as
     stops. The route comes from the free public service of FOSSGIS e.V. in Germany, asked by the phone. Its terms
     permit commercial use where the service is not a substantial part of the offering; a trip is one optional screen
