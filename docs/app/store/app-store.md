@@ -519,3 +519,26 @@ Store Connect:
 Version 0.6.0 with build 60000.367 was submitted for review at 21:10:36 UTC on 10 December 2026, to be released
 automatically (`ios-release.md`). Apple found nothing missing when the version was added to the submission, took
 it into review by 23:08 and approved it by 23:25; the reviewer raised nothing.
+
+## 16. The corrections of review 4 (decisions I-58 to I-61), written 11 December 2026: only the review notes change for 0.6.1
+
+Version 0.6.1 carries the app's part of the corrections of review 4 (`reviews/review-4-content-from-people.md`);
+the server's part has been live since 01:27 UTC on 11 December 2026. It adds no feature and no kind of data. In
+App Store Connect:
+
+- **App Privacy** (section 7). No answer changes, so nothing on Apple's website was needed. The name a person
+  chose to be credited with ("Contact Info, Name", section 13) and their agreement to the rules now belong to
+  their account and not to the phone (decision I-59), so the app asks each person once more after the update.
+  The build's privacy manifest is unchanged.
+- **Purpose strings and permissions.** None is new. Nothing native changed but the version numbers.
+- **Age rating** (section 4). Unchanged.
+- **Guideline 1.2** (content from users): as in sections 13 to 15. Every photo, place and comment is still checked
+  by a person before anyone else sees it, and can be reported and its writer hidden as before. What changed is on
+  the server: an item already shown is hidden from everyone only while three different signed-in accounts have
+  reported it, and never again once the owner has kept it (decision I-58).
+- **App Review notes** (section 5): "Comments (new in this version):" became "Comments:", and one sentence was
+  added at the end: "This version (0.6.1) is a correction release: after the update the app asks each person for
+  the terms of photos, comments and places, and for the name to credit, once more, because that name is now kept
+  for each account and not for the phone."
+- **What's new**: as quoted in `ios-release.md`.
+

@@ -384,3 +384,15 @@ These are decisions, written here so they can be corrected in one place.
     advertisements. One file on our server can switch trip planning off or to another service without an app update,
     and a route service of our own follows if journeys become common or the service objects. The owner may say
     otherwise. The design is `design/trips.md` (decisions I-23, I-54 to I-57).
+38. **What the fourth review found is put right and released without asking** (REQ-16: "lots of phases of adversarial
+    review"; "get a public testing version out, keep improving"). Photos, adding a place and comments went out on 10
+    December before anyone independent had read them, by the owner's rule of shipping first. Read as: the review
+    follows at once, and what it finds is corrected and released like any other update he asked for, with a plain
+    account of what is in it. Three reviewers read the released source that night: 25 findings, each checked by the
+    lead session; 23 corrected, each with a test that failed first; 2 left as they are and said in the privacy notice
+    (decision I-62). The server's corrections were live by 01:27 UTC on 11 December; the app's are version 0.6.1.
+    Two of the corrections are choices the owner may want otherwise. A photo or comment that is already shown is
+    hidden from everyone, before he has looked, only while three different signed-in accounts have reported it
+    (decision I-58; before, any three reports did it, and one person could send all three). And the name to credit
+    and the agreement to the rules belong to the account, not the phone (decision I-59), so every person is asked for
+    both once more after the update. The record is `reviews/review-4-content-from-people.md`.

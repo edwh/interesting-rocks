@@ -677,3 +677,28 @@ in the Console changes with it:
 
 Sent to Google with the release at 21:10 UTC on 10 December 2026 and published at 21:34 on production and open
 testing; the Console asked for no declaration and raised nothing (`play-release.md`).
+
+## 22. The corrections of review 4 (decisions I-58 to I-61), written 11 December 2026: nothing to enter for 0.6.1
+
+Version 0.6.1 (60100) carries the app's part of the corrections of review 4
+(`reviews/review-4-content-from-people.md`); the server's part has been live since 01:27 UTC on 11 December 2026.
+It adds no feature, no permission and no kind of data. No answer in the Console changes with it:
+
+- **Data safety.** Nothing new is collected or shared. The name a person chose to be credited with and their
+  agreement to the rules now belong to their account and not to the phone (decision I-59), so the app asks each
+  person once more after the update: the same "Personal info, Name" of section 19. A chosen photo that is not a
+  plain JPEG is redrawn on the phone before it is sent (decision I-61): the same photo, declared in section 19.
+- **Content rating.** The answers of section 19 stand: every photo and comment is checked by a person before
+  anyone else sees it, can be reported, and its writer can be blocked. What changed is on the server: an item
+  already shown is hidden from everyone only while three different signed-in accounts have reported it, and never
+  again once the owner has kept it (decision I-58).
+- **Permissions.** The bundle's permissions are exactly those of 0.6.0 (compared with aapt2 before the upload).
+- **App access.** Not changed.
+- **Privacy policy.** The notice at the same address was made more exact on 11 December 2026 (live at 00:27 and
+  01:27 UTC, before the build was sent). It now says: that each shown photo and comment carries a code which is
+  the same for everything one account sends; what is kept for 30 days when a photo or comment is removed; that an
+  added place's public id shows when it was sent, and that a place put at one's own position is published there;
+  what stays hidden on a phone that two people use, and that the credit name and the agreement are each person's
+  own; and what Android's backup can keep. Those words describe what the app and server already did and the
+  corrections of this version; nothing new is collected.
+
