@@ -400,7 +400,7 @@ map component's code design belongs to architecture.md; what the person sees is 
 | `empty_far` | No places here. All the places are in Britain and Northern Ireland. |
 | `empty_far_show` | Show them |
 | `offline` | Offline |
-| `offline_title` | You are offline |
+| `offline_title` | You're offline |
 | `offline_body` | Places, your location and distances still work. The map is less detailed, and you need a connection for photos, searching by town or postcode, and signing in. |
 | `offline_ok` | OK |
 | `attribution` | © OpenStreetMap contributors |
@@ -410,7 +410,7 @@ map component's code design belongs to architecture.md; what the person sees is 
 | `search_chip_clear` | Clear the search |
 | `cluster_label_one` | 1 place. Zoom in. |
 | `cluster_label_other` | {n} places. Zoom in. |
-| `you` | You are here, accurate to {n} metres |
+| `you` | You are here, to within {n} metres |
 | `pin_label` | {name}, {layer} |
 | `overview_off` | Overview map unavailable |
 
@@ -882,7 +882,7 @@ wishlist. 72 % of the screen high, draggable to full height.
 | `near_me` | Near me |
 | `gpx` | Share GPX file |
 | `gpx_busy` | Making the file… |
-| `gpx_failed` | The file could not be made. Try again. |
+| `gpx_failed` | The file couldn't be made. Try again. |
 | `nearest` | Nearest first |
 | `layer_n` | {layer} · {n} |
 | `layer_switch` | Show {layer} |
@@ -998,7 +998,7 @@ half height and 42 % at full height. (one-handed use, `WEB-070`)
 | `photo_full` | Show the photo full screen |
 | `photo_offline` | Photo available online |
 | `photo_loading` | Loading the photo… |
-| `photo_failed` | The photo could not be loaded. |
+| `photo_failed` | The photo couldn't be loaded. |
 | `photo_retry` | Try again |
 | `credit` | Photo: {artist}, {licence}, via {host} |
 | `host.geograph` | Geograph |
@@ -1057,7 +1057,7 @@ half height and 42 % at full height. (one-handed use, `WEB-070`)
 | `want.added` | Added to your list. |
 | `want.removed` | Removed from your list. |
 | `signin_note` | You need a free account to mark places. These buttons take you to sign in first. |
-| `noserver_note` | Marking places is not switched on in this copy of the app. |
+| `noserver_note` | Marking places isn't switched on in this copy of the app. |
 | `log` | Log a visit |
 | `way` | Which way? |
 | `dir` | Directions |
@@ -1141,8 +1141,8 @@ state, its explanation and Remove. The same state words are used in My reports (
 | `explain.waiting` | It will be sent when you're online. |
 | `explain.pending` | The person who looks after the map checks every photo before anyone else sees it. |
 | `explain.accepted` | Everyone can see it on this place, credited to {name}. |
-| `explain.rejected` | It was not used because {reason}. Only you can see this. |
-| `explain.failed` | The server could not use this photo: {reason}. |
+| `explain.rejected` | It wasn't used because {reason}. Only you can see this. |
+| `explain.failed` | The server couldn't use this photo: {reason}. |
 | `explain.refused` | Our server refused this photo. Remove it and add it again. |
 | `explain.missing` | The copy on this phone is gone. Remove it and add it again. |
 | `reason.blurry` | it's too dark or blurred to show the place |
@@ -1270,7 +1270,7 @@ comment's row in My reports (S-13). Words:
 | `explain.waiting` | It will be sent when you're online. |
 | `explain.pending` | The person who looks after the map checks every comment before anyone else sees it. |
 | `explain.accepted` | Everyone can see it on this place, credited to {name}. |
-| `explain.rejected` | It was not used because {reason}. Only you can see this. |
+| `explain.rejected` | It wasn't used because {reason}. Only you can see this. |
 | `explain.expired` | Nobody checked it within 90 days. Only you can see this. |
 | `explain.taken_down` | It was taken down after a report. Only you can see this. |
 | `explain.failed` | The server couldn't accept this comment: {reason}. |
@@ -1333,7 +1333,7 @@ online (`offline` says so). Words:
 | `title` | Report this photo |
 | `why` | What's wrong with it? |
 | `person` | It shows a person who can be recognised |
-| `offensive` | It is offensive or unpleasant |
+| `offensive` | It's offensive or unpleasant |
 | `unlawful` | It may be unlawful |
 | `private` | It shows something private |
 | `copy` | It's someone else's photo, used without permission |
@@ -1360,9 +1360,9 @@ Words:
 | `button` | Report this comment |
 | `title` | Report this comment |
 | `why` | What's wrong with it? |
-| `offensive` | It is offensive or unpleasant |
+| `offensive` | It's offensive or unpleasant |
 | `private` | It gives someone's personal details |
-| `spam` | It is advertising or spam |
+| `spam` | It's advertising or spam |
 | `misleading` | It's wrong, or could put someone in danger |
 | `unlawful` | It may be unlawful |
 | `other` | Something else |
@@ -1468,7 +1468,7 @@ Tests:
 | `kept_waiting` | Saved on this phone. They'll be added to your account when you're online. |
 | `account_body` | With a free account you can mark the places you've visited and keep a list of places you want to visit. They're saved on this phone and to your account. |
 | `account_signin` | Sign in |
-| `noserver` | Marking places is not switched on in this copy of the app. |
+| `noserver` | Marking places isn't switched on in this copy of the app. |
 | `tab_added` | Added by you ({n}) |
 | `empty_added` | You haven't added any places yet. Tap "Add a place" to add one that isn't on the map. |
 | `add` | Add a place |
@@ -4156,7 +4156,7 @@ server.md's.
 | `page.export.restricted_note` | No public access when reported. |
 | `page.export.notes` | Everything our server keeps about your account: your address, devices and marked places, all you sent, and the photos and comments you reported. A report, photo or place holds where it was made, unless you said no. |
 | `page.home.title` | Interesting Rocks |
-| `list.partial` | Showing the {n} nearest the middle of the map. |
+| `list.partial` | Showing the {n} places nearest the middle of the map. |
 | `card.seen.osm_link` | see the map entry |
 
 The photo words (REQ-22, photos.md): `mail.notice.photos_*` and `mail.notice.flags_*` are the two new kinds the review
