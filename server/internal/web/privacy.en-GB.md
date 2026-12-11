@@ -183,9 +183,11 @@ We delete your account, your reports, your photos and comments (accepted ones to
 not accepted, within 30 days. Counts, corrections and accepted places already on the map stay, with nothing linking them to you.
 Short-lived logs are kept for {log_days} days.
 
-If someone else signs in on your phone, your reports and the marks you have not yet sent stay on the phone, hidden
-from them and sent only when you sign in again; if you have not signed in on that phone again within 90 days, they
-are deleted from it.
+If someone else signs in on your phone, what you have not yet sent stays on the phone, hidden from them, and is sent
+only when you sign in again: your reports, the visit logs you kept for later with their photos, and your photos,
+places, comments and marks. The name you chose to be credited with, and your agreement to the rules, are yours alone:
+the next person is asked for their own. If you have not signed in on that phone again within 90 days, what was
+waiting for you is deleted from it.
 
 ## Your rights and complaints
 
