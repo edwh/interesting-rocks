@@ -132,7 +132,7 @@ describe('DataPage (Places on this phone, over the data store)', () => {
     const near = (await data.nearby({ lat5: guess.lat5, lon5: guess.lon5 })).map((r) => r.id).filter((id) => id !== R2.candidateNear!.id)
     expect(offered).toEqual(near)
     expect(offered).not.toContain(R2.candidateNear!.id)
-    expect(w.get(`[data-testid=relink-pick-${R2.candidateFar!.id}]`).text()).toMatch(/\d+ (yd|mi|m|km)/)
+    expect(w.get(`[data-testid=relink-pick-${R2.candidateFar!.id}]`).text()).toMatch(/\d+ (yd|mi|m|km)/)
     await w.get(`[data-testid=relink-pick-${R2.candidateFar!.id}]`).trigger('click')
     await until(() => useMarksStore(pinia).visitedIds.has(R2.candidateFar!.id))
     await until(() => !w.find('[data-testid=data-gone]').exists())

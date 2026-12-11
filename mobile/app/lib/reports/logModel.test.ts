@@ -93,11 +93,11 @@ describe('presenceLine: what the position check says (ux.md S-12 rules)', () => 
   it('AU-LOGMODEL-14 at and near say how far and how good the GPS is [REQ-14]', () => {
     expect(presenceLine({ band: 'at', distanceM: 50, accuracyM: 10 }, { units: 'mi', dayIsToday: true })).toEqual({
       key: 'log.pos.at',
-      params: { about: 'about 50 yards', n: 10 },
+      params: { about: 'about 50 yards', n: 10 },
     })
     expect(presenceLine({ band: 'near', distanceM: 300, accuracyM: 20 }, { units: 'km', dayIsToday: true })).toEqual({
       key: 'log.pos.near',
-      params: { about: 'about 300 m', n: 20 },
+      params: { about: 'about 300 m', n: 20 },
     })
   })
   it('AU-LOGMODEL-27 a phone standing on the place\'s own position reads right here, not the first step rounded up to 25 m ("about 30 yards") [REQ-14]', () => {
@@ -112,7 +112,7 @@ describe('presenceLine: what the position check says (ux.md S-12 rules)', () => 
     expect(presenceLine(presence, { units: 'mi', dayIsToday: true }).params.about).toBe('right here')
     expect(presenceLine(presence, { units: 'km', dayIsToday: true }).params.about).toBe('right here')
     // The next step is still a distance.
-    expect(presenceLine({ band: 'at', distanceM: 50, accuracyM: 5 }, { units: 'km', dayIsToday: true }).params.about).toBe('about 50 m')
+    expect(presenceLine({ band: 'at', distanceM: 50, accuracyM: 5 }, { units: 'km', dayIsToday: true }).params.about).toBe('about 50 m')
   })
   it('AU-LOGMODEL-15 away and unknown have their own lines, and a visit on another day says only today\'s position is used [REQ-14]', () => {
     expect(presenceLine({ band: 'away' }, { units: 'mi', dayIsToday: true })).toEqual({ key: 'log.pos.away', params: {} })

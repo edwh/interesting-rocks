@@ -157,7 +157,7 @@ describe('ListSheet', () => {
     expect(w.get('[data-testid=layer-heading]').text()).toContain(t('list.nearest'))
     expect(w.get('[data-testid=near-chips]').findAll('[role=switch]')).toHaveLength(2)
     expect(w.get('[data-testid=place-row-b-well] .tag-distance').text()).toMatch(/yd$/)
-    expect(w.get('[data-testid=list-count]').text()).toBe('3 within 10 miles of your location')
+    expect(w.get('[data-testid=list-count]').text()).toBe('3 within 10 miles of your location')
   })
 
   it('CT-LIST-09 with no fix there is no Near me button and with a start point already chosen there is none either [REQ-06]', async () => {

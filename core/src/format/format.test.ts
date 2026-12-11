@@ -81,4 +81,16 @@ describe('format', () => {
       expect(nearStepMetres(c.index, c.units as Units)).toBeCloseTo(c.metres, 6)
     }
   })
+
+  it('CU-FMT-09 every distance keeps its number and unit on one line: a no-break space between them, never an ordinary one (release check of 0.7.2: "10 / yd away") [REQ-06]', () => {
+    const shown: string[] = []
+    for (const m of [0, 9, 120, 402, 403, 999, 1000, 9999, 16100, 1_700_000]) {
+      for (const u of ['mi', 'km'] as const) shown.push(fmtDistance(m, u), fmtAbout(m, u))
+    }
+    for (let i = 0; i < NEAR_STEPS.length; i++) shown.push(fmtNearStep(i, 'mi'), fmtNearStep(i, 'km'))
+    for (const s of shown) expect([s, /\d [^\d\s]/.test(s)]).toEqual([s, false])
+    expect(fmtDistance(9, 'mi')).toBe('10 yd')
+    expect(fmtAbout(80, 'mi')).toBe('about 90 yards')
+    expect(fmtNearStep(0, 'km')).toBe('1 kilometre')
+  })
 })

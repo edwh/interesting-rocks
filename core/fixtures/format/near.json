@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "about": "The Places near distance steps (ux.md S-06): the same numbers in miles or kilometres, index 0 to 13, default index 5. A saved index outside 0 to 13, or not a whole number, falls back to the default (BUG-014). 1 mile is 1609.344 m.",
+  "about": "The Places near distance steps (ux.md S-06): the same numbers in miles or kilometres, index 0 to 13, default index 5. A saved index outside 0 to 13, or not a whole number, falls back to the default (BUG-014). 1 mile is 1609.344 m. The number and its unit are joined by a no-break space (U+00A0, written \\u00a0 here), so a line never ends between them (D-UX-05).",
   "steps": [1, 2, 3, 5, 7, 10, 15, 20, 25, 30, 40, 50, 75, 100],
   "defaultIndex": 5,
   "savedIndex": [
@@ -13,11 +13,11 @@
     { "saved": null, "index": 5 }
   ],
   "labels": [
-    { "index": 0, "units": "mi", "text": "1 mile", "metres": 1609.344 },
-    { "index": 5, "units": "mi", "text": "10 miles", "metres": 16093.44 },
-    { "index": 13, "units": "mi", "text": "100 miles", "metres": 160934.4 },
-    { "index": 0, "units": "km", "text": "1 kilometre", "metres": 1000 },
-    { "index": 3, "units": "km", "text": "5 kilometres", "metres": 5000 },
-    { "index": 13, "units": "km", "text": "100 kilometres", "metres": 100000 }
+    { "index": 0, "units": "mi", "text": "1 mile", "metres": 1609.344 },
+    { "index": 5, "units": "mi", "text": "10 miles", "metres": 16093.44 },
+    { "index": 13, "units": "mi", "text": "100 miles", "metres": 160934.4 },
+    { "index": 0, "units": "km", "text": "1 kilometre", "metres": 1000 },
+    { "index": 3, "units": "km", "text": "5 kilometres", "metres": 5000 },
+    { "index": 13, "units": "km", "text": "100 kilometres", "metres": 100000 }
   ]
 }

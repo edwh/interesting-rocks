@@ -251,6 +251,6 @@ describe('map screen', () => {
     w = mountWith(kit, Page, { attach: true })
     await flushPromises()
     expect((w.get('[data-testid=from-field]').element as HTMLInputElement).value).toBe('PR3 2NX')
-    expect(w.get('[data-testid=near-label]').text()).toBe('Within 10 miles of PR3 2NX')
+    expect(w.get('[data-testid=near-label]').text()).toBe('Within 10 miles of PR3 2NX')
   })
 })

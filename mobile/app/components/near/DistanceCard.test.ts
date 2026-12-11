@@ -7,10 +7,10 @@ const card = (o: Record<string, unknown> = {}) => mount(DistanceCard, { props: {
 
 describe('DistanceCard', () => {
   it('CT-DIST-01 reads Within 10 miles of the name, one mile in the singular and kilometres when chosen [REQ-04][REQ-06]', () => {
-    expect(card().get('[data-testid=near-label]').text()).toBe('Within 10 miles of PR3 2NX')
-    expect(card({ stepIndex: 0 }).get('[data-testid=near-label]').text()).toBe('Within 1 mile of PR3 2NX')
-    expect(card({ units: 'km', stepIndex: 5 }).get('[data-testid=near-label]').text()).toBe('Within 10 kilometres of PR3 2NX')
-    expect(card({ units: 'km', stepIndex: 0 }).get('[data-testid=near-label]').text()).toBe('Within 1 kilometre of PR3 2NX')
+    expect(card().get('[data-testid=near-label]').text()).toBe('Within 10 miles of PR3 2NX')
+    expect(card({ stepIndex: 0 }).get('[data-testid=near-label]').text()).toBe('Within 1 mile of PR3 2NX')
+    expect(card({ units: 'km', stepIndex: 5 }).get('[data-testid=near-label]').text()).toBe('Within 10 kilometres of PR3 2NX')
+    expect(card({ units: 'km', stepIndex: 0 }).get('[data-testid=near-label]').text()).toBe('Within 1 kilometre of PR3 2NX')
   })
 
   it('CT-DIST-02 the slider has a name, its range, its value and a valuetext that follows the units [REQ-04]', () => {
@@ -18,8 +18,8 @@ describe('DistanceCard', () => {
     expect(s.attributes('aria-label')).toBe(t('near.slider'))
     expect([s.attributes('min'), s.attributes('max')]).toEqual(['0', '13'])
     expect((s.element as HTMLInputElement).value).toBe('5')
-    expect(s.attributes('aria-valuetext')).toBe('10 miles')
-    expect(card({ units: 'km', stepIndex: 13 }).get('[data-testid=near-slider]').attributes('aria-valuetext')).toBe('100 kilometres')
+    expect(s.attributes('aria-valuetext')).toBe('10 miles')
+    expect(card({ units: 'km', stepIndex: 13 }).get('[data-testid=near-slider]').attributes('aria-valuetext')).toBe('100 kilometres')
   })
 
   it('CT-DIST-03 dragging raises step, releasing raises commit once, and the end labels name the shortest and longest [REQ-04]', async () => {
@@ -31,8 +31,8 @@ describe('DistanceCard', () => {
     expect(w.emitted('commit')).toBeUndefined()
     await s.trigger('change')
     expect(w.emitted('commit')).toEqual([[8]])
-    expect(w.text()).toContain('1 mile')
-    expect(w.text()).toContain('100 miles')
+    expect(w.text()).toContain('1 mile')
+    expect(w.text()).toContain('100 miles')
   })
 
   it('CT-DIST-04 Nearer and Further move one step, commit at once, and stop at the ends [REQ-04]', async () => {

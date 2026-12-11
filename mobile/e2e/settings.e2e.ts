@@ -46,7 +46,7 @@ test.describe('settings', () => {
     await expect(testid(page, 'near-label')).toHaveText('Within 10 kilometres of your location')
     await expect(testid(page, 'distance-card')).toContainText('1 kilometre')
     await expect(testid(page, 'distance-card')).toContainText('100 kilometres')
-    await expect(testid(page, 'near-slider')).toHaveAttribute('aria-valuetext', '10 kilometres')
+    await expect(testid(page, 'near-slider')).toHaveAttribute('aria-valuetext', '10 kilometres')
 
     // The list: the count line and the distance tags.
     await testid(page, 'map-list').click()
@@ -54,7 +54,7 @@ test.describe('settings', () => {
     const rows = page.locator('[data-testid^=place-row-]')
     await expect.poll(() => rows.count()).toBeGreaterThan(1)
     for (const text of await rows.evaluateAll((els) => els.map((e) => (e as HTMLElement).innerText))) {
-      expect(text).toMatch(/\d(\.\d)? (km|m)\b/)
+      expect(text).toMatch(/\d(\.\d)? (km|m)\b/)
       expect(text).not.toMatch(/\b(mi|yd)\b/)
     }
     await closeSheet(page)
@@ -63,7 +63,7 @@ test.describe('settings', () => {
     await testid(page, 'near-clear').click()
     await openCardFromList(page, { search: 'angel', id: 'angel-of-the-north' })
     const chip = await testid(page, 'card-chip').innerText()
-    expect(chip).toMatch(/^[\d,]+ km north/)
+    expect(chip).toMatch(/^[\d,]+ km north/) // number and unit joined by a no-break space (D-UX-05)
     await testid(page, 'card-way').click()
     await expect(testid(page, 'way-distance')).toHaveText(chip.replace(/ north.*$/, ''))
     await expect(testid(page, 'way-distance')).not.toContainText('mi')

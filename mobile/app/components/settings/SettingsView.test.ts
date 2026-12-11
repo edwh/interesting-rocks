@@ -80,4 +80,20 @@ describe('SettingsView', () => {
     expect(w.emitted('adChoices')).toHaveLength(1)
     expect(w.emitted('open')).toBeUndefined()
   })
+
+  it('CT-SETTINGS-14 release check of 0.7.2: signed in, the Account row shows the address on one line that shortens in the middle (the name gives way, the @ and domain stay), whole in the text for a screen reader, chevron last [REQ-07]', () => {
+    const email = 'interesting.rocks.release.check.0712@example.invalid'
+    const w = mount(SettingsView, { props: { values, summaries: { ...summaries, account: email }, email } })
+    const row = w.get('[data-testid=settings-row-account]')
+    const shown = row.get('.setting-row-summary')
+    expect(shown.classes()).toContain('email-short')
+    // read whole, in one piece; the two halves on the screen are hidden from the screen reader
+    expect(shown.get('.sr-only').text()).toBe(email)
+    expect(shown.get('.email-local').text()).toBe('interesting.rocks.release.check.0712')
+    expect(shown.get('.email-domain').text()).toBe('@example.invalid')
+    expect(shown.findAll('[aria-hidden="true"]').map((s) => s.text()).join('')).toBe(email)
+    expect(row.element.lastElementChild?.getAttribute('data-icon')).toBe('chevron-right')
+    // signed out, the words are as before, not an address
+    expect(view().get('[data-testid=settings-row-account] .setting-row-summary').classes()).not.toContain('email-short')
+  })
 })

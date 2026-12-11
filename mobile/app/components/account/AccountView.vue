@@ -5,6 +5,7 @@ import { t } from '@rocks/core/text'
 import type { DeviceView } from '~/lib/account/side'
 import AcctButton from './AcctButton.vue'
 import DeviceRow from './DeviceRow.vue'
+import EmailSentence from '~/components/ui/EmailSentence.vue'
 
 withDefaults(
   defineProps<{
@@ -38,7 +39,7 @@ const emit = defineEmits<{
     </template>
 
     <template v-else>
-      <p class="account-body" data-testid="account-email">{{ t('account.signed_in_as', { email: email ?? '' }) }}</p>
+      <p class="account-body" data-testid="account-email"><EmailSentence text-key="account.signed_in_as" :email="email ?? ''" /></p>
       <!-- the credit name of the person's photos, filled only while the server has photos on (photos.md section 7) -->
       <slot name="credit" />
 
@@ -65,8 +66,8 @@ const emit = defineEmits<{
 <style scoped>
 .account { font-size: var(--fs-body); line-height: var(--lh-body); }
 .account-title { margin: 0 0 var(--s-4); font-family: var(--serif); font-size: var(--fs-place-name); line-height: var(--lh-place-name); }
-/* An email address has nowhere to break: it may break anywhere rather than run off the screen. */
-.account-body { margin: 0 0 var(--s-5); overflow-wrap: anywhere; }
+/* The address in it breaks only after the @ or before a dot (EmailSentence). */
+.account-body { margin: 0 0 var(--s-5); }
 .account-head { margin: var(--s-6) 0 var(--s-2); color: var(--muted); font-size: var(--fs-small); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 .account-devices { margin: 0 0 var(--s-5); padding: 0; list-style: none; }
 .account-note { margin: var(--s-2) 0 0; color: var(--muted); font-size: var(--fs-small); line-height: var(--lh-small); }

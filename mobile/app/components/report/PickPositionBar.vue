@@ -72,7 +72,11 @@ const check = computed(() => {
   const c = map.centre
   return c === null || isNew.value || !props.placePos ? null : proposalCheck(props.placePos, c)
 })
-const moved = computed(() => (check.value === null ? '' : t('pick.moved', { distance: fmtDistance(check.value.distanceM, settings.units) })))
+// Under 5 m the spot counts as the same as the current pin (proposalCheck), and the warning says so: a distance line
+// beside it would read "10 yd" (the formatter's least), contradicting it (release check of 0.7.2), so there is none.
+const moved = computed(() =>
+  check.value === null || check.value.verdict === 'too_small' ? '' : t('pick.moved', { distance: fmtDistance(check.value.distanceM, settings.units) }),
+)
 const outside = computed(() => {
   const c = map.centre
   return isNew.value && c !== null && !inMapBox(c[0], c[1])
@@ -130,7 +134,7 @@ function mine(): void {
     </div>
     <div class="bar" role="region" :aria-label="t('log.position.pick')">
       <p ref="textEl" class="text" tabindex="-1" data-testid="pick-text">{{ text }}</p>
-      <p v-if="!isNew" class="moved" role="status" data-testid="pick-moved">{{ moved }}</p>
+      <p v-if="moved" class="moved" role="status" data-testid="pick-moved">{{ moved }}</p>
       <p v-if="warning" class="warn" role="status" data-testid="pick-warning">{{ warning }}</p>
       <div class="btns">
         <button type="button" class="btn" data-testid="pick-cancel" @click="emit('close')">{{ t('pick.cancel') }}</button>
@@ -157,9 +161,16 @@ function mine(): void {
 .text, .moved, .warn { margin: 0 0 var(--s-2); }
 .moved { color: var(--muted); font-size: var(--fs-small); }
 .warn { color: var(--limited-text); font-size: var(--fs-small); }
+/* Each button's words stay on one line (release check of 0.7.2: "Use this / position" beside "Use my position (±5 m)" at
+   360 px): what does not fit beside the others goes to a row of its own, Use this position the last and full width. */
 .btns { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-3); }
-.btn, .primary { min-height: var(--target); padding: 0 var(--s-5); border-radius: var(--r-ctl); font: inherit; }
-.btn { border: 1px solid var(--edge); background: var(--panel); color: var(--ink); }
-.primary { flex: 1; border: 0; background: var(--ink); color: var(--panel); font-weight: 600; }
+.btn, .primary {
+  min-height: var(--target); max-width: 100%; padding: 0 var(--s-5); border-radius: var(--r-ctl); font: inherit; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+/* None shrinks below its words (a row of its own instead); Use this position takes what is left of its row. Only a label
+   wider than the whole bar would be cut, with an ellipsis. */
+.btn { flex: none; border: 1px solid var(--edge); background: var(--panel); color: var(--ink); }
+.primary { flex: 1 0 auto; border: 0; background: var(--ink); color: var(--panel); font-weight: 600; }
 .btn:disabled, .primary:disabled { opacity: 0.55; }
 </style>

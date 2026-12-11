@@ -4,6 +4,7 @@
 import { computed, ref, useId, watch } from 'vue'
 import { t } from '@rocks/core/text'
 import AcctButton from './AcctButton.vue'
+import EmailSentence from '~/components/ui/EmailSentence.vue'
 
 export type SignInMode = 'noserver' | 'form' | 'waiting' | 'signing' | 'done'
 
@@ -64,7 +65,7 @@ const againText = computed(() => (props.againIn > 0 ? t('signin.again_in', { s: 
 
     <template v-else-if="mode === 'waiting'">
       <h2 class="signin-title">{{ t('signin.waiting_title') }}</h2>
-      <p class="signin-body" data-testid="signin-waiting-body">{{ t('signin.waiting_body', { email }) }}</p>
+      <p class="signin-body" data-testid="signin-waiting-body"><EmailSentence text-key="signin.waiting_body" :email="email" /></p>
       <p class="signin-status" role="status" data-testid="signin-waiting-status">{{ t('signin.waiting_status') }}</p>
       <AcctButton testid="signin-again" :disabled="againIn > 0" @press="emit('again')">{{ againText }}</AcctButton>
       <p v-if="againSent" class="signin-note" role="status" data-testid="signin-again-sent">{{ t('signin.again_sent') }}</p>
@@ -74,7 +75,7 @@ const againText = computed(() => (props.againIn > 0 ? t('signin.again_in', { s: 
 
     <template v-else-if="mode === 'done'">
       <h2 class="signin-title" data-testid="signin-done-title">{{ t('signin.done_title') }}</h2>
-      <p class="signin-body" data-testid="signin-done-body">{{ t('signin.done_body', { email }) }}</p>
+      <p class="signin-body" data-testid="signin-done-body"><EmailSentence text-key="signin.done_body" :email="email" /></p>
       <p class="signin-body">{{ t('signin.done_lists') }}</p>
       <p v-if="waitingReports > 0" class="signin-body" data-testid="signin-done-send">{{ t('signin.done_send') }}</p>
       <AcctButton variant="primary" testid="signin-done" @press="emit('done')">{{ t('signin.done_go') }}</AcctButton>
@@ -114,8 +115,6 @@ const againText = computed(() => (props.againIn > 0 ? t('signin.again_in', { s: 
 <style scoped>
 .signin { font-size: var(--fs-body); line-height: var(--lh-body); }
 .signin-lede, .signin-body { margin: 0 0 var(--s-5); }
-/* An email address has nowhere to break: it may break anywhere rather than run off the screen. */
-.signin-body { overflow-wrap: anywhere; }
 .signin-title { margin: 0 0 var(--s-4); font-family: var(--serif); font-size: var(--fs-place-name); line-height: var(--lh-place-name); }
 .signin-status { margin: 0 0 var(--s-5); color: var(--muted); }
 .signin-note, .signin-hint { margin: var(--s-3) 0 0; color: var(--muted); font-size: var(--fs-small); line-height: var(--lh-small); }

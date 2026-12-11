@@ -41,6 +41,16 @@ describe('AccountView', () => {
     expect(w.emitted('signOutDevice')).toEqual([[devices[1]]])
   })
 
+  it('CT-ACCOUNT-19 release check of 0.7.2: "Signed in as" shows the whole address, which may break only after the @ or before a dot, never mid-word [REQ-07]', () => {
+    const email = 'interesting.rocks.release.check.0712@example.invalid'
+    const p = show({ email }).get('[data-testid=account-email]')
+    expect(p.text()).toBe(t('account.signed_in_as', { email }))
+    const address = p.get('.email')
+    expect(address.findAll('.email-piece').map((s) => s.text())).toEqual(['interesting', '.rocks', '.release', '.check', '.0712@', 'example', '.invalid'])
+    // a break is allowed between the pieces and nowhere else
+    expect(address.findAll('wbr')).toHaveLength(6)
+  })
+
   it('CT-ACCOUNT-02 a device that gave no model is an Unnamed device [REQ-07]', () => {
     const rows = show({}).findAll('[data-testid=device-row]')
     expect(rows[2]!.get('[data-testid=device-name]').text()).toBe(t('account.device_unnamed'))

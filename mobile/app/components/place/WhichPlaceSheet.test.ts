@@ -77,7 +77,7 @@ describe('WhichPlaceSheet', () => {
     const w = mount(WhichPlaceSheet, { props: { placeIds: ['p0', 'p9'] }, ...app.mountOptions })
     wrappers.push(w)
     await flushPromises()
-    expect(w.get('[data-testid=chooser-row-p9]').text()).toMatch(/\d+ yd/)
+    expect(w.get('[data-testid=chooser-row-p9]').text()).toMatch(/\d+ yd/)
   })
 
   it('CT-CHOOSER-06 the close button closes the sheet [REQ-03]', async () => {

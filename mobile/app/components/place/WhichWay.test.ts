@@ -33,7 +33,7 @@ describe('WhichWay', () => {
     expect(w.get('[data-testid=way-status]').text()).toBe(t('way.waiting'))
     app.fakes.position.emit(fix(START))
     await flushPromises()
-    expect(w.get('[data-testid=way-distance]').text()).toBe('420 yd')
+    expect(w.get('[data-testid=way-distance]').text()).toBe('420 yd')
     expect(w.get('[data-testid=way-direction]').text()).toBe('north-east')
     expect(w.get('[data-testid=way-to]').text()).toBe(t('way.to', { name: 'Sheepfold at Rydal' }))
     // The shown text holds for 2 seconds, so the move onto the place shows once they have passed.
@@ -57,7 +57,7 @@ describe('WhichWay', () => {
     // Before the place is read it is not at latitude 0, longitude 0: no figure is shown, and none is held back.
     expect(w.find('[data-testid=way-distance]').exists()).toBe(false)
     await flushPromises()
-    expect(w.get('[data-testid=way-distance]').text()).toBe('420 yd')
+    expect(w.get('[data-testid=way-distance]').text()).toBe('420 yd')
     loc.stop()
   })
 

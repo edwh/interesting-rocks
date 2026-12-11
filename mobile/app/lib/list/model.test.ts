@@ -23,11 +23,11 @@ describe('list rows', () => {
 
   it('AU-LIST-02 the tag is visited before wanted before distance, and a distance only shows where the list is by distance [REQ-04][REQ-06]', () => {
     const p = { ...place({ id: 'b', name: 'B', layer: 1, grade: 'I' }), distM: 644 }
-    expect(rowView(p, context(), true).tagText).toBe('0.4 mi')
+    expect(rowView(p, context(), true).tagText).toBe('0.4 mi')
     expect(rowView(p, context(), false).tagText).toBe('')
     expect(rowView(p, context({ wanted: new Set(['b']) }), true).tagText).toBe(t('list.wanted_tag'))
     expect(rowView(p, context({ wanted: new Set(['b']), visited: new Map([['b', '2026-01-02']]) }), true).tag?.kind).toBe('visited')
-    expect(rowView(p, context({ units: 'km' }), true).tagText).toBe('640 m')
+    expect(rowView(p, context({ units: 'km' }), true).tagText).toBe('640 m')
   })
 
   it('AU-LIST-03 the second line falls back from place to kind to the layer\'s word for the grade, and is empty with none [REQ-03]', () => {
@@ -99,10 +99,10 @@ describe('list words', () => {
     expect(countLine({ ...base, mode: 'view' })).toBe('33,135 in view')
     expect(countLine({ ...base, mode: 'search', n: 1 })).toBe(t('list.count_match_one'))
     expect(countLine({ ...base, mode: 'search', n: 12 })).toBe('12 matches')
-    expect(countLine({ ...base, mode: 'near', hasNear: true, n: 7 })).toBe('7 within 10 miles of PR3 2NX')
-    expect(countLine({ ...base, mode: 'wanted', hasNear: true, n: 2 })).toBe('2 on your list within 10 miles')
+    expect(countLine({ ...base, mode: 'near', hasNear: true, n: 7 })).toBe('7 within 10 miles of PR3 2NX')
+    expect(countLine({ ...base, mode: 'wanted', hasNear: true, n: 2 })).toBe('2 on your list within 10 miles')
     expect(countLine({ ...base, mode: 'wanted', n: 5 })).toBe('5 on your list')
-    expect(countLine({ ...base, mode: 'search', hasNear: true, n: 1, stepIndex: 0 })).toBe('1 match within 1 mile')
+    expect(countLine({ ...base, mode: 'search', hasNear: true, n: 1, stepIndex: 0 })).toBe('1 match within 1 mile')
     expect(countLine({ ...base, mode: 'alert', n: 3 })).toBe('3 places near you')
   })
 

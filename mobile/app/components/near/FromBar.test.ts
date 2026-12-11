@@ -179,7 +179,7 @@ describe('FromBar', () => {
 
   it('CT-FROM-10 once a start point is chosen the distance card shows under the field and passes its events up [REQ-04]', async () => {
     const w = bar({ near: { name: 'PR3 2NX', waiting: false } })
-    expect(w.get('[data-testid=near-label]').text()).toBe('Within 10 miles of PR3 2NX')
+    expect(w.get('[data-testid=near-label]').text()).toBe('Within 10 miles of PR3 2NX')
     await w.get('[data-testid=near-further]').trigger('click')
     await w.get('[data-testid=near-clear]').trigger('click')
     expect(w.emitted('step')).toEqual([[6]])
@@ -198,7 +198,7 @@ describe('FromBar', () => {
     expect(w.find('[data-testid=from-field]').exists()).toBe(true)
     ui.closeLayer(LAYER.PICK)
     await w.vm.$nextTick()
-    expect(w.get('[data-testid=near-label]').text()).toBe('Within 10 miles of PR3 2NX')
+    expect(w.get('[data-testid=near-label]').text()).toBe('Within 10 miles of PR3 2NX')
     // nothing was said to the page meanwhile: the start point and its distance are as they were
     expect(w.emitted('clear')).toBeUndefined()
     expect(w.emitted('step')).toBeUndefined()

@@ -53,6 +53,8 @@ export interface MenuRow {
   action?: 'add_place'
   /** A small filled dot in the warning colour, with the words as well. */
   problem: boolean
+  /** The line is an email address: one line, shortened in the middle when long (EmailAddress, as the Settings row). */
+  email?: boolean
 }
 
 const ALERTS_SUB: Readonly<Record<AlertsState, Parameters<typeof t>[0]>> = {
@@ -95,7 +97,7 @@ export function menuRows(s: MenuState, routeExists: (path: string) => boolean): 
     },
     s.email === null
       ? { id: 'account', icon: 'info', label: t('menu.account_out'), sub: t('menu.account_out_sub'), route: ROUTE.SIGNIN, problem: false }
-      : { id: 'account', icon: 'info', label: t('menu.account_in'), sub: t('menu.account_in_sub', { email: s.email }), route: ROUTE.ACCOUNT, problem: false },
+      : { id: 'account', icon: 'info', label: t('menu.account_in'), sub: t('menu.account_in_sub', { email: s.email }), route: ROUTE.ACCOUNT, problem: false, email: true },
     { id: 'settings', icon: 'settings', label: t('menu.settings'), sub: '', route: ROUTE.SETTINGS, problem: false },
   ]
   return rows.filter((r) => r.action !== undefined || routeExists(r.route))

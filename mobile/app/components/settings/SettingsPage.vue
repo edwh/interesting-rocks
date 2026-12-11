@@ -59,6 +59,7 @@ function adChoices(): void {
     :summaries="{ alerts: alertsSub(chrome.menuState.value), account: accountSummary, data: dataSummary }"
     :ad-choices="net.choicesOffered"
     :hidden-people="hiddenPeople"
+    :email="account.email"
     @change="change"
     @unhide="unhide"
     @open="(target) => emit('open', target)"
