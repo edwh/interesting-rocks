@@ -485,10 +485,14 @@ again (120 of 210 places, 121 with the latch off). Three new findings, all minor
 - **P2** On an iPhone, a wall clock set back during a short pause kept the old drive's hold (572 seconds against
   294); and a stop during a start could overwrite the time of the earlier stop. Decision: a negative pause is
   treated as a long one (the driving state is emptied), and the time of a stop is kept only if none is pending.
-  **State:** to be corrected before the release.
+  **State:** corrected in ffb8385 (`session.ts`; alerts.md names the negative pause). Tests: CU-ALERT-295 (the clock
+  set back a minute while hidden: told at once on showing), CU-ALERT-296 (shown and hidden again while the stored
+  state loads: the first stop's time is kept, and ten minutes away empties the state).
 - **P3** The directory form of `node --test` named in `testing.md` and in the trace generator's header fails on
   the present Node; and the generator's own tests were not part of the gate. Decision: the documents name the
-  files, and the gate runs the generator's tests and its check. **State:** to be corrected before the release.
+  files, and the gate runs the generator's tests and its check. **State:** corrected in ecbd22d (`make verify-data`
+  runs GEN-DRIVE-01 to 09 and `driving.mjs --check`, and fails at GEN-DRIVE-02 when one byte of a generated trace is
+  changed; `testing.md` names the files as the Makefile runs them); the generator's header was corrected in b1c5ac5.
 
 What the reviewer would watch on the owner's first drives: whether on Android in town the latch lets go between
 lights (P1); what speed real phones state on Wi-Fi and cell positions in a car (a phone that states nought while
