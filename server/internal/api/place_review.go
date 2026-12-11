@@ -33,11 +33,14 @@ func init() {
 		}
 	})
 	RegisterPrune("places", func(ctx context.Context, s *Server) error {
-		if !s.Cfg.PlacesEnabled {
-			return nil
+		// A row released by an earlier version loses what a release now clears (finding P8 of the review of 10
+		// December 2026), whatever PLACES_ENABLED says; the expiry runs only while places are on.
+		released, err := places.ReleaseLeftovers(ctx, s.DB)
+		if err != nil || !s.Cfg.PlacesEnabled {
+			return err
 		}
 		n, err := places.ExpirePending(ctx, s.DB, s.Clock.Now())
-		s.log.Info("pruned", "step", "places", "expired", n)
+		s.log.Info("pruned", "step", "places", "expired", n, "released_again", released)
 		return err
 	})
 }

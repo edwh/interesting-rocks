@@ -213,6 +213,32 @@ func TestModeration_ReleasedPlace(t *testing.T) {
 	})
 }
 
+func TestModeration_ReleasedBefore(t *testing.T) {
+	t.Run("SV-PLACE-19 the daily prune releases again a place an earlier version released, whatever PLACES_ENABLED says: it then keeps no more than a release now does, and the published data is the same [REQ-23] [REQ-14]", func(t *testing.T) {
+		h, rv := reviewHarness(t, testutil.WithEnv(map[string]string{"PLACES_ENABLED": "1"}), testutil.Unlimited())
+		h.Clock.Set(time.UnixMilli(readPlaceFx(t).NowMs).Add(7 * time.Hour))
+		a := rkAccount(h, alice)
+		proposed(t, h, a, 1, "pos", map[string]any{"lat": 54.12345, "lon": -3.23456, "method": "gps", "accuracyM": 12}, "fix", nil)
+		decidePlace(t, h, rv, map[string]any{"item": itemOf(t, h, rv, 1, "pending"), "decision": "accept", "lat": 54.124, "lon": -3.235})
+		before := exportDry(t, h)
+		// As the release of 0.5.0 and 0.6.0 left it.
+		h.MustExec(`UPDATE proposals SET user_id = NULL, note = NULL, fix_lat5 = NULL, fix_lon5 = NULL, fix_acc_m = NULL, nearby = '[]',
+			body_hash = x'', flags = 0 WHERE id = ?`, placeID(1))
+		h.Cfg.PlacesEnabled = false
+		h.Restart()
+		if err := h.Server.Prune(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if h.SQLInt(`SELECT count(*) FROM proposals WHERE id = ? AND lat5 = final_lat5 AND lon5 = final_lon5 AND acc_m IS NULL
+			AND method = 'map' AND agreed_at = 0 AND created_at % 86400 = 0`, placeID(1)) != 1 {
+			t.Fatal("a place released before keeps more than the place itself")
+		}
+		if after := exportDry(t, h); !bytes.Equal(before, after) {
+			t.Fatalf("the published data changed:\n%s\n%s", before, after)
+		}
+	})
+}
+
 // exportOf is E19's document for a device's account.
 func exportOf(t *testing.T, h *testutil.Harness, d testutil.Device) map[string]any {
 	t.Helper()
