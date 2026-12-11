@@ -807,13 +807,16 @@ What the rule cannot know, and does:
 - A drive that never covers ground faster than about 25 mph for 20 seconds (streets with a 20 mph limit all the
   way) is not seen as driving at all: alerts then behave as in the released app, quiet above 13 mph and possible at
   a stop.
-- A car that creeps 80 m without once passing about 7 mph (a queue at walking pace, a slow car park) is taken for a
-  walker. Measured on the prototype with the second reviewer's models, 100 runs each: a queue creeping at 2 to
-  2.8 m/s with stops was taken for a walk in 98 runs on Android and 83 on an iPhone, a median of 100 seconds into
-  the queue; a car park driven at 5 mph for 100 m ended the quiet while the car still moved in 91 and 80. Tried and
-  refused: counting a stated speed above 2.2 m/s as not walking mends both, and loses the brisk walker on an iPhone
-  in 48 runs of 60; asking for 120 m mends the car park and half the queues, and loses the place beside the car on
-  the ordinary radius of 100 m. Walker first.
+- A car that creeps 80 m at a walker's pace (a queue at walking pace, a slow car park) is taken for a walker, and
+  in a slow car park that is the rule, not the exception. Measured on the fourth version with the second
+  reviewer's models, 100 runs each: a queue creeping at 2 to 2.8 m/s with stops was taken for a walk in 99 runs on
+  Android and 100 on an iPhone; a car park driven at 5 mph for 100 m ended the quiet while the car still moved in 97
+  and 100. For a slow car park the slice therefore changes nothing against the released app; what it mends is the
+  stop after faster travel. Tried and refused, each measured: counting a stated speed above 2.2 m/s as not walking
+  (loses the brisk walker); asking for 120 m (loses the place beside the car on the ordinary radius of 100 m);
+  counting a speed above 2.2 m/s kept up for ten seconds as not walking (mends the car park on Android only, 97 to
+  23, and loses an Android walker at 2 m/s in 6 to 40 runs of 200; on an iPhone, where a fix comes every second, it
+  mends nothing). Speed alone cannot tell a car at walking pace from a walker. Walker first.
 - A queue or a stop that lasts five minutes after the car last passed 13 mph ends the quiet.
 - A person who parks beside a place and stays within 80 m of where the car slowed is not told while they stay
   there: on an iPhone with the app open they are told five minutes after the drive (measured: 299 seconds); on an
@@ -895,8 +898,8 @@ through the real service with injected positions (EM-ALERT-16), and a browser te
 
 ### 6.4 What changes for a person, and what does not
 
-- Changes: the switch's words and that it reads on; at traffic lights, in a queue, in a car park or at a slow village
-  street after a faster drive, nothing buzzes until the person has walked about 80 m (or five minutes have passed
+- Changes: the switch's words and that it reads on; at traffic lights, in a queue that still moves in bursts or at a
+  slow village street after a faster drive, nothing buzzes until the person has walked about 80 m (or five minutes have passed
   since the car last passed 13 mph); a line on the alerts screen says when it is quiet for that reason; a cyclist
   after a long descent above 25 mph is quiet for up to twenty minutes of riding, or until they walk.
 - Does not change: walking; the 13 mph gate; places passed while quiet can still buzz later on foot; no new
@@ -913,8 +916,8 @@ Auto detection are not used (D-TRIP-19).
 | key (prefix `alerts.`) | text |
 |---|---|
 | `vehicle` | Quiet when I am driving |
-| `vehicle_hint_mi` | Alerts wait while you go faster than about 13 mph. After a faster drive they also wait until you have walked a little way, so most traffic lights and car parks stay quiet. Turn this off to get alerts as a passenger. |
-| `vehicle_hint_km` | Alerts wait while you go faster than about 22 km/h. After a faster drive they also wait until you have walked a little way, so most traffic lights and car parks stay quiet. Turn this off to get alerts as a passenger. |
+| `vehicle_hint_mi` | Alerts wait while you go faster than about 13 mph. After a faster drive they also wait until you have walked a little way, so most traffic lights stay quiet. Turn this off to get alerts as a passenger. |
+| `vehicle_hint_km` | Alerts wait while you go faster than about 22 km/h. After a faster drive they also wait until you have walked a little way, so most traffic lights stay quiet. Turn this off to get alerts as a passenger. |
 | `status_driving` | Quiet while you seem to be driving. Alerts start again once you have walked a little way. |
 | `help_trip` | Driving? Plan a trip instead: it lists the places along the way and never buzzes. |
 
@@ -1109,8 +1112,9 @@ debug build).
 3. **Slice 1 on the emulator, then released.** The walk `drive-then-walk` (EM-ALERT-16). Then version 0.7.0 on both
    stores: no permission, no privacy notice change and no store answer changes (6.4); the store files record that
    in a line each; What's new: "Quiet when I am driving: after a drive, alerts wait until you are walking again, so
-   most traffic lights and car parks stay quiet." Between steps 2 and 3 the rule was reviewed twice and corrected
-   twice (review 5 and its second round, decision I-63; section 6.2 is the rule as it stands). Cannot be proved without a real drive: the latch in a car;
+   most traffic lights stay quiet." (Car parks are not promised: a car at walking pace cannot be told from a walker,
+   6.2.) Between steps 2 and 3 the rule was reviewed three times and corrected three times (review 5 and its second
+   and third rounds, decision I-63; section 6.2 is the rule as it stands, its fourth version). Cannot be proved without a real drive: the latch in a car;
    the owner's first drives tell (open issue 6).
 4. **Trips: words and fixtures.** Sections 3 and 7 (`help_trip`) into ux.md (S-28 to S-30, the changed screens,
    `LAYER.TRIP`, the `--route` token, the section list), the generators, `Maps` into the text lint's names; section
@@ -1149,7 +1153,7 @@ debug build).
 1. Journeys use FOSSGIS's free public route service (Germany). Its terms allow commercial use where routing is a small part of an app, and it is one screen here. Say no and they are switched off.
 2. One file on our server switches trips off or to another service, with no app update.
 3. If journeys become popular or FOSSGIS objects, we run our own route service (about 2 GB of memory).
-4. First, released alone: "Quiet when I am driving". After a drive that passed about 25 mph, alerts wait until you have walked about 80 metres, so most lights and car parks stay quiet. A town drive all under 25 mph is not seen as driving.
+4. First, released alone: "Quiet when I am driving". After a drive that passed about 25 mph, alerts wait until you have walked about 80 metres, so most traffic lights stay quiet. A town drive all under 25 mph is not seen as driving, and a car creeping through a car park looks like a walker.
 5. Planning a trip sends its start and end to that service, and the screen says so. Type a town instead of "My location" to keep your home out of it.
 6. No answer to Google Play or Apple changes, so nothing needs you to sign in.
 7. Chosen places go to Google Maps as stops, 9 a link. Google's own routes may not be drawn on our map.
