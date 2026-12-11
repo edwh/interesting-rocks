@@ -195,6 +195,20 @@ release is built unsigned and Gradle says so.
   Install figures that night: the dashboard showed a dash for installs, install base, device acquisitions, first opens
   and monthly active devices ("Data is not yet available. It will be ready soon."), Statistics said "Data unavailable"
   for the last 28 days, and the production track "0 installs".
+- Version 0.7.0, version code 70000, 11 December 2026: "Quiet when I am driving", the first slice of the owner's
+  requirement of 9 December (REQ-21: "If I'm driving, I'm generally not going to want alerts because I'm driving"):
+  after a drive, alerts wait until the person has walked a little way. Bundle SHA-256
+  `80d36029a21d2f35b68233733e702fed65b8246ae36c747c1b37084848a5f4b3`, checked before upload; the same permissions as
+  0.6.1 (no activity recognition), and nothing declared changed (`store/play-declarations.md` section 23); the Console
+  asked for no declaration. Uploaded once, to internal testing, rolled out at 06:42 UTC; added from the library to open
+  testing and production at 100% (production "Available in all targeted countries", all 178, unchanged). Release name
+  "0.7.0 (70000)", notes (en-GB): "New: Quiet when I am driving. After a drive, alerts wait until you are walking again,
+  so most traffic lights stay quiet. It is on by default, under Menu, Nearby alerts; turn it off to get alerts as a
+  passenger." No errors; the same two warnings. Held until the release build had been checked on the emulator against
+  the live server, then **sent to Google for review at 06:59 UTC**: exactly the two releases; quick checks passed by
+  07:00; **approved and published at 07:08**, nine minutes after it was sent. Install figures still none: every
+  dashboard figure a dash ("Data is not yet available. It will be ready soon."), Statistics (13 November to 10
+  December) "Data unavailable", the production track "0 installs".
 
 ## The sign-in link opens the app (decision I-39, from version 0.3.1)
 
