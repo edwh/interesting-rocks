@@ -65,7 +65,8 @@ test.describe('search, places near and the place card', () => {
     expect(distances[0]).toBeLessThan(1000)
     expect(distances.at(-1)).toBeLessThan(10 * 1609.344)
     // The words say which way and how far, from my position, with units from the settings.
-    expect(texts[0]).toMatch(/\d+ (yd|mi)/)
+    // (number and unit joined by a no-break space, so a line never ends between them: D-UX-05)
+    expect(texts[0]).toMatch(/\d+ (yd|mi)/)
   })
 
   test('BE-NEAR-03 "My location" for a person far from the places says where they are and draws no empty circle [REQ-04][REQ-06]', async ({ page, context }) => {

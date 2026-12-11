@@ -29,7 +29,7 @@ describe('PlaceRow', () => {
     const wanted = mount(PlaceRow, { props: { row: rowView(p, context({ wanted: new Set(['sheep']) }), false) } })
     expect(wanted.find('.tag-wanted [data-icon=star]').exists()).toBe(true)
     const near = mount(PlaceRow, { props: { row: rowView({ ...p, distM: 644 }, context(), true) } })
-    expect(near.get('.tag-distance').text()).toBe('0.4 mi')
+    expect(near.get('.tag-distance').text()).toBe('0.4 mi')
     const none = mount(PlaceRow, { props: { row: rowView(p, context(), false) } })
     expect(none.find('.tag').exists()).toBe(false)
     await none.get('button').trigger('click')

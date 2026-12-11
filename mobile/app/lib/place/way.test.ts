@@ -69,7 +69,7 @@ describe('wayView', () => {
     expect(v.distanceM).toBeGreaterThan(375)
     expect(v.distanceM).toBeLessThan(393)
     expect(v.distanceText).toBe(fmtDistance(v.distanceM!, 'mi'))
-    expect(v.distanceText).toBe('420 yd')
+    expect(v.distanceText).toBe('420 yd')
     expect(v.directionWord).toBe(fmtBearing(45))
     expect(v.directionWord).toBe('north-east')
     expect(v.northUp).toBe(true)

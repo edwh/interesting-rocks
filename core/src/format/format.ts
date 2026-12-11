@@ -35,11 +35,23 @@ function toTen(x: number): number {
 }
 
 /**
+ * A distance's number and its unit stay on one line (D-UX-05; the release check of 0.7.2 found "10 / yd away"): the
+ * space after a number is made a no-break space, whatever the catalogue's words put there.
+ */
+function together(text: string): string {
+  return text.replace(/(\d) (?=[^\d\s])/g, '$1 ')
+}
+
+/**
  * Distance for lists, the card and Which way? (D-UX-05). Miles: under 440 yd in yards rounded to 10 (at least 10),
  * then miles with one decimal under 10 and whole from 10. Kilometres: under 1000 m in metres rounded to 10 (at
- * least 10), then km likewise. A negative or non-finite distance gives "".
+ * least 10), then km likewise. A negative or non-finite distance gives "". Number and unit never part (together).
  */
 export function fmtDistance(metres: number, units: Units): string {
+  return together(distanceWords(metres, units))
+}
+
+function distanceWords(metres: number, units: Units): string {
   if (!Number.isFinite(metres) || metres < 0) return ''
   if (units === 'km') {
     if (metres < 1000) return t('fmt.m', { n: toTen(metres) })
@@ -54,9 +66,14 @@ export function fmtDistance(metres: number, units: Units): string {
 
 /**
  * The phrase for something close (D-UX-06, alerts.md 6.3): "right here" under 15 m, else "about N yards" or
- * "about N m" rounded to 10. The distance is first rounded to whole metres, as the alert engine does.
+ * "about N m" rounded to 10. The distance is first rounded to whole metres, as the alert engine does. Number and unit
+ * never part (together).
  */
 export function fmtAbout(metres: number, units: Units): string {
+  return together(aboutWords(metres, units))
+}
+
+function aboutWords(metres: number, units: Units): string {
   if (!Number.isFinite(metres) || metres < 0) return ''
   const m = Math.round(metres)
   if (m < RIGHT_HERE_M) return t('notify.phrase.here')
@@ -139,9 +156,9 @@ export function nearStepMetres(index: number, units: Units): number {
   return n * (units === 'km' ? 1000 : METRES_PER_MILE)
 }
 
-/** The step's label: "1 mile", "10 miles", "1 kilometre", "5 kilometres". */
+/** The step's label: "1 mile", "10 miles", "1 kilometre", "5 kilometres", number and unit never parted (together). */
 export function fmtNearStep(index: number, units: Units): string {
   const n = NEAR_STEPS[nearStepIndex(index)] as number
-  if (units === 'km') return n === 1 ? t('near.step_km_one') : t('near.step_km_other', { n })
-  return n === 1 ? t('near.step_mi_one') : t('near.step_mi_other', { n })
+  if (units === 'km') return together(n === 1 ? t('near.step_km_one') : t('near.step_km_other', { n }))
+  return together(n === 1 ? t('near.step_mi_one') : t('near.step_mi_other', { n }))
 }
