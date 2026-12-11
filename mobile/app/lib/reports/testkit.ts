@@ -23,6 +23,8 @@ export class FakeReportServer {
   listCalls = 0
   /** The next create fails with this (then it is cleared). */
   createFails: unknown = null
+  /** Run as each create arrives, before anything else: a test looks at the phone while a report is being sent. */
+  onCreate: (() => Promise<void> | void) | null = null
   /** The next create stores the report and then loses the answer. */
   loseAnswer = false
   withdrawFails: unknown = null
@@ -48,6 +50,7 @@ export class FakeReportServer {
       reports: {
         create: async (report: Report): Promise<CreateReportResponse> => {
           this.createCalls.push(report.id)
+          await this.onCreate?.()
           if (this.createFails) {
             const e = this.createFails
             this.createFails = null
@@ -110,7 +113,7 @@ export interface Harness {
 }
 
 /** A service over a real in-memory user database and the fake server, signed in and online by default. */
-export async function makeHarness(over: Partial<Harness['state']> = {}): Promise<Harness> {
+export async function makeHarness(over: Partial<Harness['state']> = {}, o: { skewMs?: number } = {}): Promise<Harness> {
   const clock = new FakeClock({ nowMs: NOW })
   const user = await openUserStore(openWasmDb(await loadSqliteForTests(), { strict: true }), NOW)
   const server = new FakeReportServer(() => clock.now())
@@ -121,7 +124,8 @@ export async function makeHarness(over: Partial<Harness['state']> = {}): Promise
   const logLines: string[] = []
   const log = { debug: (_t: string, m: string) => void logLines.push(m), info: (_t: string, m: string) => void logLines.push(m), warn: (_t: string, m: string) => void logLines.push(m), error: (_t: string, m: string) => void logLines.push(m) }
   const api = server.api()
-  const outbox = new ReportOutbox({ store: user, clock, api, log, account: () => (state.signedIn ? state.account : null) })
+  // `skewMs`: the phone clock is this far behind the server's, as the account side tells the outbox (clockCorrectionMs)
+  const outbox = new ReportOutbox({ store: user, clock, api, log, account: () => (state.signedIn ? state.account : null), clockCorrectionMs: () => o.skewMs ?? 0 })
   let seed = 7
   const rand = (): number => {
     seed = (seed * 16807) % 2147483647

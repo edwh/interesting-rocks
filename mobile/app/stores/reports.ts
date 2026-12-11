@@ -12,7 +12,7 @@ import { nativePlatform } from '~/lib/adapters/env'
 import { useAccountAccess } from '~/lib/account/access'
 import { useServices } from '~/composables/useServices'
 import { ReportsService } from '~/lib/reports/service'
-import type { FixChoice, ReportItem } from '~/lib/reports/service'
+import type { FixChoice, PhotoHandOver, ReportItem } from '~/lib/reports/service'
 import type { DraftState } from '~/lib/reports/drafts'
 import { SuggestionDrafts } from '~/lib/reports/suggestDraft'
 import { useConnectivityStore } from './connectivity'
@@ -197,11 +197,13 @@ export const useReportsStore = defineStore('reports', () => {
     await need().dropDraft(placeId)
     await refresh()
   }
-  const submit = async (s: DraftState, presence: Presence, where?: FixChoice) => {
-    const r = await need().submit(s, presence, where)
+  const submit = async (s: DraftState, presence: Presence, where?: FixChoice, handOver?: PhotoHandOver) => {
+    const r = await need().submit(s, presence, where, handOver)
     await refresh()
     return r
   }
+  /** A new client id from the clock corrected by the server's offset: for a photo of a visit log (review 4, A1). */
+  const newId = (): Promise<string> => need().newId()
   const attempt = async (id: string) => {
     const r = await need().attempt(id)
     await refresh()
@@ -225,7 +227,7 @@ export const useReportsStore = defineStore('reports', () => {
 
   return {
     items, loaded, checking, newsAt, community, waiting, waitingToSend, hasFailed, sent,
-    service, start, refresh, refreshNews, watchPlace, sendNow, withdraw, remove, openDraft, saveDraft, dropDraft, submit, attempt, forPlace, sendFix, setSendFix,
+    service, start, refresh, refreshNews, watchPlace, sendNow, withdraw, remove, openDraft, saveDraft, dropDraft, submit, newId, attempt, forPlace, sendFix, setSendFix,
     suggester, suggestDrafts,
   }
 })

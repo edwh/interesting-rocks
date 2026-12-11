@@ -1,9 +1,10 @@
 // The photos of a visit log being written (photos.md section 2 steps 1, 2 and 6): the agreement asked for before the first
 // photo and again when its version rises, at most four photos, and Save report queueing them after their report, each under
 // the agreement and the credit name it was taken under. Framework-free; LogVisitLayer hands in what it has.
-import type { PhotoData, Prefs } from '@rocks/core/ports'
+import type { PhotoData, PhotoFilesPort, Prefs } from '@rocks/core/ports'
 import { AGREEMENT_PREF, needsAgreement, positionLine, type PhotoAgreement, type PhotoOutbox } from '@rocks/core/photos'
 import { t } from '@rocks/core/text'
+import type { DraftState, KeptDraftPhoto } from '~/lib/reports/drafts'
 import type { DraftPhoto } from './captureFlow'
 
 /** One thumbnail of the Photos row (components/photos/LogPhotos.vue). */
@@ -45,6 +46,44 @@ export function photoLine(p: Pick<DraftPhoto, 'pos' | 'send'>): string {
 export interface QueueContext {
   report: { id: string; day: string; place: { id: string; layer: string; name: string; pos: readonly [number, number] } }
   agreement: PhotoAgreement
+}
+
+export interface HandOverDeps {
+  /** The photo outbox; null before stage B. */
+  outbox: Pick<PhotoOutbox, 'add'> | null
+  /** Photos are on, as known now (E03, or remembered); false also while not yet known. */
+  on: boolean
+  /** The signed-in account's photo agreement when it holds (keptAgreement), else null. */
+  agreement: PhotoAgreement | null
+  files: Pick<PhotoFilesPort, 'read'>
+  /** The picture still in the sheet's memory, if it is (else it is read from the photo files). */
+  memory?: (id: string) => PhotoData | null
+  log?: { warn(area: string, message: string, data?: Record<string, unknown>): void }
+}
+
+/**
+ * Save report's hand-over of a visit log's photos (review 4, A1): each photo the draft names goes to the photo outbox under
+ * the report `reportId`, in order, with the agreement and credit name of the account signed in. Resolves with the photos that
+ * could not be queued, which the caller keeps in a draft of the place: all of them while photos are off or not yet known, the
+ * outbox is not ready or there is no agreement of this account; else those the outbox refused. A photo whose picture is
+ * neither in memory nor in the photo files is gone already and is let go (logged).
+ */
+export async function handOverPhotos(d: HandOverDeps, s: DraftState, reportId: string): Promise<KeptDraftPhoto[]> {
+  const kept = Array.isArray(s.photos) ? s.photos : []
+  if (kept.length === 0) return []
+  if (d.outbox === null || !d.on || d.agreement === null) return kept
+  const ready: DraftPhoto[] = []
+  for (const k of kept) {
+    let data = d.memory?.(k.id) ?? null
+    if (data === null) data = await d.files.read(k.file).catch(() => null)
+    if (data === null) {
+      d.log?.warn('photos', 'a photo of a visit log has no picture left on the phone; it is let go')
+      continue
+    }
+    ready.push({ id: k.id, source: k.source, data, width: k.width, height: k.height, pos: k.pos, send: k.send, takenDay: k.takenDay })
+  }
+  const failed = new Set(await queuePhotos(d.outbox, ready, { report: { id: reportId, day: s.day, place: s.place }, agreement: d.agreement }, d.log))
+  return kept.filter((k) => failed.has(k.id))
 }
 
 /**

@@ -45,6 +45,14 @@ export interface DraftState {
    * and on drafts kept by 0.6.0 and before.
    */
   account?: string
+  /**
+   * Set on the draft that keeps the photos of a report already written to the outbox (review 4, A1): the report's client id.
+   * Save report writes it before the report is sent, in place of the draft it came from, so the photos stay named until they
+   * have their photo rows; it is dropped once they have, and stays, with the photos that could not be queued, when some could
+   * not. Its own `id` is new, so My reports lists it beside its report. Its Save hands the photos over under `photosOf` and
+   * sends no second report.
+   */
+  photosOf?: string
 }
 
 /** A photo of a kept draft: everything but the bytes, which are in the photo files under `file`. */
@@ -83,6 +91,7 @@ function read(text: string | null | undefined): DraftState | null {
     if (v === null || typeof v !== 'object' || v.v !== 1 || typeof v.id !== 'string' || typeof v.day !== 'string') return null
     if (v.place === undefined || typeof v.place.id !== 'string' || v.draft === undefined || typeof v.draft !== 'object') return null
     if (v.account !== undefined && (typeof v.account !== 'string' || v.account === '')) return null
+    if (v.photosOf !== undefined && typeof v.photosOf !== 'string') return null
     return v as DraftState
   } catch {
     return null

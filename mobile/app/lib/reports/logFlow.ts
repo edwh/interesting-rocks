@@ -115,14 +115,17 @@ export interface AfterSubmit {
 /** What the layer does after the one tap (ux.md S-12 "Result"). */
 export function afterSubmit(o: SubmitOutcome): AfterSubmit {
   const stay = (error: string, focusOutcome = false): AfterSubmit => ({ close: false, toast: null, signIn: false, error, focusOutcome })
+  // Photos that could not go with the report are kept with the visit (review 4, A1): the person is told, in place of the
+  // report's own snackbar, which matters less than photos that did not go.
+  const kept = 'photosKept' in o && (o.photosKept ?? 0) > 0
   switch (o.kind) {
     case 'sent':
-      return { close: true, toast: t('log.sent'), signIn: false, error: null, focusOutcome: false }
+      return { close: true, toast: t(kept ? 'log.photos_kept' : 'log.sent'), signIn: false, error: null, focusOutcome: false }
     case 'saved':
-      if (o.why === 'signedout') return { close: true, toast: null, signIn: true, error: null, focusOutcome: false }
-      return { close: true, toast: t('log.saved'), signIn: false, error: null, focusOutcome: false }
+      if (o.why === 'signedout') return { close: true, toast: kept ? t('log.photos_kept') : null, signIn: true, error: null, focusOutcome: false }
+      return { close: true, toast: t(kept ? 'log.photos_kept' : 'log.saved'), signIn: false, error: null, focusOutcome: false }
     case 'refused':
-      return stay(o.text)
+      return stay(kept ? `${o.text} ${t('log.photos_kept')}` : o.text)
     case 'invalid':
       return stay(issueText(o.issue, o.reason), o.issue === 'no_outcome')
     case 'gone_locked':
