@@ -382,4 +382,36 @@ describe('the while-open session (alerts.md section 9)', () => {
     awake.setElapsed(310000)
     expect(await standing(awake, 310000, 280000)).toBe(290)
   })
+
+  // Review 5's fourth round, P2: a pause that cannot be measured is taken as a long one.
+  const parked = async () => {
+    const s = setup()
+    await s.session.start()
+    for (let t = 0; t <= 20000; t += 5000) await s.feed(t, 385 - (13 * t) / 1000, { accuracyM: 10, speedMps: 13 }) // latched at t = 20 s
+    await s.feed(25000, 120, { accuracyM: 10, speedMps: 1 })
+    await s.feed(30000, 115, { accuracyM: 10, speedMps: 0 }) // parked
+    expect(s.session.quietForSpeed).toBe(true)
+    s.session.stop()
+    return s
+  }
+
+  it('CU-ALERT-295 review 5 P2: the wall clock set back while the app was hidden (a negative pause) empties the driving state, so the person at the place is told at once [REQ-12] [REQ-21]', async () => {
+    const s = await parked()
+    s.sleep(-60000) // the phone's clock set back a minute while hidden; the page's clock stood still
+    await s.session.start()
+    expect(s.session.quietForSpeed).toBe(false)
+    await s.feed(35000, 60, { accuracyM: 10, speedMps: 0 })
+    expect(s.cards).toHaveLength(1)
+  })
+
+  it('CU-ALERT-296 review 5 P2: a stop that comes while a start is still loading its stored state keeps the earlier stop\'s time, so a long absence is not taken for a short one [REQ-12] [REQ-21]', async () => {
+    const s = await parked() // stopped at t = 30 s
+    s.sleep(600000) // away ten minutes
+    const loading = s.session.start() // shown again: the stored state is being loaded ...
+    s.session.stop() // ... and hidden again before it is
+    await loading
+    s.sleep(10000)
+    await s.session.start() // shown 10 s after that second stop, 610 s after the first
+    expect(s.session.quietForSpeed).toBe(false)
+  })
 })

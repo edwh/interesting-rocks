@@ -99,6 +99,9 @@ verify-data: ## data build tests, script and layers tests, text, token, licence 
 run-data:
 	$(SUB) data-check
 	node --test $(SCRIPT_TESTS)
+	@# The driving traces (alerts.md 4.9): the generator's own tests, and the committed traces are what it writes.
+	node --test core/fixtures/alerts/gen/driving.test.mjs
+	node core/fixtures/alerts/gen/driving.mjs --check
 	@# The corrections round trip of the server (apply-corrections.mjs, design server.md 8.4).
 	node --test $(sort $(wildcard scripts/layers/test/*.test.mjs))
 	@# The source checker (scripts/checker/README.md): fixtures only, no network, an injected clock.
