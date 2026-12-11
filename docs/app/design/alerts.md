@@ -499,7 +499,7 @@ Volatile (rebuilt empty on every start of the engine):
 | `last` | Last accepted fix (`elapsedMs`, `lat`, `lon`). |
 | `jumpAnchor` | A rejected jump fix waiting for the next fix to agree. |
 | `speedSmooth` | Smoothed speed in m/s or null. |
-| `driving`, `travelFrom`, `fastSeen`, `lastFastMs`, `walkFrom` | The driving latch (step 5b; trips.md 6.2, third version, decision I-63 and both rounds of review 5): `driving` (false) is true from a confirmed look of 20 s or more of net travel over `drivingLatchMps` until the person is `drivingWalkM` from where a walk could begin, or `drivingHoldMs` after the phone last covered ground faster than the gate. `travelFrom` (null) is where the window of fast travel is measured from (position and `elapsedMs`); `fastSeen` (null) the fix (position and `elapsedMs`) at which fast travel was seen and not yet confirmed; `lastFastMs` (null) when fast travel was confirmed, or travel faster than the gate seen while driving; `walkFrom` (null) where the present walk could have begun: the last fix that was plainly not walking. All five are emptied on every start of the engine, at Start exploring on Android, and when the while-open session starts to watch after a pause of `drivingHoldMs` or more by the wall clock, by each engine's `clearDriving`. |
+| `driving`, `travelFrom`, `fastSeen`, `lastFastMs`, `lastLatchMs`, `walkFrom`, `fastSteps` | The driving latch (step 5b; trips.md 6.2, fourth version, decision I-63 and the three rounds of review 5): `driving` (false) is true from a confirmed look of 20 s or more of net travel over `drivingLatchMps` until the person is `drivingWalkM` from where a walk could begin, or `drivingHoldMs` after the phone last covered ground faster than the gate. `travelFrom` (null) is where the window of fast travel is measured from (position and `elapsedMs`); `fastSeen` (null) the fix (position and `elapsedMs`) at which fast travel was seen and not yet confirmed; `lastFastMs` (null) when fast travel was confirmed, or travel faster than the gate seen while driving; `lastLatchMs` (null) when fast travel was last confirmed (the hold starts again only within `drivingMaxHoldMs` of it); `walkFrom` (null) where the present walk could have begun: the last fix that was plainly not walking; `fastSteps` (0) how many steps running had their own speed over `drivingRideMps`. All seven are emptied on every start of the engine, at Start exploring on Android, and when the while-open session starts to watch after a pause of `drivingHoldMs` or more by the wall clock, by each engine's `clearDriving`. After a shorter pause the session calls the TypeScript engine's `resumeDriving(unseenMs)`: `driving` is kept, `travelFrom`, `fastSeen`, `walkFrom` and `fastSteps` are emptied, and the part of the pause the page's clock did not count (never less than nought) is taken off `lastFastMs` and `lastLatchMs`. |
 | `anchor` | Position and `elapsedMs` where the person last moved 50 m or more (for "stationary"). |
 | `streak[placeId]` | Consecutive accepted fixes inside the radius. |
 | `planLevel`, `planSlowerSinceMs` | The current request level and since when a slower level has been wanted. |
@@ -531,11 +531,11 @@ onFix(f):
  5. speed: vInst = f.speedMps if not null else (d/dt*1000 when dt in [1000, 120000], else null).
     if dt > speedResetGapMs (120000): speedSmooth = vInst
     else if vInst != null: speedSmooth = (speedSmooth == null) ? vInst : 0.5*vInst + 0.5*speedSmooth.
-5b. the driving latch (trips.md 6.2, D-TRIP-17; third version, decision I-63 and both rounds of review 5). dt and
-    speedSmooth are those of steps 4 and 5 (dt is null on the first fix and after an accepted jump):
+5b. the driving latch (trips.md 6.2, D-TRIP-17; fourth version, decision I-63 and the three rounds of review 5). dt, d
+    and speedSmooth are those of steps 4 and 5 (dt is null on the first fix and after an accepted jump):
     if dt == null:                                         (no step to judge: the first fix, or an accepted jump)
-        travelFrom = f; fastSeen = null; walkFrom = null
-    else if travelFrom == null:                            (the first step after the state was emptied: measure from here)
+        travelFrom = f; fastSeen = null; walkFrom = null; fastSteps = 0
+    else if travelFrom == null:                            (the first step after the measures were emptied: measure from here)
         travelFrom = f
     else:
         (fast travel: the net speed from travelFrom, once that is at least drivingWindowMs (20000) old)
@@ -543,14 +543,16 @@ onFix(f):
         if age >= drivingWindowMs:
             vNet = dist(travelFrom, f) * 1000 / age
             walkingNow = f.speedMps != null and f.speedMps <= drivingWalkMps (2.0)
-            if driving and vNet > speedGateMps (6.0) and not walkingNow:
-                lastFastMs = f.elapsedMs                   (still faster than the gate: the hold starts again)
+            if driving and vNet > speedGateMps (6.0) and not walkingNow
+                    and f.elapsedMs - lastLatchMs < drivingMaxHoldMs (900000):
+                lastFastMs = f.elapsedMs                   (still faster than the gate: the hold starts again, for at
+                                                            most a quarter of an hour after the last travel over the latch)
             if vNet > drivingLatchMps (11.0) and not walkingNow:
                 stated = f.speedMps != null and f.speedMps > drivingLatchMps
                 again  = fastSeen != null and f.elapsedMs - fastSeen.elapsedMs >= drivingWindowMs
                 if stated or (again and dist(fastSeen, f) * 1000 / (f.elapsedMs - fastSeen.elapsedMs) > drivingLatchMps):
-                    driving = true; lastFastMs = f.elapsedMs
-                    travelFrom = f; fastSeen = null; walkFrom = null
+                    driving = true; lastFastMs = f.elapsedMs; lastLatchMs = f.elapsedMs
+                    travelFrom = f; fastSeen = null; walkFrom = null; fastSteps = 0
                 else if again:                             (the travel did not go on: a gap, or a position that strayed)
                     travelFrom = f; fastSeen = null
                 else if fastSeen == null:
@@ -559,17 +561,22 @@ onFix(f):
                 travelFrom = f; fastSeen = null
     (on foot again: only while driving, and only when there is a step to judge)
     if dt != null and driving:
-        notWalking = (f.speedMps != null and f.speedMps > drivingRideMps (3.0))
-                     or (speedSmooth != null and speedSmooth > speedGateMps)
+        gapUnknown = f.speedMps == null and dt > speedResetGapMs            (nothing says how this ground was covered)
+        vOwn = f.speedMps                                   if f.speedMps != null
+               d * 1000 / dt                                if drivingStepMinMs (10000) <= dt <= speedResetGapMs
+               null                                         otherwise (a step too short to tell, or gapUnknown)
+        if vOwn != null: fastSteps = fastSteps + 1 if vOwn > drivingRideMps (3.0) else 0
+        notWalking = fastSteps >= 2 or (speedSmooth != null and speedSmooth > speedGateMps)
         if walkFrom != null and not notWalking:
             wAge = f.elapsedMs - walkFrom.elapsedMs; wDist = dist(walkFrom, f)
             if wAge >= drivingWindowMs and wDist * 1000 / wAge > drivingRideMps: notWalking = true
         if notWalking or walkFrom == null:
             walkFrom = f                                   (a walk can only begin here)
-        else if wAge >= drivingWindowMs and wDist >= drivingWalkM (80):
+        else if not gapUnknown and not (vOwn != null and vOwn > drivingRideMps)
+                and wAge >= drivingWindowMs and wDist >= drivingWalkM (80):
             driving = false                                (walked: 80 m from where the walk began, at a walker's pace)
         if driving and fastSeen == null and f.elapsedMs - lastFastMs >= drivingHoldMs (300000): driving = false
-        if not driving: walkFrom = null
+        if not driving: walkFrom = null; fastSteps = 0
     The same last check (fastSeen == null and elapsedMs - lastFastMs >= drivingHoldMs) is made at every
     onSilence(elapsedMs) (4.7 rule 6), so that the hold ends, and the driving line goes, on a still phone that gets no
     position; nothing is decided then.
@@ -579,9 +586,12 @@ onFix(f):
     or a drive that is over by the time the phone has a position again, never begins driving; nor does a fix on which
     the phone states a walking pace (`walkingNow`), which moves travelFrom to itself and drops a sighting, and never
     starts the hold again. Only the two ends of a walk are measured, so the wobble of positions between them does not
-    matter. Two versions came before (a smoothed speed over 11 m/s, ended by two minutes at walking pace; then a walk
-    judged step by step, ended by five minutes after the last travel over 11 m/s); review 5 and its second round have
-    why each was replaced before release.
+    matter; one fix that states a burst of speed does not move where the walk can begin, two steps running do, and a
+    fix that is itself fast, or of which nothing can be known (no stated speed after a gap of over two minutes), never
+    ends driving. Three versions came before (a smoothed speed over 11 m/s, ended by two minutes at walking pace; a walk
+    judged step by step, ended by five minutes after the last travel over 11 m/s; the walk judged whole, moved by any
+    one fix stating over 3 m/s, with the hold started again over the gate without limit); review 5 and its three
+    rounds have why each was replaced before release.
  6. gapOk = last != null and (f.elapsedMs - last.elapsedMs) <= confirmGapMs (120000).
     last = f.
  7. stationary: if anchor == null or dist(anchor, f) >= stationaryMoveM (50): anchor = f.
@@ -791,9 +801,11 @@ The initial plan when exploring starts is level 1 (`startPlan`, also when explor
 | `drivingLatchMps` | 11.0 (about 25 mph), net between positions | step 5b |
 | `drivingWindowMs` | 20000 (the shortest window, and the second look) | step 5b |
 | `drivingWalkMps` | 2.0 (about 4.5 mph: a stated walking pace never counts towards driving) | step 5b |
-| `drivingRideMps` | 3.0 (about 7 mph: over it, stated or net over 20 s, a person is plainly not walking) | step 5b |
+| `drivingRideMps` | 3.0 (about 7 mph: over it, two steps running or net over 20 s, a person is plainly not walking) | step 5b |
+| `drivingStepMinMs` | 10000 (a step's own speed is worked out from positions only over a step this long or longer) | step 5b |
 | `drivingWalkM` | 80 (how far from where a walk could begin ends driving) | step 5b |
 | `drivingHoldMs` | 300000 (5 minutes after the phone last covered ground faster than the gate) | step 5b, `onSilence` |
+| `drivingMaxHoldMs` | 900000 (travel over the gate starts the hold again only within a quarter of an hour of the last travel over the latch speed) | step 5b |
 | `jumpSpeedMps`, `jumpWindowMs`, `jumpAgreeM`, `jumpAgreeWindowMs` | 55, 20000, 100, 60000 | step 4 |
 | `quietDefault` | 1320 to 420 minutes | settings default |
 | `stationaryMoveM`, `stationaryAfterMs` | 50, 180000 | step 7 |
@@ -822,7 +834,7 @@ core/fixtures/alerts/
   README.md              one paragraph: how to read and regenerate
   traces/*.json          one scenario each (format below)
   gen/*.mjs              the generators that wrote traces/ (run by hand; the engines' tests never run them). The
-                         traces before policy version 2 were written by hand; gen/driving.mjs writes the twelve
+                         traces before policy version 2 were written by hand; gen/driving.mjs writes the thirteen
                          driving traces (trips.md 6.3), and gen/driving.test.mjs (node --test) checks that it still
                          writes exactly the committed files
   walks/*.walk.json      emulator walks (section 12.4)
@@ -932,24 +944,27 @@ Required traces (file name, what it proves), each with the named test on both si
 | `coarse-then-silence` | One 900 m cell position 800 m from a well, then nothing, or another mast's position within the two accuracies: high accuracy at most 2 minutes in 12, and a timer always due; with the alarms late, such a position starts and ends the burst on time (rule 7, 8.3). |
 | `driving-lights` | 13 m/s for a minute, then 3 minutes stopped 43 m from a place with a fix every 5 s at speed 0, then on at 13 m/s: no alert. Then the same stop with no fix at all while stopped, pulling away at 2 m/s (stated; 1.6 m/s over the ground): no alert. |
 | `driving-park-walk` | 13 m/s, stop, walk at 1.3 m/s past a place: none until 80 m from where the walk could begin (the car), then an alert. Then sat 110 s with no fix before walking: the alert comes after the same 80 m. |
-| `driving-walk-wobble` | The same walk as a phone reports it: positions up to 3.5 m out from fix to fix, a stated speed wandering between 0.8 and 2.6 m/s, at a fix every 5 s and at a fix every second: the alert at about 80 m, not after five minutes. |
+| `driving-walk-wobble` | The same walk as a phone reports it: positions up to 3.5 m out from fix to fix, a stated speed wandering between 0.8 and 2.6 m/s, at a fix every 5 s and at a fix every second: the alert at about 80 m, not after five minutes. A third part walks with no stated speed at all, a fix a second, positions up to 0.7 m out: the alert at about 80 m. |
 | `driving-park-stand` | 13 m/s, stop beside a place and stand, a fix every 5 s (a phone that keeps giving positions): none until 5 minutes after the car last passed 13 mph, then an alert. |
 | `driving-gap` | 13 m/s, no fixes for 100 s, then walking inside a radius: quiet until the walk is 80 m from its first walking fix. No fixes for 10 minutes, then a trusted walking fix inside a radius: an alert. |
 | `driving-gap-fast` | 25 m/s, no accepted fix for 6 minutes (one coarse fix), then a fix with no stated speed 9 km on and inside a radius: no alert, and none at the next fix. |
-| `driving-queue` | 13 m/s, then 3 minutes of stop and go in which each move passes 3 m/s: quiet throughout. |
+| `driving-pull-away` | 13 m/s, a stop of 150 s with no fix (a still Android phone), then a first fix with no stated speed 90 m on and inside a radius, the car moving at 13 m/s: no alert, still driving; the next fix, 20 s later and 260 m on: quiet. |
+| `driving-queue` | 13 m/s, then 3 minutes of stop and go in which each move is two steps running over 3 m/s (4, then 3.5 m/s): quiet throughout. |
 | `driving-slow-town` | 13 m/s for two minutes, then nine minutes of streets at 8 m/s with a 60 s stop beside a place every two minutes: quiet at every stop (the hold starts again with each move above 13 mph). |
 | `driving-outlier` | A walker who has not driven, a fix every 20 s with no stated speed; one fix lands 500 m off and the next is back: never latched, and the place ahead is told when the speed gate alone tells it. |
 | `cycle-no-latch` | 5.5 m/s with stops: alerts as before the latch; 7 m/s: none; 3 s at 12 m/s, then 5 m/s past a place: an alert. |
-| `cycle-descent` | 12 m/s for 60 s, then 5 m/s past a place 40 s later: none (latched); past another 340 s after the descent: an alert. |
+| `cycle-descent` | 12 m/s for 60 s, then 5 m/s past a place 40 s later: none (latched); past another 340 s after the descent: an alert. A second part: another descent, then 7 m/s for 19 minutes and a climb at 3.5 m/s past a place 21 minutes after the descent: an alert (the hold is started again for a quarter of an hour only). |
 | `vehicles-allowed` | `includeVehicles: true`: the latch changes nothing; alerts at 13 m/s, at a stop and on foot at once. |
 
-The twelve driving traces (policy version 2, the latch in its third version) are written by `gen/driving.mjs`, which
-works out the smoothed speed, the window, the walk judged whole and the five minutes itself (not by running an engine)
-to write each expected decision, works each trace out again with the speed gate alone, and refuses to write a trace
-that does not prove its row, or in which a smoothed speed comes within 0.05 m/s of 6, a net speed within 0.05 m/s of 11
-(or, while driving, of 6), a walk's net speed within 0.05 m/s of 3, or a walk within 0.5 m of 80 m. Two of them have
-fixes with no stated speed (`driving-outlier`, `driving-gap-fast`), and one (`driving-walk-wobble`) walks as a phone
-reports a walk, its positions to 1e-7 degree.
+The thirteen driving traces (policy version 2, the latch in its fourth version) are written by `gen/driving.mjs`, which
+works out the smoothed speed, the window, the walk judged whole, the five minutes and their quarter-hour limit itself
+(not by running an engine) to write each expected decision, works each trace out again with the speed gate alone (and
+`cycle-descent` with the hold started again without limit, as third built), and refuses to write a trace that does not
+prove its row, or in which a smoothed speed comes within 0.05 m/s of 6, a net speed within 0.05 m/s of 11 (or, while
+driving, of 6), a walk's net speed or a step's own speed within 0.05 m/s of 3, a walk within 0.5 m of 80 m, or a look
+within 0.5 s of the quarter of an hour. Four of them have fixes with no stated speed (`driving-outlier`,
+`driving-gap-fast`, `driving-pull-away` and the third part of `driving-walk-wobble`), and `driving-walk-wobble` walks as a
+phone reports a walk, its positions to 1e-7 degree.
 
 ## 5. What the native side reads
 
@@ -1733,7 +1748,7 @@ after review round 2 (9 December 2026) did differently from the sections above, 
   text changes, because whole-metre rounding is never 0.5 m from a half-metre boundary; the plan band edges keep the
   same 0.5 m.
 - Tests sit beside the code (`core/src/alerts/*.test.ts`). The trace fixtures of policy version 1 are hand-written
-  (the twelve driving traces of version 2 come from `gen/driving.mjs`, 4.9) and
+  (the thirteen driving traces of version 2 come from `gen/driving.mjs`, 4.9) and
   emulator walks live with the emulator scenarios (12.4); a step may carry a note, a null coordinate means NaN, and
   `index.json` lists the traces.
 - Kotlin: `PointIndex.forEachInBox` takes a visitor with primitive parameters so a search makes no object per record
