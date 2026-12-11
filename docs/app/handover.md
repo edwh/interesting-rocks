@@ -23,7 +23,7 @@ pushed as `main` of the private repository (remote `app`). No advertisement is s
 approved the firm's advertising account, and until it does its consent kit offers no form for the app, so the app
 asks Google for nothing and the strip shows the app's own line.
 
-## Where it stands now (11 December, 11:03)
+## Where it stands now (11 December, 15:02)
 
 **Version 0.7.0 ("Quiet when I am driving") is on Google Play since 07:08 on 11 December and with Apple for
 review since 06:59** (item 3b of "Next" below; `requirements.md`, reading 37; decision I-63). Google Play:
@@ -432,6 +432,17 @@ the browser was signed out, and is not to be started again until the owner has s
      scenarios are `scripts/app/emulator/em-trip.mjs` on the branch `trips-fix2`; `trips-fix-phone` is mending the
      faults there (mended at 09:20: five commits to eca669d on `trips-fix2`; the emulator scenarios are still to be
      run again). TalkBack could not be shown on the emulator and is left for a real phone.
+   - **Version 0.7.2: every word in natural English** (the owner, 11 December, about 12:35: "Review for natural English -
+     easy for the hand sounds like Google translate. Clunky language throughout"; "easy for the hand" was dictation for
+     "Placed by hand", a phrase the app used). Review 9 (`reviews/review-9-plain-words.md` and `-docs.md`): 377 app
+     texts, most of the privacy notice, the website, the server's emails and pages and both store descriptions
+     reworded by two builders and then read aloud by a third; no meaning changed; the store descriptions also
+     corrected (they said a position is sent only with a visit, untrue since photos and added places). Live: the
+     server since 14:22 (redeploy 14), the website since 14:23, **Google Play 0.7.2 and the new listing since 15:01**.
+     iPhone: build 70200.379 (the eighteenth Mac run) with the TestFlight testers; it goes to the App Store in place
+     of 0.7.1 once Apple has finished with 0.7.0 (still waiting for review at 15:02, submitted 06:59). The emulator
+     check found five small layout faults (a long address runs off Settings; "10 yd" splits; a pick-bar button
+     wraps; a lone word; "10 yd" beside "the same spot"): `layout-fix` is mending them for the next update.
    - **Review 7's mend is version 0.7.1** (`reviews/review-7-choose-on-the-map.md`): the fault was real. In "Choose
      on the map" from Log a visit (since 0.3.0 in production, from the card and from Which way?) and from Add a
      place's "Change" (since 0.5.0) the map could not be moved. Proved on the emulator (EM-PICK-01), mended at the
