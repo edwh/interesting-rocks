@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "name": "driving-outlier",
+  "about": "A walker at 1.4 m/s who has not driven, a fix every 20 s with no stated speed (an Android phone at its slowest level). At t=200 s one position lands 500 m behind (472 m from the fix before, 23.6 m/s) and the next is back. The window sees fast travel at the outlier, but the look at the next fix finds 1.4 m/s over 40 s and forgets it: never latched. The speed gate, with the speeds worked out from those positions, holds three fixes back (as released); Way Well, ahead, is told at t=260 s, exactly when the speed gate alone tells it. (The rule first built took the smoothed 12.5 m/s for a drive and kept the walker quiet past the well.)",
+  "policyVersion": 2,
+  "startWall": "2026-06-14T10:00:00Z",
+  "utcOffsetMin": 0,
+  "settings": { "units": "mi", "layerKeys": ["wells"], "includeVehicles": false },
+  "layers": [
+    { "idx": 0, "key": "wells", "name": "Holy wells", "curated": false }
+  ],
+  "places": [
+    { "n": 1, "id": "wells-way", "name": "Way Well", "kind": "Holy well", "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.1973, "lon": -1.8 }
+  ],
+  "marks": { "visited": [], "wanted": [], "hidden": [] },
+  "state": { "fired": [], "alertLog": [] },
+  "steps": [
+    { "t": 0, "fix": { "lat": 51.1937, "lon": -1.8, "acc": 10, "speed": null }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 20000, "fix": { "lat": 51.19396, "lon": -1.8, "acc": 10, "speed": null }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 40000, "fix": { "lat": 51.19421, "lon": -1.8, "acc": 10, "speed": null }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 60000, "fix": { "lat": 51.19446, "lon": -1.8, "acc": 10, "speed": null }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 80000, "fix": { "lat": 51.19471, "lon": -1.8, "acc": 10, "speed": null }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 100000, "fix": { "lat": 51.19496, "lon": -1.8, "acc": 10, "speed": null }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 120000, "fix": { "lat": 51.19522, "lon": -1.8, "acc": 10, "speed": null }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 140000, "fix": { "lat": 51.19547, "lon": -1.8, "acc": 10, "speed": null }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 160000, "fix": { "lat": 51.19572, "lon": -1.8, "acc": 10, "speed": null }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 180000, "fix": { "lat": 51.19597, "lon": -1.8, "acc": 10, "speed": null }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 200000, "note": "23.573 m/s over the last 20 s, but the phone states no speed: fast travel seen, not yet confirmed", "fix": { "lat": 51.19173, "lon": -1.8, "acc": 10, "speed": null }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 220000, "note": "1.39 m/s over the last 40 s: the fast travel seen is forgotten", "fix": { "lat": 51.19647, "lon": -1.8, "acc": 10, "speed": null }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 240000, "fix": { "lat": 51.19673, "lon": -1.8, "acc": 10, "speed": null }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 260000, "note": "35.582 m from Way Well: told", "fix": { "lat": 51.19698, "lon": -1.8, "acc": 10, "speed": null }, "expect": { "alert": { "kind": "single", "placeIds": ["wells-way"] }, "reason": null } },
+    { "t": 280000, "fix": { "lat": 51.19723, "lon": -1.8, "acc": 10, "speed": null }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 300000, "fix": { "lat": 51.19748, "lon": -1.8, "acc": 10, "speed": null }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 320000, "fix": { "lat": 51.19773, "lon": -1.8, "acc": 10, "speed": null }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 340000, "fix": { "lat": 51.19799, "lon": -1.8, "acc": 10, "speed": null }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 360000, "fix": { "lat": 51.19824, "lon": -1.8, "acc": 10, "speed": null }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 380000, "fix": { "lat": 51.19849, "lon": -1.8, "acc": 10, "speed": null }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 400000, "fix": { "lat": 51.19874, "lon": -1.8, "acc": 10, "speed": null }, "expect": { "alert": null, "reason": "idle" } }
+  ]
+}

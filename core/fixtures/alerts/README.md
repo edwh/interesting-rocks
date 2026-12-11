@@ -18,16 +18,22 @@ A distance such as 99 m is a position a stated number of 1e-5 degrees away (1e-5
 chosen to stay at least 0.5 m clear of every threshold (the margin rule; `fixtureMargin.test.ts` checks it). They
 have no generator: to change one, edit it and say why.
 
-The seven driving traces of policy version 2 (`driving-lights`, `driving-park-walk`, `driving-gap`, `driving-queue`,
-`cycle-no-latch`, `cycle-descent`, `vehicles-allowed`; trips.md 6.3) are written by `gen/driving.mjs`. Every fix
-states its speed; the generator works out the smoothed speed, the driving latch and which places are inside their
-radius from the rules itself (it does not run an engine), writes a note where something changes, and refuses a trace
-that comes within 0.05 m/s of 2.5, 6 or 11 m/s or within 0.5 m of a radius. To change one, change the scenario in
-the generator and run `node core/fixtures/alerts/gen/driving.mjs`; `node --test core/fixtures/alerts/gen/*.test.mjs` checks the
-committed files are what it writes.
+The ten driving traces of policy version 2 (`driving-lights`, `driving-park-walk`, `driving-park-stand`, `driving-gap`,
+`driving-gap-fast`, `driving-queue`, `driving-outlier`, `cycle-no-latch`, `cycle-descent`, `vehicles-allowed`; trips.md
+6.3, the latch as corrected after review 5) are written by `gen/driving.mjs`. A fix states its speed or not (two traces
+have fixes with none); the generator works out the smoothed speed, the window of fast travel, the walk, the five
+minutes and which places are inside their radius from the rules itself (it does not run an engine), writes a note where
+something changes, works each trace out again with the speed gate alone, and refuses a trace that does not prove its
+row of trips.md 6.3 or that comes within 0.05 m/s of the 6 m/s gate, of 11 m/s net or of a 2 m/s step it works out,
+within 0.5 m of an 80 m walk, of a radius or of twice a radius. To change one, change the scenario in the generator and
+run `node core/fixtures/alerts/gen/driving.mjs`; `node --test core/fixtures/alerts/gen/*.test.mjs` checks the committed
+files are what it writes.
 
 Policy version 2 (the driving latch, trips.md 6.2) raised every hand-written trace's `policyVersion` from 1 to 2 with
-no other change: none of them passes 11 m/s except `speed-gate-bus`, whose decisions the latch does not change.
+no other change. Under the latch as first built none of them passed 11 m/s except `speed-gate-bus`. Under the latch as
+corrected (decision I-63), twelve of them join their walks by moving 11 km in 95 to 595 s (or 1.5 km a minute, in
+`plan-levels`) with a walking speed stated, which the window takes for a drive; their decisions are left as written
+for the lead session to decide (11 December 2026).
 
 ## The format, as written in the design, plus
 

@@ -1,7 +1,7 @@
 {
   "format": 1,
   "name": "cycle-no-latch",
-  "about": "A cyclist at 5.5 m/s stops at lights for 30 s and is told of Ford Well as before the latch. At 7 m/s past Hill Well the 6 m/s gate holds the alert back. Back at 5.5 m/s, with a stop of 20 s, Mill Well is told at once: the speed never passed 11 m/s, so there is no two-minute wait.",
+  "about": "A cyclist at 5.5 m/s stops at lights for 30 s and is told of Ford Well as before the latch. At 7 m/s past Hill Well the 6 m/s gate holds the alert back. Back at 5.5 m/s, with a stop of 20 s, Mill Well is told at once. Then three seconds at 12 m/s, a fix a second (the phone states 12 m/s, but 20 s of travel are nowhere near 11 m/s net), and 5 m/s past Dale Well: told as soon as the gate opens. Never latched: every decision is the speed gate alone.",
   "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,
@@ -12,7 +12,8 @@
   "places": [
     { "n": 1, "id": "wells-ford", "name": "Ford Well", "kind": "Holy well", "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.2, "lon": -1.8 },
     { "n": 2, "id": "wells-hill", "name": "Hill Well", "kind": "Holy well", "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.21079, "lon": -1.8 },
-    { "n": 3, "id": "wells-mill", "name": "Mill Well", "kind": "Holy well", "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.22158, "lon": -1.8 }
+    { "n": 3, "id": "wells-mill", "name": "Mill Well", "kind": "Holy well", "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.22158, "lon": -1.8 },
+    { "n": 4, "id": "wells-dale", "name": "Dale Well", "kind": "Holy well", "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.224, "lon": -1.8 }
   ],
   "marks": { "visited": [], "wanted": [], "hidden": [] },
   "state": { "fired": [], "alertLog": [] },
@@ -126,6 +127,33 @@
     { "t": 530000, "fix": { "lat": 51.22149, "lon": -1.8, "acc": 10, "speed": 5.5 }, "expect": { "alert": null, "reason": "idle" } },
     { "t": 535000, "fix": { "lat": 51.22174, "lon": -1.8, "acc": 10, "speed": 5.5 }, "expect": { "alert": null, "reason": "idle" } },
     { "t": 540000, "fix": { "lat": 51.22199, "lon": -1.8, "acc": 10, "speed": 5.5 }, "expect": { "alert": null, "reason": "idle" } },
-    { "t": 545000, "fix": { "lat": 51.22224, "lon": -1.8, "acc": 10, "speed": 5.5 }, "expect": { "alert": null, "reason": "idle" } }
+    { "t": 545000, "fix": { "lat": 51.22224, "lon": -1.8, "acc": 10, "speed": 5.5 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 546000, "fix": { "lat": 51.22234, "lon": -1.8, "acc": 10, "speed": 12 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 547000, "fix": { "lat": 51.22245, "lon": -1.8, "acc": 10, "speed": 12 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 548000, "fix": { "lat": 51.22256, "lon": -1.8, "acc": 10, "speed": 12 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 553000, "fix": { "lat": 51.22278, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 558000, "fix": { "lat": 51.22301, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 563000, "fix": { "lat": 51.22323, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "rate_gap" } },
+    { "t": 568000, "fix": { "lat": 51.22346, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "rate_gap" } },
+    { "t": 573000, "fix": { "lat": 51.22368, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "rate_gap" } },
+    { "t": 578000, "note": "10.008 m from Dale Well: told", "fix": { "lat": 51.22391, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": { "kind": "single", "placeIds": ["wells-dale"] }, "reason": null } },
+    { "t": 583000, "fix": { "lat": 51.22413, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 588000, "fix": { "lat": 51.22436, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 593000, "fix": { "lat": 51.22458, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 598000, "fix": { "lat": 51.22481, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 603000, "fix": { "lat": 51.22503, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 608000, "fix": { "lat": 51.22526, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 613000, "fix": { "lat": 51.22548, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 618000, "fix": { "lat": 51.22571, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 623000, "fix": { "lat": 51.22593, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 628000, "fix": { "lat": 51.22616, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 633000, "fix": { "lat": 51.22638, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 638000, "fix": { "lat": 51.22661, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 643000, "fix": { "lat": 51.22683, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 648000, "fix": { "lat": 51.22706, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 653000, "fix": { "lat": 51.22728, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 658000, "fix": { "lat": 51.22751, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 663000, "fix": { "lat": 51.22773, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 668000, "fix": { "lat": 51.22796, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "idle" } }
   ]
 }

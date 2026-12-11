@@ -11,8 +11,9 @@ const REQUIRED = [
   'layer-tier-filter', 'wanted-overrides', 'visited-hidden-gone', 'cluster-two', 'cluster-sweep-in', 'cluster-many', 'rank-order',
   'cooldown-14d', 'not-now-24h', 'rate-min-gap', 'rate-hourly', 'quiet-hours-midnight', 'speed-gate-bus', 'speed-from-fixes',
   'gps-jump', 'stale-and-invalid', 'clock-backwards', 'plan-levels', 'data-reload-ids', 'texts-units-compass', 'settings-change',
-  // the driving latch (trips.md 6.3), policy version 2
-  'driving-lights', 'driving-park-walk', 'driving-gap', 'driving-queue', 'cycle-no-latch', 'cycle-descent', 'vehicles-allowed',
+  // the driving latch (trips.md 6.3), policy version 2, as corrected after review 5
+  'driving-lights', 'driving-park-walk', 'driving-park-stand', 'driving-gap', 'driving-gap-fast', 'driving-queue', 'driving-outlier',
+  'cycle-no-latch', 'cycle-descent', 'vehicles-allowed',
 ]
 
 describe('trace fixtures: the files', () => {
@@ -23,7 +24,7 @@ describe('trace fixtures: the files', () => {
     expect(listed).toEqual([...listed].sort())
   })
 
-  it('CU-ALERT-201 every trace the design requires is present, the seven driving traces among them [REQ-15] [REQ-12] [REQ-21]', () => {
+  it('CU-ALERT-201 every trace the design requires is present, the ten driving traces among them [REQ-15] [REQ-12] [REQ-21]', () => {
     for (const name of REQUIRED) expect(listed, name).toContain(name)
   })
 
