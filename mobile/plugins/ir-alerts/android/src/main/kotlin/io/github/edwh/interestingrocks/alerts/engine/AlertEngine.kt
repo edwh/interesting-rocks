@@ -46,8 +46,9 @@ class AlertEngine(parts: EngineParts) {
     private var jumpAnchor: Pos? = null
     private var speedSmooth: Double? = null
 
-    // The driving latch (step 5b; trips.md 6.2): on after 20 s of net travel over 11 m/s, confirmed; off once 80 m are walked,
-    // or 5 minutes after the last fast travel. Emptied on every start of watching ([clearDriving]).
+    // The driving latch (step 5b; trips.md 6.2, fourth version): on after 20 s of net travel over 11 m/s, confirmed; off once
+    // the person is 80 m from where a walk could begin, or 5 minutes after the last travel over the gate (counted for at most
+    // 15 minutes after the last travel over 11 m/s). Emptied on every start of watching ([clearDriving]).
     private var driving = false
 
     /** Where the window of fast travel is measured from. */
@@ -59,8 +60,14 @@ class AlertEngine(parts: EngineParts) {
     /** When fast travel was last confirmed, or travel faster than the gate last seen while driving. */
     private var lastFastMs: Long? = null
 
+    /** When travel above the latch speed was last confirmed: the hold starts again only drivingMaxHoldMs after it. */
+    private var lastLatchMs: Long? = null
+
     /** Where the present walk could have begun: the last fix that was plainly not walking. */
     private var walkFrom: Pos? = null
+
+    /** Steps running whose own speed is over drivingRideMps. */
+    private var fastSteps = 0
     private var anchor: Pos? = null
     private val streak = HashMap<String, Int>()
     private var plan = PlanState()
@@ -91,7 +98,9 @@ class AlertEngine(parts: EngineParts) {
         travelFrom = null
         fastSeen = null
         lastFastMs = null
+        lastLatchMs = null
         walkFrom = null
+        fastSteps = 0
     }
 
     /** The told places and the alert log as the engine holds them, as a copy. */
@@ -254,10 +263,11 @@ class AlertEngine(parts: EngineParts) {
     }
 
     /**
-     * Step 5b, the driving latch (trips.md 6.2, third version), line for line; core/src/alerts/engine.ts has the same lines. [dt]
-     * is step 4's (null on the first fix and after an accepted jump); the smoothed speed is step 5's, already worked out for [f].
+     * Step 5b, the driving latch (trips.md 6.2, fourth version), line for line; core/src/alerts/engine.ts has the same lines.
+     * [dt] and [d] are step 4's ([dt] null on the first fix and after an accepted jump); the smoothed speed is step 5's, already
+     * worked out for [f].
      */
-    private fun drivingStep(f: Fix, dt: Long?) {
+    private fun drivingStep(f: Fix, dt: Long?, d: Double) {
         val p = Policy
         val here = Pos(f.lat, f.lon, f.elapsedMs)
         val from = travelFrom
@@ -266,8 +276,9 @@ class AlertEngine(parts: EngineParts) {
             travelFrom = here
             fastSeen = null
             walkFrom = null
+            fastSteps = 0
         } else if (from == null) {
-            // the first step after the state was emptied: measure from here
+            // the first step after the measures were emptied: measure from here
             travelFrom = here
         } else {
             // fast travel: the net speed from travelFrom, once that is at least drivingWindowMs old
@@ -277,8 +288,12 @@ class AlertEngine(parts: EngineParts) {
                 // a fix on which the phone states a walking pace never counts towards driving: the person is on foot now
                 val speed = f.speedMps
                 val walkingNow = speed != null && speed <= p.drivingWalkMps
-                // still travelling faster than the gate: the hold starts again
-                if (driving && vNet > p.speedGateMps && !walkingNow) lastFastMs = f.elapsedMs
+                // still travelling faster than the gate: the hold starts again, for at most drivingMaxHoldMs after the last
+                // travel above the latch speed
+                val lastLatch = lastLatchMs
+                if (driving && vNet > p.speedGateMps && !walkingNow && lastLatch != null && f.elapsedMs - lastLatch < p.drivingMaxHoldMs) {
+                    lastFastMs = f.elapsedMs
+                }
                 if (vNet > p.drivingLatchMps && !walkingNow) {
                     val seen = fastSeen
                     val stated = speed != null && speed > p.drivingLatchMps
@@ -286,9 +301,11 @@ class AlertEngine(parts: EngineParts) {
                     if (stated || (again && seen != null && Geo.distM(seen.lat, seen.lon, f.lat, f.lon) * 1000 / (f.elapsedMs - seen.elapsedMs).toDouble() > p.drivingLatchMps)) {
                         driving = true
                         lastFastMs = f.elapsedMs
+                        lastLatchMs = f.elapsedMs
                         travelFrom = here
                         fastSeen = null
                         walkFrom = null
+                        fastSteps = 0
                     } else if (again) {
                         // the travel did not go on: a gap, or a position that strayed
                         travelFrom = here
@@ -305,8 +322,13 @@ class AlertEngine(parts: EngineParts) {
         // on foot again: only while driving, and only when there is a step to judge
         if (dt != null && driving) {
             val speed = f.speedMps
+            // nothing says how this ground was covered: no stated speed, after a gap longer than the speed reset
+            val gapUnknown = speed == null && dt > p.speedResetGapMs
+            // the step's own speed: the stated one, else worked out over a step neither too short nor too long, else unknown
+            val vOwn: Double? = speed ?: if (dt >= p.drivingStepMinMs && dt <= p.speedResetGapMs) d * 1000 / dt.toDouble() else null
+            if (vOwn != null) fastSteps = if (vOwn > p.drivingRideMps) fastSteps + 1 else 0
             val smooth = speedSmooth
-            var notWalking = (speed != null && speed > p.drivingRideMps) || (smooth != null && smooth > p.speedGateMps)
+            var notWalking = fastSteps >= 2 || (smooth != null && smooth > p.speedGateMps)
             var wAge = 0L
             var wDist = 0.0
             val start = walkFrom
@@ -317,11 +339,15 @@ class AlertEngine(parts: EngineParts) {
             }
             if (notWalking || start == null) {
                 walkFrom = here // a walk can only begin here
-            } else if (wAge >= p.drivingWindowMs && wDist >= p.drivingWalkM) {
-                driving = false // walked: 80 m from where the walk began, at a walker's pace
+            } else if (!gapUnknown && !(vOwn != null && vOwn > p.drivingRideMps) && wAge >= p.drivingWindowMs && wDist >= p.drivingWalkM) {
+                // walked: 80 m from where the walk began, at a walker's pace, at a fix neither fast itself nor of unknown speed
+                driving = false
             }
             holdCheck(f.elapsedMs)
-            if (!driving) walkFrom = null
+            if (!driving) {
+                walkFrom = null
+                fastSteps = 0
+            }
         }
     }
 
@@ -331,6 +357,7 @@ class AlertEngine(parts: EngineParts) {
         if (driving && fastSeen == null && lastFast != null && elapsedMs - lastFast >= Policy.drivingHoldMs) {
             driving = false
             walkFrom = null
+            fastSteps = 0
         }
     }
 
@@ -379,7 +406,7 @@ class AlertEngine(parts: EngineParts) {
             speedSmooth = if (s == null) vInst else p.speedSmoothAlpha * vInst + (1 - p.speedSmoothAlpha) * s
         }
         // 5b. the driving latch (trips.md 6.2): runs whatever includeVehicles says
-        drivingStep(f, dt)
+        drivingStep(f, dt, d)
         // 6. the gap to the last position, then this one becomes the last
         val gapOk = !baseline && prev != null && f.elapsedMs - prev.elapsedMs <= p.confirmGapMs
         last = Pos(f.lat, f.lon, f.elapsedMs)

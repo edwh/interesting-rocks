@@ -35,8 +35,9 @@ export class WhileOpenSession {
   private engine: AlertEngine | null = null
   private stopWatching: (() => void) | null = null
   private active = false
-  /** The wall time of the last stop of watching, for the pause after which the driving state starts empty. */
+  /** The wall time and the page clock's time of the last stop of watching, for the pause rule of trips.md 6.2. */
   private stoppedAtWallMs: number | null = null
+  private stoppedAtElapsedMs: number | null = null
   private queue: Promise<void> = Promise.resolve()
   private watchedIntervalMs: number | null = null
   private lastPlanChangeMs: number | null = null
@@ -75,16 +76,26 @@ export class WhileOpenSession {
     else this.engine = new AlertEngine(parts)
     // After a pause of drivingHoldMs or more by the wall clock (the page's own clock may stand still while a phone
     // sleeps), nothing known of a drive still holds: the driving state starts empty. A shorter pause (the screen locked
-    // at the lights, a glance at another app) keeps it (trips.md 6.2, "Where it runs"). A new engine starts empty.
+    // at the lights, a glance at another app) keeps `driving`, starts the measures afresh, and takes the part of the
+    // pause the page's clock did not count off the five minutes (trips.md 6.2, "Where it runs"). A new engine starts empty.
     const stoppedAt = this.stoppedAtWallMs
-    if (stoppedAt !== null && this.deps.clock.wallMs() - stoppedAt >= this.policy.drivingHoldMs) this.engine.clearDriving()
+    const stoppedAtElapsed = this.stoppedAtElapsedMs
+    if (stoppedAt !== null && stoppedAtElapsed !== null) {
+      const wallPause = this.deps.clock.wallMs() - stoppedAt
+      if (wallPause >= this.policy.drivingHoldMs) this.engine.clearDriving()
+      else this.engine.resumeDriving(wallPause - (this.deps.clock.elapsedMs() - stoppedAtElapsed))
+    }
     this.stoppedAtWallMs = null
+    this.stoppedAtElapsedMs = null
     this.beginWatch(this.engine.currentRequest(), null)
   }
 
   /** Removes the watch. The engine, and what it knows about the last fixes, is kept for the next start. */
   stop(): void {
-    if (this.active) this.stoppedAtWallMs = this.deps.clock.wallMs()
+    if (this.active) {
+      this.stoppedAtWallMs = this.deps.clock.wallMs()
+      this.stoppedAtElapsedMs = this.deps.clock.elapsedMs()
+    }
     this.active = false
     if (this.stopWatching) this.stopWatching()
     this.stopWatching = null

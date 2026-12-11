@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-// Writes the twelve driving traces of trips.md 6.3 (alerts.md 4.9) into ../traces/.
+// Writes the thirteen driving traces of trips.md 6.3 (alerts.md 4.9) into ../traces/.
 //
 //   node core/fixtures/alerts/gen/driving.mjs           write the files
 //   node core/fixtures/alerts/gen/driving.mjs --check   say whether the committed files are what this writes (exit 1 if not)
 //
 // The expected decisions are worked out here from the rules (alerts.md 4.4 steps 2, 4, 5, 5b, 10, 11, 13 to 15 and 4.6;
-// the driving latch in its third version, after both rounds of review 5, trips.md 6.2), not by running an engine: the
-// smoothed speed, the window of fast travel, the walk judged whole from where it could begin, the five minutes and their
-// starting again, which places are inside their radius and which were told already.
+// the driving latch in its fourth version, after the three rounds of review 5, trips.md 6.2), not by running an engine:
+// the smoothed speed, the window of fast travel, the walk judged whole from where it could begin (moved by two steps
+// running over 3 m/s, and never ended at a step that is itself fast or of which nothing can be known), the five minutes
+// and their starting again for a quarter of an hour, which places are inside their radius and which were told already.
 // A fix may state its speed or not; without one the speed is worked out from the positions as step 5 does. The
 // engines' tests then run the files in both languages.
 //
@@ -43,8 +44,10 @@ const LATCH = 11.0 // drivingLatchMps
 const WINDOW_MS = 20000 // drivingWindowMs
 const WALK_MPS = 2.0 // drivingWalkMps
 const RIDE_MPS = 3.0 // drivingRideMps
+const STEP_MIN_MS = 10000 // drivingStepMinMs
 const WALK_M = 80 // drivingWalkM
 const HOLD_MS = 300000 // drivingHoldMs
+const MAX_HOLD_MS = 900000 // drivingMaxHoldMs
 const MIN_GAP_MS = 60000
 
 const LAT0 = 51.2
@@ -134,10 +137,11 @@ const secs = (ms) => `${fmt(ms / 1000)} s`
 
 /**
  * The expected decision of every fix, from the rules. `includeVehicles` as the trace's settings say; `latch` false
- * leaves step 5b out (the speed gate alone). Returns the steps with `expect` and a note where something changes, which
- * fixes were driving, and throws when a fix is too near a threshold.
+ * leaves step 5b out (the speed gate alone); `maxHoldMs` Infinity is the third version, whose hold started again with no
+ * limit. Returns the steps with `expect` and a note where something changes, which fixes were driving, and throws when a
+ * fix is too near a threshold.
  */
-function decide(name, route, places, includeVehicles, latch = true) {
+function decide(name, route, places, includeVehicles, latch = true, maxHoldMs = MAX_HOLD_MS) {
   const problems = []
   const near = (what, x, edge, within) => {
     if (Math.abs(x - edge) < within) problems.push(`${name}: ${what} ${x} is within ${within} of ${edge}`)
@@ -149,7 +153,10 @@ function decide(name, route, places, includeVehicles, latch = true) {
   let travelFrom = null
   let fastSeen = null
   let lastFast = null
+  let lastLatch = null
   let walkFrom = null
+  let fastSteps = 0
+  let capNoted = false // for the notes only: the limit of the hold's starting again has been said
   let walkingSince = false // for the notes only: the fix before was a step of a walk that could still end driving
   const told = new Map() // id -> { left }
   let lastAlert = null
@@ -183,6 +190,7 @@ function decide(name, route, places, includeVehicles, latch = true) {
           travelFrom = here
           fastSeen = null
           walkFrom = null
+          fastSteps = 0
           walkingSince = false
         } else if (travelFrom === null) {
           travelFrom = here // the first step after a start of watching (never here: the generator does not start again)
@@ -193,10 +201,18 @@ function decide(name, route, places, includeVehicles, latch = true) {
             near(`t=${it.t}: the net speed`, vNet, LATCH, 0.05)
             // a fix on which the phone states a walking pace never counts towards driving
             const walkingNow = it.speed !== null && it.speed <= WALK_MPS
-            // still faster than the gate while driving: the five minutes start again
+            // still faster than the gate while driving: the five minutes start again, for at most a quarter of an hour
+            // after the last travel above the latch speed
             if (driving && !walkingNow) {
               near(`t=${it.t}: the net speed against the gate`, vNet, SPEED_GATE, 0.05)
-              if (vNet > SPEED_GATE) lastFast = it.t
+              if (vNet > SPEED_GATE) {
+                near(`t=${it.t}: the time since the last travel over 11 m/s`, it.t - lastLatch, maxHoldMs, 500)
+                if (it.t - lastLatch < maxHoldMs) lastFast = it.t
+                else if (!capNoted) {
+                  capNoted = true
+                  notes.push(`${fmt(vNet)} m/s over the last ${secs(age)}, but ${secs(it.t - lastLatch)} since the last travel over 11 m/s: the five minutes are no longer started again`)
+                }
+              }
             }
             if (vNet > LATCH && !walkingNow) {
               const stated = it.speed !== null && it.speed > LATCH
@@ -210,9 +226,12 @@ function decide(name, route, places, includeVehicles, latch = true) {
                 }
                 driving = true
                 lastFast = it.t
+                lastLatch = it.t
+                capNoted = false
                 travelFrom = here
                 fastSeen = null
                 walkFrom = null
+                fastSteps = 0
                 walkingSince = false
               } else if (again) {
                 notes.push(`only ${fmt(vSince)} m/s since fast travel was seen: it did not go on, and is forgotten`)
@@ -233,9 +252,20 @@ function decide(name, route, places, includeVehicles, latch = true) {
         }
         if (dt !== null) {
           if (driving) {
+            // a step of which nothing can be known: no stated speed after a gap longer than the speed reset
+            const gapUnknown = it.speed === null && dt > SPEED_RESET_GAP_MS
+            // the step's own speed: stated, else worked out over a step of 10 s to 2 minutes, else unknown
+            const vOwn = it.speed !== null ? it.speed : dt >= STEP_MIN_MS && dt <= SPEED_RESET_GAP_MS ? (d * 1000) / dt : null
+            if (vOwn !== null) {
+              near(`t=${it.t}: the step's own speed`, vOwn, RIDE_MPS, 0.05)
+              fastSteps = vOwn > RIDE_MPS ? fastSteps + 1 : 0
+            }
+            const ownFast = vOwn !== null && vOwn > RIDE_MPS
             // the walk is judged whole: from walkFrom, the last fix that was plainly not walking, to this one
-            const stated = it.speed !== null && it.speed > RIDE_MPS
-            let notWalking = stated || (smooth !== null && smooth > SPEED_GATE)
+            let notWalking = fastSteps >= 2 || (smooth !== null && smooth > SPEED_GATE)
+            if (fastSteps >= 2 && walkingSince && !(smooth !== null && smooth > SPEED_GATE)) {
+              notes.push(`two steps running over 3 m/s (this one ${fmt(vOwn)} m/s): not walking, so a walk can begin only from here`)
+            }
             let wAge = 0
             let wDist = 0
             if (walkFrom !== null && !notWalking) {
@@ -257,8 +287,14 @@ function decide(name, route, places, includeVehicles, latch = true) {
               walkingSince = true
               if (wAge >= WINDOW_MS) near(`t=${it.t}: the walk`, wDist, WALK_M, 0.5)
               if (wAge >= WINDOW_MS && wDist >= WALK_M) {
-                driving = false
-                notes.push(`${fmt(wDist)} m from where a walk could begin (t=${secs(walkFrom.t)}), ${secs(wAge)} on: driving ends`)
+                if (gapUnknown) {
+                  notes.push(`${fmt(wDist)} m from where a walk could begin (t=${secs(walkFrom.t)}), but no speed is stated after a gap of ${secs(dt)}: nothing says this was walked, so driving does not end here, and the walk still counts from t=${secs(walkFrom.t)}`)
+                } else if (ownFast) {
+                  notes.push(`${fmt(wDist)} m from where a walk could begin (t=${secs(walkFrom.t)}), but this step itself is ${fmt(vOwn)} m/s: driving does not end at it`)
+                } else {
+                  driving = false
+                  notes.push(`${fmt(wDist)} m from where a walk could begin (t=${secs(walkFrom.t)}), ${secs(wAge)} on: driving ends`)
+                }
               }
             }
             if (driving && fastSeen === null && it.t - lastFast >= HOLD_MS) {
@@ -267,6 +303,7 @@ function decide(name, route, places, includeVehicles, latch = true) {
             }
             if (!driving) {
               walkFrom = null
+              fastSteps = 0
               walkingSince = false
             }
           }
@@ -340,7 +377,8 @@ const must = (name, ok, what) => {
 function trace(name, about, places, route, prove, includeVehicles = false) {
   const run = decide(name, route, places, includeVehicles)
   const gate = decide(name, route, places, includeVehicles, false)
-  prove({ run, gate, route, must: (ok, what) => must(name, ok, what) })
+  const unlimited = () => decide(name, route, places, includeVehicles, true, Infinity)
+  prove({ run, gate, unlimited, route, must: (ok, what) => must(name, ok, what) })
   return {
     format: 1,
     name,
@@ -360,7 +398,7 @@ function trace(name, about, places, route, prove, includeVehicles = false) {
 /** The index of the fix at time `t`. */
 const indexAt = (route, t) => route.items.findIndex((it) => it.t === t)
 
-// ---- the ten scenarios (trips.md 6.3) ----
+// ---- the thirteen scenarios (trips.md 6.3) ----
 
 /** Each trace with what it proves, worked out by `trace`: the decisions with the latch and with the speed gate alone. */
 export function proofs() {
@@ -433,14 +471,18 @@ function scenarios() {
     const stop1 = r.north
     r.stop(10).wobble(1.4, 140, 5, offsets, stated).go(13, 60)
     const stop2 = r.north
-    r.stop(10).wobble(1.4, 120, 1, offsets.map((o) => o + 0.5), stated)
-    const wells = [['wells-wobble-a', stop1], ['wells-wobble-b', stop2]]
+    r.stop(10).wobble(1.4, 120, 1, offsets.map((o) => o + 0.5), stated).go(13, 60)
+    const stop3 = r.north
+    // the third part states no speed on the walk, as a phone may not: positions up to 0.7 m out, a fix a second
+    r.stop(10).wobble(1.4, 120, 1, [0, 0.7, -0.4, 0.3, -0.7, 0, 0.5, -0.5, 0.6, -0.2], [null])
+    const wells = [['wells-wobble-a', stop1], ['wells-wobble-b', stop2], ['wells-wobble-c', stop3]]
     add(
       'driving-walk-wobble',
-      'The walk of driving-park-walk as a phone reports it. A car at 13 m/s parks 120 m short of Wobble Well A; the driver walks at 1.4 m/s, a fix every 5 s, each position up to 3.5 m off the true one and the stated speed wandering between 0.8 and 2.6 m/s. Only the two ends of the walk count, so the wobble does not matter: the well is told at the first fix 80 m from where the car stood (the car is where the walk could begin: its smoothed speed was still over the gate there), about a minute after parking, not five. Then another drive, parked 90 m short of Wobble Well B (inside its radius), and the same walk with a fix every second: told the same way, 80 m on, not at the stop. The speed gate alone would have told each well as soon as it was inside its radius.',
-      [place(1, 'wells-wobble-a', 'Wobble Well A', stop1 + 120), place(2, 'wells-wobble-b', 'Wobble Well B', stop2 + 90)],
+      'The walk of driving-park-walk as a phone reports it. A car at 13 m/s parks 120 m short of Wobble Well A; the driver walks at 1.4 m/s, a fix every 5 s, each position up to 3.5 m off the true one and the stated speed wandering between 0.8 and 2.6 m/s. Only the two ends of the walk count, so the wobble does not matter: the well is told at the first fix 80 m from where the car stood (the car is where the walk could begin: its smoothed speed was still over the gate there), about a minute after parking, not five. Then another drive, parked 90 m short of Wobble Well B (inside its radius), and the same walk with a fix every second: told the same way, 80 m on, not at the stop. Then a third drive, parked 90 m short of Wobble Well C, and a walk whose fixes, a second apart and up to 0.7 m out, state no speed at all: a step of a second is too short for its own speed to count, so again only the two ends of the walk do, and the well is told 80 m on. The speed gate alone would have told each well as soon as it was inside its radius.',
+      [place(1, 'wells-wobble-a', 'Wobble Well A', stop1 + 120), place(2, 'wells-wobble-b', 'Wobble Well B', stop2 + 90), place(3, 'wells-wobble-c', 'Wobble Well C', stop3 + 90)],
       r,
       ({ run, gate, route, must }) => {
+        must(route.items.filter((it) => it.t > route.items.findLast((x) => x.north === stop3 && x.speed === 0).t).every((it) => it.speed === null), 'the third walk states no speed')
         for (const [id, stop] of wells) {
           const t = firstAlert(run.steps, id)
           must(t !== null, `${id} is told`)
@@ -510,16 +552,37 @@ function scenarios() {
     )
   }
 
+  // A car stops at lights for two and a half minutes with no fix (a still Android phone), and pulls away (review 5's
+  // third round, N1).
+  {
+    const r = new Route(-1300).go(13, 60).pattern([8, 3.5, 0])
+    const stop = r.north
+    r.quiet(150, 90).fix(null).quiet(20, 260).fix(null)
+    add(
+      'driving-pull-away',
+      'A car at 13 m/s for a minute (driving), slowing to lights (8, then 3.5 m/s: two steps running over 3 m/s, so a walk could begin only there) and stopped. No fix for 150 s (a still Android phone gets none); the car pulls away, and the first fix, 90 m past the stop and 40 m short of Lights Well, is a network position with no stated speed. Over a gap of more than 2 minutes nothing says how those 90 m were covered, so the speed gate is open and the fix is 90 m from where a walk could begin, but it cannot end the quiet: no alert, still driving. The next fix, 260 m on in 20 s, states no speed either and is quiet (13 m/s worked out). As third built, that first fix was taken for a walk and the well was told in the moving car; the speed gate alone tells it there too.',
+      [place(1, 'wells-lights', 'Lights Well', stop + 130)],
+      r,
+      ({ run, gate, route, must }) => {
+        const i = indexAt(route, route.items.at(-2).t)
+        must(route.items[i].speed === null && route.items[i].t - route.items[i - 1].t > 120000, 'the first fix after the stop states no speed, after a gap of over 2 minutes')
+        must(run.steps[i].expect.reason === 'speed' && run.drivingAt[i] && run.steps[i + 1].expect.reason === 'speed', 'that fix and the next are quiet, and driving')
+        must(firstAlert(run.steps) === null, 'nothing is told')
+        must(firstAlert(gate.steps) === route.items[i].t, 'the gate alone tells the well at the first fix after the stop')
+      },
+    )
+  }
+
   // A queue of stop and go after a drive, past a well.
   {
     const queue = []
-    for (let i = 0; i < 6; i++) queue.push(0, 1, 1.5, 4, 3, 1)
+    for (let i = 0; i < 6; i++) queue.push(0, 1, 1.5, 4, 3.5, 1)
     const r = new Route(-1100).go(13, 60)
     const q0 = r.north
     r.pattern(queue).go(13, 30)
     add(
       'driving-queue',
-      'A car at 13 m/s joins a queue past Bridge Well: three minutes of stop and go, a fix every 5 s at 0, 1, 1.5, 4, 3 and 1 m/s in turn (52.5 m every 30 s). Nothing is told: every move passes 3 m/s, so a walk can begin only after it, and never gets 80 m from there; and three minutes are less than five. The queue clears at 13 m/s. The speed gate alone would have told the well in the queue.',
+      'A car at 13 m/s joins a queue past Bridge Well: three minutes of stop and go, a fix every 5 s at 0, 1, 1.5, 4, 3.5 and 1 m/s in turn (55 m every 30 s). Nothing is told: every move is two steps running over 3 m/s, so a walk can begin only after it, and never gets 80 m from there; and three minutes are less than five. The queue clears at 13 m/s. The speed gate alone would have told the well in the queue.',
       [place(1, 'wells-bridge', 'Bridge Well', q0 + 156)],
       r,
       ({ run, gate, must }) => {
@@ -596,14 +659,24 @@ function scenarios() {
     const r = new Route(-1000).go(12, 60)
     const p0 = r.north
     r.go(5, 420)
+    // the second part: another descent, then 19 minutes at 7 m/s (over the gate), then a climb at 3.5 m/s
+    r.go(12, 60)
+    const d2 = r.t // the end of the second descent
+    r.go(7, 1140, 6) // a fix every 6 s: the looks fall 24 s apart, clear of the quarter of an hour exactly
+    const c0 = r.north
+    r.go(3.5, 200)
     add(
       'cycle-descent',
-      'A cyclist goes down a long hill at 12 m/s for a minute (driving, by the rule: 20 s of net travel over 11 m/s, and the phone says 12 m/s), then rides on at 5 m/s. Valley Well, passed from 40 s after the descent, is not told: 5 m/s is under the gate but not walking. Meadow Well, reached 340 s after the descent, is told: 5 m/s does not start the five minutes again, and the five after the descent (t=60 s) ended at t=360 s. The speed gate alone would have told Valley Well.',
-      [place(1, 'wells-valley', 'Valley Well', p0 + 310), place(2, 'wells-meadow', 'Meadow Well', p0 + 1790)],
+      'A cyclist goes down a long hill at 12 m/s for a minute (driving, by the rule: 20 s of net travel over 11 m/s, and the phone says 12 m/s), then rides on at 5 m/s. Valley Well, passed from 40 s after the descent, is not told: 5 m/s is under the gate but not walking. Meadow Well, reached 340 s after the descent, is told: 5 m/s does not start the five minutes again, and the five after the descent (t=60 s) ended at t=360 s. The speed gate alone would have told Valley Well. Then a second descent at 12 m/s for a minute, 19 minutes on the flat at 7 m/s, and a climb at 3.5 m/s past Climb Well, reached 21 minutes after the descent: told. The rides at 7 m/s start the five minutes again only for a quarter of an hour after the descent, so the quiet ends 20 minutes after it, on the climb; as third built (the hold started again with no limit) the well was not told.',
+      [place(1, 'wells-valley', 'Valley Well', p0 + 310), place(2, 'wells-meadow', 'Meadow Well', p0 + 1790), place(3, 'wells-climb', 'Climb Well', c0 + 3.5 * 120 + 105)],
       r,
-      ({ run, gate, must }) => {
+      ({ run, gate, unlimited, must }) => {
         must(firstAlert(run.steps, 'wells-valley') === null && firstAlert(gate.steps, 'wells-valley') !== null, 'Valley Well is held back by the latch alone')
         must(firstAlert(run.steps, 'wells-meadow') !== null, 'Meadow Well is told')
+        const climb = firstAlert(run.steps, 'wells-climb')
+        must(climb !== null && Math.round((climb - d2) / 60000) === 21, `Climb Well is told 21 minutes after the second descent (${climb === null ? '-' : (climb - d2) / 1000} s)`)
+        must(climb === firstAlert(gate.steps, 'wells-climb'), 'when the speed gate alone tells it')
+        must(firstAlert(unlimited().steps, 'wells-climb') === null, 'with no limit to the hold starting again it is not told')
       },
     )
   }

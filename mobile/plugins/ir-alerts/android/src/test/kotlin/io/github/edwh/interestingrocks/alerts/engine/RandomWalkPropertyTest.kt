@@ -147,10 +147,14 @@ class RandomWalkPropertyTest {
     // heading that often carries on (L7; about 30% of its fixes state no speed): the walk is no longer the same walk, so
     // the counts are not comparable with the ones before. CU-ALERT-250 checks that the latch begins, and ends both by a
     // walk and by the five minutes, in each of the three. Made again for the third version of the rule (the walk judged
-    // whole, the hold started again over the gate): the alert counts are the same, the decisions on the way are not.
+    // whole, the hold started again over the gate): the alert counts are the same, the decisions on the way are not. Made
+    // again for the fourth version (a step of unknown speed never ends driving; two steps running over 3 m/s move the walk's
+    // start; the hold starts again for a quarter of an hour at most): the same alert counts; the first two digests changed,
+    // the third did not. Each walk reaches a step of unknown speed while driving (2 to 6 times) and two fast steps running
+    // (3 to 6 times); none drives a quarter of an hour, which the traces and JV-ENGINE-98 cover.
     private val scenarios = listOf(
-        Scenario("dense", 400, 0.014, 0.022, 20260614, "1ce749af6b7756c92ca8b25735ecd412826a5c288795b3c570f7ef5f38ae21f3", 674),
-        Scenario("sparse", 150, 0.06, 0.09, 7, "18e65f0beacc145f6c41b55aac63abeb3af02d486927baa0bd49b8ba1abf5069", 63),
+        Scenario("dense", 400, 0.014, 0.022, 20260614, "eb8139d76d8999c197c165632dbf026729b8a00f26fb8144f95efa7cdc91c71d", 674),
+        Scenario("sparse", 150, 0.06, 0.09, 7, "13d84ec85676fe62adce8475b0aa54353aae3f081e3e5b654d2f34042a737256", 63),
         Scenario("dense, other seed", 400, 0.014, 0.022, 99, "431c61ae29020c639fba0ad4bc696eaafbd9b077d56f2f2db8b86400d6f7fdc8", 634),
     )
 
