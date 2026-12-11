@@ -39,10 +39,14 @@ is merged.
   components 372 MB, progressive four components 583 MB; through the upload route the answer was 201 with the
   process at 582 MB.
 - Check: confirmed by reading `Make` and the decoder's own allocation of coefficients.
-- Mend (decision I-61): the server reads the frame header before decoding: one or three components only; a
-  progressive file only up to 2048 by 2048 pixels in all, which is every progressive file a released app can send;
+- Mend (decision I-61): the server reads the frame header before decoding: a progressive file, and a file of four
+  components, only up to 2048 by 2048 pixels in all, which is every such file a released app can send; other
   baseline files keep their limits. Refused as `bad_image`.
-- State: in hand (`review4-upload`).
+- State: fixed in 1e93c84 (merged at 5279f0e). Tests: SV-PHOTO-26, SV-PHOTO-27 (the most memory a decode can now take:
+  171 MiB for the worst baseline file, 113 MiB for the worst progressive one), SV-PHOTO-28 (the count of scans). On the
+  live server since 00:27 UTC on 11 December 2026, and proved there: an honest baseline photo and an honest progressive
+  one of 2048 px were stored; the reviewer's two files and a file of 5,000 repeated scans were each refused as
+  `bad_image` within 50 ms; the server's memory peaked at 49 MB and it did not restart.
 
 ### S2 (high) One upload can keep the server's processor busy for twenty minutes
 
@@ -56,8 +60,12 @@ is merged.
 - Evidence: the reviewer's builder of such files and timings on one processor (1,000 scans 11 s; 10,000 scans 122 s).
 - Check: confirmed by reading; the decoder has no limit of its own.
 - Mend (I-61): scans are counted first, by walking the file's segments; more than 40 is refused (an ordinary
-  progressive file has about 10).
-- State: in hand (`review4-upload`).
+  progressive file has 6 to 18), and so is a baseline file that names a component in more than one scan.
+- State: fixed in 1e93c84 (merged at 5279f0e). Tests: SV-PHOTO-26, SV-PHOTO-27 (the most memory a decode can now take:
+  171 MiB for the worst baseline file, 113 MiB for the worst progressive one), SV-PHOTO-28 (the count of scans). On the
+  live server since 00:27 UTC on 11 December 2026, and proved there: an honest baseline photo and an honest progressive
+  one of 2048 px were stored; the reviewer's two files and a file of 5,000 repeated scans were each refused as
+  `bad_image` within 50 ms; the server's memory peaked at 49 MB and it did not restart.
 
 ### S3 (high) One account can hide anybody's accepted photo or comment for good
 
