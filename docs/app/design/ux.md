@@ -1695,7 +1695,7 @@ what no longer fits and shows `log.cleared` once. Words:
 | `saved_signin_later` | Not now |
 | `signin_needed` | Sign in to log a visit. Nothing was kept. |
 | `draft_kept` | Draft kept. |
-| `photos_kept` | Your photos could not go with this report. They are kept on this phone with the visit: open it in My reports to send them. |
+| `photos_kept` | Your photos could not go with this report. They are kept on this phone with the visit: open it from your reports to send them. |
 | `err.too_many_for_place` | You have already sent five reports about this place today. |
 | `err.report_limit` | You have 2,000 reports on your account. Withdraw some to send more. |
 | `err.invalid` | This report could not be sent: {reason}. |
