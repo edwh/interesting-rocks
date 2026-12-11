@@ -32,7 +32,7 @@ func init() {
 			return nil
 		}
 		p := &photoAPI{s: s, files: photo.Files(filepath.Join(s.Cfg.PhotoDir, "files")), tmp: filepath.Join(s.Cfg.PhotoDir, "tmp"),
-			slots: make(chan struct{}, s.Cfg.MaxPhotoUploads), busy: map[int64]bool{}}
+			receiving: make(chan struct{}, photo.MaxReceiving), slots: make(chan struct{}, s.Cfg.MaxPhotoUploads), busy: map[int64]bool{}}
 		return []Route{
 			{Pattern: "POST /v1/photos", Who: Account, Multipart: true, BodyCap: photo.MaxFileBytes + 64<<10, ReadTime: UploadReadTime,
 				Limits: []Limit{{"photo_user", ByAccount}}, Handler: p.upload},
@@ -89,6 +89,39 @@ func (s *Server) prunePhotos(ctx context.Context) error {
 // UploadReadTime is how long an upload's body may take to arrive (E29): a photo of about 1 MB on a weak signal.
 const UploadReadTime = 120 * time.Second
 
+// UploadStallTime is how long an upload's body may go without a byte arriving (review 4, S5): the body is ended
+// then, and its temporary file removed. Longer than the 11 s gap SV-PHOTO-02 allows between the record and the file.
+const UploadStallTime = 15 * time.Second
+
+// uploadStallTest, when not 0, replaces UploadStallTime (nanoseconds): the tests shorten it (export_test.go).
+var uploadStallTest atomic.Int64
+
+func stallTime() time.Duration {
+	if d := uploadStallTest.Load(); d > 0 {
+		return time.Duration(d)
+	}
+	return UploadStallTime
+}
+
+// stallBody is an upload's body that ends when no byte arrives for UploadStallTime: before each read it moves the
+// connection's read deadline (http.ResponseController) to that long from now, never past end, the 120 s the whole
+// body has. A read that hits the deadline fails with os.ErrDeadlineExceeded, and so does every later one. Where the
+// writer cannot set a deadline (an in-memory test server) the body is read as it is.
+type stallBody struct {
+	io.ReadCloser
+	rc  *http.ResponseController
+	end time.Time
+}
+
+func (b *stallBody) Read(p []byte) (int, error) {
+	d := time.Now().Add(stallTime())
+	if d.After(b.end) {
+		d = b.end
+	}
+	_ = b.rc.SetReadDeadline(d)
+	return b.ReadCloser.Read(p)
+}
+
 // The answers of section 6.6 that wait.
 const (
 	busyRetryS = 30
@@ -96,20 +129,27 @@ const (
 	ofPlaceMax = 8
 )
 
-// photoUploadHook is for the tests (export_test.go): called once an upload holds its slot.
+// photoUploadHook is for the tests (export_test.go): called once an upload holds its receiving slot.
 var photoUploadHook atomic.Pointer[func()]
 
+// An upload holds two kinds of slot, one after the other (review 4, S5), so a client that sends slowly or stops can
+// never hold what making the copies needs: a receiving slot (photo.MaxReceiving in the server, and one upload per
+// account) from before its file is read until its temporary file is gone, then, once the whole file is on disk, one of
+// MAX_PHOTO_UPLOADS slots around the decode, the writing of the copies and the insert, waited for (until the request's
+// deadline) rather than refused, since the file has arrived. Decoding itself is one at a time (package photo).
 type photoAPI struct {
-	s     *Server
-	files photo.Files
-	tmp   string
-	slots chan struct{} // MAX_PHOTO_UPLOADS
-	mu    sync.Mutex
-	busy  map[int64]bool // accounts with an upload in progress
-	full  string         // the day the last "photos full" line was logged
+	s         *Server
+	files     photo.Files
+	tmp       string
+	receiving chan struct{} // photo.MaxReceiving
+	slots     chan struct{} // MAX_PHOTO_UPLOADS
+	mu        sync.Mutex
+	busy      map[int64]bool // accounts with an upload in progress
+	full      string         // the day the last "photos full" line was logged
 }
 
-// enter takes an upload slot for an account: false when the server has MAX_PHOTO_UPLOADS going or the account one.
+// enter takes a receiving slot for an account: false when the server is receiving photo.MaxReceiving uploads or the
+// account one.
 func (p *photoAPI) enter(userID int64) (release func(), ok bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -117,7 +157,7 @@ func (p *photoAPI) enter(userID int64) (release func(), ok bool) {
 		return nil, false
 	}
 	select {
-	case p.slots <- struct{}{}:
+	case p.receiving <- struct{}{}:
 	default:
 		return nil, false
 	}
@@ -126,8 +166,19 @@ func (p *photoAPI) enter(userID int64) (release func(), ok bool) {
 		p.mu.Lock()
 		delete(p.busy, userID)
 		p.mu.Unlock()
-		<-p.slots
+		<-p.receiving
 	}, true
+}
+
+// store waits for one of the MAX_PHOTO_UPLOADS slots of an upload whose file has arrived; the error is the context's
+// when the request ends first.
+func (p *photoAPI) store(ctx context.Context) (release func(), err error) {
+	select {
+	case p.slots <- struct{}{}:
+		return func() { <-p.slots }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 func (p *photoAPI) url(key, size string) string {
@@ -186,14 +237,17 @@ func isTooBig(err error) bool {
 }
 
 // upload is E29. In order: the record part (first, at most 4 KB) and its checks; a stored photo of the same id is
-// answered at once, before the file is read (200, or 409 for another SHA-256); an upload slot; the counted limits;
-// the disk budget; then the file part is spooled to PHOTO_DIR/tmp while hashed, checked against the record, made
-// into its two copies, written under a new key, and the row is stored in one transaction. The temporary file is
-// deleted whatever happens.
+// answered at once, before the file is read (200, or 409 for another SHA-256); a receiving slot; the counted limits;
+// the disk budget; then the file part is spooled to PHOTO_DIR/tmp while hashed and checked against the record; only
+// then, holding a MAX_PHOTO_UPLOADS slot, it is made into its two copies, written under a new key, and the row is
+// stored in one transaction. The whole body is read through stallBody: no byte for UploadStallTime ends it (400, as
+// for any body that cannot be read). The temporary file is deleted whatever happens.
 func (p *photoAPI) upload(w http.ResponseWriter, r *http.Request) {
 	s := p.s
 	ctx := r.Context()
 	acc, _ := AccountFrom(ctx)
+	rc := http.NewResponseController(w)
+	r.Body = &stallBody{ReadCloser: r.Body, rc: rc, end: time.Now().Add(UploadReadTime)}
 	mr, err := r.MultipartReader()
 	if err != nil {
 		s.WriteError(w, r, BadRequest("", "The body is not multipart/form-data with a boundary."))
@@ -287,19 +341,34 @@ func (p *photoAPI) upload(w http.ResponseWriter, r *http.Request) {
 			s.WriteError(w, r, &Error{Status: http.StatusRequestEntityTooLarge, Code: CodeTooLarge, Message: "The photo is over 8 MB."})
 			return
 		}
-		var pe *os.PathError
-		if errors.As(err, &pe) {
-			s.WriteError(w, r, err) // the server's own folder: 500, logged
-			return
+		if errors.Is(err, os.ErrDeadlineExceeded) {
+			s.log.Info("photo upload ended", "req", RequestID(ctx), "why", "the body stalled or ran out of time")
+		} else {
+			var pe *os.PathError
+			if errors.As(err, &pe) {
+				s.WriteError(w, r, err) // the server's own folder: 500, logged
+				return
+			}
 		}
 		s.WriteError(w, r, BadRequest("file", "The file could not be read."))
 		return
 	}
 	defer sp.Remove()
+	// The file is in: the read deadline goes to the request's own, so the server's watch for a closed connection
+	// (which starts once the body is read to its end) is not ended by the stall deadline while the copies are made.
+	if dl, ok := ctx.Deadline(); ok {
+		_ = rc.SetReadDeadline(dl)
+	}
 	if f := sp.Matches(rec); f != nil {
 		s.WriteError(w, r, recordFault(f))
 		return
 	}
+	done, err := p.store(ctx)
+	if err != nil {
+		s.WriteError(w, r, err)
+		return
+	}
+	defer done()
 	f, err := os.Open(sp.Path)
 	if err != nil {
 		s.WriteError(w, r, err)

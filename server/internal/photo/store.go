@@ -19,8 +19,16 @@ const (
 	PerDay         = 20  // rows created in the last 24 hours, removed ones included
 	MaxHeld        = 200 // pending and accepted together
 	MaxPending     = 30
-	BudgetRoomMB   = 3 // the room one more upload needs under PHOTO_BUDGET_MB
 	RemovedKeptFor = 30 * 24 * time.Hour
+)
+
+const (
+	// MaxReceiving is how many uploads the server receives at once (review 4, S5): from before an upload's file is
+	// read until its temporary file is gone. A ninth is 503 busy.
+	MaxReceiving = 8
+	// BudgetRoomMB is the room kept under PHOTO_BUDGET_MB for the uploads in progress: each of MaxReceiving may hold
+	// a temporary file of at most 8 MB and, until its row is stored, copies of about 3 MB (88 MB in all).
+	BudgetRoomMB = MaxReceiving * (MaxFileBytes>>20 + 3)
 )
 
 var (
