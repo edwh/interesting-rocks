@@ -467,6 +467,34 @@ speeds noisy by 0.7 m/s, 109 against 2 (34 against 0 at 1.4 m/s; by 0.5 m/s, 14 
 against 0. E3 released after 295 seconds against 50. The price: a car park or queue at walking pace is taken for a
 walk more often (an iPhone car park 80 against 100 runs of 100); the hint no longer names car parks (789b79f).
 
+## The fourth round (11 December 2026, 05:30 UTC): the verdict on the fourth version
+
+The same reviewer checked N1 to N4 and what was left of M1 against both engines as rebuilt (commit 25225e9), ran
+its simulations again, and looked for what the four changes could have broken. **Its verdict: fit to release as
+"Quiet when I am driving".** Every earlier finding is corrected in both engines; step 5b in TypeScript and in
+Kotlin matches `trips.md` 6.2 in every branch, line for line; the builder's figures hold seed for seed. On its
+measurements walkers lose nothing against the latch switched off (alerts back a median of 45 to 61 seconds after
+the car stops, no place untold, none after sitting in the car for 2 to 10 minutes either); in town driving the
+latch removes about nine buzzes in ten on Android and all of them on an iPhone; a cyclist is told on the climbs
+again (120 of 210 places, 121 with the latch off). Three new findings, all minor:
+
+- **P1** One sentence of 6.2's list of limits was narrower than the behaviour: with positions a minute or more
+  apart on Android, one slow fix at a stop can end the quiet when the average since the walk's possible start is
+  under 3 m/s, about once in a drive of twenty stops in the models. Decision: the sentence is rewritten to say
+  so; no rule change. **State:** corrected in `trips.md` 6.2.
+- **P2** On an iPhone, a wall clock set back during a short pause kept the old drive's hold (572 seconds against
+  294); and a stop during a start could overwrite the time of the earlier stop. Decision: a negative pause is
+  treated as a long one (the driving state is emptied), and the time of a stop is kept only if none is pending.
+  **State:** to be corrected before the release.
+- **P3** The directory form of `node --test` named in `testing.md` and in the trace generator's header fails on
+  the present Node; and the generator's own tests were not part of the gate. Decision: the documents name the
+  files, and the gate runs the generator's tests and its check. **State:** to be corrected before the release.
+
+What the reviewer would watch on the owner's first drives: whether on Android in town the latch lets go between
+lights (P1); what speed real phones state on Wi-Fi and cell positions in a car (a phone that states nought while
+moving is never seen as driving); how long the line stays on the screen after parking; and whether a brisk
+walker's stated speed really spikes above 3 m/s twice running.
+
 ## Tried and found sound
 
 - The switch shows the stored `includeVehicles` inverted and writes it inverted; its key, default and meaning are

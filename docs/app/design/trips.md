@@ -826,8 +826,12 @@ What the rule cannot know, and does:
   version.
 - On an iPhone, a drive during which the app was hidden for more than five minutes is not known: the app starts
   afresh when shown.
-- With positions a minute or so apart that state no speed, a red light and a slow pull-away can look like a walk:
-  two such steps in a row that together cover 80 m at under 3 m/s end the quiet.
+- With positions a minute or more apart (an Android phone away from places, whose positions come in batches and
+  not at all while it is still), stop-and-go traffic is seen only as averages: when the place a walk could have
+  begun lies before a stop, the average since then can be under 3 m/s though the car drove at 30 mph in between,
+  and a slow fix at the next stop then ends the quiet, whether or not it states a speed. In the last round's models
+  of a town drive that happened about once in a drive of twenty stops (13 to 22 buzzes in 40 drives, against 160 to
+  240 with the latch off; none on an iPhone, where a position comes every second).
 - With positions more than two minutes apart that state no speed (an Android phone far from any place), no step
   can be judged, and only the five minutes end the quiet: measured, a median of 438 seconds of walking. Nothing is
   missed by it, there being no place near; the line on the screen stays that long.
