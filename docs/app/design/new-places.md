@@ -260,7 +260,9 @@ appear within the hour. The sender sees "accepted" at once and their own pin sta
 ### 4.6 Settings, deleting, download, prune
 
 - **Settings** (server.md 12): `PLACES_ENABLED` (empty: off), `PLACE_AGREEMENT` (1).
-- **Released**: `user_id`, `note`, `fix_*` and `nearby` cleared; the place itself (sent and final name, layer, position,
+- **Released**: `user_id`, `note`, `fix_*` and `nearby` cleared; and since 11 December 2026 (finding P8 of the review of
+  10 December) the position as sent replaced by the final one where the reviewer moved it, `acc_m` cleared, `method`
+  `map`, `agreed_at` 0 and `created_at` cut to its day; the place itself (sent and final name, layer, final position,
   `about`, days, state, batches) kept with nothing linking it to a person. Released rows are never listed to anyone
   and never undone.
 - **Deleting an account** (server.md 10.2, a new step 3b): each of its proposals is deleted if it was never exported

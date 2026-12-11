@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os"
@@ -86,6 +87,41 @@ func noWarnings(t *testing.T, h *testutil.Harness) {
 	if l := h.Logs.String(); strings.Contains(l, `"level":"WARN"`) || strings.Contains(l, `"level":"ERROR"`) {
 		t.Fatalf("the server warned:\n%s", l)
 	}
+}
+
+func TestModeration_ReleasedPlace(t *testing.T) {
+	t.Run("SV-PLACE-17 a released place keeps only the place itself: the position as sent is replaced by the final one, the accuracy goes, the method becomes map, the time of agreement goes and the time created is cut to its day, by removal and by account deletion; the published data is the same before and after [REQ-23] [REQ-14]", func(t *testing.T) {
+		h, rv := reviewHarness(t, testutil.WithEnv(map[string]string{"PLACES_ENABLED": "1"}), testutil.Unlimited())
+		h.Clock.Set(time.UnixMilli(readPlaceFx(t).NowMs).Add(7*time.Hour + 13*time.Minute + 5*time.Second))
+		a := rkAccount(h, alice)
+		gps := map[string]any{"lat": 54.12345, "lon": -3.23456, "method": "gps", "accuracyM": 12}
+		proposed(t, h, a, 1, "pos", gps, "fix", nil)
+		proposed(t, h, a, 2, "pos", gps, "fix", nil, "name", "Second plaque")
+		decidePlace(t, h, rv, map[string]any{"item": itemOf(t, h, rv, 1, "pending"), "decision": "accept", "lat": 54.124, "lon": -3.235})
+		decidePlace(t, h, rv, map[string]any{"item": itemOf(t, h, rv, 2, "pending"), "decision": "accept"})
+		before := exportDry(t, h)
+
+		if r := h.Do("DELETE", "/v1/places/"+placeID(1), a.Token, nil); r.Status != 200 || r.Str("removed") != "released" {
+			t.Fatalf("remove: %d %s", r.Status, r.Raw)
+		}
+		deleteAccountOf(t, h, a)
+		const kept = `SELECT count(*) FROM proposals WHERE id = ? AND user_id IS NULL AND lat5 = final_lat5 AND lon5 = final_lon5
+			AND acc_m IS NULL AND method = 'map' AND agreed_at = 0 AND created_at % 86400 = 0`
+		for _, n := range []int{1, 2} {
+			if h.SQLInt(kept, placeID(n)) != 1 {
+				t.Fatalf("released place %d keeps more than the place itself", n)
+			}
+		}
+		if h.SQLInt("SELECT lat5 FROM proposals WHERE id = ?", placeID(1)) != 5412400 {
+			t.Fatal("the position as sent was kept where the reviewer moved the place")
+		}
+		if after := exportDry(t, h); !bytes.Equal(before, after) {
+			t.Fatalf("the published data changed:\n%s\n%s", before, after)
+		}
+		if r := reviewPlaces(t, h, rv, "?state=accepted&limit=100"); strings.Contains(fmt.Sprint(r), "1970-01-01") {
+			t.Fatalf("the review list shows a time of agreement that is gone: %v", r)
+		}
+	})
 }
 
 // exportOf is E19's document for a device's account.

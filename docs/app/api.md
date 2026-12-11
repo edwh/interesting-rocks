@@ -1226,9 +1226,11 @@ proposals (19.3) are never listed. Tests: SV-PLACE-05.
 
 Account. The sender removes a proposal: one never exported and not accepted is deleted; any other (accepted, or taken down
 after an export) is released: the place stays, with nothing of the person (account, note, the phone's position, the nearby
-list and the hash are cleared), and it is never listed or undone again. 200 `{ "id": "01a2554f-…", "removed": "deleted" }` (or
+list and the hash are cleared; the position as sent becomes the final one where the reviewer moved it, the accuracy goes, the
+method becomes `map`, the time of agreement goes and the time created is cut to its day), and it is never listed or undone
+again. Tests: SV-PLACE-06, SV-PLACE-17. 200 `{ "id": "01a2554f-…", "removed": "deleted" }` (or
 `"released"`). A repeat, an unknown id or another account's is 404 `not_found`, which the phone treats as done (the row is gone
-or no longer the person's, so the server cannot tell a repeat from a stranger). Tests: SV-PLACE-06.
+or no longer the person's, so the server cannot tell a repeat from a stranger).
 
 Deleting the account (E21) does the same to each of its proposals (decision I-45). Tests: SV-PLACE-11.
 

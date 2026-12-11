@@ -60,7 +60,12 @@ func (s *Server) reviewPlaceItem(ctx context.Context, it places.Item) (map[strin
 	m["item"] = strconv.FormatInt(it.Seq, 10)
 	m["author"] = s.handleOf(it.UserID)
 	m["dataVersion"] = it.DataVersion
-	m["agreement"] = map[string]any{"version": it.Agreement, "atDay": places.DayOf(it.AgreedAt)}
+	// A released row's time of agreement is gone (0): its day is null.
+	var atDay any
+	if it.AgreedAt != 0 {
+		atDay = places.DayOf(it.AgreedAt)
+	}
+	m["agreement"] = map[string]any{"version": it.Agreement, "atDay": atDay}
 	m["about"] = it.About
 	m["exportedIn"], m["removedIn"] = it.ExportedIn, it.RemovedIn
 	var flags []string

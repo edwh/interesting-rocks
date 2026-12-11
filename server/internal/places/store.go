@@ -144,8 +144,13 @@ const cols = `p.seq, p.id, p.user_id, p.layer, p.name, p.note, p.lat5, p.lon5, p
 	p.final_lat5, p.final_lon5, p.about, p.created_at, p.decided_at, p.decided_by, p.exported_in, p.removed_in, p.body_hash`
 
 // ReleaseSQL releases a row (section 4.6): the place stays, nothing of the person does. Its one argument is the seq.
+// Besides the person, the note, the phone's separate position, the nearby list and the hash, these go too (finding P8
+// of the review of 10 December 2026): where the reviewer moved the place, the position as sent (replaced by the final
+// one); the accuracy; the method (map from then on); the time of agreement (0); and the time created is cut to its
+// day. What stays is what the export publishes and the days.
 const ReleaseSQL = `UPDATE proposals SET user_id = NULL, note = NULL, fix_lat5 = NULL, fix_lon5 = NULL, fix_acc_m = NULL,
-	nearby = '[]', body_hash = x'', flags = 0 WHERE seq = ?`
+	nearby = '[]', body_hash = x'', flags = 0, lat5 = COALESCE(final_lat5, lat5), lon5 = COALESCE(final_lon5, lon5),
+	acc_m = NULL, method = 'map', agreed_at = 0, created_at = created_at - created_at % 86400 WHERE seq = ?`
 
 const (
 	qByID     = `SELECT ` + cols + ` FROM proposals p WHERE p.id = ?`

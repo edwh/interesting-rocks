@@ -272,7 +272,8 @@ migration runs whether or not `PHOTOS_ENABLED` is set; with photos off the table
 `0006_proposals.sql` adds `proposals` exactly as `new-places.md` 4.1 gives it, `STRICT` (the design's text lacked the word; every
 table has it). The id is unique over all accounts (the place id is `ir-` and the id). `user_id` and `decided_by` are
 `ON DELETE SET NULL`, but a deletion never relies on it: step 3b of 10.2 deletes or releases each row first. A released row has
-`user_id`, `note`, `fix_*`, `flags` cleared, `nearby` `'[]'` and `body_hash` empty. The migration runs whether or not
+`user_id`, `note`, `fix_*`, `flags` cleared, `nearby` `'[]'` and `body_hash` empty; `lat5`/`lon5` become the final position
+where there is one, `acc_m` is cleared, `method` becomes `map`, `agreed_at` 0 and `created_at` is cut to its day (`places.ReleaseSQL`). The migration runs whether or not
 `PLACES_ENABLED` is set; with places off the table stays empty.
 
 `0007_comments.sql` adds `comments` and `comment_flags` exactly as `comments.md` 4.1 gives them, both `STRICT`. A comment's id
@@ -770,8 +771,9 @@ Never stored: the phone's track, or its position except as a proposed place posi
 3a. Remember the keys of its `pending` and `accepted` photos; delete the `photo_flags` made by its devices and every `photos` row
    of it, accepted ones too (the reports of its photos follow by `ON DELETE CASCADE`), `photos.md` 10 and decision I-43.
 3b. Each of its `proposals` (`new-places.md` 4.6, decision I-45): deleted when never exported and not accepted, otherwise
-   released (`user_id`, `note`, `fix_*`, `flags` cleared, `nearby` `'[]'`, `body_hash` empty; the place and its days, state and
-   batches kept). Whatever `PLACES_ENABLED` is. E21's `removed` is unchanged.
+   released (`user_id`, `note`, `fix_*`, `flags` cleared, `nearby` `'[]'`, `body_hash` empty, the position as sent replaced by
+   the final one, accuracy cleared, method `map`, time of agreement 0, time created cut to its day; the place and its days,
+   state and batches kept). Whatever `PLACES_ENABLED` is. E21's `removed` is unchanged.
 3c. Delete the `comment_flags` made by its devices and every `comments` row of it, accepted ones too (the reports of its
    comments follow by `ON DELETE CASCADE`), `comments.md` 4.7 and decision I-51. Whatever `COMMENTS_ENABLED` is. E21's
    `removed` is unchanged.
