@@ -248,8 +248,17 @@ a limit of a day on that login is the likeliest cause, not proved. The owner was
 Google's own checks). Until he does, nobody of this project can read the account's home page, so its approval
 cannot be watched there (Google mails him when it is approved), and "Verify app" and the policy centre wait.
 Another way to see that the account has been approved, with no browser: the release build on the emulator in the
-UK is then offered Google's consent form (item 4 of "Next"). The Play Console's browser and Apple's are still
-signed in.
+UK is then offered Google's consent form (item 4 of "Next"). Apple's browser was signed out by Apple at 22:26
+on 10 December (eight hours after the owner's sign-in); the Play Console's is still signed in.
+
+**Something changed at the advertising account on 11 December and nobody of this project can see what.** The
+session of the owner's other app, which shares the account, saw Google's answer to its released app's advert
+requests change between 23:35 and 00:35 from "Account not approved yet" to "Publisher data not found", and it was
+still so at 01:35. Google's help gives three meanings: a new advert unit not yet known (up to an hour), a problem
+with the account or its policy state, or a disabled account. This app, started on the emulator in the UK at
+00:49, was still offered no consent form, so it asks for no advert and shows its own line, as before. The owner
+was told by both sessions that only he can look: the AdMob home page after signing in to that browser, or the
+mail Google sends to the admin address. Nothing in the app depends on it.
 
 **Watching, as background commands of the lead session** (they end with it; start them again from the private
 notes' folder): `node keepalive/keepalive.mjs` (a page every seven minutes in the Play Console's and the
