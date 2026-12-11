@@ -1030,7 +1030,7 @@ half height and 42 % at full height. (one-handed use, `WEB-070`)
 | `seen.photo` | {date}, in a photo by {who} |
 | `seen.photo_link` | see photo |
 | `seen.osm` | {date}, checked on the ground by an OpenStreetMap mapper |
-| `seen.none` | No dated sighting yet |
+| `seen.none` | Not recorded yet |
 | `seen.stale` | may have changed since |
 | `seen.unknown_who` | unknown |
 | `src.wikidata` | Wikidata {id} |
@@ -1043,7 +1043,7 @@ half height and 42 % at full height. (one-handed use, `WEB-070`)
 | `src.cadw` | Cadw record {id} |
 | `src.gcr` | Geological Conservation Review site {id} |
 | `src.lpo` | Limestone Pavement Order {id} |
-| `src.hand` | Added by hand |
+| `src.hand` | Researched for this map |
 | `src.repeat` | {label} ({n}) |
 | `visit.mark` | Mark as visited |
 | `visit.done` | Visited {date} |
@@ -1069,11 +1069,11 @@ half height and 42 % at full height. (one-handed use, `WEB-070`)
 | `mine.all` | All my reports |
 | `community.head` | Recent visits |
 | `community.none` | No visits logged yet. |
-| `community.found_on` | Found on {date}. |
+| `community.found_on` | One person found it on {date}. |
 | `community.found_many` | {Count} people found it, most recently on {date}. |
 | `community.since_one` | One person has failed to find it since. |
 | `community.since_other` | {Count} people have failed to find it since. |
-| `community.lost_one` | One person couldn't find it (reported {date}). |
+| `community.lost_one` | One person couldn't find it on {date}. |
 | `community.lost_other` | {Count} people couldn't find it, most recently on {date}. |
 | `community.condition_one` | Condition: {label}, from 1 report. |
 | `community.condition_other` | Condition: {label}, from {of} reports. |
@@ -1190,7 +1190,7 @@ reviewer chooses from on the review page (Appendix). Words:
 | `state.sending` | Sending… |
 | `state.failed` | Could not be sent |
 | `state.pending` | Waiting to be checked |
-| `state.accepted` | Accepted. It will be on the map for everyone after the next update of the places. |
+| `state.accepted` | Accepted. It will be on the map for everyone the next time the places are updated. |
 | `state.on_map` | On the map for everyone |
 | `state.rejected` | Not accepted: {reason}. Only you can see it. |
 | `state.expired` | Not checked in time. Only you can see it. |
@@ -1202,7 +1202,7 @@ reviewer chooses from on the review page (Appendix). Words:
 | `reason.outside` | it's outside the area the map covers |
 | `reason.copied` | it seems to be copied from another source |
 | `reason.rules` | it breaks the rules for places |
-| `changed` | Changed when it was accepted: {what}. |
+| `changed` | We changed {what} when we accepted it. |
 | `changed_name` | the name |
 | `changed_layer` | the layer |
 | `changed_pos` | the position |
@@ -1411,7 +1411,7 @@ Tests:
 | `northup` | No compass found, so north is at the top. Once you start moving, the arrow turns to point the way you're walking. |
 | `calibrate` | The compass seems unsure. Move the phone in a figure of eight. |
 | `here` | You are here. |
-| `here_hint` | Look around. The map's position can be a little out. |
+| `here_hint` | Look around. The pin can be a little out. |
 | `here_approx` | We only know roughly where this place is, so look a little further around. |
 | `off` | Location is switched off on this phone. Switch it on to see the way. |
 | `map` | Show on map |
@@ -1626,13 +1626,13 @@ what no longer fits and shows `log.cleared` once. Words:
 | `gone.locked` | You need to be at the place to say it has gone. Your report will still say you couldn't find it. |
 | `gone.waiting` | Waiting for your position… |
 | `access.head` | Access |
-| `access.hint` | Whether the public can visit, not opening hours. |
+| `access.hint` | This is about whether the public can visit, not opening hours. |
 | `access.same` | No change |
 | `access.open` | Open to all |
 | `access.limited` | Open with conditions: a fee, booking, permission or set times |
 | `access.restricted` | Not open to the public now |
 | `position.head` | Where the pin is |
-| `position.ok` | No comment |
+| `position.ok` | Nothing to report |
 | `position.wrong` | The pin is in the wrong place |
 | `position.fixed` | The pin is wrong and I can show where it should be |
 | `position.use_mine` | Use my position (±{n} m) |
@@ -1670,7 +1670,7 @@ what no longer fits and shows `log.cleared` once. Words:
 | `photo.head` | Photos |
 | `photo.hint` | Add up to four photos of the place. They're checked before anyone else sees them. |
 | `photo.take` | Take a photo |
-| `photo.choose` | Choose from phone |
+| `photo.choose` | Choose from your phone |
 | `photo.remove` | Remove this photo |
 | `photo.max` | You can add up to four photos to one visit. |
 | `photo.public_warn` | If a photo is used, everyone will see it on the place with your name, under CC BY-SA 4.0. |
@@ -1742,8 +1742,8 @@ problems, and what the limits say. Words:
 | `limit.pending` | You have 30 photos waiting to be checked. The rest will be sent once some have been checked. |
 | `limit.server` | Our server has no room for new photos just now. Yours will stay on this phone and be sent later. |
 
-**The agreement (photos.md section 8).** Opened by the first tap on "Take a photo" or "Choose from phone", and again
-when the photo rules change. The tap on "I agree" is the act of agreeing; there is no box to tick. Words:
+**The agreement (photos.md section 8).** Opened by the first tap on "Take a photo" or "Choose from your phone", and
+again when the photo rules change. The tap on "I agree" is the act of agreeing; there is no box to tick. Words:
 
 | key (prefix `photo_agree.`) | text |
 |---|---|
@@ -2194,7 +2194,7 @@ alerts.md's `AlertSettings`.
    From 22:00  To 07:00
  [x] Quiet when I am driving
  [x] Show place names on the lock screen
- [x] Show a picture when one can be found
+ [x] Show a picture if there is one
  Stop exploring by itself   [ Never v ]
  [ Forget which places I have been told about ]
  Notification settings                   >
@@ -2247,8 +2247,8 @@ alerts.md's `AlertSettings`.
 | `warn.location_off` | Location is off. |
 | `warn.battery_saver` | Battery Saver is limiting location while the screen is off. |
 | `warn.no_play_services` | This phone has no Google Play services, so your position may be less accurate. |
-| `warn.no_fix_yet` | Waiting for a GPS fix. |
-| `warn.notification_dismissed` | The running notice was swiped away. Exploring is still on. |
+| `warn.no_fix_yet` | Still finding your position. |
+| `warn.notification_dismissed` | You swiped the notice away, but exploring is still on. |
 | `start` | Start exploring |
 | `stop` | Stop exploring |
 | `resume` | Carry on exploring |
@@ -2259,7 +2259,7 @@ alerts.md's `AlertSettings`.
 | `what.layers` | Places that buzz |
 | `what.layers_sum` | {on} of {total} layers |
 | `what.highlights` | Highlights only |
-| `what.highlights_hint` | The best-known places: ones with a photo, a Wikipedia link or a top listing grade, and everything in the hand-picked layers. |
+| `what.highlights_hint` | Highlights are the places most worth a trip: ones with a photo, a Wikipedia link or a top listing grade, and everything in the hand-picked layers. |
 | `what.unvisited` | Only places I haven't visited |
 | `what.wanted` | Places on your list always buzz, unless you've visited them. |
 | `what.near` | How near |
@@ -2286,12 +2286,12 @@ alerts.md's `AlertSettings`.
 | `quiet_from` | From |
 | `quiet_to` | To |
 | `vehicle` | Quiet when I am driving |
-| `vehicle_hint_mi` | No alerts while you're going faster than about 13 mph. After a fast drive, they also wait until you've walked a little way, so most traffic lights stay quiet. Turn this off to get alerts as a passenger. |
-| `vehicle_hint_km` | No alerts while you're going faster than about 22 km/h. After a fast drive, they also wait until you've walked a little way, so most traffic lights stay quiet. Turn this off to get alerts as a passenger. |
+| `vehicle_hint_mi` | No alerts while you're going faster than about 13 mph. After a fast drive, they also wait until you've walked a little way, so they don't go off at most traffic lights. Turn this off to get alerts as a passenger. |
+| `vehicle_hint_km` | No alerts while you're going faster than about 22 km/h. After a fast drive, they also wait until you've walked a little way, so they don't go off at most traffic lights. Turn this off to get alerts as a passenger. |
 | `status_driving` | Quiet while you seem to be driving. Alerts start again once you've walked a little way. |
 | `lock_names` | Show place names on the lock screen |
 | `lock_names_hint` | When this is off, the lock screen only says that a place is near you. |
-| `pictures` | Show a picture when one can be found |
+| `pictures` | Show a picture if there is one |
 | `pictures_hint` | Downloads one small picture over your connection. Pictures aren't kept. |
 | `auto_stop` | Stop exploring automatically |
 | `auto_stop_0` | Never |
@@ -2463,7 +2463,7 @@ from alerts.md 6.3.
 
 | key (prefix `notify.`) | text |
 |---|---|
-| `ch.status` | Exploring (running notice) |
+| `ch.status` | Exploring is on |
 | `ch.status_desc` | Shows while exploring is on, with a Stop button. |
 | `ch.buzz` | Places near you |
 | `ch.buzz_desc` | Tells you when you're near a place, with a short buzz. |
@@ -2480,7 +2480,7 @@ from alerts.md 6.3.
 | `single.text_here` | {layer}, right here |
 | `single.kind_line` | {kind} |
 | `single.approx` | The position is approximate, so look around. |
-| `single.wanted` | On your wish list. |
+| `single.wanted` | On your list. |
 | `many.title` | {n} places near you |
 | `many.two` | {a} and {b} |
 | `many.more_names` | {a} and {n} more |
@@ -2497,7 +2497,7 @@ from alerts.md 6.3.
 | `lock.title` | A place is near you |
 | `lock.text` | Unlock your phone to see which. |
 | `status.title` | Exploring |
-| `status.waiting_fix` | Waiting for a GPS fix |
+| `status.waiting_fix` | Finding your position… |
 | `status.watching_one` | Watching 1 place within {radius} |
 | `status.watching_other` | Watching {n} places within {radius} |
 | `status.none` | No places to watch within {radius} |
@@ -2514,8 +2514,8 @@ from alerts.md 6.3.
 | `problem.location_off.text` | Turn it on to get alerts. Tap to open settings. |
 | `problem.permission_location.title` | Location permission removed |
 | `problem.permission_location.text` | Alerts need precise location. Tap to fix it. |
-| `problem.data_missing.title` | Map data needed |
-| `problem.data_missing.text` | Open Interesting Rocks to download it, then start exploring again. |
+| `problem.data_missing.title` | The places need downloading |
+| `problem.data_missing.text` | Open Interesting Rocks to download them, then start exploring again. |
 | `problem.stopped_auto.title` | Exploring stopped |
 | `problem.stopped_auto.text` | The time limit you chose has passed. |
 | `problem.notifications_blocked.title` | Alerts are switched off |
@@ -2579,7 +2579,7 @@ The data page (Settings, Places on this phone, `ROUTE.SETTINGS_DATA`):
 | `check` | Check for updates |
 | `checking` | Checking… |
 | `latest` | You have the latest places. |
-| `available` | New places are ready ({size}). |
+| `available` | New places are ready to download ({size}). |
 | `update` | Update now |
 | `later` | Not now |
 | `downloading` | Downloading… {pct}% |
@@ -2614,14 +2614,14 @@ The data page (Settings, Places on this phone, `ROUTE.SETTINGS_DATA`):
 | `gone.hint` | These saved places aren't in the latest update. They're still on your lists. |
 | `gone.keep` | Keep |
 | `gone.find` | Find it |
-| `gone.relink` | Relink |
+| `gone.relink` | Choose the new one |
 | `gone.confirm_head` | Is this the same place? |
 | `gone.confirm_body` | {old} may now be listed as {new}. |
 | `gone.confirm_yes` | Yes, it is |
 | `gone.confirm_no` | No, choose another |
 | `gone.relink_pick` | Choose the place it is now |
 | `gone.relink_none` | There are no places within 2 km of where it was. |
-| `gone.relinked` | Relinked to {name}. |
+| `gone.relinked` | Changed to {name} on your lists. |
 
 InstallErrorCode (data.md) maps to the words as: `offline` to `failed_offline`; `timeout` to `failed_timeout`; `http`
 to `failed_http`; `size` to `failed_size`; `hash-gzip` and `hash-raw` to `failed_hash`; `no-space` to
@@ -2630,7 +2630,7 @@ to `failed_io`; a manifest check that fails to `failed_check`.
 
 **Places that left the map** (data.md section 7.3). A saved place whose id is no longer in the places appears in
 Your places (S-11) from its saved name, layer and position, tagged `data.gone.head`. Its row offers: **Keep**
-(hides it from the notice, never from the lists), **Find it** (opens the map at its saved position), **Relink**
+(hides it from the notice, never from the lists), **Find it** (opens the map at its saved position), **Choose the new one**
 (the person picks a nearby place; the lists move to it), and, when the app has made a guess it is not sure of, the
 question `gone.confirm_head` with Yes, it is, and No, choose another. Such a place never shows as a pin and never
 buzzes. Nothing is deleted.
@@ -2675,7 +2675,7 @@ Tests:
 | `units_km` | Kilometres |
 | `map` | Map |
 | `online` | Online map detail |
-| `online_hint` | Shows streets and names from OpenStreetMap when you're online. OpenStreetMap can then see the area you're viewing, and when the map follows you, roughly where you are (to about a mile). When off, you get just the simple offline map. |
+| `online_hint` | Shows streets and names from OpenStreetMap when you're online. OpenStreetMap can then see the area you're viewing, and when the map follows you, roughly where you are (to about a mile). When it's off, you get only the simple offline map. |
 | `theme` | Appearance |
 | `theme_system` | Match my phone |
 | `theme_light` | Light |
@@ -2686,13 +2686,13 @@ Tests:
 | `text_normal` | Normal |
 | `text_larger` | Larger |
 | `text_largest` | Largest |
-| `text_hint` | This is on top of your phone's own text size setting. |
+| `text_hint` | This adds to your phone's own text size. |
 | `alerts` | Nearby alerts |
 | `account` | Account |
 | `account_out` | Not signed in |
 | `data` | Places on this phone |
-| `hidden_people_one` | Photos and comments hidden from 1 person |
-| `hidden_people_other` | Photos and comments hidden from {n} people |
+| `hidden_people_one` | You've hidden photos and comments by 1 person |
+| `hidden_people_other` | You've hidden photos and comments by {n} people |
 | `unhide` | Show them again |
 | `about` | About |
 | `ad_choices` | Advertising choices |
@@ -3228,7 +3228,7 @@ box the bar shows `pick.out_of_area` and Use this position is disabled. Back fro
 | `where_map` | Chosen on the map. |
 | `where_change` | Change |
 | `near_head` | Already on the map nearby |
-| `near_hint` | Is it one of these? If so, log a visit there instead, where you can also say its pin is in the wrong place. |
+| `near_hint` | Is it one of these? If so, log a visit to it instead. There you can also say if its pin is in the wrong place. |
 | `near_row` | {name}, {layer}, {distance} away |
 | `near_same` | This is the one |
 | `near_mine` | You added this |
@@ -3290,7 +3290,7 @@ box the bar shows `pick.out_of_area` and Use this position is disabled. Back fro
 | `check` | Every place is checked by the person who looks after the map before anyone else sees it. |
 | `public` | Once accepted, the place goes on the map for everyone, marked as added through Interesting Rocks. Your name isn't shown. |
 | `licence` | Its name, its position and your note are published under "Creative Commons Zero" (CC0): anyone can use them for anything. This can't be undone for copies already made. |
-| `means` | Your note says what the place is and how to find it, and is shown with the place. The person who checks the place may edit your note first. If you choose the spot on the map, where your phone was is never published. |
+| `means` | Your note says what the place is and how to find it, and is shown with the place. The person who checks the place may edit your note first. If you choose the spot on the map, your phone's own position is never published. |
 | `promise_head` | By sending a place you confirm that: |
 | `promise_own` | you have seen it yourself; |
 | `promise_copy` | nothing you send is copied from another map, book or website; |
@@ -3794,7 +3794,7 @@ server.md's.
 | key | text |
 |---|---|
 | `mail.signin.subject` | Your Interesting Rocks sign-in link |
-| `mail.signin.body` | Tap this link to sign in to Interesting Rocks:\n{link}\n\nOn the phone with the app, it opens the app. Elsewhere, tap the button on the page it opens.\n\nIt works once, within 15 minutes. If you did not ask for it, you can ignore this email. |
+| `mail.signin.body` | Tap this link to sign in to Interesting Rocks:\n{link}\n\nOn the phone with the app, it opens the app. Anywhere else, it opens a page with a button to tap.\n\nIt can be used once, within 15 minutes. If you did not ask for it, ignore this email. |
 | `mail.name` | Interesting Rocks |
 | `mail.fallback` | Or paste this address into your browser: |
 | `mail.unasked` | If you did not ask for this, you can safely ignore this email. |
@@ -3823,7 +3823,7 @@ server.md's.
 | `page.signin.done` | You are signed in. You can go back to the app now. |
 | `page.signin.failed` | This link has expired or has already been used. Ask for a new one in the app. |
 | `page.delete.title` | Delete your Interesting Rocks account |
-| `page.delete.body` | This deletes your account at once, with your reports, photos, comments and places not accepted, and takes them off the places' counts. Accepted places and corrections stay, unlinked from you. Backups and logs are cleared within 14 days. |
+| `page.delete.body` | This deletes your account at once, with your reports, photos, comments and places not yet accepted. Your reports stop counting. Accepted places and corrections stay, no longer linked to you. Backups and logs are cleared within 14 days. |
 | `page.delete.email` | Email address |
 | `page.delete.send` | Send me a link |
 | `page.delete.neutral` | If that address has an account, we have sent it a link. The link works for 30 minutes. |
@@ -3845,10 +3845,10 @@ server.md's.
 | `mail.notice.heading` | New things to review |
 | `mail.notice.new` | New: {what}. |
 | `mail.notice.total` | Waiting in total: {what}. |
-| `mail.notice.items_one` | 1 report item |
-| `mail.notice.items_other` | {n} report items |
-| `mail.notice.suggestions_one` | 1 data source suggestion |
-| `mail.notice.suggestions_other` | {n} data source suggestions |
+| `mail.notice.items_one` | 1 item from a report |
+| `mail.notice.items_other` | {n} items from reports |
+| `mail.notice.suggestions_one` | 1 suggested data source |
+| `mail.notice.suggestions_other` | {n} suggested data sources |
 | `mail.notice.and` | {first} and {second} |
 | `mail.notice.photos_one` | 1 photo |
 | `mail.notice.photos_other` | {n} photos |
@@ -3875,7 +3875,7 @@ server.md's.
 | `page.review.session_failed` | This link has expired or has already been used. Ask for a new one. |
 | `page.review.expired` | This form has expired. Reload the review page and try again. |
 | `page.review.empty` | Nothing is waiting for review. |
-| `page.review.counts` | {pending} waiting for review; {waiting} more are not shown in this list. |
+| `page.review.counts` | {pending} waiting for review. {waiting} more are not shown here. |
 | `page.review.show` | Show |
 | `page.review.all` | All kinds |
 | `page.review.kind.position` | Moved pin |
@@ -3888,9 +3888,9 @@ server.md's.
 | `page.review.band.near` | near the place |
 | `page.review.band.away` | away from the place |
 | `page.review.band.unknown` | position not known |
-| `page.review.move` | From {from} to {to}: {moved} m, {method}. |
-| `page.review.method.gps` | where the phone stood |
-| `page.review.method.map` | placed by hand on the map |
+| `page.review.move` | Says the pin should move {moved} m, from {from} to {to}. {method} |
+| `page.review.method.gps` | The new spot is where the phone stood. |
+| `page.review.method.map` | The new spot was chosen on the map. |
 | `page.review.gone` | Says the place is gone. |
 | `page.review.access` | Access: {value} |
 | `page.review.access.open` | open to all |
@@ -3912,9 +3912,9 @@ server.md's.
 | `page.review.fix_at` | The phone was at the pin, accurate to {accuracy} m. |
 | `page.review.fix_map` | Open on a map |
 | `page.review.fixes_head` | Where phones were when people found it |
-| `page.review.fixes_count` | Positions from people who found it: {n}. {agree} of them are within 30 m of the pin once their accuracy is allowed for. |
-| `page.review.fixes_middle` | Their middle is {distance} m {direction} of the pin. |
-| `page.review.fixes_middle_at` | Their middle is at the pin. |
+| `page.review.fixes_count` | Of the people who found it, {n} sent their position. Allowing for accuracy, {agree} of them stood within 30 m of the pin. |
+| `page.review.fixes_middle` | Taken together, they centre on a spot {distance} m {direction} of the pin. |
+| `page.review.fixes_middle_at` | Taken together, they centre on the pin. |
 | `page.review.fixes_item` | {day}: {distance} m {direction} of the pin, accurate to {accuracy} m. |
 | `page.review.fixes_item_at` | {day}: at the pin, accurate to {accuracy} m. |
 | `page.review.fixes_more` | Only the newest {n} are listed. |
@@ -3942,10 +3942,10 @@ server.md's.
 | `page.review.next` | Next page |
 | `page.review.signout` | Sign out |
 | `page.review.saved` | Saved. |
-| `page.review.undone` | Undone. The part is back in the list. |
-| `page.review.error.not_found` | That part is no longer here. Its report may have been deleted. |
-| `page.review.error.not_pending` | That part has already been decided, or its report was withdrawn, or its author was muted. |
-| `page.review.error.bad_decision` | That choice does not apply to this kind of part. |
+| `page.review.undone` | Undone. The item is back in the list. |
+| `page.review.error.not_found` | That item is no longer here. Its report may have been deleted. |
+| `page.review.error.not_pending` | That item has already been decided, or its report was withdrawn, or its author was muted. |
+| `page.review.error.bad_decision` | That choice does not apply to this kind of item. |
 | `page.review.error.already_exported` | That decision is already in an exported corrections file, so it cannot be undone. |
 | `page.review.error.bad_text` | The wording must be 1 to 200 characters for a detail and 1 to 500 for a note. |
 | `page.review.error.ambiguous` | Two people's reports share that report number, and the form did not say which one was meant, so nothing was changed. Reload the list and decide again. |
@@ -3987,26 +3987,26 @@ server.md's.
 | `page.review.photo.to_flags` | Reported photos |
 | `page.review.photo.empty` | No photos are waiting. |
 | `page.review.photo.meta` | Sent {created} by {author} for {place}, taken {day}, {source}. |
-| `page.review.photo.source.camera` | taken in the app |
+| `page.review.photo.source.camera` | with the camera in the app |
 | `page.review.photo.source.library` | chosen from the phone |
 | `page.review.photo.credit` | Credit: {credit} |
 | `page.review.photo.visit` | Visit log: {outcome}. |
 | `page.review.photo.no_visit` | It came without a visit log. |
-| `page.review.photo.pos_phone` | Where it was taken, from the phone's position: {distance} m {direction} of the pin, accurate to {accuracy} m. |
-| `page.review.photo.pos_file` | Where it was taken, from the photo's file: {distance} m {direction} of the pin. |
+| `page.review.photo.pos_phone` | Taken {distance} m {direction} of the pin, going by the phone's position (accurate to {accuracy} m). |
+| `page.review.photo.pos_file` | Taken {distance} m {direction} of the pin, going by the position saved in the photo. |
 | `page.review.photo.pos_none` | No position came with it. |
 | `page.review.photo.check_head` | Before you accept |
 | `page.review.photo.check_place` | It shows this place. |
 | `page.review.photo.check_faces` | No one's face can be recognised, unless it is small and there by chance, and never a child's. |
 | `page.review.photo.check_plates` | No number plate can be read. |
 | `page.review.photo.check_private` | Its subject is not a home, a garden or a window. |
-| `page.review.photo.check_content` | Nothing sexual, violent, hateful, unlawful or advertising. |
+| `page.review.photo.check_content` | Nothing sexual, violent, hateful or unlawful, and no advertising. |
 | `page.review.photo.check_copy` | It does not look copied: no watermark, print or screenshot. |
 | `page.review.photo.check_abuse` | If it might show the abuse of a child, do not use it (it breaks the rules), keep no copy, and report it to the "Internet Watch Foundation". |
 | `page.review.photo.accept` | Accept |
 | `page.review.photo.reject` | Do not use |
 | `page.review.photo.reason` | Why not |
-| `page.review.photo.flag_meta` | Reported by {count} phones. Latest {day}: {reasons}. |
+| `page.review.photo.flag_meta` | Reported by {count} phones, most recently on {day}: {reasons}. |
 | `page.review.photo.flag_note` | Note with a report: {note} |
 | `page.review.photo.keep` | Keep it shown |
 | `page.review.photo.take_down` | Take it down |
@@ -4050,7 +4050,7 @@ server.md's.
 | `page.review.place.layer` | Layer chosen: {layer} |
 | `page.review.place.layer_unsure` | Layer: not sure |
 | `page.review.place.pos_gps` | Where the phone stood, accurate to {accuracy} m: {lat}, {lon}. |
-| `page.review.place.pos_map` | Placed by hand on the map: {lat}, {lon}. |
+| `page.review.place.pos_map` | Chosen on the map: {lat}, {lon}. |
 | `page.review.place.fix` | The phone was {distance} m {direction} of it, accurate to {accuracy} m. |
 | `page.review.place.near_head` | On the map nearby, as the phone showed it (data {version}) |
 | `page.review.place.near_row` | {name} ({layer}), {distance} m {direction} |
@@ -4105,14 +4105,14 @@ server.md's.
 | `page.review.comment.check_head` | Before you accept |
 | `page.review.comment.check_place` | It is about this place. |
 | `page.review.comment.check_people` | It gives no one's name, address or other personal details. |
-| `page.review.comment.check_content` | Nothing rude, hateful, threatening, sexual, unlawful or advertising. |
+| `page.review.comment.check_content` | Nothing rude, hateful, threatening, sexual or unlawful, and no advertising. |
 | `page.review.comment.check_safe` | It does not urge anyone onto private land or into danger. |
 | `page.review.comment.check_copy` | It does not look copied from a book or a website. |
 | `page.review.comment.accept` | Accept |
 | `page.review.comment.reject` | Do not use |
 | `page.review.comment.reason` | Why not |
 | `page.review.comment.no_reason` | Choose a reason |
-| `page.review.comment.flag_meta` | Reported by {count} phones. Latest {day}: {reasons}. |
+| `page.review.comment.flag_meta` | Reported by {count} phones, most recently on {day}: {reasons}. |
 | `page.review.comment.flag_note` | Note with a report: {note} |
 | `page.review.comment.keep` | Keep it shown |
 | `page.review.comment.take_down` | Take it down |
@@ -4137,7 +4137,7 @@ server.md's.
 | `page.rules.place` | Show the place: what it is, what state it is in, how to find it. |
 | `page.rules.people` | Nobody should be recognisable unless they agreed, and never a child. |
 | `page.rules.private` | Leave out number plates, the inside of homes and gardens, and anything else private. |
-| `page.rules.content` | Nothing sexual, violent, hateful, threatening, unlawful or advertising. |
+| `page.rules.content` | Nothing sexual, violent, hateful, threatening or unlawful, and no advertising. |
 | `page.rules.name` | The name you are credited with follows the same rules. |
 | `page.rules.enforce` | Photos that break these rules are not used, or are taken down when reported. Breaking the rules can stop you sending more. |
 | `page.rules.report` | To report a photo, tap "Report this photo" under it, or write to {contact}. |
@@ -4151,11 +4151,11 @@ server.md's.
 | `page.rules.comments_own` | Write only your own words, about the place: what it is like, how to find it, what to look out for. |
 | `page.rules.comments_people` | Leave out names, addresses, phone numbers and anything else about other people. |
 | `page.rules.comments_safe` | Do not urge anyone onto private land or into danger. |
-| `page.rules.comments_content` | Nothing rude, hateful, threatening, sexual, unlawful or advertising. The name you are credited with follows the same rules. |
+| `page.rules.comments_content` | Nothing rude, hateful, threatening, sexual or unlawful, and no advertising. The name you are credited with follows the same rules. |
 | `page.rules.comments_enforce` | Comments that break these rules are not used, or are taken down when reported. Breaking the rules can stop you sending more. |
 | `page.rules.comments_report` | To report a comment, tap "Report this comment" under it, or write to {contact}. |
 | `page.export.restricted_note` | No public access when reported. |
-| `page.export.notes` | Everything our server holds about your account: your email address, your devices, the places you marked, all you sent, and the photos and comments you reported. A report, photo or place includes where it was made, unless you left that out. |
+| `page.export.notes` | Everything our server holds about your account: your email address, your devices, the places you marked, what you sent, and the photos and comments you reported. A report, photo or place includes where it was made, unless you left it out. |
 | `page.home.title` | Interesting Rocks |
 | `list.partial` | Showing the {n} places nearest the middle of the map. |
 | `card.seen.osm_link` | see the map entry |
