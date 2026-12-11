@@ -513,7 +513,7 @@
   "log.fix.on": "Your phone's position (GPS ±{n} m) is sent with this report. It helps the person who looks after the map put the pin in the right place. Only they see it.",
   "log.fix.none": "Your phone has no up-to-date position for this visit, so none will be sent.",
   "log.fix.off": "Your phone's position won't be sent. You can change this here at any time.",
-  "log.fix.not_looked": "If you didn't look for it, your position is never sent with the report.",
+  "log.fix.not_looked": "If you didn't look for it, the report won't include your position.",
   "log.more.head": "More, if you like",
   "log.cond.head": "Condition",
   "log.cond.hint": "How does it look today?",

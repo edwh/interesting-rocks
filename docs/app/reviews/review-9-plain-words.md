@@ -35,7 +35,7 @@ Six of the changes:
 |---|---|
 | That is 40 m from where the map has it. | That's 40 m from the current pin. |
 | It has not been sent. It goes from this phone. | It hasn't been sent, so it's simply deleted from this phone. |
-| A report that you did not look for never carries your position. | If you didn't look for it, your position is never sent with the report. |
+| A report that you did not look for never carries your position. | If you didn't look for it, the report won't include your position. |
 | 3 of 120 places shown visited | Visited 3 of the 120 places shown |
 | Placed by hand on the map. | Chosen on the map. |
 | The counts from it come off the place. Anything already used to correct the map stays. | Its counts will be taken off the place. Anything already used to correct the map stays. |

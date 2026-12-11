@@ -1587,7 +1587,7 @@ what no longer fits and shows `log.cleared` once. Words:
 | `fix.on` | Your phone's position (GPS ±{n} m) is sent with this report. It helps the person who looks after the map put the pin in the right place. Only they see it. |
 | `fix.none` | Your phone has no up-to-date position for this visit, so none will be sent. |
 | `fix.off` | Your phone's position won't be sent. You can change this here at any time. |
-| `fix.not_looked` | If you didn't look for it, your position is never sent with the report. |
+| `fix.not_looked` | If you didn't look for it, the report won't include your position. |
 | `more.head` | More, if you like |
 | `cond.head` | Condition |
 | `cond.hint` | How does it look today? |
