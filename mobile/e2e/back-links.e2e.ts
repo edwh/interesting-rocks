@@ -160,7 +160,7 @@ test.describe('links to a place', () => {
   test('BE-LINK-02 a link to a place that is not in this version of the map says so and opens nothing; a link that means nothing is ignored [REQ-03]', async ({ page }) => {
     await startOnMap(page)
     await openLink(page, 'interestingrocks://place/no-such-place-anywhere')
-    await expect(testid(page, 'snackbar')).toContainText('That place is not in this version of the map.')
+    await expect(testid(page, 'snackbar')).toContainText("That place isn't in this version of the map.")
     await expect(testid(page, 'layer-card')).toHaveCount(0)
     expect(await stack(page)).toEqual([])
 

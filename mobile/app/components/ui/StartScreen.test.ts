@@ -37,11 +37,11 @@ describe('StartScreen', () => {
 
   it('CT-START-04 a failure says what happened and that nothing is lost, with both ways forward and the help line [REQ-05]', () => {
     const w = mount(StartScreen, { props: { fatal, progress: null } })
-    expect(w.get('[role=alert]').text()).toContain('The places could not be opened')
+    expect(w.get('[role=alert]').text()).toContain("The places couldn't be loaded")
     expect(w.text()).toContain('Nothing has been lost.')
     expect(w.text()).toContain('If this keeps happening, close the app and open it again.')
     expect(w.get('[data-testid=start-retry]').text()).toBe('Try again')
-    expect(w.get('[data-testid=start-reinstall]').text()).toBe('Get the places again')
+    expect(w.get('[data-testid=start-reinstall]').text()).toBe('Restore the places')
   })
 
   it('CT-START-05 the buttons raise retry and reinstall, and the technical text is behind Show details only [REQ-05]', async () => {
@@ -58,7 +58,7 @@ describe('StartScreen', () => {
 
   it('CT-START-06 while the places are being put back the buttons are off and the words say so [REQ-05]', () => {
     const w = mount(StartScreen, { props: { fatal, progress: 0.3, working: true } })
-    expect(w.text()).toContain('Putting the places back…')
+    expect(w.text()).toContain('Restoring the places…')
     expect(w.get('[data-testid=start-retry]').attributes('disabled')).toBeDefined()
     expect(w.get('[data-testid=start-reinstall]').attributes('disabled')).toBeDefined()
   })

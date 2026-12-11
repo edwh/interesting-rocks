@@ -218,7 +218,7 @@ describe('LogVisitForm', () => {
   })
 
   it('CT-LOG-15 while sending the button says Sending and cannot be pressed; an error shows above it [REQ-08]', async () => {
-    const w = show({ busy: true, error: 'You have already sent five reports about this place today.' })
+    const w = show({ busy: true, error: "You've already sent five reports about this place today." })
     const b = w.get('[data-testid="log-send"]')
     expect(b.text()).toBe(t('log.sending'))
     expect(b.attributes('disabled')).toBeDefined()

@@ -186,7 +186,7 @@ test.describe('nearby alerts while the app is open', () => {
     // stopped at the lights for a minute (half a metre to and fro, so the browser reports each one)
     for (const m of [40.5, 40, 40.5, 40, 40.5, 40]) await go(m)
     await expect(testid(page, 'alerts-line')).toHaveText('Buzzes while the app is open.')
-    const line = 'Quiet while you seem to be driving. Alerts start again once you have walked a little way.'
+    const line = "Quiet while you seem to be driving. Alerts start again once you've walked a little way."
     await expect(testid(page, 'alerts-driving')).toHaveText(line)
     expect(reasons(page).slice(-6).every((r) => r === 'speed' || r === 'stale')).toBe(true)
     // "Quiet when I am driving" off: the line goes at once, with no new position; on again, it comes back

@@ -51,7 +51,7 @@ test.describe('the place card actions', () => {
 
     await net.off(page)
     await testid(page, 'card-more').click()
-    await expect(testid(page, 'snackbar')).toContainText('You are offline. This link needs a connection.')
+    await expect(testid(page, 'snackbar')).toContainText("You're offline. This link needs a connection.")
     expect(await opened(page)).toHaveLength(2)
     // Directions hands the place to the maps app, which has its own cache; it works offline.
     await testid(page, 'card-directions').click()

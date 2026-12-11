@@ -103,8 +103,8 @@ const base: Report = {
 describe('reportSummary: the one-line summary of what a report says (ux.md S-13)', () => {
   it('CU-REVIEW-20 the outcome alone [REQ-08]', () => {
     expect(reportSummary(base)).toBe('Found it')
-    expect(reportSummary({ ...base, outcome: 'not_found' })).toBe('Could not find it')
-    expect(reportSummary({ ...base, outcome: 'not_looked', note: 'x' })).toBe('Did not look · Note')
+    expect(reportSummary({ ...base, outcome: 'not_found' })).toBe("Couldn't find it")
+    expect(reportSummary({ ...base, outcome: 'not_looked', note: 'x' })).toBe("Didn't look · Note")
   })
 
   it('CU-REVIEW-21 the parts follow in a fixed order, joined by a middle dot [REQ-08]', () => {
@@ -121,7 +121,7 @@ describe('reportSummary: the one-line summary of what a report says (ux.md S-13)
   })
 
   it('CU-REVIEW-22 "gone" for a failed search, "position wrong" for a pin reported wrong without a new place [REQ-08]', () => {
-    expect(reportSummary({ ...base, outcome: 'not_found', gone: true })).toBe('Could not find it · Gone')
+    expect(reportSummary({ ...base, outcome: 'not_found', gone: true })).toBe("Couldn't find it · Gone")
     expect(reportSummary({ ...base, details: [{ field: 'position', text: '' }] })).toBe('Found it · Position wrong')
   })
 
@@ -136,17 +136,17 @@ describe('reportSummary: the one-line summary of what a report says (ux.md S-13)
 
   it('CU-REVIEW-25 a report that carried the phone\'s position says so last; one without says nothing about it [REQ-08][REQ-14]', () => {
     const fix = { lat: 51.50741, lon: -0.12771, accuracyM: 8 }
-    expect(reportSummary({ ...base, fix })).toBe('Found it · Your position sent')
-    expect(reportSummary({ ...base, outcome: 'not_found', note: 'x', fix })).toBe('Could not find it · Note · Your position sent')
+    expect(reportSummary({ ...base, fix })).toBe('Found it · Position sent')
+    expect(reportSummary({ ...base, outcome: 'not_found', note: 'x', fix })).toBe("Couldn't find it · Note · Position sent")
     expect(reportSummary({ ...base, note: 'x' })).toBe('Found it · Note')
   })
 })
 
 describe('reasonWords: why a report was refused, in plain words (ux.md S-24)', () => {
   it('CU-REVIEW-30 a known reason gets its own words, an unknown one the general words [REQ-08]', () => {
-    expect(reasonWords('move_too_small')).toBe('the new position is the same spot the map has')
-    expect(reasonWords('part_not_allowed')).toBe('a part does not fit what happened')
-    expect(reasonWords('something_else')).toBe('the server could not accept it')
-    expect(reasonWords(undefined)).toBe('the server could not accept it')
+    expect(reasonWords('move_too_small')).toBe('the new position is the same spot as the current pin')
+    expect(reasonWords('part_not_allowed')).toBe("part of it doesn't fit with what happened")
+    expect(reasonWords('something_else')).toBe("the server couldn't accept it")
+    expect(reasonWords(undefined)).toBe("the server couldn't accept it")
   })
 })

@@ -743,7 +743,7 @@
   "report.sum.acc_limited": "with conditions",
   "report.sum.acc_restricted": "not open",
   "report.sum.note": "Note",
-  "report.sum.fix": "Your position was sent",
+  "report.sum.fix": "Position sent",
   "report.sum.photos_one": "1 photo",
   "report.sum.photos_other": "{n} photos",
   "report.part.pending": "Waiting to be checked",

@@ -35,9 +35,9 @@ describe('WelcomeSheet', () => {
     for (const s of [
       'Interesting Rocks',
       'Land art, sculpture and odd corners of Britain.',
-      'Works without a signal. The places are kept on this phone.',
-      'Your position is sent only with a report you write, to help place things, and you can leave it out.',
-      'The map, search, filters and nearby alerts need no account.',
+      'Works without a signal, because the places are stored on this phone.',
+      'We only send your location with a report you write, to help pin down where things are, and you can leave it out.',
+      "You don't need an account for the map, search, filters or nearby alerts.",
       'See the map',
       'How your information is used',
     ]) {

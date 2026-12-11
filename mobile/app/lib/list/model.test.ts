@@ -116,7 +116,7 @@ describe('list words', () => {
     expect(hiddenMoreText(1)).toBe(t('list.hidden_more_one'))
     expect(hiddenMoreText(1234)).toBe('1,234 more places match but are hidden by your filters.')
     expect(partialText({ truncated: false, places: [1, 2] })).toBe('')
-    expect(partialText({ truncated: true, places: new Array(5000) })).toBe('Showing the 5,000 nearest the middle of the map.')
+    expect(partialText({ truncated: true, places: new Array(5000) })).toBe('Showing the 5,000 places nearest the middle of the map.')
   })
 
   it('AU-LIST-10b a place of several parts says how many when nothing else is tagged, and a visited mark wins [REQ-04]', () => {

@@ -74,7 +74,7 @@ test.describe('the first start offers nearby alerts', () => {
 
     await testid(page, 'map-locate').click()
     await expect(testid(page, 'offer-card')).toBeVisible()
-    await expect(testid(page, 'offer-card')).toContainText('Interesting Rocks can buzz when you are near a place, even with the screen off.')
+    await expect(testid(page, 'offer-card')).toContainText("Interesting Rocks can buzz when you're near a place, even with the screen off.")
     await testid(page, 'offer-card-no').click()
     await expect(testid(page, 'offer-card')).toHaveCount(0)
 

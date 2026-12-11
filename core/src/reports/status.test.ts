@@ -76,22 +76,22 @@ describe('communityLines: the wording rules (ux.md S-08)', () => {
   })
 
   it('CU-STATUS-12 several finds say how many and the latest date, with the count word up to ten and digits after [REQ-08]', () => {
-    expect(communityLines(S({ found: { n: 3, last: '2026-11-12' } }))).toEqual(['Three people found it. The latest find was 12 Nov 2026.'])
-    expect(communityLines(S({ found: { n: 11, last: '2026-11-12' } }))).toEqual(['11 people found it. The latest find was 12 Nov 2026.'])
+    expect(communityLines(S({ found: { n: 3, last: '2026-11-12' } }))).toEqual(['Three people found it, most recently on 12 Nov 2026.'])
+    expect(communityLines(S({ found: { n: 11, last: '2026-11-12' } }))).toEqual(['11 people found it, most recently on 12 Nov 2026.'])
   })
 
   it('CU-STATUS-13 a find then misses: the two sentences share a line, as the card shows them [REQ-08]', () => {
     expect(communityLines(S({ found: { n: 1, last: '2026-11-12' }, notFound: { n: 2, last: '2026-12-01' } }))).toEqual([
-      'Found on 12 Nov 2026. Two people could not find it since.',
+      'Found on 12 Nov 2026. Two people have failed to find it since.',
     ])
     expect(communityLines(S({ found: { n: 1, last: '2026-11-12' }, notFound: { n: 1, last: '2026-12-01' } }))).toEqual([
-      'Found on 12 Nov 2026. One person could not find it since.',
+      'Found on 12 Nov 2026. One person has failed to find it since.',
     ])
   })
 
-  it('CU-STATUS-14 misses only: "could not find it" with the latest report date [REQ-08]', () => {
-    expect(communityLines(S({ notFound: { n: 1, last: '2026-12-08' } }))).toEqual(['One person could not find it. Latest report 8 Dec 2026.'])
-    expect(communityLines(S({ notFound: { n: 3, last: '2026-11-01' } }))).toEqual(['Three people could not find it. Latest report 1 Nov 2026.'])
+  it('CU-STATUS-14 misses only: "couldn\'t find it" with the latest report date [REQ-08]', () => {
+    expect(communityLines(S({ notFound: { n: 1, last: '2026-12-08' } }))).toEqual(["One person couldn't find it (reported 8 Dec 2026)."])
+    expect(communityLines(S({ notFound: { n: 3, last: '2026-11-01' } }))).toEqual(["Three people couldn't find it, most recently on 1 Nov 2026."])
   })
 
   it('CU-STATUS-15 condition says how many reports it comes from, one or many [REQ-08]', () => {
@@ -106,7 +106,7 @@ describe('communityLines: the wording rules (ux.md S-08)', () => {
 
   it('CU-STATUS-17 "may be gone" is its own line, after the rest [REQ-08]', () => {
     const lines = communityLines(S({ found: { n: 1, last: '2026-06-01' }, notFound: { n: 3, last: '2026-11-01' }, mayBeGone: true }))
-    expect(lines).toEqual(['Found on 1 Jun 2026. Three people could not find it since.', 'It may be gone. Several people could not find it.'])
+    expect(lines).toEqual(['Found on 1 Jun 2026. Three people have failed to find it since.', "It may be gone: several people couldn't find it."])
   })
 
   it('CU-STATUS-18 every roll-up scenario gives lines with no raw key, no "undefined" and no "{" in them [REQ-08]', () => {

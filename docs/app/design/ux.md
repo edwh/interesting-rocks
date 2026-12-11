@@ -1924,7 +1924,7 @@ the server for news (at most once a minute).
 | `sum.acc_limited` | with conditions |
 | `sum.acc_restricted` | not open |
 | `sum.note` | Note |
-| `sum.fix` | Your position was sent |
+| `sum.fix` | Position sent |
 | `sum.photos_one` | 1 photo |
 | `sum.photos_other` | {n} photos |
 | `part.pending` | Waiting to be checked |

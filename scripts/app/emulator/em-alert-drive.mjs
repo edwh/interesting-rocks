@@ -342,7 +342,7 @@ async function driveThenWalk(name, note, { meanMps, lo, hi, screens, seed }) {
   const loudScreen = await alertsScreen(`${name}-after`)
   note(`(${name}) after the walk the alerts screen's driving line: ${JSON.stringify(loudScreen.line)}; ${loudScreen.shots.join(', ')}`)
   await goHome()
-  const words = 'Quiet while you seem to be driving. Alerts start again once you have walked a little way.'
+  const words = "Quiet while you seem to be driving. Alerts start again once you've walked a little way."
   if (quietScreen.line !== words) throw new Error(`while quiet the alerts screen said ${JSON.stringify(quietScreen.line)}`)
   if (loudScreen.line !== null) throw new Error(`after the walk the alerts screen still says ${JSON.stringify(loudScreen.line)}`)
 }

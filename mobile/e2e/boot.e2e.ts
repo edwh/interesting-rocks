@@ -8,7 +8,7 @@ import { closeSheet, mapSettled, markAsBefore, openCardFromList, reloadApp, star
 // [REQ-03][REQ-05][REQ-09].
 
 test.describe('start-up failures', () => {
-  test('BE-BOOT-06 a damaged bundled snapshot shows the screen that says so, with nothing lost, and "Get the places again" puts it right once the files are good [REQ-05]', async ({ page, context }) => {
+  test('BE-BOOT-06 a damaged bundled snapshot shows the screen that says so, with nothing lost, and "Restore the places" puts it right once the files are good [REQ-05]', async ({ page, context }) => {
     const net = await controlNetwork(context)
     // Every compressed database file arrives with one byte changed: the length is right and the hash is not.
     let damaged = true
@@ -24,11 +24,11 @@ test.describe('start-up failures', () => {
     await startApp(page, { waitReady: false })
     const screen = testid(page, 'start-screen')
     await expect(screen).toBeVisible()
-    await expect(screen.getByRole('heading', { name: 'The places could not be opened' })).toBeVisible()
-    await expect(screen).toContainText('Nothing has been lost. Your visited places, list and reports are kept apart from the places.')
+    await expect(screen.getByRole('heading', { name: "The places couldn't be loaded" })).toBeVisible()
+    await expect(screen).toContainText('Nothing has been lost. Your visits, your list and your reports are stored separately from the places.')
     await expect(screen).toContainText('If this keeps happening, close the app and open it again.')
     await expect(testid(page, 'start-retry')).toHaveText('Try again')
-    await expect(testid(page, 'start-reinstall')).toHaveText('Get the places again')
+    await expect(testid(page, 'start-reinstall')).toHaveText('Restore the places')
     // Not a blank page, and not the map: the screen is an alert, and the technical words are behind a button.
     await expect(screen.getByRole('alert')).toBeVisible()
     await expect(testid(page, 'page-map')).toHaveCount(0)
@@ -38,10 +38,10 @@ test.describe('start-up failures', () => {
 
     // Trying again with the same damaged files fails the same way and says so again.
     await testid(page, 'start-retry').click()
-    await expect(screen.getByRole('heading', { name: 'The places could not be opened' })).toBeVisible()
+    await expect(screen.getByRole('heading', { name: "The places couldn't be loaded" })).toBeVisible()
     await expect(testid(page, 'page-map')).toHaveCount(0)
 
-    // The files are good again: "Get the places again" puts the bundled snapshot back and the map opens.
+    // The files are good again: "Restore the places" puts the bundled snapshot back and the map opens.
     damaged = false
     const stageBBefore = beaconsOf(page).filter((b) => b.name === 'stage-b-done').length
     await testid(page, 'start-reinstall').click()

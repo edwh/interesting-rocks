@@ -131,7 +131,7 @@ describe('ReportsService.submit: the one tap of the sheet', () => {
     const h = await makeHarness()
     h.server.createFails = serverError(409, 'too_many_for_place')
     const r = await h.service.submit(await ready(h), AT)
-    expect(r).toMatchObject({ kind: 'refused', text: 'You have already sent five reports about this place today.' })
+    expect(r).toMatchObject({ kind: 'refused', text: "You've already sent five reports about this place today." })
     expect(await rowOf(h)).toBeNull()
     expect((await h.service.drafts.get(PLACE.id, h.state.account))?.draft.note).toBe('Moss on the lower half.')
   })
@@ -203,7 +203,7 @@ describe('ReportsService.submit: the one tap of the sheet', () => {
     expect(await on.service.submit(await ready(on), AT, { fix, sendFix: true })).toEqual({ kind: 'sent' })
     expect(JSON.parse((await rowOf(on))?.body ?? '{}').fix).toEqual(fix)
     // My reports says which reports carried it.
-    expect((await on.service.list())[0]?.summary).toBe('Found it · Condition: Fair · Note · Your position sent')
+    expect((await on.service.list())[0]?.summary).toBe('Found it · Condition: Fair · Note · Position sent')
     const off = await makeHarness()
     expect(await off.service.submit(await ready(off), AT, { fix, sendFix: false })).toEqual({ kind: 'sent' })
     expect(JSON.stringify(JSON.parse((await rowOf(off))?.body ?? '{}'))).not.toMatch(/"fix"|"lat"|"lon"/)
@@ -261,7 +261,7 @@ describe('ReportsService.list: My reports', () => {
       [ID, 'sent', 'Blue plaque, Ada Lovelace'],
     ])
     expect(items[1]).toMatchObject({ summary: 'Found it · Condition: Fair · Note', day: '2026-12-08', placeId: 'plaques-1' })
-    expect(items[0]?.summary).toBe('Could not find it · Gone')
+    expect(items[0]?.summary).toBe("Couldn't find it · Gone")
   })
 
   it('AU-REPORTS-31 a queued report says why it waits: for sign-in, for a server address, or just for time [REQ-08]', async () => {
@@ -281,7 +281,7 @@ describe('ReportsService.list: My reports', () => {
     // Written by the outbox directly so the failed row stays (the sheet would have removed it).
     const row = await makeFailedRow(h, s.id)
     const items = await h.service.list()
-    expect(items.find((i) => i.id === row)).toMatchObject({ status: 'failed', reason: 'the new position is more than 50 km from where the map has it' })
+    expect(items.find((i) => i.id === row)).toMatchObject({ status: 'failed', reason: 'the new position is more than 50 km from the current pin' })
   })
 
   it('AU-REPORTS-33 forPlace gives only that place\'s reports, newest first [REQ-08]', async () => {

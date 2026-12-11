@@ -164,7 +164,7 @@ test.describe('the list', () => {
     expect(rowsOf(entries).map((r) => r.id).sort()).toEqual(['angel-of-the-north', 'kelpies'])
     for (const r of rowsOf(entries)) expect(r.text, r.id).toContain('On your list')
     await expect(testid(page, 'list-content').locator('[role=switch]')).toHaveCount(0)
-    await expect(testid(page, 'list-progress')).toContainText('0 of 2 places shown visited')
+    await expect(testid(page, 'list-progress')).toContainText('Visited 0 of the 2 places shown')
   })
 
   test('BE-LIST-06 places near my position: one section "Nearest first", every row inside the distance and nearest first, and a nearer step shortens it [REQ-04][REQ-06]', async ({ page, context }) => {
@@ -214,7 +214,7 @@ test.describe('the list', () => {
     await testid(page, 'from-field').click()
     await testid(page, 'from-option-mine').click()
     await testid(page, 'map-list').click()
-    await expect(testid(page, 'empty-state')).toContainText('Nothing within this distance. Move the slider further, or turn on more layers.')
+    await expect(testid(page, 'empty-state')).toContainText('Nothing within this distance. Move the slider to look further, or turn on more layers.')
   })
 
   test('BE-LIST-05 the other empty lists say what to do: nothing in view, no match [REQ-03]', async ({ page }) => {

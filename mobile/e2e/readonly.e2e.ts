@@ -26,7 +26,7 @@ test.describe('signed out, the app is for looking', () => {
     await controlNetwork(context)
     await startOnMap(page, { hooks: { keepDb: true } })
     await openCardFromList(page, { search: 'angel', id: 'angel-of-the-north' })
-    await expect(testid(page, 'card-signin-note')).toHaveText('Marking places needs a free account. These buttons take you to sign in first.')
+    await expect(testid(page, 'card-signin-note')).toHaveText('You need a free account to mark places. These buttons take you to sign in first.')
     await testid(page, 'card-visit-mark').click()
     await backFromSignIn(page)
 

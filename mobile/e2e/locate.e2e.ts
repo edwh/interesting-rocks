@@ -107,7 +107,7 @@ test.describe('Locate: zoom to me', () => {
     // A tap with the first view moved off, so that the whole country coming back is the app's doing.
     await page.evaluate(() => (window as unknown as { __IR_TEST__: { api: { map: { setView(a: number, o: number, z: number): Promise<void> } } } }).__IR_TEST__.api.map.setView(54.33, -2.73, 12))
     await button.click()
-    await expect(testid(page, 'snackbar')).toContainText('You are a long way from these places. They are in Britain and Northern Ireland.')
+    await expect(testid(page, 'snackbar')).toContainText("You're a long way from these places. They're all in Britain and Northern Ireland.")
     await expect(button).not.toHaveClass(/locate-following/)
     // Britain in view: the whole country, as at the first start.
     await expect.poll(async () => (await view(page)).zoom, { timeout: 15_000 }).toBeLessThanOrEqual(7)
@@ -131,7 +131,7 @@ test.describe('Locate: zoom to me', () => {
     await expect(testid(page, 'offer-card')).toHaveCount(0)
     // A later tap does the same again.
     await button.click()
-    await expect(testid(page, 'snackbar')).toContainText('You are a long way from these places.')
+    await expect(testid(page, 'snackbar')).toContainText("You're a long way from these places.")
     await expect(button).not.toHaveClass(/locate-following/)
 
     // The person has travelled: in Kendal the button follows them as before.

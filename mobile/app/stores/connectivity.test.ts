@@ -75,7 +75,7 @@ describe('connectivity store', () => {
     t.fakes.network.set({ online: false, type: 'none' })
     t.fakes.clock.advance(61_000)
     t.fakes.network.set({ online: true, type: 'wifi' })
-    expect(ui.toasts.map((x) => x.text)).toEqual(['You are back online.'])
+    expect(ui.toasts.map((x) => x.text)).toEqual(["You're back online."])
   })
 
   it('AU-NET-07 a network port that fails on first read leaves the app assuming online [REQ-05]', async () => {

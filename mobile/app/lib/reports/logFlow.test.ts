@@ -79,7 +79,7 @@ describe('words for a report that cannot be sent as written', () => {
     expect(issueText('too_many_details')).toBe(t('log.details.max'))
     expect(issueText('rejected', 'bad_length')).toBe(t('log.err.invalid', { reason: reasonWords('bad_length') }))
     for (const i of ['gps_position_needs_accuracy', 'position_outside_area', 'note_too_long', 'note_too_many_lines', 'detail_too_long'] as const) {
-      expect(issueText(i)).toMatch(/^This report could not be sent: .+\.$/)
+      expect(issueText(i)).toMatch(/^This report couldn't be sent: .+\.$/)
     }
   })
 })
