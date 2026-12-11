@@ -699,7 +699,8 @@ when `dt` is between 1 s and `speedResetGapMs`, else null):
         age = f.elapsedMs - travelFrom.elapsedMs
         if age >= drivingWindowMs:
             vNet = distance(travelFrom, f) * 1000 / age
-            if vNet > drivingLatchMps:
+            walkingNow = f.speedMps != null and f.speedMps <= drivingWalkMps
+            if vNet > drivingLatchMps and not walkingNow:
                 stated = f.speedMps != null and f.speedMps > drivingLatchMps
                 again  = fastSeen != null and f.elapsedMs - fastSeen.elapsedMs >= drivingWindowMs
                 if stated or (again and distance(fastSeen, f) * 1000 / (f.elapsedMs - fastSeen.elapsedMs) > drivingLatchMps):
@@ -728,7 +729,10 @@ when `dt` is between 1 s and `speedResetGapMs`, else null):
 second look, at least `drivingWindowMs` after it, asks two things: is the net speed from `travelFrom` still above
 the latch speed (a position that strayed and came back fails this), and is the net speed since `fastSeen` itself
 above it too (ground covered during a gap, by a person who is walking by the time the phone has a position again,
-fails this). Only travel that is still going on begins driving. A walking step must be slow both by the speed the
+fails this). Only travel that is still going on begins driving. And a fix on which the phone itself states a walking
+pace (`walkingNow`) never counts towards driving, neither as the first sighting nor as the second look: whatever
+ground was covered before it, the person is on foot now; it moves `travelFrom` to itself and drops any sighting. A
+walking step must be slow both by the speed the
 step states and by the ground it covered (`vStep`), so that a first fix after a long gap, far from the last, does
 not count as a step of a walk.
 
@@ -736,7 +740,10 @@ not count as a step of a walk.
 window after a start of watching at the last fix before it. The fixer showed with numbers that both latch a person
 who is on foot: someone who drove 25 km with the app hidden and opens it at the place was told at once and then
 quietened 20 seconds later; and twelve of the older traces, which move 11 km between scenes without a fix, changed
-their decisions. Corrected the same night, before anything was built on it.)
+their decisions. With the second look made from both places three of the twelve were right again; the other nine
+move fast between scenes twice running, with a walking speed stated on every fix, which is what `walkingNow` is
+for: it also keeps a person quiet-free whose phone had one position in the middle of a drive and the next on foot.
+Corrected the same night, before anything was built on it.)
 
 Step 10 is: if not `includeVehicles` and ((`speedSmooth != null` and `speedSmooth > speedGateMps`) or `driving`):
 clear streaks, return `none('speed')`. An accepted jump (step 4) leaves `driving` as it was. A coarse, stale or
@@ -747,7 +754,7 @@ In words. Alerts wait while the person goes faster than 13 mph (as now). **Drivi
 covered ground faster than about 25 mph over at least 20 seconds, measured between positions, and either the phone
 itself states such a speed or the travel is seen to go on for 20 seconds more: so one position that lands far off and
 comes back, three seconds of speed on a bicycle, or a drive that happened while the phone had no position and is
-over by the time it has one, never counts. **Driving ends** when the person has walked: at least
+over by the time it has one, never counts; nor does any fix on which the phone states a walking pace. **Driving ends** when the person has walked: at least
 two steps in a row at 2 m/s or less that together lead 80 m from where they began; or, whatever else, 5 minutes after
 the last such fast travel, unless a fast stretch has just been seen and not yet confirmed. Standing still is not
 walking: a car at a red light, a level crossing or roadworks stays quiet for up to five minutes, and so does one
