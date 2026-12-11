@@ -30,7 +30,7 @@ afterEach(() => {
   wrappers = []
 })
 const global = () => ({ ...env.global, plugins: [...env.global.plugins, routerWith(PATHS)] })
-const agreed = () => env.services.prefs.set(PLACE_AGREEMENT_PREF, makePlaceAgreement(env.fakes.clock.now()))
+const agreed = () => env.services.prefs.set(PLACE_AGREEMENT_PREF, makePlaceAgreement(env.fakes.clock.now(), env.access.accountId()!))
 function menu(): VueWrapper {
   const w = mount(MenuSheet, { attachTo: document.body, global: global() })
   wrappers.push(w)

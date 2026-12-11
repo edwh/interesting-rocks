@@ -1404,6 +1404,12 @@ the action out and refuses a late one, and the page's outbox applier leaves rows
 and applies them when it turns true. Marks already in the user database are read and shown as before and join the
 account at the first sign-in through the existing marks sync job (`AU-ACCOUNT-22b`).
 
+**Two accounts on one phone: agreements and kept visit logs (review 4, A2 and A3; 0.6.1).** Like rows under I-36, the three
+agreements (`ir.photos.agreement`, `ir.comments.agreement`, `ir.places.agreement`) and the visit logs kept for later belong to
+the account that made them: each carries its syncId (`AccountAccess.accountId()`), and one of another account, or of none, is
+treated as absent where it is read, never cleared at sign-in or sign-out. Deleting the account removes its agreements and its
+kept drafts with their photo files; the 90-day rule of I-36 removes an absent account's drafts with its rows.
+
 **Zoom to me (9 December 2026, decision I-26).** Stage B's position step starts the watch when the permission is
 already given (`startIfAllowed`, still never prompting). `LocateFlow` holds what the next fix does: after a tap that
 had to wait it centres at zoom 15 and follows; after a start with the watch running it centres once without

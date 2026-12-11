@@ -188,7 +188,7 @@ describe('the card\'s Comments section (CT-COMMENT-03)', () => {
       },
     })
     const ui = useUiStore()
-    const answerAgreement = async (a: { version: number; atMs: number; name: string } | null) => {
+    const answerAgreement = async (a: { version: number; atMs: number; name: string; account: string } | null) => {
       await vi.waitFor(() => expect(ui.has(LAYER.AGREE, commentKey(PLACE.id))).toBe(true))
       const entry = ui.layers.find((l) => l.kind === LAYER.AGREE)!
       expect(entry.props).toMatchObject({ topic: 'comments' })
@@ -200,7 +200,7 @@ describe('the card\'s Comments section (CT-COMMENT-03)', () => {
     await answerAgreement(null)
     expect((await env.access.comments!.mine()).map((r) => r.clientId)).toEqual([old])
     await w.get('[data-testid=comment-send-again]').trigger('click')
-    await answerAgreement({ version: COMMENT_AGREEMENT_VERSION, atMs: env.fakes.clock.now(), name: 'Jo B.' })
+    await answerAgreement({ version: COMMENT_AGREEMENT_VERSION, atMs: env.fakes.clock.now(), name: 'Jo B.', account: env.access.accountId()! })
     const rows = await env.access.comments!.mine()
     expect(rows).toHaveLength(1)
     expect(rows[0]!.clientId).not.toBe(old)
@@ -311,7 +311,7 @@ describe('the card\'s Comments section (CT-COMMENT-03)', () => {
     const ui = useUiStore()
     await items(w)[1]!.get('[data-testid=comment-report]').trigger('click')
     expect(ui.layers.at(-1)).toMatchObject({ kind: LAYER.FLAG, key: 'comment:k2', props: { topic: 'comment', commentKey: 'k2', author: 'auth-k2' } })
-    await env.services.prefs.set(COMMENT_AGREEMENT_PREF, { version: COMMENT_AGREEMENT_VERSION, atMs: NOW - 1000, name: 'Jo Bloggs' })
+    await env.services.prefs.set(COMMENT_AGREEMENT_PREF, { version: COMMENT_AGREEMENT_VERSION, atMs: NOW - 1000, name: 'Jo Bloggs', account: env.access.accountId() })
     await w.get('[data-testid=comments-add]').trigger('click')
     await settle()
     expect(ui.layers.at(-1)).toMatchObject({ kind: LAYER.COMMENT, key: commentKey(PLACE.id), props: { placeId: PLACE.id, place: PLACE } })

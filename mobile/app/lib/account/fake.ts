@@ -109,6 +109,8 @@ export function createFakeAccountAccess(o: FakeAccessOptions = {}): FakeAccountA
     signedIn,
     canWrite: computed(() => canWriteOwn({ configured: configured.value, signedIn: signedIn.value })),
     email,
+    // the account signed in, named by its address as the store test kit names it (lib/reports/storeKit.ts)
+    accountId: () => (signedIn.value ? `acct-${email.value ?? 'a'}` : null),
     api: o.api === undefined ? (configured.value ? fakeServerApi() : null) : o.api,
     outbox: o.outbox ?? null,
     photosOn: ref(o.photosOn ?? false),

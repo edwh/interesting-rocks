@@ -98,4 +98,12 @@ describe('afterSubmit', () => {
     expect(afterSubmit({ kind: 'invalid', issue: 'no_outcome' })).toMatchObject({ close: false, error: t('log.outcome.required'), focusOutcome: true })
     expect(afterSubmit({ kind: 'unavailable' })).toMatchObject({ close: false, error: t('error.unknown') })
   })
+
+  it('AU-LOGFLOW-09 photos that could not go with the report are kept and the person is told: the snackbar says so in place of the report\'s own, and a report kept for an update says it too (review 4, A1) [REQ-22][REQ-08]', () => {
+    expect(afterSubmit({ kind: 'sent', photosKept: 2 })).toEqual({ close: true, toast: t('log.photos_kept'), signIn: false, error: null, focusOutcome: false })
+    expect(afterSubmit({ kind: 'saved', why: 'offline', photosKept: 1 })).toMatchObject({ close: true, toast: t('log.photos_kept') })
+    expect(afterSubmit({ kind: 'saved', why: 'signedout', photosKept: 1 })).toMatchObject({ close: true, toast: t('log.photos_kept'), signIn: true })
+    expect(afterSubmit({ kind: 'refused', text: 'Update the app.', code: 'upgrade_required', photosKept: 1 })).toMatchObject({ close: false, error: `Update the app. ${t('log.photos_kept')}` })
+    expect(t('log.photos_kept')).not.toBe('log.photos_kept')
+  })
 })

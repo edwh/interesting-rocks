@@ -28,7 +28,7 @@ async function settle(): Promise<void> {
   for (let i = 0; i < 6; i++) await flushPromises()
 }
 async function agreed(env: StoreEnv, name = 'Jo Bloggs'): Promise<CommentAgreement> {
-  const a = { version: COMMENT_AGREEMENT_VERSION, atMs: env.fakes.clock.now() - 1000, name }
+  const a = { version: COMMENT_AGREEMENT_VERSION, atMs: env.fakes.clock.now() - 1000, name, account: env.access.accountId()! }
   await env.services.prefs.set(COMMENT_AGREEMENT_PREF, a)
   return a
 }
@@ -180,7 +180,7 @@ describe('the way in to Add a comment (CT-COMMENT-02, comments.md 2.2 and 2.3)',
     await vi.waitFor(() => expect(ui.has(LAYER.AGREE, commentKey(PLACE.id))).toBe(true))
     const entry = ui.layers.find((l) => l.kind === LAYER.AGREE)!
     expect(entry.props).toMatchObject({ topic: 'comments' })
-    ;(entry.props.onAnswer as (a: CommentAgreement | null) => void)({ version: COMMENT_AGREEMENT_VERSION, atMs: 1, name: 'Jo Bloggs' })
+    ;(entry.props.onAnswer as (a: CommentAgreement | null) => void)({ version: COMMENT_AGREEMENT_VERSION, atMs: 1, name: 'Jo Bloggs', account: 'acct-a@example.com' })
     ui.closeLayer(LAYER.AGREE, commentKey(PLACE.id))
     expect(await going).toBe('open')
     expect(ui.has(LAYER.COMMENT, commentKey(PLACE.id))).toBe(true)

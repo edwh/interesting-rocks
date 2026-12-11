@@ -26,8 +26,9 @@ import {
 } from '@rocks/core/reports'
 import type { ServerApi } from '@rocks/core/server'
 import { ServerError } from '@rocks/core/server'
-import type { SyncReason } from '@rocks/core/sync'
-import { DraftStore, newDraftState, type DraftState } from './drafts'
+import { SYNC_KEYS, type SyncReason } from '@rocks/core/sync'
+import { DraftStore, newDraftState, type DraftState, type KeptDraftPhoto } from './drafts'
+import { OWNER_KEY } from '~/lib/sync/marks'
 import { canWriteOwn } from '~/lib/account/access'
 import { errorText } from '~/lib/account/errors'
 
@@ -47,7 +48,7 @@ export const NEWS_MIN_GAP_MS = 60_000
 
 type Store = Pick<
   UserStore,
-  'getSetting' | 'setSetting' | 'settingsWithPrefix' | 'getReport' | 'listReports' | 'insertReport' | 'updateReport' | 'deleteReport' | 'dueReports'
+  'getSetting' | 'setSetting' | 'settingsWithPrefix' | 'getReport' | 'listReports' | 'insertReport' | 'updateReport' | 'deleteReport' | 'dueReports' | 'getSync'
 >
 
 export interface ReportsServiceDeps {
@@ -67,13 +68,28 @@ export interface ReportsServiceDeps {
 
 export type SavedWhy = 'noserver' | 'signedout' | 'offline' | 'retry'
 
-/** What a tap on Send or Save did. */
+/**
+ * The screen's hand-over of a visit log's photos to the photo outbox under the report `reportId` (lib/photos/logPhotos.ts
+ * handOverPhotos): resolves with the photos it could not queue, which stay in a kept draft.
+ */
+export type PhotoHandOver = (s: DraftState, reportId: string) => Promise<KeptDraftPhoto[]>
+
+const photosOf = (s: DraftState): KeptDraftPhoto[] => (Array.isArray(s.photos) ? s.photos : [])
+
+function withKept<T extends { kind: 'sent' | 'saved' | 'refused' }>(r: T, kept: number): T & { photosKept?: number } {
+  return kept > 0 ? { ...r, photosKept: kept } : r
+}
+
+/**
+ * What a tap on Send or Save did. `photosKept`: how many of its photos could not be handed to the photo outbox and stay in a
+ * kept draft of the place (review 4, A1); absent when none.
+ */
 export type SubmitOutcome =
-  | { kind: 'sent' }
+  | { kind: 'sent'; photosKept?: number }
   /** Kept on the phone; `why` says what it waits for. */
-  | { kind: 'saved'; why: SavedWhy }
+  | { kind: 'saved'; why: SavedWhy; photosKept?: number }
   /** The server refused it for good: its words; the draft is kept for the person to change. */
-  | { kind: 'refused'; text: string; code: string | null }
+  | { kind: 'refused'; text: string; code: string | null; photosKept?: number }
   /** The report as written cannot be sent; nothing was written. */
   | { kind: 'invalid'; issue: DraftIssue | 'rejected'; field?: string; reason?: string }
   /** "It has gone" needs the person at the place. */
@@ -146,11 +162,30 @@ export class ReportsService {
 
   // ---- the sheet's draft ----
 
-  /** The draft for a place: the one kept, or a new one with its id. A new one is not kept until something is entered. */
+  /**
+   * The draft for a place: the one kept by the account whose drafts are shown (draftViewer), or a new one with its id, of the
+   * account signed in. A new one is not kept until something is entered. Another account's draft is never opened (review 4, A3).
+   */
   async openDraft(place: ReportPlace, today: string): Promise<DraftState> {
-    const have = await this.drafts.get(place.id)
+    const have = await this.drafts.get(place.id, await this.draftViewer())
     if (have !== null) return have
-    return newDraftState({ id: newReportId(this.serverNow(), this.d.rand), place, day: today, nowMs: this.d.clock.now() })
+    return newDraftState({ id: newReportId(await this.correctedNow(), this.d.rand), place, day: today, nowMs: this.d.clock.now(), account: this.writer() })
+  }
+
+  /** The syncId of the account signed in now: drafts are kept, dropped and sent only under it. */
+  private writer(): string | null {
+    return this.d.outbox()?.signedInAccount() ?? null
+  }
+
+  /**
+   * Whose drafts the screens show (review 4, A3, as for reports under I-36): the signed-in account's; signed out, the last
+   * account's (the one the phone's rows belong to), since signing out hides nothing (D-UX-31).
+   */
+  private async draftViewer(): Promise<string | null> {
+    const w = this.writer()
+    if (w !== null) return w
+    const owner = await this.d.user.getSync(OWNER_KEY)
+    return owner === null || owner === '' ? null : owner
   }
 
   /** The person may write their own things (decision I-25, the one rule of lib/account/access.ts). */
@@ -158,21 +193,37 @@ export class ReportsService {
     return canWriteOwn({ configured: this.d.account.configured(), signedIn: this.d.account.signedIn() })
   }
 
-  /** Keeps the draft when anything is entered, forgets it when nothing is. Signed out nothing is kept (I-25). */
+  /**
+   * Keeps the draft when anything is entered, forgets it when nothing is, under the account signed in. Signed out nothing is
+   * kept (I-25); a draft of another account (the sheet opened before someone else signed in) is neither kept nor dropped.
+   */
   async saveDraft(s: DraftState, entered: boolean): Promise<void> {
-    if (!this.canWrite()) {
+    const account = this.writer()
+    if (!this.canWrite() || account === null) {
       this.d.log.info('reports', 'a draft was not kept: not signed in')
       return
     }
-    if (!entered) {
-      await this.drafts.drop(s.place.id)
+    if (s.account !== undefined && s.account !== account) {
+      this.d.log.info('reports', 'a draft was not kept: another account is signed in')
       return
     }
-    await this.drafts.put({ ...s, updatedAt: this.d.clock.now() })
+    // The report of this draft is written already (Save went ahead): the draft that keeps its photos stands in its place and is
+    // not overwritten by the sheet (review 4, A1).
+    const written = s.photosOf === undefined ? await this.d.user.getReport(s.id) : null
+    if (written !== null && written.state !== 'draft') {
+      this.d.log.info('reports', 'a draft was not kept: its report is written')
+      return
+    }
+    if (!entered) {
+      await this.drafts.drop(s.place.id, account)
+      return
+    }
+    await this.drafts.put({ ...s, account, updatedAt: this.d.clock.now() })
   }
 
-  dropDraft(placeId: string): Promise<void> {
-    return this.drafts.drop(placeId)
+  /** "Throw it away": the draft of the place shown on this phone now (the signed-in account's, or signed out the last one's). */
+  async dropDraft(placeId: string): Promise<void> {
+    await this.drafts.drop(placeId, await this.draftViewer())
   }
 
   // ---- the switch for the phone's position (decision I-31) ----
@@ -196,22 +247,73 @@ export class ReportsService {
    * latest fix. `where` is the phone's position by the same rule and the person's switch: a found or not-found report carries
    * it when there is one and the switch is on (decision I-31); without `where` it carries none.
    */
-  async submit(s: DraftState, presence: Presence, where: FixChoice = { fix: null, sendFix: false }): Promise<SubmitOutcome> {
+  async submit(s: DraftState, presence: Presence, where: FixChoice = { fix: null, sendFix: false }, handOver?: PhotoHandOver): Promise<SubmitOutcome> {
     // Signed out nothing is written (I-25); the screens ask for sign-in before the sheet opens, so this is the backstop.
     if (!this.canWrite()) return { kind: 'needs_signin' }
     const outbox = this.d.outbox()
     if (outbox === null) return { kind: 'unavailable' }
+    // A draft is sent only by the account that kept it (review 4, A3): another account's needs that account signed in.
+    const account = this.writer()
+    if (account === null || (s.account !== undefined && s.account !== account)) return { kind: 'needs_signin' }
+    const mine: DraftState = { ...s, account }
+    // The photos of a report already written (the draft that kept them, or a second tap): handed over, no second report.
+    if (s.photosOf !== undefined) return this.photosOnly(mine, s.photosOf, handOver)
     const existing = await this.d.user.getReport(s.id)
-    if (existing !== null && existing.state !== 'draft') return this.attempt(s.id)
+    if (existing !== null && existing.state !== 'draft') return photosOf(mine).length > 0 ? this.photosOnly({ ...mine, id: await this.newId(), photosOf: s.id }, s.id, handOver) : this.attempt(s.id)
     const issues = draftIssues(s.draft, s.place.pos)
     if (issues.length > 0) return { kind: 'invalid', issue: issues[0] as DraftIssue }
     if (s.draft.gone && presence.band !== 'at') return { kind: 'gone_locked' }
-    const built = buildReport(s.draft, { id: s.id, place: s.place, day: s.day, presence, fix: where.fix, sendFix: where.sendFix, client: this.d.client }, this.serverNow())
+    const built = buildReport(s.draft, { id: s.id, place: s.place, day: s.day, presence, fix: where.fix, sendFix: where.sendFix, client: this.d.client }, await this.correctedNow())
     if (!built.ok) return { kind: 'invalid', issue: 'rejected', field: built.field, reason: built.reason }
     const saved = await outbox.enqueue(built.report)
     if (!saved.ok) return { kind: 'invalid', issue: 'rejected', field: saved.field, reason: saved.reason }
-    await this.drafts.drop(s.place.id)
-    return this.attempt(s.id, s)
+    const photos = photosOf(mine)
+    if (photos.length === 0) {
+      await this.drafts.drop(s.place.id, account)
+      return this.attempt(s.id, mine)
+    }
+    // Review 4, A1: until a photo has its photo row only a kept draft names its file (the start-up sweep deletes the rest). So
+    // before the report is sent, the draft becomes the one that keeps its photos (a new id, `photosOf` the report), in one write
+    // under the same key; it goes only once every photo is queued, and stays with those that could not be.
+    const keeper: DraftState = { ...mine, id: await this.newId(), photosOf: s.id, updatedAt: this.d.clock.now() }
+    await this.drafts.put(keeper)
+    // refused for good: the draft as it was at Save, every photo with it, goes back in its place (same key)
+    const r = await this.attempt(s.id, mine)
+    if (r.kind === 'sent' || r.kind === 'saved') return withKept(r, await this.handPhotos(keeper, s.id, handOver))
+    // kept because the app is too old: the photos wait in the keeper until the report can go
+    if (r.kind === 'refused' && r.code === 'upgrade_required') return { ...r, photosKept: photos.length }
+    return r
+  }
+
+  /**
+   * Hands the photos of `keeper` (a draft that keeps the photos of the report `reportId`) to the photo outbox, then drops it,
+   * or keeps it with the photos that could not be queued. The report itself is not sent again: if it is still waiting it is
+   * tried once now; whatever became of it otherwise, the photos go on their own (the outbox sends them once it has left).
+   */
+  private async photosOnly(keeper: DraftState, reportId: string, handOver?: PhotoHandOver): Promise<SubmitOutcome> {
+    await this.drafts.put({ ...keeper, updatedAt: this.d.clock.now() })
+    const kept = await this.handPhotos(keeper, reportId, handOver)
+    const row = await this.d.user.getReport(reportId)
+    const r: SubmitOutcome = row !== null && row.state === 'queued' ? await this.attempt(reportId) : { kind: 'sent' }
+    return r.kind === 'sent' || r.kind === 'saved' || r.kind === 'refused' ? withKept(r, kept) : r
+  }
+
+  /** The hand-over, then the keeper settled: dropped when every photo is queued, else kept with those left. Returns how many are left. */
+  private async handPhotos(keeper: DraftState, reportId: string, handOver?: PhotoHandOver): Promise<number> {
+    const all = photosOf(keeper)
+    let left: KeptDraftPhoto[] = all
+    if (handOver !== undefined && all.length > 0) {
+      try {
+        left = await handOver(keeper, reportId)
+      } catch (e) {
+        this.d.log.warn('photos', 'the photos of a visit log could not be handed over; they stay with it', { error: e instanceof Error ? e.name : 'error' })
+        left = all
+      }
+    }
+    const account = keeper.account ?? null
+    if (left.length === 0) await this.drafts.drop(keeper.place.id, account)
+    else await this.drafts.put({ ...keeper, photos: left, updatedAt: this.d.clock.now() })
+    return left.length
   }
 
   /**
@@ -319,11 +421,11 @@ export class ReportsService {
     return this.d.outbox()?.signedInAccount() ?? null
   }
 
-  /** Every report and draft on this phone, newest first. */
+  /** The reports and drafts of the account whose things this phone shows now (viewer, draftViewer), newest first. */
   async list(): Promise<ReportItem[]> {
     const news = await this.news()
     const rows = await this.d.user.listReports({ limit: 500, account: this.viewer() })
-    const items = [...rows.map((r) => this.item(r, news)), ...(await this.drafts.list()).map((s) => this.draftItem(s))]
+    const items = [...rows.map((r) => this.item(r, news)), ...(await this.drafts.list(await this.draftViewer())).map((s) => this.draftItem(s))]
     return items.sort((a, b) => b.at - a.at)
   }
 
@@ -331,7 +433,7 @@ export class ReportsService {
   async forPlace(placeId: string): Promise<ReportItem[]> {
     const news = await this.news()
     const rows = await this.d.user.listReports({ placeId, limit: 50, account: this.viewer() })
-    const draft = await this.drafts.get(placeId)
+    const draft = await this.drafts.get(placeId, await this.draftViewer())
     const items = [...rows.map((r) => this.item(r, news)), ...(draft ? [this.draftItem(draft)] : [])]
     return items.sort((a, b) => b.at - a.at)
   }
@@ -400,9 +502,9 @@ export class ReportsService {
     const outbox = this.d.outbox()
     const row = await this.d.user.getReport(id)
     if (row === null) {
-      const draft = (await this.drafts.list()).find((x) => x.id === id)
+      const draft = (await this.drafts.list(await this.draftViewer())).find((x) => x.id === id)
       if (draft === undefined) return null
-      await this.drafts.drop(draft.place.id)
+      await this.drafts.drop(draft.place.id, draft.account ?? null)
       return () => this.drafts.put(draft)
     }
     if (outbox === null) return null
@@ -431,7 +533,20 @@ export class ReportsService {
     await this.d.user.deleteReport(id)
   }
 
-  private serverNow(): number {
-    return this.d.clock.now() + (this.d.clockCorrectionMs?.() ?? 0)
+  /**
+   * The phone's clock corrected by the offset the server last showed (the marks job keeps it as SYNC_KEYS.skew), as the
+   * outboxes correct theirs: report and photo ids are made from it, so a phone whose clock is wrong still makes ids the
+   * server takes (review 4, A1 c). The deps' clockCorrectionMs, when given, wins.
+   */
+  async correctedNow(): Promise<number> {
+    const given = this.d.clockCorrectionMs?.()
+    if (given !== undefined) return this.d.clock.now() + given
+    const kept = Number((await this.d.user.getSync(SYNC_KEYS.skew)) ?? 0)
+    return this.d.clock.now() + (Number.isFinite(kept) ? kept : 0)
+  }
+
+  /** A new client id (UUIDv7) from the corrected clock: for a photo added to a visit log (review 4, A1 c). */
+  async newId(): Promise<string> {
+    return newReportId(await this.correctedNow(), this.d.rand)
   }
 }

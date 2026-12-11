@@ -621,6 +621,7 @@
   "log.saved_signin_later": "Not now",
   "log.signin_needed": "Sign in to log a visit. Nothing was kept.",
   "log.draft_kept": "Draft kept.",
+  "log.photos_kept": "Your photos could not go with this report. They are kept on this phone with the visit: open it from your reports to send them.",
   "log.err.too_many_for_place": "You have already sent five reports about this place today.",
   "log.err.report_limit": "You have 2,000 reports on your account. Withdraw some to send more.",
   "log.err.invalid": "This report could not be sent: {reason}.",

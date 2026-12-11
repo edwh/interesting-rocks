@@ -24,7 +24,7 @@ export interface CommentPlace {
 
 export interface AddCommentDeps {
   ui: Ui
-  access: Pick<AccountAccess, 'configured' | 'signedIn' | 'requireSignIn'>
+  access: Pick<AccountAccess, 'configured' | 'signedIn' | 'requireSignIn' | 'accountId'>
   prefs: Pick<Prefs, 'get'>
 }
 
@@ -36,10 +36,13 @@ export function askCommentAgreement(ui: Ui, placeId: string): Promise<CommentAgr
   return new Promise((resolve) => ui.openLayer(LAYER.AGREE, { key: commentKey(placeId), props: { topic: 'comments', onAnswer: resolve } }))
 }
 
-/** The kept agreement when it is current; otherwise asks for it. null: not agreed, nothing is to be made. */
-export async function ensureCommentAgreement(d: Pick<AddCommentDeps, 'ui' | 'prefs'>, placeId: string): Promise<CommentAgreement | null> {
+/**
+ * The kept agreement when it is the signed-in account's and current (review 4, A2: another account's, or one of no account,
+ * counts as absent); otherwise asks for it. null: not agreed, nothing is to be made.
+ */
+export async function ensureCommentAgreement(d: Pick<AddCommentDeps, 'ui' | 'prefs'> & { access: Pick<AccountAccess, 'accountId'> }, placeId: string): Promise<CommentAgreement | null> {
   const kept = await d.prefs.get<unknown>(COMMENT_AGREEMENT_PREF, null)
-  if (!needsCommentAgreement(kept)) return kept as CommentAgreement
+  if (!needsCommentAgreement(kept, d.access.accountId())) return kept as CommentAgreement
   return askCommentAgreement(d.ui, placeId)
 }
 

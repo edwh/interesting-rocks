@@ -6,6 +6,7 @@ import { ServerError } from '@rocks/core/server'
 import type { SyncJob } from '@rocks/core/sync'
 import { DEVICE_ID_KEY } from '../adapters/storage/user'
 import { SyncRegistry } from '../sync/registry'
+import { DraftStore } from '../reports/drafts'
 import { AccountSide } from './side'
 import { json, harness, settle, SERVER } from './testkit'
 import type { Harness } from './testkit'
@@ -430,6 +431,20 @@ describe('the account side', () => {
     expect(h.fake.fakes.photoFiles.names()).toEqual([])
   })
 
+  it('AU-PHOTO-16 deleting the account removes its three agreements, and the name in them, from this phone; another account\'s stay (review 4, A2) [REQ-22][REQ-14]', async () => {
+    const h = await harness()
+    await deletable(h)
+    const me = h.side.account()!.syncId
+    const prefs = h.fake.services.prefs
+    await prefs.set('ir.photos.agreement', { version: 1, atMs: NOW_BEFORE, name: 'Jo Bloggs', account: me })
+    await prefs.set('ir.comments.agreement', { version: 1, atMs: NOW_BEFORE, name: 'Jo Bloggs', account: me })
+    await prefs.set('ir.places.agreement', { version: 2, atMs: NOW_BEFORE, account: 'someone-else' })
+    await h.side.deleteAccount('123456', { clearMarks: false })
+    expect(await prefs.get('ir.photos.agreement', null)).toBeNull()
+    expect(await prefs.get('ir.comments.agreement', null)).toBeNull()
+    expect(await prefs.get('ir.places.agreement', null)).toEqual({ version: 2, atMs: NOW_BEFORE, account: 'someone-else' })
+  })
+
   it('AU-PHOTO-03 the 90-day rule of I-36 deletes the photos of an account gone that long, rows and files, at start [REQ-22][REQ-14]', async () => {
     const h = await harness()
     const old = '01a2554f-7380-7a1b-9c2d-3e4f5a6b7c8d'
@@ -718,6 +733,79 @@ describe('the account side and comments (comments.md section 3)', () => {
     await h.side.start()
     await settle(h)
     expect(await h.user.getMyComment(old)).toBeNull()
+  })
+})
+
+describe('the visit logs kept for later, on a phone two accounts use (review 4, A3)', () => {
+  const PHOTO_A = '01a2554f-7380-7a1b-9c2d-3e4f5a6b7c81'
+  const PHOTO_B = '01a2554f-7380-7a1b-9c2d-3e4f5a6b7c82'
+  /** A kept draft as 0.6.0 wrote it (one setting per place, no account), or as now (under its account), naming one photo file. */
+  async function keepDraft(h: Harness, o: { place: string; photo: string; account?: string }): Promise<void> {
+    const d = {
+      v: 1, id: newReportId(NOW_BEFORE, () => 0.3), place: { id: o.place, layer: 'rocks', name: o.place, pos: [51.5, -0.1] }, day: '2026-12-08', alsoVisited: true,
+      draft: { outcome: 'found', needs: [], details: [], note: 'kept', gone: false }, updatedAt: NOW_BEFORE,
+      photos: [{ id: o.photo, source: 'camera', width: 10, height: 10, pos: { lat: 51.50001, lon: -0.10001, accuracyM: 5, from: 'phone' }, send: true, takenDay: '2026-12-08', file: `${o.photo}.jpg` }],
+      ...(o.account === undefined ? {} : { account: o.account }),
+    }
+    await h.user.setSetting(`reports.draft.${o.place}${o.account === undefined ? '' : `@${o.account}`}`, JSON.stringify(d))
+    await h.fake.fakes.photoFiles.write(`${o.photo}.jpg`, new Blob([new Uint8Array([0xff, 0xd8, 0xff])]))
+  }
+
+  it('AU-ACCOUNT-71 at the first start of this version, a draft kept by 0.6.0 is given to the account the phone\'s rows belong to, and only that account sees it [REQ-08][REQ-14]', async () => {
+    const h = await harness()
+    await h.user.setSync('marks.account', 'acct-last')
+    await keepDraft(h, { place: 'rocks-1', photo: PHOTO_A })
+    await h.side.start()
+    await settle(h)
+    expect(await new DraftStore(h.user).get('rocks-1', 'acct-last')).toMatchObject({ account: 'acct-last', draft: { note: 'kept' } })
+    expect(await new DraftStore(h.user).list('acct-other')).toEqual([])
+    // its photo is kept: the draft still names it
+    expect(h.fake.fakes.photoFiles.names()).toEqual([`${PHOTO_A}.jpg`])
+  })
+
+  it('AU-ACCOUNT-72 with no account known on the phone, a draft kept by 0.6.0 goes to the next account that signs in, as rows of no account do [REQ-08][REQ-14]', async () => {
+    const h = await harness()
+    await keepDraft(h, { place: 'rocks-1', photo: PHOTO_A })
+    await h.side.start()
+    await settle(h)
+    expect(await new DraftStore(h.user).listAll()).toMatchObject([{ draft: { note: 'kept' } }])
+    expect((await new DraftStore(h.user).listAll())[0]!.account).toBeUndefined()
+    expect(h.fake.fakes.photoFiles.names()).toEqual([`${PHOTO_A}.jpg`])
+    await signInAs(h, 'me@example.org')
+    const me = h.side.account()!.syncId
+    expect(await new DraftStore(h.user).get('rocks-1', me)).toMatchObject({ account: me, draft: { note: 'kept' } })
+  })
+
+  it('AU-ACCOUNT-73 deleting the account deletes its kept drafts and their photo files from the phone; another account\'s draft and files stay [REQ-08][REQ-14]', async () => {
+    const h = await harness()
+    await h.side.start()
+    await settle(h)
+    await signInAs(h, 'me@example.org')
+    h.handlers.unshift((r, path) => (path === '/v1/me/delete' ? json(200, { deleted: true, removed: { reports: 0, syncRows: 0, devices: 1, suggestions: 0 } }) : undefined))
+    const me = h.side.account()!.syncId
+    await keepDraft(h, { place: 'rocks-1', photo: PHOTO_A, account: me })
+    await keepDraft(h, { place: 'rocks-1', photo: PHOTO_B, account: 'acct-other' })
+    await h.side.deleteAccount('123456', { clearMarks: false })
+    expect(await new DraftStore(h.user).list(me)).toEqual([])
+    expect((await new DraftStore(h.user).list('acct-other')).map((d) => d.account)).toEqual(['acct-other'])
+    expect(h.fake.fakes.photoFiles.names()).toEqual([`${PHOTO_B}.jpg`])
+  })
+
+  it('AU-ACCOUNT-74 the 90-day rule of I-36 deletes the kept drafts of an account gone that long, and then their photo files, at start [REQ-08][REQ-14]', async () => {
+    const h = await harness()
+    await h.user.setSync('marks.account', 'acct-owner')
+    await keepDraft(h, { place: 'rocks-1', photo: PHOTO_A, account: 'acct-gone' })
+    await keepDraft(h, { place: 'rocks-2', photo: PHOTO_B, account: 'acct-owner' })
+    await h.user.pruneAside(h.fake.fakes.clock.now(), 90 * 86_400_000)
+    h.fake.fakes.clock.advance(89 * 86_400_000)
+    await h.user.pruneAside(h.fake.fakes.clock.now(), 90 * 86_400_000)
+    expect(await new DraftStore(h.user).list('acct-gone')).toHaveLength(1)
+    h.fake.fakes.clock.advance(2 * 86_400_000)
+    await h.side.start()
+    await settle(h)
+    expect(await new DraftStore(h.user).list('acct-gone')).toEqual([])
+    expect(await new DraftStore(h.user).list('acct-owner')).toHaveLength(1)
+    expect(h.fake.fakes.photoFiles.names()).toEqual([`${PHOTO_B}.jpg`])
   })
 })
 

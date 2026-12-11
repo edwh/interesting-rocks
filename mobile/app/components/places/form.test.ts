@@ -48,7 +48,7 @@ async function open(o: { pos?: ProposalPos; nearby?: NearbyPlace[] } = {}): Prom
   outbox.nearbyRows = o.nearby ?? []
   env.access.places = outbox.asOutbox()
   env.access.placesOn.value = true
-  await env.services.prefs.set(PLACE_AGREEMENT_PREF, makePlaceAgreement(env.fakes.clock.now() - 1000))
+  await env.services.prefs.set(PLACE_AGREEMENT_PREF, makePlaceAgreement(env.fakes.clock.now() - 1000, env.access.accountId()!))
   // the data's own version; the browse seam's carries a change counter after it ("v#n"), which is not a data version
   const places = new MemoryPlaces([])
   Object.defineProperty(places, 'info', { value: { layers: LAYERS, dataVersion: '2026-11-30.0.6c13c002' }, writable: true, configurable: true })

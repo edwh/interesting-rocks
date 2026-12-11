@@ -17,7 +17,7 @@ export const NEW_PLACE_KEY = 'new-place'
 
 export interface AddPlaceDeps {
   ui: Ui
-  access: Pick<AccountAccess, 'configured' | 'signedIn' | 'requireSignIn'>
+  access: Pick<AccountAccess, 'configured' | 'signedIn' | 'requireSignIn' | 'accountId'>
   prefs: Pick<Prefs, 'get'>
 }
 
@@ -26,10 +26,13 @@ export function askPlaceAgreement(ui: Ui): Promise<PlaceAgreement | null> {
   return new Promise((resolve) => ui.openLayer(LAYER.AGREE, { key: NEW_PLACE_KEY, props: { topic: 'places', onAnswer: resolve } }))
 }
 
-/** The kept agreement when it is current; otherwise asks for it. null: not agreed, nothing is to be made. */
+/**
+ * The kept agreement when it is the signed-in account's and current (review 4, A2: another account's, or one of no account,
+ * counts as absent); otherwise asks for it. null: not agreed, nothing is to be made.
+ */
 export async function ensurePlaceAgreement(d: AddPlaceDeps): Promise<PlaceAgreement | null> {
   const kept = await d.prefs.get<unknown>(PLACE_AGREEMENT_PREF, null)
-  if (!needsPlaceAgreement(kept)) return kept as PlaceAgreement
+  if (!needsPlaceAgreement(kept, d.access.accountId())) return kept as PlaceAgreement
   return askPlaceAgreement(d.ui)
 }
 

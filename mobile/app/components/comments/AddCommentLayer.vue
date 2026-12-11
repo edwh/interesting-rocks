@@ -36,7 +36,8 @@ const error = ref<string | null>(null)
 let finished = false
 
 onMounted(async () => {
-  credit.value = keptName(await prefs.get<unknown>(COMMENT_AGREEMENT_PREF, null)) ?? ''
+  // the signed-in account's name only: another account's agreement, or one of no account, shows none (review 4, A2)
+  credit.value = keptName(await prefs.get<unknown>(COMMENT_AGREEMENT_PREF, null), access.accountId()) ?? ''
 })
 watch(text, () => {
   short.value = false
@@ -97,7 +98,7 @@ async function onSend(): Promise<void> {
   busy.value = true
   error.value = null
   try {
-    const agreement = await ensureCommentAgreement({ ui, prefs }, props.placeId)
+    const agreement = await ensureCommentAgreement({ ui, prefs, access }, props.placeId)
     if (agreement !== null) {
       credit.value = agreement.name
       await save(agreement, false)

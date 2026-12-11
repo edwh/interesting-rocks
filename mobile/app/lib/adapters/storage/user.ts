@@ -50,6 +50,17 @@ const THIS_DEVICE = '(SELECT value FROM sync_state WHERE key = ? LIMIT 1)'
 const OWNER = '(SELECT value FROM sync_state WHERE key = ? LIMIT 1)'
 /** A mark row the owner may push or the screens show: the owner's own, or one of no account (made before the rule). */
 const OWNERS_ROWS = `(account IS NULL OR account = ${OWNER})`
+/**
+ * The visit logs kept for later (lib/reports/drafts.ts): settings `reports.draft.<placeId>@<syncId>`, the empty text once
+ * dropped. Place ids never hold the mark, so the account is everything after it. Drafts kept by 0.6.0 have no mark and no
+ * account and are left alone here (they are claimed by an account first). Parameters, in order: the mark (DRAFT_ACCOUNT); the
+ * range and the mark (DRAFT_OF_AN_ACCOUNT).
+ */
+const DRAFT_MARK = '@'
+const DRAFT_FROM = 'reports.draft.'
+const DRAFT_TO = 'reports.draft/'
+const DRAFT_ACCOUNT = 'substr(key, instr(key, ?) + 1)'
+const DRAFT_OF_AN_ACCOUNT = '(key >= ? AND key < ? AND instr(key, ?) > 0 AND length(value) > 0)'
 
 const marks = (n: number): string => new Array(n).fill('?').join(', ')
 function chunked<T>(xs: readonly T[], size: number): T[][] {
@@ -509,6 +520,11 @@ class SqlUserStore implements UserStoreWithWipe {
       await tx.run(`INSERT OR IGNORE INTO accounts_aside(sync_id, since) SELECT DISTINCT account, ? FROM my_photos WHERE account IS NOT ${OWNER}`, [now, OWNER_KEY])
       await tx.run(`INSERT OR IGNORE INTO accounts_aside(sync_id, since) SELECT DISTINCT account, ? FROM my_places WHERE account IS NOT NULL AND account IS NOT ${OWNER}`, [now, OWNER_KEY])
       await tx.run(`INSERT OR IGNORE INTO accounts_aside(sync_id, since) SELECT DISTINCT account, ? FROM my_comments WHERE account IS NOT NULL AND account IS NOT ${OWNER}`, [now, OWNER_KEY])
+      // a visit log kept for later is its account's too (review 4, A3): the account is the part of its key after the mark
+      await tx.run(
+        `INSERT OR IGNORE INTO accounts_aside(sync_id, since) SELECT DISTINCT ${DRAFT_ACCOUNT}, ? FROM settings WHERE ${DRAFT_OF_AN_ACCOUNT} AND ${DRAFT_ACCOUNT} IS NOT ${OWNER}`,
+        [DRAFT_MARK, now, DRAFT_FROM, DRAFT_TO, DRAFT_MARK, DRAFT_MARK, OWNER_KEY],
+      )
       await tx.run('UPDATE accounts_aside SET since = ? WHERE since IS NULL', [now])
       await tx.run(`DELETE FROM accounts_aside WHERE sync_id IS ${OWNER}`, [OWNER_KEY])
       const old = await tx.all<{ sync_id: string }>('SELECT sync_id FROM accounts_aside WHERE since <= ? ORDER BY sync_id LIMIT 500', [now - maxAgeMs])
@@ -520,6 +536,8 @@ class SqlUserStore implements UserStoreWithWipe {
         await tx.run('DELETE FROM my_photos WHERE account = ?', [id])
         await tx.run('DELETE FROM my_places WHERE account = ?', [id])
         await tx.run('DELETE FROM my_comments WHERE account = ?', [id])
+        // its kept drafts are emptied (the settings table has no delete); their photo files go by PhotoOutbox.sweepFiles
+        await tx.run(`UPDATE settings SET value = ? WHERE ${DRAFT_OF_AN_ACCOUNT} AND ${DRAFT_ACCOUNT} = ?`, ['', DRAFT_FROM, DRAFT_TO, DRAFT_MARK, DRAFT_MARK, id])
         await tx.run('DELETE FROM accounts_aside WHERE sync_id = ?', [id])
       }
       return old.length

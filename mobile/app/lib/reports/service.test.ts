@@ -10,7 +10,8 @@ const ID = '01a25518-8500-7c3a-9d4e-5a1b2c3d4e51'
 const AT: Presence = { band: 'at', distanceM: 25, accuracyM: 10 }
 
 async function ready(h: Harness, edit: (d: ReturnType<typeof newDraftState>) => void = () => undefined) {
-  const s = newDraftState({ id: ID, place: PLACE, day: '2026-12-08', nowMs: NOW })
+  // kept by the account signed in (review 4, A3: a draft is the account's that kept it)
+  const s = { ...newDraftState({ id: ID, place: PLACE, day: '2026-12-08', nowMs: NOW }), account: h.state.account }
   s.draft = { ...s.draft, outcome: 'found', condition: 'fair', note: 'Moss on the lower half.' }
   edit(s)
   await h.service.drafts.put(s)
@@ -44,7 +45,7 @@ describe('ReportsService.openDraft: one draft per place, one id per report', () 
     const a = await h.service.openDraft(PLACE, '2026-12-08')
     await h.service.saveDraft({ ...a, draft: { ...a.draft, outcome: 'found' } }, true)
     await h.service.saveDraft(a, false)
-    expect(await h.service.drafts.get(PLACE.id)).toBeNull()
+    expect(await h.service.drafts.get(PLACE.id, h.state.account)).toBeNull()
     expect(await h.service.list()).toEqual([])
   })
 })
@@ -57,7 +58,7 @@ describe('ReportsService.submit: the one tap of the sheet', () => {
     expect(r).toEqual({ kind: 'sent' })
     expect(h.server.createCalls).toEqual([ID])
     expect((await rowOf(h))?.state).toBe('sent')
-    expect(await h.service.drafts.get(PLACE.id)).toBeNull()
+    expect(await h.service.drafts.get(PLACE.id, h.state.account)).toBeNull()
   })
 
   it('AU-REPORTS-03 the report carries the presence band and rounded numbers, and no coordinate of the person unless a fix is given (AU-REPORTS-17) [REQ-14]', async () => {
@@ -75,7 +76,7 @@ describe('ReportsService.submit: the one tap of the sheet', () => {
     expect((await rowOf(h))?.state).toBe('queued')
     expect(h.server.createCalls).toEqual([])
     expect(h.triggers).toContain('enqueue')
-    expect(await h.service.drafts.get(PLACE.id)).toBeNull()
+    expect(await h.service.drafts.get(PLACE.id, h.state.account)).toBeNull()
   })
 
   it('AU-REPORTS-05 signed out: nothing is written and nothing sent; the answer is that sign-in is needed (I-25) [REQ-08][REQ-09]', async () => {
@@ -99,12 +100,12 @@ describe('ReportsService.submit: the one tap of the sheet', () => {
     const s = await h.service.openDraft(PLACE, '2026-12-08')
     s.draft = { ...s.draft, outcome: 'found', note: 'Lovely' }
     await h.service.saveDraft(s, true)
-    expect(await h.service.drafts.get(PLACE.id)).toBeNull()
+    expect(await h.service.drafts.get(PLACE.id, h.state.account)).toBeNull()
     expect(await h.service.list()).toEqual([])
     // Signed in, the same draft is kept.
     h.state.signedIn = true
     await h.service.saveDraft(s, true)
-    expect(await h.service.drafts.get(PLACE.id)).not.toBeNull()
+    expect(await h.service.drafts.get(PLACE.id, h.state.account)).not.toBeNull()
   })
 
   it('AU-REPORTS-07 a lost answer keeps it queued, and the retry sends the same id so the server holds one report [REQ-08]', async () => {
@@ -132,7 +133,7 @@ describe('ReportsService.submit: the one tap of the sheet', () => {
     const r = await h.service.submit(await ready(h), AT)
     expect(r).toMatchObject({ kind: 'refused', text: 'You have already sent five reports about this place today.' })
     expect(await rowOf(h)).toBeNull()
-    expect((await h.service.drafts.get(PLACE.id))?.draft.note).toBe('Moss on the lower half.')
+    expect((await h.service.drafts.get(PLACE.id, h.state.account))?.draft.note).toBe('Moss on the lower half.')
   })
 
   it('AU-REPORTS-10 a 401 keeps the report queued and says the person was signed out, losing nothing [REQ-07][REQ-08]', async () => {
@@ -158,7 +159,7 @@ describe('ReportsService.submit: the one tap of the sheet', () => {
     const r = await h.service.submit(s, AT)
     expect(r).toMatchObject({ kind: 'invalid', issue: 'not_looked_needs_text' })
     expect(await rowOf(h)).toBeNull()
-    expect(await h.service.drafts.get(PLACE.id)).not.toBeNull()
+    expect(await h.service.drafts.get(PLACE.id, h.state.account)).not.toBeNull()
   })
 
   it('AU-REPORTS-13 no outcome is refused before anything is written [REQ-08]', async () => {
@@ -182,7 +183,7 @@ describe('ReportsService.submit: the one tap of the sheet', () => {
   it('AU-REPORTS-15 a report is not sent while the user database is not open: nothing is lost, the person is told [REQ-08]', async () => {
     const h = await makeHarness({ outboxReady: false })
     expect(await h.service.submit(await ready(h), AT)).toEqual({ kind: 'unavailable' })
-    expect(await h.service.drafts.get(PLACE.id)).not.toBeNull()
+    expect(await h.service.drafts.get(PLACE.id, h.state.account)).not.toBeNull()
   })
 
   it('AU-REPORTS-16 a corrected position and a pin-wrong detail are sent as parts, with no person coordinates [REQ-08][REQ-14]', async () => {
@@ -251,7 +252,7 @@ describe('ReportsService.list: My reports', () => {
     await h.service.submit(await ready(h), AT)
     h.clock.advance(60000)
     const second = '01a25518-8500-7c3a-9d4e-5a1b2c3d4e52'
-    const d = newDraftState({ id: second, place: { ...PLACE, id: 'wells-2', name: 'Holy well' }, day: '2026-12-07', nowMs: h.clock.now() })
+    const d = { ...newDraftState({ id: second, place: { ...PLACE, id: 'wells-2', name: 'Holy well' }, day: '2026-12-07', nowMs: h.clock.now() }), account: h.state.account }
     d.draft = { ...d.draft, outcome: 'not_found', gone: true }
     await h.service.drafts.put(d)
     const items = await h.service.list()
@@ -275,7 +276,7 @@ describe('ReportsService.list: My reports', () => {
   it('AU-REPORTS-32 a report the server refused for good shows failed with its reason in plain words [REQ-08]', async () => {
     const h = await makeHarness()
     await h.service.drafts.put(await ready(h))
-    const s = (await h.service.drafts.get(PLACE.id))!
+    const s = (await h.service.drafts.get(PLACE.id, h.state.account))!
     h.server.createFails = serverError(422, 'invalid', { reason: 'move_too_far' })
     // Written by the outbox directly so the failed row stays (the sheet would have removed it).
     const row = await makeFailedRow(h, s.id)
@@ -293,8 +294,8 @@ describe('ReportsService.list: My reports', () => {
 
 /** Queues the draft's report and lets the server refuse it for good, leaving the failed row in place. */
 async function makeFailedRow(h: Harness, id: string): Promise<string> {
-  const s = (await h.service.drafts.get(PLACE.id))!
-  await h.service.drafts.drop(PLACE.id)
+  const s = (await h.service.drafts.get(PLACE.id, h.state.account))!
+  await h.service.drafts.drop(PLACE.id, h.state.account)
   const built = buildReport(s.draft, { id: s.id, place: s.place, day: s.day, client: { app: '1.0.0', platform: 'android' } }, h.clock.now())
   if (!built.ok) throw new Error('not valid')
   await h.outbox.enqueue(built.report)
@@ -385,9 +386,9 @@ describe('ReportsService: withdraw and delete', () => {
     const h = await makeHarness()
     const s = await ready(h)
     const undo = await h.service.remove(s.id)
-    expect(await h.service.drafts.get(PLACE.id)).toBeNull()
+    expect(await h.service.drafts.get(PLACE.id, h.state.account)).toBeNull()
     await undo!()
-    expect((await h.service.drafts.get(PLACE.id))?.id).toBe(ID)
+    expect((await h.service.drafts.get(PLACE.id, h.state.account))?.id).toBe(ID)
   })
 
   it('AU-REPORTS-54 a failed report is deleted and Undo puts it back as failed [REQ-08]', async () => {
@@ -432,6 +433,41 @@ describe('ReportsService: one phone, two accounts (decision I-36)', () => {
     expect((await h.service.list()).map((i) => i.id)).toEqual([ID])
     await h.service.sendQueued()
     expect((await rowOf(h))?.state).toBe('sent')
+  })
+
+  it('AU-REPORTS-58 a visit log kept for later is the account\'s that kept it: the next account to sign in neither sees, opens, overwrites nor sends it, and it is back for its own account (review 4, A3) [REQ-14][REQ-08]', async () => {
+    const h = await makeHarness({ online: false })
+    // the first person keeps a visit log with a note for later
+    const first = await h.service.openDraft(PLACE, '2026-12-08')
+    expect(first.account).toBe('acct-1')
+    await h.service.saveDraft({ ...first, draft: { ...first.draft, outcome: 'found', note: 'The first person\'s note.' } }, true)
+    expect((await h.service.list()).map((i) => i.id)).toEqual([first.id])
+    // signed out: still theirs on the list (signing out hides nothing, as for reports)
+    h.state.signedIn = false
+    expect((await h.service.list()).map((i) => i.id)).toEqual([first.id])
+    // the second person signs in on the same phone
+    h.state.account = 'acct-2'
+    h.state.signedIn = true
+    h.state.online = true
+    expect(await h.service.list()).toEqual([])
+    expect(await h.service.forPlace(PLACE.id)).toEqual([])
+    const second = await h.service.openDraft(PLACE, '2026-12-08')
+    expect(second.id).not.toBe(first.id)
+    expect(second.draft.note).toBe('')
+    expect(second.account).toBe('acct-2')
+    expect(await h.service.remove(first.id)).toBeNull()
+    // the second person keeps their own for the same place: the first person's is not overwritten
+    await h.service.saveDraft({ ...second, draft: { ...second.draft, note: 'The second person\'s note.' } }, true)
+    // the first person's draft, sent while the second is signed in, is not written or sent
+    const kept = (await h.service.drafts.get(PLACE.id, 'acct-1'))!
+    expect(await h.service.submit(kept, AT)).toEqual({ kind: 'needs_signin' })
+    expect(await h.user.getReport(first.id)).toBeNull()
+    expect(h.server.createCalls).toEqual([])
+    // the first person again: their own draft, as they left it
+    h.state.account = 'acct-1'
+    const back = await h.service.openDraft(PLACE, '2026-12-08')
+    expect(back).toMatchObject({ id: first.id, account: 'acct-1', draft: { note: 'The first person\'s note.' } })
+    expect((await h.service.list()).map((i) => i.id)).toEqual([first.id])
   })
 
   it('AU-REPORTS-57 Undo of a deleted report puts it back under the account it was written under [REQ-08]', async () => {

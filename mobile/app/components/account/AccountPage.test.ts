@@ -28,11 +28,12 @@ const DEVICES = [
   { id: 'd1', label: 'Pixel 8', platform: 'android', createdDay: '2026-12-08', lastSeenDay: '2026-12-08', current: true },
 ]
 
+/** The syncId of the account signed in, or a stand-in when nobody is. */
+const me = (): string => h.side.account()?.syncId ?? 'nobody'
+
 async function setup(o: { serverUrl?: string; signIn?: boolean; photos?: boolean; comments?: boolean; agreement?: unknown; commentAgreement?: unknown } = {}) {
   h = await harness({ serverUrl: o.serverUrl ?? SERVER, deps: { ...(o.photos ? { forcePhotos: true } : {}), ...(o.comments ? { forceComments: true } : {}) } })
   app = makeTestApp({ ...h.fake.services })
-  if (o.agreement !== undefined) await h.fake.services.prefs.set(AGREEMENT_PREF, o.agreement)
-  if (o.commentAgreement !== undefined) await h.fake.services.prefs.set(COMMENT_AGREEMENT_PREF, o.commentAgreement)
   const account = useAccountStore(app.pinia)
   account.attach(h.side)
   await h.side.start()
@@ -43,6 +44,11 @@ async function setup(o: { serverUrl?: string; signIn?: boolean; photos?: boolean
     h.fake.fakes.clock.advance(3000)
     await settle(h)
   }
+  // An agreement is the account's that made it (review 4, A2): one given without an account is made the signed-in account's;
+  // one that names an account (or says `account: undefined`, as 0.6.0 kept them) is kept as given.
+  const own = (r: unknown): unknown => (r !== null && typeof r === 'object' && !('account' in r) ? { ...r, account: me() } : r)
+  if (o.agreement !== undefined) await h.fake.services.prefs.set(AGREEMENT_PREF, own(o.agreement))
+  if (o.commentAgreement !== undefined) await h.fake.services.prefs.set(COMMENT_AGREEMENT_PREF, own(o.commentAgreement))
   let devices = [...DEVICES]
   h.handlers.push((r, path) => {
     if (path === '/v1/me/devices') return json(200, { devices })
@@ -160,7 +166,15 @@ describe('AccountPage', () => {
     await w.get('[data-testid=account-credit-done]').trigger('click')
     await flush()
     expect(w.get('[data-testid=account-credit-name]').text()).toBe(t('account.credit_name', { name: 'Jo O’Neill' }))
-    expect(await app.services.prefs.get(AGREEMENT_PREF, null)).toEqual({ ...AGREED, name: 'Jo O’Neill' })
+    expect(await app.services.prefs.get(AGREEMENT_PREF, null)).toEqual({ ...AGREED, name: 'Jo O’Neill', account: me() })
+  })
+
+  it('CT-ACCOUNT-18 an agreement kept by another account on this phone, or by 0.6.0 with no account, shows no name in Account, and Change has nothing to write [REQ-22][REQ-14]', async () => {
+    const other = await setup({ photos: true, comments: true, agreement: { ...AGREED, name: 'Ann Example', account: 'sync-someone-else' }, commentAgreement: { ...COMMENT_AGREED, name: 'Ann Example', account: 'sync-someone-else' } })
+    expect(other.w.find('[data-testid=account-credit]').exists()).toBe(false)
+    expect(other.w.text()).not.toContain('Ann Example')
+    const old = await setup({ photos: true, agreement: { ...AGREED, account: undefined } })
+    expect(old.w.find('[data-testid=account-credit]').exists()).toBe(false)
   })
 
   it('CT-PHOTO-03 with photos off (or never said by the server), Account is as before photos, an agreement kept or not [REQ-22]', async () => {
@@ -183,7 +197,7 @@ describe('AccountPage', () => {
     await w.get('[data-testid=account-credit-done]').trigger('click')
     await flush()
     expect(w.get('[data-testid=account-credit-name]').text()).toBe(t('account.credit_name', { name: 'Jo B.' }))
-    expect(await app.services.prefs.get(COMMENT_AGREEMENT_PREF, null)).toEqual({ ...COMMENT_AGREED, name: 'Jo B.' })
+    expect(await app.services.prefs.get(COMMENT_AGREEMENT_PREF, null)).toEqual({ ...COMMENT_AGREED, name: 'Jo B.', account: me() })
     expect(await app.services.prefs.get(AGREEMENT_PREF, null)).toBeNull()
 
     // both agreements kept: the one name goes into both
@@ -192,8 +206,8 @@ describe('AccountPage', () => {
     await both.w.get('[data-testid=account-credit-input]').setValue('Ada L.')
     await both.w.get('[data-testid=account-credit-done]').trigger('click')
     await flush()
-    expect(await app.services.prefs.get(AGREEMENT_PREF, null)).toEqual({ ...AGREED, name: 'Ada L.' })
-    expect(await app.services.prefs.get(COMMENT_AGREEMENT_PREF, null)).toEqual({ ...COMMENT_AGREED, name: 'Ada L.' })
+    expect(await app.services.prefs.get(AGREEMENT_PREF, null)).toEqual({ ...AGREED, name: 'Ada L.', account: me() })
+    expect(await app.services.prefs.get(COMMENT_AGREEMENT_PREF, null)).toEqual({ ...COMMENT_AGREED, name: 'Ada L.', account: me() })
   })
 
   it('CT-COMMENT-05 with photos and comments off, no name row, whichever agreement is kept [REQ-22]', async () => {

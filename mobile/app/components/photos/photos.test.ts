@@ -35,7 +35,7 @@ const photo = (w = 2048, h = 1536): CaptureResult => ({
 })
 
 async function agreed(env: StoreEnv, name = 'Jo Bloggs'): Promise<Agreement> {
-  const a: Agreement = { version: PHOTO_AGREEMENT_VERSION, atMs: env.fakes.clock.now() - 1000, name }
+  const a: Agreement = { version: PHOTO_AGREEMENT_VERSION, atMs: env.fakes.clock.now() - 1000, name, account: ACCOUNT }
   await env.services.prefs.set(AGREEMENT_PREF, a)
   return a
 }
@@ -92,7 +92,7 @@ describe('the photo agreement (CT-PHOTO-01)', () => {
     await w.get('[data-testid="photo-agree-name"]').setValue('Jo Bloggs')
     await w.get('[data-testid="photo-agree-yes"]').trigger('click')
     await flushPromises()
-    const want = { version: PHOTO_AGREEMENT_VERSION, atMs: env.fakes.clock.now(), name: 'Jo Bloggs' }
+    const want = { version: PHOTO_AGREEMENT_VERSION, atMs: env.fakes.clock.now(), name: 'Jo Bloggs', account: ACCOUNT }
     expect(await env.services.prefs.get(AGREEMENT_PREF, null)).toEqual(want)
     expect(answers).toEqual([want])
     expect(w.emitted('close')).toHaveLength(1)
@@ -114,7 +114,7 @@ describe('the photo agreement (CT-PHOTO-01)', () => {
 
   it('CT-PHOTO-01 when the rules changed (an older version kept) it says so and offers the name kept [REQ-22]', async () => {
     const env = await makeStoreEnv({ photos: true })
-    await env.services.prefs.set(AGREEMENT_PREF, { version: 0, atMs: 1, name: 'Jo Bloggs' })
+    await env.services.prefs.set(AGREEMENT_PREF, { version: 0, atMs: 1, name: 'Jo Bloggs', account: ACCOUNT })
     const w = keep(mount(PhotoAgreeLayer, { props: {}, global: env.global }))
     await flushPromises()
     expect(w.get('[data-testid="photo-agree-changed"]').text()).toBe(t('photo_agree.changed'))
@@ -136,7 +136,7 @@ describe('the Photos row of Log a visit (CT-PHOTO-02)', () => {
     expect(w.findAll('[data-testid="log-photo"]')).toHaveLength(0)
     // agreed: the camera opens next and the photo is added
     await w.get('[data-testid="log-photo-take"]').trigger('click')
-    await answerAgreement({ version: PHOTO_AGREEMENT_VERSION, atMs: 1, name: 'Jo Bloggs' })
+    await answerAgreement({ version: PHOTO_AGREEMENT_VERSION, atMs: 1, name: 'Jo Bloggs', account: ACCOUNT })
     await vi.waitFor(() => expect(w.findAll('[data-testid="log-photo"]')).toHaveLength(1))
     expect(env.fakes.capture.calls).toEqual(['camera'])
   })

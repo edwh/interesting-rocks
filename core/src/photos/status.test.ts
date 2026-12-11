@@ -66,18 +66,18 @@ describe('what a person is told about their own photo (photos.md section 2 step 
 
   it('CU-PHOTO-03 the agreement is asked for before the first photo and again when its version rises; it records version, time and name [REQ-22]', () => {
     expect(PHOTO_AGREEMENT_VERSION).toBe(1)
-    expect(needsAgreement(null)).toBe(true)
-    expect(needsAgreement(undefined)).toBe(true)
-    expect(needsAgreement('yes')).toBe(true)
-    const a = makeAgreement(' Jo Bloggs ', 1796727000000)
-    expect(a).toEqual({ ok: true, agreement: { version: PHOTO_AGREEMENT_VERSION, atMs: 1796727000000, name: 'Jo Bloggs' } })
+    expect(needsAgreement(null, 'sync-a')).toBe(true)
+    expect(needsAgreement(undefined, 'sync-a')).toBe(true)
+    expect(needsAgreement('yes', 'sync-a')).toBe(true)
+    const a = makeAgreement(' Jo Bloggs ', 1796727000000, 'sync-a')
+    expect(a).toEqual({ ok: true, agreement: { version: PHOTO_AGREEMENT_VERSION, atMs: 1796727000000, name: 'Jo Bloggs', account: 'sync-a' } })
     if (!a.ok) return
-    expect(needsAgreement(a.agreement)).toBe(false)
-    expect(needsAgreement({ ...a.agreement, version: PHOTO_AGREEMENT_VERSION - 1 })).toBe(true)
-    expect(needsAgreement(a.agreement, PHOTO_AGREEMENT_VERSION + 1)).toBe(true) // the rules changed: ask again
-    expect(needsAgreement({ ...a.agreement, name: 'x' })).toBe(true) // a name the rules refuse: ask again
-    expect(needsAgreement({ version: 1, name: 'Jo Bloggs' })).toBe(true) // no time
-    expect(makeAgreement('jo@example.org', 1)).toEqual({ ok: false, reason: 'bad_format' })
+    expect(needsAgreement(a.agreement, 'sync-a')).toBe(false)
+    expect(needsAgreement({ ...a.agreement, version: PHOTO_AGREEMENT_VERSION - 1 }, 'sync-a')).toBe(true)
+    expect(needsAgreement(a.agreement, 'sync-a', PHOTO_AGREEMENT_VERSION + 1)).toBe(true) // the rules changed: ask again
+    expect(needsAgreement({ ...a.agreement, name: 'x' }, 'sync-a')).toBe(true) // a name the rules refuse: ask again
+    expect(needsAgreement({ version: 1, name: 'Jo Bloggs', account: 'sync-a' }, 'sync-a')).toBe(true) // no time
+    expect(makeAgreement('jo@example.org', 1, 'sync-a')).toEqual({ ok: false, reason: 'bad_format' })
   })
 
   it('CU-PHOTO-03 the credit name: 2 to 40 letters, digits, spaces and . - \', no email and no web address [REQ-22]', () => {

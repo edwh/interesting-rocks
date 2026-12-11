@@ -518,7 +518,8 @@ export interface UserStore {
   /**
    * Housekeeping: notes when each account other than the owner was first seen put aside (its shelf or its reports), and removes
    * the shelf and the reports of every account put aside for longer than `maxAgeMs` (it never signed in here again). Returns
-   * how many accounts were removed.
+   * how many accounts were removed. The visit logs kept for later (settings `reports.draft.<placeId>@<syncId>`) count as their
+   * account's rows and are emptied with them (review 4, A3).
    */
   pruneAside(now: number, maxAgeMs: number): Promise<number>
 

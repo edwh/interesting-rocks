@@ -28,11 +28,11 @@ import { useSettingsStore } from '~/stores/settings'
 import { discardGuard, useUiStore, type DialogAnswer } from '~/stores/ui'
 import LogVisitForm from './LogVisitForm.vue'
 import LogPhotos from '~/components/photos/LogPhotos.vue'
-import { AGREEMENT_PREF, needsAgreement, type PhotoAgreement } from '@rocks/core/photos'
+import type { PhotoAgreement } from '@rocks/core/photos'
 import { photoFileName, type CaptureSource } from '@rocks/core/ports'
-import { newReportId } from '@rocks/core/reports'
 import { capturePhoto, type DraftPhoto } from '~/lib/photos/captureFlow'
-import { MAX_LOG_PHOTOS, ensureAgreement, photoLine, queuePhotos, type LogPhotoView } from '~/lib/photos/logPhotos'
+import { MAX_LOG_PHOTOS, ensureAgreement, handOverPhotos, keptAgreement, photoLine, type LogPhotoView } from '~/lib/photos/logPhotos'
+import type { PhotoHandOver } from '~/lib/reports/service'
 
 const props = defineProps<{ placeId?: string; layerKey?: string; origin?: 'sheet' | 'notification'; place?: LogPlace }>()
 const emit = defineEmits<{ close: [] }>()
@@ -95,14 +95,17 @@ watch(place, (p) => {
 function onChange(next: DraftState): void {
   state.value = next
   error.value = null
-  persist()
+  void persist()
 }
-/** Keeps the draft as it is now, with its photos named (decision of build step 9: "Keep for later" keeps them). */
-function persist(): void {
+/**
+ * Keeps the draft as it is now, with its photos named (decision of build step 9: "Keep for later" keeps them). Resolves once it
+ * is kept. Nothing once Save has written the report (`finished`): the draft that keeps its photos stands in its place.
+ */
+function persist(): Promise<void> {
   const s = state.value
-  if (s === null) return
+  if (s === null || finished) return Promise.resolve()
   const kept = withPhotos(s)
-  void keep(() => reports.saveDraft(kept, isEntered(kept.draft) || (kept.photos?.length ?? 0) > 0))
+  return keep(() => reports.saveDraft(kept, isEntered(kept.draft) || (kept.photos?.length ?? 0) > 0))
 }
 const entered = (): boolean => !finished && state.value !== null && (isEntered(state.value.draft) || draftPhotos.value.length > 0)
 
@@ -168,8 +171,10 @@ async function addPhoto(source: CaptureSource): Promise<void> {
   }
   capturing.value = true
   try {
-    if ((await ensureAgreement(prefs, openAgreement)) === null) return
+    if ((await ensureAgreement(prefs, access.accountId(), openAgreement)) === null) return
     mockFix.value = await readMock()
+    // the photo's id from the clock corrected by the server's offset, as the report's (review 4, A1 c)
+    const pid = await reports.newId()
     const p = await capturePhoto(source, {
       capture,
       confirm: (spec) => ui.confirm(spec),
@@ -177,21 +182,23 @@ async function addPhoto(source: CaptureSource): Promise<void> {
       openSettings: () => alerts.openSettings({ target: 'app' }),
       fix: () => ({ fix: latestFix(), permission: location.permission }),
       now: () => clock.now(),
-      newId: () => newReportId(clock.now(), Math.random),
+      newId: () => pid,
       sendDefault: sendFix.value,
       takenDay: s.day,
       log,
     })
     if (p === null) return
     if (canMakeUrls()) photoUrls.set(p.id, URL.createObjectURL(p.data instanceof Blob ? p.data : new Blob([await p.data.arrayBuffer()])))
+    // The kept draft names the photo before its file is written (review 4, A1): a file is never on the phone unnamed, so the
+    // start-up sweep cannot take it whenever the app is stopped. A name whose file never came is skipped when read back.
+    await restorePhotos()
+    draftPhotos.value = [...draftPhotos.value, p]
+    await persist()
     try {
       await photoFiles.write(photoFileName(p.id), p.data)
     } catch (e) {
       log.warn('photos', 'a photo of the visit log could not be kept on the phone', { error: e instanceof Error ? e.name : 'error' })
     }
-    await restorePhotos()
-    draftPhotos.value = [...draftPhotos.value, p]
-    persist()
   } catch (e) {
     log.warn('photos', 'a photo could not be added', { error: String(e) })
     ui.toast(t('photo.read_failed'))
@@ -208,27 +215,31 @@ function removePhoto(pid: string): void {
   dropPhotoUrl(pid)
   draftPhotos.value = draftPhotos.value.filter((p) => p.id !== pid)
   tooMany.value = false
-  void photoFiles.remove(photoFileName(pid)).catch((e: unknown) => log.warn('photos', 'a photo file could not be deleted', { error: String(e) }))
-  persist()
+  // the draft stops naming it first, then its file goes
+  void persist().then(() => photoFiles.remove(photoFileName(pid))).catch((e: unknown) => log.warn('photos', 'a photo file could not be deleted', { error: String(e) }))
 }
 function setPhotoSend(pid: string, on: boolean): void {
   draftPhotos.value = draftPhotos.value.map((p) => (p.id === pid ? { ...p, send: on } : p))
-  persist()
+  void persist()
 }
 
-/** Save report has queued the report: its photos follow it, in the order they were added (photos.md section 2 step 1). */
-async function queueDraftPhotos(s: DraftState): Promise<void> {
-  const list = draftPhotos.value
-  const outbox = access.photos
-  const pl = place.value
-  if (list.length === 0 || outbox === null || pl === null || !photosOn.value) return
-  const agreement = await prefs.get<unknown>(AGREEMENT_PREF, null)
-  const failed =
-    needsAgreement(agreement)
-      ? list.map((p) => p.id)
-      : await queuePhotos(outbox, list, { report: { id: s.id, day: s.day, place: { id: pl.id, layer: pl.layer, name: pl.name, pos: pl.pos } }, agreement: agreement as PhotoAgreement }, log)
-  if (failed.length > 0) ui.toast(t('photo.read_failed'))
-  for (const p of list) dropPhotoUrl(p.id)
+/**
+ * Save report's photos (photos.md section 2 step 1; review 4, A1): the hand-over the reports service calls once the report is
+ * written, and before the kept draft that names the photos is let go; the photos it could not queue stay in that draft. The
+ * agreement of the account signed in is asked for then when that account has none that holds (another account agreed since,
+ * or the rules changed); "Not now" keeps the photos with the visit.
+ */
+const photoHandOver: PhotoHandOver = async (d, reportId) => {
+  const account = access.accountId()
+  let agreement = await keptAgreement(prefs, account)
+  if (agreement === null && photosOn.value && access.photos !== null) {
+    const answer = await openAgreement()
+    agreement = answer !== null && answer.account === account ? answer : null
+  }
+  return handOverPhotos({ outbox: access.photos, on: photosOn.value, agreement, files: photoFiles, memory: (pid) => draftPhotos.value.find((p) => p.id === pid)?.data ?? null, log }, d, reportId)
+}
+function forgetSheetPhotos(): void {
+  for (const p of draftPhotos.value) dropPhotoUrl(p.id)
   draftPhotos.value = []
 }
 
@@ -371,13 +382,19 @@ async function onSend(): Promise<void> {
   error.value = null
   try {
     await saving
+    // the draft as it is now, with every photo the sheet holds (those added since it was last kept too): what Save writes,
+    // hands over, and puts back if the server refuses the report for good
+    const atSave = withPhotos(s)
     mockFix.value = await readMock()
     const now = clock.now()
-    const r = await reports.submit(s, presenceAt(now), { fix: fixAt(now), sendFix: sendFix.value })
+    const r = await reports.submit(atSave, presenceAt(now), { fix: fixAt(now), sendFix: sendFix.value }, photoHandOver)
     if (r.kind === 'sent' || r.kind === 'saved') {
-      await queueDraftPhotos(s)
+      forgetSheetPhotos()
       await markVisited(s)
     }
+    // kept because the app is too old: the report is written and its photos wait in their own kept draft; the sheet keeps
+    // nothing more and closes without asking
+    if (r.kind === 'refused' && r.code === 'upgrade_required') finished = true
     const act = afterSubmit(r)
     if (act.close) {
       finished = true
