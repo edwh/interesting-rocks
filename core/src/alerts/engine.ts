@@ -398,7 +398,7 @@ export class AlertEngine {
       // the step's own speed: the stated one, else worked out over a step neither too short nor too long, else unknown
       const vOwn = f.speedMps !== null ? f.speedMps : dt >= p.drivingStepMinMs && dt <= p.speedResetGapMs ? (d * 1000) / dt : null
       if (vOwn !== null) this.fastSteps = vOwn > p.drivingRideMps ? this.fastSteps + 1 : 0
-      let notWalking = gapUnknown || this.fastSteps >= 2 || (this.speedSmooth !== null && this.speedSmooth > p.speedGateMps)
+      let notWalking = this.fastSteps >= 2 || (this.speedSmooth !== null && this.speedSmooth > p.speedGateMps)
       let wAge = 0
       let wDist = 0
       const from = this.walkFrom
@@ -409,8 +409,9 @@ export class AlertEngine {
       }
       if (notWalking || from === null) {
         this.walkFrom = here // a walk can only begin here
-      } else if (!(vOwn !== null && vOwn > p.drivingRideMps) && wAge >= p.drivingWindowMs && wDist >= p.drivingWalkM) {
-        this.driving = false // walked: 80 m from where the walk began, at a walker's pace, at a fix not itself fast
+      } else if (!gapUnknown && !(vOwn !== null && vOwn > p.drivingRideMps) && wAge >= p.drivingWindowMs && wDist >= p.drivingWalkM) {
+        // walked: 80 m from where the walk began, at a walker's pace, at a fix neither fast itself nor of unknown speed
+        this.driving = false
       }
       this.holdCheck(f.elapsedMs)
       if (!this.driving) {

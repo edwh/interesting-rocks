@@ -52,7 +52,7 @@ export interface Policy {
   drivingWalkM: number
   /** ...as does this long after the last fast travel, unless fast travel has been seen and not yet confirmed... */
   drivingHoldMs: number
-  /** ...and travel over the gate starts the hold again only this long after the last travel over the latch speed. */
+  /** ...and travel over the gate starts the hold again only within this long of the last travel over the latch speed. */
   drivingMaxHoldMs: number
   jumpSpeedMps: number
   jumpWindowMs: number

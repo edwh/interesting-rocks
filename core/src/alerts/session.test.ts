@@ -350,4 +350,36 @@ describe('the while-open session (alerts.md section 9)', () => {
     await almost.session.start()
     expect(almost.session.quietForSpeed).toBe(true)
   })
+
+  // trips.md 6.2, fourth version (review 5's third round, N3): after a shorter pause the five minutes run in real time,
+  // whether or not the page's own clock ran while the phone slept.
+  it('CU-ALERT-294 review 5 N3: parked, the phone locked, the app opened at the place 4 min 40 s later: told five minutes after the last fast travel by the wall clock, whether the page clock stood still or not (as third built, 570 s after parking when it stood still) [REQ-12] [REQ-21]', async () => {
+    const drive = async () => {
+      const s = setup()
+      await s.session.start()
+      for (let t = 0; t <= 20000; t += 5000) await s.feed(t, 385 - (13 * t) / 1000, { accuracyM: 10, speedMps: 13 }) // latched at t = 20 s
+      await s.feed(25000, 120, { accuracyM: 10, speedMps: 1 })
+      await s.feed(30000, 115, { accuracyM: 10, speedMps: 0 }) // parked; the last fast travel was at t = 20 s
+      s.session.stop()
+      return s
+    }
+    /** Standing at the well after the pause, a fix every 5 s by the page clock from `t0`: wall seconds after the stop when told. */
+    const standing = async (s: Awaited<ReturnType<typeof drive>>, t0: number, wallAtT0: number) => {
+      await s.session.start()
+      expect(s.session.quietForSpeed).toBe(true)
+      for (let k = 0; k < 120; k++) {
+        await s.feed(t0 + 5000 * k, 60, { accuracyM: 10, speedMps: 0 })
+        if (s.cards.length > 0) return (wallAtT0 + 5000 * k) / 1000
+      }
+      return null
+    }
+    // the page clock stood still: 280 s by the wall, 0 by the page; told at the first fix 300 s after the last fast travel
+    const asleep = await drive()
+    asleep.sleep(280000)
+    expect(await standing(asleep, 30000, 280000)).toBe(290)
+    // the page clock ran: the same wall moment
+    const awake = await drive()
+    awake.setElapsed(310000)
+    expect(await standing(awake, 310000, 280000)).toBe(290)
+  })
 })
