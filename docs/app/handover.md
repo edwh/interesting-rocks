@@ -1,7 +1,7 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-11 December 2026, 03:33 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
+11 December 2026, 04:11 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
 first; the sections after it are the day's history and say when each was true.
 
 ## In one paragraph
@@ -23,7 +23,7 @@ pushed as `main` of the private repository (remote `app`). No advertisement is s
 approved the firm's advertising account, and until it does its consent kit offers no form for the app, so the app
 asks Google for nothing and the strip shows the app's own line.
 
-## Where it stands now (11 December, 03:33)
+## Where it stands now (11 December, 04:11)
 
 **Version 0.6.1 is live on both stores** (the corrections of review 4; item 3a of "Next" below;
 `requirements.md`, reading 38): Google Play since 02:19 on 11 December (production and open testing, all 178
@@ -380,12 +380,20 @@ the browser was signed out, and is not to be started again until the owner has s
    wrong before release** (`reviews/review-5-quiet-when-driving.md` on that branch; eight findings, all confirmed
    by the lead session): one bad position silenced a walker who had never driven, ordinary noise in the speed kept
    a walker quiet for many minutes after a drive, three seconds above 25 mph silenced a cyclist until a two-minute
-   stop, and a car stopped for over two minutes buzzed all the same. **The rule is replaced** (decision I-63, on
-   the branch; `trips.md` 6.2 there): driving begins after 20 seconds of net travel above 25 mph, and ends once the
-   person has walked 80 m, or five minutes after the last fast travel; the driving state starts empty whenever
-   watching starts. As of 02:50 on 11 December a fixer (`latch-fix`) is building that in both engines from tests
-   that fail first; then a fresh reviewer reads the corrected rule, then step 3 (the walk on the emulator; its
-   harness walks at 3 m/s, above the 2 m/s that counts as walking) and version 0.7.0. Trips proper are being built
+   stop, and a car stopped for over two minutes buzzed all the same. **The rule was replaced, reviewed again and replaced again** (decision I-63 and
+   `trips.md` 6.2, on the branch `quiet-driving-v3`, pushed to the private repository as a branch): the second
+   version (80 m walked in steps that were each at walking pace) failed on the ordinary wobble of positions; a
+   fresh reviewer measured that a place 60 m from the car was never told in 174 of 200 walks on Android and 200 of
+   200 on an iPhone. The third version judges the walk whole, starts the five minutes again with any travel above
+   13 mph, and keeps the driving state across a short pause of the app. It was measured with that reviewer's own
+   runs before being built twice: alerts back about a minute after the car stops, no place untold, nobody latched
+   who had not driven, no buzz at the lights of a slow town reached by a faster road. As of 04:11 on 11 December
+   the fixer (`latch-fix`) is building it in both engines (phase 2, in a checkout of its own); the walk on the
+   emulator (`latch-walk`, EM-ALERT-16) is being built on the second version's branch `quiet-driving` and is run
+   again on the third after the two are merged; then version 0.7.0 (no store answer changes; What's new says
+   "most traffic lights and car parks"). What the rule cannot know is listed in `trips.md` 6.2 with measured
+   figures: a drive all under 25 mph, a crawl at walking pace, a person who stays beside the parked car.
+   Trips proper are being built
    beside it on the branch `trips-build` (a checkout of its own; nothing of it ships before the trips release).
    As of 03:33 on 11 December: step 4 (words in ux.md and the catalogue, the notice's sentences, and fixtures
    recorded from the real route service: 37 requests, then 32 more with a filter on the places), step 5 (the pure
