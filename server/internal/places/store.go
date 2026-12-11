@@ -107,8 +107,10 @@ func PosJSON(lat5, lon5 int64) map[string]any {
 func DayOf(unix int64) string { return time.Unix(unix, 0).UTC().Format("2006-01-02") }
 
 // Own is the E40 item, what the sender sees of their own proposal in any state (and the download of their data):
-// { id, placeId, state, reason, layer, name, note, pos, fix, day, createdDay, decidedDay, final }, final being
-// {layer, name, pos} once the reviewer's values are written, else null.
+// { id, placeId, state, reason, layer, name, note, pos, fix, day, createdDay, decidedDay, final, agreement }, final
+// being {layer, name, pos} once the reviewer's values are written, else null, and agreement {version} the version of
+// the rules it was sent under (finding P4 of the review of 10 December 2026: under version 2 the note is published,
+// decision I-53, and a second phone must say so).
 func (it Item) Own() map[string]any {
 	pos := PosJSON(it.Lat5, it.Lon5)
 	pos["method"] = it.Method
@@ -118,6 +120,7 @@ func (it Item) Own() map[string]any {
 	m := map[string]any{
 		"id": it.ID, "placeId": it.PlaceID(), "state": it.State, "reason": it.Reason, "layer": it.Layer, "name": it.Name,
 		"note": it.Note, "pos": pos, "fix": nil, "day": it.SeenDay, "createdDay": DayOf(it.CreatedAt), "decidedDay": nil, "final": nil,
+		"agreement": map[string]any{"version": it.Agreement},
 	}
 	if it.Fix != nil {
 		fix := PosJSON(it.Fix.Lat5, it.Fix.Lon5)
@@ -144,8 +147,39 @@ const cols = `p.seq, p.id, p.user_id, p.layer, p.name, p.note, p.lat5, p.lon5, p
 	p.final_lat5, p.final_lon5, p.about, p.created_at, p.decided_at, p.decided_by, p.exported_in, p.removed_in, p.body_hash`
 
 // ReleaseSQL releases a row (section 4.6): the place stays, nothing of the person does. Its one argument is the seq.
-const ReleaseSQL = `UPDATE proposals SET user_id = NULL, note = NULL, fix_lat5 = NULL, fix_lon5 = NULL, fix_acc_m = NULL,
-	nearby = '[]', body_hash = x'', flags = 0 WHERE seq = ?`
+// Besides the person, the note, the phone's separate position, the nearby list and the hash, these go too (finding P8
+// of the review of 10 December 2026): where the reviewer moved the place, the position as sent (replaced by the final
+// one); the accuracy; the method (map from then on); the time of agreement (0); and the time created is cut to its
+// day. What stays is what the export publishes and the days.
+const ReleaseSQL = `UPDATE proposals SET ` + releaseSet + ` WHERE seq = ?`
+
+const releaseSet = `user_id = NULL, note = NULL, fix_lat5 = NULL, fix_lon5 = NULL, fix_acc_m = NULL,
+	nearby = '[]', body_hash = x'', flags = 0, lat5 = COALESCE(final_lat5, lat5), lon5 = COALESCE(final_lon5, lon5),
+	acc_m = NULL, method = 'map', agreed_at = 0, created_at = created_at - created_at % 86400`
+
+// releasedAgainSQL releases again every released row (user_id NULL: a deletion never relies on ON DELETE SET NULL,
+// it releases or deletes each row first) that still holds something a release now clears: a row an earlier version
+// released.
+const releasedAgainSQL = `UPDATE proposals SET ` + releaseSet + ` WHERE user_id IS NULL AND (note IS NOT NULL OR fix_lat5 IS NOT NULL
+	OR fix_lon5 IS NOT NULL OR fix_acc_m IS NOT NULL OR nearby <> '[]' OR length(body_hash) > 0 OR flags <> 0 OR acc_m IS NOT NULL
+	OR method <> 'map' OR agreed_at <> 0 OR created_at % 86400 <> 0 OR lat5 <> COALESCE(final_lat5, lat5) OR lon5 <> COALESCE(final_lon5, lon5))`
+
+// ReleaseLeftovers is the daily prune's part for released rows: one an earlier version released keeps no more than
+// a release now does. It says how many rows changed.
+func ReleaseLeftovers(ctx context.Context, db *store.DB) (n int64, err error) {
+	err = db.Tx(ctx, func(tx *sql.Tx) error {
+		res, e := tx.ExecContext(ctx, releasedAgainSQL)
+		if e != nil {
+			return e
+		}
+		n, e = res.RowsAffected()
+		return e
+	})
+	if err != nil {
+		return 0, fmt.Errorf("places: released rows: %w", err)
+	}
+	return n, nil
+}
 
 const (
 	qByID     = `SELECT ` + cols + ` FROM proposals p WHERE p.id = ?`

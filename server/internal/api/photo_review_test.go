@@ -551,7 +551,7 @@ func flagBy(h *testutil.Harness, d testutil.Device, key string, body map[string]
 }
 
 func TestPhotoFlags(t *testing.T) {
-	t.Run("SV-PHOTO-14 E34: any device reports an accepted photo once; three devices hide it until decided; keep shows it again and undo reopens; take down deletes its files; the rules of the body; 10 an hour per device [REQ-22]", func(t *testing.T) {
+	t.Run("SV-PHOTO-14 E34: any device reports an accepted photo once; devices of three accounts hide it until decided; keep shows it again and undo reopens; take down deletes its files; the rules of the body; 10 an hour per device [REQ-22]", func(t *testing.T) {
 		h, rv := photoReviewHarness(t)
 		a := rkAccount(h, alice)
 		k := uploadKey(t, h, a, 1)
@@ -561,6 +561,10 @@ func TestPhotoFlags(t *testing.T) {
 		for i := 1; i <= 5; i++ {
 			d = append(d, h.NewDeviceFrom(fmt.Sprintf("192.0.2.%d:1234", i)))
 		}
+		// d[0] and d[1] are signed in to accounts of their own: with the author's they make the three accounts that
+		// hide a photo (package hiding).
+		h.SignIn(d[0], "r1@example.org")
+		h.SignIn(d[1], "r2@example.org")
 		offensive := map[string]any{"reason": "offensive", "note": "  Rude words on the sign.  "}
 
 		if res := h.Do("POST", "/v1/photos/"+k+"/flags", "", offensive); res.Status != 401 {
@@ -717,7 +721,7 @@ func TestPhotoFlags(t *testing.T) {
 }
 
 func TestPhotoReviewOff(t *testing.T) {
-	t.Run("SV-PHOTO-03 with PHOTOS_ENABLED empty the review of photos does not exist: its routes are 404, /review has no photo tabs, the notice counts no photos and writes no photo state, the prune and the export do nothing new [REQ-22]", func(t *testing.T) {
+	t.Run("SV-PHOTO-03 with PHOTOS_ENABLED empty the review of photos does not exist: its routes are 404, /review has no photo tabs, the notice counts no photos and writes no photo state, the export adds nothing new, the prune still keeps the notice's promises and makes no folder [REQ-22]", func(t *testing.T) {
 		h, rv := noticeHarness(t)
 		a := rkAccount(h, alice)
 		for _, c := range [][2]string{{"GET", "/v1/review/photos"}, {"GET", "/v1/review/flags"}, {"POST", "/v1/review/photos/decisions"},
@@ -750,8 +754,10 @@ func TestPhotoReviewOff(t *testing.T) {
 		if err := h.Server.Prune(context.Background()); err != nil {
 			t.Fatal(err)
 		}
-		if n := h.SQLInt("SELECT count(*) FROM photos WHERE state = 'pending'"); n != 1 {
-			t.Fatal("off: the prune expired a photo")
+		// The prune runs whatever the switch says (finding P6 of the review of 10 December 2026): a row left from a time
+		// photos were on expires as the notice promises, and no folder is made for it.
+		if n := h.SQLInt("SELECT count(*) FROM photos WHERE state = 'expired'"); n != 1 {
+			t.Fatal("off: the prune did not expire a photo waiting 100 days")
 		}
 		if _, err := os.Stat(h.Cfg.PhotoDir); !os.IsNotExist(err) {
 			t.Fatal("off: the prune made the photo folder")

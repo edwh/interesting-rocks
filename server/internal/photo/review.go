@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"interestingrocks/internal/hiding"
 	"interestingrocks/internal/store"
 )
 
@@ -23,7 +24,6 @@ const (
 	PendingKept  = 90 * 24 * time.Hour // a photo nobody decided becomes expired
 	FlagsKept    = 180 * 24 * time.Hour
 	OrphanMinAge = time.Hour // a file younger than this may belong to an upload whose row is not stored yet
-	HideAt       = 3         // devices with open reports that hide a photo until it is decided
 )
 
 // RejectReasons are the reason codes of a reject (E37), in the order the review page offers them.
@@ -249,8 +249,8 @@ const clearSQL = `pos_lat5 = NULL, pos_lon5 = NULL, pos_acc_m = NULL, pos_from =
 //   - keep: an accepted photo's open reports are answered "kept" and it is shown again.
 //   - take_down: accepted to taken_down; its open reports are answered so; position and files go.
 //   - undo: the latest accept or keep within UndoWithin goes back (accepted to pending, kept reports to open, and
-//     the photo hidden again when HideAt devices still report it). A reject or a take-down cannot be undone: the
-//     files are gone.
+//     the photo's hidden mark worked out again by the one rule of package hiding, decision I-58). A reject or a
+//     take-down cannot be undone: the files are gone.
 //
 // hadFiles says whether the caller must now delete the photo's files (after the commit). A refusal is a
 // *DecisionError and changes nothing.
@@ -313,7 +313,9 @@ func Decide(ctx context.Context, db *store.DB, now time.Time, reviewerID int64, 
 			switch {
 			case kept.Valid && kept.Int64 >= since && (old.DecidedAt == nil || kept.Int64 >= *old.DecidedAt):
 				exec(`UPDATE photo_flags SET state = 'open', decided_at = NULL WHERE photo_seq = ? AND state = 'kept' AND decided_at = ?`, old.Seq, kept.Int64)
-				exec(`UPDATE photos SET hidden = ((SELECT count(*) FROM photo_flags WHERE photo_seq = ? AND state = 'open') >= ?) WHERE seq = ?`, old.Seq, HideAt, old.Seq)
+				if e == nil {
+					e = hiding.Photos.Item(ctx, tx, old.Seq)
+				}
 			case old.DecidedAt != nil && *old.DecidedAt >= since:
 				exec(`UPDATE photos SET state = 'pending', decided_at = NULL, decided_by = NULL WHERE seq = ?`, old.Seq)
 			default:

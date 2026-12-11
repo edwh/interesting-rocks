@@ -33,11 +33,14 @@ func init() {
 		}
 	})
 	RegisterPrune("places", func(ctx context.Context, s *Server) error {
-		if !s.Cfg.PlacesEnabled {
-			return nil
+		// A row released by an earlier version loses what a release now clears (finding P8 of the review of 10
+		// December 2026), whatever PLACES_ENABLED says; the expiry runs only while places are on.
+		released, err := places.ReleaseLeftovers(ctx, s.DB)
+		if err != nil || !s.Cfg.PlacesEnabled {
+			return err
 		}
 		n, err := places.ExpirePending(ctx, s.DB, s.Clock.Now())
-		s.log.Info("pruned", "step", "places", "expired", n)
+		s.log.Info("pruned", "step", "places", "expired", n, "released_again", released)
 		return err
 	})
 }
@@ -60,7 +63,12 @@ func (s *Server) reviewPlaceItem(ctx context.Context, it places.Item) (map[strin
 	m["item"] = strconv.FormatInt(it.Seq, 10)
 	m["author"] = s.handleOf(it.UserID)
 	m["dataVersion"] = it.DataVersion
-	m["agreement"] = map[string]any{"version": it.Agreement, "atDay": places.DayOf(it.AgreedAt)}
+	// A released row's time of agreement is gone (0): its day is null.
+	var atDay any
+	if it.AgreedAt != 0 {
+		atDay = places.DayOf(it.AgreedAt)
+	}
+	m["agreement"] = map[string]any{"version": it.Agreement, "atDay": atDay}
 	m["about"] = it.About
 	m["exportedIn"], m["removedIn"] = it.ExportedIn, it.RemovedIn
 	var flags []string

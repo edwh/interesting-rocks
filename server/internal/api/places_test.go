@@ -223,7 +223,7 @@ func TestPlaces_Propose(t *testing.T) {
 			t.Fatalf("propose %d %s", r.Status, r.Raw)
 		}
 		p := placeOf(t, r)
-		want := fmt.Sprintf(`{"createdDay":"2026-12-08","day":"2026-12-08","decidedDay":null,"final":null,"fix":{"accuracyM":9,"lat":54.12361,"lon":-3.23411},`+
+		want := fmt.Sprintf(`{"agreement":{"version":1},"createdDay":"2026-12-08","day":"2026-12-08","decidedDay":null,"final":null,"fix":{"accuracyM":9,"lat":54.12361,"lon":-3.23411},`+
 			`"id":"%s","layer":"plaques","name":"Harbour wall plaque","note":"Brass plaque on the harbour wall, left of the steps down to the slipway.",`+
 			`"placeId":"ir-%s","pos":{"lat":54.12345,"lon":-3.23456,"method":"map"},"reason":null,"state":"pending"}`, placeID(1), placeID(1))
 		if got, _ := json.Marshal(p); string(got) != want {

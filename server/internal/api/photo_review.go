@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"interestingrocks/internal/accounts"
+	"interestingrocks/internal/hiding"
 	"interestingrocks/internal/photo"
 	"interestingrocks/internal/reports"
 	"interestingrocks/internal/review"
@@ -181,9 +182,12 @@ type photoDecisionBody struct {
 	Reason   *string `json:"reason"`
 }
 
-// decidePhoto applies a decision and deletes the files it freed; code is "" or an item error of photo.
+// decidePhoto applies a decision and deletes the files it freed; code is "" or an item error of photo. Straight
+// after the decision the photo is settled by package hiding (its open reports closed if it left the accepted state,
+// its hidden mark worked out by the rule of three accounts), and the photo as it then stands is returned.
 func (s *Server) decidePhoto(r *http.Request, reviewerID int64, key, decision, reason string) (photo.Item, string, error) {
-	it, hadFiles, err := photo.Decide(r.Context(), s.DB, s.Clock.Now(), reviewerID, key, decision, reason)
+	now := s.Clock.Now()
+	it, hadFiles, err := photo.Decide(r.Context(), s.DB, now, reviewerID, key, decision, reason)
 	var de *photo.DecisionError
 	if errors.As(err, &de) {
 		return photo.Item{}, de.Code, nil
@@ -193,6 +197,12 @@ func (s *Server) decidePhoto(r *http.Request, reviewerID int64, key, decision, r
 	}
 	if hadFiles {
 		s.deletePhotoFiles(RequestID(r.Context()), it.Key)
+	}
+	if err := hiding.Photos.Settle(r.Context(), s.DB, now, it.Seq); err != nil {
+		return photo.Item{}, "", err
+	}
+	if it, err = photo.ByKey(r.Context(), s.DB.R, key); err != nil {
+		return photo.Item{}, "", err
 	}
 	return it, "", nil
 }

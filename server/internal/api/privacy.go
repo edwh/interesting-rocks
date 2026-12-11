@@ -163,13 +163,10 @@ func (s *Server) confirmDeletion(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, map[string]any{"deleted": true, "removed": res.Removed})
 }
 
-// logDeletionRecompute finishes a deletion after its commit: the files of its photos go (while photos are on; with
-// them off the files stay until the prune of a server with photos on finds no row for them), and the failures of
-// the recompute are logged.
+// logDeletionRecompute finishes a deletion after its commit: the files of its photos go, whatever PHOTOS_ENABLED says
+// (finding P6 of the review of 10 December 2026), and the failures of the recompute are logged.
 func (s *Server) logDeletionRecompute(ctx context.Context, res privacy.Result) {
-	if s.Cfg.PhotosEnabled {
-		s.deletePhotoFiles(RequestID(ctx), res.PhotoKeys...)
-	}
+	s.deletePhotoFiles(RequestID(ctx), res.PhotoKeys...)
 	for _, e := range res.RecomputeErrors {
 		s.log.Warn("recompute after deletion failed", "req", RequestID(ctx), "err", e.Error())
 	}

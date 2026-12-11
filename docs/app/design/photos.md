@@ -213,8 +213,8 @@ that keeps files.
 | E30 | `GET /v1/me/photos?cursor=&limit=&place=` | account | Own photos in every state, newest first: `{ id, key, placeId, report, takenDay, state, reason, pos, credit, createdDay, decidedDay, w, h, url? }`; `url` only when accepted. |
 | E31 | `GET /v1/me/photos/{id}/image?size=t|d` | account | The author's own copy in `pending` or `accepted`; `Cache-Control: private, no-store`. Others' ids: 404. |
 | E32 | `DELETE /v1/photos/{id}` | account | The author removes it: state `removed`, position cleared, files deleted after commit; idempotent, 200; unknown: 404 (the client treats it as done). |
-| E33 | `GET /v1/places/{placeId}/photos` | device | Accepted, not hidden, of accounts neither muted nor sandbox, newest decided first, at most 8: `{ photos: [ { key, url, thumbUrl, w, h, credit, licence, takenDay, author } ], day }`. `author` is 12 base64url characters of HMAC(secret, "photo-author:" + user id): enough to hide one person's photos, unlinkable to the review handle. No position, no id, no email. |
-| E34 | `POST /v1/photos/{key}/flags` | device (no account needed) | `{ reason, note? }`. One per device and photo (a repeat is 200, unchanged); `flag_device` limit 10 an hour. When three devices have open flags on a photo it is `hidden` until decided. 200 `{ ok: true }` for any accepted key, 404 otherwise. |
+| E33 | `GET /v1/places/{placeId}/photos` | device | Accepted, not hidden, of accounts neither muted nor sandbox, newest decided first, at most 8: `{ photos: [ { key, url, thumbUrl, w, h, credit, licence, author } ], day }` (`takenDay` left it on 11 December 2026). `author` is 12 base64url characters of HMAC(secret, "photo-author:" + user id): enough to hide one person's photos, unlinkable to the review handle. No position, no id, no email. |
+| E34 | `POST /v1/photos/{key}/flags` | device (no account needed) | `{ reason, note? }`. One per device and photo (a repeat is 200, unchanged); `flag_device` limit 10 an hour. Every report is stored and reaches the owner; a photo is `hidden` until decided only while devices signed in to three different accounts, neither muted nor the store reviewer's, have open flags on it and the owner has not already kept it (decided 11 December 2026, replacing three devices; api.md 18.7). 200 `{ ok: true }` for any accepted key, 404 otherwise. |
 | E35 | `GET /photos/{key}-{d|t}.jpg` (also `HEAD`) | anyone | Served by the Go server after one indexed look-up: the row is `accepted`, not `hidden`, its author neither muted nor sandbox; otherwise 404, the same for every reason. `image/jpeg`, `Cache-Control: public, max-age=3600`, strong ETag, `Cross-Origin-Resource-Policy: cross-origin`, `nosniff`. Through the data download limiter (`data_ip`). |
 | E36 | `GET /v1/review/photos?cursor=&limit=` and `GET /v1/review/flags` | reviewer | Pending photos oldest first (not muted, not sandbox) with `author` handle, credit, place, visit log outcome, `pos` with distance and bearing from `place.pos`; open flags grouped by photo with counts, reasons, notes and their devices' count. |
 | E37 | `POST /v1/review/photos/decisions` | reviewer | `{ key, decision: accept | reject | keep | take_down | undo, reason? }`. `reject` needs a reason from `blurry`, `other_place`, `people`, `private`, `rules`, `copy`, `duplicate`; `keep` and `take_down` answer open flags; `undo` of an accept or keep within 24 hours only, never of a reject or take-down (the files are gone). Muting is E24 as now, by handle. |
@@ -228,8 +228,8 @@ is ready and the owner can switch photos off without a release.
 
 `pending` (on upload) to `accepted` or `rejected` (E37) or `expired` (90 days undecided, by the prune); `accepted` to
 `taken_down` (E37 on a flag) or back to `pending` (undo, 24 h); any state to `removed` (E32). `rejected`, `expired`,
-`taken_down` and `removed` have no files and no position. Rows `removed` are deleted 30 days later (other phones learn
-of the removal meanwhile); the others stay for the account's life so the author still sees them, and go with it.
+`taken_down` and `removed` have no files and no position; `removed` has no credit name either (11 December 2026). Rows
+`removed` are deleted 30 days later (other phones learn of the removal meanwhile); the others stay for the account's life so the author still sees them, and go with it.
 
 ### 6.4 The review queue and the notice
 
@@ -264,7 +264,8 @@ At 2000 MB the budget holds about 2,000 accepted photos (about 1 MB each for bot
 
 ### 6.7 Settings, backups, deletion, export, the place card
 
-- **Settings** (server.md 12): `PHOTOS_ENABLED` (empty: off; E29 to E37 answer 404 and the app hides photos),
+- **Settings** (server.md 12): `PHOTOS_ENABLED` (empty: off; E29 to E37 answer 404 and the app hides photos; the daily
+  prune and account deletion still delete rows, reports and files left from a time photos were on),
   `PHOTO_DIR` (`$STATE_DIR/photos`), `PHOTO_BUDGET_MB` (2000), `PHOTO_MIN_FREE_MB` (2048), `PHOTO_AGREEMENT` (1),
   `MAX_PHOTO_UPLOADS` (2). Refused at start: `PHOTO_DIR` not writable when enabled.
 - **Backups.** The daily database backup covers the rows. The files are not copied on the machine (the same disk, a
@@ -340,7 +341,7 @@ each photo carries the terms it was sent under. **The credit**: "Photo: {credit}
 | Objectionable content defined and banned | The rules (9.3), in the app (About, and linked from the agreement and the report dialog) and at `/rules`. | yes |
 | Filtering before posting | Every photo is reviewed by a person before anyone else sees it (pre-moderation). No automatic scanning. | yes |
 | Report content, for anybody | "Report this photo" in the viewer, signed in or not (E34, device level): a reason, an optional note, and the tick "Also hide photos by this person on this phone". The photo is hidden on that phone at once. Offline: hidden at once, with `photo_flag.offline`. | yes |
-| Timely response | A report enters "Reported photos" and the review notice (within the hour); three devices' reports hide the photo until decided; "Take it down" deletes the files. | yes |
+| Timely response | A report enters "Reported photos" and the review notice (within the hour); reports from three different accounts hide the photo until decided, unless the owner has already kept it; "Take it down" deletes the files. | yes |
 | Block users (Google: by users; Apple: from the service) | A person hides an author's photos on their phone (by E33's `author`; Settings shows how many are hidden, with "Show them again"). The owner mutes an author (E24), which hides all their photos from everyone and keeps new ones out of review. | yes |
 | Published contact | `OWNER_CONTACT_EMAIL` on `/rules`, `/privacy`, in the report dialog (`photo_flag.contact`) and in the store listings' support address. | yes |
 | Monetisation does not reward abuse | Nothing is paid or ranked by photos. | yes |
@@ -561,7 +562,7 @@ the server (1 to 4) and the app (5 to 9); 10 and 11 need both; 12 and 13 need 11
 4. A photo not used is deleted from the server; its sender keeps the record, the reason and their phone's small copy.
 5. People choose the name they are credited with (any name, not an email); it is frozen per photo.
 6. Limits: four photos a visit, 20 a day, 200 per account, 2 GB on the server in all.
-7. Three reports from different phones hide a photo until you decide.
+7. Reports from three different accounts hide a photo until you decide; once you keep it, later reports reach you without hiding it.
 8. A chosen photo carries a position only if its file has one, which Android never gives the app.
 9. Comments come after photos (stage B); the visit log's note stays private.
 10. Photo files are not backed up off the machine until you choose a place for them.

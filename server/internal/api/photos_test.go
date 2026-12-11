@@ -723,12 +723,12 @@ func TestPhotos_Public(t *testing.T) {
 				t.Errorf("place %d is %v, want %s", i, p["key"], want[i])
 			}
 			if p["url"] != testutil.PublicURL+"/photos/"+want[i]+"-d.jpg" || p["thumbUrl"] != testutil.PublicURL+"/photos/"+want[i]+"-t.jpg" ||
-				p["credit"] != "Ada L." || p["licence"] != "CC-BY-SA-4.0" || p["takenDay"] != "2026-12-08" || p["w"] != 96.0 || p["h"] != 64.0 {
+				p["credit"] != "Ada L." || p["licence"] != "CC-BY-SA-4.0" || p["w"] != 96.0 || p["h"] != 64.0 {
 				t.Errorf("item %v", p)
 			}
 			for k := range p {
 				switch k {
-				case "key", "url", "thumbUrl", "w", "h", "credit", "licence", "takenDay", "author":
+				case "key", "url", "thumbUrl", "w", "h", "credit", "licence", "author": // takenDay went on 11 December 2026 (finding P3)
 				default:
 					t.Errorf("E33 item carries %q", k)
 				}

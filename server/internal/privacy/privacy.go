@@ -20,6 +20,7 @@ import (
 
 	"interestingrocks/internal/auth"
 	"interestingrocks/internal/comments"
+	"interestingrocks/internal/hiding"
 	proposals "interestingrocks/internal/places"
 	"interestingrocks/internal/store"
 	"interestingrocks/internal/tokens"
@@ -230,6 +231,11 @@ func DeleteAccountTx(ctx context.Context, tx *sql.Tx, secret []byte, userID int6
 	// Comments (comments.md 4.7, step 3c of server.md 10.2, decision I-51): every comment of the account, accepted
 	// ones too, and the reports of comments its devices made, before the devices go.
 	if rm.Comments, err = comments.DeleteAccountTx(ctx, tx, userID); err != nil {
+		return rm, nil, nil, err
+	}
+	// Its devices' reports of photos and comments are gone: the hidden mark of every item is worked out again, so
+	// nothing stays hidden by reports that no longer exist (package hiding; finding S3 of the review of 10 December).
+	if _, err := hiding.Everything(ctx, tx); err != nil {
 		return rm, nil, nil, err
 	}
 	if rm.Devices, err = affected(tx.ExecContext(ctx, "DELETE FROM devices WHERE user_id = ?", userID)); err != nil {
@@ -509,6 +515,25 @@ const (
 	photosSQL     = `SELECT id, key, place_id, layer, place_name, report_id, taken_day, source, pos_lat5, pos_lon5, pos_acc_m, pos_from,
 		credit, licence, agreement, agreed_at, state, reason, width, height, created_at, decided_at FROM photos WHERE user_id = ? ORDER BY seq`
 )
+
+// The reports of photos and of comments made from the account's devices (the devices signed in to it now, as
+// account deletion counts them), oldest first.
+const (
+	photoReportsSQL = `SELECT p.key, f.reason, f.note, f.created_at, f.state FROM photo_flags f JOIN photos p ON p.seq = f.photo_seq
+		WHERE f.device_id IN (SELECT id FROM devices WHERE user_id = ?) ORDER BY f.seq`
+	commentReportsSQL = `SELECT c.key, f.reason, f.note, f.created_at, f.state FROM comment_flags f JOIN comments c ON c.seq = f.comment_seq
+		WHERE f.device_id IN (SELECT id FROM devices WHERE user_id = ?) ORDER BY f.seq`
+)
+
+// exportItemReport is one report of a photo or a comment: the item by its public key, the reason, the words typed
+// (null for none), the day it was made, and its state (open, kept, taken_down).
+type exportItemReport struct {
+	Key    string  `json:"key"`
+	Reason string  `json:"reason"`
+	Note   *string `json:"note"`
+	Day    string  `json:"day"`
+	State  string  `json:"state"`
+}
 
 type exportPos struct {
 	Lat       float64 `json:"lat"`
@@ -801,6 +826,38 @@ func WriteExport(ctx context.Context, r *sql.DB, userID int64, now time.Time, op
 			j.val(it.Export())
 		}
 		j.raw("]")
+	}
+
+	// reports of photos and of comments made from the account's devices (finding P7 of the review of 10 December
+	// 2026): deletion treats them as the account's, so the download lists them; each key while its feature is on, or
+	// whenever the account holds such reports
+	for _, rk := range []struct {
+		key, query string
+		on         bool
+	}{{"photoReports", photoReportsSQL, opts.Photos}, {"commentReports", commentReportsSQL, opts.Comments}} {
+		var list []exportItemReport
+		if err := eachRow(ctx, tx, rk.query, userID, func(rows *sql.Rows, _ bool) error {
+			var r exportItemReport
+			var note sql.NullString
+			var created int64
+			if err := rows.Scan(&r.Key, &r.Reason, &note, &created, &r.State); err != nil {
+				return err
+			}
+			if note.Valid && note.String != "" {
+				r.Note = &note.String
+			}
+			r.Day = day(created)
+			list = append(list, r)
+			return nil
+		}); err != nil {
+			return fmt.Errorf("export %s: %w", rk.key, err)
+		}
+		if rk.on || len(list) > 0 {
+			if list == nil {
+				list = []exportItemReport{}
+			}
+			j.field(false, rk.key, list)
+		}
 	}
 
 	if notes, ok := webtext.Lookup(NotesKey); ok {

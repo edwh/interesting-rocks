@@ -16,6 +16,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"interestingrocks/internal/hiding"
 	"interestingrocks/internal/reports"
 	"interestingrocks/internal/status"
 	"interestingrocks/internal/store"
@@ -708,7 +709,8 @@ func UserByHandle(ctx context.Context, q interface {
 }
 
 // Mute hides (or, with mute false, shows again) an author's reports from the status and the queue, and recomputes
-// every place they reported, in one transaction. The author is not told.
+// every place they reported, in one transaction. The author is not told. A muted account's reports of photos and
+// comments stop counting toward hiding them (package hiding), so every item's hidden mark is worked out again.
 func Mute(ctx context.Context, db *store.DB, secret []byte, now time.Time, handle string, mute bool) error {
 	return db.Tx(ctx, func(tx *sql.Tx) error {
 		id, err := UserByHandle(ctx, tx, secret, handle)
@@ -721,6 +723,9 @@ func Mute(ctx context.Context, db *store.DB, secret []byte, now time.Time, handl
 			_, err = tx.ExecContext(ctx, `UPDATE users SET muted_at = NULL WHERE id = ?`, id)
 		}
 		if err != nil {
+			return err
+		}
+		if _, err := hiding.Everything(ctx, tx); err != nil {
 			return err
 		}
 		return status.RecomputeUser(ctx, tx, now, id)

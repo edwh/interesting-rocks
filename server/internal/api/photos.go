@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"database/sql"
 	"encoding/base64"
 	"errors"
 	"io"
@@ -17,6 +18,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"interestingrocks/internal/hiding"
 	"interestingrocks/internal/photo"
 	"interestingrocks/internal/reports"
 	"interestingrocks/internal/tokens"
@@ -24,7 +26,8 @@ import (
 
 // Photos from people, build step 2 of docs/app/design/photos.md (section 6.2): E29 upload, E30 and E31 own photos,
 // E32 removal, E33 a place's photos, E35 the public files. The rules and the store are in package photo; this file
-// decodes, calls and encodes. With PHOTOS_ENABLED empty none of these routes exists (404) and PHOTO_DIR is not used.
+// decodes, calls and encodes. With PHOTOS_ENABLED empty none of these routes exists (404); PHOTO_DIR is then only read
+// by the daily prune and by account deletion, to delete what is left from a time photos were on.
 func init() {
 	RegisterLimiter("photo_user", fixed(10, 1.0/60))
 	RegisterFeature("photos", func(s *Server) []Route {
@@ -45,18 +48,24 @@ func init() {
 		}
 	})
 	RegisterLimiter("flag_device", fixed(10, 10.0/3600))
+	// The prune runs whatever PHOTOS_ENABLED says (finding P6 of the review of 10 December 2026): rows, reports and
+	// files left from a time photos were on are deleted as the privacy notice promises. On a server that never had
+	// photos every part finds nothing; a missing PHOTO_DIR is read as empty and never made.
 	RegisterPrune("photos", func(ctx context.Context, s *Server) error {
-		if !s.Cfg.PhotosEnabled {
-			return nil
-		}
 		return s.prunePhotos(ctx)
 	})
 }
 
+// clearRemovedPhotoCredit clears the credit name of removed photos (E32 adds the photo's seq; the prune clears any an
+// earlier version left).
+const clearRemovedPhotoCredit = `UPDATE photos SET credit = '' WHERE state = 'removed' AND credit <> ''`
+
 // prunePhotos is the daily photo step of the prune (photos.md 6.1 and 6.3, design server.md 3.4): photos pending for
-// 90 days become expired and their files go; removed rows go 30 days after their removal; decided reports of photos
-// go after 180 days; then any file no pending or accepted row keeps (a delete that failed, a crash between a write
-// and its row) and any upload left in PHOTO_DIR/tmp, each over an hour old. Each part runs whatever the others did.
+// 90 days become expired and their files go; removed rows go 30 days after their removal, and a credit name an
+// earlier version left on one is cleared; open reports of a photo no longer accepted are closed and the hidden mark
+// of every hidden or reported photo is worked out again (package hiding); decided reports of photos go after 180
+// days; then any file no pending or accepted row keeps (a delete that failed, a crash between a write and its row)
+// and any upload left in PHOTO_DIR/tmp, each over an hour old. Each part runs whatever the others did.
 func (s *Server) prunePhotos(ctx context.Context) error {
 	now := s.Clock.Now()
 	var errs []error
@@ -66,6 +75,16 @@ func (s *Server) prunePhotos(ctx context.Context) error {
 	}
 	s.deletePhotoFiles("prune", expired...)
 	removed, err := photo.PruneRemoved(ctx, s.DB, now)
+	if err != nil {
+		errs = append(errs, err)
+	}
+	if err := s.DB.Tx(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, clearRemovedPhotoCredit)
+		return err
+	}); err != nil {
+		errs = append(errs, err)
+	}
+	closed, rehidden, err := hiding.Photos.Daily(ctx, s.DB, now)
 	if err != nil {
 		errs = append(errs, err)
 	}
@@ -82,7 +101,7 @@ func (s *Server) prunePhotos(ctx context.Context) error {
 	}
 	tmp := photo.SweepTmp(filepath.Join(s.Cfg.PhotoDir, "tmp"), time.Now(), time.Hour)
 	s.log.Info("pruned", "step", "photos", "expired", len(expired), "removed_rows", removed, "flags", flags,
-		"orphan_files", orphans, "orphan_failed", failed, "tmp_files", tmp)
+		"flags_closed", closed, "hidden_changed", rehidden, "orphan_files", orphans, "orphan_failed", failed, "tmp_files", tmp)
 	return errors.Join(errs...)
 }
 
@@ -522,10 +541,24 @@ func (p *photoAPI) remove(w http.ResponseWriter, r *http.Request) {
 	if hadFiles {
 		p.deleteFiles(r, it.Key)
 	}
+	// A removed photo keeps no open report (package hiding) and not the name it was credited with (finding P9 of the
+	// review of 10 December 2026): the row stays 30 days only so the person's other phones learn of the removal. A
+	// failure here is put right by the daily prune.
+	if err := p.s.DB.Tx(r.Context(), func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(r.Context(), clearRemovedPhotoCredit+` AND seq = ?`, it.Seq); err != nil {
+			return err
+		}
+		return hiding.Photos.SettleTx(r.Context(), tx, p.s.Clock.Now(), it.Seq)
+	}); err != nil {
+		p.s.log.Error("a removed photo not cleared", "req", RequestID(r.Context()), "err", err.Error())
+	} else {
+		it.Credit = ""
+	}
 	WriteJSON(w, http.StatusOK, map[string]any{"photo": p.own(it)})
 }
 
-// ofPlace is E33: what everyone sees of a place's photos. No position, no id, no address.
+// ofPlace is E33: what everyone sees of a place's photos. No position, no id, no address, and no day of the visit
+// (finding P3 of the review of 10 December 2026: no app showed it; the released apps read it only when present).
 func (p *photoAPI) ofPlace(w http.ResponseWriter, r *http.Request) {
 	place := r.PathValue("placeId")
 	if !reports.PlaceIDRE.MatchString(place) {
@@ -541,7 +574,7 @@ func (p *photoAPI) ofPlace(w http.ResponseWriter, r *http.Request) {
 	for i, it := range items {
 		out[i] = map[string]any{
 			"key": it.Key, "url": p.url(it.Key, "d"), "thumbUrl": p.url(it.Key, "t"), "w": it.W, "h": it.H,
-			"credit": it.Credit, "licence": it.Licence, "takenDay": it.TakenDay, "author": p.s.publicAuthor(it.UserID),
+			"credit": it.Credit, "licence": it.Licence, "author": p.s.publicAuthor(it.UserID),
 		}
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{"photos": out, "day": p.s.Clock.Now().UTC().Format("2006-01-02")})
@@ -610,8 +643,8 @@ func readFlagBody(r *http.Request, reasons []string) (reason string, note *strin
 }
 
 // flag is E34: a device, signed in or not, reports an accepted photo. One report per device and photo (a repeat is
-// 200 and changes nothing); three devices' open reports hide the photo until the reviewer decides. 404 for any key
-// that is not an accepted photo, the same for every reason.
+// 200 and changes nothing); open reports from devices of three different accounts hide the photo until the reviewer
+// decides (package hiding). 404 for any key that is not an accepted photo, the same for every reason.
 func (p *photoAPI) flag(w http.ResponseWriter, r *http.Request) {
 	dev, _ := DeviceFrom(r.Context())
 	key := r.PathValue("key")
@@ -624,9 +657,9 @@ func (p *photoAPI) flag(w http.ResponseWriter, r *http.Request) {
 		p.s.WriteError(w, r, err)
 		return
 	}
-	_, err = photo.Flag(r.Context(), p.s.DB, p.s.Clock.Now(), key, dev.ID, reason, note)
+	_, err = hiding.Photos.Report(r.Context(), p.s.DB, p.s.Clock.Now(), key, dev.ID, reason, note)
 	switch {
-	case errors.Is(err, photo.ErrNotFound):
+	case errors.Is(err, hiding.ErrNotFound):
 		p.s.WriteError(w, r, NotFound())
 	case err != nil:
 		p.s.WriteError(w, r, err)

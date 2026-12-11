@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"interestingrocks/internal/hiding"
 	"interestingrocks/internal/store"
 )
 
@@ -193,7 +194,10 @@ func RecentDecisions(ctx context.Context, db *store.DB, now time.Time, reviewerI
 //   - keep: an accepted comment's open reports are answered "kept" and it is shown again.
 //   - take_down: accepted to taken_down; its open reports are answered so.
 //   - undo: the latest accept, keep or reject within UndoWithin goes back (accepted or rejected to pending, kept
-//     reports to open and the comment hidden again when HideAt devices still report it). A take-down cannot be undone.
+//     reports to open). A take-down cannot be undone.
+//
+// Then the comment is settled (package hiding): a comment no longer accepted keeps no open report, and the hidden
+// mark follows the rule of three accounts.
 //
 // A refusal is a *DecisionError and changes nothing.
 func Decide(ctx context.Context, db *store.DB, now time.Time, reviewerID int64, key, decision, reason string) (it Item, err error) {
@@ -235,7 +239,6 @@ func Decide(ctx context.Context, db *store.DB, now time.Time, reviewerID int64, 
 				return &DecisionError{ErrCodeNotPending}
 			}
 			exec(`UPDATE comment_flags SET state = 'kept', decided_at = ? WHERE comment_seq = ? AND state = 'open'`, at, old.Seq)
-			exec(`UPDATE comments SET hidden = 0 WHERE seq = ?`, old.Seq)
 		case "take_down":
 			if old.State != "accepted" {
 				return &DecisionError{ErrCodeNotPending}
@@ -252,7 +255,6 @@ func Decide(ctx context.Context, db *store.DB, now time.Time, reviewerID int64, 
 				switch {
 				case kept.Valid && kept.Int64 >= since && (old.DecidedAt == nil || kept.Int64 >= *old.DecidedAt):
 					exec(`UPDATE comment_flags SET state = 'open', decided_at = NULL WHERE comment_seq = ? AND state = 'kept' AND decided_at = ?`, old.Seq, kept.Int64)
-					exec(`UPDATE comments SET hidden = ((SELECT count(*) FROM comment_flags WHERE comment_seq = ? AND state = 'open') >= ?) WHERE seq = ?`, old.Seq, HideAt, old.Seq)
 				case old.DecidedAt != nil && *old.DecidedAt >= since:
 					exec(`UPDATE comments SET state = 'pending', decided_at = NULL, decided_by = NULL WHERE seq = ?`, old.Seq)
 				default:
@@ -270,6 +272,11 @@ func Decide(ctx context.Context, db *store.DB, now time.Time, reviewerID int64, 
 			return &DecisionError{ErrCodeBadDecision}
 		}
 		if e != nil {
+			return e
+		}
+		// Every decision ends with the comment settled: its open reports closed if it left the accepted state, its
+		// hidden mark worked out by the rule shared with photos.
+		if e = hiding.Comments.SettleTx(ctx, tx, now, old.Seq); e != nil {
 			return e
 		}
 		it, e = ByKey(ctx, tx, key)

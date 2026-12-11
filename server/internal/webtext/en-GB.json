@@ -237,7 +237,7 @@
   "page.review.photo.flag_note": "Words with a report: {note}",
   "page.review.photo.keep": "Keep it shown",
   "page.review.photo.take_down": "Take it down",
-  "page.review.photo.hidden": "Hidden until you decide: three phones reported it.",
+  "page.review.photo.hidden": "Hidden until you decide: three accounts reported it.",
   "page.review.photo.space": "Photo space: {used} MB of {budget} MB.",
   "page.review.photo.space_low": "Photo space is nearly full. New photos are refused at {budget} MB.",
   "page.review.photo.counts_one": "1 photo waiting for review.",
@@ -343,7 +343,7 @@
   "page.review.comment.flag_note": "Words with a report: {note}",
   "page.review.comment.keep": "Keep it shown",
   "page.review.comment.take_down": "Take it down",
-  "page.review.comment.hidden": "Hidden until you decide: three phones reported it.",
+  "page.review.comment.hidden": "Hidden until you decide: three accounts reported it.",
   "page.review.comment.kind": "Comment",
   "page.review.comment.decision.kept": "kept shown",
   "page.review.comment.recent_body": "An accept, a keep or a decision not to use it can be undone for 24 hours. A take-down cannot.",
@@ -382,6 +382,6 @@
   "page.rules.comments_enforce": "Comments that break these rules are not used, are taken down when reported, and can stop you sending more.",
   "page.rules.comments_report": "To report a comment, tap \"Report this comment\" under it, or write to {contact}.",
   "page.export.restricted_note": "No public access when reported.",
-  "page.export.notes": "Everything our server keeps about your account: your address, your devices, the places you marked, and the reports, photos, comments, places and suggestions you sent. A report, photo or place holds where it was made, unless you said no.",
+  "page.export.notes": "Everything our server keeps about your account: your address, devices and marked places, all you sent, and the photos and comments you reported. A report, photo or place holds where it was made, unless you said no.",
   "page.home.title": "Interesting Rocks"
 }

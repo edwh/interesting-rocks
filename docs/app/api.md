@@ -762,6 +762,19 @@ own comment in every state, oldest first:
 
 `text` is `""` once removed (a removed comment is listed until its row goes, 30 days later). Tests: SV-COMMENT-13.
 
+**Reports of photos and comments** (11 December 2026, finding P7 of the review of 10 December): the reports made from the
+devices signed in to the account, which its deletion deletes, oldest first. `"photoReports"` while `PHOTOS_ENABLED` is `1` or
+whenever the account holds such reports, `"commentReports"` by the same rule with `COMMENTS_ENABLED`; each item is the reported
+photo or comment by its public key, the reason, the words typed (`null` for none), the day it was made and its state (`open`,
+`kept`, or `taken_down`: taken down, or closed because the item is no longer shown):
+
+```json
+"photoReports": [ { "key": "Jm3x9Qe2kTzA1bC4dE5fGh", "reason": "private", "note": "That is my house", "day": "2026-12-08", "state": "kept" } ],
+"commentReports": [ { "key": "Jm3x9Qe2kTzA1bC4dE5fGh", "reason": "spam", "note": null, "day": "2026-12-08", "state": "open" } ]
+```
+
+Tests: SV-PHOTO-35, SV-COMMENT-18.
+
 Tests: `TestExport_ContainsEverythingStored` (compares against a list of every table that holds the person's rows), `TestExport_OnlyOwnData`,
 `TestExport_DeletedAccountGets401or403`.
 
@@ -1049,8 +1062,10 @@ Account. The author's own copy, thumb (`t`) or display (`d`), of a pending or ac
 
 ### 18.4 E32 `DELETE /v1/photos/{id}`
 
-Account. The author removes the photo, in any state: it becomes `removed`, its position is cleared, its files are deleted after
-the change is stored, and it leaves the place at once. Idempotent: 200 `{ "photo": <item> }` each time. Unknown or another
+Account. The author removes the photo, in any state: it becomes `removed`, its position and its credit name are cleared
+(`credit` is `""` from then on; 11 December 2026, finding P9), its open reports are closed, its files are deleted after the
+change is stored, and it leaves the place at once. The row stays 30 days, with its state and days, so the author's other phones
+learn of the removal (E30). Idempotent: 200 `{ "photo": <item> }` each time. Unknown or another
 account's id: 404 (the client treats it as done). Tests: SV-PHOTO-12.
 
 ### 18.5 E33 `GET /v1/places/{placeId}/photos`
@@ -1061,13 +1076,14 @@ first, at most 8. A bad place id is 400.
 ```json
 { "photos": [ { "key": "Jm3x9Qe2kTzA1bC4dE5fGh", "url": "https://rocks.example.org/photos/Jm3x9Qe2kTzA1bC4dE5fGh-d.jpg",
                 "thumbUrl": "https://rocks.example.org/photos/Jm3x9Qe2kTzA1bC4dE5fGh-t.jpg", "w": 2048, "h": 1365,
-                "credit": "Ada L.", "licence": "CC-BY-SA-4.0", "takenDay": "2026-12-08", "author": "x7Qm2LkP0aZr" } ],
+                "credit": "Ada L.", "licence": "CC-BY-SA-4.0", "author": "x7Qm2LkP0aZr" } ],
   "day": "2026-12-08" }
 ```
 
 `author` is 12 base64url characters of HMAC(server secret, `"photo-author:"` + account number): the same for every photo of one
-account, enough to hide that person's photos on a phone, and unlinkable to the review handle. No position, no id, no address.
-`day` is the server's date. Tests: SV-PHOTO-10, 19.
+account, enough to hide that person's photos on a phone, and unlinkable to the review handle. No position, no id, no address,
+and no day of the visit (`takenDay` was given until 11 December 2026, finding P3; no app showed it, and the apps read it only
+when present). `day` is the server's date. Tests: SV-PHOTO-10, 19, 37.
 
 ### 18.6 E35 `GET /photos/{key}-{d|t}.jpg` (also `HEAD`)
 
@@ -1089,8 +1105,13 @@ counts), else 429. Body (at most 4 KB): `{ "reason": "offensive", "note": "Rude 
 
 200 `{ "ok": true }` for any `key` of an accepted photo, hidden or not; 404 otherwise, the same for every reason (pending,
 decided, removed, unknown, malformed). One report per device and photo: a repeat is 200 and changes nothing, whatever became
-of the first. When three devices have open reports on a photo it is hidden (E33 and E35 leave it out) until the reviewer
-decides: keep shows it again, take down deletes it (E37). Tests: SV-PHOTO-14.
+of the first. Every report, signed in or not, is stored and reaches the reviewer. A photo is hidden (E33 and E35 leave it
+out) only while devices signed in to at least three different accounts, neither muted nor the store reviewer's, have open
+reports on it (the account a device is signed in to when the count is taken), and only if the reviewer has not already kept
+it: a kept photo is not hidden again by later reports, which still reach the reviewer. The mark is worked out again at
+every report, keep and its undo, account deletion, mute and unmute, and by the daily prune. Keep shows it again, take down
+deletes it (E37). When a photo leaves the accepted state its open reports are closed with the time, so the 180-day rule
+deletes them. Tests: SV-PHOTO-14, SV-PHOTO-30 to SV-PHOTO-33.
 
 ### 18.8 E36 `GET /v1/review/photos?cursor=&limit=` and `GET /v1/review/flags`
 
@@ -1125,7 +1146,7 @@ Reviewer. One decision a request: `{ "key": "Jm3x9Qe2kTzA1bC4dE5fGh", "decision"
 | `reject` | `pending` | `rejected`; `reason` required: `blurry`, `other_place`, `people`, `private`, `rules`, `copy`, `duplicate`. Position cleared, files deleted. |
 | `keep` | `accepted` with open reports | The reports are answered kept; the photo is shown again. |
 | `take_down` | `accepted` | `taken_down`; its open reports are answered so; position cleared, files deleted. |
-| `undo` | `accepted` | The latest accept or keep, if within 24 hours: an accept goes back to `pending`; a keep reopens its reports (hidden again when three devices still report it). A reject or a take-down cannot be undone: the files are gone. |
+| `undo` | `accepted` | The latest accept or keep, if within 24 hours: an accept goes back to `pending` (its open reports closed); a keep reopens its reports (hidden again when E34's rule holds). A reject or a take-down cannot be undone: the files are gone. |
 
 Response 200 `{ "key": "…", "state": "rejected", "reason": "blurry", "hidden": false }`, or 200 `{ "key": "…", "error": "…" }` with an
 item error and nothing changed: `not_found`, `not_pending` (not in a state the decision applies to), `bad_decision`, `bad_reason`,
@@ -1195,6 +1216,10 @@ becomes the place's. Then the limits, counted in the same transaction as the ins
 | In all | 500 held, any state | 409 `place_limit`, `reason: "total"` |
 | Duplicate of one's own | a `pending` or `accepted` proposal of the account within 25 m whose name, or accepted name, folds to the same (lower case, letters and digits only) | 409 `place_exists` |
 
+Removing a waiting proposal (E41) deletes its row, so it frees its place in the day's count, the waiting count and the count in
+all; the rate `place_user` (one a minute) still holds, and the owner can mute (accepted as it is, finding S8 of the review of 10
+December 2026).
+
 Response 201 (200 for a repeat): `{ "place": <the E40 item> }`. Errors: 400, 401, 403, 409 (`id_conflict`, `place_limit`,
 `place_exists`), 413, 415, 422 (`invalid`, `agreement_outdated`), 426, 429. A muted sender is answered exactly the same.
 Tests: SV-PLACE-02 to 04 (`server/internal/api/places_test.go`, `server/internal/places/`).
@@ -1210,22 +1235,27 @@ page; a cursor the server did not give is 400.
                 "pos": { "lat": 54.12345, "lon": -3.23456, "method": "map" },
                 "fix": { "lat": 54.12361, "lon": -3.23411, "accuracyM": 9 }, "day": "2026-12-08",
                 "createdDay": "2026-12-08", "decidedDay": "2026-12-09",
-                "final": { "layer": "plaques", "name": "Harbour wall plaque", "pos": { "lat": 54.12346, "lon": -3.23455 } } } ],
+                "final": { "layer": "plaques", "name": "Harbour wall plaque", "pos": { "lat": 54.12346, "lon": -3.23455 } },
+                "agreement": { "version": 2 } } ],
   "next": null }
 ```
 
 `layer` is `null` for "I am not sure"; `pos` has `accuracyM` only for `gps`; `fix` is `null` when none was sent; `reason` is the
 reason code of a rejection or take-down (E43) or `null`; `decidedDay` the day of the last decision (or expiry); `final` the
-values the reviewer accepted (`layer`, `name`, `pos` as `{lat, lon}`), there while `accepted` or `taken_down`, else `null`. Released
-proposals (19.3) are never listed. Tests: SV-PLACE-05.
+values the reviewer accepted (`layer`, `name`, `pos` as `{lat, lon}`), there while `accepted` or `taken_down`, else `null`;
+`agreement.version` the version of the rules for places it was sent under (since 11 December 2026, finding P4: under version 2
+the note is published, decision I-53, and a second phone reads it from here). E39 answers the same item. Released proposals
+(19.3) are never listed. Tests: SV-PLACE-05, SV-PLACE-18.
 
 ### 19.3 E41 `DELETE /v1/places/{id}`
 
 Account. The sender removes a proposal: one never exported and not accepted is deleted; any other (accepted, or taken down
 after an export) is released: the place stays, with nothing of the person (account, note, the phone's position, the nearby
-list and the hash are cleared), and it is never listed or undone again. 200 `{ "id": "01a2554f-…", "removed": "deleted" }` (or
+list and the hash are cleared; the position as sent becomes the final one where the reviewer moved it, the accuracy goes, the
+method becomes `map`, the time of agreement goes and the time created is cut to its day), and it is never listed or undone
+again. Tests: SV-PLACE-06, SV-PLACE-17. 200 `{ "id": "01a2554f-…", "removed": "deleted" }` (or
 `"released"`). A repeat, an unknown id or another account's is 404 `not_found`, which the phone treats as done (the row is gone
-or no longer the person's, so the server cannot tell a repeat from a stranger). Tests: SV-PLACE-06.
+or no longer the person's, so the server cannot tell a repeat from a stranger).
 
 Deleting the account (E21) does the same to each of its proposals (decision I-45). Tests: SV-PLACE-11.
 
@@ -1378,7 +1408,8 @@ page; a cursor the server did not give is 400.
 
 ### 20.4 E48 `DELETE /v1/comments/{id}`
 
-Account. The writer removes a comment, in any state: it becomes `removed`, its text is cleared, and it leaves E46 at once.
+Account. The writer removes a comment, in any state: it becomes `removed`, its text and its credit name are cleared (`text` and
+`credit` are `""` from then on; 11 December 2026, finding P9), its open reports are closed, and it leaves E46 at once.
 Idempotent: 200 `{ "comment": <item> }` each time while the row is kept. Unknown or another account's id: 404 (the phone treats
 it as done). Tests: SV-COMMENT-06.
 
@@ -1391,9 +1422,11 @@ Device (no account needed); limit `flag_device`, the one limiter of E34: 10 repo
 together. Body at most 4 KB: `{ "reason": "spam", "note": "…" }`. `reason` is one of `offensive`, `private`, `spam`, `misleading`,
 `unlawful`, `other` (missing 400, else 422 `bad_value`); `note` is optional, cleaned, at most 300 characters (`bad_length`) and
 with no control, direction-changing or invisible character (`control_char`), exactly as E34's. One report per device and
-comment: a repeat is 200 and changes nothing. When three devices have open reports on a comment it is hidden from everyone until
-the reviewer decides. 200 `{ "ok": true }` for the key of any accepted comment, hidden or not; any other key (unknown, pending,
-rejected, removed, taken down) is 404 with the same body. Tests: SV-COMMENT-07.
+comment: a repeat is 200 and changes nothing. A comment is hidden from everyone until the reviewer decides by E34's rule, the
+same for photos and comments: open reports from devices signed in to at least three different accounts, neither muted nor the
+store reviewer's, and not already kept. When a comment leaves the accepted state its open reports are closed with the time.
+200 `{ "ok": true }` for the key of any accepted comment, hidden or not; any other key (unknown, pending, rejected, removed,
+taken down) is 404 with the same body. Tests: SV-COMMENT-07, SV-COMMENT-15, SV-COMMENT-16.
 
 ### 20.6 E50 `GET /v1/review/comments?cursor=&limit=` and `GET /v1/review/comment-flags`
 
@@ -1414,7 +1447,8 @@ web address, an email address or a phone number found in the text (`url`, `email
 `GET /v1/review/comment-flags`: accepted comments with open reports, one entry a comment, the longest waiting first, at most 100,
 `{ "comments": [ <the item above> + { "devices": 3, "reasons": ["offensive", "private"], "notes": ["…"], "firstDay": "2026-12-08",
 "latestDay": "2026-12-09" } ] }`: how many devices reported it, the reasons given (each once, in E49's order), the words typed,
-and the days of the first and the latest report; `hidden` is true once three devices' reports hide it. Tests: SV-COMMENT-08.
+and the days of the first and the latest report; `hidden` is true while E49's rule hides it (three accounts' reports). Tests:
+SV-COMMENT-08.
 
 ### 20.7 E51 `POST /v1/review/comments/decisions`
 
@@ -1428,7 +1462,7 @@ field).
 | `reject` | `pending` | `rejected`; `reason` required (`bad_reason`): `personal`, `offensive`, `advert`, `off_topic`, `unsafe`, `copied`, `rules`. The writer sees the reason (E47) and keeps the text. |
 | `keep` | `accepted` with open reports | The open reports are answered kept and the comment is shown again. |
 | `take_down` | `accepted` | `taken_down`, its open reports answered so; out of E46 at once; the writer keeps the text. |
-| `undo` | `accepted` or `rejected` | The latest accept, keep or reject of the comment, within 24 hours: an accept or a reject back to `pending` (the reason goes), a keep's reports open again (and the comment hidden again while three devices report it). Otherwise `cannot_undo`. A take-down cannot be undone. |
+| `undo` | `accepted` or `rejected` | The latest accept, keep or reject of the comment, within 24 hours: an accept or a reject back to `pending` (the reason goes; an accept's open reports closed), a keep's reports open again (and the comment hidden again while E49's rule holds). Otherwise `cannot_undo`. A take-down cannot be undone. |
 
 Response 200 `{ "key": "…", "state": "rejected", "reason": "personal", "hidden": false }`, or 200 `{ "key": "…", "error": "…" }`
 with an item error and nothing changed: `not_found`, `not_pending` (not in a state the decision applies to), `bad_decision`,
