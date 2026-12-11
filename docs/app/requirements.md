@@ -115,6 +115,9 @@ the reviews cite.
 > If planning trips explain routing logic. That would be subscription feature (11 December 2026, after a summary of
 > the night's work in which trips were about to be released free)
 
+> Free trial for a week, monthly sub, subs lose ads (11 December 2026, in answer to the lead session's list of the
+> subscription's open decisions)
+
 ## Requirements
 
 | Id | Requirement | How we know it is met |
@@ -143,7 +146,7 @@ the reviews cite.
 | REQ-22 Photos and comments (third wave) | Signed in, a person can add photos and comments to a place, taking a photo with the phone's camera or choosing one. Uploads use Uppy and survive a poor connection. Nothing a person sends is shown to anyone else until the owner has reviewed it on the server. Every photo shown is credited, under a licence its taker agreed to. | Server tests of the upload, the review queue and what is public; app tests of taking, choosing, queuing offline and sending once; a browser test end to end; the store declarations updated for the camera and for photos. |
 | REQ-23 Submit a new place (later) | Signed in, a person can propose a place the map does not have: where it is, which layer it belongs in, a name and a note. From the moment they send it, it is on their own map and lists, on every phone they sign in on, marked as theirs with its state (waiting, accepted, not accepted), and it stays there whatever the owner decides. Nobody else sees it until the owner has reviewed and accepted it on the server; an accepted place joins the public data at the next data update. | Server tests of the review queue and of who can see what (the sender always; others only after acceptance; a place not accepted never public but still its sender's); app tests of proposing offline and sending once, and of the person's own places on the map in each state; a browser test end to end; the export that carries accepted places into the map's data, credited. |
 | REQ-24 About the owner, on the website | The home page has a section, "Why I'm building this", in the owner's own voice and with his picture, in the manner of the same section on the site of his other app; the header links to it. It says only what he has said himself. | The site's test WHY-01: the heading, his name, the things he likes to find in the words he chose, how the map began, what the app is for, his picture drawn with a name, the link to his other project as he words it, its place on the page, and the header's link from another page. |
-| REQ-25 Trips are a subscription | Planning a trip (REQ-21's second part: a destination, the route, the places within a detour of it, stops handed to Google Maps) is offered to people who pay a subscription, not free. "Quiet when I am driving" stays free. The route and the travel times come from a route service that may be used for a paid feature. | Not built. A design first (`design/subscription.md`), then the owner's decisions on price and period and his agreements with both stores. |
+| REQ-25 Trips are a subscription | Planning a trip (REQ-21's second part: a destination, the route, the places within a detour of it, stops handed to Google Maps) is offered to people who pay a subscription, not free: one subscription, paid monthly, with a free trial of a week; a subscriber sees no advertisements. "Quiet when I am driving" stays free. The route and the travel times come from a route service that may be used for a paid feature. | Not built. The design is `design/subscription.md`; the price, and the owner's agreements with both stores, are still his to give. |
 
 ## Readings taken where the request was open
 
@@ -416,3 +419,12 @@ These are decisions, written here so they can be corrected in one place.
     The first half of his message ("If planning trips explain routing logic") is read as a question to the lead
     session, answered to him that day: how a trip's route and detours are worked out. If he meant that the app
     should explain it to the person, the trip sheet's words are where that goes.
+40. **A week's free trial, a monthly subscription, no advertisements for subscribers** ("Free trial for a week,
+    monthly sub, subs lose ads"; REQ-25). His answers to three of the six decisions the design left him
+    (`design/subscription.md`, section 14). Read as: one period only, a month (no yearly version); a free trial of
+    seven days for a person who has not had one, set up as each store's own trial offer, and said on the offer
+    screen before the button ("free for 7 days, then the price a month, until you cancel"); while a person is
+    entitled, the trial included, the app shows no advertisement and asks Google's advertising kit for none.
+    Still his to give: the price; whether a server may be rented for the route service if the present one lacks
+    room; Apple's Small Business Program; and the paid agreements, bank and tax details in both stores, which only
+    he can complete.
