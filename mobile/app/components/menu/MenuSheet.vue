@@ -9,6 +9,7 @@ import { markMenuUnder } from '~/lib/menuReturn'
 import { useRouter } from 'vue-router'
 import { t } from '@rocks/core/text'
 import BottomSheet from '~/components/ui/BottomSheet.vue'
+import EmailAddress from '~/components/ui/EmailAddress.vue'
 import Icon from '~/components/ui/Icon.vue'
 import { useAlertsChrome } from '~/composables/useAlertsChrome'
 import { useAccountStore } from '~/stores/account'
@@ -96,7 +97,8 @@ function go(route: string): void {
           <Icon :name="row.icon" class="menu-icon" />
           <span class="menu-text">
             <span class="menu-label">{{ row.label }}</span>
-            <span v-if="row.sub" class="menu-sub">
+            <span v-if="row.sub && row.email" class="menu-sub"><EmailAddress short :address="row.sub" /></span>
+            <span v-else-if="row.sub" class="menu-sub">
               <span v-if="row.problem" class="menu-dot" aria-hidden="true" />{{ row.sub }}
             </span>
           </span>
@@ -116,8 +118,8 @@ function go(route: string): void {
 }
 .menu-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .menu-label { font-weight: 500; }
-/* The account line is an email address, which has nowhere to break: it may break anywhere rather than run off. */
-.menu-sub { color: var(--muted); font-size: var(--fs-small); display: flex; align-items: center; gap: var(--s-2); overflow-wrap: anywhere; }
+/* The account line is an email address: one line, shortened in the middle when long (EmailAddress), never broken mid-word. */
+.menu-sub { color: var(--muted); font-size: var(--fs-small); display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
 .menu-dot { width: 0.6rem; height: 0.6rem; border-radius: var(--r-pill); background: var(--limited); flex: none; }
 .menu-chevron { color: var(--muted); }
 </style>

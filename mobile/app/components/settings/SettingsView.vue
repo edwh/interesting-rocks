@@ -13,9 +13,16 @@ import type { SettingsChange, SettingsTarget, SettingsValues, TextSize, Theme, U
 // the row opens Google's own form (`adChoices`). Never shown where the network is absent.
 // `hiddenPeople`: how many people's photos are hidden on this phone (photos.md 9.2), with "Show them again" (`unhide`); null
 // (photos off, or nobody hidden) draws no row at all.
+// `email`: the signed-in address, when the Account row's summary is that address (it then shortens in the middle, SettingRow).
 withDefaults(
-  defineProps<{ values: SettingsValues; summaries: { alerts: string; account: string; data: string }; adChoices?: boolean; hiddenPeople?: number | null }>(),
-  { adChoices: false, hiddenPeople: null },
+  defineProps<{
+    values: SettingsValues
+    summaries: { alerts: string; account: string; data: string }
+    adChoices?: boolean
+    hiddenPeople?: number | null
+    email?: string | null
+  }>(),
+  { adChoices: false, hiddenPeople: null, email: null },
 )
 const emit = defineEmits<{ change: [change: SettingsChange]; open: [target: SettingsTarget]; adChoices: []; unhide: [] }>()
 
@@ -78,7 +85,10 @@ const sizes = computed(() => [
 
     <nav class="settings-rows">
       <SettingRow :label="t('settings.alerts')" :summary="summaries.alerts" testid="settings-row-alerts" @open="emit('open', 'alerts')" />
-      <SettingRow :label="t('settings.account')" :summary="summaries.account" testid="settings-row-account" @open="emit('open', 'account')" />
+      <SettingRow
+        :label="t('settings.account')" :summary="summaries.account" :email="email !== null && summaries.account === email"
+        testid="settings-row-account" @open="emit('open', 'account')"
+      />
       <SettingRow :label="t('settings.data')" :summary="summaries.data" testid="settings-row-data" @open="emit('open', 'data')" />
       <div v-if="hiddenPeople" class="hidden-row" data-testid="settings-row-hidden">
         <span class="hidden-label">{{ tn('settings.hidden_people', hiddenPeople) }}</span>

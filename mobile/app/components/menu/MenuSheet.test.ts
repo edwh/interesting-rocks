@@ -73,6 +73,19 @@ describe('MenuSheet', () => {
     expect(row(signedIn, 'account').text()).toContain('ann@example.org')
   })
 
+  it('CT-MENU-15 release check of 0.7.2: the account row\'s address stays on one line and shortens in the middle, as the Settings row does, never breaking mid-word; its whole text is there for a screen reader [REQ-07]', () => {
+    const email = 'interesting.rocks.release.check.0712@example.invalid'
+    const r = row(open({ email }).w, 'account')
+    expect(r.text()).toContain(email)
+    const shown = r.get('.menu-sub .email-short')
+    expect(shown.get('.sr-only').text()).toBe(email)
+    expect(shown.get('.email-local').attributes('aria-hidden')).toBe('true')
+    expect(shown.get('.email-local').text()).toBe('interesting.rocks.release.check.0712')
+    expect(shown.get('.email-domain').text()).toBe('@example.invalid')
+    // the other rows' lines are words, not addresses
+    expect(row(open({ email }).w, 'places').find('.email-short').exists()).toBe(false)
+  })
+
   it('CT-MENU-11 with no address given the account row follows the account store: Sign in, then Account with the address [REQ-07]', async () => {
     const { w } = open()
     expect(row(w, 'account').text()).toContain(t('menu.account_out'))

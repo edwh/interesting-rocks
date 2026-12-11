@@ -5,6 +5,7 @@
 import { computed, ref, useId } from 'vue'
 import { t } from '@rocks/core/text'
 import AcctButton from './AcctButton.vue'
+import EmailSentence from '~/components/ui/EmailSentence.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -44,7 +45,7 @@ function confirm(): void {
     <p v-if="error" :id="errId" class="delete-error" role="alert" data-testid="delete-error">{{ error }}</p>
 
     <template v-if="step === 'code'">
-      <p class="delete-body" role="status" data-testid="delete-sent">{{ t('delete.code_sent', { email }) }}</p>
+      <p class="delete-body" role="status" data-testid="delete-sent"><EmailSentence text-key="delete.code_sent" :email="email" /></p>
       <label class="delete-label" :for="codeId">{{ t('delete.code_label') }}</label>
       <input
         :id="codeId"
@@ -70,8 +71,8 @@ function confirm(): void {
 
 <style scoped>
 .delete { font-size: var(--fs-body); line-height: var(--lh-body); }
-/* An email address has nowhere to break: it may break anywhere rather than run off the screen. */
-.delete-body { margin: 0 0 var(--s-5); overflow-wrap: anywhere; }
+/* The address in it breaks only after the @ or before a dot (EmailSentence). */
+.delete-body { margin: 0 0 var(--s-5); }
 .delete-check { display: flex; align-items: center; gap: var(--s-4); min-height: var(--target); margin: 0 0 var(--s-5); }
 .delete-check input { width: 24px; height: 24px; flex: none; }
 .delete-label { display: block; margin: 0 0 var(--s-2); font-weight: 600; }

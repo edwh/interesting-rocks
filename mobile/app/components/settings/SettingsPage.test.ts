@@ -63,7 +63,11 @@ describe('SettingsPage', () => {
     expect(accountRow()).toBe(`${t('settings.account')}${t('settings.account_out')}`)
     useAccountStore().account = { email: 'me@example.org', createdDay: '2026-12-01', reviewer: false, syncId: 'abcdefgh' }
     await flushPromises()
-    expect(accountRow()).toBe(`${t('settings.account')}me@example.org`)
+    // the address as a screen reader reads it (in one piece) and as it is shown (in two halves, the first of which shortens)
+    const row = w.findAll('.setting-row')[1]!
+    expect(row.get('.setting-row-label').text()).toBe(t('settings.account'))
+    expect(row.get('.email-short .sr-only').text()).toBe('me@example.org')
+    expect(row.findAll('.email-short [aria-hidden="true"]').map((s) => s.text())).toEqual(['me', '@example.org'])
   })
 
   it('CT-SETTINGS-06 the alerts and account rows say what this version has, the places row its count; rows are raised [REQ-04]', async () => {
