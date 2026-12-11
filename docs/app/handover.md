@@ -25,14 +25,14 @@ asks Google for nothing and the strip shows the app's own line.
 
 ## Where it stands now (11 December, 02:06)
 
-**Version 0.6.1 is with both stores for review** (the corrections of review 4; item 3a of "Next" below;
-`requirements.md`, reading 38). The server has run it with every correction since 01:27 on 11 December. The
+**Version 0.6.1 is on Google Play since 02:19 on 11 December, and with Apple for review** (the corrections of
+review 4; item 3a of "Next" below; `requirements.md`, reading 38). The server has run it with every correction since 01:27 on 11 December. The
 whole local gate passed on its source at 01:42; the signed Android release passed its check on the emulator
 against the live server at 02:04 (nine steps); the iPhone and iPad build 60100.370 (the fifteenth Mac run) was
 submitted to App Review at 02:05, to be released automatically (`ios-release.md`); Google Play has it on internal
-testing since 01:48, and its production and open testing releases, prepared and checked, were told to go at 02:05
-(the agent `play-031` sends them and records Google's answer in `play-release.md`). Until both approve, what
-follows describes 0.6.0, which is what people have.
+testing since 01:48, and on production and open testing in all 178 countries since 02:19 (sent at 02:05, reviewed
+in 14 minutes, nothing raised; `play-release.md`). Until Apple approves, iPhones and iPads have 0.6.0; what follows
+was written for 0.6.0 and holds for 0.6.1 but for the corrections.
 
 **Live.** Android 0.6.0 on Google Play: production, open testing and internal testing, published at 21:34 on 10
 December (0.5.0 at 16:54, 0.4.0 at 12:11, 0.3.2 at 06:34, 0.3.1 at 05:09; `play-release.md`; Google's Deep links page says "All links working"). iPhone and iPad 0.6.0,
@@ -354,12 +354,11 @@ the browser was signed out, and is not to be started again until the owner has s
      never again once kept (S3, S4, decision I-58); no report stays open on an item that is not shown (S6);
      clean-up runs whatever the feature switches say (P6); the download of one's data lists the reports one made
      (P7); a released place keeps only the place (P8); removing clears the credit name (P9).
-   - **In version 0.6.1, with Apple for review since 02:05 on 11 December and being sent to Google:** the agreements and the credit name belong to the account (A2), so every person is asked the
+   - **In version 0.6.1, on Google Play since 02:19 on 11 December and with Apple for review since 02:05:** the agreements and the credit name belong to the account (A2), so every person is asked the
      rules and their name once more after the update (I-59); a kept visit log belongs to the account that kept
      it (A3, I-60); Save report can no longer lose the photos of a visit log (A1); a removal of a photo is never
      overtaken by its upload, and five smaller faults (A4 to A7, P4, P5).
-   - **Running:** Google's review (the agent `play-031` waits for it and writes `play-release.md`) and Apple's
-     (a read-only watch every five minutes). No store declaration changed (`store/play-declarations.md`, section
+   - **Running:** Apple's review (a read-only watch every five minutes). No store declaration changed (`store/play-declarations.md`, section
      22; `store/app-store.md`, section 16). When both are out: bring this section and `ios-release.md` up to date,
      and nothing else is owed for review 4.
    - **Seen in the release check and left** (decision I-36): signed out, My reports still lists the last
