@@ -72,6 +72,10 @@ class ExploreController(private val rt: AlertRuntime) {
     @Volatile
     private var watching: Watching? = null
 
+    /** The engine's `quietForSpeed` after the last fix, read on the engine thread so the status never reads the engine itself. */
+    @Volatile
+    private var quietForSpeed = false
+
     @Volatile
     private var lastExit: LastExit? = null
 
@@ -222,6 +226,7 @@ class ExploreController(private val rt: AlertRuntime) {
         source = src
         plan = first
         watching = null
+        quietForSpeed = false
         lastWatchElapsed = null
         lastHeartbeat = null
         lastFixMs = null
@@ -359,6 +364,12 @@ class ExploreController(private val rt: AlertRuntime) {
         var changed = false
         lastFixMs = fix.wallMs
         if (warnings.remove(Warn.NO_FIX_YET)) changed = true
+        // The driving line of S-16 (trips.md 6.2): told to the page at once when it changes, not kept to the 30 s of the count.
+        val quiet = rt.engine?.quietForSpeed ?: false
+        if (quiet != quietForSpeed) {
+            quietForSpeed = quiet
+            changed = true
+        }
         if (ExploreRules.heartbeatDue(lastHeartbeat, fix.wallMs)) {
             store.putMeta("last_fix_ms", fix.wallMs.toString())
             lastHeartbeat = fix.wallMs
@@ -545,6 +556,7 @@ class ExploreController(private val rt: AlertRuntime) {
             warnings = warnings.sortedBy { it.ordinal },
             lastExit = exit,
             dataVersion = rt.loadedWorld?.dataVersion ?: store.getMeta("data_version"),
+            quietForSpeed = state == RunState.RUNNING && quietForSpeed,
         )
     }
 

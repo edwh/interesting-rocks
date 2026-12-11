@@ -418,6 +418,32 @@ class PluginHandlersTest {
         }
         assertEquals(0, s.getJSONArray("warnings").length())
         assertEquals(2, s.getInt("engineVersion"))
+        assertFalse(s.getBoolean("quietForSpeed"))
+    }
+
+    @Test
+    fun `RB-PLG-46 the status carries quietForSpeed while the engine is quiet for speed, across a coarse fix, until 2 minutes at walking pace REQ-12 REQ-21`() {
+        configured() // fast travel not allowed
+        rig.startService()
+        fun quiet() = run { h.status(it) }.ok().getBoolean("quietForSpeed")
+        assertFalse("no position yet", quiet())
+        rig.source.deliver(rig.fix(0, 300.0, accuracy = 10.0, speed = 13.0))
+        assertTrue("driving", quiet())
+        assertTrue("the page was told", rig.events.statuses.last().quietForSpeed)
+        rig.source.deliver(rig.fix(5000, 250.0, accuracy = 500.0, speed = 13.0))
+        assertTrue("a coarse fix leaves it", quiet())
+        // parked 60 m from the well: the hold starts at t = 20 s and lets go at t = 140 s
+        for (t in 10000L..135000L step 5000L) {
+            rig.source.deliver(rig.fix(t, 60.0, accuracy = 10.0, speed = 0.0))
+            assertTrue("t=$t", quiet())
+        }
+        rig.source.deliver(rig.fix(140000, 60.0, accuracy = 10.0, speed = 0.0))
+        assertFalse("two minutes at walking pace", quiet())
+        assertFalse("the page was told", rig.events.statuses.last().quietForSpeed)
+        assertEquals(1, rig.alertNotifications().size) // and the well is told at last
+        // stopped: never quiet
+        run { h.stop(it) }.ok()
+        assertFalse(quiet())
     }
 
     // ---- outbox, taps ----

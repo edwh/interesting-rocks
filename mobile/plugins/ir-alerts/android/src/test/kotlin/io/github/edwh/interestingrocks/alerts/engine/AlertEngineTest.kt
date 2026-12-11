@@ -3,6 +3,7 @@ package io.github.edwh.interestingrocks.alerts.engine
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -551,6 +552,32 @@ class AlertEngineTest {
         assertEquals("speed", reason(e.onFix(at(4000, 1.0, 62.0))))
         assertEquals("speed", reason(e.onFix(at(123999, 1.0, 62.0))))
         assertEquals(Status.ALERT, e.onFix(at(124000, 1.0, 62.0)).status) // 120 s at walking pace from the baseline
+    }
+
+    /** The scenario of CU-ALERT-262: the value of quietForSpeed before any fix and after each one. */
+    private fun quietWhileDriving(includeVehicles: Boolean): List<Boolean> {
+        val e = make(settings = AlertSettings(includeVehicles = includeVehicles)).engine
+        val seen = arrayListOf(e.quietForSpeed) // no speed yet
+        e.onFix(at(0, 13.0, 300.0))
+        seen.add(e.quietForSpeed)
+        assertEquals("accuracy", reason(e.onFix(fixAt(5000, 250.0, accuracyM = 500.0, speedMps = 13.0)))) // the last decision is not speed ...
+        seen.add(e.quietForSpeed) // ... but the engine is as quiet as before
+        // parked: smoothed 6.5, 3.25, then 1.625 at t = 20 s, when the hold starts; it lets go at t = 140 s
+        for (t in 10000L..140000L step 5000L) {
+            val d = e.onFix(at(t, 0.0))
+            assertEquals("t=$t", reason(d) == "speed", e.quietForSpeed) // on a trusted fix it is exactly the decision
+            seen.add(e.quietForSpeed)
+        }
+        return seen
+    }
+
+    @Test
+    fun `JV-ENGINE-71 quietForSpeed is step 10 for the present state, true across a coarse fix in a drive, false 2 minutes after slowing, never with fast travel allowed REQ-12 REQ-21`() {
+        val quiet = quietWhileDriving(false)
+        assertEquals(listOf(false, true, true), quiet.take(3))
+        assertTrue(quiet.subList(3, quiet.size - 1).all { it }) // t = 10 s to 135 s
+        assertFalse(quiet.last()) // t = 140 s: two minutes at walking pace
+        assertTrue(quietWhileDriving(true).none { it })
     }
 
     // ---- the jump gate ----

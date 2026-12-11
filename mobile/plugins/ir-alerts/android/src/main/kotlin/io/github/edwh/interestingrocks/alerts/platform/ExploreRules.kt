@@ -185,6 +185,8 @@ data class ExploreStatus(
     val lastExit: LastExit?,
     val dataVersion: String?,
     val engineVersion: Int = Policy.policyVersion,
+    /** The engine would answer `speed` now (`AlertEngine.quietForSpeed`, trips.md 6.2); false unless exploring runs. */
+    val quietForSpeed: Boolean = false,
 )
 
 /** The service's timings and the status text (alerts.md 3.5, 6.3). */

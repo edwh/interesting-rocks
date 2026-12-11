@@ -174,6 +174,17 @@ class AlertEngine(parts: EngineParts) {
         return best
     }
 
+    /**
+     * Step 10's condition for the present state (trips.md 6.2, the status line of S-16): fast travel not allowed, and the
+     * smoothed speed over the gate or the driving latch on. Unlike the last decision's reason, a coarse, stale or jumped fix
+     * in the middle of a drive leaves it as it was. Read on the engine thread, as every other part of the engine is.
+     */
+    val quietForSpeed: Boolean
+        get() {
+            val sp = speedSmooth
+            return !settings.includeVehicles && ((sp != null && sp > Policy.speedGateMps) || driving)
+        }
+
     /** The number of cheap-eligible places within `radiusM` of a position (for the status text). */
     fun watching(lat: Double, lon: Double, radiusM: Double): Int {
         val b = Geo.boxFor(lat, lon, radiusM)
@@ -315,8 +326,7 @@ class AlertEngine(parts: EngineParts) {
         lastRequest = request
         fun answer(reason: NoneReason) = Decision(Status.NONE, reason, null, ops, request, nearestM)
         // 10. the speed gate and the driving latch: quiet, and nothing is marked told, so a place passed can be told later on foot
-        val sp = speedSmooth
-        if (!settings.includeVehicles && ((sp != null && sp > p.speedGateMps) || driving)) {
+        if (quietForSpeed) {
             streak.clear()
             return answer(NoneReason.SPEED)
         }
