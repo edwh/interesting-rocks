@@ -386,7 +386,14 @@ stated one, or one worked out over a step of 10 seconds to 2 minutes. What remai
 rule cannot know: with positions a minute apart that state no speed, a red light and a slow pull-away can look
 like a walk.
 
-**State:** to be corrected with the fourth version (measured first; the figures are added here).
+**State:** corrected in e705394 and 2e8cac4 (`engine.ts`) and a4caf02 (`AlertEngine.kt`), as measured: the step of
+unknown speed only bars the release and leaves the start of the walk where it was (82719c2; moving the start cost a
+person who sat three minutes after parking the place 60 m from the car in 29 runs of 200). Tests: CU-ALERT-288 and
+JV-ENGINE-96 (E1, and a gap of exactly 120 s), CU-ALERT-289 and JV-ENGINE-97 (the sitter), CU-ALERT-287 and JV-ENGINE-95
+(a step's own speed over 10 s, not 9.999 s); the trace `driving-pull-away` (b1c5ac5). Third version against fourth,
+40 town drives on Android with real acceleration: the latch let go in the moving car 88, 90 and 79 times against 28,
+57 and 59; buzzes in the car 49, 16 and 22 against 21, 13 and 22 (240, 160 and 160 with the latch off); releases after
+a gap of over 2 minutes with no stated speed, 42 against 1; E1 an alert against quiet.
 
 ### N2 (serious for cyclists) The renewed hold kept a cyclist quiet for the whole ride
 
@@ -402,7 +409,11 @@ slow riding".
 speed. A car is still quiet through slow streets for that long after a faster road; a cyclist is quiet for twenty
 minutes at most after a fast descent. D-TRIP-18, 6.4 and the list of what the rule cannot know say so.
 
-**State:** to be corrected with the fourth version.
+**State:** corrected in e705394 and 2e8cac4 (`engine.ts`) and a4caf02 (`AlertEngine.kt`): `drivingMaxHoldMs` and
+`lastLatchMs`. Tests: CU-ALERT-290 and JV-ENGINE-98 (the last start of the hold within 15 minutes, not after),
+CU-ALERT-291 and JV-ENGINE-99 (the rider told on the climb 21 minutes after the descent); the second part of
+`cycle-descent` (b1c5ac5), proved against the hold with no limit as well. Third version against fourth, 20 rides on
+an iPhone after one minute at 12 m/s: places beside the climbs told 0 against 120 of 210 (121 with the latch off).
 
 ### N3 (moderate) A short pause kept the hold running on the page's own clock
 
@@ -418,7 +429,10 @@ does not depend on the answer.
 (the wall clock's pause less the page clock's) is taken off the hold's two times, and the measures start afresh. A
 wall clock set back gives a pause of nought, which keeps the state: rare, and it ends by itself with the hold.
 
-**State:** to be corrected with the fourth version.
+**State:** corrected in e705394 (`session.ts`, and the engine's `resumeDriving`). Tests: CU-ALERT-294 (E2 in the
+session: told five minutes after the last fast travel by the wall clock, whether the page's clock stood still or
+ran), CU-ALERT-293 (`resumeDriving`, never less than nought). E2: 571 and 280 seconds after parking against 294 and
+294.
 
 ### N4 (minor) No trace reached N1's pattern
 
@@ -428,7 +442,10 @@ after the gap") was true only because its gap was 60 seconds.
 **Decision.** A trace with N1's pattern (`driving-pull-away`); a part of `driving-walk-wobble` with no stated speed
 at all; the test renamed for what it shows.
 
-**State:** to be corrected with the fourth version.
+**State:** corrected in b1c5ac5: `driving-pull-away` and the third part of `driving-walk-wobble` (no stated speed, a
+fix a second), GEN-DRIVE-08; four traces now have fixes with no stated speed. CU-ALERT-275 renamed in 2e8cac4 and
+JV-ENGINE-83 in a4caf02. The random walk reaches a step of unknown speed while driving and two fast steps running in
+each of its three walks; its digests were made again in a4caf02.
 
 ### M1, what was left: one burst of stated speed moved the start of the walk
 
@@ -440,7 +457,13 @@ How noisy real phones are is not known (the emulator's passed a stated 1.3 m/s o
 **Decision.** Only two steps running above 3 m/s move the start of the walk; one such fix does not, and cannot
 itself be the fix that ends the quiet.
 
-**State:** to be corrected with the fourth version.
+**State:** corrected in e705394 and 2e8cac4 (`engine.ts`) and a4caf02 (`AlertEngine.kt`): `fastSteps`. Tests:
+CU-ALERT-260 and JV-ENGINE-69 (two running move the start, one does not), CU-ALERT-286 and JV-ENGINE-94 (a fix itself
+fast at the 80 m), CU-ALERT-292 and JV-ENGINE-100 (E3); `driving-queue`'s moves are now 4 and 3.5 m/s (b1c5ac5).
+Third version against fourth, places 60 m from the car not told in 200 runs: an iPhone brisk walker with stated
+speeds noisy by 0.7 m/s, 109 against 2 (34 against 0 at 1.4 m/s; by 0.5 m/s, 14 against 0); Android by 0.7 m/s, 13
+against 0. E3 released after 295 seconds against 50. The price: a car park or queue at walking pace is taken for a
+walk more often (an iPhone car park 80 against 100 runs of 100); the hint no longer names car parks (789b79f).
 
 ## Tried and found sound
 
