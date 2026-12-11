@@ -8,6 +8,7 @@
 import type { Browser, Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { linksIn, mailTo } from './mail'
 import { repoRoot } from './ports'
 
 export interface TestImage {
@@ -237,6 +238,34 @@ export async function registerDevice(): Promise<string> {
   })
   if (r.status !== 201) throw new Error(`registering a device: ${r.status} ${await r.text()}`)
   return ((await r.json()) as { token: string }).token
+}
+
+/**
+ * A device registered with the server and signed in to the account of `email`, as an app would do it without a screen:
+ * it asks for the link (E04), the server's mail is read from the run's mail folder, and the device approves the link
+ * itself (E06). For reports that count towards hiding an item, which need phones signed in to different accounts
+ * (decision I-58). Returns the device's token.
+ */
+export async function signedInDevice(email: string): Promise<string> {
+  const token = await registerDevice()
+  const dir = process.env.IR_MAIL_DIR ?? ''
+  const before = mailTo(dir, email).length
+  const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' }
+  const start = await fetch(`${serverBase()}/v1/auth/start`, { method: 'POST', headers, body: JSON.stringify({ email }) })
+  if (start.status !== 200) throw new Error(`asking for a sign-in link: ${start.status} ${await start.text()}`)
+  await start.arrayBuffer()
+  let link = ''
+  for (let i = 0; i < 50 && link === ''; i++) {
+    const mail = mailTo(dir, email)[before]
+    const found = mail ? linksIn(mail).find((l) => new URL(l).pathname.replace(/\/$/, '') === '/signin') : undefined
+    link = found ? (new URL(found).searchParams.get('t') ?? '') : ''
+    if (link === '') await new Promise((r) => setTimeout(r, 100))
+  }
+  if (link === '') throw new Error('no sign-in link arrived in the mail folder')
+  const ok = await fetch(`${serverBase()}/v1/auth/approve`, { method: 'POST', headers, body: JSON.stringify({ link }) })
+  const answer = (await ok.json().catch(() => null)) as { signedIn?: boolean } | null
+  if (ok.status !== 200 || answer?.signedIn !== true) throw new Error(`approving the sign-in link: ${ok.status}`)
+  return token
 }
 
 export interface PublicPhoto {

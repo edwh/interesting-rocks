@@ -12,7 +12,7 @@ import { closeSheet, openCardFromList, reloadApp, startOnMap } from './support/m
 import { controlNetwork, isLocal } from './support/net'
 import { anotherPhone, MAIL_DIR, reviewerSignsIn, signInAs, STATE_DIR } from './support/people'
 import { flagComment, placeComments } from './support/comments'
-import { makeTestImages, registerDevice, words } from './support/photos'
+import { makeTestImages, registerDevice, signedInDevice, words } from './support/photos'
 import { fixturePlace } from './support/fixtures'
 import { serverRows } from './support/serverDb'
 
@@ -341,7 +341,7 @@ test.describe('comments on a place, through the real server', () => {
     }
   })
 
-  test('BE-COMMENT-04 a signed-out phone reports a comment with the hide tick: that writer\'s comments and photos go from that phone at once and after a restart, Settings says so, "Show them again" brings back the other comment and the photo and not the reported comment; three phones\' reports hide it for everyone; the reviewer takes it down from the reported comments; the writer sees "Taken down after a report" [REQ-22][REQ-14]', async ({ page, context, browser }) => {
+  test('BE-COMMENT-04 a signed-out phone reports a comment with the hide tick: that writer\'s comments and photos go from that phone at once and after a restart, Settings says so, "Show them again" brings back the other comment and the photo and not the reported comment; reports from phones that are not signed in hide nothing, those of three accounts hide it for everyone; the reviewer takes it down from the reported comments; the writer sees "Taken down after a report" [REQ-22][REQ-14]', async ({ page, context, browser }) => {
     test.setTimeout(300_000)
     const email = `reportedwriter${Date.now()}@example.test`
     const place = { search: 'bile beans', id: 'cm-1f1f955b' }
@@ -436,8 +436,14 @@ test.describe('comments on a place, through the real server', () => {
       await expect.poll(async () => (await commentsOnCard(p)).map((c) => c.id), { timeout: 20_000 }).toEqual([k2])
       await expect.poll(photoSeen, { timeout: 20_000 }).toBe(true)
 
-      // Two more phones report it: three open reports hide it from everybody.
+      // Two more phones that are not signed in report it. Such reports reach the reviewer and hide nothing, however many
+      // (decision I-58; review 4, S4): it is still shown to everybody.
       for (const reason of ['offensive', 'other']) expect(await flagComment(await registerDevice(), k1, reason)).toBe(200)
+      expect((await placeComments(await registerDevice(), place.id)).map((c) => c.key).sort()).toEqual([k1, k2].sort())
+      expect(serverRows(`SELECT hidden FROM comments WHERE key = '${k1}'`)).toEqual(['0'])
+      // Phones signed in to three different accounts report it: that hides it from everybody.
+      const stamp = Date.now()
+      for (const n of [1, 2, 3]) expect(await flagComment(await signedInDevice(`commentflag${n}-${stamp}@example.test`), k1, 'offensive')).toBe(200)
       expect((await placeComments(await registerDevice(), place.id)).map((c) => c.key)).toEqual([k2])
       expect(serverRows(`SELECT hidden FROM comments WHERE key = '${k1}'`)).toEqual(['1'])
 
@@ -447,7 +453,7 @@ test.describe('comments on a place, through the real server', () => {
       await closeAll(reviewer, d1)
     }
     expect(commentsOf(email).map((c) => c.state)).toEqual(['taken_down', 'accepted'])
-    expect(serverRows(`SELECT f.state FROM comment_flags f JOIN comments c ON c.seq = f.comment_seq WHERE c.key = '${k1}' ORDER BY f.seq`)).toEqual(['taken_down', 'taken_down', 'taken_down'])
+    expect(serverRows(`SELECT f.state FROM comment_flags f JOIN comments c ON c.seq = f.comment_seq WHERE c.key = '${k1}' ORDER BY f.seq`)).toEqual(Array(6).fill('taken_down'))
     expect((await placeComments(await registerDevice(), place.id)).map((c) => c.key)).toEqual([k2])
 
     // The writer sees what became of it.

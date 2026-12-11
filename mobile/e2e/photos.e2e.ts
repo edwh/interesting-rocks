@@ -14,7 +14,7 @@ import { codeIn, linkStartingWith, mailTo } from './support/mail'
 import { closeSheet, openCardFromList, reloadApp, startOnMap } from './support/map'
 import { controlNetwork, isLocal } from './support/net'
 import type { TestImage, TestImages } from './support/photos'
-import { flagPhoto, jpegShape, makeTestImages, metadataMarkers, pixelAt, placePhotos, publicFile, publicUrl, registerDevice, words } from './support/photos'
+import { flagPhoto, jpegShape, makeTestImages, metadataMarkers, pixelAt, placePhotos, publicFile, publicUrl, registerDevice, signedInDevice, words } from './support/photos'
 import { serverRows } from './support/serverDb'
 
 const MAIL_DIR = process.env.IR_MAIL_DIR ?? ''
@@ -520,7 +520,7 @@ test.describe('photos from people, through the real server', () => {
     }
   })
 
-  test('BE-PHOTO-04 a signed-out phone reports a person\'s photo through "Report this photo" with the tick: both of that person\'s photos leave its card at once and after a restart, Settings says one person is hidden, "Show them again" brings back the other and not the reported one; three phones\' reports hide it from everybody; the reviewer takes it down from the reported photos; its files answer 404 and the author sees "Taken down after a report" [REQ-22][REQ-14]', async ({ page, context, browser }) => {
+  test('BE-PHOTO-04 a signed-out phone reports a person\'s photo through "Report this photo" with the tick: both of that person\'s photos leave its card at once and after a restart, Settings says one person is hidden, "Show them again" brings back the other and not the reported one; reports from phones that are not signed in hide nothing, those of three accounts hide it from everybody; the reviewer takes it down from the reported photos; its files answer 404 and the author sees "Taken down after a report" [REQ-22][REQ-14]', async ({ page, context, browser }) => {
     test.setTimeout(300_000)
     const pics = await pictures(browser)
     const email = `reported${Date.now()}@example.test`
@@ -598,8 +598,14 @@ test.describe('photos from people, through the real server', () => {
         await d1.context.close()
       }
 
-      // Two more phones report it: three open reports hide it from everybody.
+      // Two more phones that are not signed in report it. Such reports reach the reviewer and hide nothing, however many
+      // (decision I-58; review 4, S4: a phone that is not signed in is one request by anybody): it is still shown.
       for (const reason of ['offensive', 'private']) expect(await flagPhoto(await registerDevice(), k1, reason)).toBe(200)
+      expect((await placePhotos(await registerDevice(), place.id)).map((x) => x.key).sort()).toEqual([k1, k2].sort())
+      expect((await publicFile(publicUrl(k1, 'd'))).status).toBe(200)
+      // Phones signed in to three different accounts report it: that hides it from everybody.
+      const stamp = Date.now()
+      for (const n of [1, 2, 3]) expect(await flagPhoto(await signedInDevice(`photoflag${n}-${stamp}@example.test`), k1, 'offensive')).toBe(200)
       expect((await placePhotos(await registerDevice(), place.id)).map((x) => x.key)).toEqual([k2])
       expect((await publicFile(publicUrl(k1, 'd'))).status).toBe(404)
       expect((await publicFile(publicUrl(k2, 'd'))).status).toBe(200)
@@ -610,7 +616,7 @@ test.describe('photos from people, through the real server', () => {
       await reviewer.context.close()
     }
     expect(photosOf(email).map((r) => r.state)).toEqual(['taken_down', 'accepted'])
-    expect(serverRows(`SELECT f.state FROM photo_flags f JOIN photos ph ON ph.seq = f.photo_seq WHERE ph.key = '${k1}' ORDER BY f.seq`)).toEqual(['taken_down', 'taken_down', 'taken_down'])
+    expect(serverRows(`SELECT f.state FROM photo_flags f JOIN photos ph ON ph.seq = f.photo_seq WHERE ph.key = '${k1}' ORDER BY f.seq`)).toEqual(Array(6).fill('taken_down'))
     expect((await publicFile(publicUrl(k1, 'd'))).status).toBe(404)
     expect((await publicFile(publicUrl(k1, 't'))).status).toBe(404)
     expect((await placePhotos(await registerDevice(), place.id)).map((x) => x.key)).toEqual([k2])
