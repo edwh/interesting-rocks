@@ -25,6 +25,7 @@
   "drivingLatchMps": 11.0,
   "drivingWindowMs": 20000,
   "drivingWalkMps": 2.0,
+  "drivingRideMps": 3.0,
   "drivingWalkM": 80,
   "drivingHoldMs": 300000,
   "jumpSpeedMps": 55,
