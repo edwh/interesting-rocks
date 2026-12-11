@@ -42,7 +42,10 @@ run. It is what the design said, so the design was at fault, not the build.
 **Decision.** Standing still is no longer evidence of being on foot. The quiet ends when 80 m have been walked, or
 5 minutes after the last fast travel (I-63). A stop of over five minutes still ends it; `trips.md` 6.2 says so.
 
-**State:** corrected by the rule of `trips.md` 6.2; the trace `driving-lights` has a three-minute stop.
+**State:** corrected by the rule of `trips.md` 6.2 in dfb94a1 (TypeScript) and eb99588 (Kotlin). CU-ALERT-268 failed
+before (stood 125 s: an alert on pulling away; 180 s: an alert while standing; no fix while stopped: an alert at the
+first fix on pulling away), and passes; JV-ENGINE-77 is the same in Kotlin. The trace `driving-lights` (9f08311) has a
+three-minute stop with a fix every 5 s, and one with none.
 
 ### L2 (serious) A long gap ending slow, or with no stated speed, ended the quiet at once
 
@@ -59,7 +62,9 @@ the first rule did not close it.
 the gap, so a fix 9 km on after six minutes is seen as fast travel and holds the quiet; and five minutes must pass
 since the last fast travel before the quiet ends without a walk (I-63).
 
-**State:** corrected by the rule of `trips.md` 6.2; traces `driving-lights` (second part) and `driving-gap-fast`.
+**State:** corrected by the rule of `trips.md` 6.2 in dfb94a1 and eb99588. CU-ALERT-269 failed before (an alert at
+the fix with no stated speed after six minutes, and after 130 s, without an accepted fix at 25 m/s), and passes;
+JV-ENGINE-78 in Kotlin. Traces `driving-lights` (second part) and `driving-gap-fast` (9f08311).
 
 ### L3 (moderate) One bad position latched a walker; a few seconds of speed latched a cyclist
 
@@ -81,7 +86,10 @@ when it has one again, shows none since the first sighting (I-63; the second con
 when the fixer showed that without it a drive with the app hidden latched the person at the place, and twelve of
 the older traces changed).
 
-**State:** corrected by the rule of `trips.md` 6.2; traces `driving-outlier`, `cycle-no-latch`, `cycle-descent`.
+**State:** corrected by the rule of `trips.md` 6.2 in dfb94a1 and eb99588. CU-ALERT-266 failed before (with one
+position 500 m off the walker was never told; the decisions differed from the speed gate alone's) and CU-ALERT-267
+failed before (three seconds at 12 m/s: no alert); both pass, and so do JV-ENGINE-75 and 76. Traces `driving-outlier`,
+`cycle-no-latch`, `cycle-descent` (9f08311).
 
 ### L4 (moderate) Sitting in the parked car did not count towards the two minutes
 
@@ -98,7 +106,9 @@ direction is what counts.
 long the person sat first; a step whose speed is unknown or above 2 m/s starts the 80 m again, and five minutes
 after the last fast travel end the quiet whatever the noise (I-63).
 
-**State:** corrected by the rule of `trips.md` 6.2; trace `driving-park-walk` (second part).
+**State:** corrected by the rule of `trips.md` 6.2 in dfb94a1 and eb99588. CU-ALERT-270 failed before (the quiet
+ended 183 m from where the car slowed, after 120 s of walking), and passes: 85 m and 50 s, sat 0 s or 110 s;
+JV-ENGINE-79 in Kotlin. Trace `driving-park-walk` (second part, 9f08311).
 
 ### L5 (moderate) On Android the line was brought up to date only by a fix
 
@@ -112,7 +122,12 @@ the switch while the line showed.
 **Decision.** The value is worked out again and told to the page after the settings change and when watching
 starts; and a start of watching empties the driving state, so the line and the engine cannot disagree.
 
-**State:** to be corrected with the rule (the fixer's commit and tests are added here).
+**State:** corrected in a902bb6 (Android: Start exploring empties the driving state and works the line out again;
+`configure` tells the page at once) and 9cbf666 (the while-open mode: published after the reload; each start of
+watching empties the driving state). AU-ALERT-112 failed before (the line stayed on after the switch until a fix) and
+CU-ALERT-271 failed before (the line stayed on after a new start); both pass. RB-PLG-47 (the switch, both ways, no fix)
+and RB-PLG-48 (Stop and Start while latched) pass; they were written with the fix and not run before it. BE-ALERT-44
+(af832ff) turns the switch off and on while the line shows.
 
 ### L6 (moderate) The while-open mode times a fix by its arrival, not by when it was taken
 
@@ -129,7 +144,8 @@ seen while the app was hidden: a person who opens the app after a drive is told 
 costs the old gate a fix or two, as before. Timing fixes by their own time is older than this slice and is left;
 it is listed with the things only a real iPhone can show.
 
-**State:** to be corrected with the rule.
+**State:** corrected in 9cbf666: the driving state starts empty each time the while-open session starts to watch
+(CU-ALERT-271, which failed before; AU-ALERT-113). Timing a fix by its own time is left, as decided.
 
 ### L7 (minor) The shared tests did not hold the two engines together everywhere
 
@@ -142,7 +158,10 @@ positions.
 **Decision.** The random walk gains gaps of 2 to 12 minutes and fixes with no stated speed; two of the new traces
 have no stated speed where it matters.
 
-**State:** to be corrected with the rule.
+**State:** corrected in 89e9276: the random walk has gaps of 2 to 12 minutes (and about 30% of its fixes state no
+speed); CU-ALERT-250 checks the latch begins, and ends by a walk and by the five minutes, in each walk; the digests
+were made again from the TypeScript engine and the Kotlin engine matches them on all 60,000 fixes (JV-WALK-02). Two
+traces have fixes with no stated speed (9f08311; GEN-DRIVE-06).
 
 ### L8 (minor) Words that said more than the engine did
 
@@ -155,7 +174,8 @@ two minutes" were untrue as built.
 so traffic lights and car parks stay quiet too.", the line "Alerts start again once you have walked a little way.",
 and `trips.md` 6.2 lists what the rule cannot know.
 
-**State:** to be corrected with the rule.
+**State:** corrected in e420170: the three texts of `trips.md` 7 through ux.md S-16 and the catalogue; CT-ALERT-56
+checks the hint says a walk ends the quiet and names no time, CT-ALERT-57 quotes the line.
 
 ## Tried and found sound
 
