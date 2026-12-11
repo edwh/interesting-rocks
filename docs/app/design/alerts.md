@@ -543,7 +543,8 @@ onFix(f):
         age = f.elapsedMs - travelFrom.elapsedMs
         if age >= drivingWindowMs:
             vNet = dist(travelFrom, f) * 1000 / age
-            if vNet > drivingLatchMps (11.0):
+            walkingNow = f.speedMps != null and f.speedMps <= drivingWalkMps
+            if vNet > drivingLatchMps (11.0) and not walkingNow:
                 stated = f.speedMps != null and f.speedMps > drivingLatchMps
                 again  = fastSeen != null and f.elapsedMs - fastSeen.elapsedMs >= drivingWindowMs
                 if stated or (again and dist(fastSeen, f) * 1000 / (f.elapsedMs - fastSeen.elapsedMs) > drivingLatchMps):
@@ -569,7 +570,8 @@ onFix(f):
     The latch runs whatever includeVehicles says (only step 10 reads the setting). An accepted jump leaves driving as it
     was and empties the measures. A coarse, stale or refused fix never reaches step 5b. The second look asks that the
     net speed is still over the latch both from travelFrom and since fastSeen, so a position that strays and comes back,
-    or a drive that is over by the time the phone has a position again, never begins driving. The rule first built (a
+    or a drive that is over by the time the phone has a position again, never begins driving; nor does a fix on which
+    the phone states a walking pace (`walkingNow`), which moves travelFrom to itself and drops a sighting. The rule first built (a
     smoothed speed over 11 m/s set it; two minutes at 2.5 m/s or less, or a gap of two minutes ending slow, ended it) was
     replaced before release; review 5 has why.
  6. gapOk = last != null and (f.elapsedMs - last.elapsedMs) <= confirmGapMs (120000).

@@ -88,7 +88,8 @@ when the fixer showed that without it a drive with the app hidden latched the pe
 the older traces changed).
 
 **State:** corrected by the rule of `trips.md` 6.2 in dfb94a1 and eb99588, and as corrected (the second look sees
-the travel going on) in fcb29a1. CU-ALERT-266 failed before (with one
+the travel going on) in fcb29a1 and (a stated walking pace never counts towards driving) in 0006dfc, with
+CU-ALERT-272 and JV-ENGINE-80. CU-ALERT-266 failed before (with one
 position 500 m off the walker was never told; the decisions differed from the speed gate alone's) and CU-ALERT-267
 failed before (three seconds at 12 m/s: no alert); both pass, and so do JV-ENGINE-75 and 76. Traces `driving-outlier`,
 `cycle-no-latch`, `cycle-descent` (9f08311).

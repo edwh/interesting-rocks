@@ -31,12 +31,10 @@ run `node core/fixtures/alerts/gen/driving.mjs`; `node --test core/fixtures/aler
 files are what it writes.
 
 Policy version 2 (the driving latch, trips.md 6.2) raised every hand-written trace's `policyVersion` from 1 to 2 with
-no other change. Under the latch as first built none of them passed 11 m/s except `speed-gate-bus`. Under the latch as
-corrected (decision I-63, and trips.md 6.2 as corrected the same night), nine of them (`clock-backwards`,
-`cooldown-14d`, `data-reload-ids`, `large-site-radius`, `layer-tier-filter`, `not-now-24h`, `one-fix-trusted`,
-`plan-levels`, `visited-hidden-gone`) join their scenes by moving fast twice in a row (11 km in 95 to 595 s, or 1.5 km
-a minute in `plan-levels`) with a walking speed stated, which the window and its second look take for a drive; their
-decisions are left as written for the lead session to decide (11 December 2026).
+no other change. Under the latch as first built none of them passed 11 m/s except `speed-gate-bus`. Many of them join
+their scenes by moving fast (11 km in 95 to 595 s, or 1.5 km a minute in `plan-levels`) with a walking speed stated on
+every fix; under the latch as corrected (decision I-63, trips.md 6.2) a fix that states a walking pace never counts
+towards driving, so none of their decisions changes.
 
 ## The format, as written in the design, plus
 
