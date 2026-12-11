@@ -2,7 +2,7 @@
   "format": 1,
   "name": "two-fix-gap",
   "about": "Two inside fixes confirm only when they are no more than 120 s apart: 121 s apart does not confirm, 120 s apart does.",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,
   "settings": { "units": "mi" },

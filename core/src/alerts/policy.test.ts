@@ -11,7 +11,7 @@ describe('alert policy constants', () => {
   })
 
   it('CU-ALERT-02 the numbers of the table in section 4.8 are the ones written there [REQ-12]', () => {
-    expect(POLICY.policyVersion).toBe(1)
+    expect(POLICY.policyVersion).toBe(2)
     expect(POLICY.requiredDisclosureVersion).toBe(1)
     expect(POLICY.fixMaxAccuracyM).toBe(60)
     expect(POLICY.fixTrustedAccuracyM).toBe(25)
@@ -29,6 +29,9 @@ describe('alert policy constants', () => {
     expect(POLICY.speedGateMps).toBe(6.0)
     expect(POLICY.speedSmoothAlpha).toBe(0.5)
     expect(POLICY.speedResetGapMs).toBe(120000)
+    // the driving latch as corrected after review 5 (trips.md 6.2, fourth version, decision I-63); the first build's two are gone
+    expect([POLICY.drivingLatchMps, POLICY.drivingWindowMs, POLICY.drivingWalkMps, POLICY.drivingRideMps, POLICY.drivingStepMinMs, POLICY.drivingWalkM, POLICY.drivingHoldMs, POLICY.drivingMaxHoldMs]).toEqual([11.0, 20000, 2.0, 3.0, 10000, 80, 300000, 900000])
+    expect('drivingExitMps' in POLICY || 'drivingExitHoldMs' in POLICY).toBe(false)
     expect([POLICY.jumpSpeedMps, POLICY.jumpWindowMs, POLICY.jumpAgreeM, POLICY.jumpAgreeWindowMs]).toEqual([55, 20000, 100, 60000])
     expect(POLICY.quietDefault).toEqual({ startMin: 1320, endMin: 420 })
     expect([POLICY.stationaryMoveM, POLICY.stationaryAfterMs]).toEqual([50, 180000])

@@ -22,7 +22,7 @@ data class PlanLevelRow(
  * means changing policy.json and bumping `policyVersion` by hand, which fails every trace until it is reviewed.
  */
 object Policy {
-    const val policyVersion = 1
+    const val policyVersion = 2
     const val requiredDisclosureVersion = 1
     const val fixMaxAccuracyM = 60.0
     const val fixTrustedAccuracyM = 25.0
@@ -45,6 +45,30 @@ object Policy {
     const val speedGateMps = 6.0
     const val speedSmoothAlpha = 0.5
     const val speedResetGapMs = 120000L
+
+    /** The driving latch (alerts.md 4.4 step 5b; trips.md 6.2): net travel faster than this between positions... */
+    const val drivingLatchMps = 11.0
+
+    /** ...over a window at least this old (and, without a stated speed over the latch, still so this long after) begins it. */
+    const val drivingWindowMs = 20000L
+
+    /** A fix on which the phone states this speed or under never counts towards driving. */
+    const val drivingWalkMps = 2.0
+
+    /** Over this (two steps running, or net from where a walk could begin over the window) a person is plainly not walking... */
+    const val drivingRideMps = 3.0
+
+    /** ...a step's own speed is worked out from positions only over a step at least this long... */
+    const val drivingStepMinMs = 10000L
+
+    /** ...and being this far from where the walk could begin ends driving... */
+    const val drivingWalkM = 80.0
+
+    /** ...as does this long after the last fast travel, unless fast travel has been seen and not yet confirmed... */
+    const val drivingHoldMs = 300000L
+
+    /** ...and travel over the gate starts the hold again only within this long of the last travel over the latch speed. */
+    const val drivingMaxHoldMs = 900000L
     const val jumpSpeedMps = 55.0
     const val jumpWindowMs = 20000L
     const val jumpAgreeM = 100.0

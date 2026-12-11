@@ -7,12 +7,12 @@ import type { SetupResult, SetupState } from '~/lib/alerts/setup'
 import SetupCard from './SetupCard.vue'
 
 const status = (over: Partial<AlertStatus> = {}): AlertStatus => ({
-  state: 'off', pausedReason: null, startedAtMs: null, lastFixAtMs: null, lastAlertAtMs: null, watching: null, warnings: [], lastExit: null, dataVersion: null, engineVersion: 1, ...over,
+  state: 'off', pausedReason: null, startedAtMs: null, lastFixAtMs: null, lastAlertAtMs: null, watching: null, warnings: [], lastExit: null, dataVersion: null, engineVersion: 2, quietForSpeed: false, ...over,
 })
 const result = (state: SetupState, over: Partial<SetupResult> = {}): SetupResult => ({ state, disclosure: 'exploring', rationale: false, silencedChannel: null, ...over })
 
-function card(setup: SetupResult, o: { status?: AlertStatus | null; units?: 'mi' | 'km'; busy?: 'requesting' | 'starting' | null; startProblem?: 'failed' | null } = {}) {
-  return mount(SetupCard, { props: { setup, status: o.status ?? null, units: o.units ?? 'mi', offsetMin: 0, busy: o.busy ?? null, startProblem: o.startProblem ?? null } })
+function card(setup: SetupResult, o: { status?: AlertStatus | null; units?: 'mi' | 'km'; busy?: 'requesting' | 'starting' | null; startProblem?: 'failed' | null; quietForSpeed?: boolean } = {}) {
+  return mount(SetupCard, { props: { setup, status: o.status ?? null, units: o.units ?? 'mi', offsetMin: 0, busy: o.busy ?? null, startProblem: o.startProblem ?? null, quietForSpeed: o.quietForSpeed ?? false } })
 }
 
 describe('SetupCard', () => {
@@ -121,7 +121,7 @@ describe('SetupCard', () => {
   it('CT-ALERT-09 the card is the one the set-up function picks for a real input [REQ-12]', () => {
     const r = alertsSetupState({
       mode: 'exploring',
-      capabilities: { platform: 'android', backgroundService: true, nativeNotifications: true, canBuzz: true, playServices: true, debug: false, pluginVersion: 1, engineVersion: 1, sdkInt: 35 },
+      capabilities: { platform: 'android', backgroundService: true, nativeNotifications: true, canBuzz: true, playServices: true, debug: false, pluginVersion: 1, engineVersion: 2, sdkInt: 35 },
       disclosureVersion: 1,
       disclosureOpenVersion: 0,
       permissions: { notifications: 'granted', location: 'denied', locationServices: true, channels: null },
@@ -152,5 +152,23 @@ describe('SetupCard', () => {
     const w = card(result('needs_location'), { busy: 'requesting' })
     expect(w.get('[data-testid=alerts-explainer-title]').text()).toBe(t('loc.explain_title'))
     expect(w.get('[data-testid=alerts-primary]').attributes('disabled')).toBeDefined()
+  })
+
+  it('CT-ALERT-57 the card says why it is quiet and when alerts start again only while quiet for speed: under the watching line while exploring, under the line of the while-open mode, and nowhere else [REQ-12] [REQ-21]', () => {
+    const driving = t('alerts.status_driving')
+    // a person who has just parked is told when alerts come back
+    expect(driving).toBe('Quiet while you seem to be driving. Alerts start again once you have walked a little way.')
+    const running = status({ state: 'running', startedAtMs: Date.UTC(2026, 11, 9, 10, 12), watching: { places: 12, withinM: 1609 } })
+    const r = card(result('running'), { status: running, quietForSpeed: true })
+    expect(r.get('[data-testid=alerts-driving]').text()).toBe(driving)
+    // in the order of ux.md S-16's running row: the count, the driving line, then since when
+    expect(r.findAll('p').map((p) => p.attributes('data-testid'))).toEqual(['alerts-watching', 'alerts-driving', 'alerts-since'])
+    expect(card(result('running'), { status: running, quietForSpeed: false }).find('[data-testid=alerts-driving]').exists()).toBe(false)
+    const open = card(result('open'), { quietForSpeed: true })
+    expect(open.findAll('p').map((p) => p.text())).toEqual([t('alerts.status.open'), driving])
+    expect(card(result('open')).find('[data-testid=alerts-driving]').exists()).toBe(false)
+    for (const s of ['off', 'ready', 'paused', 'needs_location'] as SetupState[]) {
+      expect(card(result(s), { status: status({ state: s === 'paused' ? 'paused' : 'off' }), quietForSpeed: true }).text(), s).not.toContain(driving)
+    }
   })
 })

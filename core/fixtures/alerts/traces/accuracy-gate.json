@@ -2,7 +2,7 @@
   "format": 1,
   "name": "accuracy-gate",
   "about": "Fixes with accuracy 61 m or unknown are ignored and do not reset the count of inside fixes; accuracy exactly 60 m is used.",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,
   "settings": { "units": "mi" },

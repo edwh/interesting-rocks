@@ -149,6 +149,7 @@ class PluginHandlers(
             rt.config.saveSettings(parsed, disclosure, agent, canMark, account)
             rt.settingsChanged()
             rt.reloadEngine()
+            rt.controller.settingsChanged() // the driving line, worked out again for the new settings (review 5, L5)
             reply.resolve(JSONObject().put("stored", true))
         }
     }

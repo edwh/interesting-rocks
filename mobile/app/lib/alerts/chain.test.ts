@@ -12,6 +12,7 @@ import type { WhileOpenLike } from './controller'
 
 class FakeWhileOpen implements WhileOpenLike {
   running = false
+  quietForSpeed = false
   async start() {
     this.running = true
   }

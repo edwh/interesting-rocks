@@ -2,7 +2,7 @@
   "format": 1,
   "name": "rate-min-gap",
   "about": "Well B is due 30 s after Well A's alert. It waits (nothing is marked told, the count of fixes carries on) and alerts at the first fix 60 s after A's alert, not 59 s.",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,
   "settings": { "units": "mi" },

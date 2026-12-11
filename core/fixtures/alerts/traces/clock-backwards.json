@@ -2,7 +2,7 @@
   "format": 1,
   "name": "clock-backwards",
   "about": "The phone's wall clock is set back a day. An alert that was recorded in the future of the new time must not lock the person out of other alerts, and the place that was told stays told. When the clock goes forward again the rate limits count only the alerts that are really in the last minute and hour.",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,
   "settings": { "units": "mi" },

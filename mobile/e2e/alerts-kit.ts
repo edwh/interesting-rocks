@@ -191,10 +191,10 @@ export async function installFakePlugin(context: BrowserContext, seed: PluginSee
     const w = window as unknown as Record<string, unknown>
     const KEY = '__alertsFakeState'
     const initial = {
-      caps: { platform: 'android', backgroundService: true, nativeNotifications: true, canBuzz: true, playServices: true, debug: false, pluginVersion: 1, engineVersion: 1, sdkInt: 35 },
+      caps: { platform: 'android', backgroundService: true, nativeNotifications: true, canBuzz: true, playServices: true, debug: false, pluginVersion: 1, engineVersion: 2, sdkInt: 35 },
       perms: s.perms ?? { notifications: 'prompt', location: 'prompt', locationServices: true, channels: { status: 'ok', buzz: 'ok', sound: 'ok', quiet: 'ok', attention: 'ok' } },
       answers: s.answers ?? { notifications: 'granted', location: 'precise' },
-      status: { state: 'off', pausedReason: null, startedAtMs: null, lastFixAtMs: null, lastAlertAtMs: null, watching: null, warnings: [], lastExit: null, dataVersion: null, engineVersion: 1, ...(s.status ?? {}) },
+      status: { state: 'off', pausedReason: null, startedAtMs: null, lastFixAtMs: null, lastAlertAtMs: null, watching: null, warnings: [], lastExit: null, dataVersion: null, engineVersion: 2, quietForSpeed: false, ...(s.status ?? {}) },
       outbox: s.outbox ?? [],
       taps: s.taps ?? [],
       acked: { outbox: [] as string[], taps: [] as string[] },

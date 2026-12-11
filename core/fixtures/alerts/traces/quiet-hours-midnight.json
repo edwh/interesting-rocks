@@ -2,7 +2,7 @@
   "format": 1,
   "name": "quiet-hours-midnight",
   "about": "With the zone at one hour east of UTC, quiet hours 22:00 to 07:00 local. A fix due at 21:59 local alerts. A place due at 22:00 local says nothing, is not marked told, and alerts at 07:00 local when the person is still there.",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 60,
   "settings": { "units": "mi" },

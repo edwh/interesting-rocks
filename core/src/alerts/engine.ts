@@ -78,6 +78,22 @@ export class AlertEngine {
   private last: Pos | null = null
   private jumpAnchor: Pos | null = null
   private speedSmooth: number | null = null
+  // The driving latch (step 5b; trips.md 6.2, fourth version): on after 20 s of net travel over 11 m/s, confirmed; off
+  // once the person is 80 m from where a walk could begin, or 5 minutes after the last travel over the gate (counted for
+  // at most 15 minutes after the last travel over 11 m/s). Emptied by `clearDriving`; its measures by `resumeDriving`.
+  private driving = false
+  /** Where the window of fast travel is measured from. */
+  private travelFrom: Pos | null = null
+  /** The fix (position and time) at which fast travel was first seen and not yet confirmed. */
+  private fastSeen: Pos | null = null
+  /** When fast travel was last confirmed, or travel faster than the gate last seen while driving. */
+  private lastFastMs: number | null = null
+  /** When travel above the latch speed was last confirmed: the hold starts again only drivingMaxHoldMs after it. */
+  private lastLatchMs: number | null = null
+  /** Where the present walk could have begun: the last fix that was plainly not walking. */
+  private walkFrom: Pos | null = null
+  /** Steps running whose own speed is over drivingRideMps. */
+  private fastSteps = 0
   private anchor: Pos | null = null
   private streak = new Map<PlaceId, number>()
   private plan: PlanState = initialPlanState()
@@ -112,6 +128,45 @@ export class AlertEngine {
     this.install({ ...parts, state: parts.state ?? this.persisted() })
   }
 
+  /**
+   * Step 10's condition for the present state (trips.md 6.2, the status line of S-16): fast travel not allowed, and the
+   * smoothed speed over the gate or the driving latch on. Unlike the last decision's reason, a coarse, stale or jumped
+   * fix in the middle of a drive leaves it as it was.
+   */
+  get quietForSpeed(): boolean {
+    return !this.settings.includeVehicles && ((this.speedSmooth !== null && this.speedSmooth > this.policy.speedGateMps) || this.driving)
+  }
+
+  /**
+   * Watching starts afresh (Start exploring; the while-open session after a pause of `drivingHoldMs` or more): the
+   * driving state is emptied (trips.md 6.2, "Where it runs"). The speed, the last position and the told places are kept.
+   */
+  clearDriving(): void {
+    this.driving = false
+    this.travelFrom = null
+    this.fastSeen = null
+    this.lastFastMs = null
+    this.lastLatchMs = null
+    this.walkFrom = null
+    this.fastSteps = 0
+  }
+
+  /**
+   * The while-open session starts to watch again after a pause shorter than `drivingHoldMs` by the wall clock
+   * (trips.md 6.2, "Where it runs"): `driving` is kept, the measures start afresh, and `unseenMs`, the part of the pause
+   * the page's own clock did not count (never less than nought), is taken off the times of the last fast travel, so
+   * that the five minutes run in real time.
+   */
+  resumeDriving(unseenMs: number): void {
+    const unseen = Math.max(0, unseenMs)
+    this.travelFrom = null
+    this.fastSeen = null
+    this.walkFrom = null
+    this.fastSteps = 0
+    if (this.lastFastMs !== null) this.lastFastMs -= unseen
+    if (this.lastLatchMs !== null) this.lastLatchMs -= unseen
+  }
+
   /** The told places and the alert log as the engine holds them. */
   persistedState(): EngineState {
     return this.state
@@ -141,6 +196,8 @@ export class AlertEngine {
   }
 
   onSilence(elapsedMs: number): RequestPlan {
+    // the hold can end on a still phone that gets no position (trips.md 6.2); nothing is decided now
+    this.holdCheck(elapsedMs)
     this.lastRequest = silencePlan(this.plan, elapsedMs, this.lastRequest, this.policy)
     return this.lastRequest
   }
@@ -279,6 +336,101 @@ export class AlertEngine {
     }
   }
 
+  /**
+   * Step 5b, the driving latch (trips.md 6.2, fourth version), line for line. `dt` and `d` are step 4's (`dt` null on
+   * the first fix and after an accepted jump); the smoothed speed is step 5's, already worked out for `f`.
+   */
+  private drivingStep(f: Fix, dt: number | null, d: number): void {
+    const p = this.policy
+    const here: Pos = { lat: f.lat, lon: f.lon, elapsedMs: f.elapsedMs }
+    if (dt === null) {
+      // no step to judge: the first fix, or an accepted jump (which leaves `driving` as it was)
+      this.travelFrom = here
+      this.fastSeen = null
+      this.walkFrom = null
+      this.fastSteps = 0
+    } else if (this.travelFrom === null) {
+      // the first step after the measures were emptied: measure from here
+      this.travelFrom = here
+    } else {
+      // fast travel: the net speed from travelFrom, once that is at least drivingWindowMs old
+      const from = this.travelFrom
+      const age = f.elapsedMs - from.elapsedMs
+      if (age >= p.drivingWindowMs) {
+        const vNet = (distM(from.lat, from.lon, f.lat, f.lon) * 1000) / age
+        // a fix on which the phone states a walking pace never counts towards driving: the person is on foot now
+        const walkingNow = f.speedMps !== null && f.speedMps <= p.drivingWalkMps
+        // still travelling faster than the gate: the hold starts again, for at most drivingMaxHoldMs after the last travel
+        // above the latch speed
+        const lastLatch = this.lastLatchMs
+        if (this.driving && vNet > p.speedGateMps && !walkingNow && lastLatch !== null && f.elapsedMs - lastLatch < p.drivingMaxHoldMs) {
+          this.lastFastMs = f.elapsedMs
+        }
+        if (vNet > p.drivingLatchMps && !walkingNow) {
+          const seen = this.fastSeen
+          const stated = f.speedMps !== null && f.speedMps > p.drivingLatchMps
+          const again = seen !== null && f.elapsedMs - seen.elapsedMs >= p.drivingWindowMs
+          if (stated || (again && seen !== null && (distM(seen.lat, seen.lon, f.lat, f.lon) * 1000) / (f.elapsedMs - seen.elapsedMs) > p.drivingLatchMps)) {
+            this.driving = true
+            this.lastFastMs = f.elapsedMs
+            this.lastLatchMs = f.elapsedMs
+            this.travelFrom = here
+            this.fastSeen = null
+            this.walkFrom = null
+            this.fastSteps = 0
+          } else if (again) {
+            // the travel did not go on: a gap, or a position that strayed
+            this.travelFrom = here
+            this.fastSeen = null
+          } else if (seen === null) {
+            this.fastSeen = here // travelFrom stays: the second look is from both places
+          }
+        } else {
+          this.travelFrom = here
+          this.fastSeen = null
+        }
+      }
+    }
+    // on foot again: only while driving, and only when there is a step to judge
+    if (dt !== null && this.driving) {
+      // nothing says how this ground was covered: no stated speed, after a gap longer than the speed reset
+      const gapUnknown = f.speedMps === null && dt > p.speedResetGapMs
+      // the step's own speed: the stated one, else worked out over a step neither too short nor too long, else unknown
+      const vOwn = f.speedMps !== null ? f.speedMps : dt >= p.drivingStepMinMs && dt <= p.speedResetGapMs ? (d * 1000) / dt : null
+      if (vOwn !== null) this.fastSteps = vOwn > p.drivingRideMps ? this.fastSteps + 1 : 0
+      let notWalking = this.fastSteps >= 2 || (this.speedSmooth !== null && this.speedSmooth > p.speedGateMps)
+      let wAge = 0
+      let wDist = 0
+      const from = this.walkFrom
+      if (from !== null && !notWalking) {
+        wAge = f.elapsedMs - from.elapsedMs
+        wDist = distM(from.lat, from.lon, f.lat, f.lon)
+        if (wAge >= p.drivingWindowMs && (wDist * 1000) / wAge > p.drivingRideMps) notWalking = true
+      }
+      if (notWalking || from === null) {
+        this.walkFrom = here // a walk can only begin here
+      } else if (!gapUnknown && !(vOwn !== null && vOwn > p.drivingRideMps) && wAge >= p.drivingWindowMs && wDist >= p.drivingWalkM) {
+        // walked: 80 m from where the walk began, at a walker's pace, at a fix neither fast itself nor of unknown speed
+        this.driving = false
+      }
+      this.holdCheck(f.elapsedMs)
+      if (!this.driving) {
+        this.walkFrom = null
+        this.fastSteps = 0
+      }
+    }
+  }
+
+  /** The five minutes after the last travel faster than the gate end driving, unless fast travel waits to be confirmed. */
+  private holdCheck(elapsedMs: number): void {
+    const lastFast = this.lastFastMs
+    if (this.driving && this.fastSeen === null && lastFast !== null && elapsedMs - lastFast >= this.policy.drivingHoldMs) {
+      this.driving = false
+      this.walkFrom = null
+      this.fastSteps = 0
+    }
+  }
+
   onFix(f: Fix): Decision {
     const p = this.policy
     // 1. validity
@@ -323,6 +475,8 @@ export class AlertEngine {
     else if (vInst !== null) {
       this.speedSmooth = this.speedSmooth === null ? vInst : p.speedSmoothAlpha * vInst + (1 - p.speedSmoothAlpha) * this.speedSmooth
     }
+    // 5b. the driving latch (trips.md 6.2): runs whatever includeVehicles says
+    this.drivingStep(f, dt, d)
     // 6. the gap to the last position, then this one becomes the last
     const gapOk = !baseline && prev !== null && f.elapsedMs - prev.elapsedMs <= p.confirmGapMs
     this.last = { lat: f.lat, lon: f.lon, elapsedMs: f.elapsedMs }
@@ -354,8 +508,8 @@ export class AlertEngine {
     const request = nextPlan(this.plan, { nearestM, speedSmooth: this.speedSmooth, stationary, inside: this.streak.size > 0, elapsedMs: f.elapsedMs }, p)
     this.lastRequest = request
     const answer = (reason: NoneReason): Decision => ({ status: 'none', reason, alert: null, ops, request, nearestM })
-    // 10. the speed gate
-    if (!this.settings.includeVehicles && this.speedSmooth !== null && this.speedSmooth > p.speedGateMps) {
+    // 10. the speed gate and the driving latch: quiet, and nothing is marked told, so a place passed can be told later on foot
+    if (this.quietForSpeed) {
       this.streak.clear()
       return answer('speed')
     }

@@ -209,4 +209,74 @@ describe('while-open mode', () => {
     expect(r.log.find('could not start')).toHaveLength(1)
     expect(r.position.watcherCount).toBe(0)
   })
+
+  // The status line of S-16 in the while-open mode (trips.md 6.2): the session says whether the engine is quiet for speed now.
+  /** One fix `metres` north of the well at a speed, then five seconds pass. Returns quietForSpeed after it. */
+  const step = async (r: ReturnType<typeof rig>, metres: number, speedMps: number, accuracyM = 10): Promise<boolean> => {
+    r.position.emit({ lat: well.lat5 / 1e5 + metres / M_PER_DEG, lon: well.lon5 / 1e5, accuracyM, speedMps, atMs: r.clock.now() })
+    for (let i = 0; i < 2; i++) {
+      await new Promise((res) => setTimeout(res, 0))
+      await r.w.idle()
+    }
+    r.clock.advance(5_000)
+    return r.w.quietForSpeed
+  }
+  /** 13 m/s towards the well for 20 s, a fix every 5 s, to 300 m from it: the latch (trips.md 6.2) is on. */
+  const drive = async (r: ReturnType<typeof rig>): Promise<boolean[]> => {
+    const seen: boolean[] = []
+    for (let k = 0; k <= 4; k++) seen.push(await step(r, 560 - 65 * k, 13))
+    return seen
+  }
+
+  it('AU-ALERT-111 the session reports quietForSpeed: on while driving and across a coarse fix, off once 80 m are walked, before the place is told; never with fast travel allowed or while stopped [REQ-12] [REQ-21]', async () => {
+    const run = async (includeVehicles: boolean): Promise<{ seen: boolean[]; cards: number }> => {
+      const r = rig({ settings: { includeVehicles } })
+      await r.w.start()
+      const seen = [r.w.quietForSpeed, ...(await drive(r)), await step(r, 250, 13, 500)]
+      // parked 300 m from the well, then walking towards it at 1.5 m/s; the walk can begin at the first step (its smoothed
+      // speed still over the gate): 75 m from there at k = 11, 82.5 m at k = 12
+      const before = r.cards.length
+      for (let k = 1; k <= 12; k++) seen.push(await step(r, 300 - 7.5 * k, 1.5))
+      const told = r.cards.length - before
+      for (let k = 13; k <= 30 && r.cards.length === before; k++) await step(r, 300 - 7.5 * k, 1.5)
+      const cards = r.cards.length - before
+      r.w.stop()
+      seen.push(r.w.quietForSpeed)
+      expect(told).toBe(0) // nothing inside a radius while quiet: the well is 217.5 m on
+      return { seen, cards }
+    }
+    const quiet = await run(false)
+    expect(quiet.seen.slice(0, 7)).toEqual([false, true, true, true, true, true, true]) // the gate, then the latch, then the coarse fix
+    expect(quiet.seen.slice(7, 18).every((q) => q)).toBe(true) // eleven walking steps, 75 m from where the walk began
+    expect(quiet.seen.slice(-2)).toEqual([false, false]) // 82.5 m walked; then stopped
+    expect(quiet.cards).toBe(1) // the well is told on the way in, the line long gone
+    const allowed = await run(true)
+    expect(allowed.seen.every((q) => !q)).toBe(true)
+  })
+
+  it('AU-ALERT-113 the switch changed while the driving line shows takes effect at once through the real engine; the app hidden two minutes keeps the latch, five minutes empty it (review 5, L5 and M4) [REQ-12] [REQ-21]', async () => {
+    const r = rig()
+    await r.w.start()
+    await drive(r)
+    await step(r, 295, 1) // smoothed 7: the gate
+    expect(await step(r, 290, 1)).toBe(true) // smoothed 4: the latch alone
+    r.settings.includeVehicles = true // "Quiet when I am driving" turned off
+    await r.w.reload()
+    expect(r.w.quietForSpeed).toBe(false)
+    r.settings.includeVehicles = false // and on again: the drive is still known
+    await r.w.reload()
+    expect(r.w.quietForSpeed).toBe(true)
+    // the app hidden two minutes (a call at the lights): the drive is still known, so it stays quiet
+    r.w.stop()
+    r.clock.advance(120_000)
+    await r.w.start()
+    expect(r.w.quietForSpeed).toBe(true)
+    // hidden five minutes by the wall clock and shown again at the well: the state is emptied, so it is told at once
+    r.w.stop()
+    r.clock.advance(300_000)
+    await r.w.start()
+    expect(r.w.quietForSpeed).toBe(false)
+    await step(r, 60, 1)
+    expect(r.cards).toHaveLength(1)
+  })
 })

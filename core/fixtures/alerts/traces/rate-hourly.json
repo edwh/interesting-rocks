@@ -2,7 +2,7 @@
   "format": 1,
   "name": "rate-hourly",
   "about": "Six alerts in an hour are allowed; the seventh place waits (rate_hour) until the first alert is more than an hour old, and the log is pruned as alerts fire: with six still in the hour, the next place waits again until the second alert is an hour old.",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,
   "settings": { "units": "mi" },

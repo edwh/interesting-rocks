@@ -72,7 +72,11 @@ export const useAlertsStore = defineStore('alerts', () => {
     marks: markIds,
     onAlert: (m) => controller.showCard(m),
     // A beacon per decided fix (never a position): the browser tests wait for it, and so do the emulator scripts.
-    onFixHandled: (reason) => services.beacon.emit('alerts-fix', { reason: reason ?? 'alert' }),
+    // The card's driving line follows the session fix by fix (trips.md 6.2).
+    onFixHandled: (reason) => {
+      controller.fixHandled()
+      services.beacon.emit('alerts-fix', { reason: reason ?? 'alert' })
+    },
     onProblem: (c) => {
       if (c === 'denied') void controller.refresh()
     },

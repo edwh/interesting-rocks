@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "name": "driving-pull-away",
+  "about": "A car at 13 m/s for a minute (driving), slowing to lights (8, then 3.5 m/s: two steps running over 3 m/s, so a walk could begin only there) and stopped. No fix for 150 s (a still Android phone gets none); the car pulls away, and the first fix, 90 m past the stop and 40 m short of Lights Well, is a network position with no stated speed. Over a gap of more than 2 minutes nothing says how those 90 m were covered, so the speed gate is open and the fix is 90 m from where a walk could begin, but it cannot end the quiet: no alert, still driving. The next fix, 260 m on in 20 s, states no speed either and is quiet (13 m/s worked out). As third built, that first fix was taken for a walk and the well was told in the moving car; the speed gate alone tells it there too.",
+  "policyVersion": 2,
+  "startWall": "2026-06-14T10:00:00Z",
+  "utcOffsetMin": 0,
+  "settings": { "units": "mi", "layerKeys": ["wells"], "includeVehicles": false },
+  "layers": [
+    { "idx": 0, "key": "wells", "name": "Holy wells", "curated": false }
+  ],
+  "places": [
+    { "n": 1, "id": "wells-lights", "name": "Lights Well", "kind": "Holy well", "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.19701, "lon": -1.8 }
+  ],
+  "marks": { "visited": [], "wanted": [], "hidden": [] },
+  "state": { "fired": [], "alertLog": [] },
+  "steps": [
+    { "t": 0, "fix": { "lat": 51.18831, "lon": -1.8, "acc": 10, "speed": 13 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 5000, "fix": { "lat": 51.18889, "lon": -1.8, "acc": 10, "speed": 13 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 10000, "fix": { "lat": 51.18948, "lon": -1.8, "acc": 10, "speed": 13 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 15000, "fix": { "lat": 51.19006, "lon": -1.8, "acc": 10, "speed": 13 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 20000, "note": "13.01 m/s over the last 20 s, and the phone says 13 m/s: driving", "fix": { "lat": 51.19065, "lon": -1.8, "acc": 10, "speed": 13 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 25000, "fix": { "lat": 51.19123, "lon": -1.8, "acc": 10, "speed": 13 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 30000, "fix": { "lat": 51.19182, "lon": -1.8, "acc": 10, "speed": 13 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 35000, "fix": { "lat": 51.1924, "lon": -1.8, "acc": 10, "speed": 13 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 40000, "fix": { "lat": 51.19299, "lon": -1.8, "acc": 10, "speed": 13 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 45000, "fix": { "lat": 51.19357, "lon": -1.8, "acc": 10, "speed": 13 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 50000, "fix": { "lat": 51.19415, "lon": -1.8, "acc": 10, "speed": 13 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 55000, "fix": { "lat": 51.19474, "lon": -1.8, "acc": 10, "speed": 13 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 60000, "fix": { "lat": 51.19532, "lon": -1.8, "acc": 10, "speed": 13 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 65000, "fix": { "lat": 51.19568, "lon": -1.8, "acc": 10, "speed": 8 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 70000, "fix": { "lat": 51.19584, "lon": -1.8, "acc": 10, "speed": 3.5 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 75000, "fix": { "lat": 51.19584, "lon": -1.8, "acc": 10, "speed": 0 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 225000, "note": "90.068 m from where a walk could begin (t=70 s), but no speed is stated after a gap of 150 s: nothing says this was walked, so driving does not end here, and the walk still counts from t=70 s; no smoothed speed: the speed gate would let Lights Well through, but the latch holds", "fix": { "lat": 51.19665, "lon": -1.8, "acc": 10, "speed": null }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 245000, "note": "13.01 m/s over the last 20 s, but the phone states no speed: fast travel seen, not yet confirmed", "fix": { "lat": 51.19899, "lon": -1.8, "acc": 10, "speed": null }, "expect": { "alert": null, "reason": "speed" } }
+  ]
+}

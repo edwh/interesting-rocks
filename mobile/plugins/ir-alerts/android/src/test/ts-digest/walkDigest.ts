@@ -85,6 +85,7 @@ function run(sc: Scenario): { digest: string; alerts: number } {
   const engine = new AlertEngine({ index: world.index, directory: world.directory, marks, settings })
 
   let lat = lat0
+  let heading = 0
   let lon = lon0
   let elapsed = 0
   let skew = 0
@@ -94,12 +95,14 @@ function run(sc: Scenario): { digest: string; alerts: number } {
   for (let i = 0; i < 20000; i++) {
     const r = rand()
     const stepM = r < 0.85 ? rand() * 25 : r < 0.97 ? 50 + rand() * 300 : 1000 + rand() * 4000
-    const ang = rand() * Math.PI * 2
+    if (rand() < 0.4) heading = rand() * Math.PI * 2
+    const ang = heading
     lat += (stepM * Math.cos(ang)) / 111194.9266
     lon += (stepM * Math.sin(ang)) / (111194.9266 * Math.cos((lat * Math.PI) / 180))
     if (Math.abs(lat - lat0) > sc.spanLat) lat = lat0 + (rand() - 0.5) * sc.spanLat
     if (Math.abs(lon - lon0) > sc.spanLon) lon = lon0 + (rand() - 0.5) * sc.spanLon
     elapsed += rand() < 0.03 ? 0 : 1000 + Math.floor(rand() * 119000)
+    if (rand() < 0.02) elapsed += 120000 + Math.floor(rand() * 600000)
     if (rand() < 0.002) skew += 20 * 3600 * 1000 + Math.floor(rand() * 5 * 24 * 3600 * 1000)
     const acc = rand()
     const f: Fix = {

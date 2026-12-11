@@ -81,6 +81,7 @@ class RandomWalkPropertyTest {
         val engine = AlertEngine(EngineParts(world.index, world.directory, marks, settings))
 
         var lat = lat0
+        var heading = 0.0
         var lon = lon0
         var elapsed = 0L
         var skew = 0L
@@ -94,12 +95,14 @@ class RandomWalkPropertyTest {
         for (i in 0 until 20000) {
             val r = rand.next()
             val stepM = if (r < 0.85) rand.next() * 25 else if (r < 0.97) 50 + rand.next() * 300 else 1000 + rand.next() * 4000
-            val ang = rand.next() * Math.PI * 2
+            if (rand.next() < 0.4) heading = rand.next() * Math.PI * 2 // often on in the same direction (review 5, L7)
+            val ang = heading
             lat += (stepM * StrictMath.cos(ang)) / 111194.9266
             lon += (stepM * StrictMath.sin(ang)) / (111194.9266 * StrictMath.cos((lat * Math.PI) / 180))
             if (Math.abs(lat - lat0) > sc.spanLat) lat = lat0 + (rand.next() - 0.5) * sc.spanLat
             if (Math.abs(lon - lon0) > sc.spanLon) lon = lon0 + (rand.next() - 0.5) * sc.spanLon
             elapsed += if (rand.next() < 0.03) 0 else 1000 + Math.floor(rand.next() * 119000).toLong()
+            if (rand.next() < 0.02) elapsed += 120000 + Math.floor(rand.next() * 600000).toLong() // a gap of 2 to 12 minutes (review 5, L7)
             if (rand.next() < 0.002) skew += 20L * 3600 * 1000 + Math.floor(rand.next() * 5 * 24 * 3600 * 1000).toLong()
             val acc = rand.next()
             val accuracy: Double? = if (acc < 0.05) null else if (acc < 0.15) 70.0 else if (acc < 0.5) 20.0 else 40.0
@@ -137,11 +140,22 @@ class RandomWalkPropertyTest {
     // The digests and alert counts are those of the TypeScript engine on the same walks (src/test/ts-digest/walkDigest.ts).
     // Regenerated for review 2's AN-02 (a coarse fix moves the request plan) and again for review 3's FA-01 (a coarse call
     // for high accuracy is a bounded burst; level 0 with no position ends after 120 s) and FA-02 (such a call that is not a
-    // movement does what the silence rule had due): the requests changed, the alerts did not.
+    // movement does what the silence rule had due): the requests changed, the alerts did not. Regenerated again for the
+    // driving latch (policy version 2, trips.md 6.2): one fix in ten of these walks states 7 to 17 m/s, so the latch
+    // holds some alerts back (588, 54 and 552 alerts before it). Regenerated for the latch as corrected after review 5
+    // (decision I-63, trips.md 6.2 as corrected the same night), with gaps of 2 to 12 minutes added to the walk and a
+    // heading that often carries on (L7; about 30% of its fixes state no speed): the walk is no longer the same walk, so
+    // the counts are not comparable with the ones before. CU-ALERT-250 checks that the latch begins, and ends both by a
+    // walk and by the five minutes, in each of the three. Made again for the third version of the rule (the walk judged
+    // whole, the hold started again over the gate): the alert counts are the same, the decisions on the way are not. Made
+    // again for the fourth version (a step of unknown speed never ends driving; two steps running over 3 m/s move the walk's
+    // start; the hold starts again for a quarter of an hour at most): the same alert counts; the first two digests changed,
+    // the third did not. Each walk reaches a step of unknown speed while driving (2 to 6 times) and two fast steps running
+    // (3 to 6 times); none drives a quarter of an hour, which the traces and JV-ENGINE-98 cover.
     private val scenarios = listOf(
-        Scenario("dense", 400, 0.014, 0.022, 20260614, "a77d83f9cd865fded29f105743ae79a60f8dc19b2ffe1ee28dc5822a5e57cb02", 588),
-        Scenario("sparse", 150, 0.06, 0.09, 7, "f2cbf0f478a9c69ad4c728ecc2443efb4e75db95077ae7da084c54fece7b7d4b", 54),
-        Scenario("dense, other seed", 400, 0.014, 0.022, 99, "031bea139fee1cb650b81b1e41bd095364c83b80a8ab971b9759b61746eaea59", 552),
+        Scenario("dense", 400, 0.014, 0.022, 20260614, "eb8139d76d8999c197c165632dbf026729b8a00f26fb8144f95efa7cdc91c71d", 674),
+        Scenario("sparse", 150, 0.06, 0.09, 7, "13d84ec85676fe62adce8475b0aa54353aae3f081e3e5b654d2f34042a737256", 63),
+        Scenario("dense, other seed", 400, 0.014, 0.022, 99, "431c61ae29020c639fba0ad4bc696eaafbd9b077d56f2f2db8b86400d6f7fdc8", 634),
     )
 
     @Test

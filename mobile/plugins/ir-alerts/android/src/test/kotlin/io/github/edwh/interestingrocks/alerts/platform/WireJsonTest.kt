@@ -8,6 +8,7 @@ import io.github.edwh.interestingrocks.alerts.engine.StateOp
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -35,7 +36,9 @@ class WireJsonTest {
     fun `RB-WIRE-01 a status has every key, with JSON null and not a missing key for what is unknown REQ-12`() {
         val s = ExploreStatus(RunState.PAUSED, PausedWhy.KILLED, 100L, null, null, null, listOf(Warn.NO_FIX_YET, Warn.BATTERY_SAVER), LastExit(5, ExitReason.SYSTEM), null)
         val j = WireJson.status(s)
-        assertEquals(setOf("state", "pausedReason", "startedAtMs", "lastFixAtMs", "lastAlertAtMs", "watching", "warnings", "lastExit", "dataVersion", "engineVersion"), j.keys().asSequence().toSet())
+        assertEquals(setOf("state", "pausedReason", "startedAtMs", "lastFixAtMs", "lastAlertAtMs", "watching", "warnings", "lastExit", "dataVersion", "engineVersion", "quietForSpeed"), j.keys().asSequence().toSet())
+        assertFalse(j.getBoolean("quietForSpeed"))
+        assertTrue(WireJson.status(s.copy(state = RunState.RUNNING, quietForSpeed = true)).getBoolean("quietForSpeed"))
         assertEquals("paused", j.getString("state"))
         assertEquals("killed", j.getString("pausedReason"))
         assertEquals(100L, j.getLong("startedAtMs"))

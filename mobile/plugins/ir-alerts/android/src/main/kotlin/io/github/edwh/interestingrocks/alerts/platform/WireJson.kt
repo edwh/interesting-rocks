@@ -33,6 +33,7 @@ object WireJson {
             .put("lastExit", s.lastExit?.let { JSONObject().put("atMs", it.atMs).put("reason", it.reason.wire) } ?: NULL)
             .put("dataVersion", orNull(s.dataVersion))
             .put("engineVersion", s.engineVersion)
+            .put("quietForSpeed", s.quietForSpeed)
 
     fun permissions(p: PermissionState): JSONObject {
         val channels = JSONObject()

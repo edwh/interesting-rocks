@@ -2,7 +2,7 @@
   "format": 1,
   "name": "wanted-overrides",
   "about": "A wanted place in a layer that is not an alert layer alerts, and says it is on the wish list. A place that is wanted and visited does not alert while only unvisited places are wanted, and does once that setting is off.",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,
   "settings": { "units": "mi", "onlyUnvisited": true },

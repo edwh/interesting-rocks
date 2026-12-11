@@ -2192,7 +2192,7 @@ alerts.md's `AlertSettings`.
  (o) Buzz  ( ) Buzz and sound  ( ) Quiet
  Quiet hours                  [ on ]
    From 22:00  To 07:00
- [ ] Buzz when I am travelling fast
+ [x] Quiet when I am driving
  [x] Show place names on the lock screen
  [x] Show a picture when one can be found
  Stop exploring by itself   [ Never v ]
@@ -2285,9 +2285,10 @@ alerts.md's `AlertSettings`.
 | `quiet_hours_hint` | No alerts at all during these hours. |
 | `quiet_from` | From |
 | `quiet_to` | To |
-| `vehicle` | Buzz when I am travelling fast |
-| `vehicle_hint_mi` | Off: alerts stop above about 13 mph, so a car passing milestones does nothing. |
-| `vehicle_hint_km` | Off: alerts stop above about 22 km/h, so a car passing milestones does nothing. |
+| `vehicle` | Quiet when I am driving |
+| `vehicle_hint_mi` | Alerts wait while you go faster than about 13 mph. After a faster drive they also wait until you have walked a little way, so most traffic lights stay quiet. Turn this off to get alerts as a passenger. |
+| `vehicle_hint_km` | Alerts wait while you go faster than about 22 km/h. After a faster drive they also wait until you have walked a little way, so most traffic lights stay quiet. Turn this off to get alerts as a passenger. |
+| `status_driving` | Quiet while you seem to be driving. Alerts start again once you have walked a little way. |
 | `lock_names` | Show place names on the lock screen |
 | `lock_names_hint` | Off: the lock screen says only that a place is near you. |
 | `pictures` | Show a picture when one can be found |
@@ -2356,8 +2357,8 @@ middle, nothing more is asked or started until the next tap (the card's button c
 | `location_services_off` | `status.services_off` | `fix` opens the phone's location settings |
 | `channel_silenced` (a warning, never blocks) | `silenced` under the style radios | `fix_channel` opens that channel's settings |
 | `needs_data` | `status.needs_data` | none |
-| `ready` | `status.ready` (or `status.off` and `status.open`) | `start` |
-| `running` | `status.running`, `status.watching_*`, `status.since`, and each warning in `warn.*` | `stop` |
+| `ready` | `status.ready` (or `status.off` and `status.open`; under `status.open`, `status_driving` while the while-open mode is quiet for speed) | `start` |
+| `running` | `status.running`, `status.watching_*`, `status_driving` while the status says `quietForSpeed`, `status.since`, and each warning in `warn.*` | `stop` |
 | `paused` | the `status.paused_*` line for the reason; `status.user_stopped` after a stop from the phone's list | `resume`, and `help` for a kill |
 
 **Rules.**
@@ -2375,7 +2376,7 @@ middle, nothing more is asked or started until the next tap (the card's button c
 | Nearness | Close, Normal (default), Wide: ordinary places count from 75, 100 and 150 m; big sites from 110, 150 and 225 m; approximate places add 100 m (alerts.md 4.6). The hint shows the ordinary radius in the person's units. |
 | Style | Chooses the channel. The card reads each channel's health and shows `silenced` when the phone has muted the one in use. |
 | Quiet hours | Default on, 22:00 to 07:00 local; no alert at all inside them (alerts.md D-ALERT-09). Times use the phone's 24-hour picker. |
-| Fast travel | Default off; the gate is 6 m/s. |
+| Quiet when I am driving | Default on; quiet above 6 m/s, and after a faster drive (20 s of net travel over 11 m/s, confirmed) until the person is 80 m from where a walk could begin, at a walker's pace, or 5 minutes after the car last went faster than 6 m/s (trips.md 6.2). The switch shows the stored `includeVehicles` inverted: on when it is false, so nobody's setting changed when the words did. Off means alerts at any speed (a passenger, a bus). `status_driving` shows on the card exactly while the engine would answer `speed` now (alerts.md 2.2, `quietForSpeed`). |
 | Lock screen, pictures, auto stop | Defaults on, on, never. |
 | Forget | Calls `clearHistory`; no confirmation. |
 | Diagnostics | `ROUTE.ALERTS_HELP` shows `getDiagnostics()` entries (time and code, no positions) with Copy. |

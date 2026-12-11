@@ -11,7 +11,7 @@ const caps = (over: Partial<AlertCapabilities> = {}): AlertCapabilities => ({
   playServices: true,
   debug: false,
   pluginVersion: 1,
-  engineVersion: 1,
+  engineVersion: 2,
   sdkInt: 35,
   ...over,
 })
@@ -32,7 +32,8 @@ const status = (over: Partial<AlertStatus> = {}): AlertStatus => ({
   warnings: [],
   lastExit: null,
   dataVersion: null,
-  engineVersion: 1,
+  engineVersion: 2,
+  quietForSpeed: false,
   ...over,
 })
 const input = (over: Partial<SetupInput> = {}): SetupInput => ({

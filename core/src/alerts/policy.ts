@@ -38,6 +38,22 @@ export interface Policy {
   speedGateMps: number
   speedSmoothAlpha: number
   speedResetGapMs: number
+  /** The driving latch (alerts.md 4.4 step 5b; trips.md 6.2): net travel faster than this between positions... */
+  drivingLatchMps: number
+  /** ...over a window at least this old (and, without a stated speed over the latch, still so this long after) begins it. */
+  drivingWindowMs: number
+  /** A fix on which the phone states this speed or under never counts towards driving. */
+  drivingWalkMps: number
+  /** Over this (two steps running, or net from where a walk could begin over the window) a person is plainly not walking... */
+  drivingRideMps: number
+  /** ...a step's own speed is worked out from positions only over a step at least this long... */
+  drivingStepMinMs: number
+  /** ...and being this far from where the walk could begin ends driving... */
+  drivingWalkM: number
+  /** ...as does this long after the last fast travel, unless fast travel has been seen and not yet confirmed... */
+  drivingHoldMs: number
+  /** ...and travel over the gate starts the hold again only within this long of the last travel over the latch speed. */
+  drivingMaxHoldMs: number
   jumpSpeedMps: number
   jumpWindowMs: number
   jumpAgreeM: number
@@ -84,7 +100,7 @@ export interface Policy {
 }
 
 export const POLICY: Policy = {
-  policyVersion: 1,
+  policyVersion: 2,
   requiredDisclosureVersion: 1,
   fixMaxAccuracyM: 60,
   fixTrustedAccuracyM: 25,
@@ -107,6 +123,14 @@ export const POLICY: Policy = {
   speedGateMps: 6.0,
   speedSmoothAlpha: 0.5,
   speedResetGapMs: 120000,
+  drivingLatchMps: 11.0,
+  drivingWindowMs: 20000,
+  drivingWalkMps: 2.0,
+  drivingRideMps: 3.0,
+  drivingStepMinMs: 10000,
+  drivingWalkM: 80,
+  drivingHoldMs: 300000,
+  drivingMaxHoldMs: 900000,
   jumpSpeedMps: 55,
   jumpWindowMs: 20000,
   jumpAgreeM: 100,

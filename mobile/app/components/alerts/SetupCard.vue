@@ -19,6 +19,8 @@ const props = defineProps<{
   offsetMin: number
   busy: 'requesting' | 'starting' | null
   startProblem: StartProblem | null
+  /** The engine is quiet for speed now (trips.md 6.2): exploring's status, or the while-open session. */
+  quietForSpeed?: boolean
 }>()
 const emit = defineEmits<{ action: [action: SetupAction]; help: [] }>()
 
@@ -58,12 +60,15 @@ const showHelp = computed(() => state.value === 'paused' && isKill(props.status?
     <template v-else-if="state === 'running'">
       <h2 class="setup-title" data-testid="alerts-running">{{ starting ? t('alerts.status.starting') : t('alerts.status.running') }}</h2>
       <p v-if="watching" class="setup-line" data-testid="alerts-watching">{{ watching }}</p>
+      <p v-if="quietForSpeed" class="setup-line" data-testid="alerts-driving">{{ t('alerts.status_driving') }}</p>
       <p v-if="since" class="setup-line setup-since" data-testid="alerts-since">{{ since }}</p>
       <ul v-if="warnings.length > 0" class="setup-warnings" data-testid="alerts-warnings">
         <li v-for="w in warnings" :key="w" :data-warning="w">{{ warningLine(w) }}</li>
       </ul>
     </template>
     <p v-else-if="line" class="setup-line" :data-refused="isRefusedForGood(state) || undefined" data-testid="alerts-line">{{ line }}</p>
+    <!-- The while-open mode has no running card of its own: its line, then why nothing buzzes after a drive. -->
+    <p v-if="state === 'open' && quietForSpeed" class="setup-line" data-testid="alerts-driving">{{ t('alerts.status_driving') }}</p>
     <p v-if="startProblem" class="setup-problem" role="alert" data-testid="alerts-problem">{{ startProblemLine(startProblem) }}</p>
     <button v-if="label" type="button" class="setup-action" :disabled="busy !== null" data-testid="alerts-primary" :data-action="action" @click="emit('action', action)">
       {{ label }}

@@ -2,7 +2,7 @@
   "format": 1,
   "name": "boundary-wobble",
   "about": "Fixes that alternate just inside (99 m) and just outside (101 m) the 100 m radius: each step out starts the count again, so there is no alert until two inside fixes follow each other, and then exactly one.",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,
   "settings": { "units": "mi" },

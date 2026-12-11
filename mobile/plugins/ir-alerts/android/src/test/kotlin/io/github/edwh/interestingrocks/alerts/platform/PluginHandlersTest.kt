@@ -107,7 +107,7 @@ class PluginHandlersTest {
         assertTrue(c.getBoolean("playServices"))
         assertEquals("only a debug build says so", io.github.edwh.interestingrocks.alerts.debug.DebugBuild.ENABLED, c.getBoolean("debug"))
         assertEquals(1, c.getInt("pluginVersion"))
-        assertEquals(1, c.getInt("engineVersion"))
+        assertEquals("the policy version, 2 since the driving latch", 2, c.getInt("engineVersion"))
         assertEquals(34, c.getInt("sdkInt"))
     }
 
@@ -354,7 +354,7 @@ class PluginHandlersTest {
         val s = reply.ok()
         assertEquals("running", s.getString("state"))
         assertTrue(s.isNull("pausedReason"))
-        assertEquals(1, s.getInt("engineVersion"))
+        assertEquals(2, s.getInt("engineVersion"))
     }
 
     @Test
@@ -417,7 +417,86 @@ class PluginHandlersTest {
             assertTrue("$k is present and null", s.has(k) && s.isNull(k))
         }
         assertEquals(0, s.getJSONArray("warnings").length())
-        assertEquals(1, s.getInt("engineVersion"))
+        assertEquals(2, s.getInt("engineVersion"))
+        assertFalse(s.getBoolean("quietForSpeed"))
+    }
+
+    @Test
+    fun `RB-PLG-46 the status carries quietForSpeed while the engine is quiet for speed, across a coarse fix, until 80 m are walked REQ-12 REQ-21`() {
+        configured() // fast travel not allowed
+        rig.startService()
+        fun quiet() = run { h.status(it) }.ok().getBoolean("quietForSpeed")
+        assertFalse("no position yet", quiet())
+        driveIn(560.0) // to 300 m south of the well: the latch is on
+        assertTrue("driving", quiet())
+        assertTrue("the page was told", rig.events.statuses.last().quietForSpeed)
+        rig.source.deliver(rig.fix(25000, 235.0, accuracy = 500.0, speed = 13.0))
+        assertTrue("a coarse fix leaves it", quiet())
+        // parked, then walking towards the well at 1.5 m/s: the walk can begin at k = 2 (its smoothed speed still over the
+        // gate); 75 m from there at k = 12, 82.5 m at k = 13
+        for (k in 2..12) {
+            rig.source.deliver(rig.fix(20000L + 5000L * k, 300.0 - 7.5 * k, accuracy = 10.0, speed = 1.5))
+            assertTrue("k=$k", quiet())
+        }
+        rig.source.deliver(rig.fix(85000, 300.0 - 7.5 * 13, accuracy = 10.0, speed = 1.5))
+        assertFalse("80 m walked", quiet())
+        assertFalse("the page was told", rig.events.statuses.last().quietForSpeed)
+        // walking on into the well's radius, it is told
+        var k = 14
+        while (rig.alertNotifications().isEmpty() && k < 40) {
+            rig.source.deliver(rig.fix(20000L + 5000L * k, 300.0 - 7.5 * k, accuracy = 10.0, speed = 1.5))
+            k++
+        }
+        assertEquals(1, rig.alertNotifications().size)
+        // stopped: never quiet
+        run { h.stop(it) }.ok()
+        assertFalse(quiet())
+    }
+
+    /** 13 m/s towards the well for 20 s, a fix every 5 s, ending 260 m on from [from]: latched on the look at t = 20 s (trips.md 6.2). */
+    private fun driveIn(from: Double) {
+        for (k in 0..4) rig.source.deliver(rig.fix(5000L * k, from - 65 * k, accuracy = 10.0, speed = 13.0))
+    }
+
+    /** Latched 125 m south of the well, then two slow fixes: the smoothed speed is 4 m/s, under the gate; the latch alone holds. */
+    private fun latchedSlow() {
+        driveIn(385.0)
+        rig.source.deliver(rig.fix(25000, 120.0, accuracy = 10.0, speed = 1.0))
+        rig.source.deliver(rig.fix(30000, 115.0, accuracy = 10.0, speed = 1.0))
+    }
+
+    @Test
+    fun `RB-PLG-47 the switch changed while the driving line shows is told to the page at once with no fix, both ways (review 5 L5) REQ-12 REQ-21`() {
+        configured()
+        rig.startService()
+        fun quiet() = run { h.status(it) }.ok().getBoolean("quietForSpeed")
+        latchedSlow()
+        assertTrue(quiet())
+        val before = rig.events.statuses.size
+        // "Quiet when I am driving" turned off
+        run { h.configure(configureArgs(settings = goodSettings.replace("\"includeVehicles\":false", "\"includeVehicles\":true")), it) }.ok()
+        assertFalse(quiet())
+        assertTrue("the page was told", rig.events.statuses.size > before)
+        assertFalse(rig.events.statuses.last().quietForSpeed)
+        // and on again: the drive is still known
+        configured()
+        assertTrue(quiet())
+        assertTrue(rig.events.statuses.last().quietForSpeed)
+    }
+
+    @Test
+    fun `RB-PLG-48 Stop and Start while latched empty the driving state, so the line is off at the start and the next place is told (review 5 L5) REQ-12 REQ-21`() {
+        configured()
+        rig.startService()
+        fun quiet() = run { h.status(it) }.ok().getBoolean("quietForSpeed")
+        latchedSlow()
+        assertTrue(quiet())
+        run { h.stop(it) }.ok()
+        rig.startService()
+        assertFalse("worked out again at the start", quiet())
+        assertFalse("the page was told", rig.events.statuses.last().quietForSpeed)
+        rig.source.deliver(rig.fix(150000, 60.0, accuracy = 10.0, speed = 1.0))
+        assertEquals(1, rig.alertNotifications().size)
     }
 
     // ---- outbox, taps ----

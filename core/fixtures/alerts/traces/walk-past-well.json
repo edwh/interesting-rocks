@@ -2,7 +2,7 @@
   "format": 1,
   "name": "walk-past-well",
   "about": "One alert when the person walks in to a well, confirmed on the second fix. No repeat while inside, none after leaving and coming back, none 13 days later (the silence is 14 days).",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 60,
   "settings": { "units": "mi", "onlyUnvisited": true },

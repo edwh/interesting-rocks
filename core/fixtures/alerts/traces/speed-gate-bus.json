@@ -2,7 +2,7 @@
   "format": 1,
   "name": "speed-gate-bus",
   "about": "A bus passes thirty milestones at 12 m/s, each fix 10 m from one: no alert, because the speed is over 6 m/s. With vehicles switched on the same road alerts, subject to the minimum minute between alerts.",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,
   "settings": { "units": "mi", "layerKeys": ["milestones"], "includeVehicles": false },

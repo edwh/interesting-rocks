@@ -127,6 +127,38 @@ object DebugHooks {
         rt.reloadEngine()
     }
 
+    /**
+     * The driving latch's volatile state (trips.md 6.2), read from the engine's private fields so that the engine itself is
+     * not changed for a test: `driving`, `lastFastMs`, and `travelFrom`, `fastSeen`, `walkFrom` and `last` (the last accepted fix)
+     * as { lat, lon, elapsedMs } or null; `speedSmooth`, step 5's smoothed speed (the 13 mph gate); with `elapsedNowMs`, the clock they are measured on. For the emulator walk EM-ALERT-16, which says where a walk
+     * could begin. Null fields when a name is not there (an engine of another version).
+     */
+    private fun latch(engine: Any): JSONObject {
+        fun field(name: String): Any? = try {
+            engine.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(engine)
+        } catch (e: ReflectiveOperationException) {
+            null
+        }
+        fun pos(p: Any?): Any {
+            if (p == null) return JSONObject.NULL
+            fun f(n: String) = p.javaClass.getDeclaredField(n).apply { isAccessible = true }.get(p)
+            return try {
+                JSONObject().put("lat", f("lat")).put("lon", f("lon")).put("elapsedMs", f("elapsedMs"))
+            } catch (e: ReflectiveOperationException) {
+                JSONObject.NULL
+            }
+        }
+        return JSONObject()
+            .put("driving", field("driving") ?: JSONObject.NULL)
+            .put("lastFastMs", field("lastFastMs") ?: JSONObject.NULL)
+            .put("travelFrom", pos(field("travelFrom")))
+            .put("fastSeen", pos(field("fastSeen")))
+            .put("walkFrom", pos(field("walkFrom")))
+            .put("last", pos(field("last")))
+            .put("speedSmooth", field("speedSmooth") ?: JSONObject.NULL)
+            .put("elapsedNowMs", android.os.SystemClock.elapsedRealtime())
+    }
+
     /** `files/debug/state.json`: the meta, the told places, the alert log, the marks counts, the outbox, the alerts, the engine's plan, the status and the diagnostics. */
     fun dumpState(rt: AlertRuntime): File {
         val db = rt.store.readableDatabase
@@ -154,6 +186,7 @@ object DebugHooks {
             .put("plan", plan?.let { JSONObject().put("level", it.level).put("priority", it.priority.wire).put("intervalMs", it.intervalMs).put("minDistM", it.minDistM).put("maxDelayMs", it.maxDelayMs) } ?: JSONObject.NULL)
             .put("lastDecision", rt.flow?.lastDecision ?: JSONObject.NULL)
             .put("status", WireJson.status(rt.controller.status()))
+            .put("latch", rt.engine?.let { latch(it) } ?: JSONObject.NULL)
             .put("diag", WireJson.diag(rt.store.readDiag()).getJSONArray("entries"))
         val file = File(rt.context.filesDir, STATE_FILE)
         file.parentFile?.mkdirs()

@@ -2,7 +2,7 @@
   "format": 1,
   "name": "large-site-radius",
   "about": "A prehistoric site (a large-site layer) alerts at 145 m where a well does not (150 m against 100 m on the normal setting). The wide setting makes the well reach 150 m; the close setting makes the site reach 110 m and the well 75 m.",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,
   "settings": { "units": "mi", "nearness": "normal" },

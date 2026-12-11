@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "name": "driving-gap-fast",
+  "about": "A car at 25 m/s for a minute (driving); then no accepted fix for 6 minutes (one coarse fix of 150 m in the middle changes nothing), and a fix with no stated speed 9 km on, 60 m short of Tunnel Well. There is no speed (none stated, and none can be worked out over a gap of over 2 minutes), so the speed gate is open, and the five minutes since the car last went faster than 6 m/s have passed; but the window sees 9 km in 6 minutes, 25 m/s, so fast travel is seen and holds the quiet. The next fix, 125 m on in 5 s, is quiet as well (the gate: 25 m/s worked out), and the look 20 s after the gap confirms the fast travel. The speed gate alone would have told the well at the gap.",
+  "policyVersion": 2,
+  "startWall": "2026-06-14T10:00:00Z",
+  "utcOffsetMin": 0,
+  "settings": { "units": "mi", "layerKeys": ["wells"], "includeVehicles": false },
+  "layers": [
+    { "idx": 0, "key": "wells", "name": "Holy wells", "curated": false }
+  ],
+  "places": [
+    { "n": 1, "id": "wells-tunnel", "name": "Tunnel Well", "kind": "Holy well", "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.19874, "lon": -1.8 }
+  ],
+  "marks": { "visited": [], "wanted": [], "hidden": [] },
+  "state": { "fired": [], "alertLog": [] },
+  "steps": [
+    { "t": 0, "fix": { "lat": 51.10377, "lon": -1.8, "acc": 10, "speed": 25 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 5000, "fix": { "lat": 51.1049, "lon": -1.8, "acc": 10, "speed": 25 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 10000, "fix": { "lat": 51.10602, "lon": -1.8, "acc": 10, "speed": 25 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 15000, "fix": { "lat": 51.10715, "lon": -1.8, "acc": 10, "speed": 25 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 20000, "note": "25.019 m/s over the last 20 s, and the phone says 25 m/s: driving", "fix": { "lat": 51.10827, "lon": -1.8, "acc": 10, "speed": 25 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 25000, "fix": { "lat": 51.10939, "lon": -1.8, "acc": 10, "speed": 25 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 30000, "fix": { "lat": 51.11052, "lon": -1.8, "acc": 10, "speed": 25 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 35000, "fix": { "lat": 51.11164, "lon": -1.8, "acc": 10, "speed": 25 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 40000, "fix": { "lat": 51.11277, "lon": -1.8, "acc": 10, "speed": 25 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 45000, "fix": { "lat": 51.11389, "lon": -1.8, "acc": 10, "speed": 25 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 50000, "fix": { "lat": 51.11501, "lon": -1.8, "acc": 10, "speed": 25 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 55000, "fix": { "lat": 51.11614, "lon": -1.8, "acc": 10, "speed": 25 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 60000, "fix": { "lat": 51.11726, "lon": -1.8, "acc": 10, "speed": 25 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 240000, "note": "accuracy 150 m: too coarse to decide on; nothing of the speed or the latch changes", "fix": { "lat": 51.15773, "lon": -1.8, "acc": 150, "speed": null }, "expect": { "alert": null, "reason": "accuracy" } },
+    { "t": 420000, "note": "25 m/s over the last 360 s, but the phone states no speed: fast travel seen, not yet confirmed; no smoothed speed: the speed gate would let Tunnel Well through, but the latch holds", "fix": { "lat": 51.1982, "lon": -1.8, "acc": 10, "speed": null }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 425000, "fix": { "lat": 51.19933, "lon": -1.8, "acc": 10, "speed": null }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 430000, "fix": { "lat": 51.20045, "lon": -1.8, "acc": 10, "speed": null }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 435000, "fix": { "lat": 51.20157, "lon": -1.8, "acc": 10, "speed": null }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 440000, "fix": { "lat": 51.2027, "lon": -1.8, "acc": 10, "speed": null }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 445000, "fix": { "lat": 51.20382, "lon": -1.8, "acc": 10, "speed": null }, "expect": { "alert": null, "reason": "speed" } }
+  ]
+}

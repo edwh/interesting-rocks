@@ -2,7 +2,7 @@
   "format": 1,
   "name": "coarse-fix-walk",
   "about": "A walker who gets only 80 m fixes (a balanced request in open country) is moved to the high-accuracy level as they near a place: a fix too coarse to decide on still moves the request plan, from the nearest place less the fix's accuracy, but never counts towards an alert, never sets the speed and never counts as standing still. A fix of unknown accuracy moves nothing. The alert comes from the precise fixes that follow (review 2, AN-02).",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,
   "settings": { "units": "mi" },

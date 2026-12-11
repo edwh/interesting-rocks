@@ -2,7 +2,7 @@
   "format": 1,
   "name": "cluster-many",
   "about": "Eight places inside the radius: total 8, five lines and the summary \"+3 more\". Then twenty places: the model holds the nearest twelve, the total is 20, and the summary is \"+15 more\".",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,
   "settings": { "units": "mi" },

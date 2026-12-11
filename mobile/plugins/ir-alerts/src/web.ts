@@ -153,6 +153,7 @@ export class IrAlertsWeb extends WebPlugin implements IrAlertsPlugin {
       lastExit: null,
       dataVersion: null,
       engineVersion: POLICY.policyVersion,
+      quietForSpeed: false,
     }
   }
 

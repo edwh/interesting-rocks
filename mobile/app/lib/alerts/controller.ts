@@ -33,12 +33,18 @@ export interface AlertsState {
   card: AlertModel | null
   /** The while-open mode is watching the position now. */
   whileOpenRunning: boolean
+  /**
+   * The engine that decides now would answer 'speed' (trips.md 6.2): the plugin's status while exploring runs, the
+   * while-open session while it watches. The card says `alerts.status_driving` while it is true.
+   */
+  quietForSpeed: boolean
   visible: boolean
 }
 
 /** The part of the while-open driver the controller needs (WhileOpen implements it). */
 export interface WhileOpenLike {
   readonly running: boolean
+  readonly quietForSpeed: boolean
   start(): Promise<void>
   stop(): void
   reload(): Promise<void>
@@ -120,8 +126,13 @@ export class AlertsController {
       startProblem: this.startProblem,
       card: this.card,
       whileOpenRunning: this.d.whileOpen.running,
+      quietForSpeed: this.quietNow(),
       visible: this.visible,
     }
+  }
+  private quietNow(): boolean {
+    if (this.status?.state === 'running' && this.status.quietForSpeed === true) return true
+    return this.d.whileOpen.running && this.d.whileOpen.quietForSpeed
   }
   private publish(): void {
     this.snapshot = this.build()
@@ -302,6 +313,9 @@ export class AlertsController {
     await this.save()
     await configurePlugin(this.d.handover)
     await this.d.whileOpen.reload()
+    // The driving line, worked out again by the reloaded engine (the switch), is told at once, not at the next fix
+    // (trips.md 6.2; review 5, L5). While exploring runs, the plugin sends its own status after `configure`.
+    if (this.snapshot.quietForSpeed !== this.quietNow()) this.publish()
   }
 
   /** "Forget which places I have been told about": the told places, the rate log and the diagnostics. */
@@ -384,7 +398,12 @@ export class AlertsController {
     if (want && !this.d.whileOpen.running) await this.d.whileOpen.start()
     else if (!want && this.d.whileOpen.running) this.d.whileOpen.stop()
     if (!want && this.card !== null && this.prefsNow.mode !== 'exploring') this.card = null
-    if (this.snapshot.whileOpenRunning !== this.d.whileOpen.running || this.card !== this.snapshot.card) this.publish()
+    if (this.snapshot.whileOpenRunning !== this.d.whileOpen.running || this.card !== this.snapshot.card || this.snapshot.quietForSpeed !== this.quietNow()) this.publish()
+  }
+
+  /** The while-open session has dealt with a fix: the driving line is published when it changed, and only then. */
+  fixHandled(): void {
+    if (this.snapshot.quietForSpeed !== this.quietNow()) this.publish()
   }
 
   private save(): Promise<void> {

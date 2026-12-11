@@ -2,7 +2,7 @@
   "format": 1,
   "name": "settings-change",
   "about": "Taking a layer out of the alert layers stops its places alerting at once, and the nearest place (which the request plan uses) is then a place in a layer that is still on. Putting the layer back makes the same place alert.",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,
   "settings": { "units": "mi" },

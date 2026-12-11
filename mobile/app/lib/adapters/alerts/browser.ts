@@ -2,7 +2,7 @@
 // own TypeScript engine (lib/alerts/whileOpen.ts), so nothing native is called. What is left is permissions (location,
 // through the position port), the told-places store in `localStorage` (key ir.alerts.state.v1, the same shape the
 // phone's store has) and the vibration. Values handed over by configure, setDataFiles and setMarks are kept in memory.
-import { applyOps, fromPersisted, toPersisted } from '@rocks/core/alerts'
+import { POLICY, applyOps, fromPersisted, toPersisted } from '@rocks/core/alerts'
 import type {
   AlertCapabilities,
   AlertPermissionStatus,
@@ -46,7 +46,9 @@ const OFF: AlertStatus = {
   warnings: [],
   lastExit: null,
   dataVersion: null,
-  engineVersion: 1,
+  engineVersion: POLICY.policyVersion,
+  // The while-open mode's driving line comes from its session (lib/alerts/whileOpen.ts), not from this status, which is always off.
+  quietForSpeed: false,
 }
 
 const locationOf = (p: PositionPermission): LocationValue => (p === 'granted' ? 'precise' : p === 'approximate' ? 'approximate' : p === 'denied' ? 'denied' : 'prompt')
@@ -83,7 +85,7 @@ export function createBrowserAlerts(d: BrowserAlertsDeps): AlertsPort & {
     async getCapabilities(): Promise<AlertCapabilities> {
       const nav = d.nav ?? (typeof navigator === 'undefined' ? {} : navigator)
       const canBuzz = d.iphone !== undefined || typeof nav.vibrate === 'function'
-      return { platform: d.iphone ? 'ios' : 'web', backgroundService: false, nativeNotifications: false, canBuzz, playServices: false, debug: false, pluginVersion: 1, engineVersion: 1, sdkInt: null }
+      return { platform: d.iphone ? 'ios' : 'web', backgroundService: false, nativeNotifications: false, canBuzz, playServices: false, debug: false, pluginVersion: 1, engineVersion: POLICY.policyVersion, sdkInt: null }
     },
     checkPermissions: status,
     async requestPermissions(o): Promise<AlertPermissionStatus> {

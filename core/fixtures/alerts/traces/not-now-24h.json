@@ -2,7 +2,7 @@
   "format": 1,
   "name": "not-now-24h",
   "about": "Not now shortens the silence of the places in that alert from 14 days to 24 hours from the tap: after 23 hours nothing, after 24 hours and having left, an alert again. A person who taps Not now and then stays where they are is not alerted again, because they have not left.",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,
   "settings": { "units": "mi" },

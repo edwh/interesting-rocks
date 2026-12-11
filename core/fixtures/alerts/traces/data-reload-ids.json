@@ -2,7 +2,7 @@
   "format": 1,
   "name": "data-reload-ids",
   "about": "A data update gives the places new row numbers. What was told stays told, because it is kept by place id; a visited mark follows its id to the new number; and a new place that takes over a row number an old told place had is not treated as told.",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,
   "settings": { "units": "mi" },

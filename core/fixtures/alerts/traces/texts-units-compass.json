@@ -2,7 +2,7 @@
   "format": 1,
   "name": "texts-units-compass",
   "about": "The words of an alert for single places, one site each: all eight compass words, yards rounded to ten, metres rounded to ten, right here under 15 m (no compass word), a name of 80 characters cut to 60 in the title, a credit with its tags and white space cleaned, a credit from Geograph, an artist cut at 80 characters, a photo with no artist (so no picture and no credit), and the expanded text with the kind, the approximate note and the wish list note. An hour is skipped (skewMs) after every five alerts so the limit of six an hour never applies.",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,
   "settings": { "units": "mi" },

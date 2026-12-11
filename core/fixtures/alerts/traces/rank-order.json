@@ -2,7 +2,7 @@
   "format": 1,
   "name": "rank-order",
   "about": "Seven places inside the radius at once, ranked: wanted first, then a curated layer, then tier 1 before tier 2, then nearer first, then the lower row number (two places 46 m away, one to the east and one to the west, tie on distance).",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,
   "settings": { "units": "mi", "highlightsOnly": false },

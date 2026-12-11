@@ -166,7 +166,7 @@ export interface Capabilities {
   playServices: boolean;        // false on web and on Android without Play services
   debug: boolean;               // true only in a debug build
   pluginVersion: number;        // 1
-  engineVersion: number;        // policy.json "policyVersion", 1
+  engineVersion: number;        // policy.json "policyVersion", 2 since the driving latch (trips.md 6.2)
   sdkInt: number | null;
 }
 
@@ -205,6 +205,10 @@ export interface AlertStatus {
   lastExit: { atMs: number; reason: 'user_requested' | 'system' | 'crash' | 'permission_change' | 'other' } | null;
   dataVersion: string | null;
   engineVersion: number;
+  // true exactly when step 10 (4.4) would answer 'speed' for the engine's present state: not includeVehicles, and the
+  // smoothed speed over the gate or the driving latch on (trips.md 6.2). Not "the last decision was 'speed'": a coarse,
+  // stale or jumped fix in the middle of a drive leaves it true. False unless exploring runs.
+  quietForSpeed: boolean;
 }
 
 export interface IrAlertsPlugin {
@@ -495,6 +499,7 @@ Volatile (rebuilt empty on every start of the engine):
 | `last` | Last accepted fix (`elapsedMs`, `lat`, `lon`). |
 | `jumpAnchor` | A rejected jump fix waiting for the next fix to agree. |
 | `speedSmooth` | Smoothed speed in m/s or null. |
+| `driving`, `travelFrom`, `fastSeen`, `lastFastMs`, `lastLatchMs`, `walkFrom`, `fastSteps` | The driving latch (step 5b; trips.md 6.2, fourth version, decision I-63 and the three rounds of review 5): `driving` (false) is true from a confirmed look of 20 s or more of net travel over `drivingLatchMps` until the person is `drivingWalkM` from where a walk could begin, or `drivingHoldMs` after the phone last covered ground faster than the gate. `travelFrom` (null) is where the window of fast travel is measured from (position and `elapsedMs`); `fastSeen` (null) the fix (position and `elapsedMs`) at which fast travel was seen and not yet confirmed; `lastFastMs` (null) when fast travel was confirmed, or travel faster than the gate seen while driving; `lastLatchMs` (null) when fast travel was last confirmed (the hold starts again only within `drivingMaxHoldMs` of it); `walkFrom` (null) where the present walk could have begun: the last fix that was plainly not walking; `fastSteps` (0) how many steps running had their own speed over `drivingRideMps`. All seven are emptied on every start of the engine, at Start exploring on Android, and when the while-open session starts to watch after a pause of `drivingHoldMs` or more by the wall clock (or a negative one, the clock having been set back meanwhile), by each engine's `clearDriving`. After a shorter pause the session calls the TypeScript engine's `resumeDriving(unseenMs)`: `driving` is kept, `travelFrom`, `fastSeen`, `walkFrom` and `fastSteps` are emptied, and the part of the pause the page's clock did not count (never less than nought) is taken off `lastFastMs` and `lastLatchMs`. |
 | `anchor` | Position and `elapsedMs` where the person last moved 50 m or more (for "stationary"). |
 | `streak[placeId]` | Consecutive accepted fixes inside the radius. |
 | `planLevel`, `planSlowerSinceMs` | The current request level and since when a slower level has been wanted. |
@@ -526,6 +531,67 @@ onFix(f):
  5. speed: vInst = f.speedMps if not null else (d/dt*1000 when dt in [1000, 120000], else null).
     if dt > speedResetGapMs (120000): speedSmooth = vInst
     else if vInst != null: speedSmooth = (speedSmooth == null) ? vInst : 0.5*vInst + 0.5*speedSmooth.
+5b. the driving latch (trips.md 6.2, D-TRIP-17; fourth version, decision I-63 and the three rounds of review 5). dt, d
+    and speedSmooth are those of steps 4 and 5 (dt is null on the first fix and after an accepted jump):
+    if dt == null:                                         (no step to judge: the first fix, or an accepted jump)
+        travelFrom = f; fastSeen = null; walkFrom = null; fastSteps = 0
+    else if travelFrom == null:                            (the first step after the measures were emptied: measure from here)
+        travelFrom = f
+    else:
+        (fast travel: the net speed from travelFrom, once that is at least drivingWindowMs (20000) old)
+        age = f.elapsedMs - travelFrom.elapsedMs
+        if age >= drivingWindowMs:
+            vNet = dist(travelFrom, f) * 1000 / age
+            walkingNow = f.speedMps != null and f.speedMps <= drivingWalkMps (2.0)
+            if driving and vNet > speedGateMps (6.0) and not walkingNow
+                    and f.elapsedMs - lastLatchMs < drivingMaxHoldMs (900000):
+                lastFastMs = f.elapsedMs                   (still faster than the gate: the hold starts again, for at
+                                                            most a quarter of an hour after the last travel over the latch)
+            if vNet > drivingLatchMps (11.0) and not walkingNow:
+                stated = f.speedMps != null and f.speedMps > drivingLatchMps
+                again  = fastSeen != null and f.elapsedMs - fastSeen.elapsedMs >= drivingWindowMs
+                if stated or (again and dist(fastSeen, f) * 1000 / (f.elapsedMs - fastSeen.elapsedMs) > drivingLatchMps):
+                    driving = true; lastFastMs = f.elapsedMs; lastLatchMs = f.elapsedMs
+                    travelFrom = f; fastSeen = null; walkFrom = null; fastSteps = 0
+                else if again:                             (the travel did not go on: a gap, or a position that strayed)
+                    travelFrom = f; fastSeen = null
+                else if fastSeen == null:
+                    fastSeen = f                           (travelFrom stays: the second look is from both places)
+            else:
+                travelFrom = f; fastSeen = null
+    (on foot again: only while driving, and only when there is a step to judge)
+    if dt != null and driving:
+        gapUnknown = f.speedMps == null and dt > speedResetGapMs            (nothing says how this ground was covered)
+        vOwn = f.speedMps                                   if f.speedMps != null
+               d * 1000 / dt                                if drivingStepMinMs (10000) <= dt <= speedResetGapMs
+               null                                         otherwise (a step too short to tell, or gapUnknown)
+        if vOwn != null: fastSteps = fastSteps + 1 if vOwn > drivingRideMps (3.0) else 0
+        notWalking = fastSteps >= 2 or (speedSmooth != null and speedSmooth > speedGateMps)
+        if walkFrom != null and not notWalking:
+            wAge = f.elapsedMs - walkFrom.elapsedMs; wDist = dist(walkFrom, f)
+            if wAge >= drivingWindowMs and wDist * 1000 / wAge > drivingRideMps: notWalking = true
+        if notWalking or walkFrom == null:
+            walkFrom = f                                   (a walk can only begin here)
+        else if not gapUnknown and not (vOwn != null and vOwn > drivingRideMps)
+                and wAge >= drivingWindowMs and wDist >= drivingWalkM (80):
+            driving = false                                (walked: 80 m from where the walk began, at a walker's pace)
+        if driving and fastSeen == null and f.elapsedMs - lastFastMs >= drivingHoldMs (300000): driving = false
+        if not driving: walkFrom = null; fastSteps = 0
+    The same last check (fastSeen == null and elapsedMs - lastFastMs >= drivingHoldMs) is made at every
+    onSilence(elapsedMs) (4.7 rule 6), so that the hold ends, and the driving line goes, on a still phone that gets no
+    position; nothing is decided then.
+    The latch runs whatever includeVehicles says (only step 10 reads the setting). An accepted jump leaves driving as it
+    was and empties the measures. A coarse, stale or refused fix never reaches step 5b. The second look asks that the
+    net speed is still over the latch both from travelFrom and since fastSeen, so a position that strays and comes back,
+    or a drive that is over by the time the phone has a position again, never begins driving; nor does a fix on which
+    the phone states a walking pace (`walkingNow`), which moves travelFrom to itself and drops a sighting, and never
+    starts the hold again. Only the two ends of a walk are measured, so the wobble of positions between them does not
+    matter; one fix that states a burst of speed does not move where the walk can begin, two steps running do, and a
+    fix that is itself fast, or of which nothing can be known (no stated speed after a gap of over two minutes), never
+    ends driving. Three versions came before (a smoothed speed over 11 m/s, ended by two minutes at walking pace; a walk
+    judged step by step, ended by five minutes after the last travel over 11 m/s; the walk judged whole, moved by any
+    one fix stating over 3 m/s, with the hold started again over the gate without limit); review 5 and its three
+    rounds have why each was replaced before release.
  6. gapOk = last != null and (f.elapsedMs - last.elapsedMs) <= confirmGapMs (120000).
     last = f.
  7. stationary: if anchor == null or dist(anchor, f) >= stationaryMoveM (50): anchor = f.
@@ -533,8 +599,14 @@ onFix(f):
  8. cool-down bookkeeping: for each fired entry with left == false and dist(f, entry place) > 2 * radiusM:
     ops += left(placeId).                                                 (leave test uses the stored radius)
  9. plan = Plan.next(...)  (section 4.7). Always computed, whatever happens below.
-10. if not settings.includeVehicles and speedSmooth != null and speedSmooth > speedGateMps (6.0):
+10. if not settings.includeVehicles and ((speedSmooth != null and speedSmooth > speedGateMps (6.0)) or driving):
        streak = {}; return none('speed') with plan.
+    Nothing is marked told while quiet, so a place passed while driving can still be told later on foot.
+    Both engines expose the condition of step 10 as a read-only `quietForSpeed`, which `AlertStatus.quietForSpeed`
+    reports (the Kotlin status, and the while-open session for the card of S-16). It is told to the page when a fix
+    changes it, and also, without waiting for a fix, after the settings change (the switch) and when watching starts
+    (trips.md 6.2; review 5, L5): on Android `configure`, Start exploring and a silence alarm that ends the hold send the
+    status again; in the while-open mode the controller publishes it after the engine is reloaded.
 11. candidates: box = box(f, decisionBoxM (350)); for each record in the box:
        a. eligible(record)                                  (section 4.5, cheap: no database read)
        b. r = radius(record)                                (section 4.6)
@@ -707,7 +779,7 @@ The initial plan when exploring starts is level 1 (`startPlan`, also when explor
 
 | Name | Value | Used in |
 |---|---|---|
-| `policyVersion` | 1 | fixtures and `Capabilities.engineVersion` |
+| `policyVersion` | 2 (1 until the driving latch, trips.md 6.2) | fixtures and `Capabilities.engineVersion` |
 | `requiredDisclosureVersion` | 1 | `start` |
 | `fixMaxAccuracyM` | 60 | step 2 |
 | `fixTrustedAccuracyM` | 25 | step 13 |
@@ -726,6 +798,14 @@ The initial plan when exploring starts is level 1 (`startPlan`, also when explor
 | `speedGateMps` | 6.0 | step 10 |
 | `speedSmoothAlpha` | 0.5 | step 5 |
 | `speedResetGapMs` | 120000 | step 5 |
+| `drivingLatchMps` | 11.0 (about 25 mph), net between positions | step 5b |
+| `drivingWindowMs` | 20000 (the shortest window, and the second look) | step 5b |
+| `drivingWalkMps` | 2.0 (about 4.5 mph: a stated walking pace never counts towards driving) | step 5b |
+| `drivingRideMps` | 3.0 (about 7 mph: over it, two steps running or net over 20 s, a person is plainly not walking) | step 5b |
+| `drivingStepMinMs` | 10000 (a step's own speed is worked out from positions only over a step this long or longer) | step 5b |
+| `drivingWalkM` | 80 (how far from where a walk could begin ends driving) | step 5b |
+| `drivingHoldMs` | 300000 (5 minutes after the phone last covered ground faster than the gate) | step 5b, `onSilence` |
+| `drivingMaxHoldMs` | 900000 (travel over the gate starts the hold again only within a quarter of an hour of the last travel over the latch speed) | step 5b |
 | `jumpSpeedMps`, `jumpWindowMs`, `jumpAgreeM`, `jumpAgreeWindowMs` | 55, 20000, 100, 60000 | step 4 |
 | `quietDefault` | 1320 to 420 minutes | settings default |
 | `stationaryMoveM`, `stationaryAfterMs` | 50, 180000 | step 7 |
@@ -753,7 +833,10 @@ core/fixtures/alerts/
   policy.json            the constants of 4.8 (read by the policy tests in both languages)
   README.md              one paragraph: how to read and regenerate
   traces/*.json          one scenario each (format below)
-  gen/*.mjs              the generators that wrote traces/ (run by hand; tests never run them)
+  gen/*.mjs              the generators that wrote traces/ (run by hand; the engines' tests never run them). The
+                         traces before policy version 2 were written by hand; gen/driving.mjs writes the thirteen
+                         driving traces (trips.md 6.3), and gen/driving.test.mjs (node --test) checks that it still
+                         writes exactly the committed files
   walks/*.walk.json      emulator walks (section 12.4)
 ```
 
@@ -764,7 +847,7 @@ Format (`format: 1`). Every fix and every expectation is written out in full; a 
   "format": 1,
   "name": "walk-past-well",
   "about": "One buzz when the person walks past a well; no repeat at the boundary.",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 60,
   "settings": { "units": "mi", "onlyUnvisited": true },
@@ -859,6 +942,29 @@ Required traces (file name, what it proves), each with the named test on both si
 | `silence-drawer` | Bursts that find nothing double the wait to a 10-minute cap; a slower level is taken with no further position; standing still keeps the wait long; moving 50 m resets it; a coarse position counts, an unknown-accuracy one does not. |
 | `coarse-drawer` | One precise position 289 m from a well, then only 80 m Wi-Fi positions from where the phone lies: one burst of 120 s, then S and a try every 12 minutes; a coarse position 200 m on asks for high accuracy at once; level 0 held by a precise position ends after 120 s with no position (rule 6d, rule 7). |
 | `coarse-then-silence` | One 900 m cell position 800 m from a well, then nothing, or another mast's position within the two accuracies: high accuracy at most 2 minutes in 12, and a timer always due; with the alarms late, such a position starts and ends the burst on time (rule 7, 8.3). |
+| `driving-lights` | 13 m/s for a minute, then 3 minutes stopped 43 m from a place with a fix every 5 s at speed 0, then on at 13 m/s: no alert. Then the same stop with no fix at all while stopped, pulling away at 2 m/s (stated; 1.6 m/s over the ground): no alert. |
+| `driving-park-walk` | 13 m/s, stop, walk at 1.3 m/s past a place: none until 80 m from where the walk could begin (the car), then an alert. Then sat 110 s with no fix before walking: the alert comes after the same 80 m. |
+| `driving-walk-wobble` | The same walk as a phone reports it: positions up to 3.5 m out from fix to fix, a stated speed wandering between 0.8 and 2.6 m/s, at a fix every 5 s and at a fix every second: the alert at about 80 m, not after five minutes. A third part walks with no stated speed at all, a fix a second, positions up to 0.7 m out: the alert at about 80 m. |
+| `driving-park-stand` | 13 m/s, stop beside a place and stand, a fix every 5 s (a phone that keeps giving positions): none until 5 minutes after the car last passed 13 mph, then an alert. |
+| `driving-gap` | 13 m/s, no fixes for 100 s, then walking inside a radius: quiet until the walk is 80 m from its first walking fix. No fixes for 10 minutes, then a trusted walking fix inside a radius: an alert. |
+| `driving-gap-fast` | 25 m/s, no accepted fix for 6 minutes (one coarse fix), then a fix with no stated speed 9 km on and inside a radius: no alert, and none at the next fix. |
+| `driving-pull-away` | 13 m/s, a stop of 150 s with no fix (a still Android phone), then a first fix with no stated speed 90 m on and inside a radius, the car moving at 13 m/s: no alert, still driving; the next fix, 20 s later and 260 m on: quiet. |
+| `driving-queue` | 13 m/s, then 3 minutes of stop and go in which each move is two steps running over 3 m/s (4, then 3.5 m/s): quiet throughout. |
+| `driving-slow-town` | 13 m/s for two minutes, then nine minutes of streets at 8 m/s with a 60 s stop beside a place every two minutes: quiet at every stop (the hold starts again with each move above 13 mph). |
+| `driving-outlier` | A walker who has not driven, a fix every 20 s with no stated speed; one fix lands 500 m off and the next is back: never latched, and the place ahead is told when the speed gate alone tells it. |
+| `cycle-no-latch` | 5.5 m/s with stops: alerts as before the latch; 7 m/s: none; 3 s at 12 m/s, then 5 m/s past a place: an alert. |
+| `cycle-descent` | 12 m/s for 60 s, then 5 m/s past a place 40 s later: none (latched); past another 340 s after the descent: an alert. A second part: another descent, then 7 m/s for 19 minutes and a climb at 3.5 m/s past a place 21 minutes after the descent: an alert (the hold is started again for a quarter of an hour only). |
+| `vehicles-allowed` | `includeVehicles: true`: the latch changes nothing; alerts at 13 m/s, at a stop and on foot at once. |
+
+The thirteen driving traces (policy version 2, the latch in its fourth version) are written by `gen/driving.mjs`, which
+works out the smoothed speed, the window, the walk judged whole, the five minutes and their quarter-hour limit itself
+(not by running an engine) to write each expected decision, works each trace out again with the speed gate alone (and
+`cycle-descent` with the hold started again without limit, as third built), and refuses to write a trace that does not
+prove its row, or in which a smoothed speed comes within 0.05 m/s of 6, a net speed within 0.05 m/s of 11 (or, while
+driving, of 6), a walk's net speed or a step's own speed within 0.05 m/s of 3, a walk within 0.5 m of 80 m, or a look
+within 0.5 s of the quarter of an hour. Four of them have fixes with no stated speed (`driving-outlier`,
+`driving-gap-fast`, `driving-pull-away` and the third part of `driving-walk-wobble`), and `driving-walk-wobble` walks as a
+phone reports a walk, its positions to 1e-7 degree.
 
 ## 5. What the native side reads
 
@@ -1428,7 +1534,7 @@ Levels are those of the brief. Names are exact; the harness (`make verify`) wiri
 | `alerts-setup.test.ts` | `alertsSetupState` for every row of 8.2 and the order of rules. |
 | `alerts-session.test.ts` | `WhileOpenSession` with fake ports: start, stop on hidden, state kept, alert applies ops before `onAlert`, buzz only when allowed, one card at a time. |
 | `alerts-web-store.test.ts` | The browser state store (`localStorage`) applies ops like the native store. |
-| `alerts-random-walk.test.ts` | Property test with a seeded generator: over 20,000 random fixes in dense and sparse places, no told place is told again before its re-arm, never more than 6 alerts in any 60 minutes, never within 60 s of the last, never in quiet hours, never for hidden, visited (when `onlyUnvisited`) or gone places. |
+| `alerts-random-walk.test.ts` | Property test with a seeded generator (steps of 1 to 120 s, gaps of 2 to 12 minutes, about 30% of fixes with no stated speed; the driving latch begins, and ends by a walk and by the five minutes, in each walk; its digest holds the Kotlin engine to the same decisions): over 20,000 random fixes in dense and sparse places, no told place is told again before its re-arm, never more than 6 alerts in any 60 minutes, never within 60 s of the last, never in quiet hours, never for hidden, visited (when `onlyUnvisited`) or gone places. |
 
 ### 12.2 JVM (JUnit 4, `android/src/test/kotlin/.../engine/`)
 
@@ -1503,6 +1609,15 @@ each fix sent twice with an altitude, TC problem 7) by `scripts/app/emulator/pla
 | E-26 (EM-ALERT-13, `em-alert-background.mjs`) | Position only while the app is on screen (section 4; `mobile/app/lib/position/onScreen.ts`): location allowed before the start, so the map's own watch starts (I-26); Locate; exploring started; the app sent behind the home screen for 30 s; then brought back and a new position sent. | `dumpsys location`: behind the home screen no listener of the app's own (the web side's), only Play services' request made for the app (the plugin's); exploring still running. Back on screen the map's request is there again and the new position reaches the map within 10 s. Before the fix the map's high-accuracy registration stayed behind the home screen. |
 | E-27 (EM-ALERT-14, `em-alert-coarse.mjs`, 17 minutes, only with `--long` or `--only`) | Coarse positions from one spot (4.7 rule 7, trace `coarse-drawer`; review 3, FA-01 and FA-02): one real precise position 289 m south of a lone holy well through the emulator's GPS, then Android's test provider in place of GPS with no position (high accuracy finds nothing, as indoors), one 80 m position through it, and for 15 minutes only 80 m positions a few metres apart through `INJECT_FIX`, one each time the plugin's request is due; the debug hook PRIORITY off, the app behind the home screen. | The plugin's plan log (`PLAN_LOG`): high accuracy only in bursts of at most about 2 minutes, S between them, the next try at the long interval, no alert. Run on 10 December 2026 on the 0.3.0 code: bursts of 122 s and 125 s, S between them, the second try 605 s after the first burst ended, no alert: the released engine does what the trace says. A first run without the real precise position saw Play services hand the new request of S its own last position, left 70 km away by an earlier scenario 25 m from another place, which wanted level 0 again; a phone's own last position is where the phone is, so the scenario now makes it so. |
 | E-28 (EM-ALERT-15, `em-alert-idle.mjs`, about 12 minutes, only with `--long` or `--only`) | The silence alarm with the phone idle (4.7 rule 6, section 8.3 above; review 3, FA-03; I-35): the phone's own last position put in the North Sea, far from any place; Android's test provider in place of GPS with no position; exploring on, the app behind the home screen, the debug hook PRIORITY off; then the screen off, `dumpsys battery unplug` and `dumpsys deviceidle force-idle` at once, and nothing touched. | `dumpsys alarm`: the app's `ACTION_SILENCE` alarm allows while idle. The plugin's plan log: plan changes more than 3 s apart (the alarm's, as no position comes) for the first wait, the burst after the next wait, and the burst's end, each within 16 minutes of its due time; high accuracy never beyond a burst and that lateness. Always put back: `deviceidle unforce`, `battery reset`, the screen on, the test provider removed. Run on 10 December 2026 on the 0.3.0 code: the 60 s hold step (6a) 43 s late, the burst 20 s late, its end 90 s late: the released engine's alarm goes off in idle, late but never not. |
+| E-29 (EM-ALERT-16, `em-alert-drive.mjs`, the walk drive-then-walk of trips.md 6.3, about 40 minutes, only with `--long` or `--only`) | Quiet when I am driving (trips.md 6.2) through the real service, along the meridian of a lone holy well (radius 100 m). Every console position states its speed: `geo fix <lon> <lat> 10 8 <knots>`, because a console position with no velocity states 0 (see below). Every drive is 13 m/s from 1200 m south of the well (1500 m in (g)). The debug state (`DUMP_STATE`, debug build only) carries the driving latch read from the engine: `driving`, `lastFastMs`, `walkFrom`, the last fix, `speedSmooth`. (a) `driving-lights`, real clock: the drive to 50 m south of the well; 3 minutes stopped there with a fix stating 0 every 5 s through `INJECT_FIX` on the real clock (a still phone's provider delivers none); on to 300 m north and back to 50 m north; 3 minutes with no fix at all; 60 m at 2 m/s through the radius; on south at 13 m/s. (f) and (f2) `driving-park-walk` as a person walks, real clock: the drive to 50 m south, 20 s sat, then 160 m north past the well at a mean of 1.3 m/s, each second's position up to 3.5 m out from the line and its stated speed wandering between 0.8 and 2.6 m/s (two seeds); in (f) the alerts screen read through the WebView's DevTools and photographed in light and dark mode (`cmd uimode night`) before and after. (f18) The same brisk: a mean of 1.8 m/s, stated 1.3 to 2.9 m/s. (g) A slow town after a fast road: 13 m/s to 530 m south of the well, then six minutes of streets at 8 m/s with a stop of 60 s 50 m from the well every two minutes, so that the last stops come more than five minutes after the last travel above 25 mph. (c) The drive with "Quiet when I am driving" off (`includeVehicles` true). (d) `driving-lights` on an injected clock through `INJECT_FIX`, 5 s apart, no stated speed on the drive. (i) The drive to 50 m south, then on an injected clock no fix for 150 s and a first fix with no stated speed 90 m on, 40 m north of the well, then on at 13 m/s stated. Only when named in `IR_PARTS`: (e) a drive through the console with no velocity, recorded; (h) the silence alarm on a still phone with no position (real clock, up to 21 minutes). Every expectation is the design's (trips.md 6.2 in words), none a version's way of counting steps. | (a), (d), (g) and (i): no alert, and the status's `quietForSpeed` true from the drive's first fast fix to the end, at every stop. (f), (f2), (f18): `quietForSpeed` true at every look until the walker is 80 to 100 m from the engine's `walkFrom` (where the walk could begin), then told once on the shade, `quietForSpeed` false, less than five minutes after the last fast travel; in (f) the screen's line `alerts.status_driving` shown while quiet and gone after. (c): the well told, never quiet. Run on 11 December 2026 on the debug build of `quiet-driving` at 743700a (the fourth version of the rule, merged at 25225e9), 2272 s, all passed: (a) quiet 52 s into the drive (Play services delivers the far levels' positions in batches, up to 40 s late), 36 fixes stating 0 at the stop all `speed`, no fix in the second stop, no alert; (f) the walk could begin where the car stopped (the first fix after the drive, 0.1 m from it), told 80.9 m from there (82 m along the walk), 111 s after the last fast travel, the line shown and then gone; (f2) the same start, told at 83.1 m, 103 s; (f18) the same start, told at 89.2 m, 85 s (fixes stating up to 2.55 m/s); (g) quiet at all three stops, the last ending 362 s after the fast road, the last travel above 13 mph 91 to 95 s before each stop's end; (c) told at the stop 50 m from the well; (d) the latch from the second look (55 s), no alert; (i) the fix after the gap decided `speed`, the smoothed speed none, the walk's start left at the stop, no alert. Earlier, on the second version of the rule (8b40b28), a walk with a wobble was told at 123 m, at 82 m and not at all in three runs: each step at about 2 m/s started its 80 m again; (e) gave 2 fixes stating 0 in 800 m at 13 m/s and was never quiet. |
+
+What the plugin is handed as a fix's stated speed on this emulator (found on 11 December 2026 for EM-ALERT-16): a
+position sent with the console's `geo fix` reaches the GPS provider stating the velocity given as its fifth argument (in
+knots), and 0 when none is given (`dumpsys location`: `vel=0.0`); Play services' fused provider, whose positions the
+plugin receives, then states that speed, now and then its own estimate (stated 1.3 m/s, it passed 0.95 to 1.88; stated
+0 during a drive at 15 m/s, it passed 3.0 and 0.0). So a walk through the console that gives no velocity hands the engine
+a stated 0 on every fix, which never counts towards driving and holds the speed gate open. `INJECT_FIX` (the debug hook)
+hands the engine exactly the `speed` extra it is given, and no stated speed when there is none (`DebugHooks.kt`).
 
 If the emulator cannot start, every E scenario reports SKIPPED and `make verify` says SKIPPED, never PASSED.
 
@@ -1632,7 +1747,8 @@ after review round 2 (9 December 2026) did differently from the sections above, 
 - The 0.5 m margin rule is read as the distance from a fix's distance to the nearest half-metre point where the shown
   text changes, because whole-metre rounding is never 0.5 m from a half-metre boundary; the plan band edges keep the
   same 0.5 m.
-- Tests sit beside the code (`core/src/alerts/*.test.ts`). The trace fixtures are hand-written (no `gen/` folder) and
+- Tests sit beside the code (`core/src/alerts/*.test.ts`). The trace fixtures of policy version 1 are hand-written
+  (the thirteen driving traces of version 2 come from `gen/driving.mjs`, 4.9) and
   emulator walks live with the emulator scenarios (12.4); a step may carry a note, a null coordinate means NaN, and
   `index.json` lists the traces.
 - Kotlin: `PointIndex.forEachInBox` takes a visitor with primitive parameters so a search makes no object per record

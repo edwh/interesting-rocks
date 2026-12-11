@@ -53,6 +53,7 @@ function run(sc: Scenario) {
   const engine = new AlertEngine({ index: world.index, directory: world.directory, marks, settings })
 
   let lat = lat0
+  let heading = 0
   let lon = lon0
   let elapsed = 0
   let skew = 0
@@ -61,17 +62,23 @@ function run(sc: Scenario) {
   const lastFired = new Map<string, number>()
   let violations: string[] = []
   const decisions: Decision[] = []
+  // the driving latch (trips.md 6.2), read from inside the engine: how often it began, and how often it ended by a walk
+  // or by the five minutes, so the walk is known to reach every part of it (review 5, L7)
+  const inside = engine as unknown as { driving: boolean; lastFastMs: number | null }
+  const latch = { began: 0, walked: 0, held: 0 }
 
   for (let i = 0; i < 20000; i++) {
     // move: mostly small steps, sometimes a jump, sometimes back to where places are
     const r = rand()
     const stepM = r < 0.85 ? rand() * 25 : r < 0.97 ? 50 + rand() * 300 : 1000 + rand() * 4000
-    const ang = rand() * Math.PI * 2
+    if (rand() < 0.4) heading = rand() * Math.PI * 2 // often on in the same direction, so a walk can end the latch (L7)
+    const ang = heading
     lat += (stepM * Math.cos(ang)) / 111194.9266
     lon += (stepM * Math.sin(ang)) / (111194.9266 * Math.cos((lat * Math.PI) / 180))
     if (Math.abs(lat - lat0) > sc.spanLat) lat = lat0 + (rand() - 0.5) * sc.spanLat
     if (Math.abs(lon - lon0) > sc.spanLon) lon = lon0 + (rand() - 0.5) * sc.spanLon
     elapsed += rand() < 0.03 ? 0 : 1000 + Math.floor(rand() * 119000) // sometimes a stale fix
+    if (rand() < 0.02) elapsed += 120000 + Math.floor(rand() * 600000) // sometimes a gap of 2 to 12 minutes (review 5, L7)
     if (rand() < 0.002) skew += 20 * 3600 * 1000 + Math.floor(rand() * 5 * 24 * 3600 * 1000) // the walk goes on tomorrow, or in a few days
     const acc = rand()
     const f: Fix = {
@@ -83,8 +90,15 @@ function run(sc: Scenario) {
       speedMps: rand() < 0.3 ? null : rand() < 0.1 ? 7 + rand() * 10 : rand() * 3,
       utcOffsetMin: 60,
     }
+    const was = inside.driving
+    const lastFast = inside.lastFastMs
     const d = engine.onFix(f)
     decisions.push(d)
+    if (!was && inside.driving) latch.began++
+    if (was && !inside.driving) {
+      if (lastFast !== null && f.elapsedMs - lastFast >= POLICY.drivingHoldMs) latch.held++
+      else latch.walked++
+    }
     if (d.status !== 'alert') continue
     const ids = d.ops.filter((o) => o.op === 'fire').map((o) => (o as { placeId: string }).placeId)
     alerts.push({ wall: f.wallMs, ids, offset: f.utcOffsetMin })
@@ -110,7 +124,7 @@ function run(sc: Scenario) {
     }
   }
   violations = violations.slice(0, 5)
-  return { violations, alerts, decisions }
+  return { violations, alerts, decisions, latch }
 }
 
 describe('random walks', () => {
@@ -121,9 +135,14 @@ describe('random walks', () => {
   ]
   for (const sc of scenarios) {
     it(`CU-ALERT-250 20,000 random fixes in a ${sc.name} place set break none of the rules, and the walk does alert [REQ-12]`, () => {
-      const { violations, alerts, decisions } = run(sc)
+      const { violations, alerts, decisions, latch } = run(sc)
       expect(violations).toEqual([])
       expect(alerts.length).toBeGreaterThan(5) // the test is not empty
+      // the latch began, and ended both ways, in every walk, so the digest of walkDigest.ts holds the engines together on it
+      // (fixes come about a minute apart, so the five minutes usually come first: 2 to 4 walks end it in each walk)
+      expect(latch.began, JSON.stringify(latch)).toBeGreaterThan(10)
+      expect(latch.walked, JSON.stringify(latch)).toBeGreaterThan(0)
+      expect(latch.held, JSON.stringify(latch)).toBeGreaterThan(10)
       // in a dense set the limits are met often enough to be tested: the rate and the quiet hours both held something back
       if (sc.places >= 400) {
         expect(decisions.some((d) => d.reason === 'quiet')).toBe(true)
