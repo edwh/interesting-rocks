@@ -1,7 +1,7 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-11 December 2026, 02:55 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
+11 December 2026, 03:33 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
 first; the sections after it are the day's history and say when each was true.
 
 ## In one paragraph
@@ -23,7 +23,7 @@ pushed as `main` of the private repository (remote `app`). No advertisement is s
 approved the firm's advertising account, and until it does its consent kit offers no form for the app, so the app
 asks Google for nothing and the strip shows the app's own line.
 
-## Where it stands now (11 December, 02:55)
+## Where it stands now (11 December, 03:33)
 
 **Version 0.6.1 is live on both stores** (the corrections of review 4; item 3a of "Next" below;
 `requirements.md`, reading 38): Google Play since 02:19 on 11 December (production and open testing, all 178
@@ -385,10 +385,21 @@ the browser was signed out, and is not to be started again until the owner has s
    person has walked 80 m, or five minutes after the last fast travel; the driving state starts empty whenever
    watching starts. As of 02:50 on 11 December a fixer (`latch-fix`) is building that in both engines from tests
    that fail first; then a fresh reviewer reads the corrected rule, then step 3 (the walk on the emulator; its
-   harness walks at 3 m/s, above the 2 m/s that counts as walking) and version 0.7.0. Trips proper have started
-   beside it: step 4 (words and the recorded routes; branch `trips-build`, agent `trips-words`) and step 7 (the
-   server serves `routing.json` and `ads.json` fresh and outside the download slots; branch `trips-server`, built,
-   to be merged with the next server release).
+   harness walks at 3 m/s, above the 2 m/s that counts as walking) and version 0.7.0. Trips proper are being built
+   beside it on the branch `trips-build` (a checkout of its own; nothing of it ships before the trips release).
+   As of 03:33 on 11 December: step 4 (words in ux.md and the catalogue, the notice's sentences, and fixtures
+   recorded from the real route service: 37 requests, then 32 more with a filter on the places), step 5 (the pure
+   rules in `core/src/trips/`, the recorded routes run through them and frozen) and step 6 (the router's queue,
+   which keeps the route service's terms as tested properties, `routing.json`, its job, the adapters and fakes) are
+   built and merged there: core 1,372 and app 2,103 unit tests pass. Step 7 (the server serves `routing.json` and
+   `ads.json` fresh and outside the download slots) is merged into this main line and goes live with the next
+   server release. Step 8 (the kept trip and the controller; agent `trips-store`) is running; then 9 (screens), 10
+   (browser tests), a review of the whole before 11 (emulator) and 12 (release as 0.8.0). What the real service
+   showed against the design, decided that night and written into `trips.md` on that branch: the person sees
+   "route", the owner's word, not "way"; a place far from any road is listed by the drive to the nearest road
+   (open issue 10); a place whose nearest road is a motorway can still be matched onto it (the public server took
+   the filter and only its slip-road part showed an effect; open issue 11); the first guess at a detour is far too
+   hopeful beside motorways (to be tuned, open issue 5).
 3c. After those: photos with a proposal (`design/new-places.md`, stage two).
 4. When the advertising account is approved: start the newest release build on the emulator in the UK and check
    that Google's form appears, that Settings then has "Advertising choices", and that an advert fills; press
