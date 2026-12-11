@@ -1092,7 +1092,7 @@
   "settings.units_km": "Kilometres",
   "settings.map": "Map",
   "settings.online": "Online map detail",
-  "settings.online_hint": "Shows streets and names from OpenStreetMap when you're online. OpenStreetMap can then see the area you're viewing, and when the map is following you, roughly where you are (to about a mile). When off, you get just the simple offline map.",
+  "settings.online_hint": "Shows streets and names from OpenStreetMap when you're online. OpenStreetMap can then see the area you're viewing, and when the map follows you, roughly where you are (to about a mile). When off, you get just the simple offline map.",
   "settings.theme": "Appearance",
   "settings.theme_system": "Match my phone",
   "settings.theme_light": "Light",

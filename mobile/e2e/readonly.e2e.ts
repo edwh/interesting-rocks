@@ -66,7 +66,7 @@ test.describe('signed out, the app is for looking', () => {
     await closeSheet(page)
 
     await nav(page, '/places')
-    await expect(testid(page, 'places-account')).toContainText('With a free account you can mark the places you have visited')
+    await expect(testid(page, 'places-account')).toContainText("With a free account you can mark the places you've visited")
     await testid(page, 'places-account-signin').click()
     await expect(testid(page, 'signin')).toBeVisible()
   })

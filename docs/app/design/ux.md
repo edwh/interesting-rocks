@@ -2675,7 +2675,7 @@ Tests:
 | `units_km` | Kilometres |
 | `map` | Map |
 | `online` | Online map detail |
-| `online_hint` | Shows streets and names from OpenStreetMap when you're online. OpenStreetMap can then see the area you're viewing, and when the map is following you, roughly where you are (to about a mile). When off, you get just the simple offline map. |
+| `online_hint` | Shows streets and names from OpenStreetMap when you're online. OpenStreetMap can then see the area you're viewing, and when the map follows you, roughly where you are (to about a mile). When off, you get just the simple offline map. |
 | `theme` | Appearance |
 | `theme_system` | Match my phone |
 | `theme_light` | Light |

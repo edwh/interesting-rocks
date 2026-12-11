@@ -44,7 +44,7 @@ describe('LogVisitLayer', () => {
     await flushPromises()
     standAtPlace(env)
     await fillFound(w)
-    await vi.waitFor(() => expect(w.get('[data-testid="log-presence"]').text()).toMatch(/^You are at the place/))
+    await vi.waitFor(() => expect(w.get('[data-testid="log-presence"]').text()).toMatch(/^You're at the place/))
     await w.get('[data-testid="log-send"]').trigger('click')
     await vi.waitFor(() => expect(w.emitted('close')).toHaveLength(1))
     expect(env.server.createCalls).toHaveLength(1)
