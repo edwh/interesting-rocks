@@ -375,14 +375,21 @@ the browser was signed out, and is not to be started again until the owner has s
    decisions I-54 to I-57; `requirements.md`, reading 37). The free routing service's terms, read that day, allow
    the use (commercial use where routing is not a substantial part of the offering); no answer to either store
    changes. Two slices: "Quiet when I am driving" first (steps 1 to 3, a version of its own, no routing service),
-   then trips (steps 4 to 12, on a branch of their own until released). **Step 1 is built** (11 December, 02:03;
-   branch `quiet-driving` in a checkout of its own, three commits, not merged: the main line stays 0.6.1 until both
-   stores have it): the driving latch in both engines, `policyVersion` 2, seven new traces from a generator, and
-   both engines agree on all 40 traces. **Step 2 is running** on the same branch (the switch shown as "Quiet when
-   I am driving", the hint in the person's units, the status line, `quietForSpeed` read from the engine's state
-   and not from its last decision, so that one coarse fix in a drive does not switch the line off). Step 3 (the
-   walk on the emulator, then version 0.7.0) follows; its builder must know that the walk harness walks at 3 m/s,
-   above the 2.5 m/s at which the latch lets go.
+   then trips (steps 4 to 12, on a branch of their own until released). **Steps 1 and 2 are built** (11 December; branch
+   `quiet-driving` in a checkout of its own, not merged: the main line stays 0.6.1): the rule in both engines, the
+   switch shown as "Quiet when I am driving", the line on the alerts screen. **Then review 5 found the rule
+   wrong before release** (`reviews/review-5-quiet-when-driving.md` on that branch; eight findings, all confirmed
+   by the lead session): one bad position silenced a walker who had never driven, ordinary noise in the speed kept
+   a walker quiet for many minutes after a drive, three seconds above 25 mph silenced a cyclist until a two-minute
+   stop, and a car stopped for over two minutes buzzed all the same. **The rule is replaced** (decision I-63, on
+   the branch; `trips.md` 6.2 there): driving begins after 20 seconds of net travel above 25 mph, and ends once the
+   person has walked 80 m, or five minutes after the last fast travel; the driving state starts empty whenever
+   watching starts. As of 02:50 on 11 December a fixer (`latch-fix`) is building that in both engines from tests
+   that fail first; then a fresh reviewer reads the corrected rule, then step 3 (the walk on the emulator; its
+   harness walks at 3 m/s, above the 2 m/s that counts as walking) and version 0.7.0. Trips proper have started
+   beside it: step 4 (words and the recorded routes; branch `trips-build`, agent `trips-words`) and step 7 (the
+   server serves `routing.json` and `ads.json` fresh and outside the download slots; branch `trips-server`, built,
+   to be merged with the next server release).
 3c. After those: photos with a proposal (`design/new-places.md`, stage two).
 4. When the advertising account is approved: start the newest release build on the emulator in the UK and check
    that Google's form appears, that Settings then has "Advertising choices", and that an advert fills; press
