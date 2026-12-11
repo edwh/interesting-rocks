@@ -48,7 +48,7 @@ describe('sourceRefs (WEB-077, D-DATA-02)', () => {
     expect(refs('arch-at-goodwood')).toEqual([])
     expect(refs('nhle-abc')).toEqual([])
   })
-  it('CU-SRC-06 "hand" reads Placed by hand and a bare site name is shown as text, minus "(official list)" [REQ-13]', () => {
+  it('CU-SRC-06 "hand" reads Researched for this map and a bare site name is shown as text, minus "(official list)" [REQ-13]', () => {
     expect(refs('x', 'hand')).toEqual([{ key: 'src.hand', href: null, n: 1 }])
     expect(refs('x', 'sheepfoldscumbria.co.uk (official list)')).toEqual([{ key: null, text: 'sheepfoldscumbria.co.uk', href: null, n: 1 }])
   })
