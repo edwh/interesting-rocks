@@ -38,12 +38,16 @@ export interface Policy {
   speedGateMps: number
   speedSmoothAlpha: number
   speedResetGapMs: number
-  /** The driving latch (alerts.md 4.4 step 5b; trips.md 6.2): a smoothed speed over this keeps alerts quiet... */
+  /** The driving latch (alerts.md 4.4 step 5b; trips.md 6.2): net travel faster than this between positions... */
   drivingLatchMps: number
-  /** ...until the smoothed speed has stayed at or under this... */
-  drivingExitMps: number
-  /** ...for this long, or a gap longer than this ends at that pace. */
-  drivingExitHoldMs: number
+  /** ...over a window at least this old (and, without a stated speed over the latch, still so this long after) begins it. */
+  drivingWindowMs: number
+  /** A step at this speed or under is a walking step... */
+  drivingWalkMps: number
+  /** ...and two or more in a row that lead this far from where they began end it... */
+  drivingWalkM: number
+  /** ...as does this long after the last fast travel, unless fast travel has been seen and not yet confirmed. */
+  drivingHoldMs: number
   jumpSpeedMps: number
   jumpWindowMs: number
   jumpAgreeM: number
@@ -114,8 +118,10 @@ export const POLICY: Policy = {
   speedSmoothAlpha: 0.5,
   speedResetGapMs: 120000,
   drivingLatchMps: 11.0,
-  drivingExitMps: 2.5,
-  drivingExitHoldMs: 120000,
+  drivingWindowMs: 20000,
+  drivingWalkMps: 2.0,
+  drivingWalkM: 80,
+  drivingHoldMs: 300000,
   jumpSpeedMps: 55,
   jumpWindowMs: 20000,
   jumpAgreeM: 100,

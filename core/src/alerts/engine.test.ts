@@ -327,7 +327,8 @@ describe('Not now (D-ALERT-08)', () => {
 })
 
 describe('rate limits (step 14)', () => {
-  const two: WorldPlace[] = [WELL, { n: 2, id: 'wells-b', layer: 0, lat: 51.6, lon: -1.0 }]
+  // B is 556 m north of the well (11 km before the corrected driving latch, which took a jump of 11 km in 25 s for a drive)
+  const two: WorldPlace[] = [WELL, { n: 2, id: 'wells-b', layer: 0, lat: 51.505, lon: -1.0 }]
 
   it('CU-ALERT-160 a second place due 30 s after an alert waits, and alerts at 60 s if still inside [REQ-12]', () => {
     const { engine } = make({ places: two })
@@ -613,13 +614,14 @@ describe('the driving latch (step 5b, step 10)', () => {
   it('CU-ALERT-263 with fast travel allowed (includeVehicles) the latch changes nothing, though it still runs; the switch changed while latched counts at once [REQ-12] [REQ-21]', () => {
     const run = (includeVehicles: boolean) => {
       const r = make({ settings: { includeVehicles } })
-      for (let t = 0; t <= 20000; t += 5000) r.engine.onFix(at(t, 13, 560 - (13 * t) / 1000)) // to 300 m south
+      for (let t = 0; t <= 20000; t += 5000) r.engine.onFix(at(t, 13, 385 - (13 * t) / 1000)) // to 125 m south
       expect(drivingOf(r.engine)).toBe(true) // it runs either way
       return r
     }
     const settingsTo = (r: ReturnType<typeof run>, includeVehicles: boolean) =>
       r.engine.reload({ index: r.world.index, directory: r.world.directory, marks: r.marks, settings: resolveSettings({ includeVehicles }) })
-    expect(run(true).engine.onFix(at(30000, 1, 60)).status).toBe('alert') // 240 m in 10 s, no jump
+    // then parked 60 m south of the well: two slow steps, 65 m from where they began, are not yet a walk
+    expect(run(true).engine.onFix(at(30000, 1, 60)).status).toBe('alert')
     const off = run(false)
     expect(off.engine.onFix(at(30000, 1, 60)).reason).toBe('speed') // smoothed 7: the gate
     expect(off.engine.onFix(at(35000, 1, 60)).reason).toBe('speed') // smoothed 4: latched
@@ -654,10 +656,8 @@ describe('the driving latch (step 5b, step 10)', () => {
     expect([s.driving, s.travelFrom, s.fastSeenMs, s.lastFastMs, s.walkFrom, s.walkSteps]).toEqual([false, null, null, null, null, 0])
     // the app shown again at the place 170 s on: the first trusted fix inside the radius is told
     expect(engine.onFix(at(200000, 1, 60)).status).toBe('alert')
-    // without the start of watching the same fix is quiet (the five minutes have not passed)
+    // without the start of watching the same fix is quiet: the five minutes have not passed and one slow step is no walk
     const kept = latched().engine
-    kept.onFix(at(25000, 1, 2735))
-    kept.onFix(at(30000, 1, 2730))
     expect(kept.onFix(at(200000, 1, 60)).reason).toBe('speed')
     // after emptying, a drive latches again only once its own window is 20 s old
     const again = latched().engine
