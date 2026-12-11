@@ -4,6 +4,29 @@ Decision I-22 (`design/decisions.md`). Written 9 December 2026. There is no Mac 
 the pipeline and the iPhone paths of the app were written by reading, and are proved by CircleCI on a Mac and by
 TestFlight on a real iPhone.
 
+## 0.7.0 is with App Review (11 December 2026, 06:59 UTC)
+
+Version **0.7.0, build 70000.373**: "Quiet when I am driving", the first slice of journeys (REQ-21; `design/trips.md`
+sections 6 and 7; decision I-63). On an iPhone and iPad alerts work while the app is open, and the rule runs there
+in the page: after a drive that passed about 25 mph, alerts wait until the person has walked about 80 m. The switch
+that read "Buzz when I am travelling fast" now reads "Quiet when I am driving" and shows the same stored choice the
+other way round. Nothing native changed for it but the version numbers: no new library, purpose string or
+permission, and the privacy manifest is as it was. Built by pipeline 140 on `main` (commit 7d757b8: the source of
+aa07929, on which `make verify` had passed at 06:29 UTC, and documents) in 9 minutes, the sixteenth Mac run,
+finished at 06:45 UTC; processed by Apple by 06:49; with the internal testers at once; sent to Beta App Review for
+outside testers at 06:49. Then, through the API: the App Store version 0.7.0, "What's new" ("New: Quiet when I am
+driving. After a drive, alerts wait until you are walking again, so most traffic lights stay quiet. It is on by
+default, under Menu, Nearby alerts; turn it off to get alerts as a passenger."), the build, the review notes with
+the sentence about 0.6.1 taken out and one about this version put in (`store/app-store.md`, section 17; 3,904
+characters); Apple found nothing missing; **submitted for review at 06:59:18 UTC**, to be released automatically.
+No App Privacy answer changes. The server had run 0.7.0 since 06:35, and the same source's Android release build
+had passed its check against the live server on the emulator just before (seven steps: the update over 0.6.1 keeps
+the stored choice and shows the new switch and its hint in both units, light and dark; the line "Quiet while you
+seem to be driving" during a drive; photos, comments, My reports and Add a place as before). NOT tried on a real
+iPhone or iPad by anyone of this project; and the rule itself has never met a real drive: its thresholds were
+tried against models of a phone's noise and a walk through the Android service on the emulator
+(`reviews/review-5-quiet-when-driving.md`).
+
 ## 0.6.1 is on the App Store (11 December 2026, 02:54 UTC)
 
 Apple approved version 0.6.1 by 02:54 UTC (read every five minutes), 49 minutes after it was submitted; the release

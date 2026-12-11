@@ -561,3 +561,7 @@ app is open, and the rule runs there in the page, on the positions the alerts al
   0.7.0: the alerts setting "Quiet when I am driving" (Menu, Nearby alerts), on by default: after a drive, alerts
   wait until the person has walked a little way. It uses no new permission and sends nothing anywhere."
 - **What's new**: as quoted in `ios-release.md`.
+
+Version 0.7.0 with build 70000.373 was submitted for review at 06:59:18 UTC on 11 December 2026, to be released
+automatically (`ios-release.md`). Apple found nothing missing when the version was added to the submission. The
+review notes are 3,904 characters of the 4,000 allowed.
