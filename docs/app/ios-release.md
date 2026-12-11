@@ -4,6 +4,28 @@ Decision I-22 (`design/decisions.md`). Written 9 December 2026. There is no Mac 
 the pipeline and the iPhone paths of the app were written by reading, and are proved by CircleCI on a Mac and by
 TestFlight on a real iPhone.
 
+## 0.6.1 is with App Review (11 December 2026, 02:05 UTC)
+
+Version **0.6.1, build 60100.370**: the app's part of the corrections of review 4
+(`reviews/review-4-content-from-people.md`; `requirements.md`, reading 38). It adds no feature. What a person
+notices: the rules of photos, comments and places and the name to credit are asked once more, because both now
+belong to the account and not to the phone (decision I-59); a visit log kept for later belongs to the account that
+kept it (I-60); the photos of a visit log are no longer lost when the app closes while it saves. Nothing native
+changed for it but the version numbers: no new library, purpose string or permission, and the privacy manifest is
+as it was. Built by pipeline 113 on `main` (commit 426e02c: the source of 58012e0, on which `make verify` had
+passed at 01:42 UTC, and documents) in 8 minutes, the fifteenth Mac run, finished at 01:51 UTC; processed by Apple
+by 01:53; with the internal testers at once; sent to Beta App Review for outside testers at 01:54. Then, through
+the API: the App Store version 0.6.1, "What's new" ("Corrections. On a phone that more than one person uses, each
+person now has their own credit name and their own visit logs kept for later. Photos added to a visit log are no
+longer lost if the app closes while saving. After this update the app asks you for the rules and your credit name
+once more."), the build, the review notes with one sentence more (`store/app-store.md`, section 16); Apple found
+nothing missing; **submitted for review at 02:05:01 UTC**, to be released automatically. No App Privacy answer
+changes. The server had run 0.6.1 with every correction of the review since 01:27, and the same source's Android
+release build had passed its check against the live server on the emulator at 02:04 (nine steps: the update over
+0.6.0, the rules and the name asked once more, a comment, a photo kept in a draft across a restart, the same with
+no connection, removing, a place, other people's photo and comment with their Report, signed out). NOT tried on a
+real iPhone or iPad by anyone of this project.
+
 ## 0.6.0 is on the App Store (10 December 2026, 23:25 UTC)
 
 Apple took version 0.6.0 into review by 23:08 UTC and approved it by 23:25 (read every five minutes), two and a
