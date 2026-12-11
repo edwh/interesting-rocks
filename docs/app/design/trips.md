@@ -732,6 +732,17 @@ The same last check (`fastSeen == null` and `elapsedMs - lastFastMs >= drivingHo
 calls `onSilence(elapsedMs)` (alerts.md 4.7 rule 6), so that the hold can end, and the line on the screen go, on a
 phone that is still and gets no position; nothing is decided then, the next position is simply judged free.
 
+**What the third version measured**, on the TypeScript engine before it was built in both, with the second
+reviewer's own position source and noise models (200 runs a case; second version against third). Seconds from
+stopping the car until alerts are back, walking at 1.4 m/s: Android with standard noise, a median of 257 against 61
+(worst 295 against 83); an iPhone with any noise tried, 270 in every run against a median of 54 (worst 63); a brisk
+walker on Android, 305 or never against 47. Runs of 200 in which a place 60 m from the car was never told on the
+walk past it: 174 against 0 on Android, 200 against 0 on an iPhone. A person who never drove: no fix latched in
+either, in any model but one made to be hostile (15% of positions thrown up to a kilometre: 11 fixes of 16,437).
+Buzzes in the car, 30 drives: an A-road and then a 20 mph town, 179 against 0; a 30 mph town, 19 and 19 (180 with
+the old gate alone); a 20 mph town, 179 and 179 (never seen as driving, as said below); the app hidden on an iPhone
+before a stop at lights, 50 of 50 against 0.
+
 **Why each part is as it is** (three versions in one night; the reviews are `reviews/review-5-quiet-when-driving.md`).
 
 - *Driving begins by ground covered, looked at twice.* `fastSeen` is the fix at which fast travel was first seen
@@ -778,11 +789,19 @@ What the rule cannot know, and does:
   way) is not seen as driving at all: alerts then behave as in the released app, quiet above 13 mph and possible at
   a stop.
 - A car that creeps 80 m without once passing about 7 mph (a queue at walking pace, a slow car park) is taken for a
-  walker.
+  walker. Measured on the prototype with the second reviewer's models, 100 runs each: a queue creeping at 2 to
+  2.8 m/s with stops was taken for a walk in 98 runs on Android and 83 on an iPhone, a median of 100 seconds into
+  the queue; a car park driven at 5 mph for 100 m ended the quiet while the car still moved in 91 and 80. Tried and
+  refused: counting a stated speed above 2.2 m/s as not walking mends both, and loses the brisk walker on an iPhone
+  in 48 runs of 60; asking for 120 m mends the car park and half the queues, and loses the place beside the car on
+  the ordinary radius of 100 m. Walker first.
 - A queue or a stop that lasts five minutes after the car last passed 13 mph ends the quiet.
 - A person who parks beside a place and stays within 80 m of where the car slowed is not told while they stay
-  there: on an iPhone with the app open they are told five minutes after the drive; on an Android phone, which gets
-  no position while it is still, when they next move, or when the phone next asks for a position by itself.
+  there: on an iPhone with the app open they are told five minutes after the drive (measured: 299 seconds); on an
+  Android phone, which gets no position while it is still, when they next move, or when the phone next asks for a
+  position by itself (measured: a median of 605 seconds where a still phone gets positions at all, never where it
+  gets none). A high-accuracy look at the end of the five minutes would halve that; it is left for a later
+  version.
 - On an iPhone, a drive during which the app was hidden for more than five minutes is not known: the app starts
   afresh when shown.
 
@@ -990,7 +1009,7 @@ Each is done by the build step that names it (section 13); until then this file 
 | Section | Needs |
 |---|---|
 | ux.md | S-28 to S-30 into its list and its section list; `LAYER.TRIP`; the Menu row, the card's "Trip to here" and "A stop on my trip", `credits.routes`; the S-16 words of section 7 and the "Fast travel" rule; the `--route` token; the trip pill in the place of the search chip; the credit strip's routes line. |
-| alerts.md | 4.3 (the driving state of 6.2), step 5b and step 10 of 6.2, the five constants and `policyVersion` 2 in 4.8, the traces of 6.3 in 4.9 and the walk in 12.4; `AlertStatus.quietForSpeed` in section 2. |
+| alerts.md | 4.3 (the driving state of 6.2), step 5b and step 10 of 6.2, the six constants and `policyVersion` 2 in 4.8, the traces of 6.3 in 4.9 and the walk in 12.4; `AlertStatus.quietForSpeed` in section 2. |
 | data.md | Nothing about backup (the rules already include only the user database); the corridor in the worker (4.4) beside 2.3's clustering. |
 | architecture.md | `RoutingPort` and the `routing` job (8.3, beside the `ads` job, which is in the code but not yet in that table), `RouterPort` and its adapter (2), `TripStore` (`LibraryNoCloud`, `trip/last.json`; browser `ir.trip.v1`), all in Services with fakes; the worker's `corridor` and `corridorDone` (9.2). |
 | api.md and server.md | E26: `routing.json` and `ads.json` served `no-cache` (api.md 14, server.md's data files). If the owner switches to our own router (2.3): the two pass-through routes, no body logging, a test that proves it. |
