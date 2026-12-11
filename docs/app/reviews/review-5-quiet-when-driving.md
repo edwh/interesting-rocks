@@ -74,8 +74,12 @@ buzzed until a two-minute stop, against D-TRIP-18 ("only a sustained 25 mph latc
 R1b, R6). The lead session weighs it as serious: alerts on foot are the app's main purpose.
 
 **Decision.** Driving begins only after 20 seconds of net travel above 11 m/s between positions, confirmed by a
-speed the phone itself states or by a second look, from the same starting position, 20 seconds later. A position
-that lands far off and comes back shows no net travel at the second look (I-63).
+speed the phone itself states or by a second look 20 seconds later that sees the travel still going on: fast from
+the same starting position, and fast since the first sighting too. A position that lands far off and comes back
+shows no net travel from the start; ground covered while the phone had no position, by a person who is walking
+when it has one again, shows none since the first sighting (I-63; the second condition was added the same night,
+when the fixer showed that without it a drive with the app hidden latched the person at the place, and twelve of
+the older traces changed).
 
 **State:** corrected by the rule of `trips.md` 6.2; traces `driving-outlier`, `cycle-no-latch`, `cycle-descent`.
 
