@@ -69,12 +69,12 @@
 	<!-- The reason shown under the phone's location question: ux.md ios.location_when_in_use (core/text/en-GB.json),
 	     held equal by scripts/app/ios-project.test.mjs. Location while in use only (decision I-22). -->
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Interesting Rocks shows your position on the map and the distance to places, and, if you turn on nearby alerts, buzzes while it is open when you are near one. It sends your position only with a report you write, and you can leave it out.</string>
+	<string>Interesting Rocks shows where you are on the map and how far away places are. With nearby alerts on, it also buzzes when you're near one while the app is open. It only sends your location with a report you write, and you can leave it out.</string>
 	<!-- Apple asks for this reason too whenever an app's code or libraries can reach the "always" location API
 	     (ITMS-90683, 9 December 2026: the position plugin's code refers to it). The app never asks for "always":
 	     the words are the same as for location while in use, held equal by scripts/app/ios-project.test.mjs. -->
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Interesting Rocks shows your position on the map and the distance to places, and, if you turn on nearby alerts, buzzes while it is open when you are near one. It sends your position only with a report you write, and you can leave it out.</string>
+	<string>Interesting Rocks shows where you are on the map and how far away places are. With nearby alerts on, it also buzzes when you're near one while the app is open. It only sends your location with a report you write, and you can leave it out.</string>
 	<!-- Photos (REQ-22, docs/app/design/photos.md section 13): an iPhone upload is refused once a camera library is linked
 	     without these. The camera is asked for only at the first tap on Take a photo; Apple's own picker needs no
 	     permission, and the app never saves to the library (saveToGallery false), but the camera plugin's code refers to

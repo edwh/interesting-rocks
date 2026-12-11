@@ -222,11 +222,11 @@ Start-up order (the architecture owns the mechanism; this is what the person see
 | `preparing` | Getting the places ready… |
 | `preparing_pct` | Getting the places ready… {pct}% |
 | `opening` | Opening the map… |
-| `failed_title` | The places could not be opened |
-| `failed_body` | Nothing has been lost. Your visited places, list and reports are kept apart from the places. |
+| `failed_title` | The places couldn't be loaded |
+| `failed_body` | Nothing has been lost. Your visits, your list and your reports are stored separately from the places. |
 | `failed_retry` | Try again |
-| `failed_reinstall` | Get the places again |
-| `failed_reinstalling` | Putting the places back… |
+| `failed_reinstall` | Restore the places |
+| `failed_reinstalling` | Restoring the places… |
 | `failed_help` | If this keeps happening, close the app and open it again. |
 
 D-UX-14 The first start never asks for a permission by itself, nor for an account or a connection: the system's
@@ -256,10 +256,10 @@ not come back once seen (`prefs.welcomeSeen`). (REQ-03, asking permission only f
 | key (prefix `welcome.`) | text |
 |---|---|
 | `title` | Interesting Rocks |
-| `lede` | Land art, sculpture and odd corners of Britain. Tap a place for photos and directions, and mark it visited. |
-| `offline` | Works without a signal. The places are kept on this phone. |
-| `position` | Your position is sent only with a report you write, to help place things, and you can leave it out. Online map detail lets OpenStreetMap see roughly the area the map shows. |
-| `account` | The map, search, filters and nearby alerts need no account. To mark places or send reports, sign in with a free account. |
+| `lede` | Land art, sculpture and odd corners of Britain. Tap a place for photos and directions, and to mark it as visited. |
+| `offline` | Works without a signal, because the places are stored on this phone. |
+| `position` | We only send your location with a report you write, to help pin down where things are, and you can leave it out. When "Online map detail" is on, OpenStreetMap can see roughly which area you're looking at. |
+| `account` | You don't need an account for the map, search, filters or nearby alerts. To mark places or send reports, sign in with a free account. |
 | `go` | See the map |
 | `privacy` | How your information is used |
 
@@ -331,7 +331,7 @@ Tests:
 | `places` | Your places |
 | `places_sub` | {visited} visited, {wanted} on your list |
 | `add_place` | Add a place |
-| `add_place_sub` | Somewhere the map does not have yet |
+| `add_place_sub` | Somewhere that isn't on the map yet |
 | `reports` | My reports |
 | `reports_waiting_one` | 1 waiting to send |
 | `reports_waiting_other` | {n} waiting to send |
@@ -397,11 +397,11 @@ map component's code design belongs to architecture.md; what the person sees is 
 | `zoom_out` | Zoom out |
 | `loading` | Loading places… |
 | `empty_hint` | No places here. Zoom out or turn on more layers. |
-| `empty_far` | No places here. They are in Britain and Northern Ireland. |
+| `empty_far` | No places here. All the places are in Britain and Northern Ireland. |
 | `empty_far_show` | Show them |
 | `offline` | Offline |
 | `offline_title` | You are offline |
-| `offline_body` | Places, your position and distances still work. The map is less detailed, and photos, town and postcode search and signing in need a connection. |
+| `offline_body` | Places, your location and distances still work. The map is less detailed, and you need a connection for photos, searching by town or postcode, and signing in. |
 | `offline_ok` | OK |
 | `attribution` | © OpenStreetMap contributors |
 | `exploring` | Exploring |
@@ -554,19 +554,19 @@ places' area (Paris, Brussels) is followed as anywhere else; the empty map there
 | key (prefix `loc.`) | text |
 |---|---|
 | `explain_title` | Show where you are |
-| `explain_body` | Interesting Rocks shows your position on the map and the distance to places. It sends your position only with a report you write, and you can leave it out; with online map detail on, OpenStreetMap sees roughly the area the map shows. |
+| `explain_body` | Interesting Rocks shows where you are on the map and how far away places are. It only sends your location with a report you write, and you can leave it out. With "Online map detail" on, OpenStreetMap can see roughly the area you're viewing. |
 | `explain_allow` | Allow location |
 | `explain_later` | Not now |
 | `denied_title` | Location is off for this app |
 | `denied_body` | To see where you are, allow location for Interesting Rocks in your phone's settings. |
 | `denied_open` | Open settings |
-| `approx_banner` | Only an approximate position is shared, so distances may be out. Allow precise location in your phone's settings. |
+| `approx_banner` | The app only has your approximate location, so distances may be out. Allow precise location in your phone's settings. |
 | `off_body` | Location is switched off on this phone. Switch it on to see where you are. |
 | `waiting` | Finding your position… |
-| `still_looking` | Still looking for your position. It helps to go outside. |
+| `still_looking` | Still looking for your position. Going outside helps. |
 | `accuracy` | GPS ±{n} m |
 | `lost` | Lost your position. Still looking… |
-| `far` | You are a long way from these places. They are in Britain and Northern Ireland. |
+| `far` | You're a long way from these places. They're all in Britain and Northern Ireland. |
 
 On an iPhone the phone's own location question shows the app's reason under it (Info.plist
 `NSLocationWhenInUseUsageDescription`, decision I-22; `scripts/app/ios-project.test.mjs` holds the two equal). The app asks
@@ -574,7 +574,7 @@ only for location while it is in use: no "Always", no notifications, camera or p
 
 | key (prefix `ios.`) | text |
 |---|---|
-| `location_when_in_use` | Interesting Rocks shows your position on the map and the distance to places, and, if you turn on nearby alerts, buzzes while it is open when you are near one. It sends your position only with a report you write, and you can leave it out. |
+| `location_when_in_use` | Interesting Rocks shows where you are on the map and how far away places are. With nearby alerts on, it also buzzes when you're near one while the app is open. It only sends your location with a report you write, and you can leave it out. |
 
 | key (prefix `locate.`) | text |
 |---|---|
@@ -630,7 +630,7 @@ Tests:
  [x] (pin) Paid entry or booking
  [x] (pin) Lost or unconfirmed
  [x] (pin) Access not recorded
- [ Back to the usual filters ]
+ [ Reset the filters ]
  LAYERS   16 of 18 on     [All on][All off]
  [ Find a layer: wells, plaques, rocks… ]
  v Art in the landscape        4 of 4 on
@@ -648,23 +648,23 @@ Tests:
 | `highlights` | Highlights only |
 | `highlights_hint` | Highlights are the places most worth a trip: ones with a photo, a Wikipedia link or a top listing grade, and everything in the hand-picked layers. |
 | `hide_visited` | Hide visited |
-| `hide_visited_hint` | Leaves out places you have marked as visited. |
+| `hide_visited_hint` | Hides places you've marked as visited. |
 | `wanted` | Want to visit only |
 | `wanted_n` | Want to visit only ({n}) |
 | `wanted_hint` | Shows only the places on your list, wherever they are. |
 | `hide_visited_none` | Nothing is marked as visited yet. |
 | `wanted_none` | Nothing is on your list yet. |
 | `access` | Access |
-| `access_hint` | A tick means shown. |
+| `access_hint` | Ticked ones are shown. |
 | `access_open` | Free public access |
 | `access_open_hint` | Anyone can see it without paying. Opening hours are not recorded. |
 | `access_limited` | Paid entry or booking |
 | `access_limited_hint` | You can visit, but you must pay or book. |
 | `access_gone` | Lost or unconfirmed |
-| `access_gone_hint` | Removed or closed, or its source cannot confirm it is there. |
+| `access_gone_hint` | Removed or closed, or its source can't confirm it's still there. |
 | `access_unknown` | Access not recorded |
-| `access_unknown_hint` | The source does not say whether the public can visit. |
-| `reset` | Back to the usual filters |
+| `access_unknown_hint` | The source doesn't say whether the public can visit. |
+| `reset` | Reset the filters |
 | `layers` | Layers |
 | `layers_sum` | {on} of {total} on |
 | `all_on` | All on |
@@ -709,7 +709,7 @@ updated the app. No two layers are drawn alike (CU-ICON-09).
 | Hide visited (switch, default off, remembered) | Hides places in the visited list (`WEB-022`). With nothing marked visited its hint is `hide_visited_none` (I-25: signed out nothing can be marked, so it often is). |
 | Want to visit only (switch, never remembered) | Shows only the wishlist, still inside a Places near distance; turning it on fits the map to the list, padding 40, max zoom 12 (`WEB-023`). The count is mono. With an empty list its hint is `wanted_none`. |
 | Access (four tick boxes, all ticked, remembered as the unticked set) | A ticked value is shown. Untick to hide that access value. (`WEB-024`; `BUG-018`: one meaning, "ticked means shown", and the heading says so.) |
-| Back to the usual filters | Highlights on, hide visited off, want to visit only off, all access ticked. Layers are not touched. |
+| Reset the filters | Highlights on, hide visited off, want to visit only off, all access ticked. Layers are not touched. |
 | Layers: All on, All off | Disabled when already all on or all off (`WEB-013`). |
 | Find a layer | Case-insensitive substring over layer name, description and group label. While it has text, matching groups are forced open (their saved open state is not changed) and other layers and groups are hidden (`WEB-014`). |
 | Group row | Name, "N of M on", a chevron; the whole row opens or folds the group, remembered per group (`openFams`). The mini-pin strip is dropped on phones (`WEB-012`). |
@@ -776,7 +776,7 @@ within reach, nearest first. Works offline for "My location" and place names.
 | `label` | See places near a town, postcode or place |
 | `clear_field` | Clear what you typed |
 | `mine` | My location |
-| `mine_sub` | Use your phone's position |
+| `mine_sub` | Use your phone's location |
 | `lookup` | Look up "{text}" as a town or postcode |
 | `lookup_sub` | Sends what you typed to postcodes.io |
 | `lookup_offline_sub` | Needs a connection |
@@ -784,7 +784,7 @@ within reach, nearest first. Works offline for "My location" and place names.
 | `results_head` | Towns and postcodes |
 | `places_head` | Places |
 | `none` | Nothing found. Try a postcode or the name of a town. |
-| `failed` | Could not look that up. Try again, or choose a place from the list. |
+| `failed` | Couldn't look that up. Try again, or choose a place from the list. |
 | `within` | Within {distance} of {name} |
 | `yours` | your location |
 | `waiting` | Waiting for your position… |
@@ -862,10 +862,10 @@ wishlist. 72 % of the screen high, draggable to full height.
 | `title` | List |
 | `close` | Close the list |
 | `handle` | Drag to resize the list |
-| `progress` | {n} of {m} places shown visited |
+| `progress` | Visited {n} of the {m} places shown |
 | `search` | Search places, artists, writers |
 | `search_label` | Search |
-| `scope_shown` | Only what is shown |
+| `scope_shown` | Just what's shown |
 | `scope_all` | Everything |
 | `hidden_more_one` | 1 more place matches but is hidden by your filters. |
 | `hidden_more_other` | {n} more places match but are hidden by your filters. |
@@ -893,14 +893,14 @@ wishlist. 72 % of the screen high, draggable to full height.
 | `multi_tag` | {n} parts |
 | `access_sr` | Access: {label} |
 | `loading` | Loading… |
-| `error` | The list could not be drawn. Try again. |
+| `error` | The list couldn't be shown. Try again. |
 | `retry` | Try again |
 | `empty_wanted_near` | Nothing on your list within this distance. |
 | `empty_wanted` | Your list is empty. Open a place and tap "Want to visit" to add it. |
-| `empty_near` | Nothing within this distance. Move the slider further, or turn on more layers. |
+| `empty_near` | Nothing within this distance. Move the slider to look further, or turn on more layers. |
 | `empty_search` | No places match. Try another word, or turn on more layers. |
 | `empty_view` | No places in view. Zoom out, move the map or turn on more layers. |
-| `add_missing` | Know a place that is missing? Add a place |
+| `add_missing` | Know a place that's missing? Add a place |
 
 **Places you added (REQ-23; new-places.md section 2).** In the view and near modes the person's own proposals that
 are not yet on the map for everyone are merged in by distance, with the square mini pin, `place_mine.badge` and their
@@ -1006,8 +1006,8 @@ half height and 42 % at full height. (one-handed use, `WEB-070`)
 | `host.app` | Interesting Rocks |
 | `eyebrow` | {layer} · {group} |
 | `distance_sr` | {distance} {direction}. Which way? |
-| `hidden` | Your filters hide this place on the map. It is shown here because you opened it. |
-| `removed` | This place is no longer in the map. |
+| `hidden` | Your filters hide this place on the map. It's shown here because you opened it. |
+| `removed` | This place is no longer on the map. |
 | `added_app` | Added through Interesting Rocks. |
 | `added_by_you` | You added this place. |
 | `fact.artist` | Artist |
@@ -1030,7 +1030,7 @@ half height and 42 % at full height. (one-handed use, `WEB-070`)
 | `seen.photo` | {date}, in a photo by {who} |
 | `seen.photo_link` | see photo |
 | `seen.osm` | {date}, checked on the ground by an OpenStreetMap mapper |
-| `seen.none` | No dated evidence yet |
+| `seen.none` | No dated sighting yet |
 | `seen.stale` | may have changed since |
 | `seen.unknown_who` | unknown |
 | `src.wikidata` | Wikidata {id} |
@@ -1043,7 +1043,7 @@ half height and 42 % at full height. (one-handed use, `WEB-070`)
 | `src.cadw` | Cadw record {id} |
 | `src.gcr` | Geological Conservation Review site {id} |
 | `src.lpo` | Limestone Pavement Order {id} |
-| `src.hand` | Placed by hand |
+| `src.hand` | Added by hand |
 | `src.repeat` | {label} ({n}) |
 | `visit.mark` | Mark as visited |
 | `visit.done` | Visited {date} |
@@ -1055,26 +1055,26 @@ half height and 42 % at full height. (one-handed use, `WEB-070`)
 | `want.add` | Want to visit |
 | `want.on` | On your list |
 | `want.added` | Added to your list. |
-| `want.removed` | Taken off your list. |
-| `signin_note` | Marking places needs a free account. These buttons take you to sign in first. |
+| `want.removed` | Removed from your list. |
+| `signin_note` | You need a free account to mark places. These buttons take you to sign in first. |
 | `noserver_note` | Marking places is not switched on in this copy of the app. |
 | `log` | Log a visit |
 | `way` | Which way? |
 | `dir` | Directions |
-| `dir_none` | No maps app found. The coordinates were copied instead. |
+| `dir_none` | No maps app found, so the coordinates have been copied instead. |
 | `zoom` | Show on map |
 | `more` | More info |
-| `more_offline` | You are offline. This link needs a connection. |
+| `more_offline` | You're offline. This link needs a connection. |
 | `mine.head` | Your reports on this place |
 | `mine.all` | All my reports |
 | `community.head` | Recent visits |
 | `community.none` | No visits logged yet. |
 | `community.found_on` | Found on {date}. |
-| `community.found_many` | {Count} people found it. The latest find was {date}. |
-| `community.since_one` | One person could not find it since. |
-| `community.since_other` | {Count} people could not find it since. |
-| `community.lost_one` | One person could not find it. Latest report {date}. |
-| `community.lost_other` | {Count} people could not find it. Latest report {date}. |
+| `community.found_many` | {Count} people found it, most recently on {date}. |
+| `community.since_one` | One person has failed to find it since. |
+| `community.since_other` | {Count} people have failed to find it since. |
+| `community.lost_one` | One person couldn't find it (reported {date}). |
+| `community.lost_other` | {Count} people couldn't find it, most recently on {date}. |
 | `community.condition_one` | Condition: {label}, from 1 report. |
 | `community.condition_other` | Condition: {label}, from {of} reports. |
 | `community.needs` | Needs attention: {list}. |
@@ -1089,10 +1089,10 @@ half height and 42 % at full height. (one-handed use, `WEB-070`)
 | `community.acc.open` | open to all ({n}) |
 | `community.acc.limited` | open with conditions ({n}) |
 | `community.acc.restricted` | not open to the public now ({n}) |
-| `community.may_be_gone` | It may be gone. Several people could not find it. |
+| `community.may_be_gone` | It may be gone: several people couldn't find it. |
 | `community.checked` | Last checked {date}. |
 | `community.checking` | Checking… |
-| `community.offline` | Visits logged by other people show here when you are online. |
+| `community.offline` | Visits other people have logged show here when you're online. |
 
 `{Count}` is the capitalised count word (`countWord`, "Two"). The lines are built from the status record api.md section 9 returns (`found {n,last}`, `notFound {n,last}`, `condition {value,n,of}`, `needs {code:n}`, `access {code:n}`, `mayBeGone`, `day`) in this order: found line (`found_on` when `found.n` is 1, `found_many` otherwise), then `since_*` when `notFound.n` is above 0 and there is a find, or `lost_*` when there is no find; then condition, needs, access, may be gone; `{label}` is the condition word of S-12 (`log.cond.*`). The eyebrow is the layer name plus " · group" only when
 the group is neither the layer's own name (singular or plural) nor the artist, with a dot in the layer colour
@@ -1138,22 +1138,22 @@ state, its explanation and Remove. The same state words are used in My reports (
 | `state.rejected` | Not used |
 | `state.expired` | Not checked in time |
 | `state.taken_down` | Taken down after a report |
-| `explain.waiting` | It will be sent when you are online. |
+| `explain.waiting` | It will be sent when you're online. |
 | `explain.pending` | The person who looks after the map checks every photo before anyone else sees it. |
 | `explain.accepted` | Everyone can see it on this place, credited to {name}. |
 | `explain.rejected` | It was not used because {reason}. Only you can see this. |
 | `explain.failed` | The server could not use this photo: {reason}. |
 | `explain.refused` | Our server refused this photo. Remove it and add it again. |
 | `explain.missing` | The copy on this phone is gone. Remove it and add it again. |
-| `reason.blurry` | it is too dark or blurred to show the place |
-| `reason.other_place` | it does not show this place |
+| `reason.blurry` | it's too dark or blurred to show the place |
+| `reason.other_place` | it doesn't show this place |
 | `reason.people` | people can be recognised in it |
 | `reason.private` | it shows something private, such as a home or a number plate |
 | `reason.rules` | it breaks the photo rules |
 | `reason.copy` | it may be someone else's photo |
 | `reason.duplicate` | the place already has photos like it |
 | `remove_title` | Remove this photo? |
-| `remove_body` | It goes from our server and from the place at once. Copies others made while it was shown are allowed by its licence. |
+| `remove_body` | It's deleted from our server and taken off the place straight away. Anyone who copied it while it was shown may keep their copy, as its licence allows. |
 | `remove_yes` | Remove |
 | `remove_no` | Keep it |
 | `removed` | Photo removed. |
@@ -1190,16 +1190,16 @@ reviewer chooses from on the review page (Appendix). Words:
 | `state.sending` | Sending… |
 | `state.failed` | Could not be sent |
 | `state.pending` | Waiting to be checked |
-| `state.accepted` | Accepted. It joins the map for everyone at the next update of the places. |
+| `state.accepted` | Accepted. It will be on the map for everyone after the next update of the places. |
 | `state.on_map` | On the map for everyone |
 | `state.rejected` | Not accepted: {reason}. Only you can see it. |
 | `state.expired` | Not checked in time. Only you can see it. |
 | `state.taken_down` | Taken off the map: {reason}. Only you can see it. |
-| `reason.exists` | it is already on the map |
-| `reason.unconfirmed` | there was not enough to be sure it is there |
-| `reason.no_layer` | it does not fit any of the map's layers |
-| `reason.private` | it is a home or on private land |
-| `reason.outside` | it is outside the map's area |
+| `reason.exists` | it's already on the map |
+| `reason.unconfirmed` | there wasn't enough to be sure it's there |
+| `reason.no_layer` | it doesn't fit any of the map's layers |
+| `reason.private` | it's a home or on private land |
+| `reason.outside` | it's outside the area the map covers |
 | `reason.copied` | it seems to be copied from another source |
 | `reason.rules` | it breaks the rules for places |
 | `changed` | Changed when it was accepted: {what}. |
@@ -1211,15 +1211,15 @@ reviewer chooses from on the review page (Appendix). Words:
 | `layer_none` | Layer not chosen |
 | `added_on` | Added on {date} |
 | `pos_gps` | From your phone, GPS ±{n} m |
-| `pos_map` | Placed by hand |
+| `pos_map` | Chosen on the map |
 | `note_head` | Your note |
 | `note_private` | Only you and the person who checks it can see your note. |
-| `note_public` | Your note is shown with the place once it is accepted. It may be edited first. |
+| `note_public` | Once the place is accepted, your note is shown with it. It may be edited first. |
 | `remove` | Remove this place |
 | `remove_title` | Remove this place? |
-| `remove_unsent` | It has not been sent. It goes from this phone. |
-| `remove_sent` | It goes from your map and from our server. |
-| `remove_accepted` | It stays on the map for everyone, with nothing linking it to you. It goes from your list of places you added. |
+| `remove_unsent` | It hasn't been sent, so it's simply deleted from this phone. |
+| `remove_sent` | It will be deleted from your map and from our server. |
+| `remove_accepted` | It stays on the map for everyone, with nothing to link it to you. It will be taken off your list of places you've added. |
 | `remove_yes` | Remove |
 | `remove_no` | Keep it |
 | `removed` | Place removed. |
@@ -1251,9 +1251,9 @@ comment's row in My reports (S-13). Words:
 | `head` | Comments |
 | `add` | Add a comment |
 | `none` | No comments yet. |
-| `offline` | Comments from other people show here when you are online. |
+| `offline` | Comments from other people show here when you're online. |
 | `loading` | Loading comments… |
-| `failed` | The comments could not be loaded. |
+| `failed` | The comments couldn't be loaded. |
 | `retry` | Try again |
 | `byline` | {name}, {date} |
 | `mine` | Yours |
@@ -1267,24 +1267,24 @@ comment's row in My reports (S-13). Words:
 | `state.rejected` | Not used |
 | `state.expired` | Not checked in time |
 | `state.taken_down` | Taken down after a report |
-| `explain.waiting` | It will be sent when you are online. |
+| `explain.waiting` | It will be sent when you're online. |
 | `explain.pending` | The person who looks after the map checks every comment before anyone else sees it. |
 | `explain.accepted` | Everyone can see it on this place, credited to {name}. |
 | `explain.rejected` | It was not used because {reason}. Only you can see this. |
 | `explain.expired` | Nobody checked it within 90 days. Only you can see this. |
 | `explain.taken_down` | It was taken down after a report. Only you can see this. |
-| `explain.failed` | The server could not take this comment: {reason}. |
-| `reason.personal` | it gives names or details of people |
-| `reason.offensive` | it is rude or unkind |
+| `explain.failed` | The server couldn't accept this comment: {reason}. |
+| `reason.personal` | it names people or gives their details |
+| `reason.offensive` | it's rude or unkind |
 | `reason.advert` | it advertises something |
-| `reason.off_topic` | it is not about this place |
+| `reason.off_topic` | it's not about this place |
 | `reason.unsafe` | it encourages something unsafe or unlawful |
 | `reason.copied` | it seems to be copied from somewhere else |
 | `reason.rules` | it breaks the rules for comments |
 | `remove` | Remove this comment |
 | `remove_title` | Remove this comment? |
-| `remove_unsent` | It has not been sent. It goes from this phone. |
-| `remove_sent` | It goes from our server and from the place at once. Copies others made while it was shown are allowed by its licence. |
+| `remove_unsent` | It hasn't been sent, so it's simply deleted from this phone. |
+| `remove_sent` | It's deleted from our server and taken off the place straight away. Anyone who copied it while it was shown may keep their copy, as its licence allows. |
 | `remove_yes` | Remove |
 | `remove_no` | Keep it |
 | `removed` | Comment removed. |
@@ -1331,20 +1331,20 @@ online (`offline` says so). Words:
 |---|---|
 | `button` | Report this photo |
 | `title` | Report this photo |
-| `why` | What is wrong with it? |
+| `why` | What's wrong with it? |
 | `person` | It shows a person who can be recognised |
 | `offensive` | It is offensive or unpleasant |
 | `unlawful` | It may be unlawful |
 | `private` | It shows something private |
-| `copy` | It is someone else's photo, used without permission |
-| `wrong_place` | It is not this place |
+| `copy` | It's someone else's photo, used without permission |
+| `wrong_place` | It shows a different place |
 | `other` | Something else |
 | `note_label` | Anything to add (optional) |
 | `hide` | Also hide photos and comments by this person on this phone |
 | `send` | Send report |
 | `cancel` | Cancel |
-| `sent` | Thank you. The person who looks after the map will look at it. It is hidden on this phone. |
-| `offline` | You are offline. The photo is hidden on this phone, and your report will be sent when you are online. |
+| `sent` | Thank you. The person who looks after the map will check it. It's now hidden on this phone. |
+| `offline` | You're offline. The photo is now hidden on this phone, and your report will be sent when you're online. |
 | `contact` | You can also write to {contact}. |
 
 **Report this comment (REQ-22 stage B; comments.md section 3.4, decision I-50).** Under each comment on the card
@@ -1359,19 +1359,19 @@ Words:
 |---|---|
 | `button` | Report this comment |
 | `title` | Report this comment |
-| `why` | What is wrong with it? |
+| `why` | What's wrong with it? |
 | `offensive` | It is offensive or unpleasant |
 | `private` | It gives someone's personal details |
 | `spam` | It is advertising or spam |
-| `misleading` | It is wrong, or could lead someone into danger |
+| `misleading` | It's wrong, or could put someone in danger |
 | `unlawful` | It may be unlawful |
 | `other` | Something else |
 | `note_label` | Anything to add (optional) |
 | `hide` | Also hide photos and comments by this person on this phone |
 | `send` | Send report |
 | `cancel` | Cancel |
-| `sent` | Thank you. The person who looks after the map will look at it. It is hidden on this phone. |
-| `offline` | You are offline. The comment is hidden on this phone, and your report will be sent when you are online. |
+| `sent` | Thank you. The person who looks after the map will check it. It's now hidden on this phone. |
+| `offline` | You're offline. The comment is now hidden on this phone, and your report will be sent when you're online. |
 | `contact` | You can also write to {contact}. |
 
 Reduced motion: no zoom animation. Offline: cannot open (there is no photo); the card's placeholder is not a link.
@@ -1406,13 +1406,13 @@ Tests:
 | `to` | To {name} |
 | `distance_sr` | {name} is {distance} away, to the {direction}. |
 | `waiting` | Finding your position… |
-| `slow` | Still looking. It helps to go outside. |
+| `slow` | Still looking. Going outside helps. |
 | `rough` | GPS is rough here (±{n} m), so the distance may be out. |
-| `northup` | No compass found. North is at the top. The arrow turns to point the way you are walking once you start to move. |
+| `northup` | No compass found, so north is at the top. Once you start moving, the arrow turns to point the way you're walking. |
 | `calibrate` | The compass seems unsure. Move the phone in a figure of eight. |
 | `here` | You are here. |
 | `here_hint` | Look around. The map's position can be a little out. |
-| `here_approx` | This place's position is only approximate, so look a little further around. |
+| `here_approx` | We only know roughly where this place is, so look a little further around. |
 | `off` | Location is switched off on this phone. Switch it on to see the way. |
 | `map` | Show on map |
 | `dir` | Directions |
@@ -1458,19 +1458,19 @@ Tests:
 | `title` | Your places |
 | `tab_visited` | Visited ({n}) |
 | `tab_wanted` | Want to visit ({n}) |
-| `empty_visited` | You have not marked any places as visited. Open a place and tap "Mark as visited". |
+| `empty_visited` | You haven't marked any places as visited yet. Open a place and tap "Mark as visited". |
 | `empty_wanted` | Your list is empty. Open a place and tap "Want to visit" to add it. |
 | `show_map` | Show on the map |
 | `gpx` | Share GPX file |
-| `removed` | No longer in the map |
-| `kept_local` | Kept on this phone. Sign in to keep them with your account too. |
-| `kept_account` | Kept on this phone and with your account. |
-| `kept_waiting` | Kept on this phone. They will be added to your account when you are online. |
-| `account_body` | With a free account you can mark the places you have visited and keep a list of places you want to visit. They are kept on this phone and with your account. |
+| `removed` | No longer on the map |
+| `kept_local` | Saved on this phone. Sign in to save them to your account too. |
+| `kept_account` | Saved on this phone and to your account. |
+| `kept_waiting` | Saved on this phone. They'll be added to your account when you're online. |
+| `account_body` | With a free account you can mark the places you've visited and keep a list of places you want to visit. They're saved on this phone and to your account. |
 | `account_signin` | Sign in |
 | `noserver` | Marking places is not switched on in this copy of the app. |
 | `tab_added` | Added by you ({n}) |
-| `empty_added` | You have not added any places. Tap "Add a place" to add one the map does not have. |
+| `empty_added` | You haven't added any places yet. Tap "Add a place" to add one that isn't on the map. |
 | `add` | Add a place |
 
 **Added by you (REQ-23; new-places.md section 2).** A third tab, `tab_added`, lists the places the person proposed,
@@ -1879,7 +1879,7 @@ the server for news (at most once a minute).
 | `status.withdrawn` | Withdrawn |
 | `status.failed` | Could not be sent |
 | `explain.draft` | You have not finished this one. |
-| `explain.waiting` | It will be sent when you are online. |
+| `explain.waiting` | It will be sent when you're online. |
 | `explain.waiting_signin` | Sign in and it will be sent. |
 | `explain.waiting_server` | Sending is not switched on in this copy of the app yet. |
 | `explain.sent` | The counts and dates from this report already show on the place. |
