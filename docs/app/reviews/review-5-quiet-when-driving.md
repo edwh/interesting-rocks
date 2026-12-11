@@ -42,7 +42,8 @@ run. It is what the design said, so the design was at fault, not the build.
 **Decision.** Standing still is no longer evidence of being on foot. The quiet ends when 80 m have been walked, or
 5 minutes after the last fast travel (I-63). A stop of over five minutes still ends it; `trips.md` 6.2 says so.
 
-**State:** corrected by the rule of `trips.md` 6.2 in dfb94a1 (TypeScript) and eb99588 (Kotlin). CU-ALERT-268 failed
+**State:** corrected by the rule of `trips.md` 6.2 in dfb94a1 (TypeScript) and eb99588 (Kotlin), as corrected the
+same night in fcb29a1 (both). CU-ALERT-268 failed
 before (stood 125 s: an alert on pulling away; 180 s: an alert while standing; no fix while stopped: an alert at the
 first fix on pulling away), and passes; JV-ENGINE-77 is the same in Kotlin. The trace `driving-lights` (9f08311) has a
 three-minute stop with a fix every 5 s, and one with none.
@@ -62,7 +63,7 @@ the first rule did not close it.
 the gap, so a fix 9 km on after six minutes is seen as fast travel and holds the quiet; and five minutes must pass
 since the last fast travel before the quiet ends without a walk (I-63).
 
-**State:** corrected by the rule of `trips.md` 6.2 in dfb94a1 and eb99588. CU-ALERT-269 failed before (an alert at
+**State:** corrected by the rule of `trips.md` 6.2 in dfb94a1 and eb99588, and fcb29a1. CU-ALERT-269 failed before (an alert at
 the fix with no stated speed after six minutes, and after 130 s, without an accepted fix at 25 m/s), and passes;
 JV-ENGINE-78 in Kotlin. Traces `driving-lights` (second part) and `driving-gap-fast` (9f08311).
 
@@ -86,7 +87,8 @@ when it has one again, shows none since the first sighting (I-63; the second con
 when the fixer showed that without it a drive with the app hidden latched the person at the place, and twelve of
 the older traces changed).
 
-**State:** corrected by the rule of `trips.md` 6.2 in dfb94a1 and eb99588. CU-ALERT-266 failed before (with one
+**State:** corrected by the rule of `trips.md` 6.2 in dfb94a1 and eb99588, and as corrected (the second look sees
+the travel going on) in fcb29a1. CU-ALERT-266 failed before (with one
 position 500 m off the walker was never told; the decisions differed from the speed gate alone's) and CU-ALERT-267
 failed before (three seconds at 12 m/s: no alert); both pass, and so do JV-ENGINE-75 and 76. Traces `driving-outlier`,
 `cycle-no-latch`, `cycle-descent` (9f08311).
@@ -106,7 +108,7 @@ direction is what counts.
 long the person sat first; a step whose speed is unknown or above 2 m/s starts the 80 m again, and five minutes
 after the last fast travel end the quiet whatever the noise (I-63).
 
-**State:** corrected by the rule of `trips.md` 6.2 in dfb94a1 and eb99588. CU-ALERT-270 failed before (the quiet
+**State:** corrected by the rule of `trips.md` 6.2 in dfb94a1 and eb99588, and fcb29a1. CU-ALERT-270 failed before (the quiet
 ended 183 m from where the car slowed, after 120 s of walking), and passes: 85 m and 50 s, sat 0 s or 110 s;
 JV-ENGINE-79 in Kotlin. Trace `driving-park-walk` (second part, 9f08311).
 

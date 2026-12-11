@@ -499,7 +499,7 @@ Volatile (rebuilt empty on every start of the engine):
 | `last` | Last accepted fix (`elapsedMs`, `lat`, `lon`). |
 | `jumpAnchor` | A rejected jump fix waiting for the next fix to agree. |
 | `speedSmooth` | Smoothed speed in m/s or null. |
-| `driving`, `travelFrom`, `fastSeenMs`, `lastFastMs`, `walkFrom`, `walkSteps` | The driving latch (step 5b; trips.md 6.2, as corrected after review 5, decision I-63): `driving` (false) is true from a confirmed look of 20 s or more of net travel over `drivingLatchMps` until a walk of `drivingWalkM` or `drivingHoldMs` after the last fast travel. `travelFrom` (null) is where the window of fast travel is measured from (position and `elapsedMs`); `fastSeenMs` (null) when fast travel was seen and not yet confirmed; `lastFastMs` (null) when it was last confirmed; `walkFrom` (null) where the present walk began; `walkSteps` (0) its walking steps. All six are emptied on every start of the engine and on every start of watching (Start exploring; the while-open session starting to watch), by each engine's `clearDriving`. |
+| `driving`, `travelFrom`, `fastSeen`, `lastFastMs`, `walkFrom`, `walkSteps` | The driving latch (step 5b; trips.md 6.2, as corrected after review 5, decision I-63): `driving` (false) is true from a confirmed look of 20 s or more of net travel over `drivingLatchMps` until a walk of `drivingWalkM` or `drivingHoldMs` after the last fast travel. `travelFrom` (null) is where the window of fast travel is measured from (position and `elapsedMs`); `fastSeen` (null) the fix (position and `elapsedMs`) at which fast travel was seen and not yet confirmed; `lastFastMs` (null) when it was last confirmed; `walkFrom` (null) where the present walk began; `walkSteps` (0) its walking steps. All six are emptied on every start of the engine and on every start of watching (Start exploring; the while-open session starting to watch), by each engine's `clearDriving`. |
 | `anchor` | Position and `elapsedMs` where the person last moved 50 m or more (for "stationary"). |
 | `streak[placeId]` | Consecutive accepted fixes inside the radius. |
 | `planLevel`, `planSlowerSinceMs` | The current request level and since when a slower level has been wanted. |
@@ -535,35 +535,42 @@ onFix(f):
     accepted fix before f; dt and vInst are those of steps 4 and 5 (dt is null on the first fix and after an accepted
     jump):
     if dt == null:                                         (no step to judge: the first fix, or an accepted jump)
-        travelFrom = f; fastSeenMs = null; walkFrom = null; walkSteps = 0
+        travelFrom = f; fastSeen = null; walkFrom = null; walkSteps = 0
+    else if travelFrom == null:                            (the first step after a start of watching: measure from here)
+        travelFrom = f
     else:
         (fast travel: the net speed from travelFrom, once that is at least drivingWindowMs (20000) old)
-        if travelFrom == null: travelFrom = prev
         age = f.elapsedMs - travelFrom.elapsedMs
         if age >= drivingWindowMs:
             vNet = dist(travelFrom, f) * 1000 / age
             if vNet > drivingLatchMps (11.0):
-                if (f.speedMps != null and f.speedMps > drivingLatchMps)
-                   or (fastSeenMs != null and f.elapsedMs - fastSeenMs >= drivingWindowMs):
+                stated = f.speedMps != null and f.speedMps > drivingLatchMps
+                again  = fastSeen != null and f.elapsedMs - fastSeen.elapsedMs >= drivingWindowMs
+                if stated or (again and dist(fastSeen, f) * 1000 / (f.elapsedMs - fastSeen.elapsedMs) > drivingLatchMps):
                     driving = true; lastFastMs = f.elapsedMs
-                    travelFrom = f; fastSeenMs = null; walkFrom = null; walkSteps = 0
-                else if fastSeenMs == null:
-                    fastSeenMs = f.elapsedMs               (travelFrom stays: the next look is from the same place)
+                    travelFrom = f; fastSeen = null; walkFrom = null; walkSteps = 0
+                else if again:                             (the travel did not go on: a gap, or a position that strayed)
+                    travelFrom = f; fastSeen = null
+                else if fastSeen == null:
+                    fastSeen = f                           (travelFrom stays: the second look is from both places)
             else:
-                travelFrom = f; fastSeenMs = null
-        (on foot again: only while driving)
-        if driving:
-            if vInst != null and vInst <= drivingWalkMps (2.0):
-                if walkFrom == null: walkFrom = prev; walkSteps = 0
-                walkSteps = walkSteps + 1
-                if walkSteps >= 2 and dist(walkFrom, f) >= drivingWalkM (80): driving = false
-            else:
-                walkFrom = null; walkSteps = 0
-            if driving and fastSeenMs == null and f.elapsedMs - lastFastMs >= drivingHoldMs (300000): driving = false
-            if not driving: walkFrom = null; walkSteps = 0
+                travelFrom = f; fastSeen = null
+    (on foot again: only while driving, and only when there is a step to judge)
+    if dt != null and driving:
+        vStep = d * 1000 / dt
+        if vInst != null and vInst <= drivingWalkMps (2.0) and vStep <= drivingWalkMps:
+            if walkFrom == null: walkFrom = prev; walkSteps = 0
+            walkSteps = walkSteps + 1
+            if walkSteps >= 2 and dist(walkFrom, f) >= drivingWalkM (80): driving = false
+        else:
+            walkFrom = null; walkSteps = 0
+        if driving and fastSeen == null and f.elapsedMs - lastFastMs >= drivingHoldMs (300000): driving = false
+        if not driving: walkFrom = null; walkSteps = 0
     The latch runs whatever includeVehicles says (only step 10 reads the setting). An accepted jump leaves driving as it
-    was and empties the measures. A coarse, stale or refused fix never reaches step 5b. The rule first built (a smoothed
-    speed over 11 m/s set it; two minutes at 2.5 m/s or less, or a gap of two minutes ending slow, ended it) was
+    was and empties the measures. A coarse, stale or refused fix never reaches step 5b. The second look asks that the
+    net speed is still over the latch both from travelFrom and since fastSeen, so a position that strays and comes back,
+    or a drive that is over by the time the phone has a position again, never begins driving. The rule first built (a
+    smoothed speed over 11 m/s set it; two minutes at 2.5 m/s or less, or a gap of two minutes ending slow, ended it) was
     replaced before release; review 5 has why.
  6. gapOk = last != null and (f.elapsedMs - last.elapsedMs) <= confirmGapMs (120000).
     last = f.
@@ -912,7 +919,7 @@ Required traces (file name, what it proves), each with the named test on both si
 | `silence-drawer` | Bursts that find nothing double the wait to a 10-minute cap; a slower level is taken with no further position; standing still keeps the wait long; moving 50 m resets it; a coarse position counts, an unknown-accuracy one does not. |
 | `coarse-drawer` | One precise position 289 m from a well, then only 80 m Wi-Fi positions from where the phone lies: one burst of 120 s, then S and a try every 12 minutes; a coarse position 200 m on asks for high accuracy at once; level 0 held by a precise position ends after 120 s with no position (rule 6d, rule 7). |
 | `coarse-then-silence` | One 900 m cell position 800 m from a well, then nothing, or another mast's position within the two accuracies: high accuracy at most 2 minutes in 12, and a timer always due; with the alarms late, such a position starts and ends the burst on time (rule 7, 8.3). |
-| `driving-lights` | 13 m/s for a minute, then 3 minutes stopped 43 m from a place with a fix every 5 s at speed 0, then on at 13 m/s: no alert. Then the same stop with no fix at all while stopped, pulling away at 2 m/s: no alert. |
+| `driving-lights` | 13 m/s for a minute, then 3 minutes stopped 43 m from a place with a fix every 5 s at speed 0, then on at 13 m/s: no alert. Then the same stop with no fix at all while stopped, pulling away at 2 m/s (stated; 1.6 m/s over the ground): no alert. |
 | `driving-park-walk` | 13 m/s, stop, walk at 1.3 m/s past a place: none until 80 m from where the walk began, then an alert. Then sat 110 s with no fix before walking: the alert comes after the same 80 m. |
 | `driving-park-stand` | 13 m/s, stop beside a place and stand, a fix every 5 s: none until 5 minutes after the last fast stretch, then an alert. |
 | `driving-gap` | 13 m/s, no fixes for 100 s, then walking inside a radius: quiet until the walk is 80 m from the last fix of the drive. No fixes for 10 minutes, then a trusted walking fix inside a radius: an alert. |
@@ -926,8 +933,9 @@ Required traces (file name, what it proves), each with the named test on both si
 The ten driving traces (policy version 2, the latch as corrected after review 5) are written by `gen/driving.mjs`,
 which works out the smoothed speed, the window, the walk and the five minutes itself (not by running an engine) to
 write each expected decision, works each trace out again with the speed gate alone, and refuses to write a trace that
-does not prove its row, or in which a smoothed speed comes within 0.05 m/s of 6, a net speed within 0.05 m/s of 11, a
-worked-out step speed within 0.05 m/s of 2, or a walk within 0.5 m of 80 m. Two of them have fixes with no stated
+does not prove its row, or in which a smoothed speed comes within 0.05 m/s of 6, a net speed (from the window's start
+or since fast travel was seen) within 0.05 m/s of 11, a worked-out step speed or a step's speed over the ground within
+0.05 m/s of 2, or a walk within 0.5 m of 80 m. Two of them have fixes with no stated
 speed (`driving-outlier`, `driving-gap-fast`).
 
 ## 5. What the native side reads

@@ -24,16 +24,19 @@ The ten driving traces of policy version 2 (`driving-lights`, `driving-park-walk
 have fixes with none); the generator works out the smoothed speed, the window of fast travel, the walk, the five
 minutes and which places are inside their radius from the rules itself (it does not run an engine), writes a note where
 something changes, works each trace out again with the speed gate alone, and refuses a trace that does not prove its
-row of trips.md 6.3 or that comes within 0.05 m/s of the 6 m/s gate, of 11 m/s net or of a 2 m/s step it works out,
-within 0.5 m of an 80 m walk, of a radius or of twice a radius. To change one, change the scenario in the generator and
+row of trips.md 6.3 or that comes within 0.05 m/s of the 6 m/s gate, of 11 m/s net (from the window's start or since
+fast travel was seen) or of 2 m/s for a step (stated, worked out, or over the ground), within 0.5 m of an 80 m walk, of
+a radius or of twice a radius. To change one, change the scenario in the generator and
 run `node core/fixtures/alerts/gen/driving.mjs`; `node --test core/fixtures/alerts/gen/*.test.mjs` checks the committed
 files are what it writes.
 
 Policy version 2 (the driving latch, trips.md 6.2) raised every hand-written trace's `policyVersion` from 1 to 2 with
 no other change. Under the latch as first built none of them passed 11 m/s except `speed-gate-bus`. Under the latch as
-corrected (decision I-63), twelve of them join their walks by moving 11 km in 95 to 595 s (or 1.5 km a minute, in
-`plan-levels`) with a walking speed stated, which the window takes for a drive; their decisions are left as written
-for the lead session to decide (11 December 2026).
+corrected (decision I-63, and trips.md 6.2 as corrected the same night), nine of them (`clock-backwards`,
+`cooldown-14d`, `data-reload-ids`, `large-site-radius`, `layer-tier-filter`, `not-now-24h`, `one-fix-trusted`,
+`plan-levels`, `visited-hidden-gone`) join their scenes by moving fast twice in a row (11 km in 95 to 595 s, or 1.5 km
+a minute in `plan-levels`) with a walking speed stated, which the window and its second look take for a drive; their
+decisions are left as written for the lead session to decide (11 December 2026).
 
 ## The format, as written in the design, plus
 
