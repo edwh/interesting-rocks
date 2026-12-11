@@ -154,8 +154,10 @@ describe('SetupCard', () => {
     expect(w.get('[data-testid=alerts-primary]').attributes('disabled')).toBeDefined()
   })
 
-  it('CT-ALERT-57 the card says "Quiet while you seem to be driving." only while quiet for speed: under the watching line while exploring, under the line of the while-open mode, and nowhere else [REQ-12] [REQ-21]', () => {
+  it('CT-ALERT-57 the card says why it is quiet and when alerts start again only while quiet for speed: under the watching line while exploring, under the line of the while-open mode, and nowhere else [REQ-12] [REQ-21]', () => {
     const driving = t('alerts.status_driving')
+    // a person who has just parked is told when alerts come back
+    expect(driving).toBe('Quiet while you seem to be driving. Alerts start again once you have been at walking pace for 2 minutes.')
     const running = status({ state: 'running', startedAtMs: Date.UTC(2026, 11, 9, 10, 12), watching: { places: 12, withinM: 1609 } })
     const r = card(result('running'), { status: running, quietForSpeed: true })
     expect(r.get('[data-testid=alerts-driving]').text()).toBe(driving)

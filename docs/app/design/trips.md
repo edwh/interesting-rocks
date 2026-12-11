@@ -747,9 +747,9 @@ Auto detection are not used (D-TRIP-19).
 | key (prefix `alerts.`) | text |
 |---|---|
 | `vehicle` | Quiet when I am driving |
-| `vehicle_hint_mi` | Alerts wait while you go faster than about 13 mph. Once you pass about 25 mph they stay quiet until you have been at walking pace for 2 minutes, so traffic lights stay quiet too. |
-| `vehicle_hint_km` | Alerts wait while you go faster than about 22 km/h. Once you pass about 40 km/h they stay quiet until you have been at walking pace for 2 minutes, so traffic lights stay quiet too. |
-| `status_driving` | Quiet while you seem to be driving. |
+| `vehicle_hint_mi` | Alerts wait while you go faster than about 13 mph. Once you pass about 25 mph they stay quiet until you have been at walking pace for 2 minutes, so traffic lights stay quiet too. Turn this off to get alerts as a passenger. |
+| `vehicle_hint_km` | Alerts wait while you go faster than about 22 km/h. Once you pass about 40 km/h they stay quiet until you have been at walking pace for 2 minutes, so traffic lights stay quiet too. Turn this off to get alerts as a passenger. |
+| `status_driving` | Quiet while you seem to be driving. Alerts start again once you have been at walking pace for 2 minutes. |
 | `help_trip` | Driving? Plan a trip instead: it lists the places along the way and never buzzes. |
 
 The first four ship with slice 1; `help_trip` ships with trips.
