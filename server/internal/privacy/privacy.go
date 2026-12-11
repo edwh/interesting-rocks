@@ -516,6 +516,25 @@ const (
 		credit, licence, agreement, agreed_at, state, reason, width, height, created_at, decided_at FROM photos WHERE user_id = ? ORDER BY seq`
 )
 
+// The reports of photos and of comments made from the account's devices (the devices signed in to it now, as
+// account deletion counts them), oldest first.
+const (
+	photoReportsSQL = `SELECT p.key, f.reason, f.note, f.created_at, f.state FROM photo_flags f JOIN photos p ON p.seq = f.photo_seq
+		WHERE f.device_id IN (SELECT id FROM devices WHERE user_id = ?) ORDER BY f.seq`
+	commentReportsSQL = `SELECT c.key, f.reason, f.note, f.created_at, f.state FROM comment_flags f JOIN comments c ON c.seq = f.comment_seq
+		WHERE f.device_id IN (SELECT id FROM devices WHERE user_id = ?) ORDER BY f.seq`
+)
+
+// exportItemReport is one report of a photo or a comment: the item by its public key, the reason, the words typed
+// (null for none), the day it was made, and its state (open, kept, taken_down).
+type exportItemReport struct {
+	Key    string  `json:"key"`
+	Reason string  `json:"reason"`
+	Note   *string `json:"note"`
+	Day    string  `json:"day"`
+	State  string  `json:"state"`
+}
+
 type exportPos struct {
 	Lat       float64 `json:"lat"`
 	Lon       float64 `json:"lon"`
@@ -807,6 +826,38 @@ func WriteExport(ctx context.Context, r *sql.DB, userID int64, now time.Time, op
 			j.val(it.Export())
 		}
 		j.raw("]")
+	}
+
+	// reports of photos and of comments made from the account's devices (finding P7 of the review of 10 December
+	// 2026): deletion treats them as the account's, so the download lists them; each key while its feature is on, or
+	// whenever the account holds such reports
+	for _, rk := range []struct {
+		key, query string
+		on         bool
+	}{{"photoReports", photoReportsSQL, opts.Photos}, {"commentReports", commentReportsSQL, opts.Comments}} {
+		var list []exportItemReport
+		if err := eachRow(ctx, tx, rk.query, userID, func(rows *sql.Rows, _ bool) error {
+			var r exportItemReport
+			var note sql.NullString
+			var created int64
+			if err := rows.Scan(&r.Key, &r.Reason, &note, &created, &r.State); err != nil {
+				return err
+			}
+			if note.Valid && note.String != "" {
+				r.Note = &note.String
+			}
+			r.Day = day(created)
+			list = append(list, r)
+			return nil
+		}); err != nil {
+			return fmt.Errorf("export %s: %w", rk.key, err)
+		}
+		if rk.on || len(list) > 0 {
+			if list == nil {
+				list = []exportItemReport{}
+			}
+			j.field(false, rk.key, list)
+		}
 	}
 
 	if notes, ok := webtext.Lookup(NotesKey); ok {

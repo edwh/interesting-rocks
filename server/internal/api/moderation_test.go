@@ -88,6 +88,69 @@ func noWarnings(t *testing.T, h *testutil.Harness) {
 	}
 }
 
+// exportOf is E19's document for a device's account.
+func exportOf(t *testing.T, h *testutil.Harness, d testutil.Device) map[string]any {
+	t.Helper()
+	r := h.Do("GET", "/v1/me/export", d.Token, nil)
+	if r.Status != 200 {
+		t.Fatalf("export: %d %s", r.Status, r.Raw)
+	}
+	return r.JSON()
+}
+
+func TestModeration_DownloadHoldsReports(t *testing.T) {
+	note := map[string]any{"reason": "private", "note": "That is my house"}
+
+	t.Run("SV-PHOTO-35 E19 lists the reports of photos made from the account's devices: the photo's key, the reason, the words, the day and the state; nobody else's [REQ-22] [REQ-14]", func(t *testing.T) {
+		h, rv := moderationHarness(t)
+		a := rkAccount(h, alice)
+		k := uploadKey(t, h, a, 1)
+		decidePhoto(t, h, rv, k, "accept", "")
+		r := reporterIn(h, 11, "r1@example.org")
+		flagBy(h, r, k, note)
+		flagBy(h, reporterIn(h, 12, ""), k, map[string]any{"reason": "other", "note": "Someone else's words"})
+		decidePhoto(t, h, rv, k, "keep", "")
+		got, ok := exportOf(t, h, r)["photoReports"].([]any)
+		if !ok || len(got) != 1 {
+			t.Fatalf("photoReports: %v", exportOf(t, h, r)["photoReports"])
+		}
+		want := map[string]any{"key": k, "reason": "private", "note": "That is my house", "day": h.Clock.Now().UTC().Format("2006-01-02"), "state": "kept"}
+		if fmt.Sprint(got[0]) != fmt.Sprint(want) {
+			t.Fatalf("report %v, want %v", got[0], want)
+		}
+		if _, there := exportOf(t, h, a)["photoReports"].([]any); !there {
+			t.Fatal("the key is missing while photos are on")
+		}
+		if l := exportOf(t, h, a)["photoReports"].([]any); len(l) != 0 {
+			t.Fatalf("another's reports in the author's download: %v", l)
+		}
+		if n, _ := exportOf(t, h, r)["notes"].(string); !strings.Contains(n, "photos and comments you reported") {
+			t.Fatalf("notes do not name the reports: %q", n)
+		}
+	})
+
+	t.Run("SV-COMMENT-18 E19 lists the reports of comments made from the account's devices, by the same rule; with comments off the key is there only when it holds some [REQ-22] [REQ-14]", func(t *testing.T) {
+		h, rv := moderationHarness(t)
+		h.Clock.Set(time.UnixMilli(readCommentFx(t).NowMs))
+		a := rkAccount(h, alice)
+		k := acceptedComment(t, h, rv, a, 1)
+		r := reporterIn(h, 11, "r1@example.org")
+		flagComment(h, r, k, map[string]any{"reason": "spam"})
+		got, ok := exportOf(t, h, r)["commentReports"].([]any)
+		want := map[string]any{"key": k, "reason": "spam", "note": nil, "day": h.Clock.Now().UTC().Format("2006-01-02"), "state": "open"}
+		if !ok || len(got) != 1 || fmt.Sprint(got[0]) != fmt.Sprint(want) {
+			t.Fatalf("commentReports: %v", exportOf(t, h, r)["commentReports"])
+		}
+		switchOff(h, true, true)
+		if _, there := exportOf(t, h, r)["commentReports"]; !there {
+			t.Fatal("off: held reports left out")
+		}
+		if _, there := exportOf(t, h, a)["commentReports"]; there {
+			t.Fatal("off: the key is there for an account with no reports")
+		}
+	})
+}
+
 func TestModeration_CleanUpWhateverTheSwitches(t *testing.T) {
 	t.Run("SV-PHOTO-34 with PHOTOS_ENABLED emptied after use, the routes are 404 but account deletion still deletes the photo files, and the daily prune still expires, deletes removed rows and decided reports, and sweeps orphan files; a server that never had photos neither fails nor warns [REQ-22] [REQ-14]", func(t *testing.T) {
 		h, rv := moderationHarness(t)

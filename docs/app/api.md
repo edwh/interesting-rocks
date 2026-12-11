@@ -762,6 +762,19 @@ own comment in every state, oldest first:
 
 `text` is `""` once removed (a removed comment is listed until its row goes, 30 days later). Tests: SV-COMMENT-13.
 
+**Reports of photos and comments** (11 December 2026, finding P7 of the review of 10 December): the reports made from the
+devices signed in to the account, which its deletion deletes, oldest first. `"photoReports"` while `PHOTOS_ENABLED` is `1` or
+whenever the account holds such reports, `"commentReports"` by the same rule with `COMMENTS_ENABLED`; each item is the reported
+photo or comment by its public key, the reason, the words typed (`null` for none), the day it was made and its state (`open`,
+`kept`, or `taken_down`: taken down, or closed because the item is no longer shown):
+
+```json
+"photoReports": [ { "key": "Jm3x9Qe2kTzA1bC4dE5fGh", "reason": "private", "note": "That is my house", "day": "2026-12-08", "state": "kept" } ],
+"commentReports": [ { "key": "Jm3x9Qe2kTzA1bC4dE5fGh", "reason": "spam", "note": null, "day": "2026-12-08", "state": "open" } ]
+```
+
+Tests: SV-PHOTO-35, SV-COMMENT-18.
+
 Tests: `TestExport_ContainsEverythingStored` (compares against a list of every table that holds the person's rows), `TestExport_OnlyOwnData`,
 `TestExport_DeletedAccountGets401or403`.
 
