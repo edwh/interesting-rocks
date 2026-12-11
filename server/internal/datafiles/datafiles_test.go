@@ -256,6 +256,41 @@ func TestDownloadsCapped(t *testing.T) {
 	})
 }
 
+func TestFreshNamesTakeNoSlot(t *testing.T) {
+	t.Run("SV-DATA-25 routing.json and ads.json, like the manifest, take no download slot: with every slot held, by one address and in all, they are still answered 200 while another data file is refused busy (503) [REQ-21]", func(t *testing.T) {
+		dir := dataDir(t)
+		for _, name := range []string{"routing.json", "ads.json"} {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(`{"format":1}`), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		f := New(dir, PerClient) // so one address holding PerClient downloads also fills every slot
+		var held []*blockingWriter
+		done := make(chan error, PerClient)
+		for i := 0; i < PerClient; i++ {
+			bw := &blockingWriter{ResponseRecorder: httptest.NewRecorder(), entered: make(chan struct{}), release: make(chan struct{})}
+			held = append(held, bw)
+			go func() { done <- f.ServeFor(bw, httptest.NewRequest("GET", "/data/x", nil), dbName, "203.0.113.1") }()
+			<-bw.entered
+		}
+		for _, client := range []string{"203.0.113.1", "203.0.113.2"} {
+			for _, name := range []string{"routing.json", "ads.json", Manifest} {
+				rec := httptest.NewRecorder()
+				if err := f.ServeFor(rec, httptest.NewRequest("GET", "/data/x", nil), name, client); err != nil || rec.Code != 200 {
+					t.Fatalf("%s for %s with the slots full: %v %d", name, client, err, rec.Code)
+				}
+			}
+			if err := f.ServeFor(httptest.NewRecorder(), httptest.NewRequest("GET", "/data/x", nil), "points-1.bin", client); !errors.Is(err, ErrBusy) {
+				t.Fatalf("points-1.bin for %s with the slots full: %v, want busy", client, err)
+			}
+		}
+		for _, bw := range held {
+			close(bw.release)
+			<-done
+		}
+	})
+}
+
 // deadlineWriter records the write deadlines set through http.ResponseController and the time of each write.
 type deadlineWriter struct {
 	*httptest.ResponseRecorder
