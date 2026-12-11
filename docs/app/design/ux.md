@@ -3793,25 +3793,25 @@ server.md's.
 | key | text |
 |---|---|
 | `mail.signin.subject` | Your Interesting Rocks sign-in link |
-| `mail.signin.body` | Tap this link to sign in to Interesting Rocks:\n{link}\n\nOn the phone with the app it opens the app; elsewhere, tap the button on the page.\n\nIt works once, for 15 minutes. If you did not ask for it, ignore this email and nothing will happen. |
+| `mail.signin.body` | Tap this link to sign in to Interesting Rocks:\n{link}\n\nOn the phone with the app, it opens the app. Elsewhere, tap the button on the page it opens.\n\nIt works once, within 15 minutes. If you did not ask for it, you can ignore this email. |
 | `mail.name` | Interesting Rocks |
 | `mail.fallback` | Or paste this address into your browser: |
-| `mail.unasked` | If you did not ask for this, ignore this email and nothing will happen. |
+| `mail.unasked` | If you did not ask for this, you can safely ignore this email. |
 | `mail.footer.run` | Interesting Rocks is run by {operator}. |
-| `mail.signin.preview` | Your link to sign in is here. It lasts 15 minutes and works once. |
+| `mail.signin.preview` | Here is your sign-in link. It can be used once, within 15 minutes. |
 | `mail.signin.heading` | Sign in to Interesting Rocks |
-| `mail.signin.intro` | Tap the button below. On the phone with the app, it opens the app and you are signed in. Anywhere else it opens a page, where you tap {button}. |
+| `mail.signin.intro` | Tap the button below. On the phone with the app, it opens the app and signs you in. Anywhere else, it opens a page where you tap {button}. |
 | `mail.signin.button` | Sign in |
-| `mail.signin.lasts` | The link works once, for 15 minutes. |
-| `mail.delete.subject` | Your Interesting Rocks account |
-| `mail.delete.preview` | Your code to delete your account is here. It lasts 30 minutes. |
+| `mail.signin.lasts` | The link can be used once, within 15 minutes. |
+| `mail.delete.subject` | Deleting your Interesting Rocks account |
+| `mail.delete.preview` | Here is your code to delete your account. It works for 30 minutes. |
 | `mail.delete.heading` | Delete your account |
-| `mail.delete.intro` | To delete your account in the app, type this code: |
-| `mail.delete.link_intro` | Or, on the web, open the deletion page and confirm there: |
+| `mail.delete.intro` | To delete your account in the app, enter this code: |
+| `mail.delete.link_intro` | Or open the deletion page in your browser and confirm there: |
 | `mail.delete.button` | Open the deletion page |
-| `mail.delete.lasts` | The code and the link both work for 30 minutes, once. |
-| `mail.delete.unasked` | If you did not ask for this, ignore this email. Your account stays as it is. |
-| `mail.delete.body` | To delete your Interesting Rocks account, use this code in the app: {code}\nOr open this link and tap the button on the page: {link}\n\nBoth work for 30 minutes. If you did not ask for this, ignore this email and nothing will happen. |
+| `mail.delete.lasts` | The code and the link work once, within 30 minutes. |
+| `mail.delete.unasked` | If you did not ask for this, ignore this email: your account stays as it is. |
+| `mail.delete.body` | To delete your Interesting Rocks account, enter this code in the app: {code}\nOr open this link and tap the button on the page: {link}\n\nBoth work for 30 minutes. If you did not ask for this, ignore this email: your account stays as it is. |
 | `page.home.body` | This is the server behind the Interesting Rocks app. |
 | `page.home.privacy` | Privacy notice |
 | `page.home.delete` | Delete my account |
@@ -3819,31 +3819,31 @@ server.md's.
 | `page.signin.body` | Tap the button to sign in on the phone that asked for this link. |
 | `page.signin.button` | Sign in on my phone |
 | `page.signin.incomplete` | This link is incomplete. Ask for a new one in the app. |
-| `page.signin.done` | You are signed in. Go back to the app. |
+| `page.signin.done` | You are signed in. You can go back to the app now. |
 | `page.signin.failed` | This link has expired or has already been used. Ask for a new one in the app. |
 | `page.delete.title` | Delete your Interesting Rocks account |
-| `page.delete.body` | This deletes your account, reports, photos, comments and places not accepted, straight away. Their counts come off the places. Accepted places and corrections stay, with nothing linking them to you. Backups and logs go within 14 days. |
+| `page.delete.body` | This deletes your account at once, with your reports, photos, comments and places not accepted, and takes them off the places' counts. Accepted places and corrections stay, unlinked from you. Backups and logs are cleared within 14 days. |
 | `page.delete.email` | Email address |
 | `page.delete.send` | Send me a link |
-| `page.delete.neutral` | If that address has an account we have emailed it a link. It works for 30 minutes. |
+| `page.delete.neutral` | If that address has an account, we have sent it a link. The link works for 30 minutes. |
 | `page.delete.confirm_title` | Delete your account? |
 | `page.delete.confirm_button` | Delete my account and data |
 | `page.delete.done` | Your account and data have been deleted. |
 | `page.delete.failed` | This link has expired or has already been used. Start again from the deletion page. |
 | `page.privacy.title` | Privacy notice |
-| `mail.review.subject` | Interesting Rocks review sign-in |
-| `mail.review.preview` | Your link to start reviewing is here. It lasts 15 minutes and works once. |
+| `mail.review.subject` | Your Interesting Rocks review sign-in link |
+| `mail.review.preview` | Here is your link to start reviewing. It can be used once, within 15 minutes. |
 | `mail.review.heading` | Sign in to review reports |
-| `mail.review.intro` | Follow the link, then tap {button} on the page that opens. Reviewing starts in the browser you open it in. |
+| `mail.review.intro` | Open the link, then tap {button} on the page that opens. You can then review in that browser. |
 | `mail.review.button` | Open the review page |
-| `mail.review.lasts` | The link works once, for 15 minutes. |
-| `mail.review.body` | Open this link and tap the button on the page to review reports in this browser:\n{link}\n\nThe link works for 15 minutes and only once. If you did not ask for it, ignore this email and nothing will happen. |
+| `mail.review.lasts` | The link can be used once, within 15 minutes. |
+| `mail.review.body` | To review reports, open this link in the browser you want to use and tap the button on the page:\n{link}\n\nThe link can be used once, within 15 minutes. If you did not ask for it, you can safely ignore this email. |
 | `mail.notice.subject_one` | Interesting Rocks: 1 new item to review |
 | `mail.notice.subject_other` | Interesting Rocks: {n} new items to review |
 | `mail.notice.preview` | Something new is waiting on the review page. |
-| `mail.notice.heading` | New for review |
-| `mail.notice.new` | Newly arrived: {what}. |
-| `mail.notice.total` | Waiting in all: {what}. |
+| `mail.notice.heading` | New things to review |
+| `mail.notice.new` | New: {what}. |
+| `mail.notice.total` | Waiting in total: {what}. |
 | `mail.notice.items_one` | 1 report item |
 | `mail.notice.items_other` | {n} report items |
 | `mail.notice.suggestions_one` | 1 data source suggestion |
@@ -3862,19 +3862,19 @@ server.md's.
 | `mail.notice.comment_flags_other` | {n} reported comments |
 | `mail.notice.button` | Open the review page |
 | `mail.notice.lasts` | These emails come at most once an hour, and only when something new has come in. |
-| `mail.notice.unasked` | This email goes only to the people who review Interesting Rocks. It holds counts and nothing from the reports themselves. |
+| `mail.notice.unasked` | This email goes only to the people who review Interesting Rocks. It gives counts only, and nothing from the reports themselves. |
 | `page.review.title` | Review reports |
 | `page.review.signin_title` | Sign in to review |
-| `page.review.signin_body` | Enter the address you review with. If it may review, we email it a link. |
+| `page.review.signin_body` | Enter the email address you review with. If it is allowed to review, we will email it a link. |
 | `page.review.email` | Email address |
 | `page.review.send` | Send me a link |
-| `page.review.neutral` | If this address may review, a link has been sent. |
+| `page.review.neutral` | If this address is allowed to review, we have sent it a link. |
 | `page.review.session_body` | Tap the button to start reviewing in this browser. |
 | `page.review.session_button` | Start reviewing |
 | `page.review.session_failed` | This link has expired or has already been used. Ask for a new one. |
-| `page.review.expired` | This form has expired. Open the review page again and try once more. |
+| `page.review.expired` | This form has expired. Reload the review page and try again. |
 | `page.review.empty` | Nothing is waiting for review. |
-| `page.review.counts` | {pending} waiting for review; {waiting} more beyond this list. |
+| `page.review.counts` | {pending} waiting for review; {waiting} more are not shown in this list. |
 | `page.review.show` | Show |
 | `page.review.all` | All kinds |
 | `page.review.kind.position` | Moved pin |
@@ -3911,7 +3911,7 @@ server.md's.
 | `page.review.fix_at` | The phone was at the pin, accurate to {accuracy} m. |
 | `page.review.fix_map` | Open on a map |
 | `page.review.fixes_head` | Where phones were when people found it |
-| `page.review.fixes_count` | {n} found-it positions. {agree} of them are within their accuracy plus 30 m of the pin. |
+| `page.review.fixes_count` | Positions from people who found it: {n}. {agree} of them are within 30 m of the pin once their accuracy is allowed for. |
 | `page.review.fixes_middle` | Their middle is {distance} m {direction} of the pin. |
 | `page.review.fixes_middle_at` | Their middle is at the pin. |
 | `page.review.fixes_item` | {day}: {distance} m {direction} of the pin, accurate to {accuracy} m. |
@@ -3943,8 +3943,8 @@ server.md's.
 | `page.review.saved` | Saved. |
 | `page.review.undone` | Undone. The part is back in the list. |
 | `page.review.error.not_found` | That part is no longer here. Its report may have been deleted. |
-| `page.review.error.not_pending` | That part was already decided, or its report was withdrawn or its author muted. |
-| `page.review.error.bad_decision` | That choice does not fit this kind of part. |
+| `page.review.error.not_pending` | That part has already been decided, or its report was withdrawn, or its author was muted. |
+| `page.review.error.bad_decision` | That choice does not apply to this kind of part. |
 | `page.review.error.already_exported` | That decision is already in an exported corrections file, so it cannot be undone. |
 | `page.review.error.bad_text` | The wording must be 1 to 200 characters for a detail and 1 to 500 for a note. |
 | `page.review.error.ambiguous` | Two people's reports share that report number, and the form did not say which one was meant, so nothing was changed. Reload the list and decide again. |
@@ -3990,23 +3990,23 @@ server.md's.
 | `page.review.photo.source.library` | chosen from the phone |
 | `page.review.photo.credit` | Credit: {credit} |
 | `page.review.photo.visit` | Visit log: {outcome}. |
-| `page.review.photo.no_visit` | No visit log goes with it. |
-| `page.review.photo.pos_phone` | Where it was taken, by the phone: {distance} m {direction} of the pin, accurate to {accuracy} m. |
+| `page.review.photo.no_visit` | It came without a visit log. |
+| `page.review.photo.pos_phone` | Where it was taken, from the phone's position: {distance} m {direction} of the pin, accurate to {accuracy} m. |
 | `page.review.photo.pos_file` | Where it was taken, from the photo's file: {distance} m {direction} of the pin. |
 | `page.review.photo.pos_none` | No position came with it. |
 | `page.review.photo.check_head` | Before you accept |
 | `page.review.photo.check_place` | It shows this place. |
-| `page.review.photo.check_faces` | No face can be recognised, unless small and by chance; never a child's. |
+| `page.review.photo.check_faces` | No one's face can be recognised, unless it is small and there by chance, and never a child's. |
 | `page.review.photo.check_plates` | No number plate can be read. |
-| `page.review.photo.check_private` | No home, garden or window is the subject. |
+| `page.review.photo.check_private` | Its subject is not a home, a garden or a window. |
 | `page.review.photo.check_content` | Nothing sexual, violent, hateful, unlawful or advertising. |
 | `page.review.photo.check_copy` | It does not look copied: no watermark, print or screenshot. |
-| `page.review.photo.check_abuse` | If it may show the abuse of a child, do not use it (breaks the rules), keep no copy, and report it to the "Internet Watch Foundation". |
+| `page.review.photo.check_abuse` | If it might show the abuse of a child, do not use it (it breaks the rules), keep no copy, and report it to the "Internet Watch Foundation". |
 | `page.review.photo.accept` | Accept |
 | `page.review.photo.reject` | Do not use |
 | `page.review.photo.reason` | Why not |
 | `page.review.photo.flag_meta` | Reported by {count} phones. Latest {day}: {reasons}. |
-| `page.review.photo.flag_note` | Words with a report: {note} |
+| `page.review.photo.flag_note` | Note with a report: {note} |
 | `page.review.photo.keep` | Keep it shown |
 | `page.review.photo.take_down` | Take it down |
 | `page.review.photo.hidden` | Hidden until you decide: three accounts reported it. |
@@ -4020,11 +4020,11 @@ server.md's.
 | `page.review.photo.alt` | The photo sent for {place} |
 | `page.review.photo.kind` | Photo |
 | `page.review.photo.decision.kept` | kept shown |
-| `page.review.photo.recent_body` | An accept or a keep can be undone for 24 hours. A photo not used or taken down cannot: its files are gone. |
+| `page.review.photo.recent_body` | You can undo an accept or a keep for 24 hours. A photo you did not use or took down cannot be brought back: its files are gone. |
 | `page.review.photo.undone` | Undone. |
 | `page.review.photo.error.not_found` | That photo is no longer here. Its sender may have removed it or deleted their account. |
-| `page.review.photo.error.not_pending` | That photo was already decided, or was removed by its sender. |
-| `page.review.photo.error.bad_decision` | That choice does not fit this photo. |
+| `page.review.photo.error.not_pending` | That photo has already been decided, or its sender removed it. |
+| `page.review.photo.error.bad_decision` | That choice does not apply to this photo. |
 | `page.review.photo.error.bad_reason` | Choose why the photo is not used, then press the button again. |
 | `page.review.photo.error.cannot_undo` | That decision can no longer be undone: only an accept or a keep can, for 24 hours. |
 | `page.review.photo.no_reason` | Choose a reason |
@@ -4062,9 +4062,9 @@ server.md's.
 | `page.review.place.field_layer` | Layer |
 | `page.review.place.field_lat` | Latitude |
 | `page.review.place.field_lon` | Longitude |
-| `page.review.place.field_about` | Description for the map: the note, which you may edit (leave it empty for none) |
+| `page.review.place.field_about` | Description for the map (the sender's note, which you can edit; leave it empty for no description) |
 | `page.review.place.accept` | Accept |
-| `page.review.place.reject` | Not accept |
+| `page.review.place.reject` | Do not accept |
 | `page.review.place.reason` | Reason |
 | `page.review.place.take_down` | Take off the map |
 | `page.review.place.undo` | Undo |
@@ -4075,10 +4075,10 @@ server.md's.
 | `page.review.place.err_outside` | That position is outside the map's area. |
 | `page.review.place.err_name` | The name must be 2 to 120 characters. |
 | `page.review.place.err_undo` | This can no longer be undone. Take it off the map instead. |
-| `page.review.place.err_gone` | That place is no longer here, or was already decided. Its sender may have removed it. |
+| `page.review.place.err_gone` | That place is no longer here, or has already been decided. Its sender may have removed it. |
 | `page.review.place.err_reason` | Choose a reason, then press the button again. |
 | `page.review.place.err_about` | The description must be at most 1,000 characters, on one line. |
-| `page.review.place.err_choice` | That choice does not fit this place. |
+| `page.review.place.err_choice` | That choice does not apply to this place. |
 | `page.review.place.undone` | Undone. The place is waiting again. |
 | `page.review.place.no_reason` | Choose a reason |
 | `page.review.place.accepted_empty` | No accepted places to show. |
@@ -4112,17 +4112,17 @@ server.md's.
 | `page.review.comment.reason` | Why not |
 | `page.review.comment.no_reason` | Choose a reason |
 | `page.review.comment.flag_meta` | Reported by {count} phones. Latest {day}: {reasons}. |
-| `page.review.comment.flag_note` | Words with a report: {note} |
+| `page.review.comment.flag_note` | Note with a report: {note} |
 | `page.review.comment.keep` | Keep it shown |
 | `page.review.comment.take_down` | Take it down |
 | `page.review.comment.hidden` | Hidden until you decide: three accounts reported it. |
 | `page.review.comment.kind` | Comment |
 | `page.review.comment.decision.kept` | kept shown |
-| `page.review.comment.recent_body` | An accept, a keep or a decision not to use it can be undone for 24 hours. A take-down cannot. |
+| `page.review.comment.recent_body` | You can undo an accept, a keep or a decision not to use it for 24 hours, but not a take-down. |
 | `page.review.comment.undone` | Undone. |
 | `page.review.comment.error.not_found` | That comment is no longer here. Its writer may have removed it or deleted their account. |
-| `page.review.comment.error.not_pending` | That comment was already decided, or was removed by its writer. |
-| `page.review.comment.error.bad_decision` | That choice does not fit this comment. |
+| `page.review.comment.error.not_pending` | That comment has already been decided, or its writer removed it. |
+| `page.review.comment.error.bad_decision` | That choice does not apply to this comment. |
 | `page.review.comment.error.bad_reason` | Choose why the comment is not used, then press the button again. |
 | `page.review.comment.error.cannot_undo` | That decision can no longer be undone: only the last 24 hours' decisions can, and never a take-down. |
 | `page.review.comment.flag.offensive` | offensive or unpleasant |
@@ -4138,23 +4138,23 @@ server.md's.
 | `page.rules.private` | Leave out number plates, the inside of homes and gardens, and anything else private. |
 | `page.rules.content` | Nothing sexual, violent, hateful, threatening, unlawful or advertising. |
 | `page.rules.name` | The name you are credited with follows the same rules. |
-| `page.rules.enforce` | Photos that break these rules are not used, are taken down when reported, and can stop you sending more. |
+| `page.rules.enforce` | Photos that break these rules are not used, or are taken down when reported. Breaking the rules can stop you sending more. |
 | `page.rules.report` | To report a photo, tap "Report this photo" under it, or write to {contact}. |
 | `page.rules.places_head` | Places |
-| `page.rules.places_seen` | Add only places you have seen yourself, that anyone can see from a public place. |
+| `page.rules.places_seen` | Add only places you have seen yourself and that anyone can see from a public place. |
 | `page.rules.places_private` | No homes, private gardens, or anything that would lead people onto private land. |
 | `page.rules.places_copy` | Do not copy names or descriptions from other maps, books or websites. |
-| `page.rules.places_enforce` | Places that break these rules are not added, and can stop you sending more. |
+| `page.rules.places_enforce` | Places that break these rules are not added. Breaking the rules can stop you sending more. |
 | `page.rules.places_report` | To say a place on the map is wrong or gone, open it and tap "Log a visit". |
 | `page.rules.comments_head` | Comments |
 | `page.rules.comments_own` | Write only your own words, about the place: what it is like, how to find it, what to look out for. |
 | `page.rules.comments_people` | Leave out names, addresses, phone numbers and anything else about other people. |
 | `page.rules.comments_safe` | Do not urge anyone onto private land or into danger. |
 | `page.rules.comments_content` | Nothing rude, hateful, threatening, sexual, unlawful or advertising. The name you are credited with follows the same rules. |
-| `page.rules.comments_enforce` | Comments that break these rules are not used, are taken down when reported, and can stop you sending more. |
+| `page.rules.comments_enforce` | Comments that break these rules are not used, or are taken down when reported. Breaking the rules can stop you sending more. |
 | `page.rules.comments_report` | To report a comment, tap "Report this comment" under it, or write to {contact}. |
 | `page.export.restricted_note` | No public access when reported. |
-| `page.export.notes` | Everything our server keeps about your account: your address, devices and marked places, all you sent, and the photos and comments you reported. A report, photo or place holds where it was made, unless you said no. |
+| `page.export.notes` | Everything our server holds about your account: your email address, your devices, the places you marked, all you sent, and the photos and comments you reported. A report, photo or place includes where it was made, unless you left that out. |
 | `page.home.title` | Interesting Rocks |
 | `list.partial` | Showing the {n} nearest the middle of the map. |
 | `card.seen.osm_link` | see the map entry |

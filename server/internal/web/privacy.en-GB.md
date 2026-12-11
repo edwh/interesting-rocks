@@ -109,7 +109,7 @@ We use your email address to sign you in and, if you tick the box when you sugge
 about your suggestion. {mailer} sends the sign-in emails for us. We hold what you send so that we can run your account
 and your reports (a contract with you), and to keep the map fair and free from abuse (our legitimate interest).
 
-## Your phone's position in a report
+## Your position in a report
 
 We ask for it because it helps the person who looks after the map put a pin in the right place, or confirm that it is
 already right. Only that person sees it, on our review pages, as a distance and direction from the pin. It is never

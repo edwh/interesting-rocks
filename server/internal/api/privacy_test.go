@@ -318,7 +318,7 @@ func TestPrivacy_NoticeMatchesWhatReportsKeep(t *testing.T) {
 		if strings.Contains(page, "not the time") {
 			t.Fatal("the notice still claims reports keep no time")
 		}
-		for _, want := range []string{"which day you were there", "when the app made it", "our server notes when it arrives"} {
+		for _, want := range []string{"which day you were there", "when the app made it", "our server records when it arrives"} {
 			if !strings.Contains(page, want) {
 				t.Errorf("the notice lacks %q", want)
 			}
