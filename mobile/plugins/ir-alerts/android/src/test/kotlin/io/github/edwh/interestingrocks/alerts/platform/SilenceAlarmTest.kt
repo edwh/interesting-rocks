@@ -7,6 +7,7 @@ import android.os.Looper
 import io.github.edwh.interestingrocks.alerts.engine.Priority
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -97,6 +98,25 @@ class SilenceAlarmTest {
         ActionReceiver().onReceive(rig.context, Intent(stale))
         assertEquals("the earlier wait's alarm changes nothing", plans, rig.source.plans.size)
         assertEquals(alarm.triggerAtTime, silenceAlarms().single().triggerAtTime)
+    }
+
+    @Test
+    fun `RB-ALARM-06 the five minutes after a drive end at a silence alarm with no position, and the page is told at once REQ-12 REQ-21`() {
+        rig.startService()
+        // a drive at 13 m/s (driving from the look at 20 s), then two fixes at a standstill: the latch alone holds
+        for (k in 0..4) rig.source.deliver(rig.fix(5000L * k, 560.0 - 65 * k, accuracy = 10.0, speed = 13.0))
+        rig.source.deliver(rig.fix(25000, 300.0, accuracy = 10.0, speed = 0.0))
+        rig.source.deliver(rig.fix(30000, 300.0, accuracy = 10.0, speed = 0.0))
+        assertTrue(rig.rt.controller.status().quietForSpeed)
+        // then no position at all; the alarms go off until the five minutes after t = 20 s have passed
+        val holdEnd = rig.clock.elapsed + 20_000L + 300_000L
+        var rings = 0
+        while (rig.clock.elapsed < holdEnd && rings < 20) {
+            ring()
+            rings++
+        }
+        assertFalse(rig.rt.controller.status().quietForSpeed)
+        assertFalse("the page was told", rig.events.statuses.last().quietForSpeed)
     }
 
     @Test
