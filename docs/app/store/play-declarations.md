@@ -719,3 +719,15 @@ the positions the alerts already use. No answer in the Console changes with it:
 
 Sent to Google with the release at 06:59 UTC on 11 December 2026 and published at 07:08 on production and open
 testing; the Console asked for no declaration and raised nothing (`play-release.md`).
+
+## 24. The mend of review 7, "Choose on the map" (written 11 December 2026): nothing to enter for 0.7.1
+
+Version 0.7.1 (70100) mends one fault (`reviews/review-7-choose-on-the-map.md`): in "Choose on the map" opened from
+Log a visit (from a place's card or from Which way?) and from Add a place's "Change", the map could not be moved, so a
+position could be corrected only to the phone's own. Every layer under pick mode now steps aside until it closes. No
+answer in the Console changes with it:
+
+- **Data safety.** Nothing new is collected, shared or sent anywhere.
+- **Permissions.** The bundle's permissions are to be exactly those of 0.7.0 (compared with aapt2 before the upload).
+- **Content rating, App access, Privacy policy.** Not changed.
+

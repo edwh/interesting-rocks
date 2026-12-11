@@ -565,3 +565,17 @@ app is open, and the rule runs there in the page, on the positions the alerts al
 Version 0.7.0 with build 70000.373 was submitted for review at 06:59:18 UTC on 11 December 2026, to be released
 automatically (`ios-release.md`). Apple found nothing missing when the version was added to the submission. The
 review notes are 3,904 characters of the 4,000 allowed.
+
+## 18. The mend of review 7, "Choose on the map" (written 11 December 2026): only the review notes change for 0.7.1
+
+Version 0.7.1 mends one fault (`reviews/review-7-choose-on-the-map.md`): in "Choose on the map" opened from Log a visit
+and from Add a place's "Change", the map could not be moved. In App Store Connect:
+
+- **App Privacy** (section 7). No answer changes; the build's privacy manifest is unchanged.
+- **Purpose strings and permissions.** None is new. Nothing native changed but the version numbers.
+- **Age rating, Guideline 1.2.** Unchanged.
+- **App Review notes** (section 5): the sentence about 0.7.0 is kept (0.7.0 was never released on its own if 0.7.1
+  replaces it in review), and one is added: "New in 0.7.1: a mend. In "Choose on the map" (Log a visit, "Choose on the
+  map"; Add a place, "Change") the map now moves under the cross."
+- **What's new**: as quoted in `ios-release.md`.
+
