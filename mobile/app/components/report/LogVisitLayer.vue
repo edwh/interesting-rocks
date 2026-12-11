@@ -224,21 +224,19 @@ function setPhotoSend(pid: string, on: boolean): void {
 }
 
 /**
- * Save report's photos (photos.md section 2 step 1; review 4, A1): the agreement of the account signed in, asked for here when
- * the sheet holds photos and that account has none that holds (another account agreed since, or the rules changed); "Not now"
- * keeps the photos with the visit. Then the hand-over the reports service calls once the report is written and before the
- * kept draft that names the photos is let go: the photos it could not queue stay in that draft.
+ * Save report's photos (photos.md section 2 step 1; review 4, A1): the hand-over the reports service calls once the report is
+ * written, and before the kept draft that names the photos is let go; the photos it could not queue stay in that draft. The
+ * agreement of the account signed in is asked for then when that account has none that holds (another account agreed since,
+ * or the rules changed); "Not now" keeps the photos with the visit.
  */
-async function photoHandOver(s: DraftState): Promise<PhotoHandOver | undefined> {
-  if ((s.photos?.length ?? 0) === 0) return undefined
+const photoHandOver: PhotoHandOver = async (d, reportId) => {
   const account = access.accountId()
   let agreement = await keptAgreement(prefs, account)
   if (agreement === null && photosOn.value && access.photos !== null) {
     const answer = await openAgreement()
     agreement = answer !== null && answer.account === account ? answer : null
   }
-  return (d, reportId) =>
-    handOverPhotos({ outbox: access.photos, on: photosOn.value, agreement, files: photoFiles, memory: (pid) => draftPhotos.value.find((p) => p.id === pid)?.data ?? null, log }, d, reportId)
+  return handOverPhotos({ outbox: access.photos, on: photosOn.value, agreement, files: photoFiles, memory: (pid) => draftPhotos.value.find((p) => p.id === pid)?.data ?? null, log }, d, reportId)
 }
 function forgetSheetPhotos(): void {
   for (const p of draftPhotos.value) dropPhotoUrl(p.id)
@@ -387,10 +385,9 @@ async function onSend(): Promise<void> {
     // the draft as it is now, with every photo the sheet holds (those added since it was last kept too): what Save writes,
     // hands over, and puts back if the server refuses the report for good
     const atSave = withPhotos(s)
-    const handOver = await photoHandOver(atSave)
     mockFix.value = await readMock()
     const now = clock.now()
-    const r = await reports.submit(atSave, presenceAt(now), { fix: fixAt(now), sendFix: sendFix.value }, handOver)
+    const r = await reports.submit(atSave, presenceAt(now), { fix: fixAt(now), sendFix: sendFix.value }, photoHandOver)
     if (r.kind === 'sent' || r.kind === 'saved') {
       forgetSheetPhotos()
       await markVisited(s)
