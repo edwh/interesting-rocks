@@ -55,14 +55,20 @@ object Policy {
     /** A fix on which the phone states this speed or under never counts towards driving. */
     const val drivingWalkMps = 2.0
 
-    /** Over this (stated, or net from where a walk could begin over the window) a person is plainly not walking... */
+    /** Over this (two steps running, or net from where a walk could begin over the window) a person is plainly not walking... */
     const val drivingRideMps = 3.0
+
+    /** ...a step's own speed is worked out from positions only over a step at least this long... */
+    const val drivingStepMinMs = 10000L
 
     /** ...and being this far from where the walk could begin ends driving... */
     const val drivingWalkM = 80.0
 
-    /** ...as does this long after the last fast travel, unless fast travel has been seen and not yet confirmed. */
+    /** ...as does this long after the last fast travel, unless fast travel has been seen and not yet confirmed... */
     const val drivingHoldMs = 300000L
+
+    /** ...and travel over the gate starts the hold again only within this long of the last travel over the latch speed. */
+    const val drivingMaxHoldMs = 900000L
     const val jumpSpeedMps = 55.0
     const val jumpWindowMs = 20000L
     const val jumpAgreeM = 100.0

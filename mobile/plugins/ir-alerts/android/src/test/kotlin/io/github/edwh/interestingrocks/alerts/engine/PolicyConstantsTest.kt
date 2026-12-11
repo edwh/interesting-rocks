@@ -30,8 +30,10 @@ class PolicyConstantsTest {
         "drivingWindowMs" to Policy.drivingWindowMs,
         "drivingWalkMps" to Policy.drivingWalkMps,
         "drivingRideMps" to Policy.drivingRideMps,
+        "drivingStepMinMs" to Policy.drivingStepMinMs,
         "drivingWalkM" to Policy.drivingWalkM,
         "drivingHoldMs" to Policy.drivingHoldMs,
+        "drivingMaxHoldMs" to Policy.drivingMaxHoldMs,
         "jumpSpeedMps" to Policy.jumpSpeedMps,
         "jumpWindowMs" to Policy.jumpWindowMs,
         "jumpAgreeM" to Policy.jumpAgreeM,
@@ -126,20 +128,24 @@ class PolicyConstantsTest {
     }
 
     @Test
-    fun `JV-POLICY-05 the driving latch's six constants are those of trips md 6-2 in Policy and in policy json REQ-12 REQ-21`() {
+    fun `JV-POLICY-05 the driving latch's eight constants are those of trips md 6-2 in Policy and in policy json REQ-12 REQ-21`() {
         assertEquals(11.0, Policy.drivingLatchMps, 0.0)
         assertEquals(20000L, Policy.drivingWindowMs)
         assertEquals(2.0, Policy.drivingWalkMps, 0.0)
         assertEquals(3.0, Policy.drivingRideMps, 0.0)
+        assertEquals(10000L, Policy.drivingStepMinMs)
         assertEquals(80.0, Policy.drivingWalkM, 0.0)
         assertEquals(300000L, Policy.drivingHoldMs)
+        assertEquals(900000L, Policy.drivingMaxHoldMs)
         val json = Json.obj(Fixtures.json("core/fixtures/alerts/policy.json"))
         assertEquals(Policy.drivingLatchMps, Json.num(json["drivingLatchMps"]), 0.0)
         assertEquals(Policy.drivingWindowMs, Json.num(json["drivingWindowMs"]).toLong())
         assertEquals(Policy.drivingWalkMps, Json.num(json["drivingWalkMps"]), 0.0)
         assertEquals(Policy.drivingRideMps, Json.num(json["drivingRideMps"]), 0.0)
+        assertEquals(Policy.drivingStepMinMs, Json.num(json["drivingStepMinMs"]).toLong())
         assertEquals(Policy.drivingWalkM, Json.num(json["drivingWalkM"]), 0.0)
         assertEquals(Policy.drivingHoldMs, Json.num(json["drivingHoldMs"]).toLong())
+        assertEquals(Policy.drivingMaxHoldMs, Json.num(json["drivingMaxHoldMs"]).toLong())
         // the first build's two are gone
         assertEquals(false, json.containsKey("drivingExitMps") || json.containsKey("drivingExitHoldMs"))
         assertEquals(2, Json.int(json["policyVersion"]))
