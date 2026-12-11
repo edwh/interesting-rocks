@@ -962,7 +962,8 @@ the wire contract of what the server has (build steps 1 to 4 of that file). Ever
 ### 18.1 E29 `POST /v1/photos`
 
 Account. Body `multipart/form-data`, at most 8 MB and 64 KB, in this order: the part `record` (JSON, at most 4 KB), then the part
-`file` (the JPEG, at most 8 MB). The body may take 120 s to arrive (not the 10 s of other routes). Fixtures:
+`file` (the JPEG, at most 8 MB). The body may take 120 s to arrive (not the 10 s of other routes), but no more than 15 s may pass
+without a byte arriving: the body is then ended, answered 400 as a body that cannot be read, and nothing of it is kept. Fixtures:
 `core/fixtures/photos/records.json` (every record case, read by both the app's and the server's tests; its `about` holds
 the order of the checks) and `core/fixtures/photos/images/` (pictures).
 
@@ -988,12 +989,25 @@ the order of the checks) and `core/fixtures/photos/images/` (pictures).
 
 In order: the record is checked before the file is read. A photo of the account with the same `id` is answered at once, before
 the file is read (D-API-35): 200 with the stored item when the `sha256` is the same, 409 `id_conflict` otherwise. Then the server
-takes an upload slot (2 in the server, `MAX_PHOTO_UPLOADS`, and 1 per account; else 503 `busy`, Retry-After 30); applies the limits
-below; checks its disk budget (all copies plus 3 MB under `PHOTO_BUDGET_MB`, and `PHOTO_MIN_FREE_MB` free, else 503
-`photos_full`, Retry-After 21600, nothing written); and only then reads the file: JPEG by its first bytes, at most 6000 px a side
-and 24 million pixels by its header before any pixel is decoded, else 422 `bad_image`. The server keeps two copies made from the
-decoded pixels, turned upright by the EXIF orientation, with no metadata at all (display at most 2048 px on the long side, thumb
-at most 480 px); it does not keep the file sent.
+takes a receiving slot (8 in the server and 1 per account; else 503 `busy`, Retry-After 30); applies the limits below; checks its
+disk budget (all copies plus 88 MB, the room of eight files being received and their copies, under `PHOTO_BUDGET_MB`, and
+`PHOTO_MIN_FREE_MB` free, else 503 `photos_full`, Retry-After 21600, nothing written); and only then receives the file into a
+temporary file. Once the whole file has arrived and matches the record, it waits its turn for one of `MAX_PHOTO_UPLOADS` slots (2)
+in which the picture is checked, decoded (one at a time in the server), made into its copies and stored; so a client that sends
+slowly or stops never holds what other people's uploads need (review 4, S5).
+
+The picture's checks, all before any pixel or coefficient is decoded, each failing as 422 `bad_image`: JPEG by its first bytes;
+from its frame header, at most 6000 px a side and 24 million pixels; grey or three components (YCbCr or RGB) as above, four
+components (CMYK or YCCK) only up to 4,194,304 pixels (2048 by 2048); a progressive file only up to 4,194,304 pixels; at most 40
+scans, counted by walking the file's segments, and in a sequential (baseline) file no component in more than one scan. These bound
+what a decode can take: at most about 171 MiB of memory for the worst file allowed (a baseline 6000 by 4000 file of three
+full-resolution components marked RGB: 72 MB of planes and the 96 MB picture they become, then the copies) and about 113 MiB for the
+worst progressive one (2048 by 2048, four components: 67 MB of coefficients), measured by SV-PHOTO-27 with one processor and a
+256 MiB Go memory limit as the server runs; and about a third of a second of one processor for the slowest (SV-PHOTO-28). Every
+photo the app sends passes: it sends a chosen JPEG unchanged only when its long side is at most 2048 px, and draws anything
+larger again as a baseline file. The server keeps two copies made from the decoded pixels, turned upright by the EXIF
+orientation, with no metadata at all (display at most 2048 px on the long side, thumb at most 480 px); it does not keep the file
+sent.
 
 | Limit | Value | Answer |
 |---|---|---|
@@ -1006,7 +1020,8 @@ Response 201 (200 for a repeat): `{ "photo": <the E30 item> }`. A muted author i
 Errors: 400 (also when `record` is not the first part, `field: "record"`, or `file` is missing, `field: "file"`), 401, 403, 409
 (`id_conflict`, `photo_limit`), 413, 415, 422 (`invalid`, `bad_image`, `agreement_outdated`), 426, 429, 503 (`busy`, `photos_full`).
 CORS: the preflight from the app's origins (`CORS_ORIGINS`) allows `POST` with `Authorization` as for every `/v1` route.
-Tests: SV-PHOTO-02 to 05, 07, 08, 20 and 22 (`server/internal/api/photos_test.go`, `server/internal/photo/`).
+Tests: SV-PHOTO-02 to 05, 07, 08, 20, 22 and 26 to 29 (`server/internal/api/photos_test.go` and `photo_receive_test.go`,
+`server/internal/photo/`).
 
 ### 18.2 E30 `GET /v1/me/photos?cursor=&limit=&place=`
 
