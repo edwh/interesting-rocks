@@ -3179,28 +3179,29 @@ screen and its words. The form is `LAYER.PROPOSE`, full height, over the map.
 ```
  [x] Add a place
  WHERE IT IS
- From your phone's position, GPS ±6 m.  [Change]
+ Your phone's position, GPS ±6 m.  [Change]
  ALREADY ON THE MAP NEARBY
- Is it one of these? Then log a visit there
- instead: you can say its pin is in the wrong place.
+ Is it one of these? If so, log a visit there
+ instead, where you can also say its pin is in
+ the wrong place.
  (pin) Harbour lamp, Public art, 40 yd away
                            [This is the one]
  WHICH LAYER
- Choose the one it fits best. The person who
- checks it can change it.
+ Choose the best fit. The person who checks it
+ can change this.
  ( ) (glyph) Public art    one-line description
  ( ) (glyph) Plaques       one-line description
  ...
- ( ) I am not sure
- Some layers come from one collection...
+ ( ) I'm not sure
+ Some layers come from a single collection...
  Name [                                    ]
- As it reads on the place, or what people call it.
+ As written on the place, or what people call it.
  What it is, and how to find it
  [                                         ]
  Seen on   Today, 10 December 2026  [Change date]
- Only what you saw yourself. Do not copy from
- other maps, books or websites.
- [x] Mark it visited when it is on the map
+ Only write what you saw yourself. Don't copy
+ from other maps, books or websites.
+ [x] Mark it as visited once it's on the map
  [ Send ]
 ```
 
@@ -3222,20 +3223,20 @@ box the bar shows `pick.out_of_area` and Use this position is disabled. Back fro
 |---|---|
 | `title` | Add a place |
 | `where_head` | Where it is |
-| `where_gps` | From your phone's position, GPS ±{n} m. |
-| `where_map` | Placed by hand on the map. |
+| `where_gps` | Your phone's position, GPS ±{n} m. |
+| `where_map` | Chosen on the map. |
 | `where_change` | Change |
 | `near_head` | Already on the map nearby |
-| `near_hint` | Is it one of these? Then log a visit there instead: you can say its pin is in the wrong place. |
+| `near_hint` | Is it one of these? If so, log a visit there instead, where you can also say its pin is in the wrong place. |
 | `near_row` | {name}, {layer}, {distance} away |
 | `near_same` | This is the one |
 | `near_mine` | You added this |
 | `near_none` | Nothing on the map within {distance}. |
 | `same_snack` | Tap "Log a visit" to say what you found, or that its pin is in the wrong place. |
 | `layer_head` | Which layer |
-| `layer_hint` | Choose the one it fits best. The person who checks it can change it. |
-| `layer_unsure` | I am not sure |
-| `layer_closed` | Some layers come from one collection, such as listed buildings or one artist's works, and are not open to new places. |
+| `layer_hint` | Choose the best fit. The person who checks it can change this. |
+| `layer_unsure` | I'm not sure |
+| `layer_closed` | Some layers come from a single collection, such as listed buildings or one artist's works, so you can't add places to them. |
 | `what.artwork` | Sculptures, statues and installations in public places. Not murals. |
 | `what.prehistoric` | Stone circles, henges, dolmens and standing stones. |
 | `what.wells` | Holy wells, healing springs and saints' wells. |
@@ -3245,39 +3246,39 @@ box the bar shows `pick.out_of_area` and Use this position is disabled. Back fro
 | `what.trees` | Named, ancient or otherwise notable trees. |
 | `what.caves` | Show caves and show mines, and named caves and potholes. |
 | `what.rocks` | Glacial erratics, tors, natural arches, sea stacks, limestone pavements, fossil sites and other geology worth a look. |
-| `what.plaques` | Blue, green and other plaques that remember a person or an event. |
+| `what.plaques` | Blue, green and other plaques commemorating a person or an event. |
 | `what.warmemorials` | Cenotaphs, crosses, statues, plaques and rolls of honour to those who died in war. |
 | `what.ghostsigns` | Faded hand-painted advertisements on walls. |
 | `what.museums` | Museums and public galleries. |
-| `layer_need` | Choose a layer, or "I am not sure". |
+| `layer_need` | Choose a layer, or "I'm not sure". |
 | `name_label` | Name |
-| `name_hint` | As it reads on the place, or what people call it. |
+| `name_hint` | As written on the place, or what people call it. |
 | `name_bad` | Use 2 to 120 characters, with no web or email address. |
 | `note_label` | What it is, and how to find it |
-| `note_placeholder` | What you saw, what it looks like, where exactly it stands… |
-| `note_short` | Say a little more: at least 10 characters. |
+| `note_placeholder` | What you saw, what it looks like, exactly where it is… |
+| `note_short` | Please write a bit more (at least 10 characters). |
 | `note_left` | {n} left |
-| `note_warn` | Your note is shown with the place once it is accepted, and may be edited first. Do not include names, phone numbers or addresses. |
+| `note_warn` | Once the place is accepted, your note is shown with it, and it may be edited first. Don't include names, phone numbers or addresses. |
 | `day_label` | Seen on |
 | `fix_send` | Send my phone's position with this place |
 | `fix_hint` | Your phone's position (GPS ±{n} m) helps the person who checks it. Only they see it. |
-| `fix_none` | Your phone has no recent position, so none is sent. |
-| `own_line` | Only what you saw yourself. Do not copy from other maps, books or websites. |
-| `also_visited` | Mark it visited when it is on the map |
+| `fix_none` | Your phone doesn't have a recent position, so none will be sent. |
+| `own_line` | Only write what you saw yourself. Don't copy from other maps, books or websites. |
+| `also_visited` | Mark it as visited once it's on the map |
 | `send` | Send |
-| `saved` | Place saved. It is on your map, waiting to be checked. |
+| `saved` | Place saved. It's on your map, waiting to be checked. |
 | `saved_offline` | Place saved. It will be sent when you have a connection. |
 | `discard_title` | Throw this place away? |
-| `discard_body` | You have not sent it. |
+| `discard_body` | You haven't sent it yet. |
 | `discard_drop` | Throw it away |
 | `discard_back` | Carry on |
 | `signin_needed` | Sign in to add a place. |
-| `noserver` | Adding places is not switched on in this copy of the app. |
-| `limit.day` | You have sent 10 places today. This one is kept and sent tomorrow. |
-| `limit.pending` | You have 20 places waiting to be checked. This one is kept and sent when some have been checked. |
-| `limit.total` | You have added 500 places. Remove some to send more. |
-| `err.exists` | You have already added a place with this name here. |
-| `err.invalid` | This place could not be sent: {reason}. |
+| `noserver` | Adding places isn't switched on in this copy of the app. |
+| `limit.day` | You've sent 10 places today. This one will be saved and sent tomorrow. |
+| `limit.pending` | You have 20 places waiting to be checked. This one will be saved and sent once some have been checked. |
+| `limit.total` | You've added 500 places. Remove some to send more. |
+| `err.exists` | You've already added a place with this name here. |
+| `err.invalid` | This place couldn't be sent: {reason}. |
 | `send_again` | Send again |
 
 **The agreement for places** (new-places.md section 6; I-44). Words:
@@ -3286,9 +3287,9 @@ box the bar shows `pick.out_of_area` and Use this position is disabled. Back fro
 |---|---|
 | `title` | Before you add a place |
 | `check` | Every place is checked by the person who looks after the map before anyone else sees it. |
-| `public` | A place that is accepted joins the map for everyone, marked as added through Interesting Rocks. Your name is not shown. |
-| `licence` | Its name, its position and your note are published under "Creative Commons Zero" (CC0): anyone may use them for anything. That cannot be taken back for copies already made. |
-| `means` | Your note says what the place is and how to find it, and is shown with the place. The person who checks the place may edit it first. If you put the place by hand, where your phone was is never published. |
+| `public` | Once accepted, the place goes on the map for everyone, marked as added through Interesting Rocks. Your name isn't shown. |
+| `licence` | Its name, its position and your note are published under "Creative Commons Zero" (CC0): anyone can use them for anything. This can't be undone for copies already made. |
+| `means` | Your note says what the place is and how to find it, and is shown with the place. The person who checks the place may edit your note first. If you choose the spot on the map, where your phone was is never published. |
 | `promise_head` | By sending a place you confirm that: |
 | `promise_own` | you have seen it yourself; |
 | `promise_copy` | nothing you send is copied from another map, book or website; |
@@ -3333,14 +3334,14 @@ screen and its words. The form is `LAYER.COMMENT`, full height, over the card, s
  [x] Add a comment
  On Sheepfold at Rydal
  Your comment
- [ What it is like now, how to find it,    ]
+ [ What it's like now, how to find it,     ]
  [ what to look out for…                   ]
                      (counter, under 100 left)
- Checked before anyone else sees it. Leave out
- names, phone numbers, and email or web addresses.
- If it is used, everyone can see it on this
- place with your name, Jo, and the day, under
- CC BY-SA 4.0.
+ It's checked before anyone else sees it. Leave
+ out names, phone numbers, and email or web
+ addresses. If it's used, everyone will see it
+ on this place with your name (Jo) and the date,
+ under CC BY-SA 4.0.
  [ Send ]
 ```
 
@@ -3363,26 +3364,26 @@ photo agreement, when it is next shown, is filled in from this one. The name is 
 | `title` | Add a comment |
 | `about` | On {place} |
 | `label` | Your comment |
-| `placeholder` | What it is like now, how to find it, what to look out for… |
-| `hint` | Checked before anyone else sees it. Leave out names, phone numbers, and email or web addresses. |
+| `placeholder` | What it's like now, how to find it, what to look out for… |
+| `hint` | It's checked before anyone else sees it. Leave out names, phone numbers, and email or web addresses. |
 | `left` | {n} left |
 | `over` | {n} too many |
-| `short` | Write a little more. |
-| `public` | If it is used, everyone can see it on this place with your name, {name}, and the day, under CC BY-SA 4.0. |
+| `short` | Please write a bit more. |
+| `public` | If it's used, everyone will see it on this place with your name ({name}) and the date, under CC BY-SA 4.0. |
 | `send` | Send |
-| `saved` | Comment saved. It is checked before anyone else sees it. |
+| `saved` | Comment saved. It will be checked before anyone else sees it. |
 | `saved_offline` | Comment saved. It will be sent when you have a connection. |
 | `discard_title` | Throw this comment away? |
-| `discard_body` | You have not sent it. |
+| `discard_body` | You haven't sent it yet. |
 | `discard_drop` | Throw it away |
 | `discard_back` | Carry on |
 | `signin_needed` | Sign in to add a comment. |
-| `limit.day` | You have sent 10 comments today. This one is kept and sent tomorrow. |
-| `limit.pending` | You have 20 comments waiting to be checked. This one is kept and sent when some have been checked. |
+| `limit.day` | You've sent 10 comments today. This one will be saved and sent tomorrow. |
+| `limit.pending` | You have 20 comments waiting to be checked. This one will be saved and sent once some have been checked. |
 | `limit.per_place` | You have 5 comments on this place. Remove one to add another. |
-| `limit.total` | Your account holds 500 comments. Remove some to send more. |
-| `err.exists` | You have already sent this comment on this place. |
-| `err.invalid` | This comment could not be sent: {reason}. |
+| `limit.total` | You have 500 comments on your account. Remove some to send more. |
+| `err.exists` | You've already sent this comment on this place. |
+| `err.invalid` | This comment couldn't be sent: {reason}. |
 
 **The agreement for comments** (comments.md sections 2.3, 5 and 6; I-48, I-49). The name's rule words are
 `photo_agree.name_bad`. Words:
@@ -3391,12 +3392,12 @@ photo agreement, when it is next shown, is filled in from this one. The name is 
 |---|---|
 | `title` | Before your first comment |
 | `check` | Every comment is checked by the person who looks after the map before anyone else sees it. |
-| `licence` | A comment that is used is shown to everyone on its place with your name and the day, under the licence "Creative Commons Attribution-ShareAlike 4.0" (CC BY-SA 4.0). |
-| `means` | Anyone may then copy and use it, if they credit you and share what they make from it under the same licence. That cannot be taken back for copies already made. |
+| `licence` | If your comment is used, everyone will see it on the place with your name and the date, under the licence "Creative Commons Attribution-ShareAlike 4.0" (CC BY-SA 4.0). |
+| `means` | Anyone can then copy and use it, as long as they credit you and share what they make from it under the same licence. This can't be undone for copies already made. |
 | `remove` | You can remove your comment from Interesting Rocks at any time. |
 | `promise_head` | By sending a comment you confirm that: |
 | `promise_own` | the words are your own, not copied from somewhere else; |
-| `promise_people` | it gives no one's name, address or other details without their agreement; |
+| `promise_people` | it doesn't give anyone's name, address or other details without their agreement; |
 | `promise_rules` | it follows the rules for comments. |
 | `rules_link` | Read the rules |
 | `licence_link` | Read the licence |
