@@ -716,3 +716,6 @@ the positions the alerts already use. No answer in the Console changes with it:
   activity recognition is used or asked for (`trips.md`, D-TRIP-19).
 - **Content rating, App access.** Not changed.
 - **Privacy policy.** Not changed: the notice already says alerts are worked out on the phone.
+
+Sent to Google with the release at 06:59 UTC on 11 December 2026 and published at 07:08 on production and open
+testing; the Console asked for no declaration and raised nothing (`play-release.md`).

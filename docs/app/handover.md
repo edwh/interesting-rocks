@@ -1,7 +1,7 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-11 December 2026, 06:38 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
+11 December 2026, 07:10 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
 first; the sections after it are the day's history and say when each was true.
 
 ## In one paragraph
@@ -23,16 +23,22 @@ pushed as `main` of the private repository (remote `app`). No advertisement is s
 approved the firm's advertising account, and until it does its consent kit offers no form for the app, so the app
 asks Google for nothing and the strip shows the app's own line.
 
-## Where it stands now (11 December, 06:38)
+## Where it stands now (11 December, 07:10)
+
+**Version 0.7.0 ("Quiet when I am driving") is on Google Play since 07:08 on 11 December and with Apple for
+review since 06:59** (item 3b of "Next" below; `requirements.md`, reading 37; decision I-63). Google Play:
+production and open testing, all 178 countries, sent at 06:59 and reviewed in 9 minutes, nothing raised
+(`play-release.md`). Apple: build 70000.373 (the sixteenth Mac run), to be released automatically
+(`ios-release.md`); a read-only watch runs every five minutes. The server is at 0.7.0 since 06:35 (redeploy 13).
+The whole local gate passed on its source at 06:29, and its signed Android release passed a seven-step check on
+the emulator against the live server (the update over 0.6.1 keeps the stored choice under the new name). No store
+answer changed. Until Apple approves, iPhones and iPads have 0.6.1.
 
 **Version 0.6.1 is live on both stores** (the corrections of review 4; item 3a of "Next" below;
-`requirements.md`, reading 38): Google Play since 02:19 on 11 December (production and open testing, all 178
-countries; sent at 02:05, reviewed in 14 minutes, nothing raised; `play-release.md`), the App Store since 02:54
-(build 60100.370, the fifteenth Mac run; submitted at 02:05, approved in 49 minutes, nothing raised;
-`ios-release.md`). The server has run 0.6.1 with every correction since 01:27. The whole local gate passed on its
-source at 01:42, and its signed Android release passed a nine-step check on the emulator against the live server at
-02:04. After the update each person is asked the rules and their credit name once more (decision I-59). What
-follows was written for 0.6.0 and holds for 0.6.1 but for the corrections.
+`requirements.md`, reading 38): Google Play since 02:19 on 11 December, the App Store since 02:54 (build
+60100.370, the fifteenth Mac run; `ios-release.md`). After that update each person is asked the rules and their
+credit name once more (decision I-59). What follows was written for 0.6.0 and holds for 0.6.1 and 0.7.0 but for
+those changes.
 
 **Live.** Android 0.6.0 on Google Play: production, open testing and internal testing, published at 21:34 on 10
 December (0.5.0 at 16:54, 0.4.0 at 12:11, 0.3.2 at 06:34, 0.3.1 at 05:09; `play-release.md`; Google's Deep links page says "All links working"). iPhone and iPad 0.6.0,
@@ -381,8 +387,8 @@ the browser was signed out, and is not to be started again until the owner has s
      real Android service on the emulator in every part (wobbling walks told at 81, 83 and 89 m). Merged at af0e461;
      the whole local gate passed on aa07929 at 06:29; the server is at 0.7.0 since 06:35 (redeploy 13, private
      `hosting.md`); the signed Android release is built (`build/releases/0.7.0/`); its check on the emulator against
-     the live server (agent `photos-emulator`), the Play release (agent `play-031`: prepared, held for "send") and
-     the iPhone build (the sixteenth Mac run) are running. No store answer changes (`store/play-declarations.md`
+     the live server passed (seven steps); Google Play published it at 07:08; Apple has had it for review since
+     06:59. No store answer changes (`store/play-declarations.md`
      section 23, `store/app-store.md` section 17). What a first real drive should show: whether the latch lets go
      between lights on Android in town; what speed a phone states on Wi-Fi and cell positions in a car; how long the
      line stays after parking.
