@@ -25,7 +25,8 @@ import (
 
 // Photos from people, build step 2 of docs/app/design/photos.md (section 6.2): E29 upload, E30 and E31 own photos,
 // E32 removal, E33 a place's photos, E35 the public files. The rules and the store are in package photo; this file
-// decodes, calls and encodes. With PHOTOS_ENABLED empty none of these routes exists (404) and PHOTO_DIR is not used.
+// decodes, calls and encodes. With PHOTOS_ENABLED empty none of these routes exists (404); PHOTO_DIR is then only read
+// by the daily prune and by account deletion, to delete what is left from a time photos were on.
 func init() {
 	RegisterLimiter("photo_user", fixed(10, 1.0/60))
 	RegisterFeature("photos", func(s *Server) []Route {
@@ -46,10 +47,10 @@ func init() {
 		}
 	})
 	RegisterLimiter("flag_device", fixed(10, 10.0/3600))
+	// The prune runs whatever PHOTOS_ENABLED says (finding P6 of the review of 10 December 2026): rows, reports and
+	// files left from a time photos were on are deleted as the privacy notice promises. On a server that never had
+	// photos every part finds nothing; a missing PHOTO_DIR is read as empty and never made.
 	RegisterPrune("photos", func(ctx context.Context, s *Server) error {
-		if !s.Cfg.PhotosEnabled {
-			return nil
-		}
 		return s.prunePhotos(ctx)
 	})
 }

@@ -30,10 +30,9 @@ func init() {
 			{Pattern: "POST /v1/comments/{key}/flags", Who: Device, BodyCap: 4 << 10, Limits: []Limit{{"flag_device", ByDevice}}, Handler: s.flagComment},
 		}
 	})
+	// The prune runs whatever COMMENTS_ENABLED says (finding P6 of the review of 10 December 2026), so rows and reports
+	// left from a time comments were on go as the privacy notice promises.
 	RegisterPrune("comments", func(ctx context.Context, s *Server) error {
-		if !s.Cfg.CommentsEnabled {
-			return nil
-		}
 		expired, removed, flags, err := comments.Prune(ctx, s.DB, s.Clock.Now())
 		s.log.Info("pruned", "step", "comments", "expired", expired, "removed_rows", removed, "flags", flags)
 		return err

@@ -250,7 +250,8 @@ At 2000 MB the budget holds about 2,000 accepted photos (about 1 MB each for bot
 
 ### 6.7 Settings, backups, deletion, export, the place card
 
-- **Settings** (server.md 12): `PHOTOS_ENABLED` (empty: off; E29 to E37 answer 404 and the app hides photos),
+- **Settings** (server.md 12): `PHOTOS_ENABLED` (empty: off; E29 to E37 answer 404 and the app hides photos; the daily
+  prune and account deletion still delete rows, reports and files left from a time photos were on),
   `PHOTO_DIR` (`$STATE_DIR/photos`), `PHOTO_BUDGET_MB` (2000), `PHOTO_MIN_FREE_MB` (2048), `PHOTO_AGREEMENT` (1),
   `MAX_PHOTO_UPLOADS` (2). Refused at start: `PHOTO_DIR` not writable when enabled.
 - **Backups.** The daily database backup covers the rows. The files are not copied on the machine (the same disk, a

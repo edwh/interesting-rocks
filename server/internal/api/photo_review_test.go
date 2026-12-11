@@ -721,7 +721,7 @@ func TestPhotoFlags(t *testing.T) {
 }
 
 func TestPhotoReviewOff(t *testing.T) {
-	t.Run("SV-PHOTO-03 with PHOTOS_ENABLED empty the review of photos does not exist: its routes are 404, /review has no photo tabs, the notice counts no photos and writes no photo state, the prune and the export do nothing new [REQ-22]", func(t *testing.T) {
+	t.Run("SV-PHOTO-03 with PHOTOS_ENABLED empty the review of photos does not exist: its routes are 404, /review has no photo tabs, the notice counts no photos and writes no photo state, the export adds nothing new, the prune still keeps the notice's promises and makes no folder [REQ-22]", func(t *testing.T) {
 		h, rv := noticeHarness(t)
 		a := rkAccount(h, alice)
 		for _, c := range [][2]string{{"GET", "/v1/review/photos"}, {"GET", "/v1/review/flags"}, {"POST", "/v1/review/photos/decisions"},
@@ -754,8 +754,10 @@ func TestPhotoReviewOff(t *testing.T) {
 		if err := h.Server.Prune(context.Background()); err != nil {
 			t.Fatal(err)
 		}
-		if n := h.SQLInt("SELECT count(*) FROM photos WHERE state = 'pending'"); n != 1 {
-			t.Fatal("off: the prune expired a photo")
+		// The prune runs whatever the switch says (finding P6 of the review of 10 December 2026): a row left from a time
+		// photos were on expires as the notice promises, and no folder is made for it.
+		if n := h.SQLInt("SELECT count(*) FROM photos WHERE state = 'expired'"); n != 1 {
+			t.Fatal("off: the prune did not expire a photo waiting 100 days")
 		}
 		if _, err := os.Stat(h.Cfg.PhotoDir); !os.IsNotExist(err) {
 			t.Fatal("off: the prune made the photo folder")

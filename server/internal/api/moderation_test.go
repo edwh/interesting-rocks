@@ -3,6 +3,9 @@ package api_test
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -63,6 +66,107 @@ func acceptedComment(t *testing.T, h *testutil.Harness, rv, d testutil.Device, n
 	k := written(t, h, d, n, "text", fmt.Sprintf("A comment numbered %d", n))
 	decideComment(t, h, rv, k, "accept", "")
 	return k
+}
+
+// switchOff turns a feature off and restarts the server over the same database and folders.
+func switchOff(h *testutil.Harness, photos, comments bool) {
+	h.T.Helper()
+	if photos {
+		h.Cfg.PhotosEnabled = false
+	}
+	if comments {
+		h.Cfg.CommentsEnabled = false
+	}
+	h.Restart()
+}
+
+// noWarnings fails when the server logged a warning or an error.
+func noWarnings(t *testing.T, h *testutil.Harness) {
+	t.Helper()
+	if l := h.Logs.String(); strings.Contains(l, `"level":"WARN"`) || strings.Contains(l, `"level":"ERROR"`) {
+		t.Fatalf("the server warned:\n%s", l)
+	}
+}
+
+func TestModeration_CleanUpWhateverTheSwitches(t *testing.T) {
+	t.Run("SV-PHOTO-34 with PHOTOS_ENABLED emptied after use, the routes are 404 but account deletion still deletes the photo files, and the daily prune still expires, deletes removed rows and decided reports, and sweeps orphan files; a server that never had photos neither fails nor warns [REQ-22] [REQ-14]", func(t *testing.T) {
+		h, rv := moderationHarness(t)
+		a := rkAccount(h, alice)
+		b := rkAccount(h, bob)
+		ka := uploadKey(t, h, a, 1)
+		kPending := uploadKey(t, h, b, 2)
+		kKept := uploadKey(t, h, b, 3)
+		uploadKey(t, h, b, 4)
+		decidePhoto(t, h, rv, kKept, "accept", "")
+		flagBy(h, reporterIn(h, 11, ""), kKept, map[string]any{"reason": "other", "note": "Words of a reporter"})
+		decidePhoto(t, h, rv, kKept, "keep", "")
+		if r := h.Do("DELETE", "/v1/photos/"+photoID(4), b.Token, nil); r.Status != 200 {
+			t.Fatalf("remove: %d", r.Status)
+		}
+		orphan := filepath.Join(photoDir(h), "files", "AAAAAAAAAAAAAAAAAAAAAA-d.jpg")
+		if err := os.WriteFile(orphan, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		old := time.Now().Add(-2 * time.Hour)
+		os.Chtimes(orphan, old, old)
+
+		switchOff(h, true, false)
+		if r := h.Do("GET", "/v1/me/photos", b.Token, nil); r.Status != 404 {
+			t.Fatalf("off: E30 %d", r.Status)
+		}
+		deleteAccountOf(t, h, a)
+		if n := filesOf(t, h, ka); n != 0 {
+			t.Fatalf("off: %d files of a deleted account's photo left", n)
+		}
+		h.Clock.Advance(181 * 24 * time.Hour)
+		if err := h.Server.Prune(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if h.SQLInt("SELECT count(*) FROM photos WHERE key = ? AND state = 'expired'", kPending) != 1 || filesOf(t, h, kPending) != 0 {
+			t.Fatal("off: a photo waiting 181 days did not expire, or kept its files")
+		}
+		if h.SQLInt("SELECT count(*) FROM photos WHERE state = 'removed'") != 0 || h.SQLInt("SELECT count(*) FROM photo_flags") != 0 {
+			t.Fatal("off: a removed row or a decided report outlived its time")
+		}
+		if _, err := os.Stat(orphan); !os.IsNotExist(err) {
+			t.Fatal("off: an orphan file was not swept")
+		}
+
+		never := testutil.New(t)
+		if err := never.Server.Prune(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		noWarnings(t, never)
+		if _, err := os.Stat(never.Cfg.PhotoDir); !os.IsNotExist(err) {
+			t.Fatal("the prune made a photo folder")
+		}
+	})
+
+	t.Run("SV-COMMENT-17 with COMMENTS_ENABLED emptied after use, the routes are 404 but the daily prune still expires, deletes removed rows and decided reports [REQ-22] [REQ-14]", func(t *testing.T) {
+		h, rv := moderationHarness(t)
+		h.Clock.Set(time.UnixMilli(readCommentFx(t).NowMs))
+		a := rkAccount(h, alice)
+		kKept := acceptedComment(t, h, rv, a, 1)
+		flagComment(h, reporterIn(h, 11, ""), kKept, map[string]any{"reason": "other", "note": "Words of a reporter"})
+		decideComment(t, h, rv, kKept, "keep", "")
+		written(t, h, a, 2, "text", "Waiting words", "placeId", "goldsworthy-13")
+		written(t, h, a, 3, "text", "Removed words", "placeId", "goldsworthy-14")
+		h.Do("DELETE", "/v1/comments/"+commentID(3), a.Token, nil)
+
+		switchOff(h, false, true)
+		if r := h.Do("GET", "/v1/me/comments", a.Token, nil); r.Status != 404 {
+			t.Fatalf("off: E47 %d", r.Status)
+		}
+		h.Clock.Advance(181 * 24 * time.Hour)
+		if err := h.Server.Prune(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if h.SQLInt("SELECT count(*) FROM comments WHERE id = ? AND state = 'expired'", commentID(2)) != 1 ||
+			h.SQLInt("SELECT count(*) FROM comments WHERE state = 'removed'") != 0 || h.SQLInt("SELECT count(*) FROM comment_flags") != 0 {
+			t.Fatal("off: the comments prune did not run")
+		}
+		noWarnings(t, h)
+	})
 }
 
 func TestModeration_NoOpenReportsLeft(t *testing.T) {

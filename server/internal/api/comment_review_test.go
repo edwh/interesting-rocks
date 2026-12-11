@@ -494,7 +494,7 @@ func TestCommentPrivacy(t *testing.T) {
 		}
 	})
 
-	t.Run("SV-COMMENT-13 the prune: pending 90 days becomes expired with its text kept; decided reports go after 180 days, open ones stay; with comments off nothing changes [REQ-22][REQ-14]", func(t *testing.T) {
+	t.Run("SV-COMMENT-13 the prune: pending 90 days becomes expired with its text kept; decided reports go after 180 days, open ones stay; with comments off the prune still runs [REQ-22][REQ-14]", func(t *testing.T) {
 		h, rv := commentReviewHarness(t)
 		a := rkAccount(h, alice)
 		k1 := written(t, h, a, 1, "text", "Old words.")
@@ -535,8 +535,9 @@ func TestCommentPrivacy(t *testing.T) {
 		if err := off.Server.Prune(t.Context()); err != nil {
 			t.Fatal(err)
 		}
-		if n := off.SQLInt("SELECT count(*) FROM comments WHERE state IN ('pending','removed')"); n != 2 {
-			t.Fatal("comments off: the prune changed comments")
+		// The prune runs whatever the switch says (finding P6 of the review of 10 December 2026).
+		if n := off.SQLInt("SELECT count(*) FROM comments WHERE state IN ('pending','removed')"); n != 0 || off.SQLInt("SELECT count(*) FROM comments WHERE state = 'expired'") != 1 {
+			t.Fatal("comments off: the prune did not keep the promises of the notice")
 		}
 	})
 
