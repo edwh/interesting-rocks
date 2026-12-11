@@ -100,6 +100,7 @@ class RandomWalkPropertyTest {
             if (Math.abs(lat - lat0) > sc.spanLat) lat = lat0 + (rand.next() - 0.5) * sc.spanLat
             if (Math.abs(lon - lon0) > sc.spanLon) lon = lon0 + (rand.next() - 0.5) * sc.spanLon
             elapsed += if (rand.next() < 0.03) 0 else 1000 + Math.floor(rand.next() * 119000).toLong()
+            if (rand.next() < 0.02) elapsed += 120000 + Math.floor(rand.next() * 600000).toLong() // a gap of 2 to 12 minutes (review 5, L7)
             if (rand.next() < 0.002) skew += 20L * 3600 * 1000 + Math.floor(rand.next() * 5 * 24 * 3600 * 1000).toLong()
             val acc = rand.next()
             val accuracy: Double? = if (acc < 0.05) null else if (acc < 0.15) 70.0 else if (acc < 0.5) 20.0 else 40.0
@@ -139,11 +140,14 @@ class RandomWalkPropertyTest {
     // for high accuracy is a bounded burst; level 0 with no position ends after 120 s) and FA-02 (such a call that is not a
     // movement does what the silence rule had due): the requests changed, the alerts did not. Regenerated again for the
     // driving latch (policy version 2, trips.md 6.2): one fix in ten of these walks states 7 to 17 m/s, so the latch
-    // holds some alerts back (588, 54 and 552 alerts before it).
+    // holds some alerts back (588, 54 and 552 alerts before it). Regenerated for the latch as corrected after review 5
+    // (decision I-63), with gaps of 2 to 12 minutes added to the walk (L7; about 30% of its fixes state no speed): the
+    // walk is no longer the same walk, so the counts are not comparable with the ones before. CU-ALERT-250 checks that the
+    // latch begins, and ends both by a walk and by the five minutes, in each of the three.
     private val scenarios = listOf(
-        Scenario("dense", 400, 0.014, 0.022, 20260614, "362474664646ad1e8900034c5483762da31a59fbe012642b97294177d11e0653", 569),
-        Scenario("sparse", 150, 0.06, 0.09, 7, "1dbc5cff9982dbd21cc670c9a563a559e2213b6e1c0cb06221ec3d2d1418a8e5", 51),
-        Scenario("dense, other seed", 400, 0.014, 0.022, 99, "8ad8bda3bada6b0f87e96d0a978ae5827fa7885471d7d1eb947e3d9260bbd2d3", 538),
+        Scenario("dense", 400, 0.014, 0.022, 20260614, "4f0408a764d7f7b07434eebff08a8e5f54ffa5ebd0b7cf260ce5af95f550d219", 668),
+        Scenario("sparse", 150, 0.06, 0.09, 7, "d80e4d5bde45d277116e40f3fb617f8f16039e335495788dcfe0128273fd980b", 41),
+        Scenario("dense, other seed", 400, 0.014, 0.022, 99, "997c6f73154173c9951ff90acd05e2f3994f9708d75192abfccb54703613b3c6", 675),
     )
 
     @Test

@@ -100,6 +100,7 @@ function run(sc: Scenario): { digest: string; alerts: number } {
     if (Math.abs(lat - lat0) > sc.spanLat) lat = lat0 + (rand() - 0.5) * sc.spanLat
     if (Math.abs(lon - lon0) > sc.spanLon) lon = lon0 + (rand() - 0.5) * sc.spanLon
     elapsed += rand() < 0.03 ? 0 : 1000 + Math.floor(rand() * 119000)
+    if (rand() < 0.02) elapsed += 120000 + Math.floor(rand() * 600000)
     if (rand() < 0.002) skew += 20 * 3600 * 1000 + Math.floor(rand() * 5 * 24 * 3600 * 1000)
     const acc = rand()
     const f: Fix = {
