@@ -181,6 +181,20 @@ release is built unsigned and Gradle says so.
   what belongs in each." No errors; the same two warnings. Held until the release build had been checked on the
   emulator against the live server, then **sent to Google for review at 21:10 UTC**: exactly the two releases; quick
   checks passed by 21:11; **approved and published at 21:34**, twenty-three minutes after it was sent.
+- Version 0.6.1, version code 60100, 11 December 2026: a correction release carrying the app's fixes from the review
+  of content from people (`docs/app/reviews/review-4-content-from-people.md`). Bundle SHA-256
+  `9658ea62efbb69a76529c28b8a8e78fd8e51b85aa34bfac678bf3cceebb7296a`, checked before upload; the same permissions as
+  0.6.0, and nothing declared changed; the Console asked for no declaration. Uploaded once, to internal testing, rolled
+  out at 01:48 UTC; added from the library to open testing and production at 100% (production "Available in all
+  targeted countries", all 178, unchanged). Release name "0.6.1 (60100)", notes (en-GB): "Corrections. On a phone that
+  more than one person uses, each person now has their own credit name and their own visit logs kept for later. Photos
+  added to a visit log are no longer lost if the app closes while saving. After this update the app asks you for the
+  rules and your credit name once more." No errors; the same two warnings. Held until the release build had been
+  checked on the emulator against the live server, then **sent to Google for review at 02:05 UTC**: exactly the two
+  releases; quick checks passed by 02:06; **approved and published at 02:19**, fourteen minutes after it was sent.
+  Install figures that night: the dashboard showed a dash for installs, install base, device acquisitions, first opens
+  and monthly active devices ("Data is not yet available. It will be ready soon."), Statistics said "Data unavailable"
+  for the last 28 days, and the production track "0 installs".
 
 ## The sign-in link opens the app (decision I-39, from version 0.3.1)
 
