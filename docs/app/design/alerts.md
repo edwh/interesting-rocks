@@ -205,6 +205,10 @@ export interface AlertStatus {
   lastExit: { atMs: number; reason: 'user_requested' | 'system' | 'crash' | 'permission_change' | 'other' } | null;
   dataVersion: string | null;
   engineVersion: number;
+  // true exactly when step 10 (4.4) would answer 'speed' for the engine's present state: not includeVehicles, and the
+  // smoothed speed over the gate or the driving latch on (trips.md 6.2). Not "the last decision was 'speed'": a coarse,
+  // stale or jumped fix in the middle of a drive leaves it true. False unless exploring runs.
+  quietForSpeed: boolean;
 }
 
 export interface IrAlertsPlugin {
@@ -549,6 +553,8 @@ onFix(f):
 10. if not settings.includeVehicles and ((speedSmooth != null and speedSmooth > speedGateMps (6.0)) or driving):
        streak = {}; return none('speed') with plan.
     Nothing is marked told while quiet, so a place passed while driving can still be told later on foot.
+    Both engines expose the condition of step 10 as a read-only `quietForSpeed`, which `AlertStatus.quietForSpeed`
+    reports (the Kotlin status, and the while-open session for the card of S-16).
 11. candidates: box = box(f, decisionBoxM (350)); for each record in the box:
        a. eligible(record)                                  (section 4.5, cheap: no database read)
        b. r = radius(record)                                (section 4.6)

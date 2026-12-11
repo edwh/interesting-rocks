@@ -701,10 +701,12 @@ minutes and then reports walking pace. Cycling (D-TRIP-18): the gate as now; onl
 mode, which is how alerts work on an iPhone and iPad and in the browser (alerts.md 9; decision I-22). So the slice
 reaches every platform.
 
-**The status line.** `AlertStatus` (`core/src/ports/alerts.ts`) gains `quietForSpeed: boolean`, true while the
-engine's last decision was `none('speed')`: written by the Kotlin status (`WireJson`), and by the browser and iPhone
-adapters from the while-open session's `lastReason`. S-16 shows `alerts.status_driving` in the running card while it
-is true.
+**The status line.** `AlertStatus` (`core/src/ports/alerts.ts`) gains `quietForSpeed: boolean`, true exactly when
+step 10 would answer `speed` for the engine's present state (each engine's read-only `quietForSpeed`), not "the last
+decision was `speed`", which a coarse, stale or jumped fix in the middle of a drive would interrupt. The Kotlin status
+(`WireJson`) reports it while exploring runs; in the while-open mode, whose browser and iPhone adapters always report
+the off status, the session reports it and the alerts controller hands it to the card. S-16 shows
+`alerts.status_driving` in the running card (and under `status.open` in the while-open mode) while it is true.
 
 ### 6.3 New trace fixtures (alerts.md 4.9; both languages)
 
