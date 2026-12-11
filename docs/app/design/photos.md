@@ -279,7 +279,9 @@ At 2000 MB the budget holds about 2,000 accepted photos (about 1 MB each for bot
 
 - **On the card** (S-08): the photo block shows the data's own photos first (up to four, as now), then people's
   accepted photos from E33 (up to eight), newest first, as one carousel with one counter. People's photos by an author
-  the person has hidden are left out. The credit line uses the existing form `card.credit`, "Photo: {artist},
+  the person has hidden are left out, and so are the person's own (E33 holds their accepted photos too): known by the
+  server key of an own row of the place, and by that photo's author, they are drawn once, in "Your photos", and never
+  offered for a report or for hiding their sender (review 4). The credit line uses the existing form `card.credit`, "Photo: {artist},
   {licence}, via {host}": artist is the frozen credit name (no link), licence "CC BY-SA 4.0" linked to the deed, host
   `card.host.app` "Interesting Rocks" linked to `/rules`. This is REQ-13's "Photo: <name>, <licence>".
 - **Public name.** An account has no public name today: the review pages show a 6-character handle and nothing else is

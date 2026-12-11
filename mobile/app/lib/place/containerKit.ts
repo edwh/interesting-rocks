@@ -3,7 +3,10 @@
 // attached to an in-memory user store. Only tests import this file.
 import { reactive } from 'vue'
 import { FakeClock } from '@rocks/core/ports'
-import type { LayerRow, PhotoRow, PlaceCard, PlaceRow, PlacesInfo, PlacesStore } from '@rocks/core/ports'
+import type { LayerRow, PhotoRow, PlaceCard, PlaceRow, PlacesInfo, PlacesStore, UserStore } from '@rocks/core/ports'
+import { PhotoOutbox } from '@rocks/core/photos'
+import { MemoryPhotoFiles } from '~/lib/adapters/photoFiles/fake'
+import { FakeUpload } from '~/lib/adapters/upload/fake'
 import type { LatLon } from '@rocks/core/geo'
 import type { Units } from '@rocks/core/format'
 import { SERVICES_KEY } from '~/composables/useServices'
@@ -114,6 +117,8 @@ export async function makeContainerApp(
      * person's own comments are kept by a comment outbox over a user database in memory.
      */
     comments?: Partial<ServerApi['comments']>
+    /** With `photos`: the person's own photos are kept by a photo outbox over a user database in memory (for "Your photos"). */
+    myPhotos?: boolean
   } = {},
 ) {
   const clock = new FakeClock({ nowMs: NOW_MS })
@@ -152,11 +157,30 @@ export async function makeContainerApp(
     Object.defineProperty(access, 'comments', { get: () => comments, configurable: true })
     account.commentsOn = true
   }
+  let photos: PhotoOutbox | null = null
+  let photoStore: UserStore | null = null
+  if (o.photos && o.myPhotos) {
+    photoStore = await openUserStore(openWasmDb(await loadSqliteForTests(), { strict: true }), NOW_MS)
+    const quiet = { debug: () => undefined, info: () => undefined, warn: () => undefined, error: () => undefined }
+    photos = new PhotoOutbox({
+      store: photoStore,
+      files: new MemoryPhotoFiles(),
+      upload: new FakeUpload(),
+      api: access.api!,
+      clock,
+      log: quiet,
+      account: () => (account.signedIn ? 'acct-test' : null),
+      baseUrl: () => 'https://rocks.example.org/',
+      token: async () => null,
+      enabled: () => account.photosOn,
+    })
+    Object.defineProperty(access, 'photos', { get: () => photos, configurable: true })
+  }
   const mountOptions = {
     global: { plugins: [app.pinia], provide: { [SERVICES_KEY as symbol]: app.services, [ACCOUNT_ACCESS_KEY as symbol]: access } },
     attachTo: document.body,
   }
-  return { ...app, clock, db, user, marks, ...src, mountOptions, access, signInScreens, comments }
+  return { ...app, clock, db, user, marks, ...src, mountOptions, access, signInScreens, comments, photos, photoStore }
 }
 
 export type { PhotoRow }

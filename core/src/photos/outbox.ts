@@ -174,6 +174,17 @@ export class PhotoOutbox {
     return this.d.store.listMyPhotos({ account, ...o, states: ['waiting', 'sending', 'sent', 'failed'], limit: 200 })
   }
 
+  /**
+   * The server's keys of the signed-in person's own photos of a place, in every state (those being removed or removed too:
+   * a public list kept in memory may still hold them). The card leaves these out of people's photos (review 4).
+   */
+  async ownKeys(placeId: string): Promise<Set<string>> {
+    const account = this.d.account()
+    if (account === null) return new Set()
+    const rows = await this.d.store.listMyPhotos({ account, placeId, limit: 500 })
+    return new Set(rows.flatMap((r) => (r.serverKey === null ? [] : [r.serverKey])))
+  }
+
   /** One of the signed-in person's own photos, in a state they can see; null otherwise (another account's, removed, gone). */
   async one(clientId: string): Promise<MyPhotoRow | null> {
     const account = this.d.account()

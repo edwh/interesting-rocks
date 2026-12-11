@@ -8,6 +8,7 @@ import type { PlacePhotoItem, PlacePhotosResponse } from '@rocks/core/api'
 import { LAYER } from '@rocks/core/nav'
 import { t } from '@rocks/core/text'
 import { makeContainerApp } from '~/lib/place/containerKit'
+import { cleanPlacePhotos, withoutOwnPhotos } from '~/lib/photos/peoplePhotos'
 import { useAccountStore } from '~/stores/account'
 import { useSettingsStore } from '~/stores/settings'
 import { useUiStore } from '~/stores/ui'
@@ -120,6 +121,59 @@ describe('people\'s photos on the card (CT-PHOTO-04)', () => {
     await report.trigger('click')
     const ui = useUiStore()
     expect(ui.layers.at(-1)).toMatchObject({ kind: LAYER.FLAG, key: 'k1', props: { photoKey: 'k1', author: 'auth-a' } })
+  })
+})
+
+describe('one\'s own accepted photo among people\'s (review 4)', () => {
+  const OWN_ID = '01a2554f-7380-7a1b-9c2d-3e4f5a6b7c8d'
+  const answer: PlacePhotosResponse = { photos: [item('k-own', 'auth-me', 'Jo Bloggs'), item('k2', 'auth-b', 'Ben Hill')], day: '2026-12-09' }
+  async function withOwn(app: Awaited<ReturnType<typeof makeContainerApp>>, serverKey: string | null = 'k-own'): Promise<void> {
+    await app.photoStore!.insertMyPhoto({
+      clientId: OWN_ID,
+      account: 'acct-test',
+      reportClientId: null,
+      placeId: PLACE,
+      placeSnapshot: JSON.stringify({ id: PLACE }),
+      file: null,
+      record: null,
+      sha256: null,
+      state: 'sent',
+      ...(serverKey !== null ? { serverKey } : {}),
+      serverState: 'accepted',
+      createdAt: 1,
+    })
+  }
+
+  it('CT-PHOTO-08 one\'s own accepted photo, which the place\'s public photos also hold, is not drawn again among people\'s on the card, and the viewer offers no "Report this photo" on it [REQ-22][REQ-13]', async () => {
+    const s = e33(answer)
+    const app = await makeContainerApp({ photos: { place: s.place }, myPhotos: true })
+    await withOwn(app)
+    const w = mount(PlaceCardSheet, { props: { placeId: PLACE }, ...app.mountOptions })
+    wrappers.push(w)
+    await vi.waitFor(() => expect(s.calls).toEqual([PLACE]))
+    await flushPromises()
+    // the data's two, then Ben Hill's: the person's own is not among people's
+    expect(count(w)).toBe(t('card.photo_count', { i: 1, n: 3 }))
+    await next(w, 2)
+    expect(w.get('[data-testid=card-photo] img').attributes('src')).toBe('https://rocks.example.org/photos/k2-t.jpg')
+    const v = mount(PhotoViewer, { props: { placeId: PLACE, index: 0 }, ...app.mountOptions })
+    wrappers.push(v)
+    await vi.waitFor(() => expect(v.get('h2').text()).toBe(t('viewer.count', { i: 1, n: 3 })))
+    const srcs: string[] = []
+    for (let i = 0; i < 3; i++) {
+      srcs.push(v.get('[data-testid=viewer-photo]').attributes('src') ?? '')
+      if (v.find('[data-testid=viewer-report]').exists()) expect(srcs.at(-1)).toBe('https://rocks.example.org/photos/k2-d.jpg')
+      await v.get('[data-testid=viewer-next]').trigger('click')
+    }
+    expect(srcs.some((x) => x.includes('k-own'))).toBe(false)
+  })
+
+  it('AU-PHOTO-15 the person\'s own photos (by their key, and so their author) are left out of people\'s; the others stay in order; with none of their own nothing changes [REQ-22]', () => {
+    const list = cleanPlacePhotos({ photos: [item('k1', 'auth-a'), item('k-own', 'auth-me'), item('k2', 'auth-b'), item('k-own2', 'auth-me')], day: '2026-12-09' })
+    // a second own photo whose key this phone does not hold yet (its answer lost) goes with the first, by its author
+    expect(withoutOwnPhotos(list, new Set(['k-own'])).map((p) => p.key)).toEqual(['k1', 'k2'])
+    expect(withoutOwnPhotos(list, new Set()).map((p) => p.key)).toEqual(['k1', 'k-own', 'k2', 'k-own2'])
+    expect(withoutOwnPhotos(list, new Set(['k-elsewhere'])).map((p) => p.key)).toEqual(['k1', 'k-own', 'k2', 'k-own2'])
   })
 })
 

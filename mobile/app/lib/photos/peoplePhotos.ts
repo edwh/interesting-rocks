@@ -53,6 +53,17 @@ export function visiblePeoplePhotos(list: readonly PeoplePhoto[], hidden: Pick<H
   return list.filter((p) => !photos.has(p.key) && !authors.has(p.author))
 }
 
+/**
+ * People's photos without the person's own (review 4): E33 holds their accepted photos too, which "Your photos" already
+ * draws, and which must never be offered for a report or for hiding their sender. Known by the server's key of an own row
+ * of the place, and so by its author, which covers an own photo whose key this phone does not hold yet (its answer lost).
+ */
+export function withoutOwnPhotos(list: readonly PeoplePhoto[], ownKeys: ReadonlySet<string>): PeoplePhoto[] {
+  if (ownKeys.size === 0) return [...list]
+  const authors = new Set(list.filter((p) => ownKeys.has(p.key)).map((p) => p.author))
+  return list.filter((p) => !ownKeys.has(p.key) && !authors.has(p.author))
+}
+
 export interface PeoplePhotoDeps {
   /** The server API (E33 is all it needs); null with no server address. */
   api: () => { photos: Pick<ServerApi['photos'], 'place'> } | null
