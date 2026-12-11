@@ -77,12 +77,13 @@ export class WhileOpenSession {
     // After a pause of drivingHoldMs or more by the wall clock (the page's own clock may stand still while a phone
     // sleeps), nothing known of a drive still holds: the driving state starts empty. A shorter pause (the screen locked
     // at the lights, a glance at another app) keeps `driving`, starts the measures afresh, and takes the part of the
-    // pause the page's clock did not count off the five minutes (trips.md 6.2, "Where it runs"). A new engine starts empty.
+    // pause the page's clock did not count off the five minutes (trips.md 6.2, "Where it runs"). A negative pause (the
+    // wall clock set back meanwhile) cannot be measured and counts as a long one (review 5, P2). A new engine starts empty.
     const stoppedAt = this.stoppedAtWallMs
     const stoppedAtElapsed = this.stoppedAtElapsedMs
     if (stoppedAt !== null && stoppedAtElapsed !== null) {
       const wallPause = this.deps.clock.wallMs() - stoppedAt
-      if (wallPause >= this.policy.drivingHoldMs) this.engine.clearDriving()
+      if (wallPause < 0 || wallPause >= this.policy.drivingHoldMs) this.engine.clearDriving()
       else this.engine.resumeDriving(wallPause - (this.deps.clock.elapsedMs() - stoppedAtElapsed))
     }
     this.stoppedAtWallMs = null
@@ -92,7 +93,9 @@ export class WhileOpenSession {
 
   /** Removes the watch. The engine, and what it knows about the last fixes, is kept for the next start. */
   stop(): void {
-    if (this.active) {
+    // only if no stop is pending: a stop while start() still loads the stored state keeps the earlier stop's times, which
+    // start() has not used yet (review 5, P2)
+    if (this.active && this.stoppedAtWallMs === null) {
       this.stoppedAtWallMs = this.deps.clock.wallMs()
       this.stoppedAtElapsedMs = this.deps.clock.elapsedMs()
     }
