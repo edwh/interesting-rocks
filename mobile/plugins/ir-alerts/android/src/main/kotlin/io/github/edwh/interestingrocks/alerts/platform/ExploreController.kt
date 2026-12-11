@@ -216,6 +216,8 @@ class ExploreController(private val rt: AlertRuntime) {
         warnings.add(Warn.NO_FIX_YET)
         val src = rt.seams.sources.create(playServices, rt.engineLoop.looper, liveClock)
         // Step 5: ask for positions with the engine's first plan (level 1), which starts its silence clock (alerts.md 4.7 rule 6).
+        // Nothing was seen since exploring last ran: the driving state starts empty (trips.md 6.2; review 5, L5).
+        engine.clearDriving()
         val first = engine.startPlan(clock.elapsedMs())
         try {
             src.start(asked(first), ::onFix, { recheckLocation() })
@@ -226,7 +228,7 @@ class ExploreController(private val rt: AlertRuntime) {
         source = src
         plan = first
         watching = null
-        quietForSpeed = false
+        quietForSpeed = engine.quietForSpeed // worked out again now, and told with the status below
         lastWatchElapsed = null
         lastHeartbeat = null
         lastFixMs = null
@@ -397,6 +399,19 @@ class ExploreController(private val rt: AlertRuntime) {
         if (ExploreRules.autoStopDue(started, fix.wallMs, settings.autoStopHours)) return pause(PausedWhy.STOPPED_AUTO)
         if (result.route != RouteTaken.NONE) changed = true
         if (changed) emit()
+    }
+
+    /**
+     * The settings changed (`configure`, after the engine was reloaded with them): the driving line follows the switch "Quiet
+     * when I am driving" at once, not at the next fix, which a still phone may not get for minutes (trips.md 6.2; review 5,
+     * L5). Engine thread.
+     */
+    fun settingsChanged() {
+        if (phase != RunState.RUNNING) return
+        val quiet = rt.engine?.quietForSpeed ?: false
+        if (quiet == quietForSpeed) return
+        quietForSpeed = quiet
+        emit()
     }
 
     /** Gives the source a changed plan. True when the Battery Saver warning changed with it. */
