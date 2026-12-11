@@ -396,6 +396,15 @@ export type NewMyCommentRow = Pick<MyCommentRow, 'clientId' | 'account' | 'state
 export type MyCommentPatch = Partial<
   Pick<MyCommentRow, 'state' | 'body' | 'text' | 'serverKey' | 'serverState' | 'reason' | 'decidedDay' | 'attempts' | 'nextAttemptAt' | 'lastError'>
 >
+/**
+ * The condition of a conditional update or delete of an own row (photo, place, comment): it changes the row only while the
+ * row is still in this state (and, when given, has been tried this many times). An outbox marks a row as being sent, and
+ * Remove deletes an unsent one, by such a step, so neither overtakes the other (review 4, A4).
+ */
+export interface MyRowWhen {
+  state: string
+  attempts?: number
+}
 
 export interface OutboxRow {
   clientId: string
@@ -552,8 +561,10 @@ export interface UserStore {
    * is not on this phone at all. null when none.
    */
   nextMyPhotoToSend(account: string): Promise<MyPhotoRow | null>
-  updateMyPhoto(clientId: string, patch: MyPhotoPatch, now: number): Promise<void>
-  deleteMyPhoto(clientId: string): Promise<void>
+  /** With `when`, only while the row is so (MyRowWhen). True when a row changed. */
+  updateMyPhoto(clientId: string, patch: MyPhotoPatch, now: number, when?: MyRowWhen): Promise<boolean>
+  /** With `when`, only while the row is so. True when a row went. */
+  deleteMyPhoto(clientId: string, when?: MyRowWhen): Promise<boolean>
 
   // the places the person proposed (migration 6, new-places.md section 3.1)
   /** account must be a syncId: places are proposed only while signed in. */
@@ -566,8 +577,10 @@ export interface UserStore {
   listMyPlaces(o: { account?: string | null; states?: readonly string[]; limit: number }): Promise<MyPlaceRow[]>
   /** The oldest `queued` row of `account` whose next attempt is due at `now` (or never set). null when none. */
   nextMyPlaceToSend(account: string, now: number): Promise<MyPlaceRow | null>
-  updateMyPlace(clientId: string, patch: MyPlacePatch, now: number): Promise<void>
-  deleteMyPlace(clientId: string): Promise<void>
+  /** With `when`, only while the row is so (MyRowWhen). True when a row changed. */
+  updateMyPlace(clientId: string, patch: MyPlacePatch, now: number, when?: MyRowWhen): Promise<boolean>
+  /** With `when`, only while the row is so. True when a row went. */
+  deleteMyPlace(clientId: string, when?: MyRowWhen): Promise<boolean>
 
   // the person's own comments (migration 7, comments.md section 3.1)
   /** account must be a syncId: comments are written only while signed in. */
@@ -581,8 +594,10 @@ export interface UserStore {
   listMyComments(o: { account?: string | null; placeId?: string; states?: readonly string[]; limit: number }): Promise<MyCommentRow[]>
   /** The oldest `queued` row of `account` whose next attempt is due at `now` (or never set). null when none. */
   nextMyCommentToSend(account: string, now: number): Promise<MyCommentRow | null>
-  updateMyComment(clientId: string, patch: MyCommentPatch, now: number): Promise<void>
-  deleteMyComment(clientId: string): Promise<void>
+  /** With `when`, only while the row is so (MyRowWhen). True when a row changed. */
+  updateMyComment(clientId: string, patch: MyCommentPatch, now: number, when?: MyRowWhen): Promise<boolean>
+  /** With `when`, only while the row is so. True when a row went. */
+  deleteMyComment(clientId: string, when?: MyRowWhen): Promise<boolean>
 
   // community status cache
   /** Chunks of 500. */

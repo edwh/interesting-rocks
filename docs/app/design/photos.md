@@ -65,6 +65,8 @@ automatic scanning of images, photos in the offline data or in the corrections e
    Nobody else sees any state but accepted.
 8. **Removing.** "Remove this photo" (dialog `photo.remove_*`) on any own photo: unsent, it is deleted from the phone;
    sent, a removal is queued (E32), the photo leaves the place at once on this phone and on the server when it goes.
+   "Unsent" means never tried, or refused: a waiting photo tried before (its answer may have been lost with the photo
+   stored) is removed as one the server may hold (review 4, A4).
 9. **Limits and what is said** (server-enforced, section 6.6): four per visit log (`photo.max`, in the sheet); 20 a
    day (`photo.limit.day`: kept, sent the next day); 200 held by an account, pending and accepted together
    (`photo.limit.total`: marked failed, the person removes some); the server's space (`photo.limit.server`: kept,
@@ -102,6 +104,11 @@ report_client_id, place_id, place_snapshot, file, thumb, record, sha256, state, 
 server_state, reason, created_at, updated_at)` with states `waiting`, `sending`, `sent`, `failed`, `removing`,
 `removed`. A row found `sending` at start is `waiting` again (the id makes a repeat safe). The job also sends queued
 removals, and refreshes own photos from E30 when My reports or a place card asks for news (at most once a minute).
+A row is marked `sending` before its file is read, by an update that holds only while it is still `waiting`, and Remove
+deletes an unsent row only while it is as read, so neither overtakes the other. The job has no work while its photos
+wait out a limit (the kept wait) or their visit log. After a complete E30 listing (every page read), a `sent` row of the
+account that the listing does not name is deleted with its files: removed on another phone and forgotten by the server
+after 30 days; a listing cut short or failed deletes nothing (review 4, A4 to A6).
 
 **Tying a photo to its visit log.** The record names the report by its client id (`report`). The server stores it as
 text with no foreign key: report ids are unique per account, so `(user_id, report)` finds the report when the review

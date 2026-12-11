@@ -125,7 +125,9 @@ E10 carries rows keyed by `(kind, placeId)` decided by last writer; a proposal i
 decides, so it follows the photo pattern. A new job `places`, after `photos` (architecture.md 8.3), signed in and
 online: sends each `queued` row of the signed-in account, oldest first, one at a time (E39, the client id as the
 idempotency key; a row found `sending` at start is `queued` again), and each `removing` row (E41; 2xx or 404 deletes the
-row). Retries by the one retry policy, except `place_limit` with `reason: "pending"`, tried again after 6 hours. Then,
+row). A row is marked `sending` by an update that holds only while it is still `queued` as picked, and Remove deletes an
+unsent row only while it is as read, so a place removed in between is never sent and one being sent is never deleted
+from under the job (review 4, A4). Retries by the one retry policy, except `place_limit` with `reason: "pending"`, tried again after 6 hours. Then,
 at start, after sign-in, on opening Your places or a proposal's card, and at most once in 10 minutes, it reads E40 to the
 last page and updates `server_state`, `reason`, `decided_day` and the final columns; a row of this account in state
 `sent` that a complete listing does not name was removed on another phone and is deleted; a listed proposal unknown to

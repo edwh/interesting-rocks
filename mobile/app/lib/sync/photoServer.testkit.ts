@@ -31,6 +31,8 @@ export class FakePhotoServer {
   readonly calls: string[] = []
   /** The bearer the API calls (E30, E32) go under. */
   bearer: string | null = 'tok-1'
+  /** E30 fails (no connection) when asked for the page of this index (0 the first), once. */
+  failMinePage: number | null = null
   private n = 0
 
   /** E29: the UploadPort's view of POST /v1/photos. */
@@ -75,6 +77,10 @@ export class FakePhotoServer {
           const mine = [...this.stored.values()].filter((p) => p.by === this.bearer).reverse()
           const start = Number(o?.cursor ?? 0)
           const limit = o?.limit ?? 50
+          if (this.failMinePage !== null && start === this.failMinePage * limit) {
+            this.failMinePage = null
+            throw new ServerError({ kind: 'unreachable', action: 'backoff', retryable: true, detail: 'no connection' })
+          }
           const page = mine.slice(start, start + limit)
           return { photos: page.map((p) => this.item(p)), next: start + limit < mine.length ? String(start + limit) : null }
         },

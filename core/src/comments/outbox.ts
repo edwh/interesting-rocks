@@ -134,22 +134,27 @@ export class CommentOutbox {
    * account's own rows; null for any other or an unknown id.
    */
   async remove(clientId: string): Promise<'deleted' | 'queued' | null> {
-    const row = await this.d.store.getMyComment(clientId)
-    const acct = this.d.account()
-    if (!row || acct === null || row.account !== acct) return null
-    let done: 'deleted' | 'queued'
-    if (isUnsent(row)) {
-      await this.d.store.deleteMyComment(clientId)
-      done = 'deleted'
-    } else if (row.state === 'queued' || row.state === 'sending' || row.state === 'sent') {
-      await this.d.store.updateMyComment(clientId, { state: 'removing' }, this.d.clock.now())
-      this.d.trigger?.()
-      done = 'queued'
-    } else {
-      return null
+    // The delete holds only while the row is as read: one the job has just marked as being sent is read again and removed as
+    // one the server may hold (review 4, A4).
+    for (let tries = 0; tries < 3; tries++) {
+      const row = await this.d.store.getMyComment(clientId)
+      const acct = this.d.account()
+      if (!row || acct === null || row.account !== acct) return null
+      let done: 'deleted' | 'queued'
+      if (isUnsent(row)) {
+        if (!(await this.d.store.deleteMyComment(clientId, { state: row.state, attempts: row.attempts }))) continue
+        done = 'deleted'
+      } else if (row.state === 'queued' || row.state === 'sending' || row.state === 'sent') {
+        await this.d.store.updateMyComment(clientId, { state: 'removing' }, this.d.clock.now())
+        this.d.trigger?.()
+        done = 'queued'
+      } else {
+        return null
+      }
+      this.changed()
+      return done
     }
-    this.changed()
-    return done
+    return null
   }
 
   /**
@@ -298,7 +303,8 @@ export class CommentOutbox {
       return 'next'
     }
     const store = this.d.store
-    await store.updateMyComment(row.clientId, { state: 'sending', attempts: row.attempts + 1 }, this.d.clock.now())
+    // Marked as being sent only while it is still queued as picked: a comment removed in between is not sent (review 4, A4).
+    if (!(await store.updateMyComment(row.clientId, { state: 'sending', attempts: row.attempts + 1 }, this.d.clock.now(), { state: 'queued', attempts: row.attempts }))) return 'next'
     this.changed()
     let err: ServerError | null = null
     let answer: MyCommentItem | null = null

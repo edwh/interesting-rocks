@@ -529,4 +529,162 @@ describe('once the server has decided (photos.md section 2 step 10, section 7; b
     await h.outbox.sendDue()
     expect(await h.user.getMyPhoto(other)).toMatchObject({ credit: 'Jo B. on the tablet' })
   })
+
+  it('AU-PHOTO-11 a waiting photo tried before (its answer lost, the server holding it) is removed as one the server may hold: the removal is sent and news never brings it back [REQ-22][REQ-14]', async () => {
+    const h = await make()
+    const id = await addPhoto(h)
+    h.server.loseAnswers = 1
+    await failure(h.outbox.sendDue())
+    expect((await h.user.getMyPhoto(id))!).toMatchObject({ state: 'waiting', attempts: 1 })
+    expect(h.server.stored.get(id)!.state).toBe('pending')
+    await h.outbox.remove(id)
+    // it leaves the person's photos at once
+    expect((await h.user.getMyPhoto(id))!.state).toBe('removing')
+    expect(await h.outbox.mine({ placeId: 'plaques-1201' })).toEqual([])
+    const run = await h.outbox.sendDue()
+    expect(run.removed).toBe(1)
+    expect(h.server.calls).toEqual([`DELETE /v1/photos/${id}`])
+    expect(h.server.stored.get(id)!.state).toBe('removed')
+    expect(await h.user.getMyPhoto(id)).toMatchObject({ state: 'removed', file: null, record: null })
+    expect(h.files.names()).toEqual([])
+    h.outbox.askForNews()
+    await h.outbox.sendDue()
+    expect(await h.outbox.mine({ placeId: 'plaques-1201' })).toEqual([])
+  })
+
+  it('AU-PHOTO-11 Remove tapped while the file is being read for sending is never overtaken: the row is marked sending before the read, the photo goes, and its removal follows [REQ-22][REQ-14]', async () => {
+    const h = await make()
+    const id = await addPhoto(h)
+    const read = h.files.read.bind(h.files)
+    let once = true
+    h.files.read = async (name: string) => {
+      if (once) {
+        once = false
+        // the row is already marked as being sent when its file is read
+        expect((await h.user.getMyPhoto(id))!).toMatchObject({ state: 'sending', attempts: 1 })
+        await h.outbox.remove(id)
+      }
+      return read(name)
+    }
+    const run = await h.outbox.sendDue()
+    expect(run).toMatchObject({ sent: 1, removed: 1 })
+    expect(h.server.stored.get(id)!.state).toBe('removed')
+    expect((await h.user.getMyPhoto(id))!.state).toBe('removed')
+    expect(h.files.names()).toEqual([])
+  })
+
+  it('AU-PHOTO-11 a removal that read the row just before it was marked sending does not delete it: it is removed as one the server may hold [REQ-22][REQ-14]', async () => {
+    const h = await make()
+    const id = await addPhoto(h)
+    const stale = (await h.user.getMyPhoto(id))!
+    expect(stale).toMatchObject({ state: 'waiting', attempts: 0 })
+    // the job marks it as being sent between Remove's read and its delete
+    expect(await h.user.updateMyPhoto(id, { state: 'sending', attempts: 1 }, h.clock.now(), { state: 'waiting' })).toBe(true)
+    const get = h.user.getMyPhoto.bind(h.user)
+    let first = true
+    h.user.getMyPhoto = async (clientId: string) => {
+      if (first && clientId === id) {
+        first = false
+        return stale
+      }
+      return get(clientId)
+    }
+    await h.outbox.remove(id)
+    expect((await get(id))!.state).toBe('removing')
+    expect(h.files.names()).toEqual([`${id}.jpg`])
+    // and a row no longer waiting is not marked sending
+    expect(await h.user.updateMyPhoto(id, { state: 'sending' }, h.clock.now(), { state: 'waiting' })).toBe(false)
+    expect((await get(id))!.state).toBe('removing')
+  })
+
+  it('AU-PHOTO-12 while photos wait out a limit (30 waiting to be checked, or a long Retry-After) the job says it has no work; after the wait, or with a removal queued, it has [REQ-22]', async () => {
+    const answer = (status: number, body: Record<string, unknown>, headers: Record<string, string> = {}) => ({ status, headers, text: JSON.stringify(body) })
+    for (const [res, waitMs] of [
+      [answer(409, { error: 'photo_limit', reason: 'pending' }), 6 * 3600000],
+      [answer(503, { error: 'photos_full' }, { 'retry-after': '21600' }), 21600000],
+    ] as const) {
+      const h = await make()
+      await addPhoto(h, {}, 1)
+      await addPhoto(h, {}, 2)
+      expect(await h.outbox.hasWork()).toBe(true)
+      h.upload.scripted.push(res)
+      try {
+        await h.outbox.sendDue()
+      } catch (e) {
+        if (!(e instanceof ServerError)) throw e
+      }
+      expect(await h.outbox.hasWork()).toBe(false)
+      h.clock.advance(waitMs - 1000)
+      expect(await h.outbox.hasWork()).toBe(false)
+      h.clock.advance(1000)
+      expect(await h.outbox.hasWork()).toBe(true)
+    }
+    // a removal is not held by the wait; news asked for is, for the minute between reads
+    const h = await make()
+    const sent = await addPhoto(h, {}, 1)
+    await h.outbox.sendDue()
+    await addPhoto(h, {}, 2)
+    h.upload.scripted.push(answer(409, { error: 'photo_limit', reason: 'pending' }))
+    await h.outbox.sendDue()
+    expect(await h.outbox.hasWork()).toBe(false)
+    await h.outbox.remove(sent)
+    expect(await h.outbox.hasWork()).toBe(true)
+    await h.outbox.sendDue()
+    expect(await h.outbox.hasWork()).toBe(false)
+    h.outbox.askForNews()
+    expect(await h.outbox.hasWork()).toBe(true)
+    await h.outbox.sendDue()
+    h.outbox.askForNews()
+    expect(await h.outbox.hasWork()).toBe(false)
+    h.clock.advance(60000)
+    expect(await h.outbox.hasWork()).toBe(true)
+  })
+
+  it('AU-PHOTO-13 a sent photo the server no longer lists (removed on another phone and forgotten after 30 days) goes from this phone with its files, after a complete listing only [REQ-22][REQ-14]', async () => {
+    const h = await make()
+    const kept = await addPhoto(h, {}, 1)
+    const gone = await addPhoto(h, {}, 2)
+    const waiting = await addPhoto(h, {}, 3)
+    await h.outbox.sendDue()
+    await h.outbox.remove(waiting) // not this rule's: removed here
+    const later = await addPhoto(h, {}, 4)
+    h.server.loseAnswers = 1
+    await failure(h.outbox.sendDue()) // stored, answer lost: waiting here, listed there
+    expect((await h.user.getMyPhoto(later))!.state).toBe('waiting')
+    // another account's sent row on this phone is not this account's listing's to judge
+    await h.user.insertMyPhoto({ clientId: '01a2554f-7380-7a1b-9c2d-3e4f5a6b7c8e', account: 'acct-b', reportClientId: null, placeId: 'wells-9', placeSnapshot: '{"id":"wells-9"}', file: null, record: null, sha256: null, state: 'sent', createdAt: NOW })
+    // removed on another phone, then forgotten by the server
+    h.server.stored.delete(gone)
+    expect(h.files.names()).toContain(`${gone}.jpg`)
+    // a listing that fails part-way deletes nothing
+    h.server.failMinePage = 0
+    h.outbox.askForNews()
+    await h.outbox.sendDue()
+    expect((await h.user.getMyPhoto(gone))!.state).toBe('sent')
+    // a complete one does
+    h.clock.advance(60000)
+    h.outbox.askForNews()
+    const run = await h.outbox.sendDue()
+    expect(run.refreshed).toBe(true)
+    expect(await h.user.getMyPhoto(gone)).toBeNull()
+    expect(h.files.names()).not.toContain(`${gone}.jpg`)
+    expect((await h.user.getMyPhoto(kept))!.state).toBe('sent')
+    expect((await h.user.getMyPhoto(later))!.state).toBe('sent')
+    expect((await h.user.getMyPhoto('01a2554f-7380-7a1b-9c2d-3e4f5a6b7c8e'))!.state).toBe('sent')
+  })
+
+  it('AU-PHOTO-13 a listing cut short (more than five pages of photos) deletes nothing [REQ-22]', async () => {
+    const h = await make()
+    const gone = await addPhoto(h, {}, 1)
+    await h.outbox.sendDue()
+    h.server.stored.delete(gone)
+    for (let k = 0; k < 501; k++) {
+      const id = newReportId(NOW - 86400000 + k * 1000, rand)
+      h.server.stored.set(id, { id, key: `k${k}`, sha256: 'x', by: 'tok-1', placeId: 'wells-9', report: null, state: 'accepted', reason: null, createdDay: '2026-12-07' })
+    }
+    h.outbox.askForNews()
+    await h.outbox.sendDue()
+    expect(h.server.calls.filter((c) => c === 'GET /v1/me/photos')).toHaveLength(5)
+    expect((await h.user.getMyPhoto(gone))!.state).toBe('sent')
+  })
 })

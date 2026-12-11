@@ -462,4 +462,38 @@ describe('accounts on one phone (decision I-36)', () => {
     expect(await h.user.getMyComment(b2)).toBeNull()
     expect((await h.outbox.mine()).map((r) => r.clientId).sort()).toEqual([a1, a2].sort())
   })
+
+  it('AU-COMMENT-07 a comment removed after the job picked it and before it was marked sending is not sent: the row is marked only while it is still queued [REQ-22][REQ-14]', async () => {
+    const h = await make()
+    const id = await add(h)
+    const next = h.user.nextMyCommentToSend.bind(h.user)
+    h.user.nextMyCommentToSend = async (account: string, now: number) => {
+      const row = await next(account, now)
+      if (row !== null && row.clientId === id) expect(await h.outbox.remove(id)).toBe('deleted')
+      return row
+    }
+    const run = await h.outbox.sendDue()
+    expect(run.sent).toBe(0)
+    expect(h.server.calls.filter((c) => c.startsWith('POST'))).toEqual([])
+    expect(h.server.stored.size).toBe(0)
+    expect(await h.user.getMyComment(id)).toBeNull()
+  })
+
+  it('AU-COMMENT-07 a removal that read the row just before the job marked it sending does not delete it: it is removed as one the server may hold [REQ-22][REQ-14]', async () => {
+    const h = await make()
+    const id = await add(h)
+    const stale = (await h.user.getMyComment(id))!
+    expect(await h.user.updateMyComment(id, { state: 'sending', attempts: 1 }, h.clock.now(), { state: 'queued' })).toBe(true)
+    const get = h.user.getMyComment.bind(h.user)
+    let first = true
+    h.user.getMyComment = async (clientId: string) => {
+      if (first && clientId === id) {
+        first = false
+        return stale
+      }
+      return get(clientId)
+    }
+    expect(await h.outbox.remove(id)).toBe('queued')
+    expect((await get(id))!.state).toBe('removing')
+  })
 })
