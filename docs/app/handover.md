@@ -1,7 +1,7 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-11 December 2026, 08:42 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
+11 December 2026, 09:08 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
 first; the sections after it are the day's history and say when each was true.
 
 ## In one paragraph
@@ -23,7 +23,7 @@ pushed as `main` of the private repository (remote `app`). No advertisement is s
 approved the firm's advertising account, and until it does its consent kit offers no form for the app, so the app
 asks Google for nothing and the strip shows the app's own line.
 
-## Where it stands now (11 December, 08:42)
+## Where it stands now (11 December, 09:08)
 
 **Version 0.7.0 ("Quiet when I am driving") is on Google Play since 07:08 on 11 December and with Apple for
 review since 06:59** (item 3b of "Next" below; `requirements.md`, reading 37; decision I-63). Google Play:
@@ -405,6 +405,33 @@ the browser was signed out, and is not to be started again until the owner has s
      with trips as its first feature; everything free today stays free. At 08:42: "Don't build route
      service for now, will discuss more later." (reading 42): NOTHING of a route service is to be built, installed,
      rented or measured on a server until he has discussed it; the design's section 4 is material for that talk.
+   - **Premium is being built, without a route service** (as of 09:08 on 11 December). The design is
+     `design/subscription.md` on the branch `subscription-design` (backed up to the private repository): one
+     subscription, "Premium", monthly, a free week as each store's own trial offer, no advertisements while entitled;
+     trip planning is its first feature; sold only through each store's billing with the plugin
+     `capacitor-plugin-cdv-purchase` (MIT, version 13.20.0; the lead session read its published package: a Swift
+     package for the iPhone, Google's billing library 9.0.0) behind a port of our own; our server checks each
+     purchase with its store and is the one judge. Its section 4 compares route services and RECOMMENDS a server
+     of our own, which the owner has NOT taken (reading 42): section 4.7 is the short list for the talk with him.
+     Its build plan has three parts: A (Premium itself, built now), R (the route service, held), C (after his
+     price, his agreements with both stores and the route service). The build's branch is `premium` (the trips
+     line with the design merged; checkout `goldsworthy-map-trips-fix`); running now: `premium-words` (step 1:
+     the words, the terms page, the notice's sentences) there, and `premium-server` (step 3: the purchase checks;
+     branch `premium-server`, checkout `goldsworthy-map-places-server`). Then step 2 (the core), 4 (the plugin on
+     Android), 5 (the plugin on the iPhone: one Mac run, the seventeenth), 6 (the screens), 7 and 8 (browser and
+     emulator), each followed by the gate, then adversarial review of the purchase checks and of the offer's
+     words. NOTHING OF IT CAN BE RELEASED until the route service is settled (trip planning needs one that a paid
+     feature may use) and he has given the price and done the stores' paperwork (the design's 7.4, in order).
+     Nothing paid is created in either store; the live server is not touched by any of this.
+   - **The trips emulator pass (step 11) found faults that only a touch screen shows** (09:08): choosing a spot
+     on the map cannot move the map (the hidden sheet's focus trap keeps the map inert); the first tap on a chosen
+     end's field is lost; the first two table requests after the route reached the stand-in 0.5 s apart though the
+     queue started them 1.1 s apart (it counts from its own start, not from the end of the request before); a pass
+     stopped by a failed table left no words. What it proved: the native call's headers and bodies, the refused
+     redirect, the hand-off to Google Maps with the network off, the kept trip across a kill, sign-out. Its
+     scenarios are `scripts/app/emulator/em-trip.mjs` on the branch `trips-fix2`; `trips-fix-phone` is mending the
+     faults there; the scenarios are then run again. TalkBack could not be shown on the emulator and is left for a
+     real phone.
    - **Trips proper** are built on the branch `trips-fix` (a checkout of its own; it holds the branch `trips-build`
      and the fixes; nothing of it ships before the trips release): steps 4 to 10 of the plan are done (words and
      recorded routes, the rules, the router's queue and `routing.json`, the kept trip and controller, the screens,
