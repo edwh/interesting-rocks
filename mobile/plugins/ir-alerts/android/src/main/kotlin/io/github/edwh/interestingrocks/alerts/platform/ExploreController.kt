@@ -444,7 +444,12 @@ class ExploreController(private val rt: AlertRuntime) {
         if (phase != RunState.RUNNING) return
         try {
             val engine = rt.engine ?: return
-            if (applyPlan(engine.onSilence(clock.elapsedMs()))) emit()
+            val planChanged = applyPlan(engine.onSilence(clock.elapsedMs()))
+            // the five minutes after a drive can end here, with no position (trips.md 6.2): the driving line goes at once
+            val quiet = engine.quietForSpeed
+            val lineChanged = quiet != quietForSpeed
+            quietForSpeed = quiet
+            if (planChanged || lineChanged) emit()
         } catch (e: Throwable) {
             rt.diag("silence_error", e.javaClass.simpleName)
         }

@@ -18,15 +18,15 @@ A distance such as 99 m is a position a stated number of 1e-5 degrees away (1e-5
 chosen to stay at least 0.5 m clear of every threshold (the margin rule; `fixtureMargin.test.ts` checks it). They
 have no generator: to change one, edit it and say why.
 
-The ten driving traces of policy version 2 (`driving-lights`, `driving-park-walk`, `driving-park-stand`, `driving-gap`,
-`driving-gap-fast`, `driving-queue`, `driving-outlier`, `cycle-no-latch`, `cycle-descent`, `vehicles-allowed`; trips.md
-6.3, the latch as corrected after review 5) are written by `gen/driving.mjs`. A fix states its speed or not (two traces
-have fixes with none); the generator works out the smoothed speed, the window of fast travel, the walk, the five
-minutes and which places are inside their radius from the rules itself (it does not run an engine), writes a note where
-something changes, works each trace out again with the speed gate alone, and refuses a trace that does not prove its
-row of trips.md 6.3 or that comes within 0.05 m/s of the 6 m/s gate, of 11 m/s net (from the window's start or since
-fast travel was seen) or of 2 m/s for a step (stated, worked out, or over the ground), within 0.5 m of an 80 m walk, of
-a radius or of twice a radius. To change one, change the scenario in the generator and
+The twelve driving traces of policy version 2 (`driving-lights`, `driving-park-walk`, `driving-walk-wobble`,
+`driving-park-stand`, `driving-gap`, `driving-gap-fast`, `driving-queue`, `driving-slow-town`, `driving-outlier`,
+`cycle-no-latch`, `cycle-descent`, `vehicles-allowed`; trips.md 6.3, the latch in its third version) are written by
+`gen/driving.mjs`. A fix states its speed or not (two traces have fixes with none); one trace walks as a phone reports
+a walk, its positions to 1e-7 degree. The generator works out the smoothed speed, the window of fast travel, the walk
+judged whole, the five minutes and which places are inside their radius from the rules itself (it does not run an
+engine), writes a note where something changes, works each trace out again with the speed gate alone, and refuses a
+trace that does not prove its row of trips.md 6.3 or that comes within 0.05 m/s of the 6 m/s gate, of 11 m/s net (or,
+while driving, of 6), of 3 m/s for a walk's net speed, within 0.5 m of an 80 m walk, of a radius or of twice a radius. To change one, change the scenario in the generator and
 run `node core/fixtures/alerts/gen/driving.mjs`; `node --test core/fixtures/alerts/gen/*.test.mjs` checks the committed
 files are what it writes.
 

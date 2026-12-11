@@ -1,7 +1,7 @@
 {
   "format": 1,
   "name": "cycle-descent",
-  "about": "A cyclist goes down a long hill at 12 m/s for a minute (driving, by the rule: 20 s of net travel over 11 m/s, and the phone says 12 m/s), then rides on at 5 m/s. Valley Well, passed from 40 s after the descent, is not told: 5 m/s is under the gate but not walking. Meadow Well, reached 340 s after the descent, is told: the five minutes after the last fast travel (t=60 s) ended at t=360 s. The speed gate alone would have told Valley Well.",
+  "about": "A cyclist goes down a long hill at 12 m/s for a minute (driving, by the rule: 20 s of net travel over 11 m/s, and the phone says 12 m/s), then rides on at 5 m/s. Valley Well, passed from 40 s after the descent, is not told: 5 m/s is under the gate but not walking. Meadow Well, reached 340 s after the descent, is told: 5 m/s does not start the five minutes again, and the five after the descent (t=60 s) ended at t=360 s. The speed gate alone would have told Valley Well.",
   "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,
@@ -88,7 +88,7 @@
     { "t": 345000, "fix": { "lat": 51.2103, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "speed" } },
     { "t": 350000, "fix": { "lat": 51.21052, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "speed" } },
     { "t": 355000, "fix": { "lat": 51.21075, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "speed" } },
-    { "t": 360000, "note": "5 minutes since the last fast travel (t=60 s): driving ends", "fix": { "lat": 51.21097, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 360000, "note": "5 minutes since the car last went faster than 6 m/s (t=60 s): driving ends", "fix": { "lat": 51.21097, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "idle" } },
     { "t": 365000, "fix": { "lat": 51.2112, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "idle" } },
     { "t": 370000, "fix": { "lat": 51.21142, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "idle" } },
     { "t": 375000, "fix": { "lat": 51.21165, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "idle" } },

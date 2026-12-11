@@ -432,16 +432,17 @@ class PluginHandlersTest {
         assertTrue("the page was told", rig.events.statuses.last().quietForSpeed)
         rig.source.deliver(rig.fix(25000, 235.0, accuracy = 500.0, speed = 13.0))
         assertTrue("a coarse fix leaves it", quiet())
-        // parked, then walking towards the well at 1.5 m/s: 75 m after 10 steps (k = 2 to 10 here), 82.5 m after 11
-        for (k in 2..10) {
+        // parked, then walking towards the well at 1.5 m/s: the walk can begin at k = 2 (its smoothed speed still over the
+        // gate); 75 m from there at k = 12, 82.5 m at k = 13
+        for (k in 2..12) {
             rig.source.deliver(rig.fix(20000L + 5000L * k, 300.0 - 7.5 * k, accuracy = 10.0, speed = 1.5))
             assertTrue("k=$k", quiet())
         }
-        rig.source.deliver(rig.fix(75000, 300.0 - 7.5 * 11, accuracy = 10.0, speed = 1.5))
+        rig.source.deliver(rig.fix(85000, 300.0 - 7.5 * 13, accuracy = 10.0, speed = 1.5))
         assertFalse("80 m walked", quiet())
         assertFalse("the page was told", rig.events.statuses.last().quietForSpeed)
         // walking on into the well's radius, it is told
-        var k = 12
+        var k = 14
         while (rig.alertNotifications().isEmpty() && k < 40) {
             rig.source.deliver(rig.fix(20000L + 5000L * k, 300.0 - 7.5 * k, accuracy = 10.0, speed = 1.5))
             k++

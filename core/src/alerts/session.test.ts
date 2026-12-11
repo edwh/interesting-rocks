@@ -64,7 +64,9 @@ function setup(over: { settings?: Partial<AlertSettings>; places?: WorldPlace[];
   const store = new FakeStore(log)
   if (over.state) store.state = fromPersisted(over.state)
   let elapsed = 0
-  const clock: Clock = { wallMs: () => W0 + elapsed, elapsedMs: () => elapsed, utcOffsetMin: () => 0 }
+  /** Wall time that passed while the page's own clock stood still (a phone asleep). */
+  let wallAhead = 0
+  const clock: Clock = { wallMs: () => W0 + elapsed + wallAhead, elapsedMs: () => elapsed, utcOffsetMin: () => 0 }
   const buzzer: Buzzer = { buzz: (p) => log.push(`buzz:${p.join(',')}`) }
   const world = buildWorld(over.places ?? [WELL])
   const cards: AlertModel[] = []
@@ -98,7 +100,7 @@ function setup(over: { settings?: Partial<AlertSettings>; places?: WorldPlace[];
     position.send(at(t, south, o))
     await session.idle()
   }
-  return { session, position, store, log, cards, problems, feed, setSettings: (s: Partial<AlertSettings>) => (settings = resolveSettings({ ...settings, ...s })), setElapsed: (t: number) => (elapsed = t) }
+  return { session, position, store, log, cards, problems, feed, setSettings: (s: Partial<AlertSettings>) => (settings = resolveSettings({ ...settings, ...s })), setElapsed: (t: number) => (elapsed = t), sleep: (ms: number) => (wallAhead += ms) }
 }
 
 describe('the while-open session (alerts.md section 9)', () => {
@@ -315,18 +317,37 @@ describe('the while-open session (alerts.md section 9)', () => {
     expect(s.cards).toHaveLength(1)
   })
 
-  // trips.md 6.2 and review 5 (L5, L6): nothing is seen while the app is hidden, so the driving state starts empty.
-  it('CU-ALERT-271 each start of watching empties the driving state: after a drive, the app shown again at a place tells it at once, and the driving line is off [REQ-12] [REQ-21]', async () => {
-    const s = setup()
-    await s.session.start()
-    for (let t = 0; t <= 20000; t += 5000) await s.feed(t, 385 - (13 * t) / 1000, { accuracyM: 10, speedMps: 13 }) // latched at 125 m south
-    await s.feed(25000, 120, { accuracyM: 10, speedMps: 1 })
-    await s.feed(30000, 115, { accuracyM: 10, speedMps: 1 }) // smoothed 4: the latch alone holds
-    expect(s.session.quietForSpeed).toBe(true)
-    s.session.stop()
-    await s.session.start() // the app shown again two minutes on, at the well
-    expect(s.session.quietForSpeed).toBe(false)
-    await s.feed(150000, 60, { accuracyM: 10, speedMps: 1 })
-    expect(s.cards).toHaveLength(1)
+  // trips.md 6.2, third version (review 5, L6 and M4): a pause of watching under five minutes by the wall clock (the
+  // screen locked at the lights, a glance at another app) keeps the driving state; one of five minutes or more empties it.
+  it('CU-ALERT-271 a pause of 60 s keeps the driving state, so the car stays quiet; a pause of five minutes by the wall clock empties it, even when the page\'s own clock stood still, and the place is told at once [REQ-12] [REQ-21]', async () => {
+    const drive = async () => {
+      const s = setup()
+      await s.session.start()
+      for (let t = 0; t <= 20000; t += 5000) await s.feed(t, 385 - (13 * t) / 1000, { accuracyM: 10, speedMps: 13 }) // latched at 125 m south
+      await s.feed(25000, 120, { accuracyM: 10, speedMps: 1 })
+      await s.feed(30000, 115, { accuracyM: 10, speedMps: 1 }) // smoothed 4: the latch alone holds
+      expect(s.session.quietForSpeed).toBe(true)
+      s.session.stop()
+      return s
+    }
+    // shown again 60 s on, at the well: still driving, so quiet
+    const short = await drive()
+    short.setElapsed(90000)
+    await short.session.start()
+    expect(short.session.quietForSpeed).toBe(true)
+    await short.feed(95000, 60, { accuracyM: 10, speedMps: 1 })
+    expect(short.cards).toHaveLength(0)
+    // shown again five minutes on by the wall clock, while the page's clock stood still (asleep): emptied, told at once
+    const long = await drive()
+    long.sleep(300000)
+    await long.session.start()
+    expect(long.session.quietForSpeed).toBe(false)
+    await long.feed(35000, 60, { accuracyM: 10, speedMps: 1 })
+    expect(long.cards).toHaveLength(1)
+    // 4 minutes 59.999 s is not enough
+    const almost = await drive()
+    almost.sleep(299999)
+    await almost.session.start()
+    expect(almost.session.quietForSpeed).toBe(true)
   })
 })

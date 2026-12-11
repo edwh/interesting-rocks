@@ -42,9 +42,11 @@ export interface Policy {
   drivingLatchMps: number
   /** ...over a window at least this old (and, without a stated speed over the latch, still so this long after) begins it. */
   drivingWindowMs: number
-  /** A step at this speed or under is a walking step... */
+  /** A fix on which the phone states this speed or under never counts towards driving. */
   drivingWalkMps: number
-  /** ...and two or more in a row that lead this far from where they began end it... */
+  /** Over this (stated, or net from where a walk could begin over the window) a person is plainly not walking... */
+  drivingRideMps: number
+  /** ...and being this far from where the walk could begin ends driving... */
   drivingWalkM: number
   /** ...as does this long after the last fast travel, unless fast travel has been seen and not yet confirmed. */
   drivingHoldMs: number
@@ -120,6 +122,7 @@ export const POLICY: Policy = {
   drivingLatchMps: 11.0,
   drivingWindowMs: 20000,
   drivingWalkMps: 2.0,
+  drivingRideMps: 3.0,
   drivingWalkM: 80,
   drivingHoldMs: 300000,
   jumpSpeedMps: 55,

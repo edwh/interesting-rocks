@@ -1,7 +1,7 @@
 // The while-the-app-is-open mode (alerts.md section 9): the same engine as the trace tests, fed by the page's
 // position source, with no Vue and no timers of its own. The app starts it when the page becomes visible and
 // stops it when it is hidden; the engine's volatile state (the count of inside fixes, the speed) is kept between,
-// except the driving state, which each start empties (trips.md 6.2).
+// the driving state too, unless the pause was of drivingHoldMs or more (trips.md 6.2).
 import { AlertEngine } from './engine'
 import { roundHalfUp } from './geo'
 import { POLICY, type Policy } from './policy'
@@ -35,6 +35,8 @@ export class WhileOpenSession {
   private engine: AlertEngine | null = null
   private stopWatching: (() => void) | null = null
   private active = false
+  /** The wall time of the last stop of watching, for the pause after which the driving state starts empty. */
+  private stoppedAtWallMs: number | null = null
   private queue: Promise<void> = Promise.resolve()
   private watchedIntervalMs: number | null = null
   private lastPlanChangeMs: number | null = null
@@ -71,13 +73,18 @@ export class WhileOpenSession {
     const parts = { index: this.deps.index, directory: this.deps.directory, marks: this.deps.marks, settings: this.deps.settings(), policy: this.policy, state: persisted }
     if (this.engine) this.engine.reload(parts)
     else this.engine = new AlertEngine(parts)
-    // nothing was seen while the app was hidden: the driving state starts empty (trips.md 6.2; review 5, L5 and L6)
-    this.engine.clearDriving()
+    // After a pause of drivingHoldMs or more by the wall clock (the page's own clock may stand still while a phone
+    // sleeps), nothing known of a drive still holds: the driving state starts empty. A shorter pause (the screen locked
+    // at the lights, a glance at another app) keeps it (trips.md 6.2, "Where it runs"). A new engine starts empty.
+    const stoppedAt = this.stoppedAtWallMs
+    if (stoppedAt !== null && this.deps.clock.wallMs() - stoppedAt >= this.policy.drivingHoldMs) this.engine.clearDriving()
+    this.stoppedAtWallMs = null
     this.beginWatch(this.engine.currentRequest(), null)
   }
 
   /** Removes the watch. The engine, and what it knows about the last fixes, is kept for the next start. */
   stop(): void {
+    if (this.active) this.stoppedAtWallMs = this.deps.clock.wallMs()
     this.active = false
     if (this.stopWatching) this.stopWatching()
     this.stopWatching = null

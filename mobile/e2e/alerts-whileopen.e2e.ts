@@ -198,7 +198,8 @@ test.describe('nearby alerts while the app is open', () => {
     await expect(testid(page, 'alerts-driving')).toHaveText(line)
     await backToMap(page)
     await expect(cards(page)).toHaveCount(0)
-    // on foot at 1 m/s past the well: the walk is measured from the last position of the drive, 40 m north of the well
+    // on foot at 1 m/s past the well: the walk can begin at the stop, about 40 m north of the well (the first fix there,
+    // whose smoothed speed is still over the gate), and only its two ends are measured (trips.md 6.2)
     const walk = [32, 22, 12, 2, -8, -18, -28, -38, -48]
     for (const m of walk.slice(0, 8)) await go(m)
     await expect(cards(page), 'still quiet 78 m into the walk').toHaveCount(0)

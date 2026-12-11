@@ -146,11 +146,12 @@ class RandomWalkPropertyTest {
     // (decision I-63, trips.md 6.2 as corrected the same night), with gaps of 2 to 12 minutes added to the walk and a
     // heading that often carries on (L7; about 30% of its fixes state no speed): the walk is no longer the same walk, so
     // the counts are not comparable with the ones before. CU-ALERT-250 checks that the latch begins, and ends both by a
-    // walk and by the five minutes, in each of the three.
+    // walk and by the five minutes, in each of the three. Made again for the third version of the rule (the walk judged
+    // whole, the hold started again over the gate): the alert counts are the same, the decisions on the way are not.
     private val scenarios = listOf(
-        Scenario("dense", 400, 0.014, 0.022, 20260614, "dc7e9eabebb40c170b375ad28d5e53bbcb591dbde555f4b9739114372dbabec0", 674),
-        Scenario("sparse", 150, 0.06, 0.09, 7, "082a4d01c9c3e86025f6eb7a62bc6a3535fd31bcf8bc399a707619c41f8bc068", 63),
-        Scenario("dense, other seed", 400, 0.014, 0.022, 99, "08cceec435960279ea74ceacd0984a349fe630af7aeae0a714152f3f352653a5", 634),
+        Scenario("dense", 400, 0.014, 0.022, 20260614, "1ce749af6b7756c92ca8b25735ecd412826a5c288795b3c570f7ef5f38ae21f3", 674),
+        Scenario("sparse", 150, 0.06, 0.09, 7, "18e65f0beacc145f6c41b55aac63abeb3af02d486927baa0bd49b8ba1abf5069", 63),
+        Scenario("dense, other seed", 400, 0.014, 0.022, 99, "431c61ae29020c639fba0ad4bc696eaafbd9b077d56f2f2db8b86400d6f7fdc8", 634),
     )
 
     @Test

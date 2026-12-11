@@ -52,10 +52,13 @@ object Policy {
     /** ...over a window at least this old (and, without a stated speed over the latch, still so this long after) begins it. */
     const val drivingWindowMs = 20000L
 
-    /** A step at this speed or under is a walking step... */
+    /** A fix on which the phone states this speed or under never counts towards driving. */
     const val drivingWalkMps = 2.0
 
-    /** ...and two or more in a row that lead this far from where they began end it... */
+    /** Over this (stated, or net from where a walk could begin over the window) a person is plainly not walking... */
+    const val drivingRideMps = 3.0
+
+    /** ...and being this far from where the walk could begin ends driving... */
     const val drivingWalkM = 80.0
 
     /** ...as does this long after the last fast travel, unless fast travel has been seen and not yet confirmed. */

@@ -34,9 +34,9 @@ class FixtureIndexTest {
         "layer-tier-filter", "wanted-overrides", "visited-hidden-gone", "cluster-two", "cluster-sweep-in", "cluster-many", "rank-order",
         "cooldown-14d", "not-now-24h", "rate-min-gap", "rate-hourly", "quiet-hours-midnight", "speed-gate-bus", "speed-from-fixes",
         "gps-jump", "stale-and-invalid", "clock-backwards", "plan-levels", "data-reload-ids", "texts-units-compass", "settings-change",
-        // the driving latch (trips.md 6.3), policy version 2, as corrected after review 5
-        "driving-lights", "driving-park-walk", "driving-park-stand", "driving-gap", "driving-gap-fast", "driving-queue", "driving-outlier",
-        "cycle-no-latch", "cycle-descent", "vehicles-allowed",
+        // the driving latch (trips.md 6.3), policy version 2, in its third version after both rounds of review 5
+        "driving-lights", "driving-park-walk", "driving-walk-wobble", "driving-park-stand", "driving-gap", "driving-gap-fast", "driving-queue",
+        "driving-slow-town", "driving-outlier", "cycle-no-latch", "cycle-descent", "vehicles-allowed",
     )
 
     @Test
@@ -47,7 +47,7 @@ class FixtureIndexTest {
     }
 
     @Test
-    fun `JV-FIX-02 every trace the design requires is listed the ten driving traces among them REQ-15 REQ-12 REQ-21`() {
+    fun `JV-FIX-02 every trace the design requires is listed the twelve driving traces among them REQ-15 REQ-12 REQ-21`() {
         val listed = TraceRunner.listed()
         for (name in required) assertTrue("$name is not listed", name in listed)
     }
