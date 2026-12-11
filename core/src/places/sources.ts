@@ -54,7 +54,7 @@ const HOST = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i
 /**
  * Where a place's facts came from, as links to the source records (mirrors `sourceRefs` in `js/modal.js`): from
  * `src`, `wikidata` and, for compact layers, the id. Repeats collapse with a count. When nothing is recognised a
- * bare site name is shown as text and "hand" reads Placed by hand; any other leftover is internal and is
+ * bare site name is shown as text and "hand" reads Added by the makers of this map; any other leftover is internal and is
  * dropped (BUG-020).
  */
 export function sourceRefs(place: { id: string }, detail?: { src?: string | null; wikidata?: string | null } | null): SourceRef[] {

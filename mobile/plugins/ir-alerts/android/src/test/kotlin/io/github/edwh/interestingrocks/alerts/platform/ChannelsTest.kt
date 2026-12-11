@@ -105,7 +105,7 @@ class ChannelsTest {
     @Test
     fun `RB-CHANNEL-07 names and descriptions are the words of the catalogue REQ-12`() {
         Channels(context).ensure()
-        assertEquals("Exploring (running notice)", channel(ChannelKey.STATUS).name.toString())
+        assertEquals("Exploring is on", channel(ChannelKey.STATUS).name.toString())
         assertEquals(context.getString(R.string.notify_ch_status), channel(ChannelKey.STATUS).name.toString())
         assertEquals("Places near you", channel(ChannelKey.BUZZ).name.toString())
         assertEquals("Places near you, with sound", channel(ChannelKey.SOUND).name.toString())

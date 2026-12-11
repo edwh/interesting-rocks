@@ -57,7 +57,7 @@ export function buildAlertModel(ranked: readonly AlertPlace[], units: Units, pho
     const big = [text]
     if (lead.kind !== null && lead.kind !== '' && lead.kind !== lead.layerName) big.push(lead.kind)
     if (lead.approx) big.push('The position is approximate, so look around.')
-    if (lead.wanted) big.push('On your wish list.')
+    if (lead.wanted) big.push('On your list.')
     const credit = pictures && photo ? creditFor(photo) : null
     return {
       kind: 'single',
@@ -105,7 +105,7 @@ export type StatusSituation =
 export function statusText(s: StatusSituation): string {
   switch (s.kind) {
     case 'waiting':
-      return 'Waiting for a GPS fix'
+      return 'Finding your position…'
     case 'locationOff':
       return 'Location is off. Tap to turn it on'
     case 'batterySaver':

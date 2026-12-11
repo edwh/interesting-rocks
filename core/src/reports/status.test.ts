@@ -71,8 +71,8 @@ describe('communityLines: the wording rules (ux.md S-08)', () => {
     expect(communityLines(S({ day: '2026-12-08' }))).toEqual([])
   })
 
-  it('CU-STATUS-11 one find: "Found on 12 Nov 2026." [REQ-08]', () => {
-    expect(communityLines(S({ found: { n: 1, last: '2026-11-12' } }))).toEqual(['Found on 12 Nov 2026.'])
+  it('CU-STATUS-11 one find: "One person found it on 12 Nov 2026." [REQ-08]', () => {
+    expect(communityLines(S({ found: { n: 1, last: '2026-11-12' } }))).toEqual(['One person found it on 12 Nov 2026.'])
   })
 
   it('CU-STATUS-12 several finds say how many and the latest date, with the count word up to ten and digits after [REQ-08]', () => {
@@ -82,15 +82,15 @@ describe('communityLines: the wording rules (ux.md S-08)', () => {
 
   it('CU-STATUS-13 a find then misses: the two sentences share a line, as the card shows them [REQ-08]', () => {
     expect(communityLines(S({ found: { n: 1, last: '2026-11-12' }, notFound: { n: 2, last: '2026-12-01' } }))).toEqual([
-      'Found on 12 Nov 2026. Two people have failed to find it since.',
+      'One person found it on 12 Nov 2026. Two people have failed to find it since.',
     ])
     expect(communityLines(S({ found: { n: 1, last: '2026-11-12' }, notFound: { n: 1, last: '2026-12-01' } }))).toEqual([
-      'Found on 12 Nov 2026. One person has failed to find it since.',
+      'One person found it on 12 Nov 2026. One person has failed to find it since.',
     ])
   })
 
   it('CU-STATUS-14 misses only: "couldn\'t find it" with the latest report date [REQ-08]', () => {
-    expect(communityLines(S({ notFound: { n: 1, last: '2026-12-08' } }))).toEqual(["One person couldn't find it (reported 8 Dec 2026)."])
+    expect(communityLines(S({ notFound: { n: 1, last: '2026-12-08' } }))).toEqual(["One person couldn't find it on 8 Dec 2026."])
     expect(communityLines(S({ notFound: { n: 3, last: '2026-11-01' } }))).toEqual(["Three people couldn't find it, most recently on 1 Nov 2026."])
   })
 
@@ -106,7 +106,7 @@ describe('communityLines: the wording rules (ux.md S-08)', () => {
 
   it('CU-STATUS-17 "may be gone" is its own line, after the rest [REQ-08]', () => {
     const lines = communityLines(S({ found: { n: 1, last: '2026-06-01' }, notFound: { n: 3, last: '2026-11-01' }, mayBeGone: true }))
-    expect(lines).toEqual(['Found on 1 Jun 2026. Three people have failed to find it since.', "It may be gone: several people couldn't find it."])
+    expect(lines).toEqual(['One person found it on 1 Jun 2026. Three people have failed to find it since.', "It may be gone: several people couldn't find it."])
   })
 
   it('CU-STATUS-18 every roll-up scenario gives lines with no raw key, no "undefined" and no "{" in them [REQ-08]', () => {
@@ -142,17 +142,17 @@ describe('communityView: what the card shows from the cache (ux.md S-08 "Recent 
 
   it('CU-STATUS-20 online with a fresh answer: the lines and no "last checked" [REQ-08]', () => {
     const v = communityView({ status, fetchedAt: NOW - 60000 }, { nowMs: NOW, online: true, offsetMinutes: 0 })
-    expect(v).toEqual({ kind: 'lines', lines: ['Found on 12 Nov 2026.'], checked: null })
+    expect(v).toEqual({ kind: 'lines', lines: ['One person found it on 12 Nov 2026.'], checked: null })
   })
 
   it('CU-STATUS-21 an answer more than a day old shows when it was checked [REQ-08]', () => {
     const v = communityView({ status, fetchedAt: NOW - 2 * DAY }, { nowMs: NOW, online: true, offsetMinutes: 0 })
-    expect(v).toEqual({ kind: 'lines', lines: ['Found on 12 Nov 2026.'], checked: 'Last checked 6 Dec 2026.' })
+    expect(v).toEqual({ kind: 'lines', lines: ['One person found it on 12 Nov 2026.'], checked: 'Last checked 6 Dec 2026.' })
   })
 
   it('CU-STATUS-22 offline shows the cached lines and when they were checked, even when fresh [REQ-08]', () => {
     const v = communityView({ status, fetchedAt: NOW - 60000 }, { nowMs: NOW, online: false, offsetMinutes: 0 })
-    expect(v).toEqual({ kind: 'lines', lines: ['Found on 12 Nov 2026.'], checked: 'Last checked 8 Dec 2026.' })
+    expect(v).toEqual({ kind: 'lines', lines: ['One person found it on 12 Nov 2026.'], checked: 'Last checked 8 Dec 2026.' })
   })
 
   it('CU-STATUS-23 a cached "no record" answer says no visits yet [REQ-08]', () => {

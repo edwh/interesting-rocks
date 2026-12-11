@@ -47,7 +47,7 @@ class SmallPartsTest {
 
     @Test
     fun `JV-STATUS-01 the first text is posted at once REQ-12`() {
-        assertTrue(StatusThrottle().offer("Waiting for a GPS fix", 0))
+        assertTrue(StatusThrottle().offer("Finding your position…", 0))
     }
 
     @Test

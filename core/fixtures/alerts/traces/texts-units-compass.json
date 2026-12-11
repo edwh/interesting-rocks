@@ -100,7 +100,7 @@
       "expect": { "alert": { "placeIds": ["wells-16"], "credit": "Photo: ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ, CC0, via Wikimedia Commons" } } },
     { "t": 2040000, "note": "a kind that differs from the layer name, an approximate position and a wanted place: four lines",
       "fix": { "lat": 51.37000, "lon": -1.80000, "acc": 20, "speed": 1.4 },
-      "expect": { "alert": { "placeIds": ["wells-17"], "bigText": "Holy wells, about 40 m north\nHoly well\nThe position is approximate, so look around.\nOn your wish list.", "credit": null, "photoSrc": null } } },
+      "expect": { "alert": { "placeIds": ["wells-17"], "bigText": "Holy wells, about 40 m north\nHoly well\nThe position is approximate, so look around.\nOn your list.", "credit": null, "photoSrc": null } } },
     { "t": 2160000, "note": "a kind equal to the layer name is not repeated",
       "fix": { "lat": 51.38000, "lon": -1.80000, "acc": 20, "speed": 1.4 },
       "expect": { "alert": { "placeIds": ["wells-18"], "bigText": "Holy wells, about 40 m north" } } },

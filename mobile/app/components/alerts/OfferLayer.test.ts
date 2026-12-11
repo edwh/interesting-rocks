@@ -43,7 +43,7 @@ describe('the first-start offer', () => {
       expect(w.text()).toContain(t('alerts.disclosure.body2'))
       expect(w.text()).not.toMatch(/marking a place visited from an alert/i)
     }
-    expect(t('alerts.disclosure.body2')).toBe('An alert never marks a place visited for you.')
+    expect(t('alerts.disclosure.body2')).toBe('An alert never marks a place as visited for you.')
     offer.unmount()
   })
 

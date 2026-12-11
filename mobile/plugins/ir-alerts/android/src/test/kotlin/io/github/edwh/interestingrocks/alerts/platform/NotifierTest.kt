@@ -259,7 +259,7 @@ class NotifierTest {
     @Test
     fun `RB-NOTIFIER-16 the running notice is built for startForeground and updated in place under id 1 REQ-12`() {
         val nf = notifier()
-        val first = nf.statusNotification("Waiting for a GPS fix", 1_000, false)
+        val first = nf.statusNotification("Finding your position…", 1_000, false)
         assertEquals("Exploring", title(first))
         nf.updateStatus("Watching 3 places within 1 mile", 1_000, false)
         val n = active(null, 1)!!

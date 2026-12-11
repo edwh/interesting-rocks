@@ -21,13 +21,13 @@
       "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
     { "t": 5000, "fix": { "lat": 51.19911, "lon": -1.80000, "acc": 30, "speed": 1.4 },
       "expect": { "alert": { "kind": "single", "placeIds": ["plaques-wanted"], "text": "Plaques, about 110 yards north",
-                             "bigText": "Plaques, about 110 yards north\nOn your wish list." }, "reason": null } },
+                             "bigText": "Plaques, about 110 yards north\nOn your list." }, "reason": null } },
     { "t": 600000, "note": "wanted but visited, and only unvisited places are wanted",
       "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } },
     { "t": 605000, "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "idle" } },
     { "t": 700000, "settings": { "onlyUnvisited": false } },
     { "t": 800000, "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 30, "speed": 1.4 }, "expect": { "alert": null, "reason": "pending" } },
     { "t": 805000, "fix": { "lat": 51.29911, "lon": -1.80000, "acc": 30, "speed": 1.4 },
-      "expect": { "alert": { "kind": "single", "placeIds": ["wells-wanted-visited"], "bigText": "Holy wells, about 110 yards north\nOn your wish list." }, "reason": null } }
+      "expect": { "alert": { "kind": "single", "placeIds": ["wells-wanted-visited"], "bigText": "Holy wells, about 110 yards north\nOn your list." }, "reason": null } }
   ]
 }

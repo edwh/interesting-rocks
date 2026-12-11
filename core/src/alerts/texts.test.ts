@@ -94,7 +94,7 @@ describe('one place (alerts.md 6.3)', () => {
   it('CU-ALERT-58 the expanded text has the kind when it differs from the layer, the approximate note and the wish list note [REQ-12]', () => {
     const m = buildAlertModel([place({ approx: true, wanted: true })], 'mi', null, true)
     expect(m.bigText).toBe(
-      ['Holy wells, about 90 yards north', 'Holy well', 'The position is approximate, so look around.', 'On your wish list.'].join('\n'),
+      ['Holy wells, about 90 yards north', 'Holy well', 'The position is approximate, so look around.', 'On your list.'].join('\n'),
     )
     expect(buildAlertModel([place({ kind: 'Holy wells' })], 'mi', null, true).bigText).toBe('Holy wells, about 90 yards north')
     expect(buildAlertModel([place({ kind: '' })], 'mi', null, true).bigText).toBe('Holy wells, about 90 yards north')
@@ -176,7 +176,7 @@ describe('other texts', () => {
   })
 
   it('CU-ALERT-69 the ongoing notice text for each situation [REQ-12]', () => {
-    expect(statusText({ kind: 'waiting' })).toBe('Waiting for a GPS fix')
+    expect(statusText({ kind: 'waiting' })).toBe('Finding your position…')
     expect(statusText({ kind: 'watching', places: 12, units: 'mi' })).toBe('Watching 12 places within 1 mile')
     expect(statusText({ kind: 'watching', places: 1, units: 'km' })).toBe('Watching 1 place within 2 km')
     expect(statusText({ kind: 'watching', places: 0, units: 'mi' })).toBe('No places to watch within 1 mile')

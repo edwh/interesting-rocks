@@ -70,7 +70,7 @@ object Texts {
             val big = arrayListOf(text)
             if (!lead.kind.isNullOrEmpty() && lead.kind != lead.layerName) big.add(lead.kind)
             if (lead.approx) big.add("The position is approximate, so look around.")
-            if (lead.wanted) big.add("On your wish list.")
+            if (lead.wanted) big.add("On your list.")
             val credit = if (pictures && photo != null) Credit.creditFor(photo) else null
             return AlertModel(
                 kind = AlertKind.SINGLE,
@@ -105,7 +105,7 @@ object Texts {
 
     /** The text of the ongoing notice (alerts.md 6.3). */
     fun statusText(s: StatusSituation): String = when (s) {
-        StatusSituation.Waiting -> "Waiting for a GPS fix"
+        StatusSituation.Waiting -> "Finding your position…"
         StatusSituation.LocationOff -> "Location is off. Tap to turn it on"
         StatusSituation.BatterySaver -> "Battery Saver is limiting location while the screen is off"
         is StatusSituation.Watching -> {
