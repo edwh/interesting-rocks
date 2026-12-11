@@ -19,7 +19,7 @@ import { TEST_SERVER_PORT, startTestServer } from './lib/testserver.mjs'
 const here = dirname(fileURLToPath(import.meta.url))
 const keep = process.argv.includes('--keep-running')
 const onlyOldScenarios = process.argv.includes('--no-alerts')
-/** --long: the long scenarios too (EM-ALERT-14 and 15, about 40 minutes more); --only names them one by one. */
+/** --long: the long scenarios too (EM-ALERT-14, 15 and 16, about 70 minutes more); --only names them one by one. */
 const withLong = process.argv.includes('--long')
 /** --only ID,ID: run just the scripts that hold those scenarios (for a rerun of what failed). */
 const onlyArg = process.argv[process.argv.indexOf('--only') + 1]
@@ -53,6 +53,8 @@ const SCENARIOS = [
   // Long scenarios (15 to 25 minutes each): run only when named with --only, or all of them with --long.
   ['em-alert-coarse.mjs', ['EM-ALERT-14'], { long: true }],
   ['em-alert-idle.mjs', ['EM-ALERT-15'], { long: true }],
+  // Quiet when I am driving (trips.md 6.3, the walk drive-then-walk): about 30 minutes of drives, stops and a walk.
+  ['em-alert-drive.mjs', ['EM-ALERT-16'], { long: true }],
 ]
 const ALERT_IDS = SCENARIOS.filter(([f]) => f.startsWith('em-alert-')).flatMap(([, ids]) => ids)
 /** The scenarios on the fixture APK (alerts, photos): each starts the app afresh, so one failing does not stop the rest. */
@@ -149,11 +151,13 @@ try {
   stopOtherBuilds()
   console.log(`stopped any other build of the app (${OTHER_BUILDS.join(', ')}); none is uninstalled`)
 
-  // The alert scenarios install the APK with the fixture places and the one with the real snapshot: both are made by make apk-emulator.
-  const missing = [FIXTURE_APK, REAL_APK].filter((f) => !existsSync(f))
-  if (missing.length && !onlyOldScenarios) throw new Error(`the alert scenarios need ${missing.join(' and ')}: run make apk-emulator first`)
-
   const chosen = SCENARIOS.filter(([file, ids, o]) => !(onlyOldScenarios && onFixture(file)) && (only === null ? !o?.long || withLong : ids.some((id) => only.has(id))))
+
+  // The alert scenarios install the APK with the fixture places, and EM-ALERT-11 the one with the real snapshot: both are made
+  // by make apk-emulator. Only the ones the chosen scenarios install are needed (--only EM-ALERT-16 needs the fixture one).
+  const needed = [chosen.some(([file]) => onFixture(file)) && FIXTURE_APK, chosen.some(([file]) => file === 'em-alert-real.mjs') && REAL_APK].filter(Boolean)
+  const missing = needed.filter((f) => !existsSync(f))
+  if (missing.length) throw new Error(`the alert scenarios need ${missing.join(' and ')}: run make apk-emulator first`)
   if (chosen.some(([file]) => file === 'em-alert-actions.mjs' || file === 'em-photo.mjs' || file === 'em-place.mjs' || file === 'em-comment.mjs') && !process.env.IR_TEST_SERVER) {
     console.log('== the test server ==')
     testServer = await startTestServer({ port: TEST_SERVER_PORT, reviewEmail: REVIEW_EMAIL })
