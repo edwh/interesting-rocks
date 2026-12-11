@@ -7,11 +7,11 @@ import { test } from 'node:test'
 import { build, files, proofs } from './driving.mjs'
 
 const NAMES = [
-  'driving-lights', 'driving-park-walk', 'driving-park-stand', 'driving-gap', 'driving-gap-fast', 'driving-queue', 'driving-outlier',
-  'cycle-no-latch', 'cycle-descent', 'vehicles-allowed',
+  'driving-lights', 'driving-park-walk', 'driving-walk-wobble', 'driving-park-stand', 'driving-gap', 'driving-gap-fast', 'driving-queue',
+  'driving-slow-town', 'driving-outlier', 'cycle-no-latch', 'cycle-descent', 'vehicles-allowed',
 ]
 
-test('GEN-DRIVE-01 the generator writes the ten traces of trips.md 6.3, at policy version 2 [REQ-12] [REQ-21]', () => {
+test('GEN-DRIVE-01 the generator writes the twelve traces of trips.md 6.3, at policy version 2 [REQ-12] [REQ-21]', () => {
   const traces = build()
   assert.deepEqual(traces.map((t) => t.name).sort(), [...NAMES].sort())
   for (const t of traces) assert.equal(t.policyVersion, 2, t.name)
@@ -27,7 +27,7 @@ test('GEN-DRIVE-03 index.json lists every driving trace [REQ-12] [REQ-21]', () =
 })
 
 test('GEN-DRIVE-04 the latch changes what the speed gate alone decides exactly where trips.md 6.3 says it holds a place back [REQ-12] [REQ-21]', () => {
-  const holds = ['driving-lights', 'driving-park-walk', 'driving-park-stand', 'driving-gap', 'driving-gap-fast', 'driving-queue', 'cycle-descent']
+  const holds = ['driving-lights', 'driving-park-walk', 'driving-walk-wobble', 'driving-park-stand', 'driving-gap', 'driving-gap-fast', 'driving-queue', 'driving-slow-town', 'cycle-descent']
   for (const p of proofs()) assert.equal(p.sameAsGate, !holds.includes(p.name), p.name)
   // and the notes say where: the speed gate would let a place through, but the latch holds
   for (const t of build()) {
@@ -48,4 +48,17 @@ test('GEN-DRIVE-06 two traces have fixes with no stated speed, so the speeds wor
   assert.deepEqual(unstated, ['driving-gap-fast', 'driving-outlier'])
   const outlier = build().find((t) => t.name === 'driving-outlier')
   assert.ok(outlier.steps.every((s) => s.fix.speed === null))
+})
+
+test('GEN-DRIVE-07 one trace walks as a phone reports a walk: positions a few metres out from fix to fix and a stated speed that wanders, a fix every 5 s and every second (review 5, M6) [REQ-12] [REQ-21]', () => {
+  const t = build().find((x) => x.name === 'driving-walk-wobble')
+  const walk = t.steps.filter((s) => s.fix.speed !== null && s.fix.speed > 0 && s.fix.speed < 3)
+  const speeds = new Set(walk.map((s) => s.fix.speed))
+  assert.ok(Math.min(...speeds) <= 0.8 && Math.max(...speeds) >= 2.6, 'the stated speed wanders from 0.8 to 2.6 m/s')
+  const gaps = new Set(walk.slice(1).map((s, k) => s.t - walk[k].t))
+  assert.ok(gaps.has(5000) && gaps.has(1000), 'a fix every 5 s, and every second')
+  // between fixes a second apart the positions jump by up to several metres, both ways
+  const R = 6371008.8
+  const moves = walk.slice(1).map((s, k) => ((s.fix.lat - walk[k].fix.lat) * Math.PI * R) / 180)
+  assert.ok(moves.some((m) => m > 4) && moves.some((m) => m < 0), 'positions a few metres out, forwards and back')
 })

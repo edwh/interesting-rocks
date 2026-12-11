@@ -1,7 +1,7 @@
 {
   "format": 1,
   "name": "driving-gap-fast",
-  "about": "A car at 25 m/s for a minute (driving); then no accepted fix for 6 minutes (one coarse fix of 150 m in the middle changes nothing), and a fix with no stated speed 9 km on, 60 m short of Tunnel Well. There is no speed (none stated, and none can be worked out over a gap of over 2 minutes), so the speed gate is open, and the five minutes since the last fast travel have passed; but the window sees 9 km in 6 minutes, 25 m/s, so fast travel is seen and holds the quiet. The next fix, 125 m on in 5 s, is quiet as well (the gate: 25 m/s worked out), and the look 20 s after the gap confirms the fast travel. The speed gate alone would have told the well at the gap.",
+  "about": "A car at 25 m/s for a minute (driving); then no accepted fix for 6 minutes (one coarse fix of 150 m in the middle changes nothing), and a fix with no stated speed 9 km on, 60 m short of Tunnel Well. There is no speed (none stated, and none can be worked out over a gap of over 2 minutes), so the speed gate is open, and the five minutes since the car last went faster than 6 m/s have passed; but the window sees 9 km in 6 minutes, 25 m/s, so fast travel is seen and holds the quiet. The next fix, 125 m on in 5 s, is quiet as well (the gate: 25 m/s worked out), and the look 20 s after the gap confirms the fast travel. The speed gate alone would have told the well at the gap.",
   "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,

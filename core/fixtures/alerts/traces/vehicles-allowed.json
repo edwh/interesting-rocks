@@ -51,7 +51,7 @@
     { "t": 155000, "fix": { "lat": 51.21183, "lon": -1.8, "acc": 10, "speed": 13 }, "expect": { "alert": null, "reason": "idle" } },
     { "t": 160000, "fix": { "lat": 51.21241, "lon": -1.8, "acc": 10, "speed": 13 }, "expect": { "alert": null, "reason": "idle" } },
     { "t": 165000, "note": "44.478 m from Junction Well: told", "fix": { "lat": 51.213, "lon": -1.8, "acc": 10, "speed": 13 }, "expect": { "alert": { "kind": "single", "placeIds": ["wells-junction"] }, "reason": null } },
-    { "t": 170000, "note": "a step at 0 m/s: a walk begins, measured from the fix at t=165 s", "fix": { "lat": 51.213, "lon": -1.8, "acc": 10, "speed": 0 }, "expect": { "alert": null, "reason": "idle" } },
+    { "t": 170000, "fix": { "lat": 51.213, "lon": -1.8, "acc": 10, "speed": 0 }, "expect": { "alert": null, "reason": "idle" } },
     { "t": 175000, "fix": { "lat": 51.213, "lon": -1.8, "acc": 10, "speed": 0 }, "expect": { "alert": null, "reason": "idle" } },
     { "t": 180000, "fix": { "lat": 51.213, "lon": -1.8, "acc": 10, "speed": 0 }, "expect": { "alert": null, "reason": "idle" } },
     { "t": 185000, "fix": { "lat": 51.213, "lon": -1.8, "acc": 10, "speed": 0 }, "expect": { "alert": null, "reason": "idle" } },
