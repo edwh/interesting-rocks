@@ -170,6 +170,38 @@ test.describe('nearby alerts while the app is open', () => {
     expect(await buzzes(page)).toEqual([])
   })
 
+  // Slice 1 of trips.md (6.2, 6.4): after a drive, traffic lights stay quiet, and the card of Nearby alerts says why; two
+  // minutes at walking pace later the place is told. The browser gives no speed, so the engine works it out from the
+  // positions and the page's clock: ten seconds a step, 15 m/s on the road (which latches), then still, then 1 m/s.
+  test('BE-ALERT-44 quiet at the lights after a drive, with the driving line on the card; an alert after two minutes on foot, and the line gone [REQ-12] [REQ-21]', async ({ page, context }) => {
+    const well = aloneWell()
+    await controlNetwork(context)
+    await begin(page, context, well)
+    await openAlerts(page)
+    await expect(testid(page, 'alerts-driving')).toHaveCount(0)
+    const go = (north: number) => step(page, context, northOf(well, north), { ms: 10_000 })
+    // the drive: 5 m/s from the first position, then 15 m/s (over 11: latched), then the last 110 m to the lights
+    for (const m of [600, 450, 300, 150, 40]) await go(m)
+    // stopped at the lights 40 m from the well for a minute (half a metre to and fro, so the browser reports each one)
+    for (const m of [40.5, 40, 40.5, 40, 40.5, 40]) await go(m)
+    await expect(testid(page, 'alerts-line')).toHaveText('Buzzes while the app is open.')
+    await expect(testid(page, 'alerts-driving')).toHaveText('Quiet while you seem to be driving.')
+    expect(reasons(page).slice(-6).every((r) => r === 'speed' || r === 'stale')).toBe(true)
+    await backToMap(page)
+    await expect(cards(page)).toHaveCount(0)
+    // on foot at 1 m/s past the well; the hold began at the third position at the lights, 20 s after stopping
+    const walk = [30, 20, 10, 0, -10, -20, -10, 0, 10, 20]
+    for (const m of walk.slice(0, 8)) await go(m)
+    await expect(cards(page), 'still quiet 110 s after slowing').toHaveCount(0)
+    for (const m of walk.slice(8)) await go(m)
+    await expect(cards(page), 'told after two minutes at walking pace').toHaveCount(1)
+    expect(await buzzes(page)).toEqual([[...POLICY.buzzPattern]])
+    expect(reasons(page).filter((r) => r === 'alert')).toHaveLength(1)
+    await openAlerts(page)
+    await expect(testid(page, 'alerts-line')).toHaveText('Buzzes while the app is open.')
+    await expect(testid(page, 'alerts-driving')).toHaveCount(0)
+  })
+
   test('BE-ALERT-17 a vague position (a 90 metre circle) gives nothing [REQ-12]', async ({ page, context }) => {
     const well = aloneWell()
     await controlNetwork(context)
