@@ -13,6 +13,10 @@ Eight findings, all confirmed; two serious. Nobody was affected: nothing of the 
 answer to six of them is one decision (I-63): the rule itself is replaced. `trips.md` 6.2 has the new rule and says
 what it cannot know.
 
+The replaced rule was then reviewed in its turn ("The second round", below): six more findings, and a third
+version of the rule. The lesson the lead session takes: a rule about what a phone reports must be tried against
+what a phone reports, noise and all, before it is built twice.
+
 | Finding | Weight | In one line |
 |---|---|---|
 | L1 | serious | Standing still counted as walking pace: a car stopped over two minutes buzzed |
@@ -179,6 +183,133 @@ and `trips.md` 6.2 lists what the rule cannot know.
 
 **State:** corrected in e420170: the three texts of `trips.md` 7 through ux.md S-16 and the catalogue; CT-ALERT-56
 checks the hint says a walk ends the quiet and names no time, CT-ALERT-57 quotes the line.
+
+## The second round (11 December 2026, 03:58 UTC): the corrected rule reviewed by a fresh reviewer
+
+The rule that answered the eight findings above (decision I-63 as first written: driving begins after 20 seconds of
+net travel above 11 m/s; it ends when 80 m are walked in steps of 2 m/s or less, or 5 minutes after the last such
+travel) was built in both engines that night and read at once by a second reviewer who had seen neither the first
+review's work nor the rule's making, on a frozen copy (commit 8182ab8). It measured as well as read: a position
+source that follows the engine's own request plan, with models of a phone's noise, 200 runs a case. Six findings,
+all confirmed by the lead session; two serious. Nothing had been merged or released.
+
+It also found what the first round had asked for: no person who had not driven was latched in any run (30 hours of
+walking a model, with positions that jump, with Wi-Fi positions that hop), where the first rule had been quiet for
+99.6% of fixes in the first reviewer's worst model; and the two engines agree line for line.
+
+| Finding | Weight | In one line |
+|---|---|---|
+| M1 | serious | With ordinary wobble in positions the walk of 80 m rarely completes: the quiet lasts the whole five minutes |
+| M2 | serious | Slow streets after a fast road end the quiet in the car after five minutes; a drive all under 25 mph never counts |
+| M3 | moderate | A still Android phone beside a place is told after about ten minutes, or not at all |
+| M4 | moderate | On an iPhone any glance away from the app empties the driving state: a buzz at the next lights |
+| M5 | moderate | The words still promise more than the rule keeps |
+| M6 | minor | No trace walks as a phone reports a walk; two tests prove less than their names say |
+
+### M1 (serious) The walk had to be at walking pace in every single step
+
+A walk counted only if each step was at 2 m/s or less both by the speed stated and by the ground covered between
+two fixes, with the steps in a row reaching 80 m: 57 steps in a row on an iPhone with the app open, 12 on Android.
+One wobble of 0.7 m in ten seconds broke it on an iPhone; one of 3.5 m a minute on Android. Measured: with no noise
+alerts were back 58 to 61 seconds after the car stopped; with any noise tried on an iPhone, after 270 seconds in
+every run; on Android with the reviewer's standard noise, after a median of 257 seconds. A place 60 m from the car
+was never told on the walk past it in 174 of 200 runs on Android and 200 of 200 on an iPhone (none with the latch
+off).
+
+**Check.** Confirmed from the code and the reviewer's two-line proof: a fix a second at 1.4 m/s with one position
+0.7 m out covers 2.1 m in that second. The trace and the test that pinned "about a minute" walked without any
+wobble (M6), which is how it passed.
+
+**Decision.** A walk is judged whole: the quiet ends when the person is 80 m from where the walk could first have
+begun, and that place moves only when a fix is plainly not walking (a stated speed above 3 m/s, a smoothed speed
+above the gate, or net travel above 3 m/s over at least 20 seconds). Only the two ends are measured, so wobble
+between them does not matter. `trips.md` 6.2, third version.
+
+**State:** to be corrected (the third version is measured with this reviewer's own runs before it is built in both
+engines; the figures are added here).
+
+### M2 (serious) The quiet ended in the car after five minutes of slow streets; a slow town never counted
+
+Only travel above 11 m/s renewed the five minutes. Measured in the car, buzzes with the latch against without: a
+20 mph town with a place beside every other set of lights, 179 against 179 (the latch never set); a 30 mph town, 19
+against 180; an A-road for five minutes and then a 20 mph town, 179 against 180; a motorway and then a jam of 25
+minutes, 123 against 128.
+
+**Check.** Confirmed from the code. The first case is the design's own choice (D-TRIP-18: only a sustained 25 mph
+latches, so that a bicycle does not), but `trips.md` did not say it among the things the rule cannot know, and the
+words on the screen promised the opposite.
+
+**Decision.** Once driving, any 20 seconds of net travel above the old gate's 13 mph starts the five minutes again:
+it costs nothing while moving, because the gate is quiet then anyway, and it carries the quiet through slow streets
+after a faster road. A drive that never passes 25 mph stays what it was before the slice, and is now said plainly
+in `trips.md` 6.2 and in the words (M5). A jam of over five minutes below 13 mph still ends the quiet, and is said.
+
+**State:** to be corrected with the third version.
+
+### M3 (moderate) A still Android phone beside a place was told late or not at all
+
+While the latch holds, the engine clears its count of fixes inside a radius, so the request plan never sees the
+person as inside; after three minutes without moving 50 m the plan asks for a position only every two minutes and
+only after 50 m; and the five minutes were looked at only when a position came. Standing 60 m from a place by the
+parked car: told after a median of 600 seconds if a still phone gets positions, never within half an hour if it
+gets none. The line on the screen stayed the whole time.
+
+**Check.** Confirmed by reading `plan.ts` and step 10. It is the other face of what the owner asked for: with the
+latch off the buzz comes as the car stops, which is the buzz in the car park he does not want. The phone cannot
+know the person is on foot until they walk.
+
+**Decision.** Left as a limit and said in `trips.md` 6.2: a person who parks beside a place and stays within 80 m
+of where the car slowed is told when they next move, or when the phone next asks for a position by itself. One
+small mend: the five minutes are also looked at when the platform calls `onSilence`, so the line on the screen goes
+and the next position is judged free. Teaching the request plan about a place held back by the latch is left for a
+later version; the owner's first drives will say whether it is wanted.
+
+**State:** partly corrected with the third version; the rest accepted and said.
+
+### M4 (moderate) On an iPhone a glance away from the app emptied the driving state
+
+The answer to L6 emptied the state at every start of watching, and on an iPhone watching stops whenever the app
+loses the screen: the screen locking, another app, a call. Hidden for the last 10, 60 or 160 seconds of a drive and
+shown at a stop of a minute beside a place: a buzz in 50 of 50 drives; open throughout, none.
+
+**Check.** Confirmed from `session.ts` and the controller.
+
+**Decision.** The while-open session empties the driving state only when it had been stopped for five minutes or
+more by the wall clock (the page's own clock may stand still while a phone sleeps), or was never started. Opening
+the app at a place after a drive, which L6 was about, is still told at once when the drive was longer than that.
+Start exploring on Android still empties it: that is a person's own act.
+
+**State:** to be corrected with the third version.
+
+### M5 (moderate) The words still promised more than the rule keeps
+
+"so traffic lights and car parks stay quiet too" is untrue of a town drive under 25 mph and of lights met five
+minutes after the car last moved fast; "Alerts start again once you have walked a little way" was untrue as built
+(M1).
+
+**Check.** Confirmed.
+
+**Decision.** The hint: "After a faster drive they also wait until you have walked a little way, so most traffic
+lights and car parks stay quiet." The line on the card stays, and is true once M1 is corrected. What's new says
+"most" as well.
+
+**State:** to be corrected with the third version.
+
+### M6 (minor) Traces and tests that proved less than they said
+
+No shared trace walked with wobble; the row of `driving-park-stand` relied on a position every five seconds from a
+phone the same table says gives none while still; the branch for the first step after a start of watching was
+reached by no trace and by none of the 60,000 fixes of the random walk; and the "hidden drive" halves of
+CU-ALERT-265 and JV-ENGINE-74 stated a walking speed on every fix, so they would have passed under the faulty
+window too.
+
+**Check.** Confirmed; the generator's own comment said "never here".
+
+**Decision.** A trace that walks as a phone reports a walk, at a fix every 5 seconds and every second
+(`driving-walk-wobble`); a trace for slow streets after a fast road (`driving-slow-town`); `driving-park-stand`'s
+row says which phone it models; the hidden-drive tests use fixes with no stated speed.
+
+**State:** to be corrected with the third version.
 
 ## Tried and found sound
 
