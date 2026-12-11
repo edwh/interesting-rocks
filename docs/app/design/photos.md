@@ -65,6 +65,8 @@ automatic scanning of images, photos in the offline data or in the corrections e
    Nobody else sees any state but accepted.
 8. **Removing.** "Remove this photo" (dialog `photo.remove_*`) on any own photo: unsent, it is deleted from the phone;
    sent, a removal is queued (E32), the photo leaves the place at once on this phone and on the server when it goes.
+   "Unsent" means never tried, or refused: a waiting photo tried before (its answer may have been lost with the photo
+   stored) is removed as one the server may hold (review 4, A4).
 9. **Limits and what is said** (server-enforced, section 6.6): four per visit log (`photo.max`, in the sheet); 20 a
    day (`photo.limit.day`: kept, sent the next day); 200 held by an account, pending and accepted together
    (`photo.limit.total`: marked failed, the person removes some); the server's space (`photo.limit.server`: kept,
@@ -102,6 +104,11 @@ report_client_id, place_id, place_snapshot, file, thumb, record, sha256, state, 
 server_state, reason, created_at, updated_at)` with states `waiting`, `sending`, `sent`, `failed`, `removing`,
 `removed`. A row found `sending` at start is `waiting` again (the id makes a repeat safe). The job also sends queued
 removals, and refreshes own photos from E30 when My reports or a place card asks for news (at most once a minute).
+A row is marked `sending` before its file is read, by an update that holds only while it is still `waiting`, and Remove
+deletes an unsent row only while it is as read, so neither overtakes the other. The job has no work while its photos
+wait out a limit (the kept wait) or their visit log. After a complete E30 listing (every page read), a `sent` row of the
+account that the listing does not name is deleted with its files: removed on another phone and forgotten by the server
+after 30 days; a listing cut short or failed deletes nothing (review 4, A4 to A6).
 
 **Tying a photo to its visit log.** The record names the report by its client id (`report`). The server stores it as
 text with no foreign key: report ids are unique per account, so `(user_id, report)` finds the report when the review
@@ -125,7 +132,7 @@ by the person running the build between waves (I-16).
 | Step | Rule |
 |---|---|
 | Made small on the phone | By the camera plugin itself: `takePhoto` and `chooseFromGallery` with `targetWidth: 2048, targetHeight: 2048` (both must be set; the aspect ratio is kept), `quality: 85`, `encodingType: JPEG`, `correctOrientation: true`, `saveToGallery: false`, `includeMetadata: true` (only to read a chosen photo's position). Result: a JPEG, upright, at most 2048 px on its long side, typically 0.6 to 1.5 MB. The browser build (tests, web) uses a file input and a canvas: `createImageBitmap(file, { imageOrientation: 'from-image' })`, drawn at most 2048 px, `toBlob('image/jpeg', 0.85)`. |
-| Formats arriving | The plugin documents JPEG only from Android and iOS ("iOS and Android only support jpeg"; `metadata.format` may say `jpg`). A HEIC in the iPhone's library, or on an Android 9+ phone, is decoded and re-encoded by the plugin because a target size is set. The app checks the first bytes (`FF D8 FF`); anything else is drawn through the canvas path once, and if that fails `photo.bad_format` is shown. Shorter than 400 px on the long side: `photo.too_small`. |
+| Formats arriving | The plugin documents JPEG only from Android and iOS ("iOS and Android only support jpeg"; `metadata.format` may say `jpg`). A HEIC in the iPhone's library, or on an Android 9+ phone, is decoded and re-encoded by the plugin because a target size is set. The app checks the first bytes (`FF D8 FF`); anything else is drawn through the canvas path once, and if that fails `photo.bad_format` is shown. Shorter than 400 px on the long side: `photo.too_small`. A JPEG within 2048 px that needs no turning is sent unchanged only when it is plain (baseline or extended sequential, one or three colour components, no multi-picture index, every marker known to the walk); then its APP1, APP13 and COM segments are taken out and it ends at the end-of-image marker that closes its picture, found by walking the scans (FF 00 and restart markers are data; no length is trusted past the file's end), so nothing after it (a second picture with its own position, a gain map, a video) is sent. Every other JPEG (progressive, four components, a multi-picture file, anything the walk cannot follow) is redrawn through the canvas, which writes a new plain file (review 4, P5). |
 | What the server accepts | JPEG only, by signature, whatever the name or type says. Body at most 8 MB (413 `too_large`); `image.DecodeConfig` first, refused (422 `bad_image`) above 6000 px on a side or 24 million pixels, before any pixel is decoded, which stops decompression bombs; then `image/jpeg.Decode`. One decode at a time in the whole server (a semaphore), so the 400 MB unit never holds two. |
 | Orientation | The phone sends upright pixels. The server still reads the EXIF Orientation tag with a small parser of its own (APP1 only) and turns the pixels to match, so a wrong client cannot publish a photo on its side. |
 | Copies | Two, both re-encoded by Go's `image/jpeg` from decoded pixels, which writes no metadata at all: **display**, at most 2048 px on the long side, quality 82; **thumb**, at most 480 px, quality 75. Down-scaling by area averaging, written in the package (the standard library has none). Files `PHOTO_DIR/files/<key>-d.jpg` and `<key>-t.jpg`, `key` 22 random base64url characters (128 bits), never reused. |
@@ -272,7 +279,9 @@ At 2000 MB the budget holds about 2,000 accepted photos (about 1 MB each for bot
 
 - **On the card** (S-08): the photo block shows the data's own photos first (up to four, as now), then people's
   accepted photos from E33 (up to eight), newest first, as one carousel with one counter. People's photos by an author
-  the person has hidden are left out. The credit line uses the existing form `card.credit`, "Photo: {artist},
+  the person has hidden are left out, and so are the person's own (E33 holds their accepted photos too): known by the
+  server key of an own row of the place, and by that photo's author, they are drawn once, in "Your photos", and never
+  offered for a report or for hiding their sender (review 4). The credit line uses the existing form `card.credit`, "Photo: {artist},
   {licence}, via {host}": artist is the frozen credit name (no link), licence "CC BY-SA 4.0" linked to the deed, host
   `card.host.app` "Interesting Rocks" linked to `/rules`. This is REQ-13's "Photo: <name>, <licence>".
 - **Public name.** An account has no public name today: the review pages show a 6-character handle and nothing else is

@@ -11,6 +11,7 @@ import type {
   MyPhotoRow,
   MyPlacePatch,
   MyPlaceRow,
+  MyRowWhen,
   NewMyCommentRow,
   NewMyPhotoRow,
   NewMyPlaceRow,
@@ -301,6 +302,13 @@ function setClause(patch: Record<string, unknown>, columns: Readonly<Record<stri
     params.push(v as SqlValue)
   }
   return { sql: parts.join(', '), params }
+}
+
+/** The WHERE addition of a conditional update or delete of an own row (MyRowWhen); empty without one. */
+function whenClause(when: MyRowWhen | undefined): { sql: string; params: SqlValue[] } {
+  if (when === undefined) return { sql: '', params: [] }
+  if (when.attempts === undefined) return { sql: ' AND state = ?', params: [when.state] }
+  return { sql: ' AND state = ? AND attempts = ?', params: [when.state, when.attempts] }
 }
 
 type Marks = 'visited' | 'wishlist'
@@ -613,12 +621,14 @@ class SqlUserStore implements UserStoreWithWipe {
     )
     return rows[0] === undefined ? null : toMyPhoto(rows[0])
   }
-  async updateMyPhoto(clientId: string, patch: MyPhotoPatch, now: number): Promise<void> {
+  async updateMyPhoto(clientId: string, patch: MyPhotoPatch, now: number, when?: MyRowWhen): Promise<boolean> {
     const s = setClause(patch, MY_PHOTO_COLUMNS)
-    await this.db.run(`UPDATE my_photos SET ${s.sql === '' ? '' : `${s.sql}, `}updated_at = ? WHERE client_id = ?`, [...s.params, now, clientId])
+    const w = whenClause(when)
+    return (await this.db.run(`UPDATE my_photos SET ${s.sql === '' ? '' : `${s.sql}, `}updated_at = ? WHERE client_id = ?${w.sql}`, [...s.params, now, clientId, ...w.params])).changes > 0
   }
-  async deleteMyPhoto(clientId: string): Promise<void> {
-    await this.db.run('DELETE FROM my_photos WHERE client_id = ?', [clientId])
+  async deleteMyPhoto(clientId: string, when?: MyRowWhen): Promise<boolean> {
+    const w = whenClause(when)
+    return (await this.db.run(`DELETE FROM my_photos WHERE client_id = ?${w.sql}`, [clientId, ...w.params])).changes > 0
   }
 
   // ---- the places the person proposed (migration 6, new-places.md section 3.1) ------------------------------
@@ -666,12 +676,14 @@ class SqlUserStore implements UserStoreWithWipe {
     )
     return rows[0] === undefined ? null : toMyPlace(rows[0])
   }
-  async updateMyPlace(clientId: string, patch: MyPlacePatch, now: number): Promise<void> {
+  async updateMyPlace(clientId: string, patch: MyPlacePatch, now: number, when?: MyRowWhen): Promise<boolean> {
     const s = setClause(patch, MY_PLACE_COLUMNS)
-    await this.db.run(`UPDATE my_places SET ${s.sql === '' ? '' : `${s.sql}, `}updated_at = ? WHERE client_id = ?`, [...s.params, now, clientId])
+    const w = whenClause(when)
+    return (await this.db.run(`UPDATE my_places SET ${s.sql === '' ? '' : `${s.sql}, `}updated_at = ? WHERE client_id = ?${w.sql}`, [...s.params, now, clientId, ...w.params])).changes > 0
   }
-  async deleteMyPlace(clientId: string): Promise<void> {
-    await this.db.run('DELETE FROM my_places WHERE client_id = ?', [clientId])
+  async deleteMyPlace(clientId: string, when?: MyRowWhen): Promise<boolean> {
+    const w = whenClause(when)
+    return (await this.db.run(`DELETE FROM my_places WHERE client_id = ?${w.sql}`, [clientId, ...w.params])).changes > 0
   }
 
   // ---- the person's own comments (migration 7, comments.md section 3.1) --------------------------------------
@@ -722,12 +734,14 @@ class SqlUserStore implements UserStoreWithWipe {
     )
     return rows[0] === undefined ? null : toMyComment(rows[0])
   }
-  async updateMyComment(clientId: string, patch: MyCommentPatch, now: number): Promise<void> {
+  async updateMyComment(clientId: string, patch: MyCommentPatch, now: number, when?: MyRowWhen): Promise<boolean> {
     const s = setClause(patch, MY_COMMENT_COLUMNS)
-    await this.db.run(`UPDATE my_comments SET ${s.sql === '' ? '' : `${s.sql}, `}updated_at = ? WHERE client_id = ?`, [...s.params, now, clientId])
+    const w = whenClause(when)
+    return (await this.db.run(`UPDATE my_comments SET ${s.sql === '' ? '' : `${s.sql}, `}updated_at = ? WHERE client_id = ?${w.sql}`, [...s.params, now, clientId, ...w.params])).changes > 0
   }
-  async deleteMyComment(clientId: string): Promise<void> {
-    await this.db.run('DELETE FROM my_comments WHERE client_id = ?', [clientId])
+  async deleteMyComment(clientId: string, when?: MyRowWhen): Promise<boolean> {
+    const w = whenClause(when)
+    return (await this.db.run(`DELETE FROM my_comments WHERE client_id = ?${w.sql}`, [clientId, ...w.params])).changes > 0
   }
 
   async insertOutbox(o: NewOutboxRow): Promise<void> {

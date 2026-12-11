@@ -112,7 +112,9 @@ A comment is a record whose state the server decides, so it follows the place an
 `comments`, after `places` (architecture.md 8.3), signed in and online, doing nothing while `features.comments` is off
 (`skipped: 'comments_off'`): sends each `queued` row of the signed-in account, oldest first, one at a time (E45, the
 client id as the idempotency key; a row found `sending` at start is `queued` again), and each `removing` row (E48; 2xx
-or 404 deletes the row). Retries by the one retry policy, except `comment_limit` with `reason: "pending"`, tried again
+or 404 deletes the row). A row is marked `sending` by an update that holds only while it is still `queued` as picked,
+and Remove deletes an unsent row only while it is as read, so a comment removed in between is never sent and one being
+sent is never deleted from under the job (review 4, A4). Retries by the one retry policy, except `comment_limit` with `reason: "pending"`, tried again
 after 6 hours, and a 429 `rate_limited`, not before its Retry-After (kept as `comments.notBefore` when longer than the
 engine's longest wait, as `places.notBefore`). Then, at start, after sign-in, on opening the Comments tab of My reports
 or a card of a place that holds own comments, and at most once a minute, it reads E47 to the last page (500 a page, at
@@ -130,7 +132,7 @@ server is the one gate, as for photos.
 
 | Case | The section shows |
 |---|---|
-| Online, answered | Own comments not accepted, and own accepted ones E46 did not return (hidden by reports, beyond the newest 20, or of a muted writer, who is not told), newest first; then E46's comments, newest day first, at most 20, each with its text, `comment.byline` and Report (or `comment.mine` and Remove when its key is one of the phone's `server_key`s); comments reported on this phone and those of a hidden person left out; `comment.more` when E46 says `more`; `comment.none` when nothing is left to show; `comment.licence` (linked to the deed) under any shown; `comment.add`. |
+| Online, answered | Own comments not accepted, and own accepted ones E46 did not return (hidden by reports, beyond the newest 20, or of a muted writer, who is not told), newest first; then E46's comments, newest day first, at most 20, each with its text, `comment.byline` and Report (or `comment.mine` and Remove when its key is one of the phone's `server_key`s, or when it has the exact words, day and name of an own comment tried whose answer was lost, which has no key yet: drawn once, as the person's, never as another's; review 4, A7); comments reported on this phone and those of a hidden person left out; `comment.more` when E46 says `more`; `comment.none` when nothing is left to show; `comment.licence` (linked to the deed) under any shown; `comment.add`. |
 | Loading | Own comments, then `comment.loading`. |
 | Failed | Own comments, then `comment.failed` with `comment.retry`. |
 | Offline | Own comments in every state (an own accepted one from the phone's row), then `comment.offline`. |

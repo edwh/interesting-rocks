@@ -76,7 +76,9 @@ sources stop at these coasts; one reviewer cannot check places abroad. Widening 
    state word. Not in search results or the want-to-visit list. *Your places*, tab "Added by you": newest first, the
    same row. *The proposal's card* (`MyPlaceCard`, the place card's sheet): name, layer or `layer_none`, `badge`, the
    state line (with reason, and `changed` when the owner changed something), `added_on`, the position line, the note
-   under `note_head` with `note_public` (`note_private` for a place sent under the first rules, agreement 1),
+   under `note_head` with `note_public` (`note_private` for a place sent under the first rules, agreement 1, and
+   neither line when the version is not known; the version is the row's own record's or, for a row learnt from E40, the
+   item's `agreement.version`, read again with each listing; review 4, P4),
    Directions and Which way? as on any card, and Remove. No photos, marks, Log
    a visit, community status or share. *My reports* is unchanged: a proposal is not a report. When the place is on the
    map for everyone (section 3.4) the row opens the public card, which says `card.added_by_you`.
@@ -125,7 +127,9 @@ E10 carries rows keyed by `(kind, placeId)` decided by last writer; a proposal i
 decides, so it follows the photo pattern. A new job `places`, after `photos` (architecture.md 8.3), signed in and
 online: sends each `queued` row of the signed-in account, oldest first, one at a time (E39, the client id as the
 idempotency key; a row found `sending` at start is `queued` again), and each `removing` row (E41; 2xx or 404 deletes the
-row). Retries by the one retry policy, except `place_limit` with `reason: "pending"`, tried again after 6 hours. Then,
+row). A row is marked `sending` by an update that holds only while it is still `queued` as picked, and Remove deletes an
+unsent row only while it is as read, so a place removed in between is never sent and one being sent is never deleted
+from under the job (review 4, A4). Retries by the one retry policy, except `place_limit` with `reason: "pending"`, tried again after 6 hours. Then,
 at start, after sign-in, on opening Your places or a proposal's card, and at most once in 10 minutes, it reads E40 to the
 last page and updates `server_state`, `reason`, `decided_day` and the final columns; a row of this account in state
 `sent` that a complete listing does not name was removed on another phone and is deleted; a listed proposal unknown to

@@ -1297,7 +1297,7 @@
   "place_agree.check": "Every place is checked by the person who looks after the map before anyone else sees it.",
   "place_agree.public": "A place that is accepted joins the map for everyone, marked as added through Interesting Rocks. Your name is not shown.",
   "place_agree.licence": "Its name, its position and your note are published under \"Creative Commons Zero\" (CC0): anyone may use them for anything. That cannot be taken back for copies already made.",
-  "place_agree.means": "Your note says what the place is and how to find it, and is shown with the place. The person who checks the place may edit it first. Where your phone was is never published.",
+  "place_agree.means": "Your note says what the place is and how to find it, and is shown with the place. The person who checks the place may edit it first. If you put the place by hand, where your phone was is never published.",
   "place_agree.promise_head": "By sending a place you confirm that:",
   "place_agree.promise_own": "you have seen it yourself;",
   "place_agree.promise_copy": "nothing you send is copied from another map, book or website;",

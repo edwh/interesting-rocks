@@ -1,12 +1,13 @@
-// What every capture adapter does with the bytes it got (photos.md section 4): check the first bytes; a JPEG already
-// within 2048 px and upright is kept as it is with its metadata segments taken out; anything else (another format, larger
-// than asked, or turned by its EXIF Orientation) is drawn once through a canvas, which writes a fresh JPEG with no
-// metadata; if that fails, bad_format. Shorter than 400 px on its long side: too_small. A chosen photo's position comes
+// What every capture adapter does with the bytes it got (photos.md section 4): check the first bytes; a plain JPEG
+// (jpeg.ts plainJpeg: baseline, one or three components, no multi-picture index) already within 2048 px and upright is
+// kept as it is with its metadata segments taken out, ending at its end-of-image marker; anything else (another format, a
+// JPEG that is not plain, larger than asked, or turned by its EXIF Orientation) is drawn once through a canvas, which
+// writes a fresh plain JPEG with no metadata; if that fails, bad_format. Shorter than 400 px on its long side: too_small. A chosen photo's position comes
 // from the plugin's metadata when it gave one, else from the file's own EXIF, read before anything is taken out.
 
 import type { CaptureResult, CaptureSource } from '../ports/capture'
 import type { PhotoData } from '../ports/upload'
-import { isJpeg, readJpeg, stripJpegMetadata, type FilePos } from './jpeg'
+import { isJpeg, plainJpeg, readJpeg, type FilePos } from './jpeg'
 import { PHOTO_MAX_BYTES } from './record'
 
 /** The long side a photo is made to at most (photos.md section 4). */
@@ -52,9 +53,9 @@ export async function preparePhoto(input: PhotoData, o: PrepareOptions): Promise
   const info = readJpeg(bytes)
   const filePos = o.source === 'library' ? (o.pluginPos ?? info?.gps ?? null) : null
   const turned = info !== null && info.orientation !== 1 && o.upright !== true
-  if (info !== null && !turned && Math.max(info.width, info.height) <= PHOTO_MAX_SIDE) {
+  const kept = info !== null && !turned && Math.max(info.width, info.height) <= PHOTO_MAX_SIDE ? plainJpeg(bytes) : null
+  if (info !== null && kept !== null) {
     if (Math.max(info.width, info.height) < PHOTO_MIN_SIDE) return { ok: false, problem: 'too_small' }
-    const kept = stripJpegMetadata(bytes)
     if (kept.length > PHOTO_MAX_BYTES) return { ok: false, problem: 'bad_format' }
     return { ok: true, photo: { data: kept === bytes ? input : o.toData(kept), width: info.width, height: info.height, filePos } }
   }

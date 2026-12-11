@@ -41,7 +41,8 @@ function report(c: PeopleComment): void {
   ui.openLayer(LAYER.FLAG, { key: `comment:${c.key}`, props: { topic: 'comment', commentKey: c.key, author: c.author } })
 }
 
-async function remove(row: MyCommentRow): Promise<void> {
+/** `key`: the server's key of the comment as drawn (an own one E46 returned, matched even before the row has its key). */
+async function remove(row: MyCommentRow, key: string | null = row.serverKey): Promise<void> {
   const answer = await ui.confirm({
     title: t('comment.remove_title'),
     body: t(commentRemoveBody(row)),
@@ -53,7 +54,7 @@ async function remove(row: MyCommentRow): Promise<void> {
   try {
     if ((await access.comments?.remove(row.clientId)) == null) return
     // an accepted one is also in the server's list kept for the card: it goes from there too, so it is not shown as another's
-    if (row.serverKey !== null) usePeopleCommentsStore().drop(props.placeId, row.serverKey)
+    if (key !== null) usePeopleCommentsStore().drop(props.placeId, key)
     await people.reloadOwn()
     ui.toast(t('comment.removed'))
   } catch (e) {
@@ -106,7 +107,7 @@ watch(
         :key="keyOf(i)"
         :item="i"
         @report="i.kind === 'people' && report(i.comment)"
-        @remove="rowOf(i) && remove(rowOf(i)!)"
+        @remove="rowOf(i) && remove(rowOf(i)!, i.kind === 'people' ? i.comment.key : rowOf(i)!.serverKey)"
         @send-again="rowOf(i) && sendAgain(rowOf(i)!)"
       />
     </ul>

@@ -8,7 +8,7 @@
 import type { MyPhotoItem, MyPhotoListResponse, UploadPhotoResponse } from '../api/types'
 import type { Clock } from '../ports/clock'
 import type { AppLog } from '../ports/log'
-import type { MyPhotoRow, UserStore } from '../ports/storage'
+import type { MyPhotoRow, MyRowWhen, UserStore } from '../ports/storage'
 import { photoFileName, photoIdOfFile, photoThumbName, type PhotoData, type PhotoFilesPort, type UploadPort } from '../ports/upload'
 import type { StoredError } from '../reports/outbox'
 import { sha256HexOfBytes } from '../reports/sha256'
@@ -140,27 +140,28 @@ export class PhotoOutbox {
   }
 
   /**
-   * "Remove this photo": one never sent is deleted from the phone at once; one the server may hold is marked `removing`
-   * (it leaves the place on this phone at once) and the removal is sent by the next run.
+   * "Remove this photo": one never sent (waiting and never tried, or refused) is deleted from the phone at once; one the server
+   * may hold (sent, being sent, or waiting after a try whose answer may have been lost) is marked `removing` (it leaves the
+   * place on this phone at once) and the removal is sent by the next run. The delete holds only while the row is as read, so
+   * a row the job has just marked as being sent is never deleted from under it: it is read again and removed as one the
+   * server may hold (review 4, A4).
    */
   async remove(clientId: string): Promise<void> {
-    const row = await this.d.store.getMyPhoto(clientId)
-    if (!row) return
-    switch (row.state) {
-      case 'waiting':
-      case 'failed':
+    for (let tries = 0; tries < 3; tries++) {
+      const row = await this.d.store.getMyPhoto(clientId)
+      if (!row) return
+      if ((row.state === 'waiting' && row.attempts === 0) || row.state === 'failed') {
+        if (!(await this.d.store.deleteMyPhoto(clientId, { state: row.state, attempts: row.attempts }))) continue
         await this.dropFiles(row)
-        await this.d.store.deleteMyPhoto(clientId)
-        break
-      case 'sending':
-      case 'sent':
+      } else if (row.state === 'waiting' || row.state === 'sending' || row.state === 'sent') {
         await this.d.store.updateMyPhoto(clientId, { state: 'removing' }, this.d.clock.now())
         this.d.trigger?.()
-        break
-      default:
+      } else {
         return
+      }
+      this.changed()
+      return
     }
-    this.changed()
   }
 
   /**
@@ -171,6 +172,17 @@ export class PhotoOutbox {
     const account = this.d.account()
     if (account === null) return []
     return this.d.store.listMyPhotos({ account, ...o, states: ['waiting', 'sending', 'sent', 'failed'], limit: 200 })
+  }
+
+  /**
+   * The server's keys of the signed-in person's own photos of a place, in every state (those being removed or removed too:
+   * a public list kept in memory may still hold them). The card leaves these out of people's photos (review 4).
+   */
+  async ownKeys(placeId: string): Promise<Set<string>> {
+    const account = this.d.account()
+    if (account === null) return new Set()
+    const rows = await this.d.store.listMyPhotos({ account, placeId, limit: 500 })
+    return new Set(rows.flatMap((r) => (r.serverKey === null ? [] : [r.serverKey])))
   }
 
   /** One of the signed-in person's own photos, in a state they can see; null otherwise (another account's, removed, gone). */
@@ -287,12 +299,18 @@ export class PhotoOutbox {
 
   // ---- sending ----
 
-  /** Photos, removals and news a run could do: for the engine's tick. */
+  /**
+   * Photos, removals and news a run could do: for the engine's tick. A photo waiting out a limit (the kept wait of
+   * PHOTO_NOT_BEFORE_KEY) or for its visit log is no work yet, and news asked within the minute is none either (review 4, A5).
+   */
   async hasWork(): Promise<boolean> {
     const acct = this.d.account()
     if (acct === null || !this.d.enabled()) return false
-    if (this.newsAsked) return true
-    return (await this.d.store.listMyPhotos({ account: acct, states: ['waiting', 'sending', 'removing'], limit: 1 })).length > 0
+    const now = this.d.clock.now()
+    if (this.newsAsked && (this.lastNewsAt === null || now - this.lastNewsAt >= PHOTO_NEWS_MIN_GAP_MS)) return true
+    if ((await this.d.store.listMyPhotos({ account: acct, states: ['sending', 'removing'], limit: 1 })).length > 0) return true
+    const notBefore = Number((await this.d.store.getSync(PHOTO_NOT_BEFORE_KEY)) ?? 0) || 0
+    return now >= notBefore && (await this.d.store.nextMyPhotoToSend(acct)) !== null
   }
 
   /** A row found `sending` at start was interrupted: it is waiting again (the id makes a repeat safe). */
@@ -351,9 +369,9 @@ export class PhotoOutbox {
     }
   }
 
-  private async fail(row: MyPhotoRow, code: string, run: PhotoRun, e?: ServerError): Promise<void> {
+  private async fail(row: MyPhotoRow, code: string, run: PhotoRun, e?: ServerError, when?: MyRowWhen): Promise<void> {
     const now = this.d.clock.now()
-    await this.d.store.updateMyPhoto(row.clientId, { state: 'failed', lastError: errorText(code, e, now) }, now)
+    if (!(await this.d.store.updateMyPhoto(row.clientId, { state: 'failed', lastError: errorText(code, e, now) }, now, when))) return
     run.failed++
     this.d.log.info('photos', `a photo was refused: ${code}${e?.reason ? ' ' + e.reason : ''}`)
     this.changed()
@@ -365,15 +383,24 @@ export class PhotoOutbox {
       await this.fail(row, NOT_SENDABLE, run)
       return 'next'
     }
-    const data = await this.d.files.read(row.file)
-    if (data === null) {
-      await this.fail(row, 'local_missing', run)
-      return 'next'
-    }
     const base = this.d.baseUrl()
     if (base === null || base.trim() === '') throw notConfigured()
     const store = this.d.store
-    await store.updateMyPhoto(row.clientId, { state: 'sending', attempts: row.attempts + 1 }, this.d.clock.now())
+    // Marked as being sent before its file is read, and only while it is still waiting: a Remove in between is never
+    // overtaken (it finds the row sending and queues the removal), and a row removed already is not sent (review 4, A4).
+    if (!(await store.updateMyPhoto(row.clientId, { state: 'sending', attempts: row.attempts + 1 }, this.d.clock.now(), { state: 'waiting', attempts: row.attempts }))) return 'next'
+    let data: PhotoData | null
+    try {
+      data = await this.d.files.read(row.file)
+    } catch (e) {
+      await store.updateMyPhoto(row.clientId, { state: 'waiting', attempts: row.attempts }, this.d.clock.now(), { state: 'sending' })
+      throw e
+    }
+    if (data === null) {
+      // it can never be sent; unless it was removed while its file was read (then it stays removing, the removal goes after)
+      await this.fail(row, 'local_missing', run, undefined, { state: 'sending' })
+      return 'next'
+    }
     this.progressById.set(row.clientId, 0)
     this.changed()
     let err: ServerError | null
@@ -467,21 +494,39 @@ export class PhotoOutbox {
     this.changed()
   }
 
-  /** Reads the account's photos from E30 when asked, at most once a minute. Quiet: a failure is only logged. */
+  /**
+   * Reads the account's photos from E30 when asked, at most once a minute: and, when every page was read, a `sent` row of the
+   * account that the listing does not name goes from the phone with its files (removed on another phone, and forgotten by
+   * the server 30 days later; review 4, A6). A listing cut short or failed deletes nothing. Quiet: a failure is only logged.
+   */
   private async refresh(acct: string, run: PhotoRun): Promise<void> {
     if (!this.newsAsked) return
     const now = this.d.clock.now()
     if (this.lastNewsAt !== null && now - this.lastNewsAt < PHOTO_NEWS_MIN_GAP_MS) return
     this.newsAsked = false
     this.lastNewsAt = now
+    const listed = new Set<string>()
+    let complete = false
     let cursor: string | undefined
     try {
       for (let page = 0; page < E30_PAGES; page++) {
         const res: MyPhotoListResponse = await this.d.api.photos.mine({ ...(cursor !== undefined ? { cursor } : {}), limit: E30_PAGE })
         if (this.d.account() !== acct) return
-        for (const item of Array.isArray(res.photos) ? res.photos : []) await this.apply(item, acct)
-        if (typeof res.next !== 'string' || res.next === '') break
+        for (const item of Array.isArray(res.photos) ? res.photos : []) {
+          if (item && typeof item.id === 'string') listed.add(item.id)
+          await this.apply(item, acct)
+        }
+        if (typeof res.next !== 'string' || res.next === '') {
+          complete = true
+          break
+        }
         cursor = res.next
+      }
+      if (complete && this.d.account() === acct) {
+        for (const r of await this.d.store.listMyPhotos({ account: acct, states: ['sent'], limit: 500 })) {
+          if (listed.has(r.clientId)) continue
+          if (await this.d.store.deleteMyPhoto(r.clientId, { state: 'sent' })) await this.dropFiles(r)
+        }
       }
       run.refreshed = true
       this.changed()

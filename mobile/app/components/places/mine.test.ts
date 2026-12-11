@@ -163,7 +163,8 @@ async function card(row: ReturnType<typeof myRow>, o: { agreed?: boolean } = {})
 
 describe('the proposal\'s own card (CT-PLACE-05)', () => {
   it('CT-PLACE-05 it shows the name, layer, badge, state, the day added, how it was placed and the note that only the checker sees; no marks or Log a visit [REQ-23][REQ-14]', async () => {
-    const { w, outbox } = await card(myRow({ clientId: CID.a, layer: 'sheepfolds', createdAt: Date.UTC(2026, 11, 8, 10) }))
+    const v1 = JSON.stringify({ note: 'A stone trough under the holly, left of the gate.', pos: { lat: 54.03, lon: -2.505, method: 'map' }, day: '2026-12-08', agreement: { version: 1, atMs: 5 } })
+    const { w, outbox } = await card(myRow({ clientId: CID.a, layer: 'sheepfolds', createdAt: Date.UTC(2026, 11, 8, 10), body: v1 }))
     expect(w.get('h2').text()).toBe('Trough by the gate')
     const c = w.get('[data-testid=myplace-card]')
     expect(c.get('[data-testid=myplace-layer]').text()).toBe('Sheepfolds')
@@ -173,7 +174,7 @@ describe('the proposal\'s own card (CT-PLACE-05)', () => {
     expect(c.get('[data-testid=myplace-pos]').text()).toBe(t('place_mine.pos_map'))
     expect(c.get('[data-testid=myplace-note]').text()).toBe('A stone trough under the holly, left of the gate.')
     expect(c.text()).toContain(t('place_mine.note_head'))
-    // sent under the first rules (no agreement of version 2 in its record): the note was to stay private
+    // sent under the first rules (agreement version 1 in its record): the note was to stay private
     expect(c.get('[data-testid=myplace-note-line]').text()).toBe(t('place_mine.note_private'))
     expect(c.find('[data-testid=card-way]').exists()).toBe(true)
     expect(c.find('[data-testid=card-directions]').exists()).toBe(true)
@@ -241,6 +242,21 @@ describe('the proposal\'s own card (CT-PLACE-05)', () => {
     expect(w.get('[data-testid=myplace-note]').text()).toBe('A stone trough under the holly, left of the gate.')
     expect(w.get('[data-testid=myplace-note-line]').text()).toBe(t('place_mine.note_public'))
     expect(w.text()).not.toContain(t('place_mine.note_private'))
+  })
+
+  it('CT-PLACE-07 a place whose rules are not known (learnt from a list that gives no version) says neither line under the note; one learnt with version 2 says it is shown with the place [REQ-23][REQ-14]', async () => {
+    const listed = (agreement?: { version: number }) =>
+      JSON.stringify({ id: CID.a, placeId: `ir-${CID.a}`, state: 'pending', name: 'Trough by the gate', note: 'A stone trough under the holly, left of the gate.', pos: { lat: 54.03, lon: -2.505 }, day: '2026-12-08', ...(agreement ? { agreement } : {}) })
+    for (const body of [listed(), myRow().body]) {
+      const { w } = await card(myRow({ clientId: CID.a, body }))
+      expect(w.get('[data-testid=myplace-note]').text()).toBe('A stone trough under the holly, left of the gate.')
+      expect(w.find('[data-testid=myplace-note-line]').exists()).toBe(false)
+      expect(w.text()).not.toContain(t('place_mine.note_private'))
+      expect(w.text()).not.toContain(t('place_mine.note_public'))
+      w.unmount()
+    }
+    const { w } = await card(myRow({ clientId: CID.a, body: listed({ version: 2 }) }))
+    expect(w.get('[data-testid=myplace-note-line]').text()).toBe(t('place_mine.note_public'))
   })
 
   it('CT-PLACE-05 one refused because the rules changed offers Send again, which goes through the agreement and adds it again with a new id [REQ-23]', async () => {

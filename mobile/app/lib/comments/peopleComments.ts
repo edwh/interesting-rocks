@@ -168,8 +168,19 @@ export function cardComments(o: {
     return { mode: o.mode === 'answered' ? 'loading' : o.mode, items, more: false, none: false, licence: own.some((r) => r.serverState === 'accepted') }
   }
   const byKey = new Map(own.filter((r) => r.serverKey !== null).map((r) => [r.serverKey as string, r]))
+  // An own comment tried whose answer was lost has no key yet, though the server may hold it and the reviewer may have
+  // accepted it: an E46 comment with its exact words, day and name is the person's, drawn once, as theirs (review 4, A7).
+  const unkeyed = own.filter((r) => r.serverKey === null && r.attempts > 0)
+  for (const c of o.answer.comments) {
+    if (byKey.has(c.key)) continue
+    const r = unkeyed.find((x) => x.text.trim() === c.text.trim() && x.day === c.day && x.credit.trim() === c.credit)
+    if (r === undefined) continue
+    byKey.set(c.key, r)
+    unkeyed.splice(unkeyed.indexOf(r), 1)
+  }
   const returned = new Set(o.answer.comments.filter((c) => byKey.has(c.key)).map((c) => c.key))
-  const ownItems: CardComment[] = own.filter((r) => r.serverState !== 'accepted' || r.serverKey === null || !returned.has(r.serverKey)).map((row) => ({ kind: 'own', row }))
+  const matched = new Set([...byKey.entries()].filter(([k]) => returned.has(k)).map(([, r]) => r))
+  const ownItems: CardComment[] = own.filter((r) => !matched.has(r) || (r.serverKey !== null && r.serverState !== 'accepted')).map((row) => ({ kind: 'own', row }))
   const theirs = visiblePeopleComments(
     o.answer.comments.filter((c) => !byKey.has(c.key)),
     o.hidden,

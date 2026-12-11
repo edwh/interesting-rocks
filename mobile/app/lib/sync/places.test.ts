@@ -22,6 +22,8 @@ import { PlacesJob } from '@rocks/core/sync'
 import { openWasmDb } from '../adapters/storage/sqlWasm'
 import { loadSqliteForTests } from '../adapters/storage/testing/loadSqlite'
 import { openUserStore } from '../adapters/storage/user'
+import { t } from '@rocks/core/text'
+import { myPlaceCard } from '../places/card'
 import { FakePlaceServer } from './placeServer.testkit'
 
 const NOW = 1796731200000 // 2026-12-08T12:00:00Z
@@ -544,5 +546,70 @@ describe('accounts on one phone (decision I-36)', () => {
     expect(await h.user.pruneAside(h.clock.now() + 90 * DAY, 90 * DAY)).toBe(1)
     expect(await h.user.getMyPlace(b2)).toBeNull()
     expect((await h.outbox.mine()).map((r) => r.clientId).sort()).toEqual([a1, a2].sort())
+  })
+
+  it('AU-PLACE-08 a place learnt from the list (a second phone, a reinstall) takes the version of its rules from the list, and is brought up to date when the list is read again; one sent from this phone keeps its own record [REQ-23][REQ-14]', async () => {
+    const h = await make()
+    const noteLine = async (id: string) => myPlaceCard((await h.user.getMyPlace(id))!, [], () => 0)?.noteLine
+    const here = await add(h)
+    await h.outbox.sendDue()
+    const v2 = newReportId(h.clock.now(), rand)
+    const v1 = newReportId(h.clock.now() + 1, rand)
+    const rec = (id: string, version: number) => ({ v: 1, id, name: 'Wishing well', note: 'A small well under the oak, with a stone lid.', pos: { lat: 54.2, lon: -3.1, method: 'map' }, day: '2026-12-07', nearby: [], agreement: { version, atMs: NOW - 86400000 } })
+    h.server.storeFromElsewhere(rec(v2, 2))
+    h.server.storeFromElsewhere(rec(v1, 1))
+    // a server that lists no agreement: the version is not known, and the card says nothing about who sees the note
+    h.server.listAgreement = false
+    h.clock.advance(PLACE_NEWS_MIN_GAP_MS)
+    h.outbox.askForNews()
+    await h.outbox.sendDue()
+    expect(await noteLine(v2)).toBeNull()
+    expect(await noteLine(v1)).toBeNull()
+    expect(await noteLine(here)).toBe(t('place_mine.note_public'))
+    // listed again with the agreement: brought up to date
+    h.server.listAgreement = true
+    h.clock.advance(PLACE_NEWS_MIN_GAP_MS)
+    h.outbox.askForNews()
+    await h.outbox.sendDue()
+    expect(await noteLine(v2)).toBe(t('place_mine.note_public'))
+    expect(await noteLine(v1)).toBe(t('place_mine.note_private'))
+    // the row sent from here still holds the record it was sent with, not the list's item
+    const body = JSON.parse((await h.user.getMyPlace(here))!.body) as { v?: number; nearby?: unknown[]; agreement?: { atMs?: number } }
+    expect(body).toMatchObject({ v: 1, agreement: { atMs: NOW - 60000 } })
+    expect(body.nearby).toHaveLength(1)
+  })
+
+  it('AU-PLACE-07 a place removed after the job picked it and before it was marked sending is not sent: the row is marked only while it is still queued [REQ-23][REQ-14]', async () => {
+    const h = await make()
+    const id = await add(h)
+    const next = h.user.nextMyPlaceToSend.bind(h.user)
+    h.user.nextMyPlaceToSend = async (account: string, now: number) => {
+      const row = await next(account, now)
+      if (row !== null && row.clientId === id) expect(await h.outbox.remove(id)).toBe('deleted')
+      return row
+    }
+    const run = await h.outbox.sendDue()
+    expect(run.sent).toBe(0)
+    expect(h.server.calls.filter((c) => c.startsWith('POST'))).toEqual([])
+    expect(h.server.stored.size).toBe(0)
+    expect(await h.user.getMyPlace(id)).toBeNull()
+  })
+
+  it('AU-PLACE-07 a removal that read the row just before the job marked it sending does not delete it: it is removed as one the server may hold [REQ-23][REQ-14]', async () => {
+    const h = await make()
+    const id = await add(h)
+    const stale = (await h.user.getMyPlace(id))!
+    expect(await h.user.updateMyPlace(id, { state: 'sending', attempts: 1 }, h.clock.now(), { state: 'queued' })).toBe(true)
+    const get = h.user.getMyPlace.bind(h.user)
+    let first = true
+    h.user.getMyPlace = async (clientId: string) => {
+      if (first && clientId === id) {
+        first = false
+        return stale
+      }
+      return get(clientId)
+    }
+    expect(await h.outbox.remove(id)).toBe('queued')
+    expect((await get(id))!.state).toBe('removing')
   })
 })
