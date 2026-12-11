@@ -112,6 +112,9 @@ the reviews cite.
 > The text here doesn't make sense. If you are adding, you don't need source info for the existing ones. (10 December
 > 2026, of the same rows, which showed each layer's description from the data)
 
+> If planning trips explain routing logic. That would be subscription feature (11 December 2026, after a summary of
+> the night's work in which trips were about to be released free)
+
 ## Requirements
 
 | Id | Requirement | How we know it is met |
@@ -140,6 +143,7 @@ the reviews cite.
 | REQ-22 Photos and comments (third wave) | Signed in, a person can add photos and comments to a place, taking a photo with the phone's camera or choosing one. Uploads use Uppy and survive a poor connection. Nothing a person sends is shown to anyone else until the owner has reviewed it on the server. Every photo shown is credited, under a licence its taker agreed to. | Server tests of the upload, the review queue and what is public; app tests of taking, choosing, queuing offline and sending once; a browser test end to end; the store declarations updated for the camera and for photos. |
 | REQ-23 Submit a new place (later) | Signed in, a person can propose a place the map does not have: where it is, which layer it belongs in, a name and a note. From the moment they send it, it is on their own map and lists, on every phone they sign in on, marked as theirs with its state (waiting, accepted, not accepted), and it stays there whatever the owner decides. Nobody else sees it until the owner has reviewed and accepted it on the server; an accepted place joins the public data at the next data update. | Server tests of the review queue and of who can see what (the sender always; others only after acceptance; a place not accepted never public but still its sender's); app tests of proposing offline and sending once, and of the person's own places on the map in each state; a browser test end to end; the export that carries accepted places into the map's data, credited. |
 | REQ-24 About the owner, on the website | The home page has a section, "Why I'm building this", in the owner's own voice and with his picture, in the manner of the same section on the site of his other app; the header links to it. It says only what he has said himself. | The site's test WHY-01: the heading, his name, the things he likes to find in the words he chose, how the map began, what the app is for, his picture drawn with a name, the link to his other project as he words it, its place on the page, and the header's link from another page. |
+| REQ-25 Trips are a subscription | Planning a trip (REQ-21's second part: a destination, the route, the places within a detour of it, stops handed to Google Maps) is offered to people who pay a subscription, not free. "Quiet when I am driving" stays free. The route and the travel times come from a route service that may be used for a paid feature. | Not built. A design first (`design/subscription.md`), then the owner's decisions on price and period and his agreements with both stores. |
 
 ## Readings taken where the request was open
 
@@ -398,3 +402,17 @@ These are decisions, written here so they can be corrected in one place.
     (decision I-58; before, any three reports did it, and one person could send all three). And the name to credit
     and the agreement to the rules belong to the account, not the phone (decision I-59), so every person is asked for
     both once more after the update. The record is `reviews/review-4-content-from-people.md`.
+39. **Trips are to be paid for; their release is held** ("That would be subscription feature"; REQ-25). Said on 11
+    December when trips were built, reviewed twice and one step from release as a free version 0.8.0. Read as:
+    planning a trip is a feature for subscribers; nothing of trips is released until the subscription exists;
+    "Quiet when I am driving", already released free that morning as 0.7.0, stays free, since he said nothing
+    against it and it is a setting of the alerts everybody has. Read also as changing the route service: the free
+    public server of FOSSGIS e.V. permits commercial use "only … if the use of the services does not constitute a
+    substantial part of an online offering" (decision I-54 read a free, optional screen as allowed), and a feature
+    people pay for is that substantial part, so a paid trips feature needs a route service of our own or one that
+    is paid for. What only the owner can decide or do: the price, the period and any free trial; whether
+    subscribers also lose the advertisements; the paid-apps agreements, bank and tax details in both stores; and
+    the cost of a route service. Nothing paid is created in either store and nothing is rented without his word.
+    The first half of his message ("If planning trips explain routing logic") is read as a question to the lead
+    session, answered to him that day: how a trip's route and detours are worked out. If he meant that the app
+    should explain it to the person, the trip sheet's words are where that goes.

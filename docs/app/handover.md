@@ -1,7 +1,7 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-11 December 2026, 07:10 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
+11 December 2026, 08:10 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
 first; the sections after it are the day's history and say when each was true.
 
 ## In one paragraph
@@ -23,7 +23,7 @@ pushed as `main` of the private repository (remote `app`). No advertisement is s
 approved the firm's advertising account, and until it does its consent kit offers no form for the app, so the app
 asks Google for nothing and the strip shows the app's own line.
 
-## Where it stands now (11 December, 07:10)
+## Where it stands now (11 December, 08:10)
 
 **Version 0.7.0 ("Quiet when I am driving") is on Google Play since 07:08 on 11 December and with Apple for
 review since 06:59** (item 3b of "Next" below; `requirements.md`, reading 37; decision I-63). Google Play:
@@ -392,6 +392,13 @@ the browser was signed out, and is not to be started again until the owner has s
      section 23, `store/app-store.md` section 17). What a first real drive should show: whether the latch lets go
      between lights on Android in town; what speed a phone states on Wi-Fi and cell positions in a car; how long the
      line stays after parking.
+   - **TRIPS ARE NOT TO BE RELEASED FREE** (the owner, 11 December, about 08:00: "That would be subscription
+     feature"; `requirements.md`, REQ-25 and reading 39). The release of trips as 0.8.0 is held. A paid feature
+     cannot lean on FOSSGIS's free public route server (its terms; decision I-54), so the route service changes
+     too. As of 08:10: the trips code stays on its branch (built, reviewed twice, the whole gate green on it at
+     07:59, the emulator pass running); a design for the subscription and for a route service that may be paid
+     for is being written (`design/subscription.md`, on a branch); nothing paid is created in either store and
+     nothing rented without his word.
    - **Trips proper** are built on the branch `trips-fix` (a checkout of its own; it holds the branch `trips-build`
      and the fixes; nothing of it ships before the trips release): steps 4 to 10 of the plan are done (words and
      recorded routes, the rules, the router's queue and `routing.json`, the kept trip and controller, the screens,
