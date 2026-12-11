@@ -44,12 +44,16 @@ export interface Policy {
   drivingWindowMs: number
   /** A fix on which the phone states this speed or under never counts towards driving. */
   drivingWalkMps: number
-  /** Over this (stated, or net from where a walk could begin over the window) a person is plainly not walking... */
+  /** Over this (two steps running, or net from where a walk could begin over the window) a person is plainly not walking... */
   drivingRideMps: number
+  /** ...a step's own speed is worked out from positions only over a step at least this long... */
+  drivingStepMinMs: number
   /** ...and being this far from where the walk could begin ends driving... */
   drivingWalkM: number
-  /** ...as does this long after the last fast travel, unless fast travel has been seen and not yet confirmed. */
+  /** ...as does this long after the last fast travel, unless fast travel has been seen and not yet confirmed... */
   drivingHoldMs: number
+  /** ...and travel over the gate starts the hold again only this long after the last travel over the latch speed. */
+  drivingMaxHoldMs: number
   jumpSpeedMps: number
   jumpWindowMs: number
   jumpAgreeM: number
@@ -123,8 +127,10 @@ export const POLICY: Policy = {
   drivingWindowMs: 20000,
   drivingWalkMps: 2.0,
   drivingRideMps: 3.0,
+  drivingStepMinMs: 10000,
   drivingWalkM: 80,
   drivingHoldMs: 300000,
+  drivingMaxHoldMs: 900000,
   jumpSpeedMps: 55,
   jumpWindowMs: 20000,
   jumpAgreeM: 100,

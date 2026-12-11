@@ -78,8 +78,9 @@ export class AlertEngine {
   private last: Pos | null = null
   private jumpAnchor: Pos | null = null
   private speedSmooth: number | null = null
-  // The driving latch (step 5b; trips.md 6.2): on after 20 s of net travel over 11 m/s, confirmed; off once 80 m are
-  // walked, or 5 minutes after the last fast travel. Emptied on every start of watching (`clearDriving`).
+  // The driving latch (step 5b; trips.md 6.2, fourth version): on after 20 s of net travel over 11 m/s, confirmed; off
+  // once the person is 80 m from where a walk could begin, or 5 minutes after the last travel over the gate (counted for
+  // at most 15 minutes after the last travel over 11 m/s). Emptied by `clearDriving`; its measures by `resumeDriving`.
   private driving = false
   /** Where the window of fast travel is measured from. */
   private travelFrom: Pos | null = null
@@ -87,8 +88,12 @@ export class AlertEngine {
   private fastSeen: Pos | null = null
   /** When fast travel was last confirmed, or travel faster than the gate last seen while driving. */
   private lastFastMs: number | null = null
+  /** When travel above the latch speed was last confirmed: the hold starts again only drivingMaxHoldMs after it. */
+  private lastLatchMs: number | null = null
   /** Where the present walk could have begun: the last fix that was plainly not walking. */
   private walkFrom: Pos | null = null
+  /** Steps running whose own speed is over drivingRideMps. */
+  private fastSteps = 0
   private anchor: Pos | null = null
   private streak = new Map<PlaceId, number>()
   private plan: PlanState = initialPlanState()
@@ -141,7 +146,25 @@ export class AlertEngine {
     this.travelFrom = null
     this.fastSeen = null
     this.lastFastMs = null
+    this.lastLatchMs = null
     this.walkFrom = null
+    this.fastSteps = 0
+  }
+
+  /**
+   * The while-open session starts to watch again after a pause shorter than `drivingHoldMs` by the wall clock
+   * (trips.md 6.2, "Where it runs"): `driving` is kept, the measures start afresh, and `unseenMs`, the part of the pause
+   * the page's own clock did not count (never less than nought), is taken off the times of the last fast travel, so
+   * that the five minutes run in real time.
+   */
+  resumeDriving(unseenMs: number): void {
+    const unseen = Math.max(0, unseenMs)
+    this.travelFrom = null
+    this.fastSeen = null
+    this.walkFrom = null
+    this.fastSteps = 0
+    if (this.lastFastMs !== null) this.lastFastMs -= unseen
+    if (this.lastLatchMs !== null) this.lastLatchMs -= unseen
   }
 
   /** The told places and the alert log as the engine holds them. */
@@ -314,10 +337,10 @@ export class AlertEngine {
   }
 
   /**
-   * Step 5b, the driving latch (trips.md 6.2, third version), line for line. `dt` is step 4's (null on the first fix
-   * and after an accepted jump); the smoothed speed is step 5's, already worked out for `f`.
+   * Step 5b, the driving latch (trips.md 6.2, fourth version), line for line. `dt` and `d` are step 4's (`dt` null on
+   * the first fix and after an accepted jump); the smoothed speed is step 5's, already worked out for `f`.
    */
-  private drivingStep(f: Fix, dt: number | null): void {
+  private drivingStep(f: Fix, dt: number | null, d: number): void {
     const p = this.policy
     const here: Pos = { lat: f.lat, lon: f.lon, elapsedMs: f.elapsedMs }
     if (dt === null) {
@@ -325,8 +348,9 @@ export class AlertEngine {
       this.travelFrom = here
       this.fastSeen = null
       this.walkFrom = null
+      this.fastSteps = 0
     } else if (this.travelFrom === null) {
-      // the first step after the state was emptied: measure from here
+      // the first step after the measures were emptied: measure from here
       this.travelFrom = here
     } else {
       // fast travel: the net speed from travelFrom, once that is at least drivingWindowMs old
@@ -336,8 +360,12 @@ export class AlertEngine {
         const vNet = (distM(from.lat, from.lon, f.lat, f.lon) * 1000) / age
         // a fix on which the phone states a walking pace never counts towards driving: the person is on foot now
         const walkingNow = f.speedMps !== null && f.speedMps <= p.drivingWalkMps
-        // still travelling faster than the gate: the hold starts again
-        if (this.driving && vNet > p.speedGateMps && !walkingNow) this.lastFastMs = f.elapsedMs
+        // still travelling faster than the gate: the hold starts again, for at most drivingMaxHoldMs after the last travel
+        // above the latch speed
+        const lastLatch = this.lastLatchMs
+        if (this.driving && vNet > p.speedGateMps && !walkingNow && lastLatch !== null && f.elapsedMs - lastLatch < p.drivingMaxHoldMs) {
+          this.lastFastMs = f.elapsedMs
+        }
         if (vNet > p.drivingLatchMps && !walkingNow) {
           const seen = this.fastSeen
           const stated = f.speedMps !== null && f.speedMps > p.drivingLatchMps
@@ -345,9 +373,11 @@ export class AlertEngine {
           if (stated || (again && seen !== null && (distM(seen.lat, seen.lon, f.lat, f.lon) * 1000) / (f.elapsedMs - seen.elapsedMs) > p.drivingLatchMps)) {
             this.driving = true
             this.lastFastMs = f.elapsedMs
+            this.lastLatchMs = f.elapsedMs
             this.travelFrom = here
             this.fastSeen = null
             this.walkFrom = null
+            this.fastSteps = 0
           } else if (again) {
             // the travel did not go on: a gap, or a position that strayed
             this.travelFrom = here
@@ -363,7 +393,12 @@ export class AlertEngine {
     }
     // on foot again: only while driving, and only when there is a step to judge
     if (dt !== null && this.driving) {
-      let notWalking = (f.speedMps !== null && f.speedMps > p.drivingRideMps) || (this.speedSmooth !== null && this.speedSmooth > p.speedGateMps)
+      // nothing says how this ground was covered: no stated speed, after a gap longer than the speed reset
+      const gapUnknown = f.speedMps === null && dt > p.speedResetGapMs
+      // the step's own speed: the stated one, else worked out over a step neither too short nor too long, else unknown
+      const vOwn = f.speedMps !== null ? f.speedMps : dt >= p.drivingStepMinMs && dt <= p.speedResetGapMs ? (d * 1000) / dt : null
+      if (vOwn !== null) this.fastSteps = vOwn > p.drivingRideMps ? this.fastSteps + 1 : 0
+      let notWalking = gapUnknown || this.fastSteps >= 2 || (this.speedSmooth !== null && this.speedSmooth > p.speedGateMps)
       let wAge = 0
       let wDist = 0
       const from = this.walkFrom
@@ -374,11 +409,14 @@ export class AlertEngine {
       }
       if (notWalking || from === null) {
         this.walkFrom = here // a walk can only begin here
-      } else if (wAge >= p.drivingWindowMs && wDist >= p.drivingWalkM) {
-        this.driving = false // walked: 80 m from where the walk began, at a walker's pace
+      } else if (!(vOwn !== null && vOwn > p.drivingRideMps) && wAge >= p.drivingWindowMs && wDist >= p.drivingWalkM) {
+        this.driving = false // walked: 80 m from where the walk began, at a walker's pace, at a fix not itself fast
       }
       this.holdCheck(f.elapsedMs)
-      if (!this.driving) this.walkFrom = null
+      if (!this.driving) {
+        this.walkFrom = null
+        this.fastSteps = 0
+      }
     }
   }
 
@@ -388,6 +426,7 @@ export class AlertEngine {
     if (this.driving && this.fastSeen === null && lastFast !== null && elapsedMs - lastFast >= this.policy.drivingHoldMs) {
       this.driving = false
       this.walkFrom = null
+      this.fastSteps = 0
     }
   }
 
@@ -436,7 +475,7 @@ export class AlertEngine {
       this.speedSmooth = this.speedSmooth === null ? vInst : p.speedSmoothAlpha * vInst + (1 - p.speedSmoothAlpha) * this.speedSmooth
     }
     // 5b. the driving latch (trips.md 6.2): runs whatever includeVehicles says
-    this.drivingStep(f, dt)
+    this.drivingStep(f, dt, d)
     // 6. the gap to the last position, then this one becomes the last
     const gapOk = !baseline && prev !== null && f.elapsedMs - prev.elapsedMs <= p.confirmGapMs
     this.last = { lat: f.lat, lon: f.lon, elapsedMs: f.elapsedMs }
