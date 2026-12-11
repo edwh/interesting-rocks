@@ -220,6 +220,21 @@ release is built unsigned and Gradle says so.
   warnings. Held until the signed release had been checked on the emulator, then **sent to Google for review at 10:53
   UTC**: exactly the two releases; quick checks passed by 10:54; **approved and published at 11:01** by the Console's
   "Released on 11 Dec 11:01" (seen at 11:02), eight minutes after it was sent.
+- Version 0.7.2, version code 70200, 11 December 2026: every text reworded into natural English, nothing else (the
+  owner, 11 December: "Review for natural English ... Clunky language throughout"; `docs/app/reviews/review-9-plain-words.md`).
+  Bundle SHA-256 `516d005b083b9cb829e378255f4d9e076381a4edda8d7b48e16dea1772fc4ca5`, checked before upload; the same
+  permissions as 0.7.1; the Console asked for no declaration. Uploaded once, to internal testing, rolled out at 14:29
+  UTC; added from the library to open testing and production at 100% (production "Available in all targeted
+  countries", all 178, unchanged). Release name "0.7.2 (70200)", notes (en-GB): "Clearer, plainer wording throughout
+  the app." No errors; the same two warnings. With it, the default store listing's short and full descriptions became
+  those of `store/play/listing.md` at commit 4ad9851 (75 and 1,259 characters; the app name, graphics and the AI
+  labels unchanged). Its position sentence had said the position is sent "only with a visit you choose to log", untrue
+  since photos and added places; it now reads "The app uses your position on your phone. It only sends it to us when
+  you log a visit or add a photo (and you can leave it out), or when you add a new place, to help put places in the
+  right spot." Held until the signed release had been checked on the emulator, then **sent to Google for review at
+  14:41 UTC**: four changes (the two releases, "Change short description", "Change full description"); quick checks
+  passed by 14:42; **approved and published at 15:01** by the Console's "Released on 11 Dec 15:01", twenty minutes
+  after it was sent; the listing shows "Live".
 
 ## The sign-in link opens the app (decision I-39, from version 0.3.1)
 
