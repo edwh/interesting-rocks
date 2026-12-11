@@ -15,7 +15,7 @@
               <button type="button" @click="pick(r)">{{ r.name }}<small>{{ layerOf(r).name }}<template v-if="r.place"> · {{ r.place }}</template></small></button>
             </li>
           </ul>
-          <p v-else-if="query.trim().length >= 2" class="pointer" role="status">No match among the layers that are on.</p>
+          <p v-else-if="query.trim().length >= 2" class="pointer" role="status">Nothing matches in the layers that are switched on.</p>
         </div>
 
         <div class="layerhead">
@@ -36,7 +36,7 @@
         </div>
 
         <div class="sidecount" aria-live="polite"><span data-testid="count">{{ fmt(total) }} places on the map</span><span v-if="big">Large layers load when switched on.</span></div>
-        <p class="pointer" data-testid="pointer-side">Searching near a town or postcode, a visited list, a wishlist and GPX files are in the app. <a href="/#section-get">Get the app</a>.</p>
+        <p class="pointer" data-testid="pointer-side">Search near a town or postcode, a visited list, a wishlist and GPX files are in the app. <a href="/#section-get">Get the app</a>.</p>
 
         <div class="foot" data-testid="foot">
           Positions come from OS grid references, Wikidata, OpenStreetMap and photo locations; approximate ones are marked.

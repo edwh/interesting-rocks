@@ -27,8 +27,8 @@
       </div>
     </div>
     <p v-if="note && android.state === 'invite'" class="calls-note" :class="{ centre }" data-testid="calls-note">
-      To join the beta, email us the Google account address your Android phone uses. We add it to the testers and send
-      you the link to install the app. We use the address only for that.
+      To join the beta, email us the Google account address your Android phone uses. We will add you to the testers and
+      send you a link to install the app. We use your address for nothing else.
     </p>
     <p v-else-if="note && android.state === 'beta'" class="calls-note" :class="{ centre }" data-testid="calls-note">
       Join the beta on Google Play, then install the app from there.
