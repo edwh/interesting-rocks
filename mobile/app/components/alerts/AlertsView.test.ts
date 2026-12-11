@@ -159,6 +159,9 @@ describe('the settings form', () => {
     expect(hint.text()).toContain('mph')
     // it says what Off is for, too: a passenger wants alerts on the move
     expect(hint.text().endsWith('Turn this off to get alerts as a passenger.')).toBe(true)
+    // and promises only what the corrected latch keeps (trips.md 6.2; review 5, L8): a walk ends it, not a time
+    expect(hint.text()).toContain('After a drive they stay quiet until you have walked a little way, so traffic lights and car parks stay quiet too.')
+    expect(hint.text()).not.toContain('minutes')
     await sw.trigger('click')
     expect(quiet.emitted('change')).toEqual([[{ includeVehicles: true }]])
     const any = form({ includeVehicles: true }, { units: 'km' })
