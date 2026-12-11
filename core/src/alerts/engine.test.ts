@@ -327,8 +327,7 @@ describe('Not now (D-ALERT-08)', () => {
 })
 
 describe('rate limits (step 14)', () => {
-  // B is 556 m north of the well (11 km before the corrected driving latch, which took a jump of 11 km in 25 s for a drive)
-  const two: WorldPlace[] = [WELL, { n: 2, id: 'wells-b', layer: 0, lat: 51.505, lon: -1.0 }]
+  const two: WorldPlace[] = [WELL, { n: 2, id: 'wells-b', layer: 0, lat: 51.6, lon: -1.0 }]
 
   it('CU-ALERT-160 a second place due 30 s after an alert waits, and alerts at 60 s if still inside [REQ-12]', () => {
     const { engine } = make({ places: two })
@@ -678,6 +677,24 @@ describe('the driving latch (step 5b, step 10)', () => {
     hidden.onFix(at(1540000, 1, -20020))
     hidden.onFix(at(1550000, 1, -20030))
     expect(drivingOf(hidden)).toBe(false)
+  })
+
+  it('CU-ALERT-272 a fix on which the phone states a walking pace never counts towards driving, as the first sighting or as the second look, and drops a sighting [REQ-12] [REQ-21]', () => {
+    // 12 m/s by positions, the phone saying 1.5 m/s on every fix (a person on foot whose positions jump): never latched
+    const walker = make().engine
+    for (let t = 0; t <= 60000; t += 5000) walker.onFix(at(t, 1.5, 3000 - (12 * t) / 1000))
+    expect(drivingOf(walker)).toBe(false)
+    // seen with no stated speed at t = 20 s; at the second look, t = 40 s, the phone says 2 m/s: dropped, the window starts there
+    const e = make().engine
+    for (let t = 0; t <= 35000; t += 5000) e.onFix(at(t, null, 3000 - (12 * t) / 1000))
+    e.onFix(at(40000, 2, 2520))
+    expect(drivingOf(e)).toBe(false)
+    expect((e as unknown as { fastSeen: unknown }).fastSeen).toBeNull()
+    // the drive goes on with no stated speed: seen again at t = 60 s, confirmed at t = 80 s
+    for (let t = 45000; t <= 75000; t += 5000) e.onFix(at(t, null, 2520 - (12 * (t - 40000)) / 1000))
+    expect(drivingOf(e)).toBe(false)
+    e.onFix(at(80000, null, 2520 - 12 * 40))
+    expect(drivingOf(e)).toBe(true)
   })
 
   // ---- review 5's scenarios (reviews/review-5-quiet-when-driving.md), each of which failed on the rule first built ----

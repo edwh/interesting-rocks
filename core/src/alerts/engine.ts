@@ -336,7 +336,9 @@ export class AlertEngine {
       const age = f.elapsedMs - from.elapsedMs
       if (age >= p.drivingWindowMs) {
         const vNet = (distM(from.lat, from.lon, f.lat, f.lon) * 1000) / age
-        if (vNet > p.drivingLatchMps) {
+        // a fix on which the phone states a walking pace never counts towards driving: the person is on foot now
+        const walkingNow = f.speedMps !== null && f.speedMps <= p.drivingWalkMps
+        if (vNet > p.drivingLatchMps && !walkingNow) {
           const seen = this.fastSeen
           const stated = f.speedMps !== null && f.speedMps > p.drivingLatchMps
           const again = seen !== null && f.elapsedMs - seen.elapsedMs >= p.drivingWindowMs

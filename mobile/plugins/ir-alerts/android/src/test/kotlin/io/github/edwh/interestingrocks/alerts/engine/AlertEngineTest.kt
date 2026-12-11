@@ -342,8 +342,7 @@ class AlertEngineTest {
 
     // ---- rate limits ----
 
-    // B is 556 m north of the well (11 km before the corrected driving latch, which took a jump of 11 km in 25 s for a drive)
-    private val two = listOf(well, TestPlace(2, "wells-b", 0, 51.505, -1.0))
+    private val two = listOf(well, TestPlace(2, "wells-b", 0, 51.6, -1.0))
 
     @Test
     fun `JV-ENGINE-30 a second place due 30 s after an alert waits and alerts at 60 s if still inside REQ-12`() {
@@ -694,6 +693,22 @@ class AlertEngineTest {
         hidden.clearDriving()
         for ((t, south) in listOf(1520000L to -20000.0, 1530000L to -20010.0, 1540000L to -20020.0, 1550000L to -20030.0)) hidden.onFix(at(t, 1.0, south))
         assertFalse(drivingOf(hidden))
+    }
+
+    @Test
+    fun `JV-ENGINE-80 a fix on which the phone states a walking pace never counts towards driving, as the first sighting or as the second look, and drops a sighting REQ-12 REQ-21`() {
+        val walker = make().engine
+        for (t in 0L..60000L step 5000L) walker.onFix(at(t, 1.5, 3000.0 - 12.0 * t / 1000))
+        assertFalse(drivingOf(walker))
+        val e = make().engine
+        for (t in 0L..35000L step 5000L) e.onFix(at(t, null, 3000.0 - 12.0 * t / 1000))
+        e.onFix(at(40000, 2.0, 2520.0))
+        assertFalse(drivingOf(e))
+        assertNull(field(e, "fastSeen"))
+        for (t in 45000L..75000L step 5000L) e.onFix(at(t, null, 2520.0 - 12.0 * (t - 40000) / 1000))
+        assertFalse(drivingOf(e))
+        e.onFix(at(80000, null, 2520.0 - 12 * 40))
+        assertTrue(drivingOf(e))
     }
 
     // ---- review 5's scenarios (reviews/review-5-quiet-when-driving.md), each of which failed on the rule first built ----

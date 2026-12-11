@@ -163,10 +163,9 @@ describe('while-open mode', () => {
     // away and back within the day: nothing
     for (const m of [900, 60]) await r.at(m)
     expect(r.cards).toHaveLength(1)
-    // a day later, back: it speaks (the approach as at the start; 840 m in 40 s, as this test had it before the corrected
-    // driving latch, is a drive by trips.md 6.2)
+    // a day later, away and back: it speaks
     r.clock.advance(25 * 3600 * 1000)
-    for (const m of [300, 150, 60]) await r.at(m)
+    for (const m of [900, 600, 300, 150, 60]) await r.at(m)
     expect(r.cards).toHaveLength(2)
   })
 

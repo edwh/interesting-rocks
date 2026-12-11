@@ -276,9 +276,11 @@ class AlertEngine(parts: EngineParts) {
             val age = f.elapsedMs - from.elapsedMs
             if (age >= p.drivingWindowMs) {
                 val vNet = Geo.distM(from.lat, from.lon, f.lat, f.lon) * 1000 / age.toDouble()
-                if (vNet > p.drivingLatchMps) {
+                // a fix on which the phone states a walking pace never counts towards driving: the person is on foot now
+                val speed = f.speedMps
+                val walkingNow = speed != null && speed <= p.drivingWalkMps
+                if (vNet > p.drivingLatchMps && !walkingNow) {
                     val seen = fastSeen
-                    val speed = f.speedMps
                     val stated = speed != null && speed > p.drivingLatchMps
                     val again = seen != null && f.elapsedMs - seen.elapsedMs >= p.drivingWindowMs
                     if (stated || (again && seen != null && Geo.distM(seen.lat, seen.lon, f.lat, f.lon) * 1000 / (f.elapsedMs - seen.elapsedMs).toDouble() > p.drivingLatchMps)) {

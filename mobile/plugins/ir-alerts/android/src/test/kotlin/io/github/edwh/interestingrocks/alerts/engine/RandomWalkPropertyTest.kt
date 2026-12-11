@@ -148,9 +148,9 @@ class RandomWalkPropertyTest {
     // the counts are not comparable with the ones before. CU-ALERT-250 checks that the latch begins, and ends both by a
     // walk and by the five minutes, in each of the three.
     private val scenarios = listOf(
-        Scenario("dense", 400, 0.014, 0.022, 20260614, "94ffb385b3afe210f72da3f8b8d437d9d537e895e8932bc64759161ba1e52392", 673),
-        Scenario("sparse", 150, 0.06, 0.09, 7, "6eb3ce10bf73e40e8522633f4c89b48bf83398659097169670afc2da86da81ac", 62),
-        Scenario("dense, other seed", 400, 0.014, 0.022, 99, "c2441432b19fae1f4c3fd696da7554f663679f5b8a083b29dd9295865bcdddc4", 634),
+        Scenario("dense", 400, 0.014, 0.022, 20260614, "dc7e9eabebb40c170b375ad28d5e53bbcb591dbde555f4b9739114372dbabec0", 674),
+        Scenario("sparse", 150, 0.06, 0.09, 7, "082a4d01c9c3e86025f6eb7a62bc6a3535fd31bcf8bc399a707619c41f8bc068", 63),
+        Scenario("dense, other seed", 400, 0.014, 0.022, 99, "08cceec435960279ea74ceacd0984a349fe630af7aeae0a714152f3f352653a5", 634),
     )
 
     @Test

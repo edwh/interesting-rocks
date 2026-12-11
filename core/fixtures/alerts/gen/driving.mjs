@@ -175,7 +175,9 @@ function decide(name, route, places, includeVehicles, latch = true) {
           if (age >= WINDOW_MS) {
             const vNet = (dist(travelFrom.lat, lat) * 1000) / age
             near(`t=${it.t}: the net speed`, vNet, LATCH, 0.05)
-            if (vNet > LATCH) {
+            // a fix on which the phone states a walking pace never counts towards driving
+            const walkingNow = it.speed !== null && it.speed <= WALK_MPS
+            if (vNet > LATCH && !walkingNow) {
               const stated = it.speed !== null && it.speed > LATCH
               const again = fastSeen !== null && it.t - fastSeen.t >= WINDOW_MS
               const vSince = again ? (dist(fastSeen.lat, lat) * 1000) / (it.t - fastSeen.t) : null
@@ -201,7 +203,8 @@ function decide(name, route, places, includeVehicles, latch = true) {
                 notes.push(`${fmt(vNet)} m/s over the last ${secs(age)}, but the phone ${says}: fast travel seen, not yet confirmed`)
               }
             } else {
-              if (fastSeen !== null) notes.push(`${fmt(vNet)} m/s over the last ${secs(age)}: the fast travel seen is forgotten`)
+              const why = vNet > LATCH ? `the phone says ${it.speed} m/s, a walking pace` : `${fmt(vNet)} m/s over the last ${secs(age)}`
+              if (fastSeen !== null) notes.push(`${why}: the fast travel seen is forgotten`)
               travelFrom = here
               fastSeen = null
             }
