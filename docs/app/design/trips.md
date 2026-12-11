@@ -115,7 +115,9 @@ then committed to the default for the next release. E26 serves every name but th
 `public, max-age=31536000, immutable`, because data files carry their version in their names; `routing.json` and
 `ads.json` do not, so E26 serves both as `no-cache`, as the manifest (a small server change, build step 7). An iPhone's
 native HTTP layer keeps responses by those headers, so without it a switched-off router could stay switched on for a
-year.
+year. Like the manifest, `routing.json` and `ads.json` take no download slot, so the switch is answered even while
+the large data files' downloads fill every slot (SV-DATA-24, SV-DATA-25; built on 11 December 2026, and live with
+the next release of the server).
 
 **How the phone gets it.** Not "with the ads list": the owner's own advertisement list (`ads.json`) is still fetched by
 the `ads` job (`core/src/ads/adsJob.ts`, I-21 item 2) beside Google's kit, but nothing publishes it and nothing ties
