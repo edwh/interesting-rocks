@@ -32,6 +32,10 @@ html, body {
   overscroll-behavior: none;
 }
 body { font-size: var(--fs-body); }
+/* No word left alone on the last line of a text ("…where it should / be" in Log a visit, release check of 0.7.2). It is
+   inherited by everything; a web view without it wraps as before. A field being typed in wraps plainly. */
+body { text-wrap: pretty; }
+input, textarea { text-wrap: wrap; }
 #__nuxt { height: 100%; }
 
 h1, h2, h3 { font-family: var(--serif); font-weight: 500; }

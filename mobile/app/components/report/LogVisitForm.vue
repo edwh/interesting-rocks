@@ -412,6 +412,9 @@ const id = (s: string): string => `${uid}-${s}`
 }
 .link { border: 0; background: transparent; color: inherit; text-decoration: underline; min-height: var(--target); padding: 0 var(--s-3); font: inherit; }
 .btns { display: flex; flex-wrap: wrap; gap: var(--s-3); }
+/* The corrected position's buttons belong to the choice above them: a space under its words, and in line with them
+   (the radio's width and the row's gap), as found missing in the release check of 0.7.2. */
+.fix { margin: var(--s-2) 0 var(--s-2); padding-left: calc(22px + var(--s-3)); }
 .btn {
   min-height: var(--target); padding: 0 var(--s-5); border: 1px solid var(--edge); border-radius: var(--r-ctl); background: var(--panel);
   color: var(--ink); font: inherit;

@@ -161,9 +161,16 @@ function mine(): void {
 .text, .moved, .warn { margin: 0 0 var(--s-2); }
 .moved { color: var(--muted); font-size: var(--fs-small); }
 .warn { color: var(--limited-text); font-size: var(--fs-small); }
+/* Each button's words stay on one line (release check of 0.7.2: "Use this / position" beside "Use my position (±5 m)" at
+   360 px): what does not fit beside the others goes to a row of its own, Use this position the last and full width. */
 .btns { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-3); }
-.btn, .primary { min-height: var(--target); padding: 0 var(--s-5); border-radius: var(--r-ctl); font: inherit; }
-.btn { border: 1px solid var(--edge); background: var(--panel); color: var(--ink); }
-.primary { flex: 1; border: 0; background: var(--ink); color: var(--panel); font-weight: 600; }
+.btn, .primary {
+  min-height: var(--target); max-width: 100%; padding: 0 var(--s-5); border-radius: var(--r-ctl); font: inherit; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+/* None shrinks below its words (a row of its own instead); Use this position takes what is left of its row. Only a label
+   wider than the whole bar would be cut, with an ellipsis. */
+.btn { flex: none; border: 1px solid var(--edge); background: var(--panel); color: var(--ink); }
+.primary { flex: 1 0 auto; border: 0; background: var(--ink); color: var(--panel); font-weight: 600; }
 .btn:disabled, .primary:disabled { opacity: 0.55; }
 </style>
