@@ -123,8 +123,15 @@ date and camera details; it does not keep the file your phone sent. Where the ph
 person who looks after the map, on our review pages, as a distance and direction from the place's pin; it is never
 shown to other people or put on the map.
 
-You can remove any of your photos in the app at any time: it goes from our server and from the place at once. Copies
-that other people made while it was shown, which the licence allows, are outside our control. A photo that is not used
+Each photo and comment that is shown carries a code which is the same for everything one account sends, so that a
+phone can hide that person's photos and comments. It is not your name or your address, but it does show which photos
+and comments came from the same account, even after you change the name you are credited with.
+
+You can remove any of your photos in the app at any time: it leaves the place at once and both copies are deleted
+from our server. A record that it existed, without the picture or where it was taken, is kept for 30 days so that
+your other phones learn it has gone, and a phone that had already fetched the picture may go on showing it for up to
+an hour. Copies that other people made while it was shown, which the licence allows, are outside our control. A photo
+that is not used
 is deleted from our server when that is decided; the app still shows you that you sent it and why it was not used. Our
 reason for holding your photos and where they were taken is to show the places and keep the map right (our legitimate
 interest), and you choose each photo you send.
@@ -142,8 +149,10 @@ comment is shown to everyone on its place, with the name you chose, the day you 
 addresses and anything else about other people. Our reason for holding your comments is to show the places and what
 people found there (our legitimate interest), and you choose each comment you send.
 
-You can remove any of your comments in the app at any time: it goes from our server and from the place at once. Copies
-that other people made while it was shown, which the licence allows, are outside our control.
+You can remove any of your comments in the app at any time: it leaves the place at once and its words are deleted
+from our server. A record that it existed, without its words, is kept for 30 days so that your other phones learn it
+has gone, and a phone that had the place open may go on showing it for a few minutes. Copies that other people made
+while it was shown, which the licence allows, are outside our control.
 
 Anyone using the app can report a comment. A report sends which comment, the reason chosen, any words typed and the
 phone's device id to our server, where the person who looks after the map reads it; it is deleted 180 days after it is
@@ -156,9 +165,11 @@ accepted, only you and that person see it, and the app keeps showing it to you, 
 accepted place joins the map for everyone at the next update of the places, marked as added through Interesting Rocks
 and not with your name. Its name, position and layer, and your note as the description of the place, are then
 published under Creative Commons Zero (CC0), so anyone may use them, and copies already made cannot be taken back. The
-person who checks the place may edit your note first, or leave it out. Where your phone was and who sent the place are
-never published. A place sent from an older version of the app, whose rules said the note would not be published,
-keeps that: its note is not published. Our reason for holding them is to keep the map right and add to it (our
+person who checks the place may edit your note first, or leave it out. Who sent the place is never published; its
+public id does show the moment it was sent. If you put the place by hand, where your phone was is never published
+either. A place you put at your own position is published at that position, unless the person who checks it moves
+it. A place sent from an older version of the app, whose rules said the note would not be published, keeps that: its
+note is not published. Our reason for holding them is to keep the map right and add to it (our
 legitimate interest), and you choose each place you send.
 
 You can remove a place you added at any time in the app. Before it is accepted, that deletes it from our server. After,
@@ -187,8 +198,10 @@ Interesting Rocks is for people aged 13 and over.
 
 ## Backups
 
-Android's backup can keep your lists and reports. It leaves out the places and your sign-in.
+Android's backup can keep what the app holds on your phone about what you did: your lists, your reports and the
+visit logs you kept for later, and the words, positions and credit name of the photos, places and comments you sent
+(not the pictures). It leaves out the places and your sign-in.
 
 ## Changes to this notice
 
-This version is dated 10 December 2026. The privacy page of our website always has the latest version.
+This version is dated 11 December 2026. The privacy page of our website always has the latest version.
