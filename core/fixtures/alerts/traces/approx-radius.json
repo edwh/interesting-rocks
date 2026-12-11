@@ -2,7 +2,7 @@
   "format": 1,
   "name": "approx-radius",
   "about": "The same distance (189 m) is outside the 100 m radius of a place with an exact position and inside the 200 m radius of one marked approximate; the approximate one also says so in its expanded text.",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,
   "settings": { "units": "mi" },

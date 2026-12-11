@@ -2,7 +2,7 @@
   "format": 1,
   "name": "plan-levels",
   "about": "The request for the location updates follows the distance to the nearest place: level 1 at the start, level 3 after a minute with nothing within 3 km, level 2 at 2.5 km and 1.5 km, level 1 at 800 m, the interval cut for a cyclist at 450 m, level 0 under 300 m. Going faster is at once; going slower waits 60 s (59 s is not enough); standing still for 3 minutes adds a further minute before the stationary row.",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,
   "settings": { "units": "mi" },

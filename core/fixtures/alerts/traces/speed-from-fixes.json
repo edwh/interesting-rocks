@@ -2,7 +2,7 @@
   "format": 1,
   "name": "speed-from-fixes",
   "about": "The phone gives no speed (null). A cyclist's speed is worked out from the distance between fixes over the time between them (8 m/s here) and the speed gate holds the alert back while passing the well; when the cyclist slows to 1 m/s the smoothed speed falls under 6 m/s and the well that was passed over alerts.",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,
   "settings": { "units": "mi" },

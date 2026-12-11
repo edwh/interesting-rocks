@@ -439,6 +439,86 @@ describe('the speed gate (step 10)', () => {
   })
 })
 
+// trips.md 6.2 (D-TRIP-17): with fast travel off, once the smoothed speed passes 11 m/s the engine stays quiet until
+// the smoothed speed has stayed at 2.5 m/s or less for 2 minutes, or a gap of over 2 minutes ends at walking pace.
+// Every fix here is trusted (10 m) and 60 m from the well unless it says otherwise, so the speed alone decides.
+describe('the driving latch (step 5b, step 10)', () => {
+  const at = (t: number, speedMps: number | null, south = 60) => fixAt(t, south, { accuracyM: 10, speedMps })
+
+  it('CU-ALERT-256 a smoothed speed over 11 m/s keeps the engine quiet after the speed falls under the 6 m/s gate; 11 m/s itself does not [REQ-12] [REQ-21]', () => {
+    const { engine } = make()
+    expect(engine.onFix(at(0, 11.5, 300)).reason).toBe('speed')
+    expect(engine.onFix(at(5000, 1)).reason).toBe('speed') // smoothed 6.25: the gate
+    const held = engine.onFix(at(10000, 1)) // smoothed 3.625: under the gate, but latched
+    expect(held.reason).toBe('speed')
+    expect(held.ops).toEqual([]) // nothing is marked told while quiet
+    const at11 = make().engine
+    expect(at11.onFix(at(0, 11, 300)).reason).toBe('speed') // over the gate, not over the latch
+    expect(at11.onFix(at(5000, 1)).status).toBe('alert') // smoothed 6: not over the gate, and not latched
+  })
+
+  it('CU-ALERT-257 the latch lets go once the smoothed speed has been 2.5 m/s or less for 120 s, not before [REQ-12] [REQ-21]', () => {
+    const { engine } = make()
+    engine.onFix(at(0, 13, 300))
+    // standing still: smoothed 6.5, 3.25, then 1.625 at t = 15 s, when the hold starts
+    for (let t = 5000; t <= 130000; t += 5000) expect(engine.onFix(at(t, 0)).reason, `t=${t}`).toBe('speed')
+    expect(engine.onFix(at(134999, 0)).reason).toBe('speed')
+    expect(engine.onFix(at(135000, 0)).status).toBe('alert')
+  })
+
+  it('CU-ALERT-258 a smoothed speed over 2.5 m/s while latched starts the hold again [REQ-12] [REQ-21]', () => {
+    const { engine } = make()
+    engine.onFix(at(0, 13, 300))
+    for (let t = 5000; t <= 95000; t += 5000) engine.onFix(at(t, 0)) // the hold starts at t = 15 s
+    expect(engine.onFix(at(100000, 6)).reason).toBe('speed') // smoothed just over 3: the hold is reset
+    expect(engine.onFix(at(105000, 0)).reason).toBe('speed') // smoothed 1.5: the hold starts again here
+    expect(engine.onFix(at(135000, 0)).reason).toBe('speed') // 120 s after the first start, but only 30 s after the second
+    expect(engine.onFix(at(220000, 0)).reason).toBe('speed')
+    expect(engine.onFix(at(225000, 0)).status).toBe('alert')
+  })
+
+  it('CU-ALERT-259 a gap of over 120 s that ends at walking pace, or with no speed, lets go; one that ends faster, or of exactly 120 s, does not [REQ-12] [REQ-21]', () => {
+    const slow = make().engine
+    slow.onFix(at(0, 13, 300))
+    expect(slow.onFix(at(125000, 1)).status).toBe('alert')
+    const unknown = make().engine
+    unknown.onFix(at(0, 13, 300))
+    expect(unknown.onFix(at(200000, null)).status).toBe('alert') // no speed after a gap over 120 s: none can be worked out
+    const fast = make().engine
+    fast.onFix(at(0, 13, 300))
+    expect(fast.onFix(at(200000, 4)).reason).toBe('speed') // smoothed 4 (reset by the gap), under the gate: latched
+    const exact = make().engine
+    exact.onFix(at(0, 13, 300))
+    expect(exact.onFix(at(120000, 1)).reason).toBe('speed') // smoothed 7: the gate
+    expect(exact.onFix(at(125000, 1)).reason).toBe('speed') // smoothed 4: latched, the gap was not over 120 s
+  })
+
+  it('CU-ALERT-260 with fast travel allowed (includeVehicles) the latch changes nothing, though it still runs [REQ-12] [REQ-21]', () => {
+    const allowed = make({ settings: { includeVehicles: true } })
+    expect(allowed.engine.onFix(at(0, 13, 300)).reason).toBe('idle')
+    expect(allowed.engine.onFix(at(5000, 1)).status).toBe('alert')
+    // switched off after a drive: the latch ran while it was on, so the engine is quiet
+    const later = make({ settings: { includeVehicles: true } })
+    later.engine.onFix(at(0, 13, 300))
+    later.engine.reload({ index: later.world.index, directory: later.world.directory, marks: later.marks, settings: resolveSettings({ includeVehicles: false }) })
+    expect(later.engine.onFix(at(5000, 1)).reason).toBe('speed') // smoothed 7
+    expect(later.engine.onFix(at(10000, 1)).reason).toBe('speed') // smoothed 4: latched
+    // switched on while latched: alerts at once
+    later.engine.reload({ index: later.world.index, directory: later.world.directory, marks: later.marks, settings: resolveSettings({ includeVehicles: true }) })
+    expect(later.engine.onFix(at(15000, 1)).status).toBe('alert')
+  })
+
+  it('CU-ALERT-261 an accepted jump keeps the latch as it was [REQ-12] [REQ-21]', () => {
+    const { engine } = make()
+    engine.onFix(at(0, 13, 2000))
+    expect(engine.onFix(at(2000, 1)).reason).toBe('jump') // 1940 m in 2 s
+    // the agreeing fix is the new baseline: the smoothed speed starts again from 1, but the latch holds
+    expect(engine.onFix(at(4000, 1, 62)).reason).toBe('speed')
+    expect(engine.onFix(at(123999, 1, 62)).reason).toBe('speed')
+    expect(engine.onFix(at(124000, 1, 62)).status).toBe('alert') // 120 s at walking pace from the baseline
+  })
+})
+
 describe('the jump gate (step 4)', () => {
   it('CU-ALERT-173 a 400 m jump in 2 s is rejected [REQ-12]', () => {
     const { engine } = make()

@@ -2,7 +2,7 @@
   "format": 1,
   "name": "layer-tier-filter",
   "about": "A well alerts; a plaque does not while plaques are not an alert layer; a tier 2 well does not while only highlights are wanted. Turning highlights only off lets the tier 2 well alert; adding the plaques layer lets the tier 1 plaque alert, and with highlights off a tier 2 plaque too.",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,
   "settings": { "units": "mi" },

@@ -2,7 +2,7 @@
   "format": 1,
   "name": "stale-and-invalid",
   "about": "A fix with the same or an earlier elapsed time than the last accepted one is stale; a fix with no latitude or longitude (null stands for NaN), at (0, 0), or outside the range of latitude and longitude is invalid. None of them count or end a streak: the fixes after them go on as if they had not come.",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,
   "settings": { "units": "mi" },

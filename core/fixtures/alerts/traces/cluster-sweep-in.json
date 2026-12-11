@@ -2,7 +2,7 @@
   "format": 1,
   "name": "cluster-sweep-in",
   "about": "Gate One is inside on two fixes and is due. Gate Two has come inside the radius only on the second fix (a streak of one), and still joins the alert, because every place inside a radius when an alert fires is told with it.",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,
   "settings": { "units": "mi" },

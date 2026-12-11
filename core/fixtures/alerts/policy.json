@@ -1,5 +1,5 @@
 {
-  "policyVersion": 1,
+  "policyVersion": 2,
   "requiredDisclosureVersion": 1,
   "fixMaxAccuracyM": 60,
   "fixTrustedAccuracyM": 25,
@@ -22,6 +22,9 @@
   "speedGateMps": 6.0,
   "speedSmoothAlpha": 0.5,
   "speedResetGapMs": 120000,
+  "drivingLatchMps": 11.0,
+  "drivingExitMps": 2.5,
+  "drivingExitHoldMs": 120000,
   "jumpSpeedMps": 55,
   "jumpWindowMs": 20000,
   "jumpAgreeM": 100,

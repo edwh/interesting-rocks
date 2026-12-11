@@ -15,8 +15,19 @@ format is section 4.9, with the additions below.
 By hand, from the rules, one trace at a time: the places, the positions of every fix and every expected decision
 were worked out from the design and the geometry of section 4.2, not by running an engine and copying what it said.
 A distance such as 99 m is a position a stated number of 1e-5 degrees away (1e-5 degree of latitude is 1.1119 m),
-chosen to stay at least 0.5 m clear of every threshold (the margin rule; `fixtureMargin.test.ts` checks it). There
-is no generator, so there is nothing to regenerate: to change a trace, edit it and say why.
+chosen to stay at least 0.5 m clear of every threshold (the margin rule; `fixtureMargin.test.ts` checks it). They
+have no generator: to change one, edit it and say why.
+
+The seven driving traces of policy version 2 (`driving-lights`, `driving-park-walk`, `driving-gap`, `driving-queue`,
+`cycle-no-latch`, `cycle-descent`, `vehicles-allowed`; trips.md 6.3) are written by `gen/driving.mjs`. Every fix
+states its speed; the generator works out the smoothed speed, the driving latch and which places are inside their
+radius from the rules itself (it does not run an engine), writes a note where something changes, and refuses a trace
+that comes within 0.05 m/s of 2.5, 6 or 11 m/s or within 0.5 m of a radius. To change one, change the scenario in
+the generator and run `node core/fixtures/alerts/gen/driving.mjs`; `node --test core/fixtures/alerts/gen/*.test.mjs` checks the
+committed files are what it writes.
+
+Policy version 2 (the driving latch, trips.md 6.2) raised every hand-written trace's `policyVersion` from 1 to 2 with
+no other change: none of them passes 11 m/s except `speed-gate-bus`, whose decisions the latch does not change.
 
 ## The format, as written in the design, plus
 

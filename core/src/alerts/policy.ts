@@ -38,6 +38,12 @@ export interface Policy {
   speedGateMps: number
   speedSmoothAlpha: number
   speedResetGapMs: number
+  /** The driving latch (alerts.md 4.4 step 5b; trips.md 6.2): a smoothed speed over this keeps alerts quiet... */
+  drivingLatchMps: number
+  /** ...until the smoothed speed has stayed at or under this... */
+  drivingExitMps: number
+  /** ...for this long, or a gap longer than this ends at that pace. */
+  drivingExitHoldMs: number
   jumpSpeedMps: number
   jumpWindowMs: number
   jumpAgreeM: number
@@ -84,7 +90,7 @@ export interface Policy {
 }
 
 export const POLICY: Policy = {
-  policyVersion: 1,
+  policyVersion: 2,
   requiredDisclosureVersion: 1,
   fixMaxAccuracyM: 60,
   fixTrustedAccuracyM: 25,
@@ -107,6 +113,9 @@ export const POLICY: Policy = {
   speedGateMps: 6.0,
   speedSmoothAlpha: 0.5,
   speedResetGapMs: 120000,
+  drivingLatchMps: 11.0,
+  drivingExitMps: 2.5,
+  drivingExitHoldMs: 120000,
   jumpSpeedMps: 55,
   jumpWindowMs: 20000,
   jumpAgreeM: 100,

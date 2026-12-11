@@ -78,6 +78,9 @@ export class AlertEngine {
   private last: Pos | null = null
   private jumpAnchor: Pos | null = null
   private speedSmooth: number | null = null
+  /** The driving latch (step 5b): on from a smoothed speed over 11 m/s until 2 minutes at walking pace. */
+  private driving = false
+  private slowSinceMs: number | null = null
   private anchor: Pos | null = null
   private streak = new Map<PlaceId, number>()
   private plan: PlanState = initialPlanState()
@@ -323,6 +326,28 @@ export class AlertEngine {
     else if (vInst !== null) {
       this.speedSmooth = this.speedSmooth === null ? vInst : p.speedSmoothAlpha * vInst + (1 - p.speedSmoothAlpha) * this.speedSmooth
     }
+    // 5b. the driving latch (trips.md 6.2): runs whatever includeVehicles says; an accepted jump (dt null) leaves it be
+    if (dt !== null && dt > p.drivingExitHoldMs && (vInst === null || vInst <= p.drivingExitMps)) {
+      // a long gap that ends slow: the hold has passed
+      this.driving = false
+      this.slowSinceMs = null
+    }
+    if (this.speedSmooth !== null) {
+      if (this.speedSmooth > p.drivingLatchMps) {
+        this.driving = true
+        this.slowSinceMs = null
+      } else if (this.driving) {
+        if (this.speedSmooth <= p.drivingExitMps) {
+          if (this.slowSinceMs === null) this.slowSinceMs = f.elapsedMs
+          if (f.elapsedMs - this.slowSinceMs >= p.drivingExitHoldMs) {
+            this.driving = false
+            this.slowSinceMs = null
+          }
+        } else {
+          this.slowSinceMs = null
+        }
+      }
+    }
     // 6. the gap to the last position, then this one becomes the last
     const gapOk = !baseline && prev !== null && f.elapsedMs - prev.elapsedMs <= p.confirmGapMs
     this.last = { lat: f.lat, lon: f.lon, elapsedMs: f.elapsedMs }
@@ -354,8 +379,8 @@ export class AlertEngine {
     const request = nextPlan(this.plan, { nearestM, speedSmooth: this.speedSmooth, stationary, inside: this.streak.size > 0, elapsedMs: f.elapsedMs }, p)
     this.lastRequest = request
     const answer = (reason: NoneReason): Decision => ({ status: 'none', reason, alert: null, ops, request, nearestM })
-    // 10. the speed gate
-    if (!this.settings.includeVehicles && this.speedSmooth !== null && this.speedSmooth > p.speedGateMps) {
+    // 10. the speed gate and the driving latch: quiet, and nothing is marked told, so a place passed can be told later on foot
+    if (!this.settings.includeVehicles && ((this.speedSmooth !== null && this.speedSmooth > p.speedGateMps) || this.driving)) {
       this.streak.clear()
       return answer('speed')
     }

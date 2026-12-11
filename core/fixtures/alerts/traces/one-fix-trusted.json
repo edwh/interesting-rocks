@@ -2,7 +2,7 @@
   "format": 1,
   "name": "one-fix-trusted",
   "about": "A fix with accuracy 20 m or 25 m inside the radius is enough on its own; accuracy 26 m or 40 m needs a second fix. Four sites, one alert each.",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,
   "settings": { "units": "mi" },

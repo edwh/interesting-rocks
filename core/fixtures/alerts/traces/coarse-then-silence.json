@@ -2,7 +2,7 @@
   "format": 1,
   "name": "coarse-then-silence",
   "about": "A phone in a drawer that gets one 900 m cell position, 800 m from a well, and then nothing at all, or only more cell positions from where it lies. The one coarse position asks for high accuracy for at most 120 s; then the stationary level, and high accuracy again for 120 s at most every 10 minutes for as long as nothing better comes. A timer is always due. A cell position from another mast, within the two accuracies of the first, is not a movement. Such a position does what the silence rule had due by its time, so a burst starts and ends on time while they come even when Android delivers the alarm late (alerts.md 4.7 rules 6 and 7, 8.3; review 3 FA-01 and FA-02).",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T20:00:00Z",
   "utcOffsetMin": 0,
   "settings": { "units": "mi" },

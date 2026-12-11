@@ -2,7 +2,7 @@
   "format": 1,
   "name": "cooldown-14d",
   "about": "A place told once is not told again for 14 days even after the person has left and come back (13 days later: no). After 14 days and having left twice the radius it is told again (15 days: yes). A second place whose visitor never left is not told again after 15 days.",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,
   "settings": { "units": "mi" },

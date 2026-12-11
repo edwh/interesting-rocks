@@ -2,7 +2,7 @@
   "format": 1,
   "name": "gps-jump",
   "about": "A 400 m jump in 2 s (200 m/s) is rejected. A second fix that agrees with the jump makes it the new baseline: the count of inside fixes starts again, and two more inside fixes alert. A jump followed by a fix back where the person was is dropped as a spike and nothing alerts.",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,
   "settings": { "units": "mi" },

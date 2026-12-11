@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "name": "cycle-descent",
+  "about": "A cyclist goes down a long hill at 12 m/s for 30 s, then rides on at 5 m/s and passes a well 60 s later. Before the latch the well was told (the smoothed speed is under 6 m/s); now it is not: 12 m/s passed 11 m/s, and 5 m/s is not walking pace, so the latch holds.",
+  "policyVersion": 2,
+  "startWall": "2026-06-14T10:00:00Z",
+  "utcOffsetMin": 0,
+  "settings": { "units": "mi", "layerKeys": ["wells"], "includeVehicles": false },
+  "layers": [
+    { "idx": 0, "key": "wells", "name": "Holy wells", "curated": false }
+  ],
+  "places": [
+    { "n": 1, "id": "wells-valley", "name": "Valley Well", "kind": "Holy well", "layer": 0, "tier": 1, "access": 0, "approx": false, "lat": 51.2, "lon": -1.8 }
+  ],
+  "marks": { "visited": [], "wanted": [], "hidden": [] },
+  "state": { "fired": [], "alertLog": [] },
+  "steps": [
+    { "t": 0, "note": "smoothed 12 m/s is over 11: the latch is on", "fix": { "lat": 51.19315, "lon": -1.8, "acc": 10, "speed": 12 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 5000, "fix": { "lat": 51.19369, "lon": -1.8, "acc": 10, "speed": 12 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 10000, "fix": { "lat": 51.19423, "lon": -1.8, "acc": 10, "speed": 12 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 15000, "fix": { "lat": 51.19477, "lon": -1.8, "acc": 10, "speed": 12 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 20000, "fix": { "lat": 51.19531, "lon": -1.8, "acc": 10, "speed": 12 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 25000, "fix": { "lat": 51.19585, "lon": -1.8, "acc": 10, "speed": 12 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 30000, "fix": { "lat": 51.19638, "lon": -1.8, "acc": 10, "speed": 12 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 35000, "fix": { "lat": 51.19661, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 40000, "fix": { "lat": 51.19683, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 45000, "fix": { "lat": 51.19706, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 50000, "fix": { "lat": 51.19728, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 55000, "fix": { "lat": 51.19751, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 60000, "fix": { "lat": 51.19773, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 65000, "fix": { "lat": 51.19796, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 70000, "fix": { "lat": 51.19818, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 75000, "fix": { "lat": 51.19841, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 80000, "fix": { "lat": 51.19863, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 85000, "fix": { "lat": 51.19886, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 90000, "fix": { "lat": 51.19908, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 95000, "note": "smoothed 5.001 m/s is under the 6 m/s gate and a place is inside its radius, but the latch holds", "fix": { "lat": 51.19931, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 100000, "note": "smoothed 5 m/s is under the 6 m/s gate and a place is inside its radius, but the latch holds", "fix": { "lat": 51.19953, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 105000, "note": "smoothed 5 m/s is under the 6 m/s gate and a place is inside its radius, but the latch holds", "fix": { "lat": 51.19976, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 110000, "note": "smoothed 5 m/s is under the 6 m/s gate and a place is inside its radius, but the latch holds", "fix": { "lat": 51.19998, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 115000, "note": "smoothed 5 m/s is under the 6 m/s gate and a place is inside its radius, but the latch holds", "fix": { "lat": 51.20021, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 120000, "note": "smoothed 5 m/s is under the 6 m/s gate and a place is inside its radius, but the latch holds", "fix": { "lat": 51.20043, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 125000, "note": "smoothed 5 m/s is under the 6 m/s gate and a place is inside its radius, but the latch holds", "fix": { "lat": 51.20066, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 130000, "note": "smoothed 5 m/s is under the 6 m/s gate and a place is inside its radius, but the latch holds", "fix": { "lat": 51.20088, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 135000, "fix": { "lat": 51.20111, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 140000, "fix": { "lat": 51.20133, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 145000, "fix": { "lat": 51.20156, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 150000, "fix": { "lat": 51.20178, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "speed" } }
+  ]
+}

@@ -11,7 +11,7 @@ describe('alert policy constants', () => {
   })
 
   it('CU-ALERT-02 the numbers of the table in section 4.8 are the ones written there [REQ-12]', () => {
-    expect(POLICY.policyVersion).toBe(1)
+    expect(POLICY.policyVersion).toBe(2)
     expect(POLICY.requiredDisclosureVersion).toBe(1)
     expect(POLICY.fixMaxAccuracyM).toBe(60)
     expect(POLICY.fixTrustedAccuracyM).toBe(25)
@@ -29,6 +29,7 @@ describe('alert policy constants', () => {
     expect(POLICY.speedGateMps).toBe(6.0)
     expect(POLICY.speedSmoothAlpha).toBe(0.5)
     expect(POLICY.speedResetGapMs).toBe(120000)
+    expect([POLICY.drivingLatchMps, POLICY.drivingExitMps, POLICY.drivingExitHoldMs]).toEqual([11.0, 2.5, 120000])
     expect([POLICY.jumpSpeedMps, POLICY.jumpWindowMs, POLICY.jumpAgreeM, POLICY.jumpAgreeWindowMs]).toEqual([55, 20000, 100, 60000])
     expect(POLICY.quietDefault).toEqual({ startMin: 1320, endMin: 420 })
     expect([POLICY.stationaryMoveM, POLICY.stationaryAfterMs]).toEqual([50, 180000])

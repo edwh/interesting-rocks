@@ -2,7 +2,7 @@
   "format": 1,
   "name": "coarse-drawer",
   "about": "A phone left exploring indoors, 289 m from a well, that gets one precise position and then only 80 m Wi-Fi positions. High accuracy asked for because of positions too coarse to decide on is a burst of at most 120 s: coarse positions that do not show the phone moved neither end it nor start another, so it gives way to the stationary level and comes back only at the silence rule's doubling waits (at most 2 minutes in 12). A coarse position that shows the phone moved for sure (farther from the last one that asked for high accuracy than their two accuracies together) asks for high accuracy at once. Level 0 held by a precise position also ends after 120 s with no position at all (alerts.md 4.7 rule 7; review 3 FA-01).",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T20:00:00Z",
   "utcOffsetMin": 0,
   "settings": { "units": "mi" },

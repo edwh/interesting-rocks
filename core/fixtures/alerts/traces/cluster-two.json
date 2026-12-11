@@ -2,7 +2,7 @@
   "format": 1,
   "name": "cluster-two",
   "about": "Two wells 44 m apart, both inside the radius: one alert of kind cluster, ranked by distance, with a line for each and no picture or credit even though the lead well has a photo.",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,
   "settings": { "units": "mi" },

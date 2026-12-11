@@ -2,7 +2,7 @@
   "format": 1,
   "name": "visited-hidden-gone",
   "about": "A visited place, a hidden place and a place marked gone (access 3) never alert, even when the hidden and gone ones are also on the wish list. An ordinary place after them does.",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,
   "settings": { "units": "mi" },
