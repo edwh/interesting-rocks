@@ -34,6 +34,8 @@ class FixtureIndexTest {
         "layer-tier-filter", "wanted-overrides", "visited-hidden-gone", "cluster-two", "cluster-sweep-in", "cluster-many", "rank-order",
         "cooldown-14d", "not-now-24h", "rate-min-gap", "rate-hourly", "quiet-hours-midnight", "speed-gate-bus", "speed-from-fixes",
         "gps-jump", "stale-and-invalid", "clock-backwards", "plan-levels", "data-reload-ids", "texts-units-compass", "settings-change",
+        // the driving latch (trips.md 6.3), policy version 2
+        "driving-lights", "driving-park-walk", "driving-gap", "driving-queue", "cycle-no-latch", "cycle-descent", "vehicles-allowed",
     )
 
     @Test
@@ -44,14 +46,15 @@ class FixtureIndexTest {
     }
 
     @Test
-    fun `JV-FIX-02 every trace the design requires is listed REQ-15`() {
+    fun `JV-FIX-02 every trace the design requires is listed the seven driving traces among them REQ-15 REQ-12 REQ-21`() {
         val listed = TraceRunner.listed()
         for (name in required) assertTrue("$name is not listed", name in listed)
     }
 
     @Test
-    fun `JV-FIX-03 index json and every trace carry the policy version of Policy REQ-15`() {
-        assertEquals(Policy.policyVersion, Json.int(Json.obj(Fixtures.json("core/fixtures/alerts/index.json"))["policyVersion"]))
+    fun `JV-FIX-03 index json and every trace carry the policy version of Policy which is 2 since the driving latch REQ-15 REQ-12 REQ-21`() {
+        assertEquals(2, Policy.policyVersion)
+        assertEquals(Policy.policyVersion,Json.int(Json.obj(Fixtures.json("core/fixtures/alerts/index.json"))["policyVersion"]))
         for (name in TraceRunner.listed()) assertEquals(name, Policy.policyVersion, Json.int(TraceRunner.load(name)["policyVersion"]))
     }
 
@@ -81,7 +84,7 @@ class FixtureIndexTest {
 
     @Test
     fun `JV-FIX-06 a trace whose policy version differs fails with a message to regenerate it REQ-15`() {
-        val base = TraceRunner.load("walk-past-well") + ("policyVersion" to 2.0)
+        val base = TraceRunner.load("walk-past-well") + ("policyVersion" to (Policy.policyVersion + 1).toDouble())
         val failures = TraceRunner.run(base)
         assertEquals(1, failures.size)
         assertTrue(failures[0], failures[0].contains("regenerate"))

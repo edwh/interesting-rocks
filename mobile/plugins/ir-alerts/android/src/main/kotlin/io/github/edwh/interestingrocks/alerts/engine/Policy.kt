@@ -22,7 +22,7 @@ data class PlanLevelRow(
  * means changing policy.json and bumping `policyVersion` by hand, which fails every trace until it is reviewed.
  */
 object Policy {
-    const val policyVersion = 1
+    const val policyVersion = 2
     const val requiredDisclosureVersion = 1
     const val fixMaxAccuracyM = 60.0
     const val fixTrustedAccuracyM = 25.0
@@ -45,6 +45,15 @@ object Policy {
     const val speedGateMps = 6.0
     const val speedSmoothAlpha = 0.5
     const val speedResetGapMs = 120000L
+
+    /** The driving latch (alerts.md 4.4 step 5b; trips.md 6.2): a smoothed speed over this keeps alerts quiet... */
+    const val drivingLatchMps = 11.0
+
+    /** ...until the smoothed speed has stayed at or under this... */
+    const val drivingExitMps = 2.5
+
+    /** ...for this long, or a gap longer than this ends at that pace. */
+    const val drivingExitHoldMs = 120000L
     const val jumpSpeedMps = 55.0
     const val jumpWindowMs = 20000L
     const val jumpAgreeM = 100.0

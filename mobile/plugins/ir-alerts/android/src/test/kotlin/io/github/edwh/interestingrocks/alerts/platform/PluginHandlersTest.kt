@@ -107,7 +107,7 @@ class PluginHandlersTest {
         assertTrue(c.getBoolean("playServices"))
         assertEquals("only a debug build says so", io.github.edwh.interestingrocks.alerts.debug.DebugBuild.ENABLED, c.getBoolean("debug"))
         assertEquals(1, c.getInt("pluginVersion"))
-        assertEquals(1, c.getInt("engineVersion"))
+        assertEquals("the policy version, 2 since the driving latch", 2, c.getInt("engineVersion"))
         assertEquals(34, c.getInt("sdkInt"))
     }
 
@@ -354,7 +354,7 @@ class PluginHandlersTest {
         val s = reply.ok()
         assertEquals("running", s.getString("state"))
         assertTrue(s.isNull("pausedReason"))
-        assertEquals(1, s.getInt("engineVersion"))
+        assertEquals(2, s.getInt("engineVersion"))
     }
 
     @Test
@@ -417,7 +417,7 @@ class PluginHandlersTest {
             assertTrue("$k is present and null", s.has(k) && s.isNull(k))
         }
         assertEquals(0, s.getJSONArray("warnings").length())
-        assertEquals(1, s.getInt("engineVersion"))
+        assertEquals(2, s.getInt("engineVersion"))
     }
 
     // ---- outbox, taps ----

@@ -45,6 +45,10 @@ class AlertEngine(parts: EngineParts) {
     private var last: Pos? = null
     private var jumpAnchor: Pos? = null
     private var speedSmooth: Double? = null
+
+    /** The driving latch (step 5b): on from a smoothed speed over 11 m/s until 2 minutes at walking pace. */
+    private var driving = false
+    private var slowSinceMs: Long? = null
     private var anchor: Pos? = null
     private val streak = HashMap<String, Int>()
     private var plan = PlanState()
@@ -256,6 +260,30 @@ class AlertEngine(parts: EngineParts) {
             val s = speedSmooth
             speedSmooth = if (s == null) vInst else p.speedSmoothAlpha * vInst + (1 - p.speedSmoothAlpha) * s
         }
+        // 5b. the driving latch (trips.md 6.2): runs whatever includeVehicles says; an accepted jump (dt null) leaves it be
+        if (dt != null && dt > p.drivingExitHoldMs && (vInst == null || vInst <= p.drivingExitMps)) {
+            // a long gap that ends slow: the hold has passed
+            driving = false
+            slowSinceMs = null
+        }
+        val smooth = speedSmooth
+        if (smooth != null) {
+            if (smooth > p.drivingLatchMps) {
+                driving = true
+                slowSinceMs = null
+            } else if (driving) {
+                if (smooth <= p.drivingExitMps) {
+                    val since = slowSinceMs ?: f.elapsedMs
+                    slowSinceMs = since
+                    if (f.elapsedMs - since >= p.drivingExitHoldMs) {
+                        driving = false
+                        slowSinceMs = null
+                    }
+                } else {
+                    slowSinceMs = null
+                }
+            }
+        }
         // 6. the gap to the last position, then this one becomes the last
         val gapOk = !baseline && prev != null && f.elapsedMs - prev.elapsedMs <= p.confirmGapMs
         last = Pos(f.lat, f.lon, f.elapsedMs)
@@ -286,9 +314,9 @@ class AlertEngine(parts: EngineParts) {
         val request = Plan.next(plan, PlanInput(nearestM, speedSmooth, stationary, streak.isNotEmpty(), f.elapsedMs))
         lastRequest = request
         fun answer(reason: NoneReason) = Decision(Status.NONE, reason, null, ops, request, nearestM)
-        // 10. the speed gate
+        // 10. the speed gate and the driving latch: quiet, and nothing is marked told, so a place passed can be told later on foot
         val sp = speedSmooth
-        if (!settings.includeVehicles && sp != null && sp > p.speedGateMps) {
+        if (!settings.includeVehicles && ((sp != null && sp > p.speedGateMps) || driving)) {
             streak.clear()
             return answer(NoneReason.SPEED)
         }

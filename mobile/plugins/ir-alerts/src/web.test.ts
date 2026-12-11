@@ -32,7 +32,7 @@ describe('IrAlertsWeb', () => {
       playServices: false,
       debug: false,
       pluginVersion: 1,
-      engineVersion: 1,
+      engineVersion: 2, // the policy version, 2 since the driving latch (trips.md 6.2)
       sdkInt: null,
     })
   })

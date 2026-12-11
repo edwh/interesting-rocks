@@ -469,6 +469,90 @@ class AlertEngineTest {
         assertEquals(Status.ALERT, e.onFix(fixAt(150000, 60.0, speedMps = 1.0, accuracyM = 10.0)).status)
     }
 
+    // ---- the driving latch (step 5b, step 10; trips.md 6.2): the cases of CU-ALERT-256 to 261, written again ----
+
+    /** A trusted fix (10 m) `south` metres from the well with the speed the phone states. */
+    private fun at(tMs: Long, speedMps: Double?, south: Double = 60.0) = fixAt(tMs, south, accuracyM = 10.0, speedMps = speedMps)
+
+    @Test
+    fun `JV-ENGINE-65 a smoothed speed over 11 m per s keeps the engine quiet after the speed falls under the gate and 11 itself does not REQ-12 REQ-21`() {
+        val e = make().engine
+        assertEquals("speed", reason(e.onFix(at(0, 11.5, 300.0))))
+        assertEquals("speed", reason(e.onFix(at(5000, 1.0)))) // smoothed 6.25: the gate
+        val held = e.onFix(at(10000, 1.0)) // smoothed 3.625: under the gate, but latched
+        assertEquals("speed", reason(held))
+        assertEquals(emptyList<StateOp>(), held.ops) // nothing is marked told while quiet
+        val at11 = make().engine
+        assertEquals("speed", reason(at11.onFix(at(0, 11.0, 300.0)))) // over the gate, not over the latch
+        assertEquals(Status.ALERT, at11.onFix(at(5000, 1.0)).status) // smoothed 6: not over the gate, and not latched
+    }
+
+    @Test
+    fun `JV-ENGINE-66 the latch lets go once the smoothed speed has been 2-5 m per s or less for 120 s and not before REQ-12 REQ-21`() {
+        val e = make().engine
+        e.onFix(at(0, 13.0, 300.0))
+        // standing still: smoothed 6.5, 3.25, then 1.625 at t = 15 s, when the hold starts
+        for (t in 5000L..130000L step 5000L) assertEquals("t=$t", "speed", reason(e.onFix(at(t, 0.0))))
+        assertEquals("speed", reason(e.onFix(at(134999, 0.0))))
+        assertEquals(Status.ALERT, e.onFix(at(135000, 0.0)).status)
+    }
+
+    @Test
+    fun `JV-ENGINE-67 a smoothed speed over 2-5 m per s while latched starts the hold again REQ-12 REQ-21`() {
+        val e = make().engine
+        e.onFix(at(0, 13.0, 300.0))
+        for (t in 5000L..95000L step 5000L) e.onFix(at(t, 0.0)) // the hold starts at t = 15 s
+        assertEquals("speed", reason(e.onFix(at(100000, 6.0)))) // smoothed just over 3: the hold is reset
+        assertEquals("speed", reason(e.onFix(at(105000, 0.0)))) // smoothed 1.5: the hold starts again here
+        assertEquals("speed", reason(e.onFix(at(135000, 0.0)))) // 120 s after the first start, 30 s after the second
+        assertEquals("speed", reason(e.onFix(at(220000, 0.0))))
+        assertEquals(Status.ALERT, e.onFix(at(225000, 0.0)).status)
+    }
+
+    @Test
+    fun `JV-ENGINE-68 a gap over 120 s that ends at walking pace or with no speed lets go and one that ends faster or of exactly 120 s does not REQ-12 REQ-21`() {
+        val slow = make().engine
+        slow.onFix(at(0, 13.0, 300.0))
+        assertEquals(Status.ALERT, slow.onFix(at(125000, 1.0)).status)
+        val unknown = make().engine
+        unknown.onFix(at(0, 13.0, 300.0))
+        assertEquals(Status.ALERT, unknown.onFix(at(200000, null)).status) // no speed can be worked out over 120 s
+        val fast = make().engine
+        fast.onFix(at(0, 13.0, 300.0))
+        assertEquals("speed", reason(fast.onFix(at(200000, 4.0)))) // smoothed 4 (reset by the gap), under the gate: latched
+        val exact = make().engine
+        exact.onFix(at(0, 13.0, 300.0))
+        assertEquals("speed", reason(exact.onFix(at(120000, 1.0)))) // smoothed 7: the gate
+        assertEquals("speed", reason(exact.onFix(at(125000, 1.0)))) // smoothed 4: latched, the gap was not over 120 s
+    }
+
+    @Test
+    fun `JV-ENGINE-69 with fast travel allowed the latch changes nothing though it still runs REQ-12 REQ-21`() {
+        val allowed = make(settings = AlertSettings(includeVehicles = true)).engine
+        assertEquals("idle", reason(allowed.onFix(at(0, 13.0, 300.0))))
+        assertEquals(Status.ALERT, allowed.onFix(at(5000, 1.0)).status)
+        // switched off after a drive: the latch ran while it was on, so the engine is quiet
+        val later = make(settings = AlertSettings(includeVehicles = true))
+        later.engine.onFix(at(0, 13.0, 300.0))
+        later.reload(settings = AlertSettings(includeVehicles = false))
+        assertEquals("speed", reason(later.engine.onFix(at(5000, 1.0)))) // smoothed 7
+        assertEquals("speed", reason(later.engine.onFix(at(10000, 1.0)))) // smoothed 4: latched
+        // switched on while latched: alerts at once
+        later.reload(settings = AlertSettings(includeVehicles = true))
+        assertEquals(Status.ALERT, later.engine.onFix(at(15000, 1.0)).status)
+    }
+
+    @Test
+    fun `JV-ENGINE-70 an accepted jump keeps the latch as it was REQ-12 REQ-21`() {
+        val e = make().engine
+        e.onFix(at(0, 13.0, 2000.0))
+        assertEquals("jump", reason(e.onFix(at(2000, 1.0)))) // 1940 m in 2 s
+        // the agreeing fix is the new baseline: the smoothed speed starts again from 1, but the latch holds
+        assertEquals("speed", reason(e.onFix(at(4000, 1.0, 62.0))))
+        assertEquals("speed", reason(e.onFix(at(123999, 1.0, 62.0))))
+        assertEquals(Status.ALERT, e.onFix(at(124000, 1.0, 62.0)).status) // 120 s at walking pace from the baseline
+    }
+
     // ---- the jump gate ----
 
     @Test
