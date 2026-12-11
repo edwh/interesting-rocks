@@ -400,7 +400,9 @@ the browser was signed out, and is not to be started again until the owner has s
      for is being written (`design/subscription.md`, on a branch); nothing paid is created in either store and
      nothing rented without his word. At 08:40 he answered three of the design's questions: "Free trial for a week,
      monthly sub, subs lose ads" (`requirements.md`, reading 40). Still his: the price, a rented server if needed,
-     Apple's Small Business Program, and the stores' paperwork.
+     Apple's Small Business Program, and the stores' paperwork. A minute later: "But only need to sub for
+     premium features, of which trip planning is the first" (reading 41): one general subscription, "Premium",
+     with trips as its first feature; everything free today stays free.
    - **Trips proper** are built on the branch `trips-fix` (a checkout of its own; it holds the branch `trips-build`
      and the fixes; nothing of it ships before the trips release): steps 4 to 10 of the plan are done (words and
      recorded routes, the rules, the router's queue and `routing.json`, the kept trip and controller, the screens,

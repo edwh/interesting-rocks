@@ -118,6 +118,8 @@ the reviews cite.
 > Free trial for a week, monthly sub, subs lose ads (11 December 2026, in answer to the lead session's list of the
 > subscription's open decisions)
 
+> But only need to sub for premium features, of which trip planning is the first (11 December 2026, a minute later)
+
 ## Requirements
 
 | Id | Requirement | How we know it is met |
@@ -146,7 +148,7 @@ the reviews cite.
 | REQ-22 Photos and comments (third wave) | Signed in, a person can add photos and comments to a place, taking a photo with the phone's camera or choosing one. Uploads use Uppy and survive a poor connection. Nothing a person sends is shown to anyone else until the owner has reviewed it on the server. Every photo shown is credited, under a licence its taker agreed to. | Server tests of the upload, the review queue and what is public; app tests of taking, choosing, queuing offline and sending once; a browser test end to end; the store declarations updated for the camera and for photos. |
 | REQ-23 Submit a new place (later) | Signed in, a person can propose a place the map does not have: where it is, which layer it belongs in, a name and a note. From the moment they send it, it is on their own map and lists, on every phone they sign in on, marked as theirs with its state (waiting, accepted, not accepted), and it stays there whatever the owner decides. Nobody else sees it until the owner has reviewed and accepted it on the server; an accepted place joins the public data at the next data update. | Server tests of the review queue and of who can see what (the sender always; others only after acceptance; a place not accepted never public but still its sender's); app tests of proposing offline and sending once, and of the person's own places on the map in each state; a browser test end to end; the export that carries accepted places into the map's data, credited. |
 | REQ-24 About the owner, on the website | The home page has a section, "Why I'm building this", in the owner's own voice and with his picture, in the manner of the same section on the site of his other app; the header links to it. It says only what he has said himself. | The site's test WHY-01: the heading, his name, the things he likes to find in the words he chose, how the map began, what the app is for, his picture drawn with a name, the link to his other project as he words it, its place on the page, and the header's link from another page. |
-| REQ-25 Trips are a subscription | Planning a trip (REQ-21's second part: a destination, the route, the places within a detour of it, stops handed to Google Maps) is offered to people who pay a subscription, not free: one subscription, paid monthly, with a free trial of a week; a subscriber sees no advertisements. "Quiet when I am driving" stays free. The route and the travel times come from a route service that may be used for a paid feature. | Not built. The design is `design/subscription.md`; the price, and the owner's agreements with both stores, are still his to give. |
+| REQ-25 Premium, a subscription | One subscription, "Premium", is needed only for premium features; everything the app does today stays free. Trip planning (REQ-21's second part: a destination, the route, the places within a detour of it, stops handed to Google Maps) is the first premium feature; others may follow under the same subscription. It is paid monthly, with a free trial of a week; a subscriber sees no advertisements. "Quiet when I am driving" stays free. The route and the travel times come from a route service that may be used for a paid feature. | Not built. The design is `design/subscription.md`; the price, and the owner's agreements with both stores, are still his to give. |
 
 ## Readings taken where the request was open
 
@@ -428,3 +430,11 @@ These are decisions, written here so they can be corrected in one place.
     Still his to give: the price; whether a server may be rented for the route service if the present one lacks
     room; Apple's Small Business Program; and the paid agreements, bank and tax details in both stores, which only
     he can complete.
+41. **The subscription is for premium features in general; trip planning is the first** ("But only need to sub for
+    premium features, of which trip planning is the first"; REQ-25). Read as: what is sold is not "Trips" but one
+    subscription to the app's premium features, of which there is one today; a person needs it only to use a
+    premium feature, and everything free today stays free for everybody, with advertisements. So the product, the
+    entitlement and the words are general ("Premium": the name is the lead session's, his to change), a premium
+    feature is marked as such where a person meets it, the offer lists what Premium gives today (planning trips; no
+    advertisements) without promising what is not built, and a later premium feature joins the same subscription
+    with no new product in either store.
