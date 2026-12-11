@@ -86,7 +86,8 @@ export function sentenceCaseErrors(text) {
     const words = sentence.split(/[\s/]+/).filter(Boolean)
     words.forEach((raw, i) => {
       if (i === 0) return
-      const word = raw.replace(/^[("'([]+|[)"',.;:?…\]]+$/g, '').replace(/'s$/, '')
+      // "I'm", "I've", "I'll" and "I'd" are the word "I" (ux.md section D, review 9).
+      const word = raw.replace(/^[("'([]+|[)"',.;:?…\]]+$/g, '').replace(/'s$/, '').replace(/^I'(m|ve|ll|d)$/, 'I')
       if (!/^[A-Z]/.test(word)) return
       if (NAMES.has(word)) return
       // Abbreviations and codes in capitals (GPS, CSV, BY-SA, PR3), and mixed-case names (GeoJSON, ODbL, Wi-Fi).

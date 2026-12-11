@@ -112,7 +112,7 @@ export function statusText(s: StatusSituation): string {
       return 'Battery Saver is limiting location while the screen is off'
     case 'watching': {
       const within = s.units === 'mi' ? '1 mile' : '2 km'
-      if (s.places === 0) return `No alert places within ${within}`
+      if (s.places === 0) return `No places to watch within ${within}`
       return `Watching ${s.places} ${s.places === 1 ? 'place' : 'places'} within ${within}`
     }
   }

@@ -2127,7 +2127,7 @@ Menu and Settings. Signed out, the screen is a short sign-in prompt. Shapes are 
 | key (prefix `delete.`) | text |
 |---|---|
 | `title` | Delete my account |
-| `body` | This deletes your account from our server straight away, with the reports, photos, comments and places you sent. Your reports stop counting on places. Accepted places and corrections stay on the map, with nothing to link them to you. |
+| `body` | This deletes your account from our server straight away, with the reports, photos, comments and places you sent. Your reports no longer count towards places. Accepted places and corrections stay on the map, with nothing linking them to you. |
 | `phone` | This phone keeps its own copy of your visited places and list unless you tick the box below. |
 | `clear_phone` | Also clear my visited places and list on this phone |
 | `send_code` | Send me a code |
@@ -2208,19 +2208,19 @@ alerts.md's `AlertSettings`.
 | `mode.off` | Off |
 | `mode.off_hint` | Nothing buzzes. |
 | `mode.open` | While the app is open |
-| `mode.open_hint` | Buzzes when you are near something and Interesting Rocks is on screen. Needs no notifications. |
+| `mode.open_hint` | Buzzes when you're near something and Interesting Rocks is on screen. No notifications needed. |
 | `mode.exploring` | While I am out exploring |
-| `mode.exploring_hint` | Keeps watching your position, even with the screen off, and sends a notification. A notice stays on screen the whole time, with a Stop button. |
+| `mode.exploring_hint` | Keeps checking your position, even with the screen off, and sends you a notification. A notice stays on screen the whole time, with a Stop button. |
 | `mode.unavailable` | Exploring needs an Android phone. "While the app is open" works here. |
 | `mode.unavailable_ios` | On iPhone, alerts with the app closed come in a later version. "While the app is open" works now. |
-| `mode.silent_note` | On silent or do not disturb your phone will not buzz. Set it to vibrate, or let Interesting Rocks through do not disturb. |
+| `mode.silent_note` | Your phone won't buzz on silent or "Do not disturb". Set it to vibrate, or let Interesting Rocks through "Do not disturb". |
 | `status.off` | Nearby alerts are off. |
 | `status.open` | Buzzes while the app is open. |
 | `status.ready` | Exploring is ready to start. |
 | `status.running` | Exploring |
 | `status.watching_one` | Watching 1 place within {radius}. |
 | `status.watching_other` | Watching {n} places within {radius}. |
-| `status.watching_none` | No alert places within {radius}. |
+| `status.watching_none` | No places to watch within {radius}. |
 | `status.radius_mi` | 1 mile |
 | `status.radius_km` | 2 km |
 | `status.since` | Since {time} |
@@ -2229,24 +2229,24 @@ alerts.md's `AlertSettings`.
 | `status.notifications_refused` | Notifications are off for this app. Allow them in your phone's settings, then try again. |
 | `status.needs_location` | Exploring needs your phone's location. |
 | `status.location_refused` | Location is off for this app. Allow it in your phone's settings, then try again. |
-| `status.approx` | Only an approximate position is allowed. Alerts need your precise location. |
+| `status.approx` | The app is only allowed your approximate location. Alerts need your precise location. |
 | `status.services_off` | Location is switched off on this phone. Switch it on to get alerts. |
-| `status.needs_data` | The places are not ready, so exploring cannot start. Open Settings, Places on this phone. |
+| `status.needs_data` | The places aren't ready, so exploring can't start. Open Settings, then Places on this phone. |
 | `status.paused_restarted` | Exploring paused after the phone restarted. |
 | `status.paused_updated` | Exploring paused because Interesting Rocks was updated. |
 | `status.paused_killed` | Your phone stopped exploring. |
 | `status.paused_location_off` | Exploring stopped because location was off for an hour. |
 | `status.paused_location_permission` | Exploring stopped because location permission was removed. |
 | `status.paused_notifications_permission` | Exploring stopped because notifications were switched off. |
-| `status.paused_notifications_blocked` | Alerts are switched off. Notifications for Interesting Rocks are turned off. |
+| `status.paused_notifications_blocked` | Alerts are off because notifications for Interesting Rocks are turned off. |
 | `status.paused_channel_blocked` | The alert notifications are switched off in your phone's settings. |
-| `status.paused_data_missing` | The places are not ready. Open Settings, Places on this phone. |
+| `status.paused_data_missing` | The places aren't ready. Open Settings, then Places on this phone. |
 | `status.paused_auto` | Exploring stopped at the time limit you chose. |
 | `status.user_stopped` | Exploring stopped when Interesting Rocks was closed from your phone's list of recent apps. |
 | `status.stopped_at` | Exploring stopped at {time}. |
 | `warn.location_off` | Location is off. |
 | `warn.battery_saver` | Battery Saver is limiting location while the screen is off. |
-| `warn.no_play_services` | This phone has no Google Play services, so positions may be less exact. |
+| `warn.no_play_services` | This phone has no Google Play services, so your position may be less accurate. |
 | `warn.no_fix_yet` | Waiting for a GPS fix. |
 | `warn.notification_dismissed` | The running notice was swiped away. Exploring is still on. |
 | `start` | Start exploring |
@@ -2260,8 +2260,8 @@ alerts.md's `AlertSettings`.
 | `what.layers_sum` | {on} of {total} layers |
 | `what.highlights` | Highlights only |
 | `what.highlights_hint` | The best-known places: ones with a photo, a Wikipedia link or a top listing grade, and everything in the hand-picked layers. |
-| `what.unvisited` | Only places I have not visited |
-| `what.wanted` | Places on your list always buzz, unless you have visited them. |
+| `what.unvisited` | Only places I haven't visited |
+| `what.wanted` | Places on your list always buzz, unless you've visited them. |
 | `what.near` | How near |
 | `near.close` | Close |
 | `near.normal` | Normal |
@@ -2286,25 +2286,25 @@ alerts.md's `AlertSettings`.
 | `quiet_from` | From |
 | `quiet_to` | To |
 | `vehicle` | Quiet when I am driving |
-| `vehicle_hint_mi` | Alerts wait while you go faster than about 13 mph. After a faster drive they also wait until you have walked a little way, so most traffic lights stay quiet. Turn this off to get alerts as a passenger. |
-| `vehicle_hint_km` | Alerts wait while you go faster than about 22 km/h. After a faster drive they also wait until you have walked a little way, so most traffic lights stay quiet. Turn this off to get alerts as a passenger. |
-| `status_driving` | Quiet while you seem to be driving. Alerts start again once you have walked a little way. |
+| `vehicle_hint_mi` | No alerts while you're going faster than about 13 mph. After a fast drive, they also wait until you've walked a little way, so most traffic lights stay quiet. Turn this off to get alerts as a passenger. |
+| `vehicle_hint_km` | No alerts while you're going faster than about 22 km/h. After a fast drive, they also wait until you've walked a little way, so most traffic lights stay quiet. Turn this off to get alerts as a passenger. |
+| `status_driving` | Quiet while you seem to be driving. Alerts start again once you've walked a little way. |
 | `lock_names` | Show place names on the lock screen |
-| `lock_names_hint` | Off: the lock screen says only that a place is near you. |
+| `lock_names_hint` | When this is off, the lock screen only says that a place is near you. |
 | `pictures` | Show a picture when one can be found |
-| `pictures_hint` | Uses your connection for one small picture. Pictures are not kept. |
-| `auto_stop` | Stop exploring by itself |
+| `pictures_hint` | Downloads one small picture over your connection. Pictures aren't kept. |
+| `auto_stop` | Stop exploring automatically |
 | `auto_stop_0` | Never |
 | `auto_stop_3` | After 3 hours |
 | `auto_stop_8` | After 8 hours |
 | `auto_stop_24` | After 24 hours |
-| `reset` | Forget which places I have been told about |
+| `reset` | Forget which places I've been alerted to |
 | `reset_hint` | Every place can buzz again. |
 | `reset_done` | Done. Every place can buzz again. |
 | `system` | Notification settings |
 | `system_hint` | Change sounds and buzzing in your phone's settings. |
 | `layers.title` | Places that buzz |
-| `layers.hint` | These are separate from the layers you see on the map. Crowded layers start off, because they would buzz every few steps in a town. |
+| `layers.hint` | These are separate from the layers you see on the map. Busy layers start switched off, because in a town they would buzz every few steps. |
 | `disclosure.title` | Buzz me when I am near something |
 | `disclosure.body` | Interesting Rocks uses your phone's location to tell you when you are near a place you have chosen, even when the app is closed or the screen is off, while exploring is switched on. A notice stays on screen the whole time and you can stop it at any time. Your location is checked on your phone and is not sent anywhere. |
 | `disclosure.body2` | An alert never marks a place visited for you. |
@@ -2313,25 +2313,25 @@ alerts.md's `AlertSettings`.
 | `disclosure.continue` | Continue |
 | `disclosure.cancel` | Not now |
 | `notify.title` | Allow notifications |
-| `notify.body` | Alerts arrive as notifications. Without them Interesting Rocks cannot tell you anything. |
+| `notify.body` | Alerts arrive as notifications. Without them, Interesting Rocks can't tell you anything. |
 | `notify.allow` | Allow notifications |
-| `status.notifications_once` | Exploring needs notifications, and they were not allowed. |
-| `status.location_once` | Alerts need your phone's location, and it was not allowed. |
+| `status.notifications_once` | Exploring needs notifications, but they weren't allowed. |
+| `status.location_once` | Alerts need your phone's location, but it wasn't allowed. |
 | `ask_again` | Ask again |
 | `offer.turn_on` | Turn it on |
 | `offer.later` | You can change this at any time from the menu. |
-| `offer.card_body` | Interesting Rocks can buzz when you are near a place, even with the screen off. |
-| `offer.card_body_open` | Interesting Rocks can buzz when you are near a place while it is open on your screen. |
+| `offer.card_body` | Interesting Rocks can buzz when you're near a place, even with the screen off. |
+| `offer.card_body_open` | Interesting Rocks can buzz when you're near a place while it's open on your screen. |
 | `offer.ios_later` | On iPhone, alerts with the app closed come in a later version. |
 | `offer.card_no` | No thanks |
 | `help.title` | If exploring keeps stopping |
 | `help.body` | Some phones stop apps that run in the background to save power. If exploring stops on its own, tell your phone to let Interesting Rocks run without limits. |
 | `help.open` | Open battery settings |
-| `help.note` | Interesting Rocks never asks your phone to skip its battery rules by itself. |
-| `diag.head` | What happened lately |
+| `help.note` | Interesting Rocks never asks your phone to lift its battery limits: that's up to you. |
+| `diag.head` | What happened recently |
 | `diag.empty` | Nothing to show. |
 | `diag.copy` | Copy |
-| `diag.note` | This list holds no positions. |
+| `diag.note` | This list doesn't include any positions. |
 
 **Choosing a mode does the whole set-up** (decision I-28, `lib/alerts/chain.ts`): choosing "While I am out exploring" (or
 "While the app is open") is the only tap. Each step still missing follows by itself as the one before finishes: the
@@ -2466,13 +2466,13 @@ from alerts.md 6.3.
 | `ch.status` | Exploring (running notice) |
 | `ch.status_desc` | Shows while exploring is on, with a Stop button. |
 | `ch.buzz` | Places near you |
-| `ch.buzz_desc` | Tells you when you are near a place, with a short buzz. |
+| `ch.buzz_desc` | Tells you when you're near a place, with a short buzz. |
 | `ch.sound` | Places near you, with sound |
 | `ch.sound_desc` | The same, with a sound. |
 | `ch.quiet` | Places near you, quiet |
 | `ch.quiet_desc` | The same, with no buzz and no sound. |
 | `ch.attention` | Exploring stopped or needs you |
-| `ch.attention_desc` | Tells you when exploring cannot carry on. |
+| `ch.attention_desc` | Tells you when exploring can't carry on. |
 | `phrase.here` | right here |
 | `phrase.mi` | about {n} yards |
 | `phrase.km` | about {n} m |
@@ -2500,7 +2500,7 @@ from alerts.md 6.3.
 | `status.waiting_fix` | Waiting for a GPS fix |
 | `status.watching_one` | Watching 1 place within {radius} |
 | `status.watching_other` | Watching {n} places within {radius} |
-| `status.none` | No alert places within {radius} |
+| `status.none` | No places to watch within {radius} |
 | `status.radius_mi` | 1 mile |
 | `status.radius_km` | 2 km |
 | `status.location_off` | Location is off. Tap to turn it on |
@@ -2509,7 +2509,7 @@ from alerts.md 6.3.
 | `paused.text` | {why}. Tap to resume. |
 | `paused.why_restarted` | Your phone restarted |
 | `paused.why_updated` | Interesting Rocks was updated |
-| `paused.why_killed` | Exploring was stopped by the system |
+| `paused.why_killed` | Your phone stopped exploring |
 | `problem.location_off.title` | Location is off |
 | `problem.location_off.text` | Turn it on to get alerts. Tap to open settings. |
 | `problem.permission_location.title` | Location permission removed |
@@ -2589,37 +2589,37 @@ The data page (Settings, Places on this phone, `ROUTE.SETTINGS_DATA`):
 | `reconciling` | Moving your lists across… |
 | `switching` | Switching to the new places… |
 | `done` | Places updated: {n} places, from {date}. |
-| `no_source` | No place for new places to come from is set. |
+| `no_source` | There's nowhere set to download new places from. |
 | `offline` | You need a connection to check for updates. |
-| `incompatible` | The new places need a newer version of this app. Update the app to get them. The places you have keep working. |
-| `failed_offline` | The connection was lost. It will carry on when you are back online. |
+| `incompatible` | The new places need a newer version of this app. Update the app to get them. The places you have will keep working. |
+| `failed_offline` | The connection was lost. The download will carry on when you're back online. |
 | `failed_timeout` | The connection was too slow. Try again. |
-| `failed_http` | The place to download from did not answer properly. Try again later. |
-| `failed_size` | The download was the wrong size, so it was not used. Try again. |
-| `failed_hash` | The download was damaged, so it was not used. Your current places are unchanged. |
-| `failed_no_space` | There is not enough space on this phone for the new places. |
-| `failed_invalid` | The new places did not pass their checks, so they were not used. Your current places are unchanged. |
+| `failed_http` | The download server didn't respond properly. Try again later. |
+| `failed_size` | The download was the wrong size, so it wasn't used. Try again. |
+| `failed_hash` | The download was damaged, so it wasn't used. Your current places haven't changed. |
+| `failed_no_space` | There isn't enough space on this phone for the new places. |
+| `failed_invalid` | The new places didn't pass their checks, so they weren't used. Your current places haven't changed. |
 | `failed_cancelled` | The update was stopped. |
-| `failed_io` | The phone could not save the new places. Your current places are unchanged. |
-| `failed_check` | Could not check for new places. Try again later. |
+| `failed_io` | Your phone couldn't save the new places. Your current places haven't changed. |
+| `failed_check` | Couldn't check for new places. Try again later. |
 | `retry` | Try again |
 | `mode` | Update places |
 | `mode_auto` | Automatically on Wi-Fi |
 | `mode_ask` | Ask me first |
 | `mode_hint` | On mobile data the app always asks first. |
 | `new_layers` | New on the map: {names}. |
-| `removed_one` | 1 place on your lists has left the map. |
-| `removed_other` | {n} places on your lists have left the map. |
+| `removed_one` | 1 place on your lists is no longer on the map. |
+| `removed_other` | {n} places on your lists are no longer on the map. |
 | `gone.head` | No longer on the map |
-| `gone.hint` | These saved places are not in the newest places. They are kept on your lists. |
+| `gone.hint` | These saved places aren't in the latest update. They're still on your lists. |
 | `gone.keep` | Keep |
 | `gone.find` | Find it |
 | `gone.relink` | Relink |
 | `gone.confirm_head` | Is this the same place? |
-| `gone.confirm_body` | {old} now looks like {new}. |
+| `gone.confirm_body` | {old} may now be listed as {new}. |
 | `gone.confirm_yes` | Yes, it is |
 | `gone.confirm_no` | No, choose another |
-| `gone.relink_pick` | Choose the place it became |
+| `gone.relink_pick` | Choose the place it is now |
 | `gone.relink_none` | There are no places within 2 km of where it was. |
 | `gone.relinked` | Relinked to {name}. |
 
@@ -2675,8 +2675,8 @@ Tests:
 | `units_km` | Kilometres |
 | `map` | Map |
 | `online` | Online map detail |
-| `online_hint` | Shows streets and names from OpenStreetMap when you are online. OpenStreetMap then sees the area the map shows: when the map follows you, roughly where you are, to about a mile. Off: only the simple offline map. |
-| `theme` | Look |
+| `online_hint` | Shows streets and names from OpenStreetMap when you're online. OpenStreetMap can then see the area you're viewing, and when the map is following you, roughly where you are (to about a mile). When off, you get just the simple offline map. |
+| `theme` | Appearance |
 | `theme_system` | Match my phone |
 | `theme_light` | Light |
 | `theme_dark` | Dark |
@@ -2686,7 +2686,7 @@ Tests:
 | `text_normal` | Normal |
 | `text_larger` | Larger |
 | `text_largest` | Largest |
-| `text_hint` | This adds to your phone's own text size setting. |
+| `text_hint` | This is on top of your phone's own text size setting. |
 | `alerts` | Nearby alerts |
 | `account` | Account |
 | `account_out` | Not signed in |
@@ -2697,7 +2697,7 @@ Tests:
 | `about` | About |
 | `ad_choices` | Advertising choices |
 | `ad_choices_summary` | Google's form |
-| `ad_choices_failed` | The advertising choices could not be opened. Try again later. |
+| `ad_choices_failed` | The advertising choices couldn't be opened. Try again later. |
 
 The "Advertising choices" row (decision I-38) stands before About, and only in an Android build with Google's
 advertising kit where Google's consent kit says the person must be able to change their choice (in the UK and the
@@ -2714,7 +2714,7 @@ of a photo or of a comment), and "Show them again" brings back both their photos
 Rules: every control applies at once and is remembered; Units and Online map detail change the map and list
 without a restart; "Online map detail" off removes the OpenStreetMap tiles and shows only the overview map
 (brief E, `WEB-064`). The Menu is not repeated here. Text size multiplies the root size by 1, 1.15 and 1.3 on top
-of the phone's own scale. "Look" and "Stronger contrast" set `data-theme` and `data-contrast` on `<html>` (section A).
+of the phone's own scale. "Appearance" and "Stronger contrast" set `data-theme` and `data-contrast` on `<html>` (section A).
 
 Tests:
 - [component] SettingsPage shows the segmented controls, switches and rows with the right summaries
@@ -2737,7 +2737,7 @@ Tests:
 | key (prefix `about.`) | text |
 |---|---|
 | `title` | About |
-| `lede` | Land art, sculpture and odd corners of Britain. Tap a place for photos and directions, and mark it visited. |
+| `lede` | Land art, sculpture and odd corners of Britain. Tap a place for photos and directions, and to mark it as visited. |
 | `version` | Version {v} |
 | `credits` | Credits and sources |
 | `licences` | Open-source licences |
@@ -2767,11 +2767,11 @@ comments are on, and the page gains the part for comments (`page.rules.comments_
 | `fetched` | Fetched {date} |
 | `source_line` | Sources: {source} |
 | `photos_head` | Photos |
-| `photos_body` | Photos are from Wikimedia Commons and Geograph. Each is credited with its author and licence on the place it belongs to. They are not kept on your phone. |
+| `photos_body` | Photos are from Wikimedia Commons and Geograph. Each one is credited with its author and licence on its place. They aren't stored on your phone. |
 | `map_head` | Map |
 | `map_body` | Map © OpenStreetMap contributors. The online detail uses OpenStreetMap's standard map; the simple map that works offline is drawn from OpenStreetMap data too. |
 | `search_head` | Town and postcode search |
-| `search_body` | Looked up by postcodes.io, only when you ask it to. Contains OS data © Crown copyright and database right; Royal Mail data © Royal Mail copyright and database right; National Statistics data © Crown copyright and database right. |
+| `search_body` | Done by postcodes.io, and only when you ask. Contains OS data © Crown copyright and database right; Royal Mail data © Royal Mail copyright and database right; National Statistics data © Crown copyright and database right. |
 | `source` | Source and corrections |
 
 Each layer's attribution, sources and fetch date come from the places database (so they are right after an update);
@@ -2924,7 +2924,7 @@ Tests:
 | `layer_new` | A new kind of place |
 | `size` | Roughly how many places? |
 | `size_hint` | For example: about 300. |
-| `format` | What form is it in? |
+| `format` | What format is it in? |
 | `format_csv` | A spreadsheet (CSV) |
 | `format_geojson` | A GeoJSON or map file |
 | `format_api` | A feed other programs can read |
@@ -2943,16 +2943,16 @@ Tests:
 | `why` | Why is it interesting? |
 | `why_left` | {n} left |
 | `run` | I run this source |
-| `contact` | You may email me about this suggestion |
-| `contact_hint` | Used only to talk about this suggestion. |
+| `contact` | You can email me about this suggestion |
+| `contact_hint` | We'll only use it to talk about this suggestion. |
 | `send` | Send suggestion |
 | `sending` | Sending… |
 | `thanks` | Thank you. The person who looks after the map reads suggestions about once a week. |
 | `need_signin` | Sign in to send a suggestion. |
 | `signin` | Sign in |
-| `offline` | You need a connection to send a suggestion. What you have written is kept on this phone. |
-| `required` | This is needed. |
-| `noserver` | Sending is not switched on in this copy of the app yet. What you have written is kept on this phone. |
+| `offline` | You need a connection to send a suggestion. What you've written is saved on this phone. |
+| `required` | Please fill this in. |
+| `noserver` | Sending isn't switched on in this copy of the app yet. What you've written is saved on this phone. |
 
 Rules (fields and limits are api.md's E17): name (1 to 120 characters) and "What does it cover?" (1 to 200) are required (inline `required`, focus to the first); the web address is optional, at most 300 characters, `http` or `https`, stored as text and never opened by the app; "Roughly how many" is free text of at most 60 characters; the form and licence boxes send the codes `csv`, `geojson`, `api`, `web_page`, `other`, `unknown` and `ogl`, `cc0`, `cc_by`, `cc_by_sa`, `odbl`, `public_domain`, `other`, `unknown`; the layer box lists every layer, then "A new kind of place" (`new`) and "Not sure" (left out); the request has a client-made id so a retry never doubles it; the form is kept as a draft if closed; sending needs an account, a connection and a
 server address, and the button explains which is missing (`need_signin`, `offline`, `noserver`) instead of
@@ -3019,25 +3019,25 @@ Tests:
 | `common.undo` | Undo |
 | `common.open_settings` | Open settings |
 | `common.loading` | Loading… |
-| `net.back_online` | You are back online. |
-| `error.unreachable` | Could not reach the server. Check your connection and try again. |
+| `net.back_online` | You're back online. |
+| `error.unreachable` | Couldn't reach the server. Check your connection and try again. |
 | `error.timeout` | The server took too long to answer. Try again. |
 | `error.server` | The server had a problem. Try again later. |
 | `error.rate_one` | Too many tries. Wait a minute and try again. |
 | `error.rate_other` | Too many tries. Wait about {n} minutes and try again. |
 | `error.not_signed_in` | Sign in to do this. |
-| `error.sync_full` | Your account already holds as many saved places as it can. |
-| `error.too_large` | That is too long to send. |
+| `error.sync_full` | Your account can't hold any more saved places. |
+| `error.too_large` | That's too long to send. |
 | `error.upgrade` | This version of the app is too old to do that. Update the app. |
 | `error.busy` | The server is busy. Try again in a moment. |
 | `error.signed_out` | You were signed out. Sign in again to carry on. Nothing you wrote has been lost. |
-| `error.noserver` | This copy of the app has no server address, so this does not work yet. |
-| `error.storage_full` | There is not enough space on this phone. |
-| `error.bad_input` | Some of what you wrote could not be used: {reason}. |
+| `error.noserver` | This copy of the app has no server address, so this doesn't work yet. |
+| `error.storage_full` | There isn't enough space on this phone. |
+| `error.bad_input` | Some of what you wrote couldn't be used: {reason}. |
 | `error.unknown` | Something went wrong. Try again. |
 | `error.details` | Show details |
 | `error.details_copy` | Copy details |
-| `link.unknown` | That place is not in this version of the map. |
+| `link.unknown` | That place isn't in this version of the map. |
 
 Server error codes (api.md section 2) are mapped to words in one function `errorText(error, reason, retryAfterS)`;
 the raw code and the server's own `message` appear only under "Show details", never as the text. An unmapped code
@@ -3734,7 +3734,7 @@ calls. Components under test therefore need no stores.
 | Other readers | Go (embedded, for `page.*` and `mail.*`), the Android resources generator (for `notify.*`), the privacy notice (`core/text/privacy.en-GB.md`), and the tests. |
 | Not in the file | Layer names, descriptions, attributions, place text and photo credits (data); server error messages (mapped to keys by `errorText`). |
 | Tests refer by key | `getByRole('button', { name: t('card.visit.mark') })`. A test may not contain a literal string that exists in the file. |
-| Text lint | A test over the whole file checks: no key unused by any component; no component uses a missing key; `_one` and `_other` come in pairs; placeholders in `_one` and `_other` match; no "!" and no emoji; only characters of the Latin file; sentence case (no word after the first capitalised except names and "OK"); the British-English word list (no "color", "center", "gray", "neighbor", "favorite", "organize"); the jargon list (no "geofence", "POI", "token", "sync", "backend", "API" and no "database" except in the legal phrase "database right", outside the Developer corner); and no string longer than 240 characters except the privacy notice and the disclosure. |
+| Text lint | A test over the whole file checks: no key unused by any component; no component uses a missing key; `_one` and `_other` come in pairs; placeholders in `_one` and `_other` match; no "!" and no emoji; only characters of the Latin file; sentence case (no word after the first capitalised except names, "OK" and "I", with its contractions "I'm", "I've", "I'll" and "I'd": review 9); the British-English word list (no "color", "center", "gray", "neighbor", "favorite", "organize"); the jargon list (no "geofence", "POI", "token", "sync", "backend", "API" and no "database" except in the legal phrase "database right", outside the Developer corner); and no string longer than 240 characters except the privacy notice and the disclosure. |
 
 Tests:
 - [app unit] text lint as above

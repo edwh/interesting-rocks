@@ -179,7 +179,7 @@ describe('other texts', () => {
     expect(statusText({ kind: 'waiting' })).toBe('Waiting for a GPS fix')
     expect(statusText({ kind: 'watching', places: 12, units: 'mi' })).toBe('Watching 12 places within 1 mile')
     expect(statusText({ kind: 'watching', places: 1, units: 'km' })).toBe('Watching 1 place within 2 km')
-    expect(statusText({ kind: 'watching', places: 0, units: 'mi' })).toBe('No alert places within 1 mile')
+    expect(statusText({ kind: 'watching', places: 0, units: 'mi' })).toBe('No places to watch within 1 mile')
     expect(statusText({ kind: 'locationOff' })).toBe('Location is off. Tap to turn it on')
     expect(statusText({ kind: 'batterySaver' })).toBe('Battery Saver is limiting location while the screen is off')
   })

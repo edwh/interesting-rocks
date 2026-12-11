@@ -189,7 +189,7 @@ class TextsTest {
         assertEquals("Waiting for a GPS fix", Texts.statusText(StatusSituation.Waiting))
         assertEquals("Watching 12 places within 1 mile", Texts.statusText(StatusSituation.Watching(12, Units.MI)))
         assertEquals("Watching 1 place within 2 km", Texts.statusText(StatusSituation.Watching(1, Units.KM)))
-        assertEquals("No alert places within 1 mile", Texts.statusText(StatusSituation.Watching(0, Units.MI)))
+        assertEquals("No places to watch within 1 mile", Texts.statusText(StatusSituation.Watching(0, Units.MI)))
         assertEquals("Location is off. Tap to turn it on", Texts.statusText(StatusSituation.LocationOff))
         assertEquals("Battery Saver is limiting location while the screen is off", Texts.statusText(StatusSituation.BatterySaver))
     }

@@ -71,7 +71,7 @@ describe('SetupCard', () => {
   it('CT-ALERT-04 the watching line follows the count and the units: one, none, other; kilometres [REQ-12][REQ-06]', () => {
     const run = (places: number, units: 'mi' | 'km') => card(result('running'), { units, status: status({ state: 'running', watching: { places, withinM: 1 } }) }).get('[data-testid=alerts-watching]').text()
     expect(run(1, 'mi')).toBe('Watching 1 place within 1 mile.')
-    expect(run(0, 'mi')).toBe('No alert places within 1 mile.')
+    expect(run(0, 'mi')).toBe('No places to watch within 1 mile.')
     expect(run(3, 'km')).toBe('Watching 3 places within 2 km.')
   })
 

@@ -512,7 +512,7 @@ class NotificationFactoryTest {
         )
         for (s in situations) assertEquals(s.toString(), Texts.statusText(s), factory.statusText(s))
         assertEquals("Watching 37 places within 1 mile", factory.statusText(StatusSituation.Watching(37, Units.MI)))
-        assertEquals("No alert places within 2 km", factory.statusText(StatusSituation.Watching(0, Units.KM)))
+        assertEquals("No places to watch within 2 km", factory.statusText(StatusSituation.Watching(0, Units.KM)))
     }
 
     // ---- the resume prompt and the problem notices ----
@@ -522,7 +522,7 @@ class NotificationFactoryTest {
         val expected = mapOf(
             PauseWhy.RESTARTED to "Your phone restarted. Tap to resume.",
             PauseWhy.UPDATED to "Interesting Rocks was updated. Tap to resume.",
-            PauseWhy.KILLED to "Exploring was stopped by the system. Tap to resume.",
+            PauseWhy.KILLED to "Your phone stopped exploring. Tap to resume.",
         )
         for ((why, text) in expected) {
             val n = factory.resume(why).build()

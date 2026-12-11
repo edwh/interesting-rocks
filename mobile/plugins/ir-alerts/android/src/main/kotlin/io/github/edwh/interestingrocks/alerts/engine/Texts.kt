@@ -110,7 +110,7 @@ object Texts {
         StatusSituation.BatterySaver -> "Battery Saver is limiting location while the screen is off"
         is StatusSituation.Watching -> {
             val within = if (s.units == Units.MI) "1 mile" else "2 km"
-            if (s.places == 0) "No alert places within $within" else "Watching ${s.places} ${if (s.places == 1) "place" else "places"} within $within"
+            if (s.places == 0) "No places to watch within $within" else "Watching ${s.places} ${if (s.places == 1) "place" else "places"} within $within"
         }
     }
 }
