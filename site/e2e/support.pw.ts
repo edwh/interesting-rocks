@@ -15,7 +15,7 @@ test.describe('the support page', () => {
   test('SUP-02 says how to delete an account, in the app and without it, linking the deletion page', async ({ page }) => {
     await page.goto('/support/')
     const section = page.locator('section', { has: page.locator('#delete') })
-    await expect(section).toContainText('Menu, Account')
+    await expect(section).toContainText('open Menu, then Account')
     await expect(section.getByRole('link', { name: /interesting-rocks\.org\/account\/delete/ })).toHaveAttribute('href', '/account/delete')
   })
 
