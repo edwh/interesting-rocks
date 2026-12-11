@@ -1,6 +1,7 @@
 // The while-the-app-is-open mode (alerts.md section 9): the same engine as the trace tests, fed by the page's
 // position source, with no Vue and no timers of its own. The app starts it when the page becomes visible and
-// stops it when it is hidden; the engine's volatile state (the count of inside fixes, the speed) is kept between.
+// stops it when it is hidden; the engine's volatile state (the count of inside fixes, the speed) is kept between,
+// except the driving state, which each start empties (trips.md 6.2).
 import { AlertEngine } from './engine'
 import { roundHalfUp } from './geo'
 import { POLICY, type Policy } from './policy'
@@ -70,6 +71,8 @@ export class WhileOpenSession {
     const parts = { index: this.deps.index, directory: this.deps.directory, marks: this.deps.marks, settings: this.deps.settings(), policy: this.policy, state: persisted }
     if (this.engine) this.engine.reload(parts)
     else this.engine = new AlertEngine(parts)
+    // nothing was seen while the app was hidden: the driving state starts empty (trips.md 6.2; review 5, L5 and L6)
+    this.engine.clearDriving()
     this.beginWatch(this.engine.currentRequest(), null)
   }
 

@@ -313,6 +313,9 @@ export class AlertsController {
     await this.save()
     await configurePlugin(this.d.handover)
     await this.d.whileOpen.reload()
+    // The driving line, worked out again by the reloaded engine (the switch), is told at once, not at the next fix
+    // (trips.md 6.2; review 5, L5). While exploring runs, the plugin sends its own status after `configure`.
+    if (this.snapshot.quietForSpeed !== this.quietNow()) this.publish()
   }
 
   /** "Forget which places I have been told about": the told places, the rate log and the diagnostics. */

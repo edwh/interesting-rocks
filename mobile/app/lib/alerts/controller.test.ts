@@ -19,8 +19,11 @@ class FakeWhileOpen implements WhileOpenLike {
     this.calls.push('stop')
     this.running = false
   }
+  /** What the engine's reload changes (the switch: the session works quietForSpeed out again for the new settings). */
+  onReload: (() => void) | null = null
   async reload() {
     this.calls.push('reload')
+    this.onReload?.()
   }
   async notNow() {
     this.calls.push('notNow')
@@ -302,6 +305,29 @@ describe('modes, one decider, settings', () => {
     whileOpen.running = false
     c.fixHandled()
     expect(c.state.quietForSpeed).toBe(false)
+  })
+
+  // Review 5, L5: the line was published before the engine took the new settings, so it stayed until the next fix.
+  it('AU-ALERT-112 the switch changed while the driving line shows: the line is worked out again after the reload and published at once, both ways [REQ-12] [REQ-21]', async () => {
+    const { c, whileOpen } = rig()
+    await c.load()
+    whileOpen.running = true
+    whileOpen.quietForSpeed = true
+    c.fixHandled()
+    expect(c.state.quietForSpeed).toBe(true)
+    const seen: boolean[] = []
+    c.subscribe((s) => void seen.push(s.quietForSpeed))
+    // "Quiet when I am driving" turned off: the engine, reloaded, is no longer quiet for speed
+    whileOpen.onReload = () => (whileOpen.quietForSpeed = false)
+    await c.changeSettings({ includeVehicles: true })
+    expect(whileOpen.calls.at(-1)).toBe('reload')
+    expect(c.state.quietForSpeed).toBe(false)
+    expect(seen.at(-1)).toBe(false)
+    // and on again while the drive is still known: the line comes back without waiting for a fix
+    whileOpen.onReload = () => (whileOpen.quietForSpeed = true)
+    await c.changeSettings({ includeVehicles: false })
+    expect(c.state.quietForSpeed).toBe(true)
+    expect(seen.at(-1)).toBe(true)
   })
 })
 

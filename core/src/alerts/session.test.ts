@@ -314,4 +314,19 @@ describe('the while-open session (alerts.md section 9)', () => {
     await s.feed(5000, 60, { accuracyM: 20 })
     expect(s.cards).toHaveLength(1)
   })
+
+  // trips.md 6.2 and review 5 (L5, L6): nothing is seen while the app is hidden, so the driving state starts empty.
+  it('CU-ALERT-271 each start of watching empties the driving state: after a drive, the app shown again at a place tells it at once, and the driving line is off [REQ-12] [REQ-21]', async () => {
+    const s = setup()
+    await s.session.start()
+    for (let t = 0; t <= 20000; t += 5000) await s.feed(t, 385 - (13 * t) / 1000, { accuracyM: 10, speedMps: 13 }) // latched at 125 m south
+    await s.feed(25000, 120, { accuracyM: 10, speedMps: 1 })
+    await s.feed(30000, 115, { accuracyM: 10, speedMps: 1 }) // smoothed 4: the latch alone holds
+    expect(s.session.quietForSpeed).toBe(true)
+    s.session.stop()
+    await s.session.start() // the app shown again two minutes on, at the well
+    expect(s.session.quietForSpeed).toBe(false)
+    await s.feed(150000, 60, { accuracyM: 10, speedMps: 1 })
+    expect(s.cards).toHaveLength(1)
+  })
 })

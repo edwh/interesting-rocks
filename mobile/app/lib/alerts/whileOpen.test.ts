@@ -163,9 +163,10 @@ describe('while-open mode', () => {
     // away and back within the day: nothing
     for (const m of [900, 60]) await r.at(m)
     expect(r.cards).toHaveLength(1)
-    // a day later, away and back: it speaks
+    // a day later, back: it speaks (the approach as at the start; 840 m in 40 s, as this test had it before the corrected
+    // driving latch, is a drive by trips.md 6.2)
     r.clock.advance(25 * 3600 * 1000)
-    for (const m of [900, 600, 300, 150, 60]) await r.at(m)
+    for (const m of [300, 150, 60]) await r.at(m)
     expect(r.cards).toHaveLength(2)
   })
 
@@ -211,35 +212,66 @@ describe('while-open mode', () => {
   })
 
   // The status line of S-16 in the while-open mode (trips.md 6.2): the session says whether the engine is quiet for speed now.
-  it('AU-ALERT-111 the session reports quietForSpeed: on while driving and across a coarse fix, off two minutes after parking, when the place is told; never with fast travel allowed or while stopped [REQ-12] [REQ-21]', async () => {
-    /** One fix `metres` north of the well at a speed, then five seconds pass. Returns quietForSpeed after it. */
-    const step = async (r: ReturnType<typeof rig>, metres: number, speedMps: number, accuracyM = 10): Promise<boolean> => {
-      r.position.emit({ lat: well.lat5 / 1e5 + metres / M_PER_DEG, lon: well.lon5 / 1e5, accuracyM, speedMps, atMs: r.clock.now() })
-      for (let i = 0; i < 2; i++) {
-        await new Promise((res) => setTimeout(res, 0))
-        await r.w.idle()
-      }
-      r.clock.advance(5_000)
-      return r.w.quietForSpeed
+  /** One fix `metres` north of the well at a speed, then five seconds pass. Returns quietForSpeed after it. */
+  const step = async (r: ReturnType<typeof rig>, metres: number, speedMps: number, accuracyM = 10): Promise<boolean> => {
+    r.position.emit({ lat: well.lat5 / 1e5 + metres / M_PER_DEG, lon: well.lon5 / 1e5, accuracyM, speedMps, atMs: r.clock.now() })
+    for (let i = 0; i < 2; i++) {
+      await new Promise((res) => setTimeout(res, 0))
+      await r.w.idle()
     }
-    const drive = async (includeVehicles: boolean): Promise<{ seen: boolean[]; cards: number }> => {
+    r.clock.advance(5_000)
+    return r.w.quietForSpeed
+  }
+  /** 13 m/s towards the well for 20 s, a fix every 5 s, to 300 m from it: the latch (trips.md 6.2) is on. */
+  const drive = async (r: ReturnType<typeof rig>): Promise<boolean[]> => {
+    const seen: boolean[] = []
+    for (let k = 0; k <= 4; k++) seen.push(await step(r, 560 - 65 * k, 13))
+    return seen
+  }
+
+  it('AU-ALERT-111 the session reports quietForSpeed: on while driving and across a coarse fix, off once 80 m are walked, before the place is told; never with fast travel allowed or while stopped [REQ-12] [REQ-21]', async () => {
+    const run = async (includeVehicles: boolean): Promise<{ seen: boolean[]; cards: number }> => {
       const r = rig({ settings: { includeVehicles } })
       await r.w.start()
-      const seen = [r.w.quietForSpeed, await step(r, 300, 13), await step(r, 250, 13, 500)]
-      // parked 60 m from the well: smoothed 6.5, 3.25, then 1.625 at 20 s, when the hold starts; it lets go at 140 s
+      const seen = [r.w.quietForSpeed, ...(await drive(r)), await step(r, 250, 13, 500)]
+      // parked 300 m from the well, then walking towards it at 1.5 m/s: 75 m after 10 steps, 82.5 m after 11
       const before = r.cards.length
-      for (let t = 10; t <= 140; t += 5) seen.push(await step(r, 60, 0))
+      for (let k = 1; k <= 11; k++) seen.push(await step(r, 300 - 7.5 * k, 1.5))
+      const told = r.cards.length - before
+      for (let k = 12; k <= 30 && r.cards.length === before; k++) await step(r, 300 - 7.5 * k, 1.5)
       const cards = r.cards.length - before
       r.w.stop()
       seen.push(r.w.quietForSpeed)
+      expect(told).toBe(0) // nothing inside a radius while quiet: the well is 217.5 m on
       return { seen, cards }
     }
-    const quiet = await drive(false)
-    expect(quiet.seen.slice(0, 3)).toEqual([false, true, true])
-    expect(quiet.seen.slice(3, -2).every((q) => q)).toBe(true) // 10 s to 135 s after the first fix
-    expect(quiet.seen.slice(-2)).toEqual([false, false]) // 140 s: two minutes at walking pace; then stopped
-    expect(quiet.cards).toBe(1) // the well is told once the line has gone
-    const allowed = await drive(true)
+    const quiet = await run(false)
+    expect(quiet.seen.slice(0, 7)).toEqual([false, true, true, true, true, true, true]) // the gate, then the latch, then the coarse fix
+    expect(quiet.seen.slice(7, 17).every((q) => q)).toBe(true) // ten walking steps, 75 m
+    expect(quiet.seen.slice(-2)).toEqual([false, false]) // 82.5 m walked; then stopped
+    expect(quiet.cards).toBe(1) // the well is told on the way in, the line long gone
+    const allowed = await run(true)
     expect(allowed.seen.every((q) => !q)).toBe(true)
+  })
+
+  it('AU-ALERT-113 the switch changed while the driving line shows takes effect at once through the real engine, and a new start of watching empties the latch (review 5, L5) [REQ-12] [REQ-21]', async () => {
+    const r = rig()
+    await r.w.start()
+    await drive(r)
+    await step(r, 295, 1) // smoothed 7: the gate
+    expect(await step(r, 290, 1)).toBe(true) // smoothed 4: the latch alone
+    r.settings.includeVehicles = true // "Quiet when I am driving" turned off
+    await r.w.reload()
+    expect(r.w.quietForSpeed).toBe(false)
+    r.settings.includeVehicles = false // and on again: the drive is still known
+    await r.w.reload()
+    expect(r.w.quietForSpeed).toBe(true)
+    // the app hidden and shown again two minutes on, at the well: nothing was seen in between, so it is told at once
+    r.w.stop()
+    r.clock.advance(120_000)
+    await r.w.start()
+    expect(r.w.quietForSpeed).toBe(false)
+    await step(r, 60, 1)
+    expect(r.cards).toHaveLength(1)
   })
 })
