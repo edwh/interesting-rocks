@@ -30,7 +30,7 @@ It works offline. Once the app is installed you can look places up with no signa
 - Sign in with a link sent to your email (no password needed) to keep track of the places you visit and log your visits.
 - You do not need an account to look around.
 
-Your position is used on your phone. It is only sent to us with a visit you choose to log, to help put places in the right spot, and you can leave it out. With online map detail on (you can switch it off), the app asks OpenStreetMap for map pictures of the area you are looking at.
+The app uses your position on your phone. It only sends it to us with a visit you choose to log, to help put places in the right spot, and you can leave it out. With online map detail on (you can switch it off), the app asks OpenStreetMap for map pictures of the area you are looking at.
 
 The app shows advertisements, which help keep it free. Some places have only an approximate position, and these are marked.
 

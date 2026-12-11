@@ -36,7 +36,7 @@
         </div>
 
         <div class="sidecount" aria-live="polite"><span data-testid="count">{{ fmt(total) }} places on the map</span><span v-if="big">Large layers load when switched on.</span></div>
-        <p class="pointer" data-testid="pointer-side">Search near a town or postcode, a visited list, a wishlist and GPX files are in the app. <a href="/#section-get">Get the app</a>.</p>
+        <p class="pointer" data-testid="pointer-side">The app adds search near a town or postcode, a visited list, a wishlist and GPX files. <a href="/#section-get">Get the app</a>.</p>
 
         <div class="foot" data-testid="foot">
           Positions come from OS grid references, Wikidata, OpenStreetMap and photo locations; approximate ones are marked.
@@ -50,7 +50,7 @@
 
     <div class="mapwrap">
       <div id="map" ref="mapEl" role="region" aria-label="Map of places" :data-shown="total" :data-ready="ready ? 'yes' : 'no'"></div>
-      <p class="mapnear" data-testid="pointer-near">Places near a town or postcode: <a href="/#section-get">use the app</a>.</p>
+      <p class="mapnear" data-testid="pointer-near">To see places near a town or postcode, <a href="/#section-get">use the app</a>.</p>
       <p v-if="status" class="maploading" role="status" data-testid="status">{{ status }}</p>
       <p v-if="missing" class="maploading missing" role="status" data-testid="missing">That place is not on the web map. The app has all {{ fmt(PLACE_TOTAL) }}. <a href="/#section-get">Get the app</a>.</p>
       <button type="button" class="btn layersbtn" aria-controls="mapside" :aria-expanded="panelOpen" @click="panelOpen = true">Layers and search</button>
@@ -148,7 +148,7 @@ const groups = computed(() => {
 })
 const allOn = computed(() => layers.value.length > 0 && layers.value.every((l) => shown.value.has(l.key)))
 const big = computed(() => layers.value.some((l) => tier1Count(l) > BIG_LAYER && !shown.value.has(l.key)))
-const blurb = (l: Layer) => (tier1Count(l) > BIG_LAYER && !shown.value.has(l.key) ? `${l.description} Large: loads when switched on.` : l.description)
+const blurb = (l: Layer) => (tier1Count(l) > BIG_LAYER && !shown.value.has(l.key) ? `${l.description} A large layer, so it loads when you switch it on.` : l.description)
 const attribution = computed(() =>
   layers.value
     .filter((l) => shown.value.has(l.key) && l.attribution)

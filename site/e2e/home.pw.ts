@@ -50,7 +50,7 @@ test.describe('the home page', () => {
 
   test('says an account is needed to keep track of places, and not to look around (decision I-25)', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByTestId('account-line')).toHaveText('You do not need an account to look around. You only need a free account to keep track of the places you visit.')
+    await expect(page.getByTestId('account-line')).toHaveText('You do not need an account to look around. You only need one to keep track of the places you visit, and it is free.')
     const body = await page.locator('main').innerText()
     expect(body).not.toMatch(/(do not|don't) need an account to[^.]*(keep|mark|list)/i)
   })
@@ -81,7 +81,7 @@ test.describe('the home page', () => {
     const keep = page.locator('#section-keep')
     await expect(page.getByTestId('log-photo-line')).toHaveText('Add your own photos to a visit log. Each one is checked before anyone else sees it, then shown on the place with your name.')
     await expect(keep.getByRole('heading', { name: 'Add a place the map is missing' })).toBeVisible()
-    await expect(page.getByTestId('add-place-line')).toHaveText('Found something that is not on the map? Add it: where it is, what it is and how to find it. It appears on your own map straight away, and on everyone\'s once it has been checked.')
+    await expect(page.getByTestId('add-place-line')).toHaveText('Found something that isn\'t on the map? Add it, saying where it is, what it is and how to find it. It appears on your own map straight away, and on everyone\'s once it has been checked.')
     const coming = page.locator('#section-coming')
     await expect(coming).not.toContainText(/Suggesting a place|Photos/)
   })

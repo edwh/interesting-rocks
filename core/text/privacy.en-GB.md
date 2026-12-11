@@ -45,10 +45,10 @@ checked only a small copy of it is kept.
   Unless you switch it off for that photo, it also receives where the photo was taken and how accurate that is: for a
   photo taken in the app, your phone's position at that moment; for one you choose from your phone, the position
   stored in the photo's own details, if there is one.
-- If you add a place, our server receives its name, the layer you chose, your note, the day you saw it, where you put
-  it and how (at your phone's position, with its accuracy, or by hand on the map), the places the app showed you
-  nearby, and your agreement to the rules for places. If you put it on the map by hand, your phone's own position and
-  its accuracy are sent too, unless you untick that.
+- If you add a place, our server receives its name, the layer you chose, your note, the day you saw it, where it is
+  and how you placed it (at your phone's position, with its accuracy, or by choosing the spot on the map), the places
+  the app showed you nearby, and your agreement to the rules for places. If you choose the spot on the map, your
+  phone's own position and its accuracy are sent too, unless you untick that.
 - If you add a comment to a place, our server receives your words, which place it is about, the day you wrote it, the
   name you chose to be credited with, and your agreement to the rules and licence for comments. A comment includes no
   position.
@@ -172,12 +172,12 @@ phone.
 
 The person who looks after the map checks every place before anyone else sees it. Until then, and if it is not
 accepted, only you and that person can see it, and the app goes on showing it to you, with the reason if it is not
-accepted, until you remove it. An accepted place appears on the map for everyone at the next update of the places. It
+accepted, until you remove it. An accepted place appears on the map for everyone the next time the places are updated. It
 is marked as added through Interesting Rocks, not with your name. Its name, position and layer, and your note as its
 description, are then published under Creative Commons Zero (CC0). This means anyone may use them, and copies already
 made cannot be taken back. The person who checks the place may edit your note first, or leave it out. Who sent the
-place is never published, although its public id does show the moment it was sent. If you put the place on the map by
-hand, your phone's position is never published either. A place you put at your own position is published at that
+place is never published, although its public id does show the moment it was sent. If you chose the place's spot on the
+map, your phone's position is never published either. A place you added at your own position is published at that
 position, unless the person who checks it moves it. If you sent a place from an older version of the app, whose rules
 said the note would not be published, its note is still not published. We hold the places you send to keep the map
 accurate and add to it (our legitimate interest), and you choose each place you send.

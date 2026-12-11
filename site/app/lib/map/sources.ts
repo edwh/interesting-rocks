@@ -42,7 +42,7 @@ export function sourceLinks(s: { id: string; src?: string; wikidata?: string }):
     }
   }
   if (!refs.size && src) {
-    const label = /^hand$/.test(src) ? 'Placed by hand' : src.replace(/ \(official list\)$/, '')
+    const label = /^hand$/.test(src) ? 'Researched for this map' : src.replace(/ \(official list\)$/, '')
     refs.set(label, { label, href: '', n: 1 })
   }
   return [...refs.values()]

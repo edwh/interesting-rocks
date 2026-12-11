@@ -22,7 +22,7 @@
 
       <section>
         <h2 id="delete">Deleting your account</h2>
-        <p>In the app, go to Menu, Account and choose to delete your account. You can download your data there first.</p>
+        <p>In the app, open Menu, then Account, and tap Delete my account. You can download your data there first.</p>
         <p>Without the app, go to <a href="/account/delete">interesting-rocks.org/account/delete</a> and enter the email address you signed in with. We will email you a link to confirm.</p>
         <p>We delete your account, your reports, your photos and comments, and any places you added that were not accepted. Counts, corrections and accepted places already on the map stay, with nothing linking them to you.</p>
       </section>

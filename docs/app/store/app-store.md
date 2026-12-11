@@ -603,7 +603,7 @@ The places are stored on your iPhone or iPad, so the map works with no signal, o
 - Nearby alerts: while the app is open, your device buzzes when you get near the kinds of place you have chosen.
 - With a free account you can mark places as visited, keep a list of places to visit and log your visits. You sign in with a link sent to your email, so there is no password. You do not need an account to look around.
 
-Your position stays on your device. The app only sends it with a report of a visit you write, and you can leave it out. With online map detail on, the app asks OpenStreetMap for map pictures of the area you are looking at; you can switch this off in Settings.
+Your position stays on your device. The app only sends it with a visit you log, and you can leave it out. With online map detail on, the app asks OpenStreetMap for map pictures of the area you are looking at; you can switch this off in Settings.
 
 The app is free, with advertisements in a strip at the bottom of the screen. Where the law requires it, Google's form asks for your choice before any advertisement is shown, and you can change it later in Settings. The app does not ask to track you.
 
@@ -613,7 +613,8 @@ Place data: Wikidata (CC0), OpenStreetMap contributors (ODbL) and open governmen
 ```
 
 **Not reworded, because it would change what is claimed** (for the owner): "Your position stays on your device. The app
-only sends it with a report of a visit you write" was true when it was written (0.3.0), but since 0.4.0 a photo can
+only sends it with a visit you log" (the second reading shortened "with a report of a visit you write" to this, the
+same claim) was true when it was written (0.3.0), but since 0.4.0 a photo can
 carry where it was taken, and since 0.5.0 a place added by a person carries its position (privacy notice, "What leaves
 your phone"). The Play listing says the same ("only sent to us with a visit you choose to log"). Making both true is a
 change of claim, not of wording, and is left to the owner's word.

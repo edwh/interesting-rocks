@@ -32,7 +32,7 @@
           </article>
           <article class="card">
             <h3>Layers and filters</h3>
-            <p>{{ LAYER_TOTAL }} layers, from land art and prehistoric sites to holy wells and plaques. Switch each one on or off, and choose between just the best-known places and all of them.</p>
+            <p>{{ LAYER_TOTAL }} layers, from land art and prehistoric sites to holy wells and plaques. Switch each one on or off, and choose between just the highlights and all of them.</p>
             <PhoneShot class="shot" name="app-layers" alt="The Layers and filters sheet in the app, with a switch for each layer and its number of places." />
           </article>
           <article class="card">
@@ -63,14 +63,14 @@
             <div class="feature">
               <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></svg></span>
               <h3>Say what you found</h3>
-              <p data-testid="log-line">Log a visit: the day you went, whether you found it, what state it is in, and whether the pin is in the right spot. You can do this with no signal, and it is sent when you are back online. Nothing changes on the map for everyone until it has been checked.</p>
+              <p data-testid="log-line">Log a visit to say when you went, whether you found it, what state it is in and whether the pin is in the right spot. You can do this with no signal, and it is sent when you are back online. Nothing changes on the map for everyone until it has been checked.</p>
               <p data-testid="log-position-line">A report includes where your phone was, which helps get the pin in the right place. You can untick this if you prefer.</p>
               <p data-testid="log-photo-line">Add your own photos to a visit log. Each one is checked before anyone else sees it, then shown on the place with your name.</p>
             </div>
             <div class="feature">
               <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.6-6-10a6 6 0 0 1 12 0c0 4.4-6 10-6 10z" /><path d="M12 8v6M9 11h6" /></svg></span>
               <h3>Add a place the map is missing</h3>
-              <p data-testid="add-place-line">Found something that is not on the map? Add it: where it is, what it is and how to find it. It appears on your own map straight away, and on everyone's once it has been checked.</p>
+              <p data-testid="add-place-line">Found something that isn't on the map? Add it, saying where it is, what it is and how to find it. It appears on your own map straight away, and on everyone's once it has been checked.</p>
             </div>
             <div class="feature">
               <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14v10H10l-5 4z" /><path d="M9 9h6M9 12h4" /></svg></span>
@@ -80,7 +80,7 @@
             <div class="feature">
               <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg></span>
               <h3>Look around without an account</h3>
-              <p data-testid="account-line">You do not need an account to look around. You only need a free account to keep track of the places you visit.</p>
+              <p data-testid="account-line">You do not need an account to look around. You only need one to keep track of the places you visit, and it is free.</p>
             </div>
           </div>
         </div>
