@@ -117,7 +117,7 @@ func TestServe(t *testing.T) {
 		}
 	})
 
-	t.Run("SV-DATA-05 TestData_ImmutableOnVersionedFiles: every file but the manifest is cached for a year, immutable [REQ-05]", func(t *testing.T) {
+	t.Run("SV-DATA-05 TestData_ImmutableOnVersionedFiles: every file but the manifest, routing.json and ads.json (SV-DATA-24) is cached for a year, immutable [REQ-05]", func(t *testing.T) {
 		f := New(dataDir(t), 6)
 		for _, n := range []string{dbName, "points-1.bin"} {
 			rec, _ := serve(t, f, "GET", n, nil)
@@ -148,6 +148,68 @@ func TestServe(t *testing.T) {
 		f := New(dataDir(t), 6)
 		if _, err := serve(t, f, "GET", "notes.txt", nil); !errors.Is(err, ErrNotFound) {
 			t.Fatal(err)
+		}
+	})
+}
+
+func TestFreshNames(t *testing.T) {
+	t.Run("SV-DATA-24 routing.json and ads.json are served no-cache with the manifest's validators, so a phone asks again each time and gets 304 when nothing changed; every other name keeps a year, immutable; a missing one is 404 [REQ-21]", func(t *testing.T) {
+		dir := dataDir(t)
+		routing := []byte(`{"format":1,"enabled":true}` + "\n")
+		ads := []byte(`{"ads":[]}` + "\n")
+		for name, b := range map[string][]byte{"routing.json": routing, "ads.json": ads,
+			"routing-1.json": []byte("{}"), "ads-1.json": []byte("{}"), "ads.json.gz": gz} {
+			if err := os.WriteFile(filepath.Join(dir, name), b, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		f := New(dir, 6)
+
+		man, err := serve(t, f, "GET", Manifest, nil)
+		if err != nil || man.Code != 200 {
+			t.Fatalf("manifest: %v %d", err, man.Code)
+		}
+		for name, body := range map[string][]byte{"routing.json": routing, "ads.json": ads} {
+			rec, err := serve(t, f, "GET", name, nil)
+			if err != nil || rec.Code != 200 || rec.Body.String() != string(body) {
+				t.Fatalf("%s: %v %d %q", name, err, rec.Code, rec.Body.String())
+			}
+			h := rec.Header()
+			if h.Get("Cache-Control") != "no-cache" {
+				t.Fatalf("%s: Cache-Control %q, want no-cache", name, h.Get("Cache-Control"))
+			}
+			// The same freshness headers and validators as the manifest's answer.
+			for _, k := range []string{"Cache-Control", "Content-Type", "Accept-Ranges"} {
+				if h.Get(k) != man.Header().Get(k) {
+					t.Fatalf("%s: %s %q, the manifest has %q", name, k, h.Get(k), man.Header().Get(k))
+				}
+			}
+			if h.Get("ETag") != etagOf(body) || h.Get("Last-Modified") == "" || h.Get("Content-Length") != strconv.Itoa(len(body)) {
+				t.Fatalf("%s: %v", name, h)
+			}
+			// Asked again with the validator: a short "not changed", still no-cache.
+			again, err := serve(t, f, "GET", name, map[string]string{"If-None-Match": etagOf(body)})
+			if err != nil || again.Code != 304 || again.Body.Len() != 0 || again.Header().Get("Cache-Control") != "no-cache" || again.Header().Get("ETag") != etagOf(body) {
+				t.Fatalf("%s again: %v %d %v", name, err, again.Code, again.Header())
+			}
+			head, err := serve(t, f, "HEAD", name, nil)
+			if err != nil || head.Code != 200 || head.Body.Len() != 0 || head.Header().Get("Cache-Control") != "no-cache" {
+				t.Fatalf("%s HEAD: %v %d %v", name, err, head.Code, head.Header())
+			}
+		}
+		// Only those two exact names: every other file, names like them included, keeps exactly what it had.
+		for _, name := range []string{dbName, "points-1.bin", "routing-1.json", "ads-1.json", "ads.json.gz"} {
+			rec, err := serve(t, f, "GET", name, nil)
+			if err != nil || rec.Code != 200 || rec.Header().Get("Cache-Control") != "public, max-age=31536000, immutable" {
+				t.Fatalf("%s: %v %d %v", name, err, rec.Code, rec.Header())
+			}
+		}
+		// A folder without them answers 404, as for any missing name.
+		bare := New(dataDir(t), 6)
+		for _, name := range []string{"routing.json", "ads.json"} {
+			if _, err := serve(t, bare, "GET", name, nil); !errors.Is(err, ErrNotFound) {
+				t.Fatalf("%s missing: %v", name, err)
+			}
 		}
 	})
 }
@@ -191,6 +253,41 @@ func TestDownloadsCapped(t *testing.T) {
 		}
 		close(held[1].release)
 		<-done
+	})
+}
+
+func TestFreshNamesTakeNoSlot(t *testing.T) {
+	t.Run("SV-DATA-25 routing.json and ads.json, like the manifest, take no download slot: with every slot held, by one address and in all, they are still answered 200 while another data file is refused busy (503) [REQ-21]", func(t *testing.T) {
+		dir := dataDir(t)
+		for _, name := range []string{"routing.json", "ads.json"} {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(`{"format":1}`), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		f := New(dir, PerClient) // so one address holding PerClient downloads also fills every slot
+		var held []*blockingWriter
+		done := make(chan error, PerClient)
+		for i := 0; i < PerClient; i++ {
+			bw := &blockingWriter{ResponseRecorder: httptest.NewRecorder(), entered: make(chan struct{}), release: make(chan struct{})}
+			held = append(held, bw)
+			go func() { done <- f.ServeFor(bw, httptest.NewRequest("GET", "/data/x", nil), dbName, "203.0.113.1") }()
+			<-bw.entered
+		}
+		for _, client := range []string{"203.0.113.1", "203.0.113.2"} {
+			for _, name := range []string{"routing.json", "ads.json", Manifest} {
+				rec := httptest.NewRecorder()
+				if err := f.ServeFor(rec, httptest.NewRequest("GET", "/data/x", nil), name, client); err != nil || rec.Code != 200 {
+					t.Fatalf("%s for %s with the slots full: %v %d", name, client, err, rec.Code)
+				}
+			}
+			if err := f.ServeFor(httptest.NewRecorder(), httptest.NewRequest("GET", "/data/x", nil), "points-1.bin", client); !errors.Is(err, ErrBusy) {
+				t.Fatalf("points-1.bin for %s with the slots full: %v, want busy", client, err)
+			}
+		}
+		for _, bw := range held {
+			close(bw.release)
+			<-done
+		}
 	})
 }
 

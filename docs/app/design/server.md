@@ -1111,7 +1111,7 @@ Levels: "server" is Go with `httptest` or the real binary; "core unit" is Vitest
 
 ## What this section needs from the others
 
-- **data.md**: the file names and manifest are the data build's; the server serves whatever is in `DATA_DIR` with the headers in api.md section 14, so the build must write versioned names and `manifest.json` last. The phone's places database must carry `src` and `wikidata` where known (for `place.src` and `place.wikidata`), and `approx` (for the presence rule). The user database must hold `at`, writer device, `present` and the snapshot on visited and wishlist rows, and an outbox that keeps the exact report JSON.
+- **data.md**: the file names and manifest are the data build's; the server serves whatever is in `DATA_DIR` with the headers in api.md section 14, so the build must write versioned names and `manifest.json` last. Every name is cached for a year, immutable, except `manifest.json`, `routing.json` and `ads.json`, which change in place and are served `no-cache` with their `ETag` (SV-DATA-24; `routing.json`, the switch for trip planning, is put there by hand: decision I-56). The phone's places database must carry `src` and `wikidata` where known (for `place.src` and `place.wikidata`), and `approx` (for the presence rule). The user database must hold `at`, writer device, `present` and the snapshot on visited and wishlist rows, and an outbox that keeps the exact report JSON.
 - **architecture.md**: one HTTP client with the retry table of api.md D-API-10; `PUBLIC_URL` and the API address in the build configuration; the WebView origin `https://localhost` (the CORS default); the intent filter for `https://<host>/signin`.
 - **alerts.md**: how a notification action reaches sync (default: a visited row with `at` = tap time) and whether it also makes a report (default: no).
 - **ux.md**: all interface wording, including one sentence per `error` code, the warning before sending a note or a moved pin, the status card text from the public record, and the in-app view of the privacy notice.
@@ -1169,7 +1169,8 @@ and `127.0.0.1:7411` in development and test (this machine's port range).
   default) hide slow senders anyway; Caddy's `reverse_proxy` streams them.
 - SD-4: one address may hold at most 2 of the `MAX_DOWNLOADS` slots; every write of a download gets a fresh
   30-second deadline (no progress for 30 s cuts it), never past 10 minutes from the start; `manifest.json` takes no
-  slot, so the app's update check is never refused for downloads.
+  slot, so the app's update check is never refused for downloads, and nor do `routing.json` (the switch for trip
+  planning) and `ads.json`, a few hundred bytes each (SV-DATA-25).
 - I-19: sign-in mail may use at most `RATE_MAIL_SIGNIN_SHARE` (80) per cent of `RATE_MAIL_PER_HOUR`; past it,
   `POST /v1/auth/start` is 429, so deletion and review mail keep at least a fifth of the hour.
 
