@@ -23,7 +23,9 @@ operator's own, when they were found.
 State of each finding: at the end of its entry, with the commit that mended it and the tests that failed before it.
 All four branches were merged by 01:05 UTC on 11 December 2026; two findings (S7, S8) are accepted as they are and
 said (decision I-62). Every fix on the server is live: S1 and S2 since 00:27, the rest since 01:27 UTC on 11
-December. The fixes in the app are in version 0.6.1.
+December. The fixes in the app are in version 0.6.1, released on Google Play at 02:19 and on the App Store by 02:54
+UTC on 11 December 2026 (its release build first passed a nine-step check on the emulator against the live server).
+Nothing of this review is left to do.
 
 ## The server
 

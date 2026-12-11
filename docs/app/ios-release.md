@@ -4,7 +4,13 @@ Decision I-22 (`design/decisions.md`). Written 9 December 2026. There is no Mac 
 the pipeline and the iPhone paths of the app were written by reading, and are proved by CircleCI on a Mac and by
 TestFlight on a real iPhone.
 
-## 0.6.1 is with App Review (11 December 2026, 02:05 UTC)
+## 0.6.1 is on the App Store (11 December 2026, 02:54 UTC)
+
+Apple approved version 0.6.1 by 02:54 UTC (read every five minutes), 49 minutes after it was submitted; the release
+being automatic, it went on the App Store at once, in every country and region but mainland China. The reviewer
+raised nothing, reported neither the example comment nor the example photo, and left nothing waiting on the server
+(read at 02:54: no waiting photo, comment or place, no report). With it, the corrections of review 4 are in the
+released app on both stores (Google Play since 02:19). How it was made and sent:
 
 Version **0.6.1, build 60100.370**: the app's part of the corrections of review 4
 (`reviews/review-4-content-from-people.md`; `requirements.md`, reading 38). It adds no feature. What a person
