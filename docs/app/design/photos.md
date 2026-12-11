@@ -214,8 +214,8 @@ is ready and the owner can switch photos off without a release.
 
 `pending` (on upload) to `accepted` or `rejected` (E37) or `expired` (90 days undecided, by the prune); `accepted` to
 `taken_down` (E37 on a flag) or back to `pending` (undo, 24 h); any state to `removed` (E32). `rejected`, `expired`,
-`taken_down` and `removed` have no files and no position. Rows `removed` are deleted 30 days later (other phones learn
-of the removal meanwhile); the others stay for the account's life so the author still sees them, and go with it.
+`taken_down` and `removed` have no files and no position; `removed` has no credit name either (11 December 2026). Rows
+`removed` are deleted 30 days later (other phones learn of the removal meanwhile); the others stay for the account's life so the author still sees them, and go with it.
 
 ### 6.4 The review queue and the notice
 

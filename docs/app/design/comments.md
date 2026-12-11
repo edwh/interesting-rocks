@@ -200,8 +200,8 @@ CREATE INDEX comment_flags_open ON comment_flags(created_at) WHERE state = 'open
 ```
 
 The rejected, expired and taken-down rows keep their text, so the writer sees on every phone what was not used and
-why (it is their own words, a few hundred bytes); a removed row's text is cleared at once and the row goes 30 days
-later. A new package `internal/comments` holds the rules and the store, in the manner of `internal/photo` and
+why (it is their own words, a few hundred bytes); a removed row's text and credit name are cleared at once (the name
+since 11 December 2026) and the row goes 30 days later. A new package `internal/comments` holds the rules and the store, in the manner of `internal/photo` and
 `internal/places`; the api package decodes, calls and encodes.
 
 ### 4.2 Endpoints (api.md gains section 20, written there in build step 2)

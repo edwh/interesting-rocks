@@ -310,8 +310,9 @@ func OfPlace(ctx context.Context, db *store.DB, place string) (items []Item, mor
 	return items, false, nil
 }
 
-// Remove is the writer's removal (E48), in any state: the state becomes removed, the text is cleared, the row is no
-// longer hidden and decided_at holds the time, in one transaction. A repeat returns the removed row unchanged.
+// Remove is the writer's removal (E48), in any state: the state becomes removed, the text and the credit name are
+// cleared (finding P9 of the review of 10 December 2026: the row stays 30 days only so the writer's other phones
+// learn of the removal), the row is no longer hidden and decided_at holds the time, in one transaction. A repeat returns the removed row unchanged.
 // ErrNotFound when the account holds no such row.
 func Remove(ctx context.Context, db *store.DB, now time.Time, userID int64, id string) (it Item, err error) {
 	err = db.Tx(ctx, func(tx *sql.Tx) error {
@@ -326,7 +327,7 @@ func Remove(ctx context.Context, db *store.DB, now time.Time, userID int64, id s
 			it = old
 			return nil
 		}
-		if _, e := tx.ExecContext(ctx, `UPDATE comments SET state = 'removed', body = '', hidden = 0, decided_at = ? WHERE seq = ?`,
+		if _, e := tx.ExecContext(ctx, `UPDATE comments SET state = 'removed', body = '', credit = '', hidden = 0, decided_at = ? WHERE seq = ?`,
 			now.Unix(), old.Seq); e != nil {
 			return e
 		}
@@ -385,6 +386,10 @@ func Prune(ctx context.Context, db *store.DB, now time.Time) (expired, removed, 
 			return e
 		}
 		if removed, e = n(tx.ExecContext(ctx, `DELETE FROM comments WHERE state = 'removed' AND decided_at < ?`, now.Add(-RemovedKeptFor).Unix())); e != nil {
+			return e
+		}
+		// a removed row of an earlier version that kept its text or credit name loses them
+		if _, e = tx.ExecContext(ctx, `UPDATE comments SET body = '', credit = '' WHERE state = 'removed' AND (body <> '' OR credit <> '')`); e != nil {
 			return e
 		}
 		if _, e = hiding.Comments.CloseOrphans(ctx, tx, now.Unix(), 0); e != nil {

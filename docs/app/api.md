@@ -1047,8 +1047,10 @@ Account. The author's own copy, thumb (`t`) or display (`d`), of a pending or ac
 
 ### 18.4 E32 `DELETE /v1/photos/{id}`
 
-Account. The author removes the photo, in any state: it becomes `removed`, its position is cleared, its files are deleted after
-the change is stored, and it leaves the place at once. Idempotent: 200 `{ "photo": <item> }` each time. Unknown or another
+Account. The author removes the photo, in any state: it becomes `removed`, its position and its credit name are cleared
+(`credit` is `""` from then on; 11 December 2026, finding P9), its open reports are closed, its files are deleted after the
+change is stored, and it leaves the place at once. The row stays 30 days, with its state and days, so the author's other phones
+learn of the removal (E30). Idempotent: 200 `{ "photo": <item> }` each time. Unknown or another
 account's id: 404 (the client treats it as done). Tests: SV-PHOTO-12.
 
 ### 18.5 E33 `GET /v1/places/{placeId}/photos`
@@ -1383,7 +1385,8 @@ page; a cursor the server did not give is 400.
 
 ### 20.4 E48 `DELETE /v1/comments/{id}`
 
-Account. The writer removes a comment, in any state: it becomes `removed`, its text is cleared, and it leaves E46 at once.
+Account. The writer removes a comment, in any state: it becomes `removed`, its text and its credit name are cleared (`text` and
+`credit` are `""` from then on; 11 December 2026, finding P9), its open reports are closed, and it leaves E46 at once.
 Idempotent: 200 `{ "comment": <item> }` each time while the row is kept. Unknown or another account's id: 404 (the phone treats
 it as done). Tests: SV-COMMENT-06.
 

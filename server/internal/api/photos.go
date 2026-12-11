@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"database/sql"
 	"encoding/base64"
 	"errors"
 	"io"
@@ -55,8 +56,13 @@ func init() {
 	})
 }
 
+// clearRemovedPhotoCredit clears the credit name of removed photos (E32 adds the photo's seq; the prune clears any an
+// earlier version left).
+const clearRemovedPhotoCredit = `UPDATE photos SET credit = '' WHERE state = 'removed' AND credit <> ''`
+
 // prunePhotos is the daily photo step of the prune (photos.md 6.1 and 6.3, design server.md 3.4): photos pending for
-// 90 days become expired and their files go; removed rows go 30 days after their removal; open reports of a photo no
+// 90 days become expired and their files go; removed rows go 30 days after their removal, and a credit name an
+// earlier version left on one is cleared; open reports of a photo no
 // longer accepted are closed and the hidden mark of every hidden or reported photo is worked out again (package
 // hiding); decided reports of photos go after 180 days; then any file no pending or accepted row keeps (a delete that failed, a crash between a write
 // and its row) and any upload left in PHOTO_DIR/tmp, each over an hour old. Each part runs whatever the others did.
@@ -70,6 +76,12 @@ func (s *Server) prunePhotos(ctx context.Context) error {
 	s.deletePhotoFiles("prune", expired...)
 	removed, err := photo.PruneRemoved(ctx, s.DB, now)
 	if err != nil {
+		errs = append(errs, err)
+	}
+	if err := s.DB.Tx(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, clearRemovedPhotoCredit)
+		return err
+	}); err != nil {
 		errs = append(errs, err)
 	}
 	closed, rehidden, err := hiding.Photos.Daily(ctx, s.DB, now)
@@ -460,9 +472,18 @@ func (p *photoAPI) remove(w http.ResponseWriter, r *http.Request) {
 	if hadFiles {
 		p.deleteFiles(r, it.Key)
 	}
-	// A removed photo keeps no open report (package hiding); a failure here is put right by the daily prune.
-	if err := hiding.Photos.Settle(r.Context(), p.s.DB, p.s.Clock.Now(), it.Seq); err != nil {
-		p.s.log.Error("reports of a removed photo not closed", "req", RequestID(r.Context()), "err", err.Error())
+	// A removed photo keeps no open report (package hiding) and not the name it was credited with (finding P9 of the
+	// review of 10 December 2026): the row stays 30 days only so the person's other phones learn of the removal. A
+	// failure here is put right by the daily prune.
+	if err := p.s.DB.Tx(r.Context(), func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(r.Context(), clearRemovedPhotoCredit+` AND seq = ?`, it.Seq); err != nil {
+			return err
+		}
+		return hiding.Photos.SettleTx(r.Context(), tx, p.s.Clock.Now(), it.Seq)
+	}); err != nil {
+		p.s.log.Error("a removed photo not cleared", "req", RequestID(r.Context()), "err", err.Error())
+	} else {
+		it.Credit = ""
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{"photo": p.own(it)})
 }

@@ -89,6 +89,57 @@ func noWarnings(t *testing.T, h *testutil.Harness) {
 	}
 }
 
+func TestModeration_RemovedKeepsNoName(t *testing.T) {
+	t.Run("SV-PHOTO-36 removing a photo clears the name it was credited with; the row stays 30 days with its state and days, E30 listing it removed with an empty credit; the prune clears a name an earlier version left [REQ-22] [REQ-14]", func(t *testing.T) {
+		h, rv := moderationHarness(t)
+		a := rkAccount(h, alice)
+		k := uploadKey(t, h, a, 1)
+		decidePhoto(t, h, rv, k, "accept", "")
+		if r := h.Do("DELETE", "/v1/photos/"+photoID(1), a.Token, nil); r.Status != 200 {
+			t.Fatalf("remove: %d %s", r.Status, r.Raw)
+		}
+		if h.SQLInt("SELECT count(*) FROM photos WHERE key = ? AND state = 'removed' AND credit = '' AND decided_at IS NOT NULL", k) != 1 {
+			t.Fatal("a removed photo keeps its credit name")
+		}
+		l := h.Do("GET", "/v1/me/photos", a.Token, nil).JSON()["photos"].([]any)
+		if len(l) != 1 || l[0].(map[string]any)["state"] != "removed" || l[0].(map[string]any)["credit"] != "" || l[0].(map[string]any)["createdDay"] == nil {
+			t.Fatalf("E30 of the removed photo: %v", l)
+		}
+		seedPhotos(h, alice, "removed", 1, "", h.Clock.Now())
+		h.MustExec("UPDATE photos SET decided_at = ? WHERE state = 'removed'", h.Clock.Now().Unix())
+		if err := h.Server.Prune(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if h.SQLInt("SELECT count(*) FROM photos WHERE state = 'removed' AND credit <> ''") != 0 {
+			t.Fatal("the prune left the name of a photo removed before")
+		}
+	})
+
+	t.Run("SV-COMMENT-19 removing a comment clears the name it was credited with as well as its text; E47 lists it removed; the prune clears a name an earlier version left [REQ-22] [REQ-14]", func(t *testing.T) {
+		h, rv := moderationHarness(t)
+		h.Clock.Set(time.UnixMilli(readCommentFx(t).NowMs))
+		a := rkAccount(h, alice)
+		k := acceptedComment(t, h, rv, a, 1)
+		if r := h.Do("DELETE", "/v1/comments/"+commentID(1), a.Token, nil); r.Status != 200 {
+			t.Fatalf("remove: %d %s", r.Status, r.Raw)
+		}
+		if h.SQLInt("SELECT count(*) FROM comments WHERE key = ? AND state = 'removed' AND credit = '' AND body = ''", k) != 1 {
+			t.Fatal("a removed comment keeps its credit name")
+		}
+		if l := myComments(t, h, a.Token); len(l) != 1 || l[0].(map[string]any)["state"] != "removed" {
+			t.Fatalf("E47 of the removed comment: %v", l)
+		}
+		seedComments(h, alice, "goldsworthy-13", "removed", 1)
+		h.MustExec("UPDATE comments SET decided_at = ? WHERE state = 'removed'", h.Clock.Now().Unix())
+		if err := h.Server.Prune(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if h.SQLInt("SELECT count(*) FROM comments WHERE state = 'removed' AND credit <> ''") != 0 {
+			t.Fatal("the prune left the name of a comment removed before")
+		}
+	})
+}
+
 func TestModeration_ReleasedPlace(t *testing.T) {
 	t.Run("SV-PLACE-17 a released place keeps only the place itself: the position as sent is replaced by the final one, the accuracy goes, the method becomes map, the time of agreement goes and the time created is cut to its day, by removal and by account deletion; the published data is the same before and after [REQ-23] [REQ-14]", func(t *testing.T) {
 		h, rv := reviewHarness(t, testutil.WithEnv(map[string]string{"PLACES_ENABLED": "1"}), testutil.Unlimited())
