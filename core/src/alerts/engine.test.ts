@@ -517,6 +517,32 @@ describe('the driving latch (step 5b, step 10)', () => {
     expect(engine.onFix(at(123999, 1, 62)).reason).toBe('speed')
     expect(engine.onFix(at(124000, 1, 62)).status).toBe('alert') // 120 s at walking pace from the baseline
   })
+
+  // The status line of S-16 (trips.md 6.2): what step 10 would answer now, not what the last decision was. JV-ENGINE-71 is
+  // the same scenario in Kotlin.
+  it('CU-ALERT-262 quietForSpeed is step 10 for the present state: true across a coarse fix in a drive, false 2 minutes after slowing, never with fast travel allowed [REQ-12] [REQ-21]', () => {
+    const drive = (includeVehicles: boolean): boolean[] => {
+      const { engine } = make({ settings: { includeVehicles } })
+      const seen = [engine.quietForSpeed] // no speed yet
+      engine.onFix(at(0, 13, 300))
+      seen.push(engine.quietForSpeed)
+      const coarse = engine.onFix(fixAt(5000, 250, { accuracyM: 500, speedMps: 13 }))
+      expect(coarse.reason).toBe('accuracy') // the last decision is not 'speed' ...
+      seen.push(engine.quietForSpeed) // ... but the engine is as quiet as before
+      // parked: smoothed 6.5, 3.25, then 1.625 at t = 20 s, when the hold starts; it lets go at t = 140 s
+      for (let t = 10000; t <= 140000; t += 5000) {
+        const d = engine.onFix(at(t, 0))
+        expect(d.reason === 'speed', `t=${t}`).toBe(engine.quietForSpeed) // on a trusted fix it is exactly the decision
+        seen.push(engine.quietForSpeed)
+      }
+      return seen
+    }
+    const quiet = drive(false)
+    expect(quiet.slice(0, 3)).toEqual([false, true, true])
+    expect(quiet.slice(3, -1).every((q) => q)).toBe(true) // t = 10 s to 135 s
+    expect(quiet.at(-1)).toBe(false) // t = 140 s: two minutes at walking pace
+    expect(drive(true).every((q) => !q)).toBe(true)
+  })
 })
 
 describe('the jump gate (step 4)', () => {

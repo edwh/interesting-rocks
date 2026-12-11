@@ -115,6 +115,15 @@ export class AlertEngine {
     this.install({ ...parts, state: parts.state ?? this.persisted() })
   }
 
+  /**
+   * Step 10's condition for the present state (trips.md 6.2, the status line of S-16): fast travel not allowed, and the
+   * smoothed speed over the gate or the driving latch on. Unlike the last decision's reason, a coarse, stale or jumped
+   * fix in the middle of a drive leaves it as it was.
+   */
+  get quietForSpeed(): boolean {
+    return !this.settings.includeVehicles && ((this.speedSmooth !== null && this.speedSmooth > this.policy.speedGateMps) || this.driving)
+  }
+
   /** The told places and the alert log as the engine holds them. */
   persistedState(): EngineState {
     return this.state
@@ -380,7 +389,7 @@ export class AlertEngine {
     this.lastRequest = request
     const answer = (reason: NoneReason): Decision => ({ status: 'none', reason, alert: null, ops, request, nearestM })
     // 10. the speed gate and the driving latch: quiet, and nothing is marked told, so a place passed can be told later on foot
-    if (!this.settings.includeVehicles && ((this.speedSmooth !== null && this.speedSmooth > p.speedGateMps) || this.driving)) {
+    if (this.quietForSpeed) {
       this.streak.clear()
       return answer('speed')
     }

@@ -51,6 +51,11 @@ export class WhileOpenSession {
     return this.active
   }
 
+  /** The engine would answer 'speed' now (trips.md 6.2): the driving line of S-16's card. False while not watching. */
+  get quietForSpeed(): boolean {
+    return this.active && (this.engine?.quietForSpeed ?? false)
+  }
+
   /** The card on screen, if any. There is never more than one: a new alert replaces it. */
   get card(): AlertModel | null {
     return this.current
