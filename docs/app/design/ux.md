@@ -2812,16 +2812,17 @@ Who we are
 Interesting Rocks is run by {owner}. You can write to {contact}.
 
 What stays on your phone
-The places, your position, your visited places and list, and your alert settings. Two things say something about
-where you are, and both are yours to control: the map pictures that online map detail asks for (see below), and
-reports. A report says whether you were at the place, how far from it you were (rounded up in steps of 25 metres,
-and never more than 500 metres) and how good the GPS was. A report that you found the place, or looked and could not
-find it, also carries where your phone was when you wrote it (to about a metre) and how accurate that was, unless you
-untick "Send my phone's position with this report" on the Log a visit screen; the app remembers that choice. It is
-sent only when your phone has a position from the last two minutes and the visit is today. A new position for a
-place, if you choose to give one, is sent too. Apart from reports, photos and places you add, the app does not send
-your position to anyone. A photo you take in the app is kept in the app's own storage, not added to your phone's
-pictures; once it has been checked only a small copy of it stays.
+The places themselves, your position, the places you have visited or want to visit, and your alert settings all stay
+on your phone. Two things can give away where you are, and you control both: the map pictures fetched when online map
+detail is on (see below), and your reports. A report says whether you were at the place, how far away you were
+(rounded up to the next 25 metres, and never more than 500 metres) and how accurate the GPS was. If you report that
+you found the place, or that you looked and could not find it, the report also includes where your phone was when you
+wrote it (to within about a metre) and how accurate that was. To leave this out, untick "Send my phone's position with
+this report" on the Log a visit screen; the app remembers your choice. Your phone's position is only sent with a report
+if the visit is today and the phone has found its position in the last two minutes. If you give a new position for a
+place, that is sent too. Apart from reports, and photos and places you add, the app does not send your position to
+anyone. Photos you take in the app are kept in the app's own storage, not added to your phone's photos, and once a
+photo has been checked only a small copy of it is kept.
 
 What leaves your phone, and when
 - When you search for a town or postcode and ask it to look it up, the text you typed goes to postcodes.io.
