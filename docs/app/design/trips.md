@@ -742,7 +742,7 @@ who is on foot: someone who drove 25 km with the app hidden and opens it at the 
 quietened 20 seconds later; and twelve of the older traces, which move 11 km between scenes without a fix, changed
 their decisions. With the second look made from both places three of the twelve were right again; the other nine
 move fast between scenes twice running, with a walking speed stated on every fix, which is what `walkingNow` is
-for: it also keeps a person quiet-free whose phone had one position in the middle of a drive and the next on foot.
+for: it also spares a person whose phone had one position in the middle of a drive and its next on foot.
 Corrected the same night, before anything was built on it.)
 
 Step 10 is: if not `includeVehicles` and ((`speedSmooth != null` and `speedSmooth > speedGateMps`) or `driving`):
