@@ -225,8 +225,23 @@ begun, and that place moves only when a fix is plainly not walking (a stated spe
 above the gate, or net travel above 3 m/s over at least 20 seconds). Only the two ends are measured, so wobble
 between them does not matter. `trips.md` 6.2, third version.
 
-**State:** to be corrected (the third version is measured with this reviewer's own runs before it is built in both
-engines; the figures are added here).
+**State:** corrected by the third version: TypeScript 456e614 (measured first, with this reviewer's own files), Kotlin
+197181c. Tests: CU-ALERT-259, 260 (the walk judged whole, what moves its start), 282 (80 m in under 20 s is no walk),
+283 (the reviewer's wobble cases: released at 58 s on an iPhone with a 0.7 m wobble, 55 s on Android with 3.5 m;
+both the five minutes before), 284 (a brisk walker whose stated speed wanders to 2.6 m/s: 45 s), and JV-ENGINE-68,
+69, 90 to 92 in Kotlin; trace `driving-walk-wobble` (8996ca0). Measured again with the reviewer's files, second
+version against third, and the same on the finished engine (200 runs each):
+
+| After parking, walking at once | Alerts back (s), second version | Third version |
+|---|---|---|
+| Android, standard noise, 1.4 m/s | median 257, 90% 287, worst 295 | median 61, 90% 67, worst 83 |
+| Android, standard noise, 60 m short | never | median 45, 90% 50, worst 64 |
+| Android, brisk 1.8 m/s | median 305, 90% never | median 47, 90% 53, worst 65 |
+| iPhone, any noise tried | 270 in every run | median 54, 90% 58, worst 63 |
+| iPhone, brisk 1.8 m/s | 270 in every run | median 42, 90% 45, worst 51 |
+
+Runs in which a well 60 m and 200 m from the car was never told on the walk past it: Android standard noise 174 and
+118, now 0 and 0; medium noise 71 and 11, now 0 and 0; iPhone 200 and 200, now 0 and 0.
 
 ### M2 (serious) The quiet ended in the car after five minutes of slow streets; a slow town never counted
 
@@ -244,7 +259,20 @@ it costs nothing while moving, because the gate is quiet then anyway, and it car
 after a faster road. A drive that never passes 25 mph stays what it was before the slice, and is now said plainly
 in `trips.md` 6.2 and in the words (M5). A jam of over five minutes below 13 mph still ends the quiet, and is said.
 
-**State:** to be corrected with the third version.
+**State:** corrected by the third version (456e614, 197181c). Tests: CU-ALERT-261 (travel over the gate starts the
+five minutes again; under it, or with a stated walking pace, it does not), 285 (an A-road and then eight minutes of
+8 m/s streets with stops: driving at every stop), JV-ENGINE-70 and 93; trace `driving-slow-town`. Buzzes in the car
+(30 drives, Android unless said):
+
+| Drive | Second version | Third version | Latch off |
+|---|---|---|---|
+| 20 mph town | 179 | 179 | 179 |
+| 30 mph town, 11.5 m/s | 19 | 19 | 180 |
+| A-road, then a 20 mph town | 179 | 0 | 180 |
+| Motorway, then a stop-and-go jam (0 / 2.5 m/s) | 123 | 128 | 128 |
+| Motorway, then a crawl at 1.2 to 1.8 m/s | 7 | 30 | 30 |
+
+The crawl and the jam at walking pace are taken for a walk, as 6.2 says it cannot know.
 
 ### M3 (moderate) A still Android phone beside a place was told late or not at all
 
@@ -264,7 +292,10 @@ small mend: the five minutes are also looked at when the platform calls `onSilen
 and the next position is judged free. Teaching the request plan about a place held back by the latch is left for a
 later version; the owner's first drives will say whether it is wanted.
 
-**State:** partly corrected with the third version; the rest accepted and said.
+**State:** partly corrected: the five minutes are looked at in `onSilence` (456e614, 197181c; CU-ALERT-261 and
+JV-ENGINE-70 end the hold there exactly), and the Android service tells the page when a silence alarm ends it
+(RB-ALARM-06). The rest accepted and said. Measured: standing 60 m from a place by the car, told after a median of
+605 s if a still phone gets positions (600 before), never within half an hour if it gets none (as before).
 
 ### M4 (moderate) On an iPhone a glance away from the app emptied the driving state
 
@@ -279,7 +310,10 @@ more by the wall clock (the page's own clock may stand still while a phone sleep
 the app at a place after a drive, which L6 was about, is still told at once when the drive was longer than that.
 Start exploring on Android still empties it: that is a person's own act.
 
-**State:** to be corrected with the third version.
+**State:** corrected in 456e614 (`session.ts`). Tests: CU-ALERT-271 (a pause of 60 s keeps the state; five minutes by
+the wall clock empty it, even with the page's own clock stood still; 4 minutes 59.999 s do not), AU-ALERT-113 (two
+minutes keep it, five empty it, through the real engine; f4b4848). Measured: hidden 10, 60 or 160 s and shown at the
+lights, a buzz in 0 of 50 drives each (50 of 50 before).
 
 ### M5 (moderate) The words still promised more than the rule keeps
 
@@ -293,7 +327,7 @@ minutes after the car last moved fast; "Alerts start again once you have walked 
 lights and car parks stay quiet." The line on the card stays, and is true once M1 is corrected. What's new says
 "most" as well.
 
-**State:** to be corrected with the third version.
+**State:** corrected in 88a45e0: the hint in ux.md S-16 and the catalogue, both units; CT-ALERT-56 quotes it.
 
 ### M6 (minor) Traces and tests that proved less than they said
 
@@ -309,7 +343,11 @@ window too.
 (`driving-walk-wobble`); a trace for slow streets after a fast road (`driving-slow-town`); `driving-park-stand`'s
 row says which phone it models; the hidden-drive tests use fixes with no stated speed.
 
-**State:** to be corrected with the third version.
+**State:** corrected in 8996ca0 and 02e31bf: `driving-walk-wobble` (positions up to 3.5 m out from fix to fix, stated
+speeds wandering from 0.8 to 2.6 m/s, at 5 s and at 1 s; GEN-DRIVE-07 checks it really wobbles) and
+`driving-slow-town`; `driving-park-stand`'s about says it models a phone that keeps giving positions; the hidden-drive
+parts of CU-ALERT-265 and JV-ENGINE-74 state no speed. The branch for the first step after the state was emptied is
+still reached by the unit tests only (CU-ALERT-265, 271, 273; JV-ENGINE-74, 81), not by a trace or the random walk.
 
 ## Tried and found sound
 
