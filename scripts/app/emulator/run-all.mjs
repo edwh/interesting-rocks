@@ -53,7 +53,7 @@ const SCENARIOS = [
   // Long scenarios (15 to 25 minutes each): run only when named with --only, or all of them with --long.
   ['em-alert-coarse.mjs', ['EM-ALERT-14'], { long: true }],
   ['em-alert-idle.mjs', ['EM-ALERT-15'], { long: true }],
-  // Quiet when I am driving (trips.md 6.3, the walk drive-then-walk): about 30 minutes of drives, stops and a walk.
+  // Quiet when I am driving (trips.md 6.3, the walk drive-then-walk): about 30 minutes of drives, stops and two walks.
   ['em-alert-drive.mjs', ['EM-ALERT-16'], { long: true }],
 ]
 const ALERT_IDS = SCENARIOS.filter(([f]) => f.startsWith('em-alert-')).flatMap(([, ids]) => ids)

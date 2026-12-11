@@ -29,7 +29,7 @@
 // Every expectation is the design's (trips.md 6.2 in words): quiet at a stop of three minutes after a drive, told once about
 // 80 m are walked, the line on the screen while quiet. None depends on how a version of the rule counts its steps.
 //
-// About 25 minutes (1407 s on 11 December 2026): run only with --long or --only EM-ALERT-16. IR_PARTS=a,b runs some parts (for finding out why one failed).
+// About 30 minutes (on 11 December 2026: 1407 s for (a) to (e), about 5 minutes for (f)): run only with --long or --only EM-ALERT-16. IR_PARTS=a,b runs some parts (for finding out why one failed).
 // Screenshots and the walk's log go to build/quiet-driving/emulator/ (not committed). No position is written anywhere:
 // only metres from the well.
 //
