@@ -81,7 +81,7 @@ type Config struct {
 	PhotoBudgetMB   int    // all copies together, plus 3 MB of room, must stay under this
 	PhotoMinFreeMB  int    // the file system must keep this much free
 	PhotoAgreement  int    // the version of the photo agreement in force
-	MaxPhotoUploads int    // uploads at once in the whole server (one per account)
+	MaxPhotoUploads int    // uploads being made into copies and stored at once (receiving is apart: photo.MaxReceiving)
 	// New places proposed by people (docs/app/design/new-places.md 4.6). PlacesEnabled empty: the routes of
 	// proposals and their review do not exist (404) and E03 does not name the feature.
 	PlacesEnabled  bool

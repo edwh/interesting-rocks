@@ -98,10 +98,10 @@ every one with a comment, and a test checks it against what the server reads.
 | `ROCKS_TEST_UNLIMITED` | empty | `1` switches every rate limit off, for the browser tests (each test is a new install from one address). Test only; refused otherwise. |
 | `PHOTOS_ENABLED` | empty | `1` switches photos from people on (`docs/app/design/photos.md`, api.md 18). Empty: the photo routes are 404, `/v1/me` names no feature and `PHOTO_DIR` is not touched. |
 | `PHOTO_DIR` | `$STATE_DIR/photos` | The photo copies (`files/`) and uploads in progress (`tmp/`). Must be writable when photos are on. Not in the database backup. |
-| `PHOTO_BUDGET_MB` | `2000` | All copies plus 3 MB must stay under it; else uploads are 503 `photos_full`. |
+| `PHOTO_BUDGET_MB` | `2000` | All copies plus 88 MB of room (eight uploads being received and their copies) must stay under it; else uploads are 503 `photos_full`. |
 | `PHOTO_MIN_FREE_MB` | `2048` | Free space the photo file system must keep; else uploads are 503 `photos_full`. |
 | `PHOTO_AGREEMENT` | `1` | The photo agreement in force; raise it when the rules or licence words change. |
-| `MAX_PHOTO_UPLOADS` | `2` | Uploads at once (one per account); decoding is one at a time regardless. |
+| `MAX_PHOTO_UPLOADS` | `2` | Uploads being made into copies and stored at once. Receiving is apart from it: up to 8 at once, one per account, each ended when its body stalls for 15 s. Decoding is one at a time regardless. |
 | `PLACES_ENABLED` | empty | `1` switches new places proposed by people on (`docs/app/design/new-places.md`, api.md 19). Empty: their routes and review are 404 and `/v1/me` does not name `places`. |
 | `PLACE_AGREEMENT` | `2` | The place agreement in force; raise it when the rules for places or the licence words change. Version 2 says the note is published with the place. |
 | `PLACE_AGREEMENT_MIN` | `1` | The oldest place agreement still taken, for phones on an older app, which can only show the rules they were built with. From 1 to `PLACE_AGREEMENT`. |

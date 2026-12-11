@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"interestingrocks/internal/api"
+	"interestingrocks/internal/photo"
 	"interestingrocks/internal/review"
 	"interestingrocks/internal/store"
 	"interestingrocks/internal/testutil"
@@ -443,8 +444,8 @@ func seedPhotos(h *testutil.Harness, email, state string, n int, report string, 
 }
 
 func TestPhotos_Limits(t *testing.T) {
-	t.Run("SV-PHOTO-07 limits: four per visit log, 20 a day, 200 in all, 30 pending, two uploads at once and one per account [REQ-22]", func(t *testing.T) {
-		h := photosOn(t)
+	t.Run("SV-PHOTO-07 limits: four per visit log, 20 a day, 200 in all, 30 pending, eight uploads received at once and one per account [REQ-22]", func(t *testing.T) {
+		h := photosOn(t, map[string]string{"MAX_INFLIGHT": "64"}) // nine requests at once from the harness's one address
 		d := rkAccount(h, alice)
 		file := plainJPEG(t)
 		visit := photoID(900)
@@ -500,9 +501,15 @@ func TestPhotos_Limits(t *testing.T) {
 			t.Fatalf("31st pending: %d %s", r.Status, r.Raw)
 		}
 
-		// Uploads at once: two in the server, one per account; the third is 503 busy with Retry-After 30.
-		accounts := []testutil.Device{rkAccount(h, "u1@example.org"), rkAccount(h, "u2@example.org"), rkAccount(h, "u3@example.org")}
-		entered := make(chan struct{}, 4)
+		// Uploads received at once: eight in the server (photo.MaxReceiving), one per account; the ninth is 503 busy
+		// with Retry-After 30 (review 4, S5: it was two, held while the file arrived).
+		var accounts []testutil.Device
+		for i := 1; i <= photo.MaxReceiving+1; i++ {
+			h.Clock.Advance(3 * time.Minute) // the limits on registering devices and signing in, from the harness's one address
+			accounts = append(accounts, rkAccount(h, fmt.Sprintf("u%d@example.org", i)))
+		}
+		held := photo.MaxReceiving
+		entered := make(chan struct{}, held+2)
 		release := make(chan struct{})
 		restore := api.SetPhotoUploadHook(func() {
 			entered <- struct{}{}
@@ -510,23 +517,24 @@ func TestPhotos_Limits(t *testing.T) {
 		})
 		defer restore()
 		var wg sync.WaitGroup
-		results := make([]*testutil.Response, 2)
-		for i := range 2 {
+		results := make([]*testutil.Response, held)
+		for i := range held {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
 				results[i] = upload(h, accounts[i].Token, photoRec(60+i, file), file)
 			}()
 		}
-		<-entered
-		<-entered
+		for range held {
+			<-entered
+		}
 		for _, c := range []struct {
 			who string
 			tok string
-		}{{"a third account", accounts[2].Token}, {"the first account again", accounts[0].Token}} {
+		}{{"a ninth account", accounts[held].Token}, {"the first account again", accounts[0].Token}} {
 			r := upload(h, c.tok, photoRec(70, file), file)
 			if r.Status != 503 || r.Str("error") != "busy" || r.Header.Get("Retry-After") != "30" {
-				t.Errorf("%s while two upload: %d %s", c.who, r.Status, r.Raw)
+				t.Errorf("%s while eight upload: %d %s", c.who, r.Status, r.Raw)
 			}
 		}
 		close(release)
@@ -537,7 +545,7 @@ func TestPhotos_Limits(t *testing.T) {
 			}
 		}
 		restore()
-		if r := upload(h, accounts[2].Token, photoRec(70, file), file); r.Status != 201 {
+		if r := upload(h, accounts[held].Token, photoRec(70, file), file); r.Status != 201 {
 			t.Fatalf("after them: %d %s", r.Status, r.Raw)
 		}
 	})
@@ -562,7 +570,8 @@ func TestPhotos_Limits(t *testing.T) {
 
 	t.Run("SV-PHOTO-08 the disk budget and the free-space floor: 503 photos_full with Retry-After 21600, nothing written, the temporary file gone, one log line a day [REQ-22]", func(t *testing.T) {
 		file := plainJPEG(t)
-		for _, env := range []map[string]string{{"PHOTO_BUDGET_MB": "3"}, {"PHOTO_MIN_FREE_MB": "999999999"}} {
+		room := photo.BudgetRoomMB // 88 MB since review 4 (S5): eight files being received and their copies; it was 3
+		for _, env := range []map[string]string{{"PHOTO_BUDGET_MB": fmt.Sprint(room)}, {"PHOTO_MIN_FREE_MB": "999999999"}} {
 			h := photosOn(t, env)
 			d := rkAccount(h, alice)
 			for i := 1; i <= 2; i++ {
@@ -588,15 +597,15 @@ func TestPhotos_Limits(t *testing.T) {
 				t.Fatalf("%v: %d log lines on the next day, want two", env, n)
 			}
 		}
-		// Under the budget by the room of one more upload: accepted.
-		h := photosOn(t, map[string]string{"PHOTO_BUDGET_MB": "4"})
+		// Under the budget by the room of the uploads in progress: accepted.
+		h := photosOn(t, map[string]string{"PHOTO_BUDGET_MB": fmt.Sprint(room + 1)})
 		d := rkAccount(h, alice)
 		if r := upload(h, d.Token, photoRec(1, file), file); r.Status != 201 {
-			t.Fatalf("4 MB budget, empty: %d %s", r.Status, r.Raw)
+			t.Fatalf("%d MB budget, empty: %d %s", room+1, r.Status, r.Raw)
 		}
 		h.MustExec("UPDATE photos SET disk_bytes = ?", 1<<20)
 		if r := upload(h, d.Token, photoRec(2, file), file); r.Status != 503 {
-			t.Fatalf("1 MB used of 4: %d %s", r.Status, r.Raw)
+			t.Fatalf("1 MB used of %d: %d %s", room+1, r.Status, r.Raw)
 		}
 	})
 }

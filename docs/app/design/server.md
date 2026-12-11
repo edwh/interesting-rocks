@@ -39,7 +39,8 @@ server/
     review/       queue, decisions, mute, corrections table, Export
     suggest/      model, validate, store
     privacy/      ExportAccount, DeleteAccount
-    photo/        photos from people (photos.md): the upload record's checks, the JPEG check, pixel limits, EXIF orientation,
+    photo/        photos from people (photos.md): the upload record's checks, the JPEG check, pixel limits, the walk of the
+                  segments that bounds a decode's memory and scans, EXIF orientation,
                   area-average scaling, the two copies with no metadata (one decode at a time), the photos store, the files,
                   the review queue and decisions, reports of photos, and the photo prune
     places/       new places proposed by people (new-places.md): the proposal record's checks and canonical form, the
@@ -323,7 +324,9 @@ router then wrappers then handler.
   for `/data/` call `http.ResponseController.SetWriteDeadline` for 10 minutes and `SetReadDeadline` for the request only.
 - Every handler gets a context with a 20 s deadline (data files excepted); store calls take it.
 - A route may declare its own `ReadTime` (only the photo upload E29 does: 120 s): its body may take that long to arrive instead
-  of 10 s, and its handler deadline and write deadline grow by as much (`photos.md` 6.2).
+  of 10 s, and its handler deadline and write deadline grow by as much (`photos.md` 6.2). The upload also ends a body that sends
+  no byte for 15 s: before each read of the body it moves the read deadline (`http.ResponseController.SetReadDeadline`) to 15 s
+  ahead, never past the 120 s, and once the file is in it moves it to the handler's own deadline (review 4, S5).
 - Graceful stop: on SIGINT or SIGTERM stop accepting, wait up to 20 s, close the pools, exit 0.
 - Body reading: `http.MaxBytesReader` with the endpoint's cap, one JSON value, trailing data is 400 `bad_request`; `Content-Type` must be JSON on POST bodies.
 - Log line (one per request, `slog` JSON to stderr): `ts`, `req` id, `method`, `path` (never the query string), `status`, `ms`, `bytes`, `dev` (device id when known),
@@ -848,7 +851,7 @@ Environment variables only; no values here. Lists are comma separated. Booleans 
 | `ROCKS_TEST_UNLIMITED` | empty | `1` switches every rate limit off, for the browser harness (every test is a new install from one address). Only read when `ROCKS_ENV=test`; refused otherwise. |
 | `PHOTOS_ENABLED` | empty | `1` switches photos from people on (`photos.md`; api.md 18). Empty: E29 to E38 (`/rules` included) are 404, E03 has no `features`, `/review` has no photo tabs, the review notice counts no photos and writes no photo state, `PHOTO_DIR` is not touched, the photo prune step does nothing, a deletion leaves photo files alone and E19 has `photos` only for an account still holding some. On with an empty `REVIEWER_EMAILS`: one warning. |
 | `PHOTO_DIR` | `$STATE_DIR/photos` | `files/` holds the two copies of each photo, `tmp/` the uploads while their request runs. Made with mode 0700 and checked writable at start when photos are on. Not in the database backup (`photos.md` 6.7). |
-| `PHOTO_BUDGET_MB` | `2000` | All copies (`SUM(photos.disk_bytes)`) plus 3 MB must stay under it, else uploads are 503 `photos_full`. |
+| `PHOTO_BUDGET_MB` | `2000` | All copies (`SUM(photos.disk_bytes)`) plus 88 MB (eight uploads being received, a file of at most 8 MB and its copies each) must stay under it, else uploads are 503 `photos_full`. |
 | `PHOTO_MIN_FREE_MB` | `2048` | The file system of `PHOTO_DIR` must keep this free (`statfs`), else uploads are 503 `photos_full`. |
 | `PHOTO_AGREEMENT` | `1` | The version of the photo agreement in force; a record naming another is 422 `agreement_outdated`. Under 1 is refused. |
 | `PLACES_ENABLED` | empty | `1` switches new places on (`new-places.md`; api.md 19). Empty: E39 to E44 are 404, E03 does not name `places`, `/review` has no New places tab, the review notice counts no places and writes no place state, the place prune step does nothing, and E19 has `places` only for an account still holding some. The export writes `places` and `removed` whenever there are some, whatever the setting (accepted places left from a time places were on are still published), and with none the file is what it was. A deletion deletes or releases proposals either way. On with an empty `REVIEWER_EMAILS`: one warning. |
@@ -856,7 +859,7 @@ Environment variables only; no values here. Lists are comma separated. Booleans 
 | `PLACE_AGREEMENT_MIN` | `1` | The oldest place agreement still taken: a proposal naming a version outside `PLACE_AGREEMENT_MIN` to `PLACE_AGREEMENT` is 422 `agreement_outdated`. A phone on an older app can only show the rules it was built with; the review page does not offer the note of a place sent under version 1 as its description. Under 1, or over `PLACE_AGREEMENT`, is refused. |
 | `COMMENTS_ENABLED` | empty | `1` switches comments on a place on (`comments.md`; api.md 20). Empty: E45 to E52 are 404, E03 does not name `comments`, `/review` has no Comments tab, `/rules` has no part for comments, the review notice counts no comments and writes no comment state, the comment prune step does nothing, and E19 has `comments` only for an account still holding some. A deletion deletes comments either way. On with an empty `REVIEWER_EMAILS`: one warning. |
 | `COMMENT_AGREEMENT` | `1` | The version of the comment agreement in force; a comment naming another is 422 `agreement_outdated`. Under 1 is refused. |
-| `MAX_PHOTO_UPLOADS` | `2` | Photo uploads at once in the server (one per account); more are 503 `busy`. Decoding is one at a time whatever it is. Under 1 is refused. |
+| `MAX_PHOTO_UPLOADS` | `2` | Photo uploads made into copies and stored at once, once their file has arrived; the others wait their turn. Receiving is apart: 8 uploads at once in the server and one per account, more are 503 `busy` (a constant, `photo.MaxReceiving`; review 4, S5). Decoding is one at a time whatever it is. Under 1 is refused. |
 | `GOMEMLIMIT`, `GOMAXPROCS` | set in the unit | Runtime settings. |
 
 Start-up refusals (each a test, `TestConfig_Refusals`): missing or non-https `PUBLIC_URL` in production; non-loopback `LISTEN` without the allow flag; `SMTP_TLS=none` for a non-loopback `SMTP_ADDR`; `MAIL_FROM` missing with SMTP; a file mailer in production; the review-address rules (S-35);
