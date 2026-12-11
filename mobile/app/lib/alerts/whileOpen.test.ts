@@ -233,11 +233,12 @@ describe('while-open mode', () => {
       const r = rig({ settings: { includeVehicles } })
       await r.w.start()
       const seen = [r.w.quietForSpeed, ...(await drive(r)), await step(r, 250, 13, 500)]
-      // parked 300 m from the well, then walking towards it at 1.5 m/s: 75 m after 10 steps, 82.5 m after 11
+      // parked 300 m from the well, then walking towards it at 1.5 m/s; the walk can begin at the first step (its smoothed
+      // speed still over the gate): 75 m from there at k = 11, 82.5 m at k = 12
       const before = r.cards.length
-      for (let k = 1; k <= 11; k++) seen.push(await step(r, 300 - 7.5 * k, 1.5))
+      for (let k = 1; k <= 12; k++) seen.push(await step(r, 300 - 7.5 * k, 1.5))
       const told = r.cards.length - before
-      for (let k = 12; k <= 30 && r.cards.length === before; k++) await step(r, 300 - 7.5 * k, 1.5)
+      for (let k = 13; k <= 30 && r.cards.length === before; k++) await step(r, 300 - 7.5 * k, 1.5)
       const cards = r.cards.length - before
       r.w.stop()
       seen.push(r.w.quietForSpeed)
@@ -246,14 +247,14 @@ describe('while-open mode', () => {
     }
     const quiet = await run(false)
     expect(quiet.seen.slice(0, 7)).toEqual([false, true, true, true, true, true, true]) // the gate, then the latch, then the coarse fix
-    expect(quiet.seen.slice(7, 17).every((q) => q)).toBe(true) // ten walking steps, 75 m
+    expect(quiet.seen.slice(7, 18).every((q) => q)).toBe(true) // eleven walking steps, 75 m from where the walk began
     expect(quiet.seen.slice(-2)).toEqual([false, false]) // 82.5 m walked; then stopped
     expect(quiet.cards).toBe(1) // the well is told on the way in, the line long gone
     const allowed = await run(true)
     expect(allowed.seen.every((q) => !q)).toBe(true)
   })
 
-  it('AU-ALERT-113 the switch changed while the driving line shows takes effect at once through the real engine, and a new start of watching empties the latch (review 5, L5) [REQ-12] [REQ-21]', async () => {
+  it('AU-ALERT-113 the switch changed while the driving line shows takes effect at once through the real engine; the app hidden two minutes keeps the latch, five minutes empty it (review 5, L5 and M4) [REQ-12] [REQ-21]', async () => {
     const r = rig()
     await r.w.start()
     await drive(r)
@@ -265,9 +266,14 @@ describe('while-open mode', () => {
     r.settings.includeVehicles = false // and on again: the drive is still known
     await r.w.reload()
     expect(r.w.quietForSpeed).toBe(true)
-    // the app hidden and shown again two minutes on, at the well: nothing was seen in between, so it is told at once
+    // the app hidden two minutes (a call at the lights): the drive is still known, so it stays quiet
     r.w.stop()
     r.clock.advance(120_000)
+    await r.w.start()
+    expect(r.w.quietForSpeed).toBe(true)
+    // hidden five minutes by the wall clock and shown again at the well: the state is emptied, so it is told at once
+    r.w.stop()
+    r.clock.advance(300_000)
     await r.w.start()
     expect(r.w.quietForSpeed).toBe(false)
     await step(r, 60, 1)
