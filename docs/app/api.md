@@ -886,12 +886,13 @@ contain, their names and the manifest fields are owned by `data.md`; this sectio
 | Content-Type | `.json` as `application/json`; `.gz` as `application/gzip`; `.db`, `.bin` as `application/octet-stream`; others 404. Never `Content-Encoding`. The bytes served are the bytes on disk. |
 | Ranges | `Accept-Ranges: bytes`; `Range` and `If-Range` supported so a download resumes. |
 | Validators | strong `ETag` (SHA-256 of the file, computed once and kept until the modification time changes), `Last-Modified`, `Content-Length`; `If-None-Match` gives 304. |
-| Caching | `manifest.json`: `Cache-Control: no-cache`. Any other file: `public, max-age=31536000, immutable` (names carry the version). |
+| Caching | `manifest.json`, `routing.json` and `ads.json`: `Cache-Control: no-cache`, with the same `ETag` and `Last-Modified`, so a client asks again each time and gets 304 when nothing changed (the last two change in place with no version in their names: `routing.json` is the switch for trip planning, decision I-56). Any other file: `public, max-age=31536000, immutable` (names carry the version). |
 | CORS | `Access-Control-Allow-Origin: *` for `GET` and `HEAD` (public data, no credentials). |
 | Limits | 6 concurrent downloads; each may take up to 10 minutes; per client address 20 requests per minute; the global in-flight cap does not apply to downloads. |
 
 Tests: `TestData_ServesManifestNoCache`, `TestData_RangeResume`, `TestData_NoTraversal` (`..`, encoded slashes, backslash, absolute path, link out of the folder),
-`TestData_NoContentEncodingOnGzip`, `TestData_ImmutableOnVersionedFiles`, `TestData_Etag304`, `TestData_UnknownExtension404`, `TestData_DownloadsCapped`.
+`TestData_NoContentEncodingOnGzip`, `TestData_ImmutableOnVersionedFiles`, `TestData_Etag304`, `TestData_UnknownExtension404`, `TestData_DownloadsCapped`;
+SV-DATA-24 for `routing.json` and `ads.json` (and that no other name changed).
 
 ## 15. E27 `GET /.well-known/assetlinks.json`
 

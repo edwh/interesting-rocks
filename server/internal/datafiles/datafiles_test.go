@@ -117,7 +117,7 @@ func TestServe(t *testing.T) {
 		}
 	})
 
-	t.Run("SV-DATA-05 TestData_ImmutableOnVersionedFiles: every file but the manifest is cached for a year, immutable [REQ-05]", func(t *testing.T) {
+	t.Run("SV-DATA-05 TestData_ImmutableOnVersionedFiles: every file but the manifest, routing.json and ads.json (SV-DATA-24) is cached for a year, immutable [REQ-05]", func(t *testing.T) {
 		f := New(dataDir(t), 6)
 		for _, n := range []string{dbName, "points-1.bin"} {
 			rec, _ := serve(t, f, "GET", n, nil)

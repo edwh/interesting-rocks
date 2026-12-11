@@ -48,8 +48,13 @@ var contentTypes = map[string]string{
 	".bin":  "application/octet-stream",
 }
 
-// Manifest is the one file that changes in place; every other file's name carries its version.
+// Manifest is the data file that changes in place; every other data file's name carries its version.
 const Manifest = "manifest.json"
+
+// fresh names the files served no-cache, so a client asks again each time and gets 304 when nothing changed: the
+// manifest, and the two small files that change in place with no version in their names, routing.json (the
+// switch for trip planning, trips.md 2.2, decision I-56) and ads.json. Every other name is immutable for a year.
+var fresh = map[string]bool{Manifest: true, "routing.json": true, "ads.json": true}
 
 type etagEntry struct {
 	mod  time.Time
@@ -201,7 +206,7 @@ func (f *Files) ServeFor(w http.ResponseWriter, r *http.Request, name, client st
 	h.Set("Content-Type", ctype)
 	h.Set("ETag", tag)
 	h.Set("Accept-Ranges", "bytes")
-	if name == Manifest {
+	if fresh[name] {
 		h.Set("Cache-Control", "no-cache")
 	} else {
 		h.Set("Cache-Control", "public, max-age=31536000, immutable")
