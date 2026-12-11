@@ -542,3 +542,6 @@ App Store Connect:
   for each account and not for the phone."
 - **What's new**: as quoted in `ios-release.md`.
 
+Version 0.6.1 with build 60100.370 was submitted for review at 02:05:01 UTC on 11 December 2026, to be released
+automatically (`ios-release.md`). Apple found nothing missing when the version was added to the submission. The
+review notes are 3,927 characters of the 4,000 allowed: the next paragraph added to them needs room made first.

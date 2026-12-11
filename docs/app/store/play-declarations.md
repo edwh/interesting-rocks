@@ -701,4 +701,3 @@ It adds no feature, no permission and no kind of data. No answer in the Console 
   what stays hidden on a phone that two people use, and that the credit name and the agreement are each person's
   own; and what Android's backup can keep. Those words describe what the app and server already did and the
   corrections of this version; nothing new is collected.
-
