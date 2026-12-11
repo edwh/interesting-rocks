@@ -168,7 +168,7 @@ async function addPhoto(source: CaptureSource): Promise<void> {
   }
   capturing.value = true
   try {
-    if ((await ensureAgreement(prefs, openAgreement)) === null) return
+    if ((await ensureAgreement(prefs, access.accountId(), openAgreement)) === null) return
     mockFix.value = await readMock()
     const p = await capturePhoto(source, {
       capture,
@@ -224,7 +224,7 @@ async function queueDraftPhotos(s: DraftState): Promise<void> {
   if (list.length === 0 || outbox === null || pl === null || !photosOn.value) return
   const agreement = await prefs.get<unknown>(AGREEMENT_PREF, null)
   const failed =
-    needsAgreement(agreement)
+    needsAgreement(agreement, access.accountId())
       ? list.map((p) => p.id)
       : await queuePhotos(outbox, list, { report: { id: s.id, day: s.day, place: { id: pl.id, layer: pl.layer, name: pl.name, pos: pl.pos } }, agreement: agreement as PhotoAgreement }, log)
   if (failed.length > 0) ui.toast(t('photo.read_failed'))

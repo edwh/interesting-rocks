@@ -15,7 +15,7 @@ import { ServerClient, createServerApi } from '@rocks/core/server'
 import type { ServerApi } from '@rocks/core/server'
 import { PhotoOutbox } from '@rocks/core/photos'
 import { PlaceOutbox } from '@rocks/core/proposals'
-import { CommentOutbox } from '@rocks/core/comments'
+import { CommentOutbox, forgetAgreements } from '@rocks/core/comments'
 import { CommentsJob, DEFAULT_SYNC_DELAYS, DeviceJob, OutboxJob, PhotosJob, PlacesJob, SyncEngine } from '@rocks/core/sync'
 import type { SyncDelays } from '@rocks/core/sync'
 import { DEVICE_ID_KEY } from '../adapters/storage/user'
@@ -499,6 +499,12 @@ export class AccountSide {
         await this.comments.forgetAccount(gone)
       } catch (e) {
         log.warn('account', 'the comments of the deleted account could not be deleted here', { error: errText(e) })
+      }
+      // its agreements to the rules for photos, comments and places, and the name in them, are its own (review 4, A2)
+      try {
+        await forgetAgreements(this.d.services.prefs, gone)
+      } catch (e) {
+        log.warn('account', 'the agreements of the deleted account could not be deleted here', { error: errText(e) })
       }
     }
     try {

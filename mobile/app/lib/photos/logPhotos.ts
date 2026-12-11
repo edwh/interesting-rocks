@@ -21,11 +21,19 @@ export interface LogPhotoView {
 /** At most this many photos to one visit log (photos.md section 2 step 1). */
 export const MAX_LOG_PHOTOS = 4
 
-/** The agreement kept on the phone when it still holds; else the agreement screen's answer (null: "Not now"). */
-export async function ensureAgreement(prefs: Pick<Prefs, 'get'>, open: () => Promise<PhotoAgreement | null>): Promise<PhotoAgreement | null> {
+/**
+ * The agreement kept on the phone when it is the signed-in account's and still holds (review 4, A2: another account's, or one
+ * of no account, counts as absent); else the agreement screen's answer (null: "Not now").
+ */
+export async function ensureAgreement(prefs: Pick<Prefs, 'get'>, account: string | null, open: () => Promise<PhotoAgreement | null>): Promise<PhotoAgreement | null> {
+  const kept = await keptAgreement(prefs, account)
+  return kept ?? open()
+}
+
+/** The signed-in account's photo agreement when it holds, else null: what a photo may be queued under. */
+export async function keptAgreement(prefs: Pick<Prefs, 'get'>, account: string | null): Promise<PhotoAgreement | null> {
   const kept = await prefs.get<unknown>(AGREEMENT_PREF, null)
-  if (!needsAgreement(kept)) return kept as PhotoAgreement
-  return open()
+  return needsAgreement(kept, account) ? null : (kept as PhotoAgreement)
 }
 
 /** The words under one thumbnail: which position goes with it, or that none does. */

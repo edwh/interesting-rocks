@@ -9,17 +9,23 @@ import { changeCreditName, readCreditName } from '@rocks/core/comments'
 import { checkCredit } from '@rocks/core/photos'
 import { t } from '@rocks/core/text'
 import { useServices } from '~/composables/useServices'
+import { useAccountStore } from '~/stores/account'
 import AcctButton from './AcctButton.vue'
 
 const { prefs, log } = useServices()
+const account = useAccountStore()
+/** The syncId of the account signed in now, or null. */
+const accountId = (): string | null => account.current()?.account()?.syncId ?? null
 const uid = useId()
 const name = ref<string | null>(null)
 const editing = ref(false)
 const typed = ref('')
 const tried = ref(false)
 
+// Only the signed-in account's name is shown and changed (review 4, A2): another account's agreement, or one of no account,
+// shows no name until this person has chosen one.
 onMounted(async () => {
-  name.value = await readCreditName(prefs)
+  name.value = await readCreditName(prefs, accountId())
 })
 
 function change(): void {
@@ -31,7 +37,7 @@ async function done(): Promise<void> {
   tried.value = true
   if (!checkCredit(typed.value).ok || name.value === null) return
   try {
-    const r = await changeCreditName(prefs, typed.value)
+    const r = await changeCreditName(prefs, typed.value, accountId())
     if (!r.ok) return
     name.value = r.credit
     editing.value = false

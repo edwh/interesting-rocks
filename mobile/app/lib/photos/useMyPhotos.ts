@@ -6,6 +6,7 @@
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { MyPhotoRow } from '@rocks/core/ports'
 import { AGREEMENT_PREF, photoRecordOf, photoStatus, type PhotoShown } from '@rocks/core/photos'
+import { keptName } from '@rocks/core/comments'
 import { t } from '@rocks/core/text'
 import { SERVICES_KEY } from '~/composables/useServices'
 import { ACCOUNT_ACCESS_KEY } from '~/lib/account/access'
@@ -118,9 +119,10 @@ export function useMyPhotos(filter: () => OwnPhotoFilter) {
   watch([on, () => JSON.stringify(filter())], () => void load(), { immediate: true })
   onMounted(() => {
     void services?.prefs
-      .get<{ name?: unknown } | null>(AGREEMENT_PREF, null)
+      .get<unknown>(AGREEMENT_PREF, null)
       .then((a) => {
-        agreedName = typeof a?.name === 'string' ? a.name : ''
+        // the signed-in account's name only (review 4, A2): another account's, or one of no account, is not this person's
+        agreedName = keptName(a, access?.accountId() ?? null) ?? ''
       })
       .catch(() => undefined)
     if (on.value) access?.photos?.askForNews()

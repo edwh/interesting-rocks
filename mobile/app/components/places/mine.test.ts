@@ -155,7 +155,7 @@ describe('Your places, Added by you (CT-PLACE-05)', () => {
 
 async function card(row: ReturnType<typeof myRow>, o: { agreed?: boolean } = {}) {
   const { app, outbox } = await container([row])
-  if (o.agreed) await app.services.prefs.set(PLACE_AGREEMENT_PREF, makePlaceAgreement(app.clock.now()))
+  if (o.agreed) await app.services.prefs.set(PLACE_AGREEMENT_PREF, makePlaceAgreement(app.clock.now(), app.access.accountId() ?? 'acct-test'))
   const w = keep(mount(PlaceCardSheet, { props: { placeId: `ir-${row.clientId}` }, ...app.mountOptions }))
   await settle()
   return { app, w, outbox }
@@ -251,7 +251,7 @@ describe('the proposal\'s own card (CT-PLACE-05)', () => {
     const ui = useUiStore()
     await vi.waitFor(() => expect(ui.layers.at(-1)).toMatchObject({ kind: LAYER.AGREE, props: { topic: 'places' } }))
     const agree = ui.layers.at(-1)!.props.onAnswer as (a: unknown) => void
-    agree(makePlaceAgreement(5))
+    agree(makePlaceAgreement(5, 'acct-test'))
     await settle()
     expect(outbox.added).toHaveLength(1)
     expect(outbox.added[0]!.id).not.toBe(CID.a)

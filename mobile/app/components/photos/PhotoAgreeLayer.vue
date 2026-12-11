@@ -4,9 +4,11 @@
 // phone (ir.photos.agreement: version, time, name) and answers with it, so the camera or the picker opens next; "Not now",
 // the back arrow and the Back button answer null, and nothing is added.
 // One name for photos and comments (comments.md 2.3, decision I-49): the field is prefilled from either agreement, and "I agree"
-// writes the name into the other agreement too when it exists (core agreeToPhotos, agreeToComments).
+// writes the name into the other agreement too when it exists (core agreeToPhotos, agreeToComments). Both are the signed-in
+// account's: a record of another account, or of none, is neither prefilled from nor written into (review 4, A2).
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { AGREEMENT_PREF, type PhotoAgreement as Agreement } from '@rocks/core/photos'
+import { AGREEMENT_PREF, ownAgreement, type PhotoAgreement as Agreement } from '@rocks/core/photos'
+import { useAccountAccess } from '~/lib/account/access'
 import { COMMENT_AGREEMENT_PREF, agreeToComments, agreeToPhotos, creditNamePrefill, type CommentAgreement } from '@rocks/core/comments'
 import { t } from '@rocks/core/text'
 import FullLayer from '~/components/ui/FullLayer.vue'
@@ -25,6 +27,7 @@ const forPlaces = props.topic === 'places'
 const forComments = props.topic === 'comments'
 const placeAnswer = props.onAnswer as ((a: PlaceAgreement | null) => void) | undefined
 const { prefs, clock, config, log } = useServices()
+const access = useAccountAccess()
 
 const name = ref('')
 const changed = ref(false)
@@ -34,11 +37,14 @@ const rulesUrl = config.serverUrl.trim() === '' ? null : `${config.serverUrl.rep
 
 onMounted(async () => {
   if (forPlaces) return
+  // Only the signed-in account's records count (review 4, A2): another account's, or one of no account, prefills nothing and
+  // is no sign that the rules changed.
+  const account = access.accountId()
   const photo = await prefs.get<unknown>(AGREEMENT_PREF, null)
   const comment = await prefs.get<unknown>(COMMENT_AGREEMENT_PREF, null)
-  name.value = creditNamePrefill(photo, comment)
+  name.value = creditNamePrefill(photo, comment, account)
   // an agreement of this kind kept under an older version: the rules changed
-  const own = (forComments ? comment : photo) as { version?: unknown } | null
+  const own = ownAgreement(forComments ? comment : photo, account)
   changed.value = typeof own?.version === 'number'
 })
 
@@ -49,9 +55,12 @@ function answer(a: Agreement | CommentAgreement | null): void {
 }
 
 async function agree(credit: string): Promise<void> {
+  // "I agree" is recorded for the account signed in; with nobody signed in nothing is recorded (the ways in ask for sign-in first)
+  const account = access.accountId()
+  if (account === null) return
   busy.value = true
   try {
-    const made = forComments ? await agreeToComments(prefs, credit, clock.now()) : await agreeToPhotos(prefs, credit, clock.now())
+    const made = forComments ? await agreeToComments(prefs, credit, clock.now(), account) : await agreeToPhotos(prefs, credit, clock.now(), account)
     if (!made.ok) return
     answer(made.agreement)
     emit('close')

@@ -29,7 +29,7 @@ const photo = (): CaptureResult => ({
 
 async function setUp(): Promise<StoreEnv> {
   const env = await makeStoreEnv({ photos: true })
-  await env.services.prefs.set(AGREEMENT_PREF, { version: PHOTO_AGREEMENT_VERSION, atMs: env.fakes.clock.now() - 1000, name: 'Jo Bloggs' })
+  await env.services.prefs.set(AGREEMENT_PREF, { version: PHOTO_AGREEMENT_VERSION, atMs: env.fakes.clock.now() - 1000, name: 'Jo Bloggs', account: env.access.accountId() })
   return env
 }
 async function showLog(env: StoreEnv): Promise<VueWrapper> {

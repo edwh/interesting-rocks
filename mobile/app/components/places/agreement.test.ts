@@ -44,7 +44,7 @@ describe('the agreement for places (CT-PLACE-01)', () => {
     const { env, w, onAnswer } = await open()
     await w.get('[data-testid=place-agree-yes]').trigger('click')
     await flushPromises()
-    const kept = { version: PLACE_AGREEMENT_VERSION, atMs: env.fakes.clock.now() }
+    const kept = { version: PLACE_AGREEMENT_VERSION, atMs: env.fakes.clock.now(), account: env.access.accountId() }
     expect(await env.services.prefs.get(PLACE_AGREEMENT_PREF, null)).toEqual(kept)
     expect(onAnswer).toHaveBeenCalledTimes(1)
     expect(onAnswer).toHaveBeenCalledWith(kept)
@@ -67,17 +67,17 @@ describe('the agreement for places (CT-PLACE-01)', () => {
 
   it('CT-PLACE-01 an agreement of an older version is asked again, headed by the words that the rules changed [REQ-23]', async () => {
     const env = await makeStoreEnv({ places: true })
-    await env.services.prefs.set(PLACE_AGREEMENT_PREF, { version: PLACE_AGREEMENT_VERSION - 1, atMs: 1 })
+    await env.services.prefs.set(PLACE_AGREEMENT_PREF, { version: PLACE_AGREEMENT_VERSION - 1, atMs: 1, account: env.access.accountId() })
     const ui = useUiStore()
     void startAddPlace({ ui, access: env.access, prefs: env.services.prefs })
     await vi.waitFor(() => expect(ui.layers.at(-1)).toMatchObject({ kind: LAYER.AGREE, props: { topic: 'places' } }))
-    const { w } = await open({ version: PLACE_AGREEMENT_VERSION - 1, atMs: 1 })
+    const { w } = await open({ version: PLACE_AGREEMENT_VERSION - 1, atMs: 1, account: env.access.accountId() })
     expect(w.get('[data-testid=place-agree-changed]').text()).toBe(t('place_agree.changed'))
   })
 
   it('CT-PLACE-01 a current agreement is not asked again: pick mode opens at once [REQ-23]', async () => {
     const env = await makeStoreEnv({ places: true })
-    await env.services.prefs.set(PLACE_AGREEMENT_PREF, { version: PLACE_AGREEMENT_VERSION, atMs: 5 })
+    await env.services.prefs.set(PLACE_AGREEMENT_PREF, { version: PLACE_AGREEMENT_VERSION, atMs: 5, account: env.access.accountId() })
     const ui = useUiStore()
     expect(await startAddPlace({ ui, access: env.access, prefs: env.services.prefs })).toBe('picking')
     expect(ui.has(LAYER.AGREE)).toBe(false)

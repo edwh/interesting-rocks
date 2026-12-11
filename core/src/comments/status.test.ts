@@ -25,6 +25,8 @@ import {
   type CommentStatusRow,
 } from './status'
 
+/** The account signed in (its syncId): every agreement is that account's (review 4, A2). */
+const A = 'sync-a'
 const err = (o: Record<string, unknown>): string => JSON.stringify({ at: 1, ...o })
 function row(o: Partial<CommentStatusRow> = {}): CommentStatusRow {
   return { state: 'sent', serverState: null, reason: null, lastError: null, credit: 'Jo Bloggs', ...o }
@@ -95,51 +97,51 @@ describe('the words of a person\'s own comment (comments.md 2.6, 2.8, 2.9; ux.md
 
 describe('the agreement for comments and the one credit name (comments.md 2.3, decision I-49)', () => {
   it('CU-COMMENT-02 needsCommentAgreement: nothing kept, unreadable, an older version, no time or a refused name asks again; "I agree" records version, time and name [REQ-22][REQ-13]', () => {
-    const ok = { version: COMMENT_AGREEMENT_VERSION, atMs: 5, name: 'Jo Bloggs' }
-    expect(needsCommentAgreement(ok)).toBe(false)
+    const ok = { version: COMMENT_AGREEMENT_VERSION, atMs: 5, name: 'Jo Bloggs', account: A }
+    expect(needsCommentAgreement(ok, A)).toBe(false)
     for (const bad of [null, 'yes', [], { ...ok, version: 0 }, { ...ok, version: 1.5 }, { ...ok, atMs: 0 }, { ...ok, name: undefined }, { ...ok, name: 'me@x.org' }, { ...ok, name: ' Jo ' }]) {
-      expect(needsCommentAgreement(bad), JSON.stringify(bad)).toBe(true)
+      expect(needsCommentAgreement(bad, A), JSON.stringify(bad)).toBe(true)
     }
-    expect(needsCommentAgreement(ok, COMMENT_AGREEMENT_VERSION + 1)).toBe(true)
-    expect(makeCommentAgreement('  Jo Bloggs ', 9)).toEqual({ ok: true, agreement: { version: COMMENT_AGREEMENT_VERSION, atMs: 9, name: 'Jo Bloggs' } })
-    expect(makeCommentAgreement('J', 9)).toEqual({ ok: false, reason: 'bad_length' })
+    expect(needsCommentAgreement(ok, A, COMMENT_AGREEMENT_VERSION + 1)).toBe(true)
+    expect(makeCommentAgreement('  Jo Bloggs ', 9, A)).toEqual({ ok: true, agreement: { version: COMMENT_AGREEMENT_VERSION, atMs: 9, name: 'Jo Bloggs', account: A } })
+    expect(makeCommentAgreement('J', 9, A)).toEqual({ ok: false, reason: 'bad_length' })
     expect(COMMENT_AGREEMENT_PREF).toBe('ir.comments.agreement')
   })
 
   it('CU-COMMENT-02 the name is prefilled from the photo agreement, written to both by "I agree" on either, and Account\'s change writes both [REQ-22][REQ-13]', async () => {
-    const photo = { version: 1, atMs: 100, name: 'Rock Fan' }
+    const photo = { version: 1, atMs: 100, name: 'Rock Fan', account: A }
     // prefill: the photo agreement's name first, then the comment agreement's, else empty
-    expect(creditNamePrefill(photo, null)).toBe('Rock Fan')
-    expect(creditNamePrefill(null, { version: 1, atMs: 1, name: 'Jo Bloggs' })).toBe('Jo Bloggs')
-    expect(creditNamePrefill({ name: 'bad@name' }, null)).toBe('')
-    expect(creditNamePrefill(null, null)).toBe('')
+    expect(creditNamePrefill(photo, null, A)).toBe('Rock Fan')
+    expect(creditNamePrefill(null, { version: 1, atMs: 1, name: 'Jo Bloggs', account: A }, A)).toBe('Jo Bloggs')
+    expect(creditNamePrefill({ name: 'bad@name', account: A }, null, A)).toBe('')
+    expect(creditNamePrefill(null, null, A)).toBe('')
 
     // a person who sends photos: agreeing to comments keeps one name, written to both; the photo agreement keeps its version and time
     const prefs = new MemoryPrefs()
     await prefs.set(AGREEMENT_PREF, photo)
-    expect(await readCreditName(prefs)).toBe('Rock Fan')
-    expect(await agreeToComments(prefs, ' Rocky ', 200)).toEqual({ ok: true, agreement: { version: COMMENT_AGREEMENT_VERSION, atMs: 200, name: 'Rocky' } })
-    expect(await prefs.get(COMMENT_AGREEMENT_PREF, null)).toEqual({ version: COMMENT_AGREEMENT_VERSION, atMs: 200, name: 'Rocky' })
-    expect(await prefs.get(AGREEMENT_PREF, null)).toEqual({ version: 1, atMs: 100, name: 'Rocky' })
+    expect(await readCreditName(prefs, A)).toBe('Rock Fan')
+    expect(await agreeToComments(prefs, ' Rocky ', 200, A)).toEqual({ ok: true, agreement: { version: COMMENT_AGREEMENT_VERSION, atMs: 200, name: 'Rocky', account: A } })
+    expect(await prefs.get(COMMENT_AGREEMENT_PREF, null)).toEqual({ version: COMMENT_AGREEMENT_VERSION, atMs: 200, name: 'Rocky', account: A })
+    expect(await prefs.get(AGREEMENT_PREF, null)).toEqual({ version: 1, atMs: 100, name: 'Rocky', account: A })
     // a refused name writes nothing
-    expect(await agreeToComments(prefs, 'x', 300)).toEqual({ ok: false, reason: 'bad_length' })
+    expect(await agreeToComments(prefs, 'x', 300, A)).toEqual({ ok: false, reason: 'bad_length' })
     expect(await prefs.get(COMMENT_AGREEMENT_PREF, null)).toMatchObject({ atMs: 200 })
     // Account's row: both change, versions and times kept
-    expect(await changeCreditName(prefs, 'Stone Waller')).toEqual({ ok: true, credit: 'Stone Waller', wrote: ['photos', 'comments'] })
-    expect(await prefs.get(AGREEMENT_PREF, null)).toEqual({ version: 1, atMs: 100, name: 'Stone Waller' })
-    expect(await prefs.get(COMMENT_AGREEMENT_PREF, null)).toEqual({ version: COMMENT_AGREEMENT_VERSION, atMs: 200, name: 'Stone Waller' })
-    expect(await changeCreditName(prefs, 'me@example.org')).toEqual({ ok: false, reason: 'bad_format' })
+    expect(await changeCreditName(prefs, 'Stone Waller', A)).toEqual({ ok: true, credit: 'Stone Waller', wrote: ['photos', 'comments'] })
+    expect(await prefs.get(AGREEMENT_PREF, null)).toEqual({ version: 1, atMs: 100, name: 'Stone Waller', account: A })
+    expect(await prefs.get(COMMENT_AGREEMENT_PREF, null)).toEqual({ version: COMMENT_AGREEMENT_VERSION, atMs: 200, name: 'Stone Waller', account: A })
+    expect(await changeCreditName(prefs, 'me@example.org', A)).toEqual({ ok: false, reason: 'bad_format' })
     // the photo agreement agreed again (its version rose): the comment agreement's name follows
-    expect(await agreeToPhotos(prefs, 'Wall Walker', 400)).toMatchObject({ ok: true, agreement: { name: 'Wall Walker', atMs: 400 } })
+    expect(await agreeToPhotos(prefs, 'Wall Walker', 400, A)).toMatchObject({ ok: true, agreement: { name: 'Wall Walker', atMs: 400 } })
     expect(await prefs.get(COMMENT_AGREEMENT_PREF, null)).toMatchObject({ name: 'Wall Walker', atMs: 200 })
 
     // a person with comments only: no photo agreement is made by agreeing to comments, and Account's change writes the one there is
     const only = new MemoryPrefs()
-    expect(await readCreditName(only)).toBeNull()
-    expect(await changeCreditName(only, 'Jo Bloggs')).toEqual({ ok: false, reason: 'no_agreement' })
-    await agreeToComments(only, 'Jo Bloggs', 10)
+    expect(await readCreditName(only, A)).toBeNull()
+    expect(await changeCreditName(only, 'Jo Bloggs', A)).toEqual({ ok: false, reason: 'no_agreement' })
+    await agreeToComments(only, 'Jo Bloggs', 10, A)
     expect(await only.get(AGREEMENT_PREF, null)).toBeNull()
-    expect(await readCreditName(only)).toBe('Jo Bloggs')
-    expect(await changeCreditName(only, 'Jo B')).toEqual({ ok: true, credit: 'Jo B', wrote: ['comments'] })
+    expect(await readCreditName(only, A)).toBe('Jo Bloggs')
+    expect(await changeCreditName(only, 'Jo B', A)).toEqual({ ok: true, credit: 'Jo B', wrote: ['comments'] })
   })
 })

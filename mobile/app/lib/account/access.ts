@@ -46,6 +46,11 @@ export interface AccountAccess {
   readonly canWrite: Readonly<Ref<boolean>>
   /** The signed-in address, or null. */
   readonly email: Readonly<Ref<string | null>>
+  /**
+   * The syncId of the account signed in now, or null (nobody, or the account side not built yet). Read it when it is used.
+   * What a person agrees to, and the visit logs they keep for later, belong to this account (review 4, A2 and A3).
+   */
+  accountId(): string | null
   /** The typed server API; null when no server address is set. Every method throws ServerError, never a raw message. */
   readonly api: ServerApi | null
   /**

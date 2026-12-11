@@ -31,6 +31,7 @@ export function createAccountAccess(d: AccessDeps): AccountAccess {
     signedIn: computed(() => account.signedIn),
     canWrite: computed(() => account.canWrite),
     email: computed(() => account.email),
+    accountId: () => account.current()?.account()?.syncId ?? null,
     api,
     get outbox() {
       return account.current()?.outbox ?? null

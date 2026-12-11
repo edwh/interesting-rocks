@@ -430,6 +430,20 @@ describe('the account side', () => {
     expect(h.fake.fakes.photoFiles.names()).toEqual([])
   })
 
+  it('AU-PHOTO-11 deleting the account removes its three agreements, and the name in them, from this phone; another account\'s stay (review 4, A2) [REQ-22][REQ-14]', async () => {
+    const h = await harness()
+    await deletable(h)
+    const me = h.side.account()!.syncId
+    const prefs = h.fake.services.prefs
+    await prefs.set('ir.photos.agreement', { version: 1, atMs: NOW_BEFORE, name: 'Jo Bloggs', account: me })
+    await prefs.set('ir.comments.agreement', { version: 1, atMs: NOW_BEFORE, name: 'Jo Bloggs', account: me })
+    await prefs.set('ir.places.agreement', { version: 2, atMs: NOW_BEFORE, account: 'someone-else' })
+    await h.side.deleteAccount('123456', { clearMarks: false })
+    expect(await prefs.get('ir.photos.agreement', null)).toBeNull()
+    expect(await prefs.get('ir.comments.agreement', null)).toBeNull()
+    expect(await prefs.get('ir.places.agreement', null)).toEqual({ version: 2, atMs: NOW_BEFORE, account: 'someone-else' })
+  })
+
   it('AU-PHOTO-03 the 90-day rule of I-36 deletes the photos of an account gone that long, rows and files, at start [REQ-22][REQ-14]', async () => {
     const h = await harness()
     const old = '01a2554f-7380-7a1b-9c2d-3e4f5a6b7c8d'
