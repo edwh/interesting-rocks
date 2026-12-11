@@ -342,7 +342,8 @@ class AlertEngineTest {
 
     // ---- rate limits ----
 
-    private val two = listOf(well, TestPlace(2, "wells-b", 0, 51.6, -1.0))
+    // B is 556 m north of the well (11 km before the corrected driving latch, which took a jump of 11 km in 25 s for a drive)
+    private val two = listOf(well, TestPlace(2, "wells-b", 0, 51.505, -1.0))
 
     @Test
     fun `JV-ENGINE-30 a second place due 30 s after an alert waits and alerts at 60 s if still inside REQ-12`() {
@@ -470,114 +471,346 @@ class AlertEngineTest {
         assertEquals(Status.ALERT, e.onFix(fixAt(150000, 60.0, speedMps = 1.0, accuracyM = 10.0)).status)
     }
 
-    // ---- the driving latch (step 5b, step 10; trips.md 6.2): the cases of CU-ALERT-256 to 261, written again ----
+    // ---- the driving latch (step 5b, step 10; trips.md 6.2, decision I-63): the cases of CU-ALERT-256 to 270, written again.
+    // Kotlin's Policy cannot be swapped, so the two edges the TypeScript tests pin with a policy of their own (a net speed and a
+    // walk of exactly the constant) are pinned here a hair either side; and review 5's comparisons with the speed gate alone are
+    // pinned by the numbers the TypeScript engine gives (where it is equal with and without the latch). ----
 
-    /** A trusted fix (10 m) `south` metres from the well with the speed the phone states. */
-    private fun at(tMs: Long, speedMps: Double?, south: Double = 60.0) = fixAt(tMs, south, accuracyM = 10.0, speedMps = speedMps)
+    /** A fix [south] metres south of the well and [east] metres east, with the speed the phone states. */
+    private fun at(tMs: Long, speedMps: Double?, south: Double = 60.0, east: Double = 0.0, accuracyM: Double = 10.0): Fix {
+        val lat = TestWorlds.northBy(well.lat, -south)
+        return Fix(w0 + tMs, tMs, lat, well.lon + east / (TestWorlds.METRES_PER_DEG * Math.cos(lat * Math.PI / 180)), accuracyM, speedMps, 0)
+    }
+
+    /** A field of the engine, read for the latch's edges (the engine keeps it to itself; the screen reads quietForSpeed). */
+    private fun field(e: AlertEngine, name: String): Any? = AlertEngine::class.java.getDeclaredField(name).let {
+        it.isAccessible = true
+        it.get(e)
+    }
+
+    private fun drivingOf(e: AlertEngine): Boolean = field(e, "driving") as Boolean
+
+    /** 13 m/s (stated) from 3000 m south, a fix every 5 s: latched on the look at t = 20 s, 2740 m south. */
+    private fun latched(settings: AlertSettings = AlertSettings()): Rig {
+        val r = make(settings = settings)
+        for (t in 0L..20000L step 5000L) r.engine.onFix(at(t, 13.0, 3000.0 - 13.0 * t / 1000))
+        assertTrue(drivingOf(r.engine))
+        return r
+    }
 
     @Test
-    fun `JV-ENGINE-65 a smoothed speed over 11 m per s keeps the engine quiet after the speed falls under the gate and 11 itself does not REQ-12 REQ-21`() {
+    fun `JV-ENGINE-65 a stated speed over 11 m per s latches at the first look 20 s after the window began and not at 19-999 s, and a stated 11 does not confirm REQ-12 REQ-21`() {
         val e = make().engine
-        assertEquals("speed", reason(e.onFix(at(0, 11.5, 300.0))))
-        assertEquals("speed", reason(e.onFix(at(5000, 1.0)))) // smoothed 6.25: the gate
-        val held = e.onFix(at(10000, 1.0)) // smoothed 3.625: under the gate, but latched
-        assertEquals("speed", reason(held))
-        assertEquals(emptyList<StateOp>(), held.ops) // nothing is marked told while quiet
-        val at11 = make().engine
-        assertEquals("speed", reason(at11.onFix(at(0, 11.0, 300.0)))) // over the gate, not over the latch
-        assertEquals(Status.ALERT, at11.onFix(at(5000, 1.0)).status) // smoothed 6: not over the gate, and not latched
+        e.onFix(at(0, 12.0, 3000.0))
+        e.onFix(at(10000, 12.0, 2880.0))
+        e.onFix(at(19999, 12.0, 3000.0 - 12 * 19.999))
+        assertFalse(drivingOf(e)) // the window is 19.999 s old: no look yet
+        e.onFix(at(20000, 12.0, 2760.0))
+        assertTrue(drivingOf(e))
+        val eleven = make().engine
+        for ((t, south) in listOf(0L to 3000.0, 10000L to 2880.0, 20000L to 2760.0)) eleven.onFix(at(t, 11.0, south))
+        assertFalse(drivingOf(eleven))
     }
 
     @Test
-    fun `JV-ENGINE-66 the latch lets go once the smoothed speed has been 2-5 m per s or less for 120 s and not before REQ-12 REQ-21`() {
+    fun `JV-ENGINE-66 a net speed a hair over 11 m per s latches and a hair under does not REQ-12 REQ-21`() {
+        fun latchesAfter(metres: Double): Boolean {
+            val e = make().engine
+            e.onFix(at(0, 20.0, 3000.0))
+            e.onFix(at(20000, 20.0, 3000.0 - metres))
+            return drivingOf(e)
+        }
+        assertFalse(latchesAfter(219.0)) // 10.95 m/s over 20 s
+        assertTrue(latchesAfter(221.0)) // 11.05 m/s
+    }
+
+    @Test
+    fun `JV-ENGINE-67 without a stated speed only a second look 20 s after the first and from the same place latches, and a look that finds the net speed down forgets the first REQ-12 REQ-21`() {
         val e = make().engine
-        e.onFix(at(0, 13.0, 300.0))
-        // standing still: smoothed 6.5, 3.25, then 1.625 at t = 15 s, when the hold starts
-        for (t in 5000L..130000L step 5000L) assertEquals("t=$t", "speed", reason(e.onFix(at(t, 0.0))))
-        assertEquals("speed", reason(e.onFix(at(134999, 0.0))))
-        assertEquals(Status.ALERT, e.onFix(at(135000, 0.0)).status)
+        for (t in 0L..35000L step 5000L) e.onFix(at(t, null, 3000.0 - 12.0 * t / 1000))
+        e.onFix(at(39999, null, 3000.0 - 12 * 39.999))
+        assertFalse(drivingOf(e))
+        e.onFix(at(40000, null, 2520.0))
+        assertTrue(drivingOf(e))
+        // seen at t = 20 s; the car then stands: the look at t = 25 s finds 9.6 m/s over 25 s and forgets it
+        val stops = make().engine
+        for (t in 0L..20000L step 5000L) stops.onFix(at(t, null, 3000.0 - 12.0 * t / 1000))
+        for (t in 25000L..40000L step 5000L) stops.onFix(at(t, null, 2760.0))
+        assertFalse(drivingOf(stops))
+        // on again at 12 m/s from t = 40 s: the window from t = 45 s sees it at t = 65 s and confirms it at t = 85 s
+        for (t in 45000L..80000L step 5000L) stops.onFix(at(t, null, 2760.0 - 12.0 * (t - 40000) / 1000))
+        assertFalse(drivingOf(stops))
+        stops.onFix(at(85000, null, 2760.0 - 12 * 45))
+        assertTrue(drivingOf(stops))
     }
 
     @Test
-    fun `JV-ENGINE-67 a smoothed speed over 2-5 m per s while latched starts the hold again REQ-12 REQ-21`() {
-        val e = make().engine
-        e.onFix(at(0, 13.0, 300.0))
-        for (t in 5000L..95000L step 5000L) e.onFix(at(t, 0.0)) // the hold starts at t = 15 s
-        assertEquals("speed", reason(e.onFix(at(100000, 6.0)))) // smoothed just over 3: the hold is reset
-        assertEquals("speed", reason(e.onFix(at(105000, 0.0)))) // smoothed 1.5: the hold starts again here
-        assertEquals("speed", reason(e.onFix(at(135000, 0.0)))) // 120 s after the first start, 30 s after the second
-        assertEquals("speed", reason(e.onFix(at(220000, 0.0))))
-        assertEquals(Status.ALERT, e.onFix(at(225000, 0.0)).status)
+    fun `JV-ENGINE-68 the walk ends it, steps in a row at 2 m per s or less leading 80 m from where they began, and one step however long is not enough REQ-12 REQ-21`() {
+        fun walk(speed: Double): List<Boolean> {
+            val e = latched().engine
+            return (1..9).map { k ->
+                e.onFix(at(20000L + 5000L * k, speed, 2740.0 - 10.5 * k))
+                drivingOf(e)
+            }
+        }
+        assertEquals(listOf(true, true, true, true, true, true, true, false, false), walk(2.0))
+        assertTrue(walk(2.01).all { it })
+        val e = latched().engine
+        e.onFix(at(120000, 1.0, 2640.0))
+        assertTrue(drivingOf(e))
+        e.onFix(at(125000, 1.0, 2635.0))
+        assertFalse(drivingOf(e))
     }
 
     @Test
-    fun `JV-ENGINE-68 a gap over 120 s that ends at walking pace or with no speed lets go and one that ends faster or of exactly 120 s does not REQ-12 REQ-21`() {
-        val slow = make().engine
-        slow.onFix(at(0, 13.0, 300.0))
-        assertEquals(Status.ALERT, slow.onFix(at(125000, 1.0)).status)
-        val unknown = make().engine
-        unknown.onFix(at(0, 13.0, 300.0))
-        assertEquals(Status.ALERT, unknown.onFix(at(200000, null)).status) // no speed can be worked out over 120 s
-        val fast = make().engine
-        fast.onFix(at(0, 13.0, 300.0))
-        assertEquals("speed", reason(fast.onFix(at(200000, 4.0)))) // smoothed 4 (reset by the gap), under the gate: latched
-        val exact = make().engine
-        exact.onFix(at(0, 13.0, 300.0))
-        assertEquals("speed", reason(exact.onFix(at(120000, 1.0)))) // smoothed 7: the gate
-        assertEquals("speed", reason(exact.onFix(at(125000, 1.0)))) // smoothed 4: latched, the gap was not over 120 s
+    fun `JV-ENGINE-69 80 m is enough and a hair under is not, and a step over 2 m per s or of unknown speed starts the walk again from there REQ-12 REQ-21`() {
+        fun endsAfter(step: Double): Boolean {
+            val e = latched().engine
+            for (k in 1..8) e.onFix(at(20000L + 5000L * k, 2.0, 2740.0 - step * k))
+            return !drivingOf(e)
+        }
+        assertFalse(endsAfter(9.99)) // 79.92 m
+        assertTrue(endsAfter(10.01)) // 80.08 m
+        val fast = latched().engine
+        for (k in 1..5) fast.onFix(at(20000L + 5000L * k, 1.5, 2740.0 - 10.5 * k))
+        fast.onFix(at(50000, 3.0, 2740.0 - 10.5 * 6))
+        for (k in 7..13) {
+            fast.onFix(at(20000L + 5000L * k, 1.5, 2740.0 - 10.5 * k))
+            assertTrue("k=$k", drivingOf(fast))
+        }
+        fast.onFix(at(90000, 1.5, 2740.0 - 10.5 * 14))
+        assertFalse(drivingOf(fast))
+        val unknown = latched().engine
+        for (k in 1..5) unknown.onFix(at(20000L + 5000L * k, 1.5, 2740.0 - 10.5 * k))
+        unknown.onFix(at(45500, null, 2740.0 - 53.5))
+        for (k in 6..12) {
+            unknown.onFix(at(20000L + 5000L * k, 1.5, 2740.0 - 10.5 * k))
+            assertTrue("k=$k", drivingOf(unknown))
+        }
+        unknown.onFix(at(85000, 1.5, 2740.0 - 10.5 * 13))
+        assertFalse(drivingOf(unknown))
     }
 
     @Test
-    fun `JV-ENGINE-69 with fast travel allowed the latch changes nothing though it still runs REQ-12 REQ-21`() {
-        val allowed = make(settings = AlertSettings(includeVehicles = true)).engine
-        assertEquals("idle", reason(allowed.onFix(at(0, 13.0, 300.0))))
-        assertEquals(Status.ALERT, allowed.onFix(at(5000, 1.0)).status)
-        // switched off after a drive: the latch ran while it was on, so the engine is quiet
-        val later = make(settings = AlertSettings(includeVehicles = true))
-        later.engine.onFix(at(0, 13.0, 300.0))
-        later.reload(settings = AlertSettings(includeVehicles = false))
-        assertEquals("speed", reason(later.engine.onFix(at(5000, 1.0)))) // smoothed 7
-        assertEquals("speed", reason(later.engine.onFix(at(10000, 1.0)))) // smoothed 4: latched
-        // switched on while latched: alerts at once
-        later.reload(settings = AlertSettings(includeVehicles = true))
-        assertEquals(Status.ALERT, later.engine.onFix(at(15000, 1.0)).status)
-    }
-
-    @Test
-    fun `JV-ENGINE-70 an accepted jump keeps the latch as it was REQ-12 REQ-21`() {
-        val e = make().engine
-        e.onFix(at(0, 13.0, 2000.0))
-        assertEquals("jump", reason(e.onFix(at(2000, 1.0)))) // 1940 m in 2 s
-        // the agreeing fix is the new baseline: the smoothed speed starts again from 1, but the latch holds
-        assertEquals("speed", reason(e.onFix(at(4000, 1.0, 62.0))))
-        assertEquals("speed", reason(e.onFix(at(123999, 1.0, 62.0))))
-        assertEquals(Status.ALERT, e.onFix(at(124000, 1.0, 62.0)).status) // 120 s at walking pace from the baseline
+    fun `JV-ENGINE-70 five minutes after the last fast travel end it exactly, and a fast stretch seen and not yet confirmed holds them back until a look decides REQ-12 REQ-21`() {
+        val stand = latched().engine
+        for (t in 25000L..315000L step 5000L) stand.onFix(at(t, 0.0, 2740.0))
+        stand.onFix(at(319999, 0.0, 2740.0))
+        assertTrue(drivingOf(stand))
+        stand.onFix(at(320000, 0.0, 2740.0))
+        assertFalse(drivingOf(stand))
+        val seen = latched().engine
+        for (t in 25000L..300000L step 5000L) seen.onFix(at(t, 0.0, 2740.0))
+        seen.onFix(at(320000, 5.0, 2440.0))
+        assertTrue(drivingOf(seen))
+        seen.onFix(at(340000, 0.0, 2440.0))
+        assertFalse(drivingOf(seen))
     }
 
     /** The scenario of CU-ALERT-262: the value of quietForSpeed before any fix and after each one. */
     private fun quietWhileDriving(includeVehicles: Boolean): List<Boolean> {
         val e = make(settings = AlertSettings(includeVehicles = includeVehicles)).engine
         val seen = arrayListOf(e.quietForSpeed) // no speed yet
-        e.onFix(at(0, 13.0, 300.0))
+        for (t in 0L..20000L step 5000L) e.onFix(at(t, 13.0, 560.0 - 13.0 * t / 1000)) // latched 300 m south at t = 20 s
         seen.add(e.quietForSpeed)
-        assertEquals("accuracy", reason(e.onFix(fixAt(5000, 250.0, accuracyM = 500.0, speedMps = 13.0)))) // the last decision is not speed ...
+        assertEquals("accuracy", reason(e.onFix(at(25000, 13.0, 235.0, accuracyM = 500.0)))) // the last decision is not speed ...
         seen.add(e.quietForSpeed) // ... but the engine is as quiet as before
-        // parked: smoothed 6.5, 3.25, then 1.625 at t = 20 s, when the hold starts; it lets go at t = 140 s
-        for (t in 10000L..140000L step 5000L) {
-            val d = e.onFix(at(t, 0.0))
-            assertEquals("t=$t", reason(d) == "speed", e.quietForSpeed) // on a trusted fix it is exactly the decision
+        // parked, then walking at 1.5 m/s: 7.5 m a step; 75 m at t = 70 s, 82.5 m at t = 75 s
+        for (k in 2..11) {
+            val d = e.onFix(at(20000L + 5000L * k, 1.5, 300.0 - 7.5 * k))
+            assertEquals("k=$k", reason(d) == "speed", e.quietForSpeed) // on a trusted fix it is exactly the decision
             seen.add(e.quietForSpeed)
         }
         return seen
     }
 
     @Test
-    fun `JV-ENGINE-71 quietForSpeed is step 10 for the present state, true across a coarse fix in a drive, false 2 minutes after slowing, never with fast travel allowed REQ-12 REQ-21`() {
+    fun `JV-ENGINE-71 quietForSpeed is step 10 for the present state, true across a coarse fix in a drive, false once 80 m are walked, never with fast travel allowed REQ-12 REQ-21`() {
         val quiet = quietWhileDriving(false)
         assertEquals(listOf(false, true, true), quiet.take(3))
-        assertTrue(quiet.subList(3, quiet.size - 1).all { it }) // t = 10 s to 135 s
-        assertFalse(quiet.last()) // t = 140 s: two minutes at walking pace
+        assertTrue(quiet.subList(3, quiet.size - 1).all { it }) // t = 30 s to 70 s
+        assertFalse(quiet.last()) // t = 75 s: 82.5 m walked
         assertTrue(quietWhileDriving(true).none { it })
+    }
+
+    @Test
+    fun `JV-ENGINE-72 with fast travel allowed the latch changes nothing though it still runs, and the switch changed while latched counts at once REQ-12 REQ-21`() {
+        fun run(includeVehicles: Boolean): Rig {
+            val r = make(settings = AlertSettings(includeVehicles = includeVehicles))
+            for (t in 0L..20000L step 5000L) r.engine.onFix(at(t, 13.0, 385.0 - 13.0 * t / 1000)) // to 125 m south
+            assertTrue(drivingOf(r.engine)) // it runs either way
+            return r
+        }
+        // then parked 60 m south of the well: two slow steps, 65 m from where they began, are not yet a walk
+        assertEquals(Status.ALERT, run(true).engine.onFix(at(30000, 1.0, 60.0)).status)
+        val off = run(false)
+        assertEquals("speed", reason(off.engine.onFix(at(30000, 1.0, 60.0)))) // smoothed 7: the gate
+        assertEquals("speed", reason(off.engine.onFix(at(35000, 1.0, 60.0)))) // smoothed 4: latched
+        off.reload(settings = AlertSettings(includeVehicles = true))
+        assertEquals(Status.ALERT, off.engine.onFix(at(40000, 1.0, 60.0)).status)
+        val on = run(true)
+        on.reload(settings = AlertSettings(includeVehicles = false))
+        assertEquals("speed", reason(on.engine.onFix(at(30000, 1.0, 60.0))))
+        assertEquals("speed", reason(on.engine.onFix(at(35000, 1.0, 60.0))))
+    }
+
+    @Test
+    fun `JV-ENGINE-73 an accepted jump keeps the latch as it was and empties the measures, so the walk starts again from the new place REQ-12 REQ-21`() {
+        val e = latched().engine
+        for (k in 1..7) e.onFix(at(20000L + 5000L * k, 1.5, 2740.0 - 10.5 * k)) // 73.5 m walked
+        assertEquals("jump", reason(e.onFix(at(56000, 1.5, 2000.0))))
+        assertEquals("speed", reason(e.onFix(at(57000, 1.5, 2001.0))))
+        for (k in 1..7) {
+            e.onFix(at(57000L + 5000L * k, 1.5, 2001.0 - 10.5 * k))
+            assertTrue("k=$k", drivingOf(e))
+        }
+        e.onFix(at(97000, 1.5, 2001.0 - 84))
+        assertFalse(drivingOf(e))
+    }
+
+    @Test
+    fun `JV-ENGINE-74 a start of watching empties the driving state, and a person who starts watching after a drive is told at once REQ-12 REQ-21`() {
+        val e = latched().engine
+        e.onFix(at(25000, 1.0, 2735.0))
+        e.onFix(at(30000, 1.0, 2730.0)) // two walking steps: the walk has begun
+        e.clearDriving()
+        assertEquals(
+            listOf(false, null, null, null, null, 0),
+            listOf("driving", "travelFrom", "fastSeenMs", "lastFastMs", "walkFrom", "walkSteps").map { field(e, it) },
+        )
+        assertEquals(Status.ALERT, e.onFix(at(200000, 1.0, 60.0)).status)
+        val kept = latched().engine
+        assertEquals("speed", reason(kept.onFix(at(200000, 1.0, 60.0))))
+        val again = latched().engine
+        again.clearDriving()
+        for (t in 25000L..35000L step 5000L) again.onFix(at(t, 13.0, 3000.0 - 13.0 * t / 1000))
+        assertFalse(drivingOf(again))
+        again.onFix(at(40000, 13.0, 2480.0))
+        assertTrue(drivingOf(again))
+    }
+
+    // ---- review 5's scenarios (reviews/review-5-quiet-when-driving.md), each of which failed on the rule first built ----
+
+    @Test
+    fun `JV-ENGINE-75 review 5 L3 one position far off and back never latches a walker who has not driven, told as the gate alone would tell REQ-12 REQ-21`() {
+        // walking north at 1.4 m/s from 700 m south with no stated speed; one fix lands offM east, dtOutMs after the one before
+        fun walk(everyMs: Long, offM: Double, dtOutMs: Long, acc: Double): List<String?> {
+            val e = make().engine
+            val out = ArrayList<Decision>()
+            var t = 0L
+            while (t <= 600000L) {
+                val south = 700 - 1.4 * (t / 1000.0)
+                out.add(if (t == 380000L) e.onFix(at(t - everyMs + dtOutMs, null, south, offM, 30.0)) else e.onFix(at(t, null, south, 0.0, acc)))
+                assertFalse("t=$t", drivingOf(e))
+                t += everyMs
+            }
+            return reasons(out)
+        }
+        // what the TypeScript engine gives with the latch and with the speed gate alone (CU-ALERT-266): the first alert's index,
+        // and how many fixes the gate held back
+        for ((args, want) in listOf(
+            Triple(20000L, 500.0, 20000L) to (22 to 3),
+            Triple(20000L, 400.0, 30000L) to (23 to 4),
+            Triple(1000L, 40.0, 1000L) to (429 to 4),
+        )) {
+            val rs = walk(args.first, args.second, args.third, if (args.first == 1000L) 10.0 else 20.0)
+            assertEquals("${args.second} m", want, rs.indexOf("ALERT") to rs.count { it == "speed" })
+            assertEquals(1, rs.count { it == "ALERT" })
+        }
+    }
+
+    @Test
+    fun `JV-ENGINE-76 review 5 L3 a few seconds over 11 m per s on a bicycle does not latch and the well is told as the gate alone would REQ-12 REQ-21`() {
+        fun ride(n: Int, v: Double): List<String?> {
+            val e = make().engine
+            var t = 0L
+            var south = 3000.0
+            val out = ArrayList<Decision>()
+            fun step(speed: Double) {
+                out.add(e.onFix(at(t, speed, south)))
+                assertFalse(drivingOf(e))
+                t += 1000
+                south -= speed
+            }
+            repeat(60) { step(5.0) }
+            repeat(n) { step(v) }
+            while (south > -300) step(5.0)
+            return reasons(out)
+        }
+        for ((args, want) in listOf((3 to 12.0) to (576 to 5), (4 to 12.0) to (575 to 6), (1 to 18.0) to (578 to 3))) {
+            val rs = ride(args.first, args.second)
+            assertEquals("${args.first} at ${args.second}", want, rs.indexOf("ALERT") to rs.count { it == "speed" })
+        }
+    }
+
+    @Test
+    fun `JV-ENGINE-77 review 5 L1 a car stopped beside a place for up to three minutes with fixes while it stands or none is quiet standing and pulling away REQ-12 REQ-21`() {
+        fun drive(): Pair<AlertEngine, Decision> {
+            val e = make().engine
+            for (i in 0 until 10) e.onFix(at(5000L * i, 13.0, 710.0 - 65 * i))
+            return e to e.onFix(at(50000, 0.0, 60.0))
+        }
+        for (standMs in listOf(90000L, 125000L, 180000L)) {
+            val (e, stop) = drive()
+            val seen = arrayListOf(stop)
+            var t = 50000L
+            while (t < 50000L + standMs) {
+                t += 5000
+                seen.add(e.onFix(at(t, 0.0, 60.0 + (t / 5000) % 2)))
+            }
+            listOf(2.0, 4.0, 7.0, 10.0).forEachIndexed { i, v -> seen.add(e.onFix(at(t + 5000L * (i + 1), v, 55.0 - 10 * i))) }
+            assertTrue("stood ${standMs / 1000} s: ${reasons(seen)}", reasons(seen).all { it == "speed" })
+        }
+        for (standMs in listOf(125000L, 180000L)) {
+            for ((speed, acc) in listOf(2.0 to 10.0, null to 10.0, null to 25.0)) {
+                val (e, _) = drive()
+                val pull = e.onFix(at(50000 + standMs, speed, 55.0, 0.0, acc))
+                val next = e.onFix(at(55000 + standMs, 5.0, 40.0))
+                assertEquals("stood ${standMs / 1000} s, $speed m/s, $acc m", listOf("speed", "speed"), reasons(listOf(pull, next)))
+            }
+        }
+    }
+
+    @Test
+    fun `JV-ENGINE-78 review 5 L2 a car at 25 m per s with no accepted fix for six minutes or 130 s then a fix with no stated speed inside a radius is quiet and so is the next REQ-12 REQ-21`() {
+        for (gapS in listOf(360L, 130L)) {
+            val e = make().engine
+            val start = 60.0 + 25 * gapS + 1500
+            for (t in 0L..60000L step 5000L) e.onFix(at(t, 25.0, start - 25.0 * t / 1000))
+            assertEquals("accuracy", reason(e.onFix(at(60000 + gapS * 1000 / 2, 25.0, 1000.0, 0.0, 200.0))))
+            val after = e.onFix(at(60000 + gapS * 1000, null, 60.0))
+            val next = e.onFix(at(65000 + gapS * 1000, null, -65.0))
+            assertEquals("$gapS s", listOf("speed", "speed"), reasons(listOf(after, next)))
+        }
+    }
+
+    @Test
+    fun `JV-ENGINE-79 review 5 L4 a person who parks, sits and walks is quiet until 80 m from where the car slowed to walking pace, about a minute, however long they sat REQ-12 REQ-21`() {
+        fun walked(sitMs: Long): Pair<Double, Long> {
+            val e = make().engine
+            var t = 0L
+            var south = 1500.0
+            while (south > 400) {
+                e.onFix(at(t, 13.0, south))
+                t += 5000
+                south -= 65
+            }
+            e.onFix(at(t, 6.0, 395.0))
+            t += 5000
+            e.onFix(at(t, 2.0, 385.0))
+            t += 5000
+            e.onFix(at(t, 0.0, 380.0))
+            t += 5000 + sitMs
+            south = 380.0
+            val startedAt = t
+            while (true) {
+                e.onFix(at(t, 1.4, south))
+                if (!e.quietForSpeed) return (395 - south) to (t - startedAt) / 1000
+                t += 5000
+                south -= 7
+            }
+        }
+        for (sitMs in listOf(0L, 110000L)) assertEquals("sat ${sitMs / 1000} s", 85.0 to 50L, walked(sitMs))
     }
 
     // ---- the jump gate ----

@@ -46,14 +46,20 @@ object Policy {
     const val speedSmoothAlpha = 0.5
     const val speedResetGapMs = 120000L
 
-    /** The driving latch (alerts.md 4.4 step 5b; trips.md 6.2): a smoothed speed over this keeps alerts quiet... */
+    /** The driving latch (alerts.md 4.4 step 5b; trips.md 6.2): net travel faster than this between positions... */
     const val drivingLatchMps = 11.0
 
-    /** ...until the smoothed speed has stayed at or under this... */
-    const val drivingExitMps = 2.5
+    /** ...over a window at least this old (and, without a stated speed over the latch, still so this long after) begins it. */
+    const val drivingWindowMs = 20000L
 
-    /** ...for this long, or a gap longer than this ends at that pace. */
-    const val drivingExitHoldMs = 120000L
+    /** A step at this speed or under is a walking step... */
+    const val drivingWalkMps = 2.0
+
+    /** ...and two or more in a row that lead this far from where they began end it... */
+    const val drivingWalkM = 80.0
+
+    /** ...as does this long after the last fast travel, unless fast travel has been seen and not yet confirmed. */
+    const val drivingHoldMs = 300000L
     const val jumpSpeedMps = 55.0
     const val jumpWindowMs = 20000L
     const val jumpAgreeM = 100.0

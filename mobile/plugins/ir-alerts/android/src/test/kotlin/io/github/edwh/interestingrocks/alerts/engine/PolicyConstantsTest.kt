@@ -27,8 +27,10 @@ class PolicyConstantsTest {
         "speedSmoothAlpha" to Policy.speedSmoothAlpha,
         "speedResetGapMs" to Policy.speedResetGapMs,
         "drivingLatchMps" to Policy.drivingLatchMps,
-        "drivingExitMps" to Policy.drivingExitMps,
-        "drivingExitHoldMs" to Policy.drivingExitHoldMs,
+        "drivingWindowMs" to Policy.drivingWindowMs,
+        "drivingWalkMps" to Policy.drivingWalkMps,
+        "drivingWalkM" to Policy.drivingWalkM,
+        "drivingHoldMs" to Policy.drivingHoldMs,
         "jumpSpeedMps" to Policy.jumpSpeedMps,
         "jumpWindowMs" to Policy.jumpWindowMs,
         "jumpAgreeM" to Policy.jumpAgreeM,
@@ -123,16 +125,22 @@ class PolicyConstantsTest {
     }
 
     @Test
-    fun `JV-POLICY-05 the driving latch's three constants are those of trips md 6-2 in Policy and in policy json REQ-12 REQ-21`() {
+    fun `JV-POLICY-05 the driving latch's five constants are those of trips md 6-2 in Policy and in policy json REQ-12 REQ-21`() {
         assertEquals(11.0, Policy.drivingLatchMps, 0.0)
-        assertEquals(2.5, Policy.drivingExitMps, 0.0)
-        assertEquals(120000L, Policy.drivingExitHoldMs)
+        assertEquals(20000L, Policy.drivingWindowMs)
+        assertEquals(2.0, Policy.drivingWalkMps, 0.0)
+        assertEquals(80.0, Policy.drivingWalkM, 0.0)
+        assertEquals(300000L, Policy.drivingHoldMs)
         val json = Json.obj(Fixtures.json("core/fixtures/alerts/policy.json"))
         assertEquals(Policy.drivingLatchMps, Json.num(json["drivingLatchMps"]), 0.0)
-        assertEquals(Policy.drivingExitMps, Json.num(json["drivingExitMps"]), 0.0)
-        assertEquals(Policy.drivingExitHoldMs, Json.num(json["drivingExitHoldMs"]).toLong())
+        assertEquals(Policy.drivingWindowMs, Json.num(json["drivingWindowMs"]).toLong())
+        assertEquals(Policy.drivingWalkMps, Json.num(json["drivingWalkMps"]), 0.0)
+        assertEquals(Policy.drivingWalkM, Json.num(json["drivingWalkM"]), 0.0)
+        assertEquals(Policy.drivingHoldMs, Json.num(json["drivingHoldMs"]).toLong())
+        // the first build's two are gone
+        assertEquals(false, json.containsKey("drivingExitMps") || json.containsKey("drivingExitHoldMs"))
         assertEquals(2, Json.int(json["policyVersion"]))
         // the latch is above the gate, and walking pace is under it
-        assertEquals(true, Policy.drivingExitMps < Policy.speedGateMps && Policy.speedGateMps < Policy.drivingLatchMps)
+        assertEquals(true, Policy.drivingWalkMps < Policy.speedGateMps && Policy.speedGateMps < Policy.drivingLatchMps)
     }
 }
