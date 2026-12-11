@@ -346,7 +346,7 @@ function pick(): void {
   if (pl === null) return
   ui.openLayer(LAYER.PICK, { key: id.value, props: { placeId: id.value, name: pl.name, placePos: pl.pos, onPicked: (p: Proposed) => void propose(p) } })
 }
-const picking = computed(() => ui.has(LAYER.PICK, id.value))
+// (while pick mode is open this layer steps aside: hidden by the layer host, the map let go by useModalFocus; review 7)
 
 // ---- sending ----
 const send = computed(() => ({ configured: access.configured.value, signedIn: access.signedIn.value, online: connectivity.online }))
@@ -444,7 +444,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <FullLayer v-show="!picking" :title="t('log.title')" testid="log" @close="onClose">
+  <FullLayer :title="t('log.title')" testid="log" @close="onClose">
     <LogVisitForm
       v-if="state && place"
       ref="form"

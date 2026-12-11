@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import type { Report } from '@rocks/core/api'
+import { LAYER } from '@rocks/core/nav'
 import { t } from '@rocks/core/text'
 import { serverError } from '~/lib/account/fake'
 import { makeStoreEnv, type StoreEnv } from '~/lib/reports/storeKit'
@@ -217,5 +218,29 @@ describe('LogVisitLayer', () => {
     await w.get('[data-testid="log-send"]').trigger('click')
     await vi.waitFor(() => expect(env.server.createCalls).toHaveLength(1))
     expect(sentReport(env, env.server.createCalls[0]!).position).toMatchObject({ method: 'gps', accuracyM: 6 })
+  })
+
+  // (the visit log is hidden meanwhile by the layer host, CU-NAV-20 and BE-PICK-01)
+  it('CT-LOGL-12 review 7: "Choose on the map" lets go of the map, so it moves under the cross; the map is held again when pick mode closes [REQ-08]', async () => {
+    document.body.insertAdjacentHTML('afterbegin', '<main data-map-root data-testid="test-map-root"></main>')
+    const mapRoot = document.querySelector('[data-testid="test-map-root"]') as HTMLElement
+    try {
+      const env = await makeStoreEnv()
+      const w = await show(env)
+      await flushPromises()
+      expect(mapRoot.hasAttribute('inert')).toBe(true)
+      await w.get('[data-testid="log-outcome-found"]').setValue(true)
+      await w.get('[data-testid="log-position-fixed"]').setValue(true)
+      await w.get('[data-testid="log-position-pick"]').trigger('click')
+      await flushPromises()
+      const ui = useUiStore()
+      expect(ui.has(LAYER.PICK, PLACE.id)).toBe(true)
+      expect(mapRoot.hasAttribute('inert')).toBe(false)
+      ui.closeLayer(LAYER.PICK, PLACE.id)
+      await flushPromises()
+      expect(mapRoot.hasAttribute('inert')).toBe(true)
+    } finally {
+      mapRoot.remove()
+    }
   })
 })

@@ -1,5 +1,8 @@
-import { onBeforeUnmount, onMounted, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Ref } from 'vue'
+import { getActivePinia } from 'pinia'
+import { LAYER } from '@rocks/core/nav'
+import { useUiStore } from '~/stores/ui'
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
@@ -25,6 +28,12 @@ function release(el: Element): void {
  * `heading` is the element to focus first; `root` is the layer's own element.
  * `modal`, when given, may turn false while the layer is open (a side panel on a wide window, ux.md 1.5): the map
  * beside it is then reachable and Tab leaves the panel; it is held inert again as soon as `modal` is true.
+ *
+ * Pick mode (LAYER.PICK, ux.md section B "Choose on the map", review 7): every layer already open when pick mode opens
+ * steps aside until it closes. It holds nothing inert and traps no focus meanwhile, so the map moves under the cross
+ * for a finger, a mouse, the keyboard and a screen reader; both come back with the layer. The rule is here, once, so
+ * no screen that hides itself for pick mode has to remember it. A layer opened while pick mode is open is above it
+ * and stays modal.
  */
 export function useModalFocus(
   root: Ref<HTMLElement | null>,
@@ -33,7 +42,12 @@ export function useModalFocus(
 ) {
   let opener: Element | null = null
   const inerted: Element[] = []
-  const modal = (): boolean => o.modal?.() ?? true
+  // (inside a component the store comes from the app's own pinia; a layer drawn with none has no pick mode to step aside for)
+  const ui = getActivePinia() ? useUiStore() : null
+  const pickOpen = (): boolean => ui?.has(LAYER.PICK) ?? false
+  /** Pick mode opened while this layer was open: it has stepped aside for the map. */
+  const asideForPick = ref(false)
+  const modal = (): boolean => (o.modal?.() ?? true) && !asideForPick.value
   let mounted = false
 
   function holdMap(on: boolean): void {
@@ -49,7 +63,27 @@ export function useModalFocus(
       inerted.length = 0
     }
   }
-  if (o.modal !== undefined) watch(modal, (on) => mounted && holdMap(on))
+  // Pick mode opening while this layer is open puts it aside; pick mode closing brings it back. The control inside the
+  // layer that had focus ("Choose on the map", "Change") is noted before the layer is hidden (this runs before the page is
+  // drawn again), and has focus back once the layer shows again, unless something else (a question) took it meanwhile.
+  let asideFocus: Element | null = null
+  watch(pickOpen, (open) => {
+    if (!mounted) return
+    const doc = root.value?.ownerDocument ?? document
+    if (open) {
+      const active = doc.activeElement
+      asideFocus = active !== null && root.value?.contains(active) === true ? active : null
+    }
+    asideForPick.value = open
+    if (open) return
+    const back = asideFocus
+    asideFocus = null
+    void nextTick(() => {
+      const now = doc.activeElement
+      if (back instanceof HTMLElement && back.isConnected && (now === null || now === doc.body)) back.focus()
+    })
+  })
+  watch(modal, (on) => mounted && holdMap(on))
 
   function onKey(e: KeyboardEvent): void {
     if (e.key !== 'Tab' || root.value === null || !modal()) return

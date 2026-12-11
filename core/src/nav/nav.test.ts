@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LAYER, LAYER_KIND, LayerStack, ROUTE, backAction, routePath } from './index'
+import { LAYER, LAYER_KIND, LayerStack, ROUTE, asideForPick, backAction, routePath } from './index'
 
 describe('ROUTE and LAYER constants', () => {
   it('CU-NAV-01 ROUTE values are the paths of ux.md 1.4 [REQ-03]', () => {
@@ -143,6 +143,15 @@ describe('LayerStack', () => {
     const k = s.kinds()
     k.push('hack')
     expect(s.kinds()).toEqual(['list'])
+  })
+
+  it('CU-NAV-20 review 7: every layer under pick mode steps aside for the map, Which way? and the card as well as the visit log; one opened above it does not; with no pick mode none does [REQ-08][REQ-23]', () => {
+    expect(asideForPick([LAYER.CARD, LAYER.WAY, LAYER.LOG, LAYER.PICK])).toEqual([true, true, true, false])
+    expect(asideForPick([LAYER.PROPOSE, LAYER.PICK])).toEqual([true, false])
+    expect(asideForPick([LAYER.PICK])).toEqual([false])
+    expect(asideForPick([LAYER.LOG, LAYER.PICK, LAYER.DIALOG])).toEqual([true, false, false])
+    expect(asideForPick([LAYER.CARD, LAYER.LOG])).toEqual([false, false])
+    expect(asideForPick([])).toEqual([])
   })
 })
 

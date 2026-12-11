@@ -24,7 +24,7 @@ import { useServices } from '~/composables/useServices'
 import { useAccountAccess } from '~/lib/account/access'
 import { nativePlatform } from '~/lib/adapters/env'
 import { useBrowseStore } from '~/lib/list/browse'
-import { askPlaceAgreement, discardPlaceSpec, ensurePlaceAgreement, NEW_PLACE_KEY, pickNewPlace, registerProposeGuard } from '~/lib/places/addPlace'
+import { askPlaceAgreement, discardPlaceSpec, ensurePlaceAgreement, pickNewPlace, registerProposeGuard } from '~/lib/places/addPlace'
 import { layerChoices, nearbyNone, nearbyRows, newProposeState, proposeEntered, type ProposeState } from '~/lib/places/form'
 import { useConnectivityStore } from '~/stores/connectivity'
 import { useLocationStore } from '~/stores/location'
@@ -124,8 +124,7 @@ onMounted(async () => {
   }
 })
 
-// ---- Change: back into pick mode, the form kept ----
-const picking = computed(() => ui.has(LAYER.PICK, NEW_PLACE_KEY))
+// ---- Change: back into pick mode, the form kept (stepped aside meanwhile by the layer host and useModalFocus, review 7) ----
 function changeWhere(): void {
   pickNewPlace(ui, (p) => (pos.value = p), [pos.value.lat, pos.value.lon])
 }
@@ -222,7 +221,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <FullLayer v-show="!picking" :title="t('propose.title')" testid="propose" @close="onClose">
+  <FullLayer :title="t('propose.title')" testid="propose" @close="onClose">
     <AddPlaceForm
       :pos="pos"
       :state="state"

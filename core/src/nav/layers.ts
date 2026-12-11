@@ -53,6 +53,16 @@ export interface LayerEntry {
   guard?: () => 'ok' | 'confirm'
 }
 
+/**
+ * Pick mode (LAYER.PICK, ux.md section B "Choose on the map", review 7): every layer under the topmost pick mode steps
+ * aside until it closes, so the whole map is there to move under the cross: hidden (the layer host), and holding nothing
+ * inert and trapping no focus (useModalFocus). A layer opened above pick mode does not. One flag per kind, bottom first.
+ */
+export function asideForPick(kinds: readonly string[]): boolean[] {
+  const top = kinds.lastIndexOf(LAYER.PICK)
+  return kinds.map((_, i) => i < top)
+}
+
 /** The most layers kept at once. */
 export const MAX_LAYER_DEPTH = 4
 
