@@ -71,7 +71,7 @@ describe('SetupCard', () => {
   it('CT-ALERT-04 the watching line follows the count and the units: one, none, other; kilometres [REQ-12][REQ-06]', () => {
     const run = (places: number, units: 'mi' | 'km') => card(result('running'), { units, status: status({ state: 'running', watching: { places, withinM: 1 } }) }).get('[data-testid=alerts-watching]').text()
     expect(run(1, 'mi')).toBe('Watching 1 place within 1 mile.')
-    expect(run(0, 'mi')).toBe('No alert places within 1 mile.')
+    expect(run(0, 'mi')).toBe('No places to watch within 1 mile.')
     expect(run(3, 'km')).toBe('Watching 3 places within 2 km.')
   })
 
@@ -157,7 +157,7 @@ describe('SetupCard', () => {
   it('CT-ALERT-57 the card says why it is quiet and when alerts start again only while quiet for speed: under the watching line while exploring, under the line of the while-open mode, and nowhere else [REQ-12] [REQ-21]', () => {
     const driving = t('alerts.status_driving')
     // a person who has just parked is told when alerts come back
-    expect(driving).toBe('Quiet while you seem to be driving. Alerts start again once you have walked a little way.')
+    expect(driving).toBe("Quiet while you seem to be driving. Alerts start again once you've walked a little way.")
     const running = status({ state: 'running', startedAtMs: Date.UTC(2026, 11, 9, 10, 12), watching: { places: 12, withinM: 1609 } })
     const r = card(result('running'), { status: running, quietForSpeed: true })
     expect(r.get('[data-testid=alerts-driving]').text()).toBe(driving)

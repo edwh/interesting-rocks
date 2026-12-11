@@ -37,7 +37,7 @@ describe('the position dot', () => {
   it('CU-HEADING-04 is a 16 px sand disc with a 3 px white rim whose label tells the accuracy in metres [REQ-06]', () => {
     const html = dotMarkup(12.4)
     expect(html).toContain('class="ir-me"')
-    expect(html).toContain('aria-label="You are here, accurate to 12 metres"')
+    expect(html).toContain('aria-label="You are here, to within 12 metres"')
   })
 
   it('CU-HEADING-05 has no label, rather than a wrong one, when the accuracy is not a number [REQ-06]', () => {

@@ -74,7 +74,7 @@ test.describe('search, places near and the place card', () => {
     await startOnMap(page)
     await testid(page, 'from-field').click()
     await testid(page, 'from-option-mine').click()
-    await expect(testid(page, 'snackbar')).toContainText('You are a long way from these places. They are in Britain and Northern Ireland.')
+    await expect(testid(page, 'snackbar')).toContainText("You're a long way from these places. They're all in Britain and Northern Ireland.")
     await expect(testid(page, 'near-label')).toHaveCount(0)
     await expect(page.locator('path.ir-near')).toHaveCount(0)
     // The places are still all there to see.

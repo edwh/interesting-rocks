@@ -77,7 +77,7 @@ test.describe('nearby alerts screens', () => {
     await expect(testid(page, 'alerts-quiet-from')).toHaveValue('22:00')
     await expect(testid(page, 'alerts-quiet-to')).toHaveValue('07:00')
     await expect(testid(page, 'alerts-auto-stop')).toHaveValue('0')
-    await expect(page.getByText('Places on your list always buzz, unless you have visited them.')).toBeVisible()
+    await expect(page.getByText("Places on your list always buzz, unless you've visited them.")).toBeVisible()
 
     // Changes.
     await testid(page, 'alerts-nearness').getByLabel('Wide').check()
@@ -110,7 +110,7 @@ test.describe('nearby alerts screens', () => {
     await startOnMap(page)
     await openAlerts(page)
     await expect(testid(page, 'alerts-near-hint')).toHaveText('About 110 yards')
-    await expect(page.getByText('Alerts wait while you go faster than about 13 mph.', { exact: false })).toBeVisible()
+    await expect(page.getByText("No alerts while you're going faster than about 13 mph.", { exact: false })).toBeVisible()
     await backToMap(page)
     await testid(page, 'map-menu').click()
     await testid(page, 'menu-settings').click()
@@ -119,7 +119,7 @@ test.describe('nearby alerts screens', () => {
     await closeReturnedMenu(page)
     await openAlerts(page)
     await expect(testid(page, 'alerts-near-hint')).toHaveText('About 100 metres')
-    await expect(page.getByText('Alerts wait while you go faster than about 22 km/h.', { exact: false })).toBeVisible()
+    await expect(page.getByText("No alerts while you're going faster than about 22 km/h.", { exact: false })).toBeVisible()
     await testid(page, 'alerts-nearness').getByLabel('Close').check()
     await expect(testid(page, 'alerts-near-hint')).toHaveText('About 75 metres')
   })
@@ -172,9 +172,9 @@ test.describe('nearby alerts screens', () => {
     await expect(testid(page, 'alerts-forgot')).toHaveText('Done. Every place can buzz again.')
     await testid(page, 'alerts-help-row').click()
     await expect(testid(page, 'alerts-help')).toContainText('Some phones stop apps that run in the background to save power.')
-    await expect(testid(page, 'alerts-help')).toContainText('never asks your phone to skip its battery rules by itself')
+    await expect(testid(page, 'alerts-help')).toContainText("never asks your phone to lift its battery limits: that's up to you")
     await expect(testid(page, 'alerts-diag-empty')).toHaveText('Nothing to show.')
-    await expect(testid(page, 'alerts-help')).toContainText('This list holds no positions.')
+    await expect(testid(page, 'alerts-help')).toContainText("This list doesn't include any positions.")
     // No route to the battery settings in a browser.
     await expect(testid(page, 'alerts-help-battery')).toHaveCount(0)
     await testid(page, 'route-back').click()

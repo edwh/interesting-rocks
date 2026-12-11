@@ -46,7 +46,7 @@ test.describe('the map with the fixture places', () => {
     await page.evaluate(() => (window as unknown as { __IR_TEST__: { api: { map: { setView(lat: number, lon: number, zoom: number): Promise<void> } } } }).__IR_TEST__.api.map.setView(48.8566, 2.3522, 15))
     await mapSettled(page).catch(() => undefined)
     await expect.poll(() => listCount(page), { timeout: 15_000 }).toBe(0)
-    await expect(testid(page, 'map-empty-hint')).toContainText('No places here. They are in Britain and Northern Ireland.')
+    await expect(testid(page, 'map-empty-hint')).toContainText('No places here. All the places are in Britain and Northern Ireland.')
     await expect(page.getByText('Zoom out or turn on more layers.')).toHaveCount(0)
     await testid(page, 'map-empty-far').click()
     await expect.poll(() => listCount(page), { timeout: 15_000 }).toBeGreaterThan(100)

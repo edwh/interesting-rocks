@@ -1128,7 +1128,7 @@ Ongoing service notice (id 1, channel `status`): title `Exploring`; text one of
 | Situation | Text |
 |---|---|
 | no accepted fix yet | `Waiting for a GPS fix` |
-| N places watched | `Watching {N} places within 1 mile` (units `mi`) or `... within 2 km` (units `km`); `Watching 1 place within ...`; `No alert places within ...` for 0 |
+| N places watched | `Watching {N} places within 1 mile` (units `mi`) or `... within 2 km` (units `km`); `Watching 1 place within ...`; `No places to watch within ...` for 0 |
 | location off | `Location is off. Tap to turn it on` |
 | battery saver limiting | `Battery Saver is limiting location while the screen is off` |
 

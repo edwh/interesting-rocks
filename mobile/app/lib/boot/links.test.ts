@@ -45,14 +45,14 @@ describe('link opener', () => {
 
   it('AU-LINK-04 an id that is not in this version of the map gives the toast and shows nothing [REQ-03]', async () => {
     await createLinkOpener(deps)('interestingrocks://place/gone-99')
-    expect(toasts).toEqual(['That place is not in this version of the map.'])
+    expect(toasts).toEqual(["That place isn't in this version of the map."])
     expect(shown).toEqual([])
   })
 
   it('AU-LINK-05 a place that cannot be looked up is logged and tells the person it is not here, never a blank [REQ-03]', async () => {
     deps.findPlace = async () => { throw new Error('db closed') }
     await createLinkOpener(deps)('interestingrocks://place/wells-01')
-    expect(toasts).toEqual(['That place is not in this version of the map.'])
+    expect(toasts).toEqual(["That place isn't in this version of the map."])
     expect(log.find('could not look up')).toHaveLength(1)
   })
 

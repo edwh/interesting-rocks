@@ -26,7 +26,7 @@ test.describe('signed out, the app is for looking', () => {
     await controlNetwork(context)
     await startOnMap(page, { hooks: { keepDb: true } })
     await openCardFromList(page, { search: 'angel', id: 'angel-of-the-north' })
-    await expect(testid(page, 'card-signin-note')).toHaveText('Marking places needs a free account. These buttons take you to sign in first.')
+    await expect(testid(page, 'card-signin-note')).toHaveText('You need a free account to mark places. These buttons take you to sign in first.')
     await testid(page, 'card-visit-mark').click()
     await backFromSignIn(page)
 
@@ -66,7 +66,7 @@ test.describe('signed out, the app is for looking', () => {
     await closeSheet(page)
 
     await nav(page, '/places')
-    await expect(testid(page, 'places-account')).toContainText('With a free account you can mark the places you have visited')
+    await expect(testid(page, 'places-account')).toContainText("With a free account you can mark the places you've visited")
     await testid(page, 'places-account-signin').click()
     await expect(testid(page, 'signin')).toBeVisible()
   })

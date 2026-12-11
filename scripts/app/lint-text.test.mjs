@@ -49,6 +49,9 @@ test('ST-TLINT-04 sentence case: capitals only to start a sentence, for names, I
   assert.deepEqual(sentenceCaseErrors('Tap OK when I say, using GPS, Wi-Fi or GeoJSON from Interesting Rocks'), [])
   assert.deepEqual(sentenceCaseErrors('Look up "Angel Of The North" here'), [])
   assert.deepEqual(sentenceCaseErrors('Within {Distance} of {Name}'), [])
+  // The contractions of "I" are "I" (review 9); other capitalised contractions are not.
+  assert.deepEqual(sentenceCaseErrors("Forget which places I've seen, as I'm done and I'll go"), [])
+  assert.deepEqual(sentenceCaseErrors("Then You've gone"), ["You've"])
   assert.match(problemsFor('Your Visited places').join(), /sentence case: Visited/)
   assert.match(problemsFor('See the Map').join(), /sentence case: Map/)
 })

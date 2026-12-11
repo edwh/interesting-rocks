@@ -51,7 +51,7 @@ test.describe('the place card actions', () => {
 
     await net.off(page)
     await testid(page, 'card-more').click()
-    await expect(testid(page, 'snackbar')).toContainText('You are offline. This link needs a connection.')
+    await expect(testid(page, 'snackbar')).toContainText("You're offline. This link needs a connection.")
     expect(await opened(page)).toHaveLength(2)
     // Directions hands the place to the maps app, which has its own cache; it works offline.
     await testid(page, 'card-directions').click()
@@ -195,7 +195,7 @@ test.describe('Which way?', () => {
     await expect(testid(page, 'way-gps')).toContainText('12')
 
     // No compass yet: north is at the top and the arrow is at the true bearing.
-    await expect(testid(page, 'way-note-northup')).toContainText('No compass found.')
+    await expect(testid(page, 'way-note-northup')).toContainText('No compass found, so north is at the top.')
     await expect(page.locator('svg.rose')).toHaveAttribute('data-north-up', 'true')
     await expect(arrow(page)).toHaveAttribute('data-rotation', '0')
 
@@ -247,7 +247,7 @@ test.describe('Which way?', () => {
     await openCardFromList(page, { search: 'another place', id: 'another-place' })
     await testid(page, 'card-way').click()
     await expect(testid(page, 'way-status')).toHaveText('You are here.')
-    await expect(testid(page, 'way-hint')).toContainText("only approximate")
+    await expect(testid(page, 'way-hint')).toContainText("only know roughly where this place is")
   })
 
   test('BE-WAY-05 with no permission the screen says location is switched off; "Not now" leaves it off and no distance is made up [REQ-06]', async ({ page, context }) => {

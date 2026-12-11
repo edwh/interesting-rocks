@@ -54,7 +54,7 @@ describe('ListSheet', () => {
     expect(w.get('h2').text()).toBe(t('list.title'))
     expect(w.get('[data-testid=list-count]').text()).toBe('3 in view')
     const progress = w.get('[data-testid=list-progress]')
-    expect(progress.text()).toBe('1 of 3 places shown visited')
+    expect(progress.text()).toBe('Visited 1 of the 3 places shown')
     expect(progress.find('b').text()).toBe('1')
     expect(progress.attributes('role')).toBe('progressbar')
     expect(ids(w)).toEqual(['a-gold', 'c-well', 'b-well'])

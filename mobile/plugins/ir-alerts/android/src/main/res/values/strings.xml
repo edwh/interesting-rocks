@@ -4,13 +4,13 @@
     <string name="notify_ch_status">Exploring (running notice)</string>
     <string name="notify_ch_status_desc">Shows while exploring is on, with a Stop button.</string>
     <string name="notify_ch_buzz">Places near you</string>
-    <string name="notify_ch_buzz_desc">Tells you when you are near a place, with a short buzz.</string>
+    <string name="notify_ch_buzz_desc">Tells you when you\'re near a place, with a short buzz.</string>
     <string name="notify_ch_sound">Places near you, with sound</string>
     <string name="notify_ch_sound_desc">The same, with a sound.</string>
     <string name="notify_ch_quiet">Places near you, quiet</string>
     <string name="notify_ch_quiet_desc">The same, with no buzz and no sound.</string>
     <string name="notify_ch_attention">Exploring stopped or needs you</string>
-    <string name="notify_ch_attention_desc">Tells you when exploring cannot carry on.</string>
+    <string name="notify_ch_attention_desc">Tells you when exploring can\'t carry on.</string>
     <string name="notify_phrase_here">right here</string>
     <string name="notify_phrase_mi">about %1$s yards</string>
     <string name="notify_phrase_km">about %1$s m</string>
@@ -38,7 +38,7 @@
     <string name="notify_status_waiting_fix">Waiting for a GPS fix</string>
     <string name="notify_status_watching_one">Watching 1 place within %1$s</string>
     <string name="notify_status_watching_other">Watching %1$s places within %2$s</string>
-    <string name="notify_status_none">No alert places within %1$s</string>
+    <string name="notify_status_none">No places to watch within %1$s</string>
     <string name="notify_status_radius_mi">1 mile</string>
     <string name="notify_status_radius_km">2 km</string>
     <string name="notify_status_location_off">Location is off. Tap to turn it on</string>
@@ -47,7 +47,7 @@
     <string name="notify_paused_text">%1$s. Tap to resume.</string>
     <string name="notify_paused_why_restarted">Your phone restarted</string>
     <string name="notify_paused_why_updated">Interesting Rocks was updated</string>
-    <string name="notify_paused_why_killed">Exploring was stopped by the system</string>
+    <string name="notify_paused_why_killed">Your phone stopped exploring</string>
     <string name="notify_problem_location_off_title">Location is off</string>
     <string name="notify_problem_location_off_text">Turn it on to get alerts. Tap to open settings.</string>
     <string name="notify_problem_permission_location_title">Location permission removed</string>

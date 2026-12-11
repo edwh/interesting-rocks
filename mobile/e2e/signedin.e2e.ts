@@ -181,7 +181,7 @@ test.describe('signed in through the real server', () => {
     await testid(page, 'signin-send').click()
     await expect(testid(page, 'signin-waiting-status')).toBeVisible()
     // the waiting screen says what a tap on the link does now (decision I-39)
-    await expect(testid(page, 'signin-waiting-body')).toContainText('Tap it on this phone and you are signed in.')
+    await expect(testid(page, 'signin-waiting-body')).toContainText('Tap it on this phone to sign in.')
     await expect.poll(() => mailTo(MAIL_DIR, email).length, { message: `a sign-in mail to ${email}` }).toBe(before + 1)
     const link = linkStartingWith(mailTo(MAIL_DIR, email)[before]!, origin())
 
