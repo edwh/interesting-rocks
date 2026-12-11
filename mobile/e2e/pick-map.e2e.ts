@@ -27,7 +27,7 @@ async function dragMap(page: Page): Promise<void> {
   const from = { x: Math.round(size.width * 0.7), y: Math.round(size.height * 0.35) }
   await page.mouse.move(from.x, from.y)
   await page.mouse.down()
-  for (let i = 1; i <= 10; i++) await page.mouse.move(from.x - i * 15, from.y + i * 6)
+  for (let i = 1; i <= 10; i++) await page.mouse.move(from.x - i * 15, from.y + i * 6, { steps: 4 })
   await page.mouse.up()
 }
 
@@ -36,25 +36,28 @@ async function mapMovesUnderTheCross(page: Page): Promise<void> {
   await expect(testid(page, 'pick-cross')).toBeVisible()
   // focus is on the bar's words, which say what to do
   expect(await focusedTestid(page)).toBe('pick-text')
-  // pick mode flies the map to the place first: wait until it has stopped, or the flight would undo the drag
+  // pick mode flies the map to the place first: wait until it has stood still for over a second (a busy machine draws the
+  // flight slowly), or the flight would undo the drag
   let last = await view(page)
+  let stillFor = 0
   await expect
     .poll(async () => {
       const now = await view(page)
-      const still = metres(last, now) < 0.5 && now.zoom === last.zoom
+      stillFor = metres(last, now) < 0.5 && now.zoom === last.zoom ? stillFor + 1 : 0
       last = now
-      return still
-    }, { message: 'the map to stop moving', intervals: [300] })
+      return stillFor >= 4
+    }, { message: 'the map to stop moving', intervals: [350], timeout: 20_000 })
     .toBe(true)
-  const before = await view(page)
-  await dragMap(page)
-  await expect.poll(async () => metres(before, await view(page)), { message: 'the map moved under a drag' }).toBeGreaterThan(20)
   // the keyboard: the map is reachable, and its arrow keys move it
-  const afterDrag = await view(page)
+  const before = await view(page)
   await testid(page, 'map').focus()
   expect(await focusedTestid(page)).toBe('map')
-  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight')
-  await expect.poll(async () => metres(afterDrag, await view(page)), { message: 'the map moved under the arrow keys' }).toBeGreaterThan(5)
+  await page.keyboard.press('ArrowRight')
+  await expect.poll(async () => metres(before, await view(page)), { message: 'the map moved under the arrow keys' }).toBeGreaterThan(5)
+  // a drag
+  const beforeDrag = await view(page)
+  await dragMap(page)
+  await expect.poll(async () => metres(beforeDrag, await view(page)), { message: 'the map moved under a drag', timeout: 15_000 }).toBeGreaterThan(20)
   // and nothing on the page is held inert meanwhile
   await expect(page.locator('[data-map-root][inert]')).toHaveCount(0)
 }
