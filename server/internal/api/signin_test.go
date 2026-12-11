@@ -744,7 +744,7 @@ func TestSignIn_PagePostApproves(t *testing.T) {
 		d := h.NewDevice()
 		_, link := h.StartSignIn(d, alice)
 		r := h.Do("POST", "/signin", "", nil, testutil.Form("t="+url.QueryEscape(link)))
-		if r.Status != 200 || !strings.Contains(string(r.Raw), "You are signed in. Go back to the app.") {
+		if r.Status != 200 || !strings.Contains(string(r.Raw), "You are signed in. You can go back to the app now.") {
 			t.Fatalf("%d %s", r.Status, r.Raw)
 		}
 		if !signedIn(h, d) {

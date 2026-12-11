@@ -7,24 +7,24 @@
       <section>
         <h2 id="help">Getting help</h2>
         <p>Write to <a href="mailto:hello@interesting-rocks.org">hello@interesting-rocks.org</a>. Tell us which phone or tablet you use, the version of the app (Menu, Settings, About) and what happened. A person reads every message.</p>
-        <p>The same address is for a place that is missing, wrongly placed or gone, a photo credit that is wrong, or a source of places you think we should use.</p>
+        <p>Write to the same address about a place that is missing, in the wrong spot or gone, a photo credit that is wrong, or a source of places you think we should use.</p>
       </section>
 
       <section>
         <h2 id="using">Using the app</h2>
         <ul>
           <li>You do not need an account to look around: the map, search, the layers and filters, the place cards and nearby alerts all work without one.</li>
-          <li>A free account lets you mark places as visited, keep a list of places to visit and log a visit. To sign in, open the menu, choose Sign in and type your email address. We send you a link: open it on the same phone or tablet. There is no password.</li>
-          <li>The places are kept on your phone or tablet, so the map works with no signal. With online map detail on (Menu, Settings), the map pictures are more detailed when you have a connection.</li>
-          <li>On Android, nearby alerts can keep watching while you are out exploring, with the screen off. On iPhone and iPad, nearby alerts work only while the app is open.</li>
+          <li>A free account lets you mark places as visited, keep a list of places to visit and log a visit. To sign in, open the menu, choose Sign in and type your email address. We email you a link to open on the same phone or tablet. There is no password.</li>
+          <li>The places are stored on your phone or tablet, so the map works with no signal. With online map detail switched on (Menu, Settings), the map shows more detail whenever you have a connection.</li>
+          <li>On Android, nearby alerts can keep working while you are out exploring, even with the screen off. On iPhone and iPad, nearby alerts work only while the app is open.</li>
         </ul>
       </section>
 
       <section>
         <h2 id="delete">Deleting your account</h2>
-        <p>In the app: Menu, Account, then delete your account. You can download your data there first.</p>
-        <p>Without the app: go to <a href="/account/delete">interesting-rocks.org/account/delete</a> and type the address you signed in with. We email you a link to confirm.</p>
-        <p>Your account and your reports are deleted. Counts and corrections already used on the map stay, with nothing linking them to you.</p>
+        <p>In the app, go to Menu, Account and choose to delete your account. You can download your data there first.</p>
+        <p>Without the app, go to <a href="/account/delete">interesting-rocks.org/account/delete</a> and enter the email address you signed in with. We will email you a link to confirm.</p>
+        <p>We delete your account, your reports, your photos and comments, and any places you added that were not accepted. Counts, corrections and accepted places already on the map stay, with nothing linking them to you.</p>
       </section>
 
       <section>
@@ -34,7 +34,7 @@
 
       <section>
         <h2 id="data">Where the places come from</h2>
-        <p>Every place comes from an open source whose licence allows reuse: Wikidata, OpenStreetMap and open government lists among them. Photos come from Wikimedia Commons and Geograph. Each source and photo is credited; the <NuxtLink to="/credits/">credits and licences page</NuxtLink> lists them all.</p>
+        <p>Every place comes from an open source whose licence allows reuse, among them Wikidata, OpenStreetMap and open government lists. Photos come from Wikimedia Commons and Geograph. Every source and photo is credited, and the <NuxtLink to="/credits/">credits and licences page</NuxtLink> lists them all.</p>
       </section>
     </div>
   </div>

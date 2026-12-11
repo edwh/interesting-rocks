@@ -169,7 +169,7 @@ in `nuxt.config.ts`, which the build reads from the environment:
 
 | State | Set | The call (home page, map card) | The bar on the map page |
 |---|---|---|---|
-| By invitation (today) | neither | "Android beta / Ask to join by email": an email to `hello@interesting-rocks.org` with the subject "Please add me to the Interesting Rocks Android beta". Beside it on the home page: "To join the beta, email us the Google account address your Android phone uses. We add it to the testers and send you the link to install the app. We use the address only for that." | "Android beta: ask to join", to the home page's "Get Interesting Rocks" section (so the person reads what to send first) |
+| By invitation (today) | neither | "Android beta / Ask to join by email": an email to `hello@interesting-rocks.org` with the subject "Please add me to the Interesting Rocks Android beta". Beside it on the home page: "To join the beta, email us the Google account address your Android phone uses. We will add you to the testers and send you a link to install the app. We use your address for nothing else." | "Android beta: ask to join", to the home page's "Get Interesting Rocks" section (so the person reads what to send first) |
 | A public join link | `NUXT_PUBLIC_ANDROID_BETA_URL` | "Join the Android beta", linking there. Beside it: "Join the beta on Google Play, then install the app from there." | "Join the Android beta", linking there |
 | Public on Google Play | `NUXT_PUBLIC_ANDROID_STORE_URL`; a build made to be published takes it from `scripts/site/android-store-url.txt` (see below) | "Android / Get the app on Google Play", the store link; no sentence beside it | "Get it on Google Play" |
 

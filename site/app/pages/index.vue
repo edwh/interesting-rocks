@@ -9,7 +9,7 @@
             Land art, holy wells, standing stones, follies and {{ fmt(PLACE_TOTAL) }} other odd corners of Britain, on a map that sits on your phone and works with no signal.
           </p>
           <InstallCalls note />
-          <p class="alt">Want a look first? <NuxtLink to="/map/">Try the small version of the map in your browser</NuxtLink>.</p>
+          <p class="alt">Want a look first? <NuxtLink to="/map/">Try a simpler version of the map in your browser</NuxtLink>.</p>
         </div>
         <div class="phones">
           <PhoneShot name="app-map" eager alt="The app's map of Britain, with the places gathered into numbered groups and the Filters and List buttons at the bottom." />
@@ -23,21 +23,21 @@
     <section id="section-what" class="section">
       <div class="wrap">
         <h2>What the app does</h2>
-        <p class="sub">Everything on this page works in the app today.</p>
+        <p class="sub">All of this works in the app today.</p>
         <div class="grid3">
           <article class="card">
             <h3>The whole map, on your phone</h3>
-            <p>All {{ fmt(PLACE_TOTAL) }} places are kept on the phone. Look around the map and read about a place with no signal at all.</p>
+            <p>All {{ fmt(PLACE_TOTAL) }} places are stored on your phone, so you can look around the map and read about any place with no signal at all.</p>
             <PhoneShot class="shot" name="app-map" alt="The app's map of Britain, with the places gathered into numbered groups." />
           </article>
           <article class="card">
             <h3>Layers and filters</h3>
-            <p>{{ LAYER_TOTAL }} layers, from land art and prehistoric sites to holy wells and plaques. Switch each on or off, and show only the best-known places or everything.</p>
+            <p>{{ LAYER_TOTAL }} layers, from land art and prehistoric sites to holy wells and plaques. Switch each one on or off, and choose between just the best-known places and all of them.</p>
             <PhoneShot class="shot" name="app-layers" alt="The Layers and filters sheet in the app, with a switch for each layer and its number of places." />
           </article>
           <article class="card">
             <h3>A buzz when you walk near something</h3>
-            <p>Switch on nearby alerts and the phone buzzes when you come close to a place, with its picture on screen. You choose which layers buzz and how near.</p>
+            <p>Turn on nearby alerts and your phone buzzes when you get close to a place, and shows you its picture. You choose which layers alert you, and how close you need to be.</p>
             <p v-if="ios.state !== 'soon'" data-testid="buzz-iphone">On iPhone and iPad it buzzes only while the app is open.</p>
             <PhoneShot class="shot" name="app-buzz" alt="A nearby alert in the app: Arbor Low stone circle, about 70 yards south, with its photo and buttons to mark it visited or get directions." />
           </article>
@@ -53,7 +53,7 @@
             <div class="feature">
               <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>
               <h3>Visited places</h3>
-              <p>With a free account, mark a place as visited when you have been, and look at your visited list whenever you like.</p>
+              <p>With a free account, mark a place as visited once you have been, and look back at your list of visited places whenever you like.</p>
             </div>
             <div class="feature">
               <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.8l2.7 5.8 6.3.7-4.7 4.3 1.3 6.3L12 16.6l-5.6 3.3 1.3-6.3L3 9.3l6.3-.7z" /></svg></span>
@@ -63,14 +63,14 @@
             <div class="feature">
               <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></svg></span>
               <h3>Say what you found</h3>
-              <p data-testid="log-line">Log a visit: the day, whether you found it, what state it is in, and whether the pin is in the right spot. It works with no signal and is sent later. Anything that would change the map is checked before it changes the map for everyone.</p>
-              <p data-testid="log-position-line">A report says where your phone was, which helps to put the pin right. You can untick that.</p>
-              <p data-testid="log-photo-line">Add photos of your own to a visit log. Each one is checked before anyone else sees it, then shown on the place with your name.</p>
+              <p data-testid="log-line">Log a visit: the day you went, whether you found it, what state it is in, and whether the pin is in the right spot. You can do this with no signal, and it is sent when you are back online. Nothing changes on the map for everyone until it has been checked.</p>
+              <p data-testid="log-position-line">A report includes where your phone was, which helps get the pin in the right place. You can untick this if you prefer.</p>
+              <p data-testid="log-photo-line">Add your own photos to a visit log. Each one is checked before anyone else sees it, then shown on the place with your name.</p>
             </div>
             <div class="feature">
               <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.6-6-10a6 6 0 0 1 12 0c0 4.4-6 10-6 10z" /><path d="M12 8v6M9 11h6" /></svg></span>
               <h3>Add a place the map is missing</h3>
-              <p data-testid="add-place-line">Found something that is not on the map? Add it: where it is, what it is and how to find it. It is on your own map at once, and joins the map for everyone once it has been checked.</p>
+              <p data-testid="add-place-line">Found something that is not on the map? Add it: where it is, what it is and how to find it. It appears on your own map straight away, and on everyone's once it has been checked.</p>
             </div>
             <div class="feature">
               <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14v10H10l-5 4z" /><path d="M9 9h6M9 12h4" /></svg></span>
@@ -80,7 +80,7 @@
             <div class="feature">
               <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg></span>
               <h3>Look around without an account</h3>
-              <p data-testid="account-line">You do not need an account to look around. A free account is needed to keep track of the places you visit.</p>
+              <p data-testid="account-line">You do not need an account to look around. You only need a free account to keep track of the places you visit.</p>
             </div>
           </div>
         </div>
@@ -91,7 +91,7 @@
     <section id="section-places" class="section">
       <div class="wrap">
         <h2>Where the places come from</h2>
-        <p class="sub">{{ fmt(PLACE_TOTAL) }} places in {{ LAYER_TOTAL }} layers. Each comes from open data that allows reuse, and every photo is credited with its author and licence.</p>
+        <p class="sub">{{ fmt(PLACE_TOTAL) }} places in {{ LAYER_TOTAL }} layers. All of them come from open data that may be reused, and every photo is credited with its author and licence.</p>
         <ul class="sources" data-testid="layer-counts">
           <li v-for="l in LAYERS" :key="l.key"><PinDot :layer="l" /><span>{{ l.name }}</span><span class="n">{{ fmt(l.count) }}</span></li>
         </ul>
@@ -104,8 +104,8 @@
         <h2>What is coming</h2>
         <p class="sub"><span class="tag">Coming</span> These are not in the app yet.</p>
         <ul>
-          <li>Journeys: what is worth a short detour on the way.</li>
-          <li v-if="ios.state === 'soon'">An iPhone app. Until it is made, this site and the Android app are the only ways in.</li>
+          <li>Journeys: places worth a short detour on your way somewhere.</li>
+          <li v-if="ios.state === 'soon'">An iPhone app. Until it is ready, you can use this website or the Android app.</li>
         </ul>
       </div>
     </section>
@@ -147,7 +147,7 @@ import { androidCallFrom, eyebrowLine, getLine, iosCallFrom } from '~/lib/store'
 const android = androidCallFrom(useRuntimeConfig().public)
 const ios = iosCallFrom(useRuntimeConfig().public)
 
-const TITLE = 'Interesting Rocks: the app and the map of odd corners of Britain'
+const TITLE = "Interesting Rocks: an app and a map of Britain's odd corners"
 const BLURB = `A phone app with ${fmt(PLACE_TOTAL)} interesting places in Britain: land art, prehistoric sites, holy wells, follies, plaques and more. Works offline.`
 const IMAGE_ALT = 'The Interesting Rocks app: a map of Britain and the card for the Angel of the North.'
 useHead({ title: TITLE, link: [{ rel: 'canonical', href: 'https://interesting-rocks.org/' }] })

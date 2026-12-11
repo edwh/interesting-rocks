@@ -579,3 +579,42 @@ and from Add a place's "Change", the map could not be moved. In App Store Connec
   map"; Add a place, "Change") the map now moves under the cross."
 - **What's new**: as quoted in `ios-release.md`.
 
+## 19. Plain words (review 9, written 11 December 2026): the listing reworded, the same meaning
+
+The owner on 11 December 2026: "Review for natural English ... Clunky language throughout". The listing's texts were
+reworded to read naturally; what they say is unchanged (`reviews/review-9-plain-words-docs.md` has the old and new
+side by side). The promotional text and the description can be changed without a new version; the subtitle is
+shared by every version. Not yet entered in App Store Connect: the lead session enters them.
+
+| Field | Text |
+|---|---|
+| Subtitle (30 characters) | **Offline map of curious Britain** (30): unchanged, it already reads naturally. |
+| Promotional text (170) | "Land art, sculpture, standing stones, holy wells, follies and plaques: about 120,000 places across Britain, on a map that works with no signal." (143) |
+| Description (4,000) | Below (1,759) |
+
+```
+Interesting Rocks is a map of about 120,000 interesting places across Britain and Northern Ireland: land art and sculpture, standing stones and stone circles, holy wells, follies, caves, ghost signs, plaques, war memorials, listed buildings, museums and more.
+
+The places are stored on your iPhone or iPad, so the map works with no signal, on a hillside or a coast path.
+
+- Layers and filters show the kinds of place you want, near you or anywhere on the map.
+- Tap a place for its photos, what it is, whether you can get in, and directions.
+- Places near: type a town or postcode, or use your location, to see what is within a few miles, nearest first.
+- Nearby alerts: while the app is open, your device buzzes when you get near the kinds of place you have chosen.
+- With a free account you can mark places as visited, keep a list of places to visit and log your visits. You sign in with a link sent to your email, so there is no password. You do not need an account to look around.
+
+Your position stays on your device. The app only sends it with a report of a visit you write, and you can leave it out. With online map detail on, the app asks OpenStreetMap for map pictures of the area you are looking at; you can switch this off in Settings.
+
+The app is free, with advertisements in a strip at the bottom of the screen. Where the law requires it, Google's form asks for your choice before any advertisement is shown, and you can change it later in Settings. The app does not ask to track you.
+
+Some places have only an approximate position, and these are marked.
+
+Place data: Wikidata (CC0), OpenStreetMap contributors (ODbL) and open government lists. Photos: Wikimedia Commons and Geograph, each credited on its place. Map: © OpenStreetMap contributors.
+```
+
+**Not reworded, because it would change what is claimed** (for the owner): "Your position stays on your device. The app
+only sends it with a report of a visit you write" was true when it was written (0.3.0), but since 0.4.0 a photo can
+carry where it was taken, and since 0.5.0 a place added by a person carries its position (privacy notice, "What leaves
+your phone"). The Play listing says the same ("only sent to us with a visit you choose to log"). Making both true is a
+change of claim, not of wording, and is left to the owner's word.
+

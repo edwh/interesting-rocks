@@ -21,7 +21,7 @@ test.describe('the home page', () => {
     expect(mail.searchParams.get('body')).toContain('Google account address')
     // beside it: what to send, what happens next, and that the address is used only for that
     const note = page.getByTestId('calls-note').first()
-    await expect(note).toHaveText('To join the beta, email us the Google account address your Android phone uses. We add it to the testers and send you the link to install the app. We use the address only for that.')
+    await expect(note).toHaveText('To join the beta, email us the Google account address your Android phone uses. We will add you to the testers and send you a link to install the app. We use your address for nothing else.')
     await expect(page.getByTestId('call-iphone').first()).toContainText('iPhone app to follow')
     // the closing section says the same, with the same call and note
     await expect(page.getByTestId('get-line')).toHaveText('The Android app is in beta testing on Google Play, and you can help test it. The iPhone app will follow.')
@@ -50,7 +50,7 @@ test.describe('the home page', () => {
 
   test('says an account is needed to keep track of places, and not to look around (decision I-25)', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByTestId('account-line')).toHaveText('You do not need an account to look around. A free account is needed to keep track of the places you visit.')
+    await expect(page.getByTestId('account-line')).toHaveText('You do not need an account to look around. You only need a free account to keep track of the places you visit.')
     const body = await page.locator('main').innerText()
     expect(body).not.toMatch(/(do not|don't) need an account to[^.]*(keep|mark|list)/i)
   })
@@ -63,25 +63,25 @@ test.describe('the home page', () => {
     const log = page.getByTestId('log-line')
     await expect(log).toContainText('Log a visit')
     await expect(log).toContainText('whether you found it')
-    await expect(log).toContainText('checked before it changes the map')
+    await expect(log).toContainText('Nothing changes on the map for everyone until it has been checked')
     // a report says where the phone was unless the person unticks it: the page says so, and no longer says the position stays on the phone
-    await expect(page.getByTestId('log-position-line')).toHaveText('A report says where your phone was, which helps to put the pin right. You can untick that.')
+    await expect(page.getByTestId('log-position-line')).toHaveText('A report includes where your phone was, which helps get the pin in the right place. You can untick this if you prefer.')
     expect(await page.locator('main').innerText()).not.toMatch(/position stays on your phone/i)
     await expect(keep.getByRole('heading', { name: 'Look around without an account' })).toBeVisible()
     // still to come, and said to be
     const coming = page.locator('#section-coming')
     await expect(coming).toContainText('These are not in the app yet')
     await expect(coming.locator('.tag')).toHaveText('Coming')
-    await expect(coming).toContainText('Journeys: what is worth a short detour on the way.')
+    await expect(coming).toContainText('Journeys: places worth a short detour on your way somewhere.')
     await expect(coming).not.toContainText(/Logging a visit|Reporting what you find/)
   })
 
   test('LOG-02 says that photos on a visit log and adding a place are in the app, each checked before anyone else sees it; neither is listed as coming any more [REQ-22][REQ-23][REQ-19]', async ({ page }) => {
     await page.goto('/')
     const keep = page.locator('#section-keep')
-    await expect(page.getByTestId('log-photo-line')).toHaveText('Add photos of your own to a visit log. Each one is checked before anyone else sees it, then shown on the place with your name.')
+    await expect(page.getByTestId('log-photo-line')).toHaveText('Add your own photos to a visit log. Each one is checked before anyone else sees it, then shown on the place with your name.')
     await expect(keep.getByRole('heading', { name: 'Add a place the map is missing' })).toBeVisible()
-    await expect(page.getByTestId('add-place-line')).toHaveText('Found something that is not on the map? Add it: where it is, what it is and how to find it. It is on your own map at once, and joins the map for everyone once it has been checked.')
+    await expect(page.getByTestId('add-place-line')).toHaveText('Found something that is not on the map? Add it: where it is, what it is and how to find it. It appears on your own map straight away, and on everyone\'s once it has been checked.')
     const coming = page.locator('#section-coming')
     await expect(coming).not.toContainText(/Suggesting a place|Photos/)
   })
@@ -278,7 +278,7 @@ async function expectIphoneBeta(page: Page, base: string) {
   // it is no longer coming, and nothing says it is to follow
   await expect(page.locator('#section-coming')).not.toContainText('iPhone')
   const text = await page.locator('body').innerText()
-  expect(text).not.toMatch(/to follow|will follow|until it is made/i)
+  expect(text).not.toMatch(/to follow|will follow|until it is ready/i)
   expect(text).not.toMatch(/!|coming soon|download on the app store/i)
   await page.goto(`${base}/map/`)
   await expect(page.getByTestId('bar-iphone')).toHaveText('Join the iPhone and iPad beta')
@@ -366,7 +366,7 @@ async function expectIphoneStore(page: Page, base: string) {
   // it is no longer coming, nothing says it is to follow, and nothing speaks of TestFlight
   await expect(page.locator('#section-coming')).not.toContainText('iPhone')
   const text = await page.locator('body').innerText()
-  expect(text).not.toMatch(/to follow|will follow|until it is made|testflight/i)
+  expect(text).not.toMatch(/to follow|will follow|until it is ready|testflight/i)
   expect(text).not.toMatch(/!|coming soon|download on the app store/i)
   expect(await page.locator('a[href*="testflight"]').count()).toBe(0)
   await page.goto(`${base}/map/`)

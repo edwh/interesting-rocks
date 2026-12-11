@@ -21,7 +21,7 @@
       <h2 id="photos">Photos</h2>
       <p>Photos come from <a href="https://commons.wikimedia.org/" rel="noopener">Wikimedia Commons</a> and <a href="https://www.geograph.org.uk/" rel="noopener">Geograph</a>. Each one is shown with its author and licence (CC BY, CC BY-SA, CC0 or public domain) and a link to where it came from. Geograph photos used by the map are kept on this site's own server, as Geograph asks. CC BY and CC BY-SA photos with no named author, and photos with a non-commercial or no-derivatives licence, are left out. A public-domain photo may have an unknown author, and is credited that way.</p>
       <p>The pictures of the app on this site show photos from Wikimedia Commons: the Angel of the North by David Wilson Clarke (CC BY 2.5) and Arbor Low by MichaelMaggs (CC BY-SA 4.0).</p>
-      <p data-testid="credit-people-photos">In the app, people can add their own photos to a place. Each is checked before anyone else sees it, and is shown with the name its sender chose and the licence CC BY-SA 4.0. One was put there by us, to show how it looks: the <a href="https://commons.wikimedia.org/wiki/File:Angel_of_The_North.jpg" rel="noopener">Angel of the North by Nadia Wahab</a> (CC BY-SA 4.0), from Wikimedia Commons, made smaller.</p>
+      <p data-testid="credit-people-photos">In the app, people can add their own photos to a place. Each one is checked before anyone else sees it, then shown with the name its sender chose, under the licence CC BY-SA 4.0. We added one ourselves, to show how this looks: the <a href="https://commons.wikimedia.org/wiki/File:Angel_of_The_North.jpg" rel="noopener">Angel of the North by Nadia Wahab</a> (CC BY-SA 4.0), from Wikimedia Commons, reduced in size.</p>
 
       <h2 id="tiles">Map tiles</h2>
       <p>The map is drawn on tiles from <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a>. Map &copy; OpenStreetMap contributors, available under the <a href="https://opendatacommons.org/licenses/odbl/" rel="noopener">Open Database Licence</a>. The tiles are fetched from tile.openstreetmap.org when you open the map page.</p>
@@ -35,15 +35,15 @@
       </ul>
 
       <h2 id="code">The code</h2>
-      <p>The code of the site, the map and the app is free software under the GNU Affero General Public License, version 3. For the source, write to <a href="mailto:hello@interesting-rocks.org">hello@interesting-rocks.org</a>. The data files keep their sources' licences, as listed above.</p>
+      <p>The code for the site, the map and the app is free software under the GNU Affero General Public License, version 3. To get the source, write to <a href="mailto:hello@interesting-rocks.org">hello@interesting-rocks.org</a>. The data files keep their sources' licences, as listed above.</p>
 
       <h2 id="not-used">Not used</h2>
-      <p>Some well-known collections are not used, because their terms do not allow it: Atlas Obscura, the Woodland Trust Ancient Tree Inventory, the Megalithic Portal, the Ghostsigns archive, English Heritage's blue plaque data and the Milestone Society's database.</p>
+      <p>We do not use some well-known collections, because their terms do not allow it: Atlas Obscura, the Woodland Trust Ancient Tree Inventory, the Megalithic Portal, the Ghostsigns archive, English Heritage's blue plaque data and the Milestone Society's database.</p>
       <p>If you look after one of these collections and would like its places on the map, we would be glad to hear from you: <a href="mailto:hello@interesting-rocks.org">hello@interesting-rocks.org</a>.</p>
 
       <h2 id="privacy">Your privacy</h2>
-      <p>This site sets no cookies and has no analytics. Only the map page loads anything from another address: the map tiles from tile.openstreetmap.org (OpenStreetMap), and the photos of a place you open from upload.wikimedia.org and thumb.wikimedia.org (Wikimedia Commons). Your browser asks them directly, so they see your internet address and which tiles or photos it asks for, the part of the map you are looking at. Every other page loads only from this site.</p>
-      <p>The notice for the app is at <a href="/privacy">/privacy</a>, and an account can be deleted at <a href="/account/delete">/account/delete</a>.</p>
+      <p>This site sets no cookies and has no analytics. Only the map page loads anything from another address: the map tiles from tile.openstreetmap.org (OpenStreetMap), and the photos of a place you open from upload.wikimedia.org and thumb.wikimedia.org (Wikimedia Commons). Your browser asks them directly, so they see your internet address and which tiles or photos it asks for, and so which part of the map you are looking at. Every other page loads only from this site.</p>
+      <p>The app's privacy notice is at <a href="/privacy">/privacy</a>, and you can delete an account at <a href="/account/delete">/account/delete</a>.</p>
     </div>
   </div>
 </template>

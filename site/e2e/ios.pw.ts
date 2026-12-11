@@ -96,7 +96,7 @@ test.describe('the iPhone call and the lines that name the apps', () => {
     }
     await expect(page.getByTestId('calls-note-iphone')).toHaveCount(0)
     await expect(page.getByTestId('buzz-iphone')).toHaveCount(0)
-    await expect(page.locator('#section-coming')).toContainText('An iPhone app. Until it is made, this site and the Android app are the only ways in.')
+    await expect(page.locator('#section-coming')).toContainText('An iPhone app. Until it is ready, you can use this website or the Android app.')
     expect(await page.locator('body').innerText()).not.toMatch(/TestFlight|iPad/)
     await page.goto('/map/')
     await expect(page.getByTestId('bar-iphone')).toHaveText('iPhone app to follow')
