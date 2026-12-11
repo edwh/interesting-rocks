@@ -82,4 +82,20 @@ describe('PickPositionBar', () => {
     expect(document.activeElement).toBe(w.get('[data-testid="pick-text"]').element)
     expect(w.get('[data-testid="pick-text"]').attributes('tabindex')).toBe('-1')
   })
+
+  it('CT-PICK-05 release check of 0.7.2: a spot that counts as the same as the current pin (under 5 m) has no distance line, so the bar never says "10 yd from the current pin" and "the same spot" together; from 5 m the distance is back [REQ-08]', async () => {
+    const env = await makeStoreEnv()
+    const w = show(env, [])
+    for (const m of [0, 2, 4.9]) {
+      moveTo(north(m))
+      await w.vm.$nextTick()
+      expect([m, w.find('[data-testid="pick-moved"]').exists()]).toEqual([m, false])
+      expect(w.get('[data-testid="pick-warning"]').text()).toBe(t('log.position.too_small'))
+      expect(w.text()).not.toContain(t('pick.moved', { distance: fmtDistance(m, 'mi') }))
+    }
+    moveTo(north(6))
+    await w.vm.$nextTick()
+    expect(w.get('[data-testid="pick-moved"]').text()).toBe(t('pick.moved', { distance: fmtDistance(6, 'mi') }))
+    expect(w.find('[data-testid="pick-warning"]').exists()).toBe(false)
+  })
 })
