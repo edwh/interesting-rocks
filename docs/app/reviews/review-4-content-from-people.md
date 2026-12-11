@@ -112,7 +112,9 @@ is merged.
 - Check: confirmed by reading the order of the slot and the reading of the file.
 - Mend: the file is received first (at most eight at once, one per account, ended when it makes no progress), and
   only then is the decode slot taken.
-- State: in hand (`review4-upload`).
+- State: fixed in eaa0a2d (merged at c9790a3). Test: SV-PHOTO-29, over a real socket: with seven uploads stalled an
+  honest one is stored; the ninth receiver is told busy; each stalled upload is ended after 15 s and leaves no file.
+  The room kept free in the disk budget rose from 3 MB to 88 MB for the eight files that may be arriving.
 
 ### S6 (low) Reports of an item whose acceptance was undone and which was then rejected stay open for ever
 
@@ -173,14 +175,15 @@ command line beyond the export's field list; the app.
 
 - The same fault as A2, below. Told: a photo carries "the name you chose to be credited with and your agreement to
   the photo licence"; accepted photos are shown "with the name you chose".
-- State: in hand (`review4-app-1`), decision I-59.
+- State: fixed in 40c38a3 (merged at e1bd9ae), decision I-59; the tests are listed under A2.
 
 ### P2 (high) A kept visit log, with its photos and their positions, is shown to the next account and sent under it
 
 - The same fault as A3, below. Told: "If someone else signs in on your phone, your reports and the marks you have
   not yet sent stay on the phone, hidden from them and sent only when you sign in again; if you have not signed in
   on that phone again within 90 days, they are deleted from it."
-- State: in hand (`review4-app-1`), decision I-60.
+- State: fixed in 8f2411e (merged at e1bd9ae), decision I-60; the tests are listed under A3. The notice's sentence
+  now names kept visit logs, photos, places and comments, and says whose the credit name is (eb0976a).
 
 ### P3 (medium) The public lists give a code that links everything one account sends, and each photo's day
 
@@ -219,7 +222,9 @@ command line beyond the export's field list; the app.
 - Check: confirmed by reading the function.
 - Mend (I-61): a chosen JPEG is sent unchanged only when it is a plain baseline file of one or three components
   with no multi-picture index, and then only up to the marker that ends its picture; every other is redrawn.
-- State: in hand (`review4-app-2`).
+- State: fixed in d29aa81 (merged at bf5386a). Tests: CU-PHOTO-13 (a multi-picture file made of two JPEGs, the
+  second with a position: no byte of the second is in the output), AU-PHOTO-14 (a progressive file and a
+  four-component file are each drawn again).
 
 ### P6 (medium) With a feature switched off on the server, deletion and the keeping periods stop being kept
 
@@ -307,7 +312,11 @@ the database being left out of iCloud; the web deletion page; the App Store answ
 - Mend: from the moment a photo's file is written until it is sent or removed, a kept draft or a row names it,
   whatever instant the app is stopped; where the photos cannot be queued the person is told and they stay in a kept
   draft; photo ids take the corrected clock.
-- State: in hand (`review4-app-1`).
+- State: fixed in 092a428 and 34a2569 (merged at e1bd9ae). Before the report is sent, Save replaces the sheet's draft
+  by one that keeps the photos for that report; it is dropped when each photo has its row, and stays, with words
+  that say so (`log.photos_kept`), when any could not be queued. Tests: AU-REPORTS-59 (the named files at each
+  instant; way a), AU-REPORTS-60 and CT-PHOTO-09 (way b), AU-REPORTS-61 and CT-PHOTO-10 (way c), AU-REPORTS-62 (way
+  d), AU-LOGFLOW-09 (the words).
 
 ### A2 (high) The agreements and the credit name belong to the phone, not the account
 
@@ -322,7 +331,10 @@ the database being left out of iCloud; the web deletion page; the App Store answ
 - Decision I-59: an agreement and its name belong to the account that made it; a record of another account, or one
   with no account (every record made up to 0.6.0), counts for nobody. So each person is asked once more after the
   update, with the name field empty.
-- State: in hand (`review4-app-1`).
+- State: fixed in 40c38a3 (merged at e1bd9ae). Tests: CU-PHOTO-14, CU-COMMENT-03, CU-COMMENT-04, CU-PLACE-21 (the
+  records and the one name, by account), CT-PHOTO-11, CT-COMMENT-07, CT-PLACE-08 (the second person is asked, with
+  an empty name, for a record of another account and for one with none), CT-ACCOUNT-18 (Account shows no name),
+  AU-PHOTO-16 (deleting the account removes the records).
 
 ### A3 (high) A kept visit log with photos and positions moves to whoever signs in next
 
@@ -336,7 +348,9 @@ the database being left out of iCloud; the web deletion page; the App Store answ
 - Decision I-60: a draft belongs to the account that kept it; only that account sees, opens or sends it; the 90-day
   rule and account deletion remove it with its files; drafts kept by versions up to 0.6.0 go to the account the
   phone's rows belong to.
-- State: in hand (`review4-app-1`).
+- State: fixed in 8f2411e (merged at e1bd9ae). A draft is kept under its place and its account, so two accounts'
+  drafts for one place do not meet. Tests: AU-DRAFT-08 to 10, AU-REPORTS-58, AU-USR-66 (the 90-day rule),
+  AU-ACCOUNT-71 to 74 (deletion; drafts of older versions claimed by the phone's account).
 
 ### A4 (medium) Removing a photo the server may already hold deletes it on the phone and sends no removal
 
@@ -347,18 +361,19 @@ the database being left out of iCloud; the web deletion page; the App Store answ
   tapped while the file is being read: the row goes and the photo is uploaded all the same.
 - Evidence: two tests by the reviewer in the photo job's own harness.
 - Check: confirmed by reading; comments and places already treat a tried row as one the server may hold.
-- State: in hand (`review4-app-2`).
+- State: fixed in e13e083 (merged at bf5386a), for photos, comments and places alike. Tests: AU-PHOTO-11,
+  AU-COMMENT-07, AU-PLACE-07.
 
 ### A5 (low) While photos wait for a limit to pass, the whole sync runs every five minutes
 
 - Where: `core/src/photos/outbox.ts` (`hasWork` ignores the kept wait). Nothing is sent twice.
-- State: in hand (`review4-app-2`).
+- State: fixed in e13e083 (merged at bf5386a). Test: AU-PHOTO-12.
 
 ### A6 (low) A photo removed on another phone can stay shown as sent for ever
 
 - Where: `core/src/photos/outbox.ts` (the server forgets a removed row after 30 days; the photo news never drops a
   row the server no longer lists, as comments and places do).
-- State: in hand (`review4-app-2`).
+- State: fixed in e13e083 (merged at bf5386a). Test: AU-PHOTO-13.
 
 ### A7 (low) One's own comment can be drawn twice, once as somebody else's
 
@@ -366,7 +381,10 @@ the database being left out of iCloud; the web deletion page; the App Store answ
   key, which a row whose answer was lost does not have).
 - What happens: until the next news, the card draws it as the person's own and again as another person's, with
   Report and the offer to hide its sender.
-- State: in hand (`review4-app-2`), with the same question asked of one's own accepted photo on the card.
+- State: fixed in e99794a (merged at bf5386a): an own comment with no key yet is matched to the public list by its
+  words, day and name, and drawn once, as one's own. Tests: AU-COMMENT-08, CT-COMMENT-06. The same question asked of
+  photos found the same fault: one's own accepted photo was drawn in the place's photos as well as under "Your
+  photos", with "Report this photo" under it; fixed in 37b7753 (CT-PHOTO-08, AU-PHOTO-15).
 
 ### Walked and found sound (the phone)
 
