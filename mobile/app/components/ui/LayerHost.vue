@@ -5,7 +5,7 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted } from 'vue'
 import type { Component } from 'vue'
 import { storeToRefs } from 'pinia'
-import { LAYER } from '@rocks/core/nav'
+import { LAYER, asideForPick } from '@rocks/core/nav'
 import { useUiStore } from '~/stores/ui'
 import ConfirmDialog from './ConfirmDialog.vue'
 
@@ -53,11 +53,13 @@ function componentFor(kind: string): Component | undefined {
 const ui = useUiStore()
 const { layers, dialog } = storeToRefs(ui)
 
-const drawn = computed(() =>
-  layers.value
-    .filter((l) => l.kind !== LAYER.DIALOG)
-    .map((l) => ({ ...l, id: `${l.kind}:${l.key ?? ''}`, component: componentFor(l.kind) })),
-)
+// Pick mode (review 7, ux.md section B "Choose on the map"): every layer under it is hidden, still open, so the whole map
+// is there to move under the cross; useModalFocus has them hold nothing inert meanwhile. They come back as it closes.
+const drawn = computed(() => {
+  const shown = layers.value.filter((l) => l.kind !== LAYER.DIALOG)
+  const aside = asideForPick(shown.map((l) => l.kind))
+  return shown.map((l, i) => ({ ...l, id: `${l.kind}:${l.key ?? ''}`, component: componentFor(l.kind), aside: aside[i] === true }))
+})
 
 function onKey(e: KeyboardEvent): void {
   if (e.key !== 'Escape' || ui.depth === 0) return
@@ -75,6 +77,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       <component
         :is="l.component"
         v-if="l.component"
+        v-show="!l.aside"
         v-bind="l.props"
         :layer-key="l.key"
         @close="ui.closeLayer(l.kind, l.key)"

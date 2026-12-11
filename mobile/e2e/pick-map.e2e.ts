@@ -93,6 +93,38 @@ test.describe('pick mode moves the map', () => {
     }
   })
 
+  test('BE-PICK-03 review 7: at the place, Which way?, Log a visit, "Choose on the map": Which way? steps aside too (it covered the whole map before), and a drag moves the map under the cross [REQ-08][REQ-06]', async ({ page, context, browser }) => {
+    test.setTimeout(180_000)
+    const place = fixturePlace('wd-q4274972') // Wookey Hole Caves
+    await controlNetwork(context)
+    await context.grantPermissions(['geolocation'])
+    // about 15 m south of the place: arrived
+    await context.setGeolocation({ latitude: place.lat - 15 / 111_195, longitude: place.lon, accuracy: 8 })
+    await startOnMap(page)
+    await signInAs(page, browser, `pickway${Date.now()}@example.test`)
+    await nav(page, '/')
+    for (let i = 0; i < 3 && (await testid(page, 'sheet-close').count()) > 0; i++) await closeSheet(page)
+    await testid(page, 'map-locate').click()
+    await openCardFromList(page, { search: 'wookey', id: place.id })
+    await testid(page, 'card-way').click()
+    await expect(testid(page, 'way-log')).toBeVisible({ timeout: 20_000 })
+    await testid(page, 'way-log').click()
+    await expect(testid(page, 'log-form')).toBeVisible()
+    await testid(page, 'log-outcome-found').check()
+    await testid(page, 'log-position-fixed').check()
+    await testid(page, 'log-position-pick').click()
+    await expect(testid(page, 'layer-log')).toBeHidden()
+    await expect(testid(page, 'layer-way')).toBeHidden()
+    await mapMovesUnderTheCross(page)
+    await testid(page, 'pick-use').click()
+    await expect(testid(page, 'log-position-set')).toBeVisible()
+    await expect.poll(() => focusedTestid(page), { message: 'focus back on "Choose on the map"' }).toBe('log-position-pick')
+    // Which way? is back under the visit log
+    await testid(page, 'layer-log').getByTestId('layer-back').click()
+    if (await testid(page, 'dialog-confirm').count()) await testid(page, 'dialog-confirm').click()
+    await expect(testid(page, 'layer-way')).toBeVisible()
+  })
+
   test('BE-PICK-02 review 7: Add a place, the form\'s "Change": the form steps aside, a drag and the arrow keys move the map under the cross, Use this position comes back to the form with focus on "Change" [REQ-23]', async ({ page, context, browser }) => {
     test.setTimeout(180_000)
     await controlNetwork(context)

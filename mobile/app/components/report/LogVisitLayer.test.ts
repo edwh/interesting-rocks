@@ -220,7 +220,8 @@ describe('LogVisitLayer', () => {
     expect(sentReport(env, env.server.createCalls[0]!).position).toMatchObject({ method: 'gps', accuracyM: 6 })
   })
 
-  it('CT-LOGL-12 review 7: "Choose on the map" hides the visit log and lets go of the map, so it moves under the cross; the map is held again, and the visit log shown, when pick mode closes [REQ-08]', async () => {
+  // (the visit log is hidden meanwhile by the layer host, CU-NAV-20 and BE-PICK-01)
+  it('CT-LOGL-12 review 7: "Choose on the map" lets go of the map, so it moves under the cross; the map is held again when pick mode closes [REQ-08]', async () => {
     document.body.insertAdjacentHTML('afterbegin', '<main data-map-root data-testid="test-map-root"></main>')
     const mapRoot = document.querySelector('[data-testid="test-map-root"]') as HTMLElement
     try {
@@ -234,11 +235,9 @@ describe('LogVisitLayer', () => {
       await flushPromises()
       const ui = useUiStore()
       expect(ui.has(LAYER.PICK, PLACE.id)).toBe(true)
-      expect((w.get('[data-testid="layer-log"]').element as HTMLElement).style.display).toBe('none')
       expect(mapRoot.hasAttribute('inert')).toBe(false)
       ui.closeLayer(LAYER.PICK, PLACE.id)
       await flushPromises()
-      expect((w.get('[data-testid="layer-log"]').element as HTMLElement).style.display).toBe('')
       expect(mapRoot.hasAttribute('inert')).toBe(true)
     } finally {
       mapRoot.remove()

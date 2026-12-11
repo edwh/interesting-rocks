@@ -112,8 +112,8 @@ const commentPlace = computed<CommentPlace | null>(() => {
   const p = logPlace.value
   return p === null ? null : { id: p.id, layer: p.layer, name: p.name, pos: p.pos }
 })
-/** Choosing a position on the map: the card steps aside so the cross is over the map. */
-const picking = computed(() => ui.has(LAYER.PICK))
+// Choosing a position on the map: the card steps aside so the cross is over the map (the layer host and useModalFocus do
+// it for every layer under pick mode, review 7).
 
 // ---- places added through the app (new-places.md 2.6, 3.4 and 5.4) ----
 // One of the person's own that the public data does not hold has a card of its own (MyPlaceSheet); a public place whose id
@@ -137,7 +137,7 @@ function openPhotos(index: number): void {
 
 <template>
   <MyPlaceSheet v-if="showOwn && ownId" :client-id="ownId" @close="emit('close')" />
-  <BottomSheet v-else v-show="!picking" :title="title" :snap="snap" testid="card" @close="emit('close')" @snap="snap = $event">
+  <BottomSheet v-else :title="title" :snap="snap" testid="card" @close="emit('close')" @snap="snap = $event">
     <p v-if="data.state.value === 'loading' || loadingOwn" class="loading" data-testid="card-loading">{{ t('common.loading') }}</p>
     <PlaceCard
       v-else-if="model"
