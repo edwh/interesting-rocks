@@ -22,6 +22,12 @@
 //       second look (about 40 s in), quiet through 3 minutes of fixes stating 0, no alert.
 //   (e) the console without a velocity: the fixes reach the plugin stating 0, and a drive at 13 m/s is never quiet (why
 //       the parts above state their speed). Recorded, not judged.
+//   (f) driving-park-walk as a person walks: the same drive and stop, then 160 m at a mean of 1.3 m/s with a wobble (the
+//       pace stated each second between about 0.4 and 2.2 m/s, the path up to 3 m either side). Judged in the design's terms
+//       only: quiet until about 80 m are walked (70 to 110 m, as in (b)), then told once, quiet true then false.
+//
+// Every expectation is the design's (trips.md 6.2 in words): quiet at a stop of three minutes after a drive, told once about
+// 80 m are walked, the line on the screen while quiet. None depends on how a version of the rule counts its steps.
 //
 // About 25 minutes (1407 s on 11 December 2026): run only with --long or --only EM-ALERT-16. IR_PARTS=a,b runs some parts (for finding out why one failed).
 // Screenshots and the walk's log go to build/quiet-driving/emulator/ (not committed). No position is written anywhere:
@@ -31,7 +37,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ROOT, adb, appPid, deviceNowMs, scenario, screenshot, settledScreenshot, sh, sleep, until } from './lib/emu.mjs'
-import { FIXTURE_APK, PLACES, QUIET_OFF, alertNotifications, collapseShade, debugLink, diagnose, dumpState, freshApp, goHome, injectFix, metresNorth } from './lib/alerts.mjs'
+import { FIXTURE_APK, PLACES, QUIET_OFF, alertNotifications, collapseShade, debugLink, diagnose, dumpState, freshApp, goHome, injectFix, metresEast, metresNorth } from './lib/alerts.mjs'
 import { attach, texts, unforward } from './lib/webview.mjs'
 
 const W = PLACES.ourLady
@@ -40,7 +46,13 @@ const KNOTS_PER_MPS = 1.943844
 const DRIVE_MPS = 13
 const WALK_MPS = 1.3
 const START_M = -1500
-const PARTS = (process.env.IR_PARTS ?? 'a,b,c,d,e').split(',')
+/**
+ * "Told once about 80 m are walked", as metres from the stop at the look that first sees the alert: positions come about
+ * every 5 s on foot (6 to 7 m apart) and the look is up to 2 s after the fix, ahead of it by what was walked since; a smooth
+ * walk was told at 86 and 87 m.
+ */
+const ABOUT_80 = [70, 110]
+const PARTS = (process.env.IR_PARTS ?? 'a,b,c,d,e,f').split(',')
 
 /** Metres north of the well (south when negative) as a position on its meridian. */
 const at = (m) => [metresNorth(W.lat, m), W.lon]
@@ -50,9 +62,13 @@ const log = []
 const t0 = Date.now()
 const secs = () => Math.round((Date.now() - t0) / 1000)
 
-/** One position through the console stating its speed (longitude first; altitude 10 m, 8 satellites, velocity in knots). */
-function consoleFix(m, mps) {
-  const [lat, lon] = at(m)
+/**
+ * One position through the console stating its speed (longitude first; altitude 10 m, 8 satellites, velocity in knots),
+ * `eastM` metres off the meridian.
+ */
+function consoleFix(m, mps, eastM = 0) {
+  const [lat, lon0] = at(m)
+  const lon = eastM === 0 ? lon0 : metresEast(lat, lon0, eastM)
   if (mps === null) adb(['emu', 'geo', 'fix', String(lon), String(lat), '10'])
   else adb(['emu', 'geo', 'fix', String(lon), String(lat), '10', '8', (mps * KNOTS_PER_MPS).toFixed(4)])
 }
@@ -66,7 +82,10 @@ function providerSpeeds() {
     const v = /vel=([0-9.]+)/.exec(all[all.length - 1][0])
     return v ? Math.round(Number(v[1]) * 100) / 100 : 'none'
   }
-  return { gps: last('gps'), fused: last('fused') }
+  // Where the fused provider put its last position, in metres north and east of the well (the walk's own made-up positions).
+  const fusedAt = [...text.matchAll(/Location\[fused (-?[0-9.]+),(-?[0-9.]+)/g)].pop()
+  const where = fusedAt ? { n: Math.round((Number(fusedAt[1]) - W.lat) * 111_320 * 10) / 10, e: Math.round((Number(fusedAt[2]) - W.lon) * 111_320 * Math.cos((W.lat * Math.PI) / 180) * 10) / 10 } : null
+  return { gps: last('gps'), fused: last('fused'), fusedAt: where }
 }
 
 /** A look at the plugin: its decision on the last fix, the status's quietForSpeed and the alerts stored. */
@@ -106,6 +125,31 @@ async function travel(part, fromM, toM, mps, { speeds = false, stated = true, st
     const wait = start + (tick + 1) * 1000 - Date.now()
     if (wait > 0) await sleep(wait)
   }
+}
+
+/**
+ * A walk as a person walks, with a little wobble: north from `fromM` to `toM` at a mean of `meanMps`, the pace changing every
+ * second (1.3 + 0.9 sin, so between about 0.4 and 2.2 m/s, now and then above the 2 m/s the second version of the rule took
+ * for its limit of a walking step) and the path wandering up to 3 m either side of the meridian. Each console position states
+ * the pace of that second. Looks every 2 s.
+ */
+async function wobbleWalk(part, fromM, toM, meanMps, { speeds = false } = {}) {
+  const looks = []
+  let m = fromM
+  let lastLook = 0
+  const start = Date.now()
+  for (let i = 0; m < toM; i++) {
+    const pace = Math.max(0.2, meanMps + 0.9 * Math.sin(i * 1.7))
+    m = Math.min(toM, m + pace)
+    consoleFix(m, pace, 3 * Math.sin(i * 0.9))
+    if (Date.now() - lastLook >= 2000 || m >= toM) {
+      lastLook = Date.now()
+      looks.push(await look(part, m, { speeds }))
+    }
+    const wait = start + (i + 1) * 1000 - Date.now()
+    if (wait > 0) await sleep(wait)
+  }
+  return looks
 }
 
 /**
@@ -249,8 +293,8 @@ await scenario('EM-ALERT-16', 'drive-then-walk: after a drive the service stays 
     note(`(b) walk at 1.3 m/s stated (the fused provider stated ${[...new Set(walked)].slice(0, 12).join(', ')} m/s on the positions it delivered): quiet for speed at ${beforeTold.filter((l) => l.s.status.quietForSpeed).length} of ${beforeTold.length} looks before the alert, the last ${lastQuiet ? lastQuiet.row.m + 50 : '-'} m into the walk`)
     note(`(b) the alert came ${walkedAtAlert} m into the walk (seen at the look ${told.row.t} s in; the engine decided "${told.s.lastDecision}"), ${told.row.m} m from the well; quiet for speed then: ${told.s.status.quietForSpeed}`)
     if (beforeTold.some((l) => !l.s.status.quietForSpeed)) throw new Error(`the status was not quiet for speed ${beforeTold.find((l) => !l.s.status.quietForSpeed).row.m + 50} m into the walk, before the alert`)
-    if (walkedAtAlert < 70) throw new Error(`the alert came only ${walkedAtAlert} m into the walk, before about 80 m were walked`)
-    if (walkedAtAlert > 125) throw new Error(`the alert came ${walkedAtAlert} m into the walk, long after 80 m`)
+    if (walkedAtAlert < ABOUT_80[0]) throw new Error(`the alert came only ${walkedAtAlert} m into the walk, before about 80 m were walked`)
+    if (walkedAtAlert > ABOUT_80[1]) throw new Error(`the alert came ${walkedAtAlert} m into the walk, long after about 80 m`)
     if (told.s.status.quietForSpeed) throw new Error('the status still said quiet for speed with the alert')
     const n = await until('the alert on the shade', () => alertsForWell()[0], { timeoutMs: 30_000 })
     note(`(b) the notification: "${n.title}: ${n.text}" on ${n.channel}`)
@@ -324,6 +368,32 @@ await scenario('EM-ALERT-16', 'drive-then-walk: after a drive the service stays 
     const fresh = looks.filter((l) => l.row.newFix)
     const quiet = looks.filter((l) => l.s.status.quietForSpeed)
     note(`(e) the console with no velocity, 800 m at 13 m/s: ${fresh.length} fixes decided, the providers stating ${JSON.stringify(fresh.map((l) => l.row.speeds))}; quiet for speed at ${quiet.length} of ${looks.length} looks (recorded, not judged)`)
+  }, note)
+
+  // ---- (f) driving-park-walk with a wobble in the walk, judged in the design's terms only ----
+  await part('f', async () => {
+    await freshApp({ parkAt: at(START_M) })
+    await goHome()
+    const drive = await travel('f drive', START_M, -50, DRIVE_MPS)
+    if (!drive.some((l) => l.s.status.quietForSpeed)) throw new Error('the drive never made the status quiet for speed')
+    const settled = await settleAt('f arrive', -50)
+    await hold('f sat in the car', -50, 20)
+    const walkLooks = await wobbleWalk('f walk with wobble', -50, 110, WALK_MPS, { speeds: true })
+    const told = walkLooks.find((l) => l.s.alerts.length > 0)
+    const fused = walkLooks.filter((l) => l.row.newFix && l.row.speeds).map((l) => l.row.speeds.fused)
+    note(`(f) after the drive (a fix ${settled} s after arriving) a walk of 160 m at a mean of 1.3 m/s with a wobble (stated 0.4 to 2.2 m/s, 3 m either side): the plugin was handed ${fused.length} fixes stating ${fused.join(', ')} m/s; quiet for speed at ${walkLooks.filter((l) => l.s.status.quietForSpeed).length} of ${walkLooks.length} looks`)
+    if (!told) throw new Error(`no alert on a walk of 160 m past the well with a little wobble after the drive (quiet at the end: ${walkLooks[walkLooks.length - 1].s.status.quietForSpeed})`)
+    const walkedAtAlert = told.row.m + 50
+    const beforeTold = walkLooks.slice(0, walkLooks.indexOf(told))
+    note(`(f) the alert came ${walkedAtAlert} m into the walk (the engine decided "${told.s.lastDecision}"); quiet for speed at ${beforeTold.filter((l) => l.s.status.quietForSpeed).length} of ${beforeTold.length} looks before it, then ${told.s.status.quietForSpeed}`)
+    if (beforeTold.some((l) => !l.s.status.quietForSpeed)) throw new Error(`the status was not quiet for speed ${beforeTold.find((l) => !l.s.status.quietForSpeed).row.m + 50} m into the walk, before the alert`)
+    if (walkedAtAlert < ABOUT_80[0]) throw new Error(`the alert came only ${walkedAtAlert} m into the walk, before about 80 m were walked`)
+    if (walkedAtAlert > ABOUT_80[1]) throw new Error(`the alert came ${walkedAtAlert} m into the walk, long after about 80 m`)
+    if (told.s.status.quietForSpeed) throw new Error('the status still said quiet for speed with the alert')
+    await until('the alert on the shade', () => alertsForWell()[0], { timeoutMs: 30_000 })
+    const stored = (await dumpState()).alerts.length
+    if (stored !== 1 || alertsForWell().length !== 1) throw new Error(`told ${stored} times (${alertsForWell().length} on the shade), not once`)
+    note('(f) PASSED: with a wobble in the walk, quiet until about 80 m were walked, then told once')
   }, note)
 
   const file = join(SHOTS, 'drive-then-walk.log')
