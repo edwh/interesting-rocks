@@ -1,7 +1,7 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-11 December 2026, 00:03 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
+11 December 2026, 01:05 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
 first; the sections after it are the day's history and say when each was true.
 
 ## In one paragraph
@@ -23,7 +23,7 @@ pushed as `main` of the private repository (remote `app`). No advertisement is s
 approved the firm's advertising account, and until it does its consent kit offers no form for the app, so the app
 asks Google for nothing and the strip shows the app's own line.
 
-## Where it stands now (11 December, 00:03)
+## Where it stands now (11 December, 01:05)
 
 **Live.** Android 0.6.0 on Google Play: production, open testing and internal testing, published at 21:34 on 10
 December (0.5.0 at 16:54, 0.4.0 at 12:11, 0.3.2 at 06:34, 0.3.1 at 05:09; `play-release.md`; Google's Deep links page says "All links working"). iPhone and iPad 0.6.0,
@@ -321,21 +321,32 @@ the browser was signed out, and is not to be started again until the owner has s
 3a. Review 4 (REQ-16): the three features released on 10 December (photos, adding a place, comments) went out
    unreviewed by the owner's rule of shipping first, and were reviewed that night by three independent reviewers
    on the released source. The record is `reviews/review-4-content-from-people.md`: 25 findings, each checked by
-   the lead session, 8 serious. The serious ones: an uploaded JPEG of 300 KB can need 580 MB to decode and stop
-   the server, or hold its processor for twenty minutes (S1, S2); one account can hide anybody's accepted item for
-   good (S3); on a phone that two people use, the second person's photos and comments go out credited with the
-   first person's name, and the first person's kept visit logs with their photos are shown to the second (A2/P1,
-   A3/P2); photos added to a visit log can be lost at Save (A1). Nobody is known to have been harmed (five
-   accounts, three of them the operator's). Decisions taken for the fixes: I-58 to I-62. The privacy notice's
-   inexact sentences are corrected in the source (commit b27bafe; live with the next server deploy). Running
-   since 23:58 on 10 December, each test first on a branch of its own: "fix-upload" (S1, S2, S5; branch
-   `review4-upload`, checkout `../goldsworthy-map-fix-upload`); "fix-moderation" (S3, S4, S6, P3, P4, P6 to P9;
-   `review4-moderation`, `../goldsworthy-map-places-server`); "fix-app-1" (A1, A2, A3; `review4-app-1`,
-   `../goldsworthy-map-release`); "fix-app-2" (A4 to A7, P4, P5; `review4-app-2`, `../goldsworthy-map-photos`).
-   Then, in this order: the upload fixes checked, merged and put on the live server at once (they change nothing
-   an app relies on); the other server fixes the same way; the app fixes merged, `make verify`, version 0.6.1 to
-   both stores (a fifteenth Mac run), with the release check on the emulator; each finding's state written into
-   the record. After the update every person is asked the rules and their credit name once more (I-59).
+   the lead session, 8 serious, with the commit and the tests of each fix. Nobody is known to have been harmed
+   (five accounts, three of them the operator's). Decisions taken for the fixes: I-58 to I-62. Where it stands
+   (01:05 on 11 December):
+   - **Live since 00:27 on 11 December** (redeploy 11 in the private `hosting.md`): the two faults by which one
+     small picture could stop the server (S1, S2), proved on the live server with the stores' test account; and
+     the corrected privacy notice.
+   - **Merged here, not yet live:** every other fix. On the server: an upload is received before it takes a slot,
+     and ended when it stalls (S5); an item is hidden only by the reports of three different signed-in accounts and
+     never again once kept (S3, S4, decision I-58); no report stays open on an item that is not shown (S6);
+     clean-up runs whatever the feature switches say (P6); the download of one's data lists the reports one made
+     (P7); a released place keeps only the place (P8); removing clears the credit name (P9). In the app, for
+     version 0.6.1: the agreements and the credit name belong to the account (A2), so every person is asked the
+     rules and their name once more after the update (I-59); a kept visit log belongs to the account that kept
+     it (A3, I-60); Save report can no longer lose the photos of a visit log (A1); a removal of a photo is never
+     overtaken by its upload, and five smaller faults (A4 to A7, P4, P5).
+   - **Running:** `make verify` on the merged tree (VERSION 0.6.1). Then, in this order: the server from that
+     commit (no migration; its first daily prune clears the credit name on the seven removed rows of the test
+     accounts and changes nothing else: read from the live database at 01:03); the signed Android release and its
+     check on the emulator against the live server; Google Play; the iPhone and iPad build (a fifteenth Mac run)
+     and App Review. No store declaration changes.
+   - **Left as they are and said** (I-62): an added place's public id shows when it was sent (S7); removing a
+     waiting place frees its place in the limits (S8).
+   - **Small things the fixes left:** when photos cannot go with a report, the visit log kept for them shows its
+     fields but ignores changes to them (its report has gone); taking a photo down and closing its reports are two
+     steps on the server, so for an instant a photo can carry the old mark (the daily prune would put right
+     anything a crash left between them).
 3b. Journeys (REQ-21, the last requirement with nothing built; the website lists them as coming): `design/trips.md`
    was brought into line with the app as released and given a build plan on 10 December (merged at 2702f9a;
    decisions I-54 to I-57; `requirements.md`, reading 37). The free routing service's terms, read that day, allow
