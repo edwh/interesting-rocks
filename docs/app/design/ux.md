@@ -3286,7 +3286,7 @@ box the bar shows `pick.out_of_area` and Use this position is disabled. Back fro
 | `check` | Every place is checked by the person who looks after the map before anyone else sees it. |
 | `public` | A place that is accepted joins the map for everyone, marked as added through Interesting Rocks. Your name is not shown. |
 | `licence` | Its name, its position and your note are published under "Creative Commons Zero" (CC0): anyone may use them for anything. That cannot be taken back for copies already made. |
-| `means` | Your note says what the place is and how to find it, and is shown with the place. The person who checks the place may edit it first. Where your phone was is never published. |
+| `means` | Your note says what the place is and how to find it, and is shown with the place. The person who checks the place may edit it first. If you put the place by hand, where your phone was is never published. |
 | `promise_head` | By sending a place you confirm that: |
 | `promise_own` | you have seen it yourself; |
 | `promise_copy` | nothing you send is copied from another map, book or website; |
