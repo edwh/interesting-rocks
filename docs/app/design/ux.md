@@ -1166,7 +1166,7 @@ Until it is on the map for everyone, the person's own proposal has a card of its
 card's sheet), opened from its square pin, its list row or its row in Your places: the name; the layer or
 `place_mine.layer_none`; `place_mine.badge`; the state line (with the reason, and `place_mine.changed` when the owner
 changed something on accepting); `place_mine.added_on`; the position line (`place_mine.pos_gps` or `pos_map`); the
-note under `place_mine.note_head` with `place_mine.note_public` (or `place_mine.note_private` for a place sent under the first rules, agreement 1, which said the note would not be published); Directions and Which way? as on any card; and Remove.
+note under `place_mine.note_head` with `place_mine.note_public` (or `place_mine.note_private` for a place sent under the first rules, agreement 1, which said the note would not be published; neither line when the version is not known, as for a place learnt from a list that gives none); Directions and Which way? as on any card; and Remove.
 No photos, marks, Log a visit, community status or share. A row that could not be sent shows its words and Remove; one
 refused because the rules for places changed shows `propose.send_again` (S-26), which goes through the agreement
 first.

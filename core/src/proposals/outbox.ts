@@ -485,6 +485,9 @@ export class PlaceOutbox {
         item.id,
         {
           ...serverPatch(item),
+          // a row learnt from the list keeps the list's item as its body, read again each time (its note and the version of
+          // the rules it was sent under, which the card's note line reads; review 4, P4); a row sent from here keeps its record
+          ...(isSentRecord(local) ? {} : { body: JSON.stringify(item) }),
           // the server has it: an answer was lost on the way back
           ...(local.state === 'queued' || local.state === 'failed' ? { state: 'sent', lastError: null, nextAttemptAt: null } : {}),
         },
@@ -508,6 +511,11 @@ export class PlaceOutbox {
       createdAt: reportIdTime(item.id) ?? now,
     })
   }
+}
+
+/** The row holds the record it was sent with from this phone (ProposalRecord, `v: 1`), not an item learnt from E40. */
+function isSentRecord(row: Pick<MyPlaceRow, 'body'>): boolean {
+  return (placeBodyOf(row) as { v?: unknown } | null)?.v === 1
 }
 
 /** The server's word on a proposal, as the row keeps it: its state, reason, day of decision and the owner's final values. */

@@ -35,7 +35,7 @@ const emit = defineEmits<{ way: []; directions: []; remove: []; 'send-again': []
     <section v-if="view.note" class="note-block">
       <h3 class="head">{{ t('place_mine.note_head') }}</h3>
       <p class="note" data-testid="myplace-note">{{ view.note }}</p>
-      <p class="meta" data-testid="myplace-note-line">{{ view.noteLine }}</p>
+      <p v-if="view.noteLine" class="meta" data-testid="myplace-note-line">{{ view.noteLine }}</p>
     </section>
 
     <div class="actions">

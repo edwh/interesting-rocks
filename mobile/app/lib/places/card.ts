@@ -25,8 +25,11 @@ export interface MyPlaceCardView {
   addedText: string
   posText: string | null
   note: string | null
-  /** Who sees the note, by the rules the place was sent under: published with the place, or only the person and the checker. */
-  noteLine: string
+  /**
+   * Who sees the note, by the rules the place was sent under: published with the place (version 2 or later), or only the
+   * person and the checker (version 1); null when the version is not known.
+   */
+  noteLine: string | null
 }
 
 /** The card, or null for a row that is not shown (being removed). */
@@ -52,9 +55,18 @@ export function myPlaceCard(row: MyPlaceRow, layers: readonly LayerRow[], offset
     addedText: t('place_mine.added_on', { date: fmtDate(localDay(row.createdAt, offsetMinutes(row.createdAt)), 'long') }),
     posText: pos === undefined ? null : pos.method === 'gps' ? t('place_mine.pos_gps', { n: pos.accuracyM ?? 0 }) : t('place_mine.pos_map'),
     note: typeof body?.note === 'string' && body.note !== '' ? body.note : null,
-    // A record with no agreement of version 2 or later was sent under the first rules, which kept the note private.
-    noteLine: t(Number(body?.agreement?.version) >= PLACE_NOTE_PUBLIC_FROM ? 'place_mine.note_public' : 'place_mine.note_private'),
+    noteLine: noteLineOf(body?.agreement?.version),
   }
+}
+
+/**
+ * Who sees the note, by the version of the rules the place was sent under (review 4, P4): from version 2 it is published
+ * with the place; under version 1 it stayed private; with the version not known (a row learnt from a list that gave none)
+ * neither is said.
+ */
+function noteLineOf(version: unknown): string | null {
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) return null
+  return t(version >= PLACE_NOTE_PUBLIC_FROM ? 'place_mine.note_public' : 'place_mine.note_private')
 }
 
 /**

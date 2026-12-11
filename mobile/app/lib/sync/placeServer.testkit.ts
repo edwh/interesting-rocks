@@ -37,11 +37,15 @@ export class FakePlaceServer {
   pageMax = 500
   /** The next E40 calls fail with this. */
   failList: ServerError | null = null
+  /** Each item carries `agreement: { version }` from its record, as the server does from 0.6.1 (review 4, P4); false: as before. */
+  listAgreement = true
   private seq = 0
 
   item(p: StoredPlace): MyPlaceItem {
-    const r = p.record as { layer?: string; name: string; note: string; pos: MyPlaceItem['pos']; fix?: MyPlaceItem['fix']; day: string }
+    const r = p.record as { layer?: string; name: string; note: string; pos: MyPlaceItem['pos']; fix?: MyPlaceItem['fix']; day: string; agreement?: { version?: number } }
+    const version = r.agreement?.version
     return {
+      ...(this.listAgreement && typeof version === 'number' ? { agreement: { version } } : {}),
       id: p.id,
       placeId: `ir-${p.id}`,
       state: p.state,

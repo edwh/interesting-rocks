@@ -76,7 +76,9 @@ sources stop at these coasts; one reviewer cannot check places abroad. Widening 
    state word. Not in search results or the want-to-visit list. *Your places*, tab "Added by you": newest first, the
    same row. *The proposal's card* (`MyPlaceCard`, the place card's sheet): name, layer or `layer_none`, `badge`, the
    state line (with reason, and `changed` when the owner changed something), `added_on`, the position line, the note
-   under `note_head` with `note_public` (`note_private` for a place sent under the first rules, agreement 1),
+   under `note_head` with `note_public` (`note_private` for a place sent under the first rules, agreement 1, and
+   neither line when the version is not known; the version is the row's own record's or, for a row learnt from E40, the
+   item's `agreement.version`, read again with each listing; review 4, P4),
    Directions and Which way? as on any card, and Remove. No photos, marks, Log
    a visit, community status or share. *My reports* is unchanged: a proposal is not a report. When the place is on the
    map for everyone (section 3.4) the row opens the public card, which says `card.added_by_you`.

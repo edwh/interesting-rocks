@@ -402,6 +402,8 @@ export interface MyPlaceItem {
   createdDay?: string
   decidedDay?: string | null
   final?: { layer: string; name: string; pos: PlaceItemPos } | null
+  /** E40 from 0.6.1: the version of the rules for places it was sent under (review 4, P4). */
+  agreement?: { version: number } | null
 }
 /** E39's answer, 201 (made) or 200 (the same id and content again). */
 export interface ProposePlaceResponse {
