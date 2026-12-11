@@ -55,7 +55,8 @@ var (
 
 // Make checks the file and makes the two copies. In order: the first three bytes must be FF D8 FF (ErrNotJPEG);
 // image.DecodeConfig must read the header (ErrBadImage) and find at most MaxSide on each side and MaxPixels in all
-// (ErrPixels), before any pixel is decoded; the Orientation tag is read from APP1; then, holding the server's one
+// (ErrPixels), before any pixel is decoded; the segments are walked (ReadFrame, frame.go) and the decode's memory and
+// scans bounded (ErrDecodeMemory, ErrScans); the Orientation tag is read from APP1; then, holding the server's one
 // decode slot (or giving up when ctx ends), the pixels are decoded, scaled by area averaging, turned upright and
 // encoded twice by image/jpeg, which writes no metadata.
 func Make(ctx context.Context, r io.ReadSeeker) (*Copies, error) {
@@ -72,6 +73,19 @@ func Make(ctx context.Context, r io.ReadSeeker) (*Copies, error) {
 	}
 	if cfg.Width > MaxSide || cfg.Height > MaxSide || int64(cfg.Width)*int64(cfg.Height) > MaxPixels {
 		return nil, ErrPixels
+	}
+	if _, err := r.Seek(0, io.SeekStart); err != nil {
+		return nil, err
+	}
+	fr, err := ReadFrame(r)
+	if err != nil {
+		return nil, err
+	}
+	if fr.W != cfg.Width || fr.H != cfg.Height {
+		return nil, ErrBadImage // the two readings of the header disagree: never decoded
+	}
+	if err := fr.check(); err != nil {
+		return nil, err
 	}
 	if _, err := r.Seek(0, io.SeekStart); err != nil {
 		return nil, err
