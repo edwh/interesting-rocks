@@ -44,7 +44,7 @@
 // slow streets, told once about 80 m are walked, the line on the screen while quiet. None depends on how a version of the
 // rule counts its steps.
 //
-// About 45 minutes: run only with --long or --only EM-ALERT-16. IR_PARTS=a,f runs some parts (for finding out why one failed).
+// About 40 minutes (2272 s on 11 December 2026): run only with --long or --only EM-ALERT-16. IR_PARTS=a,f runs some parts (for finding out why one failed).
 // Screenshots and the walk's log go to build/quiet-driving/emulator/ (not committed). No position is written anywhere:
 // only metres from the well.
 //
@@ -347,7 +347,7 @@ async function driveThenWalk(name, note, { meanMps, lo, hi, screens, seed }) {
   if (loudScreen.line !== null) throw new Error(`after the walk the alerts screen still says ${JSON.stringify(loudScreen.line)}`)
 }
 
-await scenario('EM-ALERT-16', 'drive-then-walk: after a drive the service stays quiet at the lights, in a queue and through slow streets, tells the place once about 80 m are walked, ends the quiet on a still phone after five minutes, and tells the place at once with "Quiet when I am driving" off [REQ-21, REQ-12]', async (note) => {
+await scenario('EM-ALERT-16', 'drive-then-walk: after a drive the service stays quiet at the lights, in a queue and through slow streets, tells the place once about 80 m are walked, and tells the place at once with "Quiet when I am driving" off [REQ-21, REQ-12]', async (note) => {
   // ---- (a) driving-lights through the real source, real clock ----
   await part('a', async () => {
     await freshApp({ parkAt: at(START_M) })
