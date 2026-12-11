@@ -276,7 +276,6 @@ export interface PublicPhoto {
   h: number
   credit: string
   licence: string
-  takenDay: string
   author: string
   [other: string]: unknown
 }

@@ -222,7 +222,8 @@ async function expectNoPlaceholder(page: Page, where: string): Promise<void> {
 // ---- checks of what anyone can get ----
 
 /** E33's items hold only what a stranger may know: no id, no position, no address. */
-const PUBLIC_FIELDS = ['key', 'url', 'thumbUrl', 'w', 'h', 'credit', 'licence', 'takenDay', 'author']
+// Not the day of the visit: the list gave it until review 4 (finding P3), though no app shows it and no sentence told people.
+const PUBLIC_FIELDS = ['key', 'url', 'thumbUrl', 'w', 'h', 'credit', 'licence', 'author']
 
 async function expectCleanPublicCopy(url: string, size: { w: number; h: number }): Promise<Buffer> {
   const f = await publicFile(url)
