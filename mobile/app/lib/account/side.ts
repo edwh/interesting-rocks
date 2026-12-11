@@ -19,10 +19,10 @@ import { CommentOutbox, forgetAgreements } from '@rocks/core/comments'
 import { CommentsJob, DEFAULT_SYNC_DELAYS, DeviceJob, OutboxJob, PhotosJob, PlacesJob, SyncEngine } from '@rocks/core/sync'
 import type { SyncDelays } from '@rocks/core/sync'
 import { DEVICE_ID_KEY } from '../adapters/storage/user'
-import { ASIDE_MAX_AGE_MS, AccountMarksJob, adoptAccountRows } from '../sync/marks'
+import { ASIDE_MAX_AGE_MS, AccountMarksJob, OWNER_KEY, adoptAccountRows } from '../sync/marks'
 import type { SyncRegistry } from '../sync/registry'
 import { UserDbAccountStore } from './record'
-import { draftPhotoFiles } from '../reports/drafts'
+import { claimDrafts, draftPhotoFiles, forgetAccountDrafts } from '../reports/drafts'
 import { canvasRedraw } from '../adapters/capture/redraw'
 
 export const EXPORT_FILE_NAME = 'interesting-rocks-data.json'
@@ -393,6 +393,10 @@ export class AccountSide {
     }
     // Housekeeping while signed out too: what was kept for an account that has not been back for 90 days goes (I-36).
     try {
+      // Visit logs kept for later by 0.6.0 and before have no account: they are the account the phone's rows belong to
+      // (review 4, A3, as migration 3 gave reports); with none known, the next account that signs in has them (accountChanged).
+      const owner = await this.d.user.getSync(OWNER_KEY)
+      if (owner !== null && owner !== '') await claimDrafts(this.d.user, owner)
       await this.d.user.pruneAside(this.d.services.clock.now(), ASIDE_MAX_AGE_MS)
       // the photos' rows went with their account: their files go too; those of a visit log kept for later stay
       await this.photos.sweepFiles(await draftPhotoFiles(this.d.user))
@@ -427,6 +431,8 @@ export class AccountSide {
     void prev
     if (next === null) return
     try {
+      // visit logs kept for later of no account (0.6.0 and before, none known at start) join this account (review 4, A3)
+      await claimDrafts(this.d.user, next.syncId)
       await adoptAccountRows(this.d.user, next.syncId, this.d.services.clock.now())
       // Read again even when no row moved: the phone's marks are now this account's, so the visits marked on notifications
       // that waited for it can be written (the alerts store applies the outbox when the marks are read again, I-36).
@@ -505,6 +511,12 @@ export class AccountSide {
         await forgetAgreements(this.d.services.prefs, gone)
       } catch (e) {
         log.warn('account', 'the agreements of the deleted account could not be deleted here', { error: errText(e) })
+      }
+      // its visit logs kept for later, with their photos and the photos' positions, go too (review 4, A3)
+      try {
+        for (const file of await forgetAccountDrafts(this.d.user, gone)) await this.d.services.photoFiles.remove(file)
+      } catch (e) {
+        log.warn('account', 'the kept visit logs of the deleted account could not be deleted here', { error: errText(e) })
       }
     }
     try {

@@ -10,7 +10,7 @@ import type { CaptureResult } from '@rocks/core/ports'
 import { t } from '@rocks/core/text'
 import { makeTestJpeg } from '@rocks/core/photos/jpeg.testkit'
 import LogVisitLayer from '~/components/report/LogVisitLayer.vue'
-import { DRAFT_PREFIX, draftPhotoFiles } from '~/lib/reports/drafts'
+import { draftKey, draftPhotoFiles } from '~/lib/reports/drafts'
 import { makeStoreEnv, type StoreEnv } from '~/lib/reports/storeKit'
 import { useUiStore } from '~/stores/ui'
 
@@ -59,7 +59,7 @@ async function closeAnswering(w: VueWrapper, answer: 'confirm' | 'third'): Promi
   await flushPromises()
 }
 async function draftOf(env: StoreEnv): Promise<{ photos?: { id: string; file: string; send: boolean }[] } | null> {
-  const text = await env.user.getSetting(DRAFT_PREFIX + PLACE.id)
+  const text = await env.user.getSetting(draftKey(PLACE.id, env.access.accountId()!))
   return text ? JSON.parse(text) : null
 }
 

@@ -296,4 +296,22 @@ describe('UserStore: every report and mark belongs to its account (migration 3, 
     expect(await db.all('SELECT COUNT(*) AS n FROM marks_aside LIMIT 1')).toEqual([{ n: 0 }])
     expect(await db.all('SELECT COUNT(*) AS n FROM accounts_aside LIMIT 1')).toEqual([{ n: 0 }])
   })
+
+  it('AU-USR-66 the visit logs kept for later of an account put aside are counted with its rows and go with them after the limit; the owner\'s, younger ones and those of no account stay (review 4, A3) [REQ-14][REQ-09]', async () => {
+    const DAY = 86_400_000
+    // the key a draft is kept under (lib/reports/drafts.ts draftKey): reports.draft.<place>@<account>; the value names it too
+    const draft = (place: string, account?: string): [string, string] => [`reports.draft.${place}${account === undefined ? '' : `@${account}`}`, JSON.stringify({ v: 1, id: `id-${place}`, ...(account === undefined ? {} : { account }) })]
+    await store.setSync('marks.account', 'acctOwner')
+    for (const [k, v] of [draft('p1', 'acctOwner'), draft('p1', 'acctGone'), draft('p2', 'acctGone'), draft('p4')]) await store.setSetting(k, v)
+    // acctGone has nothing on the phone but its drafts: they alone put it aside
+    expect(await store.pruneAside(1000, 90 * DAY)).toBe(0)
+    expect(await db.all('SELECT sync_id FROM accounts_aside ORDER BY sync_id LIMIT 5')).toEqual([{ sync_id: 'acctGone' }])
+    // acctYoung keeps two later
+    await store.setSetting(...draft('p3', 'acctYoung'))
+    await store.setSetting(...draft('p5', 'acctYoung'))
+    expect(await store.pruneAside(1000 + 60 * DAY, 90 * DAY)).toBe(0)
+    expect(await store.pruneAside(1000 + 90 * DAY, 90 * DAY)).toBe(1)
+    const left = Object.entries(await store.settingsWithPrefix('reports.draft.')).filter(([, v]) => v !== '').map(([k]) => k)
+    expect(left).toEqual(['reports.draft.p1@acctOwner', 'reports.draft.p3@acctYoung', 'reports.draft.p4', 'reports.draft.p5@acctYoung'])
+  })
 })
