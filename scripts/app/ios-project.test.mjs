@@ -110,7 +110,7 @@ test('IOS-PHOTO-01 Info.plist holds the three purpose strings of photos.md secti
   // The words are photos.md section 13's; the text catalogue has no key for them (only Info.plist shows them).
   const info = parsePlist(read(path.join(APP, 'Info.plist')))
   assert.equal(info.NSCameraUsageDescription, 'Interesting Rocks uses the camera only when you tap Take a photo, to add your photo of a place to your visit log.')
-  assert.equal(info.NSPhotoLibraryUsageDescription, 'Interesting Rocks opens your photos only when you tap Choose from phone, so you can add one to your visit log.')
+  assert.equal(info.NSPhotoLibraryUsageDescription, 'Interesting Rocks opens your photos only when you tap "Choose from your phone", so you can add one to your visit log.')
   assert.equal(info.NSPhotoLibraryAddUsageDescription, 'Interesting Rocks does not save photos to your library.')
   const pkg = read(path.join(IOS, 'App/CapApp-SPM/Package.swift'))
   assert.match(pkg, /\.package\(name: "CapacitorCamera", path: "\.\.\/\.\.\/\.\.\/node_modules\/@capacitor\/camera"\)/)

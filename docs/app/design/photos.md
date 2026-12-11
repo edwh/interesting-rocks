@@ -22,7 +22,7 @@ automatic scanning of images, photos in the offline data or in the corrections e
 ## 2. The person's side (stage A)
 
 1. **Where.** Log a visit (S-12) gets a row **Photos**, after "Add a note", for every outcome, with two buttons: "Take a
-   photo" and "Choose from phone", and below them the photos added so far as thumbnails, each with a remove button and
+   photo" and "Choose from your phone", and below them the photos added so far as thumbnails, each with a remove button and
    one line about its position (step 5). At most four per visit log; a fifth tap shows `photo.max`. A photo is part of
    the visit log being written: Save report queues the report and then its photos, in that order. Until a photo has its
    `my_photos` row a kept draft names its file (review 4, A1): the sheet names it before writing it, and Save turns the
@@ -40,7 +40,7 @@ automatic scanning of images, photos in the offline data or in the corrections e
    On an iPhone or iPad the system asks once, at that first tap, with the purpose string of section 13. Refused, or
    refused before: the dialog `photo.camera_off_*`, with "Open settings" and the note that choosing from the phone
    still works; nothing else in the app changes. No camera (a simulator, some tablets): `photo.camera_none`.
-4. **Choose.** "Choose from phone" opens the system photo picker (`chooseFromGallery`, one at a time). It needs no
+4. **Choose.** "Choose from your phone" opens the system photo picker (`chooseFromGallery`, one at a time). It needs no
    permission on either platform (Android's photo picker; Apple's picker), so none is asked for.
 5. **Position, per photo.** A photo taken in the app carries the phone's fix by the rule of a report's fix (api.md
    8.0.4: no older than 120 seconds, 100 m or better, not a mock location), taken at the moment the camera returns,
@@ -436,7 +436,7 @@ accepted ones too, within 30 days." The date line becomes the day the build that
 | Privacy: Location, Precise | Unchanged; reason adds photos | Section 5. |
 | Privacy: User Content, Other User Content | Unchanged (Yes); reason adds reports of photos | |
 | `NSCameraUsageDescription` | "Interesting Rocks uses the camera only when you tap Take a photo, to add your photo of a place to your visit log." | Asked at that tap (section 2). |
-| `NSPhotoLibraryUsageDescription` | "Interesting Rocks opens your photos only when you tap Choose from phone, so you can add one to your visit log." | The plugin references the library; Apple's picker itself needs no permission. |
+| `NSPhotoLibraryUsageDescription` | "Interesting Rocks opens your photos only when you tap "Choose from your phone", so you can add one to your visit log." | The plugin references the library; Apple's picker itself needs no permission. |
 | `NSPhotoLibraryAddUsageDescription` | "Interesting Rocks does not save photos to your library." | The plugin's code references saving; the app never saves (`saveToGallery: false`). Present so the binary is accepted. |
 | Age rating: user-generated content | Unchanged (Yes) | Already Yes for notes. |
 | Age rating: other answers | Unchanged | Pre-moderation and the rules keep nudity, violence and the rest where they are. |

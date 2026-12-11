@@ -22,13 +22,13 @@ afterEach(() => {
 const keep = (w: VueWrapper): VueWrapper => (wrappers.push(w), w)
 
 describe('Recent visits on the place card', () => {
-  it('CT-CARDCOM-01 shows the status in words: "Found on 12 Nov 2026. Two people have failed to find it since." [REQ-08]', async () => {
+  it('CT-CARDCOM-01 shows the status in words: "One person found it on 12 Nov 2026. Two people have failed to find it since." [REQ-08]', async () => {
     const env = await makeStoreEnv()
     env.server.statuses.set({ id: PLACE.id, found: { n: 1, last: '2026-11-12' }, notFound: { n: 2, last: '2026-12-01' }, condition: { value: 'fair', n: 2, of: 3 }, day: '2026-12-01' })
     const w = keep(mount(CardCommunity, { props: { placeId: PLACE.id }, global: env.global }))
     await vi.waitFor(() => expect(w.findAll('[data-testid="card-community-line"]').length).toBeGreaterThan(0))
     const lines = w.findAll('[data-testid="card-community-line"]').map((x) => x.text())
-    expect(lines[0]).toBe('Found on 12 Nov 2026. Two people have failed to find it since.')
+    expect(lines[0]).toBe('One person found it on 12 Nov 2026. Two people have failed to find it since.')
     expect(lines[1]).toBe(t('card.community.condition_other', { label: t('log.cond.fair'), of: 3 }))
     expect(w.text()).toContain(t('card.community.head'))
     expect(w.find('[data-testid="card-community-checked"]').exists()).toBe(false)

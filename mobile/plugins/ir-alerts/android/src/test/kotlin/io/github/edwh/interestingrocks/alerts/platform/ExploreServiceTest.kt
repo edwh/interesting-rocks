@@ -52,7 +52,7 @@ class ExploreServiceTest {
         assertEquals(Service.START_STICKY, answer)
         val n = rig.foregroundNotification(service)!!
         assertEquals("Exploring", rig.title(n))
-        assertEquals("Waiting for a GPS fix", rig.text(n))
+        assertEquals("Finding your position…", rig.text(n))
         assertTrue(n.flags and android.app.Notification.FLAG_ONGOING_EVENT != 0)
         assertEquals(1, n.actions.size)
         assertEquals("Stop", n.actions[0].title.toString())
@@ -389,7 +389,7 @@ class ExploreServiceTest {
         rig.loaderFail = DataException(DataProblem.MISSING, "missing")
         rig.startService()
         assertEquals("data_missing", rig.meta("explore_paused_reason"))
-        assertEquals("Map data needed", rig.title(rig.activeById(NotificationIds.PROBLEM).single().notification))
+        assertEquals("The places need downloading", rig.title(rig.activeById(NotificationIds.PROBLEM).single().notification))
         assertEquals(0, rig.source.started)
         assertTrue(rig.rt.store.readDiag().any { it.code == "data_missing" })
     }

@@ -82,7 +82,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Interesting Rocks uses the camera only when you tap Take a photo, to add your photo of a place to your visit log.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Interesting Rocks opens your photos only when you tap Choose from phone, so you can add one to your visit log.</string>
+	<string>Interesting Rocks opens your photos only when you tap "Choose from your phone", so you can add one to your visit log.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Interesting Rocks does not save photos to your library.</string>
 	<!-- Only the encryption built into iOS is used (HTTPS); the SQLite plugin's encryption is never switched on. -->

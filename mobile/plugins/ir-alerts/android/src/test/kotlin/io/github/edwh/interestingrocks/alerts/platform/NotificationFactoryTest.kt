@@ -105,7 +105,7 @@ class NotificationFactoryTest {
         val n = build(post(model))
         assertEquals("Notification\$BigTextStyle", n.extras.getString(Notification.EXTRA_TEMPLATE)!!.substringAfter("android.app."))
         assertEquals(
-            "Holy wells, about 90 yards north-east\nSpring\nThe position is approximate, so look around.\nOn your wish list.",
+            "Holy wells, about 90 yards north-east\nSpring\nThe position is approximate, so look around.\nOn your list.",
             n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString(),
         )
     }
@@ -552,7 +552,7 @@ class NotificationFactoryTest {
         val expected = mapOf(
             ProblemKind.LOCATION_OFF to ("Location is off" to "Turn it on to get alerts. Tap to open settings."),
             ProblemKind.PERMISSION_LOCATION to ("Location permission removed" to "Alerts need precise location. Tap to fix it."),
-            ProblemKind.DATA_MISSING to ("Map data needed" to "Open Interesting Rocks to download it, then start exploring again."),
+            ProblemKind.DATA_MISSING to ("The places need downloading" to "Open Interesting Rocks to download them, then start exploring again."),
             ProblemKind.STOPPED_AUTO to ("Exploring stopped" to "The time limit you chose has passed."),
             ProblemKind.NOTIFICATIONS_BLOCKED to ("Alerts are switched off" to "Notifications for Interesting Rocks are turned off. Tap to fix it."),
         )

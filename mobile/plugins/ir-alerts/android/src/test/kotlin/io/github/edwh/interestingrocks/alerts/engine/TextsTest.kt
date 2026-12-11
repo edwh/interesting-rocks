@@ -95,7 +95,7 @@ class TextsTest {
     fun `JV-TEXTS-10 the expanded text has the kind when it differs from the layer the approximate note and the wish list note REQ-12`() {
         val m = build(listOf(place(approx = true, wanted = true)))
         assertEquals(
-            listOf("Holy wells, about 90 yards north", "Holy well", "The position is approximate, so look around.", "On your wish list.").joinToString("\n"),
+            listOf("Holy wells, about 90 yards north", "Holy well", "The position is approximate, so look around.", "On your list.").joinToString("\n"),
             m.bigText,
         )
         assertEquals("Holy wells, about 90 yards north", build(listOf(place(kind = "Holy wells"))).bigText)
@@ -186,7 +186,7 @@ class TextsTest {
 
     @Test
     fun `JV-TEXTS-21 the ongoing notice text for each situation REQ-12`() {
-        assertEquals("Waiting for a GPS fix", Texts.statusText(StatusSituation.Waiting))
+        assertEquals("Finding your position…", Texts.statusText(StatusSituation.Waiting))
         assertEquals("Watching 12 places within 1 mile", Texts.statusText(StatusSituation.Watching(12, Units.MI)))
         assertEquals("Watching 1 place within 2 km", Texts.statusText(StatusSituation.Watching(1, Units.KM)))
         assertEquals("No places to watch within 1 mile", Texts.statusText(StatusSituation.Watching(0, Units.MI)))

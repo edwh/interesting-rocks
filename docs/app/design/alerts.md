@@ -1081,7 +1081,7 @@ One place (kind `single`):
 |---|---|
 | Title | the name, cut at 60 characters with `…` |
 | Text (collapsed) | `{layerName}, {D} {C}` for example `Holy wells, about 90 yards north-east` |
-| Expanded text | line 1 as Text; line 2 the place's `kind` when it is not empty and differs from `layerName`; line 3 `The position is approximate, so look around.` when `approx`; line 4 `On your wish list.` when wanted |
+| Expanded text | line 1 as Text; line 2 the place's `kind` when it is not empty and differs from `layerName`; line 3 `The position is approximate, so look around.` when `approx`; line 4 `On your list.` when wanted |
 | Style | `BigTextStyle`; with a picture, `BigPictureStyle` (below) |
 | Time | `setWhen(detectionWallMs)`, `setShowWhen(true)` |
 | Actions | `Mark visited`, `Directions`, `Not now` |
@@ -1127,7 +1127,7 @@ Ongoing service notice (id 1, channel `status`): title `Exploring`; text one of
 
 | Situation | Text |
 |---|---|
-| no accepted fix yet | `Waiting for a GPS fix` |
+| no accepted fix yet | `Finding your position…` |
 | N places watched | `Watching {N} places within 1 mile` (units `mi`) or `... within 2 km` (units `km`); `Watching 1 place within ...`; `No places to watch within ...` for 0 |
 | location off | `Location is off. Tap to turn it on` |
 | battery saver limiting | `Battery Saver is limiting location while the screen is off` |
@@ -1770,7 +1770,7 @@ after review round 2 (9 December 2026) did differently from the sections above, 
 - After a kill, the system's restart never resumes silently: it posts the resume notice and stops. A boot posts the
   notice only when exploring was interrupted. "Location off" is declared only when the system switch is off, not when
   fixes stop indoors; its 60-minute pause runs from a one-shot task.
-- The status text throttle uses the monotonic clock, and the first count replaces "Waiting for a GPS fix" at once.
+- The status text throttle uses the monotonic clock, and the first count replaces "Finding your position…" at once.
 - The scenarios on the emulator use a debug-only hook that asks for high accuracy at every plan level (a balanced
   request gets no position on the emulator), a second APK with fixture data and a local picture host, and injected
   repeat walks (console positions seconds apart look like a vehicle). The emulator's GPS reports speed 0, but the fused

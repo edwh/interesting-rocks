@@ -301,8 +301,8 @@ func TestReportFix(t *testing.T) {
 			"The phone was 14 m north-west of the pin, accurate to 8 m.",
 			`href="geo:51.50741,-0.12771"`,
 			"Where phones were when people found it",
-			"Positions from people who found it: 3. 2 of them are within 30 m of the pin once their accuracy is allowed for.",
-			"Their middle is 14 m north-west of the pin.",
+			"Of the people who found it, 3 sent their position. Allowing for accuracy, 2 of them stood within 30 m of the pin.",
+			"Taken together, they centre on a spot 14 m north-west of the pin.",
 			"2026-12-08: 110 m east of the pin, accurate to 10 m.",
 			`rel="noreferrer"`,
 		} {

@@ -314,7 +314,7 @@ func TestPlaceReview(t *testing.T) {
 			webtext.Get("page.review.place.title"), "2 waiting to be checked.", "Harbour wall plaque", "Lifeboat bell",
 			`name="name" value="Harbour wall plaque"`, `name="lat" value="54.12345"`, `name="lon" value="-3.23456"`, `name="about"`,
 			`<option value="plaques" selected>`, `<option value="listed">`, `value="exists"`, "It&#39;s already on the map",
-			"geo:54.12345,-3.23456", "geo:54.12361,-3.23411", "Placed by hand on the map: 54.12345, -3.23456.",
+			"geo:54.12345,-3.23456", "geo:54.12361,-3.23411", "Chosen on the map: 54.12345, -3.23456.",
 			"Where the phone stood, accurate to 6 m: 54.12365, -3.23456.", "The phone was 34 m north-east of it, accurate to 9 m.",
 			"Seal on the slipway (artwork), 64 m away", webtext.Get("page.review.place.near_none"), "Layer chosen: plaques",
 			webtext.Get("page.review.place.layer_unsure"), "Lifeboat bell (not sure), 22 m north, waiting, from",
