@@ -22,7 +22,8 @@ operator's own, when they were found.
 
 State of each finding: at the end of its entry, with the commit that mended it and the tests that failed before it.
 All four branches were merged by 01:05 UTC on 11 December 2026; two findings (S7, S8) are accepted as they are and
-said (decision I-62).
+said (decision I-62). Every fix on the server is live: S1 and S2 since 00:27, the rest since 01:27 UTC on 11
+December. The fixes in the app are in version 0.6.1.
 
 ## The server
 
@@ -119,6 +120,8 @@ said (decision I-62).
 - State: fixed in eaa0a2d (merged at c9790a3). Test: SV-PHOTO-29, over a real socket: with seven uploads stalled an
   honest one is stored; the ninth receiver is told busy; each stalled upload is ended after 15 s and leaves no file.
   The room kept free in the disk budget rose from 3 MB to 88 MB for the eight files that may be arriving.
+  On the live server since 01:27 UTC on 11 December 2026, and proved there: a stalled upload by the stores' test
+  account was ended after 15.0 s and left nothing.
 
 ### S6 (low) Reports of an item whose acceptance was undone and which was then rejected stay open for ever
 
