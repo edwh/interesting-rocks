@@ -23,7 +23,7 @@
 //   (e) the console without a velocity: the fixes reach the plugin stating 0, and a drive at 13 m/s is never quiet (why
 //       the parts above state their speed). Recorded, not judged.
 //
-// About 30 minutes: run only with --long or --only EM-ALERT-16. IR_PARTS=a,b runs some parts (for finding out why one failed).
+// About 25 minutes (1407 s on 11 December 2026): run only with --long or --only EM-ALERT-16. IR_PARTS=a,b runs some parts (for finding out why one failed).
 // Screenshots and the walk's log go to build/quiet-driving/emulator/ (not committed). No position is written anywhere:
 // only metres from the well.
 //
