@@ -190,7 +190,7 @@ test.describe('Which way?', () => {
     await startOnMap(page)
     await openAngel(page)
     await testid(page, 'card-way').click()
-    await expect(testid(page, 'way-distance')).toHaveText(/^0\.[56] mi$/)
+    await expect(testid(page, 'way-distance')).toHaveText(/^0\.[56] mi$/)
     await expect(testid(page, 'way-direction')).toHaveText('north')
     await expect(testid(page, 'way-gps')).toContainText('12')
 
@@ -217,7 +217,7 @@ test.describe('Which way?', () => {
     await startOnMap(page)
     await openAngel(page)
     await testid(page, 'card-way').click()
-    await expect(testid(page, 'way-distance')).toHaveText(/^1\.[34] mi$/)
+    await expect(testid(page, 'way-distance')).toHaveText(/^1\.[34] mi$/)
     await expect(testid(page, 'way-note-rough')).toContainText('GPS is rough here (±120 m), so the distance may be out.')
     await expect(testid(page, 'way-status')).toHaveCount(0)
 

@@ -140,7 +140,7 @@ test.describe('distance and direction', () => {
     await testid(page, 'map-locate').click()
     await openCardFromList(page, { search: 'angel', id: 'angel-of-the-north' })
     const chip = await testid(page, 'card-chip').innerText()
-    expect(chip).toMatch(/^0\.[56] mi north$/)
+    expect(chip).toMatch(/^0\.[56] mi north$/) // number and unit joined by a no-break space (D-UX-05)
     await testid(page, 'card-way').click()
     await expect(testid(page, 'way-distance')).toHaveText(chip.replace(/ north$/, ''))
     await expect(testid(page, 'way-direction')).toHaveText('north')
