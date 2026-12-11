@@ -2286,8 +2286,8 @@ alerts.md's `AlertSettings`.
 | `quiet_from` | From |
 | `quiet_to` | To |
 | `vehicle` | Quiet when I am driving |
-| `vehicle_hint_mi` | Alerts wait while you go faster than about 13 mph. After a faster drive they also wait until you have walked a little way, so most traffic lights and car parks stay quiet. Turn this off to get alerts as a passenger. |
-| `vehicle_hint_km` | Alerts wait while you go faster than about 22 km/h. After a faster drive they also wait until you have walked a little way, so most traffic lights and car parks stay quiet. Turn this off to get alerts as a passenger. |
+| `vehicle_hint_mi` | Alerts wait while you go faster than about 13 mph. After a faster drive they also wait until you have walked a little way, so most traffic lights stay quiet. Turn this off to get alerts as a passenger. |
+| `vehicle_hint_km` | Alerts wait while you go faster than about 22 km/h. After a faster drive they also wait until you have walked a little way, so most traffic lights stay quiet. Turn this off to get alerts as a passenger. |
 | `status_driving` | Quiet while you seem to be driving. Alerts start again once you have walked a little way. |
 | `lock_names` | Show place names on the lock screen |
 | `lock_names_hint` | Off: the lock screen says only that a place is near you. |
