@@ -180,7 +180,7 @@ CREATE TABLE photos (
   disk_bytes  INTEGER NOT NULL,                      -- both copies; 0 once the files are gone
   state       TEXT    NOT NULL DEFAULT 'pending' CHECK (state IN ('pending','accepted','rejected','removed','taken_down','expired')),
   reason      TEXT,                                  -- reject reason code
-  hidden      INTEGER NOT NULL DEFAULT 0,            -- 1 while three open reports hide it
+  hidden      INTEGER NOT NULL DEFAULT 0,            -- 1 while the reports of three accounts hide it (I-58)
   created_at  INTEGER NOT NULL, decided_at INTEGER,
   decided_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
   UNIQUE (user_id, id)

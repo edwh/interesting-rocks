@@ -180,7 +180,7 @@ CREATE TABLE comments (
   flags      INTEGER NOT NULL DEFAULT 0,            -- 1 url, 2 email, 4 phone in the text, as reports
   state      TEXT    NOT NULL DEFAULT 'pending' CHECK (state IN ('pending','accepted','rejected','removed','taken_down','expired')),
   reason     TEXT,                                  -- reject reason code
-  hidden     INTEGER NOT NULL DEFAULT 0,            -- 1 while three open reports hide it
+  hidden     INTEGER NOT NULL DEFAULT 0,            -- 1 while the reports of three accounts hide it (I-58)
   created_at INTEGER NOT NULL, decided_at INTEGER,  -- decided_at is also when a removed row was removed
   decided_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
   UNIQUE (user_id, id)
@@ -414,7 +414,7 @@ written here: the text lint asked for no change. The privacy notice's words (sec
 | SV-COMMENT-04 | server | Limits: 10 a day, 20 pending, 5 on one place, 500 in all, the rate; `comment_exists` by folded text on the same place only. |
 | SV-COMMENT-05 | server | E46: accepted only, not hidden, not muted or the store reviewer's, newest day first, at most 20 with `more`; no id, position, email or handle; `author` equals E33's for the same account and differs from the review handle. [REQ-14] |
 | SV-COMMENT-06 | server | E47 lists the writer's own in every state with its reason; another account sees none. E48 removes, clears the text, leaves E46 at once; a repeat 200; another's 404; the row goes after 30 days. [REQ-14] |
-| SV-COMMENT-07 | server | E49: one per device and comment; three devices hide; 404 for anything not accepted; `flag_device` counts photo and comment reports together. |
+| SV-COMMENT-07 | server | E49: one per device and comment; the reports of three accounts hide (I-58; SV-COMMENT-15); 404 for anything not accepted; `flag_device` counts photo and comment reports together. |
 | SV-COMMENT-08 | server | E50: queue order, text flags by name, the reported list grouped; non-reviewer 403. |
 | SV-COMMENT-09 | server | E51: accept publishes; reject needs a reason; keep shows again; take down; undo of accept, keep and reject within 24 hours, never of a take-down; no way to change the text. |
 | SV-COMMENT-10 | server | Mute takes accepted comments out of E46 and pending ones out of the queue and the notice at once; the writer's E47 is unchanged; unmute restores. |
@@ -439,7 +439,7 @@ written here: the text lint asked for no change. The privacy notice's words (sec
 | BE-COMMENT-01 | browser e2e | Sign in, add a comment, the reviewer accepts it; a second browser context sees it credited with name and day; a comment holding markup shows as text. [REQ-13] |
 | BE-COMMENT-02 | browser e2e | Offline: saved and shown as the person's own; sent once when back online. |
 | BE-COMMENT-03 | browser e2e | Not used: the writer sees the reason in a second signed-in context; a stranger's context never sees it. |
-| BE-COMMENT-04 | browser e2e | A signed-out context reports a comment and hides its writer: their comments and photos go from that context; three reports hide it for everyone; the reviewer takes it down. |
+| BE-COMMENT-04 | browser e2e | A signed-out context reports a comment and hides its writer: their comments and photos go from that context; the reports of three accounts hide it for everyone (I-58); the reviewer takes it down. |
 | BE-COMMENT-05 | browser e2e | Deleting the account takes its accepted comment off the card for others. [REQ-14] |
 | EM-COMMENT-01 | emulator | Type a comment with the emulator's keyboard: the field and Send stay above the keyboard; it reaches the emulator server. |
 | EM-COMMENT-02 | emulator | Network off: kept and shown; network on: sent once. |
