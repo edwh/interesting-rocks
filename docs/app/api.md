@@ -1061,13 +1061,14 @@ first, at most 8. A bad place id is 400.
 ```json
 { "photos": [ { "key": "Jm3x9Qe2kTzA1bC4dE5fGh", "url": "https://rocks.example.org/photos/Jm3x9Qe2kTzA1bC4dE5fGh-d.jpg",
                 "thumbUrl": "https://rocks.example.org/photos/Jm3x9Qe2kTzA1bC4dE5fGh-t.jpg", "w": 2048, "h": 1365,
-                "credit": "Ada L.", "licence": "CC-BY-SA-4.0", "takenDay": "2026-12-08", "author": "x7Qm2LkP0aZr" } ],
+                "credit": "Ada L.", "licence": "CC-BY-SA-4.0", "author": "x7Qm2LkP0aZr" } ],
   "day": "2026-12-08" }
 ```
 
 `author` is 12 base64url characters of HMAC(server secret, `"photo-author:"` + account number): the same for every photo of one
-account, enough to hide that person's photos on a phone, and unlinkable to the review handle. No position, no id, no address.
-`day` is the server's date. Tests: SV-PHOTO-10, 19.
+account, enough to hide that person's photos on a phone, and unlinkable to the review handle. No position, no id, no address,
+and no day of the visit (`takenDay` was given until 11 December 2026, finding P3; no app showed it, and the apps read it only
+when present). `day` is the server's date. Tests: SV-PHOTO-10, 19, 37.
 
 ### 18.6 E35 `GET /photos/{key}-{d|t}.jpg` (also `HEAD`)
 
@@ -1215,14 +1216,17 @@ page; a cursor the server did not give is 400.
                 "pos": { "lat": 54.12345, "lon": -3.23456, "method": "map" },
                 "fix": { "lat": 54.12361, "lon": -3.23411, "accuracyM": 9 }, "day": "2026-12-08",
                 "createdDay": "2026-12-08", "decidedDay": "2026-12-09",
-                "final": { "layer": "plaques", "name": "Harbour wall plaque", "pos": { "lat": 54.12346, "lon": -3.23455 } } } ],
+                "final": { "layer": "plaques", "name": "Harbour wall plaque", "pos": { "lat": 54.12346, "lon": -3.23455 } },
+                "agreement": { "version": 2 } } ],
   "next": null }
 ```
 
 `layer` is `null` for "I am not sure"; `pos` has `accuracyM` only for `gps`; `fix` is `null` when none was sent; `reason` is the
 reason code of a rejection or take-down (E43) or `null`; `decidedDay` the day of the last decision (or expiry); `final` the
-values the reviewer accepted (`layer`, `name`, `pos` as `{lat, lon}`), there while `accepted` or `taken_down`, else `null`. Released
-proposals (19.3) are never listed. Tests: SV-PLACE-05.
+values the reviewer accepted (`layer`, `name`, `pos` as `{lat, lon}`), there while `accepted` or `taken_down`, else `null`;
+`agreement.version` the version of the rules for places it was sent under (since 11 December 2026, finding P4: under version 2
+the note is published, decision I-53, and a second phone reads it from here). E39 answers the same item. Released proposals
+(19.3) are never listed. Tests: SV-PLACE-05, SV-PLACE-18.
 
 ### 19.3 E41 `DELETE /v1/places/{id}`
 

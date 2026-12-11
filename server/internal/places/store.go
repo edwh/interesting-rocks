@@ -107,8 +107,10 @@ func PosJSON(lat5, lon5 int64) map[string]any {
 func DayOf(unix int64) string { return time.Unix(unix, 0).UTC().Format("2006-01-02") }
 
 // Own is the E40 item, what the sender sees of their own proposal in any state (and the download of their data):
-// { id, placeId, state, reason, layer, name, note, pos, fix, day, createdDay, decidedDay, final }, final being
-// {layer, name, pos} once the reviewer's values are written, else null.
+// { id, placeId, state, reason, layer, name, note, pos, fix, day, createdDay, decidedDay, final, agreement }, final
+// being {layer, name, pos} once the reviewer's values are written, else null, and agreement {version} the version of
+// the rules it was sent under (finding P4 of the review of 10 December 2026: under version 2 the note is published,
+// decision I-53, and a second phone must say so).
 func (it Item) Own() map[string]any {
 	pos := PosJSON(it.Lat5, it.Lon5)
 	pos["method"] = it.Method
@@ -118,6 +120,7 @@ func (it Item) Own() map[string]any {
 	m := map[string]any{
 		"id": it.ID, "placeId": it.PlaceID(), "state": it.State, "reason": it.Reason, "layer": it.Layer, "name": it.Name,
 		"note": it.Note, "pos": pos, "fix": nil, "day": it.SeenDay, "createdDay": DayOf(it.CreatedAt), "decidedDay": nil, "final": nil,
+		"agreement": map[string]any{"version": it.Agreement},
 	}
 	if it.Fix != nil {
 		fix := PosJSON(it.Fix.Lat5, it.Fix.Lon5)

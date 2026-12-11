@@ -488,7 +488,8 @@ func (p *photoAPI) remove(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, map[string]any{"photo": p.own(it)})
 }
 
-// ofPlace is E33: what everyone sees of a place's photos. No position, no id, no address.
+// ofPlace is E33: what everyone sees of a place's photos. No position, no id, no address, and no day of the visit
+// (finding P3 of the review of 10 December 2026: no app showed it; the released apps read it only when present).
 func (p *photoAPI) ofPlace(w http.ResponseWriter, r *http.Request) {
 	place := r.PathValue("placeId")
 	if !reports.PlaceIDRE.MatchString(place) {
@@ -504,7 +505,7 @@ func (p *photoAPI) ofPlace(w http.ResponseWriter, r *http.Request) {
 	for i, it := range items {
 		out[i] = map[string]any{
 			"key": it.Key, "url": p.url(it.Key, "d"), "thumbUrl": p.url(it.Key, "t"), "w": it.W, "h": it.H,
-			"credit": it.Credit, "licence": it.Licence, "takenDay": it.TakenDay, "author": p.s.publicAuthor(it.UserID),
+			"credit": it.Credit, "licence": it.Licence, "author": p.s.publicAuthor(it.UserID),
 		}
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{"photos": out, "day": p.s.Clock.Now().UTC().Format("2006-01-02")})

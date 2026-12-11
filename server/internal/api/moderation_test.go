@@ -89,6 +89,44 @@ func noWarnings(t *testing.T, h *testutil.Harness) {
 	}
 }
 
+func TestModeration_PublicAndOwnLists(t *testing.T) {
+	t.Run("SV-PHOTO-37 E33 no longer gives a photo's day of the visit; every other field is as before [REQ-22] [REQ-14]", func(t *testing.T) {
+		h, rv := moderationHarness(t)
+		a := rkAccount(h, alice)
+		k := uploadKey(t, h, a, 1)
+		decidePhoto(t, h, rv, k, "accept", "")
+		l := h.Do("GET", "/v1/places/plaques-1201/photos", h.NewDevice().Token, nil).JSON()["photos"].([]any)
+		if len(l) != 1 {
+			t.Fatalf("E33: %v", l)
+		}
+		item := l[0].(map[string]any)
+		if _, there := item["takenDay"]; there {
+			t.Fatalf("E33 gives the day of the visit: %v", item)
+		}
+		for _, f := range []string{"key", "url", "thumbUrl", "w", "h", "credit", "licence", "author"} {
+			if _, there := item[f]; !there {
+				t.Errorf("E33 lacks %s", f)
+			}
+		}
+	})
+
+	t.Run("SV-PLACE-18 each E40 item carries the version of the rules it was sent under, agreement: { version }, so a second phone tells the sender truly whether the note is published [REQ-23] [REQ-14]", func(t *testing.T) {
+		h, _ := reviewHarness(t, testutil.WithEnv(map[string]string{"PLACES_ENABLED": "1", "PLACE_AGREEMENT": "2", "PLACE_AGREEMENT_MIN": "1"}), testutil.Unlimited())
+		h.Clock.Set(time.UnixMilli(readPlaceFx(t).NowMs))
+		a := rkAccount(h, alice)
+		proposed(t, h, a, 1)
+		proposed(t, h, a, 2, "name", "Second plaque", "agreement", map[string]any{"version": 2, "atMs": readPlaceFx(t).NowMs - 1000})
+		got := map[string]string{}
+		for _, x := range myPlaces(t, h, a.Token) {
+			m := x.(map[string]any)
+			got[m["id"].(string)] = fmt.Sprint(m["agreement"])
+		}
+		if got[placeID(1)] != "map[version:1]" || got[placeID(2)] != "map[version:2]" {
+			t.Fatalf("E40 agreements: %v", got)
+		}
+	})
+}
+
 func TestModeration_RemovedKeepsNoName(t *testing.T) {
 	t.Run("SV-PHOTO-36 removing a photo clears the name it was credited with; the row stays 30 days with its state and days, E30 listing it removed with an empty credit; the prune clears a name an earlier version left [REQ-22] [REQ-14]", func(t *testing.T) {
 		h, rv := moderationHarness(t)
