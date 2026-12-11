@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { nextTick } from 'vue'
 import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { fmtDistance } from '@rocks/core/format'
@@ -72,5 +73,13 @@ describe('PickPositionBar', () => {
     await c.get('[data-testid="pick-cancel"]').trigger('click')
     expect(c.emitted('close')).toHaveLength(1)
     expect(picked).toHaveLength(1)
+  })
+
+  it('CT-PICK-04 review 7: focus goes to the bar\'s words, which say what to do, when pick mode opens [REQ-08][REQ-23]', async () => {
+    const env = await makeStoreEnv()
+    const w = show(env, [])
+    await nextTick()
+    expect(document.activeElement).toBe(w.get('[data-testid="pick-text"]').element)
+    expect(w.get('[data-testid="pick-text"]').attributes('tabindex')).toBe('-1')
   })
 })

@@ -256,6 +256,27 @@ describe('the form of Add a place (CT-PLACE-03)', () => {
     expect((w.get('[data-testid=propose-name]').element as HTMLInputElement).value).toBe('Trough by the lych gate')
   })
 
+  it('CT-PLACE-03 review 7: Change hides the form and lets go of the map, so it moves under the cross; the map is held again, and the form shown, when pick mode closes [REQ-23]', async () => {
+    document.body.insertAdjacentHTML('afterbegin', '<main data-map-root data-testid="test-map-root"></main>')
+    const mapRoot = document.querySelector('[data-testid="test-map-root"]') as HTMLElement
+    try {
+      const { w } = await open()
+      expect(mapRoot.hasAttribute('inert')).toBe(true)
+      await w.get('[data-testid=propose-where-change]').trigger('click')
+      await settle()
+      const ui = useUiStore()
+      expect(ui.has(LAYER.PICK)).toBe(true)
+      expect((w.get('[data-testid=layer-propose]').element as HTMLElement).style.display).toBe('none')
+      expect(mapRoot.hasAttribute('inert')).toBe(false)
+      ui.closeTop()
+      await settle()
+      expect((w.get('[data-testid=layer-propose]').element as HTMLElement).style.display).toBe('')
+      expect(mapRoot.hasAttribute('inert')).toBe(true)
+    } finally {
+      mapRoot.remove()
+    }
+  })
+
   it('CT-PLACE-03 Back with something typed asks before throwing it away; with nothing typed it closes [REQ-23]', async () => {
     const a = await open()
     await a.w.get('[data-testid=layer-back]').trigger('click')

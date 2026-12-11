@@ -2,7 +2,8 @@
 // Pick mode (ux.md S-12 "Corrected position", LAYER.PICK): a fixed cross at the centre of the map, the map moves under it, and
 // a bar says how far the cross is from where the map has the place, with Use this position, Use my position and Cancel. A move
 // under 5 m or over 50 km is refused here before the layer is asked; anything else goes back to Log a visit (onPicked), which
-// asks about a move over 5 km. Log a visit hides itself while this is open; the card sheet does too.
+// asks about a move over 5 km. Log a visit hides itself while this is open; the card sheet does too. Every layer open under
+// this one steps aside meanwhile (useModalFocus): the map is not inert, so it moves under the cross (review 7).
 // For a new place (mode 'new', new-places.md section 2 step 4, ux.md S-26): the bar says pick.new_text and nothing about a
 // distance; the map starts on a fix of the last two minutes at zoom 17 (or on `start`, the place being changed); with the cross
 // outside the map's box it says pick.out_of_area and Use this position is refused; Use my position places it at the phone's
@@ -49,6 +50,13 @@ const isNew = computed(() => props.mode === 'new')
 const mineRefused = ref<string | null>(null)
 // once the cross is moved, the refusal of the phone's position is old news
 watch(() => map.centre, () => (mineRefused.value = null))
+
+// For people who do not see the screen (ux.md section B, review 7): the layer that opened pick mode has stepped aside, so
+// focus goes to the bar's words, which say what to do; the map before it and the buttons after it are reachable by Tab
+// and by a screen reader's swipes. When pick mode closes, the layer that stepped aside gives focus back to the control that
+// opened it (useModalFocus).
+const textEl = ref<HTMLElement | null>(null)
+onMounted(() => textEl.value?.focus())
 
 onMounted(() => {
   if (!isNew.value) {
@@ -121,7 +129,7 @@ function mine(): void {
       <span class="h" /><span class="v" />
     </div>
     <div class="bar" role="region" :aria-label="t('log.position.pick')">
-      <p class="text" data-testid="pick-text">{{ text }}</p>
+      <p ref="textEl" class="text" tabindex="-1" data-testid="pick-text">{{ text }}</p>
       <p v-if="!isNew" class="moved" role="status" data-testid="pick-moved">{{ moved }}</p>
       <p v-if="warning" class="warn" role="status" data-testid="pick-warning">{{ warning }}</p>
       <div class="btns">
