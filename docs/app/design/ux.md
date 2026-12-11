@@ -1043,7 +1043,7 @@ half height and 42 % at full height. (one-handed use, `WEB-070`)
 | `src.cadw` | Cadw record {id} |
 | `src.gcr` | Geological Conservation Review site {id} |
 | `src.lpo` | Limestone Pavement Order {id} |
-| `src.hand` | Researched for this map |
+| `src.hand` | Added by the makers of this map |
 | `src.repeat` | {label} ({n}) |
 | `visit.mark` | Mark as visited |
 | `visit.done` | Visited {date} |
@@ -2307,7 +2307,7 @@ alerts.md's `AlertSettings`.
 | `layers.hint` | These are separate from the layers you see on the map. Busy layers start switched off, because in a town they would buzz every few steps. |
 | `disclosure.title` | Buzz me when I am near something |
 | `disclosure.body` | Interesting Rocks uses your phone's location to tell you when you are near a place you have chosen, even when the app is closed or the screen is off, while exploring is switched on. A notice stays on screen the whole time and you can stop it at any time. Your location is checked on your phone and is not sent anywhere. |
-| `disclosure.body2` | An alert never marks a place visited for you. |
+| `disclosure.body2` | An alert never marks a place as visited for you. |
 | `disclosure_open.title` | Buzz me when I am near something |
 | `disclosure_open.body` | While Interesting Rocks is open, it uses your phone's location to tell you when you are near a place you have chosen. Your location is checked on your phone and is not sent anywhere. |
 | `disclosure.continue` | Continue |
