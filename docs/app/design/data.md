@@ -977,8 +977,10 @@ The preference `ir.photos.hidden.v1` (what this phone hides of people's photos, 
 holds comments too (comments.md 3.4): `comments`, the keys of comments reported on this phone (at most 500), and on each
 queued report a `kind`, `photo` when absent or `comment`. A value written before comments reads exactly as before; one list
 of hidden authors hides both a person's photos and their comments. The agreement to the rules for comments is kept under
-`ir.comments.agreement` (`{version, atMs, name}`, comments.md 2.3); its name and `ir.photos.agreement`'s are one name,
-written to both.
+`ir.comments.agreement` (`{version, atMs, name, account}`, comments.md 2.3); its name and `ir.photos.agreement`'s are one name,
+written to both when both are the same account's. Since 0.6.1 (review 4, A2) each of the three agreements carries `account`,
+the syncId that agreed; one of another account, or of none (0.6.0 and before), counts as absent, and deleting the account
+removes its three.
 
 ### 6.4 Migrations 2 and 3: accounts on one phone (decision I-36)
 
@@ -1023,6 +1025,11 @@ The rules the store and the outbox keep:
   (`ASIDE_MAX_AGE_MS`) its shelf and its reports are deleted from the phone.
 - Deleting the account leaves the other accounts' shelves alone; with "keep my marks" its live rows lose
   their account and join the next account, as the person chose.
+- The visit logs kept for later (since 0.6.1, review 4, A3) are settings `reports.draft.<placeId>@<syncId>` holding the
+  account too: only that account's are listed, opened or sent (signed out, the last account's); `pruneAside` counts an
+  account's drafts with its rows and empties them after 90 days (the start-up sweep then deletes their photo files); deleting
+  the account deletes them and their files. Drafts of 0.6.0 (`reports.draft.<placeId>`, no account) are given at start to the
+  account in `marks.account`, or with none to the next account that signs in.
 
 ## 7. Reconciliation after a places update
 

@@ -24,11 +24,17 @@ automatic scanning of images, photos in the offline data or in the corrections e
 1. **Where.** Log a visit (S-12) gets a row **Photos**, after "Add a note", for every outcome, with two buttons: "Take a
    photo" and "Choose from phone", and below them the photos added so far as thumbnails, each with a remove button and
    one line about its position (step 5). At most four per visit log; a fifth tap shows `photo.max`. A photo is part of
-   the visit log being written: Save report queues the report and then its photos, in that order.
+   the visit log being written: Save report queues the report and then its photos, in that order. Until a photo has its
+   `my_photos` row a kept draft names its file (review 4, A1): the sheet names it before writing it, and Save turns the
+   draft into one that keeps the photos of the written report (`photosOf`) before the report is sent, dropped once every
+   photo is queued. Photos that cannot be queued (photos off or not yet known, no agreement, a refusal) stay in it, with
+   `log.photos_kept`; its Save sends them under the same report. Photo ids take the server-corrected clock.
 2. **First time: the agreement.** The first tap on either button, and the first after the rules change, opens the
    agreement screen (section 8) before anything else. It asks for the name to be credited with. "I agree" records the
-   agreement on the phone (`ir.photos.agreement`: version, time, name) and carries on to the camera or the picker;
-   "Not now" goes back to the sheet with nothing added. Every photo record carries the version and time (section 6).
+   agreement on the phone (`ir.photos.agreement`: version, time, name, and the account that agreed) and carries on to the
+   camera or the picker; "Not now" goes back to the sheet with nothing added. Another account's agreement, or one of no
+   account, counts as none (review 4, A2), and Save asks for it when the sheet holds photos and this account has none.
+   Every photo record carries the version and time (section 6).
 3. **Camera.** "Take a photo" opens the phone's own camera through the Capacitor camera plugin (`takePhoto`, section
    4). On Android the system camera is handed the capture, so the app holds no camera permission and nothing is asked.
    On an iPhone or iPad the system asks once, at that first tap, with the purpose string of section 13. Refused, or
@@ -72,7 +78,8 @@ automatic scanning of images, photos in the offline data or in the corrections e
 10. **On the phone.** A taken or chosen photo is copied, already made small (section 4), into the app's own storage
     (`Directory.Data/photos/<id>.jpg`), never into the phone's gallery. Once the server has decided, the file is
     replaced by a 480 px copy kept with the row; removing the photo, deleting the account, or the 90-day rule of I-36
-    deletes it.
+    deletes it. A visit log kept for later, with its photos, is its account's too (review 4, A3): only that account sees
+    it, and deleting the account or the 90-day rule deletes it and its photo files.
 
 ## 3. Uploading
 
@@ -298,7 +305,7 @@ revoke these freedoms as long as you follow the license terms."
 **The agreement**, shown once before the first photo and again when `PHOTO_AGREEMENT` rises: the words `photo_agree.*`
 of section 14, the name field, links to the rules (section 9.3) and the licence deed, "I agree" and "Not now". The tap
 on "I agree" is the act of agreeing; there is no box to tick. **Recorded**: on the phone (`ir.photos.agreement`:
-`{version, atMs, name}`); with every photo, in its record and row (`licence`, `agreement`, `agreed_at`, `credit`), so
+`{version, atMs, name, account}`, the account's own, review 4 A2); with every photo, in its record and row (`licence`, `agreement`, `agreed_at`, `credit`), so
 each photo carries the terms it was sent under. **The credit**: "Photo: {credit}, CC BY-SA 4.0, via Interesting Rocks".
 
 ## 9. Reporting and blocking
