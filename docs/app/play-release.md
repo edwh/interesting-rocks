@@ -209,6 +209,17 @@ release is built unsigned and Gradle says so.
   07:00; **approved and published at 07:08**, nine minutes after it was sent. Install figures still none: every
   dashboard figure a dash ("Data is not yet available. It will be ready soon."), Statistics (13 November to 10
   December) "Data unavailable", the production track "0 installs".
+- Version 0.7.1, version code 70100, 11 December 2026: the mend of review 7 (`docs/app/reviews/review-7-choose-on-the-map.md`):
+  in "Choose on the map", opened from Log a visit and from Add a place's "Change", the map could not be moved; now it
+  moves under the cross. Bundle SHA-256 `80ea7c367a48b5eed46fe30ae44660dc5d1dc75ffd7f45261d82ecf71fcd927f`, checked
+  before upload; the same permissions as 0.7.0, and nothing declared changed (`store/play-declarations.md` section 24);
+  the Console asked for no declaration. Uploaded once, to internal testing, rolled out at 10:39 UTC; added from the
+  library to open testing and production at 100% (production "Available in all targeted countries", all 178,
+  unchanged). Release name "0.7.1 (70100)", notes (en-GB): "Choosing a spot on the map works again: when you correct a
+  visit's position or change where a new place is, the map now moves under the cross." No errors; the same two
+  warnings. Held until the signed release had been checked on the emulator, then **sent to Google for review at 10:53
+  UTC**: exactly the two releases; quick checks passed by 10:54; **approved and published at 11:01** by the Console's
+  "Released on 11 Dec 11:01" (seen at 11:02), eight minutes after it was sent.
 
 ## The sign-in link opens the app (decision I-39, from version 0.3.1)
 
