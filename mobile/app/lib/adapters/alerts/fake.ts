@@ -1,4 +1,4 @@
-import { applyOps, fromPersisted, toPersisted } from '@rocks/core/alerts'
+import { POLICY, applyOps, fromPersisted, toPersisted } from '@rocks/core/alerts'
 import type {
   AlertCapabilities,
   AlertDataFiles,
@@ -36,7 +36,8 @@ export const OFF_STATUS: AlertStatus = {
   warnings: [],
   lastExit: null,
   dataVersion: null,
-  engineVersion: 1,
+  engineVersion: POLICY.policyVersion,
+  quietForSpeed: false,
 }
 
 export interface FakeCall {
@@ -69,7 +70,7 @@ export class FakeAlerts {
     playServices: true,
     debug: false,
     pluginVersion: 1,
-    engineVersion: 1,
+    engineVersion: POLICY.policyVersion,
     sdkInt: 35,
   }
   permissions: AlertPermissionStatus = {

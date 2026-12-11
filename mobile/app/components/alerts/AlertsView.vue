@@ -29,6 +29,8 @@ defineProps<{
   forgot: boolean
   /** An iPhone: exploring comes in a later version, and the screen says so (decision I-22). */
   iphone?: boolean
+  /** The engine is quiet for speed now (trips.md 6.2): the card says so. */
+  quietForSpeed?: boolean
 }>()
 const emit = defineEmits<{
   mode: [mode: AlertMode]
@@ -55,7 +57,7 @@ const options = [
   <div class="alerts" data-testid="alerts">
     <div class="alerts-content" :inert="setup.state === 'needs_disclosure'">
     <SetupCard
-      :setup="setup" :status="status" :units="units" :offset-min="offsetMin" :busy="busy" :start-problem="startProblem"
+      :setup="setup" :status="status" :units="units" :offset-min="offsetMin" :busy="busy" :start-problem="startProblem" :quiet-for-speed="quietForSpeed"
       @action="(a) => emit('action', a)" @help="emit('help')"
     />
 

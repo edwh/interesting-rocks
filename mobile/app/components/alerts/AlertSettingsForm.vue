@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The choices of Nearby alerts (ux.md S-16): which places buzz, how near, how it tells you, quiet hours, fast travel, the
+// The choices of Nearby alerts (ux.md S-16): which places buzz, how near, how it tells you, quiet hours, quiet when driving, the
 // lock screen, pictures, when to stop by itself, forgetting, and the routes to the phone's own settings. Every control
 // raises `change` with the part of AlertSettings it changes, and the page writes it to the plugin at once. Hints that
 // name a distance follow the Units setting. Nothing here decides anything.
@@ -118,12 +118,14 @@ function setTime(which: 'startMin' | 'endMin', text: string): void {
         <input type="time" step="60" :value="minuteToTime(settings.quietHours.endMin)" data-testid="alerts-quiet-to" @change="(e) => setTime('endMin', (e.target as HTMLInputElement).value)" />
       </label>
     </div>
+    <!-- "Quiet when I am driving" is the stored includeVehicles shown inverted (trips.md 6.1): the setting keeps its name,
+         meaning and default, so nobody's choice changed when the words did. -->
     <SwitchRow
       :label="t('alerts.vehicle')"
       :hint="t(units === 'mi' ? 'alerts.vehicle_hint_mi' : 'alerts.vehicle_hint_km')"
-      :on="settings.includeVehicles"
+      :on="!settings.includeVehicles"
       testid="alerts-vehicle"
-      @toggle="(on) => emit('change', { includeVehicles: on })"
+      @toggle="(on) => emit('change', { includeVehicles: !on })"
     />
     <SwitchRow
       :label="t('alerts.lock_names')"

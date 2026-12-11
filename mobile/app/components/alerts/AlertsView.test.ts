@@ -97,11 +97,11 @@ describe('the settings form', () => {
     })
   }
 
-  it('CT-ALERT-15 the defaults show highlights and unvisited on, Normal, Buzz, quiet hours 22:00 to 07:00, fast travel off, names and pictures on, never [REQ-12]', () => {
+  it('CT-ALERT-15 the defaults show highlights and unvisited on, Normal, Buzz, quiet hours 22:00 to 07:00, quiet when driving on (fast travel not allowed), names and pictures on, never [REQ-12]', () => {
     const w = form()
     expect(w.get('[data-testid=alerts-layers-row]').text()).toContain(t('alerts.what.layers_sum', { on: 13, total: 18 }))
-    for (const id of ['alerts-highlights', 'alerts-unvisited', 'alerts-quiet', 'alerts-lock-names', 'alerts-pictures']) expect(w.get(`[data-testid=${id}]`).attributes('aria-checked')).toBe('true')
-    expect(w.get('[data-testid=alerts-vehicle]').attributes('aria-checked')).toBe('false')
+    for (const id of ['alerts-highlights', 'alerts-unvisited', 'alerts-quiet', 'alerts-vehicle', 'alerts-lock-names', 'alerts-pictures']) expect(w.get(`[data-testid=${id}]`).attributes('aria-checked')).toBe('true')
+    expect(defaultAlertSettings().includeVehicles).toBe(false) // the stored setting is unchanged; the switch shows it inverted
     expect((w.get('[data-testid=alerts-nearness] input:checked').element as HTMLInputElement).value).toBe('normal')
     expect((w.get('[data-testid=alerts-style-vibrate]').element as HTMLInputElement).checked).toBe(true)
     expect((w.get('[data-testid=alerts-quiet-from]').element as HTMLInputElement).value).toBe('22:00')
@@ -146,6 +146,26 @@ describe('the settings form', () => {
     expect(km.get('[data-testid=alerts-near-hint]').text()).toBe(t('alerts.near_hint.wide_km'))
     expect(km.text()).toContain(t('alerts.vehicle_hint_km'))
     expect(km.text()).not.toContain('mph')
+  })
+
+  it('CT-ALERT-56 "Quiet when I am driving" reads on for the stored includeVehicles false, off for true, writes the stored setting inverted, and its hint is in the person\'s units [REQ-12] [REQ-21] [REQ-06]', async () => {
+    const quiet = form({ includeVehicles: false }, { units: 'mi' })
+    const sw = quiet.get('[data-testid=alerts-vehicle]')
+    expect(sw.text()).toBe(t('alerts.vehicle'))
+    expect(sw.attributes('aria-checked')).toBe('true')
+    // the hint is the switch's description, under it
+    const hint = quiet.get(`#${sw.attributes('aria-describedby')}`)
+    expect(hint.text()).toBe(t('alerts.vehicle_hint_mi'))
+    expect(hint.text()).toContain('mph')
+    await sw.trigger('click')
+    expect(quiet.emitted('change')).toEqual([[{ includeVehicles: true }]])
+    const any = form({ includeVehicles: true }, { units: 'km' })
+    const off = any.get('[data-testid=alerts-vehicle]')
+    expect(off.attributes('aria-checked')).toBe('false')
+    expect(any.get(`#${off.attributes('aria-describedby')}`).text()).toBe(t('alerts.vehicle_hint_km'))
+    expect(any.text()).not.toContain('mph')
+    await off.trigger('click')
+    expect(any.emitted('change')).toEqual([[{ includeVehicles: false }]])
   })
 
   it('CT-ALERT-18 a silenced channel shows the line under the style radios with the route to that channel; otherwise nothing [REQ-12]', async () => {

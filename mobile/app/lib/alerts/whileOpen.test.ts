@@ -209,4 +209,37 @@ describe('while-open mode', () => {
     expect(r.log.find('could not start')).toHaveLength(1)
     expect(r.position.watcherCount).toBe(0)
   })
+
+  // The status line of S-16 in the while-open mode (trips.md 6.2): the session says whether the engine is quiet for speed now.
+  it('AU-ALERT-111 the session reports quietForSpeed: on while driving and across a coarse fix, off two minutes after parking, when the place is told; never with fast travel allowed or while stopped [REQ-12] [REQ-21]', async () => {
+    /** One fix `metres` north of the well at a speed, then five seconds pass. Returns quietForSpeed after it. */
+    const step = async (r: ReturnType<typeof rig>, metres: number, speedMps: number, accuracyM = 10): Promise<boolean> => {
+      r.position.emit({ lat: well.lat5 / 1e5 + metres / M_PER_DEG, lon: well.lon5 / 1e5, accuracyM, speedMps, atMs: r.clock.now() })
+      for (let i = 0; i < 2; i++) {
+        await new Promise((res) => setTimeout(res, 0))
+        await r.w.idle()
+      }
+      r.clock.advance(5_000)
+      return r.w.quietForSpeed
+    }
+    const drive = async (includeVehicles: boolean): Promise<{ seen: boolean[]; cards: number }> => {
+      const r = rig({ settings: { includeVehicles } })
+      await r.w.start()
+      const seen = [r.w.quietForSpeed, await step(r, 300, 13), await step(r, 250, 13, 500)]
+      // parked 60 m from the well: smoothed 6.5, 3.25, then 1.625 at 20 s, when the hold starts; it lets go at 140 s
+      const before = r.cards.length
+      for (let t = 10; t <= 140; t += 5) seen.push(await step(r, 60, 0))
+      const cards = r.cards.length - before
+      r.w.stop()
+      seen.push(r.w.quietForSpeed)
+      return { seen, cards }
+    }
+    const quiet = await drive(false)
+    expect(quiet.seen.slice(0, 3)).toEqual([false, true, true])
+    expect(quiet.seen.slice(3, -2).every((q) => q)).toBe(true) // 10 s to 135 s after the first fix
+    expect(quiet.seen.slice(-2)).toEqual([false, false]) // 140 s: two minutes at walking pace; then stopped
+    expect(quiet.cards).toBe(1) // the well is told once the line has gone
+    const allowed = await drive(true)
+    expect(allowed.seen.every((q) => !q)).toBe(true)
+  })
 })

@@ -183,6 +183,12 @@ export interface AlertStatus {
   } | null
   dataVersion: string | null
   engineVersion: number
+  /**
+   * The engine would answer 'speed' now (trips.md 6.2; alerts.md 2.2): fast travel not allowed, and the smoothed speed
+   * over the gate or the driving latch on. Not the last decision's reason, so a coarse fix in a drive leaves it true.
+   * False unless exploring runs; the while-open mode's own value comes from its session, not from this status.
+   */
+  quietForSpeed: boolean
 }
 
 export interface ListenerHandle {

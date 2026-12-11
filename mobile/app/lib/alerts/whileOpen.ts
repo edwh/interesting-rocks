@@ -53,6 +53,10 @@ export class WhileOpen {
   get running(): boolean {
     return this.session?.running ?? false
   }
+  /** The engine would answer 'speed' now (trips.md 6.2): the driving line of S-16's card. False while not watching. */
+  get quietForSpeed(): boolean {
+    return this.session?.quietForSpeed ?? false
+  }
   /** Why the last fix gave no alert, for status and tests. */
   get lastReason(): string | null {
     return this.session?.lastReason ?? null

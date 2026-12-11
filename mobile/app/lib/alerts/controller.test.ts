@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AlertModel } from '@rocks/core/ports'
-import { FakeAlerts } from '../adapters/alerts/fake'
+import { FakeAlerts, OFF_STATUS } from '../adapters/alerts/fake'
 import { FakeLog } from '../adapters/log/fake'
 import { FakePrefs } from '../adapters/prefs/fake'
 import { AlertsController } from './controller'
@@ -9,6 +9,7 @@ import { ALERTS_KEY, defaultAlertsPrefs } from './settings'
 
 class FakeWhileOpen implements WhileOpenLike {
   running = false
+  quietForSpeed = false
   calls: string[] = []
   async start() {
     this.calls.push('start')
@@ -272,6 +273,35 @@ describe('modes, one decider, settings', () => {
     expect(whileOpen.calls).toContain('reload')
     alerts.failNext('clearHistory')
     expect(await c.forget()).toBe(false)
+  })
+
+  it('AU-ALERT-111 the driving line follows the plugin status while exploring runs and the while-open session while it watches, and is published as soon as a fix changes it [REQ-12] [REQ-21]', async () => {
+    const { c, whileOpen } = rig()
+    await c.load()
+    expect(c.state.quietForSpeed).toBe(false)
+    // exploring: the plugin's status, only while it runs
+    c.statusChanged({ ...OFF_STATUS, state: 'running', quietForSpeed: true })
+    expect(c.state.quietForSpeed).toBe(true)
+    c.statusChanged({ ...OFF_STATUS, state: 'paused', pausedReason: 'killed', quietForSpeed: true })
+    expect(c.state.quietForSpeed).toBe(false)
+    c.statusChanged({ ...OFF_STATUS })
+    await new Promise((r) => setTimeout(r, 0))
+    // while open: the session, read after each fix; only a change is published
+    const seen: boolean[] = []
+    c.subscribe((s) => void seen.push(s.quietForSpeed))
+    whileOpen.running = true
+    whileOpen.quietForSpeed = true
+    c.fixHandled()
+    expect(c.state.quietForSpeed).toBe(true)
+    c.fixHandled()
+    whileOpen.quietForSpeed = false
+    c.fixHandled()
+    expect(seen).toEqual([true, false])
+    // a session that has stopped is never quiet for speed, whatever it last knew
+    whileOpen.quietForSpeed = true
+    whileOpen.running = false
+    c.fixHandled()
+    expect(c.state.quietForSpeed).toBe(false)
   })
 })
 
