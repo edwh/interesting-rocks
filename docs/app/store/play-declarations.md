@@ -704,3 +704,15 @@ It adds no feature, no permission and no kind of data. No answer in the Console 
 
 Sent to Google with the release at 02:05 UTC on 11 December 2026 and published at 02:19 on production and open
 testing; the Console asked for no declaration and raised nothing (`play-release.md`).
+
+## 23. "Quiet when I am driving" (decisions I-55 and I-63), written 11 December 2026: nothing to enter for 0.7.0
+
+Version 0.7.0 (70000) adds one thing: the alerts setting shown as "Quiet when I am driving" (`design/trips.md`,
+section 6). After a drive, alerts wait until the person has walked a little way. The rule runs on the phone, on
+the positions the alerts already use. No answer in the Console changes with it:
+
+- **Data safety.** Nothing new is collected, shared or sent anywhere.
+- **Permissions.** The bundle's permissions are exactly those of 0.6.1 (compared with aapt2 before the upload). No
+  activity recognition is used or asked for (`trips.md`, D-TRIP-19).
+- **Content rating, App access.** Not changed.
+- **Privacy policy.** Not changed: the notice already says alerts are worked out on the phone.

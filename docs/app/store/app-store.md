@@ -546,3 +546,18 @@ Version 0.6.1 with build 60100.370 was submitted for review at 02:05:01 UTC on 1
 automatically (`ios-release.md`). Apple found nothing missing when the version was added to the submission, and
 approved it by 02:54; the reviewer raised nothing. The review notes are 3,927 characters of the 4,000 allowed: the
 next paragraph added to them needs room made first.
+
+## 17. "Quiet when I am driving" (decisions I-55 and I-63), written 11 December 2026: only the review notes change for 0.7.0
+
+Version 0.7.0 adds one thing: the alerts setting shown as "Quiet when I am driving" (`design/trips.md`, section 6).
+After a drive, alerts wait until the person has walked a little way. On an iPhone and iPad alerts work while the
+app is open, and the rule runs there in the page, on the positions the alerts already use. In App Store Connect:
+
+- **App Privacy** (section 7). No answer changes: nothing new is collected or sent, and the build's privacy
+  manifest is unchanged.
+- **Purpose strings and permissions.** None is new. Nothing native changed but the version numbers.
+- **Age rating, Guideline 1.2.** Unchanged.
+- **App Review notes** (section 5): the sentence that was about 0.6.1 only is taken out, and one is added: "New in
+  0.7.0: the alerts setting "Quiet when I am driving" (Menu, Nearby alerts), on by default: after a drive, alerts
+  wait until the person has walked a little way. It uses no new permission and sends nothing anywhere."
+- **What's new**: as quoted in `ios-release.md`.
