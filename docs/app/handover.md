@@ -23,15 +23,16 @@ pushed as `main` of the private repository (remote `app`). No advertisement is s
 approved the firm's advertising account, and until it does its consent kit offers no form for the app, so the app
 asks Google for nothing and the strip shows the app's own line.
 
-## Where it stands now (11 December, 02:10)
+## Where it stands now (11 December, 02:06)
 
 **Version 0.6.1 is with both stores for review** (the corrections of review 4; item 3a of "Next" below;
 `requirements.md`, reading 38). The server has run it with every correction since 01:27 on 11 December. The
 whole local gate passed on its source at 01:42; the signed Android release passed its check on the emulator
 against the live server at 02:04 (nine steps); the iPhone and iPad build 60100.370 (the fifteenth Mac run) was
 submitted to App Review at 02:05, to be released automatically (`ios-release.md`); Google Play has it on internal
-testing since 01:48 and was sent production and open testing just after 02:05 (`play-release.md`). Until both
-approve, what follows describes 0.6.0, which is what people have.
+testing since 01:48, and its production and open testing releases, prepared and checked, were told to go at 02:05
+(the agent `play-031` sends them and records Google's answer in `play-release.md`). Until both approve, what
+follows describes 0.6.0, which is what people have.
 
 **Live.** Android 0.6.0 on Google Play: production, open testing and internal testing, published at 21:34 on 10
 December (0.5.0 at 16:54, 0.4.0 at 12:11, 0.3.2 at 06:34, 0.3.1 at 05:09; `play-release.md`; Google's Deep links page says "All links working"). iPhone and iPad 0.6.0,
@@ -340,7 +341,7 @@ the browser was signed out, and is not to be started again until the owner has s
    on the released source. The record is `reviews/review-4-content-from-people.md`: 25 findings, each checked by
    the lead session, 8 serious, with the commit and the tests of each fix. Nobody is known to have been harmed
    (five accounts, three of them the operator's). Decisions taken for the fixes: I-58 to I-62. Where it stands
-   (02:10 on 11 December):
+   (02:06 on 11 December):
    - **Live since 00:27 on 11 December** (redeploy 11 in the private `hosting.md`): the two faults by which one
      small picture could stop the server (S1, S2), proved on the live server with the stores' test account; and
      the corrected privacy notice.
@@ -353,7 +354,7 @@ the browser was signed out, and is not to be started again until the owner has s
      never again once kept (S3, S4, decision I-58); no report stays open on an item that is not shown (S6);
      clean-up runs whatever the feature switches say (P6); the download of one's data lists the reports one made
      (P7); a released place keeps only the place (P8); removing clears the credit name (P9).
-   - **In version 0.6.1, with both stores for review since 02:05 on 11 December:** the agreements and the credit name belong to the account (A2), so every person is asked the
+   - **In version 0.6.1, with Apple for review since 02:05 on 11 December and being sent to Google:** the agreements and the credit name belong to the account (A2), so every person is asked the
      rules and their name once more after the update (I-59); a kept visit log belongs to the account that kept
      it (A3, I-60); Save report can no longer lose the photos of a visit log (A1); a removal of a photo is never
      overtaken by its upload, and five smaller faults (A4 to A7, P4, P5).
