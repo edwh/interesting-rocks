@@ -1201,6 +1201,10 @@ becomes the place's. Then the limits, counted in the same transaction as the ins
 | In all | 500 held, any state | 409 `place_limit`, `reason: "total"` |
 | Duplicate of one's own | a `pending` or `accepted` proposal of the account within 25 m whose name, or accepted name, folds to the same (lower case, letters and digits only) | 409 `place_exists` |
 
+Removing a waiting proposal (E41) deletes its row, so it frees its place in the day's count, the waiting count and the count in
+all; the rate `place_user` (one a minute) still holds, and the owner can mute (accepted as it is, finding S8 of the review of 10
+December 2026).
+
 Response 201 (200 for a repeat): `{ "place": <the E40 item> }`. Errors: 400, 401, 403, 409 (`id_conflict`, `place_limit`,
 `place_exists`), 413, 415, 422 (`invalid`, `agreement_outdated`), 426, 429. A muted sender is answered exactly the same.
 Tests: SV-PLACE-02 to 04 (`server/internal/api/places_test.go`, `server/internal/places/`).
