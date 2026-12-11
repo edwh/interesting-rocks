@@ -1,8 +1,9 @@
 // What the app reads out of a JPEG's own bytes before it keeps or sends it (photos.md sections 4 and 5): that it is a JPEG
 // at all (its first bytes FF D8 FF, whatever its name or type says), its size in pixels (the SOF segment), its EXIF
-// Orientation, and the position written in its EXIF GPS block, which is the only position a chosen photo may carry. And
-// the same bytes with the segments that hold metadata taken out (APP1: EXIF and XMP; APP13: IPTC; COM), so the phone never
-// sends a position the person switched off inside the file itself. The server strips every copy again (SV-PHOTO-06).
+// Orientation, and the position written in its EXIF GPS block, which is the only position a chosen photo may carry. And,
+// for a plain JPEG only, the same picture with the segments that hold metadata taken out (APP1: EXIF and XMP; APP13: IPTC;
+// COM) and nothing after its end-of-image marker, so the phone never sends a position the person switched off inside the
+// file itself; any other JPEG is redrawn (prepare.ts). The server strips every copy again (SV-PHOTO-06).
 // Header parsing only: no pixel is decoded here. Nothing here logs a position.
 
 /** A position read from a file. accuracyM only when the file gives one (EXIF GPSHPositioningError). */
@@ -95,28 +96,96 @@ function isExif(b: Uint8Array, from: number, end: number): boolean {
   return end - from >= 6 && b[from] === 0x45 && b[from + 1] === 0x78 && b[from + 2] === 0x69 && b[from + 3] === 0x66 && b[from + 4] === 0 && b[from + 5] === 0
 }
 
+/** Frame markers of a plain picture: baseline (SOF0) and extended sequential with Huffman coding (SOF1). */
+const SOF_PLAIN = new Set([0xc0, 0xc1])
+/** The other markers a plain picture may hold: DHT, DQT, DNL, DRI, APP0 to APP15 and COM (SOS and EOI are walked apart). */
+const PLAIN_OTHER = new Set([0xc4, 0xdb, 0xdc, 0xdd, ...Array.from({ length: 16 }, (_, k) => 0xe0 + k), COM])
+const APP2 = 0xe2
+
+/** An APP2 segment holding a multi-picture index ("MPF\0", CIPA DC-007): the file holds further pictures after this one. */
+function isMpf(b: Uint8Array, from: number, end: number): boolean {
+  return end - from >= 4 && b[from] === 0x4d && b[from + 1] === 0x50 && b[from + 2] === 0x46 && b[from + 3] === 0
+}
+
 /**
- * The same JPEG with its APP1 (EXIF, XMP), APP13 (IPTC) and COM segments left out, everything else byte for byte: the
- * pixels, the JFIF header and the colour profile (APP2) stay. The bytes unchanged when they are no JPEG.
+ * A chosen JPEG as it may be sent unchanged, or null when it must be redrawn (photos.md section 4; review 4, P5). Plain
+ * means: one frame, baseline or extended sequential (SOF0, SOF1), of one or three colour components, no multi-picture
+ * index, and markers this walk knows, ending in the end-of-image marker that closes its picture. The scans are walked
+ * byte by byte: inside entropy-coded data FF 00 and the restart markers (FF D0 to FF D7) are data, and no length in the
+ * file is trusted beyond the file's end. The bytes returned are the picture from SOI to that EOI with its APP1 (EXIF,
+ * XMP), APP13 (IPTC) and COM segments left out, everything else byte for byte (the JFIF header, the colour profile);
+ * nothing after the EOI (a second picture with its own position, a gain map, an appended video) is ever kept. The same
+ * array when nothing is left out.
  */
-export function stripJpegMetadata(b: Uint8Array): Uint8Array {
-  if (!isJpeg(b)) return b
-  const segs = segments(b)
-  const sos = segs.find((s) => s.marker === SOS)
-  if (sos === undefined) return b
-  const keep = segs.filter((s) => s.marker !== APP1 && s.marker !== APP13 && s.marker !== COM && s.marker !== SOS)
-  const tailLen = b.length - sos.start
-  const total = 2 + keep.reduce((n, s) => n + (s.end - s.start), 0) + tailLen
+export function plainJpeg(b: Uint8Array): Uint8Array | null {
+  if (!isJpeg(b)) return null
+  const keep: [number, number][] = []
+  let frame = false
+  let scans = 0
+  let i = 2
+  for (;;) {
+    if (i >= b.length || b[i] !== 0xff) return null
+    let j = i + 1
+    while (j < b.length && b[j] === 0xff) j++
+    if (j >= b.length) return null
+    const marker = b[j] as number
+    const start = i
+    i = j + 1
+    if (marker === EOI) {
+      if (!frame || scans === 0) return null
+      keep.push([start, i])
+      break
+    }
+    if (marker !== SOS && !PLAIN_OTHER.has(marker) && !SOF.has(marker)) return null
+    if (i + 1 >= b.length) return null
+    const len = ((b[i] as number) << 8) | (b[i + 1] as number)
+    const data = i + 2
+    const end = i + len
+    if (len < 2 || end > b.length) return null
+    if (SOF.has(marker)) {
+      if (frame || !SOF_PLAIN.has(marker) || len < 8) return null
+      const nf = b[data + 5] as number
+      if ((nf !== 1 && nf !== 3) || len !== 8 + 3 * nf) return null
+      frame = true
+    } else if (marker === APP2 && isMpf(b, data, end)) {
+      return null
+    }
+    if (marker !== APP1 && marker !== APP13 && marker !== COM) keep.push([start, end])
+    i = end
+    if (marker !== SOS) continue
+    if (!frame) return null
+    // the entropy-coded data, to the next marker that is not data
+    let k = end
+    for (;;) {
+      if (k >= b.length) return null
+      if (b[k] !== 0xff) {
+        k++
+        continue
+      }
+      let m = k + 1
+      while (m < b.length && b[m] === 0xff) m++
+      if (m >= b.length) return null
+      const x = b[m] as number
+      if (x === 0x00 || (x >= 0xd0 && x <= 0xd7)) {
+        k = m + 1
+        continue
+      }
+      break
+    }
+    keep.push([end, k])
+    scans++
+    i = k
+  }
+  const total = 2 + keep.reduce((n, [s, e]) => n + (e - s), 0)
   if (total === b.length) return b
   const out = new Uint8Array(total)
   out[0] = 0xff
   out[1] = 0xd8
   let at = 2
-  for (const s of keep) {
-    out.set(b.subarray(s.start, s.end), at)
-    at += s.end - s.start
+  for (const [s, e] of keep) {
+    out.set(b.subarray(s, e), at)
+    at += e - s
   }
-  out.set(b.subarray(sos.start), at)
   return out
 }
 
