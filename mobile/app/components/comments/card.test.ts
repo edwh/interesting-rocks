@@ -157,6 +157,28 @@ describe('the card\'s Comments section (CT-COMMENT-03)', () => {
     expect(w.find('[data-testid=comments-licence]').exists()).toBe(true)
   })
 
+  it('CT-COMMENT-06 one\'s own comment whose answer was lost and that the reviewer has accepted is drawn once, as theirs, with Remove and never Report; removed, it does not come back as another\'s [REQ-22][REQ-13]', async () => {
+    let lost = ''
+    const { w, env } = await section({
+      answer: { comments: [theirs('k1'), theirs('k-lost', { credit: 'Jo Bloggs', text: 'Lost answer words.', day: '2026-12-08' })], more: false },
+      own: async (env) => {
+        lost = await ownComment(env, 'Lost answer words.', { state: 'queued', attempts: 1 })
+      },
+    })
+    const mine = items(w).filter((i) => i.get('[data-testid=comment-text]').text() === 'Lost answer words.')
+    expect(mine).toHaveLength(1)
+    expect(mine[0]!.get('[data-testid=comment-mine]').text()).toBe(t('comment.mine'))
+    expect(mine[0]!.find('[data-testid=comment-report]').exists()).toBe(false)
+    expect(mine[0]!.attributes('data-comment-id')).toBe(lost)
+    const ui = useUiStore()
+    await mine[0]!.get('[data-testid=comment-remove]').trigger('click')
+    await vi.waitFor(() => expect(ui.dialog).not.toBeNull())
+    ui.answerDialog('confirm')
+    await settle()
+    expect((await env.user.getMyComment(lost))!.state).toBe('removing')
+    expect(items(w).map((i) => i.get('[data-testid=comment-text]').text())).toEqual(['Words of k1.'])
+  })
+
   it('CT-COMMENT-03 Send again on a comment refused because the rules changed goes through the agreement and sends the same words with a new id; Not now leaves it [REQ-22]', async () => {
     let old = ''
     const { env, w } = await section({

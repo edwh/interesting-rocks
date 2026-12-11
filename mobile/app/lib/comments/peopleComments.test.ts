@@ -65,6 +65,22 @@ describe('what the card\'s Comments section shows (comments.md 3.3, its table of
     expect(cardComments({ own: [pending], answer: { comments: [], more: false }, mode: 'answered', hidden: none })).toMatchObject({ none: false, licence: false })
   })
 
+  it('AU-COMMENT-08 an own comment whose answer was lost (tried, no key yet) and that E46 returns is drawn once, as the person\'s, never as another\'s with Report [REQ-22][REQ-13]', () => {
+    const lost = own({ clientId: 'c-lost', state: 'queued', serverState: null, serverKey: null, attempts: 1, text: 'The fold is in good repair.', createdAt: 20 })
+    const answer = { comments: [theirs('k1', 'auth-a', '2026-12-08'), { ...theirs('k-lost', 'auth-me', '2026-12-08', 'The fold is in good repair.'), credit: 'Jo Bloggs' }], more: false }
+    const v = cardComments({ own: [lost], answer, mode: 'answered', hidden: none })
+    expect(keys(v)).toEqual(['people:k1', 'mine:k-lost'])
+    expect(v.items.find((i) => i.kind === 'people' && i.comment.key === 'k-lost')).toMatchObject({ mine: { clientId: 'c-lost' } })
+    // the same for one refused on a later try, or being sent again now
+    for (const state of ['failed', 'sending']) expect(keys(cardComments({ own: [{ ...lost, state }], answer, mode: 'answered', hidden: none })), state).toEqual(['people:k1', 'mine:k-lost'])
+    // one never tried cannot be on the server: the same words from someone else stay theirs
+    expect(keys(cardComments({ own: [{ ...lost, attempts: 0 }], answer, mode: 'answered', hidden: none }))).toEqual(['own:c-lost', 'people:k1', 'people:k-lost'])
+    // other words, another day or another name are not the person's
+    for (const other of [{ text: 'Other words.' }, { day: '2026-12-07' }, { credit: 'Jo B.' }]) {
+      expect(keys(cardComments({ own: [{ ...lost, ...other }], answer, mode: 'answered', hidden: none })), JSON.stringify(other)).toEqual(['own:c-lost', 'people:k1', 'people:k-lost'])
+    }
+  })
+
   it('AU-COMMENT-06 loading, failed and offline: the own comments in every state only, an own accepted one from the phone\'s row [REQ-22][REQ-05]', () => {
     const rows = [own({ clientId: 'c1', createdAt: 1 }), own({ clientId: 'c2', serverKey: 'k', serverState: 'accepted', createdAt: 2 }), own({ clientId: 'c3', state: 'failed', serverState: null, createdAt: 3 })]
     for (const mode of ['loading', 'failed', 'offline'] as const) {

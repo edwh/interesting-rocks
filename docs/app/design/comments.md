@@ -132,7 +132,7 @@ server is the one gate, as for photos.
 
 | Case | The section shows |
 |---|---|
-| Online, answered | Own comments not accepted, and own accepted ones E46 did not return (hidden by reports, beyond the newest 20, or of a muted writer, who is not told), newest first; then E46's comments, newest day first, at most 20, each with its text, `comment.byline` and Report (or `comment.mine` and Remove when its key is one of the phone's `server_key`s); comments reported on this phone and those of a hidden person left out; `comment.more` when E46 says `more`; `comment.none` when nothing is left to show; `comment.licence` (linked to the deed) under any shown; `comment.add`. |
+| Online, answered | Own comments not accepted, and own accepted ones E46 did not return (hidden by reports, beyond the newest 20, or of a muted writer, who is not told), newest first; then E46's comments, newest day first, at most 20, each with its text, `comment.byline` and Report (or `comment.mine` and Remove when its key is one of the phone's `server_key`s, or when it has the exact words, day and name of an own comment tried whose answer was lost, which has no key yet: drawn once, as the person's, never as another's; review 4, A7); comments reported on this phone and those of a hidden person left out; `comment.more` when E46 says `more`; `comment.none` when nothing is left to show; `comment.licence` (linked to the deed) under any shown; `comment.add`. |
 | Loading | Own comments, then `comment.loading`. |
 | Failed | Own comments, then `comment.failed` with `comment.retry`. |
 | Offline | Own comments in every state (an own accepted one from the phone's row), then `comment.offline`. |
