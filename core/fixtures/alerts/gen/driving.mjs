@@ -162,43 +162,56 @@ function decide(name, route, places, includeVehicles, latch = true) {
       if (smooth !== null) near(`t=${it.t}: the smoothed speed`, smooth, SPEED_GATE, 0.05)
       // step 5b: the driving latch
       if (latch) {
+        const here = { t: it.t, lat }
         if (dt === null) {
-          travelFrom = { t: it.t, lat }
+          travelFrom = here
           fastSeen = null
           walkFrom = null
           walkSteps = 0
+        } else if (travelFrom === null) {
+          travelFrom = here // the first step after a start of watching (never here: the generator does not start again)
         } else {
-          if (travelFrom === null) travelFrom = prev
           const age = it.t - travelFrom.t
           if (age >= WINDOW_MS) {
             const vNet = (dist(travelFrom.lat, lat) * 1000) / age
             near(`t=${it.t}: the net speed`, vNet, LATCH, 0.05)
             if (vNet > LATCH) {
               const stated = it.speed !== null && it.speed > LATCH
-              if (stated || (fastSeen !== null && it.t - fastSeen >= WINDOW_MS)) {
+              const again = fastSeen !== null && it.t - fastSeen.t >= WINDOW_MS
+              const vSince = again ? (dist(fastSeen.lat, lat) * 1000) / (it.t - fastSeen.t) : null
+              if (vSince !== null) near(`t=${it.t}: the net speed since fast travel was seen`, vSince, LATCH, 0.05)
+              if (stated || (again && vSince > LATCH)) {
                 if (!driving) {
-                  const why = stated ? `the phone says ${it.speed} m/s` : `still so ${secs(it.t - fastSeen)} after it was first seen`
+                  const why = stated ? `the phone says ${it.speed} m/s` : `${fmt(vSince)} m/s in the ${secs(it.t - fastSeen.t)} since it was first seen`
                   notes.push(`${fmt(vNet)} m/s over the last ${secs(age)}, and ${why}: driving`)
                 }
                 driving = true
                 lastFast = it.t
-                travelFrom = { t: it.t, lat }
+                travelFrom = here
                 fastSeen = null
                 walkFrom = null
                 walkSteps = 0
+              } else if (again) {
+                notes.push(`only ${fmt(vSince)} m/s since fast travel was seen: it did not go on, and is forgotten`)
+                travelFrom = here
+                fastSeen = null
               } else if (fastSeen === null) {
-                fastSeen = it.t
+                fastSeen = here
                 const says = it.speed === null ? 'states no speed' : `says ${it.speed} m/s`
                 notes.push(`${fmt(vNet)} m/s over the last ${secs(age)}, but the phone ${says}: fast travel seen, not yet confirmed`)
               }
             } else {
               if (fastSeen !== null) notes.push(`${fmt(vNet)} m/s over the last ${secs(age)}: the fast travel seen is forgotten`)
-              travelFrom = { t: it.t, lat }
+              travelFrom = here
               fastSeen = null
             }
           }
+        }
+        if (dt !== null) {
           if (driving) {
-            if (v !== null && v <= WALK_MPS) {
+            const vStep = (d * 1000) / dt
+            near(`t=${it.t}: the speed over the ground of the step`, vStep, WALK_MPS, 0.05)
+            if (v !== null && v <= WALK_MPS && vStep <= WALK_MPS) {
               if (walkFrom === null) {
                 walkFrom = prev
                 walkSteps = 0
@@ -212,7 +225,8 @@ function decide(name, route, places, includeVehicles, latch = true) {
                 notes.push(`${walkSteps} steps at 2 m/s or less, ${fmt(walked)} m from where they began: driving ends`)
               }
             } else {
-              if (walkFrom !== null) notes.push(`a step ${v === null ? 'of unknown speed' : `at ${fmt(v)} m/s`}: the walk starts again`)
+              const why = v === null ? 'of unknown speed' : v > WALK_MPS ? `at ${fmt(v)} m/s` : `of ${fmt(vStep)} m/s over the ground`
+              if (walkFrom !== null) notes.push(`a step ${why}: the walk starts again`)
               walkFrom = null
               walkSteps = 0
             }
@@ -340,10 +354,10 @@ function scenarios() {
   {
     const r = new Route(-820).go(13, 60).stop(180).go(13, 60).go(13, 100)
     const p = r.north // the last fix before the second stop, at 13 m/s
-    r.quiet(190, 25).fix(2).go(2, 5).pattern([5, 9, 13, 13, 13])
+    r.quiet(190, 25).fix(2).go(1.6, 5, 5, 2).pattern([5, 9, 13, 13, 13])
     add(
       'driving-lights',
-      'A car at 13 m/s for a minute (driving from the look at t=20 s) stops at lights 43 m short of Roadside Well for three minutes, a fix every 5 s at speed 0, and drives on past it at 13 m/s: nothing is told. Standing still is not walking, and three minutes are less than the five after the last fast travel. Then it stops 40 m short of Signal Well with no fix at all for three minutes (a still Android phone gets none) and pulls away at 2 m/s, then faster: nothing is told; two slow steps 35 m long are no walk. The speed gate alone would have told both wells at the lights.',
+      'A car at 13 m/s for a minute (driving from the look at t=20 s) stops at lights 43 m short of Roadside Well for three minutes, a fix every 5 s at speed 0, and drives on past it at 13 m/s: nothing is told. Standing still is not walking, and three minutes are less than the five after the last fast travel. Then it stops 40 m short of Signal Well with no fix at all for three minutes (a still Android phone gets none) and pulls away at 2 m/s (stated; 1.6 m/s over the ground), then faster: nothing is told; two slow steps 33 m long are no walk. The speed gate alone would have told both wells at the lights.',
       [place(1, 'wells-roadside', 'Roadside Well', 3), place(2, 'wells-signal', 'Signal Well', p + 55)],
       r,
       ({ run, gate, must }) => {
@@ -436,14 +450,14 @@ function scenarios() {
   // A queue of stop and go after a drive, past a well.
   {
     const queue = []
-    for (let i = 0; i < 6; i++) queue.push(0, 1, 2, 4, 3, 1)
+    for (let i = 0; i < 6; i++) queue.push(0, 1, 1.5, 4, 3, 1)
     const r = new Route(-1100).go(13, 60)
     const q0 = r.north
     r.pattern(queue).go(13, 30)
     add(
       'driving-queue',
-      'A car at 13 m/s joins a queue past Bridge Well: three minutes of stop and go, a fix every 5 s at 0, 1, 2, 4, 3 and 1 m/s in turn (55 m every 30 s). Nothing is told: the slow steps never make a walk of 80 m (a step over 2 m/s starts it again), and three minutes are less than five. The queue clears at 13 m/s. The speed gate alone would have told the well in the queue.',
-      [place(1, 'wells-bridge', 'Bridge Well', q0 + 152)],
+      'A car at 13 m/s joins a queue past Bridge Well: three minutes of stop and go, a fix every 5 s at 0, 1, 1.5, 4, 3 and 1 m/s in turn (52.5 m every 30 s). Nothing is told: the slow steps never make a walk of 80 m (a step over 2 m/s starts it again), and three minutes are less than five. The queue clears at 13 m/s. The speed gate alone would have told the well in the queue.',
+      [place(1, 'wells-bridge', 'Bridge Well', q0 + 156)],
       r,
       ({ run, gate, must }) => {
         must(firstAlert(run.steps) === null, 'nothing is told')

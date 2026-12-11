@@ -53,6 +53,7 @@ function run(sc: Scenario) {
   const engine = new AlertEngine({ index: world.index, directory: world.directory, marks, settings })
 
   let lat = lat0
+  let heading = 0
   let lon = lon0
   let elapsed = 0
   let skew = 0
@@ -70,7 +71,8 @@ function run(sc: Scenario) {
     // move: mostly small steps, sometimes a jump, sometimes back to where places are
     const r = rand()
     const stepM = r < 0.85 ? rand() * 25 : r < 0.97 ? 50 + rand() * 300 : 1000 + rand() * 4000
-    const ang = rand() * Math.PI * 2
+    if (rand() < 0.4) heading = rand() * Math.PI * 2 // often on in the same direction, so a walk can end the latch (L7)
+    const ang = heading
     lat += (stepM * Math.cos(ang)) / 111194.9266
     lon += (stepM * Math.sin(ang)) / (111194.9266 * Math.cos((lat * Math.PI) / 180))
     if (Math.abs(lat - lat0) > sc.spanLat) lat = lat0 + (rand() - 0.5) * sc.spanLat
@@ -137,9 +139,10 @@ describe('random walks', () => {
       expect(violations).toEqual([])
       expect(alerts.length).toBeGreaterThan(5) // the test is not empty
       // the latch began, and ended both ways, in every walk, so the digest of walkDigest.ts holds the engines together on it
+      // (fixes come about a minute apart, so the five minutes usually come first: 2 to 4 walks end it in each walk)
       expect(latch.began, JSON.stringify(latch)).toBeGreaterThan(10)
-      expect(latch.walked, JSON.stringify(latch)).toBeGreaterThan(5)
-      expect(latch.held, JSON.stringify(latch)).toBeGreaterThan(5)
+      expect(latch.walked, JSON.stringify(latch)).toBeGreaterThan(0)
+      expect(latch.held, JSON.stringify(latch)).toBeGreaterThan(10)
       // in a dense set the limits are met often enough to be tested: the rate and the quiet hours both held something back
       if (sc.places >= 400) {
         expect(decisions.some((d) => d.reason === 'quiet')).toBe(true)

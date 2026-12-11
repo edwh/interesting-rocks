@@ -60,7 +60,7 @@
     { "t": 300000, "fix": { "lat": 51.2051, "lon": -1.8, "acc": 10, "speed": 13 }, "expect": { "alert": null, "reason": "speed" } },
     { "t": 305000, "fix": { "lat": 51.20568, "lon": -1.8, "acc": 10, "speed": 13 }, "expect": { "alert": null, "reason": "speed" } },
     { "t": 310000, "fix": { "lat": 51.20627, "lon": -1.8, "acc": 10, "speed": 13 }, "expect": { "alert": null, "reason": "speed" } },
-    { "t": 910000, "note": "a step at 1.3 m/s: a walk begins, measured from the fix at t=310 s; 5 minutes since the last fast travel (t=300 s): driving ends; 52.262 m from Far Well: told", "fix": { "lat": 51.22425, "lon": -1.8, "acc": 10, "speed": 1.3 }, "expect": { "alert": { "kind": "single", "placeIds": ["wells-far"] }, "reason": null } },
+    { "t": 910000, "note": "5 minutes since the last fast travel (t=300 s): driving ends; 52.262 m from Far Well: told", "fix": { "lat": 51.22425, "lon": -1.8, "acc": 10, "speed": 1.3 }, "expect": { "alert": { "kind": "single", "placeIds": ["wells-far"] }, "reason": null } },
     { "t": 915000, "fix": { "lat": 51.22431, "lon": -1.8, "acc": 10, "speed": 1.3 }, "expect": { "alert": null, "reason": "idle" } },
     { "t": 920000, "fix": { "lat": 51.22437, "lon": -1.8, "acc": 10, "speed": 1.3 }, "expect": { "alert": null, "reason": "idle" } }
   ]

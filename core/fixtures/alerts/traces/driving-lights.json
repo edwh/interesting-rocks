@@ -1,7 +1,7 @@
 {
   "format": 1,
   "name": "driving-lights",
-  "about": "A car at 13 m/s for a minute (driving from the look at t=20 s) stops at lights 43 m short of Roadside Well for three minutes, a fix every 5 s at speed 0, and drives on past it at 13 m/s: nothing is told. Standing still is not walking, and three minutes are less than the five after the last fast travel. Then it stops 40 m short of Signal Well with no fix at all for three minutes (a still Android phone gets none) and pulls away at 2 m/s, then faster: nothing is told; two slow steps 35 m long are no walk. The speed gate alone would have told both wells at the lights.",
+  "about": "A car at 13 m/s for a minute (driving from the look at t=20 s) stops at lights 43 m short of Roadside Well for three minutes, a fix every 5 s at speed 0, and drives on past it at 13 m/s: nothing is told. Standing still is not walking, and three minutes are less than the five after the last fast travel. Then it stops 40 m short of Signal Well with no fix at all for three minutes (a still Android phone gets none) and pulls away at 2 m/s (stated; 1.6 m/s over the ground), then faster: nothing is told; two slow steps 33 m long are no walk. The speed gate alone would have told both wells at the lights.",
   "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 0,
@@ -98,11 +98,11 @@
     { "t": 395000, "fix": { "lat": 51.21776, "lon": -1.8, "acc": 10, "speed": 13 }, "expect": { "alert": null, "reason": "speed" } },
     { "t": 400000, "fix": { "lat": 51.21835, "lon": -1.8, "acc": 10, "speed": 13 }, "expect": { "alert": null, "reason": "speed" } },
     { "t": 590000, "note": "a step at 2 m/s: a walk begins, measured from the fix at t=400 s; smoothed 2 m/s: the speed gate would let Signal Well through, but the latch holds", "fix": { "lat": 51.21857, "lon": -1.8, "acc": 10, "speed": 2 }, "expect": { "alert": null, "reason": "speed" } },
-    { "t": 595000, "note": "smoothed 2 m/s: the speed gate would let Signal Well through, but the latch holds", "fix": { "lat": 51.21866, "lon": -1.8, "acc": 10, "speed": 2 }, "expect": { "alert": null, "reason": "speed" } },
-    { "t": 600000, "note": "a step at 5 m/s: the walk starts again; smoothed 3.5 m/s: the speed gate would let Signal Well through, but the latch holds", "fix": { "lat": 51.21889, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "speed" } },
-    { "t": 605000, "fix": { "lat": 51.21929, "lon": -1.8, "acc": 10, "speed": 9 }, "expect": { "alert": null, "reason": "speed" } },
-    { "t": 610000, "fix": { "lat": 51.21987, "lon": -1.8, "acc": 10, "speed": 13 }, "expect": { "alert": null, "reason": "speed" } },
-    { "t": 615000, "fix": { "lat": 51.22046, "lon": -1.8, "acc": 10, "speed": 13 }, "expect": { "alert": null, "reason": "speed" } },
-    { "t": 620000, "fix": { "lat": 51.22104, "lon": -1.8, "acc": 10, "speed": 13 }, "expect": { "alert": null, "reason": "speed" } }
+    { "t": 595000, "note": "smoothed 2 m/s: the speed gate would let Signal Well through, but the latch holds", "fix": { "lat": 51.21864, "lon": -1.8, "acc": 10, "speed": 2 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 600000, "note": "a step at 5 m/s: the walk starts again; smoothed 3.5 m/s: the speed gate would let Signal Well through, but the latch holds", "fix": { "lat": 51.21887, "lon": -1.8, "acc": 10, "speed": 5 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 605000, "fix": { "lat": 51.21927, "lon": -1.8, "acc": 10, "speed": 9 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 610000, "fix": { "lat": 51.21986, "lon": -1.8, "acc": 10, "speed": 13 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 615000, "fix": { "lat": 51.22044, "lon": -1.8, "acc": 10, "speed": 13 }, "expect": { "alert": null, "reason": "speed" } },
+    { "t": 620000, "fix": { "lat": 51.22103, "lon": -1.8, "acc": 10, "speed": 13 }, "expect": { "alert": null, "reason": "speed" } }
   ]
 }

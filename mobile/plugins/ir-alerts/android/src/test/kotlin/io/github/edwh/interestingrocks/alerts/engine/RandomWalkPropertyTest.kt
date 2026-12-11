@@ -81,6 +81,7 @@ class RandomWalkPropertyTest {
         val engine = AlertEngine(EngineParts(world.index, world.directory, marks, settings))
 
         var lat = lat0
+        var heading = 0.0
         var lon = lon0
         var elapsed = 0L
         var skew = 0L
@@ -94,7 +95,8 @@ class RandomWalkPropertyTest {
         for (i in 0 until 20000) {
             val r = rand.next()
             val stepM = if (r < 0.85) rand.next() * 25 else if (r < 0.97) 50 + rand.next() * 300 else 1000 + rand.next() * 4000
-            val ang = rand.next() * Math.PI * 2
+            if (rand.next() < 0.4) heading = rand.next() * Math.PI * 2 // often on in the same direction (review 5, L7)
+            val ang = heading
             lat += (stepM * StrictMath.cos(ang)) / 111194.9266
             lon += (stepM * StrictMath.sin(ang)) / (111194.9266 * StrictMath.cos((lat * Math.PI) / 180))
             if (Math.abs(lat - lat0) > sc.spanLat) lat = lat0 + (rand.next() - 0.5) * sc.spanLat
@@ -141,13 +143,14 @@ class RandomWalkPropertyTest {
     // movement does what the silence rule had due): the requests changed, the alerts did not. Regenerated again for the
     // driving latch (policy version 2, trips.md 6.2): one fix in ten of these walks states 7 to 17 m/s, so the latch
     // holds some alerts back (588, 54 and 552 alerts before it). Regenerated for the latch as corrected after review 5
-    // (decision I-63), with gaps of 2 to 12 minutes added to the walk (L7; about 30% of its fixes state no speed): the
-    // walk is no longer the same walk, so the counts are not comparable with the ones before. CU-ALERT-250 checks that the
-    // latch begins, and ends both by a walk and by the five minutes, in each of the three.
+    // (decision I-63, trips.md 6.2 as corrected the same night), with gaps of 2 to 12 minutes added to the walk and a
+    // heading that often carries on (L7; about 30% of its fixes state no speed): the walk is no longer the same walk, so
+    // the counts are not comparable with the ones before. CU-ALERT-250 checks that the latch begins, and ends both by a
+    // walk and by the five minutes, in each of the three.
     private val scenarios = listOf(
-        Scenario("dense", 400, 0.014, 0.022, 20260614, "4f0408a764d7f7b07434eebff08a8e5f54ffa5ebd0b7cf260ce5af95f550d219", 668),
-        Scenario("sparse", 150, 0.06, 0.09, 7, "d80e4d5bde45d277116e40f3fb617f8f16039e335495788dcfe0128273fd980b", 41),
-        Scenario("dense, other seed", 400, 0.014, 0.022, 99, "997c6f73154173c9951ff90acd05e2f3994f9708d75192abfccb54703613b3c6", 675),
+        Scenario("dense", 400, 0.014, 0.022, 20260614, "94ffb385b3afe210f72da3f8b8d437d9d537e895e8932bc64759161ba1e52392", 673),
+        Scenario("sparse", 150, 0.06, 0.09, 7, "6eb3ce10bf73e40e8522633f4c89b48bf83398659097169670afc2da86da81ac", 62),
+        Scenario("dense, other seed", 400, 0.014, 0.022, 99, "c2441432b19fae1f4c3fd696da7554f663679f5b8a083b29dd9295865bcdddc4", 634),
     )
 
     @Test

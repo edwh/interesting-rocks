@@ -83,8 +83,8 @@ export class AlertEngine {
   private driving = false
   /** Where the window of fast travel is measured from. */
   private travelFrom: Pos | null = null
-  /** When fast travel was seen and not yet confirmed. */
-  private fastSeenMs: number | null = null
+  /** The fix (position and time) at which fast travel was first seen and not yet confirmed. */
+  private fastSeen: Pos | null = null
   /** When fast travel was last confirmed. */
   private lastFastMs: number | null = null
   /** Where the present walk began, and how many walking steps it has. */
@@ -140,7 +140,7 @@ export class AlertEngine {
   clearDriving(): void {
     this.driving = false
     this.travelFrom = null
-    this.fastSeenMs = null
+    this.fastSeen = null
     this.lastFastMs = null
     this.walkFrom = null
     this.walkSteps = 0
@@ -315,43 +315,55 @@ export class AlertEngine {
 
   /**
    * Step 5b, the driving latch (trips.md 6.2), line for line; `AlertEngine.kt` has the same lines. `prev` is the last
-   * accepted fix before `f`; `dt` is null on the first fix and after an accepted jump; `vInst` is step 5's.
+   * accepted fix before `f`; `dt` is null on the first fix and after an accepted jump; `d` and `vInst` are steps 4's
+   * and 5's.
    */
-  private drivingStep(f: Fix, prev: Pos | null, dt: number | null, vInst: number | null): void {
+  private drivingStep(f: Fix, prev: Pos | null, dt: number | null, d: number, vInst: number | null): void {
     const p = this.policy
+    const here: Pos = { lat: f.lat, lon: f.lon, elapsedMs: f.elapsedMs }
     if (dt === null || prev === null) {
       // no step to judge: the first fix, or an accepted jump (which leaves `driving` as it was)
-      this.travelFrom = { lat: f.lat, lon: f.lon, elapsedMs: f.elapsedMs }
-      this.fastSeenMs = null
+      this.travelFrom = here
+      this.fastSeen = null
       this.walkFrom = null
       this.walkSteps = 0
-      return
-    }
-    // fast travel: the net speed from travelFrom, once that is at least drivingWindowMs old
-    if (this.travelFrom === null) this.travelFrom = prev
-    const from = this.travelFrom
-    const age = f.elapsedMs - from.elapsedMs
-    if (age >= p.drivingWindowMs) {
-      const vNet = (distM(from.lat, from.lon, f.lat, f.lon) * 1000) / age
-      if (vNet > p.drivingLatchMps) {
-        if ((f.speedMps !== null && f.speedMps > p.drivingLatchMps) || (this.fastSeenMs !== null && f.elapsedMs - this.fastSeenMs >= p.drivingWindowMs)) {
-          this.driving = true
-          this.lastFastMs = f.elapsedMs
-          this.travelFrom = { lat: f.lat, lon: f.lon, elapsedMs: f.elapsedMs }
-          this.fastSeenMs = null
-          this.walkFrom = null
-          this.walkSteps = 0
-        } else if (this.fastSeenMs === null) {
-          this.fastSeenMs = f.elapsedMs // travelFrom stays: the next look is from the same place
+    } else if (this.travelFrom === null) {
+      // the first step after a start of watching: measure from here
+      this.travelFrom = here
+    } else {
+      // fast travel: the net speed from travelFrom, once that is at least drivingWindowMs old
+      const from = this.travelFrom
+      const age = f.elapsedMs - from.elapsedMs
+      if (age >= p.drivingWindowMs) {
+        const vNet = (distM(from.lat, from.lon, f.lat, f.lon) * 1000) / age
+        if (vNet > p.drivingLatchMps) {
+          const seen = this.fastSeen
+          const stated = f.speedMps !== null && f.speedMps > p.drivingLatchMps
+          const again = seen !== null && f.elapsedMs - seen.elapsedMs >= p.drivingWindowMs
+          if (stated || (again && seen !== null && (distM(seen.lat, seen.lon, f.lat, f.lon) * 1000) / (f.elapsedMs - seen.elapsedMs) > p.drivingLatchMps)) {
+            this.driving = true
+            this.lastFastMs = f.elapsedMs
+            this.travelFrom = here
+            this.fastSeen = null
+            this.walkFrom = null
+            this.walkSteps = 0
+          } else if (again) {
+            // the travel did not go on: a gap, or a position that strayed
+            this.travelFrom = here
+            this.fastSeen = null
+          } else if (seen === null) {
+            this.fastSeen = here // travelFrom stays: the second look is from both places
+          }
+        } else {
+          this.travelFrom = here
+          this.fastSeen = null
         }
-      } else {
-        this.travelFrom = { lat: f.lat, lon: f.lon, elapsedMs: f.elapsedMs }
-        this.fastSeenMs = null
       }
     }
-    // on foot again: only while driving
-    if (this.driving) {
-      if (vInst !== null && vInst <= p.drivingWalkMps) {
+    // on foot again: only while driving, and only when there is a step to judge
+    if (dt !== null && prev !== null && this.driving) {
+      const vStep = (d * 1000) / dt
+      if (vInst !== null && vInst <= p.drivingWalkMps && vStep <= p.drivingWalkMps) {
         if (this.walkFrom === null) {
           this.walkFrom = prev
           this.walkSteps = 0
@@ -363,7 +375,7 @@ export class AlertEngine {
         this.walkSteps = 0
       }
       const lastFast = this.lastFastMs
-      if (this.driving && this.fastSeenMs === null && lastFast !== null && f.elapsedMs - lastFast >= p.drivingHoldMs) this.driving = false
+      if (this.driving && this.fastSeen === null && lastFast !== null && f.elapsedMs - lastFast >= p.drivingHoldMs) this.driving = false
       if (!this.driving) {
         this.walkFrom = null
         this.walkSteps = 0
@@ -416,7 +428,7 @@ export class AlertEngine {
       this.speedSmooth = this.speedSmooth === null ? vInst : p.speedSmoothAlpha * vInst + (1 - p.speedSmoothAlpha) * this.speedSmooth
     }
     // 5b. the driving latch (trips.md 6.2): runs whatever includeVehicles says
-    this.drivingStep(f, prev, dt, vInst)
+    this.drivingStep(f, prev, dt, d, vInst)
     // 6. the gap to the last position, then this one becomes the last
     const gapOk = !baseline && prev !== null && f.elapsedMs - prev.elapsedMs <= p.confirmGapMs
     this.last = { lat: f.lat, lon: f.lon, elapsedMs: f.elapsedMs }

@@ -512,19 +512,22 @@ describe('the driving latch (step 5b, step 10)', () => {
     expect(drivingOf(stops)).toBe(true)
   })
 
-  it('CU-ALERT-259 the walk ends it: steps in a row at 2 m/s or less (2 m/s itself included) leading 80 m from where they began; one step, however long, is not enough [REQ-12] [REQ-21]', () => {
-    // from the latch (t = 20 s, 2740 m south), steps of 10.5 m every 5 s with the speed stated: 73.5 m after 7, 84 m after 8
-    const walk = (speed: number) => {
+  it('CU-ALERT-259 the walk ends it: steps in a row at 2 m/s or less (2 m/s itself included), stated and over the ground, leading 80 m from where they began; one step, however long, is not enough [REQ-12] [REQ-21]', () => {
+    // from the latch (t = 20 s, 2740 m south), a step every 5 s with the speed stated: 9.5 m steps (1.9 m/s over the
+    // ground) are 76 m after 8 and 85.5 m after 9
+    const walk = (speed: number, stepM = 9.5) => {
       const { engine } = latched()
       const out: boolean[] = []
-      for (let k = 1; k <= 9; k++) {
-        engine.onFix(at(20000 + 5000 * k, speed, 2740 - 10.5 * k))
+      for (let k = 1; k <= 10; k++) {
+        engine.onFix(at(20000 + 5000 * k, speed, 2740 - stepM * k))
         out.push(drivingOf(engine))
       }
       return out
     }
-    expect(walk(2)).toEqual([true, true, true, true, true, true, true, false, false])
+    expect(walk(2)).toEqual([true, true, true, true, true, true, true, true, false, false])
     expect(walk(2.01).every((d) => d)).toBe(true)
+    // a stated 2 m/s on steps of 10.5 m (2.1 m/s over the ground) is not walking
+    expect(walk(2, 10.5).every((d) => d)).toBe(true)
     // one step of 100 m stated at 1 m/s (a fix that comes late): not yet; the next slow step ends it
     const { engine } = latched()
     engine.onFix(at(120000, 1, 2640))
@@ -534,36 +537,36 @@ describe('the driving latch (step 5b, step 10)', () => {
   })
 
   it('CU-ALERT-260 80 m exactly is enough; a step over 2 m/s, or one whose speed is unknown, starts the walk again from there [REQ-12] [REQ-21]', () => {
-    // the distance the engine works out after 8 steps of 10.5 m, used as drivingWalkM itself and as a hair above it
+    // the distance the engine works out after 9 steps of 9.5 m, used as drivingWalkM itself and as a hair above it
     const from = at(20000, 13, 2740)
-    const eighth = at(60000, 2, 2740 - 84)
-    const d = distM(from.lat, from.lon, eighth.lat, eighth.lon)
+    const ninth = at(65000, 2, 2740 - 85.5)
+    const d = distM(from.lat, from.lon, ninth.lat, ninth.lon)
     const endsAt = (walkM: number) => {
       const { engine } = latched({ policy: { ...POLICY, drivingWalkM: walkM } })
-      for (let k = 1; k <= 8; k++) engine.onFix(at(20000 + 5000 * k, 2, 2740 - 10.5 * k))
+      for (let k = 1; k <= 9; k++) engine.onFix(at(20000 + 5000 * k, 2, 2740 - 9.5 * k))
       return !drivingOf(engine)
     }
     expect(endsAt(d)).toBe(true)
     expect(endsAt(d * (1 + 4 * Number.EPSILON))).toBe(false)
-    // five slow steps (52.5 m), then one at 3 m/s: the walk starts again at that fix and ends 84 m on from it, at step 14
+    // five slow steps (47.5 m), then one at 3 m/s: the walk starts again at that fix and ends 85.5 m on from it, at step 15
     const fast = latched().engine
-    for (let k = 1; k <= 5; k++) fast.onFix(at(20000 + 5000 * k, 1.5, 2740 - 10.5 * k))
-    fast.onFix(at(50000, 3, 2740 - 10.5 * 6))
-    for (let k = 7; k <= 13; k++) {
-      fast.onFix(at(20000 + 5000 * k, 1.5, 2740 - 10.5 * k))
+    for (let k = 1; k <= 5; k++) fast.onFix(at(20000 + 5000 * k, 1.5, 2740 - 9.5 * k))
+    fast.onFix(at(50000, 3, 2740 - 9.5 * 6))
+    for (let k = 7; k <= 14; k++) {
+      fast.onFix(at(20000 + 5000 * k, 1.5, 2740 - 9.5 * k))
       expect(drivingOf(fast), `k=${k}`).toBe(true)
     }
-    fast.onFix(at(90000, 1.5, 2740 - 10.5 * 14))
+    fast.onFix(at(95000, 1.5, 2740 - 9.5 * 15))
     expect(drivingOf(fast)).toBe(false)
-    // the same with a step of unknown speed (none stated, under 1 s after the fix before) 53.5 m on: it ends at step 13
+    // the same with a step of unknown speed (none stated, under 1 s after the fix before) 48.5 m on: it ends at step 14
     const unknown = latched().engine
-    for (let k = 1; k <= 5; k++) unknown.onFix(at(20000 + 5000 * k, 1.5, 2740 - 10.5 * k))
-    unknown.onFix(at(45500, null, 2740 - 53.5))
-    for (let k = 6; k <= 12; k++) {
-      unknown.onFix(at(20000 + 5000 * k, 1.5, 2740 - 10.5 * k))
+    for (let k = 1; k <= 5; k++) unknown.onFix(at(20000 + 5000 * k, 1.5, 2740 - 9.5 * k))
+    unknown.onFix(at(45500, null, 2740 - 48.5))
+    for (let k = 6; k <= 13; k++) {
+      unknown.onFix(at(20000 + 5000 * k, 1.5, 2740 - 9.5 * k))
       expect(drivingOf(unknown), `k=${k}`).toBe(true)
     }
-    unknown.onFix(at(85000, 1.5, 2740 - 10.5 * 13))
+    unknown.onFix(at(90000, 1.5, 2740 - 9.5 * 14))
     expect(drivingOf(unknown)).toBe(false)
   })
 
@@ -635,37 +638,46 @@ describe('the driving latch (step 5b, step 10)', () => {
 
   it('CU-ALERT-264 an accepted jump keeps the latch as it was and empties the measures: the walk starts again from the new place [REQ-12] [REQ-21]', () => {
     const { engine } = latched()
-    for (let k = 1; k <= 7; k++) engine.onFix(at(20000 + 5000 * k, 1.5, 2740 - 10.5 * k)) // 73.5 m walked
-    expect(engine.onFix(at(56000, 1.5, 2000)).reason).toBe('jump') // 666.5 m in 1 s
+    for (let k = 1; k <= 7; k++) engine.onFix(at(20000 + 5000 * k, 1.5, 2740 - 9.5 * k)) // 66.5 m walked
+    expect(engine.onFix(at(56000, 1.5, 2000)).reason).toBe('jump') // 673.5 m in 1 s
     expect(engine.onFix(at(57000, 1.5, 2001)).reason).toBe('speed') // it agrees: the new baseline, still latched
-    for (let k = 1; k <= 7; k++) {
-      engine.onFix(at(57000 + 5000 * k, 1.5, 2001 - 10.5 * k))
-      expect(drivingOf(engine), `k=${k}`).toBe(true) // 73.5 m from the baseline at k = 7, though 147 m in all
+    for (let k = 1; k <= 8; k++) {
+      engine.onFix(at(57000 + 5000 * k, 1.5, 2001 - 9.5 * k))
+      expect(drivingOf(engine), `k=${k}`).toBe(true) // 76 m from the baseline at k = 8, though 142.5 m in all
     }
-    engine.onFix(at(97000, 1.5, 2001 - 84))
+    engine.onFix(at(102000, 1.5, 2001 - 85.5))
     expect(drivingOf(engine)).toBe(false)
   })
 
   it('CU-ALERT-265 a start of watching empties the driving state, and a person who starts watching after a drive is told at once [REQ-12] [REQ-21]', () => {
-    type Inside = { driving: boolean; travelFrom: unknown; fastSeenMs: unknown; lastFastMs: unknown; walkFrom: unknown; walkSteps: number }
+    type Inside = { driving: boolean; travelFrom: unknown; fastSeen: unknown; lastFastMs: unknown; walkFrom: unknown; walkSteps: number }
     const { engine } = latched()
     engine.onFix(at(25000, 1, 2735))
     engine.onFix(at(30000, 1, 2730)) // two walking steps: the walk has begun
     engine.clearDriving()
     const s = engine as unknown as Inside
-    expect([s.driving, s.travelFrom, s.fastSeenMs, s.lastFastMs, s.walkFrom, s.walkSteps]).toEqual([false, null, null, null, null, 0])
+    expect([s.driving, s.travelFrom, s.fastSeen, s.lastFastMs, s.walkFrom, s.walkSteps]).toEqual([false, null, null, null, null, 0])
     // the app shown again at the place 170 s on: the first trusted fix inside the radius is told
     expect(engine.onFix(at(200000, 1, 60)).status).toBe('alert')
     // without the start of watching the same fix is quiet: the five minutes have not passed and one slow step is no walk
     const kept = latched().engine
     expect(kept.onFix(at(200000, 1, 60)).reason).toBe('speed')
-    // after emptying, a drive latches again only once its own window is 20 s old
+    // after emptying, the window begins at the first new fix (not at the last fix before): a drive latches again only
+    // once that window is 20 s old
     const again = latched().engine
     again.clearDriving()
-    for (let t = 25000; t <= 35000; t += 5000) again.onFix(at(t, 13, 3000 - (13 * t) / 1000))
+    for (let t = 25000; t <= 40000; t += 5000) again.onFix(at(t, 13, 3000 - (13 * t) / 1000))
     expect(drivingOf(again)).toBe(false)
-    again.onFix(at(40000, 13, 2480))
+    again.onFix(at(45000, 13, 2415))
     expect(drivingOf(again)).toBe(true)
+    // so a drive made while the app was hidden, over by the time it is shown, does not latch it 20 s later
+    const hidden = latched().engine
+    hidden.clearDriving()
+    hidden.onFix(at(1520000, 1, -20000)) // 25 km on, 25 minutes later (16.6 m/s since the last fix before)
+    hidden.onFix(at(1530000, 1, -20010))
+    hidden.onFix(at(1540000, 1, -20020))
+    hidden.onFix(at(1550000, 1, -20030))
+    expect(drivingOf(hidden)).toBe(false)
   })
 
   // ---- review 5's scenarios (reviews/review-5-quiet-when-driving.md), each of which failed on the rule first built ----
@@ -770,7 +782,7 @@ describe('the driving latch (step 5b, step 10)', () => {
       }
       engine.onFix(at(t, 6, 395))
       t += 5000
-      engine.onFix(at(t, 2, 385)) // 2 m/s: the walk is measured from 395 m south, the fix before
+      engine.onFix(at(t, 2, 386)) // 2 m/s (1.8 over the ground): the walk is measured from 395 m south, the fix before
       t += 5000
       engine.onFix(at(t, 0, 380)) // parked
       t += 5000 + sitMs

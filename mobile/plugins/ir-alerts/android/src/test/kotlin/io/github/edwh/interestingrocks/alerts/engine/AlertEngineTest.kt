@@ -545,16 +545,17 @@ class AlertEngineTest {
     }
 
     @Test
-    fun `JV-ENGINE-68 the walk ends it, steps in a row at 2 m per s or less leading 80 m from where they began, and one step however long is not enough REQ-12 REQ-21`() {
-        fun walk(speed: Double): List<Boolean> {
+    fun `JV-ENGINE-68 the walk ends it, steps in a row at 2 m per s or less stated and over the ground leading 80 m from where they began, and one step however long is not enough REQ-12 REQ-21`() {
+        fun walk(speed: Double, stepM: Double = 9.5): List<Boolean> {
             val e = latched().engine
-            return (1..9).map { k ->
-                e.onFix(at(20000L + 5000L * k, speed, 2740.0 - 10.5 * k))
+            return (1..10).map { k ->
+                e.onFix(at(20000L + 5000L * k, speed, 2740.0 - stepM * k))
                 drivingOf(e)
             }
         }
-        assertEquals(listOf(true, true, true, true, true, true, true, false, false), walk(2.0))
+        assertEquals(listOf(true, true, true, true, true, true, true, true, false, false), walk(2.0))
         assertTrue(walk(2.01).all { it })
+        assertTrue(walk(2.0, 10.5).all { it }) // 2.1 m/s over the ground is not walking
         val e = latched().engine
         e.onFix(at(120000, 1.0, 2640.0))
         assertTrue(drivingOf(e))
@@ -566,28 +567,28 @@ class AlertEngineTest {
     fun `JV-ENGINE-69 80 m is enough and a hair under is not, and a step over 2 m per s or of unknown speed starts the walk again from there REQ-12 REQ-21`() {
         fun endsAfter(step: Double): Boolean {
             val e = latched().engine
-            for (k in 1..8) e.onFix(at(20000L + 5000L * k, 2.0, 2740.0 - step * k))
+            for (k in 1..9) e.onFix(at(20000L + 5000L * k, 2.0, 2740.0 - step * k))
             return !drivingOf(e)
         }
-        assertFalse(endsAfter(9.99)) // 79.92 m
-        assertTrue(endsAfter(10.01)) // 80.08 m
+        assertFalse(endsAfter(8.88)) // 79.92 m
+        assertTrue(endsAfter(8.9)) // 80.1 m
         val fast = latched().engine
-        for (k in 1..5) fast.onFix(at(20000L + 5000L * k, 1.5, 2740.0 - 10.5 * k))
-        fast.onFix(at(50000, 3.0, 2740.0 - 10.5 * 6))
-        for (k in 7..13) {
-            fast.onFix(at(20000L + 5000L * k, 1.5, 2740.0 - 10.5 * k))
+        for (k in 1..5) fast.onFix(at(20000L + 5000L * k, 1.5, 2740.0 - 9.5 * k))
+        fast.onFix(at(50000, 3.0, 2740.0 - 9.5 * 6))
+        for (k in 7..14) {
+            fast.onFix(at(20000L + 5000L * k, 1.5, 2740.0 - 9.5 * k))
             assertTrue("k=$k", drivingOf(fast))
         }
-        fast.onFix(at(90000, 1.5, 2740.0 - 10.5 * 14))
+        fast.onFix(at(95000, 1.5, 2740.0 - 9.5 * 15))
         assertFalse(drivingOf(fast))
         val unknown = latched().engine
-        for (k in 1..5) unknown.onFix(at(20000L + 5000L * k, 1.5, 2740.0 - 10.5 * k))
-        unknown.onFix(at(45500, null, 2740.0 - 53.5))
-        for (k in 6..12) {
-            unknown.onFix(at(20000L + 5000L * k, 1.5, 2740.0 - 10.5 * k))
+        for (k in 1..5) unknown.onFix(at(20000L + 5000L * k, 1.5, 2740.0 - 9.5 * k))
+        unknown.onFix(at(45500, null, 2740.0 - 48.5))
+        for (k in 6..13) {
+            unknown.onFix(at(20000L + 5000L * k, 1.5, 2740.0 - 9.5 * k))
             assertTrue("k=$k", drivingOf(unknown))
         }
-        unknown.onFix(at(85000, 1.5, 2740.0 - 10.5 * 13))
+        unknown.onFix(at(90000, 1.5, 2740.0 - 9.5 * 14))
         assertFalse(drivingOf(unknown))
     }
 
@@ -657,14 +658,14 @@ class AlertEngineTest {
     @Test
     fun `JV-ENGINE-73 an accepted jump keeps the latch as it was and empties the measures, so the walk starts again from the new place REQ-12 REQ-21`() {
         val e = latched().engine
-        for (k in 1..7) e.onFix(at(20000L + 5000L * k, 1.5, 2740.0 - 10.5 * k)) // 73.5 m walked
+        for (k in 1..7) e.onFix(at(20000L + 5000L * k, 1.5, 2740.0 - 9.5 * k)) // 66.5 m walked
         assertEquals("jump", reason(e.onFix(at(56000, 1.5, 2000.0))))
         assertEquals("speed", reason(e.onFix(at(57000, 1.5, 2001.0))))
-        for (k in 1..7) {
-            e.onFix(at(57000L + 5000L * k, 1.5, 2001.0 - 10.5 * k))
+        for (k in 1..8) {
+            e.onFix(at(57000L + 5000L * k, 1.5, 2001.0 - 9.5 * k))
             assertTrue("k=$k", drivingOf(e))
         }
-        e.onFix(at(97000, 1.5, 2001.0 - 84))
+        e.onFix(at(102000, 1.5, 2001.0 - 85.5))
         assertFalse(drivingOf(e))
     }
 
@@ -676,17 +677,23 @@ class AlertEngineTest {
         e.clearDriving()
         assertEquals(
             listOf(false, null, null, null, null, 0),
-            listOf("driving", "travelFrom", "fastSeenMs", "lastFastMs", "walkFrom", "walkSteps").map { field(e, it) },
+            listOf("driving", "travelFrom", "fastSeen", "lastFastMs", "walkFrom", "walkSteps").map { field(e, it) },
         )
         assertEquals(Status.ALERT, e.onFix(at(200000, 1.0, 60.0)).status)
         val kept = latched().engine
         assertEquals("speed", reason(kept.onFix(at(200000, 1.0, 60.0))))
+        // after emptying, the window begins at the first new fix, not at the last fix before
         val again = latched().engine
         again.clearDriving()
-        for (t in 25000L..35000L step 5000L) again.onFix(at(t, 13.0, 3000.0 - 13.0 * t / 1000))
+        for (t in 25000L..40000L step 5000L) again.onFix(at(t, 13.0, 3000.0 - 13.0 * t / 1000))
         assertFalse(drivingOf(again))
-        again.onFix(at(40000, 13.0, 2480.0))
+        again.onFix(at(45000, 13.0, 2415.0))
         assertTrue(drivingOf(again))
+        // so a drive made while the app was hidden, over by the time it is shown, does not latch it 20 s later
+        val hidden = latched().engine
+        hidden.clearDriving()
+        for ((t, south) in listOf(1520000L to -20000.0, 1530000L to -20010.0, 1540000L to -20020.0, 1550000L to -20030.0)) hidden.onFix(at(t, 1.0, south))
+        assertFalse(drivingOf(hidden))
     }
 
     // ---- review 5's scenarios (reviews/review-5-quiet-when-driving.md), each of which failed on the rule first built ----
@@ -797,7 +804,7 @@ class AlertEngineTest {
             }
             e.onFix(at(t, 6.0, 395.0))
             t += 5000
-            e.onFix(at(t, 2.0, 385.0))
+            e.onFix(at(t, 2.0, 386.0)) // 1.8 m/s over the ground
             t += 5000
             e.onFix(at(t, 0.0, 380.0))
             t += 5000 + sitMs
