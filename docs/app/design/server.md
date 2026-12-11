@@ -1169,7 +1169,8 @@ and `127.0.0.1:7411` in development and test (this machine's port range).
   default) hide slow senders anyway; Caddy's `reverse_proxy` streams them.
 - SD-4: one address may hold at most 2 of the `MAX_DOWNLOADS` slots; every write of a download gets a fresh
   30-second deadline (no progress for 30 s cuts it), never past 10 minutes from the start; `manifest.json` takes no
-  slot, so the app's update check is never refused for downloads.
+  slot, so the app's update check is never refused for downloads, and nor do `routing.json` (the switch for trip
+  planning) and `ads.json`, a few hundred bytes each (SV-DATA-25).
 - I-19: sign-in mail may use at most `RATE_MAIL_SIGNIN_SHARE` (80) per cent of `RATE_MAIL_PER_HOUR`; past it,
   `POST /v1/auth/start` is 429, so deletion and review mail keep at least a fifth of the hour.
 

@@ -888,7 +888,7 @@ contain, their names and the manifest fields are owned by `data.md`; this sectio
 | Validators | strong `ETag` (SHA-256 of the file, computed once and kept until the modification time changes), `Last-Modified`, `Content-Length`; `If-None-Match` gives 304. |
 | Caching | `manifest.json`, `routing.json` and `ads.json`: `Cache-Control: no-cache`, with the same `ETag` and `Last-Modified`, so a client asks again each time and gets 304 when nothing changed (the last two change in place with no version in their names: `routing.json` is the switch for trip planning, decision I-56). Any other file: `public, max-age=31536000, immutable` (names carry the version). |
 | CORS | `Access-Control-Allow-Origin: *` for `GET` and `HEAD` (public data, no credentials). |
-| Limits | 6 concurrent downloads; each may take up to 10 minutes; per client address 20 requests per minute; the global in-flight cap does not apply to downloads. |
+| Limits | 6 concurrent downloads (`manifest.json`, `routing.json` and `ads.json` take no download slot, SV-DATA-25); each may take up to 10 minutes; per client address 20 requests per minute; the global in-flight cap does not apply to downloads. |
 
 Tests: `TestData_ServesManifestNoCache`, `TestData_RangeResume`, `TestData_NoTraversal` (`..`, encoded slashes, backslash, absolute path, link out of the folder),
 `TestData_NoContentEncodingOnGzip`, `TestData_ImmutableOnVersionedFiles`, `TestData_Etag304`, `TestData_UnknownExtension404`, `TestData_DownloadsCapped`;
@@ -1552,7 +1552,7 @@ the sections above. `design/server.md`, "As built", has the reasons on the serve
 - **E20** for the store-reviewer account answers `{ "sent": true }` and sends nothing.
 - **E26 `/data/`**: at most 2 downloads at once from one client address (the third is 503 `busy`, Retry-After 30,
   while others are served); a download that makes no progress for 30 seconds is cut; `manifest.json` needs no
-  download slot (review 2, SD-4).
+  download slot (review 2, SD-4), nor do `routing.json` and `ads.json` (SV-DATA-25).
 - **Every route**: one client address holds at most a quarter of `MAX_INFLIGHT` requests at once; beyond it, 503
   `busy` with Retry-After 2 for that address only. A request body must arrive within 10 seconds of the request
   being taken on, or the connection is closed (review 2, SD-3).
