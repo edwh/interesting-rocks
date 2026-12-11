@@ -62,10 +62,10 @@ const clearRemovedPhotoCredit = `UPDATE photos SET credit = '' WHERE state = 're
 
 // prunePhotos is the daily photo step of the prune (photos.md 6.1 and 6.3, design server.md 3.4): photos pending for
 // 90 days become expired and their files go; removed rows go 30 days after their removal, and a credit name an
-// earlier version left on one is cleared; open reports of a photo no
-// longer accepted are closed and the hidden mark of every hidden or reported photo is worked out again (package
-// hiding); decided reports of photos go after 180 days; then any file no pending or accepted row keeps (a delete that failed, a crash between a write
-// and its row) and any upload left in PHOTO_DIR/tmp, each over an hour old. Each part runs whatever the others did.
+// earlier version left on one is cleared; open reports of a photo no longer accepted are closed and the hidden mark
+// of every hidden or reported photo is worked out again (package hiding); decided reports of photos go after 180
+// days; then any file no pending or accepted row keeps (a delete that failed, a crash between a write and its row)
+// and any upload left in PHOTO_DIR/tmp, each over an hour old. Each part runs whatever the others did.
 func (s *Server) prunePhotos(ctx context.Context) error {
 	now := s.Clock.Now()
 	var errs []error

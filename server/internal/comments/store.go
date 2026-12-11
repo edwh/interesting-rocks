@@ -312,8 +312,8 @@ func OfPlace(ctx context.Context, db *store.DB, place string) (items []Item, mor
 
 // Remove is the writer's removal (E48), in any state: the state becomes removed, the text and the credit name are
 // cleared (finding P9 of the review of 10 December 2026: the row stays 30 days only so the writer's other phones
-// learn of the removal), the row is no longer hidden and decided_at holds the time, in one transaction. A repeat returns the removed row unchanged.
-// ErrNotFound when the account holds no such row.
+// learn of the removal), its open reports are closed, the row is no longer hidden and decided_at holds the time, in
+// one transaction. A repeat returns the removed row unchanged. ErrNotFound when the account holds no such row.
 func Remove(ctx context.Context, db *store.DB, now time.Time, userID int64, id string) (it Item, err error) {
 	err = db.Tx(ctx, func(tx *sql.Tx) error {
 		old, e := Scan(tx.QueryRowContext(ctx, qOwnByID, userID, id))
