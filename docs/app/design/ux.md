@@ -1562,32 +1562,32 @@ what no longer fits and shows `log.cleared` once. Words:
 |---|---|
 | `title` | Log a visit |
 | `close` | Close |
-| `cleared` | Some choices were cleared because they do not fit what happened. |
+| `cleared` | Some choices were cleared because they don't fit with what happened. |
 | `outcome.head` | What happened? |
 | `outcome.found` | I found it |
-| `outcome.not_found` | I looked but could not find it |
-| `outcome.not_looked` | I did not look for it |
+| `outcome.not_found` | I looked but couldn't find it |
+| `outcome.not_looked` | I didn't look for it |
 | `outcome.not_looked_hint` | Use this to add a note or report a problem without saying you found it. |
 | `outcome.required` | Choose what happened first. |
-| `outcome.not_looked_needs` | Add a note or tick what is wrong, so the report has something to say. |
+| `outcome.not_looked_needs` | Add a note or tick what's wrong, so there's something to report. |
 | `when.head` | When |
 | `when.today` | Today, {date} |
 | `when.on` | {date} |
 | `when.change` | Change date |
 | `when.label` | Date of your visit |
-| `pos.at` | You are at the place: {about}, GPS ±{n} m. |
-| `pos.near` | You are near the place: {about}, GPS ±{n} m. |
-| `pos.away` | You are some way from the place. You can still send a report, but it counts for less. |
-| `pos.none` | No position. You can still send a report. |
+| `pos.at` | You're at the place ({about}, GPS ±{n} m). |
+| `pos.near` | You're near the place ({about}, GPS ±{n} m). |
+| `pos.away` | You're some way from the place. You can still send a report, but it counts for less. |
+| `pos.none` | Your position isn't known. You can still send a report. |
 | `pos.past` | Your position is only used for a visit made today. |
 | `pos.finding` | Finding your position… |
 | `pos.check` | Check my position |
-| `pos.note` | Whether you were at the place and how good the GPS was are sent with every report. |
+| `pos.note` | Every report says whether you were at the place and how accurate your GPS was. |
 | `fix.send` | Send my phone's position with this report |
 | `fix.on` | Your phone's position (GPS ±{n} m) is sent with this report. It helps the person who looks after the map put the pin in the right place. Only they see it. |
 | `fix.none` | Your phone has no up-to-date position for this visit, so none will be sent. |
-| `fix.off` | Your phone's position will not be sent. Change this here at any time. |
-| `fix.not_looked` | A report that you did not look for never carries your position. |
+| `fix.off` | Your phone's position won't be sent. You can change this here at any time. |
+| `fix.not_looked` | If you didn't look for it, your position is never sent with the report. |
 | `more.head` | More, if you like |
 | `cond.head` | Condition |
 | `cond.hint` | How does it look today? |
@@ -1601,14 +1601,14 @@ what no longer fits and shows `log.cleared` once. Words:
 | `cond.gloss.fair` | Some wear |
 | `cond.gloss.poor` | Damaged or run down |
 | `cond.gloss.very_poor` | In danger of being lost |
-| `cond.gloss.cant_tell` | Could not see enough to say |
+| `cond.gloss.cant_tell` | Couldn't see enough to say |
 | `cond.gloss_art.good` | Intact |
 | `cond.gloss_art.fair` | Some weathering |
 | `cond.gloss_art.poor` | Mostly weathered away |
 | `cond.gloss_art.very_poor` | Little left |
-| `cond.gloss_art.cant_tell` | Could not see enough to say |
+| `cond.gloss_art.cant_tell` | Couldn't see enough to say |
 | `needs.head` | It needs attention |
-| `needs.hint` | Tick what is wrong. This tells the person who looks after the map. It does not repair anything. |
+| `needs.hint` | Tick what's wrong. This tells the person who looks after the map, but it doesn't get anything repaired. |
 | `needs.repair` | Needs repair |
 | `needs.clean` | Needs cleaning (graffiti or litter) |
 | `needs.vegetation` | Overgrown |
@@ -1616,14 +1616,14 @@ what no longer fits and shows `log.cleared` once. Words:
 | `needs.path` | The way in is poor |
 | `needs.signage` | Sign or plaque missing or wrong |
 | `needs.other` | Something else |
-| `needs.help_repair` | This app cannot repair anything. For damage to a listed building, tell the local council. |
+| `needs.help_repair` | This app can't get anything repaired. For damage to a listed building, tell the local council. |
 | `needs.help_clean` | If graffiti or damage is happening now, call 101. |
 | `needs.help_safety` | If anyone is in danger, call 999. |
-| `needs.help_path` | For a path that is not looked after, the local council or the landowner can act. |
+| `needs.help_path` | If a path isn't being looked after, the local council or the landowner can deal with it. |
 | `gone.head` | It has gone |
-| `gone.label` | It is not there any more |
-| `gone.hint` | Only if you were at the place and looked. |
-| `gone.locked` | You need to be at the place to say it has gone. Your report will still say you could not find it. |
+| `gone.label` | It's not there any more |
+| `gone.hint` | Only tick this if you were at the place and looked. |
+| `gone.locked` | You need to be at the place to say it has gone. Your report will still say you couldn't find it. |
 | `gone.waiting` | Waiting for your position… |
 | `access.head` | Access |
 | `access.hint` | Whether the public can visit, not opening hours. |
@@ -1631,25 +1631,25 @@ what no longer fits and shows `log.cleared` once. Words:
 | `access.open` | Open to all |
 | `access.limited` | Open with conditions: a fee, booking, permission or set times |
 | `access.restricted` | Not open to the public now |
-| `position.head` | Position of the pin |
+| `position.head` | Where the pin is |
 | `position.ok` | No comment |
 | `position.wrong` | The pin is in the wrong place |
-| `position.fixed` | The pin is wrong and I can show where it is |
+| `position.fixed` | The pin is wrong and I can show where it should be |
 | `position.use_mine` | Use my position (±{n} m) |
 | `position.pick` | Choose on the map |
 | `position.set` | New position: {lat}, {lon} |
-| `position.set_far` | That is {distance} from where the map has it. |
-| `position.far_warn` | That is {distance} from where the map has it. Check it before you send. |
-| `position.far_title` | That is a long way off |
-| `position.far_body` | The new position is {distance} from where the map has it. Is that right? |
-| `position.far_yes` | Yes, that is right |
+| `position.set_far` | That's {distance} from the current pin. |
+| `position.far_warn` | That's {distance} from the current pin. Check it before you send. |
+| `position.far_title` | That's a long way off |
+| `position.far_body` | The new position is {distance} from the current pin. Is that right? |
+| `position.far_yes` | Yes, that's right |
 | `position.far_no` | Choose again |
 | `position.rough` | GPS is rough here (±{n} m). Wait for a better position, or choose on the map. |
-| `position.too_small` | That is the same spot the map has. Move the cross to where the place really is. |
-| `position.too_far` | That is more than 50 km from where the map has it. Choose again. |
+| `position.too_small` | That's the same spot as the current pin. Move the cross to where the place really is. |
+| `position.too_far` | That's more than 50 km from the current pin. Choose again. |
 | `position.clear` | Clear |
 | `details.head` | Something else is wrong |
-| `details.hint` | Tick what is wrong, then say what is wrong with it. |
+| `details.hint` | Tick what's wrong, then say what the problem is. |
 | `details.name` | The name |
 | `details.kind` | The type |
 | `details.year` | The date |
@@ -1657,53 +1657,53 @@ what no longer fits and shows `log.cleared` once. Words:
 | `details.description` | The description |
 | `details.layer` | The layer |
 | `details.other` | Something else |
-| `details.text` | {field}: what is wrong? |
+| `details.text` | {field}: what's wrong? |
 | `details.text_left` | {n} left |
-| `details.need_text` | Say what is wrong. |
+| `details.need_text` | Say what's wrong. |
 | `details.max` | You can report up to five things. |
 | `note.head` | Add a note |
 | `note.label` | Note |
-| `note.placeholder` | What you found, how to reach it, what state it is in… |
+| `note.placeholder` | What you found, how to get to it, what state it's in… |
 | `note.left` | {n} left |
 | `note.over` | {n} too many |
-| `note.warn` | Notes are read by the person who looks after the map. Do not include names, phone numbers or addresses. |
+| `note.warn` | The person who looks after the map reads your note. Don't include names, phone numbers or addresses. |
 | `photo.head` | Photos |
-| `photo.hint` | Add up to four photos of the place. They are checked before anyone else sees them. |
+| `photo.hint` | Add up to four photos of the place. They're checked before anyone else sees them. |
 | `photo.take` | Take a photo |
 | `photo.choose` | Choose from phone |
 | `photo.remove` | Remove this photo |
 | `photo.max` | You can add up to four photos to one visit. |
-| `photo.public_warn` | If a photo is used, everyone can see it on the place with your name, under CC BY-SA 4.0. |
-| `public_warn` | If the person who looks after the map uses your note, position or details to correct the map for everyone, they become public and cannot be taken back. |
-| `also_visited` | Also mark it visited on my list |
+| `photo.public_warn` | If a photo is used, everyone will see it on the place with your name, under CC BY-SA 4.0. |
+| `public_warn` | If the person who looks after the map uses your note, position or details to correct the map for everyone, that information becomes public and can't be taken back. |
+| `also_visited` | Also mark it as visited |
 | `send` | Send report |
 | `save` | Save report |
 | `sending` | Sending… |
-| `hint_offline` | You are offline. The report is kept on this phone and sent when you have a connection. |
-| `hint_signedout` | You are not signed in. The report is kept on this phone until you sign in. |
-| `hint_noserver` | Sending is not switched on in this copy of the app yet. The report is kept on this phone. |
+| `hint_offline` | You're offline. The report will be saved on this phone and sent when you have a connection. |
+| `hint_signedout` | You're not signed in. The report will be saved on this phone until you sign in. |
+| `hint_noserver` | Sending isn't switched on in this copy of the app yet. The report will be saved on this phone. |
 | `discard_title` | Keep this report for later? |
-| `discard_body` | You have not sent it. |
+| `discard_body` | You haven't sent it yet. |
 | `discard_keep` | Keep draft |
 | `discard_drop` | Throw it away |
 | `discard_back` | Carry on writing |
 | `sent` | Report sent. Thank you. |
-| `saved` | Report saved. It will be sent when you are online. |
+| `saved` | Report saved. It will be sent when you're online. |
 | `saved_signin_title` | Report saved |
 | `saved_signin_body` | Sign in to send it. It stays on this phone until then. |
 | `saved_signin_go` | Sign in |
 | `saved_signin_later` | Not now |
-| `signin_needed` | Sign in to log a visit. Nothing was kept. |
-| `draft_kept` | Draft kept. |
-| `photos_kept` | Your photos could not go with this report. They are kept on this phone with the visit: open it from your reports to send them. |
-| `err.too_many_for_place` | You have already sent five reports about this place today. |
+| `signin_needed` | Sign in to log a visit. Nothing has been saved. |
+| `draft_kept` | Draft saved. |
+| `photos_kept` | Your photos couldn't be sent with this report. They're saved on this phone with the visit: open it from "My reports" to send them. |
+| `err.too_many_for_place` | You've already sent five reports about this place today. |
 | `err.report_limit` | You have 2,000 reports on your account. Withdraw some to send more. |
-| `err.invalid` | This report could not be sent: {reason}. |
+| `err.invalid` | This report couldn't be sent: {reason}. |
 
 | key (prefix `pick.`) | text |
 |---|---|
 | `text` | Move the map so the cross sits on {name}. |
-| `moved` | {distance} from where the map has it. |
+| `moved` | {distance} from the current pin. |
 | `use` | Use this position |
 | `mine` | Use my position |
 | `cancel` | Cancel |
@@ -1724,23 +1724,23 @@ problems, and what the limits say. Words:
 
 | key (prefix `photo.`) | text |
 |---|---|
-| `pos.camera` | Where it was taken is sent with it (GPS ±{n} m). |
-| `pos.file` | Where it was taken, from the photo's own details, is sent with it. |
+| `pos.camera` | The spot where it was taken is sent with it (GPS ±{n} m). |
+| `pos.file` | The spot where it was taken, saved in the photo itself, is sent with it. |
 | `pos.none` | No position is sent with this photo. |
-| `pos.off` | Where it was taken will not be sent. |
+| `pos.off` | The spot where it was taken won't be sent. |
 | `pos.switch` | Send where it was taken |
 | `pos.why` | It helps the person who looks after the map put the pin in the right place. Only they see it. |
 | `camera_off_title` | The camera is off for Interesting Rocks |
 | `camera_off_body` | You can still choose a photo from your phone, or allow the camera in your phone's settings. |
 | `camera_settings` | Open settings |
 | `camera_none` | This phone has no camera the app can use. |
-| `bad_format` | This picture cannot be sent. Try another one. |
+| `bad_format` | This picture can't be sent. Try another one. |
 | `too_small` | This picture is too small to show the place. Try another one. |
-| `read_failed` | The picture could not be read. Try again. |
-| `limit.day` | You have sent 20 photos today. The rest are kept on this phone and sent tomorrow. |
-| `limit.total` | Your account holds 200 photos. Remove some to send more. |
-| `limit.pending` | You have 30 photos waiting to be checked. The rest are sent once some are checked. |
-| `limit.server` | There is no room for new photos on our server just now. Yours is kept on this phone and sent later. |
+| `read_failed` | The picture couldn't be read. Try again. |
+| `limit.day` | You've sent 20 photos today. The rest will stay on this phone and be sent tomorrow. |
+| `limit.total` | You have 200 photos on your account. Remove some to send more. |
+| `limit.pending` | You have 30 photos waiting to be checked. The rest will be sent once some have been checked. |
+| `limit.server` | Our server has no room for new photos just now. Yours will stay on this phone and be sent later. |
 
 **The agreement (photos.md section 8).** Opened by the first tap on "Take a photo" or "Choose from phone", and again
 when the photo rules change. The tap on "I agree" is the act of agreeing; there is no box to tick. Words:
@@ -1749,12 +1749,12 @@ when the photo rules change. The tap on "I agree" is the act of agreeing; there 
 |---|---|
 | `title` | Before your first photo |
 | `check` | Every photo is checked by the person who looks after the map before anyone else sees it. |
-| `licence` | A photo that is used is shown to everyone on its place with your name, under the licence "Creative Commons Attribution-ShareAlike 4.0" (CC BY-SA 4.0). |
-| `means` | Anyone may then copy and use it, even to make money, if they credit you and share what they make from it under the same licence. That cannot be taken back for copies already made. |
+| `licence` | If your photo is used, everyone will see it on the place with your name, under the licence "Creative Commons Attribution-ShareAlike 4.0" (CC BY-SA 4.0). |
+| `means` | Anyone can then copy and use it, even to make money, as long as they credit you and share what they make from it under the same licence. This can't be undone for copies already made. |
 | `remove` | You can remove your photo from Interesting Rocks at any time. |
 | `promise_head` | By sending a photo you confirm that: |
 | `promise_own` | you took it yourself; |
-| `promise_people` | nobody can be recognised in it unless they agreed, and no child at all; |
+| `promise_people` | nobody can be recognised in it unless they agreed, and no child can be recognised at all; |
 | `promise_rules` | it follows the photo rules. |
 | `rules_link` | Read the photo rules |
 | `licence_link` | Read the licence |
@@ -1840,21 +1840,21 @@ Tests:
 | `title` | My reports |
 | `waiting_head` | Waiting to send |
 | `sent_head` | Sent |
-| `empty` | You have not logged any visits yet. Open a place and tap "Log a visit". |
+| `empty` | You haven't logged any visits yet. Open a place and tap "Log a visit". |
 | `signin_banner` | Sign in to send your reports and see what happened to them. |
 | `signin` | Sign in |
 | `send_now` | Send now |
-| `refresh` | Check for news |
+| `refresh` | Check for updates |
 | `refreshing` | Checking… |
-| `offline` | You are offline. Showing what this phone knows. |
+| `offline` | You're offline. Showing what's saved on this phone. |
 | `last_checked` | Last checked {date}. |
 | `open_place` | Open the place |
 | `row_sr` | {place}, {summary}, {status}, {date} |
 | `show_more` | Show more |
-| `withdraw_photos` | Its photos stay. Remove them one by one if you want them gone too. |
+| `withdraw_photos` | Its photos aren't withdrawn with it. Remove them one by one if you want them gone too. |
 | `tab_reports` | Visit logs ({n}) |
 | `tab_comments` | Comments ({n}) |
-| `comments_empty` | You have not added any comments. Open a place and tap "Add a comment". |
+| `comments_empty` | You haven't added any comments yet. Open a place and tap "Add a comment". |
 
 **Comments (REQ-22 stage B; comments.md section 2.6).** While the server's `features.comments` is present, or the
 phone holds any of the person's comments, the page has two tabs: `tab_reports`, the page exactly as above, and
@@ -1878,41 +1878,41 @@ the server for news (at most once a minute).
 | `status.rejected` | Not accepted |
 | `status.withdrawn` | Withdrawn |
 | `status.failed` | Could not be sent |
-| `explain.draft` | You have not finished this one. |
+| `explain.draft` | You haven't finished this one yet. |
 | `explain.waiting` | It will be sent when you're online. |
-| `explain.waiting_signin` | Sign in and it will be sent. |
-| `explain.waiting_server` | Sending is not switched on in this copy of the app yet. |
+| `explain.waiting_signin` | It will be sent once you sign in. |
+| `explain.waiting_server` | Sending isn't switched on in this copy of the app yet. |
 | `explain.sent` | The counts and dates from this report already show on the place. |
 | `explain.checking` | The person who looks after the map still has to check the position, details or note before anyone else sees them. |
 | `explain.accepted` | This was used to correct the map. |
-| `explain.partly` | Some of it was used. The rest was not. |
-| `explain.rejected` | The person who looks after the map did not use this. The counts from it still show on the place. |
-| `explain.withdrawn` | You withdrew this report. It no longer counts. |
-| `explain.failed` | The server could not use this report: {reason}. |
+| `explain.partly` | Some of it was used, but not all. |
+| `explain.rejected` | The person who looks after the map didn't use this. Its counts still show on the place. |
+| `explain.withdrawn` | You withdrew this report, so it no longer counts. |
+| `explain.failed` | The server couldn't use this report: {reason}. |
 | `explain.update_needed` | This version of the app is too old to send this report. Update the app and it will be sent. |
 | `reason.missing` | something needed was left out |
-| `reason.wrong_type` | some of it was not in a form the server can read |
-| `reason.bad_value` | one of the choices was not recognised |
-| `reason.bad_format` | something was not written in the form expected |
+| `reason.wrong_type` | some of it wasn't in a form the server can read |
+| `reason.bad_value` | one of the choices wasn't recognised |
+| `reason.bad_format` | something wasn't in the expected format |
 | `reason.bad_length` | something was too short or too long |
-| `reason.out_of_range` | a value was outside what is allowed |
+| `reason.out_of_range` | a value was outside what's allowed |
 | `reason.in_future` | a date was in the future |
 | `reason.too_old` | the visit was too long ago |
 | `reason.duplicate` | something was listed twice |
 | `reason.too_many` | there was too much of something |
 | `reason.too_many_lines` | the note has too many lines |
-| `reason.control_char` | the text has a character that cannot be sent |
-| `reason.part_not_allowed` | a part does not fit what happened |
-| `reason.accuracy_required` | the position needs its accuracy |
-| `reason.accuracy_not_allowed` | a position chosen on the map cannot carry an accuracy |
-| `reason.move_too_small` | the new position is the same spot the map has |
-| `reason.move_too_far` | the new position is more than 50 km from where the map has it |
-| `reason.presence_inconsistent` | where you were does not add up |
+| `reason.control_char` | the text has a character that can't be sent |
+| `reason.part_not_allowed` | part of it doesn't fit with what happened |
+| `reason.accuracy_required` | the position was sent without its accuracy |
+| `reason.accuracy_not_allowed` | a position chosen on the map can't have a GPS accuracy |
+| `reason.move_too_small` | the new position is the same spot as the current pin |
+| `reason.move_too_far` | the new position is more than 50 km from the current pin |
+| `reason.presence_inconsistent` | where you were doesn't add up |
 | `reason.report_version_unsupported` | this app is too old for this report |
-| `reason.other` | the server could not accept it |
+| `reason.other` | the server couldn't accept it |
 | `sum.found` | Found it |
-| `sum.not_found` | Could not find it |
-| `sum.not_looked` | Did not look |
+| `sum.not_found` | Couldn't find it |
+| `sum.not_looked` | Didn't look |
 | `sum.cond` | Condition: {label} |
 | `sum.needs` | Needs attention |
 | `sum.gone` | Gone |
@@ -1924,7 +1924,7 @@ the server for news (at most once a minute).
 | `sum.acc_limited` | with conditions |
 | `sum.acc_restricted` | not open |
 | `sum.note` | Note |
-| `sum.fix` | Your position sent |
+| `sum.fix` | Your position was sent |
 | `sum.photos_one` | 1 photo |
 | `sum.photos_other` | {n} photos |
 | `part.pending` | Waiting to be checked |
@@ -1940,20 +1940,20 @@ the server for news (at most once a minute).
 | `detail.parts` | What it says |
 | `withdraw` | Withdraw this report |
 | `withdraw_title` | Withdraw this report? |
-| `withdraw_body` | The counts from it come off the place. Anything already used to correct the map stays. |
+| `withdraw_body` | Its counts will be taken off the place. Anything already used to correct the map stays. |
 | `withdraw_yes` | Withdraw |
 | `withdraw_no` | Keep it |
 | `withdrawn` | Report withdrawn. |
 | `delete` | Delete this report |
 | `delete_title` | Delete this report? |
-| `delete_body` | It has not been sent, so nothing changes for anyone else. |
+| `delete_body` | It hasn't been sent, so no one else is affected. |
 | `delete_yes` | Delete |
 | `deleted` | Report deleted. |
 
 Rules: the "Waiting to send" group holds drafts, queued, failed and sending reports (newest first); "Sent" holds
 sent, checking, accepted, partly, rejected and withdrawn (newest first, 50 at a time, "Show more" at the end).
 Status words are chosen by `reportStatus(report, signedIn, serverSet)` from the report's local state and what api.md returns (`status` `active` or `withdrawn`, and for each part `review` of `pending`, `accepted`, `rejected` or `stale`; the parts are `position`, `gone`, `access`, `detail:n` and `note`, and `outcome`, `condition`, `needs` and `presence` are never reviewed). Rule: no reviewable parts, or only stale ones: Sent; any part pending: Sent, waiting to be checked; every reviewable part accepted: Accepted; some accepted and the rest rejected or stale: Partly accepted; none accepted and at least one rejected: Not accepted; `withdrawn`: Withdrawn. The screen asks the server for news when opened, on return to the app
-and on Check for news; it never loops faster than once a minute. A queued report shows "Send now" when online.
+and on Check for updates; it never loops faster than once a minute. A queued report shows "Send now" when online.
 A report the server refused for good (a 4xx that is not a rate limit) shows `status.failed` with its reason
 and only Delete. A sent report cannot be edited; it can be withdrawn. A sending report has no buttons.
 A report that carries the phone's position (S-12, decision I-31) ends its summary with `sum.fix`, so the person can
@@ -2003,38 +2003,38 @@ they started.
 | key (prefix `signin.`) | text |
 |---|---|
 | `title` | Sign in |
-| `lede` | No password. We email you a link; tap it and you are signed in. |
+| `lede` | No password needed. We'll email you a link: tap it and you're signed in. |
 | `email_label` | Email address |
 | `email_placeholder` | name@example.com |
-| `email_hint` | We use your address only to sign you in and to write about your reports. See the privacy notice. |
+| `email_hint` | We only use your address to sign you in and to email you about your reports. See the privacy notice. |
 | `privacy` | Privacy notice |
 | `send` | Email me a link |
 | `sending` | Sending… |
 | `waiting_title` | Check your email |
-| `waiting_body` | We have emailed a sign-in link to {email}. Tap it on this phone and you are signed in. If it opens a web page instead, or you open it on another device, tap the button on that page and you are signed in here. The link works for 15 minutes. |
+| `waiting_body` | We've emailed a sign-in link to {email}. Tap it on this phone to sign in. If it opens a web page instead, or you open it on another device, tap the button on that page and you'll be signed in here. The link lasts 15 minutes. |
 | `waiting_status` | Waiting for you to open the link… |
 | `again` | Send the link again |
 | `again_in` | Send again in {s} s |
 | `again_sent` | Sent again. Check your junk folder too. |
 | `change` | Change email address |
-| `change_note` | Asking for a link at another address cancels the first one. |
+| `change_note` | If you ask for a link at another address, the first link stops working. |
 | `signing` | Signing you in… |
-| `done_title` | You are signed in |
+| `done_title` | You're signed in |
 | `done_body` | Signed in as {email}. |
-| `done_lists` | Your visited places and list are now kept with your account too. |
+| `done_lists` | Your visited places and list are now saved to your account too. |
 | `done_send` | Your waiting reports are being sent. |
 | `done_go` | Done |
-| `expired` | The link expired. Send another. |
+| `expired` | The link has expired. Send another. |
 | `err.email` | Enter an email address like name@example.com. |
-| `err.offline` | You need a connection to sign in. Your reports are kept on this phone until then. |
-| `err.unreachable` | Could not reach the server. Try again in a minute. |
+| `err.offline` | You need a connection to sign in. Your reports will stay on this phone until then. |
+| `err.unreachable` | Couldn't reach the server. Try again in a minute. |
 | `err.rate_one` | Too many tries. Wait a minute and try again. |
 | `err.rate_other` | Too many tries. Wait about {n} minutes and try again. |
-| `err.mail` | We could not send the email. Try again in a minute. |
-| `err.bad_email` | That address was not accepted. Check it and try again. |
+| `err.mail` | We couldn't send the email. Try again in a minute. |
+| `err.bad_email` | That address wasn't accepted. Check it and try again. |
 | `err.link_bad` | That sign-in link has expired or has already been used. Send another. |
-| `err.noserver` | Signing in is not switched on in this copy of the app yet. |
-| `err.generic` | That did not work. Try again. |
+| `err.noserver` | Signing in isn't switched on in this copy of the app yet. |
+| `err.generic` | That didn't work. Try again. |
 | `out` | Sign out |
 | `out_title` | Sign out of this phone? |
 | `out_body` | Your visited places, list and saved reports stay on this phone. |
@@ -2103,8 +2103,8 @@ Menu and Settings. Signed out, the screen is a short sign-in prompt. Shapes are 
 | key (prefix `account.`) | text |
 |---|---|
 | `title` | Account |
-| `out_title` | You are not signed in |
-| `out_body` | The map, search, filters and nearby alerts need no account. To mark places or send reports, sign in with a free account. |
+| `out_title` | You're not signed in |
+| `out_body` | You don't need an account for the map, search, filters or nearby alerts. To mark places or send reports, sign in with a free account. |
 | `signed_in_as` | Signed in as {email} |
 | `devices` | Your devices |
 | `this_device` | This phone |
@@ -2116,30 +2116,30 @@ Menu and Settings. Signed out, the screen is a short sign-in prompt. Shapes are 
 | `download` | Download my data |
 | `download_hint` | A file with your account, reports and lists. |
 | `download_busy` | Preparing your file… |
-| `download_failed` | The file could not be made. Try again. |
+| `download_failed` | The file couldn't be made. Try again. |
 | `download_offline` | You need a connection to download your data. |
 | `delete` | Delete my account |
-| `delete_hint` | Removes your account, your reports, your photos and your comments from our server. |
+| `delete_hint` | Deletes your account, reports, photos and comments from our server. |
 | `credit_name` | Name on your photos and comments: {name} |
 | `credit_change` | Change |
-| `credit_hint` | A new name is used for photos and comments you send from now on. |
+| `credit_hint` | A new name only applies to photos and comments you send from now on. |
 
 | key (prefix `delete.`) | text |
 |---|---|
 | `title` | Delete my account |
-| `body` | This deletes your account and the reports, photos, comments and places you sent from our server, straight away. Counts come off the places. Accepted places and corrections stay on the map, with nothing linking them to you. |
+| `body` | This deletes your account from our server straight away, with the reports, photos, comments and places you sent. Your reports stop counting on places. Accepted places and corrections stay on the map, with nothing to link them to you. |
 | `phone` | This phone keeps its own copy of your visited places and list unless you tick the box below. |
 | `clear_phone` | Also clear my visited places and list on this phone |
 | `send_code` | Send me a code |
-| `code_sent` | We have emailed a code to {email}. It works for 30 minutes. |
+| `code_sent` | We've emailed a code to {email}. It lasts 30 minutes. |
 | `code_label` | Code from the email |
 | `confirm` | Delete my account |
 | `final_title` | Delete your account? |
-| `final_body` | This cannot be undone. |
+| `final_body` | This can't be undone. |
 | `final_yes` | Delete |
 | `final_no` | Keep my account |
-| `done` | Your account is deleted. You are signed out. |
-| `err_code` | That code is not right, or it has run out. Check it, or send a new one. |
+| `done` | Your account has been deleted and you've been signed out. |
+| `err_code` | That code is wrong or has expired. Check it, or send a new one. |
 | `err_rate` | Too many tries. Wait a while and try again. |
 | `offline` | You need a connection to delete your account. |
 | `web` | You can also delete your account without the app, at {url}. |
