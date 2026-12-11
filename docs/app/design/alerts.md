@@ -166,7 +166,7 @@ export interface Capabilities {
   playServices: boolean;        // false on web and on Android without Play services
   debug: boolean;               // true only in a debug build
   pluginVersion: number;        // 1
-  engineVersion: number;        // policy.json "policyVersion", 1
+  engineVersion: number;        // policy.json "policyVersion", 2 since the driving latch (trips.md 6.2)
   sdkInt: number | null;
 }
 
@@ -495,6 +495,7 @@ Volatile (rebuilt empty on every start of the engine):
 | `last` | Last accepted fix (`elapsedMs`, `lat`, `lon`). |
 | `jumpAnchor` | A rejected jump fix waiting for the next fix to agree. |
 | `speedSmooth` | Smoothed speed in m/s or null. |
+| `driving`, `slowSinceMs` | The driving latch (step 5b; trips.md 6.2): `driving` (false at start) is true from the first fix whose smoothed speed is over `drivingLatchMps` until the smoothed speed has stayed at or under `drivingExitMps` for `drivingExitHoldMs`; `slowSinceMs` (null at start) is the `elapsedMs` of the first fix of that slow spell. |
 | `anchor` | Position and `elapsedMs` where the person last moved 50 m or more (for "stationary"). |
 | `streak[placeId]` | Consecutive accepted fixes inside the radius. |
 | `planLevel`, `planSlowerSinceMs` | The current request level and since when a slower level has been wanted. |
@@ -526,6 +527,18 @@ onFix(f):
  5. speed: vInst = f.speedMps if not null else (d/dt*1000 when dt in [1000, 120000], else null).
     if dt > speedResetGapMs (120000): speedSmooth = vInst
     else if vInst != null: speedSmooth = (speedSmooth == null) ? vInst : 0.5*vInst + 0.5*speedSmooth.
+5b. the driving latch (trips.md 6.2, D-TRIP-17):
+    if dt != null and dt > drivingExitHoldMs (120000) and (vInst == null or vInst <= drivingExitMps (2.5)):
+         driving = false; slowSinceMs = null                     (a long gap ending slow: the hold has passed)
+    if speedSmooth != null:
+         if speedSmooth > drivingLatchMps (11.0): driving = true; slowSinceMs = null
+         else if driving:
+              if speedSmooth <= drivingExitMps:
+                   if slowSinceMs == null: slowSinceMs = f.elapsedMs
+                   if f.elapsedMs - slowSinceMs >= drivingExitHoldMs: driving = false; slowSinceMs = null
+              else: slowSinceMs = null
+    The latch runs whatever includeVehicles says (only step 10 reads the setting). An accepted jump (step 4, dt = null)
+    leaves driving and slowSinceMs as they were.
  6. gapOk = last != null and (f.elapsedMs - last.elapsedMs) <= confirmGapMs (120000).
     last = f.
  7. stationary: if anchor == null or dist(anchor, f) >= stationaryMoveM (50): anchor = f.
@@ -533,8 +546,9 @@ onFix(f):
  8. cool-down bookkeeping: for each fired entry with left == false and dist(f, entry place) > 2 * radiusM:
     ops += left(placeId).                                                 (leave test uses the stored radius)
  9. plan = Plan.next(...)  (section 4.7). Always computed, whatever happens below.
-10. if not settings.includeVehicles and speedSmooth != null and speedSmooth > speedGateMps (6.0):
+10. if not settings.includeVehicles and ((speedSmooth != null and speedSmooth > speedGateMps (6.0)) or driving):
        streak = {}; return none('speed') with plan.
+    Nothing is marked told while quiet, so a place passed while driving can still be told later on foot.
 11. candidates: box = box(f, decisionBoxM (350)); for each record in the box:
        a. eligible(record)                                  (section 4.5, cheap: no database read)
        b. r = radius(record)                                (section 4.6)
@@ -707,7 +721,7 @@ The initial plan when exploring starts is level 1 (`startPlan`, also when explor
 
 | Name | Value | Used in |
 |---|---|---|
-| `policyVersion` | 1 | fixtures and `Capabilities.engineVersion` |
+| `policyVersion` | 2 (1 until the driving latch, trips.md 6.2) | fixtures and `Capabilities.engineVersion` |
 | `requiredDisclosureVersion` | 1 | `start` |
 | `fixMaxAccuracyM` | 60 | step 2 |
 | `fixTrustedAccuracyM` | 25 | step 13 |
@@ -726,6 +740,9 @@ The initial plan when exploring starts is level 1 (`startPlan`, also when explor
 | `speedGateMps` | 6.0 | step 10 |
 | `speedSmoothAlpha` | 0.5 | step 5 |
 | `speedResetGapMs` | 120000 | step 5 |
+| `drivingLatchMps` | 11.0 (about 25 mph) | step 5b |
+| `drivingExitMps` | 2.5 (walking pace) | step 5b |
+| `drivingExitHoldMs` | 120000 | step 5b |
 | `jumpSpeedMps`, `jumpWindowMs`, `jumpAgreeM`, `jumpAgreeWindowMs` | 55, 20000, 100, 60000 | step 4 |
 | `quietDefault` | 1320 to 420 minutes | settings default |
 | `stationaryMoveM`, `stationaryAfterMs` | 50, 180000 | step 7 |
@@ -753,7 +770,10 @@ core/fixtures/alerts/
   policy.json            the constants of 4.8 (read by the policy tests in both languages)
   README.md              one paragraph: how to read and regenerate
   traces/*.json          one scenario each (format below)
-  gen/*.mjs              the generators that wrote traces/ (run by hand; tests never run them)
+  gen/*.mjs              the generators that wrote traces/ (run by hand; the engines' tests never run them). The
+                         traces before policy version 2 were written by hand; gen/driving.mjs writes the seven
+                         driving traces (trips.md 6.3), and gen/driving.test.mjs (node --test) checks that it still
+                         writes exactly the committed files
   walks/*.walk.json      emulator walks (section 12.4)
 ```
 
@@ -764,7 +784,7 @@ Format (`format: 1`). Every fix and every expectation is written out in full; a 
   "format": 1,
   "name": "walk-past-well",
   "about": "One buzz when the person walks past a well; no repeat at the boundary.",
-  "policyVersion": 1,
+  "policyVersion": 2,
   "startWall": "2026-06-14T10:00:00Z",
   "utcOffsetMin": 60,
   "settings": { "units": "mi", "onlyUnvisited": true },
@@ -859,6 +879,17 @@ Required traces (file name, what it proves), each with the named test on both si
 | `silence-drawer` | Bursts that find nothing double the wait to a 10-minute cap; a slower level is taken with no further position; standing still keeps the wait long; moving 50 m resets it; a coarse position counts, an unknown-accuracy one does not. |
 | `coarse-drawer` | One precise position 289 m from a well, then only 80 m Wi-Fi positions from where the phone lies: one burst of 120 s, then S and a try every 12 minutes; a coarse position 200 m on asks for high accuracy at once; level 0 held by a precise position ends after 120 s with no position (rule 6d, rule 7). |
 | `coarse-then-silence` | One 900 m cell position 800 m from a well, then nothing, or another mast's position within the two accuracies: high accuracy at most 2 minutes in 12, and a timer always due; with the alarms late, such a position starts and ends the burst on time (rule 7, 8.3). |
+| `driving-lights` | 13 m/s, then 60 s stopped 40 m from a place, then on at 13 m/s: no alert (step 5b). |
+| `driving-park-walk` | 13 m/s, stop, walk at 1.3 m/s past a place: none 100 s after slowing, an alert 120 s after. |
+| `driving-gap` | 13 m/s, no fixes for 10 minutes, then a trusted walking fix inside a radius: an alert. |
+| `driving-queue` | 13 m/s, then 3 minutes at 1 to 4 m/s: quiet throughout (a smoothed speed above 2.5 starts the hold again). |
+| `cycle-no-latch` | 5.5 m/s with stops: alerts as before the latch; 7 m/s: none; back at 5.5 m/s: alerts at once. |
+| `cycle-descent` | 12 m/s for 30 s, then 5 m/s past a place 60 s later: none (latched). |
+| `vehicles-allowed` | `includeVehicles: true`: the latch changes nothing; alerts at 13 m/s, at a stop and on foot at once. |
+
+The seven driving traces (policy version 2) are written by `gen/driving.mjs`, which states every speed it gives and
+works out the smoothed speed and the latch itself (not by running an engine) to write each expected reason; it refuses
+to write a trace in which a smoothed speed comes within 0.05 m/s of 2.5, 6 or 11.
 
 ## 5. What the native side reads
 
@@ -1632,7 +1663,8 @@ after review round 2 (9 December 2026) did differently from the sections above, 
 - The 0.5 m margin rule is read as the distance from a fix's distance to the nearest half-metre point where the shown
   text changes, because whole-metre rounding is never 0.5 m from a half-metre boundary; the plan band edges keep the
   same 0.5 m.
-- Tests sit beside the code (`core/src/alerts/*.test.ts`). The trace fixtures are hand-written (no `gen/` folder) and
+- Tests sit beside the code (`core/src/alerts/*.test.ts`). The trace fixtures of policy version 1 are hand-written
+  (the seven driving traces of version 2 come from `gen/driving.mjs`, 4.9) and
   emulator walks live with the emulator scenarios (12.4); a step may carry a note, a null coordinate means NaN, and
   `index.json` lists the traces.
 - Kotlin: `PointIndex.forEachInBox` takes a visitor with primitive parameters so a search makes no object per record
