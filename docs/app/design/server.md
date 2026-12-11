@@ -302,12 +302,12 @@ transaction, so a failure in one does not stop the rest. After the steps it runs
 | `blocked_emails` | older than 365 days deleted | |
 | `suggestions` | `declined` older than 180 days deleted | |
 | `photos` | only while `PHOTOS_ENABLED=1`: `pending` older than 90 days becomes `expired` (position and disk cleared, files deleted after the commit); `removed` rows deleted 30 days after their removal | One reviewer; nothing waits for ever. Other phones of the author learn of a removal meanwhile (`photos.md` 6.3). |
-| `photo_flags` | only while `PHOTOS_ENABLED=1`: decided (`kept`, `taken_down`) older than 180 days after the decision deleted; open ones kept | The privacy notice's promise for reports of photos. |
+| `photo_flags` | only while `PHOTOS_ENABLED=1`: an open report of a photo no longer accepted is closed (`taken_down`, `decided_at` the time of the prune); decided (`kept`, `taken_down`) older than 180 days after the decision deleted; open ones of accepted photos kept; then the hidden mark of every hidden or reported photo is worked out again (`internal/hiding`) | The privacy notice's promise for reports of photos; nothing missed stays hidden. |
 | `PHOTO_DIR/files` | only while `PHOTOS_ENABLED=1`: a copy whose key has no `pending` or `accepted` row, and a half-written `.w-*`, deleted once over an hour old (file time, wall clock) | A delete that failed after a decision, or a crash between writing the copies and storing the row; the hour keeps an upload in flight safe. |
 | `PHOTO_DIR/tmp` | files older than an hour deleted at start (`Run`) and by the daily prune | An upload's temporary file lives only while its request runs. |
 | `proposals` | only while `PLACES_ENABLED=1`: `pending` older than 90 days becomes `expired` (`decided_at` the time of the prune); nothing is deleted by age | One reviewer; nothing waits for ever. The sender keeps seeing it with its state (`new-places.md` 4.6). |
 | `comments` | only while `COMMENTS_ENABLED=1`: `pending` older than 90 days becomes `expired` (`decided_at` the time of the prune; the text kept for the writer); `removed` rows deleted 30 days after their removal | One reviewer; nothing waits for ever. The writer's other phones learn of a removal meanwhile (`comments.md` 4.7). |
-| `comment_flags` | only while `COMMENTS_ENABLED=1`: decided (`kept`, `taken_down`) older than 180 days after the decision deleted; open ones kept | The privacy notice's promise for reports of comments. |
+| `comment_flags` | only while `COMMENTS_ENABLED=1`: an open report of a comment no longer accepted is closed (`taken_down`, `decided_at` the time of the prune); decided (`kept`, `taken_down`) older than 180 days after the decision deleted; open ones of accepted comments kept; then the hidden mark of every hidden or reported comment is worked out again (`internal/hiding`) | The privacy notice's promise for reports of comments; nothing missed stays hidden. |
 | `export_batches`, `corrections` | kept | Public in git once applied. |
 | `meta` rows `review_notice_*` | kept (four rows, six while photos are on, one more while places are on, two more while comments are on, overwritten in place) | The review notice's state (8.6): times and server numbers, nothing about a person. |
 | `sync_items` | tombstones kept for the account's life | Needed so a deletion is remembered after weeks offline. |
@@ -774,15 +774,16 @@ Never stored: the phone's track, or its position except as a proposed place posi
    batches kept). Whatever `PLACES_ENABLED` is. E21's `removed` is unchanged.
 3c. Delete the `comment_flags` made by its devices and every `comments` row of it, accepted ones too (the reports of its
    comments follow by `ON DELETE CASCADE`), `comments.md` 4.7 and decision I-51. Whatever `COMMENTS_ENABLED` is. E21's
-   `removed` is unchanged. A comment of another person hidden by reports that included this account's devices stays hidden
-   until the reviewer decides, as for photos.
+   `removed` is unchanged.
+3d. Work out the hidden mark of every photo and comment that is hidden or reported again (package `internal/hiding`): an item
+   of another person hidden by reports that included this account's devices is shown again unless three other accounts still
+   report it; its remaining reports stay on the reported list (finding S3 of the review of 10 December 2026).
 4. Delete its devices, its `logins` (by `user_id` or by email), its `deletions`, `web_sessions`, `sync_items`, `reports` (parts follow), and its `suggestions` unless `accepted` or `done`, which have `user_id` set to NULL and `contact_ok` set to 0.
 5. `UPDATE report_parts SET decided_by = NULL` for decisions it made as a reviewer (by `ON DELETE SET NULL`).
 6. Delete the `users` row.
 7. After commit, recompute the remembered places, and (while `PHOTOS_ENABLED=1`) delete the files of the remembered photos; a
    file whose delete fails, or one left while photos were off, goes with the daily prune's orphan sweep. E21's `removed` is
-   unchanged (it does not count photos). A photo hidden by reports that included this account's devices stays hidden until the
-   reviewer decides.
+   unchanged (it does not count photos).
 
 **Survives without a link to the person:** corrections already accepted (and any already applied to the public map, which cannot be recalled from git history), the export batches, an accepted data-source suggestion's text,
 backups for up to 14 days, and log lines for up to 14 days (they hold a device id, not an address). **Removed at once:** everything else in the table above. The deletion page and the notice say this in these words.
@@ -1236,7 +1237,10 @@ use the wall clock (file times), not the injected one.
 **Comments (`comments.md` build steps 2 and 3, 10 December 2026).** Package `internal/comments`; handlers
 `api/comments.go` (E45 to E49) and `api/comment_review.go` (E50 to E52); the page `web/review_comments.go`. The text is
 held to a report's note by the same functions (`reports.CleanText`, `HasControl`, `TextFlags`), the credit to a photo's
-(`photo.CreditOK`), the duplicate rule to a place's fold (`places.Fold`), and hiding to `photo.HideAt`: none is copied.
+(`photo.CreditOK`), the duplicate rule to a place's fold (`places.Fold`), and hiding to package `internal/hiding`, the one
+rule of photos and comments (11 December 2026, replacing three devices: three different accounts' open reports, neither
+muted nor the store reviewer's, and not already kept; worked out again at every report, keep and its undo, account deletion,
+mute and unmute, and by the daily prune, which also closes any open report of an item no longer accepted): none is copied.
 E46's `author` and E33's are one function, `Server.publicAuthor`; E34 and E49 read their body with one function,
 `readFlagBody`, and share the limiter `flag_device`. The limits are counted in the insert's transaction, in the order
 of `comments.md` 4.4's table: per day, waiting, on one place, in all, then the duplicate. A comment id is unique per

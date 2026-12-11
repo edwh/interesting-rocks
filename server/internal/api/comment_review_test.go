@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -59,7 +60,11 @@ func decideComment(t *testing.T, h *testutil.Harness, rv testutil.Device, key, d
 	return r.JSON()
 }
 
-// flagFrom reports a comment from n new devices.
+// reporters numbers the accounts flagFrom makes.
+var reporters atomic.Int64
+
+// flagFrom reports a comment from n new devices, each signed in to an account of its own (so that three of them hide
+// it, by the rule of package hiding).
 func flagFrom(t *testing.T, h *testutil.Harness, key string, n int, reason, note string) {
 	t.Helper()
 	for i := 0; i < n; i++ {
@@ -67,7 +72,9 @@ func flagFrom(t *testing.T, h *testutil.Harness, key string, n int, reason, note
 		if note != "" {
 			body["note"] = note
 		}
-		if r := flagComment(h, h.NewDevice(), key, body); r.Status != 200 {
+		d := h.NewDevice()
+		h.SignIn(d, fmt.Sprintf("reporter-%d@example.org", reporters.Add(1)))
+		if r := flagComment(h, d, key, body); r.Status != 200 {
 			t.Fatalf("report: %d %s", r.Status, r.Raw)
 		}
 	}
@@ -393,7 +400,7 @@ func TestCommentReviewNotice(t *testing.T) {
 }
 
 func TestCommentPrivacy(t *testing.T) {
-	t.Run("SV-COMMENT-12 deleting an account deletes every comment of it, accepted ones too, and the reports its devices made; another's comment it reported stays as it was [REQ-22][REQ-14]", func(t *testing.T) {
+	t.Run("SV-COMMENT-12 deleting an account deletes every comment of it, accepted ones too, and the reports its devices made; another's comment it reported stays, its hidden mark worked out again [REQ-22][REQ-14]", func(t *testing.T) {
 		h, rv := commentReviewHarness(t)
 		a := rkAccount(h, alice)
 		b := rkAccount(h, bob)
@@ -435,8 +442,10 @@ func TestCommentPrivacy(t *testing.T) {
 		if n := h.SQLInt("SELECT count(*) FROM comment_flags"); n != 2 {
 			t.Fatalf("%d reports left, want the two of other devices on bob's", n)
 		}
-		if n := h.SQLInt("SELECT hidden FROM comments WHERE key = ?", kb); n != 1 {
-			t.Fatal("bob's comment, hidden by three reports, is shown again before the reviewer decides")
+		// Two accounts' reports are left: the mark is worked out again and the comment is shown, its reports still
+		// waiting for the reviewer (finding S3 of the review of 10 December 2026).
+		if n := h.SQLInt("SELECT hidden FROM comments WHERE key = ?", kb); n != 0 {
+			t.Fatal("bob's comment stays hidden by reports that no longer exist")
 		}
 		if l := myComments(t, h, b.Token); len(l) != 1 || l[0].(map[string]any)["text"] != "Bob wrote this." {
 			t.Fatalf("bob's own %v", l)

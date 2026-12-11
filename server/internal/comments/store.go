@@ -8,6 +8,7 @@ import (
 	"math"
 	"time"
 
+	"interestingrocks/internal/hiding"
 	"interestingrocks/internal/photo"
 	"interestingrocks/internal/places"
 	"interestingrocks/internal/reports"
@@ -27,9 +28,6 @@ const (
 	FlagsKept      = 180 * 24 * time.Hour
 	UndoWithin     = 24 * time.Hour
 )
-
-// HideAt is how many devices' open reports hide a comment until it is decided: the photos' number.
-const HideAt = photo.HideAt
 
 // MaxFlagNote is the most characters of the words that may go with a report: the photos' number.
 const MaxFlagNote = photo.MaxFlagNote
@@ -112,14 +110,12 @@ const (
 	qAllOwn    = `SELECT ` + cols + ` FROM comments c WHERE c.user_id = ? ORDER BY c.seq`
 	qOfPlace   = `SELECT ` + cols + ` FROM comments c JOIN users u ON u.id = c.user_id WHERE c.place_id = ? AND ` + public +
 		` ORDER BY c.day DESC, c.seq DESC LIMIT ?`
-	qFlagTarget = `SELECT seq FROM comments WHERE key = ? AND state = 'accepted'`
 )
 
 func init() {
 	for name, q := range map[string]string{
 		"comment.own_by_id": qOwnByID, "comment.by_seq": qBySeq, "comment.by_key": qByKey, "comment.day": qDay, "comment.held": qHeld,
 		"comment.same_place": qSamePlace, "comment.list_own": qListOwn, "comment.all_own": qAllOwn, "comment.of_place": qOfPlace,
-		"comment.flag_target": qFlagTarget,
 	} {
 		store.RegisterQuery(name, q)
 	}
@@ -334,6 +330,9 @@ func Remove(ctx context.Context, db *store.DB, now time.Time, userID int64, id s
 			now.Unix(), old.Seq); e != nil {
 			return e
 		}
+		if e := hiding.Comments.SettleTx(ctx, tx, now, old.Seq); e != nil {
+			return e
+		}
 		it, e = Scan(tx.QueryRowContext(ctx, qBySeq, old.Seq))
 		return e
 	})
@@ -343,37 +342,14 @@ func Remove(ctx context.Context, db *store.DB, now time.Time, userID int64, id s
 	return it, nil
 }
 
-// Flag records a report of the accepted comment of key by a device, in one transaction, and hides the comment once
-// HideAt devices have open reports on it. A device's second report of the same comment changes nothing (created is
-// false), whatever state its first is in. ErrNotFound when no accepted comment has the key.
+// Flag records a report of the accepted comment of key by a device, in one transaction, and works the comment's
+// hidden mark out again by the rule shared with photos (package hiding). A device's second report of the same
+// comment changes nothing (created is false), whatever state its first is in. ErrNotFound when no accepted comment
+// has the key.
 func Flag(ctx context.Context, db *store.DB, now time.Time, key, deviceID, reason string, note *string) (created bool, err error) {
-	err = db.Tx(ctx, func(tx *sql.Tx) error {
-		var seq int64
-		if e := tx.QueryRowContext(ctx, qFlagTarget, key).Scan(&seq); errors.Is(e, sql.ErrNoRows) {
-			return ErrNotFound
-		} else if e != nil {
-			return e
-		}
-		var n any
-		if note != nil && *note != "" {
-			n = *note
-		}
-		res, e := tx.ExecContext(ctx, `INSERT INTO comment_flags(comment_seq, device_id, reason, note, created_at) VALUES (?, ?, ?, ?, ?)
-			ON CONFLICT(comment_seq, device_id) DO NOTHING`, seq, deviceID, reason, n, now.Unix())
-		if e != nil {
-			return e
-		}
-		k, e := res.RowsAffected()
-		if e != nil || k == 0 {
-			return e
-		}
-		created = true
-		_, e = tx.ExecContext(ctx, `UPDATE comments SET hidden = 1 WHERE seq = ? AND hidden = 0
-			AND (SELECT count(*) FROM comment_flags WHERE comment_seq = ? AND state = 'open') >= ?`, seq, seq, HideAt)
-		return e
-	})
-	if err != nil && !errors.Is(err, ErrNotFound) {
-		err = fmt.Errorf("comments: flag: %w", err)
+	created, err = hiding.Comments.Report(ctx, db, now, key, deviceID, reason, note)
+	if errors.Is(err, hiding.ErrNotFound) {
+		return false, ErrNotFound
 	}
 	return created, err
 }
@@ -392,8 +368,9 @@ func DeleteAccountTx(ctx context.Context, tx *sql.Tx, userID int64) (deleted int
 }
 
 // Prune is the daily comments step (section 4.7), in one transaction: pending older than PendingKept becomes expired
-// (decided_at the time of the prune); removed rows go RemovedKeptFor after their removal; decided reports of comments
-// go FlagsKept after their decision.
+// (decided_at the time of the prune); removed rows go RemovedKeptFor after their removal; open reports of a comment no
+// longer accepted are closed and the hidden mark of every hidden or reported comment is worked out again (package
+// hiding); decided reports of comments go FlagsKept after their decision.
 func Prune(ctx context.Context, db *store.DB, now time.Time) (expired, removed, flags int64, err error) {
 	err = db.Tx(ctx, func(tx *sql.Tx) error {
 		n := func(r sql.Result, e error) (int64, error) {
@@ -408,6 +385,12 @@ func Prune(ctx context.Context, db *store.DB, now time.Time) (expired, removed, 
 			return e
 		}
 		if removed, e = n(tx.ExecContext(ctx, `DELETE FROM comments WHERE state = 'removed' AND decided_at < ?`, now.Add(-RemovedKeptFor).Unix())); e != nil {
+			return e
+		}
+		if _, e = hiding.Comments.CloseOrphans(ctx, tx, now.Unix(), 0); e != nil {
+			return e
+		}
+		if _, e = hiding.Comments.All(ctx, tx); e != nil {
 			return e
 		}
 		flags, e = n(tx.ExecContext(ctx, `DELETE FROM comment_flags WHERE state <> 'open' AND decided_at < ?`, now.Add(-FlagsKept).Unix()))

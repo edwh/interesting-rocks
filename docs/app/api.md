@@ -1074,8 +1074,13 @@ counts), else 429. Body (at most 4 KB): `{ "reason": "offensive", "note": "Rude 
 
 200 `{ "ok": true }` for any `key` of an accepted photo, hidden or not; 404 otherwise, the same for every reason (pending,
 decided, removed, unknown, malformed). One report per device and photo: a repeat is 200 and changes nothing, whatever became
-of the first. When three devices have open reports on a photo it is hidden (E33 and E35 leave it out) until the reviewer
-decides: keep shows it again, take down deletes it (E37). Tests: SV-PHOTO-14.
+of the first. Every report, signed in or not, is stored and reaches the reviewer. A photo is hidden (E33 and E35 leave it
+out) only while devices signed in to at least three different accounts, neither muted nor the store reviewer's, have open
+reports on it (the account a device is signed in to when the count is taken), and only if the reviewer has not already kept
+it: a kept photo is not hidden again by later reports, which still reach the reviewer. The mark is worked out again at
+every report, keep and its undo, account deletion, mute and unmute, and by the daily prune. Keep shows it again, take down
+deletes it (E37). When a photo leaves the accepted state its open reports are closed with the time, so the 180-day rule
+deletes them. Tests: SV-PHOTO-14, SV-PHOTO-30 to SV-PHOTO-33.
 
 ### 18.8 E36 `GET /v1/review/photos?cursor=&limit=` and `GET /v1/review/flags`
 
@@ -1110,7 +1115,7 @@ Reviewer. One decision a request: `{ "key": "Jm3x9Qe2kTzA1bC4dE5fGh", "decision"
 | `reject` | `pending` | `rejected`; `reason` required: `blurry`, `other_place`, `people`, `private`, `rules`, `copy`, `duplicate`. Position cleared, files deleted. |
 | `keep` | `accepted` with open reports | The reports are answered kept; the photo is shown again. |
 | `take_down` | `accepted` | `taken_down`; its open reports are answered so; position cleared, files deleted. |
-| `undo` | `accepted` | The latest accept or keep, if within 24 hours: an accept goes back to `pending`; a keep reopens its reports (hidden again when three devices still report it). A reject or a take-down cannot be undone: the files are gone. |
+| `undo` | `accepted` | The latest accept or keep, if within 24 hours: an accept goes back to `pending` (its open reports closed); a keep reopens its reports (hidden again when E34's rule holds). A reject or a take-down cannot be undone: the files are gone. |
 
 Response 200 `{ "key": "…", "state": "rejected", "reason": "blurry", "hidden": false }`, or 200 `{ "key": "…", "error": "…" }` with an
 item error and nothing changed: `not_found`, `not_pending` (not in a state the decision applies to), `bad_decision`, `bad_reason`,
@@ -1376,9 +1381,11 @@ Device (no account needed); limit `flag_device`, the one limiter of E34: 10 repo
 together. Body at most 4 KB: `{ "reason": "spam", "note": "…" }`. `reason` is one of `offensive`, `private`, `spam`, `misleading`,
 `unlawful`, `other` (missing 400, else 422 `bad_value`); `note` is optional, cleaned, at most 300 characters (`bad_length`) and
 with no control, direction-changing or invisible character (`control_char`), exactly as E34's. One report per device and
-comment: a repeat is 200 and changes nothing. When three devices have open reports on a comment it is hidden from everyone until
-the reviewer decides. 200 `{ "ok": true }` for the key of any accepted comment, hidden or not; any other key (unknown, pending,
-rejected, removed, taken down) is 404 with the same body. Tests: SV-COMMENT-07.
+comment: a repeat is 200 and changes nothing. A comment is hidden from everyone until the reviewer decides by E34's rule, the
+same for photos and comments: open reports from devices signed in to at least three different accounts, neither muted nor the
+store reviewer's, and not already kept. When a comment leaves the accepted state its open reports are closed with the time.
+200 `{ "ok": true }` for the key of any accepted comment, hidden or not; any other key (unknown, pending, rejected, removed,
+taken down) is 404 with the same body. Tests: SV-COMMENT-07, SV-COMMENT-15, SV-COMMENT-16.
 
 ### 20.6 E50 `GET /v1/review/comments?cursor=&limit=` and `GET /v1/review/comment-flags`
 
@@ -1399,7 +1406,8 @@ web address, an email address or a phone number found in the text (`url`, `email
 `GET /v1/review/comment-flags`: accepted comments with open reports, one entry a comment, the longest waiting first, at most 100,
 `{ "comments": [ <the item above> + { "devices": 3, "reasons": ["offensive", "private"], "notes": ["…"], "firstDay": "2026-12-08",
 "latestDay": "2026-12-09" } ] }`: how many devices reported it, the reasons given (each once, in E49's order), the words typed,
-and the days of the first and the latest report; `hidden` is true once three devices' reports hide it. Tests: SV-COMMENT-08.
+and the days of the first and the latest report; `hidden` is true while E49's rule hides it (three accounts' reports). Tests:
+SV-COMMENT-08.
 
 ### 20.7 E51 `POST /v1/review/comments/decisions`
 
@@ -1413,7 +1421,7 @@ field).
 | `reject` | `pending` | `rejected`; `reason` required (`bad_reason`): `personal`, `offensive`, `advert`, `off_topic`, `unsafe`, `copied`, `rules`. The writer sees the reason (E47) and keeps the text. |
 | `keep` | `accepted` with open reports | The open reports are answered kept and the comment is shown again. |
 | `take_down` | `accepted` | `taken_down`, its open reports answered so; out of E46 at once; the writer keeps the text. |
-| `undo` | `accepted` or `rejected` | The latest accept, keep or reject of the comment, within 24 hours: an accept or a reject back to `pending` (the reason goes), a keep's reports open again (and the comment hidden again while three devices report it). Otherwise `cannot_undo`. A take-down cannot be undone. |
+| `undo` | `accepted` or `rejected` | The latest accept, keep or reject of the comment, within 24 hours: an accept or a reject back to `pending` (the reason goes; an accept's open reports closed), a keep's reports open again (and the comment hidden again while E49's rule holds). Otherwise `cannot_undo`. A take-down cannot be undone. |
 
 Response 200 `{ "key": "…", "state": "rejected", "reason": "personal", "hidden": false }`, or 200 `{ "key": "…", "error": "…" }`
 with an item error and nothing changed: `not_found`, `not_pending` (not in a state the decision applies to), `bad_decision`,

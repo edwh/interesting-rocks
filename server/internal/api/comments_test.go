@@ -890,7 +890,7 @@ func flagComment(h *testutil.Harness, d testutil.Device, key string, body any) *
 }
 
 func TestComments_Flags(t *testing.T) {
-	t.Run("SV-COMMENT-07 E49: one report per device and comment; three devices hide it; 200 for any accepted comment, hidden or not; 404 for anything else; the body's rules [REQ-22]", func(t *testing.T) {
+	t.Run("SV-COMMENT-07 E49: one report per device and comment; devices of three accounts hide it; 200 for any accepted comment, hidden or not; 404 for anything else; the body's rules [REQ-22]", func(t *testing.T) {
 		h := commentsOn(t, testutil.Unlimited())
 		d := rkAccount(h, alice)
 		for i := 1; i <= 2; i++ {
@@ -902,7 +902,7 @@ func TestComments_Flags(t *testing.T) {
 		var key, pending string
 		h.DB.R.QueryRow("SELECT key FROM comments WHERE id = ?", commentID(1)).Scan(&key)
 		h.DB.R.QueryRow("SELECT key FROM comments WHERE id = ?", commentID(2)).Scan(&pending)
-		devs := []testutil.Device{h.NewDevice(), h.NewDevice(), d}
+		devs := []testutil.Device{rkAccount(h, "r1@example.org"), rkAccount(h, "r2@example.org"), d} // three accounts (package hiding)
 		r := flagComment(h, devs[0], key, map[string]any{"reason": "spam", "note": "  Selling   \n"})
 		if r.Status != 200 || string(r.Raw) != `{"ok":true}`+"\n" && string(r.Raw) != `{"ok":true}` {
 			t.Fatalf("report %d %s", r.Status, r.Raw)

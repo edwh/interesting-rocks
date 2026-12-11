@@ -17,6 +17,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"interestingrocks/internal/hiding"
 	"interestingrocks/internal/photo"
 	"interestingrocks/internal/reports"
 	"interestingrocks/internal/tokens"
@@ -54,8 +55,9 @@ func init() {
 }
 
 // prunePhotos is the daily photo step of the prune (photos.md 6.1 and 6.3, design server.md 3.4): photos pending for
-// 90 days become expired and their files go; removed rows go 30 days after their removal; decided reports of photos
-// go after 180 days; then any file no pending or accepted row keeps (a delete that failed, a crash between a write
+// 90 days become expired and their files go; removed rows go 30 days after their removal; open reports of a photo no
+// longer accepted are closed and the hidden mark of every hidden or reported photo is worked out again (package
+// hiding); decided reports of photos go after 180 days; then any file no pending or accepted row keeps (a delete that failed, a crash between a write
 // and its row) and any upload left in PHOTO_DIR/tmp, each over an hour old. Each part runs whatever the others did.
 func (s *Server) prunePhotos(ctx context.Context) error {
 	now := s.Clock.Now()
@@ -66,6 +68,10 @@ func (s *Server) prunePhotos(ctx context.Context) error {
 	}
 	s.deletePhotoFiles("prune", expired...)
 	removed, err := photo.PruneRemoved(ctx, s.DB, now)
+	if err != nil {
+		errs = append(errs, err)
+	}
+	closed, rehidden, err := hiding.Photos.Daily(ctx, s.DB, now)
 	if err != nil {
 		errs = append(errs, err)
 	}
@@ -82,7 +88,7 @@ func (s *Server) prunePhotos(ctx context.Context) error {
 	}
 	tmp := photo.SweepTmp(filepath.Join(s.Cfg.PhotoDir, "tmp"), time.Now(), time.Hour)
 	s.log.Info("pruned", "step", "photos", "expired", len(expired), "removed_rows", removed, "flags", flags,
-		"orphan_files", orphans, "orphan_failed", failed, "tmp_files", tmp)
+		"flags_closed", closed, "hidden_changed", rehidden, "orphan_files", orphans, "orphan_failed", failed, "tmp_files", tmp)
 	return errors.Join(errs...)
 }
 
@@ -453,6 +459,10 @@ func (p *photoAPI) remove(w http.ResponseWriter, r *http.Request) {
 	if hadFiles {
 		p.deleteFiles(r, it.Key)
 	}
+	// A removed photo keeps no open report (package hiding); a failure here is put right by the daily prune.
+	if err := hiding.Photos.Settle(r.Context(), p.s.DB, p.s.Clock.Now(), it.Seq); err != nil {
+		p.s.log.Error("reports of a removed photo not closed", "req", RequestID(r.Context()), "err", err.Error())
+	}
 	WriteJSON(w, http.StatusOK, map[string]any{"photo": p.own(it)})
 }
 
@@ -541,8 +551,8 @@ func readFlagBody(r *http.Request, reasons []string) (reason string, note *strin
 }
 
 // flag is E34: a device, signed in or not, reports an accepted photo. One report per device and photo (a repeat is
-// 200 and changes nothing); three devices' open reports hide the photo until the reviewer decides. 404 for any key
-// that is not an accepted photo, the same for every reason.
+// 200 and changes nothing); open reports from devices of three different accounts hide the photo until the reviewer
+// decides (package hiding). 404 for any key that is not an accepted photo, the same for every reason.
 func (p *photoAPI) flag(w http.ResponseWriter, r *http.Request) {
 	dev, _ := DeviceFrom(r.Context())
 	key := r.PathValue("key")
@@ -555,9 +565,9 @@ func (p *photoAPI) flag(w http.ResponseWriter, r *http.Request) {
 		p.s.WriteError(w, r, err)
 		return
 	}
-	_, err = photo.Flag(r.Context(), p.s.DB, p.s.Clock.Now(), key, dev.ID, reason, note)
+	_, err = hiding.Photos.Report(r.Context(), p.s.DB, p.s.Clock.Now(), key, dev.ID, reason, note)
 	switch {
-	case errors.Is(err, photo.ErrNotFound):
+	case errors.Is(err, hiding.ErrNotFound):
 		p.s.WriteError(w, r, NotFound())
 	case err != nil:
 		p.s.WriteError(w, r, err)

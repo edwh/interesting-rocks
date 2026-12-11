@@ -20,6 +20,7 @@ import (
 
 	"interestingrocks/internal/auth"
 	"interestingrocks/internal/comments"
+	"interestingrocks/internal/hiding"
 	proposals "interestingrocks/internal/places"
 	"interestingrocks/internal/store"
 	"interestingrocks/internal/tokens"
@@ -230,6 +231,11 @@ func DeleteAccountTx(ctx context.Context, tx *sql.Tx, secret []byte, userID int6
 	// Comments (comments.md 4.7, step 3c of server.md 10.2, decision I-51): every comment of the account, accepted
 	// ones too, and the reports of comments its devices made, before the devices go.
 	if rm.Comments, err = comments.DeleteAccountTx(ctx, tx, userID); err != nil {
+		return rm, nil, nil, err
+	}
+	// Its devices' reports of photos and comments are gone: the hidden mark of every item is worked out again, so
+	// nothing stays hidden by reports that no longer exist (package hiding; finding S3 of the review of 10 December).
+	if _, err := hiding.Everything(ctx, tx); err != nil {
 		return rm, nil, nil, err
 	}
 	if rm.Devices, err = affected(tx.ExecContext(ctx, "DELETE FROM devices WHERE user_id = ?", userID)); err != nil {
