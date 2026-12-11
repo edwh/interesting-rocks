@@ -23,7 +23,7 @@ pushed as `main` of the private repository (remote `app`). No advertisement is s
 approved the firm's advertising account, and until it does its consent kit offers no form for the app, so the app
 asks Google for nothing and the strip shows the app's own line.
 
-## Where it stands now (11 December, 09:20)
+## Where it stands now (11 December, 11:03)
 
 **Version 0.7.0 ("Quiet when I am driving") is on Google Play since 07:08 on 11 December and with Apple for
 review since 06:59** (item 3b of "Next" below; `requirements.md`, reading 37; decision I-63). Google Play:
@@ -432,16 +432,16 @@ the browser was signed out, and is not to be started again until the owner has s
      scenarios are `scripts/app/emulator/em-trip.mjs` on the branch `trips-fix2`; `trips-fix-phone` is mending the
      faults there (mended at 09:20: five commits to eca669d on `trips-fix2`; the emulator scenarios are still to be
      run again). TalkBack could not be shown on the emulator and is left for a real phone.
-   - **SUSPECTED FAULT IN THE RELEASED APP, being proved** (09:20): the same mechanism is in released screens. A
-     full-height layer keeps the map inert for as long as it is mounted (`useModalFocus`), and the visit log and
-     Add a place only HIDE their layer while the person chooses a spot on the map. So in "choose on the map" for a
-     visit log's corrected position (released since the first public version) and in "change where" on Add a
-     place's form (since 0.5.0), the map probably cannot be moved by touch; "Use my position" and Add a place's
-     first choice from the Menu are not affected. Read in the code by the lead session; not yet seen on a device;
-     no test moves the map in pick mode. The builder `pick-fix` (branch `pick-fix` from the released line, checkout
-     `goldsworthy-map-release`) proves it on the emulator first (EM-PICK-01), mends it at the root with a browser
-     test that drags the map, and records it in `reviews/review-7-choose-on-the-map.md`. If real: release as
-     0.7.1 (Google Play at once; the App Store after 0.7.0's review ends; one more Mac run).
+   - **Review 7's mend is version 0.7.1** (`reviews/review-7-choose-on-the-map.md`): the fault was real. In "Choose
+     on the map" from Log a visit (since 0.3.0 in production, from the card and from Which way?) and from Add a
+     place's "Change" (since 0.5.0) the map could not be moved. Proved on the emulator (EM-PICK-01), mended at the
+     root (every layer under pick mode steps aside until it closes), with browser tests that drag the map. The whole
+     gate passed on f0ca34f at 10:31; the signed release passed a five-step check on the emulator; **Google Play
+     published 0.7.1 at 11:01 on 11 December** (production and open testing, 178 countries; nothing raised;
+     `play-release.md`). iPhone: build 70100.376 (the seventeenth Mac run) is with the TestFlight testers and Apple's
+     beta review; it goes to the App Store once Apple has finished with 0.7.0 (still waiting for review at 11:03).
+     The live server stays at 0.7.0: nothing of the server changed. Seen in the screenshots, not new: at pick mode's
+     close zoom the map first draws blurry overzoomed tiles until it is moved.
    - **Trips proper** are built on the branch `trips-fix` (a checkout of its own; it holds the branch `trips-build`
      and the fixes; nothing of it ships before the trips release): steps 4 to 10 of the plan are done (words and
      recorded routes, the rules, the router's queue and `routing.json`, the kept trip and controller, the screens,
