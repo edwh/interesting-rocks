@@ -20,8 +20,9 @@ operator's own, when they were found.
 | What people are told about their data, against what the code does | P1 to P10 | P1, P2 |
 | The phone: what it keeps, queues, sends and shows | A1 to A7 | A1, A2 (P1), A3 (P2) |
 
-State of each finding: at the end of its entry. "In hand" names the fixer's branch; the commit is written in when it
-is merged.
+State of each finding: at the end of its entry, with the commit that mended it and the tests that failed before it.
+All four branches were merged by 01:05 UTC on 11 December 2026; two findings (S7, S8) are accepted as they are and
+said (decision I-62).
 
 ## The server
 
@@ -81,7 +82,10 @@ is merged.
   file 404, the reported list empty, keep answered `not_pending`.
 - Check: confirmed by reading the deletion and every writer of the hidden mark.
 - Mend: with S4, decision I-58.
-- State: in hand (`review4-moderation`).
+- State: fixed in f012e0b (merged at c5f9fb8). One rule for photos and comments in a package of its own (`server/internal/hiding`),
+  worked out again at every report, keep and its undo, account deletion, mute and unmute, and daily. Tests:
+  SV-PHOTO-30 to 32, SV-COMMENT-15; the browser tests BE-PHOTO-04 and BE-COMMENT-04 now show both halves end to
+  end (b076a0b): reports from phones that are not signed in hide nothing; those of three accounts hide.
 
 ### S4 (medium) "Three phones' reports" is three unauthenticated registrations from one client
 
@@ -98,7 +102,7 @@ is merged.
   different accounts (neither muted nor the stores' test account), and only if the owner has not already kept it.
   Every report, signed in or not, still reaches the owner at once on the reported lists and in the notice mail. The
   mark is worked out again at every event that can change it and once a day.
-- State: in hand (`review4-moderation`).
+- State: fixed with S3 in f012e0b (merged at c5f9fb8); the same tests.
 
 ### S5 (medium) Two accounts that stall their uploads block uploads for everybody
 
@@ -127,7 +131,8 @@ is merged.
 - Check: confirmed by reading.
 - Mend: no report can be open on an item that is not accepted; when an item leaves that state its open reports are
   closed, and the prune closes any older ones.
-- State: in hand (`review4-moderation`).
+- State: fixed in f012e0b (merged at c5f9fb8). Tests: SV-PHOTO-33, SV-COMMENT-16. A report closed because its item is no longer
+  shown is kept as taken down (the schema has no other closed state) and deleted 180 days later.
 
 ### S7 (low) A published place's id shows the moment its sender pressed Send
 
@@ -150,7 +155,7 @@ is merged.
   holds more than 20 of an account's, and the owner can mute.
 - Check: confirmed by reading.
 - Decision I-62: accepted as it is; `api.md` says so.
-- State: accepted; `api.md` in hand (`review4-moderation`).
+- State: accepted; `api.md` says so (4e735d5, merged at c5f9fb8).
 
 ### Tried and found sound (the server)
 
@@ -196,7 +201,7 @@ command line beyond the export's field list; the app.
 - Check: confirmed by reading; the app reads the day only if present and shows it nowhere.
 - Mend: the code is how a phone hides a person and stays; the privacy notice now says what it is and what it shows
   (b27bafe). The day is no longer given.
-- State: the notice corrected in b27bafe; the day in hand (`review4-moderation`).
+- State: the notice corrected in b27bafe; the day no longer given since 1ec3459 (merged at c5f9fb8; SV-PHOTO-37).
 
 ### P4 (medium) On a second phone the app says the note of an added place is private when it is published
 
@@ -208,7 +213,8 @@ command line beyond the export's field list; the app.
 - Check: confirmed by reading both sides.
 - Mend: the list gives the version; the card shows the private line only for a known version 1, the public line for
   a known version 2 or later, and neither when it does not know.
-- State: in hand (`review4-moderation` for the list, `review4-app-2` for the card).
+- State: fixed: the list in 1ec3459 (merged at c5f9fb8; SV-PLACE-18), the card in c2f23aa (merged at bf5386a; AU-PLACE-08,
+  CT-PLACE-07).
 
 ### P5 (medium) The phone's removal of a picture's metadata keeps whatever follows the picture in the file
 
@@ -234,7 +240,7 @@ command line beyond the export's field list; the app.
   prunes (they return at once when their feature is off).
 - Check: confirmed by reading.
 - Mend: the deletion of files and the prunes run whatever the switches say.
-- State: in hand (`review4-moderation`).
+- State: fixed in 3a29a69 (merged at c5f9fb8). Tests: SV-PHOTO-34, SV-COMMENT-17.
 
 ### P7 (medium) The download of one's data leaves out the reports one made of photos and comments
 
@@ -243,7 +249,7 @@ command line beyond the export's field list; the app.
   list them).
 - Check: confirmed by reading both functions.
 - Mend: the download lists them, and its page says so.
-- State: in hand (`review4-moderation`).
+- State: fixed in 98b14a7 (merged at c5f9fb8). Tests: SV-PHOTO-35, SV-COMMENT-18.
 
 ### P8 (low) A released place keeps the phone's position as sent and exact times; one sentence was untrue of places put at one's own position
 
@@ -257,7 +263,8 @@ command line beyond the export's field list; the app.
   accuracy, the method, the time of agreement and the time of day it was made. The notice and the rules for places
   now say that only a place put by hand keeps the phone's position unpublished (b27bafe; the rules' row in
   `review4-app-2`).
-- State: the notice corrected in b27bafe; the rest in hand (`review4-moderation`, `review4-app-2`).
+- State: fixed: the notice in b27bafe; the release in 9817f9c and d0698be (merged at c5f9fb8; SV-PLACE-17 and 19; places released
+  before are released again by the new rule at the next daily prune); the rules' row in 0bf74ee (merged at bf5386a).
 
 ### P9 (low) "Goes from our server at once" was true only of the content
 
@@ -266,7 +273,8 @@ command line beyond the export's field list; the app.
 - Check: confirmed by reading.
 - Mend: removing clears the name; the notice now says what is deleted at once, what record is kept for 30 days and
   why, and how long a phone that already had the item may show it (b27bafe).
-- State: the notice corrected in b27bafe; the name in hand (`review4-moderation`).
+- State: fixed: the notice in b27bafe; removing clears the name since ab0dad7 (merged at c5f9fb8; SV-PHOTO-36, SV-COMMENT-19),
+  and the daily prune clears it on rows removed before.
 
 ### P10 (low) Android's backup carries more than "your lists and reports"
 
