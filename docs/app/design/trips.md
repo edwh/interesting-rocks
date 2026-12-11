@@ -49,8 +49,8 @@ Don't let best be enemy of the good." So it is built as two slices, each release
 | D-TRIP-14 | Nothing buzzes in a trip. Trip code has no path to vibration, sound or notifications, and a trip neither starts nor stops exploring. | The owner: "no buzzing alerts". | 21 |
 | D-TRIP-15 | Requests to the router: one at a time, at least 1.1 s apart, POST with `Content-Type: text/plain`, a `User-Agent` header naming the app and a `Referer` header with the app's website, both set by the router adapter, no cookies or credentials, coordinates to 5 decimals; only the coordinates the rules below name are ever sent. | FOSSGIS: one request a second, a User-Agent identifying the application (a library's own is not enough), a referrer where technically possible (section 2.1). On the phone the HTTP port is the native call, which does not carry the web view's agent, so the adapter sets it (section 5.1). | 14, 21 |
 | D-TRIP-16 | Our server takes no part in trips in this version beyond serving `routing.json`. When it hosts or passes on routing, it must not log, keep or forward anything but the request itself, and keeps no coordinates once the answer is sent. | Position never reaches our server (REQ-14). | 14 |
-| D-TRIP-17 | The alert setting is shown as "Quiet when I am driving", on by default (stored as today's `includeVehicles: false`). With it on, the engine is quiet while the smoothed speed is above 6 m/s, as now, and also from the moment it passes 11 m/s until it has stayed at or below 2.5 m/s for 2 minutes (the driving latch). | Fixes alerts at traffic lights, in queues and car parks without a new permission (TR 7). | 12, 21 |
-| D-TRIP-18 | No separate cycling mode: under 13 mph a cyclist gets alerts as a walker does; above it the gate is quiet as today; only a sustained 25 mph latches. | Speed cannot tell a fast cyclist from a slow car; this changes nothing for cyclists today except after a long fast descent. | 12, 21 |
+| D-TRIP-17 | The alert setting is shown as "Quiet when I am driving", on by default (stored as today's `includeVehicles: false`). With it on, the engine is quiet while the smoothed speed is above 6 m/s, as now, and also from the moment the phone has really travelled faster than 11 m/s for 20 seconds until the person has walked 80 m, or 5 minutes have passed since the last such travel (the driving latch, section 6.2, as corrected after review 5: decision I-63). | Fixes alerts at traffic lights, in queues and car parks without a new permission (TR 7). | 12, 21 |
+| D-TRIP-18 | No separate cycling mode: under 13 mph a cyclist gets alerts as a walker does; above it the gate is quiet as today; only a sustained 25 mph latches (20 seconds of net travel, never a burst of a few seconds), and then for 5 minutes at most. | Speed cannot tell a fast cyclist from a slow car; this changes nothing for cyclists today except for five minutes after a long fast descent. | 12, 21 |
 | D-TRIP-19 | No activity recognition, no `ACTIVITY_RECOGNITION` permission, no Android Auto detection in this version. | A dangerous permission, Play services in the alert path and Play's health-data rules, for a small gain over the latch (TR 7.2, 7.3). | 12, 14 |
 | D-TRIP-20 | The privacy notice gains a trip paragraph (section 8). No answer declared to Google Play or to Apple changes, and no permission is new (section 8.2, decision I-57). | Precise location is already declared on both stores as collected, for app functionality, and on Play as shared; the stores' definitions as read on 10 December 2026 add nothing a trip would change. | 14 |
 | D-TRIP-21 | The trip sheet carries the router's credit, the OpenStreetMap credit linked to its copyright page and a "Fix the map" link; Credits lists the router. | FOSSGIS terms and the ODbL (section 2.1, TR 3.3). | 13 |
@@ -388,7 +388,7 @@ Tests:
 |---|---|
 | S-02 Menu | A row after Nearby alerts (still the first row; today's rows are Nearby alerts, Your places, Add a place while `features.places`, My reports, Sign in or Account, Settings): `menu.trip` "Plan a trip", subtitle `menu.trip_sub` "To {name}" when a trip is kept, else `menu.trip_none` "Places along a drive". Shown whatever `routing.json` says (resting still opens Google Maps). |
 | S-08 Place card | A button in the card's actions after Show on map: `card.trip_here` "Trip to here". When the place is in the kept trip's list, a switch row `card.trip_stop` "A stop on my trip". Neither on a proposed place's card (`MyPlaceCard`) nor on a place that has left the map (`card.removed`). |
-| S-16 Nearby alerts | Slice 1 (section 7): the vehicle switch becomes `alerts.vehicle` "Quiet when I am driving", shown on when `includeVehicles` is false; hints `alerts.vehicle_hint_mi` and `alerts.vehicle_hint_km`; a line in the status card, `alerts.status_driving` "Quiet while you seem to be driving. Alerts start again once you have been at walking pace for 2 minutes.", while the engine would answer `speed` now (`quietForSpeed`, section 6.2). The rule "Fast travel" becomes "Quiet when I am driving: default on; quiet above 6 m/s, and from 11 m/s until 2 minutes at 2.5 m/s or less". Slice 2: `alerts.help_trip` "Driving? Plan a trip instead: it lists the places along the way and never buzzes." under the switch's hint, opening the trip sheet. (The first design put it in "the help page"; `ROUTE.ALERTS_HELP` is "If exploring keeps stopping", about battery settings, so it goes where the driving setting is.) |
+| S-16 Nearby alerts | Slice 1 (section 7): the vehicle switch becomes `alerts.vehicle` "Quiet when I am driving", shown on when `includeVehicles` is false; hints `alerts.vehicle_hint_mi` and `alerts.vehicle_hint_km`; a line in the status card, `alerts.status_driving` "Quiet while you seem to be driving. Alerts start again once you have walked a little way.", while the engine would answer `speed` now (`quietForSpeed`, section 6.2). The rule "Fast travel" becomes "Quiet when I am driving: default on; quiet above 6 m/s, and after 20 seconds of travel above 11 m/s until 80 m are walked or 5 minutes have passed (section 6.2)". Slice 2: `alerts.help_trip` "Driving? Plan a trip instead: it lists the places along the way and never buzzes." under the switch's hint, opening the trip sheet. (The first design put it in "the help page"; `ROUTE.ALERTS_HELP` is "If exploring keeps stopping", about battery settings, so it goes where the driving setting is.) |
 | S-21 Credits | A row for the router: its `operator` and `credit` from `routing.json`, and `credits.routes` "Routes from OpenStreetMap data, Open Database Licence 1.0". |
 | Privacy notice | Section 8. |
 
@@ -670,43 +670,88 @@ changes at the update: a person who had "Buzz when I am travelling fast" off see
 
 ### 6.2 The driving latch (alerts.md 4.4, both engines)
 
-New volatile state (empty on every start of the engine, alerts.md 4.3): `driving` (false) and `slowSinceMs` (null).
-New policy constants (alerts.md 4.8, `policy.ts`, `Policy.kt`, `policy.json`): `drivingLatchMps` 11.0,
-`drivingExitMps` 2.5, `drivingExitHoldMs` 120000; `policyVersion` becomes 2 (and with it `engineVersion` in the
-plugin's capabilities and status, and in the browser and fake adapters).
+The rule first built (the smoothed speed over 11 m/s sets it; two minutes at 2.5 m/s or less, or a gap of two minutes
+ending slow, ends it) was reviewed before release and replaced (review 5, `reviews/review-5-quiet-when-driving.md`;
+decision I-63): one bad position latched a walker who had never driven, noise in the speed kept a walker quiet for
+many minutes after a drive, a few seconds above 25 mph latched a cyclist for the rest of the ride, and a car stopped
+for over two minutes buzzed. The rule below judges driving by distance really covered, and being on foot by distance
+really walked.
 
-After step 5 (speed), before step 6:
+Volatile state, empty on every start of the engine and on every start of watching (when exploring starts on
+Android; when the while-open session starts to watch; alerts.md 4.3): `driving` (false), `travelFrom` (a position and
+its elapsed time, or null), `fastSeenMs` (null), `lastFastMs` (null), `walkFrom` (a position, or null), `walkSteps`
+(0). Policy constants (alerts.md 4.8, `policy.ts`, `Policy.kt`, `policy.json`): `drivingLatchMps` 11.0,
+`drivingWindowMs` 20000, `drivingWalkMps` 2.0, `drivingWalkM` 80, `drivingHoldMs` 300000; `policyVersion` is 2 (and
+with it `engineVersion` in the plugin's capabilities and status, and in the browser and fake adapters). The constants
+`drivingExitMps` and `drivingExitHoldMs` of the first build are gone.
+
+After step 5 (speed), before step 6. `prev` is the last accepted fix before `f`; `dt`, `d` and `vInst` are step 4's
+and step 5's (`dt` is null on the first fix and after an accepted jump; `vInst` is the stated speed, else `d / dt`
+when `dt` is between 1 s and `speedResetGapMs`, else null):
 
 ```
-5b. if dt != null and dt > drivingExitHoldMs and (vInst == null or vInst <= drivingExitMps):
-        driving = false; slowSinceMs = null                       (a long gap ending slow: the hold has passed)
-    if speedSmooth != null:
-        if speedSmooth > drivingLatchMps: driving = true; slowSinceMs = null
-        else if driving:
-            if speedSmooth <= drivingExitMps:
-                if slowSinceMs == null: slowSinceMs = f.elapsedMs
-                if f.elapsedMs - slowSinceMs >= drivingExitHoldMs: driving = false; slowSinceMs = null
-            else: slowSinceMs = null
+5b. if dt == null:                                         (no step to judge: the first fix, or an accepted jump)
+        travelFrom = f; fastSeenMs = null; walkFrom = null; walkSteps = 0
+    else:
+        (fast travel: the net speed from travelFrom, once that is at least drivingWindowMs old)
+        if travelFrom == null: travelFrom = prev
+        age = f.elapsedMs - travelFrom.elapsedMs
+        if age >= drivingWindowMs:
+            vNet = distance(travelFrom, f) * 1000 / age
+            if vNet > drivingLatchMps:
+                if (f.speedMps != null and f.speedMps > drivingLatchMps)
+                   or (fastSeenMs != null and f.elapsedMs - fastSeenMs >= drivingWindowMs):
+                    driving = true; lastFastMs = f.elapsedMs
+                    travelFrom = f; fastSeenMs = null; walkFrom = null; walkSteps = 0
+                else if fastSeenMs == null:
+                    fastSeenMs = f.elapsedMs               (travelFrom stays: the next look is from the same place)
+            else:
+                travelFrom = f; fastSeenMs = null
+        (on foot again: only while driving)
+        if driving:
+            if vInst != null and vInst <= drivingWalkMps:
+                if walkFrom == null: walkFrom = prev; walkSteps = 0
+                walkSteps = walkSteps + 1
+                if walkSteps >= 2 and distance(walkFrom, f) >= drivingWalkM: driving = false
+            else:
+                walkFrom = null; walkSteps = 0
+            if driving and fastSeenMs == null and f.elapsedMs - lastFastMs >= drivingHoldMs: driving = false
+            if not driving: walkFrom = null; walkSteps = 0
 ```
 
-Step 10 becomes: if not `includeVehicles` and ((`speedSmooth != null` and `speedSmooth > speedGateMps`) or `driving`):
-clear streaks, return `none('speed')`. An accepted jump (step 4) leaves `driving` as it was. Nothing is marked told
-while quiet, so places passed while driving can still be told later on foot (unchanged).
+Step 10 is: if not `includeVehicles` and ((`speedSmooth != null` and `speedSmooth > speedGateMps`) or `driving`):
+clear streaks, return `none('speed')`. An accepted jump (step 4) leaves `driving` as it was. A coarse, stale or
+refused fix never reaches step 5b. Nothing is marked told while quiet, so places passed while driving can still be
+told later on foot (unchanged).
 
-In words: alerts wait while the person goes faster than 13 mph (as now); once they have gone faster than about 25 mph
-they stay quiet until they have been at walking pace or slower for two minutes, or the phone had no fix for two
-minutes and then reports walking pace. Cycling (D-TRIP-18): the gate as now; only a sustained 25 mph latches.
+In words. Alerts wait while the person goes faster than 13 mph (as now). **Driving begins** when the phone has
+covered ground faster than about 25 mph over at least 20 seconds, measured between positions, and either the phone
+itself states such a speed or the same is still true 20 seconds later: so one position that lands far off and comes
+back, or three seconds of speed on a bicycle, never counts. **Driving ends** when the person has walked: at least
+two steps in a row at 2 m/s or less that together lead 80 m from where they began; or, whatever else, 5 minutes after
+the last such fast travel, unless a fast stretch has just been seen and not yet confirmed. Standing still is not
+walking: a car at a red light, a level crossing or roadworks stays quiet for up to five minutes, and so does one
+pulling slowly away. Cycling (D-TRIP-18): the gate as now; only 20 seconds of net travel above 25 mph latches, and
+then for five minutes at most.
+
+What the rule cannot know, and does: a car that creeps 80 m at walking pace without once passing 2 m/s (4.5 mph)
+is taken for a walker; a stop of over five minutes ends the quiet; a person who parks beside a place and stays
+within 80 m of where they slowed is told up to five minutes after the last fast stretch, not at once.
 
 **Where it runs.** The Kotlin engine in the Android service (exploring) and the TypeScript engine in the while-open
 mode, which is how alerts work on an iPhone and iPad and in the browser (alerts.md 9; decision I-22). So the slice
-reaches every platform.
+reaches every platform. The driving state starts empty whenever watching starts: at Start exploring, and each time
+the while-open session starts to watch (the app shown again), because nothing was seen in between; a person who
+opens the app after a drive is therefore told at once.
 
 **The status line.** `AlertStatus` (`core/src/ports/alerts.ts`) gains `quietForSpeed: boolean`, true exactly when
 step 10 would answer `speed` for the engine's present state (each engine's read-only `quietForSpeed`), not "the last
 decision was `speed`", which a coarse, stale or jumped fix in the middle of a drive would interrupt. The Kotlin status
 (`WireJson`) reports it while exploring runs; in the while-open mode, whose browser and iPhone adapters always report
 the off status, the session reports it and the alerts controller hands it to the card. S-16 shows
-`alerts.status_driving` in the running card (and under `status.open` in the while-open mode) while it is true.
+`alerts.status_driving` in the running card (and under `status.open` in the while-open mode) while it is true. The
+value is brought up to date not only by a fix: after the switch is changed, and when exploring or the while-open
+watch starts, it is worked out again and told to the page at once (review 5, L5).
 
 ### 6.3 New trace fixtures (alerts.md 4.9; both languages)
 
@@ -716,23 +761,32 @@ both checkers (`core/src/alerts/fixtures.test.ts` `REQUIRED`, Kotlin `FixtureTra
 
 | File | Proves |
 |---|---|
-| `driving-lights` | 13 m/s, then 60 s stopped 40 m from a place, then on at 13 m/s: no alert. |
-| `driving-park-walk` | 13 m/s, stop, walk at 1.3 m/s past a place: none at 100 s after slowing, an alert after 120 s. |
-| `driving-gap` | 13 m/s, no fixes for 10 minutes, then a trusted walking fix inside a radius: an alert. |
-| `driving-queue` | 13 m/s, then 3 minutes at 1 to 4 m/s: quiet throughout (speed above 2.5 resets the hold). |
-| `cycle-no-latch` | 5.5 m/s with stops: alerts as today; 7 m/s: none. |
-| `cycle-descent` | 12 m/s for 30 s, then 5 m/s past a place 60 s later: none (latched). |
+| `driving-lights` | 13 m/s for a minute, then 3 minutes stopped 40 m from a place with a fix every 5 s at speed 0, then on at 13 m/s: no alert. A second part: the same stop with no fix at all while stopped (as an Android phone that is still gives none), pulling away at 2 m/s: no alert. |
+| `driving-park-walk` | 13 m/s, stop, walk at 1.3 m/s past a place: none until 80 m from where the walk began, then an alert. A second part: sat 110 s with no fix before walking: the alert comes after the same 80 m. |
+| `driving-park-stand` | 13 m/s, stop beside a place and stand, a fix every 5 s: none until 5 minutes after the last fast stretch, then an alert. |
+| `driving-gap` | 13 m/s, no fixes for 100 s, then walking inside a radius: quiet until 80 m are walked. No fixes for 10 minutes, then a trusted walking fix inside a radius: an alert. |
+| `driving-gap-fast` | 25 m/s, no accepted fix for 6 minutes, then a fix with no stated speed 9 km on and inside a radius: no alert, and none at the next fix. |
+| `driving-queue` | 13 m/s, then 3 minutes of stop and go between 0 and 4 m/s: quiet throughout. |
+| `driving-outlier` | A walker who has not driven, a fix every 20 s with no stated speed; one fix lands 500 m off and the next is back: never latched, and the place ahead is told when the old gate alone would have told it. |
+| `cycle-no-latch` | 5.5 m/s with stops: alerts as today; 7 m/s: none; 3 s at 12 m/s, then 5 m/s past a place: an alert. |
+| `cycle-descent` | 12 m/s for 60 s, then 5 m/s past a place a minute later: none (latched); past another 6 minutes after the descent: an alert. |
 | `vehicles-allowed` | `includeVehicles: true`: the latch changes nothing. |
+
+Two of them have no stated speed on any fix (`driving-outlier`, and the fix after the gap of `driving-gap-fast`), so
+the speeds worked out from positions are held together in both languages too. The random walk (alerts.md 4.9) gains
+gaps of 2 to 12 minutes and fixes with no stated speed, so its digest covers the window, the walk and the five
+minutes.
 
 An emulator walk, `drive-then-walk.walk.json` (alerts.md 12.4), runs `driving-lights` and `driving-park-walk` through
 the real service with injected positions (EM-ALERT-16), and a browser test does the same in the while-open mode
-(BE-ALERT-44).
+(BE-ALERT-44): quiet at the lights after a drive, an alert once 80 m are walked.
 
 ### 6.4 What changes for a person, and what does not
 
 - Changes: the switch's words and that it reads on; at traffic lights, in a queue, in a car park or at a slow village
-  street after a drive, nothing buzzes until two minutes at walking pace; a line on the alerts screen says when it is
-  quiet for that reason; a cyclist after a long descent above 25 mph waits the same two minutes.
+  street after a drive, nothing buzzes until the person has walked about 80 m (or five minutes have passed since the
+  last fast stretch); a line on the alerts screen says when it is quiet for that reason; a cyclist after a long
+  descent above 25 mph waits up to five minutes.
 - Does not change: walking; the 13 mph gate; places passed while quiet can still buzz later on foot; no new
   permission, no new data leaves the phone, the privacy notice is unchanged (it says alerts are worked out on the
   phone), and no answer to either store changes.
@@ -747,9 +801,9 @@ Auto detection are not used (D-TRIP-19).
 | key (prefix `alerts.`) | text |
 |---|---|
 | `vehicle` | Quiet when I am driving |
-| `vehicle_hint_mi` | Alerts wait while you go faster than about 13 mph. Once you pass about 25 mph they stay quiet until you have been at walking pace for 2 minutes, so traffic lights stay quiet too. Turn this off to get alerts as a passenger. |
-| `vehicle_hint_km` | Alerts wait while you go faster than about 22 km/h. Once you pass about 40 km/h they stay quiet until you have been at walking pace for 2 minutes, so traffic lights stay quiet too. Turn this off to get alerts as a passenger. |
-| `status_driving` | Quiet while you seem to be driving. Alerts start again once you have been at walking pace for 2 minutes. |
+| `vehicle_hint_mi` | Alerts wait while you go faster than about 13 mph. After a drive they stay quiet until you have walked a little way, so traffic lights and car parks stay quiet too. Turn this off to get alerts as a passenger. |
+| `vehicle_hint_km` | Alerts wait while you go faster than about 22 km/h. After a drive they stay quiet until you have walked a little way, so traffic lights and car parks stay quiet too. Turn this off to get alerts as a passenger. |
+| `status_driving` | Quiet while you seem to be driving. Alerts start again once you have walked a little way. |
 | `help_trip` | Driving? Plan a trip instead: it lists the places along the way and never buzzes. |
 
 The first four ship with slice 1; `help_trip` ships with trips.
@@ -861,14 +915,14 @@ and the network.
 | emulator | EM-TRIP-02 | "Open in Google Maps" hands the `https` link to the system (an intent leaves the app). |
 | emulator | EM-TRIP-03 | The app killed and opened offline shows the kept trip; nothing vibrated. |
 | server | SV-DATA-24 | `routing.json` and `ads.json` under `/data/` are served `Cache-Control: no-cache`; other files as before. |
-| core unit (slice 1) | CU-ALERT-256 to 261 | The latch: on above 11 m/s; off after 120 s at 2.5 m/s or less; a speed above 2.5 resets the hold; a long gap ending slow clears it; `includeVehicles: true` ignores it; an accepted jump keeps it. |
-| core unit (slice 1) | CU-ALERT-201, 202, 210 | The seven traces of 6.3 required and run; `index.json` carries policy version 2. |
-| JVM (slice 1) | JV-ENGINE-65 to 70 | The same six cases in Kotlin. |
-| JVM (slice 1) | JV-FIX-02, 03; JV-POLICY-05 | The traces required and run at version 2; `policy.json` and `Policy.kt` agree on the three constants. |
+| core unit (slice 1) | CU-ALERT-256 to 261 and those the corrected rule adds | The latch of 6.2 at each of its edges: the window exactly 20 s old; net speed exactly 11 m/s; a stated speed sets it at once and without one only a second look 20 s later; one position far off and back never sets it; a walking step at exactly 2 m/s; 80 m exactly; one step is not enough; a step above 2 m/s or of unknown speed starts the walk again; 5 minutes exactly; a fast stretch seen and not yet confirmed holds the 5 minutes back; `includeVehicles: true` ignores it; an accepted jump keeps it and empties the measures; a start of watching empties everything. |
+| core unit (slice 1) | CU-ALERT-201, 202, 210 | The ten traces of 6.3 required and run; `index.json` carries policy version 2. |
+| JVM (slice 1) | JV-ENGINE-65 to 70 and those the corrected rule adds | The same cases in Kotlin. |
+| JVM (slice 1) | JV-FIX-02, 03; JV-POLICY-05 | The traces required and run at version 2; `policy.json` and `Policy.kt` agree on the five constants. |
 | Robolectric (slice 1) | RB-PLG-46 | The plugin's status carries `quietForSpeed`. |
 | app unit (slice 1) | AU-ALERT-111 | The while-open session's status carries `quietForSpeed`; the switch writes `includeVehicles` inverted. |
 | component (slice 1) | CT-ALERT-56, 57 | `AlertSettingsForm` shows "Quiet when I am driving" on for `includeVehicles: false` with the hint in the person's units; the status card shows `alerts.status_driving` while quiet for speed. |
-| browser e2e (slice 1) | BE-ALERT-44 | The while-open mode with injected positions: quiet at lights after a drive, an alert after two minutes on foot. |
+| browser e2e (slice 1) | BE-ALERT-44 | The while-open mode with injected positions: quiet at lights after a drive, an alert once 80 m are walked; the line goes when the switch is turned off. |
 | emulator (slice 1) | EM-ALERT-16 | The walk `drive-then-walk` through the real service. |
 | by hand, once | | One real route (REQ-21): plan a real drive on a phone, compare the way with Google Maps' for the same ends, open the stops in Google Maps (on Android and on an iPhone), and note the result in `docs/app/reviews/`. |
 
@@ -882,7 +936,7 @@ Each is done by the build step that names it (section 13); until then this file 
 | Section | Needs |
 |---|---|
 | ux.md | S-28 to S-30 into its list and its section list; `LAYER.TRIP`; the Menu row, the card's "Trip to here" and "A stop on my trip", `credits.routes`; the S-16 words of section 7 and the "Fast travel" rule; the `--route` token; the trip pill in the place of the search chip; the credit strip's routes line. |
-| alerts.md | 4.3 (`driving`, `slowSinceMs`), step 5b and step 10 of 6.2, the three constants and `policyVersion` 2 in 4.8, the traces of 6.3 in 4.9 and the walk in 12.4; `AlertStatus.quietForSpeed` in section 2. |
+| alerts.md | 4.3 (the driving state of 6.2), step 5b and step 10 of 6.2, the five constants and `policyVersion` 2 in 4.8, the traces of 6.3 in 4.9 and the walk in 12.4; `AlertStatus.quietForSpeed` in section 2. |
 | data.md | Nothing about backup (the rules already include only the user database); the corridor in the worker (4.4) beside 2.3's clustering. |
 | architecture.md | `RoutingPort` and the `routing` job (8.3, beside the `ads` job, which is in the code but not yet in that table), `RouterPort` and its adapter (2), `TripStore` (`LibraryNoCloud`, `trip/last.json`; browser `ir.trip.v1`), all in Services with fakes; the worker's `corridor` and `corridorDone` (9.2). |
 | api.md and server.md | E26: `routing.json` and `ads.json` served `no-cache` (api.md 14, server.md's data files). If the owner switches to our own router (2.3): the two pass-through routes, no body logging, a test that proves it. |
@@ -901,7 +955,7 @@ Each is done by the build step that names it (section 13); until then this file 
 | 3 | FOSSGIS's own table limits are not published. | Requests stay within Valhalla's defaults (49 targets, under 400 km); a 400 on a table stops the pass and keeps guesses. |
 | 4 | Whether the router accepts `text/plain` POSTs for ever. | Measured (TR 8). If it stops, the adapter falls back to `GET ?json=` for that pass and the review log notes it. |
 | 5 | The estimate's constants (120 s, 1.35, 13.4 m/s) are guesses. | Kept; tuned once against the recorded golden routes, then frozen in `TRIP_POLICY`. |
-| 6 | The driving thresholds (11 m/s, 2.5 m/s, 2 minutes) are guesses. | Kept; the traces pin them; revisit after the owner's first drives. |
+| 6 | The driving thresholds (11 m/s over 20 s; 80 m at 2 m/s or less; 5 minutes) are reasoned, not measured. | Kept; the traces pin them; revisit after the owner's first drives, best of all with the positions of a real drive and walk recorded. |
 | 7 | The start of a trip from home is a home address sent to a third party. | Said plainly beside the button; typing a town instead is one tap away. No rounding (it would break the start of the way). |
 | 8 | Whether the Google Maps app keeps all 9 stops when started from a link on every phone, and whether an iPhone hands the link to the Google Maps app or to the browser (3 stops). | Trusted to the guide (TR 2.4); checked in the by-hand test on both platforms. |
 | 9 | Memory of our own Valhalla on the shared machine is an estimate. | Measured before any switch; not built now. |
@@ -933,8 +987,8 @@ after 9; 12 needs all of them and slice 1 released. The first thing a person can
 debug build).
 
 1. **Engines: the driving latch.** alerts.md 4.3, 4.4, 4.8, 4.9 brought into line; `policy.ts`, `Policy.kt` and
-   `policy.json` (three constants, `policyVersion` 2); step 5b and step 10 in `engine.ts` and `AlertEngine.kt`; the
-   seven traces of 6.3 from a generator, every existing trace raised to version 2, both checkers' required lists.
+   `policy.json` (the constants of 6.2, `policyVersion` 2); step 5b and step 10 in `engine.ts` and `AlertEngine.kt`; the
+   traces of 6.3 from a generator, every existing trace raised to version 2, both checkers' required lists.
    CU-ALERT-201, 202, 210, 256 to 261; JV-FIX-02, 03; JV-ENGINE-65 to 70; JV-POLICY-05.
 2. **The latch's words, status and screen.** Section 7's first four rows into ux.md S-16 (and the "Fast travel" rule)
    and the catalogue through the generators; the switch shown inverted; `AlertStatus.quietForSpeed` (the port, the
@@ -942,8 +996,9 @@ debug build).
    AU-ALERT-111, CT-ALERT-56, 57, BE-ALERT-44.
 3. **Slice 1 on the emulator, then released.** The walk `drive-then-walk` (EM-ALERT-16). Then version 0.7.0 on both
    stores: no permission, no privacy notice change and no store answer changes (6.4); the store files record that
-   in a line each; What's new: "Quiet when I am driving: after a drive, alerts wait until you have walked for two
-   minutes, so traffic lights and car parks stay quiet." Cannot be proved without a real drive: the latch in a car;
+   in a line each; What's new: "Quiet when I am driving: after a drive, alerts wait until you are walking again, so
+   traffic lights and car parks stay quiet." Between steps 2 and 3 the rule was reviewed and corrected (review 5,
+   decision I-63; section 6.2 is the corrected rule). Cannot be proved without a real drive: the latch in a car;
    the owner's first drives tell (open issue 6).
 4. **Trips: words and fixtures.** Sections 3 and 7 (`help_trip`) into ux.md (S-28 to S-30, the changed screens,
    `LAYER.TRIP`, the `--route` token, the section list), the generators, `Maps` into the text lint's names; section
@@ -982,7 +1037,7 @@ debug build).
 1. Journeys use FOSSGIS's free public route service (Germany). Its terms allow commercial use where routing is a small part of an app, and it is one screen here. Say no and they are switched off.
 2. One file on our server switches trips off or to another service, with no app update.
 3. If journeys become popular or FOSSGIS objects, we run our own route service (about 2 GB of memory).
-4. First, released alone: "Quiet when I am driving". After a drive, alerts wait until two minutes of walking, so lights and car parks stay quiet.
+4. First, released alone: "Quiet when I am driving". After a drive, alerts wait until you have walked about 80 metres (five minutes at most), so lights and car parks stay quiet.
 5. Planning a trip sends its start and end to that service, and the screen says so. Type a town instead of "My location" to keep your home out of it.
 6. No answer to Google Play or Apple changes, so nothing needs you to sign in.
 7. Chosen places go to Google Maps as stops, 9 a link. Google's own routes may not be drawn on our map.
