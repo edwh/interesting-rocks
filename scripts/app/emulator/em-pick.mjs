@@ -4,7 +4,8 @@
 //   a  a place's card, Log a visit, "I found it", the corrected position's "Choose on the map": the visit log and the card
 //      are hidden (still open) while the cross shows;
 //   b  Menu, Add a place, the cross (the first pick, before the form exists), "Use this position"; then on the form
-//      "Change" where it is: the form is hidden (still open) while the cross shows again.
+//      "Change" where it is: the form is hidden (still open) while the cross shows again;
+//   c  standing at the place, the card, Which way?, its Log a visit, "Choose on the map": Which way? is hidden too.
 // Each way in passes when, after the swipe, the map has moved (Leaflet's map pane is drawn somewhere else, and in a) the
 // bar's distance from where the map has the place changed), the cross stayed in the middle of the screen, nothing on the
 // page is inert, and the point under the swipe was the map. Screenshots before and after each swipe go to
@@ -94,7 +95,7 @@ async function swipeInPick(page, name, note) {
 
 // ---- the scenario -----------------------------------------------------------------------------------------------------
 
-await scenario('EM-PICK-01', 'pick mode opened from Log a visit and from Add a place\'s form: a real swipe moves the map under the cross; nothing is inert meanwhile [REQ-08][REQ-23]', async (note) => {
+await scenario('EM-PICK-01', 'pick mode opened from Log a visit (from the card and from Which way?) and from Add a place\'s form: a real swipe moves the map under the cross; nothing is inert or covering the map meanwhile [REQ-08][REQ-23]', async (note) => {
   const failed = []
   const seen = {}
   let page = null
@@ -161,6 +162,38 @@ await scenario('EM-PICK-01', 'pick mode opened from Log a visit and from Add a p
     await until('the form back', () => visible(page, 'propose-form'), { timeoutMs: 15_000, everyMs: 300 })
     await sleep(600)
     note(`b2) then "Use this position": the form back, focus on ${await focused(page)}`)
+
+    // c) Standing at the place: the card, Which way?, Log a visit, "Choose on the map".
+    page.close()
+    unforward()
+    forceStop()
+    const third = launch()
+    await waitReady(third.since)
+    await closeLayers()
+    page = await attach(appPid())
+    const sinceC = debugLink('locate')
+    await sleep(2000)
+    geoFix(metresNorth(PLACE.lat, 10), PLACE.lon)
+    await waitBeacon('fix', { since: sinceC, timeoutMs: 60_000 })
+    sendLink(`interestingrocks://place/${PLACE.id}`)
+    await until('the place card', async () => ((await stateBeacon()).layerDepth >= 1 ? true : null), { timeoutMs: 30_000, everyMs: 600 })
+    await tapTestId(page, 'card-way')
+    await until('Which way? saying I have arrived, with Log a visit', () => visible(page, 'way-log'), { timeoutMs: 30_000, everyMs: 400 })
+    await tapTestId(page, 'way-log')
+    await until('Log a visit', () => visible(page, 'log-form'), { timeoutMs: 20_000, everyMs: 400 })
+    await tapTestId(page, 'log-outcome-found')
+    await tapTestId(page, 'log-position-fixed')
+    await tapTestId(page, 'log-position-pick')
+    await until('the cross', () => visible(page, 'pick-cross'), { timeoutMs: 15_000, everyMs: 300 })
+    note(`c) pick mode from Which way?'s Log a visit: Which way? ${(await visible(page, 'layer-way')) ? 'STILL SHOWN over the map' : 'hidden'}, the visit log ${(await visible(page, 'layer-log')) ? 'STILL SHOWN' : 'hidden'}`)
+    const c = await swipeInPick(page, 'c-which-way-log', note)
+    const wayShown = await visible(page, 'layer-way')
+    seen.whichWay = { ...c, ok: c.ok && !wayShown }
+    if (!c.ok || wayShown) failed.push('c) Which way?, Log a visit')
+    await tapTestId(page, 'pick-cancel')
+    await until('the visit log back', () => visible(page, 'layer-log'), { timeoutMs: 15_000, everyMs: 300 })
+    await sleep(600)
+    note(`c) then "Cancel": the visit log back, focus on ${await focused(page)}`)
   } finally {
     page?.close()
     unforward()

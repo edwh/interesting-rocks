@@ -40,12 +40,11 @@ async function mapMovesUnderTheCross(page: Page): Promise<void> {
   let last = await view(page)
   await expect
     .poll(async () => {
-      await page.waitForTimeout(300)
       const now = await view(page)
       const still = metres(last, now) < 0.5 && now.zoom === last.zoom
       last = now
       return still
-    }, { message: 'the map to stop moving' })
+    }, { message: 'the map to stop moving', intervals: [300] })
     .toBe(true)
   const before = await view(page)
   await dragMap(page)
