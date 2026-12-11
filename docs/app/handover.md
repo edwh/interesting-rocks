@@ -1,7 +1,7 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-10 December 2026, 23:25 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
+11 December 2026, 00:03 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
 first; the sections after it are the day's history and say when each was true.
 
 ## In one paragraph
@@ -23,7 +23,7 @@ pushed as `main` of the private repository (remote `app`). No advertisement is s
 approved the firm's advertising account, and until it does its consent kit offers no form for the app, so the app
 asks Google for nothing and the strip shows the app's own line.
 
-## Where it stands now (10 December, 23:25)
+## Where it stands now (11 December, 00:03)
 
 **Live.** Android 0.6.0 on Google Play: production, open testing and internal testing, published at 21:34 on 10
 December (0.5.0 at 16:54, 0.4.0 at 12:11, 0.3.2 at 06:34, 0.3.1 at 05:09; `play-release.md`; Google's Deep links page says "All links working"). iPhone and iPad 0.6.0,
@@ -318,23 +318,31 @@ the browser was signed out, and is not to be started again until the owner has s
    saved after it but 0.6.0 goes back to the map, not to the place's card (mended in the source for the next
    version: the card is opened again under the form, CT-COMMENT-02). NOT
    tried on a real iPhone or iPad: the comment form with its keyboard.
-3a. A review of the three features released on 10 December (photos, adding a place, comments), which went out
-   unreviewed by the owner's rule of shipping first (REQ-16: "lots of phases of adversarial review"). Running since
-   23:35 on 10 December: three independent reviewers, each reading the released source in a checkout of its own
-   (`../goldsworthy-map-review`, commit 0ee3297, never changed): the server's security (the agent "review-server"),
-   what people are told about their data against what the code does ("review-privacy"), and the phone's keeping
-   and sending ("review-phone"). Then: each finding checked by the lead session before anything is changed; the
-   real ones mended test first; a version 0.6.1 with them and with the two small fixes already in the source
-   (Add a comment after signing in lands on the place's card; nothing else waits).
-3b. Journeys (REQ-21, the last requirement with nothing built; the website lists them as coming): designed on 9
-   December in `design/trips.md`, before the other three features. Running since 23:35: the agent "trips-plan" (branch
-   `trips`, checkout `../goldsworthy-map-photos`) brings that design into line with the app as it stands, re-reads
-   the free routing service's terms now that the app carries Google's advertising kit, says whether any store
-   declaration changes (Apple's can be changed only by the owner on its website), and adds a build plan in two
-   slices: "Quiet when I am driving" first, which needs no routing service, then trips proper. The lead session's
-   reading, to be recorded as decision I-54 unless the terms forbid it: build against the public routing server
-   as the design says (its terms allow commercial use where routing is not a substantial part of the offering),
-   with `routing.json` as the off switch; the owner is told and may say otherwise.
+3a. Review 4 (REQ-16): the three features released on 10 December (photos, adding a place, comments) went out
+   unreviewed by the owner's rule of shipping first, and were reviewed that night by three independent reviewers
+   on the released source. The record is `reviews/review-4-content-from-people.md`: 25 findings, each checked by
+   the lead session, 8 serious. The serious ones: an uploaded JPEG of 300 KB can need 580 MB to decode and stop
+   the server, or hold its processor for twenty minutes (S1, S2); one account can hide anybody's accepted item for
+   good (S3); on a phone that two people use, the second person's photos and comments go out credited with the
+   first person's name, and the first person's kept visit logs with their photos are shown to the second (A2/P1,
+   A3/P2); photos added to a visit log can be lost at Save (A1). Nobody is known to have been harmed (five
+   accounts, three of them the operator's). Decisions taken for the fixes: I-58 to I-62. The privacy notice's
+   inexact sentences are corrected in the source (commit b27bafe; live with the next server deploy). Running
+   since 23:58 on 10 December, each test first on a branch of its own: "fix-upload" (S1, S2, S5; branch
+   `review4-upload`, checkout `../goldsworthy-map-fix-upload`); "fix-moderation" (S3, S4, S6, P3, P4, P6 to P9;
+   `review4-moderation`, `../goldsworthy-map-places-server`); "fix-app-1" (A1, A2, A3; `review4-app-1`,
+   `../goldsworthy-map-release`); "fix-app-2" (A4 to A7, P4, P5; `review4-app-2`, `../goldsworthy-map-photos`).
+   Then, in this order: the upload fixes checked, merged and put on the live server at once (they change nothing
+   an app relies on); the other server fixes the same way; the app fixes merged, `make verify`, version 0.6.1 to
+   both stores (a fifteenth Mac run), with the release check on the emulator; each finding's state written into
+   the record. After the update every person is asked the rules and their credit name once more (I-59).
+3b. Journeys (REQ-21, the last requirement with nothing built; the website lists them as coming): `design/trips.md`
+   was brought into line with the app as released and given a build plan on 10 December (merged at 2702f9a;
+   decisions I-54 to I-57; `requirements.md`, reading 37). The free routing service's terms, read that day, allow
+   the use (commercial use where routing is not a substantial part of the offering); no answer to either store
+   changes. Two slices: "Quiet when I am driving" first (steps 1 to 3, a version of its own, no routing service),
+   then trips (steps 4 to 12, on a branch of their own until released). Nothing of it is built; it starts when
+   review 4's fixes are out.
 3c. After those: photos with a proposal (`design/new-places.md`, stage two).
 4. When the advertising account is approved: start the newest release build on the emulator in the UK and check
    that Google's form appears, that Settings then has "Advertising choices", and that an advert fills; press
