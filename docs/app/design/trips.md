@@ -804,6 +804,12 @@ What the rule cannot know, and does:
   version.
 - On an iPhone, a drive during which the app was hidden for more than five minutes is not known: the app starts
   afresh when shown.
+- The rule trusts the speed a position states. A phone that stated nought, or a walking pace, while it was moving
+  in a car would never be seen as driving, and the old gate would be open as well (as in the released app). On
+  Android a position with no speed reaches the engine as none, and its speed is then worked out from the ground
+  covered; the one source found that states nought for a moving position is the emulator's console when no
+  velocity is given (the walk EM-ALERT-16, part (e)). What real phones state on Wi-Fi and cell positions in a car
+  is not known; the owner's first drives tell.
 
 **Where it runs.** The Kotlin engine in the Android service (exploring) and the TypeScript engine in the while-open
 mode, which is how alerts work on an iPhone and iPad and in the browser (alerts.md 9; decision I-22). So the slice
@@ -850,8 +856,9 @@ Two of them have no stated speed where it matters (`driving-outlier`, and the fi
 gaps of 2 to 12 minutes and fixes with no stated speed, so its digest covers the window, the walk and the five
 minutes.
 
-An emulator walk, `drive-then-walk.walk.json` (alerts.md 12.4), runs `driving-lights` and `driving-park-walk` through
-the real service with injected positions (EM-ALERT-16), and a browser test does the same in the while-open mode
+An emulator walk, `drive-then-walk` (a scenario script of the emulator harness,
+`scripts/app/emulator/em-alert-drive.mjs`; alerts.md 12.4, row E-29), runs `driving-lights` and `driving-park-walk`
+through the real service with injected positions (EM-ALERT-16), and a browser test does the same in the while-open mode
 (BE-ALERT-44): quiet at the lights after a drive, an alert once 80 m are walked.
 
 ### 6.4 What changes for a person, and what does not
