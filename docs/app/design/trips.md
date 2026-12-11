@@ -721,14 +721,15 @@ step 4's and step 5's (`dt` is null on the first fix and after an accepted jump)
                d * 1000 / dt                                if drivingStepMinMs <= dt <= speedResetGapMs
                null                                         otherwise (a step too short to tell, or gapUnknown)
         if vOwn != null: fastSteps = fastSteps + 1 if vOwn > drivingRideMps else 0
-        notWalking = gapUnknown or fastSteps >= 2 or (speedSmooth != null and speedSmooth > speedGateMps)
+        notWalking = fastSteps >= 2 or (speedSmooth != null and speedSmooth > speedGateMps)
         if walkFrom != null and not notWalking:
             wAge  = f.elapsedMs - walkFrom.elapsedMs
             wDist = distance(walkFrom, f)
             if wAge >= drivingWindowMs and wDist * 1000 / wAge > drivingRideMps: notWalking = true
         if notWalking or walkFrom == null:
             walkFrom = f                                   (a walk can only begin here)
-        else if not (vOwn != null and vOwn > drivingRideMps) and wAge >= drivingWindowMs and wDist >= drivingWalkM:
+        else if not gapUnknown and not (vOwn != null and vOwn > drivingRideMps)
+                and wAge >= drivingWindowMs and wDist >= drivingWalkM:
             driving = false                                (walked: 80 m from where the walk began, at a walker's pace)
         if driving and fastSeen == null and f.elapsedMs - lastFastMs >= drivingHoldMs: driving = false
         if not driving: walkFrom = null; fastSteps = 0
@@ -768,9 +769,12 @@ before a stop at lights, 50 of 50 against 0.
   reached by a fast road.)
 - *A walk is judged whole, not step by step.* `walkFrom` is where the present walk could have begun: it moves to
   every fix that is plainly not walking (two steps running whose own speed is above `drivingRideMps`, a smoothed
-  speed above the gate, net travel from `walkFrom` above `drivingRideMps` over at least `drivingWindowMs`, or a
-  step of which nothing can be known: no stated speed after a gap longer than `speedResetGapMs`). The quiet ends
-  when the person is 80 m from `walkFrom`, at a fix that is not itself fast. Only the two ends of the walk are
+  speed above the gate, or net travel from `walkFrom` above `drivingRideMps` over at least `drivingWindowMs`). The
+  quiet ends when the person is 80 m from `walkFrom`, at a fix that is not itself fast and is not a step of which
+  nothing can be known (no stated speed after a gap longer than `speedResetGapMs`); such a fix leaves the start of
+  the walk where it was, so that a person who sat in the parked car for three minutes is still counted from the car
+  (as first written for this version it moved the start, and the builder measured the place 60 m from the car
+  untold in 29 runs of 200). Only the two ends of the walk are
   measured, so the ordinary wobble of positions between them does not matter; and one fix that states a burst of
   speed does not start the walk again, only two running do. (The third round of review 5 showed what the first form
   of this lacked: a car pulling away after a stop of over two minutes, whose first position stated no speed 90 m on,
@@ -821,6 +825,9 @@ What the rule cannot know, and does:
   afresh when shown.
 - With positions a minute or so apart that state no speed, a red light and a slow pull-away can look like a walk:
   two such steps in a row that together cover 80 m at under 3 m/s end the quiet.
+- With positions more than two minutes apart that state no speed (an Android phone far from any place), no step
+  can be judged, and only the five minutes end the quiet: measured, a median of 438 seconds of walking. Nothing is
+  missed by it, there being no place near; the line on the screen stays that long.
 - A slow town driven for more than a quarter of an hour after the last stretch above 25 mph is no longer quiet at
   its stops; nor is a cyclist's ride after that long.
 - The rule trusts the speed a position states. A phone that stated nought, or a walking pace, while it was moving
@@ -1020,8 +1027,8 @@ and the network.
 | emulator | EM-TRIP-02 | "Open in Google Maps" hands the `https` link to the system (an intent leaves the app). |
 | emulator | EM-TRIP-03 | The app killed and opened offline shows the kept trip; nothing vibrated. |
 | server | SV-DATA-24 | `routing.json` and `ads.json` under `/data/` are served `Cache-Control: no-cache`; other files as before. |
-| core unit (slice 1) | CU-ALERT-256 to 261 and those the corrected rule adds | The latch of 6.2 at each of its edges: the window exactly 20 s old; net speed exactly 11 m/s; a stated speed sets it at once and without one only a second look 20 s later, fast from both places; one position far off and back never sets it; a fix that states a walking pace never counts and never starts the hold again; travel above the gate starts the hold again and travel below it does not; a walk of exactly 80 m; a wobble between its ends does not matter; one fix that states a speed just above 3 m/s does not move the start of the walk and cannot itself end the quiet, two running do move it; a speed worked out over a step of under 10 s is no evidence; a smoothed speed above the gate, and net travel above 3 m/s over 20 s, each move the start; a fix with no stated speed after a gap of over 120 s moves it and never ends the quiet; 80 m reached in under 20 s is not a walk; the hold is started again by travel above the gate until 15 minutes after the last travel above 11 m/s, and not after; 5 minutes exactly, at a fix and at `onSilence`; a fast stretch seen and not yet confirmed holds the 5 minutes back; `includeVehicles: true` ignores it; an accepted jump keeps it and empties the measures; Start exploring empties everything; the while-open session empties it after a pause of five minutes by the wall clock; after a shorter one it keeps `driving`, starts the measures afresh and takes the part of the pause the page's clock did not count off the hold. |
-| core unit (slice 1) | CU-ALERT-201, 202, 210 | The fourteen traces of 6.3 required and run; `index.json` carries policy version 2. |
+| core unit (slice 1) | CU-ALERT-256 to 261 and those the corrected rule adds | The latch of 6.2 at each of its edges: the window exactly 20 s old; net speed exactly 11 m/s; a stated speed sets it at once and without one only a second look 20 s later, fast from both places; one position far off and back never sets it; a fix that states a walking pace never counts and never starts the hold again; travel above the gate starts the hold again and travel below it does not; a walk of exactly 80 m; a wobble between its ends does not matter; one fix that states a speed just above 3 m/s does not move the start of the walk and cannot itself end the quiet, two running do move it; a speed worked out over a step of under 10 s is no evidence; a smoothed speed above the gate, and net travel above 3 m/s over 20 s, each move the start; a fix with no stated speed after a gap of over 120 s never ends the quiet and leaves the start where it was; 80 m reached in under 20 s is not a walk; the hold is started again by travel above the gate until 15 minutes after the last travel above 11 m/s, and not after; 5 minutes exactly, at a fix and at `onSilence`; a fast stretch seen and not yet confirmed holds the 5 minutes back; `includeVehicles: true` ignores it; an accepted jump keeps it and empties the measures; Start exploring empties everything; the while-open session empties it after a pause of five minutes by the wall clock; after a shorter one it keeps `driving`, starts the measures afresh and takes the part of the pause the page's clock did not count off the hold. |
+| core unit (slice 1) | CU-ALERT-201, 202, 210 | The thirteen traces of 6.3 required and run; `index.json` carries policy version 2. |
 | JVM (slice 1) | JV-ENGINE-65 to 70 and those the corrected rule adds | The same cases in Kotlin. |
 | JVM (slice 1) | JV-FIX-02, 03; JV-POLICY-05 | The traces required and run at version 2; `policy.json` and `Policy.kt` agree on the eight constants. |
 | Robolectric (slice 1) | RB-PLG-46 | The plugin's status carries `quietForSpeed`. |
