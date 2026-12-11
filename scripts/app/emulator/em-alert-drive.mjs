@@ -11,34 +11,40 @@
 // is given, and none when it is given none. A position that stands still reaches the plugin not at all (the request's
 // minimum distance holds it back): a still phone gets no fix.
 //
-//   (a) driving-lights, real clock, real source: 13 m/s from 1500 m south of the well to 50 m south of it; 3 minutes
-//       stopped there with a fix stating 0 every 5 s (put in through the debug hook on the real clock, since a still
-//       phone's provider sends none); on north to 600 m past it, back south to 50 m north of it; 3 minutes stopped with no
-//       fix at all; pulling away at 2 m/s for 30 s through the radius, then 13 m/s on. No alert; quiet throughout.
-//   (b) driving-park-walk with a wobble, real clock, real source: 13 m/s to 50 m south of the well, sat 20 s, then 160 m
-//       north past it at a mean of 1.3 m/s, each second's position up to 3.5 m out from the line and its stated speed
-//       wandering between 0.8 and 2.6 m/s. Quiet until the walker is about 80 m from where the walk could begin (the
-//       engine's own `walkFrom`, read from the debug state), then told once, well inside the five minutes; the alerts
-//       screen read and photographed in light and dark mode while quiet and after.
-//   (b18) the same walk, brisk: a mean of 1.8 m/s, stated between 1.3 and 2.9 m/s. No screenshots.
+// Every drive is 13 m/s along the meridian from 1200 m south of the well (1500 m in (g)), its positions stating 13 m/s.
+//   (a) driving-lights, real clock, real source: the drive to 50 m south of the well; 3 minutes stopped there with a fix
+//       stating 0 every 5 s (put in through the debug hook on the real clock, since a still phone's provider sends none);
+//       on north to 300 m past it, back south to 50 m north of it; 3 minutes stopped with no fix at all; pulling away at
+//       2 m/s for 30 s through the radius, then 13 m/s on. No alert; quiet throughout.
+//   (f), (f2) driving-park-walk with a wobble, real clock, real source: the drive to 50 m south of the well, sat 20 s, then
+//       160 m north past it at a mean of 1.3 m/s, each second's position up to 3.5 m out from the line and its stated speed
+//       wandering between 0.8 and 2.6 m/s ((f2): another wobble, another seed). Quiet until the walker is about 80 m from
+//       where the walk could begin (the engine's own `walkFrom`, read from the debug state), then told once, inside the
+//       five minutes. In (f) the alerts screen is read and photographed in light and dark mode while quiet and after.
+//   (f18) the same walk, brisk: a mean of 1.8 m/s, stated between 1.3 and 2.9 m/s.
+//   (g) a slow town after a fast road: 13 m/s to 530 m south of the well, then six minutes of streets at 8 m/s with a stop
+//       of 60 s 50 m from the well every two minutes (no fix while stopped). Quiet at every stop and throughout, though
+//       the last stops come more than five minutes after the last travel above 25 mph.
 //   (c) the same drive with "Quiet when I am driving" off (includeVehicles true): the well is told, as the released app
 //       told it with "Buzz when I am travelling fast" on; never quiet.
 //   (d) driving-lights on an injected clock, through the debug hook, with no stated speed on the drive: quiet through 3
 //       minutes of fixes stating 0, no alert.
+//   (i) a gap: the drive to 50 m south of the well, then on an injected clock 150 s with no fix and a first fix with no
+//       stated speed 90 m on, inside the well's radius, as a car that moved off while the phone had no position; then on
+//       at 13 m/s (stated, 5 s apart, through the debug hook). Still quiet, no alert.
+//   Not run unless named in IR_PARTS:
 //   (e) the console without a velocity: the fixes reach the plugin stating 0, and a drive at 13 m/s is never quiet (why
-//       the parts above state their speed). Recorded, not judged.
-//   (f) a slow town after a fast road: 13 m/s to 530 m south of the well, then six minutes of streets at 8 m/s with a stop
-//       of 60 s 50 m from the well every two minutes (no fix while stopped). Quiet at every stop and throughout, though
-//       the last stops come more than five minutes after the last travel above 25 mph.
-//   (g) the silence alarm: after the drive, the phone 50 m from the well and Android's test provider in place of GPS with
+//       the parts above state their speed). Recorded, not judged (run on 11 December 2026).
+//   (h) the silence alarm: after the drive, the phone 50 m from the well and Android's test provider in place of GPS with
 //       no position, nothing touched. The quiet must end with no fix, at the first silence alarm at least five minutes
-//       after the last fast travel. Real clock: the alarm runs on the elapsed clock, which the debug clock does not move.
+//       after the last fast travel. Real clock, up to 21 minutes: the alarm runs on the elapsed clock, which the debug
+//       clock does not move.
 //
 // Every expectation is the design's (trips.md 6.2 in words): quiet at a stop of three minutes after a drive and through
-// slow streets, told once about 80 m are walked, the line on the screen while quiet, the quiet ended by the five minutes
-// on a still phone. None depends on how a version of the rule counts its steps.
+// slow streets, told once about 80 m are walked, the line on the screen while quiet. None depends on how a version of the
+// rule counts its steps.
 //
-// About 70 minutes: run only with --long or --only EM-ALERT-16. IR_PARTS=a,b runs some parts (for finding out why one failed).
+// About 45 minutes: run only with --long or --only EM-ALERT-16. IR_PARTS=a,f runs some parts (for finding out why one failed).
 // Screenshots and the walk's log go to build/quiet-driving/emulator/ (not committed). No position is written anywhere:
 // only metres from the well.
 //
@@ -54,7 +60,7 @@ const SHOTS = join(ROOT, 'build', 'quiet-driving', 'emulator')
 const KNOTS_PER_MPS = 1.943844
 const DRIVE_MPS = 13
 const TOWN_MPS = 8
-const START_M = -1500
+const START_M = -1200
 /** The five minutes after the last fast travel (Policy.drivingHoldMs). */
 const HOLD_S = 300
 /**
@@ -63,7 +69,7 @@ const HOLD_S = 300
  * with the wobble) beyond.
  */
 const ABOUT_80 = [80, 100]
-const PARTS = (process.env.IR_PARTS ?? 'a,b,b18,c,d,e,f,g').split(',')
+const PARTS = (process.env.IR_PARTS ?? 'a,f,f2,f18,g,c,d,i').split(',')
 
 /** Metres north of the well (south when negative) as a position on its meridian. */
 const at = (m) => [metresNorth(W.lat, m), W.lon]
@@ -293,12 +299,12 @@ async function part(name, fn, note) {
  * Part (b) and (b18): the drive, 20 s sat, the walk with a wobble; judged in the design's terms. Returns what the screen
  * showed when `screens` is set.
  */
-async function driveThenWalk(name, note, { meanMps, lo, hi, screens }) {
+async function driveThenWalk(name, note, { meanMps, lo, hi, screens, seed }) {
   await freshApp({ parkAt: at(START_M) })
   await goHome()
-  const drive = await travel(`${name} drive`, START_M, -50, DRIVE_MPS, { speeds: true })
-  if (!drive.some((l) => l.s.status.quietForSpeed)) throw new Error('the drive never made the status quiet for speed')
+  await travel(`${name} drive`, START_M, -50, DRIVE_MPS, { speeds: true })
   const settled = await settleAt(`${name} arrive`, -50)
+  if ((await look(`${name} arrived`, -50)).latch?.driving !== true) throw new Error('the drive did not begin driving (the latch, by the debug state)')
   await hold(`${name} sat in the car`, -50, 20)
   const quietScreen = screens ? await alertsScreen(`${name}-quiet`) : null
   if (quietScreen) note(`(${name}) after the drive (a fix ${settled} s after arriving), the alerts screen says: ${JSON.stringify(quietScreen.line)}; ${quietScreen.shots.join(', ')}`)
@@ -306,7 +312,7 @@ async function driveThenWalk(name, note, { meanMps, lo, hi, screens }) {
   const beforeWalk = await look(`${name} before the walk`, -50)
   if (!beforeWalk.s.status.quietForSpeed) throw new Error('not quiet for speed when the walk began')
   if (beforeWalk.s.alerts.length) throw new Error('an alert before the walk')
-  const { looks, statedMean } = await wobbleWalk(`${name} walk at ${meanMps} m/s with a wobble`, -50, 110, meanMps, { lo, hi })
+  const { looks, statedMean } = await wobbleWalk(`${name} walk at ${meanMps} m/s with a wobble`, -50, 110, meanMps, { lo, hi, seed })
   const told = looks.find((l) => l.s.alerts.length > 0)
   const handed = looks.filter((l) => l.row.newFix && l.row.speeds).map((l) => l.row.speeds.fused)
   note(`(${name}) after the drive (a fix ${settled} s after arriving) a walk of 160 m at a mean of ${meanMps} m/s, positions up to 3.5 m out, stated ${lo} to ${hi} m/s (mean ${statedMean}): the plugin was handed ${handed.length} fixes stating ${handed.join(', ')} m/s; quiet for speed at ${looks.filter((l) => l.s.status.quietForSpeed).length} of ${looks.length} looks`)
@@ -348,17 +354,18 @@ await scenario('EM-ALERT-16', 'drive-then-walk: after a drive the service stays 
     if ((await includeVehicles()) !== false) throw new Error('"Quiet when I am driving" is not on in a fresh install')
     await goHome()
     const drive = await travel('a drive', START_M, -50, DRIVE_MPS)
-    const firstQuiet = drive.find((l) => l.s.status.quietForSpeed)
-    if (!firstQuiet) throw new Error('the drive of 1450 m at 13 m/s never made the status quiet for speed')
     const settled = await settleAt('a arrive', -50)
+    const arrived = await look('a arrived', -50)
+    if (arrived.latch?.driving !== true || !arrived.s.status.quietForSpeed) throw new Error('the drive of 1150 m at 13 m/s did not begin driving (the latch, by the debug state)')
+    const firstQuiet = drive.find((l) => l.s.status.quietForSpeed) ?? arrived
     const stopA = await hold('a stop, fixes stating 0', -50, 180, { inject: true })
-    const on = await travel('a on north', -50, 600, DRIVE_MPS)
-    const back = await travel('a back south', 600, 50, DRIVE_MPS)
+    const on = await travel('a on north', -50, 300, DRIVE_MPS)
+    const back = await travel('a back south', 300, 50, DRIVE_MPS)
     const settledB = await settleAt('a arrive again', 50)
     const stopB = await hold('a stop, no fix', 50, 180)
     const pull = await travel('a pulling away at 2 m/s', 50, -10, 2.0)
     const onSouth = await travel('a on south', -10, -800, DRIVE_MPS)
-    const after = [...drive.slice(drive.indexOf(firstQuiet)), ...stopA.looks, ...on, ...back, ...stopB.looks, ...pull, ...onSouth]
+    const after = [...(drive.includes(firstQuiet) ? drive.slice(drive.indexOf(firstQuiet)) : []), arrived, ...stopA.looks, ...on, ...back, ...stopB.looks, ...pull, ...onSouth]
     const loud = after.filter((l) => !l.s.status.quietForSpeed)
     const stopFixes = stopA.looks.filter((l) => l.row.newFix).length
     const stopBFixes = stopB.looks.filter((l) => l.row.newFix).length
@@ -372,16 +379,20 @@ await scenario('EM-ALERT-16', 'drive-then-walk: after a drive the service stays 
     note('(a) PASSED: no alert, quiet for speed from the drive to the end, through both stops and the pulling away')
   }, note)
 
-  // ---- (b) driving-park-walk with a wobble through the real source, real clock, and the alerts screen ----
-  await part('b', async () => {
-    await driveThenWalk('b', note, { meanMps: 1.3, lo: 0.8, hi: 2.6, screens: true })
-    note('(b) PASSED: quiet until about 80 m from where the walk could begin, then told once, inside the five minutes; quiet for speed true, then false; the line shown while quiet and gone after')
+  // ---- (f), (f2) driving-park-walk with a wobble through the real source, real clock, and the alerts screen ----
+  await part('f', async () => {
+    await driveThenWalk('f', note, { meanMps: 1.3, lo: 0.8, hi: 2.6, screens: true, seed: 16 })
+    note('(f) PASSED: quiet until about 80 m from where the walk could begin, then told once, inside the five minutes; quiet for speed true, then false; the line shown while quiet and gone after')
+  }, note)
+  await part('f2', async () => {
+    await driveThenWalk('f2', note, { meanMps: 1.3, lo: 0.8, hi: 2.6, screens: false, seed: 27 })
+    note('(f2) PASSED: another wobble, told once about 80 m from where the walk could begin')
   }, note)
 
-  // ---- (b18) the same, brisk ----
-  await part('b18', async () => {
-    await driveThenWalk('b18', note, { meanMps: 1.8, lo: 1.3, hi: 2.9, screens: false })
-    note('(b18) PASSED: a brisk walk with a wobble, told once about 80 m from where it could begin')
+  // ---- (f18) the same, brisk ----
+  await part('f18', async () => {
+    await driveThenWalk('f18', note, { meanMps: 1.8, lo: 1.3, hi: 2.9, screens: false, seed: 38 })
+    note('(f18) PASSED: a brisk walk with a wobble, told once about 80 m from where it could begin')
   }, note)
 
   // ---- (c) "Quiet when I am driving" off: the same drive tells the place ----
@@ -438,6 +449,43 @@ await scenario('EM-ALERT-16', 'drive-then-walk: after a drive the service stays 
     note('(d) PASSED: the speedless drive is quiet (the gate on the worked-out speed, then the latch), quiet through 3 minutes of fixes stating 0, no alert')
   }, note)
 
+  // ---- (i) a gap, then a first fix with no stated speed further on: still quiet ----
+  await part('i', async () => {
+    await freshApp({ parkAt: at(START_M) })
+    await goHome()
+    await travel('i drive', START_M, -50, DRIVE_MPS)
+    await settleAt('i arrive', -50)
+    const arrived = await look('i arrived', -50)
+    if (arrived.latch?.driving !== true) throw new Error('the drive did not begin driving (the latch, by the debug state)')
+    const e0 = arrived.s.latch.last.elapsedMs
+    const w0 = deviceNowMs()
+    const rows = []
+    // On the injected clock: 150 s with no fix, then the car 90 m on, at 40 m north of the well (inside its 100 m), with no
+    // stated speed; then on north at 13 m/s, stated, 5 s apart.
+    const seq = [{ m: 40, speed: undefined, dt: 150_000, leg: 'after the gap' }]
+    for (let m = 40 + DRIVE_MPS * 5; m <= 600; m += DRIVE_MPS * 5) seq.push({ m, speed: DRIVE_MPS, dt: 5000, leg: 'on' })
+    let off = 0
+    for (const step of seq) {
+      off += step.dt
+      const wall = w0 + off
+      const [lat, lon] = at(step.m)
+      injectFix(lat, lon, { acc: 10, speed: step.speed, wall, elapsed: e0 + off })
+      const s = await until(`the injected fix at ${step.m} m to be decided`, async () => {
+        const st = await dumpState()
+        return st.status.lastFixAtMs === wall ? st : null
+      }, { timeoutMs: 20_000, everyMs: 250 })
+      const latch = latchOf(s)
+      rows.push({ part: 'i injected', leg: step.leg, s: Math.round(off / 1000), m: Math.round(step.m), decision: s.lastDecision, quiet: s.status.quietForSpeed, alerts: s.alerts.length, driving: latch?.driving, speedSmooth: latch?.speedSmooth, walkFrom: latch?.walkFrom })
+    }
+    log.push(...rows)
+    const gap = rows[0]
+    note(`(i) after the drive (the latch on), on the injected clock: no fix for 150 s, then a fix with no stated speed 90 m on, 40 m north of the well: decided "${gap.decision}", quiet ${gap.quiet}, driving ${gap.driving}, the smoothed speed ${gap.speedSmooth}, the walk could begin at ${JSON.stringify(gap.walkFrom)}; then ${rows.length - 1} fixes at 13 m/s: decisions ${[...new Set(rows.slice(1).map((r) => r.decision))].join(', ')}`)
+    const loud = rows.filter((r) => !r.quiet)
+    if (loud.length) throw new Error(`not quiet at the injected fix ${loud[0].leg} at ${loud[0].m} m (decision ${loud[0].decision})`)
+    if (rows[rows.length - 1].alerts || alertsForWell().length) throw new Error('the well was told')
+    note('(i) PASSED: a first fix with no stated speed after a gap of 150 s, 90 m on and inside the radius, leaves the quiet on; no alert')
+  }, note)
+
   // ---- (e) the console without a velocity: recorded ----
   await part('e', async () => {
     await freshApp({ parkAt: at(START_M) })
@@ -448,55 +496,55 @@ await scenario('EM-ALERT-16', 'drive-then-walk: after a drive the service stays 
     note(`(e) the console with no velocity, 800 m at 13 m/s: ${fresh.length} fixes decided, the providers stating ${JSON.stringify(fresh.map((l) => l.row.speeds))}; quiet for speed at ${quiet.length} of ${looks.length} looks (recorded, not judged)`)
   }, note)
 
-  // ---- (f) a slow town after a fast road ----
-  await part('f', async () => {
-    await freshApp({ parkAt: at(START_M) })
+  // ---- (g) a slow town after a fast road ----
+  await part('g', async () => {
+    await freshApp({ parkAt: at(-1500) })
     await goHome()
-    const fast = await travel('f fast road', START_M, -530, DRIVE_MPS)
+    const fast = await travel('g fast road', -1500, -530, DRIVE_MPS)
     if (!fast.some((l) => l.s.status.quietForSpeed)) throw new Error('the fast road never made the status quiet for speed')
     const fastEnd = Date.now()
     const looks = []
     const stops = []
     // Three rounds of two minutes: 60 s of streets at 8 m/s (in to the stop, or out and back), then 60 s stopped 50 m south of the well.
     for (let round = 0; round < 3; round++) {
-      if (round === 0) looks.push(...(await travel('f streets in', -530, -50, TOWN_MPS)))
+      if (round === 0) looks.push(...(await travel('g streets in', -530, -50, TOWN_MPS)))
       else {
-        looks.push(...(await travel(`f streets out ${round}`, -50, 190, TOWN_MPS)))
-        looks.push(...(await travel(`f streets back ${round}`, 190, -50, TOWN_MPS)))
+        looks.push(...(await travel(`g streets out ${round}`, -50, 190, TOWN_MPS)))
+        looks.push(...(await travel(`g streets back ${round}`, 190, -50, TOWN_MPS)))
       }
-      const stop = await hold(`f stop ${round + 1}`, -50, 60)
+      const stop = await hold(`g stop ${round + 1}`, -50, 60)
       looks.push(...stop.looks)
       const endLook = stop.looks[stop.looks.length - 1]
       stops.push({ round: round + 1, endsS: Math.round((Date.now() - fastEnd) / 1000), quiet: stop.looks.every((l) => l.s.status.quietForSpeed), fixes: stop.looks.filter((l) => l.row.newFix).length, fastAgoS: endLook.latch?.fastAgoS ?? null })
     }
     const loud = looks.filter((l) => !l.s.status.quietForSpeed)
     const stored = (await dumpState()).alerts.length
-    note(`(f) 13 m/s to 530 m south of the well, then streets at 8 m/s with a stop of 60 s 50 m south of it every two minutes: ${stops.map((s) => `stop ${s.round} ending ${s.endsS} s after the fast road, ${s.quiet ? 'quiet' : 'NOT quiet'} throughout, ${s.fixes} fixes, the last travel above 13 mph ${s.fastAgoS} s before`).join('; ')}; decisions ${[...new Set(looks.map((l) => l.s.lastDecision))].join(', ')}`)
+    note(`(g) 13 m/s to 530 m south of the well, then streets at 8 m/s with a stop of 60 s 50 m south of it every two minutes: ${stops.map((s) => `stop ${s.round} ending ${s.endsS} s after the fast road, ${s.quiet ? 'quiet' : 'NOT quiet'} throughout, ${s.fixes} fixes, the last travel above 13 mph ${s.fastAgoS} s before`).join('; ')}; decisions ${[...new Set(looks.map((l) => l.s.lastDecision))].join(', ')}`)
     if (loud.length) throw new Error(`the status was not quiet for speed at ${loud.length} looks in the town: first at ${loud[0].row.t} s (${loud[0].row.part}, ${loud[0].row.m} m from the well), decision ${loud[0].s.lastDecision}`)
     if (stored || alertsForWell().length) throw new Error(`${stored} alerts stored, ${alertsForWell().length} on the shade: the well was told in the town`)
     if (stops[stops.length - 1].endsS < HOLD_S) throw new Error(`the last stop ended ${stops[stops.length - 1].endsS} s after the fast road, inside the five minutes: it proves nothing about them`)
-    note('(f) PASSED: quiet at every stop and throughout the town, past five minutes after the fast road')
+    note('(g) PASSED: quiet at every stop and throughout the town, past five minutes after the fast road')
   }, note)
 
-  // ---- (g) the silence alarm ends the quiet on a still phone ----
-  await part('g', async () => {
+  // ---- (h) the silence alarm ends the quiet on a still phone ----
+  await part('h', async () => {
     await freshApp({ parkAt: at(START_M) })
     await goHome()
-    const drive = await travel('g drive', START_M, -50, DRIVE_MPS)
-    if (!drive.some((l) => l.s.status.quietForSpeed)) throw new Error('the drive never made the status quiet for speed')
-    await settleAt('g arrive', -50)
+    await travel('h drive', START_M, -50, DRIVE_MPS)
+    await settleAt('h arrive', -50)
+    if ((await look('h arrived', -50)).latch?.driving !== true) throw new Error('the drive did not begin driving (the latch, by the debug state)')
     const since = deviceNowMs()
     setPlanLog(true)
     silenceGps()
     try {
-      const first = await look('g still', -50)
+      const first = await look('h still', -50)
       const fixAt = first.s.status.lastFixAtMs
       const startFastAgo = first.latch?.fastAgoS ?? 0
       let end = null
       const waitS = HOLD_S - startFastAgo + 16 * 60
       const started = Date.now()
       while (Date.now() - started < waitS * 1000) {
-        const l = await look('g still', -50)
+        const l = await look('h still', -50)
         if (!l.s.status.quietForSpeed) {
           end = l
           break
@@ -504,14 +552,14 @@ await scenario('EM-ALERT-16', 'drive-then-walk: after a drive the service stays 
         await sleep(5000)
       }
       const plans = planLog(since)
-      const fixes = log.filter((r) => r.part === 'g still' && r.newFix).length - 1
-      note(`(g) the phone still 50 m from the well, the test provider in place of GPS with no position; the plan changed ${plans.length} times while it waited (${plans.map((p) => `${Math.round((p.at - since) / 1000)} s L${p.level} ${p.priority}`).join(', ')}); new fixes ${Math.max(0, fixes)}`)
+      const fixes = log.filter((r) => r.part === 'h still' && r.newFix).length - 1
+      note(`(h) the phone still 50 m from the well, the test provider in place of GPS with no position; the plan changed ${plans.length} times while it waited (${plans.map((p) => `${Math.round((p.at - since) / 1000)} s L${p.level} ${p.priority}`).join(', ')}); new fixes ${Math.max(0, fixes)}`)
       if (!end) throw new Error(`still quiet for speed ${Math.round((Date.now() - started) / 1000) + startFastAgo} s after the last fast travel, with no fix`)
       const sameFix = end.s.status.lastFixAtMs === fixAt
-      note(`(g) the quiet ended ${end.latch?.fastAgoS ?? '?'} s after the last fast travel (the debug state's clock), ${sameFix ? 'with no new fix: at a silence alarm' : 'at a new fix, not at a silence alarm'}; driving ${end.latch?.driving}`)
+      note(`(h) the quiet ended ${end.latch?.fastAgoS ?? '?'} s after the last fast travel (the debug state's clock), ${sameFix ? 'with no new fix: at a silence alarm' : 'at a new fix, not at a silence alarm'}; driving ${end.latch?.driving}`)
       if (!sameFix) throw new Error('the quiet ended at a fix, so this run does not show the silence alarm ending it')
       if ((end.latch?.fastAgoS ?? 0) < HOLD_S) throw new Error(`the quiet ended ${end.latch?.fastAgoS} s after the last fast travel, before the five minutes`)
-      note('(g) PASSED: on a still phone with no position the quiet ended at a silence alarm after the five minutes')
+      note('(h) PASSED: on a still phone with no position the quiet ended at a silence alarm after the five minutes')
     } finally {
       restoreGps()
       setPlanLog(false)

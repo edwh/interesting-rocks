@@ -19,7 +19,7 @@ import { TEST_SERVER_PORT, startTestServer } from './lib/testserver.mjs'
 const here = dirname(fileURLToPath(import.meta.url))
 const keep = process.argv.includes('--keep-running')
 const onlyOldScenarios = process.argv.includes('--no-alerts')
-/** --long: the long scenarios too (EM-ALERT-14, 15 and 16, about 100 minutes more); --only names them one by one. */
+/** --long: the long scenarios too (EM-ALERT-14, 15 and 16, about 75 minutes more); --only names them one by one. */
 const withLong = process.argv.includes('--long')
 /** --only ID,ID: run just the scripts that hold those scenarios (for a rerun of what failed). */
 const onlyArg = process.argv[process.argv.indexOf('--only') + 1]
@@ -53,9 +53,9 @@ const SCENARIOS = [
   // Long scenarios (15 to 25 minutes each): run only when named with --only, or all of them with --long.
   ['em-alert-coarse.mjs', ['EM-ALERT-14'], { long: true }],
   ['em-alert-idle.mjs', ['EM-ALERT-15'], { long: true }],
-  // Quiet when I am driving (trips.md 6.3, the walk drive-then-walk): about 70 minutes of drives, stops, slow streets, two
-  // walks and a still phone waiting for the five minutes, so its own limit of 100 minutes.
-  ['em-alert-drive.mjs', ['EM-ALERT-16'], { long: true, minutes: 100 }],
+  // Quiet when I am driving (trips.md 6.3, the walk drive-then-walk): about 45 minutes of drives, stops, slow streets and
+  // three walks, so its own limit of 70 minutes.
+  ['em-alert-drive.mjs', ['EM-ALERT-16'], { long: true, minutes: 70 }],
 ]
 const ALERT_IDS = SCENARIOS.filter(([f]) => f.startsWith('em-alert-')).flatMap(([, ids]) => ids)
 /** The scenarios on the fixture APK (alerts, photos): each starts the app afresh, so one failing does not stop the rest. */
