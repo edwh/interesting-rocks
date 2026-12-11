@@ -120,6 +120,9 @@ the reviews cite.
 
 > But only need to sub for premium features, of which trip planning is the first (11 December 2026, a minute later)
 
+> Don't build route service for now, will discuss more later. (11 December 2026, after the lead session said the
+> design's route service would be a server of our own)
+
 ## Requirements
 
 | Id | Requirement | How we know it is met |
@@ -438,3 +441,12 @@ These are decisions, written here so they can be corrected in one place.
     feature is marked as such where a person meets it, the offer lists what Premium gives today (planning trips; no
     advertisements) without promising what is not built, and a later premium feature joins the same subscription
     with no new product in either store.
+42. **No route service is built for now** ("Don't build route service for now, will discuss more later."; REQ-25,
+    REQ-21). Read as: the design's choice of a route server of our own (`design/subscription.md`, section 4) is a
+    recommendation he has not taken; nothing of it is built, installed, rented or measured on a server until he has
+    discussed it: not the router itself, not the server's route path in front of it. The comparison of route
+    services stays in the design as the material for that talk. Without a route service that a paid feature may
+    use, trip planning cannot be released, so Premium has no feature to sell yet and its release waits too. What
+    does not depend on the route service may still be built: the subscription itself (the offer, the purchase, the
+    server's check of it, no advertisements for a subscriber) and the mends to the trips screens the emulator
+    found. He has not asked for that to stop; if he does, it stops.

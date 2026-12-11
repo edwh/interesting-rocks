@@ -1,7 +1,7 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-11 December 2026, 08:40 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
+11 December 2026, 08:42 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
 first; the sections after it are the day's history and say when each was true.
 
 ## In one paragraph
@@ -23,7 +23,7 @@ pushed as `main` of the private repository (remote `app`). No advertisement is s
 approved the firm's advertising account, and until it does its consent kit offers no form for the app, so the app
 asks Google for nothing and the strip shows the app's own line.
 
-## Where it stands now (11 December, 08:40)
+## Where it stands now (11 December, 08:42)
 
 **Version 0.7.0 ("Quiet when I am driving") is on Google Play since 07:08 on 11 December and with Apple for
 review since 06:59** (item 3b of "Next" below; `requirements.md`, reading 37; decision I-63). Google Play:
@@ -402,7 +402,9 @@ the browser was signed out, and is not to be started again until the owner has s
      monthly sub, subs lose ads" (`requirements.md`, reading 40). Still his: the price, a rented server if needed,
      Apple's Small Business Program, and the stores' paperwork. A minute later: "But only need to sub for
      premium features, of which trip planning is the first" (reading 41): one general subscription, "Premium",
-     with trips as its first feature; everything free today stays free.
+     with trips as its first feature; everything free today stays free. At 08:42: "Don't build route
+     service for now, will discuss more later." (reading 42): NOTHING of a route service is to be built, installed,
+     rented or measured on a server until he has discussed it; the design's section 4 is material for that talk.
    - **Trips proper** are built on the branch `trips-fix` (a checkout of its own; it holds the branch `trips-build`
      and the fixes; nothing of it ships before the trips release): steps 4 to 10 of the plan are done (words and
      recorded routes, the rules, the router's queue and `routing.json`, the kept trip and controller, the screens,
