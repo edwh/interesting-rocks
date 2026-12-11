@@ -1,7 +1,7 @@
 # Handover: where the app build stands
 
 Kept up to date as the build goes, so that it is true whenever the build stops. Last updated:
-11 December 2026, 04:11 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
+11 December 2026, 06:38 (all times here are UTC, which is the UK's time in December). Read "Where it stands now"
 first; the sections after it are the day's history and say when each was true.
 
 ## In one paragraph
@@ -23,7 +23,7 @@ pushed as `main` of the private repository (remote `app`). No advertisement is s
 approved the firm's advertising account, and until it does its consent kit offers no form for the app, so the app
 asks Google for nothing and the strip shows the app's own line.
 
-## Where it stands now (11 December, 04:11)
+## Where it stands now (11 December, 06:38)
 
 **Version 0.6.1 is live on both stores** (the corrections of review 4; item 3a of "Next" below;
 `requirements.md`, reading 38): Google Play since 02:19 on 11 December (production and open testing, all 178
@@ -369,45 +369,34 @@ the browser was signed out, and is not to be started again until the owner has s
      fields but ignores changes to them (its report has gone); taking a photo down and closing its reports are two
      steps on the server, so for an instant a photo can carry the old mark (the daily prune would put right
      anything a crash left between them).
-3b. Journeys (REQ-21, the last requirement with nothing built; the website lists them as coming): `design/trips.md`
-   was brought into line with the app as released and given a build plan on 10 December (merged at 2702f9a;
-   decisions I-54 to I-57; `requirements.md`, reading 37). The free routing service's terms, read that day, allow
-   the use (commercial use where routing is not a substantial part of the offering); no answer to either store
-   changes. Two slices: "Quiet when I am driving" first (steps 1 to 3, a version of its own, no routing service),
-   then trips (steps 4 to 12, on a branch of their own until released). **Steps 1 and 2 are built** (11 December; branch
-   `quiet-driving` in a checkout of its own, not merged: the main line stays 0.6.1): the rule in both engines, the
-   switch shown as "Quiet when I am driving", the line on the alerts screen. **Then review 5 found the rule
-   wrong before release** (`reviews/review-5-quiet-when-driving.md` on that branch; eight findings, all confirmed
-   by the lead session): one bad position silenced a walker who had never driven, ordinary noise in the speed kept
-   a walker quiet for many minutes after a drive, three seconds above 25 mph silenced a cyclist until a two-minute
-   stop, and a car stopped for over two minutes buzzed all the same. **The rule was replaced, reviewed again and replaced again** (decision I-63 and
-   `trips.md` 6.2, on the branch `quiet-driving-v3`, pushed to the private repository as a branch): the second
-   version (80 m walked in steps that were each at walking pace) failed on the ordinary wobble of positions; a
-   fresh reviewer measured that a place 60 m from the car was never told in 174 of 200 walks on Android and 200 of
-   200 on an iPhone. The third version judges the walk whole, starts the five minutes again with any travel above
-   13 mph, and keeps the driving state across a short pause of the app. It was measured with that reviewer's own
-   runs before being built twice: alerts back about a minute after the car stops, no place untold, nobody latched
-   who had not driven, no buzz at the lights of a slow town reached by a faster road. As of 04:11 on 11 December
-   the fixer (`latch-fix`) is building it in both engines (phase 2, in a checkout of its own); the walk on the
-   emulator (`latch-walk`, EM-ALERT-16) is being built on the second version's branch `quiet-driving` and is run
-   again on the third after the two are merged; then version 0.7.0 (no store answer changes; What's new says
-   "most traffic lights and car parks"). What the rule cannot know is listed in `trips.md` 6.2 with measured
-   figures: a drive all under 25 mph, a crawl at walking pace, a person who stays beside the parked car.
-   Trips proper are being built
-   beside it on the branch `trips-build` (a checkout of its own; nothing of it ships before the trips release).
-   As of 03:33 on 11 December: step 4 (words in ux.md and the catalogue, the notice's sentences, and fixtures
-   recorded from the real route service: 37 requests, then 32 more with a filter on the places), step 5 (the pure
-   rules in `core/src/trips/`, the recorded routes run through them and frozen) and step 6 (the router's queue,
-   which keeps the route service's terms as tested properties, `routing.json`, its job, the adapters and fakes) are
-   built and merged there: core 1,372 and app 2,103 unit tests pass. Step 7 (the server serves `routing.json` and
-   `ads.json` fresh and outside the download slots) is merged into this main line and goes live with the next
-   server release. Step 8 (the kept trip and the controller; agent `trips-store`) is running; then 9 (screens), 10
-   (browser tests), a review of the whole before 11 (emulator) and 12 (release as 0.8.0). What the real service
-   showed against the design, decided that night and written into `trips.md` on that branch: the person sees
-   "route", the owner's word, not "way"; a place far from any road is listed by the drive to the nearest road
-   (open issue 10); a place whose nearest road is a motorway can still be matched onto it (the public server took
-   the filter and only its slip-road part showed an effect; open issue 11); the first guess at a detour is far too
-   hopeful beside motorways (to be tuned, open issue 5).
+3b. Journeys (REQ-21): `design/trips.md` (decisions I-54 to I-57 and I-63; `requirements.md`, reading 37), in two
+   slices.
+   - **"Quiet when I am driving" is version 0.7.0, being released** (as of 06:38 on 11 December). The rule is in
+     its fourth form after three rounds of independent review in one night (`reviews/review-5-quiet-when-driving.md`;
+     decision I-63; `trips.md` 6.2 is the rule and lists, with measured figures, what it cannot know): driving begins
+     after 20 seconds of real travel above 25 mph; the quiet ends once the person is 80 m from where a walk could
+     have begun, or five minutes after the car last passed 13 mph. It does NOT mend a slow car park (a car at walking
+     pace cannot be told from a walker; three ways were measured and refused), and the words on the screen promise
+     "most traffic lights" only. The last reviewer's verdict: fit to release. The walk EM-ALERT-16 passed through the
+     real Android service on the emulator in every part (wobbling walks told at 81, 83 and 89 m). Merged at af0e461;
+     the whole local gate passed on aa07929 at 06:29; the server is at 0.7.0 since 06:35 (redeploy 13, private
+     `hosting.md`); the signed Android release is built (`build/releases/0.7.0/`); its check on the emulator against
+     the live server (agent `photos-emulator`), the Play release (agent `play-031`: prepared, held for "send") and
+     the iPhone build (the sixteenth Mac run) are running. No store answer changes (`store/play-declarations.md`
+     section 23, `store/app-store.md` section 17). What a first real drive should show: whether the latch lets go
+     between lights on Android in town; what speed a phone states on Wi-Fi and cell positions in a car; how long the
+     line stays after parking.
+   - **Trips proper** are built on the branch `trips-fix` (a checkout of its own; it holds the branch `trips-build`
+     and the fixes; nothing of it ships before the trips release): steps 4 to 10 of the plan are done (words and
+     recorded routes, the rules, the router's queue and `routing.json`, the kept trip and controller, the screens,
+     eight browser tests). **Review 6** (`reviews/review-6-trips.md` on that branch) read the whole through three
+     lenses: 35 findings, four serious, all confirmed, a decision for each; the arithmetic was found sound against
+     the reviewer's own code. The first fixer has mended the core, the queue, `routing.json`, the words and the
+     notice; the second (`trips-fix-phone`) is mending the store and the screens. Then: the lead session looks at
+     the pictures, a check of the fixes by the reviewers, the merge of the released slice into that branch, step 11
+     (the emulator: the native call's headers, the hand-off to Google Maps, the kept trip across a kill) and step 12
+     (release as 0.8.0: the server's step 7 is already live; `routing.json` into the data folder; the notice;
+     the stores' new sections). Step 7 is merged here and live since 06:35.
 3c. After those: photos with a proposal (`design/new-places.md`, stage two).
 4. When the advertising account is approved: start the newest release build on the emulator in the UK and check
    that Google's form appears, that Settings then has "Advertising choices", and that an advert fills; press
