@@ -711,6 +711,120 @@ class AlertEngineTest {
         assertTrue(drivingOf(e))
     }
 
+    // ---- the cases the lead session asked for with the corrections of 6.2 (a699646, 5820e50): (a) to (i), CU-ALERT-273 to 281 ----
+
+    /** 13 m/s (stated), a fix every 5 s from t = 0 to [endT], ending [endSouth] m south of the well: latched at t = 20 s. */
+    private fun driveTo(e: AlertEngine, endSouth: Double, endT: Long = 20000L) {
+        for (t in 0L..endT step 5000L) e.onFix(at(t, 13.0, endSouth + 13.0 * (endT - t) / 1000))
+        assertTrue(drivingOf(e))
+    }
+
+    @Test
+    fun `JV-ENGINE-81 (a) 25 km driven in 30 minutes while not watching, watching starts at the place, told at once and not quiet 20 s and 40 s later REQ-12 REQ-21`() {
+        val e = make().engine
+        driveTo(e, 25060.0)
+        e.clearDriving()
+        assertEquals(Status.ALERT, e.onFix(at(1820000, null, 60.0)).status)
+        for ((t, south) in listOf(1840000L to 32.0, 1860000L to 4.0)) {
+            e.onFix(at(t, null, south))
+            assertEquals("t=$t", listOf(false, false), listOf(drivingOf(e), e.quietForSpeed))
+        }
+    }
+
+    @Test
+    fun `JV-ENGINE-82 (b) the same drive with watching never stopped and no accepted fix in it, then fixes stating a walking pace, never driving after the drive and told at once REQ-12 REQ-21`() {
+        val e = make().engine
+        driveTo(e, 25060.0)
+        assertEquals(Status.ALERT, e.onFix(at(1820000, 1.4, 60.0)).status)
+        for ((t, south) in listOf(1840000L to 32.0, 1860000L to 4.0)) {
+            e.onFix(at(t, 1.4, south))
+            assertEquals("t=$t", listOf(false, false), listOf(drivingOf(e), e.quietForSpeed))
+        }
+    }
+
+    @Test
+    fun `JV-ENGINE-83 (c) while driving a gap and then walking, the first fix after the gap is no walking step and the 80 m count from it REQ-12 REQ-21`() {
+        val e = make().engine
+        driveTo(e, 2740.0)
+        e.onFix(at(80000, 1.4, 2040.0))
+        assertNull(field(e, "walkFrom"))
+        for (k in 1..11) {
+            e.onFix(at(80000L + 5000L * k, 1.4, 2040.0 - 7 * k))
+            assertTrue("k=$k", drivingOf(e))
+        }
+        e.onFix(at(140000, 1.4, 2040.0 - 84))
+        assertFalse(drivingOf(e))
+    }
+
+    @Test
+    fun `JV-ENGINE-84 (d) a position that strays 500 m and stays there for two fixes then comes back is never driving REQ-12 REQ-21`() {
+        val e = make().engine
+        var t = 0L
+        while (t <= 600000L) {
+            val south = 700 - 1.4 * (t / 1000.0)
+            e.onFix(at(t, null, south, if (t == 380000L || t == 400000L) 500.0 else 0.0, 20.0))
+            assertFalse("t=$t", drivingOf(e))
+            t += 20000
+        }
+    }
+
+    @Test
+    fun `JV-ENGINE-85 (e) a real drive with no stated speeds, a fix every 20 s at 13 m per s, begins driving at the second look REQ-12 REQ-21`() {
+        val e = make().engine
+        e.onFix(at(0, null, 3000.0))
+        e.onFix(at(20000, null, 2740.0))
+        assertFalse(drivingOf(e))
+        e.onFix(at(40000, null, 2480.0))
+        assertTrue(drivingOf(e))
+    }
+
+    @Test
+    fun `JV-ENGINE-86 (f) fast between scenes twice running with a walking pace stated on every fix is never driving REQ-12 REQ-21`() {
+        val e = make().engine
+        for ((t, south) in listOf(0L to 40000.0, 300000L to 28881.0, 305000L to 28881.0, 600000L to 17761.0, 900000L to 6642.0, 905000L to 6642.0)) {
+            e.onFix(at(t, 1.4, south))
+            assertFalse("t=$t", drivingOf(e))
+        }
+    }
+
+    /** At home, one speedless fix 8 km on in the middle of a 16 km drive, then on foot from 16 km on: one fix every 10 s. */
+    private fun midDrive(footSpeed: Double?): List<Boolean> {
+        val e = make().engine
+        e.onFix(at(0, 1.4, 20000.0))
+        e.onFix(at(600000, null, 12000.0))
+        return (0..8).map { k ->
+            e.onFix(at(1200000L + 10000L * k, footSpeed, 4000.0 - 14 * k))
+            drivingOf(e)
+        }
+    }
+
+    @Test
+    fun `JV-ENGINE-87 (g) one speedless fix in the middle of a drive then fixes on foot that state a walking pace is never driving REQ-12 REQ-21`() {
+        assertTrue(midDrive(1.4).none { it })
+    }
+
+    @Test
+    fun `JV-ENGINE-88 (h) what the rule cannot know, the same with speedless fixes on foot begins driving at the second look and ends after 80 m of walking steps REQ-12 REQ-21`() {
+        assertEquals(listOf(true, true, true, true, true, true, false, false, false), midDrive(null))
+    }
+
+    @Test
+    fun `JV-ENGINE-89 (i) a car seen fast and stopped at lights with fixes stating 0 stays driving, and the stated 0 neither ends it nor refreshes the five minutes REQ-12 REQ-21`() {
+        val e = make().engine
+        driveTo(e, 2545.0, 35000L)
+        val lastFast = field(e, "lastFastMs") as Long
+        e.onFix(at(40000, 0.0, 2500.0))
+        var t = 45000L
+        while (t < lastFast + 300000) {
+            e.onFix(at(t, 0.0, 2500.0))
+            assertTrue("t=$t", drivingOf(e))
+            t += 5000
+        }
+        assertEquals(lastFast, field(e, "lastFastMs"))
+        e.onFix(at(lastFast + 300000, 0.0, 2500.0))
+        assertFalse(drivingOf(e))
+    }
+
     // ---- review 5's scenarios (reviews/review-5-quiet-when-driving.md), each of which failed on the rule first built ----
 
     @Test

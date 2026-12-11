@@ -697,6 +697,112 @@ describe('the driving latch (step 5b, step 10)', () => {
     expect(drivingOf(e)).toBe(true)
   })
 
+  // ---- the cases the lead session asked for with the corrections of 6.2 (a699646, 5820e50): (a) to (i) ----
+
+  /** 13 m/s (stated), a fix every 5 s from t = 0 to `endT`, ending `endSouth` m south of the well: latched at t = 20 s. */
+  const driveTo = (engine: AlertEngine, endSouth: number, endT = 20000) => {
+    for (let t = 0; t <= endT; t += 5000) engine.onFix(at(t, 13, endSouth + (13 * (endT - t)) / 1000))
+    expect(drivingOf(engine)).toBe(true)
+  }
+  const lastFastOf = (e: AlertEngine) => (e as unknown as { lastFastMs: number | null }).lastFastMs
+
+  it('CU-ALERT-273 (a) 25 km driven in 30 minutes while not watching; watching starts at the place: told at once, and not quiet 20 s and 40 s later [REQ-12] [REQ-21]', () => {
+    const { engine } = make()
+    driveTo(engine, 25060)
+    engine.clearDriving() // the app shown again, 30 minutes on, at the well
+    const told = engine.onFix(at(1820000, null, 60))
+    expect(told.status).toBe('alert')
+    for (const [t, south] of [[1840000, 32], [1860000, 4]] as const) {
+      engine.onFix(at(t, null, south)) // walking on at 1.4 m/s, no stated speed
+      expect([drivingOf(engine), engine.quietForSpeed], `t=${t}`).toEqual([false, false])
+    }
+  })
+
+  it('CU-ALERT-274 (b) the same drive with watching never stopped, no accepted fix in it, then fixes stating a walking pace: never driving after the drive, told at once [REQ-12] [REQ-21]', () => {
+    const { engine } = make()
+    driveTo(engine, 25060)
+    expect(engine.onFix(at(1820000, 1.4, 60)).status).toBe('alert') // 5 minutes passed, and the stated pace leaves no sighting
+    for (const [t, south] of [[1840000, 32], [1860000, 4]] as const) {
+      engine.onFix(at(t, 1.4, south))
+      expect([drivingOf(engine), engine.quietForSpeed], `t=${t}`).toEqual([false, false])
+    }
+  })
+
+  it('CU-ALERT-275 (c) while driving, a gap and then walking: the first fix after the gap is no walking step, and the 80 m count from it [REQ-12] [REQ-21]', () => {
+    const { engine } = make()
+    driveTo(engine, 2740)
+    engine.onFix(at(80000, 1.4, 2040)) // 700 m on after 60 s: 11.7 m/s over the ground
+    expect((engine as unknown as { walkFrom: unknown }).walkFrom).toBeNull()
+    for (let k = 1; k <= 11; k++) {
+      engine.onFix(at(80000 + 5000 * k, 1.4, 2040 - 7 * k))
+      expect(drivingOf(engine), `k=${k}`).toBe(true) // 77 m from the fix after the gap at k = 11
+    }
+    engine.onFix(at(140000, 1.4, 2040 - 84))
+    expect(drivingOf(engine)).toBe(false) // 84 m
+  })
+
+  it('CU-ALERT-276 (d) a position that strays 500 m and stays there for two fixes, then comes back: never driving, since there is no travel from the first sighting [REQ-12] [REQ-21]', () => {
+    const { engine } = make()
+    for (let t = 0; t <= 600000; t += 20000) {
+      const south = 700 - 1.4 * (t / 1000)
+      engine.onFix(at(t, null, south, t === 380000 || t === 400000 ? 500 : 0, 20))
+      expect(drivingOf(engine), `t=${t}`).toBe(false)
+    }
+  })
+
+  it('CU-ALERT-277 (e) a real drive with no stated speeds, a fix every 20 s at 13 m/s, begins driving at the second look [REQ-12] [REQ-21]', () => {
+    const { engine } = make()
+    engine.onFix(at(0, null, 3000))
+    engine.onFix(at(20000, null, 2740))
+    expect(drivingOf(engine)).toBe(false) // seen
+    engine.onFix(at(40000, null, 2480))
+    expect(drivingOf(engine)).toBe(true) // still going on: 13 m/s since the sighting too
+  })
+
+  it('CU-ALERT-278 (f) fast between scenes twice running with a walking pace stated on every fix: never driving [REQ-12] [REQ-21]', () => {
+    const { engine } = make()
+    for (const [t, south] of [[0, 40000], [300000, 28881], [305000, 28881], [600000, 17761], [900000, 6642], [905000, 6642]] as const) {
+      engine.onFix(at(t, 1.4, south)) // 11.1 km in 300 s, again and again
+      expect(drivingOf(engine), `t=${t}`).toBe(false)
+    }
+  })
+
+  /** At home, one speedless fix 8 km on in the middle of a 16 km drive, then on foot from 16 km on: one fix every 10 s. */
+  const midDrive = (footSpeed: number | null) => {
+    const { engine } = make()
+    engine.onFix(at(0, 1.4, 20000))
+    engine.onFix(at(600000, null, 12000))
+    const seen: boolean[] = []
+    for (let k = 0; k <= 8; k++) {
+      engine.onFix(at(1200000 + 10000 * k, footSpeed, 4000 - 14 * k))
+      seen.push(drivingOf(engine))
+    }
+    return seen
+  }
+
+  it('CU-ALERT-279 (g) one speedless fix in the middle of a drive, then fixes on foot that state a walking pace: never driving [REQ-12] [REQ-21]', () => {
+    expect(midDrive(1.4).every((d) => !d)).toBe(true)
+  })
+
+  it('CU-ALERT-280 (h) what the rule cannot know: the same with speedless fixes on foot begins driving at the second look, and ends after 80 m of walking steps [REQ-12] [REQ-21]', () => {
+    // 13.3 m/s from home and since the sighting: driving at the first fix on foot; 70 m walked at k = 5, 84 m at k = 6
+    expect(midDrive(null)).toEqual([true, true, true, true, true, true, false, false, false])
+  })
+
+  it('CU-ALERT-281 (i) a car seen fast and stopped at lights, its fixes stating 0: stays driving; the stated 0 neither ends it nor refreshes the five minutes [REQ-12] [REQ-21]', () => {
+    const { engine } = make()
+    driveTo(engine, 2545, 35000) // the last fast look at t = 20 s (at 35 s the window is only 15 s old)
+    const lastFast = lastFastOf(engine)
+    engine.onFix(at(40000, 0, 2500)) // stopped: the window from the last look is still 12 m/s, but the phone says 0
+    for (let t = 45000; t < lastFast! + 300000; t += 5000) {
+      engine.onFix(at(t, 0, 2500))
+      expect(drivingOf(engine), `t=${t}`).toBe(true)
+    }
+    expect(lastFastOf(engine)).toBe(lastFast)
+    engine.onFix(at(lastFast! + 300000, 0, 2500))
+    expect(drivingOf(engine)).toBe(false)
+  })
+
   // ---- review 5's scenarios (reviews/review-5-quiet-when-driving.md), each of which failed on the rule first built ----
 
   it('CU-ALERT-266 review 5 L3: one position far off and back never latches a walker who has not driven; every decision is the speed gate\'s alone [REQ-12] [REQ-21]', () => {
