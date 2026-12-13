@@ -1051,6 +1051,7 @@ half height and 42 % at full height. (one-handed use, `WEB-070`)
 | `visit.mark` | Mark as visited |
 | `visit.done` | Visited {date} |
 | `visit.change` | Change date |
+| `visit.more` | Add photos or info |
 | `visit.date_label` | Date of your visit |
 | `visit.marked` | Marked as visited. |
 | `visit.removed` | Visit removed. |
@@ -1061,7 +1062,7 @@ half height and 42 % at full height. (one-handed use, `WEB-070`)
 | `want.removed` | Removed from your list. |
 | `signin_note` | You need a free account to mark places. These buttons take you to sign in first. |
 | `noserver_note` | Marking places isn't switched on in this copy of the app. |
-| `log` | Couldn't find it, or spotted a problem? (a link under the buttons since decision I-70) |
+| `log` | Couldn't find it, or spotted a problem? |
 | `way` | Which way? |
 | `dir` | Directions |
 | `dir_none` | No maps app found, so the coordinates have been copied instead. |
@@ -1419,7 +1420,7 @@ Tests:
 | `off` | Location is switched off on this phone. Switch it on to see the way. |
 | `map` | Show on map |
 | `dir` | Directions |
-| `log` | Log a visit (no longer drawn: on arrival `visit` is the primary button, and once visited `card.visit.more`, decision I-70) |
+| `log` | Log a visit |
 | `visit` | Mark as visited |
 | `back` | Back |
 | `status` | GPS ±{n} m |
@@ -1519,7 +1520,7 @@ mark reaches the server and counts in the place's figures. The phone's position 
 reached step 2, where it and its switch are shown. Sent, the snackbar is `visit.sent`; saved offline or signed out,
 S-12's words. Closing never asks "Keep this report for later?".
 
-| Key (`visit.`) | Text |
+| key (prefix `visit.`) | text |
 |---|---|
 | `title` | Visited |
 | `done_today` | Marked as visited today. |
