@@ -2850,7 +2850,7 @@ Interesting Rocks is run by {owner}. You can write to {contact}.
 What stays on your phone
 The places themselves, your position, the places you have visited or want to visit, and your alert settings all stay
 on your phone. Two things can give away where you are, and you control both: the map pictures fetched when online map
-detail is on (see below), and your reports. A report says whether you were at the place, how far away you were
+detail is on (see below), and your reports (marking a place as visited sends one). A report says whether you were at the place, how far away you were
 (rounded up to the next 25 metres, and never more than 500 metres) and how accurate the GPS was. If you report that
 you found the place, or that you looked and could not find it, the report also includes where your phone was when you
 wrote it (to within about a metre) and how accurate that was. To leave this out, untick "Send my phone's position with
