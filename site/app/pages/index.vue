@@ -63,7 +63,7 @@
             <div class="feature">
               <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></svg></span>
               <h3>Say what you found</h3>
-              <p data-testid="log-line">Log a visit to say when you went, whether you found it, what state it is in and whether the pin is in the right spot. You can do this with no signal, and it is sent when you are back online. Nothing changes on the map for everyone until it has been checked.</p>
+              <p data-testid="log-line">Mark a place as visited, then add photos and say what state it is in and whether the pin is in the right spot. If you couldn't find it, say that too. You can do this with no signal, and it is sent when you are back online. Nothing changes on the map for everyone until it has been checked.</p>
               <p data-testid="log-position-line">A report includes where your phone was, which helps get the pin in the right place. You can untick this if you prefer.</p>
               <p data-testid="log-photo-line">Add your own photos to a visit log. Each one is checked before anyone else sees it, then shown on the place with your name.</p>
             </div>

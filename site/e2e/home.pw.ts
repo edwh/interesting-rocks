@@ -61,8 +61,8 @@ test.describe('the home page', () => {
     const keep = page.locator('#section-keep')
     await expect(keep.getByRole('heading', { name: 'Say what you found' })).toBeVisible()
     const log = page.getByTestId('log-line')
-    await expect(log).toContainText('Log a visit')
-    await expect(log).toContainText('whether you found it')
+    await expect(log).toContainText('Mark a place as visited, then add photos')
+    await expect(log).toContainText("If you couldn't find it")
     await expect(log).toContainText('Nothing changes on the map for everyone until it has been checked')
     // a report says where the phone was unless the person unticks it: the page says so, and no longer says the position stays on the phone
     await expect(page.getByTestId('log-position-line')).toHaveText('A report includes where your phone was, which helps get the pin in the right place. You can untick this if you prefer.')
