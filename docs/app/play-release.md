@@ -235,6 +235,20 @@ release is built unsigned and Gradle says so.
   14:41 UTC**: four changes (the two releases, "Change short description", "Change full description"); quick checks
   passed by 14:42; **approved and published at 15:01** by the Console's "Released on 11 Dec 15:01", twenty minutes
   after it was sent; the listing shows "Live".
+- Version 0.8.0, version code 80000, 13 December 2026: Mark as visited leads into logging the visit, and every mark
+  sends a found report (decision I-70; the owner, 12 December: "Mark as visited should flow into log, not a separate
+  button" and "Mark as visited needs to hit server so we keep stats"), with the layout mends found in 0.7.2's release
+  check. Built with the advertising kit (the Android ids in the build's environment only), from 4ddf080, on which the
+  whole local gate had passed. Bundle SHA-256 `56112fa612a5e29c2b1c6b332014772a02326acab0b7c9b8a68d8b0c2ea46728`; the
+  same permissions as 0.7.2. On the emulator the signed APK updated 0.7.2 in place, kept its mark, opened on the map
+  and the card showed the new link, with no fatal exception. Uploaded once, to internal testing, rolled out at 05:17
+  UTC; added from the library to open testing and production at 100% (all 178 countries, unchanged). Release name
+  "0.8.0 (80000)", notes (en-GB): "Mark as visited now leads straight on to adding photos and saying how the place
+  looks. You can skip any step. Also tidier layout in a few places." No errors; the same two warnings. With it, the
+  Sign-in details instructions (493 to 499 characters): "marking visited, want-to-visit, Log a visit and My reports"
+  became "Mark as visited, Want to visit and My reports", and "Photos: open a place, Log a visit, Photos." became
+  "Photos: open a place, tap Mark as visited, then Take a photo." **Sent to Google for review at 05:25 UTC**: the two
+  releases and the sign-in details.
 
 ## The sign-in link opens the app (decision I-39, from version 0.3.1)
 

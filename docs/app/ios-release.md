@@ -4,6 +4,20 @@ Decision I-22 (`design/decisions.md`). Written 9 December 2026. There is no Mac 
 the pipeline and the iPhone paths of the app were written by reading, and are proved by CircleCI on a Mac and by
 TestFlight on a real iPhone.
 
+## 0.8.0 is with App Review (13 December 2026, 05:26 UTC)
+
+Version **0.8.0, build 80000.382**: Mark as visited leads into logging the visit, and every mark sends a found report
+(decision I-70); with it the plain words of 0.7.2 (built, never sent to the App Store) and the layout mends found in
+0.7.2's release check. Built by pipeline 180 on `main` (commit 4ddf080, on which `make verify` had passed) in about
+eight minutes, the seventeenth Mac run, finished at 04:52 UTC; processed by Apple by 05:20. 0.7.0 had been approved
+and released before (READY_FOR_SALE). Then, through the API: the App Store version 0.8.0, "What's new" ("New: Mark as
+visited now leads straight on to adding photos and saying how the place looks. You can skip any step. Also clearer,
+plainer wording throughout the app, and tidier layout in a few places."), the build, and the review notes (private
+`store/notes-080.mjs`): the way to photos now reads "open a place, tap Mark as visited, then Take a photo or Choose
+from your phone", and the sentence about 0.7.0 gives way to one about 0.8.0 (3,968 characters). Apple found nothing
+missing; **submitted for review at 05:26:22 UTC**, to be released automatically. No App Privacy answer changes: a
+mark's report holds what a report already held. NOT tried on a real iPhone or iPad.
+
 ## 0.7.0 is with App Review (11 December 2026, 06:59 UTC)
 
 Version **0.7.0, build 70000.373**: "Quiet when I am driving", the first slice of journeys (REQ-21; `design/trips.md`
