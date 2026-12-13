@@ -6,7 +6,7 @@
 import { computed, nextTick, ref, useId } from 'vue'
 import type { Condition, DetailField, Need, Outcome, Presence, ReportAccess, ReportFix } from '@rocks/core/api'
 import { fmtDate, type Units } from '@rocks/core/format'
-import { setOutcome, type ReportDraft } from '@rocks/core/reports'
+import { isDraftEmpty, setOutcome, type ReportDraft } from '@rocks/core/reports'
 import { t, type TextKey } from '@rocks/core/text'
 import type { DraftState } from '~/lib/reports/drafts'
 import { farLine, positionMode, setPositionMode, type PositionMode } from '~/lib/reports/logFlow'
@@ -57,8 +57,18 @@ const props = withDefaults(
     error?: string | null
     /** Words about the last proposed position (too rough, too small, too far). */
     positionMessage?: string | null
+    /**
+     * `visit`: the "Add more info" step after Mark as visited (decision I-70). The visit is found and its day is the mark's,
+     * so neither is asked; nothing entered, the one button is Skip, which still sends the visit.
+     */
+    flow?: 'report' | 'visit'
+    /** The visit flow has photos to send with it: "Your photos are sent either way". */
+    photosGoing?: boolean
   }>(),
-  { finding: false, fixAccuracy: null, fix: null, sendFix: true, busy: false, alreadyVisited: false, error: null, positionMessage: null },
+  {
+    finding: false, fixAccuracy: null, fix: null, sendFix: true, busy: false, alreadyVisited: false, error: null, positionMessage: null,
+    flow: 'report', photosGoing: false,
+  },
 )
 const emit = defineEmits<{
   change: [state: DraftState]
@@ -189,7 +199,10 @@ const noteLeft = computed(() => NOTE_MAX - codePointLength(d.value.note))
 const noteOver = computed(() => noteLeft.value < 0)
 
 // ---- also visited ----
-const offerVisited = computed(() => d.value.outcome === 'found' && !props.alreadyVisited)
+const visit = computed(() => props.flow === 'visit')
+const offerVisited = computed(() => !visit.value && d.value.outcome === 'found' && !props.alreadyVisited)
+/** The visit flow with nothing added beyond the find: its button is Skip. */
+const skip = computed(() => visit.value && isEmptyBeyondOutcome(d.value))
 
 // ---- send ----
 const hint = computed(() => sendHint(props.send))
@@ -207,13 +220,21 @@ async function onSend(): Promise<void> {
   emit('send')
 }
 const id = (s: string): string => `${uid}-${s}`
+function isEmptyBeyondOutcome(x: ReportDraft): boolean {
+  return isDraftEmpty({ ...x, outcome: null })
+}
 </script>
 
 <template>
   <div class="log" data-testid="log-form" :data-place="state.place.id">
     <p class="name" data-testid="log-name">{{ name }}</p>
+    <template v-if="visit">
+      <h3 class="step" data-testid="log-visit-head">{{ t('visit.info.head') }}</h3>
+      <p class="pitch" data-testid="log-visit-pitch">{{ t('visit.info.pitch') }}</p>
+      <p v-if="photosGoing" class="small" data-testid="log-visit-photos-go">{{ t('visit.info.photos_go') }}</p>
+    </template>
 
-    <fieldset ref="outcomeGroup" class="group" data-testid="log-outcome" tabindex="-1" :aria-describedby="needOutcome ? id('req') : undefined">
+    <fieldset v-if="!visit" ref="outcomeGroup" class="group" data-testid="log-outcome" tabindex="-1" :aria-describedby="needOutcome ? id('req') : undefined">
       <legend class="head">{{ t('log.outcome.head') }}</legend>
       <label v-for="o in OUTCOMES" :key="o" class="row">
         <input type="radio" :name="id('outcome')" :value="o" :checked="d.outcome === o" :data-testid="`log-outcome-${o}`" @change="chooseOutcome(o)" />
@@ -228,7 +249,7 @@ const id = (s: string): string => `${uid}-${s}`
       <h3 class="head">{{ t('log.when.head') }}</h3>
       <p class="line">
         <span data-testid="log-day">{{ dayText }}</span>
-        <button type="button" class="link" data-testid="log-day-change" @click="changingDate = !changingDate">{{ t('log.when.change') }}</button>
+        <button v-if="!visit" type="button" class="link" data-testid="log-day-change" @click="changingDate = !changingDate">{{ t('log.when.change') }}</button>
       </p>
       <label v-if="changingDate" class="field">
         <span>{{ t('log.when.label') }}</span>
@@ -252,7 +273,7 @@ const id = (s: string): string => `${uid}-${s}`
     </section>
 
     <template v-if="d.outcome !== null">
-      <h3 class="head more">{{ t('log.more.head') }}</h3>
+      <h3 v-if="!visit" class="head more">{{ t('log.more.head') }}</h3>
 
       <fieldset v-if="rows.has('condition')" class="group" data-testid="log-row-condition">
         <legend class="sub">{{ t('log.cond.head') }}</legend>
@@ -374,7 +395,11 @@ const id = (s: string): string => `${uid}-${s}`
       <p v-if="publicWarn" class="small" data-testid="log-public-warn">{{ t('log.public_warn') }}</p>
       <p v-if="hint.hint" class="small" data-testid="log-hint">{{ t(hint.hint) }}</p>
       <p v-if="error" class="warn" role="alert" data-testid="log-error">{{ error }}</p>
+      <button v-if="skip" type="button" class="secondary" data-testid="log-skip" :disabled="busy" @click="emit('send')">
+        {{ busy ? t('log.sending') : t('visit.skip') }}
+      </button>
       <button
+        v-else
         type="button"
         class="primary"
         data-testid="log-send"
@@ -425,4 +450,10 @@ const id = (s: string): string => `${uid}-${s}`
   font-weight: 600;
 }
 .primary[aria-disabled='true'], .primary:disabled { opacity: 0.55; }
+.secondary {
+  width: 100%; min-height: var(--target); border: 1px solid var(--edge); border-radius: var(--r-ctl); background: var(--panel);
+  color: var(--ink); font: inherit;
+}
+.step { margin: var(--s-3) 0 0; font-family: var(--serif); font-size: var(--fs-page-title); font-weight: 600; }
+.pitch { margin: 0; color: var(--ink); }
 </style>

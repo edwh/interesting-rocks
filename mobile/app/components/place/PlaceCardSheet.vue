@@ -72,9 +72,7 @@ const access = useAccountAccess()
 const actions = new PlaceActions({
   marks,
   account: { canWrite: () => access.canWrite.value, requireSignIn: (reason) => access.requireSignIn(reason) },
-  // Milestone 4: "Marked as visited." carries the action "Log a visit" (ux.md S-08 "Mark as visited").
-  toast: (text, action) =>
-    ui.toast(text, action ?? (text === t('card.visit.marked') ? { label: t('card.log'), run: () => void openLogVisit(ui, logPlace.value ? { placeId: id.value, place: logPlace.value } : { placeId: id.value }, access) } : undefined)),
+  toast: (text, action) => ui.toast(text, action),
   links,
   haptics,
   copy: (text) => copyText(text),
@@ -92,7 +90,16 @@ const actions = new PlaceActions({
   siteUrl: () => data.source.value?.siteUrl() ?? '',
 })
 
-function withPlace(run: (p: ActionPlace) => void | Promise<void>): void {
+/** The visit flow (decision I-70): photos, then more info, then the report that every visit sends. */
+function openVisitFlow(): void {
+  void openLogVisit(ui, logPlace.value ? { placeId: id.value, place: logPlace.value, flow: 'visit' } : { placeId: id.value, flow: 'visit' }, access)
+}
+/** "Mark as visited": today's mark, then the visit flow over the card. */
+async function markThenFlow(p: ActionPlace): Promise<void> {
+  if (await actions.visit(p, data.today.value, { quiet: true })) openVisitFlow()
+}
+
+function withPlace(run: (p: ActionPlace) => unknown): void {
   const p = place.value
   if (p !== null) void run(p)
 }
@@ -147,6 +154,8 @@ function openPhotos(index: number): void {
       :today="data.today.value"
       :marks-note="access.canWrite.value ? null : access.configured.value ? 'signin' : 'noserver'"
       @visit="(_i, date) => withPlace((p) => actions.visit(p, date))"
+      @mark="withPlace(markThenFlow)"
+      @visit-more="openVisitFlow"
       @want="(_i, on) => withPlace((p) => actions.want(p, on))"
       @directions="withPlace((p) => actions.directions(p))"
       @more="withPlace((p) => actions.more(p))"

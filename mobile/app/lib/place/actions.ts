@@ -52,26 +52,27 @@ export class PlaceActions {
 
   /**
    * `date` empty removes the visit (with Undo, which puts back the day it had); a day marks that day, which is
-   * today for the one-tap button and the picked day for "Change date".
+   * today for the one-tap button and the picked day for "Change date". True when a day was marked. With `quiet` no snackbar
+   * is shown: the visit flow that opens next says it was marked (decision I-70).
    */
-  async visit(p: ActionPlace, date: string): Promise<void> {
+  async visit(p: ActionPlace, date: string, o: { quiet?: boolean } = {}): Promise<boolean> {
     const { marks } = this.d
-    if (!(await this.mayWrite())) return
+    if (!(await this.mayWrite())) return false
     if (date === '') {
       const before = marks.visited.get(p.snap.placeId)
-      if (!(await marks.clearVisited(p.snap.placeId))) return
+      if (!(await marks.clearVisited(p.snap.placeId))) return false
       this.d.toast(t('card.visit.removed'), {
         label: t('card.visit.undo'),
         run: () => {
           if (before) void marks.markVisited(before.snap, before.on)
         },
       })
-      return
+      return false
     }
-    if (!(await marks.markVisited(p.snap, date))) return
+    if (!(await marks.markVisited(p.snap, date))) return false
     this.d.haptics.buzz('success')
-    // SEAM (milestone 4): this snackbar gains the action "Log a visit" once that screen exists.
-    this.d.toast(t('card.visit.marked'))
+    if (o.quiet !== true) this.d.toast(t('card.visit.marked'))
+    return true
   }
 
   /** Signed in already, or signed in now through the sign-in screen (I-25). False when the person came back without. */

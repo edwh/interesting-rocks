@@ -38,6 +38,10 @@ const emit = defineEmits<{
   'open-photos': [index: number]
   /** `date` is empty to remove the visit. */
   visit: [id: string, date: string]
+  /** "Mark as visited": marks today, then the visit flow opens (decision I-70). */
+  mark: [id: string]
+  /** "Add photos or info" on a place already visited: the visit flow without a new mark. */
+  'visit-more': [id: string]
   want: [id: string, on: boolean]
   directions: [id: string]
   more: [id: string]
@@ -97,12 +101,11 @@ const emit = defineEmits<{
         :visited-on="model.visited?.on ?? null"
         :visited-text="model.visited?.text ?? null"
         :today="today"
-        @mark="emit('visit', model.id, today)"
+        @mark="emit('mark', model.id)"
         @unmark="emit('visit', model.id, '')"
         @change-date="emit('visit', model.id, $event)"
+        @more="emit('visit-more', model.id)"
       />
-      <!-- SEAM (milestone 4): the "Log a visit" button sits here, beside "Want to visit". -->
-      <slot name="log" />
       <WantButton :on="model.wanted" @toggle="emit('want', model.id, $event)" />
       <template v-if="!model.removed">
         <button type="button" class="act" data-testid="card-way" @click="emit('open-way', model.id)">{{ t('card.way') }}</button>
@@ -111,6 +114,8 @@ const emit = defineEmits<{
         <button v-if="model.moreUrl" type="button" class="act" data-testid="card-more" @click="emit('more', model.id)">{{ t('card.more') }}</button>
       </template>
     </div>
+    <!-- "Couldn't find it, or spotted a problem?": the whole report form (decision I-70). -->
+    <slot name="log" />
 
     <!-- SEAM (milestone 4): "Your reports on this place" goes here. -->
     <slot name="mine" />

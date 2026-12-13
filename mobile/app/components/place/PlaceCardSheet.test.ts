@@ -33,13 +33,14 @@ describe('PlaceCardSheet', () => {
     expect(w.get('[data-testid=card-data]').text()).toContain('Wikidata (CC0)')
   })
 
-  it('CT-CARDSHEET-02 Mark as visited writes today with a snapshot, shows the done button and a snackbar, and survives a reload of the marks [REQ-09]', async () => {
+  it('CT-CARDSHEET-02 Mark as visited writes today with a snapshot, shows the done button, opens the visit flow in place of a snackbar (I-70), and survives a reload of the marks [REQ-09]', async () => {
     const { app, w } = await open()
     await w.get('[data-testid=card-visit-mark]').trigger('click')
     await flushPromises()
     expect(app.user.visited.get('wd-q123')).toMatchObject({ visitedOn: '2026-12-09', snapName: 'Sheepfold at Rydal', snapLayer: 'sheepfolds', snapLat5: 5445123 })
     expect(w.get('[data-testid=card-visit-done]').text()).toBe(t('card.visit.done', { date: '9 Dec 2026' }))
-    expect(useUiStore().currentToast?.text).toBe(t('card.visit.marked'))
+    expect(useUiStore().currentToast).toBeFalsy()
+    expect(useUiStore().top).toMatchObject({ kind: LAYER.LOG, key: 'wd-q123', props: { flow: 'visit' } })
     await app.marks.attach(app.user)
     expect(app.marks.visited.get('wd-q123')?.on).toBe('2026-12-09')
   })
@@ -177,18 +178,19 @@ describe('PlaceCardSheet', () => {
     expect(w.emitted('close')).toHaveLength(1)
   })
 
-  it('CT-CARDSHEET-14 Log a visit opens over the card with the place, and "Marked as visited." offers it as its action [REQ-08][REQ-09]', async () => {
+  it('CT-CARDSHEET-14 "Couldn\'t find it" opens the whole report form over the card; Mark as visited opens the visit flow, and so does Add photos or info once visited (I-70) [REQ-08][REQ-09]', async () => {
     const { w } = await open()
     const ui = useUiStore()
     await w.get('[data-testid=card-log]').trigger('click')
-    expect(ui.top).toMatchObject({ kind: LAYER.LOG, key: 'wd-q123', props: { placeId: 'wd-q123', place: { id: 'wd-q123', layer: 'sheepfolds', name: 'Sheepfold at Rydal', pos: [54.45123, -2.99871], approx: false } } })
+    expect(ui.top).toMatchObject({ kind: LAYER.LOG, key: 'wd-q123', props: { placeId: 'wd-q123', flow: 'report', place: { id: 'wd-q123', layer: 'sheepfolds', name: 'Sheepfold at Rydal', pos: [54.45123, -2.99871], approx: false } } })
     ui.closeLayer(LAYER.LOG)
     await w.get('[data-testid=card-visit-mark]').trigger('click')
     await flushPromises()
-    const toast = ui.currentToast
-    expect([toast?.text, toast?.actionLabel]).toEqual([t('card.visit.marked'), t('card.log')])
-    toast?.onAction?.()
-    expect(ui.top?.kind).toBe(LAYER.LOG)
+    expect(ui.top).toMatchObject({ kind: LAYER.LOG, key: 'wd-q123', props: { flow: 'visit' } })
+    ui.closeLayer(LAYER.LOG)
+    await w.get('[data-testid=card-visit-more]').trigger('click')
+    await flushPromises()
+    expect(ui.top).toMatchObject({ kind: LAYER.LOG, key: 'wd-q123', props: { flow: 'visit' } })
   })
 })
 

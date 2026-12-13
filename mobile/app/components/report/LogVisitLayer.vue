@@ -33,8 +33,11 @@ import { photoFileName, type CaptureSource } from '@rocks/core/ports'
 import { capturePhoto, type DraftPhoto } from '~/lib/photos/captureFlow'
 import { MAX_LOG_PHOTOS, ensureAgreement, handOverPhotos, keptAgreement, photoLine, type LogPhotoView } from '~/lib/photos/logPhotos'
 import type { PhotoHandOver } from '~/lib/reports/service'
+import { fmtDate } from '@rocks/core/format'
+import { setOutcome } from '@rocks/core/reports'
+import Icon from '~/components/ui/Icon.vue'
 
-const props = defineProps<{ placeId?: string; layerKey?: string; origin?: 'sheet' | 'notification'; place?: LogPlace }>()
+const props = defineProps<{ placeId?: string; layerKey?: string; origin?: 'sheet' | 'notification'; place?: LogPlace; flow?: 'report' | 'visit' }>()
 const emit = defineEmits<{ close: [] }>()
 
 const id = computed(() => props.placeId ?? props.layerKey ?? '')
@@ -80,7 +83,8 @@ async function open(p: LogPlace): Promise<void> {
     await reports.start()
     const { approx: _approx, ...snap } = p
     void _approx
-    state.value = await reports.openDraft(snap, today.value)
+    const opened = await reports.openDraft(snap, today.value)
+    state.value = visit.value ? asVisit(opened) : opened
     await restorePhotos()
     await loadSendFix()
   } catch (e) {
@@ -348,6 +352,28 @@ function pick(): void {
 }
 // (while pick mode is open this layer steps aside: hidden by the layer host, the map let go by useModalFocus; review 7)
 
+// ---- the visit flow (decision I-70): Mark as visited, then photos, then more info, each with Skip ----
+const visit = computed(() => props.flow === 'visit')
+/** The visit's day: the mark's, else today. */
+const visitDay = (): string => marks.visited.get(id.value)?.on ?? today.value
+/** The draft as the visit flow sends it: found, on the mark's day; "also mark it visited" is not needed. */
+function asVisit(s: DraftState): DraftState {
+  const draft = s.draft.outcome === 'found' ? s.draft : setOutcome(s.draft, 'found').draft
+  return { ...s, draft, day: visitDay(), alsoVisited: false }
+}
+const step = ref<'photos' | 'info'>('photos')
+/** The step shown: photos only while the server has them on. */
+const shownStep = computed<'photos' | 'info'>(() => (step.value === 'photos' && photosOn.value ? 'photos' : 'info'))
+/** The person has seen the info step, where the phone's position and its switch are shown: only then is the fix sent. */
+const sawInfo = ref(false)
+watch(shownStep, (st) => {
+  if (st === 'info') sawInfo.value = true
+}, { immediate: true })
+const doneText = computed(() => {
+  const day = visitDay()
+  return day === today.value ? t('visit.done_today') : t('visit.done_on', { date: fmtDate(day, 'long') })
+})
+
 // ---- sending ----
 const send = computed(() => ({ configured: access.configured.value, signedIn: access.signedIn.value, online: connectivity.online }))
 
@@ -387,7 +413,9 @@ async function onSend(): Promise<void> {
     const atSave = withPhotos(s)
     mockFix.value = await readMock()
     const now = clock.now()
-    const r = await reports.submit(atSave, presenceAt(now), { fix: fixAt(now), sendFix: sendFix.value }, photoHandOver)
+    // The visit flow sends the phone's position only once the person has seen it and its switch (the info step).
+    const where = visit.value && !sawInfo.value ? { fix: null, sendFix: false } : { fix: fixAt(now), sendFix: sendFix.value }
+    const r = await reports.submit(atSave, presenceAt(now), where, photoHandOver)
     if (r.kind === 'sent' || r.kind === 'saved') {
       forgetSheetPhotos()
       await markVisited(s)
@@ -399,7 +427,8 @@ async function onSend(): Promise<void> {
     if (act.close) {
       finished = true
       emit('close')
-      if (act.toast !== null) ui.toast(act.toast)
+      const toast = visit.value && act.toast === t('log.sent') ? t('visit.sent') : act.toast
+      if (toast !== null) ui.toast(toast)
       if (act.signIn) void signInThenSend(s.id)
       return
     }
@@ -421,6 +450,11 @@ function answered(a: DialogAnswer): void {
   })
 }
 async function onClose(): Promise<void> {
+  // The visit flow is sent however it is left, so every visit reaches the server (decision I-70).
+  if (visit.value) {
+    await onSend()
+    return
+  }
   if (!entered()) {
     emit('close')
     return
@@ -433,20 +467,47 @@ async function onClose(): Promise<void> {
 
 let unguard: (() => void) | null = null
 onMounted(() => {
-  unguard = registerLogGuard(id.value, { entered, answer: answered })
+  unguard = registerLogGuard(id.value, { entered: () => !visit.value && entered(), answer: answered })
   void watchPosition(false)
 })
 onBeforeUnmount(() => {
   unguard?.()
+  // Left by Back or by the layer stack: the visit still goes (onSend reads only what this closure holds).
+  if (visit.value && !finished && !busy.value && state.value !== null) void onSend()
   for (const pid of [...photoUrls.keys()]) dropPhotoUrl(pid)
   if (startedHere) location.stop()
 })
 </script>
 
 <template>
-  <FullLayer :title="t('log.title')" testid="log" @close="onClose">
+  <FullLayer :title="visit ? t('visit.title') : t('log.title')" testid="log" @close="onClose">
+    <section v-if="visit && state && place && shownStep === 'photos'" class="vstep" data-testid="visit-photos">
+      <p class="name" data-testid="log-name">{{ place.name }}</p>
+      <p class="done" role="status" data-testid="visit-done"><Icon name="check" :size="20" /><span>{{ doneText }}</span></p>
+      <h3 class="step">{{ t('visit.photos.head') }}</h3>
+      <p class="pitch" data-testid="visit-photos-pitch">{{ t('visit.photos.pitch') }}</p>
+      <LogPhotos
+        :photos="photoViews"
+        :too-many="tooMany"
+        :busy="capturing"
+        no-head
+        @take="addPhoto('camera')"
+        @choose="addPhoto('library')"
+        @remove="removePhoto"
+        @send="setPhotoSend"
+      />
+      <div class="foot">
+        <button v-if="draftPhotos.length > 0" type="button" class="primary" data-testid="visit-next" @click="step = 'info'">
+          {{ t('visit.next') }}
+        </button>
+        <button v-else type="button" class="secondary" data-testid="visit-skip-photos" @click="step = 'info'">{{ t('visit.skip') }}</button>
+      </div>
+    </section>
+    <p v-if="visit && state && place && shownStep === 'info' && !photosOn" class="done" role="status" data-testid="visit-done">
+      <Icon name="check" :size="20" /><span>{{ doneText }}</span>
+    </p>
     <LogVisitForm
-      v-if="state && place"
+      v-if="state && place && (!visit || shownStep === 'info')"
       ref="form"
       :name="place.name"
       :layer-key="place.layer"
@@ -470,8 +531,10 @@ onBeforeUnmount(() => {
       @pick="pick"
       @check-position="watchPosition(true)"
       @send-fix="onSendFix"
+      :flow="visit ? 'visit' : 'report'"
+      :photos-going="draftPhotos.length > 0"
     >
-      <template v-if="photosOn" #photos>
+      <template v-if="photosOn && !visit" #photos>
         <LogPhotos
           :photos="photoViews"
           :too-many="tooMany"
@@ -483,11 +546,20 @@ onBeforeUnmount(() => {
         />
       </template>
     </LogVisitForm>
-    <p v-else-if="error" class="err" data-testid="log-error">{{ error }}</p>
-    <p v-else class="loading" data-testid="log-loading">{{ t('common.loading') }}</p>
+    <p v-else-if="!(state && place) && error" class="err" data-testid="log-error">{{ error }}</p>
+    <p v-else-if="!(state && place)" class="loading" data-testid="log-loading">{{ t('common.loading') }}</p>
   </FullLayer>
 </template>
 
 <style scoped>
 .loading, .err { margin: var(--s-6) 0; color: var(--muted); }
+.vstep { display: flex; flex-direction: column; gap: var(--s-3); }
+.name { margin: 0; font-family: var(--serif); font-size: var(--fs-body); }
+.done { display: flex; align-items: center; gap: var(--s-2); margin: 0; color: var(--visited); font-weight: 600; }
+.step { margin: var(--s-3) 0 0; font-family: var(--serif); font-size: var(--fs-page-title); font-weight: 600; }
+.pitch { margin: 0; }
+.foot { margin-top: var(--s-5); padding-top: var(--s-3); border-top: 1px solid var(--rule); }
+.primary, .secondary { width: 100%; min-height: var(--target); border-radius: var(--r-ctl); font: inherit; }
+.primary { border: 0; background: var(--ink); color: var(--panel); font-weight: 600; }
+.secondary { border: 1px solid var(--edge); background: var(--panel); color: var(--ink); }
 </style>

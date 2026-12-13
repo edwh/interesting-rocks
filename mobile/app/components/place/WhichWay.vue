@@ -146,19 +146,27 @@ const actions = new PlaceActions({
     ui.closeLayer(LAYER.CARD, id.value)
   },
 })
-function run(f: (p: ActionPlace) => void | Promise<void>): void {
+function run(f: (p: ActionPlace) => unknown): void {
   const p = place.value
   if (p !== null) void f(p)
 }
 
-// Milestone 4: on arrival, Log a visit is the first button (ux.md S-10); it opens over this layer and closes back to it.
-function logVisit(): void {
+// On arrival, "Mark as visited" is the first button (ux.md S-10, decision I-70): it marks today and opens the visit flow over
+// this layer, which closes back to it. Already visited, "Add photos or info" opens the flow alone.
+function visitFlow(): void {
   const target = data.target.value
   if (target === null) {
-    void openLogVisit(ui, { placeId: id.value }, access)
+    void openLogVisit(ui, { placeId: id.value, flow: 'visit' }, access)
     return
   }
-  void openLogVisit(ui, { placeId: id.value, place: { id: id.value, layer: target.layerKey, name: target.name, pos: [target.lat5 / 1e5, target.lon5 / 1e5], approx: target.approx } }, access)
+  void openLogVisit(
+    ui,
+    { placeId: id.value, place: { id: id.value, layer: target.layerKey, name: target.name, pos: [target.lat5 / 1e5, target.lon5 / 1e5], approx: target.approx }, flow: 'visit' },
+    access,
+  )
+}
+async function markThenFlow(p: ActionPlace): Promise<void> {
+  if (await actions.visit(p, marks.today(), { quiet: true })) visitFlow()
 }
 </script>
 
@@ -174,7 +182,7 @@ function logVisit(): void {
     @show-on-map="run((p) => actions.showOnMap(p))"
     @directions="run((p) => actions.directions(p))"
     :can-log="!own"
-    @visit="run((p) => actions.visit(p, marks.today()))"
-    @log="logVisit"
+    @visit="run((p) => (own ? actions.visit(p, marks.today()) : markThenFlow(p)))"
+    @log="visitFlow"
   />
 </template>

@@ -38,16 +38,22 @@ export interface LogGate {
 }
 
 /**
- * Opens Log a visit for a place. `place` is given by a screen that has it (the card); without it the layer reads it.
+ * Opens Log a visit for a place. `flow: 'visit'` is the steps after "Mark as visited" (decision I-70): photos, then more
+ * info, each with Skip; the report it ends with is sent however it is left, so every visit reaches the server.
+ * Without it, the whole form with its "What happened?" question. `place` is given by a screen that has it (the card); without it the layer reads it.
  * Signed out, it asks for sign-in before the sheet opens (I-25), so no draft is ever kept for a signed-out person; it
  * opens once they are back signed in, and not at all when they come back without. True when it opened.
  */
-export async function openLogVisit(ui: Opener, o: { placeId: string; place?: LogPlace; origin?: 'sheet' | 'notification' }, gate: LogGate): Promise<boolean> {
+export async function openLogVisit(
+  ui: Opener,
+  o: { placeId: string; place?: LogPlace; origin?: 'sheet' | 'notification'; flow?: 'visit' },
+  gate: LogGate,
+): Promise<boolean> {
   if (!gate.canWrite.value && !((await gate.requireSignIn('report')) && gate.canWrite.value)) return false
   const id = o.placeId
   ui.openLayer(LAYER.LOG, {
     key: id,
-    props: { placeId: id, place: o.place, origin: o.origin ?? 'sheet' },
+    props: { placeId: id, place: o.place, origin: o.origin ?? 'sheet', flow: o.flow ?? 'report' },
     guard: () => (guards.get(id)?.entered() === true ? 'confirm' : 'ok'),
     guardSpec: discardGuard((a) => guards.get(id)?.answer(a)),
   })

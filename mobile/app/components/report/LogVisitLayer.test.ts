@@ -18,10 +18,10 @@ afterEach(() => {
   wrappers = []
 })
 
-async function show(env: StoreEnv): Promise<VueWrapper> {
-  const w = mount(LogVisitLayer, { props: { placeId: PLACE.id, place: PLACE }, attachTo: document.body, global: env.global })
+async function show(env: StoreEnv, o: { flow?: 'visit'; ready?: string } = {}): Promise<VueWrapper> {
+  const w = mount(LogVisitLayer, { props: { placeId: PLACE.id, place: PLACE, flow: o.flow ?? 'report' }, attachTo: document.body, global: env.global })
   wrappers.push(w)
-  await vi.waitFor(() => expect(w.find('[data-testid="log-form"]').exists()).toBe(true))
+  await vi.waitFor(() => expect(w.find(`[data-testid="${o.ready ?? 'log-form'}"]`).exists()).toBe(true))
   return w
 }
 
@@ -242,5 +242,92 @@ describe('LogVisitLayer', () => {
     } finally {
       mapRoot.remove()
     }
+  })
+
+  // ---- the visit flow after Mark as visited (decision I-70) ----
+
+  it('CT-LOGL-13 the visit flow: no "What happened?", the mark is confirmed, and Skip still sends a found visit with presence, then says visit.sent [REQ-08][REQ-09]', async () => {
+    const env = await makeStoreEnv()
+    const w = await show(env, { flow: 'visit' })
+    await flushPromises()
+    standAtPlace(env)
+    expect(w.find('[data-testid="log-outcome"]').exists()).toBe(false)
+    expect(w.find('[data-testid="log-day-change"]').exists()).toBe(false)
+    expect(w.find('[data-testid="log-row-also-visited"]').exists()).toBe(false)
+    expect(w.get('[data-testid="visit-done"]').text()).toBe(t('visit.done_today'))
+    expect(w.get('[data-testid="log-visit-pitch"]').text()).toBe(t('visit.info.pitch'))
+    expect(w.find('[data-testid="log-send"]').exists()).toBe(false)
+    await vi.waitFor(() => expect(w.get('[data-testid="log-presence"]').text()).toMatch(/^You're at the place/))
+    await w.get('[data-testid="log-skip"]').trigger('click')
+    await vi.waitFor(() => expect(w.emitted('close')).toHaveLength(1))
+    expect(env.server.createCalls).toHaveLength(1)
+    const r = sentReport(env, env.server.createCalls[0]!)
+    expect(r.outcome).toBe('found')
+    expect(r.presence?.band).toBe('at')
+    expect(useUiStore().toasts.map((x) => x.text)).toContain(t('visit.sent'))
+  })
+
+  it('CT-LOGL-14 the visit flow: anything entered turns Skip into Send, and it goes with the visit [REQ-08]', async () => {
+    const env = await makeStoreEnv()
+    const w = await show(env, { flow: 'visit' })
+    await flushPromises()
+    await w.get('[data-testid="log-note"]').setValue('Moss on the top stones.')
+    expect(w.find('[data-testid="log-skip"]').exists()).toBe(false)
+    await w.get('[data-testid="log-send"]').trigger('click')
+    await vi.waitFor(() => expect(env.server.createCalls).toHaveLength(1))
+    const r = sentReport(env, env.server.createCalls[0]!)
+    expect([r.outcome, r.note]).toEqual(['found', 'Moss on the top stones.'])
+  })
+
+  it('CT-LOGL-15 the visit flow: Close sends the visit without asking, so every mark reaches the server [REQ-08][REQ-09]', async () => {
+    const env = await makeStoreEnv()
+    const w = await show(env, { flow: 'visit' })
+    await flushPromises()
+    await w.get('[data-testid="log-note"]').setValue('Gate on the north side.')
+    await w.get('[data-testid="layer-back"]').trigger('click')
+    await vi.waitFor(() => expect(w.emitted('close')).toHaveLength(1))
+    expect(useUiStore().dialog).toBeFalsy()
+    expect(env.server.createCalls).toHaveLength(1)
+    expect(sentReport(env, env.server.createCalls[0]!).note).toBe('Gate on the north side.')
+  })
+
+  it('CT-LOGL-16 the visit flow: taken away by the layer stack (Back) it still sends the visit once [REQ-08][REQ-09]', async () => {
+    const env = await makeStoreEnv()
+    const w = await show(env, { flow: 'visit' })
+    await flushPromises()
+    w.unmount()
+    wrappers = wrappers.filter((x) => x !== w)
+    await vi.waitFor(() => expect(env.server.createCalls).toHaveLength(1))
+    expect(sentReport(env, env.server.createCalls[0]!).outcome).toBe('found')
+  })
+
+  it('CT-LOGL-17 the visit flow with photos on: photos first, with Skip; the visit sent from there carries no phone position, since its switch was never shown (I-31) [REQ-08][REQ-14]', async () => {
+    const env = await makeStoreEnv({ photos: true })
+    const w = await show(env, { flow: 'visit', ready: 'visit-photos' })
+    await flushPromises()
+    standAtPlace(env)
+    expect(w.find('[data-testid="log-form"]').exists()).toBe(false)
+    expect(w.get('[data-testid="visit-photos-pitch"]').text()).toBe(t('visit.photos.pitch'))
+    expect(w.find('[data-testid="visit-next"]').exists()).toBe(false)
+    w.unmount()
+    wrappers = wrappers.filter((x) => x !== w)
+    await vi.waitFor(() => expect(env.server.createCalls).toHaveLength(1))
+    const r = sentReport(env, env.server.createCalls[0]!)
+    expect(r.outcome).toBe('found')
+    expect(r.fix).toBeUndefined()
+  })
+
+  it('CT-LOGL-18 the visit flow with photos on: Skip goes on to Add more info, where the position switch is shown and the fix goes [REQ-08][REQ-14]', async () => {
+    const env = await makeStoreEnv({ photos: true })
+    const w = await show(env, { flow: 'visit', ready: 'visit-photos' })
+    await flushPromises()
+    standAtPlace(env)
+    await w.get('[data-testid="visit-skip-photos"]').trigger('click')
+    await vi.waitFor(() => expect(w.find('[data-testid="log-form"]').exists()).toBe(true))
+    expect(w.get('[data-testid="log-visit-head"]').text()).toBe(t('visit.info.head'))
+    await vi.waitFor(() => expect(w.get('[data-testid="log-fix-line"]').text()).toBe(t('log.fix.on', { n: 8 })))
+    await w.get('[data-testid="log-skip"]').trigger('click')
+    await vi.waitFor(() => expect(env.server.createCalls).toHaveLength(1))
+    expect(sentReport(env, env.server.createCalls[0]!).fix).toEqual({ lat: 54.45141, lon: -2.99871, accuracyM: 8 })
   })
 })

@@ -143,3 +143,19 @@ export async function reloadApp(page: Page): Promise<void> {
   await page.reload()
   await expect.poll(() => beaconsOf(page).filter((b) => b.name === 'app-ready').length, { timeout: 20_000 }).toBe(before + 1)
 }
+
+/**
+ * "Mark as visited" on the open card, then Skip through the visit flow it opens (decision I-70): the photos step when
+ * photos are on, then "Add more info". The flow sends its found report on the way out; the card is left showing the mark.
+ */
+export async function markVisited(page: Page): Promise<void> {
+  await testid(page, 'card-visit-mark').click()
+  await expect(testid(page, 'layer-log')).toBeVisible()
+  const first = testid(page, 'visit-skip-photos').or(testid(page, 'log-skip'))
+  await expect(first).toBeVisible()
+  if (await testid(page, 'visit-skip-photos').count()) await testid(page, 'visit-skip-photos').click()
+  await testid(page, 'log-skip').click()
+  await expect(testid(page, 'layer-log')).toHaveCount(0, { timeout: 15_000 })
+  await expect(testid(page, 'card-visit-done')).toBeVisible()
+}
+

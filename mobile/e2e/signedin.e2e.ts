@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test'
 import type { Browser, Page } from '@playwright/test'
 import { apiWith, beaconsOf, nav, testid } from './support/harness'
 import { linkStartingWith, mailTo } from './support/mail'
-import { closeSheet, openCardFromList, reloadApp, startOnMap } from './support/map'
+import { closeSheet, openCardFromList, reloadApp, startOnMap, markVisited } from './support/map'
 import { controlNetwork } from './support/net'
 import { serverRows } from './support/serverDb'
 
@@ -110,8 +110,8 @@ test.describe('signed in through the real server', () => {
     // Mark one place visited and another wanted; a reload keeps both.
     await openCard(page, 'angel', 'angel-of-the-north')
     await expect(testid(page, 'card-signin-note')).toHaveCount(0)
-    await testid(page, 'card-visit-mark').click()
-    await expect(testid(page, 'card-visit-done')).toBeVisible()
+    // Mark as visited opens the visit flow; skipped, it still sends a found report (decision I-70).
+    await markVisited(page)
     await openCard(page, 'kelpies', 'kelpies')
     await testid(page, 'card-want').click()
     await expect(testid(page, 'card-want')).toHaveAttribute('aria-pressed', 'true')
@@ -126,8 +126,7 @@ test.describe('signed in through the real server', () => {
       })
       .toEqual(['visited:angel-of-the-north', 'wishlist:kelpies'])
 
-    // Two reports, one found and one could not find; My reports lists both and the server holds both.
-    await logVisit(page, 'angel', 'angel-of-the-north', 'found')
+    // Two reports: the found one the mark sent, and one could not find; My reports lists both and the server holds both.
     await logVisit(page, 'kelpies', 'kelpies', 'not_found')
     await nav(page, '/reports')
     await expect(testid(page, 'page-reports')).toBeVisible()

@@ -6,13 +6,22 @@ import { t } from '@rocks/core/text'
 import Icon from '~/components/ui/Icon.vue'
 import type { LogPhotoView } from '~/lib/photos/logPhotos'
 
-withDefaults(defineProps<{ photos: LogPhotoView[]; tooMany?: boolean; busy?: boolean }>(), { tooMany: false, busy: false })
+withDefaults(
+  defineProps<{
+    photos: LogPhotoView[]
+    tooMany?: boolean
+    busy?: boolean
+    /** The visit flow's photos step has its own heading ("Add photos", decision I-70): this one is left out. */
+    noHead?: boolean
+  }>(),
+  { tooMany: false, busy: false, noHead: false },
+)
 const emit = defineEmits<{ take: []; choose: []; remove: [id: string]; send: [id: string, on: boolean] }>()
 </script>
 
 <template>
   <section class="group" data-testid="log-row-photos">
-    <h4 class="sub">{{ t('log.photo.head') }}</h4>
+    <h4 v-if="!noHead" class="sub">{{ t('log.photo.head') }}</h4>
     <p class="hint">{{ t('log.photo.hint') }}</p>
     <div class="btns">
       <button type="button" class="btn" data-testid="log-photo-take" :disabled="busy" @click="emit('take')">{{ t('log.photo.take') }}</button>

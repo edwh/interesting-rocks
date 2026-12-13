@@ -78,20 +78,13 @@ const hintText = computed(() => {
 
     <template #footer>
       <div class="buttons">
-        <!-- Milestone 4: when the person has arrived, "Log a visit" is the primary button and Mark as visited the second.
-             Without `canLog`, Mark as visited is the primary one. -->
-        <button v-if="view.arrived && canLog" type="button" class="btn primary" data-testid="way-log" @click="emit('log')">
-          {{ t('card.log') }}
-        </button>
-        <button
-          v-if="view.arrived && !visited && !noMarks"
-          type="button"
-          class="btn"
-          :class="{ primary: !canLog }"
-          data-testid="way-visit"
-          @click="emit('visit')"
-        >
+        <!-- On arrival (decision I-70): "Mark as visited" is the primary button and opens the visit flow; once visited,
+             "Add photos or info" opens the flow alone. -->
+        <button v-if="view.arrived && !visited && !noMarks" type="button" class="btn primary" data-testid="way-visit" @click="emit('visit')">
           {{ t('way.visit') }}
+        </button>
+        <button v-else-if="view.arrived && visited && canLog" type="button" class="btn primary" data-testid="way-log" @click="emit('log')">
+          {{ t('card.visit.more') }}
         </button>
         <button type="button" class="btn" data-testid="way-map" @click="emit('show-on-map')">{{ t('way.map') }}</button>
         <button type="button" class="btn" data-testid="way-directions" @click="emit('directions')">{{ t('way.dir') }}</button>

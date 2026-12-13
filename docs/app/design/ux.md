@@ -977,9 +977,10 @@ to act. Opened by a pin, a list row, a link, a search result or a notification.
  Source       Wikidata Q123, OpenStreetMap
  Data: Wikidata (CC0); © OpenStreetMap...
  [ Mark as visited                     ]
- [ Log a visit    ] [ Want to visit    ]
+ [ Want to visit                       ]
  [ Which way?     ] [ Directions       ]
  [ Show on map    ] [ More info        ]
+ Couldn't find it, or spotted a problem?
  YOUR REPORTS ON THIS PLACE
  Found it · Condition: Fair   Sent
 ```
@@ -1060,7 +1061,7 @@ half height and 42 % at full height. (one-handed use, `WEB-070`)
 | `want.removed` | Removed from your list. |
 | `signin_note` | You need a free account to mark places. These buttons take you to sign in first. |
 | `noserver_note` | Marking places isn't switched on in this copy of the app. |
-| `log` | Log a visit |
+| `log` | Couldn't find it, or spotted a problem? (a link under the buttons since decision I-70) |
 | `way` | Which way? |
 | `dir` | Directions |
 | `dir_none` | No maps app found, so the coordinates have been copied instead. |
@@ -1112,7 +1113,7 @@ seen, Grid ref, Lat long, Source), the "Data:" line, actions, Your reports.
 | Last seen | Evidence newest first: the person's own visit (wins when it is the same day or later than the data's), a dated photo, an OSM survey date, else "No dated evidence yet"; " · may have changed since" in `--limited-text` when the year is more than 10 below this year (a 2015 date in 2026) (`WEB-075`). |
 | Source row | Links built from `src`, `wikidata` and the id; repeats collapse to "OpenStreetMap (2)"; internal strings are cleaned at build; anything else is shown as text (`WEB-077`, `BUG-020`). Links open in the system browser. |
 | Recent visits | Words are built from the status record of api.md section 9 (E15, asked for the opened place when online and cached with its date; the phone may also hold the changes feed, data.md and api.md decide). Never names. Shown only when a server address is set. Cached on the phone with its date; when older than a day or offline the line `community.checked` shows. With no cache and no connection only `community.offline` shows. |
-| Mark as visited | One tap marks today (local date) and shows the snackbar `visit.marked` with the action "Log a visit". Tapping the done button removes the visit, with `visit.removed` and Undo (`BUG-019`). "Change date" opens the native date picker (not after today). Needs the person signed in (decision I-25); signed in it works offline and is also sent in the background. (REQ-09) |
+| Mark as visited | One tap marks today (local date) and opens the visit flow over the card (S-12a, decision I-70); no snackbar. Once visited, the done row also has "Add photos or info" (`visit.more`), which opens the flow again. Below the buttons, the link `log` ("Couldn't find it, or spotted a problem?") opens the whole Log a visit form (S-12). Tapping the done button removes the visit, with `visit.removed` and Undo (`BUG-019`). "Change date" opens the native date picker (not after today). Needs the person signed in (decision I-25); signed in it works offline and is also sent in the background. (REQ-09) |
 | Want to visit | A toggle (`aria-pressed`), gold border when on, with a snackbar. Signed in only, as Mark as visited. |
 | Signed out (I-25) | Mark as visited, Want to visit and Log a visit stay visible, with `signin_note` above them. A tap on any of them goes to the sign-in screen (S-14) with the reason; when the person comes back signed in, the mark is made (or Log a visit opens); back without signing in, nothing is written. Marks already on the phone from before the rule are shown as usual, and changing one also asks for sign-in. In a copy with no server address the line is `noserver_note` and the buttons do nothing. |
 | Directions | A `geo:` link to the phone's maps app with the place's position and name. |
@@ -1418,7 +1419,7 @@ Tests:
 | `off` | Location is switched off on this phone. Switch it on to see the way. |
 | `map` | Show on map |
 | `dir` | Directions |
-| `log` | Log a visit |
+| `log` | Log a visit (no longer drawn: on arrival `visit` is the primary button, and once visited `card.visit.more`, decision I-70) |
 | `visit` | Mark as visited |
 | `back` | Back |
 | `status` | GPS ±{n} m |
@@ -1499,6 +1500,38 @@ Tests:
 - [component] YourPlacesPage signed out says what an account gives with Sign in and still lists marks on the phone; with no server it says marking is off; signed in neither shows
 - [app unit] marking visited and wanted writes the user database at once with a name, layer and position snapshot and survives a places update that drops the id
 - [browser e2e] Visited and wishlist survive a reload; "Show on the map" turns on want to visit only and it is not saved
+
+## S-12a. The visit flow after Mark as visited (full-height layer) (REQ-08, REQ-09; decision I-70)
+
+**Purpose.** Turn a mark into a visit log without a second button. "Mark as visited" (the card, or Which way? on
+arrival) marks today, then opens `LAYER.LOG` with `flow: 'visit'`, titled "Visited":
+
+1. **Add photos** (only while the server has photos on): the place's name, "Marked as visited today." with a tick,
+   the heading, the line `visit.photos.pitch`, and the photo buttons of S-12. Next once a photo is added, Skip
+   otherwise.
+2. **Add more info**: the S-12 form without "What happened?" (the outcome is found), without "Change date" (the day
+   is the mark's) and without "Also mark it as visited". Its heading and the line `visit.info.pitch` come first;
+   with photos waiting, `visit.info.photos_go`. Nothing entered, the one button is Skip; anything entered, it is
+   Send report (or Save report, by S-12's rule).
+
+However the flow is left (Skip, Send, Close or Back), it sends one found report with whatever was added, so every
+mark reaches the server and counts in the place's figures. The phone's position (I-31) goes only if the person
+reached step 2, where it and its switch are shown. Sent, the snackbar is `visit.sent`; saved offline or signed out,
+S-12's words. Closing never asks "Keep this report for later?".
+
+| Key (`visit.`) | Text |
+|---|---|
+| `title` | Visited |
+| `done_today` | Marked as visited today. |
+| `done_on` | Marked as visited on {date}. |
+| `photos.head` | Add photos |
+| `photos.pitch` | A recent photo shows the next visitor what to look for, and helps keep the map up to date. |
+| `info.head` | Add more info |
+| `info.pitch` | How does it look now? Is anything wrong? A few taps help the next person and keep the map right. |
+| `info.photos_go` | Your photos are sent either way. |
+| `next` | Next |
+| `skip` | Skip |
+| `sent` | Thanks. Your visit is saved. |
 
 ## S-12. Log a visit (full-height layer) (REQ-08, REQ-14)
 

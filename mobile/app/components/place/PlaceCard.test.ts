@@ -81,14 +81,14 @@ describe('PlaceCard', () => {
     expect(show(model({ hiddenByFilters: true })).get('[data-testid=card-hidden]').text()).toBe(t('card.hidden'))
   })
 
-  it('CT-CARD-05 the buttons raise their events with the place id; Mark as visited sends today, the done button sends nothing to remove [REQ-09]', async () => {
+  it('CT-CARD-05 the buttons raise their events with the place id; Mark as visited raises mark (I-70), the done button sends nothing to remove, Add photos or info raises visit-more [REQ-09]', async () => {
     const w = show(model())
     await w.get('[data-testid=card-visit-mark]').trigger('click')
     await w.get('[data-testid=card-want]').trigger('click')
     await w.get('[data-testid=card-way]').trigger('click')
     await w.get('[data-testid=card-directions]').trigger('click')
     await w.get('[data-testid=card-zoom]').trigger('click')
-    expect(w.emitted('visit')).toEqual([['wd-q123', '2026-12-09']])
+    expect(w.emitted('mark')).toEqual([['wd-q123']])
     expect(w.emitted('want')).toEqual([['wd-q123', true]])
     expect(w.emitted('open-way')).toEqual([['wd-q123']])
     expect(w.emitted('directions')).toEqual([['wd-q123']])
@@ -97,6 +97,8 @@ describe('PlaceCard', () => {
     expect(done.get('[data-testid=card-visit-done]').text()).toBe(t('card.visit.done', { date: '5 Dec 2026' }))
     await done.get('[data-testid=card-visit-done]').trigger('click')
     expect(done.emitted('visit')).toEqual([['wd-q123', '']])
+    await done.get('[data-testid=card-visit-more]').trigger('click')
+    expect(done.emitted('visit-more')).toEqual([['wd-q123']])
   })
 
   it('CT-CARD-06 More info shows only when the place has a link, and Want to visit says it is pressed when on the list [REQ-03]', async () => {

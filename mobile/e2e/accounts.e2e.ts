@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test'
 import type { Browser, BrowserContext, Page } from '@playwright/test'
 import { nav, testid } from './support/harness'
 import { linkStartingWith, mailTo } from './support/mail'
-import { closeSheet, openCardFromList, startOnMap } from './support/map'
+import { closeSheet, openCardFromList, startOnMap, markVisited } from './support/map'
 import { controlNetwork, isLocal } from './support/net'
 import { serverRows } from './support/serverDb'
 
@@ -94,9 +94,10 @@ test.describe('two accounts on one phone, through the real server', () => {
       await startOnMap(p)
       await signInAs(p, browser, b)
       await openCard(p, 'angel', 'angel-of-the-north')
-      await testid(p, 'card-visit-mark').click()
-      await expect(testid(p, 'card-visit-done')).toBeVisible()
+      // the mark sends B's found report too (decision I-70); B's phone has no position, so it carries none
+      await markVisited(p)
       await expect.poll(() => marksOf(b), { timeout: 20_000 }).toEqual(['visited:angel-of-the-north:1'])
+      await expect.poll(() => reportsOf(b), { timeout: 20_000 }).toEqual(['angel-of-the-north:found:active:nofix'])
     } finally {
       await bPhone.close()
     }
@@ -109,9 +110,9 @@ test.describe('two accounts on one phone, through the real server', () => {
     await startOnMap(page, { hooks: { keepDb: true } })
     await signInAs(page, browser, a)
     await openCard(page, 'angel', 'angel-of-the-north')
-    await testid(page, 'card-visit-mark').click()
-    await expect(testid(page, 'card-visit-done')).toBeVisible()
+    await markVisited(page)
     await expect.poll(() => marksOf(a), { timeout: 20_000 }).toEqual(['visited:angel-of-the-north:1'])
+    await expect.poll(() => reportsOf(a), { timeout: 20_000 }).toEqual(['angel-of-the-north:found:active:fix'])
 
     // No signal: A logs a found visit (with the phone's position), marks the Kelpies, removes the Angel, and signs out.
     // (location is allowed, so the app has the phone's position from the start: decision I-26)
@@ -127,9 +128,9 @@ test.describe('two accounts on one phone, through the real server', () => {
     await testid(page, 'card-visit-done').click()
     await expect(testid(page, 'card-visit-mark')).toBeVisible()
     await openCard(page, 'kelpies', 'kelpies')
-    await testid(page, 'card-visit-mark').click()
-    await expect(testid(page, 'card-visit-done')).toBeVisible()
-    expect(await myReports(page)).toEqual(['waiting'])
+    await markVisited(page)
+    // the Angel's mark went while there was signal; the visit log and the Kelpies' mark wait
+    expect((await myReports(page)).sort()).toEqual([expect.stringMatching(/^(sent|checking)$/), 'waiting', 'waiting'])
     await signOut(page)
 
     // The signal is back and B signs in on the same phone: B's own Angel comes down, and nothing of A's goes up.
@@ -139,19 +140,21 @@ test.describe('two accounts on one phone, through the real server', () => {
     await nav(page, '/places')
     await expect(testid(page, 'places-tab-visited')).toHaveText('Visited (1)', { timeout: 20_000 })
     expect(await myReports(page)).toEqual([])
-    expect(reportsOf(b)).toEqual([])
+    expect(reportsOf(b)).toEqual(['angel-of-the-north:found:active:nofix'])
     expect(marksOf(b)).toEqual(['visited:angel-of-the-north:1'])
-    expect(reportsOf(a)).toEqual([])
+    expect(reportsOf(a)).toEqual(['angel-of-the-north:found:active:fix'])
     expect(marksOf(a)).toEqual(['visited:angel-of-the-north:1'])
 
     // A signs in again: the report, the Kelpies and the removal of A's Angel go to A; B's account is as it was.
     await signOut(page)
     await signInAs(page, browser, a)
-    await expect.poll(() => reportsOf(a), { message: 'A\'s report on the server', timeout: 30_000 }).toEqual(['angel-of-the-north:found:active:fix'])
+    await expect
+      .poll(() => reportsOf(a), { message: 'A\'s reports on the server', timeout: 30_000 })
+      .toEqual(['angel-of-the-north:found:active:fix', 'angel-of-the-north:found:active:fix', 'kelpies:found:active:fix'])
     await expect.poll(() => marksOf(a), { message: 'A\'s marks on the server', timeout: 30_000 }).toEqual(['visited:angel-of-the-north:0', 'visited:kelpies:1'])
     expect(marksOf(b)).toEqual(['visited:angel-of-the-north:1'])
-    expect(reportsOf(b)).toEqual([])
-    expect(await myReports(page)).toEqual([expect.stringMatching(/^(sent|checking)$/)])
+    expect(reportsOf(b)).toEqual(['angel-of-the-north:found:active:nofix'])
+    expect(await myReports(page)).toEqual([0, 1, 2].map(() => expect.stringMatching(/^(sent|checking)$/)))
   })
 
   test('BE-SIGNEDIN-05 a withdrawal made with no signal survives sign-out and another account, and reaches the server when its author signs in again [REQ-14][REQ-08]', async ({ page, context, browser }) => {

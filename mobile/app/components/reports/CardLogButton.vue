@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// "Log a visit" beside "Want to visit" on the place card (ux.md S-08): opens the Log a visit layer over the card. It works
+// "Couldn't find it, or spotted a problem?" under the card's buttons (ux.md S-08, decision I-70): opens the whole Log a visit
+// form over the card, with its "What happened?" question. Finding it is "Mark as visited", which opens the visit flow. It works
 // offline as before; signed out it asks for sign-in first and opens once the person is back signed in (I-25).
 import { t } from '@rocks/core/text'
 import { useAccountAccess } from '~/lib/account/access'
@@ -16,12 +17,12 @@ function open(): void {
 </script>
 
 <template>
-  <button type="button" class="act" data-testid="card-log" @click="open">{{ t('card.log') }}</button>
+  <button type="button" class="link" data-testid="card-log" @click="open">{{ t('card.log') }}</button>
 </template>
 
 <style scoped>
-.act {
-  min-height: var(--target); padding: 0 var(--s-5); border: 1px solid var(--edge); border-radius: var(--r-ctl);
-  background: var(--panel); color: var(--ink); font: inherit;
+.link {
+  display: block; min-height: var(--target); margin: var(--s-2) 0 0; padding: 0; border: 0; background: none;
+  color: var(--link, var(--ink)); font: inherit; text-decoration: underline; text-align: left;
 }
 </style>

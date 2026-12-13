@@ -8,7 +8,7 @@ Interesting Rocks is run by {owner}. You can write to {contact}.
 
 The places themselves, your position, the places you have visited or want to visit, and your alert settings all stay
 on your phone. Two things can give away where you are, and you control both: the map pictures fetched when online map
-detail is on (see below), and your reports. A report says whether you were at the place, how far away you were
+detail is on (see below), and your reports (marking a place as visited sends one). A report says whether you were at the place, how far away you were
 (rounded up to the next 25 metres, and never more than 500 metres) and how accurate the GPS was. If you report that
 you found the place, or that you looked and could not find it, the report also includes where your phone was when you
 wrote it (to within about a metre) and how accurate that was. To leave this out, untick "Send my phone's position with
@@ -40,6 +40,9 @@ checked only a small copy of it is kept.
   visited or want to visit. You need a free account to mark places as visited, keep a list of places to visit or log a
   visit. Without one you can look around the app, and nothing of yours is saved or sent. A report says which day you
   were there and when the app made it, and our server records when it arrives.
+- When you mark a place as visited, the app sends a short report that you found it, for that day. It says whether you
+  were at the place and how far away, as above, but not your phone's own position unless you go on to "Add more info"
+  and leave "Send my phone's position with this report" ticked.
 - If you add a photo to a visit log, our server receives the photo, the day it was taken, whether it came from the
   camera or from your phone's photos, the name you chose to be credited with, and your agreement to the photo licence.
   Unless you switch it off for that photo, it also receives where the photo was taken and how accurate that is: for a
@@ -216,4 +219,4 @@ visit logs you kept for later, and the words, positions and credit name of the p
 
 ## Changes to this notice
 
-This version is dated 11 December 2026. The privacy page of our website always has the latest version.
+This version is dated 12 December 2026. The privacy page of our website always has the latest version.
