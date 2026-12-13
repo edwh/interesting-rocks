@@ -248,7 +248,8 @@ release is built unsigned and Gradle says so.
   Sign-in details instructions (493 to 499 characters): "marking visited, want-to-visit, Log a visit and My reports"
   became "Mark as visited, Want to visit and My reports", and "Photos: open a place, Log a visit, Photos." became
   "Photos: open a place, tap Mark as visited, then Take a photo." **Sent to Google for review at 05:25 UTC**: the two
-  releases and the sign-in details.
+  releases and the sign-in details; quick checks passed by 05:27; **approved and published at 05:38** ("Released on
+  13 Dec 05:38"), about thirteen minutes after it was sent.
 
 ## The sign-in link opens the app (decision I-39, from version 0.3.1)
 

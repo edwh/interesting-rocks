@@ -25,12 +25,12 @@ asks Google for nothing and the strip shows the app's own line.
 
 ## Where it stands now (13 December, 05:30)
 
-**Version 0.8.0 is with both stores' review** (decision I-70; the owner, 12 December: "Mark as visited should flow
+**Version 0.8.0 is on Google Play since 05:38 UTC and with App Review** (decision I-70; the owner, 12 December: "Mark as visited should flow
 into log, not a separate button. First mark, then add photos, then add more info, upsell, skip option" and "Mark as
 visited needs to hit server so we keep stats"; then "Commit and release to prod"). "Mark as visited" marks today and
 opens the visit flow: Add photos, then Add more info, each with Skip; however it is left, one found report goes to the
 server. "Log a visit" is now the link "Couldn't find it, or spotted a problem?". Google Play: sent at 05:25 UTC with
-the reviewer instructions updated (`play-release.md`). App Store: build 80000.382, the seventeenth Mac run, submitted
+the reviewer instructions updated, published at 05:38 (`play-release.md`). App Store: build 80000.382, the seventeenth Mac run, submitted
 at 05:26 UTC, released automatically on approval (`ios-release.md`); it also brings iPhones 0.7.2's plain words. The
 server and the website have been at 0.8.0 since 04:48 and 04:49 UTC, with the privacy notice dated 12 December
 (redeploy 15 in the private `hosting.md`). Purchases are dropped from this app (the owner, 12 December: "Forget
