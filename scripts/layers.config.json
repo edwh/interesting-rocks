@@ -214,7 +214,7 @@
   "attribution": "Data © The Milestone Society, milestonesociety.co.uk, used with permission (spreadsheets revised {revised}).",
   "compact": true,
   "defaultOn": false,
-  "defaultAccess": "open",
+  "defaultAccess": "unknown",
   "sources": [
    "society-tollhouses"
   ]
