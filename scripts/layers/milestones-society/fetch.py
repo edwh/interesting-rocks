@@ -148,6 +148,14 @@ def tidy(s):
     return '' if s in ('0', 'nk', 'n/a') else s
 
 
+def proper(s):
+    """A name written in capitals ("BOLTON BY BOWLAND") in ordinary case ("Bolton by Bowland")."""
+    if not s or s != s.upper() or len(s) <= 4: return s
+    small = {'by', 'on', 'in', 'upon', 'the', 'and', 'of', 'with', 'le', 'under', 'next', 'cum', 'en', 'de'}
+    words = re.split(r'(\s+|-)', s.lower())
+    return ''.join(w if (i and w in small) else w[:1].upper() + w[1:] for i, w in enumerate(words))
+
+
 def cap(s):
     return s[0].upper() + s[1:] if s else s
 
@@ -174,13 +182,21 @@ def record(d, code, default_kind, kinds, revised):
     road = road if re.match(r'^[ABM]\d+(\(M\))?$', road) else ''
     canal = tidy(d['canal'])
     street = tidy(re.split(r',', d['location'] or '')[0])
-    if re.match(r'^(was|now|formerly|nr|near|on|in|at|by)\b', street, re.I) or len(street) > 40: street = ''
-    parish = tidy(d['parish'])
+    # A street or place name names the record; a position relative to something ("10m NE of porch", "0.7 N of Sawley",
+    # "opposite the church") does not.
+    if (re.match(r'^(was|now|formerly|nr|near|on|in|at|by|opp|opposite|outside|behind|beside|junction|jct|corner)\b', street, re.I)
+            or re.match(r'^[\d.½¼¾]', street) or re.search(r'\b([NSEW]{1,3}|north|south|east|west)\s+(of|side)\b', street, re.I)
+            or len(street) > 40): street = ''
+    # Nor does the record's own type ("Toll House" for a toll house).
+    if street and (street.lower() in kind.lower() or kind.lower() in street.lower()): street = ''
+    parish = proper(tidy(d['parish']))
     # The parish goes in the place line, not the name, unless there is nothing else to name the record by.
     label = canal or road or street
     name = ', '.join(x for x in [kind, label or parish] if x)
     # The District column is unreliable in places (Codford, Wiltshire, is given as Wolverhampton), so use the county.
-    place = ', '.join(x for x in dict.fromkeys([parish if label else '', tidy(d['county'])]) if x)
+    county = proper(tidy(d['county']))
+    if re.match(r'^[A-Z]{1,4}$', county): county = ''  # some files give a county code ("YW") in place of a name
+    place = ', '.join(x for x in dict.fromkeys([parish if label else '', county]) if x)
     about = '. '.join(cap(x) for x in [tidy(d['location']), tidy(d['position'])] if x)
     grade = listed_grade(d['grade'], d['status'])
     url = geograph_page(d['photo1'], d['photo2'], d['photo3'])
