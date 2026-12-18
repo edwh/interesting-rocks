@@ -1,9 +1,13 @@
 <template>
   <div>
     <div class="calls" :class="{ centre }" data-testid="install-calls">
-      <a v-if="android.state === 'link'" class="call" :href="android.href" data-testid="call-android" rel="noopener">
-        <PhoneIcon />
-        <span class="l"><small>Android</small><b>Get the app on Google Play</b></span>
+      <!-- The stores' own badges, unchanged. Apple asks for the App Store badge first in a row of badges, at least 40 px
+           high; Google asks for the Google Play badge to be as large as the others. -->
+      <a v-if="ios.state === 'link'" class="badge" :href="ios.href" data-testid="call-iphone" rel="noopener">
+        <img src="/images/badge-app-store.svg" alt="Download on the App Store" width="120" height="40">
+      </a>
+      <a v-if="android.state === 'link'" class="badge" :href="android.href" data-testid="call-android" rel="noopener">
+        <img src="/images/badge-google-play.png" alt="Get it on Google Play" width="564" height="168">
       </a>
       <a v-else-if="android.state === 'beta'" class="call" :href="android.href" data-testid="call-android" rel="noopener">
         <PhoneIcon />
@@ -13,15 +17,11 @@
         <PhoneIcon />
         <span class="l"><small>Android beta</small><b>Ask to join by email</b></span>
       </a>
-      <a v-if="ios.state === 'link'" class="call" :href="ios.href" data-testid="call-iphone" rel="noopener">
-        <PhoneIcon />
-        <span class="l"><small>iPhone and iPad</small><b>Get the app on the App Store</b></span>
-      </a>
-      <a v-else-if="ios.state === 'beta'" class="call" :href="ios.href" data-testid="call-iphone" rel="noopener">
+      <a v-if="ios.state === 'beta'" class="call" :href="ios.href" data-testid="call-iphone" rel="noopener">
         <PhoneIcon />
         <span class="l"><small>iPhone and iPad beta</small><b>Join the iPhone and iPad beta</b></span>
       </a>
-      <div v-else class="call soon" data-testid="call-iphone">
+      <div v-else-if="ios.state === 'soon'" class="call soon" data-testid="call-iphone">
         <PhoneIcon />
         <span class="l"><small>iPhone</small><b>iPhone app to follow</b></span>
       </div>

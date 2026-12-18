@@ -134,7 +134,7 @@ elif grep -q 'Join the Android beta' "$OUT/index.html"; then
 else
 	echo "build-site.sh: the Android call links to the Google Play store listing (${NUXT_PUBLIC_ANDROID_STORE_URL:-})"
 fi
-if grep -q 'Get the app on the App Store' "$OUT/index.html"; then
+if grep -q 'alt="Download on the App Store"' "$OUT/index.html"; then
 	echo "build-site.sh: the iPhone call links to the App Store listing (${NUXT_PUBLIC_IOS_STORE_URL:-})"
 elif grep -q 'Join the iPhone and iPad beta' "$OUT/index.html"; then
 	echo "build-site.sh: the iPhone call links to the TestFlight beta (${NUXT_PUBLIC_IOS_BETA_URL:-})"
