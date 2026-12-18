@@ -1,7 +1,7 @@
 // Copies what the site shows from the rest of the repository, so nothing is kept twice in git:
 //   public/map/data/layers.json, layers/<key>-1.json (tier 1 only), photos/   the reduced map's data
 //   public/fonts/                                                             the app's fonts and their licences
-//   app/generated/layers.json, glyphs.json                                    read by the pages at build time
+//   app/generated/layers.json, glyphs.json, society-count.json                read by the pages at build time
 //   app/assets/generated/tokens.css                                           the app's colours (mobile/app/assets/tokens.json)
 // Run by `npm run generate` and `npm run dev`. Safe to run again.
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -43,6 +43,9 @@ cpSync(need(join(repo, 'data/photos')), out('public/map/data/photos'), { recursi
 reset(out('app/generated'))
 writeFileSync(out('app/generated/layers.json'), layersShown)
 cpSync(need(join(repo, 'core/src/icons/website-svg.json')), out('app/generated/glyphs.json'))
+// How many places come from the Milestone Society's records, for the thanks on the credits page.
+const societyCount = layers.flatMap((l) => l.files).reduce((n, f) => n + JSON.parse(readFileSync(need(join(repo, f.file)), 'utf8')).filter((r) => String(r.id).startsWith('mss-')).length, 0)
+writeFileSync(out('app/generated/society-count.json'), JSON.stringify({ count: societyCount }) + '\n')
 
 // fonts
 reset(out('public/fonts'))

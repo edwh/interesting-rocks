@@ -241,6 +241,7 @@ dialog h2 { font: 600 1.5rem/1.2 var(--serif); margin: 4px 44px 2px 0; text-alig
 .m-place { margin: 0 0 10px; color: var(--muted) }
 .m-about, .m-note { margin: 0 0 10px; max-width: 62ch }
 .m-note { font-size: .875rem; color: var(--muted) }
+.m-link { margin: 0 0 12px }
 .meta { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; font-size: .8125rem; margin: 12px 0 16px }
 .meta dt { color: var(--muted) } .meta dd { margin: 0; overflow-wrap: anywhere } .mono { font-family: var(--mono); font-size: .78rem }
 .meta a { color: var(--ink) }

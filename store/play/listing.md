@@ -20,7 +20,7 @@ Land art, sculpture and Britain's odd corners, on a map that works offline.
 
 ## Full description (4000 characters at most)
 
-Interesting Rocks is a map of land art, sculpture and Britain's odd corners: about 120,000 places in all.
+Interesting Rocks is a map of land art, sculpture and Britain's odd corners: over 150,000 places in all, from stone circles and holy wells to milestones, fingerposts and old toll houses.
 
 It works offline. Once the app is installed you can look places up with no signal at all, on a hillside or a coast path.
 

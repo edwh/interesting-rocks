@@ -12,6 +12,7 @@ const SOURCES: [RegExp, (m: RegExpMatchArray) => [string, string]][] = [
   [/commons (File:[^+;]+?\.(?:jpe?g|png|tiff?|gif))/gi, (m) => ['Wikimedia Commons', `https://commons.wikimedia.org/wiki/${encodeURIComponent((m[1] as string).trim().replace(/ /g, '_'))}`]],
   [/geograph (\d+)/g, (m) => ['Geograph', `https://www.geograph.org.uk/photo/${m[1]}`]],
   [/openplaques (\d+)/g, (m) => ['Open Plaques', `https://openplaques.org/plaques/${m[1]}`]],
+  [/mss (\w+)/g, (m) => [`Milestone Society record ${(m[1] as string).toUpperCase()}`, 'https://www.milestonesociety.co.uk/']],
   [/nhle (\d+)/g, (m) => [`Historic England list entry ${m[1]}`, `https://historicengland.org.uk/listing/the-list/list-entry/${m[1]}`]],
   [/hes (LB\d+)/g, (m) => [`Historic Environment Scotland ${m[1]}`, `https://portal.historicenvironment.scot/designation/${m[1]}`]],
   [/cadw (\d+)/g, (m) => [`Cadw record ${m[1]}`, `https://cadwpublic-api.azurewebsites.net/reports/listedbuilding/FullReport?lang=en&id=${m[1]}`]],
@@ -30,6 +31,7 @@ export function sourceLinks(s: { id: string; src?: string; wikidata?: string }):
     else if ((m = /^op-(\d+)$/.exec(s.id))) src = `openplaques ${m[1]}`
     else if ((m = /^osm-([nwr])(\d+)$/.exec(s.id))) src = `osm ${({ n: 'node', w: 'way', r: 'relation' } as Record<string, string>)[m[1] as string]} ${m[2]}`
     else if ((m = /^wd-(q\d+)$/.exec(s.id))) src = `wikidata ${(m[1] as string).toUpperCase()}`
+    else if ((m = /^mss-(\w+?)(?:-\d+)?$/.exec(s.id))) src = `mss ${m[1]}`
   }
   if (s.wikidata && !src.includes(s.wikidata)) src += `; wikidata ${s.wikidata}`
   const refs = new Map<string, SourceLink>()

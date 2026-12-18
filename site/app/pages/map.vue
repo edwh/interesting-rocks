@@ -73,6 +73,7 @@
           <p v-if="current.place" class="m-place" data-testid="card-place">{{ current.place }}</p>
           <p v-if="current.about" class="m-about">{{ current.about }}</p>
           <p v-if="current.note" class="m-note">{{ current.note }}</p>
+          <p v-if="geographPage" class="m-link" data-testid="card-geograph"><a :href="geographPage" target="_blank" rel="noopener">See a photo of it on Geograph</a></p>
           <dl class="meta">
             <template v-for="r in rows" :key="r[0]"><dt>{{ r[0] }}</dt><dd :class="{ mono: r[2] }">{{ r[1] }}</dd></template>
             <template v-if="sources.length">
@@ -82,7 +83,8 @@
               </dd>
             </template>
           </dl>
-          <p v-if="layerOf(current).attribution" class="m-data">Data: {{ layerOf(current).attribution }}</p>
+          <SocietyCredit v-if="fromSociety(current.id)" :record="societyId(current.id)" :revised="societyRevised(layerOf(current))" />
+          <p v-if="dataCredit" class="m-data">Data: {{ dataCredit }}</p>
           <section class="m-app" aria-labelledby="m-app-h" data-testid="card-app">
             <h3 id="m-app-h">In the app</h3>
             <ul>
@@ -107,6 +109,7 @@ import { FAMILIES, PLACE_TOTAL, fmt, tier1, tier1Count } from '~/lib/layers'
 import { glyphInner } from '~/lib/glyphs'
 import { clusterHtml, clusterSize, pinHtml, pinSize } from '~/lib/map/pins'
 import { httpsOnly, licenceUrl, sourceLinks } from '~/lib/map/sources'
+import { fromSociety, societyId, societyRevised, withoutSociety } from '~/lib/society'
 import { ACCESS, BIG_LAYER } from '~/lib/map/types'
 import type { Photo, Place } from '~/lib/map/types'
 
@@ -328,6 +331,19 @@ const rows = computed<[string, string, boolean?][]>(() => {
   return r
 })
 const sources = computed(() => (current.value ? sourceLinks(current.value) : []))
+// The layer's credit under a place. A Society record has the Society's own box instead; the layer's other places do not
+// come from the Society, so its sentence is left out for them.
+const dataCredit = computed(() => {
+  if (!current.value) return ''
+  if (fromSociety(current.value.id)) return ''
+  return withoutSociety(layerOf(current.value).attribution ?? '')
+})
+// A place's link to a photo page on Geograph (the Milestone Society's records carry one). Only a link: the photo is
+// not copied or shown here.
+const geographPage = computed(() => {
+  const u = current.value?.url ?? ''
+  return /^https:\/\/www\.geograph\.org\.uk\/photo\/\d+$/.test(u) ? u : ''
+})
 
 function step(d: number) {
   const n = current.value?.photos.length ?? 0

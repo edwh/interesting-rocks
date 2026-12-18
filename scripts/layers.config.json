@@ -141,17 +141,83 @@
   "family": "old",
   "color": "#6250d6",
   "ink": "#ffffff",
-  "description": "Milestones, mileposts and guide posts on old roads and turnpikes: listed ones in England from Historic England, plus others mapped in OpenStreetMap.",
-  "source": "Historic England National Heritage List (NHLE); OpenStreetMap; Wikimedia Commons",
-  "licence": "Open Government Licence v3.0 and ODbL",
-  "attribution": "Contains Historic England data © Historic England. © OpenStreetMap contributors (ODbL). Photos credited individually.",
+  "description": "Milestones, mileposts, fingerposts and other waymarkers on old roads, turnpikes and canals, from the Milestone Society's records, plus listed ones in England from Historic England and others mapped in OpenStreetMap that the Society does not record.",
+  "source": "The Milestone Society (milestonesociety.co.uk); Historic England National Heritage List (NHLE); OpenStreetMap; Wikimedia Commons",
+  "licence": "Milestone Society data used by permission (all rights reserved); Open Government Licence v3.0 and ODbL",
+  "attribution": "Milestone data © The Milestone Society, milestonesociety.co.uk, used with permission (spreadsheets revised {revised}). Contains Historic England data © Historic England. © OpenStreetMap contributors (ODbL). Photos credited individually.",
   "compact": true,
   "defaultOn": false,
   "defaultAccess": "open",
   "urls": {
    "nhle-": "https://historicengland.org.uk/listing/the-list/list-entry/"
   },
-  "fetch": "python3 scripts/layers/milestones/run.py scripts/work/layers/milestones.json"
+  "fetch": [
+   "python3 -I scripts/layers/milestones-society/fetch.py scripts/work/layers scripts/work/raw/milestones-society",
+   "python3 scripts/layers/milestones/run.py scripts/work/layers/milestones.json"
+  ],
+  "sources": [
+   "milestones-society",
+   "milestones"
+  ],
+  "dedupe": "near",
+  "dedupeRadius": 50,
+  "dedupeAnyName": true,
+  "dedupePhotos": true,
+  "dedupeWide": { "src": "^nhle ", "radius": 150, "needs": "grade" }
+ },
+ {
+  "key": "boundarystones",
+  "name": "Boundary stones and markers",
+  "icon": "milestone",
+  "family": "old",
+  "color": "#6250d6",
+  "ink": "#ffffff",
+  "description": "Stones, posts and plates that mark parish, county and estate boundaries, and the plates on bridges, from the Milestone Society's records.",
+  "source": "The Milestone Society (milestonesociety.co.uk)",
+  "licence": "Milestone Society data used by permission (all rights reserved)",
+  "attribution": "Data © The Milestone Society, milestonesociety.co.uk, used with permission (spreadsheets revised {revised}).",
+  "compact": true,
+  "defaultOn": false,
+  "defaultAccess": "open",
+  "sources": [
+   "society-boundary"
+  ]
+ },
+ {
+  "key": "waysidecrosses",
+  "name": "Wayside crosses",
+  "icon": "cross",
+  "family": "old",
+  "color": "#6250d6",
+  "ink": "#ffffff",
+  "description": "Old crosses by roads and tracks, many of them medieval, from the Milestone Society's records.",
+  "source": "The Milestone Society (milestonesociety.co.uk)",
+  "licence": "Milestone Society data used by permission (all rights reserved)",
+  "attribution": "Data © The Milestone Society, milestonesociety.co.uk, used with permission (spreadsheets revised {revised}).",
+  "compact": true,
+  "defaultOn": false,
+  "defaultAccess": "open",
+  "sources": [
+   "society-crosses"
+  ]
+ },
+ {
+  "key": "tollhouses",
+  "name": "Toll houses",
+  "icon": "sign",
+  "family": "old",
+  "color": "#6250d6",
+  "ink": "#ffffff",
+  "description": "Houses built for the keepers of turnpike gates, where travellers paid to use the road, from the Milestone Society's records.",
+  "source": "The Milestone Society (milestonesociety.co.uk)",
+  "licence": "Milestone Society data used by permission (all rights reserved)",
+  "attribution": "Data © The Milestone Society, milestonesociety.co.uk, used with permission (spreadsheets revised {revised}).",
+  "compact": true,
+  "defaultOn": false,
+  "defaultAccess": "open",
+  "sources": [
+   "society-tollhouses"
+  ]
  },
  {
   "key": "listed",

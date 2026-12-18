@@ -2,7 +2,15 @@
   <div class="page">
     <div class="wrap narrow">
       <h1>Credits and licences</h1>
-      <p class="lede">Every place in Interesting Rocks comes from a source whose licence allows reuse. Here is each layer with its source, its licence and the credit it asks for.</p>
+      <p class="lede">Every place in Interesting Rocks comes from a source whose licence allows reuse, or whose owner has given us permission. Here is each layer with its source, its licence and the credit it asks for.</p>
+
+      <h2 id="milestone-society">With thanks to the Milestone Society</h2>
+      <SocietyCredit big :revised="societyRevised(milestones)">
+        <p><strong>Most of the milestones and fingerposts on the map, and all of its boundary stones, wayside crosses and toll houses, come from the records of {{ SOCIETY.name }}.</strong></p>
+        <p>The Society's members have recorded {{ fmt(societyCount) }} of these across Britain and Ireland, from milestones, canal mileposts and fingerposts to boundary markers and old toll houses. They have surveyed and photographed many of them, and they keep the records up to date. The Society kindly lets us show its records here and in the app.</p>
+        <p>It works to find, record, research and look after milestones and other old waymarkers. To find out more, see its records for yourself, or join, visit <a :href="SOCIETY.url" rel="noopener">{{ SOCIETY.shortUrl }}</a>. Registered charity {{ SOCIETY.charity }}.</p>
+      </SocietyCredit>
+      <p>Where the Society and another source record the same milestone, the map shows the Society's record. Its records link to photos on Geograph, which open on Geograph's own site.</p>
 
       <h2 id="layers">Places, layer by layer</h2>
       <ul class="layerlist" data-testid="credit-layers">
@@ -38,7 +46,7 @@
       <p>The code for the site, the map and the app is free software under the GNU Affero General Public License, version 3. To get the source, write to <a href="mailto:hello@interesting-rocks.org">hello@interesting-rocks.org</a>. The data files keep their sources' licences, as listed above.</p>
 
       <h2 id="not-used">Not used</h2>
-      <p>We do not use some well-known collections, because their terms do not allow it: Atlas Obscura, the Woodland Trust Ancient Tree Inventory, the Megalithic Portal, the Ghostsigns archive, English Heritage's blue plaque data and the Milestone Society's database.</p>
+      <p>We do not use some well-known collections, because their terms do not allow it: Atlas Obscura, the Woodland Trust Ancient Tree Inventory, the Megalithic Portal, the Ghostsigns archive and English Heritage's blue plaque data.</p>
       <p>If you look after one of these collections and would like its places on the map, we would be glad to hear from you: <a href="mailto:hello@interesting-rocks.org">hello@interesting-rocks.org</a>.</p>
 
       <h2 id="privacy">Your privacy</h2>
@@ -50,6 +58,11 @@
 
 <script setup lang="ts">
 import { LAYERS, fmt } from '~/lib/layers'
+import { SOCIETY, societyRevised } from '~/lib/society'
+import societyCountJson from '~/generated/society-count.json'
+const milestones = LAYERS.find((l) => l.key === 'milestones')
+// The revision dates are the same for every Society layer's spreadsheets; the milestones layer's credit has the widest range.
+const societyCount = (societyCountJson as { count: number }).count
 useHead({ title: 'Credits and licences · Interesting Rocks', link: [{ rel: 'canonical', href: 'https://interesting-rocks.org/credits/' }] })
 useSeoMeta({ description: 'Every source of places and photos in Interesting Rocks, with its licence and the credit it asks for. Map tiles, fonts and code.' })
 </script>

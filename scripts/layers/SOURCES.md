@@ -18,7 +18,10 @@ Refresh it with `scripts/osm/fetch-extract.sh && python3 scripts/osm/osm_extract
 | Holy wells | 316 | 51 | 2026-11-21 | CC0 and ODbL |
 | Green Men | 204 | 204 | 2026-11-21 | Per-photo licences: Commons (CC BY, CC BY-SA, CC0, public domain) and Geograph (CC BY-SA 2.0) |
 | Follies, grottoes and hill figures | 429 | 242 | 2026-11-21 | CC0 |
-| Milestones and guide posts | 4898 | 4424 | 2026-11-21 | Open Government Licence v3.0 and ODbL |
+| Milestones and guide posts | 25739 | 22602 | 2026-12-18 | Milestone Society data used by permission (all rights reserved); Open Government Licence v3.0 and ODbL |
+| Boundary stones and markers | 10108 | 8420 | 2026-12-18 | Milestone Society data used by permission (all rights reserved) |
+| Wayside crosses | 1917 | 1649 | 2026-12-18 | Milestone Society data used by permission (all rights reserved) |
+| Toll houses | 2082 | 1446 | 2026-12-18 | Milestone Society data used by permission (all rights reserved) |
 | Listed buildings | 60511 | 13304 | 2026-11-21 | Open Government Licence v3.0 |
 | Notable trees | 264 | 76 | 2026-11-21 | CC0 and ODbL |
 | Caves and show mines | 533 | 204 | 2026-11-21 | CC0 and ODbL |
@@ -127,15 +130,51 @@ Follies, garden grottoes and chalk or turf hill figures.
 
 ## Milestones and guide posts (`milestones`)
 
-Milestones, mileposts and guide posts on old roads and turnpikes: listed ones in England from Historic England, plus others mapped in OpenStreetMap.
+Milestones, mileposts, fingerposts and other waymarkers on old roads, turnpikes and canals, from the Milestone Society's records, plus listed ones in England from Historic England and others mapped in OpenStreetMap that the Society does not record.
 
-- Source: Historic England National Heritage List (NHLE); OpenStreetMap; Wikimedia Commons
-- Licence: Open Government Licence v3.0 and ODbL
-- Attribution: Contains Historic England data © Historic England. © OpenStreetMap contributors (ODbL). Photos credited individually.
-- Fetch: `python3 scripts/layers/milestones/run.py scripts/work/layers/milestones.json`
-- Work files: `scripts/work/layers/milestones.json`
-- Built: 4898 places (tier 1: 4424, tier 2: 474), 378 with photos, fetched 2026-11-21
-- Proof of life: 384 places have a last-seen date (dated photo or OSM survey), 191 within the last 10 years
+- Source: The Milestone Society (milestonesociety.co.uk); Historic England National Heritage List (NHLE); OpenStreetMap; Wikimedia Commons
+- Licence: Milestone Society data used by permission (all rights reserved); Open Government Licence v3.0 and ODbL
+- Attribution: Milestone data © The Milestone Society, milestonesociety.co.uk, used with permission (spreadsheets revised {revised}). Contains Historic England data © Historic England. © OpenStreetMap contributors (ODbL). Photos credited individually.
+- Fetch: `python3 -I scripts/layers/milestones-society/fetch.py scripts/work/layers scripts/work/raw/milestones-society`, then `python3 scripts/layers/milestones/run.py scripts/work/layers/milestones.json`
+- Work files: `scripts/work/layers/milestones-society.json`, `scripts/work/layers/milestones.json`
+- Built: 25739 places (tier 1: 22602, tier 2: 3137), 372 with photos, fetched 2026-12-18
+- Proof of life: 9 places have a last-seen date (dated photo or OSM survey), 3 within the last 10 years
+
+## Boundary stones and markers (`boundarystones`)
+
+Stones, posts and plates that mark parish, county and estate boundaries, and the plates on bridges, from the Milestone Society's records.
+
+- Source: The Milestone Society (milestonesociety.co.uk)
+- Licence: Milestone Society data used by permission (all rights reserved)
+- Attribution: Data © The Milestone Society, milestonesociety.co.uk, used with permission (spreadsheets revised {revised}).
+- Fetch: `none`
+- Work files: `scripts/work/layers/society-boundary.json`
+- Built: 10108 places (tier 1: 8420, tier 2: 1688), 0 with photos, fetched 2026-12-18
+- Proof of life: 0 places have a last-seen date (dated photo or OSM survey), 0 within the last 10 years
+
+## Wayside crosses (`waysidecrosses`)
+
+Old crosses by roads and tracks, many of them medieval, from the Milestone Society's records.
+
+- Source: The Milestone Society (milestonesociety.co.uk)
+- Licence: Milestone Society data used by permission (all rights reserved)
+- Attribution: Data © The Milestone Society, milestonesociety.co.uk, used with permission (spreadsheets revised {revised}).
+- Fetch: `none`
+- Work files: `scripts/work/layers/society-crosses.json`
+- Built: 1917 places (tier 1: 1649, tier 2: 268), 0 with photos, fetched 2026-12-18
+- Proof of life: 0 places have a last-seen date (dated photo or OSM survey), 0 within the last 10 years
+
+## Toll houses (`tollhouses`)
+
+Houses built for the keepers of turnpike gates, where travellers paid to use the road, from the Milestone Society's records.
+
+- Source: The Milestone Society (milestonesociety.co.uk)
+- Licence: Milestone Society data used by permission (all rights reserved)
+- Attribution: Data © The Milestone Society, milestonesociety.co.uk, used with permission (spreadsheets revised {revised}).
+- Fetch: `none`
+- Work files: `scripts/work/layers/society-tollhouses.json`
+- Built: 2082 places (tier 1: 1446, tier 2: 636), 0 with photos, fetched 2026-12-18
+- Proof of life: 0 places have a last-seen date (dated photo or OSM survey), 0 within the last 10 years
 
 ## Listed buildings (`listed`)
 

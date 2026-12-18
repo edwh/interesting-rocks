@@ -38,7 +38,18 @@ test.describe('the credits page', () => {
   test('does not name a source that the usage rules say is not allowed as one that is used', async ({ page }) => {
     await page.goto('/credits/')
     const layers = await page.getByTestId('credit-layers').innerText()
-    for (const no of ['Atlas Obscura', 'Woodland Trust', 'Megalithic Portal', 'Milestone Society']) expect(layers).not.toContain(no)
+    for (const no of ['Atlas Obscura', 'Woodland Trust', 'Megalithic Portal']) expect(layers).not.toContain(no)
+  })
+
+  test("thanks the Milestone Society, with its logo, its web address and the data's revision date", async ({ page }) => {
+    // The Society's permission of 18 Dec 2026: credit its copyright, link to its website, show the revision date.
+    await page.goto('/credits/')
+    const box = page.getByTestId('society-credit')
+    await expect(box).toContainText('© The Milestone Society')
+    await expect(box).toContainText(/revised .*20\d\d/)
+    await expect(box.locator('a[href="https://www.milestonesociety.co.uk/"]').first()).toBeVisible()
+    await expect(box.locator('img[alt="The Milestone Society"]')).toBeVisible()
+    await expect(page.locator('#not-used')).not.toContainText('Milestone Society')
   })
 
   test('PC-3 what the page says of photos with no named author is true of the photos the map publishes [REQ-19]', async ({ page }) => {

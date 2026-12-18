@@ -73,7 +73,7 @@ const used = new Set();
 // Curated places, so bulk layers can drop their copies of the same thing.
 const curatedRefs = new Set();
 const curatedPlaces = [];
-const refsOf = r => [...String(r.src || '').matchAll(/(osm (?:node|way|relation) \d+|wikidata Q\d+|openplaques \d+|nhle \d+|hes LB\d+|cadw \d+)/g)].map(m => m[1])
+const refsOf = r => [...String(r.src || '').matchAll(/(osm (?:node|way|relation) \d+|wikidata Q\d+|openplaques \d+|nhle \d+|hes LB\d+|cadw \d+|mss [^\s;]+)/g)].map(m => m[1])
   .concat(r.wikidata ? ['wikidata ' + r.wikidata] : []);
 const words = n => new Set(String(n).toLowerCase().match(/[a-z]{4,}/g) || []);
 function metres(a, b) {
@@ -90,6 +90,12 @@ function duplicateOfCurated(r, layer) {
   return curatedPlaces.some(c => Math.abs(c.ll[0] - r.ll[0]) < 0.002 && metres(c.ll, r.ll) < 100 && [...words(c.name)].some(x => w.has(x)));
 }
 const dropped = {};
+const carried = {};
+// The photos of a record that we may show: hosted (Geograph copies), freely licensed, with a named author where the
+// licence needs one.
+const freePhotos = list => (list || []).map(p => p && p.src && p.page ? hostPhoto(p) : null)
+  .filter(p => p && FREE.test((p.license || '').trim()) && !(NEEDS_AUTHOR.test(p.license) && !(p.artist || '').trim() || /^unknown$/i.test((p.artist || '').trim()) && NEEDS_AUTHOR.test(p.license)))
+  .map(p => ({ src: p.src, page: p.page, license: p.license.trim(), artist: (p.artist || 'Unknown').slice(0, 80), title: p.title || '', date: p.date || photoDates[commonsTitle(p.page)] || undefined }));
 
 // A layer built from several sources (Wikidata and OpenStreetMap, say) keeps the first source's copy of a
 // place: a later record is dropped when it shares a source id with an earlier source's record, or, for
@@ -107,19 +113,25 @@ const photoRefsOf = r => [...String(r.src || '').matchAll(/(geograph \d+|commons
 function withinLayerDedupe(layer) {
   const refFrom = new Map(), grid = new Map();
   const cell = (lat, lon) => `${Math.round(lat * 200)},${Math.round(lon * 100)}`;
+  // Returns the earlier record this one duplicates, or null.
   return r => {
     const refs = refsOf(r).concat(photoRefsOf(r));
-    let dup = refs.some(x => refFrom.has(x) && refFrom.get(x) !== r._from);
+    let dup = refs.map(x => refFrom.get(x)).find(c => c && c._from !== r._from) || null;
     if (!dup && layer.dedupe === 'near') {
       // "dedupeRadius" widens the test, and "dedupeAnyName" drops the name test (one Green Man per church).
       const radius = layer.dedupeRadius || 100, named = layer.dedupeAnyName ? () => true : sameName;
+      // "dedupeWide" allows a larger radius for a source with rough positions, against kept records with a given field
+      // (Historic England places some milestones only to 100 m; the Society records which stones are listed).
+      const wide = layer.dedupeWide && new RegExp(layer.dedupeWide.src).test(r.src || '') ? layer.dedupeWide : null;
+      const fits = c => metres(c.ll, r.ll) < radius || (wide && c[wide.needs] && metres(c.ll, r.ll) < wide.radius);
       const [la, lo] = [Math.round(r.ll[0] * 200), Math.round(r.ll[1] * 100)];
+      // Cells are about 550 m by 650 m, so the ring of cells around this one reaches well past either radius.
       for (let a = -1; a <= 1 && !dup; a++) for (let b = -1; b <= 1 && !dup; b++) {
-        dup = (grid.get(`${la + a},${lo + b}`) || []).some(c => c._from !== r._from && metres(c.ll, r.ll) < radius && named(c.name, r.name));
+        dup = (grid.get(`${la + a},${lo + b}`) || []).find(c => c._from !== r._from && fits(c) && named(c.name, r.name)) || null;
       }
     }
-    if (dup) return true;
-    refs.forEach(x => refFrom.has(x) || refFrom.set(x, r._from));
+    if (dup) return dup;
+    refs.forEach(x => refFrom.has(x) || refFrom.set(x, r));
     const k = cell(...r.ll);
     grid.set(k, [...(grid.get(k) || []), r]);
     return false;
@@ -137,6 +149,10 @@ function stableId(r) {
   // A place added through the app keeps the id the phone made when it was sent (decision I-46).
   if ((m = /^interesting-rocks (ir-[0-9a-f-]{36})$/.exec(src))) return m[1];
   if ((m = /openplaques (\d+)/.exec(src))) return 'op-' + m[1];
+  // The Milestone Society's national id (county prefix and road code), which the Society keeps when it revises a record.
+  // Other Society datasets carry a two-letter code ("fp/AG_NN0521V" for a fingerpost). Their ids can hold "-", "." and the
+  // fractions of canal mileposts ("BOL-08¼"), spelt q, h and t so that quarter, half and three-quarter posts stay apart.
+  if ((m = /^mss (?:([a-z]{2})\/)?(\S+)$/.exec(src))) return 'mss-' + (m[1] ? m[1] + '-' : '') + m[2].toLowerCase().replace(/[¼½¾]/g, c => ({ '¼': 'q', '½': 'h', '¾': 't' })[c]).replace(/[^a-z0-9_]+/g, '-').replace(/-$/, '');
   if ((m = /wikidata (Q\d+)/.exec(src)) || (r.wikidata && (m = [0, r.wikidata]))) return 'wd-' + m[1].toLowerCase();
   if ((m = /nhle (\d+)/.exec(src))) return 'nhle-' + m[1];
   if ((m = /hes (LB\d+)/i.exec(src))) return 'hes-' + m[1].toLowerCase();
@@ -205,7 +221,8 @@ function compact(layer, r) {
 for (const layer of config) {
   const out = [];
   const fix = overrides[layer.key] || {};
-  const seenInLayer = (layer.sources || []).length > 1 ? withinLayerDedupe(layer) : () => false;
+  const seenInLayer = (layer.sources || []).length > 1 ? withinLayerDedupe(layer) : () => null;
+  const builtFrom = new Map(); // a kept record -> the record written out, so a dropped copy's photos can join it
   let appCount = 0;
   for (const raw of load(layer, true)) {
     // Corrections are keyed by the record's src, its source id, or the id the app shows (which is what
@@ -239,13 +256,27 @@ for (const layer of config) {
       continue;
     }
     if (layer.curated) { refsOf(r).forEach(x => curatedRefs.add(x)); curatedPlaces.push(r); }
-    else if (!raw._app && (duplicateOfCurated(r, layer) || seenInLayer(r))) { (dropped[layer.key] ||= []).push(r.name); continue; }
+    else if (!raw._app && duplicateOfCurated(r, layer)) { (dropped[layer.key] ||= []).push(r.name); continue; }
+    else if (!raw._app) {
+      const kept = seenInLayer(r);
+      if (kept) {
+        (dropped[layer.key] ||= []).push(r.name);
+        // A dropped copy's photos join the kept record (up to four). They are credited one by one under their own
+        // licences, which do not depend on the source that listed the place.
+        // Only for layers that ask for it ("dedupePhotos": true), so other layers' data is unchanged.
+        const into = layer.dedupePhotos ? builtFrom.get(kept) : null;
+        if (into) {
+          const have = new Set(into.photos.map(p => p.page));
+          const more = freePhotos(r.photos).filter(p => !have.has(p.page));
+          if (more.length) { into.photos = [...into.photos, ...more].slice(0, 4); into.tier = 1; carried[layer.key] = (carried[layer.key] || 0) + 1; }
+        }
+        continue;
+      }
+    }
     r.region = regionFor(r);
     if (layer.accessMap?.[r.access]) r.access = layer.accessMap[r.access];
     if (!ACCESS.has(r.access)) r.access = layer.defaultAccess || 'open';
-    let photos = (r.photos || []).map(p => p && p.src && p.page ? hostPhoto(p) : null)
-      .filter(p => p && FREE.test((p.license || '').trim()) && !(NEEDS_AUTHOR.test(p.license) && !(p.artist || '').trim() || /^unknown$/i.test((p.artist || '').trim()) && NEEDS_AUTHOR.test(p.license)))
-      .map(p => ({ src: p.src, page: p.page, license: p.license.trim(), artist: (p.artist || 'Unknown').slice(0, 80), title: p.title || '', date: p.date || photoDates[commonsTitle(p.page)] || undefined }));
+    let photos = freePhotos(r.photos);
     // The newest dated photo is the proof of life, so make sure it is among the four shown.
     const newest = photos.reduce((b, p, i) => (p.date && (b < 0 || p.date > photos[b].date) ? i : b), -1);
     if (newest >= 4) photos = [...photos.slice(0, 3), photos[newest]];
@@ -273,6 +304,7 @@ for (const layer of config) {
     const rec = {};
     for (const k of KEEP) if (r[k] !== undefined && r[k] !== null && r[k] !== '') rec[k] = r[k];
     out.push(rec);
+    builtFrom.set(r, rec);
   }
   out.sort((a, b) => a.name.localeCompare(b.name));
   // The day a place was added through the app is not a fetch of the layer's sources.
@@ -288,6 +320,14 @@ for (const layer of config) {
     files.push({ tier, file, count: recs.length });
   }
   const { sources, ...meta } = layer;
+  // "{revised}" in a credit becomes the range of the revision dates its records carry (the Milestone Society asks that
+  // the revision date of the data used is shown). The dates are not published per place.
+  if (meta.attribution?.includes('{revised}')) {
+    const day = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+    const dates = [...new Set(load(layer).map(r => r.revised).filter(Boolean))].sort();
+    meta.attribution = meta.attribution.replace('{revised}', !dates.length ? 'date unknown'
+      : dates.length === 1 ? day(dates[0]) : `between ${day(dates[0])} and ${day(dates.at(-1))}`);
+  }
   if (appCount) meta.attribution = [meta.attribution, APP_ATTRIBUTION].filter(Boolean).join(' ');
   manifest.push({ ...meta, files, count: out.length, photos, ...(fetched ? { fetched } : {}) });
 }
@@ -330,5 +370,6 @@ if (geoUnhosted.size) console.log(`${geoUnhosted.size} Geograph photos dropped b
 for (const [k, n] of Object.entries(claimCount)) console.log(`${k}: moved ${n}`);
 for (const [k, n] of Object.entries(privateDropped)) console.log(`${k}: left out ${n} not open to the public`);
 for (const [k, s] of Object.entries(seenStats)) console.log(`${k}: last seen date for ${s.seen} of ${s.n} (${s.recent} within 10 years)`);
+for (const [k, n] of Object.entries(carried)) console.log(`${k}: photos of dropped duplicates added to ${n} kept places`);
 for (const [k, n] of Object.entries(dropped)) console.log(`${k}: dropped ${n.length} duplicates (of a curated place or an earlier source): ${n.slice(0, 8).join("; ")}`);
 if (problems.length) console.log('\n' + problems.join('\n'));
