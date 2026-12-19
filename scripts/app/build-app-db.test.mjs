@@ -87,7 +87,7 @@ describe('schema', () => {
     assert.equal(meta.data_version, v1.manifest.dataVersion)
     assert.equal(meta.content_hash, v1.manifest.contentHash)
     assert.equal(meta.place_count, String(v1.manifest.counts.places))
-    assert.equal(meta.photo_base, 'https://edwh.github.io/interesting-rocks/')
+    assert.equal(meta.photo_base, 'https://interesting-rocks.org/map/')
     assert.match(meta.licence_notice, /^This database combines records under several licences/)
     assert.match(meta.built_with_sqlite, /^3\.\d+\.\d+/)
   })

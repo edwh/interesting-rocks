@@ -43,7 +43,7 @@
       </ul>
 
       <h2 id="code">The code</h2>
-      <p>The code for the site, the map and the app is free software under the GNU Affero General Public License, version 3. To get the source, write to <a href="mailto:hello@interesting-rocks.org">hello@interesting-rocks.org</a>. The data files keep their sources' licences, as listed above.</p>
+      <p>The code for the site, the map and the app is free software under the GNU Affero General Public License, version 3. The source is on GitHub at <a href="https://github.com/edwh/interesting-rocks" rel="noopener">github.com/edwh/interesting-rocks</a>. The data files keep their sources' licences, as listed above.</p>
 
       <h2 id="not-used">Not used</h2>
       <p>We do not use some well-known collections, because their terms do not allow it: Atlas Obscura, the Woodland Trust Ancient Tree Inventory, the Megalithic Portal, the Ghostsigns archive and English Heritage's blue plaque data.</p>

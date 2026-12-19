@@ -25,7 +25,7 @@ test.describe('the credits page', () => {
     for (const f of ['Newsreader', 'IBM Plex Sans', 'IBM Plex Mono']) expect(text).toContain(f)
     expect(text).toContain('SIL Open Font Licence')
     expect(text).toContain('GNU Affero General Public License, version 3')
-    await expect(page.locator('#code + p').getByRole('link', { name: 'hello@interesting-rocks.org' })).toHaveAttribute('href', 'mailto:hello@interesting-rocks.org')
+    await expect(page.locator('#code + p').getByRole('link', { name: 'github.com/edwh/interesting-rocks' })).toHaveAttribute('href', 'https://github.com/edwh/interesting-rocks')
     await expect(page.locator('#not-used ~ p', { hasText: 'glad to hear from you' })).toBeVisible()
     expect(text).toMatch(/Wikimedia Commons/)
     expect(text).toMatch(/Geograph/)

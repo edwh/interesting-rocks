@@ -5,8 +5,20 @@ permanent works and now has layers for Antony Gormley, land art and sculpture tr
 prehistoric sites, holy wells, Green Men, follies, milestones, listed buildings, notable trees, caves,
 interesting rocks, writers' places, plaques, war memorials, ghost signs, and museums and galleries.
 
-**Live map:** https://edwh.github.io/interesting-rocks/ (the original Goldsworthy-only map stays at
-https://edwh.github.io/goldsworthy-map/).
+**Website and map:** https://interesting-rocks.org/ (the phone app is on Google Play and the App Store).
+The original Goldsworthy-only map stays at https://edwh.github.io/goldsworthy-map/.
+
+What is in this repository:
+
+- `site/`: the website, interesting-rocks.org, with its web map (Nuxt; `site/README.md`).
+- `mobile/`: the phone app for Android and iPhone (Nuxt and Capacitor).
+- `core/`: code the app and the website share.
+- `server/`: the app's server (Go and SQLite): sign-in, reports, and photos and places people send in.
+- `scripts/`: the data pipeline that builds every layer from its sources, the weekly check of the sources,
+  and the build scripts for the app and the website.
+- `data/`: the built layers and the hosted photos.
+- `docs/app/`: the app's requirements, design decisions, reviews and release notes.
+- `index.html`, `js/`, `style.css`: the first, single-page version of the map, described below.
 
 Tap a place for photos, directions and a button to mark it visited. The visited list is kept in your
 browser's local storage, so it stays on the device you used and is never sent anywhere. Each place has a
@@ -128,13 +140,14 @@ every layer that is on, and on each place card).
 | Historic Environment Scotland | Open Government Licence v3.0 | Listed buildings, Scotland |
 | Cadw | Open Government Licence v3.0 | Listed buildings, Wales |
 | Wikimedia Commons | Per photo: CC BY, CC BY-SA, CC0 or public domain | Photos; ghost-sign and Green Man positions |
-| Geograph | CC BY-SA 2.0 | Photos (copies hosted in `data/photos/geograph`, as Geograph asks) |
+| Geograph | CC BY-SA 2.0 | Photos: a few copies hosted in `data/photos/geograph`; on the website, the photos linked from Milestone Society records are shown from Geograph's own servers, with Geograph's permission (email, 19 Dec 2026) |
+| The Milestone Society | Used with permission (18 Dec 2026): non-profit use, credited, with the data's revision date | Milestones, fingerposts, boundary stones, wayside crosses and toll houses. The data is not in this repository: `scripts/layers/milestones-society/fetch.py` downloads it |
 | London Ghost Signs map (Roy Reed) | Used with permission (email, 25 Nov 2026); his photos are not used | London ghost sign positions, names, lettering and status |
 | Interesting Rocks users | CC0 1.0 | Places added through the app (checked before publication; `scripts/layers/app-places.json`) |
 
 Not used, because their terms don't allow it: Atlas Obscura, the Woodland Trust Ancient Tree Inventory,
 the Megalithic Portal, the Ghostsigns archive (History of Advertising Trust), English Heritage's
-blue plaque data and the Milestone Society's database. Photos with non-commercial or no-derivatives licences, and CC BY or CC BY-SA
+blue plaque data. Photos with non-commercial or no-derivatives licences, and CC BY or CC BY-SA
 photos with no named author, are dropped by the build. A public-domain photo may have an unknown author, and is credited that way.
 
 ## Licence

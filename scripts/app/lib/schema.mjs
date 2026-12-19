@@ -14,7 +14,7 @@ export const PAGE_SIZE = 4096
 
 export const ACCESS = ['open', 'limited', 'unknown', 'gone']
 
-export const DEFAULT_PHOTO_BASE = 'https://edwh.github.io/interesting-rocks/'
+export const DEFAULT_PHOTO_BASE = 'https://interesting-rocks.org/map/'
 
 export const LICENCE_NOTICE =
   'This database combines records under several licences, listed for each layer. Records derived from OpenStreetMap ' +
