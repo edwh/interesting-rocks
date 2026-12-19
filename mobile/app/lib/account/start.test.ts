@@ -34,7 +34,7 @@ async function boot(serverUrl = SERVER) {
 }
 
 describe('startAccount (stage B)', () => {
-  it('AU-ACCOUNT-60 builds the side over the open user database, gives it to the stores, registers this phone by its model, and sends nothing else signed out [REQ-07][REQ-14]', async () => {
+  it('AU-ACCOUNT-60 builds the side over the open user database, gives it to the stores, registers this phone by its model, asks the version rule, and sends nothing else signed out [REQ-07][REQ-14][REQ-26]', async () => {
     const { h, account, sync } = await boot()
     expect(account.ready).toBe(true)
     expect(account.signedIn).toBe(false)
@@ -43,7 +43,10 @@ describe('startAccount (stage B)', () => {
     expect((dataStub.current as { swapHooks: unknown[] }).swapHooks).toHaveLength(1)
     expect(h.wire.filter((w) => w === 'POST /v1/devices')).toHaveLength(1)
     expect(JSON.parse(h.requests.find((r) => r.url.endsWith('/v1/devices'))!.body!)).toMatchObject({ label: 'Pixel 8' })
-    expect(h.wire.filter((w) => w !== 'POST /v1/devices' && w !== 'GET /v1/me')).toEqual([])
+    // and the rule for this version (REQ-26), asked once at start with no token
+    expect(h.wire.filter((w) => w === 'GET /v1/app-version')).toHaveLength(1)
+    expect(h.requests.find((r) => r.url.endsWith('/v1/app-version'))!.headers?.authorization).toBeUndefined()
+    expect(h.wire.filter((w) => w !== 'POST /v1/devices' && w !== 'GET /v1/me' && w !== 'GET /v1/app-version')).toEqual([])
   })
 
   it('AU-ACCOUNT-61 a mark made while signed in is sent without a tap; rows read again after a pull do not send another sync [REQ-08][REQ-09]', async () => {

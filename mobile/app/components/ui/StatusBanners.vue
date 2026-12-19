@@ -1,13 +1,14 @@
 <script setup lang="ts">
 // The persistent notes start-up can raise over the map (architecture.md 6.2): the user database is running in memory,
-// the places layer could not be loaded (with Retry), and data that needs a newer app. None of them blocks anything.
+// the places layer could not be loaded (with Retry), data that needs a newer app, and a newer version of the app that the
+// server recommends (S-28, put away for that version). None of them blocks anything.
 import { ref } from 'vue'
 import { t } from '@rocks/core/text'
 import { BOOT_WORDS, bootText } from '~/lib/boot/words'
 import type { Banner, Notice } from '~/lib/boot/boot'
 
-defineProps<{ banners: Record<Banner, boolean>; notices: Record<Notice, boolean> }>()
-const emit = defineEmits<{ 'retry-pins': [] }>()
+defineProps<{ banners: Record<Banner, boolean>; notices: Record<Notice, boolean>; /** A newer version people are told to update to (S-28), or null. */ newer?: string | null }>()
+const emit = defineEmits<{ 'retry-pins': []; update: []; 'dismiss-newer': [] }>()
 const noticeHidden = ref(false)
 </script>
 
@@ -28,6 +29,13 @@ const noticeHidden = ref(false)
         {{ t('common.close') }}
       </button>
     </p>
+    <p v-if="newer" class="banner" role="status" data-testid="banner-update">
+      <span>{{ t('update.newer') }}</span>
+      <span class="banner-btns">
+        <button type="button" class="banner-btn" data-testid="banner-update-open" @click="emit('update')">{{ t('update.button') }}</button>
+        <button type="button" class="banner-btn" data-testid="banner-update-close" @click="emit('dismiss-newer')">{{ t('common.close') }}</button>
+      </span>
+    </p>
   </div>
 </template>
 
@@ -47,5 +55,6 @@ const noticeHidden = ref(false)
   background: var(--panel); color: var(--ink); border: 1px solid var(--edge); border-radius: var(--r-panel);
   box-shadow: var(--shadow-float); font-size: var(--fs-small); line-height: var(--lh-small);
 }
+.banner-btns { display: flex; gap: var(--s-2); }
 .banner-btn { border: 0; background: transparent; color: var(--sand); font-weight: 600; min-height: var(--target); }
 </style>

@@ -15,6 +15,16 @@ export interface HealthResponse {
   serverNowMs: number
 }
 
+// ---- E53 app-version (REQ-26): the rule for the app that asks, read from its user agent ----
+export interface AppVersionResponse {
+  /** This version is older than the platform's minimum: every other request it makes is 426. */
+  upgrade: boolean
+  /** This version is older than the recommended one. */
+  recommend: boolean
+  min: string | null
+  recommended: string | null
+}
+
 export type DevicePlatform = 'android' | 'ios' | 'web' | 'test'
 export interface RegisterDeviceRequest {
   platform: DevicePlatform

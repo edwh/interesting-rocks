@@ -28,4 +28,15 @@ describe('StatusBanners', () => {
     await w.get('[data-testid=banner-newer-app-close]').trigger('click')
     expect(w.find('[data-testid=banner-newer-app]').exists()).toBe(false)
   })
+
+  it('CT-BANNER-05 a newer version the server recommends is one line with Update and Close, and none without it [REQ-26]', async () => {
+    expect(mount(StatusBanners, { props: { ...none, newer: null } }).find('[data-testid=banner-update]').exists()).toBe(false)
+    const w = mount(StatusBanners, { props: { ...none, newer: '0.9.0' } })
+    expect(w.get('[data-testid=banner-update]').text()).toContain('A newer version of Interesting Rocks is available.')
+    expect(w.get('[data-testid=banner-update]').attributes('role')).toBe('status')
+    await w.get('[data-testid=banner-update-open]').trigger('click')
+    await w.get('[data-testid=banner-update-close]').trigger('click')
+    expect(w.emitted('update')).toHaveLength(1)
+    expect(w.emitted('dismiss-newer')).toHaveLength(1)
+  })
 })

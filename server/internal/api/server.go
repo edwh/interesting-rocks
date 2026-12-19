@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"interestingrocks/internal/accounts"
+	"interestingrocks/internal/appversion"
 	"interestingrocks/internal/auth"
 	"interestingrocks/internal/clock"
 	"interestingrocks/internal/config"
@@ -71,6 +72,7 @@ type Server struct {
 	manifest  manifestCache
 	wait      func(time.Duration) <-chan time.Time
 	readTimes map[string]time.Duration // "METHOD /path" of routes with their own ReadTime
+	appRules  *appversion.Cache        // the minimum and recommended app versions (package appversion)
 }
 
 // New builds the server: limiters, routes of every registered feature, the pipeline.
@@ -90,6 +92,7 @@ func New(o Options) (*Server, error) {
 		log: o.Logger, mux: http.NewServeMux(), limiters: map[string]*ratelimit.Buckets{}, unlimited: o.Unlimited,
 		inflight: make(chan struct{}, max(o.Config.MaxInflight, 1)), slotsBy: map[string]int{}, wait: o.Wait,
 		readTimes: map[string]time.Duration{},
+		appRules:  &appversion.Cache{DB: o.DB.R, Clock: o.Clock},
 	}
 	if s.wait == nil {
 		s.wait = time.After

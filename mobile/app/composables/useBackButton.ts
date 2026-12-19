@@ -3,6 +3,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { pressBack } from '~/lib/layers'
 import type { BackDeps, BackResult } from '~/lib/layers'
 import { useUiStore } from '~/stores/ui'
+import { useUpgradeStore } from '~/stores/upgrade'
 import { useServices } from './useServices'
 
 /**
@@ -15,6 +16,7 @@ export function useBackButton(): { press: () => Promise<BackResult> } {
   const router = useRouter()
   const route = useRoute()
   const { appLife } = useServices()
+  const upgrade = useUpgradeStore()
 
   const deps = (): BackDeps => ({
     layers: {
@@ -27,6 +29,7 @@ export function useBackButton(): { press: () => Promise<BackResult> } {
     route: { path: () => route.path, canGoBack: () => ui.routeDepth > 0 },
     router: { back: () => router.back(), replace: (p) => router.replace(p) },
     appLife,
+    blocked: () => upgrade.blocked,
   })
   const press = (): Promise<BackResult> => pressBack(deps())
 

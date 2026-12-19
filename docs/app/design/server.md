@@ -840,7 +840,7 @@ Environment variables only; no values here. Lists are comma separated. Booleans 
 | `MAIL_OUTBOX_DIR` | empty | File mailer; refused in production. Files `<time>-<n>.json` with `to`, `subject`, `text`, `html`. |
 | `TRUSTED_PROXIES` | `127.0.0.1,::1` | Addresses or CIDRs. |
 | `CORS_ORIGINS` | `https://localhost,capacitor://localhost,http://localhost` | The WebView origins. Test runs add the test page origin. |
-| `MIN_APP_VERSION` | empty | Below it, `/v1` is 426. |
+| `MIN_APP_VERSION` | empty | Below it, `/v1` is 426, on every platform. The minimum per platform, and the recommended version, are rows of `meta` set with `rocks-server app-version` (`docs/app/app-versions.md`); the higher minimum wins. |
 | `APP_ID` | `io.github.edwh.interestingrocks` | |
 | `ASSETLINKS_FINGERPRINTS`, `ASSETLINKS_DEBUG_FINGERPRINT` | empty | |
 | `APPLE_TEAM_ID` | empty | The Apple developer team's id (ten capital letters and digits). Empty: `/.well-known/apple-app-site-association` is 404 and the sign-in link opens the web page on an iPhone (decision I-39). |

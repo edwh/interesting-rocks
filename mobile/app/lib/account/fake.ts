@@ -22,6 +22,7 @@ export function fakeServerApi(over: DeepPartial<ServerApi> = {}): ServerApi {
     }
   const base: ServerApi = {
     health: nope('health'),
+    appVersion: nope('appVersion'),
     devices: { register: nope('devices.register') },
     me: nope('me'),
     signIn: { start: nope('signIn.start'), poll: nope('signIn.poll'), approve: nope('signIn.approve'), signOut: nope('signIn.signOut') },

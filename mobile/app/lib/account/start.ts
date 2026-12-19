@@ -11,6 +11,7 @@ import { useConnectivityStore } from '~/stores/connectivity'
 import { useDataStore } from '~/stores/data'
 import { useMarksStore } from '~/stores/marks'
 import { useSyncStore } from '~/stores/sync'
+import { useUpgradeStore } from '~/stores/upgrade'
 import { phoneLabel } from './label'
 import { AccountSide } from './side'
 
@@ -31,6 +32,7 @@ export async function startAccount(o: StartAccountOptions): Promise<AccountSide>
   const connectivity = useConnectivityStore(pinia)
   const sync = useSyncStore(pinia)
   const account = useAccountStore(pinia)
+  const upgrade = useUpgradeStore(pinia)
 
   // Rows read again after a pull must not look like a person's change (that would send another sync for nothing).
   let reloading = false
@@ -52,11 +54,14 @@ export async function startAccount(o: StartAccountOptions): Promise<AccountSide>
     },
     onServerOk: () => connectivity.noteServerOk(),
     onServerFailure: (kind) => connectivity.noteServerFailure(kind),
+    onUpgradeRequired: () => upgrade.refused(),
     ...(hooks()?.features?.photos !== undefined ? { forcePhotos: hooks()?.features?.photos } : {}),
     ...(hooks()?.features?.places !== undefined ? { forcePlaces: hooks()?.features?.places } : {}),
     ...(hooks()?.features?.comments !== undefined ? { forceComments: hooks()?.features?.comments } : {}),
     places: () => data.places,
   })
+  // The rule (E53): asked now and when the app comes back, so a version that must update is told even if it sends nothing else.
+  upgrade.attach(() => side.api.appVersion())
   sync.attach(side.engine)
   account.attach(side)
   // Each swap of the places (an update, a repair, a rollback): which added places the new data holds is worked out before

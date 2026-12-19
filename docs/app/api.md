@@ -22,7 +22,7 @@ Facts from outside, checked 8 December 2026:
 | D-API-04 | Instants appear only where the protocol needs one (`expiresAt` as RFC 3339 UTC with seconds, `at` and `serverNowMs` as integer milliseconds since the Unix epoch). Everything else is a day, `YYYY-MM-DD`. | REQ-14 minimisation. |
 | D-API-05 | One error shape for every failure (section 2). | One client path. |
 | D-API-06 | Every response carries `X-Request-Id` (16 hex characters). The same id is in the server's log line. | Support without logging bodies. |
-| D-API-07 | Clients send `User-Agent: InterestingRocks/<semver> (<platform>)`. Requests the app's web view makes itself (the photo upload E29, an XHR that cannot set the agent) carry the system's agent with `InterestingRocks/<semver> (+<website>)` appended at its end. The server finds the token `InterestingRocks/<semver>` wherever it stands in the agent, as a word of its own; if the version is below the server's `MIN_APP_VERSION`, every `/v1` endpoint except `health` and `me` answers 426 `upgrade_required`. A missing or unparsable agent, or one without the token (a browser), is allowed. | Retire a broken client, uploads included. |
+| D-API-07 | Clients send `User-Agent: InterestingRocks/<semver> (<platform>)`. Requests the app's web view makes itself (the photo upload E29, an XHR that cannot set the agent) carry the system's agent with `InterestingRocks/<semver> (+<website>)` appended at its end. The server finds the token `InterestingRocks/<semver>` wherever it stands in the agent, as a word of its own, and the platform in the brackets after it, or for the web view's requests from the system's agent (Android, or iPhone and iPad). If the version is below its platform's minimum (the rules set with `rocks-server app-version`, `docs/app/app-versions.md`) or below `MIN_APP_VERSION` (every platform), every `/v1` endpoint except `health`, `me` and `app-version` answers 426 `upgrade_required`. A missing or unparsable agent, or one without the token (a browser), is allowed; so is a version whose platform cannot be told, unless `MIN_APP_VERSION` refuses it. | Retire a broken client, uploads included (REQ-26). |
 | D-API-08 | Place ids match `^[a-z0-9][a-z0-9-]{0,79}$`; layer keys match `^[a-z0-9-]{1,32}$`. The server does not hold the places database and accepts ids it does not know. | The phone's database is the authority; a report for an id that has since disappeared must still be accepted (data design, section 14). |
 | D-API-09 | Pagination uses opaque `cursor` strings and `limit`; a response with `"more": true` or `"next": "<cursor>"` has another page. | One idiom. |
 
@@ -85,6 +85,7 @@ Facts from outside, checked 8 December 2026:
 | E50 | `GET /v1/review/comments`, `GET /v1/review/comment-flags` | reviewer | 20.6 |
 | E51 | `POST /v1/review/comments/decisions` | reviewer | 20.7 |
 | E52 | pages: `/review/comments`, `/review/comments/decide` (and the comments part of `/rules`) | reviewer by cookie / anyone | 20.8 |
+| E53 | `GET /v1/app-version` | anyone | 4.3 |
 
 E29 to E38 exist only while the server's `PHOTOS_ENABLED` is `1`; otherwise every one of them is 404 like any unknown path,
 and E03 carries no `features` (section 18). E39 to E44 exist only while `PLACES_ENABLED` is `1`, by the same rule (section 19),
@@ -143,7 +144,7 @@ holds this table and both test suites read it):
 | 403 `not_signed_in` | Keep the item; ask the person to sign in; retry after sign-in. |
 | 408, 429, 503 | Wait `Retry-After` seconds (default 30), then retry. |
 | 5xx other, timeout, no connection | Retry after 30 s, 2 min, 10 min, then every hour, with up to 20 percent random jitter. |
-| 426 | Stop sending; show "update the app"; keep the queue. |
+| 426 | Stop sending; keep the queue; show only the Update screen (ux.md S-28) until the app is updated or E53 lets this version through. |
 | Any other 4xx | Permanent. Mark the item failed with the `error` and `reason`; the person can read and discard it. Never retried automatically. |
 
 ## 3. Limits that apply everywhere
@@ -194,6 +195,20 @@ Response 201:
 
 The token is shown once and only its SHA-256 is stored. Errors: 400, 413, 415, 422 (`platform`), 429.
 Tests: `TestDevices_RegisterReturnsTokenOnce`, `TestDevices_TokenStoredHashedOnly`, `TestDevices_RateLimitedPerAddress`.
+
+### 4.3 E53 `GET /v1/app-version`
+
+No authentication; never refused by the version gate (D-API-07). The rule for the app that asks, read from its agent:
+whether it must update (`upgrade`: every other `/v1` request it makes is 426), whether a newer version is recommended,
+and the two versions for its platform (`null` when there is none). The app asks at start, on coming back to the
+foreground and on coming back online, at most every six hours (REQ-26, `docs/app/app-versions.md`). Reads only the
+rules, which the server keeps for 10 seconds.
+
+```json
+{ "upgrade": false, "recommend": true, "min": "0.8.0", "recommended": "0.9.0" }
+```
+
+Errors: 429. Tests: `TestAppVersion_Rule`, `TestAppVersion_Gate`.
 
 ## 5. Sign-in (REQ-07)
 

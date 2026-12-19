@@ -44,6 +44,8 @@ export interface AccountSideDeps {
   /** Any answer from the server came back, or a request could not reach it (the connectivity store's two notes). */
   onServerOk?: () => void
   onServerFailure?: (kind: 'unreachable' | 'timeout') => void
+  /** The server answered 426 upgrade_required: this version of the app is too old for it (REQ-26, the upgrade store). */
+  onUpgradeRequired?: () => void
   /** The test seam's features.photos: when set, photos are on (or off) whatever the server says. Never set in a release. */
   forcePhotos?: boolean
   /** The test seam's features.places: when set, adding places is on (or off) whatever the server says. Never set in a release. */
@@ -102,6 +104,7 @@ export class AccountSide {
         try {
           const res = await services.http.request(r)
           deps.onServerOk?.()
+          if (isUpgradeRequired(res)) deps.onUpgradeRequired?.()
           this.engine?.noteReachable()
           return res
         } catch (e) {
@@ -543,4 +546,15 @@ function pick<T extends object, K extends keyof T>(o: T | undefined, keys: reado
   if (o === undefined) return out
   for (const k of keys) if (o[k] !== undefined) out[k] = o[k]
   return out
+}
+
+/** A 426 in the server's own error shape (a proxy's 426, if there ever were one, is not the server's word). */
+export function isUpgradeRequired(res: HttpResponse): boolean {
+  if (res.status !== 426) return false
+  try {
+    const j = JSON.parse(res.text) as { error?: unknown }
+    return j !== null && typeof j === 'object' && j.error === 'upgrade_required'
+  } catch {
+    return false
+  }
 }

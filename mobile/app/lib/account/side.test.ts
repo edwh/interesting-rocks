@@ -810,3 +810,31 @@ describe('the visit logs kept for later, on a phone two accounts use (review 4, 
 })
 
 const NOW_BEFORE = 1796731200000 - 60000
+
+describe('a refusal of this version (REQ-26)', () => {
+  it("AU-ACCOUNT-75 any answer 426 upgrade_required in the server's error shape tells the upgrade store; another 426 does not [REQ-26]", async () => {
+    let told = 0
+    const h = await harness({ deps: { onUpgradeRequired: () => void told++ } })
+    h.handlers.push(async (_r, path) => (path === '/v1/me' ? json(426, { error: 'upgrade_required', message: 'Update the app to keep using this service.' }) : undefined))
+    await h.side.start()
+    await settle(h)
+    expect(h.wire).toContain('GET /v1/me')
+    expect(told).toBeGreaterThan(0)
+    // the rule itself goes through the same client, with no token, and answers as the server does
+    const before = told
+    h.handlers.unshift(async (_r, path) => (path === '/v1/app-version' ? json(200, { upgrade: true, recommend: false, min: '9.0.0', recommended: null }) : undefined))
+    expect((await h.side.api.appVersion()).upgrade).toBe(true)
+    const asked = h.requests.at(-1)
+    expect(asked?.url).toMatch(/\/v1\/app-version$/)
+    expect(asked?.headers?.authorization).toBeUndefined()
+    expect(told).toBe(before)
+  })
+
+  it('AU-ACCOUNT-76 only the server\'s own 426 counts: a 426 with another body, or another status, is not a refusal [REQ-26]', async () => {
+    const { isUpgradeRequired } = await import('./side')
+    expect(isUpgradeRequired(json(426, { error: 'upgrade_required' }))).toBe(true)
+    expect(isUpgradeRequired({ status: 426, headers: {}, text: '<html>Upgrade Required</html>' })).toBe(false)
+    expect(isUpgradeRequired(json(426, { error: 'something_else' }))).toBe(false)
+    expect(isUpgradeRequired(json(400, { error: 'upgrade_required' }))).toBe(false)
+  })
+})
