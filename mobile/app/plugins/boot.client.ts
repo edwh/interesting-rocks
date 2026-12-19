@@ -28,6 +28,7 @@ import { useMarksStore } from '~/stores/marks'
 import { useSettingsStore } from '~/stores/settings'
 import { useSyncStore } from '~/stores/sync'
 import { useUiStore } from '~/stores/ui'
+import { useUpgradeStore } from '~/stores/upgrade'
 import type { Services } from '@rocks/core/ports'
 import { todayLocal } from '@rocks/core/places'
 import { t } from '@rocks/core/text'
@@ -45,6 +46,9 @@ export default defineNuxtPlugin({
     const app = useAppStore(pinia)
     const ui = useUiStore(pinia)
     app.setConfig(services.config)
+    // A version the server has refused opens on the Update screen (S-28, REQ-26), before anything else and with no connection.
+    const upgrade = useUpgradeStore(pinia)
+    await upgrade.load()
 
     // Layers belong to the page they were opened on: going to another route closes them all (architecture.md 7.2).
     router.beforeEach(() => {
@@ -255,6 +259,7 @@ export default defineNuxtPlugin({
         route: { path: () => router.currentRoute.value.path, canGoBack: () => ui.routeDepth > 0 },
         router: { back: () => router.back(), replace: (p) => router.replace(p) },
         appLife: services.appLife,
+        blocked: () => upgrade.blocked,
       })
     setApi(
       buildTestApi({

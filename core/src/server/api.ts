@@ -10,6 +10,7 @@ import type {
   DeletionRequestResponse,
   DevicesResponse,
   HealthResponse,
+  AppVersionResponse,
   MeResponse,
   MyCommentListResponse,
   MyPhotoListResponse,
@@ -40,6 +41,8 @@ import { ServerError } from './error'
 
 export interface ServerApi {
   health(): Promise<HealthResponse>
+  /** E53: never refused, sends no token. */
+  appVersion(): Promise<AppVersionResponse>
   devices: { register(req: RegisterDeviceRequest): Promise<RegisterDeviceResponse> }
   me(): Promise<MeResponse>
   signIn: {
@@ -114,6 +117,7 @@ function query(pairs: [string, string | number | undefined][]): string {
 export function createServerApi(c: ServerClient): ServerApi {
   return {
     health: () => c.request({ method: 'GET', path: '/v1/health' }),
+    appVersion: () => c.request({ method: 'GET', path: '/v1/app-version', auth: 'none' }),
     devices: { register: (req) => c.request({ method: 'POST', path: '/v1/devices', body: req, auth: 'none' }) },
     me: () => c.request({ method: 'GET', path: '/v1/me' }),
     signIn: {

@@ -3459,6 +3459,45 @@ Tests (named in comments.md section 8):
 - [component] the agreement: the name filled in or asked, "I agree" records the version, the time and the name, "Not now" makes nothing, a raised version asks again (CT-COMMENT-01)
 - [component] Add a comment: the counter, 2 to 500, the public line with the name, discard asked only with text, Send saves and scrolls to the comment (CT-COMMENT-02)
 
+## S-28. Update the app (full screen) (REQ-26)
+
+**Purpose.** The server can refuse versions of the app older than a minimum it keeps per platform
+(`docs/app/app-versions.md`). An app that has been refused shows this screen and nothing else until it is updated:
+there is nothing to do in it but go to the store. It also says that nothing is lost, because nothing is: what waits
+to be sent waits for the new version.
+
+```
+            [icon]
+   Update Interesting Rocks
+ This version of the app no longer
+ works with our server. Update it to
+ carry on. Everything saved on your
+ phone is kept.
+          [ Update ]
+```
+
+**When it shows.** When the server answers any request with 426 `upgrade_required`, or its answer to E53
+(`GET /v1/app-version`, asked at start, on coming back to the foreground and on coming back online, at most every six
+hours) says this version must update. It is kept on the phone for the installed version (`ir.upgrade`), so the app
+opens on it again, with no connection too, until that version is replaced; an answer that lets the version through
+takes it down. It covers the start-up screen, the map, every layer and the advertisement slot, which is not drawn; the
+app under it is inert and hidden from screen readers, and the back button sends the app to the background.
+
+**Update** opens the store's page for the app at its https address, which the phone hands to its store app: Google
+Play on Android (`https://play.google.com/store/apps/details?id=io.github.edwh.interestingrocks`), the App Store on
+iPhone and iPad (`https://apps.apple.com/app/id6845099286`).
+
+**The line.** Below the version the server recommends (and not refused), one line over the map among the start-up
+notes (S-01's banners): `update.newer`, with Update (the same store page) and Close. Close puts it away for that
+version; a later recommended version brings it back.
+
+| key (prefix `update.`) | text |
+|---|---|
+| `title` | Update Interesting Rocks |
+| `body` | This version of the app no longer works with our server. Update it to carry on. Everything saved on your phone is kept. |
+| `button` | Update |
+| `newer` | A newer version of Interesting Rocks is available. |
+
 ## A. Design tokens (REQ-03, REQ-13)
 
 Carried over from the website (`style.css:2-16`, `WEB-016`). The single source is the machine-readable file
@@ -4234,7 +4273,7 @@ S-01 start-up and first start; S-02 menu; S-03 map; S-04 location; S-05 layers a
 S-07 list; S-08 place card; S-09 photo viewer; S-10 which way; S-11 your places; S-12 log a visit; S-13 my
 reports; S-14 sign in; S-15 account and delete; S-16 nearby alerts; S-17 nearby card; S-18 notifications; S-19
 data updates; S-20 settings; S-21 about, credits, licences, privacy; S-22 suggest a data source; S-23 developer
-corner; S-24 dialogs, snackbars, errors, links; S-25 the advertisement slot; S-26 add a place; S-27 add a comment.
+corner; S-24 dialogs, snackbars, errors, links; S-25 the advertisement slot; S-26 add a place; S-27 add a comment; S-28 update the app.
 
 ## Tests
 

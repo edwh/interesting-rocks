@@ -152,6 +152,7 @@ the reviews cite.
 | REQ-23 Submit a new place (later) | Signed in, a person can propose a place the map does not have: where it is, which layer it belongs in, a name and a note. From the moment they send it, it is on their own map and lists, on every phone they sign in on, marked as theirs with its state (waiting, accepted, not accepted), and it stays there whatever the owner decides. Nobody else sees it until the owner has reviewed and accepted it on the server; an accepted place joins the public data at the next data update. | Server tests of the review queue and of who can see what (the sender always; others only after acceptance; a place not accepted never public but still its sender's); app tests of proposing offline and sending once, and of the person's own places on the map in each state; a browser test end to end; the export that carries accepted places into the map's data, credited. |
 | REQ-24 About the owner, on the website | The home page has a section, "Why I'm building this", in the owner's own voice and with his picture, in the manner of the same section on the site of his other app; the header links to it. It says only what he has said himself. | The site's test WHY-01: the heading, his name, the things he likes to find in the words he chose, how the map began, what the app is for, his picture drawn with a name, the link to his other project as he words it, its place on the page, and the header's link from another page. |
 | REQ-25 Premium, a subscription | One subscription, "Premium", is needed only for premium features; everything the app does today stays free. Trip planning (REQ-21's second part: a destination, the route, the places within a detour of it, stops handed to Google Maps) is the first premium feature; others may follow under the same subscription. It is paid monthly, with a free trial of a week; a subscriber sees no advertisements. "Quiet when I am driving" stays free. The route and the travel times come from a route service that may be used for a paid feature. | Not built. The design is `design/subscription.md`; the price, and the owner's agreements with both stores, are still his to give. |
+| REQ-26 The server can make an old app update | The owner can set, per platform, the oldest version of the app the server works with, and a version people are told to update to, on the server itself, with no new release and no restart. An app older than its platform's minimum shows one full screen, Update Interesting Rocks, whose button opens the app's page in the store, and nothing else can be used until it is updated; nothing the person has saved on the phone is lost. An app older than the recommended version shows one line that can be put away. The app asks at start and when it comes back, so a phone that makes no other request is told too. | Server tests of the rule (SV-APPV), the gate and the endpoint; app unit tests of the check, the block kept across restarts for that version, the store links and the line. `docs/app/app-versions.md` says how to set a minimum and when not to. |
 
 ## Readings taken where the request was open
 
@@ -450,3 +451,16 @@ These are decisions, written here so they can be corrected in one place.
     does not depend on the route service may still be built: the subscription itself (the offer, the purchase, the
     server's check of it, no advertisements for a subscriber) and the mends to the trips screens the emulator
     found. He has not asked for that to stop; if he does, it stops.
+43. **The server can force an old app to update** ("make sure we have a min app version upgrade forcing code as per
+    eg booktastic"; REQ-26). Said on 19 December 2026. Read as Booktastic's minimum app version (its commit b94e181),
+    adapted to this app: a minimum and a recommended version per platform, kept in the server's database and changed
+    with `rocks-server app-version` on the host, read again within 10 seconds; below the minimum every request but
+    health, the account and the rule itself is refused with 426, and the app shows only an Update screen until it is
+    updated. What differs from Booktastic, and why: the version and platform travel in the User-Agent this app has
+    always sent (D-API-07), not in new headers, so every released version is covered already and the web view's
+    photo upload needs no change to what the server allows; for the same reason there is no "hard" minimum for
+    apps that name no version, because none do. The app asks the rule at start and on coming back (at most every
+    six hours), since many people never sign in and make no other request. The Update button opens the store's
+    https listing, which each phone hands to its store app, because the app opens only https links. Built on
+    branch `min-app-version`; it reaches people only with the next release, and no minimum should be set until
+    that release is the one in use (`docs/app/app-versions.md`).

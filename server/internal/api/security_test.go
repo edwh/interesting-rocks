@@ -22,7 +22,7 @@ var routeTable = map[string]string{
 	"GET /review": "review page", "GET /review/suggestions": "review page", "POST /review/decide": "review page",
 	"POST /review/mute": "review page", "POST /review/unmute": "review page", "POST /review/suggestions": "review page",
 	"POST /review/signout": "review page",
-	"GET /v1/health":       "anyone", "POST /v1/devices": "anyone", "GET /data/{file}": "anyone", "GET /.well-known/assetlinks.json": "anyone",
+	"GET /v1/health":       "anyone", "GET /v1/app-version": "anyone", "POST /v1/devices": "anyone", "GET /data/{file}": "anyone", "GET /.well-known/assetlinks.json": "anyone",
 	"GET /.well-known/apple-app-site-association": "anyone",
 	"POST /v1/auth/approve":                       "optional device",
 	"POST /v1/auth/start":                         "device", "GET /v1/auth/poll/{request}": "device", "POST /v1/auth/signout": "device", "GET /v1/me": "device",

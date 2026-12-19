@@ -29,9 +29,13 @@ import AppToasts from '~/components/ui/AppToasts.vue'
 import LayerHost from '~/components/ui/LayerHost.vue'
 import StartScreen from '~/components/ui/StartScreen.vue'
 import StatusBanners from '~/components/ui/StatusBanners.vue'
+import UpdateScreen from '~/components/ui/UpdateScreen.vue'
+import { useUpgradeStore } from '~/stores/upgrade'
 import { useBrowseWiring } from '~/lib/list/useBrowseWiring'
 
 const app = useAppStore()
+// The Update screen (S-28, REQ-26): over everything, and the app under it inert.
+const upgrade = useUpgradeStore()
 const { mapVisible, fatal, progress, banners, notices } = storeToRefs(app)
 useBackButton()
 // What the sheets and the route pages read of the app (the places, the layers, my position, the marks) for as long as
@@ -44,7 +48,7 @@ const NO_AD_ROUTES: readonly string[] = [ROUTE.SIGNIN, ROUTE.ACCOUNT, ROUTE.ACCO
 const route = useRoute()
 const ui = useUiStore()
 const holds = useAdHoldsStore()
-const adShown = computed(() => mapVisible.value && !NO_AD_ROUTES.includes(route.path) && !ui.has(LAYER.WELCOME) && !holds.held)
+const adShown = computed(() => mapVisible.value && !upgrade.blocked && !NO_AD_ROUTES.includes(route.path) && !ui.has(LAYER.WELCOME) && !holds.held)
 
 const layout = useLayoutStore()
 // The advertising network (decision I-38): where this copy of the app has it, its banner waits until the Welcome sheet
@@ -64,12 +68,12 @@ const rootStyle = computed(() => ({
 <template>
   <div
     class="app-root" :class="{ 'has-ad': adShown, 'is-wide': layout.wide, 'side-open': layout.sideOpen }"
-    :style="rootStyle" :data-layout="layout.wide ? 'wide' : 'narrow'" data-testid="app-root"
+    :style="rootStyle" :data-layout="layout.wide ? 'wide' : 'narrow'" :inert="upgrade.blocked || undefined" :aria-hidden="upgrade.blocked || undefined" data-testid="app-root"
   >
     <div class="app-frame" data-testid="app-frame">
       <main class="app-main" data-map-root data-testid="main"><slot v-if="mapVisible" /></main>
       <template v-if="mapVisible">
-        <StatusBanners :banners="banners" :notices="notices" @retry-pins="app.retryPins()" />
+        <StatusBanners :banners="banners" :notices="notices" :newer="upgrade.newer" @retry-pins="app.retryPins()" @update="upgrade.openStore()" @dismiss-newer="upgrade.dismiss()" />
         <LayerHost />
       </template>
       <AppToasts />
@@ -77,6 +81,7 @@ const rootStyle = computed(() => ({
     </div>
     <AdSlot v-if="adShown" :network-ready="networkReady" />
   </div>
+  <UpdateScreen v-if="upgrade.blocked" @update="upgrade.openStore()" />
 </template>
 
 <style scoped>

@@ -26,6 +26,14 @@ function rig(path: string, canGoBack: boolean) {
 }
 
 describe('pressBack', () => {
+  it('AU-BACK-20 under the Update screen Back only sends the app to the background, whatever is open [REQ-26]', async () => {
+    const { ui, deps, log } = rig(ROUTE.MAP, true)
+    ui.openLayer(LAYER.WAY)
+    expect(await pressBack({ ...deps, blocked: () => true })).toEqual({ action: 'minimize' })
+    expect(log).toEqual(['minimize'])
+    expect(ui.depth).toBe(1)
+  })
+
   it('AU-BACK-01 with a layer open Back closes the top one and leaves the route alone [REQ-03]', async () => {
     const { ui, deps, log } = rig(ROUTE.MAP, false)
     ui.openLayer(LAYER.VIEWER, { key: 'a' })

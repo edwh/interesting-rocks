@@ -24,10 +24,16 @@ export interface BackDeps {
   route: { path(): string; canGoBack(): boolean }
   router: { back(): void; replace(path: string): void | Promise<unknown> }
   appLife: { minimize(): Promise<void> }
+  /** The Update screen is up (S-28): back only sends the app to the background. */
+  blocked?: () => boolean
 }
 
 /** The Android back button, and Escape in a browser: the same rule (architecture.md 7.3). */
 export async function pressBack(d: BackDeps): Promise<BackResult> {
+  if (d.blocked?.() === true) {
+    await d.appLife.minimize()
+    return { action: 'minimize' }
+  }
   const action = backAction({
     layers: d.layers.depth(),
     topGuarded: d.layers.topGuarded(),

@@ -10,11 +10,12 @@ import (
 	"net/http"
 	"net/netip"
 	"path"
-	"regexp"
 	"runtime/debug"
 	"strconv"
 	"strings"
 	"time"
+
+	"interestingrocks/internal/appversion"
 )
 
 // NewLogger returns the JSON logger of the server: key "ts" for the time, one line per request, written to w.
@@ -373,61 +374,27 @@ func (s *Server) cors(next http.Handler) http.Handler {
 	})
 }
 
-// agentRE finds the app's token anywhere in the agent, as a word of its own: the native HTTP client sends it first
-// ("InterestingRocks/0.3.2 (android)"), the web view's own requests (the photo upload) end with it, because the app
-// appends "InterestingRocks/<version> (+<website>)" to the system's agent (mobile/capacitor.config.ts).
-var agentRE = regexp.MustCompile(`(?:^|[\s(;,])InterestingRocks/(\d+)\.(\d+)\.(\d+)`)
-
-func semverOf(v string) ([3]int, bool) {
-	var out [3]int
-	core := v
-	if i := strings.IndexAny(core, "-+"); i >= 0 {
-		core = core[:i]
-	}
-	parts := strings.Split(core, ".")
-	if len(parts) != 3 {
-		return out, false
-	}
-	for i, p := range parts {
-		n, err := strconv.Atoi(p)
-		if err != nil || n < 0 {
-			return out, false
-		}
-		out[i] = n
-	}
-	return out, true
-}
-
-// upgradeCheck answers 426 upgrade_required on every /v1 path except health and me when the app's version
-// (the token InterestingRocks/<semver> wherever it stands in the User-Agent) is below MIN_APP_VERSION. A missing or
-// unparsable agent, or one without the token (a browser), is allowed.
+// upgradeCheck answers 426 upgrade_required on every /v1 path except health, me and the app-version rule itself when
+// the app that sent the request is older than its platform's minimum (package appversion: the rules set with
+// `rocks-server app-version`, and MIN_APP_VERSION for every platform). The app's version and platform come from its
+// token InterestingRocks/<version> wherever it stands in the User-Agent (D-API-07). A request without the token (a
+// browser, a script) is let through.
 func (s *Server) upgradeCheck(next http.Handler) http.Handler {
-	min, ok := semverOf(s.Cfg.MinAppVersion)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if ok && isAPI(r.URL.Path) && r.URL.Path != "/v1/health" && r.URL.Path != "/v1/me" {
-			if m := agentRE.FindStringSubmatch(r.Header.Get("User-Agent")); m != nil {
-				var have [3]int
-				for i := 0; i < 3; i++ {
-					have[i], _ = strconv.Atoi(m[i+1])
-				}
-				if less(have, min) {
-					s.writeAPIError(w, r, Errf(http.StatusUpgradeRequired, CodeUpgradeRequired, "Update the app to keep using this service."))
-					return
-				}
+		if isAPI(r.URL.Path) && !upgradeExempt[r.URL.Path] {
+			c := appversion.FromAgent(r.Header.Get("User-Agent"))
+			if c.Version != "" && appversion.Decide(s.appRules.Rules(r.Context()), s.Cfg.MinAppVersion, c).Refuse {
+				s.writeAPIError(w, r, Errf(http.StatusUpgradeRequired, CodeUpgradeRequired, "Update the app to keep using this service."))
+				return
 			}
 		}
 		next.ServeHTTP(w, r)
 	})
 }
 
-func less(a, b [3]int) bool {
-	for i := 0; i < 3; i++ {
-		if a[i] != b[i] {
-			return a[i] < b[i]
-		}
-	}
-	return false
-}
+// upgradeExempt are the paths an app below the minimum may still use: health, its own account (so the account screen
+// can say who is signed in), and the rule, which is how the app learns it must update.
+var upgradeExempt = map[string]bool{"/v1/health": true, "/v1/me": true, "/v1/app-version": true}
 
 func (s *Server) limitAddress(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
