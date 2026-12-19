@@ -56,7 +56,7 @@
       <button type="button" class="btn layersbtn" aria-controls="mapside" :aria-expanded="panelOpen" @click="panelOpen = true">Layers and search</button>
     </div>
 
-    <dialog ref="dlg" aria-labelledby="m-name" tabindex="-1" :class="{ nophoto: !photo }" data-testid="card" @close="onClose" @click="onBackdrop">
+    <dialog ref="dlg" aria-labelledby="m-name" tabindex="-1" :class="{ nophoto: !photo && !geoPhoto }" data-testid="card" @close="onClose" @click="onBackdrop">
       <template v-if="current">
         <div v-if="photo" class="m-photo">
           <img :src="photoSrc(photo)" :alt="`${current.name}: photo by ${photo.artist}`" data-testid="card-photo" />
@@ -67,13 +67,22 @@
         <p v-if="photo" class="credit" data-testid="card-credit">
           Photo: <a v-if="httpsOnly(photo.page)" :href="photo.page" rel="noopener">{{ photo.artist }}</a><template v-else>{{ photo.artist }}</template>, <a v-if="licenceUrl(photo.license)" :href="licenceUrl(photo.license)" rel="noopener">{{ photo.license }}</a><template v-else>{{ photo.license }}</template>, via <a v-if="httpsOnly(photo.page)" :href="photo.page" rel="noopener">{{ viaName(photo) }}</a><template v-else>{{ viaName(photo) }}</template>
         </p>
+        <template v-if="!photo && geoPhoto">
+          <!-- From Geograph's own server, linked to its photo page, as Geograph asks (lib/map/geograph.ts) -->
+          <a class="m-photo geo" :href="geoPhoto.page" target="_blank" rel="noopener" data-testid="card-geograph-photo">
+            <img :src="geoPhoto.src" crossorigin="anonymous" style="image-orientation: none" :width="geoPhoto.width" :height="geoPhoto.height" :alt="`${current.name}: photo by ${geoPhoto.artist}`" data-testid="card-photo" />
+          </a>
+          <p class="credit" data-testid="card-credit">
+            Photo: <a :href="geoPhoto.page" target="_blank" rel="noopener">{{ geoPhoto.title || 'untitled' }}</a> by {{ geoPhoto.artist }}, <a :href="GEOGRAPH_LICENCE_URL" rel="noopener">{{ GEOGRAPH_LICENCE }}</a>, via <a :href="geoPhoto.page" target="_blank" rel="noopener">Geograph</a>
+          </p>
+        </template>
         <div class="m-body">
           <div class="m-eyebrow" :style="{ '--c': layerOf(current).color }" data-testid="card-layer">{{ eyebrow }}</div>
           <h2 id="m-name" data-testid="card-name">{{ current.name }}</h2>
           <p v-if="current.place" class="m-place" data-testid="card-place">{{ current.place }}</p>
           <p v-if="current.about" class="m-about">{{ current.about }}</p>
           <p v-if="current.note" class="m-note">{{ current.note }}</p>
-          <p v-if="geographPage" class="m-link" data-testid="card-geograph"><a :href="geographPage" target="_blank" rel="noopener">See a photo of it on Geograph</a></p>
+          <p v-if="geographPage && !geoPhoto" class="m-link" data-testid="card-geograph"><a :href="geographPage" target="_blank" rel="noopener">See a photo of it on Geograph</a></p>
           <dl class="meta">
             <template v-for="r in rows" :key="r[0]"><dt>{{ r[0] }}</dt><dd :class="{ mono: r[2] }">{{ r[1] }}</dd></template>
             <template v-if="sources.length">
@@ -111,6 +120,8 @@ import { clusterHtml, clusterSize, pinHtml, pinSize } from '~/lib/map/pins'
 import { httpsOnly, licenceUrl, sourceLinks } from '~/lib/map/sources'
 import { fromSociety, societyId, societyRevised, withoutSociety } from '~/lib/society'
 import { ACCESS, BIG_LAYER } from '~/lib/map/types'
+import { GEOGRAPH_LICENCE, GEOGRAPH_LICENCE_URL, lookUpGeograph } from '~/lib/map/geograph'
+import type { GeographPhoto } from '~/lib/map/geograph'
 import type { Photo, Place } from '~/lib/map/types'
 
 definePageMeta({ layout: 'map' })
@@ -338,11 +349,20 @@ const dataCredit = computed(() => {
   if (fromSociety(current.value.id)) return ''
   return withoutSociety(layerOf(current.value).attribution ?? '')
 })
-// A place's link to a photo page on Geograph (the Milestone Society's records carry one). Only a link: the photo is
-// not copied or shown here.
+// A place's link to a photo page on Geograph (the Milestone Society's records carry one). With a Geograph key set, the
+// photo itself is looked up when the card opens and shown from Geograph's server (lib/map/geograph.ts); a place with
+// photos of its own keeps them. Without a key, or when the lookup fails, the card keeps the plain link.
 const geographPage = computed(() => {
   const u = current.value?.url ?? ''
   return /^https:\/\/www\.geograph\.org\.uk\/photo\/\d+$/.test(u) ? u : ''
+})
+const geographKey = String(useRuntimeConfig().public.geographKey ?? '').trim()
+const geoPhoto = ref<GeographPhoto | null>(null)
+watch(current, (p) => {
+  geoPhoto.value = null
+  const page = geographPage.value
+  if (!p || p.photos.length || !page) return
+  lookUpGeograph(page, geographKey).then((g) => { if (current.value === p) geoPhoto.value = g })
 })
 
 function step(d: number) {

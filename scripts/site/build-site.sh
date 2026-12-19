@@ -23,6 +23,9 @@
 #            only when neither iPhone value is set; NUXT_PUBLIC_IOS_BETA_URL from scripts/site/ios-beta-url.txt when that
 #            holds a TestFlight join address (https://testflight.apple.com/join/<letters and digits>), unless it is set.
 #            The store address wins over the TestFlight link; with neither, the call says "iPhone app to follow".
+# Geograph photos on the map's Society cards: NUXT_PUBLIC_GEOGRAPH_KEY from scripts/site/geograph-key.txt when that file
+#            holds one word of letters, digits, dots and hyphens (Geograph asks a public web page to send its domain
+#            name as the key), read only when the variable is not set. A --test build sets nothing.
 # A file holding anything else is named and not used. Nothing is published: scripts/site/deploy-site.sh does that, and
 # by default only prints what it would do.
 set -euo pipefail
@@ -37,7 +40,7 @@ for a in "$@"; do
 	case "$a" in
 	--test) TEST=1 ;;
 	--dry-run) DRY=1 ;;
-	-h | --help) sed -n '2,28p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+	-h | --help) sed -n '2,30p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
 	*) echo "build-site.sh: unknown argument $a" >&2; exit 2 ;;
 	esac
 done
@@ -77,11 +80,14 @@ if [ "$TEST" = 0 ]; then
 		from_file NUXT_PUBLIC_IOS_BETA_URL ios-beta-url.txt "$TESTFLIGHT_RE" \
 			'TestFlight join address (https://testflight.apple.com/join/...)'
 	fi
+	if [ -z "${NUXT_PUBLIC_GEOGRAPH_KEY+x}" ]; then
+		from_file NUXT_PUBLIC_GEOGRAPH_KEY geograph-key.txt '^[A-Za-z0-9.-]+$' 'Geograph key (a domain name)'
+	fi
 fi
 
 if [ "$DRY" = 1 ]; then
 	echo "build-site.sh: --dry-run: a build would use these values, and nothing is built"
-	for n in NUXT_PUBLIC_ANDROID_STORE_URL NUXT_PUBLIC_ANDROID_BETA_URL NUXT_PUBLIC_IOS_STORE_URL NUXT_PUBLIC_IOS_BETA_URL; do
+	for n in NUXT_PUBLIC_ANDROID_STORE_URL NUXT_PUBLIC_ANDROID_BETA_URL NUXT_PUBLIC_IOS_STORE_URL NUXT_PUBLIC_IOS_BETA_URL NUXT_PUBLIC_GEOGRAPH_KEY; do
 		if [ -n "${!n+x}" ]; then echo "  $n=${!n}"; else echo "  $n is not set"; fi
 	done
 	exit 0

@@ -21,6 +21,10 @@ export default defineNuxtConfig({
       // (the app on the App Store) makes it the store link, and wins over the TestFlight link.
       iosBetaUrl: '',
       iosStoreUrl: '',
+      // Geograph photos on Society cards (app/lib/map/geograph.ts). Geograph asks a public web page to send its domain
+      // name as the API key; NUXT_PUBLIC_GEOGRAPH_KEY, or scripts/site/geograph-key.txt for a published build. Empty: no
+      // lookups, and the card links to the photo page.
+      geographKey: '',
     },
   },
   app: {
