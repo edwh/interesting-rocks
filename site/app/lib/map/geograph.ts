@@ -17,6 +17,8 @@ export interface GeographPhoto {
   /** The photo page on geograph.org.uk, which the image and the credit link to. */
   page: string
   title: string
+  /** The contributor's own description (for the Society's photos, their survey notes: inscription, maker, date). */
+  description: string
   /** The contributor's name, as the API gave it. */
   artist: string
   width?: number
@@ -49,7 +51,11 @@ export function fromOembed(page: string, j: unknown): GeographPhoto | null {
     return null
   }
   if (!(host === 'geograph.org.uk' || host.endsWith('.geograph.org.uk')) || !artist) return null
-  return { src, page, title: text(o.title), artist, width: size(o.width), height: size(o.height) }
+  // every Geograph photo is CC BY-SA 2.0; anything else would need a different credit, so it is not shown
+  const licence = text(o.license_url)
+  if (licence && !/^https?:\/\/creativecommons\.org\/licenses\/by-sa\/2\.0\/?$/.test(licence)) return null
+  const description = text(o.description).replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n')
+  return { src, page, title: text(o.title), description, artist, width: size(o.width), height: size(o.height) }
 }
 
 const found = new Map<string, Promise<GeographPhoto | null>>()

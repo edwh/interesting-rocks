@@ -23,8 +23,9 @@ test.describe('the oEmbed answer', () => {
   test('GEO-01 is a photo only when it comes from Geograph with a contributor, and is used as given', async () => {
     const { fromOembed, oembedUrl } = await import('../app/lib/map/geograph')
     const page = 'https://www.geograph.org.uk/photo/5572557'
-    const ok = { type: 'photo', url: IMG, width: 480, height: '640', title: 'Milestone on the A41', author_name: 'Milestone Society' }
-    expect(fromOembed(page, ok)).toEqual({ src: IMG, page, title: 'Milestone on the A41', artist: 'Milestone Society', width: 480, height: 640 })
+    const ok = { type: 'photo', url: IMG, width: 480, height: '640', title: 'Milestone on the A41', author_name: 'Milestone Society', description: 'Cast iron post.\r\n\r\n\r\nInscription reads:-\r\nCHESTER', license_url: 'http://creativecommons.org/licenses/by-sa/2.0/' }
+    expect(fromOembed(page, ok)).toEqual({ src: IMG, page, title: 'Milestone on the A41', description: 'Cast iron post.\n\nInscription reads:-\nCHESTER', artist: 'Milestone Society', width: 480, height: 640 })
+    expect(fromOembed(page, { ...ok, license_url: 'http://creativecommons.org/licenses/by-nc/2.0/' })).toBeNull()
     expect(fromOembed(page, { ...ok, url: 'https://example.com/a.jpg' })).toBeNull()
     expect(fromOembed(page, { ...ok, url: 'javascript:alert(1)' })).toBeNull()
     expect(fromOembed(page, { ...ok, url: 'https://evilgeograph.org.uk/a.jpg' })).toBeNull()
@@ -47,7 +48,7 @@ async function fakeGeograph(context: BrowserContext, api: 'answer' | 'fail'): Pr
       if (u.host === 'api.geograph.org.uk') {
         calls.push(u.href)
         if (api === 'fail') return route.fulfill({ status: 500, headers: CORS, body: '' })
-        const body = { version: '1.0', type: 'photo', url: IMG, width: 480, height: 640, title: 'Milestone on the A41', author_name: 'Milestone Society', provider_name: 'Geograph Britain and Ireland' }
+        const body = { version: '1.0', type: 'photo', url: IMG, width: 480, height: 640, title: 'Milestone on the A41', author_name: 'Milestone Society', description: 'Inscription reads:-\r\nCHESTER / 3 MILES', license_url: 'http://creativecommons.org/licenses/by-sa/2.0/', provider_name: 'Geograph Britain and Ireland' }
         return route.fulfill({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify(body) })
       }
       if (u.host === 's0.geograph.org.uk' || u.host === 'tile.openstreetmap.org' || u.host.endsWith('wikimedia.org')) {
@@ -103,6 +104,7 @@ test.describe('with a Geograph key set', () => {
       await expect(credit).toHaveText('Photo: Milestone on the A41 by Milestone Society, CC BY-SA 2.0, via Geograph')
       await expect(credit.getByRole('link', { name: 'Milestone on the A41' })).toHaveAttribute('href', bare.url as string)
       await expect(credit.getByRole('link', { name: 'CC BY-SA 2.0' })).toHaveAttribute('href', 'https://creativecommons.org/licenses/by-sa/2.0/')
+      await expect(page.getByTestId('card-geograph-text')).toHaveText("From the photo's description on Geograph: Inscription reads:-\nCHESTER / 3 MILES")
       // the photo takes the plain link's place
       await expect(page.getByTestId('card-geograph')).toHaveCount(0)
       // one lookup, with the site's domain as the key and 640 px at most

@@ -82,6 +82,7 @@
           <p v-if="current.place" class="m-place" data-testid="card-place">{{ current.place }}</p>
           <p v-if="current.about" class="m-about">{{ current.about }}</p>
           <p v-if="current.note" class="m-note">{{ current.note }}</p>
+          <p v-if="geoPhoto?.description" class="m-geodesc" data-testid="card-geograph-text"><span class="m-geodesc-h">From the photo's description on Geograph:</span> {{ geoPhoto.description }}</p>
           <p v-if="geographPage && !geoPhoto" class="m-link" data-testid="card-geograph"><a :href="geographPage" target="_blank" rel="noopener">See a photo of it on Geograph</a></p>
           <dl class="meta">
             <template v-for="r in rows" :key="r[0]"><dt>{{ r[0] }}</dt><dd :class="{ mono: r[2] }">{{ r[1] }}</dd></template>
