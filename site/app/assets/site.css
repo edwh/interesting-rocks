@@ -238,8 +238,11 @@ dialog:focus { outline: none }
 .m-photo img { width: 100%; height: 100%; object-fit: cover; display: block }
 .m-photo.geo { display: block }
 .m-photo.geo img { object-fit: contain }
-.m-geodesc { white-space: pre-line; font-size: .875rem; color: var(--muted); margin: 0 0 12px }
-.m-geodesc-h { display: block; font-weight: 600; color: var(--ink) }
+.m-geo { margin: 0 0 14px; padding: 12px 14px; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; font-size: .875rem }
+.m-geo h3 { margin: 0 0 6px; font: 600 .875rem/1.3 var(--sans); color: var(--ink) }
+.m-geo p { margin: 0; white-space: pre-line; color: var(--ink) }
+.m-geo p.clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 10; line-clamp: 10; overflow: hidden }
+.linkbtn { margin: 6px 0 0; padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer }
 .m-photo .nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 0; background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; cursor: pointer }
 .m-photo .prev { left: 10px } .m-photo .next { right: 10px }
 .m-count { position: absolute; right: 10px; bottom: 10px; background: rgba(0,0,0,.65); color: #fff; font: 12px var(--mono); padding: 2px 7px; border-radius: 3px }

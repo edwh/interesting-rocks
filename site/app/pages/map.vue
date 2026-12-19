@@ -80,9 +80,13 @@
           <div class="m-eyebrow" :style="{ '--c': layerOf(current).color }" data-testid="card-layer">{{ eyebrow }}</div>
           <h2 id="m-name" data-testid="card-name">{{ current.name }}</h2>
           <p v-if="current.place" class="m-place" data-testid="card-place">{{ current.place }}</p>
-          <p v-if="current.about" class="m-about">{{ current.about }}</p>
+          <p v-if="current.about && !geoPhoto?.description" class="m-about">{{ current.about }}</p>
           <p v-if="current.note" class="m-note">{{ current.note }}</p>
-          <p v-if="geoPhoto?.description" class="m-geodesc" data-testid="card-geograph-text"><span class="m-geodesc-h">From the photo's description on Geograph:</span> {{ geoPhoto.description }}</p>
+          <section v-if="geoPhoto?.description" class="m-geo" aria-labelledby="m-geo-h" data-testid="card-geograph-text">
+            <h3 id="m-geo-h">From the photo's description on Geograph</h3>
+            <p ref="geoText" :class="{ clamp: !geoOpen }">{{ geoPhoto.description }}</p>
+            <button v-if="geoClamped && !geoOpen" type="button" class="linkbtn" data-testid="card-geograph-more" @click="geoOpen = true">Show all</button>
+          </section>
           <p v-if="geographPage && !geoPhoto" class="m-link" data-testid="card-geograph"><a :href="geographPage" target="_blank" rel="noopener">See a photo of it on Geograph</a></p>
           <dl class="meta">
             <template v-for="r in rows" :key="r[0]"><dt>{{ r[0] }}</dt><dd :class="{ mono: r[2] }">{{ r[1] }}</dd></template>
@@ -335,14 +339,22 @@ const rows = computed<[string, string, boolean?][]>(() => {
   const add = (k: string, v: string | undefined, mono?: boolean) => { if (v) r.push([k, v, mono]) }
   add('Artist', s.artist)
   add('Writer', s.author)
-  add('Type', (s.kind || layer.kinds?.[s.grade ?? ''] || '') + ((s.count ?? 1) > 1 ? ` (${s.count})` : ''))
+  const type = s.kind || layer.kinds?.[s.grade ?? ''] || ''
+  // not when the name already starts with it ("Milestone, A56")
+  if (!type || !s.name.toLowerCase().startsWith(type.toLowerCase()) || (s.count ?? 1) > 1) add('Type', type + ((s.count ?? 1) > 1 ? ` (${s.count})` : ''))
   add('Date', s.year)
   add('Access', ACCESS[s.access])
   add('Grid ref', s.grid, true)
   add('Lat, long', s.ll.join(', ') + (s.approx ? ' (approx.)' : ''), true)
   return r
 })
-const sources = computed(() => (current.value ? sourceLinks(current.value) : []))
+// a Society record's number is in the Society's box below, so it is not repeated as a source
+const sources = computed(() => {
+  const p = current.value
+  if (!p) return []
+  const all = sourceLinks(p)
+  return fromSociety(p.id) ? all.filter((s) => !s.label.startsWith('Milestone Society record')) : all
+})
 // The layer's credit under a place. A Society record has the Society's own box instead; the layer's other places do not
 // come from the Society, so its sentence is left out for them.
 const dataCredit = computed(() => {
@@ -359,6 +371,15 @@ const geographPage = computed(() => {
 })
 const geographKey = String(useRuntimeConfig().public.geographKey ?? '').trim()
 const geoPhoto = ref<GeographPhoto | null>(null)
+// the description is cut to 10 lines, with a button to show the rest when it is longer
+const geoText = ref<HTMLElement | null>(null)
+const geoOpen = ref(false)
+const geoClamped = ref(false)
+watch(geoPhoto, () => {
+  geoOpen.value = false
+  geoClamped.value = false
+  nextTick(() => { const e = geoText.value; geoClamped.value = !!e && e.scrollHeight > e.clientHeight + 1 })
+})
 watch(current, (p) => {
   geoPhoto.value = null
   const page = geographPage.value

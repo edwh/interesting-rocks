@@ -6,35 +6,37 @@ import { SITE, SITE_HOST, tier1Places, waitForMap } from './helpers'
 
 // Geograph photos on the Milestone Society's cards (app/lib/map/geograph.ts). Geograph's terms (their email of
 // 19 December 2026): shown from their server at up to 640 px, the image linked to its photo page, credited with the
-// contributor's name and the title as the API gives them, the image address used exactly as given, and looked up only as
+// credit in the API's realname field and the title, the image address used exactly as given, and looked up only as
 // needed. With no key set, nothing is asked of Geograph and the card keeps its plain link.
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
 const KEY = 'interesting-rocks.org'
 const IMG = 'https://s0.geograph.org.uk/geophotos/05/57/25/5572557_0a1b2c3d.jpg'
 const CORS = { 'access-control-allow-origin': '*' }
+const COMMENT = 'Cast iron post.\r\n\r\n\r\nInscription reads:-\r\nCHESTER\r\n\r\nMilestone Society National ID: CH_CHWA03.'
+// the photo API's answer, as Geograph gives it (the credit, realname, is deliberately not the uploader's account name)
+const ANSWER = { title: 'Milestone on the A41', grid_reference: 'SJ4469', profile_link: '/profile/124913', realname: 'A. Surveyor', imgserver: 'https://s0.geograph.org.uk', image: '/geophotos/05/57/25/5572557_0a1b2c3d.jpg', sizeinfo: ['480', '640', '0', '0'], comment: COMMENT }
 
 type Society = { id: string; name: string; url?: string; photos?: unknown[] }
 const withPage = (tier1Places('milestones') as Society[]).filter((p) => p.id.startsWith('mss-') && /^https:\/\/www\.geograph\.org\.uk\/photo\/\d+$/.test(p.url ?? ''))
 const bare = withPage.find((p) => !p.photos?.length) as Society
 const photographed = withPage.find((p) => p.photos?.length) as Society
 
-test.describe('the oEmbed answer', () => {
-  test('GEO-01 is a photo only when it comes from Geograph with a contributor, and is used as given', async () => {
-    const { fromOembed, oembedUrl } = await import('../app/lib/map/geograph')
+test.describe('the photo API\'s answer', () => {
+  test('GEO-01 is a photo only when it comes from Geograph with a credit; the credit is realname and the image is used as given', async () => {
+    const { fromPhotoApi, photoApiUrl } = await import('../app/lib/map/geograph')
     const page = 'https://www.geograph.org.uk/photo/5572557'
-    const ok = { type: 'photo', url: IMG, width: 480, height: '640', title: 'Milestone on the A41', author_name: 'Milestone Society', description: 'Cast iron post.\r\n\r\n\r\nInscription reads:-\r\nCHESTER', license_url: 'http://creativecommons.org/licenses/by-sa/2.0/' }
-    expect(fromOembed(page, ok)).toEqual({ src: IMG, page, title: 'Milestone on the A41', description: 'Cast iron post.\n\nInscription reads:-\nCHESTER', artist: 'Milestone Society', width: 480, height: 640 })
-    expect(fromOembed(page, { ...ok, license_url: 'http://creativecommons.org/licenses/by-nc/2.0/' })).toBeNull()
-    expect(fromOembed(page, { ...ok, url: 'https://example.com/a.jpg' })).toBeNull()
-    expect(fromOembed(page, { ...ok, url: 'javascript:alert(1)' })).toBeNull()
-    expect(fromOembed(page, { ...ok, url: 'https://evilgeograph.org.uk/a.jpg' })).toBeNull()
-    expect(fromOembed(page, { ...ok, author_name: '' })).toBeNull()
-    expect(fromOembed('https://example.com/photo/1', ok)).toBeNull()
-    expect(fromOembed(page, null)).toBeNull()
-    const u = new URL(oembedUrl(page, KEY))
-    expect(u.origin + u.pathname).toBe('https://api.geograph.org.uk/api/oembed')
-    expect(Object.fromEntries(u.searchParams)).toEqual({ url: page, format: 'json', maxwidth: '640', maxheight: '640', key: KEY })
+    expect(fromPhotoApi(page, ANSWER)).toEqual({ src: IMG, page, title: 'Milestone on the A41', description: 'Cast iron post.\n\nInscription reads:-\nCHESTER', artist: 'A. Surveyor', width: 480, height: 640 })
+    expect(fromPhotoApi(page, { ...ANSWER, imgserver: 'https://example.com' })).toBeNull()
+    expect(fromPhotoApi(page, { ...ANSWER, imgserver: 'https://evilgeograph.org.uk' })).toBeNull()
+    expect(fromPhotoApi(page, { ...ANSWER, imgserver: 'http://s0.geograph.org.uk' })).toBeNull()
+    expect(fromPhotoApi(page, { ...ANSWER, image: '//example.com/a.jpg' })).toBeNull()
+    expect(fromPhotoApi(page, { ...ANSWER, image: '/geophotos/../x.jpg' })).toBeNull()
+    expect(fromPhotoApi(page, { ...ANSWER, realname: '' })).toBeNull()
+    expect(fromPhotoApi('https://example.com/photo/1', ANSWER)).toBeNull()
+    expect(fromPhotoApi(page, null)).toBeNull()
+    expect(photoApiUrl(page, KEY)).toBe('https://api.geograph.org.uk/api/photo/5572557/interesting-rocks.org?format=json')
+    expect(photoApiUrl('https://example.com/photo/1', KEY)).toBe('')
   })
 })
 
@@ -48,8 +50,7 @@ async function fakeGeograph(context: BrowserContext, api: 'answer' | 'fail'): Pr
       if (u.host === 'api.geograph.org.uk') {
         calls.push(u.href)
         if (api === 'fail') return route.fulfill({ status: 500, headers: CORS, body: '' })
-        const body = { version: '1.0', type: 'photo', url: IMG, width: 480, height: 640, title: 'Milestone on the A41', author_name: 'Milestone Society', description: 'Inscription reads:-\r\nCHESTER / 3 MILES', license_url: 'http://creativecommons.org/licenses/by-sa/2.0/', provider_name: 'Geograph Britain and Ireland' }
-        return route.fulfill({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify(body) })
+        return route.fulfill({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify(ANSWER) })
       }
       if (u.host === 's0.geograph.org.uk' || u.host === 'tile.openstreetmap.org' || u.host.endsWith('wikimedia.org')) {
         return route.fulfill({ status: 200, headers: CORS, contentType: 'image/png', body: PNG })
@@ -95,22 +96,31 @@ test.describe('with a Geograph key set', () => {
       await openCard(page, base, bare.id)
       const img = page.getByTestId('card-photo')
       await expect(img).toHaveAttribute('src', IMG)
-      await expect(img).toHaveAttribute('alt', `${bare.name}: photo by Milestone Society`)
+      await expect(img).toHaveAttribute('alt', `${bare.name}: photo by A. Surveyor`)
       await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0)
       const link = page.getByTestId('card-geograph-photo')
       await expect(link).toHaveAttribute('href', bare.url as string)
       await expect(link).toHaveAttribute('target', '_blank')
       const credit = page.getByTestId('card-credit')
-      await expect(credit).toHaveText('Photo: Milestone on the A41 by Milestone Society, CC BY-SA 2.0, via Geograph')
+      await expect(credit).toHaveText('Photo: Milestone on the A41 by A. Surveyor, CC BY-SA 2.0, via Geograph')
       await expect(credit.getByRole('link', { name: 'Milestone on the A41' })).toHaveAttribute('href', bare.url as string)
       await expect(credit.getByRole('link', { name: 'CC BY-SA 2.0' })).toHaveAttribute('href', 'https://creativecommons.org/licenses/by-sa/2.0/')
-      await expect(page.getByTestId('card-geograph-text')).toHaveText("From the photo's description on Geograph: Inscription reads:-\nCHESTER / 3 MILES")
+      // the description in its own box, without the Society's id line, which the Society's box already gives
+      const box = page.getByTestId('card-geograph-text')
+      await expect(box.getByRole('heading')).toHaveText("From the photo's description on Geograph")
+      await expect(box.locator('p')).toHaveText('Cast iron post.\n\nInscription reads:-\nCHESTER')
+      await expect(page.getByTestId('card-geograph-more')).toHaveCount(0)
+      // nothing said twice: the Society's position note gives way to the fuller description, the record number is
+      // only in the Society's box, and the type is not repeated after a name that starts with it
+      await expect(page.locator('.m-about')).toHaveCount(0)
+      await expect(page.getByTestId('card')).not.toContainText(/Milestone Society record/)
+      await expect(page.getByTestId('card').getByText('CH_CHWA03')).toHaveCount(0)
+      const type = await page.locator('dl.meta dt').allInnerTexts()
+      if (/^Milestone,/.test(bare.name)) expect(type).not.toContain('Type')
       // the photo takes the plain link's place
       await expect(page.getByTestId('card-geograph')).toHaveCount(0)
-      // one lookup, with the site's domain as the key and 640 px at most
-      expect(calls).toHaveLength(1)
-      const q = new URL(calls[0] as string).searchParams
-      expect([q.get('url'), q.get('key'), q.get('maxwidth'), q.get('maxheight')]).toEqual([bare.url, KEY, '640', '640'])
+      // one lookup, of this photo, with the site's domain as the key
+      expect(calls).toEqual([`https://api.geograph.org.uk/api/photo/${/\d+$/.exec(bare.url as string)?.[0]}/${KEY}?format=json`])
       // closed and opened again: not looked up again
       await page.keyboard.press('Escape')
       await expect(page.getByTestId('card')).toBeHidden()
@@ -123,6 +133,28 @@ test.describe('with a Geograph key set', () => {
         await expect(page.getByTestId('card-photo')).not.toHaveAttribute('src', IMG)
         expect(calls).toHaveLength(1)
       }
+      await context.close()
+
+      // a long description is cut to 10 lines, and Show all shows the rest
+      context = await browser.newContext()
+      await context.route((url) => !url.host.startsWith('127.0.0.1:'), (route) => {
+        const u = new URL(route.request().url())
+        if (u.host === 'api.geograph.org.uk') {
+          const long = Array.from({ length: 30 }, (_, i) => `Line ${i + 1}`).join('\r\n')
+          return route.fulfill({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify({ ...ANSWER, comment: long }) })
+        }
+        if (u.host === 's0.geograph.org.uk' || u.host === 'tile.openstreetmap.org') return route.fulfill({ status: 200, headers: CORS, contentType: 'image/png', body: PNG })
+        return route.abort('blockedbyclient')
+      })
+      page = await context.newPage()
+      await openCard(page, base, bare.id)
+      const text = page.getByTestId('card-geograph-text').locator('p')
+      await expect(text).toContainText('Line 30')
+      const lines = () => text.evaluate((e) => Math.round(e.clientHeight / parseFloat(getComputedStyle(e).lineHeight)))
+      expect(await lines()).toBe(10)
+      await page.getByTestId('card-geograph-more').click()
+      expect(await lines()).toBe(30)
+      await expect(page.getByTestId('card-geograph-more')).toHaveCount(0)
       await context.close()
 
       // the lookup fails: the card keeps its plain link, and shows no photo
