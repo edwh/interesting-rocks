@@ -24,9 +24,10 @@ test('DB-PLACE-05 open-layers.json and layers.config.json agree: every key is a 
   assert.deepEqual(open, config.filter((k) => open.includes(k)), 'the open layers are not in the order of the data')
   for (const k of closedKeys) assert.ok(typeof closed[k] === 'string' && closed[k].length > 0, `${k} has no reason`)
 
-  // The design's list (new-places.md 3.3): 13 open; closed the two artists, land art, writers and listed buildings.
+  // The design's list (new-places.md 3.3): 13 open; closed the two artists, land art, writers, listed buildings and the
+  // three layers that hold only the Milestone Society's records.
   assert.equal(open.length, 13)
-  assert.deepEqual([...closedKeys].sort(), ['goldsworthy', 'gormley', 'landart', 'listed', 'writers'])
+  assert.deepEqual([...closedKeys].sort(), ['boundarystones', 'goldsworthy', 'gormley', 'landart', 'listed', 'tollhouses', 'waysidecrosses', 'writers'])
 
   // The proposal fixtures: every valid case uses an open layer (or none), and each closed layer has a refusal.
   const fx = readJson('core/fixtures/places/proposals.json')

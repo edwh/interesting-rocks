@@ -137,13 +137,13 @@ the phone (made on another phone) is inserted as `sent` with the body E40 return
 
 ### 3.3 Which layers are open
 
-| Open to proposals (13) | Closed (5), and why |
+| Open to proposals (13) | Closed (8), and why |
 |---|---|
-| `artwork`, `prehistoric`, `wells`, `greenman`, `follies`, `milestones`, `trees`, `caves`, `rocks`, `plaques`, `warmemorials`, `ghostsigns`, `museums` | `goldsworthy`, `gormley`: one artist's works, kept by hand. `landart`, `writers`: curated collections with their own criteria (a sculpture goes in Public art, a plaque to a writer in Plaques). `listed`: a building is listed by the official register, not by a person. |
+| `artwork`, `prehistoric`, `wells`, `greenman`, `follies`, `milestones`, `trees`, `caves`, `rocks`, `plaques`, `warmemorials`, `ghostsigns`, `museums` | `goldsworthy`, `gormley`: one artist's works, kept by hand. `landart`, `writers`: curated collections with their own criteria (a sculpture goes in Public art, a plaque to a writer in Plaques). `listed`: a building is listed by the official register, not by a person. `boundarystones`, `waysidecrosses`, `tollhouses`: the Milestone Society's own records, used by permission (added 19 Dec 2026). |
 
 The list is one shared fixture, `core/fixtures/places/open-layers.json`, read by the app and the server; a test fails
 when a key is not in `scripts/layers.config.json` or a layer of the config is in neither list. The reviewer may accept
-into any of the 18, closed ones included.
+into any of the 21, closed ones included.
 
 ### 3.4 Before and after acceptance
 

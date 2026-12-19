@@ -7,6 +7,9 @@
     "gormley": "one artist's works, kept by hand",
     "landart": "a curated collection with its own criteria (a sculpture goes in Public art)",
     "writers": "a curated collection with its own criteria (a plaque to a writer goes in Plaques)",
-    "listed": "a building is listed by the official register, not by a person"
+    "listed": "a building is listed by the official register, not by a person",
+    "boundarystones": "the Milestone Society's own records, used by permission",
+    "waysidecrosses": "the Milestone Society's own records, used by permission",
+    "tollhouses": "the Milestone Society's own records, used by permission"
   }
 }
