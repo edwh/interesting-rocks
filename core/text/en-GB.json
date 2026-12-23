@@ -76,7 +76,7 @@
   "loc.denied_title": "Location is off for this app",
   "loc.denied_body": "To see where you are, allow location for Interesting Rocks in your phone's settings.",
   "loc.denied_open": "Open settings",
-  "loc.approx_banner": "The app only has your approximate location, so distances may be out. Allow precise location in your phone's settings.",
+  "loc.approx_banner": "To show where you are, the app needs your precise location. Allow precise location in your phone's settings.",
   "loc.off_body": "Location is switched off on this phone. Switch it on to see where you are.",
   "loc.waiting": "Finding your position…",
   "loc.still_looking": "Still looking for your position. Going outside helps.",

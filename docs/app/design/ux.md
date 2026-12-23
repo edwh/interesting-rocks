@@ -562,7 +562,7 @@ places' area (Paris, Brussels) is followed as anywhere else; the empty map there
 | `denied_title` | Location is off for this app |
 | `denied_body` | To see where you are, allow location for Interesting Rocks in your phone's settings. |
 | `denied_open` | Open settings |
-| `approx_banner` | The app only has your approximate location, so distances may be out. Allow precise location in your phone's settings. |
+| `approx_banner` | To show where you are, the app needs your precise location. Allow precise location in your phone's settings. |
 | `off_body` | Location is switched off on this phone. Switch it on to see where you are. |
 | `waiting` | Finding your position… |
 | `still_looking` | Still looking for your position. Going outside helps. |
@@ -588,7 +588,8 @@ only for location while it is in use: no "Always", no notifications, camera or p
 D-UX-20 Location permission is asked only after the explainer, only when the person taps Locate, "Places near
 My location", Which way?, or Start exploring; never at install or start-up. After one refusal the explainer is
 replaced by the "Location is off" dialog (Android stops showing its own prompt after two). Only precise location
-is asked for; if only approximate is granted, the `loc.approx_banner` is shown once per session in a snackbar,
+is asked for; if only approximate is granted, a tap on Locate or "My location" shows `loc.approx_banner` in a
+snackbar instead of waiting for a position that never comes (23 Dec 2026: before, the tap silently did nothing),
 and the alert modes refuse to start (S-16). (REQ-12, REQ-14)
 
 D-UX-21 A live fix is never written to disk and never sent (`WEB-046`, REQ-14). The start point "My location"

@@ -19,6 +19,7 @@ function flow(loc: FakeLocation, o: { allow?: boolean; fix?: { lat: number; lon:
     explain: async () => (seen.push('explain'), o.allow ?? true),
     denied: async () => void seen.push('denied'),
     offNote: () => void seen.push('off'),
+    approximate: () => void seen.push('approximate'),
     far: () => void seen.push('far'),
   }
   const centred: { fix: { lat: number; lon: number }; minZoom: number }[] = []
@@ -249,5 +250,20 @@ describe('far from the places', () => {
     f.onFix()
     expect(centred).toEqual([])
     expect(seen).toEqual([])
+  })
+
+  it('AU-LOCFLOW-20 only approximate location: the note says so, nothing waits for a position that never comes, and the watch is not started [REQ-06]', async () => {
+    const already = new FakeLocation(unasked, 'approximate')
+    const a = flow(already, { fix: null })
+    await a.f.tap()
+    expect(a.seen).toEqual(['approximate'])
+    expect(already.calls).toEqual(['refresh'])
+    expect(a.f.awaitingFix).toBe(false)
+
+    const chosenNow = new FakeLocation(unasked, 'prompt', 'approximate')
+    const c = flow(chosenNow, { fix: null })
+    expect(await c.f.ensure()).toBe(false)
+    expect(c.seen).toEqual(['explain', 'approximate'])
+    expect(chosenNow.calls).toEqual(['refresh', 'request'])
   })
 })

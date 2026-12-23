@@ -22,6 +22,8 @@ export interface LocateDialogs {
   denied(): Promise<void>
   /** The phone's location is switched off: a snackbar. */
   offNote(): void
+  /** Only approximate location is allowed, which never gives a position here (D-ARCH-06): a snackbar (D-UX-20). */
+  approximate(): void
   /** The person is outside the map's area (ux.md S-04): the note `loc.far`, and the whole country shown. */
   far(): void
 }
@@ -94,9 +96,14 @@ export class LocateFlow {
   async ensure(): Promise<boolean> {
     if (this.location.state().fix !== null) return true
     const perm = await this.location.refreshPermission()
-    if (perm === 'granted' || perm === 'approximate') {
+    if (perm === 'granted') {
       this.location.start()
       return true
+    }
+    // Approximate location gives no position (only a precise one is used), so say so rather than wait for nothing.
+    if (perm === 'approximate') {
+      this.dialogs.approximate()
+      return false
     }
     if (perm === 'denied') {
       await this.dialogs.denied()
@@ -104,8 +111,9 @@ export class LocateFlow {
     }
     if (!(await this.dialogs.explain())) return false
     const after = await this.location.request()
-    if (after === 'granted' || after === 'approximate') return true
-    await this.dialogs.denied()
+    if (after === 'granted') return true
+    if (after === 'approximate') this.dialogs.approximate()
+    else await this.dialogs.denied()
     return false
   }
 

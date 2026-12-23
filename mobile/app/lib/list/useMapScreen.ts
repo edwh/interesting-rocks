@@ -222,6 +222,10 @@ export function useMapScreen() {
         await ui.confirm({ title: t('loc.denied_title'), body: t('loc.denied_body'), confirmLabel: t('common.ok'), cancelLabel: t('common.close') })
       },
       offNote: () => void ui.toast(t('loc.off_body')),
+      approximate: () => {
+        const text = t('loc.approx_banner')
+        if (ui.currentToast?.text !== text) ui.toast(text)
+      },
       far: () => farAway(),
     },
     (fix, minZoom) => commands.flyTo([fix.lat, fix.lon], minZoom),
