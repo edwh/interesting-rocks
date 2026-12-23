@@ -19,7 +19,8 @@ to the API that the old version cannot follow.
   requests without the app's token (browsers, scripts, the review pages) are never refused.
 - **The rule** (E53 `GET /v1/app-version`, no token): the app asks at start, when it comes back to the foreground and
   when the phone comes back online, at most every six hours, so a phone that never signs in, and so sends nothing else,
-  is told too. The answer says whether this version must update, whether a newer one is recommended, and the versions.
+  is told too. While the Update screen shows it asks at every start and return, so a lowered minimum takes the screen
+  down straight away. The answer says whether this version must update, whether a newer one is recommended, and the versions.
 - **The app** (`core/src/upgrade`, `mobile/app/stores/upgrade.ts`, ux.md S-28): on a 426 from any request, or an E53
   answer saying it must update, it shows one screen, "Update Interesting Rocks", with one button, Update, which opens
   the app's page in Google Play or the App Store. Nothing else can be used: the app under it is inert and the back
