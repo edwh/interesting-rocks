@@ -111,6 +111,9 @@ describe('map screen', () => {
   })
 
   it('CT-PAGE-04b "Overview map unavailable" is one of the pills, under the search chip, and never a second chip drawn over it; tapping it puts it away [REQ-03]', async () => {
+    // The map tries the overview tiles itself, which fail here, and then shows the notice once: wait for that, so it cannot
+    // come back after the tap below and make this test flaky.
+    await vi.waitFor(() => expect(useMapStore().overviewOff).toBe(true))
     useFiltersStore().setSearch('angel')
     useMapStore().overviewNotice = true
     await flushPromises()
