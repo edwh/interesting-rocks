@@ -4658,8 +4658,8 @@ unknown.
 **Place card and Your places (S-08 to S-11).**
 - The place name is the sheet's heading, above the photo (BottomSheet has no header slot).
 - No Share button on the card: S-08 has none and the catalogue has no word for it; the logic exists.
-- Log a visit, recent visits, community status lines and Your reports are empty named slots (later milestones);
-  their keys are declared in `mobile/app/lib/place/seams.ts`.
+- Log a visit, recent visits, community status lines and Your reports were empty named slots until milestone 4
+  filled them; the card's words that no screen shows yet are declared in `mobile/app/lib/place/seams.ts`.
 - A failed mark shows `error.unknown` (no key for a failed save). Show on map flies to at least zoom 15 and
   does not zoom out a map that is closer.
 - Which way? asks for permission with the loc.explain words through `ui.confirm`, keeps the screen on through
