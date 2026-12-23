@@ -363,8 +363,9 @@ the tracking query string on 13,185 `src` values). The credit line on the card i
 `licence` and `page` by `core` `photoCredit(row)` (mirrors `js/modal.js` lines 60 to 66 and 119 to 129;
 licence links by the same patterns).
 
-**D-DATA-06.** `photoBase` is `https://edwh.github.io/interesting-rocks/` (the live site, stated in the
-README), passed to the build as `--photo-base` with that default and stored in `meta.photo_base` and the
+**D-DATA-06.** `photoBase` is `https://interesting-rocks.org/map/` (the website, which serves the repository's
+`data/photos/`; until 19 Dec 2026 it was the GitHub Pages copy at `https://edwh.github.io/interesting-rocks/`, now
+switched off), passed to the build as `--photo-base` with that default and stored in `meta.photo_base` and the
 manifest. `core` `photoUrl(photoBase, src)` = `src` if it starts with `https://`, else
 `new URL(src, photoBase).href`. The build accepts a relative `src` only in the form
 `data/photos/<folder>/<digits>.jpg` and requires the file to exist under `data/photos/`. Only 19
@@ -630,7 +631,7 @@ parameter properties, no namespaces) and import each other with explicit `.ts` e
 | `--fixture v1|v2` | Shorthand for `--repo scripts/app/fixtures/<v> --photos-root data/photos --out scripts/app/out/fixture-<v> --photo-base <default>`; the fixture's own `scripts/layers/id-aliases.json` is used. |
 | `--out DIR` | Output folder, default `scripts/app/out/data` (git-ignored). |
 | `--bundle DIR` | After a successful build, empty `DIR` of older `places-*` files and copy the publish set into it. The Makefile uses `mobile/public/data/snapshot` for the APK and a separate folder for browser tests. |
-| `--photo-base URL` | Default `https://edwh.github.io/interesting-rocks/`. |
+| `--photo-base URL` | Default `https://interesting-rocks.org/map/` (`DEFAULT_PHOTO_BASE` in `scripts/app/lib/schema.mjs`). |
 | `--revision N` | Overrides `data-revision.txt`. |
 | `--baseline FILE` | Previous counts. `--write-baseline` writes the new baseline (a maintainer does this when publishing). |
 | `--accept CODE[,CODE]` | Lets a named threshold rule pass once: `shrink:<layer>`, `unstable-ids`, `duplicates`. Recorded in the report. |
