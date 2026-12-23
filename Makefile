@@ -9,7 +9,7 @@
 # Each verify-<part> checks what the part needs and then runs run-<part>, so a skip stops the part at once.
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
-.PHONY: help install sync-version verify summary check-matrix verify-emulator verify-emulator-smoke apk apk-fixture apk-emulator clean \
+.PHONY: help install hooks sync-version verify summary check-matrix verify-emulator verify-emulator-smoke apk apk-fixture apk-emulator clean \
         verify-core verify-data verify-server verify-mobile verify-e2e verify-android \
         run-core run-data run-server run-mobile run-e2e run-android android-build
 
@@ -51,6 +51,10 @@ install: ## npm ci in core/ and mobile/, go mod download
 	cd core && npm ci --no-audit --no-fund
 	cd mobile && npm ci --no-audit --no-fund
 	cd server && go mod download
+	$(SUB) hooks
+
+hooks: ## switch on the repository's git hooks (the pre-commit check that keeps the Milestone Society's data out)
+	git config core.hooksPath .githooks
 
 sync-version: ## copy VERSION into the Go server's embedded copy and the iPhone project
 	cp VERSION server/internal/version/VERSION

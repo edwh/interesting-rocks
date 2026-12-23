@@ -32,10 +32,8 @@ import xml.etree.ElementTree as ET
 
 PAGE = 'https://www.milestonesociety.co.uk/spreadsheets/'
 UA = 'goldsworthy-map/1.0 (https://github.com/edwh/goldsworthy-map)'
-OUTDIR = sys.argv[1]
 HERE = os.path.dirname(os.path.abspath(__file__))
-RAW = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, '..', '..', 'work', 'raw', 'milestones-society')
-os.makedirs(RAW, exist_ok=True)
+OUTDIR = RAW = None  # set by main() from the command line
 TODAY = datetime.date.today().isoformat()
 
 # Each file on the page: (file name pattern, dataset code for the id, work file, default kind, kinds by the Type column).
@@ -163,7 +161,7 @@ def cap(s):
 def listed_grade(*texts):
     for t in texts:
         t = tidy(t)
-        m = re.search(r'\bGrade (I{1,3}\*?)\b', t) or re.match(r'^(I{1,3}\*?)$', t)
+        m = re.search(r'\bGrade (I{1,3}\*?)(?![\w*])', t) or re.match(r'^(I{1,3}\*?)$', t)
         if m and m.group(1) in ('I', 'II', 'II*'): return m.group(1)
     return None
 
@@ -213,6 +211,11 @@ def record(d, code, default_kind, kinds, revised):
 
 
 def main():
+    global OUTDIR, RAW
+    if len(sys.argv) < 2: raise SystemExit(__doc__.split('\n\n')[0])
+    OUTDIR = sys.argv[1]
+    RAW = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, '..', '..', 'work', 'raw', 'milestones-society')
+    os.makedirs(RAW, exist_ok=True)
     page = get(PAGE).read().decode('utf-8', 'replace')
     urls = sorted(set(re.findall(r'https://www\.milestonesociety\.co\.uk/wp-content/uploads/[\w/]+/[\w.-]+\.ods', page)))
     out = {f: [] for f in MINIMUM}
@@ -244,4 +247,5 @@ def main():
               f'{sum(1 for r in recs if r.get("url"))} with a Geograph photo link)', file=sys.stderr)
 
 
-main()
+if __name__ == '__main__':
+    main()
