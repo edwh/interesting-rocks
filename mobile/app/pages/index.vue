@@ -40,7 +40,7 @@ onMounted(() => void screen.start())
       <div class="pills">
         <MapPills
           :exploring="alertsChrome.exploring.value" :offline="screen.offline.value" :search-text="searchActive ? filters.searchText : ''"
-          :empty="screen.listCount.value === 0" :far="screen.farView.value" :loading="false" :overview-off="screen.overviewNotice.value"
+          :empty="screen.listCount.value === 0" :far="screen.farView.value" :overview-off="screen.overviewNotice.value"
           @stop-exploring="alertsChrome.stop" @open-offline-info="screen.offlineInfo" @clear-search="screen.clearSearch" @dismiss-overview="screen.dismissOverview"
           @show-places="screen.showPlaces"
         />

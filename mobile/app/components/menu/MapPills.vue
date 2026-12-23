@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // The small status pills on the map (ux.md S-03 states): the Exploring pill with its Stop button, the Offline chip,
-// the text search chip, the empty hint, the loading pill and the overview-unavailable chip. Each shows only when it
-// is true. Text is from the text file; the pills are the status of the map, not controls for walking, so they sit at
-// the top under the bar or above the bottom row.
+// the text search chip, the empty hint and the overview-unavailable chip ("Loading places" is MapView's own, at the
+// bottom of the map). Each shows only when it is true. Text is from the text file; the pills are the status of the
+// map, not controls for walking, so they sit in a column under the search bar.
 import { t } from '@rocks/core/text'
 import Icon from '~/components/ui/Icon.vue'
 
@@ -13,7 +13,6 @@ defineProps<{
   empty: boolean
   /** The view's centre is outside the places' area (the near Continent, the open sea): the empty note says where they are. */
   far?: boolean
-  loading: boolean
   overviewOff: boolean
 }>()
 const emit = defineEmits<{ 'stop-exploring': []; 'open-offline-info': []; 'clear-search': []; 'dismiss-overview': []; 'show-places': [] }>()
@@ -35,7 +34,6 @@ const emit = defineEmits<{ 'stop-exploring': []; 'open-offline-info': []; 'clear
       <span role="status">{{ far ? t('map.empty_far') : t('map.empty_hint') }}</span>
       <button v-if="far" type="button" class="pill-btn show" data-testid="map-empty-far" @click="emit('show-places')">{{ t('map.empty_far_show') }}</button>
     </div>
-    <p v-if="loading" class="pill loading" data-testid="map-loading" role="status">{{ t('map.loading') }}</p>
   </div>
 </template>
 
@@ -49,6 +47,6 @@ const emit = defineEmits<{ 'stop-exploring': []; 'open-offline-info': []; 'clear
 .pill-btn { min-width: var(--target); min-height: var(--target); border: 0; background: transparent; padding: 0 var(--s-3); display: inline-flex; align-items: center; justify-content: center; }
 .pill-btn-whole { min-height: var(--target); cursor: pointer; }
 .clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hint, .loading { align-self: center; }
+.hint { align-self: center; }
 .show { font-weight: 600; text-decoration: underline; flex: none; }
 </style>
