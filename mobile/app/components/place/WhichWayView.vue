@@ -34,6 +34,8 @@ const statusText = computed(() => {
       return t('way.off')
     case 'way.approx':
       return t('way.approx')
+    case 'way.denied':
+      return t('way.denied')
     case 'way.waiting':
       return t('way.waiting')
     case 'way.slow':

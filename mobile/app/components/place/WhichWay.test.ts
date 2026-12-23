@@ -92,13 +92,13 @@ describe('WhichWay', () => {
     loc.stop()
   })
 
-  it('CT-WAYLAYER-04 with location refused it says location is off and keeps Show on map and Directions [REQ-06]', async () => {
+  it('CT-WAYLAYER-04 with location refused it says location is off for this app and keeps Show on map and Directions [REQ-06]', async () => {
     const app = await makeContainerApp()
     app.fakes.position.setPermission('denied')
     const w = mount(WhichWay, { props: { placeId: 'wd-q123' }, ...app.mountOptions })
     wrappers.push(w)
     await flushPromises()
-    expect(w.get('[data-testid=way-status]').text()).toBe(t('way.off'))
+    expect(w.get('[data-testid=way-status]').text()).toBe(t('way.denied'))
     expect(w.find('[data-testid=way-map]').exists()).toBe(true)
     await w.get('[data-testid=way-directions]').trigger('click')
     await flushPromises()
@@ -119,7 +119,7 @@ describe('WhichWay', () => {
     await vi.waitFor(() => expect(app.fakes.position.watcherCount).toBe(1))
   })
 
-  it('CT-WAYLAYER-06 "Not now" to the explanation leaves the words for location off and asks nothing [REQ-06]', async () => {
+  it('CT-WAYLAYER-06 "Not now" to the explanation leaves the words for location off for this app and asks nothing [REQ-06]', async () => {
     const app = await makeContainerApp()
     app.fakes.position.setPermission('prompt')
     const w = mount(WhichWay, { props: { placeId: 'wd-q123' }, ...app.mountOptions })
@@ -129,7 +129,7 @@ describe('WhichWay', () => {
     ui.answerDialog('cancel')
     await flushPromises()
     expect(app.fakes.position.requested).toBe(0)
-    expect(w.get('[data-testid=way-status]').text()).toBe(t('way.off'))
+    expect(w.get('[data-testid=way-status]').text()).toBe(t('way.denied'))
   })
 
   it('CT-WAYLAYER-07 on arrival Mark as visited writes today and the button goes [REQ-06][REQ-09]', async () => {

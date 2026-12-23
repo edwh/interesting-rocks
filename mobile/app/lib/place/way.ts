@@ -22,6 +22,8 @@ export function isArrived(i: { distanceM: number; accuracyM: number; approx: boo
 
 export interface WayInput {
   permission: PositionPermission
+  /** The phone's own location is switched off (the location store's status `off`). */
+  phoneOff?: boolean
   fix: { lat: number; lon: number; accuracyM: number } | null
   /** The compass, or the course of a walking phone, from the location store. */
   heading: { deg: number; accuracy: 'high' | 'medium' | 'low' | 'unreliable' } | null
@@ -37,7 +39,7 @@ export type WayNote = 'way.rough' | 'way.northup' | 'way.calibrate'
 export interface WayView {
   state: WayState
   /** Catalogue key of the line under the arrow: why there is no distance, or "You are here." */
-  statusKey: 'way.off' | 'way.approx' | 'way.waiting' | 'way.slow' | 'way.here' | null
+  statusKey: 'way.off' | 'way.denied' | 'way.approx' | 'way.waiting' | 'way.slow' | 'way.here' | null
   /** The extra lines, in the order they show. */
   notes: WayNote[]
   hintKey: 'way.here_hint' | 'way.here_approx' | null
@@ -84,9 +86,11 @@ const EMPTY: Omit<WayView, 'state' | 'statusKey'> = {
 
 /** What the screen shows for one position, heading and place. */
 export function wayView(i: WayInput): WayView {
-  if (i.permission === 'denied') return { ...EMPTY, state: 'off', statusKey: 'way.off' }
+  // Not allowed for this app (or "Not now" to the explainer): say that, not that the phone's location is off.
+  if (i.permission === 'denied') return { ...EMPTY, state: 'off', statusKey: 'way.denied' }
   // Only precise positions are used (D-ARCH-06): with approximate location none ever comes, so say why, not "Still looking".
   if (i.permission === 'approximate') return { ...EMPTY, state: 'off', statusKey: 'way.approx' }
+  if (i.phoneOff && !i.fix) return { ...EMPTY, state: 'off', statusKey: 'way.off' }
   if (!i.fix) {
     const slow = i.waitedMs >= SLOW_AFTER_MS
     return { ...EMPTY, state: slow ? 'slow' : 'waiting', statusKey: slow ? 'way.slow' : 'way.waiting' }

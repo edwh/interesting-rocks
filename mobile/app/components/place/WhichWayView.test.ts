@@ -63,9 +63,9 @@ describe('WhichWayView', () => {
     expect(show({ fix: null, waitedMs: 20_000 }).get('[data-testid=way-status]').text()).toBe(t('way.slow'))
   })
 
-  it('CT-WAY-04 location switched off says so and shows no distance, while Show on map and Directions are still there [REQ-06]', () => {
+  it('CT-WAY-04 location off for this app says so and shows no distance, while Show on map and Directions are still there [REQ-06]', () => {
     const w = show({ permission: 'denied', fix: null })
-    expect(w.get('[data-testid=way-status]').text()).toBe(t('way.off'))
+    expect(w.get('[data-testid=way-status]').text()).toBe(t('way.denied'))
     expect(w.find('[data-testid=way-distance]').exists()).toBe(false)
     expect(w.find('[data-testid=way-map]').exists()).toBe(true)
     expect(w.find('[data-testid=way-directions]').exists()).toBe(true)

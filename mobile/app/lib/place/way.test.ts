@@ -48,11 +48,20 @@ describe('arrowAngles', () => {
 })
 
 describe('wayView', () => {
-  it('AU-WAY-01 with no permission it says location is off and shows no distance [REQ-06]', () => {
+  it('AU-WAY-01 with no permission it says location is off for this app and shows no distance [REQ-06]', () => {
     const v = wayView(base({ permission: 'denied', fix: null }))
     expect(v.state).toBe('off')
-    expect(v.statusKey).toBe('way.off')
+    expect(v.statusKey).toBe('way.denied')
     expect(v.distanceText).toBe('')
+  })
+
+  it('AU-WAY-01c with the phone\'s location switched off it says so, not that it is still looking [REQ-06]', () => {
+    for (const waitedMs of [0, SLOW_AFTER_MS + 1]) {
+      const v = wayView(base({ phoneOff: true, fix: null, waitedMs }))
+      expect(v.state).toBe('off')
+      expect(v.statusKey).toBe('way.off')
+    }
+    expect(wayView(base({ phoneOff: false, fix: null })).statusKey).toBe('way.waiting')
   })
 
   it('AU-WAY-01b with only approximate location it says the app needs precise location, not that it is still looking [REQ-06]', () => {

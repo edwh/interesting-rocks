@@ -80,6 +80,7 @@ const view = computed<WayView>(() => {
   return wayView({
     // A person who said "Not now" to the explainer sees the words for location being off.
     permission: location.permission === 'granted' || location.permission === 'approximate' ? location.permission : 'denied',
+    phoneOff: location.status === 'off',
     // Until the place has been read there is nothing to measure to: it is not at 0, 0.
     fix: fix && target ? { lat: fix.lat, lon: fix.lon, accuracyM: fix.accuracyM } : null,
     heading: location.headingDeg === null ? null : { deg: location.headingDeg, accuracy: 'high' },

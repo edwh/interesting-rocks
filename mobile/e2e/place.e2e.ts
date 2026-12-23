@@ -250,7 +250,7 @@ test.describe('Which way?', () => {
     await expect(testid(page, 'way-hint')).toContainText("only know roughly where this place is")
   })
 
-  test('BE-WAY-05 with no permission the screen says location is switched off; "Not now" leaves it off and no distance is made up [REQ-06]', async ({ page, context }) => {
+  test('BE-WAY-05 with no permission the screen says location is off for this app; "Not now" leaves it off and no distance is made up [REQ-06]', async ({ page, context }) => {
     await controlNetwork(context)
     await startOnMap(page)
     await openAngel(page)
@@ -258,7 +258,7 @@ test.describe('Which way?', () => {
     // The explanation first; "Not now" leaves location off.
     await expect(testid(page, 'dialog')).toContainText('Show where you are')
     await testid(page, 'dialog-cancel').click()
-    await expect(testid(page, 'way-status')).toContainText('Location is switched off on this phone.')
+    await expect(testid(page, 'way-status')).toContainText('Location is off for this app.')
     await expect(testid(page, 'way-distance')).toHaveCount(0)
     await expect(testid(page, 'way-reading')).toHaveCount(0)
     await expect(testid(page, 'bearing-arrow')).toHaveCount(0)
