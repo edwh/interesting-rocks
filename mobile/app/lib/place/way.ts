@@ -37,7 +37,7 @@ export type WayNote = 'way.rough' | 'way.northup' | 'way.calibrate'
 export interface WayView {
   state: WayState
   /** Catalogue key of the line under the arrow: why there is no distance, or "You are here." */
-  statusKey: 'way.off' | 'way.waiting' | 'way.slow' | 'way.here' | null
+  statusKey: 'way.off' | 'way.approx' | 'way.waiting' | 'way.slow' | 'way.here' | null
   /** The extra lines, in the order they show. */
   notes: WayNote[]
   hintKey: 'way.here_hint' | 'way.here_approx' | null
@@ -85,6 +85,8 @@ const EMPTY: Omit<WayView, 'state' | 'statusKey'> = {
 /** What the screen shows for one position, heading and place. */
 export function wayView(i: WayInput): WayView {
   if (i.permission === 'denied') return { ...EMPTY, state: 'off', statusKey: 'way.off' }
+  // Only precise positions are used (D-ARCH-06): with approximate location none ever comes, so say why, not "Still looking".
+  if (i.permission === 'approximate') return { ...EMPTY, state: 'off', statusKey: 'way.approx' }
   if (!i.fix) {
     const slow = i.waitedMs >= SLOW_AFTER_MS
     return { ...EMPTY, state: slow ? 'slow' : 'waiting', statusKey: slow ? 'way.slow' : 'way.waiting' }

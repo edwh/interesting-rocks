@@ -32,6 +32,8 @@ const statusText = computed(() => {
   switch (props.view.statusKey) {
     case 'way.off':
       return t('way.off')
+    case 'way.approx':
+      return t('way.approx')
     case 'way.waiting':
       return t('way.waiting')
     case 'way.slow':

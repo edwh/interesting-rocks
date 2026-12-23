@@ -55,6 +55,15 @@ describe('wayView', () => {
     expect(v.distanceText).toBe('')
   })
 
+  it('AU-WAY-01b with only approximate location it says the app needs precise location, not that it is still looking [REQ-06]', () => {
+    for (const waitedMs of [0, SLOW_AFTER_MS + 1]) {
+      const v = wayView(base({ permission: 'approximate', fix: null, waitedMs }))
+      expect(v.state).toBe('off')
+      expect(v.statusKey).toBe('way.approx')
+      expect(v.distanceText).toBe('')
+    }
+  })
+
   it('AU-WAY-02 with no fix yet it is waiting, and slow after the wait limit [REQ-06]', () => {
     expect(wayView(base({ fix: null })).statusKey).toBe('way.waiting')
     expect(wayView(base({ fix: null, waitedMs: SLOW_AFTER_MS - 1 })).state).toBe('waiting')

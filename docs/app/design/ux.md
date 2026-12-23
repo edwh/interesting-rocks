@@ -1419,6 +1419,7 @@ Tests:
 | `here_hint` | Look around. The pin can be a little out. |
 | `here_approx` | We only know roughly where this place is, so look a little further around. |
 | `off` | Location is switched off on this phone. Switch it on to see the way. |
+| `approx` | To point the way, the app needs your precise location. Allow precise location in your phone's settings. |
 | `map` | Show on map |
 | `dir` | Directions |
 | `log` | Log a visit |
