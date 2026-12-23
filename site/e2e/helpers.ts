@@ -38,8 +38,9 @@ export function tier1Places(key: string): PlaceInfo[] {
   return cache.get(key) as PlaceInfo[]
 }
 
-/** The hosts the map page may add to the site's own: the tile server and the photo servers (Wikimedia Commons). */
-export const MAP_HOSTS = ['tile.openstreetmap.org', 'upload.wikimedia.org', 'thumb.wikimedia.org']
+/** The hosts the map page may add to the site's own: the tile server, the photo servers (Wikimedia Commons) and, with a
+ *  Geograph key set, Geograph's photo API and picture server for the Milestone Society's records. */
+export const MAP_HOSTS = ['tile.openstreetmap.org', 'upload.wikimedia.org', 'thumb.wikimedia.org', 'api.geograph.org.uk', 's0.geograph.org.uk']
 
 // a 1 by 1 picture stands in for every tile and photo, so the tests need no internet
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
@@ -99,3 +100,26 @@ export function runScript(dir: string, args: string[], env: Record<string, strin
 
 export const SIZES = { phone: { width: 360, height: 740 }, desktop: { width: 1280, height: 800 } }
 export const PAGES = ['/', '/map/', '/credits/', '/support/', '/no-such-page/']
+
+/**
+ * Two made-up Milestone Society records. The Society's own data is used by permission and is never in the repository, so
+ * the tests of the Society's cards add these to the milestones layer's tier 1 file as the browser fetches it
+ * (addSocietyPlaces). One has only its Geograph photo page; the other has a photo of its own as well.
+ */
+export const SOCIETY_BARE = {
+  id: 'mss-zz_test01', name: 'Milestone, Test Lane', kind: 'Milestone', place: 'Testham, Testshire', ll: [53.2184, -2.8372] as [number, number],
+  about: 'On the verge by the lane to the church.', note: 'Last recorded by the Milestone Society in 2017.', url: 'https://www.geograph.org.uk/photo/5572557',
+}
+export const SOCIETY_PHOTOGRAPHED = {
+  ...SOCIETY_BARE, id: 'mss-zz_test02', name: 'Milepost, Test Road', ll: [53.25, -2.9] as [number, number], url: 'https://www.geograph.org.uk/photo/5572558',
+  photos: [{ src: 'https://upload.wikimedia.org/wikipedia/commons/a/ab/Test_milepost.jpg', page: 'https://commons.wikimedia.org/wiki/File:Test_milepost.jpg', license: 'CC BY-SA 4.0', artist: 'A. Walker' }],
+}
+
+/** Adds SOCIETY_BARE and SOCIETY_PHOTOGRAPHED to the milestones layer for every page of the context. */
+export async function addSocietyPlaces(context: BrowserContext): Promise<void> {
+  await context.route(/\/map\/data\/layers\/milestones-1\.json$/, async (route) => {
+    const res = await route.fetch()
+    const places = ((await res.json()) as { id: string }[]).filter((p) => !p.id.startsWith('mss-zz_'))
+    await route.fulfill({ response: res, json: [...places, SOCIETY_BARE, SOCIETY_PHOTOGRAPHED] })
+  })
+}

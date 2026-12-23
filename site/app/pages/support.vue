@@ -34,13 +34,14 @@
 
       <section>
         <h2 id="data">Where the places come from</h2>
-        <p>Every place comes from an open source whose licence allows reuse, among them Wikidata, OpenStreetMap and open government lists. Photos come from Wikimedia Commons and Geograph. Every source and photo is credited, and the <NuxtLink to="/credits/">credits and licences page</NuxtLink> lists them all.</p>
+        <p>Every place comes from an open source whose licence allows reuse, among them Wikidata, OpenStreetMap and open government lists<template v-if="SOCIETY_COUNT">, or from the records of the Milestone Society, used with its permission</template>. Photos come from Wikimedia Commons and Geograph. Every source and photo is credited, and the <NuxtLink to="/credits/">credits and licences page</NuxtLink> lists them all.</p>
       </section>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { SOCIETY_COUNT } from '~/lib/society-count'
 useHead({ title: 'Help and support · Interesting Rocks', link: [{ rel: 'canonical', href: 'https://interesting-rocks.org/support/' }] })
 useSeoMeta({ description: 'Help with the Interesting Rocks app: how to get in touch, how to delete your account, the privacy notice and where the places come from.' })
 </script>

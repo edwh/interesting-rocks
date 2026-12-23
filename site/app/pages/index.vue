@@ -91,7 +91,7 @@
     <section id="section-places" class="section">
       <div class="wrap">
         <h2>Where the places come from</h2>
-        <p class="sub">{{ fmt(PLACE_TOTAL) }} places in {{ LAYER_TOTAL }} layers. All of them come from open data that may be reused, and every photo is credited with its author and licence.</p>
+        <p class="sub">{{ fmt(PLACE_TOTAL) }} places in {{ LAYER_TOTAL }} layers. <template v-if="SOCIETY_COUNT">They come from open data that may be reused, and from the records of the Milestone Society, which lets us use them.</template><template v-else>All of them come from open data that may be reused.</template> Every photo is credited with its author and licence.</p>
         <ul class="sources" data-testid="layer-counts">
           <li v-for="l in LAYERS" :key="l.key"><PinDot :layer="l" /><span>{{ l.name }}</span><span class="n">{{ fmt(l.count) }}</span></li>
         </ul>
@@ -142,6 +142,7 @@
 
 <script setup lang="ts">
 import { LAYERS, LAYER_TOTAL, PLACE_TOTAL, fmt } from '~/lib/layers'
+import { SOCIETY_COUNT } from '~/lib/society-count'
 import { androidCallFrom, eyebrowLine, getLine, iosCallFrom } from '~/lib/store'
 
 const android = androidCallFrom(useRuntimeConfig().public)

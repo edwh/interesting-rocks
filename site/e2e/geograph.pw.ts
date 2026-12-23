@@ -2,7 +2,7 @@ import { execFileSync, spawn } from 'node:child_process'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { BrowserContext, Page } from '@playwright/test'
-import { SITE, SITE_HOST, tier1Places, waitForMap } from './helpers'
+import { SITE, SITE_HOST, SOCIETY_BARE, SOCIETY_PHOTOGRAPHED, addSocietyPlaces, waitForMap } from './helpers'
 
 // Geograph photos on the Milestone Society's cards (app/lib/map/geograph.ts). Geograph's terms (their email of
 // 19 December 2026): shown from their server at up to 640 px, the image linked to its photo page, credited with the
@@ -17,10 +17,9 @@ const COMMENT = 'Cast iron post.\r\n\r\n\r\nInscription reads:-\r\nCHESTER\r\n\r
 // the photo API's answer, as Geograph gives it (the credit, realname, is deliberately not the uploader's account name)
 const ANSWER = { title: 'Milestone on the A41', grid_reference: 'SJ4469', profile_link: '/profile/124913', realname: 'A. Surveyor', imgserver: 'https://s0.geograph.org.uk', image: '/geophotos/05/57/25/5572557_0a1b2c3d.jpg', sizeinfo: ['480', '640', '0', '0'], comment: COMMENT }
 
-type Society = { id: string; name: string; url?: string; photos?: unknown[] }
-const withPage = (tier1Places('milestones') as Society[]).filter((p) => p.id.startsWith('mss-') && /^https:\/\/www\.geograph\.org\.uk\/photo\/\d+$/.test(p.url ?? ''))
-const bare = withPage.find((p) => !p.photos?.length) as Society
-const photographed = withPage.find((p) => p.photos?.length) as Society
+// made-up Society records (helpers.ts), since the Society's own data is not in the repository
+const bare = SOCIETY_BARE
+const photographed = SOCIETY_PHOTOGRAPHED
 
 test.describe('the photo API\'s answer', () => {
   test('GEO-01 is a photo only when it comes from Geograph with a credit; the credit is realname and the image is used as given', async () => {
@@ -43,6 +42,7 @@ test.describe('the photo API\'s answer', () => {
 /** Answers Geograph's API and image server as the test says; refuses every other outside host. Returns the API calls. */
 async function fakeGeograph(context: BrowserContext, api: 'answer' | 'fail'): Promise<string[]> {
   const calls: string[] = []
+  await addSocietyPlaces(context)
   await context.route(
     (url) => !url.host.startsWith('127.0.0.1:'),
     (route) => {
@@ -110,13 +110,16 @@ test.describe('with a Geograph key set', () => {
       await expect(box.getByRole('heading')).toHaveText("From the photo's description on Geograph")
       await expect(box.locator('p')).toHaveText('Cast iron post.\n\nInscription reads:-\nCHESTER')
       await expect(page.getByTestId('card-geograph-more')).toHaveCount(0)
+      // the box stands out from the card, so what came from Geograph reads as one piece
+      const grounds = await box.evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e.closest('dialog') as Element).backgroundColor])
+      expect(grounds[0]).not.toBe(grounds[1])
       // nothing said twice: the Society's position note gives way to the fuller description, the record number is
       // only in the Society's box, and the type is not repeated after a name that starts with it
       await expect(page.locator('.m-about')).toHaveCount(0)
       await expect(page.getByTestId('card')).not.toContainText(/Milestone Society record/)
       await expect(page.getByTestId('card').getByText('CH_CHWA03')).toHaveCount(0)
       const type = await page.locator('dl.meta dt').allInnerTexts()
-      if (/^Milestone,/.test(bare.name)) expect(type).not.toContain('Type')
+      expect(type).not.toContain('Type')
       // the photo takes the plain link's place
       await expect(page.getByTestId('card-geograph')).toHaveCount(0)
       // one lookup, of this photo, with the site's domain as the key
@@ -128,15 +131,14 @@ test.describe('with a Geograph key set', () => {
       await expect(page.getByTestId('card-photo')).toHaveAttribute('src', IMG)
       expect(calls).toHaveLength(1)
       // a Society place with photos of its own keeps them and asks nothing of Geograph
-      if (photographed) {
-        await openCard(page, base, photographed.id)
-        await expect(page.getByTestId('card-photo')).not.toHaveAttribute('src', IMG)
-        expect(calls).toHaveLength(1)
-      }
+      await openCard(page, base, photographed.id)
+      await expect(page.getByTestId('card-photo')).toHaveAttribute('src', photographed.photos[0]?.src as string)
+      expect(calls).toHaveLength(1)
       await context.close()
 
       // a long description is cut to 10 lines, and Show all shows the rest
       context = await browser.newContext()
+      await addSocietyPlaces(context)
       await context.route((url) => !url.host.startsWith('127.0.0.1:'), (route) => {
         const u = new URL(route.request().url())
         if (u.host === 'api.geograph.org.uk') {

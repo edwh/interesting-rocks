@@ -15,7 +15,8 @@ The public site at https://interesting-rocks.org (requirement REQ-19, reading 12
 
 It is a Nuxt site generated to static files (no server code runs). There is no analytics, no cookie, no third-party
 font or script: the fonts are the app's own, bundled. The page requests only go to the site itself, and the map page adds
-the OpenStreetMap tile server and the Wikimedia Commons photo hosts.
+the OpenStreetMap tile server, the Wikimedia Commons photo hosts and, for the Milestone Society's records, Geograph's
+photo API and picture server.
 
 The site's own files are in `site/` and `scripts/site/`. The full web map (`index.html`, `style.css`, `js/`) and the data
 (`data/`) are not changed by it.
@@ -31,14 +32,15 @@ The site's own files are in `site/` and `scripts/site/`. The full web map (`inde
 | `app/pages/not-found.vue`, `app/error.vue` | the page not found (written out as `404.html`) |
 | `app/components/` | header, footer, the calls to install (`InstallCalls.vue`), the bar on the map page (`AppBar.vue`), pins |
 | `app/lib/store.ts` | the Android call and its three states (ask to join the beta, join link, store link), the iPhone call and its three (to follow, TestFlight link, App Store link), and the lines that name both |
-| `app/lib/map/` | pins, the source links and licence links (the full map's wording), types |
+| `app/lib/map/` | pins, the source links and licence links (the full map's wording), Geograph photos for the Milestone Society's records (`geograph.ts`), types |
+| `app/lib/society.ts`, `society-count.ts` | the Milestone Society's credit, its record numbers, and how many places come from its records |
 | `app/assets/site.css` | the look: the app's colours and fonts, the shapes of the web map |
 | `public/images/app-*.webp` | pictures of the app (see "Pictures") |
 | `public/images/edward.webp` | the owner's picture, beside "Why I'm building this" on the home page |
 | `public/app-ads.txt` | the one line Google's AdMob reads at the root of the developer website named on the store listing, saying which advertising account may sell the app's advertising space (decision I-38, `docs/app/ads-release.md`) |
 | `scripts/prepare-data.mjs` | copies the data, fonts, icon drawings and colours from the rest of the repository |
 | `scripts/after-generate.mjs` | writes the page not found out in full as `404.html` |
-| `e2e/` | the tests |
+| `e2e/` | the tests; the Milestone Society's cards are tested with two made-up records (`helpers.ts`), as its own data is never in the repository |
 | `../scripts/site/` | `build-site.sh`, `deploy-site.sh` |
 
 Nothing from the rest of the repository is kept twice in git. `scripts/prepare-data.mjs` copies, on every build:
