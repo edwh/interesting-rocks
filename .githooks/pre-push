@@ -1,0 +1,4 @@
+#!/bin/sh
+# Refuses a push that would publish the Milestone Society's data, in any commit being pushed (also ones made before
+# the hooks were switched on, or with --no-verify). Switched on by `make hooks`.
+exec node scripts/app/society-guard.mjs --push

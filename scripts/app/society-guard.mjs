@@ -4,6 +4,8 @@
 // must never be committed (README.md, "Usage rights").
 //
 //   node scripts/app/society-guard.mjs --staged   what is about to be committed (the pre-commit hook runs this)
+//   node scripts/app/society-guard.mjs --push     every commit about to be pushed, from the lines git gives the
+//                                                 pre-push hook on stdin (so a commit made without the hook is caught)
 //   node scripts/app/society-guard.mjs [REF]      what is committed at REF (default HEAD)
 //
 // Run it from inside the repository (any worktree): it asks git in the current folder.
@@ -54,12 +56,41 @@ export function filesAt (where) {
   }))
 }
 
+const ZERO = /^0+$/
+
+/** The commits a push would send, from the pre-push hook's stdin: "<local ref> <local sha> <remote ref> <remote sha>". */
+export function commitsToPush (stdin) {
+  const out = new Set()
+  for (const line of stdin.split('\n')) {
+    const [, local, , remote] = line.trim().split(/\s+/)
+    if (!local || ZERO.test(local)) continue // a branch being deleted sends nothing
+    const range = remote && !ZERO.test(remote) ? [`${remote}..${local}`] : [local, '--not', '--remotes']
+    for (const c of git(['rev-list', ...range]).split('\n').filter(Boolean)) out.add(c)
+  }
+  return [...out]
+}
+
+/** The files a commit adds or changes, with their text at that commit. */
+export function filesOfCommit (sha) {
+  return git(['diff-tree', '--root', '--no-commit-id', '-r', '--name-only', '--diff-filter=ACMR', '-z', sha])
+    .split('\0').filter(Boolean)
+    .map((path) => ({ path, text: path.endsWith('.json') ? git(['show', `${sha}:${path}`]) : null }))
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const where = process.argv[2] ?? 'HEAD'
-  const problems = findSocietyData(filesAt(where))
+  let problems
+  if (where === '--push') {
+    const { readFileSync } = await import('node:fs')
+    problems = commitsToPush(readFileSync(0, 'utf8')).flatMap((c) => findSocietyData(filesOfCommit(c)).map((p) => `${c.slice(0, 10)} ${p}`))
+  } else {
+    problems = findSocietyData(filesAt(where))
+  }
   if (problems.length) {
     console.error(`The Milestone Society's data must not be committed (this repository is public):\n  ${problems.join('\n  ')}`)
-    console.error('Unstage these (git restore --staged <file>) and commit the rest.')
+    console.error(where === '--push'
+      ? 'Nothing was pushed. Rewrite those commits without the files (for example git rebase -i, dropping them), then push.'
+      : 'Unstage these (git restore --staged <file>) and commit the rest.')
     process.exit(1)
   }
 }

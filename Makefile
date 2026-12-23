@@ -53,7 +53,7 @@ install: ## npm ci in core/ and mobile/, go mod download
 	cd server && go mod download
 	$(SUB) hooks
 
-hooks: ## switch on the repository's git hooks (the pre-commit check that keeps the Milestone Society's data out)
+hooks: ## switch on the repository's git hooks (the commit and push checks that keep the Milestone Society's data out)
 	git config core.hooksPath .githooks
 
 sync-version: ## copy VERSION into the Go server's embedded copy and the iPhone project

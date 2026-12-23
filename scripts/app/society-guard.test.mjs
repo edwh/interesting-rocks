@@ -54,9 +54,46 @@ test('SG-03 --staged refuses a commit that adds Society records and allows one t
   }
 })
 
-test('SG-04 the pre-commit hook runs the guard, and make hooks switches it on', () => {
-  const hook = join(ROOT, '.githooks', 'pre-commit')
-  assert.ok(statSync(hook).mode & 0o111, 'the hook is executable')
-  assert.match(readFileSync(hook, 'utf8'), /society-guard\.mjs --staged/)
+test('SG-05 --push refuses a push with Society records in any commit, also one a later commit removed', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'society-guard-'))
+  try {
+    const git = (...a) => {
+      const r = spawnSync('git', a, { cwd: dir, encoding: 'utf8' })
+      assert.equal(r.status, 0, `git ${a.join(' ')}: ${r.stderr}`)
+      return r.stdout.trim()
+    }
+    const push = (lines) => spawnSync(process.execPath, [GUARD, '--push'], { cwd: dir, encoding: 'utf8', input: lines })
+    git('init', '-q')
+    git('config', 'user.email', 'test@example.org')
+    git('config', 'user.name', 'Test')
+    mkdirSync(join(dir, 'data', 'layers'), { recursive: true })
+    writeFileSync(join(dir, 'data', 'layers', 'rocks-1.json'), '[{"id":"osm-n1"}]')
+    git('add', '.')
+    git('commit', '-qm', 'clean')
+    const clean = git('rev-parse', 'HEAD')
+    const ZERO = '0'.repeat(40)
+    assert.equal(push(`refs/heads/main ${clean} refs/heads/main ${ZERO}\n`).status, 0, 'a new branch with clean commits')
+    writeFileSync(join(dir, 'data', 'layers', 'tollhouses-1.json'), '[]')
+    git('add', '.')
+    git('commit', '-qm', 'oops')
+    const oops = git('rev-parse', 'HEAD')
+    git('rm', '-q', 'data/layers/tollhouses-1.json')
+    git('commit', '-qm', 'removed again')
+    const tip = git('rev-parse', 'HEAD')
+    const r = push(`refs/heads/main ${tip} refs/heads/main ${clean}\n`)
+    assert.equal(r.status, 1)
+    assert.match(r.stderr, new RegExp(`${oops.slice(0, 10)} data/layers/tollhouses-1\\.json`))
+    assert.equal(push(`(delete) ${ZERO} refs/heads/old ${tip}\n`).status, 0, 'deleting a branch sends nothing')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('SG-04 the hooks run the guard, and make hooks switches them on', () => {
+  for (const [name, mode] of [['pre-commit', '--staged'], ['pre-push', '--push']]) {
+    const hook = join(ROOT, '.githooks', name)
+    assert.ok(statSync(hook).mode & 0o111, `${name} is executable`)
+    assert.ok(readFileSync(hook, 'utf8').includes(`society-guard.mjs ${mode}`), name)
+  }
   assert.match(readFileSync(join(ROOT, 'Makefile'), 'utf8'), /git config core\.hooksPath \.githooks/)
 })

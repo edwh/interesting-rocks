@@ -141,7 +141,7 @@ every layer that is on, and on each place card).
 | Cadw | Open Government Licence v3.0 | Listed buildings, Wales |
 | Wikimedia Commons | Per photo: CC BY, CC BY-SA, CC0 or public domain | Photos; ghost-sign and Green Man positions |
 | Geograph | CC BY-SA 2.0 | Photos: a few copies hosted in `data/photos/geograph`; on the website, the photos linked from Milestone Society records are shown from Geograph's own servers, with Geograph's permission (email, 19 Dec 2026) |
-| The Milestone Society | Used with permission (18 Dec 2026): non-profit use, credited, with the data's revision date | Milestones, fingerposts, boundary stones, wayside crosses and toll houses. The data is not in this repository: `scripts/layers/milestones-society/fetch.py` downloads it, and a pre-commit check (`make hooks`) refuses a commit that would add it |
+| The Milestone Society | Used with permission (18 Dec 2026): non-profit use, credited, with the data's revision date | Milestones, fingerposts, boundary stones, wayside crosses and toll houses. The data is not in this repository: `scripts/layers/milestones-society/fetch.py` downloads it, and git hooks (`make hooks`) refuse a commit or a push that would add it |
 | London Ghost Signs map (Roy Reed) | Used with permission (email, 25 Nov 2026); his photos are not used | London ghost sign positions, names, lettering and status |
 | Interesting Rocks users | CC0 1.0 | Places added through the app (checked before publication; `scripts/layers/app-places.json`) |
 

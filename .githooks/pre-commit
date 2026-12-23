@@ -1,4 +1,4 @@
 #!/bin/sh
 # Refuses a commit that would add the Milestone Society's data to this public repository.
-# Switched on by `make hooks` (git config core.hooksPath .githooks).
+# Switched on by `make hooks` (git config core.hooksPath .githooks). The pre-push hook checks again when pushing.
 exec node scripts/app/society-guard.mjs --staged
