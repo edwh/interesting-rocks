@@ -58,9 +58,6 @@ type Record struct {
 
 var uuid7RE = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
 
-// IsID is true for a comment's client id: a lower-case UUIDv7.
-func IsID(s string) bool { return uuid7RE.MatchString(s) }
-
 type failure struct{ f reports.Fault }
 
 func bad(field, reason string) {

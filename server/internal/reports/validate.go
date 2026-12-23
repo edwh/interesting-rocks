@@ -159,20 +159,6 @@ func Validate(raw []byte, now time.Time) (r *Report, fault *Fault) {
 	return check(v, now.UnixMilli()), nil
 }
 
-// ValidateValue is Validate for an already decoded value (numbers as json.Number).
-func ValidateValue(v any, now time.Time) (r *Report, fault *Fault) {
-	defer func() {
-		if p := recover(); p != nil {
-			f, ok := p.(failure)
-			if !ok {
-				panic(p)
-			}
-			r, fault = nil, &f.f
-		}
-	}()
-	return check(v, now.UnixMilli()), nil
-}
-
 func isObj(v any) (obj, bool) {
 	o, ok := v.(map[string]any)
 	return o, ok

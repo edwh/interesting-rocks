@@ -120,9 +120,6 @@ var (
 	semverRE      = regexp.MustCompile(`^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$`)
 )
 
-// IsID is true for a proposal's client id: a lower-case UUIDv7.
-func IsID(s string) bool { return uuid7RE.MatchString(s) }
-
 type failure struct{ f reports.Fault }
 
 func bad(field, reason string) {

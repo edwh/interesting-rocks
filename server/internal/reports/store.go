@@ -349,22 +349,3 @@ func Withdraw(ctx context.Context, db *store.DB, now time.Time, userID int64, id
 	}
 	return it, nil
 }
-
-// PlacesOfUser lists the places an account has reported, for the recompute after its reports go (account deletion,
-// muting). Call it before deleting the account, then status.Recompute with the list after the commit.
-func PlacesOfUser(ctx context.Context, q querier, userID int64) ([]string, error) {
-	rows, err := q.QueryContext(ctx, `SELECT DISTINCT place_id FROM reports WHERE user_id = ?`, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []string
-	for rows.Next() {
-		var p string
-		if err := rows.Scan(&p); err != nil {
-			return nil, err
-		}
-		out = append(out, p)
-	}
-	return out, rows.Err()
-}

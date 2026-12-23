@@ -150,15 +150,6 @@ func (s *Store) DeviceByToken(ctx context.Context, token string) (Device, error)
 	return d, nil
 }
 
-// DeviceByID finds a device by its id.
-func (s *Store) DeviceByID(ctx context.Context, id string) (Device, error) {
-	d, err := scanDevice(s.DB.R.QueryRowContext(ctx, deviceSelect+" WHERE id = ?", id))
-	if errors.Is(err, sql.ErrNoRows) {
-		return Device{}, ErrNotFound
-	}
-	return d, err
-}
-
 // AccountByID reads a user.
 func (s *Store) AccountByID(ctx context.Context, userID int64) (Account, error) {
 	var a Account

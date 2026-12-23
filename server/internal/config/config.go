@@ -110,9 +110,6 @@ func (c *Config) PublicHost() string {
 	return u.Hostname()
 }
 
-// Secure is true when PUBLIC_URL is https (cookies then carry Secure).
-func (c *Config) Secure() bool { return strings.HasPrefix(c.PublicURL, "https://") }
-
 // IsReviewer reports whether an address is on the REVIEWER_EMAILS allow-list. It reads the list on every call.
 func (c *Config) IsReviewer(email string) bool {
 	for _, r := range c.ReviewerEmails {
