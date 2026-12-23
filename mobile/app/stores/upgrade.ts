@@ -1,7 +1,7 @@
 // The oldest app the server works with (REQ-26, docs/app/app-versions.md; core/src/upgrade). Loaded at the very start, so
 // a version the server has refused opens on the Update screen even with no connection. The account step of stage B
 // gives it the question to ask (E53) and the 426s the server gives; from then it asks at start, when the app comes back
-// to the foreground and when the phone comes back online, at most every six hours.
+// to the foreground and when the phone comes back online, at most every six hours, and never with no connection.
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import type { AppVersionResponse } from '@rocks/core/api'
@@ -31,10 +31,18 @@ export const useUpgradeStore = defineStore('upgrade', () => {
 
   let ask: (() => Promise<AppVersionResponse>) | null = null
   let cancels: Cancel[] = []
-  /** Asks the rule now, unless it was read in the last six hours (force: ask anyway). */
+  /** Is the phone online? A phone whose status cannot be read is taken to be online, as before. */
+  async function online(): Promise<boolean> {
+    return network.status().then((s) => s.online, () => true)
+  }
+  /**
+   * Asks the rule now, unless it was read in the last six hours (force: ask anyway). With no connection it asks nobody:
+   * a first start offline sends nothing at all (BE-OFFLINE-06), and coming back online asks then.
+   */
   async function check(force = false): Promise<void> {
     if (ask === null) return
     await load()
+    if (!(await online())) return
     await gate.check(ask, { force })
   }
   /** From the account step: how to ask, and the start of the checks. */

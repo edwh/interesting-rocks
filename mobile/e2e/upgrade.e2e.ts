@@ -83,16 +83,16 @@ test.describe('the oldest app the server works with', () => {
     await testid(page, 'update-button').click()
     await expect.poll(() => opened(page)).toEqual([PLAY])
 
-    // Kept with the installed version: with no connection, the server out of reach too, the app opens on the screen again.
+    // Kept with the installed version: with no connection the app opens on the screen again, and asks nobody.
     await goOffline(context)
-    let asked = 0
+    const asked: string[] = []
     await context.route('**/v1/**', (r) => {
-      asked++
+      asked.push(r.request().url())
       return r.abort('internetdisconnected')
     })
     await reloadApp(page)
     await expect(testid(page, 'update-screen')).toBeVisible()
-    await expect.poll(() => asked, { message: 'the app tried the server' }).toBeGreaterThan(0)
+    expect(asked).toEqual([])
 
     // The minimum lowered: the next start, with a connection, asks again (however recently it asked) and the screen goes.
     await context.unrouteAll()

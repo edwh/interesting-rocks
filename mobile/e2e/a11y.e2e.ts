@@ -5,7 +5,7 @@ import type { Page } from '@playwright/test'
 import type { TokenFile } from '../../core/src/a11y'
 import { collectControls, collectText, contrastViolations, controlViolations, horizontalOverflow, pageTokenRatios, setLook, textAt200 } from './support/a11y'
 import type { Look } from './support/a11y'
-import { nav, testid } from './support/harness'
+import { nav, startApp, testid } from './support/harness'
 import { closeSheet, openCardFromList, startOnMap } from './support/map'
 import { controlNetwork } from './support/net'
 
@@ -187,4 +187,38 @@ test.describe('the text in every look', () => {
       await faint('Settings')
     })
   }
+})
+
+test.describe('the Update screen and the newer-version line', () => {
+  const answer = (o: { upgrade: boolean; recommend: boolean }) => ({ ...o, min: o.upgrade ? '99.0.0' : null, recommended: '99.0.0' })
+
+  test('BE-A11Y-07 the Update screen offers one control, Update, named and 48 px, and its words are clear in every look and at 200 per cent text [REQ-26][REQ-03]', async ({ page }) => {
+    await page.route('**/v1/app-version', (r) => r.fulfill({ json: answer({ upgrade: true, recommend: false }) }))
+    await startApp(page)
+    await expect(testid(page, 'update-screen')).toBeVisible()
+    for (const look of ['light', 'dark', 'light-strong', 'dark-strong'] as Look[]) {
+      await setLook(page, look)
+      const controls = await collectControls(page)
+      // the app under the screen is inert: Update is the only thing a person can reach
+      expect(controls.map((c) => c.where), `the controls in the ${look} look`).toEqual(['update-button'])
+      expect(controlViolations(controls).map((v) => `${v.where}: ${v.detail}`), `the ${look} look`).toEqual([])
+      const faint = contrastViolations(await collectText(page), reviewed)
+      expect(faint.map((f) => `${f.where} "${f.text}" ${f.ratio} < ${f.needs}`), `faint text in the ${look} look`).toEqual([])
+    }
+    await textAt200(page)
+    await noSideways(page, 'the Update screen')
+    await reachable(page, 'update-button')
+  })
+
+  test('BE-A11Y-08 the line saying a newer version is available, with Update and Close, passes the same checks in every look [REQ-26][REQ-03]', async ({ page }) => {
+    await page.route('**/v1/app-version', (r) => r.fulfill({ json: answer({ upgrade: false, recommend: true }) }))
+    await startOnMap(page)
+    await expect(testid(page, 'banner-update')).toBeVisible()
+    for (const look of ['light', 'dark', 'light-strong', 'dark-strong'] as Look[]) {
+      await setLook(page, look)
+      await audit(page, `the map with the line, ${look}`)
+    }
+    await reachable(page, 'banner-update-open')
+    await reachable(page, 'banner-update-close')
+  })
 })
