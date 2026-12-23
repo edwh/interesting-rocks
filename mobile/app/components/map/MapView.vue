@@ -62,12 +62,12 @@ const openOwn = computed(() => {
   const key = ui.layers.find((l) => l.kind === LAYER.CARD)?.key
   return key === undefined ? null : proposalIdOfPlace(key)
 })
-const { busy, overviewOff, attribution, pinFilter } = storeToRefs(map)
+const { busy, attribution, pinFilter } = storeToRefs(map)
 const instance = getCurrentInstance()
 
 const root = ref<HTMLDivElement | null>(null)
-/** The "Overview map unavailable" chip: shown once per run, closes itself after 6 s. */
-const overviewChip = ref(false)
+/** "Overview map unavailable" has been put up: once per map, however often the base layers report. */
+let overviewTold = false
 let controller: MapController | null = null
 let disposed = false
 const cleanups: Array<() => void> = []
@@ -140,9 +140,12 @@ onMounted(async () => {
       handMove: () => map.reportHandMove(),
       base: (s) => {
         map.reportBase(s)
-        if (s.overviewOff && !overviewChip.value) {
-          overviewChip.value = true
-          cleanups.push(clock.after(6000, () => (overviewChip.value = false)))
+        // "Overview map unavailable", for six seconds. The pills above the map show it, in their column, so it never
+        // lies over the search chip (it used to be drawn here, centred, on top of it).
+        if (s.overviewOff && !overviewTold) {
+          overviewTold = true
+          map.overviewNotice = true
+          cleanups.push(clock.after(6000, () => (map.overviewNotice = false)))
         }
       },
     },
@@ -252,6 +255,8 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   disposed = true
   for (const f of cleanups.splice(0)) f()
+  // Its six-second timer has just been cancelled: the chip must not outlive the map that put it up.
+  map.overviewNotice = false
   map.bind(null)
   map.bindPins(null)
   const api = hooks()?.api
@@ -272,9 +277,6 @@ defineExpose({
     <!-- "No places here" is said once, by the pills above the map (MapPills). It used to be drawn here too, in the
          middle of the map, where it sat over the person's own dot while the map followed them. -->
     <div v-if="busy" class="map-chip map-loading" role="status" data-testid="map-loading">{{ t('map.loading') }}</div>
-    <button v-if="overviewChip" type="button" class="map-chip map-overview-off" data-testid="map-overview-off" @click="overviewChip = false">
-      {{ t('map.overview_off') }}
-    </button>
     <p v-if="attribution.length > 0" class="map-attribution" data-testid="map-attribution">
       <a
         v-for="a in attribution"
@@ -309,11 +311,6 @@ defineExpose({
   pointer-events: none;
 }
 .map-loading { bottom: calc(var(--safe-bottom) + var(--target) + var(--s-9) + var(--s-9)); }
-.map-overview-off {
-  top: calc(var(--safe-top) + var(--target) + var(--s-8));
-  pointer-events: auto;
-  min-height: var(--target);
-}
 
 /* The credit: bottom left, 12 px on a 90 percent panel, always shown with the map, never behind another control (D-UX-19). */
 .map-attribution {

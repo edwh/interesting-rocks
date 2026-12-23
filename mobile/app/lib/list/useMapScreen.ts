@@ -340,7 +340,10 @@ export function useMapScreen() {
     showPlaces: showCountry,
     onSelect, onSelectOwn, onChoose, onEmptyTap, offlineInfo,
     busy: computed(() => mapStore.busy),
-    overviewOff: computed(() => mapStore.overviewOff),
+    overviewNotice: computed(() => mapStore.overviewNotice),
+    dismissOverview: () => {
+      mapStore.overviewNotice = false
+    },
     clearSearch: () => filters.setSearch(''),
     start: async () => {
       // Read once, by start-up. Reading again whenever the map screen is shown would put back what was stored and wipe

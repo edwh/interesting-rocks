@@ -2694,7 +2694,8 @@ Tests:
  MAP
  Online map detail                  [ on ]
    Shows streets and names from OpenStreetMap...
- Look      ( Match my phone | Light | Dark )
+ DISPLAY
+ Appearance ( Match my phone | Light | Dark )
  Stronger contrast                  [ off]
  Text size ( Normal | Larger | Largest )
  Nearby alerts            Off              >
@@ -2712,6 +2713,7 @@ Tests:
 | `map` | Map |
 | `online` | Online map detail |
 | `online_hint` | Shows streets and names from OpenStreetMap when you're online. OpenStreetMap can then see the area you're viewing, and when the map follows you, roughly where you are (to about a mile). When it's off, you get only the simple offline map. |
+| `display` | Display |
 | `theme` | Appearance |
 | `theme_system` | Match my phone |
 | `theme_light` | Light |
@@ -2869,7 +2871,7 @@ What leaves your phone, and when
   roughly where you are. OpenStreetMap's servers can see your phone's internet address and those addresses.
   Online map detail is on until you switch it off in Settings; with it off, no position or map area is sent.
 - When a place card opens, its photos are fetched from Wikimedia Commons or Geograph, or, for a few Geograph
-  photos that we keep a copy of, from GitHub Pages. Whoever serves a photo can see your internet address and which
+  photos that we keep a copy of, from our website. Whoever serves a photo can see your internet address and which
   photo you asked for.
 - The app asks our server, or the data host we use, whether there are newer places, and for what other people have
   said about the places on a card. It does this without you signing in, and it says which places, never where you

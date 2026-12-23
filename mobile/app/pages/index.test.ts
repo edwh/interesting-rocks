@@ -110,6 +110,19 @@ describe('map screen', () => {
     expect(w.find('[data-testid=map-search-chip]').exists()).toBe(false)
   })
 
+  it('CT-PAGE-04b "Overview map unavailable" is one of the pills, under the search chip, and never a second chip drawn over it; tapping it puts it away [REQ-03]', async () => {
+    useFiltersStore().setSearch('angel')
+    useMapStore().overviewNotice = true
+    await flushPromises()
+    const pills = w.get('[data-testid=map-pills]')
+    expect(pills.findAll('.pill').map((p) => p.attributes('data-testid'))).toEqual(['map-search-chip', 'map-overview-off'])
+    expect(w.findAll('[data-testid=map-overview-off]')).toHaveLength(1)
+    await w.get('[data-testid=map-overview-off]').trigger('click')
+    expect(useMapStore().overviewNotice).toBe(false)
+    await flushPromises()
+    expect(w.find('[data-testid=map-overview-off]').exists()).toBe(false)
+  })
+
   it('CT-PAGE-05 the Offline chip shows when there is no connection and opens the dialog with its words [REQ-03]', async () => {
     const connectivity = useConnectivityStore()
     expect(w.find('[data-testid=map-offline]').exists()).toBe(false)

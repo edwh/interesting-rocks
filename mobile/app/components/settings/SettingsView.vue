@@ -60,6 +60,8 @@ const sizes = computed(() => [
       testid="settings-online"
       @toggle="(on) => emit('change', { key: 'onlineTiles', value: on })"
     />
+
+    <h2 class="settings-head">{{ t('settings.display') }}</h2>
     <SegmentedControl
       :legend="t('settings.theme')"
       :options="themes"

@@ -44,6 +44,8 @@ const emit = defineEmits<{ 'copy-coordinates': [text: string] }>()
 .row { display: grid; grid-template-columns: 7rem 1fr; gap: var(--s-3); padding: var(--s-2) 0; }
 dt { color: var(--muted); font-size: var(--fs-small); }
 dd { margin: 0; overflow-wrap: anywhere; }
+/* The Copy button makes this row a whole target tall: the label sits level with the numbers, not above them. */
+.row[data-fact='latlon'] { align-items: center; }
 .stale { color: var(--limited-text); }
 .coords { font-family: var(--mono); font-size: var(--fs-small); }
 .copy {
