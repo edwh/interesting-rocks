@@ -125,7 +125,7 @@ import { clusterHtml, clusterSize, pinHtml, pinSize } from '~/lib/map/pins'
 import { httpsOnly, licenceUrl, sourceLinks } from '~/lib/map/sources'
 import { fromSociety, societyId, societyRevised, withoutSociety } from '~/lib/society'
 import { ACCESS, BIG_LAYER } from '~/lib/map/types'
-import { GEOGRAPH_LICENCE, GEOGRAPH_LICENCE_URL, lookUpGeograph } from '~/lib/map/geograph'
+import { GEOGRAPH_LICENCE, GEOGRAPH_LICENCE_URL, GEOGRAPH_PAGE, lookUpGeograph } from '~/lib/map/geograph'
 import type { GeographPhoto } from '~/lib/map/geograph'
 import type { Photo, Place } from '~/lib/map/types'
 
@@ -367,7 +367,7 @@ const dataCredit = computed(() => {
 // photos of its own keeps them. Without a key, or when the lookup fails, the card keeps the plain link.
 const geographPage = computed(() => {
   const u = current.value?.url ?? ''
-  return /^https:\/\/www\.geograph\.org\.uk\/photo\/\d+$/.test(u) ? u : ''
+  return GEOGRAPH_PAGE.test(u) ? u : ''
 })
 const geographKey = String(useRuntimeConfig().public.geographKey ?? '').trim()
 const geoPhoto = ref<GeographPhoto | null>(null)

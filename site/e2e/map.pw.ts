@@ -163,6 +163,23 @@ test.describe('the removed functions are gone, and a pointer to the app stands w
   })
 })
 
+test.describe('the list of layers', () => {
+  test('All on and All off look like the side panel\'s links, and All off is greyed out once every layer is off', async ({ page }) => {
+    await page.goto('/map/')
+    await waitForMap(page)
+    const allOff = page.getByRole('button', { name: 'All off' })
+    const link = page.getByTestId('pointer-side').getByRole('link', { name: 'Get the app' })
+    const look = (l: typeof link) => l.evaluate((e) => { const s = getComputedStyle(e); return [s.color, s.textDecorationLine] })
+    for (const b of [page.getByRole('button', { name: 'All on' }), allOff]) {
+      expect(await look(b)).toEqual(await look(link))
+      expect(await b.evaluate((e) => getComputedStyle(e).textTransform)).toBe('none')
+    }
+    await allOff.click()
+    await expect(allOff).toBeDisabled()
+    expect(await look(allOff)).not.toEqual(await look(link))
+  })
+})
+
 test.describe('a link of the form /map/#place-id opens that place', () => {
   test('a place of a layer that is on: the card has its name, layer, place, photo with credit and source lines', async ({ page }) => {
     const angel = tier1Places('gormley').find((p) => p.id === 'angel-of-the-north') as NonNullable<ReturnType<typeof tier1Places>[number]>

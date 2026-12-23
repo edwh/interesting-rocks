@@ -30,5 +30,5 @@ export function societyId(id: string): string {
 export const withoutSociety = (attribution: string): string => attribution.replace(/Milestone data © The Milestone Society[^)]*\)\.\s*/, '')
 
 /** "between 22 September 2026 and 17 November 2026", from the milestones layer's credit, which the build fills in. */
-export const societyRevised = (layer: Layer | undefined): string =>
+export const societyRevised = (layer: Pick<Layer, 'attribution'> | undefined): string =>
   /spreadsheets revised ([^)]+)\)/.exec(layer?.attribution ?? '')?.[1] ?? ''

@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { SIZES, answerOutside, waitForMap } from './helpers'
+import { SIZES, SOCIETY_BARE, addSocietyPlaces, answerOutside, waitForMap } from './helpers'
 
 // Names for every control, text contrast, and no sideways scroll at 360 by 740 and at 1280 wide (REQ-19).
-const PAGES: [string, string][] = [['home', '/'], ['credits', '/credits/'], ['support', '/support/'], ['map', '/map/'], ['not found', '/no-such-page/'], ['map with a place', '/map/#angel-of-the-north']]
+const PAGES: [string, string][] = [['home', '/'], ['credits', '/credits/'], ['support', '/support/'], ['map', '/map/'], ['not found', '/no-such-page/'], ['map with a place', '/map/#angel-of-the-north'], ['map with a Milestone Society place', `/map/#${SOCIETY_BARE.id}`]]
 
 test.beforeEach(async ({ context }) => {
   await answerOutside(context)
+  await addSocietyPlaces(context)
 })
 
 async function ready(page: Page, path: string) {
@@ -142,4 +143,24 @@ test.describe('keyboard', () => {
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('card')).not.toBeVisible()
   })
+
+  for (const [name, id] of [['a place with photos', 'angel-of-the-north'], ['a Milestone Society place', SOCIETY_BARE.id]]) {
+    test(`in the card of ${name}, the Tab key stays in the card and every stop shows the focus ring`, async ({ page }) => {
+      await page.goto(`/map/#${id}`)
+      const card = page.getByTestId('card')
+      await expect(card).toBeVisible()
+      const stops = await card.locator('a[href], button').evaluateAll((es) => es.filter((e) => (e as HTMLElement).offsetParent !== null).length)
+      expect(stops).toBeGreaterThan(2)
+      for (let i = 0; i < stops; i++) {
+        await page.keyboard.press('Tab')
+        const f = await page.evaluate(() => {
+          const e = document.activeElement as HTMLElement
+          const s = getComputedStyle(e)
+          return { inCard: !!e.closest('dialog'), ring: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2, what: e.outerHTML.slice(0, 90) }
+        })
+        expect(f.inCard, f.what).toBe(true)
+        expect(f.ring, f.what).toBe(true)
+      }
+    })
+  }
 })

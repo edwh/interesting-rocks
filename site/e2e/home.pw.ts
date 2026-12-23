@@ -348,6 +348,20 @@ async function expectNoBetaWords(page: Page, base: string) {
   }
 }
 
+/** The two stores' badges in each row of them keep at least a quarter of their height clear between them, as Apple asks. */
+async function expectBadgeRoom(page: Page, where: string) {
+  const rows = await page.locator('.calls:has(.badge), .appbar:has(.badge)').evaluateAll((rs) => rs.map((r) => {
+    const b = [...r.querySelectorAll('.badge')].map((e) => e.getBoundingClientRect())
+    if (b.length < 2) return null
+    const [x, y] = b as [DOMRect, DOMRect]
+    // beside each other, or the second under the first
+    const gap = y.top >= x.bottom - 1 ? y.top - x.bottom : y.left - x.right
+    return { gap, need: Math.max(x.height, y.height) / 4 }
+  }).filter(Boolean))
+  expect(rows.length, where).toBeGreaterThan(0)
+  for (const r of rows) expect(r!.gap, where).toBeGreaterThanOrEqual(r!.need - 0.5)
+}
+
 /** What every page says with the App Store address set, whatever the Android call's state. Ends on the home page. */
 async function expectIphoneStore(page: Page, base: string) {
   await page.goto(`${base}/`)
@@ -405,14 +419,17 @@ test.describe('with both store addresses set (and both beta links too: the store
         await expect(c).toHaveAttribute('href', STORE_URL)
       }
       await expect(page.getByTestId('calls-note')).toHaveCount(0)
+      await expectBadgeRoom(page, 'home')
       await expect(page.getByTestId('eyebrow')).toHaveText('A phone app and a map')
       await expect(page.getByTestId('get-line')).toHaveText('The Android app is on Google Play, and the iPhone and iPad app on the App Store.')
       expect(await mailCalls(page)).toBe(0)
       await page.goto(`${base}/map/`)
       await expect(page.getByTestId('bar-android').locator('img')).toHaveAttribute('alt', 'Get it on Google Play')
       await expect(page.getByTestId('bar-android')).toHaveAttribute('href', STORE_URL)
+      await expectBadgeRoom(page, 'the bar')
       await page.goto(`${base}/map/#angel-of-the-north`)
       await expect(page.getByTestId('card-app').getByTestId('call-android')).toHaveAttribute('href', STORE_URL)
+      await expectBadgeRoom(page, 'the card')
       await expectNoBetaWords(page, base)
       await page.context().close()
     })

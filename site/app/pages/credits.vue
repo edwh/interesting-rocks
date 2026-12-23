@@ -7,10 +7,10 @@
       <h2 id="milestone-society">With thanks to the Milestone Society</h2>
       <SocietyCredit big :revised="societyRevised(milestones)">
         <p><strong>Most of the milestones and fingerposts on the map, and all of its boundary stones, wayside crosses and toll houses, come from the records of {{ SOCIETY.name }}.</strong></p>
-        <p>The Society's members have recorded {{ fmt(societyCount) }} of these across Britain and Ireland, from milestones, canal mileposts and fingerposts to boundary markers and old toll houses. They have surveyed and photographed many of them, and they keep the records up to date. The Society kindly lets us show its records here and in the app.</p>
+        <p><template v-if="SOCIETY_COUNT">The Society's members have recorded {{ fmt(SOCIETY_COUNT) }} of these across Britain and Ireland</template><template v-else>The Society's members record these across Britain and Ireland</template>, from milestones, canal mileposts and fingerposts to boundary markers and old toll houses. They have surveyed and photographed many of them, and they keep the records up to date. The Society kindly lets us show its records here and in the app.</p>
         <p>It works to find, record, research and look after milestones and other old waymarkers. To find out more, see its records for yourself, or join, visit <a :href="SOCIETY.url" rel="noopener">{{ SOCIETY.shortUrl }}</a>. Registered charity {{ SOCIETY.charity }}.</p>
       </SocietyCredit>
-      <p>Where the Society and another source record the same milestone, the map shows the Society's record. Its records link to photos on Geograph, which open on Geograph's own site.</p>
+      <p>Where the Society and another source record the same milestone, the map shows the Society's record. Many of its records have a photo on Geograph. The map shows that photo from Geograph's own server, with the photographer's name and a link to the photo's page on Geograph.</p>
 
       <h2 id="layers">Places, layer by layer</h2>
       <ul class="layerlist" data-testid="credit-layers">
@@ -27,7 +27,7 @@
       </ul>
 
       <h2 id="photos">Photos</h2>
-      <p>Photos come from <a href="https://commons.wikimedia.org/" rel="noopener">Wikimedia Commons</a> and <a href="https://www.geograph.org.uk/" rel="noopener">Geograph</a>. Each one is shown with its author and licence (CC BY, CC BY-SA, CC0 or public domain) and a link to where it came from. Geograph photos used by the map are kept on this site's own server, as Geograph asks. CC BY and CC BY-SA photos with no named author, and photos with a non-commercial or no-derivatives licence, are left out. A public-domain photo may have an unknown author, and is credited that way.</p>
+      <p>Photos come from <a href="https://commons.wikimedia.org/" rel="noopener">Wikimedia Commons</a> and <a href="https://www.geograph.org.uk/" rel="noopener">Geograph</a>. Each one is shown with its author and licence (CC BY, CC BY-SA, CC0 or public domain) and a link to where it came from. Most Geograph photos on the map are kept on this site's own server. The photos for the Milestone Society's records are shown from Geograph's own server, as Geograph allows, each linked to its page on Geograph. CC BY and CC BY-SA photos with no named author, and photos with a non-commercial or no-derivatives licence, are left out. A public-domain photo may have an unknown author, and is credited that way.</p>
       <p>The pictures of the app on this site show photos from Wikimedia Commons: the Angel of the North by David Wilson Clarke (CC BY 2.5) and Arbor Low by MichaelMaggs (CC BY-SA 4.0).</p>
       <p data-testid="credit-people-photos">In the app, people can add their own photos to a place. Each one is checked before anyone else sees it, then shown with the name its sender chose, under the licence CC BY-SA 4.0. We added one ourselves, to show how this looks: the <a href="https://commons.wikimedia.org/wiki/File:Angel_of_The_North.jpg" rel="noopener">Angel of the North by Nadia Wahab</a> (CC BY-SA 4.0), from Wikimedia Commons, reduced in size.</p>
 
@@ -50,7 +50,7 @@
       <p>If you look after one of these collections and would like its places on the map, we would be glad to hear from you: <a href="mailto:hello@interesting-rocks.org">hello@interesting-rocks.org</a>.</p>
 
       <h2 id="privacy">Your privacy</h2>
-      <p>This site sets no cookies and has no analytics. Only the map page loads anything from another address: the map tiles from tile.openstreetmap.org (OpenStreetMap), and the photos of a place you open from upload.wikimedia.org and thumb.wikimedia.org (Wikimedia Commons). Your browser asks them directly, so they see your internet address and which tiles or photos it asks for, and so which part of the map you are looking at. Every other page loads only from this site.</p>
+      <p>This site sets no cookies and has no analytics. Only the map page loads anything from another address: the map tiles from tile.openstreetmap.org (OpenStreetMap), the photos of a place you open from upload.wikimedia.org and thumb.wikimedia.org (Wikimedia Commons), and, when you open one of the Milestone Society's records, the photo's details from api.geograph.org.uk and the photo itself from Geograph's picture servers (such as s0.geograph.org.uk). Your browser asks them directly, so they see your internet address and which tiles or photos it asks for, and so which part of the map you are looking at. Every other page loads only from this site.</p>
       <p>The app's privacy notice is at <a href="/privacy">/privacy</a>, and you can delete an account at <a href="/account/delete">/account/delete</a>.</p>
     </div>
   </div>
@@ -59,10 +59,9 @@
 <script setup lang="ts">
 import { LAYERS, fmt } from '~/lib/layers'
 import { SOCIETY, societyRevised } from '~/lib/society'
-import societyCountJson from '~/generated/society-count.json'
-const milestones = LAYERS.find((l) => l.key === 'milestones')
+import { SOCIETY_COUNT } from '~/lib/society-count'
 // The revision dates are the same for every Society layer's spreadsheets; the milestones layer's credit has the widest range.
-const societyCount = (societyCountJson as { count: number }).count
+const milestones = LAYERS.find((l) => l.key === 'milestones')
 useHead({ title: 'Credits and licences · Interesting Rocks', link: [{ rel: 'canonical', href: 'https://interesting-rocks.org/credits/' }] })
 useSeoMeta({ description: 'Every source of places and photos in Interesting Rocks, with its licence and the credit it asks for. Map tiles, fonts and code.' })
 </script>

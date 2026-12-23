@@ -26,4 +26,6 @@ defineProps<{ record?: string; revised?: string; big?: boolean }>()
 .big { padding: 16px 18px; gap: 18px }
 .big p { font-size: 1rem }
 .big .small { font-size: .875rem }
+/* On a phone the big box puts the logo above its words, so the words keep the width. */
+@media (max-width: 480px) { .big { flex-direction: column; gap: 12px } .big .logo img { width: 46px; height: auto } }
 </style>
