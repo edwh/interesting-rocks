@@ -58,6 +58,8 @@ a.call:hover { background: var(--sand); border-color: var(--sand); color: var(--
 .m-app .badge img { height: 48px }
 .appbar .badge img { height: 40px }
 @media (max-width: 480px) { .calls .badge img { height: 48px } .calls:has(.badge) { gap: 12px } }
+/* in the card on a phone, the smallest size Apple allows, so the two badges fit side by side */
+@media (max-width: 480px) { .m-app { padding: 12px } .m-app .calls .badge img { height: 40px } }
 .calls-note { margin: 10px 0 0; font-size: .875rem; color: var(--muted); max-width: 46ch }
 .calls-note.centre { margin: 14px auto 0; text-align: center; text-wrap: pretty }
 .cta .calls-note { margin-bottom: 0 }

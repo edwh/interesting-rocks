@@ -430,6 +430,13 @@ test.describe('with both store addresses set (and both beta links too: the store
       await page.goto(`${base}/map/#angel-of-the-north`)
       await expect(page.getByTestId('card-app').getByTestId('call-android')).toHaveAttribute('href', STORE_URL)
       await expectBadgeRoom(page, 'the card')
+      // side by side in the card on a phone 390 wide (most phones); on a narrower one, the second goes under the first
+      await page.setViewportSize({ width: 390, height: 844 })
+      const tops = await page.getByTestId('card-app').locator('.badge').evaluateAll((bs) => bs.map((b) => Math.round(b.getBoundingClientRect().top)))
+      expect(tops).toHaveLength(2)
+      expect(tops[0]).toBe(tops[1])
+      await expectBadgeRoom(page, 'the card, 390 wide')
+      await page.setViewportSize({ width: 360, height: 740 })
       await expectNoBetaWords(page, base)
       await page.context().close()
     })
