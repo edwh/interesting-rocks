@@ -57,9 +57,11 @@ async function onAction(a: ReportAction, item: ReportItem): Promise<void> {
     case 'signin':
       return signIn()
     case 'withdraw': {
+      // Withdrawing a visit log leaves its photos where they are (photos.md 2): when it has any, the dialog says so.
+      const photos = access.photosOn.value && access.photos ? await access.photos.mine({ reportClientId: item.id }).catch(() => []) : []
       const answer = await ui.confirm({
         title: t('report.withdraw_title'),
-        body: t('report.withdraw_body'),
+        body: photos.length > 0 ? `${t('report.withdraw_body')} ${t('reports.withdraw_photos')}` : t('report.withdraw_body'),
         confirmLabel: t('report.withdraw_yes'),
         cancelLabel: t('report.withdraw_no'),
         destructive: true,

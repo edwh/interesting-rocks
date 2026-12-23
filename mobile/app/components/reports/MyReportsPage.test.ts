@@ -54,11 +54,27 @@ describe('MyReportsPage', () => {
     await vi.waitFor(() => expect(w.find(`[data-testid="report-${ID}"] [data-testid="report-withdraw"]`).exists()).toBe(true))
     await w.get(`[data-testid="report-${ID}"] [data-testid="report-withdraw"]`).trigger('click')
     const ui = useUiStore()
-    expect(ui.dialog?.title).toBe(t('report.withdraw_title'))
+    await vi.waitFor(() => expect(ui.dialog?.title).toBe(t('report.withdraw_title')))
+    expect(ui.dialog?.body).toBe(t('report.withdraw_body'))
     ui.answerDialog('confirm')
     await vi.waitFor(() => expect(w.get(`[data-testid="report-${ID}"]`).attributes('data-status')).toBe('withdrawn'))
     expect(env.server.withdrawCalls).toEqual([ID])
     expect(ui.toasts.map((x) => x.text)).toContain(t('report.withdrawn'))
+  })
+
+  it('CT-MYREPP-02b withdrawing a visit log with photos says its photos stay; Cancel withdraws nothing [REQ-08]', async () => {
+    const env = await makeStoreEnv({ photos: true })
+    await writeReport(env, { send: true })
+    await env.user.insertMyPhoto({ clientId: '01a25518-8500-7c3a-9d4e-5a1b2c3d4e99', account: `acct-${env.access.email.value ?? 'a'}`, reportClientId: ID, placeId: PLACE.id, placeSnapshot: '{}', file: null, record: null, sha256: null, state: 'sent', createdAt: env.fakes.clock.now() })
+    const w = await show(env)
+    await vi.waitFor(() => expect(w.find(`[data-testid="report-${ID}"] [data-testid="report-withdraw"]`).exists()).toBe(true))
+    await w.get(`[data-testid="report-${ID}"] [data-testid="report-withdraw"]`).trigger('click')
+    const ui = useUiStore()
+    await vi.waitFor(() => expect(ui.dialog?.title).toBe(t('report.withdraw_title')))
+    expect(ui.dialog?.body).toBe(`${t('report.withdraw_body')} ${t('reports.withdraw_photos')}`)
+    ui.answerDialog('cancel')
+    await new Promise((r) => setTimeout(r, 20))
+    expect(env.server.withdrawCalls).toEqual([])
   })
 
   it('CT-MYREPP-03 delete of a draft asks, removes it, and Undo puts it back [REQ-08]', async () => {
