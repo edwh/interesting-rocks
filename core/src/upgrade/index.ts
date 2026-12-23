@@ -75,14 +75,16 @@ export class UpgradeGate {
   }
 
   /**
-   * Asks the rule, unless it was read less than CHECK_EVERY_MS ago (force: ask anyway). A failure (no connection, no
-   * server address) changes nothing and is not remembered as a check, so the next start or return asks again.
+   * Asks the rule, unless it was read less than CHECK_EVERY_MS ago (force: ask anyway). While this version is refused it
+   * always asks: the Update screen is all the person can use, and a lowered minimum must take it down at the next start,
+   * not hours later. A failure (no connection, no server address) changes nothing and is not remembered as a check, so
+   * the next start or return asks again.
    */
   check(ask: () => Promise<AppVersionResponse>, o: { force?: boolean } = {}): Promise<void> {
     if (this.asking) return this.asking
     const last = this.kept.checkedAt
     const now = this.d.clock.now()
-    if (!o.force && last !== undefined && now >= last && now - last < CHECK_EVERY_MS) return Promise.resolve()
+    if (!o.force && !this.state.blocked && last !== undefined && now >= last && now - last < CHECK_EVERY_MS) return Promise.resolve()
     this.asking = (async () => {
       try {
         const a = await ask()

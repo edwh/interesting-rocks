@@ -54,6 +54,24 @@ describe('upgrade store', () => {
     expect(u.blocked).toBe(false)
   })
 
+  it('AU-UPGRADE-05 with no connection it asks nobody, at the start or on coming back to the foreground; coming online asks [REQ-26][REQ-05]', async () => {
+    t.fakes.network.set({ online: false, type: 'none' })
+    const u = useUpgradeStore()
+    await u.load()
+    let asked = 0
+    u.attach(async () => {
+      asked++
+      return answer()
+    })
+    await settle()
+    t.fakes.appLife.emitForeground()
+    await settle()
+    expect(asked).toBe(0)
+    t.fakes.network.set({ online: true, type: 'wifi' })
+    await settle()
+    expect(asked).toBe(1)
+  })
+
   it('AU-UPGRADE-03 a 426 from any request blocks at once and is kept [REQ-26]', async () => {
     const u = useUpgradeStore()
     await u.load()

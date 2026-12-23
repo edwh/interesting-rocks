@@ -39,6 +39,31 @@ describe('UpgradeGate', () => {
     expect(g.state.blocked).toBe(false)
   })
 
+  it('CU-UPGRADE-10 while refused it asks at every start and return, however recently it asked, so a lowered minimum takes the screen down at once [REQ-26]', async () => {
+    const { g, prefs, clock } = gate()
+    await g.load()
+    await g.check(async () => answer({ upgrade: true, min: '0.9.0' }))
+    expect(g.state.blocked).toBe(true)
+    clock.advance(60_000)
+    // a restart a minute later, the minimum lowered meanwhile
+    const again = new UpgradeGate({ prefs, clock, version: '0.8.0' })
+    await again.load()
+    expect(again.state.blocked).toBe(true)
+    let asked = 0
+    await again.check(async () => {
+      asked++
+      return answer()
+    })
+    expect(asked).toBe(1)
+    expect(again.state.blocked).toBe(false)
+    // let through again, the six hours hold once more
+    await again.check(async () => {
+      asked++
+      return answer()
+    })
+    expect(asked).toBe(1)
+  })
+
   it('CU-UPGRADE-03 any 426 blocks at once; a failed check changes nothing and is asked again next time [REQ-26]', async () => {
     const { g } = gate()
     await g.load()

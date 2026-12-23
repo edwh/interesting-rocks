@@ -43,19 +43,20 @@ describe('MapControls', () => {
 
 describe('MapPills', () => {
   const pills = (o: Record<string, unknown> = {}) =>
-    mount(MapPills, { props: { exploring: false, offline: false, searchText: '', empty: false, loading: false, overviewOff: false, ...o } })
+    mount(MapPills, { props: { exploring: false, offline: false, searchText: '', empty: false, overviewOff: false, ...o } })
 
   it('CT-PILLS-01 shows nothing when nothing is true [REQ-03]', () => {
     expect(pills().findAll('.pill')).toHaveLength(0)
   })
 
   it('CT-PILLS-02 each pill shows its words when true and raises its event [REQ-03]', async () => {
-    const w = pills({ exploring: true, offline: true, searchText: 'angel', empty: true, loading: true, overviewOff: true })
+    const w = pills({ exploring: true, offline: true, searchText: 'angel', empty: true, overviewOff: true })
     expect(w.get('[data-testid=map-exploring]').text()).toContain(t('map.exploring'))
     expect(w.get('[data-testid=map-offline]').text()).toBe(t('map.offline'))
     expect(w.get('[data-testid=map-search-chip]').text()).toContain(t('map.search_chip', { text: 'angel' }))
     expect(w.get('[data-testid=map-empty-hint]').text()).toBe(t('map.empty_hint'))
-    expect(w.get('[data-testid=map-loading]').attributes('role')).toBe('status')
+    // "Loading places" is MapView's, at the bottom of the map, not a pill
+    expect(w.find('[data-testid=map-loading]').exists()).toBe(false)
     expect(w.get('[data-testid=map-overview-off]').text()).toBe(t('map.overview_off'))
     await w.get('[data-testid=map-exploring-stop]').trigger('click')
     await w.get('[data-testid=map-offline]').trigger('click')

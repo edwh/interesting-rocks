@@ -2694,7 +2694,8 @@ Tests:
  MAP
  Online map detail                  [ on ]
    Shows streets and names from OpenStreetMap...
- Look      ( Match my phone | Light | Dark )
+ DISPLAY
+ Appearance ( Match my phone | Light | Dark )
  Stronger contrast                  [ off]
  Text size ( Normal | Larger | Largest )
  Nearby alerts            Off              >
@@ -2712,6 +2713,7 @@ Tests:
 | `map` | Map |
 | `online` | Online map detail |
 | `online_hint` | Shows streets and names from OpenStreetMap when you're online. OpenStreetMap can then see the area you're viewing, and when the map follows you, roughly where you are (to about a mile). When it's off, you get only the simple offline map. |
+| `display` | Display |
 | `theme` | Appearance |
 | `theme_system` | Match my phone |
 | `theme_light` | Light |
@@ -2762,6 +2764,7 @@ Tests:
 ```
  [<] About
  Interesting Rocks            Version 1.0.0
+ Places from 30 November 2026
  Land art, sculpture and odd corners of Britain...
  Credits and sources                    >
  Open-source licences                   >
@@ -2775,6 +2778,7 @@ Tests:
 | `title` | About |
 | `lede` | Land art, sculpture and odd corners of Britain. Tap a place for photos and directions, and to mark it as visited. |
 | `version` | Version {v} |
+| `data` | Places from {date} |
 | `credits` | Credits and sources |
 | `licences` | Open-source licences |
 | `privacy` | Privacy notice |
@@ -2869,7 +2873,7 @@ What leaves your phone, and when
   roughly where you are. OpenStreetMap's servers can see your phone's internet address and those addresses.
   Online map detail is on until you switch it off in Settings; with it off, no position or map area is sent.
 - When a place card opens, its photos are fetched from Wikimedia Commons or Geograph, or, for a few Geograph
-  photos that we keep a copy of, from GitHub Pages. Whoever serves a photo can see your internet address and which
+  photos that we keep a copy of, from our website. Whoever serves a photo can see your internet address and which
   photo you asked for.
 - The app asks our server, or the data host we use, whether there are newer places, and for what other people have
   said about the places on a card. It does this without you signing in, and it says which places, never where you
@@ -3723,7 +3727,7 @@ ones (marked P). Names are in PascalCase; a test file sits beside each one.
 | `MapView` | The map, pins, clusters, my position, start point, selected pin, attribution | `select-place(id)`, `select-cluster(bounds)`, `choose-place(ids[])`, `map-moved({center,zoom,bounds})`, `map-tapped`, `pick-moved({lat,lon})`, `follow-stopped` |
 | `MapControls` | Zoom buttons, Filters, List, Locate, accuracy chip | `zoom-in`, `zoom-out`, `open-filters`, `open-list`, `locate` |
 | `MapTopBar` | Menu button and the Places near field | `open-menu` |
-| `MapPills` | Exploring pill, Offline chip, search chip, empty hint, loading pill | `stop-exploring`, `open-offline-info`, `clear-search` |
+| `MapPills` | Exploring pill, Offline chip, search chip, empty hint, "Overview map unavailable" (the loading pill is MapView's) | `stop-exploring`, `open-offline-info`, `clear-search`, `dismiss-overview`, `show-places` |
 | `PlacePin` | A pin or mini pin drawn from layer, access, visited, wanted, count, size, selected | none (the map handles taps) |
 | `ClusterBadge` | A cluster disc | none |
 | `BottomSheet` | Handle, title, close, slot; snap states | `close`, `snap(state)` |
@@ -4654,8 +4658,8 @@ unknown.
 **Place card and Your places (S-08 to S-11).**
 - The place name is the sheet's heading, above the photo (BottomSheet has no header slot).
 - No Share button on the card: S-08 has none and the catalogue has no word for it; the logic exists.
-- Log a visit, recent visits, community status lines and Your reports are empty named slots (later milestones);
-  their keys are declared in `mobile/app/lib/place/seams.ts`.
+- Log a visit, recent visits, community status lines and Your reports were empty named slots until milestone 4
+  filled them; the card's words that no screen shows yet are declared in `mobile/app/lib/place/seams.ts`.
 - A failed mark shows `error.unknown` (no key for a failed save). Show on map flies to at least zoom 15 and
   does not zoom out a map that is closer.
 - Which way? asks for permission with the loc.explain words through `ui.confirm`, keeps the screen on through

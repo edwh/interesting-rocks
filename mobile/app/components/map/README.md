@@ -9,8 +9,9 @@ Owner: the map task. Design: `docs/app/design/architecture.md` section 9, `data.
 ```
 
 Mount `MapView` once, in `pages/index.vue`. It fills its positioned parent (`position: absolute; inset: 0`) and carries
-`data-map-root` (a modal layer sets `inert` on it). It draws its own attribution (bottom left), the "Loading places"
-pill, the "No places here" chip and the "Overview map unavailable" chip. Everything else on the map screen (top bar,
+`data-map-root` (a modal layer sets `inert` on it). It draws its own attribution (bottom left) and the "Loading places"
+pill. It puts up the "Overview map unavailable" chip through the map store (`overviewNotice`), and the page's pills
+(MapPills) show it, in their column under the search bar, so it never lies over the search chip. Everything else on the map screen (top bar,
 zoom buttons, Locate, Filters, List) is the page's.
 
 | Event | Payload | Meaning |
@@ -40,7 +41,7 @@ A tap on a cluster is handled inside: it asks the engine where the cluster break
 the marks store and the page's own state, including the id-to-row conversion. Call it once in the page's `setup`.
 
 Read by the page: `view` (`centre`, `zoom`, `box` in integers of 1e-5 degree), `box`, `centre`, `shown`
-(`items`, `places`, `mode`), `busy`, `ready`, `overviewOff`, `attribution`.
+(`items`, `places`, `mode`), `busy`, `ready`, `overviewOff`, `overviewNotice` (the six-second chip, shown by MapPills), `attribution`.
 
 Commands, for the browse seam's `MapCommands`: `map.commands` is `{ flyTo(point, minZoom), fit(bounds, {padding, maxZoom}) }`;
 `map.zoomIn()` and `map.zoomOut()` are for the + and - buttons. They do nothing while no map is mounted.

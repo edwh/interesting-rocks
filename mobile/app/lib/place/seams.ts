@@ -1,17 +1,13 @@
-// SEAMS of the place card and Which way? for later milestones (decisions.md, build order). Nothing is built here;
-// this file says where the parts go, so that the words written for them are not reported as unused.
+// Words of the place card and Which way? that the catalogue keeps but no screen shows at the moment, named here so
+// that the text lint (scripts/app/lint-text.mjs --usage) does not report them as unused. Nothing is built here.
+// The card's community, log and mine slots, once listed here too, were filled by milestone 4 (components/reports/).
 //
-//   Milestone 4, "Recent visits" (the community status of a place): the `community` slot of PlaceCard.vue, built from
-//     the status record the server returns, with the words card.community.*
-//   Milestone 4, "Log a visit": the `log` slot of PlaceCard.vue beside Want to visit (card.log), the primary button
-//     of Which way? on arrival (way.log), and the action of the "Marked as visited" snackbar (lib/place/actions.ts)
-//   Milestone 4, "Your reports on this place": the `mine` slot of PlaceCard.vue, with card.mine.*
+//   card.close, way.back   the sheet's close button and the full-height layer's back arrow use common.close and
+//                          common.back; these stay for a screen that has its own
+//   card.handle            the sheet's drag handle is hidden from screen readers (Close does the same job)
+//   way.log                Which way? on arrival offers Mark as visited (way.visit), which leads into logging the
+//                          visit (decision I-70)
+//   card.fact.listed       the "Listed {year}" form of the Date row, for when the listed layers carry their dates
 //
-// Words of this milestone that the shared interface pieces answer with their own: the sheet's close button and the
-// full-height layer's back arrow use common.close and common.back, so card.close and way.back are kept for a screen
-// that has its own; the "Listed {year}" form of the Date row (card.fact.listed) comes with the listed layers' dates.
-//
-// text-keys: card.log card.mine. card.community. way.log way.back card.close card.handle card.fact.listed
-
-/** The slots that stay empty until the milestone that fills them. */
-export const CARD_SEAM_SLOTS = ['community', 'log', 'mine'] as const
+// text-keys: way.log way.back card.close card.handle card.fact.listed
+export {}

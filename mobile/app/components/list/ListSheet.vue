@@ -4,7 +4,6 @@
 // into store calls. The rules (modes, order, headings, words) are in lib/list. It draws nothing while it is closed.
 import { computed, inject, ref, watch } from 'vue'
 import { LAYER } from '@rocks/core/nav'
-import { fmtNumber } from '@rocks/core/format'
 import { t, tParts } from '@rocks/core/text'
 import BottomSheet from '~/components/ui/BottomSheet.vue'
 import type { SheetSnap } from '~/components/ui/BottomSheet.vue'
@@ -15,6 +14,7 @@ import { ACCOUNT_ACCESS_KEY } from '~/lib/account/access'
 import { useBrowseStore } from '~/lib/list/browse'
 import { startAddPlace } from '~/lib/places/addPlace'
 import { shareGpx } from '~/lib/list/gpx'
+import { progressParams } from '~/lib/list/model'
 import { useList } from '~/lib/list/useList'
 import { moveForRow } from '~/lib/list/view'
 import type { ViewMove } from '~/lib/list/view'
@@ -43,7 +43,7 @@ const list = useList({ onMove: move })
 const snap = ref<SheetSnap>('half')
 const progress = computed(() => {
   const p = list.result.value?.progress
-  return p ? tParts('list.progress', { n: fmtNumber(p.done), m: fmtNumber(p.total) }, ['n']) : null
+  return p ? tParts('list.progress', progressParams(p.done, p.total), ['n']) : null
 })
 const chips = computed(() => list.model.value?.strip ?? null)
 const hasFix = computed(() => browse.source?.position() != null)

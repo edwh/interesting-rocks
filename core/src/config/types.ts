@@ -17,7 +17,7 @@ export interface RuntimeConfig {
   dataUrl: string
   /** '' means no online tiles; the default is 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'. */
   tileUrl: string
-  /** 'https://edwh.github.io/interesting-rocks/'. */
+  /** 'https://interesting-rocks.org/'. */
   websiteUrl: string
   /** 'InterestingRocks/<version> (+<websiteUrl>)'. */
   userAgentToken: string

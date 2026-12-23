@@ -54,6 +54,8 @@ export const useMapStore = defineStore('map', () => {
   /** True once the map has drawn its first answer. */
   const ready = ref(false)
   const overviewOff = ref(false)
+  /** The "Overview map unavailable" chip is up (MapView puts it up for six seconds; the pills over the map show it). */
+  const overviewNotice = ref(false)
   /** The person has moved the map by hand since the start (decision I-26: the start no longer brings it to them). */
   const movedByHand = ref(false)
   /** A link or a notification tap has brought a place into view since the start (I-26 reads it too). */
@@ -121,7 +123,7 @@ export const useMapStore = defineStore('map', () => {
   }
 
   return {
-    view, shown, busy, ready, overviewOff, movedByHand, placeOpened, attribution, box, centre, zoom,
+    view, shown, busy, ready, overviewOff, overviewNotice, movedByHand, placeOpened, attribution, box, centre, zoom,
     layers, pinFilter, visitedRows, wantedRows, selected, near, namesFor,
     commands, bind, bindPins, flyTo, fit, reveal, zoomIn, zoomOut, mountShell, startOverview, loadPins, flyToPlace,
     reportMove: (m: MapMove): void => {
