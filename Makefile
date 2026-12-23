@@ -47,7 +47,7 @@ skip = { r='SKIPPED (not a pass): $(2)'; echo "$$r"; mkdir -p $(STATE); echo "$$
 help: ## list the targets
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
 
-install: ## npm ci in core/ and mobile/, go mod download
+install: ## npm ci in core/ and mobile/, go mod download, then make hooks
 	cd core && npm ci --no-audit --no-fund
 	cd mobile && npm ci --no-audit --no-fund
 	cd server && go mod download

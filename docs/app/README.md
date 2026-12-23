@@ -21,8 +21,12 @@ the one `server/go.mod` asks for), gcc for Go's race detector, and for Android a
 with platform 36 at `$HOME/Android/Sdk` (or set `ANDROID_HOME`).
 
 ```
-make install   # npm ci in core/ and mobile/ from the committed lockfiles, go mod download
+make install   # npm ci in core/ and mobile/ from the committed lockfiles, go mod download, then make hooks
+make hooks     # only the git hooks: they refuse a commit or push that would add the Milestone Society's data
 ```
+
+The repository is public and the Society's data is used by permission, never committed; the hooks
+(`scripts/app/society-guard.mjs`) are the check. Switch them on in every clone (worktrees share the setting).
 
 Never `npm install`: the lockfiles are the pins (`design/architecture.md` 11.1).
 
