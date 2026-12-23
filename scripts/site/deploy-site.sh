@@ -34,6 +34,7 @@ if [ "$APPLY" = 1 ] && [ -z "${IR_SITE_ALLOW_INVITE:-}" ] && grep -q 'Ask to joi
 fi
 
 # --no-owner --no-group: the files belong to the receiving user (root on the host), not to this machine's user id.
+# shellcheck disable=SC2054  # the comma belongs to rsync's --chmod, not the array
 RSYNC=(rsync -a --no-owner --no-group --delete --chmod=D755,F644 --itemize-changes "$SRC/" "$HOST:$DEST/")
 
 caddy_entry() {
