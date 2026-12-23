@@ -282,3 +282,21 @@ test.describe('a link of the form /map/#place-id opens that place', () => {
     await expect(page.getByTestId('card-name')).toHaveText('Angel of the North')
   })
 })
+
+test.describe('the map page has one top heading on any screen', () => {
+  for (const [name, width] of [['desktop', 1280], ['phone', 390]] as const) {
+    test(`${name}: exactly one h1, "The map", whether the layers panel is open or not`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto('/map/')
+      await waitForMap(page)
+      const h1 = page.getByRole('heading', { level: 1 })
+      await expect(h1).toHaveCount(1)
+      await expect(h1).toHaveText('The map')
+      if (width < 861) {
+        await page.getByRole('button', { name: 'Layers and search' }).click()
+        await expect(h1).toHaveCount(1)
+        await expect(h1).toBeVisible()
+      }
+    })
+  }
+})

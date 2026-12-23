@@ -49,6 +49,8 @@
     </aside>
 
     <div class="mapwrap">
+      <!-- On a phone the side panel, and its heading, is hidden until opened: this one stands in for it. -->
+      <h1 v-if="!panelOpen" class="visually-hidden phone-h1">The map</h1>
       <div id="map" ref="mapEl" role="region" aria-label="Map of places" :data-shown="total" :data-ready="ready ? 'yes' : 'no'"></div>
       <p class="mapnear" data-testid="pointer-near">To see places near a town or postcode, <a href="/#section-get">use the app</a>.</p>
       <p v-if="status" class="maploading" role="status" data-testid="status">{{ status }}</p>
