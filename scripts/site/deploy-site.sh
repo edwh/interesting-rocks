@@ -7,7 +7,8 @@
 #                                          is put in place by hand (and the web server reloaded) as a separate step.
 #
 # The host is the ssh name in IR_SITE_HOST (needed for --apply); the folder there is /var/www/interesting-rocks.
-# Run scripts/site/build-site.sh first.
+# Run scripts/site/build-site.sh first. --apply refuses a build that lacks a layer the live site has (see
+# missing-layers.mjs) unless IR_SITE_ALLOW_FEWER_LAYERS=1.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -19,7 +20,7 @@ APPLY=0
 for a in "$@"; do
 	case "$a" in
 	--apply) APPLY=1 ;;
-	-h | --help) sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+	-h | --help) sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
 	*) echo "deploy-site.sh: unknown argument $a" >&2; exit 2 ;;
 	esac
 done
@@ -121,6 +122,16 @@ echo "  sudo -u caddy caddy validate --config /etc/caddy/Caddyfile && systemctl 
 
 if [ "$APPLY" = 1 ]; then
 	echo
+	# A build that lacks a layer the live site has would take it off the site: most likely a build from a checkout
+	# without the Milestone Society's data, which is never committed (its three layers would go).
+	live=$(ssh "$HOST" "cat $DEST/map/data/layers.json 2>/dev/null" || true)
+	if [ -n "$live" ] && [ -z "${IR_SITE_ALLOW_FEWER_LAYERS:-}" ]; then
+		if ! missing=$(printf '%s' "$live" | node "$HERE/missing-layers.mjs" - "$SRC/map/data/layers.json"); then
+			echo "deploy-site.sh: the live site has layers this build lacks: $missing." >&2
+			echo "deploy-site.sh: was it built without the Milestone Society's data? Build again from a checkout that has it, or set IR_SITE_ALLOW_FEWER_LAYERS=1 to take them off the site on purpose. Nothing was copied." >&2
+			exit 1
+		fi
+	fi
 	echo "deploy-site.sh: --apply: copying"
 	ssh "$HOST" "mkdir -p $DEST"
 	"${RSYNC[@]}"
