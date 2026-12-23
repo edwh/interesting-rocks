@@ -23,6 +23,9 @@ Makefile text eol=lf
 # The app's own plugins carry the licence text (mobile/modules/licences/texts/index.json): the same bytes in every checkout.
 /LICENSE text eol=lf
 /LICENSE-ADDITIONAL-PERMISSIONS.md text eol=lf
+# The git hooks are shell scripts; the layer scripts include Python run directly.
+/.githooks/** text=auto eol=lf
+/scripts/layers/** text=auto eol=lf
 # Binaries: never converted, never diffed as text. These lines come after the folder rules so they win there.
 *.jar binary
 *.png binary
