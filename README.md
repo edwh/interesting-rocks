@@ -18,7 +18,8 @@ What is in this repository:
   and the build scripts for the app and the website.
 - `data/`: the built layers and the hosted photos.
 - `docs/app/`: the app's requirements, design decisions, reviews and release notes.
-- `index.html`, `js/`, `style.css`: the first, single-page version of the map, described below.
+- `index.html`, `js/`, `style.css`: the first, single-page version of the map, described below. It is no longer
+  published (its GitHub Pages copy was switched off on 19 Dec 2026); the website's map in `site/` replaced it.
 
 Tap a place for photos, directions and a button to mark it visited. The visited list is kept in your
 browser's local storage, so it stays on the device you used and is never sent anywhere. Each place has a
