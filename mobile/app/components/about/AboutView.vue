@@ -32,7 +32,7 @@ function tapVersion(): void {
         {{ t('about.version', { v: version }) }}
       </button>
     </div>
-    <p v-if="dataDate" class="about-data">{{ t('data.version', { date: fmtDate(dataDate, 'long') }) }}</p>
+    <p v-if="dataDate" class="about-data">{{ t('about.data', { date: fmtDate(dataDate, 'long') }) }}</p>
     <p class="about-lede">{{ t('about.lede') }}</p>
 
     <nav class="about-rows">

@@ -1131,6 +1131,7 @@
   "about.title": "About",
   "about.lede": "Land art, sculpture and odd corners of Britain. Tap a place for photos and directions, and to mark it as visited.",
   "about.version": "Version {v}",
+  "about.data": "Places from {date}",
   "about.credits": "Credits and sources",
   "about.licences": "Open-source licences",
   "about.privacy": "Privacy notice",

@@ -2764,6 +2764,7 @@ Tests:
 ```
  [<] About
  Interesting Rocks            Version 1.0.0
+ Places from 30 November 2026
  Land art, sculpture and odd corners of Britain...
  Credits and sources                    >
  Open-source licences                   >
@@ -2777,6 +2778,7 @@ Tests:
 | `title` | About |
 | `lede` | Land art, sculpture and odd corners of Britain. Tap a place for photos and directions, and to mark it as visited. |
 | `version` | Version {v} |
+| `data` | Places from {date} |
 | `credits` | Credits and sources |
 | `licences` | Open-source licences |
 | `privacy` | Privacy notice |

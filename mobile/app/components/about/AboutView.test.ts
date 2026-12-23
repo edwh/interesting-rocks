@@ -39,7 +39,7 @@ describe('AboutView', () => {
     const w = about()
     expect(w.get('[data-testid=about-version]').text()).toBe(t('about.version', { v: '1.0.0' }))
     expect(w.text()).toContain(t('about.lede'))
-    expect(w.text()).toContain(t('data.version', { date: '6 December 2026' }))
+    expect(w.text()).toContain(t('about.data', { date: '6 December 2026' }))
     const rows = w.findAll('.setting-row')
     expect(rows.map((r) => r.text())).toEqual([t('about.credits'), t('about.licences'), t('about.privacy'), t('about.source'), t('about.suggest')])
     for (const r of rows) await r.trigger('click')
