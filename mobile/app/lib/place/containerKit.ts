@@ -92,7 +92,7 @@ export function makeSource(db: FakePlacesDb, o: Partial<SourceState> = {}) {
     online: () => state.online,
     dataVersion: () => state.dataVersion,
     map: { flyTo: (point, minZoom) => moves.push({ point, minZoom }), fit: () => {} },
-    siteUrl: () => 'https://edwh.github.io/interesting-rocks/',
+    siteUrl: () => 'https://interesting-rocks.org/map/',
   }
   return { state, source, moves }
 }

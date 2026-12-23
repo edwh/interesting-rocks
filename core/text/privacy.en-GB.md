@@ -30,7 +30,7 @@ checked only a small copy of it is kept.
   those web addresses. Online map detail is on unless you switch it off in Settings; when it is off, no position or map
   area is sent.
 - When a place card opens, its photos are fetched from Wikimedia Commons or Geograph (or, for a few Geograph photos we
-  keep copies of, from GitHub Pages). Whoever serves a photo can see your internet address and which photo you asked
+  keep copies of, from our website). Whoever serves a photo can see your internet address and which photo you asked
   for.
 - The app asks our server, or the data host we use, whether there are newer places, and fetches what other people
   have said about the places on a card. It does this without you signing in, and it says which places it wants, never
