@@ -152,13 +152,6 @@ type agreeKey struct {
 	value string     // access value, or detail field + folded text
 }
 
-type candidate struct {
-	item    Item
-	review  string
-	stored  reports.Stored
-	partIdx int
-}
-
 func foldText(s string) string {
 	var b strings.Builder
 	for _, r := range strings.ToLower(s) {

@@ -582,7 +582,7 @@ func TestPhotoFlags(t *testing.T) {
 		}{
 			{map[string]any{}, 400, "reason"}, {map[string]any{"reason": "ugly"}, 422, "reason"},
 			{map[string]any{"reason": "other", "note": strings.Repeat("é", 301)}, 422, "note"},
-			{map[string]any{"reason": "other", "note": "a‮b"}, 422, "note"},
+			{map[string]any{"reason": "other", "note": "a\u202eb"}, 422, "note"},
 		} {
 			if res := flagBy(h, d[0], k, c.body); res.Status != c.status || res.Str("field") != c.field {
 				t.Errorf("%v: %d %s", c.body, res.Status, res.Raw)

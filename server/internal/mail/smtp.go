@@ -166,7 +166,7 @@ func ReadCredential(spec, credDir string) (string, error) {
 		path = filepath.Join(credDir, spec)
 	}
 	if strings.Contains(spec, "..") && !filepath.IsAbs(spec) {
-		return "", fmt.Errorf("mail: credential name %q must not contain ..", spec)
+		return "", fmt.Errorf("mail: credential name %q must not contain \"..\"", spec)
 	}
 	b, err := os.ReadFile(path)
 	if err != nil {
