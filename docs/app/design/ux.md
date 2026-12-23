@@ -3727,7 +3727,7 @@ ones (marked P). Names are in PascalCase; a test file sits beside each one.
 | `MapView` | The map, pins, clusters, my position, start point, selected pin, attribution | `select-place(id)`, `select-cluster(bounds)`, `choose-place(ids[])`, `map-moved({center,zoom,bounds})`, `map-tapped`, `pick-moved({lat,lon})`, `follow-stopped` |
 | `MapControls` | Zoom buttons, Filters, List, Locate, accuracy chip | `zoom-in`, `zoom-out`, `open-filters`, `open-list`, `locate` |
 | `MapTopBar` | Menu button and the Places near field | `open-menu` |
-| `MapPills` | Exploring pill, Offline chip, search chip, empty hint, loading pill | `stop-exploring`, `open-offline-info`, `clear-search` |
+| `MapPills` | Exploring pill, Offline chip, search chip, empty hint, "Overview map unavailable" (the loading pill is MapView's) | `stop-exploring`, `open-offline-info`, `clear-search`, `dismiss-overview`, `show-places` |
 | `PlacePin` | A pin or mini pin drawn from layer, access, visited, wanted, count, size, selected | none (the map handles taps) |
 | `ClusterBadge` | A cluster disc | none |
 | `BottomSheet` | Handle, title, close, slot; snap states | `close`, `snap(state)` |
