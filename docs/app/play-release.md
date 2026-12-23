@@ -251,6 +251,17 @@ release is built unsigned and Gradle says so.
   releases and the sign-in details; quick checks passed by 05:27; **approved and published at 05:38** ("Released on
   13 Dec 05:38"), about thirteen minutes after it was sent.
 
+- Version 0.9.0, version code 90000, 23 December 2026: **testing tracks only; production held** until the Milestone
+  Society has reviewed our use of its data (the owner, 19 December). The minimum app version and the Update screen
+  (REQ-26), approximate location explained on Locate and Which way?, the photos note when withdrawing a visit log, smaller
+  mends. Built with the advertising kit from e57a485 on which every suite had passed; bundle SHA-256
+  `21eab2fe20ada231c94f8dbf11bdf7a8680eaa45c3b13201d6150522f0048a8f`; the same place data as 0.8.0 (18 layers). On the
+  emulator the signed APK updated 0.8.0 in place, kept its mark and opened on the map, no fatal exception. Uploaded to
+  internal testing, rolled out at 10:09 UTC; added from the library to open testing and **sent to Google for review at
+  about 10:12 UTC** (one change only). Notes (en-GB): "If this version ever stops working with our server, the app now
+  says so and offers an update. With only approximate location allowed, Locate and Which way? now explain what to
+  change. Also tidier layout in a few places." The same two warnings, no devices lost.
+
 ## The sign-in link opens the app (decision I-39, from version 0.3.1)
 
 A tap on the emailed link `https://interesting-rocks.org/signin?t=...` on an Android phone that has the app opens the
@@ -274,3 +285,12 @@ the same name and notes, Save); its countries are every one the Console offers, 
 synced with it. Play refuses a second
 upload of the same version code. A build without the advertising kit must not be released while the Advertising ID
 declaration says Yes (`docs/app/ads-release.md`, "Switching them off again").
+
+### Uploading through the Play Developer API (from 23 December 2026)
+
+The firm's Play API service account (the one the owner's other app uses; its key is outside this repository) has had
+release permissions for this app since 23 December 2026 (the owner: "Can you set up the app permissions too"): view app
+information and quality, release to production and to testing tracks, manage testing tracks, policy declarations and deep
+links. So a bundle can go up with `edits.insert`, `edits.bundles.upload`, `edits.tracks.update` and `edits.commit`
+(https://developers.google.com/android-publisher/edits) instead of the Console in a browser. What may be released, and
+to which track, is still the owner's word, exactly as above.
