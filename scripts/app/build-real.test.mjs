@@ -22,9 +22,9 @@ before(() => {
 after(() => removeScratch(NAME))
 
 describe('the real data', () => {
-  test('DB-REAL-01 the real repository builds: 18 layers, the places of the baseline, one id made up, thresholds passed [REQ-05][REQ-15]', () => {
+  test('DB-REAL-01 the real repository builds: 25 layers, the places of the baseline, one id made up, thresholds passed [REQ-05][REQ-15]', () => {
     const m = result.manifest
-    assert.equal(m.counts.layers, 18)
+    assert.equal(m.counts.layers, 25)
     assert.equal(m.counts.places, baseline.places)
     assert.equal(m.repairs.idSynthesised, 1)
     assert.deepEqual(result.report.repairs.idSynthesised, ['ghostsigns: & -> h-ghostsigns-343b65a4'])
@@ -35,11 +35,11 @@ describe('the real data', () => {
     assert.equal(m.warnings.duplicatePairs, baseline.duplicatePairs)
   })
 
-  test('DB-REAL-02 the output verifies, and the sizes are those the design measured: a database of about 39 MB and a points file of 16 bytes a place [REQ-03]', () => {
+  test('DB-REAL-02 the output verifies, and the sizes are those measured: a database of about 70 MB (39 MB before the seven layers of 24 Dec 2026) and a points file of 16 bytes a place [REQ-03]', () => {
     assert.deepEqual(verifyOutput(result.outDir), [])
     const m = result.manifest
-    assert.ok(m.db.bytes > 30e6 && m.db.bytes < 50e6, `${m.db.bytes}`)
-    assert.ok(m.db.gzipBytes < 16e6, `${m.db.gzipBytes}`)
+    assert.ok(m.db.bytes > 60e6 && m.db.bytes < 80e6, `${m.db.bytes}`)
+    assert.ok(m.db.gzipBytes < 25e6, `${m.db.gzipBytes}`)
     assert.equal(m.points.bytes, 64 + 8 * PointsFile.parse(fs.readFileSync(result.files.points)).cellCount + 16 * m.counts.places)
   })
 

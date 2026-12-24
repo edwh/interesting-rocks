@@ -144,12 +144,15 @@ describe('fixture v1 groups', () => {
   })
   const photos = (r) => r.photos ?? []
 
-  test('DB-FIX-07 every layer of the real data is there, in the real order, with its tier-1 and tier-2 places [REQ-15]', () => {
+  test('DB-FIX-07 the 18 layers of the fixture are layers of the real data, in the real order, each with its tier-1 and tier-2 places [REQ-15]', () => {
+    // The fixture keeps the 18 layers it was made from; layers added to the real data since (seven on 24 Dec 2026) are
+    // held by the real-data tests (build-real.test.mjs), not copied into the fixture.
     const real = readJson(path.join(fixtureDir('v1'), '../../../../data/layers.json'))
     const mine = readJson(path.join(fixtureDir('v1'), 'data/layers.json'))
-    assert.deepEqual(mine.map((l) => l.key), real.map((l) => l.key))
+    const realKeys = real.map((l) => l.key)
+    assert.deepEqual(mine.map((l) => l.key), realKeys.filter((k) => mine.some((l) => l.key === k)))
     assert.equal(mine.length, 18)
-    for (const L of real) {
+    for (const L of real.filter((l) => mine.some((m) => m.key === l.key))) {
       for (const f of L.files) {
         const kept = rec1.filter((x) => x.key === L.key && x.tier === f.tier).length
         assert.ok(kept >= Math.min(4, f.count), `${L.key} tier ${f.tier}: ${kept} kept of ${f.count}`)

@@ -292,8 +292,9 @@ describe('the checks on the output (F-11 to F-15)', () => {
     has(rules(dir), 'F-14', /manifest.json cannot be read/)
   })
 
-  test('DB-VAL-F15 sanity sizes: a database over 60 MB, a download over 25 MB, a points file over 4 MB are refused [REQ-15]', () => {
-    has(rules(tamper({ manifest: (m) => (m.db.bytes = 61e6) })), 'F-15', /database is/)
+  test('DB-VAL-F15 sanity sizes: a database over 80 MB, a download over 25 MB, a points file over 4 MB are refused [REQ-15]', () => {
+    has(rules(tamper({ manifest: (m) => (m.db.bytes = 81e6) })), 'F-15', /database is/)
+    assert.ok(!rules(tamper({ manifest: (m) => (m.db.bytes = 79e6) })).some((f) => /database is/.test(f.message)), '79 MB is allowed')
     has(rules(tamper({ manifest: (m) => (m.db.gzipBytes = 26e6) })), 'F-15', /download/)
     has(rules(tamper({ manifest: (m) => (m.points.bytes = 4.1e6) })), 'F-15', /points file/)
   })

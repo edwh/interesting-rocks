@@ -717,7 +717,7 @@ hashed (`fold_version` is).
 | F-12 | Schema lint: `sqlite_master` text contains none of `GENERATED`, `STRICT`, `VIRTUAL`, `fts`, `rtree`, `TRIGGER`, `VIEW`; `user_version`, `application_id`, `page_size`, encoding and the journal header bytes are as in 1.1. |
 | F-13 | Points file validates (2.1) and every record matches the database. |
 | F-14 | Gzip of each file decompresses to the recorded `sha256` and the manifest sizes match the files. |
-| F-15 | Sanity sizes: database at most 60 MB, points at most 4 MB, gzip of the database at most 25 MB. |
+| F-15 | Sanity sizes: database at most 80 MB (60 MB until 24 Dec 2026, raised for the seven layers the owner asked for that day: bench marks, benches, mills, lighthouses, estate, street furniture, village curiosities; 69.7 MB then), points at most 4 MB (3.8 MB then), gzip of the database at most 25 MB (21.3 MB then). |
 | F-16 | Threshold rules against the baseline: a layer losing over 20 percent of its places; unstable ids up by over 20; exact duplicate pairs up by over 25 percent; a layer with no tier-1 place. Each passes once with `--accept`. |
 
 **Repair** (the build fixes it, counts it in `repairs`, lists the ids in the report):

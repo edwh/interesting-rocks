@@ -14,6 +14,7 @@ test('BM-WORDS-02 "ST" before a church is Saint, with the name, however long; th
   assert.equal(readable('ST JOHN THE BAPTIST CH NW ANG'), 'St John the Baptist church north-west corner')
   assert.equal(readable("ST MAGNUS'S CH S FACE"), "St Magnus's church south face")
   assert.match(readable('ST MARYS RC CHAP S SIDE'), /^St Marys Roman Catholic chapel/)
+  assert.doesNotMatch(readable('FL BR 0825 S ST THOMAS S CH E FACE'), /[\u0000-\u001f]/, 'no marker is left behind')
 })
 
 test('BM-WORDS-03 place names and years', () => {

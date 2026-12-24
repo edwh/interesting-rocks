@@ -27,7 +27,8 @@ export function readable(desc) {
     // "ST STEPHENS CH", "ST JOHN THE BAPTIST CH", "ST MARYS RC CHAP": Saint and the name up to the church; Street elsewhere
     .replace(/\bST ((?:[A-Z][A-Z'\u2019]* ){1,4}?)(?=(?:(?:RC|METH|BAPT|CONGL|PRESB|PAR|PSH|PARISH|UF|EPISC|C OF E) )?(?:CH|CHURCH|CHAP|CHAPEL|CATH)\b)/g,
       (_, n) => `\u0001St ${n.trim().toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\b(The|Of|And)\b/g, (w) => w.toLowerCase()).replace(/['\u2019]S\b/g, "'s")}\u0002 `)
-    .replace(ABBR_RE, (m) => `\u0001${WORD.get(m.replace(/\s+/g, ' '))}\u0002`)
+    // spell out the abbreviations outside what is already done (a saint's name keeps its letters)
+    .split(/(\u0001[^\u0002]*\u0002)/).map((part) => part.startsWith('\u0001') ? part : part.replace(ABBR_RE, (m) => `\u0001${WORD.get(m.replace(/\s+/g, ' '))}\u0002`)).join('')
     .replace(/(\d+(?:\.\d+)?)M\b/g, '$1 m');
   // codes such as a bracket's number "S3044" keep their capitals; "NO27" is "no. 27"
   s = s.replace(/\bNO ?(\d+)\b/g, 'no. $1').replace(/\b([A-Z]\d{3,6})\b/g, '\u0001$1\u0002');

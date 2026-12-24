@@ -167,6 +167,12 @@
    "src": "^nhle ",
    "radius": 150,
    "needs": "grade"
+  },
+  "withoutSociety": {
+   "description": "Milestones, mileposts and guide posts on old roads and turnpikes: listed ones in England from Historic England, plus others mapped in OpenStreetMap.",
+   "source": "Historic England National Heritage List (NHLE); OpenStreetMap; Wikimedia Commons",
+   "licence": "Open Government Licence v3.0 and ODbL",
+   "attribution": "Contains Historic England data © Historic England. © OpenStreetMap contributors (ODbL). Photos credited individually."
   }
  },
  {
@@ -396,7 +402,7 @@
   "family": "old",
   "color": "#6250d6",
   "ink": "#ffffff",
-  "description": "Ordnance Survey bench marks: the fundamental bench marks, the flush brackets on buildings, and the arrows cut in churches, chapels and milestones to record the height above sea level. OS stopped keeping them up decades ago, so many have gone. Trig pillars are left out.",
+  "description": "Ordnance Survey bench marks: the fundamental bench marks, the flush brackets on buildings, and the arrows cut in churches, chapels and milestones to record the height above sea level. OS stopped keeping their heights up to date decades ago, and many marks have gone with the walls they were cut in. Trig pillars are left out. Source: OS's bench mark archive (ordnancesurvey.co.uk).",
   "source": "Ordnance Survey bench mark archive",
   "licence": "Open Government Licence v3.0",
   "attribution": "Contains OS data © Crown copyright and database right (bench mark archive revised {revised}).",
@@ -504,7 +510,10 @@
    "node scripts/layers/benches/fetch.mjs"
   ],
   "color": "#eb6834",
-  "ink": "#ffffff"
+  "ink": "#ffffff",
+  "urls": {
+   "ob-": "https://openbenches.org/bench/"
+  }
  },
  {
   "key": "warmemorials",

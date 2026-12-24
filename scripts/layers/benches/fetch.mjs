@@ -40,7 +40,8 @@ for (const f of data.features) {
   const [lon, lat] = f.geometry?.coordinates || [];
   if (!(lat >= 49.8 && lat <= 61 && lon >= -10.7 && lon <= 2)) continue;
   const text = String(f.properties?.popupContent || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'");
-  const lines = text.split(/\r?\n/).map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean).map(soften);
+  // control characters (a tab, a stray byte) become spaces: the app refuses text that holds them
+  const lines = text.split(/\r?\n/).map((l) => l.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean).map(soften);
   if (!lines.length) continue;
   // The name: "In memory of <the next line>" when the inscription starts with the stock words, else its first line.
   let name;

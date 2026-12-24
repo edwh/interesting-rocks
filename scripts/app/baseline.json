@@ -1,14 +1,26 @@
 {
-  "dataVersion": "2026-11-30.3.0b88d728",
-  "duplicatePairs": 160,
+  "dataVersion": "2026-12-24.5.2e573fef",
+  "duplicatePairs": 378,
   "layers": {
     "artwork": {
       "places": 10652,
       "tier1": 2247
     },
+    "benches": {
+      "places": 39598,
+      "tier1": 1980
+    },
+    "benchmarks": {
+      "places": 22074,
+      "tier1": 9924
+    },
     "caves": {
       "places": 533,
       "tier1": 204
+    },
+    "estate": {
+      "places": 3576,
+      "tier1": 613
     },
     "follies": {
       "places": 429,
@@ -34,13 +46,21 @@
       "places": 43,
       "tier1": 43
     },
+    "lighthouses": {
+      "places": 634,
+      "tier1": 533
+    },
     "listed": {
-      "places": 60511,
-      "tier1": 13304
+      "places": 59412,
+      "tier1": 13138
     },
     "milestones": {
       "places": 4898,
       "tier1": 4424
+    },
+    "mills": {
+      "places": 1855,
+      "tier1": 672
     },
     "museums": {
       "places": 4187,
@@ -58,9 +78,17 @@
       "places": 3010,
       "tier1": 508
     },
+    "street": {
+      "places": 22680,
+      "tier1": 4524
+    },
     "trees": {
       "places": 264,
       "tier1": 76
+    },
+    "village": {
+      "places": 1472,
+      "tier1": 284
     },
     "warmemorials": {
       "places": 9832,
@@ -75,6 +103,6 @@
       "tier1": 237
     }
   },
-  "places": 119573,
-  "unstableIds": 299
+  "places": 210363,
+  "unstableIds": 417
 }

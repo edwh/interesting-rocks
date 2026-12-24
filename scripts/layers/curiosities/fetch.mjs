@@ -17,6 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { cleanArtist, fallbackArtist } from '../../app/lib/artist.mjs';
 
 const UA = { 'User-Agent': 'interesting-rocks/1.0 (+https://interesting-rocks.org/)' };
 const OUT = process.argv[2] || 'scripts/work/layers';
@@ -107,6 +108,7 @@ function titleCase(s) {
     .replace(/(\d)\s?M\b/g, '$1 m').replace(/\b([A-Z][a-z]) (\d{3,5}) (\d{3,5})\b/g, (_, g, e, n) => `${g.toUpperCase()} ${e} ${n}`)
     .replace(/\s+/g, ' ').trim();
 }
+const clean = (t) => (t == null ? t : String(t).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim() || undefined);
 const rad = (x) => (x * Math.PI) / 180;
 function metres(a, b) {
   const dLat = rad(b[0] - a[0]), dLon = rad(b[1] - a[1]);
@@ -308,7 +310,10 @@ async function photos(records) {
       const ii = pages.get(norm.get(r.file) || r.file)?.imageinfo?.[0];
       const m = ii?.extmetadata || {};
       const license = strip(m.LicenseShortName?.value), artist = strip(m.Artist?.value).slice(0, 80);
-      if (ii && FREE.test(license) && (artist || !/^CC BY/i.test(license)))
+      // the author must be a name: a CC BY photo whose author field cleans to nothing (a page's style rules, a bare
+      // address, a file name) is left out, as on every other layer (scripts/app/artist.test.mjs DB-ART-05)
+      const named = artist && cleanArtist(artist, ii?.descriptionurl) !== fallbackArtist(ii?.descriptionurl);
+      if (ii && FREE.test(license) && (named || !/^CC BY/i.test(license)))
         r.photos = [{ src: ii.thumburl || ii.url, page: ii.descriptionurl, license, artist: artist || 'Unknown', title: r.file.replace(/^File:/, '') }];
     }
     await sleep(400);
@@ -337,7 +342,8 @@ for (const [layer, recs] of byLayer) {
     // Victorian and Edward VIII post boxes are the rare ones (about 3,500 and 130 of 21,000 still in the street)
     const top = r.photos || r.wikipedia || /^(I|II\*|A)$/.test(r.grade || '') || /^(Victorian|Edward VIII) post box$/.test(r.kind);
     return {
-      name, ll: r.ll, kind: r.kind, place: r.place, about: r.about, url: r.url, grade: r.grade, access: r.access,
+      // line breaks and other control characters in OpenStreetMap's inscriptions become spaces (the app refuses them)
+      name: clean(name), ll: r.ll, kind: r.kind, place: clean(r.place), about: clean(r.about), url: r.url, grade: r.grade, access: r.access,
       tier: top ? 1 : 2, photos: r.photos || [], src: r.refs.join('; '), fetched,
     };
   });

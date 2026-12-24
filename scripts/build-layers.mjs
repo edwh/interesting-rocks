@@ -322,7 +322,11 @@ for (const layer of config) {
     fs.writeFileSync(file, JSON.stringify(layer.compact ? recs.map(r => compact(layer, { ...r })) : recs));
     files.push({ tier, file, count: recs.length });
   }
-  const { sources, ...meta } = layer;
+  // A layer with no places (the Milestone Society's own layers in a build without its records, as the app's) is left out.
+  if (!out.length) continue;
+  const { sources, withoutSociety, ...meta } = layer;
+  // The milestones layer's words name the Society; a build without its records (the app's) uses the words from before.
+  if (withoutSociety && !out.some(r => String(r.id).startsWith('mss-'))) Object.assign(meta, withoutSociety);
   // "{revised}" in a credit becomes the range of the revision dates its records carry (the Milestone Society asks that
   // the revision date of the data used is shown). The dates are not published per place.
   if (meta.attribution?.includes('{revised}')) {
@@ -364,7 +368,8 @@ for (const m of config) {
     `- Source: ${m.source}`, `- Licence: ${m.licence}`, ...(m.attribution ? [`- Attribution: ${m.attribution}`] : []),
     `- Fetch: ${[].concat(m.fetch || (m.key === 'goldsworthy' ? 'see README (scripts/sites.mjs ... scripts/curate.mjs)' : 'none')).map(c => '`' + c + '`').join(', then ')}`,
     `- Work files: ${(m.sources || [m.key]).map(k => '`scripts/work/layers/' + k + '.json`').join(', ')}`,
-    `- Built: ${built.count} places (${built.files.map(f => `tier ${f.tier}: ${f.count}`).join(', ') || 'no data yet'}), ${built.photos} with photos${built.fetched ? ', fetched ' + built.fetched : ''}`,
+    !built ? '- Built: none in this build (no source file, or no places)'
+      : `- Built: ${built.count} places (${built.files.map(f => `tier ${f.tier}: ${f.count}`).join(', ') || 'no data yet'}), ${built.photos} with photos${built.fetched ? ', fetched ' + built.fetched : ''}`,
     `- Proof of life: ${seenStats[m.key]?.seen || 0} places have a last-seen date (dated photo or OSM survey), ${seenStats[m.key]?.recent || 0} within the last 10 years`, '');
 }
 fs.writeFileSync('scripts/layers/SOURCES.md', md.join('\n'));

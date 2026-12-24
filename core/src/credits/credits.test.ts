@@ -26,7 +26,7 @@ describe('buildCredits (architecture.md 12)', () => {
   it('CU-CREDITS-02 every layer of the real manifest is credited, with an attribution and a licence, and none is missing [REQ-13]', () => {
     const real = layersJson as unknown as CreditsManifest['layers']
     const c = buildCredits({ layers: real, dataLicences: DATA_LICENCES }, [])
-    expect(c.layers).toHaveLength(18)
+    expect(c.layers).toHaveLength(25)
     expect(c.layers.map((l) => l.key)).toEqual(real.map((l) => l.key))
     for (const l of c.layers) {
       expect(l.attribution, l.key).not.toBe('')

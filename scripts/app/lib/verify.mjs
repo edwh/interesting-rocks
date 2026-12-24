@@ -12,7 +12,7 @@ import { contentHashOfDb } from './content-hash.mjs'
 import { checkGzipHeader, gunzip } from './gzip.mjs'
 import { ACCESS, APPLICATION_ID, FORBIDDEN_SCHEMA, PAGE_SIZE, POINTS_FORMAT, SCHEMA_VERSION, TABLE_NAMES } from './schema.mjs'
 
-export const LIMITS = { dbBytes: 60e6, pointsBytes: 4e6, dbGzipBytes: 25e6 }
+export const LIMITS = { dbBytes: 80e6, pointsBytes: 4e6, dbGzipBytes: 25e6 }
 
 export const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex')
 

@@ -4,8 +4,8 @@ Rewritten by `node scripts/build-layers.mjs`; do not edit by hand. To refresh a 
 Hand corrections that must survive a refresh go in `scripts/layers/overrides.json`, keyed by layer and then by the record's `src` or `id`
 (for example `{"listed": {"nhle 1234567": {"hide": true}}}`).
 
-OpenStreetMap data is read from the Geofabrik United Kingdom extract (https://download.geofabrik.de/europe/united-kingdom/united-kingdom-latest.osm.pbf), data as of 2026-11-20T21:21:21Z
-(MD5 ee2a678a96dfedc976e83d7afb272ff3), through `scripts/osm/osm_extract.py`, which keeps the tags listed in `scripts/osm/filters.txt`.
+OpenStreetMap data is read from the Geofabrik United Kingdom extract (https://download.geofabrik.de/europe/united-kingdom/united-kingdom-latest.osm.pbf), data as of 2026-12-23T21:21:27Z
+(MD5 ae043633c16ed26a47f5e0e16ed4cc70), through `scripts/osm/osm_extract.py`, which keeps the tags listed in `scripts/osm/filters.txt`.
 Refresh it with `scripts/osm/fetch-extract.sh && python3 scripts/osm/osm_extract.py build` before re-running the OSM-based layers.
 
 | Layer | Places | Highlights | Last fetched | Licence |
@@ -18,16 +18,20 @@ Refresh it with `scripts/osm/fetch-extract.sh && python3 scripts/osm/osm_extract
 | Holy wells | 316 | 51 | 2026-11-21 | CC0 and ODbL |
 | Green Men | 204 | 204 | 2026-11-21 | Per-photo licences: Commons (CC BY, CC BY-SA, CC0, public domain) and Geograph (CC BY-SA 2.0) |
 | Follies, grottoes and hill figures | 429 | 242 | 2026-11-21 | CC0 |
-| Milestones and guide posts | 25739 | 22602 | 2026-12-18 | Milestone Society data used by permission (all rights reserved); Open Government Licence v3.0 and ODbL |
-| Boundary stones and markers | 10108 | 8420 | 2026-12-18 | Milestone Society data used by permission (all rights reserved) |
-| Wayside crosses | 1917 | 1649 | 2026-12-18 | Milestone Society data used by permission (all rights reserved) |
-| Toll houses | 2082 | 1446 | 2026-12-18 | Milestone Society data used by permission (all rights reserved) |
-| Listed buildings | 60511 | 13304 | 2026-11-21 | Open Government Licence v3.0 |
+| Milestones and guide posts | 4898 | 4424 | 2026-11-21 | Open Government Licence v3.0 and ODbL |
+| Listed buildings | 59412 | 13138 | 2026-11-21 | Open Government Licence v3.0 |
+| Windmills and watermills | 1855 | 672 | 2026-12-24 | CC0; Open Government Licence v3.0; ODbL 1.0 |
+| Lighthouses | 634 | 533 | 2026-12-24 | CC0; Open Government Licence v3.0; ODbL 1.0 |
+| Dovecotes, ice houses and lime kilns | 3576 | 613 | 2026-12-24 | CC0; Open Government Licence v3.0; ODbL 1.0 |
+| Old street furniture | 22680 | 4524 | 2026-12-24 | CC0; Open Government Licence v3.0; ODbL 1.0 |
+| Village pounds, lock-ups and stocks | 1472 | 284 | 2026-12-24 | CC0; Open Government Licence v3.0; ODbL 1.0 |
+| Bench marks | 22074 | 9924 | 2026-12-24 | Open Government Licence v3.0 |
 | Notable trees | 264 | 76 | 2026-11-21 | CC0 and ODbL |
 | Caves and show mines | 533 | 204 | 2026-11-21 | CC0 and ODbL |
 | Interesting rocks | 3010 | 508 | 2026-11-21 | CC0; ODbL 1.0; Open Government Licence v3.0 |
 | Writers' places | 237 | 237 | 2026-11-21 | CC0, public domain (Open Plaques) and ODbL |
 | Plaques | 21010 | 12846 | 2026-11-21 | Public domain (Open Plaques, PDDL 1.0); CC0; ODbL 1.0 for plaques found only in OpenStreetMap |
+| Memorial benches | 39598 | 1980 | 2026-12-24 | CC BY-SA 4.0 |
 | War memorials | 9832 | 5244 | 2026-11-21 | CC0; ODbL 1.0; Open Government Licence v3.0; public domain (Open Plaques) |
 | Ghost signs | 2094 | 475 | 2026-11-30 | London positions, names and lettering used with Roy Reed's permission; photos under their own CC licences (mostly CC BY-SA) |
 | Museums and galleries | 4187 | 2166 | 2026-11-21 | ODbL 1.0; CC0 |
@@ -137,8 +141,8 @@ Milestones, mileposts, fingerposts and other waymarkers on old roads, turnpikes 
 - Attribution: Milestone data © The Milestone Society, milestonesociety.co.uk, used with permission (spreadsheets revised {revised}). Contains Historic England data © Historic England. © OpenStreetMap contributors (ODbL). Photos credited individually.
 - Fetch: `python3 -I scripts/layers/milestones-society/fetch.py scripts/work/layers scripts/work/raw/milestones-society`, then `python3 scripts/layers/milestones/run.py scripts/work/layers/milestones.json`
 - Work files: `scripts/work/layers/milestones-society.json`, `scripts/work/layers/milestones.json`
-- Built: 25739 places (tier 1: 22602, tier 2: 3137), 372 with photos, fetched 2026-12-18
-- Proof of life: 9 places have a last-seen date (dated photo or OSM survey), 3 within the last 10 years
+- Built: 4898 places (tier 1: 4424, tier 2: 474), 378 with photos, fetched 2026-11-21
+- Proof of life: 384 places have a last-seen date (dated photo or OSM survey), 191 within the last 10 years
 
 ## Boundary stones and markers (`boundarystones`)
 
@@ -149,7 +153,7 @@ Stones, posts and plates that mark parish, county and estate boundaries, and the
 - Attribution: Data © The Milestone Society, milestonesociety.co.uk, used with permission (spreadsheets revised {revised}).
 - Fetch: `none`
 - Work files: `scripts/work/layers/society-boundary.json`
-- Built: 10108 places (tier 1: 8420, tier 2: 1688), 0 with photos, fetched 2026-12-18
+- Built: none in this build (no source file, or no places)
 - Proof of life: 0 places have a last-seen date (dated photo or OSM survey), 0 within the last 10 years
 
 ## Wayside crosses (`waysidecrosses`)
@@ -161,7 +165,7 @@ Old crosses by roads and tracks, many of them medieval, from the Milestone Socie
 - Attribution: Data © The Milestone Society, milestonesociety.co.uk, used with permission (spreadsheets revised {revised}).
 - Fetch: `none`
 - Work files: `scripts/work/layers/society-crosses.json`
-- Built: 1917 places (tier 1: 1649, tier 2: 268), 0 with photos, fetched 2026-12-18
+- Built: none in this build (no source file, or no places)
 - Proof of life: 0 places have a last-seen date (dated photo or OSM survey), 0 within the last 10 years
 
 ## Toll houses (`tollhouses`)
@@ -173,7 +177,7 @@ Houses built for the keepers of turnpike gates, where travellers paid to use the
 - Attribution: Data © The Milestone Society, milestonesociety.co.uk, used with permission (spreadsheets revised {revised}).
 - Fetch: `none`
 - Work files: `scripts/work/layers/society-tollhouses.json`
-- Built: 2082 places (tier 1: 1446, tier 2: 636), 0 with photos, fetched 2026-12-18
+- Built: none in this build (no source file, or no places)
 - Proof of life: 0 places have a last-seen date (dated photo or OSM survey), 0 within the last 10 years
 
 ## Listed buildings (`listed`)
@@ -185,7 +189,79 @@ Grade I and II* listed buildings in England; Category A and B in Scotland; Grade
 - Attribution: Contains Historic England data © Historic England. Contains Historic Environment Scotland data © Crown copyright and database right. Designated Historic Asset GIS Data, The Welsh Historic Environment Service (Cadw), licensed under the Open Government Licence v3.0. Contains OS data © Crown copyright and database right.
 - Fetch: `node scripts/layers/listed-england/fetch.mjs scripts/work/layers/listed-england.json`, then `python3 scripts/layers/listed-scotland/fetch.py scripts/work/layers/listed-scotland.json scripts/work/raw/listed-scotland`, then `python3 scripts/layers/listed-wales/fetch.py scripts/work/layers/listed-wales.json scripts/work/raw/listed-wales`
 - Work files: `scripts/work/layers/listed-england.json`, `scripts/work/layers/listed-scotland.json`, `scripts/work/layers/listed-wales.json`
-- Built: 60511 places (tier 1: 13304, tier 2: 47207), 0 with photos, fetched 2026-11-21
+- Built: 59412 places (tier 1: 13138, tier 2: 46274), 0 with photos, fetched 2026-11-21
+- Proof of life: 0 places have a last-seen date (dated photo or OSM survey), 0 within the last 10 years
+
+## Windmills and watermills (`mills`)
+
+Windmills (tower, post and smock mills) and watermills, standing or restored: from Wikidata, the lists of listed buildings and OpenStreetMap.
+
+- Source: Wikidata; Historic England, Historic Environment Scotland and Cadw lists of listed buildings; OpenStreetMap; Wikimedia Commons
+- Licence: CC0; Open Government Licence v3.0; ODbL 1.0
+- Attribution: Wikidata (CC0). Contains Historic England data © Historic England, Historic Environment Scotland and Cadw data (Open Government Licence). © OpenStreetMap contributors (ODbL). Photos credited individually.
+- Fetch: `node scripts/layers/curiosities/fetch.mjs`
+- Work files: `scripts/work/layers/mills.json`
+- Built: 1855 places (tier 1: 672, tier 2: 1183), 604 with photos, fetched 2026-12-24
+- Proof of life: 15 places have a last-seen date (dated photo or OSM survey), 4 within the last 10 years
+
+## Lighthouses (`lighthouses`)
+
+Lighthouses round the coast and on rivers and harbours, working or long out of use.
+
+- Source: Wikidata; Historic England, Historic Environment Scotland and Cadw lists of listed buildings; OpenStreetMap; Wikimedia Commons
+- Licence: CC0; Open Government Licence v3.0; ODbL 1.0
+- Attribution: Wikidata (CC0). Contains Historic England data © Historic England, Historic Environment Scotland and Cadw data (Open Government Licence). © OpenStreetMap contributors (ODbL). Photos credited individually.
+- Fetch: `node scripts/layers/curiosities/fetch.mjs`
+- Work files: `scripts/work/layers/lighthouses.json`
+- Built: 634 places (tier 1: 533, tier 2: 101), 529 with photos, fetched 2026-12-24
+- Proof of life: 9 places have a last-seen date (dated photo or OSM survey), 3 within the last 10 years
+
+## Dovecotes, ice houses and lime kilns (`estate`)
+
+Buildings of the old estate and farm: dovecotes, ice houses and lime kilns.
+
+- Source: Wikidata; Historic England, Historic Environment Scotland and Cadw lists of listed buildings; OpenStreetMap; Wikimedia Commons
+- Licence: CC0; Open Government Licence v3.0; ODbL 1.0
+- Attribution: Wikidata (CC0). Contains Historic England data © Historic England, Historic Environment Scotland and Cadw data (Open Government Licence). © OpenStreetMap contributors (ODbL). Photos credited individually.
+- Fetch: `node scripts/layers/curiosities/fetch.mjs`
+- Work files: `scripts/work/layers/estate.json`
+- Built: 3576 places (tier 1: 613, tier 2: 2963), 497 with photos, fetched 2026-12-24
+- Proof of life: 4 places have a last-seen date (dated photo or OSM survey), 1 within the last 10 years
+
+## Old street furniture (`street`)
+
+Post boxes from before 1952 (Victoria to George VI), drinking fountains, horse troughs and sundials.
+
+- Source: Wikidata; Historic England, Historic Environment Scotland and Cadw lists of listed buildings; OpenStreetMap; Wikimedia Commons
+- Licence: CC0; Open Government Licence v3.0; ODbL 1.0
+- Attribution: Wikidata (CC0). Contains Historic England data © Historic England, Historic Environment Scotland and Cadw data (Open Government Licence). © OpenStreetMap contributors (ODbL). Photos credited individually.
+- Fetch: `node scripts/layers/curiosities/fetch.mjs`
+- Work files: `scripts/work/layers/street.json`
+- Built: 22680 places (tier 1: 4524, tier 2: 18156), 882 with photos, fetched 2026-12-24
+- Proof of life: 3351 places have a last-seen date (dated photo or OSM survey), 3186 within the last 10 years
+
+## Village pounds, lock-ups and stocks (`village`)
+
+Pinfolds and village pounds for stray animals, lock-ups, stocks and whipping posts, village pumps, holloways and turf mazes.
+
+- Source: Wikidata; Historic England, Historic Environment Scotland and Cadw lists of listed buildings; OpenStreetMap; Wikimedia Commons
+- Licence: CC0; Open Government Licence v3.0; ODbL 1.0
+- Attribution: Wikidata (CC0). Contains Historic England data © Historic England, Historic Environment Scotland and Cadw data (Open Government Licence). © OpenStreetMap contributors (ODbL). Photos credited individually.
+- Fetch: `node scripts/layers/curiosities/fetch.mjs`
+- Work files: `scripts/work/layers/village.json`
+- Built: 1472 places (tier 1: 284, tier 2: 1188), 276 with photos, fetched 2026-12-24
+- Proof of life: 2 places have a last-seen date (dated photo or OSM survey), 0 within the last 10 years
+
+## Bench marks (`benchmarks`)
+
+Ordnance Survey bench marks: the fundamental bench marks, the flush brackets on buildings, and the arrows cut in churches, chapels and milestones to record the height above sea level. OS stopped keeping their heights up to date decades ago, and many marks have gone with the walls they were cut in. Trig pillars are left out. Source: OS's bench mark archive (ordnancesurvey.co.uk).
+
+- Source: Ordnance Survey bench mark archive
+- Licence: Open Government Licence v3.0
+- Attribution: Contains OS data © Crown copyright and database right (bench mark archive revised {revised}).
+- Fetch: `node scripts/layers/benchmarks/fetch.mjs`
+- Work files: `scripts/work/layers/benchmarks.json`
+- Built: 22074 places (tier 1: 9924, tier 2: 12150), 0 with photos, fetched 2026-12-24
 - Proof of life: 0 places have a last-seen date (dated photo or OSM survey), 0 within the last 10 years
 
 ## Notable trees (`trees`)
@@ -248,6 +324,18 @@ Blue, green and other commemorative plaques. Highlights are blue plaques and pla
 - Built: 21010 places (tier 1: 12846, tier 2: 8164), 4245 with photos, fetched 2026-11-21
 - Proof of life: 4366 places have a last-seen date (dated photo or OSM survey), 3049 within the last 10 years
 
+## Memorial benches (`benches`)
+
+Memorial benches and their inscriptions, recorded by OpenBenches. Each links to its page there, with its photos.
+
+- Source: OpenBenches (openbenches.org)
+- Licence: CC BY-SA 4.0
+- Attribution: Inscriptions and positions from OpenBenches, by Terence Eden, Elizabeth Eden and contributors (CC BY-SA 4.0).
+- Fetch: `node scripts/layers/benches/fetch.mjs`
+- Work files: `scripts/work/layers/benches.json`
+- Built: 39598 places (tier 1: 1980, tier 2: 37618), 0 with photos, fetched 2026-12-24
+- Proof of life: 0 places have a last-seen date (dated photo or OSM survey), 0 within the last 10 years
+
 ## War memorials (`warmemorials`)
 
 Cenotaphs, crosses, statues, plaques and rolls of honour remembering those who died in war. Highlights have a photo or a Wikipedia article.
@@ -258,7 +346,7 @@ Cenotaphs, crosses, statues, plaques and rolls of honour remembering those who d
 - Fetch: `scripts/osm/fetch-extract.sh && python3 scripts/osm/osm_extract.py build`, then `node scripts/layers/warmemorials/fetch.mjs`
 - Work files: `scripts/work/layers/warmemorials-wd.json`, `scripts/work/layers/warmemorials-osm.json`
 - Built: 9832 places (tier 1: 5244, tier 2: 4588), 5192 with photos, fetched 2026-11-21
-- Proof of life: 5119 places have a last-seen date (dated photo or OSM survey), 1572 within the last 10 years
+- Proof of life: 5120 places have a last-seen date (dated photo or OSM survey), 1573 within the last 10 years
 
 ## Ghost signs (`ghostsigns`)
 
@@ -282,4 +370,4 @@ Museums and public galleries mapped in OpenStreetMap, with photos and Wikipedia 
 - Fetch: `scripts/osm/fetch-extract.sh && python3 scripts/osm/osm_extract.py build`, then `node scripts/layers/museums/fetch.mjs`
 - Work files: `scripts/work/layers/museums.json`
 - Built: 4187 places (tier 1: 2166, tier 2: 2021), 1482 with photos, fetched 2026-11-21
-- Proof of life: 1814 places have a last-seen date (dated photo or OSM survey), 953 within the last 10 years
+- Proof of life: 1821 places have a last-seen date (dated photo or OSM survey), 962 within the last 10 years

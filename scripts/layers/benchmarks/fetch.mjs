@@ -8,7 +8,7 @@
 //   - the cut marks on churches, chapels and milestones;
 //   - nothing in or on a trig pillar, and none of the other 480,000 cut marks, bolts and rivets on walls and rocks.
 // OS stopped maintaining these heights decades ago, and many marks have gone with the walls they were cut in: each card
-// says when the mark was last checked.
+// says when the mark was last checked, and the layer's description says the rest (not repeated on 22,000 cards).
 // The file is downloaded again only when OS says it changed (If-Modified-Since); its Last-Modified date is the revision.
 // Usage: node scripts/layers/benchmarks/fetch.mjs [output] [raw dir]
 //        (defaults scripts/work/layers/benchmarks.json, scripts/work/raw/benchmarks)
@@ -98,10 +98,8 @@ for (const line of lines.slice(1)) {
     name,
     ll: [+lat.toFixed(5), +lon.toFixed(5)],
     kind,
-    about: `${readable(desc)}.${facts ? ' ' + facts[0].toUpperCase() + facts.slice(1) + '.' : ''} OS no longer keeps these heights up to date, and the mark may have gone.`,
+    about: `${readable(desc)}.${facts ? ' ' + facts[0].toUpperCase() + facts.slice(1) + '.' : ''}`,
     year: levelled || undefined,
-    grid: `${ng} ${e} ${n}`,
-    url: PAGE,
     access: 'unknown',
     tier,
     src: `osbm ${ng}${e}${n}`,
