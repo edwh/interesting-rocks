@@ -262,6 +262,18 @@ release is built unsigned and Gradle says so.
   says so and offers an update. With only approximate location allowed, Locate and Which way? now explain what to
   change. Also tidier layout in a few places." The same two warnings, no devices lost.
 
+- Version 0.10.0, version code 100000, 24 December 2026 (the owner: "Deploy apps too now"): the seven new layers (bench
+  marks, memorial benches, mills, lighthouses, estate buildings, old street furniture, village curiosities; data revision
+  5, 25 layers and 210,363 places, without the Milestone Society's records), and the place card's Hide <layer>, one
+  Directions button and no Show on map. Built with the advertising kit from 351d108; bundle SHA-256
+  `a0c0e45568d4cef08d56b7621da64a9111a68c4ba482f1a8c60a240a6d716cea` (49 MB; the APK 107 MB, the database 69.7 MB). On the
+  emulator it updated 0.9.0 in place, kept its mark, opened on the map with "16 of 25" layers on, no fatal exception.
+  **First release through the Play Developer API** (scripts in the private notes): one edit, internal testing, open
+  testing (beta) and production at 100%, the same name and notes, committed and so sent to Google at 14:21 UTC. Notes
+  (en-GB): "Seven new layers: Ordnance Survey bench marks, memorial benches, windmills and watermills, lighthouses,
+  dovecotes and ice houses, old post boxes and street furniture, and village pounds, lock-ups and stocks. A place card can
+  now hide its layer, and Directions offers the arrow or your maps app."
+
 ## The sign-in link opens the app (decision I-39, from version 0.3.1)
 
 A tap on the emailed link `https://interesting-rocks.org/signin?t=...` on an Android phone that has the app opens the
