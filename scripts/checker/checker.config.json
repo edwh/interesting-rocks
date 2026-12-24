@@ -71,6 +71,9 @@
   { "name": "warmemorials", "commands": ["node scripts/layers/warmemorials/fetch.mjs"], "writes": ["warmemorials-wd", "warmemorials-osm"], "osm": true, "intervalDays": 7 },
   { "name": "ghostsigns", "commands": ["python3 -I scripts/layers/ghostsigns/run.py scripts/work/layers/ghostsigns.json"], "writes": ["ghostsigns"], "intervalDays": 7 },
   { "name": "ghostsigns-london", "commands": ["python3 -I scripts/layers/ghostsigns/london.py"], "writes": ["ghostsigns-london"], "reads": ["ghostsigns"], "intervalDays": 7 },
-  { "name": "museums", "commands": ["node scripts/layers/museums/fetch.mjs"], "writes": ["museums"], "osm": true, "intervalDays": 7 }
+  { "name": "museums", "commands": ["node scripts/layers/museums/fetch.mjs"], "writes": ["museums"], "osm": true, "intervalDays": 7 },
+  { "name": "curiosities", "commands": ["node scripts/layers/curiosities/fetch.mjs"], "writes": ["mills", "lighthouses", "estate", "street", "village"], "osm": true, "intervalDays": 28 },
+  { "name": "benchmarks", "commands": ["node scripts/layers/benchmarks/fetch.mjs"], "writes": ["benchmarks"], "intervalDays": 28 },
+  { "name": "benches", "commands": ["node scripts/layers/benches/fetch.mjs"], "writes": ["benches"], "intervalDays": 7 }
  ]
 }

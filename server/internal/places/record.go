@@ -23,8 +23,8 @@ import (
 // OpenLayers are the layers a person may propose a place into, in the data's order; ClosedLayers the others. Both
 // are core/fixtures/places/open-layers.json (a test holds them to it). The reviewer may accept into any of them.
 var (
-	OpenLayers   = []string{"artwork", "prehistoric", "wells", "greenman", "follies", "milestones", "trees", "caves", "rocks", "plaques", "warmemorials", "ghostsigns", "museums"}
-	ClosedLayers = []string{"goldsworthy", "gormley", "landart", "writers", "listed", "boundarystones", "waysidecrosses", "tollhouses"}
+	OpenLayers   = []string{"artwork", "prehistoric", "wells", "greenman", "follies", "milestones", "mills", "lighthouses", "estate", "street", "village", "trees", "caves", "rocks", "plaques", "warmemorials", "ghostsigns", "museums"}
+	ClosedLayers = []string{"goldsworthy", "gormley", "landart", "writers", "listed", "boundarystones", "waysidecrosses", "tollhouses", "benchmarks", "benches"}
 )
 
 // IsOpen is true for a layer open to proposals.

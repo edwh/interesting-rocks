@@ -163,7 +163,11 @@
   "dedupeRadius": 50,
   "dedupeAnyName": true,
   "dedupePhotos": true,
-  "dedupeWide": { "src": "^nhle ", "radius": 150, "needs": "grade" }
+  "dedupeWide": {
+   "src": "^nhle ",
+   "radius": 150,
+   "needs": "grade"
+  }
  },
  {
   "key": "boundarystones",
@@ -256,6 +260,154 @@
   "family": "listed"
  },
  {
+  "key": "mills",
+  "name": "Windmills and watermills",
+  "icon": "windmill",
+  "family": "old",
+  "color": "#6250d6",
+  "ink": "#ffffff",
+  "description": "Windmills (tower, post and smock mills) and watermills, standing or restored: from Wikidata, the lists of listed buildings and OpenStreetMap.",
+  "source": "Wikidata; Historic England, Historic Environment Scotland and Cadw lists of listed buildings; OpenStreetMap; Wikimedia Commons",
+  "licence": "CC0; Open Government Licence v3.0; ODbL 1.0",
+  "attribution": "Wikidata (CC0). Contains Historic England data © Historic England, Historic Environment Scotland and Cadw data (Open Government Licence). © OpenStreetMap contributors (ODbL). Photos credited individually.",
+  "compact": true,
+  "defaultOn": false,
+  "defaultAccess": "unknown",
+  "fetch": [
+   "node scripts/layers/curiosities/fetch.mjs"
+  ],
+  "claims": {
+   "from": [
+    "listed"
+   ],
+   "name": "^(?:(?!\\s(?:with|including|incorporating|and)\\s).)*?\\b(?:wind ?mill|tower mill|post mill|smock mill|water ?mill|corn mill)\\b(?!\\s+(?:cottages?|farm(?:house)?|house|houses|inn|hotel|lane|street|road|hall|rooms?|works|barn|villa|terrace|close|keepers?'?|yard|place|row|court|lodge|bungalow|mews|chambers)\\b)",
+   "refs": false,
+   "why": "a listed building whose name says it is one of these (before any \"with\", \"including\" or \"and\", and not the name of a house or farm) moves here, so that it shows once"
+  }
+ },
+ {
+  "key": "lighthouses",
+  "name": "Lighthouses",
+  "icon": "lighthouse",
+  "family": "old",
+  "color": "#6250d6",
+  "ink": "#ffffff",
+  "description": "Lighthouses round the coast and on rivers and harbours, working or long out of use.",
+  "source": "Wikidata; Historic England, Historic Environment Scotland and Cadw lists of listed buildings; OpenStreetMap; Wikimedia Commons",
+  "licence": "CC0; Open Government Licence v3.0; ODbL 1.0",
+  "attribution": "Wikidata (CC0). Contains Historic England data © Historic England, Historic Environment Scotland and Cadw data (Open Government Licence). © OpenStreetMap contributors (ODbL). Photos credited individually.",
+  "compact": true,
+  "defaultOn": false,
+  "defaultAccess": "unknown",
+  "fetch": [
+   "node scripts/layers/curiosities/fetch.mjs"
+  ],
+  "claims": {
+   "from": [
+    "listed"
+   ],
+   "name": "^(?:(?!\\s(?:with|including|incorporating|and)\\s).)*?\\blighthouses?\\b(?!\\s+(?:cottages?|farm(?:house)?|house|houses|inn|hotel|lane|street|road|hall|rooms?|works|barn|villa|terrace|close|keepers?'?|yard|place|row|court|lodge|bungalow|mews|chambers)\\b)",
+   "refs": false,
+   "why": "a listed building whose name says it is one of these (before any \"with\", \"including\" or \"and\", and not the name of a house or farm) moves here, so that it shows once"
+  }
+ },
+ {
+  "key": "estate",
+  "name": "Dovecotes, ice houses and lime kilns",
+  "icon": "dovecote",
+  "family": "old",
+  "color": "#6250d6",
+  "ink": "#ffffff",
+  "description": "Buildings of the old estate and farm: dovecotes, ice houses and lime kilns.",
+  "source": "Wikidata; Historic England, Historic Environment Scotland and Cadw lists of listed buildings; OpenStreetMap; Wikimedia Commons",
+  "licence": "CC0; Open Government Licence v3.0; ODbL 1.0",
+  "attribution": "Wikidata (CC0). Contains Historic England data © Historic England, Historic Environment Scotland and Cadw data (Open Government Licence). © OpenStreetMap contributors (ODbL). Photos credited individually.",
+  "compact": true,
+  "defaultOn": false,
+  "defaultAccess": "unknown",
+  "fetch": [
+   "node scripts/layers/curiosities/fetch.mjs"
+  ],
+  "claims": {
+   "from": [
+    "listed"
+   ],
+   "name": "^(?:(?!\\s(?:with|including|incorporating|and)\\s).)*?\\b(?:dove ?cote|dovecot|doocot|pigeon house|columbarium|ice ?house|ice well|lime ?kilns?)\\b(?!\\s+(?:cottages?|farm(?:house)?|house|houses|inn|hotel|lane|street|road|hall|rooms?|works|barn|villa|terrace|close|keepers?'?|yard|place|row|court|lodge|bungalow|mews|chambers)\\b)",
+   "refs": false,
+   "why": "a listed building whose name says it is one of these (before any \"with\", \"including\" or \"and\", and not the name of a house or farm) moves here, so that it shows once"
+  }
+ },
+ {
+  "key": "street",
+  "name": "Old street furniture",
+  "icon": "postbox",
+  "family": "old",
+  "color": "#6250d6",
+  "ink": "#ffffff",
+  "description": "Post boxes from before 1952 (Victoria to George VI), drinking fountains, horse troughs and sundials.",
+  "source": "Wikidata; Historic England, Historic Environment Scotland and Cadw lists of listed buildings; OpenStreetMap; Wikimedia Commons",
+  "licence": "CC0; Open Government Licence v3.0; ODbL 1.0",
+  "attribution": "Wikidata (CC0). Contains Historic England data © Historic England, Historic Environment Scotland and Cadw data (Open Government Licence). © OpenStreetMap contributors (ODbL). Photos credited individually.",
+  "compact": true,
+  "defaultOn": false,
+  "defaultAccess": "open",
+  "fetch": [
+   "node scripts/layers/curiosities/fetch.mjs"
+  ],
+  "claims": {
+   "from": [
+    "listed"
+   ],
+   "name": "^(?:(?!\\s(?:with|including|incorporating|and)\\s).)*?\\b(?:pillar box|wall box|lamp box|letter ?box|post ?box|drinking fountains?|(?:horse|cattle|water|drinking) troughs?|sundials?)\\b(?!\\s+(?:cottages?|farm(?:house)?|house|houses|inn|hotel|lane|street|road|hall|rooms?|works|barn|villa|terrace|close|keepers?'?|yard|place|row|court|lodge|bungalow|mews|chambers)\\b)",
+   "refs": false,
+   "why": "a listed building whose name says it is one of these (before any \"with\", \"including\" or \"and\", and not the name of a house or farm) moves here, so that it shows once"
+  }
+ },
+ {
+  "key": "village",
+  "name": "Village pounds, lock-ups and stocks",
+  "icon": "pump",
+  "family": "old",
+  "color": "#6250d6",
+  "ink": "#ffffff",
+  "description": "Pinfolds and village pounds for stray animals, lock-ups, stocks and whipping posts, village pumps, holloways and turf mazes.",
+  "source": "Wikidata; Historic England, Historic Environment Scotland and Cadw lists of listed buildings; OpenStreetMap; Wikimedia Commons",
+  "licence": "CC0; Open Government Licence v3.0; ODbL 1.0",
+  "attribution": "Wikidata (CC0). Contains Historic England data © Historic England, Historic Environment Scotland and Cadw data (Open Government Licence). © OpenStreetMap contributors (ODbL). Photos credited individually.",
+  "compact": true,
+  "defaultOn": false,
+  "defaultAccess": "open",
+  "fetch": [
+   "node scripts/layers/curiosities/fetch.mjs"
+  ],
+  "claims": {
+   "from": [
+    "listed"
+   ],
+   "name": "^(?:(?!\\s(?:with|including|incorporating|and)\\s).)*?\\b(?:pinfold|(?:village|parish|animal|cattle) pound|lock-? ?up|blind house|stocks|whipping post|(?:village|parish|town) pump|mizmaze|turf maze)\\b(?!\\s+(?:cottages?|farm(?:house)?|house|houses|inn|hotel|lane|street|road|hall|rooms?|works|barn|villa|terrace|close|keepers?'?|yard|place|row|court|lodge|bungalow|mews|chambers)\\b)",
+   "refs": false,
+   "why": "a listed building whose name says it is one of these (before any \"with\", \"including\" or \"and\", and not the name of a house or farm) moves here, so that it shows once"
+  }
+ },
+ {
+  "key": "benchmarks",
+  "name": "Bench marks",
+  "icon": "benchmark",
+  "family": "old",
+  "color": "#6250d6",
+  "ink": "#ffffff",
+  "description": "Ordnance Survey bench marks: the fundamental bench marks, the flush brackets on buildings, and the arrows cut in churches, chapels and milestones to record the height above sea level. OS stopped keeping them up decades ago, so many have gone. Trig pillars are left out.",
+  "source": "Ordnance Survey bench mark archive",
+  "licence": "Open Government Licence v3.0",
+  "attribution": "Contains OS data © Crown copyright and database right (bench mark archive revised {revised}).",
+  "compact": true,
+  "defaultOn": false,
+  "defaultAccess": "unknown",
+  "fetch": [
+   "node scripts/layers/benchmarks/fetch.mjs"
+  ]
+ },
+ {
   "key": "trees",
   "name": "Notable trees",
   "icon": "tree",
@@ -337,6 +489,24 @@
   }
  },
  {
+  "key": "benches",
+  "name": "Memorial benches",
+  "icon": "bench",
+  "family": "people",
+  "description": "Memorial benches and their inscriptions, recorded by OpenBenches. Each links to its page there, with its photos.",
+  "source": "OpenBenches (openbenches.org)",
+  "licence": "CC BY-SA 4.0",
+  "attribution": "Inscriptions and positions from OpenBenches, by Terence Eden, Elizabeth Eden and contributors (CC BY-SA 4.0).",
+  "compact": true,
+  "defaultOn": false,
+  "defaultAccess": "open",
+  "fetch": [
+   "node scripts/layers/benches/fetch.mjs"
+  ],
+  "color": "#eb6834",
+  "ink": "#ffffff"
+ },
+ {
   "key": "warmemorials",
   "name": "War memorials",
   "icon": "poppy",
@@ -352,7 +522,11 @@
    "warmemorials-osm"
   ],
   "claims": {
-   "from": ["artwork", "listed", "plaques"],
+   "from": [
+    "artwork",
+    "listed",
+    "plaques"
+   ],
    "name": "\\b(war memorial|cenotaph|roll of hono(u)?r|memorial to the fallen)\\b"
   },
   "dedupe": "near",

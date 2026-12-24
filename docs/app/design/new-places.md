@@ -49,7 +49,7 @@ sources stop at these coasts; one reviewer cannot check places abroad. Widening 
      (asking first if anything was typed), opens that place's card and shows the snackbar `propose.same_snack`: the
      person logs a visit there, where "the pin is in the wrong place" already exists. An own proposal in the list reads
      `near_mine` and opens its own card. With none: `near_none`. The list the person saw is sent as `nearby`.
-   - **Which layer**: rows of the 13 open layers (section 3.3), grouped by family in the data's order, each with its
+   - **Which layer**: rows of the 18 open layers (section 3.3), grouped by family in the data's order, each with its
      pin glyph, name and the layer's one-line description from the data, and last "I am not sure" (`layer_unsure`).
      Under them `layer_closed`. One must be chosen (not sure counts).
    - **Name** (2 to 120 characters after trimming, at least one letter, no control characters, no `://`, `www.` or
@@ -137,13 +137,13 @@ the phone (made on another phone) is inserted as `sent` with the body E40 return
 
 ### 3.3 Which layers are open
 
-| Open to proposals (13) | Closed (8), and why |
+| Open to proposals (18) | Closed (10), and why |
 |---|---|
-| `artwork`, `prehistoric`, `wells`, `greenman`, `follies`, `milestones`, `trees`, `caves`, `rocks`, `plaques`, `warmemorials`, `ghostsigns`, `museums` | `goldsworthy`, `gormley`: one artist's works, kept by hand. `landart`, `writers`: curated collections with their own criteria (a sculpture goes in Public art, a plaque to a writer in Plaques). `listed`: a building is listed by the official register, not by a person. `boundarystones`, `waysidecrosses`, `tollhouses`: the Milestone Society's own records, used by permission (added 19 Dec 2026). |
+| `artwork`, `prehistoric`, `wells`, `greenman`, `follies`, `milestones`, `mills`, `lighthouses`, `estate`, `street`, `village` (the last five added 24 Dec 2026), `trees`, `caves`, `rocks`, `plaques`, `warmemorials`, `ghostsigns`, `museums` | `goldsworthy`, `gormley`: one artist's works, kept by hand. `landart`, `writers`: curated collections with their own criteria (a sculpture goes in Public art, a plaque to a writer in Plaques). `listed`: a building is listed by the official register, not by a person. `boundarystones`, `waysidecrosses`, `tollhouses`: the Milestone Society's own records, used by permission (added 19 Dec 2026). `benchmarks`: Ordnance Survey's own archive. `benches`: OpenBenches' records; a new bench is added there and arrives with the next refresh (both added 24 Dec 2026). |
 
 The list is one shared fixture, `core/fixtures/places/open-layers.json`, read by the app and the server; a test fails
 when a key is not in `scripts/layers.config.json` or a layer of the config is in neither list. The reviewer may accept
-into any of the 21, closed ones included.
+into any of the 28, closed ones included.
 
 ### 3.4 Before and after acceptance
 

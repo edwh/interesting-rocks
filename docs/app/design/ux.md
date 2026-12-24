@@ -3289,6 +3289,11 @@ box the bar shows `pick.out_of_area` and Use this position is disabled. Back fro
 | `what.greenman` | A Green Man carving, in a church or on another building. |
 | `what.follies` | Follies, garden grottoes and chalk or turf hill figures. |
 | `what.milestones` | Milestones, mileposts and old guide posts by a road. |
+| `what.mills` | Windmills and watermills, working, restored or ruined. |
+| `what.lighthouses` | Lighthouses on the coast, a river or a harbour, lit or not. |
+| `what.estate` | Dovecotes, ice houses and lime kilns. |
+| `what.street` | Post boxes from before 1952, old drinking fountains, horse troughs and sundials. |
+| `what.village` | Village pounds and pinfolds, lock-ups, stocks, old village pumps, holloways and turf mazes. |
 | `what.trees` | Named, ancient or otherwise notable trees. |
 | `what.caves` | Show caves and show mines, and named caves and potholes. |
 | `what.rocks` | Glacial erratics, tors, natural arches, sea stacks, limestone pavements, fossil sites and other geology worth a look. |

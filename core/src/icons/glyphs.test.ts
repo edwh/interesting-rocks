@@ -16,8 +16,8 @@ function parts(svg: string): string[] {
 }
 
 describe('glyph data (WEB-062)', () => {
-  it('CU-ICON-01 there are 24 glyphs, 18 of them named by the manifest [REQ-04]', () => {
-    expect(glyphNames()).toHaveLength(24)
+  it('CU-ICON-01 there are 31 glyphs, 18 of them named by the manifest [REQ-04]', () => {
+    expect(glyphNames()).toHaveLength(31)
     const used = new Set((layersJson as { icon: string }[]).map((l) => l.icon))
     expect(used.size).toBe(18)
     for (const name of used) expect(GLYPHS[name], name).toBeDefined()

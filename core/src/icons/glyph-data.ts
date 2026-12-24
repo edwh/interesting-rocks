@@ -120,4 +120,39 @@ export const GLYPHS: Readonly<Record<string, readonly GlyphShape[]>> = {
     { tag: 'rect', x: 2.7, y: 7.1, width: 1.4, height: 1.5, fill: 'cut' },
     { tag: 'rect', x: 7.45, y: 5, width: 1.5, height: 1.4, fill: 'cut' },
   ],
+  // Drawn on 24 December 2026 for the layers of bench marks, memorial benches, mills, lighthouses, estate buildings,
+  // old street furniture and village curiosities.
+  benchmark: [
+    { tag: 'path', d: 'M2 2.6h8M6 4.2 3.2 10.6M6 4.2v6.4M6 4.2l2.8 6.4', fill: 'none', stroke: 'ink', strokeWidth: 1.5, linecap: 'round' },
+  ],
+  bench: [
+    { tag: 'rect', x: 1.6, y: 2.2, width: 8.8, height: 2.2, rx: 0.5, fill: 'ink' },
+    { tag: 'rect', x: 1, y: 6.2, width: 10, height: 1.6, rx: 0.5, fill: 'ink' },
+    { tag: 'path', d: 'M2.8 4.2v6.6M9.2 4.2v6.6', fill: 'none', stroke: 'ink', strokeWidth: 1.3, linecap: 'round' },
+  ],
+  windmill: [
+    { tag: 'path', d: 'M4.3 11 5.1 6.2h1.8l.8 4.8z', fill: 'ink' },
+    { tag: 'path', d: 'M2.3 1.5 9.7 8.9M9.7 1.5 2.3 8.9', fill: 'none', stroke: 'ink', strokeWidth: 1.3, linecap: 'round' },
+  ],
+  lighthouse: [
+    { tag: 'path', d: 'M4.1 11 5 4.4h2l.9 6.6z', fill: 'ink' },
+    { tag: 'rect', x: 4.7, y: 1.6, width: 2.6, height: 2, rx: 0.4, fill: 'ink' },
+    { tag: 'path', d: 'M1.4 2.6h2M8.6 2.6h2', fill: 'none', stroke: 'ink', strokeWidth: 1.2, linecap: 'round' },
+    { tag: 'path', d: 'M4.8 7.6h2.4', stroke: 'cut', strokeWidth: 1 },
+  ],
+  dovecote: [
+    { tag: 'path', d: 'M2.4 11V5.6L6 2.2l3.6 3.4V11z', fill: 'ink' },
+    { tag: 'circle', cx: 4.6, cy: 6.4, r: 0.75, fill: 'cut' },
+    { tag: 'circle', cx: 7.4, cy: 6.4, r: 0.75, fill: 'cut' },
+    { tag: 'circle', cx: 6, cy: 8.8, r: 0.75, fill: 'cut' },
+  ],
+  postbox: [
+    { tag: 'path', d: 'M3.8 10V3.8a2.2 2.2 0 0 1 4.4 0V10z', fill: 'ink' },
+    { tag: 'path', d: 'M2.8 10.8h6.4M3.2 3.2h5.6', fill: 'none', stroke: 'ink', strokeWidth: 1.2, linecap: 'round' },
+    { tag: 'path', d: 'M4.9 5.4h2.2', stroke: 'cut', strokeWidth: 0.9 },
+  ],
+  pump: [
+    { tag: 'rect', x: 4, y: 3.6, width: 2.6, height: 7.4, fill: 'ink' },
+    { tag: 'path', d: 'M3.4 3.2h3.8M6.6 4.6l3.6-2.4M4 6.2H2.2v1.6', fill: 'none', stroke: 'ink', strokeWidth: 1.3, linecap: 'round' },
+  ],
 }

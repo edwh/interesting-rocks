@@ -14,3 +14,8 @@ nwr/artwork_subject                # Green Man carvings
 nwr/tourism=artwork                # public art
 nwr/tourism=museum,gallery         # museums and galleries
 named:nwr/natural=tree             # notable trees (only named ones: there are millions of street trees)
+nwr/man_made=windmill,watermill,lighthouse,dovecote   # mills, lighthouses, dovecotes
+nwr/amenity=post_box                # old street furniture: pillar boxes with a royal cypher before 1952
+nwr/man_made=sundial                # old street furniture: sundials
+nwr/amenity=watering_place          # old street furniture: horse troughs
+nwr/holloway                        # village curiosities: holloways (sunken lanes)

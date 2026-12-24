@@ -197,7 +197,9 @@ function load(layer, withApp = false) {
 // to. A place is claimed when its name matches, or when one of the layer's own sources has the same record.
 const claimed = {};
 const claimRules = config.filter(l => l.claims).map(l => ({
-  to: l.key, from: new Set(l.claims.from), re: new RegExp(l.claims.name, 'i'), refs: new Set(load(l).flatMap(refsOf)),
+  // "refs": false claims by name only: a list entry can be a whole building that merely includes what the layer holds
+  // (a house listed "with sundial"), so sharing its number with the sundial is not enough to move the house.
+  to: l.key, from: new Set(l.claims.from), re: new RegExp(l.claims.name, 'i'), refs: l.claims.refs === false ? new Set() : new Set(load(l).flatMap(refsOf)),
 }));
 const claimCount = {};
 function claimFor(key, r) {
@@ -221,7 +223,8 @@ function compact(layer, r) {
 for (const layer of config) {
   const out = [];
   const fix = overrides[layer.key] || {};
-  const seenInLayer = (layer.sources || []).length > 1 ? withinLayerDedupe(layer) : () => null;
+  // several sources, or places claimed from another layer, can hold the same place twice
+  const seenInLayer = (layer.sources || []).length > 1 || layer.claims ? withinLayerDedupe(layer) : () => null;
   const builtFrom = new Map(); // a kept record -> the record written out, so a dropped copy's photos can join it
   let appCount = 0;
   for (const raw of load(layer, true)) {

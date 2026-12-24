@@ -1,7 +1,7 @@
 {
   "format": 1,
   "about": "Which layers a person may propose a new place into (new-places.md section 3.3, decision I-32): read by the app (the form's layer rows, S-26) and by the server (E39 refuses any other layer with 422 layer_closed; proposals.json). `open` is in the order of scripts/layers.config.json; `closed` gives each closed layer with its reason. Every key is a layer of scripts/layers.config.json and every layer of it is in exactly one of the two lists (DB-PLACE-05, scripts/app/open-layers.test.mjs). The reviewer may still accept a proposal into any layer, closed ones included.",
-  "open": ["artwork", "prehistoric", "wells", "greenman", "follies", "milestones", "trees", "caves", "rocks", "plaques", "warmemorials", "ghostsigns", "museums"],
+  "open": ["artwork", "prehistoric", "wells", "greenman", "follies", "milestones", "mills", "lighthouses", "estate", "street", "village", "trees", "caves", "rocks", "plaques", "warmemorials", "ghostsigns", "museums"],
   "closed": {
     "goldsworthy": "one artist's works, kept by hand",
     "gormley": "one artist's works, kept by hand",
@@ -10,6 +10,8 @@
     "listed": "a building is listed by the official register, not by a person",
     "boundarystones": "the Milestone Society's own records, used by permission",
     "waysidecrosses": "the Milestone Society's own records, used by permission",
-    "tollhouses": "the Milestone Society's own records, used by permission"
+    "tollhouses": "the Milestone Society's own records, used by permission",
+    "benchmarks": "Ordnance Survey's own archive of its bench marks",
+    "benches": "OpenBenches' records: a new bench is added there, and comes here with the next refresh"
   }
 }

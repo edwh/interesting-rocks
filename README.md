@@ -131,18 +131,20 @@ every layer that is on, and on each place card).
 
 | Source | Licence | Used for |
 |---|---|---|
-| Wikidata | CC0 | Gormley, land art, public art, prehistoric sites, wells, follies, trees, caves, rocks, writers, plaques, war memorials, museum photos and links |
+| Wikidata | CC0 | Gormley, land art, public art, prehistoric sites, wells, follies, trees, caves, rocks, writers, plaques, war memorials, museum photos and links; mills, lighthouses, dovecotes, ice houses, lime kilns, old street furniture and village curiosities |
 | OpenStreetMap (Geofabrik extract) | ODbL, © OpenStreetMap contributors | Gormley and land art positions; public art, prehistoric sites, wells, trees, caves, rocks, milestones, plaques, war memorials, museums and galleries mapped in OSM; map tiles |
 | NatureScot, Natural Resources Wales | Open Government Licence v3.0 | Geological Conservation Review sites (rocks) |
 | Natural England | Open Government Licence v3.0 | Limestone Pavement Orders (rocks) |
 | postcodes.io (OS Open Names, ONS, Royal Mail) | Open Government Licence v3.0; Royal Mail data © Royal Mail | "Places near" search |
 | Open Plaques | Public domain (PDDL 1.0) | Plaques |
-| Historic England (NHLE) | Open Government Licence v3.0 | Listed buildings, England |
+| Historic England (NHLE) | Open Government Licence v3.0 | Listed buildings, England; listed mills, lighthouses, estate buildings, street furniture and village curiosities |
 | Historic Environment Scotland | Open Government Licence v3.0 | Listed buildings, Scotland |
 | Cadw | Open Government Licence v3.0 | Listed buildings, Wales |
 | Wikimedia Commons | Per photo: CC BY, CC BY-SA, CC0 or public domain | Photos; ghost-sign and Green Man positions |
 | Geograph | CC BY-SA 2.0 | Photos: a few copies hosted in `data/photos/geograph`; on the website, the photos linked from Milestone Society records are shown from Geograph's own servers, with Geograph's permission (email, 19 Dec 2026) |
 | The Milestone Society | Used with permission (18 Dec 2026): non-profit use, credited, with the data's revision date | Milestones, fingerposts, boundary stones, wayside crosses and toll houses. The data is not in this repository: `scripts/layers/milestones-society/fetch.py` downloads it, and git hooks (`make hooks`) refuse a commit or a push that would add it |
+| Ordnance Survey bench mark archive | Open Government Licence v3.0; "Contains OS data © Crown copyright and database right" | Bench marks: fundamental bench marks, flush brackets, and cut marks on churches, chapels and milestones (trig pillars left out) |
+| OpenBenches (Terence Eden, Elizabeth Eden and contributors) | CC BY-SA 4.0, so that layer is shared on the same terms | Memorial benches and their inscriptions; each links to its page there (its photos are not copied) |
 | London Ghost Signs map (Roy Reed) | Used with permission (email, 25 Nov 2026); his photos are not used | London ghost sign positions, names, lettering and status |
 | Interesting Rocks users | CC0 1.0 | Places added through the app (checked before publication; `scripts/layers/app-places.json`) |
 
