@@ -167,7 +167,7 @@ it. A side panel is 384 px wide (a phone's width, which every sheet is made for)
 of the frame to its bottom above the advertisement; it is not modal: no scrim, no handle, the map beside it stays
 usable (a pin tapped changes the card in the panel, a tap on empty map still closes the card), and the search bar,
 the map's controls, its credit and chips, the banners and the snackbar keep clear of it. A place brought into view
-(Show on map, the card's own pin, following) goes to the middle of the part of the map beside the panel. The drawer
+(the card's own pin, following) goes to the middle of the part of the map beside the panel. The drawer
 and the column are modal and dim the map a little. Nothing a phone shows is hidden. (REQ-03, REQ-04)
 
 | Thing | Narrow (a phone) | Wide |
@@ -175,7 +175,6 @@ and the column are modal and dim the map a little. Nothing a phone shows is hidd
 | Place card, List, Layers and filters, "Which place?" | Sheet across the bottom | Side panel at the left, the map usable beside it |
 | Menu | Sheet | Drawer at the left, 320 px, modal |
 | Welcome sheet | Sheet | Card in the middle, 34rem at most, modal |
-| Show on map (card) | Closes the card, centres the place | Keeps the card, centres the place beside it |
 | Routes (Settings, About, Nearby alerts, Your places, My reports, Sign in, Account and the rest) | Full screen | Full screen, heading and body a column of 40rem in the middle |
 | Log a visit, Which way? | Full height | Full height, a column of 40rem in the middle |
 | Photo viewer, pick-a-position cross | Full screen | Full screen (the bar under the cross a column of 34rem) |
@@ -979,8 +978,8 @@ to act. Opened by a pin, a list row, a link, a search result or a notification.
  Data: Wikidata (CC0); © OpenStreetMap...
  [ Mark as visited                     ]
  [ Want to visit                       ]
- [ Which way?     ] [ Directions       ]
- [ Show on map    ] [ More info        ]
+ [ Directions     ] [ More info        ]
+ [ Hide Andy Goldsworthy              ]
  Couldn't find it, or spotted a problem?
  YOUR REPORTS ON THIS PLACE
  Found it · Condition: Fair   Sent
@@ -1064,11 +1063,13 @@ half height and 42 % at full height. (one-handed use, `WEB-070`)
 | `signin_note` | You need a free account to mark places. These buttons take you to sign in first. |
 | `noserver_note` | Marking places isn't switched on in this copy of the app. |
 | `log` | Couldn't find it, or spotted a problem? |
-| `way` | Which way? |
 | `dir` | Directions |
+| `dir_body` | Which way? points an arrow at the place and shows how far it is, even with no signal. Your maps app plans a route there. |
+| `dir_way` | Which way? |
+| `dir_maps` | Open maps app |
 | `dir_none` | No maps app found, so the coordinates have been copied instead. |
-| `zoom` | Show on map |
 | `more` | More info |
+| `hide` | Hide {layer} |
 | `more_offline` | You're offline. This link needs a connection. |
 | `mine.head` | Your reports on this place |
 | `mine.all` | All my reports |
@@ -1110,7 +1111,7 @@ seen, Grid ref, Lat long, Source), the "Data:" line, actions, Your reports.
 
 | Rule | Value |
 |---|---|
-| Distance chip | Shown only when there is a position fix: "420 yd north-east" with a chevron; opens Which way? (S-10). With no fix the chip is absent and Which way? still works from its button. |
+| Distance chip | Shown only when there is a position fix: "420 yd north-east" with a chevron; opens Which way? (S-10). With no fix the chip is absent and Which way? is still reached through Directions. |
 | Access row | The label from S-05, including "Access not recorded". |
 | Last seen | Evidence newest first: the person's own visit (wins when it is the same day or later than the data's), a dated photo, an OSM survey date, else "No dated evidence yet"; " · may have changed since" in `--limited-text` when the year is more than 10 below this year (a 2015 date in 2026) (`WEB-075`). |
 | Source row | Links built from `src`, `wikidata` and the id; repeats collapse to "OpenStreetMap (2)"; internal strings are cleaned at build; anything else is shown as text (`WEB-077`, `BUG-020`). Links open in the system browser. |
@@ -1118,8 +1119,9 @@ seen, Grid ref, Lat long, Source), the "Data:" line, actions, Your reports.
 | Mark as visited | One tap marks today (local date) and opens the visit flow over the card (S-12a, decision I-70); no snackbar. Once visited, the done row also has "Add photos or info" (`visit.more`), which opens the flow again. Below the buttons, the link `log` ("Couldn't find it, or spotted a problem?") opens the whole Log a visit form (S-12). Tapping the done button removes the visit, with `visit.removed` and Undo (`BUG-019`). "Change date" opens the native date picker (not after today). Needs the person signed in (decision I-25); signed in it works offline and is also sent in the background. (REQ-09) |
 | Want to visit | A toggle (`aria-pressed`), gold border when on, with a snackbar. Signed in only, as Mark as visited. |
 | Signed out (I-25) | Mark as visited, Want to visit and Log a visit stay visible, with `signin_note` above them. A tap on any of them goes to the sign-in screen (S-14) with the reason; when the person comes back signed in, the mark is made (or Log a visit opens); back without signing in, nothing is written. Marks already on the phone from before the rule are shown as usual, and changing one also asks for sign-in. In a copy with no server address the line is `noserver_note` and the buttons do nothing. |
-| Directions | A `geo:` link to the phone's maps app with the place's position and name. |
-| Show on map | Closes the card, centres the map at zoom 15 (`WEB-078`). On a wide window the card stays beside the map and the place is centred in the part beside it (section 1.5). |
+| Directions | One button for both ways of getting there (Edward, 24 Dec 2026: "Which way and directions - these feel like the same"). It opens a dialog over the card: title `dir`, the line `dir_body`, and `dir_way` (Which way?, S-10), `dir_maps` (a `geo:` link to the phone's maps app with the place's position and name; `dir_none` when there is none) and `common.cancel`. The card stays underneath. |
+| Hide | `hide` with the layer's name mid-sentence ("Hide holy wells"; a name whose second word has a capital keeps its capitals: "Hide Andy Goldsworthy"). Shown while the layer is on. It switches the layer off, closes the card and shows `list.layer_off` with Undo, as the list heading's switch does (Edward, 24 Dec 2026: "decide I'm not interested in that category, I can filter out easily"). Full width when it is alone on its row. |
+| Show on map | Not on the card since 24 December 2026: the card leaves the map and the place's pin in view above it (D-UX-27), or beside it on a wide window ("there's already a map in the modal"). Which way? keeps its own Show on map (S-10), which closes Which way? and the card at any width and centres the map at zoom 15 (`WEB-078`). |
 | More info | Only when a link exists; opens the system browser; refuses with `more_offline` when offline. |
 | Photos | At most four. Swipe or the arrow buttons move between them and wrap round. Tapping the photo opens the viewer (S-09). Photos load only when online; each is credited with author link, licence link and host (`WEB-071`). Offline the block shows `photo_offline` and the credit text still shows from the database. A slow photo shows `photo_loading`; a failed one `photo_failed` with Try again. Geograph copies resolve against the public site's address. (REQ-03, REQ-13) |
 | Layer off | The pin is drawn as "selected" even if its layer is off. |
@@ -3046,7 +3048,7 @@ Tests:
 | Kind | Rule |
 |---|---|
 | Snackbar | One at a time, queued; bottom, above the controls; 5 seconds, or 12 seconds when it has an action (Undo, Log a visit, Update now); dismissed early by a swipe; `role=status`. |
-| Dialog | Modal, centred, max 320 px wide; the safe choice is on the left, the destructive one on the right in `--danger`; Back is cancel; focus starts on the title and returns to what opened it. |
+| Dialog | Modal, centred, max 320 px wide; the safe choice is on the left, the destructive one on the right in `--danger`; with three choices (Directions, Keep this report for later?) they stand one above the other at the right, the main choice first and Cancel last, for the eye and for focus alike; Back is cancel; focus starts on the title and returns to what opened it. |
 | Error | Plain words, what happened and what to do, never a raw message such as "Failed to fetch"; a "Show details" link reveals the technical text for people who want to copy it. |
 | Offline | Never a blocking message. The Offline chip (S-03) explains once; each feature that needs a connection says so where it is used. A snackbar `net.back_online` appears when the connection returns after being lost for over a minute. |
 

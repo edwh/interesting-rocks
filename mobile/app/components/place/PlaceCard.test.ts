@@ -33,9 +33,9 @@ function model(over: Partial<Parameters<typeof buildCard>[0]> = {}, card = sampl
   })
 }
 
-function show(m: CardModel, chip: DistanceChip | null = null, slots: Record<string, string> = {}) {
+function show(m: CardModel, chip: DistanceChip | null = null, slots: Record<string, string> = {}, hideLabel: string | null = null) {
   const w = mount(PlaceCard, {
-    props: { model: m, chip, today: '2026-12-09' },
+    props: { model: m, chip, today: '2026-12-09', hideLabel },
     slots,
     global: { plugins: [kit.pinia], provide: { [SERVICES_KEY as symbol]: kit.services } },
   })
@@ -85,14 +85,13 @@ describe('PlaceCard', () => {
     const w = show(model())
     await w.get('[data-testid=card-visit-mark]').trigger('click')
     await w.get('[data-testid=card-want]').trigger('click')
-    await w.get('[data-testid=card-way]').trigger('click')
     await w.get('[data-testid=card-directions]').trigger('click')
-    await w.get('[data-testid=card-zoom]').trigger('click')
     expect(w.emitted('mark')).toEqual([['wd-q123']])
     expect(w.emitted('want')).toEqual([['wd-q123', true]])
-    expect(w.emitted('open-way')).toEqual([['wd-q123']])
     expect(w.emitted('directions')).toEqual([['wd-q123']])
-    expect(w.emitted('show-on-map')).toEqual([['wd-q123']])
+    // One Directions button (24 Dec 2026): no separate Which way? and no Show on map on the card.
+    for (const gone of ['card-way', 'card-zoom']) expect(w.find(`[data-testid=${gone}]`).exists()).toBe(false)
+    expect(w.get('[data-testid=card-directions]').attributes('aria-haspopup')).toBe('dialog')
     const done = show(model({ visitedOn: '2026-12-05' }))
     expect(done.get('[data-testid=card-visit-done]').text()).toBe(t('card.visit.done', { date: '5 Dec 2026' }))
     await done.get('[data-testid=card-visit-done]').trigger('click')
@@ -124,12 +123,22 @@ describe('PlaceCard', () => {
     expect(w.emitted('open-way')).toEqual([['wd-q123']])
   })
 
+  it('CT-CARD-05b Hide shows only with its words, raises hide with the place id, and stands last [REQ-04]', async () => {
+    expect(show(model()).find('[data-testid=card-hide]').exists()).toBe(false)
+    const w = show(model(), null, {}, 'Hide holy wells')
+    const hide = w.get('[data-testid=card-hide]')
+    expect(hide.text()).toBe('Hide holy wells')
+    expect(w.findAll('[data-testid=card-actions] > button').at(-1)?.attributes('data-testid')).toBe('card-hide')
+    await hide.trigger('click')
+    expect(w.emitted('hide')).toEqual([['wd-q123']])
+  })
+
   it('CT-CARD-08 a place that left the map shows the removed line and only the two marks [REQ-09]', () => {
     const m = buildRemovedCard({ snap: { placeId: 'old-1', name: 'Lost cairn', layer: 'old' }, layerName: 'Old', layerColor: '#000000', layerIcon: 'cairn', visitedOn: null, wanted: false })
     const w = show(m, distanceChip({ lat: 54, lon: -3 }, { lat5: 5400000, lon5: -300000 }, 'mi'))
     expect(w.get('[data-testid=card-removed]').text()).toBe(t('card.removed'))
     expect(w.find('[data-testid=card-chip]').exists()).toBe(false)
-    for (const id of ['card-way', 'card-directions', 'card-zoom', 'card-more']) expect(w.find(`[data-testid=${id}]`).exists()).toBe(false)
+    for (const id of ['card-directions', 'card-more', 'card-hide']) expect(w.find(`[data-testid=${id}]`).exists()).toBe(false)
     expect(w.find('[data-testid=card-visit-mark]').exists()).toBe(true)
     expect(w.find('[data-testid=card-want]').exists()).toBe(true)
   })

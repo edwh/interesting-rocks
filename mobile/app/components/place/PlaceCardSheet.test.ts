@@ -3,9 +3,9 @@ import { flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { LAYER } from '@rocks/core/nav'
 import { t } from '@rocks/core/text'
-import { IPAD_LANDSCAPE, PHONE, setWindowSize } from '~/lib/layoutTestkit'
 import { makeContainerApp } from '~/lib/place/containerKit'
 import { sampleCard } from '~/lib/place/testkit'
+import { useFiltersStore } from '~/stores/filters'
 import { useUiStore } from '~/stores/ui'
 import PlaceCardSheet from './PlaceCardSheet.vue'
 
@@ -95,31 +95,55 @@ describe('PlaceCardSheet', () => {
     expect(ui.layers[1]?.props).toEqual({ placeId: 'wd-q123', index: 0 })
   })
 
-  it('CT-CARDSHEET-07 Directions goes through the links port; with no maps app the coordinates are copied [REQ-06]', async () => {
+  it('CT-CARDSHEET-07 Directions asks which kind over the card; Open maps app goes through the links port [REQ-06]', async () => {
     const { app, w } = await open()
     await w.get('[data-testid=card-directions]').trigger('click')
+    const ui = useUiStore()
+    expect(ui.dialog).toMatchObject({ title: t('card.dir'), body: t('card.dir_body'), confirmLabel: t('card.dir_maps'), thirdLabel: t('card.dir_way'), cancelLabel: t('common.cancel') })
+    ui.answerDialog('confirm')
     await flushPromises()
     expect(app.fakes.links.directionsFor).toEqual([{ lat: 54.45123, lon: -2.99871, name: 'Sheepfold at Rydal' }])
+    expect(w.emitted('close')).toBeUndefined()
   })
 
-  it('CT-CARDSHEET-08 Show on map asks the map to centre at zoom 15 and closes the card [REQ-03]', async () => {
+  it('CT-CARDSHEET-07b Directions, then Which way? opens the arrow screen over the card; Cancel does nothing [REQ-06]', async () => {
     const { app, w } = await open()
-    await w.get('[data-testid=card-zoom]').trigger('click')
-    expect(app.moves).toEqual([{ point: [54.45123, -2.99871], minZoom: 15 }])
-    expect(w.emitted('close')).toHaveLength(1)
+    const ui = useUiStore()
+    await w.get('[data-testid=card-directions]').trigger('click')
+    ui.answerDialog('cancel')
+    await flushPromises()
+    expect(ui.layers.map((l) => l.kind)).toEqual([])
+    expect(app.fakes.links.directionsFor).toEqual([])
+    await w.get('[data-testid=card-directions]').trigger('click')
+    ui.answerDialog('third')
+    await flushPromises()
+    expect(ui.layers.map((l) => l.kind)).toEqual([LAYER.WAY])
+    expect(ui.layers[0]?.props).toEqual({ placeId: 'wd-q123' })
+    expect(app.fakes.links.directionsFor).toEqual([])
+    expect(w.emitted('close')).toBeUndefined()
   })
 
-  it('CT-WIDE-11 on a wide window Show on map keeps the card open beside the map and asks the map to centre the place [REQ-03]', async () => {
-    setWindowSize(IPAD_LANDSCAPE)
-    try {
-      const { app, w } = await open()
-      expect(w.get('[data-testid=layer-card]').attributes('data-shape')).toBe('side')
-      await w.get('[data-testid=card-zoom]').trigger('click')
-      expect(app.moves).toEqual([{ point: [54.45123, -2.99871], minZoom: 15 }])
-      expect(w.emitted('close')).toBeUndefined()
-    } finally {
-      setWindowSize(PHONE)
-    }
+  it('CT-CARDSHEET-08 Hide switches the place\'s layer off, closes the card and offers Undo; the card has no Show on map [REQ-04]', async () => {
+    const { w } = await open()
+    expect(w.find('[data-testid=card-zoom]').exists()).toBe(false)
+    const filters = useFiltersStore()
+    const layer = { key: 'sheepfolds', defaultOn: true }
+    expect(filters.layerOn(layer)).toBe(true)
+    expect(w.get('[data-testid=card-hide]').text()).toBe(t('card.hide', { layer: 'sheepfolds' }))
+    await w.get('[data-testid=card-hide]').trigger('click')
+    expect(filters.layerOn(layer)).toBe(false)
+    expect(w.emitted('close')).toHaveLength(1)
+    const ui = useUiStore()
+    expect(ui.currentToast?.text).toBe(t('list.layer_off', { layer: 'Sheepfolds' }))
+    ui.currentToast?.onAction?.()
+    expect(filters.layerOn(layer)).toBe(true)
+  })
+
+  it('CT-CARDSHEET-08b with the layer already off, the card has no Hide button [REQ-04]', async () => {
+    const { w } = await open()
+    useFiltersStore().setLayer('sheepfolds', false)
+    await flushPromises()
+    expect(w.find('[data-testid=card-hide]').exists()).toBe(false)
   })
 
   it('CT-CARDSHEET-09 More info opens the link online, and says it needs a connection offline [REQ-03]', async () => {
@@ -151,7 +175,7 @@ describe('PlaceCardSheet', () => {
     await flushPromises()
     expect(w.get('h2').text()).toBe('Lost cairn')
     expect(w.get('[data-testid=card-removed]').text()).toBe(t('card.removed'))
-    expect(w.find('[data-testid=card-zoom]').exists()).toBe(false)
+    for (const gone of ['card-directions', 'card-hide', 'card-zoom']) expect(w.find(`[data-testid=${gone}]`).exists()).toBe(false)
     expect(w.get('[data-testid=card-visit-done]').text()).toContain('1 Oct 2026')
     await w.get('[data-testid=card-want]').trigger('click')
     await flushPromises()

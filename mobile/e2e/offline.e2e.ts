@@ -100,7 +100,7 @@ test.describe('with the network off', () => {
     // network off (that browser test waits for the sign-in harness; CT-CARDSHEET-04 holds it).
     await expect(testid(page, 'card-want')).toBeVisible()
     await expect(testid(page, 'card-signin-note')).toBeVisible()
-    await expect(testid(page, 'card-way')).toBeVisible()
+    await expect(testid(page, 'card-directions')).toBeVisible()
     expect(await leftThePhone(page, net)).toEqual([])
   })
 
@@ -113,7 +113,8 @@ test.describe('with the network off', () => {
     await testid(page, 'list-search').fill('angel')
     await testid(page, 'place-row-angel-of-the-north').click()
     await expect(testid(page, 'card-chip')).toHaveText(/^0\.[56] mi north$/)
-    await testid(page, 'card-way').click()
+    await testid(page, 'card-directions').click()
+    await testid(page, 'dialog-third').click()
     await expect(testid(page, 'way-distance')).toHaveText(/^0\.[56] mi$/)
     await expect(testid(page, 'way-direction')).toHaveText('north')
     await expectCleanText(page, 'Which way?')

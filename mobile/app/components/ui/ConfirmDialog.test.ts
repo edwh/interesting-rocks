@@ -51,6 +51,13 @@ describe('ConfirmDialog', () => {
     expect(buttons[buttons.length - 1]?.classes()).toContain('btn-danger')
   })
 
+  it('CT-DIALOG-03b three choices stand one above the other: the main one first, Cancel last, in the same order for focus [REQ-03]', () => {
+    const w = open({ thirdLabel: 'Which way?', confirmLabel: 'Open maps app' })
+    expect(w.get('.dialog-actions').classes()).toContain('stacked')
+    expect(w.findAll('.dialog-actions button').map((b) => b.attributes('data-testid'))).toEqual(['dialog-confirm', 'dialog-third', 'dialog-cancel'])
+    expect(open().get('.dialog-actions').classes()).not.toContain('stacked')
+  })
+
   it('CT-DIALOG-04 it is a modal alert dialog named by its title [REQ-03]', () => {
     const w = open()
     const d = w.get('[role=alertdialog]')

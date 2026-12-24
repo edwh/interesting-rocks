@@ -42,8 +42,7 @@ const emit = defineEmits<{ way: []; directions: []; remove: []; 'send-again': []
       <button v-if="view.action === 'send_again'" type="button" class="act primary" data-testid="myplace-send-again" :disabled="busy" @click="emit('send-again')">
         {{ t('propose.send_again') }}
       </button>
-      <button type="button" class="act" data-testid="card-way" @click="emit('way')">{{ t('card.way') }}</button>
-      <button type="button" class="act" data-testid="card-directions" @click="emit('directions')">{{ t('card.dir') }}</button>
+      <button type="button" class="act wide" data-testid="card-directions" aria-haspopup="dialog" @click="emit('directions')">{{ t('card.dir') }}</button>
       <button type="button" class="act remove" data-testid="myplace-remove" :disabled="busy" @click="emit('remove')">{{ t('place_mine.remove') }}</button>
     </div>
   </article>
@@ -81,5 +80,6 @@ const emit = defineEmits<{ way: []; directions: []; remove: []; 'send-again': []
 }
 .act.primary { grid-column: 1 / -1; border: 0; background: var(--ink); color: var(--panel); font-weight: 600; }
 .act.remove { grid-column: 1 / -1; color: var(--danger); }
+.act.wide { grid-column: 1 / -1; }
 .act:disabled { opacity: 0.55; }
 </style>

@@ -108,7 +108,8 @@ test.describe('pick mode moves the map', () => {
     for (let i = 0; i < 3 && (await testid(page, 'sheet-close').count()) > 0; i++) await closeSheet(page)
     await testid(page, 'map-locate').click()
     await openCardFromList(page, { search: 'wookey', id: place.id })
-    await testid(page, 'card-way').click()
+    await testid(page, 'card-directions').click()
+    await testid(page, 'dialog-third').click()
     // On arrival "Mark as visited" marks and opens the visit flow (decision I-70); the photos step, if shown, is skipped.
     await expect(testid(page, 'way-visit')).toBeVisible({ timeout: 20_000 })
     await testid(page, 'way-visit').click()

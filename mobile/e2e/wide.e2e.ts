@@ -109,16 +109,8 @@ for (const size of SIZES) {
       expect((await box(sheet(page, 'card'))).width).toBeCloseTo(SIDE, 0)
       await shoot(page, `${size.label}-card`)
 
-      // Show on map: the card stays and the place is in the middle of the map beside it.
-      await testid(page, 'card-zoom').click()
-      await expect.poll(async () => (await mapView(page)).zoom).toBeGreaterThanOrEqual(15)
-      await expect(testid(page, 'layer-card')).toBeVisible()
-      await expect
-        .poll(async () => {
-          const v = await mapView(page)
-          return Math.round((ANGEL.lon - v.lon) / lonPerPx(v.zoom))
-        })
-        .toBe(SIDE / 2)
+      // The card has no Show on map (24 Dec 2026): the map is in view beside it.
+      await expect(testid(page, 'card-zoom')).toHaveCount(0)
 
       // The map is still usable with the card open: the search chip, a zoom button, and a pin tapped beside the panel
       // opens its card (the words searched leave only their place drawn: the chip takes them away first).
@@ -255,7 +247,8 @@ test.describe('the other screens on a wide window', () => {
     await expect(testid(page, 'layer-menu')).toHaveCount(0)
 
     await openCardFromList(page, { search: 'angel', id: 'angel-of-the-north' })
-    await testid(page, 'card-way').click()
+    await testid(page, 'card-directions').click()
+    await testid(page, 'dialog-third').click()
     // The explanation before asking for the position: a dialog of its own size, in the middle.
     const dialog = await box(testid(page, 'dialog'))
     expect(dialog.width).toBeLessThanOrEqual(320)
@@ -319,8 +312,12 @@ test.describe('a phone\'s window', () => {
     await expect(testid(page, 'list-count').first()).toContainText(/match/)
     await testid(page, 'place-row-angel-of-the-north').click()
     await expect(testid(page, 'layer-card')).toHaveAttribute('data-shape', 'sheet')
-    // Show on map closes the card on a phone and centres the place on the whole map.
-    await testid(page, 'card-zoom').click()
+    // Which way?'s Show on map closes it and the card, and centres the place on the whole map. Location is allowed first,
+    // so that Which way? opens without its explainer (BE-WAY-05 covers that).
+    await page.context().grantPermissions(['geolocation'])
+    await testid(page, 'card-directions').click()
+    await testid(page, 'dialog-third').click()
+    await testid(page, 'way-map').click()
     await expect(testid(page, 'layer-card')).toHaveCount(0)
     await expect.poll(async () => Math.abs((await mapView(page)).lon - ANGEL.lon) < 1e-4).toBe(true)
     await testid(page, 'map-menu').click()

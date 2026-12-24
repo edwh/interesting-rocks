@@ -107,7 +107,7 @@ export const useFiltersStore = defineStore('filters', () => {
     dropUndo()
     change(setAllLayers(filters.value, layers, on))
   }
-  /** The list heading's switch: off, with an Undo that lasts and survives the list closing (WEB-016). */
+  /** The list heading's switch, and the place card's Hide: off, with an Undo that lasts and survives the list or card closing (WEB-016). */
   function layerOffFromList(key: string, name: string): void {
     dropUndo()
     change(setLayerOn(filters.value, key, false))

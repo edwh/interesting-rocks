@@ -36,7 +36,10 @@ test.describe('the place card actions', () => {
     await startOnMap(page)
     await openAngel(page)
 
+    // One Directions button (ux.md S-08): it asks Which way? or the maps app.
     await testid(page, 'card-directions').click()
+    await expect(testid(page, 'dialog')).toContainText('Your maps app plans a route there.')
+    await testid(page, 'dialog-confirm').click()
     await expect.poll(() => opened(page)).toHaveLength(1)
     // In a browser the maps app is OpenStreetMap at the place; on the phone it is a geo: link (the phone adapter).
     expect((await opened(page))[0]).toEqual([
@@ -55,10 +58,11 @@ test.describe('the place card actions', () => {
     expect(await opened(page)).toHaveLength(2)
     // Directions hands the place to the maps app, which has its own cache; it works offline.
     await testid(page, 'card-directions').click()
+    await testid(page, 'dialog-confirm').click()
     await expect.poll(() => opened(page)).toHaveLength(3)
   })
 
-  test('BE-CARD-04 the coordinates are copied, and Show on map closes the card and centres the map on the place at zoom 15 [REQ-03]', async ({ page, context }) => {
+  test('BE-CARD-04 the coordinates are copied; the card has no Show on map, and Which way?\'s own closes the card and centres the map on the place at zoom 15 [REQ-03]', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
     await controlNetwork(context)
     await startOnMap(page)
@@ -68,7 +72,10 @@ test.describe('the place card actions', () => {
     await expect(testid(page, 'snackbar')).toContainText('Coordinates copied.')
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('54.91412, -1.58952')
 
-    await testid(page, 'card-zoom').click()
+    await expect(testid(page, 'card-zoom')).toHaveCount(0)
+    await testid(page, 'card-directions').click()
+    await testid(page, 'dialog-third').click()
+    await testid(page, 'way-map').click()
     await expect(testid(page, 'layer-card')).toHaveCount(0)
     await expect.poll(async () => (await mapView(page)).zoom).toBe(15)
     const v = await mapView(page)
@@ -78,6 +85,21 @@ test.describe('the place card actions', () => {
     await expect
       .poll(async () => (await drawn(page)).items.some((i) => i.kind === 'place' && Math.abs(i.lat - ANGEL.lat) < 1e-3 && Math.abs(i.lon - ANGEL.lon) < 1e-3))
       .toBe(true)
+  })
+
+  test('BE-CARD-04b Hide switches the place\'s layer off and closes the card; Undo puts the layer back [REQ-04]', async ({ page, context }) => {
+    await controlNetwork(context)
+    await startOnMap(page)
+    await openAngel(page)
+    const angelDrawn = async () => (await drawn(page)).items.some((i) => Math.abs(i.lat - ANGEL.lat) < 1e-3 && Math.abs(i.lon - ANGEL.lon) < 1e-3)
+
+    await expect(testid(page, 'card-hide')).toHaveText('Hide Antony Gormley')
+    await testid(page, 'card-hide').click()
+    await expect(testid(page, 'layer-card')).toHaveCount(0)
+    await expect(testid(page, 'snackbar')).toContainText('Antony Gormley turned off.')
+    await expect.poll(angelDrawn).toBe(false)
+    await testid(page, 'snackbar-action').click()
+    await expect.poll(angelDrawn).toBe(true)
   })
 
   test('BE-CARD-05 the photos of a place go round with the arrows, each with its own credit, and are only asked for while online [REQ-13]', async ({ page, context }) => {
@@ -189,7 +211,8 @@ test.describe('Which way?', () => {
     await context.setGeolocation({ latitude: ANGEL.lat - 0.009, longitude: ANGEL.lon, accuracy: 12 })
     await startOnMap(page)
     await openAngel(page)
-    await testid(page, 'card-way').click()
+    await testid(page, 'card-directions').click()
+    await testid(page, 'dialog-third').click()
     await expect(testid(page, 'way-distance')).toHaveText(/^0\.[56] mi$/)
     await expect(testid(page, 'way-direction')).toHaveText('north')
     await expect(testid(page, 'way-gps')).toContainText('12')
@@ -216,7 +239,8 @@ test.describe('Which way?', () => {
     await context.setGeolocation({ latitude: ANGEL.lat - 0.02, longitude: ANGEL.lon, accuracy: 120 })
     await startOnMap(page)
     await openAngel(page)
-    await testid(page, 'card-way').click()
+    await testid(page, 'card-directions').click()
+    await testid(page, 'dialog-third').click()
     await expect(testid(page, 'way-distance')).toHaveText(/^1\.[34] mi$/)
     await expect(testid(page, 'way-note-rough')).toContainText('GPS is rough here (±120 m), so the distance may be out.')
     await expect(testid(page, 'way-status')).toHaveCount(0)
@@ -245,7 +269,8 @@ test.describe('Which way?', () => {
     await context.setGeolocation({ latitude: other.lat + 0.00054, longitude: other.lon, accuracy: 10 })
     await startOnMap(page)
     await openCardFromList(page, { search: 'another place', id: 'another-place' })
-    await testid(page, 'card-way').click()
+    await testid(page, 'card-directions').click()
+    await testid(page, 'dialog-third').click()
     await expect(testid(page, 'way-status')).toHaveText('You are here.')
     await expect(testid(page, 'way-hint')).toContainText("only know roughly where this place is")
   })
@@ -254,7 +279,8 @@ test.describe('Which way?', () => {
     await controlNetwork(context)
     await startOnMap(page)
     await openAngel(page)
-    await testid(page, 'card-way').click()
+    await testid(page, 'card-directions').click()
+    await testid(page, 'dialog-third').click()
     // The explanation first; "Not now" leaves location off.
     await expect(testid(page, 'dialog')).toContainText('Show where you are')
     await testid(page, 'dialog-cancel').click()

@@ -6,6 +6,7 @@
 // and adds the place again with a new id, then removes the failed row.
 import { computed, onMounted, ref } from 'vue'
 import { LAYER } from '@rocks/core/nav'
+import { chooseDirections } from '~/lib/place/directions'
 import { proposalPlaceId, removeBody } from '@rocks/core/proposals'
 import { newReportId, reasonWords } from '@rocks/core/reports'
 import { t } from '@rocks/core/text'
@@ -51,7 +52,13 @@ function way(): void {
   if (v === null) return
   ui.openLayer(LAYER.WAY, { key: placeId.value, props: { placeId: placeId.value, own: { name: v.name, lat5: v.lat5, lon5: v.lon5, layerKey: v.layerKey ?? '' } } })
 }
+/** Directions: Which way? or the maps app, asked in a dialog over the card (ux.md S-08, Directions). */
 async function directions(): Promise<void> {
+  const choice = await chooseDirections(ui)
+  if (choice === 'way') way()
+  else if (choice === 'maps') await mapsApp()
+}
+async function mapsApp(): Promise<void> {
   const v = view.value
   if (v === null) return
   const c = formatLatLon(v.lat5, v.lon5)

@@ -94,7 +94,8 @@ for (const big of [false, true]) {
 
       await testid(page, 'map-locate').click()
       await openCardFromList(page, { search: 'angel', id: 'angel-of-the-north' })
-      await testid(page, 'card-way').click()
+      await testid(page, 'card-directions').click()
+      await testid(page, 'dialog-third').click()
       await expect(testid(page, 'way-distance')).toBeVisible()
       await audit(page, 'Which way?')
       await noSideways(page, 'Which way?')

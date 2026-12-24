@@ -110,7 +110,7 @@ test.describe('the place card', () => {
     // No connection: no photo was fetched, the actions are there.
     await expect(testid(page, 'card-visit-mark')).toBeVisible()
     await expect(testid(page, 'card-want')).toBeVisible()
-    await expect(testid(page, 'card-way')).toBeVisible()
+    await expect(testid(page, 'card-directions')).toBeVisible()
     expect(tried).toEqual([])
   })
 
@@ -141,7 +141,8 @@ test.describe('distance and direction', () => {
     await openCardFromList(page, { search: 'angel', id: 'angel-of-the-north' })
     const chip = await testid(page, 'card-chip').innerText()
     expect(chip).toMatch(/^0\.[56] mi north$/) // number and unit joined by a no-break space (D-UX-05)
-    await testid(page, 'card-way').click()
+    await testid(page, 'card-directions').click()
+    await testid(page, 'dialog-third').click()
     await expect(testid(page, 'way-distance')).toHaveText(chip.replace(/ north$/, ''))
     await expect(testid(page, 'way-direction')).toHaveText('north')
     await expect(testid(page, 'way-gps')).toContainText('15')

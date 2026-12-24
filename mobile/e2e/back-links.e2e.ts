@@ -31,7 +31,9 @@ test.describe('the back order', () => {
     await expect(testid(page, 'layer-viewer')).toHaveCount(0)
     await expect(testid(page, 'layer-card')).toBeVisible()
 
-    await testid(page, 'card-way').click()
+    await testid(page, 'card-directions').click()
+
+    await testid(page, 'dialog-third').click()
     await expect(testid(page, 'layer-way')).toBeVisible()
     expect(await stack(page)).toEqual(['card', 'way', 'dialog'])
     // With no position yet, Which way? asked first (the explainer): back answers "Not now" before anything else.

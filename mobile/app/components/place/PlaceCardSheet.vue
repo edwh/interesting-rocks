@@ -11,6 +11,9 @@ import { copyText } from '~/lib/place/clipboard'
 import { useCardData } from '~/lib/place/useCardData'
 import { usePeoplePhotos } from '~/lib/photos/usePeoplePhotos'
 import { useMarksStore } from '~/stores/marks'
+import { useFiltersStore } from '~/stores/filters'
+import { chooseDirections } from '~/lib/place/directions'
+import { layerMidSentence } from '~/lib/place/hide'
 import { useUiStore } from '~/stores/ui'
 import BottomSheet from '~/components/ui/BottomSheet.vue'
 import type { SheetSnap } from '~/components/ui/BottomSheet.vue'
@@ -22,7 +25,6 @@ import type { CommentPlace } from '~/lib/comments/addComment'
 import { useAccountAccess } from '~/lib/account/access'
 import { openLogVisit, type LogPlace } from '~/lib/reports/openLog'
 import { useDataStore } from '~/stores/data'
-import { useLayoutStore } from '~/stores/layout'
 import { isAddedPlace, placeStatus, proposalIdOfPlace } from '@rocks/core/proposals'
 import MyPlaceSheet from '~/components/places/MyPlaceSheet.vue'
 import { useMyPlacesStore } from '~/stores/myPlaces'
@@ -33,7 +35,6 @@ const emit = defineEmits<{ close: [] }>()
 
 const id = computed(() => props.placeId ?? props.layerKey ?? '')
 const ui = useUiStore()
-const layout = useLayoutStore()
 const marks = useMarksStore()
 const { links, haptics, share } = useServices()
 const data = useCardData(() => id.value)
@@ -77,15 +78,9 @@ const actions = new PlaceActions({
   haptics,
   copy: (text) => copyText(text),
   online: () => data.online.value,
-  showOnMap: (placeId, zoom) => {
-    const target = data.target.value
-    if (target && placeId === id.value) data.source.value?.map.flyTo([target.lat5 / 1e5, target.lon5 / 1e5], zoom)
-  },
-  // Show on map closes the card that covers the map on a phone; a side panel on a wide window (ux.md 1.5) stays, and the
-  // map brings the place into the part beside it.
-  closeCard: () => {
-    if (layout.shapeOf(LAYER.CARD) !== 'side') emit('close')
-  },
+  // The card has no Show on map since 24 December 2026 (the map is in view above or beside it); Which way? keeps its own.
+  showOnMap: () => {},
+  closeCard: () => {},
   share,
   siteUrl: () => data.source.value?.siteUrl() ?? '',
 })
@@ -134,6 +129,31 @@ const showOwn = computed(() => ownRow.value !== null && placeStatus(ownRow.value
 const loadingOwn = computed(() => ownId.value !== null && !myPlaces.ready && data.state.value !== 'ready')
 const added = computed(() => (!isAddedPlace(id.value) ? null : ownRow.value !== null ? 'mine' : 'app'))
 
+// ---- Hide this layer (ux.md S-08, Hide) ----
+const filters = useFiltersStore()
+const cardLayer = computed(() => {
+  const key = data.target.value?.layerKey
+  return key ? (data.source.value?.layers().find((l) => l.key === key) ?? null) : null
+})
+const hideLabel = computed(() => {
+  const l = cardLayer.value
+  return l && filters.layerOn(l) ? t('card.hide', { layer: layerMidSentence(l.name) }) : null
+})
+/** Switches the place's layer off with Undo, as the list heading's switch does, and closes the card. */
+function hideLayer(): void {
+  const l = cardLayer.value
+  if (!l) return
+  filters.layerOffFromList(l.key, l.name)
+  emit('close')
+}
+
+/** Directions: Which way? or the maps app, asked in a dialog over the card. */
+async function directions(): Promise<void> {
+  const choice = await chooseDirections(ui)
+  if (choice === 'way') openWay()
+  else if (choice === 'maps') withPlace((p) => actions.directions(p))
+}
+
 function openWay(): void {
   ui.openLayer(LAYER.WAY, { key: id.value, props: { placeId: id.value } })
 }
@@ -157,10 +177,11 @@ function openPhotos(index: number): void {
       @mark="withPlace(markThenFlow)"
       @visit-more="openVisitFlow"
       @want="(_i, on) => withPlace((p) => actions.want(p, on))"
-      @directions="withPlace((p) => actions.directions(p))"
+      :hide-label="hideLabel"
+      @directions="directions"
       @more="withPlace((p) => actions.more(p))"
       @copy-coordinates="(text) => void actions.copyCoordinates(text)"
-      @show-on-map="withPlace((p) => actions.showOnMap(p))"
+      @hide="hideLayer"
       @open-way="openWay"
       @open-photos="openPhotos"
     >

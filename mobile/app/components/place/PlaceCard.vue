@@ -29,11 +29,13 @@ withDefaults(
      * card.added_by_you as well. null for every other place.
      */
     added?: 'app' | 'mine' | null
+    /** "Hide holy wells": the words of the Hide button while the place's layer is on, else null (no button). */
+    hideLabel?: string | null
   }>(),
-  { photoIndex: 0, marksNote: null, added: null },
+  { photoIndex: 0, marksNote: null, added: null, hideLabel: null },
 )
 const emit = defineEmits<{
-  'show-on-map': [id: string]
+  /** The distance chip: straight to Which way? (S-10). */
   'open-way': [id: string]
   'open-photos': [index: number]
   /** `date` is empty to remove the visit. */
@@ -43,8 +45,11 @@ const emit = defineEmits<{
   /** "Add photos or info" on a place already visited: the visit flow without a new mark. */
   'visit-more': [id: string]
   want: [id: string, on: boolean]
+  /** Directions: the container asks Which way? or the maps app (lib/place/directions.ts). */
   directions: [id: string]
   more: [id: string]
+  /** Hide: the container switches the place's layer off. */
+  hide: [id: string]
   'copy-coordinates': [text: string]
   photo: [index: number]
 }>()
@@ -108,10 +113,9 @@ const emit = defineEmits<{
       />
       <WantButton :on="model.wanted" @toggle="emit('want', model.id, $event)" />
       <template v-if="!model.removed">
-        <button type="button" class="act" data-testid="card-way" @click="emit('open-way', model.id)">{{ t('card.way') }}</button>
-        <button type="button" class="act" data-testid="card-directions" @click="emit('directions', model.id)">{{ t('card.dir') }}</button>
-        <button type="button" class="act" data-testid="card-zoom" @click="emit('show-on-map', model.id)">{{ t('card.zoom') }}</button>
+        <button type="button" class="act" data-testid="card-directions" aria-haspopup="dialog" @click="emit('directions', model.id)">{{ t('card.dir') }}</button>
         <button v-if="model.moreUrl" type="button" class="act" data-testid="card-more" @click="emit('more', model.id)">{{ t('card.more') }}</button>
+        <button v-if="hideLabel" type="button" class="act" data-testid="card-hide" @click="emit('hide', model.id)">{{ hideLabel }}</button>
       </template>
     </div>
     <!-- "Couldn't find it, or spotted a problem?": the whole report form (decision I-70). -->
@@ -142,6 +146,8 @@ const emit = defineEmits<{
 .data { margin: 0 0 var(--s-5); font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--muted); }
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); margin-bottom: var(--s-6); }
 .actions > :first-child { grid-column: 1 / -1; }
+/* A last button alone on its row (Hide, when there is no More info) takes the whole row. */
+.actions > :last-child:nth-child(even) { grid-column: 1 / -1; }
 .act {
   min-height: var(--target); padding: 0 var(--s-5); border: 1px solid var(--edge); border-radius: var(--r-ctl);
   background: var(--panel); color: var(--ink); font: inherit;
