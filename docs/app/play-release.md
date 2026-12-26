@@ -274,6 +274,20 @@ release is built unsigned and Gradle says so.
   dovecotes and ice houses, old post boxes and street furniture, and village pounds, lock-ups and stocks. A place card can
   now hide its layer, and Directions offers the arrow or your maps app."
 
+- Version 0.10.1, version code 100100, 26 December 2026 (the owner, of 0.10.0's message about the new layers: "needs to be
+  dismissible, I didn't have time to read it"; test builds are allowed, production waits for his word): "New on the map"
+  is a note that stays until it is closed, shown once more on phones that had 0.10.0, and long snackbars stay as long as
+  their words need. The same place data as 0.10.0. Built with the advertising kit from 6ac7907, on which every suite had
+  passed (app 2,133, core 1,329, browser 177); bundle SHA-256
+  `e1d8fa2d2f294ff51af90781232f52904d31e093465c19633d7090f589261882` (49 MB; the APK 107 MB). On the emulator it updated
+  0.10.0 in place, showed the note, still showed it after a restart, and no longer once Close had been tapped and the app
+  started again; the mark was kept, no fatal exception. Through the Play Developer API to internal and open testing,
+  committed at 08:55 UTC; the iPhone and iPad build 100100.391 went to TestFlight at 09:05 UTC, the public group waiting for
+  Apple's beta review. Notes (en-GB): "What's new on the map now stays on screen until you close it, so you have time
+  to read it. Longer messages stay up for longer too. Also new since version 0.10: seven layers to turn on in Filters.
+  They are windmills and watermills, lighthouses, dovecotes and ice houses, old street furniture, village pounds and
+  lock-ups, bench marks, and memorial benches."
+
 ## The sign-in link opens the app (decision I-39, from version 0.3.1)
 
 A tap on the emailed link `https://interesting-rocks.org/signin?t=...` on an Android phone that has the app opens the
