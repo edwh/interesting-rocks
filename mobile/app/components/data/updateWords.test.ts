@@ -64,11 +64,11 @@ describe('the words of the data page for the update machine', () => {
     })
   })
 
-  it('CT-DUP-04 the notice after a switch: the new count and date, then how many saved places left the map, then the new layers [REQ-05][REQ-09]', () => {
+  it('CT-DUP-04 the snackbars after a switch: the new count and date, then how many saved places left the map; new layers are a note that stays, not a snackbar [REQ-05][REQ-09]', () => {
     const base = { dataVersion: 'v', dataDate: '2026-12-08', places: 120004, gone: 0, newLayers: [] as string[] }
     expect(noticeTexts(base)).toEqual([t('data.done', { n: '120,004', date: '8 December 2026' })])
     expect(noticeTexts({ ...base, gone: 1 })[1]).toBe(t('data.removed_one'))
     expect(noticeTexts({ ...base, gone: 3 })[1]).toBe(t('data.removed_other', { n: 3 }))
-    expect(noticeTexts({ ...base, newLayers: ['Caves', 'Ancient trees'] })[1]).toBe(t('data.new_layers', { names: 'Caves, Ancient trees' }))
+    expect(noticeTexts({ ...base, newLayers: ['caves', 'trees'] })).toEqual(noticeTexts(base))
   })
 })

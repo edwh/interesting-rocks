@@ -1,15 +1,27 @@
 <script setup lang="ts">
 // Snackbars (ux.md S-24): one at a time, queued, polite to screen readers. 5 seconds, or 12 when there is an
-// action. A swipe sideways dismisses early. Time comes from the injected clock, never from setTimeout.
+// action, and longer when the words need longer to read. A swipe sideways dismisses early. Time comes from the injected
+// clock, never from setTimeout.
 import { onBeforeUnmount, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useServices } from '~/composables/useServices'
-import { delays } from '~/lib/testhooks'
-import { useUiStore } from '~/stores/ui'
+import { DEFAULT_DELAYS, delays } from '~/lib/testhooks'
+import { useUiStore, type Toast } from '~/stores/ui'
 
 const ui = useUiStore()
 const { currentToast, bottomClear } = storeToRefs(ui)
 const { clock } = useServices()
+
+/** Time to notice a snackbar, and to read each of its words out of doors (Edward, 26 Dec 2026: "I didn't have time to read it"). */
+const NOTICE_MS = 1500
+const WORD_MS = 350
+/** How long it stays: the usual time, or as long as its words need. Tests shorten the usual time, and this with it. */
+function staysMs(toast: Toast): number {
+  const d = delays()
+  const words = toast.text.trim().split(/\s+/).length
+  const reading = (NOTICE_MS + WORD_MS * words) * (d.toastMs / DEFAULT_DELAYS.toastMs)
+  return Math.max(toast.actionLabel ? d.toastActionMs : d.toastMs, reading)
+}
 
 let cancelTimer: (() => void) | null = null
 function stopTimer(): void {
@@ -22,9 +34,8 @@ watch(
   (toast) => {
     stopTimer()
     if (!toast) return
-    const d = delays()
     const id = toast.id
-    cancelTimer = clock.after(toast.actionLabel ? d.toastActionMs : d.toastMs, () => ui.dismissToast(id))
+    cancelTimer = clock.after(staysMs(toast), () => ui.dismissToast(id))
   },
   { immediate: true },
 )

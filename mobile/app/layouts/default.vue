@@ -21,6 +21,8 @@ import { useAdNetworkStore } from '~/stores/adNetwork'
 import { useAdHoldsStore } from '~/stores/ads'
 import { useAlertsStore } from '~/stores/alerts'
 import { useAppStore } from '~/stores/app'
+import { useDataStore } from '~/stores/data'
+import { useFiltersStore } from '~/stores/filters'
 import { useLayoutStore } from '~/stores/layout'
 import { useSettingsStore } from '~/stores/settings'
 import { useUiStore } from '~/stores/ui'
@@ -50,6 +52,13 @@ const ui = useUiStore()
 const holds = useAdHoldsStore()
 const adShown = computed(() => mapVisible.value && !upgrade.blocked && !NO_AD_ROUTES.includes(route.path) && !ui.has(LAYER.WELCOME) && !holds.held)
 
+// "New on the map" (ux.md S-19): the layers an update added, until the note is closed, and whether any is still off.
+const data = useDataStore()
+const filters = useFiltersStore()
+const newLayers = computed(() =>
+  data.newLayers.length === 0 ? null : { names: data.newLayers.map((l) => l.name), off: data.newLayers.some((l) => !filters.layerOn(l)) },
+)
+
 const layout = useLayoutStore()
 // The advertising network (decision I-38): where this copy of the app has it, its banner waits until the Welcome sheet
 // and the offer of nearby alerts are done with this start; the slot grows to the banner's height when that is taller.
@@ -73,7 +82,10 @@ const rootStyle = computed(() => ({
     <div class="app-frame" data-testid="app-frame">
       <main class="app-main" data-map-root data-testid="main"><slot v-if="mapVisible" /></main>
       <template v-if="mapVisible">
-        <StatusBanners :banners="banners" :notices="notices" :newer="upgrade.newer" @retry-pins="app.retryPins()" @update="upgrade.openStore()" @dismiss-newer="upgrade.dismiss()" />
+        <StatusBanners
+          :banners="banners" :notices="notices" :newer="upgrade.newer" :new-layers="newLayers"
+          @retry-pins="app.retryPins()" @update="upgrade.openStore()" @dismiss-newer="upgrade.dismiss()" @close-new-layers="data.closeNewLayers()"
+        />
         <LayerHost />
       </template>
       <AppToasts />

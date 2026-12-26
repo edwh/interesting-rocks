@@ -61,14 +61,14 @@ export interface DataServiceDeps {
   photoFiles?: Pick<PhotoFilesPort, 'list' | 'remove'>
 }
 
-/** What the person is told once after an update switched in (ux.md S-19: data.done, data.removed_*, data.new_layers). */
+/** What the person is told after an update switched in (ux.md S-19): data.done and data.removed_* once, the new layers until closed. */
 export interface UpdateNotice {
   dataVersion: string
   dataDate: string
   places: number
   /** Saved places this update left without a place (orphans since this version, not kept). */
   gone: number
-  /** The names of layers this update added. */
+  /** The keys of the layers this update added. */
   newLayers: string[]
 }
 
@@ -82,10 +82,10 @@ export const RELINK_RADIUS_M = 2000
 export const RELINK_LIMIT = 30
 const BYTES_KEY = 'data.bytes'
 
-/** The names of the layers in `next` whose key is not in `before`, in the order of `next`. */
-export function newLayerNames(before: readonly { key: string }[], next: readonly { key: string; name: string }[]): string[] {
+/** The keys of the layers in `next` that are not in `before`, in the order of `next`. */
+export function newLayerKeys(before: readonly { key: string }[], next: readonly { key: string }[]): string[] {
   const had = new Set(before.map((l) => l.key))
-  return next.filter((l) => !had.has(l.key)).map((l) => l.name)
+  return next.filter((l) => !had.has(l.key)).map((l) => l.key)
 }
 
 /** The share of the install bar each phase takes: the database file is nine tenths of the work, the points file one. */
@@ -590,7 +590,7 @@ export class DataService {
       const user = await this.gate.promise
       const gone = (await user.listOrphans({ includeDismissed: false })).filter((o) => o.sinceDataVersion === v.dataVersion).length
       const layers = this._places?.info.layers ?? []
-      this.d.onUpdated?.({ dataVersion: v.dataVersion, dataDate: v.dataDate, places: v.places, gone, newLayers: before === null ? [] : newLayerNames(before, layers) })
+      this.d.onUpdated?.({ dataVersion: v.dataVersion, dataDate: v.dataDate, places: v.places, gone, newLayers: before === null ? [] : newLayerKeys(before, layers) })
     } catch (e) {
       this.d.log.warn('data', 'the update notice could not be made', { error: errText(e) })
     }

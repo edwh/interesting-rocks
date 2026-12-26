@@ -222,4 +222,34 @@ test.describe('the Update screen and the newer-version line', () => {
     await reachable(page, 'banner-update-open')
     await reachable(page, 'banner-update-close')
   })
+
+  test('BE-A11Y-09 "New on the map" with a long list passes the same checks in every look, covers no control, and at 200 per cent text scrolls with Close still in reach [REQ-05][REQ-03]', async ({ page }) => {
+    const LONG = ['landart', 'prehistoric', 'follies', 'milestones', 'caves', 'warmemorials', 'museums']
+    await page.addInitScript((keys) => localStorage.setItem('CapacitorStorage.ir.layers.new', JSON.stringify(keys)), LONG)
+    await startOnMap(page)
+    const note = testid(page, 'banner-new-layers')
+    await expect(note.locator('li')).toHaveCount(LONG.length)
+    const clear = async (when: string) => {
+      const a = (await note.boundingBox())!
+      for (const id of ['map-menu', 'map-zoom-in', 'map-zoom-out', 'map-attribution', 'map-locate', 'map-filters', 'map-list']) {
+        const b = (await testid(page, id).boundingBox())!
+        const apart = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y
+        expect(apart, `the note is clear of ${id} ${when}`).toBe(true)
+      }
+    }
+    for (const look of ['light', 'dark', 'light-strong', 'dark-strong'] as Look[]) {
+      await setLook(page, look)
+      await audit(page, `the map with the new layers, ${look}`)
+    }
+    await clear('at the normal text size')
+    await reachable(page, 'banner-new-layers-close')
+    await textAt200(page)
+    await clear('at 200 per cent text')
+    await reachable(page, 'banner-new-layers-close')
+    await noSideways(page, 'the map with the new layers')
+    // the end of the list can be reached, and Close stays in view when it is
+    await note.locator('li').last().scrollIntoViewIfNeeded()
+    await expect(note.locator('li').last()).toBeInViewport()
+    await expect(testid(page, 'banner-new-layers-close')).toBeInViewport()
+  })
 })

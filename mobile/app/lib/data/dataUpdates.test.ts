@@ -17,7 +17,7 @@ import { buildFixture } from '../adapters/storage/testing/fixtures'
 import { loadSqliteForTests } from '../adapters/storage/testing/loadSqlite'
 import { openUserStore } from '../adapters/storage/user'
 import { openWasmDb } from '../adapters/storage/sqlWasm'
-import { DataService, newLayerNames } from './dataService'
+import { DataService, newLayerKeys } from './dataService'
 import type { UpdateNotice } from './dataService'
 
 const SITE = 'http://site.test/'
@@ -240,7 +240,7 @@ describe('after a switch: what the person is told (ux.md S-19)', () => {
     ])
   })
 
-  it('AU-DUP-12 "New on the map" names the layers whose key is new, in the new order [REQ-05]', () => {
+  it('AU-DUP-12 the layers an update added are those whose key is new, in the new order [REQ-05]', () => {
     const before = [{ key: 'rocks' }, { key: 'wells' }]
     const next = [
       { key: 'caves', name: 'Caves' },
@@ -248,8 +248,8 @@ describe('after a switch: what the person is told (ux.md S-19)', () => {
       { key: 'trees', name: 'Ancient trees' },
       { key: 'wells', name: 'Holy wells' },
     ]
-    expect(newLayerNames(before, next)).toEqual(['Caves', 'Ancient trees'])
-    expect(newLayerNames(next, before.map((l) => ({ ...l, name: l.key })))).toEqual([])
+    expect(newLayerKeys(before, next)).toEqual(['caves', 'trees'])
+    expect(newLayerKeys(next, before)).toEqual([])
   })
 
   it('AU-DUP-11 a rollback and a repair of the same version say nothing [REQ-05]', async () => {

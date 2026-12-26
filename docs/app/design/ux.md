@@ -2597,6 +2597,7 @@ state machine is data.md's (D-DATA-25: `Idle`, `NoSource`, `Checking`, `UpToDate
 | `Failed` | `data.failed_*` for the cause, current places unchanged, a "Try again" |
 | `Incompatible` | `data.incompatible`: the installed places keep working |
 | Reconcile finds saved places that left the map | The notice `data.removed_*` once, and the rows appear in Your places with the tag and choices below |
+| The new places have layers the old ones did not | A note over the map, above its bottom row: the heading `data.new_layers`, one layer to a line, and Close. While any of them is switched off it adds `data.new_layers_on_*`, as a new layer may start off. It stays until Close is tapped, and is there again at the next start if it was not. A phone in use before the note existed gets it once for the seven layers of 0.10.0, whose message went by too fast. It is not a snackbar (Edward, 26 Dec 2026: "needs to be dismissible, I didn't have time to read it") |
 
 The data page (Settings, Places on this phone, `ROUTE.SETTINGS_DATA`):
 
@@ -2648,7 +2649,9 @@ The data page (Settings, Places on this phone, `ROUTE.SETTINGS_DATA`):
 | `mode_auto` | Automatically on Wi-Fi |
 | `mode_ask` | Ask me first |
 | `mode_hint` | On mobile data the app always asks first. |
-| `new_layers` | New on the map: {names}. |
+| `new_layers` | New on the map |
+| `new_layers_on_one` | Tap "Filters" to turn it on. |
+| `new_layers_on_other` | Tap "Filters" to turn on the ones you want. |
 | `removed_one` | 1 place on your lists is no longer on the map. |
 | `removed_other` | {n} places on your lists are no longer on the map. |
 | `gone.head` | No longer on the map |
@@ -2685,9 +2688,12 @@ Tests:
 - [component] DataPage shows the text for each state of the updater, the progress bar, the size, and the two choices
 - [component] InstallError maps every InstallErrorCode to one of the `failed_*` strings
 - [component] GonePlaceRow shows Keep, Find it and Relink, and the confirm question for an uncertain link
+- [component] the note about new layers lists them one to a line, says how to turn them on only while one is off, and has Close
+- [app unit] the layers an update added are kept until the note is closed, also over a restart, and are no snackbar
 - [app unit] the update snackbar and dialog follow the choice and the connection: auto on unmetered, offer on metered, never automatic on "ask"
 - [app unit] places update keeps visited, list and drafts; dropped ids appear under "No longer on the map"
 - [browser e2e] Update with a newer fixture manifest: snackbar, new count; corrupt download shows `data.failed_hash` and the old places still work; offline check shows `data.offline`; a too-new manifest shows `data.incompatible`
+- [browser e2e] the note about new layers stays past every snackbar's time and over a restart, and Close puts it away for good
 - [emulator] Update from the bundled snapshot to a served newer one
 
 ## S-20. Settings (route) (REQ-04, REQ-12, REQ-14)
@@ -3047,7 +3053,7 @@ Tests:
 
 | Kind | Rule |
 |---|---|
-| Snackbar | One at a time, queued; bottom, above the controls; 5 seconds, or 12 seconds when it has an action (Undo, Log a visit, Update now); dismissed early by a swipe; `role=status`. |
+| Snackbar | One at a time, queued; bottom, above the controls; 5 seconds, or 12 seconds when it has an action (Undo, Log a visit, Update now), and longer when its words need it: 1.5 seconds and 0.35 a word, so from 11 words up; dismissed early by a swipe; `role=status`. Anything that has to be read before it goes is not a snackbar but a note with Close (S-19, S-28). |
 | Dialog | Modal, centred, max 320 px wide; the safe choice is on the left, the destructive one on the right in `--danger`; with three choices (Directions, Keep this report for later?) they stand one above the other at the right, the main choice first and Cancel last, for the eye and for focus alike; Back is cancel; focus starts on the title and returns to what opened it. |
 | Error | Plain words, what happened and what to do, never a raw message such as "Failed to fetch"; a "Show details" link reveals the technical text for people who want to copy it. |
 | Offline | Never a blocking message. The Offline chip (S-03) explains once; each feature that needs a connection says so where it is used. A snackbar `net.back_online` appears when the connection returns after being lost for over a minute. |
@@ -3110,7 +3116,7 @@ gives `error.unknown`.
 
 Tests:
 - [app unit] errorText maps every code in api.md's list and never returns a raw message
-- [component] Snackbar queues, uses 12 s with an action, and announces politely
+- [component] Snackbar queues, uses 12 s with an action, stays longer for a long text, and announces politely
 - [component] ConfirmDialog puts focus on the title, cancels on Back and returns focus
 - [browser e2e] No visible text contains "Failed to fetch", "undefined" or "[object" in any offline flow
 
@@ -4416,7 +4422,7 @@ Every test named in this document, by level (section in brackets). Names are the
 - About shows the version row and opens the developer corner after seven taps [S-21]
 - SuggestForm requires name and what it covers, counts the 500-character box, defaults contact off and explains a missing sign-in, connection or server [S-22]
 - DeveloperPage validates addresses for release and debug builds [S-23]
-- Snackbar queues, uses 12 s with an action, and announces politely [S-24]
+- Snackbar queues, uses 12 s with an action, stays longer for a long text, and announces politely [S-24]
 - ConfirmDialog puts focus on the title, cancels on Back and returns focus [S-24]
 - PlacePin drawn at 20, 24 and 16 px has the rim, glyph and ring; the 48 px target is present [A]
 - every interactive element in each sheet has an accessible name and a target of at least 48 px (checked from computed style) [B]
@@ -4687,7 +4693,7 @@ unknown.
   `licences.app` are not in the catalogue). Sizes use a literal "MB".
 - The developer corner shows where each address came from as code names, and Copy diagnostics is the one
   button for diagnostics and the redacted log. Put the bundled places back only writes a log line.
-- Snackbars last 5 s, or 12 s with an action (S-24).
+- Snackbars last 5 s, or 12 s with an action, and longer for a long text (S-24).
 
 **Wide windows (section 1.5, 9 December 2026).** "A tablet or landscape-specific layout (the phone layout scales;
 nothing is locked)" was listed under Not in this version; the layout now adapts to a wide window as section 1.5 says.

@@ -103,10 +103,9 @@ export function dataLine(s: UpdaterState, last: UpdateResult | null, ctx: LineCo
   }
 }
 
-/** The snackbars after a switch, in order: the new places, the saved places that left the map, the new layers. */
+/** The snackbars after a switch, in order: the new places, then the saved places that left the map. New layers are a note that stays (StatusBanners). */
 export function noticeTexts(n: UpdateNotice): string[] {
   const out = [t('data.done', { n: fmtNumber(n.places), date: fmtDate(n.dataDate, 'long') })]
   if (n.gone > 0) out.push(tn('data.removed', n.gone, { n: n.gone }))
-  if (n.newLayers.length > 0) out.push(t('data.new_layers', { names: n.newLayers.join(', ') }))
   return out
 }

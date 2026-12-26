@@ -10,6 +10,7 @@ import { FakeClock } from '@rocks/core/ports'
 import { fmtMegabytes } from '~/components/data/updateWords'
 import { createFakeAccountAccess } from '~/lib/account/fake'
 import { testConfig } from '~/lib/adapters/fakes'
+import { FakePrefs } from '~/lib/adapters/prefs/fake'
 import { useMarksStore } from './marks'
 import { useSettingsStore } from './settings'
 import { useUiStore } from './ui'
@@ -18,11 +19,12 @@ import { FakeIdbFactory } from '~/lib/adapters/storage/testing/fakeIdb'
 import { buildFixture } from '~/lib/adapters/storage/testing/fixtures'
 import { loadSqliteForTests } from '~/lib/adapters/storage/testing/loadSqlite'
 import { makeTestApp } from '~/lib/storeTestkit'
+import { NEW_LAYERS_PREF } from '~/lib/data/newLayers'
 import { useDataStore } from './data'
 
 const fx = buildFixture('v1')
 
-function app() {
+function app(o: { prefs?: FakePrefs } = {}) {
   const clock = new FakeClock({ nowMs: 1000 })
   const files: Record<string, Uint8Array | string> = {
     'http://localhost:3000/data/snapshot/manifest.json': fx.manifestText,
@@ -45,7 +47,7 @@ function app() {
     baseUri: () => 'http://localhost:3000/',
     online: () => true,
   })
-  return makeTestApp({ storage, installer: storage.installer, points: storage.points, clock })
+  return makeTestApp({ storage, installer: storage.installer, points: storage.points, clock, ...o })
 }
 
 const DATA = 'https://data.test/data/'
@@ -56,7 +58,7 @@ const R1 = roles('v1')
 const R2 = roles('v2')
 
 /** An app whose data address serves fixture v2 (or nothing), on a clock fifty days after the epoch. */
-function updApp(o: { remote?: boolean } = {}) {
+function updApp(o: { remote?: boolean; prefs?: FakePrefs } = {}) {
   const clock = new FakeClock({ nowMs: 50 * 24 * 3600 * 1000 })
   const net: string[] = []
   const files: Record<string, Uint8Array | string> = {
@@ -78,7 +80,7 @@ function updApp(o: { remote?: boolean } = {}) {
   }
   ;(globalThis as { fetch: unknown }).fetch = fetchFile
   const storage = createBrowserStorage({ clock, sqlite3: loadSqliteForTests, idb: new FakeIdbFactory(), fetch: fetchFile, baseUri: () => 'http://localhost:3000/', online: () => true })
-  const app = makeTestApp({ storage, installer: storage.installer, points: storage.points, clock, config: testConfig({ dataUrl: DATA }) })
+  const app = makeTestApp({ storage, installer: storage.installer, points: storage.points, clock, config: testConfig({ dataUrl: DATA }), ...(o.prefs ? { prefs: o.prefs } : {}) })
   return { ...app, clock, net }
 }
 
@@ -157,6 +159,65 @@ describe('the data store', () => {
     await until(() => ui(t).toasts.length > 0)
     expect(ui(t).toasts.map((x) => x.text)).toEqual([t2('data.done', { n: fmtNumber(fx2.manifest.counts.places), date: fmtDate(fx2.manifest.dataDate, 'long') })])
     expect(data.sizeBytes).toBe(fx2.manifest.db.bytes + fx2.manifest.points.bytes)
+  })
+
+  /** As the app starts: the settings first (the Welcome seen, or not), then the places and the user database. */
+  async function start(t: { pinia: Pinia }, o: { inUse?: boolean } = {}) {
+    if (o.inUse !== undefined) useSettingsStore(t.pinia).change({ key: 'welcomeSeen', value: o.inUse })
+    await useSettingsStore(t.pinia).settled()
+    await useSettingsStore(t.pinia).load()
+    const data = useDataStore(t.pinia)
+    await bootBoth(data)
+    return data
+  }
+
+  it('AU-DST-11 the layers an update added are a note and no snackbar: kept on the phone until it is closed, so it is there after a restart, and gone for good once closed [REQ-05]', async () => {
+    const prefs = new FakePrefs()
+    const t = updApp({ prefs })
+    const data = await start(t)
+    expect(data.newLayers).toEqual([])
+    // the places from before two of the layers existed
+    const info = data.places!.info as { layers: readonly { key: string }[] }
+    info.layers = info.layers.filter((l) => l.key !== 'wells' && l.key !== 'caves')
+    await until(() => data.dataVersion === fx2.manifest.dataVersion)
+    await until(() => data.newLayers.length > 0)
+    expect(data.newLayers.map((l) => l.name)).toEqual(['Holy wells', 'Caves and show mines'])
+    expect(ui(t).toasts.map((x) => x.text)).toEqual([t2('data.done', { n: fmtNumber(fx2.manifest.counts.places), date: fmtDate(fx2.manifest.dataDate, 'long') })])
+    expect(await prefs.get(NEW_LAYERS_PREF, null)).toEqual(['wells', 'caves'])
+
+    // the app is closed with the note unread, and started again
+    const again = await start(app({ prefs }))
+    expect(again.newLayers.map((l) => l.key)).toEqual(['wells', 'caves'])
+    again.closeNewLayers()
+    expect(again.newLayers).toEqual([])
+    expect((await start(app({ prefs }))).newLayers).toEqual([])
+  })
+
+  it('AU-DST-12 what is kept of the note is read with care: a layer the places no longer have is left out, and damage shows nothing [REQ-05]', async () => {
+    for (const [kept, shown] of [[['caves', 'gone-since', 7], ['caves']], ['nonsense', []], [{ caves: true }, []], [[], []]] as const) {
+      const prefs = new FakePrefs()
+      await prefs.set(NEW_LAYERS_PREF, kept)
+      const data = await start(app({ prefs }), { inUse: true })
+      expect(data.newLayers.map((l) => l.key), JSON.stringify(kept)).toEqual(shown)
+    }
+  })
+
+  it('AU-DST-13 the layers of 0.10.0, whose message went by too fast, are told once more on a phone that was in use, once, and never on a new one [REQ-05]', async () => {
+    const withMills = (d: Awaited<ReturnType<typeof start>>) => {
+      const info = d.places!.info as { layers: readonly { key: string }[] }
+      info.layers = info.layers.map((l) => (l.key === 'wells' ? { ...l, key: 'mills' } : l))
+      return d.newLayers.map((l) => l.key)
+    }
+    const inUse = new FakePrefs()
+    const first = await start(app({ prefs: inUse }), { inUse: true })
+    expect(withMills(first)).toEqual(['mills'])
+    first.closeNewLayers()
+    expect(withMills(await start(app({ prefs: inUse })))).toEqual([])
+
+    // a new phone: the Welcome has not been seen at its first start, and has at its second
+    const fresh = new FakePrefs()
+    expect(withMills(await start(app({ prefs: fresh }), { inUse: false }))).toEqual([])
+    expect(withMills(await start(app({ prefs: fresh }), { inUse: true }))).toEqual([])
   })
 
   it('AU-DST-05 "Ask me first": the automatic check offers the update in a snackbar with Update now, which downloads it [REQ-05]', async () => {

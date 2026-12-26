@@ -8,7 +8,7 @@
 // account side (useAccountAccess().sync) as soon as the places and the user database are open; where no account side is
 // provided (tests), the store runs the same job itself at start and on each return to the front, so the places update
 // whether or not the account side is there. The snackbars of S-19 are said from here.
-import { computed, inject, ref, shallowRef } from 'vue'
+import { computed, inject, ref, shallowRef, watch } from 'vue'
 import type { App } from 'vue'
 import { defineStore, getActivePinia } from 'pinia'
 import { ACCOUNT_ACCESS_KEY } from '~/lib/account/access'
@@ -22,6 +22,7 @@ import { fmtMegabytes, noticeTexts } from '~/components/data/updateWords'
 import { openMemoryUser, readBundledManifest } from '~/lib/data/bundled'
 import { DataService } from '~/lib/data/dataService'
 import type { GonePlace, UpdateNotice } from '~/lib/data/dataService'
+import { NEW_LAYERS_PREF, newLayersAtStart } from '~/lib/data/newLayers'
 import { useMarksStore } from './marks'
 import { useSettingsStore } from './settings'
 import { useUiStore } from './ui'
@@ -32,7 +33,7 @@ export interface DataSyncAccess {
 }
 
 export const useDataStore = defineStore('data', () => {
-  const { storage, installer, points, clock, log, config, network, appLife, photoFiles } = useServices()
+  const { storage, installer, points, clock, log, config, network, appLife, photoFiles, prefs } = useServices()
   // taken now, so they are this app's stores whatever Pinia is active when an update ends
   const ui = useUiStore()
   const settingsStore = useSettingsStore()
@@ -71,8 +72,24 @@ export const useDataStore = defineStore('data', () => {
     }
   }
 
+  // ---- "New on the map" (ux.md S-19, lib/data/newLayers.ts): the note stays until it is closed, and is there again at
+  // the next start if it was not.
+  const newLayerKeys = ref<readonly string[]>([])
+  function keepNewLayers(keys: readonly string[]): void {
+    newLayerKeys.value = [...new Set(keys)]
+    void prefs.set(NEW_LAYERS_PREF, newLayerKeys.value).catch((e: unknown) => log.warn('data', 'the note about new layers could not be kept', { error: String(e) }))
+  }
+  const closeNewLayers = (): void => keepNewLayers([])
+  async function loadNewLayers(inUse: boolean): Promise<void> {
+    const kept = await prefs.get<unknown>(NEW_LAYERS_PREF, null)
+    keepNewLayers([...newLayersAtStart(kept, inUse), ...newLayerKeys.value])
+  }
+  // Read once the settings are: whether the Welcome was seen before this start tells a phone in use from a new one.
+  watch(() => settingsStore.loaded, (loaded) => { if (loaded) void loadNewLayers(settingsStore.welcomeSeen) }, { immediate: true, flush: 'sync' })
+
   function told(n: UpdateNotice): void {
     for (const text of noticeTexts(n)) ui.toast(text)
+    if (n.newLayers.length > 0) keepNewLayers([...newLayerKeys.value, ...n.newLayers])
   }
 
   const service: DataService = new DataService({
@@ -234,6 +251,8 @@ export const useDataStore = defineStore('data', () => {
   const nearby = (at: { lat5: number; lon5: number }): Promise<NearRow[]> => service.nearby(at)
 
   const layers = computed<readonly LayerRow[]>(() => places.value?.info.layers ?? [])
+  /** The layers of the note "New on the map", as the open places have them; empty when there is no note to show. */
+  const newLayers = computed(() => layers.value.filter((l) => newLayerKeys.value.includes(l.key)))
   const open = computed(() => places.value !== null)
   /** True while an update is being fetched, checked or switched in. */
   const busy = computed(() => ['Checking', 'Staging', 'Reconciling', 'Switching', 'Cleaning'].includes(update.value.kind))
@@ -259,6 +278,9 @@ export const useDataStore = defineStore('data', () => {
     download,
     retry,
     cancel: () => service.cancel(),
+    // the note about the layers an update added
+    newLayers,
+    closeNewLayers,
     // places that left the map
     refreshGone,
     keepGone,

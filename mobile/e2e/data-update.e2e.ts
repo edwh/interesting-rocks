@@ -179,6 +179,38 @@ test.describe('updating the places', () => {
     await expect(testid(page, 'places-rows').getByTestId(`places-row-${R2.layerMovedTo!.id}`)).toBeVisible()
   })
 
+  test('BE-DATA-09 "New on the map" stays until it is closed: past the time of any snackbar and over a restart; it says how to turn a layer on until all are on; Close puts it away for good [REQ-05]', async ({ page, context }) => {
+    await controlNetwork(context)
+    await scenario(page, 'v1')
+    // what an update that added two layers leaves on the phone (once: the app's own writes must win after that)
+    await page.addInitScript(() => {
+      if (localStorage.getItem('e2e.seeded') !== null) return
+      localStorage.setItem('e2e.seeded', 'yes')
+      localStorage.setItem('CapacitorStorage.ir.layers.new', JSON.stringify(['milestones', 'caves']))
+    })
+    await startOnMap(page, { hooks: { keepDb: true, delays: { toastMs: 100, toastActionMs: 100 } } })
+    const note = testid(page, 'banner-new-layers')
+    await expect(note).toBeVisible()
+    await expect(note.locator('li')).toHaveText(['Milestones and guide posts', 'Caves and show mines'])
+    await expect(note).toContainText(say('data.new_layers_on_other'))
+    await page.waitForTimeout(1500)
+    await expect(note).toBeVisible()
+
+    await reloadApp(page)
+    await expect(note).toBeVisible()
+    await testid(page, 'map-filters').click()
+    await testid(page, 'layer-switch-milestones').click()
+    await testid(page, 'filters-done').click()
+    await expect(testid(page, 'banner-new-layers-off')).toHaveCount(0)
+    await expect(note).toBeVisible()
+
+    await note.getByRole('button', { name: say('common.close') }).click()
+    await expect(note).toHaveCount(0)
+    await reloadApp(page)
+    await expect(testid(page, 'map')).toBeVisible()
+    await expect(note).toHaveCount(0)
+  })
+
   test('BE-DATA-08 on an unmetered connection with "Automatically on Wi-Fi", the check at start downloads and switches by itself and says so once [REQ-05]', async ({ page, context }) => {
     await controlNetwork(context)
     await scenario(page, 'v2')

@@ -76,6 +76,27 @@ describe('AppToasts', () => {
     expect(w.find('[data-testid=snackbar]').exists()).toBe(false)
   })
 
+  it('CT-TOAST-06 a snackbar stays as long as its words need: 5 seconds up to ten words, then longer, and never less than 12 with an action [REQ-03]', async () => {
+    const { w, ui } = mountToasts()
+    const words = (n: number) => Array.from({ length: n }, () => 'word').join(' ')
+    const lasts = async (text: string, action?: { label: string; run: () => void }) => {
+      ui.toast(text, action)
+      await nextTick()
+      let ms = 0
+      while (w.find('[data-testid=snackbar]').exists() && ms < 60_000) {
+        clock.advance(50)
+        ms += 50
+        await nextTick()
+      }
+      return ms
+    }
+    expect(await lasts(words(1))).toBe(5000)
+    expect(await lasts(words(10))).toBe(5000)
+    expect(await lasts(words(18))).toBe(7800)
+    expect(await lasts(words(24))).toBe(9900)
+    expect(await lasts(words(18), { label: 'Undo', run: () => undefined })).toBe(12000)
+  })
+
   it('CT-TOAST-05 the room at the bottom is published as --bottom-clear for the snackbar and sheets [REQ-03]', async () => {
     const { ui } = mountToasts()
     ui.setBottomClear(88)
