@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { t } from '@rocks/core/text'
@@ -8,9 +8,12 @@ import { useUiStore } from '~/stores/ui'
 import WhichWay from './WhichWay.vue'
 
 let wrappers: VueWrapper[] = []
+// The map's overview file is not served here: it falls back to the plain background, as with a damaged file.
+beforeEach(() => vi.stubGlobal('fetch', vi.fn(async () => new Response('missing', { status: 404 }))))
 afterEach(() => {
   for (const w of wrappers) w.unmount()
   wrappers = []
+  vi.unstubAllGlobals()
 })
 
 const PLACE = { lat: 54.45123, lon: -2.99871 }
@@ -64,6 +67,8 @@ describe('WhichWay', () => {
   it('CT-WAYLAYER-02 the compass turns the arrow, and without one north is up [REQ-06]', async () => {
     const { app, w } = await open()
     app.fakes.position.emit(fix(START))
+    // "No compass found" once the compass has had its two seconds.
+    app.clock.advance(2000)
     await flushPromises()
     expect(w.get('[data-testid=way-note-northup]').text()).toBe(t('way.northup'))
     app.fakes.heading.nowMs = app.clock.now()
@@ -92,14 +97,14 @@ describe('WhichWay', () => {
     loc.stop()
   })
 
-  it('CT-WAYLAYER-04 with location refused it says location is off for this app and keeps Show on map and Directions [REQ-06]', async () => {
+  it('CT-WAYLAYER-04 with location refused it says location is off for this app and keeps Open maps app [REQ-06]', async () => {
     const app = await makeContainerApp()
     app.fakes.position.setPermission('denied')
     const w = mount(WhichWay, { props: { placeId: 'wd-q123' }, ...app.mountOptions })
     wrappers.push(w)
     await flushPromises()
     expect(w.get('[data-testid=way-status]').text()).toBe(t('way.denied'))
-    expect(w.find('[data-testid=way-map]').exists()).toBe(true)
+    expect(w.find('[data-testid=way-map]').exists()).toBe(false)
     await w.get('[data-testid=way-directions]').trigger('click')
     await flushPromises()
     expect(app.fakes.links.directionsFor).toHaveLength(1)
@@ -153,15 +158,36 @@ describe('WhichWay', () => {
     expect(w.find('[data-testid=way-visit]').exists()).toBe(true)
   })
 
-  it('CT-WAYLAYER-08 Show on map asks the map for zoom 15 and leaves this layer and the card; Back closes only this layer [REQ-06]', async () => {
+  it('CT-WAYLAYER-08 the lower half is a map of the place, made when the screen opens and gone when it closes; there is no Show on map; Back closes only this layer [REQ-06]', async () => {
     const { app, w } = await open()
     const ui = useUiStore()
     ui.openLayer('card', { key: 'wd-q123' })
     ui.openLayer('way', { key: 'wd-q123' })
-    await w.get('[data-testid=way-map]').trigger('click')
-    expect(app.moves).toEqual([{ point: [54.45123, -2.99871], minZoom: 15 }])
-    expect(ui.depth).toBe(0)
+    await vi.waitFor(() => expect(w.find('[data-testid=way-mapview]').exists()).toBe(true))
+    expect(w.find('[data-testid=way-mapview] .leaflet-container').exists()).toBe(true)
+    expect(w.find('[data-testid=way-map]').exists()).toBe(false)
+    // The map moves nothing on the main map.
+    expect(app.moves).toEqual([])
+    // It watches no position of its own: the one watch is this screen's.
+    expect(app.fakes.position.watcherCount).toBe(1)
     await w.get('[data-testid=layer-back]').trigger('click')
     expect(w.emitted('close')).toHaveLength(1)
+    expect(ui.depth).toBe(2)
   })
+
+  it('CT-WAYLAYER-09 the heading carries the compass\'s own accuracy: unsure asks for the figure of eight, and "No compass found" waits two seconds [REQ-06]', async () => {
+    const { app, w } = await open()
+    app.fakes.position.emit(fix(START))
+    await flushPromises()
+    expect(w.find('[data-testid=way-note-northup]').exists()).toBe(false)
+    app.clock.advance(2000)
+    await flushPromises()
+    expect(w.find('[data-testid=way-note-northup]').exists()).toBe(true)
+    app.fakes.heading.nowMs = app.clock.now()
+    app.fakes.heading.emit(90, 'low')
+    await flushPromises()
+    expect(w.find('[data-testid=way-note-northup]').exists()).toBe(false)
+    expect(w.get('[data-testid=way-note-calibrate]').text()).toBe(t('way.calibrate'))
+  })
+
 })

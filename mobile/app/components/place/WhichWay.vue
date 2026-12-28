@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // The Which way? layer (ux.md S-10, container). It watches the position while it is open, turns the latest fix and
 // heading into a `WayView`, keeps the shown text and the reader line to their rates, buzzes once on arrival, and keeps
-// the screen on where the WebView allows it. Works with no map and no connection.
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+// the screen on where the WebView allows it. The map in the lower half is loaded when the screen opens and is left out
+// if it cannot be made; the arrow and the distance never wait for it. Works with no connection.
+import { computed, defineAsyncComponent, onBeforeUnmount, onErrorCaptured, onMounted, ref, watch } from 'vue'
 import { LAYER } from '@rocks/core/nav'
 import { t } from '@rocks/core/text'
 import { useServices } from '~/composables/useServices'
@@ -18,6 +19,10 @@ import { useLocationStore } from '~/stores/location'
 import { useMarksStore } from '~/stores/marks'
 import { useUiStore } from '~/stores/ui'
 import WhichWayView from './WhichWayView.vue'
+import type { LayerLook } from '~/lib/map/pinLook'
+
+// Its own chunk, as Leaflet's map layers are: a failure to load it leaves the screen without the map, nothing more.
+const WayMap = defineAsyncComponent({ loader: () => import('./WayMap.vue'), onError: (_e, _retry, fail) => fail() })
 
 const props = defineProps<{
   placeId?: string
@@ -28,7 +33,7 @@ const props = defineProps<{
 const emit = defineEmits<{ close: [] }>()
 
 const id = computed(() => props.placeId ?? props.layerKey ?? '')
-const { clock, links, haptics } = useServices()
+const { clock, links, haptics, log } = useServices()
 const ui = useUiStore()
 const marks = useMarksStore()
 const location = useLocationStore()
@@ -72,7 +77,35 @@ onBeforeUnmount(() => {
   void wake?.release()
 })
 
-// ---- the view -----------------------------------------------------------------------------------------------------
+// ---- the view ------------------------------------------------------------------------------------------------------
+/**
+ * The heading with the compass's own accuracy. A compass that says it is unreliable is not used for the arrow
+ * (headingDeg is null then), but still reaches wayView so the screen asks for the figure of eight.
+ */
+function headingInput(): { deg: number; accuracy: 'high' | 'medium' | 'low' | 'unreliable' } | null {
+  const acc = location.compassAccuracy
+  if (location.headingDeg === null) return acc === 'unreliable' ? { deg: 0, accuracy: 'unreliable' } : null
+  // A heading with no compass reading behind it is the direction of travel, which is not "unsure".
+  return { deg: location.headingDeg, accuracy: acc ?? 'high' }
+}
+
+// ---- the map -------------------------------------------------------------------------------------------------------
+const mapFailed = ref(false)
+onErrorCaptured((e) => {
+  // Only the map can throw from below here; the rest of the screen goes on without it.
+  mapFailed.value = true
+  log.warn('way', 'the map was left out', { error: e instanceof Error ? e.message : String(e) })
+  return false
+})
+const mapPlace = computed(() => {
+  const target = wayTarget.value
+  return target === null ? null : { lat: target.lat5 / 1e5, lon: target.lon5 / 1e5 }
+})
+const look = computed<LayerLook>(() => {
+  const layer = data.source.value?.layers().find((l) => l.key === wayTarget.value?.layerKey)
+  return { idx: layer?.idx ?? 0, colour: layer?.color ?? 'var(--sand)', ink: layer?.ink ?? 'var(--on-sand)', icon: layer?.icon || 'star' }
+})
+
 const throttle = new WayThrottle()
 const view = computed<WayView>(() => {
   const target = wayTarget.value
@@ -83,8 +116,9 @@ const view = computed<WayView>(() => {
     phoneOff: location.status === 'off',
     // Until the place has been read there is nothing to measure to: it is not at 0, 0.
     fix: fix && target ? { lat: fix.lat, lon: fix.lon, accuracyM: fix.accuracyM } : null,
-    heading: location.headingDeg === null ? null : { deg: location.headingDeg, accuracy: 'high' },
+    heading: headingInput(),
     waitedMs: nowMs.value - openedAt,
+    compassWaitedMs: nowMs.value - openedAt,
     place: target ? { lat5: target.lat5, lon5: target.lon5, approx: target.approx } : { lat5: 0, lon5: 0, approx: false },
     units: data.source.value?.units() ?? 'mi',
   })
@@ -137,10 +171,8 @@ const actions = new PlaceActions({
   haptics,
   copy: (text) => copyText(text),
   online: () => data.online.value,
-  showOnMap: (placeId, zoom) => {
-    const target = wayTarget.value
-    if (target && placeId === id.value) data.source.value?.map.flyTo([target.lat5 / 1e5, target.lon5 / 1e5], zoom)
-  },
+  // Not offered here since 28 December 2026: the screen has its own map (S-10).
+  showOnMap: () => undefined,
   closeCard: () => {
     // Leaves both this layer and the card beneath, so the map is what is left.
     ui.closeLayer(LAYER.WAY, id.value)
@@ -180,10 +212,20 @@ async function markThenFlow(p: ActionPlace): Promise<void> {
     :visited="visited"
     :no-marks="!!own"
     @back="emit('close')"
-    @show-on-map="run((p) => actions.showOnMap(p))"
     @directions="run((p) => actions.directions(p))"
     :can-log="!own"
     @visit="run((p) => (own ? actions.visit(p, marks.today()) : markThenFlow(p)))"
     @log="visitFlow('edit')"
-  />
+  >
+    <template v-if="mapPlace && !mapFailed" #map>
+      <WayMap
+        :place="mapPlace"
+        :look="look"
+        :name="wayTarget?.name ?? ''"
+        :fix="location.fix"
+        :heading="location.headingDeg"
+        @failed="mapFailed = true"
+      />
+    </template>
+  </WhichWayView>
 </template>

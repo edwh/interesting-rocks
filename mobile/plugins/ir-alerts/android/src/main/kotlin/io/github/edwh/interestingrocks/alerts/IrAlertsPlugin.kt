@@ -19,6 +19,7 @@ import io.github.edwh.interestingrocks.alerts.engine.AlertModel
 import io.github.edwh.interestingrocks.alerts.platform.AlertRuntime
 import io.github.edwh.interestingrocks.alerts.platform.CallArgs
 import io.github.edwh.interestingrocks.alerts.platform.CallReply
+import io.github.edwh.interestingrocks.alerts.platform.CompassSource
 import io.github.edwh.interestingrocks.alerts.platform.EventSink
 import io.github.edwh.interestingrocks.alerts.platform.ExploreStatus
 import io.github.edwh.interestingrocks.alerts.platform.MockFlag
@@ -46,6 +47,7 @@ import org.json.JSONObject
 class IrAlertsPlugin : Plugin(), EventSink {
     private lateinit var rt: AlertRuntime
     private lateinit var handlers: PluginHandlers
+    private lateinit var compass: CompassSource
 
     override fun load() {
         rt = AlertRuntime.get(context)
@@ -57,6 +59,9 @@ class IrAlertsPlugin : Plugin(), EventSink {
             canVibrate = { vibrator()?.hasVibrator() == true },
         )
         rt.setEvents(this)
+        compass = CompassSource(context, displayRotation = { displayRotation() }) { deg, accuracy ->
+            notifyListeners("compass", JSObject().put("deg", deg).put("accuracy", accuracy))
+        }
         val launch = activity?.intent
         rt.engineLoop.execute {
             rt.channels.ensure()
@@ -66,11 +71,13 @@ class IrAlertsPlugin : Plugin(), EventSink {
 
     override fun handleOnResume() {
         rt.appVisible = true
+        compass.setVisible(true)
         DebugHooks.onResume(activity, rt, handlers)
     }
 
     override fun handleOnPause() {
         rt.appVisible = false
+        compass.setVisible(false)
     }
 
     override fun handleOnNewIntent(intent: Intent) {
@@ -78,6 +85,7 @@ class IrAlertsPlugin : Plugin(), EventSink {
     }
 
     override fun handleOnDestroy() {
+        compass.stop()
         if (rt.events() === this) rt.setEvents(null)
     }
 
@@ -154,6 +162,24 @@ class IrAlertsPlugin : Plugin(), EventSink {
             call.resolve(JSObject().put("mock", mock ?: JSONObject.NULL))
         }
     }
+
+    /**
+     * The phone's compass for Which way? (D-ARCH-07): `compass` events, ten a second, until stopCompass, and only while the
+     * app is on screen. `available` is false when the phone has no sensor for it.
+     */
+    @PluginMethod
+    fun startCompass(call: PluginCall) {
+        activity?.runOnUiThread { call.resolve(JSObject().put("available", compass.start()).put("sensor", compass.kind() ?: JSONObject.NULL)) }
+            ?: call.resolve(JSObject().put("available", compass.start()))
+    }
+
+    @PluginMethod
+    fun stopCompass(call: PluginCall) {
+        activity?.runOnUiThread { compass.stop(); call.resolve() } ?: run { compass.stop(); call.resolve() }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun displayRotation(): Int = activity?.windowManager?.defaultDisplay?.rotation ?: 0
 
     // ---- the page's events ----
 

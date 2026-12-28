@@ -8,7 +8,9 @@ Owner: the map task. Design: `docs/app/design/architecture.md` section 9, `data.
 <MapView @select="openCard" @choose="openChooser" @empty-tap="closeCard" @credits="openCredits" />
 ```
 
-Mount `MapView` once, in `pages/index.vue`. It fills its positioned parent (`position: absolute; inset: 0`) and carries
+Mount `MapView` once, in `pages/index.vue`. (Which way? has a small map of its own, `components/place/WayMap.vue`, with
+the same base layers, pin drawing and position dot but no clusters; the overview file is read once for both,
+`lib/map/baseLayers/overviewFile.ts`.) It fills its positioned parent (`position: absolute; inset: 0`) and carries
 `data-map-root` (a modal layer sets `inert` on it). It draws its own attribution (bottom left) and the "Loading places"
 pill. It puts up the "Overview map unavailable" chip through the map store (`overviewNotice`), and the page's pills
 (MapPills) show it, in their column under the search bar, so it never lies over the search chip. Everything else on the map screen (top bar,

@@ -14,6 +14,9 @@ export const GOOD_ACCURACY_M = 50
 /** A fix that has not come after this long is called slow (the position adapter's own timeout is 20 s). */
 export const SLOW_AFTER_MS = 15_000
 
+/** How long the compass has to send its first reading before the screen says there is none (S-10 "Arrow"). */
+export const COMPASS_GRACE_MS = 2000
+
 /** S-10 "Arrived": close enough, with a fix good enough to mean it. */
 export function isArrived(i: { distanceM: number; accuracyM: number; approx: boolean }): boolean {
   if (!(i.accuracyM <= GOOD_ACCURACY_M)) return false
@@ -29,6 +32,11 @@ export interface WayInput {
   heading: { deg: number; accuracy: 'high' | 'medium' | 'low' | 'unreliable' } | null
   /** How long the screen has waited for the first fix. */
   waitedMs: number
+  /**
+   * How long the compass has had to start (the time since the screen opened). Under COMPASS_GRACE_MS a missing
+   * heading is not yet called "No compass found": the phone's compass takes a moment. Left out, there is no wait.
+   */
+  compassWaitedMs?: number
   place: { lat5: number; lon5: number; approx: boolean }
   units: Units
 }
@@ -104,7 +112,8 @@ export function wayView(i: WayInput): WayView {
   if (rough) notes.push('way.rough')
   // An unreliable compass is not trusted for the arrow; the screen falls back to north-up and asks for the figure of eight.
   const usable = i.heading !== null && i.heading.accuracy !== 'unreliable'
-  if (!usable) notes.push('way.northup')
+  const starting = i.heading === null && i.compassWaitedMs !== undefined && i.compassWaitedMs < COMPASS_GRACE_MS
+  if (!usable && !starting) notes.push('way.northup')
   if (i.heading && (i.heading.accuracy === 'low' || i.heading.accuracy === 'unreliable')) notes.push('way.calibrate')
   const angles = arrowAngles(bearingDeg, usable ? i.heading!.deg : null)
   const arrived = isArrived({ distanceM, accuracyM: i.fix.accuracyM, approx: i.place.approx })

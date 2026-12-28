@@ -21,6 +21,7 @@ export const useLocationStore = defineStore('location', () => {
   const watching = computed(() => state.value.watching)
   const follow = computed(() => state.value.follow)
   const headingDeg = computed(() => state.value.headingDeg)
+  const compassAccuracy = computed(() => state.value.compassAccuracy)
   const error = computed(() => state.value.error)
   /** True once any fix is known: distances and bearings can be shown. */
   const hasFix = computed(() => state.value.fix !== null)
@@ -29,7 +30,7 @@ export const useLocationStore = defineStore('location', () => {
   const watchedFromStart = ref(false)
 
   return {
-    state, permission, status, fix, watching, follow, headingDeg, error, hasFix, watchedFromStart,
+    state, permission, status, fix, watching, follow, headingDeg, compassAccuracy, error, hasFix, watchedFromStart,
     refreshPermission: () => controller.refreshPermission(),
     /**
      * The start-up step: reads the permission (never prompts) and, when it was already given, starts watching, so the

@@ -260,12 +260,24 @@ D-ARCH-06 (REQ-06). `current()` and `watch()` ask for high accuracy; the phone `
 Accuracy over 100 m is delivered unchanged; callers decide what to show. Only a `granted` permission delivers
 fixes; `approximate` is reported so the UI can explain (alerts need precise location, `alerts.md`).
 
-D-ARCH-07 (REQ-06). Heading is the compass only, taken from `deviceorientationabsolute`
-(`alpha` counted anticlockwise, so `deg = (360 - alpha + screenAngle) mod 360`). `core/src/geo/heading.ts`
+D-ARCH-07 (REQ-06). Heading is the compass, else the direction of travel. On Android the compass comes from the
+`ir-alerts` plugin (`startCompass`, `stopCompass`, the `compass` event, alerts.md 3.3), which reads SensorManager
+itself: TYPE_ROTATION_VECTOR, else TYPE_GEOMAGNETIC_ROTATION_VECTOR, else the accelerometer with the magnetometer.
+The way the person faces is the sum of the level parts of the screen's top edge and of the phone's back
+(`CompassMath`), so it is right lying flat, held upright and in between, and the screen's rotation is allowed for.
+The plugin sends the latest reading ten times a second, again while the phone is still, with the sensor's accuracy
+as `high | medium | low` (the rotation vector's own estimate of its error where the phone gives one, else the sensor's status, whose "unreliable" is said as `low`: some phones never say better although the heading is right, and the arrow should turn while the page asks for the figure of eight); the sensors are registered only between `startCompass` and `stopCompass`
+and while the app is on screen. The web view's `deviceorientationabsolute` (`alpha` counted anticlockwise, so
+`deg = (360 - alpha + screenAngle) mod 360`) is the second source: it is used when the plugin is missing or has said
+nothing for a second (`lib/adapters/heading/phone.ts`). It was the only source until 28 December 2026, when a Galaxy
+S24 Ultra, which has a magnetometer, showed "No compass found"; why that event was silent there was not found. The
+iPhone reads `webkitCompassHeading` on `deviceorientation` (I-22). `lib/position/heading.ts`
 `chooseHeading(compass, fix, nowMs)` returns the compass reading if it is under 2 s old and not
-`unreliable`; else the fix's `courseDeg` if `speedMps >= 1.0`; else `null`. Compass north is magnetic;
+`unreliable`; else the fix's `courseDeg` if `speedMps >= 1.0`; else `null`. The location store also carries the
+latest fresh compass accuracy (`compassAccuracy`, unreliable included), so Which way? can ask for the figure of
+eight, and it waits 2 s after opening before it says there is no compass (ux.md S-10). Compass north is magnetic;
 no correction is applied (declination over Great Britain is small, not measured here; the bearing arrow says
-"approximate" in its help text, wording `ux.md`). Compass readings are smoothed in `core` with a circular
+"approximate" in its help text, wording `ux.md`). Compass readings are smoothed with a circular
 low-pass (`alpha = 0.25`) and drawn at most 10 times a second.
 
 D-ARCH-08 (REQ-03, REQ-06). The phone `LinksPort.openExternal` assigns `window.location.href = url` for
@@ -733,7 +745,9 @@ canvas draw of 60 to 180 items 10 to 47 ms, DOM markers expensive beyond a few h
 
 | File | Role | Framework |
 |---|---|---|
-| `components/map/MapView.vue` | owns the `<div>`, creates `MapController`, forwards events to stores; the only Vue file that touches `lib/map` | Vue |
+| `components/map/MapView.vue` | owns the `<div>`, creates `MapController`, forwards events to stores; the only Vue file that touches `MapController` | Vue |
+| `components/place/WayMap.vue` | the small map of Which way? (ux.md S-10): its own Leaflet map with the same base layers, one pin and `PositionLayer`, no clusters; framing in `lib/place/wayMap.ts`; made when the screen opens, removed when it closes | Vue, Leaflet |
+| `lib/map/baseLayers/overviewFile.ts` | reads the overview file once for both maps | none |
 | `lib/map/MapController.ts` | Leaflet map, layers, move handling, debounces, mode switch (DOM or canvas), selection, follow mode | Leaflet |
 | `lib/map/baseLayers/BaseLayer.ts` | interface (9.5) | none |
 | `lib/map/baseLayers/OverviewLayer.ts` | `protomaps-leaflet` over the bundled PMTiles | Leaflet |

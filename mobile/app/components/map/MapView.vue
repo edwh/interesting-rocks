@@ -30,6 +30,7 @@ import { BaseLayerManager, osmWanted } from '~/lib/map/baseLayers/manager'
 import { OverviewLayer } from '~/lib/map/baseLayers/OverviewLayer'
 import { OsmLayer } from '~/lib/map/baseLayers/OsmLayer'
 import { PlainBackground } from '~/lib/map/baseLayers/PlainBackground'
+import { loadOverview } from '~/lib/map/baseLayers/overviewFile'
 import { VIEW_KEY, readView } from '~/lib/map/rules'
 
 const emit = defineEmits<{
@@ -72,8 +73,6 @@ let controller: MapController | null = null
 let disposed = false
 const cleanups: Array<() => void> = []
 
-const OVERVIEW_URL = `${import.meta.env?.BASE_URL ?? '/'}basemap/overview.pmtiles`
-
 function openCredits(): void {
   emit('credits')
   const router = (instance?.proxy as { $router?: { push(p: string): unknown } } | null)?.$router
@@ -82,13 +81,6 @@ function openCredits(): void {
 
 function reducedMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
-}
-
-async function loadOverview(): Promise<ArrayBuffer> {
-  // An ordinary fetch of the whole file with no Range header (data.md 12.3): the app's own server cannot do ranges.
-  const res = await fetch(OVERVIEW_URL)
-  if (!res.ok) throw new Error(`${OVERVIEW_URL}: ${res.status}`)
-  return res.arrayBuffer()
 }
 
 onMounted(async () => {

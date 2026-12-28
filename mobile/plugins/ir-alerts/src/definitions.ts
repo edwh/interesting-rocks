@@ -111,10 +111,23 @@ export interface IrAlertsPlugin {
    * fix it has; null when it has none or cannot tell (no permission, the browser). Read only; it asks for no position.
    */
   lastFixMock(): Promise<{ mock: boolean | null }>
+  /**
+   * Which way?'s compass (architecture.md D-ARCH-07): `compass` events, ten a second, until stopCompass. The sensors are
+   * on only while asked for and the app is on screen. `available` is false when the phone has no sensor for it.
+   */
+  startCompass(): Promise<{ available: boolean; sensor?: string | null }>
+  stopCompass(): Promise<void>
 
   addListener(event: 'statusChanged', fn: (s: AlertStatus) => void): Promise<PluginListenerHandle>
   addListener(event: 'outboxChanged', fn: (e: { pending: number }) => void): Promise<PluginListenerHandle>
   addListener(event: 'notificationTapped', fn: (t: NotificationTap) => void): Promise<PluginListenerHandle>
   addListener(event: 'alertShown', fn: (e: { alertId: string; model: AlertModel }) => void): Promise<PluginListenerHandle>
+  addListener(event: 'compass', fn: (r: CompassReading) => void): Promise<PluginListenerHandle>
   removeAllListeners(): Promise<void>
+}
+
+/** One reading of the phone's compass: degrees clockwise from magnetic north for the screen's up, and how sure it is. */
+export interface CompassReading {
+  deg: number
+  accuracy: 'high' | 'medium' | 'low' | 'unreliable'
 }

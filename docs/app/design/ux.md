@@ -1414,21 +1414,26 @@ Tests:
 
 ## S-10. Which way? (full-height layer) (REQ-06)
 
-**Purpose.** Distance and bearing to a place, from the GPS alone: no map, no connection, no photo.
+**Purpose.** Distance and bearing to a place, from the GPS alone, with a map of the place and the person below
+(the owner, 28 December 2026: "the directions which way modal needs to show map in lower half of screen"). The arrow
+and the distance need no map and no connection.
 
 ```
  [<] Which way?
- To Sheepfold at Rydal
+       To Sheepfold at Rydal
+   +---------+
+   |    N    |   420 yd
+   |    ^    |   north-east
+   |  arrow  |   GPS ±8 m
+   +---------+
+ (notes, if any)
  +--------------------------------+
- |          N                     |
- |            ^                   |
- |         (  big arrow )         |
- |                                |
+ |        map: the place's pin    |
+ |        in the middle, and      |
+ |        your own dot            |
+ | © OpenStreetMap contributors   |
  +--------------------------------+
-         420 yd
-       north-east
- GPS ±8 m. Compass working.
- [ Show on map ]  [ Open maps app ]
+ [ Open maps app ]
 ```
 
 | key (prefix `way.`) | text |
@@ -1447,7 +1452,7 @@ Tests:
 | `off` | Location is switched off on this phone. Switch it on to see the way. |
 | `denied` | Location is off for this app. To see the way, allow location for Interesting Rocks in your phone's settings. |
 | `approx` | To point the way, the app needs your precise location. Allow precise location in your phone's settings. |
-| `map` | Show on map |
+| `map_label` | Map of {name} and where you are |
 | `dir` | Open maps app |
 | `log` | Log a visit |
 | `visit` | Mark as visited |
@@ -1457,9 +1462,14 @@ Tests:
 | Rule | Value |
 |---|---|
 | Source | Fixes from the geolocation adapter at high accuracy while the screen is open; the screen asks the phone to keep the display on while open where the WebView allows it (Wake Lock, no permission). |
-| Arrow | Rotation = bearing minus heading. With no heading the arrow is drawn on a north-up rose at the true bearing and `way.northup` shows. |
+| Arrow | Rotation = bearing minus heading. With no heading the arrow is drawn on a north-up rose at the true bearing; `way.northup` shows once the compass has had 2 seconds to start (`COMPASS_GRACE_MS`), so it does not flash up while the compass wakes. The heading carries the compass's own accuracy: `low` adds `way.calibrate`; `unreliable` is not used for the arrow and shows `way.northup` and `way.calibrate`. |
+| Compass | On Android the readings come from the phone's sensors through the `ir-alerts` plugin (rotation vector, else geomagnetic rotation vector, else accelerometer with magnetometer), right with the phone flat or held upright and with the screen turned; the web view's `deviceorientationabsolute` is the second source when the plugin is missing or silent. The iPhone uses `webkitCompassHeading` (I-22). D-ARCH-07. |
+| Layout | The upper part holds the name, the arrow beside the distance, direction word and GPS figure, then the status, hint and notes; the lower part, at least 40 percent of the height and never under 11rem, is the map. Everything fits without scrolling at 360 x 640 and 390 x 844; with large text the upper part scrolls on its own and the map keeps its height. |
+| Map | The main map's base layers (plain background, overview, online tiles under the Online map detail setting), the place's pin and the person's dot, cone and accuracy circle, and the credit "© OpenStreetMap contributors" in plain words at its bottom left whenever map pictures show. Centred on the place, at the closest whole zoom (5 to 17) that keeps the person inside it; it zooms out at once when they would leave it and in only when they are well inside the next zoom, so new map pictures are asked for only when the zoom changes. Once the person drags or zooms it, it stays where they put it until the screen opens again. It watches no position of its own, is made when the screen opens and removed when it closes, and if it cannot be made the screen shows no map and works as before. |
+| Privacy | The map is centred on the place, not on the person, so its pictures are of normal detail; they cover the ground between the place and the person, which the privacy notice says ("What leaves your phone, and when"). |
 | Update | Text updates at most every 2 seconds; the screen reader line (`aria-live=polite`) at most every 5 seconds and only when the distance changed by 10 percent or the direction word changed. |
-| Arrived | Distance 25 m or less (100 m or less for an approximate place) with accuracy 50 m or better: `way.here` with `way.here_hint` or `way.here_approx`, one buzz (haptic, with the words as the visible equivalent), and the buttons become Log a visit (primary) and Mark as visited. |
+| Arrived | Distance 25 m or less (100 m or less for an approximate place) with accuracy 50 m or better: `way.here` with `way.here_hint` or `way.here_approx`, one buzz (haptic, with the words as the visible equivalent), and "Mark as visited" becomes the primary button above "Open maps app" (I-70); once visited, "Add photos or a comment" instead. |
+| Buttons | "Open maps app" only, besides the arrival button. There is no "Show on map" since 28 December 2026 (I-75): the map is on the screen. |
 | Rough | Accuracy worse than 50 m shows `way.rough` in `--limited-text`. |
 | Permission | The explainer of S-04 first if location has not been asked for. |
 
@@ -1467,6 +1477,10 @@ Tests:
 - [core unit] bearing, distance and fmtBearing for ten fixed pairs of points
 - [core unit] isArrived for exact and approximate places and for poor accuracy
 - [component] BearingArrow rotates by bearing minus heading and falls back to north-up
+- [app unit] the zoom of the map keeps the person in view, in whole steps, without jumping at the edge
+- [JVM] the compass sums for flat, upright, on its side and each compass point
+- [browser e2e] the map shows the place and the person, with the credit, at 360 x 640 and 390 x 844 with nothing to scroll
+- [emulator] with the emulator's sensors set, the arrow turns and "No compass found" does not show
 - [browser e2e] With the network off and an injected position, Which way? shows 420 yd north-east for the fixture place, then "You are here." after the position moves onto it
 - [emulator] Which way? with mock positions shows a falling distance
 
