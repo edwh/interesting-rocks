@@ -4273,6 +4273,35 @@ server.md's.
 | `page.export.restricted_note` | No public access when reported. |
 | `page.export.notes` | Everything our server holds about your account: your email address, your devices, the places you marked, what you sent, and the photos and comments you reported. A report, photo or place includes where it was made, unless you left it out. |
 | `page.home.title` | Interesting Rocks |
+| `page.place.near` | near {place} |
+| `page.place.og_site` | One of {n} places on Interesting Rocks, a free map and app. |
+| `page.place.card_alt` | {name}, with a small map showing where it is. |
+| `page.place.photo_alt` | {name}: photo by {credit} |
+| `page.place.photo_credit` | Photo: {credit}, {licence} |
+| `page.place.skip` | Skip to the content |
+| `page.place.nav` | Main |
+| `page.place.nav_map` | Map |
+| `page.place.nav_credits` | Credits |
+| `page.place.map` | See it on the map |
+| `page.place.map_osm` | See where it is on OpenStreetMap |
+| `page.place.only_app` | The map on this website shows only the best-known places. This one is in the app. |
+| `page.place.map_alt` | A small map of Britain and Ireland, with a pin where the place is. |
+| `page.place.geograph` | See a photo of it on Geograph |
+| `page.place.society_credit` | Data © {society} |
+| `page.place.what_head` | What is Interesting Rocks? |
+| `page.place.what_body` | It's a free map of {n} interesting places in Britain, from milestones and standing stones to holy wells and follies. The app shows what's near you, keeps a list of where you've been, and can buzz when you walk close to a place. |
+| `page.place.get_apple` | Download on the App Store |
+| `page.place.get_google` | Get it on Google Play |
+| `page.place.missing_title` | We couldn't find that place |
+| `page.place.missing_body` | It may have been taken off the map, or there may be a mistake in the link. |
+| `page.place.missing_map` | Open the map |
+| `page.place.busy_title` | This page isn't available just now |
+| `page.place.busy_body` | Please try again in a few minutes. |
+| `page.place.foot_nav` | More |
+| `page.place.foot_credits` | Credits and licences |
+| `page.place.foot_support` | Help and support |
+| `page.place.foot_privacy` | Privacy |
+| `page.place.foot_marks` | App Store is a service mark of Apple Inc. Google Play and the Google Play logo are trademarks of Google LLC. |
 | `list.partial` | Showing the {n} places nearest the middle of the map. |
 | `card.seen.osm_link` | see the map entry |
 
@@ -4303,6 +4332,15 @@ app's `comment_flag.*`); its text flags reuse `page.review.flags` and `page.revi
 The reasons the reviewer chooses from when a comment is not used are the app's own `comment.reason.*` (S-08), the words
 its writer reads ("It was not used because {reason}."), as for photos and places: one key, so the reviewer chooses
 exactly what the writer will be told.
+
+The words for a place's page (server.md section 17): `page.place.*` are the page at `/place/<id>` that a shared link
+opens, and the picture shown with the link on Facebook, WhatsApp and the like. The page's job is to bring people in, so
+it says what the place is, where, and what Interesting Rocks is, in that order, and nothing else. `near` goes before a town
+when the place's own record names none; `og_site` ends a short description; `card_alt` and `photo_alt` describe the
+picture; `photo_credit` is drawn on it and stands under the photo on the page; `society_credit` is the Milestone Society's credit on the picture; `only_app` is for places the website's
+smaller map leaves out, which get `map_osm` instead of `map`; `busy_*` show while the places can't be read. The facts,
+sources, access and the Milestone Society's data line are the app's own `card.fact.*`, `card.src.*`, `filters.access_*`,
+`card.data` and `card.society.*`, which the server also copies, so the page and the card say the same.
 
 Tests:
 - [server] approve, delete and privacy pages and both mails use exactly these words (read from the shared file)

@@ -132,6 +132,23 @@ copies every file the manifest names into `DATA_DIR`, checks sizes and SHA-256 a
 copies `manifest.json` last, so a phone never sees a manifest whose files are not there yet. Old versioned files can
 be deleted by hand once no manifest names them.
 
+**The places' pages** (`/place/<id>`, design server.md section 17). The server reads the same places database, unpacked
+(about 85 MB on disk), from the path in `PLACE_PAGES_DB`. Add `--place-pages` to the command above and the script unpacks
+the database it has just copied to `/var/lib/interesting-rocks/place-pages/places.db`, checks it against the manifest and
+moves it into place; put `PLACE_PAGES_DB=/var/lib/interesting-rocks/place-pages/places.db` in `server.env` once (that
+needs a restart). By hand on the host, for a file already in `DATA_DIR`:
+
+```
+sudo install -d -m 0750 -o rocks -g rocks /var/lib/interesting-rocks/place-pages
+cd /var/lib/interesting-rocks/place-pages
+sudo sh -c 'gunzip -c ../data/places-VERSION.db.gz > places.db.new'
+sudo sha256sum places.db.new                     # must be db.sha256 of that version's manifest
+sudo chown rocks:rocks places.db.new && sudo chmod 0640 places.db.new && sudo mv -f places.db.new places.db
+```
+
+Always move a new file over the old one, never write into it: the server keeps the old one open and takes up the new one
+within ten seconds, with no restart. Use the data the website is built from, so that a page and the map agree.
+
 ## 8. Backups
 
 `rocks-backup.timer` runs `rocks-server backup` every day at 02:30. It copies the database with SQLite's

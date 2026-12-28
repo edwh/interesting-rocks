@@ -935,7 +935,7 @@ letters and digits) and `APP_ID` (the bundle id is the same as the Android appli
     "components": [ { "/": "/signin", "comment": "the emailed sign-in link opens the app" } ] } ] } }
 ```
 
-It claims the path `/signin` and nothing else: no web credentials, no other page. The app's side is the associated domain
+It claims the path `/signin` and nothing else: no web credentials, no other page (`/place/*` waits until every app in use knows it, `design/server.md` section 17). The app's side is the associated domain
 `applinks:<host of PUBLIC_URL>` in its entitlements (the mobile design owns it). Apple's servers fetch the file, not the phone, and keep
 their copy for a time: publish it before a build that carries the entitlement reaches people. Tests: `TestAppleAssociation_Json`,
 `TestAppleAssociation_404WhenUnset`, and SV-DATA-23 through the server.
@@ -963,6 +963,7 @@ website's tokens in one inline stylesheet (`ux.md` owns the tokens; this server 
 | `/review/decide`, `/review/mute`, `/review/unmute`, `/review/signout` | POST | Form posts with a CSRF field; same effects as E23 and E24. |
 | `/review/suggestions` | GET, POST | List and status change (E25 as HTML). |
 | `/review/photos`, `/review/flags`, `/rules` and the rest of E38 | GET, POST | Only while photos are on: section 18.10. |
+| `/place/<id>`, `/place/<id>/preview.png` | GET | Only with `PLACE_PAGES_DB` set: a public page for one place and the picture shown with a link to it (`design/server.md` section 17). Unlike the pages above it uses the website's own fonts, badges and pictures, and may be indexed. 301 for an id that moved, 404 page for an unknown one, 503 while the places cannot be read; `Cache-Control: public, max-age=3600` with a strong `ETag`. |
 
 Tests: `TestPages_SigninGetDoesNotApprove`, `TestPages_SigninHeadDoesNotApprove`, `TestPages_SigninPostApproves`, `TestPages_SigninSameForBadToken`,
 `TestPages_DeleteFormNeutralAnswer`, `TestPages_DeleteConfirmGetDoesNotDelete`, `TestPages_DeleteWithoutApp`, `TestPages_ReviewNeedsSession`,

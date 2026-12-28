@@ -1,6 +1,7 @@
 # Interesting Rocks server
 
-A small Go server (module `interestingrocks`, standard library plus `modernc.org/sqlite`, no C compiler needed) for
+A small Go server (module `interestingrocks`, standard library plus `modernc.org/sqlite`, `golang.org/x/image` and
+`golang.org/x/text`, no C compiler needed) for
 the app's accounts, sign-in by emailed link, reports and their review, sync of visited places and the wishlist, the
 community status, data-source suggestions, download and deletion of a person's data, the privacy notice, and the
 place data files. The wire contract is `docs/app/api.md`; the design is `docs/app/design/server.md`; how a feature
@@ -22,7 +23,9 @@ curl -s http://127.0.0.1:7455/v1/health
   `text` field). With neither `SMTP_ADDR` nor `MAIL_OUTBOX_DIR` mail is dropped and only its kind is logged.
 - Put data files in `$STATE_DIR/data` (or `DATA_DIR`) to serve them at `/data/`; `manifest.json` there also gives
   `/v1/health` its `dataVersion`.
-- Pages: `/privacy`, `/account/delete`, `/signin?t=...`, `/review/...`.
+- Pages: `/privacy`, `/account/delete`, `/signin?t=...`, `/review/...`, and with `PLACE_PAGES_DB` naming an unpacked places
+  database (`build/app-data/data/raw/places-*.db` after a data build) `/place/<id>` and its picture. Their fonts, badges
+  and logos are the website's files, so put the built site on the same address to see them as people do.
 
 Commands of `rocks-server`:
 
@@ -95,6 +98,7 @@ every one with a comment, and a test checks it against what the server reads.
 | `RATE_DEVICES_PER_HOUR` | `1000` | Device registrations, all together. |
 | `LOG_LEVEL` | `info` | |
 | `ROCKS_TEST_CLOCK_FILE` | empty | Test only; refused otherwise. |
+| `PLACE_PAGES_DB` | empty | The app's places database, unpacked, as a full path: `/place/<id>` is then a page for that place (design section 17). Empty: 404. |
 | `ROCKS_TEST_UNLIMITED` | empty | `1` switches every rate limit off, for the browser tests (each test is a new install from one address). Test only; refused otherwise. |
 | `PHOTOS_ENABLED` | empty | `1` switches photos from people on (`docs/app/design/photos.md`, api.md 18). Empty: the photo routes are 404, `/v1/me` names no feature and `PHOTO_DIR` is not touched. |
 | `PHOTO_DIR` | `$STATE_DIR/photos` | The photo copies (`files/`) and uploads in progress (`tmp/`). Must be writable when photos are on. Not in the database backup. |

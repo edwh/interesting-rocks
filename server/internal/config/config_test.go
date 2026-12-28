@@ -318,6 +318,31 @@ func TestLoad(t *testing.T) {
 		}
 	})
 
+	t.Run("SV-PLPAGE-41 PLACE_PAGES_DB is off by default and printed by check-config, a path that is not full is refused, and a file that cannot be opened is one warning [REQ-03]", func(t *testing.T) {
+		c, err := Load(env(production()))
+		if err != nil || c.PlacePagesDB != "" || strings.Contains(strings.Join(c.Warnings(), " "), "PLACE_PAGES_DB") {
+			t.Fatalf("default: %q %v", c.PlacePagesDB, err)
+		}
+		e := production()
+		e["PLACE_PAGES_DB"] = "places.db"
+		if _, err := Load(env(e)); err == nil || !strings.Contains(err.Error(), "PLACE_PAGES_DB:") {
+			t.Errorf("a short path: %v", err)
+		}
+		e["PLACE_PAGES_DB"] = filepath.Join(t.TempDir(), "places.db")
+		if c, err = Load(env(e)); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(c.Redacted(), "PLACE_PAGES_DB="+c.PlacePagesDB+"\n") || strings.Count(strings.Join(c.Warnings(), "\n"), "PLACE_PAGES_DB") != 1 {
+			t.Errorf("no file: %v", c.Warnings())
+		}
+		if err := os.WriteFile(c.PlacePagesDB, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(strings.Join(c.Warnings(), " "), "PLACE_PAGES_DB") {
+			t.Error("a warning with the file there")
+		}
+	})
+
 	t.Run("SV-PLACE-02 the place settings: off by default, agreement 2 with 1 still taken, printed by check-config; an agreement under 1, or an oldest one under 1 or over the one in force, is refused [REQ-23]", func(t *testing.T) {
 		c, err := Load(env(production()))
 		if err != nil {

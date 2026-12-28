@@ -42,8 +42,11 @@ rocks.example.invalid {
 			}
 		}
 	}
-	# Every path goes to the server: the API, the data files, the pages, and with photos on /photos/* (the public
-	# photo files, decided on each request by the server) and /rules. Caddy sets no time limit on reading a request
+	# Every path goes to the server: the API, the data files, the pages, with photos on /photos/* (the public photo
+	# files, decided on each request by the server) and /rules, and with PLACE_PAGES_DB set /place/* (a page for each
+	# place and its preview picture). Where the website's own files share the address, as on the live machine, list
+	# those paths for the server (scripts/site/deploy-site.sh prints such an entry): the pages of places also use the
+	# website's /fonts/, /images/ and icons. Caddy sets no time limit on reading a request
 	# body unless the global options set servers { timeouts { read_body } }: if yours do, allow at least 130s, the
 	# upload's own limit being 120 s.
 	reverse_proxy 127.0.0.1:8480 {
