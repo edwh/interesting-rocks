@@ -248,7 +248,6 @@ test.describe('the other screens on a wide window', () => {
 
     await openCardFromList(page, { search: 'angel', id: 'angel-of-the-north' })
     await testid(page, 'card-directions').click()
-    await testid(page, 'dialog-third').click()
     // The explanation before asking for the position: a dialog of its own size, in the middle.
     const dialog = await box(testid(page, 'dialog'))
     expect(dialog.width).toBeLessThanOrEqual(320)
@@ -316,7 +315,6 @@ test.describe('a phone\'s window', () => {
     // so that Which way? opens without its explainer (BE-WAY-05 covers that).
     await page.context().grantPermissions(['geolocation'])
     await testid(page, 'card-directions').click()
-    await testid(page, 'dialog-third').click()
     await testid(page, 'way-map').click()
     await expect(testid(page, 'layer-card')).toHaveCount(0)
     await expect.poll(async () => Math.abs((await mapView(page)).lon - ANGEL.lon) < 1e-4).toBe(true)

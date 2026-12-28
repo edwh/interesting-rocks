@@ -181,8 +181,8 @@ await scenario('EM-PICK-01', 'pick mode opened from Log a visit (from the card a
     // Decision I-70: on arrival "Mark as visited" marks and opens the visit flow; its photos step (photos on) is skipped.
     await until('Which way? saying I have arrived, with Mark as visited', () => visible(page, 'way-visit'), { timeoutMs: 30_000, everyMs: 400 })
     await tapTestId(page, 'way-visit')
-    await until('the visit flow', async () => ((await visible(page, 'log-form')) || (await visible(page, 'visit-skip-photos')) ? true : null), { timeoutMs: 20_000, everyMs: 400 })
-    if (await visible(page, 'visit-skip-photos')) await tapTestId(page, 'visit-skip-photos')
+    await until('the visit flow', async () => ((await visible(page, 'log-form')) || (await visible(page, 'visit-skip')) ? true : null), { timeoutMs: 20_000, everyMs: 400 })
+    if (await visible(page, 'visit-skip')) await tapTestId(page, 'visit-skip')
     await until('Add more info', () => visible(page, 'log-form'), { timeoutMs: 20_000, everyMs: 400 })
     await tapTestId(page, 'log-position-fixed')
     await tapTestId(page, 'log-position-pick')

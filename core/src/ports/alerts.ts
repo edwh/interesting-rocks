@@ -175,7 +175,12 @@ export interface AlertStatus {
   startedAtMs: number | null
   lastFixAtMs: number | null
   lastAlertAtMs: number | null
-  watching: { places: number; withinM: number } | null
+  watching: {
+    places: number
+    withinM: number
+    /** The nearest of them: its name, how far and which way (degrees clockwise from north). null or absent when there is none. */
+    nearest?: { id: string; name: string; distanceM: number; bearingDeg: number } | null
+  } | null
   warnings: AlertWarning[]
   lastExit: {
     atMs: number

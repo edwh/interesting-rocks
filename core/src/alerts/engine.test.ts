@@ -1396,8 +1396,16 @@ describe('the engine reports what it watches', () => {
   it('CU-ALERT-191 watching counts the eligible places within a distance of a position [REQ-12]', () => {
     const places: WorldPlace[] = [WELL, { n: 2, id: 'wells-b', layer: 0, lat: northBy(51.5, 900), lon: -1.0 }, { n: 3, id: 'plaque', layer: 3, lat: northBy(51.5, 100), lon: -1.0 }]
     const { engine } = make({ places })
-    expect(engine.watching(51.5, -1.0, 1609)).toBe(2)
-    expect(engine.watching(51.5, -1.0, 500)).toBe(1)
+    expect(engine.watching(51.5, -1.0, 1609).places).toBe(2)
+    expect(engine.watching(51.5, -1.0, 500).places).toBe(1)
+  })
+
+  it('CU-ALERT-297 watching names the nearest eligible place, how far and which way, and none out of range, as the native engine does [REQ-12]', () => {
+    const places: WorldPlace[] = [WELL, { n: 2, id: 'wells-b', layer: 0, lat: northBy(51.5, 900), lon: -1.0, name: 'The Spring' }, { n: 3, id: 'plaque', layer: 3, lat: northBy(51.5, 620), lon: -1.0 }]
+    const { engine } = make({ places })
+    expect(engine.watching(northBy(51.5, 600), -1.0, 1609)).toEqual({ places: 2, nearest: { id: 'wells-b', name: 'The Spring', distanceM: 300, bearingDeg: 0 } })
+    expect(engine.watching(northBy(51.5, 200), -1.0, 500)).toMatchObject({ places: 1, nearest: { id: WELL.id, distanceM: 200, bearingDeg: 180 } })
+    expect(engine.watching(52.5, -1.0, 1609)).toEqual({ places: 0, nearest: null })
   })
 })
 

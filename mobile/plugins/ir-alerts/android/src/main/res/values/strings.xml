@@ -36,6 +36,9 @@
     <string name="notify_lock_text">Unlock your phone to see which.</string>
     <string name="notify_status_title">Exploring</string>
     <string name="notify_status_waiting_fix">Finding your position…</string>
+    <string name="notify_status_nearest">%1$s, %2$s</string>
+    <string name="notify_status_nearest_one">The only place within %1$s</string>
+    <string name="notify_status_nearest_other">The nearest of %1$s places within %2$s</string>
     <string name="notify_status_watching_one">Watching 1 place within %1$s</string>
     <string name="notify_status_watching_other">Watching %1$s places within %2$s</string>
     <string name="notify_status_none">No places to watch within %1$s</string>

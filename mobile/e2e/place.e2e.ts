@@ -38,10 +38,13 @@ test.describe('the place card actions', () => {
     await startOnMap(page)
     await openAngel(page)
 
-    // One Directions button (ux.md S-08): it asks Which way? or the maps app.
-    await testid(page, 'card-directions').click()
-    await expect(testid(page, 'dialog')).toContainText('Your maps app plans a route there.')
-    await testid(page, 'dialog-confirm').click()
+    // One Directions button (ux.md S-08): Which way?, whose own button opens the maps app. Location is not asked for here.
+    const mapsApp = async (): Promise<void> => {
+      await testid(page, 'card-directions').click()
+      await testid(page, 'dialog-cancel').click()
+      await testid(page, 'way-directions').click()
+    }
+    await mapsApp()
     await expect.poll(() => opened(page)).toHaveLength(1)
     // In a browser the maps app is OpenStreetMap at the place; on the phone it is a geo: link (the phone adapter).
     expect((await opened(page))[0]).toEqual([
@@ -50,6 +53,7 @@ test.describe('the place card actions', () => {
       'noopener',
     ])
 
+    await testid(page, 'layer-back').click()
     await testid(page, 'card-more').click()
     await expect.poll(() => opened(page)).toHaveLength(2)
     expect((await opened(page))[1]).toEqual(['https://en.wikipedia.org/wiki/Angel_of_the_North', '_blank', 'noopener'])
@@ -59,8 +63,7 @@ test.describe('the place card actions', () => {
     await expect(testid(page, 'snackbar')).toContainText("You're offline. This link needs a connection.")
     expect(await opened(page)).toHaveLength(2)
     // Directions hands the place to the maps app, which has its own cache; it works offline.
-    await testid(page, 'card-directions').click()
-    await testid(page, 'dialog-confirm').click()
+    await mapsApp()
     await expect.poll(() => opened(page)).toHaveLength(3)
   })
 
@@ -113,7 +116,6 @@ test.describe('the place card actions', () => {
 
     await expect(testid(page, 'card-zoom')).toHaveCount(0)
     await testid(page, 'card-directions').click()
-    await testid(page, 'dialog-third').click()
     await testid(page, 'way-map').click()
     await expect(testid(page, 'layer-card')).toHaveCount(0)
     await expect.poll(async () => (await mapView(page)).zoom).toBe(15)
@@ -251,7 +253,6 @@ test.describe('Which way?', () => {
     await startOnMap(page)
     await openAngel(page)
     await testid(page, 'card-directions').click()
-    await testid(page, 'dialog-third').click()
     await expect(testid(page, 'way-distance')).toHaveText(/^0\.[56] mi$/)
     await expect(testid(page, 'way-direction')).toHaveText('north')
     await expect(testid(page, 'way-gps')).toContainText('12')
@@ -279,7 +280,6 @@ test.describe('Which way?', () => {
     await startOnMap(page)
     await openAngel(page)
     await testid(page, 'card-directions').click()
-    await testid(page, 'dialog-third').click()
     await expect(testid(page, 'way-distance')).toHaveText(/^1\.[34] mi$/)
     await expect(testid(page, 'way-note-rough')).toContainText('GPS is rough here (±120 m), so the distance may be out.')
     await expect(testid(page, 'way-status')).toHaveCount(0)
@@ -309,7 +309,6 @@ test.describe('Which way?', () => {
     await startOnMap(page)
     await openCardFromList(page, { search: 'another place', id: 'another-place' })
     await testid(page, 'card-directions').click()
-    await testid(page, 'dialog-third').click()
     await expect(testid(page, 'way-status')).toHaveText('You are here.')
     await expect(testid(page, 'way-hint')).toContainText("only know roughly where this place is")
   })
@@ -319,7 +318,6 @@ test.describe('Which way?', () => {
     await startOnMap(page)
     await openAngel(page)
     await testid(page, 'card-directions').click()
-    await testid(page, 'dialog-third').click()
     // The explanation first; "Not now" leaves location off.
     await expect(testid(page, 'dialog')).toContainText('Show where you are')
     await testid(page, 'dialog-cancel').click()
@@ -344,16 +342,16 @@ test.describe('the marks on the card', () => {
     await markAsBefore(page, ANGEL.id)
     await openAngel(page)
     await expect(testid(page, 'card-signin-note')).toBeVisible()
-    await expect(testid(page, 'card-visit-done')).toBeVisible()
+    await testid(page, 'card-visit-done').click()
     const day = await testid(page, 'card-visit-date').inputValue()
     expect(day).toMatch(/^\d{4}-\d{2}-\d{2}$/)
 
-    await testid(page, 'card-visit-done').click()
+    await testid(page, 'card-visit-remove').click()
     await expect(testid(page, 'signin')).toBeVisible()
     await testid(page, 'route-back').click()
     await expect(testid(page, 'page-map')).toBeVisible()
     await openAngel(page)
-    await expect(testid(page, 'card-visit-done')).toBeVisible()
+    await testid(page, 'card-visit-done').click()
     await expect(testid(page, 'card-visit-date')).toHaveValue(day)
     await closeSheet(page)
   })

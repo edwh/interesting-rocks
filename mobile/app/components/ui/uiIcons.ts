@@ -24,6 +24,7 @@ export const UI_ICONS: Readonly<Record<string, string>> = {
   copy: 'M9 9h11v11H9zM5 15V4h11',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
   settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4v6M9 14v6',
+  stop: 'M7 7h10v10H7z',
   compass: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.5 8.5l-2 5-5 2 2-5z',
 }
 

@@ -65,13 +65,15 @@ const noticeHidden = ref(false)
 
 <style scoped>
 /* Above the map's bottom row (Filters, List, Locate) and the credit over it, and beside the zoom buttons, so that the
-   note covers no control and never the credit (D-UX-19). It grows up from there, and never as far as the search bar. */
+   note covers no control and never the credit (D-UX-19). It grows up from there, and never as far as the search bar and
+   "Start exploring" under it; in a low window (a phone on its side) it may cover that button, until it is closed. */
 .banners {
   position: fixed; left: var(--cover-left, 0px); right: calc(var(--target) + var(--s-5) + var(--s-3) + var(--safe-right)); z-index: 20;
   bottom: calc(var(--bottom-clear, 0px) + var(--safe-bottom) + var(--s-5) + var(--target) + var(--s-3) + var(--s-3) + 2.25rem + var(--s-3));
-  top: calc(var(--safe-top) + var(--s-3) + var(--target) + var(--s-5)); display: flex; flex-direction: column; justify-content: flex-end; gap: var(--s-2);
+  top: calc(var(--safe-top) + var(--s-3) + var(--target) + var(--s-3) + var(--target) + var(--s-3)); display: flex; flex-direction: column; justify-content: flex-end; gap: var(--s-2);
   padding: 0 var(--s-3) var(--s-3); pointer-events: none;
 }
+@media (max-height: 480px) { .banners { top: calc(var(--safe-top) + var(--s-3) + var(--target) + var(--s-5)); } }
 /* A wide window (ux.md 1.5): beside an open side panel (left above), and no wider than a line reads well. */
 .is-wide .banners { max-width: 36rem; padding-left: calc(var(--s-3) + var(--safe-left)); }
 .banner {

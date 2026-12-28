@@ -26,7 +26,7 @@ export interface ChainHost {
   openSettings(target: SettingsTarget): Promise<boolean>
   refresh(): Promise<void>
   start(): Promise<void>
-  stop(): Promise<void>
+  stop(): Promise<unknown>
 }
 
 /**

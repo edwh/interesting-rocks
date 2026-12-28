@@ -614,17 +614,17 @@ Capacitor handler must still receive it. The browser has no back-button event; E
 |---|---|
 | `interestingrocks://place/<id>` | `{kind:'place', id}` |
 | `https://interesting-rocks.org/map/#<id>` (the website's map, `siteMapUrl(websiteUrl)`) and the same without the trailing slash or with `index.html` | `{kind:'place', id}` (WEB-110) |
+| `https://interesting-rocks.org/place/<id>`, with or without a last slash or a query: the website's page of the place, which a shared visit links to (ux.md S-29) | `{kind:'place', id}` |
 | `https://edwh.github.io/interesting-rocks/#<id>`, the old website's form, likewise: links people already hold keep working whatever the configured website | `{kind:'place', id}` |
 | `https://<serverHost>/signin?t=<token>` where `serverHost` is the configured server's host | `{kind:'signin', token}` |
 | `interestingrocks://debug/<command>?...` | `{kind:'debug', command, params}` only when `build !== 'release'`, else `{kind:'unknown'}` |
 | anything else | `{kind:'unknown'}` |
 
-An id must match `^[a-z0-9-]{1,80}$`; the token must match `^[A-Za-z0-9_-]{16,200}$`. The share button shares
-the website's map form (`https://interesting-rocks.org/map/#<id>`) so a link works for people without the app; the
-home page's own `#` anchors are not place links. The app registers the custom scheme only, plus the
-sign-in App Link when `IR_LINK_HOST` is set (verification needs `assetlinks.json`, `server.md`). Place links are not
-registered as App Links yet: the old host `edwh.github.io` could not be verified, and `interesting-rocks.org` could
-be, once its `/.well-known/assetlinks.json` names the release signing key (open issue OI-ARCH-05). A sign-in link is acted on
+An id must match `^[a-z0-9-]{1,80}$`; the token must match `^[A-Za-z0-9_-]{16,200}$`. A shared visit links to
+the website's page of the place (`placePageUrl`), so a link works for people without the app and has a preview; the
+home page's own `#` anchors are not place links. The app registers the custom scheme, plus, when `IR_LINK_HOST` is set,
+two App Links on that host: the sign-in link and `/place/` (verification needs `assetlinks.json`, `server.md`). An iPhone
+opens place links in the browser until every released version knows the address (`server.md`, place pages). A sign-in link is acted on
 once, however often the system hands it over (`lib/account/answeredLinks.ts`: Android gives a link that started the
 app to every later start of it until the app is swiped away, and an iPhone gives a launch link both as the launch link
 and as an event): the same link arriving while it is being approved is the same tap, and a link the server has answered

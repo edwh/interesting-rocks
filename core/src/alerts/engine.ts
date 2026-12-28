@@ -7,6 +7,7 @@ import { POLICY, type Policy } from './policy'
 import { alertLayerIndexes, eligible, isQuiet, radiusFor, rankPlaces, type Rankable } from './rules'
 import { applyOp, emptyState, fromPersisted } from './stateOps'
 import { buildAlertModel, textMargin } from './texts'
+import type { Nearest } from './texts'
 import type {
   AlertPlace,
   AlertSettings,
@@ -292,15 +293,23 @@ export class AlertEngine {
     return best
   }
 
-  /** The number of cheap-eligible places within `radiusM` of a position (for the status text). */
-  watching(lat: number, lon: number, radiusM: number): number {
+  /** The cheap-eligible places within `radiusM` of a position: how many, and the nearest by name (for the status text). */
+  watching(lat: number, lon: number, radiusM: number): { places: number; nearest: Nearest | null } {
     const b = boxFor(lat, lon, radiusM)
     const ctx = this.ctx()
     let count = 0
+    let best: { n: number; d: number } | null = null as { n: number; d: number } | null
     this.index.forEachInBox(b.la0, b.la1, b.lo0, b.lo1, (r) => {
-      if (eligible(r, ctx) && distM(lat, lon, r.lat5 / 1e5, r.lon5 / 1e5) <= radiusM) count++
+      if (!eligible(r, ctx)) return
+      const d = distM(lat, lon, r.lat5 / 1e5, r.lon5 / 1e5)
+      if (d > radiusM) return
+      count++
+      if (best === null || d < best.d) best = { n: r.n, d }
     })
-    return count
+    const info = best === null ? null : this.directory.place(best.n)
+    if (best === null || !info) return { places: count, nearest: null }
+    const bearing = bearingDeg(lat, lon, info.lat5 / 1e5, info.lon5 / 1e5)
+    return { places: count, nearest: { id: info.id, name: info.name, distanceM: roundHalfUp(best.d), bearingDeg: roundHalfUp(bearing) % 360 } }
   }
 
   /** What to do after the person taps an action on an alert. Visited is a mark change made by the platform. */

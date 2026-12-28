@@ -68,6 +68,15 @@ describe('SetupCard', () => {
     expect(w.emitted('action')).toEqual([['stop']])
   })
 
+  it('CT-ALERT-58 the card names the nearest place watched, how far and which way, in the person\'s units; none while there is none [REQ-12][REQ-06]', () => {
+    const running = (nearest: { id: string; name: string; distanceM: number; bearingDeg: number } | null, units: 'mi' | 'km' = 'mi') =>
+      card(result('running'), { units, status: status({ state: 'running', watching: { places: 12, withinM: 1609, nearest } }) })
+    const stone = { id: 'mss-zz_test01', name: 'Milestone, A99', distanceM: 630, bearingDeg: 315 }
+    expect(running(stone).get('[data-testid=alerts-nearest]').text()).toBe('Nearest: Milestone, A99, 0.4\u00a0mi north-west.')
+    expect(running(stone, 'km').get('[data-testid=alerts-nearest]').text()).toBe('Nearest: Milestone, A99, 630\u00a0m north-west.')
+    expect(running(null).find('[data-testid=alerts-nearest]').exists()).toBe(false)
+  })
+
   it('CT-ALERT-04 the watching line follows the count and the units: one, none, other; kilometres [REQ-12][REQ-06]', () => {
     const run = (places: number, units: 'mi' | 'km') => card(result('running'), { units, status: status({ state: 'running', watching: { places, withinM: 1 } }) }).get('[data-testid=alerts-watching]').text()
     expect(run(1, 'mi')).toBe('Watching 1 place within 1 mile.')

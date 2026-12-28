@@ -1,8 +1,9 @@
 // The card's Comments section (comments.md sections 2.1, 2.6 to 2.9 and 3.3, ux.md S-08 "Comments"; CT-COMMENT-03): other
 // people's comments with their byline and the licence line linked to the deed, Report only on theirs, the person's own in
 // each state with its words and Remove, an own accepted one drawn once as theirs, the loading, failed (with Try again),
-// offline and none lines, "Add a comment" at the foot; each comment's text a plain text node; no section at all while the
-// server's features.comments is absent. Also Send's scroll to the new comment (CT-COMMENT-02). Names and words are made up.
+// and offline lines; each comment's text a plain text node; no section at all while the server's features.comments is absent
+// or there is nothing to show, and no button to add one, which the visit flow has (VisitComment.test.ts). Also the scroll
+// to the section or to one comment. Names and words are made up.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h as render, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -56,7 +57,7 @@ async function section(o: { comments?: boolean; online?: boolean; answer?: Place
   }
   if (o.own) await o.own(env)
   const online = ref(o.online ?? true)
-  const Host = defineComponent({ setup: () => () => render(CardComments, { placeId: PLACE.id, place: PLACE, online: online.value }) })
+  const Host = defineComponent({ setup: () => () => render(CardComments, { placeId: PLACE.id, online: online.value }) })
   const w = mount(Host, { global: env.global, attachTo: document.body })
   wrappers.push(w)
   await settle()
@@ -81,7 +82,7 @@ async function ownComment(env: StoreEnv, text: string, patch: Parameters<StoreEn
 const items = (w: VueWrapper) => w.findAll('[data-testid=comment]')
 
 describe('the card\'s Comments section (CT-COMMENT-03)', () => {
-  it('CT-COMMENT-03 other people\'s comments with name and day, Report under each, the licence line linked to the deed, then Add a comment [REQ-22][REQ-13]', async () => {
+  it('CT-COMMENT-03 other people\'s comments with name and day, Report under each, the licence line linked to the deed, and no button to add one [REQ-22][REQ-13]', async () => {
     const { w, calls } = await section()
     expect(calls).toEqual([PLACE.id])
     const s = w.get('[data-testid=card-comments]')
@@ -98,12 +99,10 @@ describe('the card\'s Comments section (CT-COMMENT-03)', () => {
     const licence = w.get('[data-testid=comments-licence]')
     expect(licence.text()).toBe(t('comment.licence'))
     expect(licence.attributes('href')).toBe(DEED)
-    expect(w.find('[data-testid=comments-none]').exists()).toBe(false)
     expect(w.find('[data-testid=comments-more]').exists()).toBe(false)
-    // the button is last
+    // the licence line is last: a comment is added in the visit flow
     const ids = s.findAll('[data-testid]').map((e) => e.attributes('data-testid'))
-    expect(ids.at(-1)).toBe('comments-add')
-    expect(w.get('[data-testid=comments-add]').text()).toBe(t('comment.add'))
+    expect(ids.at(-1)).toBe('comments-licence')
   })
 
   it('CT-COMMENT-03 a comment\'s text is a plain text node: markup and addresses show as typed, its line breaks kept, its direction its own [REQ-22]', async () => {
@@ -225,11 +224,9 @@ describe('the card\'s Comments section (CT-COMMENT-03)', () => {
     expect(w.find('[data-testid=comments-none]').exists()).toBe(false)
   })
 
-  it('CT-COMMENT-03 none, and more than twenty [REQ-22]', async () => {
+  it('CT-COMMENT-03 none: no section at all; more than twenty says so [REQ-22]', async () => {
     const none = await section({ answer: { comments: [], more: false } })
-    expect(none.w.get('[data-testid=comments-none]').text()).toBe(t('comment.none'))
-    expect(none.w.find('[data-testid=comments-licence]').exists()).toBe(false)
-    expect(none.w.find('[data-testid=comments-add]').exists()).toBe(true)
+    expect(none.w.find('[data-testid=card-comments]').exists()).toBe(false)
     const more = await section({ answer: { comments: [theirs('k1')], more: true } })
     expect(more.w.get('[data-testid=comments-more]').text()).toBe(t('comment.more', { n: 20 }))
   })
@@ -263,7 +260,6 @@ describe('the card\'s Comments section (CT-COMMENT-03)', () => {
     expect(off.w.get('[data-testid=comments-offline]').text()).toBe(t('comment.offline'))
     expect(items(off.w).map((i) => i.get('[data-testid=comment-text]').text())).toEqual(['Written with no signal.'])
     expect(off.w.get('[data-testid=comment-state]').text()).toBe(t('comment.state.waiting'))
-    expect(off.w.find('[data-testid=comments-add]').exists()).toBe(true)
   })
 
   it('CT-COMMENT-03 Remove asks first, with the words for one not sent and one sent; Remove takes it off the card at once and says so [REQ-22][REQ-14]', async () => {
@@ -306,18 +302,14 @@ describe('the card\'s Comments section (CT-COMMENT-03)', () => {
     expect(items(w).map((i) => i.get('[data-testid=comment-text]').text())).toEqual(['Words of k1.'])
   })
 
-  it('CT-COMMENT-03 Report this comment opens the report layer for that comment and its writer; Add a comment opens the form [REQ-22]', async () => {
-    const { env, w } = await section()
+  it('CT-COMMENT-03 Report this comment opens the report layer for that comment and its writer [REQ-22]', async () => {
+    const { w } = await section()
     const ui = useUiStore()
     await items(w)[1]!.get('[data-testid=comment-report]').trigger('click')
     expect(ui.layers.at(-1)).toMatchObject({ kind: LAYER.FLAG, key: 'comment:k2', props: { topic: 'comment', commentKey: 'k2', author: 'auth-k2' } })
-    await env.services.prefs.set(COMMENT_AGREEMENT_PREF, { version: COMMENT_AGREEMENT_VERSION, atMs: NOW - 1000, name: 'Jo Bloggs', account: env.access.accountId() })
-    await w.get('[data-testid=comments-add]').trigger('click')
-    await settle()
-    expect(ui.layers.at(-1)).toMatchObject({ kind: LAYER.COMMENT, key: commentKey(PLACE.id), props: { placeId: PLACE.id, place: PLACE } })
   })
 
-  it('CT-COMMENT-02 after Send the card scrolls to the new comment; from My reports, to the section [REQ-22]', async () => {
+  it('CT-COMMENT-03 the card scrolls to one comment when asked for it, and from My reports to the section [REQ-22]', async () => {
     const scrolled: string[] = []
     const was = Element.prototype.scrollIntoView
     Element.prototype.scrollIntoView = function (this: Element) {
@@ -349,14 +341,13 @@ describe('the card\'s Comments section (CT-COMMENT-03)', () => {
 })
 
 describe('the Comments section on the place card (CT-COMMENT-03)', () => {
-  it('CT-COMMENT-03 with the server\'s features.comments absent the card is as before comments: no section, no button [REQ-22]', async () => {
+  it('CT-COMMENT-03 with the server\'s features.comments absent the card is as before comments: no section [REQ-22]', async () => {
     const app = await makeContainerApp()
     const w = mount(PlaceCardSheet, { props: { placeId: 'wd-q123' }, ...app.mountOptions })
     wrappers.push(w)
     await settle()
     expect(w.find('[data-testid=card-wd-q123]').exists()).toBe(true)
     expect(w.find('[data-testid=card-comments]').exists()).toBe(false)
-    expect(w.text()).not.toContain(t('comment.add'))
     expect(w.text()).not.toContain(t('comment.head'))
   })
 
@@ -369,7 +360,8 @@ describe('the Comments section on the place card (CT-COMMENT-03)', () => {
     const ids = card.findAll('[data-testid]').map((e) => e.attributes('data-testid'))
     const at = ids.indexOf('card-comments')
     expect(at).toBeGreaterThan(-1)
-    expect(at).toBeLessThan(ids.indexOf('card-actions'))
+    expect(at).toBeGreaterThan(ids.indexOf('card-actions'))
+    expect(at).toBeLessThan(ids.indexOf('card-facts'))
     expect(w.get('[data-testid=comment-text]').text()).toBe('Words of k1.')
   })
 })

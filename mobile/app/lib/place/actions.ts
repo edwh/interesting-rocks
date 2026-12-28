@@ -1,7 +1,6 @@
 // What the buttons of the place card do (ux.md S-08): the marks with their snackbars and Undo, Directions through the
 // links port, More info, Copy and Show on map. The card's container gives it the stores and ports as plain
 // functions, so each rule is tested without a screen.
-import { placeShareUrl } from '@rocks/core/links'
 import { formatLatLon } from '@rocks/core/places'
 import type { BuzzKind, LinksPort, PlaceSnap } from '@rocks/core/ports'
 import { t } from '@rocks/core/text'
@@ -25,13 +24,6 @@ export interface ActionDeps {
   /** Centres the map on the place at this zoom and draws its pin as selected. */
   showOnMap: (id: string, zoom: number) => void
   closeCard: (id: string) => void
-  /**
-   * SEAM: sharing a place's link. The logic is here and tested; no button draws it yet, because the text catalogue
-   * has no word for it and ux.md S-08 lists no share action (see the task result).
-   */
-  share?: { share: (o: { title?: string; text?: string; url?: string }) => Promise<'shared' | 'cancelled' | 'unsupported'> }
-  /** The public site's address, for the link that is shared. */
-  siteUrl?: () => string
   /**
    * Decision I-25: the account side's rule and its way to the sign-in screen. Signed out, a mark asks for sign-in first
    * and is made when the person comes back signed in.
@@ -111,12 +103,6 @@ export class PlaceActions {
 
   async copyCoordinates(text: string): Promise<void> {
     if (await this.d.copy(text)) this.d.toast(t('card.copied'))
-  }
-
-  /** Shares the place's link on the public site, which opens its card for people without the app. */
-  async share(p: ActionPlace): Promise<'shared' | 'cancelled' | 'unsupported'> {
-    if (!this.d.share || !this.d.siteUrl) return 'unsupported'
-    return this.d.share.share({ title: p.snap.name, url: placeShareUrl(this.d.siteUrl(), p.snap.placeId) })
   }
 
   showOnMap(p: ActionPlace): void {

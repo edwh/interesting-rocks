@@ -12,6 +12,7 @@ import io.github.edwh.interestingrocks.alerts.R
 import io.github.edwh.interestingrocks.alerts.engine.AlertModel
 import io.github.edwh.interestingrocks.alerts.engine.AlertPlace
 import io.github.edwh.interestingrocks.alerts.engine.BuzzStyle
+import io.github.edwh.interestingrocks.alerts.engine.Nearest
 import io.github.edwh.interestingrocks.alerts.engine.PhotoInfo
 import io.github.edwh.interestingrocks.alerts.engine.Policy
 import io.github.edwh.interestingrocks.alerts.engine.StatusSituation
@@ -509,10 +510,23 @@ class NotificationFactoryTest {
             StatusSituation.Watching(0, Units.KM),
             StatusSituation.Watching(1, Units.KM),
             StatusSituation.Watching(212, Units.KM),
+            StatusSituation.Watching(1, Units.MI, Nearest("a", "Milestone, A56", 630, 315)),
+            StatusSituation.Watching(12, Units.MI, Nearest("a", "The \"Old\" Well & Spring", 1500, 90)),
+            StatusSituation.Watching(12, Units.KM, Nearest("a", "x".repeat(80), 5, 0)),
         )
         for (s in situations) assertEquals(s.toString(), Texts.statusText(s), factory.statusText(s))
         assertEquals("Watching 37 places within 1 mile", factory.statusText(StatusSituation.Watching(37, Units.MI)))
         assertEquals("No places to watch within 2 km", factory.statusText(StatusSituation.Watching(0, Units.KM)))
+    }
+
+    @Test
+    fun `RB-NOTIF-38 the running notice shows the nearest place when closed, and how many are watched as well when opened REQ-12`() {
+        val text = factory.statusText(StatusSituation.Watching(12, Units.MI, Nearest("a", "Milestone, A56", 630, 315)))
+        val n = factory.status(text, 1L, false).build()
+        assertEquals("Milestone, A56, 690 yards north-west", n.text())
+        assertEquals("Milestone, A56, 690 yards north-west\nThe nearest of 12 places within 1 mile", n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString())
+        // one line needs no opening
+        assertNull(factory.status("Finding your position…", 1L, false).build().extras.getCharSequence(Notification.EXTRA_BIG_TEXT))
     }
 
     // ---- the resume prompt and the problem notices ----

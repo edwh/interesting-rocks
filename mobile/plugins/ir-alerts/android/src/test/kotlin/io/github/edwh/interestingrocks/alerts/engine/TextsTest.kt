@@ -195,6 +195,23 @@ class TextsTest {
     }
 
     @Test
+    fun `JV-TEXTS-23 the ongoing notice names the nearest place in its one line, with how many are watched under it REQ-12`() {
+        val near = Nearest("a", "Milestone, A56", 630, 315)
+        assertEquals("Milestone, A56, 690 yards north-west\nThe only place within 1 mile", Texts.statusText(StatusSituation.Watching(1, Units.MI, near)))
+        assertEquals("Milestone, A56, 630 m north-west\nThe nearest of 12 places within 2 km", Texts.statusText(StatusSituation.Watching(12, Units.KM, near)))
+        val long = near.copy(name = "x".repeat(80), distanceM = 3)
+        assertEquals("x".repeat(59) + "…, right here", Texts.statusText(StatusSituation.Watching(1, Units.MI, long)).substringBefore('\n'))
+    }
+
+    @Test
+    fun `JV-TEXTS-24 far off, yards give way to tenths of a mile at half a mile and metres to tenths of a kilometre at one REQ-12`() {
+        val mi = listOf(14 to "right here", 15 to "20 yards north", 790 to "860 yards north", 800 to "870 yards north", 805 to "0.5 miles north", 1530 to "1 mile north", 1609 to "1 mile north", 1700 to "1.1 miles north")
+        for ((m, words) in mi) assertEquals("$m m", words, Texts.farPhrase(m, 0, Units.MI))
+        val km = listOf(14 to "right here", 15 to "20 m south", 994 to "990 m south", 995 to "1 km south", 1240 to "1.2 km south", 2000 to "2 km south")
+        for ((m, words) in km) assertEquals("$m m", words, Texts.farPhrase(m, 180, Units.KM))
+    }
+
+    @Test
     fun `JV-TEXTS-22 an alert needs at least one place REQ-12`() {
         try {
             build(emptyList())

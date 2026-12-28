@@ -3,6 +3,7 @@
 // text lint (a name ending in "." or "_" covers every key it starts).
 // text-keys: alerts.status. alerts.warn. alerts.near_hint. alerts.auto_stop_ alerts.mode. alerts.how. alerts.near. alerts.disclosure. alerts.disclosure_open. alerts.notify. loc.explain_ common.try_again error.unknown
 import type { AlertStatus, AlertWarning, PausedReason } from '@rocks/core/ports'
+import { fmtBearing, fmtDistance } from '@rocks/core/format'
 import { t } from '@rocks/core/text'
 import type { TextKey } from '@rocks/core/text'
 import type { StartProblem } from './controller'
@@ -42,6 +43,13 @@ export function watchingLine(status: AlertStatus | null, units: 'mi' | 'km'): st
   const n = status.watching.places
   if (n === 0) return t('alerts.status.watching_none', { radius })
   return n === 1 ? t('alerts.status.watching_one', { radius }) : t('alerts.status.watching_other', { n, radius })
+}
+
+/** "Nearest: Milestone, A660, 690 yd north-west.": which place it is, under how many (Edward, 28 December 2026: "Tell me what it is"). */
+export function nearestLine(status: AlertStatus | null, units: 'mi' | 'km'): string | null {
+  const n = status?.watching?.nearest
+  if (!n) return null
+  return t('alerts.status.nearest', { name: n.name, distance: fmtDistance(n.distanceM, units), direction: fmtBearing(n.bearingDeg) })
 }
 
 /** "Since 10:12": the phone's local time, 24-hour. */

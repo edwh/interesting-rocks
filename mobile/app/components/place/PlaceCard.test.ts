@@ -81,66 +81,85 @@ describe('PlaceCard', () => {
     expect(show(model({ hiddenByFilters: true })).get('[data-testid=card-hidden]').text()).toBe(t('card.hidden'))
   })
 
-  it('CT-CARD-05 the buttons raise their events with the place id; Mark as visited raises mark (I-70), the done button sends nothing to remove, Add photos or info raises visit-more [REQ-09]', async () => {
+  it('CT-CARD-05 the buttons raise their events with the place id: before a visit Mark as visited (I-70), Want to visit and Directions, and nothing else [REQ-09]', async () => {
     const w = show(model())
+    expect(w.findAll('[data-testid=card-actions] button').map((b) => b.attributes('data-testid'))).toEqual(['card-visit-mark', 'card-want', 'card-directions'])
     await w.get('[data-testid=card-visit-mark]').trigger('click')
     await w.get('[data-testid=card-want]').trigger('click')
     await w.get('[data-testid=card-directions]').trigger('click')
     expect(w.emitted('mark')).toEqual([['wd-q123']])
     expect(w.emitted('want')).toEqual([['wd-q123', true]])
-    expect(w.emitted('directions')).toEqual([['wd-q123']])
-    // One Directions button (24 Dec 2026): no separate Which way? and no Show on map on the card.
-    for (const gone of ['card-way', 'card-zoom']) expect(w.find(`[data-testid=${gone}]`).exists()).toBe(false)
-    expect(w.get('[data-testid=card-directions]').attributes('aria-haspopup')).toBe('dialog')
-    const done = show(model({ visitedOn: '2026-12-05' }))
-    expect(done.get('[data-testid=card-visit-done]').text()).toBe(t('card.visit.done', { date: '5 Dec 2026' }))
-    await done.get('[data-testid=card-visit-done]').trigger('click')
-    expect(done.emitted('visit')).toEqual([['wd-q123', '']])
-    await done.get('[data-testid=card-visit-more]').trigger('click')
-    expect(done.emitted('visit-more')).toEqual([['wd-q123']])
+    expect(w.emitted('open-way')).toEqual([['wd-q123']])
   })
 
-  it('CT-CARD-06 More info shows only when the place has a link, and Want to visit says it is pressed when on the list [REQ-03]', async () => {
-    const w = show(model({ wanted: true }))
+  it('CT-CARD-12 once visited: the date, Share, the way back into the visit and Directions; Want to visit only while it is on the list; no Hide [REQ-09]', async () => {
+    const done = show(model({ visitedOn: '2026-12-05' }), null, {}, 'Hide sheepfolds')
+    expect(done.findAll('[data-testid=card-actions] button').map((b) => b.attributes('data-testid'))).toEqual(['card-visit-done', 'card-visit-share', 'card-visit-more', 'card-directions'])
+    expect(done.find('[data-testid=card-hide]').exists()).toBe(false)
+    expect(done.get('[data-testid=card-visit-done]').text()).toBe(t('card.visit.done', { date: '5 Dec 2026' }))
+    await done.get('[data-testid=card-visit-share]').trigger('click')
+    expect(done.emitted('share-visit')).toEqual([['wd-q123']])
+    expect(done.get('[data-testid=card-visit-more]').text()).toBe(t('card.visit.more'))
+    await done.get('[data-testid=card-visit-more]').trigger('click')
+    expect(done.emitted('visit-more')).toEqual([['wd-q123']])
+    await done.get('[data-testid=card-visit-done]').trigger('click')
+    expect(done.emitted('visit')).toBeUndefined()
+    await done.get('[data-testid=card-visit-remove]').trigger('click')
+    expect(done.emitted('visit')).toEqual([['wd-q123', '']])
+    expect(show(model({ visitedOn: '2026-12-05', wanted: true })).find('[data-testid=card-want]').exists()).toBe(true)
+  })
+
+  it('CT-CARD-13 the buttons come before the photo, the words and the facts, so they show without scrolling [REQ-09]', () => {
+    const w = show(model({}, sampleCard({ photos: [samplePhoto(1)] })))
+    const ids = w.findAll('[data-testid]').map((e) => e.attributes('data-testid'))
+    const at = (id: string): number => ids.indexOf(id)
+    expect(at('card-visit-mark')).toBeGreaterThan(-1)
+    for (const later of ['card-photo', 'card-about', 'card-facts', 'card-data', 'card-links']) expect(at(later), later).toBeGreaterThan(at('card-directions'))
+  })
+
+  it('CT-CARD-06 More info is a link, and only for a page the Source row does not link to; Want to visit says it is pressed when on the list [REQ-03]', async () => {
+    // the sample's own page is its Wikidata item, which the Source row links to already
+    expect(show(model()).find('[data-testid=card-more]').exists()).toBe(false)
+    const w = show(model({ wanted: true }, sampleCard({ detail: { url: 'https://example.test/sheepfold' } })))
     expect(w.get('[data-testid=card-more]').text()).toBe(t('card.more'))
+    expect(w.get('[data-testid=card-links]').find('[data-testid=card-more]').exists()).toBe(true)
     await w.get('[data-testid=card-more]').trigger('click')
     expect(w.emitted('more')).toEqual([['wd-q123']])
     expect(w.get('[data-testid=card-want]').attributes('aria-pressed')).toBe('true')
     expect(w.get('[data-testid=card-want]').text()).toBe(t('card.want.on'))
-    const none = show(model({ layer: { ...SAMPLE_LAYER, urlPrefixes: null } }))
-    expect(none.find('[data-testid=card-more]').exists()).toBe(false)
-    expect(none.get('[data-testid=card-want]').attributes('aria-pressed')).toBe('false')
+    expect(show(model()).get('[data-testid=card-want]').attributes('aria-pressed')).toBe('false')
   })
 
-  it('CT-CARD-07 the distance chip shows with a fix and opens Which way?; with none it is absent [REQ-06]', async () => {
+  it('CT-CARD-07 Directions says how far and which way when there is a fix, and is there without one; it opens Which way? [REQ-06]', async () => {
     const m = model()
-    expect(show(m, null).find('[data-testid=card-chip]').exists()).toBe(false)
+    const none = show(m, null)
+    expect(none.get('[data-testid=card-directions]').text()).toBe(t('card.dir'))
     const chip = distanceChip({ lat: 54.45117, lon: -3.0 }, { lat5: 5445123, lon5: -299871 }, 'mi')!
     const w = show(m, chip)
-    expect(w.get('[data-testid=card-chip]').text()).toBe(chip.label)
-    expect(w.get('[data-testid=card-chip]').attributes('aria-label')).toBe(chip.sr)
-    await w.get('[data-testid=card-chip]').trigger('click')
+    expect(w.get('[data-testid=card-distance]').text()).toBe(chip.label)
+    expect(w.get('[data-testid=card-directions]').attributes('aria-label')).toBe(t('card.distance_sr', { distance: chip.text, direction: chip.direction }))
+    await w.get('[data-testid=card-directions]').trigger('click')
     expect(w.emitted('open-way')).toEqual([['wd-q123']])
   })
 
-  it('CT-CARD-05b Hide shows only with its words, raises hide with the place id, and stands last [REQ-04]', async () => {
+  it('CT-CARD-05b Hide is a link at the end of the card, only with its words, and raises hide with the place id [REQ-04]', async () => {
     expect(show(model()).find('[data-testid=card-hide]').exists()).toBe(false)
     const w = show(model(), null, {}, 'Hide holy wells')
-    const hide = w.get('[data-testid=card-hide]')
+    const hide = w.get('[data-testid=card-links]').get('[data-testid=card-hide]')
     expect(hide.text()).toBe('Hide holy wells')
-    expect(w.findAll('[data-testid=card-actions] > button').at(-1)?.attributes('data-testid')).toBe('card-hide')
     await hide.trigger('click')
     expect(w.emitted('hide')).toEqual([['wd-q123']])
   })
 
-  it('CT-CARD-08 a place that left the map shows the removed line and only the two marks [REQ-09]', () => {
+  it('CT-CARD-08 a place that left the map shows the removed line and only the two marks; visited, it has nothing to share [REQ-09]', () => {
     const m = buildRemovedCard({ snap: { placeId: 'old-1', name: 'Lost cairn', layer: 'old' }, layerName: 'Old', layerColor: '#000000', layerIcon: 'cairn', visitedOn: null, wanted: false })
     const w = show(m, distanceChip({ lat: 54, lon: -3 }, { lat5: 5400000, lon5: -300000 }, 'mi'))
     expect(w.get('[data-testid=card-removed]').text()).toBe(t('card.removed'))
-    expect(w.find('[data-testid=card-chip]').exists()).toBe(false)
     for (const id of ['card-directions', 'card-more', 'card-hide']) expect(w.find(`[data-testid=${id}]`).exists()).toBe(false)
     expect(w.find('[data-testid=card-visit-mark]').exists()).toBe(true)
     expect(w.find('[data-testid=card-want]').exists()).toBe(true)
+    const was = buildRemovedCard({ snap: { placeId: 'old-1', name: 'Lost cairn', layer: 'old' }, layerName: 'Old', layerColor: '#000000', layerIcon: 'cairn', visitedOn: '2026-10-01', wanted: false })
+    expect(show(was).find('[data-testid=card-visit-share]').exists()).toBe(false)
   })
 
   it('CT-CARD-09 the places for recent visits, Log a visit and your reports are empty slots, and Copy raises the coordinates [REQ-03]', async () => {

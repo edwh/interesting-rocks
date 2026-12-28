@@ -51,7 +51,7 @@ Section owner: ux. Written 8 December 2026. Works inside `brief.md` and `../requ
 
 | One tap from the map | Two taps | Tucked away (three or more taps) |
 |---|---|---|
-| Menu, the "Places near" field, Filters, List, Locate, zoom, any pin, the Exploring pill | Place card actions (Mark as visited, Want to visit, Directions); Your places; My reports; Nearby alerts; Settings; Sign in | Suggest a data source (Menu, Settings, About, then its last row); Credits; Licences; Privacy notice; Developer corner (About, tap Version seven times); Delete my account (Account, Delete my account, then an emailed code) |
+| Menu, the "Places near" field, Filters, List, Locate, zoom, any pin, Start exploring and Stop exploring | Place card actions (Mark as visited, Want to visit, Directions); Your places; My reports; Nearby alerts; Settings; Sign in | Suggest a data source (Menu, Settings, About, then its last row); Credits; Licences; Privacy notice; Developer corner (About, tap Version seven times); Delete my account (Account, Delete my account, then an emailed code) |
 
 D-UX-10 The map is the only home. There is no tab bar and no drawer (on a wide window the Menu sheet is drawn at the
 side, section 1.5). The map fills the screen behind the status
@@ -138,7 +138,7 @@ The router is in hash mode (architecture.md); paths below are shown without the 
 | `OFFER` | `offer` | full height | S-01 (the nearby alerts offer, decision I-27) |
 | `AGREE` | `agree` | full height | S-12 (the photo agreement over Log a visit, photos.md section 8; also the agreements for places, S-26, and for comments, S-27) |
 | `FLAG` | `flag` | full height | S-09 (Report this photo, over the photo viewer, photos.md section 9.2; also Report this comment, over the card, comments.md 3.4) |
-| `COMMENT` | `comment` | full height | S-27 (Add a comment, over the card, comments.md section 2) |
+| `SHARE` | `share` | full height | S-29 (Share your visit, over the card) |
 
 The nearby card (S-17) and snackbars are overlays, not layers: they take no back entry.
 
@@ -374,7 +374,7 @@ map component's code design belongs to architecture.md; what the person sees is 
 ```
  +------------------------------------+
  | [Menu] [ Places near… town or post |  top bar, 48 px, inset below status bar
- | (Exploring · Stop)         (Offline)|  pills (only when true)
+ | (Start exploring)         (Offline)|  or (Stop exploring) in its place; pills only when true
  |                                    |
  |               map              [+] |  zoom, 48 px, right edge, lower half
  |                                [-] |
@@ -405,8 +405,6 @@ map component's code design belongs to architecture.md; what the person sees is 
 | `offline_body` | Places, your location and distances still work. The map is less detailed, and you need a connection for photos, searching by town or postcode, and signing in. |
 | `offline_ok` | OK |
 | `attribution` | © OpenStreetMap contributors |
-| `exploring` | Exploring |
-| `exploring_stop` | Stop |
 | `search_chip` | Search: {text} |
 | `search_chip_clear` | Clear the search |
 | `cluster_label_one` | 1 place. Zoom in. |
@@ -469,13 +467,16 @@ style's own attribution field. (REQ-13)
 | Offline | `map.offline` chip (top right, 32 px tall, tappable, 48 px target) opening a small dialog with `map.offline_title` and `map.offline_body` |
 | Nothing in view | `map.empty_hint` chip, centred. When the view's centre is outside the places' area (`GB_BOUNDS`, the data's own box: the near Continent, the open sea, the west of Ireland) the chip reads `map.empty_far` instead, with a `map.empty_far_show` button that fits the first view (the whole country) |
 | Text search active | `map.search_chip` under the top bar with a clear button; the map shows only matches |
-| Exploring on | `map.exploring` pill with a Stop button (S-16) |
+| Exploring off | The button `alerts.start` ("Start exploring"), filled green, 52 px tall, under the search bar (Edward, 28 December 2026: "The button to start exploring should be visible on the map"). It is there wherever the phone can explore, once start-up has read how things stand. A tap runs the set-up of S-16 from where it is: the explanation the first time (the offer's screen, with Continue), the phone's questions, then the start; it reads `alerts.status.starting` meanwhile. A refusal opens Nearby alerts, which says what is missing. An iPhone cannot explore with the app closed yet (I-22): the button turns its while-open mode on |
+| Exploring on | The same button in the same place, filled red: `alerts.stop` ("Stop exploring"; the same day: "needs to say 'Stop Exploring' / 'Start Exploring', more prominent"). A tap says `alerts.status.stopping` at once; if the phone would not stop it, `alerts.stop_failed`. On an iPhone it switches the while-open mode off |
+| At a place, exploring | The place's card opens by itself, with one buzz (Edward, 28 December 2026: "When I'm this close the modal should pop up"). At a place: it is inside the accuracy circle round the person, or within 25 m when that is smaller (100 m for a place whose position is only roughly known); the fix is good to 50 m, and the person is not going faster than 3 m/s. Only for a place the map is showing, in view and not visited, with nothing open over the map; the nearest when there are several. Once a place's card has been open, by itself or by a tap, closing it is the end of it until the person has been 200 m away (`lib/map/arrival.ts`). |
+| A sheet open on a phone | What stands under the search bar steps aside, the exploring button too. A tap on the strip of map above a sheet closes the sheet, so a button there would not do what it says: "stop button on map didn't register click" was that, with a place's card open. With a card, the strip is for the place's pin besides |
 | Overview map file missing or broken | The plain background `--map-bg` shows with pins, position and distances; a chip reads `map.overview_off` (once per run, tappable, closes itself after 6 s) |
 | Place database failed | S-01 failure screen |
 
-**Deep links and unknown ids.** `https://interesting-rocks.org/map/#<id>` (what the app shares), the old website's
-`https://edwh.github.io/interesting-rocks/#<id>` and `interestingrocks://place/<id>` open that
-place's card and centre the map at zoom 14 or more. Opening a link never changes the saved layer choices
+**Deep links and unknown ids.** `https://interesting-rocks.org/place/<id>` (what a shared visit links to, S-29),
+`https://interesting-rocks.org/map/#<id>`, the old website's `https://edwh.github.io/interesting-rocks/#<id>` and
+`interestingrocks://place/<id>` open that place's card and centre the map at zoom 14 or more. Opening a link never changes the saved layer choices
 (`WEB-110`). An id that is not in this copy of the places shows a dialog: `link.unknown` (S-24).
 
 Tests:
@@ -491,6 +492,8 @@ Tests:
 - [app unit] an empty view outside the places' area says where they are, with its button; inside it the ordinary note (CU-FAR-02, CT-PILLS-03, CT-PAGE-11; browser: BE-MAP-01c over Paris, BE-MAP-01b over the North Sea)
 - [browser e2e] Opening `#<id>` of a place on a layer that is off shows its card and does not change saved layers
 - [emulator] Map shows pins on the full database after first start
+- [app unit] a place reached while exploring: near enough by the accuracy circle, not at speed, once until 200 m away, the nearest of several (AU-ARRIVE-01 to 07)
+- [browser e2e] walking up to a place while exploring opens its card, with Mark as visited in sight; closed, it stays closed (BE-ARRIVE-01)
 
 ## S-04. Location permission, position and follow mode (REQ-06, REQ-14)
 
@@ -950,17 +953,18 @@ Tests:
 to act. Opened by a pin, a list row, a link, a search result or a notification.
 
 ```
- ------ handle ------              [x]
+ ------ handle ------
+ Sheepfold at Rydal                  [x]
+ (dot) ANDY GOLDSWORTHY · SHEEPFOLDS
+ Rydal, Cumbria
+ [ Mark as visited ] [ * Want to visit ]
+ [ Directions   420 yd north-east      ]  <- opens Which way?
  +-------------------------------------+
  |  photo, 3:2                         |
  | (<)                          (>)    |
  |                              2 / 4  |
  +-------------------------------------+
  Photo: Jane Doe, CC BY-SA 2.0, via Geograph
- (dot) ANDY GOLDSWORTHY · SHEEPFOLDS
- Sheepfold at Rydal
- Rydal, Cumbria
- [ 420 yd north-east  > ]                 <- opens Which way?
  About text, up to 62 characters wide.
  Note text, smaller and grey.
  RECENT VISITS
@@ -976,14 +980,27 @@ to act. Opened by a pin, a list row, a link, a search result or a notification.
  Lat, long    54.45123, -2.99871  [Copy]
  Source       Wikidata Q123, OpenStreetMap
  Data: Wikidata (CC0); © OpenStreetMap...
- [ Mark as visited                     ]
- [ Want to visit                       ]
- [ Directions     ] [ More info        ]
- [ Hide Andy Goldsworthy              ]
+ Photo on Geograph                        <- links, not buttons
+ Hide Andy Goldsworthy
  Couldn't find it, or spotted a problem?
  YOUR REPORTS ON THIS PLACE
  Found it · Condition: Fair   Sent
 ```
+
+Once visited, the two rows of buttons are these, and Hide is gone:
+
+```
+ [ v Visited 5 Dec 2026 v ] [ Share    ]  <- opens the date and Remove
+ [ Add photos or a comment             ]
+ [ Directions   420 yd north-east      ]
+```
+
+**The buttons come first** (Edward, 28 December 2026: "Mark as visited above fold, add comment should be part of that",
+"Too many options", "More info links to same place as source, so no need for that"). They stand under the name, before
+the photo, so they show without scrolling on every phone, photo or not. At most four show at once, and what is seldom
+wanted is a quiet link at the end of the card, or is not there: Directions is one button that also says how far and
+which way, Change date and Remove are behind the date itself, Want to visit goes once the place is visited (unless it is
+still on the list, so that it can be taken off), and More info is left out when the Source row links to the same page.
 
 D-UX-27 The card opens half-height (about 62 % of the screen) scrolled to the top, the map's pin lifted into the
 visible part above it, and can be dragged to full height. With no photo the photo block and credit line are
@@ -1008,7 +1025,7 @@ half height and 42 % at full height. (one-handed use, `WEB-070`)
 | `host.commons` | Wikimedia Commons |
 | `host.app` | Interesting Rocks |
 | `eyebrow` | {layer} · {group} |
-| `distance_sr` | {distance} {direction}. Which way? |
+| `distance_sr` | Directions: {distance} {direction} |
 | `hidden` | Your filters hide this place on the map. It's shown here because you opened it. |
 | `removed` | This place is no longer on the map. |
 | `added_app` | Added through Interesting Rocks. |
@@ -1054,8 +1071,11 @@ half height and 42 % at full height. (one-handed use, `WEB-070`)
 | `src.repeat` | {label} ({n}) |
 | `visit.mark` | Mark as visited |
 | `visit.done` | Visited {date} |
-| `visit.change` | Change date |
-| `visit.more` | Add photos or info |
+| `visit.edit` | Change the date or remove this visit |
+| `visit.more` | Add photos or a comment |
+| `visit.more_info` | Add more info |
+| `visit.share` | Share |
+| `visit.remove` | Remove this visit |
 | `visit.date_label` | Date of your visit |
 | `visit.marked` | Marked as visited. |
 | `visit.removed` | Visit removed. |
@@ -1068,9 +1088,6 @@ half height and 42 % at full height. (one-handed use, `WEB-070`)
 | `noserver_note` | Marking places isn't switched on in this copy of the app. |
 | `log` | Couldn't find it, or spotted a problem? |
 | `dir` | Directions |
-| `dir_body` | Which way? points an arrow at the place and shows how far it is, even with no signal. Your maps app plans a route there. |
-| `dir_way` | Which way? |
-| `dir_maps` | Open maps app |
 | `dir_none` | No maps app found, so the coordinates have been copied instead. |
 | `more` | More info |
 | `more_geograph` | Photo on Geograph |
@@ -1109,11 +1126,11 @@ half height and 42 % at full height. (one-handed use, `WEB-070`)
 the group is neither the layer's own name (singular or plural) nor the artist, with a dot in the layer colour
 (`WEB-072`).
 
-**Order and content (`WEB-070` to `WEB-078`).** Photo block, credit line, eyebrow, name (H2, Newsreader 24 px/1.2,
-600), place, the distance chip, about (62 characters wide), note, the "hidden by filters" line when it applies,
-Recent visits, facts (each only when it has a value, in this order: Artist, Writer, Type, Date, Access, Last
-seen, Grid ref, Lat long, Source), the "Data:" line, actions, Your reports. The type is left out when the name begins
-with it ("Milestone, A56"), as on the website.
+**Order and content (`WEB-070` to `WEB-078`).** Name (H2, Newsreader 24 px/1.2, 600), eyebrow, place, the buttons, photo
+block, credit line, about (62 characters wide), note, the "hidden by filters" line when it applies, Recent visits,
+Comments, facts (each only when it has a value, in this order: Artist, Writer, Type, Date, Access, Last seen, Grid ref,
+Lat long, Source), the "Data:" line, the links, Your reports. The type is left out when the name begins with it
+("Milestone, A56"), as on the website.
 
 **A record of the Milestone Society** (its id starts `mss-`) has the Society's credit where the "Data:" line would be: its
 logo, black on white in every look, `society.from`, `society.record` with the Society's own number, `society.data` with the
@@ -1123,18 +1140,17 @@ It has no Last seen while nothing but the Society's own note speaks for it. The 
 
 | Rule | Value |
 |---|---|
-| Distance chip | Shown only when there is a position fix: "420 yd north-east" with a chevron; opens Which way? (S-10). With no fix the chip is absent and Which way? is still reached through Directions. |
 | Access row | The label from S-05, including "Access not recorded". |
 | Last seen | Evidence newest first: the person's own visit (wins when it is the same day or later than the data's), a dated photo, an OSM survey date, else "No dated evidence yet"; " · may have changed since" in `--limited-text` when the year is more than 10 below this year (a 2015 date in 2026) (`WEB-075`). |
 | Source row | Links built from `src`, `wikidata` and the id; repeats collapse to "OpenStreetMap (2)"; internal strings are cleaned at build; anything else is shown as text (`WEB-077`, `BUG-020`). Links open in the system browser. |
 | Recent visits | Words are built from the status record of api.md section 9 (E15, asked for the opened place when online and cached with its date; the phone may also hold the changes feed, data.md and api.md decide). Never names. Shown only when a server address is set. Cached on the phone with its date; when older than a day or offline the line `community.checked` shows. With no cache and no connection only `community.offline` shows. |
-| Mark as visited | One tap marks today (local date) and opens the visit flow over the card (S-12a, decision I-70); no snackbar. Once visited, the done row also has "Add photos or info" (`visit.more`), which opens the flow again. Below the buttons, the link `log` ("Couldn't find it, or spotted a problem?") opens the whole Log a visit form (S-12). Tapping the done button removes the visit, with `visit.removed` and Undo (`BUG-019`). "Change date" opens the native date picker (not after today). Needs the person signed in (decision I-25); signed in it works offline and is also sent in the background. (REQ-09) |
-| Want to visit | A toggle (`aria-pressed`), gold border when on, with a snackbar. Signed in only, as Mark as visited. |
-| Signed out (I-25) | Mark as visited, Want to visit and Log a visit stay visible, with `signin_note` above them. A tap on any of them goes to the sign-in screen (S-14) with the reason; when the person comes back signed in, the mark is made (or Log a visit opens); back without signing in, nothing is written. Marks already on the phone from before the rule are shown as usual, and changing one also asks for sign-in. In a copy with no server address the line is `noserver_note` and the buttons do nothing. |
-| Directions | One button for both ways of getting there (Edward, 24 Dec 2026: "Which way and directions - these feel like the same"). It opens a dialog over the card: title `dir`, the line `dir_body`, and `dir_way` (Which way?, S-10), `dir_maps` (a `geo:` link to the phone's maps app with the place's position and name; `dir_none` when there is none) and `common.cancel`. The card stays underneath. |
-| Hide | `hide` with the layer's name mid-sentence ("Hide holy wells"; a name whose second word has a capital keeps its capitals: "Hide Andy Goldsworthy"). Shown while the layer is on. It switches the layer off, closes the card and shows `list.layer_off` with Undo, as the list heading's switch does (Edward, 24 Dec 2026: "decide I'm not interested in that category, I can filter out easily"). Full width when it is alone on its row. |
+| Mark as visited | One tap marks today (local date) and opens the visit flow over the card (S-12a, decision I-70); no snackbar. Once visited, `visit.more` opens the flow again (`visit.more_info` while the server has photos or comments off), and `visit.share` opens Share your visit (S-29), then or at any later time. At the end of the card, the link `log` ("Couldn't find it, or spotted a problem?") opens the whole Log a visit form (S-12). Tapping the done button, "Visited 5 Dec 2026" with a small arrow, opens a row under it with the date (the phone's own date field, not after today) and `visit.remove`, which removes the visit, with `visit.removed` and Undo (`BUG-019`). Needs the person signed in (decision I-25); signed in it works offline and is also sent in the background. (REQ-09) |
+| Want to visit | A toggle (`aria-pressed`), gold border when on, with a snackbar. Signed in only, as Mark as visited. Not shown on a visited place, unless it is on the list. |
+| Signed out (I-25) | Mark as visited, Want to visit and Log a visit stay visible, with `signin_note` under the two buttons. A tap on any of them goes to the sign-in screen (S-14) with the reason; when the person comes back signed in, the mark is made (or Log a visit opens); back without signing in, nothing is written. Marks already on the phone from before the rule are shown as usual, and changing one also asks for sign-in. In a copy with no server address the line is `noserver_note` and the buttons do nothing. |
+| Directions | One button for every way of getting there (Edward, 24 Dec 2026: "Which way and directions - these feel like the same"), with the distance and direction in it when there is a position fix: "Directions 420 yd north-east". It opens Which way? (S-10), whose button "Open maps app" gives a `geo:` link to the phone's maps app with the place's position and name (`dir_none` when there is none). The card stays underneath. |
+| Hide | `hide` with the layer's name mid-sentence ("Hide holy wells"; a name whose second word has a capital keeps its capitals: "Hide Andy Goldsworthy"). Shown while the layer is on. It switches the layer off, closes the card and shows `list.layer_off` with Undo, as the list heading's switch does (Edward, 24 Dec 2026: "decide I'm not interested in that category, I can filter out easily"). A link at the end of the card; not on a visited place. |
 | Show on map | Not on the card since 24 December 2026: the card leaves the map and the place's pin in view above it (D-UX-27), or beside it on a wide window ("there's already a map in the modal"). Which way? keeps its own Show on map (S-10), which closes Which way? and the card at any width and centres the map at zoom 15 (`WEB-078`). |
-| More info | Only when a link exists; opens the system browser; refuses with `more_offline` when offline. It says `more_geograph` when what opens is a photo's page on Geograph, as for most of the Milestone Society's records: the app links to those photos and does not show them (Edward, 18 Dec 2026). |
+| More info | A link at the end of the card, only when there is a page to open that the Source row does not already link to (`moreUrl`, `lib/place/card-model.ts`); opens the system browser; refuses with `more_offline` when offline. It says `more_geograph` when what opens is a photo's page on Geograph, as for most of the Milestone Society's records: the app links to those photos and does not show them (Edward, 18 Dec 2026). |
 | Photos | At most four. Swipe or the arrow buttons move between them and wrap round. Tapping the photo opens the viewer (S-09). Photos load only when online; each is credited with author link, licence link and host (`WEB-071`). Offline the block shows `photo_offline` and the credit text still shows from the database. A slow photo shows `photo_loading`; a failed one `photo_failed` with Try again. Geograph copies resolve against the public site's address. (REQ-03, REQ-13) |
 | Layer off | The pin is drawn as "selected" even if its layer is off. |
 
@@ -1251,9 +1267,9 @@ server did not return, newest first, each with its text, `byline` (their credit 
 word and its explanation (with the reason when not used) and Remove; then, online, other people's accepted comments,
 newest day first, at most 20, each with its text, `byline` and Report this comment (S-09); an own accepted comment is
 drawn once, in its place among them, marked `mine`, with Remove and without Report; comments reported on this phone and
-those of a hidden person are left out; `more` when the server has more than 20; `none` when nothing is left to show;
-`licence`, linked to the deed, under any shown; last, the button `add`, which opens Add a comment (S-27). Loading: own
-comments, then `loading`. Failed: own comments, then `failed` with `retry`. Offline: own comments in every state, then
+those of a hidden person are left out; `more` when the server has more than 20; `licence`, linked to the deed, under any
+shown. With nothing to show there is no section. Adding a comment is part of the visit (S-12a, S-27), so the section has
+no button of its own (Edward, 28 December 2026). Loading: own comments, then `loading` when there are any. Failed: own comments, then `failed` with `retry`. Offline: own comments in every state, then
 `offline`. Every comment is plain text with its line breaks kept and its direction its own (`dir="auto"`), never a
 link, never formatted.
 
@@ -1268,8 +1284,6 @@ comment's row in My reports (S-13). Words:
 | key (prefix `comment.`) | text |
 |---|---|
 | `head` | Comments |
-| `add` | Add a comment |
-| `none` | No comments yet. |
 | `offline` | Comments from other people show here when you're online. |
 | `loading` | Loading comments… |
 | `failed` | The comments couldn't be loaded. |
@@ -1416,7 +1430,7 @@ Tests:
          420 yd
        north-east
  GPS ±8 m. Compass working.
- [ Show on map ]  [ Directions ]
+ [ Show on map ]  [ Open maps app ]
 ```
 
 | key (prefix `way.`) | text |
@@ -1436,7 +1450,7 @@ Tests:
 | `denied` | Location is off for this app. To see the way, allow location for Interesting Rocks in your phone's settings. |
 | `approx` | To point the way, the app needs your precise location. Allow precise location in your phone's settings. |
 | `map` | Show on map |
-| `dir` | Directions |
+| `dir` | Open maps app |
 | `log` | Log a visit |
 | `visit` | Mark as visited |
 | `back` | Back |
@@ -1524,18 +1538,22 @@ Tests:
 **Purpose.** Turn a mark into a visit log without a second button. "Mark as visited" (the card, or Which way? on
 arrival) marks today, then opens `LAYER.LOG` with `flow: 'visit'`, titled "Visited":
 
-1. **Add photos** (only while the server has photos on): the place's name, "Marked as visited today." with a tick,
-   the heading, the line `visit.photos.pitch`, and the photo buttons of S-12. Next once a photo is added, Skip
-   otherwise.
+1. **Photos and a comment**, on one screen: the place's name, "Marked as visited today." with a tick; "Add photos", the
+   line `visit.photos.pitch` and the photo buttons of S-12 (only while the server has photos on); "Add a comment" with
+   its box (S-27; only while the server has comments on). Next once there is a photo or something typed, Skip otherwise.
+   Next saves the comment: before the person's first one it asks for the agreement (S-27), and "Not now" comes back here.
 2. **Add more info**: the S-12 form without "What happened?" (the outcome is found), without "Change date" (the day
-   is the mark's) and without "Also mark it as visited". Its heading and the line `visit.info.pitch` come first;
-   with photos waiting, `visit.info.photos_go`. Nothing entered, the one button is Skip; anything entered, it is
+   is the mark's), without "Also mark it as visited" and, while comments are on, without the note, whose place the
+   comment has taken (it shows when a kept report already has one). Its heading and the line `visit.info.pitch` come
+   first; with photos waiting, `visit.info.photos_go`; with a comment just made, `comment_add.saved`. Nothing entered, the one button is Skip; anything entered, it is
    Send report (or Save report, by S-12's rule).
 
 However the flow is left (Skip, Send, Close or Back), it sends one found report with whatever was added, so every
 mark reaches the server and counts in the place's figures. The phone's position (I-31) goes only if the person
-reached step 2, where it and its switch are shown. Sent, the snackbar is `visit.sent`; saved offline or signed out,
-S-12's words. Closing never asks "Keep this report for later?".
+reached step 2, where it and its switch are shown. Sent, the snackbar is `visit.sent` with the button `card.visit.share`,
+which opens Share your visit (S-29); saved offline or signed out, S-12's words. Closing never asks "Keep this report for
+later?"; with a comment typed and not saved it asks `comment_add.discard_title`, and the visit is sent whatever the answer
+but "Carry on".
 
 | key (prefix `visit.`) | text |
 |---|---|
@@ -2274,10 +2292,12 @@ alerts.md's `AlertSettings`.
 | `status.watching_one` | Watching 1 place within {radius}. |
 | `status.watching_other` | Watching {n} places within {radius}. |
 | `status.watching_none` | No places to watch within {radius}. |
+| `status.nearest` | Nearest: {name}, {distance} {direction}. |
 | `status.radius_mi` | 1 mile |
 | `status.radius_km` | 2 km |
 | `status.since` | Since {time} |
 | `status.starting` | Starting… |
+| `status.stopping` | Stopping… |
 | `status.needs_notifications` | Alerts arrive as notifications, so exploring needs them switched on. |
 | `status.notifications_refused` | Notifications are off for this app. Allow them in your phone's settings, then try again. |
 | `status.needs_location` | Exploring needs your phone's location. |
@@ -2304,6 +2324,7 @@ alerts.md's `AlertSettings`.
 | `warn.notification_dismissed` | You swiped the notice away, but exploring is still on. |
 | `start` | Start exploring |
 | `stop` | Stop exploring |
+| `stop_failed` | Exploring didn't stop. Try again, or press Stop on its notification. |
 | `resume` | Carry on exploring |
 | `fix` | Open settings |
 | `fix_channel` | Open notification settings |
@@ -2491,6 +2512,8 @@ equivalent of the notification's maps link); Not now applies the snooze (alerts.
 notification when the style is Buzz or Buzz and sound, and not at all for Quiet; inside quiet hours there is no
 card (the engine returns no alert). It stays until acted on or swiped away; it never covers the bottom controls.
 While exploring runs and the app is on screen, this card replaces the notification (alerts.md D-ALERT-15).
+It is not shown for a place whose own card is open, and goes when that card opens, by a tap or by itself (S-03 "At a
+place"): the same place would be on the screen twice, one over the other (Edward's screenshot, 28 December 2026).
 
 Tests:
 - [component] NearbyCard shows one place with and without a photo (the credit always with the photo), several places with up to five lines, and each button's event
@@ -2551,6 +2574,9 @@ from alerts.md 6.3.
 | `lock.text` | Unlock your phone to see which. |
 | `status.title` | Exploring |
 | `status.waiting_fix` | Finding your position… |
+| `status.nearest` | {name}, {where} |
+| `status.nearest_one` | The only place within {radius} |
+| `status.nearest_other` | The nearest of {n} places within {radius} |
 | `status.watching_one` | Watching 1 place within {radius} |
 | `status.watching_other` | Watching {n} places within {radius} |
 | `status.none` | No places to watch within {radius} |
@@ -3400,17 +3426,16 @@ Tests (named in new-places.md section 8):
 - [component] the form: the nearby list and "This is the one"; the open layers and "I am not sure", the closed line; the name and note rules; the fix tick only by hand (CT-PLACE-03)
 - [component] the Menu row and the list's line hidden while `features.places` is absent (CT-PLACE-06)
 
-## S-27. Add a comment (full-height layer) (REQ-22)
+## S-27. Add a comment (part of the visit flow, S-12a) (REQ-22)
 
 **Purpose.** Write a short plain text about a place: what it is like now, how to find it, what to look out for. It is
 the person's at once, offline too, and nobody else sees it until the person who looks after the map has accepted it,
 as written or not at all. The behaviour is comments.md's (sections 2 and 3, decisions I-47 to I-52); this section is the
-screen and its words. The form is `LAYER.COMMENT`, full height, over the card, so the keyboard never covers it.
+box and its words. Until 28 December 2026 it was a screen of its own, opened by a button on the card; now it is a box in the
+first step of the visit flow (Edward: "Mark as visited above fold, add comment should be part of that").
 
 ```
- [x] Add a comment
- On Sheepfold at Rydal
- Your comment
+ Add a comment
  [ What it's like now, how to find it,     ]
  [ what to look out for…                   ]
                      (counter, under 100 left)
@@ -3419,42 +3444,36 @@ screen and its words. The form is `LAYER.COMMENT`, full height, over the card, s
  addresses. If it's used, everyone will see it
  on this place with your name (Jo) and the date,
  under CC BY-SA 4.0.
- [ Send ]
 ```
 
-**The way in** (comments.md 2.1 to 2.3). Only from the button `comment.add` at the foot of the card's Comments
-section (S-08), which is drawn only while the server's `features.comments` is present; a copy with no server address
-never shows it. Signed out, it goes to sign-in (S-14) with `signin_needed` and, signed in, opens the form (I-25);
-the sign-in screen is a page of its own and closes the card, so the card is opened again under the agreement and the
-form, and Send lands on the place with the new comment (CT-COMMENT-02; in the released 0.6.0 it landed on the map).
-Before the first comment, and whenever the server's agreement version for comments (`COMMENT_AGREEMENT`) rises, the
-agreement opens (`LAYER.AGREE`, the photo agreement's component with the `comment_agree.*` words below, headed by
+**The way in.** "Mark as visited", and on a visited place "Add photos or a comment" (S-08). Both are for a person who is
+signed in (I-25). The box is there only while the server's `features.comments` is present. The line `public` shows once the
+credit name is known; before the first comment the agreement asks for it.
+Before the first comment, and whenever the server's agreement version for comments (`COMMENT_AGREEMENT`) rises, Next opens
+the agreement (`LAYER.AGREE`, the photo agreement's component with the `comment_agree.*` words below, headed by
 `comment_agree.changed` when the version rose). It has the photo agreement's name field (`name_label`, `name_hint`,
 the rule words `photo_agree.name_bad`), filled in with the name of the photo agreement when there is one, empty and
 required otherwise. "I agree" records the version, the time and the name on the phone (`ir.comments.agreement`),
-writes the name into the photo agreement's record too when that exists, and carries on to the form; "Not now" goes back
-with nothing made. One name serves both: Account's row (`account.credit_name`, Change, S-15) writes both, and the
-photo agreement, when it is next shown, is filled in from this one. The name is frozen with each comment.
+writes the name into the photo agreement's record too when that exists, and saves the comment; "Not now" goes back
+with nothing made and the text still in the box. One name serves both: Account's row (`account.credit_name`, Change, S-15)
+writes both, and the photo agreement, when it is next shown, is filled in from this one. The name is frozen with each
+comment.
 
 | key (prefix `comment_add.`) | text |
 |---|---|
 | `title` | Add a comment |
-| `about` | On {place} |
-| `label` | Your comment |
 | `placeholder` | What it's like now, how to find it, what to look out for… |
 | `hint` | It's checked before anyone else sees it. Leave out names, phone numbers, and email or web addresses. |
 | `left` | {n} left |
 | `over` | {n} too many |
 | `short` | Please write a bit more. |
 | `public` | If it's used, everyone will see it on this place with your name ({name}) and the date, under CC BY-SA 4.0. |
-| `send` | Send |
 | `saved` | Comment saved. It will be checked before anyone else sees it. |
 | `saved_offline` | Comment saved. It will be sent when you have a connection. |
 | `discard_title` | Throw this comment away? |
-| `discard_body` | You haven't sent it yet. |
+| `discard_body` | You haven't sent it yet. Your visit is saved either way. |
 | `discard_drop` | Throw it away |
 | `discard_back` | Carry on |
-| `signin_needed` | Sign in to add a comment. |
 | `limit.day` | You've sent 10 comments today. This one will be saved and sent tomorrow. |
 | `limit.pending` | You have 20 comments waiting to be checked. This one will be saved and sent once some have been checked. |
 | `limit.per_place` | You have 5 comments on this place. Remove one to add another. |
@@ -3488,16 +3507,16 @@ photo agreement, when it is next shown, is filled in from this one. The name is 
 
 | Rule | Value |
 |---|---|
-| Order | `title`; `about` with the place's name; one multi-line text field with `label` and `placeholder`; the counter; `hint` under the field; `public` with the credit name, above Send; Send. |
-| The text | Plain text, 2 to 500 characters after trimming, with at least one letter or digit; else `short` (under 2, or no letter or digit). The counter shows `left` when under 100 are left and `over` when over, and Send is then disabled. The server's further rules (no control, direction-changing or invisible characters, at most 8 line feeds) are checked on Send as the server will check them (comments.md 4.5). The text is never shown with links, mentions or any formatting, here or anywhere. |
-| Send | Checks the record as the server will, saves it on the phone under the account signed in now (I-36), and closes the layer onto the card, scrolled to the Comments section, where the comment now stands at the top with its state; shows `saved` (or `saved_offline`). Sending happens in the background, signed in and online. |
-| Closing | Back or Close with anything typed asks `discard_title` with `discard_body`: `discard_drop` or `discard_back`; with nothing typed it closes. There are no drafts: the text lives only while the layer is open. |
+| Order | `title`, which labels the field; one multi-line text field with `placeholder`; the counter; `hint`; `public` with the credit name, once there is one; then the step's Next (S-12a). |
+| The text | Plain text, 2 to 500 characters after trimming, with at least one letter or digit; else `short` (under 2, or no letter or digit). The counter shows `left` when under 100 are left and `over` when over, and Next then goes nowhere. The server's further rules (no control, direction-changing or invisible characters, at most 8 line feeds) are checked on Next as the server will check them (comments.md 4.5). The text is never shown with links, mentions or any formatting, here or anywhere. |
+| Next | Checks the record as the server will, saves it on the phone under the account signed in now (I-36) and goes on to the flow's second step, which says `saved` (or `saved_offline`). The comment stands at the top of the card's Comments section with its state. Sending happens in the background, signed in and online. |
+| Closing | Leaving the flow with a comment typed and not saved asks `discard_title` with `discard_body`: `discard_drop` or `discard_back`; with nothing typed it closes. There are no drafts: the text lives only while the flow is open. |
 | Offline | Everything works from the moment it is made: the comment, its state and Remove on the card and in My reports; it is sent when there is a connection. |
 | Limits and refusals | `limit.day`: kept, sent later. `limit.pending`: kept, tried again every 6 hours. `limit.per_place`: failed, the person removes one. `limit.total`: failed. `err.exists` (the same words on the same place again): failed. `err.invalid` with the reason in the words of `report.reason.*` for any other rule broken. A failed comment shows its words and Remove (S-08); one refused because the agreement changed shows `comment.send_again`, which goes through the agreement first and sends a new record with a new id. |
 
 Tests (named in comments.md section 8):
 - [component] the agreement: the name filled in or asked, "I agree" records the version, the time and the name, "Not now" makes nothing, a raised version asks again (CT-COMMENT-01)
-- [component] Add a comment: the counter, 2 to 500, the public line with the name, discard asked only with text, Send saves and scrolls to the comment (CT-COMMENT-02)
+- [component] The comment in the visit flow: the counter, 2 to 500, the public line with the name, discard asked only with text, Next saves it and says so (CT-COMMENT-02)
 
 ## S-28. Update the app (full screen) (REQ-26)
 
@@ -3537,6 +3556,64 @@ version; a later recommended version brings it back.
 | `body` | This version of the app no longer works with our server. Update it to carry on. Everything saved on your phone is kept. |
 | `button` | Update |
 | `newer` | A newer version of Interesting Rocks is available. |
+
+## S-29. Share your visit (full-height layer) (REQ-09, REQ-13)
+
+**Purpose.** Tell other people about a visit, in a Facebook group say, in words worth reading, with the person's own photo
+where they added one, and bring readers to the website and the app (Edward, 28 December 2026: "After marking as visited I need
+an option to share the visit with detailed text and social preview, eg on Facebook milestones group, credit the website as a
+recruitment method", "Need to be able to share visit later too", "Image where added"). `LAYER.SHARE`, over the card.
+
+```
+ [<] Share your visit
+ [photo] [photo]
+ Your photo goes with it. Tap it to leave it out.
+ Your text
+ [ Visited today: Milestone, A56                    ]
+ [ Chester, Cheshire. Grid reference SJ 4123 6712   ]
+ [                                                  ]
+ [ On the verge opposite the inn.                   ]
+ [                                                  ]
+ [ Found with Interesting Rocks, a free app and ... ]
+ [ https://interesting-rocks.org/place/...          ]
+ Facebook leaves out words sent from other apps, so
+ yours are copied too: paste them into your post.
+ [ Share ]
+```
+
+**The way in.** `card.visit.share` on the card of a visited place, then or at any later time (S-08), and the same word on the
+note that a visit is saved (S-12a). Not for a place that has left the map, nor for one only the person can see.
+
+| key (prefix `share.`) | text |
+|---|---|
+| `title` | Share your visit |
+| `today` | Visited today: {name} |
+| `on` | Visited on {date}: {name} |
+| `where` | {place}. Grid reference {grid} |
+| `grid` | Grid reference {grid} |
+| `society` | Details: {society}, record {id}. |
+| `found` | Found with Interesting Rocks, a free app and map of Britain's odd corners, from milestones to holy wells. Come and add your own visits: |
+| `label` | Your text |
+| `photo` | Send photo {n} |
+| `photo_single` | Your photo goes with it. Tap it to leave it out. |
+| `photo_choose` | Tap the photo you want to send. |
+| `facebook` | Facebook leaves out words sent from other apps, so yours are copied too: paste them into your post. |
+| `go` | Share |
+| `copied` | Copied. You can paste it anywhere. |
+| `failed` | This phone couldn't share it. |
+
+| Rule | Value |
+|---|---|
+| The words | `today`, or `on` with the visit's date; where it is, with the National Grid reference worked out from its position (none for a position only roughly known, nor in Ireland); the artist or writer and the date, when known; its about text, at most 500 characters, ended at a sentence; the person's own newest comment on the place, when there is one that was not refused; `society` for a record of the Milestone Society; last `found` with the address of the website's page of the place. The person can change any of it: what is in the box is what goes (`lib/place/shareVisit.ts`). |
+| The photo | Those the person added on the last day they added any, at most four, as long as this phone has them; one goes with the words, the first unless they tap another; a tap on the chosen one leaves it out. It is the prepared copy, which holds no position (photos.md section 2). |
+| Share | Copies the words and opens the phone's own share sheet. With a photo the address stays in the words; with none it goes as the link, so that the post shows the website's preview of the place (server.md, place pages). Shared, the screen closes; cancelled, it stays. Where there is no share sheet it says `copied`. |
+| Facebook | It takes a link or a picture from other apps and leaves the words out, as its rules for apps say, so they are on the clipboard and `facebook` says so before the person gets there. |
+| The link | `https://interesting-rocks.org/place/<id>`: the website's page of the place, with its name, what it is, the map, the credit and the two stores' buttons, and a preview picture. On an Android phone with the app it opens the place in the app. |
+
+Tests:
+- [app unit] the words of a visit today and on another day, with and without a place, a comment, a Society record; long text ends at a sentence (AU-SHARE-01 to 05)
+- [component] the photo that goes and leaving it out; what is shared with and without it; the words copied first; cancelled stays open (CT-SHARE-01 to 05)
+- [browser e2e] from Mark as visited to the share sheet, and again later from the card (BE-SHARE-01)
 
 ## A. Design tokens (REQ-03, REQ-13)
 
@@ -3764,7 +3841,7 @@ ones (marked P). Names are in PascalCase; a test file sits beside each one.
 | `MapView` | The map, pins, clusters, my position, start point, selected pin, attribution | `select-place(id)`, `select-cluster(bounds)`, `choose-place(ids[])`, `map-moved({center,zoom,bounds})`, `map-tapped`, `pick-moved({lat,lon})`, `follow-stopped` |
 | `MapControls` | Zoom buttons, Filters, List, Locate, accuracy chip | `zoom-in`, `zoom-out`, `open-filters`, `open-list`, `locate` |
 | `MapTopBar` | Menu button and the Places near field | `open-menu` |
-| `MapPills` | Exploring pill, Offline chip, search chip, empty hint, "Overview map unavailable" (the loading pill is MapView's) | `stop-exploring`, `open-offline-info`, `clear-search`, `dismiss-overview`, `show-places` |
+| `MapPills` | The button to start and stop exploring, Offline chip, search chip, empty hint, "Overview map unavailable" (the loading pill is MapView's) | `stop-exploring`, `open-offline-info`, `clear-search`, `dismiss-overview`, `show-places` |
 | `PlacePin` | A pin or mini pin drawn from layer, access, visited, wanted, count, size, selected | none (the map handles taps) |
 | `ClusterBadge` | A cluster disc | none |
 | `BottomSheet` | Handle, title, close, slot; snap states | `close`, `snap(state)` |
@@ -4314,7 +4391,7 @@ S-01 start-up and first start; S-02 menu; S-03 map; S-04 location; S-05 layers a
 S-07 list; S-08 place card; S-09 photo viewer; S-10 which way; S-11 your places; S-12 log a visit; S-13 my
 reports; S-14 sign in; S-15 account and delete; S-16 nearby alerts; S-17 nearby card; S-18 notifications; S-19
 data updates; S-20 settings; S-21 about, credits, licences, privacy; S-22 suggest a data source; S-23 developer
-corner; S-24 dialogs, snackbars, errors, links; S-25 the advertisement slot; S-26 add a place; S-27 add a comment; S-28 update the app.
+corner; S-24 dialogs, snackbars, errors, links; S-25 the advertisement slot; S-26 add a place; S-27 add a comment; S-28 update the app; S-29 share your visit.
 
 ## Tests
 

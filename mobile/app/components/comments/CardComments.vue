@@ -2,11 +2,12 @@
 // The place card's Comments section (ux.md S-08 "Comments", comments.md sections 2 and 3.3), after Recent visits; drawn only
 // while the server's features.comments is on and there is a server (usePeopleComments' `on`). The person's own comments in
 // every state, then other people's when online (newest day first, at most 20), with the more, none, loading, failed (Try
-// again) and offline lines, the licence line linked to the deed under any comment shared under it, and "Add a comment" last.
+// again) and offline lines, and the licence line linked to the deed under any comment shared under it. Nothing to show: no
+// section. A comment is written in the visit flow (S-12a, S-27), so there is no button for it here (Edward, 28 December 2026).
 // Remove asks first (comment.remove_*); Report opens the report layer for that comment (LAYER.FLAG, S-09); Send again goes
-// through the agreement and sends the same words with a new id. After Send, or from a row of My reports, the card scrolls to
-// the comment or to the section (commentsFocus).
-import { nextTick, ref, watch } from 'vue'
+// through the agreement and sends the same words with a new id. From a row of My reports the card scrolls to the section
+// (commentsFocus).
+import { computed, nextTick, ref, watch } from 'vue'
 import { commentRemoveBody } from '@rocks/core/comments'
 import { LAYER } from '@rocks/core/nav'
 import type { MyCommentRow } from '@rocks/core/ports'
@@ -15,7 +16,7 @@ import { t } from '@rocks/core/text'
 import ExtLink from '~/components/place/ExtLink.vue'
 import { useServices } from '~/composables/useServices'
 import { useAccountAccess } from '~/lib/account/access'
-import { askCommentAgreement, commentsFocus, startAddComment, type CommentPlace } from '~/lib/comments/addComment'
+import { askCommentAgreement, commentsFocus } from '~/lib/comments/addComment'
 import { MAX_PEOPLE_COMMENTS, type CardComment, type PeopleComment } from '~/lib/comments/peopleComments'
 import { usePeopleComments } from '~/lib/comments/usePeopleComments'
 import { usePeopleCommentsStore } from '~/stores/peopleComments'
@@ -25,14 +26,19 @@ import CommentItem from './CommentItem.vue'
 /** The licence deed (decision I-48: comments are shared under CC BY-SA 4.0, as photos). */
 const LICENCE_DEED = 'https://creativecommons.org/licenses/by-sa/4.0/'
 
-const props = defineProps<{ placeId: string; place: CommentPlace | null; online: boolean }>()
+const props = defineProps<{ placeId: string; online: boolean }>()
 const emit = defineEmits<{ reveal: [] }>()
 
-const { clock, log, prefs } = useServices()
+const { clock, log } = useServices()
 const access = useAccountAccess()
 const ui = useUiStore()
 const people = usePeopleComments({ placeId: () => props.placeId, online: () => props.online, sendQueued: true })
 const root = ref<HTMLElement | null>(null)
+/** There are comments, or something to say about those that are not here: an empty section says nothing worth its room. */
+const worthShowing = computed(() => {
+  const v = people.view.value
+  return v !== null && (v.items.length > 0 || v.mode === 'failed' || v.mode === 'offline')
+})
 
 const keyOf = (i: CardComment): string => (i.kind === 'own' ? `own:${i.row.clientId}` : `people:${i.comment.key}`)
 const rowOf = (i: CardComment): MyCommentRow | null => (i.kind === 'own' ? i.row : i.mine)
@@ -77,12 +83,7 @@ async function sendAgain(row: MyCommentRow): Promise<void> {
   await people.reloadOwn()
 }
 
-function add(): void {
-  if (props.place === null) return
-  void startAddComment({ ui, access, prefs }, props.place)
-}
-
-// ---- the scroll to the new comment, or to the section ----
+// ---- the scroll to the section, or to one comment ----
 watch(
   [commentsFocus, () => people.own.value, root],
   async ([f]) => {
@@ -99,7 +100,7 @@ watch(
 </script>
 
 <template>
-  <section v-if="people.on.value && people.view.value" ref="root" class="comments" data-testid="card-comments" aria-labelledby="card-comments-head">
+  <section v-if="people.on.value && people.view.value && worthShowing" ref="root" class="comments" data-testid="card-comments" aria-labelledby="card-comments-head">
     <h3 id="card-comments-head" class="head">{{ t('comment.head') }}</h3>
     <ul v-if="people.view.value.items.length" class="list">
       <CommentItem
@@ -117,12 +118,10 @@ watch(
       <button type="button" class="link" data-testid="comments-retry" @click="people.retry()">{{ t('comment.retry') }}</button>
     </div>
     <p v-else-if="people.view.value.mode === 'offline'" class="line" data-testid="comments-offline">{{ t('comment.offline') }}</p>
-    <p v-if="people.view.value.none" class="line" data-testid="comments-none">{{ t('comment.none') }}</p>
     <p v-if="people.view.value.more" class="line" data-testid="comments-more">{{ t('comment.more', { n: MAX_PEOPLE_COMMENTS }) }}</p>
     <p v-if="people.view.value.licence" class="licence">
       <ExtLink :href="LICENCE_DEED" data-testid="comments-licence">{{ t('comment.licence') }}</ExtLink>
     </p>
-    <button type="button" class="add" data-testid="comments-add" @click="add">{{ t('comment.add') }}</button>
   </section>
 </template>
 
@@ -137,8 +136,4 @@ watch(
 .failed .line { margin: 0; }
 .licence { margin: var(--s-3) 0 0; font-size: var(--fs-small); }
 .link { border: 0; background: transparent; color: var(--ink); text-decoration: underline; min-height: var(--target); padding: 0 var(--s-2); font: inherit; }
-.add {
-  width: 100%; margin-top: var(--s-3); min-height: var(--target); padding: 0 var(--s-5); border: 1px solid var(--edge); border-radius: var(--r-ctl);
-  background: var(--panel); color: var(--ink); font: inherit; font-weight: 600;
-}
 </style>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_WEBSITE_URL } from '../config'
-import { parseLink, placeShareUrl, siteMapUrl } from './index'
+import { parseLink, placePageUrl, placeShareUrl, siteMapUrl } from './index'
 import type { LinkContext } from './index'
 
 const ctx: LinkContext = { serverUrl: 'https://rocks.example.org/', build: 'release' }
@@ -150,6 +150,17 @@ describe('parseLink debug links', () => {
 })
 
 describe('placeShareUrl', () => {
+  it('CU-LINK-16 the website\'s page of a place, which a shared visit links to, is made and read back; another host, a bad id and a longer path are unknown [REQ-03]', () => {
+    const url = placePageUrl('https://interesting-rocks.org/', 'mss-zz_test01')
+    expect(url).toBe('https://interesting-rocks.org/place/mss-zz_test01')
+    const ctx = { serverUrl: 'https://interesting-rocks.org', build: 'release' as const }
+    expect(parseLink(url, ctx)).toEqual({ kind: 'place', id: 'mss-zz_test01' })
+    expect(parseLink(`${url}/?fbclid=abc123`, ctx)).toEqual({ kind: 'place', id: 'mss-zz_test01' })
+    for (const bad of ['https://example.org/place/angel-of-the-north', 'https://interesting-rocks.org/place/', 'https://interesting-rocks.org/place/A%20B', `${url}/preview.png`, url.replace('https', 'http')]) {
+      expect(parseLink(bad, ctx), bad).toEqual({ kind: 'unknown' })
+    }
+  })
+
   it('CU-LINK-14 the share link is the website\'s map with the id as fragment, and parses back [REQ-03]', () => {
     const map = siteMapUrl(DEFAULT_WEBSITE_URL)
     expect(map).toBe('https://interesting-rocks.org/map/')

@@ -26,8 +26,8 @@ export interface AlertsState {
   status: AlertStatus | null
   dataReady: boolean
   setup: SetupResult
-  /** A permission is being asked or the service is starting. */
-  busy: 'requesting' | 'starting' | null
+  /** A permission is being asked, or the service is starting or stopping. */
+  busy: 'requesting' | 'starting' | 'stopping' | null
   startProblem: StartProblem | null
   /** The in-app nearby card, or null. At most one (ux.md S-17). */
   card: AlertModel | null
@@ -296,14 +296,21 @@ export class AlertsController {
     this.publish()
   }
 
-  async stop(): Promise<void> {
+  /** Stop exploring. Said at once (`busy`), since the phone's service may take a moment. False when it could not be stopped. */
+  async stop(): Promise<boolean> {
+    this.busy = 'stopping'
+    this.publish()
+    let stopped = true
     try {
       this.status = await this.d.alerts.stop()
     } catch (e) {
+      stopped = false
       this.d.log.warn('alerts', 'exploring could not be stopped', { error: errText(e) })
     }
+    this.busy = null
     this.startProblem = null
     this.publish()
+    return stopped
   }
 
   /** Every change in the settings screen is saved and given to the plugin at once (ux.md S-16 "Writing settings"). */

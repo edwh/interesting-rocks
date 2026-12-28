@@ -115,6 +115,25 @@ describe('nearby alerts on an iPhone (I-22)', () => {
     expect(s.state.prefs.mode).toBe('whileOpen')
   })
 
+  it('AU-IOS-ALERT-06 "Start exploring" on the map turns the while-open mode on, with its own explanation the first time; and Stop switches it off [REQ-12]', async () => {
+    seeWelcome()
+    const s = store()
+    await s.stageB()
+    await flushPromises()
+    s.offerActions.notNow()
+    await flushPromises()
+    expect([s.canStart, s.exploring]).toEqual([true, false])
+    expect(await s.offerActions.startFromMap()).toBeNull()
+    await s.offerActions.turnOn()
+    expect([s.canStart, s.exploring, s.state.prefs.mode]).toEqual([false, true, 'whileOpen'])
+    await s.offerActions.stopFromMap()
+    expect([s.canStart, s.exploring, s.state.prefs.mode]).toEqual([true, false, 'off'])
+    // the explanation was agreed to: no second time
+    expect(await s.offerActions.startFromMap()).toBe('done')
+    expect(ui().has(LAYER.OFFER)).toBe(false)
+    expect(s.exploring).toBe(true)
+  })
+
   it('AU-IOS-ALERT-03 a refused location question leaves the mode chosen and the card\'s fix opens the app\'s page in Settings [REQ-12]', async () => {
     position.requestAnswer = 'denied'
     seeWelcome()

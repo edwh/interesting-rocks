@@ -3,6 +3,7 @@ package io.github.edwh.interestingrocks.alerts.platform
 import io.github.edwh.interestingrocks.alerts.engine.AlertModel
 import io.github.edwh.interestingrocks.alerts.engine.AlertPlace
 import io.github.edwh.interestingrocks.alerts.engine.FiredEntry
+import io.github.edwh.interestingrocks.alerts.engine.Nearest
 import io.github.edwh.interestingrocks.alerts.engine.PersistedEngineState
 import io.github.edwh.interestingrocks.alerts.engine.StateOp
 import org.json.JSONArray
@@ -28,12 +29,15 @@ object WireJson {
             .put("startedAtMs", orNull(s.startedAtMs))
             .put("lastFixAtMs", orNull(s.lastFixAtMs))
             .put("lastAlertAtMs", orNull(s.lastAlertAtMs))
-            .put("watching", s.watching?.let { JSONObject().put("places", it.places).put("withinM", it.withinM) } ?: NULL)
+            .put("watching", s.watching?.let { JSONObject().put("places", it.places).put("withinM", it.withinM).put("nearest", nearest(it.nearest)) } ?: NULL)
             .put("warnings", JSONArray(s.warnings.map { it.wire }))
             .put("lastExit", s.lastExit?.let { JSONObject().put("atMs", it.atMs).put("reason", it.reason.wire) } ?: NULL)
             .put("dataVersion", orNull(s.dataVersion))
             .put("engineVersion", s.engineVersion)
             .put("quietForSpeed", s.quietForSpeed)
+
+    private fun nearest(n: Nearest?): Any =
+        n?.let { JSONObject().put("id", it.id).put("name", it.name).put("distanceM", it.distanceM).put("bearingDeg", it.bearingDeg) } ?: NULL
 
     fun permissions(p: PermissionState): JSONObject {
         val channels = JSONObject()

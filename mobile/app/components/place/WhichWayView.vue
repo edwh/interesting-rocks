@@ -20,6 +20,8 @@ const props = defineProps<{
   canLog?: boolean
   /** No Mark as visited on arrival: a place the person added that is not on the map for everyone (new-places.md 3.4). */
   noMarks?: boolean
+  /** The words of the way back into the visit flow, as on the card. */
+  moreText?: string
 }>()
 const emit = defineEmits<{ back: []; 'show-on-map': []; directions: []; visit: []; log: [] }>()
 
@@ -83,12 +85,12 @@ const hintText = computed(() => {
     <template #footer>
       <div class="buttons">
         <!-- On arrival (decision I-70): "Mark as visited" is the primary button and opens the visit flow; once visited,
-             "Add photos or info" opens the flow alone. -->
+             "Add photos or a comment" opens the flow alone. -->
         <button v-if="view.arrived && !visited && !noMarks" type="button" class="btn primary" data-testid="way-visit" @click="emit('visit')">
           {{ t('way.visit') }}
         </button>
         <button v-else-if="view.arrived && visited && canLog" type="button" class="btn primary" data-testid="way-log" @click="emit('log')">
-          {{ t('card.visit.more') }}
+          {{ moreText ?? t('card.visit.more') }}
         </button>
         <button type="button" class="btn" data-testid="way-map" @click="emit('show-on-map')">{{ t('way.map') }}</button>
         <button type="button" class="btn" data-testid="way-directions" @click="emit('directions')">{{ t('way.dir') }}</button>

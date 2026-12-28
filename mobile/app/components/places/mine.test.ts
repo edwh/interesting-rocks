@@ -179,10 +179,8 @@ describe('the proposal\'s own card (CT-PLACE-05)', () => {
     expect(c.find('[data-testid=card-directions]').exists()).toBe(true)
     for (const gone of ['card-way', 'card-visit', 'card-want', 'card-log', 'card-more', 'card-zoom', 'card-hide']) expect(c.find(`[data-testid=${gone}]`).exists()).toBe(false)
     expect(outbox.news).toBeGreaterThanOrEqual(1)
-    // Directions asks which kind (ux.md S-08); Which way? opens the arrow screen for the person's own place
+    // Directions opens Which way? for the person's own place (ux.md S-08)
     await c.get('[data-testid=card-directions]').trigger('click')
-    expect(useUiStore().dialog?.thirdLabel).toBe(t('card.dir_way'))
-    useUiStore().answerDialog('third')
     await flushPromises()
     expect(useUiStore().layers.at(-1)).toMatchObject({
       kind: LAYER.WAY,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildAlertModel, cut, distancePhrase, LOCK_SCREEN_PUBLIC, placePhrase, statusText, textMargin } from './texts'
+import { farPhrase, buildAlertModel, cut, distancePhrase, LOCK_SCREEN_PUBLIC, placePhrase, statusText, textMargin } from './texts'
 import type { AlertPhoto, AlertPlace } from './types'
 
 function place(over: Partial<AlertPlace> = {}): AlertPlace {
@@ -175,11 +175,21 @@ describe('other texts', () => {
     expect(LOCK_SCREEN_PUBLIC).toEqual({ title: 'A place is near you', text: 'Unlock your phone to see which.' })
   })
 
+  it('CU-ALERT-298 far off, yards give way to tenths of a mile at half a mile and metres to tenths of a kilometre at one, as the native text does [REQ-12]', () => {
+    const mi = { 14: 'right here', 15: '20 yards north', 790: '860 yards north', 800: '870 yards north', 805: '0.5 miles north', 1530: '1 mile north', 1609: '1 mile north', 1700: '1.1 miles north' }
+    for (const [m, words] of Object.entries(mi)) expect(farPhrase(Number(m), 0, 'mi'), m).toBe(words)
+    const km = { 14: 'right here', 15: '20 m south', 994: '990 m south', 995: '1 km south', 1240: '1.2 km south', 2000: '2 km south' }
+    for (const [m, words] of Object.entries(km)) expect(farPhrase(Number(m), 180, 'km'), m).toBe(words)
+  })
+
   it('CU-ALERT-69 the ongoing notice text for each situation [REQ-12]', () => {
     expect(statusText({ kind: 'waiting' })).toBe('Finding your position…')
     expect(statusText({ kind: 'watching', places: 12, units: 'mi' })).toBe('Watching 12 places within 1 mile')
     expect(statusText({ kind: 'watching', places: 1, units: 'km' })).toBe('Watching 1 place within 2 km')
     expect(statusText({ kind: 'watching', places: 0, units: 'mi' })).toBe('No places to watch within 1 mile')
+    const nearest = { id: 'a', name: 'Milestone, A56', distanceM: 630, bearingDeg: 315 }
+    expect(statusText({ kind: 'watching', places: 1, units: 'mi', nearest })).toBe('Milestone, A56, 690 yards north-west\nThe only place within 1 mile')
+    expect(statusText({ kind: 'watching', places: 12, units: 'km', nearest })).toBe('Milestone, A56, 630 m north-west\nThe nearest of 12 places within 2 km')
     expect(statusText({ kind: 'locationOff' })).toBe('Location is off. Tap to turn it on')
     expect(statusText({ kind: 'batterySaver' })).toBe('Battery Saver is limiting location while the screen is off')
   })

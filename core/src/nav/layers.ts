@@ -20,8 +20,8 @@ export const LAYER = {
   FLAG: 'flag',
   /** Add a place, the form (new-places.md section 2 step 5, ux.md S-26). */
   PROPOSE: 'propose',
-  /** Add a comment, the form over the card (comments.md section 2, ux.md S-27). */
-  COMMENT: 'comment',
+  /** "Share your visit", over the card of a visited place (ux.md S-29). */
+  SHARE: 'share',
 } as const
 
 export type LayerKind = (typeof LAYER)[keyof typeof LAYER]
@@ -43,7 +43,7 @@ export const LAYER_KIND: Readonly<Record<LayerKind, LayerStyle>> = {
   agree: 'full',
   flag: 'full',
   propose: 'full',
-  comment: 'full',
+  share: 'full',
 }
 
 export interface LayerEntry {

@@ -125,7 +125,7 @@ export default defineNuxtPlugin({
           await c.refresh()
           await c.start()
         },
-        exploreStop: async () => useAlertsStore(pinia).controller.stop(),
+        exploreStop: async () => void (await useAlertsStore(pinia).controller.stop()),
         alertsSettings: async (patch) => useAlertsStore(pinia).controller.changeSettings(patch),
         alertsState: () => {
           const s = useAlertsStore(pinia).state
@@ -185,11 +185,14 @@ export default defineNuxtPlugin({
     }
     const alertsStore = useAlertsStore(pinia)
     alertsStore.attachNavigation(alertsNav)
-    // What the menu row, the Settings row and the map's Exploring pill say and do about nearby alerts.
+    // What the menu row, the Settings row and the map's button to start and stop exploring say and do about nearby alerts.
     nuxtApp.vueApp.provide(ALERTS_CHROME_KEY, {
       menuState: computed(() => alertsStore.menuState),
-      exploring: computed(() => alertsStore.setup.state === 'running'),
-      stop: () => void alertsStore.controller.stop(),
+      exploring: computed(() => alertsStore.exploring),
+      stop: () => void alertsStore.offerActions.stopFromMap(),
+      canStart: computed(() => alertsStore.canStart),
+      turning: computed(() => alertsStore.turning),
+      start: () => void alertsStore.offerActions.startFromMap(),
       locateUsed: () => alertsStore.offerActions.locateUsed(),
     })
     // The in-app nearby card (ux.md S-17) is an overlay, not a layer: its own small root, over whatever the person is on.

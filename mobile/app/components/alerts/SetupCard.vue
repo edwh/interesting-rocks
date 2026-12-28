@@ -8,7 +8,7 @@ import { t } from '@rocks/core/text'
 import type { AlertStatus } from '@rocks/core/ports'
 import { PRIMARY_ACTION, isRefusedForGood } from '~/lib/alerts/setup'
 import type { SetupAction, SetupResult } from '~/lib/alerts/setup'
-import { actionLabel, isKill, sinceLine, startProblemLine, stateLine, userStopped, warningLine, watchingLine } from '~/lib/alerts/words'
+import { actionLabel, isKill, nearestLine, sinceLine, startProblemLine, stateLine, userStopped, warningLine, watchingLine } from '~/lib/alerts/words'
 import type { StartProblem } from '~/lib/alerts/controller'
 
 const props = defineProps<{
@@ -17,7 +17,7 @@ const props = defineProps<{
   units: 'mi' | 'km'
   /** The phone's offset from UTC in minutes, for "Since 10:12". */
   offsetMin: number
-  busy: 'requesting' | 'starting' | null
+  busy: 'requesting' | 'starting' | 'stopping' | null
   startProblem: StartProblem | null
   /** The engine is quiet for speed now (trips.md 6.2): exploring's status, or the while-open session. */
   quietForSpeed?: boolean
@@ -46,6 +46,7 @@ const line = computed(() => {
   return stateLine(state.value, props.status)
 })
 const watching = computed(() => watchingLine(props.status, props.units))
+const nearest = computed(() => nearestLine(props.status, props.units))
 const since = computed(() => sinceLine(props.status?.startedAtMs ?? null, props.offsetMin))
 const warnings = computed(() => (state.value === 'running' ? (props.status?.warnings ?? []) : []))
 const showHelp = computed(() => state.value === 'paused' && isKill(props.status?.pausedReason ?? null) && !userStopped(props.status))
@@ -60,6 +61,7 @@ const showHelp = computed(() => state.value === 'paused' && isKill(props.status?
     <template v-else-if="state === 'running'">
       <h2 class="setup-title" data-testid="alerts-running">{{ starting ? t('alerts.status.starting') : t('alerts.status.running') }}</h2>
       <p v-if="watching" class="setup-line" data-testid="alerts-watching">{{ watching }}</p>
+      <p v-if="nearest" class="setup-line" data-testid="alerts-nearest">{{ nearest }}</p>
       <p v-if="quietForSpeed" class="setup-line" data-testid="alerts-driving">{{ t('alerts.status_driving') }}</p>
       <p v-if="since" class="setup-line setup-since" data-testid="alerts-since">{{ since }}</p>
       <ul v-if="warnings.length > 0" class="setup-warnings" data-testid="alerts-warnings">

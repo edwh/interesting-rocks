@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive, shallowRef } from 'vue'
+import { flushPromises } from '@vue/test-utils'
+import { LAYER } from '@rocks/core/nav'
 import { FakeClock } from '@rocks/core/ports'
-import type { PlacesStore, UserStore } from '@rocks/core/ports'
+import type { AlertModel, PlacesStore, UserStore } from '@rocks/core/ports'
 import { FakeAlerts } from '~/lib/adapters/alerts/fake'
 import { openFixtureStores } from '~/lib/adapters/storage/testing/fixtureStores'
 import { ALERTS_KEY } from '~/lib/alerts/settings'
@@ -11,6 +13,7 @@ import type { TestApp } from '~/lib/storeTestkit'
 import { signInForTest, signOutForTest } from '~/lib/account/testSignIn'
 import { useMarksStore } from './marks'
 import { useAccountStore } from './account'
+import { useUiStore } from './ui'
 
 // The store joins the controller to the other stores. The data store is replaced by a plain object over the real fixture
 // databases, so the test asks real questions without opening the whole data service.
@@ -80,6 +83,27 @@ describe('the alerts store', () => {
     const before = (await user.visitedPage(10, 0)).length
     await s.stageB()
     expect((await user.visitedPage(10, 0)).length).toBe(before)
+  })
+
+  it('AU-ALERT-92 the nearby card goes when the card of the same place opens, and is not shown while it is open; another place, or several, still show [REQ-12]', async () => {
+    const s = useAlertsStore(t.pinia)
+    await s.stageB()
+    const ui = useUiStore(t.pinia)
+    const model = (id: string, kind = 'single') => ({ kind, places: [{ placeId: id, name: id, layerKey: 'wells', lat5: 1, lon5: 2 }] }) as unknown as AlertModel
+    s.controller.showCard(model('well-1'))
+    expect(s.card).not.toBeNull()
+    ui.openLayer(LAYER.CARD, { key: 'well-1', props: { placeId: 'well-1' } })
+    await flushPromises()
+    expect(s.card).toBeNull()
+    s.controller.showCard(model('well-1'))
+    await flushPromises()
+    expect(s.card).toBeNull()
+    s.controller.showCard(model('well-2'))
+    await flushPromises()
+    expect(s.card?.places[0]?.placeId).toBe('well-2')
+    s.controller.showCard(model('well-1', 'cluster'))
+    await flushPromises()
+    expect(s.card?.kind).toBe('cluster')
   })
 
   it('AU-ALERT-91b signed out (or before stage B restores the sign-in): the plugin is told marking is not allowed and a waiting notification visit writes nothing; signed in, the plugin is told and the visit is applied (I-25) [REQ-12][REQ-09]', async () => {

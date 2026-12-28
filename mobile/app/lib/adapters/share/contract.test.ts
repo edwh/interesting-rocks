@@ -3,7 +3,11 @@ import { createBrowserShare } from './browser'
 import { FakeShare } from './fake'
 import { createPhoneShare } from './phone'
 
-const native = vi.hoisted(() => ({ can: true, error: null as Error | null, shared: [] as unknown[] }))
+const native = vi.hoisted(() => ({ can: true, error: null as Error | null, shared: [] as unknown[], written: [] as unknown[] }))
+vi.mock('@capacitor/filesystem', async () => {
+  const { pluginProxy } = await import('../testing')
+  return { Filesystem: pluginProxy({ writeFile: async (o: { path: string }) => (native.written.push(o), { uri: `file:///cache/${o.path}` }) }) }
+})
 vi.mock('@capacitor/share', async () => {
   const { pluginProxy } = await import('../testing')
   return {
@@ -21,6 +25,7 @@ beforeEach(() => {
   native.can = true
   native.error = null
   native.shared.length = 0
+  native.written.length = 0
 })
 
 describe('SharePort', () => {
@@ -47,6 +52,18 @@ describe('SharePort', () => {
     const clip = { clipboard: { writeText: async (s: string) => void copied.push(s) } } as unknown as Navigator
     expect(await createBrowserShare(clip).share({ url: 'https://x.test/#a' })).toBe('unsupported')
     expect(copied).toEqual(['https://x.test/#a'])
+  })
+
+  it('AU-ADAPT-84 a picture goes with the words as a file: on the phone from the cache folder other apps may read, in a browser as a File where it takes files, else without it [REQ-22]', async () => {
+    const picture = new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' })
+    expect(await createPhoneShare().share({ title: 'A', text: 'Words', picture })).toBe('shared')
+    expect(native.written).toEqual([{ path: 'export/interesting-rocks.jpg', data: '/9j/', directory: 'CACHE', recursive: true }])
+    expect(native.shared).toEqual([{ title: 'A', text: 'Words', files: ['file:///cache/export/interesting-rocks.jpg'] }])
+    const got: { text?: string; files?: File[] }[] = []
+    const nav = (can: boolean) => ({ canShare: () => can, share: async (o: { text?: string; files?: File[] }) => void got.push(o) }) as unknown as Navigator
+    await createBrowserShare(nav(true)).share({ text: 'Words', picture })
+    await createBrowserShare(nav(false)).share({ text: 'Words', picture })
+    expect(got.map((o) => [o.text, o.files?.map((f) => [f.name, f.type, f.size])])).toEqual([['Words', [['interesting-rocks.jpg', 'image/jpeg', 3]]], ['Words', undefined]])
   })
 
   it('AU-ADAPT-83 the fake records calls, answers what it is told and can fail [REQ-03]', async () => {

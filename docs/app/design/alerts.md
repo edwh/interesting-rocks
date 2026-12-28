@@ -200,7 +200,8 @@ export interface AlertStatus {
   startedAtMs: number | null;
   lastFixAtMs: number | null;
   lastAlertAtMs: number | null;
-  watching: { places: number; withinM: number } | null;
+  // nearest: the one the notice and the card name (ux.md S-16, S-18); null with none within reach.
+  watching: { places: number; withinM: number; nearest?: { id: string; name: string; distanceM: number; bearingDeg: number } | null } | null;
   warnings: Warning[];
   lastExit: { atMs: number; reason: 'user_requested' | 'system' | 'crash' | 'permission_change' | 'other' } | null;
   dataVersion: string | null;
@@ -317,7 +318,7 @@ Gradle: `sourceSets.test.resources.srcDir("../../../../core/fixtures/alerts")`; 
 | `PointsFile.kt` | `class PointsFile(buf: java.nio.ByteBuffer) : PointIndex`. Reads the layout owned by data.md (needs in section 5.1). Rejects bad magic, an unknown format version, a size that does not match the header, and a record whose layer is out of range. |
 | `PlaceDirectory.kt` | `interface PlaceDirectory { fun layers(): List<LayerInfo>; fun place(n: Int): PlaceInfo?; fun nOfIds(ids: Collection<String>): Map<String, Int>; fun photo(n: Int): PhotoInfo? }` with `LayerInfo(idx, key, name, curated)`, `PlaceInfo(n, id, name, kind, layerIdx, lat5, lon5)`, `PhotoInfo(src, page, licence, artist)`. |
 | `Marks.kt` | `class Marks` holding three `IntOpenHashSet`-style sets of `n` (plain `HashSet<Int>` is fine at this size): visited, wanted, hidden; built from ids by `PlaceDirectory.nOfIds`. |
-| `AlertEngine.kt` | The decider (section 4). `fun onFix(fix: Fix): Decision`, `fun onAction(type, placeIds, wallMs): List<StateOp>`, `fun watching(lat, lon, radiusM): Int`, `fun reload(index, directory, marks, settings, state)`. Holds volatile state; persists nothing itself: it returns `StateOp` lists. |
+| `AlertEngine.kt` | The decider (section 4). `fun onFix(fix: Fix): Decision`, `fun onAction(type, placeIds, wallMs): List<StateOp>`, `fun watching(lat, lon, radiusM): Watched` (how many places, and the nearest with its distance and direction), `fun reload(index, directory, marks, settings, state)`. Holds volatile state; persists nothing itself: it returns `StateOp` lists. |
 | `Candidates.kt`, `Plan.kt`, `Texts.kt`, `Credit.kt`, `StateOps.kt` | Eligibility and ranking; the request plan; notification text; credit text fitting; applying state ops to an in-memory state (used by the store tests and by the TypeScript port). |
 
 ### 3.3 The platform layer
@@ -1128,12 +1129,13 @@ Ongoing service notice (id 1, channel `status`): title `Exploring`; text one of
 | Situation | Text |
 |---|---|
 | no accepted fix yet | `Finding your position…` |
-| N places watched | `Watching {N} places within 1 mile` (units `mi`) or `... within 2 km` (units `km`); `Watching 1 place within ...`; `No places to watch within ...` for 0 |
+| N places watched | `{name}, {distance} {direction}`, the nearest of them, and on the line under it when the notice is opened `The nearest of {N} places within 1 mile` (units `mi`) or `... within 2 km` (units `km`), or `The only place within ...` (Edward, 28 December 2026, of a notice that said only "Watching 1 place": "Tell me what it is"). With names kept off the lock screen, `Watching {N} places within ...` or `Watching 1 place within ...`, and no name. `No places to watch within ...` for 0 |
 | location off | `Location is off. Tap to turn it on` |
 | battery saver limiting | `Battery Saver is limiting location while the screen is off` |
 
 `setOngoing(true)`, `setOnlyAlertOnce(true)`, `setWhen(startedMs)`, `setShowWhen(true)`, `setCategory(CATEGORY_SERVICE)`,
-`setForegroundServiceBehavior(FOREGROUND_SERVICE_IMMEDIATE)`, `setVisibility(VISIBILITY_PUBLIC)` (no place names in it).
+`setForegroundServiceBehavior(FOREGROUND_SERVICE_IMMEDIATE)`, `setVisibility(VISIBILITY_PUBLIC)` (it names a place only while
+the setting "Show place names on the lock screen" is on).
 Content tap: the app (`NotificationTap.kind = 'status'`), or `ACTION_LOCATION_SOURCE_SETTINGS` when location is off.
 One action `Stop` (broadcast to `ActionReceiver`). `deleteIntent`: a broadcast that sets warning
 `notification_dismissed`. Updated only when its text changes and at most every 30 s.

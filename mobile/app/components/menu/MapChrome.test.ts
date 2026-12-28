@@ -46,24 +46,43 @@ describe('MapPills', () => {
     mount(MapPills, { props: { exploring: false, offline: false, searchText: '', empty: false, overviewOff: false, ...o } })
 
   it('CT-PILLS-01 shows nothing when nothing is true [REQ-03]', () => {
-    expect(pills().findAll('.pill')).toHaveLength(0)
+    expect(pills().findAll('.pill, .go')).toHaveLength(0)
   })
 
   it('CT-PILLS-02 each pill shows its words when true and raises its event [REQ-03]', async () => {
     const w = pills({ exploring: true, offline: true, searchText: 'angel', empty: true, overviewOff: true })
-    expect(w.get('[data-testid=map-exploring]').text()).toContain(t('map.exploring'))
+    expect(w.get('[data-testid=map-stop-exploring]').text()).toBe(t('alerts.stop'))
     expect(w.get('[data-testid=map-offline]').text()).toBe(t('map.offline'))
     expect(w.get('[data-testid=map-search-chip]').text()).toContain(t('map.search_chip', { text: 'angel' }))
     expect(w.get('[data-testid=map-empty-hint]').text()).toBe(t('map.empty_hint'))
     // "Loading places" is MapView's, at the bottom of the map, not a pill
     expect(w.find('[data-testid=map-loading]').exists()).toBe(false)
     expect(w.get('[data-testid=map-overview-off]').text()).toBe(t('map.overview_off'))
-    await w.get('[data-testid=map-exploring-stop]').trigger('click')
+    await w.get('[data-testid=map-stop-exploring]').trigger('click')
     await w.get('[data-testid=map-offline]').trigger('click')
     await w.get('[data-testid=map-search-chip-clear]').trigger('click')
     await w.get('[data-testid=map-overview-off]').trigger('click')
     expect(['stop-exploring', 'open-offline-info', 'clear-search', 'dismiss-overview'].map((e) => w.emitted(e)?.length)).toEqual([1, 1, 1, 1])
     expect(w.get('[data-testid=map-search-chip-clear]').attributes('aria-label')).toBe(t('map.search_chip_clear'))
+  })
+
+  it('CT-PILLS-04 one button in one place: "Start exploring" where the phone can and it is off, "Stop exploring" while it runs; a tap is answered at once by what it is doing, with no second tap [REQ-12]', async () => {
+    const w = pills({ canStart: true })
+    const start = w.get('[data-testid=map-start-exploring]')
+    expect(start.text()).toBe('Start exploring')
+    await start.trigger('click')
+    expect(w.emitted('start-exploring')).toHaveLength(1)
+    await w.setProps({ turning: 'starting' })
+    expect([start.text(), start.attributes('disabled')]).toEqual([t('alerts.status.starting'), ''])
+    await w.setProps({ turning: null, exploring: true })
+    expect(w.find('[data-testid=map-start-exploring]').exists()).toBe(false)
+    const stop = w.get('[data-testid=map-stop-exploring]')
+    expect(stop.text()).toBe('Stop exploring')
+    await stop.trigger('click')
+    expect(w.emitted('stop-exploring')).toHaveLength(1)
+    await w.setProps({ turning: 'stopping' })
+    expect([stop.text(), stop.attributes('disabled')]).toEqual([t('alerts.status.stopping'), ''])
+    expect(pills().find('.go').exists()).toBe(false)
   })
 
   it('CT-PILLS-03 an empty view outside the places\' area says where they are, with a button that asks for them; inside it the ordinary note, with no button [REQ-03]', async () => {

@@ -3,6 +3,7 @@ package io.github.edwh.interestingrocks.alerts.platform
 import android.app.Service
 import android.content.pm.ServiceInfo
 import io.github.edwh.interestingrocks.alerts.engine.AlertSettings
+import io.github.edwh.interestingrocks.alerts.engine.Nearest
 import io.github.edwh.interestingrocks.alerts.engine.Plan
 import io.github.edwh.interestingrocks.alerts.engine.Policy
 import io.github.edwh.interestingrocks.alerts.engine.Priority
@@ -230,7 +231,33 @@ class ExploreServiceTest {
         rig.startService()
         rig.source.deliver(rig.fix(0, 400.0))
         val n = rig.activeById(NotificationIds.STATUS).single().notification
-        assertEquals("Watching 1 place within 1 mile", rig.text(n))
+        assertEquals("The Well, 440 yards north", rig.text(n))
+        assertEquals("The Well, 440 yards north\nThe only place within 1 mile", n.extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT).toString())
+        // nearer ten seconds on: the notice waits; at thirty it follows
+        rig.source.deliver(rig.fix(10_000, 300.0))
+        assertEquals("The Well, 440 yards north", rig.text(rig.activeById(NotificationIds.STATUS).single().notification))
+        rig.source.deliver(rig.fix(30_000, 200.0))
+        rig.clock.elapsed += 30_000
+        rig.source.deliver(rig.fix(30_000, 150.0))
+        assertEquals("The Well, 160 yards north", rig.text(rig.activeById(NotificationIds.STATUS).single().notification))
+    }
+
+    @Test
+    fun `RB-SVC-51 with names kept off the lock screen the running notice counts and names nothing, at once when that is switched REQ-12 REQ-14`() {
+        rig.startService()
+        rig.source.deliver(rig.fix(0, 400.0))
+        fun notice() = rig.activeById(NotificationIds.STATUS).single().notification
+        // as the page's `configure` does it (PluginHandlers)
+        fun configure(s: AlertSettings) {
+            rig.settings(s)
+            rig.rt.controller.settingsChanged()
+        }
+        assertEquals("The Well, 440 yards north", rig.text(notice()))
+        configure(AlertSettings(showNamesOnLockScreen = false))
+        assertEquals("Watching 1 place within 1 mile", rig.text(notice()))
+        assertNull(notice().extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT))
+        configure(AlertSettings(showNamesOnLockScreen = true))
+        assertEquals("The Well, 440 yards north", rig.text(notice()))
     }
 
     @Test
@@ -602,7 +629,7 @@ class ExploreServiceTest {
         assertNull(s.pausedReason)
         assertEquals(rig.clock.wall, s.startedAtMs)
         assertEquals(rig.clock.wall, s.lastFixAtMs)
-        assertEquals(Watching(1, 1609), s.watching)
+        assertEquals(Watching(1, 1609, Nearest("wells-a", "The Well", 400, 0)), s.watching)
         assertEquals("test-data", s.dataVersion)
         assertEquals(Policy.policyVersion, s.engineVersion)
     }

@@ -15,6 +15,7 @@ import io.github.edwh.interestingrocks.alerts.engine.AlertModel
 import io.github.edwh.interestingrocks.alerts.engine.BuzzStyle
 import io.github.edwh.interestingrocks.alerts.engine.Policy
 import io.github.edwh.interestingrocks.alerts.engine.StatusSituation
+import io.github.edwh.interestingrocks.alerts.engine.Texts
 import io.github.edwh.interestingrocks.alerts.engine.Units
 
 /** Everything the factory needs to build the notification of one alert. */
@@ -203,7 +204,16 @@ class NotificationFactory(
         StatusSituation.BatterySaver -> context.getString(R.string.notify_status_battery_saver)
         is StatusSituation.Watching -> {
             val radius = context.getString(if (s.units == Units.MI) R.string.notify_status_radius_mi else R.string.notify_status_radius_km)
-            when (s.places) {
+            val near = s.nearest
+            if (s.places > 0 && near != null) {
+                val line = context.getString(R.string.notify_status_nearest, Texts.cut(near.name, Texts.TITLE_MAX), Texts.farPhrase(near.distanceM, near.bearingDeg, s.units))
+                val rest = if (s.places == 1) {
+                    context.getString(R.string.notify_status_nearest_one, radius)
+                } else {
+                    context.getString(R.string.notify_status_nearest_other, s.places.toString(), radius)
+                }
+                "$line\n$rest"
+            } else when (s.places) {
                 0 -> context.getString(R.string.notify_status_none, radius)
                 1 -> context.getString(R.string.notify_status_watching_one, radius)
                 else -> context.getString(R.string.notify_status_watching_other, s.places.toString(), radius)
@@ -211,8 +221,12 @@ class NotificationFactory(
         }
     }
 
-    /** The ongoing notice of the foreground service (id 1). `locationOff` makes a tap open the system's location settings. */
+    /**
+     * The ongoing notice of the foreground service (id 1). `locationOff` makes a tap open the system's location settings. A
+     * text of two lines names the nearest place in the first, which is all a closed notice shows; opened, it shows both.
+     */
     fun status(text: String, startedMs: Long, locationOff: Boolean): NotificationCompat.Builder {
+        val line = text.substringBefore('\n')
         val tap = if (locationOff) {
             PendingIntent.getActivity(context, 0, Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), flags)
         } else {
@@ -220,7 +234,8 @@ class NotificationFactory(
         }
         return base(ChannelKey.STATUS, R.drawable.ic_stat_explore)
             .setContentTitle(context.getString(R.string.notify_status_title))
-            .setContentText(text)
+            .setContentText(line)
+            .setStyle(if (line == text) null else NotificationCompat.BigTextStyle().bigText(text))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setWhen(startedMs)

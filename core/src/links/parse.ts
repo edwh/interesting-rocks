@@ -92,6 +92,12 @@ export function parseLink(url: string, ctx: LinkContext): ParsedLink {
     }
   }
 
+  // The website's page of one place, which a shared visit links to (ux.md S-29).
+  const shared = p.scheme === 'https' ? /^\/place\/([^/]+)\/?$/.exec(p.path)?.[1] : undefined
+  if (shared !== undefined && p.authority === split(ctx.websiteUrl ?? DEFAULT_WEBSITE)?.authority) {
+    return PLACE_ID.test(shared) ? { kind: 'place', id: shared } : UNKNOWN
+  }
+
   const server = ctx.serverUrl === '' ? null : split(ctx.serverUrl)
   if (server && p.scheme === server.scheme && p.authority === server.authority) {
     if (p.scheme === 'http' && ctx.build === 'release') return UNKNOWN
@@ -122,7 +128,15 @@ export function siteMapUrl(websiteUrl: string): string {
   return `${websiteUrl.replace(/\/+$/, '')}/map/`
 }
 
-/** The link the share button shares: the website's map (`siteMapUrl`) with the id, so it works for people without the app. */
+/**
+ * The website's page of one place, `<website>/place/<id>`: what a shared visit links to. It works without the app, and it is
+ * the address whose preview Facebook and the rest can draw; after a `#`, as on the map, the place is not sent to them.
+ */
+export function placePageUrl(websiteUrl: string, id: string): string {
+  return `${websiteUrl.replace(/\/+$/, '')}/place/${id}`
+}
+
+/** The website's map (`siteMapUrl`) open at one place. */
 export function placeShareUrl(mapUrl: string, id: string): string {
   return `${mapUrl.replace(/\/+$/, '')}/#${id}`
 }

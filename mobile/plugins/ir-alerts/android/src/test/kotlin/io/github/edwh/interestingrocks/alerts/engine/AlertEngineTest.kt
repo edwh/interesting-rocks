@@ -1364,8 +1364,18 @@ class AlertEngineTest {
     fun `JV-ENGINE-63 watching counts the eligible places within a distance of a position REQ-12`() {
         val places = listOf(well, TestPlace(2, "wells-b", 0, TestWorlds.northBy(51.5, 900.0), -1.0), TestPlace(3, "plaque", 3, TestWorlds.northBy(51.5, 100.0), -1.0))
         val e = make(places).engine
-        assertEquals(2, e.watching(51.5, -1.0, 1609.0))
-        assertEquals(1, e.watching(51.5, -1.0, 500.0))
+        assertEquals(2, e.watching(51.5, -1.0, 1609.0).places)
+        assertEquals(1, e.watching(51.5, -1.0, 500.0).places)
+    }
+
+    @Test
+    fun `JV-ENGINE-101 watching names the nearest eligible place, how far and which way, and none out of range REQ-12`() {
+        val places = listOf(well, TestPlace(2, "wells-b", 0, TestWorlds.northBy(51.5, 900.0), -1.0, name = "The Spring"), TestPlace(3, "plaque", 3, TestWorlds.northBy(51.5, 620.0), -1.0))
+        val e = make(places).engine
+        // 600 m north of The Well: The Spring is 300 m on, and the nearer plaque is on a layer without alerts
+        assertEquals(Watched(2, Nearest("wells-b", "The Spring", 300, 0)), e.watching(TestWorlds.northBy(51.5, 600.0), -1.0, 1609.0))
+        assertEquals(Watched(1, Nearest("wells-a", "The Well", 200, 180)), e.watching(TestWorlds.northBy(51.5, 200.0), -1.0, 500.0))
+        assertEquals(Watched(0, null), e.watching(52.5, -1.0, 1609.0))
     }
 
     @Test

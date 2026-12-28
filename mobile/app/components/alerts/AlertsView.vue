@@ -19,7 +19,7 @@ defineProps<{
   settings: AlertSettings
   units: 'mi' | 'km'
   offsetMin: number
-  busy: 'requesting' | 'starting' | null
+  busy: 'requesting' | 'starting' | 'stopping' | null
   startProblem: StartProblem | null
   layerSummary: { on: number; total: number }
   /** The phone's exploring mode exists here (the plugin said so). */

@@ -1,6 +1,7 @@
 package io.github.edwh.interestingrocks.alerts.platform
 
 import io.github.edwh.interestingrocks.alerts.engine.Fixtures
+import io.github.edwh.interestingrocks.alerts.engine.Json
 import java.io.File
 import java.util.zip.GZIPInputStream
 
@@ -9,11 +10,13 @@ import java.util.zip.GZIPInputStream
  * and a gzipped points file of 267 places), unpacked into folders laid out as data.md 11.2 says they are on a phone.
  */
 object DataFixtures {
-    const val DATA_VERSION = "2026-11-30.0.6c13c002"
-    const val CONTENT_HASH = "6c13c00295ec40bb3e3af57648786f1fd9230d43865a8dc2a842774f13522a0c"
-    const val DB_NAME = "places_2026_11_30_0_6c13c002"
-    const val POINTS_FILE = "points/places-2026-11-30.0.6c13c002.pts"
-    const val PHOTO_BASE = "https://edwh.github.io/interesting-rocks/"
+    /** Read from the manifest, whose version and hash change with every change to the fixture's places. */
+    private val manifest: Map<String, Any?> by lazy { Json.obj(Fixtures.json("build/fixture-data/v1/manifest.json")) }
+    val DATA_VERSION: String by lazy { Json.str(manifest["dataVersion"]) }
+    val CONTENT_HASH: String by lazy { Json.str(manifest["contentHash"]) }
+    val DB_NAME: String by lazy { "places_" + DATA_VERSION.replace(Regex("[^A-Za-z0-9]"), "_") }
+    val POINTS_FILE: String by lazy { "points/places-$DATA_VERSION.pts" }
+    val PHOTO_BASE: String by lazy { Json.str(manifest["photoBase"]) }
     const val PLACE_COUNT = 267
     const val LAYER_COUNT = 18
 

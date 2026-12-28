@@ -45,11 +45,12 @@ describe('PlaceCardSheet', () => {
     expect(app.marks.visited.get('wd-q123')?.on).toBe('2026-12-09')
   })
 
-  it('CT-CARDSHEET-03 the done button removes the visit with an Undo that puts it back [REQ-09]', async () => {
+  it('CT-CARDSHEET-03 Remove, under the date, removes the visit with an Undo that puts it back [REQ-09]', async () => {
     const { app, w } = await open()
     await app.marks.markVisited({ placeId: 'wd-q123', name: 'Sheepfold at Rydal', layer: 'sheepfolds', lat5: 5445123, lon5: -299871 }, '2026-11-02')
     await flushPromises()
     await w.get('[data-testid=card-visit-done]').trigger('click')
+    await w.get('[data-testid=card-visit-remove]').trigger('click')
     await flushPromises()
     expect(app.marks.visited.has('wd-q123')).toBe(false)
     const toast = useUiStore().currentToast!
@@ -77,9 +78,9 @@ describe('PlaceCardSheet', () => {
     expect(w.get('[data-testid=card-credit]').text()).toContain('Jane Doe')
   })
 
-  it('CT-CARDSHEET-06 the distance chip appears with a fix and opens Which way?; the photo opens the viewer [REQ-06]', async () => {
+  it('CT-CARDSHEET-06 the distance appears in Directions with a fix, and it opens Which way?; the photo opens the viewer [REQ-06]', async () => {
     const { app, w } = await open()
-    expect(w.find('[data-testid=card-chip]').exists()).toBe(false)
+    expect(w.find('[data-testid=card-distance]').exists()).toBe(false)
     app.fakes.position.emit({ lat: 54.45117, lon: -3.0, accuracyM: 8, atMs: 1 })
     const { useLocationStore } = await import('~/stores/location')
     const loc = useLocationStore()
@@ -87,39 +88,21 @@ describe('PlaceCardSheet', () => {
     loc.start()
     app.fakes.position.emit({ lat: 54.45117, lon: -3.0, accuracyM: 8, atMs: 2 })
     await flushPromises()
-    expect(w.get('[data-testid=card-chip]').text()).toMatch(/yd|mi/)
-    await w.get('[data-testid=card-chip]').trigger('click')
+    expect(w.get('[data-testid=card-distance]').text()).toMatch(/yd|mi/)
+    await w.get('[data-testid=card-directions]').trigger('click')
     await w.get('[data-testid=card-photo]').trigger('click')
     const ui = useUiStore()
     expect(ui.layers.map((l) => l.kind)).toEqual([LAYER.WAY, LAYER.VIEWER])
     expect(ui.layers[1]?.props).toEqual({ placeId: 'wd-q123', index: 0 })
   })
 
-  it('CT-CARDSHEET-07 Directions asks which kind over the card; Open maps app goes through the links port [REQ-06]', async () => {
-    const { app, w } = await open()
-    await w.get('[data-testid=card-directions]').trigger('click')
-    const ui = useUiStore()
-    expect(ui.dialog).toMatchObject({ title: t('card.dir'), body: t('card.dir_body'), confirmLabel: t('card.dir_maps'), thirdLabel: t('card.dir_way'), cancelLabel: t('common.cancel') })
-    ui.answerDialog('confirm')
-    await flushPromises()
-    expect(app.fakes.links.directionsFor).toEqual([{ lat: 54.45123, lon: -2.99871, name: 'Sheepfold at Rydal' }])
-    expect(w.emitted('close')).toBeUndefined()
-  })
-
-  it('CT-CARDSHEET-07b Directions, then Which way? opens the arrow screen over the card; Cancel does nothing [REQ-06]', async () => {
-    const { app, w } = await open()
+  it('CT-CARDSHEET-07 Directions opens Which way? over the card, with no question first, fix or no fix [REQ-06]', async () => {
+    const { w } = await open()
     const ui = useUiStore()
     await w.get('[data-testid=card-directions]').trigger('click')
-    ui.answerDialog('cancel')
     await flushPromises()
-    expect(ui.layers.map((l) => l.kind)).toEqual([])
-    expect(app.fakes.links.directionsFor).toEqual([])
-    await w.get('[data-testid=card-directions]').trigger('click')
-    ui.answerDialog('third')
-    await flushPromises()
-    expect(ui.layers.map((l) => l.kind)).toEqual([LAYER.WAY])
-    expect(ui.layers[0]?.props).toEqual({ placeId: 'wd-q123' })
-    expect(app.fakes.links.directionsFor).toEqual([])
+    expect(ui.dialog).toBeNull()
+    expect(ui.layers.map((l) => [l.kind, l.props])).toEqual([[LAYER.WAY, { placeId: 'wd-q123' }]])
     expect(w.emitted('close')).toBeUndefined()
   })
 
@@ -139,7 +122,7 @@ describe('PlaceCardSheet', () => {
     expect(filters.layerOn(layer)).toBe(true)
   })
 
-  it('CT-CARDSHEET-08b with the layer already off, the card has no Hide button [REQ-04]', async () => {
+  it('CT-CARDSHEET-08b with the layer already off, the card has no Hide link [REQ-04]', async () => {
     const { w } = await open()
     useFiltersStore().setLayer('sheepfolds', false)
     await flushPromises()
@@ -147,11 +130,19 @@ describe('PlaceCardSheet', () => {
   })
 
   it('CT-CARDSHEET-09 More info opens the link online, and says it needs a connection offline [REQ-03]', async () => {
-    const on = await open()
+    const withPage = async (online: boolean) => {
+      const app = await makeContainerApp({ online, withPlace: false })
+      app.db.add(sampleCard({ detail: { url: 'https://example.test/sheepfold' } }))
+      const w = mount(PlaceCardSheet, { props: { placeId: 'wd-q123' }, ...app.mountOptions })
+      wrappers.push(w)
+      await flushPromises()
+      return { app, w }
+    }
+    const on = await withPage(true)
     await on.w.get('[data-testid=card-more]').trigger('click')
     await flushPromises()
-    expect(on.app.fakes.links.opened).toEqual(['https://www.wikidata.org/wiki/q123'])
-    const off = await open({ online: false })
+    expect(on.app.fakes.links.opened).toEqual(['https://example.test/sheepfold'])
+    const off = await withPage(false)
     await off.w.get('[data-testid=card-more]').trigger('click')
     await flushPromises()
     expect(off.app.fakes.links.opened).toEqual([])
@@ -177,10 +168,11 @@ describe('PlaceCardSheet', () => {
     expect(w.get('[data-testid=card-removed]').text()).toBe(t('card.removed'))
     for (const gone of ['card-directions', 'card-hide', 'card-zoom']) expect(w.find(`[data-testid=${gone}]`).exists()).toBe(false)
     expect(w.get('[data-testid=card-visit-done]').text()).toContain('1 Oct 2026')
-    await w.get('[data-testid=card-want]').trigger('click')
+    // visited and not on the list: no Want to visit until the visit is removed
+    expect(w.find('[data-testid=card-want]').exists()).toBe(false)
+    await w.get('[data-testid=card-visit-done]').trigger('click')
+    await w.get('[data-testid=card-visit-remove]').trigger('click')
     await flushPromises()
-    expect(app.marks.wanted.has('gone-1')).toBe(true)
-    expect(app.user.wishlist.get('gone-1')).toMatchObject({ snapName: 'Lost cairn', snapLat5: 1 })
   })
 
   it('CT-CARDSHEET-12 a place id that was renamed in a data update opens under its new id [REQ-09]', async () => {
@@ -202,7 +194,7 @@ describe('PlaceCardSheet', () => {
     expect(w.emitted('close')).toHaveLength(1)
   })
 
-  it('CT-CARDSHEET-14 "Couldn\'t find it" opens the whole report form over the card; Mark as visited opens the visit flow, and so does Add photos or info once visited (I-70) [REQ-08][REQ-09]', async () => {
+  it('CT-CARDSHEET-14 "Couldn\'t find it" opens the whole report form over the card; Mark as visited opens the visit flow, and so does the way back into it once visited (I-70) [REQ-08][REQ-09]', async () => {
     const { w } = await open()
     const ui = useUiStore()
     await w.get('[data-testid=card-log]').trigger('click')
@@ -212,9 +204,20 @@ describe('PlaceCardSheet', () => {
     await flushPromises()
     expect(ui.top).toMatchObject({ kind: LAYER.LOG, key: 'wd-q123', props: { flow: 'visit' } })
     ui.closeLayer(LAYER.LOG)
+    // a server with photos and comments off: there is neither to add
+    expect(w.get('[data-testid=card-visit-more]').text()).toBe(t('card.visit.more_info'))
     await w.get('[data-testid=card-visit-more]').trigger('click')
     await flushPromises()
     expect(ui.top).toMatchObject({ kind: LAYER.LOG, key: 'wd-q123', props: { flow: 'visit' } })
+  })
+
+  it('CT-CARDSHEET-19 Share on a visited place opens Share your visit over the card, straight after the visit or later [REQ-09]', async () => {
+    const { app, w } = await open()
+    await app.marks.markVisited({ placeId: 'wd-q123', name: 'Sheepfold at Rydal', layer: 'sheepfolds', lat5: 5445123, lon5: -299871 }, '2026-11-02')
+    await flushPromises()
+    await w.get('[data-testid=card-visit-share]').trigger('click')
+    expect(useUiStore().top).toMatchObject({ kind: LAYER.SHARE, key: 'wd-q123', props: { placeId: 'wd-q123' } })
+    expect(w.emitted('close')).toBeUndefined()
   })
 })
 

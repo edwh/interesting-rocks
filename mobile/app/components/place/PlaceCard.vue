@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// The place card (ux.md S-08), in the website's order: photo block and credit, eyebrow, place, the distance chip,
-// about and note, the "hidden by filters" line, [seam: recent visits], [seam: comments], facts, the "Data:" line or the
-// Milestone Society's credit, the actions,
-// [seam: your reports]. The name is the heading of the sheet around it (PlaceCardSheet), which sits above this.
+// The place card (ux.md S-08): eyebrow, place, the buttons, photo block and credit, about and note, the "hidden by filters"
+// line, [seam: recent visits], [seam: comments], facts, the "Data:" line or the Milestone Society's credit, the links,
+// [seam: your reports]. The buttons come before the photo so that they show without scrolling, and are few (Edward, 28
+// December 2026). The name is the heading of the sheet around it (PlaceCardSheet), which sits above this.
 // It takes everything as props and raises events; the container (PlaceCardSheet) owns the stores and the services.
 import { t } from '@rocks/core/text'
 import type { CardModel, DistanceChip } from '~/lib/place/card-model'
@@ -31,24 +31,26 @@ withDefaults(
      * card.added_by_you as well. null for every other place.
      */
     added?: 'app' | 'mine' | null
-    /** "Hide holy wells": the words of the Hide button while the place's layer is on, else null (no button). */
+    /** "Hide holy wells": the words of the Hide link while the place's layer is on, else null (no link). */
     hideLabel?: string | null
+    /** "Add photos or a comment": the way back into the visit flow of a visited place. */
+    moreText?: string
   }>(),
-  { photoIndex: 0, marksNote: null, added: null, hideLabel: null },
+  { photoIndex: 0, marksNote: null, added: null, hideLabel: null, moreText: () => t('card.visit.more') },
 )
 const emit = defineEmits<{
-  /** The distance chip: straight to Which way? (S-10). */
+  /** Directions: Which way? (S-10), from which the phone's maps app opens. */
   'open-way': [id: string]
   'open-photos': [index: number]
   /** `date` is empty to remove the visit. */
   visit: [id: string, date: string]
   /** "Mark as visited": marks today, then the visit flow opens (decision I-70). */
   mark: [id: string]
-  /** "Add photos or info" on a place already visited: the visit flow without a new mark. */
+  /** "Add photos or a comment" on a place already visited: the visit flow without a new mark. */
   'visit-more': [id: string]
+  /** Share your visit (S-29). */
+  'share-visit': [id: string]
   want: [id: string, on: boolean]
-  /** Directions: the container asks Which way? or the maps app (lib/place/directions.ts). */
-  directions: [id: string]
   more: [id: string]
   /** Hide: the container switches the place's layer off. */
   hide: [id: string]
@@ -59,14 +61,6 @@ const emit = defineEmits<{
 
 <template>
   <article class="card" :data-testid="`card-${model.id}`">
-    <PhotoCarousel
-      v-if="!model.removed && model.photos.length"
-      :photos="model.photos"
-      :index="photoIndex"
-      @open-viewer="emit('open-photos', $event)"
-      @index="emit('photo', $event)"
-    />
-
     <p class="eyebrow" data-testid="card-eyebrow">
       <span class="dot" :style="{ background: model.eyebrow.color }" aria-hidden="true" />
       <span>{{ model.eyebrow.text }}</span>
@@ -75,19 +69,38 @@ const emit = defineEmits<{
     <p v-if="added" class="place" data-testid="card-added-app">{{ t('card.added_app') }}</p>
     <p v-if="added === 'mine'" class="place" data-testid="card-added-by-you">{{ t('card.added_by_you') }}</p>
 
-    <button
-      v-if="chip && !model.removed"
-      type="button"
-      class="chip"
-      data-testid="card-chip"
-      :aria-label="chip.sr"
-      @click="emit('open-way', model.id)"
-    >
-      <span>{{ chip.label }}</span>
-      <Icon name="back" :size="18" class="chev" />
-    </button>
-
     <p v-if="model.removed" class="removed" data-testid="card-removed">{{ t('card.removed') }}</p>
+
+    <div class="actions" data-testid="card-actions">
+      <VisitButton
+        :visited-on="model.visited?.on ?? null"
+        :visited-text="model.visited?.text ?? null"
+        :today="today"
+        :more-text="moreText"
+        :can-share="!model.removed"
+        @mark="emit('mark', model.id)"
+        @unmark="emit('visit', model.id, '')"
+        @change-date="emit('visit', model.id, $event)"
+        @more="emit('visit-more', model.id)"
+        @share="emit('share-visit', model.id)"
+      />
+      <WantButton v-if="!model.visited || model.wanted" :on="model.wanted" @toggle="emit('want', model.id, $event)" />
+      <button v-if="!model.removed" type="button" class="way" data-testid="card-directions" :aria-label="chip?.sr" @click="emit('open-way', model.id)">
+        <Icon name="compass" :size="20" />
+        <span>{{ t('card.dir') }}</span>
+        <span v-if="chip" class="far" data-testid="card-distance">{{ chip.label }}</span>
+      </button>
+    </div>
+    <p v-if="marksNote === 'signin'" class="signin-note" data-testid="card-signin-note">{{ t('card.signin_note') }}</p>
+    <p v-else-if="marksNote === 'noserver'" class="signin-note" data-testid="card-noserver-note">{{ t('card.noserver_note') }}</p>
+
+    <PhotoCarousel
+      v-if="!model.removed && model.photos.length"
+      :photos="model.photos"
+      :index="photoIndex"
+      @open-viewer="emit('open-photos', $event)"
+      @index="emit('photo', $event)"
+    />
     <p v-if="model.about" class="about" data-testid="card-about">{{ model.about }}</p>
     <p v-if="model.note" class="note" data-testid="card-note">{{ model.note }}</p>
     <p v-if="model.hidden" class="hidden-line" data-testid="card-hidden">{{ t('card.hidden') }}</p>
@@ -102,27 +115,15 @@ const emit = defineEmits<{
     <p v-if="model.dataLine" class="data" data-testid="card-data">{{ model.dataLine }}</p>
     <SocietyCredit v-if="model.society" :record="model.society.record" :revised="model.society.revised" />
 
-    <p v-if="marksNote === 'signin'" class="signin-note" data-testid="card-signin-note">{{ t('card.signin_note') }}</p>
-    <p v-else-if="marksNote === 'noserver'" class="signin-note" data-testid="card-noserver-note">{{ t('card.noserver_note') }}</p>
-    <div class="actions" data-testid="card-actions">
-      <VisitButton
-        :visited-on="model.visited?.on ?? null"
-        :visited-text="model.visited?.text ?? null"
-        :today="today"
-        @mark="emit('mark', model.id)"
-        @unmark="emit('visit', model.id, '')"
-        @change-date="emit('visit', model.id, $event)"
-        @more="emit('visit-more', model.id)"
-      />
-      <WantButton :on="model.wanted" @toggle="emit('want', model.id, $event)" />
+    <!-- What is seldom wanted: links, not buttons. The last is "Couldn't find it, or spotted a problem?", the whole report
+         form (decision I-70). -->
+    <div class="links" data-testid="card-links">
       <template v-if="!model.removed">
-        <button type="button" class="act" data-testid="card-directions" aria-haspopup="dialog" @click="emit('directions', model.id)">{{ t('card.dir') }}</button>
-        <button v-if="model.moreUrl" type="button" class="act" data-testid="card-more" @click="emit('more', model.id)">{{ model.moreLabel }}</button>
-        <button v-if="hideLabel" type="button" class="act" data-testid="card-hide" @click="emit('hide', model.id)">{{ hideLabel }}</button>
+        <button v-if="model.moreUrl" type="button" class="link" data-testid="card-more" @click="emit('more', model.id)">{{ model.moreLabel }}</button>
+        <button v-if="hideLabel && !model.visited" type="button" class="link" data-testid="card-hide" @click="emit('hide', model.id)">{{ hideLabel }}</button>
       </template>
+      <slot name="log" />
     </div>
-    <!-- "Couldn't find it, or spotted a problem?": the whole report form (decision I-70). -->
-    <slot name="log" />
 
     <!-- SEAM (milestone 4): "Your reports on this place" goes here. -->
     <slot name="mine" />
@@ -137,22 +138,20 @@ const emit = defineEmits<{
 }
 .dot { width: 10px; height: 10px; border-radius: var(--r-pill); flex: none; }
 .place { margin: 0 0 var(--s-3); color: var(--muted); font-size: var(--fs-small); }
-.chip {
-  display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--target); margin: 0 0 var(--s-3); padding: 0 var(--s-5);
-  border: 1px solid var(--edge); border-radius: var(--r-pill); background: var(--panel); color: var(--ink); font: inherit;
-}
-.chev { transform: scaleX(-1); }
 .about { max-width: 62ch; margin: var(--s-3) 0; font-size: var(--fs-body); line-height: var(--lh-body); }
 .note { max-width: 62ch; margin: var(--s-3) 0; font-size: var(--fs-small); line-height: var(--lh-small); color: var(--muted); }
 .removed, .hidden-line { margin: var(--s-3) 0; font-size: var(--fs-small); color: var(--limited-text); }
 .signin-note { max-width: 62ch; margin: 0 0 var(--s-3); font-size: var(--fs-small); line-height: var(--lh-small); color: var(--muted); }
 .data { margin: 0 0 var(--s-5); font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--muted); }
-.actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); margin-bottom: var(--s-6); }
-.actions > :first-child { grid-column: 1 / -1; }
-/* A last button alone on its row (Hide, when there is no More info) takes the whole row. */
-.actions > :last-child:nth-child(even) { grid-column: 1 / -1; }
-.act {
-  min-height: var(--target); padding: 0 var(--s-5); border: 1px solid var(--edge); border-radius: var(--r-ctl);
-  background: var(--panel); color: var(--ink); font: inherit;
+.actions { display: flex; flex-wrap: wrap; gap: var(--s-3); margin: var(--s-3) 0; }
+.way {
+  flex: 1 1 100%; min-height: var(--target); display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 var(--s-2);
+  padding: var(--s-1) var(--s-5); border: 1px solid var(--edge); border-radius: var(--r-ctl); background: var(--panel); color: var(--ink); font: inherit;
+}
+.far { color: var(--muted); }
+.links { display: flex; flex-direction: column; align-items: flex-start; margin-bottom: var(--s-6); }
+.link {
+  min-height: var(--target); padding: 0; border: 0; background: none; color: var(--link, var(--ink)); font: inherit; text-decoration: underline;
+  text-align: left;
 }
 </style>

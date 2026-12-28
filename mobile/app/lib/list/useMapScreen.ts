@@ -4,7 +4,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { LAYER } from '@rocks/core/nav'
 import type { Box } from '@rocks/core/ports'
-import { parseSearch } from '@rocks/core/filters'
+import { createShownContext, isShown, parseSearch, placeFilterFor } from '@rocks/core/filters'
 import { proposalPlaceId } from '@rocks/core/proposals'
 import type { LatLon } from '@rocks/core/geo'
 import { t } from '@rocks/core/text'
@@ -30,6 +30,7 @@ import { LocateFlow } from './locateFlow'
 import { locateChip, locateState } from './locate'
 import { searchAll } from './exhaust'
 import { countInView } from './query'
+import { useArrivals } from './useArrivals'
 import { useNear } from './useNear'
 import { moveForWishlist } from './view'
 import type { ViewMove } from './view'
@@ -46,7 +47,7 @@ const COUNT_FOLLOW_MS = 250
 const CHOOSER_ROWS = 8
 
 export function useMapScreen() {
-  const { clock, log, config } = useServices()
+  const { clock, log, config, haptics } = useServices()
   const ui = useUiStore()
   const adHolds = useAdHoldsStore()
   const filters = useFiltersStore()
@@ -142,6 +143,7 @@ export function useMapScreen() {
         const row = await store.byId(id)
         if (mine !== selecting) return
         mapStore.setSelected(row === null ? null : selectedPin(row))
+        if (row !== null) arrivals.opened(row)
         // The card covers the lower part of the screen: the pin must show above it (D-UX-27).
         if (row !== null) mapStore.reveal([row.lat5 / 1e5, row.lon5 / 1e5])
       } catch {
@@ -181,6 +183,34 @@ export function useMapScreen() {
       log.warn('map', 'the places under the tap could not be read', { error: String(e) })
     }
   }
+
+  // ---- a place reached while exploring: its card opens by itself (S-03 "At a place") ----------------------------
+
+  // Exploring shows where the person is: a permission given to it is the map's too, so the map follows from here on.
+  watch(alertsChrome.exploring, (on) => on && !location.watching && void location.startIfAllowed(), { immediate: true })
+  const onScreen = ref(typeof document === 'undefined' || document.visibilityState !== 'hidden')
+  const seen = (): void => void (onScreen.value = document.visibilityState !== 'hidden')
+  document.addEventListener('visibilitychange', seen)
+  onBeforeUnmount(() => document.removeEventListener('visibilitychange', seen))
+  const placeFilter = computed(() => placeFilterFor(filters.filters, dataStore.layers))
+  const shownNow = computed(() => createShownContext(filters.filters, dataStore.layers, marks.visitedIds, marks.wantedIds, filters.nearArea(settings.units, position.value)))
+  const inView = (p: { lat5: number; lon5: number }): boolean => {
+    const b = view.value?.box
+    return b !== undefined && p.lat5 >= b.la0 && p.lat5 <= b.la1 && p.lon5 >= b.lo0 && p.lon5 <= b.lo1
+  }
+  const arrivals = useArrivals({
+    exploring: () => alertsChrome.exploring.value,
+    clear: () => ui.depth === 0 && onScreen.value,
+    fix: () => location.fix,
+    places: () => data.places(),
+    filter: () => placeFilter.value,
+    wanted: (p) => !marks.visited.has(p.id) && isShown(p, shownNow.value) && inView(p),
+    open: (id) => {
+      haptics.buzz('success')
+      ui.openLayer(LAYER.CARD, { key: id, props: { placeId: id } })
+    },
+    failed: (e) => log.warn('map', 'the places round the position could not be read', { error: e instanceof Error ? e.name : 'error' }),
+  })
 
   // ---- Locate and My location -------------------------------------------------------------------------------
 

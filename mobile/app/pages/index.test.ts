@@ -149,22 +149,45 @@ describe('map screen', () => {
     expect(fake.fakes.position.requested).toBe(1)
   })
 
-  it('CT-PAGE-08 the Exploring pill shows while the app\'s alerts chrome says exploring runs, and its Stop stops it [REQ-12]', async () => {
+  it('CT-PAGE-08 "Stop exploring" shows while the app\'s alerts chrome says exploring runs, and stops it; not over an open sheet, where a tap closes the sheet [REQ-12]', async () => {
     w.unmount()
     const exploring = ref(false)
     let stops = 0
     const chrome: AlertsChrome = { menuState: ref('off'), exploring, stop: () => void stops++ }
     w = mount(Page, { attachTo: document.body, global: { plugins: [kit.pinia], provide: { [SERVICES_KEY as symbol]: kit.services, [ALERTS_CHROME_KEY as symbol]: chrome } } })
     await flushPromises()
-    expect(w.find('[data-testid=map-exploring]').exists()).toBe(false)
+    expect(w.find('[data-testid=map-stop-exploring]').exists()).toBe(false)
     exploring.value = true
     await flushPromises()
-    expect(w.get('[data-testid=map-exploring]').text()).toContain(t('map.exploring'))
-    await w.get('[data-testid=map-exploring-stop]').trigger('click')
+    const stop = w.get('[data-testid=map-stop-exploring]')
+    await stop.trigger('click')
     expect(stops).toBe(1)
+    const ui = useUiStore()
+    ui.openLayer(LAYER.CARD, { key: 'angel-of-the-north', props: { placeId: 'angel-of-the-north' } })
+    await flushPromises()
+    expect(stop.isVisible()).toBe(false)
+    ui.closeLayer(LAYER.CARD)
+    await flushPromises()
+    expect(stop.isVisible()).toBe(true)
     exploring.value = false
     await flushPromises()
-    expect(w.find('[data-testid=map-exploring]').exists()).toBe(false)
+    expect(w.find('[data-testid=map-stop-exploring]').exists()).toBe(false)
+  })
+
+  it('CT-PAGE-12 "Start exploring" is on the map while the alerts chrome says it can start, and a tap starts it [REQ-12]', async () => {
+    w.unmount()
+    const [canStart, exploring] = [ref(true), ref(false)]
+    let starts = 0
+    const chrome: AlertsChrome = { menuState: ref('off'), exploring, stop: () => undefined, canStart, turning: ref(null), start: () => void starts++ }
+    w = mount(Page, { attachTo: document.body, global: { plugins: [kit.pinia], provide: { [SERVICES_KEY as symbol]: kit.services, [ALERTS_CHROME_KEY as symbol]: chrome } } })
+    await flushPromises()
+    await w.get('[data-testid=map-start-exploring]').trigger('click')
+    expect(starts).toBe(1)
+    canStart.value = false
+    exploring.value = true
+    await flushPromises()
+    expect(w.find('[data-testid=map-start-exploring]').exists()).toBe(false)
+    expect(w.find('[data-testid=map-stop-exploring]').exists()).toBe(true)
   })
 
   it('CT-PAGE-09 a tap on Locate tells the alerts chrome once the tap has finished, after its explainer, so the one-time offer card never comes over it (I-27) [REQ-12]', async () => {

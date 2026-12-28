@@ -126,6 +126,7 @@ test.describe('two accounts on one phone, through the real server', () => {
     await expect(testid(page, 'layer-log')).toHaveCount(0, { timeout: 15_000 })
     await openCard(page, 'angel', 'angel-of-the-north')
     await testid(page, 'card-visit-done').click()
+    await testid(page, 'card-visit-remove').click()
     await expect(testid(page, 'card-visit-mark')).toBeVisible()
     await openCard(page, 'kelpies', 'kelpies')
     await markVisited(page)

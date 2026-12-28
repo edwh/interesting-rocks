@@ -62,10 +62,9 @@ test.describe('settings', () => {
     // The card chip and Which way? agree, in kilometres, for a place far away.
     await testid(page, 'near-clear').click()
     await openCardFromList(page, { search: 'angel', id: 'angel-of-the-north' })
-    const chip = await testid(page, 'card-chip').innerText()
+    const chip = await testid(page, 'card-distance').innerText()
     expect(chip).toMatch(/^[\d,]+ km north/) // number and unit joined by a no-break space (D-UX-05)
     await testid(page, 'card-directions').click()
-    await testid(page, 'dialog-third').click()
     await expect(testid(page, 'way-distance')).toHaveText(chip.replace(/ north.*$/, ''))
     await expect(testid(page, 'way-distance')).not.toContainText('mi')
     await testid(page, 'layer-back').click()

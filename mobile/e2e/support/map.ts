@@ -151,9 +151,9 @@ export async function reloadApp(page: Page): Promise<void> {
 export async function markVisited(page: Page): Promise<void> {
   await testid(page, 'card-visit-mark').click()
   await expect(testid(page, 'layer-log')).toBeVisible()
-  const first = testid(page, 'visit-skip-photos').or(testid(page, 'log-skip'))
+  const first = testid(page, 'visit-skip').or(testid(page, 'log-skip'))
   await expect(first).toBeVisible()
-  if (await testid(page, 'visit-skip-photos').count()) await testid(page, 'visit-skip-photos').click()
+  if (await testid(page, 'visit-skip').count()) await testid(page, 'visit-skip').click()
   await testid(page, 'log-skip').click()
   await expect(testid(page, 'layer-log')).toHaveCount(0, { timeout: 15_000 })
   await expect(testid(page, 'card-visit-done')).toBeVisible()

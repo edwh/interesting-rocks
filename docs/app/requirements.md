@@ -473,3 +473,8 @@ These are decisions, written here so they can be corrected in one place.
     Society's, for OpenStreetMap's licence could otherwise ask for the Society's list to be shared; and marks and visits on
     a milestone, or on a place that changed its id in 0.10.0, follow it to its new record. How it is built and released is
     in `society-data.md`.
+45. **Five things asked for while out with the app** (28 December 2026; REQ-09, REQ-12, REQ-13): start exploring from the map;
+    the lasting notice names the place; Mark as visited in sight on the card, with the comment part of it and fewer buttons;
+    the card opens by itself at a place; and a visit can be shared, then or later, with its words, its photo and a preview,
+    crediting the website. How each was read is decision I-71. Also his: "Image where added", read as the photo the person
+    took going with what they share.

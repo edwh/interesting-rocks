@@ -3,7 +3,7 @@
 // (logModel.visibleRows), the position check, the public warning, the hint and the one button. It never writes: every edit is
 // emitted as the whole next state, and Send is emitted only when the checks the person can fix here pass. The layer around it
 // (LogVisitLayer) keeps the draft, works out presence and sends.
-import { computed, nextTick, ref, useId } from 'vue'
+import { computed, nextTick, onMounted, ref, useId } from 'vue'
 import type { Condition, DetailField, Need, Outcome, Presence, ReportAccess, ReportFix } from '@rocks/core/api'
 import { fmtDate, type Units } from '@rocks/core/format'
 import { isDraftEmpty, setOutcome, type ReportDraft } from '@rocks/core/reports'
@@ -64,10 +64,12 @@ const props = withDefaults(
     flow?: 'report' | 'visit'
     /** The visit flow has photos to send with it: "Your photos are sent either way". */
     photosGoing?: boolean
+    /** Comments are on: the visit flow has asked for one already, so it does not ask for a note as well (ux.md S-12a). */
+    commentsOn?: boolean
   }>(),
   {
     finding: false, fixAccuracy: null, fix: null, sendFix: true, busy: false, alreadyVisited: false, error: null, positionMessage: null,
-    flow: 'report', photosGoing: false,
+    flow: 'report', photosGoing: false, commentsOn: false,
   },
 )
 const emit = defineEmits<{
@@ -194,6 +196,8 @@ const detailLeft = (f: DetailField): number => DETAIL_MAX - codePointLength(deta
 const missingText = (f: DetailField): boolean => tried.value && f !== 'position' && detailText(f).trim() === ''
 
 // ---- note ----
+/** A note a kept report already has is always shown: it is sent with the visit. Settled as the form opens, not while typing. */
+const noteless = props.flow === 'visit' && props.commentsOn && props.state.draft.note.trim() === ''
 const NOTE_MAX = 500
 const noteLeft = computed(() => NOTE_MAX - codePointLength(d.value.note))
 const noteOver = computed(() => noteLeft.value < 0)
@@ -203,6 +207,10 @@ const visit = computed(() => props.flow === 'visit')
 const offerVisited = computed(() => !visit.value && d.value.outcome === 'found' && !props.alreadyVisited)
 /** The visit flow with nothing added beyond the find: its button is Skip. */
 const skip = computed(() => visit.value && isEmptyBeyondOutcome(d.value))
+
+/** The visit flow's second step begins here: its heading is read out, and the page is at its top (the button pressed is gone). */
+const stepHead = ref<HTMLElement | null>(null)
+onMounted(() => stepHead.value?.focus({ preventScroll: true }))
 
 // ---- send ----
 const hint = computed(() => sendHint(props.send))
@@ -229,7 +237,7 @@ function isEmptyBeyondOutcome(x: ReportDraft): boolean {
   <div class="log" data-testid="log-form" :data-place="state.place.id">
     <p class="name" data-testid="log-name">{{ name }}</p>
     <template v-if="visit">
-      <h3 class="step" data-testid="log-visit-head">{{ t('visit.info.head') }}</h3>
+      <h3 ref="stepHead" class="step" tabindex="-1" data-testid="log-visit-head">{{ t('visit.info.head') }}</h3>
       <p class="pitch" data-testid="log-visit-pitch">{{ t('visit.info.pitch') }}</p>
       <p v-if="photosGoing" class="small" data-testid="log-visit-photos-go">{{ t('visit.info.photos_go') }}</p>
     </template>
@@ -364,7 +372,7 @@ function isEmptyBeyondOutcome(x: ReportDraft): boolean {
         <p v-if="full" class="hint" data-testid="log-details-max">{{ t('log.details.max') }}</p>
       </fieldset>
 
-      <section v-if="rows.has('note')" class="group" data-testid="log-row-note">
+      <section v-if="rows.has('note') && !noteless" class="group" data-testid="log-row-note">
         <h4 class="sub">{{ t('log.note.head') }}</h4>
         <label class="field">
           <span>{{ t('log.note.label') }}</span>
@@ -454,6 +462,6 @@ function isEmptyBeyondOutcome(x: ReportDraft): boolean {
   width: 100%; min-height: var(--target); border: 1px solid var(--edge); border-radius: var(--r-ctl); background: var(--panel);
   color: var(--ink); font: inherit;
 }
-.step { margin: var(--s-3) 0 0; font-family: var(--serif); font-size: var(--fs-page-title); font-weight: 600; }
+.step { margin: var(--s-3) 0 0; font-family: var(--serif); font-size: var(--fs-page-title); font-weight: 600; outline: none; }
 .pitch { margin: 0; color: var(--ink); }
 </style>

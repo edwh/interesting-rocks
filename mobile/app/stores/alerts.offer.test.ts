@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive, ref, shallowRef } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { FakeClock } from '@rocks/core/ports'
+import { t as words } from '@rocks/core/text'
 import { LAYER } from '@rocks/core/nav'
 import { FakeAlerts } from '~/lib/adapters/alerts/fake'
 import { openFixtureStores } from '~/lib/adapters/storage/testing/fixtureStores'
@@ -157,6 +158,62 @@ describe('the first-start offer in the store', () => {
     expect(alerts.calls).not.toContain('requestPermissions')
     expect(await s.offerActions.turnOn()).toBe('done')
     expect(asked()).toEqual(['notifications', 'location'])
+  })
+
+  it('AU-OFFER-14 "Start exploring" on the map: there once start-up has read the phone; the explanation the first time, then the questions and the start; after Stop it starts at once, with no question; the offer never comes again [REQ-12][REQ-14]', async () => {
+    seeWelcome()
+    const s = store()
+    expect(s.canStart).toBe(false)
+    await s.stageB()
+    await flushPromises()
+    s.offerActions.notNow()
+    await flushPromises()
+    expect([s.canStart, s.exploring]).toEqual([true, false])
+    expect(await s.offerActions.startFromMap()).toBeNull()
+    expect(ui().layers.find((l) => l.kind === LAYER.OFFER)?.props).toEqual({ again: true })
+    expect(alerts.calls).not.toContain('requestPermissions')
+    expect(await s.offerActions.turnOn()).toBe('done')
+    expect(asked()).toEqual(['notifications', 'location'])
+    expect([s.canStart, s.exploring, s.turning]).toEqual([false, true, null])
+    expect(await t.fakes.prefs.get(OFFER_KEY, null)).toBe('done')
+
+    // Stop is said at once, before the phone has answered
+    const stopping = s.offerActions.stopFromMap()
+    expect(s.turning).toBe('stopping')
+    await stopping
+    expect([s.canStart, s.exploring, s.turning, s.state.prefs.mode]).toEqual([true, false, null, 'exploring'])
+    expect(await s.offerActions.startFromMap()).toBe('done')
+    expect(ui().has(LAYER.OFFER)).toBe(false)
+    expect(asked()).toEqual(['notifications', 'location'])
+    expect(s.exploring).toBe(true)
+  })
+
+  it('AU-OFFER-16 a phone that would not stop exploring says so on the map, and the button can be tried again [REQ-12]', async () => {
+    seeWelcome()
+    const s = store()
+    await s.stageB()
+    await flushPromises()
+    await s.offerActions.turnOn()
+    const stop = alerts.stop.bind(alerts)
+    alerts.stop = async () => Promise.reject(new Error('gone'))
+    await s.offerActions.stopFromMap()
+    expect(ui().toasts.map((x) => x.text)).toEqual([words('alerts.stop_failed')])
+    expect([s.exploring, s.turning]).toEqual([true, null])
+    alerts.stop = stop
+    await s.offerActions.stopFromMap()
+    expect(s.exploring).toBe(false)
+  })
+
+  it('AU-OFFER-15 "Start exploring" with a permission refused opens Nearby alerts, which says what is missing, and the button stays on the map [REQ-12]', async () => {
+    alerts.requestAnswers = { notifications: 'denied', location: 'precise' }
+    seeWelcome()
+    const s = store()
+    await s.stageB()
+    await s.controller.setMode('exploring')
+    await s.controller.acceptDisclosure()
+    expect(await s.offerActions.startFromMap()).toBe('refused')
+    expect(openedAlerts).toBe(1)
+    expect([s.canStart, s.exploring]).toEqual([true, false])
   })
 
   it('AU-OFFER-13 never when a link or a notification opened the app, or over another screen; the record stays for a later start [REQ-12]', async () => {

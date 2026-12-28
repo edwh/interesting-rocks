@@ -30,13 +30,14 @@ out under the writer's name, so nobody else's words may be put in it.
 
 ## 2. The person's side
 
-1. **Where "Add a comment" is.** On the place card (S-08) only, in a new section "Comments" after "Recent visits" (both
-   say what people found there), at the section's foot: the button `comment.add`. Not on `MyPlaceCard` (a proposal is
-   not public), not on the card of a place that has left the map (`card.removed`), not in the website. While the
-   server's `features.comments` is absent the whole section is not drawn (comments already on the phone stay, section
-   3.1, and are still listed in My reports).
-2. **Account.** Signed out, `comment.add` goes to sign-in (S-14) with `comment_add.signin_needed` and, signed in,
-   opens the form (I-25). A copy with no server address never shows the section (it never learns of the feature).
+1. **Where a comment is added.** In the visit flow (ux.md S-12a), in its first step beside the photos: "Mark as visited", or
+   on a visited place "Add photos or a comment" (Edward, 28 December 2026: "add comment should be part of that"; decision
+   I-71). Until then it was a button of its own at the foot of the card's Comments section and a screen of its own
+   (`LAYER.COMMENT`). Not for a proposal (it is not public), not for a place that has left the map, not on the website.
+   While the server's `features.comments` is absent there is no box and no section (comments already on the phone stay,
+   section 3.1, and are still listed in My reports).
+2. **Account.** Marking a visit needs the person signed in (I-25), so the box is only ever seen signed in. A copy with no
+   server address never shows it (it never learns of the feature).
 3. **The agreement, once** (decision I-49). Before the first comment, and whenever `COMMENT_AGREEMENT` rises, the
    agreement layer (`LAYER.AGREE`, the photo agreement's component with the `comment_agree.*` words, headed by
    `comment_agree.changed` when the version rose). It has the name field of the photo agreement, prefilled with the name
@@ -45,15 +46,14 @@ out under the writer's name, so nobody else's words may be put in it.
    to the form; "Not now" goes back with nothing made. **One name for both**: "I agree" here also writes the name into
    `ir.photos.agreement.name` when that record exists, and the photo agreement, when it is next shown, prefills from
    this one; Account's row (`account.credit_name`, Change) writes both. The name is frozen per comment, as per photo.
-4. **The form** (`LAYER.COMMENT`, a new full-height layer over the card, so the keyboard never covers it; S-27):
-   `comment_add.title`, `comment_add.about` with the place's name, one multi-line text field (`label`, `placeholder`),
-   the counter (`left` under 100 left, `over` when over, Send disabled), `hint` under the field, `public` with the
-   credit name above Send, and Send. Under 2 characters after trimming, or no letter or digit at all: `short`. Back or
-   Close with anything typed asks `discard_*`; with nothing typed it closes. No drafts: the text lives only while the
-   layer is open. The text is never shown with links, mentions or any formatting, here or anywhere.
-5. **Send** checks the record as the server will (section 4.2, E45), saves it on the phone under the account signed in
-   now (I-36), closes the layer onto the card, scrolled to the section, where the comment now stands at the top with
-   its state, and shows `comment_add.saved` (or `saved_offline`). Sending happens in the background (section 3.2).
+4. **The box** (S-27): `comment_add.title` as its heading and label, one multi-line text field (`placeholder`), the counter
+   (`left` under 100 left, `over` when over), `hint` under the field, and `public` with the credit name once there is one.
+   Under 2 characters after trimming, or no letter or digit at all: `short`. Leaving the flow with anything typed asks
+   `discard_*`; the visit is sent either way. No drafts: the text lives only while the flow is open. The text is never
+   shown with links, mentions or any formatting, here or anywhere.
+5. **Next** checks the record as the server will (section 4.2, E45), saves it on the phone under the account signed in now
+   (I-36) and goes on to the flow's second step, which says `comment_add.saved` (or `saved_offline`). On the card the
+   comment stands at the top of the Comments section with its state. Sending happens in the background (section 3.2).
 6. **The person's own comments**, in every state, shown only to them:
    - *On the card*, at the top of the section, newest first: the text, `comment.byline` (their credit name and the day
      written), the state word and its explanation (`comment.state.*`, `comment.explain.*`, with the reason when not

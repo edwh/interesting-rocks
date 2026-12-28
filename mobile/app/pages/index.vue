@@ -10,6 +10,7 @@ import MapTopBar from '~/components/menu/MapTopBar.vue'
 import FromBar from '~/components/near/FromBar.vue'
 import { useAlertsChrome } from '~/composables/useAlertsChrome'
 import { useMapScreen } from '~/lib/list/useMapScreen'
+import { useLayoutStore } from '~/stores/layout'
 import { useUiStore } from '~/stores/ui'
 
 const screen = useMapScreen()
@@ -21,6 +22,11 @@ const searchActive = computed(() => parseSearch(filters.searchText) !== null)
 // the lower rows and, with the keyboard up, the row that looks the text up as a town or postcode.
 const ui = useUiStore()
 const suggesting = computed(() => ui.has('suggest', 'from'))
+// On a phone an open sheet leaves a strip of map above it, where a tap closes the sheet: nothing that looks like a button may
+// stand there, for a tap on it does something else (Edward, 28 December 2026: "stop button on map didn't register click").
+// With a place's card open the strip is for the place's pin besides.
+const layout = useLayoutStore()
+const covered = computed(() => !layout.wide && ui.modalOpen)
 onMounted(() => void screen.start())
 </script>
 
@@ -37,11 +43,12 @@ onMounted(() => void screen.start())
           @step="near.onStep" @commit="near.onCommit"
         />
       </MapTopBar>
-      <div class="pills">
+      <div v-show="!covered" class="pills">
         <MapPills
-          :exploring="alertsChrome.exploring.value" :offline="screen.offline.value" :search-text="searchActive ? filters.searchText : ''"
+          :exploring="alertsChrome.exploring.value" :can-start="alertsChrome.canStart?.value ?? false" :turning="alertsChrome.turning?.value ?? null"
+          :offline="screen.offline.value" :search-text="searchActive ? filters.searchText : ''"
           :empty="screen.listCount.value === 0" :far="screen.farView.value" :overview-off="screen.overviewNotice.value"
-          @stop-exploring="alertsChrome.stop" @open-offline-info="screen.offlineInfo" @clear-search="screen.clearSearch" @dismiss-overview="screen.dismissOverview"
+          @start-exploring="alertsChrome.start?.()" @stop-exploring="alertsChrome.stop" @open-offline-info="screen.offlineInfo" @clear-search="screen.clearSearch" @dismiss-overview="screen.dismissOverview"
           @show-places="screen.showPlaces"
         />
       </div>

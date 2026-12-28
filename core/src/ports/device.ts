@@ -1,4 +1,5 @@
 import type { Cancel } from './clock'
+import type { PhotoData } from './upload'
 
 export interface NetStatus {
   online: boolean
@@ -17,7 +18,8 @@ export interface HapticsPort {
 }
 
 export interface SharePort {
-  share(o: { title?: string; text?: string; url?: string }): Promise<'shared' | 'cancelled' | 'unsupported'>
+  /** `picture`: a JPEG that goes with the words. */
+  share(o: { title?: string; text?: string; url?: string; picture?: PhotoData }): Promise<'shared' | 'cancelled' | 'unsupported'>
 }
 
 /** Paths are relative to the app's private data folder. */

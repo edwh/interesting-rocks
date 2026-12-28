@@ -77,8 +77,9 @@ export interface CardModel {
   dataLine: string | null
   /** The Milestone Society's own credit, for its records: its number for this one, and when it revised its data. */
   society: { record: string; revised: string } | null
+  /** The place's own page, when the Source row does not already link to it (Edward, 28 December 2026), else null. */
   moreUrl: string | null
-  /** The words of the button that opens `moreUrl`: "More info", or "Photo on Geograph" when a photo's page is what opens. */
+  /** The words of the link that opens `moreUrl`: "More info", or "Photo on Geograph" when a photo's page is what opens. */
   moreLabel: string
   visited: { on: string; text: string } | null
   wanted: boolean
@@ -245,6 +246,9 @@ function factView(row: FactRow): FactView {
   }
 }
 
+/** An address as two links to one page share it: no scheme, www, query, fragment or last slash. */
+const samePage = (url: string): string => url.replace(/^https?:\/\/(www\.)?/i, '').replace(/[?#].*$/, '').replace(/\/+$/, '').toLowerCase()
+
 const GEOGRAPH_PHOTO = /^https?:\/\/(?:www\.)?geograph\.(?:org\.uk|ie)\/photo\/\d+/
 
 /** Everything the card draws, in the website's order (WEB-070 to WEB-078). */
@@ -260,7 +264,9 @@ export function buildCard(i: CardInput): CardModel {
     currentYear: i.currentYear,
   })
   const eb = eyebrow(i.layer, detail)
-  const moreUrl = placeUrl(i.layer, place, detail)
+  const page = placeUrl(i.layer, place, detail)
+  const linked = rows.flatMap((r) => (r.key === 'source' ? r.value.flatMap((s) => (s.href === null ? [] : [samePage(s.href)])) : []))
+  const moreUrl = page === null || linked.includes(samePage(page)) ? null : page
   const society = fromSociety(place.id) ? { record: societyId(place.id), revised: societyRevised(i.layer.attribution) } : null
   // The Society's sentence in a layer's credit is for its own records, which have their own credit.
   const attribution = withoutSociety(i.layer.attribution)
@@ -343,7 +349,7 @@ export interface DistanceChip {
   sr: string
 }
 
-/** The chip under the place: how far and which way; absent with no position fix (S-08 "Distance chip"). */
+/** How far and which way, for the Directions button; null with no position fix (S-08 "Directions"). */
 export function distanceChip(
   fix: { lat: number; lon: number } | null,
   place: { lat5: number; lon5: number },

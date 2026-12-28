@@ -1,6 +1,7 @@
 package io.github.edwh.interestingrocks.alerts.platform
 
 import android.app.ApplicationExitInfo
+import io.github.edwh.interestingrocks.alerts.engine.Nearest
 import io.github.edwh.interestingrocks.alerts.engine.Policy
 import io.github.edwh.interestingrocks.alerts.engine.StatusSituation
 import io.github.edwh.interestingrocks.alerts.engine.Units
@@ -171,7 +172,7 @@ enum class ExitReason(val wire: String) {
 
 data class LastExit(val atMs: Long, val reason: ExitReason)
 
-data class Watching(val places: Int, val withinM: Int)
+data class Watching(val places: Int, val withinM: Int, val nearest: Nearest? = null)
 
 /** The plugin's `AlertStatus`. */
 data class ExploreStatus(
@@ -210,11 +211,12 @@ object ExploreRules {
         return nowMs - ref > HEARTBEAT_STALE_MS
     }
 
-    fun statusSituation(locationOff: Boolean, batterySaver: Boolean, watching: Int?, units: Units): StatusSituation = when {
+    /** `showNames`: the person's "Show place names on the lock screen", for this notice shows there too. */
+    fun statusSituation(locationOff: Boolean, batterySaver: Boolean, watching: Watching?, units: Units, showNames: Boolean): StatusSituation = when {
         locationOff -> StatusSituation.LocationOff
         batterySaver -> StatusSituation.BatterySaver
         watching == null -> StatusSituation.Waiting
-        else -> StatusSituation.Watching(watching, units)
+        else -> StatusSituation.Watching(watching.places, units, if (showNames) watching.nearest else null)
     }
 
     fun watchRadiusM(units: Units): Int = if (units == Units.MI) Policy.watchRadiusMiM else Policy.watchRadiusKmM

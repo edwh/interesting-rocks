@@ -220,15 +220,31 @@ class AlertEngine(parts: EngineParts) {
             return !settings.includeVehicles && ((sp != null && sp > Policy.speedGateMps) || driving)
         }
 
-    /** The number of cheap-eligible places within `radiusM` of a position (for the status text). */
-    fun watching(lat: Double, lon: Double, radiusM: Double): Int {
+    /** The cheap-eligible places within `radiusM` of a position: how many, and the nearest by name (for the status text). */
+    fun watching(lat: Double, lon: Double, radiusM: Double): Watched {
         val b = Geo.boxFor(lat, lon, radiusM)
         val ctx = ctx()
         var count = 0
+        var bestN = 0
+        var bestD: Double? = null
         index.forEachInBox(b.la0, b.la1, b.lo0, b.lo1) { n, lat5, lon5, layer, tier, access, _ ->
-            if (Rules.eligible(n, layer, tier, access, ctx) && Geo.distM(lat, lon, lat5 / 1e5, lon5 / 1e5) <= radiusM) count++
+            if (Rules.eligible(n, layer, tier, access, ctx)) {
+                val d = Geo.distM(lat, lon, lat5 / 1e5, lon5 / 1e5)
+                if (d <= radiusM) {
+                    count++
+                    val best = bestD
+                    if (best == null || d < best) {
+                        bestD = d
+                        bestN = n
+                    }
+                }
+            }
         }
-        return count
+        val d = bestD ?: return Watched(count, null)
+        val nearest = directory.place(bestN)?.let {
+            Nearest(it.id, it.name, Geo.roundHalfUp(d).toInt(), Geo.roundHalfUp(Geo.bearingDeg(lat, lon, it.lat5 / 1e5, it.lon5 / 1e5)).toInt() % 360)
+        }
+        return Watched(count, nearest)
     }
 
     /** What to do after the person taps an action on an alert. Visited is a mark change made by the platform. */

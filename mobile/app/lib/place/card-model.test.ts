@@ -144,7 +144,6 @@ describe('buildCard', () => {
   it('AU-CARD-09 data line, more info link, hidden-by-filters line and visited state are carried [REQ-03][REQ-13]', () => {
     const m = buildCard({ ...base, card: card(), hiddenByFilters: true, visitedOn: '2026-11-02', wanted: true })
     expect(m.dataLine).toBe(t('card.data', { attribution: layer.attribution }))
-    expect(m.moreUrl).toBe('https://www.wikidata.org/wiki/q123')
     expect(m.hidden).toBe(true)
     expect(m.visited).toEqual({ on: '2026-11-02', text: t('card.visit.done', { date: '2 Nov 2026' }) })
     expect(m.wanted).toBe(true)
@@ -152,6 +151,12 @@ describe('buildCard', () => {
     expect(own.moreUrl).toBe('https://example.test/more')
     const none = buildCard({ ...base, layer: { ...layer, urlPrefixes: null }, card: card() })
     expect(none.moreUrl).toBeNull()
+    // Edward, 28 December 2026: "More info links to same place as source, so no need for that"
+    expect(m.moreUrl).toBeNull()
+    const listed = (url: string) => buildCard({ ...base, card: card({ place: { id: 'nhle-1000001' }, detail: { src: null, wikidata: null, url } }) }).moreUrl
+    expect(listed('https://historicengland.org.uk/listing/the-list/list-entry/1000001')).toBeNull()
+    expect(listed('http://www.historicengland.org.uk/listing/the-list/list-entry/1000001/?section=official-list-entry')).toBeNull()
+    expect(listed('https://en.wikipedia.org/wiki/Milestone')).toBe('https://en.wikipedia.org/wiki/Milestone')
     expect(none.dataLine).not.toBeNull()
     expect(buildCard({ ...base, layer: { ...layer, attribution: '' }, card: card() }).dataLine).toBeNull()
   })

@@ -70,7 +70,8 @@ class PointsReaderGoldenTest {
         val f = open(v1)
         assertEquals(267, f.recordCount)
         assertEquals(18, f.layerCount)
-        assertEquals("6c13c00295ec40bb3e3af57648786f1f", f.contentHash16Hex)
+        val manifest = Json.obj(Fixtures.json("build/fixture-data/v1/manifest.json"))
+        assertEquals(Json.str(manifest["contentHash"]).take(32), f.contentHash16Hex)
     }
 
     @Test

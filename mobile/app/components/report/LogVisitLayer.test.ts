@@ -264,7 +264,11 @@ describe('LogVisitLayer', () => {
     const r = sentReport(env, env.server.createCalls[0]!)
     expect(r.outcome).toBe('found')
     expect(r.presence?.band).toBe('at')
-    expect(useUiStore().toasts.map((x) => x.text)).toContain(t('visit.sent'))
+    // "saved", with Share, which opens Share your visit (ux.md S-29)
+    const note = useUiStore().toasts.find((x) => x.text === t('visit.sent'))!
+    expect(note.actionLabel).toBe(t('card.visit.share'))
+    note.onAction!()
+    expect(useUiStore().top).toMatchObject({ kind: LAYER.SHARE, key: PLACE.id, props: { placeId: PLACE.id } })
   })
 
   it('CT-LOGL-14 the visit flow: anything entered turns Skip into Send, and it goes with the visit [REQ-08]', async () => {
@@ -303,7 +307,7 @@ describe('LogVisitLayer', () => {
 
   it('CT-LOGL-17 the visit flow with photos on: photos first, with Skip; the visit sent from there carries no phone position, since its switch was never shown (I-31) [REQ-08][REQ-14]', async () => {
     const env = await makeStoreEnv({ photos: true })
-    const w = await show(env, { flow: 'visit', ready: 'visit-photos' })
+    const w = await show(env, { flow: 'visit', ready: 'visit-first' })
     await flushPromises()
     standAtPlace(env)
     expect(w.find('[data-testid="log-form"]').exists()).toBe(false)
@@ -319,12 +323,17 @@ describe('LogVisitLayer', () => {
 
   it('CT-LOGL-18 the visit flow with photos on: Skip goes on to Add more info, where the position switch is shown and the fix goes [REQ-08][REQ-14]', async () => {
     const env = await makeStoreEnv({ photos: true })
-    const w = await show(env, { flow: 'visit', ready: 'visit-photos' })
+    const w = await show(env, { flow: 'visit', ready: 'visit-first' })
     await flushPromises()
     standAtPlace(env)
-    await w.get('[data-testid="visit-skip-photos"]').trigger('click')
+    const page = w.get('.full-body').element
+    page.scrollTop = 400
+    await w.get('[data-testid="visit-skip"]').trigger('click')
     await vi.waitFor(() => expect(w.find('[data-testid="log-form"]').exists()).toBe(true))
     expect(w.get('[data-testid="log-visit-head"]').text()).toBe(t('visit.info.head'))
+    // the second step starts at its top, with its heading read out
+    await vi.waitFor(() => expect(page.scrollTop).toBe(0))
+    expect(document.activeElement).toBe(w.get('[data-testid="log-visit-head"]').element)
     await vi.waitFor(() => expect(w.get('[data-testid="log-fix-line"]').text()).toBe(t('log.fix.on', { n: 8 })))
     await w.get('[data-testid="log-skip"]').trigger('click')
     await vi.waitFor(() => expect(env.server.createCalls).toHaveLength(1))

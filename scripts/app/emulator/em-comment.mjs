@@ -149,26 +149,19 @@ async function openCard(page, placeId) {
 async function sectionTimes(page, placeId, t0) {
   await until('the card', () => exists(page, `card-${placeId}`), { timeoutMs: 30_000, everyMs: 50 })
   const card = Date.now() - t0
-  await until('the Comments section', () => exists(page, 'card-comments'), { timeoutMs: 30_000, everyMs: 50 })
+  // A place with no comments has no Comments section (ux.md S-08): none within a few seconds is an answer too.
+  const mode = await until('the section\'s answer', () => page.eval(`(() => { if (document.querySelector('[data-testid="comments-loading"]')) return null; for (const k of ['comments-failed', 'comments-offline']) if (document.querySelector('[data-testid="' + k + '"]')) return k; return document.querySelector('[data-testid="comment"]') ? 'comments' : null })()`), { timeoutMs: 6_000, everyMs: 50 }).catch(() => 'none')
   const section = Date.now() - t0
-  const mode = await until('the section\'s answer', () => page.eval(`(() => { if (document.querySelector('[data-testid="comments-loading"]')) return null; for (const k of ['comments-failed', 'comments-offline', 'comments-none']) if (document.querySelector('[data-testid="' + k + '"]')) return k; return document.querySelector('[data-testid="comment"]') ? 'comments' : null })()`), { timeoutMs: 30_000, everyMs: 50 })
   return { card, section, answered: Date.now() - t0, mode }
 }
 
 /** The items of the card's section: [{ id, state, text, byline, report, remove }]. */
 const items = (page) => page.eval(`[...document.querySelectorAll('[data-testid="card-comments"] [data-testid="comment"]')].map((e) => ({ id: e.dataset.commentId, state: e.dataset.state ?? null, text: e.querySelector('[data-testid="comment-text"]')?.textContent ?? '', byline: e.querySelector('[data-testid="comment-byline"]')?.innerText ?? '', report: !!e.querySelector('[data-testid="comment-report"]'), remove: !!e.querySelector('[data-testid="comment-remove"]'), stateWord: e.querySelector('[data-testid="comment-state"]')?.innerText ?? '' }))`)
 
-/** "Add a comment" on the open card; the agreement the first time (the name typed on the keyboard); the form. */
-async function openForm(page, note) {
-  await tapTestId(page, 'comments-add')
-  const first = await until('the agreement or the form', async () => ((await exists(page, 'comment-agree-yes')) ? 'agree' : (await exists(page, 'comment-add-text')) ? 'form' : null), { timeoutMs: 20_000, everyMs: 250 })
-  if (first === 'agree') {
-    await typeKeys(page, 'comment-agree-name', [CREDIT])
-    await until('the name typed', async () => (await page.eval(`document.querySelector('[data-testid="comment-agree-name"]').value`)) === CREDIT, { timeoutMs: 10_000, everyMs: 300 })
-    await tapTestId(page, 'comment-agree-yes')
-    note?.(`the agreement came first; "${CREDIT}" typed with the phone's keyboard, then "I agree"`)
-  }
-  await waitFor(page, 'comment-add-text', 'the form')
+/** The comment's box, in the visit flow from the open card: Mark as visited, or on a visited place the way back into it. */
+async function openForm(page) {
+  await tapTestId(page, (await exists(page, 'card-visit-mark')) ? 'card-visit-mark' : 'card-visit-more')
+  await waitFor(page, 'comment-add-text', 'the comment\'s box')
 }
 
 /**
@@ -221,12 +214,24 @@ const kbLine = (k) => `keyboard from y ${k.kbTop} (the WebView ends at ${k.webVi
 const TWO_LINES = ['The gate', 75, 's stiff but the path is clear.', 66, 'Bring boots after rain.']
 const TWO_LINES_TEXT = "The gate's stiff but the path is clear.\nBring boots after rain."
 
-/** Send, the layer closes onto the card: returns the toast seen and the new own item. */
-async function send(page) {
+/**
+ * Next, the agreement the first time (the name typed on the keyboard), what the flow says of the comment, and Skip out of its
+ * second step onto the card: returns what was said and the new own item.
+ */
+async function send(page, note) {
   const before = new Set((await items(page).catch(() => [])).map((i) => i.id))
-  await tapTestId(page, 'comment-add-send')
-  await until('the form to close', async () => !(await exists(page, 'comment-add-text')), { timeoutMs: 20_000, everyMs: 200 })
-  const toast = await page.eval('document.body.innerText').then((t) => [words('comment_add.saved'), words('comment_add.saved_offline')].find((w) => t.includes(w)) ?? null)
+  await tapTestId(page, 'visit-next')
+  const first = await until('the agreement or the next step', async () => ((await exists(page, 'comment-agree-yes')) ? 'agree' : (await exists(page, 'visit-comment-saved')) ? 'saved' : null), { timeoutMs: 20_000, everyMs: 250 })
+  if (first === 'agree') {
+    await typeKeys(page, 'comment-agree-name', [CREDIT])
+    await until('the name typed', async () => (await page.eval(`document.querySelector('[data-testid="comment-agree-name"]').value`)) === CREDIT, { timeoutMs: 10_000, everyMs: 300 })
+    await tapTestId(page, 'comment-agree-yes')
+    note?.(`the agreement came first; "${CREDIT}" typed with the phone's keyboard, then "I agree"`)
+  }
+  await waitFor(page, 'visit-comment-saved', 'the comment to be saved')
+  const toast = (await texts(page, 'visit-comment-saved'))[0]?.trim() ?? null
+  await tapTestId(page, 'log-skip')
+  await until('the flow to close', async () => !(await exists(page, 'layer-log')), { timeoutMs: 20_000, everyMs: 200 })
   const mine = await until('the comment in the card\'s section', async () => (await items(page)).find((i) => !before.has(i.id) && i.remove) ?? null, { timeoutMs: 20_000, everyMs: 200 })
   return { toast, mine, first: (await items(page))[0] }
 }
@@ -270,17 +275,17 @@ await run('EM-COMMENT-01', 'a comment typed with the phone\'s keyboard above whi
     const opened = await openFromList(page, placeId)
     fromListTimes = opened
     note(`the card opened from the list: card ${opened.card} ms, Comments section ${opened.section} ms, its answer (${opened.mode}) ${opened.answered} ms after the tap`)
-    await openForm(page, note)
+    await openForm(page)
     await typeKeys(page, 'comment-add-text', TWO_LINES)
     const typed = await until('the comment typed', async () => {
       const v = await page.eval(`document.querySelector('[data-testid="comment-add-text"]').value`)
       return v === TWO_LINES_TEXT ? v : null
     }, { timeoutMs: 15_000, everyMs: 300 }).catch(async () => { throw new Error(`the field holds ${JSON.stringify(await page.eval(`document.querySelector('[data-testid="comment-add-text"]').value`))}`) })
     void typed
-    const kb = await keyboardCheck(page, 'comment-keyboard', ['comment-add-text', 'comment-add-public', 'comment-add-send'])
+    const kb = await keyboardCheck(page, 'comment-keyboard', ['comment-add-text', 'comment-add-public', 'visit-next'])
     note(`two lines typed with the keyboard, the apostrophe and the line break as typed; ${kbLine(kb)}`)
     if (!kb.rows.find((r) => r.testid === 'comment-add-text').visible) throw new Error('the text field is under the keyboard')
-    const sent = await send(page)
+    const sent = await send(page, note)
     note(`Send: ${sent.toast ? `"${sent.toast}"` : 'no snackbar seen'}; the section's first item is the comment (${sent.first.id === sent.mine.id ? 'yes' : 'NO'}): "${sent.mine.stateWord}", text as typed (${sent.mine.text === TWO_LINES_TEXT ? 'yes' : 'NO'})`)
     if (sent.first.id !== sent.mine.id || sent.mine.text !== TWO_LINES_TEXT) throw new Error(`the section: ${JSON.stringify(await items(page))}`)
     const row = await until('the comment on the test server', () => serverComments().find((c) => c.id === sent.mine.id) ?? null, { timeoutMs: 60_000, everyMs: 1000 })
@@ -339,12 +344,12 @@ await run('EM-COMMENT-02', 'with the network off a comment is kept and shown wai
     note('Wi-Fi and mobile data off; Android reports no default network')
     const opened = await openCard(page, PLACES.offline)
     note(`the card offline: its Comments section in ${opened.section} ms, saying ${opened.mode}`)
-    await openForm(page, note)
+    await openForm(page)
     // (words that differ from run to run: the same words on the same place again are refused as already sent, 409)
     const offlineText = `Muddy at the top at ${new Date().toISOString().slice(11, 19).replace(/:/g, ' ')} but worth the climb.`
     await typeKeys(page, 'comment-add-text', [offlineText])
     await until('the text typed', async () => (await page.eval(`document.querySelector('[data-testid="comment-add-text"]').value`)) === offlineText || null, { timeoutMs: 15_000, everyMs: 300 })
-    const sent = await send(page)
+    const sent = await send(page, note)
     note(`Send offline: ${sent.toast ? `"${sent.toast}"` : 'no snackbar seen'}; on the card: "${sent.mine.stateWord}"`)
     if (sent.mine.stateWord !== words('comment.state.waiting')) throw new Error(`offline the comment says "${sent.mine.stateWord}"`)
     if (phoneComments().find((c) => c.clientId === sent.mine.id)?.state !== 'queued') throw new Error(`the phone's row: ${JSON.stringify(phoneComments())}`)
@@ -384,17 +389,16 @@ await run('EM-COMMENT-03', 'the layer open with words typed: Back asks before th
   try {
     await withWriter(async (page) => {
       await openCard(page, PLACES.killed)
-      await openForm(page, note)
+      await openForm(page)
       // (its words differ from run to run: the same words on the same place again are refused as already sent)
       const savedText = `Saved before the kill at ${new Date().toISOString().slice(11, 19).replace(/:/g, ' ')}.`
       await typeKeys(page, 'comment-add-text', [savedText])
       await until('the text typed', async () => (await page.eval(`document.querySelector('[data-testid="comment-add-text"]').value`)) === savedText || null, { timeoutMs: 15_000, everyMs: 300 })
-      const saved = await send(page)
+      const saved = await send(page, note)
       const rowsBefore = phoneComments().filter((c) => c.placeId === PLACES.killed).map((c) => c.clientId).sort()
       note(`saved first: "${saved.mine.text}" (${saved.mine.stateWord})`)
       // Words typed, enough for the counter; the keyboard again.
-      await tapTestId(page, 'comments-add')
-      await waitFor(page, 'comment-add-text', 'the form')
+      await openForm(page)
       // `input text` drops characters from one very long string (232 of 419 arrived), so it is typed in short pieces, each
       // waited for, as a person types.
       await tapTestId(page, 'comment-add-text')
@@ -407,7 +411,7 @@ await run('EM-COMMENT-03', 'the layer open with words typed: Back asks before th
         const v = await page.eval(`document.querySelector('[data-testid="comment-add-text"]')?.value ?? null`)
         throw new Error(`the field holds ${v === null ? 'nothing (no form)' : `${v.length} of ${LONG.length} characters, ending ${JSON.stringify(v.slice(-30))}`}`)
       })
-      const kb = await keyboardCheck(page, 'comment-keyboard-counter', ['comment-add-text', 'comment-add-counter', 'comment-add-public', 'comment-add-send'])
+      const kb = await keyboardCheck(page, 'comment-keyboard-counter', ['comment-add-text', 'comment-add-counter', 'comment-add-public', 'visit-next'])
       note(`${LONG.length} characters typed (the counter says "${(await texts(page, 'comment-add-counter'))[0] ?? 'nothing'}"); ${kbLine(kb)}`)
       // Back with words typed asks first; "Carry on" keeps them.
       adb(['shell', 'input', 'keyevent', 'KEYCODE_BACK'])
@@ -447,10 +451,9 @@ await run('EM-COMMENT-03', 'the layer open with words typed: Back asks before th
         const page3 = await attach(appPid())
         try {
           await openCard(page3, PLACES.killed)
-          await tapTestId(page3, 'comments-add')
-          await waitFor(page3, 'comment-add-text', 'the form')
+          await openForm(page3)
           await typeKeys(page3, 'comment-add-text', ['Large text.'])
-          const kb2 = await keyboardCheck(page3, 'comment-keyboard-font130', ['comment-add-text', 'comment-add-public', 'comment-add-send'])
+          const kb2 = await keyboardCheck(page3, 'comment-keyboard-font130', ['comment-add-text', 'comment-add-public', 'visit-next'])
           note(`at 130 % text: ${kbLine(kb2)}`)
           await restoreFont(fontBefore)
           note(`the font scale put back to ${sh('settings get system font_scale', { allowFail: true }).trim()}`)

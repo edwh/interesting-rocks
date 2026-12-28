@@ -3,6 +3,7 @@ package io.github.edwh.interestingrocks.alerts.platform
 import io.github.edwh.interestingrocks.alerts.engine.AlertKind
 import io.github.edwh.interestingrocks.alerts.engine.AlertModel
 import io.github.edwh.interestingrocks.alerts.engine.AlertPlace
+import io.github.edwh.interestingrocks.alerts.engine.Nearest
 import io.github.edwh.interestingrocks.alerts.engine.PhotoInfo
 import io.github.edwh.interestingrocks.alerts.engine.StateOp
 import org.json.JSONArray
@@ -52,10 +53,18 @@ class WireJsonTest {
     @Test
     fun `RB-WIRE-02 a running status carries the watching count REQ-12`() {
         val j = WireJson.status(ExploreStatus(RunState.RUNNING, null, 1, 2, 3, Watching(4, 1609), emptyList(), null, "v1"))
+        assertTrue(j.getJSONObject("watching").isNull("nearest") && j.getJSONObject("watching").has("nearest"))
         assertEquals(4, j.getJSONObject("watching").getInt("places"))
         assertEquals(1609, j.getJSONObject("watching").getInt("withinM"))
         assertEquals("v1", j.getString("dataVersion"))
         assertTrue(j.isNull("pausedReason"))
+    }
+
+    @Test
+    fun `RB-WIRE-11 the nearest place watched goes to the page with its name, distance and bearing REQ-12`() {
+        val s = ExploreStatus(RunState.RUNNING, null, 1, 2, 3, Watching(4, 1609, Nearest("wells-a", "The Well", 400, 45)), emptyList(), null, "v1")
+        val n = WireJson.status(s).getJSONObject("watching").getJSONObject("nearest")
+        assertEquals(listOf("wells-a", "The Well", 400, 45), listOf(n.getString("id"), n.getString("name"), n.getInt("distanceM"), n.getInt("bearingDeg")))
     }
 
     @Test

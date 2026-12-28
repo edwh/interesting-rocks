@@ -191,10 +191,17 @@ function webFilters(xml) {
   return out
 }
 
+/** The web addresses the app claims, each with a filter of its own: the emailed sign-in link and the pages of places. */
+const LINKS = [
+  { what: 'sign-in link', paths: ['/signin'], otherPaths: [], says: 'the path /signin' },
+  { what: 'place link', paths: [], otherPaths: ['/place/'], says: 'the prefix /place/' },
+]
+
 /**
- * The sign-in link in a merged manifest (decision I-39): the emailed link https://<server>/signin?t=... opens the app.
- * One web filter in the whole manifest, on the launcher activity, for a person's tap in a browser or a mail app (VIEW,
- * DEFAULT, BROWSABLE), for https only and for exactly the path /signin. With `expect` a host: that host, verified
+ * The web links in a merged manifest: the emailed link https://<server>/signin?t=... opens the app (decision I-39), and so
+ * does the website's page of a place, https://<server>/place/<id>, which a shared visit links to (ux.md S-29). Two web
+ * filters in the whole manifest, on the launcher activity, for a person's tap in a browser or a mail app (VIEW, DEFAULT,
+ * BROWSABLE), for https only, one for exactly the path /signin and one for exactly the prefix /place/. With `expect` a host: that host, verified
  * (autoVerify), so that Android opens the link in the app without asking; the server's /.well-known/assetlinks.json
  * is the other half. With `expect` null the build was given no host: it must claim only NO_LINK_HOST and ask for no
  * verification, so that a debug or test build never takes a real link.
@@ -203,20 +210,26 @@ export function checkSignInLink(source, { variant, expect }) {
   const problems = []
   const xml = source.replace(/<!--[\s\S]*?-->/g, '')
   const filters = webFilters(xml)
-  if (filters.length === 0) return [`${variant}: no sign-in link filter (an intent filter for https://<host>/signin on the launcher activity)`]
-  if (filters.length > 1) problems.push(`${variant}: more than one intent filter for web addresses (the app claims only the sign-in link)`)
+  const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i])
+  const isFor = (f, l) => same(f.paths, l.paths) && same(f.otherPaths, l.otherPaths)
+  for (const l of LINKS) {
+    const n = filters.filter((f) => isFor(f, l)).length
+    if (n === 0) problems.push(`${variant}: no ${l.what} filter (an intent filter for https://<host> and exactly ${l.says} on the launcher activity)`)
+    if (n > 1) problems.push(`${variant}: more than one ${l.what} filter`)
+  }
   const wantHost = expect ?? NO_LINK_HOST
   for (const f of filters) {
+    const what = LINKS.find((l) => isFor(f, l))?.what ?? 'web link'
     if (f.owner !== `${PKG}.MainActivity`) problems.push(`${variant}: a web link filter is on ${f.owner}, not on ${PKG}.MainActivity`)
-    if (f.schemes.some((x) => x !== 'https')) problems.push(`${variant}: the sign-in link filter takes ${f.schemes.filter((x) => x !== 'https').join(', ')} (only https; plain http must never open the app)`)
-    if (!f.actions.includes('android.intent.action.VIEW')) problems.push(`${variant}: the sign-in link filter has no VIEW action`)
+    if (f.schemes.some((x) => x !== 'https')) problems.push(`${variant}: the ${what} filter takes ${f.schemes.filter((x) => x !== 'https').join(', ')} (only https; plain http must never open the app)`)
+    if (!f.actions.includes('android.intent.action.VIEW')) problems.push(`${variant}: the ${what} filter has no VIEW action`)
     for (const c of ['android.intent.category.DEFAULT', 'android.intent.category.BROWSABLE']) {
-      if (!f.categories.includes(c)) problems.push(`${variant}: the sign-in link filter lacks the category ${c.split('.').pop()}`)
+      if (!f.categories.includes(c)) problems.push(`${variant}: the ${what} filter lacks the category ${c.split('.').pop()}`)
     }
-    if (f.hosts.length !== 1 || f.hosts[0] !== wantHost) problems.push(`${variant}: the sign-in link filter's host is ${f.hosts.join(', ') || 'missing'}, not ${wantHost}${expect === null ? ' (the build was given no IR_LINK_HOST)' : ''}`)
-    if (f.paths.length !== 1 || f.paths[0] !== '/signin' || f.otherPaths.length > 0) problems.push(`${variant}: the sign-in link filter must claim exactly the path /signin (path: ${f.paths.join(', ') || 'none'}; prefixes and patterns: ${f.otherPaths.join(', ') || 'none'})`)
-    if (expect !== null && f.autoVerify !== 'true') problems.push(`${variant}: the sign-in link filter has no autoVerify="true" (Android would ask which app opens the link, or open the browser)`)
-    if (expect === null && f.autoVerify === 'true') problems.push(`${variant}: the sign-in link filter asks for autoVerify although the build was given no IR_LINK_HOST`)
+    if (f.hosts.length !== 1 || f.hosts[0] !== wantHost) problems.push(`${variant}: the ${what} filter's host is ${f.hosts.join(', ') || 'missing'}, not ${wantHost}${expect === null ? ' (the build was given no IR_LINK_HOST)' : ''}`)
+    if (what === 'web link') problems.push(`${variant}: a web link filter must claim exactly the path /signin or the prefix /place/ (path: ${f.paths.join(', ') || 'none'}; prefixes and patterns: ${f.otherPaths.join(', ') || 'none'})`)
+    if (expect !== null && f.autoVerify !== 'true') problems.push(`${variant}: the ${what} filter has no autoVerify="true" (Android would ask which app opens the link, or open the browser)`)
+    if (expect === null && f.autoVerify === 'true') problems.push(`${variant}: the ${what} filter asks for autoVerify although the build was given no IR_LINK_HOST`)
   }
   return problems
 }

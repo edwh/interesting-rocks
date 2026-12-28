@@ -12,7 +12,6 @@ import { useCardData } from '~/lib/place/useCardData'
 import { usePeoplePhotos } from '~/lib/photos/usePeoplePhotos'
 import { useMarksStore } from '~/stores/marks'
 import { useFiltersStore } from '~/stores/filters'
-import { chooseDirections } from '~/lib/place/directions'
 import { layerMidSentence } from '~/lib/place/hide'
 import { useUiStore } from '~/stores/ui'
 import BottomSheet from '~/components/ui/BottomSheet.vue'
@@ -21,9 +20,8 @@ import CardCommunity from '~/components/reports/CardCommunity.vue'
 import CardLogButton from '~/components/reports/CardLogButton.vue'
 import CardMyReports from '~/components/reports/CardMyReports.vue'
 import CardComments from '~/components/comments/CardComments.vue'
-import type { CommentPlace } from '~/lib/comments/addComment'
 import { useAccountAccess } from '~/lib/account/access'
-import { openLogVisit, type LogPlace } from '~/lib/reports/openLog'
+import { openLogVisit, visitMoreText, type LogPlace } from '~/lib/reports/openLog'
 import { useDataStore } from '~/stores/data'
 import { isAddedPlace, placeStatus, proposalIdOfPlace } from '@rocks/core/proposals'
 import MyPlaceSheet from '~/components/places/MyPlaceSheet.vue'
@@ -36,7 +34,7 @@ const emit = defineEmits<{ close: [] }>()
 const id = computed(() => props.placeId ?? props.layerKey ?? '')
 const ui = useUiStore()
 const marks = useMarksStore()
-const { links, haptics, share } = useServices()
+const { links, haptics } = useServices()
 const data = useCardData(() => id.value)
 
 const snap = ref<SheetSnap>('half')
@@ -81,8 +79,6 @@ const actions = new PlaceActions({
   // The card has no Show on map since 24 December 2026 (the map is in view above or beside it); Which way? keeps its own.
   showOnMap: () => {},
   closeCard: () => {},
-  share,
-  siteUrl: () => data.source.value?.siteUrl() ?? '',
 })
 
 /** The visit flow (decision I-70): photos, then more info, then the report that every visit sends. */
@@ -108,11 +104,6 @@ const logPlace = computed<LogPlace | null>(() => {
   const p: LogPlace = { id: id.value, layer: tg.layerKey, name: tg.name, pos: [tg.lat5 / 1e5, tg.lon5 / 1e5], approx: tg.approx }
   if (dataStore.dataVersion !== '') p.dataVersion = dataStore.dataVersion
   return p
-})
-/** The place as Add a comment needs it (comments.md 4.2, E45's place); null until it is read. */
-const commentPlace = computed<CommentPlace | null>(() => {
-  const p = logPlace.value
-  return p === null ? null : { id: p.id, layer: p.layer, name: p.name, pos: p.pos }
 })
 // Choosing a position on the map: the card steps aside so the cross is over the map (the layer host and useModalFocus do
 // it for every layer under pick mode, review 7).
@@ -147,13 +138,10 @@ function hideLayer(): void {
   emit('close')
 }
 
-/** Directions: Which way? or the maps app, asked in a dialog over the card. */
-async function directions(): Promise<void> {
-  const choice = await chooseDirections(ui)
-  if (choice === 'way') openWay()
-  else if (choice === 'maps') withPlace((p) => actions.directions(p))
+/** Share your visit (ux.md S-29): straight after the visit, or any time later. */
+function shareVisit(): void {
+  ui.openLayer(LAYER.SHARE, { key: id.value, props: { placeId: id.value } })
 }
-
 function openWay(): void {
   ui.openLayer(LAYER.WAY, { key: id.value, props: { placeId: id.value } })
 }
@@ -177,8 +165,9 @@ function openPhotos(index: number): void {
       @mark="withPlace(markThenFlow)"
       @visit-more="openVisitFlow"
       @want="(_i, on) => withPlace((p) => actions.want(p, on))"
+      @share-visit="shareVisit"
       :hide-label="hideLabel"
-      @directions="directions"
+      :more-text="visitMoreText(access)"
       @more="withPlace((p) => actions.more(p))"
       @copy-coordinates="(text) => void actions.copyCoordinates(text)"
       @hide="hideLayer"
@@ -187,7 +176,7 @@ function openPhotos(index: number): void {
     >
       <template #community><CardCommunity v-if="!model.removed" :place-id="id" /></template>
       <template #comments>
-        <CardComments v-if="!model.removed" :place-id="id" :place="commentPlace" :online="data.online.value" @reveal="snap = 'full'" />
+        <CardComments v-if="!model.removed" :place-id="id" :online="data.online.value" @reveal="snap = 'full'" />
       </template>
       <template #log><CardLogButton v-if="!model.removed" :place-id="id" :place="logPlace" /></template>
       <template #mine><CardMyReports :place-id="id" /></template>

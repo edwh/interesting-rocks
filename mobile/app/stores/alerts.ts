@@ -328,9 +328,43 @@ export const useAlertsStore = defineStore('alerts', () => {
     cardNo(): void {
       offerCard.value = false
     },
+    /**
+     * "Start exploring" on the map (ux.md S-03; Edward, 28 December 2026: "The button to start exploring should be visible on
+     * the map"): the explanation first when it was never agreed to, else the rest of the set-up at once. Who starts it from
+     * here needs no offer any more. A refusal opens Nearby alerts, whose card says what is missing.
+     */
+    async startFromMap(): Promise<ChainEnd | null> {
+      offerCard.value = false
+      if (offer.value !== 'done') await setOffer('done')
+      const open = offerModeNow() === 'whileOpen'
+      const p = state.value.prefs
+      const agreed = p.disclosureVersion >= REQUIRED_DISCLOSURE_VERSION || (open && p.disclosureOpenVersion >= REQUIRED_DISCLOSURE_VERSION)
+      if (!agreed) {
+        ui.openLayer(LAYER.OFFER, { props: { again: true } })
+        return null
+      }
+      return afterOffer(await (open ? chain.choose('whileOpen') : chain.choose('exploring')))
+    },
+    /**
+     * "Stop exploring" on the map: exploring stops and stays the mode; the while-open mode of an iPhone is switched off. It
+     * is never silent: if the phone would not stop it, that is said.
+     */
+    async stopFromMap(): Promise<void> {
+      if (state.value.setup.state === 'open') await chain.choose('off')
+      else if (!(await controller.stop())) ui.toast(t('alerts.stop_failed'))
+    },
   }
 
   // ---- what changes while the app runs ----
+  // The nearby card says a place is near. With that place's own card open, by a tap or by itself on reaching it, the same
+  // place would be on the screen twice, one over the other (Edward's screenshot, 28 December 2026): the nearby card goes.
+  watch(
+    () => [state.value.card, ui.layers] as const,
+    ([c]) => {
+      const p = c?.kind === 'single' ? c.places[0] : undefined
+      if (p !== undefined && ui.has(LAYER.CARD, p.placeId)) controller.dismissCard()
+    },
+  )
   watch(
     () => marks.revision,
     () => {
@@ -394,6 +428,8 @@ export const useAlertsStore = defineStore('alerts', () => {
   const mode = computed(() => state.value.prefs.mode)
   const setup = computed(() => state.value.setup)
   const card = computed(() => state.value.card)
+  /** On an iPhone, which cannot explore with the app closed yet (decision I-22), exploring is its while-open mode. */
+  const exploring = computed(() => setup.value.state === 'running' || (offerMode.value === 'whileOpen' && setup.value.state === 'open'))
   /** What the menu row says (menuRows.ts): what is happening now, not the mode chosen. */
   const menuState = computed<MenuAlertsState>(() => alertsMenuState(state.value.prefs.mode, state.value.setup.state))
 
@@ -406,6 +442,11 @@ export const useAlertsStore = defineStore('alerts', () => {
     offerSettled: computed(() => offerDecided.value && !ui.has(LAYER.OFFER)),
     /** What the offer turns on: 'exploring', 'whileOpen' on an iPhone (I-22), or null where nothing is offered. */
     offerMode,
+    /** The map's one button (ux.md S-03): "Stop exploring", or "Start exploring" where the phone can, once stage B has read it. */
+    exploring,
+    canStart: computed(() => handedOver.value && offerMode.value !== null && !exploring.value),
+    /** What a tap on it is doing. */
+    turning: computed(() => (state.value.busy === null ? null : state.value.busy === 'stopping' ? ('stopping' as const) : ('starting' as const))),
     /** "Mark visited" on the card: true once the visit is written. The confirmation is the caller's (nearby.visited_done). */
     async cardVisited(): Promise<string | null> {
       const name = await controller.cardVisited()

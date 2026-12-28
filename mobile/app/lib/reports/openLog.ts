@@ -3,6 +3,8 @@
 // Back button, outside the component) can ask the same question the layer's own Close does.
 import { LAYER } from '@rocks/core/nav'
 import type { ReportPlace } from '@rocks/core/api'
+import { t } from '@rocks/core/text'
+import { discardCommentSpec } from '~/lib/comments/addComment'
 import { discardGuard, type DialogAnswer, type OpenOptions } from '~/stores/ui'
 
 /** What the layer needs of the place: the report's snapshot and whether the map's position is approximate. */
@@ -11,7 +13,7 @@ export interface LogPlace extends ReportPlace {
 }
 
 export interface LogGuard {
-  /** Anything entered that has not been sent. */
+  /** Anything entered that leaving would lose: a report not sent, or in the visit flow a comment not saved. */
   entered(): boolean
   /** The answer to "Keep this report for later?": confirm keeps it, third throws it away. */
   answer(a: DialogAnswer): void
@@ -37,9 +39,14 @@ export interface LogGate {
   requireSignIn(reason: 'report'): Promise<boolean>
 }
 
+/** The words of the way back into the visit flow: "Add photos or a comment", or "Add more info" while the server has either off. */
+export function visitMoreText(access: { photosOn: { readonly value: boolean }; commentsOn: { readonly value: boolean } }): string {
+  return access.photosOn.value && access.commentsOn.value ? t('card.visit.more') : t('card.visit.more_info')
+}
+
 /**
- * Opens Log a visit for a place. `flow: 'visit'` is the steps after "Mark as visited" (decision I-70): photos, then more
- * info, each with Skip; the report it ends with is sent however it is left, so every visit reaches the server.
+ * Opens Log a visit for a place. `flow: 'visit'` is the steps after "Mark as visited" (decision I-70): photos and a comment,
+ * then more info, each with Skip; the report it ends with is sent however it is left, so every visit reaches the server.
  * Without it, the whole form with its "What happened?" question. `place` is given by a screen that has it (the card); without it the layer reads it.
  * Signed out, it asks for sign-in before the sheet opens (I-25), so no draft is ever kept for a signed-out person; it
  * opens once they are back signed in, and not at all when they come back without. True when it opened.
@@ -55,7 +62,7 @@ export async function openLogVisit(
     key: id,
     props: { placeId: id, place: o.place, origin: o.origin ?? 'sheet', flow: o.flow ?? 'report' },
     guard: () => (guards.get(id)?.entered() === true ? 'confirm' : 'ok'),
-    guardSpec: discardGuard((a) => guards.get(id)?.answer(a)),
+    guardSpec: o.flow === 'visit' ? { dialog: discardCommentSpec() } : discardGuard((a) => guards.get(id)?.answer(a)),
   })
   return true
 }

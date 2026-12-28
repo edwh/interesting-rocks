@@ -1,6 +1,7 @@
 package io.github.edwh.interestingrocks.alerts.platform
 
 import android.app.ApplicationExitInfo
+import io.github.edwh.interestingrocks.alerts.engine.Nearest
 import io.github.edwh.interestingrocks.alerts.engine.StatusSituation
 import io.github.edwh.interestingrocks.alerts.engine.Units
 import org.junit.Assert.assertEquals
@@ -187,11 +188,19 @@ class ExploreRulesTest {
 
     @Test
     fun `JV-STATUS-01 the running notice says location off before battery saver before waiting before the count REQ-12`() {
-        assertEquals(StatusSituation.LocationOff, ExploreRules.statusSituation(true, true, 3, Units.MI))
-        assertEquals(StatusSituation.BatterySaver, ExploreRules.statusSituation(false, true, 3, Units.MI))
-        assertEquals(StatusSituation.Waiting, ExploreRules.statusSituation(false, false, null, Units.MI))
-        assertEquals(StatusSituation.Watching(3, Units.KM), ExploreRules.statusSituation(false, false, 3, Units.KM))
+        assertEquals(StatusSituation.LocationOff, ExploreRules.statusSituation(true, true, three, Units.MI, true))
+        assertEquals(StatusSituation.BatterySaver, ExploreRules.statusSituation(false, true, three, Units.MI, true))
+        assertEquals(StatusSituation.Waiting, ExploreRules.statusSituation(false, false, null, Units.MI, true))
+        assertEquals(StatusSituation.Watching(3, Units.KM, well), ExploreRules.statusSituation(false, false, three, Units.KM, true))
     }
+
+    @Test
+    fun `JV-STATUS-08 the running notice shows on the lock screen, so it names no place when the person keeps names off it REQ-12 REQ-14`() {
+        assertEquals(StatusSituation.Watching(3, Units.KM, null), ExploreRules.statusSituation(false, false, three, Units.KM, false))
+    }
+
+    private val well = Nearest("wells-a", "The Well", 400, 0)
+    private val three = Watching(3, 2000, well)
 
     @Test
     fun `JV-STATUS-02 the radius of the watching count follows the units REQ-12`() {

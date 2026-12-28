@@ -1,6 +1,7 @@
 export * from './distance'
 export * from './compass'
 export * from './bounds'
+export * from './osgb'
 // cell.ts is the data-build task's. Its `Box` has the same name as the storage port's `Box` (the same four
 // fields), and core/src/index.ts re-exports both areas, so it is exported here as `GridBox`.
 export {

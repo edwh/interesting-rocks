@@ -4,22 +4,31 @@ package io.github.edwh.interestingrocks.alerts.engine
 sealed class StatusSituation {
     object Waiting : StatusSituation()
 
-    data class Watching(val places: Int, val units: Units) : StatusSituation()
+    /** `nearest` is null when no place is in range, or when the person keeps names off the lock screen, where this notice shows. */
+    data class Watching(val places: Int, val units: Units, val nearest: Nearest? = null) : StatusSituation()
 
     object LocationOff : StatusSituation()
 
     object BatterySaver : StatusSituation()
 }
 
+/** The nearest place watched, and how far and which way it is. */
+data class Nearest(val id: String, val name: String, val distanceM: Int, val bearingDeg: Int)
+
+/** What is watched around a position. */
+data class Watched(val places: Int, val nearest: Nearest?)
+
 /**
  * The words of an alert (alerts.md 6.3). British English, no emoji, no exclamation marks. The TypeScript side builds
  * the same strings in core/src/alerts/texts.ts; both are tested against the same traces.
  */
 object Texts {
-    private const val TITLE_MAX = 60
+    const val TITLE_MAX = 60
     private const val LINE_MAX = 80
     private const val RIGHT_HERE_UNDER_M = 15
     private const val YARDS_PER_METRE = 1.09361
+    private const val METRES_PER_MILE = 1609.344
+    private const val HALF_MILE_YARDS = 880
 
     /** What a lock screen shows when the person has chosen not to show names on it. */
     const val LOCK_SCREEN_PUBLIC_TITLE = "A place is near you"
@@ -42,6 +51,29 @@ object Texts {
     fun placePhrase(m: Int, bearingDeg: Int, units: Units): String {
         val d = distancePhrase(m, units)
         return if (m < RIGHT_HERE_UNDER_M) d else "$d ${Geo.compassWord(bearingDeg.toDouble())}"
+    }
+
+    /**
+     * How far and which way for a place that may be a mile off: yards to half a mile, then tenths of a mile; metres to a
+     * kilometre, then tenths. Without the "about" of an alert, for the running notice has one short line for it.
+     */
+    fun farPhrase(m: Int, bearingDeg: Int, units: Units): String {
+        if (m < RIGHT_HERE_UNDER_M) return "right here"
+        val far = if (units == Units.MI) {
+            val yards = Geo.roundHalfUp((m * YARDS_PER_METRE) / 10) * 10
+            if (yards < HALF_MILE_YARDS) "$yards yards" else tenths(m / METRES_PER_MILE, "mile", "miles")
+        } else {
+            val metres = Geo.roundHalfUp(m / 10.0) * 10
+            if (metres < 1000) "$metres m" else tenths(m / 1000.0, "km", "km")
+        }
+        return "$far ${Geo.compassWord(bearingDeg.toDouble())}"
+    }
+
+    /** "0.6 miles", "1 mile", "1.2 km": one decimal, none for a whole number. */
+    private fun tenths(x: Double, one: String, many: String): String {
+        val t = Geo.roundHalfUp(x * 10)
+        val number = if (t % 10 == 0L) "${t / 10}" else "${t / 10}.${t % 10}"
+        return "$number ${if (t == 10L) one else many}"
     }
 
     /**
@@ -103,14 +135,18 @@ object Texts {
         )
     }
 
-    /** The text of the ongoing notice (alerts.md 6.3). */
+    /** The text of the ongoing notice (alerts.md 6.3): its one line, and after a line break what it adds when it is opened. */
     fun statusText(s: StatusSituation): String = when (s) {
         StatusSituation.Waiting -> "Finding your position…"
         StatusSituation.LocationOff -> "Location is off. Tap to turn it on"
         StatusSituation.BatterySaver -> "Battery Saver is limiting location while the screen is off"
         is StatusSituation.Watching -> {
             val within = if (s.units == Units.MI) "1 mile" else "2 km"
-            if (s.places == 0) "No places to watch within $within" else "Watching ${s.places} ${if (s.places == 1) "place" else "places"} within $within"
+            val near = s.nearest
+            if (s.places > 0 && near != null) {
+                val rest = if (s.places == 1) "The only place within $within" else "The nearest of ${s.places} places within $within"
+                "${cut(near.name, TITLE_MAX)}, ${farPhrase(near.distanceM, near.bearingDeg, s.units)}\n$rest"
+            } else if (s.places == 0) "No places to watch within $within" else "Watching ${s.places} ${if (s.places == 1) "place" else "places"} within $within"
         }
     }
 }

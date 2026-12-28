@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { BrowserContext, Page } from '@playwright/test'
 import { startApp, testid, waitBeacon } from './support/harness'
 import { controlNetwork } from './support/net'
-import { reloadApp } from './support/map'
+import { closeSheet, openCardFromList, reloadApp } from './support/map'
 import { fakeState, installAlertsPage, installFakePlugin } from './alerts-kit'
 
 // The first start offers nearby alerts (decision I-27, ux.md S-01): after the Welcome sheet, one screen in the words of
@@ -53,7 +53,7 @@ test.describe('the first start offers nearby alerts', () => {
     expect(s.asked).toEqual(['notifications', 'location'])
     expect(s.calls.filter((c) => c === 'requestPermissions' || c === 'start')).toEqual(['requestPermissions', 'requestPermissions', 'start'])
     expect(s.disclosure).toBe(1)
-    await expect(testid(page, 'map-exploring')).toBeVisible()
+    await expect(testid(page, 'map-stop-exploring')).toBeVisible()
 
     // Never offered again.
     await reloadApp(page)
@@ -103,6 +103,44 @@ test.describe('the first start offers nearby alerts', () => {
     expect((await state(page)).calls).not.toContain('requestPermissions')
     await testid(page, 'offer-turn-on').click()
     await expect.poll(async () => (await state(page)).status.state).toBe('running')
+    expect((await state(page)).asked).toEqual(['notifications', 'location'])
+  })
+
+  test('BE-OFFER-06 "Start exploring" is on the map after Not now: a tap gives the explanation, then the phone\'s questions, and exploring runs, and the same button in the same place says Stop exploring; it brings the first one back, and the next tap starts at once [REQ-12][REQ-14]', async ({ page, context }) => {
+    await phone(context)
+    await startApp(page)
+    await testid(page, 'welcome-go').click()
+    await expect(offer(page)).toBeVisible()
+    await testid(page, 'offer-not-now').click()
+    const start = testid(page, 'map-start-exploring')
+    await expect(start).toHaveText('Start exploring')
+    const where = (await start.boundingBox())!
+
+    await start.click()
+    await expect(offer(page)).toBeVisible()
+    expect((await state(page)).calls).not.toContain('requestPermissions')
+    await testid(page, 'offer-turn-on').click()
+    await expect(testid(page, 'map-stop-exploring')).toBeVisible()
+    await expect(start).toHaveCount(0)
+    expect((await state(page)).asked).toEqual(['notifications', 'location'])
+    const stop = testid(page, 'map-stop-exploring')
+    await expect(stop).toHaveText('Stop exploring')
+    const now = (await stop.boundingBox())!
+    expect([Math.round(now.x), Math.round(now.y)]).toEqual([Math.round(where.x), Math.round(where.y)])
+    expect(now.height).toBeGreaterThanOrEqual(48)
+
+    // With a sheet open, a tap up there closes the sheet, so the button is not there to be mistaken for one that works
+    // (Edward, 28 December 2026: "stop button on map didn't register click").
+    await openCardFromList(page, { search: 'angel', id: 'angel-of-the-north' })
+    await expect(stop).toBeHidden()
+    await closeSheet(page)
+    await expect(stop).toBeVisible()
+
+    await testid(page, 'map-stop-exploring').click()
+    await expect(start).toBeVisible()
+    await start.click()
+    await expect(testid(page, 'map-stop-exploring')).toBeVisible()
+    await expect(offer(page)).toHaveCount(0)
     expect((await state(page)).asked).toEqual(['notifications', 'location'])
   })
 

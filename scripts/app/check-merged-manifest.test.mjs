@@ -148,7 +148,8 @@ test('ST-MANIFEST-11 which kit each variant must have: debug always with Google\
   assert.equal(expectedAdsAppId('release', { IR_ADMOB_APP_ID: ' THE-ID-GIVEN ' }), 'THE-ID-GIVEN')
 })
 
-// The sign-in App Link (decision I-39): the emailed link https://<server>/signin?t=... opens the app.
+// The App Links: the emailed link https://<server>/signin?t=... (decision I-39) and the page of a place, /place/<id> (ux.md
+// S-29), open the app. `linkFilter` writes the sign-in one; `placeFilter` is the other, right, for every test of the first.
 const linkFilter = ({ host = 'rocks.example.org', verify = 'true', path = 'android:path="/signin"', scheme = 'https', extra = '' } = {}) => `
       <intent-filter android:autoVerify="${verify}">
         <action android:name="android.intent.action.VIEW" />
@@ -156,17 +157,18 @@ const linkFilter = ({ host = 'rocks.example.org', verify = 'true', path = 'andro
         <category android:name="android.intent.category.BROWSABLE" />${extra}
         <data android:host="${host}" ${path} android:scheme="${scheme}" />
       </intent-filter>`
-const withLink = (filter, xml = GOOD_RELEASE) => xml.replace('<intent-filter><action android:name="android.intent.action.MAIN" /></intent-filter>', `<intent-filter><action android:name="android.intent.action.MAIN" /></intent-filter>${filter}`)
+const placeFilter = (o = {}) => linkFilter({ path: 'android:pathPrefix="/place/"', ...o })
+const withLink = (filter, xml = GOOD_RELEASE, place = placeFilter()) => (filter => xml.replace('<intent-filter><action android:name="android.intent.action.MAIN" /></intent-filter>', `<intent-filter><action android:name="android.intent.action.MAIN" /></intent-filter>${filter}`))(filter + place)
 const linkProblems = (xml, expect, variant = 'release') => checkSignInLink(xml, { variant, expect })
 
-test('ST-MANIFEST-13 a build given a link host claims exactly https://<host>/signin on the launcher activity, verified, and passes [REQ-07]', () => {
+test('ST-MANIFEST-13 a build given a link host claims exactly https://<host>/signin and https://<host>/place/ on the launcher activity, verified, and passes [REQ-07]', () => {
   assert.deepEqual(linkProblems(withLink(linkFilter()), 'rocks.example.org'), [])
   // Gradle may write the attributes in any order, and the scheme, host and path in separate data elements
   const split = linkFilter().replace(/<data [^>]*\/>/, '<data android:scheme="https" />\n        <data android:host="rocks.example.org" />\n        <data android:path="/signin" />')
   assert.deepEqual(linkProblems(withLink(split), 'rocks.example.org'), [])
 })
 
-test('ST-MANIFEST-14 with a link host, each way of claiming the wrong thing is refused: another host, no verification, more than the one path, plain http, a second web filter, a filter on another component, none at all [REQ-07]', () => {
+test('ST-MANIFEST-14 with a link host, each way of claiming the wrong thing is refused: another host, no verification, more than those paths, plain http, a third web filter, a filter on another component, none at all [REQ-07]', () => {
   const one = (filter, re) => {
     const p = linkProblems(withLink(filter), 'rocks.example.org')
     assert.equal(p.length >= 1 && p.some((x) => re.test(x)), true, `${re}: ${JSON.stringify(p)}`)
@@ -177,7 +179,14 @@ test('ST-MANIFEST-14 with a link host, each way of claiming the wrong thing is r
   one(linkFilter({ path: 'android:pathPattern="/.*"' }), /path/)
   one(linkFilter({ path: '' }), /path/)
   one(linkFilter({ scheme: 'http' }), /http/)
-  one(linkFilter() + linkFilter({ host: 'rocks.example.org', path: 'android:path="/map/"' }), /more than one|path/)
+  one(linkFilter() + linkFilter({ host: 'rocks.example.org', path: 'android:path="/map/"' }), /path/)
+  one(linkFilter() + linkFilter(), /more than one sign-in link/)
+  // the place link is held to the same rules
+  const place = (p, re) => assert.equal(linkProblems(withLink(linkFilter(), GOOD_RELEASE, p), 'rocks.example.org').some((x) => re.test(x)), true, String(re))
+  place('', /no place link filter/)
+  place(placeFilter({ verify: 'false' }), /place link filter has no autoVerify/)
+  place(placeFilter({ host: 'other.example.org' }), /place link filter's host/)
+  place(linkFilter({ path: 'android:pathPrefix="/"' }), /path/)
   one(linkFilter().replace('<category android:name="android.intent.category.BROWSABLE" />', ''), /BROWSABLE/)
   // on another component
   const elsewhere = GOOD_RELEASE.replace('<receiver android:name="io.github.edwh.interestingrocks.alerts.platform.ActionReceiver" android:exported="false" />', `<activity android:name="x.Other" android:exported="true">${linkFilter()}</activity>`)
@@ -187,7 +196,8 @@ test('ST-MANIFEST-14 with a link host, each way of claiming the wrong thing is r
 })
 
 test('ST-MANIFEST-15 a build given no link host claims no real host and asks for no verification; a real host or a verification there is refused [REQ-07]', () => {
-  assert.deepEqual(linkProblems(withLink(linkFilter({ host: NO_LINK_HOST, verify: 'false' })), null), [])
+  const none = { host: NO_LINK_HOST, verify: 'false' }
+  assert.deepEqual(linkProblems(withLink(linkFilter(none), GOOD_RELEASE, placeFilter(none)), null), [])
   assert.equal(linkProblems(withLink(linkFilter({ verify: 'false' })), null).some((x) => /host/.test(x)), true)
   assert.equal(linkProblems(withLink(linkFilter({ host: NO_LINK_HOST })), null).some((x) => /autoVerify/.test(x)), true)
   assert.match(NO_LINK_HOST, /\.invalid$/) // a name that can never be a real host (RFC 2606)

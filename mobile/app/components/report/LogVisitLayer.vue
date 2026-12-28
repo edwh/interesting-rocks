@@ -5,7 +5,7 @@
 // person switched that off (decision I-31, REQ-14), and sends with one tap
 // through the reports store. Signed out, the report is saved and the person is asked to sign in (requireSignIn); with no
 // connection or no server it is saved and sent later by the sync engine. Opened by lib/reports/openLog.ts.
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { LAYER } from '@rocks/core/nav'
 import { todayLocal } from '@rocks/core/places'
 import { derivePresence, reportFix, type PresenceFix } from '@rocks/core/reports'
@@ -19,6 +19,8 @@ import type { DraftState, KeptDraftPhoto } from '~/lib/reports/drafts'
 import { afterSubmit, proposePosition, type Proposed } from '~/lib/reports/logFlow'
 import { isEntered } from '~/lib/reports/logModel'
 import { registerLogGuard, type LogPlace } from '~/lib/reports/openLog'
+import { discardCommentSpec } from '~/lib/comments/addComment'
+import { useAddComment } from '~/lib/comments/useAddComment'
 import { useConnectivityStore } from '~/stores/connectivity'
 import { useDataStore } from '~/stores/data'
 import { useLocationStore } from '~/stores/location'
@@ -27,6 +29,7 @@ import { useReportsStore } from '~/stores/reports'
 import { useSettingsStore } from '~/stores/settings'
 import { discardGuard, useUiStore, type DialogAnswer } from '~/stores/ui'
 import LogVisitForm from './LogVisitForm.vue'
+import CommentField from '~/components/comments/CommentField.vue'
 import LogPhotos from '~/components/photos/LogPhotos.vue'
 import type { PhotoAgreement } from '@rocks/core/photos'
 import { photoFileName, type CaptureSource } from '@rocks/core/ports'
@@ -352,8 +355,14 @@ function pick(): void {
 }
 // (while pick mode is open this layer steps aside: hidden by the layer host, the map let go by useModalFocus; review 7)
 
-// ---- the visit flow (decision I-70): Mark as visited, then photos, then more info, each with Skip ----
+// ---- the visit flow (decision I-70): Mark as visited, then photos and a comment, then more info, each with Skip ----
 const visit = computed(() => props.flow === 'visit')
+/** The comment written with the visit (ux.md S-27): saved when the person goes on, in its own outbox, not in the report. */
+const comment = useAddComment(() => {
+  const p = place.value
+  return p === null ? null : { id: p.id, layer: p.layer, name: p.name, pos: p.pos }
+})
+const unsaidComment = (): boolean => visit.value && !finished && comment.on.value && comment.typed.value
 /** The visit's day: the mark's, else today. */
 const visitDay = (): string => marks.visited.get(id.value)?.on ?? today.value
 /** The draft as the visit flow sends it: found, on the mark's day; "also mark it visited" is not needed. */
@@ -361,9 +370,23 @@ function asVisit(s: DraftState): DraftState {
   const draft = s.draft.outcome === 'found' ? s.draft : setOutcome(s.draft, 'found').draft
   return { ...s, draft, day: visitDay(), alsoVisited: false }
 }
-const step = ref<'photos' | 'info'>('photos')
-/** The step shown: photos only while the server has them on. */
-const shownStep = computed<'photos' | 'info'>(() => (step.value === 'photos' && photosOn.value ? 'photos' : 'info'))
+const step = ref<'first' | 'info'>('first')
+/** The step shown: photos and a comment only while the server has one of them on. */
+const shownStep = computed<'first' | 'info'>(() => (step.value === 'first' && (photosOn.value || comment.on.value) ? 'first' : 'info'))
+/** Next or Skip: the comment is saved first (the agreement may come before it), and the person stays while it cannot be. */
+async function onNext(): Promise<void> {
+  if (!(await comment.send())) return
+  const page = firstStep.value?.parentElement
+  step.value = 'info'
+  await nextTick()
+  // The same page holds both steps: it starts again at its top, however far down the first one was.
+  if (page) page.scrollTop = 0
+}
+const firstStep = ref<HTMLElement | null>(null)
+/** Share your visit (ux.md S-29), from the note that the visit is saved. */
+function shareVisit(): void {
+  ui.openLayer(LAYER.SHARE, { key: id.value, props: { placeId: id.value } })
+}
 /** The person has seen the info step, where the phone's position and its switch are shown: only then is the fix sent. */
 const sawInfo = ref(false)
 watch(shownStep, (st) => {
@@ -427,8 +450,8 @@ async function onSend(): Promise<void> {
     if (act.close) {
       finished = true
       emit('close')
-      const toast = visit.value && act.toast === t('log.sent') ? t('visit.sent') : act.toast
-      if (toast !== null) ui.toast(toast)
+      if (visit.value && act.toast === t('log.sent')) ui.toast(t('visit.sent'), { label: t('card.visit.share'), run: shareVisit })
+      else if (act.toast !== null) ui.toast(act.toast)
       if (act.signIn) void signInThenSend(s.id)
       return
     }
@@ -450,8 +473,10 @@ function answered(a: DialogAnswer): void {
   })
 }
 async function onClose(): Promise<void> {
-  // The visit flow is sent however it is left, so every visit reaches the server (decision I-70).
+  // The visit flow is sent however it is left, so every visit reaches the server (decision I-70). A comment is the person's
+  // own words for everyone to read: one not sent yet is never sent by leaving, nor lost without a question.
   if (visit.value) {
+    if (unsaidComment() && (await ui.confirm(discardCommentSpec())) !== 'confirm') return
     await onSend()
     return
   }
@@ -467,7 +492,12 @@ async function onClose(): Promise<void> {
 
 let unguard: (() => void) | null = null
 onMounted(() => {
-  unguard = registerLogGuard(id.value, { entered: () => !visit.value && entered(), answer: answered })
+  unguard = registerLogGuard(id.value, {
+    entered: () => (visit.value ? unsaidComment() : entered()),
+    answer: (a) => {
+      if (!visit.value) answered(a)
+    },
+  })
   void watchPosition(false)
 })
 onBeforeUnmount(() => {
@@ -481,12 +511,15 @@ onBeforeUnmount(() => {
 
 <template>
   <FullLayer :title="visit ? t('visit.title') : t('log.title')" testid="log" @close="onClose">
-    <section v-if="visit && state && place && shownStep === 'photos'" class="vstep" data-testid="visit-photos">
+    <section v-if="visit && state && place && shownStep === 'first'" ref="firstStep" class="vstep" data-testid="visit-first">
       <p class="name" data-testid="log-name">{{ place.name }}</p>
       <p class="done" role="status" data-testid="visit-done"><Icon name="check" :size="20" /><span>{{ doneText }}</span></p>
-      <h3 class="step">{{ t('visit.photos.head') }}</h3>
-      <p class="pitch" data-testid="visit-photos-pitch">{{ t('visit.photos.pitch') }}</p>
+      <template v-if="photosOn">
+        <h3 class="step">{{ t('visit.photos.head') }}</h3>
+        <p class="pitch" data-testid="visit-photos-pitch">{{ t('visit.photos.pitch') }}</p>
+      </template>
       <LogPhotos
+        v-if="photosOn"
         :photos="photoViews"
         :too-many="tooMany"
         :busy="capturing"
@@ -496,15 +529,22 @@ onBeforeUnmount(() => {
         @remove="removePhoto"
         @send="setPhotoSend"
       />
+      <CommentField
+        v-if="comment.on.value"
+        v-model:text="comment.text.value" :credit="comment.credit.value" :short="comment.short.value" :error="comment.error.value"
+      />
       <div class="foot">
-        <button v-if="draftPhotos.length > 0" type="button" class="primary" data-testid="visit-next" @click="step = 'info'">
+        <button v-if="draftPhotos.length > 0 || comment.typed.value" type="button" class="primary" data-testid="visit-next" :disabled="comment.busy.value" @click="onNext">
           {{ t('visit.next') }}
         </button>
-        <button v-else type="button" class="secondary" data-testid="visit-skip-photos" @click="step = 'info'">{{ t('visit.skip') }}</button>
+        <button v-else type="button" class="secondary" data-testid="visit-skip" @click="onNext">{{ t('visit.skip') }}</button>
       </div>
     </section>
-    <p v-if="visit && state && place && shownStep === 'info' && !photosOn" class="done" role="status" data-testid="visit-done">
+    <p v-if="visit && state && place && shownStep === 'info' && step === 'first'" class="done" role="status" data-testid="visit-done">
       <Icon name="check" :size="20" /><span>{{ doneText }}</span>
+    </p>
+    <p v-if="visit && shownStep === 'info' && comment.saved.value" class="done" role="status" data-testid="visit-comment-saved">
+      <Icon name="check" :size="20" /><span>{{ comment.saved.value }}</span>
     </p>
     <LogVisitForm
       v-if="state && place && (!visit || shownStep === 'info')"
@@ -533,6 +573,7 @@ onBeforeUnmount(() => {
       @send-fix="onSendFix"
       :flow="visit ? 'visit' : 'report'"
       :photos-going="draftPhotos.length > 0"
+      :comments-on="comment.on.value"
     >
       <template v-if="photosOn && !visit" #photos>
         <LogPhotos
@@ -553,12 +594,13 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .loading, .err { margin: var(--s-6) 0; color: var(--muted); }
-.vstep { display: flex; flex-direction: column; gap: var(--s-3); }
+.vstep { display: flex; flex-direction: column; gap: var(--s-3); min-height: 100%; }
 .name { margin: 0; font-family: var(--serif); font-size: var(--fs-body); }
 .done { display: flex; align-items: center; gap: var(--s-2); margin: 0; color: var(--visited); font-weight: 600; }
 .step { margin: var(--s-3) 0 0; font-family: var(--serif); font-size: var(--fs-page-title); font-weight: 600; }
 .pitch { margin: 0; }
-.foot { margin-top: var(--s-5); padding-top: var(--s-3); border-top: 1px solid var(--rule); }
+/* Next stays at the foot of what shows, above the keyboard while a comment is typed. */
+.foot { position: sticky; bottom: 0; margin-top: auto; padding: var(--s-3) 0; border-top: 1px solid var(--rule); background: var(--panel); }
 .primary, .secondary { width: 100%; min-height: var(--target); border-radius: var(--r-ctl); font: inherit; }
 .primary { border: 0; background: var(--ink); color: var(--panel); font-weight: 600; }
 .secondary { border: 1px solid var(--edge); background: var(--panel); color: var(--ink); }

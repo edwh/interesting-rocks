@@ -1,6 +1,6 @@
 // Comments on a place, end to end in the browser against the real server with comments on (comments.md section 8,
 // BE-COMMENT-01 to 05; REQ-22). The writer's side through the real screens: sign in by the server's own mail, the place
-// card's Comments section, Add a comment, the agreement with the name once, the form, Send; then the own comment on the
+// card, Mark as visited, the comment in the visit flow, the agreement with the name once, Next; then the own comment on the
 // card and under My reports' Comments tab. The reviewer's side on the server's own /review/comments in a browser of their
 // own. Another person is another browser context, signed out unless a test says otherwise. Each test uses a place no other
 // browser test uses, so accepted comments (which stay for the rest of the run) never stand in another test's list.
@@ -37,7 +37,6 @@ async function openCard(page: Page, p: Place): Promise<void> {
   await expect(testid(page, 'layer-card')).toHaveCount(0)
   await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 })
   await openCardFromList(page, p)
-  await expect(testid(page, 'card-comments')).toBeAttached()
 }
 
 interface SeenComment {
@@ -93,18 +92,29 @@ async function freshCard(page: Page, p: Place): Promise<void> {
   await expect(testid(page, 'comments-loading')).toHaveCount(0)
 }
 
-/** Add a comment on the open card: the agreement first when asked (the name typed when given), the form, Send. */
-async function addComment(page: Page, text: string, o: { agreeAs?: string } = {}): Promise<void> {
-  await testid(page, 'comments-add').click()
+/** Into the visit flow from the open card: Mark as visited, or on a visited place "Add photos or a comment". */
+async function openVisit(page: Page): Promise<void> {
+  await testid(page, 'card-visit-mark').or(testid(page, 'card-visit-more')).click()
+  await expect(testid(page, 'visit-first')).toBeVisible()
+}
+
+/**
+ * A comment with the visit, from the open card: typed, Next, the agreement when asked (the name typed when given), what the
+ * flow says of it, and Skip out of its second step. The card is left open, with no snackbar in the way.
+ */
+async function addComment(page: Page, text: string, o: { agreeAs?: string } = {}): Promise<string> {
+  await openVisit(page)
+  await testid(page, 'comment-add-text').fill(text)
+  await testid(page, 'visit-next').click()
   if (o.agreeAs !== undefined) {
     await expect(testid(page, 'comment-agree')).toBeVisible()
     await testid(page, 'comment-agree-name').fill(o.agreeAs)
     await testid(page, 'comment-agree-yes').click()
   }
-  await expect(testid(page, 'layer-comment-add')).toBeVisible()
-  await testid(page, 'comment-add-text').fill(text)
-  await testid(page, 'comment-add-send').click()
-  await expect(testid(page, 'layer-comment-add')).toHaveCount(0, { timeout: 15_000 })
+  const said = await testid(page, 'visit-comment-saved').innerText({ timeout: 15_000 })
+  await testid(page, 'log-skip').click()
+  await expect(testid(page, 'layer-log')).toHaveCount(0, { timeout: 15_000 })
+  return said.trim()
 }
 
 /** My reports' Comments tab: [text, state word] per row. */
@@ -168,19 +178,10 @@ test.describe('comments on a place, through the real server', () => {
     await startOnMap(page, { hooks: FAST })
     await signInAs(page, browser, email)
 
-    // The agreement with a name, once; the form says the name; Send.
+    // No comments: no section, and no button for one but the visit's own. The agreement with a name, once, at Next.
     await openCard(page, place)
-    await testid(page, 'comments-add').click()
-    await expect(testid(page, 'comment-agree')).toBeVisible()
-    await expect(testid(page, 'comment-agree-yes')).toBeVisible()
-    await testid(page, 'comment-agree-name').fill('Cave Writer')
-    await testid(page, 'comment-agree-yes').click()
-    await expect(testid(page, 'layer-comment-add')).toBeVisible()
-    await testid(page, 'comment-add-text').fill(text)
-    await expect(testid(page, 'comment-add-public')).toHaveText(words('comment_add.public', { name: 'Cave Writer' }))
-    await testid(page, 'comment-add-send').click()
-    await expect(testid(page, 'layer-comment-add')).toHaveCount(0, { timeout: 15_000 })
-    await expect(page.locator('.toast-text')).toHaveText(words('comment_add.saved'))
+    await expect(testid(page, 'card-comments')).toHaveCount(0)
+    expect(await addComment(page, text, { agreeAs: 'Cave Writer' })).toBe(words('comment_add.saved'))
     await expect.poll(() => commentsOf(email).map((c) => [c.state, c.text]), { message: 'the comment on the server', timeout: 30_000 }).toEqual([['pending', text]])
     const key = commentsOf(email)[0]!.key
     const pending = { state: words('comment.state.pending'), explain: words('comment.explain.pending') }
@@ -190,13 +191,16 @@ test.describe('comments on a place, through the real server', () => {
     expect(await testid(page, 'card-comments').locator('[data-testid="comment-text"] b, [data-testid="comment-text"] script').count()).toBe(0)
     expect(await myComments(page)).toEqual([[text, pending.state]])
 
-    // A second comment is not asked for the agreement again.
+    // Another time the box says the name; what is typed and not sent is asked about on the way out, and is not kept.
     await openCard(page, place)
-    await testid(page, 'comments-add').click()
-    await expect(testid(page, 'layer-comment-add')).toBeVisible()
-    await expect(testid(page, 'comment-agree')).toHaveCount(0)
+    await openVisit(page)
+    await expect(testid(page, 'comment-add-public')).toHaveText(words('comment_add.public', { name: 'Cave Writer' }))
+    await testid(page, 'comment-add-text').fill('Half a thought')
     await testid(page, 'layer-back').click()
-    await expect(testid(page, 'layer-comment-add')).toHaveCount(0)
+    await expect(testid(page, 'dialog')).toContainText(words('comment_add.discard_title'))
+    await testid(page, 'dialog-confirm').click()
+    await expect(testid(page, 'layer-log')).toHaveCount(0, { timeout: 15_000 })
+    expect(await myComments(page)).toEqual([[text, pending.state]])
 
     // A restart, then no connection: the own comment, on the card and in My reports; the offline line for others'.
     await reloadApp(page)
@@ -212,7 +216,7 @@ test.describe('comments on a place, through the real server', () => {
     try {
       await freshCard(other.page, place)
       expect(await commentsOnCard(other.page)).toEqual([])
-      await expect(testid(other.page, 'comments-none')).toHaveText(words('comment.none'))
+      await expect(testid(other.page, 'card-comments')).toHaveCount(0)
 
       // The reviewer sees the markup as text, and accepts it.
       await withReviewer(browser, async (r) => {
@@ -281,8 +285,7 @@ test.describe('comments on a place, through the real server', () => {
     await net.off(page)
     await clearHostRequests(page)
     await openCard(page, place)
-    await addComment(page, text, { agreeAs: 'Wall Walker' })
-    await expect(page.locator('.toast-text')).toHaveText(words('comment_add.saved_offline'))
+    expect(await addComment(page, text, { agreeAs: 'Wall Walker' })).toBe(words('comment_add.saved_offline'))
     expect((await commentsOnCard(page)).map((c) => [c.text, c.stateWord, c.explain])).toEqual([[text, words('comment.state.waiting'), words('comment.explain.waiting')]])
     expect(await myComments(page)).toEqual([[text, words('comment.state.waiting')]])
     expect(commentsOf(email)).toEqual([])

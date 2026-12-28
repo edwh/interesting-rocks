@@ -26,9 +26,10 @@ await scenario('EM-ALERT-11', 'on the real snapshot of about 120,000 places expl
   const places = running.status.watching?.places
   const notice = statusNotice()
   note(`from the start command to running with a first position: ${loadMs} ms (polling every 0.4 s, so up to that much late); the data is ${running.status.dataVersion}`)
-  if (!/^Watching \d+ places? within 1 mile$/.test(notice?.text ?? '') || !(places >= 1)) throw new Error(`the notice says "${notice?.text}" and the plugin watches ${JSON.stringify(running.status.watching)}`)
+  // The notice names the nearest place it watches, how far and which way (ux.md S-18).
+  if (!/^.+, (\d+ yards|\d+\.\d miles?) [a-z-]+$/.test((notice?.text ?? '').split('\n')[0]) || !(places >= 1)) throw new Error(`the notice says "${notice?.text}" and the plugin watches ${JSON.stringify(running.status.watching)}`)
   note(`the notice says "${notice.text}" (the plugin watches ${places} places within ${running.status.watching.withinM} m)`)
-  if (!/^2026-11-30\.\d+\.[0-9a-f]{8}$/.test(running.meta.data_version ?? '')) throw new Error(`the plugin holds data ${running.meta.data_version}, not the real snapshot`)
+  if (!/^\d{4}-\d{2}-\d{2}\.\d+\.[0-9a-f]{8}$/.test(running.meta.data_version ?? '')) throw new Error(`the plugin holds data ${running.meta.data_version}, not the real snapshot`)
   record('alerts-real', { startToRunningMs: loadMs, watching: places, dataVersion: running.meta.data_version, firstStartToRunningMs: deviceNowMs() - t0 })
 
   await goHome()

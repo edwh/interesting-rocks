@@ -146,7 +146,7 @@ class ExploreController(private val rt: AlertRuntime) {
         rt.channels.ensure()
         val running = phase == RunState.RUNNING
         val started = if (running) startedAtMs ?: clock.wallMs() else clock.wallMs().also { startedAtMs = it }
-        val text = rt.notifier.statusText(ExploreRules.statusSituation(Warn.LOCATION_OFF in warnings && running, false, if (running) watching?.places else null, rt.settings().units))
+        val text = rt.notifier.statusText(ExploreRules.statusSituation(Warn.LOCATION_OFF in warnings && running, false, if (running) watching else null, rt.settings().units, rt.settings().showNamesOnLockScreen))
         return rt.notifier.statusNotification(text, started, running && Warn.LOCATION_OFF in warnings)
     }
 
@@ -240,7 +240,7 @@ class ExploreController(private val rt: AlertRuntime) {
         rt.notifier.cancelResume()
         rt.notifier.cancelProblem()
         throttle.reset()
-        throttle.force(rt.notifier.statusText(ExploreRules.statusSituation(false, false, null, rt.settings().units)), clock.elapsedMs())
+        throttle.force(rt.notifier.statusText(ExploreRules.statusSituation(false, false, null, rt.settings().units, rt.settings().showNamesOnLockScreen)), clock.elapsedMs())
         registerModeWatcher()
         refreshSaver()
         scheduleTick()
@@ -389,8 +389,8 @@ class ExploreController(private val rt: AlertRuntime) {
             first = watching == null
             lastWatchElapsed = fix.elapsedMs
             val radius = ExploreRules.watchRadiusM(settings.units)
-            val count = rt.engine?.watching(fix.lat, fix.lon, radius.toDouble()) ?: 0
-            watching = Watching(count, radius)
+            val seen = rt.engine?.watching(fix.lat, fix.lon, radius.toDouble())
+            watching = Watching(seen?.places ?: 0, radius, seen?.nearest)
             changed = true
         }
         // The first count replaces "Waiting for a GPS fix" at once; later changes keep to one in 30 seconds.
@@ -408,6 +408,10 @@ class ExploreController(private val rt: AlertRuntime) {
      */
     fun settingsChanged() {
         if (phase != RunState.RUNNING) return
+        // Which places are watched may have changed, and whether they may be named: counted again at the next position, and a
+        // name the person no longer wants on the lock screen goes from the notice at once.
+        lastWatchElapsed = null
+        updateStatusText(force = true)
         val quiet = rt.engine?.quietForSpeed ?: false
         if (quiet == quietForSpeed) return
         quietForSpeed = quiet
@@ -461,7 +465,7 @@ class ExploreController(private val rt: AlertRuntime) {
     private fun updateStatusText(force: Boolean) {
         if (phase != RunState.RUNNING) return
         val off = Warn.LOCATION_OFF in warnings
-        val sit = ExploreRules.statusSituation(off, Warn.BATTERY_SAVER in warnings, watching?.places, rt.settings().units)
+        val sit = ExploreRules.statusSituation(off, Warn.BATTERY_SAVER in warnings, watching, rt.settings().units, rt.settings().showNamesOnLockScreen)
         val text = rt.notifier.statusText(sit)
         val now = clock.elapsedMs()
         val post = if (force) throttle.force(text, now) else throttle.offer(text, now)

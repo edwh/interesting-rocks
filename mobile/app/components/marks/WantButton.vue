@@ -16,8 +16,8 @@ const emit = defineEmits<{ toggle: [on: boolean] }>()
 
 <style scoped>
 .want {
-  min-height: var(--target); width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-3);
-  padding: 0 var(--s-6); border: 1px solid var(--edge); border-radius: var(--r-ctl); background: var(--panel); color: var(--ink); font: inherit;
+  flex: 1 1 auto; min-height: var(--target); display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
+  padding: 0 var(--s-5); border: 1px solid var(--edge); border-radius: var(--r-ctl); background: var(--panel); color: var(--ink); font: inherit;
 }
 .want.on { border: 2px solid var(--wanted); }
 </style>
