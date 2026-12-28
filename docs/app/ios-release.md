@@ -9,8 +9,8 @@ TestFlight on a real iPhone.
 The owner's standing rule, 28 December 2026: "Once approved submit next if available." As soon as Apple approves a version,
 the newest later one is submitted without asking, provided every suite has passed on it and the testers have it. A version
 that is waiting keeps its place: a newer one is not put in instead, because that starts the wait again. Anything that changes
-what is declared to Apple (a permission, an App Privacy answer, a price) still needs the owner's word. Versions after 0.8.0
-are recorded in `play-release.md`, with both stores together.
+what is declared to Apple (a permission, an App Privacy answer, a price) still needs the owner's word. The same
+rule holds on Google Play. Versions after 0.8.0 are recorded in `play-release.md`, with both stores together.
 
 ## 0.8.0 is with App Review (13 December 2026, 05:26 UTC)
 

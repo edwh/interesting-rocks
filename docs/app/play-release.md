@@ -368,5 +368,13 @@ The firm's Play API service account (the one the owner's other app uses; its key
 release permissions for this app since 23 December 2026 (the owner: "Can you set up the app permissions too"): view app
 information and quality, release to production and to testing tracks, manage testing tracks, policy declarations and deep
 links. So a bundle can go up with `edits.insert`, `edits.bundles.upload`, `edits.tracks.update` and `edits.commit`
-(https://developers.google.com/android-publisher/edits) instead of the Console in a browser. What may be released, and
-to which track, is still the owner's word, exactly as above.
+(https://developers.google.com/android-publisher/edits) instead of the Console in a browser.
+
+### When a version goes to everyone
+
+Every version goes to the testers first; that needs no word from the owner. For everyone, the owner's standing rule of 28
+December 2026 ("Once approved submit next if available") holds here as on the App Store (`ios-release.md`): once Google has
+approved a version, the newest later one that is ready goes to production without asking, as the bundle the testers have.
+Ready means that every suite has passed on it, the testers have it, and nothing in it is known to be broken. A review under
+way is left to finish. Anything that changes what is declared to Google (a permission, a Data safety answer, a price) still
+needs the owner's word.
