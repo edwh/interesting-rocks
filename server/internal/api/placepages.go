@@ -28,12 +28,12 @@ func init() {
 		}
 		p := &placePages{s: s, pages: placepages.New(placepages.Options{DB: s.Cfg.PlacePagesDB, PublicURL: s.Cfg.PublicURL, AppID: s.Cfg.AppID, Now: s.Clock.Now})}
 		page, picture := []Limit{{"placepage_ip", ByIP}}, []Limit{{"placepic_ip", ByIP}}
-		return []Route{
+		return append([]Route{
 			{Pattern: "GET /place/{id}", Who: Anyone, Page: true, Limits: page, Handler: p.page},
 			{Pattern: "GET /place/{id}/{$}", Who: Anyone, Page: true, Limits: page, Handler: p.page},
 			{Pattern: "GET /place/{$}", Who: Anyone, Page: true, Limits: page, Handler: func(w http.ResponseWriter, r *http.Request) { p.missing(w, r) }},
 			{Pattern: "GET /place/{id}/preview.png", Who: Anyone, Page: true, Limits: picture, Handler: p.picture},
-		}
+		}, p.visitRoutes(page, picture)...)
 	})
 }
 
@@ -98,8 +98,12 @@ func (p *placePages) page(w http.ResponseWriter, r *http.Request) {
 		p.s.WriteError(w, r, err)
 		return
 	}
+	p.send(w, r, http.StatusOK, "text/html; charset=utf-8", tagOf(body), body)
+}
+
+func tagOf(body []byte) string {
 	sum := sha256.Sum256(body)
-	p.send(w, r, http.StatusOK, "text/html; charset=utf-8", `"`+hex.EncodeToString(sum[:8])+`"`, body)
+	return `"` + hex.EncodeToString(sum[:8]) + `"`
 }
 
 func (p *placePages) picture(w http.ResponseWriter, r *http.Request) {
@@ -157,12 +161,23 @@ func matches(r *http.Request, tag string) bool {
 
 // send writes an answer. One with a tag may be kept for an hour, as the photos are, and is 304 when the client has it.
 func (p *placePages) send(w http.ResponseWriter, r *http.Request, status int, ctype, tag string, body []byte) {
+	keep := "public, max-age=3600"
+	if tag == "" {
+		keep = "no-store"
+	}
+	p.sendKept(w, r, status, ctype, tag, keep, body)
+}
+
+// sendFresh is send for what must be asked for again each time: 304 while it has not changed.
+func (p *placePages) sendFresh(w http.ResponseWriter, r *http.Request, ctype, tag string, body []byte) {
+	p.sendKept(w, r, http.StatusOK, ctype, tag, "no-cache", body)
+}
+
+func (p *placePages) sendKept(w http.ResponseWriter, r *http.Request, status int, ctype, tag, keep string, body []byte) {
 	h := w.Header()
 	h.Set("Content-Security-Policy", placepages.ContentSecurityPolicy)
-	if tag == "" {
-		h.Set("Cache-Control", "no-store")
-	} else {
-		h.Set("Cache-Control", "public, max-age=3600")
+	h.Set("Cache-Control", keep)
+	if tag != "" {
 		h.Set("ETag", tag)
 		if matches(r, tag) {
 			w.WriteHeader(http.StatusNotModified)

@@ -78,7 +78,7 @@ func TestWords(t *testing.T) {
 		}
 	})
 	t.Run("SV-PLPAGE-02 the description says what and where the place is, begins its about text, never says a thing twice and stays within 200 characters [REQ-03]", func(t *testing.T) {
-		if got, want := find(t, p, "stone-1").Description(), "Milestone, Stoneyford, Lancashire. On the north side of the road, by the gate. One of 245,148 places on Interesting Rocks, a free map and app."; got != want {
+		if got, want := find(t, p, "stone-1").Description(), "Milestone, Stoneyford, Lancashire. On the north side of the road, by the gate. One of 245,148 places on interesting-rocks.org, a free map and app."; got != want {
 			t.Errorf("%q, want %q", got, want)
 		}
 		if got := find(t, p, "unst").Description(); strings.Count(got, "Standing stone") != 1 {

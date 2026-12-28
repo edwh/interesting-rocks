@@ -1087,8 +1087,8 @@ account's id: 404 (the client treats it as done). Tests: SV-PHOTO-12.
 
 ### 18.5 E33 `GET /v1/places/{placeId}/photos`
 
-Device. The place's accepted photos that are not hidden, of accounts neither muted nor the store reviewer's, newest decided
-first, at most 8. A bad place id is 400.
+Device. The place's accepted photos that are not hidden, of accounts neither muted nor the store reviewer's, the most
+recently taken first, at most 8. A bad place id is 400.
 
 ```json
 { "photos": [ { "key": "Jm3x9Qe2kTzA1bC4dE5fGh", "url": "https://rocks.example.org/photos/Jm3x9Qe2kTzA1bC4dE5fGh-d.jpg",

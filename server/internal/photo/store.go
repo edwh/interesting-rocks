@@ -92,14 +92,19 @@ const (
 	qListOwn   = `SELECT ` + cols + ` FROM photos p WHERE p.user_id = ? AND p.seq < ? ORDER BY p.seq DESC LIMIT ?`
 	qListPlace = `SELECT ` + cols + ` FROM photos p WHERE p.user_id = ? AND p.place_id = ? AND p.seq < ? ORDER BY p.seq DESC LIMIT ?`
 	qOfPlace   = `SELECT ` + cols + ` FROM photos p JOIN users u ON u.id = p.user_id WHERE p.place_id = ? AND ` + public +
-		` ORDER BY p.decided_at DESC, p.seq DESC LIMIT ?`
+		` ORDER BY p.taken_day DESC, p.seq DESC LIMIT ?`
 	qPublic = `SELECT ` + cols + ` FROM photos p JOIN users u ON u.id = p.user_id WHERE p.key = ? AND ` + public
+	// A visit's own photo on the page its author shared (server.md section 18): shown before it has been checked, to those
+	// given the link, and gone once it is refused, taken down, removed or hidden by reports.
+	qShared = `SELECT ` + cols + ` FROM photos p JOIN users u ON u.id = p.user_id WHERE p.user_id = ? AND p.id = ? AND p.state IN ('pending','accepted')
+		AND p.hidden = 0 AND u.muted_at IS NULL AND u.sandbox = 0`
 )
 
 func init() {
 	for name, q := range map[string]string{
 		"photo.own_by_id": qOwnByID, "photo.by_seq": qBySeq, "photo.by_key": qByKey, "photo.per_visit": qPerVisit, "photo.day": qDay, "photo.held": qHeld,
 		"photo.used": qUsed, "photo.list_own": qListOwn, "photo.list_place": qListPlace, "photo.of_place": qOfPlace, "photo.public": qPublic,
+		"photo.shared": qShared,
 	} {
 		store.RegisterQuery(name, q)
 	}
@@ -283,8 +288,8 @@ func ListOwn(ctx context.Context, db *store.DB, userID int64, place string, befo
 	return items, next, nil
 }
 
-// OfPlace is what everyone sees of a place (E33): accepted, not hidden, of authors neither muted nor sandbox, newest
-// decided first, at most limit.
+// OfPlace is what everyone sees of a place (E33): accepted, not hidden, of authors neither muted nor sandbox, the most
+// recently taken first (Edward, 28 December 2026: "most recent photo always"), at most limit.
 func OfPlace(ctx context.Context, db *store.DB, place string, limit int) ([]Item, error) {
 	items, err := scanAll(db.R.QueryContext(ctx, qOfPlace, place, limit))
 	if err != nil {
@@ -301,6 +306,19 @@ func Public(ctx context.Context, db *store.DB, key string) (Item, error) {
 	}
 	if err != nil {
 		return Item{}, fmt.Errorf("photo: public: %w", err)
+	}
+	return it, nil
+}
+
+// Shared is the photo a person chose for a visit they shared, by its client id, while it may be shown on that visit's page;
+// ErrNotFound otherwise.
+func Shared(ctx context.Context, db *store.DB, userID int64, id string) (Item, error) {
+	it, err := scan(db.R.QueryRowContext(ctx, qShared, userID, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return Item{}, ErrNotFound
+	}
+	if err != nil {
+		return Item{}, fmt.Errorf("photo: shared: %w", err)
 	}
 	return it, nil
 }

@@ -19,10 +19,11 @@ const ContentSecurityPolicy = "default-src 'none'; style-src 'self' 'unsafe-inli
 type shell struct {
 	PlayURL, IOSURL  string
 	MapPath, MapText string
+	Host             string // what people are told to look for: the address, which finds us, not the name, which does not
 }
 
 func (p *Pages) shell() shell {
-	return shell{PlayURL: p.playURL, IOSURL: AppStoreURL, MapPath: "/map/", MapText: webtext.Get("page.place.missing_map")}
+	return shell{PlayURL: p.playURL, IOSURL: AppStoreURL, MapPath: "/map/", MapText: webtext.Get("page.place.missing_map"), Host: p.host}
 }
 
 type photoView struct {
@@ -184,7 +185,7 @@ dd a{color:var(--ink)}
 
 {{define "top"}}<a class="skip" href="#main">{{t "page.place.skip"}}</a>
 <header class="site-header"><div class="wrap">
-<a class="brand" href="/"><img src="/images/logo-mark.png" width="30" height="30" alt=""> <span>Interesting Rocks</span></a>
+<a class="brand" href="/"><img src="/images/logo-mark.png" width="30" height="30" alt=""> <span>{{.Host}}</span></a>
 <nav aria-label="{{t "page.place.nav"}}"><a href="/map/">{{t "page.place.nav_map"}}</a><a href="/credits/">{{t "page.place.nav_credits"}}</a></nav>
 </div></header>{{end}}
 
@@ -201,10 +202,10 @@ dd a{color:var(--ink)}
 {{define "place"}}<!DOCTYPE html>
 <html lang="en-GB">
 <head>
-<title>{{.Title}} · Interesting Rocks</title>
+<title>{{.Title}} · {{.Host}}</title>
 <meta name="description" content="{{.Description}}">
 <link rel="canonical" href="{{.URL}}">
-<meta property="og:site_name" content="Interesting Rocks">
+<meta property="og:site_name" content="{{.Host}}">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_GB">
 <meta property="og:title" content="{{.Title}}">
@@ -259,7 +260,7 @@ dd a{color:var(--ink)}
 {{define "missing"}}<!DOCTYPE html>
 <html lang="en-GB">
 <head>
-<title>{{t "page.place.missing_title"}} · Interesting Rocks</title>
+<title>{{t "page.place.missing_title"}} · {{.Host}}</title>
 <meta name="robots" content="noindex">
 {{template "head" .}}
 </head>
@@ -278,7 +279,7 @@ dd a{color:var(--ink)}
 {{define "busy"}}<!DOCTYPE html>
 <html lang="en-GB">
 <head>
-<title>{{t "page.place.busy_title"}} · Interesting Rocks</title>
+<title>{{t "page.place.busy_title"}} · {{.Host}}</title>
 <meta name="robots" content="noindex">
 {{template "head" .}}
 </head>

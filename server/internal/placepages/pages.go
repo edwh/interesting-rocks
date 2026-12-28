@@ -90,7 +90,12 @@ func (p *Pages) Version(pl Place, ph *Photo) string {
 // photo, a JPEG; otherwise, or when the photo's file cannot be read, the card with the map, a PNG. The error is ErrBusy
 // when too many are waiting, or the context's.
 func (p *Pages) Picture(ctx context.Context, pl Place, ph *Photo) (body []byte, contentType string, err error) {
-	version := p.Version(pl, ph)
+	return p.drawn(ctx, p.Version(pl, ph), pl, ph != nil, func(z *painter) error { return z.onPhoto(ctx, pl, *ph, p.host) })
+}
+
+// drawn gives the picture kept under version, or draws it when its turn comes: with onPhoto when there is a photo, as a
+// JPEG, else the place's card, a PNG.
+func (p *Pages) drawn(ctx context.Context, version string, pl Place, photo bool, onPhoto func(*painter) error) (body []byte, contentType string, err error) {
 	if m, ok := p.made.get(version); ok {
 		return m.body, m.contentType, nil
 	}
@@ -112,8 +117,8 @@ func (p *Pages) Picture(ctx context.Context, pl Place, ph *Photo) (body []byte, 
 	if p.painter == nil {
 		p.painter = newPainter()
 	}
-	if ph != nil {
-		switch err := p.painter.onPhoto(ctx, pl, *ph, p.host); {
+	if photo {
+		switch err := onPhoto(p.painter); {
 		case err == nil:
 			if body, err = p.painter.jpeg(); err != nil {
 				return nil, "", err

@@ -56,6 +56,7 @@ func TestMovePlacesCommand(t *testing.T) {
 		visit := `INSERT INTO reports(id, user_id, place_id, layer, day, outcome, band, body, body_hash, created_at) VALUES `
 		exec(visit + `('a', 1, 'nhle-1000001', 'milestones', '2026-12-20', 'found', 'at', '{}', x'00', 1), ('b', 1, 'osm-n1', 'milestones', '2026-12-20', 'found', 'at', '{}', x'00', 1), ('c', 1, 'other', 'milestones', '2026-12-20', 'found', 'at', '{}', x'00', 1)`)
 		exec(`INSERT INTO corrections(part, place_id, layer, place_name, kind, payload, day, decided_at) VALUES ('gone', 'osm-n1', 'milestones', 'P', 'gone', '{}', '2026-12-08', 1)`)
+		exec(`INSERT INTO visit_shares(key, user_id, place_id, day, credit, words, created_at) VALUES ('k', 1, 'osm-n1', '2026-12-20', '', '', 1)`)
 		exec(`INSERT INTO place_status(place_id, seq, removed, body, changed_at) VALUES ('nhle-1000001', 1, 0, '{"found":{"n":1,"last":"2026-12-20"},"day":"2026-12-20"}', 1)`)
 		places := `SELECT group_concat(place_id, ' ') FROM (SELECT place_id FROM reports ORDER BY id)`
 
@@ -65,7 +66,7 @@ func TestMovePlacesCommand(t *testing.T) {
 		if got := str(places); got != "nhle-1000001 osm-n1 other" {
 			t.Fatalf("the dry run moved something: %s", got)
 		}
-		if code := do(file); code != 0 || strings.Count(out.String(), "\n") != 3 {
+		if code := do(file); code != 0 || strings.Count(out.String(), "\n") != 4 {
 			t.Fatalf("move: %d %s %s", code, out.String(), errb.String())
 		}
 		if got := str(places); got != "mss-ch_chwa03 mss-ch_chwa04 other" {
@@ -73,6 +74,9 @@ func TestMovePlacesCommand(t *testing.T) {
 		}
 		if got := str(`SELECT place_id FROM corrections`); got != "mss-ch_chwa04" {
 			t.Fatalf("the correction is at %s", got)
+		}
+		if got := str(`SELECT place_id FROM visit_shares`); got != "mss-ch_chwa04" {
+			t.Fatalf("the shared visit is at %s", got)
 		}
 		if got := str(`SELECT removed || ' ' || body FROM place_status WHERE place_id = 'nhle-1000001'`); got != "1 {}" {
 			t.Fatalf("the old id's status: %s", got)

@@ -21,10 +21,14 @@ export const SERVER_TEXT = join(ROOT, 'server', 'internal', 'webtext', 'en-GB.js
 // reviewer, so that one key says what the reviewer chose and what the sender is told (ux.md, the photo words).
 // place_mine.reason.* are the same for a new place not accepted or taken off the map (ux.md, the words for new places).
 // comment.reason.* are the same for a comment not used (ux.md, S-08's comment words; comments.md 7).
+// log.cond.* and log.needs.* are the app's words for what a visitor found; a shared visit's page says them (server.md section 18).
 // card.fact.*, card.src.*, card.data, card.society.* and filters.access_* are the place card's own words for a place's facts,
 // sources and credits; a place's page on the website shows the same ones (server.md section 17).
 export const SERVER_PREFIXES = [
-  'mail.', 'page.', 'photo.reason.', 'place_mine.reason.', 'comment.reason.', 'card.fact.', 'card.src.', 'card.data', 'card.society.', 'filters.access_',
+  'mail.', 'page.', 'photo.reason.', 'place_mine.reason.', 'comment.reason.',
+  'log.cond.good', 'log.cond.fair', 'log.cond.poor', 'log.cond.very_poor',
+  'log.needs.repair', 'log.needs.clean', 'log.needs.vegetation', 'log.needs.safety', 'log.needs.path', 'log.needs.signage',
+  'card.fact.', 'card.src.', 'card.data', 'card.society.', 'filters.access_',
 ]
 
 /** The catalogue keys the server needs, in catalogue order. */

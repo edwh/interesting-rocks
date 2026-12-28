@@ -3574,7 +3574,7 @@ recruitment method", "Need to be able to share visit later too", "Image where ad
  [                                                  ]
  [ On the verge opposite the inn.                   ]
  [                                                  ]
- [ Found with Interesting Rocks, a free app and ... ]
+ [ Found with interesting-rocks.org, a free app... ]
  [ https://interesting-rocks.org/place/...          ]
  Facebook leaves out words sent from other apps, so
  yours are copied too: paste them into your post.
@@ -3592,7 +3592,7 @@ note that a visit is saved (S-12a). Not for a place that has left the map, nor f
 | `where` | {place}. Grid reference {grid} |
 | `grid` | Grid reference {grid} |
 | `society` | Details: {society}, record {id}. |
-| `found` | Found with Interesting Rocks, a free app and map of Britain's odd corners, from milestones to holy wells. Come and add your own visits: |
+| `found` | Found with interesting-rocks.org, a free app and map of Britain's odd corners, from milestones to holy wells. Come and add your own visits: |
 | `label` | Your text |
 | `photo` | Send photo {n} |
 | `photo_single` | Your photo goes with it. Tap it to leave it out. |
@@ -4351,7 +4351,7 @@ server.md's.
 | `page.export.notes` | Everything our server holds about your account: your email address, your devices, the places you marked, what you sent, and the photos and comments you reported. A report, photo or place includes where it was made, unless you left it out. |
 | `page.home.title` | Interesting Rocks |
 | `page.place.near` | near {place} |
-| `page.place.og_site` | One of {n} places on Interesting Rocks, a free map and app. |
+| `page.place.og_site` | One of {n} places on interesting-rocks.org, a free map and app. |
 | `page.place.card_alt` | {name}, with a small map showing where it is. |
 | `page.place.photo_alt` | {name}: photo by {credit} |
 | `page.place.photo_credit` | Photo: {credit}, {licence} |
@@ -4365,7 +4365,7 @@ server.md's.
 | `page.place.map_alt` | A small map of Britain and Ireland, with a pin where the place is. |
 | `page.place.geograph` | See a photo of it on Geograph |
 | `page.place.society_credit` | Data © {society} |
-| `page.place.what_head` | What is Interesting Rocks? |
+| `page.place.what_head` | What is interesting-rocks.org? |
 | `page.place.what_body` | It's a free map of {n} interesting places in Britain, from milestones and standing stones to holy wells and follies. The app shows what's near you, keeps a list of where you've been, and can buzz when you walk close to a place. |
 | `page.place.get_apple` | Download on the App Store |
 | `page.place.get_google` | Get it on Google Play |
@@ -4379,6 +4379,14 @@ server.md's.
 | `page.place.foot_support` | Help and support |
 | `page.place.foot_privacy` | Privacy |
 | `page.place.foot_marks` | App Store is a service mark of Apple Inc. Google Play and the Google Play logo are trademarks of Google LLC. |
+| `page.visit.who` | {name} visited |
+| `page.visit.visited` | Visited |
+| `page.visit.og_site` | Shared from interesting-rocks.org, a free app and map of Britain's odd corners. |
+| `page.visit.condition` | Condition: {condition} |
+| `page.visit.place` | More about this place |
+| `page.visit.what_head` | What's near you? |
+| `page.visit.missing_title` | This visit isn't shared any more |
+| `page.visit.missing_body` | The person who shared it may have taken it down, or there may be a mistake in the link. |
 | `list.partial` | Showing the {n} places nearest the middle of the map. |
 | `card.seen.osm_link` | see the map entry |
 
@@ -4409,6 +4417,12 @@ app's `comment_flag.*`); its text flags reuse `page.review.flags` and `page.revi
 The reasons the reviewer chooses from when a comment is not used are the app's own `comment.reason.*` (S-08), the words
 its writer reads ("It was not used because {reason}."), as for photos and places: one key, so the reviewer chooses
 exactly what the writer will be told.
+
+The words for a shared visit (server.md section 18): `page.visit.*` are the page at `/visit/<key>`. `who` (or `visited`, for
+somebody who gives no name) runs on into the place's name, which is the heading under it and the rest of the title; `og_site` ends
+the description shown with the link. `condition` is a small line under the person's words, with the app's own `log.cond.*` in lower
+case and then `log.needs.*` for each thing the visitor ticked. People are told `interesting-rocks.org`, not "Interesting Rocks", on this page and on a
+place's page: a search for the name does not find the website yet (Edward, 28 December 2026).
 
 The words for a place's page (server.md section 17): `page.place.*` are the page at `/place/<id>` that a shared link
 opens, and the picture shown with the link on Facebook, WhatsApp and the like. The page's job is to bring people in, so

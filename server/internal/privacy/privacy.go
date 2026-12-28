@@ -24,6 +24,7 @@ import (
 	proposals "interestingrocks/internal/places"
 	"interestingrocks/internal/store"
 	"interestingrocks/internal/tokens"
+	"interestingrocks/internal/visits"
 	"interestingrocks/internal/webtext"
 )
 
@@ -826,6 +827,15 @@ func WriteExport(ctx context.Context, r *sql.DB, userID int64, now time.Time, op
 			j.val(it.Export())
 		}
 		j.raw("]")
+	}
+
+	// sharedVisits: only when the account shares any (server.md section 18)
+	shared, err := visits.AllOwn(ctx, tx, userID, opts.PublicURL)
+	if err != nil {
+		return fmt.Errorf("export shared visits: %w", err)
+	}
+	if len(shared) > 0 {
+		j.field(false, "sharedVisits", shared)
 	}
 
 	// reports of photos and of comments made from the account's devices (finding P7 of the review of 10 December

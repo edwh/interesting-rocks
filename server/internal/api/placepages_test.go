@@ -71,10 +71,10 @@ func TestPlacePages(t *testing.T) {
 		m := metaOf(r.Raw)
 		image := regexp.MustCompile(`^` + regexp.QuoteMeta(site) + `/place/plaques-1201/preview\.png\?v=[0-9a-f]{12}$`)
 		for k, want := range map[string]string{
-			"og:title": "Blue plaque, Ada Lovelace, St James's Square, London", "og:url": site + "/place/plaques-1201", "og:site_name": "Interesting Rocks",
+			"og:title": "Blue plaque, Ada Lovelace, St James's Square, London", "og:url": site + "/place/plaques-1201", "og:site_name": "rocks.example.org",
 			"og:image:width": "1200", "og:image:height": "630", "og:image:type": "image/png", "og:image:alt": "Blue plaque, Ada Lovelace, with a small map showing where it is.",
 			"twitter:card": "summary_large_image", "twitter:title": m["og:title"], "twitter:image": m["og:image"], "twitter:description": m["og:description"], "description": m["og:description"],
-			"og:description": "Plaque, St James's Square, London. On the front of the house. One of 245,148 places on Interesting Rocks, a free map and app.",
+			"og:description": "Plaque, St James's Square, London. On the front of the house. One of 245,148 places on interesting-rocks.org, a free map and app.",
 		} {
 			if m[k] != want {
 				t.Errorf("%s: %q, want %q", k, m[k], want)

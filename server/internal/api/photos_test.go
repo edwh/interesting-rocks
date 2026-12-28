@@ -690,21 +690,25 @@ func TestPhotos_Public(t *testing.T) {
 		}
 	})
 
-	t.Run("SV-PHOTO-10 E33: accepted only, newest decided first, at most 8, no position, id or email; author is not the review handle [REQ-22, REQ-14]", func(t *testing.T) {
+	t.Run("SV-PHOTO-10 E33: accepted only, the most recently taken first whenever each was checked, at most 8, no position, id or email; author is not the review handle [REQ-22, REQ-14]", func(t *testing.T) {
 		h := photosOn(t)
 		d := rkAccount(h, alice)
 		e := rkAccount(h, bob)
 		file := plainJPEG(t)
 		var keys []string
 		for i := 1; i <= 10; i++ {
-			keys = append(keys, photoOf(t, upload(h, d.Token, photoRec(i, file), file))["key"].(string))
+			rec := photoRec(i, file)
+			if i == 9 {
+				rec["takenDay"] = "2026-12-07" // the day before the others, and checked last of all
+			}
+			keys = append(keys, photoOf(t, upload(h, d.Token, rec, file))["key"].(string))
 		}
 		bk := photoOf(t, upload(h, e.Token, photoRec(1, file), file))["key"].(string)
 		base := h.Clock.Now()
 		for i, k := range keys[:9] {
 			setState(h, k, "accepted", base.Add(time.Duration(i)*time.Minute))
 		}
-		setState(h, bk, "accepted", base.Add(time.Hour))
+		setState(h, bk, "accepted", base.Add(-time.Hour)) // checked before all of them
 		r := h.Do("GET", "/v1/places/plaques-1201/photos", d.Token, nil)
 		if r.Status != 200 {
 			t.Fatalf("%d %s", r.Status, r.Raw)
@@ -717,7 +721,7 @@ func TestPhotos_Public(t *testing.T) {
 		if len(body.Photos) != 8 || body.Day != "2026-12-08" {
 			t.Fatalf("%d photos, day %q", len(body.Photos), body.Day)
 		}
-		want := []string{bk, keys[8], keys[7], keys[6], keys[5], keys[4], keys[3], keys[2]}
+		want := []string{bk, keys[7], keys[6], keys[5], keys[4], keys[3], keys[2], keys[1]}
 		for i, p := range body.Photos {
 			if p["key"] != want[i] {
 				t.Errorf("place %d is %v, want %s", i, p["key"], want[i])

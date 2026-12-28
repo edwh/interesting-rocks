@@ -22,7 +22,7 @@ import (
 //
 // When the place data gives a place another id (a listed milestone that is now the Milestone Society's record), the
 // phones move the person's marks by the data's aliases (docs/app/design/data.md, reconcile). This does the same for what
-// the server holds about the place: visit reports, photos, comments and corrections go to the new id and both places'
+// the server holds about the place: visit reports, photos, comments, corrections and shared visits go to the new id and both places'
 // public status is worked out again. The file is the data build's alias file: a JSON object of old id to new id. Marks
 // (sync_items) are left alone: each phone moves its own and sends the change.
 //
@@ -35,7 +35,7 @@ func init() {
 const movePlacesUsage = "usage: rocks-server move-places <file of {\"old-id\": \"new-id\"}> [--dry]"
 
 // placeTables hold a place's id in the column place_id.
-var placeTables = []string{"reports", "photos", "comments", "corrections"}
+var placeTables = []string{"reports", "photos", "comments", "corrections", "visit_shares"}
 
 func movePlacesCommand(ctx context.Context, cfg *config.Config, args []string, _ func(string) string, stdout, stderr io.Writer) int {
 	dry := len(args) == 2 && args[1] == "--dry"
