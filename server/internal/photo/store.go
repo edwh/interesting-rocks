@@ -96,8 +96,9 @@ const (
 	qPublic = `SELECT ` + cols + ` FROM photos p JOIN users u ON u.id = p.user_id WHERE p.key = ? AND ` + public
 	// A visit's own photo on the page its author shared (server.md section 18): shown before it has been checked, to those
 	// given the link, and gone once it is refused, taken down, removed or hidden by reports.
-	qShared = `SELECT ` + cols + ` FROM photos p JOIN users u ON u.id = p.user_id WHERE p.user_id = ? AND p.id = ? AND p.state IN ('pending','accepted')
-		AND p.hidden = 0 AND u.muted_at IS NULL AND u.sandbox = 0`
+	// The one the person chose comes first; without it, the newest they have sent of that visit since.
+	qShared = `SELECT ` + cols + ` FROM photos p JOIN users u ON u.id = p.user_id WHERE p.user_id = ?1 AND (p.id = ?2 OR p.place_id = ?3 AND p.taken_day >= ?4)
+		AND p.state IN ('pending','accepted') AND p.hidden = 0 AND u.muted_at IS NULL AND u.sandbox = 0 ORDER BY p.id = ?2 DESC, p.seq DESC LIMIT 1`
 )
 
 func init() {
@@ -310,10 +311,10 @@ func Public(ctx context.Context, db *store.DB, key string) (Item, error) {
 	return it, nil
 }
 
-// Shared is the photo a person chose for a visit they shared, by its client id, while it may be shown on that visit's page;
-// ErrNotFound otherwise.
-func Shared(ctx context.Context, db *store.DB, userID int64, id string) (Item, error) {
-	it, err := scan(db.R.QueryRowContext(ctx, qShared, userID, id))
+// Shared is the photo for the page of a visit a person shared: the one they chose, by its client id, while it may be shown,
+// else their newest of that place from the visit's day on; ErrNotFound when there is none.
+func Shared(ctx context.Context, db *store.DB, userID int64, id, place, day string) (Item, error) {
+	it, err := scan(db.R.QueryRowContext(ctx, qShared, userID, id, place, day))
 	if errors.Is(err, sql.ErrNoRows) {
 		return Item{}, ErrNotFound
 	}

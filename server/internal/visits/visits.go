@@ -27,7 +27,8 @@ type Share struct {
 	Report  string // the client id of the visit's report, "" for none
 
 	// The name and the words. Make takes them only for a visit shared by hand (visit-share make); otherwise ByKey gives the
-	// comment's, while the comment may be shown, and the name is the photo's when there is no comment.
+	// comment's, while the comment may be shown, and the name is the photo's when there is no comment. A comment written since
+	// the visit was shared takes the place of one that is gone, so an edited visit shows what it says now.
 	Credit string
 	Words  string
 
@@ -52,8 +53,11 @@ const (
 			COALESCE(v.report_id, ''), COALESCE(v.comment_id, ''), COALESCE(r.condition, ''), COALESCE(r.needs, ''),
 			EXISTS (SELECT 1 FROM sync_items s WHERE s.user_id = v.user_id AND s.kind = 'visited' AND s.place_id = v.place_id AND s.present = 0)
 		FROM visit_shares v JOIN users u ON u.id = v.user_id
-		LEFT JOIN reports r ON r.user_id = v.user_id AND r.id = v.report_id AND r.status = 'active'
-		LEFT JOIN comments c ON c.user_id = v.user_id AND c.id = v.comment_id AND c.state IN ('pending','accepted') AND c.hidden = 0
+		-- An edited visit has another report and another comment than the ones named when it was shared: the newest that stand.
+		LEFT JOIN reports r ON r.seq = (SELECT x.seq FROM reports x WHERE x.user_id = v.user_id AND x.status = 'active' AND x.outcome = 'found'
+			AND (x.id = v.report_id OR x.place_id = v.place_id AND x.day = v.day) ORDER BY (x.condition IS NOT NULL OR x.needs <> '') DESC, x.seq DESC LIMIT 1)
+		LEFT JOIN comments c ON c.seq = (SELECT x.seq FROM comments x WHERE x.user_id = v.user_id AND x.state IN ('pending','accepted') AND x.hidden = 0
+			AND (x.id = v.comment_id OR x.place_id = v.place_id AND x.day >= v.day) ORDER BY x.id = v.comment_id DESC, x.seq DESC LIMIT 1)
 		WHERE v.key = ? AND u.muted_at IS NULL AND u.sandbox = 0`
 	qMarked = `SELECT EXISTS (SELECT 1 FROM sync_items WHERE user_id = ? AND kind = 'visited' AND place_id = ? AND present = 1)`
 )

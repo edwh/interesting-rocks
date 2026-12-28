@@ -355,3 +355,71 @@ func TestVisitShare(t *testing.T) {
 		}
 	})
 }
+
+func TestVisitShareEdited(t *testing.T) {
+	t.Run("SV-VISIT-09 a visit edited after it was shared shows what it says now: the new comment, the new photo and the new condition take the place of those that are gone; a photo left out on purpose stays out [REQ-22]", func(t *testing.T) {
+		anyAge(t)
+		h, _ := placePagesOn(t, map[string]string{"COMMENTS_ENABLED": "1"})
+		h.Clock.Set(time.UnixMilli(readCommentFx(t).NowMs))
+		d := rkAccount(h, alice)
+		report := func(condition string) rep {
+			r := rkRep("plaques-1201", "plaques").with("condition", condition)
+			rkPost(t, h, d, r, 201)
+			return r
+		}
+		first := report("good")
+		k1 := uploadKey(t, h, d, 1)
+		c1 := commentOf(t, postComment(h, d.Token, commentRec(t, 1, "placeId", "plaques-1201", "text", "As I first wrote it.")))
+		share := func(kv ...any) string {
+			b := map[string]any{"placeId": "plaques-1201", "day": "2026-12-08"}
+			for i := 0; i+1 < len(kv); i += 2 {
+				b[kv[i].(string)] = kv[i+1]
+			}
+			r := h.Do("POST", "/v1/visits/share", d.Token, b)
+			if r.Status != 200 {
+				t.Fatalf("%d %s", r.Status, r.Raw)
+			}
+			return "/visit/" + r.Str("key")
+		}
+		path := share("report", first.id(), "photo", photoID(1), "comment", commentID(1))
+		get := func() string {
+			h.Clock.Advance(time.Minute)
+			return html.UnescapeString(string(h.Do("GET", path, "", nil).Raw))
+		}
+		before := metaOf([]byte(get()))["og:image"]
+		if p := get(); !strings.Contains(p, "As I first wrote it.") || !strings.Contains(p, "Condition: good") || !strings.Contains(p, "photo.jpg") {
+			t.Fatal("as shared, something is missing")
+		}
+		// as the app edits: the new one is sent, then the old one goes
+		second := report("fair")
+		h.Do("DELETE", "/v1/reports/"+first.id(), d.Token, nil)
+		postComment(h, d.Token, commentRec(t, 2, "placeId", "plaques-1201", "text", "Better words."))
+		h.Do("DELETE", "/v1/comments/"+commentID(1), d.Token, nil)
+		k2 := uploadKey(t, h, d, 2)
+		h.Do("DELETE", "/v1/photos/"+photoID(1), d.Token, nil)
+		p := get()
+		if !strings.Contains(p, "<blockquote>Better words.</blockquote>") || !strings.Contains(p, "Condition: fair") || !strings.Contains(p, "photo.jpg") {
+			t.Errorf("edited: %v %v %v", strings.Contains(p, "Better words."), strings.Contains(p, "Condition: fair"), strings.Contains(p, "photo.jpg"))
+		}
+		if after := metaOf([]byte(p))["og:image"]; after == before {
+			t.Error("the preview's address is the same, so Facebook would keep the old picture")
+		}
+		// a visit logged again with nothing said does not wipe out the condition
+		rkPost(t, h, d, rkRep("plaques-1201", "plaques"), 201)
+		if !strings.Contains(get(), "Condition: fair") {
+			t.Error("a bare report took the condition away")
+		}
+		_ = second
+		if share() != path {
+			t.Fatal("another address")
+		}
+		if strings.Contains(get(), "photo.jpg") {
+			t.Error("the photo was left out when the visit was shared again, and it shows")
+		}
+		for _, k := range []string{k1, k2, c1["key"].(string)} {
+			if strings.Contains(p, k) {
+				t.Error("a key of the photo or the comment is in the page")
+			}
+		}
+	})
+}

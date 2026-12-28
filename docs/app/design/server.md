@@ -1174,12 +1174,14 @@ time (`no-cache`, with an `ETag`), so nothing outlives a removal on our side; co
 
 **Making and ending one.** The app asks for the address when the person taps Share (E54, api.md section 21) and names the photo
 and the comment by their ids, so the page holds nothing that does not also go through the review; the name is the comment's or
-the photo's. The page is not shown while the person has the place off their visited list. `visits.Make` gives a visit (a person, a place and a day) one address and keeps it when the visit is
+the photo's. A visit edited later shows what it says now: where the report, the comment or the photo that was named is gone,
+the person's newest of that visit takes its place (`visits.ByKey`, `photo.Shared`). The page is not shown while the person has
+the place off their visited list. `visits.Make` gives a visit (a person, a place and a day) one address and keeps it when the visit is
 shared again with other words. `rocks-server visit-share make <report number>` does it for a person who asks, with the newest
 photo of that visit, the name on the photo and the note; `visit-share remove <key>` takes one down, for its author or because
 of what is on it. It goes with the account, moves with `move-places`, and is in the person's download as `sharedVisits`.
 
-Tests: SV-VISIT-01 to 08 (through the server), SV-CMD-42 (the command), SV-PRIV-20 (the download).
+Tests: SV-VISIT-01 to 09 (through the server), SV-CMD-42 (the command), SV-PRIV-20 (the download).
 
 ## Tests
 

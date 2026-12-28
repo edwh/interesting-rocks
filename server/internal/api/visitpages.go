@@ -106,7 +106,7 @@ func (p *placePages) visitOf(w http.ResponseWriter, r *http.Request) (pl placepa
 	v = placepages.Visit{Key: share.Key, Day: share.Day, Who: share.Credit, Words: share.Words, Condition: share.Condition, Needs: share.Needs}
 	if err == nil && share.PhotoID != "" && p.s.Cfg.PhotosEnabled {
 		var it photo.Item
-		switch it, err = photo.Shared(ctx, p.s.DB, share.UserID, share.PhotoID); {
+		switch it, err = photo.Shared(ctx, p.s.DB, share.UserID, share.PhotoID, share.PlaceID, share.Day); {
 		case err == nil:
 			file = p.s.photoFiles().Path(it.Key, "d")
 			v.Photo = &placepages.Photo{Key: it.Key, Credit: it.Credit, Licence: it.Licence, W: it.W, H: it.H,
