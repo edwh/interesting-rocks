@@ -60,7 +60,8 @@ const props = withDefaults(
     /**
      * `visit`: the "Add more info" step after Mark as visited (decision I-70). The visit is found and its day is the mark's,
      * so neither is asked; nothing entered, the one button is Skip, which still sends the visit.
-     * `edit`: the lower part of "Edit my visit" (S-12b), under the date, the photos and the comment; the one button is Save.
+     * `edit`: the lower part of "Edit my visit" (S-12b), under the date, the photos and the comment; the button is the page's,
+     * which calls `send`.
      */
     flow?: 'report' | 'visit' | 'edit'
     /** The visit flow has photos to send with it: "Your photos are sent either way". */
@@ -231,6 +232,7 @@ async function onSend(): Promise<void> {
   if (d.value.details.some((x) => x.field !== 'position' && x.text.trim() === '')) return
   emit('send')
 }
+defineExpose({ send: onSend })
 const id = (s: string): string => `${uid}-${s}`
 function isEmptyBeyondOutcome(x: ReportDraft): boolean {
   return isDraftEmpty({ ...x, outcome: null })
@@ -404,24 +406,26 @@ function isEmptyBeyondOutcome(x: ReportDraft): boolean {
       </label>
     </template>
 
-    <div class="foot" :class="{ stay: editing }">
+    <div v-if="!editing || publicWarn || hint.hint" class="foot">
       <p v-if="publicWarn" class="small" data-testid="log-public-warn">{{ t('log.public_warn') }}</p>
       <p v-if="hint.hint" class="small" data-testid="log-hint">{{ t(hint.hint) }}</p>
-      <p v-if="error" class="warn" role="alert" data-testid="log-error">{{ error }}</p>
-      <button v-if="skip" type="button" class="secondary" data-testid="log-skip" :disabled="busy" @click="emit('send')">
-        {{ busy ? t('log.sending') : t('visit.skip') }}
-      </button>
-      <button
-        v-else
-        type="button"
-        class="primary"
-        data-testid="log-send"
-        :disabled="busy || noteOver"
-        :aria-disabled="d.outcome === null"
-        @click="onSend"
-      >
-        {{ busy ? t('log.sending') : editing ? t('visit.edit.save') : t(hint.button) }}
-      </button>
+      <template v-if="!editing">
+        <p v-if="error" class="warn" role="alert" data-testid="log-error">{{ error }}</p>
+        <button v-if="skip" type="button" class="secondary" data-testid="log-skip" :disabled="busy" @click="emit('send')">
+          {{ busy ? t('log.sending') : t('visit.skip') }}
+        </button>
+        <button
+          v-else
+          type="button"
+          class="primary"
+          data-testid="log-send"
+          :disabled="busy || noteOver"
+          :aria-disabled="d.outcome === null"
+          @click="onSend"
+        >
+          {{ busy ? t('log.sending') : t(hint.button) }}
+        </button>
+      </template>
     </div>
   </div>
 </template>
@@ -458,8 +462,6 @@ function isEmptyBeyondOutcome(x: ReportDraft): boolean {
   color: var(--ink); font: inherit;
 }
 .foot { margin-top: var(--s-5); padding-top: var(--s-3); border-top: 1px solid var(--rule); }
-/* On a page this long Save is always in sight. */
-.foot.stay { position: sticky; bottom: 0; padding-bottom: var(--s-3); background: var(--panel); }
 .primary {
   width: 100%; min-height: var(--target); border: 0; border-radius: var(--r-ctl); background: var(--ink); color: var(--panel); font: inherit;
   font-weight: 600;

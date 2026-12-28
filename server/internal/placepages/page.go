@@ -252,7 +252,6 @@ dd a{color:var(--ink)}
 
 {{define "foot"}}<footer class="site-footer"><div class="wrap">
 <nav aria-label="{{t "page.place.foot_nav"}}"><a href="/map/">{{t "page.place.nav_map"}}</a><a href="/credits/">{{t "page.place.foot_credits"}}</a><a href="/support/">{{t "page.place.foot_support"}}</a><a href="/privacy">{{t "page.place.foot_privacy"}}</a></nav>
-<p>{{t "page.place.foot_marks"}}</p>
 </div></footer>{{end}}
 
 {{define "geo"}}<a class="pic" href="{{.Page}}" rel="noopener"><img src="{{.Src}}" alt="{{.Alt}}"{{if .W}} width="{{.W}}" height="{{.H}}"{{end}} referrerpolicy="origin" crossorigin="anonymous" style="image-orientation:none"></a><figcaption>{{.Credit}}</figcaption>{{end}}

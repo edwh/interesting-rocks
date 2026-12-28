@@ -83,7 +83,9 @@ describe('Edit my visit (ux.md S-12b)', () => {
     expect(value(w, 'comment-add-text')).toBe('Best at low sun.')
     expect(checked(w, 'log-cond-fair')).toBe(true)
     for (const gone of ['log-outcome', 'log-when', 'log-fix-row', 'visit-next', 'visit-skip', 'log-skip', 'log-row-note']) expect(w.find(`[data-testid=${gone}]`).exists(), gone).toBe(false)
-    expect(w.get('[data-testid=log-send]').text()).toBe(t('visit.edit.save'))
+    // Save is the page's own, always in sight at its foot, and the only one
+    expect(w.findAll('[data-testid=log-send]')).toHaveLength(1)
+    expect(w.get('.full-foot [data-testid=log-send]').text()).toBe(t('visit.edit.save'))
   })
 
   it('CT-EDITV-02 Save with nothing changed sends nothing, and leaving then asks nothing [REQ-08]', async () => {
@@ -93,7 +95,9 @@ describe('Edit my visit (ux.md S-12b)', () => {
     expect([env.server.createCalls.length, env.server.withdrawCalls.length]).toEqual([1, 0])
     expect(await comments(env)).toEqual(['Best at low sun.'])
     expect(w.emitted('close')).toHaveLength(1)
+    expect(useUiStore().toasts.map((x) => x.text)).toEqual([t('visit.edit.saved')])
     const again = await edit(env)
+    expect(useUiStore().toasts).toEqual([])
     await again.get('[data-testid=layer-back]').trigger('click')
     await settle()
     expect(useUiStore().dialog).toBeNull()

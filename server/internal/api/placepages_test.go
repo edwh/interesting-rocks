@@ -89,7 +89,7 @@ func TestPlacePages(t *testing.T) {
 			t.Errorf("og:image %q", m["og:image"])
 		}
 		page := string(r.Raw)
-		for _, want := range []string{`<link rel="canonical" href="` + site + `/place/plaques-1201">`, `href="/map/#plaques-1201"`, "See it on the map", "245,148 interesting places",
+		for _, want := range []string{`<link rel="canonical" href="` + site + `/place/plaques-1201">`, `href="/map/#plaques-1201"`, "See it on the map", "Interesting Rocks is a free map of 245,148 places in Britain",
 			"https://apps.apple.com/", "https://play.google.com/store/apps/details?id=io.github.edwh.interestingrocks", "Data: © OpenStreetMap contributors (ODbL)", `<html lang="en-GB">`} {
 			if !strings.Contains(page, want) {
 				t.Errorf("no %q", want)

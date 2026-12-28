@@ -1172,7 +1172,7 @@ state, its explanation and Remove. The same state words are used in My reports (
 | `state.expired` | Not checked in time |
 | `state.taken_down` | Taken down after a report |
 | `explain.waiting` | It will be sent when you're online. |
-| `explain.pending` | The person who looks after the map checks every photo before anyone else sees it. |
+| `explain.pending` | The person who looks after the map checks every photo before it's shown on the place. |
 | `explain.accepted` | Everyone can see it on this place, credited to {name}. |
 | `explain.rejected` | It wasn't used because {reason}. Only you can see this. |
 | `explain.failed` | The server couldn't use this photo: {reason}. |
@@ -1299,7 +1299,7 @@ comment's row in My reports (S-13). Words:
 | `state.expired` | Not checked in time |
 | `state.taken_down` | Taken down after a report |
 | `explain.waiting` | It will be sent when you're online. |
-| `explain.pending` | The person who looks after the map checks every comment before anyone else sees it. |
+| `explain.pending` | The person who looks after the map checks every comment before it's shown on the place. |
 | `explain.accepted` | Everyone can see it on this place, credited to {name}. |
 | `explain.rejected` | It wasn't used because {reason}. Only you can see this. |
 | `explain.expired` | Nobody checked it within 90 days. Only you can see this. |
@@ -3500,12 +3500,12 @@ comment.
 |---|---|
 | `title` | Add a comment |
 | `placeholder` | What it's like now, how to find it, what to look out for… |
-| `hint` | It's checked before anyone else sees it. Leave out names, phone numbers, and email or web addresses. |
+| `hint` | It's checked before it's shown on the place. Leave out names, phone numbers, and email or web addresses. |
 | `left` | {n} left |
 | `over` | {n} too many |
 | `short` | Please write a bit more. |
 | `public` | If it's used, everyone will see it on this place with your name ({name}) and the date, under CC BY-SA 4.0. |
-| `saved` | Comment saved. It will be checked before anyone else sees it. |
+| `saved` | Comment saved. It will be checked before it's shown on the place. |
 | `saved_offline` | Comment saved. It will be sent when you have a connection. |
 | `discard_title` | Throw this comment away? |
 | `discard_body` | You haven't sent it yet. Your visit is saved either way. |
@@ -3524,7 +3524,7 @@ comment.
 | key (prefix `comment_agree.`) | text |
 |---|---|
 | `title` | Before your first comment |
-| `check` | Every comment is checked by the person who looks after the map before anyone else sees it. |
+| `check` | Every comment is checked by the person who looks after the map before it's shown on the place. If you share your visit, people with the link can see your comment straight away. |
 | `licence` | If your comment is used, everyone will see it on the place with your name and the date, under the licence "Creative Commons Attribution-ShareAlike 4.0" (CC BY-SA 4.0). |
 | `means` | Anyone can then copy and use it, as long as they credit you and share what they make from it under the same licence. This can't be undone for copies already made. |
 | `remove` | You can remove your comment from Interesting Rocks at any time. |
@@ -4419,7 +4419,7 @@ server.md's.
 | `page.place.geo_text` | From the photo's description on Geograph |
 | `page.place.society_credit` | Data © {society} |
 | `page.place.what_head` | What is interesting-rocks.org? |
-| `page.place.what_body` | It's a free map of {n} interesting places in Britain, from milestones and standing stones to holy wells and follies. The app shows what's near you, keeps a list of where you've been, and can buzz when you walk close to a place. |
+| `page.place.what_body` | Interesting Rocks is a free map of {n} places in Britain, from milestones and standing stones to holy wells and follies. The app shows what's near you, keeps a list of where you've been, and can buzz when you walk close to a place. |
 | `page.place.get_apple` | Download on the App Store |
 | `page.place.get_google` | Get it on Google Play |
 | `page.place.missing_title` | We couldn't find that place |
@@ -4431,7 +4431,6 @@ server.md's.
 | `page.place.foot_credits` | Credits and licences |
 | `page.place.foot_support` | Help and support |
 | `page.place.foot_privacy` | Privacy |
-| `page.place.foot_marks` | App Store is a service mark of Apple Inc. Google Play and the Google Play logo are trademarks of Google LLC. |
 | `page.visit.who` | {name} visited |
 | `page.visit.visited` | Visited |
 | `page.visit.og_site` | Shared from interesting-rocks.org, a free app and map of Britain's odd corners. |

@@ -624,6 +624,8 @@ async function onClose(): Promise<void> {
 
 let unguard: (() => void) | null = null
 onMounted(() => {
+  // What was said when the visit was last saved would lie over the button here.
+  if (editing.value) for (const x of ui.toasts.filter((y) => y.text === t('visit.sent') || y.text === t('visit.edit.saved'))) ui.dismissToast(x.id)
   unguard = registerLogGuard(id.value, {
     entered: () => (editing.value ? edited() : visit.value ? unsaidComment() : entered()),
     answer: (a) => {
@@ -748,6 +750,11 @@ onBeforeUnmount(() => {
     </LogVisitForm>
     <p v-else-if="!(state && place) && error" class="err" data-testid="log-error">{{ error }}</p>
     <p v-else-if="!(state && place)" class="loading" data-testid="log-loading">{{ t('common.loading') }}</p>
+    <!-- "Edit my visit" is a long page: Save is always in sight at its foot. -->
+    <template v-if="editing && state && place" #footer>
+      <p v-if="error" class="warn" role="alert" data-testid="log-error">{{ error }}</p>
+      <button type="button" class="primary" data-testid="log-send" :disabled="busy" @click="form?.send()">{{ busy ? t('log.sending') : t('visit.edit.save') }}</button>
+    </template>
   </FullLayer>
 </template>
 
@@ -758,6 +765,7 @@ onBeforeUnmount(() => {
 .done { display: flex; align-items: center; gap: var(--s-2); margin: 0; color: var(--visited); font-weight: 600; }
 .step { margin: var(--s-3) 0 0; font-family: var(--serif); font-size: var(--fs-page-title); font-weight: 600; }
 .pitch { margin: 0; }
+.warn { margin: 0 0 var(--s-2); color: var(--limited-text); font-size: var(--fs-small); }
 .edit { min-height: 0; }
 .when { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-3); }
 .day { flex: 1 1 10rem; display: flex; flex-direction: column; gap: var(--s-1); font-size: var(--fs-small); color: var(--muted); }
