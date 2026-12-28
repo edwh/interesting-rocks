@@ -4,6 +4,14 @@ Decision I-22 (`design/decisions.md`). Written 9 December 2026. There is no Mac 
 the pipeline and the iPhone paths of the app were written by reading, and are proved by CircleCI on a Mac and by
 TestFlight on a real iPhone.
 
+## When the next version goes to App Review
+
+The owner's standing rule, 28 December 2026: "Once approved submit next if available." As soon as Apple approves a version,
+the newest later one is submitted without asking, provided every suite has passed on it and the testers have it. A version
+that is waiting keeps its place: a newer one is not put in instead, because that starts the wait again. Anything that changes
+what is declared to Apple (a permission, an App Privacy answer, a price) still needs the owner's word. Versions after 0.8.0
+are recorded in `play-release.md`, with both stores together.
+
 ## 0.8.0 is with App Review (13 December 2026, 05:26 UTC)
 
 Version **0.8.0, build 80000.382**: Mark as visited leads into logging the visit, and every mark sends a found report
