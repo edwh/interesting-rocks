@@ -412,7 +412,7 @@ The list is the reference research's checklist of 34 edge cases, restated for th
 | S-32 | Signing in to a different account on the same device: the old sync cursor is `cursor_mismatch` for the new account. | `TestSync_CursorFromOtherAccountIs409` |
 | S-33 | Deleting an account removes the email, the devices, the logins (by email too), deletion requests, sessions, sync rows, reports; signing in again with the same address makes a new user with a new `syncId` and nothing in it; the old device token is 401. | `TestDelete_RemovesEverythingAndNewSignInIsEmpty` |
 | S-34 | An address on `REVIEWER_EMAILS` is a reviewer on every request (the list is read, not stored); removing it and restarting (or sending SIGHUP) makes the next review call 403; a plain user gets 403; an anonymous device 401. | `TestReviewer_AllowListChecksEveryCall` |
-| S-35 | The store-reviewer address: no mail is sent; the device is signed in at once; the answer to `start` has the same shape as any; the account is emptied (reports, sync rows, suggestions, other devices unbound) at each sign-in; its reports never count in the status; it is never a reviewer; the address and the fact it exists appear in no log and no response; the server refuses to start when `REVIEW_EMAIL` does not end `@review.invalid`, has a local part shorter than 20 characters, or is also in `REVIEWER_EMAILS`. | `TestReviewAccount_SignsInWithoutMail`, `TestReviewAccount_WipedEachTime`, `TestReviewAccount_NotReviewerAndNotCounted`, `TestConfig_ReviewAccountRefusals` |
+| S-35 | The store-reviewer address: no mail is sent; the device is signed in at once; the answer to `start` has the same shape as any; the account is emptied (reports, photos, comments, new places, shared visits, sync rows, suggestions, other devices unbound) at each sign-in; its reports never count in the status; it is never a reviewer; the address and the fact it exists appear in no log and no response; the server refuses to start when `REVIEW_EMAIL` does not end `@review.invalid`, has a local part shorter than 20 characters, or is also in `REVIEWER_EMAILS`. | `TestReviewAccount_SignsInWithoutMail`, `TestReviewAccount_WipedEachTime`, `TestReviewAccount_NotReviewerAndNotCounted`, `TestConfig_ReviewAccountRefusals` |
 | S-36 | With logging captured during a whole sign-in, report, deletion and review session, the log contains none of: the link, the bearer token, the deletion code, a session cookie, a CSRF value, the full email address. | `TestLogs_NoSecrets` |
 | S-37 | No GET or HEAD route changes state: the test walks the route table, calls each GET route with valid credentials and a valid link and compares a checksum of every table before and after (apart from `devices.last_seen_day`). | `TestRoutes_GetNeverChangesState` |
 | S-38 | CORS: the WebView origins get the headers on `/v1`; a hostile origin gets none; preflight for an unlisted path is refused; pages and review routes send no `Access-Control-Allow-Origin`. | `TestCORS_AllowListOnly` |
@@ -1168,8 +1168,9 @@ package `visits`, the handlers are `api/visitpages.go`; the routes exist while `
 search engines are told to leave it (`noindex`, as a tag and as a header). The photo is shown **before it has been checked**,
 because the link is shared straight after the visit, by the person whose photo it is (decision I-72). It is looked up on every
 request (`photo.Shared`): one that is refused, taken down, removed, out of date or hidden by reports is off the page, off the
-preview and off its own address with the next request, and the visit stays. A muted or review account's visit is not shown at
-all. An unchecked photo has no other address: `/photos/` still answers for checked photos only. Browsers must ask again each
+preview and off its own address with the next request, and the visit stays. A muted account's visit is not shown at
+all. The stores' review account (S-35) has its page like anyone's, so that a reviewer who taps Share sees what people get; nothing of
+it is ever on a place, and its next sign-in deletes it (decision I-77). An unchecked photo has no other address: `/photos/` still answers for checked photos only. Browsers must ask again each
 time (`no-cache`, with an `ETag`), so nothing outlives a removal on our side; copies Facebook made are out of our hands.
 
 **Making and ending one.** The app asks for the address when the person taps Share (E54, api.md section 21) and names the photo
@@ -1181,7 +1182,7 @@ shared again with other words. `rocks-server visit-share make <report number>` d
 photo of that visit, the name on the photo and the note; `visit-share remove <key>` takes one down, for its author or because
 of what is on it. It goes with the account, moves with `move-places`, and is in the person's download as `sharedVisits`.
 
-Tests: SV-VISIT-01 to 09 (through the server), SV-CMD-42 (the command), SV-PRIV-20 (the download).
+Tests: SV-VISIT-01 to 10 (through the server), SV-CMD-42 (the command), SV-PRIV-20 (the download).
 
 ## Tests
 

@@ -419,11 +419,16 @@ func (s *Service) findOrCreateUser(ctx context.Context, tx *sql.Tx, email string
 	return r.LastInsertId()
 }
 
-// wipeAccountTx empties the store-reviewer account at each sign-in: reports, sync rows, suggestions, deletion
-// requests and browser sessions go, and every device is unbound (the asking device is bound again by the caller).
+// wipeAccountTx empties the store-reviewer account at each sign-in: reports, photos, comments, new places, shared visits,
+// sync rows, suggestions, deletion requests and browser sessions go, and every device is unbound (the asking device is bound
+// again by the caller). The files of its photos have no row from then on: the daily prune deletes them (photo.Files.Sweep).
 func wipeAccountTx(ctx context.Context, tx *sql.Tx, userID int64) error {
 	for _, q := range []string{
+		"DELETE FROM visit_shares WHERE user_id = ?",
 		"DELETE FROM reports WHERE user_id = ?",
+		"DELETE FROM photos WHERE user_id = ?",
+		"DELETE FROM comments WHERE user_id = ?",
+		"DELETE FROM proposals WHERE user_id = ?",
 		"DELETE FROM sync_items WHERE user_id = ?",
 		"DELETE FROM suggestions WHERE user_id = ?",
 		"DELETE FROM deletions WHERE user_id = ?",

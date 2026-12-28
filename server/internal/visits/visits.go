@@ -48,7 +48,8 @@ var KeyRE = regexp.MustCompile(`^[A-Za-z0-9_-]{22}$`)
 
 const (
 	qSame = `SELECT key FROM visit_shares WHERE user_id = ? AND place_id = ? AND day = ? ORDER BY seq LIMIT 1`
-	// the gate of everything else people send that others may see: an author neither muted nor the store reviewer
+	// Whose visits are shown: anyone's who is not muted. The store reviewer's too, unlike what is shown on a place: they see
+	// the page people get, and their next sign-in deletes it (auth.wipeAccountTx).
 	qByKey = `SELECT v.key, v.user_id, v.place_id, v.day, COALESCE(v.photo_id, ''), COALESCE(NULLIF(v.credit, ''), c.credit, ''), COALESCE(NULLIF(v.words, ''), c.body, ''),
 			COALESCE(v.report_id, ''), COALESCE(v.comment_id, ''), COALESCE(r.condition, ''), COALESCE(r.needs, ''),
 			EXISTS (SELECT 1 FROM sync_items s WHERE s.user_id = v.user_id AND s.kind = 'visited' AND s.place_id = v.place_id AND s.present = 0)
@@ -58,7 +59,7 @@ const (
 			AND (x.id = v.report_id OR x.place_id = v.place_id AND x.day = v.day) ORDER BY (x.condition IS NOT NULL OR x.needs <> '') DESC, x.seq DESC LIMIT 1)
 		LEFT JOIN comments c ON c.seq = (SELECT x.seq FROM comments x WHERE x.user_id = v.user_id AND x.state IN ('pending','accepted') AND x.hidden = 0
 			AND (x.id = v.comment_id OR x.place_id = v.place_id AND x.day >= v.day) ORDER BY x.id = v.comment_id DESC, x.seq DESC LIMIT 1)
-		WHERE v.key = ? AND u.muted_at IS NULL AND u.sandbox = 0`
+		WHERE v.key = ? AND u.muted_at IS NULL`
 	qMarked = `SELECT EXISTS (SELECT 1 FROM sync_items WHERE user_id = ? AND kind = 'visited' AND place_id = ? AND present = 1)`
 )
 

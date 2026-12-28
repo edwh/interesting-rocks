@@ -136,7 +136,7 @@ func TestVisitPages(t *testing.T) {
 			t.Errorf("photos off: %d", r.Status)
 		}
 	})
-	t.Run("SV-VISIT-03 nothing but the 404 page answers for a key nobody shares, a visit taken down, a muted or review account's, or one of an account that is gone [REQ-14][REQ-22]", func(t *testing.T) {
+	t.Run("SV-VISIT-03 nothing but the 404 page answers for a key nobody shares, a visit taken down, a muted account's, or one of an account that is gone [REQ-14][REQ-22]", func(t *testing.T) {
 		h, _ := placePagesOn(t, nil)
 		uploadKey(t, h, rkAccount(h, alice), 1)
 		path := shareOf(t, h)
@@ -144,9 +144,8 @@ func TestVisitPages(t *testing.T) {
 			noVisit(t, h, bad, "not shared")
 		}
 		for what, sql := range map[string][2]string{
-			"muted":          {"UPDATE users SET muted_at = 1", "UPDATE users SET muted_at = NULL"},
-			"review account": {"UPDATE users SET sandbox = 1", "UPDATE users SET sandbox = 0"},
-			"unknown place":  {"UPDATE visit_shares SET place_id = 'nowhere'", "UPDATE visit_shares SET place_id = 'plaques-1201'"},
+			"muted":         {"UPDATE users SET muted_at = 1", "UPDATE users SET muted_at = NULL"},
+			"unknown place": {"UPDATE visit_shares SET place_id = 'nowhere'", "UPDATE visit_shares SET place_id = 'plaques-1201'"},
 		} {
 			h.MustExec(sql[0])
 			for _, part := range []string{"", "/preview.jpg", "/photo.jpg"} {
@@ -248,6 +247,43 @@ func TestVisitShare(t *testing.T) {
 		r := h.Do("GET", path, "", nil)
 		return r.Status, html.UnescapeString(string(r.Raw))
 	}
+	t.Run("SV-VISIT-10 a store's reviewer sees what everyone sees: a visit shared from the review account has its page and its photo, nothing of it is on the place's own page, and the account's next sign-in takes it all away [REQ-07][REQ-22]", func(t *testing.T) {
+		const review = "abcdefghijklmnopqrstu@review.invalid"
+		h, _ := placePagesOn(t, map[string]string{"COMMENTS_ENABLED": "1", "REVIEW_EMAIL": review})
+		h.Clock.Set(time.UnixMilli(readCommentFx(t).NowMs))
+		d, e := h.NewDevice(), h.NewDevice()
+		start(h, d, review)
+		uploadKey(t, h, d, 1)
+		postComment(h, d.Token, commentRec(t, 1, "placeId", "plaques-1201", "text", "Worth the walk."))
+		r := ask(h, d, "photo", photoID(1), "comment", commentID(1))
+		if r.Status != 200 {
+			t.Fatalf("%d %s", r.Status, r.Raw)
+		}
+		path := "/visit/" + r.Str("key")
+		page := h.Do("GET", path, "", nil)
+		if page.Status != 200 || !strings.Contains(string(page.Raw), "photo.jpg") || !strings.Contains(string(page.Raw), "Worth the walk.") {
+			t.Errorf("the page of the review account's visit: %d", page.Status)
+		}
+		for _, part := range []string{"/photo.jpg", "/preview.jpg"} {
+			if p := h.Do("GET", path+part, "", nil); p.Status != 200 {
+				t.Errorf("%s: %d", part, p.Status)
+			}
+		}
+		h.MustExec("UPDATE photos SET state = 'accepted'")
+		h.MustExec("UPDATE comments SET state = 'accepted'")
+		if own := string(h.Do("GET", "/place/plaques-1201", "", nil).Raw); strings.Contains(own, "/photos/") || strings.Contains(own, "Worth the walk.") {
+			t.Error("something of the review account is on the place's own page")
+		}
+		start(h, e, review)
+		for _, tbl := range []string{"visit_shares", "photos", "comments"} {
+			if n := h.SQLInt("SELECT count(*) FROM " + tbl); n != 0 {
+				t.Errorf("%s has %d rows after the review account's next sign-in", tbl, n)
+			}
+		}
+		if p := h.Do("GET", path, "", nil); p.Status != 404 {
+			t.Errorf("the page after the next sign-in: %d", p.Status)
+		}
+	})
 	t.Run("SV-VISIT-06 E54: a person shares a visit before its photo and comment have arrived; the page takes each as it comes, with the name on it, and loses one that is refused; asked again, the address is the same [REQ-22]", func(t *testing.T) {
 		h, d := setup(t)
 		r := ask(h, d, "photo", photoID(1), "comment", commentID(1))

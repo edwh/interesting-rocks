@@ -1177,8 +1177,9 @@ func TestReviewAccount(t *testing.T) {
 		h.MustExec("INSERT INTO reports(id, user_id, place_id, layer, day, outcome, band, body, body_hash, created_at) VALUES ('r1', ?, 'p1', 'plaques', '2026-12-01', 'found', 'at', '{}', x'00', 1)", uid)
 		h.MustExec("INSERT INTO sync_items(user_id, kind, place_id, present, at_ms, device_id, seq) VALUES (?, 'visited', 'p1', 1, 1, ?, 1)", uid, d.ID)
 		h.MustExec("INSERT INTO suggestions(id, user_id, name, covers, format, licence, body_hash, created_at, updated_at) VALUES ('s1', ?, 'n', 'c', 'csv', 'ogl', x'00', 1, 1)", uid)
+		h.MustExec("INSERT INTO proposals(id, user_id, name, lat5, lon5, method, seen_day, agreement, agreed_at, body_hash, created_at) VALUES ('q1', ?, 'n', 5491410, -158940, 'map', '2026-12-01', 1, 1, x'00', 1)", uid)
 		start(h, e, review)
-		for _, tbl := range []string{"reports", "sync_items", "suggestions"} {
+		for _, tbl := range []string{"reports", "sync_items", "suggestions", "proposals"} {
 			if n := h.SQLInt("SELECT count(*) FROM " + tbl); n != 0 {
 				t.Errorf("%s has %d rows after a fresh review sign-in", tbl, n)
 			}
