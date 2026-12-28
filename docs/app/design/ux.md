@@ -1962,7 +1962,7 @@ Tests:
 | `title` | My reports |
 | `waiting_head` | Waiting to send |
 | `sent_head` | Sent |
-| `empty` | You haven't logged any visits yet. Open a place and tap "Log a visit". |
+| `empty` | You haven't logged any visits yet. Open a place and tap "Mark as visited". |
 | `signin_banner` | Sign in to send your reports and see what happened to them. |
 | `signin` | Sign in |
 | `send_now` | Send now |
@@ -1976,7 +1976,7 @@ Tests:
 | `withdraw_photos` | Its photos aren't withdrawn with it. Remove them one by one if you want them gone too. |
 | `tab_reports` | Visit logs ({n}) |
 | `tab_comments` | Comments ({n}) |
-| `comments_empty` | You haven't added any comments yet. Open a place and tap "Add a comment". |
+| `comments_empty` | You haven't added any comments yet. You can write one when you mark a place as visited. |
 
 **Comments (REQ-22 stage B; comments.md section 2.6).** While the server's `features.comments` is present, or the
 phone holds any of the person's comments, the page has two tabs: `tab_reports`, the page exactly as above, and
@@ -3381,7 +3381,7 @@ box the bar shows `pick.out_of_area` and Use this position is disabled. Back fro
 | `near_same` | This is the one |
 | `near_mine` | You added this |
 | `near_none` | Nothing on the map within {distance}. |
-| `same_snack` | Tap "Log a visit" to say what you found, or that its pin is in the wrong place. |
+| `same_snack` | If its pin is in the wrong place, tap "Couldn't find it, or spotted a problem?" to let us know. |
 | `layer_head` | Which layer |
 | `layer_hint` | Choose the best fit. The person who checks it can change this. |
 | `layer_unsure` | I'm not sure |
@@ -4403,7 +4403,7 @@ server.md's.
 | `page.rules.places_private` | No homes, private gardens, or anything that would lead people onto private land. |
 | `page.rules.places_copy` | Do not copy names or descriptions from other maps, books or websites. |
 | `page.rules.places_enforce` | Places that break these rules are not added. Breaking the rules can stop you sending more. |
-| `page.rules.places_report` | To say a place on the map is wrong or gone, open it and tap "Log a visit". |
+| `page.rules.places_report` | To say a place on the map is wrong or gone, open it and tap "Couldn't find it, or spotted a problem?". |
 | `page.rules.comments_head` | Comments |
 | `page.rules.comments_own` | Write only your own words, about the place: what it is like, how to find it, what to look out for. |
 | `page.rules.comments_people` | Leave out names, addresses, phone numbers and anything else about other people. |

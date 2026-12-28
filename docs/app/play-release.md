@@ -326,11 +326,15 @@ release is built unsigned and Gradle says so.
   the whole server suite, scripts 294. On the emulator: the visited card, Which way? with its map and an arrow that turned with the
   emulator's compass, and Edit my visit leading a signed-out person to Sign in. Not tried on the Galaxy S24 Ultra on which the
   compass was not found. Through the Play Developer API to internal testing and open testing at 100%, committed at 14:54 UTC.
-  Not production: that is the owner's word. Notes (en-GB): "Edit my visit: change the date, photos, comment or condition of a
+  To everyone (production) on the owner's word ("Put both live"): the same bundle at 100%, committed at 15:29 UTC in place of the
+  review of the test release that was under way; its notes also tell what 0.12.0 brought, since people had 0.11.0. Notes of the
+  test release (en-GB): "Edit my visit: change the date, photos, comment or condition of a
   visit you've made, or add to it later. Share a visit: friends get a link to a page of your own visit, with your photo first.
   Which way? now has a map showing you and the place, and finds the compass on more phones. After an update, the app tries again
   for the newest places if they didn't go in at first." iPhone: pipeline 211, the first with Xcode 27.3, build 130000.400 VALID
-  at Apple, in the public TestFlight group and with Beta App Review from 14:55 UTC.
+  at Apple, in the public TestFlight group and with Beta App Review from 14:55 UTC. App Store: it took the place of 0.11.0, which
+  had been waiting for review since that morning, at 15:35 UTC, with what is new since 0.8.0 and the reviewers' notes written again
+  (`store/app-store.md`, section 5); released by itself once approved.
 
 ## The sign-in link opens the app (decision I-39, from version 0.3.1)
 
