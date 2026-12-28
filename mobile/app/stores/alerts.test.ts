@@ -59,8 +59,8 @@ describe('the alerts store', () => {
     expect(alerts.calls).not.toContain('requestPermissions')
     const names = alerts.log.map((l) => l.name).filter((n) => ['configure', 'setDataFiles', 'drainOutbox', 'setMarks', 'takeTaps', 'getStatus'].includes(n))
     // (the status is read again afterwards, with the capabilities and permissions, which are reads)
-    expect(names.slice(0, 6)).toEqual(['configure', 'setDataFiles', 'drainOutbox', 'setMarks', 'takeTaps', 'getStatus'])
-    expect(alerts.log[0]?.name).toBe('configure')
+    // The phone is read first, for the map's button (ux.md S-03), which changes nothing; then the hand-over in its order.
+    expect(names.slice(0, 7)).toEqual(['getStatus', 'configure', 'setDataFiles', 'drainOutbox', 'setMarks', 'takeTaps', 'getStatus'])
     expect(alerts.settings).toMatchObject({ nearness: 'close', units: 'mi' })
     expect(s.setup.state).toBe('ready')
     // exploring is chosen but not running: the menu says it is ready to start, not "Exploring"

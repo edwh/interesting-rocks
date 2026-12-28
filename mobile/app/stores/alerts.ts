@@ -106,6 +106,8 @@ export const useAlertsStore = defineStore('alerts', () => {
   let handles: ListenerHandle[] = []
   /** Stage B has run: the plugin has been given the settings, the places and the marks. */
   const handedOver = ref(false)
+  /** What the phone can do and whether exploring runs have been read: enough for the map's button, seconds before the places. */
+  const known = ref(false)
 
   function handoverDeps(): HandoverDeps {
     return {
@@ -210,6 +212,9 @@ export const useAlertsStore = defineStore('alerts', () => {
   async function stageB(): Promise<void> {
     await controller.load()
     offer.value = await loadOffer(prefs, log)
+    // Quick to read, and all the map's button needs: it does not wait for the places, whose hand-over takes seconds.
+    await controller.refresh()
+    known.value = true
     // The hand-over comes first, in the design's order (alerts.md 2.2); reading the phone's state follows it. What the plugin
     // is told about marking is read as the hand-over starts: the account side runs beside this in stage B, and a sign-in it
     // restores before handedOver is set is followed below (the watcher skips it until then; EM-ALERT-05).
@@ -220,6 +225,11 @@ export const useAlertsStore = defineStore('alerts', () => {
     if (r.taps.length > 0) fromNotification = true
     await resumeExploring()
     handedOver.value = true
+    if (startWaits.value && state.value.setup.state === 'needs_data') {
+      // The places could not be given to the phone, so what was tapped cannot happen: Nearby alerts says so.
+      startWaits.value = false
+      navigation?.openAlerts()
+    }
     if (markingKey() !== told) await followMarking()
     await listen()
     if (taps !== null) await taps.handleAll(r.taps)
@@ -291,9 +301,18 @@ export const useAlertsStore = defineStore('alerts', () => {
     },
   )
 
+  /** Start was tapped before the places were ready: it follows by itself (chain.ts), and the map's button says so meanwhile. */
+  const startWaits = ref(false)
+  watch(
+    () => [state.value.setup.state, state.value.visible] as const,
+    ([s, visible]) => {
+      if (s !== 'needs_data' || !visible) startWaits.value = false
+    },
+  )
   /** After the set-up from the offer or its card: a refusal opens Nearby alerts, whose card says what is missing. */
   function afterOffer(end: ChainEnd): ChainEnd {
     if (end === 'refused') navigation?.openAlerts()
+    startWaits.value = end === 'data'
     return end
   }
 
@@ -429,7 +448,11 @@ export const useAlertsStore = defineStore('alerts', () => {
   const setup = computed(() => state.value.setup)
   const card = computed(() => state.value.card)
   /** On an iPhone, which cannot explore with the app closed yet (decision I-22), exploring is its while-open mode. */
-  const exploring = computed(() => setup.value.state === 'running' || (offerMode.value === 'whileOpen' && setup.value.state === 'open'))
+  const exploring = computed(() => {
+    // The phone's service may be running before the page has given it the places again (the app opened while it explores).
+    const service = state.value.status?.state
+    return setup.value.state === 'running' || service === 'running' || service === 'starting' || (offerMode.value === 'whileOpen' && setup.value.state === 'open')
+  })
   /** What the menu row says (menuRows.ts): what is happening now, not the mode chosen. */
   const menuState = computed<MenuAlertsState>(() => alertsMenuState(state.value.prefs.mode, state.value.setup.state))
 
@@ -442,11 +465,11 @@ export const useAlertsStore = defineStore('alerts', () => {
     offerSettled: computed(() => offerDecided.value && !ui.has(LAYER.OFFER)),
     /** What the offer turns on: 'exploring', 'whileOpen' on an iPhone (I-22), or null where nothing is offered. */
     offerMode,
-    /** The map's one button (ux.md S-03): "Stop exploring", or "Start exploring" where the phone can, once stage B has read it. */
-    exploring,
-    canStart: computed(() => handedOver.value && offerMode.value !== null && !exploring.value),
+    /** The map's one button (ux.md S-03): "Stop exploring", or "Start exploring" where the phone can, once the phone has been read. */
+    exploring: computed(() => known.value && exploring.value),
+    canStart: computed(() => known.value && offerMode.value !== null && !exploring.value),
     /** What a tap on it is doing. */
-    turning: computed(() => (state.value.busy === null ? null : state.value.busy === 'stopping' ? ('stopping' as const) : ('starting' as const))),
+    turning: computed(() => (state.value.busy === 'stopping' ? ('stopping' as const) : state.value.busy !== null || startWaits.value ? ('starting' as const) : null)),
     /** "Mark visited" on the card: true once the visit is written. The confirmation is the caller's (nearby.visited_done). */
     async cardVisited(): Promise<string | null> {
       const name = await controller.cardVisited()

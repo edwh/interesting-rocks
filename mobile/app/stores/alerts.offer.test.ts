@@ -188,6 +188,68 @@ describe('the first-start offer in the store', () => {
     expect(s.exploring).toBe(true)
   })
 
+  it('AU-OFFER-17 the button does not wait for the places: tapped before they are ready it says it is starting, and it starts by itself when they are; if they never come, Nearby alerts says why [REQ-12]', async () => {
+    seeWelcome()
+    alerts.setPermissions({ notifications: 'granted', location: 'precise' })
+    const give = alerts.setDataFiles.bind(alerts)
+    let ready: () => void = () => undefined
+    alerts.setDataFiles = async (o) => {
+      await new Promise<void>((r) => (ready = r))
+      return give(o)
+    }
+    const s = store()
+    await s.controller.setMode('exploring')
+    await s.controller.acceptDisclosure()
+    const stage = s.stageB()
+    await vi.waitFor(() => expect(s.canStart).toBe(true))
+    expect(s.handedOver).toBe(false)
+    expect(await s.offerActions.startFromMap()).toBe('data')
+    expect([s.exploring, s.turning]).toEqual([false, 'starting'])
+    ready()
+    await stage
+    await vi.waitFor(() => expect(s.exploring).toBe(true))
+    expect(s.turning).toBeNull()
+    expect(openedAlerts).toBe(0)
+  })
+
+  it('AU-OFFER-18 places that cannot be given to the phone: Start does not hang, Nearby alerts opens and says so [REQ-12]', async () => {
+    seeWelcome()
+    alerts.setPermissions({ notifications: 'granted', location: 'precise' })
+    let fail: () => void = () => undefined
+    alerts.setDataFiles = async () => new Promise((_r, no) => (fail = () => no(new Error('no file'))))
+    const s = store()
+    await s.controller.setMode('exploring')
+    await s.controller.acceptDisclosure()
+    const stage = s.stageB()
+    await vi.waitFor(() => expect(s.canStart).toBe(true))
+    await s.offerActions.startFromMap()
+    fail()
+    await stage
+    expect([s.turning, s.exploring, openedAlerts]).toEqual([null, false, 1])
+  })
+
+  it('AU-OFFER-19 the app opened while the phone explores: the button says Stop from the first, never Start [REQ-12]', async () => {
+    seeWelcome()
+    alerts.setPermissions({ notifications: 'granted', location: 'precise' })
+    alerts.status = { ...alerts.status, state: 'running', startedAtMs: 1 }
+    const give = alerts.setDataFiles.bind(alerts)
+    let ready: () => void = () => undefined
+    alerts.setDataFiles = async (o) => {
+      await new Promise<void>((r) => (ready = r))
+      return give(o)
+    }
+    const s = store()
+    await s.controller.setMode('exploring')
+    await s.controller.acceptDisclosure()
+    expect([s.canStart, s.exploring]).toEqual([false, false])
+    const stage = s.stageB()
+    await vi.waitFor(() => expect(s.exploring).toBe(true))
+    expect([s.canStart, s.handedOver]).toEqual([false, false])
+    ready()
+    await stage
+    expect(s.exploring).toBe(true)
+  })
+
   it('AU-OFFER-16 a phone that would not stop exploring says so on the map, and the button can be tried again [REQ-12]', async () => {
     seeWelcome()
     const s = store()
