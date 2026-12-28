@@ -228,11 +228,15 @@ describe('nearest-N with the doubling loop equals a linear scan', () => {
       if (got.rounds > 0) doubled++
       assert.equal(got.rows.length, want.length, `${label} ${i}: how many`)
       // the SQL picks by the equirectangular distance, the truth is the haversine: they agree except where the Nth and
-      // the next are within a fraction of a percent of each other, so only such swaps are allowed
+      // the next are within a fraction of a percent of each other, so only such swaps are allowed. The flat distance
+      // drifts with range (the width of a degree changes on the way): under 1 percent to 100 km, up to 3 at 200 and more.
       const limit = want.length ? want[want.length - 1].d : 0
+      const slack = limit > 100000 ? 1.03 : 1.01
       const wantSet = new Set(want.map((x) => x.n))
-      for (const g of got.rows) if (!wantSet.has(g.n)) assert.ok(g.d <= limit * 1.01 + 1, `${label} ${i}: ${g.n} at ${g.d} m is not among the nearest ${N} (limit ${limit})`)
-      if (limit < 20000) assert.deepEqual(got.rows.map((x) => x.n), want.map((x) => x.n), `${label} ${i}`)
+      for (const g of got.rows) if (!wantSet.has(g.n)) assert.ok(g.d <= limit * slack + 1, `${label} ${i}: ${g.n} at ${g.d} m is not among the nearest ${N} (limit ${limit})`)
+      // near by, the places come in the true order: each rank is as far as the truth says, to half a percent (two stones as
+      // good as equally far may change places)
+      if (limit < 20000) got.rows.forEach((g, k) => assert.ok(Math.abs(g.d - want[k].d) <= want[k].d * 0.005 + 1, `${label} ${i}: rank ${k} is ${g.d} m away, not ${want[k].d}`))
     }
     assert.ok(doubled > 20, `${label}: the radius doubled in ${doubled} queries`)
   }))

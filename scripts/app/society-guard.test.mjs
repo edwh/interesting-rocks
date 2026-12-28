@@ -35,6 +35,15 @@ test('SG-02 each kind of Society data is found, and code or photo credits naming
   assert.deepEqual(SOCIETY_ONLY_LAYERS, ['boundarystones', 'tollhouses', 'waysidecrosses'])
 })
 
+test('SG-06 the tests\' made-up record may be in the fixtures, and nowhere else; a real number there is found', () => {
+  const at = (path, id) => findSocietyData([{ path, text: `[{"id":"${id}","name":"Milestone, A56"}]` }]).length
+  assert.equal(at('core/fixtures/places/v1/data/layers/milestones-1.json', 'mss-zz_test01'), 0)
+  assert.equal(at('core/fixtures/places/v1/data/layers/milestones-1.json', 'mss-ch_chwa03'), 1)
+  assert.equal(at('core/fixtures/places/v1/data/layers/milestones-1.json', 'mss-zz_other'), 1)
+  assert.equal(at('data/layers/milestones-1.json', 'mss-zz_test01'), 1)
+  assert.equal(at('mobile/core/fixtures/x.json', 'mss-zz_test01'), 1)
+})
+
 test('SG-03 --staged refuses a commit that adds Society records and allows one that does not', () => {
   const dir = mkdtempSync(join(tmpdir(), 'society-guard-'))
   try {

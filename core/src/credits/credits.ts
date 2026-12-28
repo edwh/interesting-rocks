@@ -3,6 +3,8 @@
  * catalogue; this file holds the credit lines that are legal text, and builds the model from the manifest.
  */
 
+import { creditsSociety, societyRevised } from '../places/society'
+
 /** On the map, always visible, opening the credits (D-UX-19). */
 export const MAP_ATTRIBUTION_TEXT = '© OpenStreetMap contributors'
 export const MAP_ATTRIBUTION_HREF = 'https://www.openstreetmap.org/copyright'
@@ -70,6 +72,8 @@ export interface Credits {
   map: { onMap: { text: string; href: string }; overview: string }
   photoHosts: typeof PHOTO_HOSTS
   thirdParty: PackageLicence[]
+  /** The Milestone Society's own part of the page, when the data holds its records: the revision dates of its data ('' unknown). */
+  society: { revised: string } | null
   /** Things wrong with the input, for a test or the build to fail on. Empty when all is well. */
   problems: string[]
 }
@@ -114,8 +118,11 @@ export function buildCredits(manifest: CreditsManifest, packages: readonly Packa
   })
   const thirdParty = [...packages].sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase(), 'en') || a.name.localeCompare(b.name, 'en'))
   for (const p of thirdParty) if (!p.licence.trim()) problems.push(`package ${p.name} has no licence`)
+  // The milestones layer comes from the most of the Society's lists, so its credit has the widest range of dates.
+  const society = manifest.layers.find((l) => l.key === 'milestones' && creditsSociety(l.attribution)) ?? manifest.layers.find((l) => creditsSociety(l.attribution))
   return {
     layers,
+    society: society ? { revised: societyRevised(society.attribution) } : null,
     dataLicences: (manifest.dataLicences ?? []).map((l) => ({ name: l.name, url: l.url || null })),
     licenceNotice: manifest.licenceNotice ?? null,
     map: { onMap: { text: MAP_ATTRIBUTION_TEXT, href: MAP_ATTRIBUTION_HREF }, overview: OVERVIEW_MAP_CREDIT },

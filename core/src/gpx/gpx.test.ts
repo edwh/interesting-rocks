@@ -92,6 +92,11 @@ describe('buildGpx (WEB-100)', () => {
 })
 
 describe('gpxFileName (WEB-100)', () => {
+  it('CU-GPX-15 the credits go in the file\'s own description, one line each and escaped, where GPX 1.1 has it: after the name [REQ-04][REQ-13]', () => {
+    const g = buildGpx([BARE], { ...opts, credits: ['Milestones: © The Milestone Society', 'Wells: A & B'] })
+    expect(g).toContain('    <name>Interesting Rocks</name>\n    <desc>Milestones: © The Milestone Society\nWells: A &amp; B</desc>\n    <link ')
+    expect(buildGpx([BARE], { ...opts, credits: [] })).toBe(buildGpx([BARE], opts))
+  })
   it('CU-GPX-13 the file is want-to-visit.gpx for the wishlist and interesting-rocks.gpx for any other list [REQ-04]', () => {
     expect(gpxFileName(true)).toBe('want-to-visit.gpx')
     expect(gpxFileName(false)).toBe('interesting-rocks.gpx')

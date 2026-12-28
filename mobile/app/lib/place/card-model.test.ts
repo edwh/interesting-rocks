@@ -160,13 +160,38 @@ describe('buildCard', () => {
     const c = card()
     const m = buildCard({ ...base, card: { ...c, detail: null as unknown as PlaceCard['detail'] } })
     // A compact layer drops `src` when the id carries it; the id "wd-q123" is a Wikidata record (D-DATA-02).
-    expect(m.facts.map((f) => f.key)).toEqual(['type', 'access', 'seen', 'latlon', 'source'])
+    expect(m.facts.map((f) => f.key)).toEqual(['access', 'seen', 'latlon', 'source'])
     expect(m.about).toBeNull()
     expect(m.placeLine).toBe('Rydal, Cumbria')
   })
 })
 
 describe('buildRemovedCard', () => {
+  const SOCIETY_LAYER: CardLayer = {
+    ...layer, key: 'milestones', name: 'Milestones and guide posts', kinds: null, urlPrefixes: { 'nhle-': 'https://historicengland.org.uk/listing/the-list/list-entry/' },
+    attribution: 'Milestone data © The Milestone Society, milestonesociety.co.uk, used with permission (spreadsheets revised between 1 September 2024 and 17 November 2026). Contains Historic England data © Historic England.',
+  }
+  const stone = (id: string, url: string | null) =>
+    card({ place: { id, name: 'Milestone, A56', kind: 'Milestone', seen: null }, detail: { groupName: null, artist: null, year: null, grid: null, src: null, wikidata: null, itemCount: null, url } })
+
+  it('AU-CARD-13 a record of the Milestone Society has the Society\'s credit with its number and the revision date in place of the data line; the layer\'s other places keep the data line without the Society\'s sentence [REQ-13]', () => {
+    const m = buildCard({ ...base, layer: SOCIETY_LAYER, card: stone('mss-zz_test01', 'https://www.geograph.org.uk/photo/1') })
+    expect(m.society).toEqual({ record: 'ZZ_TEST01', revised: 'between 1 September 2024 and 17 November 2026' })
+    expect(m.dataLine).toBeNull()
+    expect(m.facts.map((f) => f.key)).toEqual(['access', 'latlon'])
+    const other = buildCard({ ...base, layer: SOCIETY_LAYER, card: stone('nhle-1000001', null) })
+    expect(other.society).toBeNull()
+    expect(other.dataLine).toBe(t('card.data', { attribution: 'Contains Historic England data © Historic England.' }))
+    expect(buildCard({ ...base, card: card() }).society).toBeNull()
+  })
+
+  it('AU-CARD-14 the button for more says "Photo on Geograph" when that is what opens, else "More info" [REQ-03]', () => {
+    const label = (id: string, url: string | null) => buildCard({ ...base, layer: SOCIETY_LAYER, card: stone(id, url) }).moreLabel
+    expect(label('mss-zz_test01', 'https://www.geograph.org.uk/photo/1')).toBe(t('card.more_geograph'))
+    expect(label('nhle-1000001', null)).toBe(t('card.more'))
+    expect(label('mss-zz_test01', 'https://www.geograph.org.uk/profile/1')).toBe(t('card.more'))
+  })
+
   it('AU-CARD-12 a place that left the map gives a short card from its saved name and layer, with no facts, photos or link [REQ-09]', () => {
     const m = buildRemovedCard({
       snap: { placeId: 'old-1', name: 'Saved name', layer: 'sheepfolds' },

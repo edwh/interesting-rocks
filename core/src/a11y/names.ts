@@ -78,7 +78,8 @@ export function checkElements(els: readonly ElementInfo[], o: { minTarget?: numb
     const label = `${e.tag}${e.role ? `[role=${e.role}]` : ''}`
     if (name === '') out.push({ index, code: 'no-name', detail: `${label} has no accessible name` })
     else if (!/[\p{L}\p{N}]/u.test(name)) out.push({ index, code: 'symbol-only-name', detail: `${label} is named "${name}"` })
-    else if (/^[a-z0-9_]+(\.[a-z0-9_]+)+$/.test(name)) {
+    // "card.more" is a key nobody translated; "milestonesociety.co.uk" is a website, and says so to a reader
+    else if (/^[a-z0-9_]+(\.[a-z0-9_]+)+$/.test(name) && !/\.(?:co|org)\.uk$|\.(?:org|com|io)$/.test(name)) {
       out.push({ index, code: 'untranslated-name', detail: `${label} is named "${name}", which looks like a text key` })
     }
     const w = e.width

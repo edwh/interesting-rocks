@@ -1,5 +1,5 @@
 {
-  "contentHash": "e24332e86af6f651e4255b1e1a0f07c96e53e5ea16fd9b9da6b6cfd4bd15b0c9",
+  "contentHash": "59dc6e7952085b75a5a782acfa6444e03971634fac4d0911f29fe9e7c2f39379",
   "counts": {
     "aliases": 1,
     "layers": 18,
@@ -8,18 +8,18 @@
     "placesWithPhotos": 143,
     "tier1": 196
   },
-  "dataVersion": "2026-11-30.1.e24332e8",
+  "dataVersion": "2026-11-30.1.59dc6e79",
   "db": {
     "bytes": 266240,
-    "gzipBytes": 75664,
-    "gzipSha256": "267752ea6efa0bf906c74a52b0e89230d0072966b1987f6407249a923d31b2ea",
-    "sha256": "037f2624cddc376089509052b40bcabe2229c8352611ceb19a1c4e8a2e2bfffb"
+    "gzipBytes": 75555,
+    "gzipSha256": "de98291f1570e81f0d6bf15e66e3c364ae08c31ade6917fe41684253f34ed683",
+    "sha256": "fa1e8b04d5609c8367fdb9b02ff91bf2118aa570bc5bae122765ea2607ff0f6f"
   },
   "points": {
     "bytes": 6160,
-    "gzipBytes": 4087,
-    "gzipSha256": "6bec57ed243b08a26e0e4758e65e407d78e78d95b96eafcaee8d60ffd3841b6d",
-    "sha256": "62bfb62c105a971f2524ee7d95542abc70da1f1a292c2b65c8c7671146822460"
+    "gzipBytes": 4086,
+    "gzipSha256": "67ed939f52ff3357b0d483bab6d473ba86676eb42f3c14afc0ac06349557e20b",
+    "sha256": "637b4f605f08d8233edf76323555dc09dce9e99bb456ea8c56c00c1f33d770ae"
   },
   "repairs": {
     "emptyToNull": 0,

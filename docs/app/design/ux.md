@@ -922,7 +922,7 @@ the first matching `count_*` key. Numbers use thousands separators.
 | Search scope | Default "Only what is shown", as the web. "Everything" searches the whole database. In the default scope the line `hidden_more_*` and its link tell the person what filters left out (`BUG-005`). The scope returns to the default when the search is cleared. |
 | Near me | Visible when there is a position fix and no start point; sets the start point to My location at the saved distance. |
 | Progress line | "N of M places shown visited": M is the shown places that are not `gone`, N those visited; computed in SQL; follows every filter and the near distance (`WEB-056`). N is bold (`tParts`). |
-| Share GPX file | Exports the whole match set of the current mode (not a page of it) as GPX 1.1 with the fields of `WEB-100`, type taken from the kind, links to the public site, control characters removed (`BUG-017`); file `interesting-rocks.gpx` or `want-to-visit.gpx`; delivered through the system share sheet. Disabled when the list is empty. |
+| Share GPX file | Exports the whole match set of the current mode (not a page of it) as GPX 1.1 with the fields of `WEB-100`, type taken from the kind, links to the public site, control characters removed (`BUG-017`); file `interesting-rocks.gpx` or `want-to-visit.gpx`; delivered through the system share sheet. Disabled when the list is empty. The file's description (`metadata/desc`) holds the credit of each layer it has places of, which goes wherever the file goes. |
 | Tap a row | Opens the card, centres the map at zoom 14 or more, closes the list. |
 | Refresh | The list does not redraw while closed (`BUG-028`); it redraws from the database when opened. Open, it follows map moves after they end (debounce 250 ms). |
 
@@ -1026,6 +1026,10 @@ half height and 42 % at full height. (one-handed use, `WEB-070`)
 | `fact.source` | Source |
 | `fact.type_n` | {type} ({n}) |
 | `data` | Data: {attribution} |
+| `society.from` | From the records of {society} |
+| `society.record` | Record {id} |
+| `society.data` | Data © {society}, revised {date}. Used with permission. |
+| `society.data_undated` | Data © {society}. Used with permission. |
 | `copy` | Copy |
 | `copy_sr` | Copy coordinates |
 | `copied` | Coordinates copied. |
@@ -1069,6 +1073,7 @@ half height and 42 % at full height. (one-handed use, `WEB-070`)
 | `dir_maps` | Open maps app |
 | `dir_none` | No maps app found, so the coordinates have been copied instead. |
 | `more` | More info |
+| `more_geograph` | Photo on Geograph |
 | `hide` | Hide {layer} |
 | `more_offline` | You're offline. This link needs a connection. |
 | `mine.head` | Your reports on this place |
@@ -1107,7 +1112,14 @@ the group is neither the layer's own name (singular or plural) nor the artist, w
 **Order and content (`WEB-070` to `WEB-078`).** Photo block, credit line, eyebrow, name (H2, Newsreader 24 px/1.2,
 600), place, the distance chip, about (62 characters wide), note, the "hidden by filters" line when it applies,
 Recent visits, facts (each only when it has a value, in this order: Artist, Writer, Type, Date, Access, Last
-seen, Grid ref, Lat long, Source), the "Data:" line, actions, Your reports.
+seen, Grid ref, Lat long, Source), the "Data:" line, actions, Your reports. The type is left out when the name begins
+with it ("Milestone, A56"), as on the website.
+
+**A record of the Milestone Society** (its id starts `mss-`) has the Society's credit where the "Data:" line would be: its
+logo, black on white in every look, `society.from`, `society.record` with the Society's own number, `society.data` with the
+date it revised its data, and a link to its website, which is what its permission asks for (`core/src/places/society.ts`).
+It has no Last seen while nothing but the Society's own note speaks for it. The other places of the milestones layer keep the
+"Data:" line without the Society's sentence.
 
 | Rule | Value |
 |---|---|
@@ -1122,7 +1134,7 @@ seen, Grid ref, Lat long, Source), the "Data:" line, actions, Your reports.
 | Directions | One button for both ways of getting there (Edward, 24 Dec 2026: "Which way and directions - these feel like the same"). It opens a dialog over the card: title `dir`, the line `dir_body`, and `dir_way` (Which way?, S-10), `dir_maps` (a `geo:` link to the phone's maps app with the place's position and name; `dir_none` when there is none) and `common.cancel`. The card stays underneath. |
 | Hide | `hide` with the layer's name mid-sentence ("Hide holy wells"; a name whose second word has a capital keeps its capitals: "Hide Andy Goldsworthy"). Shown while the layer is on. It switches the layer off, closes the card and shows `list.layer_off` with Undo, as the list heading's switch does (Edward, 24 Dec 2026: "decide I'm not interested in that category, I can filter out easily"). Full width when it is alone on its row. |
 | Show on map | Not on the card since 24 December 2026: the card leaves the map and the place's pin in view above it (D-UX-27), or beside it on a wide window ("there's already a map in the modal"). Which way? keeps its own Show on map (S-10), which closes Which way? and the card at any width and centres the map at zoom 15 (`WEB-078`). |
-| More info | Only when a link exists; opens the system browser; refuses with `more_offline` when offline. |
+| More info | Only when a link exists; opens the system browser; refuses with `more_offline` when offline. It says `more_geograph` when what opens is a photo's page on Geograph, as for most of the Milestone Society's records: the app links to those photos and does not show them (Edward, 18 Dec 2026). |
 | Photos | At most four. Swipe or the arrow buttons move between them and wrap round. Tapping the photo opens the viewer (S-09). Photos load only when online; each is credited with author link, licence link and host (`WEB-071`). Offline the block shows `photo_offline` and the credit text still shows from the database. A slow photo shows `photo_loading`; a failed one `photo_failed` with Try again. Geograph copies resolve against the public site's address. (REQ-03, REQ-13) |
 | Layer off | The pin is drawn as "selected" even if its layer is off. |
 
@@ -2813,6 +2825,10 @@ comments are on, and the page gains the part for comments (`page.rules.comments_
 | `title` | Credits and sources |
 | `places_head` | Place data |
 | `places_body` | Positions come from OS grid references, Wikidata, OpenStreetMap and photo locations; approximate ones are marked. Place data is from Wikidata (CC0), OpenStreetMap contributors (ODbL) and the open government lists named below. |
+| `society_head` | With thanks to {society} |
+| `society_what` | Most of the milestones and fingerposts on the map, and all of its boundary stones, wayside crosses and toll houses, come from the records of {society}. |
+| `society_work` | Its members record these across Britain and Ireland, have surveyed and photographed many of them, and keep the records up to date. The society kindly lets us show its records here and on our website. |
+| `society_more` | It works to find, record, research and look after milestones and other old waymarkers. To see its records for yourself, or to join, visit its website. Registered charity {charity}. |
 | `layers_head` | By layer |
 | `layer_line` | {layer}: {attribution} |
 | `fetched` | Fetched {date} |
@@ -2824,6 +2840,10 @@ comments are on, and the page gains the part for comments (`page.rules.comments_
 | `search_head` | Town and postcode search |
 | `search_body` | Done by postcodes.io, and only when you ask. Contains OS data © Crown copyright and database right; Royal Mail data © Royal Mail copyright and database right; National Statistics data © Crown copyright and database right. |
 | `source` | Source and corrections |
+
+When the places hold the Milestone Society's records, its thanks come before the layers: `society_head`, its logo, the
+three `society_*` paragraphs, and its copyright with the date it revised its data and a link to its website, as it asks
+(`core/src/places/society.ts`). Data without its records has no such part.
 
 Each layer's attribution, sources and fetch date come from the places database (so they are right after an update);
 every layer is listed, whether it is on or off, with its licence line and its `source_line` (the layer's source
@@ -3553,6 +3573,7 @@ colour; the only literals are the pin and badge colours in S-03 (which are token
   /* shape, size, space */
   --r-ctl: 5px; --r-panel: 6px; --r-dialog: 8px; --r-sheet: 12px; --r-pill: 999px;
   --target: 48px; --row: 56px; --page-pad: 16px;
+  --logo-ground: #ffffff;                     /* under another body's logo, in every look (the Milestone Society's policy) */
   --s-1: 4px; --s-2: 6px; --s-3: 8px; --s-4: 10px; --s-5: 14px; --s-6: 16px; --s-7: 20px; --s-8: 24px; --s-9: 32px;
   --shadow-float: 0 1px 6px rgba(0,0,0,.2);
   --shadow-dialog: 0 12px 40px rgba(0,0,0,.35);

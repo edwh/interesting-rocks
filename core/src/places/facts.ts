@@ -1,10 +1,13 @@
 import { accessKey, type AccessCode, type AccessKey } from './access'
 import { kindOf, type DeriveLayer } from './derive'
 import { lastSeen, type LastSeen } from './seen'
+import { fromSociety } from './society'
 import { sourceRefs, type SourceRef } from './sources'
 
 export interface FactsPlace {
   id: string
+  /** The place's name, so that a type it already begins with is not said twice. */
+  name?: string
   kind: string | null
   grade: string | null
   access: AccessCode
@@ -53,7 +56,9 @@ export function formatLatLon(lat5: number, lon5: number): { lat: string; lon: st
 
 /**
  * The facts of the place card in the website's order (WEB-074): Artist, Writer, Type, Date, Access, Last seen,
- * Grid ref, Lat long, Source. Each shows only when it has a value; Access, Last seen and Lat long always do.
+ * Grid ref, Lat long, Source. Each shows only when it has a value; Access, Last seen and Lat long always do, but for two:
+ * the type is left out when the name begins with it ("Milestone, A56"), as on the website, and a record of the Milestone
+ * Society with no other evidence has no Last seen, for its note says when the Society last recorded it.
  */
 export function factRows(i: FactsInput): FactRow[] {
   const d = i.detail
@@ -61,13 +66,13 @@ export function factRows(i: FactsInput): FactRow[] {
   if (d?.artist) rows.push({ key: 'artist', value: d.artist })
   if (d?.author) rows.push({ key: 'author', value: d.author })
   const kind = kindOf(i.place, i.layer)
-  if (kind) rows.push({ key: 'type', value: kind, count: d?.itemCount != null && d.itemCount > 1 ? d.itemCount : null })
+  const count = d?.itemCount != null && d.itemCount > 1 ? d.itemCount : null
+  const named = kind !== null && (i.place.name ?? '').toLowerCase().startsWith(kind.toLowerCase())
+  if (kind && (count !== null || !named)) rows.push({ key: 'type', value: kind, count })
   if (d?.year) rows.push({ key: 'date', value: d.year })
   rows.push({ key: 'access', value: accessKey(i.place.access) ?? 'unknown' })
-  rows.push({
-    key: 'seen',
-    value: lastSeen({ seen: i.place.seen, seenBy: d?.seenBy ?? null, photos: i.photos, visitedOn: i.visitedOn, currentYear: i.currentYear }),
-  })
+  const seen = lastSeen({ seen: i.place.seen, seenBy: d?.seenBy ?? null, photos: i.photos, visitedOn: i.visitedOn, currentYear: i.currentYear })
+  if (seen.kind !== 'none' || !fromSociety(i.place.id)) rows.push({ key: 'seen', value: seen })
   if (d?.grid) rows.push({ key: 'grid', value: d.grid })
   rows.push({ key: 'latlon', ...formatLatLon(i.place.lat5, i.place.lon5), approx: i.place.approx === 1 })
   const refs = sourceRefs(i.place, d)

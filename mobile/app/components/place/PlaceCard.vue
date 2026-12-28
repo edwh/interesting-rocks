@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The place card (ux.md S-08), in the website's order: photo block and credit, eyebrow, place, the distance chip,
-// about and note, the "hidden by filters" line, [seam: recent visits], [seam: comments], facts, the "Data:" line, the actions,
+// about and note, the "hidden by filters" line, [seam: recent visits], [seam: comments], facts, the "Data:" line or the
+// Milestone Society's credit, the actions,
 // [seam: your reports]. The name is the heading of the sheet around it (PlaceCardSheet), which sits above this.
 // It takes everything as props and raises events; the container (PlaceCardSheet) owns the stores and the services.
 import { t } from '@rocks/core/text'
@@ -10,6 +11,7 @@ import VisitButton from '~/components/marks/VisitButton.vue'
 import WantButton from '~/components/marks/WantButton.vue'
 import FactsTable from './FactsTable.vue'
 import PhotoCarousel from './PhotoCarousel.vue'
+import SocietyCredit from './SocietyCredit.vue'
 
 withDefaults(
   defineProps<{
@@ -98,6 +100,7 @@ const emit = defineEmits<{
 
     <FactsTable :facts="model.facts" @copy-coordinates="emit('copy-coordinates', $event)" />
     <p v-if="model.dataLine" class="data" data-testid="card-data">{{ model.dataLine }}</p>
+    <SocietyCredit v-if="model.society" :record="model.society.record" :revised="model.society.revised" />
 
     <p v-if="marksNote === 'signin'" class="signin-note" data-testid="card-signin-note">{{ t('card.signin_note') }}</p>
     <p v-else-if="marksNote === 'noserver'" class="signin-note" data-testid="card-noserver-note">{{ t('card.noserver_note') }}</p>
@@ -114,7 +117,7 @@ const emit = defineEmits<{
       <WantButton :on="model.wanted" @toggle="emit('want', model.id, $event)" />
       <template v-if="!model.removed">
         <button type="button" class="act" data-testid="card-directions" aria-haspopup="dialog" @click="emit('directions', model.id)">{{ t('card.dir') }}</button>
-        <button v-if="model.moreUrl" type="button" class="act" data-testid="card-more" @click="emit('more', model.id)">{{ t('card.more') }}</button>
+        <button v-if="model.moreUrl" type="button" class="act" data-testid="card-more" @click="emit('more', model.id)">{{ model.moreLabel }}</button>
         <button v-if="hideLabel" type="button" class="act" data-testid="card-hide" @click="emit('hide', model.id)">{{ hideLabel }}</button>
       </template>
     </div>

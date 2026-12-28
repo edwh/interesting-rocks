@@ -5,6 +5,8 @@
 import { t } from '@rocks/core/text'
 import { fmtDate } from '@rocks/core/format'
 import type { Credits } from '@rocks/core/credits'
+import { SOCIETY } from '@rocks/core/places'
+import SocietyCredit from '~/components/place/SocietyCredit.vue'
 import SettingRow from '~/components/settings/SettingRow.vue'
 
 defineProps<{ credits: Credits }>()
@@ -17,6 +19,16 @@ const emit = defineEmits<{ 'open-link': [url: string]; 'open-source': [] }>()
       <h2 class="credits-head">{{ t('credits.places_head') }}</h2>
       <p>{{ t('credits.places_body') }}</p>
       <p v-if="credits.licenceNotice" class="credits-small">{{ credits.licenceNotice }}</p>
+    </section>
+
+    <section v-if="credits.society" data-testid="credits-society">
+      <h2 class="credits-head">{{ t('credits.society_head', { society: SOCIETY.name }) }}</h2>
+      <SocietyCredit big :revised="credits.society.revised">
+        <p><strong>{{ t('credits.society_what', { society: SOCIETY.name }) }}</strong></p>
+        <p>{{ t('credits.society_work') }}</p>
+        <p>{{ t('credits.society_more', { charity: SOCIETY.charity }) }}</p>
+        <template #link><a :href="SOCIETY.url" @click.prevent="emit('open-link', SOCIETY.url)">{{ SOCIETY.shortUrl }}</a></template>
+      </SocietyCredit>
     </section>
 
     <section>

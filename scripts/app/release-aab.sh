@@ -50,6 +50,8 @@ VERSION=$(tr -d '[:space:]' < VERSION)
 if [ "${1:-}" != "--check" ]; then
   [ -d core/node_modules ] && [ -d mobile/node_modules ] || { echo "run npm ci in core/ and mobile/ first (in this checkout only)"; exit 1; }
   make data
+  # the Milestone Society's records are not in the repository: a release without them is refused before the long part
+  node scripts/app/release-data.mjs check || exit 1
   (cd mobile && npx nuxt generate && npx cap sync android)
   (cd mobile/android && ./gradlew --no-daemon :app:bundleRelease :app:assembleRelease)
 fi
@@ -117,6 +119,8 @@ unzip -p "$APK" 'assets/public/_nuxt/*.js' 2>/dev/null | grep -c -F "$IR_SERVER_
 # The privacy notice in the app says who runs it: none of the owner's placeholders is left in it.
 unzip -p "$APK" 'assets/public/_nuxt/*.js' 2>/dev/null | grep -c -E 'run by \{owner\}|\{(mailer|delete_url|log_days)\}' > /dev/null && bad "the privacy notice in the APK still has a placeholder ({owner} and so on): set the OWNER_* values"
 
+# The data has all that the last release had (docs/app/society-data.md).
+node scripts/app/release-data.mjs check || fail=1
 # The data, the points file and the overview map, and no cleartext (the repository's own checker).
 node scripts/app/emulator/check-apk.mjs "$APK" || fail=1
 

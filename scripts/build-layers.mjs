@@ -92,6 +92,10 @@ function duplicateOfCurated(r, layer) {
 const dropped = {};
 const carried = {};
 const leftOut = {};
+// Where each source record ended up: "nhle 1281479" -> the id of the place that holds it or took its place. Written to
+// build/ref-homes.json for scripts/layers/aliases.mjs, which leads old ids to their place's new one.
+const refHomes = {};
+const home = (r, id) => { for (const x of refsOf(r)) refHomes[x] ??= id; };
 // The photos of a record that we may show: hosted (Geograph copies), freely licensed, with a named author where the
 // licence needs one.
 const freePhotos = list => (list || []).map(p => p && p.src && p.page ? hostPhoto(p) : null)
@@ -271,6 +275,7 @@ for (const layer of config) {
       const kept = seenInLayer(r);
       if (kept) {
         (dropped[layer.key] ||= []).push(r.name);
+        if (builtFrom.has(kept)) home(r, builtFrom.get(kept).id);
         // A dropped copy's photos join the kept record (up to four). They are credited one by one under their own
         // licences, which do not depend on the source that listed the place.
         // Only for layers that ask for it ("dedupePhotos": true), so other layers' data is unchanged.
@@ -316,6 +321,7 @@ for (const layer of config) {
     for (const k of KEEP) if (r[k] !== undefined && r[k] !== null && r[k] !== '') rec[k] = r[k];
     out.push(rec);
     builtFrom.set(r, rec);
+    home(r, id);
   }
   out.sort((a, b) => a.name.localeCompare(b.name));
   // The day a place was added through the app is not a fetch of the layer's sources.
@@ -381,6 +387,8 @@ for (const m of config) {
     `- Proof of life: ${seenStats[m.key]?.seen || 0} places have a last-seen date (dated photo or OSM survey), ${seenStats[m.key]?.recent || 0} within the last 10 years`, '');
 }
 fs.writeFileSync('scripts/layers/SOURCES.md', md.join('\n'));
+fs.mkdirSync('build', { recursive: true });
+fs.writeFileSync('build/ref-homes.json', JSON.stringify(refHomes));
 
 if (geoUnhosted.size) console.log(`${geoUnhosted.size} Geograph photos dropped because they are not hosted yet (run node scripts/photos/geograph.mjs)`);
 for (const [k, n] of Object.entries(claimCount)) console.log(`${k}: moved ${n}`);

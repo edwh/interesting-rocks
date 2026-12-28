@@ -58,8 +58,9 @@ export interface FakeServices {
 /** A debug-build configuration with no server, for tests; fields can be overridden. */
 export function testConfig(over: Partial<RuntimeConfig> = {}): RuntimeConfig {
   const defaults: BuildDefaults = {
-    version: '0.1.0',
-    versionCode: 10000,
+    // old enough for nothing and new enough for the fixtures, whose made-up Society record needs 0.11.0
+    version: '0.11.0',
+    versionCode: 110000,
     build: 'debug',
     gitDescribe: 'test',
     appId: 'io.github.edwh.interestingrocks',

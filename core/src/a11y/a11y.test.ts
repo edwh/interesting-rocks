@@ -151,11 +151,15 @@ describe('checkElements', () => {
       btn({ ariaLabel: '✕ ' }),
       btn({ ariaLabel: 'card.visit.mark' }),
       btn({ ariaLabel: 'Close' }),
+      btn({ ariaLabel: 'milestonesociety.co.uk' }), // the address of a website is a name
+      btn({ ariaLabel: 'card.org' }),
+      btn({ ariaLabel: 'org.card' }),
     ])
     expect(v.map((x) => [x.index, x.code])).toEqual([
       [0, 'symbol-only-name'],
       [1, 'symbol-only-name'],
       [2, 'untranslated-name'],
+      [6, 'untranslated-name'],
     ])
   })
 

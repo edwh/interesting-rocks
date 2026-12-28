@@ -95,6 +95,16 @@ describe('buildCredits (architecture.md 12)', () => {
   })
 })
 
+describe('the Milestone Society\'s part of the credits', () => {
+  it('CU-CREDITS-13 it is there when a layer names the Society\'s copyright, with the dates of the milestones layer before any other\'s [REQ-13]', () => {
+    const own = L('boundarystones', { attribution: 'Data © The Milestone Society, used with permission (spreadsheets revised 22 September 2026).' })
+    const all = L('milestones', { idx: 1, attribution: 'Milestone data © The Milestone Society, used with permission (spreadsheets revised between 1 September 2024 and 17 November 2026).' })
+    expect(buildCredits(manifest(), []).society).toBeNull()
+    expect(buildCredits(manifest([own]), []).society).toEqual({ revised: '22 September 2026' })
+    expect(buildCredits(manifest([own, all]), []).society).toEqual({ revised: 'between 1 September 2024 and 17 November 2026' })
+  })
+})
+
 describe('layerCreditsFor (WEB-017)', () => {
   const layers = [L('a'), L('b', { idx: 1 }), L('c', { idx: 2, attribution: '' })]
   it('CU-CREDITS-11 each layer that is on credits its data, in manifest order, and a layer that is off does not [REQ-13]', () => {

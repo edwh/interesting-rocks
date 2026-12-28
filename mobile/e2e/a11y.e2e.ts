@@ -5,7 +5,7 @@ import type { Page } from '@playwright/test'
 import type { TokenFile } from '../../core/src/a11y'
 import { collectControls, collectText, contrastViolations, controlViolations, horizontalOverflow, pageTokenRatios, setLook, textAt200 } from './support/a11y'
 import type { Look } from './support/a11y'
-import { nav, startApp, testid } from './support/harness'
+import { apiWith, nav, startApp, testid } from './support/harness'
 import { closeSheet, openCardFromList, startOnMap } from './support/map'
 import { controlNetwork } from './support/net'
 
@@ -118,6 +118,36 @@ for (const big of [false, true]) {
     })
   })
 }
+
+test.describe('the Milestone Society\'s credit', () => {
+  test('BE-A11Y-10 on the card of its record and in Credits it passes the same checks in every look and at 200 per cent text, its logo on white throughout [REQ-13][REQ-03]', async ({ page, context }) => {
+    await controlNetwork(context)
+    await startOnMap(page)
+    const check = async (label: string, over: () => Promise<void>) => {
+      for (const look of ['light', 'dark', 'light-strong', 'dark-strong'] as Look[]) {
+        await setLook(page, look)
+        await over()
+        await audit(page, `${label}, ${look}`)
+        const ground = await testid(page, 'society-credit').locator('.logo').evaluate((el) => getComputedStyle(el).backgroundColor)
+        expect(ground, `the logo's ground, ${look}`).toBe('rgb(255, 255, 255)')
+        const wide = await testid(page, 'society-credit').locator('img').evaluate((el) => (el as HTMLImageElement).naturalWidth)
+        expect(wide, 'the logo is drawn').toBeGreaterThan(0)
+      }
+      await noSideways(page, label)
+    }
+    await apiWith(page, (a, u) => (a as { openLink(u: string): Promise<void> }).openLink(u), 'interestingrocks://place/mss-zz_test01')
+    const credit = () => testid(page, 'society-credit').scrollIntoViewIfNeeded()
+    await expect(testid(page, 'society-credit')).toBeVisible()
+    await check('the card', credit)
+    await textAt200(page)
+    await check('the card at 200 per cent text', credit)
+    await reachable(page, 'card-more')
+    await closeSheet(page)
+    await nav(page, '/settings/credits')
+    await expect(testid(page, 'credits-society')).toBeVisible()
+    await check('Credits at 200 per cent text', credit)
+  })
+})
 
 test.describe('the colours of the page', () => {
   for (const look of ['light', 'dark', 'light-strong', 'dark-strong'] as Look[]) {

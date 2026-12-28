@@ -4,7 +4,7 @@
 import { fmtBearing, fmtDate, fmtDistance } from '@rocks/core/format'
 import type { Units } from '@rocks/core/format'
 import { bearingDegrees, distanceMetres } from '@rocks/core/geo'
-import { accessKey, eyebrow, factRows, licenceUrl, photoCredit, photoUrl, placeUrl } from '@rocks/core/places'
+import { accessKey, eyebrow, factRows, fromSociety, licenceUrl, photoCredit, photoUrl, placeUrl, societyId, societyRevised, withoutSociety } from '@rocks/core/places'
 import type { FactRow, SourceRef } from '@rocks/core/places'
 import type { PlaceCard } from '@rocks/core/ports'
 import { t } from '@rocks/core/text'
@@ -73,8 +73,13 @@ export interface CardModel {
   hidden: boolean
   photos: CardPhoto[]
   facts: FactView[]
+  /** "Data: …", the layer's credit; null for a record of the Milestone Society, which has `society` instead. */
   dataLine: string | null
+  /** The Milestone Society's own credit, for its records: its number for this one, and when it revised its data. */
+  society: { record: string; revised: string } | null
   moreUrl: string | null
+  /** The words of the button that opens `moreUrl`: "More info", or "Photo on Geograph" when a photo's page is what opens. */
+  moreLabel: string
   visited: { on: string; text: string } | null
   wanted: boolean
   access: 'open' | 'limited' | 'unknown' | 'gone'
@@ -240,6 +245,8 @@ function factView(row: FactRow): FactView {
   }
 }
 
+const GEOGRAPH_PHOTO = /^https?:\/\/(?:www\.)?geograph\.(?:org\.uk|ie)\/photo\/\d+/
+
 /** Everything the card draws, in the website's order (WEB-070 to WEB-078). */
 export function buildCard(i: CardInput): CardModel {
   const { place, detail } = i.card
@@ -253,6 +260,10 @@ export function buildCard(i: CardInput): CardModel {
     currentYear: i.currentYear,
   })
   const eb = eyebrow(i.layer, detail)
+  const moreUrl = placeUrl(i.layer, place, detail)
+  const society = fromSociety(place.id) ? { record: societyId(place.id), revised: societyRevised(i.layer.attribution) } : null
+  // The Society's sentence in a layer's credit is for its own records, which have their own credit.
+  const attribution = withoutSociety(i.layer.attribution)
   return {
     id: place.id,
     name: place.name,
@@ -273,8 +284,10 @@ export function buildCard(i: CardInput): CardModel {
       credit: creditOf(p),
     })),
     facts: rows.map(factView),
-    dataLine: i.layer.attribution ? t('card.data', { attribution: i.layer.attribution }) : null,
-    moreUrl: placeUrl(i.layer, place, detail),
+    dataLine: society === null && attribution ? t('card.data', { attribution }) : null,
+    society,
+    moreUrl,
+    moreLabel: GEOGRAPH_PHOTO.test(moreUrl ?? '') ? t('card.more_geograph') : t('card.more'),
     visited: i.visitedOn ? { on: i.visitedOn, text: t('card.visit.done', { date: fmtDate(i.visitedOn, 'short') }) } : null,
     wanted: i.wanted,
     access: accessKey(place.access) ?? 'unknown',
@@ -306,7 +319,9 @@ export function buildRemovedCard(o: {
     photos: [],
     facts: [],
     dataLine: null,
+    society: null,
     moreUrl: null,
+    moreLabel: t('card.more'),
     visited: o.visitedOn ? { on: o.visitedOn, text: t('card.visit.done', { date: fmtDate(o.visitedOn, 'short') }) } : null,
     wanted: o.wanted,
     access: 'unknown',

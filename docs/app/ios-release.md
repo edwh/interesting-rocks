@@ -333,11 +333,12 @@ and file timestamps (C617.1, Filesystem).
    branch to the map's repository on GitHub (CircleCI builds from GitHub; a push by itself runs nothing there). Search
    the tree for anything private first (I-22).
 3. Start the build, one of:
-   - push a tag `ios-v<VERSION>` (for example `ios-v0.2.1`; `ios-v0.2.1-2` for a second build of the same version);
-   - in CircleCI, Trigger Pipeline on the branch with the parameter `ios_testflight` = true. Add `ios_upload` = false
+   - in CircleCI, Trigger Pipeline on the branch with the parameters `ios_testflight` = true and `ios_data` = the version of
+     the release's place data, which is not in the repository (`society-data.md` says how it gets there). An upload without
+     that data is refused, so a tag `ios-v<VERSION>`, which cannot name it, no longer makes one. Add `ios_upload` = false
      for a trial that builds and runs the simulator but stops before signing (needs none of the Apple items below).
      Add `ios_mac` = false to run only the two Linux jobs of that pipeline (no Mac, no Mac credits).
-4. The pipeline runs, on Linux, `data` (the real place data built, and what it built checked) and
+4. The pipeline runs, on Linux, `data` (the real place data fetched or built, and checked) and
    `ios-web` (the release web build with the live server `https://interesting-rocks.org`, the data address
    `https://interesting-rocks.org/data/` and the owner's values for the privacy notice, as `scripts/app/release-aab.sh`;
    and a copy without a server address for the simulator). Then on a Mac (`ios-build`, Xcode 26.6.0, `m4pro.medium`,

@@ -48,6 +48,19 @@ describe('factRows (WEB-074)', () => {
     expect(factRows(input({ place: { ...place, approx: 1 } })).find((r) => r.key === 'latlon')).toMatchObject({ approx: true })
     expect(factRows(input({ place: { ...place, approx: 0 } })).find((r) => r.key === 'latlon')).toMatchObject({ approx: false })
   })
+  it('CU-FACT-15 a type the name begins with is not said again, unless it counts the parts (as on the website) [REQ-03]', () => {
+    const named = (name: string, over: Partial<FactsInput> = {}) => keys(input({ place: { ...place, name, kind: 'Milestone' }, detail: null, ...over }))
+    expect(named('Milestone, A56')).not.toContain('type')
+    expect(named('milestone')).not.toContain('type')
+    expect(named('Old stone, A56')).toContain('type')
+    expect(named('Milestone, A56', { detail: { ...detail, itemCount: 3 } })).toContain('type')
+  })
+  it('CU-FACT-16 a Milestone Society record has no Last seen of nothing, for its note says when it was last recorded; a visit still shows [REQ-03][REQ-13]', () => {
+    const stone = { ...place, id: 'mss-ch_chwa03' }
+    expect(keys(input({ place: stone }))).not.toContain('seen')
+    expect(keys(input({ place: stone, visitedOn: '2026-12-05' }))).toContain('seen')
+    expect(keys(input({ place: { ...stone, id: 'nhle-1' } }))).toContain('seen')
+  })
   it('CU-FACT-10 Source holds the refs, and no row when there are none [REQ-03][REQ-13]', () => {
     const r = factRows(input()).find((x) => x.key === 'source')
     expect(r?.key === 'source' && r.value.map((s) => s.key)).toEqual(['src.wikidata', 'src.osm'])

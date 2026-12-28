@@ -3,7 +3,7 @@
 // Run: node --test scripts/layers/test/*.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { aliasesFor, metres } from '../aliases.mjs'
+import { aliasesFor, metres, refOf } from '../aliases.mjs'
 
 const AT = [52.5, -1.5]
 const north = (m) => [AT[0] + m / 111195, AT[1]]
@@ -40,4 +40,22 @@ test('ALIAS-03 an id still in the data has no alias; one that lost or gained its
 
 test('ALIAS-04 the distance is in metres', () => {
   assert.ok(Math.abs(metres(AT, north(74)) - 74) < 0.5)
+})
+
+test('ALIAS-05 a place another layer took over leads to the record that holds its source now; one whose holder is not in the data stays without', () => {
+  const mill = { name: 'Windmill at the ford', ll: north(0), layer: 'listed', kind: 'Windmill' }
+  const { aliases, lost } = aliasesFor(
+    [{ ...mill, id: 'nhle-7' }, { ...mill, id: 'hes-lb8' }, { ...mill, id: 'cadw-9' }],
+    [{ ...mill, id: 'wd-q5', layer: 'mills', name: 'Ford Mill' }],
+    { 'nhle 7': 'wd-q5', 'hes LB8': 'wd-q6' },
+  )
+  assert.deepEqual(aliases, { 'nhle-7': 'wd-q5' })
+  assert.deepEqual(lost.map((r) => r.id), ['hes-lb8', 'cadw-9'])
+})
+
+test('ALIAS-06 an id gives its source record back, with or without the layer\'s name in front', () => {
+  assert.deepEqual(
+    [['nhle-7', 'listed'], ['listed-nhle-7', 'listed'], ['hes-lb21', 'listed'], ['cadw-3', 'listed'], ['wd-q42', 'mills'], ['op-9', 'plaques'], ['osm-w12', 'street'], ['angel-of-the-north', 'gormley']].map(([id, l]) => refOf(id, l)),
+    ['nhle 7', 'nhle 7', 'hes LB21', 'cadw 3', 'wikidata Q42', 'openplaques 9', 'osm way 12', null],
+  )
 })

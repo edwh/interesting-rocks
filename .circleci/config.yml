@@ -10,8 +10,9 @@
 #
 # The iPhone build (decision I-22, docs/app/ios-release.md): a Mac costs 200 credits a minute, so it runs only when
 # asked: a pipeline started with ios_testflight=true (the web page's "Trigger pipeline" or the API), or a tag
-# ios-v<VERSION> (ios-v0.2.1, or ios-v0.2.1-2 for a second build of one version). Either builds the place data and
-# checks what it built (data), makes the two web builds for the iPhone on Linux, where a minute costs a tenth of the
+# ios-v<VERSION> (ios-v0.2.1, or ios-v0.2.1-2 for a second build of one version). Either gets the place data (ios_data:
+# built on the build machine and fetched; a tag cannot name it, so since 28 December 2026 an upload starts with the API)
+# and checks it (data), makes the two web builds for the iPhone on Linux, where a minute costs a tenth of the
 # Mac's (ios-web), then runs the Mac job: the simulator build, launched, with the place data checked as installed
 # through the SQLite plugin (the iPhone test), then the release archive signed by hand and uploaded to TestFlight (the
 # iPhone build). Every secret comes from the context interesting-rocks-ios. ios_upload=false stops before signing (a
@@ -41,6 +42,13 @@ parameters:
   ios_mac:
     type: boolean
     default: true
+  # The version of the place data the build carries, such as 2026-12-28.6.0a1b2c3d (docs/app/society-data.md). The data of a
+  # release holds the Milestone Society's records, which are never in the repository, so it is built on the build machine
+  # and fetched here from the app's own data address, then checked. Empty: the repository's own data, for a trial build;
+  # an upload without all the layers of the last release is refused.
+  ios_data:
+    type: string
+    default: ''
   # The Xcode of the Mac job, so that a newer one can be tried on one pipeline without changing this file.
   # 26.6.0 is the newest RELEASED Xcode here: the App Store refuses a build made with a pre-release one (27.3.0 on
   # 9 December 2026: "Build Xcode build is not yet supported", though TestFlight took it). From April 2027 Apple wants
@@ -107,8 +115,22 @@ jobs:
     steps:
       - checkout
       - need-node-22
-      - run: make data
+      - run:
+          name: The place data (ios_data "<< pipeline.parameters.ios_data >>")
+          command: |
+            if [ -n "<< pipeline.parameters.ios_data >>" ]; then
+              node --disable-warning=ExperimentalWarning scripts/app/release-data.mjs fetch "<< pipeline.parameters.ios_data >>"
+              make data-basemap
+            else
+              make data
+            fi
       - run: make data-verify
+      - when:
+          condition: << pipeline.parameters.ios_upload >>
+          steps:
+            - run:
+                name: What goes to Apple has every layer of the last release
+                command: node --disable-warning=ExperimentalWarning scripts/app/release-data.mjs check
       - persist_to_workspace:
           root: .
           paths: [build/app-data/data, mobile/public/data/snapshot, mobile/public/basemap]

@@ -38,7 +38,7 @@ describe('the real data', () => {
     assert.equal(m.warnings.duplicatePairs, baseline.duplicatePairs)
   })
 
-  test('DB-REAL-02 the output verifies, and the sizes are those measured: a database of about 70 MB (83 MB with the Milestone Society's records) and a points file of 16 bytes a place [REQ-03]', () => {
+  test('DB-REAL-02 the output verifies, and the sizes are those measured: a database of about 70 MB (83 MB with the records of the Milestone Society) and a points file of 16 bytes a place [REQ-03]', () => {
     assert.deepEqual(verifyOutput(result.outDir), [])
     const m = result.manifest
     const [low, high] = SOCIETY ? [75e6, 92e6] : [60e6, 80e6]

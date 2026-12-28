@@ -464,3 +464,12 @@ These are decisions, written here so they can be corrected in one place.
     https listing, which each phone hands to its store app, because the app opens only https links. Built on
     branch `min-app-version`; it reaches people only with the next release, and no minimum should be set until
     that release is the one in use (`docs/app/app-versions.md`).
+44. **The Milestone Society's records go into the app** ("put it live"; for Apple, "go straight to that release"; REQ-05,
+    REQ-13). Said on 28 December 2026, when he was told that the app had only the open milestones and the website the
+    Society's as well. Read as: the next release, 0.11.0, carries the Society's records in both stores, with the credit its
+    permission asks for on each record and in Credits; and on the App Store it takes the place of 0.10.0, still waiting for
+    review, rather than following it. It ends his hold of 19 December on store releases for the Society's review. Two
+    things done with it that he did not ask for: the 162 milestones known only to OpenStreetMap are left out beside the
+    Society's, for OpenStreetMap's licence could otherwise ask for the Society's list to be shared; and marks and visits on
+    a milestone, or on a place that changed its id in 0.10.0, follow it to its new record. How it is built and released is
+    in `society-data.md`.

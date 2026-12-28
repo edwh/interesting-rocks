@@ -216,7 +216,7 @@
   "source": "Historic England National Heritage List (NHLE); OpenStreetMap; Wikimedia Commons",
   "licence": "Open Government Licence v3.0 and ODbL",
   "defaultOn": false,
-  "attribution": "Contains Historic England data © Historic England. © OpenStreetMap contributors (ODbL). Photos credited individually.",
+  "attribution": "Milestone data © The Milestone Society, milestonesociety.co.uk, used with permission (spreadsheets revised 22 September 2026). Contains Historic England data © Historic England. © OpenStreetMap contributors (ODbL). Photos credited individually.",
   "family": "old",
   "compact": true,
   "defaultAccess": "open",

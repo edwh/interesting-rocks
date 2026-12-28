@@ -26,6 +26,15 @@ describe('GPX from the list', () => {
     expect(f.text).toContain('<time>2026-12-09T12:00:00.000Z</time>')
   })
 
+  it('AU-LISTGPX-04 the file carries the credit of each layer it has places of, and of no other [REQ-04][REQ-13]', async () => {
+    const store = new MemoryPlaces([A, B])
+    const layers = LAYERS.map((l) => ({ ...l, attribution: `© The makers of ${l.key}.` }))
+    const f = await makeGpx(store.asStore(), request({ places: [A], layers }))
+    const own = layers.find((l) => l.idx === A.layer)!
+    expect(/<metadata>([\s\S]*?)<\/metadata>/.exec(f.text)?.[1]).toContain(`<desc>${own.name}: © The makers of ${own.key}.</desc>`)
+    expect(f.text.match(/The makers of/g)).toHaveLength(1)
+  })
+
   it('AU-LISTGPX-02 the wishlist has its own file name and goes through the share sheet as GPX [REQ-09]', async () => {
     const files = new MemoryFiles()
     const store = new MemoryPlaces([A, B])

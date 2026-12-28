@@ -73,6 +73,23 @@ describe('CreditsView', () => {
     expect(w.text()).toContain('sheepfoldscumbria.co.uk')
   })
 
+  it('CT-CREDITS-06 with the Milestone Society\'s records in the places, the page thanks it before the layers: logo, words, copyright with the revision dates, and a link to its website; without them it has no such part [REQ-13]', async () => {
+    expect(mount(CreditsView, { props: { credits: credits() } }).find('[data-testid=credits-society]').exists()).toBe(false)
+    const society = {
+      key: 'milestones', name: 'Milestones', licence: 'By permission',
+      attribution: 'Milestone data © The Milestone Society, milestonesociety.co.uk, used with permission (spreadsheets revised between 1 September 2024 and 17 November 2026).',
+    }
+    const w = mount(CreditsView, { props: { credits: buildCredits({ ...manifest, layers: [...manifest.layers, society] }, []) } })
+    const part = w.get('[data-testid=credits-society]')
+    expect(part.get('h2').text()).toBe('With thanks to The Milestone Society')
+    expect(part.find('img').exists()).toBe(true)
+    expect(part.text()).toContain('Data © The Milestone Society, revised between 1 September 2024 and 17 November 2026. Used with permission.')
+    expect(part.text()).toContain('Registered charity 1105688.')
+    await part.get('a').trigger('click')
+    expect(w.emitted('open-link')).toEqual([['https://www.milestonesociety.co.uk/']])
+    expect(w.html().indexOf('credits-society')).toBeLessThan(w.html().indexOf('credit-layer-goldsworthy'))
+  })
+
   it('CT-CREDITS-05 a layer with no source line shows no empty Sources line [REQ-13]', () => {
     const w = mount(CreditsView, { props: { credits: credits() } })
     expect(w.get('[data-testid=credit-layer-osm]').find('[data-testid=credit-source]').exists()).toBe(false)

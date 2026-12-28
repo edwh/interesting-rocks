@@ -1,6 +1,7 @@
 // "Share GPX file" (ux.md S-07): the whole match set of the current list, not a page of it, as GPX 1.1 through the
 // system share sheet. The file's own text (its title) is file content, not screen text. The words of access are
 // the same ones the list uses.
+import { layerCreditsFor } from '@rocks/core/credits'
 import { buildGpx, gpxFileName } from '@rocks/core/gpx'
 import type { GpxPlace } from '@rocks/core/gpx'
 import { kindOf } from '@rocks/core/places'
@@ -50,7 +51,10 @@ export async function makeGpx(store: Pick<PlacesStore, 'card'>, r: GpxRequest): 
       })
     })
   }
-  return { fileName: gpxFileName(r.wantedOnly), text: buildGpx(out, { title: GPX_TITLE, siteUrl: r.siteUrl, nowMs: r.nowMs }) }
+  // the credits of the layers whose places are in the file go with it
+  const inFile = new Set(r.places.map((p) => p.layer))
+  const credits = layerCreditsFor(r.layers, (l) => inFile.has(l.idx)).map((c) => `${c.name}: ${c.attribution}`)
+  return { fileName: gpxFileName(r.wantedOnly), text: buildGpx(out, { title: GPX_TITLE, siteUrl: r.siteUrl, nowMs: r.nowMs, credits }) }
 }
 
 /** Makes the file and hands it to the share sheet. */

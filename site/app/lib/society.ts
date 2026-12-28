@@ -17,12 +17,12 @@ export const fromSociety = (id: string): boolean => id.startsWith('mss-')
 
 /** The Society's own id for a record, near enough as it writes it: "CH_CHWA03" from "mss-ch_chwa03", "AG_NN0521V" from a
  *  fingerpost's "mss-fp-ag_nn0521v", and "BOL-08¼" from a canal milepost's "mss-cn-bol-08q" (ids spell the fractions
- *  q, h and t). */
+ *  q, h and t, and the eighths 1e, 3e, 5e and 7e). The app has the same rule in core/src/places/society.ts. */
 export function societyId(id: string): string {
   const m = /^mss-(?:([a-z]{2})-)?(.+)$/.exec(id)
   if (!m) return ''
   let rest = m[2] as string
-  if (m[1] === 'cn') rest = rest.replace(/(\d)([qht])$/, (_, d: string, f: string) => d + ({ q: '¼', h: '½', t: '¾' } as Record<string, string>)[f])
+  if (m[1] === 'cn') rest = rest.replace(/(\d)([qht]|[1357]e)$/, (_, d: string, f: string) => d + ({ q: '¼', h: '½', t: '¾', '1e': '⅛', '3e': '⅜', '5e': '⅝', '7e': '⅞' } as Record<string, string>)[f])
   return rest.toUpperCase()
 }
 

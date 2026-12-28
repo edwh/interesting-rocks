@@ -22,6 +22,11 @@ export interface GpxOptions {
   title: string
   /** The public site's address; each waypoint links to `<siteUrl>#<id>` (BUG-017). */
   siteUrl: string
+  /**
+   * The credits of the layers in the file, one line each ("Milestones: © …"). They go with the places wherever the file
+   * goes, as the licences of the data and the Milestone Society's permission ask.
+   */
+  credits?: readonly string[]
   /** The time the file is made, epoch milliseconds from the clock. */
   nowMs: number
   /** The two labels written into descriptions. They are file content, not screen text. */
@@ -71,10 +76,11 @@ export function buildGpx(places: readonly GpxPlace[], o: GpxOptions): string {
   </wpt>`
     })
     .join('\n')
+  const credits = o.credits?.length ? `\n    <desc>${esc(o.credits.join('\n'))}</desc>` : ''
   return `<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="${esc(o.title)}" xmlns="http://www.topografix.com/GPX/1/1">
   <metadata>
-    <name>${esc(o.title)}</name>
+    <name>${esc(o.title)}</name>${credits}
     <link href="${esc(base)}"><text>${esc(o.title)}</text></link>
     <time>${new Date(o.nowMs).toISOString()}</time>
   </metadata>

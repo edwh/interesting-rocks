@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test'
 import type { BrowserContext, Page } from '@playwright/test'
-import { api, testid } from './support/harness'
+import { api, apiWith, nav, testid } from './support/harness'
 import { fixturePlace } from './support/fixtures'
 import { closeSheet, drawn, markAsBefore, openCardFromList, startOnMap } from './support/map'
 import { controlNetwork } from './support/net'
+import { MAIL_DIR, STATE_DIR, signInAs } from './support/people'
+import { serverRows } from './support/serverDb'
 
 // The place card's actions, the photo viewer and Which way? (ux.md S-08, S-09, S-10): what each button hands to the
 // phone through the links port, what the viewer shows, and what Which way? says for an injected position and compass
@@ -60,6 +62,43 @@ test.describe('the place card actions', () => {
     await testid(page, 'card-directions').click()
     await testid(page, 'dialog-confirm').click()
     await expect.poll(() => opened(page)).toHaveLength(3)
+  })
+
+  test('BE-CARD-07 a record of the Milestone Society, opened by its link: its credit with a link to the Society\'s website, the photo\'s page on Geograph, and a visit logged there reaches the server under the Society\'s number; Credits thanks the Society [REQ-13][REQ-08]', async ({ page, context, browser }) => {
+    test.skip(MAIL_DIR === '' || STATE_DIR === '', 'the harness did not start the server')
+    test.setTimeout(120_000)
+    await spyOnLinks(context)
+    await controlNetwork(context)
+    await startOnMap(page)
+    await signInAs(page, browser, `walker-society-${Date.now()}@example.test`)
+    await nav(page, '/')
+    const stone = 'mss-zz_test01'
+    await apiWith(page, (a, u) => (a as { openLink(u: string): Promise<void> }).openLink(u), `https://interesting-rocks.org/map/#${stone}`)
+    const card = testid(page, `card-${stone}`)
+    await expect(card).toBeVisible()
+    await expect(testid(page, 'card-about')).toHaveText('By the gate of the test field.')
+    const credit = testid(page, 'society-credit')
+    await expect(credit).toContainText('From the records of The Milestone Society')
+    await expect(credit).toContainText('Record ZZ_TEST01')
+    await expect(credit).toContainText('Data © The Milestone Society, revised 22 September 2026. Used with permission.')
+    await expect(testid(page, 'card-data')).toHaveCount(0)
+    // the name says what it is, and the note says when it was last recorded: neither is said twice
+    await expect(card.locator('[data-fact=type], [data-fact=seen]')).toHaveCount(0)
+    await credit.getByRole('link').click()
+    await expect(testid(page, 'card-more')).toHaveText('Photo on Geograph')
+    await testid(page, 'card-more').click()
+    expect((await opened(page)).map((o) => o[0])).toEqual(['https://www.milestonesociety.co.uk/', 'https://www.geograph.org.uk/photo/1'])
+
+    await testid(page, 'card-log').click()
+    await testid(page, 'log-outcome-found').check()
+    await testid(page, 'log-send').click()
+    await expect(testid(page, 'layer-log')).toHaveCount(0, { timeout: 15_000 })
+    await expect.poll(() => serverRows(`SELECT place_id FROM reports WHERE place_id = '${stone}'`).length, { message: 'the visit on the server' }).toBe(1)
+
+    await nav(page, '/settings/credits')
+    const thanks = testid(page, 'credits-society')
+    await expect(thanks.getByRole('heading')).toHaveText('With thanks to The Milestone Society')
+    await expect(thanks).toContainText('Registered charity 1105688.')
   })
 
   test('BE-CARD-04 the coordinates are copied; the card has no Show on map, and Which way?\'s own closes the card and centres the map on the place at zoom 15 [REQ-03]', async ({ page, context }) => {

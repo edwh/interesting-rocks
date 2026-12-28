@@ -12,7 +12,8 @@
 // Exit 0 when clean; 1 with one line per problem otherwise.
 //
 // What counts as the Society's data:
-//   - a record whose id starts "mss-" in any JSON file (the ids the fetch gives its records);
+//   - a record whose id starts "mss-" in any JSON file (the ids the fetch gives its records), but for the made-up ones of
+//     the tests: ids starting "mss-zz_test" (no county of the Society's has the code ZZ) under core/fixtures/;
 //   - a layer file of the three layers that hold only the Society's records;
 //   - the Society's copyright line in data/layers.json, which the build writes only when its records are in;
 //   - its spreadsheets (any .xlsx, .xls or .ods file).
@@ -22,6 +23,8 @@ import { fileURLToPath } from 'node:url'
 
 export const SOCIETY_ONLY_LAYERS = ['boundarystones', 'tollhouses', 'waysidecrosses']
 const RECORD_ID = /"id"\s*:\s*"mss-/
+const RECORD_ID_NOT_MADE_UP = /"id"\s*:\s*"mss-(?!zz_test)/
+const recordId = (path) => (path.startsWith('core/fixtures/') ? RECORD_ID_NOT_MADE_UP : RECORD_ID)
 const COPYRIGHT = /©\s*The Milestone Society/
 const LAYER_FILE = new RegExp(`(^|/)(${SOCIETY_ONLY_LAYERS.join('|')})-\\d+\\.json$`)
 const SPREADSHEET = /\.(xlsx|xls|ods)$/i
@@ -32,7 +35,7 @@ export function findSocietyData (files) {
   for (const { path, text } of files) {
     if (LAYER_FILE.test(path)) problems.push(`${path}: a layer that holds only the Milestone Society's records`)
     else if (SPREADSHEET.test(path)) problems.push(`${path}: a spreadsheet (the Society's sources must not be committed)`)
-    else if (text != null && path.endsWith('.json') && RECORD_ID.test(text)) problems.push(`${path}: has Milestone Society records ("mss-" ids)`)
+    else if (text != null && path.endsWith('.json') && recordId(path).test(text)) problems.push(`${path}: has Milestone Society records ("mss-" ids)`)
     if (text != null && path === 'data/layers.json' && COPYRIGHT.test(text)) problems.push(`${path}: has the Society's copyright line, so it was built with the Society's records`)
   }
   return problems

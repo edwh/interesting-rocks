@@ -301,9 +301,10 @@ describe('the checks on the output (F-11 to F-15)', () => {
 })
 
 describe('the threshold rules (F-16)', () => {
+  // the fixture holds a made-up record of the Milestone Society's, so its baseline is that of data with the Society's records
   const baseline = (obj) => (dir) => {
     fs.mkdirSync(path.join(dir, 'scripts/app'), { recursive: true })
-    fs.writeFileSync(path.join(dir, 'scripts/app/baseline.json'), JSON.stringify(obj))
+    fs.writeFileSync(path.join(dir, 'scripts/app/baseline-society.json'), JSON.stringify(obj))
   }
 
   test('DB-VAL-F16a a layer that lost over 20 percent of its places is refused, and --accept lets it through once [REQ-15]', () => {
@@ -365,7 +366,7 @@ describe('the threshold rules (F-16)', () => {
     }
   })
 
-  test('DB-VAL-F16f data with the Milestone Society\'s records has its own baseline, the Society\'s copyright in its notice, and is for apps from 0.11.0 on; the fixture without them has none of that [REQ-05][REQ-13]', () => {
+  test('DB-VAL-F16f data with the Milestone Society\'s records has its own baseline, the Society\'s copyright in its notice, and is for apps from 0.11.0 on; the same data without them has none of that [REQ-05][REQ-13]', () => {
     const name = `${NAME}-society`
     const dir = copyFixture('v1', name)
     try {
@@ -380,13 +381,14 @@ describe('the threshold rules (F-16)', () => {
           db.close()
         }
       }
+      const rename = (from, to) => editJson(path.join(dir, 'data/layers', 'milestones-1.json'), (r) => {
+        r.find((x) => x.id === from).id = to
+      })
+      rename('mss-zz_test01', 'nhle-1')
       assert.equal(runCli([...args, '--write-baseline']).status, 0)
       assert.deepEqual([notice().min, /Milestone Society/.test(notice().notice)], ['0.1.0', false])
       assert.ok(fs.existsSync(path.join(dir, 'scripts/app/baseline.json')))
-      // one of the fixture's rocks becomes a made-up record of the Society's, under its number
-      editJson(path.join(dir, 'data/layers', 'rocks-1.json'), (r) => {
-        r[0].id = 'mss-zz_test01'
-      })
+      rename('nhle-1', 'mss-zz_test01')
       const first = runCli([...args, '--write-baseline'])
       assert.equal(first.status, 0, first.stderr)
       assert.ok(fs.existsSync(path.join(dir, 'scripts/app/baseline-society.json')), 'the stale-revision rule of baseline.json did not apply')
@@ -415,7 +417,7 @@ describe('the threshold rules (F-16)', () => {
       const out = path.join(dir, 'out')
       const args = ['--repo', dir, '--photos-root', PHOTOS_ROOT, '--out', out, '--quiet']
       assert.equal(runCli([...args, '--write-baseline']).status, 0)
-      const base = readJson(path.join(dir, 'scripts/app/baseline.json'))
+      const base = readJson(path.join(dir, 'scripts/app/baseline-society.json'))
       assert.equal(base.places, 267)
       assert.equal(base.layers.rocks.places, rocksCount())
       assert.equal(runCli(args).status, 0)

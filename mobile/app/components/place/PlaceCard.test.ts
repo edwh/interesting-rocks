@@ -152,6 +152,21 @@ describe('PlaceCard', () => {
     expect(plain.emitted('copy-coordinates')).toEqual([['54.45123, -2.99871']])
   })
 
+  it('CT-CARD-11 a Milestone Society record shows its logo, its name, the record\'s number, its copyright with the revision date, and a link to its website that opens in the browser [REQ-13]', async () => {
+    const layer = { ...SAMPLE_LAYER, attribution: 'Data © The Milestone Society, milestonesociety.co.uk, used with permission (spreadsheets revised 22 September 2026).' }
+    const w = show(model({ layer }, sampleCard({ place: { id: 'mss-bm-zz_test01', name: 'Boundary marker, A56', kind: 'Boundary marker' }, detail: { url: 'https://www.geograph.org.uk/photo/1' } })))
+    const box = w.get('[data-testid=society-credit]')
+    expect(box.get('img').attributes('src')).toContain('milestone-society-logo')
+    expect(box.text()).toContain('From the records of The Milestone Society')
+    expect(box.text()).toContain('Record ZZ_TEST01')
+    expect(box.text()).toContain('Data © The Milestone Society, revised 22 September 2026. Used with permission.')
+    expect(w.find('[data-testid=card-data]').exists()).toBe(false)
+    expect(w.get('[data-testid=card-more]').text()).toBe(t('card.more_geograph'))
+    await box.get('a[href="https://www.milestonesociety.co.uk/"]').trigger('click')
+    expect(kit.links.opened).toEqual(['https://www.milestonesociety.co.uk/'])
+    expect(show(model()).find('[data-testid=society-credit]').exists()).toBe(false)
+  })
+
   it('CT-CARD-10 every button has a name a screen reader can say [REQ-03]', () => {
     const w = show(model({ visitedOn: '2026-12-05' }, sampleCard({ photos: [samplePhoto(1), samplePhoto(2)] })), distanceChip({ lat: 54.45, lon: -3 }, { lat5: 5445123, lon5: -299871 }, 'mi'))
     const nameless = w.findAll('button').filter((b) => (b.attributes('aria-label') ?? b.text()).trim() === '')
