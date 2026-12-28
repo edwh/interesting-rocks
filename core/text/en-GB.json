@@ -469,7 +469,7 @@
   "way.off": "Location is switched off on this phone. Switch it on to see the way.",
   "way.denied": "Location is off for this app. To see the way, allow location for Interesting Rocks in your phone's settings.",
   "way.approx": "To point the way, the app needs your precise location. Allow precise location in your phone's settings.",
-  "way.map": "Show on map",
+  "way.map_label": "Map of {name} and where you are",
   "way.dir": "Open maps app",
   "way.log": "Log a visit",
   "way.visit": "Mark as visited",

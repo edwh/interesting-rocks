@@ -44,7 +44,7 @@ class PluginMethodsTest {
     fun `JV-PLUGIN-03 the events the plugin sends are exactly the events the interface lists REQ-12`() {
         val ts = Regex("addListener\\(event: '(\\w+)'").findAll(interfaceBody()).map { it.groupValues[1] }.toSet()
         val kotlin = Regex("notifyListeners\\(\"(\\w+)\"").findAll(plugin).map { it.groupValues[1] }.toSet()
-        assertEquals(setOf("statusChanged", "outboxChanged", "notificationTapped", "alertShown"), ts)
+        assertEquals(setOf("statusChanged", "outboxChanged", "notificationTapped", "alertShown", "compass"), ts)
         assertEquals(ts, kotlin)
     }
 

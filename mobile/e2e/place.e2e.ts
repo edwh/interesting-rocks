@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { BrowserContext, Page } from '@playwright/test'
-import { api, apiWith, nav, testid } from './support/harness'
+import { apiWith, nav, testid } from './support/harness'
 import { fixturePlace } from './support/fixtures'
 import { closeSheet, drawn, markAsBefore, openCardFromList, startOnMap } from './support/map'
 import { controlNetwork } from './support/net'
@@ -29,7 +29,6 @@ async function openAngel(page: Page): Promise<void> {
   await openCardFromList(page, { search: 'angel', id: 'angel-of-the-north' })
 }
 
-const mapView = (page: Page) => api(page, (a) => (a as { map: { view(): { lat: number; lon: number; zoom: number } } }).map.view())
 
 test.describe('the place card actions', () => {
   test('BE-CARD-03 Directions and More info go to the phone through the links port; offline, More info says it needs a connection and opens nothing [REQ-03][REQ-05]', async ({ page, context }) => {
@@ -104,7 +103,7 @@ test.describe('the place card actions', () => {
     await expect(thanks).toContainText('Registered charity 1105688.')
   })
 
-  test('BE-CARD-04 the coordinates are copied; the card has no Show on map, and Which way?\'s own closes the card and centres the map on the place at zoom 15 [REQ-03]', async ({ page, context }) => {
+  test('BE-CARD-04 the coordinates are copied; neither the card nor Which way? has Show on map [REQ-03]', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
     await controlNetwork(context)
     await startOnMap(page)
@@ -116,16 +115,9 @@ test.describe('the place card actions', () => {
 
     await expect(testid(page, 'card-zoom')).toHaveCount(0)
     await testid(page, 'card-directions').click()
-    await testid(page, 'way-map').click()
-    await expect(testid(page, 'layer-card')).toHaveCount(0)
-    await expect.poll(async () => (await mapView(page)).zoom).toBe(15)
-    const v = await mapView(page)
-    expect(v.lat).toBeCloseTo(ANGEL.lat, 3)
-    expect(v.lon).toBeCloseTo(ANGEL.lon, 3)
-    // The place's own pin stands at the middle of the map.
-    await expect
-      .poll(async () => (await drawn(page)).items.some((i) => i.kind === 'place' && Math.abs(i.lat - ANGEL.lat) < 1e-3 && Math.abs(i.lon - ANGEL.lon) < 1e-3))
-      .toBe(true)
+    await expect(testid(page, 'way-directions')).toBeVisible()
+    await expect(testid(page, 'way-map')).toHaveCount(0)
+    await expect(testid(page, 'layer-way')).not.toContainText('Show on map')
   })
 
   test('BE-CARD-04b Hide switches the place\'s layer off and closes the card; Undo puts the layer back [REQ-04]', async ({ page, context }) => {
@@ -325,11 +317,10 @@ test.describe('Which way?', () => {
     await expect(testid(page, 'way-distance')).toHaveCount(0)
     await expect(testid(page, 'way-reading')).toHaveCount(0)
     await expect(testid(page, 'bearing-arrow')).toHaveCount(0)
-    // Directions and Show on map still work without a position.
+    // Open maps app still works without a position, and the map still shows the place.
     await expect(testid(page, 'way-directions')).toBeVisible()
-    await testid(page, 'way-map').click()
-    await expect(testid(page, 'layer-way')).toHaveCount(0)
-    await expect.poll(async () => (await mapView(page)).zoom).toBe(15)
+    await expect(testid(page, 'way-mapview')).toBeVisible()
+    await expect(testid(page, 'way-mapview').locator('.ir-marker')).toHaveCount(1)
   })
 })
 

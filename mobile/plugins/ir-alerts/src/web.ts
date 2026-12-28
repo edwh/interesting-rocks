@@ -189,4 +189,11 @@ export class IrAlertsWeb extends WebPlugin implements IrAlertsPlugin {
   private writeState(p: PersistedEngineState): void {
     if (typeof localStorage !== 'undefined') localStorage.setItem(WEB_STATE_KEY, JSON.stringify(p))
   }
+
+  /** No compass from here in a browser: the page reads `deviceorientationabsolute` itself. */
+  async startCompass(): Promise<{ available: boolean }> {
+    return { available: false }
+  }
+
+  async stopCompass(): Promise<void> {}
 }

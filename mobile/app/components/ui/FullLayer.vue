@@ -9,7 +9,8 @@ import { useModalFocus } from '~/composables/useModalFocus'
 import { useLayoutStore } from '~/stores/layout'
 import Icon from './Icon.vue'
 
-const props = withDefaults(defineProps<{ title: string; testid?: string; dark?: boolean }>(), { testid: 'full', dark: false })
+/** `fill`: the body does not scroll or pad itself; its content lays itself out in the whole height (Which way?). */
+const props = withDefaults(defineProps<{ title: string; testid?: string; dark?: boolean; fill?: boolean }>(), { testid: 'full', dark: false, fill: false })
 const emit = defineEmits<{ close: [] }>()
 const layout = useLayoutStore()
 const column = computed(() => layout.wide && !props.dark)
@@ -38,7 +39,7 @@ useModalFocus(root, heading)
       <h2 :id="titleId" ref="heading" class="full-title" tabindex="-1">{{ title }}</h2>
       <slot name="actions" />
     </header>
-    <div class="full-body"><slot /></div>
+    <div class="full-body" :class="{ 'full-fill': fill }"><slot /></div>
     <footer v-if="$slots.footer" class="full-foot"><slot name="footer" /></footer>
   </section>
 </template>
@@ -58,8 +59,9 @@ useModalFocus(root, heading)
 .full-title { flex: 1; margin: 0; font-family: var(--serif); font-size: var(--fs-page-title); line-height: var(--lh-page-title); outline: none; }
 .full-body { flex: 1; overflow: auto; padding: var(--s-3) var(--page-pad); overscroll-behavior: contain; }
 .full-body:last-child { padding-bottom: calc(var(--s-3) + var(--safe-bottom)); }
+.full-body.full-fill { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
 .full-foot { flex: none; padding: var(--s-3) var(--page-pad) calc(var(--s-3) + var(--safe-bottom)); border-top: 1px solid var(--rule); }
 /* The column: --col-w (app.css) in the middle; the heading lines up with it, the scroll stays the whole layer's. */
 .full-column .full-head { padding-inline: max(var(--s-3), calc((100% - var(--col-w)) / 2 - var(--page-pad) + var(--s-3))); }
-.full-column .full-body, .full-column .full-foot { padding-inline: max(var(--page-pad), calc((100% - var(--col-w)) / 2)); }
+.full-column .full-body:not(.full-fill), .full-column .full-foot { padding-inline: max(var(--page-pad), calc((100% - var(--col-w)) / 2)); }
 </style>

@@ -239,11 +239,17 @@ export interface IrAlertsPlugin {
   lastFixMock(): Promise<{ mock: boolean | null }>;                // Android's mock flag on the newest fix it has, for a
                                                                    // report's presence and fix (api.md 8.0.2); null: no fix,
                                                                    // no permission, or a browser. Never asks for a position.
+  startCompass(): Promise<{ available: boolean; sensor?: string | null }>; // Which way?'s compass (architecture.md
+                                                                   // D-ARCH-07): `compass` events, ten a second, until
+                                                                   // stopCompass; the sensors are on only while asked for
+                                                                   // and the app is on screen. Not part of exploring.
+  stopCompass(): Promise<void>;
 
   addListener(event: 'statusChanged', fn: (s: AlertStatus) => void): Promise<{ remove(): Promise<void> }>;
   addListener(event: 'outboxChanged', fn: (e: { pending: number }) => void): Promise<{ remove(): Promise<void> }>;
   addListener(event: 'notificationTapped', fn: (t: NotificationTap) => void): Promise<{ remove(): Promise<void> }>;
   addListener(event: 'alertShown', fn: (e: { alertId: string; model: AlertModel }) => void): Promise<{ remove(): Promise<void> }>;
+  addListener(event: 'compass', fn: (r: { deg: number; accuracy: 'high' | 'medium' | 'low' | 'unreliable' }) => void): Promise<{ remove(): Promise<void> }>;
   removeAllListeners(): Promise<void>;
 }
 ```
@@ -257,7 +263,7 @@ Rules for the interface:
 | Order at app start | `configure`, `setDataFiles`, then `drainOutbox` and apply, then `setMarks({replace})`, then `takeTaps`, then `getStatus`. (Section 7.4 says why the order matters.) |
 | `start` | Resolves when the service has called `startForeground` and requested location (state `running`), or rejects. It never starts a service the person has not asked for: the page calls it only from a tap handler. |
 | Rejection codes | `UNAVAILABLE` (browser or no service), `BAD_ARGUMENT`, `DISCLOSURE_REQUIRED` (stored version below `Policy.requiredDisclosureVersion`, 1), `NOTIFICATIONS_NOT_ALLOWED`, `LOCATION_NOT_ALLOWED`, `LOCATION_NOT_PRECISE`, `LOCATION_SERVICES_OFF`, `DATA_NOT_READY`, `DATA_MISMATCH` (hash or format differs), `DATA_UNSUPPORTED` (schema or format version unknown), `NOT_VISIBLE` (app not in the foreground), `START_REFUSED` (Android refused the service), `START_TIMEOUT` (no `running` within 5 s). |
-| Events | `statusChanged` on every state or warning change. `outboxChanged` after the outbox gains a row. `notificationTapped` on a tap while the page is alive. `alertShown` as in D-ALERT-15. Events are not retained; the pull methods (`getStatus`, `drainOutbox`, `takeTaps`) are the source of truth. |
+| Events | `statusChanged` on every state or warning change. `outboxChanged` after the outbox gains a row. `notificationTapped` on a tap while the page is alive. `alertShown` as in D-ALERT-15. `compass` between startCompass and stopCompass. Events are not retained; the pull methods (`getStatus`, `drainOutbox`, `takeTaps`) are the source of truth. |
 | No coordinates cross the bridge | Except the place position in an `AlertModel`/`OutboxRow` snapshot (the place's, not the person's). The person's fixes never leave the native side in `exploring`. |
 
 ### 2.3 Browser implementation (`src/web.ts`)

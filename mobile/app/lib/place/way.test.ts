@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fmtBearing, fmtDistance } from '@rocks/core/format'
 import { t } from '@rocks/core/text'
-import { arrowAngles, isArrived, wayView, WayThrottle, SLOW_AFTER_MS } from './way'
+import { arrowAngles, isArrived, wayView, WayThrottle, COMPASS_GRACE_MS, SLOW_AFTER_MS } from './way'
 import type { WayInput } from './way'
 
 // The fixture place sits 420 yd north-east of the start point (about 384 m at 45 degrees).
@@ -113,6 +113,16 @@ describe('wayView', () => {
     expect(bad.notes).toContain('way.calibrate')
     expect(bad.northUp).toBe(true)
     expect(bad.notes).toContain('way.northup')
+  })
+
+  it('AU-WAY-15 "No compass found" waits two seconds for the compass to start, and an unsure one says so at once [REQ-06]', () => {
+    expect(wayView(base({ compassWaitedMs: 0 })).notes).not.toContain('way.northup')
+    expect(wayView(base({ compassWaitedMs: COMPASS_GRACE_MS - 1 })).notes).not.toContain('way.northup')
+    expect(wayView(base({ compassWaitedMs: COMPASS_GRACE_MS })).notes).toContain('way.northup')
+    // The arrow is still drawn north-up while it waits.
+    expect(wayView(base({ compassWaitedMs: 0 })).northUp).toBe(true)
+    const unsure = wayView(base({ compassWaitedMs: 0, heading: { deg: 0, accuracy: 'unreliable' } }))
+    expect(unsure.notes).toEqual(['way.northup', 'way.calibrate'])
   })
 
   it('AU-WAY-06 accuracy worse than 50 m adds the rough line with the figure, and the status line shows the figure [REQ-06]', () => {

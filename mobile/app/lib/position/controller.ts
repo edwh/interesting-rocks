@@ -13,7 +13,7 @@ import type {
   PositionPermission,
   PositionPort,
 } from '@rocks/core/ports'
-import { chooseHeading, smoothHeading } from './heading'
+import { COMPASS_MAX_AGE_MS, chooseHeading, smoothHeading } from './heading'
 
 /** No first fix after this long: say so (ux.md loc.still_looking). */
 export const STILL_LOOKING_AFTER_MS = 20_000
@@ -31,6 +31,11 @@ export interface LocationState {
   watching: boolean
   follow: boolean
   headingDeg: number | null
+  /**
+   * How sure the compass is of its latest reading while it is under COMPASS_MAX_AGE_MS old, else null. Set even when
+   * the reading is `unreliable` and so not used for headingDeg, so Which way? can ask for the figure of eight.
+   */
+  compassAccuracy: Heading['accuracy'] | null
   error: PositionError['code'] | null
 }
 
@@ -54,6 +59,7 @@ export class LocationController {
     watching: false,
     follow: false,
     headingDeg: null,
+    compassAccuracy: null,
     error: null,
   }
   private listeners = new Set<(s: LocationState) => void>()
@@ -131,7 +137,7 @@ export class LocationController {
     this.lost = false
     this.compass = null
     this.smoothed = null
-    this.set({ watching: false, follow: false, headingDeg: null })
+    this.set({ watching: false, follow: false, headingDeg: null, compassAccuracy: null })
   }
 
   /** The map task tells the controller how to name the nearest place, for the emulator's `fix` beacon. */
@@ -168,7 +174,7 @@ export class LocationController {
     const near = this.d.nearest?.(f)
     // Only an id and a rounded distance: never a coordinate.
     this.d.beacon.emit('fix', near ? { nearest: near.id, dm: Math.round(near.dm / 10) * 10 } : { acc: Math.round(f.accuracyM) })
-    this.set({ fix: f, error: null, headingDeg: this.pickHeading(f) })
+    this.set({ fix: f, error: null, headingDeg: this.pickHeading(f), compassAccuracy: this.compassAccuracy() })
   }
 
   private onError(e: PositionError): void {
@@ -182,7 +188,12 @@ export class LocationController {
     this.lastCompassAt = mono
     this.smoothed = smoothHeading(this.smoothed, h.deg)
     this.compass = { ...h, deg: this.smoothed }
-    this.set({ headingDeg: this.pickHeading(this.current.fix) })
+    this.set({ headingDeg: this.pickHeading(this.current.fix), compassAccuracy: this.compassAccuracy() })
+  }
+
+  private compassAccuracy(): Heading['accuracy'] | null {
+    const c = this.compass
+    return c !== null && this.d.clock.now() - c.atMs < COMPASS_MAX_AGE_MS ? c.accuracy : null
   }
 
   private pickHeading(fix: Fix | null): number | null {

@@ -27,7 +27,8 @@ checked only a small copy of it is kept.
   squares about 2.5 kilometres across (about 1.5 kilometres in the north of Britain), until you move the map yourself.
   If you move the map to where you are yourself and zoom in, the pictures are detailed down to the street, and the web
   address of each one shows roughly where you are. OpenStreetMap's servers can see your phone's internet address and
-  those web addresses. Online map detail is on unless you switch it off in Settings; when it is off, no position or map
+  those web addresses. Which way? shows the place and you together on one map, so the pictures it asks for cover the
+  ground between you and the place, at ordinary detail. Online map detail is on unless you switch it off in Settings; when it is off, no position or map
   area is sent.
 - When a place card opens, its photos are fetched from Wikimedia Commons or Geograph (or, for a few Geograph photos we
   keep copies of, from our website). Whoever serves a photo can see your internet address and which photo you asked

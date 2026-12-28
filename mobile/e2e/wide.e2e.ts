@@ -311,13 +311,15 @@ test.describe('a phone\'s window', () => {
     await expect(testid(page, 'list-count').first()).toContainText(/match/)
     await testid(page, 'place-row-angel-of-the-north').click()
     await expect(testid(page, 'layer-card')).toHaveAttribute('data-shape', 'sheet')
-    // Which way?'s Show on map closes it and the card, and centres the place on the whole map. Location is allowed first,
-    // so that Which way? opens without its explainer (BE-WAY-05 covers that).
+    // Which way? covers the screen with its own map below; Back leaves it for the card. Location is allowed first, so
+    // that Which way? opens without its explainer (BE-WAY-05 covers that).
     await page.context().grantPermissions(['geolocation'])
     await testid(page, 'card-directions').click()
-    await testid(page, 'way-map').click()
+    await expect(testid(page, 'way-mapview')).toBeVisible()
+    await testid(page, 'layer-back').click()
+    await expect(testid(page, 'layer-way')).toHaveCount(0)
+    await testid(page, 'sheet-close').click()
     await expect(testid(page, 'layer-card')).toHaveCount(0)
-    await expect.poll(async () => Math.abs((await mapView(page)).lon - ANGEL.lon) < 1e-4).toBe(true)
     await testid(page, 'map-menu').click()
     await expect(testid(page, 'layer-menu')).toHaveAttribute('data-shape', 'sheet')
     await testid(page, 'menu-settings').click()

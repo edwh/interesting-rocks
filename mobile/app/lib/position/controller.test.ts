@@ -164,6 +164,22 @@ describe('LocationController heading', () => {
     expect(c.state.headingDeg).toBeNull()
   })
 
+  it('AU-LOC-24 the compass\'s own accuracy is carried with the heading, an unreliable one too, and lapses with the reading [REQ-06]', () => {
+    heading.nowMs = clock.now()
+    heading.emit(100, 'low')
+    expect(c.state.compassAccuracy).toBe('low')
+    clock.advance(150)
+    heading.nowMs = clock.now()
+    heading.emit(100, 'unreliable')
+    expect(c.state.compassAccuracy).toBe('unreliable')
+    expect(c.state.headingDeg).toBeNull()
+    clock.advance(2500)
+    position.emit(fixAt(50.8, -2.47))
+    expect(c.state.compassAccuracy).toBeNull()
+    c.stop()
+    expect(c.state.compassAccuracy).toBeNull()
+  })
+
   it('AU-LOC-23 stopping removes the compass listener too [REQ-06]', () => {
     expect(heading.watcherCount).toBe(1)
     c.stop()

@@ -63,11 +63,12 @@ describe('WhichWayView', () => {
     expect(show({ fix: null, waitedMs: 20_000 }).get('[data-testid=way-status]').text()).toBe(t('way.slow'))
   })
 
-  it('CT-WAY-04 location off for this app says so and shows no distance, while Show on map and Directions are still there [REQ-06]', () => {
+  it('CT-WAY-04 location off for this app says so and shows no distance, while Open maps app is still there and Show on map is gone [REQ-06]', () => {
     const w = show({ permission: 'denied', fix: null })
     expect(w.get('[data-testid=way-status]').text()).toBe(t('way.denied'))
     expect(w.find('[data-testid=way-distance]').exists()).toBe(false)
-    expect(w.find('[data-testid=way-map]').exists()).toBe(true)
+    expect(w.find('[data-testid=way-map]').exists()).toBe(false)
+    expect(w.text()).not.toContain('Show on map')
     expect(w.find('[data-testid=way-directions]').exists()).toBe(true)
   })
 
@@ -90,13 +91,11 @@ describe('WhichWayView', () => {
     expect(approx.get('[data-testid=way-hint]').text()).toBe(t('way.here_approx'))
   })
 
-  it('CT-WAY-07 Show on map, Open maps app and Back raise their events; the reader line carries the announcement politely [REQ-06]', async () => {
+  it('CT-WAY-07 Open maps app and Back raise their events; the reader line carries the announcement politely [REQ-06]', async () => {
     const w = show({}, { announcement: 'Sheepfold at Rydal is 420 yd away, to the north-east.' })
-    await w.get('[data-testid=way-map]').trigger('click')
     expect(w.get('[data-testid=way-directions]').text()).toBe('Open maps app')
     await w.get('[data-testid=way-directions]').trigger('click')
     await w.get('[data-testid=layer-back]').trigger('click')
-    expect(w.emitted('show-on-map')).toHaveLength(1)
     expect(w.emitted('directions')).toHaveLength(1)
     expect(w.emitted('back')).toHaveLength(1)
     const live = w.get('[data-testid=way-live]')
