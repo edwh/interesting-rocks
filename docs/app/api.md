@@ -86,6 +86,7 @@ Facts from outside, checked 8 December 2026:
 | E51 | `POST /v1/review/comments/decisions` | reviewer | 20.7 |
 | E52 | pages: `/review/comments`, `/review/comments/decide` (and the comments part of `/rules`) | reviewer by cookie / anyone | 20.8 |
 | E53 | `GET /v1/app-version` | anyone | 4.3 |
+| E54 | `POST /v1/visits/share` | account | 21 |
 
 E29 to E38 exist only while the server's `PHOTOS_ENABLED` is `1`; otherwise every one of them is 404 like any unknown path,
 and E03 carries no `features` (section 18). E39 to E44 exist only while `PLACES_ENABLED` is `1`, by the same rule (section 19),
@@ -1498,6 +1499,34 @@ not change; unmute restores. Tests: SV-COMMENT-09, 10.
 Every review page (`/review`, `/review/suggestions`, `/review/photos`, `/review/flags`, `/review/places`, `/review/comments`) has
 the tab "Comments" while comments are on. No page draws an image: `default-src 'none'` as the other pages. The review notice
 counts new comments and newly reported comments as two kinds of their own (`design/server.md` 8.6). Tests: SV-COMMENT-11, 14.
+
+## 21. A visit shared by its link (REQ-22)
+
+### 21.1 E54 `POST /v1/visits/share`
+
+Account; limit `visitshare_user` (a bucket of 20, refilling 1 a minute, per account: 429). Makes the page of one visit
+(`design/server.md` section 18) and gives its address. Exists while `PLACE_PAGES_DB` is set (404 otherwise).
+
+```json
+{ "placeId": "goldsworthy-12", "day": "2026-12-28", "report": "01a2554f-7380-7c1d-8e2f-3a4b5c6d7e8f",
+  "photo": "01a2554f-7380-7c1d-8e2f-3a4b5c6d7e90", "comment": "01a2554f-7380-7c1d-8e2f-3a4b5c6d7e91" }
+```
+
+| Field | Rule |
+|---|---|
+| `placeId` | A place in the server's places database, by its present id or an old one; anything else is 404, and the app shares the place's own page. |
+| `day` | The day of the visit, `YYYY-MM-DD`, not to come (a day and a half is allowed for clocks and time zones); else 400. |
+| `report`, `photo`, `comment` | Each optional: the ids the phone gave the visit's report, the photo that leads the page and the comment whose words it shows. A UUIDv7, else 400. They need not have arrived yet: each shows once it has, while it may be shown, and only the account's own are looked for. |
+
+```json
+{ "key": "Jm3x9Qe2kTzA1bC4dE5fGh", "url": "https://rocks.example.org/visit/Jm3x9Qe2kTzA1bC4dE5fGh" }
+```
+
+200 every time: the same account, place and day keeps its address, and the page shows what was asked for last. No words or
+name are taken here, so a page shows nothing that does not also go through the review. The page is gone (404) once the
+person's visited mark on the place has been taken off (E10), and comes back with it.
+
+Tests: SV-VISIT-06 to 08.
 
 ## Tests
 

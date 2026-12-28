@@ -29,7 +29,7 @@ server/
     config/       env -> Config; validation; Redacted() for check-config; refusals (section 12)
     clock/        Clock, Real, Fake, FileClock (test only)
     db/           Open (pragmas), RunMigrations, WriterTx helper
-      migrations/ 0001_core.sql 0002_reports.sql 0003_sync.sql 0004_suggestions.sql 0005_photos.sql 0006_proposals.sql 0007_comments.sql 0008_visit_shares.sql 0009_visit_share_report.sql   (embedded)
+      migrations/ 0001_core.sql 0002_reports.sql 0003_sync.sql 0004_suggestions.sql 0005_photos.sql 0006_proposals.sql 0007_comments.sql 0008_visit_shares.sql 0009_visit_share_report.sql 0010_visit_share_comment.sql   (embedded)
     ids/          random tokens, base64url, SHA-256 and HMAC helpers, UUIDv7 parse and time
     auth/         NormaliseEmail, devices, logins state machine, web sessions, deletion requests, reviewer check, sandbox account
     mail/         Mailer interface; SMTP, File, Log and Fake mailers; MIME builder; templates (embedded); async Queue
@@ -286,7 +286,8 @@ is unique per account (`UNIQUE (user_id, id)`), its `key` (22 random base64url c
 
 `0008_visit_shares.sql` adds `visit_shares`, `STRICT`: a visit somebody chose to share by a link (section 18). `key` (22 random
 base64url characters, 128 bits) is its address; `photo_id` names one of the person's own photos with no foreign key; `user_id` is
-`ON DELETE CASCADE`. `0009_visit_share_report.sql` adds `report_id`, the visit's report, the same way.
+`ON DELETE CASCADE`. `0009_visit_share_report.sql` adds `report_id`, the visit's report, and
+`0010_visit_share_comment.sql` `comment_id`, the comment whose words are shown, the same way.
 
 The 120,000-place sizing: `place_status` holds one row per place with a report, about 200 bytes each, so 24 MB at worst; `changes` reads
 `WHERE seq > ? ORDER BY seq LIMIT n` on `place_status_seq` (the test checks the query plan uses the index and no sort).
@@ -766,7 +767,7 @@ SV-TEXT-05.
 | New places proposed (only while `PLACES_ENABLED=1`; `new-places.md` 4): name, layer, note, position with its method and accuracy, the phone's position when placed by hand, the day seen, the places the phone showed nearby, the agreement version and time, state, reason, the reviewer's accepted values | `proposals` | Review, the map's data | Until removed (deleted, or released once accepted or exported), with the account (the same); an accepted place itself stays, released, with nothing linking it to the person (decision I-45) |
 | Comments on a place (only while `COMMENTS_ENABLED=1`; `comments.md` 4): the text, the place (id, layer, name, the pin's position as the phone showed it), the day written, the credit name, licence, agreement version and time, text flags, state, reason | `comments` | Showing places, review | The text until removed (then the row 30 days); rejected, expired and taken-down ones keep their text for the writer; all with the account, accepted ones too (decision I-51) |
 | Reports of comments (comment, reporting device id, reason, words) | `comment_flags` | Review | 180 days after the decision; a device's reports with its account; with the comment |
-| Visits a person shares by a link (section 18): the place, the day, which report and photo, the name and the words shown | `visit_shares` | The page the link opens | Until taken down; with the account |
+| Visits a person shares by a link (section 18): the place, the day, which report, photo and comment it shows | `visit_shares` | The page the link opens | Until taken down; with the account |
 
 Never stored: the phone's track, or its position except as a proposed place position the person sends, as the `fix` of a found or not-found report (decision I-31, api.md 8.0.4: in the report's stored body, seen by the author and the reviewer only, removed when the report is withdrawn and deleted with the account) and as where a photo was taken (above); the client address; the file a phone sent with a photo; analytics; advertising ids; the text of a mail sent.
 
@@ -1171,12 +1172,14 @@ preview and off its own address with the next request, and the visit stays. A mu
 all. An unchecked photo has no other address: `/photos/` still answers for checked photos only. Browsers must ask again each
 time (`no-cache`, with an `ETag`), so nothing outlives a removal on our side; copies Facebook made are out of our hands.
 
-**Making and ending one.** `visits.Make` gives a visit (a person, a place and a day) one address and keeps it when the visit is
+**Making and ending one.** The app asks for the address when the person taps Share (E54, api.md section 21) and names the photo
+and the comment by their ids, so the page holds nothing that does not also go through the review; the name is the comment's or
+the photo's. The page is not shown while the person has the place off their visited list. `visits.Make` gives a visit (a person, a place and a day) one address and keeps it when the visit is
 shared again with other words. `rocks-server visit-share make <report number>` does it for a person who asks, with the newest
 photo of that visit, the name on the photo and the note; `visit-share remove <key>` takes one down, for its author or because
 of what is on it. It goes with the account, moves with `move-places`, and is in the person's download as `sharedVisits`.
 
-Tests: SV-VISIT-01 to 04 (through the server), SV-CMD-42 (the command), SV-PRIV-20 (the download).
+Tests: SV-VISIT-01 to 08 (through the server), SV-CMD-42 (the command), SV-PRIV-20 (the download).
 
 ## Tests
 

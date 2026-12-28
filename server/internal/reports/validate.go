@@ -341,6 +341,9 @@ func floorDiv(a, b int64) int64 {
 	return q
 }
 
+// IsID says whether s is an id as the app makes them for reports, photos and comments: a UUIDv7.
+func IsID(s string) bool { return uuid7RE.MatchString(s) }
+
 // IDTimeMs is the millisecond time inside a UUIDv7 report id.
 func IDTimeMs(id string) int64 {
 	n, _ := strconv.ParseInt(id[0:8]+id[9:13], 16, 64)

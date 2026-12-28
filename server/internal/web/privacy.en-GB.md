@@ -55,6 +55,8 @@ checked only a small copy of it is kept.
 - If you add a comment to a place, our server receives your words, which place it is about, the day you wrote it, the
   name you chose to be credited with, and your agreement to the rules and licence for comments. A comment includes no
   position.
+- If you share a visit, the app asks our server to make a web page for it, and says which place, which day, and which of
+  your photos and comments to show.
 - If you suggest a data source, what you write goes to our server.
 
 We do not run analytics of our own or send crash reports. In the versions of the app that show Google's
@@ -127,8 +129,9 @@ public, and a public note cannot be taken back. Please leave out names, phone nu
 
 ## Photos you send
 
-The person who looks after the map checks every photo before anyone else sees it. Until then, and if it is not used,
-only you and that person can see it. Once accepted, it is shown to everyone with its place, along with the name you
+The person who looks after the map checks every photo before it is shown on its place. Until then, and if it is not
+used, only you and that person can see it, unless you share the visit it belongs to (see Visits you share). Once
+accepted, it is shown to everyone with its place, along with the name you
 chose and the licence you agreed to (Creative Commons Attribution-ShareAlike 4.0), and anyone may copy it under that
 licence. Our server keeps two smaller copies of each photo, with everything else in the file removed, including any
 position, date and camera details. It does not keep the original file your phone sent. Only the person who looks after
@@ -154,9 +157,9 @@ a decision is made. Hiding someone's photos also hides their comments, and that 
 
 ## Comments you write
 
-The person who looks after the map checks every comment before anyone else sees it. Until then, and if it is not used,
-only you and that person can see it, and the app goes on showing it to you, with the reason if it is not used, until
-you remove it. Once accepted, it is shown to everyone with its place, along with the name you chose, the day you wrote
+The person who looks after the map checks every comment before it is shown on its place. Until then, and if it is not
+used, only you and that person can see it, unless you share the visit it belongs to (see Visits you share). The app goes
+on showing it to you, with the reason if it is not used, until you remove it. Once accepted, it is shown to everyone with its place, along with the name you chose, the day you wrote
 it and the licence you agreed to (Creative Commons Attribution-ShareAlike 4.0), and anyone may copy it under that
 licence. Please leave out names, addresses and anything else about other people. We hold your comments to show the
 places and what people found there (our legitimate interest), and you choose each comment you send.
@@ -170,6 +173,20 @@ Anyone using the app can report a comment. The report sends our server which com
 words typed and the phone's device id. The person who looks after the map reads it there, and it is deleted 180 days
 after a decision is made. Hiding someone's photos also hides their comments, and that choice is kept only on your
 phone.
+
+## Visits you share
+
+When you share a visit, our server makes a web page for it, and the app gives you the address to send to people. The page
+shows the place, the day, the photo you chose, your comment, the name you chose to be credited with, and the condition you
+found the place in if your report gives one. Anyone who has the address can see the page, and they can pass it on. No page
+of ours lists the visits people share, and we ask search engines to leave them out.
+
+Your photo and comment show on that page straight away, before the person who looks after the map has checked them. If one
+is not used, or you remove it, it goes from the page at once. When you post the address on a site such as Facebook, that
+site makes its own copy of the picture and the title, which is outside our control.
+
+To take the page down, take the place off your visited list in the app. The pages also go when you delete your account. We
+make them because you ask us to (a contract with you).
 
 ## Places you add
 
@@ -193,7 +210,7 @@ nothing linking it to you.
 
 You can download your data and delete your account in the app (Menu, Account), or without the app at {delete_url}.
 When you delete your account, we delete it within 30 days, together with your reports, your photos and comments
-(accepted ones too) and any places you added that were not accepted. Counts, corrections and accepted places already
+(accepted ones too), the visits you shared and any places you added that were not accepted. Counts, corrections and accepted places already
 on the map stay, with nothing linking them to you. Short-lived logs are kept for {log_days} days.
 
 If someone else signs in on your phone, anything you have not yet sent stays on the phone, hidden from them, and is
@@ -219,4 +236,4 @@ visit logs you kept for later, and the words, positions and credit name of the p
 
 ## Changes to this notice
 
-This version is dated 12 December 2026. The privacy page of our website always has the latest version.
+This version is dated 28 December 2026. The privacy page of our website always has the latest version.

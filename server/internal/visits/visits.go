@@ -23,13 +23,20 @@ type Share struct {
 	PlaceID string
 	Day     string // YYYY-MM-DD
 	PhotoID string // the client id of the photo the person chose, "" for none
-	Credit  string // the name shown, "" for none
-	Words   string // the person's comment, "" for none
+	Comment string // the client id of the comment whose words are shown, "" for none
 	Report  string // the client id of the visit's report, "" for none
+
+	// The name and the words. Make takes them only for a visit shared by hand (visit-share make); otherwise ByKey gives the
+	// comment's, while the comment may be shown, and the name is the photo's when there is no comment.
+	Credit string
+	Words  string
 
 	// What that report says, while it stands. ByKey reads them; Make does not use them.
 	Condition string   // good, fair, poor, very_poor, cant_tell or ""
 	Needs     []string // repair, clean, vegetation, safety, path, signage, other
+
+	// Unmarked: the person has taken the place off their visited list since, under the id the share has. The page goes with it.
+	Unmarked bool
 }
 
 // ErrNotFound: no visit is shared under this key, or its author's things are not shown to others.
@@ -41,28 +48,34 @@ var KeyRE = regexp.MustCompile(`^[A-Za-z0-9_-]{22}$`)
 const (
 	qSame = `SELECT key FROM visit_shares WHERE user_id = ? AND place_id = ? AND day = ? ORDER BY seq LIMIT 1`
 	// the gate of everything else people send that others may see: an author neither muted nor the store reviewer
-	qByKey = `SELECT v.key, v.user_id, v.place_id, v.day, COALESCE(v.photo_id, ''), v.credit, v.words, COALESCE(v.report_id, ''), COALESCE(r.condition, ''), COALESCE(r.needs, '')
-		FROM visit_shares v JOIN users u ON u.id = v.user_id LEFT JOIN reports r ON r.user_id = v.user_id AND r.id = v.report_id AND r.status = 'active'
+	qByKey = `SELECT v.key, v.user_id, v.place_id, v.day, COALESCE(v.photo_id, ''), COALESCE(NULLIF(v.credit, ''), c.credit, ''), COALESCE(NULLIF(v.words, ''), c.body, ''),
+			COALESCE(v.report_id, ''), COALESCE(v.comment_id, ''), COALESCE(r.condition, ''), COALESCE(r.needs, ''),
+			EXISTS (SELECT 1 FROM sync_items s WHERE s.user_id = v.user_id AND s.kind = 'visited' AND s.place_id = v.place_id AND s.present = 0)
+		FROM visit_shares v JOIN users u ON u.id = v.user_id
+		LEFT JOIN reports r ON r.user_id = v.user_id AND r.id = v.report_id AND r.status = 'active'
+		LEFT JOIN comments c ON c.user_id = v.user_id AND c.id = v.comment_id AND c.state IN ('pending','accepted') AND c.hidden = 0
 		WHERE v.key = ? AND u.muted_at IS NULL AND u.sandbox = 0`
+	qMarked = `SELECT EXISTS (SELECT 1 FROM sync_items WHERE user_id = ? AND kind = 'visited' AND place_id = ? AND present = 1)`
 )
 
-const qAllOwn = `SELECT key, place_id, day, report_id, photo_id, credit, words, created_at FROM visit_shares WHERE user_id = ? ORDER BY seq`
+const qAllOwn = `SELECT key, place_id, day, report_id, photo_id, comment_id, credit, words, created_at FROM visit_shares WHERE user_id = ? ORDER BY seq`
 
 func init() {
 	store.RegisterQuery("visits.all_own", qAllOwn)
 	store.RegisterQuery("visits.same", qSame)
 	store.RegisterQuery("visits.by_key", qByKey)
+	store.RegisterQuery("visits.marked", qMarked)
 }
 
 // Make shares a visit and gives its key. A visit shared before (the same person, place and day) keeps its address, and what
 // it shows becomes what is given now.
 func Make(ctx context.Context, db *store.DB, now time.Time, s Share) (key string, err error) {
-	photo := sql.NullString{String: s.PhotoID, Valid: s.PhotoID != ""}
-	report := sql.NullString{String: s.Report, Valid: s.Report != ""}
+	or := func(id string) sql.NullString { return sql.NullString{String: id, Valid: id != ""} }
+	photo, report, comment := or(s.PhotoID), or(s.Report), or(s.Comment)
 	err = db.Tx(ctx, func(tx *sql.Tx) error {
 		switch e := tx.QueryRowContext(ctx, qSame, s.UserID, s.PlaceID, s.Day).Scan(&key); {
 		case e == nil:
-			_, e = tx.ExecContext(ctx, `UPDATE visit_shares SET report_id = ?, photo_id = ?, credit = ?, words = ? WHERE key = ?`, report, photo, s.Credit, s.Words, key)
+			_, e = tx.ExecContext(ctx, `UPDATE visit_shares SET report_id = ?, photo_id = ?, comment_id = ?, credit = ?, words = ? WHERE key = ?`, report, photo, comment, s.Credit, s.Words, key)
 			return e
 		case !errors.Is(e, sql.ErrNoRows):
 			return e
@@ -70,8 +83,8 @@ func Make(ctx context.Context, db *store.DB, now time.Time, s Share) (key string
 		var b [16]byte
 		rand.Read(b[:])
 		key = base64.RawURLEncoding.EncodeToString(b[:])
-		_, e := tx.ExecContext(ctx, `INSERT INTO visit_shares(key, user_id, place_id, day, report_id, photo_id, credit, words, created_at) VALUES (?,?,?,?,?,?,?,?,?)`,
-			key, s.UserID, s.PlaceID, s.Day, report, photo, s.Credit, s.Words, now.Unix())
+		_, e := tx.ExecContext(ctx, `INSERT INTO visit_shares(key, user_id, place_id, day, report_id, photo_id, comment_id, credit, words, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+			key, s.UserID, s.PlaceID, s.Day, report, photo, comment, s.Credit, s.Words, now.Unix())
 		return e
 	})
 	if err != nil {
@@ -87,7 +100,7 @@ func ByKey(ctx context.Context, db *store.DB, key string) (Share, error) {
 	if !KeyRE.MatchString(key) {
 		return s, ErrNotFound
 	}
-	err := db.R.QueryRowContext(ctx, qByKey, key).Scan(&s.Key, &s.UserID, &s.PlaceID, &s.Day, &s.PhotoID, &s.Credit, &s.Words, &s.Report, &s.Condition, &needs)
+	err := db.R.QueryRowContext(ctx, qByKey, key).Scan(&s.Key, &s.UserID, &s.PlaceID, &s.Day, &s.PhotoID, &s.Credit, &s.Words, &s.Report, &s.Comment, &s.Condition, &needs, &s.Unmarked)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Share{}, ErrNotFound
 	}
@@ -100,13 +113,23 @@ func ByKey(ctx context.Context, db *store.DB, key string) (Share, error) {
 	return s, nil
 }
 
+// Marked says whether a place is on a person's visited list.
+func Marked(ctx context.Context, db *store.DB, userID int64, placeID string) (bool, error) {
+	var on bool
+	if err := db.R.QueryRowContext(ctx, qMarked, userID, placeID).Scan(&on); err != nil {
+		return false, fmt.Errorf("visits: marked: %w", err)
+	}
+	return on, nil
+}
+
 // Own is a shared visit as the download of a person's data gives it.
 type Own struct {
 	URL        string  `json:"url"`
 	PlaceID    string  `json:"placeId"`
 	Day        string  `json:"day"`
-	Report     *string `json:"report"` // the visit report's id, as in "reports"
-	Photo      *string `json:"photo"`  // the photo's id, as in "photos"
+	Report     *string `json:"report"`  // the visit report's id, as in "reports"
+	Photo      *string `json:"photo"`   // the photo's id, as in "photos"
+	Comment    *string `json:"comment"` // the comment's id, as in "comments"
 	Credit     string  `json:"credit"`
 	Words      string  `json:"words"`
 	CreatedDay string  `json:"createdDay"`
@@ -124,7 +147,7 @@ func AllOwn(ctx context.Context, tx *sql.Tx, userID int64, site string) ([]Own, 
 		var o Own
 		var key string
 		var created int64
-		if err := rows.Scan(&key, &o.PlaceID, &o.Day, &o.Report, &o.Photo, &o.Credit, &o.Words, &created); err != nil {
+		if err := rows.Scan(&key, &o.PlaceID, &o.Day, &o.Report, &o.Photo, &o.Comment, &o.Credit, &o.Words, &created); err != nil {
 			return nil, fmt.Errorf("visits: all own: %w", err)
 		}
 		o.URL, o.CreatedDay = site+"/visit/"+key, time.Unix(created, 0).UTC().Format("2006-01-02")

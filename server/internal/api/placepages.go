@@ -23,6 +23,7 @@ import (
 func init() {
 	RegisterLimiter("placepage_ip", fixed(60, 1))
 	RegisterLimiter("placepic_ip", fixed(20, 0.2))
+	RegisterLimiter("visitshare_user", fixed(20, 1.0/60))
 	// Look-ups at Geograph for the pages, by everyone together: they are for loading photos as needed, not for a robot
 	// that reads thousands of our pages. Past it a page links to the photo instead.
 	RegisterLimiter("geograph_all", fixed(60, 0.25))

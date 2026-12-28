@@ -182,7 +182,7 @@ func TestVisitPages(t *testing.T) {
 		if strings.Contains(page, "<script") || strings.Contains(page, "<img src=x") || !strings.Contains(page, "one\n&lt;img src=x") {
 			t.Error("what the person wrote is not text")
 		}
-		if again := shareOf(t, h, func(s *visits.Share) { s.Credit, s.Words = "", "" }); again != path {
+		if again := shareOf(t, h, func(s *visits.Share) { s.Credit, s.Words, s.PhotoID = "", "", "" }); again != path { // a photo brings its name
 			t.Fatalf("another address: %s", again)
 		}
 		r := h.Do("GET", path, "", nil)
@@ -226,6 +226,132 @@ func TestVisitPages(t *testing.T) {
 		h.MustExec("UPDATE reports SET status = 'withdrawn'")
 		if got := state(); got != "" {
 			t.Errorf("the report was withdrawn: %q", got)
+		}
+	})
+}
+
+func TestVisitShare(t *testing.T) {
+	setup := func(t *testing.T) (*testutil.Harness, testutil.Device) {
+		h, _ := placePagesOn(t, map[string]string{"COMMENTS_ENABLED": "1"})
+		h.Clock.Set(time.UnixMilli(readCommentFx(t).NowMs)) // a comment's id is made at this instant
+		return h, rkAccount(h, alice)
+	}
+	ask := func(h *testutil.Harness, d testutil.Device, kv ...any) *testutil.Response {
+		b := map[string]any{"placeId": "plaques-1201", "day": "2026-12-08"}
+		for i := 0; i+1 < len(kv); i += 2 {
+			b[kv[i].(string)] = kv[i+1]
+		}
+		return h.Do("POST", "/v1/visits/share", d.Token, b)
+	}
+	get := func(h *testutil.Harness, path string) (int, string) {
+		h.Clock.Advance(time.Minute)
+		r := h.Do("GET", path, "", nil)
+		return r.Status, html.UnescapeString(string(r.Raw))
+	}
+	t.Run("SV-VISIT-06 E54: a person shares a visit before its photo and comment have arrived; the page takes each as it comes, with the name on it, and loses one that is refused; asked again, the address is the same [REQ-22]", func(t *testing.T) {
+		h, d := setup(t)
+		r := ask(h, d, "photo", photoID(1), "comment", commentID(1))
+		key := r.Str("key")
+		if r.Status != 200 || !visits.KeyRE.MatchString(key) || r.Str("url") != testutil.PublicURL+"/visit/"+key {
+			t.Fatalf("%d %s", r.Status, r.Raw)
+		}
+		path := "/visit/" + key
+		if st, page := get(h, path); st != 200 || !strings.Contains(page, `<p class="lead">Visited</p>`) || strings.Contains(page, "photo.jpg") || strings.Contains(page, "<blockquote>") {
+			t.Errorf("before anything has come: %d", st)
+		}
+		photoKey := uploadKey(t, h, d, 1)
+		if _, page := get(h, path); !strings.Contains(page, "photo.jpg") || !strings.Contains(page, `<p class="lead">Ada L. visited</p>`) {
+			t.Error("the photo has come, and it or the name on it does not show")
+		}
+		c := commentOf(t, postComment(h, d.Token, commentRec(t, 1, "placeId", "plaques-1201", "text", "Worth the walk.")))
+		if _, page := get(h, path); !strings.Contains(page, "<blockquote>Worth the walk.</blockquote>") {
+			t.Error("the comment has come, and does not show")
+		}
+		h.MustExec("UPDATE comments SET state = 'rejected' WHERE key = ?", c["key"])
+		setState(h, photoKey, "rejected", h.Clock.Now())
+		if _, page := get(h, path); strings.Contains(page, "photo.jpg") || strings.Contains(page, "<blockquote>") || !strings.Contains(page, `<p class="lead">Visited</p>`) {
+			t.Error("both refused: one still shows, or the name that came with them")
+		}
+		if again := ask(h, d); again.Str("key") != key {
+			t.Errorf("again: %s", again.Raw)
+		}
+		if other := ask(h, d, "day", "2026-12-07"); other.Status != 200 || other.Str("key") == key {
+			t.Errorf("another day: %s", other.Raw)
+		}
+		if n := h.SQLInt("SELECT count(*) FROM visit_shares WHERE words <> '' OR credit <> ''"); n != 0 {
+			t.Error("words or a name are kept beside the comment and the photo they come from")
+		}
+	})
+	t.Run("SV-VISIT-07 the page goes when the person takes the place off their visited list, and comes back with it; a mark the phone moved to the place's new id is not a removal [REQ-09][REQ-22]", func(t *testing.T) {
+		h, d := setup(t)
+		path := "/visit/" + ask(h, d, "placeId", "old-plaque").Str("key") // an old id is taken as the new one
+		if n := h.SQLInt("SELECT count(*) FROM visit_shares WHERE place_id = 'plaques-1201'"); n != 1 {
+			t.Fatal("the share is not under the place's present id")
+		}
+		at := h.Clock.Now().UnixMilli()
+		mark := func(place string, present bool) {
+			t.Helper()
+			at++
+			if r := h.Do("POST", "/v1/sync", d.Token, map[string]any{"items": []any{syncRow("visited", place, present, at)}}); r.Status != 200 {
+				t.Fatalf("%d %s", r.Status, r.Raw)
+			}
+		}
+		want := func(what string, status int) {
+			t.Helper()
+			for _, part := range []string{"", "/preview.jpg"} {
+				if st, _ := get(h, path+part); st != status {
+					t.Errorf("%s: %s%s is %d", what, path, part, st)
+				}
+			}
+		}
+		want("no mark has come yet", 200)
+		mark("plaques-1201", true)
+		want("marked", 200)
+		mark("plaques-1201", false)
+		want("taken off", 404)
+		mark("plaques-1201", true)
+		want("marked again", 200)
+		h.MustExec("UPDATE visit_shares SET place_id = 'old-plaque'")
+		mark("old-plaque", false)
+		want("the mark moved to the new id", 200)
+		mark("plaques-1201", false)
+		want("then taken off", 404)
+	})
+	t.Run("SV-VISIT-08 who may ask and for what: an account only, a place the pages know, a real day not to come, ids as the app makes them, twenty at once; a repeat costs no address [REQ-14][REQ-22]", func(t *testing.T) {
+		h, d := setup(t)
+		if r := ask(h, h.NewDevice()); r.Status != 401 && r.Status != 403 {
+			t.Errorf("not signed in: %d", r.Status)
+		}
+		if r := h.Do("POST", "/v1/visits/share", "", map[string]any{}); r.Status != 401 {
+			t.Errorf("no device: %d", r.Status)
+		}
+		for what, c := range map[string]struct {
+			key    string
+			value  any
+			status int
+		}{
+			"unknown place": {"placeId", "nowhere", 404}, "no place": {"placeId", "", 404}, "not a day": {"day", "2026-02-30", 400}, "next week": {"day", "2026-12-15", 400}, "long ago": {"day", "1066-10-14", 400},
+			"a photo's name": {"photo", "../../etc", 400}, "a comment's text": {"comment", "hello", 400}, "a report's number": {"report", "24", 400}, "a number": {"photo", 7, 400},
+		} {
+			if r := ask(h, d, c.key, c.value); r.Status != c.status {
+				t.Errorf("%s: %d %s", what, r.Status, r.Raw)
+			}
+		}
+		h.Clock.Advance(time.Hour)
+		for range 20 {
+			if r := ask(h, d); r.Status != 200 {
+				t.Fatalf("%d %s", r.Status, r.Raw)
+			}
+		}
+		if r := ask(h, d); r.Status != 429 {
+			t.Errorf("the twenty-first at once: %d", r.Status)
+		}
+		if n := h.SQLInt("SELECT count(*) FROM visit_shares"); n != 1 {
+			t.Errorf("%d addresses for one visit", n)
+		}
+		off := testutil.New(t)
+		if r := off.Do("POST", "/v1/visits/share", rkAccount(off, alice).Token, map[string]any{"placeId": "plaques-1201", "day": "2026-12-08"}); r.Status != 404 {
+			t.Errorf("with PLACE_PAGES_DB empty: %d", r.Status)
 		}
 	})
 }

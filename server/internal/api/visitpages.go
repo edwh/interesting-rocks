@@ -10,6 +10,7 @@ import (
 
 	"interestingrocks/internal/photo"
 	"interestingrocks/internal/placepages"
+	"interestingrocks/internal/reports"
 	"interestingrocks/internal/visits"
 )
 
@@ -19,10 +20,64 @@ import (
 // kept without asking again, so a visit or a photo taken away is gone with the next one.
 func (p *placePages) visitRoutes(page, picture []Limit) []Route {
 	return []Route{
+		{Pattern: "POST /v1/visits/share", Who: Account, BodyCap: 4 << 10, Limits: []Limit{{"visitshare_user", ByAccount}}, Handler: p.share},
 		{Pattern: "GET /visit/{key}", Who: Anyone, Page: true, Limits: page, Handler: p.visitPage},
 		{Pattern: "GET /visit/{key}/preview.jpg", Who: Anyone, Page: true, Limits: picture, Handler: p.visitPicture},
 		{Pattern: "GET /visit/{key}/photo.jpg", Who: Anyone, Page: true, Limits: page, Handler: p.visitPhoto},
 	}
+}
+
+// share is E54: the person shares a visit of theirs and gets its address, the same one each time. It names their report,
+// photo and comment by the ids their phone gave them, which may still be on their way here; the page shows each once it has
+// come, and the words are the comment's, so nothing is on the page that is not also looked at in the review.
+func (p *placePages) share(w http.ResponseWriter, r *http.Request) {
+	acc, _ := AccountFrom(r.Context())
+	var b struct {
+		PlaceID string  `json:"placeId"`
+		Day     string  `json:"day"`
+		Report  *string `json:"report"`
+		Photo   *string `json:"photo"`
+		Comment *string `json:"comment"`
+	}
+	if err := ReadJSON(r, &b); err != nil {
+		p.s.WriteError(w, r, err)
+		return
+	}
+	now := p.s.Clock.Now()
+	if d, err := time.Parse("2006-01-02", b.Day); err != nil || d.After(now.Add(36*time.Hour)) || d.Year() < 1900 {
+		p.s.WriteError(w, r, BadRequest("day", "day is not the day of a visit."))
+		return
+	}
+	s := visits.Share{UserID: acc.UserID, Day: b.Day}
+	for _, f := range []struct {
+		name string
+		in   *string
+		out  *string
+	}{{"report", b.Report, &s.Report}, {"photo", b.Photo, &s.PhotoID}, {"comment", b.Comment, &s.Comment}} {
+		if f.in == nil {
+			continue
+		}
+		if !reports.IsID(*f.in) {
+			p.s.WriteError(w, r, BadRequest(f.name, f.name+" is not an id the app makes."))
+			return
+		}
+		*f.out = *f.in
+	}
+	pl, err := p.placeOf(r.Context(), b.PlaceID)
+	if errors.Is(err, placepages.ErrNotFound) {
+		p.s.WriteError(w, r, NotFound()) // the app shares the place's own page instead
+		return
+	}
+	var key string
+	if err == nil {
+		s.PlaceID = pl.ID
+		key, err = visits.Make(r.Context(), p.s.DB, now, s)
+	}
+	if err != nil {
+		p.s.WriteError(w, r, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, map[string]string{"key": key, "url": p.s.Cfg.PublicURL + placepages.VisitPath(key)})
 }
 
 // visitOf reads the shared visit a request is for. When it answers false the request has been answered.
@@ -37,7 +92,14 @@ func (p *placePages) visitOf(w http.ResponseWriter, r *http.Request) (pl placepa
 	if err == nil {
 		pl, err = p.placeOf(ctx, share.PlaceID)
 	}
-	if errors.Is(err, placepages.ErrNotFound) {
+	gone := errors.Is(err, placepages.ErrNotFound)
+	if err == nil && share.Unmarked {
+		// Taken off the visited list: under this id, or because the phone moved the mark to the place's new one.
+		var marked bool
+		marked, err = visits.Marked(ctx, p.s.DB, share.UserID, pl.ID)
+		gone = err == nil && !marked
+	}
+	if gone {
 		p.noVisit(w, r)
 		return
 	}
@@ -49,6 +111,9 @@ func (p *placePages) visitOf(w http.ResponseWriter, r *http.Request) (pl placepa
 			file = p.s.photoFiles().Path(it.Key, "d")
 			v.Photo = &placepages.Photo{Key: it.Key, Credit: it.Credit, Licence: it.Licence, W: it.W, H: it.H,
 				Open: func() (io.ReadSeekCloser, error) { return os.Open(file) }}
+			if v.Who == "" {
+				v.Who = it.Credit
+			}
 		case errors.Is(err, photo.ErrNotFound):
 			err = nil
 		}

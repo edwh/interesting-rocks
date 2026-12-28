@@ -495,12 +495,12 @@ func TestExport(t *testing.T) {
 		if m["sharedVisits"] != nil {
 			t.Errorf("no visit is shared, and the export says %v", m["sharedVisits"])
 		}
-		if _, err := db.W.Exec(`INSERT INTO visit_shares(key, user_id, place_id, day, report_id, photo_id, credit, words, created_at) VALUES ('KEYofAliceSharedVisit1', 1, 'artwork-77', '2026-12-01', 'report-id-1', 'photo-id-1', 'Alice A.', 'Worth the climb.', 1796688000),
-			('KEYofSomeoneElsesVisit', 2, 'artwork-77', '2026-12-02', NULL, NULL, '', '', 1796688000)`); err != nil {
+		if _, err := db.W.Exec(`INSERT INTO visit_shares(key, user_id, place_id, day, report_id, photo_id, comment_id, credit, words, created_at) VALUES ('KEYofAliceSharedVisit1', 1, 'artwork-77', '2026-12-01', 'report-id-1', 'photo-id-1', 'comment-id-1', 'Alice A.', 'Worth the climb.', 1796688000),
+			('KEYofSomeoneElsesVisit', 2, 'artwork-77', '2026-12-02', NULL, NULL, NULL, '', '', 1796688000)`); err != nil {
 			t.Fatal(err)
 		}
 		m, raw = exportOf(t, db, 1)
-		if got := fmt.Sprint(m["sharedVisits"]); !strings.HasPrefix(got, "[map[") || strings.Count(got, "map[") != 1 || !strings.Contains(raw, `/visit/KEYofAliceSharedVisit1","placeId":"artwork-77","day":"2026-12-01","report":"report-id-1","photo":"photo-id-1","credit":"Alice A.","words":"Worth the climb.","createdDay":"2026-12-08"}`) {
+		if got := fmt.Sprint(m["sharedVisits"]); !strings.HasPrefix(got, "[map[") || strings.Count(got, "map[") != 1 || !strings.Contains(raw, `/visit/KEYofAliceSharedVisit1","placeId":"artwork-77","day":"2026-12-01","report":"report-id-1","photo":"photo-id-1","comment":"comment-id-1","credit":"Alice A.","words":"Worth the climb.","createdDay":"2026-12-08"}`) {
 			t.Errorf("shared visits: %s", got)
 		}
 		// Every table with a link to a person: exported, or not, with the reason.
