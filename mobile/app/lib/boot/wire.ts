@@ -95,6 +95,9 @@ export async function wireBoot(o: WireOptions): Promise<Wired> {
       },
     },
     openLink: async () => undefined, // replaced by the plugin once the link opener exists
+    // The map's button to start or stop exploring needs to know what the phone can do and whether it explores already
+    // (ux.md S-03): three quick questions, asked as the map comes up. The rest of alerts waits its turn in stage B.
+    withMap: [{ name: 'exploring', run: () => useAlertsStore(pinia).readPhone() }],
     stageB: [
       // Never prompts; a permission already given starts the watch, so the first fix can bring the map to the person (I-26).
       { name: 'position permission', run: () => useLocationStore(pinia).startIfAllowed() },

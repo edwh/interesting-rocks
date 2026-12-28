@@ -82,6 +82,8 @@ export interface BootDeps {
   openLink(url: string): Promise<void>
   /** Stage B: each job is logged and ignored if it throws or hangs. */
   stageB: { name: string; run(): Promise<void> }[]
+  /** Started with the map, before stage B's wait for the pins: small reads that a control on the map needs. Never waited for. */
+  withMap?: { name: string; run(): Promise<void> }[]
 }
 
 const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e))
@@ -305,6 +307,7 @@ export class Boot {
   async runStageB(): Promise<void> {
     if (this.st === 'fatal') return
     this.setStage('stage-b')
+    for (const j of this.d.withMap ?? []) void this.guarded(j)
     let cancel: () => void = () => undefined
     const waited = new Promise<void>((resolve) => {
       cancel = this.d.clock.after(this.d.delays.stageBWaitMs, resolve)

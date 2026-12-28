@@ -204,17 +204,29 @@ export const useAlertsStore = defineStore('alerts', () => {
   let outboxQueue: Promise<void> = Promise.resolve()
 
   /**
+   * The saved choices, what the phone can do and allows, and whether it explores: read once per start, as the map comes up.
+   * Quick, asks nothing and changes nothing, and all the map's button needs, so that it is there with the map and not when
+   * the places have been handed over, which takes seconds.
+   */
+  let phoneRead: Promise<void> | null = null
+  function readPhone(): Promise<void> {
+    phoneRead ??= (async () => {
+      await controller.load()
+      offer.value = await loadOffer(prefs, log)
+      await controller.refresh()
+      known.value = true
+    })()
+    return phoneRead
+  }
+
+  /**
    * Start-up stage B (architecture.md 6.1 step 8): read the saved choices, the phone and the status; give the plugin the
    * settings, the places and the marks; drain the outbox exactly once into visited marks; take pending notification taps
    * and open them. Never prompts: exploring that the phone stopped starts again without a question (I-27), and the
    * first-start offer is decided once the Welcome sheet is out of the way. Never throws.
    */
   async function stageB(): Promise<void> {
-    await controller.load()
-    offer.value = await loadOffer(prefs, log)
-    // Quick to read, and all the map's button needs: it does not wait for the places, whose hand-over takes seconds.
-    await controller.refresh()
-    known.value = true
+    await readPhone()
     // The hand-over comes first, in the design's order (alerts.md 2.2); reading the phone's state follows it. What the plugin
     // is told about marking is read as the hand-over starts: the account side runs beside this in stage B, and a sign-in it
     // restores before handedOver is set is followed below (the watcher skips it until then; EM-ALERT-05).
@@ -458,7 +470,7 @@ export const useAlertsStore = defineStore('alerts', () => {
 
   return {
     state, mode, setup, card, menuState, handedOver,
-    attachNavigation, stageB, controller, chain,
+    attachNavigation, readPhone, stageB, controller, chain,
     /** The first-start offer (I-27): the stored answer, the Locate card, and what their buttons do. */
     offer, offerCard, offerActions,
     /** The offer has been decided this start and is not open (decision I-38: no network advert before then). */

@@ -445,6 +445,28 @@ describe('Boot stage B (6.1 step 8)', () => {
     expect(r.clock.pending()).toBe(0)
   })
 
+  it('AU-BOOT-31 what a control on the map needs is read as the map comes up, not after the pins; one that throws or hangs holds nothing up [REQ-05][REQ-12]', async () => {
+    const pins = gate<{ n: number }>()
+    const ran: string[] = []
+    r = rig({
+      map: { mountShell: async () => undefined, startOverview: async () => undefined, loadPins: () => pins.promise },
+      withMap: [
+        { name: 'quick', run: async () => void ran.push('quick') },
+        { name: 'throws', run: async () => { throw new Error('boom') } },
+        { name: 'hangs', run: () => new Promise<void>(() => undefined) },
+      ],
+      stageB: [{ name: 'one', run: async () => void ran.push('one') }],
+    })
+    await r.boot.runStageA()
+    expect(ran).toEqual([])
+    const b = r.boot.runStageB()
+    await vi.waitFor(() => expect(ran).toEqual(['quick']))
+    pins.resolve({ n: 1 })
+    await b
+    expect(ran).toEqual(['quick', 'one'])
+    expect(r.boot.stage()).toBe('done')
+  })
+
   it('AU-BOOT-28 stage B does not run after a fatal start [REQ-05]', async () => {
     const ran: string[] = []
     r = rig({

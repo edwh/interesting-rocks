@@ -522,6 +522,7 @@ sign-in state, the position or the alerts plugin.
 | 5 | A | Mount the map shell with the plain background at once; start `OverviewBaseLayer` (6 MB, plain `fetch`). Start `PointsStore.load()` then `ClusterClient.init()`. The map is usable (pan, zoom, own position) before pins arrive. | `map-shell`, then `pins-ready` with `n`, `ms` |
 | 6 | A | Load `marks` and compute the visited and wanted row sets (`PlacesDb.rowsForIds`), then `ClusterClient.filter` | `marks-ready` |
 | 7 | A | Act on the launch URL if any (`openLink`), for at most `launchLinkMs` (10 s). Resolve `api.ready()`. A sign-in link (decision I-39) shows the sign-in screen and starts the approval without waiting for it: the approval needs the account side, which is built in step 8. | `app-ready` |
+| 7b | B | At `app:mounted`, with the pins still loading: what a control on the map needs and is quick to read (`withMap`): whether the phone can explore and whether it does, for the map's button (ux.md S-03). Never waited for | |
 | 8 | B | After `app:mounted` and either `pins-ready` or 3 s: `DeviceIdentity.ensure()` if online and a server is set; `SyncEngine.start()`; `position.permission()` (never prompts); `alerts.status()`; native outbox drain; trim the log | `stage-b-done` |
 
 Steps 3 and 4 run in parallel; step 5 starts as soon as step 3 finishes. Stage B never awaits anything that
