@@ -17,6 +17,7 @@ import type {
   PositionMethod,
 } from '../api/types'
 import { distanceMetres } from '../geo/distance'
+import { PLACE_ID } from '../places/id'
 import { dayNumber, utcDayNumber } from './days'
 import { cleanText, codePointLength, countLineFeeds, hasControlChar, round5 } from './text'
 
@@ -59,7 +60,6 @@ export const EARLIEST_ID_MS = 1767225600000
 const DAY_MS = 86400000
 
 const UUID7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
-const PLACE_ID = /^[a-z0-9][a-z0-9-]{0,79}$/
 const LAYER_KEY = /^[a-z0-9-]{1,32}$/
 const WIKIDATA = /^Q[0-9]{1,12}$/
 const DATA_VERSION = /^[A-Za-z0-9._-]{1,40}$/

@@ -1,7 +1,9 @@
 import type { AppLifePort, Cancel } from '@rocks/core/ports'
 import { placeShareUrl, siteMapUrl } from '@rocks/core/links'
+import { isPlaceId } from '@rocks/core/places'
 
-const PLACE_FRAGMENT = /^#([a-z0-9-]{1,80})$/
+/** "#mss-ch_chwa03": a place's id after the #. */
+const placeOf = (fragment: string): string | undefined => (fragment.startsWith('#') && isPlaceId(fragment.slice(1)) ? fragment.slice(1) : undefined)
 
 /**
  * The page's own life. `visibilitychange` is foreground and background; Back never fires (the browser has its own);
@@ -21,7 +23,7 @@ export function createBrowserAppLife(
     doc.addEventListener('visibilitychange', h)
     return () => doc.removeEventListener('visibilitychange', h)
   }
-  const frag = PLACE_FRAGMENT.exec(o.launchFragment ?? '')?.[1]
+  const frag = placeOf(o.launchFragment ?? '')
   return {
     onForeground: visibility(true),
     onBackground: visibility(false),

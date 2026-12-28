@@ -96,6 +96,7 @@ describe('sync item rules', () => {
     const t = (over: Record<string, unknown>) => validateSyncItem({ ...good, ...over } as SyncPushItem, NOW)
     expect(t({ kind: 'seen' })).toBe('bad_kind')
     expect(t({ placeId: 'Bad Id' })).toBe('bad_place_id')
+    expect(t({ placeId: 'mss-ch_chwa03' })).toBeNull()
     expect(t({ layer: 'Plaques' })).toBe('bad_layer')
     expect(t({ layer: undefined })).toBe('bad_layer')
     expect(t({ day: '2026-12-10' })).toBe('bad_day')

@@ -104,9 +104,9 @@ describe('the build and its fail rules', () => {
     fails('F-04', recs('rocks-1.json', (r) => (r[0].id = 'Upper-Case')), {}, /does not match/)
     fails('F-04', recs('rocks-1.json', (r) => (r[0].id = '-leading-dash')), {}, /does not match/)
     fails('F-04', recs('rocks-1.json', (r) => (r[0].id = 'has space')), {}, /does not match/)
-    fails('F-04', recs('rocks-1.json', (r) => (r[0].id = 'a'.repeat(101))), {}, /does not match/)
+    fails('F-04', recs('rocks-1.json', (r) => (r[0].id = 'a'.repeat(81))), {}, /does not match/)
     fails('F-04', recs('rocks-1.json', (r) => (r[0].id = 12)), {}, /not a string/)
-    assert.equal(passes(recs('rocks-1.json', (r) => (r[0].id = 'a'.repeat(100)))).counts.places, 267)
+    assert.equal(passes(recs('rocks-1.json', (r) => (r[0].id = 'a'.repeat(80)))).counts.places, 267)
     const stripIds = (n) => recs('rocks-1.json', (r) => r.slice(0, n).forEach((x) => delete x.id))
     // the one record with no id already counts: four more make five, a fifth more make six
     assert.equal(passes(stripIds(4)).repairs.idSynthesised, 5)
@@ -292,11 +292,11 @@ describe('the checks on the output (F-11 to F-15)', () => {
     has(rules(dir), 'F-14', /manifest.json cannot be read/)
   })
 
-  test('DB-VAL-F15 sanity sizes: a database over 80 MB, a download over 25 MB, a points file over 4 MB are refused [REQ-15]', () => {
-    has(rules(tamper({ manifest: (m) => (m.db.bytes = 81e6) })), 'F-15', /database is/)
-    assert.ok(!rules(tamper({ manifest: (m) => (m.db.bytes = 79e6) })).some((f) => /database is/.test(f.message)), '79 MB is allowed')
-    has(rules(tamper({ manifest: (m) => (m.db.gzipBytes = 26e6) })), 'F-15', /download/)
-    has(rules(tamper({ manifest: (m) => (m.points.bytes = 4.1e6) })), 'F-15', /points file/)
+  test('DB-VAL-F15 sanity sizes: a database over 100 MB, a download over 30 MB, a points file over 5 MB are refused [REQ-15]', () => {
+    has(rules(tamper({ manifest: (m) => (m.db.bytes = 101e6) })), 'F-15', /database is/)
+    assert.ok(!rules(tamper({ manifest: (m) => (m.db.bytes = 99e6) })).some((f) => /database is/.test(f.message)), '99 MB is allowed')
+    has(rules(tamper({ manifest: (m) => (m.db.gzipBytes = 31e6) })), 'F-15', /download/)
+    has(rules(tamper({ manifest: (m) => (m.points.bytes = 5.1e6) })), 'F-15', /points file/)
   })
 })
 
@@ -363,6 +363,49 @@ describe('the threshold rules (F-16)', () => {
     } finally {
       removeScratch(name)
     }
+  })
+
+  test('DB-VAL-F16f data with the Milestone Society\'s records has its own baseline, the Society\'s copyright in its notice, and is for apps from 0.11.0 on; the fixture without them has none of that [REQ-05][REQ-13]', () => {
+    const name = `${NAME}-society`
+    const dir = copyFixture('v1', name)
+    try {
+      const out = path.join(dir, 'out')
+      const args = ['--repo', dir, '--photos-root', PHOTOS_ROOT, '--out', out, '--quiet']
+      const notice = () => {
+        const m = readJson(path.join(out, 'manifest.json'))
+        const db = new DatabaseSync(path.join(out, 'raw', m.db.file.replace(/\.gz$/, '')), { readOnly: true })
+        try {
+          return { min: m.minAppVersion, notice: db.prepare("SELECT value FROM meta WHERE key = 'licence_notice'").get().value }
+        } finally {
+          db.close()
+        }
+      }
+      assert.equal(runCli([...args, '--write-baseline']).status, 0)
+      assert.deepEqual([notice().min, /Milestone Society/.test(notice().notice)], ['0.1.0', false])
+      assert.ok(fs.existsSync(path.join(dir, 'scripts/app/baseline.json')))
+      // one of the fixture's rocks becomes a made-up record of the Society's, under its number
+      editJson(path.join(dir, 'data/layers', 'rocks-1.json'), (r) => {
+        r[0].id = 'mss-zz_test01'
+      })
+      const first = runCli([...args, '--write-baseline'])
+      assert.equal(first.status, 0, first.stderr)
+      assert.ok(fs.existsSync(path.join(dir, 'scripts/app/baseline-society.json')), 'the stale-revision rule of baseline.json did not apply')
+      assert.equal(notice().min, '0.11.0')
+      assert.match(notice().notice, /^This database combines .* The Milestone Society's records are the copyright of The Milestone Society, used with its permission\. They are not under an open licence\.$/)
+    } finally {
+      removeScratch(name)
+    }
+  })
+
+  test('DB-VAL-F16g losing the aliases of the last release is refused, for marks would be lost with them; the made alias file is read before the hand-made one [REQ-05][REQ-09]', () => {
+    const aliases = (name, n) => (dir) => {
+      const ids = readJson(path.join(dir, 'data/layers', 'rocks-1.json')).map((r) => r.id)
+      fs.mkdirSync(path.join(dir, 'scripts/layers'), { recursive: true })
+      fs.writeFileSync(path.join(dir, 'scripts/layers', name), JSON.stringify(Object.fromEntries(Array.from({ length: n }, (_, i) => [`was-${i}`, ids[0]]))))
+    }
+    fails('F-16', (dir) => (aliases('id-aliases.json', 7)(dir), baseline({ aliases: 10 })(dir)), {}, /7 aliases and the last release 10.*aliases\.mjs.*--accept aliases/)
+    const m = passes((dir) => (aliases('id-aliases.json', 7)(dir), aliases('id-aliases.built.json', 9)(dir), baseline({ aliases: 10 })(dir)))
+    assert.equal(m.counts.aliases, 9)
   })
 
   test('DB-VAL-F16d --write-baseline records the counts, and the next build against it passes; the accepted codes are in the report [REQ-15]', () => {

@@ -4,6 +4,7 @@
 import { checkAddress } from '@rocks/core/config'
 import type { AddressKey, AddressOverrides, RuntimeConfig } from '@rocks/core/config'
 import { LAYER } from '@rocks/core/nav'
+import { PLACE_ID } from '@rocks/core/places'
 import type { AppLog, BeaconPort, LinksPort, Prefs } from '@rocks/core/ports'
 
 /** Every key the app keeps in Prefs, so `reset` can put the app back to a first start. */
@@ -62,7 +63,6 @@ export interface DebugDeps {
 /** Enough of an address to hand to the sign-in screen (the screen and the server check it properly). */
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}$/
 
-const PLACE_ID = /^[a-z0-9-]{1,80}$/
 /** A path inside the app: a leading slash, then letters, digits, dashes, underscores and slashes. */
 const ROUTE_PATH = /^\/(?!\/)[A-Za-z0-9/_-]*$/
 

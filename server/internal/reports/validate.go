@@ -119,7 +119,7 @@ const (
 
 var (
 	uuid7RE       = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
-	PlaceIDRE     = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,79}$`)
+	PlaceIDRE     = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,79}$`) // the underscore: the Milestone Society's own numbers (D-API-08)
 	LayerRE       = regexp.MustCompile(`^[a-z0-9-]{1,32}$`)
 	wikidataRE    = regexp.MustCompile(`^Q[0-9]{1,12}$`)
 	dataVersionRE = regexp.MustCompile(`^[A-Za-z0-9._-]{1,40}$`)

@@ -36,7 +36,7 @@ var (
 )
 
 var (
-	placeIDRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,79}$`)
+	placeIDRE = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,79}$`) // as reports.PlaceIDRE
 	layerRE   = regexp.MustCompile(`^[a-z0-9-]{1,32}$`)
 	dayRE     = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 )

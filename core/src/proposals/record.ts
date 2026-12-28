@@ -5,6 +5,7 @@
 // canonical text (keys sorted, no spaces), whose SHA-256 is the server's idempotency hash. Nothing here logs anything.
 
 import type { ClientPlatform, PositionMethod } from '../api/types'
+import { PLACE_ID } from '../places/id'
 import { canonicalise } from '../reports/canonical'
 import { dayNumber, utcDayNumber } from '../reports/days'
 import { cleanText, codePointLength, countLineFeeds, hasControlChar, round5 } from '../reports/text'
@@ -97,7 +98,6 @@ export type ProposalValidation =
   | { ok: false; status: 400 | 422; error: ProposalError; field: string; reason: ProposalReason }
 
 const UUID7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
-const PLACE_ID = /^[a-z0-9][a-z0-9-]{0,79}$/
 const LAYER_KEY = /^[a-z0-9-]{1,32}$/
 const DATA_VERSION = /^[A-Za-z0-9._-]{1,40}$/
 const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/

@@ -225,12 +225,12 @@ the build never renames one.
 
 | Rule | Detail |
 |---|---|
-| Shape | `^[a-z0-9][a-z0-9-]{0,99}$` after repair. Anything else fails the build. |
+| Shape | `^[a-z0-9][a-z0-9_-]{0,79}$` after repair, as `core/src/places/id.ts` and the server (api.md D-API-08) take it. Anything else fails the build. The underscore came with the Milestone Society's own numbers on 28 December 2026; data that has one is for apps from 0.11.0 on (`minAppVersion`). |
 | Uniqueness | After repair, unique over the whole database. A duplicate fails the build. |
 | Order | `n` is assigned by sorting (layer idx, id) with JavaScript `<` on the strings (ids are ASCII, so this is a bytewise compare). Never `localeCompare`. |
 | Repair for a missing id | `h-<layerKey>-<first 8 hex of sha1(layerKey + "|" + trimmedName + "|" + lat + "," + lon)>`, where `lat` and `lon` are the source numbers written as JavaScript `String(number)` (for the one real case, `51.52789,-0.0938`). The one real record (ghostsigns, name `&`) becomes `h-ghostsigns-343b65a4` (checked on the prototype). More than 5 repairs fails the build. Counted in `repairs.idSynthesised`. |
 | Unstable ids (A2) | 299 ids carry a `<layer>-` prefix or a counter that depends on build order. They are counted in the manifest (`unstableIds`). The count may rise by at most 20 over `baseline.json`, else the build fails. |
-| Aliases | `scripts/layers/id-aliases.json` (new, committed as `{}`) is a JSON object `{ "old-id": "new-id" }`, edited by hand when an id is changed on purpose. Each `old-id` must not exist in the data, each `new-id` must, and no new id may itself be an old id. It is copied into `id_aliases`. |
+| Aliases | `scripts/layers/id-aliases.json` (new, committed as `{}`) is a JSON object `{ "old-id": "new-id" }`, edited by hand when an id is changed on purpose. Each `old-id` must not exist in the data, each `new-id` must, and no new id may itself be an old id. It is copied into `id_aliases`. When `scripts/layers/id-aliases.built.json` exists it is read instead: `scripts/layers/aliases.mjs` makes it from the data of the released versions and the new data, with the hand-made ones in it. It names the Milestone Society's records, so it is not committed. |
 | Never trust an id alone | Reconciliation (section 7) checks name and position as well, because a surviving id can come to mean a different place. |
 
 ### 1.6 The grid cell and spatial queries
@@ -706,7 +706,7 @@ hashed (`fold_version` is).
 | F-01 | `layers.json` is valid; every layer has `key` (`^[a-z]+$`, unique), `name`, `icon`, `family`, `color`, `ink`, `description`, `source`, `licence`, `attribution` non-empty. |
 | F-02 | Every file in `data/layers/` is listed and vice versa; file and layer counts agree; layer `photos` equals the places with a photo. |
 | F-03 | `name` non-empty after trim and at most 400 characters; `ll` two finite numbers inside lat 49.8 to 61 and lon -10.7 to 2, with at most 5 decimals (`abs(x*1e5 - round(x*1e5)) < 1e-6`). |
-| F-04 | After repair, ids match `^[a-z0-9][a-z0-9-]{0,99}$` and are unique; at most 5 ids synthesised. |
+| F-04 | After repair, ids match `^[a-z0-9][a-z0-9_-]{0,79}$` and are unique; at most 5 ids synthesised. |
 | F-05 | `access` in the four values; `tier` in {1,2} and equal to the file's; `defaultAccess` valid. |
 | F-06 | Every `url` matches `^https?://\S+$` after repair. |
 | F-07 | Every photo has `src`, `page`, `license`, `artist`; `license` passes the build's free-licence expression (`build-layers.mjs:17`); a `CC BY*` photo's artist is not `Unknown`; `src` is `https://` or a relative path that exists; `page` is `https://`. |
@@ -717,8 +717,8 @@ hashed (`fold_version` is).
 | F-12 | Schema lint: `sqlite_master` text contains none of `GENERATED`, `STRICT`, `VIRTUAL`, `fts`, `rtree`, `TRIGGER`, `VIEW`; `user_version`, `application_id`, `page_size`, encoding and the journal header bytes are as in 1.1. |
 | F-13 | Points file validates (2.1) and every record matches the database. |
 | F-14 | Gzip of each file decompresses to the recorded `sha256` and the manifest sizes match the files. |
-| F-15 | Sanity sizes: database at most 80 MB (60 MB until 24 Dec 2026, raised for the seven layers the owner asked for that day: bench marks, benches, mills, lighthouses, estate, street furniture, village curiosities; 69.7 MB then), points at most 4 MB (3.8 MB then), gzip of the database at most 25 MB (21.3 MB then). |
-| F-16 | Threshold rules against the baseline: a layer losing over 20 percent of its places; unstable ids up by over 20; exact duplicate pairs up by over 25 percent; a layer with no tier-1 place. Each passes once with `--accept`. |
+| F-15 | Sanity sizes: database at most 100 MB, points at most 5 MB, gzip of the database at most 30 MB. Raised on 28 Dec 2026 for the Milestone Society's records (83 MB, 4.4 MB and 24.7 MB with them; 69.7 MB, 3.8 MB and 21.3 MB without). |
+| F-16 | Threshold rules against the baseline (`scripts/app/baseline.json`; `baseline-society.json` for data with the Milestone Society's records): a layer losing over 20 percent of its places; aliases down by over 20 percent; unstable ids up by over 20; exact duplicate pairs up by over 25 percent; a layer with no tier-1 place. Each passes once with `--accept`. |
 
 **Repair** (the build fixes it, counts it in `repairs`, lists the ids in the report):
 
@@ -1039,7 +1039,9 @@ runs before the new database becomes active (section 11.3), at first start, and 
 `settings['data.reconciled']` differs from the active data version. It is idempotent. It lives in
 `core/src/data/reconcile.ts` against the two store interfaces in section 8 and never touches `reports`,
 `outbox`, `alert_history` or `community_status` (reports describe the place as the person saw it; the
-server accepts a report for an id it no longer lists, which `api.md` guarantees).
+server accepts a report for an id it no longer lists, which `api.md` guarantees). The card of a place lists what the person logged there under an
+id it had before as well, through `place_links` (`listReports`, `listMyPhotos` and `listMyComments` with a
+`placeId`; a link that waits for a yes does not count). What the server holds follows with `rocks-server move-places`.
 
 ### 7.1 Constants
 

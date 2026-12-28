@@ -9,7 +9,7 @@ import { contentHashOfRows } from './content-hash.mjs'
 import { BuildFailure, fail } from './errors.mjs'
 import { gzipDeterministic } from './gzip.mjs'
 import { loadRepo } from './load.mjs'
-import { ACCESS, DATA_LICENCES, DEFAULT_PHOTO_BASE, LICENCE_NOTICE, MANIFEST_FORMAT, MIN_APP_VERSION, POINTS_FORMAT, SCHEMA_VERSION, SCRIPT_VERSION } from './schema.mjs'
+import { ACCESS, DATA_LICENCES, DEFAULT_PHOTO_BASE, LICENCE_NOTICE, MANIFEST_FORMAT, MIN_APP_VERSION, POINTS_FORMAT, SCHEMA_VERSION, SCRIPT_VERSION, SOCIETY_NOTICE, UNDERSCORE_MIN_APP_VERSION } from './schema.mjs'
 import { sha256, verifyOutput } from './verify.mjs'
 import { writeDb } from './write-db.mjs'
 
@@ -27,10 +27,10 @@ export function canonicalJson(value) {
  * @param {string} o.repo            repository root to read
  * @param {string} o.out             output folder
  * @param {string} [o.photosRoot]    where relative photo paths are checked (default <repo>/data/photos)
- * @param {string} [o.aliasesFile]   default <repo>/scripts/layers/id-aliases.json
+ * @param {string} [o.aliasesFile]   default <repo>/scripts/layers/id-aliases.built.json (scripts/layers/aliases.mjs) when it exists, else id-aliases.json
  * @param {string} [o.photoBase]
  * @param {number} [o.revision]      default: <repo>/scripts/app/data-revision.txt, else 0
- * @param {string} [o.baselineFile]  default: <repo>/scripts/app/baseline.json when it exists
+ * @param {string} [o.baselineFile]  default: <repo>/scripts/app/baseline.json when it exists; baseline-society.json for data with the Milestone Society's records
  * @param {boolean} [o.writeBaseline]
  * @param {boolean} [o.tidyCredits]  make the artist of every photo a plain name (lib/artist.mjs); default true, false for the fixtures
  * @param {string[]} [o.accept]
@@ -46,10 +46,17 @@ export function build(o) {
   if (!/^https?:\/\/\S+\/$/.test(photoBase)) fail('F-01', `photo base ${photoBase} must be an http(s) address ending in /`)
 
   const t0 = performance.now()
-  const aliasesFile = o.aliasesFile ?? path.join(repo, 'scripts/layers/id-aliases.json')
+  const builtAliases = path.join(repo, 'scripts/layers/id-aliases.built.json')
+  const aliasesFile = o.aliasesFile ?? (fs.existsSync(builtAliases) ? builtAliases : path.join(repo, 'scripts/layers/id-aliases.json'))
   const loaded = loadRepo({ repo, photosRoot: o.photosRoot, aliasesFile, tidyCredits: o.tidyCredits ?? true })
   const { layers, rows, aliases, dataDate, repairs, warnings } = loaded
-  log(`read ${rows.length} places in ${layers.length} layers`)
+  // The Milestone Society's records are not in the public repository: a build that has them is another set of data, with
+  // its own baseline, the notice of the Society's copyright, and ids that apps before 0.11.0 do not take.
+  const society = rows.some((r) => r.id.startsWith('mss-'))
+  const minAppVersion = rows.some((r) => r.id.includes('_')) ? UNDERSCORE_MIN_APP_VERSION : MIN_APP_VERSION
+  const licenceNotice = society ? `${LICENCE_NOTICE} ${SOCIETY_NOTICE}` : LICENCE_NOTICE
+  const defaultBaseline = path.join(repo, 'scripts/app', society ? 'baseline-society.json' : 'baseline.json')
+  log(`read ${rows.length} places in ${layers.length} layers${society ? ", with the Milestone Society's records" : ''}`)
 
   // ---- revision ----
   let revision = o.revision
@@ -66,7 +73,7 @@ export function build(o) {
     else fail('F-16', `${message} (pass --accept ${code} to let it through once)`)
   }
   for (const L of layers) if (L.tier1_count === 0) rule(`no-tier1:${L.key}`, `layer ${L.key} has no tier 1 place`)
-  const baselineFile = o.baselineFile ?? path.join(repo, 'scripts/app/baseline.json')
+  const baselineFile = o.baselineFile ?? defaultBaseline
   let baselineUsed = false
   let baselineVersion = null
   if (fs.existsSync(baselineFile)) {
@@ -79,6 +86,9 @@ export function build(o) {
     }
     if (typeof base.unstableIds === 'number' && warnings.unstableIds.length > base.unstableIds + 20) {
       rule('unstable-ids', `unstable ids rose from ${base.unstableIds} to ${warnings.unstableIds.length} (more than 20)`)
+    }
+    if (typeof base.aliases === 'number' && aliases.length < base.aliases * 0.8) {
+      rule('aliases', `the data carries ${aliases.length} aliases and the last release ${base.aliases}, so marks on places that changed id would be lost: run scripts/layers/aliases.mjs`)
     }
     if (typeof base.duplicatePairs === 'number' && warnings.duplicatePairs.length > base.duplicatePairs * 1.25) {
       rule('duplicates', `duplicate pairs rose from ${base.duplicatePairs} to ${warnings.duplicatePairs.length} (more than 25 percent)`)
@@ -111,7 +121,7 @@ export function build(o) {
     ['grid_origin_lat5', ORIGIN_LAT5], ['grid_origin_lon5', ORIGIN_LON5], ['grid_lat_e5', CELL_LAT5], ['grid_lon_e5', CELL_LON5], ['grid_stride', STRIDE],
     ['access_values', ACCESS.join(',')], ['data_version', dataVersion], ['data_date', dataDate], ['revision', revision], ['content_hash', contentHash],
     ['place_count', rows.length], ['tier1_count', tier1], ['photo_row_count', photoRowCount], ['photo_base', photoBase],
-    ['min_app_version', MIN_APP_VERSION], ['built_with_sqlite', sqliteVersion], ['licence_notice', LICENCE_NOTICE],
+    ['min_app_version', minAppVersion], ['built_with_sqlite', sqliteVersion], ['licence_notice', licenceNotice],
   ]
   const sqliteVersion = writeDb(path.join(out, 'raw', dbName), { layers, rows, aliases }, metaPairs)
   const points = encodePoints(
@@ -131,7 +141,7 @@ export function build(o) {
     schemaVersion: SCHEMA_VERSION,
     pointsFormat: POINTS_FORMAT,
     foldVersion: FOLD_VERSION,
-    minAppVersion: MIN_APP_VERSION,
+    minAppVersion,
     dataVersion,
     dataDate,
     revision,
@@ -181,7 +191,7 @@ export function build(o) {
   }
 
   if (o.writeBaseline) {
-    const file = o.baselineFile ?? path.join(repo, 'scripts/app/baseline.json')
+    const file = baselineFile
     fs.mkdirSync(path.dirname(file), { recursive: true })
     fs.writeFileSync(
       file,
@@ -191,6 +201,7 @@ export function build(o) {
         layers: Object.fromEntries(layers.map((L) => [L.key, { places: L.place_count, tier1: L.tier1_count }])),
         unstableIds: warnings.unstableIds.length,
         duplicatePairs: warnings.duplicatePairs.length,
+        aliases: aliases.length,
       }),
     )
   }

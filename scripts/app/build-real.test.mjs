@@ -13,7 +13,9 @@ import { verifyOutput } from './lib/verify.mjs'
 
 const NAME = 'real-test'
 let result
-const baseline = readJson(path.join(ROOT, 'scripts/app/baseline.json'))
+// The committed data, or in a release's checkout the data with the Milestone Society's records (docs/app/society-data.md).
+const SOCIETY = readJson(path.join(ROOT, 'data/layers.json')).some((l) => /© The Milestone Society/.test(l.attribution))
+const baseline = readJson(path.join(ROOT, SOCIETY ? 'scripts/app/baseline-society.json' : 'scripts/app/baseline.json'))
 
 before(() => {
   const dir = scratch(NAME)
@@ -22,9 +24,10 @@ before(() => {
 after(() => removeScratch(NAME))
 
 describe('the real data', () => {
-  test('DB-REAL-01 the real repository builds: 25 layers, the places of the baseline, one id made up, thresholds passed [REQ-05][REQ-15]', () => {
+  test('DB-REAL-01 the real repository builds: the layers and the places of the baseline, one id made up, thresholds passed [REQ-05][REQ-15]', () => {
     const m = result.manifest
-    assert.equal(m.counts.layers, 25)
+    assert.equal(m.counts.layers, Object.keys(baseline.layers).length)
+    assert.equal(m.counts.aliases, baseline.aliases)
     assert.equal(m.counts.places, baseline.places)
     assert.equal(m.repairs.idSynthesised, 1)
     assert.deepEqual(result.report.repairs.idSynthesised, ['ghostsigns: & -> h-ghostsigns-343b65a4'])
@@ -35,11 +38,12 @@ describe('the real data', () => {
     assert.equal(m.warnings.duplicatePairs, baseline.duplicatePairs)
   })
 
-  test('DB-REAL-02 the output verifies, and the sizes are those measured: a database of about 70 MB (39 MB before the seven layers of 24 Dec 2026) and a points file of 16 bytes a place [REQ-03]', () => {
+  test('DB-REAL-02 the output verifies, and the sizes are those measured: a database of about 70 MB (83 MB with the Milestone Society's records) and a points file of 16 bytes a place [REQ-03]', () => {
     assert.deepEqual(verifyOutput(result.outDir), [])
     const m = result.manifest
-    assert.ok(m.db.bytes > 60e6 && m.db.bytes < 80e6, `${m.db.bytes}`)
-    assert.ok(m.db.gzipBytes < 25e6, `${m.db.gzipBytes}`)
+    const [low, high] = SOCIETY ? [75e6, 92e6] : [60e6, 80e6]
+    assert.ok(m.db.bytes > low && m.db.bytes < high, `${m.db.bytes}`)
+    assert.ok(m.db.gzipBytes < 28e6, `${m.db.gzipBytes}`)
     assert.equal(m.points.bytes, 64 + 8 * PointsFile.parse(fs.readFileSync(result.files.points)).cellCount + 16 * m.counts.places)
   })
 
@@ -50,7 +54,7 @@ describe('the real data', () => {
       // from build order here, and the made-up one is a hash of its record) and by the unstable-id threshold of F-16
       const row = db.prepare("SELECT l.key AS layer, p.name FROM places p JOIN layers l ON l.idx = p.layer WHERE p.id = 'h-ghostsigns-343b65a4'").get()
       assert.deepEqual({ ...row }, { layer: 'ghostsigns', name: '&' })
-      assert.equal(db.prepare("SELECT COUNT(*) AS c FROM places WHERE id NOT GLOB '[a-z0-9]*' OR length(id) > 100").get().c, 0)
+      assert.equal(db.prepare("SELECT COUNT(*) AS c FROM places WHERE id NOT GLOB '[a-z0-9]*' OR length(id) > 80").get().c, 0)
       assert.equal(db.prepare('SELECT COUNT(DISTINCT id) AS c FROM places').get().c, baseline.places)
     } finally {
       db.close()

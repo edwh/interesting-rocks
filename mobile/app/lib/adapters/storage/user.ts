@@ -62,6 +62,12 @@ const DRAFT_TO = 'reports.draft/'
 const DRAFT_ACCOUNT = 'substr(key, instr(key, ?) + 1)'
 const DRAFT_OF_AN_ACCOUNT = '(key >= ? AND key < ? AND instr(key, ?) > 0 AND length(value) > 0)'
 
+/**
+ * The rows of one place, and those written under an id it had before: when a data update gives a place another id the person's
+ * mark moves (relink) but what they logged there never changes, so it is found through the link. Two parameters, the id twice.
+ */
+const AT_PLACE = ' AND (place_id = ? OR place_id IN (SELECT old_id FROM place_links WHERE new_id = ? AND needs_confirm = 0))'
+
 const marks = (n: number): string => new Array(n).fill('?').join(', ')
 function chunked<T>(xs: readonly T[], size: number): T[][] {
   const out: T[][] = []
@@ -562,8 +568,8 @@ class SqlUserStore implements UserStoreWithWipe {
     let sql = 'SELECT * FROM reports WHERE 1 = 1'
     const params: SqlValue[] = []
     if (o.placeId !== undefined) {
-      sql += ' AND place_id = ?'
-      params.push(o.placeId)
+      sql += AT_PLACE
+      params.push(o.placeId, o.placeId)
     }
     if (o.states !== undefined) {
       if (o.states.length === 0) return []
@@ -617,10 +623,14 @@ class SqlUserStore implements UserStoreWithWipe {
     const limit = limitOf('listMyPhotos', o.limit, MAX_PAGE)
     let sql = 'SELECT * FROM my_photos WHERE 1 = 1'
     const params: SqlValue[] = []
-    for (const [col, v] of [['account', o.account], ['place_id', o.placeId], ['report_client_id', o.reportClientId]] as const) {
+    for (const [col, v] of [['account', o.account], ['report_client_id', o.reportClientId]] as const) {
       if (v === undefined) continue
       sql += ` AND ${col} = ?`
       params.push(v)
+    }
+    if (o.placeId !== undefined) {
+      sql += AT_PLACE
+      params.push(o.placeId, o.placeId)
     }
     if (o.states !== undefined) {
       if (o.states.length === 0) return []
@@ -735,8 +745,8 @@ class SqlUserStore implements UserStoreWithWipe {
       params.push(o.account)
     }
     if (o.placeId !== undefined) {
-      sql += ' AND place_id = ?'
-      params.push(o.placeId)
+      sql += AT_PLACE
+      params.push(o.placeId, o.placeId)
     }
     if (o.states !== undefined) {
       if (o.states.length === 0) return []

@@ -91,6 +91,7 @@ function duplicateOfCurated(r, layer) {
 }
 const dropped = {};
 const carried = {};
+const leftOut = {};
 // The photos of a record that we may show: hosted (Geograph copies), freely licensed, with a named author where the
 // licence needs one.
 const freePhotos = list => (list || []).map(p => p && p.src && p.page ? hostPhoto(p) : null)
@@ -151,8 +152,9 @@ function stableId(r) {
   if ((m = /openplaques (\d+)/.exec(src))) return 'op-' + m[1];
   // The Milestone Society's national id (county prefix and road code), which the Society keeps when it revises a record.
   // Other Society datasets carry a two-letter code ("fp/AG_NN0521V" for a fingerpost). Their ids can hold "-", "." and the
-  // fractions of canal mileposts ("BOL-08¼"), spelt q, h and t so that quarter, half and three-quarter posts stay apart.
-  if ((m = /^mss (?:([a-z]{2})\/)?(\S+)$/.exec(src))) return 'mss-' + (m[1] ? m[1] + '-' : '') + m[2].toLowerCase().replace(/[¼½¾]/g, c => ({ '¼': 'q', '½': 'h', '¾': 't' })[c]).replace(/[^a-z0-9_]+/g, '-').replace(/-$/, '');
+  // fractions of canal mileposts ("BOL-08¼"), spelt q, h and t so that quarter, half and three-quarter posts stay apart
+  // (and 1e, 3e, 5e and 7e for eighths: "LLC-063⅝").
+  if ((m = /^mss (?:([a-z]{2})\/)?(\S+)$/.exec(src))) return 'mss-' + (m[1] ? m[1] + '-' : '') + m[2].toLowerCase().replace(/[¼½¾⅛⅜⅝⅞]/g, c => ({ '¼': 'q', '½': 'h', '¾': 't', '⅛': '1e', '⅜': '3e', '⅝': '5e', '⅞': '7e' })[c]).replace(/[^a-z0-9_]+/g, '-').replace(/-$/, '');
   if ((m = /wikidata (Q\d+)/.exec(src)) || (r.wikidata && (m = [0, r.wikidata]))) return 'wd-' + m[1].toLowerCase();
   if ((m = /nhle (\d+)/.exec(src))) return 'nhle-' + m[1];
   if ((m = /hes (LB\d+)/i.exec(src))) return 'hes-' + m[1].toLowerCase();
@@ -226,6 +228,11 @@ for (const layer of config) {
   // several sources, or places claimed from another layer, can hold the same place twice
   const seenInLayer = (layer.sources || []).length > 1 || layer.claims ? withinLayerDedupe(layer) : () => null;
   const builtFrom = new Map(); // a kept record -> the record written out, so a dropped copy's photos can join it
+  // "leaveOutWithSociety" (a test of src): records left out altogether, not only the copies, once the Milestone Society's
+  // are in the layer. It names OpenStreetMap's. Its licence asks that a list topped up from it be shared under the same
+  // licence, and the Society's list is not ours to share: this is the example the OpenStreetMap Foundation's Collective
+  // Database guideline gives, a private list filled out from OpenStreetMap with the duplicates taken out.
+  const notWithSociety = layer.leaveOutWithSociety && load(layer).some(r => /^mss /.test(r.src || '')) ? new RegExp(layer.leaveOutWithSociety) : null;
   let appCount = 0;
   for (const raw of load(layer, true)) {
     // Corrections are keyed by the record's src, its source id, or the id the app shows (which is what
@@ -276,6 +283,7 @@ for (const layer of config) {
         continue;
       }
     }
+    if (notWithSociety && !raw._app && notWithSociety.test(r.src || '')) { leftOut[layer.key] = (leftOut[layer.key] || 0) + 1; continue; }
     r.region = regionFor(r);
     if (layer.accessMap?.[r.access]) r.access = layer.accessMap[r.access];
     if (!ACCESS.has(r.access)) r.access = layer.defaultAccess || 'open';
@@ -378,6 +386,7 @@ if (geoUnhosted.size) console.log(`${geoUnhosted.size} Geograph photos dropped b
 for (const [k, n] of Object.entries(claimCount)) console.log(`${k}: moved ${n}`);
 for (const [k, n] of Object.entries(privateDropped)) console.log(`${k}: left out ${n} not open to the public`);
 for (const [k, s] of Object.entries(seenStats)) console.log(`${k}: last seen date for ${s.seen} of ${s.n} (${s.recent} within 10 years)`);
+for (const [k, n] of Object.entries(leftOut)) console.log(`${k}: left out ${n} that may not stand beside the Milestone Society's records (leaveOutWithSociety)`);
 for (const [k, n] of Object.entries(carried)) console.log(`${k}: photos of dropped duplicates added to ${n} kept places`);
 for (const [k, n] of Object.entries(dropped)) console.log(`${k}: dropped ${n.length} duplicates (of a curated place or an earlier source): ${n.slice(0, 8).join("; ")}`);
 if (problems.length) console.log('\n' + problems.join('\n'));

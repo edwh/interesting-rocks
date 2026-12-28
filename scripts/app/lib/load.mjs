@@ -13,7 +13,7 @@ import { ACCESS } from './schema.mjs'
 // The photo licences we may reuse (the expression of scripts/build-layers.mjs).
 const FREE = /^(CC BY(-SA)? \d\.\d( [a-z]{2})?|CC0( 1\.0)?|Public domain( mark)?|PD-\w+)$/i
 const NEEDS_AUTHOR = /^CC BY/i
-const ID_SHAPE = /^[a-z0-9][a-z0-9-]{0,99}$/
+const ID_SHAPE = /^[a-z0-9][a-z0-9_-]{0,79}$/ // core/src/places/id.ts and the server take no other
 const KEY_SHAPE = /^[a-z]+$/
 const BARE_DOMAIN = /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i
 const URL_SHAPE = /^https?:\/\/\S+$/
@@ -145,7 +145,7 @@ export function loadRepo(o) {
       id = `h-${L.key}-${sha1hex(`${L.key}|${name}|${String(lat)},${String(lon)}`).slice(0, 8)}`
       repairs.idSynthesised.push(`${L.key}: ${name} -> ${id}`)
     } else if (typeof id !== 'string') fail('F-04', `${where}: id is not a string`)
-    if (!ID_SHAPE.test(id)) fail('F-04', `${where}: id ${JSON.stringify(id)} does not match ^[a-z0-9][a-z0-9-]{0,99}$`)
+    if (!ID_SHAPE.test(id)) fail('F-04', `${where}: id ${JSON.stringify(id)} does not match ^[a-z0-9][a-z0-9_-]{0,79}$`)
     // optional text
     const t = {}
     for (const [from, to] of OPTIONAL_STRINGS) {

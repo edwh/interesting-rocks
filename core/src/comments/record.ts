@@ -8,6 +8,7 @@
 
 import type { LatLon5 } from '../api/types'
 import { creditProblem } from '../photos/credit'
+import { PLACE_ID } from '../places/id'
 import { canonicalise } from '../reports/canonical'
 import { dayNumber, utcDayNumber } from '../reports/days'
 import { cleanText, codePointLength, countLineFeeds, hasControlChar, round5 } from '../reports/text'
@@ -55,7 +56,6 @@ export type CommentValidation =
   | { ok: false; status: 400 | 422; error: CommentError; field: string; reason: CommentReason }
 
 const UUID7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
-const PLACE_ID = /^[a-z0-9][a-z0-9-]{0,79}$/
 const LAYER_KEY = /^[a-z0-9-]{1,32}$/
 const LETTER_OR_DIGIT = /[\p{L}\p{Nd}]/u
 const DAY_MS = 86400000

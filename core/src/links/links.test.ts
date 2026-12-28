@@ -28,9 +28,10 @@ describe('parseLink place links', () => {
     }
   })
 
-  it('CU-LINK-04 an id must be 1 to 80 characters of a-z, 0-9 and hyphen [REQ-03]', () => {
+  it('CU-LINK-04 an id must be 1 to 80 characters of a-z, 0-9, hyphen and underscore [REQ-03]', () => {
     expect(parseLink(`interestingrocks://place/${'a'.repeat(80)}`, ctx).kind).toBe('place')
-    for (const id of ['', 'A', 'a_b', 'a%20b', 'a.b', 'a'.repeat(81), 'a/b']) {
+    expect(parseLink('https://interesting-rocks.org/map/#mss-ch_chwa03', ctx)).toEqual({ kind: 'place', id: 'mss-ch_chwa03' })
+    for (const id of ['', 'A', '_a', 'a%20b', 'a.b', 'a'.repeat(81), 'a/b']) {
       expect(parseLink(`interestingrocks://place/${id}`, ctx), id).toEqual({ kind: 'unknown' })
       expect(parseLink(`https://interesting-rocks.org/map/#${id}`, ctx), id).toEqual({ kind: 'unknown' })
       expect(parseLink(`https://edwh.github.io/interesting-rocks/#${id}`, ctx), id).toEqual({ kind: 'unknown' })

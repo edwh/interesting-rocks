@@ -49,10 +49,10 @@ test('MS-DEDUPE-01 within 50 m, whatever its name, an OpenStreetMap stone is the
     [society('CH_CHWA03', AT)],
     [
       { id: 'o1', src: 'osm node 101', name: 'Old milepost (Chester 3)', ll: north(AT, 40), photos: [photo('near')] },
-      { id: 'o2', src: 'osm node 102', name: 'Milestone', ll: north(AT, 70), photos: [] },
+      { id: 'h2', src: 'nhle 1000102', name: 'Milestone', ll: north(AT, 70), grade: 'II', photos: [] },
     ],
   )
-  assert.deepEqual(Object.keys(got).sort(), ['mss-ch_chwa03', 'osm-n102'])
+  assert.deepEqual(Object.keys(got).sort(), ['mss-ch_chwa03', 'nhle-1000102'])
   assert.deepEqual(got['mss-ch_chwa03'].photos.map((p) => p.page), [photo('near').page])
 })
 
@@ -81,4 +81,18 @@ test('MS-DEDUPE-03 the Society\'s ids: national id in lower case, dataset code f
     [],
   )
   assert.deepEqual(Object.keys(got).sort(), ['mss-ch_chwa03', 'mss-cn-bol-08h', 'mss-cn-bol-08q', 'mss-fp-ag_nn0521v'])
+})
+
+test('MS-DEDUPE-04 beside the Society\'s records no stone comes from OpenStreetMap alone; without them, they stay', () => {
+  const others = [
+    { id: 'o1', src: 'osm node 101', name: 'Milestone', ll: north(AT, 5000), photos: [] },
+    { id: 'h1', src: 'nhle 1000001', name: 'Milestone at the ford', ll: north(AT, 9000), grade: 'II', photos: [] },
+  ]
+  assert.deepEqual(Object.keys(build([society('CH_CHWA03', AT)], others)).sort(), ['mss-ch_chwa03', 'nhle-1000001'])
+  assert.deepEqual(Object.keys(build([], others)).sort(), ['nhle-1000001', 'osm-n101'])
+})
+
+test('MS-DEDUPE-05 a milepost at five eighths keeps its own id, apart from the whole mile\'s', () => {
+  const got = build([society('cn/LLC-063', AT, { kind: 'Canal milepost' }), society('cn/LLC-063⅝', north(AT, 1000), { kind: 'Canal milepost' })], [])
+  assert.deepEqual(Object.keys(got).sort(), ['mss-cn-llc-063', 'mss-cn-llc-0635e'])
 })

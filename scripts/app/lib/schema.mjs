@@ -9,6 +9,8 @@ export const SCRIPT_VERSION = 1
 // The first app version that reads this schema. It is a property of the data format, not of today's app:
 // raise it only when the format changes in a way older apps cannot read.
 export const MIN_APP_VERSION = '0.1.0'
+/** The first that takes a place id with an underscore, as the Milestone Society's records have (core/src/places/id.ts). */
+export const UNDERSCORE_MIN_APP_VERSION = '0.11.0'
 export const APPLICATION_ID = 0x49524b53 // "IRKS"
 export const PAGE_SIZE = 4096
 
@@ -20,6 +22,9 @@ export const LICENCE_NOTICE =
   'This database combines records under several licences, listed for each layer. Records derived from OpenStreetMap ' +
   'are available under the Open Database Licence 1.0. The Interesting Rocks code is under the GNU AGPL version 3; that licence ' +
   'does not cover this data.'
+/** Joined to the notice when the data holds the Society's records (ids starting mss-). */
+export const SOCIETY_NOTICE =
+  "The Milestone Society's records are the copyright of The Milestone Society, used with its permission. They are not under an open licence."
 
 export const DATA_LICENCES = [
   { name: 'Open Database Licence 1.0', url: 'https://opendatacommons.org/licenses/odbl/1-0/' },

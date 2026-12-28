@@ -3,6 +3,7 @@
 // or a remembered deletion; last writer wins by `at`, then by device id compared as bytes.
 
 import type { SyncRejectReason } from '../api/errors'
+import { PLACE_ID } from '../places/id'
 import { dayNumber, utcDayNumber } from '../reports/days'
 import { cleanText, codePointLength } from '../reports/text'
 
@@ -43,7 +44,6 @@ export function stampAt(localNowMs: number, correctionMs: number): number {
 
 // ---- row rules (api.md section 7), the same as the server's ----
 
-const PLACE_ID = /^[a-z0-9][a-z0-9-]{0,79}$/
 const LAYER_KEY = /^[a-z0-9-]{1,32}$/
 const FUTURE_LIMIT_MS = 86400000
 const EARLIEST_DAY = dayNumber('2000-01-01') as number

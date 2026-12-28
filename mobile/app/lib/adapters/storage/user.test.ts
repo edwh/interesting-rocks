@@ -298,6 +298,29 @@ describe('UserStore: reconciliation operations', () => {
     expect([...(await store.getStatus(['old', 'new', 'other'])).keys()]).toEqual(['other'])
   })
 
+  it('AU-USR-67 what was logged under an id the place had before is listed with the place, and not on the strength of a link that waits for a yes [REQ-05][REQ-09]', async () => {
+    const visit = (clientId: string, placeId: string) =>
+      store.insertReport({ clientId, placeId, state: 'sent', createdAt: 1, body: '{}', snapName: 'Old', snapLayer: 'rocks', snapLat5: 1, snapLon5: 2 })
+    await visit('r1', 'old')
+    await visit('r2', 'other')
+    await visit('r3', 'maybe')
+    await store.insertMyPhoto({ clientId: 'p1', account: 'A', reportClientId: null, placeId: 'old', placeSnapshot: '{}', file: null, record: null, sha256: null, state: 'sent', createdAt: 1 })
+    await store.insertMyComment({ clientId: 'c1', account: 'A', state: 'sent', body: '{}', placeId: 'old', placeSnapshot: '{}', text: 'x', credit: 'A', day: '2026-12-20', createdAt: 1 })
+    const now = 'mss-ch_chwa03'
+    await store.relink('old', now, snap(now, 'Milestone, A660'), 'alias', false, 'v2', 50)
+    await store.relink('maybe', now, snap(now, 'Milestone, A660'), 'auto', true, 'v2', 50)
+    const at = async (placeId: string) => [
+      (await store.listReports({ placeId, limit: 5 })).map((r) => r.clientId),
+      (await store.listMyPhotos({ placeId, limit: 5 })).map((r) => r.clientId),
+      (await store.listMyComments({ placeId, limit: 5 })).map((r) => r.clientId),
+    ]
+    expect(await at(now)).toEqual([['r1'], ['p1'], ['c1']])
+    expect(await at('old')).toEqual([['r1'], ['p1'], ['c1']])
+    expect(await at('other')).toEqual([['r2'], [], []])
+    await store.confirmLink('maybe')
+    expect((await at(now))[0]).toEqual(['r1', 'r3'])
+  })
+
   it('AU-USR-33 relink onto an id that is already saved keeps the earlier date and one live row [REQ-05][REQ-09]', async () => {
     await store.setVisited(snap('old'), '2026-10-01', 'local', 1)
     await store.setVisited(snap('new', 'New'), '2026-11-15', 'local', 1)

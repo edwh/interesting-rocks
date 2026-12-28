@@ -1,5 +1,6 @@
 import { DEFAULT_WEBSITE_URL } from '../config/resolve'
 import type { BuildKind } from '../config/types'
+import { PLACE_ID } from '../places/id'
 
 export type ParsedLink =
   | { kind: 'place'; id: string }
@@ -27,7 +28,6 @@ const DEFAULT_WEBSITE = DEFAULT_WEBSITE_URL
 const OLD_WEBSITE_MAPS = ['https://edwh.github.io/interesting-rocks/']
 const MAX_LINK_LENGTH = 2048
 
-const PLACE_ID = /^[a-z0-9-]{1,80}$/
 const TOKEN = /^[A-Za-z0-9_-]{16,200}$/
 const COMMAND = /^[a-z][a-z0-9-]{0,40}$/
 

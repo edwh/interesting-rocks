@@ -31,7 +31,7 @@ import sys, os, re, json, time, zipfile, datetime, email.utils, urllib.request, 
 import xml.etree.ElementTree as ET
 
 PAGE = 'https://www.milestonesociety.co.uk/spreadsheets/'
-UA = 'goldsworthy-map/1.0 (https://github.com/edwh/goldsworthy-map)'
+UA = 'map-data-fetch/1.0'
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUTDIR = RAW = None  # set by main() from the command line
 TODAY = datetime.date.today().isoformat()
@@ -236,8 +236,9 @@ def main():
         for row in rows[1:]:
             d = {k: (row[i] if i is not None and i < len(row) else '') for k, i in col.items()}
             r = record(d, code, default_kind, kinds, revised)
-            if not r or r['id'] in seen: continue
-            seen.add(r['id']); out[work].append(r); n += 1
+            # the same record twice, the second time with its id in another case (WL_EDWSb15 and WL_EDWSB15)
+            if not r or r['id'].lower() in seen: continue
+            seen.add(r['id'].lower()); out[work].append(r); n += 1
         print(f'{fname}: {n} records, revised {revised}', file=sys.stderr)
     for work, recs in out.items():
         if len(recs) < MINIMUM[work]: raise SystemExit(f'fetch failed: only {len(recs)} records for {work}')

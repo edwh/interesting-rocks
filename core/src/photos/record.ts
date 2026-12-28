@@ -4,6 +4,7 @@
 // in NFC and trimmed, positions at 5 decimals. photoRecordText gives the text sent.
 
 import type { LatLon5 } from '../api/types'
+import { PLACE_ID } from '../places/id'
 import { BOX, EARLIEST_ID_MS } from '../reports/validate'
 import { dayNumber, utcDayNumber } from '../reports/days'
 import { canonicalise } from '../reports/canonical'
@@ -51,7 +52,6 @@ export type PhotoValidation =
   | { ok: false; status: 400 | 422; error: 'bad_request' | 'invalid' | 'agreement_outdated'; field: string; reason: PhotoReason }
 
 const UUID7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
-const PLACE_ID = /^[a-z0-9][a-z0-9-]{0,79}$/
 const LAYER_KEY = /^[a-z0-9-]{1,32}$/
 const SHA256 = /^[0-9a-f]{64}$/
 const DAY_MS = 86400000

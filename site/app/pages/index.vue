@@ -171,7 +171,7 @@ useSeoMeta({
 
 // The app shares a place as <site>/#<place id>. A link of that kind that lands here goes to the map before anything is drawn.
 useHead({
-  script: [{ innerHTML: "(function(){var h=location.hash;if(/^#[a-z0-9-]{1,80}$/.test(h)&&h.indexOf('#section-')!==0)location.replace('/map/'+h)})()", tagPosition: 'head' }],
+  script: [{ innerHTML: "(function(){var h=location.hash;if(/^#[a-z0-9_-]{1,80}$/.test(h)&&h.indexOf('#section-')!==0)location.replace('/map/'+h)})()", tagPosition: 'head' }],
 })
 </script>
 
