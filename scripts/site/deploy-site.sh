@@ -55,7 +55,7 @@ interesting-rocks.org {
 	root * /var/www/interesting-rocks
 	encode zstd gzip
 
-	@app path /v1/* /signin /signin/* /account/* /privacy /privacy/* /review /review/* /data/* /.well-known/*
+	@app path /v1/* /signin /signin/* /account/* /privacy /privacy/* /review /review/* /data/* /.well-known/* /photos/* /rules /place/*
 	handle @app {
 		request_body {
 			max_size 300KB

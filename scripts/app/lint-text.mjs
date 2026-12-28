@@ -63,6 +63,8 @@ export const NAMES = new Set([
   'Licence', 'Plaques', 'Geological', 'Conservation', 'Review', 'Limestone', 'Pavement', 'Order',
   // names of screens and buttons quoted in a sentence ("Open Settings, Places on this phone", "a Stop button")
   'Settings', 'Places', 'Stop',
+  // the stores the app is in, and their owner's mark line on a place's page
+  'App', 'Store', 'Apple', 'Inc',
   // the Green Man, the carved face the layer "Green Men" is named for
   'Green', 'Man',
 ])

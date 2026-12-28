@@ -2,7 +2,7 @@
 # Deploys the Interesting Rocks server to one machine over ssh (design server.md section 15).
 #
 #   deploy.sh [--dry-run] --host USER@HOST [--binary PATH] [--arch amd64|arm64] [--data DIR]
-#             [--data-dir REMOTE_DIR] [--health-url URL]
+#             [--data-dir REMOTE_DIR] [--place-pages] [--health-url URL]
 #
 # Steps:
 #   1. Check the arguments, this script (bash -n), the binary (or build it with CGO_ENABLED=0), and with --data
@@ -15,6 +15,8 @@
 #      back, restart, and exit 1.
 #   6. With --data: copy every file the manifest names, verify sizes and SHA-256 on the host, install them, then
 #      install manifest.json last.
+#   7. With --place-pages (and --data): unpack that places database on the host, check it against the manifest's
+#      SHA-256, and move it over the file the pages of places are read from (PLACE_PAGES_DB). No restart is needed.
 #
 # --dry-run prints each step and each command prefixed "DRY RUN:" and runs no ssh, scp, systemctl, sudo or build;
 # it still checks the arguments and the local files. The remote user needs sudo for install, systemctl and
@@ -24,13 +26,15 @@ set -euo pipefail
 usage() {
 	cat <<'EOF'
 usage: deploy.sh [--dry-run] --host USER@HOST [--binary PATH] [--arch amd64|arm64] [--data DIR]
-                 [--data-dir REMOTE_DIR] [--health-url URL]
+                 [--data-dir REMOTE_DIR] [--place-pages] [--health-url URL]
   --dry-run       print every step and command, run nothing remote and build nothing
   --host          the machine, as user@host (the user needs sudo there)
   --binary        a rocks-server built for the host; without it one is built with CGO_ENABLED=0
   --arch          the host's architecture for that build: amd64 (default) or arm64
   --data          a folder from the data build: manifest.json and the files it names
   --data-dir      DATA_DIR on the host (default /var/lib/interesting-rocks/data)
+  --place-pages   with --data: also unpack its places database to
+                  /var/lib/interesting-rocks/place-pages/places.db (set PLACE_PAGES_DB to it)
   --health-url    the health check, as seen on the host (default http://127.0.0.1:8480/v1/health)
 EOF
 }
@@ -43,6 +47,8 @@ BINARY=""
 ARCH=amd64
 DATA=""
 DATA_DIR_REMOTE=/var/lib/interesting-rocks/data
+PLACE_PAGES=0
+PLACE_PAGES_DIR=/var/lib/interesting-rocks/place-pages
 HEALTH_URL=http://127.0.0.1:8480/v1/health
 STAGE=/tmp/interesting-rocks-deploy
 UNITS=(interesting-rocks.service rocks-backup.service rocks-backup.timer)
@@ -69,6 +75,7 @@ while [[ $# -gt 0 ]]; do
 	--arch) value "$@"; ARCH=$2; shift 2 ;;
 	--data) value "$@"; DATA=$2; shift 2 ;;
 	--data-dir) value "$@"; DATA_DIR_REMOTE=$2; shift 2 ;;
+	--place-pages) PLACE_PAGES=1; shift ;;
 	--health-url) value "$@"; HEALTH_URL=$2; shift 2 ;;
 	-h | --help) usage; exit 0 ;;
 	*) refuse "unknown option: $1 (see --help)" ;;
@@ -79,6 +86,7 @@ done
 [[ $HOST =~ ^[A-Za-z0-9._][A-Za-z0-9._-]*@[A-Za-z0-9][A-Za-z0-9.-]*$ ]] || refuse "--host must be user@host: $HOST"
 [[ $ARCH == amd64 || $ARCH == arm64 ]] || refuse "--arch must be amd64 or arm64"
 [[ $DATA_DIR_REMOTE =~ ^/[A-Za-z0-9._/-]+$ ]] || refuse "--data-dir must be an absolute path of plain characters"
+[[ $PLACE_PAGES == 0 || -n $DATA ]] || refuse "--place-pages needs --data (the places database is in it)"
 [[ $HEALTH_URL =~ ^https?://[A-Za-z0-9.:-]+/[A-Za-z0-9._/-]*$ ]] || refuse "--health-url must be a plain http address"
 
 # step announces a step; run runs (or, in a dry run, prints) a local command; remote runs one shell command on the
@@ -145,6 +153,12 @@ if [[ -n $DATA ]]; then
 		DATA_SUMS+=("$sum")
 		note "checked $file ($size bytes)"
 	done <<<"$listing"
+	if [[ $PLACE_PAGES == 1 ]]; then
+		read -r PLACES_FILE PLACES_SUM < <(node -e '
+			const db = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).db ?? {};
+			if (/^[0-9a-f]{64}$/.test(String(db.sha256))) console.log(db.file + " " + db.sha256);' "$DATA/manifest.json") || true
+		[[ -n ${PLACES_FILE:-} && $PLACES_FILE == *.db.gz ]] || fail "manifest.json does not give the places database's own SHA-256 (db.sha256)"
+	fi
 fi
 
 # ---- 2. the binary ----
@@ -187,6 +201,12 @@ if [[ -n $DATA ]]; then
 	remote "set -e; for f in ${DATA_FILES[*]}; do sudo install -m 0644 -o rocks -g rocks $STAGE/\$f $DATA_DIR_REMOTE/\$f; rm -f $STAGE/\$f; done"
 	run scp -q -- "$DATA/manifest.json" "$HOST:$STAGE/manifest.json"
 	remote "set -e; sudo install -m 0644 -o rocks -g rocks $STAGE/manifest.json $DATA_DIR_REMOTE/manifest.json.new; sudo mv -f $DATA_DIR_REMOTE/manifest.json.new $DATA_DIR_REMOTE/manifest.json; rm -f $STAGE/manifest.json"
+fi
+
+# ---- 7. the places' pages ----
+if [[ $PLACE_PAGES == 1 ]]; then
+	step "7: unpack the places database to $PLACE_PAGES_DIR/places.db for the pages of places"
+	remote "set -e; sudo install -d -m 0750 -o rocks -g rocks $PLACE_PAGES_DIR; sudo sh -c 'gunzip -c $DATA_DIR_REMOTE/$PLACES_FILE > $PLACE_PAGES_DIR/places.db.new'; echo '$PLACES_SUM  $PLACE_PAGES_DIR/places.db.new' | sudo sha256sum --check --strict --quiet -; sudo chown rocks:rocks $PLACE_PAGES_DIR/places.db.new; sudo chmod 0640 $PLACE_PAGES_DIR/places.db.new; sudo mv -f $PLACE_PAGES_DIR/places.db.new $PLACE_PAGES_DIR/places.db"
 fi
 
 note "done"

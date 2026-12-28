@@ -48,6 +48,7 @@ server/
     comments/     comments on a place (comments.md): the comment record's checks and canonical form, the comments and
                   comment_flags store, the limits and the duplicate rule, removal, reports and hiding, the review queue and
                   decisions, the prune, deletion and the export's comments
+    placepages/   a place's page and preview picture (section 17): reads the app's places database, the words, the drawing
     data/         static data handler
     ratelimit/    bounded token buckets
     api/          route table, middleware, JSON helpers, handlers E01 to E25, E29 to E35 (photos.go), E36 to E38 (photo_review.go),
@@ -863,6 +864,7 @@ Environment variables only; no values here. Lists are comma separated. Booleans 
 | `PLACE_AGREEMENT_MIN` | `1` | The oldest place agreement still taken: a proposal naming a version outside `PLACE_AGREEMENT_MIN` to `PLACE_AGREEMENT` is 422 `agreement_outdated`. A phone on an older app can only show the rules it was built with; the review page does not offer the note of a place sent under version 1 as its description. Under 1, or over `PLACE_AGREEMENT`, is refused. |
 | `COMMENTS_ENABLED` | empty | `1` switches comments on a place on (`comments.md`; api.md 20). Empty: E45 to E52 are 404, E03 does not name `comments`, `/review` has no Comments tab, `/rules` has no part for comments, the review notice counts no comments and writes no comment state, the comment prune step does nothing, and E19 has `comments` only for an account still holding some. A deletion deletes comments either way. On with an empty `REVIEWER_EMAILS`: one warning. |
 | `COMMENT_AGREEMENT` | `1` | The version of the comment agreement in force; a comment naming another is 422 `agreement_outdated`. Under 1 is refused. |
+| `PLACE_PAGES_DB` | empty | The full path of the app's places database, unpacked: `/place/<id>` is then a page for that place, with a picture (section 17). Empty: those addresses are 404. Only read; a new file moved over it is taken up within ten seconds. Set but not to be opened: one warning, the pages answer 503, everything else works. A path that is not full is refused. |
 | `MAX_PHOTO_UPLOADS` | `2` | Photo uploads made into copies and stored at once, once their file has arrived; the others wait their turn. Receiving is apart: 8 uploads at once in the server and one per account, more are 503 `busy` (a constant, `photo.MaxReceiving`; review 4, S5). Decoding is one at a time whatever it is. Under 1 is refused. |
 | `GOMEMLIMIT`, `GOMAXPROCS` | set in the unit | Runtime settings. |
 
@@ -876,7 +878,7 @@ Optional features that are misconfigured degrade with one warning line and never
 | Topic | Rule (D-SRV-25) |
 |---|---|
 | Headers, all responses | `X-Content-Type-Options: nosniff`; `Referrer-Policy: no-referrer`, except the review pages with forms (`/review` and `/review/*` but `/review/session`), which send `same-origin`: under `no-referrer` a browser posts a form with `Origin: null` even to its own origin, and the review forms' origin check refused every decision (SV-API-27, found by BE-PHOTO-01 on 10 December 2026); `Cross-Origin-Resource-Policy: same-site` (data files: `cross-origin`); `Strict-Transport-Security: max-age=31536000` when the request came through a trusted proxy with `X-Forwarded-Proto: https`; API and token pages `Cache-Control: no-store`. Public photo files (E35): `Cross-Origin-Resource-Policy: cross-origin`, `Cache-Control: public, max-age=3600`; an author's own copy (E31): `private, no-store`. |
-| HTML pages | `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`; `X-Frame-Options: DENY`; `Permissions-Policy: geolocation=(), camera=(), microphone=()`; `X-Robots-Tag: noindex` on `/signin`, `/account/`, `/review`. No script, no image, no font, no remote resource. The two photo review pages (`/review/photos`, `/review/flags`, while photos are on) alone add `img-src 'self'`, for the copies they draw from `/review/photos/{key}/{d\|t}` under the review session (`Cache-Control: private, no-store`); their forms carry the CSRF field and pass the origin check like every review form. |
+| HTML pages | `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`; `X-Frame-Options: DENY`; `Permissions-Policy: geolocation=(), camera=(), microphone=()`; `X-Robots-Tag: noindex` on `/signin`, `/account/`, `/review`. No script, no image, no font, no remote resource. The two photo review pages (`/review/photos`, `/review/flags`, while photos are on) alone add `img-src 'self'`, for the copies they draw from `/review/photos/{key}/{d\|t}` under the review session (`Cache-Control: private, no-store`); their forms carry the CSRF field and pass the origin check like every review form. The pages of places (section 17) have a policy of their own: no script and no form, and the website's own style sheet of fonts, fonts and pictures from the same address (`style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'`). |
 | CORS | `/v1` only. A request whose `Origin` is in `CORS_ORIGINS` gets `Access-Control-Allow-Origin: <that origin>`, `Vary: Origin`, methods `GET, POST, DELETE, OPTIONS`, headers `Authorization, Content-Type`, `Access-Control-Max-Age: 600`; no credentials flag (the API uses a bearer, not cookies). Preflight is answered for `/v1` paths only. `/data/` allows `*` for GET and HEAD. Pages and review routes send none. The photo upload (E29, `multipart/form-data` with a bearer) needs nothing more: its preflight from both app origins is proved by SV-PHOTO-20; public photo files are `<img>` loads and need no CORS. |
 | Cookies | Only `ir_review` on `/review`: random 32 bytes, stored as a hash; `HttpOnly; Secure` (when `PUBLIC_URL` is https); `SameSite=Strict; Path=/review`; 12 hours absolute, 2 hours idle. |
 | CSRF | Every review POST needs the `csrf` field (HMAC of the session id) and an `Origin` or `Referer` that is `PUBLIC_URL`'s origin or absent. The sign-in and deletion POSTs are protected by their token, which an attacker cannot know. |
@@ -886,7 +888,7 @@ Optional features that are misconfigured degrade with one warning line and never
 | Secrets | Compared with `subtle.ConstantTimeCompare`; hashes of random 32-byte values need no salt. |
 | Redirects | The server never redirects to a value taken from a request (`/review/session` redirects to the constant `/review`). |
 | Output | `html/template` everywhere; no `template.HTML` of user text; JSON by `encoding/json`. |
-| Dependencies | The standard library and `modernc.org/sqlite` only; `go mod verify` and `govulncheck` (when present) in CI. |
+| Dependencies | The standard library, `modernc.org/sqlite`, and for the pictures of places (section 17) Go's own `golang.org/x/image` and `golang.org/x/text`; `go mod verify` and `govulncheck` (when present) in CI. |
 
 Tests: `TestHeaders_AllResponses`, `TestHeaders_PagesCSP`, `TestCORS_AllowListOnly` (S-38), `TestCookies_Attributes`, `TestCSRF_ReviewPostsNeedToken`, `TestCSRF_WrongOriginRefused`, `TestBodyCaps`, `TestTimeouts_SlowHeaders` (a client that sends headers slowly is cut off), `TestInflightCap_503`, `TestNoSprintfInSQL`, `TestOutput_HTMLEscapes` (a note holding `<script>` is escaped in the review page), `TestRedirects_NoUserControlledTarget`.
 
@@ -919,6 +921,8 @@ Tests: `TestHeaders_AllResponses`, `TestHeaders_PagesCSP`, `TestCORS_AllowListOn
 | `delete_form_addr`, `delete_form_ip` | email, client address | 3, 5 | per hour | |
 | `review_signin_ip` | client address | 5 | 5 per hour | |
 | `data_ip` | client address | 20 | 20 per minute | |
+| `placepage_ip` | client address | 60 | 1 per second | pages of places |
+| `placepic_ip` | client address | 20 | 1 per 5 seconds | their pictures |
 
 Tests: `TestRateLimit_BoundedMemory` (insert 1,000,000 distinct keys; the map never exceeds `MaxKeys`; heap growth under 5 MB), `TestRateLimit_EvictionIsLRU`, `TestRateLimit_RetryAfterRoundsUp`, `TestRateLimit_SweeperRemovesIdle`,
 `TestRateLimit_NothingScansOnTheRequestPath` (a benchmark with 10,000 keys runs in constant time per call), `TestRateLimit_IsolatedPerKey`, `TestRateLimit_PersistentCountersSurviveRestart`.
@@ -1080,6 +1084,7 @@ Never `cp` a WAL database. Restore: stop the service, gunzip over `DB_PATH`, rem
 4. Run `rocks-server check-config` on the host; stop if it fails.
 5. `systemctl restart interesting-rocks`; poll `GET /v1/health` for up to 20 seconds; if it fails put `rocks-server.prev` back, restart, and exit 1.
 6. With `--data DIR`: copy every file except `manifest.json` to `DATA_DIR`, verify sizes and SHA-256 against the manifest, then copy `manifest.json` last.
+7. With `--place-pages`: unpack that places database on the host for the pages of places (section 17), checked against the manifest's `db.sha256` and moved into place.
 
 `--dry-run` prints each step prefixed `DRY RUN:` and runs no `ssh`, `scp`, `rsync`, `systemctl` or build; it still checks arguments and files. Tests (level server, shell driven from Go):
 `TestDeploy_DryRunTouchesNothing` (a PATH holding stub `ssh`, `scp`, `rsync` and `go` that fail the test if called), `TestDeploy_DryRunPrintsEveryStep`, `TestDeploy_MissingArgumentsRefused`, `TestDeploy_ScriptPassesBashN`,
@@ -1088,6 +1093,49 @@ Never `cp` a WAL database. Restore: stop the service, gunzip over `DB_PATH`, rem
 **Sizing checks** (D-SRV-27), run in the server test level on the build machine and recorded in the handover as measurements, not promises: 120,000-row `place_status` and 200,000 reports loaded; `changes` page of 1,000 under 50 ms; a status lookup of 100 ids under 20 ms;
 resident memory after the load under 150 MB with `GOMEMLIMIT=256MiB`; 50 concurrent requests answered without a `database is locked` error. Tests: `TestSizing_StatusChangesPage`, `TestSizing_StatusByIds`, `TestSizing_MemoryUnderLoad`, `TestSizing_NoLockedErrors`.
 They are marked `-short`-skippable and print the numbers.
+
+## 17. A page for each place (REQ-03, REQ-13)
+
+Edward, 28 December 2026: after marking a visit, an option to share it "with detailed text and social preview, eg on
+Facebook milestones group, credit the website as a recruitment method". A link the app shares used to end in `/map/#<id>`,
+and Facebook never sees what is after a `#`, so every link had the website's general preview. Now each place has an address
+of its own, and its page exists to bring people in. Package `placepages`, handlers in `api/placepages.go`; with
+`PLACE_PAGES_DB` empty the routes do not exist.
+
+| Address | Answer |
+|---|---|
+| `GET /place/<id>` | The page. An id that moved (`id_aliases`) is 301 to the new one; an unknown or malformed one is a 404 page that leads to the map; a slash at the end is dropped (301). |
+| `GET /place/<id>/preview.png` | The picture, 1200 by 630. The same 301 and 404. |
+
+**The page.** The name, the layer, where the place is, its description and note, the facts and sources of the web map's
+card in the same words, and the way on: "See it on the map" (`/map/#<id>`), what Interesting Rocks is, and the two stores'
+badges. The website's map holds only the best-known places (tier 1); the others lead to OpenStreetMap instead, with a line
+saying they are in the app. A place whose record names no town (more than half) says "near" one that a record within 2 km
+names, never a street or a building. The credit is the website's: the layer's data line, or on the Milestone Society's
+records its own box with the record's number, the dates of its data, its logo and its link. The Open Graph and Twitter tags
+give the name with where it is, what it is with the start of the description, and the picture's full address, which carries
+the picture's version (`?v=`) so that Facebook fetches a changed one. The pages may be indexed. No script, no cookie; the
+fonts, badges and logos are the website's own files on the same address.
+
+**The picture.** Drawn by the server from files embedded in it: the name, the kind and where, the layer's icon and colour, a
+pin on the outline of Britain and Ireland, and the website's name; on a Society record also "Data © The Milestone Society".
+The outline is Natural Earth's (public domain); `scripts/site/place-picture/README.md` records every source. **With a photo**
+sent in through the app, the newest one the public may see (`photo.OfPlace`, the gate of `/photos/`), the picture is that
+photo cut to fill, darkened at the foot, with the name, the website and the whole credit and licence on it, and the page
+shows the photo with the same credit. It is then a JPEG at the same address, because a photo as PNG would be over 1 MB and
+WhatsApp leaves large pictures out. No other photo is ever used: not Geograph's, not Wikimedia Commons'. The photo is looked
+up on every request and its key is part of the picture's version, so one taken down leaves the page and the picture with the
+next request; copies other sites already made are out of our hands.
+
+**Cost.** One picture is drawn at a time (a photo also takes the server's one decode slot), at most six requests wait and
+the next is told to come back (503). The canvas is 3 MB and kept; the last pictures are kept up to 4 MB. A client that sends
+back the picture's `ETag` gets 304 with nothing drawn. Both may be kept for an hour by browsers and proxies, as photos are.
+
+**Not in `apple-app-site-association`.** `/place/*` is left out on purpose: iPhone versions 0.8.0 to 0.11.0 do not know the
+address, so iOS would open the app and nothing would happen. It can be added once the minimum app version understands
+`/place/` links (0.12.0 on).
+
+Tests: SV-PLPAGE-01 to 12 (package), 20 to 27 and 30 to 31 (through the server), 40 (the deploy script).
 
 ## Tests
 

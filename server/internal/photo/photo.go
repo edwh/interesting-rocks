@@ -95,14 +95,23 @@ func Make(ctx context.Context, r io.ReadSeeker) (*Copies, error) {
 		return nil, err
 	}
 
+	release, err := takeDecodeSlot(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	return makeCopies(r, orient)
+}
+
+// takeDecodeSlot waits for the server's one decode slot, or gives up when ctx ends. The caller releases it once the
+// decoded picture is no longer held.
+func takeDecodeSlot(ctx context.Context) (release func(), err error) {
 	select {
 	case decodeSlot <- struct{}{}:
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
-	defer func() { <-decodeSlot }()
 	n := inFlight.Add(1)
-	defer inFlight.Add(-1)
 	for {
 		m := mostAtOnce.Load()
 		if n <= m || mostAtOnce.CompareAndSwap(m, n) {
@@ -110,7 +119,10 @@ func Make(ctx context.Context, r io.ReadSeeker) (*Copies, error) {
 		}
 	}
 	decodes.Add(1)
-	return makeCopies(r, orient)
+	return func() {
+		inFlight.Add(-1)
+		<-decodeSlot
+	}, nil
 }
 
 func makeCopies(r io.Reader, orient int) (*Copies, error) {

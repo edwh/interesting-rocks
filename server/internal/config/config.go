@@ -93,6 +93,9 @@ type Config struct {
 	// review do not exist (404) and E03 does not name the feature.
 	CommentsEnabled  bool
 	CommentAgreement int // the version of the comment agreement in force
+	// PlacePagesDB is the app's places database, unpacked, for the pages of places on the website (server.md section 17).
+	// Empty: /place/... does not exist (404). It is only read.
+	PlacePagesDB string
 }
 
 // Production is true when ROCKS_ENV is production.
@@ -374,6 +377,11 @@ func Load(get func(string) string) (*Config, error) {
 		l.fail("COMMENT_AGREEMENT", "must be 1 or more: the version of the comment agreement in force")
 	}
 
+	c.PlacePagesDB = l.str("PLACE_PAGES_DB", "")
+	if c.PlacePagesDB != "" && !filepath.IsAbs(c.PlacePagesDB) {
+		l.fail("PLACE_PAGES_DB", "%q is not a full path", c.PlacePagesDB)
+	}
+
 	if len(l.errs) > 0 {
 		return nil, errors.New(strings.Join(l.errs, "\n"))
 	}
@@ -421,6 +429,13 @@ func (c *Config) Warnings() []string {
 	}
 	if c.CommentsEnabled && len(c.ReviewerEmails) == 0 {
 		w = append(w, "COMMENTS_ENABLED is on but REVIEWER_EMAILS is empty: comments are taken in and never shown")
+	}
+	if c.PlacePagesDB != "" {
+		if f, err := os.Open(c.PlacePagesDB); err != nil {
+			w = append(w, "PLACE_PAGES_DB cannot be opened: the pages of places answer 503 until it can")
+		} else {
+			f.Close()
+		}
 	}
 	if c.ReviewNoticeMinutes > 0 {
 		if len(c.ReviewerEmails) == 0 {
@@ -492,6 +507,7 @@ func (c *Config) Redacted() string {
 		"PLACE_AGREEMENT_MIN":          strconv.Itoa(c.PlaceAgreementMin),
 		"COMMENTS_ENABLED":             strconv.FormatBool(c.CommentsEnabled),
 		"COMMENT_AGREEMENT":            strconv.Itoa(c.CommentAgreement),
+		"PLACE_PAGES_DB":               c.PlacePagesDB,
 	}
 	keys := make([]string, 0, len(m))
 	for k := range m {

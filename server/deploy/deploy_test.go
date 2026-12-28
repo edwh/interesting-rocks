@@ -82,8 +82,9 @@ func dataSet(t *testing.T, corrupt bool) string {
 		sum := sha256.Sum256(files[name])
 		return map[string]any{"file": name, "gzipBytes": len(files[name]), "gzipSha256": hex.EncodeToString(sum[:])}
 	}
-	m := map[string]any{"format": 1, "dataVersion": "2026-11-30.0.6c13c002",
-		"db": entry("places-2026-11-30.0.6c13c002.db.gz"), "points": entry("places-2026-11-30.0.6c13c002.pts.gz")}
+	db := entry("places-2026-11-30.0.6c13c002.db.gz")
+	db["sha256"] = strings.Repeat("ab", 32) // of the database unpacked
+	m := map[string]any{"format": 1, "dataVersion": "2026-11-30.0.6c13c002", "db": db, "points": entry("places-2026-11-30.0.6c13c002.pts.gz")}
 	b, _ := json.MarshalIndent(m, "", "  ")
 	os.WriteFile(filepath.Join(dir, "manifest.json"), b, 0o644)
 	for n, c := range files {
@@ -104,7 +105,7 @@ func fakeBinary(t *testing.T) string {
 
 func TestDeployScript(t *testing.T) {
 	t.Run("SV-DEPLOY-01 TestDeploy_DryRunTouchesNothing: a dry run with every option calls no ssh, scp, rsync, systemctl, sudo, curl or go [REQ-17]", func(t *testing.T) {
-		r := deploy(t, "--dry-run", "--host", "deploy@rocks.example.invalid", "--binary", fakeBinary(t), "--data", dataSet(t, false))
+		r := deploy(t, "--dry-run", "--host", "deploy@rocks.example.invalid", "--binary", fakeBinary(t), "--data", dataSet(t, false), "--place-pages")
 		if r.code != 0 {
 			t.Fatalf("exit %d\n%s", r.code, r.out)
 		}
@@ -114,6 +115,26 @@ func TestDeployScript(t *testing.T) {
 		r = deploy(t, "--dry-run", "--host", "deploy@rocks.example.invalid")
 		if r.code != 0 || r.called != "" {
 			t.Fatalf("dry run that would build: exit %d, called %q\n%s", r.code, r.called, r.out)
+		}
+	})
+
+	t.Run("SV-PLPAGE-40 with --place-pages the places database is unpacked on the host, checked against the manifest and moved into place after the data; without it nothing is said of it [REQ-17][REQ-03]", func(t *testing.T) {
+		r := deploy(t, "--dry-run", "--host", "deploy@rocks.example.invalid", "--binary", fakeBinary(t), "--data", dataSet(t, false), "--place-pages")
+		at := strings.Index(r.out, "DRY RUN: step 7")
+		if r.code != 0 || at < strings.Index(r.out, "manifest.json.new") {
+			t.Fatalf("exit %d\n%s", r.code, r.out)
+		}
+		last := -1
+		for _, want := range []string{"gunzip -c /var/lib/interesting-rocks/data/places-2026-11-30.0.6c13c002.db.gz > /var/lib/interesting-rocks/place-pages/places.db.new",
+			strings.Repeat("ab", 32) + "  /var/lib/interesting-rocks/place-pages/places.db.new", "sha256sum --check", "mv -f /var/lib/interesting-rocks/place-pages/places.db.new /var/lib/interesting-rocks/place-pages/places.db"} {
+			i := strings.Index(r.out[at:], want)
+			if i <= last {
+				t.Errorf("%q missing or out of order", want)
+			}
+			last = i
+		}
+		if r := deploy(t, "--dry-run", "--host", "deploy@rocks.example.invalid", "--binary", fakeBinary(t), "--data", dataSet(t, false)); strings.Contains(r.out, "step 7") {
+			t.Error("step 7 without --place-pages")
 		}
 	})
 
@@ -161,6 +182,7 @@ func TestDeployScript(t *testing.T) {
 			{"no manifest", []string{"--dry-run", "--host", "u@h", "--binary", bin, "--data", t.TempDir()}},
 			{"file not as the manifest says", []string{"--dry-run", "--host", "u@h", "--binary", bin, "--data", dataSet(t, true)}},
 			{"bad arch", []string{"--dry-run", "--host", "u@h", "--arch", "mips"}},
+			{"place pages without data", []string{"--dry-run", "--host", "u@h", "--binary", bin, "--place-pages"}},
 		}
 		for _, c := range cases {
 			r := deploy(t, c.args...)
