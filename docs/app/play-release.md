@@ -315,7 +315,22 @@ release is built unsigned and Gradle says so.
   (it was on the public page by 13:10). Not production: that is the owner's word. Notes (en-GB): "One button on the map starts and
   stops exploring, and the notice while it runs now names the nearest place. When you reach a place while exploring, its card
   opens by itself, with Mark as visited at the top. Add photos and a comment as you mark a visit, then share it, straight away or
-  later, with your own words, your photo and a link. The card has fewer buttons."
+  later, with your own words, your photo and a link. The card has fewer buttons." iPhone: pipeline
+  205, Xcode 26.6, build 120000.397 VALID at Apple, in the public TestFlight group and with Beta App Review from 13:23 UTC.
+- **0.13.0 (130000)**, 28 December 2026, built at 3c73caa with the same data (2026-12-28.6.ec32f245): "Edit my visit" in place of
+  adding photos or a comment (decision I-76), Share giving out the page of the visit itself (I-72, I-74), a map in the lower half
+  of Which way? and the phone's own compass read by the plugin (I-75), and the newer places that come with an update tried again
+  each time the app comes back to the screen. Bundle SHA-256
+  d65d446eef7482c1118f222de665b421e346fed91d82e1ef3d03f130314ccb18. Tests on this commit: app 2,191 (AU-ADAPT-100 failed once with
+  every suite running side by side and passed three times out of three by itself), core 1,345, phone (JVM) 770, browser 189,
+  the whole server suite, scripts 294. On the emulator: the visited card, Which way? with its map and an arrow that turned with the
+  emulator's compass, and Edit my visit leading a signed-out person to Sign in. Not tried on the Galaxy S24 Ultra on which the
+  compass was not found. Through the Play Developer API to internal testing and open testing at 100%, committed at 14:54 UTC.
+  Not production: that is the owner's word. Notes (en-GB): "Edit my visit: change the date, photos, comment or condition of a
+  visit you've made, or add to it later. Share a visit: friends get a link to a page of your own visit, with your photo first.
+  Which way? now has a map showing you and the place, and finds the compass on more phones. After an update, the app tries again
+  for the newest places if they didn't go in at first." iPhone: pipeline 211, the first with Xcode 27.3, build 130000.400 VALID
+  at Apple, in the public TestFlight group and with Beta App Review from 14:55 UTC.
 
 ## The sign-in link opens the app (decision I-39, from version 0.3.1)
 
