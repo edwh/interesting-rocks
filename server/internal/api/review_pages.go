@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/url"
@@ -10,6 +11,7 @@ import (
 	"interestingrocks/internal/accounts"
 	"interestingrocks/internal/auth"
 	"interestingrocks/internal/mail"
+	"interestingrocks/internal/notice"
 	"interestingrocks/internal/photo"
 	"interestingrocks/internal/review"
 	"interestingrocks/internal/web"
@@ -24,8 +26,7 @@ func init() {
 		return []Route{
 			{Pattern: "GET /review/signin", Who: Anyone, Page: true, Handler: s.reviewSignInForm},
 			{Pattern: "POST /review/signin", Who: Anyone, Page: true, Limits: []Limit{{"review_signin_ip", ByIP}}, Handler: s.reviewSignInPost},
-			{Pattern: "GET /review/session", Who: Anyone, Page: true, Handler: web.ReviewSessionPage},
-			{Pattern: "POST /review/session", Who: Anyone, Page: true, Limits: []Limit{{"approve_ip", ByIP}}, Handler: s.reviewSessionPost},
+			{Pattern: "GET /review/session", Who: Anyone, Page: true, Limits: []Limit{{"approve_ip", ByIP}}, Handler: s.reviewSession},
 			{Pattern: "GET /review", Who: Anyone, Page: true, Handler: s.reviewPage},
 			{Pattern: "POST /review/decide", Who: Anyone, Page: true, Handler: s.reviewForm(s.reviewDecide)},
 			{Pattern: "POST /review/mute", Who: Anyone, Page: true, Handler: s.reviewForm(s.reviewMuteForm(true))},
@@ -71,13 +72,14 @@ func (s *Server) reviewSignInPost(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// reviewSessionPost uses the link: a session cookie and a redirect to the constant /review.
-func (s *Server) reviewSessionPost(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseForm(); err != nil {
-		web.ReviewSessionFailed(w, http.StatusBadRequest)
-		return
+// reviewSession is the emailed link: opening it signs the browser in and goes on to the reviews, with nothing to press
+// (Edward, 28 December 2026: "if I click sign in reviewing link no need for a page to start reviewing"; decision I-73).
+func (s *Server) reviewSession(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodHead {
+		w.Header().Set("Cache-Control", "no-store")
+		return // a mail program that looks whether the address answers
 	}
-	cookie, err := review.ApproveWebLink(r.Context(), s.DB, s.Secret, s.Clock.Now(), r.PostForm.Get("t"), s.mayReview)
+	cookie, err := review.ApproveWebLink(r.Context(), s.DB, s.Secret, s.Clock.Now(), r.URL.Query().Get("t"), s.mayReview)
 	switch {
 	case errors.Is(err, auth.ErrLinkInvalid):
 		web.ReviewSessionFailed(w, http.StatusBadRequest)
@@ -91,7 +93,7 @@ func (s *Server) reviewSessionPost(w http.ResponseWriter, r *http.Request) {
 		Name: ReviewCookie, Value: cookie, Path: "/review", HttpOnly: true, SameSite: http.SameSiteStrictMode,
 		Secure: strings.HasPrefix(s.Cfg.PublicURL, "https://"), MaxAge: int(review.SessionLife.Seconds()),
 	})
-	http.Redirect(w, r, "/review", http.StatusSeeOther)
+	web.ReviewSignedIn(w)
 }
 
 // session returns the live session of a reviewer still on the allow-list, or false.
@@ -160,7 +162,31 @@ func (s *Server) reviewPage(w http.ResponseWriter, r *http.Request) {
 	}
 	page.PlacesTab = web.PlacesTab(s.Cfg.PlacesEnabled)
 	page.CommentsTab = web.CommentsTab(s.Cfg.CommentsEnabled)
+	if err := s.reviewExtras(r.Context(), &page, acc, kind == "" && after == nil); err != nil {
+		s.log.Error("review page: the photos or the counts are missing", "req", RequestID(r.Context()), "err", err.Error())
+	}
 	web.RenderReview(w, page)
+}
+
+// reviewExtras puts on the queue page the photos that wait (photos: its first page, with every kind shown) and the counts
+// of what waits on the other review pages.
+func (s *Server) reviewExtras(ctx context.Context, page *web.ReviewPage, acc accounts.Account, photos bool) error {
+	n, err := notice.Count(ctx, s.DB.R, notice.State{}, notice.Kinds{Photos: s.Cfg.PhotosEnabled, Places: s.Cfg.PlacesEnabled, Comments: s.Cfg.CommentsEnabled})
+	if err != nil {
+		return err
+	}
+	if s.Cfg.PhotosEnabled && photos {
+		in := web.PhotoPageInput{CSRF: page.CSRF, Handle: s.handle, BudgetMB: s.Cfg.PhotoBudgetMB}
+		if in.Queue, in.Next, in.Pending, err = photo.Queue(ctx, s.DB, 0, photoPageSize); err != nil {
+			return err
+		}
+		if in.Recent, err = photo.RecentDecisions(ctx, s.DB, s.Clock.Now(), acc.UserID); err != nil {
+			return err
+		}
+		page.AddPhotos(in)
+	}
+	page.ShowWaiting(web.Waiting{Suggestions: n.Suggestions, Photos: n.Photos, Flags: n.Flags, Places: n.Places, Comments: n.Comments + n.CommentFlags})
+	return nil
 }
 
 // sameOrigin is true when the request's Origin (or, without one, its Referer) is absent or PUBLIC_URL's origin.

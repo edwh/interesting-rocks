@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
@@ -35,12 +36,14 @@ func sample() mail.Message {
 
 // parsed is a received message split into its parts.
 type parsed struct {
-	hdr   stdmail.Header
-	text  string
-	html  string
-	ctype string
-	parts []string // content types, in order
-	te    []string // content transfer encodings, in order
+	hdr    stdmail.Header
+	text   string
+	html   string
+	ctype  string
+	parts  []string // content types of the parts, in order; the parts of a multipart part stand in brackets
+	te     []string // content transfer encodings, in order
+	logo   []byte
+	logoID string
 }
 
 func parse(t *testing.T, data string) parsed {
@@ -54,18 +57,40 @@ func parse(t *testing.T, data string) parsed {
 		t.Fatalf("content type %q: %v", ct, err)
 	}
 	p := parsed{hdr: msg.Header, ctype: ct}
-	mr := multipart.NewReader(msg.Body, params["boundary"])
+	p.read(t, msg.Body, params["boundary"])
+	return p
+}
+
+func (p *parsed) read(t *testing.T, body io.Reader, boundary string) {
+	t.Helper()
+	mr := multipart.NewReader(body, boundary)
 	for {
 		part, err := mr.NextRawPart()
 		if err == io.EOF {
-			break
+			return
 		}
 		if err != nil {
 			t.Fatal(err)
 		}
 		pt, pp, _ := mime.ParseMediaType(part.Header.Get("Content-Type"))
+		if strings.HasPrefix(pt, "multipart/") {
+			p.parts = append(p.parts, pt+"[")
+			p.read(t, part, pp["boundary"])
+			p.parts = append(p.parts, "]")
+			continue
+		}
 		p.parts = append(p.parts, pt)
 		p.te = append(p.te, part.Header.Get("Content-Transfer-Encoding"))
+		if pt == "image/png" {
+			p.logoID = part.Header.Get("Content-ID")
+			if p.logo, err = io.ReadAll(base64.NewDecoder(base64.StdEncoding, part)); err != nil {
+				t.Errorf("the picture: %v", err)
+			}
+			if !strings.HasPrefix(part.Header.Get("Content-Disposition"), "inline") {
+				t.Errorf("the picture is %q", part.Header.Get("Content-Disposition"))
+			}
+			continue
+		}
 		if pp["charset"] != "utf-8" {
 			t.Errorf("part charset %q", pp["charset"])
 		}
@@ -77,11 +102,17 @@ func parse(t *testing.T, data string) parsed {
 			p.html = string(body)
 		}
 	}
-	return p
 }
 
+// The parts of every mail made from the layout: the words, then the page with the logo it shows.
+const (
+	mailParts = "text/plain,multipart/related[,text/html,image/png,]"
+	mailTE    = "quoted-printable,quoted-printable,base64"
+	logoTag   = `src="cid:` + mail.LogoID + `"`
+)
+
 func TestMessage(t *testing.T) {
-	t.Run("SV-MAIL-01 a message is multipart/alternative with a plain part then an HTML part, both quoted-printable UTF-8 with CRLF line ends [REQ-07]", func(t *testing.T) {
+	t.Run("SV-MAIL-01 a message is multipart/alternative with a plain part then an HTML part with its logo, the words quoted-printable UTF-8, all with CRLF line ends [REQ-07]", func(t *testing.T) {
 		raw, env, err := mail.Build("Interesting Rocks <rocks@example.org>", sample(), t0, "rocks.example.org")
 		if err != nil {
 			t.Fatal(err)
@@ -90,7 +121,7 @@ func TestMessage(t *testing.T) {
 			t.Fatalf("envelope sender %q", env)
 		}
 		p := parse(t, string(raw))
-		if strings.Join(p.parts, ",") != "text/plain,text/html" || strings.Join(p.te, ",") != "quoted-printable,quoted-printable" {
+		if strings.Join(p.parts, ",") != mailParts || strings.Join(p.te, ",") != mailTE {
 			t.Fatalf("parts %v encodings %v", p.parts, p.te)
 		}
 		if bytes.Contains(raw, []byte("\n")) && bytes.Contains(bytes.ReplaceAll(raw, []byte("\r\n"), nil), []byte("\n")) {
@@ -135,10 +166,13 @@ func TestMessage(t *testing.T) {
 		}
 	})
 
-	t.Run("SV-MAIL-03 the HTML part has no remote resources, no scripts and no images, and its only links are the real one and the privacy notice [REQ-07]", func(t *testing.T) {
+	t.Run("SV-MAIL-03 the HTML part has no remote resources, no scripts and no picture but the logo inside the mail, and its only links are the real one and the privacy notice [REQ-07]", func(t *testing.T) {
 		p := parseBuilt(t, sample())
-		low := strings.ToLower(p.html)
-		for _, banned := range []string{"<img", "<script", "<link", "<iframe", "src=", "url(", "@import"} {
+		if strings.Count(p.html, "<img") != 1 || strings.Count(p.html, logoTag) != 1 {
+			t.Errorf("the logo is not the one picture:\n%s", p.html)
+		}
+		low := strings.Replace(strings.ToLower(p.html), logoTag, "", 1)
+		for _, banned := range []string{"<script", "<link", "<iframe", "src=", "url(", "@import"} {
 			if strings.Contains(low, banned) {
 				t.Errorf("HTML contains %q", banned)
 			}

@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"interestingrocks/internal/testutil"
+	"interestingrocks/internal/web"
+	"interestingrocks/internal/webtext"
 )
 
 // reviewLink asks for a review link for an address through the page and returns it from the mail ("" if none).
@@ -40,8 +42,8 @@ func reviewLink(t *testing.T, h *testutil.Harness, email string) string {
 func reviewSession(t *testing.T, h *testutil.Harness, email string) string {
 	t.Helper()
 	link := reviewLink(t, h, email)
-	res := h.Do("POST", "/review/session", "", nil, testutil.Form("t="+link))
-	if res.Status != 303 || res.Header.Get("Location") != "/review" {
+	res := h.Do("GET", "/review/session?t="+link, "", nil)
+	if res.Status != 200 || !strings.Contains(string(res.Raw), `<meta http-equiv="refresh" content="0;url=/review">`) {
 		t.Fatalf("session: %d %v %s", res.Status, res.Header, res.Raw)
 	}
 	for _, c := range res.Header.Values("Set-Cookie") {
@@ -98,35 +100,43 @@ func TestReviewPages(t *testing.T) {
 		}
 	})
 
-	t.Run("SV-RWEB-02 the link opens a page that changes nothing; its button starts a session with the cookie attributes of the design (TestCookies_Attributes); the link works once [REQ-10]", func(t *testing.T) {
+	t.Run("SV-RWEB-02 opening the link signs in with the cookie attributes of the design (TestCookies_Attributes) and goes on to the reviews with nothing to press; a mail program that opened it first has not used it up; after 15 minutes, or for anything else, the page asks for the address again [REQ-10]", func(t *testing.T) {
 		h, _ := reviewHarness(t)
 		link := reviewLink(t, h, owner)
 		sum := h.Checksum(nil)
-		for _, m := range []string{"GET", "HEAD"} {
-			if res := h.Do(m, "/review/session?t="+link, "", nil); res.Status != 200 {
-				t.Fatalf("%s: %d", m, res.Status)
+		if res := h.Do("HEAD", "/review/session?t="+link, "", nil); res.Status != 200 || res.Header.Get("Set-Cookie") != "" || h.Checksum(nil) != sum {
+			t.Fatalf("HEAD: %d %v", res.Status, res.Header)
+		}
+		cookies := map[string]bool{}
+		for i := range 2 { // the mail program's check, then the person
+			res := h.Do("GET", "/review/session?t="+link, "", nil)
+			c := res.Header.Get("Set-Cookie")
+			for _, want := range []string{"ir_review=", "Path=/review", "HttpOnly", "Secure", "SameSite=Strict", "Max-Age=43200"} {
+				if !strings.Contains(c, want) {
+					t.Errorf("cookie %q lacks %s", c, want)
+				}
+			}
+			// A page that moves on, not a redirect: a browser would leave the Strict cookie out of one that began in web mail.
+			page := string(res.Raw)
+			if res.Status != 200 || !strings.Contains(page, `<meta http-equiv="refresh" content="0;url=/review">`) || !strings.Contains(page, `<a href="/review">`) || strings.Contains(page, link) ||
+				res.Header.Get("Cache-Control") != "no-store" || res.Header.Get("Referrer-Policy") != "no-referrer" {
+				t.Fatalf("time %d: %d %v %s", i+1, res.Status, res.Header, page)
+			}
+			cookies[c] = true
+			if r := h.Do("GET", "/review", "", nil, testutil.Header("Cookie", strings.SplitN(c, ";", 2)[0])); r.Status != 200 {
+				t.Errorf("time %d: the reviews: %d", i+1, r.Status)
 			}
 		}
-		if h.Checksum(nil) != sum {
-			t.Fatal("opening the link changed something")
+		if n := h.SQLInt("SELECT count(*) FROM web_sessions"); n != 2 || len(cookies) != 2 {
+			t.Errorf("%d sessions, %d cookies: each opening has its own", n, len(cookies))
 		}
-		res := h.Do("POST", "/review/session", "", nil, testutil.Form("t="+link))
-		c := res.Header.Get("Set-Cookie")
-		for _, want := range []string{"ir_review=", "Path=/review", "HttpOnly", "Secure", "SameSite=Strict", "Max-Age=43200"} {
-			if !strings.Contains(c, want) {
-				t.Errorf("cookie %q lacks %s", c, want)
+		bad := h.Do("GET", "/review/session?t=nonsense", "", nil)
+		h.Clock.Advance(15*time.Minute + time.Second)
+		late := h.Do("GET", "/review/session?t="+link, "", nil)
+		for what, res := range map[string]*testutil.Response{"nonsense": bad, "late": late, "none": h.Do("GET", "/review/session", "", nil)} {
+			if res.Status != 400 || string(res.Raw) != string(bad.Raw) || res.Header.Get("Set-Cookie") != "" || !strings.Contains(string(res.Raw), `<form method="post" action="/review/signin">`) {
+				t.Errorf("%s: %d %s", what, res.Status, res.Raw)
 			}
-		}
-		if res.Status != 303 || res.Header.Get("Location") != "/review" {
-			t.Fatalf("%d %v", res.Status, res.Header)
-		}
-		again := h.Do("POST", "/review/session", "", nil, testutil.Form("t="+link))
-		bad := h.Do("POST", "/review/session", "", nil, testutil.Form("t=nonsense"))
-		if again.Status != 400 || string(again.Raw) != string(bad.Raw) || again.Header.Get("Set-Cookie") != "" {
-			t.Fatalf("second use: %d %s", again.Status, again.Raw)
-		}
-		if n := h.SQLInt("SELECT count(*) FROM web_sessions"); n != 1 {
-			t.Fatalf("%d sessions", n)
 		}
 	})
 
@@ -229,7 +239,7 @@ func TestReviewPages(t *testing.T) {
 		link := reviewLink(t, h, owner)
 		c := reviewSession(t, h, owner)
 		h.Server.SetReviewers(nil)
-		if res := h.Do("POST", "/review/session", "", nil, testutil.Form("t="+link)); res.Status != 400 {
+		if res := h.Do("GET", "/review/session?t="+link, "", nil); res.Status != 400 || res.Header.Get("Set-Cookie") != "" {
 			t.Fatalf("link of a removed reviewer: %d", res.Status)
 		}
 		if res := h.Do("GET", "/review", "", nil, cookie(c)); res.Status != 303 {
@@ -246,7 +256,7 @@ func TestReviewPages(t *testing.T) {
 		r := rkRep("plaques-1201", "plaques").with("note", "NOTESECRET")
 		rkPost(t, h, a, r, 201)
 		link := reviewLink(t, h, owner)
-		res := h.Do("POST", "/review/session", "", nil, testutil.Form("t="+link))
+		res := h.Do("GET", "/review/session?t="+link, "", nil)
 		c := strings.TrimPrefix(strings.SplitN(res.Header.Get("Set-Cookie"), ";", 2)[0], "ir_review=")
 		_, csrf := pageCSRF(t, h, c)
 		h.Do("POST", "/review/decide", "", nil, cookie(c), testutil.Form("reportId="+r.id()+"&part=note&decision=publish&csrf="+csrf))
@@ -266,7 +276,7 @@ func TestReviewPages(t *testing.T) {
 		h, _ := reviewHarness(t, testutil.Unlimited())
 		c := reviewSession(t, h, owner)
 		page, _ := pageCSRF(t, h, c)
-		if !strings.Contains(page, "Nothing is waiting for review.") || !strings.Contains(page, "0 waiting for review") {
+		if !strings.Contains(page, "Nothing is waiting for review.") || strings.Contains(page, "Waiting here") {
 			t.Fatalf("empty page:\n%s", page)
 		}
 		a := rkAccount(h, "alice@example.org")
@@ -280,6 +290,74 @@ func TestReviewPages(t *testing.T) {
 		res := h.Do("GET", nextHref(t, page)+"&kind=note", "", nil, cookie(c))
 		if strings.Count(string(res.Raw), `action="/review/decide"`) != 5 || !strings.Contains(string(res.Raw), `<option value="note" selected>`) {
 			t.Fatalf("second page %d forms", strings.Count(string(res.Raw), `action="/review/decide"`))
+		}
+	})
+}
+
+func TestReviewWeb_Photos(t *testing.T) {
+	t.Run("SV-RWEB-31 the photos that wait stand on the review page with what their place's reports say, or under their place's name; each is accepted, refused and put back from there, with the result said there; the tabs say how many wait elsewhere [REQ-10][REQ-22]", func(t *testing.T) {
+		h, _ := photoReviewHarness(t)
+		a := rkAccount(h, alice)
+		k1 := uploadKey(t, h, a, 1)
+		r := rkRep("plaques-1201", "plaques").with("note", "Left of the door.")
+		rkPost(t, h, a, r, 201)
+		k2 := uploadKey(t, h, a, 2, func(rec map[string]any) {
+			rec["place"] = map[string]any{"id": "other-1", "layer": "follies", "name": "Another place", "pos": []float64{51.5073, -0.1276}}
+		})
+		c := reviewSession(t, h, owner)
+		get := func(q string) string {
+			t.Helper()
+			res := h.Do("GET", "/review"+q, "", nil, cookie(c))
+			if res.Status != 200 || res.Header.Get("Content-Security-Policy") != web.PhotoPageCSP {
+				t.Fatalf("%d %q", res.Status, res.Header.Get("Content-Security-Policy"))
+			}
+			return string(res.Raw)
+		}
+		page := get("")
+		at := -1
+		for _, want := range []string{"Waiting here: 1 item from a report and 2 photos.", "Internet Watch Foundation", `<img src="/review/photos/` + k1 + `/d"`, `<option value="blurry">`, "Left of the door.", "<h2>Another place (follies)</h2>", `<img src="/review/photos/` + k2 + `/d"`} {
+			i := strings.Index(page, want)
+			if i <= at {
+				t.Fatalf("%q at %d, after %d", want, i, at)
+			}
+			at = i
+		}
+		if strings.Count(page, "<h2>Blue plaque")+strings.Count(page, "<h2>Place plaques-1201") != 1 || strings.Contains(page, webtext.Get("page.review.empty")) || strings.Contains(page, "<script") {
+			t.Error("the photo has a heading of its own beside its place's, or the page says nothing waits")
+		}
+		if p := get("?kind=note"); strings.Contains(p, "<img") || !strings.Contains(p, "Photos (2)") {
+			t.Error("one kind asked for: the photos are there, or their number is not")
+		}
+		csrf := csrfRE.FindStringSubmatch(page)[1]
+		decide := func(form, want string) {
+			t.Helper()
+			res := h.Do("POST", "/review/photos/decide", "", nil, cookie(c), testutil.Form(form+"&back=queue&csrf="+csrf))
+			if res.Status != 303 || res.Header.Get("Location") != "/review?done="+want {
+				t.Fatalf("%s: %d %v", form, res.Status, res.Header.Get("Location"))
+			}
+		}
+		decide("key="+k2+"&decision=reject&reason=", "photo_bad_reason")
+		if !strings.Contains(get("?done=photo_bad_reason"), webtext.Get("page.review.photo.error.bad_reason")) {
+			t.Error("the page does not say what was wrong")
+		}
+		decide("key="+k2+"&decision=reject&reason=people", "photo_saved")
+		decide("key="+k1+"&decision=accept", "photo_saved")
+		if p := get("?done=photo_saved"); strings.Contains(p, "<img") || !strings.Contains(p, "Photo at Blue plaque, Ada Lovelace: accepted") || !strings.Contains(p, "Left of the door.") {
+			t.Error("after both: a photo still stands there, or the accepted one cannot be put back")
+		}
+		decide("key="+k1+"&decision=undo", "photo_undone")
+		if p := get("?done=photo_undone"); !strings.Contains(p, `<img src="/review/photos/`+k1+`/d"`) || !strings.Contains(p, webtext.Get("page.review.photo.undone")) {
+			t.Error("put back, it does not wait again")
+		}
+		// with nothing here and something elsewhere, the page says where to look
+		decide("key="+k1+"&decision=accept", "photo_saved")
+		h.Do("POST", "/review/decide", "", nil, cookie(c), testutil.Form("reportId="+r.id()+"&part=note&decision=keep&csrf="+csrf))
+		if p := get(""); !strings.Contains(p, webtext.Get("page.review.empty")) {
+			t.Error("nothing waits anywhere, and the page does not say so")
+		}
+		flagPhoto(h, k1, "devdevdevdevdev1", h.Clock.Now())
+		if p := get(""); !strings.Contains(p, "Reported photos (1)") || !strings.Contains(p, webtext.Get("page.review.empty_here")) {
+			t.Error("a reported photo waits on another page, and this one does not say so")
 		}
 	})
 }

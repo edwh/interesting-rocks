@@ -3,8 +3,9 @@
     The one layout of every mail the server sends (sign-in, review sign-in, account deletion). MJML is a build-time
     tool: `npm run build` in this folder writes layout.html, which the server embeds. The {{...}} parts are Go
     html/template actions, filled in when a mail is made, so every value is escaped. Colours are the app's tokens
-    (mobile/app/assets/tokens.json): light by default, the dark theme under prefers-color-scheme. No picture, no
-    web font, no remote address of any kind: the mark is drawn with colour, and the only addresses are links.
+    (mobile/app/assets/tokens.json): light by default, the dark theme under prefers-color-scheme. The one picture is
+    the logo, which travels inside the mail (build.go adds it; the page background shows round its corners). No web
+    font, no remote address of any kind: nothing is fetched, and the only addresses are links.
   -->
   <mj-head>
     <mj-title>{{.Subject}}</mj-title>
@@ -30,7 +31,6 @@
         .ir-small a.ir-muted { color: #9aa49c !important; }
         .ir-code { background-color: #151917 !important; border-color: #2e3631 !important; color: #e3e7e1 !important; }
         .ir-rule p { border-top-color: #2e3631 !important; }
-        .ir-page td.ir-mark { background-color: #e07a5c !important; }
         a { color: #e07a5c !important; }
         .ir-button td { background-color: #e07a5c !important; }
         .ir-button a { background-color: #e07a5c !important; color: #151917 !important; }
@@ -41,10 +41,7 @@
     <mj-section padding="28px 16px 16px 16px">
       <mj-column>
         <mj-text align="center" padding="0" css-class="ir-ink">
-          <table role="presentation" aria-hidden="true" align="center" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;margin:0 auto 2px auto"><tr><td class="ir-mark" width="14" height="8" bgcolor="#a5442b" style="width:14px;height:8px;line-height:8px;font-size:1px;background-color:#a5442b;border-radius:5px">&nbsp;</td></tr></table>
-          <table role="presentation" aria-hidden="true" align="center" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;margin:0 auto 2px auto"><tr><td class="ir-mark" width="24" height="9" bgcolor="#a5442b" style="width:24px;height:9px;line-height:9px;font-size:1px;background-color:#a5442b;border-radius:5px">&nbsp;</td></tr></table>
-          <table role="presentation" aria-hidden="true" align="center" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;margin:0 auto 2px auto"><tr><td class="ir-mark" width="36" height="10" bgcolor="#a5442b" style="width:36px;height:10px;line-height:10px;font-size:1px;background-color:#a5442b;border-radius:6px">&nbsp;</td></tr></table>
-          <div aria-hidden="true" style="height:6px;line-height:6px;font-size:1px">&nbsp;</div>
+          <img src="cid:logo@interesting-rocks" alt="" width="52" height="52" style="display:block;width:52px;height:52px;margin:0 auto 8px auto;border:0">
           <span class="ir-name" style="color:#1d2320;font-family:Georgia,'Times New Roman',serif;font-size:20px;font-weight:bold;letter-spacing:0.02em">{{.Name}}</span>
         </mj-text>
       </mj-column>

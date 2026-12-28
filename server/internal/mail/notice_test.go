@@ -35,6 +35,8 @@ func TestReviewNoticeMail(t *testing.T) {
 				continue
 			}
 			switch {
+			case tg.name == "img" && tg.attrs["src"] == "cid:"+mail.LogoID:
+				continue // the logo, inside the mail
 			case tg.name == "html" && tg.attrs["lang"] != "en-GB":
 				t.Errorf("lang %q", tg.attrs["lang"])
 			case tg.name == "h1":

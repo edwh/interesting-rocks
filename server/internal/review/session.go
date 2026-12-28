@@ -46,9 +46,10 @@ func StartWebSignIn(ctx context.Context, db *store.DB, now time.Time, typed stri
 	return email, link, true, nil
 }
 
-// ApproveWebLink uses a review link once: the address must still be on the allow-list; the user is found or made;
-// a browser session is created. It returns the cookie value. Every refusal is auth.ErrLinkInvalid; a failure part
-// way rolls everything back.
+// ApproveWebLink uses a review link: the address must still be on the allow-list; the user is found or made; a browser
+// session is created. It returns the cookie value. Every refusal is auth.ErrLinkInvalid; a failure part way rolls
+// everything back. The link works again until it expires, each time with a session of its own: opening it is all it
+// takes to sign in (decision I-73), so a mail program that opens links to check them must not use it up.
 func ApproveWebLink(ctx context.Context, db *store.DB, secret []byte, now time.Time, link string, mayReview func(email string) bool) (string, error) {
 	hash, ok := tokens.HashOf(link, linkBytes)
 	if !ok {
@@ -57,7 +58,7 @@ func ApproveWebLink(ctx context.Context, db *store.DB, secret []byte, now time.T
 	cookie := tokens.New(cookieBytes)
 	err := db.Tx(ctx, func(tx *sql.Tx) error {
 		var email string
-		err := tx.QueryRowContext(ctx, `SELECT email FROM logins WHERE link_hash = ? AND kind = 'web' AND approved_at IS NULL AND withdrawn_at IS NULL AND expires_at > ?`,
+		err := tx.QueryRowContext(ctx, `SELECT email FROM logins WHERE link_hash = ? AND kind = 'web' AND withdrawn_at IS NULL AND expires_at > ?`,
 			hash, now.Unix()).Scan(&email)
 		if errors.Is(err, sql.ErrNoRows) {
 			return auth.ErrLinkInvalid
@@ -86,7 +87,7 @@ func ApproveWebLink(ctx context.Context, db *store.DB, secret []byte, now time.T
 		} else if err != nil {
 			return err
 		}
-		res, err := tx.ExecContext(ctx, `UPDATE logins SET approved_at = ?, user_id = ? WHERE link_hash = ? AND approved_at IS NULL AND withdrawn_at IS NULL AND expires_at > ?`,
+		res, err := tx.ExecContext(ctx, `UPDATE logins SET approved_at = COALESCE(approved_at, ?), user_id = ? WHERE link_hash = ? AND withdrawn_at IS NULL AND expires_at > ?`,
 			now.Unix(), uid, hash, now.Unix())
 		if err != nil {
 			return err

@@ -1,16 +1,19 @@
 package mail_test
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"html"
+	"image/png"
 	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -121,9 +124,6 @@ func visible(h string) string {
 func sentences(n namedMail) []string {
 	key := map[string]string{"signin": "signin", "review": "review", "delete-app": "delete", "delete-web": "delete"}[n.name]
 	button := webtext.Get("page.signin.button")
-	if key == "review" {
-		button = webtext.Get("page.review.session_button")
-	}
 	s := []string{webtext.Get("mail.name"), webtext.Get("mail." + key + ".heading"), webtext.Format("mail."+key+".intro", "button", button)}
 	if n.code != "" {
 		s = append(s, n.code, webtext.Get("mail.delete.link_intro"), webtext.Get("mail.delete.lasts"), webtext.Get("mail.delete.unasked"))
@@ -264,7 +264,7 @@ func TestMailLayout(t *testing.T) {
 		if shape(evil.HTML) != shape(fine.HTML) {
 			t.Errorf("markup in a value changed the structure of the HTML:\n%s\n%s", shape(evil.HTML), shape(fine.HTML))
 		}
-		for _, bad := range []string{"<script", "<img", "<b>", "<i>"} {
+		for _, bad := range []string{"<script", "<img src=x", "<b>", "<i>"} {
 			if strings.Contains(evil.HTML, bad) {
 				t.Errorf("the HTML has %q:\n%s", bad, evil.HTML)
 			}
@@ -285,13 +285,13 @@ func TestMailLayout(t *testing.T) {
 		}
 	})
 
-	t.Run("SV-MAIL-34 nothing is fetched when a mail is opened: no picture, style sheet, font, script or frame with an address, and the only addresses are links [REQ-07]", func(t *testing.T) {
+	t.Run("SV-MAIL-34 nothing is fetched when a mail is opened: no style sheet, font, script or frame with an address, no picture but the logo inside the mail, and the only addresses are links [REQ-07]", func(t *testing.T) {
 		fetching := map[string]bool{"img": true, "script": true, "link": true, "iframe": true, "frame": true, "object": true, "embed": true, "video": true, "audio": true, "source": true, "track": true, "input": true, "form": true, "base": true, "image": true, "use": true, "svg": true, "meta-refresh": true}
 		urlAttrs := []string{"src", "srcset", "data", "poster", "background", "action", "formaction", "ping", "longdesc", "usemap", "style-src", "xlink:href", "cite", "manifest", "icon", "codebase"}
 		for _, n := range allMails(t) {
 			tags, css := scan(t, n.m.HTML)
 			for _, tg := range tags {
-				if tg.closing {
+				if tg.closing || tg.name == "img" && tg.attrs["src"] == "cid:"+mail.LogoID {
 					continue
 				}
 				if fetching[tg.name] {
@@ -331,8 +331,8 @@ func TestMailLayout(t *testing.T) {
 					t.Errorf("%s: an address that is not a link of the mail: %s", n.name, m)
 				}
 			}
-			if strings.Contains(strings.ToLower(n.m.HTML), "cid:") {
-				t.Errorf("%s: refers to an inline part, which the mail does not have: the mark is drawn", n.name)
+			if strings.Count(strings.ToLower(n.m.HTML), "cid:") != 1 {
+				t.Errorf("%s: refers to a part of the mail that is not the logo", n.name)
 			}
 		}
 	})
@@ -365,18 +365,22 @@ func TestMailLayout(t *testing.T) {
 		}
 	})
 
-	t.Run("SV-MAIL-36 built whole, each mail is multipart/alternative with exactly a plain part then an HTML part and nothing inline, and decodes to what was made [REQ-07]", func(t *testing.T) {
+	logo, err := os.ReadFile("templates/logo.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Run("SV-MAIL-36 built whole, each mail is multipart/alternative with exactly a plain part then an HTML part with the logo it names, and decodes to what was made; one with no logo in it carries none [REQ-07]", func(t *testing.T) {
 		for _, n := range allMails(t) {
 			raw, _, err := mail.Build("Interesting Rocks <rocks@example.org>", n.m, t0, "rocks.example.org")
 			if err != nil {
 				t.Fatal(err)
 			}
 			p := parse(t, string(raw))
-			if strings.Join(p.parts, ",") != "text/plain,text/html" || strings.Join(p.te, ",") != "quoted-printable,quoted-printable" {
+			if strings.Join(p.parts, ",") != mailParts || strings.Join(p.te, ",") != mailTE {
 				t.Errorf("%s: parts %v encodings %v", n.name, p.parts, p.te)
 			}
-			if strings.Contains(strings.ToLower(string(raw)), "content-id") || strings.Contains(strings.ToLower(string(raw)), "multipart/related") {
-				t.Errorf("%s: an inline part", n.name)
+			if p.logoID != "<"+mail.LogoID+">" || !bytes.Equal(p.logo, logo) {
+				t.Errorf("%s: the picture %s is not the logo", n.name, p.logoID)
 			}
 			if strings.ReplaceAll(p.html, "\r\n", "\n") != n.m.HTML || strings.ReplaceAll(p.text, "\r\n", "\n") != n.m.Text {
 				t.Errorf("%s: the parts do not decode to what was made", n.name)
@@ -518,27 +522,28 @@ func TestMailLayout(t *testing.T) {
 		}
 	})
 
-	t.Run("SV-MAIL-41 the mark is drawn with colour alone, hidden from a screen reader, and the mail has no picture to switch off [REQ-07]", func(t *testing.T) {
+	t.Run("SV-MAIL-41 the logo stands once over the name, at a size of its own, passed over by a screen reader because the name follows, sharp on a phone and small to send [REQ-07]", func(t *testing.T) {
 		for _, n := range allMails(t) {
 			tags, _ := scan(t, n.m.HTML)
-			marks, hidden := 0, 0
-			for _, tg := range tags {
-				if tg.name == "img" {
-					t.Errorf("%s: a picture", n.name)
-				}
-				if tg.name == "td" && strings.Contains(tg.attrs["class"], "ir-mark") {
-					marks++
-				}
-				if tg.name == "table" && tg.attrs["aria-hidden"] == "true" {
-					hidden++
-				}
+			at := slices.IndexFunc(tags, func(g tag) bool { return g.name == "img" })
+			if at < 0 {
+				t.Errorf("%s: no logo", n.name)
+				continue
 			}
-			if marks != 3 || hidden != 3 {
-				t.Errorf("%s: %d mark cells, %d hidden tables", n.name, marks, hidden)
+			alt, has := tags[at].attrs["alt"]
+			if !has || alt != "" || tags[at].attrs["width"] != "52" || tags[at].attrs["height"] != "52" {
+				t.Errorf("%s: %v", n.name, tags[at].attrs)
+			}
+			if i, j := strings.Index(n.m.HTML, "<img"), strings.Index(n.m.HTML, `class="ir-name"`); j < i {
+				t.Errorf("%s: the name does not follow the logo", n.name)
 			}
 			if strings.Contains(visible(n.m.HTML), "&nbsp;") {
 				t.Errorf("%s: markup showing as text", n.name)
 			}
+		}
+		cfg, err := png.DecodeConfig(bytes.NewReader(logo))
+		if err != nil || cfg.Width != 144 || cfg.Height != 144 || len(logo) > 8000 {
+			t.Errorf("the logo: %dx%d, %d bytes, %v", cfg.Width, cfg.Height, len(logo), err)
 		}
 	})
 }

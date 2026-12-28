@@ -958,7 +958,7 @@ website's tokens in one inline stylesheet (`ux.md` owns the tokens; this server 
 | `/account/delete/confirm?t=<link>` | GET | A page with a button "Delete my account and data". Same page for any `t`; changes nothing. |
 | `/account/delete/confirm` | POST | Field `t`. Deletes as E21. 200 "Your account and data have been deleted." or the same 400 page as the sign-in page. |
 | `/review/signin` | GET, POST | Form for the reviewer's email. Always answers "If this address may review, a link has been sent." The mail goes only to allow-listed addresses. |
-| `/review/session` | GET, POST | Opened from the emailed link: GET shows a button; POST (field `t`) starts a browser session cookie (section 13 of `design/server.md`) and redirects to `/review`. |
+| `/review/session` | GET | Opened from the emailed link (`t`): starts a browser session cookie (section 13 of `design/server.md`) and goes on to `/review` by itself. The link works for 15 minutes, more than once. A link that does not work is 400, with the form that asks for another. HEAD changes nothing. |
 | `/review` | GET | Queue page (E22 as HTML), 50 per page, filter by part kind; each item has Accept and Reject buttons (a form POST to `/review/decide`). Needs a session cookie, else redirects to `/review/signin`. |
 | `/review/decide`, `/review/mute`, `/review/unmute`, `/review/signout` | POST | Form posts with a CSRF field; same effects as E23 and E24. |
 | `/review/suggestions` | GET, POST | List and status change (E25 as HTML). |

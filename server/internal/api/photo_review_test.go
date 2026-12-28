@@ -171,7 +171,7 @@ func TestPhotoReview(t *testing.T) {
 		}
 	})
 
-	t.Run("SV-PHOTO-13 the pages: /review/photos with the checklist above every photo and img-src 'self'; each photo from /review/photos/{key}/d under the session only; decisions by form with CSRF and origin checks; tabs on /review; other pages keep default-src 'none' [REQ-22]", func(t *testing.T) {
+	t.Run("SV-PHOTO-13 the pages: /review/photos with the checklist above every photo and img-src 'self'; each photo from /review/photos/{key}/d under the session only; decisions by form with CSRF and origin checks; tabs on /review, with how many wait; other pages keep default-src 'none' [REQ-22]", func(t *testing.T) {
 		h, _ := photoReviewHarness(t)
 		a := rkAccount(h, alice)
 		k1 := uploadKey(t, h, a, 1)
@@ -189,7 +189,7 @@ func TestPhotoReview(t *testing.T) {
 		}
 		c := reviewSession(t, h, owner)
 		main, csrf := pageCSRF(t, h, c)
-		for _, want := range []string{`href="/review/photos"`, `href="/review/flags"`, webtext.Get("page.review.photo.to_flags")} {
+		for _, want := range []string{`href="/review/photos"`, `href="/review/flags"`, webtext.Get("page.review.photo.to_flags"), `>Photos (2)</a>`} {
 			if !strings.Contains(main, want) {
 				t.Errorf("/review lacks %q", want)
 			}
@@ -211,7 +211,7 @@ func TestPhotoReview(t *testing.T) {
 		if strings.Contains(page, "<script") || regexp.MustCompile(`(src|href)="https?://`).MatchString(page) || strings.Contains(page, alice) {
 			t.Fatal("photos page holds a script, an external resource or an address")
 		}
-		for _, p := range []string{"/review", "/review/suggestions", "/privacy", "/"} {
+		for _, p := range []string{"/review/suggestions", "/privacy", "/"} {
 			if csp := h.Do("GET", p, "", nil, cookie(c)).Header.Get("Content-Security-Policy"); strings.Contains(csp, "img-src") || !strings.HasPrefix(csp, "default-src 'none'") {
 				t.Errorf("%s: %q", p, csp)
 			}

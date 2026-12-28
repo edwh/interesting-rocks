@@ -18,7 +18,7 @@ import (
 var routeTable = map[string]string{
 	"GET /{$}": "page", "GET /robots.txt": "page", "GET /privacy": "page", "GET /signin": "page", "POST /signin": "page",
 	"GET /account/delete": "page", "POST /account/delete": "page", "GET /account/delete/confirm": "page", "POST /account/delete/confirm": "page",
-	"GET /review/signin": "page", "POST /review/signin": "page", "GET /review/session": "page", "POST /review/session": "page",
+	"GET /review/signin": "page", "POST /review/signin": "page", "GET /review/session": "page",
 	"GET /review": "review page", "GET /review/suggestions": "review page", "POST /review/decide": "review page",
 	"POST /review/mute": "review page", "POST /review/unmute": "review page", "POST /review/suggestions": "review page",
 	"POST /review/signout": "review page",

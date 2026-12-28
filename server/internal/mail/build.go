@@ -3,6 +3,7 @@ package mail
 import (
 	"bytes"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/hex"
 	"fmt"
 	"html"
@@ -27,6 +28,15 @@ import (
 //
 //go:embed templates/layout.html
 var layoutHTML string
+
+// logoPNG is the logo at the top of every mail (mobile/app/assets/brand/icon-192.png made small, 144 px for the 52 it is
+// shown at). It goes inside the mail, so opening one fetches nothing and most programs show it without asking.
+//
+//go:embed templates/logo.png
+var logoPNG []byte
+
+// LogoID is the Content-ID the layout names the logo by.
+const LogoID = "logo@interesting-rocks"
 
 var layoutTmpl = htmltemplate.Must(htmltemplate.New("layout").Parse(layoutHTML))
 
@@ -114,7 +124,7 @@ func SignIn(to, link string) Message {
 
 // Review is the review sign-in mail, sent to someone who may review reports in the browser.
 func Review(to, link string) Message {
-	return compose(to, KindReview, "review", link, "", webtext.Get("page.review.session_button"))
+	return compose(to, KindReview, "review", link, "", "")
 }
 
 // Deletion is the account-deletion mail: the six-digit code for the app, and the link to the confirmation page.
@@ -179,7 +189,7 @@ func ReviewNotice(to, link string, c NoticeCounts) Message {
 var urlRE = regexp.MustCompile(`https?://[^\s<>"']+`)
 
 // RenderHTML makes an HTML part from plain text: one column of inline-styled paragraphs, text escaped, a link
-// shown as itself and made clickable. It has no image, no script, no remote resource and no style sheet.
+// shown as itself and made clickable. It has no script, no remote resource and, but for the review layout, no picture.
 //
 // Callers that still build a Message by hand with the review words (review_pages.go) get the review layout: text
 // that is exactly the catalogue's mail.review.body with some link in it is made into Review(...).HTML. A bridge
@@ -214,7 +224,8 @@ func RenderHTML(text string) string {
 // hasBadHeaderByte is true for CR, LF and NUL.
 func hasBadHeaderByte(s string) bool { return strings.ContainsAny(s, "\r\n\x00") }
 
-// Build makes the whole message (headers and body) ready to send, and returns the envelope sender address.
+// Build makes the whole message (headers and body) ready to send, and returns the envelope sender address: the plain part,
+// then the HTML part, which with the logo it shows is multipart/related.
 // host is the host used in Message-ID. It refuses (ErrHeaderInjection) any header value with CR, LF or NUL, a
 // To that is not exactly one plain address, and a From that does not parse.
 func Build(from string, m Message, now time.Time, host string) (raw []byte, envelopeFrom string, err error) {
@@ -272,10 +283,27 @@ func Build(from string, m Message, now time.Time, host string) (raw []byte, enve
 	if err := part("text/plain", m.Text); err != nil {
 		return nil, "", err
 	}
+	outer := boundary
+	logo := strings.Contains(m.HTML, `src="cid:`+LogoID+`"`)
+	if logo {
+		boundary = outer + "-r"
+		out.WriteString("--" + outer + "\r\n")
+		out.WriteString(`Content-Type: multipart/related; type="text/html"; boundary="` + boundary + "\"\r\n\r\n")
+	}
 	if err := part("text/html", m.HTML); err != nil {
 		return nil, "", err
 	}
-	out.WriteString("--" + boundary + "--\r\n")
+	if logo {
+		out.WriteString("--" + boundary + "\r\n")
+		out.WriteString("Content-Type: image/png\r\nContent-Transfer-Encoding: base64\r\nContent-ID: <" + LogoID + ">\r\nContent-Disposition: inline; filename=\"logo.png\"\r\n\r\n")
+		for b := base64.StdEncoding.EncodeToString(logoPNG); b != ""; {
+			n := min(76, len(b))
+			out.WriteString(b[:n] + "\r\n")
+			b = b[n:]
+		}
+		out.WriteString("--" + boundary + "--\r\n")
+	}
+	out.WriteString("--" + outer + "--\r\n")
 	return out.Bytes(), fromAddr.Address, nil
 }
 

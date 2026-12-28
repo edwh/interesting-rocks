@@ -302,8 +302,8 @@ func TestPlaceReview(t *testing.T) {
 				t.Errorf("%s has no New places tab", p)
 			}
 		}
-		if !strings.Contains(main, tab) {
-			t.Error("/review has no New places tab")
+		if !regexp.MustCompile(`<a href="/review/places">` + webtext.Get("page.review.place.tab") + ` \(\d+\)</a>`).MatchString(main) {
+			t.Error("/review has no New places tab with how many wait")
 		}
 		res := h.Do("GET", "/review/places", "", nil, cookie(c))
 		page := string(res.Raw)

@@ -75,7 +75,11 @@ func TestPagesNoExternalResources(t *testing.T) {
 		}
 		for _, p := range pages {
 			r := h.Do("GET", p.path, "", nil, p.mods...)
-			if r.Status != 200 || !strings.HasPrefix(r.Header.Get("Content-Type"), "text/html") {
+			want := 200
+			if strings.HasPrefix(p.path, "/review/session") { // a link that is not one
+				want = 400
+			}
+			if r.Status != want || !strings.HasPrefix(r.Header.Get("Content-Type"), "text/html") {
 				t.Errorf("%s: %d %s", p.path, r.Status, r.Header.Get("Content-Type"))
 				continue
 			}

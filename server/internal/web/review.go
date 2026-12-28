@@ -4,6 +4,7 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -45,6 +46,9 @@ type ReviewGroup struct {
 	Ref     string // the place id and source, which the heading's name does not say
 	Fixes   *FixGroup
 	Items   []ReviewItem
+	Photos  []PhotoCard // the photos of the place that wait to be checked (AddPhotos)
+
+	key string // the layer and the place id
 }
 
 // ReviewOption is one choice of the kind filter.
@@ -76,6 +80,81 @@ type ReviewPage struct {
 	PlacesTab string
 	// CommentsTab, set only while comments are on, is the tab of the comments page ("" leaves the page as it was).
 	CommentsTab string
+
+	// Set by AddPhotos: the photos that wait stand here with the reports they came with, because a visit is looked at as one.
+	CheckHead   string
+	Check       []string
+	PhotoRecent []PhotoRecent
+
+	pending, waiting int
+}
+
+// count says how much waits on the page, and how much is held back from it: "Waiting here: 1 item from a report and 1 photo."
+func (p *ReviewPage) count(photos int) {
+	var what, more string
+	if p.pending > 0 {
+		what = webtext.Plural("mail.notice.items", p.pending)
+	}
+	if photos > 0 {
+		n := webtext.Plural("mail.notice.photos", photos)
+		if what != "" {
+			n = webtext.Format("mail.notice.and", "first", what, "second", n)
+		}
+		what = n
+	}
+	if what != "" {
+		what = webtext.Format("page.review.here", "what", what)
+	}
+	if p.waiting > 0 {
+		more = webtext.Format("page.review.held", "n", strconv.Itoa(p.waiting))
+	}
+	p.Counts = strings.TrimSpace(what + " " + more)
+}
+
+// AddPhotos puts the first photos of the queue on the page: each with what its place's reports say, or under its place's
+// name when nothing else waits there (Edward, 28 December 2026, of this page with his visit on it: "doesn't show photo").
+func (p *ReviewPage) AddPhotos(in PhotoPageInput) {
+	photos := BuildPhotoPage(in)
+	p.PhotoRecent = photos.Recent
+	if len(photos.Cards) == 0 {
+		return
+	}
+	p.Empty, p.CheckHead, p.Check = "", photos.CheckHead, photos.Check
+	p.count(in.Pending)
+	p.T["reason"] = pt("reason")
+	for i, c := range photos.Cards {
+		key := in.Queue[i].Layer + "/" + in.Queue[i].PlaceID
+		at := slices.IndexFunc(p.Groups, func(g ReviewGroup) bool { return g.key == key })
+		if at < 0 {
+			at = len(p.Groups)
+			p.Groups = append(p.Groups, ReviewGroup{Heading: c.Heading, Ref: c.Ref, key: key})
+		}
+		p.Groups[at].Photos = append(p.Groups[at].Photos, c)
+	}
+}
+
+// Waiting are the counts the tabs of the queue page show beside their names, for what waits on the other pages.
+type Waiting struct{ Suggestions, Photos, Flags, Places, Comments int }
+
+// ShowWaiting writes them there, and says on a page with nothing on it when something waits on another.
+func (p *ReviewPage) ShowWaiting(n Waiting) {
+	tab := func(label *string, n int) {
+		if n > 0 && *label != "" {
+			*label = webtext.Format("page.review.tab_count", "tab", *label, "n", strconv.Itoa(n))
+		}
+	}
+	suggestions := p.T["to_suggestions"]
+	tab(&suggestions, n.Suggestions)
+	p.T["to_suggestions"] = suggestions
+	if p.PhotoTabs != nil {
+		tab(&p.PhotoTabs.Photos, n.Photos)
+		tab(&p.PhotoTabs.Flags, n.Flags)
+	}
+	tab(&p.PlacesTab, n.Places)
+	tab(&p.CommentsTab, n.Comments)
+	if p.Empty != "" && n.Suggestions+n.Flags+n.Places+n.Comments > 0 {
+		p.Empty = rt("empty_here")
+	}
 }
 
 // PlacesTab is the words of the New places tab on every review page while places are on, else "".
@@ -129,7 +208,10 @@ button:focus-visible,a:focus-visible{outline:3px solid #1b1b1b;outline-offset:2p
 a{color:#1d4f91}
 .notice{font-weight:600}
 form.inline{display:inline}
-@media (prefers-color-scheme:dark){body{background:#14181d;color:#eef0f2}.item,h2{border-color:#3a434c}button{background:#8fb8f0;color:#10151a}button.quiet{background:#a9b2bb}a{color:#8fb8f0}textarea,input,select{background:#1d232a;color:#eef0f2}}
+.photo img{display:block;max-width:100%;max-height:75vh;width:auto;height:auto;margin:.5rem 0;background:#e6e8eb}
+.row label{margin:0}.row select{width:auto;max-width:100%}
+details{margin:0 0 1rem}summary{font-weight:600;cursor:pointer;color:#1d4f91;padding:.6rem 0}
+@media (prefers-color-scheme:dark){body{background:#14181d;color:#eef0f2}.item,h2{border-color:#3a434c}button{background:#8fb8f0;color:#10151a}button.quiet{background:#a9b2bb}a,summary{color:#8fb8f0}textarea,input,select{background:#1d232a;color:#eef0f2}}
 </style>
 </head>
 <body>
@@ -143,14 +225,33 @@ form.inline{display:inline}
 <select id="kind" name="kind">{{range .Kinds}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
 <button type="submit" class="quiet">{{.T.show}}</button>
 </form>
-<p>{{.Counts}}</p>
-{{if .Empty}}<p>{{.Empty}}</p>{{end}}
+{{with .Counts}}<p>{{.}}</p>
+{{end}}{{if .Empty}}<p>{{.Empty}}</p>{{end}}{{if .Check}}<details><summary>{{.CheckHead}}</summary><ul>{{range .Check}}<li>{{.}}</li>{{end}}</ul></details>{{end}}
 {{range .Groups}}<h2>{{.Heading}}</h2>
 <p class="ref">{{.Ref}}</p>
 {{with .Fixes}}<div class="fixes">
 <h3>{{$.T.fixes_head}}</h3>
 {{range .Lines}}<p>{{.}}</p>
 {{end}}<ul>{{range .Items}}<li>{{.Text}} <a href="{{.URL}}" rel="noreferrer">{{$.T.fix_map}}</a></li>{{end}}</ul>
+</div>
+{{end}}{{range .Photos}}<div class="item">
+<a class="photo" href="{{.ImageURL}}"><img src="{{.ImageURL}}" alt="{{.Alt}}" width="{{.W}}" height="{{.H}}"></a>
+{{range .Lines}}<p>{{.}}</p>
+{{end}}{{with .Fix}}<p class="fix">{{.Text}} <a href="{{.URL}}" rel="noreferrer">{{$.T.fix_map}}</a></p>
+{{end}}<form method="post" action="/review/photos/decide">
+<input type="hidden" name="csrf" value="{{$.CSRF}}">
+<input type="hidden" name="back" value="queue">
+<input type="hidden" name="key" value="{{.Key}}">
+<div class="row"><button type="submit" name="decision" value="accept">{{(index .Buttons 0).Label}}</button></div>
+<div class="row"><label for="r-{{.Key}}">{{$.T.reason}}</label>
+<select id="r-{{.Key}}" name="reason">{{range .Reasons}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+<button type="submit" name="decision" value="reject" class="quiet">{{(index .Buttons 1).Label}}</button></div>
+</form>
+<form method="post" action="/review/mute" class="row">
+<input type="hidden" name="csrf" value="{{$.CSRF}}">
+<input type="hidden" name="author" value="{{.Author}}">
+<button type="submit" class="quiet">{{$.T.mute}}</button>
+</form>
 </div>
 {{end}}{{range .Items}}<div class="item">
 {{range .Lines}}<p>{{.}}</p>
@@ -172,9 +273,18 @@ form.inline{display:inline}
 </div>
 {{end}}{{end}}
 {{if .NextURL}}<p><a href="{{.NextURL}}">{{.T.next}}</a></p>{{end}}
-{{if .Recent}}<h2>{{.T.recent}}</h2>
+{{if or .Recent .PhotoRecent}}<h2>{{.T.recent}}</h2>
 <p>{{.T.recent_body}}</p>
-{{range .Recent}}<div class="item">
+{{range .PhotoRecent}}<div class="item">
+<p>{{.Text}}</p>
+<form method="post" action="/review/photos/decide" class="row">
+<input type="hidden" name="csrf" value="{{$.CSRF}}">
+<input type="hidden" name="back" value="queue">
+<input type="hidden" name="key" value="{{.Key}}">
+<button type="submit" name="decision" value="undo" class="quiet">{{$.T.undo}}</button>
+</form>
+</div>
+{{end}}{{range .Recent}}<div class="item">
 <p>{{.Text}}</p>
 <form method="post" action="/review/decide" class="row">
 <input type="hidden" name="csrf" value="{{$.CSRF}}">
@@ -332,7 +442,8 @@ func BuildReviewPage(q review.Queue, kind, csrf, done string, recent []review.Re
 	for _, k := range []string{"gone", "position", "access", "detail", "note"} {
 		p.Kinds = append(p.Kinds, ReviewOption{Value: k, Label: rt("kind." + k), Selected: kind == k})
 	}
-	p.Counts = webtext.Format("page.review.counts", "pending", strconv.Itoa(q.Pending), "waiting", strconv.Itoa(q.Waiting))
+	p.pending, p.waiting = q.Pending, q.Waiting
+	p.count(0)
 	if len(q.Items) == 0 {
 		p.Empty = rt("empty")
 	}
@@ -349,7 +460,7 @@ func BuildReviewPage(q review.Queue, kind, csrf, done string, recent []review.Re
 			if it.PlaceSrc != "" {
 				ref = webtext.Format("page.review.place_ref_src", "id", it.PlaceID, "src", it.PlaceSrc)
 			}
-			p.Groups = append(p.Groups, ReviewGroup{Heading: it.PlaceName + " (" + it.Layer + ")", Ref: ref, Fixes: fixGroup(fixes[FixKey(it.Layer, it.PlaceID)])})
+			p.Groups = append(p.Groups, ReviewGroup{key: it.Layer + "/" + it.PlaceID, Heading: it.PlaceName + " (" + it.Layer + ")", Ref: ref, Fixes: fixGroup(fixes[FixKey(it.Layer, it.PlaceID)])})
 		}
 		ri := ReviewItem{Item: it.ItemID, ReportID: it.ReportID, Part: it.Part, Author: it.Author, Lines: itemLines(it)}
 		if f := it.Fix; f != nil {
@@ -379,8 +490,14 @@ func BuildReviewPage(q review.Queue, kind, csrf, done string, recent []review.Re
 // DoneCodes are the results a decision form can end with, as the server names them in its redirect.
 var DoneCodes = []string{"saved", "undone", "not_found", "not_pending", "bad_decision", "already_exported", "bad_text", "ambiguous"}
 
+// PhotoDone goes before the result of a photo's form that returns to the queue page.
+const PhotoDone = "photo_"
+
 // DoneNotice is the sentence for a result code, or "" for anything that is not one.
 func DoneNotice(code string) string {
+	if of, ok := strings.CutPrefix(code, PhotoDone); ok {
+		return DonePhotoNotice(of)
+	}
 	switch code {
 	case "saved", "undone":
 		return rt(code)
@@ -390,8 +507,11 @@ func DoneNotice(code string) string {
 	return ""
 }
 
-// RenderReview writes the queue page.
+// RenderReview writes the queue page, while photos are on with the content security policy of the pages that show them.
 func RenderReview(w http.ResponseWriter, p ReviewPage) {
+	if p.PhotoTabs != nil {
+		w.Header().Set("Content-Security-Policy", PhotoPageCSP)
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
@@ -404,10 +524,14 @@ func ReviewSignInForm(w http.ResponseWriter, done bool) {
 		Render(w, http.StatusOK, Page{Title: rt("signin_title"), Paragraphs: []string{rt("neutral")}})
 		return
 	}
+	emailForm(w, http.StatusOK, rt("signin_body"))
+}
+
+func emailForm(w http.ResponseWriter, status int, body string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(http.StatusOK)
-	_ = emailFormTpl.Execute(w, map[string]string{"title": rt("signin_title"), "body": rt("signin_body"), "email": rt("email"), "send": rt("send")})
+	w.WriteHeader(status)
+	_ = emailFormTpl.Execute(w, map[string]string{"title": rt("signin_title"), "body": body, "email": rt("email"), "send": rt("send")})
 }
 
 var emailFormTpl = template.Must(template.New("emailform").Parse(`<!DOCTYPE html>
@@ -442,23 +566,41 @@ button:focus-visible{outline:3px solid #1b1b1b;outline-offset:2px}
 </html>
 `))
 
-// ReviewSessionPage answers GET /review/session?t=: a button that POSTs the link. It never looks the link up.
-func ReviewSessionPage(w http.ResponseWriter, r *http.Request) {
-	t := r.URL.Query().Get("t")
-	if t == "" || len(t) > MaxLinkLen {
-		Render(w, http.StatusOK, Page{Title: rt("signin_title"), Paragraphs: []string{rt("session_failed")}})
-		return
-	}
-	Render(w, http.StatusOK, Page{
-		Title:      rt("signin_title"),
-		Paragraphs: []string{rt("session_body")},
-		Form:       &Form{Action: "/review/session", Fields: []Field{{Name: "t", Value: t}}, Button: rt("session_button")},
-	})
+// ReviewSignedIn is the answer to a review link that worked: a page that goes on to the reviews by itself. It is a page
+// and not a redirect because the session cookie is SameSite=Strict: a browser leaves such a cookie out of a redirect that
+// began on another site, which is what a tap on a link in web mail is, but sends it when our own page moves on.
+func ReviewSignedIn(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusOK)
+	_ = signedInTpl.Execute(w, map[string]string{"title": rt("signin_title"), "body": rt("session_open"), "go": rt("session_go")})
 }
 
-// ReviewSessionFailed is the one page for every refused review link.
+var signedInTpl = template.Must(template.New("signedin").Parse(`<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="0;url=/review">
+<title>{{.title}}</title>
+<style>
+body{margin:0;padding:24px 16px;background:#fff;color:#1b1b1b;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:18px;line-height:1.5}
+main{max-width:34rem;margin:0 auto}
+a{color:#1d4f91}
+@media (prefers-color-scheme:dark){body{background:#14181d;color:#eef0f2}a{color:#8fb8f0}}
+</style>
+</head>
+<body>
+<main>
+<p>{{.body}} <a href="/review">{{.go}}</a></p>
+</main>
+</body>
+</html>
+`))
+
+// ReviewSessionFailed is the one page for every refused review link: it says so and asks for the address again.
 func ReviewSessionFailed(w http.ResponseWriter, status int) {
-	Render(w, status, Page{Title: rt("signin_title"), Paragraphs: []string{rt("session_failed")}})
+	emailForm(w, status, rt("session_failed"))
 }
 
 // ReviewExpired is the page for a review form without a valid CSRF field or from another origin.

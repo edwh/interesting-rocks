@@ -298,8 +298,10 @@ func backTo(r *http.Request) string {
 func (s *Server) reviewPhotoDecideForm(w http.ResponseWriter, r *http.Request, _ review.Session, acc accounts.Account) {
 	decision := r.PostForm.Get("decision")
 	_, code, err := s.decidePhoto(r, acc.UserID, r.PostForm.Get("key"), decision, r.PostForm.Get("reason"))
-	back := backTo(r)
-	if back == "/review" {
+	back, prefix := backTo(r), ""
+	if r.PostForm.Get("back") == "queue" {
+		prefix = web.PhotoDone // the queue page shows results of reports and of photos, in their own words
+	} else if back == "/review" {
 		back = "/review/photos"
 	}
 	done := "saved"
@@ -317,7 +319,7 @@ func (s *Server) reviewPhotoDecideForm(w http.ResponseWriter, r *http.Request, _
 		http.Redirect(w, r, back, http.StatusSeeOther)
 		return
 	}
-	http.Redirect(w, r, back+"?done="+done, http.StatusSeeOther)
+	http.Redirect(w, r, back+"?done="+prefix+done, http.StatusSeeOther)
 }
 
 // reviewPhotoImage is /review/photos/{key}/{d|t}: a copy of a pending or accepted photo for a live review session;
