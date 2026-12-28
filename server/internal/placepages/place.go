@@ -10,6 +10,7 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
+	"interestingrocks/internal/geograph"
 	"interestingrocks/internal/webtext"
 )
 
@@ -316,11 +317,9 @@ func (p Place) sources() []Link {
 	return out
 }
 
-var geographRE = regexp.MustCompile(`^https://www\.geograph\.org\.uk/photo/\d+$`)
-
-// geograph is the place's photo page on Geograph, when its record links to one.
-func (p Place) geograph() string {
-	if geographRE.MatchString(p.URL) {
+// Geograph is the place's photo page on Geograph, when its record links to one.
+func (p Place) Geograph() string {
+	if geograph.PageRE.MatchString(p.URL) {
 		return p.URL
 	}
 	return ""

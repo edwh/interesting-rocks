@@ -4364,6 +4364,9 @@ server.md's.
 | `page.place.only_app` | The map on this website shows only the best-known places. This one is in the app. |
 | `page.place.map_alt` | A small map of Britain and Ireland, with a pin where the place is. |
 | `page.place.geograph` | See a photo of it on Geograph |
+| `page.place.geo_credit` | Photo: {title} by {name}, {licence}, via {site} |
+| `page.place.geo_untitled` | untitled |
+| `page.place.geo_text` | From the photo's description on Geograph |
 | `page.place.society_credit` | Data © {society} |
 | `page.place.what_head` | What is interesting-rocks.org? |
 | `page.place.what_body` | It's a free map of {n} interesting places in Britain, from milestones and standing stones to holy wells and follies. The app shows what's near you, keeps a list of where you've been, and can buzz when you walk close to a place. |
@@ -4428,7 +4431,8 @@ The words for a place's page (server.md section 17): `page.place.*` are the page
 opens, and the picture shown with the link on Facebook, WhatsApp and the like. The page's job is to bring people in, so
 it says what the place is, where, and what Interesting Rocks is, in that order, and nothing else. `near` goes before a town
 when the place's own record names none; `og_site` ends a short description; `card_alt` and `photo_alt` describe the
-picture; `photo_credit` is drawn on it and stands under the photo on the page; `society_credit` is the Milestone Society's credit on the picture; `only_app` is for places the website's
+picture; `photo_credit` is drawn on it and stands under the photo on the page; `geo_credit` stands under a photo on Geograph, its title,
+the licence and the site each a link, and `geo_text` over the photographer's description, as on the website's map; `society_credit` is the Milestone Society's credit on the picture; `only_app` is for places the website's
 smaller map leaves out, which get `map_osm` instead of `map`; `busy_*` show while the places can't be read. The facts,
 sources, access and the Milestone Society's data line are the app's own `card.fact.*`, `card.src.*`, `filters.access_*`,
 `card.data` and `card.society.*`, which the server also copies, so the page and the card say the same.

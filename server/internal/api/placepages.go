@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"interestingrocks/internal/geograph"
 	"interestingrocks/internal/photo"
 	"interestingrocks/internal/placepages"
 )
@@ -22,11 +23,15 @@ import (
 func init() {
 	RegisterLimiter("placepage_ip", fixed(60, 1))
 	RegisterLimiter("placepic_ip", fixed(20, 0.2))
+	// Look-ups at Geograph for the pages, by everyone together: they are for loading photos as needed, not for a robot
+	// that reads thousands of our pages. Past it a page links to the photo instead.
+	RegisterLimiter("geograph_all", fixed(60, 0.25))
 	RegisterFeature("placepages", func(s *Server) []Route {
 		if s.Cfg.PlacePagesDB == "" {
 			return nil
 		}
-		p := &placePages{s: s, pages: placepages.New(placepages.Options{DB: s.Cfg.PlacePagesDB, PublicURL: s.Cfg.PublicURL, AppID: s.Cfg.AppID, Now: s.Clock.Now})}
+		p := &placePages{s: s, pages: placepages.New(placepages.Options{DB: s.Cfg.PlacePagesDB, PublicURL: s.Cfg.PublicURL, AppID: s.Cfg.AppID, Now: s.Clock.Now}),
+			geo: &geograph.Client{Key: s.Cfg.GeographKey, Now: s.Clock.Now, Base: geographBase, Allow: func() bool { ok, _ := s.Allow("geograph_all", "all"); return ok }}}
 		page, picture := []Limit{{"placepage_ip", ByIP}}, []Limit{{"placepic_ip", ByIP}}
 		return append([]Route{
 			{Pattern: "GET /place/{id}", Who: Anyone, Page: true, Limits: page, Handler: p.page},
@@ -40,6 +45,17 @@ func init() {
 type placePages struct {
 	s     *Server
 	pages *placepages.Pages
+	geo   *geograph.Client
+}
+
+// geographBase is where photos are looked up: "" for Geograph itself; a test sets its own server.
+var geographBase string
+
+// SetGeographForTest sends the look-ups of servers made from now on to base, and returns what puts it back.
+func SetGeographForTest(base string) (undo func()) {
+	old := geographBase
+	geographBase = base
+	return func() { geographBase = old }
 }
 
 // photoOf is the newest photo of the place that everyone may see, by the same gate as /photos/ (photo.OfPlace), asked
@@ -93,9 +109,14 @@ func (p *placePages) page(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	body, err := p.pages.Render(pl, ph)
+	geo := p.geo.Photo(r.Context(), pl.Geograph())
+	body, err := p.pages.Render(pl, ph, geo)
 	if err != nil {
 		p.s.WriteError(w, r, err)
+		return
+	}
+	if geo != nil {
+		p.sendKept(w, r, http.StatusOK, "text/html; charset=utf-8", tagOf(body), "public, max-age=3600", placepages.GeographPolicy, body)
 		return
 	}
 	p.send(w, r, http.StatusOK, "text/html; charset=utf-8", tagOf(body), body)
@@ -165,17 +186,17 @@ func (p *placePages) send(w http.ResponseWriter, r *http.Request, status int, ct
 	if tag == "" {
 		keep = "no-store"
 	}
-	p.sendKept(w, r, status, ctype, tag, keep, body)
+	p.sendKept(w, r, status, ctype, tag, keep, placepages.ContentSecurityPolicy, body)
 }
 
 // sendFresh is send for what must be asked for again each time: 304 while it has not changed.
 func (p *placePages) sendFresh(w http.ResponseWriter, r *http.Request, ctype, tag string, body []byte) {
-	p.sendKept(w, r, http.StatusOK, ctype, tag, "no-cache", body)
+	p.sendKept(w, r, http.StatusOK, ctype, tag, "no-cache", placepages.ContentSecurityPolicy, body)
 }
 
-func (p *placePages) sendKept(w http.ResponseWriter, r *http.Request, status int, ctype, tag, keep string, body []byte) {
+func (p *placePages) sendKept(w http.ResponseWriter, r *http.Request, status int, ctype, tag, keep, policy string, body []byte) {
 	h := w.Header()
-	h.Set("Content-Security-Policy", placepages.ContentSecurityPolicy)
+	h.Set("Content-Security-Policy", policy)
 	h.Set("Cache-Control", keep)
 	if tag != "" {
 		h.Set("ETag", tag)

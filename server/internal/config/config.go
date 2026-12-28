@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -96,7 +97,12 @@ type Config struct {
 	// PlacePagesDB is the app's places database, unpacked, for the pages of places on the website (server.md section 17).
 	// Empty: /place/... does not exist (404). It is only read.
 	PlacePagesDB string
+	// GeographKey is what the pages send as their key to Geograph's photo API: the website's domain name, as Geograph asks
+	// of a public web page (never the key itself). Empty: nothing is looked up, and a page only links to the photo.
+	GeographKey string
 }
+
+var domainRE = regexp.MustCompile(`^([a-z0-9-]+\.)+[a-z]{2,}$`)
 
 // Production is true when ROCKS_ENV is production.
 func (c *Config) Production() bool { return c.Env == EnvProduction }
@@ -377,6 +383,10 @@ func Load(get func(string) string) (*Config, error) {
 		l.fail("COMMENT_AGREEMENT", "must be 1 or more: the version of the comment agreement in force")
 	}
 
+	c.GeographKey = l.str("GEOGRAPH_KEY", "")
+	if c.GeographKey != "" && !domainRE.MatchString(c.GeographKey) {
+		l.fail("GEOGRAPH_KEY", "%q is not a domain name: a public web page sends its own, never the key Geograph gave", c.GeographKey)
+	}
 	c.PlacePagesDB = l.str("PLACE_PAGES_DB", "")
 	if c.PlacePagesDB != "" && !filepath.IsAbs(c.PlacePagesDB) {
 		l.fail("PLACE_PAGES_DB", "%q is not a full path", c.PlacePagesDB)
@@ -508,6 +518,7 @@ func (c *Config) Redacted() string {
 		"COMMENTS_ENABLED":             strconv.FormatBool(c.CommentsEnabled),
 		"COMMENT_AGREEMENT":            strconv.Itoa(c.CommentAgreement),
 		"PLACE_PAGES_DB":               c.PlacePagesDB,
+		"GEOGRAPH_KEY":                 c.GeographKey,
 	}
 	keys := make([]string, 0, len(m))
 	for k := range m {

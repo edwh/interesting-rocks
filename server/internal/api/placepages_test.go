@@ -7,13 +7,18 @@ import (
 	"image/color"
 	"image/jpeg"
 	"image/png"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"interestingrocks/internal/api"
 	"interestingrocks/internal/testutil"
 	"interestingrocks/internal/testutil/fixtures"
 )
@@ -347,6 +352,80 @@ func TestPlacePages_Photo(t *testing.T) {
 		off, _ := placePagesOn(t, map[string]string{"PHOTOS_ENABLED": ""})
 		if r := off.Do("GET", page, "", nil); r.Status != 200 || bytes.Contains(r.Raw, []byte("<figure>")) {
 			t.Errorf("photos off: %d", r.Status)
+		}
+	})
+}
+
+func TestPlacePagesGeograph(t *testing.T) {
+	const pageOf = "/place/mss-zz_test01"
+	setup := func(t *testing.T, env map[string]string, answer func(w http.ResponseWriter)) (*testutil.Harness, *atomic.Int32) {
+		t.Helper()
+		var asked atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { asked.Add(1); answer(w) }))
+		t.Cleanup(srv.Close)
+		t.Cleanup(api.SetGeographForTest(srv.URL))
+		h, _ := placePagesOn(t, env)
+		return h, &asked
+	}
+	good := func(w http.ResponseWriter) {
+		io.WriteString(w, `{"title":"Post <b>9</b>","realname":"A. N. Other","imgserver":"https://s0.geograph.org.uk","image":"/geophotos/00/00/00/000001_ab.jpg","sizeinfo":["640","480"],"comment":"Painted white.\r\n<i>To Testing</i>"}`)
+	}
+	on := map[string]string{"GEOGRAPH_KEY": "rocks.example.org"}
+	t.Run("SV-PLPAGE-32 a place whose record has a photo on Geograph shows it from Geograph's own server, linked to its photo page, with its title, the photographer's name, the licence and its description, all as text [REQ-13]", func(t *testing.T) {
+		h, asked := setup(t, on, good)
+		r := h.Do("GET", pageOf, "", nil)
+		page := string(r.Raw)
+		if r.Status != 200 {
+			t.Fatal(r.Status)
+		}
+		for _, want := range []string{
+			`<figure class="geo"><a class="pic" href="https://www.geograph.org.uk/photo/1" rel="noopener"><img src="https://s0.geograph.org.uk/geophotos/00/00/00/000001_ab.jpg" alt="Milepost, Testing: photo by A. N. Other" width="640" height="480"`,
+			`Photo: <a href="https://www.geograph.org.uk/photo/1" rel="noopener">Post &lt;b&gt;9&lt;/b&gt;</a> by A. N. Other, <a href="https://creativecommons.org/licenses/by-sa/2.0/" rel="noopener">CC BY-SA 2.0</a>, via <a href="https://www.geograph.org.uk/photo/1" rel="noopener">Geograph</a></figcaption>`,
+			"From the photo&#39;s description on Geograph</h2><p>Painted white.\n&lt;i&gt;To Testing&lt;/i&gt;</p>",
+		} {
+			if !strings.Contains(page, want) {
+				t.Errorf("no %q", want)
+			}
+		}
+		if strings.Contains(page, "See a photo of it on Geograph") || strings.Contains(page, "By the lay-by.</p>") || strings.Contains(page, "ZgotmplZ") {
+			t.Error("the link beside the photo, our description beside Geograph's, or a value the template refused")
+		}
+		if csp := r.Header.Get("Content-Security-Policy"); !strings.Contains(csp, "img-src 'self' https://*.geograph.org.uk;") || !strings.HasPrefix(csp, "default-src 'none'") || strings.Contains(csp, "script") {
+			t.Errorf("policy %q", csp)
+		}
+		if m := metaOf(r.Raw); !strings.HasPrefix(m["og:image"], testutil.PublicURL+pageOf+"/preview.png?v=") || m["og:image:type"] != "image/png" || !strings.Contains(m["og:description"], "By the lay-by.") {
+			t.Errorf("the preview is not our own card: %q", m)
+		}
+		h.Do("GET", pageOf, "", nil)
+		if other := h.Do("GET", "/place/plaques-1201", "", nil); strings.Contains(other.Header.Get("Content-Security-Policy"), "geograph") {
+			t.Error("a page with no photo from Geograph may load from it")
+		}
+		if n := asked.Load(); n != 1 {
+			t.Errorf("%d look-ups", n)
+		}
+	})
+	t.Run("SV-PLPAGE-33 a visitor's photo leads and Geograph's stands under the description; with Geograph down, or no key, the page is there and links to the photo [REQ-13][REQ-22]", func(t *testing.T) {
+		h, _ := setup(t, on, good)
+		key := uploadKey(t, h, rkAccount(h, alice), 1, func(rec map[string]any) {
+			rec["place"] = map[string]any{"id": "mss-zz_test01", "layer": "milestones", "name": "Milepost, Testing", "pos": []float64{53, -1}}
+		})
+		setState(h, key, "accepted", h.Clock.Now())
+		page := string(h.Do("GET", pageOf, "", nil).Raw)
+		mine, name, theirs := strings.Index(page, "/photos/"+key), strings.Index(page, "<h1>"), strings.Index(page, `<figure class="geo more">`)
+		if mine < 0 || mine > name || theirs < name {
+			t.Errorf("the visitor's at %d, the name at %d, Geograph's at %d", mine, name, theirs)
+		}
+		for what, set := range map[string]func() *testutil.Harness{
+			"down": func() *testutil.Harness {
+				h, _ := setup(t, on, func(w http.ResponseWriter) { w.WriteHeader(500) })
+				return h
+			},
+			"no key": func() *testutil.Harness { h, _ := setup(t, nil, good); return h },
+		} {
+			r := set().Do("GET", pageOf, "", nil)
+			if page := string(r.Raw); r.Status != 200 || strings.Contains(page, `class="geo`) || !strings.Contains(page, `<a href="https://www.geograph.org.uk/photo/1" rel="noopener">See a photo of it on Geograph</a>`) || !strings.Contains(page, "By the lay-by.</p>") {
+				t.Errorf("%s: %d", what, r.Status)
+			}
 		}
 	})
 }

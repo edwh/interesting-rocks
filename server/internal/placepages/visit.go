@@ -89,7 +89,7 @@ type visitView struct {
 
 // RenderVisit writes the page of a shared visit.
 func (p *Pages) RenderVisit(pl Place, v Visit) ([]byte, error) {
-	o := visitView{view: p.view(pl, nil), Lead: v.lead(), When: v.day(), Who: clean(v.Who), Words: strings.TrimSpace(v.Words), State: v.state(), PlaceURL: Path(pl.ID)}
+	o := visitView{view: p.view(pl, nil, nil), Lead: v.lead(), When: v.day(), Who: clean(v.Who), Words: strings.TrimSpace(v.Words), State: v.state(), PlaceURL: Path(pl.ID)}
 	o.Title, o.Description, o.URL = v.title(pl), v.description(pl), p.publicURL+VisitPath(v.Key)
 	o.Image, o.ImageType, o.ImageAlt = p.publicURL+VisitPicturePath(v.Key)+"?v="+p.VisitVersion(pl, v), "image/png", o.Title
 	if ph := v.Photo; ph != nil {
@@ -105,7 +105,7 @@ func (p *Pages) RenderVisit(pl Place, v Visit) ([]byte, error) {
 // VisitVersion names what the page and the preview of a shared visit show, the photo's key included.
 func (p *Pages) VisitVersion(pl Place, v Visit) string {
 	h := sha256.New()
-	fmt.Fprintf(h, "visit\n%s\n%s\n%s\n%s\n", p.Version(pl, v.Photo), v.Day, v.Who, v.Words)
+	fmt.Fprintf(h, "visit 2\n%s\n%s\n%s\n%s\n", p.Version(pl, v.Photo), v.Day, v.Who, v.Words)
 	return hex.EncodeToString(h.Sum(nil))[:12]
 }
 
@@ -118,8 +118,9 @@ func (p *Pages) VisitPicture(ctx context.Context, pl Place, v Visit) ([]byte, st
 // RenderNoVisit is the page for an address no visit is shared at.
 func (p *Pages) RenderNoVisit() ([]byte, error) { return execute("novisit", p.shell()) }
 
-// The part of the picture the photo has when it stands beside the words.
-const visitPhotoW = 690
+// The part of the picture the photo has when it stands beside the words. The words are large and dark: Facebook shrinks the
+// picture to about 680 px and packs it again, which blurs small grey letters (Edward, 28 December 2026).
+const visitPhotoW = 640
 
 func (p *painter) visit(ctx context.Context, pl Place, v Visit, host string) error {
 	ph := v.Photo
@@ -138,23 +139,23 @@ func (p *painter) visit(ctx context.Context, pl Place, v Visit, host string) err
 	draw.Draw(p.canvas, p.canvas.Rect, image.NewUniform(cPanel), image.Point{}, draw.Src)
 	draw.Draw(p.canvas, image.Rect(0, 0, visitPhotoW, PictureH), img, image.Point{}, draw.Src)
 
-	const left = visitPhotoW + 44.0
-	const wide = PictureW - left - 40
-	lead := p.sansAt(32)
-	leads := block{z: lead, lines: atMost(lead.wrap(p.sans.drawable(v.lead()), wide), 2), step: 40, colour: cMuted}
-	name := p.name(pl, wide, []struct{ size, lines float64 }{{64, 3}, {56, 4}, {48, 5}, {42, 6}})
+	const left = visitPhotoW + 40.0
+	const wide = PictureW - left - 32
+	lead := p.sansAt(39)
+	leads := block{z: lead, lines: atMost(lead.wrap(p.sans.drawable(v.lead()), wide), 2), step: 48, colour: cInk}
+	name := p.name(pl, wide, []struct{ size, lines float64 }{{74, 2}, {68, 3}, {60, 4}, {52, 5}, {44, 6}})
 	name.colour = cInk
-	small := p.sansAt(31)
+	small := p.sansAt(37)
 	var under []string
 	if at := capital(pl.location()); at != "" {
 		under = append(under, atMost(small.wrap(p.sans.drawable(at), wide), 2)...)
 	}
 	under = append(under, v.day())
-	where := block{z: small, lines: under, step: 41, colour: cMuted}
+	where := block{z: small, lines: under, step: 48, colour: cInk}
 
-	const bottom = 560.0
-	p.site(left, bottom, 30, host, cSand)
-	top, room := 40.0, bottom-46-40
+	const bottom = 572.0
+	p.site(left, bottom, 38, host, cSand)
+	top, room := 36.0, bottom-56-36
 	at := top + math.Max(0, (room-leads.height()-8-name.height()-16-where.height())/2)
 	where.draw(p.canvas, left, name.draw(p.canvas, left, leads.draw(p.canvas, left, at)+8)+16)
 	return nil

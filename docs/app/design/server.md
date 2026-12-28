@@ -870,6 +870,7 @@ Environment variables only; no values here. Lists are comma separated. Booleans 
 | `COMMENTS_ENABLED` | empty | `1` switches comments on a place on (`comments.md`; api.md 20). Empty: E45 to E52 are 404, E03 does not name `comments`, `/review` has no Comments tab, `/rules` has no part for comments, the review notice counts no comments and writes no comment state, the comment prune step does nothing, and E19 has `comments` only for an account still holding some. A deletion deletes comments either way. On with an empty `REVIEWER_EMAILS`: one warning. |
 | `COMMENT_AGREEMENT` | `1` | The version of the comment agreement in force; a comment naming another is 422 `agreement_outdated`. Under 1 is refused. |
 | `PLACE_PAGES_DB` | empty | The full path of the app's places database, unpacked: `/place/<id>` is then a page for that place, with a picture (section 17). Empty: those addresses are 404. Only read; a new file moved over it is taken up within ten seconds. Set but not to be opened: one warning, the pages answer 503, everything else works. A path that is not full is refused. |
+| `GEOGRAPH_KEY` | empty | The website's domain name, which the pages of places send to Geograph's photo API as their key (section 17). Empty: nothing is looked up, and a page only links to the photo. Anything but a domain name is refused, so that the key Geograph gave cannot be put here by mistake. |
 | `MAX_PHOTO_UPLOADS` | `2` | Photo uploads made into copies and stored at once, once their file has arrived; the others wait their turn. Receiving is apart: 8 uploads at once in the server and one per account, more are 503 `busy` (a constant, `photo.MaxReceiving`; review 4, S5). Decoding is one at a time whatever it is. Under 1 is refused. |
 | `GOMEMLIMIT`, `GOMAXPROCS` | set in the unit | Runtime settings. |
 
@@ -1128,9 +1129,19 @@ The outline is Natural Earth's (public domain); `scripts/site/place-picture/READ
 sent in through the app, the newest one the public may see (`photo.OfPlace`, the gate of `/photos/`), the picture is that
 photo cut to fill, darkened at the foot, with the name, the website and the whole credit and licence on it, and the page
 shows the photo with the same credit. It is then a JPEG at the same address, because a photo as PNG would be over 1 MB and
-WhatsApp leaves large pictures out. No other photo is ever used: not Geograph's, not Wikimedia Commons'. The photo is looked
+WhatsApp leaves large pictures out. No other photo is ever in the picture: not Geograph's, not Wikimedia Commons'. The photo is looked
 up on every request and its key is part of the picture's version, so one taken down leaves the page and the picture with the
 next request; copies other sites already made are out of our hands.
+
+**A photo on Geograph.** A place whose record links to a photo on Geograph shows it, as the website's map does (Edward, 28 December
+2026: "when we show a geograph photo we need to credit the person who took it, and we need a suitable cc license"): from
+Geograph's own server, at the address its API gives, linked to its photo page, with its title, the photographer's name (the
+API's `realname`), CC BY-SA 2.0 with a link to the licence, and the photographer's description in place of ours. It leads the
+page when no visitor has sent a photo; otherwise the visitor's leads and it stands under the description. Package `geograph`
+looks it up when the page is asked for, with `GEOGRAPH_KEY`, waits at most 2.5 seconds, keeps the answer for a day (ten minutes
+when there was none), and asks at most 60 times at once and then once every four seconds, so a robot reading our pages never
+becomes one reading Geograph. Without an answer the page links to the photo instead. The browser loads the image from Geograph,
+which the page's policy allows only then, and `/credits/` says so.
 
 **Cost.** One picture is drawn at a time (a photo also takes the server's one decode slot), at most six requests wait and
 the next is told to come back (503). The canvas is 3 MB and kept; the last pictures are kept up to 4 MB. A client that sends
@@ -1140,7 +1151,7 @@ back the picture's `ETag` gets 304 with nothing drawn. Both may be kept for an h
 address, so iOS would open the app and nothing would happen. It can be added once the minimum app version understands
 `/place/` links (0.12.0 on).
 
-Tests: SV-PLPAGE-01 to 12 (package), 20 to 27 and 30 to 31 (through the server), 40 (the deploy script).
+Tests: SV-PLPAGE-01 to 12 (package), 20 to 27 and 30 to 33 (through the server), 40 (the deploy script), SV-GEO-01 to 04 (the look-up and its setting).
 
 ## 18. A shared visit (REQ-22)
 
@@ -1148,7 +1159,7 @@ Edward, 28 December 2026: "it is a share of my visit not a share of the item", w
 `GET /visit/<key>` is the page of one visit: the photo the person chose, "{name} visited", the place, where and when, their
 words, the condition they found the place in (from their report, small, while it stands), the way to the map and to the place's own page, and what the website is, with the two stores' badges.
 `/visit/<key>/preview.jpg` is the picture shown with the link (1200 by 630): a tall or square photo fills the left of it with
-the words beside it, a wide one fills it with the words over its foot, and with no photo it is the place's card (a PNG).
+the words beside it, large and dark because Facebook shrinks the picture and packs it again, a wide one fills it with the words over its foot, and with no photo it is the place's card (a PNG).
 `/visit/<key>/photo.jpg` is the photo itself. The page and the pictures are package `placepages` (`visit.go`), the row is
 package `visits`, the handlers are `api/visitpages.go`; the routes exist while `PLACE_PAGES_DB` is set.
 

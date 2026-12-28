@@ -12,6 +12,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"interestingrocks/internal/geograph"
 )
 
 // Options are what New needs.
@@ -191,9 +193,10 @@ func (c *pictures) put(key string, m made) {
 	}
 }
 
-// Render writes the page of a place.
-func (p *Pages) Render(pl Place, ph *Photo) ([]byte, error) {
-	return execute("place", p.view(pl, ph))
+// Render writes the page of a place, with the newest photo a visitor sent (nil for none) and its photo on Geograph (nil when
+// it has none, or it was not to be had just now: then the page only links to it).
+func (p *Pages) Render(pl Place, ph *Photo, geo *geograph.Photo) ([]byte, error) {
+	return execute("place", p.view(pl, ph, geo))
 }
 
 // RenderMissing writes the page for an address with no place.

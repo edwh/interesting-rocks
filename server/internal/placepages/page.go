@@ -8,12 +8,17 @@ import (
 	"regexp"
 	"strings"
 
+	"interestingrocks/internal/geograph"
 	"interestingrocks/internal/webtext"
 )
 
 // ContentSecurityPolicy is the policy of these pages: the website's own fonts, badges and photos besides the inline
-// style, and nothing else; no script at all.
-const ContentSecurityPolicy = "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
+// style, and nothing else; no script at all. GeographPolicy also lets a photo on Geograph's servers be shown.
+const (
+	ContentSecurityPolicy = "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self'" + policyRest
+	GeographPolicy        = "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' " + geograph.Images + policyRest
+	policyRest            = "; font-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
+)
 
 // shell is what every page of this package needs besides its own part.
 type shell struct {
@@ -31,6 +36,14 @@ type photoView struct {
 	W, H                                  int
 }
 
+// geoView is a photo on Geograph: it leads the page when no visitor has sent one, else it stands under the description.
+type geoView struct {
+	Src, Page, Alt, Text string
+	W, H                 int
+	Lead                 bool
+	Credit               template.HTML
+}
+
 type societyView struct{ From, Record, Data, URL, Short string }
 
 type view struct {
@@ -41,7 +54,8 @@ type view struct {
 	About, Note                string
 	Facts                      []Fact
 	OnlyApp                    bool
-	Geograph                   string
+	Geograph                   string // the photo page, when the photo itself is not shown
+	Geo                        *geoView
 	Society                    *societyView
 	Data                       string
 	Photo                      *photoView
@@ -52,12 +66,12 @@ type view struct {
 
 var colourRE = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
-func (p *Pages) view(pl Place, ph *Photo) view {
+func (p *Pages) view(pl Place, ph *Photo, geo *geograph.Photo) view {
 	v := view{
 		shell: p.shell(), Title: pl.Title(), Description: pl.Description(), URL: p.publicURL + Path(pl.ID),
 		Image: p.publicURL + PicturePath(pl.ID) + "?v=" + p.Version(pl, ph), ImageType: "image/png",
 		ImageAlt: webtext.Format("page.place.card_alt", "name", pl.Name),
-		Layer:    pl.eyebrow(), Name: pl.Name, Where: capital(pl.location()), About: pl.About, Note: pl.Note, Facts: pl.facts(), Geograph: pl.geograph(),
+		Layer:    pl.eyebrow(), Name: pl.Name, Where: capital(pl.location()), About: pl.About, Note: pl.Note, Facts: pl.facts(), Geograph: pl.Geograph(),
 		Color: "#a5442b", MapW: mapW, MapH: mapH,
 	}
 	v.What = webtext.Format("page.place.what_body", "n", count(pl.Total))
@@ -92,10 +106,46 @@ func (p *Pages) view(pl Place, ph *Photo) view {
 		before, _, _ := strings.Cut(ph.creditLine(), ph.licence())
 		v.Photo = &photoView{Src: "/photos/" + ph.Key + "-d.jpg", Alt: v.ImageAlt, Credit: before, Licence: ph.licence(), LicenceURL: ph.LicenceURL(), W: ph.W, H: ph.H}
 	}
+	if geo != nil {
+		title := geo.Title
+		if title == "" {
+			title = webtext.Get("page.place.geo_untitled")
+		}
+		v.Geograph = ""
+		v.Geo = &geoView{Src: geo.Src, Page: geo.Page, W: geo.W, H: geo.H, Lead: ph == nil, Text: geo.Text,
+			Alt: webtext.Format("page.place.photo_alt", "name", pl.Name, "credit", clean(geo.Artist)),
+			Credit: linked("page.place.geo_credit", map[string]anchor{"title": {title, geo.Page}, "name": {clean(geo.Artist), ""},
+				"licence": {geograph.Licence, geograph.LicenceURL}, "site": {geograph.Site, geo.Page}})}
+		if geo.Text != "" {
+			v.About = "" // the description on Geograph says what ours does, and more
+		}
+	}
 	m := pageMap()
 	x, y := m.frame.at(project(pl.Lat5, pl.Lon5))
 	v.Outline, v.PinX, v.PinY = m.path, int(math.Round(x)), int(math.Round(y))
 	return v
+}
+
+type anchor struct{ text, href string }
+
+var holeRE = regexp.MustCompile(`\{(\w+)\}`)
+
+// linked is a text of the catalogue with links in its places. Every text and address is escaped here.
+func linked(key string, in map[string]anchor) template.HTML {
+	text, at := webtext.Get(key), 0
+	var b strings.Builder
+	for _, m := range holeRE.FindAllStringSubmatchIndex(text, -1) {
+		a := in[text[m[2]:m[3]]]
+		b.WriteString(template.HTMLEscapeString(text[at:m[0]]))
+		if a.href == "" {
+			b.WriteString(template.HTMLEscapeString(a.text))
+		} else {
+			b.WriteString(`<a href="` + template.HTMLEscapeString(a.href) + `" rel="noopener">` + template.HTMLEscapeString(a.text) + `</a>`)
+		}
+		at = m[1]
+	}
+	b.WriteString(template.HTMLEscapeString(text[at:]))
+	return template.HTML(b.String())
 }
 
 // The pages. The look is the website's (site/app/assets/site.css), cut to what these pages use; the colours are the
@@ -136,6 +186,12 @@ figure{margin:0}
 figure img{display:block;width:100%;height:auto;max-height:60vh;object-fit:contain;background:#111}
 figcaption{padding:8px 24px;font-size:.8125rem;color:var(--muted);border-bottom:1px solid var(--rule)}
 figcaption a{color:inherit}
+figure.geo a.pic{display:block;background:#111}
+figure.geo.more{margin:20px 0 0;border:1px solid var(--rule);border-radius:8px;overflow:hidden;max-width:26rem}
+figure.geo.more figcaption{border:0;padding:8px 12px}
+.told{margin:20px 0 0;padding:14px 16px;border-radius:8px;background:var(--bg);max-width:62ch}
+.told h2{font:600 .95rem/1.4 var(--sans);letter-spacing:0;margin:0 0 6px}
+.told p{margin:0;font-size:.95rem;white-space:pre-line;overflow-wrap:anywhere}
 .in{padding:24px;display:grid;gap:8px 32px;grid-template-columns:minmax(0,1fr)}
 .eyebrow{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:.75rem;line-height:1.35;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .eyebrow::before{content:"";flex:none;width:10px;height:10px;border-radius:50%;background:var(--c)}
@@ -199,6 +255,8 @@ dd a{color:var(--ink)}
 <p>{{t "page.place.foot_marks"}}</p>
 </div></footer>{{end}}
 
+{{define "geo"}}<a class="pic" href="{{.Page}}" rel="noopener"><img src="{{.Src}}" alt="{{.Alt}}"{{if .W}} width="{{.W}}" height="{{.H}}"{{end}} referrerpolicy="origin" crossorigin="anonymous" style="image-orientation:none"></a><figcaption>{{.Credit}}</figcaption>{{end}}
+
 {{define "place"}}<!DOCTYPE html>
 <html lang="en-GB">
 <head>
@@ -228,7 +286,8 @@ dd a{color:var(--ink)}
 <main id="main"><div class="wrap">
 <article class="place" style="--c:{{.Color}}">
 {{with .Photo}}<figure><img src="{{.Src}}" alt="{{.Alt}}" width="{{.W}}" height="{{.H}}"><figcaption>{{.Credit}}{{if .LicenceURL}}<a href="{{.LicenceURL}}" rel="license noopener">{{.Licence}}</a>{{else}}{{.Licence}}{{end}}</figcaption></figure>
-{{end}}<div class="in">
+{{end}}{{with .Geo}}{{if .Lead}}<figure class="geo">{{template "geo" .}}</figure>
+{{end}}{{end}}<div class="in">
 <div>
 <p class="eyebrow">{{.Layer}}</p>
 <h1>{{.Name}}</h1>
@@ -236,7 +295,9 @@ dd a{color:var(--ink)}
 {{end}}{{with .About}}<p class="about">{{.}}</p>
 {{end}}{{with .Note}}<p class="note">{{.}}</p>
 {{end}}<div class="go"><a class="btn" href="{{.MapPath}}">{{.MapText}}</a>{{with .Geograph}} <a href="{{.}}" rel="noopener">{{t "page.place.geograph"}}</a>{{end}}</div>
-{{if .OnlyApp}}<p class="only">{{t "page.place.only_app"}}</p>
+{{with .Geo}}{{if not .Lead}}<figure class="geo more">{{template "geo" .}}</figure>
+{{end}}{{with .Text}}<section class="told" aria-labelledby="told-h"><h2 id="told-h">{{t "page.place.geo_text"}}</h2><p>{{.}}</p></section>
+{{end}}{{end}}{{if .OnlyApp}}<p class="only">{{t "page.place.only_app"}}</p>
 {{end}}<dl>
 {{range .Facts}}<dt>{{.Label}}</dt><dd{{if .Mono}} class="mono"{{end}}>{{.Value}}{{range $i, $l := .Links}}{{if $i}}, {{end}}{{if $l.Href}}<a href="{{$l.Href}}" rel="noopener">{{$l.Text}}</a>{{else}}{{$l.Text}}{{end}}{{end}}</dd>
 {{end}}</dl>

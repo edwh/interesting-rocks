@@ -581,7 +581,7 @@ const mostJPEG = 280_000
 
 func (p *painter) jpeg() ([]byte, error) {
 	var b bytes.Buffer
-	for _, q := range []int{84, 72, 60, 45} {
+	for _, q := range []int{92, 84, 72, 60, 45} {
 		b.Reset()
 		if err := jpeg.Encode(&b, p.canvas, &jpeg.Options{Quality: q}); err != nil {
 			return nil, err

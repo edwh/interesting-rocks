@@ -318,6 +318,22 @@ func TestLoad(t *testing.T) {
 		}
 	})
 
+	t.Run("SV-GEO-04 GEOGRAPH_KEY is off by default and takes a domain name only, so that the key Geograph gave is never sent by a page [REQ-13]", func(t *testing.T) {
+		e := production()
+		if c, err := Load(env(e)); err != nil || c.GeographKey != "" {
+			t.Fatalf("default: %v", err)
+		}
+		e["GEOGRAPH_KEY"] = "rocks.example.org"
+		if c, err := Load(env(e)); err != nil || c.GeographKey != "rocks.example.org" || !strings.Contains(c.Redacted(), "GEOGRAPH_KEY=rocks.example.org\n") {
+			t.Fatalf("a domain name: %v", err)
+		}
+		for _, bad := range []string{"0123456789", "https://rocks.example.org", "rocks.example.org/x"} {
+			e["GEOGRAPH_KEY"] = bad
+			if _, err := Load(env(e)); err == nil || !strings.Contains(err.Error(), "GEOGRAPH_KEY:") {
+				t.Errorf("%q: %v", bad, err)
+			}
+		}
+	})
 	t.Run("SV-PLPAGE-41 PLACE_PAGES_DB is off by default and printed by check-config, a path that is not full is refused, and a file that cannot be opened is one warning [REQ-03]", func(t *testing.T) {
 		c, err := Load(env(production()))
 		if err != nil || c.PlacePagesDB != "" || strings.Contains(strings.Join(c.Warnings(), " "), "PLACE_PAGES_DB") {

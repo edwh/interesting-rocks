@@ -396,7 +396,7 @@ func TestLook(t *testing.T) {
 	}
 	t.Run("SV-PLPAGE-11 the page's colours are the app's, and its store addresses the website's [REQ-03]", func(t *testing.T) {
 		p, _, _ := testPages(t, testPlaces)
-		page, err := p.Render(find(t, p, "stone-1"), nil)
+		page, err := p.Render(find(t, p, "stone-1"), nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
