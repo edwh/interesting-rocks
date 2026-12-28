@@ -26,6 +26,8 @@ import type {
   Report,
   ReportListResponse,
   ReportSummary,
+  ShareVisitRequest,
+  ShareVisitResponse,
   SignInStartResponse,
   StatusChangesResponse,
   StatusResponse,
@@ -71,6 +73,10 @@ export interface ServerApi {
   suggestions: {
     create(req: SuggestionRequest): Promise<SuggestionResponse>
     list(): Promise<SuggestionListResponse>
+  }
+  visits: {
+    /** E54: the address of the visit's page, the same one each time. 404: the server has no page for that place. */
+    share(req: ShareVisitRequest): Promise<ShareVisitResponse>
   }
   /** The person's own photos (photos.md 6.2). The upload itself (E29) is multipart and goes through UploadPort. */
   photos: {
@@ -150,6 +156,7 @@ export function createServerApi(c: ServerClient): ServerApi {
       create: (req) => c.request({ method: 'POST', path: '/v1/suggestions', body: req }),
       list: () => c.request({ method: 'GET', path: '/v1/suggestions' }),
     },
+    visits: { share: (req) => c.request({ method: 'POST', path: '/v1/visits/share', body: req }) },
     photos: {
       mine: (o) => c.request({ method: 'GET', path: `/v1/me/photos${query([['cursor', o?.cursor], ['limit', o?.limit], ['place', o?.place]])}` }),
       remove: (id) => c.request({ method: 'DELETE', path: `/v1/photos/${enc(id)}` }),

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // Share your visit (ux.md S-29), the layer LAYER.SHARE: the words of the visit in a box the person can change, the photo they
-// added when there is one, and one button, which opens the phone's own share sheet. Opened from the card of a visited place,
-// at any time, and from the note that a visit is saved. The words are lib/place/shareVisit.ts. Facebook takes a link or a
-// picture from other apps and leaves the words out, so Share puts them on the clipboard as well, and the screen says so.
+// added when there is one, and one button, which opens the phone's own share sheet with the words and the address of the
+// visit's own page (lib/place/visitLink.ts), whose preview is that photo. Opened from the card of a visited place, at any
+// time, and from the note that a visit is saved. The words are lib/place/shareVisit.ts. Facebook takes a link from other apps
+// and leaves the words out, so Share puts them on the clipboard as well, and the screen says so.
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue'
 import type { MyPhotoRow, PhotoData } from '@rocks/core/ports'
 import { t } from '@rocks/core/text'
@@ -10,8 +11,10 @@ import FullLayer from '~/components/ui/FullLayer.vue'
 import { useServices } from '~/composables/useServices'
 import { useAccountAccess } from '~/lib/account/access'
 import { copyText } from '~/lib/place/clipboard'
-import { visitShare } from '~/lib/place/shareVisit'
+import { visitShare, withLink } from '~/lib/place/shareVisit'
+import { visitLink } from '~/lib/place/visitLink'
 import { useCardData } from '~/lib/place/useCardData'
+import { useConnectivityStore } from '~/stores/connectivity'
 import { useUiStore } from '~/stores/ui'
 
 const props = defineProps<{ placeId?: string; layerKey?: string }>()
@@ -19,16 +22,19 @@ const emit = defineEmits<{ close: [] }>()
 
 const id = computed(() => props.placeId ?? props.layerKey ?? '')
 const uid = useId()
-const { share, config, log } = useServices()
+const { share, config, log, clock } = useServices()
+const connectivity = useConnectivityStore()
 const access = useAccountAccess()
 const ui = useUiStore()
 const data = useCardData(() => id.value)
 
 const text = ref('')
 const title = ref('')
-const url = ref('')
+const placeUrl = ref('')
 const ready = ref(false)
 const busy = ref(false)
+/** What Share is waiting for: the photo to be sent, or the address of the visit's page. */
+const waiting = ref<'photo' | 'link' | null>(null)
 
 // ---- the photo: one of those the person added on the latest day they added any, as long as this phone has it ----
 interface Picture {
@@ -76,10 +82,11 @@ function choose(pid: string): void {
 }
 
 // ---- the words: made once, when the place has been read; from then on they are the person's ----
-async function ownComment(): Promise<string | null> {
-  if (access.comments === null) return null
+const comment = shallowRef<{ clientId: string; text: string } | null>(null)
+async function ownComment(): Promise<void> {
+  if (access.comments === null) return
   const rows = await access.comments.forPlace(id.value)
-  return rows.find((r) => r.state !== 'failed' && !NOT_USED.includes(r.serverState ?? ''))?.text ?? null
+  comment.value = rows.find((r) => r.state !== 'failed' && !NOT_USED.includes(r.serverState ?? '')) ?? null
 }
 let made = false
 watch(
@@ -87,17 +94,16 @@ watch(
   async (m) => {
     if (m === null || made) return
     made = true
-    let comment: string | null = null
     try {
-      comment = await ownComment()
+      await ownComment()
       await loadPictures()
     } catch (e) {
       log.warn('share', 'the comment or the photos of a visit could not be read', { error: e instanceof Error ? e.name : 'error' })
     }
-    const s = visitShare({ model: m, at: data.target.value, today: data.today.value, comment, websiteUrl: config.websiteUrl })
+    const s = visitShare({ model: m, at: data.target.value, today: data.today.value, comment: comment.value?.text ?? null, websiteUrl: config.websiteUrl })
     text.value = s.text
     title.value = s.title
-    url.value = s.url
+    placeUrl.value = s.placeUrl
     ready.value = true
   },
   { immediate: true },
@@ -115,24 +121,49 @@ watch([text, ready], async () => {
 // "Your visit is saved", with its own Share, has said what it had to: it would lie over the button here.
 for (const x of ui.toasts.filter((y) => y.text === t('visit.sent'))) ui.dismissToast(x.id)
 
-const nothing = computed(() => text.value.trim() === '' && chosen.value === null)
+/** The visit can have a page of its own: signed in, with a connection. */
+const canLink = computed(() => access.signedIn.value && access.api !== null && connectivity.online)
+/** What the link shows, and to whom: said before it is made. */
+const linkText = computed(() => {
+  if (!canLink.value) return t('share.link_place')
+  if (chosen.value !== null) return comment.value !== null ? t('share.link_both') : t('share.link_photo')
+  return comment.value !== null ? t('share.link_comment') : t('share.link')
+})
+const goText = computed(() => (waiting.value === 'photo' ? t('share.sending_photo') : waiting.value === 'link' ? t('share.making') : t('share.go')))
 
 async function go(): Promise<void> {
-  if (busy.value || nothing.value) return
+  if (busy.value) return
   busy.value = true
   try {
-    const all = text.value.trim()
+    const picture = pictures.value.find((p) => p.id === chosen.value) ?? null
+    const link = await visitLink(
+      {
+        signedIn: () => access.signedIn.value,
+        online: () => connectivity.online,
+        api: access.api,
+        photos: access.photos,
+        send: () => access.sync.trigger('enqueue'),
+        now: () => clock.now(),
+        sleep: (ms) => new Promise((done) => clock.after(ms, done)),
+        onStep: (step) => (waiting.value = step),
+        gone: () => gone,
+      },
+      { placeId: id.value, day: data.model.value?.visited?.on ?? data.today.value, photo: picture?.id ?? null, comment: comment.value?.clientId ?? null },
+    )
+    if (gone) return
+    const words = text.value.trim()
+    const mine = 'url' in link
+    const url = mine ? link.url : placeUrl.value
+    const all = withLink(words, url)
     await copyText(all)
-    const picture = pictures.value.find((p) => p.id === chosen.value)?.data
-    // With a picture the address stays in the words. Alone it goes as an address, which is what gets a preview.
-    const linkOnly = picture === undefined && all.endsWith(url.value)
-    const words = linkOnly ? all.slice(0, -url.value.length).trim() : all
+    // The visit's page has the photo, and gives the post its preview. Without that page the photo itself goes, and the
+    // address with the words: an app shown a picture makes no preview.
+    const alone = !mine && picture !== null
     const r = await share.share({
       title: title.value,
-      ...(words !== '' ? { text: words } : {}),
-      ...(linkOnly ? { url: url.value } : {}),
-      ...(picture !== undefined ? { picture } : {}),
+      ...(alone ? { text: all, picture: picture.data } : { ...(words !== '' ? { text: words } : {}), url }),
     })
+    if (!mine && canLink.value) ui.toast(t('share.place_only'))
     if (r === 'shared') emit('close')
     else if (r === 'unsupported') ui.toast((await copyText(all)) ? t('share.copied') : t('share.failed'))
   } catch (e) {
@@ -140,6 +171,7 @@ async function go(): Promise<void> {
     ui.toast(t('share.failed'))
   } finally {
     busy.value = false
+    waiting.value = null
   }
 }
 </script>
@@ -159,10 +191,11 @@ async function go(): Promise<void> {
         <p class="hint" data-testid="share-photo-hint">{{ pictures.length > 1 ? t('share.photo_choose') : t('share.photo_single') }}</p>
       </template>
       <label class="label" :for="`${uid}-text`">{{ t('share.label') }}</label>
-      <textarea :id="`${uid}-text`" ref="box" v-model="text" class="text" rows="8" dir="auto" :aria-describedby="`${uid}-facebook`" data-testid="share-text" />
+      <textarea :id="`${uid}-text`" ref="box" v-model="text" class="text" rows="8" dir="auto" :aria-describedby="`${uid}-link ${uid}-facebook`" data-testid="share-text" />
+      <p :id="`${uid}-link`" class="hint" data-testid="share-link">{{ linkText }}</p>
       <p :id="`${uid}-facebook`" class="hint" data-testid="share-facebook">{{ t('share.facebook') }}</p>
       <div class="foot">
-        <button type="submit" class="primary" data-testid="share-go" :disabled="busy || nothing">{{ t('share.go') }}</button>
+        <button type="submit" class="primary" data-testid="share-go" :disabled="busy" aria-live="polite">{{ goText }}</button>
       </div>
     </form>
   </FullLayer>

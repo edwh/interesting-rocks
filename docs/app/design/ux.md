@@ -990,8 +990,8 @@ to act. Opened by a pin, a list row, a link, a search result or a notification.
 Once visited, the two rows of buttons are these, and Hide is gone:
 
 ```
- [ v Visited 5 Dec 2026 v ] [ Share    ]  <- opens the date and Remove
- [ Add photos or a comment             ]
+ v Visited 5 Dec 2026
+ [ Edit my visit ]  [ Share            ]
  [ Directions   420 yd north-east      ]
 ```
 
@@ -999,7 +999,7 @@ Once visited, the two rows of buttons are these, and Hide is gone:
 "Too many options", "More info links to same place as source, so no need for that"). They stand under the name, before
 the photo, so they show without scrolling on every phone, photo or not. At most four show at once, and what is seldom
 wanted is a quiet link at the end of the card, or is not there: Directions is one button that also says how far and
-which way, Change date and Remove are behind the date itself, Want to visit goes once the place is visited (unless it is
+which way, the date and Remove are in Edit my visit (S-12b), Want to visit goes once the place is visited (unless it is
 still on the list, so that it can be taken off), and More info is left out when the Source row links to the same page.
 
 D-UX-27 The card opens half-height (about 62 % of the screen) scrolled to the top, the map's pin lifted into the
@@ -1071,9 +1071,7 @@ half height and 42 % at full height. (one-handed use, `WEB-070`)
 | `src.repeat` | {label} ({n}) |
 | `visit.mark` | Mark as visited |
 | `visit.done` | Visited {date} |
-| `visit.edit` | Change the date or remove this visit |
-| `visit.more` | Add photos or a comment |
-| `visit.more_info` | Add more info |
+| `visit.edit` | Edit my visit |
 | `visit.share` | Share |
 | `visit.remove` | Remove this visit |
 | `visit.date_label` | Date of your visit |
@@ -1144,7 +1142,7 @@ It has no Last seen while nothing but the Society's own note speaks for it. The 
 | Last seen | Evidence newest first: the person's own visit (wins when it is the same day or later than the data's), a dated photo, an OSM survey date, else "No dated evidence yet"; " · may have changed since" in `--limited-text` when the year is more than 10 below this year (a 2015 date in 2026) (`WEB-075`). |
 | Source row | Links built from `src`, `wikidata` and the id; repeats collapse to "OpenStreetMap (2)"; internal strings are cleaned at build; anything else is shown as text (`WEB-077`, `BUG-020`). Links open in the system browser. |
 | Recent visits | Words are built from the status record of api.md section 9 (E15, asked for the opened place when online and cached with its date; the phone may also hold the changes feed, data.md and api.md decide). Never names. Shown only when a server address is set. Cached on the phone with its date; when older than a day or offline the line `community.checked` shows. With no cache and no connection only `community.offline` shows. |
-| Mark as visited | One tap marks today (local date) and opens the visit flow over the card (S-12a, decision I-70); no snackbar. Once visited, `visit.more` opens the flow again (`visit.more_info` while the server has photos or comments off), and `visit.share` opens Share your visit (S-29), then or at any later time. At the end of the card, the link `log` ("Couldn't find it, or spotted a problem?") opens the whole Log a visit form (S-12). Tapping the done button, "Visited 5 Dec 2026" with a small arrow, opens a row under it with the date (the phone's own date field, not after today) and `visit.remove`, which removes the visit, with `visit.removed` and Undo (`BUG-019`). Needs the person signed in (decision I-25); signed in it works offline and is also sent in the background. (REQ-09) |
+| Mark as visited | One tap marks today (local date) and opens the visit flow over the card (S-12a, decision I-70); no snackbar. Once visited, a line says "Visited 5 Dec 2026" and there are two buttons: `visit.edit` opens Edit my visit (S-12b), where the date, the photos, the comment and the report are changed and the visit is removed (`visit.removed` with Undo, `BUG-019`), and `visit.share` opens Share your visit (S-29), then or at any later time. At the end of the card, the link `log` ("Couldn't find it, or spotted a problem?") opens the whole Log a visit form (S-12). Needs the person signed in (decision I-25); signed in it works offline and is also sent in the background. (REQ-09) |
 | Want to visit | A toggle (`aria-pressed`), gold border when on, with a snackbar. Signed in only, as Mark as visited. Not shown on a visited place, unless it is on the list. |
 | Signed out (I-25) | Mark as visited, Want to visit and Log a visit stay visible, with `signin_note` under the two buttons. A tap on any of them goes to the sign-in screen (S-14) with the reason; when the person comes back signed in, the mark is made (or Log a visit opens); back without signing in, nothing is written. Marks already on the phone from before the rule are shown as usual, and changing one also asks for sign-in. In a copy with no server address the line is `noserver_note` and the buttons do nothing. |
 | Directions | One button for every way of getting there (Edward, 24 Dec 2026: "Which way and directions - these feel like the same"), with the distance and direction in it when there is a position fix: "Directions 420 yd north-east". It opens Which way? (S-10), whose button "Open maps app" gives a `geo:` link to the phone's maps app with the place's position and name (`dir_none` when there is none). The card stays underneath. |
@@ -1569,6 +1567,45 @@ but "Carry on".
 | `skip` | Skip |
 | `sent` | Thanks. Your visit is saved. |
 
+## S-12b. Edit my visit (full-height layer) (REQ-08, REQ-09, REQ-22; decision I-76)
+
+**Purpose.** Change a visit already made, or add to it later (Edward, 28 December 2026: "If I've already visited something I
+should get the option to edit my visit rather than add photos or a comment. Maybe I have photos later or a comment to
+change"). `LAYER.LOG` with `flow: 'edit'`, opened by `card.visit.edit` on the card of a visited place and by the same words in
+Which way?. One page, filled in with what was sent, and one button, Save, always in sight at its foot:
+
+- the date of the visit, in the phone's own date field, never later than today, and `card.visit.remove`, which takes the mark
+  off with Undo and closes the page;
+- Photos (while the server has them on): those of the place the person has sent, each with where it has got to ("Waiting to be
+  checked", say) and its remove button, then the buttons to add more, up to four in all. One refused or taken down is not shown.
+  A photo taken out goes when the page is saved;
+- the comment (while comments are on): the newest one of theirs that stands, ready to change. Emptied, it is taken away;
+- "How did it look?": the rows of S-12 for a place that was found, as the person last answered them. Neither the position
+  check nor its switch is here: the report goes on saying where the person was when they made the visit.
+
+Save sends only what has changed. A report and a comment cannot be changed once sent, so a new one goes and the old one is
+withdrawn or removed; new photos on their own join the report the visit has. Then the page closes with `visit.edit.saved` and
+Share. Left with something changed, it asks `visit.edit.leave_title`; leaving loses the changes and keeps the visit as it was.
+A visit that was shared shows what it says now (server.md section 18).
+
+| key (prefix `visit.edit.`) | text |
+|---|---|
+| `title` | Your visit |
+| `comment` | Your comment |
+| `info` | How did it look? |
+| `save` | Save |
+| `saved` | Your changes are saved. |
+| `leave_title` | Leave without saving? |
+| `leave_body` | You've changed something about this visit. |
+| `leave_drop` | Leave |
+| `leave_back` | Carry on |
+
+Tests:
+- [core unit] a report read back as a draft makes the same report; two drafts are the same whatever the order of what was ticked (CU-DRAFT-28, 29)
+- [app unit] the visit opened to edit is the newest found report of that day, one that says something first, or the kept draft (AU-REPORTS-63, 64)
+- [component] the page filled in; Save with nothing changed sends nothing; a changed condition sends one report as from the same spot and withdraws the old one; the comment changed, and emptied; photos taken out and added; the date; removing; leaving (CT-EDITV-01 to 08)
+- [browser e2e] a visit marked, then edited, and what the server holds after (BE-SHARE-01, BE-COMMENT-01)
+
 ## S-12. Log a visit (full-height layer) (REQ-08, REQ-14)
 
 **Purpose.** Make one report about one place, like a geocacher's log: what happened (required), then anything
@@ -1739,7 +1776,7 @@ what no longer fits and shows `log.cleared` once. Words:
 | `note.over` | {n} too many |
 | `note.warn` | The person who looks after the map reads your note. Don't include names, phone numbers or addresses. |
 | `photo.head` | Photos |
-| `photo.hint` | Add up to four photos of the place. They're checked before anyone else sees them. |
+| `photo.hint` | Add up to four photos of the place. They're checked before they're shown on it. |
 | `photo.take` | Take a photo |
 | `photo.choose` | Choose from your phone |
 | `photo.remove` | Remove this photo |
@@ -1819,7 +1856,7 @@ again when the photo rules change. The tap on "I agree" is the act of agreeing; 
 | key (prefix `photo_agree.`) | text |
 |---|---|
 | `title` | Before your first photo |
-| `check` | Every photo is checked by the person who looks after the map before anyone else sees it. |
+| `check` | Every photo is checked by the person who looks after the map before it's shown on the place. If you share your visit, people with the link can see your photo straight away. |
 | `licence` | If your photo is used, everyone will see it on the place with your name, under the licence "Creative Commons Attribution-ShareAlike 4.0" (CC BY-SA 4.0). |
 | `means` | Anyone can then copy and use it, even to make money, as long as they credit you and share what they make from it under the same licence. This can't be undone for copies already made. |
 | `remove` | You can remove your photo from Interesting Rocks at any time. |
@@ -3446,7 +3483,7 @@ first step of the visit flow (Edward: "Mark as visited above fold, add comment s
  under CC BY-SA 4.0.
 ```
 
-**The way in.** "Mark as visited", and on a visited place "Add photos or a comment" (S-08). Both are for a person who is
+**The way in.** "Mark as visited", and on a visited place "Edit my visit" (S-08, S-12b), where the one written before is in the box. Both are for a person who is
 signed in (I-25). The box is there only while the server's `features.comments` is present. The line `public` shows once the
 credit name is known; before the first comment the agreement asks for it.
 Before the first comment, and whenever the server's agreement version for comments (`COMMENT_AGREEMENT`) rises, Next opens
@@ -3575,7 +3612,8 @@ recruitment method", "Need to be able to share visit later too", "Image where ad
  [ On the verge opposite the inn.                   ]
  [                                                  ]
  [ Found with interesting-rocks.org, a free app... ]
- [ https://interesting-rocks.org/place/...          ]
+ A link to your visit goes at the end. Anyone who has
+ it can see your name, photo and comment.
  Facebook leaves out words sent from other apps, so
  yours are copied too: paste them into your post.
  [ Share ]
@@ -3597,23 +3635,32 @@ note that a visit is saved (S-12a). Not for a place that has left the map, nor f
 | `photo` | Send photo {n} |
 | `photo_single` | Your photo goes with it. Tap it to leave it out. |
 | `photo_choose` | Tap the photo you want to send. |
+| `link` | A link to your visit goes at the end. |
+| `link_both` | A link to your visit goes at the end. Anyone who has it can see your name, photo and comment. |
+| `link_photo` | A link to your visit goes at the end. Anyone who has it can see your name and photo. |
+| `link_comment` | A link to your visit goes at the end. Anyone who has it can see your name and comment. |
+| `link_place` | A link to the place goes at the end. |
 | `facebook` | Facebook leaves out words sent from other apps, so yours are copied too: paste them into your post. |
 | `go` | Share |
+| `sending_photo` | Sending your photo… |
+| `making` | Getting your link… |
+| `place_only` | We couldn't make the page for your visit just now, so the link goes to the place instead. |
 | `copied` | Copied. You can paste it anywhere. |
 | `failed` | This phone couldn't share it. |
 
 | Rule | Value |
 |---|---|
-| The words | `today`, or `on` with the visit's date; where it is, with the National Grid reference worked out from its position (none for a position only roughly known, nor in Ireland); the artist or writer and the date, when known; its about text, at most 500 characters, ended at a sentence; the person's own newest comment on the place, when there is one that was not refused; `society` for a record of the Milestone Society; last `found` with the address of the website's page of the place. The person can change any of it: what is in the box is what goes (`lib/place/shareVisit.ts`). |
-| The photo | Those the person added on the last day they added any, at most four, as long as this phone has them; one goes with the words, the first unless they tap another; a tap on the chosen one leaves it out. It is the prepared copy, which holds no position (photos.md section 2). |
-| Share | Copies the words and opens the phone's own share sheet. With a photo the address stays in the words; with none it goes as the link, so that the post shows the website's preview of the place (server.md, place pages). Shared, the screen closes; cancelled, it stays. Where there is no share sheet it says `copied`. |
+| The words | `today`, or `on` with the visit's date; where it is, with the National Grid reference worked out from its position (none for a position only roughly known, nor in Ireland); the artist or writer and the date, when known; its about text, at most 500 characters, ended at a sentence; the person's own newest comment on the place, when there is one that was not refused; `society` for a record of the Milestone Society; last `found`. The person can change any of it: what is in the box is what goes, with the address put after it (`lib/place/shareVisit.ts`). |
+| The photo | Those the person added on the last day they added any, at most four, as long as this phone has them; one leads the visit's page, the first unless they tap another; a tap on the chosen one leaves it out. |
+| Share | Asks the server for the address of the visit's own page (E54, `lib/place/visitLink.ts`), copies the words with it, and opens the phone's own share sheet with both. The post shows the page's preview, which is the photo. A photo still on the phone is sent first, for up to 45 seconds (`sending_photo`, then `making` on the button), because Facebook reads the preview the moment the address is pasted. Shared, the screen closes; cancelled, it stays. Where there is no share sheet it says `copied`. |
+| Without the visit's page | Signed out or with no connection (`link_place` says so before), or when the server cannot make it (`place_only` says so after), the address is the website's page of the place, and the photo itself goes with the words. |
 | Facebook | It takes a link or a picture from other apps and leaves the words out, as its rules for apps say, so they are on the clipboard and `facebook` says so before the person gets there. |
-| The link | `https://interesting-rocks.org/place/<id>`: the website's page of the place, with its name, what it is, the map, the credit and the two stores' buttons, and a preview picture. On an Android phone with the app it opens the place in the app. |
+| The link | `https://interesting-rocks.org/visit/<key>` (server.md section 18): the photo, whose visit it was, their comment, the condition they found, and the way to the map, the place and the two stores. The same address each time the visit is shared; it shows what the visit says now, and is gone when the visit is removed. |
 
 Tests:
-- [app unit] the words of a visit today and on another day, with and without a place, a comment, a Society record; long text ends at a sentence (AU-SHARE-01 to 05)
-- [component] the photo that goes and leaving it out; what is shared with and without it; the words copied first; cancelled stays open (CT-SHARE-01 to 05)
-- [browser e2e] from Mark as visited to the share sheet, and again later from the card (BE-SHARE-01)
+- [app unit] the words of a visit today and on another day, with and without a place, a comment, a Society record; long text ends at a sentence; the address after them (AU-SHARE-01 to 06); the visit's address, a photo sent first, and why there is none (AU-SHARE-07 to 09)
+- [component] the photo that goes and leaving it out; the visit's page asked for and shared; the place's page and the photo when there is none; the words copied first; cancelled stays open (CT-SHARE-01 to 08)
+- [browser e2e] from Mark as visited to the share sheet and the visit's page as a stranger sees it; the visit edited, shared again and removed, and the page following (BE-SHARE-01)
 
 ## A. Design tokens (REQ-03, REQ-13)
 

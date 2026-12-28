@@ -30,6 +30,26 @@ export function emptyDraft(): ReportDraft {
   return { outcome: null, needs: [], gone: false, details: [], note: '' }
 }
 
+/** The sheet's draft of a report already written, so that the person can change what they said ("Edit my visit"). */
+export function draftOf(r: Partial<Report>): ReportDraft {
+  const d: ReportDraft = { outcome: r.outcome ?? null, needs: [...(r.needs ?? [])], gone: r.gone === true, details: (r.details ?? []).map((x) => ({ ...x })), note: r.note ?? '' }
+  if (r.condition !== undefined) d.condition = r.condition
+  if (r.access !== undefined) d.access = r.access
+  if (r.position !== undefined) d.position = { ...r.position }
+  return d
+}
+
+/** True when two drafts would make the same report: nothing has changed that is worth sending again. */
+export function sameDraft(a: ReportDraft, b: ReportDraft): boolean {
+  const said = (d: ReportDraft): string =>
+    JSON.stringify([
+      d.outcome, d.condition ?? null, [...d.needs].sort(), d.access ?? null, d.gone,
+      d.position === undefined ? null : [d.position.lat, d.position.lon, d.position.method, d.position.accuracyM ?? null],
+      d.details.map((x) => [x.field, cleanText(x.text)]).sort(), cleanText(d.note),
+    ])
+  return said(a) === said(b)
+}
+
 export function allowedParts(outcome: Outcome): readonly PartName[] {
   return PART_MATRIX[outcome]
 }

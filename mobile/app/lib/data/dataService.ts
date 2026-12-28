@@ -57,6 +57,8 @@ export interface DataServiceDeps {
   meteredHint?(): Promise<boolean>
   /** The places were replaced by an update (not the first install, a repair or a rollback): the one notice of ux.md S-19. */
   onUpdated?(n: UpdateNotice): void
+  /** The newer places that came with the app could not be put in, and why; at most once for each reason since the app started. */
+  onBundledFailed?(code: string): void
   /** The phone's own copies of the person's photos: emptied with the user database. */
   photoFiles?: Pick<PhotoFilesPort, 'list' | 'remove'>
 }
@@ -395,7 +397,8 @@ export class DataService {
         await this.installQuietly(() => this.installBundled(bundled, onProgress, false))
       } else {
         // a newer bundle than what is installed: the person keeps using what they have while it installs as an update
-        void this.installBundled(bundled, () => undefined, false).catch((e) => this.d.log.warn('data', 'the bundled update did not install', { error: errText(e) }))
+        this.bundledWaiting = bundled
+        void this.takeBundled()
       }
       if (plan.blocking) active = await this.d.installer.readActive()
     }
@@ -410,6 +413,47 @@ export class DataService {
     if (plan.kind !== 'install' || plan.blocking) await this.removeStrays()
     this.startReconcile()
     return this.opened()
+  }
+
+  /** The places that came with this version of the app, while they are newer than those in use. */
+  private bundledWaiting: Manifest | null = null
+  private bundledRun: Promise<void> | null = null
+  private readonly bundledTold = new Set<string>()
+
+  /**
+   * Puts in the newer places that came with the app, in the background: at start, and again whenever the app comes back to the
+   * screen while they are still not in use. With exploring on the app's process lives for days, so "the next start" could be
+   * a long time after a try that failed: a phone was still on the old places an hour after its update (28 December 2026).
+   */
+  takeBundled(): Promise<void> {
+    const m = this.bundledWaiting
+    if (m === null) return Promise.resolve()
+    this.bundledRun ??= this.tryBundled(m).finally(() => (this.bundledRun = null))
+    return this.bundledRun
+  }
+
+  private async tryBundled(m: Manifest): Promise<void> {
+    const to = m.dataVersion
+    const inUse = (): boolean => this._active?.current.dataVersion === to
+    this.d.log.info('data', 'putting in the newer places that came with the app', { from: this._active?.current.dataVersion ?? '', to })
+    let error = 'the updater was busy with something else'
+    try {
+      if (!inUse()) await this.installBundled(m, () => undefined, false)
+    } catch (e) {
+      error = errText(e)
+      const r = this.updater.lastResult
+      const code = r?.kind === 'Failed' ? r.code : 'unknown'
+      if (!this.bundledTold.has(code)) {
+        this.bundledTold.add(code)
+        this.d.onBundledFailed?.(code)
+      }
+    }
+    if (inUse()) {
+      this.bundledWaiting = null
+      this.d.log.info('data', 'the newer places are in use', { to })
+    } else {
+      this.d.log.warn('data', 'the bundled update did not install', { error, to })
+    }
   }
 
   private async installQuietly(run: () => Promise<void>): Promise<void> {

@@ -18,8 +18,6 @@ withDefaults(
     model: CardModel
     /** How far and which way, or null with no position fix. */
     chip: DistanceChip | null
-    /** Today's local day, the latest a visit can be dated. */
-    today: string
     photoIndex?: number
     /**
      * Marks need an account (I-25): signed out, a line says so above the buttons, which then lead to sign-in; in a copy
@@ -33,21 +31,17 @@ withDefaults(
     added?: 'app' | 'mine' | null
     /** "Hide holy wells": the words of the Hide link while the place's layer is on, else null (no link). */
     hideLabel?: string | null
-    /** "Add photos or a comment": the way back into the visit flow of a visited place. */
-    moreText?: string
   }>(),
-  { photoIndex: 0, marksNote: null, added: null, hideLabel: null, moreText: () => t('card.visit.more') },
+  { photoIndex: 0, marksNote: null, added: null, hideLabel: null },
 )
 const emit = defineEmits<{
   /** Directions: Which way? (S-10), from which the phone's maps app opens. */
   'open-way': [id: string]
   'open-photos': [index: number]
-  /** `date` is empty to remove the visit. */
-  visit: [id: string, date: string]
   /** "Mark as visited": marks today, then the visit flow opens (decision I-70). */
   mark: [id: string]
-  /** "Add photos or a comment" on a place already visited: the visit flow without a new mark. */
-  'visit-more': [id: string]
+  /** "Edit my visit" on a place already visited (S-12b). */
+  'visit-edit': [id: string]
   /** Share your visit (S-29). */
   'share-visit': [id: string]
   want: [id: string, on: boolean]
@@ -75,13 +69,9 @@ const emit = defineEmits<{
       <VisitButton
         :visited-on="model.visited?.on ?? null"
         :visited-text="model.visited?.text ?? null"
-        :today="today"
-        :more-text="moreText"
         :can-share="!model.removed"
         @mark="emit('mark', model.id)"
-        @unmark="emit('visit', model.id, '')"
-        @change-date="emit('visit', model.id, $event)"
-        @more="emit('visit-more', model.id)"
+        @edit="emit('visit-edit', model.id)"
         @share="emit('share-visit', model.id)"
       />
       <WantButton v-if="!model.visited || model.wanted" :on="model.wanted" @toggle="emit('want', model.id, $event)" />

@@ -13,6 +13,8 @@ import type { ReportRow, UserStore } from '@rocks/core/ports'
 import {
   buildReport,
   draftIssues,
+  draftOf,
+  isDraftEmpty,
   newReportId,
   parseLastError,
   reasonWords,
@@ -99,6 +101,13 @@ export type SubmitOutcome =
   /** Not signed in: nothing was written (decision I-25). */
   | { kind: 'needs_signin' }
 
+/** A visit opened to be edited (openEdit). */
+export interface VisitEdit {
+  state: DraftState
+  /** The report the visit has now, or null when this phone holds none (it was marked on another phone, say). */
+  sent: { id: string; report: Partial<Report> } | null
+}
+
 export interface ReportItem {
   id: string
   kind: 'draft' | 'report'
@@ -170,6 +179,33 @@ export class ReportsService {
     const have = await this.drafts.get(place.id, await this.draftViewer())
     if (have !== null) return have
     return newDraftState({ id: newReportId(await this.correctedNow(), this.d.rand), place, day: today, nowMs: this.d.clock.now(), account: this.writer() })
+  }
+
+  /**
+   * "Edit my visit" (ux.md S-12b): the visit as it stands, for the person to change. The draft is the one kept for the place, if
+   * there is one, else a new one that says what their report of that day said. `sent` is that report: the newest found one of the
+   * day this phone has, one that says something before one that only says the place was found.
+   */
+  async openEdit(place: ReportPlace, day: string): Promise<VisitEdit> {
+    const rows = await this.d.user.listReports({ placeId: place.id, limit: 50, account: this.viewer() })
+    let sent: VisitEdit['sent'] = null
+    for (const row of [...rows].sort((a, b) => b.createdAt - a.createdAt)) {
+      if (!['queued', 'sending', 'sent'].includes(row.state)) continue
+      let report: Partial<Report>
+      try {
+        report = JSON.parse(row.body) as Partial<Report>
+      } catch {
+        continue
+      }
+      if (report.outcome !== 'found' || report.day !== day) continue
+      const says = !isDraftEmpty({ ...draftOf(report), outcome: null })
+      if (sent === null || says) sent = { id: row.clientId, report }
+      if (says) break
+    }
+    const have = await this.drafts.get(place.id, await this.draftViewer())
+    if (have !== null) return { state: have, sent }
+    const state = newDraftState({ id: await this.newId(), place, day, nowMs: this.d.clock.now(), account: this.writer() })
+    return { state: sent === null ? state : { ...state, draft: draftOf(sent.report) }, sent }
   }
 
   /** The syncId of the account signed in now: drafts are kept, dropped and sent only under it. */

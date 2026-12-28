@@ -12,7 +12,7 @@ import { nativePlatform } from '~/lib/adapters/env'
 import { useAccountAccess } from '~/lib/account/access'
 import { useServices } from '~/composables/useServices'
 import { ReportsService } from '~/lib/reports/service'
-import type { FixChoice, PhotoHandOver, ReportItem } from '~/lib/reports/service'
+import type { FixChoice, PhotoHandOver, ReportItem, VisitEdit } from '~/lib/reports/service'
 import type { DraftState } from '~/lib/reports/drafts'
 import { SuggestionDrafts } from '~/lib/reports/suggestDraft'
 import { useConnectivityStore } from './connectivity'
@@ -190,6 +190,7 @@ export const useReportsStore = defineStore('reports', () => {
   }
 
   const openDraft = (place: ReportPlace, today?: string): Promise<DraftState> => need().openDraft(place, today ?? todayLocal(clock))
+  const openEdit = (place: ReportPlace, day: string): Promise<VisitEdit> => need().openEdit(place, day)
   const saveDraft = async (s: DraftState, entered: boolean): Promise<void> => {
     await need().saveDraft(s, entered)
   }
@@ -227,7 +228,7 @@ export const useReportsStore = defineStore('reports', () => {
 
   return {
     items, loaded, checking, newsAt, community, waiting, waitingToSend, hasFailed, sent,
-    service, start, refresh, refreshNews, watchPlace, sendNow, withdraw, remove, openDraft, saveDraft, dropDraft, submit, newId, attempt, forPlace, sendFix, setSendFix,
+    service, start, refresh, refreshNews, watchPlace, sendNow, withdraw, remove, openDraft, openEdit, saveDraft, dropDraft, submit, newId, attempt, forPlace, sendFix, setSendFix,
     suggester, suggestDrafts,
   }
 })

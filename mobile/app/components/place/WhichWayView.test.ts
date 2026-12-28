@@ -104,7 +104,7 @@ describe('WhichWayView', () => {
     expect(live.text()).toBe('Sheepfold at Rydal is 420 yd away, to the north-east.')
   })
 
-  it('CT-WAY-09 on arrival Mark as visited is the one primary button; once visited, the way back into the visit takes its place, in the words of the card (I-70) [REQ-08][REQ-06]', async () => {
+  it('CT-WAY-09 on arrival Mark as visited is the one primary button; once visited, Edit my visit takes its place, as on the card (I-70, I-76) [REQ-08][REQ-06]', async () => {
     const at = { lat: PLACE.lat5 / 1e5, lon: PLACE.lon5 / 1e5, accuracyM: 6 }
     const w = show({ fix: at }, { canLog: true })
     expect(w.find('[data-testid=way-log]').exists()).toBe(false)
@@ -114,11 +114,10 @@ describe('WhichWayView', () => {
     expect(w.emitted('visit')).toHaveLength(1)
     const done = show({ fix: at }, { canLog: true, visited: true })
     const log = done.get('[data-testid=way-log]')
-    expect(log.text()).toBe(t('card.visit.more'))
+    expect(log.text()).toBe(t('card.visit.edit'))
     expect(log.classes()).toContain('primary')
     await log.trigger('click')
     expect(done.emitted('log')).toHaveLength(1)
-    expect(show({ fix: at }, { canLog: true, visited: true, moreText: t('card.visit.more_info') }).get('[data-testid=way-log]').text()).toBe(t('card.visit.more_info'))
     expect(show({}, { canLog: true }).find('[data-testid=way-log]').exists()).toBe(false)
   })
 

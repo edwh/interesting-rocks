@@ -31,8 +31,8 @@ out under the writer's name, so nobody else's words may be put in it.
 ## 2. The person's side
 
 1. **Where a comment is added.** In the visit flow (ux.md S-12a), in its first step beside the photos: "Mark as visited", or
-   on a visited place "Add photos or a comment" (Edward, 28 December 2026: "add comment should be part of that"; decision
-   I-71). Until then it was a button of its own at the foot of the card's Comments section and a screen of its own
+   on a visited place "Edit my visit" (S-12b), where the newest one stands ready to be changed: the new one is sent and the
+   old one removed (Edward, 28 December 2026: "add comment should be part of that"; decisions I-71 and I-76). Until then it was a button of its own at the foot of the card's Comments section and a screen of its own
    (`LAYER.COMMENT`). Not for a proposal (it is not public), not for a place that has left the map, not on the website.
    While the server's `features.comments` is absent there is no box and no section (comments already on the phone stay,
    section 3.1, and are still listed in My reports).

@@ -3,11 +3,12 @@
 // in the user database, so nothing written is lost when the layer closes, the app stops or the person is signed out), keeps
 // it as it changes, works out presence from the latest fix, adds the fix itself to a found or not-found report unless the
 // person switched that off (decision I-31, REQ-14), and sends with one tap
-// through the reports store. Signed out, the report is saved and the person is asked to sign in (requireSignIn); with no
+// through the reports store. With `flow: 'edit'` it is "Edit my visit" (S-12b): the visit's day, photos, comment and report on one
+// page, already filled in, and Save sends only what has changed. Signed out, the report is saved and the person is asked to sign in (requireSignIn); with no
 // connection or no server it is saved and sent later by the sync engine. Opened by lib/reports/openLog.ts.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { LAYER } from '@rocks/core/nav'
-import { todayLocal } from '@rocks/core/places'
+import { isValidVisitDay, todayLocal } from '@rocks/core/places'
 import { derivePresence, reportFix, type PresenceFix } from '@rocks/core/reports'
 import { t } from '@rocks/core/text'
 import type { Presence, ReportFix } from '@rocks/core/api'
@@ -16,9 +17,10 @@ import { useServices } from '~/composables/useServices'
 import { useAccountAccess } from '~/lib/account/access'
 import { useCardData } from '~/lib/place/useCardData'
 import type { DraftState, KeptDraftPhoto } from '~/lib/reports/drafts'
+import type { SubmitOutcome, VisitEdit } from '~/lib/reports/service'
 import { afterSubmit, proposePosition, type Proposed } from '~/lib/reports/logFlow'
-import { isEntered } from '~/lib/reports/logModel'
-import { registerLogGuard, type LogPlace } from '~/lib/reports/openLog'
+import { dateBounds, isEntered } from '~/lib/reports/logModel'
+import { leaveEditSpec, registerLogGuard, type LogPlace } from '~/lib/reports/openLog'
 import { discardCommentSpec } from '~/lib/comments/addComment'
 import { useAddComment } from '~/lib/comments/useAddComment'
 import { useConnectivityStore } from '~/stores/connectivity'
@@ -31,17 +33,20 @@ import { discardGuard, useUiStore, type DialogAnswer } from '~/stores/ui'
 import LogVisitForm from './LogVisitForm.vue'
 import CommentField from '~/components/comments/CommentField.vue'
 import LogPhotos from '~/components/photos/LogPhotos.vue'
-import type { PhotoAgreement } from '@rocks/core/photos'
+import { photoStatus, type PhotoAgreement } from '@rocks/core/photos'
 import { photoFileName, type CaptureSource } from '@rocks/core/ports'
 import { capturePhoto, type DraftPhoto } from '~/lib/photos/captureFlow'
 import { MAX_LOG_PHOTOS, ensureAgreement, handOverPhotos, keptAgreement, photoLine, type LogPhotoView } from '~/lib/photos/logPhotos'
 import type { PhotoHandOver } from '~/lib/reports/service'
 import { fmtDate } from '@rocks/core/format'
-import { setOutcome } from '@rocks/core/reports'
+import { draftOf, emptyDraft, sameDraft, setOutcome } from '@rocks/core/reports'
 import Icon from '~/components/ui/Icon.vue'
 
-const props = defineProps<{ placeId?: string; layerKey?: string; origin?: 'sheet' | 'notification'; place?: LogPlace; flow?: 'report' | 'visit' }>()
+const props = defineProps<{ placeId?: string; layerKey?: string; origin?: 'sheet' | 'notification'; place?: LogPlace; flow?: 'report' | 'visit' | 'edit' }>()
 const emit = defineEmits<{ close: [] }>()
+
+/** What the server says of a photo that shows nowhere. */
+const NOT_USED = ['rejected', 'taken_down', 'removed', 'expired']
 
 const id = computed(() => props.placeId ?? props.layerKey ?? '')
 const { clock, log, alerts, prefs, capture, photoFiles } = useServices()
@@ -86,8 +91,15 @@ async function open(p: LogPlace): Promise<void> {
     await reports.start()
     const { approx: _approx, ...snap } = p
     void _approx
-    const opened = await reports.openDraft(snap, today.value)
-    state.value = visit.value ? asVisit(opened) : opened
+    if (editing.value) {
+      const e = await reports.openEdit(snap, visitDay())
+      sent.value = e.sent
+      state.value = asVisit(e.state)
+      await Promise.all([loadOwnPhotos(), comment.edit(p.id)])
+    } else {
+      const opened = await reports.openDraft(snap, today.value)
+      state.value = visit.value ? asVisit(opened) : opened
+    }
     await restorePhotos()
     await loadSendFix()
   } catch (e) {
@@ -112,7 +124,9 @@ function persist(): Promise<void> {
   const s = state.value
   if (s === null || finished) return Promise.resolve()
   const kept = withPhotos(s)
-  return keep(() => reports.saveDraft(kept, isEntered(kept.draft) || (kept.photos?.length ?? 0) > 0))
+  const photos = (kept.photos?.length ?? 0) > 0
+  // An edit is kept only for the sake of its new photos, whose files have to be named: the rest is as it was sent.
+  return keep(() => reports.saveDraft(kept, photos || (!editing.value && isEntered(kept.draft))))
 }
 const entered = (): boolean => !finished && state.value !== null && (isEntered(state.value.draft) || draftPhotos.value.length > 0)
 
@@ -172,7 +186,7 @@ function openAgreement(): Promise<PhotoAgreement | null> {
 async function addPhoto(source: CaptureSource): Promise<void> {
   const s = state.value
   if (s === null || capturing.value) return
-  if (draftPhotos.value.length >= MAX_LOG_PHOTOS) {
+  if (ownPhotos.value.length + draftPhotos.value.length >= MAX_LOG_PHOTOS) {
     tooMany.value = true
     return
   }
@@ -219,6 +233,13 @@ function dropPhotoUrl(pid: string): void {
   photoUrls.delete(pid)
 }
 function removePhoto(pid: string): void {
+  if (ownPhotos.value.some((p) => p.id === pid)) {
+    // One already sent: it goes when the person saves.
+    takenOut.value = [...takenOut.value, pid]
+    ownPhotos.value = ownPhotos.value.filter((p) => p.id !== pid)
+    tooMany.value = false
+    return
+  }
   dropPhotoUrl(pid)
   draftPhotos.value = draftPhotos.value.filter((p) => p.id !== pid)
   tooMany.value = false
@@ -228,6 +249,24 @@ function removePhoto(pid: string): void {
 function setPhotoSend(pid: string, on: boolean): void {
   draftPhotos.value = draftPhotos.value.map((p) => (p.id === pid ? { ...p, send: on } : p))
   void persist()
+}
+
+// ---- the photos the visit already has (S-12b) ----
+const ownPhotos = shallowRef<LogPhotoView[]>([])
+/** The ids of those the person has taken out since the page opened. */
+const takenOut = ref<string[]>([])
+async function loadOwnPhotos(): Promise<void> {
+  const photos = access.photos
+  if (photos === null || !photosOn.value) return
+  const rows = (await photos.mine({ placeId: id.value })).filter((r) => r.state !== 'failed' && !NOT_USED.includes(r.serverState ?? ''))
+  const out: LogPhotoView[] = []
+  for (const r of rows.slice(0, MAX_LOG_PHOTOS)) {
+    const d = await photos.picture(r).catch(() => null)
+    if (d !== null && canMakeUrls()) photoUrls.set(r.clientId, URL.createObjectURL(d instanceof Blob ? d : new Blob([await d.arrayBuffer()])))
+    const word = photoStatus(r)?.word
+    out.push({ id: r.clientId, src: photoUrls.get(r.clientId) ?? null, line: word === undefined ? '' : t(word.key, word.params), hasPos: false, send: false })
+  }
+  ownPhotos.value = out.reverse()
 }
 
 /**
@@ -356,19 +395,54 @@ function pick(): void {
 // (while pick mode is open this layer steps aside: hidden by the layer host, the map let go by useModalFocus; review 7)
 
 // ---- the visit flow (decision I-70): Mark as visited, then photos and a comment, then more info, each with Skip ----
-const visit = computed(() => props.flow === 'visit')
+const editing = computed(() => props.flow === 'edit')
+const visit = computed(() => props.flow === 'visit' || editing.value)
 /** The comment written with the visit (ux.md S-27): saved when the person goes on, in its own outbox, not in the report. */
 const comment = useAddComment(() => {
   const p = place.value
   return p === null ? null : { id: p.id, layer: p.layer, name: p.name, pos: p.pos }
 })
-const unsaidComment = (): boolean => visit.value && !finished && comment.on.value && comment.typed.value
+const unsaidComment = (): boolean => visit.value && !editing.value && !finished && comment.on.value && comment.typed.value
 /** The visit's day: the mark's, else today. */
 const visitDay = (): string => marks.visited.get(id.value)?.on ?? today.value
 /** The draft as the visit flow sends it: found, on the mark's day; "also mark it visited" is not needed. */
 function asVisit(s: DraftState): DraftState {
   const draft = s.draft.outcome === 'found' ? s.draft : setOutcome(s.draft, 'found').draft
   return { ...s, draft, day: visitDay(), alsoVisited: false }
+}
+/** The report the visit has now, as this phone sent it; null for none here. */
+const sent = shallowRef<VisitEdit['sent']>(null)
+/** What the visit said when the page was opened. */
+const before = computed(() => (sent.value === null ? setOutcome(emptyDraft(), 'found').draft : draftOf(sent.value.report)))
+/** The person has changed the report's part of the visit, or its day (a report cannot be of a visit over a year ago). */
+const reportChanged = (s: DraftState): boolean =>
+  !sameDraft(s.draft, before.value) || (sent.value !== null && s.day !== sent.value.report.day && s.day >= dateBounds(today.value).min)
+/** Something on the edit page is not saved yet. */
+const edited = (): boolean => {
+  const s = state.value
+  if (!editing.value || finished || s === null) return false
+  return comment.changed.value || takenOut.value.length > 0 || draftPhotos.value.length > 0 || s.day !== visitDay() || reportChanged(s)
+}
+function pickDay(e: Event): void {
+  const v = (e.target as HTMLInputElement).value
+  const s = state.value
+  if (s !== null && isValidVisitDay(v, today.value)) onChange({ ...s, day: v })
+}
+/** "Remove this visit": the mark comes off, with Undo, and the page closes. */
+async function removeVisit(): Promise<void> {
+  const was = marks.visited.get(id.value)
+  if (!(await marks.clearVisited(id.value))) return
+  await throwAway()
+  emit('close')
+  ui.toast(t('card.visit.removed'), { label: t('card.visit.undo'), run: () => void (was && marks.markVisited(was.snap, was.on)) })
+}
+/** The page is left without saving: its new photos and its kept draft go. */
+async function throwAway(): Promise<void> {
+  finished = true
+  await keep(async () => {
+    await forgetPhotoFiles()
+    await reports.dropDraft(id.value)
+  })
 }
 const step = ref<'first' | 'info'>('first')
 /** The step shown: photos and a comment only while the server has one of them on. */
@@ -464,8 +538,60 @@ async function onSend(): Promise<void> {
   }
 }
 
+/**
+ * Save on the edit page: only what has changed is sent. The comment goes first, because it may have to be put right or agreed
+ * to, and the person stays while it cannot be saved. A report cannot be changed once sent, so a new one takes its place and
+ * the old one is withdrawn; it says where the person was as the old one did, since that is still when they were there. New
+ * photos on their own are handed over under the report the visit has.
+ */
+async function onSave(): Promise<void> {
+  const s = state.value
+  const pl = place.value
+  if (s === null || pl === null || busy.value) return
+  busy.value = true
+  error.value = null
+  try {
+    if (!(await comment.send())) return
+    await saving
+    for (const pid of takenOut.value) await access.photos?.remove(pid)
+    takenOut.value = []
+    if (s.day !== visitDay()) await marks.markVisited({ placeId: pl.id, name: pl.name, layer: pl.layer, lat5: Math.round(pl.pos[0] * 1e5), lon5: Math.round(pl.pos[1] * 1e5) }, s.day)
+    const old = sent.value
+    const atSave = withPhotos(s)
+    const photos = (atSave.photos?.length ?? 0) > 0
+    let r: SubmitOutcome | null = null
+    if (reportChanged(s) || (photos && old === null)) {
+      const same = old !== null && old.report.day === s.day
+      const was: Presence = same && old.report.presence !== undefined ? old.report.presence : { band: 'unknown' }
+      r = await reports.submit(atSave, was, { fix: same ? (old.report.fix ?? null) : null, sendFix: true }, photoHandOver)
+      if (old !== null && (r.kind === 'sent' || r.kind === 'saved')) await reports.withdraw(old.id)
+    } else if (photos && old !== null) {
+      r = await reports.submit({ ...atSave, id: await reports.newId(), photosOf: old.id }, { band: 'unknown' }, { fix: null, sendFix: false }, photoHandOver)
+    }
+    const act = r === null ? null : afterSubmit(r)
+    if (act !== null && !act.close) {
+      error.value = act.error
+      return
+    }
+    forgetSheetPhotos()
+    if (r === null) await throwAway()
+    finished = true
+    emit('close')
+    ui.toast(r !== null && r.kind !== 'sent' && act?.toast ? act.toast : t('visit.edit.saved'), { label: t('card.visit.share'), run: shareVisit })
+  } catch (e) {
+    log.warn('reports', 'the visit could not be changed', { error: String(e) })
+    error.value = t('error.unknown')
+  } finally {
+    busy.value = false
+  }
+}
+
 // ---- closing ----
 function answered(a: DialogAnswer): void {
+  if (editing.value) {
+    if (a === 'confirm') void throwAway()
+    return
+  }
   if (a === 'confirm') ui.toast(t('log.draft_kept'))
   else if (a === 'third') void keep(async () => {
     await forgetPhotoFiles()
@@ -475,6 +601,12 @@ function answered(a: DialogAnswer): void {
 async function onClose(): Promise<void> {
   // The visit flow is sent however it is left, so every visit reaches the server (decision I-70). A comment is the person's
   // own words for everyone to read: one not sent yet is never sent by leaving, nor lost without a question.
+  if (editing.value) {
+    if (edited() && (await ui.confirm(leaveEditSpec())) !== 'confirm') return
+    await throwAway()
+    emit('close')
+    return
+  }
   if (visit.value) {
     if (unsaidComment() && (await ui.confirm(discardCommentSpec())) !== 'confirm') return
     await onSend()
@@ -493,9 +625,9 @@ async function onClose(): Promise<void> {
 let unguard: (() => void) | null = null
 onMounted(() => {
   unguard = registerLogGuard(id.value, {
-    entered: () => (visit.value ? unsaidComment() : entered()),
+    entered: () => (editing.value ? edited() : visit.value ? unsaidComment() : entered()),
     answer: (a) => {
-      if (!visit.value) answered(a)
+      if (editing.value || !visit.value) answered(a)
     },
   })
   void watchPosition(false)
@@ -503,15 +635,42 @@ onMounted(() => {
 onBeforeUnmount(() => {
   unguard?.()
   // Left by Back or by the layer stack: the visit still goes (onSend reads only what this closure holds).
-  if (visit.value && !finished && !busy.value && state.value !== null) void onSend()
+  if (visit.value && !editing.value && !finished && !busy.value && state.value !== null) void onSend()
   for (const pid of [...photoUrls.keys()]) dropPhotoUrl(pid)
   if (startedHere) location.stop()
 })
 </script>
 
 <template>
-  <FullLayer :title="visit ? t('visit.title') : t('log.title')" testid="log" @close="onClose">
-    <section v-if="visit && state && place && shownStep === 'first'" ref="firstStep" class="vstep" data-testid="visit-first">
+  <FullLayer :title="editing ? t('visit.edit.title') : visit ? t('visit.title') : t('log.title')" testid="log" @close="onClose">
+    <section v-if="editing && state && place" class="vstep edit" data-testid="visit-edit">
+      <p class="name" data-testid="log-name">{{ place.name }}</p>
+      <div class="when">
+        <label class="day">
+          <span>{{ t('card.visit.date_label') }}</span>
+          <input type="date" data-testid="card-visit-date" :value="state.day" :max="today" @change="pickDay" />
+        </label>
+        <button type="button" class="link" data-testid="card-visit-remove" @click="removeVisit">{{ t('card.visit.remove') }}</button>
+      </div>
+      <h3 v-if="photosOn" class="step">{{ t('log.photo.head') }}</h3>
+      <LogPhotos
+        v-if="photosOn"
+        :photos="[...ownPhotos, ...photoViews]"
+        :too-many="tooMany"
+        :busy="capturing"
+        no-head
+        @take="addPhoto('camera')"
+        @choose="addPhoto('library')"
+        @remove="removePhoto"
+        @send="setPhotoSend"
+      />
+      <CommentField
+        v-if="comment.on.value"
+        v-model:text="comment.text.value" :credit="comment.credit.value" :short="comment.short.value" :error="comment.error.value"
+        :title="comment.before.value ? t('visit.edit.comment') : t('comment_add.title')"
+      />
+    </section>
+    <section v-else-if="visit && state && place && shownStep === 'first'" ref="firstStep" class="vstep" data-testid="visit-first">
       <p class="name" data-testid="log-name">{{ place.name }}</p>
       <p class="done" role="status" data-testid="visit-done"><Icon name="check" :size="20" /><span>{{ doneText }}</span></p>
       <template v-if="photosOn">
@@ -540,14 +699,14 @@ onBeforeUnmount(() => {
         <button v-else type="button" class="secondary" data-testid="visit-skip" @click="onNext">{{ t('visit.skip') }}</button>
       </div>
     </section>
-    <p v-if="visit && state && place && shownStep === 'info' && step === 'first'" class="done" role="status" data-testid="visit-done">
+    <p v-if="visit && !editing && state && place && shownStep === 'info' && step === 'first'" class="done" role="status" data-testid="visit-done">
       <Icon name="check" :size="20" /><span>{{ doneText }}</span>
     </p>
-    <p v-if="visit && shownStep === 'info' && comment.saved.value" class="done" role="status" data-testid="visit-comment-saved">
+    <p v-if="visit && !editing && shownStep === 'info' && comment.saved.value" class="done" role="status" data-testid="visit-comment-saved">
       <Icon name="check" :size="20" /><span>{{ comment.saved.value }}</span>
     </p>
     <LogVisitForm
-      v-if="state && place && (!visit || shownStep === 'info')"
+      v-if="state && place && (!visit || editing || shownStep === 'info')"
       ref="form"
       :name="place.name"
       :layer-key="place.layer"
@@ -566,12 +725,12 @@ onBeforeUnmount(() => {
       :error="error"
       :position-message="positionMessage"
       @change="onChange"
-      @send="onSend"
+      @send="editing ? onSave() : onSend()"
       @use-mine="useMine"
       @pick="pick"
       @check-position="watchPosition(true)"
       @send-fix="onSendFix"
-      :flow="visit ? 'visit' : 'report'"
+      :flow="editing ? 'edit' : visit ? 'visit' : 'report'"
       :photos-going="draftPhotos.length > 0"
       :comments-on="comment.on.value"
     >
@@ -599,6 +758,14 @@ onBeforeUnmount(() => {
 .done { display: flex; align-items: center; gap: var(--s-2); margin: 0; color: var(--visited); font-weight: 600; }
 .step { margin: var(--s-3) 0 0; font-family: var(--serif); font-size: var(--fs-page-title); font-weight: 600; }
 .pitch { margin: 0; }
+.edit { min-height: 0; }
+.when { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-3); }
+.day { flex: 1 1 10rem; display: flex; flex-direction: column; gap: var(--s-1); font-size: var(--fs-small); color: var(--muted); }
+.day input {
+  font: inherit; font-size: var(--fs-body); min-height: var(--target); padding: 0 var(--s-3); border: 1px solid var(--edge); border-radius: var(--r-ctl);
+  background: var(--panel); color: var(--ink);
+}
+.link { min-height: var(--target); padding: 0 var(--s-2); border: 0; background: transparent; color: var(--open); font: inherit; text-decoration: underline; }
 /* Next stays at the foot of what shows, above the keyboard while a comment is typed. */
 .foot { position: sticky; bottom: 0; margin-top: auto; padding: var(--s-3) 0; border-top: 1px solid var(--rule); background: var(--panel); }
 .primary, .secondary { width: 100%; min-height: var(--target); border-radius: var(--r-ctl); font: inherit; }

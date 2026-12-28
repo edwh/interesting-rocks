@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readFixture } from '../api/fixtures.testkit'
-import { allowedParts, buildNotificationReport, buildReport, draftIssues, emptyDraft, fixWillSend, isDraftEmpty, reportFix, setOutcome, type ReportDraft } from './draft'
+import { allowedParts, buildNotificationReport, buildReport, draftIssues, draftOf, emptyDraft, fixWillSend, isDraftEmpty, reportFix, sameDraft, setOutcome, type ReportDraft } from './draft'
 import { newReportId, reportIdTime } from './id'
 import { derivePresence, type PresenceFix } from './presence'
 import { validateReport } from './validate'
@@ -248,5 +248,35 @@ describe('a place with a very long name (review 2, SL-01)', () => {
     const exact = 'x'.repeat(200)
     const e = buildReport(draft({ outcome: 'found' }), { ...ctx, place: { ...ctx.place, name: exact } }, NOW)
     expect(e.ok && e.report.place.name).toBe(exact)
+  })
+})
+
+describe('a report read back to be changed ("Edit my visit", ux.md S-12b)', () => {
+  const full: ReportDraft = {
+    ...emptyDraft(), outcome: 'found', condition: 'poor', needs: ['vegetation', 'path'], access: 'limited',
+    position: { lat: 51.508, lon: -0.1276, method: 'gps', accuracyM: 8 }, details: [{ field: 'name', text: 'It is spelt with one l.' }], note: 'Behind the hedge.',
+  }
+
+  it('CU-DRAFT-28 the draft of a report makes the same report again, and one of a bare find is bare [REQ-08]', () => {
+    const r = buildReport(full, ctx, NOW)
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    const back = draftOf(r.report)
+    const again = buildReport(back, ctx, NOW)
+    expect(again.ok && again.report).toEqual(r.report)
+    expect(sameDraft(back, full)).toBe(true)
+    expect(draftOf({ outcome: 'found' })).toEqual({ ...emptyDraft(), outcome: 'found' })
+    // its lists are its own: changing the draft leaves the report as it was sent
+    back.needs.push('other')
+    expect(r.report.needs).toHaveLength(2)
+  })
+
+  it('CU-DRAFT-29 two drafts are the same whatever the order things were ticked in and the spaces round the words; each part makes a difference [REQ-08]', () => {
+    expect(sameDraft(full, { ...full, needs: ['path', 'vegetation'], note: ' Behind the hedge. ' })).toBe(true)
+    const others: Partial<ReportDraft>[] = [
+      { condition: 'fair' }, { condition: undefined }, { needs: ['path'] }, { access: undefined }, { gone: true }, { position: undefined },
+      { position: { lat: 51.508, lon: -0.1277, method: 'gps', accuracyM: 8 } }, { details: [] }, { details: [{ field: 'name', text: 'Two of them.' }] }, { note: '' }, { outcome: 'not_found' },
+    ]
+    for (const o of others) expect(sameDraft(full, { ...full, ...o }), JSON.stringify(o)).toBe(false)
   })
 })

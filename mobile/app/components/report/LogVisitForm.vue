@@ -60,8 +60,9 @@ const props = withDefaults(
     /**
      * `visit`: the "Add more info" step after Mark as visited (decision I-70). The visit is found and its day is the mark's,
      * so neither is asked; nothing entered, the one button is Skip, which still sends the visit.
+     * `edit`: the lower part of "Edit my visit" (S-12b), under the date, the photos and the comment; the one button is Save.
      */
-    flow?: 'report' | 'visit'
+    flow?: 'report' | 'visit' | 'edit'
     /** The visit flow has photos to send with it: "Your photos are sent either way". */
     photosGoing?: boolean
     /** Comments are on: the visit flow has asked for one already, so it does not ask for a note as well (ux.md S-12a). */
@@ -197,20 +198,23 @@ const missingText = (f: DetailField): boolean => tried.value && f !== 'position'
 
 // ---- note ----
 /** A note a kept report already has is always shown: it is sent with the visit. Settled as the form opens, not while typing. */
-const noteless = props.flow === 'visit' && props.commentsOn && props.state.draft.note.trim() === ''
+const noteless = props.flow !== 'report' && props.commentsOn && props.state.draft.note.trim() === ''
 const NOTE_MAX = 500
 const noteLeft = computed(() => NOTE_MAX - codePointLength(d.value.note))
 const noteOver = computed(() => noteLeft.value < 0)
 
 // ---- also visited ----
-const visit = computed(() => props.flow === 'visit')
+const visit = computed(() => props.flow !== 'report')
+const editing = computed(() => props.flow === 'edit')
 const offerVisited = computed(() => !visit.value && d.value.outcome === 'found' && !props.alreadyVisited)
 /** The visit flow with nothing added beyond the find: its button is Skip. */
-const skip = computed(() => visit.value && isEmptyBeyondOutcome(d.value))
+const skip = computed(() => props.flow === 'visit' && isEmptyBeyondOutcome(d.value))
 
 /** The visit flow's second step begins here: its heading is read out, and the page is at its top (the button pressed is gone). */
 const stepHead = ref<HTMLElement | null>(null)
-onMounted(() => stepHead.value?.focus({ preventScroll: true }))
+onMounted(() => {
+  if (!editing.value) stepHead.value?.focus({ preventScroll: true })
+})
 
 // ---- send ----
 const hint = computed(() => sendHint(props.send))
@@ -235,8 +239,9 @@ function isEmptyBeyondOutcome(x: ReportDraft): boolean {
 
 <template>
   <div class="log" data-testid="log-form" :data-place="state.place.id">
-    <p class="name" data-testid="log-name">{{ name }}</p>
-    <template v-if="visit">
+    <p v-if="!editing" class="name" data-testid="log-name">{{ name }}</p>
+    <h3 v-if="editing" class="step" data-testid="log-edit-head">{{ t('visit.edit.info') }}</h3>
+    <template v-else-if="visit">
       <h3 ref="stepHead" class="step" tabindex="-1" data-testid="log-visit-head">{{ t('visit.info.head') }}</h3>
       <p class="pitch" data-testid="log-visit-pitch">{{ t('visit.info.pitch') }}</p>
       <p v-if="photosGoing" class="small" data-testid="log-visit-photos-go">{{ t('visit.info.photos_go') }}</p>
@@ -253,7 +258,7 @@ function isEmptyBeyondOutcome(x: ReportDraft): boolean {
     </fieldset>
     <p v-if="cleared" class="warn" role="status" data-testid="log-cleared">{{ t('log.cleared') }}</p>
 
-    <section class="group" data-testid="log-when">
+    <section v-if="!editing" class="group" data-testid="log-when">
       <h3 class="head">{{ t('log.when.head') }}</h3>
       <p class="line">
         <span data-testid="log-day">{{ dayText }}</span>
@@ -399,7 +404,7 @@ function isEmptyBeyondOutcome(x: ReportDraft): boolean {
       </label>
     </template>
 
-    <div class="foot">
+    <div class="foot" :class="{ stay: editing }">
       <p v-if="publicWarn" class="small" data-testid="log-public-warn">{{ t('log.public_warn') }}</p>
       <p v-if="hint.hint" class="small" data-testid="log-hint">{{ t(hint.hint) }}</p>
       <p v-if="error" class="warn" role="alert" data-testid="log-error">{{ error }}</p>
@@ -415,7 +420,7 @@ function isEmptyBeyondOutcome(x: ReportDraft): boolean {
         :aria-disabled="d.outcome === null"
         @click="onSend"
       >
-        {{ busy ? t('log.sending') : t(hint.button) }}
+        {{ busy ? t('log.sending') : editing ? t('visit.edit.save') : t(hint.button) }}
       </button>
     </div>
   </div>
@@ -453,6 +458,8 @@ function isEmptyBeyondOutcome(x: ReportDraft): boolean {
   color: var(--ink); font: inherit;
 }
 .foot { margin-top: var(--s-5); padding-top: var(--s-3); border-top: 1px solid var(--rule); }
+/* On a page this long Save is always in sight. */
+.foot.stay { position: sticky; bottom: 0; padding-bottom: var(--s-3); background: var(--panel); }
 .primary {
   width: 100%; min-height: var(--target); border: 0; border-radius: var(--r-ctl); background: var(--ink); color: var(--panel); font: inherit;
   font-weight: 600;

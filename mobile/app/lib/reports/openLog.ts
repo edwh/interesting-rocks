@@ -5,7 +5,7 @@ import { LAYER } from '@rocks/core/nav'
 import type { ReportPlace } from '@rocks/core/api'
 import { t } from '@rocks/core/text'
 import { discardCommentSpec } from '~/lib/comments/addComment'
-import { discardGuard, type DialogAnswer, type OpenOptions } from '~/stores/ui'
+import { discardGuard, type DialogAnswer, type DialogSpec, type OpenOptions } from '~/stores/ui'
 
 /** What the layer needs of the place: the report's snapshot and whether the map's position is approximate. */
 export interface LogPlace extends ReportPlace {
@@ -39,21 +39,28 @@ export interface LogGate {
   requireSignIn(reason: 'report'): Promise<boolean>
 }
 
-/** The words of the way back into the visit flow: "Add photos or a comment", or "Add more info" while the server has either off. */
-export function visitMoreText(access: { photosOn: { readonly value: boolean }; commentsOn: { readonly value: boolean } }): string {
-  return access.photosOn.value && access.commentsOn.value ? t('card.visit.more') : t('card.visit.more_info')
+/** "Leave without saving?", asked when "Edit my visit" is left with something changed. Its confirm leaves. */
+export function leaveEditSpec(): DialogSpec {
+  return {
+    title: t('visit.edit.leave_title'),
+    body: t('visit.edit.leave_body'),
+    confirmLabel: t('visit.edit.leave_drop'),
+    cancelLabel: t('visit.edit.leave_back'),
+    destructive: true,
+  }
 }
 
 /**
  * Opens Log a visit for a place. `flow: 'visit'` is the steps after "Mark as visited" (decision I-70): photos and a comment,
  * then more info, each with Skip; the report it ends with is sent however it is left, so every visit reaches the server.
+ * `flow: 'edit'` is "Edit my visit" on a place already visited (S-12b): everything on one page, saved with one button.
  * Without it, the whole form with its "What happened?" question. `place` is given by a screen that has it (the card); without it the layer reads it.
  * Signed out, it asks for sign-in before the sheet opens (I-25), so no draft is ever kept for a signed-out person; it
  * opens once they are back signed in, and not at all when they come back without. True when it opened.
  */
 export async function openLogVisit(
   ui: Opener,
-  o: { placeId: string; place?: LogPlace; origin?: 'sheet' | 'notification'; flow?: 'visit' },
+  o: { placeId: string; place?: LogPlace; origin?: 'sheet' | 'notification'; flow?: 'visit' | 'edit' },
   gate: LogGate,
 ): Promise<boolean> {
   if (!gate.canWrite.value && !((await gate.requireSignIn('report')) && gate.canWrite.value)) return false
@@ -62,7 +69,10 @@ export async function openLogVisit(
     key: id,
     props: { placeId: id, place: o.place, origin: o.origin ?? 'sheet', flow: o.flow ?? 'report' },
     guard: () => (guards.get(id)?.entered() === true ? 'confirm' : 'ok'),
-    guardSpec: o.flow === 'visit' ? { dialog: discardCommentSpec() } : discardGuard((a) => guards.get(id)?.answer(a)),
+    guardSpec:
+      o.flow === 'visit' ? { dialog: discardCommentSpec() }
+      : o.flow === 'edit' ? { dialog: leaveEditSpec(), onAnswer: (a) => guards.get(id)?.answer(a) }
+      : discardGuard((a) => guards.get(id)?.answer(a)),
   })
   return true
 }

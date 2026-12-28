@@ -50,6 +50,50 @@ describe('ReportsService.openDraft: one draft per place, one id per report', () 
   })
 })
 
+describe('ReportsService.openEdit: a visit opened to be changed (ux.md S-12b)', () => {
+  const DAY = '2026-12-08'
+  const send = async (h: Harness, n: number, edit: Parameters<typeof ready>[1]): Promise<string> => {
+    const id = `01a25518-8500-7c3a-9d4e-5a1b2c3d4e${60 + n}`
+    h.clock.advance(1000)
+    const s = await ready(h, (d) => {
+      d.id = id
+      d.draft = { outcome: 'found', needs: [], gone: false, details: [], note: '' }
+      edit!(d)
+    })
+    expect((await h.service.submit(s, AT)).kind).toBe('sent')
+    return id
+  }
+
+  it('AU-REPORTS-63 it says what the newest found report of that day said, one that says something before a bare one; not another day\'s, nor one that did not find it, nor a withdrawn one [REQ-08]', async () => {
+    const h = await makeHarness()
+    expect((await h.service.openEdit(PLACE, DAY)).sent).toBeNull()
+    await send(h, 1, (d) => (d.draft.condition = 'good'))
+    const said = await send(h, 2, (d) => (d.draft.condition = 'poor'))
+    await send(h, 3, () => undefined)
+    await send(h, 4, (d) => {
+      d.day = '2026-12-07'
+      d.draft.condition = 'fair'
+    })
+    await send(h, 5, (d) => (d.draft.outcome = 'not_found'))
+    const e = await h.service.openEdit(PLACE, DAY)
+    expect([e.sent?.id, e.sent?.report.presence, e.state.draft.condition, e.state.day]).toEqual([said, AT, 'poor', DAY])
+    expect(e.state.id).not.toBe(said)
+    await h.service.withdraw(said)
+    expect((await h.service.openEdit(PLACE, DAY)).state.draft.condition).toBe('good')
+  })
+
+  it('AU-REPORTS-64 a draft kept for the place is opened as it was left, beside the report it would take the place of [REQ-08]', async () => {
+    const h = await makeHarness()
+    const id = await send(h, 1, (d) => (d.draft.condition = 'good'))
+    const kept = await ready(h, (d) => {
+      d.id = '01a25518-8500-7c3a-9d4e-5a1b2c3d4e99'
+      d.draft.condition = 'poor'
+    })
+    const e = await h.service.openEdit(PLACE, DAY)
+    expect([e.state.id, e.state.draft.condition, e.sent?.id, e.sent?.report.condition]).toEqual([kept.id, 'poor', id, 'good'])
+  })
+})
+
 describe('ReportsService.submit: the one tap of the sheet', () => {
   it('AU-REPORTS-02 signed in and online: written to the outbox, sent once, draft gone, outcome sent [REQ-08]', async () => {
     const h = await makeHarness()

@@ -1489,6 +1489,9 @@ Invariants:
    (`healthyStarts` goes 0 to 1 and `cleanup` then drops `previous`).
 5. Switching is immediate: it takes well under a second and the app shows a short "Map data updated"
    notice (`ux.md`); there is no "apply at next start" mode.
+   The bundled places of an updated app are put in the same way, at start; when that fails they are tried again each time the
+   app comes back to the screen, not only at the next start, because with exploring on the process can live for days (seen on
+   28 December 2026). Too little room on the phone is told once (`data.failed_no_space`).
 
 **When it may download (D-DATA-26).** The check is automatic at cold start and after resuming from the
 background if 24 hours have passed; there is no background job (no WorkManager, no extra permission).

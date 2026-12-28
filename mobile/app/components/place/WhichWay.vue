@@ -12,7 +12,7 @@ import { copyText } from '~/lib/place/clipboard'
 import { useCardData } from '~/lib/place/useCardData'
 import { WayThrottle, wayView } from '~/lib/place/way'
 import { useAccountAccess } from '~/lib/account/access'
-import { openLogVisit, visitMoreText } from '~/lib/reports/openLog'
+import { openLogVisit } from '~/lib/reports/openLog'
 import type { WayView } from '~/lib/place/way'
 import { useLocationStore } from '~/stores/location'
 import { useMarksStore } from '~/stores/marks'
@@ -153,16 +153,16 @@ function run(f: (p: ActionPlace) => unknown): void {
 }
 
 // On arrival, "Mark as visited" is the first button (ux.md S-10, decision I-70): it marks today and opens the visit flow over
-// this layer, which closes back to it. Already visited, "Add photos or a comment" opens the flow alone.
-function visitFlow(): void {
+// this layer, which closes back to it. Already visited, "Edit my visit" opens the visit to be changed (S-12b).
+function visitFlow(flow: 'visit' | 'edit' = 'visit'): void {
   const target = data.target.value
   if (target === null) {
-    void openLogVisit(ui, { placeId: id.value, flow: 'visit' }, access)
+    void openLogVisit(ui, { placeId: id.value, flow }, access)
     return
   }
   void openLogVisit(
     ui,
-    { placeId: id.value, place: { id: id.value, layer: target.layerKey, name: target.name, pos: [target.lat5 / 1e5, target.lon5 / 1e5], approx: target.approx }, flow: 'visit' },
+    { placeId: id.value, place: { id: id.value, layer: target.layerKey, name: target.name, pos: [target.lat5 / 1e5, target.lon5 / 1e5], approx: target.approx }, flow },
     access,
   )
 }
@@ -183,8 +183,7 @@ async function markThenFlow(p: ActionPlace): Promise<void> {
     @show-on-map="run((p) => actions.showOnMap(p))"
     @directions="run((p) => actions.directions(p))"
     :can-log="!own"
-    :more-text="visitMoreText(access)"
     @visit="run((p) => (own ? actions.visit(p, marks.today()) : markThenFlow(p)))"
-    @log="visitFlow"
+    @log="visitFlow('edit')"
   />
 </template>

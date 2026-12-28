@@ -21,7 +21,7 @@ import CardLogButton from '~/components/reports/CardLogButton.vue'
 import CardMyReports from '~/components/reports/CardMyReports.vue'
 import CardComments from '~/components/comments/CardComments.vue'
 import { useAccountAccess } from '~/lib/account/access'
-import { openLogVisit, visitMoreText, type LogPlace } from '~/lib/reports/openLog'
+import { openLogVisit, type LogPlace } from '~/lib/reports/openLog'
 import { useDataStore } from '~/stores/data'
 import { isAddedPlace, placeStatus, proposalIdOfPlace } from '@rocks/core/proposals'
 import MyPlaceSheet from '~/components/places/MyPlaceSheet.vue'
@@ -81,9 +81,12 @@ const actions = new PlaceActions({
   closeCard: () => {},
 })
 
-/** The visit flow (decision I-70): photos, then more info, then the report that every visit sends. */
-function openVisitFlow(): void {
-  void openLogVisit(ui, logPlace.value ? { placeId: id.value, place: logPlace.value, flow: 'visit' } : { placeId: id.value, flow: 'visit' }, access)
+/**
+ * The visit flow (decision I-70): photos, then more info, then the report that every visit sends; `edit` is "Edit my visit" on
+ * a place visited before (S-12b).
+ */
+function openVisitFlow(flow: 'visit' | 'edit' = 'visit'): void {
+  void openLogVisit(ui, logPlace.value ? { placeId: id.value, place: logPlace.value, flow } : { placeId: id.value, flow }, access)
 }
 /** "Mark as visited": today's mark, then the visit flow over the card. */
 async function markThenFlow(p: ActionPlace): Promise<void> {
@@ -159,15 +162,12 @@ function openPhotos(index: number): void {
       :model="model"
       :added="added"
       :chip="data.chip.value"
-      :today="data.today.value"
       :marks-note="access.canWrite.value ? null : access.configured.value ? 'signin' : 'noserver'"
-      @visit="(_i, date) => withPlace((p) => actions.visit(p, date))"
       @mark="withPlace(markThenFlow)"
-      @visit-more="openVisitFlow"
+      @visit-edit="openVisitFlow('edit')"
       @want="(_i, on) => withPlace((p) => actions.want(p, on))"
       @share-visit="shareVisit"
       :hide-label="hideLabel"
-      :more-text="visitMoreText(access)"
       @more="withPlace((p) => actions.more(p))"
       @copy-coordinates="(text) => void actions.copyCoordinates(text)"
       @hide="hideLayer"

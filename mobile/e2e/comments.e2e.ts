@@ -92,9 +92,9 @@ async function freshCard(page: Page, p: Place): Promise<void> {
   await expect(testid(page, 'comments-loading')).toHaveCount(0)
 }
 
-/** Into the visit flow from the open card: Mark as visited, or on a visited place "Add photos or a comment". */
+/** Into the visit flow from the open card. */
 async function openVisit(page: Page): Promise<void> {
-  await testid(page, 'card-visit-mark').or(testid(page, 'card-visit-more')).click()
+  await testid(page, 'card-visit-mark').click()
   await expect(testid(page, 'visit-first')).toBeVisible()
 }
 
@@ -191,13 +191,14 @@ test.describe('comments on a place, through the real server', () => {
     expect(await testid(page, 'card-comments').locator('[data-testid="comment-text"] b, [data-testid="comment-text"] script').count()).toBe(0)
     expect(await myComments(page)).toEqual([[text, pending.state]])
 
-    // Another time the box says the name; what is typed and not sent is asked about on the way out, and is not kept.
+    // Edit my visit has it in the box, under the name; changed and not saved it is asked about on the way out, and stays as it was.
     await openCard(page, place)
-    await openVisit(page)
+    await testid(page, 'card-visit-edit').click()
+    await expect(testid(page, 'comment-add-text')).toHaveValue(text)
     await expect(testid(page, 'comment-add-public')).toHaveText(words('comment_add.public', { name: 'Cave Writer' }))
     await testid(page, 'comment-add-text').fill('Half a thought')
     await testid(page, 'layer-back').click()
-    await expect(testid(page, 'dialog')).toContainText(words('comment_add.discard_title'))
+    await expect(testid(page, 'dialog')).toContainText(words('visit.edit.leave_title'))
     await testid(page, 'dialog-confirm').click()
     await expect(testid(page, 'layer-log')).toHaveCount(0, { timeout: 15_000 })
     expect(await myComments(page)).toEqual([[text, pending.state]])
@@ -355,7 +356,10 @@ test.describe('comments on a place, through the real server', () => {
     await signInAs(page, browser, email)
     await openCard(page, place)
     await addComment(page, c1, { agreeAs: 'Sign Spotter' })
+    // a second one: the visit taken off the list and made again
     await openCard(page, place)
+    await testid(page, 'card-visit-edit').click()
+    await testid(page, 'card-visit-remove').click()
     await addComment(page, c2)
     // and a photo of the same place, on a visit log: the photo agreement has the comment's name already
     const pics = await makeTestImages(browser, fixturePlace(place.id))

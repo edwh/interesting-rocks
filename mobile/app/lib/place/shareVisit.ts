@@ -1,7 +1,7 @@
 // The words of a shared visit (ux.md S-29; Edward, 28 December 2026: "share the visit with detailed text and social preview,
 // eg on Facebook milestones group, credit the website as a recruitment method"): what was visited and when, where it is, what
-// is known of it, the person's own comment on it, whose records say so, and last where it was found, with the address of the
-// website's page of that place, which gives the post its preview. The person can change every word before it goes.
+// is known of it, the person's own comment on it, whose records say so, and last where it was found. The person can change
+// every word before it goes. The address of the visit's page (visitLink.ts), or else of the place's, is put after them.
 import { fmtDate } from '@rocks/core/format'
 import { gridRef } from '@rocks/core/geo'
 import { placePageUrl } from '@rocks/core/links'
@@ -25,9 +25,16 @@ export interface ShareVisitInput {
 export interface VisitShare {
   /** The subject line where one is used (an email). */
   title: string
-  /** The whole post, the address at its end. */
+  /** The words of the post; `withLink` puts the address after them. */
   text: string
-  url: string
+  /** The website's page of the place, shared when the visit has no page of its own. */
+  placeUrl: string
+}
+
+/** The whole post: the words, then the address, on the same line after a colon and on a line of its own otherwise. */
+export function withLink(text: string, url: string): string {
+  const words = text.trim()
+  return words === '' ? url : `${words}${words.endsWith(':') ? ' ' : '\n\n'}${url}`
 }
 
 /** At most `max` characters, ended at a sentence where there is one in the second half, else at a word with an ellipsis. */
@@ -56,7 +63,6 @@ function whereLine(i: ShareVisitInput): string {
 export function visitShare(i: ShareVisitInput): VisitShare {
   const { model } = i
   const on = model.visited?.on ?? i.today
-  const url = placePageUrl(i.websiteUrl, model.id)
   const head = on === i.today ? t('share.today', { name: model.name }) : t('share.on', { date: fmtDate(on, 'long'), name: model.name })
   const maker = [factText(model.facts, 'artist') || factText(model.facts, 'author'), factText(model.facts, 'date')].filter((x) => x !== '').join(', ')
   const parts = [
@@ -64,7 +70,7 @@ export function visitShare(i: ShareVisitInput): VisitShare {
     cutText(model.about ?? '', SHARE_ABOUT_MAX),
     (i.comment ?? '').trim(),
     model.society === null ? '' : t('share.society', { society: SOCIETY.name, id: model.society.record }),
-    `${t('share.found')} ${url}`,
+    t('share.found'),
   ]
-  return { title: head, text: parts.filter((x) => x !== '').join('\n\n'), url }
+  return { title: head, text: parts.filter((x) => x !== '').join('\n\n'), placeUrl: placePageUrl(i.websiteUrl, model.id) }
 }

@@ -251,7 +251,7 @@ the TestFlight test information and an internal group that is offered every buil
 Apple's mail on the second build (0.2.1, 20100.70) raised two things, both dealt with on 9 December: the build must be
 made with the iOS 27 SDK from April 2027 (the pipeline's Xcode is now the parameter `ios_xcode`; a trial run with
 27.3.0 built, launched and archived the app, but the App Store refuses builds of that pre-release Xcode, so the
-default is 26.6.0 until a released Xcode 27 is offered: see 0.3.0 above), and Info.plist must carry
+default was 26.6.0 until 28 December 2026 and is 27.3.0 since, which is now Apple's release, 27C47), and Info.plist must carry
 `NSLocationAlwaysAndWhenInUseUsageDescription` because the position plugin's code can reach that API (added, with the
 same words as location while in use; the app never asks for "always").
 

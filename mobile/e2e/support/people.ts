@@ -59,7 +59,7 @@ export async function reviewerSignsIn(browser: Browser): Promise<{ context: Brow
   await page.locator('form[action="/review/signin"] button[type="submit"]').click()
   await expect.poll(() => mailTo(MAIL_DIR, REVIEWER).length, { message: 'the review sign-in mail' }).toBe(before + 1)
   await page.goto(linkStartingWith(mailTo(MAIL_DIR, REVIEWER)[before]!, origin()))
-  await page.locator('form[action="/review/session"] button[type="submit"]').click()
+  // the link signs in and goes on to the reviews by itself
   await page.waitForURL(/\/review(\?|$)/)
   return { context, page }
 }

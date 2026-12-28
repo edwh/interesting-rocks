@@ -160,7 +160,7 @@ const items = (page) => page.eval(`[...document.querySelectorAll('[data-testid="
 
 /** The comment's box, in the visit flow from the open card: Mark as visited, or on a visited place the way back into it. */
 async function openForm(page) {
-  await tapTestId(page, (await exists(page, 'card-visit-mark')) ? 'card-visit-mark' : 'card-visit-more')
+  await tapTestId(page, (await exists(page, 'card-visit-mark')) ? 'card-visit-mark' : 'card-visit-edit')
   await waitFor(page, 'comment-add-text', 'the comment\'s box')
 }
 

@@ -92,20 +92,15 @@ describe('PlaceCard', () => {
     expect(w.emitted('open-way')).toEqual([['wd-q123']])
   })
 
-  it('CT-CARD-12 once visited: the date, Share, the way back into the visit and Directions; Want to visit only while it is on the list; no Hide [REQ-09]', async () => {
+  it('CT-CARD-12 once visited: when it was, Edit my visit, Share and Directions; Want to visit only while it is on the list; no Hide [REQ-09]', async () => {
     const done = show(model({ visitedOn: '2026-12-05' }), null, {}, 'Hide sheepfolds')
-    expect(done.findAll('[data-testid=card-actions] button').map((b) => b.attributes('data-testid'))).toEqual(['card-visit-done', 'card-visit-share', 'card-visit-more', 'card-directions'])
+    expect(done.findAll('[data-testid=card-actions] button').map((b) => b.attributes('data-testid'))).toEqual(['card-visit-edit', 'card-visit-share', 'card-directions'])
     expect(done.find('[data-testid=card-hide]').exists()).toBe(false)
     expect(done.get('[data-testid=card-visit-done]').text()).toBe(t('card.visit.done', { date: '5 Dec 2026' }))
     await done.get('[data-testid=card-visit-share]').trigger('click')
     expect(done.emitted('share-visit')).toEqual([['wd-q123']])
-    expect(done.get('[data-testid=card-visit-more]').text()).toBe(t('card.visit.more'))
-    await done.get('[data-testid=card-visit-more]').trigger('click')
-    expect(done.emitted('visit-more')).toEqual([['wd-q123']])
-    await done.get('[data-testid=card-visit-done]').trigger('click')
-    expect(done.emitted('visit')).toBeUndefined()
-    await done.get('[data-testid=card-visit-remove]').trigger('click')
-    expect(done.emitted('visit')).toEqual([['wd-q123', '']])
+    await done.get('[data-testid=card-visit-edit]').trigger('click')
+    expect(done.emitted('visit-edit')).toEqual([['wd-q123']])
     expect(show(model({ visitedOn: '2026-12-05', wanted: true })).find('[data-testid=card-want]').exists()).toBe(true)
   })
 

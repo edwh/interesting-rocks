@@ -105,8 +105,14 @@ export const useDataStore = defineStore('data', () => {
     autoDownload: () => (settingsStore.values.dataMode === 'ask' ? 'ask' : 'unmetered'),
     meteredHint: async () => (await network.status()).type === 'cellular',
     onUpdated: told,
+    // The one failure the person can do something about; the app tries again each time it is opened.
+    onBundledFailed: (code) => {
+      if (code === 'no-space') ui.toast(t('data.failed_no_space'))
+    },
     photoFiles,
   })
+
+  appLife.onForeground(() => void service.takeBundled())
 
   // The connection turning metered stops an automatic download (the offer stays).
   network.onChange((s) => void service.networkChanged(s).catch(() => undefined))

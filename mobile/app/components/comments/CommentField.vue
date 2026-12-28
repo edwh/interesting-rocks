@@ -11,7 +11,7 @@ import { t } from '@rocks/core/text'
 /** The counter shows once fewer than this many are left (ux.md S-27 "The text"). */
 const COUNTER_FROM = 100
 
-const props = withDefaults(defineProps<{ text: string; credit: string; short?: boolean; error?: string | null }>(), { short: false, error: null })
+const props = withDefaults(defineProps<{ text: string; credit: string; short?: boolean; error?: string | null; title?: string }>(), { short: false, error: null, title: () => t('comment_add.title') })
 const emit = defineEmits<{ 'update:text': [text: string] }>()
 
 const uid = useId()
@@ -22,7 +22,7 @@ const counter = computed(() => (left.value >= COUNTER_FROM ? null : over.value ?
 
 <template>
   <section class="field" data-testid="comment-add">
-    <h3 class="head"><label :for="`${uid}-text`" data-testid="comment-add-label">{{ t('comment_add.title') }}</label></h3>
+    <h3 class="head"><label :for="`${uid}-text`" data-testid="comment-add-label">{{ title }}</label></h3>
     <textarea
       :id="`${uid}-text`"
       class="text"

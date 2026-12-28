@@ -208,6 +208,19 @@ export interface ReportSummary {
   createdDay: string
   parts: ReportPartStatus[]
 }
+/** E54: the visit whose page is wanted. The ids are the phone's own; what they name may still be on its way. */
+export interface ShareVisitRequest {
+  placeId: string
+  day: string
+  report?: string
+  photo?: string
+  comment?: string
+}
+export interface ShareVisitResponse {
+  key: string
+  /** The address of the visit's page. */
+  url: string
+}
 export interface CreateReportResponse {
   report: ReportSummary
 }

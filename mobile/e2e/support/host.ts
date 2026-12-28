@@ -50,10 +50,10 @@ const TYPES: Record<string, string> = {
   '.md': 'text/markdown; charset=utf-8',
 }
 
-/** The paths that belong to the real server (testing.md 4.3). */
+/** The paths that belong to the real server (testing.md 4.3). `/visit/` is the page of a visit somebody shared (E54). */
 // /photos/ is E35 (the public copies of accepted photos, whose addresses the server builds on PUBLIC_URL) and /rules the rules
 // for photos (E38): both the server's, as on the live address.
-const PROXIED = [/^\/v1\//, /^\/signin/, /^\/privacy(\/|$)/, /^\/account\/delete(\/|$)/, /^\/review/, /^\/p\//, /^\/\.well-known\//, /^\/photos\//, /^\/rules(\/|$)/]
+const PROXIED = [/^\/v1\//, /^\/signin/, /^\/privacy(\/|$)/, /^\/account\/delete(\/|$)/, /^\/review/, /^\/p\//, /^\/\.well-known\//, /^\/photos\//, /^\/visit\//, /^\/rules(\/|$)/]
 
 function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve) => {

@@ -86,6 +86,7 @@ async function start(o: Setup = {}) {
   const storage = o.oneConnectionPerName ? onePerName(browserStorage) : browserStorage
   const changes: number[] = []
   const warnings: string[] = []
+  const failures: string[] = []
   const photoFiles = new MemoryPhotoFiles()
   const svc = new DataService({
     storage,
@@ -97,9 +98,10 @@ async function start(o: Setup = {}) {
     readBundledManifest: async () => (bundled === null ? null : bundled.manifestText),
     memoryUser: async () => openUserStore(openWasmDb(sqlite3, {}), clock.now()),
     onChange: () => void changes.push(1),
+    onBundledFailed: (code) => void failures.push(code),
     photoFiles,
   })
-  return { svc, storage, idb, log, clock, changes, warnings, photoFiles }
+  return { svc, storage, idb, log, clock, changes, warnings, failures, photoFiles }
 }
 
 /** Waits for a condition by yielding, with a deadline counted in turns (no timers). */
@@ -192,6 +194,33 @@ describe('the data service: first start and every cold start', () => {
     expect(settled.healthyStarts).toBe(1)
     const keys = await (await import('../adapters/storage/fileStore')).openIdbFileStore(a.idb).then((f) => f.keys())
     expect(keys.filter((k) => k.startsWith('places:'))).toEqual([placesKey(v2.manifest.dataVersion)])
+  })
+
+  it('AU-DAT-04b a newer bundle that could not be put in is tried again each time the app comes back, without a restart; the reason is told once, and once in use there is nothing more to do [REQ-05]', async () => {
+    const a = await start()
+    await Promise.all([a.svc.bootOpen(() => undefined), a.svc.openUser()])
+    await a.storage.flushDb()
+
+    const b = await start({ idb: a.idb, bundled: v2 })
+    const room = b.storage.installer.freeSpace.bind(b.storage.installer)
+    let full = true
+    b.storage.installer.freeSpace = async () => (full ? 1000 : room())
+    await Promise.all([b.svc.bootOpen(() => undefined), b.svc.openUser()])
+    await until(() => b.warnings.includes('the bundled update did not install'))
+    await b.svc.takeBundled()
+    expect(b.svc.places!.info.dataVersion).toBe(v1.manifest.dataVersion)
+    expect(b.failures).toEqual(['no-space'])
+
+    full = false
+    await b.svc.takeBundled()
+    expect(b.svc.places!.info.dataVersion).toBe(v2.manifest.dataVersion)
+    expect((await b.storage.installer.readActive())!.current.dataVersion).toBe(v2.manifest.dataVersion)
+    const asked = b.log.length
+    await b.svc.takeBundled()
+    expect(b.log).toHaveLength(asked)
+    // no newer bundle: coming back to the screen does nothing
+    await a.svc.takeBundled()
+    expect(a.failures).toEqual([])
   })
 
   it('AU-DAT-05 a damaged active database: boot fails with open_failed, there is no earlier version, and installing the bundle repairs it [REQ-05]', async () => {

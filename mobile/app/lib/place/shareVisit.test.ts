@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { t } from '@rocks/core/text'
 import type { CardModel } from './card-model'
-import { SHARE_ABOUT_MAX, cutText, visitShare } from './shareVisit'
+import { SHARE_ABOUT_MAX, cutText, visitShare, withLink } from './shareVisit'
 import type { ShareVisitInput } from './shareVisit'
 
 const model = (o: Partial<CardModel> = {}): ShareVisitInput['model'] => ({
@@ -12,17 +12,17 @@ const share = (o: Partial<ShareVisitInput> = {}) =>
   visitShare({ model: model(), at: { lat5: 5445421, lon5: -321153, approx: false }, today: '2026-12-28', comment: null, websiteUrl: 'https://interesting-rocks.org/', ...o })
 
 describe('the words of a shared visit (ux.md S-29)', () => {
-  it('AU-SHARE-01 today: the name, where it is with the grid reference, what is known, the Society\'s record, where it was found, and the page\'s address last [REQ-09][REQ-13]', () => {
+  it('AU-SHARE-01 today: the name, where it is with the grid reference, what is known, the Society\'s record, and where it was found; the place\'s page is kept apart, for the end [REQ-09][REQ-13]', () => {
     const s = share()
-    expect(s.url).toBe('https://interesting-rocks.org/place/mss-zz_test01')
+    expect(s.placeUrl).toBe('https://interesting-rocks.org/place/mss-zz_test01')
     expect(s.title).toBe('Visited today: Milestone, A56')
     expect(s.text.split('\n\n')).toEqual([
       'Visited today: Milestone, A56\nChester, Cheshire. Grid reference NY 2154 0721',
       'On the verge opposite the inn.',
       'Details: The Milestone Society, record ZZ_TEST01.',
-      `${t('share.found')} ${s.url}`,
+      t('share.found'),
     ])
-    expect(s.text.endsWith(s.url)).toBe(true)
+    expect(s.text).not.toContain('https://')
   })
 
   it('AU-SHARE-02 on a later day it gives the date of the visit [REQ-09]', () => {
@@ -42,9 +42,16 @@ describe('the words of a shared visit (ux.md S-29)', () => {
 
   it('AU-SHARE-04 nothing empty is left behind: no place, no position known exactly, nothing about it [REQ-09]', () => {
     const bare = model({ placeLine: null, about: null, society: null })
-    expect(share({ model: bare }).text).toBe(`Visited today: Milestone, A56\nGrid reference NY 2154 0721\n\n${t('share.found')} https://interesting-rocks.org/place/mss-zz_test01`)
-    expect(share({ model: bare, at: { lat5: 5445421, lon5: -321153, approx: true } }).text).toBe(`Visited today: Milestone, A56\n\n${t('share.found')} https://interesting-rocks.org/place/mss-zz_test01`)
+    expect(share({ model: bare }).text).toBe(`Visited today: Milestone, A56\nGrid reference NY 2154 0721\n\n${t('share.found')}`)
+    expect(share({ model: bare, at: { lat5: 5445421, lon5: -321153, approx: true } }).text).toBe(`Visited today: Milestone, A56\n\n${t('share.found')}`)
     expect(share({ model: model({ about: null, society: null }), at: null }).text).toContain('Milestone, A56\nChester, Cheshire\n\nFound')
+  })
+
+  it('AU-SHARE-06 the address goes after the words: on the same line after a colon, on a line of its own otherwise, alone when there are none [REQ-09]', () => {
+    const u = 'https://interesting-rocks.org/visit/AAAAAAAAAAAAAAAAAAAAAA'
+    expect(withLink('Come and see: ', u)).toBe(`Come and see: ${u}`)
+    expect(withLink('My own words.\n', u)).toBe(`My own words.\n\n${u}`)
+    expect(withLink('  ', u)).toBe(u)
   })
 
   it('AU-SHARE-05 long words about a place end at a sentence, or at a word with an ellipsis [REQ-09]', () => {

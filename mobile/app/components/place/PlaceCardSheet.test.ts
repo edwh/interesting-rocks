@@ -45,20 +45,6 @@ describe('PlaceCardSheet', () => {
     expect(app.marks.visited.get('wd-q123')?.on).toBe('2026-12-09')
   })
 
-  it('CT-CARDSHEET-03 Remove, under the date, removes the visit with an Undo that puts it back [REQ-09]', async () => {
-    const { app, w } = await open()
-    await app.marks.markVisited({ placeId: 'wd-q123', name: 'Sheepfold at Rydal', layer: 'sheepfolds', lat5: 5445123, lon5: -299871 }, '2026-11-02')
-    await flushPromises()
-    await w.get('[data-testid=card-visit-done]').trigger('click')
-    await w.get('[data-testid=card-visit-remove]').trigger('click')
-    await flushPromises()
-    expect(app.marks.visited.has('wd-q123')).toBe(false)
-    const toast = useUiStore().currentToast!
-    expect(toast.text).toBe(t('card.visit.removed'))
-    toast.onAction!()
-    await vi.waitFor(() => expect(app.marks.visited.get('wd-q123')?.on).toBe('2026-11-02'))
-  })
-
   it('CT-CARDSHEET-04 Want to visit toggles, and the marks work with the network off [REQ-09]', async () => {
     const { app, w } = await open({ online: false })
     await w.get('[data-testid=card-want]').trigger('click')
@@ -170,9 +156,7 @@ describe('PlaceCardSheet', () => {
     expect(w.get('[data-testid=card-visit-done]').text()).toContain('1 Oct 2026')
     // visited and not on the list: no Want to visit until the visit is removed
     expect(w.find('[data-testid=card-want]').exists()).toBe(false)
-    await w.get('[data-testid=card-visit-done]').trigger('click')
-    await w.get('[data-testid=card-visit-remove]').trigger('click')
-    await flushPromises()
+    expect(w.find('[data-testid=card-visit-edit]').exists()).toBe(true)
   })
 
   it('CT-CARDSHEET-12 a place id that was renamed in a data update opens under its new id [REQ-09]', async () => {
@@ -194,7 +178,7 @@ describe('PlaceCardSheet', () => {
     expect(w.emitted('close')).toHaveLength(1)
   })
 
-  it('CT-CARDSHEET-14 "Couldn\'t find it" opens the whole report form over the card; Mark as visited opens the visit flow, and so does the way back into it once visited (I-70) [REQ-08][REQ-09]', async () => {
+  it('CT-CARDSHEET-14 "Couldn\'t find it" opens the whole report form over the card; Mark as visited opens the visit flow (I-70), and once visited Edit my visit opens the visit to be changed [REQ-08][REQ-09]', async () => {
     const { w } = await open()
     const ui = useUiStore()
     await w.get('[data-testid=card-log]').trigger('click')
@@ -204,11 +188,9 @@ describe('PlaceCardSheet', () => {
     await flushPromises()
     expect(ui.top).toMatchObject({ kind: LAYER.LOG, key: 'wd-q123', props: { flow: 'visit' } })
     ui.closeLayer(LAYER.LOG)
-    // a server with photos and comments off: there is neither to add
-    expect(w.get('[data-testid=card-visit-more]').text()).toBe(t('card.visit.more_info'))
-    await w.get('[data-testid=card-visit-more]').trigger('click')
+    await w.get('[data-testid=card-visit-edit]').trigger('click')
     await flushPromises()
-    expect(ui.top).toMatchObject({ kind: LAYER.LOG, key: 'wd-q123', props: { flow: 'visit' } })
+    expect(ui.top).toMatchObject({ kind: LAYER.LOG, key: 'wd-q123', props: { flow: 'edit', place: { id: 'wd-q123' } } })
   })
 
   it('CT-CARDSHEET-19 Share on a visited place opens Share your visit over the card, straight after the visit or later [REQ-09]', async () => {

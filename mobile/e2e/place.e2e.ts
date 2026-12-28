@@ -336,23 +336,21 @@ test.describe('Which way?', () => {
 test.describe('the marks on the card', () => {
   // Signed in, a visit marked from the card is announced, can be removed and put back with Undo on the same day: that
   // browser test waits for the harness to sign in through the real server (CT-CARDSHEET-02 and 03 hold it).
-  test('BE-CARD-06 signed out (I-25), a visit already on the phone shows its day, and removing it goes to the sign-in screen and keeps it [REQ-09]', async ({ page, context }) => {
+  test('BE-CARD-06 signed out (I-25), a visit already on the phone shows its day, and Edit my visit goes to the sign-in screen and keeps it [REQ-09]', async ({ page, context }) => {
     await controlNetwork(context)
     await startOnMap(page)
     await markAsBefore(page, ANGEL.id)
     await openAngel(page)
     await expect(testid(page, 'card-signin-note')).toBeVisible()
-    await testid(page, 'card-visit-done').click()
-    const day = await testid(page, 'card-visit-date').inputValue()
-    expect(day).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    const day = await testid(page, 'card-visit-done').innerText()
+    expect(day).toMatch(/^Visited \d{1,2} [A-Z][a-z]{2} \d{4}$/)
 
-    await testid(page, 'card-visit-remove').click()
+    await testid(page, 'card-visit-edit').click()
     await expect(testid(page, 'signin')).toBeVisible()
     await testid(page, 'route-back').click()
     await expect(testid(page, 'page-map')).toBeVisible()
     await openAngel(page)
-    await testid(page, 'card-visit-done').click()
-    await expect(testid(page, 'card-visit-date')).toHaveValue(day)
+    await expect(testid(page, 'card-visit-done')).toHaveText(day)
     await closeSheet(page)
   })
 })

@@ -1,6 +1,6 @@
 // What the owner asked for while out with the app, 28 December 2026 (decision I-71): a place's card opens by itself on reaching
-// it, its buttons are in sight without scrolling, and a visit is shared with its words, its photo and the website's page of
-// the place, straight after the visit or later.
+// it, its buttons are in sight without scrolling, and a visit is shared with its words and the page of the visit, which leads
+// with its photo, straight after the visit or later, and edited, with that page following.
 import { expect, test } from '@playwright/test'
 import type { BrowserContext, Page } from '@playwright/test'
 import { aloneWell, installAlertsPage, installFakePlugin, northOf, offerNotNow } from './alerts-kit'
@@ -11,7 +11,8 @@ import { api, nav, startApp, testid, waitBeacon } from './support/harness'
 import { closeSheet, openCardFromList, startOnMap } from './support/map'
 import { controlNetwork } from './support/net'
 import { MAIL_DIR, signInAs } from './support/people'
-import { makeTestImages } from './support/photos'
+import { serverRows } from './support/serverDb'
+import { makeTestImages, words } from './support/photos'
 
 const setView = (page: Page, p: { lat: number; lon: number }, zoom: number) =>
   api(page, new Function('a', `return a.map.setView(${p.lat}, ${p.lon}, ${zoom})`) as (a: unknown) => Promise<void>)
@@ -118,13 +119,14 @@ test.describe('the card\'s buttons', () => {
 })
 
 test.describe('a visit and sharing it', () => {
-  test('BE-SHARE-01 Mark as visited, a photo and a comment, then Share: the words with the comment and the page of the place, the photo with them, and the words on the clipboard; later, from the card, without the photo the page goes as a link [REQ-09][REQ-22][REQ-13]', async ({ page, context, browser }) => {
+  test('BE-SHARE-01 Mark as visited, a photo and a comment, then Share: the words and the address of the visit\'s own page, which anyone can open and which leads with the photo; edited later the page says what the visit says now; the photo left out, and the visit removed, the page follows [REQ-09][REQ-22]', async ({ page, context, browser }) => {
     test.skip(MAIL_DIR === '', 'the harness did not start the server')
     test.setTimeout(120_000)
     await catchShares(context)
     await controlNetwork(context)
     await startOnMap(page, { hooks: { keepDb: true } })
-    await signInAs(page, browser, `sharer${Date.now()}@example.test`)
+    const email = `sharer${Date.now()}@example.test`
+    await signInAs(page, browser, email)
     await nav(page, '/')
     const place = { search: 'kelpies', id: 'kelpies' }
     await openCardFromList(page, place)
@@ -152,39 +154,81 @@ test.describe('a visit and sharing it', () => {
     const box = testid(page, 'share-text')
     await expect(box).toHaveValue(/^Visited today: The Kelpies|^Visited today: Kelpies/)
     const all = await box.inputValue()
-    const url = 'https://interesting-rocks.org/place/kelpies'
     expect(all).toContain(`\n\n${comment}\n\n`)
     expect(all).toContain('Grid reference NS ')
-    expect(all.endsWith(url)).toBe(true)
+    expect(all).not.toContain('https://')
+    await expect(testid(page, 'share-link')).toHaveText(words('share.link_both'))
     await expect(testid(page, 'share-photo')).toHaveAttribute('aria-pressed', 'true')
     // The whole text shows: the box does not scroll inside itself, and nothing lies over Share.
     expect(await box.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(2)
     await expect(testid(page, 'snackbar')).toHaveCount(0)
+    // The photo is sent first if it has not gone yet, then the page is made: its address goes, and no picture.
     await testid(page, 'share-go').click()
-    await expect(testid(page, 'layer-share')).toHaveCount(0)
+    await expect(testid(page, 'layer-share')).toHaveCount(0, { timeout: 60_000 })
     const [first] = await shared(page)
-    expect(first).toMatchObject({ text: all, files: [{ name: 'interesting-rocks.jpg', type: 'image/jpeg' }] })
-    expect(first!.files![0]!.size).toBeGreaterThan(1000)
-    expect(first!.url).toBeUndefined()
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(all)
+    expect(first).toMatchObject({ text: all })
+    expect(first!.files).toBeUndefined()
+    const url = first!.url!
+    expect(url).toMatch(/\/visit\/[A-Za-z0-9_-]{22}$/)
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${all} ${url}`)
 
-    // Later, from the card: the photo left out, the page goes as a link, which is what gets a preview.
+    // Anyone with the address sees the visit, before anything on it has been checked: the photo, the name, the comment.
+    const guest = await (await browser.newContext()).newPage()
+    await guest.goto(url)
+    await expect(guest.locator('.lead')).toHaveText('Rock Walker visited')
+    await expect(guest.locator('h1')).toHaveText(/Kelpies/)
+    await expect(guest.locator('blockquote')).toHaveText(comment)
+    await expect(guest.locator('.visit figure img')).toHaveJSProperty('complete', true)
+    expect(await guest.locator('.visit figure img').evaluate((e: HTMLImageElement) => e.naturalWidth)).toBeGreaterThan(300)
+    const preview = await guest.request.get((await guest.locator('meta[property="og:image"]').getAttribute('content'))!)
+    expect([preview.status(), preview.headers()['content-type']]).toEqual([200, 'image/jpeg'])
+
+    // Later, from the card: the visit edited, then shared again at the same address, which shows what it says now.
+    await closeSheet(page)
+    await openCardFromList(page, place)
+    await testid(page, 'card-visit-edit').click()
+    await expect(testid(page, 'comment-add-text')).toHaveValue(comment)
+    await expect(testid(page, 'log-photo')).toHaveCount(1)
+    await testid(page, 'comment-add-text').fill('Best at dusk, from the west side.')
+    await testid(page, 'log-cond-fair').check()
+    await testid(page, 'log-send').click()
+    await expect(testid(page, 'layer-log')).toHaveCount(0, { timeout: 30_000 })
+    const mine = `(SELECT id FROM users WHERE email = '${email}')`
+    await expect
+      .poll(() => serverRows(`SELECT status, coalesce(condition, '') FROM reports WHERE user_id = ${mine} ORDER BY seq`), { timeout: 30_000 })
+      .toEqual(['withdrawn|', 'active|fair'])
+    await expect.poll(() => serverRows(`SELECT state, body FROM comments WHERE user_id = ${mine} ORDER BY seq`), { timeout: 30_000 }).toEqual(['removed|', 'pending|Best at dusk, from the west side.'])
+    await guest.reload()
+    await expect(guest.locator('blockquote')).toHaveText('Best at dusk, from the west side.')
+    await expect(guest.locator('.state')).toHaveText('Condition: fair')
+
+    // The photo left out: the same address, and the page without it.
     await closeSheet(page)
     await openCardFromList(page, place)
     await testid(page, 'card-visit-share').click()
     await testid(page, 'share-photo').click()
+    await expect(testid(page, 'share-link')).toHaveText(words('share.link_comment'))
     await testid(page, 'share-go').click()
-    await expect.poll(async () => (await shared(page)).length).toBe(2)
-    const later = (await shared(page))[1]!
-    expect([later.url, later.files]).toEqual([url, undefined])
-    expect(later.text).not.toContain('https://')
+    await expect.poll(async () => (await shared(page)).length, { timeout: 30_000 }).toBe(2)
+    expect((await shared(page))[1]!.url).toBe(url)
+    await guest.reload()
+    await expect(guest.locator('.visit figure')).toHaveCount(0)
+
+    // The visit removed: its page goes with it.
+    await closeSheet(page)
+    await openCardFromList(page, place)
+    await testid(page, 'card-visit-edit').click()
+    await testid(page, 'card-visit-remove').click()
+    await expect(testid(page, 'card-visit-mark')).toBeVisible()
+    await expect.poll(async () => (await guest.request.get(url)).status(), { message: 'the page of a visit that was removed', timeout: 30_000 }).toBe(404)
+    await guest.context().close()
   })
 })
 
 test.describe('the new screens for everyone', () => {
   test.use({ viewport: { width: 360, height: 740 } })
   for (const big of [false, true]) {
-    test(`BE-A11Y-11 the map with Start exploring, the visit's first step, the visited card with its date open, and Share your visit: every control has a name and a 48 px target, no text is too faint in any look, nothing scrolls sideways, ${big ? 'at 200 per cent text' : 'at the normal text size'} [REQ-03]`, async ({ page, context, browser }) => {
+    test(`BE-A11Y-11 the map with Start exploring, the visit's first step, the visited card, Edit my visit and Share your visit: every control has a name and a 48 px target, no text is too faint in any look, nothing scrolls sideways, ${big ? 'at 200 per cent text' : 'at the normal text size'} [REQ-03]`, async ({ page, context, browser }) => {
       test.skip(MAIL_DIR === '', 'the harness did not start the server')
       test.setTimeout(120_000)
       await controlNetwork(context)
@@ -216,9 +260,13 @@ test.describe('the new screens for everyone', () => {
       await testid(page, 'log-skip').click()
       await expect(testid(page, 'layer-log')).toHaveCount(0, { timeout: 15_000 })
       await expect(page.locator('.toast')).toHaveCount(0, { timeout: 20_000 })
-      await testid(page, 'card-visit-done').click()
       await expect(testid(page, 'card-visit-edit')).toBeVisible()
       await audit('the visited card')
+      await testid(page, 'card-visit-edit').click()
+      await expect(testid(page, 'visit-edit')).toBeVisible()
+      await audit('Edit my visit')
+      await testid(page, 'layer-back').click()
+      await expect(testid(page, 'layer-log')).toHaveCount(0)
       await testid(page, 'card-visit-share').click()
       await expect(testid(page, 'share-text')).toBeVisible()
       await audit('Share your visit')
