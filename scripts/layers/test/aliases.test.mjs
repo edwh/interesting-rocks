@@ -3,6 +3,11 @@
 // Run: node --test scripts/layers/test/*.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { aliasesFor, metres, refOf } from '../aliases.mjs'
 
 const AT = [52.5, -1.5]
@@ -58,4 +63,33 @@ test('ALIAS-06 an id gives its source record back, with or without the layer\'s 
     [['nhle-7', 'listed'], ['listed-nhle-7', 'listed'], ['hes-lb21', 'listed'], ['cadw-3', 'listed'], ['wd-q42', 'mills'], ['op-9', 'plaques'], ['osm-w12', 'street'], ['angel-of-the-north', 'gormley']].map(([id, l]) => refOf(id, l)),
     ['nhle 7', 'nhle 7', 'hes LB21', 'cadw 3', 'wikidata Q42', 'openplaques 9', 'osm way 12', null],
   )
+})
+
+test('ALIAS-07 the ids of a release are kept with --keep, and the next data is compared with them: a Society record that left leads to what took its place', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aliases-'))
+  try {
+    const tool = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'aliases.mjs')
+    const run = (...args) => spawnSync(process.execPath, [tool, ...args], { cwd: dir, encoding: 'utf8' })
+    const write = (records) => {
+      fs.mkdirSync(path.join(dir, 'data/layers'), { recursive: true })
+      fs.mkdirSync(path.join(dir, 'build'), { recursive: true })
+      fs.writeFileSync(path.join(dir, 'data/layers.json'), JSON.stringify([{ key: 'milestones', files: [{ file: 'data/layers/milestones-1.json' }] }]))
+      fs.writeFileSync(path.join(dir, 'data/layers/milestones-1.json'), JSON.stringify(records))
+      fs.writeFileSync(path.join(dir, 'build/ref-homes.json'), '{}')
+    }
+    write([soc('zz_test01', 0), soc('zz_test02', 5000)])
+    assert.equal(run('--keep', '../x').status, 1)
+    const keep = run('--keep', '0.11.0')
+    assert.equal(keep.status, 0, keep.stderr)
+    // the Society gives the first stone another number, in the next data
+    write([soc('zz_test09', 3), soc('zz_test02', 5000)])
+    fs.mkdirSync(path.join(dir, 'scripts/layers'), { recursive: true })
+    const git = (...a) => assert.equal(spawnSync('git', a, { cwd: dir }).status, 0, a.join(' '))
+    git('init', '-q')
+    git('-c', 'user.name=t', '-c', 'user.email=t@example.test', 'commit', '-q', '--allow-empty', '-m', 'none')
+    const r = spawnSync(process.execPath, ['--input-type=module', '-e', `import { aliasesFor, recordsOf, KEPT } from ${JSON.stringify(tool)}; import fs from 'node:fs'; import zlib from 'node:zlib'; const old = JSON.parse(zlib.gunzipSync(fs.readFileSync(KEPT + '/0.11.0.json.gz')).toString()); console.log(JSON.stringify(aliasesFor(old, recordsOf((f) => fs.readFileSync(f, 'utf8'))).aliases))`], { cwd: dir, encoding: 'utf8' })
+    assert.deepEqual(JSON.parse(r.stdout), { 'mss-zz_test01': 'mss-zz_test09' }, r.stderr)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
 })

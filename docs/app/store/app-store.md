@@ -584,7 +584,8 @@ and from Add a place's "Change", the map could not be moved. In App Store Connec
 The owner on 11 December 2026: "Review for natural English ... Clunky language throughout". The listing's texts were
 reworded to read naturally; what they say is unchanged (`reviews/review-9-plain-words-docs.md` has the old and new
 side by side). The promotional text and the description can be changed without a new version; the subtitle is
-shared by every version. Not yet entered in App Store Connect: the lead session enters them.
+shared by every version. Entered in App Store Connect only on 28 December 2026, with 0.11.0 (section 20): until then the
+store showed the older text, whose sentence about the position had been untrue since 0.4.0.
 
 | Field | Text |
 |---|---|
@@ -617,3 +618,16 @@ device. The app only sends it with a visit you log" was true when it was written
 carry where it was taken, and since 0.5.0 a place added by a person carries its position (privacy notice, "What leaves
 your phone"). Both listings now name all three, as the notice does.
 
+## 20. With the Milestone Society's records (28 December 2026): 0.11.0
+
+The owner on 28 December 2026: "put it live", and for Apple "go straight to that release". Version 0.10.0, waiting for review
+since 24 December, was withdrawn and its version renamed 0.11.0, with build 110000.394; sent to App Review the same day, released
+by itself after approval. What changed on the page:
+
+- the description is section 19's, with "about 245,000" places, "milestones" in the list of what there is, and the sources ending
+  "open government lists and, with its permission, The Milestone Society (milestonesociety.co.uk)";
+- the promotional text: "Land art, sculpture, standing stones, holy wells, follies, plaques and milestones: about 245,000 places
+  across Britain, on a map that works with no signal.";
+- What's New covers everything since 0.8.0, the version people have: the Society's records, the seven layers of 0.10.0, Hide, and
+  the one Directions button;
+- the review notes say that the Society's records are used with its written permission and credited on each record.

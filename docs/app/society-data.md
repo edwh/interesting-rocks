@@ -33,7 +33,7 @@ In a checkout that keeps the full data uncommitted (the owner's is `~/goldsworth
    spreadsheets that changed. The weekly check of the sources does this too.
 2. `node scripts/build-layers.mjs` builds `data/` with every layer.
 3. `node scripts/layers/aliases.mjs` works out where each place went whose id has left the data, from the data of the released
-   versions (`RELEASED` in it: add the commit of a release whose data changed). Without it, people's marks on those places
+   versions: `RELEASED` in it names the commits up to 0.10.0, and later releases keep their ids out of git (below). Without it, people's marks on those places
    would end under "No longer on the map".
 4. Raise `scripts/app/data-revision.txt` if the newest fetch date is the last release's.
 5. `node --disable-warning=ExperimentalWarning scripts/app/build-app-db.mjs --bundle mobile/public/data/snapshot` builds and
@@ -55,6 +55,11 @@ CircleCI has no copy of the data, so it fetches it from the app's own data addre
    names, and `manifest.json` as `manifest-VERSION.json`. Phones read only `manifest.json`, so nothing changes for them.
 2. Start the pipeline with `ios_testflight=true` and `ios_data=VERSION`, the version the manifest gives.
 3. An upload is refused without all the layers of the last release, so a tag alone no longer makes one.
+
+## After the release
+
+`node scripts/layers/aliases.mjs --keep VERSION`, in the checkout with the data, keeps the ids, names and positions of that release
+in `scripts/work/raw/released-data/`. The next data is compared with them, as no commit holds them.
 
 ## When a place's id changes
 

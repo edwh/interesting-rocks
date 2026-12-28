@@ -5,19 +5,27 @@
 // layers of 0.10.0 (mills, lighthouses, dovecotes and the rest) took listed places over under their Wikidata ids.
 //
 //   node scripts/layers/aliases.mjs [--from REF]... [--out FILE]
+//   node scripts/layers/aliases.mjs --keep VERSION     keeps the ids of the data/ built here, once it is released
 //
-// It compares the ids of every release's data (RELEASED below, or --from) with the data/ built in the current folder, and
+// It compares the ids of every release's data (RELEASED below and the kept ones, or --from) with the data/ built in the current
+// folder, and
 // writes { "old-id": "new-id" } to scripts/layers/id-aliases.built.json with the hand-made ones of id-aliases.json. The
 // file is not committed (.gitignore): it names the Society's records, and it can always be made again. Run it after
 // scripts/build-layers.mjs, whose build/ref-homes.json says where each source record ended up. Ids it can find no new
 // place for are counted and the first few named.
 import fs from 'node:fs'
 import path from 'node:path'
+import zlib from 'node:zlib'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
-/** The commits whose data/ a released app carried. Add the commit of a release whose data changed. */
+/** The commits whose data/ a released app carried, up to 0.10.0. */
 export const RELEASED = ['86e5739' /* 0.8.0, 18 layers */, '351d108' /* 0.10.0, 25 layers */]
+/**
+ * From 0.11.0 a release's data is in no commit (it holds the Society's records), so its ids, names and positions are kept
+ * here, out of git, with --keep: one file a release.
+ */
+export const KEPT = 'scripts/work/raw/released-data'
 
 const NEAR_M = 50 // the layer build drops any copy this close to a Society record
 const WIDE_M = 150 // and a listed stone this close to one the Society records as listed; also an OpenStreetMap stone of the same sort
@@ -109,12 +117,26 @@ const show = (ref) => (file) => {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2)
   const all = (flag) => args.flatMap((a, i) => (a === flag ? [args[i + 1]] : []))
+  if (args[0] === '--keep') {
+    if (!/^\d+\.\d+\.\d+$/.test(args[1] ?? '')) throw new Error('--keep needs the version released, such as 0.11.0')
+    const records = recordsOf((f) => fs.readFileSync(f, 'utf8'))
+    fs.mkdirSync(KEPT, { recursive: true })
+    fs.writeFileSync(path.join(KEPT, `${args[1]}.json.gz`), zlib.gzipSync(JSON.stringify(records), { level: 9 }))
+    console.log(`kept ${records.length} ids of ${args[1]} in ${KEPT}`)
+    process.exit(0)
+  }
   const refs = all('--from').length ? all('--from') : RELEASED
+  const kept = all('--from').length || !fs.existsSync(KEPT) ? [] : fs.readdirSync(KEPT).filter((f) => f.endsWith('.json.gz')).sort()
   const out = all('--out')[0] ?? 'scripts/layers/id-aliases.built.json'
   const now = recordsOf((f) => fs.readFileSync(f, 'utf8'))
   const homes = 'build/ref-homes.json'
   if (!fs.existsSync(homes)) throw new Error(`${homes} is missing: run node scripts/build-layers.mjs first`)
-  const { aliases, lost } = aliasesFor(refs.flatMap((ref) => recordsOf(show(ref))), now, JSON.parse(fs.readFileSync(homes, 'utf8')))
+  const { aliases, lost } = aliasesFor(
+    [...refs.flatMap((ref) => recordsOf(show(ref))), ...kept.flatMap((f) => JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(KEPT, f))).toString('utf8')))],
+    now,
+    JSON.parse(fs.readFileSync(homes, 'utf8')),
+  )
+  console.log(`compared with the data of ${[...refs, ...kept.map((f) => f.replace('.json.gz', ''))].join(', ')}`)
   const hand = 'scripts/layers/id-aliases.json'
   if (fs.existsSync(hand)) Object.assign(aliases, JSON.parse(fs.readFileSync(hand, 'utf8')))
   fs.mkdirSync(path.dirname(out), { recursive: true })

@@ -288,6 +288,21 @@ release is built unsigned and Gradle says so.
   They are windmills and watermills, lighthouses, dovecotes and ice houses, old street furniture, village pounds and
   lock-ups, bench marks, and memorial benches."
 
+- Version 0.11.0, version code 110000, 28 December 2026 (the owner: "put it live", of the Milestone Society's records): the
+  Society's 39,567 records in the milestones layer and three layers of their own, credited on each record and in Credits;
+  marks and visits follow the milestones the Society's records replace, and the places that changed id in 0.10.0; the note
+  "New on the map" and the longer messages of 0.10.1. Data 2026-12-28.6.ec32f245: 28 layers, 245,148 places, built from data
+  that is not in the repository (`society-data.md`). Built with the advertising kit from 116003f, on which every suite had
+  passed (app 2,139, core 1,337, browser 179, server 25 packages, website 139); bundle SHA-256
+  `07e9aed332cd1a977f49f1c8d1b012ebbb0213c56c6a8a5d6a667ecd50238daa` (53 MB; the APK 121 MB, the database 83.2 MB). On the
+  emulator it updated 0.10.1 in place: four marks put on places whose ids have changed moved to the right records, none was
+  lost, no fatal exception. Through the Play Developer API to internal testing, open testing and production at 100%,
+  committed at 11:36 UTC. Notes (en-GB): "Over 39,000 records from The Milestone Society, shown with the Society's kind
+  permission: milestones, fingerposts, canal mileposts, boundary stones, wayside crosses and toll houses. Turn them on in
+  Filters. Most link to a photo on Geograph. Our thanks to the Society and its members. News of what's new on the map now
+  stays on screen until you close it." The store page still says "about 120,000 places" and does not name the Society among
+  the sources: the API account may not change store pages, so that waits for the Console.
+
 ## The sign-in link opens the app (decision I-39, from version 0.3.1)
 
 A tap on the emailed link `https://interesting-rocks.org/signin?t=...` on an Android phone that has the app opens the
