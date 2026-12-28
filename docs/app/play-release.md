@@ -303,6 +303,20 @@ release is built unsigned and Gradle says so.
   stays on screen until you close it." The store page still says "about 120,000 places" and does not name the Society among
   the sources: the API account may not change store pages, so that waits for the Console.
 
+- **0.12.0 (120000)**, 28 December 2026, built at ddfbf62 with the data of 0.11.0 (2026-12-28.6.ec32f245): what Edward asked for
+  while out with the app that day (decision I-71): one button on the map to start and stop exploring, the notice naming the
+  nearest place, a shorter card with Mark as visited in sight, the comment as part of the visit, the card opening by itself at a
+  place, and sharing a visit with the website's page of the place. Bundle SHA-256
+  d255a6b46766dea6278b4cdf1637be06fd1655a8e1b1e60cd4e1d49f23501e59. Tests on this commit: app 2,166, core 1,343, phone (JVM)
+  765, browser 185, server 33 packages, scripts 294. On the emulator it updated 0.11.0 in place with every mark kept; the card
+  opened by itself at a stone; a link to the website's page opened the place (Android: domain verified); the phone's share sheet
+  took the words; exploring stopped 0.26 s after the tap; EM-COMMENT-01 passed with the phone's keyboard. Through the Play
+  Developer API to internal testing and open testing at 100%, committed at 13:12 UTC, with Google's review of 0.11.0 already over
+  (it was on the public page by 13:10). Not production: that is the owner's word. Notes (en-GB): "One button on the map starts and
+  stops exploring, and the notice while it runs now names the nearest place. When you reach a place while exploring, its card
+  opens by itself, with Mark as visited at the top. Add photos and a comment as you mark a visit, then share it, straight away or
+  later, with your own words, your photo and a link. The card has fewer buttons."
+
 ## The sign-in link opens the app (decision I-39, from version 0.3.1)
 
 A tap on the emailed link `https://interesting-rocks.org/signin?t=...` on an Android phone that has the app opens the
@@ -311,8 +325,9 @@ app, which signs in at once (an Android App Link). `scripts/app/release-aab.sh` 
 Android verifies the claim against `https://<host>/.well-known/assetlinks.json` when the app is installed or updated.
 That file is the server's (`ASSETLINKS_FINGERPRINTS`) and must name BOTH certificates: the upload key's, which signs
 what this machine builds, and Google Play's app signing key's, which signs what Play hands to people (Play Console,
-Test and release, App signing). Both have been there since 9 December 2026. The release script checks the built APK's
-claim and that the file names the certificate the APK is signed with. On a phone:
+Test and release, App signing). Both have been there since 9 December 2026. From 0.12.0 the app claims the pages of places,
+`https://<host>/place/`, in the same way (ux.md S-29). The release script checks the built APK's
+claims and that the file names the certificate the APK is signed with. On a phone:
 `adb shell pm get-app-links io.github.edwh.interestingrocks` shows the host as `verified`. If it does not, the link
 opens the browser and the server's page, whose button still signs the waiting app in.
 
