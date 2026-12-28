@@ -327,7 +327,8 @@ release is built unsigned and Gradle says so.
   emulator's compass, and Edit my visit leading a signed-out person to Sign in. Not tried on the Galaxy S24 Ultra on which the
   compass was not found. Through the Play Developer API to internal testing and open testing at 100%, committed at 14:54 UTC.
   To everyone (production) on the owner's word ("Put both live"): the same bundle at 100%, committed at 15:29 UTC in place of the
-  review of the test release that was under way; its notes also tell what 0.12.0 brought, since people had 0.11.0. Notes of the
+  review of the test release that was under way; its notes also tell what 0.12.0 brought, since people had 0.11.0. On Google Play's
+  public page by 15:47 UTC. Notes of the
   test release (en-GB): "Edit my visit: change the date, photos, comment or condition of a
   visit you've made, or add to it later. Share a visit: friends get a link to a page of your own visit, with your photo first.
   Which way? now has a map showing you and the place, and finds the compass on more phones. After an update, the app tries again
