@@ -290,8 +290,13 @@ appear within the hour. The sender sees "accepted" at once and their own pin sta
 "removed": [ { "id": "ir-0193f0c2-...", "layer": "plaques" } ]
 ```
 
-`places`: accepted rows with `exported_in` NULL, final values, `added` the day of acceptance, sorted by id; `about` only
-when written. `removed`: taken-down rows that were exported and not yet removed. One transaction sets `exported_in` and
+`places`: rows with `exported_in` NULL that go out (`places.Goes`), sorted by id: accepted ones with their final
+values and `added` the day of acceptance, `about` only when written; and, since decision I-92, waiting ones sent under
+agreement 3 or later (any version with `SHOW_OLD_UNCHECKED`) with a layer chosen, from an account neither muted nor the
+store reviewer's, with the values sent, the note as `about` (under agreement 2 or later) and `added` the day it arrived.
+Accepting one that already went out clears its `exported_in`, so the next export writes it again with the accepted
+values (`apply-corrections.mjs` reports "updated"). `removed`: taken-down or refused rows that were exported and not
+yet removed. A waiting place that went out never expires. One transaction sets `exported_in` and
 `removed_in`. No handle, note, fix, account or time other than `exported` (REQ-14). The summary line counts places added
 and removed. A taken-down place never exported is simply never written.
 

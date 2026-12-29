@@ -583,7 +583,7 @@ describe('accounts on one phone (decision I-36)', () => {
     await h.outbox.sendDue()
     expect(await noteLine(v2)).toBeNull()
     expect(await noteLine(v1)).toBeNull()
-    expect(await noteLine(here)).toBe(t('place_mine.note_public'))
+    expect(await noteLine(here)).toBe(t('place_mine.note_public_now'))
     // listed again with the agreement: brought up to date
     h.server.listAgreement = true
     h.clock.advance(PLACE_NEWS_MIN_GAP_MS)

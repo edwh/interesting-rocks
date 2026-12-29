@@ -401,7 +401,7 @@ func Load(get func(string) string) (*Config, error) {
 	}
 
 	c.PlacesEnabled = l.flag("PLACES_ENABLED")
-	c.PlaceAgreement = l.integer("PLACE_AGREEMENT", 2)
+	c.PlaceAgreement = l.integer("PLACE_AGREEMENT", 3)
 	if c.PlaceAgreement < 1 {
 		l.fail("PLACE_AGREEMENT", "must be 1 or more: the version of the place agreement in force")
 	}

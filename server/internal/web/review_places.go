@@ -230,6 +230,15 @@ func placeCard(in PlaceCardInput, accepted bool) PlaceCard {
 		c.Undo = it.ExportedIn == nil && it.UserID != nil
 		return c
 	}
+	// Who sees it before you decide (decision I-92): on the map already, going out with the next update, or waiting
+	switch {
+	case it.ExportedIn != nil:
+		c.Lines = append([]string{plt("live.on_map")}, c.Lines...)
+	case it.GoesUnchecked():
+		c.Lines = append([]string{plt("live.goes")}, c.Lines...)
+	default:
+		c.Lines = append([]string{plt("live.waits")}, c.Lines...)
+	}
 	c.Accept, c.Reject = true, true
 	c.Name, c.Lat, c.Lon = name, coord(at[0]), coord(at[1])
 	c.Layers = []ReviewOption{{Value: "", Label: plt("layer_none"), Selected: layer == ""}}

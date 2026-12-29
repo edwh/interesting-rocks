@@ -272,7 +272,7 @@ describe('the proposal\'s own card (CT-PLACE-05)', () => {
     await settle()
     expect(outbox.added).toHaveLength(1)
     expect(outbox.added[0]!.id).not.toBe(CID.a)
-    expect(outbox.added[0]).toMatchObject({ name: 'Trough by the gate', layer: 'wells', note: 'A stone trough under the holly, left of the gate.', agreement: { version: 2, atMs: 5 } })
+    expect(outbox.added[0]).toMatchObject({ name: 'Trough by the gate', layer: 'wells', note: 'A stone trough under the holly, left of the gate.', agreement: { version: 3, atMs: 5 } })
     expect(outbox.removed).toEqual([CID.a])
   })
 })

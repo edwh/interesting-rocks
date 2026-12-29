@@ -747,3 +747,10 @@ is to be replaced, when that build is sent, by the text after it. History above 
   shown at once and checked by the owner afterwards." The field stays under 500 characters (it loses 7).
 - Section 21's App access note: "the test account's comments are never queued for review or shown" stays true: the
   test account is the store reviewer's, whose photos and comments are never shown.
+
+New places, with the same decision (a second change, kept apart so that it can follow later):
+
+- Content rating (section 20): "Every place is checked by a person before anyone else sees it". Replace with: "Every
+  new place is checked by a person after it goes on the map, and a refused one is taken off at the next update."
+- App access (section 20, if it was ever entered): "checked on the review pages before anyone else sees them" becomes
+  "checked on the review pages after they go on the map".

@@ -359,12 +359,12 @@ func TestLoad(t *testing.T) {
 		}
 	})
 
-	t.Run("SV-PLACE-02 the place settings: off by default, agreement 2 with 1 still taken, printed by check-config; an agreement under 1, or an oldest one under 1 or over the one in force, is refused [REQ-23]", func(t *testing.T) {
+	t.Run("SV-PLACE-02 the place settings: off by default, agreement 3 (post-review, decision I-92) with 1 still taken, printed by check-config; an agreement under 1, or an oldest one under 1 or over the one in force, is refused [REQ-23]", func(t *testing.T) {
 		c, err := Load(env(production()))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if c.PlacesEnabled || c.PlaceAgreement != 2 || c.PlaceAgreementMin != 1 {
+		if c.PlacesEnabled || c.PlaceAgreement != 3 || c.PlaceAgreementMin != 1 {
 			t.Fatalf("defaults %+v", c)
 		}
 		for _, w := range c.Warnings() {

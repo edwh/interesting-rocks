@@ -10,11 +10,11 @@ import type { MyPlaceRow } from '../ports/storage'
 /** The states of a row in my_places (new-places.md 3.1). */
 export const PLACE_LOCAL_STATES = ['queued', 'sending', 'sent', 'failed', 'removing'] as const
 /** The states of a proposal on the server (new-places.md 4.3), as E40 reports them. */
-export const PLACE_SERVER_STATES = ['pending', 'accepted', 'rejected', 'expired', 'taken_down'] as const
+export const PLACE_SERVER_STATES = ['pending', 'shown', 'accepted', 'rejected', 'expired', 'taken_down'] as const
 /** The reasons a reviewer chooses from (E43), each with its words place_mine.reason.<code>. */
 export const PLACE_REASONS = ['exists', 'unconfirmed', 'no_layer', 'private', 'outside', 'copied', 'rules'] as const
 
-export type PlaceShown = 'waiting' | 'sending' | 'failed' | 'pending' | 'accepted' | 'rejected' | 'expired' | 'taken_down' | 'on_map'
+export type PlaceShown = 'waiting' | 'sending' | 'failed' | 'pending' | 'shown' | 'accepted' | 'rejected' | 'expired' | 'taken_down' | 'on_map'
 
 export interface PlaceWords {
   key: TextKey
@@ -122,6 +122,9 @@ export function placeStatus(row: PlaceStatusRow): PlaceStatusView | null {
       break
   }
   switch (row.serverState) {
+    // waiting to be checked, but going on the map with the next update (decision I-92)
+    case 'shown':
+      return { ...base, shown: 'shown', word: words('place_mine.state.shown'), explain: null, look: 'waiting' }
     case 'accepted':
       return { ...base, shown: 'accepted', word: words('place_mine.state.accepted'), explain: null, changed: changedLine(row), look: 'accepted' }
     case 'rejected':

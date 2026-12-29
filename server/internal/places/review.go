@@ -276,6 +276,11 @@ func Decide(ctx context.Context, db *store.DB, now time.Time, reviewerID int64, 
 			_, e = tx.ExecContext(ctx, `UPDATE proposals SET state = 'accepted', reason = NULL, final_layer = ?, final_name = ?, final_lat5 = ?,
 				final_lon5 = ?, about = ?, decided_at = ?, decided_by = ? WHERE seq = ?`,
 				f.layer, f.name, f.lat5, f.lon5, f.about, at, reviewerID, old.Seq)
+			if e == nil && old.ExportedIn != nil {
+				// It went out before review (decision I-92): the next export writes it again with the accepted values,
+				// which apply-corrections.mjs takes as an update ("already there" when nothing changed).
+				_, e = tx.ExecContext(ctx, `UPDATE proposals SET exported_in = NULL WHERE seq = ?`, old.Seq)
+			}
 		case "reject", "take_down":
 			if d.Reason == nil || !slices.Contains(Reasons, *d.Reason) {
 				return &DecisionError{ErrCodeBadReason}
@@ -370,7 +375,9 @@ func finalValues(old Item, d Decision) (final, string) {
 // in one transaction (section 4.6). The sender still sees it, with its state.
 func ExpirePending(ctx context.Context, db *store.DB, now time.Time) (n int64, err error) {
 	err = db.Tx(ctx, func(tx *sql.Tx) error {
-		res, e := tx.ExecContext(ctx, `UPDATE proposals SET state = 'expired', decided_at = ? WHERE state = 'pending' AND created_at < ?`,
+		// never one already on the map, or going out with the next export (decision I-92)
+		res, e := tx.ExecContext(ctx, `UPDATE proposals SET state = 'expired', decided_at = ? WHERE state = 'pending' AND created_at < ?
+			AND exported_in IS NULL AND seq NOT IN (SELECT p.seq FROM proposals p LEFT JOIN users u ON u.id = p.user_id WHERE p.state = 'pending' AND `+Goes()+`)`,
 			now.Unix(), now.Add(-PendingKept).Unix())
 		if e != nil {
 			return e

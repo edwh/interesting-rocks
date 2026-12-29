@@ -1246,6 +1246,7 @@ reviewer chooses from on the review page (Appendix). Words:
 | `state.sending` | Sending… |
 | `state.failed` | Could not be sent |
 | `state.pending` | Waiting to be checked |
+| `state.shown` | It goes on the map for everyone the next time the places are updated, and is checked afterwards. |
 | `state.accepted` | Accepted. It will be on the map for everyone the next time the places are updated. |
 | `state.on_map` | On the map for everyone |
 | `state.rejected` | Not accepted: {reason}. Only you can see it. |
@@ -1271,6 +1272,7 @@ reviewer chooses from on the review page (Appendix). Words:
 | `note_head` | Your note |
 | `note_private` | Only you and the person who checks it can see your note. |
 | `note_public` | Once the place is accepted, your note is shown with it. It may be edited first. |
+| `note_public_now` | Your note is shown with the place from the next update of the places. It may be edited later. |
 | `remove` | Remove this place |
 | `remove_title` | Remove this place? |
 | `remove_unsent` | It hasn't been sent, so it's simply deleted from this phone. |
@@ -3454,7 +3456,7 @@ box the bar shows `pick.out_of_area` and Use this position is disabled. Back fro
 | `note_placeholder` | What you saw, what it looks like, exactly where it is… |
 | `note_short` | Please write a bit more (at least 10 characters). |
 | `note_left` | {n} left |
-| `note_warn` | Once the place is accepted, your note is shown with it, and it may be edited first. Don't include names, phone numbers or addresses. |
+| `note_warn` | Your note is shown with the place, and it may be edited later. Don't include names, phone numbers or addresses. |
 | `day_label` | Seen on |
 | `fix_send` | Send my phone's position with this place |
 | `fix_hint` | Your phone's position (GPS ±{n} m) helps the person who checks it. Only they see it. |
@@ -3462,7 +3464,7 @@ box the bar shows `pick.out_of_area` and Use this position is disabled. Back fro
 | `own_line` | Only write what you saw yourself. Don't copy from other maps, books or websites. |
 | `also_visited` | Mark it as visited once it's on the map |
 | `send` | Send |
-| `saved` | Place saved. It's on your map, waiting to be checked. |
+| `saved` | Place saved. It's on your map now, and goes on everyone's with the next update of the places. |
 | `saved_offline` | Place saved. It will be sent when you have a connection. |
 | `discard_title` | Throw this place away? |
 | `discard_body` | You haven't sent it yet. |
@@ -3482,10 +3484,10 @@ box the bar shows `pick.out_of_area` and Use this position is disabled. Back fro
 | key (prefix `place_agree.`) | text |
 |---|---|
 | `title` | Before you add a place |
-| `check` | Every place is checked by the person who looks after the map before anyone else sees it. |
-| `public` | Once accepted, the place goes on the map for everyone, marked as added through Interesting Rocks. Your name isn't shown. |
+| `check` | Your place goes on the map for everyone the next time the places are updated. The person who looks after the map checks it afterwards and takes it off if it breaks the rules. |
+| `public` | It goes on the map for everyone, marked as added through Interesting Rocks. Your name isn't shown. |
 | `licence` | Its name, its position and your note are published under "Creative Commons Zero" (CC0): anyone can use them for anything. This can't be undone for copies already made. |
-| `means` | Your note says what the place is and how to find it, and is shown with the place. The person who checks the place may edit your note first. If you choose the spot on the map, your phone's own position is never published. |
+| `means` | Your note says what the place is and how to find it, and is shown with the place. The person who checks the place may edit your note later. If you choose the spot on the map, your phone's own position is never published. |
 | `promise_head` | By sending a place you confirm that: |
 | `promise_own` | you have seen it yourself; |
 | `promise_copy` | nothing you send is copied from another map, book or website; |
@@ -3494,7 +3496,7 @@ box the bar shows `pick.out_of_area` and Use this position is disabled. Back fro
 | `licence_link` | Read about CC0 |
 | `agree` | I agree |
 | `later` | Not now |
-| `changed` | The rules for places have changed. Please read them again before you add the next one. |
+| `changed` | The rules for places have changed: new places now go on the map with the next update and are checked afterwards. Please read them again before you add the next one. |
 
 **Rules** (new-places.md 2.5, 2.7 and 2.9).
 
@@ -4407,6 +4409,9 @@ server.md's.
 | `page.review.place.others_head` | Other places sent nearby |
 | `page.review.place.others_row` | {name} ({layer}), {distance} m {direction}, {state}, from {author} |
 | `page.review.place.note` | Note: {text} |
+| `page.review.place.live.on_map` | Already on the map for everyone. |
+| `page.review.place.live.goes` | Goes on the map for everyone with the next update, unless you refuse it. |
+| `page.review.place.live.waits` | Waits for you: sent under the old rules, or without a layer. |
 | `page.review.place.note_first_rules` | Sent under the first rules, which said the note would not be published: write the description yourself. |
 | `page.review.place.field_name` | Name |
 | `page.review.place.field_layer` | Layer |

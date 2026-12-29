@@ -17,9 +17,11 @@ import openLayers from '../../fixtures/places/open-layers.json' with { type: 'js
  * note is published with the place and may be edited first; version 1 said the note itself would never be published. The
  * server still takes a record under version 1 from a phone on an older app, and keeps that promise.
  */
-export const PLACE_AGREEMENT_VERSION = 2
+export const PLACE_AGREEMENT_VERSION = 3
 /** From this version of the rules on, a place's note is published with it (the server's places.NotePublicFrom). */
 export const PLACE_NOTE_PUBLIC_FROM = 2
+/** From version 3 a new place goes on the map with the next update before it is checked, and is checked afterwards (decision I-92). */
+export const PLACE_POST_REVIEW_FROM = 3
 /** The layers a person may propose into, in the data's order (new-places.md 3.3; the shared fixture open-layers.json). */
 export const OPEN_LAYERS: readonly string[] = Object.freeze([...openLayers.open])
 /** The closed layers, each with why (shown to nobody: the form says `propose.layer_closed`). */

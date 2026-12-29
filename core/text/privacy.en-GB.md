@@ -196,20 +196,21 @@ make them because you ask us to (a contract with you).
 
 ## Places you add
 
-The person who looks after the map checks every place before anyone else sees it. Until then, and if it is not
-accepted, only you and that person can see it, and the app goes on showing it to you, with the reason if it is not
-accepted, until you remove it. An accepted place appears on the map for everyone the next time the places are updated. It
-is marked as added through Interesting Rocks, not with your name. Its name, position and layer, and your note as its
+A place you add appears on the map for everyone the next time the places are updated, and the person who looks after
+the map checks it afterwards; if it is refused, it is taken off the map at the next update. If you sent it from an older
+version of the app, whose rules said every place would be checked before anyone else saw it, or without choosing a
+layer, it waits until it is accepted: until then, and if it is not accepted, only you and that person can see it. The
+app goes on showing you each place, with the reason if it is not accepted, until you remove it. It is marked as added through Interesting Rocks, not with your name. Its name, position and layer, and your note as its
 description, are then published under Creative Commons Zero (CC0). This means anyone may use them, and copies already
-made cannot be taken back. The person who checks the place may edit your note first, or leave it out. Who sent the
+made cannot be taken back. The person who checks the place may edit your note, or leave it out. Who sent the
 place is never published, although its public id does show the moment it was sent. If you chose the place's spot on the
 map, your phone's position is never published either. A place you added at your own position is published at that
 position, unless the person who checks it moves it. If you sent a place from an older version of the app, whose rules
 said the note would not be published, its note is still not published. We hold the places you send to keep the map
 accurate and add to it (our legitimate interest), and you choose each place you send.
 
-You can remove a place you added at any time in the app. Before it is accepted, removing it deletes it from our
-server. After that, it stays on the map as a fact about the world, and our server keeps only the place itself, with
+You can remove a place you added at any time in the app. Before it is accepted or on the map, removing it deletes it
+from our server. After that, it stays on the map as a fact about the world, and our server keeps only the place itself, with
 nothing linking it to you.
 
 ## Keeping and deleting

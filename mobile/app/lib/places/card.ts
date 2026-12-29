@@ -5,7 +5,7 @@
 import { fmtDate } from '@rocks/core/format'
 import { localDay } from '@rocks/core/places'
 import type { LayerRow, MyPlaceRow } from '@rocks/core/ports'
-import { PLACE_NOTE_PUBLIC_FROM, placeBodyOf, placeStatus, shownPlace, type PlaceAddInput, type PlaceAgreement, type ProposalRecord } from '@rocks/core/proposals'
+import { PLACE_NOTE_PUBLIC_FROM, PLACE_POST_REVIEW_FROM, placeBodyOf, placeStatus, shownPlace, type PlaceAddInput, type PlaceAgreement, type ProposalRecord } from '@rocks/core/proposals'
 import { t } from '@rocks/core/text'
 import type { ClientPlatform } from '@rocks/core/api'
 
@@ -66,6 +66,7 @@ export function myPlaceCard(row: MyPlaceRow, layers: readonly LayerRow[], offset
  */
 function noteLineOf(version: unknown): string | null {
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) return null
+  if (version >= PLACE_POST_REVIEW_FROM) return t('place_mine.note_public_now')
   return t(version >= PLACE_NOTE_PUBLIC_FROM ? 'place_mine.note_public' : 'place_mine.note_private')
 }
 

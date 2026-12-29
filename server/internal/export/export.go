@@ -142,6 +142,14 @@ func addPlaces(f *File, sum *Summary, added, removed []places.Item) {
 		if it.DecidedAt != nil {
 			p.Added = places.DayOf(*it.DecidedAt)
 		}
+		if it.State == "pending" {
+			// going out before review (decision I-92): the note as sent, as the rules it was sent under promise, and
+			// the day it arrived
+			if it.Note != nil && it.Agreement >= places.NotePublicFrom {
+				p.About = *it.Note
+			}
+			p.Added = places.DayOf(it.CreatedAt)
+		}
 		f.Places = append(f.Places, p)
 	}
 	for _, it := range removed {

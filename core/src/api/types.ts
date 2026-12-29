@@ -416,7 +416,7 @@ export interface PlaceItemPos {
 export interface MyPlaceItem {
   id: string
   placeId?: string
-  state: 'pending' | 'accepted' | 'rejected' | 'expired' | 'taken_down' | string
+  state: 'pending' | 'shown' | 'accepted' | 'rejected' | 'expired' | 'taken_down' | string
   reason?: string | null
   layer?: string | null
   name: string

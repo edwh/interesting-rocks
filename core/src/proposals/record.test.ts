@@ -109,11 +109,11 @@ describe('proposal records against the shared fixtures (core/fixtures/places/pro
     expect(buildProposal({ ...input, agreement: { version: 0, atMs: 1 } }, AT)).toMatchObject({ ok: false, error: 'agreement_outdated' })
   })
 
-  it('CU-PLACE-01 the app builds under its own version of the rules, 2, which says the note is published: a record under it passes by default and one under the first rules does not [REQ-23]', () => {
-    expect(PLACE_AGREEMENT_VERSION).toBe(2)
+  it('CU-PLACE-01 the app builds under its own version of the rules, 3, which says the place goes out before it is checked (decision I-92): a record under it passes by default and one under older rules does not [REQ-23]', () => {
+    expect(PLACE_AGREEMENT_VERSION).toBe(3)
     const under = (version: number) => ({ ...(fx.base as Record<string, unknown>), agreement: { version, atMs: 1796727000000 } })
-    expect(validateProposal(under(2), { nowMs: fx.nowMs }).ok).toBe(true)
-    expect(validateProposal(under(1), { nowMs: fx.nowMs })).toMatchObject({ ok: false, error: 'agreement_outdated' })
+    expect(validateProposal(under(3), { nowMs: fx.nowMs }).ok).toBe(true)
+    for (const v of [1, 2]) expect(validateProposal(under(v), { nowMs: fx.nowMs })).toMatchObject({ ok: false, error: 'agreement_outdated' })
   })
 
   it('CU-PLACE-01 the form\'s own checks agree with the record\'s: name, note, the box and Use my position\'s 50 m [REQ-23]', () => {

@@ -37,7 +37,7 @@ describe('the words of a place the person added (new-places.md 2.6, 2.9, 3.4; ux
     expect(placeStatus(row({ onMap: 1, state: 'removing' }))).toBeNull()
     // every other state draws the square: dashed while it waits, plain once accepted, faded once refused
     expect(Object.fromEntries(['queued', 'sending', 'failed'].map((state) => [state, placeStatus(row({ state }))!.look]))).toEqual({ queued: 'waiting', sending: 'waiting', failed: 'faded' })
-    expect(Object.fromEntries(PLACE_SERVER_STATES.map((s) => [s, placeStatus(row({ serverState: s }))!.look]))).toEqual({ pending: 'waiting', accepted: 'accepted', rejected: 'faded', expired: 'faded', taken_down: 'faded' })
+    expect(Object.fromEntries(PLACE_SERVER_STATES.map((s) => [s, placeStatus(row({ serverState: s }))!.look]))).toEqual({ pending: 'waiting', shown: 'waiting', accepted: 'accepted', rejected: 'faded', expired: 'faded', taken_down: 'faded' })
     expect(PLACE_SERVER_STATES.every((s) => placeStatus(row({ serverState: s }))!.square)).toBe(true)
   })
 

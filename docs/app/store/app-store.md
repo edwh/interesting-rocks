@@ -658,3 +658,14 @@ is to be replaced, in the next submission, by the text after it. History above i
   unchecked photo or comment until the owner decides; reporting and hiding a person as before."
 - Section 15's review note: "Comments from visitors are checked before anyone sees them." Replace with: "Comments
   from visitors are checked by a person, and anyone can report one."
+
+New places, with the same decision (a second change, kept apart so that it can follow later):
+
+- Review notes (section 5, NEW PLACES): "It is on its sender's own map at once, marked "Waiting to be checked". The
+  owner checks every place before anyone else can see it; places from the demo account are never published." Replace
+  with: "It is on its sender's own map at once, and on everyone's with the next update of the places unless the owner
+  refuses it; he checks it afterwards, and a refused place is taken off at the next update. Places from the demo
+  account are never published."
+- Section 14, Age rating and Guideline 1.2: "every place is checked by a person" and "The owner checks every place
+  before anyone else can see it". Replace with: "Every new place is checked by a person, after it goes on the map; a
+  refused one is taken off at the next update."

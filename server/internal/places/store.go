@@ -118,7 +118,7 @@ func (it Item) Own() map[string]any {
 		pos["accuracyM"] = *it.AccM
 	}
 	m := map[string]any{
-		"id": it.ID, "placeId": it.PlaceID(), "state": it.State, "reason": it.Reason, "layer": it.Layer, "name": it.Name,
+		"id": it.ID, "placeId": it.PlaceID(), "state": it.OwnState(), "reason": it.Reason, "layer": it.Layer, "name": it.Name,
 		"note": it.Note, "pos": pos, "fix": nil, "day": it.SeenDay, "createdDay": DayOf(it.CreatedAt), "decidedDay": nil, "final": nil,
 		"agreement": map[string]any{"version": it.Agreement},
 	}
@@ -134,6 +134,15 @@ func (it Item) Own() map[string]any {
 		m["final"] = map[string]any{"layer": it.FinalLayer, "name": *it.FinalName, "pos": PosJSON(*it.FinalLat5, *it.FinalLon5)}
 	}
 	return m
+}
+
+// OwnState is the state the sender is told (E40): "shown" for one that waits to be checked but goes on the map for
+// everyone with the next update, or is there already (decision I-92); else the stored state.
+func (it Item) OwnState() string {
+	if it.State == "pending" && (it.ExportedIn != nil || it.GoesUnchecked()) {
+		return "shown"
+	}
+	return it.State
 }
 
 // Deg is a stored position in degrees.
