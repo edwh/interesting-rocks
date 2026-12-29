@@ -13,13 +13,13 @@ import (
 func (s *Server) notifier() *notice.Notifier {
 	return &notice.Notifier{
 		DB: s.DB, Mail: s.Mail, Log: s.log,
-		Every:     time.Duration(s.Cfg.ReviewNoticeMinutes) * time.Minute,
-		Link:      s.Cfg.PublicURL + "/review",
-		Reviewers: func() []string { return append([]string(nil), *s.reviewers.Load()...) },
-		Room:      s.Auth.CheckMailRoom,
-		Photos:    s.Cfg.PhotosEnabled,
-		Places:    s.Cfg.PlacesEnabled,
-		Comments:  s.Cfg.CommentsEnabled,
+		Every:      time.Duration(s.Cfg.ReviewNoticeMinutes) * time.Minute,
+		SessionURL: s.Cfg.PublicURL + "/review/session",
+		Reviewers:  func() []string { return append([]string(nil), *s.reviewers.Load()...) },
+		Room:       s.Auth.CheckMailRoom,
+		Photos:     s.Cfg.PhotosEnabled,
+		Places:     s.Cfg.PlacesEnabled,
+		Comments:   s.Cfg.CommentsEnabled,
 	}
 }
 

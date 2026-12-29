@@ -76,8 +76,8 @@ func TestReviewNotice(t *testing.T) {
 			if m.Subject != webtext.Plural("mail.notice.subject", 1) || !strings.Contains(m.Text, strings.Split(intro(1, 0, 1, 0), "\n\n")[2]) {
 				t.Errorf("notice to %s:\n%s\n%s", m.To, m.Subject, m.Text)
 			}
-			if !strings.Contains(m.Text, "\n"+testutil.PublicURL+"/review\n") {
-				t.Errorf("no review link:\n%s", m.Text)
+			if !strings.Contains(m.Text, "\n"+testutil.PublicURL+"/review/session?t=") {
+				t.Errorf("no sign-in link of its own (decision I-93):\n%s", m.Text)
 			}
 		}
 		if n := h.SQLInt(`SELECT count(*) FROM mail_log WHERE kind = 'review_notice'`); n != 2 {

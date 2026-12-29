@@ -11,6 +11,7 @@ import (
 	"interestingrocks/internal/accounts"
 	"interestingrocks/internal/auth"
 	"interestingrocks/internal/comments"
+	"interestingrocks/internal/datareview"
 	"interestingrocks/internal/mail"
 	"interestingrocks/internal/notice"
 	"interestingrocks/internal/photo"
@@ -89,6 +90,12 @@ func (s *Server) reviewSession(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		return // a mail program that looks whether the address answers
 	}
+	// Where to go on to: only an exact path of a fixed list, never the request's value as it is (decision I-93).
+	to := review.Landing(r.URL.Query().Get("to"))
+	if _, _, ok := s.session(r); ok {
+		web.ReviewSignedIn(w, to) // already signed in: straight on, and the link is left as it was
+		return
+	}
 	cookie, err := review.ApproveWebLink(r.Context(), s.DB, s.Secret, s.Clock.Now(), r.URL.Query().Get("t"), s.mayReview)
 	switch {
 	case errors.Is(err, auth.ErrLinkInvalid):
@@ -103,7 +110,7 @@ func (s *Server) reviewSession(w http.ResponseWriter, r *http.Request) {
 		Name: ReviewCookie, Value: cookie, Path: "/review", HttpOnly: true, SameSite: http.SameSiteStrictMode,
 		Secure: strings.HasPrefix(s.Cfg.PublicURL, "https://"), MaxAge: int(review.SessionLife.Seconds()),
 	})
-	web.ReviewSignedIn(w)
+	web.ReviewSignedIn(w, to)
 }
 
 // session returns the live session of a reviewer still on the allow-list, or false.
@@ -179,6 +186,11 @@ func (s *Server) reviewPage(w http.ResponseWriter, r *http.Request) {
 	}
 	page.PlacesTab = web.PlacesTab(s.Cfg.PlacesEnabled)
 	page.CommentsTab = web.CommentsTab(s.Cfg.CommentsEnabled)
+	if held, _, err := datareview.Load(r.Context(), s.DB.R); err != nil {
+		s.log.Error("review page: the data changes are missing", "req", RequestID(r.Context()), "err", err.Error())
+	} else {
+		page.DataTab = web.DataTab(held)
+	}
 	if err := s.reviewExtras(r.Context(), &page, acc, kind == "" && after == nil); err != nil {
 		s.log.Error("review page: the photos, the comments or the counts are missing", "req", RequestID(r.Context()), "err", err.Error())
 	}

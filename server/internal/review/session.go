@@ -46,6 +46,23 @@ func StartWebSignIn(ctx context.Context, db *store.DB, now time.Time, typed stri
 	return email, link, true, nil
 }
 
+// IssueLinkTx makes a review link of kind web for an address that may review, with a life of its own, in the
+// caller's transaction, and returns it. Only its hash is stored. It writes no mail_log row: a caller that mails it
+// counts that mail under its own kind (the review notice does), and a caller that prints it sends no mail.
+func IssueLinkTx(ctx context.Context, tx *sql.Tx, now time.Time, email string, life time.Duration) (string, error) {
+	email, valid := auth.NormaliseEmail(email)
+	if !valid {
+		return "", auth.ErrLinkInvalid
+	}
+	link := tokens.New(linkBytes)
+	_, err := tx.ExecContext(ctx, `INSERT INTO logins(request, link_hash, kind, device_id, email, created_at, expires_at) VALUES (?, ?, 'web', NULL, ?, ?, ?)`,
+		tokens.New(requestBytes), tokens.Hash(link, linkBytes), email, now.Unix(), now.Add(life).Unix())
+	if err != nil {
+		return "", err
+	}
+	return link, nil
+}
+
 // ApproveWebLink uses a review link: the address must still be on the allow-list; the user is found or made; a browser
 // session is created. It returns the cookie value. Every refusal is auth.ErrLinkInvalid; a failure part way rolls
 // everything back. The link works again until it expires, each time with a session of its own: opening it is all it

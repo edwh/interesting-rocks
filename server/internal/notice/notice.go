@@ -263,8 +263,10 @@ type Notifier struct {
 	Log  *slog.Logger
 	// Every is REVIEW_NOTICE_MINUTES as a duration; 0 is off.
 	Every time.Duration
-	// Link is the review page: PUBLIC_URL + /review.
-	Link string
+	// SessionURL is the address that opens a review link: PUBLIC_URL + /review/session. Each reviewer's notice
+	// carries a link of their own on its button, which signs the browser in and opens the reviews for
+	// review.MailLinkTTL (decision I-93).
+	SessionURL string
 	// Reviewers returns the addresses of REVIEWER_EMAILS, read at each check.
 	Reviewers func() []string
 	// Room is the mail ceiling's answer for n more messages (auth.Service.CheckMailRoom).
@@ -319,20 +321,28 @@ func (n *Notifier) Check(ctx context.Context, now time.Time) error {
 		log.Warn("review notice held back by the mail ceiling", "reviewers", len(reviewers))
 		return recordFailed(ctx, n.DB, now)
 	}
+	// One mail_log row of kind review_notice for each mail, as before; the links are written with them but count
+	// under no kind of their own, so they neither hold notices back nor take room from the sign-in form.
+	links := make([]string, len(reviewers))
 	if err := n.DB.Tx(ctx, func(tx *sql.Tx) error {
-		for range reviewers {
+		for i, to := range reviewers {
 			if err := auth.LogMailTx(tx, mail.KindNotice, now); err != nil {
 				return err
 			}
+			link, err := review.IssueLinkTx(ctx, tx, now, to, review.MailLinkTTL)
+			if err != nil {
+				return err
+			}
+			links[i] = n.SessionURL + "?t=" + link
 		}
 		return nil
 	}); err != nil {
 		return fmt.Errorf("review notice: %w", err)
 	}
 	sent := 0
-	for _, to := range reviewers {
+	for i, to := range reviewers {
 		sctx, cancel := context.WithTimeout(ctx, mail.SendTimeout)
-		err := n.Mail.Send(sctx, mail.ReviewNotice(to, n.Link, c.NoticeCounts))
+		err := n.Mail.Send(sctx, mail.ReviewNotice(to, links[i], c.NoticeCounts))
 		cancel()
 		if err != nil {
 			// The kind only: a mailer's error never holds the address (SV-MAIL-13).

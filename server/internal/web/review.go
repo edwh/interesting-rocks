@@ -151,6 +151,8 @@ type ReviewPage struct {
 	PlacesTab string
 	// CommentsTab, set only while comments are on, is the tab of the comments page ("" leaves the page as it was).
 	CommentsTab string
+	// DataTab is the tab of the data changes held back, with the count of what waits ("" while there is nothing).
+	DataTab string
 
 	// Set by AddPhotos: the photos that wait stand here with the reports they came with, because a visit is looked at as one.
 	CheckHead   string
@@ -379,7 +381,7 @@ details{margin:0 0 1rem}summary{font-weight:600;cursor:pointer;color:#1d4f91;pad
 <body>
 <main>
 <h1>{{.T.title}}</h1>
-<p><a href="/review/suggestions">{{.T.to_suggestions}}</a>{{with .PhotoTabs}} · <a href="/review/photos">{{.Photos}}</a> · <a href="/review/flags">{{.Flags}}</a>{{end}}{{if .PlacesTab}} · <a href="/review/places">{{.PlacesTab}}</a>{{end}}{{if .CommentsTab}} · <a href="/review/comments">{{.CommentsTab}}</a>{{end}}</p>
+<p><a href="/review/suggestions">{{.T.to_suggestions}}</a>{{with .PhotoTabs}} · <a href="/review/photos">{{.Photos}}</a> · <a href="/review/flags">{{.Flags}}</a>{{end}}{{if .PlacesTab}} · <a href="/review/places">{{.PlacesTab}}</a>{{end}}{{if .CommentsTab}} · <a href="/review/comments">{{.CommentsTab}}</a>{{end}}{{if .DataTab}} · <a href="/review/data">{{.DataTab}}</a>{{end}}</p>
 {{with .PhotoTabs}}{{if .SpaceLow}}<p class="notice">{{.SpaceLow}}</p>
 {{end}}{{end}}{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>
 {{end}}<form method="get" action="/review" class="row">
@@ -815,11 +817,12 @@ button:focus-visible{outline:3px solid #1b1b1b;outline-offset:2px}
 // ReviewSignedIn is the answer to a review link that worked: a page that goes on to the reviews by itself. It is a page
 // and not a redirect because the session cookie is SameSite=Strict: a browser leaves such a cookie out of a redirect that
 // began on another site, which is what a tap on a link in web mail is, but sends it when our own page moves on.
-func ReviewSignedIn(w http.ResponseWriter) {
+// to is where it goes: the caller passes only one of review.Landings.
+func ReviewSignedIn(w http.ResponseWriter, to string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
-	_ = signedInTpl.Execute(w, map[string]string{"title": rt("signin_title"), "body": rt("session_open"), "go": rt("session_go")})
+	_ = signedInTpl.Execute(w, map[string]string{"title": rt("signin_title"), "body": rt("session_open"), "go": rt("session_go"), "to": to})
 }
 
 var signedInTpl = template.Must(template.New("signedin").Parse(`<!DOCTYPE html>
@@ -827,7 +830,7 @@ var signedInTpl = template.Must(template.New("signedin").Parse(`<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="refresh" content="0;url=/review">
+<meta http-equiv="refresh" content="0;url={{.to}}">
 <title>{{.title}}</title>
 <style>
 body{margin:0;padding:24px 16px;background:#fff;color:#1b1b1b;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:18px;line-height:1.5}
@@ -838,7 +841,7 @@ a{color:#1d4f91}
 </head>
 <body>
 <main>
-<p>{{.body}} <a href="/review">{{.go}}</a></p>
+<p>{{.body}} <a href="{{.to}}">{{.go}}</a></p>
 </main>
 </body>
 </html>

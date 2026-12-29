@@ -29,6 +29,7 @@ const (
 	PendingKept       = 90 * 24 * time.Hour  // a pending part, then stale
 	RemovedMarkerKept = 400 * 24 * time.Hour // a status removal marker (clients full-resync after 300 days)
 	DeclinedKept      = 180 * 24 * time.Hour // a declined suggestion, counted from its last change
+	DataAnswerKept    = 180 * 24 * time.Hour // the owner's answer to a data change held back (decision I-93), from when he gave it
 	OptimiseEvery     = 7 * 24 * time.Hour   // PRAGMA optimize
 	FirstRunAfter     = time.Minute          // the first clean-up after start
 )
@@ -56,6 +57,7 @@ var steps = []step{
 	}, WithdrawnKept},
 	{"place_status", []string{"DELETE FROM place_status WHERE removed = 1 AND changed_at < ?"}, RemovedMarkerKept},
 	{"suggestions", []string{"DELETE FROM suggestions WHERE status = 'declined' AND updated_at < ?"}, DeclinedKept},
+	{"data_answers", []string{"DELETE FROM data_answers WHERE at < ?"}, DataAnswerKept},
 }
 
 // Retention applies the rules at time now, each table in its own transaction so one failure does not stop the
