@@ -62,8 +62,11 @@ const overrides = fs.existsSync('scripts/layers/overrides.json')
 // Places added through the app (docs/app/design/new-places.md 5.3), keyed by their permanent id "ir-" + the
 // proposal's id, written by scripts/layers/apply-corrections.mjs from the server's export. Each is one more source of
 // its layer, added after the layer's own sources and claims, never claimed by another layer, published under CC0.
-const appPlaces = fs.existsSync('scripts/layers/app-places.json')
-  ? JSON.parse(fs.readFileSync('scripts/layers/app-places.json', 'utf8')) : {};
+// The automatic update keeps the server's whole list in app-places.live.json, out of git (scripts/checker/lib/places.mjs): where
+// there is one, it is used instead.
+const APP_FILE = ['scripts/layers/app-places.live.json', 'scripts/layers/app-places.json'].find(f => fs.existsSync(f));
+const appPlaces = APP_FILE ? JSON.parse(fs.readFileSync(APP_FILE, 'utf8')) : {};
+const appMerged = {}; // an added place a source now lists -> that record's id (build/app-merged.json, for aliases.mjs)
 const APP_SRC = 'interesting-rocks ';
 const APP_ATTRIBUTION = 'Places added through Interesting Rocks (CC0).';
 const APP_SAME_PLACE_M = 50;
@@ -270,6 +273,7 @@ for (const layer of config) {
       // name means a source now lists the place: the added one is left out, and phones relink by the alias.
       const other = out.find(c => metres(c.ll, r.ll) < APP_SAME_PLACE_M && sameName(c.name, r.name));
       if (other) {
+        appMerged[raw.id] = other;
         console.log(`!! app place ${raw.id} is now ${other.id}: add "${raw.id}": "${other.id}" to scripts/layers/id-aliases.json`);
         continue;
       }
@@ -431,6 +435,7 @@ for (const m of config) {
 fs.writeFileSync('scripts/layers/SOURCES.md', md.join('\n'));
 fs.mkdirSync('build', { recursive: true });
 fs.writeFileSync('build/ref-homes.json', JSON.stringify(refHomes));
+fs.writeFileSync('build/app-merged.json', JSON.stringify(Object.fromEntries(Object.entries(appMerged).map(([id, r]) => [id, r.id]))));
 
 if (geoUnhosted.size) console.log(`${geoUnhosted.size} Geograph photos dropped because they are not hosted yet (run node scripts/photos/geograph.mjs)`);
 for (const [k, n] of Object.entries(claimCount)) console.log(`${k}: moved ${n}`);

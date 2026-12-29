@@ -200,6 +200,14 @@ node scripts/checker/check.mjs approve 2                # by the email's number,
 
 `CHECKER_USED_COMMAND` prints the ids of the places people have something on, one a line. If it fails, no place is taken off.
 
+### Places people add in the app
+
+Before each run with `--auto`, the daily one too, `lib/places.mjs` brings the places added in the app up to the server's list
+(`rocks-server places-current`, decision I-92). The list is whole each time, so a refused place comes off and a failed run loses
+nothing. It is kept in `scripts/layers/app-places.live.json`, out of git, which the build uses instead of `app-places.json`. After
+the live pages have been read back the server is told what is on them (`places-published`). A list that loses over 20 places and
+over half of them at once is not applied, and the owner is written to. On only with `CHECKER_APP_PLACES=1` in the settings.
+
 ## The timer
 
 `scripts/checker/systemd/install.sh` writes a user service and a weekly timer (Sunday 03:30, up to 30 minutes

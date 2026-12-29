@@ -27,6 +27,7 @@ import { acceptRun, undoAccept } from './lib/accept.mjs'
 import { loadConfig } from './lib/config.mjs'
 import { clockNow, readJson, writeJson } from './lib/util.mjs'
 import { approve, autoApply, takeAnswers } from './lib/auto.mjs'
+import { updateAppPlaces } from './lib/places.mjs'
 import { alertOwner, sendMail, testMessage } from './lib/alert.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -67,6 +68,7 @@ async function main(argv) {
     const say = (l) => (/could NOT|not applied/.test(l) ? console.error : console.log)(`${a.timer && /could NOT|not applied/.test(l) ? '<4>' : ''}${l}`)
     const answered = a.auto ? takeAnswers(common) : { log: [], jobs: [] }
     answered.log.forEach(say)
+    if (a.auto) updateAppPlaces(common).forEach(say)
     if (a.failed) {
       only = Object.entries(readJson(p.state, { jobs: {} }).jobs || {}).filter(([n, st]) => st.lastOk === false && config.jobs.some((j) => j.name === n)).map(([n]) => n)
       only = [...new Set([...only, ...answered.jobs])]

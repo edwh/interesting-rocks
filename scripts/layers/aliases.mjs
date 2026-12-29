@@ -137,6 +137,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     JSON.parse(fs.readFileSync(homes, 'utf8')),
   )
   console.log(`compared with the data of ${[...refs, ...kept.map((f) => f.replace('.json.gz', ''))].join(', ')}`)
+  // Places added in the app that a source lists by now (build-layers.mjs).
+  if (fs.existsSync('build/app-merged.json')) Object.assign(aliases, JSON.parse(fs.readFileSync('build/app-merged.json', 'utf8')))
   const hand = 'scripts/layers/id-aliases.json'
   if (fs.existsSync(hand)) Object.assign(aliases, JSON.parse(fs.readFileSync(hand, 'utf8')))
   fs.mkdirSync(path.dirname(out), { recursive: true })

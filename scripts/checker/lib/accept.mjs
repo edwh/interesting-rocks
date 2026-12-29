@@ -12,7 +12,7 @@ import { pruneAccepts } from './housekeep.mjs'
 
 const OSM_FILES = ['poi.jsonl', 'poi.meta.json', 'poi.osm.pbf']
 
-function dataFiles(repo) {
+export function dataFiles(repo) {
   const dir = path.join(repo, 'data', 'layers')
   return ['data/layers.json', 'scripts/layers/SOURCES.md', ...(fs.existsSync(path.join(repo, 'build', 'ref-homes.json')) ? ['build/ref-homes.json'] : []), ...(fs.existsSync(dir) ? fs.readdirSync(dir).sort().map((f) => `data/layers/${f}`) : [])]
 }

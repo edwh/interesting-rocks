@@ -31,7 +31,7 @@ export function makeTree({ repo, tree, paths = ['scripts', 'data'], dataAsIs = f
   // The Milestone Society's records are published but never committed: a checkout that keeps them (--data-as-is) gives its
   // own data/ and the aliases built with it, or every one of those records would look new, or lost, each week.
   if (dataAsIs) {
-    for (const rel of ['data/layers.json', 'data/layers', 'scripts/layers/id-aliases.built.json']) {
+    for (const rel of ['data/layers.json', 'data/layers', 'scripts/layers/id-aliases.built.json', 'scripts/layers/app-places.live.json']) {
       const from = path.join(repo, rel)
       if (!fs.existsSync(from)) continue
       fs.rmSync(path.join(tree, rel), { recursive: true, force: true })
