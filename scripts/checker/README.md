@@ -188,10 +188,14 @@ data is built (its own rules can still refuse) and `CHECKER_PUBLISH_COMMAND` pub
 (`scripts/site/publish-data.sh`, which puts the old ones back if the live pages do not answer). If any step fails, everything is put back
 as it was. Phones get the data with the next version of the app.
 
-The owner gets one email when something new waits, with a number and a suggestion for each; what waits is in `held.json`.
+The owner gets one email when something new waits, in the design of the server's own emails (`lib/mail.mjs`), with a suggestion for
+each; what waits is in `held.json`. When `CHECKER_REVIEW_COMMAND` runs `rocks-server` on the server's host, the list goes to its page
+`/review/data` and the email has a button that signs the owner in and opens it (`lib/answers.mjs`). The answers are read before every
+run, the daily one too: a yes goes on by the next morning; a no keeps what we have, and is not asked again unless the source offers
+something else. An answer counts only for the version of the change that was shown.
 
 ```
-node scripts/checker/check.mjs approve 2                # by the email's number, by key, or all; goes on at the next run
+node scripts/checker/check.mjs approve 2                # by the email's number, by key, or all; goes on at the next daily run
 ```
 
 `CHECKER_USED_COMMAND` prints the ids of the places people have something on, one a line. If it fails, no place is taken off.

@@ -8,14 +8,15 @@
 // marked, reported, photographed or written about it. A place that waits keeps its accepted record. That record stays the checker's
 // starting point too, so the same change is found again each week until it is approved (check.mjs approve) or the source takes it back.
 //
-// The email about what waits begins, as every email from an assistant must, with NOTE (alert.mjs):
+// The email about what waits begins, as every email from an assistant must, with NOTE (mail.mjs):
 // (This email was written and sent by an AI assistant on Edward's behalf.)
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { stableId } from '../../layers/stable-id.mjs'
 import { acceptRun, undoAccept } from './accept.mjs'
-import { NOTE, sendMail } from './alert.mjs'
+import { noteAnswers, putItems, readAnswers, reviewLink, versionOf } from './answers.mjs'
+import { sendMail } from './mail.mjs'
 import { loadConfig } from './config.mjs'
 import { toolPaths } from './check-run.mjs'
 import { copyFile, readJson, writeJson } from './util.mjs'
@@ -49,7 +50,7 @@ export function whyHeld(f, used) {
  * What waits in a report: { stop: [messages], layers: Map(key -> { why, failed }), places: [{ key, layer, kind, id, to, name, now, why }] }.
  * failed: the layer waits only because a source of it did not answer, which alert.mjs tells of when it lasts.
  */
-export function sortReport(findings, used, { approved = new Set(), config = [], layersToo = {}, buildChecks = false } = {}) {
+export function sortReport(findings, used, { approved = new Map(), config = [], layersToo = {}, buildChecks = false } = {}) {
   const stop = [], layers = new Map(), places = new Map()
   for (const a of findings.alarms) {
     if (IGNORED.has(a.code) || a.code.startsWith('credit:')) continue
@@ -58,11 +59,12 @@ export function sortReport(findings, used, { approved = new Set(), config = [], 
     if (!a.layers?.length || !LAYER_ALARM.test(a.code)) { stop.push(a.message); continue }
     const failed = a.code.startsWith('failed:')
     for (const l of a.layers) {
-      if (!failed && approved.has(`layer:${l}`)) continue
       const old = layers.get(l)
-      layers.set(l, { why: [old?.why, a.message].filter(Boolean).join('; '), failed: failed && old?.failed !== false })
+      layers.set(l, { why: [old?.why, a.message].filter(Boolean).join('; '), failed: failed && old?.failed !== false, alarms: [...(old?.alarms || []), [a.code, a.count]] })
     }
   }
+  // An approval is for what was shown: another version of it waits again.
+  for (const [l, v] of [...layers]) if (!v.failed && approved.get(`layer:${l}`) === versionOf({ layer: l, ...v })) layers.delete(l)
   for (const [l, why] of Object.entries(layersToo)) layers.set(l, { why: [layers.get(l)?.why, why].filter(Boolean).join('; '), failed: false })
   // A waiting layer that takes places out of others (its "claims") would change with them, so they wait with it.
   const name = (k) => config.find((c) => c.key === k)?.name || k
@@ -73,8 +75,11 @@ export function sortReport(findings, used, { approved = new Set(), config = [], 
   const see = (f, layer) => {
     if (layers.has(layer)) return
     const why = whyHeld(f, used), id = f.before?.id || f.after?.id, key = `${layer}/${id}`
-    if (!why || approved.has(key) || places.has(key)) return
-    places.set(key, { key, layer, kind: f.kind, id, ...(f.kind === 'reidentified' ? { to: f.after?.id } : {}), name: f.before?.name || f.after?.name, now: f.after?.name, why })
+    if (!why || places.has(key)) return
+    const b = f.before || {}, a = f.after || {}
+    const x = { key, layer, kind: f.kind, id, ...(f.kind === 'reidentified' ? { to: a.id } : {}), name: b.name || a.name, ...(a.name && b.name && a.name !== b.name ? { now: a.name } : {}),
+      ...(b.ll || a.ll ? { ll: b.ll || a.ll } : {}), ...(a.ll && b.ll && f.distanceM ? { llNow: a.ll, distanceM: f.distanceM } : {}), url: [a.url, b.url].find((u) => /^https:\/\//.test(u || '')), why }
+    if (approved.get(key) !== versionOf(x)) places.set(key, x)
   }
   for (const l of findings.layers) for (const f of l.changes || []) see(f, l.key)
   // Clashes with corrections made by hand are only seen at the sources, whose changes are keyed by the reference the id is made of.
@@ -116,8 +121,17 @@ function built(repo) {
 }
 const shown = (r) => r && JSON.stringify([r.name, r.ll, r.photos, r.lic])
 
-const ADVICE = [[/credit or licence/, 'approve it if the new credit looks right'], [/nothing in common/, 'compare the two names first'], [/another place|more than 2 km/, 'look at it on the map first'],
-  [/vandalism/, 'leave it'], [/correction made by hand/, 'keep our correction unless the source is better now'], [/marked/, 'leave it unless the place really has gone'], [/hand-made list/, 'find its new record first']]
+// What I suggest for each reason, and whether that comes to a yes or a no.
+const ADVICE = [[/credit or licence/, 'let it through if the new credit looks right', 'yes'], [/nothing in common/, 'compare the two names first'], [/another place/, 'let it through: it is still the same entry at its source', 'yes'],
+  [/more than 2 km/, 'look at it on the map first'], [/vandalism/, 'keep what we have', 'no'], [/correction made by hand/, 'keep our correction unless the source is better now', 'no'],
+  [/marked/, 'keep it unless the place really has gone', 'no'], [/hand-made list/, 'keep it until its new record is found', 'no']]
+/** { text, answer } for one thing that waits. */
+export function adviceFor(h) {
+  if (!h.id) return { text: 'keep it as it is until Claude has looked into it', answer: 'no' }
+  if (/(\u2026|\.\.\.)$/.test(h.now || '') && !/(\u2026|\.\.\.)$/.test(h.name || '')) return { text: 'keep the name we have: the new one is only the start of a longer text', answer: 'no' }
+  const a = ADVICE.find(([re]) => re.test(h.why))
+  return { text: a?.[1], answer: a?.[2] }
+}
 /** What waits, as the email numbers it: more than five places of one layer waiting for the same reason are one item. */
 export function heldItems(held) {
   const by = new Map()
@@ -125,30 +139,46 @@ export function heldItems(held) {
   return [...by.values()].flatMap((g) => (g.length > 5 ? [g] : g.map((h) => [h])))
 }
 
-/** The email about what waits, or null when nothing new does. */
-export function heldMessage(held, applied, layerName) {
-  const items = heldItems(held)
+const sentence = (t) => `${t[0].toUpperCase()}${t.slice(1).replace(/\.$/, '')}.`
+/** What waits, as the page on the server takes it. */
+export function pageItems(held, layerName) {
+  return heldItems(open(held)).flatMap((g) => g.filter((h) => h.layer).map((h) => {
+    const { text, answer } = adviceFor(h)
+    return { key: h.key, version: h.version, layer: h.layer, layerName: layerName(h.layer), kind: h.id ? h.kind : 'layer', id: h.id, name: h.name, now: h.now, ll: h.ll, llNow: h.llNow, distanceM: h.distanceM,
+      why: sentence(h.why), suggestion: text && sentence(text), suggested: answer, url: h.url, group: g.length > 1 ? `${h.layer}: ${h.why}` : undefined }
+  }))
+}
+/** What still needs an answer. */
+const open = (held) => Object.fromEntries(Object.entries(held).filter(([, h]) => !h.declined && !h.approved))
+
+/** The email about what waits, for mail.mjs, or null when nothing new does. link: the page where it is answered, or null. */
+export function heldMessage(held, applied, layerName, link = null) {
+  const items = heldItems(open(held)), many = items.length !== 1
   if (!items.some((g) => g.some((h) => !h.told))) return null
-  const p = [NOTE, `This week's changes to the map's data are ${applied ? 'on the website, except for what is below' : 'not on the map yet'}. ${items.length === 1 ? 'One thing is' : `${items.length} things are`} waiting for you.`]
-  const full = (h) => `${h.name}${h.now && h.now !== h.name ? ` (now "${h.now}")` : ''}`
-  items.forEach((g, i) => {
-    const h = g[0]
-    const what = g.length > 1 ? `${g.length} places in ${layerName(h.layer)}, such as ${g.slice(0, 3).map(full).join('; ')}` : h.id ? `${full(h)}, ${layerName(h.layer)}` : h.layer ? `The whole layer ${layerName(h.layer)}` : 'Everything'
-    const why = g.length > 1 ? `For each of them: ${h.why}` : `${h.why[0].toUpperCase()}${h.why.slice(1)}`
-    const advice = h.id ? ADVICE.find(([re]) => re.test(h.why))?.[1] : 'leave it as it is until Claude has looked into it'
-    p.push(`${i + 1}. ${what}${g.every((x) => x.told) ? ' (still waiting)' : ''}\n${why.replace(/\.$/, '')}.${advice ? `\nSuggestion: ${advice}.` : ''}`)
-  })
-  p.push('Until you decide, the map keeps what it had. To let one through, give Claude its number in the Interesting Rocks session (nobody reads replies to this email).')
-  return { subject: `Interesting Rocks: ${items.length === 1 ? 'one map change is' : `${items.length} map changes are`} waiting for you`, text: p.join('\n\n') + '\n' }
+  const answerable = items.some((g) => g[0].layer)
+  return {
+    subject: `Interesting Rocks: ${many ? `${items.length} map changes are` : 'one map change is'} waiting for you`,
+    heading: many ? `${items.length} map changes are waiting for you` : 'One map change is waiting for you',
+    paras: [`This week's changes to the map's data are ${applied ? 'on the website, except for what is below' : 'not on the map yet'}.`],
+    items: items.map((g) => {
+      const h = g[0], still = g.every((x) => x.told) ? ' (still waiting)' : '', suggestion = adviceFor(h).text
+      if (g.length > 1) return { title: `${g.length} places in ${layerName(h.layer)}${still}`, lines: [`Such as ${g.slice(0, 3).map((x) => x.name + (x.now ? ` (now "${x.now}")` : '')).join('; ')}.`, `For each of them: ${h.why}.`], suggestion: suggestion && sentence(suggestion) }
+      return { title: `${h.id ? h.name : h.layer ? `The whole layer ${layerName(h.layer)}` : 'Everything'}${still}`, sub: h.id ? layerName(h.layer) : undefined, ...(h.now ? { now: h.now } : {}),
+        lines: [sentence(h.why) + (h.distanceM ? ` Its pin would move ${h.distanceM} m.` : '')], suggestion: suggestion && sentence(suggestion) }
+    }),
+    after: [`Until you decide, the map keeps what it had.${answerable && !link ? ' To answer, tell Claude in the Interesting Rocks session which ones to let through.' : ''}`],
+    ...(link && answerable ? { link, button: 'Say yes or no', lasts: 'The button signs you in and opens the list. What you say yes to is on the website by the next morning.' } : {}),
+    small: "This comes automatically from the map's weekly check of its data sources. Nobody reads replies to it.",
+  }
 }
 
 /** Applies the routine part of a finished run, and tells the owner of what waits. Returns lines for the log. */
-export function autoApply({ repo, configFile, toolDir, run: name, clock = () => new Date(), send = sendMail, env = process.env, used = usedIds(env), node = process.execPath, publish = env.CHECKER_PUBLISH_COMMAND }) {
+export function autoApply({ repo, configFile, toolDir, run: name, clock = () => new Date(), send = sendMail, env = process.env, used = usedIds(env), node = process.execPath, publish = env.CHECKER_PUBLISH_COMMAND, page = { put: putItems, link: reviewLink } }) {
   const config = loadConfig(configFile), p = toolPaths(repo, config, toolDir), runDir = path.join(p.runs, name)
   const info = readJson(path.join(runDir, 'run.json')), { findings } = readJson(path.join(runDir, 'report.json'))
   const layers = readJson(path.join(repo, 'scripts', 'layers.config.json'), [])
   const file = path.join(p.dir, 'held.json'), was = readJson(file, {}), log = []
-  const approved = new Set(Object.keys(was).filter((k) => was[k].approved)), layersToo = {}
+  const approved = new Map(Object.keys(was).filter((k) => was[k].approved).map((k) => [k, was[k].version])), layersToo = {}
   const before = built(repo)
   // A mark kept under an old id is a mark on the place it leads to.
   const marked = used && new Set([...used, ...[...used].map((id) => before.lead[id]).filter(Boolean)])
@@ -196,7 +226,7 @@ export function autoApply({ repo, configFile, toolDir, run: name, clock = () => 
     }
     if (!wrong.length && config.auto?.aliases) step('the old ids could not be worked out', run(node, [config.auto.aliases], repo))
     if (!wrong.length && used) {
-      const after = built(repo).known, lost = [...used].filter((id) => before.known.has(id) && !after.has(id) && ![...approved].some((k) => k.endsWith(`/${id}`)))
+      const after = built(repo).known, lost = [...used].filter((id) => before.known.has(id) && !after.has(id) && ![...approved.keys()].some((k) => k.endsWith(`/${id}`)))
       if (lost.length) wrong.push(`${lost.length} places that people have marked would be lost (${lost.slice(0, 5).join(', ')})`)
     }
     if (!wrong.length && config.auto?.appBuild) step("the app's data build refused it", run(node, config.auto.appBuild, repo))
@@ -212,9 +242,13 @@ export function autoApply({ repo, configFile, toolDir, run: name, clock = () => 
   // What waits in a layer that was not read this time was not seen again, and still waits.
   const reached = new Set(findings.layers.filter((l) => l.status === 'checked' || l.status === 'partly checked').map((l) => l.key))
   const held = Object.fromEntries(Object.entries(was).filter(([, h]) => h.layer && !reached.has(h.layer)))
-  const hold = (h) => { held[h.key] = { since: clock().toISOString(), ...was[h.key], ...h } }
+  const hold = (h) => {
+    const version = versionOf(h), old = was[h.key]
+    // Another version is another question: what was said of the old one does not count for it.
+    held[h.key] = { since: clock().toISOString(), ...(old && old.version === version ? old : {}), ...h, version }
+  }
   // A layer whose source only failed is told of by alert.mjs, once it has been dead for a day.
-  for (const [layer, l] of s.layers) if (!l.failed && !l.withLayer) hold({ key: `layer:${layer}`, layer, why: l.why })
+  for (const [layer, l] of s.layers) if (!l.failed && !l.withLayer) hold({ key: `layer:${layer}`, layer, why: l.why, alarms: l.alarms })
   for (const x of s.places) hold(x)
   if (outcome.why) {
     held.stop = { key: 'stop', why: outcome.why, since: clock().toISOString() } // told every time: nothing at all went on
@@ -222,7 +256,12 @@ export function autoApply({ repo, configFile, toolDir, run: name, clock = () => 
     log.push(`not applied: ${outcome.why}`)
   } else if (outcome.nothing) log.push('nothing to apply')
   else log.push(`applied ${name}: ${outcome.applied} sources, with ${s.places.length} places and ${s.layers.size} layers held back${publish ? '; published' : ''}`)
-  const m = heldMessage(held, !!outcome.applied, (k) => layers.find((l) => l.key === k)?.name || k)
+  const layerName = (k) => layers.find((l) => l.key === k)?.name || k
+  const sent = page.put(name, pageItems(held, layerName), env)
+  if (!sent.ok && !sent.off) log.push(`the review page could NOT be given the list: ${sent.error}`)
+  let m = heldMessage(held, !!outcome.applied, layerName)
+  // The button only when the page has the list.
+  if (m && sent.ok) m = heldMessage(held, !!outcome.applied, layerName, page.link(env))
   if (m) {
     const r = send(m)
     if (r.ok) for (const h of Object.values(held)) h.told ||= clock().toISOString()
@@ -232,15 +271,26 @@ export function autoApply({ repo, configFile, toolDir, run: name, clock = () => 
   return log
 }
 
+/** Reads what the owner answered on the page into held.json. Returns { log, jobs }: the jobs whose changes were let through. */
+export function takeAnswers({ repo, configFile, toolDir, env = process.env }) {
+  const config = loadConfig(configFile), file = path.join(toolPaths(repo, config, toolDir).dir, 'held.json'), held = readJson(file, {})
+  const r = readAnswers(env), n = noteAnswers(held, r.answers)
+  if (n) writeJson(file, held)
+  return { log: [...(n ? [`${n} answers read from the review page`] : []), ...(r.ok || r.off ? [] : [`the answers on the review page could NOT be read: ${r.error}`])], jobs: jobsOf(repo, config, Object.values(held).filter((h) => h.approved).map((h) => h.layer)) }
+}
+function jobsOf(repo, config, layerKeys) {
+  const layers = readJson(path.join(repo, 'scripts', 'layers.config.json'), [])
+  const srcs = new Set(layerKeys.flatMap((k) => { const l = layers.find((x) => x.key === k); return l ? l.sources || [l.key] : [] }))
+  return config.jobs.filter((j) => j.writes.some((w) => srcs.has(w))).map((j) => j.name)
+}
+
 /** Lets waiting changes through at the next run. which: keys, numbers as the email gave them, or ['all']. */
 export function approve({ repo, configFile, toolDir, which }) {
-  const config = loadConfig(configFile), file = path.join(toolPaths(repo, config, toolDir).dir, 'held.json'), held = readJson(file, {}), items = heldItems(held)
+  const config = loadConfig(configFile), file = path.join(toolPaths(repo, config, toolDir).dir, 'held.json'), held = readJson(file, {}), items = heldItems(open(held))
   const pick = which.includes('all') ? Object.keys(held).filter((k) => k !== 'stop') : which.flatMap((w) => (/^\d+$/.test(w) ? (items[w - 1] || [{}]).map((h) => h.key) : [w]))
   if (!pick.length || pick.some((k) => !held[k] || k === 'stop')) return { ok: false, message: `not something that can be approved. Waiting: ${items.map((g, i) => `${i + 1} ${g[0].key}${g.length > 1 ? ` and ${g.length - 1} more` : ''}`).join('; ') || 'nothing'}` }
-  for (const k of pick) held[k].approved = true
+  for (const k of pick) { held[k].approved = true; delete held[k].declined }
   writeJson(file, held)
-  const layers = readJson(path.join(repo, 'scripts', 'layers.config.json'), [])
-  const srcs = new Set(pick.flatMap((k) => { const l = layers.find((x) => x.key === held[k].layer); return l ? l.sources || [l.key] : [] }))
-  const jobs = config.jobs.filter((j) => j.writes.some((w) => srcs.has(w))).map((j) => j.name).join(',')
-  return { ok: true, message: `approved: ${pick.join(', ')}. It goes on at the next weekly run, or now with: check.mjs run --auto --only ${jobs} --force ${jobs}` }
+  const jobs = jobsOf(repo, config, pick.map((k) => held[k].layer)).join(',')
+  return { ok: true, message: `approved: ${pick.join(', ')}. It goes on at the next daily run, or now with: check.mjs run --auto --only ${jobs} --force ${jobs}` }
 }

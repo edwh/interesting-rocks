@@ -6,7 +6,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { makeRepo, cli, latest, rec, toolDir } from './fixtures/repo.mjs'
-import { approve, autoApply, heldMessage, sortReport, whyHeld } from '../lib/auto.mjs'
+import { approve, autoApply, heldMessage, pageItems, sortReport, takeAnswers, whyHeld } from '../lib/auto.mjs'
+import { mailText } from '../lib/mail.mjs'
 
 const stones = (n, o = () => ({})) => Array.from({ length: n }, (_, i) => rec(i + 1, o(i + 1)))
 const upstream = (f, key, records) => fs.writeFileSync(path.join(f.up, `${key}.json`), JSON.stringify(records))
@@ -25,7 +26,7 @@ function week(f, o = {}) {
   const r = cli(f, ['run', '--no-judge', '--force', 'all'], { CHECKER_NOW: now })
   assert.equal(r.status, 0, r.stderr)
   const mails = []
-  const log = autoApply({ repo: f.repo, configFile: f.cfg, run: latest(f), clock: () => new Date(now), used: new Set(), publish: undefined, send: (m) => { mails.push(m); return { ok: true } }, ...o })
+  const log = autoApply({ repo: f.repo, configFile: f.cfg, run: latest(f), clock: () => new Date(now), used: new Set(), publish: undefined, send: (m) => { mails.push({ ...m, text: mailText(m) }); return { ok: true } }, page: { put: () => ({ ok: false, off: true }), link: () => null }, ...o })
   return { log: log.join('\n'), mails }
 }
 
@@ -51,7 +52,7 @@ test('one odd place waits as it was while the rest of its layer goes on; it is t
   assert.ok(places(f, 'stones')['wd-q41'], 'the new place beside it went on')
   assert.equal(one.mails.length, 1)
   assert.ok(one.mails[0].text.startsWith('(This email was written and sent by an AI assistant'))
-  assert.match(one.mails[0].text, /1\. Stone 3 \(now "Grumbling Obelisk"\), Layer stones/)
+  assert.match(one.mails[0].text, /Stone 3, Layer stones\nNew name: Grumbling Obelisk\n/)
   const two = week(f)
   assert.deepEqual(two.mails, [], 'still waiting, but not told again')
   assert.equal(places(f, 'stones')['wd-q3'].name, 'Stone 3')
@@ -160,7 +161,50 @@ test('an alarm that names no layer stops everything, but for the date and what t
 test('many places waiting for one reason are one item in the email', () => {
   const h = Object.fromEntries(Array.from({ length: 23 }, (_, i) => [`art/a${i}`, { key: `art/a${i}`, layer: 'art', id: `a${i}`, name: `Work ${i}`, why: 'the credit or licence of its photo changed' }]))
   const m = heldMessage({ ...h, 'art/z': { key: 'art/z', layer: 'art', id: 'z', name: 'Zed', why: 'it moved more than 2 km' } }, true, () => 'Sculpture')
+  const text = mailText(m)
   assert.match(m.subject, /2 map changes are waiting/)
-  assert.match(m.text, /1\. 23 places in Sculpture, such as Work 0; Work 1; Work 10\nFor each of them: the credit or licence/)
-  assert.match(m.text, /2\. Zed, Sculpture/)
+  assert.match(text, /1\. 23 places in Sculpture\nSuch as Work 0; Work 1; Work 10\.\nFor each of them: the credit or licence/)
+  assert.match(text, /2\. Zed, Sculpture/)
+})
+
+test('the page gets the list, the email its button, and the answers come back: yes goes on, no stays and is not asked again', () => {
+  const f = make({ keys: { stones: stones(40) } }), file = path.join(f.root, 'page.json'), answers = path.join(f.root, 'answers.json')
+  // a stand-in for rocks-server on its host
+  const server = path.join(f.root, 'server.sh')
+  fs.writeFileSync(server, `case "$1 $2" in "review-data put") cat > ${file};; "review-data answers") cat ${answers};; "review-link "*) echo "https://example.org/r/abc?to=$4";; *) exit 2;; esac`)
+  const env = { ...process.env, CHECKER_REVIEW_COMMAND: `bash ${server}`, CHECKER_MAIL_TO: 'owner@example.org', CHECKER_PUBLISH_COMMAND: '' }
+  upstream(f, 'stones', stones(40, (n) => (n === 3 ? { name: 'Grumbling Obelisk' } : n === 4 ? { name: 'Singing Pillar' } : {})))
+  const one = week(f, { env, page: undefined })
+  const list = JSON.parse(fs.readFileSync(file, 'utf8'))
+  assert.equal(list.run, latest(f))
+  assert.deepEqual(list.items.map((x) => [x.key, x.name, x.now, x.kind, x.layerName]), [['stones/wd-q3', 'Stone 3', 'Grumbling Obelisk', 'changed', 'Layer stones'], ['stones/wd-q4', 'Stone 4', 'Singing Pillar', 'changed', 'Layer stones']])
+  assert.equal(one.mails[0].link, 'https://example.org/r/abc?to=/review/data')
+  assert.doesNotMatch(one.mails[0].text, /tell Claude/)
+  const answer = (i, a, version = list.items[i].version) => ({ key: list.items[i].key, version, answer: a, at: '2026-12-30T08:00:00Z' })
+  fs.writeFileSync(answers, JSON.stringify([answer(0, 'yes', 'another'), answer(1, 'no'), { key: '__proto__', version: 'x', answer: 'yes' }]))
+  const common = { repo: f.repo, configFile: f.cfg, env }
+  assert.deepEqual(takeAnswers(common), { log: ['1 answers read from the review page'], jobs: [] }, 'an answer to another version does not count')
+  fs.writeFileSync(answers, JSON.stringify([answer(0, 'yes'), answer(1, 'no')]))
+  assert.deepEqual(takeAnswers(common), { log: ['1 answers read from the review page'], jobs: ['stones'] })
+  const two = week(f, { env, page: undefined })
+  assert.equal(places(f, 'stones')['wd-q3'].name, 'Grumbling Obelisk')
+  assert.equal(places(f, 'stones')['wd-q4'].name, 'Stone 4')
+  assert.deepEqual(two.mails, [])
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).items, [], 'nothing is left to answer')
+  // the source offers something else for the refused one: that is a new question
+  upstream(f, 'stones', stones(40, (n) => (n === 3 ? { name: 'Grumbling Obelisk' } : n === 4 ? { name: 'Dancing Column' } : {})))
+  const three = week(f, { env, page: undefined })
+  assert.match(three.mails[0].text, /New name: Dancing Column/)
+  assert.equal(places(f, 'stones')['wd-q4'].name, 'Stone 4')
+})
+
+test('an answer that cannot be read is said, and changes nothing', () => {
+  const f = make({ keys: { stones: stones(40) } })
+  const r = takeAnswers({ repo: f.repo, configFile: f.cfg, env: { ...process.env, CHECKER_REVIEW_COMMAND: 'echo away >&2; exit 1 #' } })
+  assert.deepEqual(r, { log: ['the answers on the review page could NOT be read: away'], jobs: [] })
+})
+
+test('a name that is only the start of a longer text is advised against', () => {
+  const [x] = pageItems({ a: { key: 'a', layer: 'p', id: 'a', version: 'v', kind: 'changed', name: 'Old Workshop', now: 'A rare survivor from the first\u2026', why: 'the new name has nothing in common with the old one' } }, () => 'Plaques')
+  assert.equal(x.suggested, 'no')
 })

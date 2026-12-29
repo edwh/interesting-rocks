@@ -6,11 +6,12 @@
 //
 // Where the mail goes is not in the repository. CHECKER_MAIL_TO is the address and CHECKER_MAIL_COMMAND a shell command
 // that takes a whole message on its standard input; the timer's units read them from ~/.config/rocks-source-check.env.
-import { spawnSync } from 'node:child_process'
+import { NOTE, sendMail } from './mail.mjs'
+
+export { NOTE, sendMail }
 
 const HOUR = 3600000
 /** The owner's rule for every email an assistant writes: it says so first. */
-export const NOTE = "(This email was written and sent by an AI assistant on Edward's behalf.)"
 
 /** A job's record after an attempt: since when it fails, how often it was tried, why, and when the owner was told. */
 export function recordAttempt(old, { ok, at, reason }) {
@@ -34,7 +35,7 @@ export function toTell(state, now, { afterHours = 20, againDays = 7, overdueDays
 }
 
 const day = (iso) => new Date(iso).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/London' })
-/** The email: { subject, text }, or null when there is nothing to tell. layersOf: job name -> the names of its layers. */
+/** The email, for mail.mjs, or null when there is nothing to tell. layersOf: job name -> the names of its layers. */
 export function message({ dead, back, overdue }, layersOf) {
   if (!dead.length && !back.length && !overdue) return null
   const what = (n) => layersOf(n).join(', ') || n
@@ -42,27 +43,17 @@ export function message({ dead, back, overdue }, layersOf) {
     : dead.length ? `Interesting Rocks: ${dead.length} data sources have stopped working`
       : overdue ? 'Interesting Rocks: the weekly check of the data sources is not running'
         : `Interesting Rocks: ${back.length === 1 ? 'a data source is' : `${back.length} data sources are`} working again`
-  const p = [NOTE]
-  for (const { name, st } of dead) p.push(`${what(name)}\nNot working since ${day(st.failingSince)}, after ${st.tries} tries. What went wrong: ${st.reason}\n(job "${name}")`)
+  const p = []
+  const items = dead.map(({ name, st }) => ({ title: what(name), lines: [`Not working since ${day(st.failingSince)}, after ${st.tries} tries. What went wrong: ${st.reason}`, `(job "${name}")`] }))
   if (dead.length) p.push('The map keeps the places it already has from there. It gets no additions, corrections or removals until the source answers again. It is tried again every day.')
   if (overdue) p.push(overdue === 'never' ? 'The weekly check of the data sources has never finished.' : `The weekly check of the data sources last finished on ${day(overdue)}, so none of them is being checked. The machine it runs on may have been off.`)
   if (back.length) p.push(`Working again: ${back.map(({ name }) => what(name)).join('; ')}.`)
-  p.push("This comes automatically from the map's source checker: when a source has not worked for a day, once a week while it stays that way, and when it works again.")
-  return { subject, text: p.join('\n\n') + '\n' }
+  return { subject, heading: subject.replace('Interesting Rocks: ', '').replace(/^./, (c) => c.toUpperCase()), items, after: p,
+    small: "This comes automatically from the map's source checker: when a source has not worked for a day, once a week while it stays that way, and when it works again." }
 }
 
 export const testMessage = () => ({ subject: 'Interesting Rocks: test of the data source alert',
-  text: [NOTE, 'This is a test: nothing is wrong.', "You will get an email like this when one of the map's data sources has not worked for a day, once a week while it stays that way, and when it works again."].join('\n\n') + '\n' })
-
-/** Hands one message to the mail command; { ok, error }. */
-export function sendMail({ subject, text }, env = process.env) {
-  if (!env.CHECKER_MAIL_TO || !env.CHECKER_MAIL_COMMAND) return { ok: false, error: 'CHECKER_MAIL_TO and CHECKER_MAIL_COMMAND are not set' }
-  const from = env.CHECKER_MAIL_FROM || env.CHECKER_MAIL_TO
-  const mail = [`From: Interesting Rocks <${from}>`, `To: ${env.CHECKER_MAIL_TO}`, `Subject: ${subject.replace(/[\r\n]+/g, ' ')}`, `Date: ${new Date().toUTCString().replace('GMT', '+0000')}`,
-    `Message-ID: <${Date.now()}.${process.pid}@${from.split('@')[1] || 'localhost'}>`, 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: 8bit', 'Auto-Submitted: auto-generated', '', text].join('\n')
-  const r = spawnSync('bash', ['-c', env.CHECKER_MAIL_COMMAND], { input: mail, encoding: 'utf8', timeout: 120000 })
-  return r.status === 0 ? { ok: true } : { ok: false, error: (r.stderr || r.error?.message || `exit ${r.status}`).trim().slice(0, 200) }
-}
+  heading: 'This is a test: nothing is wrong', paras: ["You will get an email like this when one of the map's data sources has not worked for a day, once a week while it stays that way, and when it works again."] })
 
 /** Tells what has to be told and notes it in the state (changed in place). Returns lines for the log. */
 export function alertOwner({ state, now, settings, layersOf, send = sendMail }) {

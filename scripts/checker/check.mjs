@@ -5,7 +5,7 @@
 //   node scripts/checker/check.mjs run [--force NAME,...|all] [--only NAME,...] [--no-judge] [--judge-limit N] [--no-load-wait] [--timer] [--data-as-is] [--auto]
 //     --auto: the routine changes go onto the map, and anything odd waits for the owner (lib/auto.mjs)
 //   node scripts/checker/check.mjs approve KEY|NUMBER...|all   lets waiting changes through
-//   node scripts/checker/check.mjs run --failed     only the sources that failed last time; every day, by a timer
+//   node scripts/checker/check.mjs run --failed     only the sources that failed last time, and with --auto those with a change the owner let through; every day, by a timer
 //   node scripts/checker/check.mjs test-alert       a test of the message that says a source is dead
 //   node scripts/checker/check.mjs judge [RUN] [--limit N] [--calls N]
 //   node scripts/checker/check.mjs accept RUN [--layers a,b] [--alarm CODE]...
@@ -16,7 +16,7 @@
 // Exit code 0 done (also with alarms, and when the run stood down for a busy machine or another live run), 1 refused
 // or failed (for run: the dry-run build failed, or jobs were due and no source could be checked), 2 usage. Stopped by
 // Ctrl-C or a signal: 128 + the signal's number.
-// Every email it sends begins with the note in lib/alert.mjs: (This email was written and sent by an AI assistant on Edward's behalf.)
+// Every email it sends begins with the note in lib/mail.mjs: (This email was written and sent by an AI assistant on Edward's behalf.)
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -26,7 +26,7 @@ import { runCheck, runJudge, toolPaths } from './lib/check-run.mjs'
 import { acceptRun, undoAccept } from './lib/accept.mjs'
 import { loadConfig } from './lib/config.mjs'
 import { clockNow, readJson, writeJson } from './lib/util.mjs'
-import { approve, autoApply } from './lib/auto.mjs'
+import { approve, autoApply, takeAnswers } from './lib/auto.mjs'
 import { alertOwner, sendMail, testMessage } from './lib/alert.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -64,14 +64,18 @@ async function main(argv) {
       for (const l of lines) (/could NOT/.test(l) ? console.error : console.log)(`${a.timer && /could NOT/.test(l) ? '<3>' : ''}${l}`)
     }
     let only = (a.only || '').split(',').filter(Boolean)
+    const say = (l) => (/could NOT|not applied/.test(l) ? console.error : console.log)(`${a.timer && /could NOT|not applied/.test(l) ? '<4>' : ''}${l}`)
+    const answered = a.auto ? takeAnswers(common) : { log: [], jobs: [] }
+    answered.log.forEach(say)
     if (a.failed) {
       only = Object.entries(readJson(p.state, { jobs: {} }).jobs || {}).filter(([n, st]) => st.lastOk === false && config.jobs.some((j) => j.name === n)).map(([n]) => n)
-      if (!only.length) { console.log('no source failed last time'); tell(); return 0 }
+      only = [...new Set([...only, ...answered.jobs])]
+      if (!only.length) { console.log('no source failed last time, and nothing was let through'); tell(); return 0 }
     }
     const r = await runCheck({ ...common, force: a.failed ? only : (a.force || '').split(',').filter(Boolean), only, retry: !!a.failed, dataAsIs: !!a['data-as-is'], judge: judgeOn, judgeLimit: num(a['judge-limit']),
       loadWait: !a['no-load-wait'], log: (l) => console.log(l) })
     if (r.status !== 'locked') tell()
-    if (a.auto && r.status === 'complete') for (const l of autoApply({ ...common, run: r.name })) (/could NOT|not applied/.test(l) ? console.error : console.log)(`${a.timer && /could NOT|not applied/.test(l) ? '<4>' : ''}${l}`)
+    if (a.auto && r.status === 'complete') autoApply({ ...common, run: r.name }).forEach(say)
     // Under the timer the journal takes a <N> prefix as the line's priority: 3 error, 4 warning.
     const tag = (n) => (a.timer ? `<${n}>` : '')
     if (r.status === 'failed') { console.error(`${tag(3)}${r.message}`); return 1 }
