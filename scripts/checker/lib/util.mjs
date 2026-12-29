@@ -74,8 +74,8 @@ export const DAY_MS = 86400000
  */
 export function mustFinish(promise) {
   let done = false
-  process.on('exit', () => {
-    if (done) return
+  process.on('exit', (code) => {
+    if (done || code) return // a code was set on purpose: stopped by a signal
     console.error('ended before it had finished: it was waiting for something that never came')
     process.exitCode = 1
   })
