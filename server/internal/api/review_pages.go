@@ -10,6 +10,7 @@ import (
 
 	"interestingrocks/internal/accounts"
 	"interestingrocks/internal/auth"
+	"interestingrocks/internal/comments"
 	"interestingrocks/internal/mail"
 	"interestingrocks/internal/notice"
 	"interestingrocks/internal/photo"
@@ -30,6 +31,7 @@ func init() {
 			{Pattern: "GET /review/session", Who: Anyone, Page: true, Limits: []Limit{{"approve_ip", ByIP}}, Handler: s.reviewSession},
 			{Pattern: "GET /review", Who: Anyone, Page: true, Handler: s.reviewPage},
 			{Pattern: "POST /review/decide", Who: Anyone, Page: true, Handler: s.reviewForm(s.reviewDecide)},
+			{Pattern: "POST /review/visit", Who: Anyone, Page: true, Handler: s.reviewForm(s.reviewVisit)},
 			{Pattern: "POST /review/mute", Who: Anyone, Page: true, Handler: s.reviewForm(s.reviewMuteForm(true))},
 			{Pattern: "POST /review/unmute", Who: Anyone, Page: true, Handler: s.reviewForm(s.reviewMuteForm(false))},
 			{Pattern: "POST /review/signout", Who: Anyone, Page: true, Handler: s.reviewForm(s.reviewSignOut)},
@@ -178,14 +180,16 @@ func (s *Server) reviewPage(w http.ResponseWriter, r *http.Request) {
 	page.PlacesTab = web.PlacesTab(s.Cfg.PlacesEnabled)
 	page.CommentsTab = web.CommentsTab(s.Cfg.CommentsEnabled)
 	if err := s.reviewExtras(r.Context(), &page, acc, kind == "" && after == nil); err != nil {
-		s.log.Error("review page: the photos or the counts are missing", "req", RequestID(r.Context()), "err", err.Error())
+		s.log.Error("review page: the photos, the comments or the counts are missing", "req", RequestID(r.Context()), "err", err.Error())
 	}
 	web.RenderReview(w, page)
 }
 
-// reviewExtras puts on the queue page the photos that wait (photos: its first page, with every kind shown) and the counts
-// of what waits on the other review pages.
-func (s *Server) reviewExtras(ctx context.Context, page *web.ReviewPage, acc accounts.Account, photos bool) error {
+// reviewExtras puts on the queue page the photos and the comments that wait, each on its visit's card (first: its first
+// page, with every kind shown; decision I-90), and the counts of what waits on the other review pages. Each is read a
+// page at a time, as on its own page, so the work stays bounded.
+func (s *Server) reviewExtras(ctx context.Context, page *web.ReviewPage, acc accounts.Account, first bool) error {
+	photos := first
 	n, err := notice.Count(ctx, s.DB.R, notice.State{}, notice.Kinds{Photos: s.Cfg.PhotosEnabled, Places: s.Cfg.PlacesEnabled, Comments: s.Cfg.CommentsEnabled})
 	if err != nil {
 		return err
@@ -199,6 +203,16 @@ func (s *Server) reviewExtras(ctx context.Context, page *web.ReviewPage, acc acc
 			return err
 		}
 		page.AddPhotos(in)
+	}
+	if s.Cfg.CommentsEnabled && first {
+		in := web.CommentPageInput{CSRF: page.CSRF, Handle: s.handle, Places: s.placeChecker(ctx)}
+		if in.Queue, _, in.Pending, err = comments.Queue(ctx, s.DB, 0, commentPageSize); err != nil {
+			return err
+		}
+		if in.Recent, err = comments.RecentDecisions(ctx, s.DB, s.Clock.Now(), acc.UserID); err != nil {
+			return err
+		}
+		page.AddComments(in)
 	}
 	page.ShowWaiting(web.Waiting{Suggestions: n.Suggestions, Photos: n.Photos, Flags: n.Flags, Places: n.Places, Comments: n.Comments + n.CommentFlags})
 	return nil

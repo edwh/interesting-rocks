@@ -315,7 +315,7 @@ func TestReviewWeb_Photos(t *testing.T) {
 		}
 		page := get("")
 		at := -1
-		for _, want := range []string{"Waiting here: 1 item from a report and 2 photos.", "Internet Watch Foundation", `<img src="/review/photos/` + k1 + `/d"`, `<option value="blurry">`, "Left of the door.", "<h2>Another place (follies)</h2>", `<img src="/review/photos/` + k2 + `/d"`} {
+		for _, want := range []string{"Waiting here: 1 item from a report and 2 photos.", "Internet Watch Foundation", `<img src="/review/photos/` + k1 + `/d"`, "Left of the door.", `<option value="blurry">`, "<h2>Another place (follies)</h2>", `<img src="/review/photos/` + k2 + `/d"`} {
 			i := strings.Index(page, want)
 			if i <= at {
 				t.Fatalf("%q at %d, after %d", want, i, at)

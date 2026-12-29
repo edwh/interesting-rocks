@@ -106,6 +106,10 @@ func (it Item) Band() string {
 // Kind is the part kind (detail for detail:n).
 func (it Item) Kind() string { return KindOf(it.Part) }
 
+// UserID is the account that sent the report: the review page puts what one person left at one place on one day
+// on one card (decision I-90). It is never shown or sent.
+func (it Item) UserID() int64 { return it.userID }
+
 // Queue is the E22 answer.
 type Queue struct {
 	Items   []Item  `json:"items"`

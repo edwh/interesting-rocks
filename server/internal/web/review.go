@@ -40,16 +40,64 @@ type FixGroup struct {
 	Items []FixLine
 }
 
-// ReviewGroup is the parts of one place under one heading.
+// ReviewGroup is one visit: what one person left at one place on one day, on one card with one form that accepts or
+// refuses all of it (decision I-90). Do lists exactly what the card shows, so that the form decides that and nothing
+// that came in since; the separate forms of each thing stay in the card, folded away.
 type ReviewGroup struct {
-	Heading  string
-	Ref      string   // the place id and source, which the heading's name does not say
-	Warnings []string // what the phone sent about the place that differs from our data (decision I-80)
-	Fixes    *FixGroup
-	Items    []ReviewItem
-	Photos   []PhotoCard // the photos of the place that wait to be checked (AddPhotos)
+	Heading   string
+	Ref       string   // the place id and source, which the heading's name does not say
+	Warnings  []string // what the phone sent about the place that differs from our data (decision I-80)
+	Fixes     *FixGroup
+	Who       string // who visited, and when
+	Author    string // the handle the mute form names
+	Items     []ReviewItem
+	Photos    []PhotoCard   // the visit's photos that wait to be checked (AddPhotos)
+	Comments  []CommentCard // the visit's comments that wait (AddComments)
+	Do        []string      // the things the one form decides: VisitReport, VisitPhoto, VisitComment
+	MapChange bool          // a part that changes the map is on the card
 
-	key string // the layer and the place id
+	visit string // the person, the place id and the day
+}
+
+// The things of a visit's form, one "do" field each: what each names is checked by the server, and decided through
+// the same function as its own form.
+func VisitReport(item, part, reportID string) string {
+	return "r|" + item + "|" + part + "|" + reportID
+}
+func VisitPhoto(key string) string   { return "p|" + key }
+func VisitComment(key string) string { return "c|" + key }
+
+func visitKey(user int64, place, day string) string {
+	return strconv.FormatInt(user, 10) + "\x00" + place + "\x00" + day
+}
+
+func reportKey(user int64, reportID string) string {
+	return strconv.FormatInt(user, 10) + "\x00" + reportID
+}
+
+// visit finds the card of a visit, or starts one with make.
+func (p *ReviewPage) visit(key string, make func() ReviewGroup) *ReviewGroup {
+	if i, ok := p.visits[key]; ok {
+		return &p.Groups[i]
+	}
+	if p.visits == nil {
+		p.visits = map[string]int{}
+	}
+	g := make()
+	g.visit = key
+	if g.Fixes != nil {
+		if p.fixed[g.Ref] {
+			g.Fixes = nil // a place's found-it positions are listed once, on its first card
+		} else {
+			if p.fixed == nil {
+				p.fixed = map[string]bool{}
+			}
+			p.fixed[g.Ref] = true
+		}
+	}
+	p.visits[key] = len(p.Groups)
+	p.Groups = append(p.Groups, g)
+	return &p.Groups[len(p.Groups)-1]
 }
 
 // ReviewOption is one choice of the kind filter.
@@ -86,22 +134,34 @@ type ReviewPage struct {
 	CheckHead   string
 	Check       []string
 	PhotoRecent []PhotoRecent
+	// Set by AddComments: the comments that wait stand on their visit's card too.
+	CommentRecent []CommentRecent
 
-	pending, waiting int
+	pending, waiting, photos, comments int
+	visits                             map[string]int // the card of each visit
+	reports                            map[string]int // the card of each report, by account and report id
+	fixed                              map[string]bool
 }
 
 // count says how much waits on the page, and how much is held back from it: "Waiting here: 1 item from a report and 1 photo."
-func (p *ReviewPage) count(photos int) {
+func (p *ReviewPage) count() {
+	var parts []string
 	var what, more string
 	if p.pending > 0 {
-		what = webtext.Plural("mail.notice.items", p.pending)
+		parts = append(parts, webtext.Plural("mail.notice.items", p.pending))
 	}
-	if photos > 0 {
-		n := webtext.Plural("mail.notice.photos", photos)
-		if what != "" {
-			n = webtext.Format("mail.notice.and", "first", what, "second", n)
-		}
-		what = n
+	if p.photos > 0 {
+		parts = append(parts, webtext.Plural("mail.notice.photos", p.photos))
+	}
+	if p.comments > 0 {
+		parts = append(parts, webtext.Plural("mail.notice.comments", p.comments))
+	}
+	switch len(parts) {
+	case 0:
+	case 1:
+		what = parts[0]
+	default:
+		what = webtext.Format("mail.notice.list", "items", strings.Join(parts[:len(parts)-1], ", "), "last", parts[len(parts)-1])
 	}
 	if what != "" {
 		what = webtext.Format("page.review.here", "what", what)
@@ -121,18 +181,74 @@ func (p *ReviewPage) AddPhotos(in PhotoPageInput) {
 		return
 	}
 	p.Empty, p.CheckHead, p.Check = "", photos.CheckHead, photos.Check
-	p.count(in.Pending)
+	p.photos = in.Pending
+	p.count()
 	p.T["reason"] = pt("reason")
 	for i, c := range photos.Cards {
-		key := in.Queue[i].Layer + "/" + in.Queue[i].PlaceID
-		at := slices.IndexFunc(p.Groups, func(g ReviewGroup) bool { return g.key == key })
-		if at < 0 {
-			at = len(p.Groups)
-			p.Groups = append(p.Groups, ReviewGroup{Heading: c.Heading, Ref: c.Ref, Warnings: c.Warnings, key: key})
-			c.Warnings = nil // said once, under the heading
+		it := in.Queue[i].Item
+		// A photo that names its report goes with that report's card, whatever day it was taken; else with the visit
+		// of its person, place and day.
+		var g *ReviewGroup
+		if at, ok := p.reports[reportKey(it.UserID, deref(it.Report))]; ok && it.Report != nil {
+			g = &p.Groups[at]
+		} else {
+			g = p.visit(visitKey(it.UserID, it.PlaceID, it.TakenDay), func() ReviewGroup {
+				w := c.Warnings
+				c.Warnings = nil // said once, under the heading
+				return ReviewGroup{Heading: c.Heading, Ref: c.Ref, Warnings: w, Author: c.Author,
+					Who: webtext.Format("page.review.visit.who", "day", it.TakenDay, "author", c.Author)}
+			})
 		}
-		p.Groups[at].Photos = append(p.Groups[at].Photos, c)
+		c.Warnings = newWarnings(c.Warnings, g.Warnings)
+		g.Photos = append(g.Photos, c)
+		g.Do = append(g.Do, VisitPhoto(c.Key))
 	}
+}
+
+// AddComments puts the first comments that wait on the page, each on its visit's card (decision I-90): the visit of its
+// writer, place and day, or a card of its own.
+func (p *ReviewPage) AddComments(in CommentPageInput) {
+	page := BuildCommentPage(in)
+	for _, r := range page.Recent {
+		p.CommentRecent = append(p.CommentRecent, r)
+	}
+	if len(page.Cards) == 0 {
+		return
+	}
+	p.Empty = ""
+	p.comments = in.Pending
+	p.count()
+	p.T["comment_reason"] = ct("reason")
+	for i, c := range page.Cards {
+		it := in.Queue[i]
+		g := p.visit(visitKey(it.UserID, it.PlaceID, it.Day), func() ReviewGroup {
+			w := c.Warnings
+			c.Warnings = nil
+			return ReviewGroup{Heading: c.Heading, Ref: c.Ref, Warnings: w, Author: c.Author,
+				Who: webtext.Format("page.review.visit.who", "day", it.Day, "author", c.Author)}
+		})
+		c.Warnings = newWarnings(c.Warnings, g.Warnings)
+		g.Comments = append(g.Comments, c)
+		g.Do = append(g.Do, VisitComment(c.Key))
+	}
+}
+
+// newWarnings are the warnings of a thing that its card does not already give under its heading.
+func newWarnings(own, card []string) []string {
+	var out []string
+	for _, w := range own {
+		if !slices.Contains(card, w) {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 // Waiting are the counts the tabs of the queue page show beside their names, for what waits on the other pages.
@@ -199,6 +315,11 @@ h3{font-size:1rem;margin:.75rem 0 .25rem}
 .fixes ul{margin:0 0 1rem;padding-left:1.25rem}
 p{margin:0 0 .5rem}
 .item{border:1px solid #c9ced4;border-radius:8px;padding:.75rem 1rem;margin:0 0 1rem}
+.visit{border:1px solid #c9ced4;border-radius:8px;padding:.25rem 1rem .75rem;margin:0 0 1.5rem;overflow-wrap:anywhere}
+.visit h2{border:0;margin:.5rem 0 .25rem;padding:0}
+.thing{border-top:1px solid #c9ced4;padding:.5rem 0 0;margin:.5rem 0}
+.text{white-space:pre-line;border-left:4px solid #c9ced4;padding:.25rem .75rem;margin:.5rem 0}
+.main{margin:1rem 0 .5rem}.main button{flex:1 1 8rem;min-height:48px}
 .kind{font-weight:600}
 label{display:block;font-weight:600;margin:.5rem 0 .25rem}
 textarea,input[type=text],input[type=email],select{font:inherit;width:100%;box-sizing:border-box;padding:.4rem;border:1px solid #6b737c;border-radius:6px}
@@ -208,12 +329,12 @@ button{font:inherit;font-weight:600;color:#fff;background:#1d4f91;border:0;borde
 button.quiet{background:#5b636b}
 button:focus-visible,a:focus-visible{outline:3px solid #1b1b1b;outline-offset:2px}
 a{color:#1d4f91}
-.notice{font-weight:600}
+.notice,.change{font-weight:600}
 form.inline{display:inline}
 .photo img{display:block;max-width:100%;max-height:75vh;width:auto;height:auto;margin:.5rem 0;background:#e6e8eb}
 .row label{margin:0}.row select{width:auto;max-width:100%}
 details{margin:0 0 1rem}summary{font-weight:600;cursor:pointer;color:#1d4f91;padding:.6rem 0}
-@media (prefers-color-scheme:dark){body{background:#14181d;color:#eef0f2}.item,h2{border-color:#3a434c}button{background:#8fb8f0;color:#10151a}button.quiet{background:#a9b2bb}a,summary{color:#8fb8f0}textarea,input,select{background:#1d232a;color:#eef0f2}}
+@media (prefers-color-scheme:dark){body{background:#14181d;color:#eef0f2}.item,h2,.visit,.thing,.text{border-color:#3a434c}button{background:#8fb8f0;color:#10151a}button.quiet{background:#a9b2bb}a,summary{color:#8fb8f0}textarea,input,select{background:#1d232a;color:#eef0f2}}
 </style>
 </head>
 <body>
@@ -229,7 +350,8 @@ details{margin:0 0 1rem}summary{font-weight:600;cursor:pointer;color:#1d4f91;pad
 </form>
 {{with .Counts}}<p>{{.}}</p>
 {{end}}{{if .Empty}}<p>{{.Empty}}</p>{{end}}{{if .Check}}<details><summary>{{.CheckHead}}</summary><ul>{{range .Check}}<li>{{.}}</li>{{end}}</ul></details>{{end}}
-{{range .Groups}}<h2>{{.Heading}}</h2>
+{{range .Groups}}<div class="visit">
+<h2>{{.Heading}}</h2>
 <p class="ref">{{.Ref}}</p>
 {{range .Warnings}}<p class="notice">{{.}}</p>
 {{end}}{{with .Fixes}}<div class="fixes">
@@ -237,12 +359,35 @@ details{margin:0 0 1rem}summary{font-weight:600;cursor:pointer;color:#1d4f91;pad
 {{range .Lines}}<p>{{.}}</p>
 {{end}}<ul>{{range .Items}}<li>{{.Text}} <a href="{{.URL}}" rel="noreferrer">{{$.T.fix_map}}</a></li>{{end}}</ul>
 </div>
-{{end}}{{range .Photos}}<div class="item">
+{{end}}<p class="who">{{.Who}}</p>
+{{range .Photos}}<div class="thing">
 {{range .Warnings}}<p class="notice">{{.}}</p>
-{{end}}<a class="photo" href="{{.ImageURL}}"><img src="{{.ImageURL}}" alt="{{.Alt}}" width="{{.W}}" height="{{.H}}"></a>
+{{end}}<p class="kind">{{$.T.photo_kind}}</p>
+<a class="photo" href="{{.ImageURL}}"><img src="{{.ImageURL}}" alt="{{.Alt}}" width="{{.W}}" height="{{.H}}"></a>
 {{range .Lines}}<p>{{.}}</p>
 {{end}}{{with .Fix}}<p class="fix">{{.Text}} <a href="{{.URL}}" rel="noreferrer">{{$.T.fix_map}}</a></p>
-{{end}}<form method="post" action="/review/photos/decide">
+{{end}}</div>
+{{end}}{{range .Comments}}<div class="thing">
+{{range .Warnings}}<p class="notice">{{.}}</p>
+{{end}}<p class="kind">{{$.T.comment_kind}}</p>
+<p class="text" dir="auto">{{.Text}}</p>
+{{range .Lines}}<p>{{.}}</p>
+{{end}}</div>
+{{end}}{{range .Items}}<div class="thing">
+{{range $i, $l := .Lines}}<p{{if eq $i 0}} class="kind"{{end}}>{{$l}}</p>
+{{end}}{{with .Fix}}<p class="fix">{{.Text}} <a href="{{.URL}}" rel="noreferrer">{{$.T.fix_map}}</a></p>
+{{end}}</div>
+{{end}}{{if .MapChange}}<p class="change">{{$.T.visit_map}}</p>
+{{end}}<form method="post" action="/review/visit" class="row main">
+<input type="hidden" name="csrf" value="{{$.CSRF}}">
+{{range .Do}}<input type="hidden" name="do" value="{{.}}">
+{{end}}<button type="submit" name="decision" value="accept">{{$.T.visit_accept}}</button>
+<button type="submit" name="decision" value="reject" class="quiet">{{$.T.visit_reject}}</button>
+</form>
+<details><summary>{{$.T.visit_each}}</summary>
+{{range .Photos}}<div class="item">
+<p class="kind">{{$.T.photo_kind}}</p>
+<form method="post" action="/review/photos/decide">
 <input type="hidden" name="csrf" value="{{$.CSRF}}">
 <input type="hidden" name="back" value="queue">
 <input type="hidden" name="key" value="{{.Key}}">
@@ -251,16 +396,22 @@ details{margin:0 0 1rem}summary{font-weight:600;cursor:pointer;color:#1d4f91;pad
 <select id="r-{{.Key}}" name="reason">{{range .Reasons}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
 <button type="submit" name="decision" value="reject" class="quiet">{{(index .Buttons 1).Label}}</button></div>
 </form>
-<form method="post" action="/review/mute" class="row">
+</div>
+{{end}}{{range .Comments}}<div class="item">
+<p class="kind">{{$.T.comment_kind}}</p>
+<form method="post" action="/review/comments/decide">
 <input type="hidden" name="csrf" value="{{$.CSRF}}">
-<input type="hidden" name="author" value="{{.Author}}">
-<button type="submit" class="quiet">{{$.T.mute}}</button>
+<input type="hidden" name="back" value="queue">
+<input type="hidden" name="key" value="{{.Key}}">
+<div class="row"><button type="submit" name="decision" value="accept">{{(index .Buttons 0).Label}}</button></div>
+<div class="row"><label for="c-{{.Key}}">{{$.T.comment_reason}}</label>
+<select id="c-{{.Key}}" name="reason">{{range .Reasons}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+<button type="submit" name="decision" value="reject" class="quiet">{{(index .Buttons 1).Label}}</button></div>
 </form>
 </div>
 {{end}}{{range .Items}}<div class="item">
-{{range .Lines}}<p>{{.}}</p>
-{{end}}{{with .Fix}}<p class="fix">{{.Text}} <a href="{{.URL}}" rel="noreferrer">{{$.T.fix_map}}</a></p>
-{{end}}<form method="post" action="/review/decide">
+<p class="kind">{{index .Lines 0}}</p>
+<form method="post" action="/review/decide">
 <input type="hidden" name="csrf" value="{{$.CSRF}}">
 <input type="hidden" name="reportId" value="{{.ReportID}}">
 <input type="hidden" name="part" value="{{.Part}}">
@@ -269,19 +420,30 @@ details{margin:0 0 1rem}summary{font-weight:600;cursor:pointer;color:#1d4f91;pad
 <textarea id="t-{{.Item}}-{{.Part}}" name="text">{{.Text}}</textarea>
 {{end}}<div class="row">{{range .Buttons}}<button type="submit" name="decision" value="{{.Value}}">{{.Label}}</button>{{end}}</div>
 </form>
+</div>
+{{end}}</details>
 <form method="post" action="/review/mute" class="row">
 <input type="hidden" name="csrf" value="{{$.CSRF}}">
 <input type="hidden" name="author" value="{{.Author}}">
 <button type="submit" class="quiet">{{$.T.mute}}</button>
 </form>
 </div>
-{{end}}{{end}}
+{{end}}
 {{if .NextURL}}<p><a href="{{.NextURL}}">{{.T.next}}</a></p>{{end}}
-{{if or .Recent .PhotoRecent}}<h2>{{.T.recent}}</h2>
+{{if or .Recent .PhotoRecent .CommentRecent}}<h2>{{.T.recent}}</h2>
 <p>{{.T.recent_body}}</p>
 {{range .PhotoRecent}}<div class="item">
 <p>{{.Text}}</p>
 <form method="post" action="/review/photos/decide" class="row">
+<input type="hidden" name="csrf" value="{{$.CSRF}}">
+<input type="hidden" name="back" value="queue">
+<input type="hidden" name="key" value="{{.Key}}">
+<button type="submit" name="decision" value="undo" class="quiet">{{$.T.undo}}</button>
+</form>
+</div>
+{{end}}{{range .CommentRecent}}<div class="item">
+<p>{{.Text}}</p>
+<form method="post" action="/review/comments/decide" class="row">
 <input type="hidden" name="csrf" value="{{$.CSRF}}">
 <input type="hidden" name="back" value="queue">
 <input type="hidden" name="key" value="{{.Key}}">
@@ -429,6 +591,10 @@ func BuildReviewPage(q review.Queue, kind, csrf, done string, recent []review.Re
 	for _, k := range []string{"title", "show", "text", "mute", "unmute", "author", "next", "signout", "to_suggestions", "recent", "recent_body", "undo", "fix_map", "fixes_head"} {
 		p.T[k] = rt(k)
 	}
+	for _, k := range []string{"accept", "reject", "each", "map"} {
+		p.T["visit_"+k] = rt("visit." + k)
+	}
+	p.T["photo_kind"], p.T["comment_kind"] = pt("kind"), ct("kind")
 	p.Notice = DoneNotice(done)
 	for _, r := range recent {
 		decision := r.Review
@@ -447,28 +613,36 @@ func BuildReviewPage(q review.Queue, kind, csrf, done string, recent []review.Re
 		p.Kinds = append(p.Kinds, ReviewOption{Value: k, Label: rt("kind." + k), Selected: kind == k})
 	}
 	p.pending, p.waiting = q.Pending, q.Waiting
-	p.count(0)
+	p.count()
 	if len(q.Items) == 0 {
 		p.Empty = rt("empty")
 	}
-	index := map[string]int{}
+	p.reports = map[string]int{}
 	for _, it := range q.Items {
-		// A report's source id is part of which record it means, so two reports for one id with different sources
-		// are not shown as one place.
-		key := it.Layer + "/" + it.PlaceID + "\x00" + it.PlaceSrc
-		i, ok := index[key]
-		if !ok {
-			i = len(p.Groups)
-			index[key] = i
+		// One card for each visit: the person, the place id and the day (decision I-90). A report's source id is part
+		// of which record it means, so two reports for one id with different sources are not one visit.
+		g := p.visit(visitKey(it.UserID(), it.PlaceID+"\x00"+it.PlaceSrc, it.Day), func() ReviewGroup {
 			ref := webtext.Format("page.review.place_ref", "id", it.PlaceID)
 			if it.PlaceSrc != "" {
 				ref = webtext.Format("page.review.place_ref_src", "id", it.PlaceID, "src", it.PlaceSrc)
 			}
-			g := ReviewGroup{key: it.Layer + "/" + it.PlaceID, Heading: it.PlaceName + " (" + it.Layer + ")", Ref: ref, Fixes: fixGroup(fixes[FixKey(it.PlaceID)])}
+			g := ReviewGroup{Heading: it.PlaceName + " (" + it.Layer + ")", Ref: ref, Fixes: fixGroup(fixes[FixKey(it.PlaceID)]),
+				Author: it.Author, Who: webtext.Format("page.review.visit.who", "day", it.Day, "author", it.Author)}
 			if it.PlaceCheck != nil {
 				g.Warnings = PlaceWarnings(*it.PlaceCheck)
 			}
-			p.Groups = append(p.Groups, g)
+			return g
+		})
+		i := slices.IndexFunc(p.Groups, func(x ReviewGroup) bool { return x.visit == g.visit })
+		p.reports[reportKey(it.UserID(), it.ReportID)] = i
+		// Photos and comments name a place by its id alone: they join the visit under that id too.
+		if _, ok := p.visits[visitKey(it.UserID(), it.PlaceID, it.Day)]; !ok {
+			p.visits[visitKey(it.UserID(), it.PlaceID, it.Day)] = i
+		}
+		g.Do = append(g.Do, VisitReport(it.ItemID, it.Part, it.ReportID))
+		switch it.Kind() {
+		case "position", "gone", "detail":
+			g.MapChange = true
 		}
 		ri := ReviewItem{Item: it.ItemID, ReportID: it.ReportID, Part: it.Part, Author: it.Author, Lines: itemLines(it)}
 		if f := it.Fix; f != nil {
@@ -484,7 +658,7 @@ func BuildReviewPage(q review.Queue, kind, csrf, done string, recent []review.Re
 		default:
 			ri.Buttons = []ReviewButton{{"accept", rt("accept")}, {"reject", rt("reject")}}
 		}
-		p.Groups[i].Items = append(p.Groups[i].Items, ri)
+		g.Items = append(g.Items, ri)
 	}
 	if q.Next != nil {
 		p.NextURL = "/review?cursor=" + url.QueryEscape(*q.Next)
@@ -498,6 +672,13 @@ func BuildReviewPage(q review.Queue, kind, csrf, done string, recent []review.Re
 // DoneCodes are the results a decision form can end with, as the server names them in its redirect.
 var DoneCodes = []string{"saved", "undone", "not_found", "not_pending", "bad_decision", "already_exported", "bad_text", "ambiguous"}
 
+// DoneVisitCodes are the results of a visit's one form (decision I-90): all decided, some not (already decided
+// elsewhere, or gone), none.
+var DoneVisitCodes = []string{"visit_saved", "visit_some", "visit_none"}
+
+// CommentDone goes before the result of a comment's form that returns to the queue page.
+const CommentDone = "comment_"
+
 // PhotoDone goes before the result of a photo's form that returns to the queue page.
 const PhotoDone = "photo_"
 
@@ -506,7 +687,14 @@ func DoneNotice(code string) string {
 	if of, ok := strings.CutPrefix(code, PhotoDone); ok {
 		return DonePhotoNotice(of)
 	}
+	if of, ok := strings.CutPrefix(code, CommentDone); ok {
+		return DoneCommentNotice(of)
+	}
 	switch code {
+	case "visit_saved":
+		return rt("saved")
+	case "visit_some", "visit_none":
+		return rt("visit." + strings.TrimPrefix(code, "visit_"))
 	case "saved", "undone":
 		return rt(code)
 	case "not_found", "not_pending", "bad_decision", "already_exported", "bad_text", "ambiguous":

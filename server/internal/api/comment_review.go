@@ -198,9 +198,12 @@ func (s *Server) reviewCommentsPage(w http.ResponseWriter, r *http.Request) {
 // reviewCommentDecideForm is the form of /review/comments: E51 by a form post, then back to the tab with the result.
 // The redirect is built from the server's own names and result codes only (design 13).
 func (s *Server) reviewCommentDecideForm(w http.ResponseWriter, r *http.Request, _ review.Session, acc accounts.Account) {
-	back, sep := "/review/comments", "?"
-	if r.PostForm.Get("back") == "reported" {
+	back, sep, prefix := "/review/comments", "?", ""
+	switch r.PostForm.Get("back") {
+	case "reported":
 		back, sep = "/review/comments?tab=reported", "&"
+	case "queue":
+		back, prefix = "/review", web.CommentDone // a comment on its visit's card (decision I-90)
 	}
 	decision := r.PostForm.Get("decision")
 	_, code, err := s.decideComment(r, acc.UserID, r.PostForm.Get("key"), decision, r.PostForm.Get("reason"), seenOf(r))
@@ -220,5 +223,5 @@ func (s *Server) reviewCommentDecideForm(w http.ResponseWriter, r *http.Request,
 		http.Redirect(w, r, back, http.StatusSeeOther)
 		return
 	}
-	http.Redirect(w, r, back+sep+"done="+done, http.StatusSeeOther)
+	http.Redirect(w, r, back+sep+"done="+prefix+done, http.StatusSeeOther)
 }
