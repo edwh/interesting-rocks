@@ -708,12 +708,15 @@ Tests:
 Layer names, descriptions, colours, glyphs and attributions come from the places database (the manifest),
 not from the text file. The group is the layer's `family`; `old` and `listed` share one group (`WEB-010`).
 
-Three layers are drawn with another glyph than the one the database names (the owner, 10 December 2026: the
+Some layers are drawn with another glyph than the one the database names (the owner, 10 December 2026: the
 Listed buildings pin "looks too much like a museum"; of six drawings sent to him he chose "Two old houses and
 yes to museum change"): **Listed buildings** as two old houses (`houses`, drawn for the app), and **Museums and
 galleries** as the classical front (`columns`, the usual sign for a museum, which Listed buildings had) in place
 of the picture frame. On 29 December 2026 he chose a third, of three sent to him: **Green Men** as a face of oak
-leaves (`greenman`) in place of a plain leaf. The choice is a table by layer key, `core/src/icons/layer-glyphs.json`, applied where a
+leaves (`greenman`) in place of a plain leaf. The same evening he went through
+nine more, choosing from three drawings of each: Goldsworthy as a sheepfold from above (`sheepfold`), public art as a
+modern sculpture (`sculpture`) and, redrawn under their old names, toll houses (`sign`, now a house and barrier),
+stone circles, holy wells, follies, trees, rocks and plaques, the last in blue ("plaques should be blue"). The choice is a table by layer key, `core/src/icons/layer-glyphs.json`, applied where a
 layer's row is read (`layerGlyph`, tests CU-ICON-08 and 09, AU-PLC-23), and the website's build reads the same
 file. The database goes on naming the old glyphs on purpose: versions before 0.3.2 draw what it names, and draw
 a name they do not know as a star, so a new name there would turn 60,000 pins into stars on a phone that has not
@@ -3741,6 +3744,7 @@ colour; the only literals are the pin and badge colours in S-03 (which are token
   /* layers (family colours; the manifest's own colours win and must match these) */
   --layer-art: #e34948; --layer-old: #6250d6; --layer-listed: #5b6770;
   --layer-nature: #008300; --layer-people: #eb6834; --layer-museums: #2a6fb0;
+  --layer-plaques: #17449e;                    /* in the people family, but blue as the plaques are */
   --pin-ink: #ffffff;   --pin-rim: #ffffff;
   --map-bg: #e4e8e1;                          /* plain map background when the overview map is missing; same in both themes */
   /* shape, size, space */
@@ -3820,6 +3824,7 @@ focus rings and meaningful graphics.
 | on nature `#008300` | 4.95 | 4.95 |
 | on people `#eb6834` | 3.20 | 3.20 |
 | on museums `#2a6fb0` | 5.25 | 5.25 |
+| on plaques `#17449e` | 8.91 | 8.91 |
 | Stronger contrast: `--ink` on `--panel` | 21.00 | 19.40 |
 | `--muted` on `--panel` | 10.85 | 12.44 |
 | `--sand` on `--panel` | 9.68 | 9.40 |

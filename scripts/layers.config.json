@@ -507,7 +507,7 @@
   "name": "Plaques",
   "icon": "plaque",
   "family": "people",
-  "color": "#eb6834",
+  "color": "#17449e",
   "ink": "#ffffff",
   "description": "Blue, green and other commemorative plaques. Highlights are blue plaques and plaques to people with a Wikipedia article.",
   "source": "Open Plaques bulk data; Wikidata; OpenStreetMap; Wikimedia Commons",
