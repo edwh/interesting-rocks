@@ -14,6 +14,7 @@ export const RESET_KEYS: readonly string[] = [
   'ir.filters.v1',
   'ir.layers.new',
   'ir.map.view.v1',
+  'ir.use.v1',
   'ir.dev.overrides.v1',
   'ir.dev.on.v1',
   'ir.sync.state.v1',

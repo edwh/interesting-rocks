@@ -64,6 +64,7 @@ describe('passMask', () => {
     expect(rowsPassing({ wanted })).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
     expect(rowsPassing({ wanted, wantedOnly: true })).toEqual([3, 4])
     expect(rowsPassing({ wantedOnly: true })).toEqual([])
+    expect(rowsPassing({ visited: wanted, visitedOnly: true, hideVisited: true, layers: [] }), 'Visited only asks nothing else').toEqual([3, 4])
   })
 
   it('CU-PINFILTER-08 keeps places within the radius of the start point and no others [REQ-04]', () => {

@@ -47,8 +47,11 @@ test.describe('privacy: map tiles and the position', () => {
     net.answered.length = 0
 
     await follow(page)
-    // The map is centred on the person, closer than the cap, so the cap is what holds the tiles back.
-    await expect.poll(async () => (await view(page)).zoom).toBeGreaterThanOrEqual(15)
+    await expect.poll(async () => (await view(page)).zoom).toBe(14)
+    // The person looks closer while the map follows them: past the cap, so the cap is what holds the tiles back.
+    await testid(page, 'map-zoom-in').click()
+    await testid(page, 'map-zoom-in').click()
+    await expect.poll(async () => (await view(page)).zoom).toBe(16)
     const v = await view(page)
     expect(Math.abs(v.lat - HOME.latitude)).toBeLessThan(0.005)
     expect(Math.abs(v.lon - HOME.longitude)).toBeLessThan(0.005)
@@ -112,7 +115,7 @@ test.describe('privacy: map tiles and the position', () => {
     net.answered.length = 0
 
     await follow(page)
-    await expect.poll(async () => (await view(page)).zoom).toBeGreaterThanOrEqual(15)
+    await expect.poll(async () => (await view(page)).zoom).toBe(14)
     await mapIdle(page)
     await context.setGeolocation({ latitude: 54.9852, longitude: -1.5904, accuracy: 12 })
     await expect.poll(async () => Math.abs((await view(page)).lat - 54.9852) < 0.005).toBe(true)

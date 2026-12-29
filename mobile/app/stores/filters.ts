@@ -145,11 +145,21 @@ export const useFiltersStore = defineStore('filters', () => {
     change({ ...filters.value, highlightsOnly: on })
   }
   function setHideVisited(on: boolean): void {
-    change({ ...filters.value, hideVisited: on })
+    change({ ...filters.value, hideVisited: on, visitedOnly: on ? false : filters.value.visitedOnly })
   }
   /** Never written: it is a view of the wishlist, not a setting (WEB-023). */
   function setWantedOnly(on: boolean): void {
-    filters.value = { ...filters.value, wantedOnly: on }
+    filters.value = { ...filters.value, wantedOnly: on, visitedOnly: false }
+  }
+  /** The visited places and nothing else, never written either. It and Want to visit only turn each other off (I-85). */
+  function setVisitedOnly(on: boolean): void {
+    filters.value = { ...filters.value, visitedOnly: on, wantedOnly: false }
+  }
+  /** Coming back to the app after a while (I-86): no search, no start point, no view of one list. The settings stay. */
+  function forgetSearch(): void {
+    setSearch('')
+    if (filters.value.wantedOnly || filters.value.visitedOnly) setWantedOnly(false)
+    if (filters.value.near.mode !== 'off') clearNear()
   }
   function setAccess(key: AccessKey, shown: boolean): void {
     const rest = filters.value.accessShown.filter((k) => k !== key)
@@ -212,7 +222,7 @@ export const useFiltersStore = defineStore('filters', () => {
   return {
     filters, loaded, searchText, searchScope, groupOpen, badge, hasNear,
     load, settled, layerOn, setLayer, setAllLayers: setAllLayersOn, layerOffFromList, summary, groupCounts,
-    isGroupOpen, foldGroup, setHighlights, setHideVisited, setWantedOnly, setAccess, reset,
+    isGroupOpen, foldGroup, setHighlights, setHideVisited, setWantedOnly, setVisitedOnly, forgetSearch, setAccess, reset,
     setNearMe, setNearPlace, setStep, clearNear, moveNearTo, nearArea, setSearch, setScope,
   }
 })

@@ -28,6 +28,8 @@ function fixture() {
   for (const d of ['scripts/fetchers', 'scripts/layers', 'scripts/work/layers', 'scripts/work/raw', 'data/layers', 'scripts/checker']) fs.mkdirSync(path.join(repo, d), { recursive: true })
   fs.mkdirSync(up)
   fs.copyFileSync(path.join(REPO, 'scripts', 'build-layers.mjs'), path.join(repo, 'scripts', 'build-layers.mjs'))
+  fs.copyFileSync(path.join(REPO, 'scripts', 'layers', 'stable-id.mjs'), path.join(repo, 'scripts', 'layers', 'stable-id.mjs'))
+  fs.copyFileSync(path.join(REPO, 'scripts', 'layers', 'fuller.mjs'), path.join(repo, 'scripts', 'layers', 'fuller.mjs'))
   fs.writeFileSync(path.join(repo, 'scripts', 'layers.config.json'), JSON.stringify([LAYER('stones', 'Standing stones'), LAYER('wells', 'Holy wells'), LAYER('rocks', 'Rocks')], null, 1))
   fs.writeFileSync(path.join(repo, 'scripts', 'layers', 'overrides.json'), JSON.stringify({ stones: { 'wikidata Q3': { name: 'Stone Three' } } }))
   // A fetch script: copies the upstream file, or fails as the upstream says.

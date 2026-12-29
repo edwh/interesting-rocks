@@ -11,6 +11,8 @@ export function stableId(r) {
   let m;
   // A place added through the app keeps the id the phone made when it was sent (decision I-46).
   if ((m = /^interesting-rocks (ir-[0-9a-f-]{36})$/.exec(src))) return m[1];
+  // The Atlas of Hillforts' own number, before the Wikidata item a record may also carry (which can change).
+  if ((m = /^hillforts ([A-Z]+\d+)/i.exec(src))) return 'hf-' + m[1].toLowerCase();
   if ((m = /openplaques (\d+)/.exec(src))) return 'op-' + m[1];
   // The Milestone Society's national id (county prefix and road code), which the Society keeps when it revises a record.
   // Other Society datasets carry a two-letter code ("fp/AG_NN0521V" for a fingerpost). Their ids can hold "-", "." and the

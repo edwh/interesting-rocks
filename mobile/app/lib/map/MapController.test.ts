@@ -505,17 +505,21 @@ describe('MapController: my position', () => {
     expect(s.el.querySelector('.ir-cone')).toBeNull()
   })
 
-  it('CT-MAP-26 follows: centres at once at zoom 15 or more, re-centres on each fix, and stops on a drag [REQ-06]', () => {
+  it('CT-MAP-26 follows: centres at once at zoom 14, the closest with sharp tiles, re-centres on each fix, and stops on a drag [REQ-06]', () => {
     const s = setup({ saved: { lat: 52, lon: -1, zoom: 10 } })
     s.c.setFix(fix(51.5, -2.5), null)
     expect(s.map.getCenter().lat).toBeCloseTo(52, 3) // not following: the map stays
     s.c.setFollow('centre')
     expect(s.map.getCenter().lat).toBeCloseTo(51.5, 4)
-    expect(s.map.getZoom()).toBe(15)
+    expect(s.map.getZoom()).toBe(14)
     s.clock.advance(1000)
     s.c.setFix(fix(51.51, -2.49), null)
     expect(s.map.getCenter().lat).toBeCloseTo(51.51, 4)
-    expect(s.map.getZoom()).toBe(15)
+    expect(s.map.getZoom()).toBe(14)
+    // from closer in, too: at 17 the tiles under the person would be drawn blown up
+    s.map.setZoom(17, { animate: false })
+    s.c.setFollow('centre')
+    expect(s.map.getZoom()).toBe(14)
     s.map.fire('dragstart')
     expect(s.log.follow).toEqual(['off'])
     s.clock.advance(1000)
@@ -544,7 +548,7 @@ describe('MapController: my position', () => {
     s.c.setFix(fix(54.328, -2.7285), null)
     s.c.setFollow('centre')
     expect(s.map.getCenter().lat).toBeCloseTo(54.328, 4)
-    expect(s.map.getZoom()).toBe(15)
+    expect(s.map.getZoom()).toBe(14)
     s.clock.advance(2000)
     s.c.setFix(fix(54.33, -2.73), null)
     expect(s.map.getCenter().lat).toBeCloseTo(54.33, 4)
@@ -553,7 +557,7 @@ describe('MapController: my position', () => {
   it('CT-MAP-27 keeps following through a zoom by hand, at the zoom the person chose, and still stops on a drag [REQ-06]', () => {
     const s = setup({ saved: { lat: 52, lon: -1, zoom: 10 } })
     s.c.setFix(fix(51.5, -2.5), null)
-    s.c.setFollow('centre') // zooms 10 to 15 itself
+    s.c.setFollow('centre') // zooms 10 to 14 itself
     expect(s.log.follow).toEqual([])
     s.map.setZoom(17, { animate: false }) // the person looks closer
     expect(s.log.follow).toEqual([]) // still following

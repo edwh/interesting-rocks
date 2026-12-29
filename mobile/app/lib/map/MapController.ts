@@ -20,7 +20,7 @@ import { PinDomLayer } from './PinDomLayer'
 import { OWN_PANE_Z, OwnPinLayer } from './OwnPinLayer'
 import type { OwnPin } from './OwnPinLayer'
 import { NearLayer, PositionLayer } from './PositionLayer'
-import { FOLLOW_MIN_ZOOM, Throttled, followStep } from './position'
+import { FOLLOW_ZOOM, Throttled, followStep } from './position'
 import type { FollowEvent, FollowMode } from './position'
 import { layerLooks } from './pinLook'
 import type { LayerLook } from './pinLook'
@@ -270,7 +270,7 @@ export class MapController {
     if (step.recentre) this.centreOn(fix, false)
   }
 
-  /** Follow mode set from outside (the Locate button). `centre` pans to my position now, zoom at least 15. */
+  /** Follow mode set from outside (the Locate button). `centre` pans to my position now, at FOLLOW_ZOOM. */
   setFollow(mode: FollowMode): void {
     const step = followStep(this.followMode, mode === 'centre' ? 'locate' : 'stop')
     this.followMode = step.mode
@@ -280,8 +280,8 @@ export class MapController {
     if (step.recentre && this.fix !== null) this.centreOn(this.fix, true)
   }
 
-  /** Centres on a point at this zoom or closer, keeping the zoom if it is already closer. */
-  flyTo(point: readonly [number, number], minZoom: number): void {
+  /** Centres on a point at this zoom or closer, keeping the zoom if it is already closer; or at just this zoom (`exact`). */
+  flyTo(point: readonly [number, number], minZoom: number, exact = false): void {
     const map = this.map
     if (map === null) return
     // A move to the person's own position (Locate flies there before it starts following; My location flies there
@@ -294,7 +294,7 @@ export class MapController {
       this.leaveFollow()
     }
     this.programmatic = true
-    const zoom = Math.max(map.getZoom(), minZoom)
+    const zoom = exact ? minZoom : Math.max(map.getZoom(), minZoom)
     map.setView(this.besidePanel(point, zoom), zoom, { animate: !this.d.reducedMotion() })
   }
 
@@ -638,7 +638,7 @@ export class MapController {
     // corner, at every position. It stays where it is; the app says why and shows the whole country (LocateFlow).
     if (outsideMapArea(fix.lat, fix.lon)) return
     this.programmatic = true
-    const zoom = start ? Math.max(map.getZoom(), FOLLOW_MIN_ZOOM) : map.getZoom()
+    const zoom = start ? FOLLOW_ZOOM : map.getZoom()
     map.setView(this.besidePanel([fix.lat, fix.lon], zoom), zoom, { animate: !this.d.reducedMotion() })
   }
 

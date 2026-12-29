@@ -30,6 +30,7 @@ export interface ShownContext {
   highlightsOnly: boolean
   hideVisited: boolean
   wantedOnly: boolean
+  visitedOnly: boolean
   visited: IdSet
   wanted: IdSet
   near: NearArea | null
@@ -53,6 +54,7 @@ export function createShownContext(
     highlightsOnly: filters.highlightsOnly,
     hideVisited: filters.hideVisited,
     wantedOnly: filters.wantedOnly,
+    visitedOnly: filters.visitedOnly,
     visited,
     wanted,
     near,
@@ -61,12 +63,13 @@ export function createShownContext(
 
 /**
  * Whether a place is drawn and listed (WEB-025): inside the near distance if there is one; then, with "Want to
- * visit only", on the wishlist and nothing else; otherwise its layer is on, its access is ticked, it is not
+ * visit only", on the wishlist and nothing else; with "Visited only", visited and nothing else; otherwise its layer is on, its access is ticked, it is not
  * hidden as visited, and it is a highlight if highlights only is on. Search text is applied separately.
  */
 export function isShown(p: ShownPlace, c: ShownContext): boolean {
   if (c.near && distanceMetres(c.near.centre, [p.lat5 / 100_000, p.lon5 / 100_000]) > c.near.radiusM) return false
   if (c.wantedOnly) return c.wanted.has(p.id)
+  if (c.visitedOnly) return c.visited.has(p.id)
   return (
     c.shownLayers.has(p.layer) &&
     c.accessShown.has(p.access) &&

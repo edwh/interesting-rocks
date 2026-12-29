@@ -24,7 +24,7 @@ import (
 // are core/fixtures/places/open-layers.json (a test holds them to it). The reviewer may accept into any of them.
 var (
 	OpenLayers   = []string{"artwork", "prehistoric", "wells", "greenman", "follies", "milestones", "mills", "lighthouses", "estate", "street", "village", "trees", "caves", "rocks", "plaques", "warmemorials", "ghostsigns", "museums"}
-	ClosedLayers = []string{"goldsworthy", "gormley", "landart", "writers", "listed", "boundarystones", "waysidecrosses", "tollhouses", "benchmarks", "benches"}
+	ClosedLayers = []string{"goldsworthy", "gormley", "landart", "writers", "listed", "boundarystones", "waysidecrosses", "tollhouses", "hillforts", "benchmarks", "benches"}
 )
 
 // IsOpen is true for a layer open to proposals.

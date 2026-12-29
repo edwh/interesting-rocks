@@ -145,7 +145,7 @@ onMounted(async () => {
   controller = c
   c.mount(el, saved)
   map.bind({
-    flyTo: (p, z) => c.flyTo(p, z),
+    flyTo: (p, z, exact) => c.flyTo(p, z, exact),
     fit: (b, o) => c.fit(b, o),
     zoomBy: (delta) => c.zoomBy(delta),
     reveal: (p) => c.reveal(p),

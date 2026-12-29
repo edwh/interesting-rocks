@@ -1,0 +1,12 @@
+# Every day at breakfast: sources that failed last time are tried again, and the owner is emailed about any that have been
+# dead for a day. With nothing failed it only looks whether the weekly check still runs, and ends at once.
+[Unit]
+Description=Daily second try of the Interesting Rocks map's failed sources
+
+[Timer]
+OnCalendar=*-*-* 07:00:00
+Persistent=true
+RandomizedDelaySec=15min
+
+[Install]
+WantedBy=timers.target

@@ -104,7 +104,7 @@ work files by itself. A source that fails or answers only in part is reported as
 removals. An optional AI step gives advice on the few changes rules cannot settle; it changes nothing.
 
 ```
-node scripts/checker/check.mjs run       # check what is due (weekly; monthly for the big registers)
+node scripts/checker/check.mjs run       # check what is due (every source, weekly)
 node scripts/checker/check.mjs status
 ```
 
@@ -144,6 +144,7 @@ every layer that is on, and on each place card).
 | Geograph | CC BY-SA 2.0 | Photos: a few copies hosted in `data/photos/geograph`; on the website, the photos linked from Milestone Society records are shown from Geograph's own servers, with Geograph's permission (email, 19 Dec 2026) |
 | The Milestone Society | Used with permission (18 Dec 2026): non-profit use, credited, with the data's revision date | Milestones, fingerposts, boundary stones, wayside crosses and toll houses. The data is on the website and in the app but not in this repository (`docs/app/society-data.md`): `scripts/layers/milestones-society/fetch.py` downloads it, and git hooks (`make hooks`) refuse a commit or a push that would add it |
 | Ordnance Survey bench mark archive | Open Government Licence v3.0; "Contains OS data © Crown copyright and database right" | Bench marks: fundamental bench marks, flush brackets, and cut marks on churches, chapels and milestones (trig pillars left out) |
+| Atlas of Hillforts of Britain and Ireland (Ian Ralston and Gary Lock; Archaeology Data Service, https://doi.org/10.5284/1118744) | CC BY 4.0 | Hillforts that can still be seen: positions, types and shortened descriptions; each links to its page in the Atlas or on Wikipedia |
 | OpenBenches (Terence Eden, Elizabeth Eden and contributors) | CC BY-SA 4.0, so that layer is shared on the same terms | Memorial benches and their inscriptions; each links to its page there (its photos are not copied) |
 | London Ghost Signs map (Roy Reed) | Used with permission (email, 25 Nov 2026); his photos are not used | London ghost sign positions, names, lettering and status |
 | Interesting Rocks users | CC0 1.0 | Places added through the app (checked before publication; `scripts/layers/app-places.json`) |

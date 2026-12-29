@@ -28,14 +28,17 @@ DIRS="$DIRS:$(dirname "$PY"):/usr/local/bin:/usr/bin:/bin"
 mkdir -p "$DEST"
 # Fill in the template (| is the sed separator, so paths with / are fine).
 sed -e "s|@REPO@|$REPO|g" -e "s|@NODE@|$NODE|g" -e "s|@PATH@|$DIRS|g" "$HERE/$UNIT.service.in" > "$DEST/$UNIT.service"
+sed -e "s|@REPO@|$REPO|g" -e "s|@NODE@|$NODE|g" -e "s|@PATH@|$DIRS|g" "$HERE/$UNIT-retry.service.in" > "$DEST/$UNIT-retry.service"
 cp "$HERE/$UNIT.timer" "$DEST/$UNIT.timer"
-systemd-analyze --user verify "$DEST/$UNIT.service" "$DEST/$UNIT.timer"
+cp "$HERE/$UNIT-retry.timer" "$DEST/$UNIT-retry.timer"
+systemd-analyze --user verify "$DEST/$UNIT.service" "$DEST/$UNIT.timer" "$DEST/$UNIT-retry.service" "$DEST/$UNIT-retry.timer"
 systemctl --user daemon-reload
-echo "installed $DEST/$UNIT.service and $UNIT.timer"
+echo "installed $DEST/$UNIT.service and $UNIT.timer, and $UNIT-retry for the daily second try"
+[ -f "${XDG_CONFIG_HOME:-$HOME/.config}/$UNIT.env" ] || echo "  note: no ~/.config/$UNIT.env, so nobody is emailed about a dead source (scripts/checker/README.md)"
 echo "  node: $NODE"
 echo "  claude: ${CLAUDE:-not found (the advisory AI step will leave its items queued)}"
 if [ "${1:-}" = "--enable" ]; then
-  systemctl --user enable --now "$UNIT.timer"
+  systemctl --user enable --now "$UNIT.timer" "$UNIT-retry.timer"
   systemctl --user list-timers "$UNIT.timer" --no-pager
 else
   echo "not enabled: run  systemctl --user enable --now $UNIT.timer  (or this script with --enable)"

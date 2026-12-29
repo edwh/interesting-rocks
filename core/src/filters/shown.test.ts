@@ -49,6 +49,8 @@ describe('isShown (WEB-025)', () => {
   })
   it('CU-FILTER-25 want to visit only shows the wishlist whatever the layer, tier or access (WEB-023) [REQ-04]', () => {
     const wanted = new Set(['p1'])
+    expect(shown(P({ tier: 2, access: 3 }), { visitedOnly: true, hideVisited: true, accessShown: [] }, new Set(['p1']), NONE), 'Visited only asks nothing else').toBe(true)
+    expect(shown(P(), { visitedOnly: true }, NONE, new Set(['p1']))).toBe(false)
     const f = { wantedOnly: true }
     expect(shown(P({ layer: 1, tier: 2, access: 3 }), f, NONE, wanted)).toBe(true)
     expect(shown(P({ id: 'other' }), f, NONE, wanted)).toBe(false)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FakeClock } from '@rocks/core/ports'
-import { FOLLOW_MIN_ZOOM, Throttled, accuracyCircle, followStep, metresPerPixel } from './position'
+import { FOLLOW_ZOOM, Throttled, accuracyCircle, followStep, metresPerPixel } from './position'
 
 describe('metresPerPixel', () => {
   it('CU-POS-01 is about 0.6 m at zoom 18 and 78 m at zoom 11 at the latitude of Bath, and halves with each zoom [REQ-06]', () => {
@@ -29,8 +29,8 @@ describe('accuracyCircle', () => {
 })
 
 describe('followStep', () => {
-  it('CU-POS-05 starts following on locate, and the zoom is at least 15 [REQ-06]', () => {
-    expect(FOLLOW_MIN_ZOOM).toBe(15)
+  it('CU-POS-05 starts following on locate, at zoom 14, the closest with sharp tiles [REQ-06]', () => {
+    expect(FOLLOW_ZOOM).toBe(14)
     expect(followStep('off', 'locate')).toEqual({ mode: 'centre', recentre: true })
     expect(followStep('centre', 'locate')).toEqual({ mode: 'centre', recentre: true })
   })

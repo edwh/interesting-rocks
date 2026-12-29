@@ -1,14 +1,14 @@
 <script setup lang="ts">
-// The three switches under "Show" (ux.md S-05): Highlights only, Hide visited, Want to visit only. Each is a switch
+// The four switches under "Show" (ux.md S-05): Highlights only, Hide visited, Visited only, Want to visit only. Each is a switch
 // with its hint under it. What is changed goes out as `change`; the store decides what is remembered.
 import { fmtNumber } from '@rocks/core/format'
 import { t } from '@rocks/core/text'
 import SwitchPill from './SwitchPill.vue'
 
-export type ToggleKey = 'highlightsOnly' | 'hideVisited' | 'wantedOnly'
+export type ToggleKey = 'highlightsOnly' | 'hideVisited' | 'visitedOnly' | 'wantedOnly'
 
-// With nothing marked, the hint of Hide visited and of Want to visit only says there is nothing yet (I-25).
-withDefaults(defineProps<{ highlightsOnly: boolean; hideVisited: boolean; wantedOnly: boolean; wantedCount: number; visitedCount?: number }>(), { visitedCount: 1 })
+// With nothing marked, the hints of Hide visited, Visited only and Want to visit only says there is nothing yet (I-25).
+withDefaults(defineProps<{ highlightsOnly: boolean; hideVisited: boolean; visitedOnly?: boolean; wantedOnly: boolean; wantedCount: number; visitedCount?: number }>(), { visitedOnly: false, visitedCount: 1 })
 const emit = defineEmits<{ change: [change: { key: ToggleKey; value: boolean }] }>()
 </script>
 
@@ -32,6 +32,16 @@ const emit = defineEmits<{ change: [change: { key: ToggleKey; value: boolean }] 
         <span class="toggle-label">{{ t('filters.hide_visited') }}</span><SwitchPill :on="hideVisited" />
       </button>
       <p id="hint-hide-visited" class="hint" data-testid="filters-hide-visited-hint">{{ visitedCount > 0 ? t('filters.hide_visited_hint') : t('filters.hide_visited_none') }}</p>
+    </div>
+    <div class="toggle">
+      <button
+        type="button" role="switch" class="toggle-row" data-testid="filters-visited" :aria-checked="visitedOnly"
+        aria-describedby="hint-visited" @click="emit('change', { key: 'visitedOnly', value: !visitedOnly })"
+      >
+        <span class="toggle-label">{{ visitedCount > 1 ? t('filters.visited_n', { n: fmtNumber(visitedCount) }) : t('filters.visited') }}</span>
+        <SwitchPill :on="visitedOnly" />
+      </button>
+      <p id="hint-visited" class="hint" data-testid="filters-visited-hint">{{ visitedCount > 0 ? t('filters.visited_hint') : t('filters.hide_visited_none') }}</p>
     </div>
     <div class="toggle">
       <button

@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 
-export function makeTree({ repo, tree, paths = ['scripts', 'data'] }) {
+export function makeTree({ repo, tree, paths = ['scripts', 'data'], dataAsIs = false }) {
   fs.mkdirSync(tree, { recursive: true })
   const git = spawnSync('git', ['-C', repo, 'rev-parse', '--is-inside-work-tree'], { encoding: 'utf8' })
   let head = null
@@ -27,6 +27,16 @@ export function makeTree({ repo, tree, paths = ['scripts', 'data'] }) {
       } else if (st.isFile()) fs.copyFileSync(from, path.join(tree, rel))
     }
     for (const p of paths) if (fs.existsSync(path.join(repo, p))) copy(p)
+  }
+  // The Milestone Society's records are published but never committed: a checkout that keeps them (--data-as-is) gives its
+  // own data/ and the aliases built with it, or every one of those records would look new, or lost, each week.
+  if (dataAsIs) {
+    for (const rel of ['data/layers.json', 'data/layers', 'scripts/layers/id-aliases.built.json']) {
+      const from = path.join(repo, rel)
+      if (!fs.existsSync(from)) continue
+      fs.rmSync(path.join(tree, rel), { recursive: true, force: true })
+      fs.cpSync(from, path.join(tree, rel), { recursive: true })
+    }
   }
   // Start with empty work folders: every source is either fetched now or copied in from the accepted copy.
   for (const d of ['scripts/work/layers', 'scripts/work/raw']) {

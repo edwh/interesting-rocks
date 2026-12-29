@@ -120,6 +120,11 @@ export const GLYPHS: Readonly<Record<string, readonly GlyphShape[]>> = {
     { tag: 'rect', x: 2.7, y: 7.1, width: 1.4, height: 1.5, fill: 'cut' },
     { tag: 'rect', x: 7.45, y: 5, width: 1.5, height: 1.4, fill: 'cut' },
   ],
+  // A hill with the lines of its ramparts (29 December 2026).
+  hillfort: [
+    { tag: 'path', d: 'M.8 10.6C2.6 5.4 4.2 2.4 6 2.4s3.4 3 5.2 8.2z', fill: 'ink' },
+    { tag: 'path', d: 'M2.9 8.4c2 .9 4.2.9 6.2 0M4 5.8c1.3.6 2.7.6 4 0', fill: 'none', stroke: 'cut', strokeWidth: 1, linecap: 'round' },
+  ],
   // Drawn on 24 December 2026 for the layers of bench marks, memorial benches, mills, lighthouses, estate buildings,
   // old street furniture and village curiosities.
   benchmark: [

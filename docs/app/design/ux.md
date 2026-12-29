@@ -504,20 +504,29 @@ The **Locate** button (bottom right, 56 px, the only location control on the map
 
 | State | Icon | Accessible name | A tap does |
 |---|---|---|---|
-| `unasked` | outline target | `locate.show` | Opens the explainer dialog below (with the permission already given, starts the watch instead); the first fix then centres on the person, zoom at least 15, and starts following, with no second tap (I-26) |
-| `waiting` (allowed, no fix yet) | target with spinning ring | `locate.finding` | Nothing more to see now: the first fix centres on the person, zoom at least 15, and starts following (I-26); after 10 s shows `loc.still_looking` |
-| `idle` (have a fix, not following) | outline target, dot | `locate.follow` | Centres on the person, zoom at least 15, starts following |
+| `unasked` | outline target | `locate.show` | Opens the explainer dialog below (with the permission already given, starts the watch instead); the first fix then centres on the person at zoom 14, and starts following, with no second tap (I-26) |
+| `waiting` (allowed, no fix yet) | target with spinning ring | `locate.finding` | Nothing more to see now: the first fix centres on the person at zoom 14, and starts following (I-26); after 10 s shows `loc.still_looking` |
+| `idle` (have a fix, not following) | outline target, dot | `locate.follow` | Centres on the person at zoom 14, starts following |
 | `following` | filled target in `--sand` | `locate.stop` | Stops following; the dot stays |
 | `denied` | target with a slash | `locate.show` | Opens the "Location is off" dialog |
 | `off` (phone's location switched off) | target with a slash | `locate.show` | Shows `loc.off_body` in a snackbar |
 
 Zoom to me (decision I-26). A tap on Locate that has to wait for a position (through the explainer and the
-permission, or for the first fix) is finished by the first fix: the map centres on the person at zoom 15 or closer
+permission, or for the first fix) is finished by the first fix: the map centres on the person at zoom 14
 and follows. "Not now" or a refusal leaves the map where it is. When the app starts with location already allowed,
-it starts the watch (it still never prompts) and the first fix centres the map on the person at zoom 15 once,
+it starts the watch (it still never prompts) and the first fix centres the map on the person at zoom 14 once,
 without following, unless the app was opened by a link or a notification tap, a place card or another layer is
 open, or the person has already moved the map (a drag, a pinch or the zoom buttons) since the start. Every move the
 app makes to the person's own position is held to the coarse tiles of decision I-18 until the person moves the map.
+
+**Zoom 14** is the closest at which the map is sharp under the person: the online tiles there are held to it (I-18), and at 15
+they were drawn blown up (Edward, 29 December 2026).
+
+**Coming back after a while** (decision I-86). Opened again after two hours or more, the app forgets what was searched for
+(the start point of Places near, typed words, Want to visit only, Visited only), closes the list or the filters if they were open,
+and the next position brings the map to the person as at a start. Half an hour is enough when the person is 5 km or more from
+where they were and no nearer to what they searched for. An open place or form is left as it was. The layers and the other
+filters stay. Until then a searched town keeps the map where it is: the start no longer moves it away from the search.
 
 While following, the map re-centres on each fix, animated unless reduced motion is on (the owner, 10 December 2026:
 "if you've hit the centre button then the map pans as you move"). What ends following (`following` to `idle`) is
@@ -606,7 +615,7 @@ Tests:
 - [browser e2e] after the centre button the map moves with the person, also after zooming in and out by hand, and a drag stops it (BE-LOCATE-04)
 - [app unit] a second refusal chooses the "Location is off" dialog, not the explainer
 - [app unit] zoom to me (I-26): asked and waiting, already allowed at the start, opened by a link, the map moved first, a card open (AU-LOCFLOW-06 to 10, AU-LOC-44, CT-MAP-27d)
-- [browser e2e] one tap on Locate and the permission: centred at zoom 15 or more and following; a start with location allowed opens on the position without following (BE-LOCATE-01, 02)
+- [browser e2e] one tap on Locate and the permission: centred at zoom 14 and following; a start with location allowed opens on the position without following (BE-LOCATE-01, 02)
 - [app unit] far from the places: Locate shows the whole country with `loc.far` and does not follow, also after waiting for the position; following ends on a position outside the map's area; the start leaves the map alone; the map never centres on such a position; My location sets no start point; no offer of alerts (CU-FAR-01, 03, AU-LOCFLOW-11 to 14, CT-MAP-26b, AU-NEAR-10, CT-PAGE-09, CT-PAGE-10)
 - [browser e2e] a person in New York taps Locate: the note, Britain in view, not following, the map still while positions arrive; in Kendal it follows (BE-LOCATE-05); My location there: the note and no circle (BE-NEAR-03)
 - [component] LocateButton shows the right accessible name and chip for each state
@@ -654,6 +663,9 @@ Tests:
 | `highlights_hint` | Highlights are the places most worth a trip: ones with a photo, a Wikipedia link or a top listing grade, and everything in the hand-picked layers. |
 | `hide_visited` | Hide visited |
 | `hide_visited_hint` | Hides places you've marked as visited. |
+| `visited` | Visited only |
+| `visited_n` | Visited only ({n}) |
+| `visited_hint` | Shows only the places you've visited, wherever they are. |
 | `wanted` | Want to visit only |
 | `wanted_n` | Want to visit only ({n}) |
 | `wanted_hint` | Shows only the places on your list, wherever they are. |
@@ -712,6 +724,7 @@ updated the app. No two layers are drawn alike (CU-ICON-09).
 |---|---|
 | Highlights only (switch, default on, remembered) | Shows only tier 1 places (`WEB-021`). |
 | Hide visited (switch, default off, remembered) | Hides places in the visited list (`WEB-022`). With nothing marked visited its hint is `hide_visited_none` (I-25: signed out nothing can be marked, so it often is). |
+| Visited only (switch, never remembered; Edward, 29 December 2026) | Shows only the visited places, whatever their layer, still inside a Places near distance; turning it on fits the map to them as Want to visit only does, and turns that off, as Hide visited turns this off (decision I-85). |
 | Want to visit only (switch, never remembered) | Shows only the wishlist, still inside a Places near distance; turning it on fits the map to the list, padding 40, max zoom 12 (`WEB-023`). The count is mono. With an empty list its hint is `wanted_none`. |
 | Access (four tick boxes, all ticked, remembered as the unticked set) | A ticked value is shown. Untick to hide that access value. (`WEB-024`; `BUG-018`: one meaning, "ticked means shown", and the heading says so.) |
 | Reset the filters | Highlights on, hide visited off, want to visit only off, all access ticked. Layers are not touched. |
@@ -879,6 +892,8 @@ wishlist. 72 % of the screen high, draggable to full height.
 | `count_match_one` | 1 match |
 | `count_match_other` | {n} matches |
 | `count_near` | {n} within {distance} of {name} |
+| `count_visited` | {n} visited |
+| `count_visited_near` | {n} visited within {distance} |
 | `count_wanted` | {n} on your list |
 | `count_wanted_near` | {n} on your list within {distance} |
 | `alert_head` | {n} places near you |
@@ -900,6 +915,8 @@ wishlist. 72 % of the screen high, draggable to full height.
 | `loading` | Loading… |
 | `error` | The list couldn't be shown. Try again. |
 | `retry` | Try again |
+| `empty_visited_near` | You haven't visited anywhere within this distance. |
+| `empty_visited` | You haven't marked anywhere as visited yet. Open a place and tap "Mark as visited". |
 | `empty_wanted_near` | Nothing on your list within this distance. |
 | `empty_wanted` | Your list is empty. Open a place and tap "Want to visit" to add it. |
 | `empty_near` | Nothing within this distance. Move the slider to look further, or turn on more layers. |

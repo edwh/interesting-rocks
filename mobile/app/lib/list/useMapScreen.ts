@@ -26,6 +26,8 @@ import { useUiStore } from '~/stores/ui'
 import { useBrowseStore } from './browse'
 import type { MapCommands } from './browse'
 import { useDataAccess } from './dataAccess'
+import { awayLong, LAST_USE_KEY, movedOn, readLastUse } from './freshStart'
+import type { LastUse } from './freshStart'
 import { LocateFlow } from './locateFlow'
 import { locateChip, locateState } from './locate'
 import { searchAll } from './exhaust'
@@ -47,7 +49,7 @@ const COUNT_FOLLOW_MS = 250
 const CHOOSER_ROWS = 8
 
 export function useMapScreen() {
-  const { clock, log, config, haptics } = useServices()
+  const { clock, log, config, haptics, prefs, appLife } = useServices()
   const ui = useUiStore()
   const adHolds = useAdHoldsStore()
   const filters = useFiltersStore()
@@ -258,16 +260,74 @@ export function useMapScreen() {
       },
       far: () => farAway(),
     },
-    (fix, minZoom) => commands.flyTo([fix.lat, fix.lon], minZoom),
+    (fix, zoom) => commands.flyTo([fix.lat, fix.lon], zoom, true),
     () => (location.fix === null ? null : { lat: location.fix.lat, lon: location.fix.lon }),
-    // The start leaves the map alone when the person is already looking at something (I-26).
-    () => mapStore.movedByHand || mapStore.placeOpened || ui.depth > 0,
+    // The start leaves the map alone when the person is already looking at something (I-26), a searched town included:
+    // the pins are held to its circle, and round the person there would be none.
+    () => mapStore.movedByHand || mapStore.placeOpened || ui.depth > 0 || filters.searchText !== '' || filters.filters.near.mode === 'place',
   )
   // A start with location already allowed: the first fix brings the map to the person once (I-26).
   watch(() => location.watchedFromStart, (on) => on && locateFlow.armStart(), { immediate: true })
   // After the map has been told of the fix (MapView's watcher runs first), so the move to it is held to the coarse
   // tiles (I-18).
-  watch(() => location.fix, () => locateFlow.onFix(), { flush: 'post' })
+  watch(
+    () => location.fix,
+    () => {
+      checkMoved()
+      locateFlow.onFix()
+    },
+    { flush: 'post' },
+  )
+
+  // ---- coming back after a while: no old search, and the map on the person (I-86) --------------------------------
+
+  /** The use before this one, until the first position says whether the person has moved on since. */
+  let before: LastUse | null = null
+  function noteUse(): void {
+    const f = location.fix
+    void prefs.set(LAST_USE_KEY, f === null ? { at: clock.now() } : { at: clock.now(), ll: [f.lat, f.lon] }).catch(() => undefined)
+  }
+  function startAfresh(): void {
+    before = null
+    filters.forgetSearch()
+    near.text.value = ''
+    mapStore.startAfresh()
+    if (location.watching) locateFlow.armReturn()
+  }
+  /** Only the map, the list and the filters start afresh. An open place or form is something the person was doing. */
+  const idle = (): boolean => ui.layers.every((l) => l.kind === LAYER.LIST || l.kind === LAYER.FILTERS)
+  function checkMoved(): void {
+    const f = location.fix
+    if (before === null || f === null) return
+    const last = before
+    before = null
+    const n = filters.filters.near
+    const searching = n.mode === 'place' || filters.searchText !== ''
+    if (searching && idle() && movedOn(last, openedAt, [f.lat, f.lon], n.mode === 'place' ? (n.ll ?? null) : null)) startAfresh()
+  }
+  let openedAt = clock.now()
+  let away: LastUse | null = null
+  onBeforeUnmount(
+    appLife.onBackground(() => {
+      const f = location.fix
+      away = f === null ? { at: clock.now() } : { at: clock.now(), ll: [f.lat, f.lon] }
+      noteUse()
+    }),
+  )
+  onBeforeUnmount(
+    appLife.onForeground(() => {
+      openedAt = clock.now()
+      const last = away
+      away = null
+      if (last === null || !idle()) return
+      if (!awayLong(last, openedAt)) {
+        before = last
+        return
+      }
+      for (const l of [...ui.layers]) ui.closeLayer(l.kind)
+      startAfresh()
+    }),
+  )
   const locateInput = computed(() => ({ permission: location.permission, status: location.status, fix: location.fix, follow: location.follow }))
   const locate = computed(() => locateState(locateInput.value))
   const chip = computed(() => locateChip(locateInput.value))
@@ -331,13 +391,13 @@ export function useMapScreen() {
     cancelCount?.()
   })
 
-  // Want to visit only turned on fits the map to the list (S-05): the list is read once, then the map moves.
+  // Want to visit only and Visited only turned on fit the map to the list (S-05): it is read once, then the map moves.
   watch(
-    () => filters.filters.wantedOnly,
-    async (on) => {
+    () => (filters.filters.wantedOnly ? 'wanted' : filters.filters.visitedOnly ? 'visited' : null),
+    async (which) => {
       const store = data.places()
-      if (!on || store === null) return
-      const ids = [...marks.wanted.keys()]
+      if (which === null || store === null) return
+      const ids = [...marks[which].keys()]
       if (ids.length === 0) return
       const rows = await store.byIds(ids)
       const m = moveForWishlist(rows)
@@ -382,8 +442,16 @@ export function useMapScreen() {
     start: async () => {
       // Read once, by start-up. Reading again whenever the map screen is shown would put back what was stored and wipe
       // what was chosen since (Want to visit only from Your places, My location as the start point).
-      if (!filters.loaded) await filters.load()
+      if (!filters.loaded) {
+        await filters.load()
+        const last = readLastUse(await prefs.get<unknown>(LAST_USE_KEY, null))
+        openedAt = clock.now()
+        if (awayLong(last, openedAt)) filters.forgetSearch()
+        else before = last
+        noteUse()
+      }
       near.showRestored()
+      checkMoved()
     },
   }
 }

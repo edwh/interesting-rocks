@@ -27,7 +27,9 @@ export interface PinFilter {
   accessMask: number
   hideVisited: boolean
   wantedOnly: boolean
-  /** Sorted row numbers of visited places; used only when `hideVisited`. */
+  /** Only visited places, whatever else is set (the rows are `visited`). */
+  visitedOnly?: boolean
+  /** Sorted row numbers of visited places; used only when `hideVisited` or `visitedOnly`. */
   visited: Uint32Array
   /** Sorted row numbers of places on the wishlist; used only when `wantedOnly`. */
   wanted: Uint32Array

@@ -26,13 +26,11 @@ test('every fetch command of every layer is covered, and every source file has e
   assert.ok(p.sourceJob.get('artwork-osm').osm)
 })
 
-test('large national registers are checked monthly, the rest weekly', () => {
+test('every source is checked at least weekly (the owner, 29 December 2026), the large national registers too', () => {
   const p = plan(config, layers)
   const days = (s) => p.sourceJob.get(s).intervalDays
-  assert.equal(days('listed-england'), 28)
-  assert.equal(days('listed-scotland'), 28)
-  assert.equal(days('plaques'), 28)
-  assert.equal(days('wells'), 7)
+  for (const s of ['listed-england', 'listed-scotland', 'plaques', 'benchmarks', 'mills', 'hillforts', 'wells']) assert.equal(days(s), 7, s)
+  assert.deepEqual(p.jobs.filter((j) => !(j.intervalDays <= 7)).map((j) => j.name), [])
 })
 
 test('a job is due when never checked, after its interval (less half a day), and a failed one within a week', () => {

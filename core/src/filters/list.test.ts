@@ -11,6 +11,10 @@ describe('listMode (WEB-050)', () => {
   const base = { alert: false, wantedOnly: false, hasSearch: false, hasNear: false }
   it('CU-LIST-01 the mode is the first that applies: wishlist, search, near, view [REQ-04]', () => {
     expect(listMode({ ...base, wantedOnly: true, hasSearch: true, hasNear: true })).toBe('wanted')
+    expect(listMode({ ...base, visitedOnly: true, hasSearch: true, hasNear: true })).toBe('visited')
+    expect(listLayout({ ...base, visitedOnly: true }).layerSwitches).toBe('none')
+    expect(listCountKey('visited', 4, false)).toEqual({ key: 'list.count_visited', n: 4 })
+    expect(listEmptyKey('visited', true)).toBe('list.empty_visited_near')
     expect(listMode({ ...base, hasSearch: true, hasNear: true })).toBe('search')
     expect(listMode({ ...base, hasNear: true })).toBe('near')
     expect(listMode(base)).toBe('view')

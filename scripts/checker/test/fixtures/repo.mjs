@@ -28,6 +28,8 @@ export function makeRepo({ keys, commands = {}, settings = {}, layers = {} }) {
   for (const d of ['scripts/fetchers', 'scripts/layers', 'scripts/work/layers', 'scripts/work/raw', 'data/layers', 'scripts/checker']) fs.mkdirSync(path.join(repo, d), { recursive: true })
   fs.mkdirSync(up)
   fs.copyFileSync(path.join(REPO, 'scripts', 'build-layers.mjs'), path.join(repo, 'scripts', 'build-layers.mjs'))
+  fs.copyFileSync(path.join(REPO, 'scripts', 'layers', 'stable-id.mjs'), path.join(repo, 'scripts', 'layers', 'stable-id.mjs'))
+  fs.copyFileSync(path.join(REPO, 'scripts', 'layers', 'fuller.mjs'), path.join(repo, 'scripts', 'layers', 'fuller.mjs'))
   fs.writeFileSync(path.join(repo, 'scripts', 'layers', 'overrides.json'), '{}')
   // The fetch script: notes each call in the upstream folder, then copies the upstream file.
   fs.writeFileSync(path.join(repo, 'scripts', 'fetchers', 'fetch.mjs'), `import fs from 'node:fs'

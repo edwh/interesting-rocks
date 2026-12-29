@@ -27,7 +27,7 @@ test('DB-PLACE-05 open-layers.json and layers.config.json agree: every key is a 
   // The design's list (new-places.md 3.3): 18 open; closed the two artists, land art, writers, listed buildings, bench marks,
   // memorial benches and the three layers that hold only the Milestone Society's records.
   assert.equal(open.length, 18)
-  assert.deepEqual([...closedKeys].sort(), ['benches', 'benchmarks', 'boundarystones', 'goldsworthy', 'gormley', 'landart', 'listed', 'tollhouses', 'waysidecrosses', 'writers'])
+  assert.deepEqual([...closedKeys].sort(), ['benches', 'benchmarks', 'boundarystones', 'goldsworthy', 'gormley', 'hillforts', 'landart', 'listed', 'tollhouses', 'waysidecrosses', 'writers'])
 
   // The proposal fixtures: every valid case uses an open layer (or none), and each closed layer has a refusal.
   const fx = readJson('core/fixtures/places/proposals.json')

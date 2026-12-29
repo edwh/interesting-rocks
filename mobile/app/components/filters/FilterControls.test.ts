@@ -7,10 +7,10 @@ import FilterToggles from './FilterToggles.vue'
 describe('FilterToggles', () => {
   const props = { highlightsOnly: true, hideVisited: false, wantedOnly: false, wantedCount: 5 }
 
-  it('CT-TOGGLES-01 three switches with their state, the wanted label carrying the size of the list, and a hint each [REQ-04]', () => {
+  it('CT-TOGGLES-01 four switches with their state, the wanted label carrying the size of the list, and a hint each [REQ-04]', () => {
     const w = mount(FilterToggles, { props })
     const sw = w.findAll('[role=switch]')
-    expect(sw.map((s) => s.attributes('aria-checked'))).toEqual(['true', 'false', 'false'])
+    expect(sw.map((s) => s.attributes('aria-checked'))).toEqual(['true', 'false', 'false', 'false'])
     expect(w.get('[data-testid=filters-wanted]').text()).toBe(t('filters.wanted_n', { n: 5 }))
     expect(mount(FilterToggles, { props: { ...props, wantedCount: 0 } }).get('[data-testid=filters-wanted]').text()).toBe(t('filters.wanted'))
     expect(w.text()).toContain(t('filters.highlights_hint'))
@@ -24,6 +24,8 @@ describe('FilterToggles', () => {
     expect(none.find('[data-testid=filters-wanted]').exists()).toBe(true)
     expect(none.get('[data-testid=filters-hide-visited-hint]').text()).toBe(t('filters.hide_visited_none'))
     expect(none.get('[data-testid=filters-wanted-hint]').text()).toBe(t('filters.wanted_none'))
+    expect(none.get('[data-testid=filters-visited-hint]').text()).toBe(t('filters.hide_visited_none'))
+    expect(mount(FilterToggles, { props: { ...props, visitedCount: 12 } }).get('[data-testid=filters-visited]').text()).toBe(t('filters.visited_n', { n: 12 }))
     const some = mount(FilterToggles, { props: { ...props, visitedCount: 3 } })
     expect(some.get('[data-testid=filters-hide-visited-hint]').text()).toBe(t('filters.hide_visited_hint'))
     expect(some.get('[data-testid=filters-wanted-hint]').text()).toBe(t('filters.wanted_hint'))
@@ -33,10 +35,12 @@ describe('FilterToggles', () => {
     const w = mount(FilterToggles, { props })
     await w.get('[data-testid=filters-highlights]').trigger('click')
     await w.get('[data-testid=filters-hide-visited]').trigger('click')
+    await w.get('[data-testid=filters-visited]').trigger('click')
     await w.get('[data-testid=filters-wanted]').trigger('click')
     expect(w.emitted('change')).toEqual([
       [{ key: 'highlightsOnly', value: false }],
       [{ key: 'hideVisited', value: true }],
+      [{ key: 'visitedOnly', value: true }],
       [{ key: 'wantedOnly', value: true }],
     ])
   })

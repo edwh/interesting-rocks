@@ -42,10 +42,10 @@ async function open(o: Parameters<typeof fakeBrowse>[1] = {}) {
 }
 
 describe('FiltersSheet', () => {
-  it('CT-FILTERS-01 shows the title, the three switches, the four access boxes and the layers with their sums [REQ-04]', async () => {
+  it('CT-FILTERS-01 shows the title, the four switches, the four access boxes and the layers with their sums [REQ-04]', async () => {
     const { w } = await open()
     expect(w.get('h2').text()).toBe(t('filters.title'))
-    expect(w.findAll('[data-testid=filter-toggles] [role=switch]')).toHaveLength(3)
+    expect(w.findAll('[data-testid=filter-toggles] [role=switch]')).toHaveLength(4)
     expect(w.findAll('input[type=checkbox]')).toHaveLength(4)
     expect(w.get('#layers-head').text()).toContain(t('filters.layers_sum', { on: 2, total: 3 }))
     expect(w.get('[data-testid=filters-wanted]').text()).toBe(t('filters.wanted'))
@@ -62,6 +62,12 @@ describe('FiltersSheet', () => {
     await w.get('[data-testid=filters-wanted]').trigger('click')
     expect(filters.filters.wantedOnly).toBe(true)
     expect(w.get('[data-testid=filters-wanted]').attributes('aria-checked')).toBe('true')
+    // Visited only and Want to visit only turn each other off, and Hide visited ends Visited only
+    await w.get('[data-testid=filters-visited]').trigger('click')
+    expect([filters.filters.visitedOnly, filters.filters.wantedOnly]).toEqual([true, false])
+    await w.get('[data-testid=filters-hide-visited]').trigger('click')
+    await w.get('[data-testid=filters-hide-visited]').trigger('click')
+    expect([filters.filters.visitedOnly, filters.filters.hideVisited]).toEqual([false, true])
   })
 
   it('CT-FILTERS-03 the access tick boxes include Access not recorded and each unticked value feeds the badge [REQ-04]', async () => {

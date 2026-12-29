@@ -37,6 +37,7 @@ export function buildPinFilter(i: PinFilterInput): PinFilter {
     accessMask,
     hideVisited: f.hideVisited,
     wantedOnly: f.wantedOnly,
+    visitedOnly: f.visitedOnly,
     visited: sortedRows(i.visitedRows ?? []),
     wanted: sortedRows(i.wantedRows ?? []),
   }

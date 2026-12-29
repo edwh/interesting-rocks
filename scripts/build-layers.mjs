@@ -5,6 +5,7 @@
 // Every record has a tier: 1 for highlights, 2 for the rest. Curated layers are all highlights.
 import fs from 'fs';
 import { stableId } from './layers/stable-id.mjs';
+import { isFuller } from './layers/fuller.mjs';
 
 const REGIONS = ['Scotland', 'North East', 'North West', 'Yorkshire', 'Midlands', 'Wales', 'East of England',
   'London', 'South East', 'South West', 'Northern Ireland', 'Ireland'];
@@ -91,6 +92,7 @@ function duplicateOfCurated(r, layer) {
   return curatedPlaces.some(c => Math.abs(c.ll[0] - r.ll[0]) < 0.002 && metres(c.ll, r.ll) < 100 && [...words(c.name)].some(x => w.has(x)));
 }
 const dropped = {};
+const replaced = {}; // kept for its id, but shown from a fuller record of the same place
 const carried = {};
 const leftOut = {};
 // Where each source record ended up: "nhle 1281479" -> the id of the place that holds it or took its place. Written to
@@ -103,8 +105,9 @@ const freePhotos = list => (list || []).map(p => p && p.src && p.page ? hostPhot
   .filter(p => p && FREE.test((p.license || '').trim()) && !(NEEDS_AUTHOR.test(p.license) && !(p.artist || '').trim() || /^unknown$/i.test((p.artist || '').trim()) && NEEDS_AUTHOR.test(p.license)))
   .map(p => ({ src: p.src, page: p.page, license: p.license.trim(), artist: (p.artist || 'Unknown').slice(0, 80), title: p.title || '', date: p.date || photoDates[commonsTitle(p.page)] || undefined }));
 
-// A layer built from several sources (Wikidata and OpenStreetMap, say) keeps the first source's copy of a
-// place: a later record is dropped when it shares a source id with an earlier source's record, or, for
+// A layer built from several sources (Wikidata and OpenStreetMap, say) shows a place once, from the record that says most
+// about it (scripts/layers/fuller.mjs), under the first source's id, so that people's marks stay on it whichever record is
+// fuller this week. A later record is the same place when it shares a source id with an earlier source's record, or, for
 // "dedupe": "near" layers, sits within 100 m of one whose name contains every distinctive word of the
 // shorter name ("Robin Hood" and "Statue of Robin Hood", but not "Watt a Clever Cow" and "Statue of James Watt").
 const GENERIC = new Set(['statue', 'sculpture', 'memorial', 'monument', 'figure', 'artwork', 'bust', 'with', 'from']);
@@ -120,7 +123,7 @@ function withinLayerDedupe(layer) {
   const refFrom = new Map(), grid = new Map();
   const cell = (lat, lon) => `${Math.round(lat * 200)},${Math.round(lon * 100)}`;
   // Returns the earlier record this one duplicates, or null.
-  return r => {
+  const seen = r => {
     const refs = refsOf(r).concat(photoRefsOf(r));
     let dup = refs.map(x => refFrom.get(x)).find(c => c && c._from !== r._from) || null;
     if (!dup && layer.dedupe === 'near') {
@@ -142,6 +145,15 @@ function withinLayerDedupe(layer) {
     grid.set(k, [...(grid.get(k) || []), r]);
     return false;
   };
+  // The fuller record stands in for the kept one from here on: found by either's references, and near either's place.
+  seen.replace = (kept, r) => {
+    const refs = [...refsOf(kept), ...photoRefsOf(kept), ...refsOf(r), ...photoRefsOf(r)];
+    for (const x of refs) if (!refFrom.has(x) || refFrom.get(x) === kept) refFrom.set(x, r);
+    for (const [k, list] of grid) if (list.includes(kept)) grid.set(k, list.map(c => (c === kept ? r : c)));
+    const k = cell(...r.ll);
+    if (!(grid.get(k) || []).includes(r)) grid.set(k, [...(grid.get(k) || []), r]);
+  };
+  return seen;
 }
 
 // Ids must survive a re-scan: stableId is in scripts/layers/stable-id.mjs, which apply-corrections.mjs reads too.
@@ -230,7 +242,7 @@ for (const layer of config) {
   const out = [];
   const fix = overrides[layer.key] || {};
   // several sources, or places claimed from another layer, can hold the same place twice
-  const seenInLayer = (layer.sources || []).length > 1 || layer.claims ? withinLayerDedupe(layer) : () => null;
+  const seenInLayer = (layer.sources || []).length > 1 || layer.claims ? withinLayerDedupe(layer) : Object.assign(() => null, { replace() {} });
   const builtFrom = new Map(); // a kept record -> the record written out, so a dropped copy's photos can join it
   // "leaveOutWithSociety" (a test of src): records left out altogether, not only the copies, once the Milestone Society's
   // are in the layer. It names OpenStreetMap's. Its licence asks that a list topped up from it be shared under the same
@@ -269,17 +281,30 @@ for (const layer of config) {
       claimCount[`${to} from ${layer.key}`] = (claimCount[`${to} from ${layer.key}`] || 0) + 1;
       continue;
     }
+    // A fuller record of a place an earlier source has: it takes that record's place, and its id.
+    let instead = null;
     if (layer.curated) { refsOf(r).forEach(x => curatedRefs.add(x)); curatedPlaces.push(r); }
     else if (!raw._app && duplicateOfCurated(r, layer)) { (dropped[layer.key] ||= []).push(r.name); continue; }
     else if (!raw._app) {
       const kept = seenInLayer(r);
-      if (kept) {
+      const rec = kept && builtFrom.get(kept);
+      // Two that only stand near each other under other names (one Green Man per church) may be two things: the first stays.
+      const surely = kept && (refsOf(r).concat(photoRefsOf(r)).some(x => refsOf(kept).concat(photoRefsOf(kept)).includes(x)) || sameName(kept.name, r.name));
+      if (rec && surely && !fix[rec.id] && !fix[kept.src] && isFuller(r, kept, x => freePhotos(x.photos).length)) {
+        instead = { kept, rec };
+        (replaced[layer.key] ||= []).push(`${kept.name} (now from ${String(r.src).split(';')[0]})`);
+        // Both sources' references stay on the record: they say where it came from, and find it at the next refresh. It
+        // counts as the first source's from here on, so that the later source's other copies of the place are still copies.
+        r.src = [r.src, kept.src].filter(Boolean).join('; ');
+        r._from = kept._from;
+      } else if (kept) {
         (dropped[layer.key] ||= []).push(r.name);
         if (builtFrom.has(kept)) home(r, builtFrom.get(kept).id);
         // A dropped copy's photos join the kept record (up to four). They are credited one by one under their own
         // licences, which do not depend on the source that listed the place.
-        // Only for layers that ask for it ("dedupePhotos": true), so other layers' data is unchanged.
-        const into = layer.dedupePhotos ? builtFrom.get(kept) : null;
+        // A layer that asks for it ("dedupePhotos": true) joins them to the ones there are; elsewhere a record without a
+        // photo takes them.
+        const into = builtFrom.get(kept) && (layer.dedupePhotos || !builtFrom.get(kept).photos.length) ? builtFrom.get(kept) : null;
         if (into) {
           const have = new Set(into.photos.map(p => p.page));
           const more = freePhotos(r.photos).filter(p => !have.has(p.page));
@@ -306,8 +331,9 @@ for (const layer of config) {
     st.n++;
     if (r.seen) { st.seen++; if (+r.seen.slice(0, 4) >= new Date().getFullYear() - 10) st.recent++; }
     let id = (!layer.curated && stableId(r)) || String(r.id || r.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    if (used.has(id)) id = `${layer.key}-${id}`;
-    for (let n = 2; used.has(id); n++) id = id.replace(/-\d+$/, '') + '-' + n;
+    if (instead) id = instead.rec.id;
+    else if (used.has(id)) id = `${layer.key}-${id}`;
+    for (let n = 2; !instead && used.has(id); n++) id = id.replace(/-\d+$/, '') + '-' + n;
     used.add(id);
     // An ir- id belongs to a place added through the app only: from any other source it would take that place's
     // marks and visits, so the build stops.
@@ -319,6 +345,21 @@ for (const layer of config) {
     r.tier = layer.curated || raw._app ? 1 : (r.tier || (r.photos.length ? 1 : 2));
     const rec = {};
     for (const k of KEEP) if (r[k] !== undefined && r[k] !== null && r[k] !== '') rec[k] = r[k];
+    if (instead) {
+      if (layer.dedupePhotos || !rec.photos.length) {
+        const have = new Set(rec.photos.map(p => p.page));
+        rec.photos = [...rec.photos, ...instead.rec.photos.filter(p => !have.has(p.page))].slice(0, 4);
+        if (rec.photos.length) rec.tier = 1;
+      }
+      rec.tier = Math.min(rec.tier, instead.rec.tier); // a highlight stays one
+      // in place, so that later duplicates of either record find it
+      for (const k of Object.keys(instead.rec)) delete instead.rec[k];
+      Object.assign(instead.rec, rec);
+      builtFrom.set(r, instead.rec);
+      seenInLayer.replace(instead.kept, r);
+      home(r, id);
+      continue;
+    }
     out.push(rec);
     builtFrom.set(r, rec);
     home(r, id);
@@ -396,5 +437,6 @@ for (const [k, n] of Object.entries(privateDropped)) console.log(`${k}: left out
 for (const [k, s] of Object.entries(seenStats)) console.log(`${k}: last seen date for ${s.seen} of ${s.n} (${s.recent} within 10 years)`);
 for (const [k, n] of Object.entries(leftOut)) console.log(`${k}: left out ${n} that may not stand beside the Milestone Society's records (leaveOutWithSociety)`);
 for (const [k, n] of Object.entries(carried)) console.log(`${k}: photos of dropped duplicates added to ${n} kept places`);
+for (const [k, n] of Object.entries(replaced)) console.log(`${k}: ${n.length} places shown from a fuller record of the same place: ${n.slice(0, 8).join('; ')}`);
 for (const [k, n] of Object.entries(dropped)) console.log(`${k}: dropped ${n.length} duplicates (of a curated place or an earlier source): ${n.slice(0, 8).join("; ")}`);
 if (problems.length) console.log('\n' + problems.join('\n'));

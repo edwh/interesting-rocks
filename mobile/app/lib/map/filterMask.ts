@@ -69,7 +69,7 @@ export function passMask(c: Columns, f: PinFilter): { mask: Uint8Array; passing:
   const layerOn = new Uint8Array(256)
   for (const l of f.layers) if (l >= 0 && l < 256) layerOn[l] = 1
   const visited = f.hideVisited ? sortedCopy(f.visited) : null
-  const wanted = f.wantedOnly ? sortedCopy(f.wanted) : null
+  const only = f.wantedOnly ? sortedCopy(f.wanted) : f.visitedOnly ? sortedCopy(f.visited) : null
   const rows = f.rows ? sortedCopy(f.rows) : null
   const near = f.near
   let boxLa = 0
@@ -82,10 +82,10 @@ export function passMask(c: Columns, f: PinFilter): { mask: Uint8Array; passing:
   let passing = 0
   for (let i = 0; i < n; i++) {
     const row = c.row[i] as number
-    if (wanted !== null) {
-      // Want to visit only shows the wishlist and nothing else: layer, tier, access and hide visited are not asked
+    if (only !== null) {
+      // Want to visit only shows the wishlist and nothing else, and Visited only the visited places: layer, tier, access and hide visited are not asked
       // (WEB-023, WEB-025; core isShown). The start point and typed words below still narrow it.
-      if (!hasSorted(wanted, row)) continue
+      if (!hasSorted(only, row)) continue
     } else {
       if (layerOn[c.layer[i] as number] === 0) continue
       if (f.highlightsOnly && c.tier[i] !== 1) continue

@@ -82,6 +82,31 @@
   "ink": "#ffffff"
  },
  {
+  "key": "hillforts",
+  "name": "Hillforts",
+  "icon": "hillfort",
+  "family": "old",
+  "color": "#6250d6",
+  "ink": "#ffffff",
+  "description": "Hillforts and promontory forts, most of them from the Iron Age, whose banks, ditches or walls can still be seen. Many are on private land. Forts known only as marks in crops are left out.",
+  "source": "Atlas of Hillforts of Britain and Ireland (Ian Ralston and Gary Lock), from the Archaeology Data Service; Wikidata; Wikimedia Commons",
+  "licence": "CC BY 4.0; CC0",
+  "attribution": "Ralston, I. and Lock, G. (2024), Atlas of Hillforts of Britain and Ireland, Archaeology Data Service, https://doi.org/10.5284/1118744 (CC BY 4.0). The descriptions are shortened and reworded. Photos credited individually.",
+  "compact": true,
+  "defaultOn": false,
+  "defaultAccess": "unknown",
+  "fetch": [
+   "node scripts/layers/hillforts/fetch.mjs"
+  ],
+  "claims": {
+   "from": [
+    "prehistoric"
+   ],
+   "name": "\\b(hill|promontory) ?forts?\\b",
+   "why": "a fort recorded with the stone circles moves here, so that it shows once"
+  }
+ },
+ {
   "key": "wells",
   "name": "Holy wells",
   "icon": "well",

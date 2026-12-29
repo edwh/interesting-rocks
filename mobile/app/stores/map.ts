@@ -31,7 +31,7 @@ export interface MapShown {
 
 /** What MapView binds when it mounts. */
 export interface MapCommandSet {
-  flyTo(point: LatLon, minZoom: number): void
+  flyTo(point: LatLon, minZoom: number, exact?: boolean): void
   fit(bounds: LatLonBounds, o: { padding: number; maxZoom?: number }): void
   zoomBy(delta: 1 | -1): void
   /** A place card opened over the lower part of the screen: bring the pin into the part that shows (D-UX-27). */
@@ -99,7 +99,7 @@ export const useMapStore = defineStore('map', () => {
   function bindPins(l: PinsLoader | null): void {
     pinsLoader = l
   }
-  const flyTo = (point: LatLon, minZoom: number): void => bound?.flyTo(point, minZoom)
+  const flyTo = (point: LatLon, minZoom: number, exact?: boolean): void => (exact ? bound?.flyTo(point, minZoom, true) : bound?.flyTo(point, minZoom))
   const fit = (b: LatLonBounds, o: { padding: number; maxZoom?: number }): void => bound?.fit(b, o)
   const reveal = (point: LatLon): void => bound?.reveal?.(point)
   const zoomIn = (): void => bound?.zoomBy(1)
@@ -135,6 +135,11 @@ export const useMapStore = defineStore('map', () => {
     },
     reportHandMove: (): void => {
       movedByHand.value = true
+    },
+    /** The app came back after a while: what was looked at before no longer keeps the map from the person (I-86). */
+    startAfresh: (): void => {
+      movedByHand.value = false
+      placeOpened.value = false
     },
     reportBusy: (b: boolean): void => {
       busy.value = b

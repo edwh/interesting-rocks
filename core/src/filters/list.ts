@@ -1,12 +1,13 @@
 import { distanceMetres, type LatLon } from '../geo/distance'
 
 /** Which list is showing. Tested in this order: alert, wishlist, search, near, in view (S-07, WEB-050). */
-export type ListMode = 'alert' | 'wanted' | 'search' | 'near' | 'view'
+export type ListMode = 'alert' | 'wanted' | 'visited' | 'search' | 'near' | 'view'
 
 export interface ListModeInput {
   /** The list opened from a notification: exactly the places it named. */
   alert: boolean
   wantedOnly: boolean
+  visitedOnly?: boolean
   hasSearch: boolean
   hasNear: boolean
 }
@@ -14,6 +15,7 @@ export interface ListModeInput {
 export function listMode(i: ListModeInput): ListMode {
   if (i.alert) return 'alert'
   if (i.wantedOnly) return 'wanted'
+  if (i.visitedOnly) return 'visited'
   if (i.hasSearch) return 'search'
   if (i.hasNear) return 'near'
   return 'view'
@@ -29,6 +31,8 @@ export function listCountKey(mode: ListMode, n: number, hasNear: boolean): { key
       return { key: 'list.alert_head', n }
     case 'wanted':
       return { key: hasNear ? 'list.count_wanted_near' : 'list.count_wanted', n }
+    case 'visited':
+      return { key: hasNear ? 'list.count_visited_near' : 'list.count_visited', n }
     case 'search': {
       const form = n === 1 ? 'one' : 'other'
       return { key: hasNear ? `list.count_match_near_${form}` : `list.count_match_${form}`, n }
@@ -45,6 +49,8 @@ export function listEmptyKey(mode: ListMode, hasNear: boolean): string {
   switch (mode) {
     case 'wanted':
       return hasNear ? 'list.empty_wanted_near' : 'list.empty_wanted'
+    case 'visited':
+      return hasNear ? 'list.empty_visited_near' : 'list.empty_visited'
     case 'near':
       return 'list.empty_near'
     case 'search':
@@ -67,8 +73,8 @@ export interface ListLayout {
 export function listLayout(i: ListModeInput): ListLayout {
   const mode = listMode(i)
   if (mode === 'alert') return { mode, sections: 'nearest', order: 'given', layerSwitches: 'none' }
-  if (i.hasNear) return { mode, sections: 'nearest', order: 'distance', layerSwitches: i.wantedOnly ? 'none' : 'strip' }
-  return { mode, sections: 'layers', order: i.hasSearch ? 'alpha' : 'centre', layerSwitches: i.wantedOnly ? 'none' : 'headings' }
+  if (i.hasNear) return { mode, sections: 'nearest', order: 'distance', layerSwitches: i.wantedOnly || i.visitedOnly ? 'none' : 'strip' }
+  return { mode, sections: 'layers', order: i.hasSearch ? 'alpha' : 'centre', layerSwitches: i.wantedOnly || i.visitedOnly ? 'none' : 'headings' }
 }
 
 /** What a list needs to know about a row to place it. A `PlaceRow` fits. */

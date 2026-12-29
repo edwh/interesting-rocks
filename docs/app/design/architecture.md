@@ -1427,7 +1427,7 @@ kept drafts with their photo files; the 90-day rule of I-36 removes an absent ac
 
 **Zoom to me (9 December 2026, decision I-26).** Stage B's position step starts the watch when the permission is
 already given (`startIfAllowed`, still never prompting). `LocateFlow` holds what the next fix does: after a tap that
-had to wait it centres at zoom 15 and follows; after a start with the watch running it centres once without
+had to wait it centres at zoom 14 and follows; after a start with the watch running it centres once without
 following unless the map store says a link or notification opened a place (`placeOpened`), the person moved the map
 (`movedByHand`, from `MapController`'s new `handMove` event) or a layer is open. The move goes through
 `MapController.flyTo`, which holds the tiles to the coarse zoom (I-18). The browser position adapter shares one

@@ -9,6 +9,7 @@ describe('the stored filter shape', () => {
       highlightsOnly: true,
       hideVisited: false,
       wantedOnly: false,
+      visitedOnly: false,
       accessShown: ['open', 'limited', 'unknown', 'gone'],
       near: { mode: 'off', stepIndex: 5 },
     })
@@ -30,6 +31,9 @@ describe('the stored filter shape', () => {
   })
   it('CU-FILTER-05 want to visit only is never remembered, even if a file says so (WEB-023) [REQ-04]', () => {
     expect(readFilters({ wantedOnly: true }).wantedOnly).toBe(false)
+    expect(readFilters({ visitedOnly: true }).visitedOnly).toBe(false)
+    expect(forStorage({ ...defaultFilters(), visitedOnly: true }).visitedOnly).toBe(false)
+    expect(filterBadge({ ...defaultFilters(), visitedOnly: true })).toBe(2)
     expect(forStorage({ ...defaultFilters(), wantedOnly: true }).wantedOnly).toBe(false)
   })
   it('CU-FILTER-06 layer choices keep booleans only, and keep layers this manifest does not know (D-ARCH-16) [REQ-04]', () => {
@@ -45,7 +49,7 @@ describe('the stored filter shape', () => {
   })
   it('CU-FILTER-08 unknown keys are dropped (BUG-015) [REQ-04]', () => {
     const f = readFilters({ hiddenLayers: ['x'], hiddenAccess: ['open'], openFams: ['a'], hideVisited: true }) as unknown as Record<string, unknown>
-    expect(Object.keys(f).sort()).toEqual(['accessShown', 'hideVisited', 'highlightsOnly', 'layerOverrides', 'near', 'v', 'wantedOnly'])
+    expect(Object.keys(f).sort()).toEqual(['accessShown', 'hideVisited', 'highlightsOnly', 'layerOverrides', 'near', 'v', 'visitedOnly', 'wantedOnly'])
   })
   it('CU-FILTER-09 a searched starting point and its step are kept (WEB-046) [REQ-04]', () => {
     const f = readFilters({ near: { mode: 'place', placeLabel: 'PR3 2NX', ll: [53.8, -2.7], stepIndex: 7 } })

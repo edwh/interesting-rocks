@@ -59,11 +59,11 @@ describe('Locate flow', () => {
     expect(r.seen).toEqual(['explain', 'denied'])
   })
 
-  it('AU-LOCFLOW-03 with a fix a tap centres at zoom 15 or closer and follows, and a tap while following stops [REQ-06]', async () => {
+  it('AU-LOCFLOW-03 with a fix a tap centres at zoom 14 and follows, and a tap while following stops [REQ-06]', async () => {
     const loc = new FakeLocation(fixed, 'granted')
     const { f, centred } = flow(loc)
     await f.tap()
-    expect(centred).toEqual([{ fix: { lat: 54, lon: -2 }, minZoom: 15 }])
+    expect(centred).toEqual([{ fix: { lat: 54, lon: -2 }, minZoom: 14 }])
     expect(loc.calls).toEqual(['follow'])
     loc.input = { ...fixed, follow: true }
     await f.tap()
@@ -90,7 +90,7 @@ describe('Locate flow', () => {
 
 // Decision I-26: a position the person asked for ends with the map on them, with no second tap.
 describe('Zoom to me (I-26)', () => {
-  it('AU-LOCFLOW-06 asked through the explainer and the permission: the first fix centres at zoom 15 or closer and follows [REQ-06]', async () => {
+  it('AU-LOCFLOW-06 asked through the explainer and the permission: the first fix centres at zoom 14 and follows [REQ-06]', async () => {
     const loc = new FakeLocation(unasked, 'prompt')
     const { f, centred, at } = flow(loc, { fix: null })
     await f.tap()
@@ -98,7 +98,7 @@ describe('Zoom to me (I-26)', () => {
     expect(centred).toEqual([])
     at.fix = { lat: 51.5, lon: -0.1 }
     f.onFix()
-    expect(centred).toEqual([{ fix: { lat: 51.5, lon: -0.1 }, minZoom: 15 }])
+    expect(centred).toEqual([{ fix: { lat: 51.5, lon: -0.1 }, minZoom: 14 }])
     expect(loc.calls).toEqual(['refresh', 'request', 'follow'])
     // Once only: later fixes are the following's to handle.
     f.onFix()
@@ -113,7 +113,7 @@ describe('Zoom to me (I-26)', () => {
     expect(granted.calls).toEqual(['refresh', 'start'])
     g.at.fix = { lat: 52, lon: 1 }
     g.f.onFix()
-    expect(g.centred).toEqual([{ fix: { lat: 52, lon: 1 }, minZoom: 15 }])
+    expect(g.centred).toEqual([{ fix: { lat: 52, lon: 1 }, minZoom: 14 }])
     expect(granted.calls).toContain('follow')
 
     const waiting = new FakeLocation({ ...unasked, permission: 'granted', status: 'waiting' }, 'granted')
@@ -122,7 +122,7 @@ describe('Zoom to me (I-26)', () => {
     expect(waiting.calls).toEqual([])
     w.at.fix = { lat: 53, lon: 2 }
     w.f.onFix()
-    expect(w.centred).toEqual([{ fix: { lat: 53, lon: 2 }, minZoom: 15 }])
+    expect(w.centred).toEqual([{ fix: { lat: 53, lon: 2 }, minZoom: 14 }])
     expect(waiting.calls).toEqual(['follow'])
 
     const refused = new FakeLocation(unasked, 'prompt', 'denied')
@@ -140,13 +140,13 @@ describe('Zoom to me (I-26)', () => {
     expect(n.centred).toEqual([])
   })
 
-  it('AU-LOCFLOW-08 started with location already allowed: the first fix centres at zoom 15 once, without following [REQ-06]', () => {
+  it('AU-LOCFLOW-08 started with location already allowed: the first fix centres at zoom 14 once, without following [REQ-06]', () => {
     const loc = new FakeLocation({ ...unasked, permission: 'granted', status: 'waiting' }, 'granted')
     const { f, centred, at } = flow(loc, { fix: null })
     f.armStart()
     at.fix = { lat: 50, lon: -4 }
     f.onFix()
-    expect(centred).toEqual([{ fix: { lat: 50, lon: -4 }, minZoom: 15 }])
+    expect(centred).toEqual([{ fix: { lat: 50, lon: -4 }, minZoom: 14 }])
     expect(loc.calls).toEqual([])
     f.onFix()
     expect(centred).toHaveLength(1)
@@ -183,7 +183,7 @@ describe('Zoom to me (I-26)', () => {
     await w.f.tap()
     w.at.fix = { lat: 50, lon: -4 }
     w.f.onFix()
-    expect(w.centred).toEqual([{ fix: { lat: 50, lon: -4 }, minZoom: 15 }])
+    expect(w.centred).toEqual([{ fix: { lat: 50, lon: -4 }, minZoom: 14 }])
     expect(loc.calls).toEqual(['follow'])
   })
 })
@@ -206,7 +206,7 @@ describe('far from the places', () => {
     // the person has travelled: the button works as it always has
     at.fix = KENDAL
     await f.tap()
-    expect(centred).toEqual([{ fix: KENDAL, minZoom: 15 }])
+    expect(centred).toEqual([{ fix: KENDAL, minZoom: 14 }])
     expect(loc.calls).toEqual(['follow'])
     expect(seen).toEqual(['far', 'far'])
   })
@@ -265,5 +265,19 @@ describe('far from the places', () => {
     expect(await c.f.ensure()).toBe(false)
     expect(c.seen).toEqual(['explain', 'approximate'])
     expect(chosenNow.calls).toEqual(['refresh', 'request'])
+  })
+
+  it('AU-LOCFLOW-12 coming back after a while brings the next fix to the middle once, unless something is open [REQ-06]', () => {
+    const w = flow(new FakeLocation(fixed, 'granted'))
+    w.f.onFix() // an ordinary fix does nothing
+    expect(w.centred).toEqual([])
+    w.f.armReturn()
+    w.f.onFix()
+    w.f.onFix()
+    expect(w.centred).toEqual([{ fix: { lat: 54, lon: -2 }, minZoom: 14 }])
+    const open = flow(new FakeLocation(fixed, 'granted'), { blocked: () => true })
+    open.f.armReturn()
+    open.f.onFix()
+    expect(open.centred).toEqual([])
   })
 })

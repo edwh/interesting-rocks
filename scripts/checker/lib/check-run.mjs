@@ -24,6 +24,7 @@ import { toItem, enqueue, judge, claudeRunner } from './judge.mjs'
 import { pruneRuns } from './retain.mjs'
 import { uncheckedSources, putPublicCopies } from './unchecked.mjs'
 import { pruneNotes, pruneJudged } from './housekeep.mjs'
+import { recordAttempt } from './alert.mjs'
 import { readJson, writeJson, fileHash, copyFile, runName, folderBytes } from './util.mjs'
 
 /** The paths of a checker folder. */
@@ -51,6 +52,9 @@ export function readBuilt(root) {
   }
   return out
 }
+
+/** Does a build hold the Milestone Society's records? */
+const hasSociety = (built) => Object.values(built).some((rs) => rs.some((r) => String(r.id).startsWith('mss-')))
 
 const note = (p, now, text) => { fs.mkdirSync(path.dirname(p.notes), { recursive: true }); fs.appendFileSync(p.notes, `${now.toISOString()} ${text}\n`) }
 
@@ -135,7 +139,7 @@ export async function runCheck(o) {
     live.tree = tree
     fs.mkdirSync(runDir, { recursive: true })
     log(`check ${name}: copying the repository`)
-    const { head } = makeTree({ repo: o.repo, tree })
+    const { head } = makeTree({ repo: o.repo, tree, dataAsIs: !!o.dataAsIs })
     const layers = JSON.parse(fs.readFileSync(path.join(tree, 'scripts', 'layers.config.json'), 'utf8'))
     const pl = plan(config, layers)
     const layerConfigs = Object.fromEntries(layers.map((l) => [l.key, l]))
@@ -343,7 +347,8 @@ export async function runCheck(o) {
           sourceResults[s] = { status: 'failed', health: h, reason: h.reason }
         }
       }
-      state.jobs[job.name] = { lastAttempt: started.toISOString(), lastOk: allOk, validator: allOk ? d.validator : state.jobs[job.name]?.validator }
+      state.jobs[job.name] = { ...recordAttempt(state.jobs[job.name], { ok: allOk, at: started, reason: job.writes.map((s) => sourceResults[s].reason).filter(Boolean).join('; ') }),
+        validator: allOk ? d.validator : state.jobs[job.name]?.validator }
       saveState() // after every job, so a run stopped later does not fetch this again
       jobsDone.push({ name: job.name, status: allOk ? 'checked' : 'failed', seconds: res.seconds })
       log(`fetch ${job.name}: ${allOk ? 'ok' : 'FAILED'} in ${res.seconds} s`)
@@ -362,13 +367,13 @@ export async function runCheck(o) {
     let appBuild = null
     if (built && config.appBuild) {
       log("running the app's data build on the result")
-      appBuild = runAppBuild({ script: path.resolve(o.repo, config.appBuild.script), tree, out: path.join(runDir, 'app'), baseline: path.resolve(o.repo, config.appBuild.baseline), maxRounds: config.appBuild.maxRounds })
+      appBuild = runAppBuild({ script: path.resolve(o.repo, config.appBuild.script), tree, out: path.join(runDir, 'app'), baseline: path.resolve(o.repo, (hasSociety(built) && config.appBuild.baselineWithSociety) || config.appBuild.baseline), maxRounds: config.appBuild.maxRounds })
       extraAlarms.push(...appBuildAlarms(appBuild))
     }
 
     // Level 1: each source against its accepted copy.
     const overrides = overridesIndex(readJson(path.join(tree, 'scripts', 'layers', 'overrides.json'), {}))
-    const aliases = readJson(path.join(tree, 'scripts', 'layers', 'id-aliases.json'), {})
+    const aliases = { ...readJson(path.join(tree, 'scripts', 'layers', 'id-aliases.built.json'), {}), ...readJson(path.join(tree, 'scripts', 'layers', 'id-aliases.json'), {}) }
     const sources = []
     for (const job of pl.jobs) {
       for (const s of job.writes) {
@@ -451,16 +456,19 @@ export async function runCheck(o) {
       alarms: report.findings.alarms.map((a) => ({ code: a.code, layers: a.layers || [] })),
     })
     // The pointer to the latest run.
-    fs.writeFileSync(p.latestName, name + '\n')
-    fs.rmSync(p.latest, { force: true })
-    fs.symlinkSync(path.join('runs', name), p.latest)
+    // A run that only tried failed sources again leaves it at the weekly run, whose report covers every source.
+    if (!o.retry) {
+      fs.writeFileSync(p.latestName, name + '\n')
+      fs.rmSync(p.latest, { force: true })
+      fs.symlinkSync(path.join('runs', name), p.latest)
+    }
     // A report has used every fetched file now: nothing is left to resume.
     for (const s of Object.keys(state.sources)) delete state.sources[s].pending
     // Did the run do its job? Not when the dry-run build failed, or when jobs were due and none of them was checked.
     const due = jobsDone.filter((j) => !/^not run \(time limit/.test(j.status))
     const failure = !built ? 'the dry-run build failed'
       : due.length && !due.some((j) => j.status.startsWith('checked')) ? `no source was checked (${due.map((j) => `${j.name}: ${j.status}`).join('; ')})` : null
-    state.lastRun = { name, finished: finished.toISOString(), alarms: report.findings.alarms.length, ...(failure ? { failure } : {}) }
+    state[o.retry ? 'lastRetry' : 'lastRun'] = { name, finished: finished.toISOString(), alarms: report.findings.alarms.length, ...(failure ? { failure } : {}) }
     writeJson(p.state, state)
     live.tree = null
     const removed = pruneRuns({ runsDir: p.runs, keep: config.keepRuns, maxBytes: config.maxDiskGB * 2 ** 30 - folderBytes(p.osm), protect: [name] })

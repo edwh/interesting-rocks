@@ -254,6 +254,10 @@ describe('more than the store gives at a time', () => {
     expect(await countInView(s(), query({ near, text: 'nothing like it' }))).toBe(0)
     const wanted = new Set(['a-gold', 'b-well', 'e-far'])
     expect(await countInView(s(), query({ wanted }, { wantedOnly: true }))).toBe(3)
+    // Visited only is the same with the visited places, Hide visited or not
+    expect(await countInView(s(), query({ visited: wanted }, { visitedOnly: true, hideVisited: true }))).toBe(3)
+    expect((await runListQuery(s(), query({ visited: wanted }, { visitedOnly: true }))).mode).toBe('visited')
+    expect(await countInView(s(), query({ visited: wanted, text: 'well' }, { visitedOnly: true }))).toBe(1)
     expect(await countInView(s(), query({ wanted, text: 'well' }, { wantedOnly: true }))).toBe(1)
     expect(await countInView(s(), query({ wanted, near, text: 'well' }, { wantedOnly: true }))).toBe(1)
   })

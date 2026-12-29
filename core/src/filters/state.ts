@@ -22,6 +22,8 @@ export interface Filters {
   hideVisited: boolean
   /** Never remembered: it is a view of the wishlist, not a setting (WEB-023). */
   wantedOnly: boolean
+  /** The same for the visited list: only the places marked visited. At most one of the two is on (decision I-85). */
+  visitedOnly: boolean
   /** A value in the list is shown. One meaning everywhere (BUG-018). */
   accessShown: AccessKey[]
   near: NearSetting
@@ -34,6 +36,7 @@ export function defaultFilters(): Filters {
     highlightsOnly: true,
     hideVisited: false,
     wantedOnly: false,
+    visitedOnly: false,
     accessShown: [...ACCESS_KEYS],
     near: { mode: 'off', stepIndex: DEFAULT_STEP_INDEX },
   }
@@ -81,26 +84,28 @@ export function readFilters(raw: unknown): Filters {
     highlightsOnly: o.highlightsOnly !== false,
     hideVisited: o.hideVisited === true,
     wantedOnly: false,
+    visitedOnly: false,
     accessShown,
     near: readNear(o.near),
   }
 }
 
-/** What is written to storage: never want-to-visit-only, never "my location" (its step is kept). */
+/** What is written to storage: never want-to-visit-only or visited-only, never "my location" (its step is kept). */
 export function forStorage(f: Filters): Filters {
   return {
     ...f,
     wantedOnly: false,
+    visitedOnly: false,
     layerOverrides: { ...f.layerOverrides },
     accessShown: [...f.accessShown],
     near: f.near.mode === 'me' ? { mode: 'off', stepIndex: f.near.stepIndex } : { ...f.near },
   }
 }
 
-/** The number on the Filters button: highlights, hide visited, want to visit only and each unticked access value (WEB-020). */
+/** The number on the Filters button: highlights, hide visited, visited only, want to visit only and each unticked access value (WEB-020). */
 export function filterBadge(f: Filters): number {
   const unticked = ACCESS_KEYS.filter((k) => !f.accessShown.includes(k)).length
-  return (f.highlightsOnly ? 1 : 0) + (f.hideVisited ? 1 : 0) + (f.wantedOnly ? 1 : 0) + unticked
+  return (f.highlightsOnly ? 1 : 0) + (f.hideVisited ? 1 : 0) + (f.wantedOnly ? 1 : 0) + (f.visitedOnly ? 1 : 0) + unticked
 }
 
 /** "Back to the usual filters": layers and the start point are not touched. */

@@ -30,8 +30,12 @@ export interface LocateDialogs {
 
 const isFar = (fix: { lat: number; lon: number }): boolean => outsideMapArea(fix.lat, fix.lon)
 
-/** Locate centres at this zoom or closer (S-04). */
-const LOCATE_ZOOM = 15
+/**
+ * Locate and the start put the map at this zoom (S-04). It is the closest at which the tiles under the person are sharp:
+ * they are held to zoom 14 (I-18), and at 15 the map drew them blown up (Edward, 29 December 2026: "zoom out one level when
+ * you are at location because it's showing blurred maps").
+ */
+export const LOCATE_ZOOM = 14
 
 export class LocateFlow {
   /**
@@ -44,8 +48,8 @@ export class LocateFlow {
   constructor(
     private readonly location: LocationLike,
     private readonly dialogs: LocateDialogs,
-    /** Centre the map on a fix at this zoom or closer. */
-    private readonly centreOn: (fix: { lat: number; lon: number }, minZoom: number) => void,
+    /** Centre the map on a fix at this zoom. */
+    private readonly centreOn: (fix: { lat: number; lon: number }, zoom: number) => void,
     private readonly fixOf: () => { lat: number; lon: number } | null,
     /** At the first fix after the start: the app was opened by a link or a notification, a card or layer is open, or the person has moved the map. */
     private readonly startBlocked: () => boolean = () => true,
@@ -54,6 +58,11 @@ export class LocateFlow {
   /** The app started with location allowed and the watch running: the first fix may bring the map to the person. */
   armStart(): void {
     if (this.pending === null && this.fixOf() === null) this.pending = 'start'
+  }
+
+  /** The app came back after a while with the watch running: the next fix brings the map to the person, as at a start (I-86). */
+  armReturn(): void {
+    if (this.pending === null) this.pending = 'start'
   }
 
   /** A tap is waiting for its first fix, which will finish it. */

@@ -20,11 +20,11 @@ changes anything.
    their folders partly from the working directory and partly from their own location, so running them in a copy
    keeps everything they write inside it: work files, raw caches, the query files some of them rewrite beside
    themselves, `SOURCES.md` and `data/`. Nothing in the working tree is touched.
-3. **What is due.** Each job (one per fetch command in `scripts/layers.config.json`) has a minimum interval in
-   `checker.config.json`: 28 days for the large national registers (listed buildings in England, Scotland and
-   Wales) and Open Plaques, 7 days for the rest. A failed job is tried again after at most 7 days. `--force`
-   overrides this for named jobs or sources. Listed buildings in England are asked for the date of their last
-   edit first (one small request); if it has not moved since the last good fetch, the fetch is skipped.
+3. **What is due.** Every job (one per fetch command in `scripts/layers.config.json`) is due after 7 days
+   (`checker.config.json`), the large national registers too: the owner's rule is every source at least weekly
+   (decision I-87, and a test holds the settings to it). A job that failed is tried again every day by a second timer
+   (`run --failed`). `--force` overrides this for named jobs or sources. Listed buildings in England are asked for the
+   date of their last edit first (one small request); if it has not moved since the last good fetch, the fetch is skipped.
 4. **OpenStreetMap.** Most layers read OSM from an index of the Geofabrik extract. The checker keeps its own index
    in `osm/` and asks Geofabrik for the extract's MD5 (64 bytes). Only when it differs, and the index is at least a
    week old, does it get the 2.3 GB extract: the shared one in `scripts/work/raw/osm` is used in place when it is
@@ -219,6 +219,18 @@ Everything the checker writes is under `scripts/work/checker/` (outside git):
 At most 8 runs and 6 GB are kept; the oldest go first. Only the newest 5 accepts keep their backups
 (`keepAccepts`; each holds the data files and the accepted work files, some 80 to 130 MB), so only those can be
 undone. Lines of `notes.log` and verdicts in `judged.json` are kept for a year (`keepDays`).
+
+## When a source goes dead
+
+The owner is emailed when a job has failed for a day (two tries or more), once a week while it stays that way, and when it works
+again; and when no weekly run has finished for eight and a half days. Each source has its own record in `state.json`, so one never
+holds back another, and an email that cannot be sent is tried the next day (`lib/alert.mjs`). The address and the command that
+sends are not in the repository: the timers read `CHECKER_MAIL_TO`, `CHECKER_MAIL_FROM` and `CHECKER_MAIL_COMMAND` (it takes a
+whole message on its standard input) from `~/.config/rocks-source-check.env`. `check.mjs test-alert` sends a test.
+
+`CHECKER_ARGS` in the same file holds options for every run. On the owner's machine they name the checkout that keeps the Milestone
+Society's records, which are published but never committed: `--repo DIR --tool-dir DIR --data-as-is` compares with that checkout's
+own `data/`, uncommitted as it is. Without it every one of those records looks new, or lost, each week.
 
 ## Settings
 

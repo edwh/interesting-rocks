@@ -10,8 +10,8 @@ import type { Box, LayerRow, PlacesStore } from '@rocks/core/ports'
 
 /** What the screens ask of the map. Each is a request: the map decides how to move. */
 export interface MapCommands {
-  /** Centre on a point at this zoom or closer, keeping the zoom if it is already closer. */
-  flyTo(point: LatLon, minZoom: number): void
+  /** Centre on a point at this zoom or closer, keeping the zoom if it is already closer; or at just this zoom (`exact`). */
+  flyTo(point: LatLon, minZoom: number, exact?: boolean): void
   /** Fit the view to a box. */
   fit(bounds: LatLonBounds, o: { padding: number; maxZoom?: number }): void
   /** One step in or out (+ and -). Left out where the map has no such method yet. */

@@ -143,7 +143,7 @@ export function useList(o: { onMove: (m: ViewMove) => void }) {
     else if (r.mode === 'near' && near !== null) places.push(...ownListPlaces(myPlaces.rows, s.layers(), { near }))
     return buildListModel({
       places,
-      mode: { alert: r.mode === 'alert', wantedOnly: filters.filters.wantedOnly, hasSearch: r.hasSearch, hasNear: r.hasNear },
+      mode: { alert: r.mode === 'alert', wantedOnly: filters.filters.wantedOnly, visitedOnly: filters.filters.visitedOnly, hasSearch: r.hasSearch, hasNear: r.hasNear },
       context: { layers: s.layers(), visited: s.visited(), wanted: s.wanted(), units },
       layerOn: (key) => {
         const layer = s.layers().find((l) => l.key === key)

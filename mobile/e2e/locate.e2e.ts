@@ -9,7 +9,7 @@ const HERE = { latitude: 54.9051, longitude: -1.58952, accuracy: 15 }
 const view = (page: Page) => api(page, (a) => (a as { map: { view(): { lat: number; lon: number; zoom: number } } }).map.view())
 
 async function expectCentredOnHere(page: Page): Promise<void> {
-  await expect.poll(async () => (await view(page)).zoom, { timeout: 15_000 }).toBeGreaterThanOrEqual(15)
+  await expect.poll(async () => (await view(page)).zoom, { timeout: 15_000 }).toBe(14)
   await expect
     .poll(async () => {
       const v = await view(page)
@@ -19,7 +19,7 @@ async function expectCentredOnHere(page: Page): Promise<void> {
 }
 
 test.describe('Locate: zoom to me', () => {
-  test('BE-LOCATE-01 one tap on Locate and the permission: the map is centred on the position at zoom 15 or more and follows, with no second tap [REQ-06]', async ({ page, context }) => {
+  test('BE-LOCATE-01 one tap on Locate and the permission: the map is centred on the position at zoom 14 and follows, with no second tap [REQ-06]', async ({ page, context }) => {
     await startOnMap(page)
     await mapSettled(page)
     const button = testid(page, 'map-locate')
@@ -84,7 +84,7 @@ test.describe('Locate: zoom to me', () => {
     expect(Math.abs(after.lat - left.lat)).toBeLessThan(0.0002)
   })
 
-  test('BE-LOCATE-02 a start with location already allowed opens on the position at zoom 15, without following [REQ-06]', async ({ page, context }) => {
+  test('BE-LOCATE-02 a start with location already allowed opens on the position at zoom 14, without following [REQ-06]', async ({ page, context }) => {
     await startOnMap(page)
     await mapSettled(page)
     await context.grantPermissions(['geolocation'])
@@ -180,5 +180,36 @@ test.describe('Locate: zoom to me', () => {
     await expect.poll(fixes, { timeout: 15_000 }).toBeGreaterThan(before)
     await api(page, (a) => (a as { map: { idle(): Promise<void> } }).map.idle())
     expect(await offPr3()).toBeLessThan(0.05)
+  })
+
+  const saved = (page: Page, o: { town: string; ll: [number, number]; ago: number }) =>
+    page.evaluate(([town, ll, ago]) => {
+      const key = 'CapacitorStorage.ir.filters.v1'
+      const f = JSON.parse(localStorage.getItem(key) ?? '{}')
+      localStorage.setItem(key, JSON.stringify({ ...f, v: 1, near: { mode: 'place', placeLabel: town, ll, stepIndex: 1 } }))
+      // the page notes its own last use as it goes: this one is what the next start reads
+      addEventListener('pagehide', () => localStorage.setItem('CapacitorStorage.ir.use.v1', JSON.stringify({ at: Date.now() - (ago as number) })))
+      document.addEventListener('visibilitychange', () => localStorage.setItem('CapacitorStorage.ir.use.v1', JSON.stringify({ at: Date.now() - (ago as number) })))
+    }, [o.town, o.ll, o.ago] as const)
+
+  test('BE-FRESH-01 opened again after hours, the app has forgotten the town searched for and shows where the person is; after minutes it keeps the search and its place [REQ-04][REQ-06]', async ({ page, context }) => {
+    const BATH: [number, number] = [51.381, -2.359]
+    await startOnMap(page)
+    await mapSettled(page)
+    await context.grantPermissions(['geolocation'])
+    await context.setGeolocation(HERE)
+    const near = () => page.evaluate(() => JSON.parse(localStorage.getItem('CapacitorStorage.ir.filters.v1') ?? '{}').near?.mode)
+
+    await saved(page, { town: 'Bath', ll: BATH, ago: 5 * 60_000 })
+    await reloadApp(page)
+    await mapSettled(page)
+    await expect(testid(page, 'from-field')).toHaveValue('Bath')
+    expect(await near()).toBe('place')
+
+    await saved(page, { town: 'Bath', ll: BATH, ago: 3 * 3600_000 })
+    await reloadApp(page)
+    await expectCentredOnHere(page)
+    await expect(testid(page, 'from-field')).toHaveValue('')
+    await expect.poll(near).toBe('off')
   })
 })

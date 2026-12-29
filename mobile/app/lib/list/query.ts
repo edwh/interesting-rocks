@@ -55,8 +55,13 @@ function withDistances(rows: readonly PlaceRow[], from: LatLon | null): ListPlac
   return rows.map((r) => ({ ...r, distM: distanceMetres(from, toLatLon(r)) }))
 }
 
-function shownContext(q: ListQuery, o: { near: boolean; wantedOnly?: boolean; hideVisited?: boolean }): ShownContext {
-  const filters = { ...q.filters, wantedOnly: o.wantedOnly ?? q.filters.wantedOnly, hideVisited: o.hideVisited ?? q.filters.hideVisited }
+/** The ids Want to visit only or Visited only shows and nothing else, or null with neither on. */
+function onlyIds(q: ListQuery): ReadonlySet<string> | null {
+  return q.filters.wantedOnly ? q.wanted : q.filters.visitedOnly ? q.visited : null
+}
+
+function shownContext(q: ListQuery, o: { near: boolean; hideVisited?: boolean }): ShownContext {
+  const filters = { ...q.filters, hideVisited: o.hideVisited ?? q.filters.hideVisited }
   return createShownContext(filters, q.layers, q.visited, q.wanted, o.near ? q.near : null)
 }
 
@@ -89,7 +94,7 @@ async function progressOf(store: PlacesStore, q: ListQuery, held: readonly Place
 export async function runListQuery(store: PlacesStore, q: ListQuery): Promise<ListResult> {
   const search = parseSearch(q.text)
   const near = q.near
-  const mode = listMode({ alert: !!q.alert, wantedOnly: q.filters.wantedOnly, hasSearch: search !== null, hasNear: near !== null })
+  const mode = listMode({ alert: !!q.alert, wantedOnly: q.filters.wantedOnly, visitedOnly: q.filters.visitedOnly, hasSearch: search !== null, hasNear: near !== null })
   const from = near?.centre ?? null
   const base: Omit<ListResult, 'places' | 'total' | 'truncated' | 'hiddenMore' | 'progress'> = {
     mode,
@@ -117,16 +122,18 @@ export async function runListQuery(store: PlacesStore, q: ListQuery): Promise<Li
     return done(places, { narrowed: true })
   }
 
-  // 2. The wishlist, wherever it is, still inside a start point's distance. Typed words narrow it too.
-  if (q.filters.wantedOnly) {
-    let rows = q.wanted.size === 0 ? [] : await store.byIds([...q.wanted])
+  // 2. The wishlist, or the visited places, wherever they are, still inside a start point's distance. Typed words narrow
+  //    them too.
+  const only = onlyIds(q)
+  if (only !== null) {
+    let rows = only.size === 0 ? [] : await store.byIds([...only])
     if (search !== null && rows.length > 0) {
       const ns = await store.numbersForIds(rows.map((r) => r.id))
       const found = await store.search({ text: q.text, scope: 'everything', restrictTo: [...ns.values()], cap: SEARCH_CAP })
       const keep = new Set(found.ns)
       rows = rows.filter((r) => keep.has(r.n))
     }
-    const shown = onlyShown(rows, shownContext(q, { near: true, wantedOnly: true }))
+    const shown = onlyShown(rows, shownContext(q, { near: true }))
     return done(withDistances(shown, from), { narrowed: true })
   }
 
@@ -206,9 +213,10 @@ export async function readExtras(store: PlacesStore, rows: readonly { n: number 
  * With a start point or the wishlist the rows are fetched and counted (every place inside the circle).
  */
 export async function countShown(store: PlacesStore, q: ListQuery): Promise<number> {
-  if (q.filters.wantedOnly) {
-    const rows = q.wanted.size === 0 ? [] : await store.byIds([...q.wanted])
-    return onlyShown(rows, shownContext(q, { near: true, wantedOnly: true })).length
+  const only = onlyIds(q)
+  if (only !== null) {
+    const rows = only.size === 0 ? [] : await store.byIds([...only])
+    return onlyShown(rows, shownContext(q, { near: true })).length
   }
   const filter = placeFilterFor(q.filters, q.layers)
   if (q.near !== null) {
@@ -229,7 +237,7 @@ export async function countShown(store: PlacesStore, q: ListQuery): Promise<numb
  * in the box. With a start point or the wishlist the count is of those, as the footer counts them.
  */
 export async function countInView(store: PlacesStore, q: ListQuery): Promise<number> {
-  if (q.filters.wantedOnly || q.near !== null) {
+  if (onlyIds(q) !== null || q.near !== null) {
     // The list's own answer, typed words included: the number on the button is the number the list would state.
     if (parseSearch(q.text) !== null) return (await runListQuery(store, { ...q, box: null, withProgress: false })).total
     return countShown(store, { ...q, box: null })

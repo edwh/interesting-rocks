@@ -32,6 +32,7 @@ const result = computed(() => (count.value === null ? t('filters.result_busy') :
 function change(c: { key: ToggleKey; value: boolean }): void {
   if (c.key === 'highlightsOnly') filters.setHighlights(c.value)
   else if (c.key === 'hideVisited') filters.setHideVisited(c.value)
+  else if (c.key === 'visitedOnly') filters.setVisitedOnly(c.value)
   else filters.setWantedOnly(c.value)
 }
 function reset(): void {
@@ -44,7 +45,7 @@ function reset(): void {
   <BottomSheet :title="t('filters.title')" :snap="snap" testid="filters" @close="emit('close')" @snap="(s) => (snap = s)">
     <FilterToggles
       :highlights-only="filters.filters.highlightsOnly" :hide-visited="filters.filters.hideVisited"
-      :wanted-only="filters.filters.wantedOnly" :wanted-count="wantedCount" :visited-count="visitedCount" @change="change"
+      :visited-only="filters.filters.visitedOnly" :wanted-only="filters.filters.wantedOnly" :wanted-count="wantedCount" :visited-count="visitedCount" @change="change"
     />
     <AccessChecks :shown="filters.filters.accessShown" @change="(c) => filters.setAccess(c.access, c.shown)" />
     <button type="button" class="reset" data-testid="filters-reset" @click="reset">{{ t('filters.reset') }}</button>

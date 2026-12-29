@@ -2,8 +2,8 @@
 // mode moves, and a throttle for the dot and the cone. Pure, with the clock passed in.
 import type { Cancel, Clock } from '@rocks/core/ports'
 
-/** Following zooms in to at least this (S-04: Locate "centres on the person, zoom at least 15"). */
-export const FOLLOW_MIN_ZOOM = 15
+/** Following begins at this zoom, the closest with sharp tiles under the person (S-04; lib/list/locateFlow.ts LOCATE_ZOOM). */
+export const FOLLOW_ZOOM = 14
 
 /** Metres across one pixel of a 256 px tile map at a latitude and zoom. */
 export function metresPerPixel(lat: number, zoom: number): number {
