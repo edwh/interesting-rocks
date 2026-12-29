@@ -351,6 +351,15 @@ release is built unsigned and Gradle says so.
   to internal testing, open testing and production at 100% on the owner's word ("Everything else can go live now"), committed at
   16:43 UTC. Notes: `build/releases/0.13.1/notes-en-GB.txt` on the build machine. iPhone: pipeline 219, build 130100.403,
   uploaded at 16:21 UTC. It goes to App Review once Apple has finished with 0.13.0, which keeps its place in the queue.
+- **0.14.0 (140000)**, 29 December 2026, built at eeb177c with new data (2026-12-29.6.68835bad: 248,538 places in 29 layers):
+  hillforts (I-88), Visited only (I-85), the app opens where the person is after a while, at the closest sharp zoom (I-86), and the
+  fuller of two records of a place (I-87). Bundle SHA-256 d09cb74079d424b5da634377c285d5b27f412c821772bd68c0b5c3c86a84f436.
+  Tests: app 2,210, core 1,349, browser 192 (two offline tests failed while everything ran side by side, on requests that crossed
+  the line, and passed by themselves), website 139, the checker's own suite, scripts 361. On the emulator over 0.13.1: the visit
+  kept, "New on the map: Hillforts", Old Sarum's card, Visited only showing the one place. Not tried on a real phone. Through the
+  Play Developer API to internal testing, open testing and production at 100%, under the standing rule (0.13.1 was public by 17:27
+  UTC), committed at 18:15 UTC. Server and website first, at 17:59 UTC. iPhone: pipeline 223, build 140000.406. It goes to App
+  Review once Apple has finished with 0.13.0, in place of 0.13.1.
 
 ## The sign-in link opens the app (decision I-39, from version 0.3.1)
 
