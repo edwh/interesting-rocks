@@ -48,6 +48,7 @@ await scenario('EM-ALERT-02', 'walking past a place gives one alert with the rig
     // Signed out (a fresh app), so no Mark visited: decision I-25, the phone reads only while signed out.
     if (alert.actions.join() !== 'Directions,Not now') throw new Error(`actions ${alert.actions}`)
     if (alert.group !== 'io.github.edwh.interestingrocks.NEARBY') throw new Error(`group ${alert.group}`)
+    if (alert.lockTitle !== 'A place is near you') throw new Error(`the version for a lock screen that hides names has the title "${alert.lockTitle}"`)
     if (alert.importance < 4) throw new Error(`importance ${alert.importance}: the buzz channel is not heads-up`)
     note(`one alert: channel ${alert.channel}, title "${alert.title}", text "${alert.text}", actions ${alert.actions.join(' | ')}, group ${alert.group}`)
 

@@ -336,6 +336,18 @@ release is built unsigned and Gradle says so.
   at Apple, in the public TestFlight group and with Beta App Review from 14:55 UTC. App Store: it took the place of 0.11.0, which
   had been waiting for review since that morning, at 15:35 UTC, with what is new since 0.8.0 and the reviewers' notes written again
   (`store/app-store.md`, section 5); released by itself once approved.
+- **0.13.1 (130100)**, 29 December 2026, built at cb917c6 with the same data (2026-12-28.6.ec32f245): the fixes of that day's
+  security scan (decisions I-78 to I-83). In the app: the 4-digit code for a sign-in link opened on another device, removals that
+  keep trying until the server has done them, and place names kept off a lock screen that hides sensitive notifications. The
+  server went first, at 16:12 UTC. Bundle SHA-256 7c1dbf176850f283d1ada7c3b70ca6f8630fdab942d398edc895d67f5cd6047d. Tests: app
+  2,204, core 1,349, the alerts plugin on the JVM 785, browser 190, the whole server suite with the race detector, scripts 294 and
+  57. On the emulator: installed over 0.13.0 with its visit kept, a sign-in with the code at a test server (EM-COMMENT-01, which
+  then stopped at a letter the emulator's keyboard dropped), an alert with the version for a lock screen that hides names
+  (EM-ALERT-02). EM-ALERT-01 fails on the order in which the page asks the plugin at the start, which has been different since the
+  map's Start exploring button of 0.12.0: the scenario is out of date. Not tried on a real phone. Through the Play Developer API
+  to internal testing, open testing and production at 100% on the owner's word ("Everything else can go live now"), committed at
+  16:43 UTC. Notes: `build/releases/0.13.1/notes-en-GB.txt` on the build machine. iPhone: pipeline 219, build 130100.403,
+  uploaded at 16:21 UTC. It goes to App Review once Apple has finished with 0.13.0, which keeps its place in the queue.
 
 ## The sign-in link opens the app (decision I-39, from version 0.3.1)
 

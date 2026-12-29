@@ -386,7 +386,11 @@ export function parseNotifications(source, pkg = APP_ID) {
     const key = `${head[2]}|${head[3]}`
     if (seen.has(key)) continue
     seen.add(key)
-    const block = part.split(/\n\s*NotificationRecord\(/)[0] ?? part
+    // An alert that names a place carries a second one without names, for a lock screen that hides them (decision I-83): it
+    // is dumped inside the first, with its own title and actions, and is read apart.
+    const whole = part.split(/\n\s*NotificationRecord\(/)[0] ?? part
+    const nested = /\n(\s+)publicNotification=\n[\s\S]*?(?=\n\1\S)/.exec(whole)?.[0] ?? ''
+    const block = whole.replace(nested, '')
     const channel = /Notification\(channel=(\S+)/.exec(block)?.[1] ?? null
     const flags = (/\n\s+flags=(\S*)/.exec(block)?.[1] ?? '').split('|').filter(Boolean)
     const groupKey = /\n\s+groupKey=(\S+)/.exec(block)?.[1] ?? ''
@@ -416,6 +420,7 @@ export function parseNotifications(source, pkg = APP_ID) {
       actions,
       timeout: /timeout=(\S+)/.exec(block)?.[1] ?? null,
       lines,
+      lockTitle: /android\.title=(?:String|CharSequence) \(([^)\n]*)\)/.exec(nested)?.[1] ?? null,
       raw: block,
     })
   }
