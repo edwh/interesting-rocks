@@ -87,8 +87,8 @@ type obj = map[string]any
 // core/fixtures/photos/records.json, which the app's tests read too, hold every case): v, id, place (id, layer, name,
 // pos: the report model's rules), report, takenDay (the report model's day rules), source, pos (then pos.from against
 // the source), credit, licence, agreement, sha256, bytes. A missing field or a wrong JSON type is 400 bad_request; a
-// bad value 422 invalid; an agreement other than the one in force 422 agreement_outdated, reason bad_value.
-func ValidateRecord(raw []byte, now time.Time, agreement int64) (r *Record, fault *reports.Fault) {
+// bad value 422 invalid; an agreement outside oldest (the _MIN setting) to the one in force 422 agreement_outdated, reason bad_value.
+func ValidateRecord(raw []byte, now time.Time, oldest, agreement int64) (r *Record, fault *reports.Fault) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
 	var v any
@@ -107,7 +107,7 @@ func ValidateRecord(raw []byte, now time.Time, agreement int64) (r *Record, faul
 			r, fault = nil, &f.f
 		}
 	}()
-	return check(v, now.UnixMilli(), agreement), nil
+	return check(v, now.UnixMilli(), oldest, agreement), nil
 }
 
 func req(o obj, key, path string) any {
@@ -188,7 +188,7 @@ func floorDiv(a, b int64) int64 {
 	return q
 }
 
-func check(input any, nowMs, agreement int64) *Record {
+func check(input any, nowMs int64, oldest, agreement int64) *Record {
 	o, ok := input.(map[string]any)
 	if !ok {
 		bad("", "wrong_type")
@@ -288,7 +288,7 @@ func check(input any, nowMs, agreement int64) *Record {
 
 	a := reqObj(o, "agreement", "agreement")
 	r.Agreement = reqInt(a, "version", "agreement.version")
-	if r.Agreement != agreement {
+	if r.Agreement < oldest || r.Agreement > agreement {
 		panic(failure{reports.Fault{Status: 422, Code: "agreement_outdated", Field: "agreement.version", Reason: "bad_value"}})
 	}
 	// Any positive time: a phone with a wrong clock must not be locked out, and the row has its own time of arrival.

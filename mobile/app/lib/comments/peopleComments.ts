@@ -165,7 +165,7 @@ export function cardComments(o: {
   const own = [...o.own].sort((a, b) => b.createdAt - a.createdAt || (a.clientId < b.clientId ? -1 : 1))
   if (o.mode !== 'answered' || o.answer === null) {
     const items: CardComment[] = own.map((row) => ({ kind: 'own', row }))
-    return { mode: o.mode === 'answered' ? 'loading' : o.mode, items, more: false, none: false, licence: own.some((r) => r.serverState === 'accepted') }
+    return { mode: o.mode === 'answered' ? 'loading' : o.mode, items, more: false, none: false, licence: own.some((r) => r.serverState === 'accepted' || r.serverState === 'shown') }
   }
   const byKey = new Map(own.filter((r) => r.serverKey !== null).map((r) => [r.serverKey as string, r]))
   // An own comment tried whose answer was lost has no key yet, though the server may hold it and the reviewer may have
@@ -180,7 +180,7 @@ export function cardComments(o: {
   }
   const returned = new Set(o.answer.comments.filter((c) => byKey.has(c.key)).map((c) => c.key))
   const matched = new Set([...byKey.entries()].filter(([k]) => returned.has(k)).map(([, r]) => r))
-  const ownItems: CardComment[] = own.filter((r) => !matched.has(r) || (r.serverKey !== null && r.serverState !== 'accepted')).map((row) => ({ kind: 'own', row }))
+  const ownItems: CardComment[] = own.filter((r) => !matched.has(r) || (r.serverKey !== null && r.serverState !== 'accepted' && r.serverState !== 'shown')).map((row) => ({ kind: 'own', row }))
   const theirs = visiblePeopleComments(
     o.answer.comments.filter((c) => !byKey.has(c.key)),
     o.hidden,
@@ -189,6 +189,6 @@ export function cardComments(o: {
     .filter((c) => byKey.has(c.key) || theirs.includes(c))
     .map((c) => ({ kind: 'people', comment: c, mine: byKey.get(c.key) ?? null }))
   const items = [...ownItems, ...peopleItems]
-  const licence = peopleItems.length > 0 || ownItems.some((i) => i.kind === 'own' && i.row.serverState === 'accepted')
+  const licence = peopleItems.length > 0 || ownItems.some((i) => i.kind === 'own' && (i.row.serverState === 'accepted' || i.row.serverState === 'shown'))
   return { mode: 'answered', items, more: o.answer.more, none: items.length === 0, licence }
 }

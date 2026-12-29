@@ -73,8 +73,8 @@ type obj = map[string]any
 // (COMMENT_AGREEMENT). The order of the checks and every rule are those of core/fixtures/comments/records.json's
 // about (which the app's tests read too): v, id, place (id, layer, name, pos), day, text, credit, licence, agreement
 // (version, atMs); the first failure is the answer. A missing field or a wrong JSON type is 400 bad_request; a bad
-// value 422 invalid; an agreement other than the one in force 422 agreement_outdated, reason bad_value.
-func ValidateRecord(raw []byte, now time.Time, agreement int64) (r *Record, fault *reports.Fault) {
+// value 422 invalid; an agreement outside oldest (the _MIN setting) to the one in force 422 agreement_outdated, reason bad_value.
+func ValidateRecord(raw []byte, now time.Time, oldest, agreement int64) (r *Record, fault *reports.Fault) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
 	var v any
@@ -93,7 +93,7 @@ func ValidateRecord(raw []byte, now time.Time, agreement int64) (r *Record, faul
 			r, fault = nil, &f.f
 		}
 	}()
-	r = check(v, now.UnixMilli(), agreement)
+	r = check(v, now.UnixMilli(), oldest, agreement)
 	r.Flags = reports.TextFlags(r.Text)
 	r.Canonical = reports.CanonicalJSON(r.tree())
 	r.Hash = sha256.Sum256(r.Canonical)
@@ -172,7 +172,7 @@ func TextFault(text string) string {
 	return ""
 }
 
-func check(input any, nowMs, agreement int64) *Record {
+func check(input any, nowMs int64, oldest, agreement int64) *Record {
 	o, ok := input.(map[string]any)
 	if !ok {
 		bad("", "wrong_type")
@@ -256,7 +256,7 @@ func check(input any, nowMs, agreement int64) *Record {
 
 	a := reqObj(o, "agreement", "agreement")
 	r.Agreement = reqInt(a, "version", "agreement.version")
-	if r.Agreement != agreement {
+	if r.Agreement < oldest || r.Agreement > agreement {
 		panic(failure{reports.Fault{Status: 422, Code: "agreement_outdated", Field: "agreement.version", Reason: "bad_value"}})
 	}
 	// Any positive time: a phone with a wrong clock must not be locked out, and the row has its own time of arrival.

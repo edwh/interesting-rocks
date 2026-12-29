@@ -73,6 +73,15 @@ type Item struct {
 	DecidedAt, DecidedBy      *int64
 }
 
+// OwnState is the state the comment's writer is told (E47): "shown" for one that waits to be checked but that everyone
+// can already see (not under the old promise, not hidden by a report; decision I-92); else the stored state.
+func (it Item) OwnState() string {
+	if it.State == "pending" && !it.Hidden && hiding.Comments.ShownUnchecked(it.Agreement) {
+		return "shown"
+	}
+	return it.State
+}
+
 // DayOf is the UTC day of a Unix time.
 func DayOf(unix int64) string { return time.Unix(unix, 0).UTC().Format("2006-01-02") }
 
@@ -81,7 +90,7 @@ func DayOf(unix int64) string { return time.Unix(unix, 0).UTC().Format("2006-01-
 func (it Item) Own() map[string]any {
 	m := map[string]any{
 		"id": it.ID, "key": it.Key, "placeId": it.PlaceID, "place": map[string]any{"name": it.PlaceName, "layer": it.Layer},
-		"day": it.Day, "text": it.Body, "credit": it.Credit, "state": it.State, "reason": it.Reason,
+		"day": it.Day, "text": it.Body, "credit": it.Credit, "state": it.OwnState(), "reason": it.Reason,
 		"createdDay": DayOf(it.CreatedAt), "decidedDay": nil,
 	}
 	if it.DecidedAt != nil {
@@ -95,9 +104,12 @@ func e5(x float64) int64 { return int64(math.Round(x * 1e5)) }
 const cols = `c.seq, c.id, c.key, c.user_id, c.place_id, c.layer, c.place_name, c.place_lat5, c.place_lon5, c.day, c.body, c.credit,
 	c.licence, c.agreement, c.agreed_at, c.body_hash, c.flags, c.state, c.reason, c.hidden, c.created_at, c.decided_at, c.decided_by`
 
-// public is the gate of everything anyone may see (E46): accepted, not hidden, of an account neither muted nor the
+// public is the gate of everything anyone may see (E46): shown (accepted, or waiting and not under the old promise:
+// hiding.Comments.Live, decision I-92), not hidden, of an account neither muted nor the
 // store reviewer's.
-const public = `c.state = 'accepted' AND c.hidden = 0 AND u.muted_at IS NULL AND u.sandbox = 0`
+func public() string {
+	return hiding.Comments.Live("c") + ` AND c.hidden = 0 AND u.muted_at IS NULL AND u.sandbox = 0`
+}
 
 const (
 	qOwnByID   = `SELECT ` + cols + ` FROM comments c WHERE c.user_id = ? AND c.id = ?`
@@ -108,14 +120,18 @@ const (
 	qSamePlace = `SELECT body FROM comments WHERE user_id = ? AND place_id = ? AND state IN ('pending','accepted')`
 	qListOwn   = `SELECT ` + cols + ` FROM comments c WHERE c.user_id = ? AND c.seq < ? ORDER BY c.seq DESC LIMIT ?`
 	qAllOwn    = `SELECT ` + cols + ` FROM comments c WHERE c.user_id = ? ORDER BY c.seq`
-	qOfPlace   = `SELECT ` + cols + ` FROM comments c JOIN users u ON u.id = c.user_id WHERE c.place_id = ? AND ` + public +
-		` ORDER BY c.day DESC, c.seq DESC LIMIT ?`
 )
+
+// qOfPlace is built when asked, so that the setting of hiding.KeepOldPromise holds.
+func qOfPlace() string {
+	return `SELECT ` + cols + ` FROM comments c JOIN users u ON u.id = c.user_id WHERE c.place_id = ? AND ` + public() +
+		` ORDER BY c.day DESC, c.seq DESC LIMIT ?`
+}
 
 func init() {
 	for name, q := range map[string]string{
 		"comment.own_by_id": qOwnByID, "comment.by_seq": qBySeq, "comment.by_key": qByKey, "comment.day": qDay, "comment.held": qHeld,
-		"comment.same_place": qSamePlace, "comment.list_own": qListOwn, "comment.all_own": qAllOwn, "comment.of_place": qOfPlace,
+		"comment.same_place": qSamePlace, "comment.list_own": qListOwn, "comment.all_own": qAllOwn, "comment.of_place": qOfPlace(),
 	} {
 		store.RegisterQuery(name, q)
 	}
@@ -261,6 +277,9 @@ func Create(ctx context.Context, db *store.DB, now time.Time, userID int64, rec 
 			return e
 		}
 		seq, _ := res.LastInsertId()
+		if e = hiding.Comments.Arrived(ctx, tx, seq); e != nil { // where an automatic check would go (decision I-92)
+			return e
+		}
 		it, e = Scan(tx.QueryRowContext(ctx, qBySeq, seq))
 		created = e == nil
 		return e
@@ -300,7 +319,7 @@ func AllOwn(ctx context.Context, q Querier, userID int64) ([]Item, error) {
 // OfPlace is what everyone sees of a place (E46): accepted, not hidden, of writers neither muted nor the store
 // reviewer's, newest day first then newest number, at most OfPlaceMax; more says whether there are others.
 func OfPlace(ctx context.Context, db *store.DB, place string) (items []Item, more bool, err error) {
-	items, err = ScanAll(db.R.QueryContext(ctx, qOfPlace, place, OfPlaceMax+1))
+	items, err = ScanAll(db.R.QueryContext(ctx, qOfPlace(), place, OfPlaceMax+1))
 	if err != nil {
 		return nil, false, fmt.Errorf("comments: of place: %w", err)
 	}
@@ -381,7 +400,7 @@ func Prune(ctx context.Context, db *store.DB, now time.Time) (expired, removed, 
 			return r.RowsAffected()
 		}
 		var e error
-		if expired, e = n(tx.ExecContext(ctx, `UPDATE comments SET state = 'expired', hidden = 0, decided_at = ? WHERE state = 'pending' AND created_at < ?`,
+		if expired, e = n(tx.ExecContext(ctx, `UPDATE comments SET state = 'expired', hidden = 0, decided_at = ? WHERE state = 'pending' AND created_at < ? AND NOT `+hiding.Comments.Live("comments"),
 			now.Unix(), now.Add(-PendingKept).Unix())); e != nil {
 			return e
 		}

@@ -146,6 +146,7 @@ func (s *Server) reviewPhotosJSON(w http.ResponseWriter, r *http.Request) {
 	places := s.placeChecker(r.Context())
 	for i, it := range items {
 		m := s.reviewItem(it.Item, places)
+		m["shown"] = it.OwnState() == "shown" // everyone can see it already (decision I-92)
 		m["visit"] = nil
 		if it.Outcome != "" {
 			m["visit"] = it.Outcome
@@ -271,6 +272,9 @@ func (s *Server) reviewPhotosPage(flags bool) http.HandlerFunc {
 				after = n // a cursor this server did not give: the first page
 			}
 			in.Queue, in.Next, in.Pending, err = photo.Queue(ctx, s.DB, after, photoPageSize)
+			if err == nil {
+				in.Open, err = openPhotos(ctx, s, in.Queue)
+			}
 		}
 		if err == nil {
 			in.Recent, err = photo.RecentDecisions(ctx, s.DB, s.Clock.Now(), acc.UserID)

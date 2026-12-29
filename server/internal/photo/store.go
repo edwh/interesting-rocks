@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"interestingrocks/internal/hiding"
 	"interestingrocks/internal/store"
 )
 
@@ -77,6 +78,15 @@ type Item struct {
 	DecidedAt                 *int64
 }
 
+// OwnState is the state the photo's author is told (E30): "shown" for one that waits to be checked but that everyone
+// can already see, sent under post-review and not hidden by a report (decision I-92); else the stored state.
+func (it Item) OwnState() string {
+	if it.State == "pending" && !it.Hidden && hiding.Photos.ShownUnchecked(it.Agreement) {
+		return "shown"
+	}
+	return it.State
+}
+
 // HasFiles says whether a row in this state keeps its two files.
 func HasFiles(state string) bool { return state == "pending" || state == "accepted" }
 
@@ -84,9 +94,11 @@ const cols = `p.seq, p.id, p.user_id, p.key, p.place_id, p.layer, p.place_name, 
 	p.pos_lat5, p.pos_lon5, p.pos_acc_m, p.pos_from, p.credit, p.licence, p.agreement, p.agreed_at, p.sha256,
 	p.width, p.height, p.disk_bytes, p.state, p.reason, p.hidden, p.created_at, p.decided_at`
 
-// public is the gate of everything anyone may see (E33, E35): accepted, not hidden, of an account neither muted
-// nor the store reviewer's.
-const public = `p.state = 'accepted' AND p.hidden = 0 AND u.muted_at IS NULL AND u.sandbox = 0`
+// public is the gate of everything anyone may see (E33, E35): shown (accepted, or waiting and not under the old promise:
+// hiding.Photos.Live, decision I-92), not hidden, of an account neither muted nor the store reviewer's.
+func public() string {
+	return hiding.Photos.Live("p") + ` AND p.hidden = 0 AND u.muted_at IS NULL AND u.sandbox = 0`
+}
 
 const (
 	qOwnByID  = `SELECT ` + cols + ` FROM photos p WHERE p.user_id = ? AND p.id = ?`
@@ -101,9 +113,6 @@ const (
 	qMutedWaiting = `SELECT p.key FROM photos p JOIN users u ON u.id = p.user_id WHERE p.state = 'pending' AND u.muted_at IS NOT NULL AND u.muted_at < ?`
 	qListOwn      = `SELECT ` + cols + ` FROM photos p WHERE p.user_id = ? AND p.seq < ? ORDER BY p.seq DESC LIMIT ?`
 	qListPlace    = `SELECT ` + cols + ` FROM photos p WHERE p.user_id = ? AND p.place_id = ? AND p.seq < ? ORDER BY p.seq DESC LIMIT ?`
-	qOfPlace      = `SELECT ` + cols + ` FROM photos p JOIN users u ON u.id = p.user_id WHERE p.place_id = ? AND ` + public +
-		` ORDER BY p.taken_day DESC, p.seq DESC LIMIT ?`
-	qPublic = `SELECT ` + cols + ` FROM photos p JOIN users u ON u.id = p.user_id WHERE p.key = ? AND ` + public
 	// A visit's own photo on the page its author shared (server.md section 18): shown before it has been checked, to those
 	// given the link, and gone once it is refused, taken down, removed or hidden by reports.
 	// The one the person chose comes first; without it, the newest they have sent of that visit since.
@@ -111,10 +120,20 @@ const (
 		AND p.state IN ('pending','accepted') AND p.hidden = 0 AND u.muted_at IS NULL ORDER BY p.id = ?2 DESC, p.seq DESC LIMIT 1`
 )
 
+// qOfPlace and qPublic are built when asked, so that the setting of hiding.KeepOldPromise holds.
+func qOfPlace() string {
+	return `SELECT ` + cols + ` FROM photos p JOIN users u ON u.id = p.user_id WHERE p.place_id = ? AND ` + public() +
+		` ORDER BY p.taken_day DESC, p.seq DESC LIMIT ?`
+}
+
+func qPublic() string {
+	return `SELECT ` + cols + ` FROM photos p JOIN users u ON u.id = p.user_id WHERE p.key = ? AND ` + public()
+}
+
 func init() {
 	for name, q := range map[string]string{
 		"photo.own_by_id": qOwnByID, "photo.by_seq": qBySeq, "photo.by_key": qByKey, "photo.per_visit": qPerVisit, "photo.day": qDay, "photo.held": qHeld,
-		"photo.used": qUsed, "photo.list_own": qListOwn, "photo.list_place": qListPlace, "photo.of_place": qOfPlace, "photo.public": qPublic,
+		"photo.used": qUsed, "photo.list_own": qListOwn, "photo.list_place": qListPlace, "photo.of_place": qOfPlace(), "photo.public": qPublic(),
 		"photo.shared": qShared,
 	} {
 		store.RegisterQuery(name, q)
@@ -310,6 +329,9 @@ func Insert(ctx context.Context, db *store.DB, now time.Time, userID int64, rec 
 			return e
 		}
 		seq, _ := res.LastInsertId()
+		if e = hiding.Photos.Arrived(ctx, tx, seq); e != nil { // where an automatic check would go (decision I-92)
+			return e
+		}
 		it, e = scan(tx.QueryRowContext(ctx, qBySeq, seq))
 		created = e == nil
 		return e
@@ -344,7 +366,7 @@ func ListOwn(ctx context.Context, db *store.DB, userID int64, place string, befo
 // OfPlace is what everyone sees of a place (E33): accepted, not hidden, of authors neither muted nor sandbox, the most
 // recently taken first (Edward, 28 December 2026: "most recent photo always"), at most limit.
 func OfPlace(ctx context.Context, db *store.DB, place string, limit int) ([]Item, error) {
-	items, err := scanAll(db.R.QueryContext(ctx, qOfPlace, place, limit))
+	items, err := scanAll(db.R.QueryContext(ctx, qOfPlace(), place, limit))
 	if err != nil {
 		return nil, fmt.Errorf("photo: of place: %w", err)
 	}
@@ -353,7 +375,7 @@ func OfPlace(ctx context.Context, db *store.DB, place string, limit int) ([]Item
 
 // Public is the row of a public file (E35) by its key, under the same gate as OfPlace; ErrNotFound otherwise.
 func Public(ctx context.Context, db *store.DB, key string) (Item, error) {
-	it, err := scan(db.R.QueryRowContext(ctx, qPublic, key))
+	it, err := scan(db.R.QueryRowContext(ctx, qPublic(), key))
 	if errors.Is(err, sql.ErrNoRows) {
 		return Item{}, ErrNotFound
 	}

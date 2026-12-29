@@ -15,7 +15,12 @@ import { cleanText, codePointLength, countLineFeeds, hasControlChar, round5 } fr
 import { BOX, EARLIEST_ID_MS } from '../reports/validate'
 
 /** The version of the rules for comments this app shows (the server's COMMENT_AGREEMENT). A record under another is refused. */
-export const COMMENT_AGREEMENT_VERSION = 1
+export const COMMENT_AGREEMENT_VERSION = 2
+/**
+ * The oldest version the server still takes (its COMMENT_AGREEMENT_MIN). Under version 1 a comment waits until it is checked;
+ * from version 2 it is shown at once and checked afterwards (decision I-92), so the version a record carries is kept with it.
+ */
+export const COMMENT_AGREEMENT_OLDEST = 1
 /** The licence every comment is sent under (decision I-48). */
 export const COMMENT_LICENCE = 'CC-BY-SA-4.0'
 /** The text's limits (comments.md 1 and 4.5), in code points after trimming. */
@@ -133,19 +138,21 @@ export interface CommentValidateOptions {
   nowMs: number
   /** The agreement version the server holds current. Default COMMENT_AGREEMENT_VERSION. */
   agreementVersion?: number
+  /** The oldest agreement version the server still takes. Default COMMENT_AGREEMENT_OLDEST. */
+  agreementOldest?: number
 }
 
 /** Validate and normalise a comment record as the server does at `nowMs`. */
 export function validateCommentRecord(input: unknown, opts: CommentValidateOptions): CommentValidation {
   try {
-    return { ok: true, record: check(input, opts.nowMs, opts.agreementVersion ?? COMMENT_AGREEMENT_VERSION) }
+    return { ok: true, record: check(input, opts.nowMs, opts.agreementVersion ?? COMMENT_AGREEMENT_VERSION, opts.agreementOldest ?? COMMENT_AGREEMENT_OLDEST) }
   } catch (e) {
     if (e instanceof Fail) return { ok: false, status: e.error === 'bad_request' ? 400 : 422, error: e.error, field: e.field, reason: e.reason }
     throw e
   }
 }
 
-function check(input: unknown, nowMs: number, agreementVersion: number): CommentRecord {
+function check(input: unknown, nowMs: number, agreementVersion: number, agreementOldest: number): CommentRecord {
   if (!isObj(input)) return bad('', 'wrong_type')
   const o = input
 
@@ -190,7 +197,7 @@ function check(input: unknown, nowMs: number, agreementVersion: number): Comment
 
   const a = reqObj(o, 'agreement', 'agreement')
   const version = reqInt(a, 'version', 'agreement.version')
-  if (version !== agreementVersion) bad('agreement.version', 'bad_value', 'agreement_outdated')
+  if (version < agreementOldest || version > agreementVersion) bad('agreement.version', 'bad_value', 'agreement_outdated')
   const atMs = reqInt(a, 'atMs', 'agreement.atMs')
   if (atMs <= 0) bad('agreement.atMs', 'out_of_range')
 

@@ -80,12 +80,15 @@ type Config struct {
 	TestUnlimited bool
 	// Photos from people (docs/app/design/photos.md 6.7). PhotosEnabled empty: the photo routes do not exist (404),
 	// E03 names no feature, and PHOTO_DIR is not looked at.
-	PhotosEnabled   bool
-	PhotoDir        string // files/ holds the copies, tmp/ the uploads while their request runs
-	PhotoBudgetMB   int    // all copies together, plus 3 MB of room, must stay under this
-	PhotoMinFreeMB  int    // the file system must keep this much free
-	PhotoAgreement  int    // the version of the photo agreement in force
-	MaxPhotoUploads int    // uploads being made into copies and stored at once (receiving is apart: photo.MaxReceiving)
+	PhotosEnabled  bool
+	PhotoDir       string // files/ holds the copies, tmp/ the uploads while their request runs
+	PhotoBudgetMB  int    // all copies together, plus 3 MB of room, must stay under this
+	PhotoMinFreeMB int    // the file system must keep this much free
+	PhotoAgreement int    // the version of the photo agreement in force
+	// The oldest photo agreement still taken (PHOTO_AGREEMENT_MIN): what a phone on an older app promised its sender is
+	// kept (hiding.PhotoPostReviewFrom, decision I-92).
+	PhotoAgreementMin int
+	MaxPhotoUploads   int // uploads being made into copies and stored at once (receiving is apart: photo.MaxReceiving)
 	// New places proposed by people (docs/app/design/new-places.md 4.6). PlacesEnabled empty: the routes of
 	// proposals and their review do not exist (404) and E03 does not name the feature.
 	PlacesEnabled  bool
@@ -97,6 +100,11 @@ type Config struct {
 	// review do not exist (404) and E03 does not name the feature.
 	CommentsEnabled  bool
 	CommentAgreement int // the version of the comment agreement in force
+	// The oldest comment agreement still taken (COMMENT_AGREEMENT_MIN), as PhotoAgreementMin.
+	CommentAgreementMin int
+	// ShowOldUnchecked (SHOW_OLD_UNCHECKED=1) shows photos and comments sent under the old words ("checked before it's
+	// shown") before they are checked too, ending the one exception to post-review (decision I-92). Off by default.
+	ShowOldUnchecked bool
 	// PlacePagesDB is the app's places database, unpacked, for the pages of places on the website (server.md section 17).
 	// Empty: /place/... does not exist (404). It is only read.
 	PlacePagesDB string
@@ -379,9 +387,13 @@ func Load(get func(string) string) (*Config, error) {
 	c.PhotoDir = l.str("PHOTO_DIR", filepath.Join(c.StateDir, "photos"))
 	c.PhotoBudgetMB = l.integer("PHOTO_BUDGET_MB", 2000)
 	c.PhotoMinFreeMB = l.integer("PHOTO_MIN_FREE_MB", 2048)
-	c.PhotoAgreement = l.integer("PHOTO_AGREEMENT", 1)
+	c.PhotoAgreement = l.integer("PHOTO_AGREEMENT", 2)
 	if c.PhotoAgreement < 1 {
 		l.fail("PHOTO_AGREEMENT", "must be 1 or more: the version of the photo agreement in force")
+	}
+	c.PhotoAgreementMin = l.integer("PHOTO_AGREEMENT_MIN", 1)
+	if c.PhotoAgreementMin < 1 || (c.PhotoAgreement >= 1 && c.PhotoAgreementMin > c.PhotoAgreement) {
+		l.fail("PHOTO_AGREEMENT_MIN", "must be from 1 to PHOTO_AGREEMENT: the oldest photo agreement still taken")
 	}
 	c.MaxPhotoUploads = l.integer("MAX_PHOTO_UPLOADS", 2)
 	if c.MaxPhotoUploads < 1 {
@@ -399,9 +411,14 @@ func Load(get func(string) string) (*Config, error) {
 	}
 
 	c.CommentsEnabled = l.flag("COMMENTS_ENABLED")
-	c.CommentAgreement = l.integer("COMMENT_AGREEMENT", 1)
+	c.CommentAgreement = l.integer("COMMENT_AGREEMENT", 2)
 	if c.CommentAgreement < 1 {
 		l.fail("COMMENT_AGREEMENT", "must be 1 or more: the version of the comment agreement in force")
+	}
+	c.ShowOldUnchecked = l.flag("SHOW_OLD_UNCHECKED")
+	c.CommentAgreementMin = l.integer("COMMENT_AGREEMENT_MIN", 1)
+	if c.CommentAgreementMin < 1 || (c.CommentAgreement >= 1 && c.CommentAgreementMin > c.CommentAgreement) {
+		l.fail("COMMENT_AGREEMENT_MIN", "must be from 1 to COMMENT_AGREEMENT: the oldest comment agreement still taken")
 	}
 
 	c.GeographKey = l.str("GEOGRAPH_KEY", "")
@@ -535,12 +552,15 @@ func (c *Config) Redacted() string {
 		"PHOTO_BUDGET_MB":              strconv.Itoa(c.PhotoBudgetMB),
 		"PHOTO_MIN_FREE_MB":            strconv.Itoa(c.PhotoMinFreeMB),
 		"PHOTO_AGREEMENT":              strconv.Itoa(c.PhotoAgreement),
+		"PHOTO_AGREEMENT_MIN":          strconv.Itoa(c.PhotoAgreementMin),
 		"MAX_PHOTO_UPLOADS":            strconv.Itoa(c.MaxPhotoUploads),
 		"PLACES_ENABLED":               strconv.FormatBool(c.PlacesEnabled),
 		"PLACE_AGREEMENT":              strconv.Itoa(c.PlaceAgreement),
 		"PLACE_AGREEMENT_MIN":          strconv.Itoa(c.PlaceAgreementMin),
 		"COMMENTS_ENABLED":             strconv.FormatBool(c.CommentsEnabled),
 		"COMMENT_AGREEMENT":            strconv.Itoa(c.CommentAgreement),
+		"COMMENT_AGREEMENT_MIN":        strconv.Itoa(c.CommentAgreementMin),
+		"SHOW_OLD_UNCHECKED":           strconv.FormatBool(c.ShowOldUnchecked),
 		"PLACE_PAGES_DB":               c.PlacePagesDB,
 		"GEOGRAPH_KEY":                 c.GeographKey,
 	}

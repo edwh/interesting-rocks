@@ -10,6 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"interestingrocks/internal/hiding"
 	"interestingrocks/internal/photo"
 	"interestingrocks/internal/placecheck"
 	"interestingrocks/internal/reports"
@@ -75,6 +76,7 @@ type PhotoPageInput struct {
 	Recent     []photo.Recent
 	Handle     func(userID int64) string // the review handle of an author
 	Places     *placecheck.Checker       // our own places data (decision I-80); nil or one without a database: none
+	Open       map[int64]hiding.Open     // the open reports of the queue's photos, by number (decision I-92)
 	UsedBytes  int64
 	BudgetMB   int
 }
@@ -215,6 +217,9 @@ func BuildPhotoPage(in PhotoPageInput) PhotoPage {
 		}
 		for _, q := range in.Queue {
 			c := photoCard(q.Item, in.Handle, in.Places)
+			open := in.Open[q.Seq]
+			c.Lines = append(liveLines(hiding.Photos.ShownUnchecked(q.Agreement), q.Hidden, open, func(r string) string { return pt("flag." + r) }), c.Lines...)
+			c.Seen = open.Seen
 			if w, ok := webtext.Lookup("page.review.photo.outcome." + q.Outcome); ok && q.Outcome != "" {
 				c.Lines = append(c.Lines, webtext.Format("page.review.photo.visit", "outcome", w))
 			} else {

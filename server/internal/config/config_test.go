@@ -279,13 +279,13 @@ func TestLoad(t *testing.T) {
 		}
 	})
 
-	t.Run("SV-PHOTO-03 the photo settings: off by default with the design's defaults, printed by check-config; an agreement or an upload count under 1 is refused [REQ-22]", func(t *testing.T) {
+	t.Run("SV-PHOTO-03 the photo settings: off by default with the design's defaults (agreement 2, taking 1 too: decision I-92), printed by check-config; an agreement or an upload count under 1 is refused [REQ-22]", func(t *testing.T) {
 		c, err := Load(env(production()))
 		if err != nil {
 			t.Fatal(err)
 		}
 		if c.PhotosEnabled || c.PhotoDir != "/var/lib/interesting-rocks/photos" || c.PhotoBudgetMB != 2000 || c.PhotoMinFreeMB != 2048 ||
-			c.PhotoAgreement != 1 || c.MaxPhotoUploads != 2 {
+			c.PhotoAgreement != 2 || c.PhotoAgreementMin != 1 || c.MaxPhotoUploads != 2 {
 			t.Fatalf("defaults %+v", c)
 		}
 		for _, w := range c.Warnings() {
@@ -403,12 +403,12 @@ func TestLoad(t *testing.T) {
 		}
 	})
 
-	t.Run("SV-COMMENT-02 the comment settings: off by default, agreement 1, printed by check-config; an agreement under 1 is refused [REQ-22]", func(t *testing.T) {
+	t.Run("SV-COMMENT-02 the comment settings: off by default, agreement 2 taking 1 too (decision I-92), printed by check-config; an agreement under 1 is refused [REQ-22]", func(t *testing.T) {
 		c, err := Load(env(production()))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if c.CommentsEnabled || c.CommentAgreement != 1 {
+		if c.CommentsEnabled || c.CommentAgreement != 2 || c.CommentAgreementMin != 1 {
 			t.Fatalf("defaults %+v", c)
 		}
 		for _, w := range c.Warnings() {

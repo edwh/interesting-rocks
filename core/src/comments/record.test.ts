@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { readFixture } from '../api/fixtures.testkit'
 import { sha256Hex } from '../reports/sha256'
 import {
-  COMMENT_AGREEMENT_VERSION,
+  COMMENT_AGREEMENT_OLDEST, COMMENT_AGREEMENT_VERSION,
   COMMENT_LICENCE,
   buildCommentRecord,
   commentCharsLeft,
@@ -15,6 +15,7 @@ import {
 interface Fixtures {
   nowMs: number
   agreementVersion: number
+  agreementOldest: number
   base: Record<string, unknown>
   valid: { name: string; change?: Record<string, unknown>; record?: unknown; canonical: string; sha256: string; flags: string[] }[]
   invalid: { name: string; change?: Record<string, unknown>; record?: unknown; status: number; error: string; field: string; reason: string }[]
@@ -34,6 +35,7 @@ const recordOf = (c: { change?: Record<string, unknown>; record?: unknown }): un
 describe('comment records against the shared fixtures (core/fixtures/comments/records.json)', () => {
   it('CU-COMMENT-01 every valid record is accepted, its canonical text and hash are the fixture\'s; every invalid one gets its status, error, field and reason [REQ-22]', () => {
     expect(fx.agreementVersion).toBe(COMMENT_AGREEMENT_VERSION)
+    expect(fx.agreementOldest).toBe(COMMENT_AGREEMENT_OLDEST)
     expect(fx.valid.length).toBeGreaterThanOrEqual(9)
     expect(fx.invalid.length).toBeGreaterThanOrEqual(73)
     for (const c of fx.valid) {
@@ -75,9 +77,9 @@ describe('comment records against the shared fixtures (core/fixtures/comments/re
       text: 'Worth the climb.\n\nBring a flask.',
       credit: 'Jo Bloggs',
       licence: COMMENT_LICENCE,
-      agreement: { version: 1, atMs: 1796727000000 },
+      agreement: { version: 2, atMs: 1796727000000 },
     })
-    expect(commentText(built.record).startsWith('{"agreement":{"atMs":1796727000000,"version":1},"credit":"Jo Bloggs","day":"2026-12-08","id":')).toBe(true)
+    expect(commentText(built.record).startsWith('{"agreement":{"atMs":1796727000000,"version":2},"credit":"Jo Bloggs","day":"2026-12-08","id":')).toBe(true)
     expect(buildCommentRecord({ ...input, text: '!' }, { nowMs: fx.nowMs })).toMatchObject({ ok: false, field: 'text', reason: 'bad_length' })
     expect(buildCommentRecord({ ...input, credit: 'me@example.org' }, { nowMs: fx.nowMs })).toMatchObject({ ok: false, field: 'credit', reason: 'bad_format' })
     expect(buildCommentRecord({ ...input, agreement: { version: 0, atMs: 1 } }, { nowMs: fx.nowMs })).toMatchObject({ ok: false, status: 422, error: 'agreement_outdated' })

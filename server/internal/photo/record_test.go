@@ -18,6 +18,7 @@ import (
 type recordFixtures struct {
 	NowMs     int64                      `json:"nowMs"`
 	Agreement int64                      `json:"agreementVersion"`
+	Oldest    int64                      `json:"agreementOldest"`
 	Base      map[string]json.RawMessage `json:"base"`
 	Valid     []recordCase               `json:"valid"`
 	Invalid   []recordCase               `json:"invalid"`
@@ -86,7 +87,7 @@ func TestRecord(t *testing.T) {
 		}
 		now := time.UnixMilli(fx.NowMs).UTC()
 		for _, c := range fx.Valid {
-			r, f := photo.ValidateRecord(fx.build(c), now, fx.Agreement)
+			r, f := photo.ValidateRecord(fx.build(c), now, fx.Oldest, fx.Agreement)
 			if f != nil {
 				t.Errorf("%s refused: %d %s %s %s", c.Name, f.Status, f.Code, f.Field, f.Reason)
 				continue
@@ -99,7 +100,7 @@ func TestRecord(t *testing.T) {
 			}
 		}
 		for _, c := range fx.Invalid {
-			_, f := photo.ValidateRecord(fx.build(c), now, fx.Agreement)
+			_, f := photo.ValidateRecord(fx.build(c), now, fx.Oldest, fx.Agreement)
 			if f == nil {
 				t.Errorf("%s: accepted", c.Name)
 				continue
@@ -116,11 +117,11 @@ func TestRecord(t *testing.T) {
 		now := time.UnixMilli(fx.NowMs).UTC()
 		base := fx.build(recordCase{})
 		two := fx.build(recordCase{Change: map[string]json.RawMessage{"agreement": json.RawMessage(`{"version": 2, "atMs": 1796727000000}`)}})
-		if _, f := photo.ValidateRecord(two, now, 2); f != nil {
+		if _, f := photo.ValidateRecord(two, now, 2, 2); f != nil {
 			t.Errorf("version 2 under setting 2: %+v", *f)
 		}
-		if _, f := photo.ValidateRecord(base, now, 2); f == nil || f.Code != "agreement_outdated" {
-			t.Errorf("version 1 under setting 2: %+v", f)
+		if _, f := photo.ValidateRecord(base, now, 2, 2); f == nil || f.Code != "agreement_outdated" {
+			t.Errorf("version 1 under settings 2 to 2: %+v", f)
 		}
 		// iPhones type U+2019 for an apostrophe: the server takes it, whatever the shared file holds.
 		for _, name := range []string{"Siobhán O’Neill", "O’Brien", "Jo O'Neill"} {
@@ -128,7 +129,7 @@ func TestRecord(t *testing.T) {
 				t.Errorf("%q refused", name)
 			}
 			b, _ := json.Marshal(name)
-			if _, f := photo.ValidateRecord(fx.build(recordCase{Change: map[string]json.RawMessage{"credit": b}}), now, 1); f != nil {
+			if _, f := photo.ValidateRecord(fx.build(recordCase{Change: map[string]json.RawMessage{"credit": b}}), now, 1, 2); f != nil {
 				t.Errorf("%q: %+v", name, *f)
 			}
 		}
@@ -137,7 +138,7 @@ func TestRecord(t *testing.T) {
 				t.Errorf("%q accepted: only ' and ’ are apostrophes", name)
 			}
 		}
-		if _, f := photo.ValidateRecord(append(bytes.Clone(base), []byte(" {}")...), now, 1); f == nil || f.Status != 400 {
+		if _, f := photo.ValidateRecord(append(bytes.Clone(base), []byte(" {}")...), now, 1, 2); f == nil || f.Status != 400 {
 			t.Errorf("trailing data: %+v", f)
 		}
 	})

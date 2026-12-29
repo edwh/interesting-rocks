@@ -12,7 +12,12 @@ import { cleanText, codePointLength, hasControlChar, round5 } from '../reports/t
 import { creditProblem } from './credit'
 
 /** The version of the photo agreement this app shows (the server's PHOTO_AGREEMENT). A record under another is refused. */
-export const PHOTO_AGREEMENT_VERSION = 1
+export const PHOTO_AGREEMENT_VERSION = 2
+/**
+ * The oldest version the server still takes (its PHOTO_AGREEMENT_MIN). Under version 1 a photo waits until it is checked;
+ * from version 2 it is shown at once and checked afterwards (decision I-92), so the version a record carries is kept with it.
+ */
+export const PHOTO_AGREEMENT_OLDEST = 1
 /** The licence every photo is sent under (decision I-42). */
 export const PHOTO_LICENCE = 'CC-BY-SA-4.0'
 /** The largest file the server takes (photos.md section 4: 8 MB). */
@@ -103,19 +108,21 @@ export interface PhotoValidateOptions {
   nowMs: number
   /** The agreement version the server holds current. Default PHOTO_AGREEMENT_VERSION. */
   agreementVersion?: number
+  /** The oldest agreement version the server still takes. Default PHOTO_AGREEMENT_OLDEST. */
+  agreementOldest?: number
 }
 
 /** Validate and normalise a photo record as the server does at `nowMs`. */
 export function validatePhotoRecord(input: unknown, opts: PhotoValidateOptions): PhotoValidation {
   try {
-    return { ok: true, record: check(input, opts.nowMs, opts.agreementVersion ?? PHOTO_AGREEMENT_VERSION) }
+    return { ok: true, record: check(input, opts.nowMs, opts.agreementVersion ?? PHOTO_AGREEMENT_VERSION, opts.agreementOldest ?? PHOTO_AGREEMENT_OLDEST) }
   } catch (e) {
     if (e instanceof Fail) return { ok: false, status: e.error === 'bad_request' ? 400 : 422, error: e.error, field: e.field, reason: e.reason }
     throw e
   }
 }
 
-function check(input: unknown, nowMs: number, agreementVersion: number): PhotoRecord {
+function check(input: unknown, nowMs: number, agreementVersion: number, agreementOldest: number): PhotoRecord {
   if (!isObj(input)) return bad('', 'wrong_type')
   const o = input
 
@@ -184,7 +191,7 @@ function check(input: unknown, nowMs: number, agreementVersion: number): PhotoRe
   const a = reqObj(o, 'agreement', 'agreement')
   const version = reqInt(a, 'version', 'agreement.version')
   const atMs = reqInt(a, 'atMs', 'agreement.atMs')
-  if (version !== agreementVersion) bad('agreement.version', 'bad_value', 'agreement_outdated')
+  if (version < agreementOldest || version > agreementVersion) bad('agreement.version', 'bad_value', 'agreement_outdated')
   if (atMs <= 0) bad('agreement.atMs', 'out_of_range')
 
   const sha256 = reqString(o, 'sha256', 'sha256')

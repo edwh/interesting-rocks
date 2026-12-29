@@ -210,7 +210,7 @@ since 11 December 2026) and the row goes 30 days later. A new package `internal/
 
 | # | Method and path | Who | What |
 |---|---|---|---|
-| E45 | `POST /v1/comments` | account | JSON, at most 16 KB, limit `comment_user`. Record: `{ v: 1, id, place: {id, layer, name, pos}, day, text, credit, licence: "CC-BY-SA-4.0", agreement: {version, atMs} }`. Rules: `v`, `id`, `place` and `day` as a report's (api.md 8.0); `text` by section 4.5; `credit` as a photo's (2 to 40 characters, letters, digits, spaces and `.-'’`, `photo.CreditOK`); `licence` exactly that; `agreement.version` must be `COMMENT_AGREEMENT` (else 422 `agreement_outdated`), `atMs` a positive integer. Unknown fields dropped; canonical form and SHA-256 as a report's. Same `(account, id)` and hash: 200 with the stored item; same id, other hash: 409 `id_conflict`. Then the limits (4.4), counted in the insert's transaction; the key is 22 random base64url characters. 201 `{ comment: <E47 item> }`. Errors: 400, 401, 403, 409 (`id_conflict`, `comment_limit`, `comment_exists`), 413, 415, 422 (`invalid`, `agreement_outdated`), 426, 429. A muted writer is answered exactly the same. |
+| E45 | `POST /v1/comments` | account | JSON, at most 16 KB, limit `comment_user`. Record: `{ v: 1, id, place: {id, layer, name, pos}, day, text, credit, licence: "CC-BY-SA-4.0", agreement: {version, atMs} }`. Rules: `v`, `id`, `place` and `day` as a report's (api.md 8.0); `text` by section 4.5; `credit` as a photo's (2 to 40 characters, letters, digits, spaces and `.-'’`, `photo.CreditOK`); `licence` exactly that; `agreement.version` must be from `COMMENT_AGREEMENT_MIN` (1) to `COMMENT_AGREEMENT` (2) (else 422 `agreement_outdated`; the version is kept and decides whether the comment is shown before review, decision I-92), `atMs` a positive integer. Unknown fields dropped; canonical form and SHA-256 as a report's. Same `(account, id)` and hash: 200 with the stored item; same id, other hash: 409 `id_conflict`. Then the limits (4.4), counted in the insert's transaction; the key is 22 random base64url characters. 201 `{ comment: <E47 item> }`. Errors: 400, 401, 403, 409 (`id_conflict`, `comment_limit`, `comment_exists`), 413, 415, 422 (`invalid`, `agreement_outdated`), 426, 429. A muted writer is answered exactly the same. |
 | E46 | `GET /v1/places/{placeId}/comments` | device | Accepted, not hidden, of accounts neither muted nor the store reviewer's, newest `day` first then newest number, at most 20: `{ comments: [ { key, text, credit, licence, day, author } ], more, day }`. `author` is E33's: 12 base64url characters of HMAC(server secret, `"photo-author:"` + account number), one helper shared by E33 and E46 so they can never differ. `more` is true when the place has more than 20; `day` the server's date. No id, position, email or handle. A bad place id is 400. |
 | E47 | `GET /v1/me/comments?cursor=&limit=` | account | Own comments in every state, newest first, `limit` 1 to 500 (default 100): `{ comments: [ { id, key, placeId, place: {name, layer}, day, text, credit, state, reason, createdDay, decidedDay } ], next }`. `reason` the reject code or `null`; `text` is `""` once removed; a removed comment is listed for 30 days, then its row is deleted. |
 | E48 | `DELETE /v1/comments/{id}` | account | The writer removes it, in any state: `removed`, text cleared, out of E46 at once; idempotent, 200 `{ comment: <item> }`; unknown or another account's: 404 (the phone treats it as done only after reading E03 again and finding `features.comments` on: with the feature off the route is missing and also answers 404, so the removal is kept and sent again; decision I-79). The phone sends queued removals before anything new, so a send that keeps failing never holds one back. |
@@ -229,9 +229,12 @@ New error codes (api.md 2, `core/src/api/errors.ts`, `error-codes.json`, `server
 
 ### 4.3 States
 
-`pending` (E45) to `accepted` or `rejected` (E51) or `expired` (90 days undecided, by the daily prune); `accepted` to
-`taken_down` (E51 on reports) or back to `pending` (undo, 24 hours); `rejected` back to `pending` (undo, 24 hours); any
-state to `removed` (E48). Only `accepted` is ever seen by anyone but the writer and the reviewer.
+`pending` (E45) to `accepted` or `rejected` (E51) or `expired` (90 days undecided, by the daily prune, and only if it is
+not shown); `accepted` to `taken_down` (E51 on reports) or back to `pending` (undo, 24 hours); `rejected` back to
+`pending` (undo, 24 hours); any state to `removed` (E48). Seen by others (decision I-92): `accepted`, and `pending` sent
+under agreement 2 or later (or any version with `SHOW_OLD_UNCHECKED`); a text flag holds nothing back, it puts the
+comment first on the review page. The writer's E47 item says `shown` for such a one. The first report from a signed-in account hides an unchecked shown
+comment until the reviewer decides; Accept keeps the reports up to `seen`.
 
 ### 4.4 Limits and duplicates
 

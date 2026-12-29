@@ -110,7 +110,7 @@ func TestCommentReview(t *testing.T) {
 		uid := h.SQLInt("SELECT id FROM users WHERE email = ?", alice)
 		first, _ := json.Marshal(list[0])
 		want := fmt.Sprintf(`{"author":"%s","createdDay":"2026-12-08","credit":"Jo Bloggs","day":"2026-12-08","flags":["url","phone"],"hidden":false,"key":"%s",`+
-			`"place":{"checked":false,"id":"goldsworthy-12","known":false,"layer":"goldsworthy","name":"Sheepfold at Rydal","pos":[54.45123,-2.99871],"warnings":[]},"text":"Call 0161 496 0000 or see www.example.org for the key."}`,
+			`"place":{"checked":false,"id":"goldsworthy-12","known":false,"layer":"goldsworthy","name":"Sheepfold at Rydal","pos":[54.45123,-2.99871],"warnings":[]},"shown":false,"text":"Call 0161 496 0000 or see www.example.org for the key."}`,
 			review.Handle(h.Secret, uid), k1)
 		if string(first) != want {
 			t.Fatalf("item\n got %s\nwant %s", first, want)

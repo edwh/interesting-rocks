@@ -86,8 +86,18 @@ func without(lines []string, line string) []string {
 func VisitReport(item, part, reportID string) string {
 	return "r|" + item + "|" + part + "|" + reportID
 }
-func VisitPhoto(key string) string   { return "p|" + key }
-func VisitComment(key string) string { return "c|" + key }
+
+// With seen, the newest open report the card showed: accepting answers those reports and leaves later ones open
+// (decision I-92).
+func VisitPhoto(key string, seen int64) string   { return "p|" + key + seenPart(seen) }
+func VisitComment(key string, seen int64) string { return "c|" + key + seenPart(seen) }
+
+func seenPart(seen int64) string {
+	if seen > 0 {
+		return "|" + strconv.FormatInt(seen, 10)
+	}
+	return ""
+}
 
 func visitKey(user int64, place, day string) string {
 	return strconv.FormatInt(user, 10) + "\x00" + place + "\x00" + day
@@ -238,7 +248,7 @@ func (p *ReviewPage) AddPhotos(in PhotoPageInput) {
 			c.Lines = without(c.Lines, c.noVisit)
 		}
 		g.Photos = append(g.Photos, c)
-		g.Do = append(g.Do, VisitPhoto(c.Key))
+		g.Do = append(g.Do, VisitPhoto(c.Key, c.Seen))
 	}
 }
 
@@ -270,8 +280,15 @@ func (p *ReviewPage) AddComments(in CommentPageInput) {
 			c.Lines = without(c.Lines, c.meta)
 		}
 		g.Comments = append(g.Comments, c)
-		g.Do = append(g.Do, VisitComment(c.Key))
+		g.Do = append(g.Do, VisitComment(c.Key, c.Seen))
 	}
+	// A visit with a comment the server's checks flagged comes first: it is shown already, and the reviewer should
+	// see it soonest (decision I-92). The cards' indexes are not used after this.
+	slices.SortStableFunc(p.Groups, func(a, b ReviewGroup) int { return cmpBool(flagged(b), flagged(a)) })
+}
+
+func flagged(g ReviewGroup) bool {
+	return slices.ContainsFunc(g.Comments, func(c CommentCard) bool { return c.flagged })
 }
 
 // newWarnings are the warnings of a thing that its card does not already give under its heading.
@@ -430,7 +447,8 @@ details{margin:0 0 1rem}summary{font-weight:600;cursor:pointer;color:#1d4f91;pad
 <form method="post" action="/review/photos/decide">
 <input type="hidden" name="csrf" value="{{$.CSRF}}">
 <input type="hidden" name="back" value="queue">
-<input type="hidden" name="key" value="{{.Key}}">
+<input type="hidden" name="key" value="{{.Key}}">{{if .Seen}}
+<input type="hidden" name="seen" value="{{.Seen}}">{{end}}
 <div class="row"><button type="submit" name="decision" value="accept">{{(index .Buttons 0).Label}}</button></div>
 <div class="row"><label for="r-{{.Key}}">{{$.T.reason}}</label>
 <select id="r-{{.Key}}" name="reason">{{range .Reasons}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
@@ -442,7 +460,8 @@ details{margin:0 0 1rem}summary{font-weight:600;cursor:pointer;color:#1d4f91;pad
 <form method="post" action="/review/comments/decide">
 <input type="hidden" name="csrf" value="{{$.CSRF}}">
 <input type="hidden" name="back" value="queue">
-<input type="hidden" name="key" value="{{.Key}}">
+<input type="hidden" name="key" value="{{.Key}}">{{if .Seen}}
+<input type="hidden" name="seen" value="{{.Seen}}">{{end}}
 <div class="row"><button type="submit" name="decision" value="accept">{{(index .Buttons 0).Label}}</button></div>
 <div class="row"><label for="c-{{.Key}}">{{$.T.comment_reason}}</label>
 <select id="c-{{.Key}}" name="reason">{{range .Reasons}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>

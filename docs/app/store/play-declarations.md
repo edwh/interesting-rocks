@@ -732,3 +732,18 @@ answer in the Console changes with it:
 - **Permissions.** The bundle's permissions are to be exactly those of 0.7.0 (compared with aapt2 before the upload).
 - **Content rating, App access, Privacy policy.** Not changed.
 
+
+## 25. Photos and comments shown before they are checked (decision I-92), written 29 December 2026: what to change with the build that has it
+
+Nothing is entered yet. These sentences given to Google stop being true once a build with post-review is public; each
+is to be replaced, when that build is sent, by the text after it. History above is left as it was.
+
+- Content rating (sections 19, 21 and 22): "every photo is checked by a person before it is shown" and "every photo
+  and comment is checked by a person before anyone else sees it". Replace with: "Photos and comments are shown at once
+  and checked by a person afterwards; comments with contact details come first for the owner, one report from a
+  signed-in account hides an unchecked one until the owner decides, and users can report content and hide a person."
+  The answers themselves (users can report: Yes; users can block: Yes) do not change.
+- App access (section 19): "A photo is checked by the owner before anyone else sees it." Replace with: "A photo is
+  shown at once and checked by the owner afterwards." The field stays under 500 characters (it loses 7).
+- Section 21's App access note: "the test account's comments are never queued for review or shown" stays true: the
+  test account is the store reviewer's, whose photos and comments are never shown.

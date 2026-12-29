@@ -58,6 +58,9 @@ describe('the words of a person\'s own comment (comments.md 2.6, 2.8, 2.9; ux.md
       expect(hasText(v!.explain!.key)).toBe(true)
     }
     expect(said(commentStatus(row({ serverState: 'accepted' }))!.explain)).toBe(t('comment.explain.accepted', { name: 'Jo Bloggs' }))
+    // shown before it is checked (decision I-92)
+    expect(commentStatus(row({ serverState: 'shown' }))).toMatchObject({ shown: 'shown', word: { key: 'comment.state.shown' } })
+    expect(said(commentStatus(row({ serverState: 'shown' }))!.explain)).toBe(t('comment.explain.shown', { name: 'Jo Bloggs' }))
     expect(said(commentStatus(row({ serverState: 'rejected', reason: 'personal' }))!.explain)).toBe(t('comment.explain.rejected', { reason: t('comment.reason.personal') }))
     expect(commentStatus(row({ state: 'queued' }))!.explain!.key).toBe('comment.explain.waiting')
     expect(commentStatus(row({ state: 'sending' }))!.explain).toBeNull()

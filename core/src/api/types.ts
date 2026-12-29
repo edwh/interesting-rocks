@@ -301,7 +301,7 @@ export interface MyPhotoItem {
   placeId: string
   report?: string | null
   takenDay?: string
-  state: 'pending' | 'accepted' | 'rejected' | 'removed' | 'taken_down' | 'expired' | string
+  state: 'pending' | 'shown' | 'accepted' | 'rejected' | 'removed' | 'taken_down' | 'expired' | string
   reason?: string | null
   credit?: string
   createdDay?: string
@@ -354,7 +354,7 @@ export interface MyCommentItem {
   day: string
   text: string
   credit: string
-  state: 'pending' | 'accepted' | 'rejected' | 'removed' | 'taken_down' | 'expired' | string
+  state: 'pending' | 'shown' | 'accepted' | 'rejected' | 'removed' | 'taken_down' | 'expired' | string
   reason?: string | null
   createdDay?: string
   decidedDay?: string | null

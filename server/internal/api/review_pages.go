@@ -12,6 +12,7 @@ import (
 	"interestingrocks/internal/auth"
 	"interestingrocks/internal/comments"
 	"interestingrocks/internal/datareview"
+	"interestingrocks/internal/hiding"
 	"interestingrocks/internal/mail"
 	"interestingrocks/internal/notice"
 	"interestingrocks/internal/photo"
@@ -211,6 +212,9 @@ func (s *Server) reviewExtras(ctx context.Context, page *web.ReviewPage, acc acc
 		if in.Queue, in.Next, in.Pending, err = photo.Queue(ctx, s.DB, 0, photoPageSize); err != nil {
 			return err
 		}
+		if in.Open, err = openPhotos(ctx, s, in.Queue); err != nil {
+			return err
+		}
 		if in.Recent, err = photo.RecentDecisions(ctx, s.DB, s.Clock.Now(), acc.UserID); err != nil {
 			return err
 		}
@@ -219,6 +223,9 @@ func (s *Server) reviewExtras(ctx context.Context, page *web.ReviewPage, acc acc
 	if s.Cfg.CommentsEnabled && first {
 		in := web.CommentPageInput{CSRF: page.CSRF, Handle: s.handle, Places: s.placeChecker(ctx)}
 		if in.Queue, _, in.Pending, err = comments.Queue(ctx, s.DB, 0, commentPageSize); err != nil {
+			return err
+		}
+		if in.Open, err = openComments(ctx, s, in.Queue); err != nil {
 			return err
 		}
 		if in.Recent, err = comments.RecentDecisions(ctx, s.DB, s.Clock.Now(), acc.UserID); err != nil {
@@ -314,4 +321,22 @@ func (s *Server) reviewSignOut(w http.ResponseWriter, r *http.Request, sess revi
 	http.SetCookie(w, &http.Cookie{Name: ReviewCookie, Value: "", Path: "/review", HttpOnly: true, SameSite: http.SameSiteStrictMode,
 		Secure: strings.HasPrefix(s.Cfg.PublicURL, "https://"), MaxAge: -1})
 	toSignIn(w, r)
+}
+
+// openPhotos and openComments read the open reports of one page of waiting items: one shown before review can be
+// reported (decision I-92), and the reviewer sees what was said before deciding.
+func openPhotos(ctx context.Context, s *Server, q []photo.Queued) (map[int64]hiding.Open, error) {
+	seqs := make([]int64, len(q))
+	for i, it := range q {
+		seqs[i] = it.Seq
+	}
+	return hiding.Photos.OpenOf(ctx, s.DB.R, seqs)
+}
+
+func openComments(ctx context.Context, s *Server, q []comments.Item) (map[int64]hiding.Open, error) {
+	seqs := make([]int64, len(q))
+	for i, it := range q {
+		seqs[i] = it.Seq
+	}
+	return hiding.Comments.OpenOf(ctx, s.DB.R, seqs)
 }

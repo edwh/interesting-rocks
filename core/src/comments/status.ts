@@ -12,11 +12,11 @@ import type { MyCommentRow } from '../ports/storage'
 export const COMMENT_LOCAL_STATES = ['queued', 'sending', 'sent', 'failed', 'removing'] as const
 export type CommentLocalState = (typeof COMMENT_LOCAL_STATES)[number]
 /** The states of a comment on the server (comments.md 4.3), as E47 reports them. */
-export const COMMENT_SERVER_STATES = ['pending', 'accepted', 'rejected', 'removed', 'taken_down', 'expired'] as const
+export const COMMENT_SERVER_STATES = ['pending', 'shown', 'accepted', 'rejected', 'removed', 'taken_down', 'expired'] as const
 /** The reasons a reviewer chooses from (E51), each with its words comment.reason.<code>. */
 export const COMMENT_REASONS = ['personal', 'offensive', 'advert', 'off_topic', 'unsafe', 'copied', 'rules'] as const
 
-export type CommentShown = 'waiting' | 'sending' | 'failed' | 'pending' | 'accepted' | 'rejected' | 'expired' | 'taken_down'
+export type CommentShown = 'waiting' | 'sending' | 'failed' | 'pending' | 'shown' | 'accepted' | 'rejected' | 'expired' | 'taken_down'
 
 export interface CommentWords {
   key: TextKey
@@ -80,6 +80,9 @@ export function commentStatus(row: CommentStatusRow): CommentStatusView | null {
       break
   }
   switch (row.serverState) {
+    // shown on the place before it is checked (decision I-92); one the server's checks held back stays pending
+    case 'shown':
+      return { shown: 'shown', word: words('comment.state.shown'), explain: words('comment.explain.shown', { name: row.credit }), action: null }
     case 'accepted':
       return { shown: 'accepted', word: words('comment.state.accepted'), explain: words('comment.explain.accepted', { name: row.credit }), action: null }
     case 'rejected':

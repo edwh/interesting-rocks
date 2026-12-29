@@ -246,7 +246,7 @@ func day(unix int64) string { return time.Unix(unix, 0).UTC().Format("2006-01-02
 // own is the E30 item: what the author sees of their own photo, in any state.
 func (p *photoAPI) own(it photo.Item) map[string]any {
 	m := map[string]any{
-		"id": it.ID, "key": it.Key, "placeId": it.PlaceID, "report": it.Report, "takenDay": it.TakenDay, "state": it.State,
+		"id": it.ID, "key": it.Key, "placeId": it.PlaceID, "report": it.Report, "takenDay": it.TakenDay, "state": it.OwnState(),
 		"reason": it.Reason, "pos": nil, "credit": it.Credit, "createdDay": day(it.CreatedAt), "decidedDay": nil, "w": it.W, "h": it.H,
 	}
 	if it.Pos != nil {
@@ -259,7 +259,7 @@ func (p *photoAPI) own(it photo.Item) map[string]any {
 	if it.DecidedAt != nil {
 		m["decidedDay"] = day(*it.DecidedAt)
 	}
-	if it.State == "accepted" {
+	if s := it.OwnState(); s == "accepted" || s == "shown" {
 		m["url"] = p.url(it.Key, "d")
 	}
 	return m
@@ -334,7 +334,7 @@ func (p *photoAPI) upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := s.Clock.Now()
-	rec, fault := photo.ValidateRecord(raw, now, int64(s.Cfg.PhotoAgreement))
+	rec, fault := photo.ValidateRecord(raw, now, int64(s.Cfg.PhotoAgreementMin), int64(s.Cfg.PhotoAgreement))
 	if fault != nil {
 		s.WriteError(w, r, recordFault(fault))
 		return

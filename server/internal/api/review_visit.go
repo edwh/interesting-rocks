@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 
 	"interestingrocks/internal/accounts"
@@ -73,23 +74,42 @@ func (s *Server) decideVisitThing(r *http.Request, reviewerID int64, v, decision
 		}
 		return res.Error == ""
 	case "p":
-		if !s.Cfg.PhotosEnabled || !keyRE.MatchString(rest) {
+		key, seen, ok := keySeen(rest)
+		if !s.Cfg.PhotosEnabled || !ok {
 			return false
 		}
-		_, code, err := s.decidePhoto(r, reviewerID, rest, decision, "", 0)
+		_, code, err := s.decidePhoto(r, reviewerID, key, decision, "", seen)
 		if err != nil {
 			s.log.Error("photo decision failed", "req", RequestID(r.Context()), "err", err.Error())
 		}
 		return err == nil && code == ""
 	case "c":
-		if !s.Cfg.CommentsEnabled || !keyRE.MatchString(rest) {
+		key, seen, ok := keySeen(rest)
+		if !s.Cfg.CommentsEnabled || !ok {
 			return false
 		}
-		_, code, err := s.decideComment(r, reviewerID, rest, decision, "", 0)
+		_, code, err := s.decideComment(r, reviewerID, key, decision, "", seen)
 		if err != nil {
 			s.log.Error("comment decision failed", "req", RequestID(r.Context()), "err", err.Error())
 		}
 		return err == nil && code == ""
 	}
 	return false
+}
+
+// keySeen reads "key" or "key|seen": a photo's or comment's key and the newest open report the card showed (decision
+// I-92). Without seen, an accept answers every open report, as E37's does; the card gives it whenever there is one.
+func keySeen(v string) (key string, seen int64, ok bool) {
+	key, n, has := strings.Cut(v, "|")
+	if !keyRE.MatchString(key) {
+		return "", 0, false
+	}
+	if has {
+		s, err := strconv.ParseInt(n, 10, 64)
+		if err != nil || s < 1 || strconv.FormatInt(s, 10) != n {
+			return "", 0, false
+		}
+		seen = s
+	}
+	return key, seen, true
 }

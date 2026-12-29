@@ -241,7 +241,7 @@ export class PhotoOutbox {
         this.d.log.warn('photos', 'a photo file could not be read', { error: e instanceof Error ? e.name : 'error' })
       }
     }
-    if (row.state !== 'sent' || (row.serverState !== 'pending' && row.serverState !== 'accepted')) return null
+    if (row.state !== 'sent' || (row.serverState !== 'pending' && row.serverState !== 'shown' && row.serverState !== 'accepted')) return null
     const base = this.d.baseUrl()
     if (base === null || base.trim() === '' || this.d.account() !== row.account || !this.d.enabled()) return null
     const tried = this.pictureTriedAt.get(row.clientId)

@@ -8,10 +8,10 @@ import { hasText, t, type TextKey, type TextParams } from '../text/text'
 export const PHOTO_LOCAL_STATES = ['waiting', 'sending', 'sent', 'failed', 'removing', 'removed'] as const
 export type PhotoLocalState = (typeof PHOTO_LOCAL_STATES)[number]
 /** The states of a photo on the server (photos.md section 6.3), as E30 reports them. */
-export const PHOTO_SERVER_STATES = ['pending', 'accepted', 'rejected', 'removed', 'taken_down', 'expired'] as const
+export const PHOTO_SERVER_STATES = ['pending', 'shown', 'accepted', 'rejected', 'removed', 'taken_down', 'expired'] as const
 export type PhotoServerState = (typeof PHOTO_SERVER_STATES)[number]
 
-export type PhotoShown = 'waiting' | 'sending' | 'failed' | 'pending' | 'accepted' | 'rejected' | 'expired' | 'taken_down'
+export type PhotoShown = 'waiting' | 'sending' | 'failed' | 'pending' | 'shown' | 'accepted' | 'rejected' | 'expired' | 'taken_down'
 
 export interface PhotoWords {
   key: TextKey
@@ -77,6 +77,9 @@ export function photoStatus(row: PhotoStatusRow, o: { percent?: number; credit?:
   }
   // sent: the server's state decides; not yet known is waiting to be checked
   switch (row.serverState) {
+    // shown on the place before it is checked (decision I-92): the server says so for one sent under the new agreement
+    case 'shown':
+      return { shown: 'shown', word: words('photo.state.shown'), explain: words('photo.explain.shown', { name: o.credit ?? '' }) }
     case 'accepted':
       return { shown: 'accepted', word: words('photo.state.accepted'), explain: words('photo.explain.accepted', { name: o.credit ?? '' }) }
     case 'rejected': {

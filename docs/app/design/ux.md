@@ -1193,7 +1193,9 @@ state, its explanation and Remove. The same state words are used in My reports (
 | `state.expired` | Not checked in time |
 | `state.taken_down` | Taken down after a report |
 | `explain.waiting` | It will be sent when you're online. |
-| `explain.pending` | The person who looks after the map checks every photo before it's shown on the place. |
+| `explain.pending` | The person who looks after the map will check it before it's shown on the place. |
+| `state.shown` | Shown on the place, not yet checked |
+| `explain.shown` | Everyone can see it on this place, credited to {name}. The person who looks after the map will check it and may take it down. |
 | `explain.accepted` | Everyone can see it on this place, credited to {name}. |
 | `explain.rejected` | It wasn't used because {reason}. Only you can see this. |
 | `explain.failed` | The server couldn't use this photo: {reason}. |
@@ -1320,7 +1322,9 @@ comment's row in My reports (S-13). Words:
 | `state.expired` | Not checked in time |
 | `state.taken_down` | Taken down after a report |
 | `explain.waiting` | It will be sent when you're online. |
-| `explain.pending` | The person who looks after the map checks every comment before it's shown on the place. |
+| `explain.pending` | The person who looks after the map will check it before it's shown on the place. |
+| `state.shown` | Shown on the place, not yet checked |
+| `explain.shown` | Everyone can see it on this place, credited to {name}. The person who looks after the map will check it and may take it down. |
 | `explain.accepted` | Everyone can see it on this place, credited to {name}. |
 | `explain.rejected` | It wasn't used because {reason}. Only you can see this. |
 | `explain.expired` | Nobody checked it within 90 days. Only you can see this. |
@@ -1811,7 +1815,7 @@ what no longer fits and shows `log.cleared` once. Words:
 | `note.over` | {n} too many |
 | `note.warn` | The person who looks after the map reads your note. Don't include names, phone numbers or addresses. |
 | `photo.head` | Photos |
-| `photo.hint` | Add up to four photos of the place. They're checked before they're shown on it. |
+| `photo.hint` | Add up to four photos of the place. They're shown on it straight away and checked afterwards. |
 | `photo.take` | Take a photo |
 | `photo.choose` | Choose from your phone |
 | `photo.remove` | Remove this photo |
@@ -1891,8 +1895,8 @@ again when the photo rules change. The tap on "I agree" is the act of agreeing; 
 | key (prefix `photo_agree.`) | text |
 |---|---|
 | `title` | Before your first photo |
-| `check` | Every photo is checked by the person who looks after the map before it's shown on the place. If you share your visit, people with the link can see your photo straight away. |
-| `licence` | If your photo is used, everyone will see it on the place with your name, under the licence "Creative Commons Attribution-ShareAlike 4.0" (CC BY-SA 4.0). |
+| `check` | Your photo is shown on the place as soon as it's sent. The person who looks after the map checks it afterwards and takes down anything that breaks the rules. |
+| `licence` | Everyone will see your photo on the place with your name, under the licence "Creative Commons Attribution-ShareAlike 4.0" (CC BY-SA 4.0). |
 | `means` | Anyone can then copy and use it, even to make money, as long as they credit you and share what they make from it under the same licence. This can't be undone for copies already made. |
 | `remove` | You can remove your photo from Interesting Rocks at any time. |
 | `promise_head` | By sending a photo you confirm that: |
@@ -1906,7 +1910,7 @@ again when the photo rules change. The tap on "I agree" is the act of agreeing; 
 | `name_bad` | Use 2 to 40 letters, numbers or spaces, and no email or web address. |
 | `agree` | I agree |
 | `later` | Not now |
-| `changed` | The photo rules have changed. Please read them again before your next photo. |
+| `changed` | The photo rules have changed: photos now go on the place straight away and are checked afterwards. Please read them again before your next photo. |
 
 **Rules.**
 
@@ -3552,12 +3556,12 @@ comment.
 |---|---|
 | `title` | Add a comment |
 | `placeholder` | What it's like now, how to find it, what to look out for… |
-| `hint` | It's checked before it's shown on the place. Leave out names, phone numbers, and email or web addresses. |
+| `hint` | It's shown on the place straight away and checked afterwards. Leave out names, phone numbers, and email or web addresses. |
 | `left` | {n} left |
 | `over` | {n} too many |
 | `short` | Please write a bit more. |
-| `public` | If it's used, everyone will see it on this place with your name ({name}) and the date, under CC BY-SA 4.0. |
-| `saved` | Comment saved. It will be checked before it's shown on the place. |
+| `public` | Everyone will see it on this place with your name ({name}) and the date, under CC BY-SA 4.0. |
+| `saved` | Comment saved. It goes on the place once it's sent, and is checked afterwards. |
 | `saved_offline` | Comment saved. It will be sent when you have a connection. |
 | `discard_title` | Throw this comment away? |
 | `discard_body` | You haven't sent it yet. Your visit is saved either way. |
@@ -3576,8 +3580,8 @@ comment.
 | key (prefix `comment_agree.`) | text |
 |---|---|
 | `title` | Before your first comment |
-| `check` | Every comment is checked by the person who looks after the map before it's shown on the place. If you share your visit, people with the link can see your comment straight away. |
-| `licence` | If your comment is used, everyone will see it on the place with your name and the date, under the licence "Creative Commons Attribution-ShareAlike 4.0" (CC BY-SA 4.0). |
+| `check` | Your comment is shown on the place as soon as it's sent. It's checked afterwards, and anything that breaks the rules is taken down. |
+| `licence` | Everyone will see your comment on the place with your name and the date, under the licence "Creative Commons Attribution-ShareAlike 4.0" (CC BY-SA 4.0). |
 | `means` | Anyone can then copy and use it, as long as they credit you and share what they make from it under the same licence. This can't be undone for copies already made. |
 | `remove` | You can remove your comment from Interesting Rocks at any time. |
 | `promise_head` | By sending a comment you confirm that: |
@@ -3590,7 +3594,7 @@ comment.
 | `name_hint` | Shown with every comment and photo you send. Any name you like, but not your email address. |
 | `agree` | I agree |
 | `later` | Not now |
-| `changed` | The rules for comments have changed. Please read them again before your next comment. |
+| `changed` | The rules for comments have changed: comments now go on the place straight away and are checked afterwards. Please read them again before your next comment. |
 
 **Rules** (comments.md 1, 2.4 to 2.9 and 4.5).
 
@@ -4268,6 +4272,11 @@ server.md's.
 | `page.review.publish` | Publish |
 | `page.review.keep` | Keep private |
 | `page.review.mute` | Mute this author |
+| `page.review.live.shown` | People can already see this. |
+| `page.review.live.waiting` | Only the sender can see this until you accept it. |
+| `page.review.live.hidden` | Hidden after a report. People will see it again if you accept it. |
+| `page.review.live.reports_one` | Reported once: {reasons}. |
+| `page.review.live.reports_other` | Reported {n} times: {reasons}. |
 | `page.review.visit.who` | Visited {day} by {author}. |
 | `page.review.visit.who_band` | Visited {day} by {author}, {band}. |
 | `page.review.visit.source.camera` | Taken with the camera in the app. |

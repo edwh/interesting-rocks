@@ -7,6 +7,7 @@ package api
 import (
 	"context"
 	"errors"
+	"interestingrocks/internal/hiding"
 	"io"
 	"log/slog"
 	"net"
@@ -95,6 +96,8 @@ func New(o Options) (*Server, error) {
 	if o.Mailer == nil {
 		o.Mailer = mail.Unconfigured()
 	}
+	// The one exception to post-review: what was sent under the old words waits, unless SHOW_OLD_UNCHECKED (I-92).
+	hiding.SetKeepOldPromise(!o.Config.ShowOldUnchecked)
 	acc := &accounts.Store{DB: o.DB, Clock: o.Clock}
 	s := &Server{
 		Cfg: o.Config, DB: o.DB, Clock: o.Clock, Mail: o.Mailer, Accounts: acc, Secret: o.Secret, Version: o.Version,

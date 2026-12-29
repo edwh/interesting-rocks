@@ -80,7 +80,9 @@ func (s *Server) reviewCommentsJSON(w http.ResponseWriter, r *http.Request) {
 	out := make([]any, len(items))
 	places := s.placeChecker(r.Context())
 	for i, it := range items {
-		out[i] = s.reviewCommentItem(it, places)
+		m := s.reviewCommentItem(it, places)
+		m["shown"] = it.OwnState() == "shown" // everyone can see it already (decision I-92)
+		out[i] = m
 	}
 	var nextV any
 	if next != 0 {
@@ -174,6 +176,9 @@ func (s *Server) reviewCommentsPage(w http.ResponseWriter, r *http.Request) {
 			after = n // a cursor this server did not give: the first page
 		}
 		in.Queue, in.Next, in.Pending, err = comments.Queue(ctx, s.DB, after, commentPageSize)
+		if err == nil {
+			in.Open, err = openComments(ctx, s, in.Queue)
+		}
 	}
 	if err == nil {
 		in.Recent, err = comments.RecentDecisions(ctx, s.DB, s.Clock.Now(), acc.UserID)

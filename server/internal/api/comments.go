@@ -67,7 +67,7 @@ func (s *Server) writeComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := s.Clock.Now()
-	rec, fault := comments.ValidateRecord(raw, now, int64(s.Cfg.CommentAgreement))
+	rec, fault := comments.ValidateRecord(raw, now, int64(s.Cfg.CommentAgreementMin), int64(s.Cfg.CommentAgreement))
 	if fault != nil {
 		s.WriteError(w, r, commentFault(fault))
 		return

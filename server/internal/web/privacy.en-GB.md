@@ -130,11 +130,12 @@ public, and a public note cannot be taken back. Please leave out names, phone nu
 
 ## Photos you send
 
-The person who looks after the map checks every photo before it is shown on its place. Until then, and if it is not
-used, only you and that person can see it, unless you share the visit it belongs to (see Visits you share). Once
-accepted, it is shown to everyone with its place, along with the name you
-chose and the licence you agreed to (Creative Commons Attribution-ShareAlike 4.0), and anyone may copy it under that
-licence. Our server keeps two smaller copies of each photo, with everything else in the file removed, including any
+A photo you send is shown to everyone with its place as soon as it arrives, along with the name you chose and the
+licence you agreed to (Creative Commons Attribution-ShareAlike 4.0), and anyone may copy it under that licence. The
+person who looks after the map checks it afterwards, and takes it down if it breaks the rules. If you sent a photo from
+an older version of the app, whose rules said every photo would be checked before it was shown, it is still not shown
+until it has been accepted: until then, and if it is not used, only you and that person can see it, unless you share
+the visit it belongs to (see Visits you share). Our server keeps two smaller copies of each photo, with everything else in the file removed, including any
 position, date and camera details. It does not keep the original file your phone sent. Only the person who looks after
 the map sees where a photo was taken, on our review pages, as a distance and direction from the place's pin. It is
 never shown to other people or put on the map.
@@ -148,21 +149,23 @@ You can remove any of your photos in the app at any time. It disappears from the
 deleted from our server. We keep a record that it existed, without the picture or where it was taken, for 30 days, so
 that your other phones learn it has gone. A phone that had already downloaded the picture may go on showing it for up
 to an hour. Copies that other people made while it was on show, which the licence allows, are outside our control. If
-a photo is not used, it is deleted from our server as soon as that is decided; the app still shows you that you sent
+a photo is not used, it is taken off the place and deleted from our server as soon as that is decided; the app still shows you that you sent
 it and why it was not used. We hold your photos, and where they were taken, to show the places and keep the map
 accurate (our legitimate interest), and you choose each photo you send.
 
 Anyone using the app can report a photo. The report sends our server which photo it is, the reason chosen, any words
-typed and the phone's device id. The person who looks after the map reads it there, and it is deleted 180 days after
-a decision is made. Hiding someone's photos also hides their comments, and that choice is kept only on your phone.
+typed and the phone's device id. A photo nobody has checked yet is hidden from everyone as soon as someone signed in
+reports it, until the person who looks after the map decides. The report is read there, and it is deleted 180 days
+after a decision is made. Hiding someone's photos also hides their comments, and that choice is kept only on your phone.
 
 ## Comments you write
 
-The person who looks after the map checks every comment before it is shown on its place. Until then, and if it is not
-used, only you and that person can see it, unless you share the visit it belongs to (see Visits you share). The app goes
-on showing it to you, with the reason if it is not used, until you remove it. Once accepted, it is shown to everyone with its place, along with the name you chose, the day you wrote
-it and the licence you agreed to (Creative Commons Attribution-ShareAlike 4.0), and anyone may copy it under that
-licence. Please leave out names, addresses and anything else about other people. We hold your comments to show the
+A comment you write is shown to everyone with its place as soon as it arrives, along with the name you chose, the day
+you wrote it and the licence you agreed to (Creative Commons Attribution-ShareAlike 4.0), and anyone may copy it under
+that licence. The person who looks after the map checks it afterwards, and takes it down if it breaks the rules. If you
+sent a comment from an older version of the app, whose rules said every comment would be checked before it was shown,
+it is still not shown until it has been accepted: until then, and if it is not used, only you and that person can see it, unless you share the visit it belongs to (see
+Visits you share). The app goes on showing you each comment, with the reason if it is not used, until you remove it. Please leave out names, addresses and anything else about other people. We hold your comments to show the
 places and what people found there (our legitimate interest), and you choose each comment you send.
 
 You can remove any of your comments in the app at any time. It disappears from the place at once and its words are
@@ -171,8 +174,9 @@ learn it has gone. A phone that had the place open may go on showing it for a fe
 made while it was on show, which the licence allows, are outside our control.
 
 Anyone using the app can report a comment. The report sends our server which comment it is, the reason chosen, any
-words typed and the phone's device id. The person who looks after the map reads it there, and it is deleted 180 days
-after a decision is made. Hiding someone's photos also hides their comments, and that choice is kept only on your
+words typed and the phone's device id. A comment nobody has checked yet is hidden from everyone as soon as someone
+signed in reports it, until the person who looks after the map decides. The report is read there, and it is deleted
+180 days after a decision is made. Hiding someone's photos also hides their comments, and that choice is kept only on your
 phone.
 
 ## Visits you share
@@ -182,7 +186,8 @@ shows the place, the day, the photo you chose, your comment, the name you chose 
 found the place in if your report gives one. Anyone who has the address can see the page, and they can pass it on. No page
 of ours lists the visits people share, and we ask search engines to leave them out.
 
-Your photo and comment show on that page straight away, before the person who looks after the map has checked them. If one
+Your photo and comment show on that page straight away, before the person who looks after the map has checked them,
+whichever version of the app you sent them from. If one
 is not used, or you remove it, it goes from the page at once. When you post the address on a site such as Facebook, that
 site makes its own copy of the picture and the title, which is outside our control.
 
@@ -237,4 +242,4 @@ visit logs you kept for later, and the words, positions and credit name of the p
 
 ## Changes to this notice
 
-This version is dated 28 December 2026. The privacy page of our website always has the latest version.
+This version is dated 29 December 2026. The privacy page of our website always has the latest version.

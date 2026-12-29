@@ -17,7 +17,7 @@ const row = (state: string, over: Partial<{ serverState: string | null; reason: 
 describe('what a person is told about their own photo (photos.md section 2 step 7)', () => {
   it('CU-PHOTO-03 every local state and every server state has its status word; removed ones are not shown [REQ-22]', () => {
     expect(PHOTO_LOCAL_STATES).toEqual(['waiting', 'sending', 'sent', 'failed', 'removing', 'removed'])
-    expect(PHOTO_SERVER_STATES).toEqual(['pending', 'accepted', 'rejected', 'removed', 'taken_down', 'expired'])
+    expect(PHOTO_SERVER_STATES).toEqual(['pending', 'shown', 'accepted', 'rejected', 'removed', 'taken_down', 'expired'])
     expect(photoStatus(row('waiting'))).toEqual({ shown: 'waiting', word: { key: 'photo.state.waiting', params: {} }, explain: { key: 'photo.explain.waiting', params: {} } })
     expect(photoStatus(row('sending'), { percent: 41.6 })).toMatchObject({ shown: 'sending', word: { key: 'photo.state.sending', params: { percent: 41 } } })
     expect(photoStatus(row('sending'))).toMatchObject({ word: { params: { percent: 0 } } })
@@ -30,6 +30,12 @@ describe('what a person is told about their own photo (photos.md section 2 step 
       shown: 'accepted',
       word: { key: 'photo.state.accepted', params: {} },
       explain: { key: 'photo.explain.accepted', params: { name: 'Jo Bloggs' } },
+    })
+    // shown before it is checked (decision I-92)
+    expect(photoStatus(row('sent', { serverState: 'shown' }), { credit: 'Jo Bloggs' })).toEqual({
+      shown: 'shown',
+      word: { key: 'photo.state.shown', params: {} },
+      explain: { key: 'photo.explain.shown', params: { name: 'Jo Bloggs' } },
     })
     expect(photoStatus(row('sent', { serverState: 'expired' }))).toMatchObject({ shown: 'expired', word: { key: 'photo.state.expired' } })
     expect(photoStatus(row('sent', { serverState: 'taken_down' }))).toMatchObject({ shown: 'taken_down', word: { key: 'photo.state.taken_down' } })
@@ -65,7 +71,7 @@ describe('what a person is told about their own photo (photos.md section 2 step 
   })
 
   it('CU-PHOTO-03 the agreement is asked for before the first photo and again when its version rises; it records version, time and name [REQ-22]', () => {
-    expect(PHOTO_AGREEMENT_VERSION).toBe(1)
+    expect(PHOTO_AGREEMENT_VERSION).toBe(2) // version 2: shown at once, checked afterwards (decision I-92)
     expect(needsAgreement(null, 'sync-a')).toBe(true)
     expect(needsAgreement(undefined, 'sync-a')).toBe(true)
     expect(needsAgreement('yes', 'sync-a')).toBe(true)

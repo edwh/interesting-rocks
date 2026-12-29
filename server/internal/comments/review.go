@@ -228,6 +228,9 @@ func Decide(ctx context.Context, db *store.DB, now time.Time, reviewerID int64, 
 				return &DecisionError{ErrCodeNotPending}
 			}
 			exec(`UPDATE comments SET state = 'accepted', reason = NULL, decided_at = ?, decided_by = ? WHERE seq = ?`, at, reviewerID, old.Seq)
+			// One shown before review may have been reported (decision I-92): accepting it answers the reports the
+			// reviewer was shown, as a keep does; later ones stay open.
+			exec(`UPDATE comment_flags SET state = 'kept', decided_at = ? WHERE comment_seq = ? AND state = 'open' AND (? = 0 OR seq <= ?)`, at, old.Seq, seen, seen)
 		case "reject":
 			if !slices.Contains(RejectReasons, reason) {
 				return &DecisionError{ErrCodeBadReason}

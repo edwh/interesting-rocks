@@ -68,14 +68,21 @@ const (
 		WHERE p.state = 'accepted' AND f.state = 'kept' AND f.decided_at >= ? GROUP BY p.seq
 		ORDER BY 31 DESC LIMIT 50`
 	qWithFiles = `SELECT key FROM photos WHERE state IN ('pending','accepted')`
-	qStale     = `SELECT key FROM photos WHERE state = 'pending' AND created_at < ?`
 )
+
+// qStale are the photos that waited too long: never one that is shown before review (decision I-92), which must not
+// vanish because nobody looked at it.
+func notShown() string { return `NOT ` + hiding.Photos.Live("photos") }
+
+func qStale() string {
+	return `SELECT key FROM photos WHERE state = 'pending' AND created_at < ? AND ` + notShown()
+}
 
 func init() {
 	for name, q := range map[string]string{
 		"photo.queue": qQueue, "photo.count_queue": qCountQueue, "photo.flagged": qFlagged, "photo.flag_notes": qFlagNotes,
 		"photo.count_flags": qCountFlags, "photo.last_keep": qLastKeep, "photo.open_flags": qOpenFlags, "photo.recent": qRecent,
-		"photo.with_files": qWithFiles, "photo.stale": qStale,
+		"photo.with_files": qWithFiles, "photo.stale": qStale(),
 	} {
 		store.RegisterQuery(name, q)
 	}
@@ -246,7 +253,7 @@ const clearSQL = `pos_lat5 = NULL, pos_lon5 = NULL, pos_acc_m = NULL, pos_from =
 
 // Decide applies one reviewer's decision to the photo of key, in one transaction (E37):
 //
-//   - accept: pending to accepted.
+//   - accept: pending to accepted; open reports up to seen (a photo shown before review, decision I-92) are kept.
 //   - reject: pending to rejected, with a reason of RejectReasons; position and files go.
 //   - keep: an accepted photo's open reports are answered "kept" and it is shown again.
 //   - take_down: accepted to taken_down; its open reports are answered so; position and files go.
@@ -283,6 +290,9 @@ func Decide(ctx context.Context, db *store.DB, now time.Time, reviewerID int64, 
 				return &DecisionError{ErrCodeNotPending}
 			}
 			exec(`UPDATE photos SET state = 'accepted', reason = NULL, decided_at = ?, decided_by = ? WHERE seq = ?`, at, reviewerID, old.Seq)
+			// One shown before review may have been reported (decision I-92): accepting it answers the reports the
+			// reviewer was shown, as a keep does; later ones stay open.
+			exec(`UPDATE photo_flags SET state = 'kept', decided_at = ? WHERE photo_seq = ? AND state = 'open' AND (? = 0 OR seq <= ?)`, at, old.Seq, seen, seen)
 		case "reject":
 			if !slices.Contains(RejectReasons, reason) {
 				return &DecisionError{ErrCodeBadReason}
@@ -344,7 +354,7 @@ func Decide(ctx context.Context, db *store.DB, now time.Time, reviewerID int64, 
 // the time of the prune), in one transaction, and returns their keys so the caller deletes their files after it.
 func ExpirePending(ctx context.Context, db *store.DB, now time.Time) (keys []string, err error) {
 	err = db.Tx(ctx, func(tx *sql.Tx) error {
-		rows, e := tx.QueryContext(ctx, qStale, now.Add(-PendingKept).Unix())
+		rows, e := tx.QueryContext(ctx, qStale(), now.Add(-PendingKept).Unix())
 		if e != nil {
 			return e
 		}
@@ -360,7 +370,7 @@ func ExpirePending(ctx context.Context, db *store.DB, now time.Time) (keys []str
 		if e := rows.Err(); e != nil {
 			return e
 		}
-		_, e = tx.ExecContext(ctx, `UPDATE photos SET state = 'expired', `+clearSQL+`, decided_at = ? WHERE state = 'pending' AND created_at < ?`,
+		_, e = tx.ExecContext(ctx, `UPDATE photos SET state = 'expired', `+clearSQL+`, decided_at = ? WHERE state = 'pending' AND created_at < ? AND `+notShown(),
 			now.Unix(), now.Add(-PendingKept).Unix())
 		return e
 	})

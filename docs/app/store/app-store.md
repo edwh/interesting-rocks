@@ -639,3 +639,22 @@ by itself after approval. What changed on the page:
 - What's New covers everything since 0.8.0, the version people have: the Society's records, the seven layers of 0.10.0, Hide, and
   the one Directions button;
 - the review notes say that the Society's records are used with its written permission and credited on each record.
+
+## 21. Photos and comments shown before they are checked (decision I-92), written 29 December 2026: what to change before the build that has it goes to review
+
+Nothing is entered yet. These sentences given to Apple stop being true once a build with post-review is public; each
+is to be replaced, in the next submission, by the text after it. History above is left as it was.
+
+- Review notes (section 5, VISITS, PHOTOS, COMMENTS): "The owner checks every photo and comment before it is shown on
+  a place; until then only its sender sees it there, marked "Waiting to be checked"." Replace with: "A photo or comment
+  is shown on its place as soon as it is sent and checked by the owner afterwards; the first report from a signed-in
+  account hides it until he decides; a comment holding a phone number or an address comes first in his list.
+  Its sender sees it marked "Shown on the place, not yet checked"."
+- Age rating and Guideline 1.2 (sections 13, 15 and 16, the same words in each): "every photo is checked before it
+  is shown", "Every photo, place and comment is still checked by a person before anyone else sees it", "filtering
+  before anything is public (the review pages)". Replace with: "Places, map corrections and notes are checked by a
+  person before anyone else sees them. Photos and comments are shown at once and checked by a person afterwards;
+  filtering: the server puts comments with contact details first for the owner, and one report from a signed-in account hides an
+  unchecked photo or comment until the owner decides; reporting and hiding a person as before."
+- Section 15's review note: "Comments from visitors are checked before anyone sees them." Replace with: "Comments
+  from visitors are checked by a person, and anyone can report one."

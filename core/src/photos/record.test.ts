@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { readFixture } from '../api/fixtures.testkit'
 import { sha256Hex, sha256HexOfBytes } from '../reports/sha256'
-import { PHOTO_AGREEMENT_VERSION, PHOTO_LICENCE, PHOTO_MAX_BYTES, buildPhotoRecord, photoRecordText, validatePhotoRecord } from './record'
+import { PHOTO_AGREEMENT_OLDEST, PHOTO_AGREEMENT_VERSION, PHOTO_LICENCE, PHOTO_MAX_BYTES, buildPhotoRecord, photoRecordText, validatePhotoRecord } from './record'
 
 interface Fixtures {
   nowMs: number
   agreementVersion: number
+  agreementOldest: number
   base: Record<string, unknown>
   valid: { name: string; change: Record<string, unknown>; normalised: Record<string, unknown> }[]
   invalid: { name: string; change?: Record<string, unknown>; record?: unknown; status: number; error: string; field: string; reason: string }[]
@@ -24,6 +25,7 @@ function apply(change: Record<string, unknown> | undefined): Record<string, unkn
 describe('photo records against the shared fixtures (core/fixtures/photos/records.json)', () => {
   it('CU-PHOTO-01 every valid record is accepted and normalised as the fixture says, every invalid one gets its status, error, field and reason; the builder agrees [REQ-22]', () => {
     expect(fx.agreementVersion).toBe(PHOTO_AGREEMENT_VERSION)
+    expect(fx.agreementOldest).toBe(PHOTO_AGREEMENT_OLDEST)
     expect(fx.valid.length).toBeGreaterThanOrEqual(5)
     expect(fx.invalid.length).toBeGreaterThanOrEqual(40)
     for (const c of fx.valid) {
@@ -61,7 +63,7 @@ describe('photo records against the shared fixtures (core/fixtures/photos/record
     expect('pos' in built.record).toBe(false)
     // keys in code-point order, no spaces: the same record always gives the same text
     const text = photoRecordText(built.record)
-    expect(text.startsWith('{"agreement":{"atMs":1796727000000,"version":1},"bytes":2048,"credit":"Jo Bloggs"')).toBe(true)
+    expect(text.startsWith('{"agreement":{"atMs":1796727000000,"version":2},"bytes":2048,"credit":"Jo Bloggs"')).toBe(true)
     expect(photoRecordText(JSON.parse(text))).toBe(text)
     const tooBig = buildPhotoRecord({ ...built.record, pos: null, sha256: built.record.sha256, bytes: PHOTO_MAX_BYTES + 1 }, { nowMs: fx.nowMs })
     expect(tooBig).toMatchObject({ ok: false, field: 'bytes', reason: 'out_of_range' })

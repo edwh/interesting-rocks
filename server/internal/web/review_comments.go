@@ -3,12 +3,14 @@ package web
 import (
 	"html/template"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
 	"interestingrocks/internal/comments"
+	"interestingrocks/internal/hiding"
 	"interestingrocks/internal/placecheck"
 	"interestingrocks/internal/reports"
 	"interestingrocks/internal/webtext"
@@ -29,6 +31,7 @@ type CommentCard struct {
 	Reasons                         []ReviewOption // the choices of "Do not use"; none on the Reported tab
 
 	meta, place, day string // what the review page's visit card compares with its own line (decision I-90)
+	flagged          bool   // the server's checks found a web or email address or a phone number in it
 }
 
 // CommentRecent is a decision that can still be undone.
@@ -60,6 +63,7 @@ type CommentPageInput struct {
 	Recent     []comments.Recent
 	Handle     func(userID int64) string // the review handle of a writer
 	Places     *placecheck.Checker       // our own places data (decision I-80); nil or one without a database: none
+	Open       map[int64]hiding.Open     // the open reports of the queue's comments, by number (decision I-92)
 }
 
 func ct(key string) string { return webtext.Get("page.review.comment." + key) }
@@ -105,7 +109,9 @@ func commentCard(it comments.Item, handle func(int64) string, places *placecheck
 		for i, f := range names {
 			words[i] = rt("flag." + f)
 		}
-		c.Lines = append(c.Lines, webtext.Format("page.review.flags", "flags", strings.Join(words, ", ")))
+		// first, so that the reviewer sees at once why it stands at the top (decision I-92)
+		c.Lines = append([]string{webtext.Format("page.review.flags", "flags", strings.Join(words, ", "))}, c.Lines...)
+		c.flagged = true
 	}
 	return c
 }
@@ -146,6 +152,9 @@ func BuildCommentPage(in CommentPageInput) CommentPage {
 			p.Cards = append(p.Cards, c)
 		}
 	} else {
+		// Comments the server's checks flagged are shown at once like any other, so they come first on the page:
+		// the reviewer sees them soonest (decision I-92).
+		slices.SortStableFunc(in.Queue, func(a, b comments.Item) int { return cmpBool(b.Flags != 0, a.Flags != 0) })
 		p.Counts = webtext.Plural("page.review.comment.counts", in.Pending)
 		if len(in.Queue) == 0 {
 			p.Empty = ct("empty")
@@ -156,6 +165,9 @@ func BuildCommentPage(in CommentPageInput) CommentPage {
 		}
 		for _, it := range in.Queue {
 			c := commentCard(it, in.Handle, in.Places)
+			open := in.Open[it.Seq]
+			c.Lines = append(liveLines(hiding.Comments.ShownUnchecked(it.Agreement), it.Hidden, open, func(r string) string { return ct("flag." + r) }), c.Lines...)
+			c.Seen = open.Seen
 			c.Buttons = []ReviewButton{{"accept", ct("accept")}, {"reject", ct("reject")}}
 			c.Reasons = []ReviewOption{{Value: "", Label: ct("no_reason"), Selected: true}}
 			for _, r := range comments.RejectReasons {
@@ -267,4 +279,15 @@ func RenderCommentPage(w http.ResponseWriter, p CommentPage) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
 	_ = commentTpl.Execute(w, p)
+}
+
+// cmpBool orders false before true.
+func cmpBool(a, b bool) int {
+	switch {
+	case a == b:
+		return 0
+	case a:
+		return 1
+	}
+	return -1
 }

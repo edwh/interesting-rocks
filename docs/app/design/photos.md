@@ -209,7 +209,7 @@ that keeps files.
 
 | # | Method and path | Who | What |
 |---|---|---|---|
-| E29 | `POST /v1/photos` | account | `multipart/form-data`, the part `record` (JSON, at most 4 KB) first, then `file` (JPEG, at most 8 MB). Record: `{ v: 1, id, place: {id, layer, name, pos}, report?, takenDay, source, pos?, credit, licence: "CC-BY-SA-4.0", agreement: {version, atMs}, sha256, bytes }`. The record is checked before the file is read: rules of the report model for `id`, `place` and `takenDay`; `credit` 2 to 40 characters, letters, digits, spaces and `.-'`, no `@`, no `://`; `agreement.version` must be the current one (`PHOTO_AGREEMENT`, 1), else 422 `agreement_outdated`. A stored `(user, id)` with the same `sha256`: 200 with the stored item, the rest of the body is not read; different: 409 `id_conflict`. Then limits, the file (section 4), the copies, one transaction. 201 `{ photo: { id, key, state, ... } }` in the E30 item shape. Read deadline 120 s for this route only (`SetReadDeadline`), not the 10 s body rule. Errors: 400, 401, 403, 409 (`id_conflict`, `photo_limit`), 413, 415, 422 (`invalid`, `bad_image`, `agreement_outdated`), 426, 429, 503 (`photos_full`, Retry-After 21600). |
+| E29 | `POST /v1/photos` | account | `multipart/form-data`, the part `record` (JSON, at most 4 KB) first, then `file` (JPEG, at most 8 MB). Record: `{ v: 1, id, place: {id, layer, name, pos}, report?, takenDay, source, pos?, credit, licence: "CC-BY-SA-4.0", agreement: {version, atMs}, sha256, bytes }`. The record is checked before the file is read: rules of the report model for `id`, `place` and `takenDay`; `credit` 2 to 40 characters, letters, digits, spaces and `.-'`, no `@`, no `://`; `agreement.version` must be from `PHOTO_AGREEMENT_MIN` (1) to `PHOTO_AGREEMENT` (2), else 422 `agreement_outdated`; the version is kept on the row and decides whether the photo is shown before review (decision I-92). A stored `(user, id)` with the same `sha256`: 200 with the stored item, the rest of the body is not read; different: 409 `id_conflict`. Then limits, the file (section 4), the copies, one transaction. 201 `{ photo: { id, key, state, ... } }` in the E30 item shape. Read deadline 120 s for this route only (`SetReadDeadline`), not the 10 s body rule. Errors: 400, 401, 403, 409 (`id_conflict`, `photo_limit`), 413, 415, 422 (`invalid`, `bad_image`, `agreement_outdated`), 426, 429, 503 (`photos_full`, Retry-After 21600). |
 | E30 | `GET /v1/me/photos?cursor=&limit=&place=` | account | Own photos in every state, newest first: `{ id, key, placeId, report, takenDay, state, reason, pos, credit, createdDay, decidedDay, w, h, url? }`; `url` only when accepted. |
 | E31 | `GET /v1/me/photos/{id}/image?size=t|d` | account | The author's own copy in `pending` or `accepted`; `Cache-Control: private, no-store`. Others' ids: 404. |
 | E32 | `DELETE /v1/photos/{id}` | account | The author removes it: state `removed`, position cleared, files deleted after commit; idempotent, 200; unknown: 404 (the phone treats it as done only after reading E03 again and finding `features.photos` on: with the feature off the route is missing and also answers 404, so the removal is kept and sent again; decision I-79). The phone sends queued removals before anything new, so a send that keeps failing never holds one back. |
@@ -226,7 +226,13 @@ is ready and the owner can switch photos off without a release.
 
 ### 6.3 States
 
-`pending` (on upload) to `accepted` or `rejected` (E37) or `expired` (90 days undecided, by the prune); `accepted` to
+Who sees a photo (decision I-92): one `accepted`, or one `pending` sent under agreement 2 or later, is shown to everyone
+on its place (unless hidden by reports, or of a muted or store-reviewer account); one `pending` under agreement 1 is seen
+only by its author and the reviewer (unless `SHOW_OLD_UNCHECKED`). The author's E30 item says `shown` for a pending photo everyone can see. The first
+report from a signed-in account hides an unchecked shown photo; Accept keeps the reports up to `seen`.
+
+`pending` (on upload) to `accepted` or `rejected` (E37) or `expired` (90 days undecided, by the prune, and only if it is
+not shown); `accepted` to
 `taken_down` (E37 on a flag) or back to `pending` (undo, 24 h); any state to `removed` (E32). `rejected`, `expired`,
 `taken_down` and `removed` have no files and no position; `removed` has no credit name either (11 December 2026). Rows
 `removed` are deleted 30 days later (other phones learn of the removal meanwhile); the others stay for the account's life so the author still sees them, and go with it.

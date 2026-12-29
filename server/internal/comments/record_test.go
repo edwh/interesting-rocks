@@ -19,6 +19,7 @@ import (
 type recordFixtures struct {
 	NowMs     int64                      `json:"nowMs"`
 	Agreement int64                      `json:"agreementVersion"`
+	Oldest    int64                      `json:"agreementOldest"`
 	Base      map[string]json.RawMessage `json:"base"`
 	Valid     []recordCase               `json:"valid"`
 	Invalid   []recordCase               `json:"invalid"`
@@ -66,7 +67,7 @@ func TestRecord(t *testing.T) {
 
 	t.Run("SV-COMMENT-03 every valid record of core/fixtures/comments/records.json is accepted with its canonical form, SHA-256 and text flags [REQ-22]", func(t *testing.T) {
 		for _, c := range fx.Valid {
-			r, f := comments.ValidateRecord(fx.build(c), now, fx.Agreement)
+			r, f := comments.ValidateRecord(fx.build(c), now, fx.Oldest, fx.Agreement)
 			if f != nil {
 				t.Errorf("%s: refused %+v", c.Name, *f)
 				continue
@@ -86,7 +87,7 @@ func TestRecord(t *testing.T) {
 
 	t.Run("SV-COMMENT-03 every invalid record is refused with exactly its status, error, field and reason: text length, a letter or digit, control and direction characters, line feeds, place, day, credit, licence, outdated agreement [REQ-22]", func(t *testing.T) {
 		for _, c := range fx.Invalid {
-			r, f := comments.ValidateRecord(fx.build(c), now, fx.Agreement)
+			r, f := comments.ValidateRecord(fx.build(c), now, fx.Oldest, fx.Agreement)
 			if f == nil {
 				t.Errorf("%s: accepted as %s", c.Name, r.Canonical)
 				continue
