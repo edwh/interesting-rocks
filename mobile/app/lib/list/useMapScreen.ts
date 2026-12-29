@@ -26,7 +26,7 @@ import { useUiStore } from '~/stores/ui'
 import { useBrowseStore } from './browse'
 import type { MapCommands } from './browse'
 import { useDataAccess } from './dataAccess'
-import { awayLong, LAST_USE_KEY, movedOn, readLastUse } from './freshStart'
+import { awayLong, movedOn } from './freshStart'
 import type { LastUse } from './freshStart'
 import { LocateFlow } from './locateFlow'
 import { locateChip, locateState } from './locate'
@@ -45,11 +45,13 @@ export interface MapMoveEvent {
 
 /** The in-view count follows the map this long after it stops. */
 const COUNT_FOLLOW_MS = 250
+/** A position older than this does not say where the person is when they open the app. */
+const OLD_FIX_MS = 120_000
 /** The "Which place?" sheet shows this many rows (ux.md D-UX-18); the map gives up to 20. */
 const CHOOSER_ROWS = 8
 
 export function useMapScreen() {
-  const { clock, log, config, haptics, prefs, appLife } = useServices()
+  const { clock, log, config, haptics, appLife } = useServices()
   const ui = useUiStore()
   const adHolds = useAdHoldsStore()
   const filters = useFiltersStore()
@@ -270,23 +272,21 @@ export function useMapScreen() {
   watch(() => location.watchedFromStart, (on) => on && locateFlow.armStart(), { immediate: true })
   // After the map has been told of the fix (MapView's watcher runs first), so the move to it is held to the coarse
   // tiles (I-18).
-  watch(
-    () => location.fix,
-    () => {
-      checkMoved()
-      locateFlow.onFix()
-    },
-    { flush: 'post' },
-  )
+  // Not before the filters are read and an old search is forgotten: whether the map may move to the person hangs on both
+  // (`start` below calls it again).
+  function fixArrived(): void {
+    if (!filters.loaded) return
+    // A phone may first give the position it remembers, from wherever it was last: only a tap takes that.
+    if (!locateFlow.awaitingFix && location.fix !== null && clock.now() - location.fix.atMs > OLD_FIX_MS) return
+    checkMoved()
+    locateFlow.onFix()
+  }
+  watch(() => location.fix, fixArrived, { flush: 'post' })
 
   // ---- coming back after a while: no old search, and the map on the person (I-86) --------------------------------
 
   /** The use before this one, until the first position says whether the person has moved on since. */
-  let before: LastUse | null = null
-  function noteUse(): void {
-    const f = location.fix
-    void prefs.set(LAST_USE_KEY, f === null ? { at: clock.now() } : { at: clock.now(), ll: [f.lat, f.lon] }).catch(() => undefined)
-  }
+  let before: { last: LastUse; opened: number } | null = null
   function startAfresh(): void {
     before = null
     filters.forgetSearch()
@@ -299,29 +299,28 @@ export function useMapScreen() {
   function checkMoved(): void {
     const f = location.fix
     if (before === null || f === null) return
-    const last = before
+    const { last, opened } = before
     before = null
     const n = filters.filters.near
     const searching = n.mode === 'place' || filters.searchText !== ''
-    if (searching && idle() && movedOn(last, openedAt, [f.lat, f.lon], n.mode === 'place' ? (n.ll ?? null) : null)) startAfresh()
+    if (searching && idle() && movedOn(last, opened, [f.lat, f.lon], n.mode === 'place' ? (n.ll ?? null) : null)) startAfresh()
   }
-  let openedAt = clock.now()
   let away: LastUse | null = null
   onBeforeUnmount(
     appLife.onBackground(() => {
       const f = location.fix
       away = f === null ? { at: clock.now() } : { at: clock.now(), ll: [f.lat, f.lon] }
-      noteUse()
+      filters.noteUse(f === null ? null : [f.lat, f.lon])
     }),
   )
   onBeforeUnmount(
     appLife.onForeground(() => {
-      openedAt = clock.now()
+      const opened = clock.now()
       const last = away
       away = null
       if (last === null || !idle()) return
-      if (!awayLong(last, openedAt)) {
-        before = last
+      if (!awayLong(last, opened)) {
+        before = { last, opened }
         return
       }
       for (const l of [...ui.layers]) ui.closeLayer(l.kind)
@@ -442,16 +441,10 @@ export function useMapScreen() {
     start: async () => {
       // Read once, by start-up. Reading again whenever the map screen is shown would put back what was stored and wipe
       // what was chosen since (Want to visit only from Your places, My location as the start point).
-      if (!filters.loaded) {
-        await filters.load()
-        const last = readLastUse(await prefs.get<unknown>(LAST_USE_KEY, null))
-        openedAt = clock.now()
-        if (awayLong(last, openedAt)) filters.forgetSearch()
-        else before = last
-        noteUse()
-      }
+      if (!filters.loaded) await filters.load()
+      before = filters.takeLastUse() ?? before
       near.showRestored()
-      checkMoved()
+      fixArrived()
     },
   }
 }

@@ -22,6 +22,8 @@ import type { FilterLayer, Filters, GroupCode, LayerGroup, NearArea } from '@roc
 import type { AccessKey } from '@rocks/core/places'
 import type { DistanceUnit, LatLon } from '@rocks/core/geo'
 import { useServices } from '~/composables/useServices'
+import { awayLong, LAST_USE_KEY, readLastUse } from '~/lib/list/freshStart'
+import type { LastUse } from '~/lib/list/freshStart'
 import { useUiStore } from './ui'
 
 export const FILTERS_KEY = 'ir.filters.v1'
@@ -38,7 +40,7 @@ export interface NearPlace {
 }
 
 export const useFiltersStore = defineStore('filters', () => {
-  const { prefs } = useServices()
+  const { prefs, clock } = useServices()
   const ui = useUiStore()
 
   const filters = ref<Filters>(defaultFilters())
@@ -71,8 +73,27 @@ export const useFiltersStore = defineStore('filters', () => {
     return writing
   }
 
+  /** The use of the app before this one, when it was not so long ago that the search was forgotten at once (I-86). */
+  let before: { last: LastUse; opened: number } | null = null
+  /** Gives it once: the map screen asks, and judges by the first position whether the person has moved on. */
+  function takeLastUse(): { last: LastUse; opened: number } | null {
+    const b = before
+    before = null
+    return b
+  }
+  function noteUse(ll: LatLon | null): void {
+    void prefs.set(LAST_USE_KEY, ll === null ? { at: clock.now() } : { at: clock.now(), ll: [ll[0], ll[1]] }).catch(() => undefined)
+  }
+
   async function load(): Promise<void> {
-    filters.value = readFilters(await prefs.get<unknown>(FILTERS_KEY, null))
+    const last = readLastUse(await prefs.get<unknown>(LAST_USE_KEY, null).catch(() => null))
+    const opened = clock.now()
+    const stored = readFilters(await prefs.get<unknown>(FILTERS_KEY, null))
+    // Opened again after hours: the town searched for then is not what is wanted now, and must not be seen even for a moment.
+    if (awayLong(last, opened) && stored.near.mode !== 'off') change({ ...stored, near: { mode: 'off', stepIndex: stored.near.stepIndex } })
+    else filters.value = stored
+    before = last === null || awayLong(last, opened) ? null : { last, opened }
+    noteUse(null)
     const open = await prefs.get<unknown>(GROUPS_KEY, null)
     const next: Record<string, boolean> = {}
     if (typeof open === 'object' && open !== null && !Array.isArray(open)) {
@@ -221,7 +242,7 @@ export const useFiltersStore = defineStore('filters', () => {
 
   return {
     filters, loaded, searchText, searchScope, groupOpen, badge, hasNear,
-    load, settled, layerOn, setLayer, setAllLayers: setAllLayersOn, layerOffFromList, summary, groupCounts,
+    load, settled, takeLastUse, noteUse, layerOn, setLayer, setAllLayers: setAllLayersOn, layerOffFromList, summary, groupCounts,
     isGroupOpen, foldGroup, setHighlights, setHideVisited, setWantedOnly, setVisitedOnly, forgetSearch, setAccess, reset,
     setNearMe, setNearPlace, setStep, clearNear, moveNearTo, nearArea, setSearch, setScope,
   }

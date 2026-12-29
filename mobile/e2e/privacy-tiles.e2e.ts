@@ -62,9 +62,9 @@ test.describe('privacy: map tiles and the position', () => {
     expect(Math.max(...tileZooms(net.answered))).toBeLessThanOrEqual(FOLLOW_CAP)
     expect(Math.min(...tileZooms(net.answered))).toBeGreaterThanOrEqual(10)
 
-    // The person walks on, about 2 km: the map follows and still asks for nothing finer.
+    // The person travels on, about 8 km, past the coarse tiles already here: the map follows and still asks for nothing finer.
     net.answered.length = 0
-    const next = { latitude: 54.9852, longitude: -1.5904, accuracy: 12 }
+    const next = { latitude: 55.0432, longitude: -1.5904, accuracy: 12 }
     await context.setGeolocation(next)
     await expect
       .poll(async () => {

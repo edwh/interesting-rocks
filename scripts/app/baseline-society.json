@@ -1,11 +1,11 @@
 {
-  "aliases": 5640,
-  "dataVersion": "2026-12-28.6.ec32f245",
-  "duplicatePairs": 907,
+  "aliases": 5642,
+  "dataVersion": "2026-12-29.6.68835bad",
+  "duplicatePairs": 906,
   "layers": {
     "artwork": {
       "places": 10652,
-      "tier1": 2247
+      "tier1": 2249
     },
     "benches": {
       "places": 39598,
@@ -47,6 +47,10 @@
       "places": 204,
       "tier1": 204
     },
+    "hillforts": {
+      "places": 3392,
+      "tier1": 777
+    },
     "landart": {
       "places": 43,
       "tier1": 43
@@ -68,16 +72,16 @@
       "tier1": 672
     },
     "museums": {
-      "places": 4187,
-      "tier1": 2166
+      "places": 4186,
+      "tier1": 2165
     },
     "plaques": {
       "places": 21010,
       "tier1": 12846
     },
     "prehistoric": {
-      "places": 1270,
-      "tier1": 449
+      "places": 1268,
+      "tier1": 448
     },
     "rocks": {
       "places": 3010,
@@ -100,8 +104,8 @@
       "tier1": 284
     },
     "warmemorials": {
-      "places": 9832,
-      "tier1": 5244
+      "places": 9833,
+      "tier1": 5249
     },
     "waysidecrosses": {
       "places": 1917,
@@ -116,6 +120,6 @@
       "tier1": 237
     }
   },
-  "places": 245148,
+  "places": 248538,
   "unstableIds": 408
 }

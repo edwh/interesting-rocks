@@ -55,7 +55,7 @@ test.describe('Locate: zoom to me', () => {
     await centredOn(HERE.latitude + 0.003, HERE.longitude)
     // the person looks closer with the map's own button: still following, at their zoom
     await testid(page, 'map-zoom-in').click()
-    await expect.poll(async () => (await view(page)).zoom).toBeGreaterThanOrEqual(16)
+    await expect.poll(async () => (await view(page)).zoom).toBe(15)
     const zoomed = (await view(page)).zoom
     await expect(button).toHaveClass(/locate-following/)
     await context.setGeolocation({ ...HERE, latitude: HERE.latitude + 0.006 })
@@ -182,14 +182,13 @@ test.describe('Locate: zoom to me', () => {
     expect(await offPr3()).toBeLessThan(0.05)
   })
 
+  /** What the next start finds: a town searched for, and when the app was last in use (the page would note its own). */
   const saved = (page: Page, o: { town: string; ll: [number, number]; ago: number }) =>
-    page.evaluate(([town, ll, ago]) => {
+    page.addInitScript(([town, ll, ago]) => {
       const key = 'CapacitorStorage.ir.filters.v1'
       const f = JSON.parse(localStorage.getItem(key) ?? '{}')
       localStorage.setItem(key, JSON.stringify({ ...f, v: 1, near: { mode: 'place', placeLabel: town, ll, stepIndex: 1 } }))
-      // the page notes its own last use as it goes: this one is what the next start reads
-      addEventListener('pagehide', () => localStorage.setItem('CapacitorStorage.ir.use.v1', JSON.stringify({ at: Date.now() - (ago as number) })))
-      document.addEventListener('visibilitychange', () => localStorage.setItem('CapacitorStorage.ir.use.v1', JSON.stringify({ at: Date.now() - (ago as number) })))
+      localStorage.setItem('CapacitorStorage.ir.use.v1', JSON.stringify({ at: Date.now() - (ago as number) }))
     }, [o.town, o.ll, o.ago] as const)
 
   test('BE-FRESH-01 opened again after hours, the app has forgotten the town searched for and shows where the person is; after minutes it keeps the search and its place [REQ-04][REQ-06]', async ({ page, context }) => {
@@ -202,14 +201,51 @@ test.describe('Locate: zoom to me', () => {
 
     await saved(page, { town: 'Bath', ll: BATH, ago: 5 * 60_000 })
     await reloadApp(page)
-    await mapSettled(page)
     await expect(testid(page, 'from-field')).toHaveValue('Bath')
+    await page.waitForTimeout(2500) // the position has come by now, and leaves the map where it was
     expect(await near()).toBe('place')
+    expect((await view(page)).lat).not.toBeCloseTo(HERE.latitude, 2)
 
     await saved(page, { town: 'Bath', ll: BATH, ago: 3 * 3600_000 })
     await reloadApp(page)
     await expectCentredOnHere(page)
     await expect(testid(page, 'from-field')).toHaveValue('')
     await expect.poll(near).toBe('off')
+  })
+
+  test('BE-FRESH-02 brought back from the background after hours, with the list open on an old search, the app shows where the person is now [REQ-04][REQ-06]', async ({ page, context }) => {
+    await context.grantPermissions(['geolocation'])
+    await context.setGeolocation(HERE)
+    await startOnMap(page)
+    await saved(page, { town: 'Bath', ll: [51.381, -2.359], ago: 5 * 60_000 })
+    await reloadApp(page)
+    await expect(testid(page, 'from-field')).toHaveValue('Bath')
+    await testid(page, 'map-list').click()
+    await expect(testid(page, 'layer-list')).toBeVisible()
+    const show = (state: 'hidden' | 'visible') =>
+      page.evaluate((v) => {
+        Object.defineProperty(document, 'visibilityState', { value: v, configurable: true })
+        Object.defineProperty(document, 'hidden', { value: v === 'hidden', configurable: true })
+        document.dispatchEvent(new Event('visibilitychange'))
+      }, state)
+    // three hours ago by the app's clock, and somewhere else since
+    await page.evaluate(() => {
+      const w = window as unknown as { realNow: () => number }
+      w.realNow = Date.now.bind(Date)
+      Date.now = () => w.realNow() - 3 * 3600_000
+    })
+    await show('hidden')
+    const NOW = { ...HERE, latitude: HERE.latitude + 0.05 }
+    await context.setGeolocation(NOW)
+    await page.waitForTimeout(500)
+    await page.evaluate(() => {
+      Date.now = (window as unknown as { realNow: () => number }).realNow
+    })
+    await show('visible')
+    await expect(testid(page, 'layer-list')).toBeHidden()
+    await expect(testid(page, 'from-field')).toHaveValue('')
+    await context.setGeolocation({ ...NOW, accuracy: 14 }) // the next position after the app is back
+    await expect.poll(async () => Math.abs((await view(page)).lat - NOW.latitude), { timeout: 15_000 }).toBeLessThan(0.002)
+    expect((await view(page)).zoom).toBe(14)
   })
 })

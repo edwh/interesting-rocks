@@ -157,4 +157,42 @@ describe('filters store', () => {
     expect(f.filters.wantedOnly).toBe(true)
     expect(ui.has(LAYER.FILTERS)).toBe(true)
   })
+
+  it('AU-FILTERS-20 opened again after hours the searched town is forgotten as the filters load, and in storage; the settings and the distance stay; sooner, it is all kept and the last use handed over once [REQ-04]', async () => {
+    const town = { v: 1, hideVisited: true, near: { mode: 'place', placeLabel: 'Bath', ll: [51.38, -2.36], stepIndex: 3 } }
+    const HOUR = 3600_000
+    await kit.prefs.set(KEY, town)
+    await kit.prefs.set('ir.use.v1', { at: kit.clock.now() - 3 * HOUR })
+    const f = useFiltersStore()
+    await f.load()
+    await f.settled()
+    expect(f.filters.near).toEqual({ mode: 'off', stepIndex: 3 })
+    expect(f.filters.hideVisited).toBe(true)
+    expect((await kit.prefs.get<Record<string, unknown>>(KEY, {})).near).toEqual({ mode: 'off', stepIndex: 3 })
+    expect(f.takeLastUse()).toBeNull()
+
+    await kit.prefs.set(KEY, town)
+    const last = { at: kit.clock.now() - HOUR, ll: [54.3, -2.7] }
+    await kit.prefs.set('ir.use.v1', last)
+    await f.load()
+    expect(f.filters.near.mode).toBe('place')
+    expect(f.takeLastUse()?.last).toEqual(last)
+    expect(f.takeLastUse()).toBeNull()
+  })
+
+  it('AU-FILTERS-21 Visited only and Want to visit only turn each other off, neither is stored, and starting afresh ends both with the search [REQ-04]', async () => {
+    const f = useFiltersStore()
+    await f.load()
+    f.setWantedOnly(true)
+    f.setVisitedOnly(true)
+    expect([f.filters.wantedOnly, f.filters.visitedOnly]).toEqual([false, true])
+    f.setSearch('well')
+    f.setNearPlace({ label: 'Bath', ll: [51.38, -2.36] })
+    f.setLayer('plaques', true)
+    await f.settled()
+    expect((await kit.prefs.get<Record<string, unknown>>(KEY, {})).visitedOnly).toBe(false)
+    f.forgetSearch()
+    expect([f.filters.wantedOnly, f.filters.visitedOnly, f.searchText, f.filters.near.mode]).toEqual([false, false, '', 'off'])
+    expect(f.filters.layerOverrides).toEqual({ plaques: true })
+  })
 })
