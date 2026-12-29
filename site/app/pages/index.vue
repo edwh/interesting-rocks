@@ -160,14 +160,14 @@ useSeoMeta({
   ogUrl: 'https://interesting-rocks.org/',
   ogSiteName: 'Interesting Rocks',
   // Facebook keeps a picture by its address: raise v when og.jpg changes, or it goes on showing the old one
-  ogImage: 'https://interesting-rocks.org/images/og.jpg?v=2',
+  ogImage: 'https://interesting-rocks.org/images/og.jpg?v=3',
   ogImageWidth: 1200,
   ogImageHeight: 630,
   ogImageAlt: IMAGE_ALT,
   twitterCard: 'summary_large_image',
   twitterTitle: TITLE,
   twitterDescription: BLURB,
-  twitterImage: 'https://interesting-rocks.org/images/og.jpg?v=2',
+  twitterImage: 'https://interesting-rocks.org/images/og.jpg?v=3',
 })
 
 // The app shares a place as <site>/#<place id>. A link of that kind that lands here goes to the map before anything is drawn.

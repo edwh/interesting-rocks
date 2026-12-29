@@ -39,6 +39,9 @@ release is built unsigned and Gradle says so.
    checks the results: signed by the upload key, package exactly `io.github.edwh.interestingrocks`, `versionName`,
    target SDK 36, not debuggable, no cleartext traffic, no `ACCESS_BACKGROUND_LOCATION`, the server's address in
    the web build, and the data snapshot, points file and overview map inside.
+   Its last lines are the counts of places we state (`scripts/app/check-counts.mjs --live`): the website and its social card,
+   our store texts and the two live store pages. The owner's rule (29 December 2026): any that is 1% out or more is updated
+   with that release, and so is any word that has stopped being true ("beta", "to follow").
 4. Smoke-test the APK on the project's emulator before uploading (`scripts/app/emulator.sh`, with
    `IR_APP_ID=io.github.edwh.interestingrocks`, serial `emulator-5580` only), with the network off: the map with
    clusters over Britain must appear and the log must show no fatal exception.

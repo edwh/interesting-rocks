@@ -133,4 +133,9 @@ grep -q 'base/assets/public/data/snapshot/places-.*\.pts' <<< "$LIST" || bad "th
 grep -q 'base/assets/public/basemap/overview.pmtiles' <<< "$LIST" || bad "the bundle has no overview map"
 
 ls -l "$AAB" "$APK"
+# The owner's rule (29 December 2026): the counts of places we state are updated when they are 1% out. The stores' pages change
+# only once a release is on its way, so this says what to update and does not refuse the build.
+echo "== the counts of places we state =="
+node scripts/app/check-counts.mjs --live || echo "UPDATE THE COUNTS NAMED ABOVE WITH THIS RELEASE (docs/app/play-release.md)"
+
 [ "$fail" = 0 ] && echo "PASSED: $APP_ID $VERSION, signed by the upload key" || { echo "FAILED"; exit 1; }

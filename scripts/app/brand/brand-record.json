@@ -4,8 +4,9 @@
     "file": "scripts/app/brand/logo-simple-source.jpg",
     "sha256": "d44924a0754e131f2d5df49d6c98ac4a910036f09d9d74151d0fee7c82ab1ab6"
   },
+  "cardPlaces": 248000,
   "scripts": {
-    "scripts/app/brand/make-icons.py": "e7c6402e341ff25dad46de3489b5c5c22b72b710dcd51810123357ae1c84cb3a",
+    "scripts/app/brand/make-icons.py": "0e24cac5c9dbeb4b6326a4089f7a51597e7f155ca84b8ab6128d3985d796ef0f",
     "scripts/app/brand/render-feature.mjs": "1aa9bc4a5ac3033ce945c02a24e20dce26f70adcb4e57bba4a8058fab0866bef",
     "scripts/app/brand/feature.template.html": "7f043c36ceb4acd8c1430886b45117ece6d462df5488c72ca3c700a5aa56ed98",
     "scripts/app/brand/card.template.html": "1ad1d56a4ac8103a82554c5d1171728656374a94911e1c800e9760b65cb8da02"
@@ -46,7 +47,7 @@
     "site/public/favicon-32.png": "03d51f9fe3a7a570a140982e8fb02221eb47eeb009e4450d15324d4aa2606bc3",
     "site/public/favicon.svg": "76d0e5050ff98a2101319a2bf164780b0d292228ba9489d4749e19ccac200b14",
     "site/public/images/logo-mark.png": "8c5e9ce08ce32bb6db62b0fc45377c5709f870fe87fcc756906bf928e4ebc0b4",
-    "site/public/images/og.jpg": "06021f8d7af5c059c8ca72abd5fd9dc4ab48bfe648914ec1ba4a779ce5933ee6",
+    "site/public/images/og.jpg": "0b3a5ae147fd30c3642024be3b842a6e7db1b50b774c27516adc4f2de936fa71",
     "store/ios/icon-1024.png": "c95f79631f495c4e1ef587748994f097c3d1f59ed30b8a133dcefb4296681d79",
     "store/play/feature-1024x500.png": "2df65eae1967356b6419513d10f45a19aaf19f32b3d0e849bfe03a3dd51ef041",
     "store/play/icon-512.png": "8c6ba4638fb48d6754e7fd8428c26046ccdee3e65e9be0fc35854a591172eaee"

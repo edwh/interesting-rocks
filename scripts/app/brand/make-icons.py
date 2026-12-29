@@ -514,6 +514,10 @@ def make_feature(parts, outputs):
 SITE = ROOT / "site/public"
 
 
+# the count of places written on the social card, for the record
+CARD = {}
+
+
 def make_site(parts, outputs):
     """The website's favicons, touch icon and social card, and the mark used in the site's header and the app's pages."""
     # the small icons for light pages: the rounded cream tile with its hairline edge (about a pixel where it is shown)
@@ -540,10 +544,11 @@ def make_site(parts, outputs):
     shutil.copy(ROOT / "mobile/app/assets/fonts/ibm-plex-sans-latin-400-normal.woff2", work / "plex-sans.woff2")
     for n in ("app-map.webp", "app-card.webp"):
         shutil.copy(SITE / "images" / n, work / n)
-    # Rounded down to 5,000, so that the picture stays true as places come and go. The Milestone Society's places are not in
+    # Rounded down to 1,000; scripts/app/check-counts.mjs says when it is 1% out and this is to be run again. The Milestone Society's places are not in
     # the repository: IR_CARD_LAYERS names the layers.json of the checkout that has them, the one the website is built from.
     layers = json.loads(Path(os.environ.get("IR_CARD_LAYERS", ROOT / "data/layers.json")).read_text(encoding="utf-8"))
-    total = "{:,}".format(sum(layer["count"] for layer in layers) // 5000 * 5000)
+    total = "{:,}".format(sum(layer["count"] for layer in layers) // 1000 * 1000)
+    CARD["places"] = int(total.replace(",", ""))
     write_text(work / "card.html", fill_template(parts, "card.template.html", (("TOTAL", total),)))
     png = work / "card.png"
     subprocess.run(["node", str(HERE / "render-feature.mjs"), str(work / "card.html"), str(png), "1200", "630"], check=True,
@@ -704,6 +709,7 @@ def write_record(outputs):
     rec = {
         "note": "Written by make-icons.py. brand.test.mjs fails when the source or the script changed and the outputs were not made again.",
         "source": {"file": "scripts/app/brand/logo-simple-source.jpg", "sha256": sha256(SRC)},
+        "cardPlaces": CARD["places"],
         "scripts": {
             f"scripts/app/brand/{n}": sha256(HERE / n)
             for n in ("make-icons.py", "render-feature.mjs", "feature.template.html", "card.template.html")

@@ -151,7 +151,7 @@ test.describe('the home page', () => {
     await page.goto('/')
     const meta = async (n: string) => page.locator(`meta[property="${n}"], meta[name="${n}"]`).first().getAttribute('content')
     expect(await meta('og:title')).toContain('Interesting Rocks')
-    expect(await meta('og:image')).toBe('https://interesting-rocks.org/images/og.jpg?v=2')
+    expect(await meta('og:image')).toBe('https://interesting-rocks.org/images/og.jpg?v=3')
     expect(await meta('twitter:card')).toBe('summary_large_image')
     expect(await meta('description')).toContain(fmt(PLACE_TOTAL))
     expect(await page.locator('html').getAttribute('lang')).toBe('en-GB')
