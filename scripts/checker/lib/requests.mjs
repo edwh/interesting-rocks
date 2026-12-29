@@ -14,6 +14,8 @@ export const PRELOAD = path.join(path.dirname(fileURLToPath(import.meta.url)), '
 export function startCountingProxy() {
   const counts = {}
   const add = (host) => { counts[host] = (counts[host] || 0) + 1 }
+  // Once a tunnel is open the http server no longer keeps its socket among its own connections, so they are kept here.
+  const tunnels = new Set()
   const server = http.createServer((req, res) => {
     // Plain http through the proxy: forward the request as it is.
     let u
@@ -35,13 +37,23 @@ export function startCountingProxy() {
       up.pipe(sock)
       sock.pipe(up)
     })
-    up.on('error', () => sock.destroy())
-    sock.on('error', () => up.destroy())
+    for (const [s, other] of [[sock, up], [up, sock]]) {
+      tunnels.add(s)
+      s.on('error', () => other.destroy())
+      s.on('close', () => { tunnels.delete(s); other.destroySoon() })
+    }
   })
   return new Promise((resolve) => {
     server.listen(0, '127.0.0.1', () => {
       const url = `http://127.0.0.1:${server.address().port}`
-      resolve({ url, counts: () => ({ ...counts }), close: () => new Promise((r) => { server.closeAllConnections?.(); server.close(() => r()) }) })
+      resolve({ url, counts: () => ({ ...counts }), close: () => new Promise((r) => {
+        // A run once ended here, without a report and without a word: one connection never said it had closed. Nothing is
+        // worth waiting for by now, so after two seconds the run goes on.
+        const late = setTimeout(r, 2000)
+        server.close(() => { clearTimeout(late); r() })
+        for (const s of tunnels) s.destroy()
+        server.closeAllConnections?.()
+      }) })
     })
   })
 }

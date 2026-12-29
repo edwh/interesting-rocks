@@ -25,7 +25,7 @@ import { fileURLToPath } from 'node:url'
 import { runCheck, runJudge, toolPaths } from './lib/check-run.mjs'
 import { acceptRun, undoAccept } from './lib/accept.mjs'
 import { loadConfig } from './lib/config.mjs'
-import { clockNow, readJson, writeJson } from './lib/util.mjs'
+import { clockNow, mustFinish, readJson, writeJson } from './lib/util.mjs'
 import { approve, autoApply, takeAnswers } from './lib/auto.mjs'
 import { updateAppPlaces } from './lib/places.mjs'
 import { alertOwner, sendMail, testMessage } from './lib/alert.mjs'
@@ -131,4 +131,4 @@ async function main(argv) {
   return 2
 }
 
-main(process.argv.slice(2)).then((code) => { process.exitCode = code }, (e) => { console.error(e.stack || String(e)); process.exitCode = 1 })
+mustFinish(main(process.argv.slice(2)))

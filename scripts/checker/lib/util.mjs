@@ -67,3 +67,17 @@ export const clockNow = (env = process.env) => (env.CHECKER_NOW ? new Date(env.C
 export const runName = (d) => d.toISOString().slice(0, 16).replace('T', '-').replace(':', '')
 
 export const DAY_MS = 86400000
+
+/**
+ * Runs a command's main promise and sets the exit code from it. Node ends quietly, with code 0, when nothing is left to wait for
+ * although the promise never settled: that is said, and is a failure.
+ */
+export function mustFinish(promise) {
+  let done = false
+  process.on('exit', () => {
+    if (done) return
+    console.error('ended before it had finished: it was waiting for something that never came')
+    process.exitCode = 1
+  })
+  return promise.then((code) => { done = true; process.exitCode = code }, (e) => { done = true; console.error(e.stack || String(e)); process.exitCode = 1 })
+}

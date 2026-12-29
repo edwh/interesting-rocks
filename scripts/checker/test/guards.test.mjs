@@ -9,6 +9,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { spawnSync } from 'node:child_process'
 import net from 'node:net'
 import http from 'node:http'
 import crypto from 'node:crypto'
@@ -199,4 +200,28 @@ test('a working file changed by hand since the last check is taken as the new st
   const s = rep.findings.sources.find((x) => x.name === 'stones')
   assert.deepEqual([s.counts.before, s.counts.added], [21, 0])
   assert.ok(rep.run.notes.some((n) => /stones\.json changed outside the checker/.test(n)))
+})
+
+test('closing the proxy ends even with a tunnel still open on both sides', async () => {
+  const far = net.createServer({ allowHalfOpen: true }, () => {})
+  await new Promise((r) => far.listen(0, '127.0.0.1', r))
+  const proxy = await startCountingProxy()
+  const c = net.connect(Number(new URL(proxy.url).port), '127.0.0.1')
+  c.on('error', () => {})
+  c.write(`CONNECT 127.0.0.1:${far.address().port} HTTP/1.1\r\n\r\n`)
+  await new Promise((r) => c.once('data', r))
+  c.end()
+  const t = Date.now()
+  await proxy.close()
+  assert.ok(Date.now() - t < 1500, `took ${Date.now() - t} ms`)
+  far.close()
+})
+
+test('a command that ends while still waiting for something says so and fails', () => {
+  const util = new URL('../lib/util.mjs', import.meta.url)
+  const r = (main) => spawnSync(process.execPath, ['--input-type=module', '-e', `import { mustFinish } from ${JSON.stringify(String(util))}; mustFinish(${main})`], { encoding: 'utf8' })
+  const never = r('new Promise(() => {})')
+  assert.equal(never.status, 1)
+  assert.match(never.stderr, /ended before it had finished/)
+  assert.deepEqual([r('Promise.resolve(0)').status, r('Promise.resolve(2)').status, r('Promise.reject(new Error("x"))').status], [0, 2, 1])
 })
