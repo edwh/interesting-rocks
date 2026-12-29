@@ -2,8 +2,8 @@
 
 The checker re-reads the sources the map uses and says what has changed since the data we publish: places
 added, removed and changed, for each layer and each source. It runs by itself once a week, or by hand. It
-writes a report. With `--auto` (how the timers run it, decision I-91) the routine changes then go onto the map by themselves,
-and anything odd waits for the owner; without it nothing published changes, and accepting a result is one explicit command.
+writes a report. With `--auto` (how the timers run it, decision I-94) what it finds then goes onto the map by itself;
+without it nothing published changes, and accepting a result is one explicit command.
 
 Code does the fetching, the comparing and as much of the sorting as rules can do. An optional AI step gives
 advice on the few changes rules cannot settle. That advice is written beside the rule's finding and never
@@ -177,28 +177,16 @@ only, and undo refuses when a file changed since the accept (a refresh, a rebuil
 overwritten). After accepting: look at `git diff --stat data/`, run `make verify-data`, host new Geograph
 photos with `node scripts/photos/geograph.mjs` if the build says so, and commit by hand.
 
-## Routine changes go on by themselves (`--auto`)
+## What it finds goes on by itself (`--auto`)
 
-`lib/auto.mjs` runs after a finished check. A **whole layer** waits when one of the alarms above says that many of its places would go,
-get new ids, or lose their photos or descriptions (with any layer it takes places from). **One place** waits, and the rest of its
-layer does not, when its photo's credit or licence changed, its new name shares no word with the old one, it moved more than 2 km or
-was renamed and moved, it clashes with a correction made by hand, or it would go although somebody has marked it or added something
-to it. A layer whose source failed is left as it is. Everything else is accepted; then the old ids are worked out again, the app's
-data is built (its own rules can still refuse) and `CHECKER_PUBLISH_COMMAND` publishes the website and the place pages
-(`scripts/site/publish-data.sh`, which puts the old ones back if the live pages do not answer). If any step fails, everything is put back
-as it was. Phones get the data with the next version of the app.
+The sources are authoritative (decision I-94): `lib/auto.mjs` runs after a finished check and puts everything it found on the map, with
+nothing held back for approval. It then works out the old ids again, builds the app's data (whose own rules can still refuse) and runs
+`CHECKER_PUBLISH_COMMAND` to publish the website and the place pages (`scripts/site/publish-data.sh`, which puts the old ones back
+if the live pages do not answer). If any step fails, everything is put back as it was. Phones get the data with the next version of the app.
 
-The owner gets one email when something new waits, in the design of the server's own emails (`lib/mail.mjs`), with a suggestion for
-each; what waits is in `held.json`. When `CHECKER_REVIEW_COMMAND` runs `rocks-server` on the server's host, the list goes to its page
-`/review/data` and the email has a button that signs the owner in and opens it (`lib/answers.mjs`). The answers are read before every
-run, the daily one too: a yes goes on by the next morning; a no keeps what we have, and is not asked again unless the source offers
-something else. An answer counts only for the version of the change that was shown.
-
-```
-node scripts/checker/check.mjs approve 2                # by the email's number, by key, or all; goes on at the next daily run
-```
-
-`CHECKER_USED_COMMAND` prints the ids of the places people have something on, one a line. If it fails, no place is taken off.
+Only a fault in reading a source is left out: a source that failed, over a tenth of a layer (at least 10 places) gone or under new ids at
+once, or the photos or descriptions of many places lost at once. Such a layer is left as it is, with any layer it takes places from, the
+rest goes on, and the owner gets one email that asks nothing of them (`lib/mail.mjs`, in the design of the server's own emails).
 
 ### Places people add in the app
 

@@ -1,4 +1,4 @@
-// Places people add in the app go on the map with the automatic update, and are reviewed afterwards (decisions I-91 and I-92).
+// Places people add in the app go on the map with the automatic update, and are reviewed afterwards (decisions I-92 and I-94).
 //
 // The server's list (rocks-server places-current) is every such place that should be on the map now, whether it was published before or
 // not, so it replaces the last list whole: a place the owner refused is simply not in it, and a run that fails loses nothing. Only when
@@ -10,7 +10,6 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { dataFiles } from './accept.mjs'
-import { callServer } from './answers.mjs'
 import { loadConfig } from './config.mjs'
 import { toolPaths } from './check-run.mjs'
 import { acquireLock, releaseLock } from './lock.mjs'
@@ -20,6 +19,9 @@ import { canonicalJson, readJson, writeJson } from './util.mjs'
 export const LIVE = 'scripts/layers/app-places.live.json'
 /** A list that loses more than this many places, and over half of them, is taken for a fault and not for refusals. */
 const MANY_GONE = 20
+
+/** rocks-server on its host: CHECKER_REVIEW_COMMAND runs it (an ssh command, in the private settings). */
+const callServer = (env, args, input) => spawnSync('bash', ['-c', `${env.CHECKER_REVIEW_COMMAND} ${args}`], { input, encoding: 'utf8', timeout: 120000, maxBuffer: 1 << 26 })
 
 const run = (cmd, args, cwd, env = process.env) => {
   const r = spawnSync(cmd, args, { cwd, env, encoding: 'utf8', maxBuffer: 1 << 27, timeout: 45 * 60000 })

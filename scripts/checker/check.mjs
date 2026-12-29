@@ -3,9 +3,8 @@
 // since the data that is published. It never changes the published data by itself. See scripts/checker/README.md.
 //
 //   node scripts/checker/check.mjs run [--force NAME,...|all] [--only NAME,...] [--no-judge] [--judge-limit N] [--no-load-wait] [--timer] [--data-as-is] [--auto]
-//     --auto: the routine changes go onto the map, and anything odd waits for the owner (lib/auto.mjs)
-//   node scripts/checker/check.mjs approve KEY|NUMBER...|all   lets waiting changes through
-//   node scripts/checker/check.mjs run --failed     only the sources that failed last time, and with --auto those with a change the owner let through; every day, by a timer
+//     --auto: what it finds goes onto the map (lib/auto.mjs)
+//   node scripts/checker/check.mjs run --failed     only the sources that failed last time; every day, by a timer
 //   node scripts/checker/check.mjs test-alert       a test of the message that says a source is dead
 //   node scripts/checker/check.mjs judge [RUN] [--limit N] [--calls N]
 //   node scripts/checker/check.mjs accept RUN [--layers a,b] [--alarm CODE]...
@@ -26,12 +25,12 @@ import { runCheck, runJudge, toolPaths } from './lib/check-run.mjs'
 import { acceptRun, undoAccept } from './lib/accept.mjs'
 import { loadConfig } from './lib/config.mjs'
 import { clockNow, mustFinish, readJson, writeJson } from './lib/util.mjs'
-import { approve, autoApply, takeAnswers } from './lib/auto.mjs'
+import { autoApply } from './lib/auto.mjs'
 import { updateAppPlaces } from './lib/places.mjs'
 import { alertOwner, sendMail, testMessage } from './lib/alert.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
-const USAGE = 'usage: check.mjs run|judge|accept|undo|status|approve|test-alert [options]; see the comment at the top of scripts/checker/check.mjs'
+const USAGE = 'usage: check.mjs run|judge|accept|undo|status|test-alert [options]; see the comment at the top of scripts/checker/check.mjs'
 
 async function main(argv) {
   const { values: a, positionals } = parseArgs({
@@ -66,13 +65,10 @@ async function main(argv) {
     }
     let only = (a.only || '').split(',').filter(Boolean)
     const say = (l) => (/could NOT|not applied/.test(l) ? console.error : console.log)(`${a.timer && /could NOT|not applied/.test(l) ? '<4>' : ''}${l}`)
-    const answered = a.auto ? takeAnswers(common) : { log: [], jobs: [] }
-    answered.log.forEach(say)
     if (a.auto) updateAppPlaces(common).forEach(say)
     if (a.failed) {
       only = Object.entries(readJson(p.state, { jobs: {} }).jobs || {}).filter(([n, st]) => st.lastOk === false && config.jobs.some((j) => j.name === n)).map(([n]) => n)
-      only = [...new Set([...only, ...answered.jobs])]
-      if (!only.length) { console.log('no source failed last time, and nothing was let through'); tell(); return 0 }
+      if (!only.length) { console.log('no source failed last time'); tell(); return 0 }
     }
     const r = await runCheck({ ...common, force: a.failed ? only : (a.force || '').split(',').filter(Boolean), only, retry: !!a.failed, dataAsIs: !!a['data-as-is'], judge: judgeOn, judgeLimit: num(a['judge-limit']),
       loadWait: !a['no-load-wait'], log: (l) => console.log(l) })
@@ -88,11 +84,6 @@ async function main(argv) {
   if (cmd === 'test-alert') {
     const r = sendMail(testMessage())
     console.log(r.ok ? 'the test was handed over' : `not sent: ${r.error}`)
-    return r.ok ? 0 : 1
-  }
-  if (cmd === 'approve') {
-    const r = approve({ ...common, which: positionals.slice(1) })
-    ;(r.ok ? console.log : console.error)(r.message)
     return r.ok ? 0 : 1
   }
   if (cmd === 'judge') {

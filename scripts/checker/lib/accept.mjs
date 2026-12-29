@@ -17,7 +17,7 @@ export function dataFiles(repo) {
   return ['data/layers.json', 'scripts/layers/SOURCES.md', ...(fs.existsSync(path.join(repo, 'build', 'ref-homes.json')) ? ['build/ref-homes.json'] : []), ...(fs.existsSync(dir) ? fs.readdirSync(dir).sort().map((f) => `data/layers/${f}`) : [])]
 }
 
-export function acceptRun({ repo, configFile, toolDir, run, layers: only, alarms: named = [], clock = () => new Date(), node = process.execPath, sourceDir, onlySources }) {
+export function acceptRun({ repo, configFile, toolDir, run, layers: only, alarms: named = [], clock = () => new Date(), node = process.execPath, onlySources }) {
   const config = loadConfig(configFile)
   const p = toolPaths(repo, config, toolDir)
   const runDir = path.join(p.runs, run || '')
@@ -59,8 +59,7 @@ export function acceptRun({ repo, configFile, toolDir, run, layers: only, alarms
     const manifest = { id, run, created: clock().toISOString(), sources, saved, withOsm, workFiles: sources.map((s) => path.join(config.workLayers, `${s}.json`)), dataBefore: dataFiles(repo), stateBefore: Object.fromEntries(sources.map((s) => [s, state.sources[s] || {}])) }
     writeJson(path.join(backup, 'manifest.json'), manifest)
     // Put the run's files in place and build.
-    const from = sourceDir || path.join(runDir, 'sources') // auto.mjs gives a copy with the waiting places as they were
-    for (const s of sources) copyFile(path.join(from, `${s}.json`), path.join(repo, config.workLayers, `${s}.json`))
+    for (const s of sources) copyFile(path.join(runDir, 'sources', `${s}.json`), path.join(repo, config.workLayers, `${s}.json`))
     if (withOsm) for (const f of OSM_FILES) copyFile(path.join(runDir, 'osm', f), path.join(repo, config.workRaw, 'osm', f))
     const b = spawnSync(node, ['scripts/build-layers.mjs'], { cwd: repo, encoding: 'utf8', maxBuffer: 1 << 26 })
     if (b.status !== 0) {
@@ -80,7 +79,7 @@ export function acceptRun({ repo, configFile, toolDir, run, layers: only, alarms
       return { ok: false, message: `refused: accepting ${chosen.join(', ')} also changes ${others.join(', ')} (claims and de-duplication between layers), and these alarms on them have not been examined: ${unnamed.join(', ')}. Read the run's report.md, then name each with --alarm CODE, or add those layers to --layers. Nothing was changed.` }
     }
     for (const s of sources) {
-      copyFile(path.join(from, `${s}.json`), path.join(p.baseline, `${s}.json`))
+      copyFile(path.join(runDir, 'sources', `${s}.json`), path.join(p.baseline, `${s}.json`))
       state.sources[s] = { ...(state.sources[s] || {}), workHash: fileHash(path.join(repo, config.workLayers, `${s}.json`)), acceptedFrom: run }
     }
     writeJson(p.state, state)
