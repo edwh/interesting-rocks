@@ -59,6 +59,15 @@ func cookie(v string) testutil.Mod { return testutil.Header("Cookie", "ir_review
 
 var csrfRE = regexp.MustCompile(`name="csrf" value="([0-9a-f]+)"`)
 
+// wrongCSRF is a token that is never the right one: its first digit is another. (Writing "00" over the start gave the right
+// one back when it began so, once in 256 runs.)
+func wrongCSRF(csrf string) string {
+	if csrf[0] == '0' {
+		return "1" + csrf[1:]
+	}
+	return "0" + csrf[1:]
+}
+
 func pageCSRF(t *testing.T, h *testutil.Harness, c string) (string, string) {
 	t.Helper()
 	res := h.Do("GET", "/review", "", nil, cookie(c))
@@ -172,7 +181,7 @@ func TestReviewPages(t *testing.T) {
 		if res := h.Do("POST", "/review/decide", "", nil, cookie(c), testutil.Form(decideForm)); res.Status != 403 {
 			t.Fatalf("no csrf: %d", res.Status)
 		}
-		if res := h.Do("POST", "/review/decide", "", nil, cookie(c), testutil.Form(decideForm+"&csrf=00"+csrf[2:])); res.Status != 403 {
+		if res := h.Do("POST", "/review/decide", "", nil, cookie(c), testutil.Form(decideForm+"&csrf="+wrongCSRF(csrf))); res.Status != 403 {
 			t.Fatalf("wrong csrf: %d", res.Status)
 		}
 		if res := h.Do("POST", "/review/decide", "", nil, cookie(c), testutil.Form(decideForm+"&csrf="+csrf), testutil.Header("Origin", "https://evil.example")); res.Status != 403 {
