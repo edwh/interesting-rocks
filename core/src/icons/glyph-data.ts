@@ -125,6 +125,12 @@ export const GLYPHS: Readonly<Record<string, readonly GlyphShape[]>> = {
     { tag: 'path', d: 'M.8 10.6C2.6 5.4 4.2 2.4 6 2.4s3.4 3 5.2 8.2z', fill: 'ink' },
     { tag: 'path', d: 'M2.9 8.4c2 .9 4.2.9 6.2 0M4 5.8c1.3.6 2.7.6 4 0', fill: 'none', stroke: 'cut', strokeWidth: 1, linecap: 'round' },
   ],
+  // The Green Man: a face of oak leaves (chosen by the owner on 29 December 2026 in place of a plain leaf).
+  greenman: [
+    { tag: 'path', d: 'M6 .2 7.4 1.5C8.5.9 9.8 1.6 9.9 2.8 11.2 3.1 11.6 4.5 10.8 5.5 11.5 6.5 11 7.8 9.8 8.1 9.9 9.3 9 10.1 7.8 9.9 7.7 10.8 7 11.5 6 11.8 5 11.5 4.3 10.8 4.2 9.9 3 10.1 2.1 9.3 2.2 8.1 1 7.8.5 6.5 1.2 5.5.4 4.5.8 3.1 2.1 2.8 2.2 1.6 3.5.9 4.6 1.5z', fill: 'ink' },
+    { tag: 'path', d: 'M2.9 5.6Q4 4.3 5.2 5.7 4 6.5 2.9 5.6zM9.1 5.6Q8 4.3 6.8 5.7 8 6.5 9.1 5.6z', fill: 'cut' },
+    { tag: 'path', d: 'M4.3 8.2Q6 9.2 7.7 8.2', fill: 'none', stroke: 'cut', strokeWidth: 0.9, linecap: 'round' },
+  ],
   // Drawn on 24 December 2026 for the layers of bench marks, memorial benches, mills, lighthouses, estate buildings,
   // old street furniture and village curiosities.
   benchmark: [
