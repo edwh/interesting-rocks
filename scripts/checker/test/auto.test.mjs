@@ -208,3 +208,9 @@ test('a name that is only the start of a longer text is advised against', () => 
   const [x] = pageItems({ a: { key: 'a', layer: 'p', id: 'a', version: 'v', kind: 'changed', name: 'Old Workshop', now: 'A rare survivor from the first\u2026', why: 'the new name has nothing in common with the old one' } }, () => 'Plaques')
   assert.equal(x.suggested, 'no')
 })
+
+test('what goes to the page keeps to its limits: one line, and not too long', () => {
+  const [x] = pageItems({ a: { key: 'a', layer: 'p', id: 'a', version: 'v', kind: 'changed', name: 'Two\nlines\u0007 here', now: 'word '.repeat(100), why: 'x'.repeat(3000) } }, () => 'Plaques')
+  assert.equal(x.name, 'Two lines here')
+  assert.deepEqual([[...x.now].length, [...x.why].length], [200, 1000])
+})

@@ -140,12 +140,14 @@ export function heldItems(held) {
 }
 
 const sentence = (t) => `${t[0].toUpperCase()}${t.slice(1).replace(/\.$/, '')}.`
+/** One line of at most `max` characters: the page refuses the whole list for one text that is longer or has a control character in it. */
+const clip = (t, max) => { const x = t && [...String(t).replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, ' ').trim()]; return x && (x.length > max ? `${x.slice(0, max - 1).join('')}\u2026` : x.join('')) }
 /** What waits, as the page on the server takes it. */
 export function pageItems(held, layerName) {
   return heldItems(open(held)).flatMap((g) => g.filter((h) => h.layer).map((h) => {
     const { text, answer } = adviceFor(h)
-    return { key: h.key, version: h.version, layer: h.layer, layerName: layerName(h.layer), kind: h.id ? h.kind : 'layer', id: h.id, name: h.name, now: h.now, ll: h.ll, llNow: h.llNow, distanceM: h.distanceM,
-      why: sentence(h.why), suggestion: text && sentence(text), suggested: answer, url: h.url, group: g.length > 1 ? `${h.layer}: ${h.why}` : undefined }
+    return { key: h.key, version: h.version, layer: h.layer, layerName: clip(layerName(h.layer), 200), kind: h.id ? h.kind : 'layer', id: h.id, name: clip(h.name, 200), now: clip(h.now, 200), ll: h.ll, llNow: h.llNow, distanceM: h.distanceM,
+      why: clip(sentence(h.why), 1000), suggestion: text && sentence(text), suggested: answer, url: h.url, group: g.length > 1 ? clip(`${h.layer}: ${h.why}`, 200) : undefined }
   }))
 }
 /** What still needs an answer. */
