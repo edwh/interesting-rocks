@@ -34,7 +34,7 @@ func TestLoad(t *testing.T) {
 			c.ExportDir != "/var/lib/interesting-rocks/exports" || c.SecretFile != "/var/lib/interesting-rocks/secret.key" {
 			t.Fatalf("derived paths wrong: %+v", c)
 		}
-		if c.MaxInflight != 32 || c.MaxDownloads != 6 || c.RateMailPerHour != 300 || c.RateDevicesPerHour != 1000 ||
+		if c.MaxInflight != 32 || c.MaxDownloads != 16 || c.MinFreeMB != 1024 || c.StatusAtOnce || c.RateMailPerHour != 300 || c.RateDevicesPerHour != 1000 ||
 			c.PruneHour != 3 || c.BackupKeep != 14 || c.LogLevel != "info" {
 			t.Fatalf("numeric defaults wrong: %+v", c)
 		}

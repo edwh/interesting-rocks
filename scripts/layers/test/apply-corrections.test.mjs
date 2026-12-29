@@ -49,13 +49,13 @@ function playCase(name) {
   return { dir, r, c }
 }
 
-test('ST-APPLY-00 apply-corrections F-0 old website file unchanged: the website file of today gives the same overrides and lines as before the fixes [REQ-10]', () => {
+test('ST-APPLY-00 apply-corrections F-0 old website file unchanged: the website file of today gives the same overrides as before the fixes, with --unchecked-moves for its moves of places the tree has no built layers for (F232) [REQ-10]', () => {
   const input = read('f0-old-website.json')
   const before = read('f0-overrides-before.json')
   for (const [args, out, written] of [
-    [[], 'f0-stdout-dry.txt', 'f0-overrides-before.json'],
-    [['--write'], 'f0-stdout-write.txt', 'f0-overrides-write.json'],
-    [['--write', '--publish-notes'], 'f0-stdout-publish.txt', 'f0-overrides-publish.json'],
+    [['--unchecked-moves'], 'f0-stdout-dry.txt', 'f0-overrides-before.json'],
+    [['--write', '--unchecked-moves'], 'f0-stdout-write.txt', 'f0-overrides-write.json'],
+    [['--write', '--publish-notes', '--unchecked-moves'], 'f0-stdout-publish.txt', 'f0-overrides-publish.json'],
   ]) {
     const r = run(tree({ overrides: before, input }), args)
     assert.equal(r.status, 0)
@@ -135,8 +135,8 @@ test('ST-APPLY-13 apply-corrections idempotent on a second run: the same file tw
   }
   const input = read('f0-old-website.json')
   const dir = tree({ overrides: read('f0-overrides-before.json'), input })
-  const once = run(dir, ['--write', '--publish-notes'])
-  const twice = run(dir, ['--write', '--publish-notes'])
+  const once = run(dir, ['--write', '--publish-notes', '--unchecked-moves'])
+  const twice = run(dir, ['--write', '--publish-notes', '--unchecked-moves'])
   assert.equal(twice.overrides, once.overrides, 'the website file applied twice')
 })
 
@@ -279,7 +279,7 @@ test('ST-APPLY-20 apply-corrections F-3b SL-05 a move back applied a second time
 
 test('ST-APPLY-21 apply-corrections F-3c SL-05 a net-zero move (from and to the same) writes nothing, with or without the built record [REQ-10]', () => {
   for (const layers of [{}, { 'plaques-1.json': [{ id: 'mv-1', name: 'Moved', ll: A, approx: true }] }]) {
-    const r = run(tree({ overrides: {}, input: mv(A, [51.50001, -0.1], 2), layers }), ['--write'])
+    const r = run(tree({ overrides: {}, input: mv(A, [51.50001, -0.1], 2), layers }), ['--write', '--unchecked-moves'])
     assert.equal(r.status, 0, r.stderr)
     assert.deepEqual(JSON.parse(r.overrides), {}, JSON.stringify(layers))
     assert.match(r.stdout, /- plaques\/mv-1 Moved: already there/)
@@ -288,7 +288,75 @@ test('ST-APPLY-21 apply-corrections F-3c SL-05 a net-zero move (from and to the 
   // With another part, that part is applied and the position is left alone.
   const input = mv(A, A)
   input.changes[0].gone = '2026-12-07'
-  const r = run(tree({ overrides: {}, input }), ['--write'])
+  const r = run(tree({ overrides: {}, input }), ['--write', '--unchecked-moves'])
   assert.deepEqual(JSON.parse(r.overrides), { plaques: { 'mv-1': { access: 'gone', date: '2026-12-08' } } })
   assert.match(r.stdout, /\+ plaques\/mv-1 Moved: already there, gone \(reported 2026-12-07\)/)
+})
+
+const gone = (c) => ({ exported: EXPORT, changes: [{ layer: 'plaques', name: 'P', gone: '2026-12-01', ...c }] })
+
+test('ST-APPLY-22 apply-corrections F42 a change is for the record its id names: a src that belongs to another record is refused, in a compact layer too [REQ-10]', () => {
+  // Built files that keep src: the src is another record's.
+  let layers = { 'plaques-1.json': [{ id: 'op-1', name: 'P', src: 'openplaques 1', ll: A }, { id: 'op-2', name: 'Q', src: 'openplaques 2', ll: B }] }
+  let r = run(tree({ overrides: {}, input: gone({ id: 'op-1', src: 'openplaques 2' }), layers }), ['--write'])
+  assert.equal(r.status, 0, r.stderr)
+  assert.deepEqual(JSON.parse(r.overrides), {})
+  assert.match(r.stdout, /- plaques\/op-1 P: its src "openplaques 2" belongs to op-2, not to this record, skipped/)
+  // A compact layer's files carry no src: the src's own stable id names another record.
+  layers = { 'plaques-1.json': [{ id: 'op-52164', name: 'P', ll: A }, { id: 'op-28182', name: 'Famous', ll: B }] }
+  r = run(tree({ overrides: {}, input: gone({ id: 'op-52164', src: 'openplaques 28182' }), layers }), ['--write'])
+  assert.deepEqual(JSON.parse(r.overrides), {})
+  assert.match(r.stdout, /its src "openplaques 28182" names the record op-28182, not this one, skipped/)
+  // Without built files the src still has to fit the id.
+  r = run(tree({ overrides: {}, input: gone({ id: 'op-52164', src: 'openplaques 28182' }) }), ['--write'])
+  assert.deepEqual(JSON.parse(r.overrides), {})
+  // The record's own src, in a compact layer, is the key, and the line says so.
+  r = run(tree({ overrides: {}, input: gone({ id: 'op-52164', src: 'openplaques 52164' }), layers }), ['--write'])
+  assert.deepEqual(JSON.parse(r.overrides), { plaques: { 'openplaques 52164': { access: 'gone', date: '2026-12-08' } } })
+  assert.match(r.stdout, /\+ plaques\/op-52164 P: gone \(reported 2026-12-01\) \(written under "openplaques 52164"\)/)
+})
+
+test('ST-APPLY-23 apply-corrections F67 a src or id that several records share is never the key: the src gives way to the id, and an id the build gave to several is refused [REQ-10]', () => {
+  const layers = { 'goldsworthy-1.json': [
+    { id: 'melmerby-washfold', name: 'Melmerby', src: 'sheepfoldscumbria.co.uk (official list)', ll: A },
+    { id: 'other-fold', name: 'Other', src: 'sheepfoldscumbria.co.uk (official list)', ll: B }] }
+  let r = run(tree({ overrides: {}, input: { exported: EXPORT, changes: [{ id: 'melmerby-washfold', layer: 'goldsworthy', name: 'Melmerby', src: 'sheepfoldscumbria.co.uk (official list)', gone: '2026-12-01' }] }, layers }), ['--write'])
+  assert.deepEqual(JSON.parse(r.overrides), { goldsworthy: { 'melmerby-washfold': { access: 'gone', date: '2026-12-08' } } })
+  assert.match(r.stdout, /^\+ goldsworthy\/melmerby-washfold Melmerby: gone \(reported 2026-12-01\)$/m)
+  // Three ghost signs the build gave lgs-brymay, lgs-brymay-2 and lgs-brymay-3: the first's id names all three to the build.
+  const signs = { 'ghostsigns-1.json': [{ id: 'lgs-brymay', name: 'Bryant', ll: A }, { id: 'lgs-brymay-2', name: 'Bryant', ll: B }, { id: 'lgs-brymay-3', name: 'Bryant', ll: B }] }
+  r = run(tree({ overrides: {}, input: { exported: EXPORT, changes: [{ id: 'lgs-brymay', layer: 'ghostsigns', name: 'Bryant', gone: '2026-12-01' }] }, layers: signs }), ['--write'])
+  assert.deepEqual(JSON.parse(r.overrides), {})
+  assert.match(r.stdout, /- ghostsigns\/lgs-brymay Bryant: other records share its id lgs-brymay/)
+})
+
+test('ST-APPLY-24 apply-corrections F68 an earlier correction under the record\'s other key is merged into the new one and its entry removed, and the line says so [REQ-10]', () => {
+  const layers = { 'plaques-1.json': [{ id: 'op-1201', name: 'P', ll: A }] }
+  const before = { plaques: { 'op-1201': { access: 'gone', hide: true, date: '2026-11-01' } } }
+  const r = run(tree({ overrides: before, input: { exported: EXPORT, changes: [{ id: 'op-1201', layer: 'plaques', name: 'P', src: 'openplaques 1201', set: { year: '1890' } }] }, layers }), ['--write'])
+  assert.deepEqual(JSON.parse(r.overrides), { plaques: { 'openplaques 1201': { access: 'gone', hide: true, year: '1890', date: '2026-12-08' } } })
+  assert.match(r.stdout, /\+ plaques\/op-1201 P: set year \(written under "openplaques 1201"; merged with the earlier correction under "op-1201"\)/)
+})
+
+test('ST-APPLY-25 apply-corrections F232 a move of a place that is not in the layers folder is skipped, and with --unchecked-moves its distance is said to be the file\'s own [REQ-10]', () => {
+  const input = { exported: EXPORT, changes: [{ id: 'mss-bs-1', layer: 'boundarystones', name: 'Stone', from: [52, -1], to: [52.00007, -1] }] }
+  let r = run(tree({ overrides: {}, input }), ['--write'])
+  assert.deepEqual(JSON.parse(r.overrides), {})
+  assert.match(r.stdout, /- boundarystones\/mss-bs-1 Stone: moved, but its layer is not in data\/layers, so the distance cannot be checked; skipped/)
+  // The layer is there but the record is not.
+  r = run(tree({ overrides: {}, input, layers: { 'boundarystones-1.json': [{ id: 'mss-bs-2', name: 'Other', ll: A }] } }), ['--write'])
+  assert.deepEqual(JSON.parse(r.overrides), {})
+  assert.match(r.stdout, /moved, but the place is not in data\/layers/)
+  r = run(tree({ overrides: {}, input }), ['--write', '--unchecked-moves'])
+  assert.match(r.stdout, /\+ boundarystones\/mss-bs-1 Stone: moved 8 m by the file's own "from", not checked/)
+})
+
+test('ST-APPLY-26 apply-corrections F269 a name change is left out when the id is the slug of the built record\'s name, whatever name the file gives; kept when it is not [REQ-10]', () => {
+  const layers = { 'plaques-1.json': [{ id: 'blue-plaque', name: 'Blue plaque', ll: A }, { id: 'op-1201', name: 'Ada Lovelace', ll: B }] }
+  const input = { exported: EXPORT, changes: [
+    { id: 'blue-plaque', layer: 'plaques', name: 'Something else', set: { name: 'Another name', year: '1901' } },
+    { id: 'op-1201', layer: 'plaques', name: 'op 1201', set: { name: 'Ada Lovelace plaque' } }] }
+  const r = run(tree({ overrides: {}, input, layers }), ['--write'])
+  assert.deepEqual(JSON.parse(r.overrides), { plaques: { 'blue-plaque': { year: '1901', date: '2026-12-08' }, 'op-1201': { name: 'Ada Lovelace plaque', date: '2026-12-08' } } })
+  assert.match(r.stdout, /!! left out: plaques\/blue-plaque set.name, which would change its id/)
 })

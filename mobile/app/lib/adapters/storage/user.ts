@@ -389,10 +389,10 @@ class SqlUserStore implements UserStoreWithWipe {
     )
   }
   async clearVisited(placeId: string, now: number): Promise<void> {
-    await this.db.run(`UPDATE visited SET removed = 1, dirty = 1, updated_at = ?, writer = ${THIS_DEVICE}, account = ${OWNER} WHERE place_id = ? AND removed = 0`, [now, DEVICE_ID_KEY, OWNER_KEY, placeId])
+    await this.db.run(`UPDATE visited SET removed = 1, dirty = 1, updated_at = MAX(?, updated_at + 1), writer = ${THIS_DEVICE}, account = ${OWNER} WHERE place_id = ? AND removed = 0`, [now, DEVICE_ID_KEY, OWNER_KEY, placeId])
   }
   async clearWishlist(placeId: string, now: number): Promise<void> {
-    await this.db.run(`UPDATE wishlist SET removed = 1, dirty = 1, updated_at = ?, writer = ${THIS_DEVICE}, account = ${OWNER} WHERE place_id = ? AND removed = 0`, [now, DEVICE_ID_KEY, OWNER_KEY, placeId])
+    await this.db.run(`UPDATE wishlist SET removed = 1, dirty = 1, updated_at = MAX(?, updated_at + 1), writer = ${THIS_DEVICE}, account = ${OWNER} WHERE place_id = ? AND removed = 0`, [now, DEVICE_ID_KEY, OWNER_KEY, placeId])
   }
   /** Only the owner's rows and rows of no account are pushed: another account's never go out under this one. */
   async dirtyVisited(limit: number): Promise<VisitedRow[]> {
@@ -415,6 +415,15 @@ class SqlUserStore implements UserStoreWithWipe {
   }
   markWishlistPushed(placeIds: readonly string[], upTo: number): Promise<void> {
     return this.pushed('wishlist', placeIds, upTo)
+  }
+  private async restamp(table: Marks, placeId: string, from: number, to: number): Promise<void> {
+    await this.db.run(`UPDATE ${table} SET updated_at = ? WHERE place_id = ? AND updated_at = ? AND dirty = 1`, [to, placeId, from])
+  }
+  restampVisited(placeId: string, from: number, to: number): Promise<void> {
+    return this.restamp('visited', placeId, from, to)
+  }
+  restampWishlist(placeId: string, from: number, to: number): Promise<void> {
+    return this.restamp('wishlist', placeId, from, to)
   }
 
   /** Remote rows win only where they are newer; a remote removal that wins leaves no tombstone (it is already clean). */
@@ -536,12 +545,15 @@ class SqlUserStore implements UserStoreWithWipe {
       const old = await tx.all<{ sync_id: string }>('SELECT sync_id FROM accounts_aside WHERE since <= ? ORDER BY sync_id LIMIT 500', [now - maxAgeMs])
       for (const r of old) {
         const id = String(r.sync_id)
-        await tx.run('DELETE FROM marks_aside WHERE sync_id = ?', [id])
+        // ...and nor is a visit removal still waiting to be sent: it may be what takes a shared visit page down (I-79)
+        await tx.run('DELETE FROM marks_aside WHERE sync_id = ? AND NOT (kind = ? AND removed = 1 AND dirty = 1)', [id, 'visited'])
         await tx.run('DELETE FROM reports WHERE account = ?', [id])
         // the photos' files go after, by PhotoOutbox.sweepFiles (a file is not a row of this database)
-        await tx.run('DELETE FROM my_photos WHERE account = ?', [id])
-        await tx.run('DELETE FROM my_places WHERE account = ?', [id])
-        await tx.run('DELETE FROM my_comments WHERE account = ?', [id])
+        // A removal still waiting to be sent is never dropped (decision I-79): it stays for its account, and the next prune
+        // finds the account again and starts its 90 days afresh.
+        await tx.run('DELETE FROM my_photos WHERE account = ? AND state <> ?', [id, 'removing'])
+        await tx.run('DELETE FROM my_places WHERE account = ? AND state <> ?', [id, 'removing'])
+        await tx.run('DELETE FROM my_comments WHERE account = ? AND state <> ?', [id, 'removing'])
         // its kept drafts are emptied (the settings table has no delete); their photo files go by PhotoOutbox.sweepFiles
         await tx.run(`UPDATE settings SET value = ? WHERE ${DRAFT_OF_AN_ACCOUNT} AND ${DRAFT_ACCOUNT} = ?`, ['', DRAFT_FROM, DRAFT_TO, DRAFT_MARK, DRAFT_MARK, id])
         await tx.run('DELETE FROM accounts_aside WHERE sync_id = ?', [id])

@@ -77,6 +77,9 @@ class NotificationFactory(
      * no lines, and is public: a private notification's public version shows only when the person has also chosen Android's
      * own "hide sensitive content", so with the phone's default setting the name would be on the lock screen. The name is
      * one tap away: the tap opens the app on the place.
+     *
+     * With names on it is private, with that generic alert as its public version: the phone shows the name on the lock screen
+     * unless the person has chosen Android's own "hide sensitive content", which then holds here too (decision I-83).
      */
     fun alert(post: AlertPost): NotificationCompat.Builder {
         val m = post.model
@@ -95,7 +98,7 @@ class NotificationFactory(
             .setWhen(post.detectionWallMs)
             .setShowWhen(true)
             .setContentIntent(tapIntent(post.alertId))
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .namesPlaces(named) { alert(post.copy(showNamesOnLockScreen = false)) }
         when (m.kind) {
             AlertKind.SINGLE -> {
                 val picture = post.picture
@@ -129,6 +132,13 @@ class NotificationFactory(
         return b
     }
 
+    /**
+     * A notification that names no place is public. One that does is private, with [plain], the same one without the name, for
+     * a lock screen on which the phone hides sensitive content.
+     */
+    private fun NotificationCompat.Builder.namesPlaces(named: Boolean, plain: () -> NotificationCompat.Builder): NotificationCompat.Builder =
+        if (named) setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(plain().build()) else setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+
     private fun visitedAction(alertId: String): NotificationCompat.Action =
         NotificationCompat.Action.Builder(0, context.getString(R.string.notify_act_visited), broadcast(Intents.ACTION_VISITED, Intents.actUri(alertId, Intents.WHAT_VISITED)))
             .setAuthenticationRequired(true)
@@ -160,12 +170,12 @@ class NotificationFactory(
 
     /**
      * The summary of two or more alerts showing: one line for each of the first five titles, or no lines at all when names are
-     * off the lock screen (the titles are the names). Public, like the alerts. Silent; the children alert.
+     * off the lock screen (the titles are the names). Visible like the alerts. Silent; the children alert.
      */
     fun summary(titles: List<String>, count: Int, channel: ChannelKey, showNames: Boolean): NotificationCompat.Builder {
         val b = base(channel, R.drawable.ic_stat_nearby)
             .setContentTitle(context.getString(R.string.notify_summary_title, count.toString()))
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .namesPlaces(showNames) { summary(titles, count, channel, showNames = false) }
             .setGroup(NotificationIds.GROUP_KEY)
             .setGroupSummary(true)
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
@@ -187,7 +197,7 @@ class NotificationFactory(
         base(ChannelKey.QUIET, R.drawable.ic_stat_nearby)
             .setContentTitle(context.getString(R.string.notify_visited_done_title))
             .apply { if (showName) setContentText(placeName) }
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .namesPlaces(showName) { visitedConfirmation(alertId, placeName, showName = false) }
             .setSilent(true)
             .setTimeoutAfter(Policy.confirmationTimeoutMs)
             .setAutoCancel(true)
@@ -242,7 +252,8 @@ class NotificationFactory(
             .setShowWhen(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            // Two lines: the first names the nearest place; the second, how many are watched, is all the public version says.
+            .namesPlaces(line != text) { status(text.substringAfter('\n'), startedMs, locationOff) }
             .setContentIntent(tap)
             .addAction(
                 NotificationCompat.Action.Builder(0, context.getString(R.string.notify_act_stop), broadcast(Intents.ACTION_STOP, Intents.svcUri("stop")))

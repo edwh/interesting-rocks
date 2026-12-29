@@ -37,6 +37,7 @@ async function signInAs(page: Page, browser: Browser, email: string): Promise<vo
   try {
     const p2 = await other.newPage()
     await p2.goto(link)
+    await p2.getByRole('textbox').fill(await testid(page, 'signin-code').innerText())
     await p2.getByRole('button').click()
     await p2.waitForLoadState()
   } finally {
@@ -247,6 +248,7 @@ test.describe('two accounts on one phone, through the real server', () => {
       const p2 = await other.newPage()
       await p2.goto(linkStartingWith(mailTo(MAIL_DIR, b)[before]!, origin()))
       await expect(p2.locator('body')).not.toContainText('expired')
+      await p2.getByRole('textbox').fill(await testid(page, 'signin-code').innerText())
       await p2.getByRole('button').click()
       await p2.waitForLoadState()
     } finally {

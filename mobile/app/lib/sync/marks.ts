@@ -68,6 +68,8 @@ export class AccountMarksJob implements SyncJob {
       dirtyWishlist: (n) => store.dirtyWishlist(n),
       markVisitedPushed: (ids, at) => store.markVisitedPushed(ids, at),
       markWishlistPushed: (ids, at) => store.markWishlistPushed(ids, at),
+      restampVisited: (id, from, to) => store.restampVisited(id, from, to),
+      restampWishlist: (id, from, to) => store.restampWishlist(id, from, to),
       applyRemoteVisited: async (rows) => {
         this.applied += rows.length
         await store.applyRemoteVisited(rows)

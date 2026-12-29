@@ -26,13 +26,21 @@ func init() {
 	RegisterLimiter("visitshare_user", fixed(20, 1.0/60))
 	// Look-ups at Geograph for the pages, by everyone together: they are for loading photos as needed, not for a robot
 	// that reads thousands of our pages. Past it a page links to the photo instead.
+	RegisterLimiter("geograph_ip", fixed(15, 0.05))
 	RegisterLimiter("geograph_all", fixed(60, 0.25))
 	RegisterFeature("placepages", func(s *Server) []Route {
 		if s.Cfg.PlacePagesDB == "" {
 			return nil
 		}
 		p := &placePages{s: s, pages: placepages.New(placepages.Options{DB: s.Cfg.PlacePagesDB, PublicURL: s.Cfg.PublicURL, AppID: s.Cfg.AppID, Now: s.Clock.Now}),
-			geo: &geograph.Client{Key: s.Cfg.GeographKey, Now: s.Clock.Now, Base: geographBase, Allow: func() bool { ok, _ := s.Allow("geograph_all", "all"); return ok }}}
+			geo: &geograph.Client{Key: s.Cfg.GeographKey, Now: s.Clock.Now, Base: geographBase, Allow: func(ctx context.Context) bool {
+				// A client's own share first, so that one robot does not use up what everyone's pages have.
+				if ok, _ := s.Allow("geograph_ip", ClientKey(ctx)); !ok {
+					return false
+				}
+				ok, _ := s.Allow("geograph_all", "all")
+				return ok
+			}}}
 		page, picture := []Limit{{"placepage_ip", ByIP}}, []Limit{{"placepic_ip", ByIP}}
 		return append([]Route{
 			{Pattern: "GET /place/{id}", Who: Anyone, Page: true, Limits: page, Handler: p.page},
@@ -139,6 +147,12 @@ func (p *placePages) picture(w http.ResponseWriter, r *http.Request) {
 		p.send(w, r, http.StatusOK, "", tag, nil)
 		return
 	}
+	release, ok := p.s.pictures.take(ClientKey(r.Context()))
+	if !ok {
+		p.busy(w, r, placepages.ErrBusy)
+		return
+	}
+	defer release()
 	body, ctype, err := p.pages.Picture(r.Context(), pl, ph)
 	if err != nil {
 		p.busy(w, r, err)

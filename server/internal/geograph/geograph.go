@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -47,13 +48,14 @@ const (
 	keepFor  = 24 * time.Hour
 	retryIn  = 10 * time.Minute // after a lookup that failed
 	keptMost = 5000             // photos kept in memory, about 1 kB each
+	textMost = 4000             // characters of a description that are kept and shown
 )
 
 // Client looks photos up and keeps what it found for a day.
 type Client struct {
 	Key   string // sent as the API key: the website's domain name, as Geograph asks of a public web page. "": nothing is looked up
 	Now   func() time.Time
-	Allow func() bool // asked before a lookup that cannot be answered from memory; nil: always
+	Allow func(ctx context.Context) bool // asked before a lookup that cannot be answered from memory; nil: always
 
 	Base string       // for tests; "" is Geograph's
 	HTTP *http.Client // for tests; nil is one with this package's time limit
@@ -79,7 +81,7 @@ func (c *Client) Photo(ctx context.Context, page string) *Photo {
 	c.mu.Lock()
 	e := c.kept[page]
 	if e == nil || !e.until.IsZero() && now.After(e.until) {
-		if c.Allow != nil && !c.Allow() {
+		if c.Allow != nil && !c.Allow(ctx) {
 			c.mu.Unlock()
 			return nil
 		}
@@ -98,7 +100,8 @@ func (c *Client) Photo(ctx context.Context, page string) *Photo {
 	}
 }
 
-// make has room for one more: what is out of date goes, and everything when that is not enough. Called with the lock held.
+// make has room for one more: what is out of date goes, and when that is not enough the tenth that goes out of date soonest,
+// never everything, or a robot reading page after page would empty it for everyone. Called with the lock held.
 func (c *Client) make(now time.Time) {
 	if c.kept == nil {
 		c.kept = map[string]*entry{}
@@ -111,8 +114,22 @@ func (c *Client) make(now time.Time) {
 			delete(c.kept, k)
 		}
 	}
-	if len(c.kept) >= keptMost {
-		c.kept = map[string]*entry{}
+	if len(c.kept) < keptMost {
+		return
+	}
+	type aged struct {
+		page  string
+		until time.Time
+	}
+	done := make([]aged, 0, len(c.kept))
+	for k, e := range c.kept {
+		if !e.until.IsZero() { // one still being looked up has readers waiting
+			done = append(done, aged{k, e.until})
+		}
+	}
+	slices.SortFunc(done, func(a, b aged) int { return a.until.Compare(b.until) })
+	for _, a := range done[:min(len(done), keptMost/10)] {
+		delete(c.kept, a.page)
 	}
 }
 
@@ -186,6 +203,9 @@ func fromAPI(page string, body []byte) *Photo {
 	}
 	p.Text = strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(o.Comment)
 	p.Text = strings.TrimSpace(linesRE.ReplaceAllString(numberRE.ReplaceAllString(p.Text, ""), "\n\n"))
+	if t := []rune(p.Text); len(t) > textMost {
+		p.Text = strings.TrimSpace(string(t[:textMost])) + "…"
+	}
 	if len(o.Size) >= 2 {
 		if w, h := side(o.Size[0]), side(o.Size[1]); w > 0 && h > 0 {
 			p.W, p.H = w, h

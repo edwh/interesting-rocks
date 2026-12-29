@@ -68,9 +68,9 @@ function make(o: { delays?: Partial<typeof DEFAULT_SIGNIN_DELAYS>; store?: Memor
     }
     await flush()
   }
-  /** "Open the link in a browser": no bearer. */
+  /** "Open the link in a browser" and type the code this phone shows: no bearer. */
   const approveInBrowser = (link: string) =>
-    server.request({ method: 'POST', url: 'https://rocks.example.org/v1/auth/approve', headers: {}, body: JSON.stringify({ link }), timeoutMs: 1000 })
+    server.request({ method: 'POST', url: 'https://rocks.example.org/v1/auth/approve', headers: {}, body: JSON.stringify({ link, code: server.codeOf(link) }), timeoutMs: 1000 })
   return { clock, server, device, other, http, client, store, log, machine, changes, states, advance, approveInBrowser }
 }
 type H = ReturnType<typeof make>
@@ -337,17 +337,52 @@ describe('SignInMachine: a link opened in the app', () => {
     await startWaiting(used)
     await used.machine.openLink(used.server.linkIn())
     expect(used.machine.state().kind).toBe('done')
-    await used.machine.openLink(used.server.linkIn())
+    await used.machine.signOut()
+    expect(await used.machine.openLink(used.server.linkIn())).toBe('link_used_or_expired')
     expect(used.machine.state()).toMatchObject({ kind: 'error', code: 'link_used_or_expired' })
   })
 
-  it('CU-SIGNIN-33 a link that asked for another device approves but does not sign this one in [REQ-07]', async () => {
+  it('CU-SIGNIN-33 a link that another device asked for signs in neither that one nor this one, and says so [REQ-07]', async () => {
     const h = make()
     // the other device (not ours) asked for the link
     const startRes = await h.server.request({ method: 'POST', url: 'https://rocks.example.org/v1/auth/start', headers: { authorization: `Bearer ${h.other.token}` }, body: JSON.stringify({ email: 'person@example.org' }), timeoutMs: 1 })
     expect(startRes.status).toBe(200)
-    await h.machine.openLink(h.server.linkIn())
+    expect(await h.machine.openLink(h.server.linkIn())).toBe('link_for_other_device')
     expect(h.machine.state()).toMatchObject({ kind: 'error', code: 'link_for_other_device' })
+    expect(h.server.accountOf(h.other.token)).toBeNull()
+  })
+
+  it("CU-SIGNIN-35 a stranger's link, a spent one or no connection leaves a signed-in phone signed in the whole time [REQ-07]", async () => {
+    const h = make()
+    await startWaiting(h)
+    await h.machine.openLink(h.server.linkIn())
+    const mine = h.machine.state()
+    expect(mine.kind).toBe('done')
+    await h.server.request({ method: 'POST', url: 'https://rocks.example.org/v1/auth/start', headers: { authorization: `Bearer ${h.other.token}` }, body: JSON.stringify({ email: 'person@example.org' }), timeoutMs: 1 })
+    const [seen, changes] = [h.states.length, h.changes.length]
+    expect(await h.machine.openLink(h.server.linkIn())).toBe('link_for_other_device')
+    expect(await h.machine.openLink('AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE')).toBe('link_used_or_expired')
+    h.server.setDown(new TransportError('unreachable', 'x'))
+    expect(await h.machine.openLink(h.server.linkIn())).toBe('failed')
+    expect(h.machine.state()).toEqual(mine)
+    expect(h.states.length).toBe(seen)
+    expect(h.changes.length).toBe(changes)
+    expect(h.server.accountOf(h.other.token)).toBeNull()
+  })
+
+  it('CU-SIGNIN-36 the wait carries the code this phone shows, the same after asking again; a server without codes gives none [REQ-07]', async () => {
+    const h = make()
+    await startWaiting(h)
+    const code = h.server.codeOf(h.server.linkIn())
+    expect(h.machine.state()).toMatchObject({ kind: 'waiting', code })
+    h.machine.stopWaiting()
+    await startWaiting(h)
+    expect(h.machine.state()).toMatchObject({ kind: 'waiting', code })
+    h.machine.stopWaiting()
+    h.server.failOnce({ status: 200, headers: {}, text: JSON.stringify({ request: 'r', expiresAt: '2026-12-08T10:30:00Z', pollAfterMs: 3000 }) })
+    await h.machine.submit('person@example.org')
+    expect(h.machine.state()).toMatchObject({ kind: 'waiting', request: 'r' })
+    expect(h.machine.state()).not.toHaveProperty('code')
   })
 
   it('CU-SIGNIN-34 no connection while approving gives unreachable and keeps the link usable [REQ-07]', async () => {

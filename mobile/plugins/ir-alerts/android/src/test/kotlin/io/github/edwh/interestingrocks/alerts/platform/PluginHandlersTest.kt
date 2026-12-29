@@ -243,6 +243,21 @@ class PluginHandlersTest {
     }
 
     @Test
+    fun `RB-PLG-11d switching names off the lock screen takes down the alerts already showing, and nothing else does REQ-12 REQ-14`() {
+        val nm = rig.context.getSystemService(android.app.NotificationManager::class.java)
+        rig.rt.notifier.ensureChannels()
+        fun post(tag: String?, id: Int) = nm.notify(tag, id, android.app.Notification.Builder(rig.context, Channels.idOf(ChannelKey.BUZZ)).setSmallIcon(android.R.drawable.ic_dialog_info).build())
+        run { h.configure(configureArgs("""{"showNamesOnLockScreen":true}"""), it) }.ok()
+        post(NotificationIds.alertTag("1a2b3c4d"), NotificationIds.ALERT)
+        post(NotificationIds.SUMMARY_TAG, NotificationIds.SUMMARY)
+        post(null, NotificationIds.STATUS)
+        run { h.configure(configureArgs("""{"showNamesOnLockScreen":true}"""), it) }.ok()
+        assertEquals(3, nm.activeNotifications.size)
+        run { h.configure(configureArgs("""{"showNamesOnLockScreen":false}"""), it) }.ok()
+        assertEquals(listOf(NotificationIds.STATUS), nm.activeNotifications.map { it.id })
+    }
+
+    @Test
     fun `RB-PLG-12 configure can be repeated REQ-12`() {
         repeat(2) { run { h.configure(configureArgs(), it) }.ok() }
         assertEquals(8, rig.rt.settings().autoStopHours)

@@ -24,7 +24,8 @@ import (
 // phones move the person's marks by the data's aliases (docs/app/design/data.md, reconcile). This does the same for what
 // the server holds about the place: visit reports, photos, comments, corrections and shared visits go to the new id and both places'
 // public status is worked out again. The file is the data build's alias file: a JSON object of old id to new id. Marks
-// (sync_items) are left alone: each phone moves its own and sends the change.
+// (sync_items) are left alone: each phone moves its own and sends the change. A shared visit whose author has already taken
+// the place off their visited list under the old id is ended rather than moved (decision I-79).
 //
 // Changes the database directly, beside a serving process, in one transaction. A second run finds nothing to move.
 // With --dry it only says what would move. Run it on the host as the service user, after a backup.
@@ -79,6 +80,19 @@ func movePlacesCommand(ctx context.Context, cfg *config.Config, args []string, _
 	var lines []string
 	err = db.Tx(ctx, func(tx *sql.Tx) error {
 		var touched []string
+		// A shared visit whose author has taken the place off their list under the old id, and has it on the list under
+		// neither id, is ended here: once moved, its page would look only at the new id, where no removal is (decision I-79).
+		for old, now := range moves {
+			res, err := tx.ExecContext(ctx, `DELETE FROM visit_shares WHERE place_id = ?1
+				AND EXISTS (SELECT 1 FROM sync_items s WHERE s.user_id = visit_shares.user_id AND s.kind = 'visited' AND s.place_id = ?1 AND s.present = 0)
+				AND NOT EXISTS (SELECT 1 FROM sync_items s WHERE s.user_id = visit_shares.user_id AND s.kind = 'visited' AND s.place_id IN (?1, ?2) AND s.present = 1)`, old, now)
+			if err != nil {
+				return fmt.Errorf("visit_shares: %w", err)
+			}
+			if n, _ := res.RowsAffected(); n > 0 {
+				lines = append(lines, fmt.Sprintf("%s: %d shared visits ended, taken off the visited list", old, n))
+			}
+		}
 		for _, table := range placeTables {
 			ids, err := placeIDs(ctx, tx, table)
 			if err != nil {

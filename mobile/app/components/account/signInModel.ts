@@ -18,6 +18,8 @@ export interface SignInViewInput {
   now: number
   /** What is in the field now, kept across a refusal made on the phone. */
   typed: string
+  /** Why a link opened while this phone was already signed in did nothing (a LinkOutcome); null when none was. */
+  linkProblem?: string | null
 }
 
 export interface SignInViewProps {
@@ -27,14 +29,16 @@ export interface SignInViewProps {
   error: string | null
   address: string
   email: string
+  /** What to type where a link opened away from this phone asks for it; '' when the server gave none. */
+  code: string
   againIn: number
 }
 
 export function signInView(i: SignInViewInput): SignInViewProps {
-  const out: SignInViewProps = { mode: 'form', busy: false, expired: false, error: null, address: i.typed, email: '', againIn: 0 }
+  const out: SignInViewProps = { mode: 'form', busy: false, expired: false, error: null, address: i.typed, email: '', code: '', againIn: 0 }
   if (!i.configured) return { ...out, mode: 'noserver' }
   const s = i.state
-  if (i.linking && s.kind !== 'done') return { ...out, mode: 'signing' }
+  if (i.linking) return { ...out, mode: 'signing' }
   switch (s.kind) {
     case 'idle':
       return out
@@ -42,7 +46,7 @@ export function signInView(i: SignInViewInput): SignInViewProps {
       if (i.resending) return { ...out, mode: 'waiting', email: s.email, againIn: Math.ceil(AGAIN_AFTER_MS / 1000) }
       return { ...out, busy: true, address: s.email }
     case 'waiting':
-      return { ...out, mode: 'waiting', email: s.email, againIn: Math.max(0, Math.ceil((s.startedAt + AGAIN_AFTER_MS - i.now) / 1000)) }
+      return { ...out, mode: 'waiting', email: s.email, code: s.code ?? '', againIn: Math.max(0, Math.ceil((s.startedAt + AGAIN_AFTER_MS - i.now) / 1000)) }
     case 'expired':
       return { ...out, expired: true, address: s.email }
     case 'error':
@@ -52,6 +56,6 @@ export function signInView(i: SignInViewInput): SignInViewProps {
         address: s.email !== undefined && s.email !== '' ? s.email : i.typed,
       }
     case 'done':
-      return { ...out, mode: 'done', email: s.account.email }
+      return { ...out, mode: 'done', email: s.account.email, error: i.linkProblem ? signInErrorText({ code: i.linkProblem }, { online: i.online }) : null }
   }
 }

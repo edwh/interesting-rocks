@@ -29,7 +29,7 @@ server/
     config/       env -> Config; validation; Redacted() for check-config; refusals (section 12)
     clock/        Clock, Real, Fake, FileClock (test only)
     db/           Open (pragmas), RunMigrations, WriterTx helper
-      migrations/ 0001_core.sql 0002_reports.sql 0003_sync.sql 0004_suggestions.sql 0005_photos.sql 0006_proposals.sql 0007_comments.sql 0008_visit_shares.sql 0009_visit_share_report.sql 0010_visit_share_comment.sql   (embedded)
+      migrations/ 0001_core.sql 0002_reports.sql 0003_sync.sql 0004_suggestions.sql 0005_photos.sql 0006_proposals.sql 0007_comments.sql 0008_visit_shares.sql 0009_visit_share_report.sql 0010_visit_share_comment.sql 0011_login_code.sql   (embedded)
     ids/          random tokens, base64url, SHA-256 and HMAC helpers, UUIDv7 parse and time
     auth/         NormaliseEmail, devices, logins state machine, web sessions, deletion requests, reviewer check, sandbox account
     mail/         Mailer interface; SMTP, File, Log and Fake mailers; MIME builder; templates (embedded); async Queue
@@ -319,7 +319,7 @@ transaction, so a failure in one does not stop the rest. After the steps it runs
 | `export_batches`, `corrections` | kept | Public in git once applied. |
 | `meta` rows `review_notice_*` | kept (four rows, six while photos are on, one more while places are on, two more while comments are on, overwritten in place) | The review notice's state (8.6): times and server numbers, nothing about a person. |
 | `sync_items` | tombstones kept for the account's life | Needed so a deletion is remembered after weeks offline. |
-| Roll-up window sweep | recompute places that have a report whose `day` crossed a window boundary since `meta.last_window_sweep` | Old logs age out of the status. |
+| Roll-up window sweep | put in `status_due`, for the publish that follows, the places that have a report whose `day` crossed a window boundary since `meta.last_window_sweep` | Old logs age out of the status. |
 
 ## 4. Request pipeline
 
@@ -361,7 +361,8 @@ Operations (each a single transaction in `auth`):
    email differs; if the device has more than 5 pending rows withdraws the oldest; if the address has more than 5 pending rows withdraws the oldest.
    Sends the mail after the transaction commits. If the mail fails the row stays and the answer is 502 `mail_failed`. If the address equals `REVIEW_EMAIL` it
    sends nothing and calls `Approve` at once (rule S-35). No user lookup happens in `Start`.
-2. `Approve(link)`: in one transaction: find the row by `link_hash` with `pending` state; `UPDATE logins SET approved_at = now WHERE link_hash = ? AND approved_at IS NULL AND withdrawn_at IS NULL AND expires_at > now`, which must change exactly one row;
+2. `Approve(link, caller, code)`: in one transaction: find the row by `link_hash` with `pending` state; unless `caller` is the row's own device, the code that device shows must have come too
+   (I-78: none, or a wrong one, changes nothing but `code_tries`, and the fifth wrong one withdraws the row); `UPDATE logins SET approved_at = now WHERE link_hash = ? AND approved_at IS NULL AND withdrawn_at IS NULL AND expires_at > now`, which must change exactly one row;
    check the address is not in `blocked_emails`; find or create the user by email (creating sets `sync_id`, `created_at`); for `kind=app`: set `devices.user_id`, `signed_in_at`,
    mark the device's other `pending` rows withdrawn; for `kind=web`: require the email on the allow-list and create a `web_sessions` row for the caller. If any step fails the
    transaction rolls back, so the link is still `pending` and can be tried again.
@@ -395,10 +396,10 @@ The list is the reference research's checklist of 34 edge cases, restated for th
 | S-15 | Approving signs the asking device in with no poll; `GET /v1/me` shows the email; no poll was made. | `TestSignIn_ApproveSignsInWithoutPoll` |
 | S-16 | A failure while completing (fault injected after the approval update) rolls back: the answer is 500, the row is still pending, the same link then works, the page did not claim success. | `TestSignIn_FailedCompletionIsUndone` |
 | S-17 | Two concurrent approves of one link: exactly one is `ok`, the other `link_invalid` (run with `-race`); concurrent poll and approve never return a half state. | `TestSignIn_ConcurrentApproveExactlyOne` |
-| S-18 | Approve with the asker's bearer: `signedIn: true`. Approve with another device's bearer, or none: `ok` and `signedIn: false`; the other device is not signed in; the asker is. | `TestSignIn_LinkOpenedOnAnotherDevice` |
+| S-18 | Approve with the asker's bearer: `signedIn: true`. Approve with another device's bearer, or none, and the asker's code: `ok` and `signedIn: false`; the other device is not signed in; the asker is. | `TestSignIn_LinkOpenedOnAnotherDevice` |
 | S-19 | Unknown, expired, used and withdrawn links give byte-identical 400 bodies. | `TestSignIn_SameAnswerForEveryBadLink` |
 | S-20 | `GET /signin?t=` and `HEAD` (with a valid link) change nothing in the database (a checksum of every table is equal before and after) and return the same page as for a bad link. | `TestSignIn_GetAndHeadNeverApprove` |
-| S-21 | `POST /signin` with a valid `t` approves and shows the success page; a bad `t` shows the generic page with status 400. | `TestSignIn_PagePostApproves` |
+| S-21 | `POST /signin` with a valid `t` and the code approves and shows the success page; a bad `t` shows the generic page with status 400. | `TestSignIn_PagePostApproves` |
 | S-22 | After a sign-in completes, the device's other pending links are withdrawn: a second link for the same address, opened later, is `link_invalid` and does not sign in again after a sign-out. | `TestSignIn_SigningInWithdrawsOtherLinks` |
 | S-23 | The same address always reaches the same user; two devices can be signed in to one account; a user row is created at first approval, not at `start`. | `TestSignIn_SameAddressSameUser` |
 | S-24 | An address in `blocked_emails` can ask and receive mail but its link is `link_invalid`. | `TestSignIn_BlockedAddressCannotSignIn` |
@@ -419,6 +420,9 @@ The list is the reference research's checklist of 34 edge cases, restated for th
 | S-39 | Prune removes logins 24 hours after expiry and not before: a poll just after expiry still says `expired`. | `TestPrune_LoginGraceWindow` |
 | S-40 | Each migration works from the previous schema with hand-made rows and every read query then runs; a deliberately broken query surfaces an error, not an empty list. | `TestMigrations_EachStepFromPrevious`, `TestStore_FailedQueryIsAnError` |
 | S-41 | Device token: 32 random bytes; only the hash is stored (the plain value appears nowhere in the database file, checked by scanning the file); wrong, extended, truncated and empty tokens are 401; `last_seen_day` is written at most once a day. | `TestDevices_TokenEdgeCases`, `TestDevices_LastSeenWrittenOnceADay` |
+| S-42 | A link opened anywhere but on the device that asked, with no code, signs nobody in, says `link_invalid` with the reason `other_device`, and is not used up: a stranger's request opened by the owner of the address gives the stranger nothing, from the app or the page. | `TestSignIn_StrangersRequest` |
+| S-43 | The code is 4 digits, worked out from the secret, the device and the address (so asking again keeps it), and is told only to the device that asked. With it, a link opened elsewhere signs in that device and not the one that opened it. | `TestSignIn_Code` |
+| S-44 | A wrong code can be tried again; the fifth withdraws the link, even for the right code. | `TestSignIn_Code` |
 
 Web (review) sign-in rules (extra): the link of `kind=web` signs in the browser that posts it; `POST /review/signin` answers the same for every address and sends mail only
 to allow-listed ones, after the answer; sessions last 12 hours, idle out at 2 hours, and are deleted at sign-out and at account deletion. Tests:
@@ -516,7 +520,7 @@ since the last sweep). Each trigger is a function call from a store package, nev
 |---|---|
 | Withdrawal | The report stops counting at once (step 1). Accepted corrections from it stay. |
 | Muting | The author's reports stop counting and leave the queue at once; unmuting restores them. The author is not told. |
-| Account deletion | The reports are deleted, so they stop counting; places are recomputed; accepted corrections stay with no link. |
+| Account deletion | The reports are deleted, so they stop counting from the next nightly publish (I-81); accepted corrections stay with no link. |
 | Review decisions | None. Decisions change the export, not the status. |
 | Sandbox (store-reviewer) account | Its reports never count. |
 
@@ -533,12 +537,19 @@ Tests (`server/internal/rollup`, scenarios from `core/fixtures/reports/status-ro
 The unit is one **part** of one report with review `pending`, from an active report of an account that is not muted. Parts: `position`, `gone`, `access`, `detail:n`, `note`.
 Reports from sandbox accounts are excluded. Order:
 
-1. `corroboratedBy` descending: the number of *other* accounts with a pending or accepted part of the same kind at the same place that agrees: `position` within 30 m of this proposal; `gone` any; `access` the same value; `detail` the same field with the
+0. An account's first 50 pending parts (`PerAuthorFair`) before the rest of its parts, so that one account's flood cannot fill the window ahead of everyone else. With no account past 50 the order is the one below.
+1. `corroboratedBy` descending: the number of *other* accounts with a pending or accepted part of the same kind for the same record that agrees. The same record is the same layer, place id and source id as the phone sent them, so a report that names another source id or layer agrees with nobody else's (decision I-80). An account counts only if it is at least 48 hours old or on the reviewer allow-list, as in the public status (`MinAccountAge`, decision I-08 revised). `position` within 30 m of this proposal; `gone` any; `access` the same value; `detail` the same field with the
    same text ignoring case and spaces; `note` always 0.
 2. Kind: `gone`, `position`, `access`, `detail`, `note`.
 3. `created_at` ascending.
 
 The queue window is the first 300 parts in that order (`QueueWindow = 300`, in `review/constants.go`); `waiting` counts the rest, which move in as parts are decided. Nothing is dropped except by staleness (90 days, section 3.4).
+
+The work is bounded (decision I-80; security scan F14, F117, F138): the queue reads narrow columns of at most 300 pending parts of one account (its oldest) and 20,000 in all (the oldest), and accepted parts of the same places up to 20,000, never the stored report except for the parts of the page shown. Agreement is counted with maps keyed by what is agreed on, and positions in a grid of cells at least 30 m wide, never by comparing every pair. `pending` and `waiting` are counted in SQL, so they are right however much waits; parts past the reading limits are among `waiting`.
+
+**The place as our data has it** (decision I-80; security scan F41, F92, F94, F243, F244, F249, F263). Everything a phone sends about a place is its own claim. With `PLACE_PAGES_DB` set, the queue, the photo and comment review pages and their JSON look the place up by id (following `id_aliases`) and show our name, layer and pin; a move and every phone or photo position are measured from our pin; the page warns, under the place's heading, of a name, layer, source id or pin (more than 30 m away) that the phone sent differently, or of an id our data does not have. Nothing is refused for it, since a phone with older data sends older names. Without the database each place says once that its name and pin are as the phone sent them. In the JSON, E22 items carry `placeCheck` (`checked`, `known`, `name`, `layer`, `src`, `pos`, `warnings`, `offM`), and E36 and E50 `place` gains `checked`, `known`, `warnings` and, with a warning, `sent`.
+
+**Found-it positions** (decision I-31, revised by I-80): each place's positions are read once for its id, one per account (its newest), from accounts that count as above, at most the 200 newest such accounts among the place's 2,000 newest reports. They are measured from our pin, or without the database from the middle of the pins their own reports showed, never from the pin one queued report claims.
 The pages group parts of the same place under one heading and show: place name and layer, the proposal (for a position, old and new coordinates, distance moved, method), the presence band, the author handle, the date, text flags (`url`, `email`, `phone`),
 and Accept / Reject (notes: Publish / Keep private / Reject, with an editable text box).
 
@@ -572,13 +583,13 @@ Default output: `<EXPORT_DIR>/corrections-<UTC yyyymmdd-hhmmss>.json`, mode 0600
 A real run is one transaction: read the `corrections` with `exported_in IS NULL`, build the file, write it, create an `export_batches` row and set `exported_in`. If writing the file fails nothing is marked. It prints a summary:
 changes, places, moves, gone, access, notes published, and the largest move.
 
-**The mapping** (D-SRV-21). Rows are grouped by `(layer, place_id)` and read in `decided_at` order (ties by `id`). Per group:
+**The mapping** (D-SRV-21). Rows are grouped by `(layer, place_id, place_src)` and read in `decided_at` order (ties by `id`). A source id is the phone's own, so rows that name different ones are separate changes, and one row's source never carries other people's corrections to another record (decision I-80, security scan F34). Per group:
 
 | File key | Rule |
 |---|---|
 | `id`, `layer` | the group |
-| `name` | the latest row's `place_name` |
-| `src` | the latest non-empty `place_src` (omitted if none) |
+| `name` | the rows' `place_name` when they agree; else each of their names once, in order, joined by " \| ", so that apply-corrections warns that it differs from the built record |
+| `src` | the group's `place_src` (omitted if none) |
 | `from` | the `from` of the **earliest** `move` row in the group |
 | `to` | the `to` of the latest `move` row |
 | `moved` | the `day` of the latest `move` row |
@@ -606,7 +617,7 @@ File:
 }
 ```
 
-Changes are sorted by layer then id; keys appear in the order above; `site` comes from `--site` or `PUBLIC_URL`. The file holds no email, no handle, no report id, no user id, no time other than `exported`. (REQ-14)
+Changes are sorted by layer, id, then source id; keys appear in the order above; `site` comes from `--site` or `PUBLIC_URL`. The file holds no email, no handle, no report id, no user id, no time other than `exported`. (REQ-14)
 Export refuses (exit 2, nothing marked) a `to` outside the UK and Ireland box or a move over 50 km, which should be impossible because the report was validated.
 
 **New places** (`new-places.md` 5.1, build step 4). The same transaction reads the accepted proposals with `exported_in IS NULL`
@@ -632,12 +643,12 @@ The tests are `scripts/layers/apply-corrections.test.mjs` (Node test runner; eac
 | F-4 | crashes when `to` has no `from` | Apply `to`, write no `from`, print "moved (distance unknown)" | `F-4 missing from does not crash` |
 | F-5 | no `name`, `hide`, `access`, other fields | `access` (`open`, `limited`, `gone`); `set` with only `name`, `kind`, `year`, `artist`, `about` (strings, at most 400 characters, `about` 1,000); `hide: true`; other keys ignored | `F-5 set access and hide paths`, `F-5 unknown keys ignored` |
 | F-6 | no checks on coordinates or distance | `to` must be two finite numbers inside lat 49.8 to 61, lon -10.7 to 2, else the change is skipped with "outside the map's area" (the build would drop the place); a move over 500 m prints "!! large move" and is still applied unless `--max-move` is given | `F-6 out of area skipped`, `F-6 large move warned`, `F-6 max-move refuses` |
-| F-7 | id collisions in `build-layers.mjs` (lines 236 to 240) rename ids, so an override keyed by id can miss; no check the id exists | Key by `c.src` when the change has one, else `c.id`; if `--layers-dir` holds built files and neither key is among their ids, print "!! not in built data" (a warning, still applied) | `F-7 src key preferred`, `F-7 unknown id warned` |
+| F-7 | id collisions in `build-layers.mjs` (lines 236 to 240) rename ids, so an override keyed by id can miss; no check the id exists | Key by `c.src` when it is the built record's own and no other record's (revised by I-80, below), else `c.id`; if `--layers-dir` holds built files and the id is not among them, print "!! not in built data" (a warning, still applied, except a move) | `F-7 src key preferred`, `F-7 unknown id warned` |
 | F-8 | no tests, no way to write elsewhere | `--overrides`, `--today`, `--layers-dir` as test seams | used by every test above |
 
-The build needs no change: it already merges `ll`, `approx`, `access`, `name`, `kind`, `year`, `artist`, `about`, `hide` and `addNote` from overrides, looking records up by `src`, `id` or `stableId`.
-One residual risk, written as a test rather than hidden: a `set.name` on a record with no `src` and no stable id changes the slug fallback id; `TestExport_NameChangeOnSluggedIdIsExcluded` makes the export leave out `set.name` for a place whose id equals its folded name slug
-(the reviewer is told "name change would change the id" in the queue).
+The build merges `ll`, `approx`, `access`, `name`, `kind`, `year`, `artist`, `about`, `hide` and `addNote` from overrides, looking records up by `src`, `id` or `stableId` (`scripts/layers/stable-id.mjs`, shared with apply-corrections).
+
+**Which record a correction is for** (decision I-80; security scan F42, F67, F68, F232, F269). A correction is for the record its id names; its `src` is the phone's claim. apply-corrections refuses a change whose `src` belongs to another built record, or (in a compact layer, whose files keep no `src`, or with no built files) whose `src` gives another stable id. It keys by the `src` only when that is the built record's own and no other record's, else by the id, and refuses an id that the build gave to several records of one source (`id`, `id-2`, ...). An earlier correction kept under the record's other key (its id or its `src`) is merged into the new one, the older first, and its entry removed. The key written is printed when it is not the id. A move of a place that is not in `--layers-dir` is skipped, since its distance could only come from the file's own `from`; `--unchecked-moves` applies it and says the distance was not checked. A `set.name` is left out ("!! left out: ... set.name, which would change its id") when the id is the slug of the built record's name; the export no longer decides that from a name a sender typed. `build-layers.mjs` stops when one correction's key matches several records (30 Goldsworthy sheepfolds share one `src`) and merges two entries that one record answers to, the older first. Tests: ST-APPLY-22 to 26, ST-BUILD-01 and 02 (`scripts/layers/test/overrides-build.test.mjs`), SV-EXP-06 and 14.
 
 New places (`new-places.md` 5.2 and 5.3, build step 4): `--app-places PATH` (default `scripts/layers/app-places.json`, committed
 as `{}`). A file with `places` or `removed` writes each place keyed by its id as `{layer, name, ll, about?, added}` after checking
@@ -738,7 +749,7 @@ SV-TEXT-05.
 ## 9. Reports, sync and suggestions: store behaviour
 
 - **Create report** (one transaction): check account is signed in and not deleted; check the per-account and per-place limits; look up `(user_id, id)`; if found compare `body_hash` (equal: return the stored result and 200; different: 409 `id_conflict`); else insert the report and one `report_parts` row per reviewable part present; `flags` set by regular expressions over note and details text (URL: `https?://|www\.`; email: `[^\s@]+@[^\s@]+\.[^\s@]+`; phone: seven or more digits ignoring spaces, dashes, brackets and a leading plus); then (after commit) `Recompute(place)`. A muted account's report is stored with its parts but is excluded from queue and status (section 8.1, 7.2); the answer is identical.
-- **Withdraw**: set `status = withdrawn`, `withdrawn_at`; its pending parts leave the queue (the queue query requires `active`); recompute the place.
+- **Withdraw**: set `status = withdrawn`, `withdrawn_at`; its pending parts leave the queue (the queue query requires `active`); put the place in `status_due` (I-81).
 - **Sync**: `Push` runs inside one transaction: for each item validate, compare with the stored row by `(at_ms, device_id)`, write or skip, take `counters.sync + 1` for each stored change and write it to the row's `seq`. `Pull` reads `WHERE user_id = ? AND seq > ? ORDER BY seq LIMIT ?+1`. A cursor whose `syncId` differs from the account's, or whose `seq` is above `counters.sync`, is `cursor_mismatch`. The rule table `sync-cases.json` is the test oracle.
 - **Suggestions**: validate, `(user_id, id)` idempotent by `body_hash`, 5 per day and 20 unclosed per account, URL stored as text and never fetched (`TestSuggestions_UrlNeverFetched` runs the server with an HTTP client that fails the test on any outbound call).
 
@@ -793,7 +804,7 @@ Never stored: the phone's track, or its position except as a proposed place posi
 4. Delete its devices, its `logins` (by `user_id` or by email), its `deletions`, `web_sessions`, `sync_items`, `reports` (parts follow), and its `suggestions` unless `accepted` or `done`, which have `user_id` set to NULL and `contact_ok` set to 0.
 5. `UPDATE report_parts SET decided_by = NULL` for decisions it made as a reviewer (by `ON DELETE SET NULL`).
 6. Delete the `users` row.
-7. After commit, recompute the remembered places, and delete the files of the remembered photos whatever `PHOTOS_ENABLED` is
+7. Before the commit the remembered places are put in `status_due`, for the nightly publish (I-81); after it, delete the files of the remembered photos whatever `PHOTOS_ENABLED` is
    (finding P6 of the review of 10 December 2026); a file whose delete fails goes with the daily prune's orphan sweep, which
    also runs whatever the switch says. E21's `removed` is
    unchanged (it does not count photos).
@@ -852,7 +863,10 @@ Environment variables only; no values here. Lists are comma separated. Booleans 
 | `ASSETLINKS_FINGERPRINTS`, `ASSETLINKS_DEBUG_FINGERPRINT` | empty | |
 | `APPLE_TEAM_ID` | empty | The Apple developer team's id (ten capital letters and digits). Empty: `/.well-known/apple-app-site-association` is 404 and the sign-in link opens the web page on an iPhone (decision I-39). |
 | `MAX_INFLIGHT` | `32` | |
-| `MAX_DOWNLOADS` | `6` | |
+| `MAX_DOWNLOADS` | `16` | |
+| `MIN_FREE_MB` | `1024` | Free space to keep on the disk of `STATE_DIR`: below it the routes that store something answer 503 `busy` (I-81). |
+| `STATUS_PUBLISH` | `nightly` | When reports change the public status: `nightly`, together, or `now` (tests; I-81). |
+| `ALERT_EMAILS` | `REVIEWER_EMAILS` | Who is emailed when storage fills up (I-82). |
 | `RATE_MAIL_PER_HOUR` | `300` | The overall mail ceiling. |
 | `RATE_DEVICES_PER_HOUR` | `1000` | Overall device registrations. |
 | `LOG_LEVEL` | `info` | |
@@ -862,7 +876,7 @@ Environment variables only; no values here. Lists are comma separated. Booleans 
 | `ROCKS_TEST_UNLIMITED` | empty | `1` switches every rate limit off, for the browser harness (every test is a new install from one address). Only read when `ROCKS_ENV=test`; refused otherwise. |
 | `PHOTOS_ENABLED` | empty | `1` switches photos from people on (`photos.md`; api.md 18). Empty: E29 to E38 (`/rules` included) are 404, E03 has no `features`, `/review` has no photo tabs, the review notice counts no photos and writes no photo state, `PHOTO_DIR` is not touched, the photo prune step does nothing, a deletion leaves photo files alone and E19 has `photos` only for an account still holding some. On with an empty `REVIEWER_EMAILS`: one warning. |
 | `PHOTO_DIR` | `$STATE_DIR/photos` | `files/` holds the two copies of each photo, `tmp/` the uploads while their request runs. Made with mode 0700 and checked writable at start when photos are on. Not in the database backup (`photos.md` 6.7). |
-| `PHOTO_BUDGET_MB` | `2000` | All copies (`SUM(photos.disk_bytes)`) plus 88 MB (eight uploads being received, a file of at most 8 MB and its copies each) must stay under it, else uploads are 503 `photos_full`. |
+| `PHOTO_BUDGET_MB` | `2000` | All copies (`SUM(photos.disk_bytes)`) plus 176 MB (sixteen uploads being received, a file of at most 8 MB and its copies each) must stay under it, else uploads are 503 `photos_full`. |
 | `PHOTO_MIN_FREE_MB` | `2048` | The file system of `PHOTO_DIR` must keep this free (`statfs`), else uploads are 503 `photos_full`. |
 | `PHOTO_AGREEMENT` | `1` | The version of the photo agreement in force; a record naming another is 422 `agreement_outdated`. Under 1 is refused. |
 | `PLACES_ENABLED` | empty | `1` switches new places on (`new-places.md`; api.md 19). Empty: E39 to E44 are 404, E03 does not name `places`, `/review` has no New places tab, the review notice counts no places and writes no place state, the place prune step does nothing, and E19 has `places` only for an account still holding some. The export writes `places` and `removed` whenever there are some, whatever the setting (accepted places left from a time places were on are still published), and with none the file is what it was. A deletion deletes or releases proposals either way. On with an empty `REVIEWER_EMAILS`: one warning. |
@@ -1177,12 +1191,16 @@ time (`no-cache`, with an `ETag`), so nothing outlives a removal on our side; co
 and the comment by their ids, so the page holds nothing that does not also go through the review; the name is the comment's or
 the photo's. A visit edited later shows what it says now: where the report, the comment or the photo that was named is gone,
 the person's newest of that visit takes its place (`visits.ByKey`, `photo.Shared`). The page is not shown while the person has
-the place off their visited list. `visits.Make` gives a visit (a person, a place and a day) one address and keeps it when the visit is
+the place off their visited list: under any id the place has had (the places database's `id_aliases` to its present id, and
+the id the share is stored under), the person has a removal and no mark, because a phone with older data marks and unmarks
+under the old id (`visits.Withdrawn`, decision I-79). The words and the name `visit-share make` copies are shown only while
+the report and the photo they came from stand. `visits.Make` gives a visit (a person, a place and a day) one address and keeps it when the visit is
 shared again with other words. `rocks-server visit-share make <report number>` does it for a person who asks, with the newest
 photo of that visit, the name on the photo and the note; `visit-share remove <key>` takes one down, for its author or because
-of what is on it. It goes with the account, moves with `move-places`, and is in the person's download as `sharedVisits`.
+of what is on it. It goes with the account, moves with `move-places` (which ends, rather than moves, a share whose author has already taken
+the place off their list under the old id), and is in the person's download as `sharedVisits`.
 
-Tests: SV-VISIT-01 to 10 (through the server), SV-CMD-42 (the command), SV-PRIV-20 (the download).
+Tests: SV-VISIT-01 to 11 (through the server), SV-CMD-42 and SV-CMD-43 (the commands), SV-PRIV-20 (the download).
 
 ## Tests
 

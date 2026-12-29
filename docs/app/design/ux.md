@@ -2110,13 +2110,17 @@ they started.
 
  --- waiting ---
  Check your email
- We have emailed a sign-in link to
- a@example.com. Tap it on this phone and you
- are signed in. If it opens a web page
- instead, or you open it on another device,
- tap the button on that page and you are
- signed in here. The link works for 15
- minutes.
+ We've emailed a sign-in link to
+ a@example.com. Open it on this phone and
+ you're signed in. The link lasts 15 minutes.
+ +--------------------------------------+
+ | If it opens a web page, or you open  |
+ | it on another device, type this code |
+ | there:                               |
+ | 4 8 2 1                              |
+ | Only type it on our page. Don't give |
+ | it to anyone.                        |
+ +--------------------------------------+
  Waiting for you to open the link…
  [ Send the link again ]   (after 60 s)
  [ Change email address ]
@@ -2133,7 +2137,9 @@ they started.
 | `send` | Email me a link |
 | `sending` | Sending… |
 | `waiting_title` | Check your email |
-| `waiting_body` | We've emailed a sign-in link to {email}. Tap it on this phone to sign in. If it opens a web page instead, or you open it on another device, tap the button on that page and you'll be signed in here. The link lasts 15 minutes. |
+| `waiting_body` | We've emailed a sign-in link to {email}. Open it on this phone and you're signed in. The link lasts 15 minutes. |
+| `code_intro` | If it opens a web page, or you open it on another device, type this code there: |
+| `code_keep` | Only type it on our page. Don't give it to anyone. |
 | `waiting_status` | Waiting for you to open the link… |
 | `again` | Send the link again |
 | `again_in` | Send again in {s} s |
@@ -2154,12 +2160,15 @@ they started.
 | `err.rate_other` | Too many tries. Wait about {n} minutes and try again. |
 | `err.mail` | We couldn't send the email. Try again in a minute. |
 | `err.bad_email` | That address wasn't accepted. Check it and try again. |
+| `err.link_elsewhere` | That link was asked for on another phone or tablet, so it hasn't signed anyone in. To sign that one in, open the email on it. If you didn't ask for the link, ignore it. |
 | `err.link_bad` | That sign-in link has expired or has already been used. Send another. |
 | `err.noserver` | Signing in isn't switched on in this copy of the app yet. |
 | `err.generic` | That didn't work. Try again. |
 | `out` | Sign out |
 | `out_title` | Sign out of this phone? |
 | `out_body` | Your visited places, list and saved reports stay on this phone. |
+| `out_unsent_one` | Something you removed hasn't been taken off the server yet. If you sign out now, others may still see it until you next sign in on this phone. |
+| `out_unsent_other` | {n} things you removed haven't been taken off the server yet. If you sign out now, others may still see them until you next sign in on this phone. |
 | `out_yes` | Sign out |
 | `out_no` | Stay signed in |
 | `out_done` | Signed out. |
@@ -2171,15 +2180,16 @@ they started.
 | `idle` | Field and `send` | Valid address and `send` pressed gives `sending`; an invalid one shows `err.email` under the field and sends nothing |
 | `sending` | Field disabled, `sending` | Server accepts gives `waiting`; any error gives `error` with its text |
 | `waiting` | `waiting_*`, then `again` after 30 s | Poll says approved gives `done`; expired, unknown or 15 minutes gives `expired`; Change email address gives `idle` |
-| `signing` | `signing` | A link opened in this app: approve call succeeds gives `done`, fails gives `error` with `err.link_bad` |
+| `signing` | `signing` | A link opened in this app: approve call succeeds gives `done`, fails gives `error` with `err.link_bad`, or `err.link_elsewhere` when another phone asked for it (I-78). A phone already signed in stays signed in, and `done` says the same line above its title |
 | `done` | `done_*` | Done returns to where the person came from, and queued reports start to send |
 | `expired` | `expired` and `send` | `send` gives `sending` |
 | `error` | The error text above the field, field editable | `send` |
 
 Rules:
 - The app asks the server for the link, then polls for approval every 3 seconds for up to 15 minutes (15 s per
-  call, a failed call is ignored and polling goes on). The link also signs in this phone if it was opened on
-  another device (api.md owns the protocol).
+  call, a failed call is ignored and polling goes on). A link opened on another device signs this phone in only once
+  the code shown here has been typed there (decision I-78; api.md owns the protocol). The code is the same after
+  "Send the link again", so either email works.
 - "Change email address" does not cancel anything: it stops waiting and returns to the field, because the link
   may still be opened. Every wait has its own number, so a stopped wait can never speak over a new one
   (a pattern from the reference app).
@@ -2194,12 +2204,19 @@ Rules:
 D-UX-31 Signing out needs one confirmation and never deletes anything on the phone. A person who signs out keeps
 their visited places, list and saved reports and can sign in again. (REQ-07, REQ-09)
 
+Before the dialog opens, anything the person has removed that has not reached the server yet (a visit taken off the
+visited list, a photo, a comment or an added place) is sent first (decision I-79). If some of it still cannot be sent,
+the dialog says so with `out_unsent_one` or `out_unsent_other` under `out_body`, and the person chooses: `out_yes` signs
+out and leaves those removals queued for that account on this phone (never dropped, not even by the 90-day rule of I-36),
+`out_no` keeps them signed in so the removals can go. With nothing left to send the dialog is as before.
+
 Tests:
 - [app unit] sign-in store: every transition above, the per-wait number, and a stale wait cannot overwrite a new one
+- [app unit] signing out sends queued removals first, and the dialog says how many are left when some cannot be sent (I-79)
 - [app unit] poll loop: 3 s interval, ignores a failed poll, stops at 15 minutes, re-reads on resume
 - [component] SignInForm shows each state's words, disables the field while sending and shows the 30-second countdown on `again`
 - [component] SignInForm never contains the words "account found" or "no account"
-- [browser e2e] Whole flow with captured mail: ask, link opened on a second page, the first page signs in; second ask with another address withdraws the first; expired link shows `signin.expired`
+- [browser e2e] Whole flow with captured mail: ask, link opened on a second page and the code typed there, the first page signs in; a stranger's request opened by the owner of the address signs nobody in; second ask with another address withdraws the first; expired link shows `signin.expired`
 - [browser e2e] Offline shows `signin.err.offline` and keeps the typed address
 - [app unit] errors map: `bad_email` to `err.bad_email`, `rate_limited` with `retryAfterS` to `err.rate_*`, `mail_failed` to `err.mail`, `link_invalid` to `err.link_bad`, no network to `err.offline`
 - [server] sign-in answers are identical for known and unknown addresses; rate limits give a retry delay the client maps to `err.rate_*` (api.md owns)
@@ -2249,7 +2266,7 @@ Menu and Settings. Signed out, the screen is a short sign-in prompt. Shapes are 
 | key (prefix `delete.`) | text |
 |---|---|
 | `title` | Delete my account |
-| `body` | This deletes your account from our server straight away, with the reports, photos, comments and places you sent. Your reports no longer count towards places. Accepted places and corrections stay on the map, with nothing linking them to you. |
+| `body` | This deletes your account from our server straight away, with the reports, photos, comments and places you sent. The reports stop counting towards places within a day. Accepted places and corrections stay, no longer linked to you. |
 | `phone` | This phone keeps its own copy of your visited places and list unless you tick the box below. |
 | `clear_phone` | Also clear my visited places and list on this phone |
 | `send_code` | Send me a code |
@@ -4048,16 +4065,17 @@ server.md's.
 | key | text |
 |---|---|
 | `mail.signin.subject` | Your Interesting Rocks sign-in link |
-| `mail.signin.body` | Tap this link to sign in to Interesting Rocks:\n{link}\n\nOn the phone with the app, it opens the app. Anywhere else, it opens a page with a button to tap.\n\nIt can be used once, within 15 minutes. If you did not ask for it, ignore this email. |
+| `mail.signin.body` | Tap this link to sign in to Interesting Rocks:\n{link}\n\nOn any other device it asks for the code shown in the app.\n\nIt can be used once, within 15 minutes. If you didn't ask for this, ignore it. Never type in a code someone sends you. |
 | `mail.name` | Interesting Rocks |
 | `mail.fallback` | Or paste this address into your browser: |
 | `mail.unasked` | If you did not ask for this, you can safely ignore this email. |
 | `mail.footer.run` | Interesting Rocks is run by {operator}. |
 | `mail.signin.preview` | Here is your sign-in link. It can be used once, within 15 minutes. |
 | `mail.signin.heading` | Sign in to Interesting Rocks |
-| `mail.signin.intro` | Tap the button below. On the phone with the app, it opens the app and signs you in. Anywhere else, it opens a page where you tap {button}. |
+| `mail.signin.intro` | Tap the button below. On the phone you're signing in, it opens the app. Anywhere else, it asks for the code shown in the app on that phone. |
 | `mail.signin.button` | Sign in |
 | `mail.signin.lasts` | The link can be used once, within 15 minutes. |
+| `mail.signin.unasked` | If you didn't ask for this, ignore this email. If someone sends you a code to type in, don't: it would let them into your account. |
 | `mail.delete.subject` | Deleting your Interesting Rocks account |
 | `mail.delete.preview` | Here is your code to delete your account. It works for 30 minutes. |
 | `mail.delete.heading` | Delete your account |
@@ -4071,13 +4089,18 @@ server.md's.
 | `page.home.privacy` | Privacy notice |
 | `page.home.delete` | Delete my account |
 | `page.signin.title` | Sign in to Interesting Rocks |
-| `page.signin.body` | Tap the button to sign in on the phone that asked for this link. |
-| `page.signin.button` | Sign in on my phone |
+| `page.signin.body` | This signs in the phone where you asked for the link. Look at the app on that phone: it's showing a 4-digit code. |
+| `page.signin.code` | Code from your phone |
+| `page.signin.button` | Sign in that phone |
+| `page.signin.unasked` | Didn't ask to sign in? Close this page. If someone sent you a code, don't type it here: it would let them into your account. |
+| `page.signin.no_code` | No code in the app? Open the email on that phone instead, or update the app and ask for a new link. |
+| `page.signin.code_missing` | Type the code shown in the app. |
+| `page.signin.code_wrong` | That code isn't right. Check the app and try again. |
 | `page.signin.incomplete` | This link is incomplete. Ask for a new one in the app. |
-| `page.signin.done` | You are signed in. You can go back to the app now. |
+| `page.signin.done` | Done. Your phone is signed in now, so you can go back to the app. |
 | `page.signin.failed` | This link has expired or has already been used. Ask for a new one in the app. |
 | `page.delete.title` | Delete your Interesting Rocks account |
-| `page.delete.body` | This deletes your account at once, with your reports, photos, comments and places not yet accepted. Your reports stop counting. Accepted places and corrections stay, no longer linked to you. Backups and logs are cleared within 14 days. |
+| `page.delete.body` | This deletes your account at once, with your reports, photos, comments and places not yet accepted. The reports stop counting within a day. Accepted places and corrections stay, no longer linked to you. Backups and logs go within 14 days. |
 | `page.delete.email` | Email address |
 | `page.delete.send` | Send me a link |
 | `page.delete.neutral` | If that address has an account, we have sent it a link. The link works for 30 minutes. |
@@ -4117,6 +4140,28 @@ server.md's.
 | `mail.notice.comment_flags_other` | {n} reported comments |
 | `mail.notice.button` | Open the review page |
 | `mail.notice.lasts` | These emails come at most once an hour, and only when something new has come in. |
+| `mail.storage.disk_subject` | Interesting Rocks: the server's disk is {percent}% full |
+| `mail.storage.files_subject` | Interesting Rocks: the server's disk has used {percent}% of the files it can hold |
+| `mail.storage.photos_subject` | Interesting Rocks: the space for photos is {percent}% full |
+| `mail.storage.preview` | Storage is running low on the server. |
+| `mail.storage.heading` | Storage is running low |
+| `mail.storage.full_preview` | The server has run out of storage and is turning things away. |
+| `mail.storage.full_heading` | Storage has run out |
+| `mail.storage.disk` | The disk that holds {where} is {percent}% full, with {left} left. |
+| `mail.storage.disk_next` | If it fills up, people won't be able to send reports, photos or comments, or save their lists to their account. |
+| `mail.storage.disk_full` | Reports, photos, comments and saved lists are being turned away until there is more room. Everything already saved is safe. |
+| `mail.storage.files` | The disk that holds {where} has used {percent}% of the files it can hold, with room for {left} more. |
+| `mail.storage.files_next` | If it runs out, the server won't be able to save anything new, however much space is left. |
+| `mail.storage.files_full` | The server may already be unable to save anything new, however much space is left. |
+| `mail.storage.photos` | The space set aside for photos is {percent}% full, with {left} left. |
+| `mail.storage.photos_next` | When it is full, nobody will be able to add a photo. To make it bigger, raise PHOTO_BUDGET_MB in the server's settings and restart. |
+| `mail.storage.photos_full` | Nobody can add a photo now. To make more room, raise PHOTO_BUDGET_MB in the server's settings and restart. |
+| `mail.storage.lasts` | You get this email at 80% full, at 90% and when space runs out. It repeats weekly from 80% and daily from 90%. |
+| `mail.storage.unasked` | This email goes only to the people who run Interesting Rocks. |
+| `mail.storage.test_subject` | Interesting Rocks: test of the storage alert |
+| `mail.storage.test_preview` | This is only a test. |
+| `mail.storage.test_heading` | Storage alerts are working |
+| `mail.storage.test_intro` | This is a test: nothing is wrong. |
 | `mail.notice.unasked` | This email goes only to the people who review Interesting Rocks. It gives counts only, and nothing from the reports themselves. |
 | `page.review.title` | Review reports |
 | `page.review.signin_title` | Sign in to review |
@@ -4164,6 +4209,12 @@ server.md's.
 | `page.review.field.other` | Other |
 | `page.review.place_ref` | Place id: {id}. |
 | `page.review.place_ref_src` | Place id: {id}. Source: {src}. |
+| `page.review.check.none` | This server has no copy of the places data, so the name and pin are as the phone sent them. |
+| `page.review.check.unknown` | This place id is not in our data, so the name and pin are as the phone sent them. Check it before you accept. |
+| `page.review.check.name` | The phone called it "{name}", which is not its name in our data. |
+| `page.review.check.layer` | The phone put it under {layer}, but our data has it under {ours}. |
+| `page.review.check.pos` | The phone showed the pin {distance} m {direction} of where our data has it. |
+| `page.review.check.src` | The phone gave the source {src}, but our data has {ours}. |
 | `page.review.agree` | {n} other people say the same. |
 | `page.review.fix` | The phone was {distance} m {direction} of the pin, accurate to {accuracy} m. |
 | `page.review.fix_at` | The phone was at the pin, accurate to {accuracy} m. |
@@ -4682,7 +4733,7 @@ Every test named in this document, by level (section in brackets). Names are the
 - Log a visit offline, signed in: saved, then sent once when the network returns, no duplicate after a dropped answer [S-12]
 - Log a visit signed out: saved, sign-in dialog, report sent after signing in [S-12]
 - Sent report moves from Waiting to Sent; withdraw shows the dialog, then "Withdrawn" [S-13]
-- Whole flow with captured mail: ask, link opened on a second page, the first page signs in; second ask with another address withdraws the first; expired link shows `signin.expired` [S-14]
+- Whole flow with captured mail: ask, link opened on a second page and the code typed there, the first page signs in; a stranger's request opened by the owner of the address signs nobody in; second ask with another address withdraws the first; expired link shows `signin.expired` [S-14]
 - Offline shows `signin.err.offline` and keeps the typed address [S-14]
 - Download my data offers a file with the account's reports; Delete my account with the code from captured mail signs out [S-15]
 - With the fake plugin: Start exploring runs the permission path, shows Exploring, Stop turns it off; a paused plugin shows the right line and Carry on exploring [S-16]

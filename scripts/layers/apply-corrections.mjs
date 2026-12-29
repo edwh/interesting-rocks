@@ -13,13 +13,19 @@
 //   --max-move   skip a change that moves a place further than this many metres (default: warn over 500 m, skip
 //                over 50 km). The distance is measured from the built record's position when the layers folder has it,
 //                never only from the file's own "from", which the person who reported can set to anything.
+//   --unchecked-moves apply a move of a place that is not in the layers folder, whose distance can then only be
+//                measured from the file's own "from" (by default such a move is skipped)
 //   --today      the date written on each correction (default the file's export day)
+// A correction is for the record its id names. A "src" that belongs to another record is refused; one that several
+// records share is not used as the key. The key written is printed when it is not the id. An earlier correction stored
+// under the record's other key (its id or its src) is merged into the new one, not left to hide or be hidden.
 //   --app-places the file of places added through the app (default scripts/layers/app-places.json): a file from the
 //                server with "places" (version 3) writes each one there by its ir- id, and "removed" deletes them
 //                (docs/app/design/new-places.md 5.2); a file with neither never reads or writes it.
 // Then rebuild: node scripts/build-layers.mjs
 import fs from 'fs';
 import path from 'path';
+import { stableId } from './stable-id.mjs';
 
 const VALUE_FLAGS = new Set(['--overrides', '--layers-dir', '--max-move', '--today', '--app-places']);
 const argv = process.argv.slice(2);
@@ -36,6 +42,7 @@ for (let i = 0; i < argv.length; i++) {
 const file = plain[0];
 if (!file) { console.log('Usage: node scripts/layers/apply-corrections.mjs FILE.json [--write] [--publish-notes]'); process.exit(1); }
 const write = !!opts['--write'];
+const uncheckedMoves = !!opts['--unchecked-moves'];
 const notes = !!opts['--publish-notes'];
 const OVERRIDES = opts['--overrides'] || 'scripts/layers/overrides.json';
 const LAYERS_DIR = opts['--layers-dir'] || 'data/layers';
@@ -62,9 +69,11 @@ const SET_FIELDS = { name: 400, kind: 400, year: 400, artist: 400, about: 1000 }
 
 // The layers the site builds (a change for any other layer is refused, so a layer named "constructor" is not a layer).
 let LAYER_KEYS = null;
+const CURATED = new Set(); // curated layers keep readable ids, not ones made from their src (build-layers.mjs)
 try {
   const cfg = JSON.parse(fs.readFileSync('scripts/layers.config.json', 'utf8'));
   if (Array.isArray(cfg)) LAYER_KEYS = new Set(cfg.map(l => l && l.key).filter(k => typeof k === 'string'));
+  if (Array.isArray(cfg)) for (const l of cfg) if (l && l.curated && typeof l.key === 'string') CURATED.add(l.key);
 } catch { /* no config: the layer is not checked */ }
 
 // Words that are keys of every JS object, or that an absent value turns into when it is used as a key. Corrections
@@ -73,28 +82,62 @@ try {
 const BAD_KEY = /^(undefined|null|nan)$/i;
 const badKey = k => typeof k !== 'string' || k === '' || BAD_KEY.test(k) || k in Object.prototype || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(k);
 
-// The ids (and source ids) of each layer's built records, with each one's position and name, read only when the
-// folder holds the layer's files.
+// Each layer's built records by id, with each one's position, name and src, and the ids of the records that carry each
+// src (a compact layer's files carry none), read only when the folder holds the layer's files.
 const builtCache = new Map();
 function builtKeys(layer) {
   if (builtCache.has(layer)) return builtCache.get(layer);
   let names = [];
   try { names = fs.readdirSync(LAYERS_DIR).filter(n => n.startsWith(layer + '-') && /^\d+\.json$/.test(n.slice(layer.length + 1))); } catch { /* no folder */ }
   if (!names.length) { builtCache.set(layer, null); return null; }
-  const keys = new Map();
+  const ids = new Map();
+  const srcs = new Map();
   for (const n of names) {
     let recs = [];
     try { recs = JSON.parse(fs.readFileSync(path.join(LAYERS_DIR, n), 'utf8')); } catch { /* unreadable: no keys */ }
     for (const r of Array.isArray(recs) ? recs : []) {
-      const info = { ll: isPos(r?.ll) ? r.ll : null, name: typeof r?.name === 'string' ? r.name : '' };
-      if (r && r.id) keys.set(String(r.id), info);
-      if (r && r.src) keys.set(String(r.src), info);
+      if (!r || !r.id) continue;
+      const info = { id: String(r.id), ll: isPos(r.ll) ? r.ll : null, name: typeof r.name === 'string' ? r.name : '', src: r.src ? String(r.src) : '' };
+      ids.set(info.id, info);
+      if (info.src) srcs.set(info.src, [...(srcs.get(info.src) || []), info.id]);
     }
   }
+  const keys = { ids, srcs };
   builtCache.set(layer, keys);
   return keys;
 }
+
+// The ids the build can give a record whose stable id is sid: sid itself, or sid renamed by a clash ("plaques-op-1",
+// "op-1-2").
+const idOf = (sid, id, layer) => id === sid || id === `${layer}-${sid}` || new RegExp(`^(${layer}-)?${sid.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-\\d+$`).test(id);
+
+// The key a change is stored under, worked out from its id (security review F42, F67): { key } or { refuse: why }.
+// The src is used only when it is known to be this record's alone, because the build looks it up first and applies
+// it to every record that has it; else the id is the key.
+function keyFor(c, built, curated) {
+  const src = typeof c.src === 'string' && c.src ? c.src : '';
+  const rec = built ? built.ids.get(c.id) : undefined;
+  const sid = src && !curated ? stableId({ src }) : null;
+  if (src) {
+    const owners = built ? built.srcs.get(src) : undefined;
+    if (owners && !owners.includes(c.id)) return { refuse: `its src "${src}" belongs to ${owners.join(', ')}, not to this record` };
+    if (rec && rec.src && rec.src !== src) return { refuse: `its src "${src}" is not this record's ("${rec.src}")` };
+    if (!owners && sid && !idOf(sid, c.id, c.layer)) return { refuse: `its src "${src}" names the record ${sid}, not this one` };
+  }
+  // A record whose id is shared by others of its source (the build gave them id-2, id-3) cannot be told apart by its
+  // stable id: the build would change all of them.
+  const shared = built && [...built.ids.keys()].some(id => id !== c.id && new RegExp(`^${c.id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-\\d+$`).test(id));
+  if (src && built) {
+    const owners = built.srcs.get(src) || [];
+    const clash = sid && [...built.ids.keys()].some(id => id !== c.id && idOf(sid, id, c.layer));
+    if (owners.length === 1 || (!owners.length && rec && !rec.src && !clash && sid)) return { key: src };
+  }
+  if (shared) return { refuse: `other records share its id ${c.id} (${c.id}-2 and so on), so the build could not tell them apart; correct it by hand` };
+  return { key: c.id };
+}
 const HARD_MOVE = 50000; // the server refuses a move over 50 km as well, but by the file's own from
+// The id the build makes from a name (build-layers.mjs, as the server's reports.Slug).
+const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const hasOwn = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k);
 // SD-6, as corrected by review round 2 (SL-03): text that becomes public is one line. A line break (line feed,
 // carriage return, tab, vertical tab, form feed, U+0085, U+2028, U+2029), with the spaces around it, becomes one
@@ -121,12 +164,19 @@ for (const c of Array.isArray(changes) ? changes : []) {
   const label = `${c.layer}/${c.id} ${c.name}`;
   if (typeof c.id !== 'string' || typeof c.layer !== 'string') { console.log(`- ${label}: id and layer must be text, skipped`); continue; }
   if (LAYER_KEYS && !LAYER_KEYS.has(c.layer)) { console.log(`- ${label}: not a layer of the map, skipped`); continue; }
-  // F-7: the build looks a record up by its src first; an id can be renamed by a collision.
-  const key = typeof c.src === 'string' && c.src ? c.src : c.id;
-  if (badKey(c.layer) || badKey(key) || badKey(c.id)) { console.log(`- ${label}: the id or src is not a usable key, skipped`); continue; }
-  const old = hasOwn(overrides, c.layer) && hasOwn(overrides[c.layer], key) ? overrides[c.layer][key] : undefined;
+  if (badKey(c.layer) || badKey(c.id) || (c.src !== undefined && c.src !== '' && badKey(c.src))) { console.log(`- ${label}: the id or src is not a usable key, skipped`); continue; }
+  // The record is the one the id names (F42); the key is its src only when that src is its own alone (F-7, F67).
   const built = builtKeys(c.layer);
-  const rec = built && (built.get(String(c.src || '')) || built.get(String(c.id)));
+  const rec = built ? built.ids.get(c.id) : undefined;
+  const k = keyFor(c, built, CURATED.has(c.layer));
+  if (k.refuse) { console.log(`- ${label}: ${k.refuse}, skipped`); continue; }
+  const key = k.key;
+  // An earlier correction of the same record under its other key is merged in, the older first, and its entry
+  // removed, so that neither hides the other at the build (F68).
+  const others = [...new Set([c.id, typeof c.src === 'string' ? c.src : '', rec && rec.src].filter(x => x && x !== key && !badKey(x)))]
+    .filter(x => hasOwn(overrides, c.layer) && hasOwn(overrides[c.layer], x));
+  const own = hasOwn(overrides, c.layer) && hasOwn(overrides[c.layer], key) ? overrides[c.layer][key] : undefined;
+  const old = others.length || own ? Object.assign({}, ...others.map(x => overrides[c.layer][x]), own || {}) : undefined;
   const fix = { ...(old || {}) };
   const said = [];
   const warn = [];
@@ -138,6 +188,9 @@ for (const c of Array.isArray(changes) ? changes : []) {
   if (c.to) {
     // The position the place has now is the built record's; the file's own from is only what the reporter's phone
     // held, so it is used only when the built record is not there to check against.
+    // Without the built record the distance can only come from the file's own from, which the reporter chose: the
+    // move is skipped unless --unchecked-moves is given (F232).
+    if (!(rec && rec.ll) && !uncheckedMoves) { console.log(`- ${label}: moved, but ${built ? 'the place is not in' : 'its layer is not in'} ${LAYERS_DIR}, so the distance cannot be checked; skipped (--unchecked-moves applies it)`); continue; }
     const ref = rec && rec.ll ? rec.ll : c.from;
     const from = isPos(fix.from) ? fix.from : ref; // F-3: keep the first from
     const m = isPos(ref) ? metres(ref, c.to) : null;
@@ -155,7 +208,7 @@ for (const c of Array.isArray(changes) ? changes : []) {
     } else {
       fix.ll = c.to; fix.approx = false;
       if (isPos(from)) fix.from = from;
-      said.push(m === null ? 'moved (distance unknown)' : `moved ${m} m`);
+      said.push(m === null ? 'moved (distance unknown)' : rec && rec.ll ? `moved ${m} m` : `moved ${m} m by the file's own "from", not checked`);
       if (far !== null && far > LARGE_MOVE) warn.push(`!! large move: ${c.layer}/${c.id} moved ${far} m`);
       if (isPos(c.from) && rec && rec.ll && metres(c.from, rec.ll) > LARGE_MOVE) warn.push(`!! the file's from is ${metres(c.from, rec.ll)} m from the built position of ${c.layer}/${c.id}: the file does not describe this place`);
     }
@@ -170,6 +223,9 @@ for (const c of Array.isArray(changes) ? changes : []) {
   if (c.set && typeof c.set === 'object') {
     for (const [k, max] of Object.entries(SET_FIELDS)) {
       if (!(k in c.set)) continue;
+      // A new name for a place whose id is its built name's slug would give it a new id at the build (design 8.4):
+      // left out, decided by the built record's name, not by the name in the file (security review F269).
+      if (k === 'name' && rec && rec.name && slug(rec.name) === c.id) { console.log(`!! left out: ${c.layer}/${c.id} set.name, which would change its id`); continue; }
       const v = typeof c.set[k] === 'string' ? clean(c.set[k]) : c.set[k];
       if (typeof v === 'string' && lostCharacters(c.set[k])) stripped = true;
       if (typeof v === 'string' && v.length > 0 && v.length <= max) { fix[k] = v; said.push(`set ${k}`); changed = true; }
@@ -201,9 +257,11 @@ for (const c of Array.isArray(changes) ? changes : []) {
   if (!changed) { console.log(`- ${label}: ${said.join(', ') || 'nothing to apply'}`); continue; }
   fix.date = day;
   if (!hasOwn(overrides, c.layer) || overrides[c.layer] === null || typeof overrides[c.layer] !== 'object') overrides[c.layer] = {};
+  for (const x of others) delete overrides[c.layer][x];
   overrides[c.layer][key] = fix;
   applied++;
-  console.log(`+ ${label}: ${said.join(', ')}`);
+  const under = [key !== c.id ? `written under "${key}"` : '', others.length ? `merged with the earlier correction under ${others.map(x => `"${x}"`).join(', ')}` : ''].filter(Boolean);
+  console.log(`+ ${label}: ${said.join(', ')}${under.length ? ` (${under.join('; ')})` : ''}`);
 }
 // Places added through the app (new-places.md 5.2): written to their own file keyed by their permanent id, which the
 // build adds to their layer as one more source. Each is checked as the build would read it; a bad one is skipped.

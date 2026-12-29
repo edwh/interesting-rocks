@@ -22,8 +22,10 @@ import (
 	"interestingrocks/internal/clock"
 	"interestingrocks/internal/config"
 	"interestingrocks/internal/mail"
+	"interestingrocks/internal/photo"
 	"interestingrocks/internal/ratelimit"
 	"interestingrocks/internal/status"
+	"interestingrocks/internal/storage"
 	"interestingrocks/internal/store"
 )
 
@@ -61,9 +63,15 @@ type Server struct {
 	mux       *http.ServeMux
 	routes    []Route
 	limiters  map[string]*ratelimit.Buckets
-	inflight  chan struct{}
-	slotsMu   sync.Mutex
-	slotsBy   map[string]int // in-flight requests by client address (SD-3)
+	inflight  *slots // requests being worked on (MAX_INFLIGHT)
+	sending   *slots // requests whose small body is still arriving
+	uploads   *slots // photo uploads, from first byte to answer
+	syncs     *slots // syncs, each of which holds the one database writer for a while
+	exports   *slots // data downloads being put together
+	pictures  *slots // preview pictures being drawn or waited for
+	room      roomCache
+	storage   *storage.Watcher
+	smallBody int64 // the largest body of a route that is not an upload
 	handler   http.Handler
 	unlimited bool
 	reviewers atomic.Pointer[[]string]
@@ -73,6 +81,7 @@ type Server struct {
 	wait      func(time.Duration) <-chan time.Time
 	readTimes map[string]time.Duration // "METHOD /path" of routes with their own ReadTime
 	appRules  *appversion.Cache        // the minimum and recommended app versions (package appversion)
+	places    reviewPlaces             // the places database as the review pages read it (review_places.go)
 }
 
 // New builds the server: limiters, routes of every registered feature, the pipeline.
@@ -90,7 +99,9 @@ func New(o Options) (*Server, error) {
 	s := &Server{
 		Cfg: o.Config, DB: o.DB, Clock: o.Clock, Mail: o.Mailer, Accounts: acc, Secret: o.Secret, Version: o.Version,
 		log: o.Logger, mux: http.NewServeMux(), limiters: map[string]*ratelimit.Buckets{}, unlimited: o.Unlimited,
-		inflight: make(chan struct{}, max(o.Config.MaxInflight, 1)), slotsBy: map[string]int{}, wait: o.Wait,
+		inflight: newSlots(max(o.Config.MaxInflight, 1), 4), sending: newSlots(4*max(o.Config.MaxInflight, 1), 8),
+		uploads: newSlots(photo.MaxReceiving+8, 6), smallBody: defaultBodyCap, wait: o.Wait,
+		syncs: newSlots(8, 4), exports: newSlots(2, 2), pictures: newSlots(12, 6),
 		readTimes: map[string]time.Duration{},
 		appRules:  &appversion.Cache{DB: o.DB.R, Clock: o.Clock},
 	}
@@ -103,6 +114,8 @@ func New(o Options) (*Server, error) {
 	})
 	s.Auth.Hooks = o.Hooks
 	s.SetReviewers(o.Config.ReviewerEmails)
+	status.SetAtOnce(o.Config.StatusAtOnce)
+	s.storage = s.newStorageWatch()
 
 	for name, spec := range limiterSpecs {
 		s.limiters[name] = ratelimit.New(spec(o.Config), o.Clock)
@@ -122,6 +135,8 @@ func New(o Options) (*Server, error) {
 				return nil, errors.New("api: route " + rt.Pattern + " has a ReadTime but no exact path")
 			}
 			s.readTimes[rt.Pattern] = rt.ReadTime
+		} else {
+			s.smallBody = max(s.smallBody, rt.BodyCap)
 		}
 		s.mux.Handle(rt.Pattern, s.wrap(rt))
 	}
@@ -207,6 +222,7 @@ func (s *Server) Run(ctx context.Context, ln net.Listener) error {
 	go s.RunPrune(bg)
 	go s.RunHourly(bg)
 	go s.RunReviewNotice(bg)
+	go s.RunStorageAlert(bg)
 	if s.Cfg.PhotosEnabled {
 		s.SweepPhotoTemp() // uploads a stopped server left in PHOTO_DIR/tmp (photos.md 4)
 	}

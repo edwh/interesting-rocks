@@ -20,7 +20,7 @@ func init() {
 			return nil
 		}
 		return []Route{
-			{Pattern: "POST /v1/places", Who: Account, Limits: []Limit{{"place_user", ByAccount}}, Handler: s.proposePlace},
+			{Pattern: "POST /v1/places", Stores: true, Who: Account, Limits: []Limit{{"place_user", ByAccount}}, Handler: s.proposePlace},
 			{Pattern: "GET /v1/me/places", Who: Account, Handler: s.myPlaces},
 			{Pattern: "DELETE /v1/places/{id}", Who: Account, Handler: s.removePlace},
 		}

@@ -48,7 +48,8 @@ type Harness struct {
 	Logs   *SyncBuffer
 	Secret []byte
 
-	opts options
+	codes sync.Map // link -> the code the phone that asked was given
+	opts  options
 }
 
 type options struct {
@@ -267,14 +268,23 @@ func (h *Harness) StartSignIn(d Device, email string) (request, link string) {
 	if h.Mail.Count() != before+1 {
 		h.T.Fatalf("expected one mail, have %d new", h.Mail.Count()-before)
 	}
-	return r.Str("request"), LinkOf(h.Mail.Last())
+	link = LinkOf(h.Mail.Last())
+	h.codes.Store(link, r.Str("code"))
+	return r.Str("request"), link
 }
 
-// SignIn runs the whole flow for a device: ask, open the link with no bearer, return the link.
+// CodeOf is the code the phone that asked for link was given ("" for a link StartSignIn did not make).
+func (h *Harness) CodeOf(link string) string {
+	c, _ := h.codes.Load(link)
+	s, _ := c.(string)
+	return s
+}
+
+// SignIn runs the whole flow for a device: ask, open the link on the same device, return the link.
 func (h *Harness) SignIn(d Device, email string) string {
 	h.T.Helper()
 	_, link := h.StartSignIn(d, email)
-	r := h.Do("POST", "/v1/auth/approve", "", map[string]string{"link": link})
+	r := h.Do("POST", "/v1/auth/approve", d.Token, map[string]string{"link": link})
 	if r.Status != 200 {
 		h.T.Fatalf("approve: %d %s", r.Status, r.Raw)
 	}

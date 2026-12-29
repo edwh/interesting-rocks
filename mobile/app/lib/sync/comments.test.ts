@@ -45,6 +45,7 @@ async function make() {
       log: quiet,
       account: () => state.account,
       enabled: () => state.on,
+      confirmEnabled: async () => !server.switchedOff,
       onDisabled: () => {
         state.on = false
         state.disabled++
@@ -389,6 +390,27 @@ describe('removing a comment (comments.md 2.8)', () => {
     expect(h.server.calls.filter((c) => c.startsWith('DELETE')).sort()).toEqual(Object.values(ids).map((id) => `DELETE /v1/comments/${id}`).sort())
     expect([...h.server.stored.values()].filter((c) => Object.values(ids).includes(c.id)).every((c) => c.state === 'removed' && c.text === '')).toBe(true)
     expect(await h.user.listMyComments({ limit: 10 })).toEqual([])
+  })
+
+  it('AU-COMMENT-08 a removal answered 404 while comments are switched off is kept, and goes once they are back on; a failing send does not hold it back [REQ-22][REQ-14]', async () => {
+    const h = await make()
+    const id = await add(h)
+    await h.outbox.sendDue()
+    h.server.decide(id, 'accepted')
+    expect(await h.outbox.remove(id)).toBe('queued')
+    h.server.switchedOff = true
+    await h.outbox.sendDue()
+    expect((await h.user.getMyComment(id))!.state).toBe('removing')
+    expect(h.state).toMatchObject({ on: false, disabled: 1 })
+    expect(h.server.stored.get(id)!.state).toBe('accepted')
+    h.state.on = true
+    h.server.switchedOff = false
+    // a new comment whose send fails comes first in the queue, and the removal still goes
+    await add(h, { text: 'Another comment, written later.' })
+    h.server.scripted.push({ status: 503, body: { error: 'busy', retryAfterS: 30 } })
+    await failure(h.outbox.sendDue())
+    expect(h.server.stored.get(id)!.state).toBe('removed')
+    expect(await h.user.getMyComment(id)).toBeNull()
   })
 
   it('AU-COMMENT-04 a 404 is done; a removal that cannot reach the server waits; one removed while it was being sent goes after; another account\'s is not this person\'s to remove [REQ-22][REQ-14]', async () => {

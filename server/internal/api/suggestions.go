@@ -10,7 +10,7 @@ import (
 func init() {
 	RegisterFeature("suggestions", func(s *Server) []Route {
 		return []Route{
-			{Pattern: "POST /v1/suggestions", Who: Account, BodyCap: 4 << 10, Handler: s.createSuggestion},
+			{Pattern: "POST /v1/suggestions", Stores: true, Who: Account, BodyCap: 4 << 10, Handler: s.createSuggestion},
 			{Pattern: "GET /v1/suggestions", Who: Account, Handler: s.listSuggestions},
 		}
 	})

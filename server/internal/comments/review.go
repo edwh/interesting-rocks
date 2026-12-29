@@ -44,9 +44,10 @@ const (
 		WHERE c.state = 'pending' AND ` + writerCounts
 	// Open reports count on accepted comments only: a comment removed, taken down or undone leaves nothing to answer.
 	flagsFrom = `FROM comment_flags f JOIN comments c ON c.seq = f.comment_seq WHERE f.state = 'open' AND c.state = 'accepted'`
-	qFlagged  = `SELECT ` + cols + `, count(*), min(f.created_at), max(f.created_at), group_concat(f.reason, ' ') ` + flagsFrom +
-		` GROUP BY c.seq ORDER BY min(f.created_at), c.seq LIMIT ?`
-	qFlagNotes  = `SELECT note FROM comment_flags WHERE comment_seq = ? AND state = 'open' AND note IS NOT NULL AND note <> '' ORDER BY seq`
+	qFlagged  = `SELECT ` + cols + `, count(*), min(f.created_at), max(f.created_at), max(f.seq), group_concat(f.reason, ' ') ` + flagsFrom +
+		` GROUP BY c.seq
+		ORDER BY max((SELECT d.user_id IS NOT NULL FROM devices d WHERE d.id = f.device_id)) DESC, min(f.created_at), c.seq LIMIT ?`
+	qFlagNotes  = `SELECT note FROM comment_flags WHERE comment_seq = ? AND state = 'open' AND note IS NOT NULL AND note <> '' ORDER BY seq LIMIT 20`
 	qCountFlags = `SELECT count(DISTINCT c.seq), count(DISTINCT CASE WHEN f.seq > ? THEN c.seq END) ` + flagsFrom
 	qLastKeep   = `SELECT max(decided_at) FROM comment_flags WHERE comment_seq = ? AND state = 'kept'`
 	qOpenFlags  = `SELECT count(*) FROM comment_flags WHERE comment_seq = ? AND state = 'open'`
@@ -107,6 +108,7 @@ type Flagged struct {
 	Devices        int
 	Reasons, Notes []string
 	First, Latest  int64
+	Seen           int64 // the newest report listed; a keep answers the reports up to it, not one that came since
 }
 
 // Flags lists the comments with open reports, the longest waiting first, at most limit.
@@ -119,7 +121,7 @@ func Flags(ctx context.Context, db *store.DB, limit int) ([]Flagged, error) {
 	for rows.Next() {
 		var f Flagged
 		var reasons string
-		it, err := Scan(rows, &f.Devices, &f.First, &f.Latest, &reasons)
+		it, err := Scan(rows, &f.Devices, &f.First, &f.Latest, &f.Seen, &reasons)
 		if err != nil {
 			rows.Close()
 			return nil, fmt.Errorf("comments: reports: %w", err)
@@ -200,7 +202,7 @@ func RecentDecisions(ctx context.Context, db *store.DB, now time.Time, reviewerI
 // mark follows the rule of three accounts.
 //
 // A refusal is a *DecisionError and changes nothing.
-func Decide(ctx context.Context, db *store.DB, now time.Time, reviewerID int64, key, decision, reason string) (it Item, err error) {
+func Decide(ctx context.Context, db *store.DB, now time.Time, reviewerID int64, key, decision, reason string, seen int64) (it Item, err error) {
 	at := now.Unix()
 	since := now.Add(-UndoWithin).Unix()
 	err = db.Tx(ctx, func(tx *sql.Tx) error {
@@ -238,7 +240,7 @@ func Decide(ctx context.Context, db *store.DB, now time.Time, reviewerID int64, 
 			if old.State != "accepted" || open == 0 {
 				return &DecisionError{ErrCodeNotPending}
 			}
-			exec(`UPDATE comment_flags SET state = 'kept', decided_at = ? WHERE comment_seq = ? AND state = 'open'`, at, old.Seq)
+			exec(`UPDATE comment_flags SET state = 'kept', decided_at = ? WHERE comment_seq = ? AND state = 'open' AND (? = 0 OR seq <= ?)`, at, old.Seq, seen, seen)
 		case "take_down":
 			if old.State != "accepted" {
 				return &DecisionError{ErrCodeNotPending}

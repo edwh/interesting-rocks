@@ -24,6 +24,8 @@ export interface StoredPhoto {
 const json = (status: number, body: unknown): HttpResponse => ({ status, headers: { 'content-type': 'application/json' }, text: JSON.stringify(body) })
 
 export class FakePhotoServer {
+  /** The server has photos switched off: the route is missing, so DELETE answers 404 whatever the id (decision I-79). */
+  switchedOff = false
   readonly stored = new Map<string, StoredPhoto>()
   /** The next n uploads are stored, then their answers are lost. */
   loseAnswers = 0
@@ -86,6 +88,7 @@ export class FakePhotoServer {
         },
         remove: async (id: string): Promise<OkResponse> => {
           this.calls.push(`DELETE /v1/photos/${id}`)
+          if (this.switchedOff) throw new ServerError({ kind: 'not_found', action: 'permanent', retryable: false, status: 404, code: 'not_found', detail: '404' })
           const p = this.stored.get(id)
           if (!p || p.by !== this.bearer) throw new ServerError({ kind: 'not_found', action: 'permanent', retryable: false, status: 404, code: 'not_found', detail: '404' })
           p.state = 'removed'

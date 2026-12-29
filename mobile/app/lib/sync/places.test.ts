@@ -49,6 +49,7 @@ async function make() {
       log: quiet,
       account: () => state.account,
       enabled: () => state.on,
+      confirmEnabled: async () => !server.switchedOff,
       onDisabled: () => {
         state.on = false
         state.disabled++
@@ -514,6 +515,23 @@ describe('removing a place (new-places.md 2.8)', () => {
 })
 
 describe('accounts on one phone (decision I-36)', () => {
+  it('AU-PLACE-09 a removal answered 404 while adding places is switched off is kept, and goes once it is back on [REQ-23][REQ-14]', async () => {
+    const h = await make()
+    const id = await add(h)
+    await h.outbox.sendDue()
+    expect(await h.outbox.remove(id)).toBe('queued')
+    h.server.switchedOff = true
+    await h.outbox.sendDue()
+    expect((await h.user.getMyPlace(id))!.state).toBe('removing')
+    expect(h.state).toMatchObject({ on: false, disabled: 1 })
+    expect(h.server.stored.has(id)).toBe(true)
+    h.state.on = true
+    h.server.switchedOff = false
+    expect((await h.outbox.sendDue()).removed).toBe(1)
+    expect(h.server.stored.has(id)).toBe(false)
+    expect(await h.user.getMyPlace(id)).toBeNull()
+  })
+
   it('AU-PLACE-06 another account sees none of them; signed out, the last account\'s show; they come back with their account; account deletion deletes them here; the 90-day rule takes them [REQ-23][REQ-14]', async () => {
     const h = await make()
     await h.user.setSync('marks.account', 'acct-a')

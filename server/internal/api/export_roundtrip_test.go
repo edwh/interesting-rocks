@@ -116,6 +116,9 @@ func TestExport_RoundTripThroughApplyCorrectionsAndBuild(t *testing.T) {
 		}
 		repo := filepath.Dir(filepath.Dir(fixtures.Root(t)))
 		apply := filepath.Join(repo, "scripts", "layers", "apply-corrections.mjs")
+		// The layers are built first, as the operator does (handover.md): apply-corrections finds each record by its id
+		// there, checks a src and a move against it, and skips a move of a place it cannot find (decision I-80).
+		node(t, tree, filepath.Join(repo, "scripts", "build-layers.mjs"))
 		node(t, tree, apply, file, "--write", "--publish-notes", "--overrides", overrides)
 		var gotO, wantO any
 		raw, _ := os.ReadFile(overrides)

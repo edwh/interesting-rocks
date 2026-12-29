@@ -61,6 +61,8 @@ export interface SignInStartRequest {
 }
 export interface SignInStartResponse {
   request: string
+  /** What this phone shows while it waits: a link opened anywhere else asks for it. Absent from a server older than it. */
+  code?: string
   expiresAt: string
   pollAfterMs: number
 }

@@ -15,6 +15,7 @@ import { reportIdTime } from '../reports/id'
 import type { StoredError } from '../reports/outbox'
 import type { ServerApi } from '../server/api'
 import { badResponse, classifyTransport, ServerError } from '../server/error'
+import { featureKnownOn } from '../server/featureOn'
 import { nearbyPlaces, type NearbyPlace } from './nearby'
 import { buildProposal, proposalPlaceId, proposalText, type ProposalInput } from './record'
 
@@ -50,6 +51,11 @@ export interface PlaceOutboxDeps {
   enabled: () => boolean
   /** E39 answered 404: the server has places switched off. */
   onDisabled?: () => void
+  /**
+   * Reads E03 again and says whether `features.places` is on now. A removal answered 404 counts as done only when this says
+   * yes (decision I-79): with the feature off the route is missing and also answers 404. Without it, such a removal is kept.
+   */
+  confirmEnabled?: () => Promise<boolean>
   /** Ask the engine for a run (a place was queued or removed, news was asked for, a mark was written). */
   trigger?: () => void
   /** Milliseconds to add to the phone clock to get server time (D-API-26), for the validation of ids and days. */
@@ -310,6 +316,8 @@ export class PlaceOutbox {
     const acct = this.d.account()
     if (acct === null || !this.d.enabled()) return run
     await this.recover()
+    // Removals go first: a send that keeps failing must not hold back a removal (decision I-79).
+    if (!(await this.removeDue(acct, run))) return run
     const notBefore = Number((await this.d.store.getSync(PLACE_NOT_BEFORE_KEY)) ?? 0) || 0
     if (this.d.clock.now() >= notBefore) {
       for (;;) {
@@ -319,13 +327,26 @@ export class PlaceOutbox {
         if ((await this.sendOne(row, run)) === 'stop') break
       }
     }
-    const removing = (await this.d.store.listMyPlaces({ account: acct, states: ['removing'], limit: LIST_MAX })).reverse()
-    for (const row of removing) {
-      if (this.d.account() !== acct) return run
-      await this.removeOne(row, acct, run)
-    }
+    if (!(await this.removeDue(acct, run))) return run
     await this.refresh(acct, run)
     return run
+  }
+
+  /**
+   * Sends the account's queued removals now, before a sign-out reaches the server (decision I-79), and says how many are
+   * still waiting: the sign-out dialog tells the person so. A failure is only logged; what is left stays queued.
+   */
+  async sendRemovals(): Promise<number> {
+    const acct = this.d.account()
+    if (acct === null) return 0
+    if (this.d.enabled()) {
+      try {
+        await this.removeDue(acct, { sent: 0, failed: 0, removed: 0, refreshed: false })
+      } catch (e) {
+        this.d.log.info('places', `queued removals could not be sent: ${e instanceof ServerError ? (e.code ?? e.kind) : String(e)}`)
+      }
+    }
+    return (await this.d.store.listMyPlaces({ account: acct, states: ['removing'], limit: LIST_MAX })).length
   }
 
   // ---- internals ----
@@ -408,7 +429,17 @@ export class PlaceOutbox {
     throw e
   }
 
-  private async removeOne(row: MyPlaceRow, acct: string, run: PlaceRun): Promise<void> {
+  /** Sends the account's queued removals, oldest first. False when the account changed under it (the run stops). */
+  private async removeDue(acct: string, run: PlaceRun): Promise<boolean> {
+    const removing = (await this.d.store.listMyPlaces({ account: acct, states: ['removing'], limit: LIST_MAX })).reverse()
+    for (const row of removing) {
+      if (this.d.account() !== acct) return false
+      if ((await this.removeOne(row, acct, run)) === 'stop') break
+    }
+    return this.d.account() === acct
+  }
+
+  private async removeOne(row: MyPlaceRow, acct: string, run: PlaceRun): Promise<'next' | 'stop'> {
     try {
       await this.d.api.places.remove(row.clientId)
     } catch (e) {
@@ -417,17 +448,27 @@ export class PlaceOutbox {
       if (e.kind === 'not_found') {
         // Not on the server under this account (never arrived, or already gone): nothing to remove, unless the account
         // changed while the request was out.
-        if (this.d.account() !== acct) return
+        if (this.d.account() !== acct) return 'next'
+        // ...and only while places are known to be on: with them off the route is missing and answers 404 too (I-79).
+        const on = await featureKnownOn(this.d.confirmEnabled)
+        if (on !== true) {
+          await this.d.store.updateMyPlace(row.clientId, { lastError: errorText('places_off', e, now) }, now)
+          this.d.log.info('places', 'a removal answered 404 is kept: places are not known to be on')
+          if (on === false) this.d.onDisabled?.()
+          else if (on.retryable) throw on
+          return 'stop'
+        }
       } else {
         await this.d.store.updateMyPlace(row.clientId, { lastError: errorText(e.code ?? e.kind, e, now) }, now)
         if (e.retryable || e.action === 'sign_in' || e.action === 're_register' || e.action === 'upgrade') throw e
         this.d.log.warn('places', `a removal was refused: ${e.code ?? e.kind}`)
-        return
+        return 'next'
       }
     }
     await this.d.store.deleteMyPlace(row.clientId)
     run.removed++
     this.changed()
+    return 'next'
   }
 
   /**

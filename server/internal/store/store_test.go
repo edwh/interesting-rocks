@@ -56,14 +56,14 @@ func TestOpen(t *testing.T) {
 		}
 	})
 
-	t.Run("SV-STORE-02 opening a new database applies all ten migrations and every table is STRICT [REQ-14]", func(t *testing.T) {
+	t.Run("SV-STORE-02 opening a new database applies all twelve migrations and every table is STRICT [REQ-14]", func(t *testing.T) {
 		db := open(t)
-		if v, _ := SchemaVersion(db.W); v != 10 || Latest() != 10 {
+		if v, _ := SchemaVersion(db.W); v != 12 || Latest() != 12 {
 			t.Fatalf("schema version %d, latest %d", v, Latest())
 		}
 		var n int
 		db.R.QueryRow("SELECT count(*) FROM schema_migrations").Scan(&n)
-		if n != 10 {
+		if n != 12 {
 			t.Fatalf("schema_migrations has %d rows", n)
 		}
 		var name string
@@ -87,8 +87,8 @@ func TestOpen(t *testing.T) {
 				t.Errorf("table %s is not STRICT", tbl)
 			}
 		}
-		if count != 23 {
-			t.Errorf("%d tables, want the 23 of the design (17, photos and photo_flags of 0005, proposals of 0006, comments and comment_flags of 0007, visit_shares of 0008): a migration did not run or one was added", count)
+		if count != 24 {
+			t.Errorf("%d tables, want the 24 of the design (17, photos and photo_flags of 0005, proposals of 0006, comments and comment_flags of 0007, visit_shares of 0008, status_due of 0012): a migration did not run or one was added", count)
 		}
 	})
 
@@ -171,7 +171,7 @@ func TestMigrationRunner(t *testing.T) {
 		defer raw.Close()
 		raw.SetMaxOpenConns(1)
 		p, err := Pending(raw)
-		if err != nil || len(p) != 10 || p[0] != "0001_core.sql" || p[9] != "0010_visit_share_comment.sql" {
+		if err != nil || len(p) != 12 || p[0] != "0001_core.sql" || p[11] != "0012_status_queue.sql" {
 			t.Fatalf("pending %v %v", p, err)
 		}
 		if v, _ := SchemaVersion(raw); v != 0 {

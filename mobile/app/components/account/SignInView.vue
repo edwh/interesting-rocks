@@ -21,6 +21,8 @@ const props = withDefaults(
     address?: string
     /** The address the link was sent to (waiting) or the signed-in address (done). */
     email?: string
+    /** The code a link opened anywhere but on this phone asks for (waiting); empty for none. */
+    code?: string
     /** Seconds before "Send the link again" works; 0 or less means it does now. */
     againIn?: number
     /** "Sent again" is shown after a repeat send. */
@@ -28,7 +30,7 @@ const props = withDefaults(
     /** Reports waiting to be sent: "Your waiting reports are being sent." is shown when above 0. */
     waitingReports?: number
   }>(),
-  { busy: false, expired: false, error: null, address: '', email: '', againIn: 0, againSent: false, waitingReports: 0 },
+  { busy: false, expired: false, error: null, address: '', email: '', code: '', againIn: 0, againSent: false, waitingReports: 0 },
 )
 const emit = defineEmits<{
   submit: [address: string]
@@ -66,6 +68,11 @@ const againText = computed(() => (props.againIn > 0 ? t('signin.again_in', { s: 
     <template v-else-if="mode === 'waiting'">
       <h2 class="signin-title">{{ t('signin.waiting_title') }}</h2>
       <p class="signin-body" data-testid="signin-waiting-body"><EmailSentence text-key="signin.waiting_body" :email="email" /></p>
+      <div v-if="code" class="signin-code">
+        <p>{{ t('signin.code_intro') }}</p>
+        <p class="signin-digits" :aria-label="code.split('').join(' ')" data-testid="signin-code">{{ code }}</p>
+        <p class="signin-note">{{ t('signin.code_keep') }}</p>
+      </div>
       <p class="signin-status" role="status" data-testid="signin-waiting-status">{{ t('signin.waiting_status') }}</p>
       <AcctButton testid="signin-again" :disabled="againIn > 0" @press="emit('again')">{{ againText }}</AcctButton>
       <p v-if="againSent" class="signin-note" role="status" data-testid="signin-again-sent">{{ t('signin.again_sent') }}</p>
@@ -74,6 +81,7 @@ const againText = computed(() => (props.againIn > 0 ? t('signin.again_in', { s: 
     </template>
 
     <template v-else-if="mode === 'done'">
+      <p v-if="error" class="signin-error" role="alert" data-testid="signin-error">{{ error }}</p>
       <h2 class="signin-title" data-testid="signin-done-title">{{ t('signin.done_title') }}</h2>
       <p class="signin-body" data-testid="signin-done-body"><EmailSentence text-key="signin.done_body" :email="email" /></p>
       <p class="signin-body">{{ t('signin.done_lists') }}</p>
@@ -116,6 +124,9 @@ const againText = computed(() => (props.againIn > 0 ? t('signin.again_in', { s: 
 .signin { font-size: var(--fs-body); line-height: var(--lh-body); }
 .signin-lede, .signin-body { margin: 0 0 var(--s-5); }
 .signin-title { margin: 0 0 var(--s-4); font-family: var(--serif); font-size: var(--fs-place-name); line-height: var(--lh-place-name); }
+.signin-code { margin: 0 0 var(--s-5); padding: var(--s-4) var(--s-5); border: 1px solid var(--edge); border-radius: var(--r-ctl); background: var(--panel); }
+.signin-code p { margin: 0; }
+.signin-code .signin-digits { margin: var(--s-3) 0; font-family: var(--mono, monospace); font-size: 2rem; line-height: 1.2; font-weight: 600; letter-spacing: .3em; }
 .signin-status { margin: 0 0 var(--s-5); color: var(--muted); }
 .signin-note, .signin-hint { margin: var(--s-3) 0 0; color: var(--muted); font-size: var(--fs-small); line-height: var(--lh-small); }
 .signin-error { margin: 0 0 var(--s-4); padding: var(--s-3) var(--s-5); border-left: 3px solid var(--danger); color: var(--danger); font-weight: 600; }

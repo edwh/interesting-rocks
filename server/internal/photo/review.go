@@ -56,9 +56,10 @@ const (
 		WHERE p.state = 'pending' AND ` + authorCounts
 	// Open reports count on accepted photos only: a photo removed, taken down or undone leaves nothing to answer.
 	flagsFrom = `FROM photo_flags f JOIN photos p ON p.seq = f.photo_seq WHERE f.state = 'open' AND p.state = 'accepted'`
-	qFlagged  = `SELECT ` + cols + `, count(*), min(f.created_at), max(f.created_at), group_concat(f.reason, ' ') ` + flagsFrom +
-		` GROUP BY p.seq ORDER BY min(f.created_at), p.seq LIMIT ?`
-	qFlagNotes  = `SELECT note FROM photo_flags WHERE photo_seq = ? AND state = 'open' AND note IS NOT NULL AND note <> '' ORDER BY seq`
+	qFlagged  = `SELECT ` + cols + `, count(*), min(f.created_at), max(f.created_at), max(f.seq), group_concat(f.reason, ' ') ` + flagsFrom +
+		` GROUP BY p.seq
+		ORDER BY max((SELECT d.user_id IS NOT NULL FROM devices d WHERE d.id = f.device_id)) DESC, min(f.created_at), p.seq LIMIT ?`
+	qFlagNotes  = `SELECT note FROM photo_flags WHERE photo_seq = ? AND state = 'open' AND note IS NOT NULL AND note <> '' ORDER BY seq LIMIT 20`
 	qCountFlags = `SELECT count(DISTINCT p.seq), count(DISTINCT CASE WHEN f.seq > ? THEN p.seq END) ` + flagsFrom
 	qLastKeep   = `SELECT max(decided_at) FROM photo_flags WHERE photo_seq = ? AND state = 'kept'`
 	qOpenFlags  = `SELECT count(*) FROM photo_flags WHERE photo_seq = ? AND state = 'open'`
@@ -145,6 +146,7 @@ type Flagged struct {
 	Devices        int
 	Reasons, Notes []string
 	First, Latest  int64
+	Seen           int64 // the newest report listed; a keep answers the reports up to it, not one that came since
 }
 
 // FlagReasons are the reasons of a report of a photo (E34), in the order the pages list them.
@@ -160,7 +162,7 @@ func Flags(ctx context.Context, db *store.DB, limit int) ([]Flagged, error) {
 	for rows.Next() {
 		var f Flagged
 		var reasons string
-		it, err := scan(rows, &f.Devices, &f.First, &f.Latest, &reasons)
+		it, err := scan(rows, &f.Devices, &f.First, &f.Latest, &f.Seen, &reasons)
 		if err != nil {
 			rows.Close()
 			return nil, fmt.Errorf("photo: reports: %w", err)
@@ -252,9 +254,11 @@ const clearSQL = `pos_lat5 = NULL, pos_lon5 = NULL, pos_acc_m = NULL, pos_from =
 //     the photo's hidden mark worked out again by the one rule of package hiding, decision I-58). A reject or a
 //     take-down cannot be undone: the files are gone.
 //
+// seen is the newest report the reviewer was shown (Flagged.Seen): a keep leaves later ones open. 0 answers them all.
+//
 // hadFiles says whether the caller must now delete the photo's files (after the commit). A refusal is a
 // *DecisionError and changes nothing.
-func Decide(ctx context.Context, db *store.DB, now time.Time, reviewerID int64, key, decision, reason string) (it Item, hadFiles bool, err error) {
+func Decide(ctx context.Context, db *store.DB, now time.Time, reviewerID int64, key, decision, reason string, seen int64) (it Item, hadFiles bool, err error) {
 	at := now.Unix()
 	err = db.Tx(ctx, func(tx *sql.Tx) error {
 		old, e := ByKey(ctx, tx, key)
@@ -292,7 +296,7 @@ func Decide(ctx context.Context, db *store.DB, now time.Time, reviewerID int64, 
 			if old.State != "accepted" || open == 0 {
 				return &DecisionError{ErrCodeNotPending}
 			}
-			exec(`UPDATE photo_flags SET state = 'kept', decided_at = ? WHERE photo_seq = ? AND state = 'open'`, at, old.Seq)
+			exec(`UPDATE photo_flags SET state = 'kept', decided_at = ? WHERE photo_seq = ? AND state = 'open' AND (? = 0 OR seq <= ?)`, at, old.Seq, seen, seen)
 			exec(`UPDATE photos SET hidden = 0 WHERE seq = ?`, old.Seq)
 		case "take_down":
 			if old.State != "accepted" {

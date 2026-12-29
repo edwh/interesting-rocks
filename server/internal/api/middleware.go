@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -13,9 +14,11 @@ import (
 	"runtime/debug"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"interestingrocks/internal/appversion"
+	"interestingrocks/internal/ratelimit"
 )
 
 // NewLogger returns the JSON logger of the server: key "ts" for the time, one line per request, written to w.
@@ -97,7 +100,7 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 			sw.status = http.StatusOK
 		}
 		attrs := []any{
-			"req", st.id, "method", r.Method, "path", r.URL.Path, "status", sw.status,
+			"req", st.id, "method", r.Method, "path", loggedPath(r.URL.Path), "status", sw.status,
 			"ms", time.Since(start).Milliseconds(), "bytes", sw.bytes,
 		}
 		if st.device != nil {
@@ -138,66 +141,167 @@ func stringOf(p any) string {
 
 func isData(path string) bool { return strings.HasPrefix(path, "/data/") }
 
+// inflightCap keeps a few clients from using up what everyone shares (SD-3, decision I-81). A request takes a slot of
+// MAX_INFLIGHT only for the work: a small body is read first, in a pool of its own, and a photo upload has another pool
+// for the whole of its (long) time. Each pool gives one client address, and one IPv6 line, no more than a share. A
+// request that is refused, or that carries a body nobody reads, does not keep its connection while the body is awaited.
 func (s *Server) inflightCap(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if isData(r.URL.Path) {
 			next.ServeHTTP(w, r)
 			return
 		}
+		rc := http.NewResponseController(w)
 		busy := func() {
 			s.writeAPIError(w, r, &Error{Status: http.StatusServiceUnavailable, Code: CodeBusy, Message: "The server is busy. Try again in a moment.", RetryAfterS: 2})
 		}
-		// One client address holds at most a quarter of the slots (SD-3), so one address sending slowly (or
-		// anything else holding requests open) cannot make every route answer busy for everyone.
+		// hurry gives up on a body: net/http reads what is left of a small one before it answers, and would wait for it
+		// until the read deadline with the slots already free (scan of 29 December 2026, F21).
+		hurry := func() {
+			w.Header().Set("Connection", "close")
+			_ = rc.SetReadDeadline(time.Now().Add(unreadBodyTime))
+		}
 		key, _ := s.clientKey(r)
-		if !s.holdSlot(key) {
-			busy()
+		body := r.Body != nil && r.Body != http.NoBody
+
+		if long := s.readTimeOf(r); long > 0 {
+			release, ok := s.uploads.take(key)
+			if !ok {
+				hurry()
+				busy()
+				return
+			}
+			defer release()
+			// The long time for the body is the handler's to give, once it knows who is sending (stallBody).
+			_ = rc.SetReadDeadline(time.Now().Add(BodyReadTime))
+			_ = rc.SetWriteDeadline(time.Now().Add(long + HandlerDeadline))
+			seen := &endBody{ReadCloser: r.Body}
+			r.Body = seen
+			next.ServeHTTP(w, r)
+			if !seen.ended {
+				_ = rc.SetReadDeadline(time.Now().Add(unreadBodyTime))
+			}
 			return
 		}
-		defer s.dropSlot(key)
-		select {
-		case s.inflight <- struct{}{}:
-			defer func() { <-s.inflight }()
-		default:
-			busy()
-			return
-		}
-		if r.Body != nil && r.Body != http.NoBody {
-			// The body must arrive within BodyReadTime of taking the slot, not the server's 15 s ReadTimeout; a route
-			// with its own ReadTime (the photo upload) has that instead, and as long again to write its answer.
-			rc := http.NewResponseController(w)
-			if long := s.readTimeOf(r); long > 0 {
-				_ = rc.SetReadDeadline(time.Now().Add(long))
-				_ = rc.SetWriteDeadline(time.Now().Add(long + HandlerDeadline))
+
+		if body && (!hasBody(r.Method) || r.ContentLength > s.smallBody) {
+			hurry() // a GET with a body, or one too large for any route (413, from the length alone)
+			if !hasBody(r.Method) {
+				r.Body = http.NoBody
+			}
+		} else if body {
+			release, ok := s.sending.take(key)
+			if !ok {
+				hurry()
+				busy()
+				return
+			}
+			_ = rc.SetReadDeadline(time.Now().Add(BodyReadTime))
+			var buf bytes.Buffer
+			_, err := buf.ReadFrom(io.LimitReader(r.Body, s.smallBody+1))
+			release()
+			if err != nil {
+				hurry()
+				r.Body = io.NopCloser(io.MultiReader(&buf, failedBody{err})) // the handler answers as for any body cut short
 			} else {
-				_ = rc.SetReadDeadline(time.Now().Add(BodyReadTime))
+				if int64(buf.Len()) > s.smallBody {
+					hurry()
+				} else {
+					_ = rc.SetReadDeadline(time.Now().Add(HandlerDeadline + BodyReadTime)) // past the handler: it is only the watch for a closed connection now
+				}
+				r.Body = io.NopCloser(&buf)
 			}
 		}
+		release, ok := s.inflight.take(key)
+		if !ok {
+			busy()
+			return
+		}
+		defer release()
 		next.ServeHTTP(w, r)
 	})
 }
 
-// holdSlot counts one more request in flight for a client address; false when it already holds its share.
-func (s *Server) holdSlot(key string) bool {
-	share := max(cap(s.inflight)/4, 1)
-	s.slotsMu.Lock()
-	defer s.slotsMu.Unlock()
-	if s.slotsBy[key] >= share {
-		return false
-	}
-	s.slotsBy[key]++
-	return true
+// unreadBodyTime is how long a connection may take to deliver a body nobody will read, before it is closed.
+const unreadBodyTime = time.Second
+
+// failedBody gives the error that ended a body.
+type failedBody struct{ err error }
+
+func (f failedBody) Read([]byte) (int, error) { return 0, f.err }
+
+// endBody notes whether a body was read to its end.
+type endBody struct {
+	io.ReadCloser
+	ended bool
 }
 
-func (s *Server) dropSlot(key string) {
-	s.slotsMu.Lock()
-	defer s.slotsMu.Unlock()
-	if s.slotsBy[key]--; s.slotsBy[key] <= 0 {
-		delete(s.slotsBy, key)
+func (b *endBody) Read(p []byte) (int, error) {
+	n, err := b.ReadCloser.Read(p)
+	if err == io.EOF {
+		b.ended = true
 	}
+	return n, err
 }
 
-// BodyReadTime is how long a request's body may take to arrive once its handler has a slot (SD-3): 10 seconds is
+// slots is a pool of which one client address may hold a share: one part in `parts`. An IPv6 client's /56 may hold as
+// much as an address, and its /48 twice that.
+type slots struct {
+	size, parts int
+
+	mu   sync.Mutex
+	used int
+	by   map[string]int
+}
+
+func newSlots(size, parts int) *slots {
+	return &slots{size: size, parts: parts, by: map[string]int{}}
+}
+
+// take holds one place for a client; release gives it back. ok is false when the pool or the client's share is full.
+func (p *slots) take(key string) (release func(), ok bool) {
+	share := max(p.size/p.parts, 1)
+	keys := append([]string{key}, ratelimit.Networks(key)...)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.used >= p.size {
+		return nil, false
+	}
+	for i, k := range keys {
+		if limit := share * max(i, 1); p.by[k] >= limit {
+			return nil, false
+		}
+	}
+	p.used++
+	for _, k := range keys {
+		p.by[k]++
+	}
+	return func() {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		p.used--
+		for _, k := range keys {
+			if p.by[k]--; p.by[k] <= 0 {
+				delete(p.by, k)
+			}
+		}
+	}, true
+}
+
+// loggedPath is a request's path as the log keeps it: short, so that one client cannot push everything else out of the
+// journal, and without the key of a shared visit, which is all that keeps that page private.
+func loggedPath(p string) string {
+	if rest, ok := strings.CutPrefix(p, "/visit/"); ok {
+		_, tail, _ := strings.Cut(rest, "/")
+		p = strings.TrimSuffix("/visit/*/"+tail, "/")
+	}
+	if len(p) > 200 {
+		p = strings.ToValidUTF8(p[:200], "") + "..."
+	}
+	return p
+}
+
+// BodyReadTime is how long a request's body may take to arrive (SD-3): 10 seconds is
 // 25 KB a second for the largest body (sync, 256 KB). An I/O limit on the wall clock.
 const BodyReadTime = 10 * time.Second
 

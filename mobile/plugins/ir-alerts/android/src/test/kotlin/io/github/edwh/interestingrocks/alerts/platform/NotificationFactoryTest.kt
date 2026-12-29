@@ -184,10 +184,12 @@ class NotificationFactoryTest {
     }
 
     @Test
-    fun `RB-NOTIF-09 names on the lock screen make the alert public and carry no public version REQ-12`() {
-        val n = build(post(single(), names = true))
-        assertEquals(Notification.VISIBILITY_PUBLIC, n.visibility)
-        assertNull(n.publicVersion)
+    fun `RB-NOTIF-09 an alert that names a place is private and its public version names none, so the phone's own hide sensitive content holds REQ-12 REQ-14`() {
+        for (n in listOf(build(post(single(), names = true)), build(post(cluster(7), names = true)))) {
+            assertEquals(Notification.VISIBILITY_PRIVATE, n.visibility)
+            assertEquals("A place is near you", n.publicVersion.title())
+            for (name in listOf("Holy well", "Well 1", "Spring")) assertFalse(allText(n.publicVersion).contains(name))
+        }
     }
 
     /** Every piece of text a notification carries (title, text, big text, summary, lines, ticker), its public version's too. */
@@ -246,11 +248,19 @@ class NotificationFactoryTest {
         assertEquals("Marked visited", done.title())
         assertEquals(Notification.VISIBILITY_PUBLIC, done.visibility)
         assertFalse(allText(done), allText(done).contains("Holy well"))
-        // names on: both are public and name the places, as the alerts do
+        // names on: both are private and name the places, as the alerts do, and their public versions do not
         val named = factory.visitedConfirmation("1a2b3c4d", "Holy well at Rydal", showName = true).build()
         assertEquals("Holy well at Rydal", named.text())
-        assertEquals(Notification.VISIBILITY_PUBLIC, named.visibility)
-        assertEquals(Notification.VISIBILITY_PUBLIC, factory.summary(listOf("a", "b"), 2, ChannelKey.BUZZ, showNames = true).build().visibility)
+        assertEquals(Notification.VISIBILITY_PRIVATE, named.visibility)
+        assertFalse(allText(named.publicVersion).contains("Holy well"))
+        val both = factory.summary(listOf("Holy well at Rydal", "Well 2"), 2, ChannelKey.BUZZ, showNames = true).build()
+        assertEquals(Notification.VISIBILITY_PRIVATE, both.visibility)
+        assertEquals("2 alerts near you", both.publicVersion.title())
+        assertFalse(allText(both.publicVersion).contains("Holy well"))
+        val running = factory.status("Holy well at Rydal, 300 m north\nThe nearest of 12 places within 1 mile", 1L, false).build()
+        assertEquals(Notification.VISIBILITY_PRIVATE, running.visibility)
+        assertEquals("The nearest of 12 places within 1 mile", running.publicVersion.text())
+        assertFalse(allText(running.publicVersion).contains("Holy well"))
     }
 
     // ---- actions and pending intents ----

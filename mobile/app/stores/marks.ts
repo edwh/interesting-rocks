@@ -41,6 +41,7 @@ export const useMarksStore = defineStore('marks', () => {
     marks = new Marks({
       user,
       clock,
+      correctionMs: () => account.current()?.clockCorrectionMs() ?? 0,
       onChange: sync,
       onFail: (error) => {
         log.warn('marks', 'a visited or want to visit change could not be saved', { error: String(error) })

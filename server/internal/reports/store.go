@@ -18,6 +18,7 @@ import (
 // Limits of E11 (api.md 8.1) that must survive a restart, so they are counted in SQL.
 const (
 	PerPlacePerDay = 5
+	PerPlace       = 60 // an account's reports of one place whatever day they claim, withdrawn ones included (I-81)
 	MaxActive      = 2000
 	PerDay         = 150
 	WithdrawnShown = 30 * 24 * time.Hour
@@ -183,6 +184,12 @@ func Create(ctx context.Context, db *store.DB, now time.Time, userID int64, r *R
 		if n >= PerPlacePerDay {
 			return ErrTooManyForPlace
 		}
+		if e := tx.QueryRowContext(ctx, `SELECT count(*) FROM reports WHERE user_id = ? AND place_id = ?`, userID, r.Place.ID).Scan(&n); e != nil {
+			return e
+		}
+		if n >= PerPlace {
+			return ErrTooManyForPlace
+		}
 		if e := tx.QueryRowContext(ctx, `SELECT count(*) FROM reports WHERE user_id = ? AND status = 'active'`, userID).Scan(&n); e != nil {
 			return e
 		}
@@ -233,13 +240,16 @@ func Create(ctx context.Context, db *store.DB, now time.Time, userID int64, r *R
 			return e
 		}
 		created = true
+		if e := status.MarkDueTx(ctx, tx, r.Place.ID); e != nil {
+			return e
+		}
 		return loadParts(ctx, tx, &it)
 	})
 	if err != nil {
 		return Item{}, false, err
 	}
 	if created {
-		if e := status.Recompute(ctx, db, now, r.Place.ID); e != nil {
+		if e := status.Settle(ctx, db, now); e != nil {
 			return it, created, &RecomputeError{e}
 		}
 	}
@@ -327,6 +337,9 @@ func Withdraw(ctx context.Context, db *store.DB, now time.Time, userID int64, id
 			}
 			it.Status = "withdrawn"
 			changed = true
+			if e := status.MarkDueTx(ctx, tx, it.PlaceID); e != nil {
+				return e
+			}
 		}
 		// Where the phone was goes with the withdrawal (api.md 8.0.4). body_hash stays the hash of the report as sent,
 		// so the same report sent again is still a replay (200, withdrawn), not a conflict. A body that is not JSON (never
@@ -343,7 +356,7 @@ func Withdraw(ctx context.Context, db *store.DB, now time.Time, userID int64, id
 		return Item{}, err
 	}
 	if changed {
-		if e := status.Recompute(ctx, db, now, it.PlaceID); e != nil {
+		if e := status.Settle(ctx, db, now); e != nil {
 			return it, &RecomputeError{e}
 		}
 	}

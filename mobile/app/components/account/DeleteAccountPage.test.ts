@@ -33,7 +33,7 @@ async function setup(o: { signIn?: boolean } = {}) {
   await h.user.setWishlist(snap('want'), '2026-12-01', 6)
   if (o.signIn !== false) {
     await account.submit('me@example.org')
-    await h.auth.request({ method: 'POST', url: `${SERVER}v1/auth/approve`, body: JSON.stringify({ link: h.auth.linkIn() }), timeoutMs: 1000 })
+    await h.auth.request({ method: 'POST', url: `${SERVER}v1/auth/approve`, body: JSON.stringify({ link: h.auth.linkIn(), code: h.auth.codeOf(h.auth.linkIn()) }), timeoutMs: 1000 })
     h.fake.fakes.clock.advance(3000)
     await settle(h)
   }

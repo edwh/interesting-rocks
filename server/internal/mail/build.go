@@ -13,6 +13,7 @@ import (
 	stdmail "net/mail"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -80,6 +81,9 @@ func compose(to, kind, key, link, code, button string) Message {
 	if code != "" {
 		v.LinkIntro = w("link_intro")
 		v.Unasked = w("unasked")
+	}
+	if kind == KindSignIn {
+		v.Unasked = w("unasked") // it also warns of a stranger who sends a code (I-78)
 	}
 	return render(to, kind, v)
 }
@@ -184,6 +188,46 @@ func ReviewNotice(to, link string, c NoticeCounts) Message {
 		PrivacyURL: privacyURL(link), PrivacyText: webtext.Get("page.home.privacy"),
 	}
 	return render(to, KindNotice, v)
+}
+
+// StorageUse is what a storage alert tells: which thing (disk, files or photos), where, and how full it is.
+type StorageUse struct {
+	Kind, Where string
+	Percent     int
+	Left        int64 // bytes, or a number of files
+	Full        bool  // the server has begun to refuse things
+	Test        bool  // sent to prove that alerts arrive
+}
+
+// StorageAlert is the mail that something the server needs is filling up (decision I-82).
+func StorageAlert(to, link string, u StorageUse) Message {
+	w := func(k string) string { return webtext.Get("mail.storage." + k) }
+	left := strconv.FormatInt(u.Left, 10)
+	if u.Kind != "files" {
+		if left = strconv.FormatInt(u.Left>>20, 10) + " MB"; u.Left >= 10<<30 {
+			left = strconv.FormatInt(u.Left>>30, 10) + " GB"
+		}
+	}
+	percent := strconv.Itoa(u.Percent)
+	next := w(u.Kind + "_next")
+	if u.Full {
+		next = w(u.Kind + "_full")
+	}
+	v := mailView{
+		Subject: webtext.Format("mail.storage."+u.Kind+"_subject", "percent", percent), Name: webtext.Get("mail.name"),
+		Preview: w("preview"), Heading: w("heading"),
+		Intro:  webtext.Format("mail.storage."+u.Kind, "percent", percent, "left", left, "where", u.Where) + " " + next,
+		Button: webtext.Get("mail.notice.button"), Link: link, Fallback: webtext.Get("mail.fallback"), Lasts: w("lasts"), Unasked: w("unasked"),
+		PrivacyURL: privacyURL(link), PrivacyText: webtext.Get("page.home.privacy"),
+	}
+	if u.Full {
+		v.Preview, v.Heading = w("full_preview"), w("full_heading")
+	}
+	if u.Test {
+		v.Subject, v.Preview, v.Heading = w("test_subject"), w("test_preview"), w("test_heading")
+		v.Intro = w("test_intro") + " " + webtext.Format("mail.storage."+u.Kind, "percent", percent, "left", left, "where", u.Where)
+	}
+	return render(to, KindStorage, v)
 }
 
 var urlRE = regexp.MustCompile(`https?://[^\s<>"']+`)

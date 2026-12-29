@@ -59,8 +59,12 @@ func (s *Server) Prune(ctx context.Context) error {
 			errs = append(errs, err)
 		}
 	}
-	if _, err := s.DB.W.ExecContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)"); err != nil {
+	var busy, pages, moved int
+	if err := s.DB.W.QueryRowContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)").Scan(&busy, &pages, &moved); err != nil {
 		errs = append(errs, err)
+	} else if busy != 0 {
+		// SQLite answers this as a row, not as an error. What was deleted stays readable in the WAL file until the next one.
+		s.log.Warn("the WAL could not be emptied: a reader was in the way", "pages", pages, "moved", moved)
 	}
 	return errors.Join(errs...)
 }

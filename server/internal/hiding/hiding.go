@@ -9,8 +9,9 @@
 //   - the owner has not already kept it: an item with a report in state kept is not hidden again by later reports
 //     (they still reach the owner).
 //
-// Every report, signed in or not, is still stored, listed for the owner and counted by the review notice; only the
-// hidden mark goes by this rule. The mark is worked out again at every event that can change it (a new report, a
+// Reports, signed in or not, are stored, listed for the owner and counted by the review notice, up to MostOpen of one
+// item (MostUnsigned from phones with no account); past that a report is answered as any other and not kept, since it
+// could tell the owner nothing new (I-81). Only the hidden mark goes by this rule. The mark is worked out again at every event that can change it (a new report, a
 // keep and its undo, an account's deletion, a mute or unmute) and once a day by the prune, so that anything missed
 // puts itself right.
 package hiding
@@ -27,6 +28,12 @@ import (
 
 // AtAccounts is how many different accounts' open reports hide an item.
 const AtAccounts = 3
+
+// How many open reports of one item are kept, and how many of them from devices signed in to no account.
+const (
+	MostOpen     = 200
+	MostUnsigned = 20
+)
 
 // Kind names the tables of one kind of reported item.
 type Kind struct {
@@ -100,6 +107,18 @@ func (k Kind) Report(ctx context.Context, db *store.DB, now time.Time, key, devi
 		} else if e != nil {
 			return e
 		}
+		var signedIn bool
+		if e := tx.QueryRowContext(ctx, `SELECT user_id IS NOT NULL FROM devices WHERE id = ?`, deviceID).Scan(&signedIn); e != nil {
+			return e
+		}
+		var open, unsigned int
+		if e := tx.QueryRowContext(ctx, `SELECT count(*), COALESCE(sum(d.user_id IS NULL), 0) FROM `+k.flags+` f JOIN devices d ON d.id = f.device_id
+			WHERE f.`+k.fk+` = ? AND f.state = 'open'`, seq).Scan(&open, &unsigned); e != nil {
+			return e
+		}
+		if open >= MostOpen || !signedIn && unsigned >= MostUnsigned {
+			return nil
+		}
 		var n any
 		if note != nil && *note != "" {
 			n = *note
@@ -113,6 +132,9 @@ func (k Kind) Report(ctx context.Context, db *store.DB, now time.Time, key, devi
 			return e
 		}
 		created = true
+		if !signedIn {
+			return nil // it can never count towards hiding
+		}
 		return k.Item(ctx, tx, seq)
 	})
 	if err != nil && !errors.Is(err, ErrNotFound) {

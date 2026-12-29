@@ -38,11 +38,12 @@ func (s *Server) reviewQueue(w http.ResponseWriter, r *http.Request) {
 		s.WriteError(w, r, BadRequest("kind", "kind is not a part kind."))
 		return
 	}
-	res, err := review.LoadQueue(r.Context(), s.DB, s.Secret, kind, after, limit)
+	res, err := review.LoadQueue(r.Context(), s.DB, s.Secret, s.reviewTrust(), kind, after, limit)
 	if err != nil {
 		s.WriteError(w, r, err)
 		return
 	}
+	review.CheckPlaces(res.Items, s.placeChecker(r.Context())) // each place as our own data has it (decision I-80)
 	WriteJSON(w, http.StatusOK, res)
 }
 

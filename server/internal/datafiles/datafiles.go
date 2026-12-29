@@ -35,6 +35,14 @@ const DownloadTime = 10 * time.Minute
 // not read) before it is cut and its slot freed (SD-4). An I/O limit on the wall clock.
 const StallTime = 30 * time.Second
 
+// SlowGrace and SlowBytes are the least average pace of a download: once SlowGrace has passed, one that has taken fewer
+// than SlowBytes a second is cut, so a client cannot hold its slot for ten minutes by reading a little now and then (I-81).
+// 8 KB a second is slower than any connection the app can be used on.
+const (
+	SlowGrace = 60 * time.Second
+	SlowBytes = 8 << 10
+)
+
 // PerClient is how many downloads one client address may hold at once, so one address cannot take every slot
 // (SD-4). The manifest needs no slot.
 const PerClient = 2
@@ -112,17 +120,32 @@ func (f *Files) take(client string) (release func(), ok bool) {
 // so a client that stops reading is cut after StallTime instead of holding its slot for DownloadTime.
 type progressWriter struct {
 	http.ResponseWriter
-	rc  *http.ResponseController
-	end time.Time
+	rc    *http.ResponseController
+	start time.Time
+	end   time.Time
+	sent  int64
+}
+
+var errSlow = errors.New("datafiles: the client reads too slowly")
+
+// tooSlow says whether a download that has sent so much in so long is below the least pace.
+func tooSlow(sent int64, took time.Duration) bool {
+	return took > SlowGrace && float64(sent) < took.Seconds()*SlowBytes
 }
 
 func (p *progressWriter) Write(b []byte) (int, error) {
-	d := time.Now().Add(StallTime)
+	now := time.Now()
+	if tooSlow(p.sent, now.Sub(p.start)) {
+		return 0, errSlow
+	}
+	d := now.Add(StallTime)
 	if d.After(p.end) {
 		d = p.end
 	}
 	_ = p.rc.SetWriteDeadline(d)
-	return p.ResponseWriter.Write(b)
+	n, err := p.ResponseWriter.Write(b)
+	p.sent += int64(n)
+	return n, err
 }
 
 // Unwrap lets http.ResponseController reach the real writer.
@@ -215,7 +238,7 @@ func (f *Files) ServeFor(w http.ResponseWriter, r *http.Request, name, client st
 	}
 	// A download may take longer than the server's write timeout: it gets its own limits (I/O limits, not
 	// decisions, so they use the wall clock): DownloadTime in all, and StallTime with no progress.
-	pw := &progressWriter{ResponseWriter: w, rc: http.NewResponseController(w), end: time.Now().Add(DownloadTime)}
+	pw := &progressWriter{ResponseWriter: w, rc: http.NewResponseController(w), start: time.Now(), end: time.Now().Add(DownloadTime)}
 	_ = pw.rc.SetWriteDeadline(pw.end)
 	http.ServeContent(pw, r, "", fi.ModTime(), file)
 	return nil

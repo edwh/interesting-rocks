@@ -99,11 +99,15 @@ func uploadParts(h *testutil.Harness, token string, parts ...mpart) *testutil.Re
 	return h.Do("POST", "/v1/photos", token, nil, testutil.RawBody(ct, string(body)))
 }
 
-func upload(h *testutil.Harness, token string, rec map[string]any, file []byte) *testutil.Response {
+func upload(h *testutil.Harness, token string, rec map[string]any, file []byte, mods ...testutil.Mod) *testutil.Response {
 	h.T.Helper()
 	rj, _ := json.Marshal(rec)
-	return uploadParts(h, token, mpart{"record", "", rj}, mpart{"file", "photo.jpg", file})
+	ct, body := multipartOf(h.T, mpart{"record", "", rj}, mpart{"file", "photo.jpg", file})
+	return h.Do("POST", "/v1/photos", token, nil, append(mods, testutil.RawBody(ct, string(body)))...)
 }
+
+// fromHouse is a client address of its own for each n.
+func fromHouse(n int) testutil.Mod { return testutil.Remote(fmt.Sprintf("198.51.100.%d:4000", 10+n)) }
 
 func plainJPEG(t *testing.T) []byte { return fixtures.Read(t, "photos/images/plain.jpg") }
 
@@ -444,8 +448,8 @@ func seedPhotos(h *testutil.Harness, email, state string, n int, report string, 
 }
 
 func TestPhotos_Limits(t *testing.T) {
-	t.Run("SV-PHOTO-07 limits: four per visit log, 20 a day, 200 in all, 30 pending, eight uploads received at once and one per account [REQ-22]", func(t *testing.T) {
-		h := photosOn(t, map[string]string{"MAX_INFLIGHT": "64"}) // nine requests at once from the harness's one address
+	t.Run("SV-PHOTO-07 limits: four per visit log, 20 a day, 200 in all, 30 pending, sixteen uploads received at once, three from one address and one per account [REQ-22]", func(t *testing.T) {
+		h := photosOn(t, map[string]string{"MAX_INFLIGHT": "64"}) // seventeen requests at once
 		d := rkAccount(h, alice)
 		file := plainJPEG(t)
 		visit := photoID(900)
@@ -501,8 +505,8 @@ func TestPhotos_Limits(t *testing.T) {
 			t.Fatalf("31st pending: %d %s", r.Status, r.Raw)
 		}
 
-		// Uploads received at once: eight in the server (photo.MaxReceiving), one per account; the ninth is 503 busy
-		// with Retry-After 30 (review 4, S5: it was two, held while the file arrived).
+		// Uploads received at once: sixteen in the server (photo.MaxReceiving), three of them from one address (I-81),
+		// one per account; the next is 503 busy with Retry-After 30.
 		var accounts []testutil.Device
 		for i := 1; i <= photo.MaxReceiving+1; i++ {
 			h.Clock.Advance(3 * time.Minute) // the limits on registering devices and signing in, from the harness's one address
@@ -522,7 +526,7 @@ func TestPhotos_Limits(t *testing.T) {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				results[i] = upload(h, accounts[i].Token, photoRec(60+i, file), file)
+				results[i] = upload(h, accounts[i].Token, photoRec(60+i, file), file, fromHouse(i/3))
 			}()
 		}
 		for range held {
@@ -531,10 +535,10 @@ func TestPhotos_Limits(t *testing.T) {
 		for _, c := range []struct {
 			who string
 			tok string
-		}{{"a ninth account", accounts[held].Token}, {"the first account again", accounts[0].Token}} {
-			r := upload(h, c.tok, photoRec(70, file), file)
+		}{{"one more account", accounts[held].Token}, {"the first account again", accounts[0].Token}} {
+			r := upload(h, c.tok, photoRec(99, file), file, fromHouse(50))
 			if r.Status != 503 || r.Str("error") != "busy" || r.Header.Get("Retry-After") != "30" {
-				t.Errorf("%s while eight upload: %d %s", c.who, r.Status, r.Raw)
+				t.Errorf("%s while sixteen upload: %d %s", c.who, r.Status, r.Raw)
 			}
 		}
 		close(release)
@@ -545,7 +549,7 @@ func TestPhotos_Limits(t *testing.T) {
 			}
 		}
 		restore()
-		if r := upload(h, accounts[held].Token, photoRec(70, file), file); r.Status != 201 {
+		if r := upload(h, accounts[held].Token, photoRec(99, file), file); r.Status != 201 {
 			t.Fatalf("after them: %d %s", r.Status, r.Raw)
 		}
 	})

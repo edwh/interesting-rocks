@@ -31,6 +31,7 @@ export async function signInAs(page: Page, browser: Browser, email: string): Pro
   try {
     const p2 = await other.newPage()
     await p2.goto(link)
+    await p2.getByRole('textbox').fill(await testid(page, 'signin-code').innerText())
     await p2.getByRole('button').click()
     await p2.waitForLoadState()
   } finally {

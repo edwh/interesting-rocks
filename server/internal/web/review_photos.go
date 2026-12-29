@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"interestingrocks/internal/photo"
+	"interestingrocks/internal/placecheck"
 	"interestingrocks/internal/reports"
 	"interestingrocks/internal/review"
 	"interestingrocks/internal/webtext"
@@ -30,7 +31,9 @@ const SpaceLowAt = 0.8
 
 // PhotoCard is one photo as a photo review page shows it.
 type PhotoCard struct {
+	Seen                           int64 // on the reported list, the newest report shown
 	Key, Heading, Ref, Alt, Author string
+	Warnings                       []string // what the phone sent about the place that differs from our data (decision I-80)
 	ImageURL                       string
 	W, H                           int
 	Lines                          []string
@@ -68,6 +71,7 @@ type PhotoPageInput struct {
 	Flagged    []photo.Flagged
 	Recent     []photo.Recent
 	Handle     func(userID int64) string // the review handle of an author
+	Places     *placecheck.Checker       // our own places data (decision I-80); nil or one without a database: none
 	UsedBytes  int64
 	BudgetMB   int
 }
@@ -93,15 +97,16 @@ func SpaceLines(used int64, budgetMB int) (space, low string) {
 	return space, low
 }
 
-// photoPosLine is where a photo was taken, seen from the place's pin, and the geo: link; nil without a position.
-func photoPosLine(it photo.Item) (string, *FixLine) {
+// photoPosLine is where a photo was taken, seen from the place's pin (ours when our data has the place), and the geo:
+// link; nil without a position.
+func photoPosLine(it photo.Item, pin [2]float64) (string, *FixLine) {
 	p := it.Pos
 	if p == nil {
 		return pt("pos_none"), nil
 	}
 	to := [2]float64{p.Lat, p.Lon}
-	dist := int64(math.Round(reports.DistanceM(it.PlacePos, to)))
-	dir := rt("dir." + review.Compass(review.Bearing(it.PlacePos, to)))
+	dist := int64(math.Round(reports.DistanceM(pin, to)))
+	dir := rt("dir." + review.Compass(review.Bearing(pin, to)))
 	var text string
 	if p.From == "file" {
 		text = webtext.Format("page.review.photo.pos_file", "distance", strconv.FormatInt(dist, 10), "direction", dir)
@@ -115,16 +120,19 @@ func photoPosLine(it photo.Item) (string, *FixLine) {
 	return "", &FixLine{Text: text, URL: MapURL(p.Lat, p.Lon)}
 }
 
-func photoCard(it photo.Item, handle func(int64) string) PhotoCard {
+// photoCard is a photo under its place as our own data has it, with a warning where the phone's differs (decision
+// I-80): the photo is published on the place id, so the reviewer judges it by that place.
+func photoCard(it photo.Item, handle func(int64) string, places *placecheck.Checker) PhotoCard {
+	pl := places.Check(placecheck.Sent{ID: it.PlaceID, Layer: it.Layer, Name: it.PlaceName, Pos: it.PlacePos, HasPos: true})
 	c := PhotoCard{
-		Key: it.Key, Heading: it.PlaceName + " (" + it.Layer + ")", Ref: webtext.Format("page.review.place_ref", "id", it.PlaceID),
-		Alt: webtext.Format("page.review.photo.alt", "place", it.PlaceName), Author: handle(it.UserID), ImageURL: "/review/photos/" + it.Key + "/d", W: it.W, H: it.H,
+		Key: it.Key, Heading: pl.Name + " (" + pl.Layer + ")", Ref: webtext.Format("page.review.place_ref", "id", it.PlaceID), Warnings: PlaceWarnings(pl),
+		Alt: webtext.Format("page.review.photo.alt", "place", pl.Name), Author: handle(it.UserID), ImageURL: "/review/photos/" + it.Key + "/d", W: it.W, H: it.H,
 	}
 	c.Lines = append(c.Lines,
-		webtext.Format("page.review.photo.meta", "created", unixDay(it.CreatedAt), "author", c.Author, "place", it.PlaceName,
+		webtext.Format("page.review.photo.meta", "created", unixDay(it.CreatedAt), "author", c.Author, "place", pl.Name,
 			"day", it.TakenDay, "source", pt("source."+it.Source)),
 		webtext.Format("page.review.photo.credit", "credit", it.Credit))
-	if none, fix := photoPosLine(it); fix != nil {
+	if none, fix := photoPosLine(it, pl.Pos); fix != nil {
 		c.Fix = fix
 	} else {
 		c.Lines = append(c.Lines, none)
@@ -175,7 +183,7 @@ func BuildPhotoPage(in PhotoPageInput) PhotoPage {
 			p.Empty = pt("flag_empty")
 		}
 		for _, f := range in.Flagged {
-			c := photoCard(f.Item, in.Handle)
+			c := photoCard(f.Item, in.Handle, in.Places)
 			if f.Hidden {
 				c.Lines = append(c.Lines, pt("hidden"))
 			}
@@ -188,6 +196,7 @@ func BuildPhotoPage(in PhotoPageInput) PhotoPage {
 			for _, n := range f.Notes {
 				c.Lines = append(c.Lines, webtext.Format("page.review.photo.flag_note", "note", n))
 			}
+			c.Seen = f.Seen
 			c.Buttons = []ReviewButton{{"keep", pt("keep")}, {"take_down", pt("take_down")}}
 			p.Cards = append(p.Cards, c)
 		}
@@ -201,7 +210,7 @@ func BuildPhotoPage(in PhotoPageInput) PhotoPage {
 			p.Check = append(p.Check, pt("check_"+k))
 		}
 		for _, q := range in.Queue {
-			c := photoCard(q.Item, in.Handle)
+			c := photoCard(q.Item, in.Handle, in.Places)
 			if w, ok := webtext.Lookup("page.review.photo.outcome." + q.Outcome); ok && q.Outcome != "" {
 				c.Lines = append(c.Lines, webtext.Format("page.review.photo.visit", "outcome", w))
 			} else {
@@ -271,7 +280,8 @@ a{color:#1d4f91}
 {{end}}{{range .Cards}}<div class="item">
 <h2>{{.Heading}}</h2>
 <p class="ref">{{.Ref}}</p>
-{{if $.Check}}<h3>{{$.CheckHead}}</h3>
+{{range .Warnings}}<p class="notice">{{.}}</p>
+{{end}}{{if $.Check}}<h3>{{$.CheckHead}}</h3>
 <ul>{{range $.Check}}<li>{{.}}</li>{{end}}</ul>
 {{end}}<a class="photo" href="{{.ImageURL}}"><img src="{{.ImageURL}}" alt="{{.Alt}}" width="{{.W}}" height="{{.H}}" loading="lazy"></a>
 {{range .Lines}}<p>{{.}}</p>
@@ -279,7 +289,8 @@ a{color:#1d4f91}
 {{end}}<form method="post" action="/review/photos/decide" class="row">
 <input type="hidden" name="csrf" value="{{$.CSRF}}">
 <input type="hidden" name="back" value="{{$.Back}}">
-<input type="hidden" name="key" value="{{.Key}}">
+<input type="hidden" name="key" value="{{.Key}}">{{if .Seen}}
+<input type="hidden" name="seen" value="{{.Seen}}">{{end}}
 {{if .Reasons}}<label for="r-{{.Key}}">{{$.T.reason}}</label>
 <select id="r-{{.Key}}" name="reason">{{range .Reasons}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
 {{end}}{{range .Buttons}}<button type="submit" name="decision" value="{{.Value}}">{{.Label}}</button>{{end}}

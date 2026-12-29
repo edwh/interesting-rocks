@@ -40,7 +40,7 @@ async function setup(o: { serverUrl?: string; signIn?: boolean; photos?: boolean
   await settle(h)
   if (o.signIn !== false && (o.serverUrl ?? SERVER) !== '') {
     await account.submit('me@example.org')
-    await h.auth.request({ method: 'POST', url: `${SERVER}v1/auth/approve`, body: JSON.stringify({ link: h.auth.linkIn() }), timeoutMs: 1000 })
+    await h.auth.request({ method: 'POST', url: `${SERVER}v1/auth/approve`, body: JSON.stringify({ link: h.auth.linkIn(), code: h.auth.codeOf(h.auth.linkIn()) }), timeoutMs: 1000 })
     h.fake.fakes.clock.advance(3000)
     await settle(h)
   }
@@ -124,6 +124,7 @@ describe('AccountPage', () => {
   it('CT-ACCOUNT-13 Sign out asks once and keeps the phone\'s data; the page becomes the sign-in prompt [REQ-07][REQ-09]', async () => {
     const { w, ui, account } = await setup()
     await w.get('[data-testid=account-signout]').trigger('click')
+    await flush() // queued removals are sent first (I-79)
     expect(ui.dialog?.title).toBe(t('signin.out_title'))
     ui.answerDialog('confirm')
     await flush()

@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"interestingrocks/internal/comments"
+	"interestingrocks/internal/placecheck"
 	"interestingrocks/internal/reports"
 	"interestingrocks/internal/webtext"
 )
@@ -20,7 +21,9 @@ import (
 
 // CommentCard is one comment as the page shows it.
 type CommentCard struct {
+	Seen                            int64 // on the reported list, the newest report shown
 	Key, Heading, Ref, Author, Text string
+	Warnings                        []string // what the writer's phone sent about the place that differs from our data (decision I-80)
 	Lines                           []string
 	Buttons                         []ReviewButton
 	Reasons                         []ReviewOption // the choices of "Do not use"; none on the Reported tab
@@ -54,6 +57,7 @@ type CommentPageInput struct {
 	Flagged    []comments.Flagged
 	Recent     []comments.Recent
 	Handle     func(userID int64) string // the review handle of a writer
+	Places     *placecheck.Checker       // our own places data (decision I-80); nil or one without a database: none
 }
 
 func ct(key string) string { return webtext.Get("page.review.comment." + key) }
@@ -83,11 +87,15 @@ func DoneCommentNotice(code string) string {
 	return ""
 }
 
-func commentCard(it comments.Item, handle func(int64) string) CommentCard {
-	c := CommentCard{Key: it.Key, Heading: it.PlaceName + " (" + it.Layer + ")", Ref: webtext.Format("page.review.place_ref", "id", it.PlaceID),
-		Author: handle(it.UserID), Text: it.Body}
+// commentCard is a comment under its place as our own data has it, with a warning where the writer's phone's differs
+// (decision I-80): the comment is published on the place id, so the reviewer judges it by that place.
+func commentCard(it comments.Item, handle func(int64) string, places *placecheck.Checker) CommentCard {
+	pl := places.Check(placecheck.Sent{ID: it.PlaceID, Layer: it.Layer, Name: it.PlaceName,
+		Pos: [2]float64{float64(it.PlaceLat5) / 1e5, float64(it.PlaceLon5) / 1e5}, HasPos: true})
+	c := CommentCard{Key: it.Key, Heading: pl.Name + " (" + pl.Layer + ")", Ref: webtext.Format("page.review.place_ref", "id", it.PlaceID),
+		Warnings: PlaceWarnings(pl), Author: handle(it.UserID), Text: it.Body}
 	c.Lines = append(c.Lines,
-		webtext.Format("page.review.comment.meta", "day", it.Day, "created", unixDay(it.CreatedAt), "author", c.Author, "place", it.PlaceName),
+		webtext.Format("page.review.comment.meta", "day", it.Day, "created", unixDay(it.CreatedAt), "author", c.Author, "place", pl.Name),
 		webtext.Format("page.review.comment.credit", "credit", it.Credit))
 	if names := reports.FlagNames(it.Flags); len(names) > 0 {
 		words := make([]string, len(names))
@@ -117,7 +125,7 @@ func BuildCommentPage(in CommentPageInput) CommentPage {
 			p.Empty = ct("flag_empty")
 		}
 		for _, f := range in.Flagged {
-			c := commentCard(f.Item, in.Handle)
+			c := commentCard(f.Item, in.Handle, in.Places)
 			if f.Hidden {
 				c.Lines = append(c.Lines, ct("hidden"))
 			}
@@ -130,6 +138,7 @@ func BuildCommentPage(in CommentPageInput) CommentPage {
 			for _, n := range f.Notes {
 				c.Lines = append(c.Lines, webtext.Format("page.review.comment.flag_note", "note", n))
 			}
+			c.Seen = f.Seen
 			c.Buttons = []ReviewButton{{"keep", ct("keep")}, {"take_down", ct("take_down")}}
 			p.Cards = append(p.Cards, c)
 		}
@@ -143,7 +152,7 @@ func BuildCommentPage(in CommentPageInput) CommentPage {
 			p.Check = append(p.Check, ct("check_"+k))
 		}
 		for _, it := range in.Queue {
-			c := commentCard(it, in.Handle)
+			c := commentCard(it, in.Handle, in.Places)
 			c.Buttons = []ReviewButton{{"accept", ct("accept")}, {"reject", ct("reject")}}
 			c.Reasons = []ReviewOption{{Value: "", Label: ct("no_reason"), Selected: true}}
 			for _, r := range comments.RejectReasons {
@@ -207,14 +216,16 @@ a{color:#1d4f91}
 {{end}}{{range .Cards}}<div class="item">
 <h2>{{.Heading}}</h2>
 <p class="ref">{{.Ref}}</p>
-{{if $.Check}}<h3>{{$.CheckHead}}</h3>
+{{range .Warnings}}<p class="notice">{{.}}</p>
+{{end}}{{if $.Check}}<h3>{{$.CheckHead}}</h3>
 <ul>{{range $.Check}}<li>{{.}}</li>{{end}}</ul>
 {{end}}<p class="text" dir="auto">{{.Text}}</p>
 {{range .Lines}}<p>{{.}}</p>
 {{end}}<form method="post" action="/review/comments/decide" class="row">
 <input type="hidden" name="csrf" value="{{$.CSRF}}">
 <input type="hidden" name="back" value="{{$.Back}}">
-<input type="hidden" name="key" value="{{.Key}}">
+<input type="hidden" name="key" value="{{.Key}}">{{if .Seen}}
+<input type="hidden" name="seen" value="{{.Seen}}">{{end}}
 {{if .Reasons}}<label for="r-{{.Key}}">{{$.T.reason}}</label>
 <select id="r-{{.Key}}" name="reason">{{range .Reasons}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
 {{end}}{{range .Buttons}}<button type="submit" name="decision" value="{{.Value}}">{{.Label}}</button>{{end}}

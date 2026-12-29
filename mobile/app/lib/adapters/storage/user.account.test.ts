@@ -297,6 +297,20 @@ describe('UserStore: every report and mark belongs to its account (migration 3, 
     expect(await db.all('SELECT COUNT(*) AS n FROM accounts_aside LIMIT 1')).toEqual([{ n: 0 }])
   })
 
+  it('AU-USR-65b pruneAside keeps an account\'s visit removal that has not been sent, and drops the rest of its shelf [REQ-14][REQ-09]', async () => {
+    const DAY = 86_400_000
+    await store.setSync('marks.account', 'acctA')
+    await store.setVisited(snap('a1'), '2026-12-01', 'local', 10)
+    await store.setVisited(snap('a2'), '2026-12-01', 'local', 10)
+    await store.markVisitedPushed(['a1', 'a2'], 10)
+    await store.clearVisited('a2', 20) // a removal not sent yet
+    await store.setAsideMarks('acctA')
+    await store.setSync('marks.account', 'acctC')
+    await store.pruneAside(1000, 90 * DAY)
+    await store.pruneAside(1000 + 90 * DAY, 90 * DAY)
+    expect(await db.all('SELECT place_id, removed, dirty FROM marks_aside ORDER BY place_id LIMIT 5')).toEqual([{ place_id: 'a2', removed: 1, dirty: 1 }])
+  })
+
   it('AU-USR-66 the visit logs kept for later of an account put aside are counted with its rows and go with them after the limit; the owner\'s, younger ones and those of no account stay (review 4, A3) [REQ-14][REQ-09]', async () => {
     const DAY = 86_400_000
     // the key a draft is kept under (lib/reports/drafts.ts draftKey): reports.draft.<place>@<account>; the value names it too

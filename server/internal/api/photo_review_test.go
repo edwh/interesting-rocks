@@ -300,22 +300,22 @@ func TestPhotoReview(t *testing.T) {
 	})
 
 	t.Run("SV-PHOTO-13 the space line, and from 80 per cent of PHOTO_BUDGET_MB the warning on the photo pages and on /review [REQ-22]", func(t *testing.T) {
-		h, rv := photoReviewHarness(t, map[string]string{"PHOTO_BUDGET_MB": "100"})
+		h, rv := photoReviewHarness(t, map[string]string{"PHOTO_BUDGET_MB": "1000"})
 		a := rkAccount(h, alice)
 		k := uploadKey(t, h, a, 1)
 		c := reviewSession(t, h, owner)
-		low := webtext.Format("page.review.photo.space_low", "budget", "100")
+		low := webtext.Format("page.review.photo.space_low", "budget", "1000")
 		page := string(h.Do("GET", "/review/photos", "", nil, cookie(c)).Raw)
-		if !strings.Contains(page, webtext.Format("page.review.photo.space", "used", "0", "budget", "100")) || strings.Contains(page, low) {
+		if !strings.Contains(page, webtext.Format("page.review.photo.space", "used", "0", "budget", "1000")) || strings.Contains(page, low) {
 			t.Fatalf("space line:\n%s", page)
 		}
-		h.MustExec("UPDATE photos SET disk_bytes = ? WHERE key = ?", 80<<20, k)
+		h.MustExec("UPDATE photos SET disk_bytes = ? WHERE key = ?", 800<<20, k)
 		for _, p := range []string{"/review/photos", "/review/flags", "/review"} {
 			if page := string(h.Do("GET", p, "", nil, cookie(c)).Raw); !strings.Contains(page, low) {
 				t.Errorf("%s: no warning at 80 per cent", p)
 			}
 		}
-		if s := h.Do("GET", "/v1/review/photos", rv.Token, nil).JSON()["space"].(map[string]any); s["usedMB"] != float64(80) || s["budgetMB"] != float64(100) {
+		if s := h.Do("GET", "/v1/review/photos", rv.Token, nil).JSON()["space"].(map[string]any); s["usedMB"] != float64(800) || s["budgetMB"] != float64(1000) {
 			t.Fatalf("E36 space %v", s)
 		}
 	})

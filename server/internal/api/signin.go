@@ -56,14 +56,19 @@ func (s *Server) authStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dev, _ := DeviceFrom(r.Context())
-	res, err := s.Auth.Start(r.Context(), auth.StartInput{DeviceID: dev.ID, ClientKey: ClientKey(r.Context()), Email: *b.Email})
+	res, err := s.Auth.Start(r.Context(), auth.StartInput{DeviceID: dev.ID, DeviceSince: dev.CreatedAt, ClientKey: ClientKey(r.Context()), Email: *b.Email})
+	s.deletePhotoFiles(RequestID(r.Context()), res.PhotoKeys...)
 	var rl *auth.RateLimitError
 	switch {
 	case err == nil:
-		WriteJSON(w, http.StatusOK, map[string]any{"request": res.Request, "expiresAt": rfc3339(res.ExpiresAt), "pollAfterMs": res.PollAfter})
+		WriteJSON(w, http.StatusOK, map[string]any{"request": res.Request, "code": res.Code, "expiresAt": rfc3339(res.ExpiresAt), "pollAfterMs": res.PollAfter})
 	case errors.Is(err, auth.ErrBadEmail):
 		s.WriteError(w, r, Errf(http.StatusBadRequest, CodeBadEmail, "That address is not accepted."))
 	case errors.As(err, &rl):
+		if rl.Everyone {
+			// The owner's only sign that people cannot sign in.
+			s.log.Warn("sign-in mail held back: this hour's share is used up", "req", RequestID(r.Context()))
+		}
 		s.WriteError(w, r, RateLimited(rl.RetryAfterS))
 	case errors.Is(err, auth.ErrMailFailed):
 		// Log why (the mailer's error holds no address and no link), answer with nothing about the cause.
@@ -91,9 +96,13 @@ func (s *Server) authPoll(w http.ResponseWriter, r *http.Request) {
 
 type approveBody struct {
 	Link *string `json:"link"`
+	// Code is what the device that asked shows; needed when the link was opened anywhere else.
+	Code string `json:"code"`
 }
 
-// authApprove is E06. A bad link is 400 link_invalid with one message for unknown, expired, withdrawn and used.
+// authApprove is E06. A bad link is 400 link_invalid with one message for unknown, expired, withdrawn and used. A good link
+// opened on another device than the one that asked is link_invalid too, so that an app from before the codes words it as a
+// link it cannot use, with a reason: other_device when no code came, wrong_code when it was not the right one.
 func (s *Server) authApprove(w http.ResponseWriter, r *http.Request) {
 	var b approveBody
 	if err := ReadJSON(r, &b); err != nil {
@@ -108,12 +117,17 @@ func (s *Server) authApprove(w http.ResponseWriter, r *http.Request) {
 	if dev, ok := DeviceFrom(r.Context()); ok {
 		caller = dev.ID
 	}
-	res, err := s.Auth.Approve(r.Context(), *b.Link, caller)
+	res, err := s.Auth.Approve(r.Context(), *b.Link, caller, b.Code)
+	s.deletePhotoFiles(RequestID(r.Context()), res.PhotoKeys...)
 	switch {
 	case err == nil:
 		WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "signedIn": res.SignedIn})
 	case errors.Is(err, auth.ErrLinkInvalid):
 		s.WriteError(w, r, linkInvalid())
+	case errors.Is(err, auth.ErrOtherDevice):
+		s.WriteError(w, r, linkRefused("other_device", "This link was asked for on another device. Open it there, or send the code that device shows."))
+	case errors.Is(err, auth.ErrWrongCode):
+		s.WriteError(w, r, linkRefused("wrong_code", "That is not the code shown on the device that asked."))
 	default:
 		s.WriteError(w, r, err) // 500: the approval was rolled back and the same link can be tried again
 	}
@@ -123,9 +137,14 @@ func linkInvalid() *Error {
 	return Errf(http.StatusBadRequest, CodeLinkInvalid, "This link has expired or has already been used.")
 }
 
-// approveForPage is the form page's call to the same function.
-func (s *Server) approveForPage(ctx context.Context, link string) error {
-	_, err := s.Auth.Approve(ctx, link, "")
+func linkRefused(reason, message string) *Error {
+	return &Error{Status: http.StatusBadRequest, Code: CodeLinkInvalid, Message: message, Reason: reason}
+}
+
+// approveForPage is the form page's call to the same function. A browser has no device token, so it always needs the code.
+func (s *Server) approveForPage(ctx context.Context, link, code string) error {
+	res, err := s.Auth.Approve(ctx, link, "", code)
+	s.deletePhotoFiles(RequestID(ctx), res.PhotoKeys...)
 	return err
 }
 

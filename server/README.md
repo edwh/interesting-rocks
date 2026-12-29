@@ -94,7 +94,10 @@ every one with a comment, and a test checks it against what the server reads.
 | `CORS_ORIGINS` | `https://localhost,capacitor://localhost,http://localhost` | WebView origins for `/v1`. |
 | `MIN_APP_VERSION` | empty | Older apps get 426 on `/v1` (except health and me). |
 | `MAX_INFLIGHT` | `32` | Requests at once, downloads not counted. |
-| `MAX_DOWNLOADS` | `6` | Data downloads at once; each may take 10 minutes. |
+| `MAX_DOWNLOADS` | `16` | Data downloads at once; each may take 10 minutes and must average 8 KB a second. |
+| `MIN_FREE_MB` | `1024` | Free space to keep on the disk of `STATE_DIR`; below it nothing more is stored for anyone. |
+| `STATUS_PUBLISH` | `nightly` | When reports change the public status of places: `nightly` or `now`. |
+| `ALERT_EMAILS` | the reviewers | Who is emailed when storage fills up. `rocks-server storage --test-email` sends a test. |
 | `RATE_DEVICES_PER_HOUR` | `1000` | Device registrations, all together. |
 | `LOG_LEVEL` | `info` | |
 | `ROCKS_TEST_CLOCK_FILE` | empty | Test only; refused otherwise. |
@@ -102,7 +105,7 @@ every one with a comment, and a test checks it against what the server reads.
 | `ROCKS_TEST_UNLIMITED` | empty | `1` switches every rate limit off, for the browser tests (each test is a new install from one address). Test only; refused otherwise. |
 | `PHOTOS_ENABLED` | empty | `1` switches photos from people on (`docs/app/design/photos.md`, api.md 18). Empty: the photo routes are 404, `/v1/me` names no feature and `PHOTO_DIR` is not touched. |
 | `PHOTO_DIR` | `$STATE_DIR/photos` | The photo copies (`files/`) and uploads in progress (`tmp/`). Must be writable when photos are on. Not in the database backup. |
-| `PHOTO_BUDGET_MB` | `2000` | All copies plus 88 MB of room (eight uploads being received and their copies) must stay under it; else uploads are 503 `photos_full`. |
+| `PHOTO_BUDGET_MB` | `2000` | All copies plus 176 MB of room (sixteen uploads being received and their copies) must stay under it; else uploads are 503 `photos_full`. |
 | `PHOTO_MIN_FREE_MB` | `2048` | Free space the photo file system must keep; else uploads are 503 `photos_full`. |
 | `PHOTO_AGREEMENT` | `1` | The photo agreement in force; raise it when the rules or licence words change. |
 | `MAX_PHOTO_UPLOADS` | `2` | Uploads being made into copies and stored at once. Receiving is apart from it: up to 8 at once, one per account, each ended when its body stalls for 15 s. Decoding is one at a time regardless. |

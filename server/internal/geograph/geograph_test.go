@@ -100,7 +100,7 @@ func TestPhoto(t *testing.T) {
 			}
 		}
 		allowed := false
-		c.Allow = func() bool { return allowed }
+		c.Allow = func(context.Context) bool { return allowed }
 		if c.Photo(context.Background(), page) != nil || asked.Load() != 0 {
 			t.Errorf("asked %d times", asked.Load())
 		}

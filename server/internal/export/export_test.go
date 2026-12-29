@@ -58,10 +58,12 @@ func TestBuild(t *testing.T) {
 			row(9, "p-1", "set", `{"field":"artist","text":"Someone"}`, "2026-12-03"),
 			row(10, "p-1", "note", `{"text":"Second note."}`, "2026-12-04"),
 		}
-		rows[0].PlaceSrc = "openplaques 1201"
+		for i := range rows {
+			rows[i].PlaceSrc = "openplaques 1201"
+		}
 		rows[9].PlaceName = "Blue plaque, renamed snapshot"
 		got := js(build(t, rows...))
-		want := `[{"id":"p-1","layer":"plaques","name":"Blue plaque, renamed snapshot","src":"openplaques 1201","from":[51.5073,-0.1276],"to":[51.5075,-0.1278],"moved":"2026-12-03",` +
+		want := `[{"id":"p-1","layer":"plaques","name":"Blue plaque | Blue plaque, renamed snapshot","src":"openplaques 1201","from":[51.5073,-0.1276],"to":[51.5075,-0.1278],"moved":"2026-12-03",` +
 			`"set":{"about":"About it","artist":"Someone","kind":"plaque","name":"Ada Lovelace plaque","year":"1990"},` +
 			`"notes":[{"d":"2026-12-02","text":"First note."},{"d":"2026-12-04","text":"Second note."}],"n":10}]`
 		if got != want {
@@ -109,14 +111,30 @@ func TestBuild(t *testing.T) {
 		}
 	})
 
-	t.Run("SV-EXP-06 TestExport_NameChangeOnSluggedIdIsExcluded: a name change is left out when the id is the slug of the name [REQ-10]", func(t *testing.T) {
+	t.Run("SV-EXP-06 F269 a name change is carried whatever name the reports typed: apply-corrections.mjs leaves it out by the built record's name when the id is its slug (design 8.4) [REQ-10]", func(t *testing.T) {
 		r := row(1, "blue-plaque", "set", `{"field":"name","text":"Another name"}`, "2026-12-01")
 		r2 := row(2, "blue-plaque", "set", `{"field":"year","text":"1901"}`, "2026-12-01")
-		if got := js(build(t, r, r2)); got != `[{"id":"blue-plaque","layer":"plaques","name":"Blue plaque","set":{"year":"1901"},"n":2}]` {
+		if got := js(build(t, r, r2)); got != `[{"id":"blue-plaque","layer":"plaques","name":"Blue plaque","set":{"name":"Another name","year":"1901"},"n":2}]` {
 			t.Fatal(got)
 		}
-		if got := js(build(t, r)); got != `[{"id":"blue-plaque","layer":"plaques","name":"Blue plaque","n":1}]` {
+		// Another row typed a name whose slug is the id ("op 1201"): it no longer drops the approved name change.
+		a := row(1, "op-1201", "set", `{"field":"name","text":"Ada Lovelace"}`, "2026-12-01")
+		b := row(2, "op-1201", "access", `{"value":"open"}`, "2026-12-02")
+		a.PlaceName, b.PlaceName = "Ada Lovelace plaque", "op 1201"
+		if got := js(build(t, a, b)); got != `[{"id":"op-1201","layer":"plaques","name":"Ada Lovelace plaque | op 1201","access":"open","set":{"name":"Ada Lovelace"},"n":2}]` {
 			t.Fatal(got)
+		}
+	})
+
+	t.Run("SV-EXP-14 F34 rows of one place that name different source ids are separate changes, each with its own source; none takes another's [REQ-10]", func(t *testing.T) {
+		honest := row(1, "op-1", "gone", `{}`, "2026-12-01")
+		honest.PlaceName = "Plaque X"
+		other := row(2, "op-1", "set", `{"field":"year","text":"1890"}`, "2026-12-02")
+		other.PlaceName, other.PlaceSrc = "Plaque Y", "openplaques 2"
+		got := js(build(t, honest, other))
+		want := `[{"id":"op-1","layer":"plaques","name":"Plaque X","gone":"2026-12-01","n":1},{"id":"op-1","layer":"plaques","name":"Plaque Y","src":"openplaques 2","set":{"year":"1890"},"n":1}]`
+		if got != want {
+			t.Fatalf("\n got %s\nwant %s", got, want)
 		}
 	})
 

@@ -24,6 +24,8 @@ export interface StoredPlace {
 }
 
 export class FakePlaceServer {
+  /** The server has places switched off: the route is missing, so DELETE answers 404 whatever the id (decision I-79). */
+  switchedOff = false
   readonly stored = new Map<string, StoredPlace>()
   /** The next n proposals are stored, then their answers are lost. */
   loseAnswers = 0
@@ -114,6 +116,7 @@ export class FakePlaceServer {
         },
         remove: async (id: string): Promise<OkResponse> => {
           this.calls.push(`DELETE /v1/places/${id}`)
+          if (this.switchedOff) throw new ServerError({ kind: 'not_found', action: 'permanent', retryable: false, status: 404, code: 'not_found', detail: '404' })
           const p = this.stored.get(id)
           if (!p || p.by !== this.bearer || p.released) throw classifyResponse(404, {}, JSON.stringify({ error: 'not_found' }))!
           if (p.state === 'accepted' || p.state === 'taken_down') {

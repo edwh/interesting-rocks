@@ -45,6 +45,7 @@ func TestReview_SameReportIdTwoAccounts(t *testing.T) {
 	}
 
 	t.Run("SV-REV-22 TestReview_SameReportIdTwoAccounts_DecisionAppliesToItemShown: accept, publish and undo act on the item shown, not on its twin [REQ-10]", func(t *testing.T) {
+		anyAge(t)
 		h, rv, id := setup(t)
 		pos := twinItems(t, queueOf(t, h, rv, "?kind=position"), id, "position")
 		if len(pos) != 2 || pos[0]["corroboratedBy"] != float64(1) {
@@ -126,6 +127,7 @@ func TestReview_SameReportIdTwoAccounts(t *testing.T) {
 	})
 
 	t.Run("SV-REV-24 the review page's forms carry the item, and a page decision lands on the item shown [REQ-10]", func(t *testing.T) {
+		anyAge(t)
 		h, _, id := setup(t)
 		c := reviewSession(t, h, owner)
 		page, csrf := pageCSRF(t, h, c)

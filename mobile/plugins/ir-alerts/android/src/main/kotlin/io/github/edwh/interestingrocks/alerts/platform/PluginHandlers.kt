@@ -146,7 +146,9 @@ class PluginHandlers(
             return reply.reject("BAD_ARGUMENT", "markAccount must be a short text without spaces")
         }
         onEngine(reply) {
+            val named = rt.config.settings().showNamesOnLockScreen
             rt.config.saveSettings(parsed, disclosure, agent, canMark, account)
+            if (named && !parsed.showNamesOnLockScreen) rt.notifier.cancelAlerts()
             rt.settingsChanged()
             rt.reloadEngine()
             rt.controller.settingsChanged() // the driving line, worked out again for the new settings (review 5, L5)

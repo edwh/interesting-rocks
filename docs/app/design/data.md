@@ -1023,7 +1023,8 @@ The rules the store and the outbox keep:
   only the owner's and rows of no account.
 - Housekeeping (`pruneAside`, at start and on every run of the marks job): an account other than the owner
   with rows on the phone is noted in `accounts_aside` the first time it is seen; after 90 days
-  (`ASIDE_MAX_AGE_MS`) its shelf and its reports are deleted from the phone.
+  (`ASIDE_MAX_AGE_MS`) its shelf and its reports are deleted from the phone, except removals still waiting to be sent
+  (photos, comments and places in state `removing`, visit removals on the shelf), which stay for the account (I-79).
 - Deleting the account leaves the other accounts' shelves alone; with "keep my marks" its live rows lose
   their account and join the next account, as the person chose.
 - The visit logs kept for later (since 0.6.1, review 4, A3) are settings `reports.draft.<placeId>@<syncId>` holding the

@@ -13,6 +13,7 @@ import (
 	"interestingrocks/internal/accounts"
 	"interestingrocks/internal/hiding"
 	"interestingrocks/internal/photo"
+	"interestingrocks/internal/placecheck"
 	"interestingrocks/internal/reports"
 	"interestingrocks/internal/review"
 	"interestingrocks/internal/web"
@@ -93,17 +94,19 @@ func (s *Server) deletePhotoFiles(reqID string, keys ...string) {
 
 // reviewItem is a photo as the reviewer sees it in E36: the author's review handle, the place and its pin, the
 // position with its distance and bearing from the pin, and the address of the copy under the review session.
-func (s *Server) reviewItem(it photo.Item) map[string]any {
+// The place is as our own data has it, with what the phone sent where it differs (decision I-80).
+func (s *Server) reviewItem(it photo.Item, places *placecheck.Checker) map[string]any {
+	pl := places.Check(placecheck.Sent{ID: it.PlaceID, Layer: it.Layer, Name: it.PlaceName, Pos: it.PlacePos, HasPos: true})
 	m := map[string]any{
 		"key": it.Key, "author": s.handle(it.UserID), "credit": it.Credit,
-		"place":  map[string]any{"id": it.PlaceID, "layer": it.Layer, "name": it.PlaceName, "pos": it.PlacePos},
+		"place":  placeJSON(it.PlaceID, pl),
 		"report": it.Report, "takenDay": it.TakenDay, "source": it.Source, "createdDay": day(it.CreatedAt), "pos": nil,
 		"w": it.W, "h": it.H, "hidden": it.Hidden, "image": "/review/photos/" + it.Key + "/d",
 	}
 	if p := it.Pos; p != nil {
 		to := [2]float64{p.Lat, p.Lon}
 		pos := map[string]any{"lat": p.Lat, "lon": p.Lon, "from": p.From,
-			"distanceM": int64(math.Round(reports.DistanceM(it.PlacePos, to))), "bearing": review.Bearing(it.PlacePos, to)}
+			"distanceM": int64(math.Round(reports.DistanceM(pl.Pos, to))), "bearing": review.Bearing(pl.Pos, to)}
 		if p.AccuracyM != nil {
 			pos["accuracyM"] = *p.AccuracyM
 		}
@@ -140,8 +143,9 @@ func (s *Server) reviewPhotosJSON(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := make([]any, len(items))
+	places := s.placeChecker(r.Context())
 	for i, it := range items {
-		m := s.reviewItem(it.Item)
+		m := s.reviewItem(it.Item, places)
 		m["visit"] = nil
 		if it.Outcome != "" {
 			m["visit"] = it.Outcome
@@ -164,13 +168,14 @@ func (s *Server) reviewFlagsJSON(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := make([]any, len(list))
+	places := s.placeChecker(r.Context())
 	for i, f := range list {
-		m := s.reviewItem(f.Item)
+		m := s.reviewItem(f.Item, places)
 		notes := f.Notes
 		if notes == nil {
 			notes = []string{}
 		}
-		m["devices"], m["reasons"], m["notes"], m["firstDay"], m["latestDay"] = f.Devices, f.Reasons, notes, day(f.First), day(f.Latest)
+		m["devices"], m["reasons"], m["notes"], m["firstDay"], m["latestDay"], m["seen"] = f.Devices, f.Reasons, notes, day(f.First), day(f.Latest), f.Seen
 		out[i] = m
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{"flags": out})
@@ -180,14 +185,21 @@ type photoDecisionBody struct {
 	Key      *string `json:"key"`
 	Decision *string `json:"decision"`
 	Reason   *string `json:"reason"`
+	Seen     int64   `json:"seen"` // with keep: "seen" of the reported list, so that a report that came since stays open
+}
+
+// seenOf is the newest report a page listed, from its form.
+func seenOf(r *http.Request) int64 {
+	n, _ := strconv.ParseInt(r.PostForm.Get("seen"), 10, 64)
+	return max(n, 0)
 }
 
 // decidePhoto applies a decision and deletes the files it freed; code is "" or an item error of photo. Straight
 // after the decision the photo is settled by package hiding (its open reports closed if it left the accepted state,
 // its hidden mark worked out by the rule of three accounts), and the photo as it then stands is returned.
-func (s *Server) decidePhoto(r *http.Request, reviewerID int64, key, decision, reason string) (photo.Item, string, error) {
+func (s *Server) decidePhoto(r *http.Request, reviewerID int64, key, decision, reason string, seen int64) (photo.Item, string, error) {
 	now := s.Clock.Now()
-	it, hadFiles, err := photo.Decide(r.Context(), s.DB, now, reviewerID, key, decision, reason)
+	it, hadFiles, err := photo.Decide(r.Context(), s.DB, now, reviewerID, key, decision, reason, seen)
 	var de *photo.DecisionError
 	if errors.As(err, &de) {
 		return photo.Item{}, de.Code, nil
@@ -227,7 +239,7 @@ func (s *Server) reviewPhotoDecision(w http.ResponseWriter, r *http.Request) {
 	if b.Reason != nil {
 		reason = *b.Reason
 	}
-	it, code, err := s.decidePhoto(r, acc.UserID, *b.Key, *b.Decision, reason)
+	it, code, err := s.decidePhoto(r, acc.UserID, *b.Key, *b.Decision, reason, b.Seen)
 	switch {
 	case err != nil:
 		s.WriteError(w, r, err)
@@ -249,7 +261,7 @@ func (s *Server) reviewPhotosPage(flags bool) http.HandlerFunc {
 		}
 		ctx := r.Context()
 		in := web.PhotoPageInput{Flags: flags, CSRF: review.CSRF(s.Secret, sess.Cookie), Done: r.URL.Query().Get("done"),
-			Handle: s.handle, BudgetMB: s.Cfg.PhotoBudgetMB}
+			Handle: s.handle, BudgetMB: s.Cfg.PhotoBudgetMB, Places: s.placeChecker(ctx)}
 		var err error
 		if flags {
 			in.Flagged, err = photo.Flags(ctx, s.DB, flaggedListMax)
@@ -297,7 +309,7 @@ func backTo(r *http.Request) string {
 // reviewPhotoDecideForm is the form of the photo pages: E37 by a form post, then back to the page with the result.
 func (s *Server) reviewPhotoDecideForm(w http.ResponseWriter, r *http.Request, _ review.Session, acc accounts.Account) {
 	decision := r.PostForm.Get("decision")
-	_, code, err := s.decidePhoto(r, acc.UserID, r.PostForm.Get("key"), decision, r.PostForm.Get("reason"))
+	_, code, err := s.decidePhoto(r, acc.UserID, r.PostForm.Get("key"), decision, r.PostForm.Get("reason"), seenOf(r))
 	back, prefix := backTo(r), ""
 	if r.PostForm.Get("back") == "queue" {
 		prefix = web.PhotoDone // the queue page shows results of reports and of photos, in their own words

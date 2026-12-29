@@ -1117,7 +1117,9 @@ All alerts: `setCategory(CATEGORY_RECOMMENDATION)`, `setAutoCancel(true)`, `setT
 update, `setSmallIcon(ic_stat_nearby)` (monochrome), `setColor(<accent from ux.md>)`,
 `setAllowSystemGeneratedContextualActions(false)`, `setLocalOnly(true)`.
 
-Lock screen: every alert, the group summary and the confirmation after Mark visited are `VISIBILITY_PUBLIC`.
+Lock screen: an alert, the group summary, the confirmation after Mark visited and the running notice are `VISIBILITY_PUBLIC` when they
+name no place. When they do they are `VISIBILITY_PRIVATE`, with the same notification without names as the public version, so that
+Android's own "hide sensitive content" holds (decision I-83).
 `showNamesOnLockScreen` true: the notification as above. False: the notification itself has the title
 `A place is near you` and the text `Unlock your phone to see which.`, with no style, no picture and no lines (same small
 icon, same channel, same actions); the group summary has no lines (the titles are the names); the confirmation has no
@@ -1140,7 +1142,7 @@ Ongoing service notice (id 1, channel `status`): title `Exploring`; text one of
 | battery saver limiting | `Battery Saver is limiting location while the screen is off` |
 
 `setOngoing(true)`, `setOnlyAlertOnce(true)`, `setWhen(startedMs)`, `setShowWhen(true)`, `setCategory(CATEGORY_SERVICE)`,
-`setForegroundServiceBehavior(FOREGROUND_SERVICE_IMMEDIATE)`, `setVisibility(VISIBILITY_PUBLIC)` (it names a place only while
+`setForegroundServiceBehavior(FOREGROUND_SERVICE_IMMEDIATE)`, `setVisibility` as above (it names a place only while
 the setting "Show place names on the lock screen" is on).
 Content tap: the app (`NotificationTap.kind = 'status'`), or `ACTION_LOCATION_SOURCE_SETTINGS` when location is off.
 One action `Stop` (broadcast to `ActionReceiver`). `deleteIntent`: a broadcast that sets warning

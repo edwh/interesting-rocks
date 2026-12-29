@@ -98,6 +98,29 @@ describe('MarksJob', () => {
     expect(h.state.calls[1]!.items).toEqual([])
   })
 
+  it('CU-MARKS-17 a removal turned away because the phone clock is a day ahead is kept and sent again with the server time [REQ-09]', async () => {
+    const h = make({ clockOffsetMs: 2 * 86400000 })
+    h.model.seed({ kind: 'visited', placeId: 'plaques-1', present: true, day: '2026-12-01', at: NOW - 100000, device: A, name: 'Place plaques-1', layer: 'plaques', pos: [51.5073, -0.1276] })
+    await h.store.setVisited(snap('plaques-1'), '2026-12-01', 'remote', NOW - 100000)
+    await h.store.markVisitedPushed(['plaques-1'], NOW)
+    await h.store.clearVisited('plaques-1', h.clock.now()) // stamped with the phone clock, two days ahead
+    await h.job.run({ reason: 'start', online: true })
+    // the first try is turned away (at_in_future); the row is stamped again with the corrected time and goes at once
+    expect(h.state.calls[0]!.items[0]).toMatchObject({ placeId: 'plaques-1', present: false, at: NOW + 2 * 86400000 })
+    expect(h.state.calls[1]!.items[0]).toMatchObject({ placeId: 'plaques-1', present: false })
+    expect(h.state.calls[1]!.items[0]!.at).toBeLessThanOrEqual(NOW + 60000)
+    expect(h.store.visited.has('plaques-1')).toBe(false)
+    expect(h.model.rows().find((r) => r.placeId === 'plaques-1')).toMatchObject({ present: false })
+  })
+
+  it('CU-MARKS-18 a row turned away for a reason a new time cannot mend is still dropped, and does not loop [REQ-09]', async () => {
+    const h = make({ clockOffsetMs: 2 * 86400000 })
+    await h.store.setVisited(snap('plaques-1', 40.0, -1.0), '2026-12-07', 'local', h.clock.now()) // outside the box as well
+    await h.job.run({ reason: 'start', online: true })
+    expect(h.state.calls.length).toBeLessThanOrEqual(3)
+    expect(h.store.visited.get('plaques-1')).toMatchObject({ dirty: 0 })
+  })
+
   it('CU-MARKS-06 more than one page of changes is fetched until done, the cursor kept after each applied page [REQ-09]', async () => {
     const h = make({ pageLimit: 2 })
     for (let i = 1; i <= 5; i++) h.model.seed({ kind: 'visited', placeId: `p-${i}`, present: true, day: '2026-12-01', at: NOW - 1000 * i, device: B, name: `P${i}`, layer: 'plaques', pos: [51.5, -1] })

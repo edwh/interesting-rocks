@@ -77,7 +77,7 @@ async function pointAtServer() {
 
 /**
  * Signs the app in as an ordinary account the way a person does: the sign-in screen's Send (the debug command signin), then
- * the link in the mail opened elsewhere (its approval, E06, from this machine). Returns when the app is signed in.
+ * the link in the mail opened on the phone (the debug command open-link), as only the phone that asked needs no code. Returns when the app is signed in.
  */
 async function signInAs(email) {
   await pointAtServer()
@@ -86,8 +86,7 @@ async function signInAs(email) {
   const mail = await until(`the sign-in mail to ${email.split('@')[0]}`, () => mailTo(email)[before] ?? null, { timeoutMs: 30_000, everyMs: 500 })
   const t = /\/signin\?t=([A-Za-z0-9_-]+)/.exec(mail.text)?.[1]
   if (!t) throw new Error('the sign-in mail holds no link')
-  const res = await fetch(`${HOST}/v1/auth/approve`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ link: t }) })
-  if (!res.ok) throw new Error(`approving the link: ${res.status}`)
+  debugLink('open-link', { url: /https?:\/\/\S+\/signin\?t=[A-Za-z0-9_-]+/.exec(mail.text)[0] })
   await until('the app signed in', async () => (await dumpState()).meta.can_mark_visited === '1', { timeoutMs: 60_000, everyMs: 1000 })
 }
 

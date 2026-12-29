@@ -458,3 +458,17 @@ func TestAppleAppSiteAssociation(t *testing.T) {
 		}
 	})
 }
+
+func TestDownloads_TooSlow(t *testing.T) {
+	t.Run("SV-DATA-30 a download has a minute to get going, and then has to average 8 KB a second [REQ-17]", func(t *testing.T) {
+		for _, c := range []struct {
+			sent int64
+			took time.Duration
+			slow bool
+		}{{0, SlowGrace, false}, {0, SlowGrace + time.Second, true}, {200 * SlowBytes, 199 * time.Second, false}, {200 * SlowBytes, 201 * time.Second, true}} {
+			if got := tooSlow(c.sent, c.took); got != c.slow {
+				t.Errorf("%d bytes in %v: %v", c.sent, c.took, got)
+			}
+		}
+	})
+}

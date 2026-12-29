@@ -26,7 +26,8 @@ type Share struct {
 	Comment string // the client id of the comment whose words are shown, "" for none
 	Report  string // the client id of the visit's report, "" for none
 
-	// The name and the words. Make takes them only for a visit shared by hand (visit-share make); otherwise ByKey gives the
+	// The name and the words. Make takes them only for a visit shared by hand (visit-share make), and ByKey shows them only
+	// while the photo and the report they came from stand; otherwise ByKey gives the
 	// comment's, while the comment may be shown, and the name is the photo's when there is no comment. A comment written since
 	// the visit was shared takes the place of one that is gone, so an edited visit shows what it says now.
 	Credit string
@@ -36,7 +37,8 @@ type Share struct {
 	Condition string   // good, fair, poor, very_poor, cant_tell or ""
 	Needs     []string // repair, clean, vegetation, safety, path, signage, other
 
-	// Unmarked: the person has taken the place off their visited list since, under the id the share has. The page goes with it.
+	// Unmarked: the person has taken the place off their visited list since, under the id the share has. The page goes with
+	// it, unless the place is still on the list under another of its ids (see Withdrawn).
 	Unmarked bool
 }
 
@@ -50,7 +52,12 @@ const (
 	qSame = `SELECT key FROM visit_shares WHERE user_id = ? AND place_id = ? AND day = ? ORDER BY seq LIMIT 1`
 	// Whose visits are shown: anyone's who is not muted. The store reviewer's too, unlike what is shown on a place: they see
 	// the page people get, and their next sign-in deletes it (auth.wipeAccountTx).
-	qByKey = `SELECT v.key, v.user_id, v.place_id, v.day, COALESCE(v.photo_id, ''), COALESCE(NULLIF(v.credit, ''), c.credit, ''), COALESCE(NULLIF(v.words, ''), c.body, ''),
+	// The words and the name kept by visit-share make are shown only while what they were copied from stands: the words while
+	// the named report is active (visit-share make always names one), the name while the named photo is pending or accepted
+	// (decision I-79).
+	qByKey = `SELECT v.key, v.user_id, v.place_id, v.day, COALESCE(v.photo_id, ''),
+			COALESCE(CASE WHEN v.credit <> '' AND EXISTS (SELECT 1 FROM photos p WHERE p.user_id = v.user_id AND p.id = v.photo_id AND p.state IN ('pending','accepted')) THEN v.credit END, c.credit, ''),
+			COALESCE(CASE WHEN v.words <> '' AND (v.report_id IS NULL OR EXISTS (SELECT 1 FROM reports x WHERE x.user_id = v.user_id AND x.id = v.report_id AND x.status = 'active')) THEN v.words END, c.body, ''),
 			COALESCE(v.report_id, ''), COALESCE(v.comment_id, ''), COALESCE(r.condition, ''), COALESCE(r.needs, ''),
 			EXISTS (SELECT 1 FROM sync_items s WHERE s.user_id = v.user_id AND s.kind = 'visited' AND s.place_id = v.place_id AND s.present = 0)
 		FROM visit_shares v JOIN users u ON u.id = v.user_id
@@ -72,6 +79,11 @@ func init() {
 	store.RegisterQuery("visits.marked", qMarked)
 }
 
+// MaxShares is how many visits one account may share at once; ErrTooMany refuses one more.
+const MaxShares = 2000
+
+var ErrTooMany = errors.New("visits: the account shares too many")
+
 // Make shares a visit and gives its key. A visit shared before (the same person, place and day) keeps its address, and what
 // it shows becomes what is given now.
 func Make(ctx context.Context, db *store.DB, now time.Time, s Share) (key string, err error) {
@@ -84,6 +96,13 @@ func Make(ctx context.Context, db *store.DB, now time.Time, s Share) (key string
 			return e
 		case !errors.Is(e, sql.ErrNoRows):
 			return e
+		}
+		var n int
+		if e := tx.QueryRowContext(ctx, `SELECT count(*) FROM visit_shares WHERE user_id = ?`, s.UserID).Scan(&n); e != nil {
+			return e
+		}
+		if n >= MaxShares {
+			return ErrTooMany
 		}
 		var b [16]byte
 		rand.Read(b[:])
@@ -116,6 +135,29 @@ func ByKey(ctx context.Context, db *store.DB, key string) (Share, error) {
 		s.Needs = strings.Split(needs, ",")
 	}
 	return s, nil
+}
+
+// Withdrawn says whether a person has taken a place off their visited list under any of ids (the place's id now and the ids
+// it had before) and has it on the list under none of them. A phone with older data marks and unmarks under an old id, and
+// move-places moves a share but not the marks, so the share's own id is not enough (decision I-79). No mark at all is not
+// a withdrawal: a visit can be shared before its mark arrives.
+func Withdrawn(ctx context.Context, db *store.DB, userID int64, ids []string) (bool, error) {
+	if len(ids) == 0 {
+		return false, nil
+	}
+	marks := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
+	args := []any{userID}
+	for _, id := range ids {
+		args = append(args, id)
+	}
+	args = append(args, args...)
+	var off, on bool
+	err := db.R.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM sync_items WHERE user_id = ? AND kind = 'visited' AND present = 0 AND place_id IN (`+marks+`)),
+		EXISTS (SELECT 1 FROM sync_items WHERE user_id = ? AND kind = 'visited' AND present = 1 AND place_id IN (`+marks+`))`, args...).Scan(&off, &on)
+	if err != nil {
+		return false, fmt.Errorf("visits: withdrawn: %w", err)
+	}
+	return off && !on, nil
 }
 
 // Marked says whether a place is on a person's visited list.

@@ -20,7 +20,7 @@ export const DEFAULT_SIGNIN_DELAYS: SignInDelays = { signInPollMs: 3000, signInG
 export type SignInState =
   | { kind: 'idle' }
   | { kind: 'sending'; email: string }
-  | { kind: 'waiting'; email: string; request: string; expiresAt: string; startedAt: number }
+  | { kind: 'waiting'; email: string; /** Asked for by a link opened anywhere but here. */ code?: string; request: string; expiresAt: string; startedAt: number }
   | { kind: 'done'; account: AccountInfo }
   | { kind: 'expired'; email: string }
   | { kind: 'error'; code: string; email?: string; retryAfterMs?: number }
@@ -34,6 +34,12 @@ export interface SignInDeps {
   /** Called before asking for a link: makes sure this install has a device token (DeviceIdentity.ensure). */
   ensureDevice?: () => Promise<unknown>
 }
+
+/**
+ * What became of a sign-in link opened in the app: this phone is signed in; the link was spent or expired; it was asked
+ * for on another phone (and has signed nobody in); the server could not be asked; or something newer took over.
+ */
+export type LinkOutcome = 'signed_in' | 'link_used_or_expired' | 'link_for_other_device' | 'failed' | 'overtaken'
 
 /** prev and next are the account before and after. `switched` is true when next is another account (another syncId) than the one whose rows this phone holds. */
 export type AccountChange = (prev: AccountInfo | null, next: AccountInfo | null, switched: boolean) => void
@@ -94,7 +100,7 @@ export class SignInMachine {
       if (ticket !== this.counter) return
       const res = await this.d.api.signIn.start(email)
       if (ticket !== this.counter) return
-      this.set({ kind: 'waiting', email, request: res.request, expiresAt: res.expiresAt, startedAt: this.d.clock.now() })
+      this.set({ kind: 'waiting', email, ...(res.code ? { code: res.code } : {}), request: res.request, expiresAt: res.expiresAt, startedAt: this.d.clock.now() })
       void this.waitLoop(ticket, email, res.request, this.d.clock.now())
     } catch (e) {
       if (ticket !== this.counter) return
@@ -109,25 +115,36 @@ export class SignInMachine {
     this.set({ kind: 'idle' })
   }
 
-  /** A sign-in link opened in the app (the caller has parsed it with parseSignInLink). */
-  async openLink(token: string): Promise<void> {
+  /**
+   * A sign-in link opened in the app (the caller has parsed it with parseSignInLink). Anyone can have a link sent to
+   * anyone's address, so a link may be a stranger's: the server signs in only the phone that asked, and a phone that is
+   * already signed in stays exactly as it is unless the link was its own.
+   */
+  async openLink(token: string): Promise<LinkOutcome> {
+    const signedIn = this.current.kind === 'done'
     const ticket = this.newWait()
     const email = 'email' in this.current && typeof this.current.email === 'string' ? this.current.email : ''
-    this.set({ kind: 'sending', email })
+    if (!signedIn) this.set({ kind: 'sending', email })
+    const refuse = (outcome: LinkOutcome): LinkOutcome => {
+      if (!signedIn) this.set({ kind: 'error', code: outcome })
+      return outcome
+    }
     try {
       await this.d.ensureDevice?.()
       await this.settlePendingSignOut()
-      if (ticket !== this.counter) return
+      if (ticket !== this.counter) return 'overtaken'
       await this.d.api.signIn.approve(token)
-      if (ticket !== this.counter) return
+      if (ticket !== this.counter) return 'overtaken'
       const me = await this.d.api.me()
-      if (ticket !== this.counter) return
-      if (me.signedIn && me.account) await this.adopt(me.account)
-      else this.set({ kind: 'error', code: 'link_for_other_device' })
+      if (ticket !== this.counter) return 'overtaken'
+      if (!me.signedIn || !me.account) return refuse('link_for_other_device')
+      await this.adopt(me.account)
+      return 'signed_in'
     } catch (e) {
-      if (ticket !== this.counter) return
-      if (e instanceof ServerError && e.code === 'link_invalid') this.set({ kind: 'error', code: 'link_used_or_expired' })
-      else this.fail(e)
+      if (ticket !== this.counter) return 'overtaken'
+      if (e instanceof ServerError && e.code === 'link_invalid') return refuse(e.reason === 'other_device' ? 'link_for_other_device' : 'link_used_or_expired')
+      if (!signedIn) this.fail(e)
+      return 'failed'
     }
   }
 

@@ -20,7 +20,7 @@ import (
 
 // Limits of E10.
 const (
-	MaxRows      = 50000
+	MaxRows      = 10000 // far more than anyone's lists; 50,000 let a few accounts fill the disk (I-81)
 	MaxItems     = 500
 	DefaultLimit = 300
 	MaxLimit     = 500

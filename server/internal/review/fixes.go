@@ -62,62 +62,93 @@ type DatedFix struct {
 	Day string
 }
 
-// PlaceFixes is the found-it fixes of one place: the newest FixesShown, the count of all, how many agree with the
-// pin, and their middle (the median latitude and the median longitude) seen from the pin. Middle is nil with none.
+// PlaceFixes is the found-it fixes of one place, one for each account (its newest): the newest FixesShown, the
+// count of all, how many agree with the pin, and their middle (the median latitude and the median longitude) seen
+// from the pin. Middle is nil with none. PinFromPhones is true when the pin is not ours but the middle of the pins
+// these reports' phones showed (no places database).
 type PlaceFixes struct {
-	Fixes  []DatedFix
-	N      int
-	Agree  int
-	Middle *FixView
+	Fixes         []DatedFix
+	N             int
+	Agree         int
+	Middle        *FixView
+	PinFromPhones bool
 }
 
-// placeFixesSQL reads the found-it reports of one place that may carry a fix, newest first, from active reports of
-// accounts that are neither muted nor sandbox (as the queue).
-const placeFixesSQL = `SELECT r.day, r.body FROM reports r JOIN users u ON u.id = r.user_id
-	WHERE r.place_id = ? AND r.layer = ? AND r.status = 'active' AND r.outcome = 'found' AND u.muted_at IS NULL AND u.sandbox = 0
-	AND r.body LIKE '%"fix":{%' ORDER BY r.seq DESC`
+// FixesRead is the most found-it fixes read for one place: the newest report of each account, the newest accounts
+// first (security review F250). FixesScan is the most of the place's newest reports looked at to find them.
+const (
+	FixesRead = 200
+	FixesScan = 2000
+)
+
+// placeFixesSQL reads the newest found-it fix of each account for one place, newest first, from active reports of
+// accounts that are neither muted nor sandbox and count as people (old enough, or reviewers: counts). Arguments: ?1
+// place id, ?2 the most to read, ?3 and ?6 as counts, ?4 the most reports to look at.
+const placeFixesSQL = `WITH f AS (SELECT r.seq, r.day, r.user_id, json_extract(r.body, '$.fix.lat') AS lat, json_extract(r.body, '$.fix.lon') AS lon,
+	  coalesce(json_extract(r.body, '$.fix.accuracyM'), 0) AS acc, json_extract(r.body, '$.place.pos[0]') AS plat, json_extract(r.body, '$.place.pos[1]') AS plon
+	  FROM reports r JOIN users u ON u.id = r.user_id
+	  WHERE r.place_id = ?1 AND r.status = 'active' AND r.outcome = 'found' AND u.muted_at IS NULL AND u.sandbox = 0 AND ` + counts + `
+	  ORDER BY r.seq DESC LIMIT ?4),
+	g AS (SELECT *, row_number() OVER (PARTITION BY user_id ORDER BY seq DESC) AS n FROM f WHERE lat IS NOT NULL AND lon IS NOT NULL)
+	SELECT day, lat, lon, acc, coalesce(plat, 0), coalesce(plon, 0) FROM g WHERE n = 1 ORDER BY seq DESC LIMIT ?2`
 
 func init() {
 	store.RegisterQuery("review.place_fixes", placeFixesSQL)
 }
 
-// LoadPlaceFixes gathers a place's found-it fixes, measured from pin (the place's position on the report the
-// reviewer is shown).
-func LoadPlaceFixes(ctx context.Context, db *store.DB, placeID, layer string, pin [2]float64) (PlaceFixes, error) {
-	rows, err := db.R.QueryContext(ctx, placeFixesSQL, placeID, layer)
+// LoadPlaceFixes gathers a place's found-it fixes, measured from pin: the place's position in our own data. With pin
+// nil (no places database) they are measured from the middle of the pins their own reports showed, never from one
+// report's pin, which its sender chose (security review F263).
+func LoadPlaceFixes(ctx context.Context, db *store.DB, trust Trust, placeID string, pin *[2]float64) (PlaceFixes, error) {
+	cutoff, exempt := trust.args()
+	rows, err := db.R.QueryContext(ctx, placeFixesSQL, placeID, FixesRead, cutoff, FixesScan, nil, exempt)
 	if err != nil {
 		return PlaceFixes{}, fmt.Errorf("place fixes: %w", err)
 	}
 	defer rows.Close()
-	var out PlaceFixes
-	var lats, lons []float64
+	type read struct {
+		day string
+		fix reports.StoredFix
+		pin [2]float64
+	}
+	var all []read
 	for rows.Next() {
-		var day, body string
-		if err := rows.Scan(&day, &body); err != nil {
+		var x read
+		if err := rows.Scan(&x.day, &x.fix.Lat, &x.fix.Lon, &x.fix.AccuracyM, &x.pin[0], &x.pin[1]); err != nil {
 			return PlaceFixes{}, fmt.Errorf("place fixes: %w", err)
 		}
-		st, err := reports.ParseStored(body)
-		if err != nil || st.Fix == nil {
-			continue
+		all = append(all, x)
+	}
+	if err := rows.Err(); err != nil {
+		return PlaceFixes{}, fmt.Errorf("place fixes: %w", err)
+	}
+	var out PlaceFixes
+	if len(all) == 0 {
+		return out, nil
+	}
+	var lats, lons []float64
+	if pin == nil {
+		for _, x := range all {
+			lats, lons = append(lats, x.pin[0]), append(lons, x.pin[1])
 		}
-		v := ViewFix(pin, *st.Fix)
+		pin = &[2]float64{median(lats), median(lons)}
+		out.PinFromPhones = true
+		lats, lons = lats[:0], lons[:0]
+	}
+	for _, x := range all {
+		v := ViewFix(*pin, x.fix)
 		out.N++
 		if v.Agrees() {
 			out.Agree++
 		}
 		if len(out.Fixes) < FixesShown {
-			out.Fixes = append(out.Fixes, DatedFix{FixView: v, Day: day})
+			out.Fixes = append(out.Fixes, DatedFix{FixView: v, Day: x.day})
 		}
-		lats = append(lats, st.Fix.Lat)
-		lons = append(lons, st.Fix.Lon)
+		lats = append(lats, x.fix.Lat)
+		lons = append(lons, x.fix.Lon)
 	}
-	if err := rows.Err(); err != nil {
-		return PlaceFixes{}, fmt.Errorf("place fixes: %w", err)
-	}
-	if out.N > 0 {
-		m := ViewFix(pin, reports.StoredFix{Lat: reports.Round5(median(lats)), Lon: reports.Round5(median(lons))})
-		out.Middle = &m
-	}
+	m := ViewFix(*pin, reports.StoredFix{Lat: reports.Round5(median(lats)), Lon: reports.Round5(median(lons))})
+	out.Middle = &m
 	return out, nil
 }
 

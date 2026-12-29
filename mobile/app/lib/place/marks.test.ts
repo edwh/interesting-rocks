@@ -9,13 +9,13 @@ const LATE_EVENING_UTC = Date.UTC(2026, 11, 5, 23, 30)
 
 const snap = (id: string, name = `Place ${id}`): PlaceSnap => ({ placeId: id, name, layer: 'sheepfolds', lat5: 5445123, lon5: -299871 })
 
-function setup(o: { offset?: number } = {}) {
+function setup(o: { offset?: number; correctionMs?: number } = {}) {
   const clock = new FakeClock({ nowMs: LATE_EVENING_UTC })
   clock.setOffset(o.offset ?? 0)
   const user = new FakeMarksUser()
   const failures: unknown[] = []
   let changes = 0
-  const marks = new Marks({ user, clock, onFail: (e) => failures.push(e), onChange: () => changes++ })
+  const marks = new Marks({ user, clock, correctionMs: () => o.correctionMs ?? 0, onFail: (e) => failures.push(e), onChange: () => changes++ })
   return { clock, user, marks, failures, changes: () => changes }
 }
 
@@ -44,6 +44,14 @@ describe('Marks', () => {
     const winter = setup({ offset: 0 })
     await winter.marks.markVisited(snap('a'))
     expect(winter.user.visited.get('a')?.visitedOn).toBe('2026-12-05')
+  })
+
+  it('AU-MARKS-08 a mark and a removal are stamped with the clock the server gave, while the day stays the phone\'s own [REQ-09]', async () => {
+    const ahead = setup({ correctionMs: -2 * 86400000 }) // the phone clock is two days ahead of the server
+    await ahead.marks.markVisited(snap('a'))
+    expect(ahead.user.visited.get('a')).toMatchObject({ visitedOn: '2026-12-05', updatedAt: LATE_EVENING_UTC - 2 * 86400000 })
+    await ahead.marks.clearVisited('a')
+    expect(ahead.user.visited.get('a')).toMatchObject({ removed: 1, updatedAt: LATE_EVENING_UTC - 2 * 86400000 })
   })
 
   it('AU-MARKS-02 a failed write reverts the mark and says so; a failed removal puts the old date back [REQ-09]', async () => {

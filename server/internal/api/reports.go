@@ -16,12 +16,13 @@ func init() {
 	RegisterLimiter("report_user", func(*config.Config) ratelimit.Config {
 		return ratelimit.Config{Capacity: 30, RefillPerSecond: 1.0 / 120}
 	})
+	RegisterLimiter("withdraw_user", fixed(60, 1.0/10))
 	RegisterFeature("reports", func(s *Server) []Route {
 		return []Route{
-			{Pattern: "POST /v1/reports", Who: Account, BodyCap: 16 << 10, Limits: []Limit{{"report_user", ByAccount}}, Handler: s.createReport},
+			{Pattern: "POST /v1/reports", Stores: true, Who: Account, BodyCap: 16 << 10, Limits: []Limit{{"report_user", ByAccount}}, Handler: s.createReport},
 			{Pattern: "GET /v1/reports", Who: Account, Handler: s.listReports},
 			{Pattern: "GET /v1/reports/{id}", Who: Account, Handler: s.getReport},
-			{Pattern: "DELETE /v1/reports/{id}", Who: Account, Handler: s.withdrawReport},
+			{Pattern: "DELETE /v1/reports/{id}", Who: Account, Limits: []Limit{{"withdraw_user", ByAccount}}, Handler: s.withdrawReport},
 		}
 	})
 	// Stale parts and withdrawn reports are pruned by the retention step (package prune).

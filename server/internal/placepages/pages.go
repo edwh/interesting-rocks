@@ -67,6 +67,11 @@ func (p *Pages) Close() error { return p.src.Close() }
 // Find reads one place (Source.Find).
 func (p *Pages) Find(ctx context.Context, id string) (Place, error) { return p.src.Find(ctx, id) }
 
+// OldIDs are the ids a place was known by before (the database's id_aliases to it).
+func (p *Pages) OldIDs(ctx context.Context, id string) ([]string, error) {
+	return p.src.OldIDs(ctx, id)
+}
+
 // Path is the address of a place's page on the website.
 func Path(id string) string { return "/place/" + id }
 
@@ -92,13 +97,13 @@ func (p *Pages) Version(pl Place, ph *Photo) string {
 // photo, a JPEG; otherwise, or when the photo's file cannot be read, the card with the map, a PNG. The error is ErrBusy
 // when too many are waiting, or the context's.
 func (p *Pages) Picture(ctx context.Context, pl Place, ph *Photo) (body []byte, contentType string, err error) {
-	return p.drawn(ctx, p.Version(pl, ph), pl, ph != nil, func(z *painter) error { return z.onPhoto(ctx, pl, *ph, p.host) })
+	return p.drawn(ctx, "place "+pl.ID+" "+p.Version(pl, ph), pl, ph != nil, func(z *painter) error { return z.onPhoto(ctx, pl, *ph, p.host) })
 }
 
-// drawn gives the picture kept under version, or draws it when its turn comes: with onPhoto when there is a photo, as a
+// drawn gives the picture kept under key, or draws it when its turn comes: with onPhoto when there is a photo, as a
 // JPEG, else the place's card, a PNG.
-func (p *Pages) drawn(ctx context.Context, version string, pl Place, photo bool, onPhoto func(*painter) error) (body []byte, contentType string, err error) {
-	if m, ok := p.made.get(version); ok {
+func (p *Pages) drawn(ctx context.Context, key string, pl Place, photo bool, onPhoto func(*painter) error) (body []byte, contentType string, err error) {
+	if m, ok := p.made.get(key); ok {
 		return m.body, m.contentType, nil
 	}
 	if p.waiting.Add(1) > maxWaiting {
@@ -113,7 +118,7 @@ func (p *Pages) drawn(ctx context.Context, version string, pl Place, photo bool,
 		return nil, "", ctx.Err()
 	}
 	defer func() { <-p.slot }()
-	if m, ok := p.made.get(version); ok { // another request drew it while this one waited
+	if m, ok := p.made.get(key); ok { // another request drew it while this one waited
 		return m.body, m.contentType, nil
 	}
 	if p.painter == nil {
@@ -125,12 +130,12 @@ func (p *Pages) drawn(ctx context.Context, version string, pl Place, photo bool,
 			if body, err = p.painter.jpeg(); err != nil {
 				return nil, "", err
 			}
-			p.made.put(version, made{body, "image/jpeg"})
+			p.made.put(key, made{body, "image/jpeg"})
 			return body, "image/jpeg", nil
 		case ctx.Err() != nil:
 			return nil, "", ctx.Err()
 		}
-		// The file has just gone, or cannot be read: the card, which is not kept under the photo's version.
+		// The file has just gone, or cannot be read: the card, which is not kept under the photo's key.
 		p.painter.card(pl, p.host)
 		body, err = p.painter.png()
 		return body, "image/png", err
@@ -139,7 +144,7 @@ func (p *Pages) drawn(ctx context.Context, version string, pl Place, photo bool,
 	if body, err = p.painter.png(); err != nil {
 		return nil, "", err
 	}
-	p.made.put(version, made{body, "image/png"})
+	p.made.put(key, made{body, "image/png"})
 	return body, "image/png", nil
 }
 

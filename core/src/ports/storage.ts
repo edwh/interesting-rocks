@@ -474,12 +474,17 @@ export interface UserStore {
    * from a notification belongs to the account that tapped it, decision I-36).
    */
   setVisited(snap: PlaceSnap, on: string, source: string, now: number, account?: string): Promise<void>
-  /** Tombstone: removed = 1, dirty = 1. */
+  /** Tombstone: removed = 1, dirty = 1; stamped `now`, or just after the row's own stamp if that is later (I-79). */
   clearVisited(placeId: string, now: number): Promise<void>
   /** dirty = 1, limit <= 200. */
   dirtyVisited(limit: number): Promise<VisitedRow[]>
   /** dirty = 0 where updated_at <= upTo; then delete clean tombstones. */
   markVisitedPushed(placeIds: readonly string[], upTo: number): Promise<void>
+  /**
+   * A dirty row the server turned away for its time (at_in_future, decision I-79) gets the new stamp `to`, but only while its
+   * updated_at is still `from` (a row changed since keeps its own). It stays dirty, so it goes again.
+   */
+  restampVisited(placeId: string, from: number, to: number): Promise<void>
   /** INSERT OR REPLACE where the remote row is newer (updated_at, then writer, as the server orders them); dirty = 0. */
   applyRemoteVisited(rows: readonly VisitedRow[]): Promise<void>
 
@@ -490,6 +495,7 @@ export interface UserStore {
   clearWishlist(placeId: string, now: number): Promise<void>
   dirtyWishlist(limit: number): Promise<WishRow[]>
   markWishlistPushed(placeIds: readonly string[], upTo: number): Promise<void>
+  restampWishlist(placeId: string, from: number, to: number): Promise<void>
   applyRemoteWishlist(rows: readonly WishRow[]): Promise<void>
 
   // marks and accounts (milestone 4; api.md 17; decision I-36). Every mark and removal belongs to the account it was made
@@ -519,7 +525,8 @@ export interface UserStore {
    * Housekeeping: notes when each account other than the owner was first seen put aside (its shelf or its reports), and removes
    * the shelf and the reports of every account put aside for longer than `maxAgeMs` (it never signed in here again). Returns
    * how many accounts were removed. The visit logs kept for later (settings `reports.draft.<placeId>@<syncId>`) count as their
-   * account's rows and are emptied with them (review 4, A3).
+   * account's rows and are emptied with them (review 4, A3). A removal still waiting to be sent (a photo, comment or place in
+   * state `removing`, a visit removal on the shelf) is never removed: it stays for its account (decision I-79).
    */
   pruneAside(now: number, maxAgeMs: number): Promise<number>
 

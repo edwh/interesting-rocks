@@ -12,6 +12,7 @@ interface Login {
   deviceId: string
   expiresAtMs: number
   state: 'pending' | 'approved' | 'withdrawn'
+  tries: number
   userEmail?: string
 }
 interface User {
@@ -95,6 +96,19 @@ export class FakeAuthServer implements HttpPort {
     return m.link
   }
 
+  /** The code the asking device shows for the link in the nth mail (default the last). */
+  codeOf(link: string): string {
+    const l = this.logins.find((x) => x.link === link)
+    if (!l) throw new Error('no such link')
+    return this.codeFor(l.deviceId, l.email)
+  }
+  /** The same for every request of a device for an address (server auth.codeFor). */
+  private codeFor(deviceId: string, email: string): string {
+    let n = 7
+    for (const c of `${deviceId} ${email}`) n = (Math.imul(n, 31) + c.charCodeAt(0)) >>> 0
+    return String(n % 10000).padStart(4, '0')
+  }
+
   async request(r: HttpRequest): Promise<HttpResponse> {
     if (this.down) throw this.down
     const url = r.url.replace(/^https?:\/\/[^/]+/, '')
@@ -154,10 +168,10 @@ export class FakeAuthServer implements HttpPort {
     if (email === null) return this.err(400, 'bad_email', 'That email address is not acceptable.')
     for (const l of this.logins) if (l.deviceId === dev.id && l.state === 'pending' && l.email !== email) l.state = 'withdrawn'
     const n = ++this.counter
-    const login: Login = { request: ident(n, 24, 3), link: ident(n, 43, 4), email, deviceId: dev.id, expiresAtMs: this.clock.now() + 15 * 60000, state: 'pending' }
+    const login: Login = { request: ident(n, 24, 3), link: ident(n, 43, 4), email, deviceId: dev.id, expiresAtMs: this.clock.now() + 15 * 60000, state: 'pending', tries: 0 }
     this.logins.push(login)
     this.mails.push({ to: email, link: login.link })
-    return this.json(200, { request: login.request, expiresAt: rfc3339(login.expiresAtMs), pollAfterMs: 3000 })
+    return this.json(200, { request: login.request, code: this.codeFor(dev.id, email), expiresAt: rfc3339(login.expiresAtMs), pollAfterMs: 3000 })
   }
 
   private poll(dev: Device, request: string): HttpResponse {
@@ -175,6 +189,15 @@ export class FakeAuthServer implements HttpPort {
     const l = this.logins.find((x) => x.link === link)
     const invalid = (): HttpResponse => this.err(400, 'link_invalid', 'This link has expired or has already been used. Ask for a new one in the app.')
     if (!l || l.state !== 'pending' || l.expiresAtMs <= this.clock.now()) return invalid()
+    if (caller?.id !== l.deviceId) {
+      const code = typeof body.code === 'string' ? body.code.replace(/\s+/g, '') : ''
+      if (code === '') return this.err(400, 'link_invalid', 'This link was asked for on another device.', 'other_device')
+      if (code !== this.codeFor(l.deviceId, l.email)) {
+        if (++l.tries < 5) return this.err(400, 'link_invalid', 'That is not the code.', 'wrong_code')
+        l.state = 'withdrawn'
+        return invalid()
+      }
+    }
     if (this.faultNextApprove) {
       this.faultNextApprove = false
       return this.err(500, 'internal', 'Something went wrong.')
@@ -218,8 +241,8 @@ export class FakeAuthServer implements HttpPort {
   private json(status: number, body: unknown): HttpResponse {
     return { status, headers: { 'content-type': 'application/json' }, text: JSON.stringify(body) }
   }
-  private err(status: number, error: string, message: string): HttpResponse {
-    return this.json(status, { error, message, field: null })
+  private err(status: number, error: string, message: string, reason?: string): HttpResponse {
+    return this.json(status, { error, message, field: null, ...(reason ? { reason } : {}) })
   }
   get publicBase(): string {
     return this.publicUrl

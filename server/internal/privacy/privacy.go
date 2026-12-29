@@ -22,6 +22,7 @@ import (
 	"interestingrocks/internal/comments"
 	"interestingrocks/internal/hiding"
 	proposals "interestingrocks/internal/places"
+	"interestingrocks/internal/status"
 	"interestingrocks/internal/store"
 	"interestingrocks/internal/tokens"
 	"interestingrocks/internal/visits"
@@ -61,7 +62,7 @@ func init() {
 	store.RegisterQuery("privacy.photo_count", photoCountSQL)
 	store.RegisterQuery("privacy.photos", photosSQL)
 	store.RegisterQuery("privacy.photo_keys", deletedPhotoKeysSQL)
-	store.RegisterQuery("privacy.newest_request", newestRequestSQL)
+	store.RegisterQuery("privacy.newest_request", openRequestsSQL)
 }
 
 // ---- recompute hooks ----
@@ -197,6 +198,9 @@ func DeleteAccountTx(ctx context.Context, tx *sql.Tx, secret []byte, userID int6
 	if err := rows.Err(); err != nil {
 		return rm, nil, nil, err
 	}
+	if err := status.MarkDueTx(ctx, tx, places...); err != nil {
+		return rm, nil, nil, err
+	}
 	if _, err := tx.ExecContext(ctx, "UPDATE corrections SET report_seq = NULL WHERE report_seq IN (SELECT seq FROM reports WHERE user_id = ?)", userID); err != nil {
 		return rm, nil, nil, err
 	}
@@ -300,10 +304,16 @@ type Request struct {
 
 func codeMAC(secret []byte, id, code string) []byte { return tokens.MAC(secret, "deletion", id, code) }
 
-// NewRequestTx makes a deletion request for an account inside the caller's transaction (who also logs the mail):
-// every older unused request of the account is marked used, so only the newest is valid.
+// MaxRequests is how many deletion requests of an account are open at once.
+const MaxRequests = 3
+
+// NewRequestTx makes a deletion request for an account inside the caller's transaction (who also logs the mail). The
+// requests before it stay good, up to MaxRequests: anyone can type an address in the public form, and that must not cancel
+// the link and the code the owner has already been sent (I-81).
 func NewRequestTx(ctx context.Context, tx *sql.Tx, secret []byte, userID int64, now time.Time) (Request, error) {
-	if _, err := tx.ExecContext(ctx, "UPDATE deletions SET used_at = ? WHERE user_id = ? AND used_at IS NULL", now.Unix(), userID); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE deletions SET used_at = ? WHERE user_id = ? AND used_at IS NULL AND id NOT IN
+		(SELECT id FROM deletions WHERE user_id = ? AND used_at IS NULL AND expires_at > ? ORDER BY created_at DESC, rowid DESC LIMIT ?)`,
+		now.Unix(), userID, userID, now.Unix(), MaxRequests-1); err != nil {
 		return Request{}, err
 	}
 	req := Request{ID: tokens.New(IDBytes), Link: tokens.New(LinkBytes), Code: tokens.Digits(CodeDigits), ExpiresAt: now.Add(TTL)}
@@ -315,32 +325,50 @@ func NewRequestTx(ctx context.Context, tx *sql.Tx, secret []byte, userID int64, 
 	return req, nil
 }
 
-const newestRequestSQL = "SELECT id, code_hash, attempts FROM deletions WHERE user_id = ? AND used_at IS NULL AND expires_at > ? ORDER BY created_at DESC, rowid DESC LIMIT 1"
+const openRequestsSQL = "SELECT id, code_hash FROM deletions WHERE user_id = ? AND used_at IS NULL AND expires_at > ? ORDER BY created_at DESC, rowid DESC"
+
+// requestOfCode is the open request a code belongs to, "" for none of them. ErrCodeInvalid when none is open.
+func requestOfCode(ctx context.Context, tx *sql.Tx, secret []byte, userID int64, code string, now time.Time) (string, error) {
+	rows, err := tx.QueryContext(ctx, openRequestsSQL, userID, now.Unix())
+	if err != nil {
+		return "", err
+	}
+	defer rows.Close()
+	n, match := 0, ""
+	for rows.Next() {
+		var id string
+		var hash []byte
+		if err := rows.Scan(&id, &hash); err != nil {
+			return "", err
+		}
+		n++
+		if subtle.ConstantTimeCompare(hash, codeMAC(secret, id, code)) == 1 {
+			match = id
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return "", err
+	}
+	if n == 0 {
+		return "", ErrCodeInvalid
+	}
+	return match, nil
+}
 
 // ConfirmCode is E21: the code from the mail, typed in the app of the signed-in account. A wrong code counts
-// against the request (five kill it); the right one deletes the account in the same transaction.
+// against every open request (five kill it); the right one deletes the account in the same transaction.
 func ConfirmCode(ctx context.Context, db *store.DB, secret []byte, userID int64, code string, now time.Time) (Result, error) {
 	var res Result
 	wrong := false
 	err := db.Tx(ctx, func(tx *sql.Tx) error {
-		var id string
-		var hash []byte
-		var attempts int
-		err := tx.QueryRowContext(ctx, newestRequestSQL, userID, now.Unix()).Scan(&id, &hash, &attempts)
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrCodeInvalid
-		}
+		id, err := requestOfCode(ctx, tx, secret, userID, code, now)
 		if err != nil {
 			return err
 		}
-		if subtle.ConstantTimeCompare(hash, codeMAC(secret, id, code)) != 1 {
+		if id == "" {
 			wrong = true
-			attempts++
-			var used any
-			if attempts >= MaxAttempts {
-				used = now.Unix()
-			}
-			_, err := tx.ExecContext(ctx, "UPDATE deletions SET attempts = ?, used_at = COALESCE(?, used_at) WHERE id = ?", attempts, used, id)
+			_, err := tx.ExecContext(ctx, `UPDATE deletions SET attempts = attempts + 1, used_at = CASE WHEN attempts + 1 >= ? THEN ? END
+				WHERE user_id = ? AND used_at IS NULL AND expires_at > ?`, MaxAttempts, now.Unix(), userID, now.Unix())
 			return err // committed: the wrong try is counted
 		}
 		if _, err := tx.ExecContext(ctx, "UPDATE deletions SET used_at = ? WHERE id = ?", now.Unix(), id); err != nil {
@@ -362,7 +390,7 @@ func ConfirmCode(ctx context.Context, db *store.DB, secret []byte, userID int64,
 }
 
 // ConfirmLink is the web page's confirmation: the emailed link alone deletes the account it was made for, once,
-// within 30 minutes, and only while it is the account's newest request.
+// within 30 minutes, and only while it is one of the account's MaxRequests newest.
 func ConfirmLink(ctx context.Context, db *store.DB, secret []byte, link string, now time.Time) (Result, error) {
 	hash, ok := tokens.HashOf(link, LinkBytes)
 	if !ok {

@@ -6,6 +6,8 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"os"
+	"strconv"
 	"strings"
 
 	"interestingrocks/internal/auth"
@@ -23,6 +25,7 @@ func init() {
 	RegisterLimiter("export_user", fixed(5, 5.0/3600))
 	RegisterLimiter("delete_user", fixed(3, 3.0/3600))
 	RegisterLimiter("delete_form_addr", fixed(3, 3.0/3600))
+	RegisterLimiter("delete_ip", fixed(6, 10.0/3600))
 	RegisterLimiter("delete_form_ip", fixed(5, 5.0/3600))
 	store.RegisterQuery("privacy.user_by_email", userByEmailSQL)
 	RegisterFeature("privacy", func(s *Server) []Route {
@@ -32,7 +35,7 @@ func init() {
 		}
 		return []Route{
 			{Pattern: "GET /v1/me/export", Who: Account, Limits: []Limit{{"export_user", ByAccount}}, Handler: s.exportMyData},
-			{Pattern: "POST /v1/me/deletion", Who: Account, BodyCap: 4 << 10, Limits: []Limit{{"delete_user", ByAccount}}, Handler: s.askDeletion},
+			{Pattern: "POST /v1/me/deletion", Who: Account, BodyCap: 4 << 10, Limits: []Limit{{"delete_ip", ByIP}, {"delete_user", ByAccount}}, Handler: s.askDeletion},
 			{Pattern: "POST /v1/me/delete", Who: Account, BodyCap: 1 << 10, Handler: s.confirmDeletion},
 			{Pattern: "GET /privacy", Who: Anyone, Page: true, Handler: web.PrivacyPage(notice)},
 			{Pattern: "GET /account/delete", Who: Anyone, Page: true, Handler: web.DeleteFormPage},
@@ -45,33 +48,57 @@ func init() {
 
 const userByEmailSQL = "SELECT id, sandbox FROM users WHERE email = ?"
 
-// exportWriter knows whether anything of the export has been written yet.
-type exportWriter struct {
-	w io.Writer
-	n int64
+// makeExport puts the whole document in a temporary file, which has no name from the start and is gone when it is closed.
+// The database is read at its own pace and let go of before the first byte is sent: a few clients that read slowly would
+// otherwise hold every connection it has for reading (I-81). Two are made at a time, one for a client.
+func (s *Server) makeExport(r *http.Request, userID int64) (size int64, file *os.File, err error) {
+	release, ok := s.exports.take(ClientKey(r.Context()))
+	if !ok {
+		return 0, nil, &Error{Status: http.StatusServiceUnavailable, Code: CodeBusy, Message: "Other downloads are being put together. Try again in a moment.", RetryAfterS: 10}
+	}
+	defer release()
+	if file, err = os.CreateTemp(s.Cfg.StateDir, ".export-*"); err != nil {
+		return 0, nil, err
+	}
+	defer func() {
+		if err != nil {
+			file.Close()
+		}
+	}()
+	if err = os.Remove(file.Name()); err != nil {
+		return 0, nil, err
+	}
+	if err = privacy.WriteExport(r.Context(), s.DB.R, userID, s.Clock.Now(),
+		privacy.ExportOptions{Photos: s.Cfg.PhotosEnabled, Places: s.Cfg.PlacesEnabled, Comments: s.Cfg.CommentsEnabled, PublicURL: s.Cfg.PublicURL}, file); err != nil {
+		return 0, nil, err
+	}
+	if size, err = file.Seek(0, io.SeekEnd); err == nil {
+		_, err = file.Seek(0, io.SeekStart)
+	}
+	return size, file, err
 }
 
-func (c *exportWriter) Write(b []byte) (int, error) {
-	n, err := c.w.Write(b)
-	c.n += int64(n)
-	return n, err
-}
-
-// exportMyData is E19: the whole account as one JSON attachment, streamed.
+// exportMyData is E19: the whole account as one JSON attachment.
 func (s *Server) exportMyData(w http.ResponseWriter, r *http.Request) {
 	acc, _ := AccountFrom(r.Context())
 	h := w.Header()
 	h.Set("Content-Type", "application/json")
 	h.Set("Content-Disposition", `attachment; filename="interesting-rocks-data.json"`)
 	h.Set("Cache-Control", "no-store")
-	cw := &exportWriter{w: w}
-	err := privacy.WriteExport(r.Context(), s.DB.R, acc.UserID, s.Clock.Now(),
-		privacy.ExportOptions{Photos: s.Cfg.PhotosEnabled, Places: s.Cfg.PlacesEnabled, Comments: s.Cfg.CommentsEnabled, PublicURL: s.Cfg.PublicURL}, cw)
+	size, file, err := s.makeExport(r, acc.UserID)
 	if err == nil {
-		return
-	}
-	if cw.n == 0 {
+		defer file.Close()
+		h.Set("Content-Length", strconv.FormatInt(size, 10))
+		if _, err = io.Copy(w, file); err == nil {
+			return
+		}
+	} else {
 		h.Del("Content-Disposition")
+		var busy *Error
+		if errors.As(err, &busy) {
+			s.WriteError(w, r, busy)
+			return
+		}
 		if errors.Is(err, privacy.ErrNoAccount) {
 			s.WriteError(w, r, Errf(http.StatusUnauthorized, CodeInvalidToken, "The device token is missing or not known."))
 			return
@@ -112,7 +139,7 @@ func (s *Server) askDeletion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var rl *auth.RateLimitError
-	if err := s.Auth.CheckMailCeiling(ctx); err != nil {
+	if err := s.Auth.CheckMail(ctx, mail.KindDeletion); err != nil {
 		if errors.As(err, &rl) {
 			s.WriteError(w, r, RateLimited(rl.RetryAfterS))
 			return
@@ -214,7 +241,7 @@ func (s *Server) askDeletionByEmail(ctx context.Context, reqID, typed string) (m
 		s.log.Error("deletion form lookup failed", "req", reqID, "err", err.Error())
 		return mail.Message{}, false
 	}
-	if err := s.Auth.CheckMailCeiling(ctx); err != nil {
+	if err := s.Auth.CheckMail(ctx, mail.KindDeletion); err != nil {
 		s.log.Warn("deletion form mail held back by the mail ceiling", "req", reqID)
 		return mail.Message{}, false
 	}

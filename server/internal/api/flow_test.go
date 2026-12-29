@@ -99,6 +99,11 @@ func shapeOK(kind string, v any) bool {
 		var n int
 		fmt.Sscanf(kind, "base64url:%d", &n)
 		return ok && len(s) == n && b64urlRE.MatchString(s)
+	case strings.HasPrefix(kind, "digits:"):
+		s, ok := v.(string)
+		var n int
+		fmt.Sscanf(kind, "digits:%d", &n)
+		return ok && len(s) == n && strings.Trim(s, "0123456789") == ""
 	case kind == "rfc3339":
 		s, ok := v.(string)
 		return ok && rfcRE.MatchString(s)

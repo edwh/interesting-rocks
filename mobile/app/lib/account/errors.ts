@@ -94,8 +94,9 @@ export function signInErrorText(f: SignInFailure, o: { online?: boolean } = {}):
       return t('signin.err.mail')
     case 'link_invalid':
     case 'link_used_or_expired':
-    case 'link_for_other_device':
       return t('signin.err.link_bad')
+    case 'link_for_other_device':
+      return t('signin.err.link_elsewhere')
     case 'not_configured':
       return t('signin.err.noserver')
     case 'unreachable':

@@ -12,6 +12,8 @@ import (
 	"context"
 	"crypto/sha256"
 	"math"
+	"net/netip"
+	"strings"
 	"sync"
 	"time"
 
@@ -40,6 +42,40 @@ type Buckets struct {
 	mu    sync.Mutex
 	items map[[16]byte]*list.Element
 	lru   *list.List // front = most recently used
+
+	wider []*wide // for keys that are an IPv6 /64; nil on a limiter that is itself one of these
+}
+
+// wide counts whole IPv6 networks: one home or office line is usually given a /56 or a /48, that is 256 or 65,536
+// different /64s, so a limit by /64 alone is no limit on one line (decision I-81).
+type wide struct {
+	bits int
+	*Buckets
+}
+
+// widths are the networks counted besides the /64, and how many times one /64's allowance each has. Several, because a
+// phone network hands its customers /64s side by side.
+var widths = []struct {
+	bits  int
+	times float64
+}{{56, 4}, {48, 8}}
+
+// Networks lists the wider networks of a client address key that is an IPv6 /64 ("2001:db8:1:2::/64"), narrowest first;
+// nil for any other key.
+func Networks(key string) []string {
+	if !strings.HasSuffix(key, "/64") {
+		return nil
+	}
+	p, err := netip.ParsePrefix(key)
+	if err != nil || !p.Addr().Is6() {
+		return nil
+	}
+	out := make([]string, len(widths))
+	for i, w := range widths {
+		n, _ := p.Addr().Prefix(w.bits)
+		out[i] = n.String()
+	}
+	return out
 }
 
 // New returns a limiter. A zero MaxKeys means 10,000.
@@ -47,6 +83,16 @@ func New(cfg Config, clk clock.Clock) *Buckets {
 	if cfg.MaxKeys <= 0 {
 		cfg.MaxKeys = 10000
 	}
+	b := newBuckets(cfg, clk)
+	for _, w := range widths {
+		c := cfg
+		c.Capacity, c.RefillPerSecond = cfg.Capacity*w.times, cfg.RefillPerSecond*w.times
+		b.wider = append(b.wider, &wide{w.bits, newBuckets(c, clk)})
+	}
+	return b
+}
+
+func newBuckets(cfg Config, clk clock.Clock) *Buckets {
 	return &Buckets{cfg: cfg, clk: clk, items: make(map[[16]byte]*list.Element), lru: list.New()}
 }
 
@@ -61,8 +107,20 @@ func hashKey(key string) [16]byte {
 }
 
 // Allow takes one token for key. When there is none it returns false and the whole seconds (rounded up, at
-// least 1) until one token is available, for Retry-After.
+// least 1) until one token is available, for Retry-After. A key that is an IPv6 /64 also counts against its /56 and /48.
 func (b *Buckets) Allow(key string) (ok bool, retryAfterS int) {
+	if ok, wait := b.take(key); !ok {
+		return false, wait
+	}
+	for i, n := range Networks(key) {
+		if ok, wait := b.wider[i].take(n); !ok {
+			return false, wait
+		}
+	}
+	return true, 0
+}
+
+func (b *Buckets) take(key string) (ok bool, retryAfterS int) {
 	now := b.clk.Now()
 	k := hashKey(key)
 
@@ -118,6 +176,9 @@ func (b *Buckets) Has(key string) bool {
 
 // Sweep removes entries idle for longer than a full refill and returns how many it removed.
 func (b *Buckets) Sweep() int {
+	for _, w := range b.wider {
+		w.Sweep()
+	}
 	now := b.clk.Now()
 	idle := time.Duration(0)
 	if b.cfg.RefillPerSecond > 0 {

@@ -205,7 +205,10 @@ made for the owner. Where it stands (10 December, 16:45):
      then `--out FILE` (this marks the accepted places as exported, in one transaction). Bring the file here.
   2. In the main checkout, which has the fetched sources the layer build reads (`scripts/work/layers` and
      `scripts/work/raw`, not in git): `node scripts/layers/apply-corrections.mjs FILE` to look, then with
-     `--write`: it writes the place into `scripts/layers/app-places.json`.
+     `--write`: it writes the place into `scripts/layers/app-places.json`. Run it after a fresh `node
+     scripts/build-layers.mjs`, so that `data/layers` holds every record (the Milestone Society's included): since
+     decision I-80 it skips a correction whose `src` belongs to another record, and a move of a place it cannot find
+     there (`--unchecked-moves` applies such a move, with its distance taken from the file and not checked).
   3. `node scripts/build-layers.mjs` (seconds). With nothing added it reproduces the committed layers exactly;
      with one place it changed only the layer's own file, `data/layers.json` (the count, and the attribution
      gains "Places added through Interesting Rocks (CC0).") and `scripts/layers/SOURCES.md`. If it prints `!! app
@@ -665,8 +668,7 @@ In hand, most important first:
 
 For the owner to settle, none of it holding work up: the judgement calls in `store/play-declarations.md` section
 14 (the content rating answered "nudity: yes" for photographs of sculpture; location declared as shared with the
-map-tile service); whether a switch "buzz even when the phone is on silent" is wanted; whether a sign-in mail
-should carry a code to match (review 3, WS-02); the permission for the London ghost signs before any advert
+map-tile service); whether a switch "buzz even when the phone is on silent" is wanted; the permission for the London ghost signs before any advert
 (review 3, PC-1); whether the checker's AI step stays on for the timer and whether a failed check should send
 mail; the questions at the end of `docs/research/sources-poland-lithuania.md`.
 

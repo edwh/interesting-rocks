@@ -27,6 +27,7 @@ const (
 	KindDeletion = "deletion"
 	KindReview   = "review"
 	KindNotice   = "review_notice" // the notice to reviewers that something new waits (design 8.6)
+	KindStorage  = "storage_alert" // the alert that something is filling up (decision I-82)
 )
 
 // Message is one email to one person.
@@ -35,7 +36,7 @@ type Message struct {
 	Subject string
 	Text    string
 	HTML    string
-	Kind    string // signin | deletion | review | review_notice
+	Kind    string // one of the kinds above
 }
 
 // Mailer delivers a message or says why it could not.

@@ -65,7 +65,7 @@ describe('signInErrorText', () => {
     expect(signInErrorText({ code: 'mail_failed', email: 'a@b.co' })).toBe(t('signin.err.mail'))
     expect(signInErrorText({ code: 'link_invalid' })).toBe(t('signin.err.link_bad'))
     expect(signInErrorText({ code: 'link_used_or_expired' })).toBe(t('signin.err.link_bad'))
-    expect(signInErrorText({ code: 'link_for_other_device' })).toBe(t('signin.err.link_bad'))
+    expect(signInErrorText({ code: 'link_for_other_device' })).toBe(t('signin.err.link_elsewhere'))
     expect(signInErrorText({ code: 'not_configured' })).toBe(t('signin.err.noserver'))
     expect(signInErrorText({ code: 'unreachable' }, { online: false })).toBe(t('signin.err.offline'))
     expect(signInErrorText({ code: 'timeout' }, { online: true })).toBe(t('signin.err.unreachable'))

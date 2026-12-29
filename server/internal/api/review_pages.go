@@ -21,6 +21,7 @@ import (
 // The review pages (api.md section 16, design server.md 8.1 and 13): sign-in by an emailed link of kind web, a
 // browser session cookie on /review, a CSRF field and an origin check on every review POST.
 func init() {
+	RegisterLimiter("review_signin_pair", fixed(3, 3.0/3600))
 	RegisterLimiter("review_signin_ip", fixed(5, 5.0/3600))
 	RegisterFeature("review_pages", func(s *Server) []Route {
 		return []Route{
@@ -53,7 +54,14 @@ func (s *Server) reviewSignInPost(w http.ResponseWriter, r *http.Request) {
 		web.ReviewSignInForm(w, true)
 		return
 	}
-	email, link, ok, err := "", "", false, s.Auth.CheckMailCeiling(r.Context())
+	// One network may ask for one address three times an hour (I-81). Like every refusal here it is not told.
+	if typed, valid := auth.NormaliseEmail(r.PostForm.Get("email")); valid {
+		if ok, _ := s.Allow("review_signin_pair", auth.Network(ClientKey(r.Context()))+" "+typed); !ok {
+			web.ReviewSignInForm(w, true)
+			return
+		}
+	}
+	email, link, ok, err := "", "", false, s.Auth.CheckMail(r.Context(), mail.KindReview)
 	if err == nil {
 		email, link, ok, err = review.StartWebSignIn(r.Context(), s.DB, s.Clock.Now(), r.PostForm.Get("email"), s.mayReview)
 	}
@@ -133,19 +141,26 @@ func (s *Server) reviewPage(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		after = nil // a cursor this server did not give: the first page
 	}
-	queue, err := review.LoadQueue(r.Context(), s.DB, s.Secret, kind, after, 50)
+	trust := s.reviewTrust()
+	queue, err := review.LoadQueue(r.Context(), s.DB, s.Secret, trust, kind, after, 50)
 	var recent []review.Recent
 	if err == nil {
 		recent, err = review.RecentDecisions(r.Context(), s.DB, s.Clock.Now(), acc.UserID)
 	}
-	// The found-it positions of each place on the page (decision I-31), measured from the pin of its first item.
+	// Each place as our own data has it (decision I-80), and its found-it positions (decision I-31), read once for
+	// each place id and measured from our pin, or without the database from the middle of the pins the phones showed.
+	review.CheckPlaces(queue.Items, s.placeChecker(r.Context()))
 	fixes := map[string]review.PlaceFixes{}
 	for _, it := range queue.Items {
-		key := web.FixKey(it.Layer, it.PlaceID)
+		key := web.FixKey(it.PlaceID)
 		if _, done := fixes[key]; done || err != nil {
 			continue
 		}
-		fixes[key], err = review.LoadPlaceFixes(r.Context(), s.DB, it.PlaceID, it.Layer, it.PlacePos)
+		var pin *[2]float64
+		if c := it.PlaceCheck; c != nil && c.Known {
+			pin = &c.Pos
+		}
+		fixes[key], err = review.LoadPlaceFixes(r.Context(), s.DB, trust, it.PlaceID, pin)
 	}
 	if err != nil {
 		s.log.Error("review page failed", "req", RequestID(r.Context()), "err", err.Error())
@@ -176,7 +191,7 @@ func (s *Server) reviewExtras(ctx context.Context, page *web.ReviewPage, acc acc
 		return err
 	}
 	if s.Cfg.PhotosEnabled && photos {
-		in := web.PhotoPageInput{CSRF: page.CSRF, Handle: s.handle, BudgetMB: s.Cfg.PhotoBudgetMB}
+		in := web.PhotoPageInput{CSRF: page.CSRF, Handle: s.handle, BudgetMB: s.Cfg.PhotoBudgetMB, Places: s.placeChecker(ctx)}
 		if in.Queue, in.Next, in.Pending, err = photo.Queue(ctx, s.DB, 0, photoPageSize); err != nil {
 			return err
 		}

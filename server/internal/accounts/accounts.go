@@ -142,10 +142,11 @@ func (s *Store) DeviceByToken(ctx context.Context, token string) (Device, error)
 			_, err := tx.ExecContext(ctx, "UPDATE devices SET last_seen_day = ? WHERE id = ? AND last_seen_day < ?", today, d.ID, today)
 			return err
 		})
-		if err != nil {
+		if err == nil {
+			d.LastSeenDay = today
+		} else if ctx.Err() != nil {
 			return Device{}, fmt.Errorf("touch device: %w", err)
-		}
-		d.LastSeenDay = today
+		} // otherwise it is written next time: a day not noted must not turn the request away
 	}
 	return d, nil
 }

@@ -4,6 +4,7 @@
 // keyed by the record's source id (src) or id, so they survive a re-run of the fetch.
 // Every record has a tier: 1 for highlights, 2 for the rest. Curated layers are all highlights.
 import fs from 'fs';
+import { stableId } from './layers/stable-id.mjs';
 
 const REGIONS = ['Scotland', 'North East', 'North West', 'Yorkshire', 'Midlands', 'Wales', 'East of England',
   'London', 'South East', 'South West', 'Northern Ireland', 'Ireland'];
@@ -143,36 +144,7 @@ function withinLayerDedupe(layer) {
   };
 }
 
-// Ids must survive a re-scan, because visited and wishlist entries are keyed by them. Bulk layers take
-// their id from the most stable source reference rather than the name (which a source can change).
-// Curated layers keep their readable ids, so existing links keep working.
-import crypto from 'crypto';
-const hash8 = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 8);
-function stableId(r) {
-  const src = String(r.src || '');
-  let m;
-  // A place added through the app keeps the id the phone made when it was sent (decision I-46).
-  if ((m = /^interesting-rocks (ir-[0-9a-f-]{36})$/.exec(src))) return m[1];
-  if ((m = /openplaques (\d+)/.exec(src))) return 'op-' + m[1];
-  // The Milestone Society's national id (county prefix and road code), which the Society keeps when it revises a record.
-  // Other Society datasets carry a two-letter code ("fp/AG_NN0521V" for a fingerpost). Their ids can hold "-", "." and the
-  // fractions of canal mileposts ("BOL-08¼"), spelt q, h and t so that quarter, half and three-quarter posts stay apart
-  // (and 1e, 3e, 5e and 7e for eighths: "LLC-063⅝").
-  if ((m = /^mss (?:([a-z]{2})\/)?(\S+)$/.exec(src))) return 'mss-' + (m[1] ? m[1] + '-' : '') + m[2].toLowerCase().replace(/[¼½¾⅛⅜⅝⅞]/g, c => ({ '¼': 'q', '½': 'h', '¾': 't', '⅛': '1e', '⅜': '3e', '⅝': '5e', '⅞': '7e' })[c]).replace(/[^a-z0-9_]+/g, '-').replace(/-$/, '');
-  if ((m = /wikidata (Q\d+)/.exec(src)) || (r.wikidata && (m = [0, r.wikidata]))) return 'wd-' + m[1].toLowerCase();
-  if ((m = /nhle (\d+)/.exec(src))) return 'nhle-' + m[1];
-  if ((m = /hes (LB\d+)/i.exec(src))) return 'hes-' + m[1].toLowerCase();
-  if ((m = /cadw (\d+)/.exec(src))) return 'cadw-' + m[1];
-  if ((m = /osm (node|way|relation) (\d+)/.exec(src))) return `osm-${m[1][0]}${m[2]}`;
-  if ((m = /\bgcr (\d+)/.exec(src))) return 'gcr-' + m[1];
-  if ((m = /\blpo ([^;]+)/.exec(src))) return 'lpo-' + m[1].trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  const geo = [...src.matchAll(/geograph (\d+)/g)].map(x => +x[1]).sort((a, b) => a - b);
-  const files = [...src.matchAll(/commons (File:[^+;]+?\.(?:jpe?g|png|tiff?|gif))/gi)].map(x => x[1].trim()).sort();
-  if (files.length) return 'cm-' + hash8(files[0]);
-  if (geo.length) return 'geo-' + geo[0];
-  if ((m = /london-ghostsigns ([a-z0-9-]+)/.exec(src))) return 'lgs-' + m[1];
-  return null;
-}
+// Ids must survive a re-scan: stableId is in scripts/layers/stable-id.mjs, which apply-corrections.mjs reads too.
 const problems = [];
 const manifest = [];
 
@@ -226,6 +198,34 @@ function compact(layer, r) {
   return r;
 }
 
+// Corrections are keyed by the record's src, its source id, or the id the app shows (which is what
+// scripts/layers/apply-corrections.mjs writes). A key that more than one record answers to would change places nobody
+// reviewed (30 Goldsworthy sheepfolds share one src: security review F67), so the build stops and names it. Two
+// entries that one record answers to (one under its src, one under its id) are merged, the older first, so that the
+// newer does not hide the older (F68).
+function overrideFinder(layer, fix, raws) {
+  if (!fix || !Object.keys(fix).length) return () => undefined;
+  const keysOf = raw => [...new Set([raw.src, raw.id, !layer.curated && stableId(raw)]
+    .filter(k => k !== undefined && k !== null && k !== '' && k !== false).map(String)
+    .filter(k => Object.prototype.hasOwnProperty.call(fix, k) && fix[k] && typeof fix[k] === 'object'))];
+  const count = new Map();
+  for (const raw of raws) for (const k of keysOf(raw)) count.set(k, (count.get(k) || 0) + 1);
+  const shared = [...count].filter(([, n]) => n > 1);
+  if (shared.length) {
+    throw new Error(`${layer.key}: ${shared.map(([k, n]) => `the correction under "${k}" would change ${n} records`).join('; ')}. ` +
+      'Key each correction in scripts/layers/overrides.json by the one record it is for (its id on the map).');
+  }
+  return raw => {
+    const entries = keysOf(raw).map(k => fix[k]);
+    if (entries.length <= 1) return entries[0];
+    const sorted = [...entries].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+    const notes = [...new Set(sorted.map(o => o.addNote).filter(Boolean))];
+    const merged = Object.assign({}, ...sorted);
+    if (notes.length) merged.addNote = notes.join(' ');
+    return merged;
+  };
+}
+
 for (const layer of config) {
   const out = [];
   const fix = overrides[layer.key] || {};
@@ -238,10 +238,10 @@ for (const layer of config) {
   // Database guideline gives, a private list filled out from OpenStreetMap with the duplicates taken out.
   const notWithSociety = layer.leaveOutWithSociety && load(layer).some(r => /^mss /.test(r.src || '')) ? new RegExp(layer.leaveOutWithSociety) : null;
   let appCount = 0;
-  for (const raw of load(layer, true)) {
-    // Corrections are keyed by the record's src, its source id, or the id the app shows (which is what
-    // scripts/layers/apply-corrections.mjs writes).
-    const o = fix[raw.src] || fix[raw.id] || (!layer.curated && fix[stableId(raw)]) || undefined;
+  const raws = load(layer, true);
+  const fixFor = overrideFinder(layer, fix, raws);
+  for (const raw of raws) {
+    const o = fixFor(raw);
     if (o && o.hide) continue;
     const { addNote, by, date, from, ...ofields } = o || {};
     const r = { ...raw, ...ofields, cat: layer.key };

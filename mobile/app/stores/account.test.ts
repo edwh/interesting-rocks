@@ -19,7 +19,7 @@ async function app(serverUrl = SERVER) {
   return { account, ui: useUiStore(), test }
 }
 
-const openElsewhere = (link: string) => h.auth.request({ method: 'POST', url: `${SERVER}v1/auth/approve`, body: JSON.stringify({ link }), timeoutMs: 1000 })
+const openElsewhere = (link: string) => h.auth.request({ method: 'POST', url: `${SERVER}v1/auth/approve`, body: JSON.stringify({ link, code: h.auth.codeOf(link) }), timeoutMs: 1000 })
 
 describe('account store', () => {
   it('AU-ACCOUNT-50 with no server it says so, takes no action that sends anything, and the access it gives is quiet [REQ-07]', async () => {

@@ -24,11 +24,18 @@ const (
 
 const (
 	// MaxReceiving is how many uploads the server receives at once (review 4, S5): from before an upload's file is
-	// read until its temporary file is gone. A ninth is 503 busy.
-	MaxReceiving = 8
+	// read until its temporary file is gone. One more is 503 busy, and so is one more from a client address that has its
+	// share of them (I-81).
+	MaxReceiving = 16
 	// BudgetRoomMB is the room kept under PHOTO_BUDGET_MB for the uploads in progress: each of MaxReceiving may hold
-	// a temporary file of at most 8 MB and, until its row is stored, copies of about 3 MB (88 MB in all).
+	// a temporary file of at most 8 MB and, until its row is stored, copies of about 3 MB (176 MB in all).
 	BudgetRoomMB = MaxReceiving * (MaxFileBytes>>20 + 3)
+	// UncheckedPart is the part (one in so many) of PHOTO_BUDGET_MB that photos still waiting for the owner may fill
+	// before an account with no accepted photo has to wait, so that new accounts cannot take the room of people whose
+	// photos are known to be good (I-81).
+	UncheckedPart = 2
+	// MutedKept is how long the waiting photos of a muted account are kept: long enough to undo a slip.
+	MutedKept = 24 * time.Hour
 )
 
 var (
@@ -82,16 +89,19 @@ const cols = `p.seq, p.id, p.user_id, p.key, p.place_id, p.layer, p.place_name, 
 const public = `p.state = 'accepted' AND p.hidden = 0 AND u.muted_at IS NULL AND u.sandbox = 0`
 
 const (
-	qOwnByID   = `SELECT ` + cols + ` FROM photos p WHERE p.user_id = ? AND p.id = ?`
-	qBySeq     = `SELECT ` + cols + ` FROM photos p WHERE p.seq = ?`
-	qByKey     = `SELECT ` + cols + ` FROM photos p WHERE p.key = ?`
-	qPerVisit  = `SELECT count(*) FROM photos WHERE user_id = ? AND report_id = ? AND state IN ('pending','accepted')`
-	qDay       = `SELECT count(*), COALESCE(min(created_at), 0) FROM photos WHERE user_id = ? AND created_at > ?`
-	qHeld      = `SELECT COALESCE(sum(state IN ('pending','accepted')), 0), COALESCE(sum(state = 'pending'), 0) FROM photos WHERE user_id = ?`
-	qUsed      = `SELECT COALESCE(sum(disk_bytes), 0) FROM photos`
-	qListOwn   = `SELECT ` + cols + ` FROM photos p WHERE p.user_id = ? AND p.seq < ? ORDER BY p.seq DESC LIMIT ?`
-	qListPlace = `SELECT ` + cols + ` FROM photos p WHERE p.user_id = ? AND p.place_id = ? AND p.seq < ? ORDER BY p.seq DESC LIMIT ?`
-	qOfPlace   = `SELECT ` + cols + ` FROM photos p JOIN users u ON u.id = p.user_id WHERE p.place_id = ? AND ` + public +
+	qOwnByID  = `SELECT ` + cols + ` FROM photos p WHERE p.user_id = ? AND p.id = ?`
+	qBySeq    = `SELECT ` + cols + ` FROM photos p WHERE p.seq = ?`
+	qByKey    = `SELECT ` + cols + ` FROM photos p WHERE p.key = ?`
+	qPerVisit = `SELECT count(*) FROM photos WHERE user_id = ? AND report_id = ? AND state IN ('pending','accepted')`
+	qDay      = `SELECT count(*), COALESCE(min(created_at), 0) FROM photos WHERE user_id = ? AND created_at > ?`
+	qHeld     = `SELECT COALESCE(sum(state IN ('pending','accepted')), 0), COALESCE(sum(state = 'pending'), 0) FROM photos WHERE user_id = ?`
+	qUsed     = `SELECT COALESCE(sum(disk_bytes), 0) FROM photos`
+	qStanding = `SELECT (SELECT COALESCE(sum(disk_bytes), 0) FROM photos WHERE state = 'pending'),
+		EXISTS (SELECT 1 FROM photos WHERE user_id = ? AND state = 'accepted'), (SELECT muted_at IS NOT NULL FROM users WHERE id = ?)`
+	qMutedWaiting = `SELECT p.key FROM photos p JOIN users u ON u.id = p.user_id WHERE p.state = 'pending' AND u.muted_at IS NOT NULL AND u.muted_at < ?`
+	qListOwn      = `SELECT ` + cols + ` FROM photos p WHERE p.user_id = ? AND p.seq < ? ORDER BY p.seq DESC LIMIT ?`
+	qListPlace    = `SELECT ` + cols + ` FROM photos p WHERE p.user_id = ? AND p.place_id = ? AND p.seq < ? ORDER BY p.seq DESC LIMIT ?`
+	qOfPlace      = `SELECT ` + cols + ` FROM photos p JOIN users u ON u.id = p.user_id WHERE p.place_id = ? AND ` + public +
 		` ORDER BY p.taken_day DESC, p.seq DESC LIMIT ?`
 	qPublic = `SELECT ` + cols + ` FROM photos p JOIN users u ON u.id = p.user_id WHERE p.key = ? AND ` + public
 	// A visit's own photo on the page its author shared (server.md section 18): shown before it has been checked, to those
@@ -219,6 +229,48 @@ func Used(ctx context.Context, q querier) (int64, error) {
 		return 0, fmt.Errorf("photo: used: %w", err)
 	}
 	return n, nil
+}
+
+// Standing is what the disk budget needs to know of an account and of the photos still waiting: the bytes those take in
+// all, whether the account has a photo the owner accepted, and whether it is muted.
+func Standing(ctx context.Context, q querier, userID int64) (waiting int64, known, muted bool, err error) {
+	err = q.QueryRowContext(ctx, qStanding, userID, userID).Scan(&waiting, &known, &muted)
+	if err != nil {
+		err = fmt.Errorf("photo: standing: %w", err)
+	}
+	return waiting, known, muted, err
+}
+
+// ExpireMuted ends the waiting photos of accounts muted for longer than MutedKept, as ExpirePending does for old ones, and
+// returns their keys so the caller deletes the files. The owner is not shown a muted account's photos, so nothing else
+// would free the room they take before 90 days have passed.
+func ExpireMuted(ctx context.Context, db *store.DB, now time.Time) (keys []string, err error) {
+	before := now.Add(-MutedKept).Unix()
+	err = db.Tx(ctx, func(tx *sql.Tx) error {
+		rows, e := tx.QueryContext(ctx, qMutedWaiting, before)
+		if e != nil {
+			return e
+		}
+		for rows.Next() {
+			var k string
+			if e := rows.Scan(&k); e != nil {
+				rows.Close()
+				return e
+			}
+			keys = append(keys, k)
+		}
+		rows.Close()
+		if e := rows.Err(); e != nil || len(keys) == 0 {
+			return e
+		}
+		_, e = tx.ExecContext(ctx, `UPDATE photos SET state = 'expired', `+clearSQL+`, decided_at = ? WHERE state = 'pending' AND user_id IN
+			(SELECT id FROM users WHERE muted_at IS NOT NULL AND muted_at < ?)`, now.Unix(), before)
+		return e
+	})
+	if err != nil {
+		return nil, fmt.Errorf("photo: expire muted: %w", err)
+	}
+	return keys, nil
 }
 
 // Insert stores a new pending photo whose copies are already written under key, in one transaction. A row already

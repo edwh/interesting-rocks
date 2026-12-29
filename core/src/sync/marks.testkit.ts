@@ -49,6 +49,14 @@ export class MemoryMarksStore implements MarksStore {
       }
     }
   }
+  async restampVisited(id: string, from: number, to: number): Promise<void> {
+    const r = this.visited.get(id)
+    if (r && r.dirty === 1 && r.updatedAt === from) this.visited.set(id, { ...r, updatedAt: to })
+  }
+  async restampWishlist(id: string, from: number, to: number): Promise<void> {
+    const r = this.wishlist.get(id)
+    if (r && r.dirty === 1 && r.updatedAt === from) this.wishlist.set(id, { ...r, updatedAt: to })
+  }
   async applyRemoteVisited(rows: readonly VisitedRow[]): Promise<void> {
     for (const r of rows) {
       const have = this.visited.get(r.placeId)

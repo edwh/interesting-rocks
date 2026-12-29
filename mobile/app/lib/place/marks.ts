@@ -23,6 +23,11 @@ export interface MarkEntry {
 export interface MarksDeps {
   user: MarksUser
   clock: DayClock
+  /**
+   * Milliseconds to add to the phone clock when stamping a change (the skew the marks job keeps, D-API-26): a phone a day
+   * ahead would otherwise have its removals turned away (decision I-79). The day itself stays the phone's.
+   */
+  correctionMs?: () => number
   /** A write failed and was undone; the store says so in a toast. */
   onFail: (error: unknown) => void
   /** The visited or wanted sets changed (after load, after each optimistic change and after each revert). */
@@ -62,7 +67,7 @@ class MarkList {
     if (next) this.now.set(id, next)
     else this.now.delete(id)
     this.deps.onChange()
-    const nowMs = this.deps.clock.now()
+    const nowMs = this.deps.clock.now() + (this.deps.correctionMs?.() ?? 0)
     // Writes to one place reach the database in the order they were made.
     const run = (this.tail.get(id) ?? Promise.resolve()).then(() => (next ? this.save(next, nowMs) : this.drop(id, nowMs)))
     this.tail.set(id, run.then(() => undefined, () => undefined))

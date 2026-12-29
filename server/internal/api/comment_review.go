@@ -9,6 +9,7 @@ import (
 	"interestingrocks/internal/accounts"
 	"interestingrocks/internal/comments"
 	"interestingrocks/internal/photo"
+	"interestingrocks/internal/placecheck"
 	"interestingrocks/internal/review"
 	"interestingrocks/internal/web"
 	"interestingrocks/internal/webtext"
@@ -42,13 +43,15 @@ const (
 )
 
 // reviewCommentItem is a comment as the reviewer sees it in E50: the writer's review handle, the place and its pin
-// as the phone showed it, the days written and sent, the text and its flags by name, and whether reports hide it.
-func (s *Server) reviewCommentItem(it comments.Item) map[string]any {
+// as our own data has it, with what the phone sent where it differs (decision I-80), the days written and sent, the
+// text and its flags by name, and whether reports hide it.
+func (s *Server) reviewCommentItem(it comments.Item, places *placecheck.Checker) map[string]any {
+	pl := places.Check(placecheck.Sent{ID: it.PlaceID, Layer: it.Layer, Name: it.PlaceName,
+		Pos: [2]float64{float64(it.PlaceLat5) / 1e5, float64(it.PlaceLon5) / 1e5}, HasPos: true})
 	return map[string]any{
 		"key": it.Key, "author": s.handle(it.UserID), "credit": it.Credit,
-		"place": map[string]any{"id": it.PlaceID, "layer": it.Layer, "name": it.PlaceName,
-			"pos": [2]float64{float64(it.PlaceLat5) / 1e5, float64(it.PlaceLon5) / 1e5}},
-		"day": it.Day, "createdDay": comments.DayOf(it.CreatedAt), "text": it.Body, "flags": it.FlagNames(), "hidden": it.Hidden,
+		"place": placeJSON(it.PlaceID, pl),
+		"day":   it.Day, "createdDay": comments.DayOf(it.CreatedAt), "text": it.Body, "flags": it.FlagNames(), "hidden": it.Hidden,
 	}
 }
 
@@ -75,8 +78,9 @@ func (s *Server) reviewCommentsJSON(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := make([]any, len(items))
+	places := s.placeChecker(r.Context())
 	for i, it := range items {
-		out[i] = s.reviewCommentItem(it)
+		out[i] = s.reviewCommentItem(it, places)
 	}
 	var nextV any
 	if next != 0 {
@@ -94,21 +98,22 @@ func (s *Server) reviewCommentFlagsJSON(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	out := make([]any, len(list))
+	places := s.placeChecker(r.Context())
 	for i, f := range list {
-		m := s.reviewCommentItem(f.Item)
+		m := s.reviewCommentItem(f.Item, places)
 		notes := f.Notes
 		if notes == nil {
 			notes = []string{}
 		}
-		m["devices"], m["reasons"], m["notes"], m["firstDay"], m["latestDay"] = f.Devices, f.Reasons, notes, comments.DayOf(f.First), comments.DayOf(f.Latest)
+		m["devices"], m["reasons"], m["notes"], m["firstDay"], m["latestDay"], m["seen"] = f.Devices, f.Reasons, notes, comments.DayOf(f.First), comments.DayOf(f.Latest), f.Seen
 		out[i] = m
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{"comments": out})
 }
 
 // decideComment applies a decision; code is "" or an item error of comments.
-func (s *Server) decideComment(r *http.Request, reviewerID int64, key, decision, reason string) (comments.Item, string, error) {
-	it, err := comments.Decide(r.Context(), s.DB, s.Clock.Now(), reviewerID, key, decision, reason)
+func (s *Server) decideComment(r *http.Request, reviewerID int64, key, decision, reason string, seen int64) (comments.Item, string, error) {
+	it, err := comments.Decide(r.Context(), s.DB, s.Clock.Now(), reviewerID, key, decision, reason, seen)
 	var de *comments.DecisionError
 	if errors.As(err, &de) {
 		return comments.Item{}, de.Code, nil
@@ -137,7 +142,7 @@ func (s *Server) reviewCommentDecision(w http.ResponseWriter, r *http.Request) {
 	if b.Reason != nil {
 		reason = *b.Reason
 	}
-	it, code, err := s.decideComment(r, acc.UserID, *b.Key, *b.Decision, reason)
+	it, code, err := s.decideComment(r, acc.UserID, *b.Key, *b.Decision, reason, b.Seen)
 	switch {
 	case err != nil:
 		s.WriteError(w, r, err)
@@ -159,7 +164,7 @@ func (s *Server) reviewCommentsPage(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	q := r.URL.Query()
-	in := web.CommentPageInput{Reported: q.Get("tab") == "reported", CSRF: review.CSRF(s.Secret, sess.Cookie), Done: q.Get("done"), Handle: s.handle}
+	in := web.CommentPageInput{Reported: q.Get("tab") == "reported", CSRF: review.CSRF(s.Secret, sess.Cookie), Done: q.Get("done"), Handle: s.handle, Places: s.placeChecker(r.Context())}
 	var err error
 	if in.Reported {
 		in.Flagged, err = comments.Flags(ctx, s.DB, commentFlaggedListMax)
@@ -198,7 +203,7 @@ func (s *Server) reviewCommentDecideForm(w http.ResponseWriter, r *http.Request,
 		back, sep = "/review/comments?tab=reported", "&"
 	}
 	decision := r.PostForm.Get("decision")
-	_, code, err := s.decideComment(r, acc.UserID, r.PostForm.Get("key"), decision, r.PostForm.Get("reason"))
+	_, code, err := s.decideComment(r, acc.UserID, r.PostForm.Get("key"), decision, r.PostForm.Get("reason"), seenOf(r))
 	if err != nil {
 		s.log.Error("comment decision failed", "req", RequestID(r.Context()), "err", err.Error())
 		http.Redirect(w, r, back, http.StatusSeeOther)

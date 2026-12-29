@@ -232,7 +232,7 @@ func TestPrivacyNoClientAddress(t *testing.T) {
 		via := []testutil.Mod{testutil.Remote("127.0.0.1:9000"), testutil.Header("X-Forwarded-For", addr), testutil.Header("X-Forwarded-Proto", "https")}
 		d := h.NewDeviceFrom(addr + ":5000")
 		_, link := h.StartSignIn(d, "alice@example.org")
-		h.Do("POST", "/v1/auth/approve", "", map[string]string{"link": link}, from)
+		h.Do("POST", "/v1/auth/approve", "", map[string]string{"link": link, "code": h.CodeOf(link)}, from)
 		h.Do("POST", "/v1/suggestions", d.Token, suggestion(sugID(h, 1)), via...)
 		h.Do("GET", "/v1/me/export", d.Token, nil, from)
 		h.Do("POST", "/v1/me/deletion", d.Token, nil, via...)

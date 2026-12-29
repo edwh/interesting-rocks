@@ -86,6 +86,18 @@ describe('UserStore: my_comments (migration 7)', () => {
     await expect(store.listMyComments({ limit: 501 })).rejects.toThrow(RangeError)
   })
 
+  it('AU-COMMENT-05b the 90-day rule never drops a removal still waiting to be sent: it stays for its account [REQ-14]', async () => {
+    const DAY = 86_400_000
+    await store.insertMyComment(row('a1', 'acctA', 10))
+    await store.insertMyComment(row('a2', 'acctA', 11))
+    await store.updateMyComment('a2', { state: 'removing' }, 12)
+    await store.setSync('marks.account', 'acctB')
+    expect(await store.pruneAside(1000, 90 * DAY)).toBe(0)
+    expect(await store.pruneAside(1000 + 90 * DAY, 90 * DAY)).toBe(1)
+    expect(await store.getMyComment('a1')).toBeNull()
+    expect(await store.getMyComment('a2')).toMatchObject({ state: 'removing', account: 'acctA' })
+  })
+
   it('AU-COMMENT-05 shared phone: signed out, the list is the last account\'s; with no last account, none; the 90-day rule takes an account\'s comments with its other rows; wipeAll empties the table [REQ-22][REQ-14]', async () => {
     const DAY = 86_400_000
     await store.insertMyComment(row('a1', 'acctA', 10))

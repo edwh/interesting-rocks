@@ -170,6 +170,15 @@ class Notifier(
         return true
     }
 
+    /** Takes down the alerts and their summary: the person has just chosen not to have place names on the lock screen (I-83). */
+    fun cancelAlerts() {
+        val manager = nm
+        for (sbn in manager.activeNotifications) {
+            val tag = sbn.tag ?: continue
+            if (tag.startsWith(ALERT_TAG_PREFIX) || tag == NotificationIds.SUMMARY_TAG) manager.cancel(tag, sbn.id)
+        }
+    }
+
     /** Removes every notification this plugin posted: alerts, the summary, the running notice, the resume prompt and the problem notice. */
     fun cancelAll() {
         val manager = nm

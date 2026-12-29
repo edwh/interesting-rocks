@@ -101,6 +101,20 @@ describe('UserStore: visited and wishlist', () => {
     expect((await db.all('SELECT place_id FROM visited ORDER BY place_id LIMIT 10')).map((r) => r.place_id)).toEqual(['a', 'b'])
   })
 
+  it('AU-USR-13b a removal is never stamped before the mark it replaces, and a turned-away row can be stamped again while unchanged [REQ-09]', async () => {
+    await store.setVisited(snap('a'), '2026-11-01', 'local', 500) // marked while the phone clock was ahead
+    await store.clearVisited('a', 100) // removed with the corrected clock
+    expect(await store.dirtyVisited(10)).toMatchObject([{ placeId: 'a', removed: 1, updatedAt: 501 }])
+    await store.restampVisited('a', 501, 120)
+    expect(await store.dirtyVisited(10)).toMatchObject([{ placeId: 'a', removed: 1, dirty: 1, updatedAt: 120 }])
+    await store.restampVisited('a', 501, 130) // no longer the stamp it had: left alone
+    expect(await store.dirtyVisited(10)).toMatchObject([{ updatedAt: 120 }])
+    await store.setWishlist(snap('w'), '2026-11-01', 500)
+    await store.clearWishlist('w', 100)
+    await store.restampWishlist('w', 501, 140)
+    expect(await store.dirtyWishlist(10)).toMatchObject([{ placeId: 'w', removed: 1, updatedAt: 140 }])
+  })
+
   it('AU-USR-13 a remote row wins only where it is newer, arrives clean, and a remote removal leaves nothing behind [REQ-08]', async () => {
     await store.setVisited(snap('a'), '2026-11-01', 'local', 100)
     await store.setVisited(snap('b'), '2026-11-01', 'local', 100)

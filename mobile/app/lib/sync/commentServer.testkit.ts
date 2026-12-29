@@ -25,6 +25,8 @@ export interface StoredComment {
 }
 
 export class FakeCommentServer {
+  /** The server has comments switched off: the route is missing, so DELETE answers 404 whatever the id (decision I-79). */
+  switchedOff = false
   readonly stored = new Map<string, StoredComment>()
   /** The next n comments are stored, then their answers are lost. */
   loseAnswers = 0
@@ -124,6 +126,7 @@ export class FakeCommentServer {
         },
         remove: async (id: string): Promise<CommentResponse> => {
           this.calls.push(`DELETE /v1/comments/${id}`)
+          if (this.switchedOff) throw new ServerError({ kind: 'not_found', action: 'permanent', retryable: false, status: 404, code: 'not_found', detail: '404' })
           const c = this.stored.get(id)
           if (!c || c.by !== this.bearer) throw classifyResponse(404, {}, JSON.stringify({ error: 'not_found' }))!
           c.state = 'removed'

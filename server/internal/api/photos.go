@@ -35,7 +35,7 @@ func init() {
 			return nil
 		}
 		p := &photoAPI{s: s, files: photo.Files(filepath.Join(s.Cfg.PhotoDir, "files")), tmp: filepath.Join(s.Cfg.PhotoDir, "tmp"),
-			receiving: make(chan struct{}, photo.MaxReceiving), slots: make(chan struct{}, s.Cfg.MaxPhotoUploads), busy: map[int64]bool{}}
+			receiving: newSlots(photo.MaxReceiving, 5), slots: make(chan struct{}, s.Cfg.MaxPhotoUploads), busy: map[int64]bool{}}
 		return []Route{
 			{Pattern: "POST /v1/photos", Who: Account, Multipart: true, BodyCap: photo.MaxFileBytes + 64<<10, ReadTime: UploadReadTime,
 				Limits: []Limit{{"photo_user", ByAccount}}, Handler: p.upload},
@@ -44,10 +44,19 @@ func init() {
 			{Pattern: "DELETE /v1/photos/{id}", Who: Account, Handler: p.remove},
 			{Pattern: "GET /v1/places/{placeId}/photos", Who: Device, Handler: p.ofPlace},
 			{Pattern: "GET /photos/{file}", Who: Anyone, Limits: []Limit{{"data_ip", ByIP}}, Handler: p.publicFile},
-			{Pattern: "POST /v1/photos/{key}/flags", Who: Device, BodyCap: 4 << 10, Limits: []Limit{{"flag_device", ByDevice}}, Handler: p.flag},
+			{Pattern: "POST /v1/photos/{key}/flags", Stores: true, Who: Device, BodyCap: 4 << 10, Limits: []Limit{{"flag_device", ByDevice}, {"flag_ip", ByIP}}, Handler: p.flag},
 		}
 	})
 	RegisterLimiter("flag_device", fixed(10, 10.0/3600))
+	RegisterLimiter("flag_ip", fixed(20, 40.0/3600))
+	RegisterHourly("muted-photos", func(ctx context.Context, s *Server) error {
+		keys, err := photo.ExpireMuted(ctx, s.DB, s.Clock.Now())
+		s.deletePhotoFiles("hourly", keys...)
+		if len(keys) > 0 {
+			s.log.Info("hourly", "job", "muted-photos", "expired", len(keys))
+		}
+		return err
+	})
 	// The prune runs whatever PHOTOS_ENABLED says (finding P6 of the review of 10 December 2026): rows, reports and
 	// files left from a time photos were on are deleted as the privacy notice promises. On a server that never had
 	// photos every part finds nothing; a missing PHOTO_DIR is read as empty and never made.
@@ -126,19 +135,48 @@ func stallTime() time.Duration {
 // connection's read deadline (http.ResponseController) to that long from now, never past end, the 120 s the whole
 // body has. A read that hits the deadline fails with os.ErrDeadlineExceeded, and so does every later one. Where the
 // writer cannot set a deadline (an in-memory test server) the body is read as it is.
+//
+// It also asks for a pace: past slowGrace, a body that has brought less than slowBytes a second on average is ended the
+// same way, so that a byte now and then does not hold a place for the whole 120 s. And until the file's own bytes begin
+// it lets through only what the parts' headers and the record can need: mime/multipart keeps a part's whole header in
+// memory, and would take one of 8 MB (I-81).
 type stallBody struct {
 	io.ReadCloser
-	rc  *http.ResponseController
-	end time.Time
+	rc    *http.ResponseController
+	start time.Time
+	end   time.Time
+	n     int64
+	allow int64 // bytes that may still be read; -1 for no limit
 }
 
+const (
+	slowGrace  = 20 * time.Second
+	slowBytes  = 2 << 10
+	headerRoom = 16 << 10 // a part's header and the reader's look-ahead
+	recordTime = 20 * time.Second
+)
+
 func (b *stallBody) Read(p []byte) (int, error) {
+	if b.allow == 0 {
+		return 0, &http.MaxBytesError{Limit: photo.MaxRecordBytes + 2*headerRoom}
+	}
+	if b.allow > 0 && int64(len(p)) > b.allow {
+		p = p[:b.allow]
+	}
+	if e := time.Since(b.start); e > slowGrace && float64(b.n) < slowBytes*e.Seconds() {
+		return 0, os.ErrDeadlineExceeded
+	}
 	d := time.Now().Add(stallTime())
 	if d.After(b.end) {
 		d = b.end
 	}
 	_ = b.rc.SetReadDeadline(d)
-	return b.ReadCloser.Read(p)
+	n, err := b.ReadCloser.Read(p)
+	b.n += int64(n)
+	if b.allow > 0 {
+		b.allow -= int64(n)
+	}
+	return n, err
 }
 
 // The answers of section 6.6 that wait.
@@ -160,24 +198,23 @@ type photoAPI struct {
 	s         *Server
 	files     photo.Files
 	tmp       string
-	receiving chan struct{} // photo.MaxReceiving
+	receiving *slots        // photo.MaxReceiving, a share of them for one client address
 	slots     chan struct{} // MAX_PHOTO_UPLOADS
 	mu        sync.Mutex
 	busy      map[int64]bool // accounts with an upload in progress
 	full      string         // the day the last "photos full" line was logged
 }
 
-// enter takes a receiving slot for an account: false when the server is receiving photo.MaxReceiving uploads or the
-// account one.
-func (p *photoAPI) enter(userID int64) (release func(), ok bool) {
+// enter takes a receiving slot for an account: false when the server is receiving photo.MaxReceiving uploads, the client
+// address has its share of them, or the account one.
+func (p *photoAPI) enter(userID int64, client string) (release func(), ok bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.busy[userID] {
 		return nil, false
 	}
-	select {
-	case p.receiving <- struct{}{}:
-	default:
+	leave, ok := p.receiving.take(client)
+	if !ok {
 		return nil, false
 	}
 	p.busy[userID] = true
@@ -185,7 +222,7 @@ func (p *photoAPI) enter(userID int64) (release func(), ok bool) {
 		p.mu.Lock()
 		delete(p.busy, userID)
 		p.mu.Unlock()
-		<-p.receiving
+		leave()
 	}, true
 }
 
@@ -266,7 +303,9 @@ func (p *photoAPI) upload(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	acc, _ := AccountFrom(ctx)
 	rc := http.NewResponseController(w)
-	r.Body = &stallBody{ReadCloser: r.Body, rc: rc, end: time.Now().Add(UploadReadTime)}
+	began := time.Now()
+	body := &stallBody{ReadCloser: r.Body, rc: rc, start: began, end: began.Add(recordTime), allow: headerRoom + photo.MaxRecordBytes}
+	r.Body = body
 	mr, err := r.MultipartReader()
 	if err != nil {
 		s.WriteError(w, r, BadRequest("", "The body is not multipart/form-data with a boundary."))
@@ -314,7 +353,7 @@ func (p *photoAPI) upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	release, ok := p.enter(acc.UserID)
+	release, ok := p.enter(acc.UserID, ClientKey(ctx))
 	if !ok {
 		s.WriteError(w, r, &Error{Status: http.StatusServiceUnavailable, Code: CodeBusy, Message: "Other photos are being sent. Try again shortly.", RetryAfterS: busyRetryS})
 		return
@@ -337,7 +376,7 @@ func (p *photoAPI) upload(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	if full, err := p.isFull(ctx, now); err != nil || full {
+	if full, err := p.isFull(ctx, now, acc.UserID); err != nil || full {
 		if err == nil {
 			err = &Error{Status: http.StatusServiceUnavailable, Code: CodePhotosFull, Message: "There is no room for new photos just now.", RetryAfterS: fullRetryS}
 		}
@@ -345,7 +384,9 @@ func (p *photoAPI) upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	body.end, body.allow = began.Add(UploadReadTime), headerRoom
 	part, err = mr.NextPart()
+	body.allow = -1
 	if err != nil || part.FormName() != "file" {
 		if isTooBig(err) {
 			s.WriteError(w, r, tooLarge())
@@ -425,16 +466,25 @@ func (p *photoAPI) upload(w http.ResponseWriter, r *http.Request) {
 }
 
 // isFull is the disk budget of section 6.6: all copies plus the room of one more upload must stay under
-// PHOTO_BUDGET_MB, and the file system must keep PHOTO_MIN_FREE_MB free. While it lasts one line a day is logged.
-func (p *photoAPI) isFull(ctx context.Context, now time.Time) (bool, error) {
+// PHOTO_BUDGET_MB, and the file system must keep PHOTO_MIN_FREE_MB free. While it lasts one line a day is logged. For an
+// account none of whose photos has been accepted it is also full once the photos still waiting take their part of the
+// budget (photo.UncheckedPart); a muted one counts as such, and is answered as anyone is.
+func (p *photoAPI) isFull(ctx context.Context, now time.Time, userID int64) (bool, error) {
+	waiting, known, muted, err := photo.Standing(ctx, p.s.DB.R, userID)
+	if err != nil {
+		return false, err
+	}
 	used, err := photo.Used(ctx, p.s.DB.R)
 	if err != nil {
 		return false, err
 	}
 	budget := int64(p.s.Cfg.PhotoBudgetMB) << 20
-	free, known := photo.FreeBytes(string(p.files))
+	free, sized := photo.FreeBytes(string(p.files))
 	floor := uint64(p.s.Cfg.PhotoMinFreeMB) << 20
-	if used+photo.BudgetRoomMB<<20 < budget && (!known || free >= floor) {
+	if (!known || muted) && waiting >= budget/photo.UncheckedPart {
+		return true, nil
+	}
+	if used+photo.BudgetRoomMB<<20 < budget && (!sized || free >= floor) {
 		return false, nil
 	}
 	p.mu.Lock()

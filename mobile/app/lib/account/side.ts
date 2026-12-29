@@ -65,6 +65,9 @@ export interface DeviceView {
   lastSeenDay: string
 }
 
+/** How long Sign out waits for queued removals to go before it asks its question (decision I-79). */
+export const REMOVALS_WAIT_MS = 5000
+
 const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
 export class AccountSide {
@@ -74,6 +77,7 @@ export class AccountSide {
   readonly signIn: SignInMachine
   readonly outbox: ReportOutbox
   readonly engine: SyncEngine
+  private readonly marksJob: AccountMarksJob
   readonly record: UserDbAccountStore
   readonly photos: PhotoOutbox
   /** E03's features.photos as last read; false until the server says otherwise. */
@@ -160,7 +164,7 @@ export class AccountSide {
     // Reports are written under, and sent only under, the account signed in now (decision I-36).
     this.outbox = new ReportOutbox({ store: deps.user, clock, api: this.api, log, clockCorrectionMs: () => this.skewMs, account: () => this.account()?.syncId ?? null })
 
-    const marks = new AccountMarksJob({
+    const marks = (this.marksJob = new AccountMarksJob({
       store: deps.user,
       api: this.api,
       clock,
@@ -168,7 +172,7 @@ export class AccountSide {
       account: () => this.account(),
       onRowsChanged: () => deps.onMarksChanged(),
       onSkew: (ms) => (this.skewMs = ms),
-    })
+    }))
     // The person's photos (photos.md section 3): written under, and sent only under, the account signed in now, after the
     // report they belong to has gone; nothing at all while the server's feature flag is off.
     this.photos = new PhotoOutbox({
@@ -183,6 +187,7 @@ export class AccountSide {
       token: () => this.device.token(),
       enabled: () => this.photosEnabled(),
       onDisabled: () => this.setPhotos(false),
+      confirmEnabled: () => this.confirmFeature(() => this.photosEnabled()),
       trigger: () => this.engine?.trigger('enqueue'),
       clockCorrectionMs: () => this.skewMs,
       // once the server has decided, the full copy is replaced by a 480 px one drawn by the WebView (photos.md 2, step 10)
@@ -199,6 +204,7 @@ export class AccountSide {
       account: () => this.account()?.syncId ?? null,
       enabled: () => this.placesEnabled(),
       onDisabled: () => this.setPlaces(false),
+      confirmEnabled: () => this.confirmFeature(() => this.placesEnabled()),
       trigger: () => this.engine?.trigger('enqueue'),
       clockCorrectionMs: () => this.skewMs,
       onMarksWritten: () => deps.onMarksChanged(),
@@ -215,6 +221,7 @@ export class AccountSide {
       account: () => this.account()?.syncId ?? null,
       enabled: () => this.commentsEnabled(),
       onDisabled: () => this.setComments(false),
+      confirmEnabled: () => this.confirmFeature(() => this.commentsEnabled()),
       trigger: () => this.engine?.trigger('enqueue'),
       clockCorrectionMs: () => this.skewMs,
     })
@@ -249,6 +256,70 @@ export class AccountSide {
    * Photos are on (E03's features.photos, photos.md 6.2): the Photos row, own photos and the credit name are shown, and the
    * photo job runs, only while this is true. A test build may force it (the test seam's features.photos).
    */
+  /**
+   * Reads E03 again (which sets the feature flags) and then says whether the feature asked about is on: a removal answered
+   * 404 counts as done only when it is (decision I-79). A failure to reach the server is thrown to the caller.
+   */
+  private async confirmFeature(on: () => boolean): Promise<boolean> {
+    await this.api.me()
+    return on()
+  }
+
+  /**
+   * Before a sign-out reaches the server (decision I-79): waits for any run under way, then sends the account's queued
+   * removals of visits, photos, comments and places, and says how many are still waiting. Nothing is dropped: what is left
+   * stays queued for this account and goes when it signs in here again. Never throws.
+   */
+  async sendRemovals(): Promise<number> {
+    const owner = this.account()?.syncId
+    if (owner === undefined) return 0
+    const log = this.d.services.log
+    // The person has pressed Sign out and is waiting for the question: with a poor signal it comes after REMOVALS_WAIT_MS,
+    // and what has not been sent by then is counted as waiting.
+    let timer: ReturnType<typeof setTimeout> | undefined
+    await Promise.race([this.trySendRemovals(), new Promise<void>((resolve) => (timer = setTimeout(resolve, REMOVALS_WAIT_MS)))])
+    clearTimeout(timer)
+    let left = 0
+    try {
+      left += (await this.d.user.dirtyVisited(200)).filter((r) => r.removed === 1).length
+    } catch (e) {
+      log.warn('account', 'queued visit removals could not be counted', { error: errText(e) })
+    }
+    const waiting = { account: owner, states: ['removing'], limit: 500 }
+    for (const list of [() => this.d.user.listMyPhotos(waiting), () => this.d.user.listMyComments(waiting), () => this.d.user.listMyPlaces(waiting)]) {
+      try {
+        left += (await list()).length
+      } catch (e) {
+        log.warn('account', 'queued removals could not be counted', { error: errText(e) })
+      }
+    }
+    return left
+  }
+
+  private async trySendRemovals(): Promise<void> {
+    const jobs = [
+      async () => {
+        await this.engine.idle()
+        await this.marksJob.run({ reason: 'manual', online: true })
+      },
+      () => this.photos.sendRemovals(),
+      () => this.comments.sendRemovals(),
+      () => this.places.sendRemovals(),
+    ]
+    for (const job of jobs) {
+      try {
+        await job()
+      } catch (e) {
+        this.d.services.log.info('account', 'queued removals could not be sent before signing out', { error: errText(e) })
+      }
+    }
+  }
+
+  /** Milliseconds to add to the phone clock when stamping a change: the skew the marks job last measured (D-API-26). */
+  clockCorrectionMs(): number {
+    return this.skewMs
+  }
+
   photosEnabled(): boolean {
     return this.d.forcePhotos ?? this.photosOn
   }

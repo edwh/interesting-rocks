@@ -42,11 +42,12 @@ type FixGroup struct {
 
 // ReviewGroup is the parts of one place under one heading.
 type ReviewGroup struct {
-	Heading string
-	Ref     string // the place id and source, which the heading's name does not say
-	Fixes   *FixGroup
-	Items   []ReviewItem
-	Photos  []PhotoCard // the photos of the place that wait to be checked (AddPhotos)
+	Heading  string
+	Ref      string   // the place id and source, which the heading's name does not say
+	Warnings []string // what the phone sent about the place that differs from our data (decision I-80)
+	Fixes    *FixGroup
+	Items    []ReviewItem
+	Photos   []PhotoCard // the photos of the place that wait to be checked (AddPhotos)
 
 	key string // the layer and the place id
 }
@@ -127,7 +128,8 @@ func (p *ReviewPage) AddPhotos(in PhotoPageInput) {
 		at := slices.IndexFunc(p.Groups, func(g ReviewGroup) bool { return g.key == key })
 		if at < 0 {
 			at = len(p.Groups)
-			p.Groups = append(p.Groups, ReviewGroup{Heading: c.Heading, Ref: c.Ref, key: key})
+			p.Groups = append(p.Groups, ReviewGroup{Heading: c.Heading, Ref: c.Ref, Warnings: c.Warnings, key: key})
+			c.Warnings = nil // said once, under the heading
 		}
 		p.Groups[at].Photos = append(p.Groups[at].Photos, c)
 	}
@@ -229,13 +231,15 @@ details{margin:0 0 1rem}summary{font-weight:600;cursor:pointer;color:#1d4f91;pad
 {{end}}{{if .Empty}}<p>{{.Empty}}</p>{{end}}{{if .Check}}<details><summary>{{.CheckHead}}</summary><ul>{{range .Check}}<li>{{.}}</li>{{end}}</ul></details>{{end}}
 {{range .Groups}}<h2>{{.Heading}}</h2>
 <p class="ref">{{.Ref}}</p>
-{{with .Fixes}}<div class="fixes">
+{{range .Warnings}}<p class="notice">{{.}}</p>
+{{end}}{{with .Fixes}}<div class="fixes">
 <h3>{{$.T.fixes_head}}</h3>
 {{range .Lines}}<p>{{.}}</p>
 {{end}}<ul>{{range .Items}}<li>{{.Text}} <a href="{{.URL}}" rel="noreferrer">{{$.T.fix_map}}</a></li>{{end}}</ul>
 </div>
 {{end}}{{range .Photos}}<div class="item">
-<a class="photo" href="{{.ImageURL}}"><img src="{{.ImageURL}}" alt="{{.Alt}}" width="{{.W}}" height="{{.H}}"></a>
+{{range .Warnings}}<p class="notice">{{.}}</p>
+{{end}}<a class="photo" href="{{.ImageURL}}"><img src="{{.ImageURL}}" alt="{{.Alt}}" width="{{.W}}" height="{{.H}}"></a>
 {{range .Lines}}<p>{{.}}</p>
 {{end}}{{with .Fix}}<p class="fix">{{.Text}} <a href="{{.URL}}" rel="noreferrer">{{$.T.fix_map}}</a></p>
 {{end}}<form method="post" action="/review/photos/decide">
@@ -380,8 +384,8 @@ func fixText(v review.FixView, key string, extra ...string) string {
 		"direction", rt("dir." + review.Compass(v.Bearing)), "accuracy", acc}, extra...)...)
 }
 
-// FixKey names a place for the found-it positions of BuildReviewPage.
-func FixKey(layer, placeID string) string { return layer + "/" + placeID }
+// FixKey names a place for the found-it positions of BuildReviewPage: its id, whatever layer a phone gave.
+func FixKey(placeID string) string { return placeID }
 
 func fixGroup(pf review.PlaceFixes) *FixGroup {
 	if pf.N == 0 {
@@ -460,7 +464,11 @@ func BuildReviewPage(q review.Queue, kind, csrf, done string, recent []review.Re
 			if it.PlaceSrc != "" {
 				ref = webtext.Format("page.review.place_ref_src", "id", it.PlaceID, "src", it.PlaceSrc)
 			}
-			p.Groups = append(p.Groups, ReviewGroup{key: it.Layer + "/" + it.PlaceID, Heading: it.PlaceName + " (" + it.Layer + ")", Ref: ref, Fixes: fixGroup(fixes[FixKey(it.Layer, it.PlaceID)])})
+			g := ReviewGroup{key: it.Layer + "/" + it.PlaceID, Heading: it.PlaceName + " (" + it.Layer + ")", Ref: ref, Fixes: fixGroup(fixes[FixKey(it.PlaceID)])}
+			if it.PlaceCheck != nil {
+				g.Warnings = PlaceWarnings(*it.PlaceCheck)
+			}
+			p.Groups = append(p.Groups, g)
 		}
 		ri := ReviewItem{Item: it.ItemID, ReportID: it.ReportID, Part: it.Part, Author: it.Author, Lines: itemLines(it)}
 		if f := it.Fix; f != nil {

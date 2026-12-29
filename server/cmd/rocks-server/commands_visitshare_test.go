@@ -10,6 +10,7 @@ import (
 
 	"interestingrocks/internal/store"
 	"interestingrocks/internal/testutil/fixtures"
+	"interestingrocks/internal/visits"
 )
 
 func TestVisitShareCommand(t *testing.T) {
@@ -66,6 +67,34 @@ func TestVisitShareCommand(t *testing.T) {
 		}
 		if code := do("make", "1"); code != 0 || strings.TrimSpace(out.String()) != address {
 			t.Errorf("again: %d %s", code, out.String())
+		}
+		// The person withdraws the report, then removes the photo: the note goes with the one and the name with the other.
+		sdb := &store.DB{W: db, R: db}
+		shown := func() visits.Share {
+			t.Helper()
+			v, err := visits.ByKey(context.Background(), sdb, m[1])
+			if err != nil {
+				t.Fatal(err)
+			}
+			return v
+		}
+		if v := shown(); v.Words != "By the gate." || v.Credit != "Ada L." {
+			t.Fatalf("as made: %q %q", v.Words, v.Credit)
+		}
+		if _, err := db.Exec(`UPDATE reports SET status = 'withdrawn', withdrawn_at = 2 WHERE id = 'a'`); err != nil {
+			t.Fatal(err)
+		}
+		if v := shown(); v.Words != "" || v.Credit != "Ada L." {
+			t.Errorf("report withdrawn: %q %q", v.Words, v.Credit)
+		}
+		if _, err := db.Exec(`UPDATE photos SET state = 'removed' WHERE id = 'p2'`); err != nil {
+			t.Fatal(err)
+		}
+		if v := shown(); v.Words != "" || v.Credit != "" {
+			t.Errorf("photo removed too: %q %q", v.Words, v.Credit)
+		}
+		if _, err := db.Exec(`UPDATE reports SET status = 'active', withdrawn_at = NULL WHERE id = 'a'`); err != nil {
+			t.Fatal(err)
 		}
 		if code := do("make", "4"); code != 0 || strings.TrimSpace(out.String()) == address {
 			t.Errorf("a visit with no photo and no note: %d %s %s", code, out.String(), errb.String())

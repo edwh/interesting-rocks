@@ -97,4 +97,39 @@ func TestMovePlacesCommand(t *testing.T) {
 			t.Errorf("no file: exit %d", code)
 		}
 	})
+	t.Run("SV-CMD-43 move-places does not bring back a shared visit whose author took the place off their list under the old id; one still on the list moves [REQ-09][REQ-22]", func(t *testing.T) {
+		env := testEnv(t, "2026-12-28T12:00:00Z", nil)
+		var out, errb bytes.Buffer
+		if code := run(context.Background(), []string{"migrate"}, envOf(env), &out, &errb); code != 0 {
+			t.Fatalf("migrate: %d %s", code, errb.String())
+		}
+		db, err := store.OpenWriter(filepath.Join(env["STATE_DIR"], "rocks.db"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close()
+		for _, q := range []string{
+			`INSERT INTO users(id, email, created_at, sync_id) VALUES (1, 'a@example.test', 1, 'AAAAAAAA'), (2, 'b@example.test', 1, 'BBBBBBBB')`,
+			`INSERT INTO visit_shares(key, user_id, place_id, day, credit, words, created_at) VALUES ('gone', 1, 'osm-n1', '2026-12-20', '', '', 1), ('kept', 2, 'osm-n1', '2026-12-20', '', '', 1)`,
+			`INSERT INTO sync_items(user_id, kind, place_id, present, at_ms, device_id, seq) VALUES (1, 'visited', 'osm-n1', 0, 5, 'd1', 1), (2, 'visited', 'osm-n1', 1, 5, 'd2', 2)`,
+		} {
+			if _, err := db.Exec(q); err != nil {
+				t.Fatal(err)
+			}
+		}
+		file := filepath.Join(t.TempDir(), "ids.json")
+		if err := os.WriteFile(file, []byte(`{"osm-n1": "mss-ch_chwa04"}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if code := run(context.Background(), []string{"move-places", file}, envOf(env), &out, &errb); code != 0 {
+			t.Fatalf("move: %d %s", code, errb.String())
+		}
+		var got string
+		if err := db.QueryRow(`SELECT group_concat(key || ' ' || place_id, ', ') FROM (SELECT key, place_id FROM visit_shares ORDER BY key)`).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if got != "kept mss-ch_chwa04" {
+			t.Errorf("shares after the move: %s", got)
+		}
+	})
 }

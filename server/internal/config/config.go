@@ -46,6 +46,7 @@ type Config struct {
 	OwnerContactEmail   string
 	MailProvider        string   // the mail provider's name for the privacy notice ({mailer})
 	ReviewerEmails      []string // lower-case
+	AlertEmails         []string // lower-case; who is told that storage fills up, "" for the reviewers (ALERT_EMAILS)
 	ReviewEmail         string   // lower-case; the store-reviewer address
 	SMTPAddr            string
 	SMTPTLS             string // starttls, tls or none
@@ -61,6 +62,8 @@ type Config struct {
 	AssetlinksDebug     string
 	AppleTeamID         string // the Apple team's id; with AppID it names the iPhone app in apple-app-site-association
 	MaxInflight         int
+	MinFreeMB           int  // free space below which nothing more is stored for anyone (MIN_FREE_MB)
+	StatusAtOnce        bool // STATUS_PUBLISH=now: a place's public status follows each report at once, not once a night
 	MaxDownloads        int
 	RateMailPerHour     int
 	RateMailSignInShare int // percentage of RateMailPerHour sign-in mail may use (decisions.md I-19)
@@ -261,6 +264,12 @@ func Load(get func(string) string) (*Config, error) {
 	for _, e := range l.list("REVIEWER_EMAILS", "") {
 		c.ReviewerEmails = append(c.ReviewerEmails, strings.ToLower(e))
 	}
+	for _, e := range l.list("ALERT_EMAILS", "") {
+		if _, addr, ok := strings.Cut(e, "@"); !ok || addr == "" || strings.ContainsAny(e, " <>\r\n") {
+			l.fail("ALERT_EMAILS", "every entry must be a plain email address")
+		}
+		c.AlertEmails = append(c.AlertEmails, strings.ToLower(e))
+	}
 	c.ReviewEmail = strings.ToLower(l.str("REVIEW_EMAIL", ""))
 	if c.ReviewEmail != "" {
 		local, _, _ := strings.Cut(c.ReviewEmail, "@")
@@ -328,7 +337,19 @@ func Load(get func(string) string) (*Config, error) {
 		l.fail("APPLE_TEAM_ID", "%q is not an Apple team id (ten capital letters and digits)", c.AppleTeamID)
 	}
 	c.MaxInflight = l.integer("MAX_INFLIGHT", 32)
-	c.MaxDownloads = l.integer("MAX_DOWNLOADS", 6)
+	c.MaxDownloads = l.integer("MAX_DOWNLOADS", 16)
+	minFree, publish := 1024, "nightly"
+	if c.Env == "test" { // a test looks at the status right after its report, on whatever disk it runs
+		minFree, publish = 0, "now"
+	}
+	c.MinFreeMB = l.integer("MIN_FREE_MB", minFree)
+	switch v := l.str("STATUS_PUBLISH", publish); v {
+	case "nightly":
+	case "now":
+		c.StatusAtOnce = true
+	default:
+		l.fail("STATUS_PUBLISH", "%q is neither nightly nor now", v)
+	}
 	c.RateMailPerHour = l.integer("RATE_MAIL_PER_HOUR", 300)
 	c.RateMailSignInShare = l.integer("RATE_MAIL_SIGNIN_SHARE", 80)
 	if c.RateMailSignInShare < 1 || c.RateMailSignInShare > 100 {
@@ -481,6 +502,7 @@ func (c *Config) Redacted() string {
 		"OWNER_CONTACT_EMAIL":          set(c.OwnerContactEmail),
 		"MAIL_PROVIDER":                c.MailProvider,
 		"REVIEWER_EMAILS":              set(strings.Join(c.ReviewerEmails, ",")),
+		"ALERT_EMAILS":                 set(strings.Join(c.AlertEmails, ",")),
 		"REVIEW_EMAIL":                 set(c.ReviewEmail),
 		"SMTP_ADDR":                    c.SMTPAddr,
 		"SMTP_TLS":                     c.SMTPTLS,
@@ -497,6 +519,8 @@ func (c *Config) Redacted() string {
 		"APPLE_TEAM_ID":                set(c.AppleTeamID),
 		"MAX_INFLIGHT":                 strconv.Itoa(c.MaxInflight),
 		"MAX_DOWNLOADS":                strconv.Itoa(c.MaxDownloads),
+		"MIN_FREE_MB":                  strconv.Itoa(c.MinFreeMB),
+		"STATUS_PUBLISH":               map[bool]string{true: "now", false: "nightly"}[c.StatusAtOnce],
 		"RATE_MAIL_PER_HOUR":           strconv.Itoa(c.RateMailPerHour),
 		"RATE_MAIL_SIGNIN_SHARE":       strconv.Itoa(c.RateMailSignInShare),
 		"RATE_DEVICES_PER_HOUR":        strconv.Itoa(c.RateDevicesPerHour),

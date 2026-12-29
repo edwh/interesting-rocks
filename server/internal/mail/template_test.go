@@ -128,7 +128,11 @@ func sentences(n namedMail) []string {
 	if n.code != "" {
 		s = append(s, n.code, webtext.Get("mail.delete.link_intro"), webtext.Get("mail.delete.lasts"), webtext.Get("mail.delete.unasked"))
 	} else {
-		s = append(s, webtext.Get("mail."+key+".lasts"), webtext.Get("mail.unasked"))
+		unasked := webtext.Get("mail.unasked")
+		if key == "signin" {
+			unasked = webtext.Get("mail.signin.unasked")
+		}
+		s = append(s, webtext.Get("mail."+key+".lasts"), unasked)
 	}
 	return append(s, webtext.Format("mail.footer.run", "operator", "Hibbert IT Services"))
 }

@@ -47,19 +47,26 @@ func isExempt(email string) bool {
 // backup): the client does a full resync (409 cursor_mismatch).
 var ErrCursorAhead = errors.New("status: cursor ahead of the server")
 
+// logsQuery leaves out in SQL what Compute would drop whatever the rest says (withdrawn, away, too old, by a muted account
+// or the store reviewer), so a place is not slowed by reports that do not count. Compute checks them all the same.
 const logsQuery = `SELECT r.seq, r.user_id, r.created_at, r.status, r.band, r.outcome, r.day, COALESCE(r.condition, ''), r.needs,
 	COALESCE(r.access, ''), r.gone, u.created_at, u.muted_at IS NOT NULL, u.sandbox, u.email
-	FROM reports r JOIN users u ON u.id = r.user_id WHERE r.place_id = ?`
+	FROM reports r JOIN users u ON u.id = r.user_id WHERE r.place_id = ? AND r.status = 'active' AND r.day >= ?
+	AND r.band IN ('at', 'near') AND r.outcome IN ('found', 'not_found') AND u.muted_at IS NULL AND u.sandbox = 0`
+
+const dueQuery = `SELECT place_id FROM status_due ORDER BY turn LIMIT ?`
 
 func init() {
 	store.RegisterQuery("status.logs", logsQuery)
+	store.RegisterQuery("status.due", dueQuery)
 	store.RegisterQuery("status.by_ids", `SELECT place_id, body FROM place_status WHERE removed = 0 AND place_id IN (?)`)
 	store.RegisterQuery("status.changes", `SELECT place_id, removed, body, seq FROM place_status WHERE seq > ? ORDER BY seq LIMIT ?`)
 	store.RegisterQuery("status.counter", `SELECT value FROM counters WHERE name = 'status'`)
 }
 
-func loadLogs(ctx context.Context, tx *sql.Tx, place string) ([]Log, error) {
-	rows, err := tx.QueryContext(ctx, logsQuery, place)
+func loadLogs(ctx context.Context, tx *sql.Tx, now time.Time, place string) ([]Log, error) {
+	from := now.UTC().Truncate(oneDay).AddDate(0, -LogWindowMonths, 0).Format("2006-01-02")
+	rows, err := tx.QueryContext(ctx, logsQuery, place, from)
 	if err != nil {
 		return nil, err
 	}
@@ -86,17 +93,82 @@ func loadLogs(ctx context.Context, tx *sql.Tx, place string) ([]Log, error) {
 	return out, rows.Err()
 }
 
-// Recompute recomputes the status of each place (design server.md 7.3) in one transaction and writes
-// place_status only where the body changed; a new status number is taken only then. A place with no result that
-// had a row gets a removal marker.
-func Recompute(ctx context.Context, db *store.DB, now time.Time, places ...string) error {
-	if len(places) == 0 {
-		return nil
+// atOnce makes Settle publish straight away instead of leaving it to the night (STATUS_PUBLISH=now).
+var atOnce atomic.Bool
+
+// SetAtOnce chooses between publishing at once and once a night. The server sets it at start, from STATUS_PUBLISH.
+func SetAtOnce(on bool) { atOnce.Store(on) }
+
+// MarkDueTx notes that places have to be worked out again, in the transaction that changed their reports, so that nothing
+// that happens to the request afterwards can lose it.
+func MarkDueTx(ctx context.Context, tx *sql.Tx, places ...string) error {
+	for _, p := range places {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO status_due(place_id) VALUES (?) ON CONFLICT DO NOTHING`, p); err != nil {
+			return fmt.Errorf("status due: %w", err)
+		}
 	}
-	return db.Tx(ctx, func(tx *sql.Tx) error { return RecomputeTx(ctx, tx, now, places...) })
+	return nil
 }
 
-// RecomputeTx is Recompute inside a transaction the caller holds.
+// Settle is called after a transaction that marked places due. It does nothing, unless the server publishes at once.
+func Settle(ctx context.Context, db *store.DB, now time.Time) error {
+	if !atOnce.Load() {
+		return nil
+	}
+	_, err := Publish(ctx, db, now)
+	return err
+}
+
+// publishBatch is how many places one transaction works out: others get to write in between.
+const publishBatch = 50
+
+// Publish works out every place that is due and says how many there were. It runs once a night (I-81): the public feed
+// then shows that something changed since yesterday, and no more. A place is taken off the list in the transaction that
+// writes its status, so a run that is cut short goes on where it stopped.
+func Publish(ctx context.Context, db *store.DB, now time.Time) (int, error) {
+	n := 0
+	for {
+		var batch []string
+		err := db.Tx(ctx, func(tx *sql.Tx) error {
+			rows, err := tx.QueryContext(ctx, dueQuery, publishBatch)
+			if err != nil {
+				return err
+			}
+			for rows.Next() {
+				var p string
+				if err := rows.Scan(&p); err != nil {
+					rows.Close()
+					return err
+				}
+				batch = append(batch, p)
+			}
+			rows.Close()
+			if err := rows.Err(); err != nil {
+				return err
+			}
+			if err := RecomputeTx(ctx, tx, now, batch...); err != nil {
+				return err
+			}
+			for _, p := range batch {
+				if _, err := tx.ExecContext(ctx, `DELETE FROM status_due WHERE place_id = ?`, p); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			return n, fmt.Errorf("status publish: %w", err)
+		}
+		n += len(batch)
+		if len(batch) < publishBatch {
+			return n, nil
+		}
+	}
+}
+
+// RecomputeTx recomputes the status of each place (design server.md 7.3) and writes place_status only where the body
+// changed; a new status number is taken only then. A place with no result that had a row gets a removal marker. Muting
+// calls it itself, so that what an abuser did is gone at once.
 func RecomputeTx(ctx context.Context, tx *sql.Tx, now time.Time, places ...string) error {
 	seen := map[string]bool{}
 	for _, p := range places {
@@ -112,7 +184,7 @@ func RecomputeTx(ctx context.Context, tx *sql.Tx, now time.Time, places ...strin
 }
 
 func recomputeOne(ctx context.Context, tx *sql.Tx, now time.Time, place string) error {
-	logs, err := loadLogs(ctx, tx, place)
+	logs, err := loadLogs(ctx, tx, now, place)
 	if err != nil {
 		return err
 	}
@@ -315,8 +387,8 @@ func writeMeta(ctx context.Context, tx *sql.Tx, key string, v int64) error {
 	return err
 }
 
-// MaturitySweep recomputes the places reported by accounts whose minimum age ended since the last sweep (design
-// 7.3). It returns how many places it recomputed.
+// MaturitySweep marks the places reported by accounts whose minimum age ended since the last sweep (design
+// 7.3) due. It returns how many places it marked.
 func MaturitySweep(ctx context.Context, db *store.DB, now time.Time) (int, error) {
 	n := 0
 	err := db.Tx(ctx, func(tx *sql.Tx) error {
@@ -347,7 +419,7 @@ func MaturitySweep(ctx context.Context, db *store.DB, now time.Time) (int, error
 			return err
 		}
 		n = len(places)
-		if err := RecomputeTx(ctx, tx, now, places...); err != nil {
+		if err := MarkDueTx(ctx, tx, places...); err != nil {
 			return err
 		}
 		return writeMeta(ctx, tx, metaMaturity, now.Unix())
@@ -355,7 +427,7 @@ func MaturitySweep(ctx context.Context, db *store.DB, now time.Time) (int, error
 	return n, err
 }
 
-// WindowSweep recomputes the places with a report whose day crossed a window boundary (24 months for logs, the
+// WindowSweep marks due the places with a report whose day crossed a window boundary (24 months for logs, the
 // attribute window for condition, needs and access) since the last sweep. The first sweep looks back one day.
 func WindowSweep(ctx context.Context, db *store.DB, now time.Time) (int, error) {
 	n := 0
@@ -393,7 +465,7 @@ func WindowSweep(ctx context.Context, db *store.DB, now time.Time) (int, error) 
 				return err
 			}
 		}
-		if err := RecomputeTx(ctx, tx, now, places...); err != nil {
+		if err := MarkDueTx(ctx, tx, places...); err != nil {
 			return err
 		}
 		n = len(places)

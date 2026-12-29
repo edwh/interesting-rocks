@@ -10,13 +10,13 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"interestingrocks/internal/hiding"
+	"interestingrocks/internal/placecheck"
 	"interestingrocks/internal/reports"
 	"interestingrocks/internal/status"
 	"interestingrocks/internal/store"
@@ -30,7 +30,6 @@ var ErrNotFound = errors.New("review: not found")
 var ErrAmbiguousHandle = errors.New("review: author handle is shared by more than one account")
 
 func init() {
-	store.RegisterQuery("review.candidates", candidatesSQL)
 	store.RegisterQuery("review.count_queue", countQueueSQL)
 	store.RegisterQuery("review.users", `SELECT id FROM users`)
 }
@@ -86,10 +85,13 @@ type Item struct {
 	// PlacePos is the pin of the place as the report's phone showed it.
 	PlacePos [2]float64 `json:"-"`
 
+	// PlaceCheck is the place as our own data has it, and what the phone sent where it differs (decision I-80);
+	// PlaceName, Layer and the distances above are then ours. Set by CheckPlaces.
+	PlaceCheck *placecheck.Result `json:"placeCheck,omitempty"`
+
 	seq     int64
 	userID  int64
 	created int64
-	agree   agreeKey
 	band    string
 }
 
@@ -111,14 +113,6 @@ type Queue struct {
 	Pending int     `json:"pending"`
 	Waiting int     `json:"waiting"`
 }
-
-// candidatesSQL reads every part that is pending (from an active report), and the accepted parts of the places that
-// have a pending one, of accounts that are neither muted nor sandbox: the queue is built from the pending ones,
-// corroboration from all.
-const candidatesSQL = `SELECT p.report_seq, p.part, p.review, p.created_at, r.id, r.user_id, r.place_id, r.layer, r.day, r.body, r.status
-	` + queueFrom + `
-	WHERE ` + authorCounts + ` AND ((` + partWaits + `) OR (p.review = 'accepted' AND r.place_id IN
-	  (SELECT r2.place_id FROM report_parts p2 JOIN reports r2 ON r2.seq = p2.report_seq WHERE p2.review = 'pending' AND r2.status = 'active')))`
 
 // The queue's rule (design 8.1), in one place: a part is in the queue when its author counts and the part waits.
 // LoadQueue and CountQueue (the review notice, design 8.6) both use it.
@@ -145,23 +139,6 @@ func CountQueue(ctx context.Context, q Querier, afterSeq int64) (all, newer int,
 	return all, newer, nil
 }
 
-type agreeKey struct {
-	kind  string
-	place string
-	pos   [2]float64 // position proposals
-	value string     // access value, or detail field + folded text
-}
-
-func foldText(s string) string {
-	var b strings.Builder
-	for _, r := range strings.ToLower(s) {
-		if r != ' ' && r != '\t' && r != '\n' && r != '\r' {
-			b.WriteRune(r)
-		}
-	}
-	return b.String()
-}
-
 func detailIndex(part string) (int, bool) {
 	if !strings.HasPrefix(part, "detail:") {
 		return 0, false
@@ -175,7 +152,7 @@ func buildItem(secret []byte, seq, userID, created int64, id, part, place, layer
 	it := Item{
 		ItemID: strconv.FormatInt(seq, 10), ReportID: id, Part: part, PlaceID: place, Layer: layer, PlaceName: st.Place.Name, Day: day,
 		Author: Handle(secret, userID), Flags: []string{}, CreatedDay: time.Unix(created, 0).UTC().Format("2006-01-02"),
-		seq: seq, userID: userID, created: created, agree: agreeKey{kind: KindOf(part), place: place},
+		seq: seq, userID: userID, created: created,
 	}
 	if st.Presence != nil {
 		it.Presence = st.Presence
@@ -196,7 +173,6 @@ func buildItem(secret []byte, seq, userID, created int64, id, part, place, layer
 		}
 		to := [2]float64{st.Position.Lat, st.Position.Lon}
 		it.Payload = map[string]any{"from": st.Place.Pos, "to": to, "movedM": int64(math.Round(reports.DistanceM(st.Place.Pos, to))), "method": st.Position.Method}
-		it.agree.pos = to
 	case "gone":
 		it.Payload = map[string]any{}
 	case "access":
@@ -205,7 +181,6 @@ func buildItem(secret []byte, seq, userID, created int64, id, part, place, layer
 			v = *st.Access
 		}
 		it.Payload = map[string]any{"value": v}
-		it.agree.value = v
 	case "detail":
 		n, _ := detailIndex(part)
 		if n >= len(st.Details) {
@@ -213,7 +188,6 @@ func buildItem(secret []byte, seq, userID, created int64, id, part, place, layer
 		}
 		d := st.Details[n]
 		it.Payload = map[string]any{"field": d.Field, "text": d.Text}
-		it.agree.value = d.Field + "\x00" + foldText(d.Text)
 		it.Flags = reports.FlagNames(reports.TextFlags(d.Text))
 		it.NameChangesID = d.Field == "name" && reports.NameChangesID(place, st.Place.Name)
 	case "note":
@@ -227,126 +201,22 @@ func buildItem(secret []byte, seq, userID, created int64, id, part, place, layer
 	return it, nil
 }
 
-func agrees(a, b agreeKey) bool {
-	if a.kind != b.kind || a.place != b.place {
-		return false
-	}
-	switch a.kind {
-	case "position":
-		return reports.DistanceM(a.pos, b.pos) <= AgreeWithinM
-	case "gone":
-		return true
-	case "access", "detail":
-		return a.value == b.value
-	}
-	return false
-}
-
-// LoadQueue builds the queue (design 8.1): pending parts of active reports of accounts that are neither muted nor
-// sandbox, ordered by corroboration, kind and age; the first QueueWindow of them are shown. kind filters ("" for
-// all); a page is the first limit parts of the window after the cursor (nil for the start), and Next is the cursor
-// of its last part when more follow.
-func LoadQueue(ctx context.Context, db *store.DB, secret []byte, kind string, after *Cursor, limit int) (Queue, error) {
-	rows, err := db.R.QueryContext(ctx, candidatesSQL)
-	if err != nil {
-		return Queue{}, fmt.Errorf("review queue: %w", err)
-	}
-	var pending []Item
-	var accepted []Item
-	parsed := map[int64]reports.Stored{} // a report's parts share its body
-	for rows.Next() {
-		var seq, user, created int64
-		var part, rv, id, place, layer, day, body, rstatus string
-		if err := rows.Scan(&seq, &part, &rv, &created, &id, &user, &place, &layer, &day, &body, &rstatus); err != nil {
-			rows.Close()
-			return Queue{}, fmt.Errorf("review queue: %w", err)
-		}
-		st, ok := parsed[seq]
-		if !ok {
-			if st, err = reports.ParseStored(body); err != nil {
-				rows.Close()
-				return Queue{}, fmt.Errorf("review queue: %w", err)
-			}
-			parsed[seq] = st
-		}
-		it, err := buildItem(secret, seq, user, created, id, part, place, layer, day, st)
-		if err != nil {
-			rows.Close()
-			return Queue{}, fmt.Errorf("review queue: %w", err)
-		}
-		if rv == "pending" {
-			pending = append(pending, it)
-		} else {
-			accepted = append(accepted, it)
-		}
-	}
-	err = rows.Err()
-	rows.Close()
-	if err != nil {
-		return Queue{}, fmt.Errorf("review queue: %w", err)
-	}
-	// Only parts of the same kind at the same place can agree, so compare within those groups (a scan of every
-	// pair was quadratic: 2 seconds for 14,000 pending parts, found by the sizing test).
-	type group struct{ kind, place string }
-	groups := map[group][]Item{}
-	for _, lists := range [][]Item{pending, accepted} {
-		for _, it := range lists {
-			g := group{it.agree.kind, it.agree.place}
-			groups[g] = append(groups[g], it)
-		}
-	}
-	for i := range pending {
-		if pending[i].agree.kind == "note" {
-			continue
-		}
-		others := map[int64]bool{}
-		for _, o := range groups[group{pending[i].agree.kind, pending[i].agree.place}] {
-			if o.userID != pending[i].userID && agrees(pending[i].agree, o.agree) {
-				others[o.userID] = true
-			}
-		}
-		pending[i].CorroboratedBy = len(others)
-	}
-	sort.SliceStable(pending, func(i, j int) bool { return keyOf(pending[i]).before(keyOf(pending[j])) })
-	q := Queue{Items: []Item{}, Pending: len(pending)}
-	var list []Item
-	for _, it := range pending {
-		if kind == "" || it.agree.kind == kind {
-			list = append(list, it)
-		}
-	}
-	if len(list) > QueueWindow {
-		q.Waiting = len(list) - QueueWindow
-		list = list[:QueueWindow]
-	}
-	start := 0
-	if after != nil {
-		start = sort.Search(len(list), func(i int) bool { return after.before(keyOf(list[i])) })
-	}
-	end := min(start+limit, len(list))
-	q.Items = append(q.Items, list[start:end]...)
-	if end < len(list) {
-		n := keyOf(list[end-1]).String()
-		q.Next = &n
-	}
-	return q, nil
-}
-
 // Cursor is a place in the queue's order: the sort key of the last item a page showed (review round 2, SL-06).
 // The next page starts after it, so parts decided meanwhile do not make the next page skip any; an offset did.
 type Cursor struct {
+	tier         int // 0, or 1 for an account's parts past PerAuthorFair (queue.go)
 	corr, kind   int
 	created, seq int64
 	part         string
 }
 
-func keyOf(it Item) Cursor {
-	return Cursor{corr: it.CorroboratedBy, kind: kindOrder[it.agree.kind], created: it.created, seq: it.seq, part: it.Part}
-}
-
-// before is the queue's order (design 8.1): more corroboration first, then kind (gone, position, access, detail,
-// note), then the oldest, then the report and the part.
+// before is the queue's order (design 8.1): an account's first PerAuthorFair parts before the rest of its parts, then
+// more corroboration first, then kind (gone, position, access, detail, note), then the oldest, then the report and the
+// part.
 func (a Cursor) before(b Cursor) bool {
+	if a.tier != b.tier {
+		return a.tier < b.tier
+	}
 	if a.corr != b.corr {
 		return a.corr > b.corr
 	}
@@ -362,10 +232,10 @@ func (a Cursor) before(b Cursor) bool {
 	return a.part < b.part
 }
 
-// String is the cursor as the queue gives it: corroboration, kind order, created, report number and part,
+// String is the cursor as the queue gives it: tier, corroboration, kind order, created, report number and part,
 // separated by dots.
 func (a Cursor) String() string {
-	return fmt.Sprintf("%d.%d.%d.%d.%s", a.corr, a.kind, a.created, a.seq, a.part)
+	return fmt.Sprintf("%d.%d.%d.%d.%d.%s", a.tier, a.corr, a.kind, a.created, a.seq, a.part)
 }
 
 // ErrBadCursor is a cursor this server did not give.
@@ -376,20 +246,20 @@ func ParseCursor(s string) (*Cursor, error) {
 	if s == "" {
 		return nil, nil
 	}
-	f := strings.SplitN(s, ".", 5)
-	if len(f) != 5 || !validPart(f[4]) {
+	f := strings.SplitN(s, ".", 6)
+	if len(f) != 6 || !validPart(f[5]) {
 		return nil, ErrBadCursor
 	}
-	var n [4]int64
-	for i := range 4 {
+	var n [5]int64
+	for i := range 5 {
 		v, err := strconv.ParseInt(f[i], 10, 64)
 		if err != nil || v < 0 || strconv.FormatInt(v, 10) != f[i] {
 			return nil, ErrBadCursor
 		}
 		n[i] = v
 	}
-	c := Cursor{corr: int(n[0]), kind: int(n[1]), created: n[2], seq: n[3], part: f[4]}
-	if c.seq == 0 || n[0] > math.MaxInt32 || kindOrder[KindOf(c.part)] != c.kind {
+	c := Cursor{tier: int(n[0]), corr: int(n[1]), kind: int(n[2]), created: n[3], seq: n[4], part: f[5]}
+	if c.seq == 0 || n[0] > 1 || n[1] > math.MaxInt32 || kindOrder[KindOf(c.part)] != c.kind {
 		return nil, ErrBadCursor
 	}
 	return &c, nil

@@ -87,6 +87,7 @@ func TestReviewAPI(t *testing.T) {
 	})
 
 	t.Run("SV-REV-02 TestReview_QueueOrder and TestQueue_OrderCorroboratedFirst: corroborated first, then gone, position, access, detail, note, then oldest [REQ-10]", func(t *testing.T) {
+		anyAge(t)
 		h, rv := reviewHarness(t, testutil.Unlimited())
 		users := map[string]testutil.Device{}
 		for _, n := range []string{"a", "b", "c", "d", "e", "f", "g"} {
@@ -363,6 +364,7 @@ func TestReviewAPI(t *testing.T) {
 	})
 
 	t.Run("SV-REV-11 an accepted part of another person corroborates; the same person never corroborates themselves [REQ-10]", func(t *testing.T) {
+		anyAge(t)
 		h, rv := reviewHarness(t, testutil.Unlimited())
 		a := rkAccount(h, "alice@example.org")
 		b := rkAccount(h, "bob@example.org")

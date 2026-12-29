@@ -5,10 +5,12 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"interestingrocks/internal/accounts"
 	"interestingrocks/internal/config"
+	"interestingrocks/internal/photo"
 	"interestingrocks/internal/ratelimit"
 )
 
@@ -62,7 +64,10 @@ type Route struct {
 	// ReadTime, when set, replaces the 10 seconds a body may take to arrive (BodyReadTime) for this route, and the
 	// handler deadline and the write deadline grow by as much. Only an exact path can have one (no {name}).
 	ReadTime time.Duration
-	Handler  http.HandlerFunc
+	// Stores marks a route that adds to what the server keeps: it is 503 busy while the disk is nearly full (MIN_FREE_MB),
+	// so that signing in, reading and deleting still work then.
+	Stores  bool
+	Handler http.HandlerFunc
 }
 
 // Feature returns the routes of one feature, given the built server. Register one from an init() function in a
@@ -235,8 +240,34 @@ func (s *Server) wrap(rt Route) http.Handler {
 			}
 			r.Body = http.MaxBytesReader(w, r.Body, limit)
 		}
+		if rt.Stores && !s.hasRoom() {
+			s.WriteError(w, r, &Error{Status: http.StatusServiceUnavailable, Code: CodeBusy, Message: "The server has no room for more just now.", RetryAfterS: 3600})
+			return
+		}
 		rt.Handler(w, r)
 	})
+}
+
+// roomCache remembers for a few seconds whether the disk has room.
+type roomCache struct {
+	mu   sync.Mutex
+	at   time.Time
+	room bool
+}
+
+// hasRoom says whether the file system of STATE_DIR still has MIN_FREE_MB free.
+func (s *Server) hasRoom() bool {
+	s.room.mu.Lock()
+	defer s.room.mu.Unlock()
+	if now := time.Now(); s.room.at.IsZero() || now.Sub(s.room.at) > 5*time.Second {
+		free, known := photo.FreeBytes(s.Cfg.StateDir)
+		had := s.room.room || s.room.at.IsZero()
+		s.room.at, s.room.room = now, !known || free >= uint64(s.Cfg.MinFreeMB)<<20
+		if had && !s.room.room {
+			s.log.Error("the disk is nearly full: nothing more is stored", "free_mb", free>>20, "min_free_mb", s.Cfg.MinFreeMB)
+		}
+	}
+	return s.room.room
 }
 
 func hasBody(method string) bool {

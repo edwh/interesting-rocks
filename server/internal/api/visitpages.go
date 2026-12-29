@@ -20,7 +20,7 @@ import (
 // kept without asking again, so a visit or a photo taken away is gone with the next one.
 func (p *placePages) visitRoutes(page, picture []Limit) []Route {
 	return []Route{
-		{Pattern: "POST /v1/visits/share", Who: Account, BodyCap: 4 << 10, Limits: []Limit{{"visitshare_user", ByAccount}}, Handler: p.share},
+		{Pattern: "POST /v1/visits/share", Stores: true, Who: Account, BodyCap: 4 << 10, Limits: []Limit{{"visitshare_user", ByAccount}}, Handler: p.share},
 		{Pattern: "GET /visit/{key}", Who: Anyone, Page: true, Limits: page, Handler: p.visitPage},
 		{Pattern: "GET /visit/{key}/preview.jpg", Who: Anyone, Page: true, Limits: picture, Handler: p.visitPicture},
 		{Pattern: "GET /visit/{key}/photo.jpg", Who: Anyone, Page: true, Limits: page, Handler: p.visitPhoto},
@@ -73,6 +73,10 @@ func (p *placePages) share(w http.ResponseWriter, r *http.Request) {
 		s.PlaceID = pl.ID
 		key, err = visits.Make(r.Context(), p.s.DB, now, s)
 	}
+	if errors.Is(err, visits.ErrTooMany) {
+		p.s.WriteError(w, r, &Error{Status: http.StatusTooManyRequests, Code: CodeRateLimited, Message: "This account shares as many visits as it can.", RetryAfterS: 86400})
+		return
+	}
 	if err != nil {
 		p.s.WriteError(w, r, err)
 		return
@@ -93,11 +97,15 @@ func (p *placePages) visitOf(w http.ResponseWriter, r *http.Request) (pl placepa
 		pl, err = p.placeOf(ctx, share.PlaceID)
 	}
 	gone := errors.Is(err, placepages.ErrNotFound)
-	if err == nil && share.Unmarked {
-		// Taken off the visited list: under this id, or because the phone moved the mark to the place's new one.
-		var marked bool
-		marked, err = visits.Marked(ctx, p.s.DB, share.UserID, pl.ID)
-		gone = err == nil && !marked
+	if err == nil {
+		// Taken off the visited list under any id the place has had, and on it under none (decision I-79): a phone with older
+		// data unmarks under the old id, and move-places moves the share but not the marks.
+		var old []string
+		if old, err = p.pages.OldIDs(ctx, pl.ID); err == nil {
+			var withdrawn bool
+			withdrawn, err = visits.Withdrawn(ctx, p.s.DB, share.UserID, append([]string{pl.ID, share.PlaceID}, old...))
+			gone = err == nil && withdrawn
+		}
 	}
 	if gone {
 		p.noVisit(w, r)
@@ -159,6 +167,12 @@ func (p *placePages) visitPicture(w http.ResponseWriter, r *http.Request) {
 		p.sendFresh(w, r, "", tag, nil)
 		return
 	}
+	release, ok := p.s.pictures.take(ClientKey(r.Context()))
+	if !ok {
+		p.busy(w, r, placepages.ErrBusy)
+		return
+	}
+	defer release()
 	body, ctype, err := p.pages.VisitPicture(r.Context(), pl, v)
 	if err != nil {
 		p.busy(w, r, err)

@@ -7,6 +7,7 @@ import { apiWith, beaconsOf, nav, testid } from './support/harness'
 import { linkStartingWith, mailTo } from './support/mail'
 import { closeSheet, openCardFromList, reloadApp, startOnMap, markVisited } from './support/map'
 import { controlNetwork } from './support/net'
+import { registerDevice } from './support/photos'
 import { serverRows } from './support/serverDb'
 
 const MAIL_DIR = process.env.IR_MAIL_DIR ?? ''
@@ -15,7 +16,7 @@ const origin = (): string => `http://127.0.0.1:${process.env.IR_PORT_WEB}`
 
 /**
  * Signs in through the real screens: the address typed, the server's mail read, its link opened in a second browser (another
- * device, nothing in common) and its button pressed; the app's waiting screen completes by itself.
+ * device, nothing in common), the code this phone shows typed there and its button pressed; the app's waiting screen completes by itself.
  */
 async function signInAs(page: Page, browser: Browser, email: string): Promise<void> {
   await nav(page, '/signin')
@@ -32,6 +33,7 @@ async function signInAs(page: Page, browser: Browser, email: string): Promise<vo
   try {
     const p2 = await other.newPage()
     await p2.goto(link)
+    await p2.getByRole('textbox').fill(await testid(page, 'signin-code').innerText())
     await p2.getByRole('button').click()
     await p2.waitForLoadState()
   } finally {
@@ -180,7 +182,7 @@ test.describe('signed in through the real server', () => {
     await testid(page, 'signin-send').click()
     await expect(testid(page, 'signin-waiting-status')).toBeVisible()
     // the waiting screen says what a tap on the link does now (decision I-39)
-    await expect(testid(page, 'signin-waiting-body')).toContainText('Tap it on this phone to sign in.')
+    await expect(testid(page, 'signin-waiting-body')).toContainText("Open it on this phone and you're signed in.")
     await expect.poll(() => mailTo(MAIL_DIR, email).length, { message: `a sign-in mail to ${email}` }).toBe(before + 1)
     const link = linkStartingWith(mailTo(MAIL_DIR, email)[before]!, origin())
 
@@ -201,6 +203,46 @@ test.describe('signed in through the real server', () => {
     await expect(testid(page, 'signin')).toHaveCount(0)
     await nav(page, '/account')
     await expect(testid(page, 'account-email')).toContainText(email)
+  })
+
+  test("BE-SIGNEDIN-09 a stranger asks for a link to somebody's address: the owner opens it in the app and in a browser, the stranger is let in by neither, and the owner stays signed in [REQ-07]", async ({ page, context, browser }) => {
+    test.skip(MAIL_DIR === '' || STATE_DIR === '', 'the harness did not start the server')
+    const email = `strangerasks${Date.now()}@example.test`
+    await controlNetwork(context)
+    await startOnMap(page, { hooks: { keepDb: true } })
+    await signInAs(page, browser, email)
+
+    const api = `http://127.0.0.1:${process.env.IR_PORT_SERVER}`
+    const headers = { authorization: `Bearer ${await registerDevice()}`, 'content-type': 'application/json' }
+    const before = mailTo(MAIL_DIR, email).length
+    const asked = (await (await fetch(`${api}/v1/auth/start`, { method: 'POST', headers, body: JSON.stringify({ email }) })).json()) as { code: string }
+    await expect.poll(() => mailTo(MAIL_DIR, email).length, { message: 'the mail the stranger caused' }).toBe(before + 1)
+    const link = linkStartingWith(mailTo(MAIL_DIR, email)[before]!, origin())
+    const strangerIsIn = async (): Promise<boolean> => ((await (await fetch(`${api}/v1/me`, { headers })).json()) as { signedIn: boolean }).signedIn
+
+    // In the app: it says that the link is another phone's, and the owner is still signed in.
+    await nav(page, '/')
+    await apiWith(page, (a, v) => (a as { openLink(v: string): Promise<void> }).openLink(v), link)
+    await expect(testid(page, 'signin-error')).toContainText('asked for on another phone or tablet')
+    await expect(testid(page, 'signin-done-body')).toContainText(email)
+    expect(await strangerIsIn()).toBe(false)
+    await testid(page, 'signin-done').click()
+    await nav(page, '/account')
+    await expect(testid(page, 'account-email')).toContainText(email)
+
+    // In a browser: the page asks for a code the owner has never seen, and a guess lets nobody in.
+    const other = await browser.newContext()
+    try {
+      const p2 = await other.newPage()
+      await p2.goto(link)
+      await expect(p2.getByText("Didn't ask to sign in? Close this page.")).toBeVisible()
+      await p2.getByRole('textbox').fill(asked.code === '0000' ? '1111' : '0000')
+      await p2.getByRole('button').click()
+      await expect(p2.getByRole('alert')).toContainText("That code isn't right")
+    } finally {
+      await other.close()
+    }
+    expect(await strangerIsIn()).toBe(false)
   })
 
   test('BE-SIGNEDIN-08 the app closed by the phone while the person was in their mail, and started again by the tap on the emailed link: it starts all the way and is signed in [REQ-07]', async ({ page, context }) => {

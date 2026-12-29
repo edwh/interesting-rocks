@@ -245,6 +245,35 @@ func (s *Source) Find(ctx context.Context, id string) (Place, error) {
 	return p, nil
 }
 
+// OldIDs are the ids the database's id_aliases lead from to id: what a phone with older data may still call the place.
+// None when there is no database to ask.
+func (s *Source) OldIDs(ctx context.Context, id string) ([]string, error) {
+	if err := s.refresh(ctx); err != nil {
+		return nil, err
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.db == nil {
+		return nil, ErrUnavailable
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT old_id FROM id_aliases WHERE id = ? ORDER BY old_id LIMIT 100`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var old string
+		if err := rows.Scan(&old); err != nil {
+			return nil, err
+		}
+		if IsID(old) {
+			out = append(out, old)
+		}
+	}
+	return out, rows.Err()
+}
+
 func (s *Source) moved(ctx context.Context, id string) error {
 	var to string
 	err := s.db.QueryRowContext(ctx, `SELECT a.id FROM id_aliases a JOIN places p ON p.id = a.id WHERE a.old_id = ?`, id).Scan(&to)

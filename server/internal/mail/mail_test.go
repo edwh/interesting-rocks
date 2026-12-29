@@ -186,11 +186,11 @@ func TestMessage(t *testing.T) {
 		}
 	})
 
-	t.Run("SV-MAIL-04 the sign-in words are the catalogue's: 15 minutes, once, and ignore it if you did not ask [REQ-07]", func(t *testing.T) {
+	t.Run("SV-MAIL-04 the sign-in words are the catalogue's: 15 minutes, once, ignore it if you did not ask, and never type in a code you were sent [REQ-07]", func(t *testing.T) {
 		m := sample()
 		for _, part := range []string{m.Text, m.HTML} {
 			low := strings.ToLower(part)
-			if !strings.Contains(low, "15 minutes") || !strings.Contains(low, "did not ask") {
+			if !strings.Contains(low, "15 minutes") || !strings.Contains(strings.ReplaceAll(low, "&#39;", "'"), "didn't ask for this, ignore this email") || !strings.Contains(low, "if someone sends you a code to type in") {
 				t.Errorf("missing words in:\n%s", part)
 			}
 		}

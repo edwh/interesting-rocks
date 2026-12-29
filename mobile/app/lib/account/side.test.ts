@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { DEVICE_KEYS } from '@rocks/core/auth'
 import { TransportError } from '@rocks/core/ports'
 import { newReportId } from '@rocks/core/reports'
@@ -7,7 +7,7 @@ import type { SyncJob } from '@rocks/core/sync'
 import { DEVICE_ID_KEY } from '../adapters/storage/user'
 import { SyncRegistry } from '../sync/registry'
 import { DraftStore } from '../reports/drafts'
-import { AccountSide } from './side'
+import { AccountSide, REMOVALS_WAIT_MS } from './side'
 import { json, harness, settle, SERVER } from './testkit'
 import type { Harness } from './testkit'
 
@@ -16,7 +16,7 @@ const snap = (id: string) => ({ placeId: id, name: id, layer: 'rocks', lat5: 510
 /** Asks for a link, opens it "on another phone" (no bearer), and lets the poll find out. */
 async function signInAs(h: Harness, email: string): Promise<void> {
   await h.side.signIn.submit(email)
-  await h.auth.request({ method: 'POST', url: `${SERVER}v1/auth/approve`, body: JSON.stringify({ link: h.auth.linkIn() }), timeoutMs: 1000 })
+  await h.auth.request({ method: 'POST', url: `${SERVER}v1/auth/approve`, body: JSON.stringify({ link: h.auth.linkIn(), code: h.auth.codeOf(h.auth.linkIn()) }), timeoutMs: 1000 })
   h.fake.fakes.clock.advance(3000)
   await settle(h)
 }
@@ -122,7 +122,7 @@ describe('the account side', () => {
     await settle(h)
     await h.side.signIn.submit('me@example.org')
     await h.side.signIn.stopWaiting()
-    await h.auth.request({ method: 'POST', url: `${SERVER}v1/auth/approve`, body: JSON.stringify({ link: h.auth.linkIn() }), timeoutMs: 1000 })
+    await h.auth.request({ method: 'POST', url: `${SERVER}v1/auth/approve`, body: JSON.stringify({ link: h.auth.linkIn(), code: h.auth.codeOf(h.auth.linkIn()) }), timeoutMs: 1000 })
     expect(h.side.account()).toBeNull()
     h.fake.fakes.appLife.emitBackground()
     h.fake.fakes.appLife.emitForeground()
@@ -193,6 +193,48 @@ describe('the account side', () => {
     h.registry.trigger('manual')
     await settle(h)
     expect(h.wire.filter((w) => w === 'POST /v1/sync')).toEqual([])
+  })
+
+  it('AU-ACCOUNT-27b before signing out, a visit removal still queued is sent; one that cannot go is counted and kept for the account [REQ-07][REQ-14]', async () => {
+    const h = await harness()
+    await h.side.start()
+    await settle(h)
+    await signInAs(h, 'me@example.org')
+    const now = h.fake.fakes.clock.now()
+    await h.user.setVisited(snap('shared'), '2026-12-01', 'local', now)
+    await h.user.setVisited(snap('second'), '2026-12-01', 'local', now)
+    h.registry.trigger('manual')
+    await settle(h)
+    expect(h.model.rows().filter((r) => r.present).map((r) => r.placeId).sort()).toEqual(['second', 'shared'])
+    // removed, and the engine has not run yet: sending the removals takes it to the server
+    await h.user.clearVisited('shared', now + 1000)
+    expect(await h.side.sendRemovals()).toBe(0)
+    expect(h.model.rows().find((r) => r.placeId === 'shared')).toMatchObject({ present: false })
+    // no connection: the removal is counted, and stays queued for this account after signing out
+    let down = true
+    h.handlers.push(async (_r, path) => {
+      if (down && path === '/v1/sync') throw new TransportError('unreachable', 'no connection')
+      return undefined
+    })
+    await h.user.clearVisited('second', now + 2000)
+    expect(await h.side.sendRemovals()).toBe(1)
+    down = false
+    expect(await h.user.dirtyVisited(10)).toMatchObject([{ placeId: 'second', removed: 1, dirty: 1 }])
+    // a server that never answers holds the question back for REMOVALS_WAIT_MS and no longer
+    let answer: () => void = () => {}
+    h.handlers.push(async (_r, path) => {
+      if (path === '/v1/sync') await new Promise<void>((r) => (answer = r))
+      return undefined
+    })
+    vi.useFakeTimers()
+    try {
+      const asked = h.side.sendRemovals()
+      await vi.advanceTimersByTimeAsync(REMOVALS_WAIT_MS)
+      expect(await asked).toBe(1)
+    } finally {
+      vi.useRealTimers()
+    }
+    answer()
   })
 
   it('AU-ACCOUNT-28 a sign-out the server did not hear is kept and told again when the app is next in front [REQ-07]', async () => {

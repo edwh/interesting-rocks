@@ -45,6 +45,12 @@ export const useAccountStore = defineStore('account', () => {
   /** A sign-in link opened in this app is being approved ("Signing you in…"); the machine itself reports it as sending. */
   const linking = ref(false)
 
+  /**
+   * Why the last sign-in link opened here did nothing, when this phone was signed in already and stayed so (a LinkOutcome
+   * of core's SignInMachine). A signed-out phone has the same in the machine's own error state. The sign-in screen says it.
+   */
+  const linkProblem = ref<string | null>(null)
+
   let side: AccountSide | null = null
   let opened: (s: AccountSide) => void = () => undefined
   const attached = new Promise<AccountSide>((resolve) => {
@@ -89,19 +95,25 @@ export const useAccountStore = defineStore('account', () => {
   }
   /**
    * A sign-in link opened in this app (already parsed to its token). True when the server answered the link: this phone
-   * is signed in, or the link was no good (spent, expired, or another phone's). False when the server could not be asked
+   * is signed in, or the link was no good here (spent, expired, or another phone's). False when the server could not be asked
    * (no connection), so the same link is worth another try.
    */
   async function openLink(token: string): Promise<boolean> {
     linking.value = true
+    linkProblem.value = null
     try {
       const s = await whenReady()
-      await s.signIn.openLink(token)
-      const st = s.signIn.state()
-      return st.kind === 'done' || (st.kind === 'error' && (st.code === 'link_used_or_expired' || st.code === 'link_for_other_device'))
+      const outcome = await s.signIn.openLink(token)
+      const refused = outcome === 'link_used_or_expired' || outcome === 'link_for_other_device'
+      if (s.signIn.state().kind === 'done' && (refused || outcome === 'failed')) linkProblem.value = outcome
+      return refused || (outcome !== 'failed' && s.signIn.state().kind === 'done')
     } finally {
       linking.value = false
     }
+  }
+  /** Before signing out: sends queued removals and says how many are still waiting (decision I-79). */
+  async function sendRemovals(): Promise<number> {
+    return (await whenReady()).sendRemovals()
   }
   async function signOut(): Promise<void> {
     const s = await whenReady()
@@ -151,8 +163,8 @@ export const useAccountStore = defineStore('account', () => {
   }
 
   return {
-    configured, state, account, signedIn, canWrite, email, reviewer, ready, linking, photosOn, placesOn, commentsOn,
-    attach, whenReady, current, submit, stopWaiting, openLink, signOut,
+    configured, state, account, signedIn, canWrite, email, reviewer, ready, linking, linkProblem, photosOn, placesOn, commentsOn,
+    attach, whenReady, current, submit, stopWaiting, openLink, sendRemovals, signOut,
     devices, signOutDevice, downloadData, requestDeletion, deleteAccount,
     waitForSignInScreen, settleSignInRequests,
   }

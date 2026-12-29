@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
 	"interestingrocks/internal/places"
@@ -161,25 +162,30 @@ type movePayload struct {
 
 var setKey = map[string]string{"name": "name", "kind": "kind", "year": "year", "artist": "artist", "description": "about"}
 
-// Build applies the mapping of design 8.3 to corrections rows. Rows are grouped by (layer, place id) and read in
-// decided_at order, ties by id; changes are sorted by layer then id.
+// Build applies the mapping of design 8.3 to corrections rows. Rows are grouped by (layer, place id, source id) and
+// read in decided_at order, ties by id; changes are sorted by layer, id, then source id. A source id is the sender's
+// own, so rows that name different ones are never one change: one row's source cannot carry other people's
+// corrections to another record (security review F34, F243). The name is the rows' own when they agree, and all of
+// their names, in order, when they do not, so that apply-corrections.mjs warns that the name differs.
 func Build(rows []Row, exported time.Time, site string) (File, Summary, error) {
 	f := File{App: AppName, Site: site, Exported: exported.UTC().Format("2006-01-02T15:04:05.000Z"), Version: Version, Changes: []Change{}}
 	var sum Summary
-	groups := map[[2]string][]Row{}
+	groups := map[[3]string][]Row{}
 	for _, r := range rows {
-		k := [2]string{r.Layer, r.PlaceID}
+		k := [3]string{r.Layer, r.PlaceID, r.PlaceSrc}
 		groups[k] = append(groups[k], r)
 	}
-	keys := make([][2]string, 0, len(groups))
+	keys := make([][3]string, 0, len(groups))
 	for k := range groups {
 		keys = append(keys, k)
 	}
 	sort.Slice(keys, func(i, j int) bool {
-		if keys[i][0] != keys[j][0] {
-			return keys[i][0] < keys[j][0]
+		for n := range 3 {
+			if keys[i][n] != keys[j][n] {
+				return keys[i][n] < keys[j][n]
+			}
 		}
-		return keys[i][1] < keys[j][1]
+		return false
 	})
 	for _, k := range keys {
 		g := groups[k]
@@ -189,7 +195,7 @@ func Build(rows []Row, exported time.Time, site string) (File, Summary, error) {
 			}
 			return g[i].ID < g[j].ID
 		})
-		c := Change{ID: k[1], Layer: k[0], Name: g[len(g)-1].PlaceName, N: len(g)}
+		c := Change{ID: k[1], Layer: k[0], Name: groupName(g), Src: k[2], N: len(g)}
 		var goneState any // nil, a day string, or false
 		goneSeen := false
 		lastRule := ""       // "gone" or "access": the latest of the two
@@ -197,9 +203,6 @@ func Build(rows []Row, exported time.Time, site string) (File, Summary, error) {
 		accessValue := ""    // its value
 		var published []Note // note rows in order
 		for _, r := range g {
-			if r.PlaceSrc != "" {
-				c.Src = r.PlaceSrc
-			}
 			switch r.Kind {
 			case "move":
 				var p movePayload
@@ -258,10 +261,9 @@ func Build(rows []Row, exported time.Time, site string) (File, Summary, error) {
 				sum.Notes++
 			}
 		}
-		// A name change on a place whose id is its name's slug would change the id: left out (design 8.4).
-		if _, ok := c.Set["name"]; ok && reports.NameChangesID(c.ID, c.Name) {
-			delete(c.Set, "name")
-		}
+		// A name change on a place whose id is its name's slug would change the id (design 8.4). Whether it is so is
+		// decided by apply-corrections.mjs from the built record's name, never here from the name a sender typed
+		// (security review F269): the change is carried, and that script leaves it out and says so.
 		if len(c.Set) == 0 {
 			c.Set = nil
 		}
@@ -454,3 +456,17 @@ func Run(ctx context.Context, db *store.DB, now time.Time, o Options, stdout io.
 }
 
 var errDryRun = errors.New("dry run")
+
+// groupName is the name of a change: the rows' own when they agree, else each of their names once, in order, with " | "
+// between them.
+func groupName(g []Row) string {
+	var names []string
+	seen := map[string]bool{}
+	for _, r := range g {
+		if !seen[r.PlaceName] {
+			seen[r.PlaceName] = true
+			names = append(names, r.PlaceName)
+		}
+	}
+	return strings.Join(names, " | ")
+}

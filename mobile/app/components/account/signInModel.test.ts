@@ -52,11 +52,20 @@ describe('signInView', () => {
     expect(err('rate_limited', { retryAfterMs: 300000 }).error).toBe(tn('signin.err.rate', 5, { n: 5 }))
     expect(err('mail_failed').error).toBe(t('signin.err.mail'))
     expect(err('link_used_or_expired').error).toBe(t('signin.err.link_bad'))
-    expect(err('link_for_other_device').error).toBe(t('signin.err.link_bad'))
+    expect(err('link_for_other_device').error).toBe(t('signin.err.link_elsewhere'))
     expect(err('something_new').error).toBe(t('signin.err.generic'))
   })
 
   it('AU-SIGNIN-07 signed in shows the done screen with the address [REQ-07]', () => {
-    expect(view({ state: { kind: 'done', account: acct } })).toMatchObject({ mode: 'done', email: 'a@example.com' })
+    expect(view({ state: { kind: 'done', account: acct } })).toMatchObject({ mode: 'done', email: 'a@example.com', error: null })
+  })
+
+  it('AU-SIGNIN-08 a link refused while signed in is said on the done screen, which stays; the waiting screen has the code [REQ-07]', () => {
+    const done = { kind: 'done' as const, account: acct }
+    expect(view({ state: done, linking: true }).mode).toBe('signing')
+    expect(view({ state: done, linkProblem: 'link_for_other_device' })).toMatchObject({ mode: 'done', email: 'a@example.com', error: t('signin.err.link_elsewhere') })
+    const waiting = { kind: 'waiting' as const, email: 'me@example.org', request: 'r', expiresAt: '', startedAt: 0 }
+    expect(view({ state: { ...waiting, code: '0482' } }).code).toBe('0482')
+    expect(view({ state: waiting }).code).toBe('')
   })
 })

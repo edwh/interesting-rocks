@@ -353,6 +353,32 @@ func TestVisitShare(t *testing.T) {
 		mark("plaques-1201", false)
 		want("then taken off", 404)
 	})
+	t.Run("SV-VISIT-11 a visit shared under the place's old id, and taken off the list under that old id, takes the page down; marked again under either id, it comes back [REQ-09][REQ-22]", func(t *testing.T) {
+		h, d := setup(t)
+		path := "/visit/" + ask(h, d, "placeId", "old-plaque").Str("key") // stored under plaques-1201
+		at := h.Clock.Now().UnixMilli()
+		mark := func(place string, present bool) {
+			t.Helper()
+			at++
+			if r := h.Do("POST", "/v1/sync", d.Token, map[string]any{"items": []any{syncRow("visited", place, present, at)}}); r.Status != 200 {
+				t.Fatalf("%d %s", r.Status, r.Raw)
+			}
+		}
+		want := func(what string, status int) {
+			t.Helper()
+			for _, part := range []string{"", "/preview.jpg"} {
+				if st, _ := get(h, path+part); st != status {
+					t.Errorf("%s: %s%s is %d", what, path, part, st)
+				}
+			}
+		}
+		mark("old-plaque", true) // the phone's data still has the old id
+		want("marked under the old id", 200)
+		mark("old-plaque", false)
+		want("taken off under the old id", 404)
+		mark("plaques-1201", true)
+		want("marked again under the new id", 200)
+	})
 	t.Run("SV-VISIT-08 who may ask and for what: an account only, a place the pages know, a real day not to come, ids as the app makes them, twenty at once; a repeat costs no address [REQ-14][REQ-22]", func(t *testing.T) {
 		h, d := setup(t)
 		if r := ask(h, h.NewDevice()); r.Status != 401 && r.Status != 403 {

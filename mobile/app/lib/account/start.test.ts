@@ -52,7 +52,7 @@ describe('startAccount (stage B)', () => {
   it('AU-ACCOUNT-61 a mark made while signed in is sent without a tap; rows read again after a pull do not send another sync [REQ-08][REQ-09]', async () => {
     const { h, account, marks, side, flush } = await boot()
     await account.submit('me@example.org')
-    await h.auth.request({ method: 'POST', url: `${SERVER}v1/auth/approve`, body: JSON.stringify({ link: h.auth.linkIn() }), timeoutMs: 1000 })
+    await h.auth.request({ method: 'POST', url: `${SERVER}v1/auth/approve`, body: JSON.stringify({ link: h.auth.linkIn(), code: h.auth.codeOf(h.auth.linkIn()) }), timeoutMs: 1000 })
     h.fake.fakes.clock.advance(3000)
     await settle(h)
     await flush()

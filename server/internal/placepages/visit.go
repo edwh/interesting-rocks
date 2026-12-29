@@ -112,7 +112,9 @@ func (p *Pages) VisitVersion(pl Place, v Visit) string {
 // VisitPicture draws the preview of a shared visit: the person's photo, large, with whose visit it was beside it or, for a
 // photo wider than it is tall, over its foot. With no photo it is the place's own card. Errors as Picture.
 func (p *Pages) VisitPicture(ctx context.Context, pl Place, v Visit) ([]byte, string, error) {
-	return p.drawn(ctx, p.VisitVersion(pl, v), pl, v.Photo != nil, func(z *painter) error { return z.visit(ctx, pl, v, p.host) })
+	// The version is short, and a person chooses the words that go into it: the visit's own key in front keeps one made to
+	// come out the same as another page's from standing in for that page's picture.
+	return p.drawn(ctx, "visit "+v.Key+" "+p.VisitVersion(pl, v), pl, v.Photo != nil, func(z *painter) error { return z.visit(ctx, pl, v, p.host) })
 }
 
 // RenderNoVisit is the page for an address no visit is shared at.

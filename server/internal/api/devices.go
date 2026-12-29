@@ -20,7 +20,7 @@ func init() {
 	RegisterFeature("devices", func(s *Server) []Route {
 		return []Route{{
 			Pattern: "POST /v1/devices", Who: Anyone, BodyCap: 1 << 10,
-			Limits:  []Limit{{"dev_register_ip", ByIP}, {"dev_register_ip_hour", ByIP}, {"dev_register_all", ByAll}},
+			Limits:  []Limit{{"dev_register_ip", ByIP}, {"dev_register_ip_hour", ByIP}},
 			Handler: s.registerDevice,
 		}}
 	})
@@ -77,6 +77,11 @@ func (s *Server) registerDevice(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+	}
+	// Taken last, by a registration that would go through, so that nobody empties it with nonsense (I-81).
+	if ok, wait := s.Allow("dev_register_all", "all"); !ok {
+		s.WriteError(w, r, RateLimited(wait))
+		return
 	}
 	id, token, err := s.Accounts.Register(r.Context(), *b.Platform, *b.AppVersion, label)
 	if err != nil {

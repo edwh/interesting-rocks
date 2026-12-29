@@ -27,6 +27,7 @@ const (
 	MaxMoveM         = 5000                // the reviewer may move a place this far from where it was sent
 	AboutMax         = 1000                // the published description, in code points
 	OthersWithinM    = 150                 // other people's proposals shown around one
+	OthersShown      = 20                  // the most of them shown, the nearest
 )
 
 // Reasons are the reason codes of a rejection or a take-down (E43), in the order the review page offers them; the
@@ -64,8 +65,18 @@ const (
 		ORDER BY p.decided_at DESC, p.seq DESC LIMIT ?`
 	qHistory = `SELECT COALESCE(sum(state = 'accepted'), 0), COALESCE(sum(state = 'rejected'), 0), COALESCE(sum(state = 'pending'), 0),
 		(SELECT count(*) FROM reports WHERE user_id = ?), (SELECT created_at FROM users WHERE id = ?) FROM proposals WHERE user_id = ?`
-	qNear = `SELECT ` + cols + ` FROM proposals p WHERE p.state IN ('pending','accepted') AND p.seq <> ?
-		AND ((p.lat5 BETWEEN ? AND ? AND p.lon5 BETWEEN ? AND ?) OR (p.final_lat5 BETWEEN ? AND ? AND p.final_lon5 BETWEEN ? AND ?))`
+	// qNear reads the nearest OthersShown proposals around one, with only the columns the list shows (the note, the
+	// nearby list and the description are left out) and none of muted or sandbox senders, as the queue (security review
+	// F22). Arguments: seq, the box twice, then the point and the width of a hundred-thousandth of longitude in those of
+	// latitude, for the order; then the limit.
+	qNear = `SELECT ` + nearCols + ` FROM proposals p LEFT JOIN users u ON u.id = p.user_id
+		WHERE p.state IN ('pending','accepted') AND p.seq <> ? AND (u.id IS NULL OR (u.muted_at IS NULL AND u.sandbox = 0))
+		AND ((p.lat5 BETWEEN ? AND ? AND p.lon5 BETWEEN ? AND ?) OR (p.final_lat5 BETWEEN ? AND ? AND p.final_lon5 BETWEEN ? AND ?))
+		ORDER BY (coalesce(p.final_lat5, p.lat5) - ?) * (coalesce(p.final_lat5, p.lat5) - ?)
+		  + (coalesce(p.final_lon5, p.lon5) - ?) * (coalesce(p.final_lon5, p.lon5) - ?) * ? * ?, p.seq LIMIT ?`
+	nearCols = `p.seq, p.id, p.user_id, p.layer, p.name, NULL, p.lat5, p.lon5, p.method, p.acc_m, NULL, NULL, NULL,
+	p.seen_day, '', NULL, p.agreement, p.agreed_at, p.flags, p.state, NULL, p.final_layer, p.final_name,
+	p.final_lat5, p.final_lon5, NULL, p.created_at, p.decided_at, p.decided_by, p.exported_in, p.removed_in, NULL`
 	qRecentRejected = `SELECT ` + cols + ` FROM proposals p WHERE p.state = 'rejected' AND p.decided_by = ? AND p.decided_at >= ?
 		ORDER BY p.decided_at DESC, p.seq DESC LIMIT 50`
 )
@@ -176,13 +187,16 @@ type Other struct {
 	DistanceM, Bearing int
 }
 
-// Others are the pending and accepted proposals of any account within OthersWithinM of it, nearest first.
+// Others are the pending and accepted proposals within OthersWithinM of it, of accounts neither muted nor sandbox,
+// nearest first, at most OthersShown, without their notes, nearby lists or descriptions.
 func Others(ctx context.Context, q Querier, it Item, bearing func(a, b [2]float64) int) ([]Other, error) {
 	at := it.At()
 	dLat := OthersWithinM / 111000.0
-	dLon := dLat / math.Max(0.1, math.Cos(at[0]*math.Pi/180))
+	cos := math.Max(0.1, math.Cos(at[0]*math.Pi/180))
+	dLon := dLat / cos
 	la1, la2, lo1, lo2 := E5(at[0]-dLat), E5(at[0]+dLat), E5(at[1]-dLon), E5(at[1]+dLon)
-	items, err := ScanAll(q.QueryContext(ctx, qNear, it.Seq, la1, la2, lo1, lo2, la1, la2, lo1, lo2))
+	la, lo := E5(at[0]), E5(at[1])
+	items, err := ScanAll(q.QueryContext(ctx, qNear, it.Seq, la1, la2, lo1, lo2, la1, la2, lo1, lo2, la, la, lo, lo, cos, cos, OthersShown))
 	if err != nil {
 		return nil, fmt.Errorf("places: others: %w", err)
 	}

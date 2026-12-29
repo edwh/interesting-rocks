@@ -22,12 +22,12 @@ func init() {
 			return nil
 		}
 		return []Route{
-			{Pattern: "POST /v1/comments", Who: Account, Limits: []Limit{{"comment_user", ByAccount}}, Handler: s.writeComment},
+			{Pattern: "POST /v1/comments", Stores: true, Who: Account, Limits: []Limit{{"comment_user", ByAccount}}, Handler: s.writeComment},
 			{Pattern: "GET /v1/places/{placeId}/comments", Who: Device, Handler: s.placeComments},
 			{Pattern: "GET /v1/me/comments", Who: Account, Handler: s.myComments},
 			{Pattern: "DELETE /v1/comments/{id}", Who: Account, Handler: s.removeComment},
 			// flag_device is the one limiter of reports, photos and comments together (comments.md 4.4).
-			{Pattern: "POST /v1/comments/{key}/flags", Who: Device, BodyCap: 4 << 10, Limits: []Limit{{"flag_device", ByDevice}}, Handler: s.flagComment},
+			{Pattern: "POST /v1/comments/{key}/flags", Stores: true, Who: Device, BodyCap: 4 << 10, Limits: []Limit{{"flag_device", ByDevice}, {"flag_ip", ByIP}}, Handler: s.flagComment},
 		}
 	})
 	// The prune runs whatever COMMENTS_ENABLED says (finding P6 of the review of 10 December 2026), so rows and reports

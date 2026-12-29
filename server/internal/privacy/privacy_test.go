@@ -413,21 +413,36 @@ func TestDeletionRequests(t *testing.T) {
 		}
 	})
 
-	t.Run("SV-PRIV-14 TestDelete_OnlyNewestRequestValid: a new request makes the older code and link useless [REQ-14]", func(t *testing.T) {
-		db := openDB(t)
-		world(t, db, false)
-		old := newRequest(t, db, 1, t0)
-		newer := newRequest(t, db, 1, t0.Add(time.Minute))
-		if _, err := ConfirmLink(ctx, db, secret, old.Link, t0.Add(2*time.Minute)); !errors.Is(err, ErrLinkInvalid) {
-			t.Fatalf("old link: %v", err)
-		}
-		if old.Code != newer.Code {
-			if _, err := ConfirmCode(ctx, db, secret, 1, old.Code, t0.Add(2*time.Minute)); !errors.Is(err, ErrCodeInvalid) {
-				t.Fatalf("old code: %v", err)
+	t.Run("SV-PRIV-14 TestDelete_AnotherRequestCancelsNone: a stranger who types the address in the public form does not cancel the link or the code the owner has; three requests are open at most, and wrong codes count against all of them (I-81) [REQ-14]", func(t *testing.T) {
+		for _, by := range []string{"link", "code"} {
+			db := openDB(t)
+			world(t, db, false)
+			first := newRequest(t, db, 1, t0)
+			second := newRequest(t, db, 1, t0.Add(time.Minute))
+			newRequest(t, db, 1, t0.Add(2*time.Minute))
+			newRequest(t, db, 1, t0.Add(3*time.Minute))
+			if _, err := ConfirmLink(ctx, db, secret, first.Link, t0.Add(4*time.Minute)); !errors.Is(err, ErrLinkInvalid) {
+				t.Fatalf("the oldest of four: %v", err)
+			}
+			var err error
+			if by == "link" {
+				_, err = ConfirmLink(ctx, db, secret, second.Link, t0.Add(4*time.Minute))
+			} else {
+				_, err = ConfirmCode(ctx, db, secret, 1, second.Code, t0.Add(4*time.Minute))
+			}
+			if err != nil {
+				t.Fatalf("the owner's %s after two more requests: %v", by, err)
 			}
 		}
-		if _, err := ConfirmLink(ctx, db, secret, newer.Link, t0.Add(2*time.Minute)); err != nil {
-			t.Fatalf("newest link: %v", err)
+		db := openDB(t)
+		world(t, db, false)
+		newRequest(t, db, 1, t0)
+		req := newRequest(t, db, 1, t0)
+		for range 5 {
+			ConfirmCode(ctx, db, secret, 1, "abc", t0)
+		}
+		if _, err := ConfirmLink(ctx, db, secret, req.Link, t0); !errors.Is(err, ErrLinkInvalid) {
+			t.Fatalf("after five wrong codes: %v", err)
 		}
 	})
 

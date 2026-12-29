@@ -22,9 +22,9 @@ func init() {
 			{Pattern: "GET /v1/status/changes", Who: Device, Handler: s.statusChanges},
 		}
 	})
-	// Account deletion: the places the account's reports covered are recomputed after the commit (design 7.3).
-	privacy.OnPlacesChanged("status", func(ctx context.Context, db *store.DB, now time.Time, places []string) error {
-		return status.Recompute(ctx, db, now, places...)
+	// Account deletion marks the places of the account's reports due in its own transaction (privacy.DeleteAccountTx).
+	privacy.OnPlacesChanged("status", func(ctx context.Context, db *store.DB, now time.Time, _ []string) error {
+		return status.Settle(ctx, db, now)
 	})
 	// The sweeps of design 7.3 (removal markers are pruned by the retention step, package prune). The maturity sweep
 	// runs at the top of every hour; the daily prune runs it too, which catches up after the server was stopped
@@ -33,14 +33,15 @@ func init() {
 	RegisterHourly("maturity", func(ctx context.Context, s *Server) error {
 		matured, err := status.MaturitySweep(ctx, s.DB, s.Clock.Now())
 		s.log.Info("hourly", "job", "maturity", "matured", matured)
-		return err
+		return errors.Join(err, status.Settle(ctx, s.DB, s.Clock.Now()))
 	})
 	RegisterPrune("status", func(ctx context.Context, s *Server) error {
 		now := s.Clock.Now()
 		matured, err1 := status.MaturitySweep(ctx, s.DB, now)
 		windowed, err2 := status.WindowSweep(ctx, s.DB, now)
-		s.log.Info("pruned", "step", "status", "matured", matured, "windowed", windowed)
-		return errors.Join(err1, err2)
+		published, err3 := status.Publish(ctx, s.DB, now)
+		s.log.Info("pruned", "step", "status", "matured", matured, "windowed", windowed, "published", published)
+		return errors.Join(err1, err2, err3)
 	})
 }
 

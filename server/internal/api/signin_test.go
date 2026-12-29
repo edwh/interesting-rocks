@@ -35,9 +35,10 @@ func start(h *testutil.Harness, d testutil.Device, email string, mods ...testuti
 	return post(h, "/v1/auth/start", d.Token, map[string]string{"email": email}, mods...)
 }
 
+// approve opens a link with a bearer or none, and types the code of the phone that asked, as a person with both in hand does.
 func approve(h *testutil.Harness, link, bearer string) *testutil.Response {
 	h.T.Helper()
-	return post(h, "/v1/auth/approve", bearer, map[string]string{"link": link})
+	return post(h, "/v1/auth/approve", bearer, map[string]string{"link": link, "code": h.CodeOf(link)})
 }
 
 func meOf(h *testutil.Harness, d testutil.Device) map[string]any {
@@ -159,7 +160,7 @@ func TestSignIn_StartAnswerIdenticalForKnownAndUnknown(t *testing.T) {
 }
 
 func TestSignIn_MailContent(t *testing.T) {
-	t.Run("SV-AUTH-04 S-04 the mail has a plain part and an HTML part with the link, a constant subject, a lower-cased recipient and the words 15 minutes and did not ask [REQ-07]", func(t *testing.T) {
+	t.Run("SV-AUTH-04 S-04 the mail has a plain part and an HTML part with the link, a constant subject, a lower-cased recipient the words 15 minutes, and what to do when you did not ask or are sent a code [REQ-07]", func(t *testing.T) {
 		h := testutil.New(t)
 		d := h.NewDevice()
 		_, link := h.StartSignIn(d, " Person@Example.org ")
@@ -173,7 +174,7 @@ func TestSignIn_MailContent(t *testing.T) {
 		}
 		for _, part := range []string{m.Text, m.HTML} {
 			low := strings.ToLower(part)
-			if !strings.Contains(low, "15 minutes") || !strings.Contains(low, "did not ask") {
+			if !strings.Contains(low, "15 minutes") || !strings.Contains(low, "t ask for this, ignore this email") || !strings.Contains(low, "if someone sends you a code to type in") {
 				t.Errorf("missing words in %q", part)
 			}
 		}
@@ -346,8 +347,17 @@ func TestMailCeiling_SignInFloodDoesNotBlockDeletionOrReview(t *testing.T) {
 				t.Fatalf("flood %d: %d %s", i, r.Status, r.Raw)
 			}
 		}
-		if sent != 6 {
-			t.Fatalf("%d flood sign-ins were mailed, want 6 (8 of the ceiling of 10, less the 2 before)", sent)
+		if sent != 4 {
+			t.Fatalf("%d flood sign-ins were mailed, want 4 (sign-in's 8 of the ceiling of 10, less the quarter kept back from devices not a day old, less the 2 before)", sent)
+		}
+		if !strings.Contains(h.Logs.String(), "sign-in mail held back") {
+			t.Error("the owner's log does not say that sign-in mail is held back")
+		}
+		h.MustExec("UPDATE devices SET created_at = created_at - 90000 WHERE id = ?", victim.ID)
+		for range 2 {
+			if r := start(h, victim, alice); r.Status != 200 {
+				t.Fatalf("a device that has been here a day, in the flood: %d %s", r.Status, r.Raw)
+			}
 		}
 		before := h.Mail.Count()
 		if r := h.Do("POST", "/v1/me/deletion", victim.Token, nil); r.Status != 200 {
@@ -443,7 +453,7 @@ func TestSignIn_Withdrawal(t *testing.T) {
 		}
 	})
 
-	t.Run("SV-AUTH-12 S-12 at most five waiting links per device and per address, the sixth withdraws the oldest [REQ-07]", func(t *testing.T) {
+	t.Run("SV-AUTH-12 S-12 at most five waiting links per device, the sixth withdraws the oldest, and other devices asking for the same address withdraw none (I-81) [REQ-07]", func(t *testing.T) {
 		h := testutil.New(t)
 		d := h.NewDevice()
 		var links []string
@@ -458,7 +468,7 @@ func TestSignIn_Withdrawal(t *testing.T) {
 		if r := approve(h, links[5], ""); r.Status != 200 {
 			t.Fatalf("the newest: %d %s", r.Status, r.Raw)
 		}
-		// Per address across devices: three devices ask twice each.
+		// Three devices ask twice each for one address: every link still works.
 		h = testutil.New(t, testutil.Unlimited())
 		ds := []testutil.Device{h.NewDevice(), h.NewDevice(), h.NewDevice()}
 		links = nil
@@ -469,11 +479,8 @@ func TestSignIn_Withdrawal(t *testing.T) {
 				h.Clock.Advance(time.Second)
 			}
 		}
-		if r := approve(h, links[0], ""); r.Status != 400 {
-			t.Fatalf("the address's oldest of six: %d", r.Status)
-		}
-		if r := approve(h, links[1], ""); r.Status != 200 {
-			t.Fatalf("the second: %d %s", r.Status, r.Raw)
+		if r := approve(h, links[0], ""); r.Status != 200 {
+			t.Fatalf("the address's oldest of six: %d %s", r.Status, r.Raw)
 		}
 	})
 }
@@ -570,8 +577,8 @@ func TestSignIn_FailedCompletionIsUndone(t *testing.T) {
 		if n := h.SQLInt("SELECT count(*) FROM users"); n != 0 {
 			t.Fatalf("%d users were left behind", n)
 		}
-		page := h.Do("POST", "/signin", "", nil, testutil.Form("t="+url.QueryEscape(link)))
-		if page.Status != 500 || strings.Contains(string(page.Raw), "You are signed in") {
+		page := h.Do("POST", "/signin", "", nil, testutil.Form("t="+url.QueryEscape(link)+"&code="+h.CodeOf(link)))
+		if page.Status != 500 || strings.Contains(string(page.Raw), "is signed in now") {
 			t.Fatalf("the page after a fault: %d %s", page.Status, page.Raw)
 		}
 		fail.Store(false)
@@ -620,7 +627,7 @@ func TestSignIn_ConcurrentApproveExactlyOne(t *testing.T) {
 			from := testutil.Remote(fmt.Sprintf("198.51.100.%d:4000", 10+i))
 			go func() {
 				defer wg.Done()
-				r := h.Do("POST", "/v1/auth/approve", "", map[string]string{"link": link}, from)
+				r := h.Do("POST", "/v1/auth/approve", "", map[string]string{"link": link, "code": h.CodeOf(link)}, from)
 				switch {
 				case r.Status == 200:
 					ok.Add(1)
@@ -639,7 +646,7 @@ func TestSignIn_ConcurrentApproveExactlyOne(t *testing.T) {
 }
 
 func TestSignIn_LinkOpenedOnAnotherDevice(t *testing.T) {
-	t.Run("SV-AUTH-18 S-18 with the asker's bearer signedIn is true; with another device's bearer or none the asker is signed in and the answer says signedIn false [REQ-07]", func(t *testing.T) {
+	t.Run("SV-AUTH-18 S-18 with the asker's bearer signedIn is true; with the asker's code and another device's bearer, or none, the asker is signed in and the answer says signedIn false [REQ-07]", func(t *testing.T) {
 		h := testutil.New(t)
 		a, b := h.NewDevice(), h.NewDevice()
 		_, l1 := h.StartSignIn(a, alice)
@@ -722,7 +729,7 @@ func TestSignIn_GetAndHeadNeverApprove(t *testing.T) {
 		if norm(get, link) != norm(bad, strings.Repeat("B", 43)) {
 			t.Fatal("the page differs between a valid and a bad link")
 		}
-		if !strings.Contains(string(get.Raw), `<form method="post" action="/signin">`) || !strings.Contains(string(get.Raw), "Sign in on my phone") {
+		if !strings.Contains(string(get.Raw), `<form method="post" action="/signin">`) || !strings.Contains(string(get.Raw), `name="code"`) {
 			t.Fatalf("the page has no form with a button: %s", get.Raw)
 		}
 		if signedIn(h, d) {
@@ -739,12 +746,12 @@ func TestSignIn_GetAndHeadNeverApprove(t *testing.T) {
 }
 
 func TestSignIn_PagePostApproves(t *testing.T) {
-	t.Run("SV-AUTH-21 S-21 POST /signin with a valid t approves and shows the success page; a bad t shows the generic page with status 400 [REQ-07]", func(t *testing.T) {
+	t.Run("SV-AUTH-21 S-21 POST /signin with a valid t and the code approves and shows the success page; a bad t shows the generic page with status 400 [REQ-07]", func(t *testing.T) {
 		h := testutil.New(t)
 		d := h.NewDevice()
 		_, link := h.StartSignIn(d, alice)
-		r := h.Do("POST", "/signin", "", nil, testutil.Form("t="+url.QueryEscape(link)))
-		if r.Status != 200 || !strings.Contains(string(r.Raw), "You are signed in. You can go back to the app now.") {
+		r := h.Do("POST", "/signin", "", nil, testutil.Form("t="+url.QueryEscape(link)+"&code="+h.CodeOf(link)))
+		if r.Status != 200 || !strings.Contains(string(r.Raw), "Your phone is signed in now, so you can go back to the app.") {
 			t.Fatalf("%d %s", r.Status, r.Raw)
 		}
 		if !signedIn(h, d) {
@@ -1242,7 +1249,7 @@ func TestRoutes_GetNeverChangesState(t *testing.T) {
 		d := h.NewDevice()
 		request, link := h.StartSignIn(d, alice)
 		h.Clock.Advance(time.Minute)
-		h.Do("POST", "/v1/auth/approve", "", map[string]string{"link": link})
+		h.Do("POST", "/v1/auth/approve", d.Token, map[string]string{"link": link})
 		h.Clock.Advance(48 * time.Hour)               // so touching last_seen_day would be the only legitimate difference
 		_, spare := h.StartSignIn(h.NewDevice(), bob) // a valid, unopened link
 		skip := map[string][]string{"devices": {"last_seen_day"}}

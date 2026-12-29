@@ -63,6 +63,8 @@ function shapeOk(v: unknown, kind: string): boolean {
   if (kind === 'string') return typeof v === 'string' && v.length > 0
   if (kind === 'int') return typeof v === 'number' && Number.isInteger(v)
   if (kind === 'rfc3339') return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(v)
+  const digits = /^digits:(\d+)$/.exec(kind)
+  if (digits) return typeof v === 'string' && new RegExp(`^\\d{${digits[1]}}$`).test(v)
   const m = /^base64url:(\d+)$/.exec(kind)
   return m !== null && typeof v === 'string' && new RegExp(`^[A-Za-z0-9_-]{${m[1]}}$`).test(v)
 }

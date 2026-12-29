@@ -20,7 +20,7 @@ import (
 // SD-3: requests whose body never arrives must not take every in-flight slot.
 
 func TestInflight_SlowBodiesFromOneAddress(t *testing.T) {
-	t.Run("SV-API-25 SD-3 40 half-sent POSTs from one address hold at most a quarter of MAX_INFLIGHT: another address still gets every route [REQ-07][REQ-14]", func(t *testing.T) {
+	t.Run("SV-API-25 SD-3 40 half-sent POSTs from one address hold only its share of the places for bodies still arriving, and no place for work: everyone, the sender too, still gets every route [REQ-07][REQ-14]", func(t *testing.T) {
 		h := testutil.New(t, testutil.Unlimited()) // the route limits would refuse some at once; this is about slots
 		handler := h.Server.Handler()
 		const n = 40
@@ -47,10 +47,9 @@ func TestInflight_SlowBodiesFromOneAddress(t *testing.T) {
 				statusMu.Unlock()
 			}()
 		}
-		// A bounded wait until every request beyond the address's share (8 of the default 32) has been answered
-		// busy and the share is held by bodies that never come. Before the fix only 8 were answered, and the 32
-		// held every slot of the server.
-		share := h.Cfg.MaxInflight / 4
+		// A bounded wait until every request beyond the address's share has been answered busy and the share is held by
+		// bodies that never come.
+		share := 4 * h.Cfg.MaxInflight / 8
 		deadline := time.Now().Add(10 * time.Second)
 		for answered.Load() < int32(n-share) {
 			if time.Now().After(deadline) {
@@ -60,8 +59,8 @@ func TestInflight_SlowBodiesFromOneAddress(t *testing.T) {
 			}
 			time.Sleep(time.Millisecond)
 		}
-		if r := h.Do("GET", "/v1/health", "", nil, testutil.Remote("203.0.113.50:4001")); r.Status != 503 {
-			t.Fatalf("the slow sender's own next request: %d, want 503 busy", r.Status)
+		if r := h.Do("GET", "/v1/health", "", nil, testutil.Remote("203.0.113.50:4001")); r.Status != 200 {
+			t.Fatalf("the slow sender's own next request with no body: %d", r.Status)
 		}
 		for _, path := range []string{"/v1/health", "/privacy", "/"} {
 			if r := h.Do("GET", path, "", nil, testutil.Remote("198.51.100.7:5000")); r.Status != 200 {

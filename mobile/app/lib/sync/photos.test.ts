@@ -47,6 +47,7 @@ async function make(o: { redraw?: RedrawFn } = {}) {
       baseUrl: () => SERVER,
       token: async () => 'tok-1',
       enabled: () => state.on,
+      confirmEnabled: async () => !server.switchedOff,
       onDisabled: () => {
         state.on = false
         state.disabled++
@@ -351,6 +352,43 @@ describe('the photo outbox (photos.md section 3)', () => {
     await after.remove(gone)
     await after.sendDue()
     expect((await h.user.getMyPhoto(gone))!.state).toBe('removed')
+  })
+
+  it('AU-PHOTO-14 a removal answered 404 while photos are switched off is kept, not taken as done, and goes once they are back on [REQ-22][REQ-14]', async () => {
+    const h = await make()
+    const id = await addPhoto(h)
+    await h.outbox.sendDue()
+    await h.outbox.remove(id)
+    h.server.switchedOff = true // the phone has not heard yet: it still thinks photos are on
+    await h.outbox.sendDue()
+    expect((await h.user.getMyPhoto(id))!.state).toBe('removing')
+    expect(h.state).toMatchObject({ on: false, disabled: 1 })
+    expect(h.server.stored.get(id)!.state).not.toBe('removed')
+    // the server cannot be asked whether photos are on: still kept
+    h.state.on = true
+    const unsure = h.build()
+    ;(unsure as unknown as { d: { confirmEnabled: () => Promise<boolean> } }).d.confirmEnabled = async () => {
+      throw new ServerError({ kind: 'unreachable', action: 'backoff', retryable: true, detail: 'x' })
+    }
+    expect((await failure(unsure.sendDue())).kind).toBe('unreachable')
+    expect((await h.user.getMyPhoto(id))!.state).toBe('removing')
+    // photos are back on: the removal goes and the server holds it as removed
+    h.server.switchedOff = false
+    expect((await h.outbox.sendDue()).removed).toBe(1)
+    expect(h.server.stored.get(id)!.state).toBe('removed')
+    expect((await h.user.getMyPhoto(id))!.state).toBe('removed')
+  })
+
+  it('AU-PHOTO-15 a waiting photo whose upload keeps failing does not hold back a queued removal [REQ-22][REQ-14]', async () => {
+    const h = await make()
+    const old = await addPhoto(h, {}, 1)
+    await h.outbox.sendDue()
+    await h.outbox.remove(old)
+    await addPhoto(h, {}, 2)
+    h.upload.scripted.push({ status: 503, headers: { 'retry-after': '30' }, text: JSON.stringify({ error: 'busy' }) })
+    expect((await failure(h.outbox.sendDue())).retryable).toBe(true)
+    expect(h.server.stored.get(old)!.state).toBe('removed')
+    expect((await h.user.getMyPhoto(old))!.state).toBe('removed')
   })
 
   it('AU-PHOTO-03 a photo removed while it was going stays removed: the answer keeps it removing and the removal follows [REQ-22]', async () => {

@@ -218,7 +218,7 @@ Rules for the whole flow (the state machine and its numbered edge cases are in `
 | Id | Decision |
 |---|---|
 | D-API-11 | The emailed link is `<PUBLIC_URL>/signin?t=<link>`; `<link>` is 43 base64url characters (32 random bytes). Only its SHA-256 is stored. |
-| D-API-12 | Approving a link signs in **the device that asked**, at once, in one database transaction, wherever the link was opened. The poll only reads the result. |
+| D-API-12 | Approving a link signs in **the device that asked**, at once, in one database transaction. Opened on that device (its own bearer comes with the call) the link is enough. Opened anywhere else it also needs the **code** that device shows; without it nobody is signed in and the link stays unused (decision I-78). Every app version is held to this. The poll only reads the result. |
 | D-API-13 | A GET never changes state. Opening the link in a browser shows a page with a button; the button POSTs. |
 | D-API-14 | A link works once and for 15 minutes. A request lasts 15 minutes. |
 | D-API-15 | Answers never show whether an address has an account. |
@@ -264,10 +264,11 @@ altered beyond case and trimming (no `+tag` or dot stripping). Anything else is 
 Response 200 (identical for every valid address, known or not):
 
 ```json
-{ "request": "Zk2n0wQ8c5Jt7LfV3bYh1pRa", "expiresAt": "2026-12-08T10:30:00Z", "pollAfterMs": 3000 }
+{ "request": "Zk2n0wQ8c5Jt7LfV3bYh1pRa", "code": "4821", "expiresAt": "2026-12-08T10:30:00Z", "pollAfterMs": 3000 }
 ```
 
-`request` is 24 base64url characters. Limits: per address bucket of 2 refilling 1 per 30 s, and 6 per hour; per client address
+`request` is 24 base64url characters. `code` is 4 digits for the asking device's screen: the same each time that device asks for
+that address, never in the mail, never in a poll. Limits: per address bucket of 2 refilling 1 per 30 s, and 6 per hour; per client address
 bucket of 10 refilling 1 per 3 minutes, and 20 per hour; per device 10 per hour; 300 emails per hour overall. A refusal is 429
 with `Retry-After`; the text never mentions accounts. Mail could not be handed over: 502 `mail_failed` (the request row stays and
 expires; nothing is echoed). Withdrawal: starting with a different address withdraws this device's unopened links to other
@@ -301,14 +302,19 @@ wait so an old wait cannot overwrite a newer one (client rule, owned by the app 
 No authentication needed. Body cap 4 KB. Limit: 30 per minute per client address (bucket 30, refill 0.5 per second).
 
 ```json
-{ "link": "dGhpcy1pcy1ub3QtYS1yZWFsLWxpbmstanVzdC1hbi1leGFtcGxl" }
+{ "link": "dGhpcy1pcy1ub3QtYS1yZWFsLWxpbmstanVzdC1hbi1leGFtcGxl", "code": "4821" }
 ```
 
+`code` (optional; spaces in it are ignored) is what the device that asked shows. It is needed unless the request carries that
+device's own bearer.
+
 Response 200 `{ "ok": true, "signedIn": false }`. `signedIn` is true only when the request carried the bearer of the device that asked
-(so the app can skip a poll). A request with another device's bearer, or none, signs in the asker and answers `signedIn: false`.
+(so the app can skip a poll). With another device's bearer, or none, and the right code, the asker is signed in and the answer is
+`signedIn: false`. With no code: 400 `link_invalid` with `reason: "other_device"`; nothing has changed and the link still works. With a
+wrong code: the same with `reason: "wrong_code"`; the fifth wrong code withdraws the link and is answered as any bad link.
 Unknown, expired, withdrawn, used: 400 `link_invalid`, same message in every case. If signing the asker in fails, the approval is
 rolled back, the answer is 500, and the same link can be tried again. The browser page uses `POST /signin` (section 16), which calls
-the same function. Tests: rules S-13 to S-24.
+the same function. Tests: rules S-13 to S-24 and S-42 to S-44.
 
 ### 5.5 E07 `POST /v1/auth/signout`
 
@@ -347,7 +353,7 @@ account's changes. It is safe to repeat. It works after weeks offline and with t
 | D-API-24 | The server gives every stored change a number `seq` from one counter. The cursor is `"<syncId>.<seq>"`. A cursor from another account is 409 `cursor_mismatch`; the client then keeps its local rows, clears its cursor and pulls everything. |
 | D-API-25 | The response always includes every change after the cursor, the caller's own accepted rows too; applying a row is idempotent by `(at, device)`. |
 | D-API-26 | A row with `at` more than 24 hours after the server's clock is rejected (`at_in_future`). The client should keep the difference between `serverNowMs` and its own clock and add it to new `at` values when it exceeds 5 minutes. |
-| D-API-27 | An account holds at most 50,000 rows (all kinds, tombstones included). A push that would add more is 409 `sync_full`: the rows of that push that fit (updates of rows that exist, and new rows up to the cap) are applied, the rest are not, and nothing is pulled. |
+| D-API-27 | An account holds at most 10,000 rows (all kinds, tombstones included). A push that would add more is 409 `sync_full`: the rows of that push that fit (updates of rows that exist, and new rows up to the cap) are applied, the rest are not, and nothing is pulled. |
 
 Request:
 
@@ -395,7 +401,10 @@ Response 200:
 ```
 
 `reason` values for `rejected`: `bad_place_id`, `bad_layer`, `bad_day`, `bad_pos`, `bad_at`, `at_in_future`, `bad_kind`, `bad_name`. A rejected row is
-permanent (the client drops it from its queue and logs it); the other rows of the request are still applied. If `more` is true
+permanent (the client drops it from its queue and logs it), except `at_in_future`: that row is stamped again with the server's
+time (`serverNowMs`) and sent once more in the same run, so a removal from a phone whose clock is a day ahead is not lost
+(decision I-79). The client also adds its stored clock difference to every new `at`, and never stamps a removal before the
+mark it replaces. The other rows of the request are still applied. If `more` is true
 the client repeats with the returned `cursor` and `items: []` until `more` is false. The client stores `cursor` only after it
 has applied every returned row. Errors: 400, 401, 403 `not_signed_in`, 409 `cursor_mismatch`, 409 `sync_full`, 413, 429.
 
@@ -821,19 +830,27 @@ HTML review pages (section 16) use the same functions. The reviewer never sees a
 ### 13.1 E22 `GET /v1/review/queue?cursor=&limit=&kind=`
 
 `limit` 1 to 100, default 50; `kind` is one of the part names without index (`position`, `gone`, `access`, `detail`, `note`). Order and the 300-item window are in
-`design/server.md` section 8. `next` is the cursor of the next page: the sort key of the last item shown (corroboration, kind order,
+`design/server.md` section 8. `next` is the cursor of the next page: the sort key of the last item shown (tier, corroboration, kind order,
 created time, report number and part, joined by dots), so a page never repeats or skips an item when decisions change the queue
 between pages; a cursor the server did not give is 400.
 
 Every item carries `item`, the stored report's server number as text. Report ids are chosen by the phone and unique per account only,
 so two accounts can send the same id; `item` says which stored report the part belongs to (review round 2, SL-02).
 
+`placeName`, `layer`, `payload.from`, `payload.movedM` and `fix` are our own place's when the server has the places database
+(`PLACE_PAGES_DB`), and `placeCheck` says what it found: `checked` (the database was asked), `known` (it has the id), our `name`,
+`layer`, `src` and `pos`, `warnings` (any of `unknown`, `name`, `layer`, `pos`, `src`: what the phone sent that differs) and `offM` (how
+far the phone's pin is from ours, with `pos`). Without the database `checked` is false and the values are the phone's (decision I-80).
+`corroboratedBy` counts other accounts at least 48 hours old, or reviewers, whose part names the same layer, place id and source id.
+
 ```json
 { "items": [
    { "item": "4127", "reportId": "0193f0c2-7b1e-7c3a-9d4e-5a1b2c3d4e5f", "part": "position", "placeId": "plaques-1201", "layer": "plaques",
      "placeName": "Blue plaque, Ada Lovelace", "day": "2026-12-08", "author": "a1b2c3", "presence": { "band": "at", "distanceM": 25, "accuracyM": 10 },
      "payload": { "from": [51.5073, -0.1276], "to": [51.50741, -0.12771], "movedM": 14, "method": "gps" },
-     "corroboratedBy": 1, "flags": [], "createdDay": "2026-12-08" } ],
+     "corroboratedBy": 1, "flags": [], "createdDay": "2026-12-08",
+     "placeCheck": { "checked": true, "known": true, "name": "Blue plaque, Ada Lovelace", "layer": "plaques", "src": "openplaques 1201",
+       "pos": [51.5073, -0.1276], "warnings": [] } } ],
   "next": null, "pending": 37, "waiting": 0 }
 ```
 
@@ -1021,7 +1038,7 @@ the order of the checks) and `core/fixtures/photos/images/` (pictures).
 In order: the record is checked before the file is read. A photo of the account with the same `id` is answered at once, before
 the file is read (D-API-35): 200 with the stored item when the `sha256` is the same, 409 `id_conflict` otherwise. Then the server
 takes a receiving slot (8 in the server and 1 per account; else 503 `busy`, Retry-After 30); applies the limits below; checks its
-disk budget (all copies plus 88 MB, the room of eight files being received and their copies, under `PHOTO_BUDGET_MB`, and
+disk budget (all copies plus 176 MB, the room of sixteen files being received and their copies, under `PHOTO_BUDGET_MB`, and
 `PHOTO_MIN_FREE_MB` free, else 503 `photos_full`, Retry-After 21600, nothing written); and only then receives the file into a
 temporary file. Once the whole file has arrived and matches the record, it waits its turn for one of `MAX_PHOTO_UPLOADS` slots (2)
 in which the picture is checked, decoded (one at a time in the server), made into its copies and stored; so a client that sends
@@ -1138,7 +1155,8 @@ to 100, default 50; `next` is the cursor of the next page (`null` on the last); 
 
 ```json
 { "photos": [ { "key": "Jm3x9Qe2kTzA1bC4dE5fGh", "author": "a1b2c3", "credit": "Ada L.",
-                "place": { "id": "plaques-1201", "layer": "plaques", "name": "Blue plaque, Ada Lovelace", "pos": [51.5073, -0.1276] },
+                "place": { "id": "plaques-1201", "layer": "plaques", "name": "Blue plaque, Ada Lovelace", "pos": [51.5073, -0.1276],
+                           "checked": true, "known": true, "warnings": [] },
                 "report": "0193f0c2-…", "visit": "found", "takenDay": "2026-12-08", "source": "camera", "createdDay": "2026-12-08",
                 "pos": { "lat": 51.50744, "lon": -0.12772, "accuracyM": 8, "from": "phone", "distanceM": 18, "bearing": 332 },
                 "w": 2048, "h": 1365, "hidden": false, "image": "/review/photos/Jm3x9Qe2kTzA1bC4dE5fGh/d" } ],
@@ -1147,7 +1165,9 @@ to 100, default 50; `next` is the cursor of the next page (`null` on the last); 
 
 `author` is the review handle (section 13); `visit` is the outcome of the visit log the photo names when that report is stored
 and active, else `null`; `pos` is `null` when none came, and otherwise carries the distance (whole metres) and initial bearing
-(whole degrees) from `place.pos`, as a report's `fix` in E22; `image` is the copy under a review browser session (18.10), not
+(whole degrees) from `place.pos`, as a report's `fix` in E22. `place` is our own place's name, layer and pin when the server has
+the places database, with `checked`, `known` and `warnings` as E22's `placeCheck` and, when there is a warning, `sent` (`name`, `layer`,
+`pos` as the phone sent them); without it `checked` is false and the values are the phone's (decision I-80); `image` is the copy under a review browser session (18.10), not
 reachable with a bearer.
 
 `GET /v1/review/flags`: accepted photos with open reports, grouped by photo, the longest waiting first, at most 100: the item
@@ -1360,7 +1380,8 @@ answer; its `about` holds the order of the checks and every rule), read by both 
 
 ```json
 { "v": 1, "id": "01a2554f-7380-7c1d-8e2f-3a4b5c6d7e8f",
-  "place": { "id": "goldsworthy-12", "layer": "goldsworthy", "name": "Sheepfold at Rydal", "pos": [54.45123, -2.99871] },
+  "place": { "id": "goldsworthy-12", "layer": "goldsworthy", "name": "Sheepfold at Rydal", "pos": [54.45123, -2.99871],
+                             "checked": false, "known": false, "warnings": [] },
   "day": "2026-12-08", "text": "The fold is in good repair. Park in the lay-by and follow the wall uphill for ten minutes.",
   "credit": "Jo Bloggs", "licence": "CC-BY-SA-4.0", "agreement": { "version": 1, "atMs": 1796727000000 } }
 ```
@@ -1460,7 +1481,7 @@ is 400; `pending` counts the whole queue.
   "next": null, "pending": 1 }
 ```
 
-`author` is the review handle (section 13), never E46's; `place.pos` is the pin as the writer's phone showed it; `flags` names a
+`author` is the review handle (section 13), never E46's; `place` is as E36's (our own place's when the server has the places database, decision I-80); `flags` names a
 web address, an email address or a phone number found in the text (`url`, `email`, `phone`). The reported list,
 `GET /v1/review/comment-flags`: accepted comments with open reports, one entry a comment, the longest waiting first, at most 100,
 `{ "comments": [ <the item above> + { "devices": 3, "reasons": ["offensive", "private"], "notes": ["…"], "firstDay": "2026-12-08",
@@ -1579,6 +1600,13 @@ the sections above. `design/server.md`, "As built", has the reasons on the serve
 - **E05 `POST /v1/auth/start`**: besides the limits of section 5, 429 `rate_limited` once sign-in mail has used
   `RATE_MAIL_SIGNIN_SHARE` (80) per cent of the hourly mail ceiling (decisions.md I-19). Retry-After is the time
   until the hour's oldest sign-in mail is an hour old.
+- **Limits since 29 December 2026 (decisions.md I-81)**: E05 allows six links an hour for one address by one device and by
+  one network, and 20 by everyone, and an old link is withdrawn only by the device that asked for it. E10, E11, E17, the
+  routes that share a visit, propose a place, comment or report an item answer 503 `busy` while the server's disk has less
+  than `MIN_FREE_MB` free, and E10 also while too many syncs are under way: try again after Retry-After. E11 answers 409
+  `too_many_for_place` for an account's 61st report of a place too. E19 answers 503 `busy` while others' are being made.
+- **E15 and E16 change once a night (I-81)**: a report, its withdrawal and an account's deletion show in the public status
+  from the next nightly publish, with the places in no telling order. Muting shows at once.
 - **E09 `POST /v1/me/devices/{id}/signout`**: a device that belongs to no account is 404 `not_found`, the same as an
   unknown id, and its waiting links are left alone (review 2, SA-07). The call stays idempotent for a device this
   account signed in before (an approved link of this account): 200 again, nothing changed.

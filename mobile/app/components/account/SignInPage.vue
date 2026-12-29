@@ -34,6 +34,7 @@ const view = computed(() =>
     online: connectivity.online,
     now: now.value,
     typed: typed.value,
+    linkProblem: account.linkProblem,
   }),
 )
 
@@ -116,7 +117,9 @@ function privacy(): void {
 
 onBeforeUnmount(() => {
   tick?.()
-  if (!toPrivacy) account.settleSignInRequests()
+  if (toPrivacy) return
+  account.linkProblem = null
+  account.settleSignInRequests()
 })
 </script>
 
@@ -128,6 +131,7 @@ onBeforeUnmount(() => {
     :error="view.error"
     :address="view.address"
     :email="view.email"
+    :code="view.code"
     :again-in="view.againIn"
     :again-sent="againSent"
     :waiting-reports="waitingReports"
