@@ -11,7 +11,7 @@ from q import sparql
 from op import op, osm_extract
 RAW=os.environ.get('LAYER_RAW',build.R);os.makedirs(RAW,exist_ok=True)
 Qd=H+'/queries/'
-NO_NI_FILTER={'caves'}  # the Northern Ireland filter times the cave query out; build.ingb leaves NI out by position
+NO_NI_FILTER={'caves','trees'}  # the Northern Ireland filter times these queries out (trees from 27 December 2026); build.ingb leaves NI out by position
 def wd_query(theme,c):
     tpl=open(Qd+'wikidata-theme.rq').read()
     clause='VALUES ?cls{wd:%s}'%c if theme=='trees' else '?cls wdt:P279* wd:%s.'%c
@@ -51,13 +51,19 @@ def osm_fetch(k):
     return list(seen.values())
 def commons_fetch():
     def api(**p):
-        p['format']='json';return build.get('https://commons.wikimedia.org/w/api.php?'+urllib.parse.urlencode(p))
+        p['format']='json';why='no answer'
+        # Commons says "Search is currently too busy" with HTTP 200 and no results: taken as an answer, it made a list of 109
+        # carvings 19 long, and nobody was told. It is asked again, and a search that stays busy fails the whole fetch.
+        for wait in (0,20,60,120,240):
+            time.sleep(wait);r=build.get('https://commons.wikimedia.org/w/api.php?'+urllib.parse.urlencode(p))
+            if r and 'error' not in r:return r
+            if r:why=str(r['error'].get('info',r['error']))[:80]
+        raise SystemExit('Commons search: '+why)
     out={}
     for term in json.load(open(Qd+'commons-greenman-terms.json')):
         off=0
         while off<500:
             r=api(action='query',generator='search',gsrsearch=term+' filetype:bitmap',gsrnamespace=6,gsrlimit=50,gsroffset=off,prop='coordinates|categories',cllimit='max',colimit='max')
-            if not r:break
             for pg in r.get('query',{}).get('pages',{}).values():
                 if 'coordinates' in pg:
                     c=pg['coordinates'][0]

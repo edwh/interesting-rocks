@@ -39,12 +39,13 @@ ${code}
 const NI = 'FILTER NOT EXISTS{?s wdt:P131* wd:Q26}'
 const row = (q, name, cls, co, o = {}) => ({ s: { value: `http://www.wikidata.org/entity/${q}` }, sLabel: { value: name }, co: { value: co }, clsLabel: { value: cls }, ...o })
 
-test('the caves query has no Northern Ireland filter; every other theme keeps it and is otherwise as before', () => {
+test('the caves and trees queries have no Northern Ireland filter; every other theme keeps it and is otherwise as before', () => {
   const q = py(`print(json.dumps({t: [layers.wd_query(t, c) for c in json.load(open(layers.Qd + 'wikidata-themes.json'))[t]] for t in ['caves', 'wells', 'follies', 'hillfigures', 'prehistoric', 'trees']}))`)
   const body = (s) => s.split('\n').filter((l) => !l.startsWith('#')).join('\n')
   assert.equal(q.caves.length, 3)
   for (const s of q.caves) { assert.ok(!body(s).includes(NI)); assert.match(body(s), /\?cls wdt:P279\* wd:Q\d+\./) }
-  for (const t of ['wells', 'follies', 'hillfigures', 'prehistoric', 'trees']) for (const s of q[t]) assert.ok(body(s).includes(NI), t)
+  assert.ok(!body(q.trees[0]).includes(NI))
+  for (const t of ['wells', 'follies', 'hillfigures', 'prehistoric']) for (const s of q[t]) assert.ok(body(s).includes(NI), t)
   assert.match(body(q.trees[0]), /VALUES \?cls\{wd:Q811534\}/)
   for (const s of [...q.caves, ...q.wells]) assert.ok(!/\{[A-Z_]+\}/.test(body(s)), 'every placeholder is filled')
   // Apart from the filter, the caves query is the one every theme sends.
@@ -104,4 +105,29 @@ print(json.dumps({'items': d, 'recs': [(r['name'], r['src']) for r in recs]}))
   assert.deepEqual(a.items.map((d) => d.q), ['Q7', 'Q12', 'Q900'], 'items by Q number')
   assert.equal(a.items[1].photos.length, 2)
   assert.deepEqual(a.recs.map((r) => r[0]).sort(), ['Disappointment Pot', 'Gaping Gill'])
+})
+
+test('a Commons search that is too busy is asked again, and one that stays busy fails the fetch instead of coming out short', () => {
+  const page = { query: { pages: { 1: { title: 'File:A.jpg', coordinates: [{ lat: 52, lon: -1 }], categories: [{ title: 'Category:X' }] } } } }
+  const stand = `
+import urllib.parse
+busy = {'error': {'code': 'cirrussearch-too-busy-error', 'info': 'Search is currently too busy. Please try again later.'}}
+page = json.loads(${JSON.stringify(JSON.stringify(page))})
+calls = []
+`
+  const again = py(`${stand}
+def get(url):
+    calls.append(url); return busy if len(calls) <= 2 else page
+build.get = layers.build.get = get
+print(json.dumps({'out': layers.commons_fetch(), 'calls': len(calls)}))`)
+  assert.deepEqual(Object.keys(again.out), ['File:A.jpg'])
+  assert.equal(again.calls, 2 + 8, 'two busy answers, then one for each of the eight searches')
+  const gone = py(`${stand}
+def get(url):
+    calls.append(url); return busy
+build.get = layers.build.get = get
+try:
+    layers.commons_fetch(); print(json.dumps('came out short'))
+except SystemExit as e: print(json.dumps(str(e)))`)
+  assert.match(gone, /Commons search: Search is currently too busy/)
 })
