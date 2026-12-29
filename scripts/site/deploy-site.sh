@@ -135,6 +135,8 @@ if [ "$APPLY" = 1 ]; then
 	echo "deploy-site.sh: --apply: copying"
 	ssh "$HOST" "mkdir -p $DEST"
 	"${RSYNC[@]}"
+	# Which commit is live, for publish-data.sh: it never puts an older website over a newer one.
+	ssh "$HOST" "mkdir -p /var/backups/interesting-rocks-site && echo $(git -C "$REPO" rev-parse HEAD) > /var/backups/interesting-rocks-site/commit" || echo "deploy-site.sh: the live commit could not be noted" >&2
 	ssh "$HOST" "test -f $DEST/index.html && test -f $DEST/404.html && test -f $DEST/map/data/layers.json" && echo "deploy-site.sh: the files are in place; the Caddy entry above is still to be put in place by hand"
 else
 	echo

@@ -2,7 +2,8 @@
 
 The checker re-reads the sources the map uses and says what has changed since the data we publish: places
 added, removed and changed, for each layer and each source. It runs by itself once a week, or by hand. It
-never changes the published data. It writes a report, and accepting a checked result is one explicit command.
+writes a report. With `--auto` (how the timers run it, decision I-91) the routine changes then go onto the map by themselves,
+and anything odd waits for the owner; without it nothing published changes, and accepting a result is one explicit command.
 
 Code does the fetching, the comparing and as much of the sorting as rules can do. An optional AI step gives
 advice on the few changes rules cannot settle. That advice is written beside the rule's finding and never
@@ -175,6 +176,25 @@ them is unnamed everything is put back and nothing is changed. Everything an acc
 only, and undo refuses when a file changed since the accept (a refresh, a rebuild or a commit would be
 overwritten). After accepting: look at `git diff --stat data/`, run `make verify-data`, host new Geograph
 photos with `node scripts/photos/geograph.mjs` if the build says so, and commit by hand.
+
+## Routine changes go on by themselves (`--auto`)
+
+`lib/auto.mjs` runs after a finished check. A **whole layer** waits when one of the alarms above says that many of its places would go,
+get new ids, or lose their photos or descriptions (with any layer it takes places from). **One place** waits, and the rest of its
+layer does not, when its photo's credit or licence changed, its new name shares no word with the old one, it moved more than 2 km or
+was renamed and moved, it clashes with a correction made by hand, or it would go although somebody has marked it or added something
+to it. A layer whose source failed is left as it is. Everything else is accepted; then the old ids are worked out again, the app's
+data is built (its own rules can still refuse) and `CHECKER_PUBLISH_COMMAND` publishes the website and the place pages
+(`scripts/site/publish-data.sh`, which puts the old ones back if the live pages do not answer). If any step fails, everything is put back
+as it was. Phones get the data with the next version of the app.
+
+The owner gets one email when something new waits, with a number and a suggestion for each; what waits is in `held.json`.
+
+```
+node scripts/checker/check.mjs approve 2                # by the email's number, by key, or all; goes on at the next run
+```
+
+`CHECKER_USED_COMMAND` prints the ids of the places people have something on, one a line. If it fails, no place is taken off.
 
 ## The timer
 

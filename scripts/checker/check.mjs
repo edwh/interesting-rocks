@@ -2,7 +2,9 @@
 // The source checker: re-reads the sources the map uses, in a copy of the repository, and reports what changed
 // since the data that is published. It never changes the published data by itself. See scripts/checker/README.md.
 //
-//   node scripts/checker/check.mjs run [--force NAME,...|all] [--only NAME,...] [--no-judge] [--judge-limit N] [--no-load-wait] [--timer] [--data-as-is]
+//   node scripts/checker/check.mjs run [--force NAME,...|all] [--only NAME,...] [--no-judge] [--judge-limit N] [--no-load-wait] [--timer] [--data-as-is] [--auto]
+//     --auto: the routine changes go onto the map, and anything odd waits for the owner (lib/auto.mjs)
+//   node scripts/checker/check.mjs approve KEY|NUMBER...|all   lets waiting changes through
 //   node scripts/checker/check.mjs run --failed     only the sources that failed last time; every day, by a timer
 //   node scripts/checker/check.mjs test-alert       a test of the message that says a source is dead
 //   node scripts/checker/check.mjs judge [RUN] [--limit N] [--calls N]
@@ -14,6 +16,7 @@
 // Exit code 0 done (also with alarms, and when the run stood down for a busy machine or another live run), 1 refused
 // or failed (for run: the dry-run build failed, or jobs were due and no source could be checked), 2 usage. Stopped by
 // Ctrl-C or a signal: 128 + the signal's number.
+// Every email it sends begins with the note in lib/alert.mjs: (This email was written and sent by an AI assistant on Edward's behalf.)
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -23,17 +26,18 @@ import { runCheck, runJudge, toolPaths } from './lib/check-run.mjs'
 import { acceptRun, undoAccept } from './lib/accept.mjs'
 import { loadConfig } from './lib/config.mjs'
 import { clockNow, readJson, writeJson } from './lib/util.mjs'
+import { approve, autoApply } from './lib/auto.mjs'
 import { alertOwner, sendMail, testMessage } from './lib/alert.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
-const USAGE = 'usage: check.mjs run|judge|accept|undo|status|test-alert [options]; see the comment at the top of scripts/checker/check.mjs'
+const USAGE = 'usage: check.mjs run|judge|accept|undo|status|approve|test-alert [options]; see the comment at the top of scripts/checker/check.mjs'
 
 async function main(argv) {
   const { values: a, positionals } = parseArgs({
     args: argv, allowPositionals: true,
     options: {
       repo: { type: 'string' }, config: { type: 'string' }, 'tool-dir': { type: 'string' },
-      force: { type: 'string' }, only: { type: 'string' }, 'no-judge': { type: 'boolean' }, 'judge-limit': { type: 'string' }, 'no-load-wait': { type: 'boolean' }, timer: { type: 'boolean' }, failed: { type: 'boolean' }, 'data-as-is': { type: 'boolean' },
+      force: { type: 'string' }, only: { type: 'string' }, 'no-judge': { type: 'boolean' }, 'judge-limit': { type: 'string' }, 'no-load-wait': { type: 'boolean' }, timer: { type: 'boolean' }, failed: { type: 'boolean' }, 'data-as-is': { type: 'boolean' }, auto: { type: 'boolean' },
       limit: { type: 'string' }, calls: { type: 'string' }, layers: { type: 'string' }, alarm: { type: 'string', multiple: true }, help: { type: 'boolean' },
     },
   })
@@ -67,6 +71,7 @@ async function main(argv) {
     const r = await runCheck({ ...common, force: a.failed ? only : (a.force || '').split(',').filter(Boolean), only, retry: !!a.failed, dataAsIs: !!a['data-as-is'], judge: judgeOn, judgeLimit: num(a['judge-limit']),
       loadWait: !a['no-load-wait'], log: (l) => console.log(l) })
     if (r.status !== 'locked') tell()
+    if (a.auto && r.status === 'complete') for (const l of autoApply({ ...common, run: r.name })) (/could NOT|not applied/.test(l) ? console.error : console.log)(`${a.timer && /could NOT|not applied/.test(l) ? '<4>' : ''}${l}`)
     // Under the timer the journal takes a <N> prefix as the line's priority: 3 error, 4 warning.
     const tag = (n) => (a.timer ? `<${n}>` : '')
     if (r.status === 'failed') { console.error(`${tag(3)}${r.message}`); return 1 }
@@ -77,6 +82,11 @@ async function main(argv) {
   if (cmd === 'test-alert') {
     const r = sendMail(testMessage())
     console.log(r.ok ? 'the test was handed over' : `not sent: ${r.error}`)
+    return r.ok ? 0 : 1
+  }
+  if (cmd === 'approve') {
+    const r = approve({ ...common, which: positionals.slice(1) })
+    ;(r.ok ? console.log : console.error)(r.message)
     return r.ok ? 0 : 1
   }
   if (cmd === 'judge') {

@@ -27,6 +27,10 @@
   "baselineWithSociety": "scripts/app/baseline-society.json",
   "maxRounds": 30
  },
+ "auto": {
+  "aliases": "scripts/layers/aliases.mjs",
+  "appBuild": ["--disable-warning=ExperimentalWarning", "scripts/app/build-app-db.mjs", "--bundle", "mobile/public/data/snapshot", "--baseline", "scripts/app/baseline-society.json", "--quiet"]
+ },
  "judge": {
   "enabled": true,
   "onTimer": true,
