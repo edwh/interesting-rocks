@@ -540,8 +540,10 @@ def make_site(parts, outputs):
     shutil.copy(ROOT / "mobile/app/assets/fonts/ibm-plex-sans-latin-400-normal.woff2", work / "plex-sans.woff2")
     for n in ("app-map.webp", "app-card.webp"):
         shutil.copy(SITE / "images" / n, work / n)
-    layers = json.loads((ROOT / "data/layers.json").read_text(encoding="utf-8"))
-    total = "{:,}".format(sum(layer["count"] for layer in layers))
+    # Rounded down to 5,000, so that the picture stays true as places come and go. The Milestone Society's places are not in
+    # the repository: IR_CARD_LAYERS names the layers.json of the checkout that has them, the one the website is built from.
+    layers = json.loads(Path(os.environ.get("IR_CARD_LAYERS", ROOT / "data/layers.json")).read_text(encoding="utf-8"))
+    total = "{:,}".format(sum(layer["count"] for layer in layers) // 5000 * 5000)
     write_text(work / "card.html", fill_template(parts, "card.template.html", (("TOTAL", total),)))
     png = work / "card.png"
     subprocess.run(["node", str(HERE / "render-feature.mjs"), str(work / "card.html"), str(png), "1200", "630"], check=True,
