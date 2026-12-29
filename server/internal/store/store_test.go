@@ -88,7 +88,7 @@ func TestOpen(t *testing.T) {
 			}
 		}
 		if count != 26 {
-			t.Errorf("%d tables, want the 26 of the design (17, photos and photo_flags of 0005, proposals of 0006, comments and comment_flags of 0007, visit_shares of 0008, status_due of 0012, data_held and data_answers of 0013): a migration did not run or one was added", count)
+			t.Errorf("%d tables, want the 26 of the design (17, photos and photo_flags of 0005, proposals of 0006, comments and comment_flags of 0007, visit_shares of 0008, status_due of 0012, data_held and data_answers of 0013, unused since decision I-94): a migration did not run or one was added", count)
 		}
 	})
 

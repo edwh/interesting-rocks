@@ -757,7 +757,7 @@ after five minutes, not before; 10 no address, handle, note, place or position i
 13 the first run after an upgrade; 14 no reviewer or no mailer. The mail: SV-MAIL-42, 43; the setting: SV-CONFIG-12, 13; `webtext.Plural`:
 SV-TEXT-05.
 
-### 8.7 Sign-in links in the mails, and held data changes (decision I-93)
+### 8.7 Sign-in links in the mails (decision I-93)
 
 The owner, 29 December 2026: "needs to be html, and these review mails should come with a valid sign in link on the button".
 
@@ -771,44 +771,20 @@ with a session of its own, and the allow-list and the blocked addresses are aske
 every login.
 
 **Where a link goes.** `GET /review/session` takes an optional `to`, used only when it is exactly one of `review.Landings` (`/review`,
-`/review/data`, `/review/photos`, `/review/comments`, `/review/places`, `/review/flags`, `/review/suggestions`); anything else goes to
+`/review/photos`, `/review/comments`, `/review/places`, `/review/flags`, `/review/suggestions`); anything else goes to
 `/review`. A browser that already has a live session goes straight on, and the link is left alone. An expired, unknown or refused link
 gets the page that says so and asks for the address again (`ReviewSessionFailed`).
 
-**`rocks-server review-link <address> [--to /review/data]`**, run on the host as the service user: prints the full address of a new
+**`rocks-server review-link <address> [--to /review/photos]`**, run on the host as the service user: prints the full address of a new
 7-day link for a reviewer on stdout and nothing else; sends no mail. Exit 1 with a message on stderr for an address not on
 `REVIEWER_EMAILS` (or no database), exit 2 for a bad `--to` or bad arguments.
 
-**Held data changes.** The weekly source check (decision I-91, `scripts/checker`) keeps odd changes back for the owner. It hands the
-list to the server and reads his answers back over ssh:
+**Held data changes: gone.** For a few hours on 29 December 2026 a page `/review/data` and the command `review-data` let the owner say yes
+or no to changes the weekly check had held back. He then decided that the sources are authoritative and nothing is held (decision I-94),
+so both were taken out. A mail sent before then that names the page opens `/review`. The tables of migration 0013 (`data_held`,
+`data_answers`) stay, empty and unused.
 
-- `rocks-server review-data put < list.json` reads the whole list on stdin, checks it all, and replaces what was there in one
-  transaction (`data_held`, migration 0013, and `meta.review_data_run`). It prints `<n> items`. A bad list or a bad item changes nothing:
-  exit 1 and `item <n> (<key>): <why>` on stderr, the key left out when it holds a Milestone Society id (`mss-`). Bounds: 4 MB, 5,000
-  items, unknown fields refused, keys up to 200 of `A-Za-z0-9._:/-`, versions up to 64 of `A-Za-z0-9_-`, names up to 200 characters,
-  `why` and `suggestion` up to 1,000, `group` up to 200, no control characters, `url` https only.
-- `rocks-server review-data answers` prints `[{"key","version","answer":"yes"|"no","at":"<RFC 3339, UTC>"}]`, the latest answer for each
-  key, and changes nothing.
-
-The list is `{"run":"2026-12-29-2146","items":[...]}`; an item has `key` (unique; `layer:<id>` with kind `layer` for a whole layer),
-`version`, `layer`, `layerName`, `kind` (`changed`, `removed`, `merged`, `reidentified`, `layer`), `id`, `name`, `now`, `ll`, `llNow`,
-`distanceM`, `why`, `suggestion`, `suggested` (`yes`, `no` or absent), `url` and `group`. An answer (`data_answers`, one row per key, no
-user) is for the version shown: an item whose version changed shows as unanswered, and the server refuses an answer to a version that is
-no longer listed. Answers stay when the list is replaced, and the daily prune deletes them 180 days after they were given. Things no
-longer listed leave the page.
-
-**The page** `/review/data` (`internal/web/review_data.go`), a tab beside the others on `/review` while anything is listed, with the
-count of what waits. One card for each change: the layer, the name and "Now called ...", why, our suggestion, how far it moved with map
-links (openstreetmap.org) to where it was and where it is now, the source's page; what Yes does ("by tomorrow morning") and what No does;
-two buttons with the suggested one first and filled. Changes sharing a `group` get one card listing them and one Yes or No, stored as one
-answer for each key; the form carries the group, the part of the page (open or answered) and a digest of the keys and versions the card
-listed, and the server answers only while it would list the same set there. Answered changes fold away under "Answered (n)" with a
-button to change the answer. The form is a review form like every other (`reviewForm`: session, origin, CSRF). Everything but key,
-version, kind and layer came from outside and is escaped by `html/template`; only an https `url` becomes a link, with
-`rel="noreferrer"`. No key or place id is logged.
-
-Tests: `internal/api/review_data_test.go` (SV-RLINK-01 to 06, SV-RDATA-01 to 06), `internal/datareview/datareview_test.go`
-(SV-RDATA-10 to 13), `cmd/rocks-server/commands_reviewdata_test.go` (SV-CMD-50, 51).
+Tests: `internal/api/review_links_test.go` (SV-RLINK-01 to 06), `cmd/rocks-server/commands_reviewlink_test.go` (SV-CMD-50).
 
 ## 9. Reports, sync and suggestions: store behaviour
 

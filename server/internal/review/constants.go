@@ -27,7 +27,7 @@ const (
 
 // Landings are the only places a review link may go on to after signing in (its optional "to"); anything else goes
 // to /review. Never a value taken from the request as it is (no open redirect).
-var Landings = []string{"/review", "/review/data", "/review/photos", "/review/comments", "/review/places", "/review/flags", "/review/suggestions"}
+var Landings = []string{"/review", "/review/photos", "/review/comments", "/review/places", "/review/flags", "/review/suggestions"}
 
 // Landing returns to when it is exactly one of Landings, otherwise "/review".
 func Landing(to string) string {

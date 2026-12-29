@@ -38,8 +38,11 @@ const (
 	publishedBodyMax = places.PublishedMax*48 + 1024
 )
 
-// openPlacesDB opens the server's database for a places command.
-func openPlacesDB(cfg *config.Config) (*store.DB, func(), error) {
+// stdin is where places-published reads; tests replace it.
+var stdin io.Reader = os.Stdin
+
+// openDB opens the server's database for a command run beside the server.
+func openDB(cfg *config.Config) (*store.DB, func(), error) {
 	if _, err := os.Stat(cfg.DBPath); err != nil {
 		return nil, nil, fmt.Errorf("no database at %s", cfg.DBPath)
 	}
@@ -55,7 +58,7 @@ func placesCurrentCommand(ctx context.Context, cfg *config.Config, args []string
 		fmt.Fprintln(stderr, placesCurrentUsage)
 		return 2
 	}
-	db, done, err := openPlacesDB(cfg)
+	db, done, err := openDB(cfg)
 	if err != nil {
 		fmt.Fprintln(stderr, "places-current:", err)
 		return 1
@@ -101,7 +104,7 @@ func placesPublishedCommand(ctx context.Context, cfg *config.Config, args []stri
 	if err := dec.Decode(&body); err != nil || body.IDs == nil {
 		return fail(errors.New(`the input must be {"ids":[...]}, the ids of the places added through the app in the data now live`))
 	}
-	db, done, err := openPlacesDB(cfg)
+	db, done, err := openDB(cfg)
 	if err != nil {
 		return fail(err)
 	}

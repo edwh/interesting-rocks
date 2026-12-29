@@ -12,7 +12,6 @@ import (
 	"interestingrocks/internal/accounts"
 	"interestingrocks/internal/auth"
 	"interestingrocks/internal/comments"
-	"interestingrocks/internal/datareview"
 	"interestingrocks/internal/hiding"
 	"interestingrocks/internal/mail"
 	"interestingrocks/internal/notice"
@@ -197,11 +196,6 @@ func (s *Server) reviewPage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	page.CommentsTab = web.CommentsTab(s.Cfg.CommentsEnabled)
-	if held, _, err := datareview.Load(r.Context(), s.DB.R); err != nil {
-		s.log.Error("review page: the data changes are missing", "req", RequestID(r.Context()), "err", err.Error())
-	} else {
-		page.DataTab = web.DataTab(held)
-	}
 	if err := s.reviewExtras(r.Context(), &page, acc, kind == "" && after == nil); err != nil {
 		s.log.Error("review page: the photos, the comments or the counts are missing", "req", RequestID(r.Context()), "err", err.Error())
 	}
