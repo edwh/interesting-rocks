@@ -3,7 +3,6 @@ package api_test
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,6 +12,7 @@ import (
 	"time"
 
 	"interestingrocks/internal/export"
+	"interestingrocks/internal/places"
 	"interestingrocks/internal/testutil"
 	"interestingrocks/internal/testutil/fixtures"
 )
@@ -39,16 +39,14 @@ func exportTo(t *testing.T, h *testutil.Harness, file string) export.Result {
 }
 
 func TestPlaceExport(t *testing.T) {
-	t.Run("SV-PLACE-13 the export: places and removed as section 5.1, version 3; a file with neither is byte-identical to before; no handle, note, fix or account in it [REQ-23][REQ-14]", func(t *testing.T) {
+	t.Run("SV-PLACE-13 places are published by places-current and places-published, never by the export: the export holds the corrections only; current lists accepted places with the owner's values and nothing of the sender; published marks exactly the list; a take-down leaves current and the next list removes it [REQ-23][REQ-14]", func(t *testing.T) {
 		h, rv := placeReviewHarness(t)
 		a := rkAccount(h, alice)
 		rep := rkRep("plaques-1201", "plaques").with("details", []any{map[string]any{"field": "name", "text": "Ada plaque"}})
 		rkPost(t, h, a, rep, 201)
 		q := queueOf(t, h, rv, "")
 		decide(t, h, rv, dec(rep.id(), q["items"].([]any)[0].(map[string]any)["part"].(string), "accept"))
-		before := exportDry(t, h)
 
-		// Proposals pending, rejected or taken down before any export change nothing in the file.
 		proposed(t, h, a, 1, "name", "Harbour wall plaque")
 		proposed(t, h, a, 2, "name", "Lifeboat bell", "layer", nil)
 		proposed(t, h, a, 3, "name", "Old milestone", "note", "Seen by alice, a private note.")
@@ -57,85 +55,61 @@ func TestPlaceExport(t *testing.T) {
 		decidePlace(t, h, rv, map[string]any{"item": i3, "decision": "reject", "reason": "exists"})
 		decidePlace(t, h, rv, map[string]any{"item": i4, "decision": "accept"})
 		decidePlace(t, h, rv, map[string]any{"item": i4, "decision": "take_down", "reason": "rules"})
-		if after := exportDry(t, h); !bytes.Equal(before, after) || !bytes.Contains(before, []byte(`"version": 2`)) || bytes.Contains(before, []byte(`"places"`)) {
-			t.Fatalf("a file with no places changed:\n%s\n%s", before, after)
-		}
-
 		decidePlace(t, h, rv, map[string]any{"item": i1, "decision": "accept", "about": "Brass plaque left of the harbour steps."})
 		h.Clock.Advance(time.Hour)
 		decidePlace(t, h, rv, map[string]any{"item": i2, "decision": "accept", "layer": "museums", "name": "Lifeboat bell museum", "lat": 54.124, "lon": -3.235})
+
+		// The export holds the corrections only, and marks no place.
 		tmp := t.TempDir()
 		file := filepath.Join(tmp, "c1.json")
 		res := exportTo(t, h, file)
 		raw, _ := os.ReadFile(file)
-		var f struct {
-			Version int              `json:"version"`
-			Changes []any            `json:"changes"`
-			Places  []map[string]any `json:"places"`
-			Removed []any            `json:"removed"`
-		}
-		if err := json.Unmarshal(raw, &f); err != nil {
-			t.Fatal(err)
-		}
-		if f.Version != 3 || len(f.Changes) != 1 || f.Removed != nil || len(f.Places) != 2 {
-			t.Fatalf("file %s", raw)
-		}
-		want := []map[string]any{
-			{"id": "ir-" + placeID(1), "layer": "plaques", "name": "Harbour wall plaque", "ll": []any{54.12345, -3.23456}, "about": "Brass plaque left of the harbour steps.", "added": "2026-12-08"},
-			{"id": "ir-" + placeID(2), "layer": "museums", "name": "Lifeboat bell museum", "ll": []any{54.124, -3.235}, "added": "2026-12-08"},
-		}
-		if !reflect.DeepEqual(f.Places, want) {
-			t.Fatalf("places %v", f.Places)
-		}
-		if !strings.Contains(string(raw), `"changes": [`) || strings.Index(string(raw), `"places"`) < strings.Index(string(raw), `"changes"`) {
-			t.Fatalf("key order %s", raw)
-		}
-		for _, never := range []string{"Seen by alice", "Brass plaque on the harbour wall", alice, "54.12361", "accuracyM", "nearby", "author", "Taken down early", "Old milestone"} {
-			if strings.Contains(string(raw), never) {
-				t.Errorf("the file holds %q", never)
-			}
-		}
-		if !strings.Contains(res.Summary.String(), "places added 2, places removed 0") {
-			t.Errorf("summary %q", res.Summary.String())
-		}
-		if n := h.SQLInt("SELECT count(*) FROM proposals WHERE exported_in = ?", res.Batch); n != 2 {
-			t.Fatalf("%d rows marked", n)
-		}
-		if _, err := export.Run(t.Context(), h.DB, h.Clock.Now(), export.Options{Out: filepath.Join(tmp, "none.json"), Site: testutil.PublicURL}, nil); !errors.Is(err, export.ErrNothing) {
-			t.Fatalf("second export: %v", err)
-		}
-		// Exported: no undo; the sender's removal releases it and the place stays exported.
-		if got := decidePlace(t, h, rv, map[string]any{"item": i1, "decision": "undo"}); got["error"] != "cannot_undo" {
-			t.Fatalf("undo after export %v", got)
-		}
-		if r := h.Do("DELETE", "/v1/places/"+placeID(1), a.Token, nil); r.Str("removed") != "released" {
-			t.Fatalf("removal after export %s", r.Raw)
+		if !bytes.Contains(raw, []byte(`"version": 2`)) || bytes.Contains(raw, []byte(`"places"`)) || bytes.Contains(raw, []byte(`"removed"`)) ||
+			strings.Contains(res.Summary.String(), "places added") || h.SQLInt("SELECT count(*) FROM proposals WHERE exported_in IS NOT NULL") != 0 {
+			t.Fatalf("the export wrote or marked places: %s", raw)
 		}
 
-		// Take one down: the next file has it in removed only, version 3, no changes.
+		cur := currentOf(t, h)
+		b, _ := json.Marshal(cur)
+		want := `[{"id":"ir-` + placeID(1) + `","layer":"plaques","name":"Harbour wall plaque","ll":[54.12345,-3.23456],"about":"Brass plaque left of the harbour steps.","added":"2026-12-08"},` +
+			`{"id":"ir-` + placeID(2) + `","layer":"museums","name":"Lifeboat bell museum","ll":[54.124,-3.235],"added":"2026-12-08"}]`
+		if string(b) != want {
+			t.Fatalf("current\n got %s\nwant %s", b, want)
+		}
+		for _, never := range []string{"Seen by alice", alice, "54.12361", "accuracyM", "nearby", "author", "Taken down early", "Old milestone"} {
+			if strings.Contains(string(b), never) {
+				t.Errorf("current holds %q", never)
+			}
+		}
+		if h.SQLInt("SELECT count(*) FROM proposals WHERE exported_in IS NOT NULL") != 0 {
+			t.Fatal("places-current marked something")
+		}
+		publish(t, h, "ir-"+placeID(1), "ir-"+placeID(2))
+		if h.SQLInt("SELECT count(*) FROM proposals WHERE exported_in IS NOT NULL AND removed_in IS NULL") != 2 {
+			t.Fatal("published did not mark the two")
+		}
+		// Published: no undo; the sender's removal releases it and it stays on the map.
+		if got := decidePlace(t, h, rv, map[string]any{"item": i1, "decision": "undo"}); got["error"] != "cannot_undo" {
+			t.Fatalf("undo after publishing %v", got)
+		}
+		if r := h.Do("DELETE", "/v1/places/"+placeID(1), a.Token, nil); r.Str("removed") != "released" {
+			t.Fatalf("removal after publishing %s", r.Raw)
+		}
+		if len(currentOf(t, h)) != 2 {
+			t.Fatal("a released place left the list")
+		}
+		// Taken down: it leaves the list, and the next published list without it removes it.
 		decidePlace(t, h, rv, map[string]any{"item": i2, "decision": "take_down", "reason": "private"})
-		file2 := filepath.Join(tmp, "c2.json")
-		res2 := exportTo(t, h, file2)
-		raw2, _ := os.ReadFile(file2)
-		var f2 map[string]any
-		json.Unmarshal(raw2, &f2)
-		if f2["version"] != 3.0 || len(f2["changes"].([]any)) != 0 || f2["places"] != nil || !reflect.DeepEqual(f2["removed"], []any{map[string]any{"id": "ir-" + placeID(2), "layer": "museums"}}) {
-			t.Fatalf("second file %s", raw2)
+		if cur := currentOf(t, h); len(cur) != 1 || cur[0].ID != "ir-"+placeID(1) {
+			t.Fatalf("after the take-down %v", cur)
 		}
-		if n := h.SQLInt("SELECT count(*) FROM proposals WHERE removed_in = ?", res2.Batch); n != 1 {
+		publish(t, h, "ir-"+placeID(1))
+		if h.SQLInt("SELECT count(*) FROM proposals WHERE removed_in IS NOT NULL") != 1 {
 			t.Fatal("removed_in not set")
-		}
-		// --redo writes a batch again from its rows.
-		var redo bytes.Buffer
-		if _, err := export.Run(t.Context(), h.DB, h.Clock.Now(), export.Options{Site: testutil.PublicURL, DryRun: true, Redo: res.Batch}, &redo); err != nil {
-			t.Fatal(err)
-		}
-		if !strings.Contains(redo.String(), `"id": "ir-`+placeID(1)+`"`) || !strings.Contains(redo.String(), `"version": 3`) {
-			t.Fatalf("redo %s", redo.String())
 		}
 	})
 
-	t.Run("SV-PLACE-14 round trip: proposals accepted through the API, exported, applied by apply-corrections.mjs, built by build-layers.mjs: the place is in its layer under its ir- id with the CC0 attribution; an account deleted changes nothing in it; a take-down then removes it [REQ-23][REQ-13]", func(t *testing.T) {
+	t.Run("SV-PLACE-14 round trip: proposals accepted through the API, listed by places-current as the weekly run writes them, built by build-layers.mjs: the place is in its layer under its ir- id with the CC0 attribution; an account deleted changes nothing in it; a take-down then leaves the list and the build [REQ-23][REQ-13]", func(t *testing.T) {
 		if _, err := exec.LookPath("node"); err != nil {
 			t.Fatal("node is needed for the round trip (it runs scripts/layers/apply-corrections.mjs and scripts/build-layers.mjs)")
 		}
@@ -146,8 +120,6 @@ func TestPlaceExport(t *testing.T) {
 		decidePlace(t, h, rv, map[string]any{"item": itemOf(t, h, rv, 1, "pending"), "decision": "accept", "about": "Brass plaque left of the harbour steps."})
 		decidePlace(t, h, rv, map[string]any{"item": itemOf(t, h, rv, 2, "pending"), "decision": "accept", "layer": "writers", "name": "Lifeboat bell"})
 		tmp := t.TempDir()
-		file := filepath.Join(tmp, "c1.json")
-		exportTo(t, h, file)
 
 		var src struct {
 			Config  any            `json:"config"`
@@ -176,10 +148,21 @@ func TestPlaceExport(t *testing.T) {
 		repo := filepath.Dir(filepath.Dir(fixtures.Root(t)))
 		apply := filepath.Join(repo, "scripts", "layers", "apply-corrections.mjs")
 		build := filepath.Join(repo, "scripts", "build-layers.mjs")
-		out := node(t, tree, apply, file, "--write", "--overrides", overrides, "--app-places", appPlaces)
-		if !strings.Contains(out, "+ app place ir-"+placeID(1)) || !strings.Contains(out, "+ app place ir-"+placeID(2)) {
-			t.Fatalf("apply printed:\n%s", out)
+		// The weekly run replaces its whole list with places-current, keyed by id as build-layers.mjs reads it.
+		writeCurrent := func() {
+			t.Helper()
+			m := map[string]any{}
+			for _, p := range currentOf(t, h) {
+				e := map[string]any{"layer": p.Layer, "name": p.Name, "ll": p.LL, "added": p.Added}
+				if p.About != "" {
+					e["about"] = p.About
+				}
+				m[p.ID] = e
+			}
+			writeJSON(t, appPlaces, m)
 		}
+		writeCurrent()
+		_ = apply
 		node(t, tree, build)
 
 		find := func(layer, id string) map[string]any {
@@ -230,10 +213,8 @@ func TestPlaceExport(t *testing.T) {
 		if r := h.Do("POST", "/v1/me/delete", a.Token, map[string]string{"code": code}); r.Status != 200 {
 			t.Fatalf("delete %d", r.Status)
 		}
-		if _, err := export.Run(t.Context(), h.DB, h.Clock.Now(), export.Options{Out: filepath.Join(tmp, "none.json"), Site: testutil.PublicURL}, nil); !errors.Is(err, export.ErrNothing) {
-			t.Fatalf("an export after the deletion: %v", err)
-		}
-		node(t, tree, apply, file, "--write", "--overrides", overrides, "--app-places", appPlaces)
+		publish(t, h, "ir-"+placeID(1), "ir-"+placeID(2))
+		writeCurrent()
 		node(t, tree, build)
 		if built2, _ := os.ReadFile(filepath.Join(tree, "data", "layers", "plaques-2.json")); !bytes.Equal(built1, built2) {
 			t.Fatalf("the data changed after the deletion:\n%s\n%s", built1, built2)
@@ -241,11 +222,7 @@ func TestPlaceExport(t *testing.T) {
 
 		// A take-down: the next export removes it, apply deletes it, the build leaves it out.
 		decidePlace(t, h, rv, map[string]any{"item": itemOf(t, h, rv, 1, "accepted"), "decision": "take_down", "reason": "private"})
-		file2 := filepath.Join(tmp, "c2.json")
-		exportTo(t, h, file2)
-		if out := node(t, tree, apply, file2, "--write", "--overrides", overrides, "--app-places", appPlaces); !strings.Contains(out, "- app place ir-"+placeID(1)+": removed") {
-			t.Fatalf("apply printed:\n%s", out)
-		}
+		writeCurrent()
 		node(t, tree, build)
 		if p := find("plaques", "ir-"+placeID(1)); p != nil {
 			t.Fatalf("taken down but still built: %v", p)
@@ -254,4 +231,24 @@ func TestPlaceExport(t *testing.T) {
 			t.Fatal("the other place went too")
 		}
 	})
+}
+
+// currentOf is what places-current prints.
+func currentOf(t *testing.T, h *testutil.Harness) []places.CurrentPlace {
+	t.Helper()
+	cur, err := places.Current(t.Context(), h.DB.R)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cur
+}
+
+// publish is places-published with ids.
+func publish(t *testing.T, h *testutil.Harness, ids ...string) places.PublishedResult {
+	t.Helper()
+	res, err := places.Published(t.Context(), h.DB, h.Clock.Now(), ids, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res
 }

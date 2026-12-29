@@ -35,6 +35,16 @@ const (
 
 func ownPlace(it places.Item) map[string]any { return it.Own() }
 
+// held says whether the account is past places.UnreviewedMax, so that what its sender is told stays true (decision
+// I-92); a failure to tell is logged and taken as not held.
+func (s *Server) held(r *http.Request, userID int64) bool {
+	h, err := places.AccountHeld(r.Context(), s.DB.R, userID)
+	if err != nil {
+		s.log.Error("places held failed", "req", RequestID(r.Context()), "err", err.Error())
+	}
+	return h
+}
+
 func placeFault(f *reports.Fault) *Error {
 	msg := "The place breaks a rule."
 	switch {
@@ -76,8 +86,10 @@ func (s *Server) proposePlace(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		s.WriteError(w, r, err)
 	case created:
+		it.Held = s.held(r, acc.UserID)
 		WriteJSON(w, http.StatusCreated, map[string]any{"place": ownPlace(it)})
 	default:
+		it.Held = s.held(r, acc.UserID)
 		WriteJSON(w, http.StatusOK, map[string]any{"place": ownPlace(it)})
 	}
 }
@@ -106,7 +118,9 @@ func (s *Server) myPlaces(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := make([]any, len(items))
+	held := s.held(r, acc.UserID)
 	for i, it := range items {
+		it.Held = held
 		out[i] = ownPlace(it)
 	}
 	var nextV any

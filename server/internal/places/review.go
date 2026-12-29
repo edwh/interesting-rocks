@@ -276,11 +276,6 @@ func Decide(ctx context.Context, db *store.DB, now time.Time, reviewerID int64, 
 			_, e = tx.ExecContext(ctx, `UPDATE proposals SET state = 'accepted', reason = NULL, final_layer = ?, final_name = ?, final_lat5 = ?,
 				final_lon5 = ?, about = ?, decided_at = ?, decided_by = ? WHERE seq = ?`,
 				f.layer, f.name, f.lat5, f.lon5, f.about, at, reviewerID, old.Seq)
-			if e == nil && old.ExportedIn != nil {
-				// It went out before review (decision I-92): the next export writes it again with the accepted values,
-				// which apply-corrections.mjs takes as an update ("already there" when nothing changed).
-				_, e = tx.ExecContext(ctx, `UPDATE proposals SET exported_in = NULL WHERE seq = ?`, old.Seq)
-			}
 		case "reject", "take_down":
 			if d.Reason == nil || !slices.Contains(Reasons, *d.Reason) {
 				return &DecisionError{ErrCodeBadReason}

@@ -3,6 +3,7 @@ package api_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -188,7 +189,7 @@ func TestModeration_ReleasedPlace(t *testing.T) {
 		proposed(t, h, a, 2, "pos", gps, "fix", nil, "name", "Second plaque")
 		decidePlace(t, h, rv, map[string]any{"item": itemOf(t, h, rv, 1, "pending"), "decision": "accept", "lat": 54.124, "lon": -3.235})
 		decidePlace(t, h, rv, map[string]any{"item": itemOf(t, h, rv, 2, "pending"), "decision": "accept"})
-		before := exportDry(t, h)
+		before := currentJSON(t, h)
 
 		if r := h.Do("DELETE", "/v1/places/"+placeID(1), a.Token, nil); r.Status != 200 || r.Str("removed") != "released" {
 			t.Fatalf("remove: %d %s", r.Status, r.Raw)
@@ -204,7 +205,7 @@ func TestModeration_ReleasedPlace(t *testing.T) {
 		if h.SQLInt("SELECT lat5 FROM proposals WHERE id = ?", placeID(1)) != 5412400 {
 			t.Fatal("the position as sent was kept where the reviewer moved the place")
 		}
-		if after := exportDry(t, h); !bytes.Equal(before, after) {
+		if after := currentJSON(t, h); !bytes.Equal(before, after) {
 			t.Fatalf("the published data changed:\n%s\n%s", before, after)
 		}
 		if r := reviewPlaces(t, h, rv, "?state=accepted&limit=100"); strings.Contains(fmt.Sprint(r), "1970-01-01") {
@@ -220,7 +221,7 @@ func TestModeration_ReleasedBefore(t *testing.T) {
 		a := rkAccount(h, alice)
 		proposed(t, h, a, 1, "pos", map[string]any{"lat": 54.12345, "lon": -3.23456, "method": "gps", "accuracyM": 12}, "fix", nil)
 		decidePlace(t, h, rv, map[string]any{"item": itemOf(t, h, rv, 1, "pending"), "decision": "accept", "lat": 54.124, "lon": -3.235})
-		before := exportDry(t, h)
+		before := currentJSON(t, h)
 		// As the release of 0.5.0 and 0.6.0 left it.
 		h.MustExec(`UPDATE proposals SET user_id = NULL, note = NULL, fix_lat5 = NULL, fix_lon5 = NULL, fix_acc_m = NULL, nearby = '[]',
 			body_hash = x'', flags = 0 WHERE id = ?`, placeID(1))
@@ -233,7 +234,7 @@ func TestModeration_ReleasedBefore(t *testing.T) {
 			AND method = 'map' AND agreed_at = 0 AND created_at % 86400 = 0`, placeID(1)) != 1 {
 			t.Fatal("a place released before keeps more than the place itself")
 		}
-		if after := exportDry(t, h); !bytes.Equal(before, after) {
+		if after := currentJSON(t, h); !bytes.Equal(before, after) {
 			t.Fatalf("the published data changed:\n%s\n%s", before, after)
 		}
 	})
@@ -642,4 +643,11 @@ func TestModeration_WhoHides(t *testing.T) {
 			t.Fatal("the prune left a mark no rule holds")
 		}
 	})
+}
+
+// currentJSON is places-current's list as JSON: the places the published data holds.
+func currentJSON(t *testing.T, h *testutil.Harness) []byte {
+	t.Helper()
+	b, _ := json.Marshal(currentOf(t, h))
+	return b
 }

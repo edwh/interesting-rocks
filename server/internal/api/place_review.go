@@ -292,11 +292,21 @@ func (s *Server) reviewPlacesPage(w http.ResponseWriter, r *http.Request) {
 			in.Recent, err = places.RecentRejected(ctx, s.DB, s.Clock.Now(), acc.UserID)
 		}
 	}
+	var held map[int64]bool
+	if err == nil && !in.Accepted {
+		var per map[int64]int
+		if held, per, err = places.Held(ctx, s.DB.R); err == nil {
+			in.HeldBy = map[string]int{}
+			for u, n := range per {
+				in.HeldBy[s.handle(u)] = n
+			}
+		}
+	}
 	for _, it := range items {
 		if err != nil {
 			break
 		}
-		c := web.PlaceCardInput{Item: it}
+		c := web.PlaceCardInput{Item: it, Held: held[it.Seq]}
 		if it.UserID != nil {
 			c.Author = s.handle(*it.UserID)
 			var h places.History

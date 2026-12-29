@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 
 	"interestingrocks/internal/accounts"
@@ -16,6 +17,7 @@ import (
 	"interestingrocks/internal/mail"
 	"interestingrocks/internal/notice"
 	"interestingrocks/internal/photo"
+	"interestingrocks/internal/places"
 	"interestingrocks/internal/review"
 	"interestingrocks/internal/web"
 	"interestingrocks/internal/webtext"
@@ -186,6 +188,14 @@ func (s *Server) reviewPage(w http.ResponseWriter, r *http.Request) {
 		page.PhotoTabs = web.NewPhotoTabs(used, s.Cfg.PhotoBudgetMB)
 	}
 	page.PlacesTab = web.PlacesTab(s.Cfg.PlacesEnabled)
+	if s.Cfg.PlacesEnabled {
+		// new places past the rule of places.UnreviewedMax wait for the owner (decision I-92): said here too
+		if _, per, err := places.Held(r.Context(), s.DB.R); err != nil {
+			s.log.Error("places held failed", "req", RequestID(r.Context()), "err", err.Error())
+		} else if n := sumOf(per); n > 0 {
+			page.PlacesHeld = webtext.Format("page.review.places_held", "n", strconv.Itoa(n), "max", strconv.Itoa(places.UnreviewedMax))
+		}
+	}
 	page.CommentsTab = web.CommentsTab(s.Cfg.CommentsEnabled)
 	if held, _, err := datareview.Load(r.Context(), s.DB.R); err != nil {
 		s.log.Error("review page: the data changes are missing", "req", RequestID(r.Context()), "err", err.Error())
@@ -339,4 +349,12 @@ func openComments(ctx context.Context, s *Server, q []comments.Item) (map[int64]
 		seqs[i] = it.Seq
 	}
 	return hiding.Comments.OpenOf(ctx, s.DB.R, seqs)
+}
+
+func sumOf(m map[int64]int) int {
+	n := 0
+	for _, v := range m {
+		n += v
+	}
+	return n
 }

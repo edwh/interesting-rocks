@@ -279,36 +279,42 @@ appear within the hour. The sender sees "accepted" at once and their own pin sta
 
 ## 5. Into the map's data
 
-### 5.1 The export
+### 5.1 Publishing (places-current and places-published, decision I-92)
 
-`rocks-server export-corrections` writes, besides `changes`, two keys after it, and `"version": 3` when either is present
-(a file with neither is byte for byte what it was, version 2):
+The server marks a place as published only once the data holding it has gone live, so a failed or undone data run
+loses nothing. `export-corrections` holds the corrections only (version 2) and never writes or marks a place. Files of
+version 3, written before 29 December 2026, also held `places` and `removed`; `apply-corrections.mjs` still reads them.
+
+`rocks-server places-current` reads and marks nothing. It prints every app-added place that should be on the map now,
+published before or not, sorted by id:
 
 ```json
-"places": [ { "id": "ir-0193f0c2-7b1e-7c3a-9d4e-5a1b2c3d4e5f", "layer": "plaques", "name": "Harbour wall plaque",
-              "ll": [54.12345, -3.23456], "about": "Brass plaque left of the harbour steps.", "added": "2026-12-12" } ],
-"removed": [ { "id": "ir-0193f0c2-...", "layer": "plaques" } ]
+{"places":[{"id":"ir-0193f0c2-7b1e-7c3a-9d4e-5a1b2c3d4e5f","layer":"plaques","name":"Harbour wall plaque","ll":[54.12345,-3.23456],"about":"Brass plaque left of the harbour steps.","added":"2026-12-12"}]}
 ```
 
-`places`: rows with `exported_in` NULL that go out (`places.Goes`), sorted by id: accepted ones with their final
-values and `added` the day of acceptance, `about` only when written; and, since decision I-92, waiting ones sent under
-agreement 3 or later (any version with `SHOW_OLD_UNCHECKED`) with a layer chosen, from an account neither muted nor the
-store reviewer's, with the values sent, the note as `about` (under agreement 2 or later) and `added` the day it arrived.
-Accepting one that already went out clears its `exported_in`, so the next export writes it again with the accepted
-values (`apply-corrections.mjs` reports "updated"). `removed`: taken-down or refused rows that were exported and not
-yet removed. A waiting place that went out never expires. One transaction sets `exported_in` and
-`removed_in`. No handle, note, fix, account or time other than `exported` (REQ-14). The summary line counts places added
-and removed. A taken-down place never exported is simply never written.
+A place is listed when `places.Goes` holds: accepted (the owner's values, `about` only when written, `added` the day of
+acceptance); or waiting, sent under agreement 3 or later (any version with `SHOW_OLD_UNCHECKED`), with a layer chosen,
+from an account neither muted nor the store reviewer's (the values sent, the note as `about` under agreement 2 or later,
+`added` the day it arrived); or waiting, already published and released by its sender. A refused or taken-down place
+is simply absent. The rule of 20 (`places.UnreviewedMax`): when more than 20 of an account's unreviewed places have
+never been published, those wait for the owner and are left out; accepted and published places always go. (The
+account's own limit of 20 waiting places keeps it at the rule today; the rule holds should that limit rise.) The weekly
+run replaces its whole list (`scripts/layers/app-places.json`, keyed by id as `{ layer, name, ll, about?, added }`) with
+it at every run. No handle, note of a released place, fix or account is printed (REQ-14).
+
+`rocks-server places-published [--none]` reads `{"ids":["ir-..."]}` on stdin: the app-added places in the data that has
+just gone live, called only after the publish has been read back. In one transaction it sets `exported_in` (a new
+`export_batches` row, file `places-published`) where it is missing, `removed_in` for a place published before and now
+absent, and clears `removed_in` for one that is back; it prints `published N, removed N, back N`. The same list twice
+changes nothing. It refuses, changing nothing: input that is not that object (or over 100,000 ids), an id that is not
+`ir-` and a UUIDv7, an id this server does not know, and an empty list while places are published unless `--none`.
 
 ### 5.2 What the owner runs
 
-Unchanged commands: `rocks-server export-corrections`, then `node scripts/layers/apply-corrections.mjs FILE --write`,
-then the build and the data publish as today. `apply-corrections.mjs` gains `--app-places PATH` (default
-`scripts/layers/app-places.json`, committed, `{}` at first): each entry of `places` is checked (an `ir-` id, a layer of
-the config, a position in the box, a name of 1 to 400 characters after `clean`) and written keyed by id as `{ layer,
-name, ll, about?, added }`; the same values again print "already there", new values "updated". Each entry of `removed`
-is deleted from the file ("removed"). Corrections to an added place later come in `changes` and go to `overrides.json`
-by id, as for any place.
+`rocks-server export-corrections`, then `node scripts/layers/apply-corrections.mjs FILE --write`, for the corrections;
+the places come from `places-current` in the weekly run (scripts/checker), which publishes the data and then calls
+`places-published`. `apply-corrections.mjs --app-places PATH` still writes the `places` and `removed` of an older file
+(version 3). Corrections to an added place later come in `changes` and go to `overrides.json` by id, as for any place.
 
 ### 5.3 How the build takes it in
 

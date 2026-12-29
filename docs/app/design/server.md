@@ -24,7 +24,7 @@ sign-in, sync of visited and wishlist, reports, community status, review and exp
 server/
   go.mod                         module interestingrocks
   VERSION is read from ../VERSION at build time (-ldflags -X main.version)
-  cmd/rocks-server/main.go       subcommands: serve | migrate | check-config | export-corrections | backup | prune
+  cmd/rocks-server/main.go       subcommands: serve | migrate | check-config | export-corrections | places-current | places-published | backup | prune
   internal/
     config/       env -> Config; validation; Redacted() for check-config; refusals (section 12)
     clock/        Clock, Real, Fake, FileClock (test only)
@@ -580,6 +580,19 @@ Each `corrections` row copies `place_id`, `layer`, `place_name`, `place_src` and
 rocks-server export-corrections [--out FILE] [--site URL] [--dry-run] [--redo BATCH]
 ```
 
+The file holds the corrections only. The places people add are published by two commands the weekly run calls
+(new-places.md 5.1, decision I-92):
+
+```
+rocks-server places-current                         # stdout: {"places":[{"id","layer","name","ll":[lat,lon],"about"?,"added"}]}
+rocks-server places-published [--none] < ids.json   # stdin: {"ids":["ir-..."]}; stdout: published N, removed N, back N
+```
+
+`places-current` changes nothing and lists every app-added place that should be on the map now; the caller replaces its
+whole list with it. `places-published`, called once the new data has been published and read back, records in one
+transaction which places it holds; a bad list, an unknown id, or an empty list while places are published (without
+`--none`) changes nothing and exits 1. Neither prints anything about an account.
+
 Default output: `<EXPORT_DIR>/corrections-<UTC yyyymmdd-hhmmss>.json`, mode 0600. `--dry-run` prints the file and marks nothing. `--redo N` rewrites batch N from the rows that carry `exported_in = N`.
 A real run is one transaction: read the `corrections` with `exported_in IS NULL`, build the file, write it, create an `export_batches` row and set `exported_in`. If writing the file fails nothing is marked. It prints a summary:
 changes, places, moves, gone, access, notes published, and the largest move.
@@ -621,13 +634,10 @@ File:
 Changes are sorted by layer, id, then source id; keys appear in the order above; `site` comes from `--site` or `PUBLIC_URL`. The file holds no email, no handle, no report id, no user id, no time other than `exported`. (REQ-14)
 Export refuses (exit 2, nothing marked) a `to` outside the UK and Ireland box or a move over 50 km, which should be impossible because the report was validated.
 
-**New places** (`new-places.md` 5.1, build step 4). The same transaction reads the accepted proposals with `exported_in IS NULL`
-and the taken-down ones that were exported and not yet removed; the file then gains `"places"` (`{id, layer, name, ll, about?,
-added}`: the `ir-` id, the reviewer's values, `about` only when written, `added` the day of acceptance) and `"removed"` (`{id,
-layer}`), each sorted by id, after `changes`, and its `version` becomes 3; the batch is set in `exported_in` and `removed_in`. A run
-with places and no corrections writes `"changes": []`. A file with neither key is byte for byte what it was (version 2). The summary
-line ends with "places added n, places removed n" when either is not 0. `--redo N` writes the places of `exported_in = N` and the
-removals of `removed_in = N` again. No handle, note, fix or account is in the file. Tests: SV-PLACE-13, 14.
+**New places** (`new-places.md` 5.1, decision I-92). The export no longer writes or marks them: it is version 2 and holds the
+corrections only. Until 29 December 2026 it also wrote `"places"` and `"removed"` (version 3), which marked places as published
+before any data run had gone live; `apply-corrections.mjs` still reads such files. Places are published by `places-current` and
+`places-published` (section 8.3 above, under the command's use). Tests: SV-PLACE-13, 14, SV-CMD-60, SV-POSTREV-11 to 14.
 
 ### 8.4 Fixes to `scripts/layers/apply-corrections.mjs` (D-SRV-22)
 

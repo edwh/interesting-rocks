@@ -3,6 +3,7 @@ package web
 import (
 	"html/template"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -24,6 +25,7 @@ type PlaceCardInput struct {
 	Author  string           // the review handle; "" once released
 	History *places.History  // nil once released
 	Others  []PlaceOtherView // other proposals within 150 m
+	Held    bool             // held back by the rule of places.UnreviewedMax (decision I-92)
 }
 
 // PlaceOtherView is another proposal near one, with its sender's handle ("" once released).
@@ -39,7 +41,8 @@ type PlacePageInput struct {
 	Cards      []PlaceCardInput
 	Pending    int
 	NextURL    string
-	Recent     []places.Item // this reviewer's rejections that can still be undone
+	Recent     []places.Item  // this reviewer's rejections that can still be undone
+	HeldBy     map[string]int // accounts past places.UnreviewedMax, by review handle: how many of their places wait
 }
 
 // PlaceCard is one proposal as the page shows it.
@@ -68,7 +71,8 @@ type PlacePage struct {
 	NextURL                                  string
 	Recent                                   []PlaceRecent
 	T                                        map[string]string
-	CommentsTab                              string // the Comments tab while comments are on
+	CommentsTab                              string   // the Comments tab while comments are on
+	Held                                     []string // one line for each account past places.UnreviewedMax
 }
 
 func plt(key string) string { return webtext.Get("page.review.place." + key) }
@@ -232,8 +236,10 @@ func placeCard(in PlaceCardInput, accepted bool) PlaceCard {
 	}
 	// Who sees it before you decide (decision I-92): on the map already, going out with the next update, or waiting
 	switch {
-	case it.ExportedIn != nil:
+	case it.Live():
 		c.Lines = append([]string{plt("live.on_map")}, c.Lines...)
+	case in.Held:
+		c.Lines = append([]string{webtext.Format("page.review.place.live.held", "n", strconv.Itoa(places.UnreviewedMax))}, c.Lines...)
 	case it.GoesUnchecked():
 		c.Lines = append([]string{plt("live.goes")}, c.Lines...)
 	default:
@@ -268,6 +274,14 @@ func BuildPlacePage(in PlacePageInput) PlacePage {
 		}
 	} else {
 		p.Counts = webtext.Format("page.review.place.counts", "n", strconv.Itoa(in.Pending))
+		handles := make([]string, 0, len(in.HeldBy))
+		for h := range in.HeldBy {
+			handles = append(handles, h)
+		}
+		slices.Sort(handles)
+		for _, h := range handles {
+			p.Held = append(p.Held, webtext.Format("page.review.place.held_account", "author", h, "n", strconv.Itoa(in.HeldBy[h]), "max", strconv.Itoa(places.UnreviewedMax)))
+		}
 		if len(in.Cards) == 0 {
 			p.Empty = plt("empty")
 		}
@@ -321,6 +335,7 @@ a{color:#1d4f91}
 <p><a href="/review">{{.T.to_queue}}</a> · <a href="/review/suggestions">{{.T.to_suggestions}}</a> · <a href="/review/places">{{.T.tab}}</a>{{if .CommentsTab}} · <a href="/review/comments">{{.CommentsTab}}</a>{{end}}</p>
 <p><a href="{{.WaitingURL}}">{{.T.waiting}}</a> · <a href="{{.AcceptedURL}}">{{.T.accepted_tab}}</a></p>
 {{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>
+{{end}}{{range .Held}}<p class="notice">{{.}}</p>
 {{end}}{{if .Counts}}<p>{{.Counts}}</p>
 {{end}}{{if .Empty}}<p>{{.Empty}}</p>
 {{end}}{{range .Cards}}<div class="item">

@@ -168,6 +168,8 @@ type ReviewPage struct {
 	CheckHead   string
 	Check       []string
 	PhotoRecent []PhotoRecent
+	// PlacesHeld says how many new places the rule of places.UnreviewedMax holds back for the owner ("" for none).
+	PlacesHeld string
 	// Set by AddComments: the comments that wait stand on their visit's card too.
 	CommentRecent []CommentRecent
 
@@ -400,7 +402,8 @@ details{margin:0 0 1rem}summary{font-weight:600;cursor:pointer;color:#1d4f91;pad
 <h1>{{.T.title}}</h1>
 <p><a href="/review/suggestions">{{.T.to_suggestions}}</a>{{with .PhotoTabs}} · <a href="/review/photos">{{.Photos}}</a> · <a href="/review/flags">{{.Flags}}</a>{{end}}{{if .PlacesTab}} · <a href="/review/places">{{.PlacesTab}}</a>{{end}}{{if .CommentsTab}} · <a href="/review/comments">{{.CommentsTab}}</a>{{end}}{{if .DataTab}} · <a href="/review/data">{{.DataTab}}</a>{{end}}</p>
 {{with .PhotoTabs}}{{if .SpaceLow}}<p class="notice">{{.SpaceLow}}</p>
-{{end}}{{end}}{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>
+{{end}}{{end}}{{if .PlacesHeld}}<p class="notice"><a href="/review/places">{{.PlacesHeld}}</a></p>
+{{end}}{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>
 {{end}}<form method="get" action="/review" class="row">
 <label for="kind">{{.T.show}}</label>
 <select id="kind" name="kind">{{range .Kinds}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>

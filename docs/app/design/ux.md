@@ -4411,6 +4411,9 @@ server.md's.
 | `page.review.place.note` | Note: {text} |
 | `page.review.place.live.on_map` | Already on the map for everyone. |
 | `page.review.place.live.goes` | Goes on the map for everyone with the next update, unless you refuse it. |
+| `page.review.place.live.held` | Waits for you: this person has sent more than {n} places that aren't on the map yet and haven't been checked. |
+| `page.review.place.held_account` | {author} has sent more than {max} places that aren't on the map yet: {n} of them wait for you before they go on it. |
+| `page.review.places_held` | {n} new places wait for you, because their senders sent more than {max} each. |
 | `page.review.place.live.waits` | Waits for you: sent under the old rules, or without a layer. |
 | `page.review.place.note_first_rules` | Sent under the first rules, which said the note would not be published: write the description yourself. |
 | `page.review.place.field_name` | Name |

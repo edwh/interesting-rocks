@@ -21,7 +21,9 @@
 // under the record's other key (its id or its src) is merged into the new one, not left to hide or be hidden.
 //   --app-places the file of places added through the app (default scripts/layers/app-places.json): a file from the
 //                server with "places" (version 3) writes each one there by its ir- id, and "removed" deletes them
-//                (docs/app/design/new-places.md 5.2); a file with neither never reads or writes it.
+//                (docs/app/design/new-places.md 5.2); a file with neither never reads or writes it. The server
+//                no longer writes either (decision I-92): the weekly run takes the places from
+//                rocks-server places-current. Older files (version 3) are still read as before.
 // Then rebuild: node scripts/build-layers.mjs
 import fs from 'fs';
 import path from 'path';

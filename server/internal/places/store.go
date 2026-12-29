@@ -70,6 +70,10 @@ type Item struct {
 	DecidedAt, DecidedBy  *int64
 	ExportedIn, RemovedIn *int64
 	BodyHash              []byte
+
+	// Held is set by the caller (AccountHeld) when the sender's account is past UnreviewedMax: its unreviewed places not
+	// yet published then wait for the owner. Not a column.
+	Held bool
 }
 
 // PlaceID is the permanent id of the place (decision I-46).
@@ -136,10 +140,11 @@ func (it Item) Own() map[string]any {
 	return m
 }
 
-// OwnState is the state the sender is told (E40): "shown" for one that waits to be checked but goes on the map for
-// everyone with the next update, or is there already (decision I-92); else the stored state.
+// OwnState is the state the sender is told (E40): "shown" for one that waits to be checked but goes on the map before
+// review, or is on it already (decision I-92), unless the rule of UnreviewedMax holds it back (Held); else the stored
+// state. Once the data holds it, the phone says it is on the map, from the data.
 func (it Item) OwnState() string {
-	if it.State == "pending" && (it.ExportedIn != nil || it.GoesUnchecked()) {
+	if it.State == "pending" && !(it.Held && it.ExportedIn == nil) && (it.Live() || it.GoesUnchecked()) {
 		return "shown"
 	}
 	return it.State
