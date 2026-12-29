@@ -34,7 +34,7 @@ The app uses your position on your phone. It only sends it to us when you log a 
 
 The app shows advertisements, which help keep it free. Some places have only an approximate position, and these are marked.
 
-Place data: Wikidata (CC0), OpenStreetMap contributors (ODbL) and open government lists. Photos: Wikimedia Commons and Geograph, each credited on its place. Map: © OpenStreetMap contributors.
+Place data: Wikidata (CC0), OpenStreetMap contributors (ODbL), open government lists, the Milestone Society (used with permission), the Atlas of Hillforts of Britain and Ireland (CC BY 4.0) and OpenBenches (CC BY-SA 4.0). Photos: Wikimedia Commons and Geograph, each credited on its place. Map: © OpenStreetMap contributors.
 
 ## Graphics
 
