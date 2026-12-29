@@ -161,7 +161,7 @@ export function heldMessage(held, applied, layerName, link = null) {
   return {
     subject: `Interesting Rocks: ${many ? `${items.length} map changes are` : 'one map change is'} waiting for you`,
     heading: many ? `${items.length} map changes are waiting for you` : 'One map change is waiting for you',
-    paras: [`This week's changes to the map's data are ${applied ? 'on the website, except for what is below' : 'not on the map yet'}.`],
+    paras: [`This week's changes to the map's data are ${applied ? 'on the website, except for what is below' : 'not on the map yet'}. Nobody sent these in: they come from the map's own automatic check of its data sources.`],
     items: items.map((g) => {
       const h = g[0], still = g.every((x) => x.told) ? ' (still waiting)' : '', suggestion = adviceFor(h).text
       if (g.length > 1) return { title: `${g.length} places in ${layerName(h.layer)}${still}`, lines: [`Such as ${g.slice(0, 3).map((x) => x.name + (x.now ? ` (now "${x.now}")` : '')).join('; ')}.`, `For each of them: ${h.why}.`], suggestion: suggestion && sentence(suggestion) }
