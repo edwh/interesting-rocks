@@ -96,11 +96,11 @@ describe('PlacesStore on the fixture database through sqlite-wasm', () => {
     expect(store.info.layers.find((l) => l.key === 'goldsworthy')!.kinds ?? null).toBeNull()
   })
 
-  it('AU-PLC-23 a layer\'s row names the glyph the app draws it with: Listed buildings as two old houses and Museums and galleries as the classical front, though the database (built from the fixture, which names the classical front and the picture frame) says otherwise; the other layers as the database names them (the owner, 10 December 2026: the listed building pin "looks too much like a museum") [REQ-04]', () => {
+  it('AU-PLC-23 a layer\'s row names the glyph the app draws it with: Listed buildings as two old houses and Museums and galleries as the classical front, and Goldsworthy, public art and Green Men as drawn for them on 29 December 2026, though the database (built from the fixture, which names the classical front and the picture frame) says otherwise; the other layers as the database names them (the owner, 10 December 2026: the listed building pin "looks too much like a museum") [REQ-04]', () => {
     const icon = (key: string) => store.info.layers.find((l) => l.key === key)!.icon
     expect(icon('listed')).toBe('houses')
     expect(icon('museums')).toBe('columns')
-    expect(icon('goldsworthy')).toBe('cairn')
+    expect([icon('goldsworthy'), icon('artwork'), icon('greenman')]).toEqual(['sheepfold', 'sculpture', 'greenman'])
     expect(icon('plaques')).toBe('plaque')
     expect(icon('warmemorials')).toBe('poppy')
     // no two layers are drawn alike
