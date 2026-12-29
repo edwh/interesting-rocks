@@ -40,6 +40,9 @@ type PhotoCard struct {
 	Fix                            *FixLine
 	Buttons                        []ReviewButton
 	Reasons                        []ReviewOption // the reject choices; none on the flags page
+
+	// What the review page's visit card compares with its own line, to leave out what it would repeat (decision I-90).
+	meta, place, day, source, noVisit string
 }
 
 // PhotoRecent is one decision that can still be undone.
@@ -128,9 +131,10 @@ func photoCard(it photo.Item, handle func(int64) string, places *placecheck.Chec
 		Key: it.Key, Heading: pl.Name + " (" + pl.Layer + ")", Ref: webtext.Format("page.review.place_ref", "id", it.PlaceID), Warnings: PlaceWarnings(pl),
 		Alt: webtext.Format("page.review.photo.alt", "place", pl.Name), Author: handle(it.UserID), ImageURL: "/review/photos/" + it.Key + "/d", W: it.W, H: it.H,
 	}
-	c.Lines = append(c.Lines,
-		webtext.Format("page.review.photo.meta", "created", unixDay(it.CreatedAt), "author", c.Author, "place", pl.Name,
-			"day", it.TakenDay, "source", pt("source."+it.Source)),
+	c.meta = webtext.Format("page.review.photo.meta", "created", unixDay(it.CreatedAt), "author", c.Author, "place", pl.Name,
+		"day", it.TakenDay, "source", pt("source."+it.Source))
+	c.place, c.day, c.source = pl.Name, it.TakenDay, it.Source
+	c.Lines = append(c.Lines, c.meta,
 		webtext.Format("page.review.photo.credit", "credit", it.Credit))
 	if none, fix := photoPosLine(it, pl.Pos); fix != nil {
 		c.Fix = fix
@@ -214,7 +218,8 @@ func BuildPhotoPage(in PhotoPageInput) PhotoPage {
 			if w, ok := webtext.Lookup("page.review.photo.outcome." + q.Outcome); ok && q.Outcome != "" {
 				c.Lines = append(c.Lines, webtext.Format("page.review.photo.visit", "outcome", w))
 			} else {
-				c.Lines = append(c.Lines, pt("no_visit"))
+				c.noVisit = pt("no_visit")
+				c.Lines = append(c.Lines, c.noVisit)
 			}
 			c.Buttons = []ReviewButton{{"accept", pt("accept")}, {"reject", pt("reject")}}
 			c.Reasons = []ReviewOption{{Value: "", Label: pt("no_reason"), Selected: true}}

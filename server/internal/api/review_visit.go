@@ -17,14 +17,16 @@ import (
 // visitMax is the most things one visit's form may list: far more than a card holds, few enough to bound the work.
 const visitMax = 64
 
-// visitRejectReason is the reason a photo or a comment is refused for when the whole visit is: the one both lists
-// share. A more exact reason is given with the thing's own form.
-const visitRejectReason = "rules"
-
 func (s *Server) reviewVisit(w http.ResponseWriter, r *http.Request, _ review.Session, acc accounts.Account) {
 	decision := r.PostForm.Get("decision")
 	list := r.PostForm["do"]
-	if (decision != "accept" && decision != "reject") || len(list) == 0 || len(list) > visitMax {
+	if decision != "accept" {
+		// The card only accepts: a refusal is told to the sender with its reason, so it is made in the thing's own
+		// form, where the real reasons are.
+		http.Redirect(w, r, "/review?done=bad_decision", http.StatusSeeOther)
+		return
+	}
+	if len(list) == 0 || len(list) > visitMax {
 		http.Redirect(w, r, "/review?done=visit_none", http.StatusSeeOther)
 		return
 	}
@@ -62,7 +64,7 @@ func (s *Server) decideVisitThing(r *http.Request, reviewerID int64, v, decision
 			return false // the item names the stored report; without it a report id could name another person's
 		}
 		d := review.Decision{Item: f[0], Part: f[1], ReportID: f[2], Decision: decision}
-		if decision == "accept" && review.KindOf(d.Part) == "note" {
+		if review.KindOf(d.Part) == "note" {
 			d.Decision = "publish" // a note accepted is put on the map, as a comment is
 		}
 		res := review.Decide(r.Context(), s.DB, s.Clock.Now(), reviewerID, []review.Decision{d})[0]
@@ -74,7 +76,7 @@ func (s *Server) decideVisitThing(r *http.Request, reviewerID int64, v, decision
 		if !s.Cfg.PhotosEnabled || !keyRE.MatchString(rest) {
 			return false
 		}
-		_, code, err := s.decidePhoto(r, reviewerID, rest, decision, reasonFor(decision), 0)
+		_, code, err := s.decidePhoto(r, reviewerID, rest, decision, "", 0)
 		if err != nil {
 			s.log.Error("photo decision failed", "req", RequestID(r.Context()), "err", err.Error())
 		}
@@ -83,18 +85,11 @@ func (s *Server) decideVisitThing(r *http.Request, reviewerID int64, v, decision
 		if !s.Cfg.CommentsEnabled || !keyRE.MatchString(rest) {
 			return false
 		}
-		_, code, err := s.decideComment(r, reviewerID, rest, decision, reasonFor(decision), 0)
+		_, code, err := s.decideComment(r, reviewerID, rest, decision, "", 0)
 		if err != nil {
 			s.log.Error("comment decision failed", "req", RequestID(r.Context()), "err", err.Error())
 		}
 		return err == nil && code == ""
 	}
 	return false
-}
-
-func reasonFor(decision string) string {
-	if decision == "reject" {
-		return visitRejectReason
-	}
-	return ""
 }

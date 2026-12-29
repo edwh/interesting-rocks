@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"interestingrocks/internal/review"
 	"interestingrocks/internal/testutil"
 	"interestingrocks/internal/webtext"
 )
@@ -56,11 +57,18 @@ func visitPost(t *testing.T, h *testutil.Harness, c, csrf, decision string, do [
 // aVisit is alice's visit to plaques-1201 on 2026-12-08: a report with an access part and a note, a photo, a comment.
 func aVisit(t *testing.T, h *testutil.Harness, a testutil.Device) (report rep, photo, comment string) {
 	t.Helper()
-	report = rkRep("plaques-1201", "plaques").with("note", "Left of the door.", "access", "limited")
+	report = rkRep("plaques-1201", "plaques").with("note", "Left of the door.", "access", "limited", "place", plaque)
 	rkPost(t, h, a, report, 201)
 	photo = uploadKey(t, h, a, 1)
-	comment = written(t, h, a, 1, "placeId", "plaques-1201", "text", "A fine plaque, easy to find.")
+	comment = written(t, h, a, 1, "place", plaque, "text", "A fine plaque, easy to find.")
 	return report, photo, comment
+}
+
+// plaque is the place as the fixtures' photo names it.
+var plaque = map[string]any{"id": "plaques-1201", "layer": "plaques", "name": "Blue plaque, Ada Lovelace", "pos": []float64{51.5073, -0.1276}}
+
+func rkHandle(h *testutil.Harness, email string) string {
+	return review.Handle(h.Secret, h.SQLInt("SELECT id FROM users WHERE email = ?", email))
 }
 
 func TestReviewVisits(t *testing.T) {
@@ -118,7 +126,7 @@ func TestReviewVisits(t *testing.T) {
 		}
 		for _, want := range []string{
 			"Waiting here: 3 items from reports, 3 photos and 2 comments.", webtext.Get("page.review.visit.each"),
-			webtext.Get("page.review.visit.accept"), webtext.Get("page.review.visit.reject"), "Left of the door.",
+			webtext.Get("page.review.visit.accept"), "Left of the door.",
 			webtext.Format("page.review.access", "value", webtext.Get("page.review.access.limited")),
 		} {
 			if !strings.Contains(page, htmlEscape(want)) {
@@ -193,7 +201,7 @@ func TestReviewVisits(t *testing.T) {
 		}
 	})
 
-	t.Run("SV-RWEB-34 something sent after the card was drawn stays waiting; something decided elsewhere meanwhile does not stop the rest, and the notice says so; Do not use refuses all, photo and comment for breaking the rules, the photo's files deleted [REQ-10][REQ-22]", func(t *testing.T) {
+	t.Run("SV-RWEB-34 something sent after the card was drawn stays waiting; something decided elsewhere meanwhile does not stop the rest, and the notice says so; the card has no button that refuses it all, and a posted refusal decides nothing [REQ-10][REQ-22]", func(t *testing.T) {
 		h := visitHarness(t)
 		a := rkAccount(h, alice)
 		_, k1, c1 := aVisit(t, h, a)
@@ -203,29 +211,37 @@ func TestReviewVisits(t *testing.T) {
 		if len(forms) != 1 {
 			t.Fatalf("forms %v", forms)
 		}
+		main := visitFormRE.FindString(page)
+		if strings.Count(main, "<button") != 1 || strings.Contains(main, `value="reject"`) {
+			t.Fatalf("the card's form is not one Accept button: %s", main)
+		}
+		sum := h.Checksum(nil)
+		if res := visitPost(t, h, c, csrf, "reject", forms[0]); res.Status != 303 || res.Header.Get("Location") != "/review?done=bad_decision" || h.Checksum(nil) != sum {
+			t.Fatalf("a posted refusal: %d %v", res.Status, res.Header.Get("Location"))
+		}
+		if p := string(h.Do("GET", "/review?done=bad_decision", "", nil, cookie(c)).Raw); !strings.Contains(p, htmlEscape(webtext.Get("page.review.error.bad_decision"))) {
+			t.Fatal("no sentence for a posted refusal")
+		}
 		late := uploadKey(t, h, a, 2) // the same visit, sent after the card was drawn
-		h.Do("POST", "/review/comments/decide", "", nil, cookie(c), testutil.Form("key="+c1+"&decision=accept&back=queue&csrf="+csrf))
-		res := visitPost(t, h, c, csrf, "reject", forms[0])
+		h.Do("POST", "/review/comments/decide", "", nil, cookie(c), testutil.Form("key="+c1+"&decision=reject&reason=personal&back=queue&csrf="+csrf))
+		res := visitPost(t, h, c, csrf, "accept", forms[0])
 		if res.Status != 303 || res.Header.Get("Location") != "/review?done=visit_some" {
-			t.Fatalf("reject: %d %v", res.Status, res.Header.Get("Location"))
+			t.Fatalf("accept: %d %v", res.Status, res.Header.Get("Location"))
 		}
 		if h.SQLInt("SELECT count(*) FROM photos WHERE key = ? AND state = 'pending'", late) != 1 {
 			t.Fatal("a photo sent after the card was drawn was decided")
 		}
-		if h.SQLInt("SELECT count(*) FROM photos WHERE key = ? AND state = 'rejected' AND reason = 'rules'", k1) != 1 || filesOf(t, h, k1) != 0 {
-			t.Fatal("the photo was not refused for breaking the rules, or its files remain")
+		if h.SQLInt("SELECT count(*) FROM photos WHERE key = ? AND state = 'accepted'", k1) != 1 || h.SQLInt("SELECT count(*) FROM report_parts WHERE review = 'accepted'") != 2 {
+			t.Fatal("the rest of the card was not accepted")
 		}
-		if h.SQLInt("SELECT count(*) FROM comments WHERE key = ? AND state = 'accepted'", c1) != 1 {
-			t.Fatal("the comment accepted on its own was changed by the card's form")
-		}
-		if h.SQLInt("SELECT count(*) FROM report_parts WHERE review = 'rejected'") != 2 {
-			t.Fatal("the report's parts were not refused")
+		if h.SQLInt("SELECT count(*) FROM comments WHERE key = ? AND state = 'rejected' AND reason = 'personal'", c1) != 1 {
+			t.Fatal("the comment refused on its own was changed by the card's form")
 		}
 		if p := string(h.Do("GET", "/review?done=visit_some", "", nil, cookie(c)).Raw); !strings.Contains(p, htmlEscape(webtext.Get("page.review.visit.some"))) {
 			t.Fatal("the notice does not say that something was left")
 		}
 		// The same form again: nothing is left to decide.
-		if res := visitPost(t, h, c, csrf, "reject", forms[0]); res.Header.Get("Location") != "/review?done=visit_none" {
+		if res := visitPost(t, h, c, csrf, "accept", forms[0]); res.Header.Get("Location") != "/review?done=visit_none" {
 			t.Fatalf("again: %v", res.Header.Get("Location"))
 		}
 		if p := string(h.Do("GET", "/review?done=visit_none", "", nil, cookie(c)).Raw); !strings.Contains(p, htmlEscape(webtext.Get("page.review.visit.none"))) {
@@ -258,7 +274,6 @@ func TestReviewVisits(t *testing.T) {
 			long[i] = "p|" + k1
 		}
 		for what, res := range map[string]*testutil.Response{
-			"a wrong decision": visitPost(t, h, c, csrf, "publish", do),
 			"an empty list":    visitPost(t, h, c, csrf, "accept", nil),
 			"too long a list":  visitPost(t, h, c, csrf, "accept", long),
 			"malformed":        visitPost(t, h, c, csrf, "accept", []string{"x|" + k1, "p|../" + k1, "c|", "r||access|" + r.id(), "r|1|access", "p", ""}),
@@ -268,15 +283,18 @@ func TestReviewVisits(t *testing.T) {
 				t.Errorf("%s: %d %v", what, res.Status, res.Header.Get("Location"))
 			}
 		}
+		if res := visitPost(t, h, c, csrf, "publish", do); res.Header.Get("Location") != "/review?done=bad_decision" {
+			t.Errorf("a wrong decision: %v", res.Header.Get("Location"))
+		}
 		if h.Checksum(nil) != sum {
 			t.Fatal("a refused or forged form changed something")
 		}
-		// Things that are not waiting are left as they are: an accepted comment is not refused by a forged list.
-		h.Do("POST", "/review/comments/decide", "", nil, cookie(c), testutil.Form("key="+c1+"&decision=accept&back=queue&csrf="+csrf))
-		if res := visitPost(t, h, c, csrf, "reject", []string{"c|" + c1}); res.Header.Get("Location") != "/review?done=visit_none" {
-			t.Fatalf("an accepted comment: %v", res.Header.Get("Location"))
+		// Things that are not waiting are left as they are: a refused comment is not accepted by a forged list.
+		h.Do("POST", "/review/comments/decide", "", nil, cookie(c), testutil.Form("key="+c1+"&decision=reject&reason=personal&back=queue&csrf="+csrf))
+		if res := visitPost(t, h, c, csrf, "accept", []string{"c|" + c1}); res.Header.Get("Location") != "/review?done=visit_none" {
+			t.Fatalf("a refused comment: %v", res.Header.Get("Location"))
 		}
-		if h.SQLInt("SELECT count(*) FROM comments WHERE key = ? AND state = 'accepted'", c1) != 1 {
+		if h.SQLInt("SELECT count(*) FROM comments WHERE key = ? AND state = 'rejected'", c1) != 1 {
 			t.Fatal("a forged list changed a decided comment")
 		}
 	})
@@ -307,6 +325,64 @@ func TestReviewVisits(t *testing.T) {
 		page = string(h.Do("GET", "/review?done=comment_saved", "", nil, cookie(c)).Raw)
 		if f := visitForms(page); len(f) != 1 || len(f[0]) != 2 || strings.Contains(page, "<img") {
 			t.Fatalf("the card does not keep just the report's two parts: %v", f)
+		}
+	})
+
+	t.Run("SV-RWEB-37 the card says once who visited, when and where the phone was; a part, photo or comment that says the same leaves its own line out, one that differs keeps it, and every warning stays; Accept comes before the folded forms [REQ-10][REQ-22]", func(t *testing.T) {
+		h := visitHarness(t)
+		a := rkAccount(h, alice)
+		aVisit(t, h, a)
+		// the same visit, but a comment that the phone filed under another place name, and a photo taken another day
+		written(t, h, a, 3, "placeId", "plaques-1201", "text", "Filed under its old name.", "place",
+			map[string]any{"id": "plaques-1201", "layer": "plaques", "name": "The old name", "pos": []float64{51.5073, -0.1276}})
+		uploadKey(t, h, a, 2, func(rec map[string]any) { rec["takenDay"] = "2026-12-07"; rec["report"] = rkRepLastID(t, h) })
+		c := reviewSession(t, h, owner)
+		page, _ := pageCSRF(t, h, c)
+		card := page[strings.Index(page, `<div class="visit">`):]
+		card = card[:strings.Index(card, "<details>")]
+		handle := htmlEscape(webtext.Format("page.review.visit.who_band", "day", "2026-12-08", "author", rkHandle(h, alice), "band", webtext.Get("page.review.band.at")))
+		if strings.Count(card, handle) != 1 {
+			t.Fatalf("the card does not say once who visited and where the phone was:\n%s", card)
+		}
+		for _, gone := range []string{"Visited 2026-12-08 by " + rkHandle(h, alice) + ", at the place. Sent", "Sent 2026-12-08 by " + rkHandle(h, alice) + " for Blue plaque, Ada Lovelace, taken 2026-12-08",
+			htmlEscape(webtext.Get("page.review.photo.no_visit")), "Written 2026-12-08, sent 2026-12-08 by " + rkHandle(h, alice) + ", on Blue plaque, Ada Lovelace."} {
+			if strings.Contains(card, gone) {
+				t.Errorf("the card repeats %q", gone)
+			}
+		}
+		for _, kept := range []string{htmlEscape(webtext.Get("page.review.visit.source.camera")), "Credit: Ada L.", "m north-west of the pin",
+			"on The old name.", "taken 2026-12-07", htmlEscape(webtext.Get("page.review.check.none"))} {
+			if !strings.Contains(card, kept) {
+				t.Errorf("the card lost %q", kept)
+			}
+		}
+		if strings.Index(page, `action="/review/visit"`) > strings.Index(page, "<details><summary>"+htmlEscape(webtext.Get("page.review.visit.each"))) {
+			t.Error("Accept comes after the folded forms")
+		}
+	})
+
+	t.Run("SV-RWEB-38 with one kind asked for, the tabs still count every photo and comment that waits, and the line counts the reports' parts of every kind, as before [REQ-10][REQ-22]", func(t *testing.T) {
+		h := visitHarness(t)
+		a, b := rkAccount(h, alice), rkAccount(h, bob)
+		aVisit(t, h, a)
+		uploadKey(t, h, b, 2)
+		written(t, h, b, 2, "placeId", "plaques-1201")
+		c := reviewSession(t, h, owner)
+		for q, want := range map[string][]string{
+			"":             {"Photos (2)", "Comments (2)", "Waiting here: 2 items from reports, 2 photos and 2 comments."},
+			"?kind=note":   {"Photos (2)", "Comments (2)", "Waiting here: 2 items from reports."},
+			"?kind=access": {"Photos (2)", "Comments (2)", "Waiting here: 2 items from reports."},
+			"?kind=gone":   {"Photos (2)", "Comments (2)", htmlEscape(webtext.Get("page.review.empty_here"))},
+		} {
+			p := string(h.Do("GET", "/review"+q, "", nil, cookie(c)).Raw)
+			for _, w := range want {
+				if !strings.Contains(p, w) {
+					t.Errorf("%q lacks %q", q, w)
+				}
+			}
+			if q != "" && (strings.Contains(p, "<img") || strings.Contains(p, `action="/review/comments/decide"`)) {
+				t.Errorf("%q shows photos or comments", q)
+			}
 		}
 	})
 }

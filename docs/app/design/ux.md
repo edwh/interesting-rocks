@@ -4269,9 +4269,11 @@ server.md's.
 | `page.review.keep` | Keep private |
 | `page.review.mute` | Mute this author |
 | `page.review.visit.who` | Visited {day} by {author}. |
+| `page.review.visit.who_band` | Visited {day} by {author}, {band}. |
+| `page.review.visit.source.camera` | Taken with the camera in the app. |
+| `page.review.visit.source.library` | Chosen from the phone's photos. |
 | `page.review.visit.accept` | Accept |
-| `page.review.visit.reject` | Do not use |
-| `page.review.visit.each` | Decide each one separately |
+| `page.review.visit.each` | Refuse something, or decide one at a time |
 | `page.review.visit.map` | Accepting this changes the map, as described above. |
 | `page.review.visit.some` | Saved, apart from something that had already been decided or has gone. That was left as it was. |
 | `page.review.visit.none` | Nothing was changed. It had all been decided already, or has gone. |
@@ -4537,9 +4539,12 @@ server.md's.
 | `list.partial` | Showing the {n} places nearest the middle of the map. |
 | `card.seen.osm_link` | see the map entry |
 
-The visit words (decision I-90): `page.review.visit.*` are the one card of a visit on the review page. `who` heads it;
-`accept` and `reject` (the words the photo and comment pages already use) decide everything on the card; `map` stands
-before them when a part would change the map; `each` folds away each thing's own form; `some` and `none` are the
+The visit words (decision I-90): `page.review.visit.*` are the one card of a visit on the review page. `who` (or
+`who_band`, from a report, with where the phone was) heads it and says once who visited and when, so each thing on the
+card leaves out its own line that says the same; a photo then says only how it was taken (`source.*`). `accept` (the
+word the photo and comment pages already use) accepts everything on the card; there is no button that refuses it all,
+since a refusal is told to the sender with its reason. `map` stands before the button when a part would change the
+map; `each` folds away each thing's own form, where it can be refused with its real reason; `some` and `none` are the
 notices when part or all of it had already been decided.
 
 The photo words (REQ-22, photos.md): `mail.notice.photos_*` and `mail.notice.flags_*` are the two new kinds the review

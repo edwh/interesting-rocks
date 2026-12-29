@@ -56,7 +56,29 @@ type ReviewGroup struct {
 	Do        []string      // the things the one form decides: VisitReport, VisitPhoto, VisitComment
 	MapChange bool          // a part that changes the map is on the card
 
-	visit string // the person, the place id and the day
+	visit                        string // the person, the place id and the day
+	day, author, band, placeName string // what Who says, so that the things on the card do not say it again
+	hasReport                    bool
+}
+
+// who is the card's line: who visited, on which day and, from a report, where the phone was.
+func (g *ReviewGroup) who() {
+	if g.band != "" {
+		g.Who = webtext.Format("page.review.visit.who_band", "day", g.day, "author", g.author, "band", webtext.Get("page.review.band."+g.band))
+		return
+	}
+	g.Who = webtext.Format("page.review.visit.who", "day", g.day, "author", g.author)
+}
+
+// without is lines less the one that equals line.
+func without(lines []string, line string) []string {
+	out := lines[:0:0]
+	for _, l := range lines {
+		if l != line {
+			out = append(out, l)
+		}
+	}
+	return out
 }
 
 // The things of a visit's form, one "do" field each: what each names is checked by the server, and decided through
@@ -195,11 +217,24 @@ func (p *ReviewPage) AddPhotos(in PhotoPageInput) {
 			g = p.visit(visitKey(it.UserID, it.PlaceID, it.TakenDay), func() ReviewGroup {
 				w := c.Warnings
 				c.Warnings = nil // said once, under the heading
-				return ReviewGroup{Heading: c.Heading, Ref: c.Ref, Warnings: w, Author: c.Author,
-					Who: webtext.Format("page.review.visit.who", "day", it.TakenDay, "author", c.Author)}
+				g := ReviewGroup{Heading: c.Heading, Ref: c.Ref, Warnings: w, Author: c.Author, day: c.day, author: c.Author, placeName: c.place}
+				g.who()
+				return g
 			})
 		}
 		c.Warnings = newWarnings(c.Warnings, g.Warnings)
+		// Leave out what the card's line says: the sender, place and day (how it was taken stays), and "no visit log"
+		// when the card has the visit's report.
+		if c.Author == g.author && c.day == g.day && c.place == g.placeName {
+			at := slices.Index(c.Lines, c.meta)
+			if at >= 0 {
+				c.Lines = slices.Clone(c.Lines)
+				c.Lines[at] = webtext.Get("page.review.visit.source." + c.source)
+			}
+		}
+		if g.hasReport && c.noVisit != "" {
+			c.Lines = without(c.Lines, c.noVisit)
+		}
 		g.Photos = append(g.Photos, c)
 		g.Do = append(g.Do, VisitPhoto(c.Key))
 	}
@@ -224,10 +259,14 @@ func (p *ReviewPage) AddComments(in CommentPageInput) {
 		g := p.visit(visitKey(it.UserID, it.PlaceID, it.Day), func() ReviewGroup {
 			w := c.Warnings
 			c.Warnings = nil
-			return ReviewGroup{Heading: c.Heading, Ref: c.Ref, Warnings: w, Author: c.Author,
-				Who: webtext.Format("page.review.visit.who", "day", it.Day, "author", c.Author)}
+			g := ReviewGroup{Heading: c.Heading, Ref: c.Ref, Warnings: w, Author: c.Author, day: c.day, author: c.Author, placeName: c.place}
+			g.who()
+			return g
 		})
 		c.Warnings = newWarnings(c.Warnings, g.Warnings)
+		if c.Author == g.author && c.day == g.day && c.place == g.placeName {
+			c.Lines = without(c.Lines, c.meta)
+		}
 		g.Comments = append(g.Comments, c)
 		g.Do = append(g.Do, VisitComment(c.Key))
 	}
@@ -382,7 +421,6 @@ details{margin:0 0 1rem}summary{font-weight:600;cursor:pointer;color:#1d4f91;pad
 <input type="hidden" name="csrf" value="{{$.CSRF}}">
 {{range .Do}}<input type="hidden" name="do" value="{{.}}">
 {{end}}<button type="submit" name="decision" value="accept">{{$.T.visit_accept}}</button>
-<button type="submit" name="decision" value="reject" class="quiet">{{$.T.visit_reject}}</button>
 </form>
 <details><summary>{{$.T.visit_each}}</summary>
 {{range .Photos}}<div class="item">
@@ -489,11 +527,19 @@ func coords(p any) string {
 	return strconv.FormatFloat(v[0], 'f', -1, 64) + ", " + strconv.FormatFloat(v[1], 'f', -1, 64)
 }
 
-func itemLines(it review.Item) []string {
+func bandWords(it review.Item) string {
 	band, ok := webtext.Lookup("page.review.band." + it.Band())
 	if !ok {
 		band = it.Band()
 	}
+	return band
+}
+
+func metaLine(it review.Item) string {
+	return webtext.Format("page.review.meta", "day", it.Day, "author", it.Author, "band", bandWords(it), "created", it.CreatedDay)
+}
+
+func itemLines(it review.Item) []string {
 	lines := []string{webtext.Get("page.review.kind." + it.Kind())}
 	switch it.Kind() {
 	case "position":
@@ -511,7 +557,7 @@ func itemLines(it review.Item) []string {
 	case "note":
 		lines = append(lines, toString(it.Payload["text"]))
 	}
-	lines = append(lines, webtext.Format("page.review.meta", "day", it.Day, "author", it.Author, "band", band, "created", it.CreatedDay))
+	lines = append(lines, metaLine(it))
 	if it.CorroboratedBy > 0 {
 		lines = append(lines, webtext.Format("page.review.agree", "n", strconv.Itoa(it.CorroboratedBy)))
 	}
@@ -591,7 +637,7 @@ func BuildReviewPage(q review.Queue, kind, csrf, done string, recent []review.Re
 	for _, k := range []string{"title", "show", "text", "mute", "unmute", "author", "next", "signout", "to_suggestions", "recent", "recent_body", "undo", "fix_map", "fixes_head"} {
 		p.T[k] = rt(k)
 	}
-	for _, k := range []string{"accept", "reject", "each", "map"} {
+	for _, k := range []string{"accept", "each", "map"} {
 		p.T["visit_"+k] = rt("visit." + k)
 	}
 	p.T["photo_kind"], p.T["comment_kind"] = pt("kind"), ct("kind")
@@ -627,7 +673,8 @@ func BuildReviewPage(q review.Queue, kind, csrf, done string, recent []review.Re
 				ref = webtext.Format("page.review.place_ref_src", "id", it.PlaceID, "src", it.PlaceSrc)
 			}
 			g := ReviewGroup{Heading: it.PlaceName + " (" + it.Layer + ")", Ref: ref, Fixes: fixGroup(fixes[FixKey(it.PlaceID)]),
-				Author: it.Author, Who: webtext.Format("page.review.visit.who", "day", it.Day, "author", it.Author)}
+				Author: it.Author, day: it.Day, author: it.Author, band: it.Band(), placeName: it.PlaceName, hasReport: true}
+			g.who()
 			if it.PlaceCheck != nil {
 				g.Warnings = PlaceWarnings(*it.PlaceCheck)
 			}
@@ -645,6 +692,9 @@ func BuildReviewPage(q review.Queue, kind, csrf, done string, recent []review.Re
 			g.MapChange = true
 		}
 		ri := ReviewItem{Item: it.ItemID, ReportID: it.ReportID, Part: it.Part, Author: it.Author, Lines: itemLines(it)}
+		if it.Day == g.day && it.Author == g.author && it.Band() == g.band {
+			ri.Lines = without(ri.Lines, metaLine(it)) // the card's line says it
+		}
 		if f := it.Fix; f != nil {
 			ri.Fix = &FixLine{Text: fixText(*f, "fix"), URL: MapURL(f.Lat, f.Lon)}
 		}
@@ -672,7 +722,7 @@ func BuildReviewPage(q review.Queue, kind, csrf, done string, recent []review.Re
 // DoneCodes are the results a decision form can end with, as the server names them in its redirect.
 var DoneCodes = []string{"saved", "undone", "not_found", "not_pending", "bad_decision", "already_exported", "bad_text", "ambiguous"}
 
-// DoneVisitCodes are the results of a visit's one form (decision I-90): all decided, some not (already decided
+// DoneVisitCodes are the results of a visit's one form (decision I-90): all accepted, some not (already decided
 // elsewhere, or gone), none.
 var DoneVisitCodes = []string{"visit_saved", "visit_some", "visit_none"}
 
