@@ -4618,12 +4618,12 @@ app from the same keys (About, and the links from the agreement and the report d
 chooses from when a photo is not used are the app's own `photo.reason.*`, the words its sender reads ("It was not used
 because {reason}."), which the server also copies and shows with a capital letter: one key, so the reviewer chooses
 exactly what the sender will be told. `page.review.photo.flag.*` are the reasons of a report of a photo, shortened from
-the app's `photo_flag.*`; `page.review.photo.outcome.*` fill `page.review.photo.visit`.
+the app's `photo_flag.*`; `page.review.photo.outcome.*` are what the visit log said.
 
 The words for new places (REQ-23, new-places.md sections 4.2 and 4.5): `mail.notice.places_*` is one more kind the
 review notice counts, joined as the others; `page.review.place.*` are the "New places" review page (`tab` is the tab
-on every review page, `waiting` and `accepted_tab` its two tabs, `exported` and `not_exported` the state of an
-accepted one); `page.rules.places_*` are the part of the rules for places under `page.rules.places_head`, served at
+on every review page, `waiting` and `accepted_tab` its two tabs, `live.pill_*` who can
+see one); `page.rules.places_*` are the part of the rules for places under `page.rules.places_head`, served at
 `/rules` and shown by the app with the photo rules, whose title now names both. The reasons the reviewer chooses from
 when a place is not accepted or is taken off the map are the app's own `place_mine.reason.*` (S-08), the words its
 sender reads, as for photos: one key, so the reviewer chooses exactly what the sender will be told.
