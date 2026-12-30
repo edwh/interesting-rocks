@@ -1,7 +1,10 @@
 package api_test
 
 import (
+	"fmt"
+	"net/url"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -27,8 +30,8 @@ func changeHarness(t *testing.T) *testutil.Harness {
 func cardOf(t *testing.T, page, name string) string {
 	t.Helper()
 	for _, c := range strings.Split(page, `<div class="visit">`)[1:] {
-		if strings.HasPrefix(c, "\n<h2>"+name+" (") {
-			return c[:strings.Index(c, "<details>")]
+		if strings.Contains(c, "<h2>"+name+"</h2>") {
+			return c[:strings.Index(c, "<details")]
 		}
 	}
 	t.Fatalf("no card of %s:\n%s", name, page)
@@ -39,41 +42,66 @@ func changeRep(place, name string) rep {
 	return rkRep(place, "listed").with("place", map[string]any{"id": place, "layer": "listed", "name": name, "pos": []float64{51.5073, -0.1276}})
 }
 
+const oldNew = `<span class="hide">Now:</span><span class="old%s">%s</span><span class="to">`
+
 func TestReviewChange(t *testing.T) {
-	t.Run("SV-RCHG-01 an answer about access says what the map has now, what it would say and what the sender chose, that the pin stays, and who sent it; the button says it changes the map [REQ-10]", func(t *testing.T) {
+	t.Run("SV-RCHG-01 an answer about access is drawn as what the map has, an arrow and what it would have; who sent it, when and from where stand above; their words, their phone and their history are folded away; one thing alone is accepted or rejected beside each other [REQ-10]", func(t *testing.T) {
 		h := changeHarness(t)
 		a := rkAccount(h, "a@example.org")
 		rkPost(t, h, a, changeRep("barn", "Tithe Barn").with("access", "limited", "fix", map[string]any{"lat": 51.50741, "lon": -0.12771, "accuracyM": 5}), 201)
-		card := cardOf(t, reviewPageOf(t, h, "/review"), "Tithe Barn")
-		mustHave(t, card, "<dt>On the map now</dt><dd>Access not recorded</dd><dt>If you accept</dt><dd class=\"new\">Paid entry or booking</dd>",
-			"Open with conditions: a fee, booking, permission or set times", "They are not asking to move the pin.",
-			"Sent by app user "+rkHandle(h, "a@example.org"), "and have sent 1 visit report.", ">Accept and change the map</button>")
+		page := reviewPageOf(t, h, "/review")
+		card := cardOf(t, page, "Tithe Barn")
+		mustHave(t, card, "Who can visit</p>", fmt.Sprintf(oldNew, " none", "Not recorded"), `<span class="new">Paid entry or booking</span>`, ">Listed buildings</p>",
+			"<code>"+rkHandle(h, "a@example.org")+"</code>", "at the place</span>", "Accept</button>", `value="reject" formaction="/review/decide"`)
+		for _, folded := range []string{"Open with conditions", "of the pin", "Joined", "barn</dd>", "Mute"} {
+			if strings.Contains(card, folded) {
+				t.Errorf("%q is not folded away", folded)
+			}
+		}
+		mustHave(t, page, "<dt>Answer</dt><dd>Open with conditions: a fee, booking, permission or set times</dd>", "<dt>Phone</dt><dd>14 m north-west of the pin, ±5 m</dd>",
+			"<dt>Place id</dt><dd>barn</dd>", "<dt>Joined</dt>", "<dt>Reports sent</dt><dd>1</dd>")
+		if strings.Contains(page, `<select id="kind"`) || strings.Contains(page, "decide one at a time") {
+			t.Error("a single thing has a filter, or forms of its own")
+		}
 	})
-	t.Run("SV-RCHG-02 what the map already says is called that, and changes nothing; not open to the public is shown as the export writes it [REQ-10]", func(t *testing.T) {
+	t.Run("SV-RCHG-02 what the map already says is called that; not open to the public is shown as the export writes it [REQ-10]", func(t *testing.T) {
 		h := changeHarness(t)
 		rkPost(t, h, rkAccount(h, "a@example.org"), changeRep("paid", "Paid House").with("access", "limited"), 201)
 		rkPost(t, h, rkAccount(h, "b@example.org"), changeRep("barn", "Tithe Barn").with("access", "restricted"), 201)
 		page := reviewPageOf(t, h, "/review")
-		card := cardOf(t, page, "Paid House")
-		mustHave(t, card, "The map already says this", ">Accept</button>")
-		if strings.Contains(card, "move the pin") {
-			t.Error("the card speaks of the pin with no position on it")
-		}
-		mustHave(t, cardOf(t, page, "Tithe Barn"), "Paid entry or booking, with the note &#34;No public access when reported.&#34;", ">Accept and change the map</button>")
+		mustHave(t, cardOf(t, page, "Paid House"), "Already on the map")
+		mustHave(t, cardOf(t, page, "Tithe Barn"), `<span class="new">Paid entry or booking</span>`, "&#43; note: No public access when reported.")
 	})
-	t.Run("SV-RCHG-03 a moved pin says where to and never that the pin stays; a detail shows the old and the new; one the export cannot carry says so [REQ-10]", func(t *testing.T) {
+	t.Run("SV-RCHG-03 a moved pin shows how far and which way; a detail the old and the new; one the export cannot carry says so; several things are accepted together or one at a time, never rejected together [REQ-10]", func(t *testing.T) {
 		h := changeHarness(t)
 		rkPost(t, h, rkAccount(h, "a@example.org"), changeRep("barn", "Tithe Barn").with("position", map[string]any{"lat": 51.5083, "lon": -0.1276, "method": "map"},
 			"fix", map[string]any{"lat": 51.5083, "lon": -0.1276, "accuracyM": 5},
 			"details", []any{map[string]any{"field": "year", "text": "1340"}, map[string]any{"field": "layer", "text": "Follies"}}), 201)
-		card := cardOf(t, reviewPageOf(t, h, "/review"), "Tithe Barn")
-		mustHave(t, card, ">Move the pin</p>", "<dd>51.5073, -0.1276</dd>", "51.5083, -0.1276, 111 m north of where it is now",
-			"<dd>Year: Listed 1950</dd>", "Year: 1340", "Layer: Follies", "You would have to make the correction by hand.")
-		if strings.Contains(card, "not asking to move the pin") {
-			t.Error("the card says that the pin stays")
+		page := reviewPageOf(t, h, "/review")
+		card := cardOf(t, page, "Tithe Barn")
+		mustHave(t, card, "Pin</p>", "transform:rotate(0deg)", "111 m north</span>", "Year</p>", fmt.Sprintf(oldNew, "", "Listed 1950"), `<span class="new">1340</span>`,
+			"Layer</p>", `<span class="new">Follies</span>`, "Needs changing by hand", "Accept all</button>")
+		if strings.Contains(card, `value="reject"`) {
+			t.Error("several things are rejected with one button")
 		}
-		if n := strings.Count(card, "The phone was"); n != 1 {
+		mustHave(t, page, "<dt>New spot</dt><dd>51.5083, -0.1276</dd>", "<dt>Chosen</dt><dd>By hand, on the map</dd>", "Details, or decide one at a time")
+		if n := strings.Count(page, "<dt>Phone</dt>"); n != 1 {
 			t.Errorf("the phone's position is said %d times", n)
+		}
+	})
+	t.Run("SV-RCHG-06 Reject beside Accept refuses the card's one thing [REQ-10]", func(t *testing.T) {
+		h := changeHarness(t)
+		rkPost(t, h, rkAccount(h, "a@example.org"), changeRep("barn", "Tithe Barn").with("access", "open"), 201)
+		c := reviewSession(t, h, owner)
+		page, _ := pageCSRF(t, h, c)
+		form := page[strings.Index(page, `action="/review/visit"`):]
+		var kv []string
+		for _, m := range regexp.MustCompile(`name="(\w+)" value="([^"]*)"`).FindAllStringSubmatch(form[:strings.Index(form, "<button")], -1) {
+			kv = append(kv, m[1]+"="+url.QueryEscape(htmlUnescape(m[2])))
+		}
+		res := h.Do("POST", "/review/decide", "", nil, cookie(c), testutil.Form(strings.Join(kv, "&")+"&decision=reject"))
+		if res.Header.Get("Location") != "/review?done=saved" || h.SQLInt("SELECT count(*) FROM report_parts WHERE review = 'rejected'") != 1 || h.SQLInt("SELECT count(*) FROM corrections") != 0 {
+			t.Fatalf("reject: %d %v", res.Status, res.Header.Get("Location"))
 		}
 	})
 	t.Run("SV-RCHG-04 the place opens in a pop-up of its own page, which our pages alone may frame and only when asked for so; a place we do not have gets none; no script and no position in any address [REQ-10][REQ-14]", func(t *testing.T) {
@@ -102,6 +130,6 @@ func TestReviewChange(t *testing.T) {
 	t.Run("SV-RCHG-05 the reviewer's own visit is called theirs [REQ-10]", func(t *testing.T) {
 		h := changeHarness(t)
 		rkPost(t, h, rkAccount(h, owner), changeRep("barn", "Tithe Barn").with("access", "open"), 201)
-		mustHave(t, cardOf(t, reviewPageOf(t, h, "/review"), "Tithe Barn"), "This is your own account.")
+		mustHave(t, cardOf(t, reviewPageOf(t, h, "/review"), "Tithe Barn"), `<span class="you">You</span>`)
 	})
 }

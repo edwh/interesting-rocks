@@ -56,7 +56,7 @@ func TestReviewQueue_CursorAfterDecisions(t *testing.T) {
 		// The first 50 are decided (as by their forms; the forms themselves are SV-REV-24's and SV-RWEB-21's).
 		h2.MustExec(`UPDATE report_parts SET review = 'accepted' WHERE report_seq IN (SELECT seq FROM reports ORDER BY created_at LIMIT 50)`)
 		res := h2.Do("GET", next, "", nil, cookie(c))
-		if n := strings.Count(string(res.Raw), `action="/review/decide"`); n != 5 || !strings.Contains(string(res.Raw), "note 50") || !strings.Contains(string(res.Raw), "note 54") {
+		if n := strings.Count(string(res.Raw), ` action="/review/decide"`); n != 5 || !strings.Contains(string(res.Raw), "note 50") || !strings.Contains(string(res.Raw), "note 54") {
 			t.Fatalf("second page after deciding the first: %d forms", n)
 		}
 	})

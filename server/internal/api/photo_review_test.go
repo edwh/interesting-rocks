@@ -736,7 +736,7 @@ func TestPhotoReviewOff(t *testing.T) {
 		if strings.Contains(page, "/review/photos") || strings.Contains(page, "/review/flags") || strings.Contains(page, webtext.Get("page.review.photo.to_flags")) {
 			t.Fatal("off: /review shows photo tabs")
 		}
-		if !strings.Contains(page, `<p><a href="/review/suggestions">`+webtext.Get("page.review.to_suggestions")+"</a></p>\n") {
+		if !strings.Contains(page, `<nav class="tabs"><a href="/review/suggestions">`+webtext.Get("page.review.to_suggestions")+"</a></nav>\n") {
 			t.Fatal("off: the line of links on /review changed")
 		}
 

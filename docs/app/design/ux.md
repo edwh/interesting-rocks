@@ -4232,19 +4232,31 @@ server.md's.
 | `page.review.band.near` | near the place |
 | `page.review.band.away` | away from the place |
 | `page.review.band.unknown` | position not known |
-| `page.review.method.gps` | The new spot is where the phone stood. |
-| `page.review.method.map` | The new spot was chosen on the map. |
-| `page.review.gone` | Says the place is gone. |
-| `page.review.change.now` | On the map now |
-| `page.review.change.new` | If you accept |
-| `page.review.change.nothing` | Nothing recorded |
-| `page.review.change.field` | {field}: {text} |
-| `page.review.change.move` | {to}, {moved} m {direction} of where it is now |
-| `page.review.change.on_map` | Shown as a place to visit |
-| `page.review.change.with_note` | {text}, with the note "{note}" |
-| `page.review.change.chose` | They chose "{text}". |
-| `page.review.change.same` | The map already says this, so accepting it changes nothing. |
-| `page.review.change.by_hand` | Accepting this doesn't change the map by itself. You would have to make the correction by hand. |
+| `page.review.method.gps` | Where the phone stood |
+| `page.review.method.map` | By hand, on the map |
+| `page.review.change.now` | Now |
+| `page.review.change.new` | If accepted |
+| `page.review.change.nothing` | Not recorded |
+| `page.review.change.pin_now` | Pin now |
+| `page.review.change.there` | There |
+| `page.review.change.move` | {moved} m {direction} |
+| `page.review.change.with_note` | + note: {note} |
+| `page.review.change.same` | Already on the map |
+| `page.review.change.by_hand` | Needs changing by hand |
+| `page.review.about.pin` | Pin |
+| `page.review.about.gone` | Still there? |
+| `page.review.about.access` | Who can visit |
+| `page.review.about.note` | Note |
+| `page.review.fact.answer` | Answer |
+| `page.review.fact.new_spot` | New spot |
+| `page.review.fact.how` | Chosen |
+| `page.review.fact.phone` | Phone |
+| `page.review.fact.place` | Place id |
+| `page.review.fact.source` | Source |
+| `page.review.fact.joined` | Joined |
+| `page.review.fact.reports` | Reports sent |
+| `page.review.fact.user` | App user |
+| `page.review.fact.visited` | Visited |
 | `page.review.field.name` | Name |
 | `page.review.field.kind` | Kind |
 | `page.review.field.year` | Year |
@@ -4261,15 +4273,14 @@ server.md's.
 | `page.review.check.layer` | The phone put it under {layer}, but our data has it under {ours}. |
 | `page.review.check.pos` | The phone showed the pin {distance} m {direction} of where our data has it. |
 | `page.review.check.src` | The phone gave the source {src}, but our data has {ours}. |
-| `page.review.agree` | {n} other people say the same. |
-| `page.review.fix` | The phone was {distance} m {direction} of the pin, accurate to {accuracy} m. |
-| `page.review.fix_at` | The phone was at the pin, accurate to {accuracy} m. |
+| `page.review.agree` | {n} others say the same |
+| `page.review.fix` | {distance} m {direction} of the pin, ±{accuracy} m |
+| `page.review.fix_at` | At the pin, ±{accuracy} m |
 | `page.review.fix_map` | Open on a map |
-| `page.review.pin_stays` | They are not asking to move the pin. This is only where they were standing. |
-| `page.review.see` | See this place |
+| `page.review.see` | View |
 | `page.review.see_tab` | Open in a new tab |
 | `page.review.see_close` | Close |
-| `page.review.fixes_head` | Where phones were when people found it |
+| `page.review.fixes_head` | Where people stood when they found it |
 | `page.review.fixes_count` | Of the people who found it, {n} sent their position. Allowing for accuracy, {agree} of them stood within 30 m of the pin. |
 | `page.review.fixes_middle` | Taken together, they centre on a spot {distance} m {direction} of the pin. |
 | `page.review.fixes_middle_at` | Taken together, they centre on the pin. |
@@ -4294,26 +4305,23 @@ server.md's.
 | `page.review.reject` | Reject |
 | `page.review.publish` | Publish |
 | `page.review.keep` | Keep private |
-| `page.review.mute` | Mute this author |
+| `page.review.mute` | Mute this user |
 | `page.review.live.shown` | People can already see this. |
 | `page.review.live.waiting` | Only the sender can see this until you accept it. |
 | `page.review.live.hidden` | Hidden after a report. People will see it again if you accept it. |
 | `page.review.live.reports_one` | Reported once: {reasons}. |
 | `page.review.live.reports_other` | Reported {n} times: {reasons}. |
-| `page.review.visit.who` | Sent by app user {author}, who visited on {day}. |
-| `page.review.visit.who_band` | Sent by app user {author}, who visited on {day} ({band}). |
-| `page.review.visit.you` | This is your own account. |
-| `page.review.visit.sender_one` | They joined on {joined} and have sent 1 visit report. |
-| `page.review.visit.sender_other` | They joined on {joined} and have sent {n} visit reports. |
+| `page.review.visit.you` | You |
 | `page.review.visit.source.camera` | Taken with the camera in the app. |
 | `page.review.visit.source.library` | Chosen from the phone's photos. |
 | `page.review.visit.accept` | Accept |
-| `page.review.visit.accept_map` | Accept and change the map |
-| `page.review.visit.each` | Refuse something, or decide one at a time |
+| `page.review.visit.accept_all` | Accept all |
+| `page.review.visit.details` | Details |
+| `page.review.visit.each` | Details, or decide one at a time |
 | `page.review.visit.some` | Saved, apart from something that had already been decided or has gone. That was left as it was. |
 | `page.review.visit.none` | Nothing was changed. It had all been decided already, or has gone. |
 | `page.review.unmute` | Unmute |
-| `page.review.author` | Author handle |
+| `page.review.author` | User code |
 | `page.review.next` | Next page |
 | `page.review.signout` | Sign out |
 | `page.review.saved` | Saved. |
@@ -4580,12 +4588,11 @@ server.md's.
 | `list.partial` | Showing the {n} places nearest the middle of the map. |
 | `card.seen.osm_link` | see the map entry |
 
-The visit words (decision I-90): `page.review.visit.*` are the one card of a visit on the review page. `who` (or
-`who_band`, from a report, with where the phone was) heads it and says once who visited and when, so each thing on the
-card leaves out its own line that says the same; a photo then says only how it was taken (`source.*`). `accept` (the
+The visit words (decision I-90): `page.review.visit.*` are the one card of a visit on the review page. Who visited, when and, from a
+report, where the phone was stand once in a line of icons, so each thing on the card leaves out its own line that says the same; a photo then says only how it was taken (`source.*`). `accept` (the
 word the photo and comment pages already use) accepts everything on the card; there is no button that refuses it all,
-since a refusal is told to the sender with its reason. `accept_map` is the button when a part would change the
-map (decision I-96); `each` folds away each thing's own form, where it can be refused with its real reason; `some` and `none` are the
+since a refusal is told to the sender with its reason. A change is drawn as the old value, an
+arrow and the new one (`change.*`, decision I-96), everything else is under `details`; with more than one thing `each` folds away each thing's own form, where it can be refused with its real reason; `some` and `none` are the
 notices when part or all of it had already been decided.
 
 The photo words (REQ-22, photos.md): `mail.notice.photos_*` and `mail.notice.flags_*` are the two new kinds the review

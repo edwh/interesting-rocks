@@ -127,14 +127,11 @@ func TestReviewVisits(t *testing.T) {
 		for _, want := range []string{
 			"Waiting here: 3 items from reports, 3 photos and 2 comments.", webtext.Get("page.review.visit.each"),
 			webtext.Get("page.review.visit.accept"), "Left of the door.",
-			webtext.Format("page.review.change.chose", "text", webtext.Get("log.access.limited")), webtext.Get("page.review.visit.accept_map"),
+			webtext.Get("log.access.limited"), webtext.Get("page.review.visit.accept_all"),
 		} {
 			if !strings.Contains(page, htmlEscape(want)) {
 				t.Errorf("the page lacks %q", want)
 			}
-		}
-		if n := strings.Count(page, ">"+htmlEscape(webtext.Get("page.review.visit.accept_map"))+"<"); n != 2 {
-			t.Errorf("%d buttons say that they change the map, want those of the two cards with an answer about access", n)
 		}
 		// The other pages and the kind filter are as they were, and so are the tabs' counts.
 		if p := string(h.Do("GET", "/review/comments", "", nil, cookie(c)).Raw); !strings.Contains(p, "A fine plaque, easy to find.") || !strings.Contains(p, "Bob was here too.") {
@@ -158,8 +155,8 @@ func TestReviewVisits(t *testing.T) {
 		cm := written(t, h, a, 1, "placeId", "plaques-1201")
 		c := reviewSession(t, h, owner)
 		page, csrf := pageCSRF(t, h, c)
-		if !strings.Contains(page, htmlEscape(webtext.Get("page.review.visit.accept_map"))) || !strings.Contains(page, htmlEscape(webtext.Get("page.review.gone"))) ||
-			strings.Index(page, htmlEscape(webtext.Get("page.review.gone"))) > strings.Index(page, `action="/review/visit"`) {
+		if !strings.Contains(page, htmlEscape(webtext.Get("page.review.visit.accept_all"))) || !strings.Contains(page, htmlEscape(webtext.Get("filters.access_gone"))) ||
+			strings.Index(page, htmlEscape(webtext.Get("filters.access_gone"))) > strings.Index(page, `action="/review/visit"`) {
 			t.Fatal("the change to the map is not described before the button")
 		}
 		forms := visitForms(page)
@@ -305,7 +302,7 @@ func TestReviewVisits(t *testing.T) {
 		_, k1, c1 := aVisit(t, h, a)
 		c := reviewSession(t, h, owner)
 		page, csrf := pageCSRF(t, h, c)
-		det := page[strings.Index(page, "<details><summary>"+htmlEscape(webtext.Get("page.review.visit.each"))):]
+		det := page[strings.Index(page, `<details class="more"><summary>`+htmlEscape(webtext.Get("page.review.visit.each"))):]
 		det = det[:strings.Index(det, "</details>")]
 		for _, want := range []string{`action="/review/photos/decide"`, `name="key" value="` + k1 + `"`, `action="/review/comments/decide"`, `name="key" value="` + c1 + `"`,
 			`value="personal"`, `value="blurry"`, `action="/review/decide"`, `name="part" value="note"`, `name="part" value="access"`, "<textarea"} {
@@ -339,8 +336,8 @@ func TestReviewVisits(t *testing.T) {
 		c := reviewSession(t, h, owner)
 		page, _ := pageCSRF(t, h, c)
 		card := page[strings.Index(page, `<div class="visit">`):]
-		card = card[:strings.Index(card, "<details>")]
-		handle := htmlEscape(webtext.Format("page.review.visit.who_band", "day", "8 December 2026", "author", rkHandle(h, alice), "band", webtext.Get("page.review.band.at")))
+		card = card[:strings.Index(card, "<details")]
+		handle := "<code>" + rkHandle(h, alice) + "</code>"
 		if strings.Count(card, handle) != 1 {
 			t.Fatalf("the card does not say once who visited and where the phone was:\n%s", card)
 		}
@@ -350,13 +347,12 @@ func TestReviewVisits(t *testing.T) {
 				t.Errorf("the card repeats %q", gone)
 			}
 		}
-		for _, kept := range []string{htmlEscape(webtext.Get("page.review.visit.source.camera")), "Credit: Ada L.", "m north-west of the pin",
-			"on The old name.", "taken 2026-12-07", htmlEscape(webtext.Get("page.review.check.none"))} {
+		for _, kept := range []string{"8 Dec 2026", "at the place", "on The old name.", "taken 2026-12-07", htmlEscape(webtext.Get("page.review.check.none"))} {
 			if !strings.Contains(card, kept) {
 				t.Errorf("the card lost %q", kept)
 			}
 		}
-		if strings.Index(page, `action="/review/visit"`) > strings.Index(page, "<details><summary>"+htmlEscape(webtext.Get("page.review.visit.each"))) {
+		if strings.Index(page, `action="/review/visit"`) > strings.Index(page, `<details class="more"><summary>`+htmlEscape(webtext.Get("page.review.visit.each"))) {
 			t.Error("Accept comes after the folded forms")
 		}
 	})

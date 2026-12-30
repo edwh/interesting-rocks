@@ -298,8 +298,8 @@ func TestReportFix(t *testing.T) {
 		c := reviewSession(t, h, owner)
 		page, _ := pageCSRF(t, h, c)
 		for _, want := range []string{
-			"The phone was 14 m north-west of the pin, accurate to 8 m.",
-			"Where phones were when people found it",
+			"<dt>Phone</dt><dd>14 m north-west of the pin, ±8 m</dd>",
+			"Where people stood when they found it",
 			"Of the people who found it, 3 sent their position. Allowing for accuracy, 2 of them stood within 30 m of the pin.",
 			"Taken together, they centre on a spot 14 m north-west of the pin.",
 			"2026-12-08: 110 m east of the pin, accurate to 10 m.",
@@ -318,7 +318,7 @@ func TestReportFix(t *testing.T) {
 		h, _ := reviewHarness(t, testutil.Unlimited())
 		rkPost(t, h, rkAccount(h, "a@example.org"), rkRep("plaques-1201", "plaques").with("note", "Moss.", "fix", map[string]any{"lat": 51.50741, "lon": -0.12771, "accuracyM": 8}), 201)
 		page, _ := pageCSRF(t, h, reviewSession(t, h, owner))
-		if !strings.Contains(page, "accurate to 8 m") {
+		if !strings.Contains(page, "±8 m") {
 			t.Fatalf("the fix is not on the page:\n%s", page)
 		}
 		if m := regexp.MustCompile(`(src|href|action)="https?://[^"]*`).FindString(page); m != "" {

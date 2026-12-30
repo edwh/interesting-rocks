@@ -38,6 +38,9 @@ type PhotoCard struct {
 	W, H                           int
 	Lines                          []string
 	Fix                            *FixLine
+	Loud                           []string // the lines the visit card shows; it folds the others away
+	Head                           PlaceHead
+	facts                          []Fact    // the visit card's details
 	Pop                            *PlacePop // the place's page on our site, nil when it has none
 	Buttons                        []ReviewButton
 	Reasons                        []ReviewOption // the reject choices; none on the flags page
@@ -135,6 +138,7 @@ func photoCard(it photo.Item, handle func(int64) string, places *placecheck.Chec
 	}
 	c.meta = webtext.Format("page.review.photo.meta", "created", unixDay(it.CreatedAt), "author", c.Author, "place", pl.Name,
 		"day", it.TakenDay, "source", pt("source."+it.Source))
+	c.Head, c.facts = placeHead(pl.Name, pl.Layer, &pl), []Fact{{rt("fact.place"), it.PlaceID}}
 	c.Pop = placePop(pl, "see-"+it.Key)
 	c.place, c.day, c.source = pl.Name, it.TakenDay, it.Source
 	c.Lines = append(c.Lines, c.meta,

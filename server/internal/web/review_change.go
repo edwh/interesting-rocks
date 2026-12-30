@@ -2,6 +2,7 @@ package web
 
 import (
 	"html/template"
+	"regexp"
 	"strconv"
 	"time"
 
@@ -11,16 +12,21 @@ import (
 	"interestingrocks/internal/webtext"
 )
 
-// What a card says of a part that would change the map: what the map says now, what it would say, who asks for it, and
-// the place itself in a pop-up (Edward, 30 December 2026, of a card that said "Access: open with conditions" and where
-// the phone was: "who did this? not obvious. what are they changing? maybe the pin?"; decision I-96).
+// What a card shows of a part that would change the map: the old value, an arrow and the new one, with everything else
+// folded away, and the place itself in a pop-up (Edward, 30 December 2026: "who did this? what are they changing?", and
+// of a first answer in sentences: "too wordy ... more icons, more formatting, more terseness, more stuff hidden, unless you
+// actually want to see it"; decision I-96).
+
+// Fact is a line of a card's folded details.
+type Fact struct{ Label, Value string }
 
 // ReviewChange is one part as a change to the map.
 type ReviewChange struct {
-	Now, New string // Now is "" when it is not known what the map says
-	Said     string // the sender's own answer, or how the new spot was found
+	Old, New string // Old is "" when it is not known what the map says
+	None     bool   // the map has nothing recorded
+	Turn     string // for a moved pin, the way it goes as degrees from north
+	Extra    string // what comes with it
 	Note     string // the map already says it, or accepting changes nothing by itself
-	OnMap    bool   // accepting it changes the map
 }
 
 // accessCodes are the places database's codes for who can visit, in its order (scripts/app/lib/load.mjs).
@@ -53,28 +59,31 @@ func detailNow(p *placepages.Place, field string) (now string, can bool) {
 	return "", false
 }
 
-// itemChange is a part as a change to the map, nil for a note.
-func itemChange(it review.Item) *ReviewChange {
+// itemChange is a part as a change to the map, nil for a note, and what goes in the card's details.
+func itemChange(it review.Item) (c *ReviewChange, facts []Fact) {
 	var pl *placepages.Place
 	if it.PlaceCheck != nil {
 		pl = it.PlaceCheck.Place
 	}
-	c := &ReviewChange{OnMap: true}
+	c = &ReviewChange{}
 	same := false
 	switch it.Kind() {
 	case "position":
 		from, _ := it.Payload["from"].([2]float64)
 		to, _ := it.Payload["to"].([2]float64)
-		c.Now = coords(from)
-		c.New = webtext.Format("page.review.change.move", "to", coords(to), "moved", strconv.FormatInt(toInt(it.Payload["movedM"]), 10),
-			"direction", rt("dir."+review.Compass(review.Bearing(from, to))))
-		c.Said, _ = webtext.Lookup("page.review.method." + toString(it.Payload["method"]))
+		way := review.Bearing(from, to)
+		c.Old = rt("change.pin_now")
+		c.New = webtext.Format("page.review.change.move", "moved", strconv.FormatInt(toInt(it.Payload["movedM"]), 10), "direction", rt("dir."+review.Compass(way)))
+		c.Turn = strconv.Itoa(int(way))
+		facts = append(facts, Fact{rt("fact.new_spot"), coords(to)})
+		if how, ok := webtext.Lookup("page.review.method." + toString(it.Payload["method"])); ok {
+			facts = append(facts, Fact{rt("fact.how"), how})
+		}
 	case "gone":
-		c.New, c.Said = webtext.Get("filters.access_gone"), rt("gone")
+		c.Old, c.New = rt("change.there"), webtext.Get("filters.access_gone")
 		if pl != nil {
-			c.Now = rt("change.on_map")
 			if same = pl.Access == 3; same {
-				c.Now = accessNow(pl)
+				c.Old = c.New
 			}
 		}
 	case "access":
@@ -82,40 +91,68 @@ func itemChange(it review.Item) *ReviewChange {
 		on := v // what the export writes: a place not open to the public becomes "limited" with a dated note
 		if v == "restricted" {
 			on = "limited"
+			c.Extra = webtext.Format("page.review.change.with_note", "note", webtext.Get("page.export.restricted_note"))
 		}
 		c.New, _ = webtext.Lookup("filters.access_" + on)
 		if pl != nil {
-			c.Now = accessNow(pl)
-			same = c.Now == c.New && v == on
-		}
-		if v == "restricted" {
-			c.New = webtext.Format("page.review.change.with_note", "text", c.New, "note", webtext.Get("page.export.restricted_note"))
+			c.Old = accessNow(pl)
+			same = c.Old == c.New && v == on
+			if pl.Access == 2 {
+				c.Old, c.None = rt("change.nothing"), true
+			}
 		}
 		if chose, ok := webtext.Lookup("log.access." + v); ok {
-			c.Said = webtext.Format("page.review.change.chose", "text", chose)
+			facts = append(facts, Fact{rt("fact.answer"), chose})
 		}
 	case "detail":
-		field, text := toString(it.Payload["field"]), toString(it.Payload["text"])
-		label, _ := webtext.Lookup("page.review.field." + field)
-		c.New = webtext.Format("page.review.change.field", "field", label, "text", text)
-		now, can := detailNow(pl, field)
-		c.OnMap = can && !it.NameChangesID
+		c.New = toString(it.Payload["text"])
+		now, can := detailNow(pl, toString(it.Payload["field"]))
 		if !can {
 			c.Note = rt("change.by_hand")
 		} else if pl != nil {
-			same = now == text
+			c.Old, same = now, now == c.New
 			if now == "" {
-				now = rt("change.nothing")
+				c.Old, c.None = rt("change.nothing"), true
 			}
-			c.Now = webtext.Format("page.review.change.field", "field", label, "text", now)
 		}
 	default:
-		return nil
+		return nil, nil
 	}
 	if same {
-		c.OnMap, c.Note = false, rt("change.same")
+		c.Note = rt("change.same")
 	}
-	return c
+	return c, facts
+}
+
+// itemTitle is what a part is about, and its icon.
+func itemTitle(it review.Item) (title, icon string) {
+	switch it.Kind() {
+	case "position":
+		return rt("about.pin"), "pin"
+	case "detail":
+		label, _ := webtext.Lookup("page.review.field." + toString(it.Payload["field"]))
+		return label, "detail"
+	}
+	return rt("about." + it.Kind()), it.Kind()
+}
+
+// PlaceHead is a place at the top of a card: its layer as our own data names and colours it, else as the phone said it.
+type PlaceHead struct {
+	Name, Layer string
+	Color       template.CSS
+}
+
+var layerColour = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+
+func placeHead(name, layer string, r *placecheck.Result) PlaceHead {
+	h := PlaceHead{Name: name, Layer: layer, Color: "#757e77"}
+	if r != nil && r.Place != nil {
+		h.Name, h.Layer = r.Name, r.Place.Layer.Name
+		if layerColour.MatchString(r.Place.Layer.Color) {
+			h.Color = template.CSS(r.Place.Layer.Color)
+		}
+	}
+	return h
 }
 
 // PlacePop is a place's own page on our site, shown in a pop-up over the card. It is drawn only when it is opened, by
@@ -140,7 +177,8 @@ func placePop(r placecheck.Result, id string) *PlacePop {
 const reviewPolicyRest = "; style-src 'unsafe-inline'; frame-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 
 // popCSS and popTpl are the pop-up in a page's template.
-const popCSS = `.see{margin:.25rem 0 .75rem}
+const popCSS = `.i{width:1.15em;height:1.15em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.2em}
+.see{display:inline-flex;gap:.4rem;align-items:center}
 .pop{width:min(60rem,94vw);height:88vh;box-sizing:border-box;padding:0;border:1px solid #6b737c;border-radius:10px;background:#fff;color:#1b1b1b;overflow:hidden}
 .pop:popover-open{display:flex;flex-direction:column}
 .pop::backdrop{background:rgba(0,0,0,.55)}
@@ -150,7 +188,7 @@ const popCSS = `.see{margin:.25rem 0 .75rem}
 @media (prefers-color-scheme:dark){.pop{background:#14181d;color:#eef0f2}.pop .bar{border-color:#3a434c}}
 `
 
-const popTpl = `{{define "pop"}}<button type="button" class="quiet see" popovertarget="{{.ID}}">{{.See}}</button>
+const popTpl = `{{define "pop"}}<button type="button" class="quiet see" popovertarget="{{.ID}}">{{icon "map"}}{{.See}}</button>
 <div popover id="{{.ID}}" class="pop" role="dialog" aria-label="{{.Name}}">
 <div class="bar"><b>{{.Name}}</b><a href="{{.URL}}" target="_blank" rel="noopener">{{.Tab}}</a><button type="button" class="quiet" popovertarget="{{.ID}}" popovertargetaction="hide">{{.Close}}</button></div>
 <iframe src="{{.Framed}}" title="{{.Name}}" loading="lazy"></iframe>
@@ -158,7 +196,7 @@ const popTpl = `{{define "pop"}}<button type="button" class="quiet see" popovert
 
 // withPop is a page's template with the pop-up's.
 func withPop(name, page string) *template.Template {
-	return template.Must(template.Must(template.New(name).Parse(page)).Parse(popTpl))
+	return template.Must(template.Must(template.New(name).Funcs(template.FuncMap{"icon": icon}).Parse(page)).Parse(popTpl))
 }
 
 // Sender is what a card says of the account a visit came from.
@@ -167,37 +205,32 @@ type Sender struct {
 	You               bool // the reviewer's own account
 }
 
-// ShowSenders adds to each card who sent it. of is asked once for each account.
+// ShowSenders adds to each card's details who sent it. of is asked once for each account.
 func (p *ReviewPage) ShowSenders(of func(userID int64) (Sender, error)) error {
-	seen := map[int64]string{}
+	seen := map[int64]Sender{}
 	for i := range p.Groups {
 		g := &p.Groups[i]
-		text, ok := seen[g.user]
+		s, ok := seen[g.user]
 		if !ok {
-			s, err := of(g.user)
-			if err != nil {
+			var err error
+			if s, err = of(g.user); err != nil {
 				return err
 			}
-			switch {
-			case s.You:
-				text = rt("visit.you")
-			case s.JoinedAt > 0:
-				text = webtext.Format(pluralKey("page.review.visit.sender", int(s.Reports)), "joined", time.Unix(s.JoinedAt, 0).UTC().Format(longDay),
-					"n", strconv.FormatInt(s.Reports, 10))
-			}
-			seen[g.user] = text
+			seen[g.user] = s
 		}
-		g.Sender = text
+		if g.You = s.You; !s.You && s.JoinedAt > 0 {
+			g.Facts = append(g.Facts, Fact{rt("fact.joined"), time.Unix(s.JoinedAt, 0).UTC().Format(cardDay)}, Fact{rt("fact.reports"), strconv.FormatInt(s.Reports, 10)})
+		}
 	}
 	return nil
 }
 
-const longDay = "2 January 2006"
+const cardDay = "2 Jan 2006"
 
-// dayWords is a day of a report (2026-12-30) as people write it.
+// dayWords is a day of a report (2026-12-30) as a card shows it.
 func dayWords(day string) string {
 	if d, err := time.Parse("2006-01-02", day); err == nil {
-		return d.Format(longDay)
+		return d.Format(cardDay)
 	}
 	return day
 }

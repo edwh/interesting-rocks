@@ -92,10 +92,10 @@ func TestReviewPage_ShowsWhichRecordIsMeant(t *testing.T) {
 		c := reviewSession(t, h, owner)
 		res := h.Do("GET", "/review", "", nil, cookie(c))
 		page := string(res.Raw)
-		if res.Status != 200 || !strings.Contains(page, "Place id: stone-house. Source: wikidata Q42.") || !strings.Contains(page, "Place id: stone-house.</p>") {
+		if res.Status != 200 || !strings.Contains(page, "<dt>Place id</dt><dd>stone-house</dd><dt>Source</dt><dd>wikidata Q42</dd>") || strings.Count(page, "<dt>Place id</dt><dd>stone-house</dd>") != 2 {
 			t.Fatalf("%d the page does not say which record: %s", res.Status, page)
 		}
-		if strings.Count(page, `class="ref"`) != 2 {
+		if strings.Count(page, `<div class="visit">`) != 2 {
 			t.Fatalf("two sources of one id should be two groups: %s", page)
 		}
 	})

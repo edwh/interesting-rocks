@@ -169,7 +169,7 @@ func TestReviewPages(t *testing.T) {
 		rkPost(t, h, a, r, 201)
 		c := reviewSession(t, h, owner)
 		page, csrf := pageCSRF(t, h, c)
-		for _, want := range []string{"Place plaques-1201 (plaques)", "Correct a detail", "Name: Ada plaque", `value="publish"`, `value="accept"`, "&lt;script&gt;"} {
+		for _, want := range []string{"<h2>Place plaques-1201</h2>", "Name</p>", "Ada plaque</span>", `value="publish"`, `value="accept"`, "&lt;script&gt;"} {
 			if !strings.Contains(page, want) {
 				t.Errorf("page lacks %q", want)
 			}
@@ -293,12 +293,12 @@ func TestReviewPages(t *testing.T) {
 			rkPost(t, h, a, rkRep("p-"+strings.Repeat("b", i+1), "rocks").with("note", "n"), 201)
 		}
 		page, _ = pageCSRF(t, h, c)
-		if !strings.Contains(page, `href="/review?cursor=`) || strings.Count(page, `action="/review/decide"`) != 50 {
-			t.Fatalf("first page: %d forms", strings.Count(page, `action="/review/decide"`))
+		if !strings.Contains(page, `href="/review?cursor=`) || strings.Count(page, ` action="/review/decide"`) != 50 {
+			t.Fatalf("first page: %d forms", strings.Count(page, ` action="/review/decide"`))
 		}
 		res := h.Do("GET", nextHref(t, page)+"&kind=note", "", nil, cookie(c))
-		if strings.Count(string(res.Raw), `action="/review/decide"`) != 5 || !strings.Contains(string(res.Raw), `<option value="note" selected>`) {
-			t.Fatalf("second page %d forms", strings.Count(string(res.Raw), `action="/review/decide"`))
+		if strings.Count(string(res.Raw), ` action="/review/decide"`) != 5 || !strings.Contains(string(res.Raw), `<option value="note" selected>`) {
+			t.Fatalf("second page %d forms", strings.Count(string(res.Raw), ` action="/review/decide"`))
 		}
 	})
 }
@@ -324,7 +324,7 @@ func TestReviewWeb_Photos(t *testing.T) {
 		}
 		page := get("")
 		at := -1
-		for _, want := range []string{"Waiting here: 1 item from a report and 2 photos.", "Internet Watch Foundation", `<img src="/review/photos/` + k1 + `/d"`, "Left of the door.", `<option value="blurry">`, "<h2>Another place (follies)</h2>", `<img src="/review/photos/` + k2 + `/d"`} {
+		for _, want := range []string{"Waiting here: 1 item from a report and 2 photos.", "Internet Watch Foundation", `<img src="/review/photos/` + k1 + `/d"`, "Left of the door.", `<option value="blurry">`, "<h2>Another place</h2>", `<img src="/review/photos/` + k2 + `/d"`} {
 			i := strings.Index(page, want)
 			if i <= at {
 				t.Fatalf("%q at %d, after %d", want, i, at)
