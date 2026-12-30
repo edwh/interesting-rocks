@@ -50,26 +50,45 @@ def osm_fetch(k):
             time.sleep(3)
     return list(seen.values())
 def commons_fetch():
-    def api(**p):
-        p['format']='json';why='no answer'
-        # Commons says "Search is currently too busy" with HTTP 200 and no results: taken as an answer, it made a list of 109
-        # carvings 19 long, and nobody was told. It is asked again, and a search that stays busy fails the whole fetch.
-        for wait in (0,20,60,120,240):
-            time.sleep(wait);r=build.get('https://commons.wikimedia.org/w/api.php?'+urllib.parse.urlencode(p))
-            if r and 'error' not in r:return r
-            if r:why=str(r['error'].get('info',r['error']))[:80]
-        raise SystemExit('Commons search: '+why)
+    # Commons says "Search is currently too busy" with HTTP 200 and no results: taken as an answer, it made a list of 109
+    # carvings 19 long, and nobody was told. On 29 December 2026 it refused about 3 searches in 4, at random, whatever their
+    # form. So each term is one search of 500 (not ten of 50), the terms still without an answer are asked again every minute
+    # for up to 40, and one that never gets an answer fails the whole fetch. The categories need no search: they are read by
+    # title afterwards.
+    URL='https://commons.wikimedia.org/w/api.php?'
+    def ask(**p):
+        p['format']='json';r=build.get(URL+urllib.parse.urlencode(p))
+        return (r,'') if r and 'error' not in r else (None,str(r['error'].get('info',r['error']))[:80] if r else 'no answer')
+    left=json.load(open(Qd+'commons-greenman-terms.json'));got={};why=''
+    terms=list(left)
+    for tour in range(40):
+        for term in list(left):
+            r,w=ask(action='query',generator='search',gsrsearch=term+' filetype:bitmap',gsrnamespace=6,gsrlimit=500,prop='coordinates',colimit='max')
+            if r:got[term]=r;left.remove(term)
+            else:why=w
+            time.sleep(2)
+        if not left:break
+        time.sleep(60)
+    if left:raise SystemExit('Commons search: %s (%d of %d searches unanswered)'%(why,len(left),len(terms)))
     out={}
-    for term in json.load(open(Qd+'commons-greenman-terms.json')):
-        off=0
-        while off<500:
-            r=api(action='query',generator='search',gsrsearch=term+' filetype:bitmap',gsrnamespace=6,gsrlimit=50,gsroffset=off,prop='coordinates|categories',cllimit='max',colimit='max')
+    for term in terms: # in the order of the list, whichever was answered first
+        for pg in got[term].get('query',{}).get('pages',{}).values():
+            if 'coordinates' in pg:
+                c=pg['coordinates'][0]
+                if build.ingb(c['lat'],c['lon']):out[pg['title']]={'ll':[c['lat'],c['lon']],'cats':[]}
+    def api(**p):
+        for wait in (0,10,30,60):
+            time.sleep(wait);r,w=ask(**p)
+            if r:return r
+        raise SystemExit('Commons: '+w)
+    titles=list(out)
+    for i in range(0,len(titles),25):
+        more={}
+        while more is not None:
+            r=api(action='query',titles='|'.join(titles[i:i+25]),prop='categories',cllimit='max',**more)
             for pg in r.get('query',{}).get('pages',{}).values():
-                if 'coordinates' in pg:
-                    c=pg['coordinates'][0]
-                    if build.ingb(c['lat'],c['lon']):out[pg['title']]={'ll':[c['lat'],c['lon']],'cats':[x['title'] for x in pg.get('categories',[])]}
-            if 'continue' not in r:break
-            off=r['continue']['gsroffset'];time.sleep(.5)
+                if pg.get('title') in out:out[pg['title']]['cats']+=[x['title'] for x in pg.get('categories',[])]
+            more=r.get('continue');time.sleep(.5)
     return out
 JOBS={ # raw file -> fetcher
  'wd-wells.json':lambda:wd_fetch('wells'),'wd-prehistoric.json':lambda:wd_fetch('prehistoric'),'wd-caves.json':lambda:wd_fetch('caves'),
@@ -83,7 +102,9 @@ def ensure(layer,refetch):
     for f in NEED[layer]:
         p=RAW+'/'+f
         if refetch or (REFETCH_OSM and f.startswith('osm-')) or not os.path.exists(p):
-            try:json.dump(JOBS[f](),open(p,'w'))
+            try:
+                v=JOBS[f]();os.makedirs(RAW,exist_ok=True) # a fetch can take half an hour: the folder is made again if it has gone
+                json.dump(v,open(p,'w'))
             except BaseException as e:print('fetch failed',f,e,file=sys.stderr)
         if os.path.exists(p):ds.append(datetime.date.fromtimestamp(os.path.getmtime(p)))
     return str(min(ds)) if ds else str(datetime.date.today())

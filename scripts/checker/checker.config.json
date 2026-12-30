@@ -33,7 +33,7 @@
  },
  "judge": {
   "enabled": true,
-  "onTimer": true,
+  "onTimer": false,
   "command": "claude",
   "model": "sonnet",
   "maxItems": 60,

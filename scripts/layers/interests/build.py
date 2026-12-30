@@ -1,4 +1,4 @@
-import json,re,math,os,sys,time,urllib.request,urllib.parse,collections,html
+import json,re,math,os,sys,time,urllib.request,urllib.parse,collections,html,glob
 UA='goldsworthy-map/1.0 (https://github.com/edwh/goldsworthy-map)'
 import os as _os
 _REPO=_os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))))
@@ -133,6 +133,10 @@ def greenmen():
         if re.search(r'\bpub\b|public house|\binn\b',cats,re.I):continue
         if not CH.search(t+' '+cats):continue
         items.append((t,v))
+    # The first photo of a church gives its place its id, and the search answers in no fixed order: the photos the map already
+    # knows churches by come first, then the rest by title, so a church on the map keeps its id.
+    known={x for f in sorted(glob.glob(_os.path.join(_REPO,'data','layers','greenman-*.json'))) for r in json.load(open(f)) for x in r.get('src','').split('; ')}
+    items.sort(key=lambda i:('commons '+i[0] not in known,i[0]))
     cl=[]
     for t,v in items:
         for c in cl:

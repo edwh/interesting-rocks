@@ -121,7 +121,8 @@ def get(url):
 build.get = layers.build.get = get
 print(json.dumps({'out': layers.commons_fetch(), 'calls': len(calls)}))`)
   assert.deepEqual(Object.keys(again.out), ['File:A.jpg'])
-  assert.equal(again.calls, 2 + 8, 'two busy answers, then one for each of the eight searches')
+  assert.deepEqual(again.out['File:A.jpg'].cats, ['Category:X'])
+  assert.equal(again.calls, 8 + 2 + 1, 'eight searches, the two that were refused again, and one for the categories')
   const gone = py(`${stand}
 def get(url):
     calls.append(url); return busy
@@ -130,4 +131,21 @@ try:
     layers.commons_fetch(); print(json.dumps('came out short'))
 except SystemExit as e: print(json.dumps(str(e)))`)
   assert.match(gone, /Commons search: Search is currently too busy/)
+})
+
+test('a church on the map keeps the photo it is known by, whatever order the search answers in', () => {
+  const photo = (t, lat) => `d[${JSON.stringify(t)}] = {'ll': [${lat}, -1.0], 'cats': ['Category:St Mary\\'s Church, Anytown']}`
+  const src = (order) => py(`
+import tempfile, os
+repo = tempfile.mkdtemp(); os.makedirs(repo + '/data/layers')
+json.dump([{'name': 'x', 'src': 'commons File:Church boss B.jpg'}], open(repo + '/data/layers/greenman-1.json', 'w'))
+build._REPO = repo
+d = {}
+${order.join('\n')}
+build.jl = lambda n: d
+print(json.dumps([r['src'] for r in build.greenmen()]))`)
+  const a = photo('File:Church boss A.jpg', 52), b = photo('File:Church boss B.jpg', 52), other = [photo('File:Church boss Z.jpg', 53), photo('File:Church boss Y.jpg', 53)]
+  const want = ['commons File:Church boss B.jpg', 'commons File:Church boss Y.jpg']
+  assert.deepEqual(src([a, b, ...other]), want)
+  assert.deepEqual(src([...other.reverse(), b, a]), want)
 })
