@@ -156,7 +156,7 @@ describe('AccountPage', () => {
 
   it('CT-PHOTO-03 with photos on, Account shows the credit name; a new one is checked by the rule and used from now on [REQ-22]', async () => {
     const { w } = await setup({ photos: true, agreement: AGREED })
-    expect(w.get('[data-testid=account-credit-name]').text()).toBe(t('account.credit_name', { name: 'Jo Bloggs' }))
+    expect(w.get('[data-testid=account-credit-name]').text()).toBe('Jo Bloggs')
     expect(w.text()).toContain(t('account.credit_hint'))
     await w.get('[data-testid=account-credit-change]').trigger('click')
     await w.get('[data-testid=account-credit-input]').setValue('jo@example.org')
@@ -166,7 +166,7 @@ describe('AccountPage', () => {
     await w.get('[data-testid=account-credit-input]').setValue(' Jo O’Neill ')
     await w.get('[data-testid=account-credit-done]').trigger('click')
     await flush()
-    expect(w.get('[data-testid=account-credit-name]').text()).toBe(t('account.credit_name', { name: 'Jo O’Neill' }))
+    expect(w.get('[data-testid=account-credit-name]').text()).toBe('Jo O’Neill')
     expect(await app.services.prefs.get(AGREEMENT_PREF, null)).toEqual({ ...AGREED, name: 'Jo O’Neill', account: me() })
   })
 
@@ -191,13 +191,13 @@ describe('AccountPage', () => {
 
   it('CT-COMMENT-05 with only comments on, the name row shows the comment agreement\'s name, and a change is written to both agreements [REQ-22][REQ-13]', async () => {
     const { w } = await setup({ comments: true, commentAgreement: COMMENT_AGREED })
-    expect(w.get('[data-testid=account-credit-name]').text()).toBe(t('account.credit_name', { name: 'Jo Bloggs' }))
+    expect(w.get('[data-testid=account-credit-name]').text()).toBe('Jo Bloggs')
     await w.get('[data-testid=account-credit-change]').trigger('click')
     expect((w.get('[data-testid=account-credit-input]').element as HTMLInputElement).value).toBe('Jo Bloggs')
     await w.get('[data-testid=account-credit-input]').setValue('Jo B.')
     await w.get('[data-testid=account-credit-done]').trigger('click')
     await flush()
-    expect(w.get('[data-testid=account-credit-name]').text()).toBe(t('account.credit_name', { name: 'Jo B.' }))
+    expect(w.get('[data-testid=account-credit-name]').text()).toBe('Jo B.')
     expect(await app.services.prefs.get(COMMENT_AGREEMENT_PREF, null)).toEqual({ ...COMMENT_AGREED, name: 'Jo B.', account: me() })
     expect(await app.services.prefs.get(AGREEMENT_PREF, null)).toBeNull()
 

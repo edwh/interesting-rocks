@@ -62,6 +62,8 @@ type Result struct {
 	OffM int64 `json:"offM,omitempty"`
 	// Sent is what the phone said, for the warnings.
 	Sent Sent `json:"-"`
+	// Place is our own record, when Known: what the map says now, for the review pages.
+	Place *placepages.Place `json:"-"`
 }
 
 // Has says whether the result carries a warning.
@@ -120,7 +122,7 @@ func (c *Checker) Check(s Sent) Result {
 	default:
 		return r // no data to ask just now: as without a database
 	}
-	r.Checked, r.Known = true, true
+	r.Checked, r.Known, r.Place = true, true, &p
 	r.Name, r.Layer, r.Src = p.Name, p.Layer.Key, p.Src
 	r.Pos, r.HasPos = [2]float64{float64(p.Lat5) / 1e5, float64(p.Lon5) / 1e5}, true
 	if s.Name != "" && Fold(s.Name) != Fold(p.Name) {

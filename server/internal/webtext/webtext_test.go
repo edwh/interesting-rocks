@@ -33,7 +33,7 @@ func TestWebText(t *testing.T) {
 		// the same list as SERVER_PREFIXES in scripts/app/gen-server-text.mjs
 		prefixes := []string{"mail.", "page.", "photo.reason.", "place_mine.reason.", "comment.reason.",
 			"log.cond.good", "log.cond.fair", "log.cond.poor", "log.cond.very_poor", "log.needs.repair", "log.needs.clean", "log.needs.vegetation", "log.needs.safety", "log.needs.path", "log.needs.signage",
-			"card.fact.", "card.src.", "card.data", "card.society.", "filters.access_"}
+			"card.fact.", "card.src.", "card.data", "card.society.", "filters.access_", "log.access.open", "log.access.limited", "log.access.restricted"}
 		cat := repoCatalogue(t)
 		want := map[string]string{}
 		for k, v := range cat {

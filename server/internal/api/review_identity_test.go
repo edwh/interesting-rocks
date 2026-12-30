@@ -87,7 +87,7 @@ func TestReviewPlaceIdentity(t *testing.T) {
 			`The phone called it &#34;Town museum&#34;, which is not its name in our data.`,
 			"The phone put it under plaques, but our data has it under artwork.",
 			"The phone showed the pin 445 m north of where our data has it.",
-			"Says the pin should move 450 m")
+			"51.51135, -0.1276, 450 m north of where it is now")
 	})
 
 	t.Run("SV-PLCHK-02 F243 a place id our data does not have is flagged; one the phone describes as we do has no warning; a source id that is not ours is flagged [REQ-10]", func(t *testing.T) {

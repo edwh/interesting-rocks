@@ -1,7 +1,6 @@
 package web
 
 import (
-	"html/template"
 	"math"
 	"net/http"
 	"strconv"
@@ -24,8 +23,8 @@ import (
 // /review/photos/{key}/d under the review session, so these two pages alone allow img-src 'self'.
 
 // PhotoPageCSP is the content security policy of the pages that show photos: the pages' own (default-src 'none')
-// with images from this server only.
-const PhotoPageCSP = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+// with images from this server only, and our own place pages in the pop-up.
+const PhotoPageCSP = "default-src 'none'; img-src 'self'" + reviewPolicyRest
 
 // SpaceLowAt is the share of PHOTO_BUDGET_MB from which the review pages warn that photo space is nearly full.
 const SpaceLowAt = 0.8
@@ -39,6 +38,7 @@ type PhotoCard struct {
 	W, H                           int
 	Lines                          []string
 	Fix                            *FixLine
+	Pop                            *PlacePop // the place's page on our site, nil when it has none
 	Buttons                        []ReviewButton
 	Reasons                        []ReviewOption // the reject choices; none on the flags page
 
@@ -102,8 +102,8 @@ func SpaceLines(used int64, budgetMB int) (space, low string) {
 	return space, low
 }
 
-// photoPosLine is where a photo was taken, seen from the place's pin (ours when our data has the place), and the geo:
-// link; nil without a position.
+// photoPosLine is where a photo was taken, seen from the place's pin (ours when our data has the place);
+// nil without a position.
 func photoPosLine(it photo.Item, pin [2]float64) (string, *FixLine) {
 	p := it.Pos
 	if p == nil {
@@ -122,7 +122,7 @@ func photoPosLine(it photo.Item, pin [2]float64) (string, *FixLine) {
 		}
 		text = webtext.Format("page.review.photo.pos_phone", "distance", strconv.FormatInt(dist, 10), "direction", dir, "accuracy", strconv.FormatInt(acc, 10))
 	}
-	return "", &FixLine{Text: text, URL: MapURL(p.Lat, p.Lon)}
+	return "", &FixLine{Text: text}
 }
 
 // photoCard is a photo under its place as our own data has it, with a warning where the phone's differs (decision
@@ -135,6 +135,7 @@ func photoCard(it photo.Item, handle func(int64) string, places *placecheck.Chec
 	}
 	c.meta = webtext.Format("page.review.photo.meta", "created", unixDay(it.CreatedAt), "author", c.Author, "place", pl.Name,
 		"day", it.TakenDay, "source", pt("source."+it.Source))
+	c.Pop = placePop(pl, "see-"+it.Key)
 	c.place, c.day, c.source = pl.Name, it.TakenDay, it.Source
 	c.Lines = append(c.Lines, c.meta,
 		webtext.Format("page.review.photo.credit", "credit", it.Credit))
@@ -175,7 +176,7 @@ func BuildPhotoPage(in PhotoPageInput) PhotoPage {
 	p := PhotoPage{CSRF: in.CSRF, Back: "photos", Title: pt("title"), Notice: DonePhotoNotice(in.Done), T: map[string]string{}}
 	for k, v := range map[string]string{
 		"to_queue": rt("to_queue"), "to_suggestions": rt("to_suggestions"), "to_photos": pt("to_photos"), "to_flags": pt("to_flags"),
-		"mute": rt("mute"), "next": rt("next"), "recent": rt("recent"), "undo": rt("undo"), "fix_map": rt("fix_map"),
+		"mute": rt("mute"), "next": rt("next"), "recent": rt("recent"), "undo": rt("undo"),
 		"reason": pt("reason"), "signout": rt("signout"),
 	} {
 		p.T[k] = v
@@ -251,7 +252,7 @@ func BuildPhotoPage(in PhotoPageInput) PhotoPage {
 	return p
 }
 
-var photoTpl = template.Must(template.New("photos").Parse(`<!DOCTYPE html>
+var photoTpl = withPop("photos", `<!DOCTYPE html>
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
@@ -276,7 +277,7 @@ button.quiet{background:#5b636b}
 button:focus-visible,a:focus-visible{outline:3px solid #1b1b1b;outline-offset:2px}
 a{color:#1d4f91}
 @media (prefers-color-scheme:dark){body{background:#14181d;color:#eef0f2}.item{border-color:#3a434c}button{background:#8fb8f0;color:#10151a}button.quiet{background:#a9b2bb}a{color:#8fb8f0}select{background:#1d232a;color:#eef0f2}}
-</style>
+`+popCSS+`</style>
 </head>
 <body>
 <main>
@@ -290,12 +291,13 @@ a{color:#1d4f91}
 {{end}}{{range .Cards}}<div class="item">
 <h2>{{.Heading}}</h2>
 <p class="ref">{{.Ref}}</p>
-{{range .Warnings}}<p class="notice">{{.}}</p>
+{{with .Pop}}{{template "pop" .}}
+{{end}}{{range .Warnings}}<p class="notice">{{.}}</p>
 {{end}}{{if $.Check}}<h3>{{$.CheckHead}}</h3>
 <ul>{{range $.Check}}<li>{{.}}</li>{{end}}</ul>
 {{end}}<a class="photo" href="{{.ImageURL}}"><img src="{{.ImageURL}}" alt="{{.Alt}}" width="{{.W}}" height="{{.H}}" loading="lazy"></a>
 {{range .Lines}}<p>{{.}}</p>
-{{end}}{{with .Fix}}<p class="fix">{{.Text}} <a href="{{.URL}}" rel="noreferrer">{{$.T.fix_map}}</a></p>
+{{end}}{{with .Fix}}<p class="fix">{{.Text}}</p>
 {{end}}<form method="post" action="/review/photos/decide" class="row">
 <input type="hidden" name="csrf" value="{{$.CSRF}}">
 <input type="hidden" name="back" value="{{$.Back}}">
@@ -331,7 +333,7 @@ a{color:#1d4f91}
 </main>
 </body>
 </html>
-`))
+`)
 
 // RenderPhotoPage writes a photo review page with its own content security policy (images from this server).
 func RenderPhotoPage(w http.ResponseWriter, p PhotoPage) {

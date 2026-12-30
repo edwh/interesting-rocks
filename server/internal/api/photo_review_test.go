@@ -203,7 +203,7 @@ func TestPhotoReview(t *testing.T) {
 			t.Error("the checklist is not above every photo")
 		}
 		for _, want := range []string{`src="/review/photos/` + k1 + `/d"`, `src="/review/photos/` + k2 + `/d"`, `name="reason"`, `value="blurry"`,
-			webtext.Get("page.review.photo.no_visit"), "Credit: Ada L.", "geo:51.50744,-0.12772", "2 photos waiting"} {
+			webtext.Get("page.review.photo.no_visit"), "Credit: Ada L.", "2 photos waiting"} {
 			if !strings.Contains(page, want) {
 				t.Errorf("photos page lacks %q", want)
 			}

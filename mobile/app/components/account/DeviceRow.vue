@@ -32,7 +32,8 @@ const when = computed(() =>
 </template>
 
 <style scoped>
-.device { display: flex; align-items: center; gap: var(--s-4); min-height: var(--target); padding: var(--s-3) 0; border-bottom: 1px solid var(--edge); }
+.device { display: flex; align-items: center; gap: var(--s-4); min-height: var(--target); padding: var(--s-4) 0; }
+.device + .device { border-top: 1px solid var(--rule); }
 .device-text { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; column-gap: var(--s-3); }
 .device-name { font-weight: 600; }
 .device-model { color: var(--muted); }

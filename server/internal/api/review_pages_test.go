@@ -169,7 +169,7 @@ func TestReviewPages(t *testing.T) {
 		rkPost(t, h, a, r, 201)
 		c := reviewSession(t, h, owner)
 		page, csrf := pageCSRF(t, h, c)
-		for _, want := range []string{"Place plaques-1201 (plaques)", "Wrong detail", "Name: Ada plaque", `value="publish"`, `value="accept"`, "&lt;script&gt;"} {
+		for _, want := range []string{"Place plaques-1201 (plaques)", "Correct a detail", "Name: Ada plaque", `value="publish"`, `value="accept"`, "&lt;script&gt;"} {
 			if !strings.Contains(page, want) {
 				t.Errorf("page lacks %q", want)
 			}

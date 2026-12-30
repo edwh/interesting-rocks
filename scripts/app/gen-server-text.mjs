@@ -29,6 +29,7 @@ export const SERVER_PREFIXES = [
   'log.cond.good', 'log.cond.fair', 'log.cond.poor', 'log.cond.very_poor',
   'log.needs.repair', 'log.needs.clean', 'log.needs.vegetation', 'log.needs.safety', 'log.needs.path', 'log.needs.signage',
   'card.fact.', 'card.src.', 'card.data', 'card.society.', 'filters.access_',
+  'log.access.open', 'log.access.limited', 'log.access.restricted',
 ]
 
 /** The catalogue keys the server needs, in catalogue order. */

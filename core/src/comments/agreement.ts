@@ -4,7 +4,7 @@
 //
 // One name for both: the name a person's photos and comments are credited with is one name. The comment agreement is
 // prefilled from the photo agreement's name when there is one (and the photo agreement from this one), "I agree" on either
-// writes the name into the other when that record exists, and Account's row (account.credit_name, Change) writes both. The
+// writes the name into the other when that record exists, and Account's row (account.credit_label, Change) writes both. The
 // name is frozen per comment and per photo; a new name is used from then on. The async helpers here are what the screens
 // call, so that no screen writes one agreement's name without the other's.
 //
@@ -123,7 +123,7 @@ export async function agreeToPhotos(
 }
 
 /**
- * The name Account's row shows (account.credit_name): from whichever of `account`'s agreements is current, the photo one
+ * The name Account's row shows (account.credit_label): from whichever of `account`'s agreements is current, the photo one
  * first; null when that account has agreed to neither (the row is then not shown), and null with nobody signed in.
  */
 export async function readCreditName(prefs: Pick<Prefs, 'get'>, account: string | null): Promise<string | null> {

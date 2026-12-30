@@ -2255,15 +2255,27 @@ Menu and Settings. Signed out, the screen is a short sign-in prompt. Shapes are 
 
 ```
  [<] Account
- Signed in as a@example.com
+ +--------------------------------------+
+ | Signed in as a@example.com           |
+ |--------------------------------------|
+ | Name on your photos and comments     |
+ | Ada L.                      [Change] |
+ | If you change it, ...                |
+ +--------------------------------------+
  YOUR DEVICES
- This phone (Pixel 8)       Signed in 8 Dec 2026
- Pixel 6                     Last used 20 Nov 2026
-                                  [Sign out]
+ +--------------------------------------+
+ | This phone  Pixel 8                  |
+ | Signed in 8 Dec 2026                 |
+ |--------------------------------------|
+ | Pixel 6                   [Sign out] |
+ | Last used 20 Nov 2026                |
+ +--------------------------------------+
+ [ Sign out ]
+
+ YOUR DATA
  [ Download my data ]
  A file with your account, reports and lists.
- [ Sign out ]
- [ Delete my account ]   (destructive colour)
+ [ Delete my account ]   (danger colour for the words only: the next screen has the red button)
 ```
 
 | key (prefix `account.`) | text |
@@ -2279,6 +2291,7 @@ Menu and Settings. Signed out, the screen is a short sign-in prompt. Shapes are 
 | `device_unnamed` | Unnamed device |
 | `device_out` | Sign out of {label} |
 | `device_out_done` | {label} signed out. |
+| `data` | Your data |
 | `download` | Download my data |
 | `download_hint` | A file with your account, reports and lists. |
 | `download_busy` | Preparing your file… |
@@ -2286,9 +2299,9 @@ Menu and Settings. Signed out, the screen is a short sign-in prompt. Shapes are 
 | `download_offline` | You need a connection to download your data. |
 | `delete` | Delete my account |
 | `delete_hint` | Deletes your account, reports, photos and comments from our server. |
-| `credit_name` | Name on your photos and comments: {name} |
+| `credit_label` | Name on your photos and comments |
 | `credit_change` | Change |
-| `credit_hint` | A new name only applies to photos and comments you send from now on. |
+| `credit_hint` | If you change it, what you've already sent keeps the old name. |
 
 | key (prefix `delete.`) | text |
 |---|---|
@@ -3550,7 +3563,7 @@ the agreement (`LAYER.AGREE`, the photo agreement's component with the `comment_
 the rule words `photo_agree.name_bad`), filled in with the name of the photo agreement when there is one, empty and
 required otherwise. "I agree" records the version, the time and the name on the phone (`ir.comments.agreement`),
 writes the name into the photo agreement's record too when that exists, and saves the comment; "Not now" goes back
-with nothing made and the text still in the box. One name serves both: Account's row (`account.credit_name`, Change, S-15)
+with nothing made and the text still in the box. One name serves both: Account's row (`account.credit_label`, Change, S-15)
 writes both, and the photo agreement, when it is next shown, is filled in from this one. The name is frozen with each
 comment.
 
@@ -4209,25 +4222,29 @@ server.md's.
 | `page.review.held` | {n} more are not shown yet. |
 | `page.review.show` | Show |
 | `page.review.all` | All kinds |
-| `page.review.kind.position` | Moved pin |
-| `page.review.kind.gone` | Gone |
-| `page.review.kind.access` | Access |
-| `page.review.kind.detail` | Wrong detail |
+| `page.review.kind.position` | Move the pin |
+| `page.review.kind.gone` | Mark as gone |
+| `page.review.kind.access` | Who can visit |
+| `page.review.kind.detail` | Correct a detail |
 | `page.review.kind.note` | Note |
 | `page.review.meta` | Visited {day} by {author}, {band}. Sent {created}. |
 | `page.review.band.at` | at the place |
 | `page.review.band.near` | near the place |
 | `page.review.band.away` | away from the place |
 | `page.review.band.unknown` | position not known |
-| `page.review.move` | Says the pin should move {moved} m, from {from} to {to}. {method} |
 | `page.review.method.gps` | The new spot is where the phone stood. |
 | `page.review.method.map` | The new spot was chosen on the map. |
 | `page.review.gone` | Says the place is gone. |
-| `page.review.access` | Access: {value} |
-| `page.review.access.open` | open to all |
-| `page.review.access.limited` | open with conditions |
-| `page.review.access.restricted` | not open to the public |
-| `page.review.detail` | {field}: {text} |
+| `page.review.change.now` | On the map now |
+| `page.review.change.new` | If you accept |
+| `page.review.change.nothing` | Nothing recorded |
+| `page.review.change.field` | {field}: {text} |
+| `page.review.change.move` | {to}, {moved} m {direction} of where it is now |
+| `page.review.change.on_map` | Shown as a place to visit |
+| `page.review.change.with_note` | {text}, with the note "{note}" |
+| `page.review.change.chose` | They chose "{text}". |
+| `page.review.change.same` | The map already says this, so accepting it changes nothing. |
+| `page.review.change.by_hand` | Accepting this doesn't change the map by itself. You would have to make the correction by hand. |
 | `page.review.field.name` | Name |
 | `page.review.field.kind` | Kind |
 | `page.review.field.year` | Year |
@@ -4248,6 +4265,10 @@ server.md's.
 | `page.review.fix` | The phone was {distance} m {direction} of the pin, accurate to {accuracy} m. |
 | `page.review.fix_at` | The phone was at the pin, accurate to {accuracy} m. |
 | `page.review.fix_map` | Open on a map |
+| `page.review.pin_stays` | They are not asking to move the pin. This is only where they were standing. |
+| `page.review.see` | See this place |
+| `page.review.see_tab` | Open in a new tab |
+| `page.review.see_close` | Close |
 | `page.review.fixes_head` | Where phones were when people found it |
 | `page.review.fixes_count` | Of the people who found it, {n} sent their position. Allowing for accuracy, {agree} of them stood within 30 m of the pin. |
 | `page.review.fixes_middle` | Taken together, they centre on a spot {distance} m {direction} of the pin. |
@@ -4279,13 +4300,16 @@ server.md's.
 | `page.review.live.hidden` | Hidden after a report. People will see it again if you accept it. |
 | `page.review.live.reports_one` | Reported once: {reasons}. |
 | `page.review.live.reports_other` | Reported {n} times: {reasons}. |
-| `page.review.visit.who` | Visited {day} by {author}. |
-| `page.review.visit.who_band` | Visited {day} by {author}, {band}. |
+| `page.review.visit.who` | Sent by app user {author}, who visited on {day}. |
+| `page.review.visit.who_band` | Sent by app user {author}, who visited on {day} ({band}). |
+| `page.review.visit.you` | This is your own account. |
+| `page.review.visit.sender_one` | They joined on {joined} and have sent 1 visit report. |
+| `page.review.visit.sender_other` | They joined on {joined} and have sent {n} visit reports. |
 | `page.review.visit.source.camera` | Taken with the camera in the app. |
 | `page.review.visit.source.library` | Chosen from the phone's photos. |
 | `page.review.visit.accept` | Accept |
+| `page.review.visit.accept_map` | Accept and change the map |
 | `page.review.visit.each` | Refuse something, or decide one at a time |
-| `page.review.visit.map` | Accepting this changes the map, as described above. |
 | `page.review.visit.some` | Saved, apart from something that had already been decided or has gone. That was left as it was. |
 | `page.review.visit.none` | Nothing was changed. It had all been decided already, or has gone. |
 | `page.review.unmute` | Unmute |
@@ -4560,8 +4584,8 @@ The visit words (decision I-90): `page.review.visit.*` are the one card of a vis
 `who_band`, from a report, with where the phone was) heads it and says once who visited and when, so each thing on the
 card leaves out its own line that says the same; a photo then says only how it was taken (`source.*`). `accept` (the
 word the photo and comment pages already use) accepts everything on the card; there is no button that refuses it all,
-since a refusal is told to the sender with its reason. `map` stands before the button when a part would change the
-map; `each` folds away each thing's own form, where it can be refused with its real reason; `some` and `none` are the
+since a refusal is told to the sender with its reason. `accept_map` is the button when a part would change the
+map (decision I-96); `each` folds away each thing's own form, where it can be refused with its real reason; `some` and `none` are the
 notices when part or all of it had already been decided.
 
 The photo words (REQ-22, photos.md): `mail.notice.photos_*` and `mail.notice.flags_*` are the two new kinds the review

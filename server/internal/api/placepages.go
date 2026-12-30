@@ -124,11 +124,16 @@ func (p *placePages) page(w http.ResponseWriter, r *http.Request) {
 		p.s.WriteError(w, r, err)
 		return
 	}
+	policy := placepages.ContentSecurityPolicy
 	if geo != nil {
-		p.sendKept(w, r, http.StatusOK, "text/html; charset=utf-8", tagOf(body), "public, max-age=3600", placepages.GeographPolicy, body)
+		policy = placepages.GeographPolicy
+	}
+	if r.URL.RawQuery == placepages.FramedQuery {
+		w.Header().Set("X-Frame-Options", "SAMEORIGIN")
+		p.sendKept(w, r, http.StatusOK, "text/html; charset=utf-8", "", "no-store", placepages.FramedPolicy(policy), placepages.Framed(body))
 		return
 	}
-	p.send(w, r, http.StatusOK, "text/html; charset=utf-8", tagOf(body), body)
+	p.sendKept(w, r, http.StatusOK, "text/html; charset=utf-8", tagOf(body), "public, max-age=3600", policy, body)
 }
 
 func tagOf(body []byte) string {

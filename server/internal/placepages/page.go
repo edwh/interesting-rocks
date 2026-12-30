@@ -1,6 +1,7 @@
 package placepages
 
 import (
+	"bytes"
 	"fmt"
 	"html/template"
 	"math"
@@ -19,6 +20,20 @@ const (
 	GeographPolicy        = "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' " + geograph.Images + policyRest
 	policyRest            = "; font-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
 )
+
+// FramedQuery asks for a place's page as the review pages show it in a pop-up (web.PlacePop): only then may our own
+// pages, and nobody else's, frame it, and its links open in a new tab.
+const FramedQuery = "in=review"
+
+// FramedPolicy is policy for the page in a pop-up.
+func FramedPolicy(policy string) string {
+	return strings.Replace(policy, "frame-ancestors 'none'", "frame-ancestors 'self'", 1)
+}
+
+// Framed is a place's page for a pop-up.
+func Framed(body []byte) []byte {
+	return bytes.Replace(body, []byte("<head>\n"), []byte("<head>\n<base target=\"_blank\">\n"), 1)
+}
 
 // shell is what every page of this package needs besides its own part.
 type shell struct {

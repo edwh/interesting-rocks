@@ -30,8 +30,9 @@ type CommentCard struct {
 	Buttons                         []ReviewButton
 	Reasons                         []ReviewOption // the choices of "Do not use"; none on the Reported tab
 
-	meta, place, day string // what the review page's visit card compares with its own line (decision I-90)
-	flagged          bool   // the server's checks found a web or email address or a phone number in it
+	pop              *PlacePop // the place's page, for the visit card
+	meta, place, day string    // what the review page's visit card compares with its own line (decision I-90)
+	flagged          bool      // the server's checks found a web or email address or a phone number in it
 }
 
 // CommentRecent is a decision that can still be undone.
@@ -101,6 +102,7 @@ func commentCard(it comments.Item, handle func(int64) string, places *placecheck
 	c := CommentCard{Key: it.Key, Heading: pl.Name + " (" + pl.Layer + ")", Ref: webtext.Format("page.review.place_ref", "id", it.PlaceID),
 		Warnings: PlaceWarnings(pl), Author: handle(it.UserID), Text: it.Body}
 	c.meta = webtext.Format("page.review.comment.meta", "day", it.Day, "created", unixDay(it.CreatedAt), "author", c.Author, "place", pl.Name)
+	c.pop = placePop(pl, "")
 	c.place, c.day = pl.Name, it.Day
 	c.Lines = append(c.Lines, c.meta,
 		webtext.Format("page.review.comment.credit", "credit", it.Credit))

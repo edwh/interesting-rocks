@@ -154,7 +154,7 @@ by the person running the build between waves (I-16).
 | When nothing is sent | The person switched it off for the photo; a camera photo with no fresh fix; a chosen photo whose file holds none (every chosen photo on Android); a photo from the browser build's file input with no GPS in its EXIF. |
 | Where it is stored | Columns of the `photos` row; never in a file. |
 | Who sees it | The author (E30, the download of their data) and the reviewer. Never the place list, a public file, the corrections export or a log line. |
-| On the review page | As a report's fix (I-33): "Where it was taken, by the phone: 14 m north-west of the pin, accurate to 8 m" or "from the photo's file", with the `geo:` link "Open on a map"; never a web map's address. |
+| On the review page | As a report's fix (I-33): "Where it was taken, by the phone: 14 m north-west of the pin, accurate to 8 m" or "from the photo's file", with "See this place", the place's own page in a pop-up (decision I-96); never a web map's address. |
 | When it goes | When the photo is removed (by the author, the reviewer, staleness) the row's position is cleared at once; with the account. |
 
 ## 6. The server

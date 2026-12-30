@@ -45,7 +45,7 @@ out under the writer's name, so nobody else's words may be put in it.
    it), empty and required otherwise. "I agree" records `ir.comments.agreement` `{version, atMs, name}` and carries on
    to the form; "Not now" goes back with nothing made. **One name for both**: "I agree" here also writes the name into
    `ir.photos.agreement.name` when that record exists, and the photo agreement, when it is next shown, prefills from
-   this one; Account's row (`account.credit_name`, Change) writes both. The name is frozen per comment, as per photo.
+   this one; Account's row (`account.credit_label`, Change) writes both. The name is frozen per comment, as per photo.
 4. **The box** (S-27): `comment_add.title` as its heading and label, one multi-line text field (`placeholder`), the counter
    (`left` under 100 left, `over` when over), `hint` under the field, and `public` with the credit name once there is one.
    Under 2 characters after trimming, or no letter or digit at all: `short`. Leaving the flow with anything typed asks
@@ -398,7 +398,7 @@ The words are no longer kept here: they live in `ux.md`'s word tables, beside th
 the states and their explanations, the reasons, Remove). S-09: the `comment_flag.*` table (Report this comment), and
 `photo_flag.hide` changed. A new screen S-27, Add a comment (`LAYER.COMMENT` in section 1.4): the `comment_add.*` table
 (the form, limits and refusals) and the `comment_agree.*` table (the agreement). S-12: `photo_agree.name_hint` changed.
-S-13: `reports.tab_reports`, `reports.tab_comments`, `reports.comments_empty`. S-15: `account.credit_name`,
+S-13: `reports.tab_reports`, `reports.tab_comments`, `reports.comments_empty`. S-15: `account.credit_label`,
 `account.credit_hint`, `account.delete_hint` and `delete.body` changed. S-20: `settings.hidden_people_one` and
 `_other` changed. The appendix: `mail.notice.comments_*`, `mail.notice.comment_flags_*`, `page.review.comment.*`,
 `page.rules.comments_*`; `page.delete.body`, `page.export.notes` and `page.rules.title` changed. The reasons on the

@@ -62,7 +62,7 @@ describe('AccountView', () => {
     expect(w.get('[data-testid=account-download]').text()).toBe(t('account.download'))
     expect(w.text()).toContain(t('account.download_hint'))
     expect(w.get('[data-testid=account-delete]').text()).toBe(t('account.delete'))
-    expect(w.get('[data-testid=account-delete]').classes()).toContain('acct-btn-danger')
+    expect(w.get('[data-testid=account-delete]').classes()).toContain('acct-btn-danger-quiet')
     expect(w.text()).toContain(t('account.delete_hint'))
     await w.get('[data-testid=account-download]').trigger('click')
     await w.get('[data-testid=account-signout]').trigger('click')

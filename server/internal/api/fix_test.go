@@ -299,23 +299,21 @@ func TestReportFix(t *testing.T) {
 		page, _ := pageCSRF(t, h, c)
 		for _, want := range []string{
 			"The phone was 14 m north-west of the pin, accurate to 8 m.",
-			`href="geo:51.50741,-0.12771"`,
 			"Where phones were when people found it",
 			"Of the people who found it, 3 sent their position. Allowing for accuracy, 2 of them stood within 30 m of the pin.",
 			"Taken together, they centre on a spot 14 m north-west of the pin.",
 			"2026-12-08: 110 m east of the pin, accurate to 10 m.",
-			`rel="noreferrer"`,
 		} {
 			if !strings.Contains(page, want) {
 				t.Fatalf("the page lacks %q:\n%s", want, page)
 			}
 		}
-		if strings.Contains(page, "geo:51.5,-0.2") {
+		if strings.Contains(page, "geo:") || strings.Contains(page, "accurate to 50 m") {
 			t.Fatal("a could-not-find position is listed among the found-it ones")
 		}
 	})
 
-	t.Run("SV-FIX-09 I-31 a report's position stays on our pages: the review page's map links are geo: links and no position is in any outside address, so no other site receives it [REQ-14][REQ-10]", func(t *testing.T) {
+	t.Run("SV-FIX-09 I-31 a report's position stays on our pages: no position is in any address on the review page, so no other site receives it [REQ-14][REQ-10]", func(t *testing.T) {
 		anyAge(t)
 		h, _ := reviewHarness(t, testutil.Unlimited())
 		rkPost(t, h, rkAccount(h, "a@example.org"), rkRep("plaques-1201", "plaques").with("note", "Moss.", "fix", map[string]any{"lat": 51.50741, "lon": -0.12771, "accuracyM": 8}), 201)

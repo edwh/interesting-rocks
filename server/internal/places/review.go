@@ -143,6 +143,7 @@ func Accepted(ctx context.Context, db *store.DB, after *Cursor, limit int) (item
 // of their account in whole days.
 type History struct {
 	Accepted, Rejected, Pending, Reports, AccountDays int64
+	JoinedAt                                          int64 // when the account was made, 0 when it has gone
 }
 
 // HistoryOf is the history of an account at now.
@@ -153,6 +154,7 @@ func HistoryOf(ctx context.Context, q Querier, now time.Time, userID int64) (His
 		return History{}, fmt.Errorf("places: history: %w", err)
 	}
 	if created.Valid {
+		h.JoinedAt = created.Int64
 		h.AccountDays = max(0, (now.Unix()-created.Int64)/86400)
 	}
 	return h, nil

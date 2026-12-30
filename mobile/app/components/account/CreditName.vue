@@ -50,8 +50,13 @@ async function done(): Promise<void> {
 <template>
   <section v-if="name !== null" class="credit" data-testid="account-credit">
     <template v-if="!editing">
-      <p class="line" data-testid="account-credit-name">{{ t('account.credit_name', { name }) }}</p>
-      <AcctButton testid="account-credit-change" @press="change">{{ t('account.credit_change') }}</AcctButton>
+      <div class="row">
+        <p class="line">
+          <span class="caption">{{ t('account.credit_label') }}</span>
+          <span class="value" data-testid="account-credit-name">{{ name }}</span>
+        </p>
+        <button type="button" class="change" data-testid="account-credit-change" :aria-label="`${t('account.credit_change')}: ${t('account.credit_label')}`" @click="change">{{ t('account.credit_change') }}</button>
+      </div>
     </template>
     <template v-else>
       <label class="field" :for="`${uid}-name`">
@@ -69,8 +74,12 @@ async function done(): Promise<void> {
 </template>
 
 <style scoped>
-.credit { margin: 0 0 var(--s-5); }
-.line { margin: 0 0 var(--s-2); overflow-wrap: anywhere; }
+.credit { padding: var(--s-4) 0; border-top: 1px solid var(--rule); }
+.row { display: flex; align-items: center; gap: var(--s-4); }
+.line { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.caption { display: block; color: var(--muted); font-size: var(--fs-small); line-height: var(--lh-small); }
+.value { font-weight: 600; }
+.change { min-height: var(--target); padding: 0 var(--s-5); border: 1px solid var(--edge); border-radius: var(--r-ctl); background: var(--panel); color: var(--ink); font: inherit; }
 .field { display: flex; flex-direction: column; gap: var(--s-1); margin: 0 0 var(--s-3); }
 .label { font-weight: 600; }
 .field input {

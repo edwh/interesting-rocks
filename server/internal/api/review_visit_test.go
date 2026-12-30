@@ -127,14 +127,14 @@ func TestReviewVisits(t *testing.T) {
 		for _, want := range []string{
 			"Waiting here: 3 items from reports, 3 photos and 2 comments.", webtext.Get("page.review.visit.each"),
 			webtext.Get("page.review.visit.accept"), "Left of the door.",
-			webtext.Format("page.review.access", "value", webtext.Get("page.review.access.limited")),
+			webtext.Format("page.review.change.chose", "text", webtext.Get("log.access.limited")), webtext.Get("page.review.visit.accept_map"),
 		} {
 			if !strings.Contains(page, htmlEscape(want)) {
 				t.Errorf("the page lacks %q", want)
 			}
 		}
-		if strings.Contains(page, htmlEscape(webtext.Get("page.review.visit.map"))) {
-			t.Error("the page warns of a change to the map when no card has one")
+		if n := strings.Count(page, ">"+htmlEscape(webtext.Get("page.review.visit.accept_map"))+"<"); n != 2 {
+			t.Errorf("%d buttons say that they change the map, want those of the two cards with an answer about access", n)
 		}
 		// The other pages and the kind filter are as they were, and so are the tabs' counts.
 		if p := string(h.Do("GET", "/review/comments", "", nil, cookie(c)).Raw); !strings.Contains(p, "A fine plaque, easy to find.") || !strings.Contains(p, "Bob was here too.") {
@@ -158,8 +158,8 @@ func TestReviewVisits(t *testing.T) {
 		cm := written(t, h, a, 1, "placeId", "plaques-1201")
 		c := reviewSession(t, h, owner)
 		page, csrf := pageCSRF(t, h, c)
-		if !strings.Contains(page, htmlEscape(webtext.Get("page.review.visit.map"))) || !strings.Contains(page, htmlEscape(webtext.Get("page.review.gone"))) ||
-			strings.Index(page, htmlEscape(webtext.Get("page.review.visit.map"))) > strings.Index(page, `action="/review/visit"`) {
+		if !strings.Contains(page, htmlEscape(webtext.Get("page.review.visit.accept_map"))) || !strings.Contains(page, htmlEscape(webtext.Get("page.review.gone"))) ||
+			strings.Index(page, htmlEscape(webtext.Get("page.review.gone"))) > strings.Index(page, `action="/review/visit"`) {
 			t.Fatal("the change to the map is not described before the button")
 		}
 		forms := visitForms(page)
@@ -340,7 +340,7 @@ func TestReviewVisits(t *testing.T) {
 		page, _ := pageCSRF(t, h, c)
 		card := page[strings.Index(page, `<div class="visit">`):]
 		card = card[:strings.Index(card, "<details>")]
-		handle := htmlEscape(webtext.Format("page.review.visit.who_band", "day", "2026-12-08", "author", rkHandle(h, alice), "band", webtext.Get("page.review.band.at")))
+		handle := htmlEscape(webtext.Format("page.review.visit.who_band", "day", "8 December 2026", "author", rkHandle(h, alice), "band", webtext.Get("page.review.band.at")))
 		if strings.Count(card, handle) != 1 {
 			t.Fatalf("the card does not say once who visited and where the phone was:\n%s", card)
 		}

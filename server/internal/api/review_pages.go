@@ -199,6 +199,15 @@ func (s *Server) reviewPage(w http.ResponseWriter, r *http.Request) {
 	if err := s.reviewExtras(r.Context(), &page, acc, kind == "" && after == nil); err != nil {
 		s.log.Error("review page: the photos, the comments or the counts are missing", "req", RequestID(r.Context()), "err", err.Error())
 	}
+	if err := page.ShowSenders(func(userID int64) (web.Sender, error) {
+		if userID == acc.UserID {
+			return web.Sender{You: true}, nil
+		}
+		h, err := places.HistoryOf(r.Context(), s.DB.R, s.Clock.Now(), userID)
+		return web.Sender{JoinedAt: h.JoinedAt, Reports: h.Reports}, err
+	}); err != nil {
+		s.log.Error("review page: who sent the visits is missing", "req", RequestID(r.Context()), "err", err.Error())
+	}
 	web.RenderReview(w, page)
 }
 
