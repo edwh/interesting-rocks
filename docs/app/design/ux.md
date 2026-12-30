@@ -2013,6 +2013,22 @@ then "…"), the state word (`comment.state.*`, S-08) and the day, named `commen
 at its Comments section; each row has Remove (`comment.remove_*`). With none: `comments_empty`. Opening the tab asks
 the server for news (at most once a minute).
 
+**Thank you for a correction** (decision I-97). When a correction the person sent is on the map, a note over the map says so the
+next time they open the app: "Thank you", the place, and "See it", which opens its card. It stays until it is closed or the place
+is opened, and each correction is thanked for once. With several places it lists them, each opening its card. The website has a
+correction before the phone does, whose places come with a new version of the app: while this phone's own record does not have the
+change, the note says it is on the website and comes with the next update, with nothing to press but Close. The server is asked at
+most once an hour, and only while a correction is waiting to be checked or to go on the map.
+
+| key (prefix `thanks.`) | text |
+|---|---|
+| `title` | Thank you |
+| `here` | Your correction to {place} is on the map now. |
+| `here_many` | Your corrections to these places are on the map now: |
+| `web` | Your correction to {place} is on the map on our website. This app will have it after its next update. |
+| `web_many` | Your corrections to these places are on the map on our website. This app will have them after its next update: |
+| `see` | See it |
+
 | key (prefix `report.`) | text |
 |---|---|
 | `status.draft` | Draft |
@@ -2033,7 +2049,9 @@ the server for news (at most once a minute).
 | `explain.waiting_server` | Sending isn't switched on in this copy of the app yet. |
 | `explain.sent` | The counts and dates from this report already show on the place. |
 | `explain.checking` | The person who looks after the map still has to check the position, details or note before anyone else sees them. |
-| `explain.accepted` | This was used to correct the map. |
+| `explain.accepted` | Checked and accepted. Thank you. |
+| `explain.accepted_due` | Accepted. It goes on the map with the next daily update. |
+| `explain.accepted_live` | Your correction is on the map. Thank you. |
 | `explain.partly` | Some of it was used, but not all. |
 | `explain.rejected` | The person who looks after the map didn't use this. Its counts still show on the place. |
 | `explain.withdrawn` | You withdrew this report, so it no longer counts. |

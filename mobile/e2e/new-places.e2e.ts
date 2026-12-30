@@ -15,7 +15,7 @@ import { fixturePlace } from './support/fixtures'
 import { closeSheet, reloadApp, startOnMap } from './support/map'
 import { controlNetwork, isLocal } from './support/net'
 import { anotherPhone, MAIL_DIR, signInAs, reviewerSignsIn, STATE_DIR } from './support/people'
-import { buildDataWithAddedPlaces, exportCorrections } from './support/placesData'
+import { buildDataWithAddedPlaces, exportForMap } from './support/placesData'
 import { words } from './support/photos'
 import { serverRows } from './support/serverDb'
 
@@ -412,7 +412,7 @@ test.describe('adding a place, through the real server', () => {
     let other: { context: BrowserContext; page: Page } | null = null
     try {
       const file = join(work, 'corrections.json')
-      const exp = exportCorrections(file)
+      const exp = exportForMap(file)
       const mine = (exp.places ?? []).find((p) => p.id === `ir-${id}`)
       // The sender's note is the description, as the review page offered it and the reviewer left it (decision I-53:
       // the note is published with the place; the rules the sender agreed to, version 2, say so). Nothing of who sent it.

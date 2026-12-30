@@ -164,7 +164,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       writeFileSync(settings.PLACE_PAGES_DB, gunzipSync(readFileSync(join(fixtureRoot, 'v1', packed))))
     }
     server = spawn(bin, ['serve'], { cwd: root, stdio: ['ignore', log, log], env: { ...process.env, ...settings } })
-    // The server's other commands (export-corrections, for the round trip of an added place) run with the same settings.
+    // The server's other commands (places-current and corrections-published, for what goes on the map) run with the same settings.
     process.env.IR_SERVER_BIN = bin
     process.env.IR_SERVER_SETTINGS = JSON.stringify(settings)
     pids.server = server.pid as number

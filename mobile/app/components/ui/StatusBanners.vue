@@ -1,12 +1,14 @@
 <script setup lang="ts">
 // The persistent notes start-up can raise over the map (architecture.md 6.2): the user database is running in memory,
 // the places layer could not be loaded (with Retry), data that needs a newer app, a newer version of the app that the
-// server recommends (S-28, put away for that version), and the layers an update added (S-19, there until it is closed).
+// server recommends (S-28, put away for that version), the layers an update added (S-19, there until it is closed), and
+// the thank you for a correction that is on the map (S-13, there until it is closed).
 // None of them blocks anything.
 import { ref } from 'vue'
 import { t, tn } from '@rocks/core/text'
 import { BOOT_WORDS, bootText } from '~/lib/boot/words'
 import type { Banner, Notice } from '~/lib/boot/boot'
+import type { Thanks } from '~/lib/reports/thanks'
 
 /** The layers an update added, and whether any of them is still switched off. */
 export interface NewLayersNote {
@@ -21,8 +23,10 @@ defineProps<{
   newer?: string | null
   /** "New on the map" (S-19), or null. */
   newLayers?: NewLayersNote | null
+  /** The corrections that are on the map and not thanked for yet (S-13), or null. */
+  thanks?: Thanks | null
 }>()
-const emit = defineEmits<{ 'retry-pins': []; update: []; 'dismiss-newer': []; 'close-new-layers': [] }>()
+const emit = defineEmits<{ 'retry-pins': []; update: []; 'dismiss-newer': []; 'close-new-layers': []; 'close-thanks': []; 'see-place': [placeId: string] }>()
 const noticeHidden = ref(false)
 </script>
 
@@ -50,6 +54,25 @@ const noticeHidden = ref(false)
         <button type="button" class="banner-btn" data-testid="banner-update-close" @click="emit('dismiss-newer')">{{ t('common.close') }}</button>
       </span>
     </p>
+    <section v-if="thanks" class="banner banner-list" role="status" data-testid="banner-thanks">
+      <div class="banner-head">
+        <strong>{{ t('thanks.title') }}</strong>
+        <button type="button" class="banner-btn" data-testid="banner-thanks-close" @click="emit('close-thanks')">{{ t('common.close') }}</button>
+      </div>
+      <template v-if="thanks.places.length === 1">
+        <p class="banner-first">{{ t(thanks.here ? 'thanks.here' : 'thanks.web', { place: thanks.places[0]!.name }) }}</p>
+        <button v-if="thanks.here" type="button" class="banner-main" data-testid="banner-thanks-see" @click="emit('see-place', thanks.places[0]!.placeId)">{{ t('thanks.see') }}</button>
+      </template>
+      <template v-else>
+        <p class="banner-first">{{ t(thanks.here ? 'thanks.here_many' : 'thanks.web_many') }}</p>
+        <ul>
+          <li v-for="p in thanks.places" :key="p.placeId">
+            <button v-if="thanks.here" type="button" class="banner-link" @click="emit('see-place', p.placeId)">{{ p.name }}</button>
+            <template v-else>{{ p.name }}</template>
+          </li>
+        </ul>
+      </template>
+    </section>
     <section v-if="newLayers" class="banner banner-list" role="status" data-testid="banner-new-layers">
       <div class="banner-head">
         <strong>{{ t('data.new_layers') }}</strong>
@@ -94,5 +117,11 @@ const noticeHidden = ref(false)
 .banner-head { position: sticky; top: 0; padding-top: var(--s-2); display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); background: var(--panel); }
 .banner-list ul { margin: 0; padding: 0 0 0 1.1em; }
 .banner-list p { margin: var(--s-3) 0 0; }
+.banner-list .banner-first { margin-top: 0; }
+.banner-main {
+  display: block; width: 100%; min-height: var(--target); margin-top: var(--s-4); padding: 0 var(--s-5); border: 0; border-radius: var(--r-panel);
+  background: var(--open); color: var(--on-open); font: inherit; font-weight: 600;
+}
+.banner-link { min-height: var(--target); padding: 0; border: 0; background: transparent; color: var(--sand); font: inherit; font-weight: 600; text-align: left; }
 .banner-btn { border: 0; background: transparent; color: var(--sand); font-weight: 600; min-height: var(--target); }
 </style>

@@ -15,6 +15,7 @@ import { ReportsService } from '~/lib/reports/service'
 import type { FixChoice, PhotoHandOver, ReportItem, VisitEdit } from '~/lib/reports/service'
 import type { DraftState } from '~/lib/reports/drafts'
 import { SuggestionDrafts } from '~/lib/reports/suggestDraft'
+import { addThanked, readThanked, THANKED_KEY, THANKS_GAP_MS, thanksFor, worthAsking, type Thanks } from '~/lib/reports/thanks'
 import { useConnectivityStore } from './connectivity'
 import { useDataStore } from './data'
 
@@ -22,7 +23,7 @@ import { useDataStore } from './data'
 const WATCH_MAX = 50
 
 export const useReportsStore = defineStore('reports', () => {
-  const { clock, log, config } = useServices()
+  const { clock, log, config, appLife } = useServices()
   const access = useAccountAccess()
   const data = useDataStore()
   const connectivity = useConnectivityStore()
@@ -100,6 +101,7 @@ export const useReportsStore = defineStore('reports', () => {
     items.value = await s.list()
     newsAt.value = await s.newsAt()
     loaded.value = true
+    await thank()
   }
 
   /**
@@ -138,6 +140,55 @@ export const useReportsStore = defineStore('reports', () => {
     } finally {
       checking.value = false
     }
+  }
+
+  // ---- thanks for corrections that are on the map (lib/reports/thanks.ts, decision I-97) ----
+
+  /** What the note on the map says thank you for, or null. It stays until it is closed, and is there again at the next start. */
+  const thanks = shallowRef<Thanks | null>(null)
+
+  async function thank(): Promise<void> {
+    const user = data.user
+    const places = data.places
+    if (user === null || places === null) return
+    try {
+      const card = async (id: string) => {
+        const row = await places.byId(id)
+        return row === null ? null : places.card(row.n)
+      }
+      thanks.value = await thanksFor(items.value, new Set(readThanked(await user.getSetting(THANKED_KEY))), card)
+    } catch (e) {
+      log.warn('reports', 'what to say thank you for could not be read', { error: String(e) })
+    }
+  }
+
+  async function closeThanks(): Promise<void> {
+    const keys = thanks.value?.keys ?? []
+    thanks.value = null
+    const user = data.user
+    if (user === null || keys.length === 0) return
+    await user.setSetting(THANKED_KEY, addThanked(readThanked(await user.getSetting(THANKED_KEY)), keys))
+  }
+
+  let lastAsked = 0
+  /** The app was opened: is there news of a correction still on its way to the map? Asks nobody when there is none to wait for. */
+  async function lookForThanks(): Promise<void> {
+    if (service() === null || data.places === null) return
+    await refresh()
+    const now = clock.now()
+    if (!access.signedIn.value || !connectivity.online || !worthAsking(items.value) || (lastAsked !== 0 && now - lastAsked < THANKS_GAP_MS)) return
+    lastAsked = now
+    if ((await refreshNews()) === 'failed') lastAsked = 0
+  }
+
+  let looking = false
+  /** From the frame of the app: looks once the phone's data is open and someone is signed in, and each time the app comes back to the front. */
+  function watchForThanks(): void {
+    if (looking) return
+    looking = true
+    const look = (): void => void lookForThanks().catch((e: unknown) => log.warn('reports', 'could not look for thanks', { error: String(e) }))
+    appLife.onForeground(look)
+    watch([() => data.user !== null && data.places !== null, () => access.signedIn.value, () => connectivity.online], ([open]) => { if (open) look() }, { immediate: true })
   }
 
   // ---- community status of a place ----
@@ -229,6 +280,6 @@ export const useReportsStore = defineStore('reports', () => {
   return {
     items, loaded, checking, newsAt, community, waiting, waitingToSend, hasFailed, sent,
     service, start, refresh, refreshNews, watchPlace, sendNow, withdraw, remove, openDraft, openEdit, saveDraft, dropDraft, submit, newId, attempt, forPlace, sendFix, setSendFix,
-    suggester, suggestDrafts,
+    suggester, suggestDrafts, thanks, closeThanks, lookForThanks, watchForThanks,
   }
 })

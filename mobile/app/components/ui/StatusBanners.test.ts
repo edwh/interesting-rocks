@@ -59,4 +59,33 @@ describe('StatusBanners', () => {
     await w.setProps({ newLayers: { names, off: false } })
     expect(w.find('[data-testid=banner-new-layers-off]').exists()).toBe(false)
   })
+
+  it('CT-BANNER-07 the thank you for one correction names the place and opens it; while this phone has not got it, it says where it is and has nothing to press but Close [REQ-08][REQ-10]', async () => {
+    expect(mount(StatusBanners, { props: { ...none, thanks: null } }).find('[data-testid=banner-thanks]').exists()).toBe(false)
+    const one = { places: [{ placeId: 'p-1', name: 'Abbey Tithe Barn' }], here: true, keys: ['r:access'] }
+    const w = mount(StatusBanners, { props: { ...none, thanks: one } })
+    const note = w.get('[data-testid=banner-thanks]')
+    expect(note.attributes('role')).toBe('status')
+    expect(note.get('strong').text()).toBe('Thank you')
+    expect(note.text()).toContain('Your correction to Abbey Tithe Barn is on the map now.')
+    await note.get('[data-testid=banner-thanks-see]').trigger('click')
+    expect(w.emitted('see-place')).toEqual([['p-1']])
+    await note.get('[data-testid=banner-thanks-close]').trigger('click')
+    expect(w.emitted('close-thanks')).toHaveLength(1)
+
+    await w.setProps({ thanks: { ...one, here: false } })
+    expect(w.get('[data-testid=banner-thanks]').text()).toContain('is on the map on our website. This app will have it after its next update.')
+    expect(w.get('[data-testid=banner-thanks]').findAll('button').map((b) => b.text())).toEqual([t('common.close')])
+  })
+
+  it('CT-BANNER-08 with several places the thank you lists each, and each opens its own [REQ-08]', async () => {
+    const places = [{ placeId: 'p-1', name: 'Barn' }, { placeId: 'p-2', name: 'Flush bracket' }]
+    const w = mount(StatusBanners, { props: { ...none, thanks: { places, here: true, keys: ['a', 'b'] } } })
+    expect(w.get('[data-testid=banner-thanks]').text()).toContain('Your corrections to these places are on the map now:')
+    await w.findAll('[data-testid=banner-thanks] li button')[1]!.trigger('click')
+    expect(w.emitted('see-place')).toEqual([['p-2']])
+    await w.setProps({ thanks: { places, here: false, keys: ['a', 'b'] } })
+    expect(w.findAll('[data-testid=banner-thanks] li').map((l) => l.text())).toEqual(['Barn', 'Flush bracket'])
+    expect(w.findAll('[data-testid=banner-thanks] li button')).toHaveLength(0)
+  })
 })

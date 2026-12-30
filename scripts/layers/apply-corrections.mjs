@@ -1,6 +1,7 @@
 // Merge a corrections file into scripts/layers/overrides.json, which corrects the map for everyone at the next
 // build. The file comes from the website's "Share changes" button or from the app's server
-// (rocks-server export-corrections). This is the approval step: read the summary it prints, and only then write.
+// (rocks-server corrections-current, already accepted there; the daily update runs this on it, scripts/checker/lib/places.mjs).
+// For a file from the website this is the approval step: read the summary it prints, and only then write.
 //
 // Usage: node scripts/layers/apply-corrections.mjs corrections-2026-12-01.json [--write] [--publish-notes]
 //          [--overrides PATH] [--layers-dir DIR] [--max-move METRES] [--today YYYY-MM-DD]

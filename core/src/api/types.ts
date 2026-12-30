@@ -199,6 +199,8 @@ export type PartReview = 'pending' | 'accepted' | 'rejected' | 'stale'
 export interface ReportPartStatus {
   part: string
   review: PartReview
+  /** Where an accepted correction has got to: waiting for the next daily update of the map, or on it (decision I-97). */
+  map?: 'due' | 'live'
 }
 export interface ReportSummary {
   id: string

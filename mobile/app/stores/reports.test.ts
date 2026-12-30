@@ -3,7 +3,9 @@ import type { Presence } from '@rocks/core/api'
 import { newDraftState } from '~/lib/reports/drafts'
 import { makeStoreEnv } from '~/lib/reports/storeKit'
 import { PLACE } from '~/lib/reports/testkit'
+import { openFixtureStores } from '~/lib/adapters/storage/testing/fixtureStores'
 import { useConnectivityStore } from './connectivity'
+import { useDataStore } from './data'
 import { useReportsStore } from './reports'
 
 const ID = '01a25518-8500-7c3a-9d4e-5a1b2c3d4e51'
@@ -140,5 +142,61 @@ describe('useReportsStore', () => {
     await store.start()
     expect(store.loaded).toBe(false)
     expect(await store.forPlace('plaques-1')).toEqual([])
+  })
+
+  it('AU-RSTORE-20 a correction on the map is thanked for once: not while it waits, then until the note is closed, and not again after [REQ-08][REQ-10]', async () => {
+    const env = await makeStoreEnv()
+    const { places } = await openFixtureStores()
+    useDataStore().places = places
+    const store = useReportsStore()
+    await store.start()
+    await store.submit(await entered(store, env.fakes.clock.now()), AT)
+    env.server.review(ID, [{ part: 'note', review: 'pending' }])
+    await store.lookForThanks()
+    expect(env.server.listCalls).toBe(1)
+    expect(store.thanks).toBeNull()
+
+    // accepted, and due: still nothing to say, and the server is not asked again within the hour
+    env.server.review(ID, [{ part: 'note', review: 'accepted', map: 'due' }])
+    await store.lookForThanks()
+    expect(env.server.listCalls).toBe(1)
+    env.fakes.clock.advance(61 * 60_000)
+    await store.lookForThanks()
+    expect(env.server.listCalls).toBe(2)
+    expect(store.thanks).toBeNull()
+
+    env.server.review(ID, [{ part: 'note', review: 'accepted', map: 'live' }])
+    env.fakes.clock.advance(61 * 60_000)
+    await store.lookForThanks()
+    expect(store.thanks).toEqual({ places: [{ placeId: PLACE.id, name: PLACE.name }], here: false, keys: [`${ID}:note`] })
+    // it is there again until it is closed; and with nothing left to wait for, the server is not asked any more
+    env.fakes.clock.advance(61 * 60_000)
+    await store.lookForThanks()
+    expect(store.thanks).not.toBeNull()
+    expect(env.server.listCalls).toBe(3)
+    await store.closeThanks()
+    expect(store.thanks).toBeNull()
+    await store.lookForThanks()
+    expect(store.thanks).toBeNull()
+  })
+
+  it('AU-RSTORE-21 opening the app asks the server nothing with no report to hear about, with no connection or signed out; a failure is tried again the next time [REQ-08]', async () => {
+    const env = await makeStoreEnv()
+    useDataStore().places = (await openFixtureStores()).places
+    const store = useReportsStore()
+    await store.lookForThanks()
+    expect(env.server.listCalls).toBe(0)
+    await store.submit(await entered(store, env.fakes.clock.now()), AT)
+    useConnectivityStore().online = false
+    await store.lookForThanks()
+    expect(env.server.listCalls).toBe(0)
+    useConnectivityStore().online = true
+    env.server.listFails = new Error('boom')
+    await store.lookForThanks()
+    env.server.listFails = null
+    env.server.review(ID, [{ part: 'note', review: 'accepted', map: 'live' }])
+    env.fakes.clock.advance(2 * 60_000)
+    await store.lookForThanks()
+    expect(store.thanks?.keys).toEqual([`${ID}:note`])
   })
 })

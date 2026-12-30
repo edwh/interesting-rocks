@@ -6,7 +6,7 @@
 // This class adds only what the screens need on top: the sheet's draft (kept per place in the settings table, because a draft
 // with no outcome is not a report), the news the server gives about sent reports (kept as settings too: the reports table has
 // no column for it), and the outcome of a tap in words the sheet can act on.
-import type { ClientPlatform, PartReview, Presence, Report, ReportFix, ReportPlace } from '@rocks/core/api'
+import type { ClientPlatform, Presence, Report, ReportFix, ReportPartStatus, ReportPlace } from '@rocks/core/api'
 import type { Clock } from '@rocks/core/ports'
 import type { AppLog } from '@rocks/core/ports'
 import type { ReportRow, UserStore } from '@rocks/core/ports'
@@ -129,8 +129,10 @@ export interface ReportItem {
 
 interface StoredNews {
   status: 'active' | 'withdrawn'
-  parts: { part: string; review: PartReview }[]
+  parts: ReportPartStatus[]
   at: number
+  /** Kept by a version that knows of `map` on a part: what an older one kept is asked for once more (thanks.ts). */
+  maps?: true
 }
 
 const readNews = (text: string | undefined): ServerNews | null => {
@@ -138,7 +140,7 @@ const readNews = (text: string | undefined): ServerNews | null => {
   try {
     const v = JSON.parse(text) as Partial<StoredNews>
     if ((v.status !== 'active' && v.status !== 'withdrawn') || !Array.isArray(v.parts)) return null
-    return { status: v.status, parts: v.parts }
+    return { status: v.status, parts: v.parts, ...(v.maps === true ? { maps: true as const } : {}) }
   } catch {
     return null
   }
@@ -493,7 +495,7 @@ export class ReportsService {
       const res = await api.reports.list({ limit: 100, ...(cursor ? { cursor } : {}) })
       for (const s of res.reports) {
         if ((await this.d.user.getReport(s.id)) === null) continue
-        const news: StoredNews = { status: s.status, parts: s.parts, at: now }
+        const news: StoredNews = { status: s.status, parts: s.parts, at: now, maps: true }
         writes.push([NEWS_PREFIX + s.id, JSON.stringify(news)])
         kept++
       }

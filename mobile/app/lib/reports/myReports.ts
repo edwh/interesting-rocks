@@ -25,6 +25,11 @@ export function statusWord(s: ShownStatus): string {
 export function explainText(i: ReportItem): string {
   if (i.status === 'sending') return ''
   if (i.status === 'failed') return t('report.explain.failed', { reason: i.reason ?? t('report.reason.other') })
+  if (i.status === 'accepted') {
+    const map = (i.news?.parts ?? []).map((p) => p.map)
+    if (map.includes('due')) return t('report.explain.accepted_due')
+    if (map.includes('live')) return t('report.explain.accepted_live')
+  }
   return t(`report.explain.${i.status}` as TextKey)
 }
 

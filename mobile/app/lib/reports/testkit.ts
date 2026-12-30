@@ -1,6 +1,6 @@
 // Test support for the reports code and screens: a server that keeps reports as api.md describes (idempotent on the id, withdraw,
 // the list with per-part review), a real user database in memory, and a ReportsService wired to them. No test code in the app.
-import type { CreateReportResponse, PartReview, Report, ReportListResponse, StoredReport } from '@rocks/core/api'
+import type { CreateReportResponse, Report, ReportPartStatus, ReportListResponse, StoredReport } from '@rocks/core/api'
 import type { UserStore } from '@rocks/core/ports'
 import { FakeClock } from '@rocks/core/ports/fakes'
 import { ReportOutbox, canonicalise, validateReport } from '@rocks/core/reports'
@@ -17,7 +17,7 @@ import { ReportsService } from './service'
 export const NOW = 1796731200000 // 2026-12-08T12:00:00Z
 
 export class FakeReportServer {
-  readonly stored = new Map<string, { text: string; status: 'active' | 'withdrawn'; parts: { part: string; review: PartReview }[]; createdDay: string }>()
+  readonly stored = new Map<string, { text: string; status: 'active' | 'withdrawn'; parts: ReportPartStatus[]; createdDay: string }>()
   readonly createCalls: string[] = []
   readonly withdrawCalls: string[] = []
   listCalls = 0
@@ -35,7 +35,7 @@ export class FakeReportServer {
   }
 
   /** What the owner did: set the review of a stored report's parts. */
-  review(id: string, parts: { part: string; review: PartReview }[]): void {
+  review(id: string, parts: ReportPartStatus[]): void {
     const s = this.stored.get(id)
     if (s) s.parts = parts
   }

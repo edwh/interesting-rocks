@@ -59,6 +59,17 @@ const newLayers = computed(() =>
   data.newLayers.length === 0 ? null : { names: data.newLayers.map((l) => l.name), off: data.newLayers.some((l) => !filters.layerOn(l)) },
 )
 
+// The thank you for a correction that is on the map (ux.md S-13, decision I-97), until it is closed or the place is opened.
+const reports = useReportsStore()
+reports.watchForThanks()
+const router = useRouter()
+async function seePlace(placeId: string): Promise<void> {
+  // The last one looked at was all there was to say; with several, the note waits for the others.
+  if (reports.thanks?.places.length === 1) await reports.closeThanks()
+  if (route.path !== ROUTE.MAP) await router.push(ROUTE.MAP)
+  ui.openLayer(LAYER.CARD, { key: placeId, props: { placeId } })
+}
+
 const layout = useLayoutStore()
 // The advertising network (decision I-38): where this copy of the app has it, its banner waits until the Welcome sheet
 // and the offer of nearby alerts are done with this start; the slot grows to the banner's height when that is taller.
@@ -83,8 +94,9 @@ const rootStyle = computed(() => ({
       <main class="app-main" data-map-root data-testid="main"><slot v-if="mapVisible" /></main>
       <template v-if="mapVisible">
         <StatusBanners
-          :banners="banners" :notices="notices" :newer="upgrade.newer" :new-layers="newLayers"
+          :banners="banners" :notices="notices" :newer="upgrade.newer" :new-layers="newLayers" :thanks="reports.thanks"
           @retry-pins="app.retryPins()" @update="upgrade.openStore()" @dismiss-newer="upgrade.dismiss()" @close-new-layers="data.closeNewLayers()"
+          @close-thanks="reports.closeThanks()" @see-place="seePlace"
         />
         <LayerHost />
       </template>

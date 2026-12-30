@@ -46,6 +46,8 @@ export function reviewVerdict(parts: readonly ReportPartStatus[]): Verdict {
 export interface ServerNews {
   status: 'active' | 'withdrawn'
   parts: readonly ReportPartStatus[]
+  /** It was fetched by a version of the app that knows of `map` on a part. */
+  maps?: true
 }
 
 const FROM_OUTBOX: Partial<Record<ReportStatus, ShownStatus>> = {

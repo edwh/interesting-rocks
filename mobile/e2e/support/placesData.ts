@@ -1,7 +1,7 @@
 // The round trip of a place added through the app into the map's data (new-places.md section 5), run by a browser test
 // as the owner runs it, each step the project's own program:
-//   1. `rocks-server export-corrections` against the test server's database (the same binary and settings as the server
-//      the harness started), which writes the export with `places` and marks them exported;
+//   1. `rocks-server places-current` and `corrections-current` against the test server's database (the same binary and
+//      settings as the server the harness started), whose lists the daily update takes (scripts/checker/lib/places.mjs);
 //   2. `scripts/layers/apply-corrections.mjs FILE --write` in a scratch tree, writing scripts/layers/app-places.json;
 //   3. `scripts/build-layers.mjs` in that tree, whose config holds only the layers of the exported places and whose own
 //      sources are empty, so its output is exactly the records and attribution the real build makes of added places;
@@ -30,13 +30,26 @@ function must(label: string, r: ReturnType<typeof spawnSync>): string {
   return String(r.stdout)
 }
 
-/** Step 1: the server's export of corrections and added places, written to `file` and read back. */
-export function exportCorrections(file: string): ExportFile {
+/** One of the server's own commands, run beside it as the daily update does. */
+export function serverCommand(args: string[], input = ''): string {
   const bin = process.env.IR_SERVER_BIN ?? ''
   const settings = JSON.parse(process.env.IR_SERVER_SETTINGS ?? '{}') as Record<string, string>
   if (bin === '') throw new Error('IR_SERVER_BIN is not set: the harness did not build the server')
-  must('rocks-server export-corrections', spawnSync(bin, ['export-corrections', '--out', file], { env: { ...process.env, ...settings }, encoding: 'utf8' }))
-  return JSON.parse(readFileSync(file, 'utf8')) as ExportFile
+  return must(`rocks-server ${args.join(' ')}`, spawnSync(bin, args, { env: { ...process.env, ...settings }, encoding: 'utf8', input }))
+}
+
+/** Step 1: what the server says belongs on the map, the added places and the corrections, written to `file` as apply-corrections reads it. */
+export function exportForMap(file: string): ExportFile {
+  const { places } = JSON.parse(serverCommand(['places-current'])) as Pick<ExportFile, 'places'>
+  const all = { ...(JSON.parse(serverCommand(['corrections-current'])) as ExportFile), version: 3, places }
+  writeFileSync(file, JSON.stringify(all))
+  return all
+}
+
+/** The daily update has put every accepted correction on the map, and tells the server so. */
+export function correctionsAreLive(): void {
+  const { changes } = JSON.parse(serverCommand(['corrections-current'])) as { changes: Array<{ rows?: Array<{ id: number }> }> }
+  serverCommand(['corrections-published'], JSON.stringify({ ids: changes.flatMap((c) => (c.rows ?? []).map((r) => r.id)) }))
 }
 
 export interface BuiltData {
