@@ -24,7 +24,18 @@
      "text": "Moss on the lower half."
     }
    ],
-   "n": 2
+   "n": 2,
+   "decided": "2026-12-08",
+   "rows": [
+    {
+     "id": 1,
+     "as": "to"
+    },
+    {
+     "id": 2,
+     "as": "note"
+    }
+   ]
   },
   {
    "id": "op-1202",
@@ -34,7 +45,14 @@
    "set": {
     "name": "Blue plaque, New Name"
    },
-   "n": 1
+   "n": 1,
+   "decided": "2026-12-08",
+   "rows": [
+    {
+     "id": 4,
+     "as": "set.name"
+    }
+   ]
   },
   {
    "id": "op-1203",
@@ -48,7 +66,14 @@
      "text": "No public access when reported."
     }
    ],
-   "n": 1
+   "n": 1,
+   "decided": "2026-12-08",
+   "rows": [
+    {
+     "id": 5,
+     "as": "access"
+    }
+   ]
   },
   {
    "id": "ada-stone",
@@ -60,14 +85,28 @@
      "text": "Painted white again."
     }
    ],
-   "n": 1
+   "n": 1,
+   "decided": "2026-12-08",
+   "rows": [
+    {
+     "id": 6,
+     "as": "note"
+    }
+   ]
   },
   {
    "id": "lost-cross",
    "layer": "trail",
    "name": "Lost Cross",
    "gone": "2026-12-08",
-   "n": 1
+   "n": 1,
+   "decided": "2026-12-08",
+   "rows": [
+    {
+     "id": 3,
+     "as": "gone"
+    }
+   ]
   },
   {
    "id": "quiet-cairn",
@@ -79,7 +118,14 @@
      "text": "Follow the path to the left\nturn right at the gate.\n\nA family 👨‍👩‍👧 visited; the sign says می‌خواهم."
     }
    ],
-   "n": 1
+   "n": 1,
+   "decided": "2026-12-08",
+   "rows": [
+    {
+     "id": 7,
+     "as": "note"
+    }
+   ]
   }
  ]
 }

@@ -1,6 +1,7 @@
-// Package export writes the corrections file that scripts/layers/apply-corrections.mjs reads (design server.md
-// 8.3, D-SRV-21): accepted corrections only, each exported once, grouped per place, with no email, handle, report
-// id, user id or time other than the export's own.
+// Package export gives the accepted corrections that belong on the map, as the file scripts/layers/apply-corrections.mjs
+// reads (design server.md 8.3, D-SRV-21, decision I-97): every one of them each time, grouped per place, with no email,
+// handle, report id, user id or time other than the export's own; and records which are live once the data that holds
+// them has been published and read back.
 package export
 
 import (
@@ -10,10 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"math"
-	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -42,12 +40,8 @@ func restrictedNote() string {
 
 // Errors of the command.
 var (
-	// ErrNothing: no correction is waiting.
-	ErrNothing = errors.New("export: no new corrections")
-	// ErrRefused: a move ends outside the UK and Ireland box or is longer than 50 km; nothing is marked.
+	// ErrRefused: a move ends outside the UK and Ireland box or is longer than 50 km; the list is refused whole.
 	ErrRefused = errors.New("export: refused")
-	// ErrNoBatch: --redo names a batch that does not exist.
-	ErrNoBatch = errors.New("export: no such batch")
 )
 
 // Row is one corrections row.
@@ -83,6 +77,18 @@ type Change struct {
 	Set    map[string]string `json:"set,omitempty"`
 	Notes  []Note            `json:"notes,omitempty"`
 	N      int               `json:"n"`
+	// Decided is the day of the group's latest decision: the date apply-corrections.mjs writes on the correction, the same
+	// each time the list is asked for.
+	Decided string `json:"decided,omitempty"`
+	// Rows are the corrections whose value this change carries, by number, with the key that carries each. One that a later
+	// decision replaced with another value is not among them: the map does not say what it said.
+	Rows []RowRef `json:"rows,omitempty"`
+}
+
+// RowRef is one correction in effect: its number, and "to", "gone", "access", "note" or "set.<field>".
+type RowRef struct {
+	ID int64  `json:"id"`
+	As string `json:"as"`
 }
 
 // File is the whole file.
@@ -230,6 +236,8 @@ func Build(rows []Row, exported time.Time, site string) (File, Summary, error) {
 				c.Notes = append(c.Notes, Note{D: lastAccess.Day, Text: restrictedNote()})
 			}
 		}
+		c.Decided = time.Unix(g[len(g)-1].DecidedAt, 0).UTC().Format("2006-01-02")
+		c.Rows = inEffect(g, c, lastRule, accessValue)
 		sum.Rows += len(g)
 		sum.Places++
 		f.Changes = append(f.Changes, c)
@@ -249,152 +257,125 @@ func Encode(f File) []byte {
 	return b.Bytes()
 }
 
-// Options of a run of the command.
-type Options struct {
-	Out    string // the file to write; "" for <dir>/corrections-<UTC yyyymmdd-hhmmss>.json
-	Dir    string // EXPORT_DIR
-	Site   string
-	DryRun bool  // print the file, mark nothing
-	Redo   int64 // rewrite this batch (0: a new export)
-}
-
-const rowSelect = `SELECT id, place_id, layer, place_name, COALESCE(place_src, ''), kind, payload, day, decided_at FROM corrections`
-
-func init() {
-	store.RegisterQuery("export.open", openSQL)
-	store.RegisterQuery("export.batch", batchSQL)
+// inEffect lists the rows of a group whose value the change carries.
+func inEffect(g []Row, c Change, lastRule, accessValue string) []RowRef {
+	var out []RowRef
+	for _, r := range g {
+		as := ""
+		switch r.Kind {
+		case "move":
+			var p movePayload
+			if json.Unmarshal([]byte(r.Payload), &p) == nil && c.To != nil && p.To == *c.To {
+				as = "to"
+			}
+		case "gone":
+			if lastRule == "gone" {
+				as = "gone"
+			}
+		case "access":
+			var p struct {
+				Value string `json:"value"`
+			}
+			if json.Unmarshal([]byte(r.Payload), &p) == nil && lastRule == "access" && p.Value == accessValue {
+				as = "access"
+			}
+		case "set":
+			var p struct{ Field, Text string }
+			if json.Unmarshal([]byte(r.Payload), &p) == nil && setKey[p.Field] != "" && c.Set[setKey[p.Field]] == p.Text {
+				as = "set." + setKey[p.Field]
+			}
+		case "note":
+			as = "note"
+		}
+		if as != "" {
+			out = append(out, RowRef{ID: r.ID, As: as})
+		}
+	}
+	return out
 }
 
 const (
-	openSQL  = rowSelect + ` WHERE exported_in IS NULL ORDER BY decided_at, id`
-	batchSQL = rowSelect + ` WHERE exported_in = ? ORDER BY decided_at, id`
+	currentSQL = `SELECT id, place_id, layer, place_name, COALESCE(place_src, ''), kind, payload, day, decided_at FROM corrections ORDER BY decided_at, id`
+	liveSQL    = `UPDATE corrections SET exported_in = ? WHERE id = ? AND exported_in IS NULL`
+	notLiveSQL = `SELECT count(*) FROM corrections WHERE id = ? AND exported_in IS NULL`
 )
 
-func readRows(ctx context.Context, q interface {
-	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
-}, query string, args ...any) ([]Row, error) {
-	rows, err := q.QueryContext(ctx, query, args...)
+func init() {
+	store.RegisterQuery("export.current", currentSQL)
+	store.RegisterQuery("export.live", liveSQL)
+	store.RegisterQuery("export.not_live", notLiveSQL)
+}
+
+// Current is every accepted correction that belongs on the map now, live already or not (corrections-current). It changes
+// nothing: the caller replaces its whole list with it, so one that was undone comes off, and a run that fails loses nothing.
+func Current(ctx context.Context, db *store.DB, now time.Time, site string) (File, Summary, error) {
+	rows, err := db.R.QueryContext(ctx, currentSQL)
 	if err != nil {
-		return nil, err
+		return File{}, Summary{}, err
 	}
 	defer rows.Close()
-	var out []Row
+	var all []Row
 	for rows.Next() {
 		var r Row
 		if err := rows.Scan(&r.ID, &r.PlaceID, &r.Layer, &r.PlaceName, &r.PlaceSrc, &r.Kind, &r.Payload, &r.Day, &r.DecidedAt); err != nil {
-			return nil, err
+			return File{}, Summary{}, err
 		}
-		out = append(out, r)
+		all = append(all, r)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return File{}, Summary{}, err
+	}
+	return Build(all, now, site)
 }
 
-// Result says what a run did.
-type Result struct {
-	Path    string
-	Batch   int64
-	Summary Summary
-}
+// PublishedMax bounds the list corrections-published reads.
+const PublishedMax = 100000
 
-func writeFile(path string, data []byte) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
+// Published records, in one transaction, that the data now live holds the corrections ids (corrections-published): it is what
+// lets the app thank the person who sent each. It returns how many are newly live. One undone since the list was made is
+// passed over, since its row is gone; the same list twice changes nothing the second time.
+func Published(ctx context.Context, db *store.DB, now time.Time, ids []int64) (n int, err error) {
+	if len(ids) > PublishedMax {
+		return 0, fmt.Errorf("the list has %d ids, more than %d", len(ids), PublishedMax)
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		os.Remove(tmp)
-		return err
-	}
-	if err := os.Chmod(tmp, 0o600); err != nil {
-		os.Remove(tmp)
-		return err
-	}
-	return os.Rename(tmp, path)
-}
-
-// Run exports the corrections not yet exported in one transaction: read, build, write the file, record the batch
-// and mark the rows. If the file cannot be written nothing is marked. With DryRun the file goes to stdout and
-// nothing is written or marked. With Redo the batch's file is written again from its rows.
-func Run(ctx context.Context, db *store.DB, now time.Time, o Options, stdout io.Writer) (Result, error) {
-	path := o.Out
-	if path == "" {
-		path = filepath.Join(o.Dir, "corrections-"+now.UTC().Format("20060102-150405")+".json")
-	}
-	if o.Redo > 0 {
-		var n int
-		if err := db.R.QueryRowContext(ctx, `SELECT count(*) FROM export_batches WHERE id = ?`, o.Redo).Scan(&n); err != nil {
-			return Result{}, err
-		}
-		if n == 0 {
-			return Result{}, ErrNoBatch
-		}
-		rows, err := readRows(ctx, db.R, batchSQL, o.Redo)
-		if err != nil {
-			return Result{}, err
-		}
-		f, sum, err := Build(rows, now, o.Site)
-		if err != nil {
-			return Result{}, err
-		}
-		if o.DryRun {
-			_, err = stdout.Write(Encode(f))
-			return Result{Batch: o.Redo, Summary: sum}, err
-		}
-		return Result{Path: path, Batch: o.Redo, Summary: sum}, writeFile(path, Encode(f))
-	}
-	var res Result
-	written := false
-	err := db.Tx(ctx, func(tx *sql.Tx) error {
-		rows, err := readRows(ctx, tx, openSQL)
-		if err != nil {
-			return err
-		}
-		if len(rows) == 0 {
-			return ErrNothing
-		}
-		f, sum, err := Build(rows, now, o.Site)
-		if err != nil {
-			return err
-		}
-		res.Summary = sum
-		data := Encode(f)
-		if o.DryRun {
-			_, err := stdout.Write(data)
-			if err == nil {
-				err = errDryRun
+	err = db.Tx(ctx, func(tx *sql.Tx) error {
+		n = 0
+		fresh := make([]int64, 0, len(ids))
+		seen := map[int64]bool{}
+		for _, id := range ids {
+			var c int
+			if e := tx.QueryRowContext(ctx, notLiveSQL, id).Scan(&c); e != nil {
+				return e
 			}
-			return err
-		}
-		if err := writeFile(path, data); err != nil {
-			return fmt.Errorf("write %s: %w", path, err)
-		}
-		written = true
-		r, err := tx.ExecContext(ctx, `INSERT INTO export_batches(created_at, changes, file) VALUES (?, ?, ?)`, now.Unix(), len(f.Changes), filepath.Base(path))
-		if err != nil {
-			return err
-		}
-		res.Batch, _ = r.LastInsertId()
-		for _, r := range rows {
-			if _, err := tx.ExecContext(ctx, `UPDATE corrections SET exported_in = ? WHERE id = ? AND exported_in IS NULL`, res.Batch, r.ID); err != nil {
-				return err
+			if c == 1 && !seen[id] {
+				seen[id] = true
+				fresh = append(fresh, id)
 			}
 		}
-		res.Path = path
+		if len(fresh) == 0 {
+			return nil
+		}
+		r, e := tx.ExecContext(ctx, `INSERT INTO export_batches(created_at, changes, file) VALUES (?, ?, 'corrections-published')`, now.Unix(), len(fresh))
+		if e != nil {
+			return e
+		}
+		batch, e := r.LastInsertId()
+		if e != nil {
+			return e
+		}
+		for _, id := range fresh {
+			if _, e := tx.ExecContext(ctx, liveSQL, batch, id); e != nil {
+				return e
+			}
+		}
+		n = len(fresh)
 		return nil
 	})
-	if errors.Is(err, errDryRun) {
-		return res, nil
-	}
-	if err != nil && written {
-		os.Remove(path) // nothing was marked, so the file must not stand as an export
-	}
 	if err != nil {
-		return Result{}, err
+		return 0, err
 	}
-	return res, nil
+	return n, nil
 }
-
-var errDryRun = errors.New("dry run")
 
 // groupName is the name of a change: the rows' own when they agree, else each of their names once, in order, with " | "
 // between them.

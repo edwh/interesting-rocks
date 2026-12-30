@@ -633,6 +633,9 @@ Account. The caller's own reports, newest first. `limit` 1 to 100, default 50; `
   "next": "2041" }
 ```
 
+An accepted part whose correction changes the map also has `"map"`: `"due"` until the published map holds it, then `"live"` (decision I-97;
+the app then thanks the sender). A part that changes nothing on the map by itself has none: one not accepted, a note kept private, a detail put right by hand.
+
 `report` is the stored canonical report. `next` is `null` on the last page. Withdrawn reports appear with `status: "withdrawn"` for 30 days.
 
 ### 8.3 E13 `GET /v1/reports/{id}`
@@ -882,10 +885,10 @@ changes. An `item` that is not a number the queue gave, or that names another re
 | `detail:n` | `accept`, `reject`, `undo` | optional, 1 to 200 characters: the corrected wording that goes into the map |
 | `note` | `publish`, `keep`, `reject`, `undo` | optional, 1 to 500 characters: the edited wording (names removed). `publish` puts the note in the map; `keep` acknowledges it privately and exports nothing. |
 
-`undo` returns a decided part to `pending` and is refused (`reason: "already_exported"`) once its correction has been exported.
+`undo` returns a decided part to `pending`, also once its correction is live: the change comes off the map with the next daily update.
 Response 200: `{ "results": [ { "item": "4127", "reportId": "…", "part": "position", "review": "accepted" }, { "reportId": "…", "part": "x", "error": "not_found" } ] }`;
 each result echoes the decision's `item` when it had one.
-Item errors: `not_found`, `not_pending`, `bad_decision`, `already_exported`, `bad_text`, `ambiguous`. A withdrawn report's part is `not_pending`.
+Item errors: `not_found`, `not_pending`, `bad_decision`, `bad_text`, `ambiguous`. A withdrawn report's part is `not_pending`.
 
 ### 13.3 E24 mute
 
@@ -1357,8 +1360,8 @@ while places are on. The page draws no image. Session, cookie and CSRF as in sec
 
 ### 19.7 Into the map's data
 
-Not an endpoint: `rocks-server export-corrections` (`design/server.md` 8.3) writes accepted places into its file's `"places"`
-and exported places taken down since into `"removed"` (version 3); `scripts/layers/apply-corrections.mjs` writes them into
+Not an endpoint: `rocks-server places-current` (`design/server.md` 8.3) lists the places that belong on the map
+and `scripts/layers/apply-corrections.mjs` writes them into
 `scripts/layers/app-places.json`, and `scripts/build-layers.mjs` adds each to its layer under its `ir-` id, credited "Places
 added through Interesting Rocks (CC0)." in the layer's attribution (`design/new-places.md` 5). Until the owner's next data
 update an accepted place is seen only by its sender (E40). Tests: SV-PLACE-13, 14, DB-PLACE-01 to 04.

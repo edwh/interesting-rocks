@@ -16,7 +16,7 @@ const RecentWithin = SessionLife
 // RecentMax is the most recent decisions the page lists.
 const RecentMax = 20
 
-// Recent is one of a reviewer's own decisions that can still be undone (decided, its correction not exported).
+// Recent is one of a reviewer's own decisions that can still be undone (live on the map or not).
 type Recent struct {
 	Item                             string // the report's server number, which the undo form names (see Item.ItemID)
 	ReportID, Part, PlaceName, Layer string
@@ -30,8 +30,7 @@ func (r Recent) Kind() string { return KindOf(r.Part) }
 
 const recentSQL = `SELECT r.seq, r.id, p.part, r.layer, r.body, p.review, p.publish, p.decided_at
 	FROM report_parts p JOIN reports r ON r.seq = p.report_seq
-	LEFT JOIN corrections c ON c.report_seq = p.report_seq AND c.part = p.part
-	WHERE p.decided_by = ? AND p.review IN ('accepted', 'rejected') AND p.decided_at >= ? AND c.exported_in IS NULL
+	WHERE p.decided_by = ? AND p.review IN ('accepted', 'rejected') AND p.decided_at >= ?
 	ORDER BY p.decided_at DESC, p.report_seq DESC, p.part LIMIT ?`
 
 func init() {

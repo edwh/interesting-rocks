@@ -36,7 +36,8 @@ Commands of `rocks-server`:
 | `migrate [--dry-run]` | Applies (or lists) pending migrations. |
 | `prune` | Runs the daily clean-up once (retention table of the design, section 3.4). |
 | `backup [--to DIR]` | Writes a checked, gzipped `VACUUM INTO` copy, `rocks-<yyyymmdd>.db.gz` (mode 0600), to `$STATE_DIR/backups` or DIR and keeps the newest `BACKUP_KEEP`. The backup timer runs it daily. |
-| `export-corrections [--out FILE] [--site URL] [--dry-run] [--redo BATCH]` | Writes the accepted corrections not yet exported to `$EXPORT_DIR` (or FILE) for `scripts/layers/apply-corrections.mjs`. |
+| `corrections-current [--site URL]` | Prints every accepted correction that belongs on the map, as `scripts/layers/apply-corrections.mjs` reads them; changes nothing. The daily update runs it. |
+| `corrections-published < {"ids":[...]}` | Records which corrections the map now live holds; the app thanks their senders. |
 | `version` | Prints the version. |
 
 ## Tests

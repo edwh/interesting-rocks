@@ -282,7 +282,7 @@ appear within the hour. The sender sees "accepted" at once and their own pin sta
 ### 5.1 Publishing (places-current and places-published, decision I-92)
 
 The server marks a place as published only once the data holding it has gone live, so a failed or undone data run
-loses nothing. `export-corrections` holds the corrections only (version 2) and never writes or marks a place. Files of
+loses nothing. `corrections-current` holds the corrections only (version 2) and never writes or marks a place. Files of
 version 3, written before 29 December 2026, also held `places` and `removed`; `apply-corrections.mjs` still reads them.
 
 `rocks-server places-current` reads and marks nothing. It prints every app-added place that should be on the map now,
@@ -311,10 +311,9 @@ changes nothing. It refuses, changing nothing: input that is not that object (or
 
 ### 5.2 What the owner runs
 
-`rocks-server export-corrections`, then `node scripts/layers/apply-corrections.mjs FILE --write`, for the corrections;
-the places come from `places-current` in the weekly run (scripts/checker), which publishes the data and then calls
-`places-published`. `apply-corrections.mjs --app-places PATH` still writes the `places` and `removed` of an older file
-(version 3). Corrections to an added place later come in `changes` and go to `overrides.json` by id, as for any place.
+Nothing: the daily update (scripts/checker) takes the places from `places-current` and the accepted corrections from
+`corrections-current`, publishes the data and then calls `places-published` and `corrections-published`. `apply-corrections.mjs --app-places PATH` still writes the `places` and `removed` of an older file
+(version 3). Corrections to an added place later come in `changes` and go to `overrides.live.json` by id, as for any place.
 
 ### 5.3 How the build takes it in
 

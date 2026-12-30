@@ -206,7 +206,7 @@ test('ST-APPLY-17 apply-corrections SD-6 published notes and set texts lose cont
   const r = run(tree({ overrides: {}, input }), ['--write', '--publish-notes'])
   assert.equal(r.status, 0, r.stderr)
   const fix = JSON.parse(r.overrides).rocks.b
-  assert.equal(fix.addNote, 'Reported 2026-12-01: mark  RLO  iso  zw PS  bell')
+  assert.equal(fix.addNote, 'Reported 1 December 2026: mark  RLO  iso  zw PS  bell')
   assert.equal(fix.name, 'Cairn')
   assert.equal(fix.kind, 'stone x')
   assert.doesNotMatch(JSON.stringify(fix), /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u)
@@ -226,8 +226,8 @@ test('ST-APPLY-18 apply-corrections SL-03 a note with line feeds keeps its word 
   const r = run(dir, ['--write', '--publish-notes'])
   assert.equal(r.status, 0, r.stderr)
   const o = JSON.parse(r.overrides).rocks
-  assert.equal(o.n.addNote, 'Reported 2026-12-01: Follow the path to the left turn right at the gate The sign says "Welcome"')
-  assert.equal(o.m.addNote, 'Reported 2026-12-02: Windows line ends and a tab here and a line separator')
+  assert.equal(o.n.addNote, 'Reported 1 December 2026: Follow the path to the left turn right at the gate The sign says "Welcome"')
+  assert.equal(o.m.addNote, 'Reported 2 December 2026: Windows line ends and a tab here and a line separator')
   assert.doesNotMatch(r.stdout, /removed control or invisible/)
   // F-1 still holds: the same file again adds nothing.
   const again = run(dir, ['--write', '--publish-notes'])
@@ -249,9 +249,9 @@ test('ST-APPLY-19 apply-corrections SL-03 ZWJ and ZWNJ survive in notes and set 
   const r = run(tree({ overrides: {}, input }), ['--write', '--publish-notes'])
   assert.equal(r.status, 0, r.stderr)
   const o = JSON.parse(r.overrides).rocks
-  assert.equal(o.j.addNote, `Reported 2026-12-01: A Persian sign says ${persian} and a family ${family} visited ${scotland}`)
+  assert.equal(o.j.addNote, `Reported 1 December 2026: A Persian sign says ${persian} and a family ${family} visited ${scotland}`)
   assert.equal(o.j.name, `Family ${family} plaque`)
-  assert.equal(o.k.addNote, 'Reported 2026-12-01: leftrightflipzeroisobom')
+  assert.equal(o.k.addNote, 'Reported 1 December 2026: leftrightflipzeroisobom')
   assert.doesNotMatch(r.stdout, /removed control or invisible characters from rocks\/j/)
   assert.match(r.stdout, /removed control or invisible characters from rocks\/k/)
 })

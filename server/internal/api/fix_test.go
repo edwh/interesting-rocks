@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"interestingrocks/internal/export"
 	"interestingrocks/internal/testutil"
 )
 
@@ -179,9 +178,7 @@ func TestReportFix(t *testing.T) {
 			}
 		}
 		file := filepath.Join(t.TempDir(), "corrections.json")
-		if _, err := export.Run(context.Background(), h.DB, h.Clock.Now(), export.Options{Out: file, Site: testutil.PublicURL}, nil); err != nil {
-			t.Fatal(err)
-		}
+		exportTo(t, h, file)
 		b, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)

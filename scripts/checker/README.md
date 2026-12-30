@@ -188,13 +188,19 @@ Only a fault in reading a source is left out: a source that failed, over a tenth
 once, or the photos or descriptions of many places lost at once. Such a layer is left as it is, with any layer it takes places from, the
 rest goes on, and the owner gets one email that asks nothing of them (`lib/mail.mjs`, in the design of the server's own emails).
 
-### Places people add in the app
+### Places and corrections from people
 
 Before each run with `--auto`, the daily one too, `lib/places.mjs` brings the places added in the app up to the server's list
 (`rocks-server places-current`, decision I-92). The list is whole each time, so a refused place comes off and a failed run loses
 nothing. It is kept in `scripts/layers/app-places.live.json`, out of git, which the build uses instead of `app-places.json`. After
 the live pages have been read back the server is told what is on them (`places-published`). A list that loses over 20 places and
 over half of them at once is not applied, and the owner is written to. On only with `CHECKER_APP_PLACES=1` in the settings.
+
+The corrections he accepted go the same way, after the places and apart from them, so that a fault in one does not hold up the other
+(`corrections-current`, `corrections-published`, decision I-97): `apply-corrections.mjs` turns the server's list into
+`scripts/layers/overrides.live.json`, out of git, which the build lays over `overrides.json`. The server is told only of those that
+could be applied; it then lets the app thank the people who sent them. The owner is written to once about one that could not. On
+only with `CHECKER_APP_CORRECTIONS=1`.
 
 ## The timer
 

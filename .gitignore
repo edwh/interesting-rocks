@@ -13,3 +13,4 @@ test-results/
 # Made by scripts/layers/aliases.mjs; it names the Milestone Society's records, which are never committed.
 scripts/layers/id-aliases.built.json
 scripts/layers/app-places.live.json
+scripts/layers/overrides.live.json

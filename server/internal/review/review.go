@@ -290,12 +290,11 @@ type Result struct {
 
 // Item errors of E23.
 var (
-	errNotFound        = errors.New("not_found")
-	errNotPending      = errors.New("not_pending")
-	errBadDecision     = errors.New("bad_decision")
-	errAlreadyExported = errors.New("already_exported")
-	errBadText         = errors.New("bad_text")
-	errAmbiguous       = errors.New("ambiguous")
+	errNotFound    = errors.New("not_found")
+	errNotPending  = errors.New("not_pending")
+	errBadDecision = errors.New("bad_decision")
+	errBadText     = errors.New("bad_text")
+	errAmbiguous   = errors.New("ambiguous")
 )
 
 // ParseItem reads an item as the queue gave it: the decimal server number of a report, nothing else.
@@ -355,7 +354,7 @@ func Decide(ctx context.Context, db *store.DB, now time.Time, reviewerID int64, 
 		if err != nil {
 			code := err.Error()
 			switch {
-			case errors.Is(err, errNotFound), errors.Is(err, errNotPending), errors.Is(err, errBadDecision), errors.Is(err, errAlreadyExported), errors.Is(err, errBadText), errors.Is(err, errAmbiguous):
+			case errors.Is(err, errNotFound), errors.Is(err, errNotPending), errors.Is(err, errBadDecision), errors.Is(err, errBadText), errors.Is(err, errAmbiguous):
 			default:
 				code = "internal"
 			}
@@ -429,14 +428,8 @@ func decideOne(ctx context.Context, db *store.DB, now time.Time, reviewerID int6
 			if review0 != "accepted" && review0 != "rejected" {
 				return errNotPending
 			}
-			var exported sql.NullInt64
-			e := tx.QueryRowContext(ctx, `SELECT exported_in FROM corrections WHERE report_seq = ? AND part = ?`, seq, d.Part).Scan(&exported)
-			if e != nil && !errors.Is(e, sql.ErrNoRows) {
-				return e
-			}
-			if exported.Valid {
-				return errAlreadyExported
-			}
+			// Live or not: the daily update takes the whole list each time, so an undone correction comes off the map with the
+			// next one (decision I-97).
 			if _, e := tx.ExecContext(ctx, `DELETE FROM corrections WHERE report_seq = ? AND part = ?`, seq, d.Part); e != nil {
 				return e
 			}

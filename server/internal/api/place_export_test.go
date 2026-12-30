@@ -20,22 +20,22 @@ import (
 // Into the map's data, build step 4 of docs/app/design/new-places.md (section 5): the export's places and removed,
 // and the round trip through apply-corrections.mjs and build-layers.mjs.
 
+// exportDry is the corrections file as corrections-current prints it.
 func exportDry(t *testing.T, h *testutil.Harness) []byte {
 	t.Helper()
-	var out bytes.Buffer
-	if _, err := export.Run(t.Context(), h.DB, h.Clock.Now(), export.Options{Site: testutil.PublicURL, DryRun: true}, &out); err != nil {
-		t.Fatal(err)
-	}
-	return out.Bytes()
-}
-
-func exportTo(t *testing.T, h *testutil.Harness, file string) export.Result {
-	t.Helper()
-	res, err := export.Run(t.Context(), h.DB, h.Clock.Now(), export.Options{Out: file, Site: testutil.PublicURL}, nil)
+	f, _, err := export.Current(t.Context(), h.DB, h.Clock.Now(), testutil.PublicURL)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return res
+	return export.Encode(f)
+}
+
+// exportTo writes it to a file.
+func exportTo(t *testing.T, h *testutil.Harness, file string) {
+	t.Helper()
+	if err := os.WriteFile(file, exportDry(t, h), 0o600); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestPlaceExport(t *testing.T) {
@@ -62,10 +62,10 @@ func TestPlaceExport(t *testing.T) {
 		// The export holds the corrections only, and marks no place.
 		tmp := t.TempDir()
 		file := filepath.Join(tmp, "c1.json")
-		res := exportTo(t, h, file)
+		exportTo(t, h, file)
 		raw, _ := os.ReadFile(file)
 		if !bytes.Contains(raw, []byte(`"version": 2`)) || bytes.Contains(raw, []byte(`"places"`)) || bytes.Contains(raw, []byte(`"removed"`)) ||
-			strings.Contains(res.Summary.String(), "places added") || h.SQLInt("SELECT count(*) FROM proposals WHERE exported_in IS NOT NULL") != 0 {
+			h.SQLInt("SELECT count(*) FROM proposals WHERE exported_in IS NOT NULL") != 0 {
 			t.Fatalf("the export wrote or marked places: %s", raw)
 		}
 

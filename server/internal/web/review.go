@@ -807,7 +807,7 @@ func BuildReviewPage(q review.Queue, kind, csrf, done string, recent []review.Re
 }
 
 // DoneCodes are the results a decision form can end with, as the server names them in its redirect.
-var DoneCodes = []string{"saved", "undone", "not_found", "not_pending", "bad_decision", "already_exported", "bad_text", "ambiguous"}
+var DoneCodes = []string{"saved", "undone", "not_found", "not_pending", "bad_decision", "bad_text", "ambiguous"}
 
 // DoneVisitCodes are the results of a visit's one form (decision I-90): all accepted, some not (already decided
 // elsewhere, or gone), none.
@@ -834,7 +834,7 @@ func DoneNotice(code string) string {
 		return rt("visit." + strings.TrimPrefix(code, "visit_"))
 	case "saved", "undone":
 		return rt(code)
-	case "not_found", "not_pending", "bad_decision", "already_exported", "bad_text", "ambiguous":
+	case "not_found", "not_pending", "bad_decision", "bad_text", "ambiguous":
 		return rt("error." + code)
 	}
 	return ""

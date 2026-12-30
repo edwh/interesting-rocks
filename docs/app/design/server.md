@@ -24,7 +24,7 @@ sign-in, sync of visited and wishlist, reports, community status, review and exp
 server/
   go.mod                         module interestingrocks
   VERSION is read from ../VERSION at build time (-ldflags -X main.version)
-  cmd/rocks-server/main.go       subcommands: serve | migrate | check-config | export-corrections | places-current | places-published | backup | prune
+  cmd/rocks-server/main.go       subcommands: serve | migrate | check-config | corrections-current | corrections-published | places-current | places-published | backup | prune
   internal/
     config/       env -> Config; validation; Redacted() for check-config; refusals (section 12)
     clock/        Clock, Real, Fake, FileClock (test only)
@@ -570,17 +570,31 @@ A decision is one transaction: check the part is `pending` and its report `activ
 | `note` publish | `kind=note`, payload `{ "text": "<final text or the original>" }` |
 | `note` keep | none |
 | any reject | none |
-| undo | the part returns to `pending`; the correction row is deleted if `exported_in IS NULL`, otherwise the decision is refused with `already_exported` |
+| undo | the part returns to `pending` and the correction row is deleted, live on the map or not: the daily update takes the whole list each time, so its change comes off with the next one (decision I-97) |
 
 Each `corrections` row copies `place_id`, `layer`, `place_name`, `place_src` and the report's `day` from the report. It has no user id. `report_seq` links back only for undo.
 
-### 8.3 The export command
+### 8.3 The accepted corrections on the map
 
 ```
-rocks-server export-corrections [--out FILE] [--site URL] [--dry-run] [--redo BATCH]
+rocks-server corrections-current [--site URL]      # stdout: the file below, every accepted correction; a summary on stderr
+rocks-server corrections-published < ids.json      # stdin: {"ids":[3,4]}; stdout: published N
 ```
 
-The file holds the corrections only. The places people add are published by two commands the weekly run calls
+Accepted corrections go on the map with the daily update, as the places people add do (decision I-97). `corrections-current` changes
+nothing and lists every accepted correction, live already or not; the caller replaces its whole list with it, so one whose decision was
+undone comes off and a run that fails loses nothing. Each change names the corrections whose value it carries (`rows`). Once the new data
+has been published and read back, `corrections-published` is given the numbers of those that are really in it and sets their `exported_in`
+to a new `export_batches` row, in one transaction. The same list twice changes nothing; one undone since is passed over. The sender's app
+reads that as `"map": "live"` on the part (api.md 8.2) and thanks them. Until 30 December 2026 a command run by hand,
+`export-corrections`, wrote each correction to a file once; nobody ran it, so no accepted correction had reached the map.
+
+The caller is `scripts/checker/lib/places.mjs` (settings `CHECKER_REVIEW_COMMAND` and `CHECKER_APP_CORRECTIONS=1`). It runs
+`apply-corrections.mjs` on the list into an empty file, `scripts/layers/overrides.live.json` (out of git), which `build-layers.mjs`
+lays over `overrides.json`, the ones made by hand. A correction that cannot be applied is not called live, and the owner is written to
+about it once.
+
+The file holds the corrections only. The places people add are published by two commands of the same kind
 (new-places.md 5.1, decision I-92):
 
 ```
@@ -592,10 +606,6 @@ rocks-server places-published [--none] < ids.json   # stdin: {"ids":["ir-..."]};
 whole list with it. `places-published`, called once the new data has been published and read back, records in one
 transaction which places it holds; a bad list, an unknown id, or an empty list while places are published (without
 `--none`) changes nothing and exits 1. Neither prints anything about an account.
-
-Default output: `<EXPORT_DIR>/corrections-<UTC yyyymmdd-hhmmss>.json`, mode 0600. `--dry-run` prints the file and marks nothing. `--redo N` rewrites batch N from the rows that carry `exported_in = N`.
-A real run is one transaction: read the `corrections` with `exported_in IS NULL`, build the file, write it, create an `export_batches` row and set `exported_in`. If writing the file fails nothing is marked. It prints a summary:
-changes, places, moves, gone, access, notes published, and the largest move.
 
 **The mapping** (D-SRV-21). Rows are grouped by `(layer, place_id, place_src)` and read in `decided_at` order (ties by `id`). A source id is the phone's own, so rows that name different ones are separate changes, and one row's source never carries other people's corrections to another record (decision I-80, security scan F34). Per group:
 
@@ -612,6 +622,8 @@ changes, places, moves, gone, access, notes published, and the largest move.
 | `set` | an object with the latest `text` per field: `name`, `kind`, `year`, `artist`, `description` renamed to `about` |
 | `notes` | every published `note` row in order as `{ "d": <day>, "text": <text> }`, then the generated restricted-access notes |
 | `n` | the number of rows merged (a count, nothing else) |
+| `decided` | the UTC day of the latest decision: the date written on the correction, the same each time the list is asked for |
+| `rows` | the numbers of the `corrections` rows whose value the change carries, each with the key that carries it (`to`, `gone`, `access`, `set.<field>`, `note`). One that a later decision replaced with another value is left out |
 
 File:
 
@@ -626,13 +638,14 @@ File:
       "from": [51.5073, -0.1276], "to": [51.50741, -0.12771], "moved": "2026-12-08",
       "gone": false, "access": "limited",
       "set": { "name": "Ada Lovelace plaque" },
-      "notes": [ { "d": "2026-12-08", "text": "Moss on the lower half." } ], "n": 5 }
+      "notes": [ { "d": "2026-12-08", "text": "Moss on the lower half." } ], "n": 5,
+      "decided": "2026-12-08", "rows": [ { "id": 7, "as": "to" }, { "id": 9, "as": "note" } ] }
   ]
 }
 ```
 
 Changes are sorted by layer, id, then source id; keys appear in the order above; `site` comes from `--site` or `PUBLIC_URL`. The file holds no email, no handle, no report id, no user id, no time other than `exported`. (REQ-14)
-Export refuses (exit 2, nothing marked) a `to` outside the UK and Ireland box or a move over 50 km, which should be impossible because the report was validated.
+The command refuses the whole list (exit 1) for a `to` outside the UK and Ireland box or a move over 50 km, which should be impossible because the report was validated.
 
 **New places** (`new-places.md` 5.1, decision I-92). The export no longer writes or marks them: it is version 2 and holds the
 corrections only. Until 29 December 2026 it also wrote `"places"` and `"removed"` (version 3), which marked places as published
@@ -642,7 +655,7 @@ before any data run had gone live; `apply-corrections.mjs` still reads such file
 ### 8.4 Fixes to `scripts/layers/apply-corrections.mjs` (D-SRV-22)
 
 All backward compatible: a file in the website's old shape produces exactly the output the current script produces (golden `F-0`, written from the current script's output **before** any change).
-New options: `--overrides PATH` (default `scripts/layers/overrides.json`), `--layers-dir DIR` (default `data/layers`), `--max-move METRES` (default none), `--today YYYY-MM-DD` (default the export day, as now).
+New options: `--overrides PATH` (default `scripts/layers/overrides.json`), `--layers-dir DIR` (default `data/layers`), `--max-move METRES` (default none), `--today YYYY-MM-DD` (default the change's `decided`, else the export day), `--was PATH` (the corrections the built layers already hold, so that a pin moved yesterday is not taken for one that needs no correction) and `--report PATH` (what became of each change).
 The tests are `scripts/layers/apply-corrections.test.mjs` (Node test runner; each runs the script on a temporary copy and compares the written overrides and the printed lines with golden files in `scripts/layers/testdata/`).
 
 | Id | Gap in the current script | Fix | Golden test |
@@ -681,11 +694,11 @@ DB-PLACE-01 to 04 (`scripts/layers/test/app-places.test.mjs`), SV-PLACE-14.
 
 1. Start the test server with the fake clock fixed at `2026-12-08T10:15:00Z`.
 2. Create accounts, send the reports in `core/fixtures/reports/export/accepted.json` through the API, make the review decisions listed there through `POST /v1/review/decisions`.
-3. Run `export-corrections --out tmp/corrections.json`; compare byte for byte with `export/corrections.expected.json`.
+3. Write what `corrections-current` prints to `tmp/corrections.json`; compare byte for byte with `export/corrections.expected.json`.
 4. Run `node scripts/layers/apply-corrections.mjs tmp/corrections.json --write --publish-notes --overrides tmp/tree/scripts/layers/overrides.json`; compare with `export/overrides.expected.json`.
 5. In `tmp/tree` (a copy of the minimal tree: `scripts/layers.config.json` with two small layers, one curated and one with `src` ids, `scripts/work/layers/<key>.json` from `export/layer-source.json`, an empty `data/layers/`), run `node <repo>/scripts/build-layers.mjs`; compare `data/layers/*.json` with `export/built.expected.json`:
    the moved place is at its new position with `approx` false, the gone place has `access: gone`, the renamed place has its new name, the note is appended to `note`, the restricted-access place is `limited` with its dated note, and an untouched place is unchanged.
-6. Run the export again: it writes nothing ("no new corrections") and exits 0.
+6. Ask for the list again: it is the same.
 7. Run `apply-corrections` a second time on the same file: the overrides are unchanged (F-1).
 
 ### 8.6 The review notice (decision I-40)

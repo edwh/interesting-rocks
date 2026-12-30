@@ -57,8 +57,18 @@ const KEEP = ['id', 'cat', 'name', 'artist', 'author', 'group', 'year', 'll', 'a
 // Big layers ship compact records: the source id is the record id, the date is in the manifest,
 // and the link and type are rebuilt in the app from the layer's "urls" and "kinds".
 const COMPACT_DROP = ['cat', 'src', 'fetched', 'region', 'tier'];
-const overrides = fs.existsSync('scripts/layers/overrides.json')
-  ? JSON.parse(fs.readFileSync('scripts/layers/overrides.json', 'utf8')) : {};
+const readOverrides = f => fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {};
+const overrides = readOverrides('scripts/layers/overrides.json');
+// The corrections people sent and the owner accepted (docs/app/design/server.md 8.3, decision I-97): the server's whole list,
+// which the automatic update keeps out of git (scripts/checker/lib/places.mjs), laid over the ones made by hand.
+for (const [key, entries] of Object.entries(readOverrides('scripts/layers/overrides.live.json'))) {
+  overrides[key] ||= {};
+  for (const [k, o] of Object.entries(entries)) {
+    const hand = overrides[key][k];
+    const notes = [hand?.addNote, o.addNote].filter(Boolean).join(' ');
+    overrides[key][k] = { ...hand, ...o, ...(notes ? { addNote: notes } : {}) };
+  }
+}
 // Places added through the app (docs/app/design/new-places.md 5.3), keyed by their permanent id "ir-" + the
 // proposal's id, written by scripts/layers/apply-corrections.mjs from the server's export. Each is one more source of
 // its layer, added after the layer's own sources and claims, never claimed by another layer, published under CC0.

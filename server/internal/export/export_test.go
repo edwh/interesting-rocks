@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -26,13 +25,23 @@ func row(id int64, place, kind, payload, day string) Row {
 	return Row{ID: id, PlaceID: place, Layer: "plaques", PlaceName: "Blue plaque", Kind: kind, Payload: payload, Day: day, DecidedAt: id}
 }
 
-func build(t *testing.T, rows ...Row) []Change {
+func buildAll(t *testing.T, rows ...Row) []Change {
 	t.Helper()
 	f, _, err := Build(rows, at, "https://rocks.example.invalid")
 	if err != nil {
 		t.Fatal(err)
 	}
 	return f.Changes
+}
+
+// build is what the mapping says of the places, without which rows said it and when (SV-EXP-12 tests those).
+func build(t *testing.T, rows ...Row) []Change {
+	t.Helper()
+	cs := buildAll(t, rows...)
+	for i := range cs {
+		cs[i].Rows, cs[i].Decided = nil, ""
+	}
+	return cs
 }
 
 func js(v any) string {
@@ -154,7 +163,7 @@ func TestBuild(t *testing.T) {
 		}
 		var m map[string]any
 		json.Unmarshal([]byte(raw), &m)
-		allowed := map[string]bool{"id": true, "layer": true, "name": true, "src": true, "from": true, "to": true, "moved": true, "gone": true, "access": true, "set": true, "notes": true, "n": true}
+		allowed := map[string]bool{"id": true, "layer": true, "name": true, "src": true, "from": true, "to": true, "moved": true, "gone": true, "access": true, "set": true, "notes": true, "n": true, "decided": true, "rows": true}
 		for _, c := range m["changes"].([]any) {
 			for k := range c.(map[string]any) {
 				if !allowed[k] {
@@ -193,88 +202,65 @@ func count(t *testing.T, db *store.DB, q string) int {
 	return n
 }
 
-func TestRun(t *testing.T) {
+func TestCurrentAndPublished(t *testing.T) {
 	ctx := context.Background()
-	t.Run("SV-EXP-10 TestExport_OnlyNewCorrections: each correction is exported once; nothing new writes nothing [REQ-10]", func(t *testing.T) {
+	t.Run("SV-EXP-10 every accepted correction is in the list each time, live or not, and asking changes nothing; published marks those named once, passes over one undone since, and takes nothing back [REQ-10]", func(t *testing.T) {
 		db := openDB(t)
-		dir := t.TempDir()
 		addCorrection(t, db, "p-1", "gone", `{}`)
-		res, err := Run(ctx, db, at, Options{Dir: dir, Site: "https://s.example"}, nil)
-		if err != nil || res.Batch != 1 || res.Path != filepath.Join(dir, "corrections-20261208-101500.json") {
-			t.Fatalf("%+v %v", res, err)
+		addCorrection(t, db, "p-2", "access", `{"value":"open"}`)
+		list := func() string {
+			f, _, err := Current(ctx, db, at, "https://s.example")
+			if err != nil {
+				t.Fatal(err)
+			}
+			return string(Encode(f))
 		}
-		fi, err := os.Stat(res.Path)
-		if err != nil || fi.Mode().Perm() != 0o600 {
-			t.Fatalf("file %v %v", fi, err)
+		first := list()
+		if !strings.Contains(first, `"p-1"`) || !strings.Contains(first, `"p-2"`) || count(t, db, "SELECT count(*) FROM corrections WHERE exported_in IS NOT NULL") != 0 {
+			t.Fatalf("the first list: %s", first)
 		}
-		if _, err := Run(ctx, db, at.Add(time.Hour), Options{Dir: dir}, nil); !errors.Is(err, ErrNothing) {
-			t.Fatalf("second run: %v", err)
+		if n, err := Published(ctx, db, at, []int64{2, 2, 99}); err != nil || n != 1 {
+			t.Fatalf("published %d %v", n, err)
 		}
-		addCorrection(t, db, "p-2", "gone", `{}`)
-		res, err = Run(ctx, db, at.Add(2*time.Hour), Options{Dir: dir}, nil)
-		if err != nil {
-			t.Fatal(err)
+		if n, err := Published(ctx, db, at.Add(time.Hour), []int64{2}); err != nil || n != 0 {
+			t.Fatalf("the same again: %d %v", n, err)
 		}
-		raw, _ := os.ReadFile(res.Path)
-		if strings.Contains(string(raw), `"p-1"`) || !strings.Contains(string(raw), `"p-2"`) {
-			t.Fatalf("second file %s", raw)
-		}
-		if n := count(t, db, "SELECT count(*) FROM export_batches"); n != 2 {
+		if n := count(t, db, "SELECT count(*) FROM export_batches"); n != 1 {
 			t.Fatalf("%d batches", n)
 		}
-	})
-
-	t.Run("SV-EXP-11 TestExport_DryRunMarksNothing [REQ-10]", func(t *testing.T) {
-		db := openDB(t)
-		dir := t.TempDir()
-		addCorrection(t, db, "p-1", "gone", `{}`)
-		var out bytes.Buffer
-		if _, err := Run(ctx, db, at, Options{Dir: dir, DryRun: true}, &out); err != nil {
-			t.Fatal(err)
+		if count(t, db, "SELECT count(*) FROM corrections WHERE id = 2 AND exported_in = 1") != 1 || count(t, db, "SELECT count(*) FROM corrections WHERE id = 1 AND exported_in IS NULL") != 1 {
+			t.Fatal("the wrong correction is live")
 		}
-		if !strings.Contains(out.String(), `"p-1"`) || count(t, db, "SELECT count(*) FROM corrections WHERE exported_in IS NOT NULL") != 0 {
-			t.Fatalf("dry run marked or printed nothing: %s", out.String())
+		if again := list(); again != first {
+			t.Fatalf("the list changed once one was live:\n%s\n%s", first, again)
 		}
-		if entries, _ := os.ReadDir(dir); len(entries) != 0 {
-			t.Fatal("dry run wrote a file")
+		if _, err := Published(ctx, db, at, make([]int64, PublishedMax+1)); err == nil {
+			t.Fatal("a list over the bound was taken")
 		}
 	})
 
-	t.Run("SV-EXP-12 TestExport_RedoBatch: a batch's file is written again from its rows [REQ-10]", func(t *testing.T) {
+	t.Run("SV-EXP-11 a move out of the area refuses the whole list [REQ-10]", func(t *testing.T) {
 		db := openDB(t)
-		dir := t.TempDir()
-		addCorrection(t, db, "p-1", "gone", `{}`)
-		first, _ := Run(ctx, db, at, Options{Dir: dir, Site: "s"}, nil)
-		addCorrection(t, db, "p-2", "gone", `{}`)
-		Run(ctx, db, at.Add(time.Hour), Options{Dir: dir, Site: "s"}, nil)
-		out := filepath.Join(dir, "redo.json")
-		if _, err := Run(ctx, db, at, Options{Out: out, Redo: first.Batch, Site: "s"}, nil); err != nil {
-			t.Fatal(err)
-		}
-		a, _ := os.ReadFile(first.Path)
-		b, _ := os.ReadFile(out)
-		if string(a) != string(b) {
-			t.Fatalf("redo differs:\n%s\n%s", a, b)
-		}
-		if _, err := Run(ctx, db, at, Options{Out: out, Redo: 99}, nil); !errors.Is(err, ErrNoBatch) {
-			t.Fatalf("unknown batch: %v", err)
-		}
-	})
-
-	t.Run("SV-EXP-13 if the file cannot be written, or a move is refused, nothing is marked [REQ-10]", func(t *testing.T) {
-		db := openDB(t)
-		addCorrection(t, db, "p-1", "gone", `{}`)
-		blocker := filepath.Join(t.TempDir(), "a-file")
-		os.WriteFile(blocker, nil, 0o600)
-		if _, err := Run(ctx, db, at, Options{Out: filepath.Join(blocker, "x.json")}, nil); err == nil {
-			t.Fatal("no error writing under a file")
-		}
 		addCorrection(t, db, "p-2", "move", `{"from":[51.5,-0.1],"to":[48.85,2.35],"movedM":1,"method":"gps"}`)
-		if _, err := Run(ctx, db, at, Options{Dir: t.TempDir()}, nil); !errors.Is(err, ErrRefused) {
+		if _, _, err := Current(ctx, db, at, "s"); !errors.Is(err, ErrRefused) {
 			t.Fatalf("refused move: %v", err)
 		}
-		if n := count(t, db, "SELECT count(*) FROM corrections WHERE exported_in IS NOT NULL") + count(t, db, "SELECT count(*) FROM export_batches"); n != 0 {
-			t.Fatal("something was marked")
+	})
+
+	t.Run("SV-EXP-12 a change names the corrections it carries and the day of the latest; one a later decision replaced is not named, one that agrees with it is [REQ-10]", func(t *testing.T) {
+		a, b, c := [2]float64{51.5073, -0.1276}, [2]float64{51.50741, -0.12771}, [2]float64{51.5075, -0.1278}
+		got := buildAll(t,
+			move(1, "p-1", "2026-12-01", a, b), move(2, "p-1", "2026-12-02", b, c),
+			row(3, "p-1", "set", `{"field":"description","text":"Old"}`, "2026-12-01"), row(4, "p-1", "set", `{"field":"description","text":"New"}`, "2026-12-01"),
+			row(5, "p-1", "gone", `{}`, "2026-12-01"),
+			row(6, "p-1", "access", `{"value":"open"}`, "2026-12-01"), row(7, "p-1", "access", `{"value":"restricted"}`, "2026-12-01"), row(8, "p-1", "access", `{"value":"restricted"}`, "2026-12-01"),
+			row(9, "p-1", "note", `{"text":"x"}`, "2026-12-01"),
+			row(86400*3, "p-2", "gone", `{}`, "2026-12-01"))
+		if want := `[{"id":2,"as":"to"},{"id":4,"as":"set.about"},{"id":7,"as":"access"},{"id":8,"as":"access"},{"id":9,"as":"note"}]`; js(got[0].Rows) != want {
+			t.Fatalf("rows %s\nwant %s", js(got[0].Rows), want)
+		}
+		if js(got[1].Rows) != `[{"id":259200,"as":"gone"}]` || got[1].Decided != "1970-01-04" || got[0].Decided != "1970-01-01" {
+			t.Fatalf("%s %s %s", js(got[1].Rows), got[0].Decided, got[1].Decided)
 		}
 	})
 }

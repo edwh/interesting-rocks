@@ -105,7 +105,7 @@ func TestReviewPageResults(t *testing.T) {
 		}
 	})
 
-	t.Run("SV-RWEB-22 once exported a decision leaves the recent list, and an undo posted anyway says already_exported [REQ-10]", func(t *testing.T) {
+	t.Run("SV-RWEB-22 a decision whose correction is live is still in the recent list and can be undone; the page says when it comes off the map [REQ-10]", func(t *testing.T) {
 		h, _ := reviewHarness(t)
 		a := rkAccount(h, "alice@example.org")
 		r := rkRep("plaques-1201", "plaques").with("gone", true, "outcome", "not_found")
@@ -117,15 +117,13 @@ func TestReviewPageResults(t *testing.T) {
 		}
 		h.MustExec(`INSERT INTO export_batches(created_at, changes, file) VALUES (1, 1, 'f.json')`)
 		h.MustExec(`UPDATE corrections SET exported_in = 1`)
-		if undoFormRE.MatchString(reviewPageAt(t, h, c, "/review")) {
-			t.Fatal("an exported decision offers undo")
+		page := reviewPageAt(t, h, c, "/review")
+		if !undoFormRE.MatchString(page) || !strings.Contains(page, html.EscapeString(webtext.Get("page.review.recent_body"))) {
+			t.Fatal("a live decision offers no undo, or the page does not say what it does")
 		}
 		loc := decideByForm(t, h, c, csrf, "reportId="+r.id()+"&part=gone&decision=undo")
-		if loc != "/review?done=already_exported" {
-			t.Fatalf("undo after export: %q", loc)
-		}
-		if !strings.Contains(reviewPageAt(t, h, c, loc), html.EscapeString(webtext.Get("page.review.error.already_exported"))) {
-			t.Fatal("no already_exported line")
+		if loc != "/review?done=undone" || h.SQLInt("SELECT count(*) FROM corrections") != 0 {
+			t.Fatalf("undo once live: %q", loc)
 		}
 	})
 

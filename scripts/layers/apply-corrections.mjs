@@ -15,7 +15,13 @@
 //                never only from the file's own "from", which the person who reported can set to anything.
 //   --unchecked-moves apply a move of a place that is not in the layers folder, whose distance can then only be
 //                measured from the file's own "from" (by default such a move is skipped)
-//   --today      the date written on each correction (default the file's export day)
+//   --today      the date written on each correction (default the day it was decided, when the file says it, else the
+//                file's export day)
+//   --was        an overrides file the built layers already hold. A list that is applied whole each day starts from no
+//                corrections, so without it a pin moved yesterday would look "already there", its correction would be left
+//                out, and the next build would put the pin back (decision I-97)
+//   --report     a file to write what became of each change to, in the file's order: [{ id, layer, done: ["to", "gone",
+//                "access", "set.<field>", "note"], why? }]
 // A correction is for the record its id names. A "src" that belongs to another record is refused; one that several
 // records share is not used as the key. The key written is printed when it is not the id. An earlier correction stored
 // under the record's other key (its id or its src) is merged into the new one, not left to hide or be hidden.
@@ -29,7 +35,7 @@ import fs from 'fs';
 import path from 'path';
 import { stableId } from './stable-id.mjs';
 
-const VALUE_FLAGS = new Set(['--overrides', '--layers-dir', '--max-move', '--today', '--app-places']);
+const VALUE_FLAGS = new Set(['--overrides', '--layers-dir', '--max-move', '--today', '--app-places', '--was', '--report']);
 const argv = process.argv.slice(2);
 const opts = {};
 const plain = [];
@@ -61,6 +67,7 @@ const metres = (a, b) => {
   const h = Math.sin(r(b[0] - a[0]) / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(r(b[1] - a[1]) / 2) ** 2;
   return Math.round(2 * R * Math.asin(Math.sqrt(h)));
 };
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
 // The map's area (the build drops a place outside it).
 const inArea = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) && p[0] >= 49.8 && p[0] <= 61 && p[1] >= -10.7 && p[1] <= 2;
 const isPos = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
@@ -84,6 +91,12 @@ try {
 const BAD_KEY = /^(undefined|null|nan)$/i;
 const badKey = k => typeof k !== 'string' || k === '' || BAD_KEY.test(k) || k in Object.prototype || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(k);
 
+const hasOwn = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k);
+// 2026-12-28 as people write it, 28 December 2026; anything else as it is.
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const inWords = d => typeof d === 'string' && DAY.test(d) && MONTHS[+d.slice(5, 7) - 1] ? `${+d.slice(8)} ${MONTHS[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}` : d;
+const WAS = opts['--was'] && fs.existsSync(opts['--was']) ? JSON.parse(fs.readFileSync(opts['--was'], 'utf8')) : {};
+
 // Each layer's built records by id, with each one's position, name and src, and the ids of the records that carry each
 // src (a compact layer's files carry none), read only when the folder holds the layer's files.
 const builtCache = new Map();
@@ -102,6 +115,16 @@ function builtKeys(layer) {
       const info = { id: String(r.id), ll: isPos(r.ll) ? r.ll : null, name: typeof r.name === 'string' ? r.name : '', src: r.src ? String(r.src) : '' };
       ids.set(info.id, info);
       if (info.src) srcs.set(info.src, [...(srcs.get(info.src) || []), info.id]);
+    }
+  }
+  // The built records as they are without the corrections they already hold.
+  for (const [key, was] of Object.entries((hasOwn(WAS, layer) && WAS[layer]) || {})) {
+    // A compact layer's files carry no src, so a correction kept under one is found by the id the build makes of it.
+    for (const id of ids.has(key) ? [key] : srcs.get(key) || [stableId({ src: key })]) {
+      const info = ids.get(id);
+      if (!info) continue;
+      if (isPos(was.ll) && isPos(was.from)) info.ll = was.from;
+      if (was.name) info.name = '';
     }
   }
   const keys = { ids, srcs };
@@ -140,7 +163,6 @@ function keyFor(c, built, curated) {
 const HARD_MOVE = 50000; // the server refuses a move over 50 km as well, but by the file's own from
 // The id the build makes from a name (build-layers.mjs, as the server's reports.Slug).
 const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const hasOwn = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k);
 // SD-6, as corrected by review round 2 (SL-03): text that becomes public is one line. A line break (line feed,
 // carriage return, tab, vertical tab, form feed, U+0085, U+2028, U+2029), with the spaces around it, becomes one
 // space, so the words either side stay apart (the server allows up to 8 line feeds in a note). The characters the
@@ -161,17 +183,21 @@ const clean = s => s.replace(INVISIBLE, '').replace(BREAKS, ' ').trim();
 const lostCharacters = s => s.replace(INVISIBLE, '') !== s;
 
 let applied = 0;
+const report = [];
 for (const c of Array.isArray(changes) ? changes : []) {
-  if (!c || typeof c !== 'object' || !c.id || !c.layer) continue;
+  const became = { id: c?.id, layer: c?.layer, done: [] };
+  report.push(became);
+  if (!c || typeof c !== 'object' || !c.id || !c.layer) { became.why = 'no id or no layer'; continue; }
+  const skip = why => { became.done = []; became.why = why; console.log(`- ${label}: ${why}, skipped`); };
   const label = `${c.layer}/${c.id} ${c.name}`;
-  if (typeof c.id !== 'string' || typeof c.layer !== 'string') { console.log(`- ${label}: id and layer must be text, skipped`); continue; }
-  if (LAYER_KEYS && !LAYER_KEYS.has(c.layer)) { console.log(`- ${label}: not a layer of the map, skipped`); continue; }
-  if (badKey(c.layer) || badKey(c.id) || (c.src !== undefined && c.src !== '' && badKey(c.src))) { console.log(`- ${label}: the id or src is not a usable key, skipped`); continue; }
+  if (typeof c.id !== 'string' || typeof c.layer !== 'string') { skip('id and layer must be text'); continue; }
+  if (LAYER_KEYS && !LAYER_KEYS.has(c.layer)) { skip('not a layer of the map'); continue; }
+  if (badKey(c.layer) || badKey(c.id) || (c.src !== undefined && c.src !== '' && badKey(c.src))) { skip('the id or src is not a usable key'); continue; }
   // The record is the one the id names (F42); the key is its src only when that src is its own alone (F-7, F67).
   const built = builtKeys(c.layer);
   const rec = built ? built.ids.get(c.id) : undefined;
   const k = keyFor(c, built, CURATED.has(c.layer));
-  if (k.refuse) { console.log(`- ${label}: ${k.refuse}, skipped`); continue; }
+  if (k.refuse) { skip(k.refuse); continue; }
   const key = k.key;
   // An earlier correction of the same record under its other key is merged in, the older first, and its entry
   // removed, so that neither hides the other at the build (F68).
@@ -186,19 +212,19 @@ for (const c of Array.isArray(changes) ? changes : []) {
   let stripped = false;
   let moveIsNoop = false;
 
-  if (c.to !== undefined && !inArea(c.to)) { console.log(`- ${label}: outside the map's area, skipped`); continue; }
+  if (c.to !== undefined && !inArea(c.to)) { skip("outside the map's area"); continue; }
   if (c.to) {
     // The position the place has now is the built record's; the file's own from is only what the reporter's phone
     // held, so it is used only when the built record is not there to check against.
     // Without the built record the distance can only come from the file's own from, which the reporter chose: the
     // move is skipped unless --unchecked-moves is given (F232).
-    if (!(rec && rec.ll) && !uncheckedMoves) { console.log(`- ${label}: moved, but ${built ? 'the place is not in' : 'its layer is not in'} ${LAYERS_DIR}, so the distance cannot be checked; skipped (--unchecked-moves applies it)`); continue; }
+    if (!(rec && rec.ll) && !uncheckedMoves) { became.why = `moved, but ${built ? 'the place is not in' : 'its layer is not in'} ${LAYERS_DIR}, so the distance cannot be checked`; console.log(`- ${label}: ${became.why}; skipped (--unchecked-moves applies it)`); continue; }
     const ref = rec && rec.ll ? rec.ll : c.from;
     const from = isPos(fix.from) ? fix.from : ref; // F-3: keep the first from
     const m = isPos(ref) ? metres(ref, c.to) : null;
     const far = isPos(from) ? Math.max(metres(from, c.to), m ?? 0) : m;
     const limit = maxMove !== null ? maxMove : (rec && rec.ll ? HARD_MOVE : null);
-    if (limit !== null && far !== null && far > limit) { console.log(`- ${label}: moved ${far} m, over ${maxMove !== null ? '--max-move ' + maxMove : 'the ' + HARD_MOVE + ' m limit from the built position'}, skipped`); continue; }
+    if (limit !== null && far !== null && far > limit) { skip(`moved ${far} m, over ${maxMove !== null ? '--max-move ' + maxMove : 'the ' + HARD_MOVE + ' m limit from the built position'}`); continue; }
     if (isPos(fix.from) && metres(fix.from, c.to) <= MOVED_BACK) {
       delete fix.ll; delete fix.approx; delete fix.from;
       said.push('moved back to its first position');
@@ -215,11 +241,12 @@ for (const c of Array.isArray(changes) ? changes : []) {
       if (isPos(c.from) && rec && rec.ll && metres(c.from, rec.ll) > LARGE_MOVE) warn.push(`!! the file's from is ${metres(c.from, rec.ll)} m from the built position of ${c.layer}/${c.id}: the file does not describe this place`);
     }
     if (!moveIsNoop) changed = true;
+    became.done.push('to');
   }
-  if (c.gone) { fix.access = 'gone'; said.push(`gone (reported ${c.gone})`); changed = true; }
+  if (c.gone) { fix.access = 'gone'; said.push(`gone (reported ${c.gone})`); changed = true; became.done.push('gone'); }
   else if (c.gone === false && fix.access === 'gone') { delete fix.access; said.push('no longer gone'); changed = true; } // F-2
   if (c.access !== undefined) {
-    if (ACCESS.has(c.access)) { fix.access = c.access; said.push(`access ${c.access}`); changed = true; }
+    if (ACCESS.has(c.access)) { fix.access = c.access; said.push(`access ${c.access}`); changed = true; became.done.push('access'); }
     else warn.push(`!! ignored: ${c.layer}/${c.id} access`);
   }
   if (c.set && typeof c.set === 'object') {
@@ -227,11 +254,11 @@ for (const c of Array.isArray(changes) ? changes : []) {
       if (!(k in c.set)) continue;
       // A new name for a place whose id is its built name's slug would give it a new id at the build (design 8.4):
       // left out, decided by the built record's name, not by the name in the file (security review F269).
-      if (k === 'name' && rec && rec.name && slug(rec.name) === c.id) { console.log(`!! left out: ${c.layer}/${c.id} set.name, which would change its id`); continue; }
+      if (k === 'name' && rec && rec.name && slug(rec.name) === c.id) { became.why = 'its new name would change its id'; console.log(`!! left out: ${c.layer}/${c.id} set.name, which would change its id`); continue; }
       const v = typeof c.set[k] === 'string' ? clean(c.set[k]) : c.set[k];
       if (typeof v === 'string' && lostCharacters(c.set[k])) stripped = true;
-      if (typeof v === 'string' && v.length > 0 && v.length <= max) { fix[k] = v; said.push(`set ${k}`); changed = true; }
-      else warn.push(`!! ignored: ${c.layer}/${c.id} set.${k}`);
+      if (typeof v === 'string' && v.length > 0 && v.length <= max) { fix[k] = v; said.push(`set ${k}`); changed = true; became.done.push(`set.${k}`); }
+      else { became.why = `its new ${k} is not usable`; warn.push(`!! ignored: ${c.layer}/${c.id} set.${k}`); }
     }
   }
   if (c.hide !== undefined) {
@@ -245,19 +272,21 @@ for (const c of Array.isArray(changes) ? changes : []) {
       const fresh = c.notes.map(n => {
         const text = clean(String(n.text));
         if (lostCharacters(String(n.text))) stripped = true;
-        return `Reported ${n.d}: ${text}`;
+        return `Reported ${inWords(n.d)}: ${text}`;
       }).filter(s => !have.includes(s));
       const already = c.notes.length - fresh.length;
       if (fresh.length) { fix.addNote = [have, ...fresh].filter(Boolean).join(' '); said.push(`${fresh.length} note(s) published`); changed = true; }
       if (already) said.push(`${already} note(s) already there`);
+      became.done.push('note');
     } else said.push(`${c.notes.length} note(s) kept private`);
   }
   if (stripped) warn.push(`!! removed control or invisible characters from ${c.layer}/${c.id}`);
   if (changed && built && !rec) warn.push(`!! not in built data: ${c.layer}/${c.id}`);
+  if (built && !rec) { became.done = []; became.why = 'the map has no place with its id'; }
   if (changed && rec && rec.name && typeof c.name === 'string' && c.name && c.name !== rec.name) warn.push(`!! name differs from the built record of ${c.layer}/${c.id}: "${c.name}" and "${rec.name}"`);
   for (const w of warn) console.log(w);
   if (!changed) { console.log(`- ${label}: ${said.join(', ') || 'nothing to apply'}`); continue; }
-  fix.date = day;
+  fix.date = opts['--today'] === undefined && typeof c.decided === 'string' && DAY.test(c.decided) ? c.decided : day;
   if (!hasOwn(overrides, c.layer) || overrides[c.layer] === null || typeof overrides[c.layer] !== 'object') overrides[c.layer] = {};
   for (const x of others) delete overrides[c.layer][x];
   overrides[c.layer][key] = fix;
@@ -268,7 +297,6 @@ for (const c of Array.isArray(changes) ? changes : []) {
 // Places added through the app (new-places.md 5.2): written to their own file keyed by their permanent id, which the
 // build adds to their layer as one more source. Each is checked as the build would read it; a bad one is skipped.
 const APP_ID = /^ir-[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const hasAppPart = Array.isArray(appAdded) || Array.isArray(appRemoved);
 let appChanged = 0;
 let appPlaces = null;
@@ -303,6 +331,7 @@ if (hasAppPart) {
     console.log(`- app place ${id}: removed`);
   }
 }
+if (opts['--report']) fs.writeFileSync(opts['--report'], JSON.stringify(report, null, 1) + '\n');
 if (write) {
   fs.writeFileSync(OVERRIDES, JSON.stringify(overrides, null, 1) + '\n');
   if (hasAppPart) {

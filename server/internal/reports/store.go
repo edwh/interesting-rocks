@@ -52,14 +52,21 @@ func init() {
 	store.RegisterQuery("reports.list", itemSelect+` WHERE user_id = ? AND seq < ? AND (status = 'active' OR withdrawn_at >= ?) ORDER BY seq DESC LIMIT ?`)
 	store.RegisterQuery("reports.list_place", itemSelect+` WHERE user_id = ? AND place_id = ? AND seq < ? AND (status = 'active' OR withdrawn_at >= ?) ORDER BY seq DESC LIMIT ?`)
 	store.RegisterQuery("reports.get", itemSelect+` WHERE user_id = ? AND id = ?`)
-	store.RegisterQuery("reports.parts_of", `SELECT part, review FROM report_parts WHERE report_seq = ?`)
+	store.RegisterQuery("reports.parts_of", partsOf)
 	store.RegisterQuery("reports.places_of_user", `SELECT DISTINCT place_id FROM reports WHERE user_id = ?`)
 }
 
-// PartState is one reviewable part and its review state.
+// partsOf reads a report's parts, and for an accepted one whether its correction is on the map (decision I-97).
+const partsOf = `SELECT p.part, p.review, CASE WHEN c.id IS NULL THEN '' WHEN c.exported_in IS NULL THEN 'due' ELSE 'live' END
+	FROM report_parts p LEFT JOIN corrections c ON c.report_seq = p.report_seq AND c.part = p.part WHERE p.report_seq = ?`
+
+// PartState is one reviewable part and its review state. Map says where an accepted correction has got to: "due" until the
+// published map holds it, then "live". It is absent from a part that changes nothing on the map: one not accepted, a note
+// kept private, or a detail the owner has to put right by hand.
 type PartState struct {
 	Part   string `json:"part"`
 	Review string `json:"review"`
+	Map    string `json:"map,omitempty"`
 }
 
 // Item is a stored report as the API shows it to its author.
@@ -128,7 +135,7 @@ func partRank(p string) int {
 }
 
 func loadParts(ctx context.Context, q querier, it *Item) error {
-	rows, err := q.QueryContext(ctx, `SELECT part, review FROM report_parts WHERE report_seq = ?`, it.Seq)
+	rows, err := q.QueryContext(ctx, partsOf, it.Seq)
 	if err != nil {
 		return err
 	}
@@ -136,7 +143,7 @@ func loadParts(ctx context.Context, q querier, it *Item) error {
 	it.Parts = nil
 	for rows.Next() {
 		var p PartState
-		if err := rows.Scan(&p.Part, &p.Review); err != nil {
+		if err := rows.Scan(&p.Part, &p.Review, &p.Map); err != nil {
 			return err
 		}
 		it.Parts = append(it.Parts, p)

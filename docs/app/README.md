@@ -86,7 +86,7 @@ curl -s http://127.0.0.1:7455/v1/health
   `REVIEWER_EMAILS`); deletion without the app at `/account/delete`; the privacy notice at `/privacy`.
 - Data files placed in `STATE_DIR/data` (a `manifest.json` and the files it names) are served at `/data/`.
 - `go run ./cmd/rocks-server check-config` prints every setting as the server resolves it (secrets as `<set>`) and
-  the warnings; `prune`, `backup`, `migrate --dry-run`, `export-corrections` and `version` are the other commands.
+  the warnings; `prune`, `backup`, `migrate --dry-run`, `corrections-current`, `corrections-published` and `version` are the other commands.
 
 Every setting is an environment variable. `server/README.md` has the table with each default and
 `server/deploy/server.env.example` the same list with a comment each (a test checks that file against what the

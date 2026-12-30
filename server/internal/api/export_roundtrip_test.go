@@ -2,7 +2,6 @@ package api_test
 
 import (
 	"encoding/json"
-	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"interestingrocks/internal/export"
 	"interestingrocks/internal/testutil"
 	"interestingrocks/internal/testutil/fixtures"
 )
@@ -90,9 +88,7 @@ func TestExport_RoundTripThroughApplyCorrectionsAndBuild(t *testing.T) {
 		// 3. Export: byte for byte.
 		tmp := t.TempDir()
 		file := filepath.Join(tmp, "corrections.json")
-		if _, err := export.Run(t.Context(), h.DB, h.Clock.Now(), export.Options{Out: file, Site: testutil.PublicURL}, nil); err != nil {
-			t.Fatal(err)
-		}
+		exportTo(t, h, file)
 		gotFile, _ := os.ReadFile(file)
 		if wantFile := fixtures.Read(t, "reports/export/corrections.expected.json"); string(gotFile) != string(wantFile) {
 			t.Fatalf("corrections file:\n%s\nwant:\n%s", gotFile, wantFile)
@@ -150,13 +146,11 @@ func TestExport_RoundTripThroughApplyCorrectionsAndBuild(t *testing.T) {
 			}
 		}
 
-		// 6. The export again: nothing new, no file.
+		// 6. The list again: the same, and so it is once they are live.
 		again := filepath.Join(tmp, "again.json")
-		if _, err := export.Run(t.Context(), h.DB, h.Clock.Now(), export.Options{Out: again, Site: testutil.PublicURL}, nil); !errors.Is(err, export.ErrNothing) {
-			t.Fatalf("second export: %v", err)
-		}
-		if _, err := os.Stat(again); err == nil {
-			t.Fatal("the second export wrote a file")
+		exportTo(t, h, again)
+		if b, _ := os.ReadFile(again); string(b) != string(gotFile) {
+			t.Fatalf("the list changed by being asked for:\n%s", b)
 		}
 
 		// 7. apply-corrections a second time: the overrides do not change.

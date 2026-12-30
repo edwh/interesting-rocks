@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"interestingrocks/internal/export"
 	"interestingrocks/internal/review"
 	"interestingrocks/internal/testutil"
 )
@@ -223,7 +224,7 @@ func TestReviewAPI(t *testing.T) {
 		}
 	})
 
-	t.Run("SV-REV-04 TestReview_UndoBeforeExport and TestReview_UndoAfterExportRefused [REQ-10]", func(t *testing.T) {
+	t.Run("SV-REV-04 a decision can be undone before its correction is on the map and after, when the daily update takes it off (decision I-97) [REQ-10]", func(t *testing.T) {
 		h, rv := reviewHarness(t)
 		a := rkAccount(h, "alice@example.org")
 		r := rkRep("plaques-1201", "plaques").with("note", "Moss.")
@@ -244,8 +245,31 @@ func TestReviewAPI(t *testing.T) {
 		decide(t, h, rv, dec(r.id(), "note", "publish"))
 		h.MustExec("INSERT INTO export_batches(created_at, changes, file) VALUES (1, 1, 'x')")
 		h.MustExec("UPDATE corrections SET exported_in = 1")
-		if res := decide(t, h, rv, dec(r.id(), "note", "undo")); res[0].(map[string]any)["error"] != "already_exported" {
-			t.Fatalf("undo after export %s", rkJSON(res))
+		if res := decide(t, h, rv, dec(r.id(), "note", "undo")); res[0].(map[string]any)["review"] != "pending" {
+			t.Fatalf("undo once live %s", rkJSON(res))
+		}
+		if n := h.SQLInt("SELECT count(*) FROM corrections"); n != 0 {
+			t.Fatal("the correction stays in the list of the next update")
+		}
+	})
+
+	t.Run("SV-REV-20 the sender's own list says of an accepted part whether its correction is due or live on the map, and nothing for a part that changes nothing there [REQ-10][REQ-08]", func(t *testing.T) {
+		h, rv := reviewHarness(t)
+		a := rkAccount(h, "alice@example.org")
+		r := rkRep("plaques-1201", "plaques").with("access", "limited", "note", "Between us.", "details", []any{map[string]any{"field": "other", "text": "It is odd."}, map[string]any{"field": "year", "text": "1990"}})
+		rkPost(t, h, a, r, 201)
+		parts := func() string {
+			return rkJSON(h.Do("GET", "/v1/reports", a.Token, nil).JSON()["reports"].([]any)[0].(map[string]any)["parts"])
+		}
+		decide(t, h, rv, dec(r.id(), "access", "accept"), dec(r.id(), "note", "keep"), dec(r.id(), "detail:0", "accept"), dec(r.id(), "detail:1", "reject"))
+		if got, want := parts(), `[{"map":"due","part":"access","review":"accepted"},{"part":"detail:0","review":"accepted"},{"part":"detail:1","review":"rejected"},{"part":"note","review":"accepted"}]`; got != want {
+			t.Fatalf("accepted: %s\nwant %s", got, want)
+		}
+		if n, err := export.Published(t.Context(), h.DB, h.Clock.Now(), []int64{int64(h.SQLInt("SELECT id FROM corrections"))}); err != nil || n != 1 {
+			t.Fatalf("published %d %v", n, err)
+		}
+		if got := parts(); !strings.Contains(got, `{"map":"live","part":"access","review":"accepted"}`) || strings.Contains(got, "due") {
+			t.Fatalf("live: %s", got)
 		}
 	})
 
@@ -391,7 +415,7 @@ func TestReviewAPI(t *testing.T) {
 		rkPost(t, h, a, r, 201)
 		decide(t, h, rv, dec(r.id(), "position", "accept"))
 		got := h.Do("DELETE", "/v1/reports/"+r.id(), a.Token, nil).JSON()
-		if rkJSON(got["parts"]) != `[{"part":"position","review":"accepted"},{"part":"note","review":"pending"}]` {
+		if rkJSON(got["parts"]) != `[{"map":"due","part":"position","review":"accepted"},{"part":"note","review":"pending"}]` {
 			t.Fatalf("parts after withdrawal %s", rkJSON(got["parts"]))
 		}
 		if n := h.SQLInt("SELECT count(*) FROM corrections WHERE kind = 'move'"); n != 1 {

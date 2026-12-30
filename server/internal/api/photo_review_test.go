@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"interestingrocks/internal/export"
 	"interestingrocks/internal/mail"
 	"interestingrocks/internal/testutil"
 	"interestingrocks/internal/web"
@@ -415,11 +414,7 @@ func TestPhotoReview(t *testing.T) {
 		decide(t, h, rv, dec(rep.id(), q["items"].([]any)[0].(map[string]any)["part"].(string), "accept"))
 		h.Clock.Advance(time.Minute)
 		exportOf := func() []byte {
-			var out bytes.Buffer
-			if _, err := export.Run(t.Context(), h.DB, h.Clock.Now(), export.Options{Site: testutil.PublicURL, DryRun: true}, &out); err != nil {
-				t.Fatal(err)
-			}
-			return out.Bytes()
+			return exportDry(t, h)
 		}
 		before := exportOf()
 
