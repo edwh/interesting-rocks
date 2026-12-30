@@ -53,7 +53,7 @@ func TestPostReviewPlaces(t *testing.T) {
 		}
 		c := reviewSession(t, h, owner)
 		p := string(h.Do("GET", "/review/places", "", nil, cookie(c)).Raw)
-		for _, want := range []string{"Goes on the map for everyone with the next update, unless you refuse it.", "Waits for you: sent under the old rules, or without a layer."} {
+		for _, want := range []string{"Goes on with the next update</span>", "Waits for you</span>"} {
 			if !strings.Contains(p, want) {
 				t.Errorf("/review/places lacks %q", want)
 			}

@@ -170,7 +170,7 @@ func TestPhotoReview(t *testing.T) {
 		}
 	})
 
-	t.Run("SV-PHOTO-13 the pages: /review/photos with the checklist above every photo and img-src 'self'; each photo from /review/photos/{key}/d under the session only; decisions by form with CSRF and origin checks; tabs on /review, with how many wait; other pages keep default-src 'none' [REQ-22]", func(t *testing.T) {
+	t.Run("SV-PHOTO-13 the pages: /review/photos with the checklist once, folded, above the photos and img-src 'self'; each photo from /review/photos/{key}/d under the session only; decisions by form with CSRF and origin checks; tabs on /review, with how many wait; other pages keep default-src 'none' [REQ-22]", func(t *testing.T) {
 		h, _ := photoReviewHarness(t)
 		a := rkAccount(h, alice)
 		k1 := uploadKey(t, h, a, 1)
@@ -198,11 +198,11 @@ func TestPhotoReview(t *testing.T) {
 		if res.Status != 200 || res.Header.Get("Content-Security-Policy") != web.PhotoPageCSP || !strings.Contains(web.PhotoPageCSP, "img-src 'self'") {
 			t.Fatalf("photos page %d %q", res.Status, res.Header.Get("Content-Security-Policy"))
 		}
-		if strings.Count(page, webtext.Get("page.review.photo.check_place")) != 2 || strings.Count(page, "Internet Watch Foundation") != 2 {
-			t.Error("the checklist is not above every photo")
+		if strings.Count(page, webtext.Get("page.review.photo.check_place")) != 1 || strings.Count(page, "Internet Watch Foundation") != 1 || strings.Index(page, "Internet Watch Foundation") > strings.Index(page, "<img") {
+			t.Error("the checklist is not above the photos, once")
 		}
 		for _, want := range []string{`src="/review/photos/` + k1 + `/d"`, `src="/review/photos/` + k2 + `/d"`, `name="reason"`, `value="blurry"`,
-			webtext.Get("page.review.photo.no_visit"), "Credit: Ada L.", "2 photos waiting"} {
+			webtext.Get("page.review.photo.no_visit"), "<dt>Credit</dt><dd>Ada L.</dd>", "2 photos waiting"} {
 			if !strings.Contains(page, want) {
 				t.Errorf("photos page lacks %q", want)
 			}
@@ -616,7 +616,7 @@ func TestPhotoFlags(t *testing.T) {
 		c := reviewSession(t, h, owner)
 		page := string(h.Do("GET", "/review/flags", "", nil, cookie(c)).Raw)
 		for _, want := range []string{`src="/review/photos/` + k + `/d"`, `value="keep"`, `value="take_down"`, webtext.Get("page.review.photo.hidden"),
-			"Reported by 3 phones", "Note with a report: Rude words on the sign.", "1 reported photo waiting for a decision."} {
+			"Reported by 3: ", "&#34;Rude words on the sign.&#34;", "1 reported photo waiting for a decision."} {
 			if !strings.Contains(page, want) {
 				t.Errorf("flags page lacks %q", want)
 			}
@@ -731,7 +731,7 @@ func TestPhotoReviewOff(t *testing.T) {
 		if strings.Contains(page, "/review/photos") || strings.Contains(page, "/review/flags") || strings.Contains(page, webtext.Get("page.review.photo.to_flags")) {
 			t.Fatal("off: /review shows photo tabs")
 		}
-		if !strings.Contains(page, `<nav class="tabs"><a href="/review/suggestions">`+webtext.Get("page.review.to_suggestions")+"</a></nav>\n") {
+		if !strings.Contains(page, `<nav class="tabs"><a href="/review" class="on" aria-current="page">`+webtext.Get("page.review.to_queue")+`</a><a href="/review/suggestions">`+webtext.Get("page.review.to_suggestions")+"</a></nav>\n") {
 			t.Fatal("off: the line of links on /review changed")
 		}
 

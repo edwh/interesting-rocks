@@ -222,7 +222,7 @@ test.describe('comments on a place, through the real server', () => {
       // The reviewer sees the markup as text, and accepts it.
       await withReviewer(browser, async (r) => {
         await r.goto('/review/comments')
-        const card = r.locator('.item', { has: r.locator(`input[name="key"][value="${key}"]`) })
+        const card = r.locator('.visit', { has: r.locator(`input[name="key"][value="${key}"]`) })
         await expect(card.locator('p.text')).toHaveText(text)
         expect(await card.locator('p.text b, p.text script').count()).toBe(0)
         expect(await r.locator('script').count()).toBe(0)

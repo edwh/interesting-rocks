@@ -127,6 +127,59 @@ func TestReviewChange(t *testing.T) {
 			t.Errorf("the page itself may be framed: %v", plain.Header)
 		}
 	})
+	t.Run("SV-RCHG-07 the pages of photos and comments have the same card: the layer, the place in a pop-up, who sent it, when and from where, and who can see it in sight; the credit, the sender's history and Mute folded; every page has the same tabs, with its own marked [REQ-10][REQ-22]", func(t *testing.T) {
+		h := changeHarness(t)
+		at := map[string]any{"id": "barn", "layer": "listed", "name": "Tithe Barn", "pos": []float64{51.5073, -0.1276}}
+		a := rkAccount(h, alice)
+		k := uploadKey(t, h, a, 1, func(rec map[string]any) {
+			rec["place"] = at
+			rec["pos"] = map[string]any{"lat": 51.50741, "lon": -0.12771, "accuracyM": 5, "from": "phone"}
+		})
+		written(t, h, a, 2, "placeId", "barn", "text", "Ask at the farm.")
+		c := reviewSession(t, h, owner)
+		for path, want := range map[string][]string{
+			"/review/photos":   {`src="/review/photos/` + k + `/d"`, `<span class="at">`, "14 m north-west of the pin, ±5 m</span>"},
+			"/review/comments": {`<p class="text" dir="auto">Ask at the farm.</p>`},
+		} {
+			res := h.Do("GET", path, "", nil, cookie(c))
+			page := string(res.Raw)
+			card := cardOf(t, page, "Tithe Barn")
+			mustHave(t, card, append(want, ">Listed buildings</p>", `<iframe src="/place/barn?in=review"`, "<code>"+rkHandle(h, alice)+"</code>", `<span class="pill `,
+				"Accept</button>", `value="reject" class="no"`, `<option value="" selected>Why?</option>`)...)
+			for _, folded := range []string{"Credit", "Joined", "barn</dd>", "Mute"} {
+				if strings.Contains(card, folded) || !strings.Contains(page, folded) {
+					t.Errorf("%s: %q is not folded away", path, folded)
+				}
+			}
+			mustHave(t, page, `<a href="/review">Reports</a>`, `<a href="`+path+`" class="on" aria-current="page">`, ` (1)</a>`)
+			if csp := res.Header.Get("Content-Security-Policy"); !strings.Contains(csp, "frame-src 'self'") || strings.Contains(page, "<script") {
+				t.Errorf("%s: policy %q, or a script", path, csp)
+			}
+		}
+	})
+	t.Run("SV-RCHG-08 a new place has the same card: its layer named and coloured as our data has it, what is near it with each in a pop-up, its own page once it is on the map; what will go on the map is folded until it is to be changed, and open when something has to be filled in [REQ-10][REQ-23]", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "places.db")
+		fixtures.PlacesDB(t, path, []fixtures.PlaceRow{
+			{ID: "ir-" + placeID(1), Layer: "artwork", Name: "Harbour plaque", Lat5: 5412345, Lon5: -323456},
+			{ID: "seal", Layer: "artwork", Name: "Seal on the slipway", Lat5: 5412345, Lon5: -323356},
+		}, nil)
+		h, _ := placeReviewHarness(t, testutil.WithEnv(map[string]string{"PLACE_PAGES_DB": path}))
+		a := rkAccount(h, alice)
+		near := []any{map[string]any{"id": "seal", "name": "Seal", "layer": "artwork", "distM": 64}}
+		proposed(t, h, a, 1, "name", "Harbour plaque", "layer", "artwork", "agreement", placeV3, "nearby", near)
+		page := reviewPageOf(t, h, "/review/places")
+		card := cardOf(t, page, "Harbour plaque")
+		mustHave(t, card, `<p class="layer" style="--c:#e34948">Public art</p>`, `<iframe src="/place/ir-`+placeID(1)+`?in=review"`, `">Seal on the slipway</b><span class="small">Public art</span>`,
+			"64 m</span>", `<iframe src="/place/seal?in=review"`, "Goes on with the next update</span>")
+		mustHave(t, page, `<details class="edit"><summary>`, `<option value="artwork" selected>Public art</option>`)
+		if strings.Contains(card, "geo:") || strings.Contains(card, `name="lat"`) {
+			t.Error("the position or the fields are not folded away")
+		}
+		h.MustExec("DELETE FROM proposals")
+		proposed(t, h, a, 2, "name", "Odd stone", "layer", nil, "agreement", placeV3, "nearby", []any{}, "fix", nil)
+		page = reviewPageOf(t, h, "/review/places")
+		mustHave(t, page, `<details class="edit" open>`, "Nothing else within 150 m", "Waits for you</span>", "Choose one to accept it.", `<option value="" selected>Choose a layer</option>`)
+	})
 	t.Run("SV-RCHG-05 the reviewer's own visit is called theirs [REQ-10]", func(t *testing.T) {
 		h := changeHarness(t)
 		rkPost(t, h, rkAccount(h, owner), changeRep("barn", "Tithe Barn").with("access", "open"), 201)

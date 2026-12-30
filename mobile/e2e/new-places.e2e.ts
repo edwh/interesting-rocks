@@ -152,7 +152,10 @@ async function reviewPlace(page: Page, clientId: string, d: { accept: true; name
   const form = page.locator(`form[action="/review/places/decide"]:has(input[name="item"][value="${itemOf(clientId)}"])`).first()
   await expect(form, 'the proposal is in the review queue').toBeVisible()
   if ('accept' in d) {
-    if (d.name !== undefined) await form.locator('input[name="name"]').fill(d.name)
+    if (d.name !== undefined) {
+      await form.locator('details.edit > summary').click() // what will go on the map is folded away until it is to be changed
+      await form.locator('input[name="name"]').fill(d.name)
+    }
     await form.locator('button[name="decision"][value="accept"]').click()
   } else {
     await form.locator('select[name="reason"]').selectOption(d.reject)

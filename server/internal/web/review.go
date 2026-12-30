@@ -29,37 +29,27 @@ type ReviewItem struct {
 	Change                       *ReviewChange // what accepting it does to the map, nil for a note
 }
 
-// FixLine is a sentence about where a phone was. URL, on the new places page alone, is a geo: link that opens that
-// position in the reviewer's own map: a computer has nothing to open one with, so the other pages show the place's own
-// page in a pop-up instead (decision I-96).
-type FixLine struct {
-	Text string
-	URL  template.URL
-}
-
 // FixGroup is a place's found-it positions: whether they agree with the pin, their middle, and the newest of them.
 type FixGroup struct {
 	Lines []string
-	Items []FixLine
+	Items []string
 }
 
 // ReviewGroup is one visit: what one person left at one place on one day, on one card with one form that accepts or
 // refuses all of it (decision I-90). Do lists exactly what the card shows, so that the form decides that and nothing
 // that came in since; the separate forms of each thing stay in the card, folded away.
 type ReviewGroup struct {
-	Head      PlaceHead
-	Facts     []Fact   // the details: the place's id, the sender's answers, where their phone was (decision I-31), who they are
-	Warnings  []string // what the phone sent about the place that differs from our data (decision I-80)
-	Fixes     *FixGroup
-	Day, Band string // when they visited and, from a report, where the phone was
-	AtPlace   bool
-	You       bool // the reviewer's own visit (ShowSenders)
-	Pop       *PlacePop
-	Author    string // the handle the mute form names
-	Items     []ReviewItem
-	Photos    []PhotoCard   // the visit's photos that wait to be checked (AddPhotos)
-	Comments  []CommentCard // the visit's comments that wait (AddComments)
-	Do        []string      // the things the one form decides: VisitReport, VisitPhoto, VisitComment
+	Head     PlaceHead
+	Facts    []Fact   // the details: the place's id, the sender's answers, where their phone was (decision I-31), who they are
+	Warnings []string // what the phone sent about the place that differs from our data (decision I-80)
+	Fixes    *FixGroup
+	You      bool // the reviewer's own visit (ShowSenders)
+	Pop      *PlacePop
+	Author   string // the handle the mute form names
+	Items    []ReviewItem
+	Photos   []SentCard // the visit's photos that wait to be checked (AddPhotos)
+	Comments []SentCard // the visit's comments that wait (AddComments)
+	Do       []string   // the things the one form decides: VisitReport, VisitPhoto, VisitComment
 
 	user                         int64
 	visit                        string // the person, the place id and the day
@@ -68,12 +58,13 @@ type ReviewGroup struct {
 	hasReport                    bool
 }
 
-// who sets the card's line: who visited, on which day and, from a report, where the phone was.
-func (g *ReviewGroup) who() {
-	g.Day = dayWords(g.day)
+// By is the card's line: who visited, on which day and, from a report, where the phone was.
+func (g ReviewGroup) By() By {
+	b := By{Author: g.Author, You: g.You, On: rt("fact.visited"), Day: dayWords(g.day)}
 	if g.band != "" {
-		g.Band, g.AtPlace = webtext.Get("page.review.band."+g.band), g.band == "at"
+		b.Where, b.Near = webtext.Get("page.review.band."+g.band), g.band == "at"
 	}
+	return b
 }
 
 // Many says that the card holds more than one thing.
@@ -169,32 +160,28 @@ type RecentLine struct {
 
 // ReviewPage is the queue page.
 type ReviewPage struct {
-	CSRF    string
-	Notice  string // the result of the last form ("" for none)
-	Counts  string
-	Empty   string
-	Kinds   []ReviewOption
-	Filter  bool // the filter by kind is shown: not for a single thing
-	Groups  []ReviewGroup
-	NextURL string
-	Recent  []RecentLine
-	T       map[string]string
-	// PhotoTabs, set only while photos are on, adds the tabs of the photo pages and, from SpaceLowAt of the budget,
-	// the warning that photo space is nearly full. Nil leaves the page exactly as it was before photos.
-	PhotoTabs *PhotoTabs
-	// PlacesTab, set only while places are on, is the tab of the new places page ("" leaves the page as it was).
-	PlacesTab string
-	// CommentsTab, set only while comments are on, is the tab of the comments page ("" leaves the page as it was).
-	CommentsTab string
+	CSRF     string
+	Notice   string // the result of the last form ("" for none)
+	Counts   string
+	Empty    string
+	Kinds    []ReviewOption
+	Filter   bool // the filter by kind is shown: not for a single thing
+	Groups   []ReviewGroup
+	NextURL  string
+	Recent   []RecentLine
+	T        map[string]string
+	Tabs     []ReviewTab // set by ShowWaiting
+	Photos   bool        // photos are on: the page may show images
+	SpaceLow string      // the warning that photo space is nearly full ("" for none)
 
 	// Set by AddPhotos: the photos that wait stand here with the reports they came with, because a visit is looked at as one.
 	CheckHead   string
 	Check       []string
-	PhotoRecent []PhotoRecent
+	PhotoRecent []UndoLine
 	// PlacesHeld says how many new places the rule of places.UnreviewedMax holds back for the owner ("" for none).
 	PlacesHeld string
 	// Set by AddComments: the comments that wait stand on their visit's card too.
-	CommentRecent []CommentRecent
+	CommentRecent []UndoLine
 
 	pending, waiting, photos, comments int
 	visits                             map[string]int // the card of each visit
@@ -235,7 +222,7 @@ func (p *ReviewPage) count() {
 // name when nothing else waits there (Edward, 28 December 2026, of this page with his visit on it: "doesn't show photo").
 func (p *ReviewPage) AddPhotos(in PhotoPageInput) {
 	photos := BuildPhotoPage(in)
-	p.PhotoRecent = photos.Recent
+	p.PhotoRecent = photos.Recent.Lines
 	if len(photos.Cards) == 0 {
 		return
 	}
@@ -251,28 +238,15 @@ func (p *ReviewPage) AddPhotos(in PhotoPageInput) {
 		if at, ok := p.reports[reportKey(it.UserID, deref(it.Report))]; ok && it.Report != nil {
 			g = &p.Groups[at]
 		} else {
-			g = p.visit(visitKey(it.UserID, it.PlaceID, it.TakenDay), func() ReviewGroup {
-				w := c.Warnings
-				c.Warnings = nil // said once, under the heading
-				g := ReviewGroup{Head: c.Head, Facts: c.facts, ref: c.Ref, Warnings: w, Author: c.Author, Pop: c.Pop, user: it.UserID, day: c.day, author: c.Author, placeName: c.place}
-				g.who()
-				return g
-			})
+			g = p.visit(visitKey(it.UserID, it.PlaceID, it.TakenDay), func() ReviewGroup { return c.visit(it.UserID) })
 		}
 		c.Warnings = newWarnings(c.Warnings, g.Warnings)
-		// Leave out what the card's line says: the sender, place and day (how it was taken stays), and "no visit log"
-		// when the card has the visit's report.
-		if c.Author == g.author && c.day == g.day && c.place == g.placeName {
-			at := slices.Index(c.Lines, c.meta)
-			if at >= 0 {
-				c.Lines = slices.Clone(c.Lines)
-				c.Lines[at] = webtext.Get("page.review.visit.source." + c.source)
-			}
+		if c.Author != g.author || c.day != g.day || c.place != g.placeName {
+			c.Notices = append(c.Notices, c.meta) // not what the card's line says
 		}
-		if g.hasReport && c.noVisit != "" {
-			c.Lines = without(c.Lines, c.noVisit)
+		if g.hasReport { // the visit's log is on this card
+			c.Facts = slices.DeleteFunc(c.Facts, func(f Fact) bool { return f == Fact{rt("fact.visit"), pt("no_visit")} })
 		}
-		c.Loud, c.Lines = splitLines(c.Lines, append(liveLines(true, it.Hidden, in.Open[in.Queue[i].Seq], func(r string) string { return pt("flag." + r) }), c.meta))
 		g.Photos = append(g.Photos, c)
 		g.Do = append(g.Do, VisitPhoto(c.Key, c.Seen))
 	}
@@ -282,9 +256,7 @@ func (p *ReviewPage) AddPhotos(in PhotoPageInput) {
 // writer, place and day, or a card of its own.
 func (p *ReviewPage) AddComments(in CommentPageInput) {
 	page := BuildCommentPage(in)
-	for _, r := range page.Recent {
-		p.CommentRecent = append(p.CommentRecent, r)
-	}
+	p.CommentRecent = page.Recent.Lines
 	if len(page.Cards) == 0 {
 		return
 	}
@@ -294,18 +266,11 @@ func (p *ReviewPage) AddComments(in CommentPageInput) {
 	p.T["comment_reason"] = ct("reason")
 	for i, c := range page.Cards {
 		it := in.Queue[i]
-		g := p.visit(visitKey(it.UserID, it.PlaceID, it.Day), func() ReviewGroup {
-			w := c.Warnings
-			c.Warnings = nil
-			g := ReviewGroup{Head: c.Head, Facts: c.facts, ref: c.Ref, Warnings: w, Author: c.Author, Pop: c.pop, user: it.UserID, day: c.day, author: c.Author, placeName: c.place}
-			g.who()
-			return g
-		})
+		g := p.visit(visitKey(it.UserID, it.PlaceID, it.Day), func() ReviewGroup { return c.visit(it.UserID) })
 		c.Warnings = newWarnings(c.Warnings, g.Warnings)
-		if c.Author == g.author && c.day == g.day && c.place == g.placeName {
-			c.Lines = without(c.Lines, c.meta)
+		if c.Author != g.author || c.day != g.day || c.place != g.placeName {
+			c.Notices = append(c.Notices, c.meta)
 		}
-		c.Loud, c.Lines = splitLines(c.Lines, append(liveLines(true, it.Hidden, in.Open[it.Seq], func(r string) string { return ct("flag." + r) }), c.meta, c.flagText))
 		g.Comments = append(g.Comments, c)
 		g.Do = append(g.Do, VisitComment(c.Key, c.Seen))
 	}
@@ -315,20 +280,7 @@ func (p *ReviewPage) AddComments(in CommentPageInput) {
 }
 
 func flagged(g ReviewGroup) bool {
-	return slices.ContainsFunc(g.Comments, func(c CommentCard) bool { return c.flagged })
-}
-
-// splitLines parts the lines of a photo or comment into those the card shows, because something is out of the ordinary (it
-// is hidden, was reported, holds an address, or is of another place or day than the card), and the rest, for the details.
-func splitLines(lines, odd []string) (loud, rest []string) {
-	for _, l := range lines {
-		if slices.Contains(odd, l) && l != rt("live.shown") {
-			loud = append(loud, l)
-		} else {
-			rest = append(rest, l)
-		}
-	}
-	return loud, rest
+	return slices.ContainsFunc(g.Comments, func(c SentCard) bool { return c.flagged })
 }
 
 // newWarnings are the warnings of a thing that its card does not already give under its heading.
@@ -349,120 +301,16 @@ func deref(s *string) string {
 	return *s
 }
 
-// Waiting are the counts the tabs of the queue page show beside their names, for what waits on the other pages.
-type Waiting struct{ Suggestions, Photos, Flags, Places, Comments int }
-
-// ShowWaiting writes them there, and says on a page with nothing on it when something waits on another.
+// ShowWaiting puts the bar of tabs on the page, and says on a page with nothing on it when something waits on another.
 func (p *ReviewPage) ShowWaiting(n Waiting) {
-	tab := func(label *string, n int) {
-		if n > 0 && *label != "" {
-			*label = webtext.Format("page.review.tab_count", "tab", *label, "n", strconv.Itoa(n))
-		}
-	}
-	suggestions := p.T["to_suggestions"]
-	tab(&suggestions, n.Suggestions)
-	p.T["to_suggestions"] = suggestions
-	if p.PhotoTabs != nil {
-		tab(&p.PhotoTabs.Photos, n.Photos)
-		tab(&p.PhotoTabs.Flags, n.Flags)
-	}
-	tab(&p.PlacesTab, n.Places)
-	tab(&p.CommentsTab, n.Comments)
+	p.Tabs = n.Tabs("/review")
 	if p.Empty != "" && n.Suggestions+n.Flags+n.Places+n.Comments > 0 {
 		p.Empty = rt("empty_here")
 	}
 }
 
-// PlacesTab is the words of the New places tab on every review page while places are on, else "".
-func PlacesTab(on bool) string {
-	if !on {
-		return ""
-	}
-	return webtext.Get("page.review.place.tab")
-}
-
-// CommentsTab is the words of the Comments tab on every review page while comments are on, else "".
-func CommentsTab(on bool) string {
-	if !on {
-		return ""
-	}
-	return webtext.Get("page.review.comment.tab")
-}
-
-// PhotoTabs are the links to the photo review pages, and the space warning ("" for none).
-type PhotoTabs struct{ Photos, Flags, SpaceLow string }
-
-// NewPhotoTabs is the tabs, with the space warning for used bytes of a budget.
-func NewPhotoTabs(used int64, budgetMB int) *PhotoTabs {
-	_, low := SpaceLines(used, budgetMB)
-	return &PhotoTabs{Photos: pt("to_photos"), Flags: pt("to_flags"), SpaceLow: low}
-}
-
-var reviewTpl = withPop("review", `<!DOCTYPE html>
-<html lang="en-GB">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{.T.title}}</title>
-<style>
-:root{--bg:#f4f5f7;--card:#fff;--ink:#1b1b1b;--muted:#5b636b;--rule:#dde1e6;--edge:#6b737c;--go:#1d4f91;--on-go:#fff;--new:#e3f3e8;--new-ink:#14532d;--new-edge:#7cc096;--old:#eef0f3;--warn:#fff4d6;--warn-ink:#6b4700;--no:#a32619}
-@media (prefers-color-scheme:dark){:root{--bg:#14181d;--card:#1d232a;--ink:#eef0f2;--muted:#a9b2bb;--rule:#313a43;--edge:#7f8993;--go:#8fb8f0;--on-go:#10151a;--new:#17382a;--new-ink:#b5ebc9;--new-edge:#3f8a5f;--old:#2a323b;--warn:#3b3012;--warn-ink:#ffdf94;--no:#ff9d90}}
-body{margin:0;padding:24px 16px;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:16px;line-height:1.5}
-main{max-width:46rem;margin:0 auto}
-h1{font-size:1.4rem;margin:0 0 .75rem}
-h2{font-size:1rem;margin:2rem 0 .5rem}
-h3{font-size:.85rem;margin:.75rem 0 .25rem}
-p{margin:0 0 .5rem}
-a{color:var(--go)}
-.small{color:var(--muted);font-size:.85rem}
-.hide{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.tabs{display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 1rem}
-.tabs a{padding:.35rem .8rem;border:1px solid var(--rule);border-radius:99px;background:var(--card);font-size:.9rem;text-decoration:none}
-.visit{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:1.1rem 1.25rem;margin:0 0 1.25rem;overflow-wrap:anywhere;box-shadow:0 1px 3px rgba(0,0,0,.06)}
-.top{display:flex;gap:1rem;align-items:flex-start;justify-content:space-between}
-.top h2{margin:.1rem 0 0;font-size:1.25rem;line-height:1.3}
-.layer{display:flex;align-items:center;gap:.4rem;margin:0;color:var(--muted);font-size:.75rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
-.layer::before{content:"";width:.65rem;height:.65rem;border-radius:50%;background:var(--c)}
-.by{display:flex;flex-wrap:wrap;gap:.25rem 1.1rem;margin:.5rem 0 1rem;color:var(--muted);font-size:.9rem}
-.by span{display:inline-flex;align-items:center;gap:.35rem}
-.by code{color:var(--ink);font:600 .9rem ui-monospace,Menlo,Consolas,monospace}
-.by .at{color:var(--new-ink)}
-.you{padding:0 .5rem;border-radius:99px;background:var(--old);color:var(--ink);font-weight:600}
-.thing{padding:1rem 0 0;margin:0 0 1rem;border-top:1px solid var(--rule)}
-.kind{display:flex;align-items:center;gap:.45rem;margin:0 0 .5rem;font-weight:600}.kind .i{color:var(--muted)}
-.swap{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem}
-.swap .to{display:inline-flex;align-items:center;gap:.6rem}.swap .old,.swap .new{padding:.45rem .85rem;border-radius:8px}
-.swap .old{background:var(--old);color:var(--muted)}
-.swap .none{background:none;border:1px dashed var(--edge);font-style:italic}
-.swap .new{background:var(--new);color:var(--new-ink);border:1px solid var(--new-edge);font-size:1.1rem;font-weight:700}
-.to>.i{color:var(--muted)}
-.said{margin:.5rem 0 0}
-.text{white-space:pre-line;margin:0;padding:.6rem .9rem;border-radius:8px;background:var(--old)}
-.notice{padding:.5rem .8rem;border-radius:8px;background:var(--warn);color:var(--warn-ink);font-weight:600}
-.photo img{display:block;max-width:100%;max-height:75vh;width:auto;height:auto;margin:0 0 .5rem;border-radius:8px;background:var(--old)}
-.row{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.5rem;align-items:center}
-.main{margin:0}
-.main button{flex:1 1 8rem;min-height:48px;font-size:1.05rem}.main .no{flex:0 1 9rem}
-button{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;font:inherit;font-weight:600;color:var(--on-go);background:var(--go);border:1px solid var(--go);border-radius:8px;padding:.4rem 1rem;min-height:44px;cursor:pointer}
-button.quiet,button.no{background:none;border-color:var(--edge);color:var(--ink)}button.no{color:var(--no)}
-button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-label{display:block;font-weight:600;margin:.5rem 0 .25rem}
-textarea,input[type=text],select{font:inherit;width:100%;box-sizing:border-box;padding:.4rem;border:1px solid var(--edge);border-radius:6px;background:var(--card);color:var(--ink)}
-textarea{min-height:4.5rem}
-.row label{margin:0}.row select,.row input[type=text]{width:auto;max-width:100%}
-details{margin:.75rem 0 0}summary{width:fit-content;padding:.35rem 0;color:var(--muted);font-size:.9rem;font-weight:600;cursor:pointer}
-dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.3rem 1.25rem;margin:.25rem 0 1rem;font-size:.9rem}dt{color:var(--muted)}dd{margin:0}
-.fixes{font-size:.9rem}.fixes ul{margin:0 0 1rem;padding-left:1.25rem}
-.item{padding:.75rem 0;border-top:1px solid var(--rule)}
-.done{display:flex;gap:1rem;align-items:center;justify-content:space-between;padding:.5rem 0;border-top:1px solid var(--rule);font-size:.9rem}.done p,.done form{margin:0}
-`+popCSS+`</style>
-</head>
-<body>
-<main>
-<h1>{{.T.title}}</h1>
-<nav class="tabs"><a href="/review/suggestions">{{.T.to_suggestions}}</a>{{with .PhotoTabs}}<a href="/review/photos">{{.Photos}}</a><a href="/review/flags">{{.Flags}}</a>{{end}}{{if .PlacesTab}}<a href="/review/places">{{.PlacesTab}}</a>{{end}}{{if .CommentsTab}}<a href="/review/comments">{{.CommentsTab}}</a>{{end}}</nav>
-{{with .PhotoTabs}}{{if .SpaceLow}}<p class="notice">{{.SpaceLow}}</p>
-{{end}}{{end}}{{if .PlacesHeld}}<p class="notice"><a href="/review/places">{{.PlacesHeld}}</a></p>
+var reviewTpl = reviewTemplate("review", `{{template "start" .T.title}}{{template "tabs" .Tabs}}{{if .SpaceLow}}<p class="notice">{{.SpaceLow}}</p>
+{{end}}{{if .PlacesHeld}}<p class="notice"><a href="/review/places">{{.PlacesHeld}}</a></p>
 {{end}}{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>
 {{end}}{{if .Filter}}<form method="get" action="/review" class="row">
 <label for="kind">{{.T.show}}</label>
@@ -472,24 +320,14 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.3rem 1.25rem;margi
 {{end}}{{with .Counts}}<p class="small">{{.}}</p>
 {{end}}{{if .Empty}}<p>{{.Empty}}</p>{{end}}{{if .Check}}<details><summary>{{.CheckHead}}</summary><ul>{{range .Check}}<li>{{.}}</li>{{end}}</ul></details>{{end}}
 {{range $g := .Groups}}<div class="visit">
-<div class="top"><div><p class="layer" style="--c:{{.Head.Color}}">{{.Head.Layer}}</p>
-<h2>{{.Head.Name}}</h2></div>{{with .Pop}}<div>{{template "pop" .}}</div>{{end}}</div>
-<p class="by"><span title="{{$.T.user}}">{{icon "user"}}<span class="hide">{{$.T.user}}</span><code>{{.Author}}</code>{{if .You}}<span class="you">{{$.T.you}}</span>{{end}}</span>
-<span title="{{$.T.visited}}">{{icon "calendar"}}<span class="hide">{{$.T.visited}}</span>{{.Day}}</span>{{with .Band}}
-<span{{if $g.AtPlace}} class="at"{{end}}>{{icon "pin"}}{{.}}</span>{{end}}</p>
-{{range .Warnings}}<p class="notice">{{icon "alert"}} {{.}}</p>
-{{end}}{{range .Photos}}<div class="thing">
-{{range .Warnings}}<p class="notice">{{icon "alert"}} {{.}}</p>
-{{end}}<p class="kind">{{icon "camera"}} {{$.T.photo_kind}}</p>
+{{template "top" .}}{{template "by" .By}}{{template "notices" .Warnings}}{{range .Photos}}<div class="thing">
+{{template "notices" .Warnings}}<p class="kind">{{icon "camera"}} {{$.T.photo_kind}} {{with .By.Live}}{{template "pill" .}}{{end}}</p>
 <a class="photo" href="{{.ImageURL}}"><img src="{{.ImageURL}}" alt="{{.Alt}}" width="{{.W}}" height="{{.H}}"></a>
-{{range .Loud}}<p class="notice">{{icon "alert"}} {{.}}</p>
-{{end}}</div>
+{{template "notices" .Notices}}</div>
 {{end}}{{range .Comments}}<div class="thing">
-{{range .Warnings}}<p class="notice">{{icon "alert"}} {{.}}</p>
-{{end}}<p class="kind">{{icon "note"}} {{$.T.comment_kind}}</p>
+{{template "notices" .Warnings}}<p class="kind">{{icon "note"}} {{$.T.comment_kind}} {{with .By.Live}}{{template "pill" .}}{{end}}</p>
 <p class="text" dir="auto">{{.Text}}</p>
-{{range .Loud}}<p class="notice said">{{icon "alert"}} {{.}}</p>
-{{end}}</div>
+{{template "notices" .Notices}}</div>
 {{end}}{{range .Items}}<div class="thing">
 <p class="kind">{{icon .Icon}} {{.Title}}</p>
 {{with .Change}}<div class="swap">{{with .Old}}<span class="hide">{{$.T.change_now}}:</span>{{end}}{{if .Old}}<span class="old{{if .None}} none{{end}}">{{.Old}}</span>{{end}}<span class="to">{{if .Old}}{{icon "arrow"}}{{end}}<span class="hide">{{$.T.change_new}}:</span><span class="new">{{if .Turn}}<span style="display:inline-block;transform:rotate({{.Turn}}deg)">{{icon "north"}}</span> {{end}}{{.New}}</span></span></div>
@@ -508,16 +346,14 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.3rem 1.25rem;margi
 {{if .Only}}<button type="submit" name="decision" value="reject" formaction="/review/decide" class="no">{{icon "cross"}}{{$.T.reject}}</button>
 {{end}}</form>
 <details class="more"><summary>{{if .Forms}}{{$.T.visit_each}}{{else}}{{$.T.visit_details}}{{end}}</summary>
-<dl>{{range .Facts}}<dt>{{.Label}}</dt><dd>{{.Value}}</dd>{{end}}</dl>
-{{with .Fixes}}<div class="fixes">
+{{template "facts" .Facts}}{{with .Fixes}}<div class="fixes">
 <h3>{{$.T.fixes_head}}</h3>
 {{range .Lines}}<p>{{.}}</p>
-{{end}}<ul>{{range .Items}}<li>{{.Text}}</li>{{end}}</ul>
+{{end}}<ul>{{range .Items}}<li>{{.}}</li>{{end}}</ul>
 </div>
 {{end}}{{if .Forms}}{{range .Photos}}<div class="item">
 <p class="kind">{{icon "camera"}} {{$.T.photo_kind}}</p>
-<p class="small">{{range $i, $l := .Lines}}{{if $i}}<br>{{end}}{{$l}}{{end}}{{with .Fix}}<br>{{.Text}}{{end}}</p>
-<form method="post" action="/review/photos/decide">
+{{template "facts" .Facts}}<form method="post" action="/review/photos/decide">
 <input type="hidden" name="csrf" value="{{$.CSRF}}">
 <input type="hidden" name="back" value="queue">
 <input type="hidden" name="key" value="{{.Key}}">{{if .Seen}}
@@ -530,8 +366,7 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.3rem 1.25rem;margi
 </div>
 {{end}}{{range .Comments}}<div class="item">
 <p class="kind">{{icon "note"}} {{$.T.comment_kind}}</p>
-<p class="small">{{range $i, $l := .Lines}}{{if $i}}<br>{{end}}{{$l}}{{end}}</p>
-<form method="post" action="/review/comments/decide">
+{{template "facts" .Facts}}<form method="post" action="/review/comments/decide">
 <input type="hidden" name="csrf" value="{{$.CSRF}}">
 <input type="hidden" name="back" value="queue">
 <input type="hidden" name="key" value="{{.Key}}">{{if .Seen}}
@@ -601,14 +436,7 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.3rem 1.25rem;margi
 <button type="submit" class="quiet">{{.T.unmute}}</button>
 </form>
 </details>
-<form method="post" action="/review/signout" class="row">
-<input type="hidden" name="csrf" value="{{.CSRF}}">
-<button type="submit" class="quiet">{{.T.signout}}</button>
-</form>
-</main>
-</body>
-</html>
-`)
+{{template "end" .CSRF}}`)
 
 func rt(key string) string { return webtext.Get("page.review." + key) }
 
@@ -691,7 +519,7 @@ func fixGroup(pf review.PlaceFixes) *FixGroup {
 		g.Lines = append(g.Lines, webtext.Format("page.review.fixes_more", "n", strconv.Itoa(len(pf.Fixes))))
 	}
 	for _, f := range pf.Fixes {
-		g.Items = append(g.Items, FixLine{Text: fixText(f.FixView, "fixes_item", "day", f.Day)})
+		g.Items = append(g.Items, fixText(f.FixView, "fixes_item", "day", f.Day))
 	}
 	return g
 }
@@ -714,10 +542,10 @@ func toInt(v any) int64 {
 // positions of the page's places by FixKey (decision I-31); a place without any shows none.
 func BuildReviewPage(q review.Queue, kind, csrf, done string, recent []review.Recent, fixes map[string]review.PlaceFixes) ReviewPage {
 	p := ReviewPage{CSRF: csrf, T: map[string]string{}}
-	for _, k := range []string{"title", "show", "text", "mute", "unmute", "author", "next", "signout", "to_suggestions", "recent", "recent_body", "undo", "fixes_head"} {
+	for _, k := range []string{"title", "show", "text", "mute", "unmute", "author", "next", "recent", "recent_body", "undo", "fixes_head"} {
 		p.T[k] = rt(k)
 	}
-	p.T["change_now"], p.T["change_new"], p.T["user"], p.T["visited"], p.T["reject"], p.T["you"] = rt("change.now"), rt("change.new"), rt("fact.user"), rt("fact.visited"), rt("reject"), rt("visit.you")
+	p.T["change_now"], p.T["change_new"], p.T["reject"] = rt("change.now"), rt("change.new"), rt("reject")
 	for _, k := range []string{"accept", "accept_all", "each", "details"} {
 		p.T["visit_"+k] = rt("visit." + k)
 	}
@@ -756,7 +584,6 @@ func BuildReviewPage(q review.Queue, kind, csrf, done string, recent []review.Re
 			}
 			g := ReviewGroup{Head: placeHead(it.PlaceName, it.Layer, it.PlaceCheck), Facts: facts, ref: ref, Fixes: fixGroup(fixes[FixKey(it.PlaceID)]),
 				Author: it.Author, user: it.UserID(), day: it.Day, author: it.Author, band: it.Band(), placeName: it.PlaceName, hasReport: true}
-			g.who()
 			if it.PlaceCheck != nil {
 				g.Warnings = PlaceWarnings(*it.PlaceCheck)
 				g.Pop = placePop(*it.PlaceCheck, "")
@@ -843,8 +670,8 @@ func DoneNotice(code string) string {
 // RenderReview writes the queue page with its own content security policy: our place pages in the pop-ups, and images
 // while photos are on.
 func RenderReview(w http.ResponseWriter, p ReviewPage) {
-	policy := "default-src 'none'" + reviewPolicyRest
-	if p.PhotoTabs != nil {
+	policy := ReviewPageCSP
+	if p.Photos {
 		policy = PhotoPageCSP
 	}
 	w.Header().Set("Content-Security-Policy", policy)

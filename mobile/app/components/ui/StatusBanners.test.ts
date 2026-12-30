@@ -67,7 +67,7 @@ describe('StatusBanners', () => {
     const note = w.get('[data-testid=banner-thanks]')
     expect(note.attributes('role')).toBe('status')
     expect(note.get('strong').text()).toBe('Thank you')
-    expect(note.text()).toContain('Your correction to Abbey Tithe Barn is on the map now.')
+    expect(note.text()).toContain('What you told us about Abbey Tithe Barn is on the map now.')
     await note.get('[data-testid=banner-thanks-see]').trigger('click')
     expect(w.emitted('see-place')).toEqual([['p-1']])
     await note.get('[data-testid=banner-thanks-close]').trigger('click')
@@ -81,7 +81,7 @@ describe('StatusBanners', () => {
   it('CT-BANNER-08 with several places the thank you lists each, and each opens its own [REQ-08]', async () => {
     const places = [{ placeId: 'p-1', name: 'Barn' }, { placeId: 'p-2', name: 'Flush bracket' }]
     const w = mount(StatusBanners, { props: { ...none, thanks: { places, here: true, keys: ['a', 'b'] } } })
-    expect(w.get('[data-testid=banner-thanks]').text()).toContain('Your corrections to these places are on the map now:')
+    expect(w.get('[data-testid=banner-thanks]').text()).toContain('What you told us about these places is on the map now:')
     await w.findAll('[data-testid=banner-thanks] li button')[1]!.trigger('click')
     expect(w.emitted('see-place')).toEqual([['p-2']])
     await w.setProps({ thanks: { places, here: false, keys: ['a', 'b'] } })

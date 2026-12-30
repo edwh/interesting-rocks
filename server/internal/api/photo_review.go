@@ -262,7 +262,7 @@ func (s *Server) reviewPhotosPage(flags bool) http.HandlerFunc {
 		}
 		ctx := r.Context()
 		in := web.PhotoPageInput{Flags: flags, CSRF: review.CSRF(s.Secret, sess.Cookie), Done: r.URL.Query().Get("done"),
-			Handle: s.handle, BudgetMB: s.Cfg.PhotoBudgetMB, Places: s.placeChecker(ctx)}
+			Handle: s.handle, Sender: s.senderOf(ctx, acc.UserID), BudgetMB: s.Cfg.PhotoBudgetMB, Places: s.placeChecker(ctx)}
 		var err error
 		if flags {
 			in.Flagged, err = photo.Flags(ctx, s.DB, flaggedListMax)
@@ -288,9 +288,8 @@ func (s *Server) reviewPhotosPage(flags bool) http.HandlerFunc {
 			return
 		}
 		page := web.BuildPhotoPage(in)
-		page.PlacesTab = web.PlacesTab(s.Cfg.PlacesEnabled)
-		page.CommentsTab = web.CommentsTab(s.Cfg.CommentsEnabled)
-		web.RenderPhotoPage(w, page)
+		page.Tabs = s.waiting(ctx).Tabs("/review/" + page.Back)
+		web.RenderSentPage(w, page, web.PhotoPageCSP)
 	}
 }
 

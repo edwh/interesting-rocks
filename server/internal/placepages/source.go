@@ -206,6 +206,21 @@ func (s *Source) readHead(ctx context.Context) error {
 	return lr.Err()
 }
 
+// LayerOf is a layer by its key, false when the database has none or cannot be read.
+func (s *Source) LayerOf(ctx context.Context, key string) (Layer, bool) {
+	if s.refresh(ctx) != nil {
+		return Layer{}, false
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	for _, l := range s.layers {
+		if l.Key == key {
+			return l, true
+		}
+	}
+	return Layer{}, false
+}
+
 // Find reads one place. ErrNotFound: no place has the id. *Moved: it has another id now. ErrUnavailable: there is no
 // database to ask.
 func (s *Source) Find(ctx context.Context, id string) (Place, error) {

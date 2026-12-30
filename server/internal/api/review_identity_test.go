@@ -84,9 +84,9 @@ func TestReviewPlaceIdentity(t *testing.T) {
 		}
 		page := reviewPageOf(t, h, "/review")
 		mustHave(t, page, "<h2>Blue plaque, Ada Lovelace</h2>",
-			`The phone called it &#34;Town museum&#34;, which is not its name in our data.`,
-			"The phone put it under plaques, but our data has it under artwork.",
-			"The phone showed the pin 445 m north of where our data has it.",
+			`Phone&#39;s name for it: &#34;Town museum&#34;`,
+			"Phone&#39;s layer: plaques. Ours: artwork.",
+			"Phone&#39;s pin: 445 m north of ours",
 			"450 m north</span>", "51.51135, -0.1276")
 	})
 
@@ -107,8 +107,8 @@ func TestReviewPlaceIdentity(t *testing.T) {
 			t.Fatalf("a foreign source id: %s", w)
 		}
 		page := reviewPageOf(t, h, "/review")
-		mustHave(t, page, "This place id is not in our data, so the name and pin are as the phone sent them. Check it before you accept.",
-			"The phone gave the source openplaques 99, but our data has openplaques 1201.")
+		mustHave(t, page, "Not in our data. Name and pin as the phone sent them.",
+			"Phone&#39;s source: openplaques 99. Ours: openplaques 1201.")
 		if strings.Count(page, `<p class="notice">`) != 2 {
 			t.Fatalf("a warning where nothing is wrong:\n%s", page)
 		}
@@ -117,7 +117,7 @@ func TestReviewPlaceIdentity(t *testing.T) {
 	t.Run("SV-PLCHK-03 without our places data the page says the name and pin are as the phone sent them [REQ-10]", func(t *testing.T) {
 		h, _ := reviewHarness(t, testutil.Unlimited())
 		rkPost(t, h, rkAccount(h, "a@example.org"), rkRep("plaques-1201", "plaques").with("access", "open"), 201)
-		mustHave(t, reviewPageOf(t, h, "/review"), "This server has no copy of the places data, so the name and pin are as the phone sent them.")
+		mustHave(t, reviewPageOf(t, h, "/review"), "Name and pin as the phone sent them: this server has no places data.")
 	})
 
 	t.Run("SV-PLCHK-04 F41 F206 F249 a photo is shown under our name for its place id, its distance from our pin, with a warning for the phone's name and pin, in the page and the JSON [REQ-10][REQ-21]", func(t *testing.T) {
@@ -140,9 +140,9 @@ func TestReviewPlaceIdentity(t *testing.T) {
 			t.Fatalf("the distance is not from our pin: %v", d)
 		}
 		page := reviewPageOf(t, h, "/review/photos")
-		mustHave(t, page, "<h2>Blue plaque, Ada Lovelace (artwork)</h2>", `alt="The photo sent for Blue plaque, Ada Lovelace"`,
-			`The phone called it &#34;Town museum&#34;, which is not its name in our data.`, "where our data has it.")
-		if strings.Contains(page, "Taken 3 m") {
+		mustHave(t, page, "<h2>Blue plaque, Ada Lovelace</h2>", ">Public art</p>", `alt="The photo sent for Blue plaque, Ada Lovelace"`,
+			`Phone&#39;s name for it: &#34;Town museum&#34;`, " of ours")
+		if strings.Contains(page, "3 m north of the pin") {
 			t.Fatal("measured from the phone's pin")
 		}
 	})
@@ -161,8 +161,8 @@ func TestReviewPlaceIdentity(t *testing.T) {
 			t.Fatalf("place %s", rkJSON(pl))
 		}
 		page := reviewPageOf(t, h, "/review/comments")
-		mustHave(t, page, "<h2>Blue plaque, Ada Lovelace (artwork)</h2>", "on Blue plaque, Ada Lovelace.",
-			`The phone called it &#34;Sheepfold at Rydal&#34;, which is not its name in our data.`, "The phone put it under goldsworthy, but our data has it under artwork.")
+		mustHave(t, page, "<h2>Blue plaque, Ada Lovelace</h2>", ">Public art</p>", ">Public art</p>",
+			`Phone&#39;s name for it: &#34;Sheepfold at Rydal&#34;`, "Phone&#39;s layer: goldsworthy. Ours: artwork.")
 	})
 
 	t.Run("SV-PLCHK-06 F263 found-it positions are measured from our pin, never from the pin a queued report claims [REQ-10]", func(t *testing.T) {

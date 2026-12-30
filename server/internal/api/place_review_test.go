@@ -271,7 +271,7 @@ func TestPlaceReview(t *testing.T) {
 		if n := strings.Count(page, `name="about" value=""`); n != 1 {
 			t.Errorf("%d empty description fields, want 1 (the place sent under the first rules)", n)
 		}
-		if n := strings.Count(page, webtext.Get("page.review.place.note_first_rules")); n != 1 {
+		if n := strings.Count(page, htmlEscape(webtext.Get("page.review.place.note_first_rules"))); n != 1 {
 			t.Errorf("the line about the first rules shows %d times, want 1", n)
 		}
 		if strings.Contains(page, `value="A bell by the old boathouse door."`) {
@@ -296,9 +296,9 @@ func TestPlaceReview(t *testing.T) {
 		}
 		c := reviewSession(t, h, owner)
 		main, csrf := pageCSRF(t, h, c)
-		tab := `<a href="/review/places">` + webtext.Get("page.review.place.tab") + `</a>`
+		tab := regexp.MustCompile(`<a href="/review/places"( class="on" aria-current="page")?>` + webtext.Get("page.review.place.tab") + ` \(2\)</a>`)
 		for _, p := range []string{"/review/suggestions", "/review/photos", "/review/flags", "/review/places"} {
-			if page := string(h.Do("GET", p, "", nil, cookie(c)).Raw); !strings.Contains(page, tab) {
+			if page := string(h.Do("GET", p, "", nil, cookie(c)).Raw); !tab.MatchString(page) {
 				t.Errorf("%s has no New places tab", p)
 			}
 		}
@@ -314,11 +314,11 @@ func TestPlaceReview(t *testing.T) {
 			webtext.Get("page.review.place.title"), "2 waiting to be checked.", "Harbour wall plaque", "Lifeboat bell",
 			`name="name" value="Harbour wall plaque"`, `name="lat" value="54.12345"`, `name="lon" value="-3.23456"`, `name="about"`,
 			`<option value="plaques" selected>`, `<option value="listed">`, `value="exists"`, "It&#39;s already on the map",
-			"geo:54.12345,-3.23456", "geo:54.12361,-3.23411", "Chosen on the map: 54.12345, -3.23456.",
-			"Where the phone stood, accurate to 6 m: 54.12365, -3.23456.", "The phone was 34 m north-east of it, accurate to 9 m.",
-			"Seal on the slipway (artwork), 64 m away", webtext.Get("page.review.place.near_none"), "Layer chosen: plaques",
-			webtext.Get("page.review.place.layer_unsure"), "Lifeboat bell (not sure), 22 m north, waiting, from",
-			"The text contains: a web address", "account 0 days old", `href="/review/places?tab=accepted"`,
+			"geo:54.12345,-3.23456", "geo:54.12361,-3.23411", "By hand, on the map</span>", "<dt>Position</dt><dd>54.12345, -3.23456 ·",
+			"Where the phone stood</span>", "<dd>54.12365, -3.23456, ±6 m ·", "<dt>Phone</dt><dd>34 m north-east of the pin, ±9 m ·",
+			`">Seal on the slipway</b><span class="small">artwork</span>`, "64 m</span>", ">plaques</p>",
+			webtext.Get("page.review.place.layer_unsure"), `">Lifeboat bell</b><span class="small">Layer not known</span><span class="pill wait">`, "Waiting</span><code>", "22 m north</span>",
+			"The text contains: a web address", "<dt>Joined</dt>", "<dt>Places sent</dt><dd>0 accepted, 0 not accepted, 2 waiting</dd>", `href="/review/places?tab=accepted"`,
 		} {
 			if !strings.Contains(page, want) {
 				t.Errorf("page lacks %q", want)
@@ -354,7 +354,7 @@ func TestPlaceReview(t *testing.T) {
 			t.Fatal("the form did not accept")
 		}
 		acc := string(h.Do("GET", "/review/places?tab=accepted", "", nil, cookie(c)).Raw)
-		for _, want := range []string{"Harbour wall plaque", "Accepted 2026-12-08; not exported yet.", `value="take_down"`, `value="undo"`, `name="back" value="accepted"`} {
+		for _, want := range []string{"Harbour wall plaque", "<dt>Accepted</dt><dd>8 Dec 2026</dd>", "Goes on with the next update</span>", `value="take_down"`, `value="undo"`, `name="back" value="accepted"`} {
 			if !strings.Contains(acc, want) {
 				t.Errorf("accepted tab lacks %q", want)
 			}

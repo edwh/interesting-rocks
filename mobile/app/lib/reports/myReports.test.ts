@@ -23,7 +23,7 @@ describe('My reports', () => {
 
   it('AU-MYREP-12 an accepted report says whether its correction is due on the map or on it; with nothing for the map it only says accepted [REQ-08][REQ-10]', () => {
     const news = (...map: ('due' | 'live' | undefined)[]) => ({ status: 'active' as const, parts: map.map((m) => ({ part: 'note', review: 'accepted' as const, ...(m ? { map: m } : {}) })) })
-    expect(explainText(item('accepted', { news: news('live', undefined) }))).toBe('Your correction is on the map. Thank you.')
+    expect(explainText(item('accepted', { news: news('live', undefined) }))).toBe('What you told us is on the map. Thank you.')
     expect(explainText(item('accepted', { news: news('live', 'due') }))).toBe('Accepted. It goes on the map with the next daily update.')
     expect(explainText(item('accepted', { news: news(undefined) }))).toBe('Checked and accepted. Thank you.')
   })

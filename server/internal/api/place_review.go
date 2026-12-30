@@ -266,7 +266,7 @@ func (s *Server) reviewPlacesPage(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	q := r.URL.Query()
-	in := web.PlacePageInput{Accepted: q.Get("tab") == "accepted", CSRF: review.CSRF(s.Secret, sess.Cookie), Done: q.Get("done")}
+	in := web.PlacePageInput{Accepted: q.Get("tab") == "accepted", CSRF: review.CSRF(s.Secret, sess.Cookie), Done: q.Get("done"), Places: s.placeChecker(ctx)}
 	var items []places.Item
 	var err error
 	if in.Accepted {
@@ -333,7 +333,7 @@ func (s *Server) reviewPlacesPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	page := web.BuildPlacePage(in)
-	page.CommentsTab = web.CommentsTab(s.Cfg.CommentsEnabled)
+	page.Tabs = s.waiting(ctx).Tabs("/review/places")
 	web.RenderPlacePage(w, page)
 }
 

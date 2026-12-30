@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -594,12 +595,11 @@ func TestCommentPages(t *testing.T) {
 			`white-space:pre-line`, `dir="auto"`, webtext.Get("page.review.comment.title"), webtext.Get("page.review.comment.waiting"),
 			webtext.Get("page.review.comment.reported_tab"), htmlEscape(webtext.Get("page.review.comment.check_people")),
 			htmlEscape(webtext.Get("page.review.comment.check_copy")), htmlEscape(webtext.Format("page.review.flags", "flags", webtext.Get("page.review.flag.url"))),
-			htmlEscape(webtext.Format("page.review.comment.credit", "credit", "Jo Bloggs")), "Sheepfold at Rydal (goldsworthy)",
-			htmlEscape(webtext.Format("page.review.place_ref", "id", "goldsworthy-12")), webtext.Get("page.review.comment.accept"),
+			"<dt>Credit</dt><dd>Jo Bloggs</dd>", "<h2>Sheepfold at Rydal</h2>", ">goldsworthy</p>",
+			"<dt>Place id</dt><dd>goldsworthy-12</dd>", webtext.Get("page.review.comment.accept"),
 			webtext.Get("page.review.comment.reject"), `value="personal"`, `value="rules"`, `action="/review/mute"`, `name="key" value="` + k1 + `"`,
 			htmlEscape(webtext.Get("page.review.comment.counts_one")),
-			htmlEscape(webtext.Format("page.review.comment.meta", "day", "2026-12-08", "created", "2026-12-08",
-				"author", review.Handle(h.Secret, h.SQLInt("SELECT id FROM users WHERE email = ?", alice)), "place", "Sheepfold at Rydal")),
+			"<code>" + review.Handle(h.Secret, h.SQLInt("SELECT id FROM users WHERE email = ?", alice)) + "</code>", "8 Dec 2026</span>", "<dt>Sent</dt><dd>8 Dec 2026</dd>",
 		} {
 			if !strings.Contains(page, want) {
 				t.Errorf("the page lacks %q", want)
@@ -648,7 +648,7 @@ func TestCommentPages(t *testing.T) {
 		flagFrom(t, h, k1, 3, "offensive", "<i>rude</i>")
 		page = string(h.Do("GET", "/review/comments?tab=reported", "", nil, cookie(c)).Raw)
 		for _, want := range []string{
-			htmlEscape(webtext.Format("page.review.comment.flag_meta", "count", "3", "day", "2026-12-08", "reasons", webtext.Get("page.review.comment.flag.offensive"))),
+			htmlEscape(webtext.Format("page.review.comment.flag_meta", "count", "3", "reasons", webtext.Get("page.review.comment.flag.offensive"))),
 			htmlEscape(webtext.Format("page.review.comment.flag_note", "note", "<i>rude</i>")), htmlEscape(webtext.Get("page.review.comment.hidden")),
 			webtext.Get("page.review.comment.keep"), webtext.Get("page.review.comment.take_down"), `name="back" value="reported"`,
 			htmlEscape(webtext.Get("page.review.comment.flag_counts_one")),
@@ -677,10 +677,10 @@ func TestCommentPages(t *testing.T) {
 	t.Run("SV-COMMENT-14 the tab Comments is on every review page while comments are on, and on none while they are off [REQ-22][REQ-10]", func(t *testing.T) {
 		h, _ := commentReviewHarness(t, testutil.WithEnv(map[string]string{"PHOTOS_ENABLED": "1", "PLACES_ENABLED": "1"}))
 		c := reviewSession(t, h, owner)
-		tab := `<a href="/review/comments">` + webtext.Get("page.review.comment.tab") + `</a>`
+		tab := regexp.MustCompile(`<a href="/review/comments"( class="on" aria-current="page")?>` + webtext.Get("page.review.comment.tab") + `</a>`)
 		for _, p := range []string{"/review", "/review/suggestions", "/review/photos", "/review/flags", "/review/places", "/review/comments", "/review/comments?tab=reported"} {
 			res := h.Do("GET", p, "", nil, cookie(c))
-			if res.Status != 200 || !strings.Contains(string(res.Raw), tab) {
+			if res.Status != 200 || !tab.Match(res.Raw) {
 				t.Errorf("%s: %d, no Comments tab", p, res.Status)
 			}
 		}

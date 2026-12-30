@@ -154,7 +154,7 @@ func TestReviewSuggestionsPage(t *testing.T) {
 			t.Fatalf("%d %s", r.Status, body)
 		}
 		for _, want := range []string{
-			webtext.Get("page.review.suggestions.title"), "Covers: Public sculpture in Devon",
+			webtext.Get("page.review.suggestions.title"), "<dt>Covers</dt><dd>Public sculpture in Devon</dd>",
 			"https://example.org/sculpture-trail", "alice@example.org", "&lt;script&gt;alert(1)&lt;/script&gt; register",
 			webtext.Get("page.review.suggestions.set.accepted"), `href="/review"`,
 		} {

@@ -179,14 +179,7 @@ func (s *Server) reviewPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	page := web.BuildReviewPage(queue, kind, review.CSRF(s.Secret, sess.Cookie), q.Get("done"), recent, fixes)
-	if s.Cfg.PhotosEnabled {
-		used, err := photo.Used(r.Context(), s.DB.R)
-		if err != nil {
-			s.log.Error("photo space failed", "req", RequestID(r.Context()), "err", err.Error())
-		}
-		page.PhotoTabs = web.NewPhotoTabs(used, s.Cfg.PhotoBudgetMB)
-	}
-	page.PlacesTab = web.PlacesTab(s.Cfg.PlacesEnabled)
+	page.Photos, page.SpaceLow = s.Cfg.PhotosEnabled, s.photoSpaceLow(r.Context())
 	if s.Cfg.PlacesEnabled {
 		// new places past the rule of places.UnreviewedMax wait for the owner (decision I-92): said here too
 		if _, per, err := places.Held(r.Context(), s.DB.R); err != nil {
@@ -195,32 +188,19 @@ func (s *Server) reviewPage(w http.ResponseWriter, r *http.Request) {
 			page.PlacesHeld = webtext.Format("page.review.places_held", "n", strconv.Itoa(n), "max", strconv.Itoa(places.UnreviewedMax))
 		}
 	}
-	page.CommentsTab = web.CommentsTab(s.Cfg.CommentsEnabled)
 	if err := s.reviewExtras(r.Context(), &page, acc, kind == "" && after == nil); err != nil {
-		s.log.Error("review page: the photos, the comments or the counts are missing", "req", RequestID(r.Context()), "err", err.Error())
+		s.log.Error("review page: the photos or the comments are missing", "req", RequestID(r.Context()), "err", err.Error())
 	}
-	if err := page.ShowSenders(func(userID int64) (web.Sender, error) {
-		if userID == acc.UserID {
-			return web.Sender{You: true}, nil
-		}
-		h, err := places.HistoryOf(r.Context(), s.DB.R, s.Clock.Now(), userID)
-		return web.Sender{JoinedAt: h.JoinedAt, Reports: h.Reports}, err
-	}); err != nil {
-		s.log.Error("review page: who sent the visits is missing", "req", RequestID(r.Context()), "err", err.Error())
-	}
+	page.ShowWaiting(s.waiting(r.Context()))
+	page.ShowSenders(s.senderOf(r.Context(), acc.UserID))
 	web.RenderReview(w, page)
 }
 
 // reviewExtras puts on the queue page the photos and the comments that wait, each on its visit's card (first: its first
-// page, with every kind shown; decision I-90), and the counts of what waits on the other review pages. Each is read a
-// page at a time, as on its own page, so the work stays bounded.
+// page, with every kind shown; decision I-90). Each is read a page at a time, as on its own page, so the work stays bounded.
 func (s *Server) reviewExtras(ctx context.Context, page *web.ReviewPage, acc accounts.Account, first bool) error {
-	photos := first
-	n, err := notice.Count(ctx, s.DB.R, notice.State{}, notice.Kinds{Photos: s.Cfg.PhotosEnabled, Places: s.Cfg.PlacesEnabled, Comments: s.Cfg.CommentsEnabled})
-	if err != nil {
-		return err
-	}
-	if s.Cfg.PhotosEnabled && photos {
+	var err error
+	if s.Cfg.PhotosEnabled && first {
 		in := web.PhotoPageInput{CSRF: page.CSRF, Handle: s.handle, BudgetMB: s.Cfg.PhotoBudgetMB, Places: s.placeChecker(ctx)}
 		if in.Queue, in.Next, in.Pending, err = photo.Queue(ctx, s.DB, 0, photoPageSize); err != nil {
 			return err
@@ -246,8 +226,50 @@ func (s *Server) reviewExtras(ctx context.Context, page *web.ReviewPage, acc acc
 		}
 		page.AddComments(in)
 	}
-	page.ShowWaiting(web.Waiting{Suggestions: n.Suggestions, Photos: n.Photos, Flags: n.Flags, Places: n.Places, Comments: n.Comments + n.CommentFlags})
 	return nil
+}
+
+// waiting is what waits on each review page, for the bar of tabs on all of them. When the numbers cannot be read the tabs
+// are there without them.
+func (s *Server) waiting(ctx context.Context) web.Waiting {
+	w := web.Waiting{PhotosOn: s.Cfg.PhotosEnabled, PlacesOn: s.Cfg.PlacesEnabled, CommentsOn: s.Cfg.CommentsEnabled}
+	n, err := notice.Count(ctx, s.DB.R, notice.State{}, notice.Kinds{Photos: w.PhotosOn, Places: w.PlacesOn, Comments: w.CommentsOn})
+	if err != nil {
+		s.log.Error("review pages: the counts are missing", "req", RequestID(ctx), "err", err.Error())
+		return w
+	}
+	w.Reports, w.Suggestions, w.Photos, w.Flags, w.Places, w.Comments = n.Items, n.Suggestions, n.Photos, n.Flags, n.Places, n.Comments+n.CommentFlags
+	return w
+}
+
+// photoSpaceLow is the warning that photo space is nearly full, "" when it is not or photos are off.
+func (s *Server) photoSpaceLow(ctx context.Context) string {
+	if !s.Cfg.PhotosEnabled {
+		return ""
+	}
+	used, err := photo.Used(ctx, s.DB.R)
+	if err != nil {
+		s.log.Error("photo space failed", "req", RequestID(ctx), "err", err.Error())
+	}
+	_, low := web.SpaceLines(used, s.Cfg.PhotoBudgetMB)
+	return low
+}
+
+// senderOf is what a card says of the account a thing came from, each account asked for once.
+func (s *Server) senderOf(ctx context.Context, reviewer int64) func(userID int64) web.Sender {
+	seen := map[int64]web.Sender{reviewer: {You: true}}
+	return func(userID int64) web.Sender {
+		who, ok := seen[userID]
+		if !ok {
+			h, err := places.HistoryOf(ctx, s.DB.R, s.Clock.Now(), userID)
+			if err != nil {
+				s.log.Error("review pages: who sent it is missing", "req", RequestID(ctx), "err", err.Error())
+			}
+			who = web.Sender{JoinedAt: h.JoinedAt, Reports: h.Reports}
+			seen[userID] = who
+		}
+		return who
+	}
 }
 
 // sameOrigin is true when the request's Origin (or, without one, its Referer) is absent or PUBLIC_URL's origin.

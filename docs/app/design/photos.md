@@ -375,7 +375,7 @@ adds "and comments" to the heading and the first sentence.)
 
 ## 11. People in photos and other risks
 
-No automatic scanning. The photo review page shows this checklist above every photo (`page.review.photo.check_*`):
+No automatic scanning. The photo review page has this checklist above the photos, folded (`page.review.photo.check_*`; decision I-98):
 it shows this place; no face can be recognised, unless small and by chance, and never a child's; no number plate can
 be read; no home, garden or window is the subject; nothing sexual, violent, hateful, unlawful or advertising; it does
 not look copied (a watermark, a print, a screenshot). If it may show the abuse of a child: reject it with "breaks the

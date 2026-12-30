@@ -2,36 +2,11 @@ package web
 
 import (
 	"strconv"
-	"strings"
-
-	"interestingrocks/internal/hiding"
 
 	"interestingrocks/internal/placecheck"
 	"interestingrocks/internal/review"
 	"interestingrocks/internal/webtext"
 )
-
-// liveLines say who can see a waiting photo or comment (decision I-92) and what its open reports say. flagWords turns
-// a report's reason into words.
-func liveLines(shown, hidden bool, open hiding.Open, flagWords func(string) string) []string {
-	var lines []string
-	switch {
-	case hidden:
-		lines = append(lines, rt("live.hidden"))
-	case shown:
-		lines = append(lines, rt("live.shown"))
-	default:
-		lines = append(lines, rt("live.waiting"))
-	}
-	if open.Count > 0 {
-		words := make([]string, len(open.Reasons))
-		for i, r := range open.Reasons {
-			words[i] = flagWords(r)
-		}
-		lines = append(lines, webtext.Format(pluralKey("page.review.live.reports", open.Count), "n", strconv.Itoa(open.Count), "reasons", strings.Join(words, ", ")))
-	}
-	return lines
-}
 
 func pluralKey(key string, n int) string {
 	if n == 1 {

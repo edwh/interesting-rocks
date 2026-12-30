@@ -2,6 +2,7 @@ package web
 
 import (
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"unicode"
@@ -26,8 +27,8 @@ func TestPhotoPageWords(t *testing.T) {
 		if c.Alt != webtext.Format("page.review.photo.alt", "place", "Stone") {
 			t.Errorf("alt %q", c.Alt)
 		}
-		if want := webtext.Format("page.review.photo.visit", "outcome", webtext.Get("page.review.photo.outcome.not_found")); !contains(c.Lines, want) {
-			t.Errorf("no visit line %q in %q", want, c.Lines)
+		if want := (Fact{webtext.Get("page.review.fact.visit"), webtext.Get("page.review.photo.outcome.not_found")}); !slices.Contains(c.Facts, want) {
+			t.Errorf("no visit fact %q in %q", want, c.Facts)
 		}
 		if c.Reasons[0].Label != webtext.Get("page.review.photo.no_reason") || len(c.Reasons) != 1+len(photo.RejectReasons) {
 			t.Fatalf("reasons %+v", c.Reasons)
@@ -46,8 +47,8 @@ func TestPhotoPageWords(t *testing.T) {
 			t.Errorf("flag counts %q", flags.Counts)
 		}
 		want := webtext.Get("page.review.photo.flag.person") + ", " + webtext.Get("page.review.photo.flag.wrong_place")
-		if !strings.Contains(strings.Join(flags.Cards[0].Lines, "\n"), want) {
-			t.Errorf("flag reasons: %q", flags.Cards[0].Lines)
+		if !strings.Contains(strings.Join(flags.Cards[0].Notices, "\n"), want) {
+			t.Errorf("flag reasons: %q", flags.Cards[0].Notices)
 		}
 		if none := BuildPhotoPage(PhotoPageInput{Flags: true, Handle: handle}); none.Empty != webtext.Get("page.review.photo.flag_empty") ||
 			none.Counts != "0 reported photos waiting for a decision." {
@@ -59,8 +60,8 @@ func TestPhotoPageWords(t *testing.T) {
 				t.Errorf("%s: %q", code, got)
 			}
 		}
-		if one.RecentBody != webtext.Get("page.review.photo.recent_body") {
-			t.Errorf("recent body %q", one.RecentBody)
+		if one.Recent.Body != webtext.Get("page.review.photo.recent_body") {
+			t.Errorf("recent body %q", one.Recent.Body)
 		}
 	})
 
@@ -69,19 +70,10 @@ func TestPhotoPageWords(t *testing.T) {
 			t.Fatal("photo_words.go still holds words")
 		}
 		src, _ := os.ReadFile("review_photos.go")
-		for _, w := range []string{"waiting for review", "Choose a reason", "kept shown", "found it", "can be recognised"} {
+		for _, w := range []string{"waiting for review", "Choose a reason", "kept shown", "found it", "can be recognised", "Found it"} {
 			if strings.Contains(string(src), w) {
 				t.Errorf("review_photos.go holds the words %q", w)
 			}
 		}
 	})
-}
-
-func contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }

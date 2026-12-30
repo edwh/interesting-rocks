@@ -118,8 +118,7 @@ func (s *Server) reviewSuggestionsPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	page := web.BuildSuggestionsPage(items, status, more, q.Get("done"), review.CSRF(s.Secret, sess.Cookie))
-	page.PlacesTab = web.PlacesTab(s.Cfg.PlacesEnabled)
-	page.CommentsTab = web.CommentsTab(s.Cfg.CommentsEnabled)
+	page.Tabs = s.waiting(r.Context()).Tabs("/review/suggestions")
 	web.RenderSuggestions(w, page)
 }
 

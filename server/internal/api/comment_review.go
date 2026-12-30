@@ -8,7 +8,6 @@ import (
 
 	"interestingrocks/internal/accounts"
 	"interestingrocks/internal/comments"
-	"interestingrocks/internal/photo"
 	"interestingrocks/internal/placecheck"
 	"interestingrocks/internal/review"
 	"interestingrocks/internal/web"
@@ -166,7 +165,8 @@ func (s *Server) reviewCommentsPage(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	q := r.URL.Query()
-	in := web.CommentPageInput{Reported: q.Get("tab") == "reported", CSRF: review.CSRF(s.Secret, sess.Cookie), Done: q.Get("done"), Handle: s.handle, Places: s.placeChecker(r.Context())}
+	in := web.CommentPageInput{Reported: q.Get("tab") == "reported", CSRF: review.CSRF(s.Secret, sess.Cookie), Done: q.Get("done"), Handle: s.handle,
+		Sender: s.senderOf(ctx, acc.UserID), Places: s.placeChecker(ctx)}
 	var err error
 	if in.Reported {
 		in.Flagged, err = comments.Flags(ctx, s.DB, commentFlaggedListMax)
@@ -183,21 +183,14 @@ func (s *Server) reviewCommentsPage(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		in.Recent, err = comments.RecentDecisions(ctx, s.DB, s.Clock.Now(), acc.UserID)
 	}
-	var used int64
-	if err == nil && s.Cfg.PhotosEnabled {
-		used, err = photo.Used(ctx, s.DB.R)
-	}
 	if err != nil {
 		s.log.Error("comment review page failed", "req", RequestID(ctx), "err", err.Error())
 		web.Render(w, http.StatusInternalServerError, web.Page{Title: webtext.Get("page.review.comment.title")})
 		return
 	}
 	page := web.BuildCommentPage(in)
-	if s.Cfg.PhotosEnabled {
-		page.PhotoTabs = web.NewPhotoTabs(used, s.Cfg.PhotoBudgetMB)
-	}
-	page.PlacesTab = web.PlacesTab(s.Cfg.PlacesEnabled)
-	web.RenderCommentPage(w, page)
+	page.Tabs = s.waiting(ctx).Tabs("/review/comments")
+	web.RenderSentPage(w, page, web.ReviewPageCSP)
 }
 
 // reviewCommentDecideForm is the form of /review/comments: E51 by a form post, then back to the tab with the result.

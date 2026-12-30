@@ -106,6 +106,20 @@ func (c *Checker) find(id string) (placepages.Place, error) {
 	return p, err
 }
 
+// Layer is a layer of our own data by its key; its key alone when there is no data to ask or it has no such layer.
+func (c *Checker) Layer(key string) placepages.Layer {
+	if c != nil {
+		if f, ok := c.f.(interface {
+			LayerOf(ctx context.Context, key string) (placepages.Layer, bool)
+		}); ok {
+			if l, ok := f.LayerOf(c.ctx, key); ok {
+				return l
+			}
+		}
+	}
+	return placepages.Layer{Key: key, Name: key}
+}
+
 // Check is the place a phone named, as the reviewer is to see it. A nil checker has no database.
 func (c *Checker) Check(s Sent) Result {
 	r := Result{Name: s.Name, Layer: s.Layer, Src: s.Src, Pos: s.Pos, HasPos: s.HasPos, Warnings: []string{}, Sent: s}

@@ -2014,7 +2014,8 @@ at its Comments section; each row has Remove (`comment.remove_*`). With none: `c
 the server for news (at most once a minute).
 
 **Thank you for a correction** (decision I-97). When a correction the person sent is on the map, a note over the map says so the
-next time they open the app: "Thank you", the place, and "See it", which opens its card. It stays until it is closed or the place
+next time they open the app: "Thank you", the place, and "See it", which opens its card. It says "what you told us", not "your correction": most
+are an answer or a note in a visit log, and put nothing right (Edward, 30 December 2026: "these were logs rather than corrections?"). It stays until it is closed or the place
 is opened, and each correction is thanked for once. With several places it lists them, each opening its card. The website has a
 correction before the phone does, whose places come with a new version of the app: while this phone's own record does not have the
 change, the note says it is on the website and comes with the next update, with nothing to press but Close. The server is asked at
@@ -2023,10 +2024,10 @@ most once an hour, and only while a correction is waiting to be checked or to go
 | key (prefix `thanks.`) | text |
 |---|---|
 | `title` | Thank you |
-| `here` | Your correction to {place} is on the map now. |
-| `here_many` | Your corrections to these places are on the map now: |
-| `web` | Your correction to {place} is on the map on our website. This app will have it after its next update. |
-| `web_many` | Your corrections to these places are on the map on our website. This app will have them after its next update: |
+| `here` | What you told us about {place} is on the map now. |
+| `here_many` | What you told us about these places is on the map now: |
+| `web` | What you told us about {place} is on the map on our website. This app will have it after its next update. |
+| `web_many` | What you told us about these places is on the map on our website. This app will have it after its next update: |
 | `see` | See it |
 
 | key (prefix `report.`) | text |
@@ -2051,7 +2052,7 @@ most once an hour, and only while a correction is waiting to be checked or to go
 | `explain.checking` | The person who looks after the map still has to check the position, details or note before anyone else sees them. |
 | `explain.accepted` | Checked and accepted. Thank you. |
 | `explain.accepted_due` | Accepted. It goes on the map with the next daily update. |
-| `explain.accepted_live` | Your correction is on the map. Thank you. |
+| `explain.accepted_live` | What you told us is on the map. Thank you. |
 | `explain.partly` | Some of it was used, but not all. |
 | `explain.rejected` | The person who looks after the map didn't use this. Its counts still show on the place. |
 | `explain.withdrawn` | You withdrew this report, so it no longer counts. |
@@ -4273,6 +4274,9 @@ server.md's.
 | `page.review.fact.source` | Source |
 | `page.review.fact.joined` | Joined |
 | `page.review.fact.reports` | Reports sent |
+| `page.review.fact.credit` | Credit |
+| `page.review.fact.sent` | Sent |
+| `page.review.fact.visit` | Visit log |
 | `page.review.fact.user` | App user |
 | `page.review.fact.visited` | Visited |
 | `page.review.field.name` | Name |
@@ -4283,14 +4287,12 @@ server.md's.
 | `page.review.field.layer` | Layer |
 | `page.review.field.position` | Position |
 | `page.review.field.other` | Other |
-| `page.review.place_ref` | Place id: {id}. |
-| `page.review.place_ref_src` | Place id: {id}. Source: {src}. |
-| `page.review.check.none` | This server has no copy of the places data, so the name and pin are as the phone sent them. |
-| `page.review.check.unknown` | This place id is not in our data, so the name and pin are as the phone sent them. Check it before you accept. |
-| `page.review.check.name` | The phone called it "{name}", which is not its name in our data. |
-| `page.review.check.layer` | The phone put it under {layer}, but our data has it under {ours}. |
-| `page.review.check.pos` | The phone showed the pin {distance} m {direction} of where our data has it. |
-| `page.review.check.src` | The phone gave the source {src}, but our data has {ours}. |
+| `page.review.check.none` | Name and pin as the phone sent them: this server has no places data. |
+| `page.review.check.unknown` | Not in our data. Name and pin as the phone sent them. |
+| `page.review.check.name` | Phone's name for it: "{name}" |
+| `page.review.check.layer` | Phone's layer: {layer}. Ours: {ours}. |
+| `page.review.check.pos` | Phone's pin: {distance} m {direction} of ours |
+| `page.review.check.src` | Phone's source: {src}. Ours: {ours}. |
 | `page.review.agree` | {n} others say the same |
 | `page.review.fix` | {distance} m {direction} of the pin, ±{accuracy} m |
 | `page.review.fix_at` | At the pin, ±{accuracy} m |
@@ -4327,11 +4329,12 @@ server.md's.
 | `page.review.live.shown` | People can already see this. |
 | `page.review.live.waiting` | Only the sender can see this until you accept it. |
 | `page.review.live.hidden` | Hidden after a report. People will see it again if you accept it. |
+| `page.review.live.pill_shown` | Public |
+| `page.review.live.pill_waiting` | Only the sender sees it |
+| `page.review.live.pill_hidden` | Hidden |
 | `page.review.live.reports_one` | Reported once: {reasons}. |
 | `page.review.live.reports_other` | Reported {n} times: {reasons}. |
 | `page.review.visit.you` | You |
-| `page.review.visit.source.camera` | Taken with the camera in the app. |
-| `page.review.visit.source.library` | Chosen from the phone's photos. |
 | `page.review.visit.accept` | Accept |
 | `page.review.visit.accept_all` | Accept all |
 | `page.review.visit.details` | Details |
@@ -4357,8 +4360,8 @@ server.md's.
 | `page.review.decision.published` | published |
 | `page.review.decision.kept` | kept private |
 | `page.review.undo` | Undo |
-| `page.review.to_suggestions` | Data source suggestions |
-| `page.review.to_queue` | Reports waiting for review |
+| `page.review.to_suggestions` | Data sources |
+| `page.review.to_queue` | Reports |
 | `page.review.suggestions.title` | Data source suggestions |
 | `page.review.suggestions.empty` | No suggestions with this status. |
 | `page.review.suggestions.status.new` | New |
@@ -4366,35 +4369,31 @@ server.md's.
 | `page.review.suggestions.status.accepted` | Accepted |
 | `page.review.suggestions.status.declined` | Declined |
 | `page.review.suggestions.status.done` | Done |
-| `page.review.suggestions.meta` | Sent {day} by {author}. Status: {status}. |
-| `page.review.suggestions.covers` | Covers: {covers} |
-| `page.review.suggestions.url` | Address (not checked, not a link): {url} |
-| `page.review.suggestions.layer` | Layer: {layer} |
-| `page.review.suggestions.size` | Size: {size} |
-| `page.review.suggestions.format` | Format: {format}. Licence: {licence}. |
-| `page.review.suggestions.why` | Why: {why} |
-| `page.review.suggestions.runs_it` | The sender runs this source. |
-| `page.review.suggestions.contact` | The sender is happy to be emailed about it at {contact}. |
-| `page.review.suggestions.no_contact` | The sender did not ask to be contacted. |
-| `page.review.suggestions.gone` | The sender has deleted their account. |
+| `page.review.suggestions.covers` | Covers |
+| `page.review.suggestions.url` | Address (not checked) |
+| `page.review.suggestions.layer` | Layer |
+| `page.review.suggestions.size` | Size |
+| `page.review.suggestions.format` | Format |
+| `page.review.suggestions.licence` | Licence |
+| `page.review.suggestions.runs_it` | The sender runs this source |
+| `page.review.suggestions.contact` | Contact |
+| `page.review.suggestions.no_contact` | Not wanted |
+| `page.review.suggestions.gone` | The sender has deleted their account |
 | `page.review.suggestions.set.seen` | Mark seen |
 | `page.review.suggestions.set.accepted` | Accept |
 | `page.review.suggestions.set.declined` | Decline |
 | `page.review.suggestions.set.done` | Mark done |
 | `page.review.suggestions.error` | That suggestion is no longer here. |
-| `page.review.photo.title` | Photos waiting for review |
+| `page.review.photo.title` | Photos |
 | `page.review.photo.to_photos` | Photos |
 | `page.review.photo.to_flags` | Reported photos |
 | `page.review.photo.empty` | No photos are waiting. |
-| `page.review.photo.meta` | Sent {created} by {author} for {place}, taken {day}, {source}. |
-| `page.review.photo.source.camera` | with the camera in the app |
-| `page.review.photo.source.library` | chosen from the phone |
-| `page.review.photo.credit` | Credit: {credit} |
-| `page.review.photo.visit` | Visit log: {outcome}. |
-| `page.review.photo.no_visit` | It came without a visit log. |
-| `page.review.photo.pos_phone` | Taken {distance} m {direction} of the pin, going by the phone's position (accurate to {accuracy} m). |
-| `page.review.photo.pos_file` | Taken {distance} m {direction} of the pin, going by the position saved in the photo. |
-| `page.review.photo.pos_none` | No position came with it. |
+| `page.review.photo.meta` | Sent {created} by {author} for {place}, taken {day}. |
+| `page.review.photo.source.camera` | The app's camera |
+| `page.review.photo.source.library` | The phone's photos |
+| `page.review.photo.no_visit` | None |
+| `page.review.photo.pos_file` | {distance} m {direction} of the pin, from the photo file |
+| `page.review.photo.pos_none` | Not sent |
 | `page.review.photo.check_head` | Before you accept |
 | `page.review.photo.check_place` | It shows this place. |
 | `page.review.photo.check_faces` | No one's face can be recognised, unless it is small and there by chance, and never a child's. |
@@ -4406,8 +4405,8 @@ server.md's.
 | `page.review.photo.accept` | Accept |
 | `page.review.photo.reject` | Do not use |
 | `page.review.photo.reason` | Why not |
-| `page.review.photo.flag_meta` | Reported by {count} phones, most recently on {day}: {reasons}. |
-| `page.review.photo.flag_note` | Note with a report: {note} |
+| `page.review.photo.flag_meta` | Reported by {count}: {reasons} |
+| `page.review.photo.flag_note` | "{note}" |
 | `page.review.photo.keep` | Keep it shown |
 | `page.review.photo.take_down` | Take it down |
 | `page.review.photo.hidden` | Hidden until you decide: three accounts reported it. |
@@ -4420,6 +4419,7 @@ server.md's.
 | `page.review.photo.flag_empty` | No reported photos are waiting. |
 | `page.review.photo.alt` | The photo sent for {place} |
 | `page.review.photo.kind` | Photo |
+| `page.review.photo.taken` | Taken |
 | `page.review.photo.decision.kept` | kept shown |
 | `page.review.photo.recent_body` | You can undo an accept or a keep for 24 hours. A photo you did not use or took down cannot be brought back: its files are gone. |
 | `page.review.photo.undone` | Undone. |
@@ -4428,7 +4428,7 @@ server.md's.
 | `page.review.photo.error.bad_decision` | That choice does not apply to this photo. |
 | `page.review.photo.error.bad_reason` | Choose why the photo is not used, then press the button again. |
 | `page.review.photo.error.cannot_undo` | That decision can no longer be undone: only an accept or a keep can, for 24 hours. |
-| `page.review.photo.no_reason` | Choose a reason |
+| `page.review.photo.no_reason` | Why? |
 | `page.review.photo.flag.person` | a person can be recognised |
 | `page.review.photo.flag.offensive` | offensive or unpleasant |
 | `page.review.photo.flag.unlawful` | may be unlawful |
@@ -4436,47 +4436,37 @@ server.md's.
 | `page.review.photo.flag.copy` | someone else's photo |
 | `page.review.photo.flag.wrong_place` | not this place |
 | `page.review.photo.flag.other` | something else |
-| `page.review.photo.outcome.found` | found it |
-| `page.review.photo.outcome.not_found` | did not find it |
-| `page.review.photo.outcome.not_looked` | did not look for it |
+| `page.review.photo.outcome.found` | Found it |
+| `page.review.photo.outcome.not_found` | Didn't find it |
+| `page.review.photo.outcome.not_looked` | Didn't look for it |
 | `page.review.place.tab` | New places |
-| `page.review.place.title` | New places to check |
+| `page.review.place.title` | New places |
 | `page.review.place.waiting` | Waiting |
 | `page.review.place.accepted_tab` | Accepted |
 | `page.review.place.empty` | No new places are waiting. |
 | `page.review.place.counts` | {n} waiting to be checked. |
-| `page.review.place.meta` | Seen {day}, sent {created} by {author}. |
-| `page.review.place.history` | {author}: {accepted} accepted, {rejected} not accepted, {pending} waiting; {reports} reports; account {days} days old. |
-| `page.review.place.layer` | Layer chosen: {layer} |
-| `page.review.place.layer_unsure` | Layer: not sure |
-| `page.review.place.pos_gps` | Where the phone stood, accurate to {accuracy} m: {lat}, {lon}. |
-| `page.review.place.pos_map` | Chosen on the map: {lat}, {lon}. |
-| `page.review.place.fix` | The phone was {distance} m {direction} of it, accurate to {accuracy} m. |
-| `page.review.place.near_head` | On the map nearby, as the phone showed it (data {version}) |
-| `page.review.place.near_row` | {name} ({layer}), {distance} m {direction} |
-| `page.review.place.near_none` | The phone showed nothing on the map within 150 m. |
-| `page.review.place.others_head` | Other places sent nearby |
-| `page.review.place.others_row` | {name} ({layer}), {distance} m {direction}, {state}, from {author} |
-| `page.review.place.note` | Note: {text} |
-| `page.review.place.live.on_map` | Already on the map for everyone. |
-| `page.review.place.live.goes` | Goes on the map for everyone with the next update, unless you refuse it. |
+| `page.review.place.history` | {accepted} accepted, {rejected} not accepted, {pending} waiting |
+| `page.review.place.layer_unsure` | The sender was not sure of the layer. Choose one to accept it. |
+| `page.review.place.near_head` | Within 150 m |
+| `page.review.place.near_none` | Nothing else within 150 m |
+| `page.review.place.live.on_map` | People can already see this on the map. |
+| `page.review.place.live.pill_on_map` | On the map |
+| `page.review.place.live.pill_goes` | Goes on with the next update |
+| `page.review.place.live.pill_waits` | Waits for you |
 | `page.review.place.live.held` | Waits for you: this person has sent more than {n} places that aren't on the map yet and haven't been checked. |
 | `page.review.place.held_account` | {author} has sent more than {max} places that aren't on the map yet: {n} of them wait for you before they go on it. |
 | `page.review.places_held` | {n} new places wait for you, because their senders sent more than {max} each. |
-| `page.review.place.live.waits` | Waits for you: sent under the old rules, or without a layer. |
-| `page.review.place.note_first_rules` | Sent under the first rules, which said the note would not be published: write the description yourself. |
+| `page.review.place.note_first_rules` | This person was told their note wouldn't be published. Write the description yourself. |
 | `page.review.place.field_name` | Name |
 | `page.review.place.field_layer` | Layer |
 | `page.review.place.field_lat` | Latitude |
 | `page.review.place.field_lon` | Longitude |
-| `page.review.place.field_about` | Description for the map (the sender's note, which you can edit; leave it empty for no description) |
+| `page.review.place.field_about` | Description |
 | `page.review.place.accept` | Accept |
 | `page.review.place.reject` | Do not accept |
 | `page.review.place.reason` | Reason |
 | `page.review.place.take_down` | Take off the map |
 | `page.review.place.undo` | Undo |
-| `page.review.place.exported` | Accepted {day}; published in export {batch}. |
-| `page.review.place.not_exported` | Accepted {day}; not exported yet. |
 | `page.review.place.err_layer` | Choose a layer before accepting. |
 | `page.review.place.err_far` | That position is more than 5 km from where it was sent. |
 | `page.review.place.err_outside` | That position is outside the map's area. |
@@ -4487,17 +4477,22 @@ server.md's.
 | `page.review.place.err_about` | The description must be at most 1,000 characters, on one line. |
 | `page.review.place.err_choice` | That choice does not apply to this place. |
 | `page.review.place.undone` | Undone. The place is waiting again. |
-| `page.review.place.no_reason` | Choose a reason |
+| `page.review.place.no_reason` | Why? |
 | `page.review.place.accepted_empty` | No accepted places to show. |
 | `page.review.place.released` | Its sender removed it from their list or deleted their account: nothing links it to anyone now. |
-| `page.review.place.near_row_far` | {name} ({layer}), {distance} m away |
-| `page.review.place.layer_none` | not sure |
-| `page.review.place.state_pending` | waiting |
-| `page.review.place.state_accepted` | accepted |
+| `page.review.place.layer_none` | Layer not known |
+| `page.review.place.state_pending` | Waiting |
+| `page.review.place.state_accepted` | Accepted |
 | `page.review.place.kind` | New place |
-| `page.review.place.about` | Description: {text} |
+| `page.review.place.seen` | Seen |
+| `page.review.place.spot` | Position |
+| `page.review.place.spot_now` | Moved to |
+| `page.review.place.data` | Data version |
+| `page.review.place.sent_places` | Places sent |
+| `page.review.place.edit` | Change it before accepting |
+| `page.review.place.no_layer` | Choose a layer |
 | `page.review.comment.tab` | Comments |
-| `page.review.comment.title` | Comments to check |
+| `page.review.comment.title` | Comments |
 | `page.review.comment.waiting` | Waiting |
 | `page.review.comment.reported_tab` | Reported |
 | `page.review.comment.empty` | No comments are waiting. |
@@ -4507,7 +4502,6 @@ server.md's.
 | `page.review.comment.flag_counts_one` | 1 reported comment waiting for a decision. |
 | `page.review.comment.flag_counts_other` | {n} reported comments waiting for a decision. |
 | `page.review.comment.meta` | Written {day}, sent {created} by {author}, on {place}. |
-| `page.review.comment.credit` | Credit: {credit} |
 | `page.review.comment.check_head` | Before you accept |
 | `page.review.comment.check_place` | It is about this place. |
 | `page.review.comment.check_people` | It gives no one's name, address or other personal details. |
@@ -4517,13 +4511,14 @@ server.md's.
 | `page.review.comment.accept` | Accept |
 | `page.review.comment.reject` | Do not use |
 | `page.review.comment.reason` | Why not |
-| `page.review.comment.no_reason` | Choose a reason |
-| `page.review.comment.flag_meta` | Reported by {count} phones, most recently on {day}: {reasons}. |
-| `page.review.comment.flag_note` | Note with a report: {note} |
+| `page.review.comment.no_reason` | Why? |
+| `page.review.comment.flag_meta` | Reported by {count}: {reasons} |
+| `page.review.comment.flag_note` | "{note}" |
 | `page.review.comment.keep` | Keep it shown |
 | `page.review.comment.take_down` | Take it down |
 | `page.review.comment.hidden` | Hidden until you decide: three accounts reported it. |
 | `page.review.comment.kind` | Comment |
+| `page.review.comment.written` | Written |
 | `page.review.comment.decision.kept` | kept shown |
 | `page.review.comment.recent_body` | You can undo an accept, a keep or a decision not to use it for 24 hours, but not a take-down. |
 | `page.review.comment.undone` | Undone. |
@@ -4605,8 +4600,12 @@ server.md's.
 | `list.partial` | Showing the {n} places nearest the middle of the map. |
 | `card.seen.osm_link` | see the map entry |
 
+Every review page has the same bar of tabs and the same card (decision I-98): the layer, the name, "View" with the place's page in a
+pop-up, one line of icons (who, when, where, who can see it), what is out of the ordinary, the thing itself, the buttons, and the rest
+under `visit.details`. Words on a card are labels and values (`fact.*`), not sentences.
+
 The visit words (decision I-90): `page.review.visit.*` are the one card of a visit on the review page. Who visited, when and, from a
-report, where the phone was stand once in a line of icons, so each thing on the card leaves out its own line that says the same; a photo then says only how it was taken (`source.*`). `accept` (the
+report, where the phone was stand once in a line of icons, so each thing on the card leaves out its own line that says the same; who can see a photo or comment is a coloured mark beside it (`live.pill_*`). `accept` (the
 word the photo and comment pages already use) accepts everything on the card; there is no button that refuses it all,
 since a refusal is told to the sender with its reason. A change is drawn as the old value, an
 arrow and the new one (`change.*`, decision I-96), everything else is under `details`; with more than one thing `each` folds away each thing's own form, where it can be refused with its real reason; `some` and `none` are the
