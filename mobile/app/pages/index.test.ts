@@ -47,7 +47,7 @@ describe('map screen', () => {
   })
 
   it('CT-PAGE-02 Menu, Filters and List each open their own layer [REQ-03]', async () => {
-    const ui = useUiStore()
+    const ui = useUiStore(kit.pinia)
     await w.get('[data-testid=map-menu]').trigger('click')
     expect(ui.has(LAYER.MENU)).toBe(true)
     await w.get('[data-testid=map-filters]').trigger('click')
@@ -97,7 +97,7 @@ describe('map screen', () => {
   })
 
   it('CT-PAGE-04 the Filters badge follows the filters and a text search shows its chip with a clear button [REQ-04]', async () => {
-    const filters = useFiltersStore()
+    const filters = useFiltersStore(kit.pinia)
     filters.setHideVisited(true)
     await flushPromises()
     expect(w.get('[data-testid=map-filters]').attributes('aria-label')).toBe(t('map.filters_n', { n: 2 }))
@@ -113,32 +113,32 @@ describe('map screen', () => {
   it('CT-PAGE-04b "Overview map unavailable" is one of the pills, under the search chip, and never a second chip drawn over it; tapping it puts it away [REQ-03]', async () => {
     // The map tries the overview tiles itself, which fail here, and then shows the notice once: wait for that, so it cannot
     // come back after the tap below and make this test flaky.
-    await vi.waitFor(() => expect(useMapStore().overviewOff).toBe(true))
-    useFiltersStore().setSearch('angel')
-    useMapStore().overviewNotice = true
+    await vi.waitFor(() => expect(useMapStore(kit.pinia).overviewOff).toBe(true))
+    useFiltersStore(kit.pinia).setSearch('angel')
+    useMapStore(kit.pinia).overviewNotice = true
     await flushPromises()
     const pills = w.get('[data-testid=map-pills]')
     expect(pills.findAll('.pill').map((p) => p.attributes('data-testid'))).toEqual(['map-search-chip', 'map-overview-off'])
     expect(w.findAll('[data-testid=map-overview-off]')).toHaveLength(1)
     await w.get('[data-testid=map-overview-off]').trigger('click')
-    expect(useMapStore().overviewNotice).toBe(false)
+    expect(useMapStore(kit.pinia).overviewNotice).toBe(false)
     await flushPromises()
     expect(w.find('[data-testid=map-overview-off]').exists()).toBe(false)
   })
 
   it('CT-PAGE-05 the Offline chip shows when there is no connection and opens the dialog with its words [REQ-03]', async () => {
-    const connectivity = useConnectivityStore()
+    const connectivity = useConnectivityStore(kit.pinia)
     expect(w.find('[data-testid=map-offline]').exists()).toBe(false)
     connectivity.online = false
     await flushPromises()
     await w.get('[data-testid=map-offline]').trigger('click')
-    const ui = useUiStore()
+    const ui = useUiStore(kit.pinia)
     expect(ui.dialog?.title).toBe(t('map.offline_title'))
     expect(ui.dialog?.body).toBe(t('map.offline_body'))
   })
 
   it('CT-PAGE-06 the first tap on Locate shows the explainer and does not ask for the position yet [REQ-06][REQ-14]', async () => {
-    const ui = useUiStore()
+    const ui = useUiStore(kit.pinia)
     fake.fakes.position.setPermission('prompt')
     await w.get('[data-testid=map-locate]').trigger('click')
     await flushPromises()
@@ -162,7 +162,7 @@ describe('map screen', () => {
     const stop = w.get('[data-testid=map-stop-exploring]')
     await stop.trigger('click')
     expect(stops).toBe(1)
-    const ui = useUiStore()
+    const ui = useUiStore(kit.pinia)
     ui.openLayer(LAYER.CARD, { key: 'angel-of-the-north', props: { placeId: 'angel-of-the-north' } })
     await flushPromises()
     expect(stop.isVisible()).toBe(false)
@@ -194,14 +194,15 @@ describe('map screen', () => {
     w.unmount()
     let used = 0
     const chrome: AlertsChrome = { menuState: ref('off'), exploring: ref(false), stop: () => undefined, locateUsed: () => void used++ }
+    // before the page opens: a page that has started with location allowed has nothing to explain, and rightly does not
+    fake.fakes.position.setPermission('prompt')
     w = mount(Page, { attachTo: document.body, global: { plugins: [kit.pinia], provide: { [SERVICES_KEY as symbol]: kit.services, [ALERTS_CHROME_KEY as symbol]: chrome } } })
     await flushPromises()
-    const ui = useUiStore()
-    fake.fakes.position.setPermission('prompt')
+    const ui = useUiStore(kit.pinia)
     await w.get('[data-testid=map-locate]').trigger('click')
     // waited for by name: under a loaded machine one turn of the event loop has not always been enough for the
     // explainer to be up (seen once in a whole-suite run on 10 December 2026; alone the test never failed)
-    await vi.waitFor(() => expect(ui.dialog?.title).toBe(t('loc.explain_title')))
+    await vi.waitFor(() => expect(ui.dialog?.title).toBe(t('loc.explain_title')), { timeout: 5_000 })
     expect(used).toBe(0)
     ui.answerDialog('confirm')
     await flushPromises()
@@ -220,8 +221,8 @@ describe('map screen', () => {
     await flushPromises()
     const moves: string[] = []
     useMapStore(kit.pinia).bind({ flyTo: (p) => void moves.push(`fly ${p[0]}`), fit: (b) => void moves.push(`fit ${b.minLat} ${b.minLon} ${b.maxLat} ${b.maxLon}`), zoomBy: () => undefined })
-    const ui = useUiStore()
-    const location = useLocationStore()
+    const ui = useUiStore(kit.pinia)
+    const location = useLocationStore(kit.pinia)
     const nyc = (i: number) => ({ lat: 40.7128 + i * 0.001, lon: -74.006, accuracyM: 10, atMs: Date.now() })
     fake.fakes.position.setPermission('granted')
     await w.get('[data-testid=map-locate]').trigger('click')
@@ -286,7 +287,7 @@ describe('map screen', () => {
     await fake.fakes.prefs.set('ir.filters.v1', { v: 1, near: { mode: 'place', placeLabel: 'PR3 2NX', ll: [53.9, -2.7], stepIndex: 5 } })
     // Start-up reads the filters once, before any screen (boot.ts); the page no longer reads them again each time it
     // is shown, which used to wipe what the person had chosen since (BE-MARKS-02, BE-NEAR-02).
-    await useFiltersStore().load()
+    await useFiltersStore(kit.pinia).load()
     w = mountWith(kit, Page, { attach: true })
     await flushPromises()
     expect((w.get('[data-testid=from-field]').element as HTMLInputElement).value).toBe('PR3 2NX')

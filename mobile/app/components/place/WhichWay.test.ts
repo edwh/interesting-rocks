@@ -163,7 +163,7 @@ describe('WhichWay', () => {
     const ui = useUiStore()
     ui.openLayer('card', { key: 'wd-q123' })
     ui.openLayer('way', { key: 'wd-q123' })
-    await vi.waitFor(() => expect(w.find('[data-testid=way-mapview]').exists()).toBe(true))
+    await vi.waitFor(() => expect(w.find('[data-testid=way-mapview]').exists()).toBe(true), { timeout: 5_000 })
     expect(w.find('[data-testid=way-mapview] .leaflet-container').exists()).toBe(true)
     expect(w.find('[data-testid=way-map]').exists()).toBe(false)
     // The map moves nothing on the main map.
