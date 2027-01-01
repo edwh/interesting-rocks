@@ -270,7 +270,8 @@ def base_tile(job):
     if z == 12:
         b = draw(gather(12, x, y, 2))
     else:
-        b = draw(gather(z, x, y, 0), least=600 if z > 9 else 1500)
+        # Seen at most at twice this size, where a pixel is 4 to 8 steps: half a pixel is the finest worth keeping.
+        b = draw(gather(z, x, y, 0), line=3, area=5, least=3000)
     return job, gzip.compress(b, 9) if b else None
 
 

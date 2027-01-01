@@ -1,0 +1,14 @@
+{
+ "version": "20270101",
+ "pieceBytes": 1048576,
+ "base": {
+  "bytes": 232083149,
+  "pieces": 222,
+  "sha256": "6d6a9278b946a64d94e079817f4c5f0bb0c365779e5e9b61d1bd2caf940223b1"
+ },
+ "detail": {
+  "bytes": 148508448,
+  "pieces": 142,
+  "sha256": "2493e568db978ad7fdc7a71f82a4372f8180880584e52ad03b3ad0900abb6a91"
+ }
+}

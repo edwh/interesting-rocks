@@ -108,7 +108,6 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
         IR_BUNDLED_DATA: perf ? fullData : join(fixtureRoot, 'v1'),
         IR_SERVER_URL: `http://127.0.0.1:${ports.web}`,
         IR_DATA_URL: `http://127.0.0.1:${ports.web}/__data__/`,
-        IR_TILE_URL: '',
         // The owner's contact, as the release build is given it (scripts/app/release-aab.sh): the report of a photo, the
         // rules and the privacy notice show it; without it they show the placeholder {contact}.
         OWNER_CONTACT_EMAIL: OWNER_CONTACT,

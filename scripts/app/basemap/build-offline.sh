@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Makes the offline map from nothing: fetches OpenStreetMap's data and a Protomaps daily build, and runs build-offline.py.
-# About 20 minutes with 10 processors, 8 GB of memory and 12 GB of disk. Nothing is fetched twice: delete WORK/src to start again.
+# About half an hour with 10 processors, 8 GB of memory and 12 GB of disk. Nothing is fetched twice: delete WORK/src to start again.
 #
 #   scripts/app/basemap/build-offline.sh YYYYMMDD PLACES.db WORK [OUT]
 #
