@@ -89,7 +89,18 @@ export async function makeOfflineLayer(map: OpenMap, words: Words): Promise<L.La
     // Sharper than this cannot be seen, and costs an old phone a lot of memory.
     devicePixelRatio: Math.min(globalThis.devicePixelRatio || 1, 2),
     ...offlineStyle(pm, words),
-  }) as unknown as L.Layer & { views: Map<string, { tileCache: { source: TileSource } }> }
+  }) as unknown as L.Layer & {
+    views: Map<string, { tileCache: { source: TileSource } }>
+    renderTile: (coords: unknown, element: HTMLCanvasElement, ...rest: unknown[]) => Promise<void>
+  }
+  // A canvas is drawn by the graphics processor unless it is asked for this way first. In an Android WebView that is the
+  // app's own drawing thread, and a screen of town streets, all at once after a jump, held it for seconds: the app was
+  // reported as not responding (1 January 2027, on the emulator). So the page's process draws, and hands over pictures.
+  const render = layer.renderTile.bind(layer)
+  layer.renderTile = (coords, element, ...rest) => {
+    element.getContext('2d', { willReadFrequently: true })
+    return render(coords, element, ...rest)
+  }
   for (const [name, zoom] of [['base', BASE_ZOOM], ['detail', DETAIL_ZOOM]] as const) {
     const cache = layer.views.get(name)?.tileCache
     if (cache === undefined) throw new Error('the map renderer has changed: it has no tile cache')
