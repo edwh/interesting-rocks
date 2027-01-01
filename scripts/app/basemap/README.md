@@ -6,7 +6,7 @@ Two: the **offline map** the app draws (below), and the small **overview map** t
 
 All of Great Britain and Northern Ireland, and about 5 km round every place outside them (decision I-99). It is too big
 for git. `offline-map.json` pins its version, sizes and hashes, and `make data-offline-map` puts that map into
-`mobile/public/offline-map/`, from the app's data address or from `OFFLINE_MAP_FROM`, and checks every byte.
+`mobile/public/offline-map/`, from https://interesting-rocks.org/offline-map/ or from `OFFLINE_MAP_FROM`, and checks every byte.
 
 | Archive | Zoom | Holds |
 |---|---|---|
@@ -18,7 +18,7 @@ Both are PMTiles cut into pieces of 1 MB (`NAME-000.mappart` and so on), with `m
 To make it again: `scripts/app/basemap/build-offline.sh YYYYMMDD PLACES.db WORK`, with a Protomaps build from the last few
 days and the places database of the release (buildings are kept near its places only, and the outline follows them). Then
 `node scripts/app/basemap/offline-map.mjs --pin`, look at the map at zoom 17 and 18 in the country and in a town, and commit
-the pin. Put the pieces on the server under `data/offline-map/VERSION/` before an iPhone build, which fetches them from there.
+the pin. Put the pieces on the server in `/var/www/interesting-rocks/offline-map/VERSION/` before an iPhone build, which fetches them from there.
 
 **Credit.** The data is OpenStreetMap's, under the Open Database Licence 1.0: `© OpenStreetMap contributors` is always on the
 map. The layout is Protomaps' basemap. Woods and towns at the far zooms come from ESA WorldCover 2020 (CC BY 4.0), by way

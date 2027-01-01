@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Puts the offline map into the app and checks it. The map is about 300 MB, too big for git, so the repository holds
-// only its pin (offline-map.json: version, sizes and hashes). The pieces come from the folder of the app's data address,
-// or from OFFLINE_MAP_FROM (a folder or an address), unless the right ones are already there.
+// only its pin (offline-map.json: version, sizes and hashes). The pieces come from the website's
+// offline-map folder, or from OFFLINE_MAP_FROM (a folder or an address), unless the right ones are already there.
 //
 //   node scripts/app/basemap/offline-map.mjs           fetch if needed, then check every byte
 //   node scripts/app/basemap/offline-map.mjs --pin     write the pin from the map that build-offline.sh just made
@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const PIN = path.join(HERE, 'offline-map.json')
 const OUT = path.join(HERE, '..', '..', '..', 'mobile', 'public', 'offline-map')
-const FROM = 'https://interesting-rocks.org/data/offline-map/'
+const FROM = 'https://interesting-rocks.org/offline-map/'
 
 export const pieceName = (archive, n) => `${archive}-${String(n).padStart(3, '0')}.mappart`
 export const fileNames = (pin) => ['map.json', ...['base', 'detail'].flatMap((a) => Array.from({ length: pin[a].pieces }, (_, n) => pieceName(a, n)))]

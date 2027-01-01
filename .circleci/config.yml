@@ -121,7 +121,7 @@ jobs:
           command: |
             if [ -n "<< pipeline.parameters.ios_data >>" ]; then
               node --disable-warning=ExperimentalWarning scripts/app/release-data.mjs fetch "<< pipeline.parameters.ios_data >>"
-              make data-basemap
+              make data-basemap data-offline-map
             else
               make data
             fi
@@ -134,7 +134,7 @@ jobs:
                 command: node --disable-warning=ExperimentalWarning scripts/app/release-data.mjs check
       - persist_to_workspace:
           root: .
-          paths: [build/app-data/data, mobile/public/data/snapshot, mobile/public/basemap]
+          paths: [build/app-data/data, mobile/public/data/snapshot, mobile/public/basemap, mobile/public/offline-map]
 
   # The two web builds the iPhone app carries, made on Linux so the Mac's minutes go to Xcode only: the release build
   # (the live server and data address, the owner's values) and the simulator's (the same, without a server address, so
@@ -161,7 +161,7 @@ jobs:
             # grep -c reads to the end, so cat is never cut off (a grep -q in a pipe fails it under pipefail)
             cat .output-ios/public/_nuxt/*.js | grep -c -F "$IR_SERVER_URL" > /dev/null || { echo "the release build lacks $IR_SERVER_URL"; exit 1; }
             ! grep -q -E 'run by \{owner\}|\{(mailer|delete_url|log_days)\}' .output-ios/public/_nuxt/*.js || { echo "a privacy notice placeholder is left"; exit 1; }
-            test -f .output-ios/public/data/snapshot/manifest.json && test -f .output-ios/public/basemap/overview.pmtiles
+            test -f .output-ios/public/data/snapshot/manifest.json && test -f .output-ios/public/basemap/overview.pmtiles && test -f .output-ios/public/offline-map/map.json
             # adverts (decision I-38): with them, the iPhone's own banner unit and none of Google's sample ids; without, no AdMob id at all
             if [ "$IR_IOS_ADS" = 1 ]; then
               cat .output-ios/public/_nuxt/*.js | grep -c -F "$IR_ADMOB_IOS_BANNER_ID" > /dev/null || { echo "the release build with adverts lacks the iPhone's banner unit"; exit 1; }
