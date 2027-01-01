@@ -2,7 +2,8 @@ import type { AddressKey, AddressOverrides, BuildKind, ConfigSource, RuntimeConf
 import { checkAddress } from './urls'
 import type { AddressRefusal } from './urls'
 
-export const DEFAULT_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+/** None: the map is in the app (decision I-99). An address here, or in IR_TILE_URL, puts online tiles over it again. */
+export const DEFAULT_TILE_URL = ''
 /** The project's website; its map is at /map/ (links/parse.ts). The photo address is a separate setting. */
 export const DEFAULT_WEBSITE_URL = 'https://interesting-rocks.org/'
 

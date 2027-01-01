@@ -52,7 +52,7 @@ android {
     // bundled snapshot is streamed once by the installer (it needs no inflate). The Android Gradle plugin itself
     // unzips an asset named *.gz and drops the suffix, so the snapshot is in the APK as .db and .pts.
     androidResources {
-        noCompress += ['pmtiles', 'db', 'pts', 'gz']
+        noCompress += ['pmtiles', 'mappart', 'db', 'pts', 'gz']
     }
     // Release signing is given by the properties file named in IR_UPLOAD_PROPERTIES (storeFile, storePassword,
     // keyAlias, keyPassword); no value is ever in the repository. With the variable unset the release is unsigned.

@@ -44,7 +44,7 @@ function unhide(): void {
 // "Advertising choices" (decision I-38): Google's form, offered when its consent kit says the choice must be changeable.
 const net = useAdNetworkStore()
 const ui = useUiStore()
-const { log } = useServices()
+const { log, config } = useServices()
 function adChoices(): void {
   net.showChoices().catch((e: unknown) => {
     log.warn('ads', 'the advertising choices could not be opened', { error: e instanceof Error ? e.message : String(e) })
@@ -59,6 +59,7 @@ function adChoices(): void {
     :summaries="{ alerts: alertsSub(chrome.menuState.value), account: accountSummary, data: dataSummary }"
     :ad-choices="net.choicesOffered"
     :hidden-people="hiddenPeople"
+    :online-map="config.tileUrl !== ''"
     :email="account.email"
     @change="change"
     @unhide="unhide"

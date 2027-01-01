@@ -131,6 +131,9 @@ grep -q 'base/assets/public/data/snapshot/manifest.json' <<< "$LIST" || bad "the
 grep -q 'base/assets/public/data/snapshot/places-.*\.db' <<< "$LIST" || bad "the bundle has no database"
 grep -q 'base/assets/public/data/snapshot/places-.*\.pts' <<< "$LIST" || bad "the bundle has no points file"
 grep -q 'base/assets/public/basemap/overview.pmtiles' <<< "$LIST" || bad "the bundle has no overview map"
+grep -q 'base/assets/public/offline-map/map.json' <<< "$LIST" || bad "the bundle has no offline map"
+# Google Play takes at most 500 MB in the base module, as people download it. The bundle is a little bigger than that.
+[ "$(stat -c %s "$AAB")" -lt 480000000 ] || bad "the bundle is over 480 MB, too near Google Play's limit of 500 MB"
 
 ls -l "$AAB" "$APK"
 # The owner's rule (29 December 2026): the counts of places we state are updated when they are 1% out. The stores' pages change

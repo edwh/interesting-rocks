@@ -8,17 +8,20 @@ NODE_DATA := node --disable-warning=ExperimentalWarning
 DATA_SNAPSHOT := mobile/public/data/snapshot
 DATA_FIXTURE_OUT := build/fixture-data
 
-.PHONY: data data-basemap data-fixture data-check data-verify
+.PHONY: data data-basemap data-offline-map data-fixture data-check data-verify
 
 data: ## build the real data into the app's snapshot folder and copy the overview basemap
 	$(call banner,data: build the snapshot)
 	$(NODE_DATA) scripts/app/build-app-db.mjs --bundle $(DATA_SNAPSHOT)
-	$(MAKE) --no-print-directory data-basemap
+	$(MAKE) --no-print-directory data-basemap data-offline-map
 
 data-basemap: ## check the committed overview basemap and copy it to mobile/public/basemap/overview.pmtiles
 	node scripts/app/basemap/check.mjs
 	mkdir -p mobile/public/basemap
 	cp scripts/app/basemap/gb-ni-z9-*.pmtiles mobile/public/basemap/overview.pmtiles
+
+data-offline-map: ## put the pinned offline map into mobile/public/offline-map (fetched unless it is there) and check it
+	node scripts/app/basemap/offline-map.mjs
 
 data-fixture: ## build fixtures v1 and v2 into build/fixture-data/v1 and v2
 	$(call banner,data: build the fixtures)

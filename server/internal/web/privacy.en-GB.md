@@ -21,15 +21,11 @@ checked only a small copy of it is kept.
 ## What leaves your phone, and when
 
 - If you search for a town or postcode and ask the app to look it up, what you typed goes to postcodes.io.
-- When online map detail is on, your phone asks OpenStreetMap for the map pictures of the area you are looking at. If
-  the map is following you, or the app has just moved the map to you (when you tap the locate button, or when the app
-  opens with location allowed), that area is where you are. The pictures it asks for are then no more detailed than
-  squares about 2.5 kilometres across (about 1.5 kilometres in the north of Britain), until you move the map yourself.
-  If you move the map to where you are yourself and zoom in, the pictures are detailed down to the street, and the web
-  address of each one shows roughly where you are. OpenStreetMap's servers can see your phone's internet address and
-  those web addresses. Which way? shows the place and you together on one map, so the pictures it asks for cover the
-  ground between you and the place, at ordinary detail. Online map detail is on unless you switch it off in Settings; when it is off, no position or map
-  area is sent.
+- The map is in the app, so nobody is told which area you are looking at. Versions of the app before 0.16.0 asked
+  OpenStreetMap for map pictures while online map detail was on, as it was unless you switched it off in Settings. If
+  the map was following you, that area was where you were, in squares no more detailed than about 2.5 kilometres across;
+  if you moved the map yourself and zoomed in, the pictures went down to the street. OpenStreetMap's servers could see
+  your phone's internet address and the web address of each picture.
 - When a place card opens, its photos are fetched from Wikimedia Commons or Geograph (or, for a few Geograph photos we
   keep copies of, from our website). Whoever serves a photo can see your internet address and which photo you asked
   for.

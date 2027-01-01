@@ -15,7 +15,7 @@ export interface RuntimeConfig {
   serverUrl: string
   /** '' means the bundled snapshot only; the default is serverUrl + 'data/' when serverUrl is set. */
   dataUrl: string
-  /** '' means no online tiles; the default is 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'. */
+  /** '' means no online tiles, which is the default: the map is in the app (decision I-99). */
   tileUrl: string
   /** 'https://interesting-rocks.org/'. */
   websiteUrl: string

@@ -10,7 +10,7 @@ export const MAP_ATTRIBUTION_TEXT = '© OpenStreetMap contributors'
 export const MAP_ATTRIBUTION_HREF = 'https://www.openstreetmap.org/copyright'
 /** In the credits (data.md 12.5). */
 export const OVERVIEW_MAP_CREDIT =
-  'Overview map: © OpenStreetMap contributors (Open Database Licence 1.0), prepared with a Protomaps basemap build of 8 December 2026.'
+  'Map: © OpenStreetMap contributors (Open Database Licence 1.0), made from OpenStreetMap data and a Protomaps basemap build of 1 January 2027.'
 
 /** Where photos come from. The wording is `card.host.<key>`. */
 export const PHOTO_HOSTS = [

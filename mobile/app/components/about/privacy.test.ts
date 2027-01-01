@@ -62,10 +62,12 @@ describe('the shipped notice says what the app does (REQ-14)', () => {
     'www.geograph.org.uk': 'Geograph',
   }
   // The hosts the code names itself (the photo hosts come from the data, and are in the table by hand).
-  const FROM_CODE = [DEFAULT_TILE_URL, POSTCODES_BASE, DEFAULT_WEBSITE_URL]
+  const FROM_CODE = [POSTCODES_BASE, DEFAULT_WEBSITE_URL]
 
   it('AU-PRIV-04 every host the code can reach has a name, and the notice names each one [REQ-14]', async () => {
     const notice = await shippedNotice()
+    // The map is in the app (decision I-99): no tile server is asked unless a build is given one.
+    expect(DEFAULT_TILE_URL).toBe('')
     for (const url of FROM_CODE) {
       const host = hostOf(url.replace('{z}/{x}/{y}.png', 'x'))
       expect(host && KNOWN_HOSTS[host], `no name for ${url}`).toBeTruthy()
@@ -74,7 +76,7 @@ describe('the shipped notice says what the app does (REQ-14)', () => {
     expect(notice).toContain('our server')
   })
 
-  it('AU-PRIV-05 the notice never claims the position is sent nowhere, and states what following with online detail sends, from the same zoom the map uses [REQ-14]', async () => {
+  it('AU-PRIV-05 the notice never claims the position is sent nowhere, and states what the versions with an online map sent while following, from the zoom they used [REQ-14]', async () => {
     const notice = (await shippedNotice()).replace(/\s+/g, ' ')
     expect(notice).not.toMatch(/position is never sent/i)
     expect(notice).toContain('When a place card opens')
@@ -86,15 +88,14 @@ describe('the shipped notice says what the app does (REQ-14)', () => {
     expect(Math.abs(Number(km) - 2.5)).toBeLessThan(0.2)
   })
 
-  it('AU-PRIV-07 no word the app shows claims the position never leaves the phone, and the setting, the welcome and the location explainer say what the online map sees (I-18) [REQ-14]', async () => {
+  it('AU-PRIV-07 no word the app shows claims the position never leaves the phone, and the setting of a build with an online map says what that map sees (I-18), while the welcome and the location explainer name no map server (I-99) [REQ-14]', async () => {
     const fs = (await import('node:fs')) as unknown as { readFileSync(p: string, enc: 'utf8'): string }
     const catalogue = JSON.parse(fs.readFileSync('../core/text/en-GB.json', 'utf8')) as Record<string, string>
     const CLAIM = /position (stays on (this|your) phone|is never sent|is not sent anywhere|never leaves)|nothing about (your )?position/i
     for (const [key, text] of Object.entries(catalogue)) expect(text, key).not.toMatch(CLAIM)
-    for (const key of ['settings.online_hint', 'welcome.position', 'loc.explain_body']) {
-      expect(catalogue[key], key).toContain('OpenStreetMap')
-      expect(catalogue[key], key).toMatch(/area/)
-    }
+    expect(catalogue['settings.online_hint']).toContain('OpenStreetMap')
+    expect(catalogue['settings.online_hint']).toMatch(/area/)
+    for (const key of ['welcome.position', 'loc.explain_body']) expect(catalogue[key], key).not.toContain('OpenStreetMap')
     expect(catalogue['settings.online_hint']).toMatch(/follows you/)
     // The notice as the design shows it (ux.md S-21) is the shipped notice's text, not an older one.
     const ux = fs.readFileSync('../docs/app/design/ux.md', 'utf8').replace(/\s+/g, ' ')

@@ -102,6 +102,8 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       cwd: mobile,
       env: {
         IR_BUILD: 'e2e',
+        // The app asks no tile server of its own (decision I-99). These tests prove the online layer a build may still be given.
+        IR_TILE_URL: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
         IR_OUT: out,
         IR_BUNDLED_DATA: perf ? fullData : join(fixtureRoot, 'v1'),
         IR_SERVER_URL: `http://127.0.0.1:${ports.web}`,

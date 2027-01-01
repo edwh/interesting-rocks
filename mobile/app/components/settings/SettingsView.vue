@@ -13,6 +13,7 @@ import type { SettingsChange, SettingsTarget, SettingsValues, TextSize, Theme, U
 // the row opens Google's own form (`adChoices`). Never shown where the network is absent.
 // `hiddenPeople`: how many people's photos are hidden on this phone (photos.md 9.2), with "Show them again" (`unhide`); null
 // (photos off, or nobody hidden) draws no row at all.
+// `onlineMap`: this build has a server for online map pictures; without one (decision I-99) there is nothing to switch.
 // `email`: the signed-in address, when the Account row's summary is that address (it then shortens in the middle, SettingRow).
 withDefaults(
   defineProps<{
@@ -20,9 +21,10 @@ withDefaults(
     summaries: { alerts: string; account: string; data: string }
     adChoices?: boolean
     hiddenPeople?: number | null
+    onlineMap?: boolean
     email?: string | null
   }>(),
-  { adChoices: false, hiddenPeople: null, email: null },
+  { adChoices: false, hiddenPeople: null, onlineMap: false, email: null },
 )
 const emit = defineEmits<{ change: [change: SettingsChange]; open: [target: SettingsTarget]; adChoices: []; unhide: [] }>()
 
@@ -52,8 +54,9 @@ const sizes = computed(() => [
       @update:model-value="(v) => emit('change', { key: 'units', value: v })"
     />
 
-    <h2 class="settings-head">{{ t('settings.map') }}</h2>
+    <h2 v-if="onlineMap" class="settings-head">{{ t('settings.map') }}</h2>
     <SwitchRow
+      v-if="onlineMap"
       :label="t('settings.online')"
       :hint="t('settings.online_hint')"
       :on="values.onlineTiles"

@@ -9,6 +9,7 @@
 //   the database and the points file              as places-<v>.db.gz / .pts.gz, or, because the Android Gradle plugin
 //                                                 unzips an asset named *.gz and drops the suffix, as .db / .pts;
 //                                                 either way the size and the SHA-256 must be the manifest's
+//   assets/public/offline-map/                    the offline map, every piece of the one pinned in offline-map.json
 //   assets/public/basemap/overview.pmtiles        the built-in overview map, the same bytes as the built source
 // The release manifest check reads the merged release AndroidManifest.xml when Gradle has made it (processReleaseManifest),
 // and always the sources: app/src/main must forbid cleartext and only app/src/debug may allow the emulator host.
@@ -18,6 +19,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { backupProblems, cleartextProblems, linkFilterProblems, openApk, sha256 } from './lib/apk.mjs'
 import { main as checkLicences } from '../check-licences.mjs'
+import { mapProblems } from '../basemap/offline-map.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const android = join(root, 'mobile', 'android', 'app')
@@ -70,6 +72,15 @@ function checkApk() {
     if (existsSync(built) && sha256(readFileSync(built)) !== sha256(bytes)) bad('overview.pmtiles in the APK is not the one make data built')
     notes.push(`overview basemap: ${pm.size} bytes, stored`)
   }
+  // The offline map: the pinned one, every piece there, stored and whole.
+  const pin = JSON.parse(readFileSync(join(root, 'scripts', 'app', 'basemap', 'offline-map.json'), 'utf8'))
+  const piecesOf = (n) => apk.entries.get(`assets/public/offline-map/${n}`)
+  for (const p of mapProblems(pin, (n) => {
+    const e = piecesOf(n)
+    if (e && n !== 'map.json' && e.method !== 0) bad(`offline-map/${n} is compressed in the APK; it must be stored`)
+    return e ? apk.bytes(e) : null
+  })) bad(`offline map: ${p}`)
+  notes.push(`offline map ${pin.version}: ${((pin.base.bytes + pin.detail.bytes) / 1e6).toFixed(0)} MB`)
   for (const n of ['assets/public/index.html', 'assets/capacitor.plugins.json']) if (!get(n)) bad(`${n} is not in the APK`)
   const plugins = get('assets/capacitor.plugins.json')
   if (plugins) {

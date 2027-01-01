@@ -16,6 +16,8 @@ import { useSettingsStore } from '~/stores/settings'
 import { BaseLayerManager, osmWanted } from '~/lib/map/baseLayers/manager'
 import type { AttributionItem } from '~/lib/map/baseLayers/BaseLayer'
 import { OverviewLayer } from '~/lib/map/baseLayers/OverviewLayer'
+import { OfflineLayer, openOfflineMap } from '~/lib/map/offline/OfflineLayer'
+import { markWords } from '~/lib/map/offline/style'
 import { OsmLayer } from '~/lib/map/baseLayers/OsmLayer'
 import { PlainBackground } from '~/lib/map/baseLayers/PlainBackground'
 import { loadOverview } from '~/lib/map/baseLayers/overviewFile'
@@ -107,7 +109,7 @@ onMounted(() => {
     m.on('zoomend', () => position?.refreshCircle(props.fix))
 
     const b = new BaseLayerManager({
-      overview: new OverviewLayer({ load: loadOverview }),
+      overview: new OfflineLayer({ open: openOfflineMap, words: markWords(t), instead: new OverviewLayer({ load: loadOverview }), log: (msg) => log.warn('way', msg) }),
       osm: new OsmLayer({ tileUrl: config.tileUrl }),
       plain: new PlainBackground(),
       log: (msg) => log.warn('way', msg),

@@ -259,7 +259,7 @@ not come back once seen (`prefs.welcomeSeen`). (REQ-03, asking permission only f
 | `title` | Interesting Rocks |
 | `lede` | Land art, sculpture and odd corners of Britain. Tap a place for photos and directions, and to mark it as visited. |
 | `offline` | Works without a signal, because the places are stored on this phone. |
-| `position` | We only send your location with a report you write, to help pin down where things are, and you can leave it out. When "Online map detail" is on, OpenStreetMap can see roughly which area you're looking at. |
+| `position` | We only send your location with a report you write, to help pin down where things are, and you can leave it out. The map is in the app, so nobody is told which area you're looking at. |
 | `account` | You don't need an account for the map, search, filters or nearby alerts. To mark places or send reports, sign in with a free account. |
 | `go` | See the map |
 | `privacy` | How your information is used |
@@ -412,6 +412,19 @@ map component's code design belongs to architecture.md; what the person sees is 
 | `you` | You are here, to within {n} metres |
 | `pin_label` | {name}, {layer} |
 | `overview_off` | Overview map unavailable |
+| `mark.cairn` | Cairn |
+| `mark.cave_entrance` | Cave |
+| `mark.memorial` | Memorial |
+| `mark.parking` | Car park |
+| `mark.post_box` | Post box |
+| `mark.rock` | Rock |
+| `mark.ruins` | Ruins |
+| `mark.shelter` | Shelter |
+| `mark.spring` | Spring |
+| `mark.stone` | Stone |
+| `mark.survey_point` | Trig point |
+| `mark.telephone` | Phone box |
+| `mark.toilets` | Toilets |
 
 **Drawings.** All carry over from the website (`WEB-060`, `WEB-061`, `WEB-063`); the map component renders them
 once per (layer, variant) to a bitmap and caches them.
@@ -567,7 +580,7 @@ places' area (Paris, Brussels) is followed as anywhere else; the empty map there
 | key (prefix `loc.`) | text |
 |---|---|
 | `explain_title` | Show where you are |
-| `explain_body` | Interesting Rocks shows where you are on the map and how far away places are. It only sends your location with a report you write, and you can leave it out. With "Online map detail" on, OpenStreetMap can see roughly the area you're viewing. |
+| `explain_body` | Interesting Rocks shows where you are on the map and how far away places are. It only sends your location with a report you write, and you can leave it out. |
 | `explain_allow` | Allow location |
 | `explain_later` | Not now |
 | `denied_title` | Location is off for this app |
@@ -2989,7 +3002,7 @@ comments are on, and the page gains the part for comments (`page.rules.comments_
 | `photos_head` | Photos |
 | `photos_body` | Photos are from Wikimedia Commons and Geograph. Each one is credited with its author and licence on its place. They aren't stored on your phone. |
 | `map_head` | Map |
-| `map_body` | Map © OpenStreetMap contributors. The online detail uses OpenStreetMap's standard map; the simple map that works offline is drawn from OpenStreetMap data too. |
+| `map_body` | Map © OpenStreetMap contributors. It is kept in the app and drawn from OpenStreetMap data. The woods and towns you see from far out are from ESA WorldCover 2020 (CC BY 4.0). |
 | `search_head` | Town and postcode search |
 | `search_body` | Done by postcodes.io, and only when you ask. Contains OS data © Crown copyright and database right; Royal Mail data © Royal Mail copyright and database right; National Statistics data © Crown copyright and database right. |
 | `source` | Source and corrections |

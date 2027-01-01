@@ -28,6 +28,8 @@ import { MapController } from '~/lib/map/MapController'
 import { LabelCache } from '~/lib/map/LabelCache'
 import { BaseLayerManager, osmWanted } from '~/lib/map/baseLayers/manager'
 import { OverviewLayer } from '~/lib/map/baseLayers/OverviewLayer'
+import { OfflineLayer, openOfflineMap } from '~/lib/map/offline/OfflineLayer'
+import { markWords } from '~/lib/map/offline/style'
 import { OsmLayer } from '~/lib/map/baseLayers/OsmLayer'
 import { PlainBackground } from '~/lib/map/baseLayers/PlainBackground'
 import { loadOverview } from '~/lib/map/baseLayers/overviewFile'
@@ -98,7 +100,7 @@ onMounted(async () => {
     initTimeoutMs: d.workerReadyMs,
   })
   const bases = new BaseLayerManager({
-    overview: new OverviewLayer({ load: loadOverview }),
+    overview: new OfflineLayer({ open: openOfflineMap, words: markWords(t), instead: new OverviewLayer({ load: loadOverview }), log: (msg) => log.warn('map', msg) }),
     osm: new OsmLayer({ tileUrl: config.tileUrl }),
     plain: new PlainBackground(),
     log: (msg) => log.warn('map', msg),

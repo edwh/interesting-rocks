@@ -30,6 +30,8 @@ android/app/src/main/res/xml/config.xml
 public/data/snapshot/
 # The overview map (a pmtiles file for the offline map) is written by make data too
 public/basemap/overview.pmtiles
+# The offline map is too big for git: scripts/app/basemap/offline-map.mjs fetches it and checks it against its pin
+public/offline-map/
 .output-e2e/
 .output-perf/
 # the iPhone's two web builds (CircleCI ios-web, docs/app/ios-release.md)

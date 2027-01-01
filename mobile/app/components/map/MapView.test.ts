@@ -84,11 +84,13 @@ describe('MapView', () => {
     expect(m.view?.centre[0]).toBeCloseTo(51.38, 3)
   })
 
-  it('CT-MAP-02 says so, once and for six seconds (the pills above the map show it), when the overview map file is missing, and credits nothing it does not draw [REQ-06][REQ-13]', async () => {
+  it('CT-MAP-02 says so, once and for six seconds (the pills above the map show it), when neither the offline map nor the overview file is there, and credits nothing it does not draw [REQ-06][REQ-13]', async () => {
     const w = await mountMap()
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(String(fetchMock.mock.calls[0]?.[0])).toMatch(/basemap\/overview\.pmtiles$/)
-    expect(fetchMock.mock.calls[0]?.[1]).toBeUndefined() // no Range header, no options at all
+    // The offline map first, then the overview that stands in for it.
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(String(fetchMock.mock.calls[0]?.[0])).toMatch(/offline-map\/map\.json$/)
+    expect(String(fetchMock.mock.calls[1]?.[0])).toMatch(/basemap\/overview\.pmtiles$/)
+    expect(fetchMock.mock.calls[1]?.[1]).toBeUndefined() // no Range header, no options at all
     expect(useMapStore().overviewNotice).toBe(true)
     expect(w.find('[data-testid=map-attribution]').exists()).toBe(false)
     expect(useMapStore().overviewOff).toBe(true)

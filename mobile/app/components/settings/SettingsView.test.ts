@@ -7,8 +7,8 @@ import type { SettingsValues } from './settingsModel'
 const values: SettingsValues = { units: 'mi', theme: 'system', contrast: false, textSize: 'normal', onlineTiles: true }
 const summaries = { alerts: t('menu.alerts_off'), account: t('settings.account_out'), data: '119,573 places' }
 
-function view(v: Partial<SettingsValues> = {}) {
-  return mount(SettingsView, { props: { values: { ...values, ...v }, summaries } })
+function view(v: Partial<SettingsValues> = {}, more: { onlineMap?: boolean } = {}) {
+  return mount(SettingsView, { props: { values: { ...values, ...v }, summaries, ...more } })
 }
 
 function checked(w: ReturnType<typeof view>, testid: string): string | undefined {
@@ -28,7 +28,7 @@ describe('SettingsView', () => {
   })
 
   it('CT-SETTINGS-02 the switches show their state and hints, and a tap asks for the other state [REQ-04]', async () => {
-    const w = view({ onlineTiles: true, contrast: false })
+    const w = view({ onlineTiles: true, contrast: false }, { onlineMap: true })
     const online = w.get('[data-testid=settings-online]')
     const contrast = w.get('[data-testid=settings-contrast]')
     expect(online.attributes('aria-checked')).toBe('true')
@@ -39,6 +39,12 @@ describe('SettingsView', () => {
     await online.trigger('click')
     await contrast.trigger('click')
     expect(w.emitted('change')).toEqual([[{ key: 'onlineTiles', value: false }], [{ key: 'contrast', value: true }]])
+  })
+
+  it('CT-SETTINGS-02b with no server for online map pictures there is no switch for them [REQ-04]', () => {
+    const w = view()
+    expect(w.find('[data-testid=settings-online]').exists()).toBe(false)
+    expect(w.text()).not.toContain(t('settings.online'))
   })
 
   it('CT-SETTINGS-03 choosing a segment raises one change with the key and value [REQ-04]', async () => {
