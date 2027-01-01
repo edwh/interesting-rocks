@@ -16,13 +16,13 @@ Interesting Rocks
 
 ## Short description (80 characters at most)
 
-Land art, sculpture and Britain's odd corners, on a map that works offline.
+Land art, sculpture and Britain's odd corners, on a fully offline map.
 
 ## Full description (4000 characters at most)
 
 Interesting Rocks is a map of land art, sculpture and Britain's odd corners: over 248,000 places in all, from stone circles and holy wells to milestones, fingerposts and old toll houses.
 
-It works offline. Once the app is installed you can look places up with no signal at all, on a hillside or a coast path.
+The map is fully offline. Once the app is installed you can find your way to a place with no signal at all, on a hillside or a coast path. Zoom in for the walls, gates, stiles and paths around it.
 
 - Layers, filters and search help you find the kind of place you want, near you or anywhere on the map.
 - Tap a place for its photos and directions.
@@ -30,7 +30,7 @@ It works offline. Once the app is installed you can look places up with no signa
 - Sign in with a link sent to your email (no password needed) to keep track of the places you visit and log your visits.
 - You do not need an account to look around.
 
-The app uses your position on your phone. It only sends it to us when you log a visit or add a photo (and you can leave it out), or when you add a new place, to help put places in the right spot. With online map detail on (you can switch it off), the app asks OpenStreetMap for map pictures of the area you are looking at.
+The app uses your position on your phone. It only sends it to us when you log a visit or add a photo (and you can leave it out), or when you add a new place, to help put places in the right spot. The map is in the app, so nobody is told which area you are looking at.
 
 The app shows advertisements, which help keep it free. Some places have only an approximate position, and these are marked.
 

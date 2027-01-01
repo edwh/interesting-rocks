@@ -15,7 +15,7 @@
         <ul>
           <li>You do not need an account to look around: the map, search, the layers and filters, the place cards and nearby alerts all work without one.</li>
           <li>A free account lets you mark places as visited, keep a list of places to visit and log a visit. To sign in, open the menu, choose Sign in and type your email address. We email you a link to open on the same phone or tablet. There is no password.</li>
-          <li>The places are stored on your phone or tablet, so the map works with no signal. With online map detail switched on (Menu, Settings), the map shows more detail whenever you have a connection.</li>
+          <li>The map is fully offline: it and the places are stored on your phone or tablet, so they work with no signal. Zoom in for the walls, gates and paths around a place.</li>
           <li>On Android, nearby alerts can keep working while you are out exploring, even with the screen off. On iPhone and iPad, nearby alerts work only while the app is open.</li>
         </ul>
       </section>

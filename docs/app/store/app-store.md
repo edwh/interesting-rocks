@@ -604,7 +604,7 @@ store showed the older text, whose sentence about the position had been untrue s
 ```
 Interesting Rocks is a map of about 120,000 interesting places across Britain and Northern Ireland: land art and sculpture, standing stones and stone circles, holy wells, follies, caves, ghost signs, plaques, war memorials, listed buildings, museums and more.
 
-The places are stored on your iPhone or iPad, so the map works with no signal, on a hillside or a coast path.
+The map is fully offline. It and the places are stored on your iPhone or iPad, so they work with no signal, on a hillside or a coast path. Zoom in for the walls, gates, stiles and paths around a place.
 
 - Layers and filters show the kinds of place you want, near you or anywhere on the map.
 - Tap a place for its photos, what it is, whether you can get in, and directions.
@@ -612,7 +612,7 @@ The places are stored on your iPhone or iPad, so the map works with no signal, o
 - Nearby alerts: while the app is open, your device buzzes when you get near the kinds of place you have chosen.
 - With a free account you can mark places as visited, keep a list of places to visit and log your visits. You sign in with a link sent to your email, so there is no password. You do not need an account to look around.
 
-Your position stays on your device. The app only sends it when you log a visit or add a photo (and you can leave it out), or when you add a new place. With online map detail on, the app asks OpenStreetMap for map pictures of the area you are looking at; you can switch this off in Settings.
+Your position stays on your device. The app only sends it when you log a visit or add a photo (and you can leave it out), or when you add a new place. The map is in the app, so nobody is told which area you are looking at.
 
 The app is free, with advertisements in a strip at the bottom of the screen. Where the law requires it, Google's form asks for your choice before any advertisement is shown, and you can change it later in Settings. The app does not ask to track you.
 

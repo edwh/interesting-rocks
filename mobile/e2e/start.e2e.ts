@@ -23,7 +23,7 @@ test.describe('start-up', () => {
     await expect(testid(page, 'start-screen')).toHaveCount(0)
     await expect(testid(page, 'layer-welcome')).toBeVisible()
     await expect(page.getByRole('dialog', { name: 'Interesting Rocks' })).toBeVisible()
-    await expect(page.getByText('Works without a signal, because the places are stored on this phone.')).toBeVisible()
+    await expect(page.getByText('The map is fully offline: it and the places are stored on this phone, so they work without a signal.')).toBeVisible()
 
     // The steps of architecture.md 6.1, in order.
     const names = beaconsOf(page).map((b) => b.name)

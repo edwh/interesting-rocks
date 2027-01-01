@@ -27,7 +27,7 @@
         <div class="grid3">
           <article class="card">
             <h3>The whole map, on your phone</h3>
-            <p>All {{ fmt(PLACE_TOTAL) }} places are stored on your phone, so you can look around the map and read about any place with no signal at all.</p>
+            <p>All {{ fmt(PLACE_TOTAL) }} places and the whole map are stored on your phone. It is fully offline: find your way to any place, down to the gates and paths around it, with no signal at all.</p>
             <PhoneShot class="shot" name="app-map" alt="The app's map of Britain, with the places gathered into numbered groups." />
           </article>
           <article class="card">

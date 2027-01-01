@@ -258,7 +258,7 @@ not come back once seen (`prefs.welcomeSeen`). (REQ-03, asking permission only f
 |---|---|
 | `title` | Interesting Rocks |
 | `lede` | Land art, sculpture and odd corners of Britain. Tap a place for photos and directions, and to mark it as visited. |
-| `offline` | Works without a signal, because the places are stored on this phone. |
+| `offline` | The map is fully offline: it and the places are stored on this phone, so they work without a signal. |
 | `position` | We only send your location with a report you write, to help pin down where things are, and you can leave it out. The map is in the app, so nobody is told which area you're looking at. |
 | `account` | You don't need an account for the map, search, filters or nearby alerts. To mark places or send reports, sign in with a free account. |
 | `go` | See the map |
@@ -402,7 +402,7 @@ map component's code design belongs to architecture.md; what the person sees is 
 | `empty_far_show` | Show them |
 | `offline` | Offline |
 | `offline_title` | You're offline |
-| `offline_body` | Places, your location and distances still work. The map is less detailed, and you need a connection for photos, searching by town or postcode, and signing in. |
+| `offline_body` | The map, the places, your location and distances all still work. You need a connection for photos, searching by town or postcode, and signing in. |
 | `offline_ok` | OK |
 | `attribution` | © OpenStreetMap contributors |
 | `search_chip` | Search: {text} |
