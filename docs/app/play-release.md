@@ -402,3 +402,11 @@ approved a version, the newest later one that is ready goes to production withou
 Ready means that every suite has passed on it, the testers have it, and nothing in it is known to be broken. A review under
 way is left to finish. Anything that changes what is declared to Google (a permission, a Data safety answer, a price) still
 needs the owner's word.
+
+- 0.16.1, version code 160100, 1 January 2027: the offline map for everyone (decision I-99), after the owner had tried 0.16.0
+  on his phone ("maps are good", "yes, push this out to prod"). Without the sharing to Facebook groups, which stays with the
+  testers. Commit 37d9876 (the app is that of 920d6bc; the later commit changes tests only). Bundle SHA-256
+  `02c70d90f3e26b7be070...`, 432 MB (limit 500). All 193 browser tests passed, one of them (BE-LIST-06) only when run alone: on a machine
+  with both halves of the suite and a build running it took more than its ten seconds. Updated over 0.14.0 on the emulator in
+  flight mode. Production and open testing, sent 16:32 UTC. The store page's words (`store/play/listing.md`) wait for a signed-in
+  Console: the release account may not change them.
