@@ -408,5 +408,5 @@ needs the owner's word.
   testers. Commit 37d9876 (the app is that of 920d6bc; the later commit changes tests only). Bundle SHA-256
   `02c70d90f3e26b7be070...`, 432 MB (limit 500). All 193 browser tests passed, one of them (BE-LIST-06) only when run alone: on a machine
   with both halves of the suite and a build running it took more than its ten seconds. Updated over 0.14.0 on the emulator in
-  flight mode. Production and open testing, sent 16:32 UTC. The store page's words (`store/play/listing.md`) wait for a signed-in
+  flight mode. Production and open testing, sent 16:32 UTC. Public on Google Play by 17:12 UTC. The store page's words (`store/play/listing.md`) wait for a signed-in
   Console: the release account may not change them.
