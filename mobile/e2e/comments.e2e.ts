@@ -184,7 +184,7 @@ test.describe('comments on a place, through the real server', () => {
     expect(await addComment(page, text, { agreeAs: 'Cave Writer' })).toBe(words('comment_add.saved'))
     await expect.poll(() => commentsOf(email).map((c) => [c.state, c.text]), { message: 'the comment on the server', timeout: 30_000 }).toEqual([['pending', text]])
     const key = commentsOf(email)[0]!.key
-    const pending = { state: words('comment.state.pending'), explain: words('comment.explain.pending') }
+    const pending = { state: words('comment.state.shown'), explain: words('comment.explain.shown', { name: 'Cave Writer' }) }
     await expect
       .poll(async () => (await commentsOnCard(page)).map((c) => [c.text, c.byline, c.stateWord, c.explain, c.report]), { timeout: 20_000 })
       .toEqual([[text, `Cave Writer, ${todayShort()}`, pending.state, pending.explain, false]])
@@ -212,12 +212,12 @@ test.describe('comments on a place, through the real server', () => {
     expect(await myComments(page)).toEqual([[text, pending.state]])
     await net.on(page)
 
-    // Another person, signed out: nothing of it, while it waits.
+    // Another person, signed out: there it is, before anyone has looked at it (decision I-92), as text and with Report.
     const other = await anotherPhone(browser, FAST)
     try {
       await freshCard(other.page, place)
-      expect(await commentsOnCard(other.page)).toEqual([])
-      await expect(testid(other.page, 'card-comments')).toHaveCount(0)
+      expect((await commentsOnCard(other.page)).map((c) => [c.text, c.byline, c.report])).toEqual([[text, `Cave Writer, ${todayShort()}`, true]])
+      expect(await testid(other.page, 'card-comments').locator('[data-testid="comment-text"] b, [data-testid="comment-text"] script').count()).toBe(0)
 
       // The reviewer sees the markup as text, and accepts it.
       await withReviewer(browser, async (r) => {
@@ -299,7 +299,7 @@ test.describe('comments on a place, through the real server', () => {
     const sends = async (): Promise<number> => (await hostRequests(page)).filter((r) => r.method === 'POST' && r.path === '/v1/comments').length
     await expect.poll(sends, { message: 'the comment sent again after its lost answer', timeout: 30_000 }).toBe(2)
     await expect.poll(() => commentsOf(email).map((c) => [c.state, c.text]), { timeout: 20_000 }).toEqual([['pending', text]])
-    await expect.poll(() => myComments(page), { timeout: 20_000 }).toEqual([[text, words('comment.state.pending')]])
+    await expect.poll(() => myComments(page), { timeout: 20_000 }).toEqual([[text, words('comment.state.shown')]])
 
     // Sent once: another run of the engine sends nothing more.
     await page.evaluate(() => (window as unknown as { __IR_TEST__: { api: { sync?: { trigger(r: string): Promise<void> } } } }).__IR_TEST__.api.sync?.trigger('test'))

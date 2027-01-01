@@ -188,7 +188,7 @@ test.describe('adding a place, through the real server', () => {
     expect(await listIdsAround(page, at)).toContain(`ir-${id}`)
     expect(await addedByYou(page)).toEqual([`ir-${id}`])
     await expect.poll(() => proposalOnServer(id), { message: 'the proposal on the server', timeout: 30_000 }).toEqual(['pending||Knee-high carved boulder|'])
-    expect(await myPlaceState(page, id)).toBe(words('place_mine.state.pending'))
+    expect(await myPlaceState(page, id)).toBe(words('place_mine.state.shown'))
     await expect(testid(page, 'myplace-pos')).toHaveText(words('place_mine.pos_map'))
     await expect(testid(page, 'myplace-note')).toHaveText(NOTE)
 
@@ -283,6 +283,7 @@ test.describe('adding a place, through the real server', () => {
     await expect.poll(() => proposalOnServer(id), { timeout: 20_000 }).toEqual(['pending||Spring under the hawthorn|'])
     expect(serverRows(`SELECT COUNT(*) FROM proposals p JOIN users u ON u.id = p.user_id WHERE u.email = '${email}'`)).toEqual(['1'])
     expect(serverRows(`SELECT method || ':' || COALESCE(acc_m, '') || ':' || COALESCE(layer, '-') FROM proposals WHERE id = '${id}'`)).toEqual(['gps:8:-'])
+    // sent with no layer ("I'm not sure"), so it waits for one to be chosen
     await expect.poll(() => myPlaceState(page, id), { timeout: 20_000 }).toBe(words('place_mine.state.pending'))
 
     // Sent once: another run of the engine sends nothing more.

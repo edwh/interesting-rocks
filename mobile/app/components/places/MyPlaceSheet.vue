@@ -93,7 +93,7 @@ async function sendAgain(): Promise<void> {
     }
     await outbox.remove(r.clientId)
     emit('close')
-    ui.toast(t('propose.saved'))
+    ui.toast(t(input?.layer == null ? 'propose.saved_unsure' : 'propose.saved'))
     void myPlaces.refresh()
   } catch (e) {
     log.warn('places', 'a place could not be sent again', { error: e instanceof Error ? e.name : 'error' })

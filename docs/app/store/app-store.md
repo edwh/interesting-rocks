@@ -612,7 +612,7 @@ The map is fully offline. It and the places are stored on your iPhone or iPad, s
 - Nearby alerts: while the app is open, your device buzzes when you get near the kinds of place you have chosen.
 - With a free account you can mark places as visited, keep a list of places to visit and log your visits. You sign in with a link sent to your email, so there is no password. You do not need an account to look around.
 
-Your position stays on your device. The app only sends it when you log a visit or add a photo (and you can leave it out), or when you add a new place. The map is in the app, so nobody is told which area you are looking at.
+Your position stays on your device. The app only sends it when you log a visit or add a photo (and you can leave it out), or when you add a new place. The map is in the app, so no map service sees which area you are looking at.
 
 The app is free, with advertisements in a strip at the bottom of the screen. Where the law requires it, Google's form asks for your choice before any advertisement is shown, and you can change it later in Settings. The app does not ask to track you.
 

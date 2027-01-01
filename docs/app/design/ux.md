@@ -259,7 +259,7 @@ not come back once seen (`prefs.welcomeSeen`). (REQ-03, asking permission only f
 | `title` | Interesting Rocks |
 | `lede` | Land art, sculpture and odd corners of Britain. Tap a place for photos and directions, and to mark it as visited. |
 | `offline` | The map is fully offline: it and the places are stored on this phone, so they work without a signal. |
-| `position` | We only send your location with a report you write, to help pin down where things are, and you can leave it out. The map is in the app, so nobody is told which area you're looking at. |
+| `position` | We only send your location with a report you write, to help pin down where things are, and you can leave it out. The map is in the app, so no map service sees which area you're looking at. |
 | `account` | You don't need an account for the map, search, filters or nearby alerts. To mark places or send reports, sign in with a free account. |
 | `go` | See the map |
 | `privacy` | How your information is used |
@@ -3510,6 +3510,7 @@ box the bar shows `pick.out_of_area` and Use this position is disabled. Back fro
 | `also_visited` | Mark it as visited once it's on the map |
 | `send` | Send |
 | `saved` | Place saved. It's on your map now, and goes on everyone's with the next update of the places. |
+| `saved_unsure` | Place saved. It's on your map now, and goes on everyone's once we've chosen its layer. |
 | `saved_offline` | Place saved. It will be sent when you have a connection. |
 | `discard_title` | Throw this place away? |
 | `discard_body` | You haven't sent it yet. |

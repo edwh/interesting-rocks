@@ -21,7 +21,7 @@ checked only a small copy of it is kept.
 ## What leaves your phone, and when
 
 - If you search for a town or postcode and ask the app to look it up, what you typed goes to postcodes.io.
-- The map is in the app, so nobody is told which area you are looking at. Versions of the app before 0.16.0 asked
+- The map is in the app, so no map service sees which area you are looking at. Versions of the app before 0.16.0 asked
   OpenStreetMap for map pictures while online map detail was on, as it was unless you switched it off in Settings. If
   the map was following you, that area was where you were, in squares no more detailed than about 2.5 kilometres across;
   if you moved the map yourself and zoomed in, the pictures went down to the street. OpenStreetMap's servers could see

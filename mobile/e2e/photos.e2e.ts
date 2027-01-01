@@ -266,16 +266,16 @@ test.describe('photos from people, through the real server', () => {
     // the GPS one carried its file's position to the server (the reviewer's; never public), the turned one none
     expect(serverRows(`SELECT COALESCE(pos_from, '-') FROM photos WHERE key IN ('${rows[0]!.key}', '${rows[1]!.key}') ORDER BY seq`)).toEqual(['file', '-'])
 
-    // The author's card: both waiting to be checked.
+    // The author's card: both shown on the place already, and not yet checked (decision I-92).
     await openCard(page, place.search, place.id)
     await expect.poll(() => ownPhotosOnCard(page), { timeout: 20_000 }).toEqual([
-      [words('photo.state.pending'), words('photo.explain.pending')],
-      [words('photo.state.pending'), words('photo.explain.pending')],
+      [words('photo.state.shown'), words('photo.explain.shown', { name: credit })],
+      [words('photo.state.shown'), words('photo.explain.shown', { name: credit })],
     ])
-    // Nothing is public yet.
+    // Anyone can see them, before the reviewer has looked.
     const device = await registerDevice()
-    expect(await placePhotos(device, place.id)).toEqual([])
-    expect((await publicFile(publicUrl(rows[0]!.key, 'd'))).status).toBe(404)
+    expect((await placePhotos(device, place.id)).map((x) => x.credit)).toEqual([credit, credit])
+    expect((await publicFile(publicUrl(rows[0]!.key, 'd'))).status).toBe(200)
 
     // The reviewer accepts both on the review page.
     const reviewer = await reviewerSignsIn(browser)
@@ -395,7 +395,7 @@ test.describe('photos from people, through the real server', () => {
     const order = (await hostRequests(page)).filter((r) => r.method === 'POST' && /^\/v1\/(reports|photos)$/.test(r.path)).map((r) => r.path)
     expect(order[0]).toBe('/v1/reports')
     await openCard(page, place.search, place.id)
-    await expect.poll(() => ownPhotosOnCard(page), { timeout: 20_000 }).toEqual([[words('photo.state.pending'), words('photo.explain.pending')]])
+    await expect.poll(() => ownPhotosOnCard(page), { timeout: 20_000 }).toEqual([[words('photo.state.shown'), words('photo.explain.shown', { name: 'Otter Watcher' })]])
 
     // Sent once: another run of the engine sends nothing more.
     await page.evaluate(() => (window as unknown as { __IR_TEST__: { api: { sync?: { trigger(r: string): Promise<void> } } } }).__IR_TEST__.api.sync?.trigger('test'))
@@ -430,13 +430,13 @@ test.describe('photos from people, through the real server', () => {
     await expect.poll(() => statesOf(email), { timeout: 30_000 }).toEqual(['pending'])
     const key = photosOf(email)[0]!.key
 
-    // Another person's phone, while the photo waits to be checked: the card asks and shows none of it.
+    // Another person's phone, before anyone has checked the photo: it is on the card (decision I-92); refused, it goes.
     const other = await anotherPhone(browser)
     try {
       let asked = await placeAskedCount(other.page, place.id)
       await openCard(other.page, place.search, place.id)
       await placeAsked(other.page, place.id, asked)
-      expect(await peopleKeysOnCard(other.page)).toEqual([])
+      await expect.poll(() => peopleKeysOnCard(other.page), { timeout: 20_000 }).toEqual([key])
 
       const reviewer = await reviewerSignsIn(browser)
       try {
@@ -671,6 +671,6 @@ test.describe('photos from people, through the real server', () => {
     expect(serverRows(`SELECT r.outcome FROM reports r JOIN users u ON u.id = r.user_id WHERE u.email = '${email}'`)).toEqual(['found'])
     expect(serverRows(`SELECT COALESCE(p.pos_from, '-') FROM photos p JOIN users u ON u.id = p.user_id WHERE u.email = '${email}'`)).toEqual(['file'])
     await openCard(page, place.search, place.id)
-    await expect.poll(() => ownPhotosOnCard(page), { timeout: 20_000 }).toEqual([[words('photo.state.pending'), words('photo.explain.pending')]])
+    await expect.poll(() => ownPhotosOnCard(page), { timeout: 20_000 }).toEqual([[words('photo.state.shown'), words('photo.explain.shown', { name: 'Lantern Lover' })]])
   })
 })

@@ -191,7 +191,9 @@ async function save(agreement: PlaceAgreement, retried: boolean): Promise<void> 
   finished = true
   emit('close')
   map.flyTo([p.lat, p.lon], 17)
-  ui.toast(connectivity.online && access.signedIn.value ? t('propose.saved') : t('propose.saved_offline'))
+  // One sent as "I'm not sure" waits for a layer to be chosen: only the others go on everyone's map with the next update.
+  const saved = state.value.layer == null ? t('propose.saved_unsure') : t('propose.saved')
+  ui.toast(connectivity.online && access.signedIn.value ? saved : t('propose.saved_offline'))
   void myPlaces.bind(access)
 }
 async function onSend(): Promise<void> {
