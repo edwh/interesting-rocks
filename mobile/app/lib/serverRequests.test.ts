@@ -28,6 +28,7 @@ const ALLOWED: Record<string, string> = {
   'mobile/app/lib/adapters/storage/webInstaller.ts': 'data files, not the API',
   'mobile/app/lib/adapters/capture/phone.ts': 'a photo file on the phone',
   'mobile/app/lib/map/baseLayers/overviewFile.ts': "the map's overview file, bundled with the app",
+  'mobile/app/lib/map/offline/OfflineLayer.ts': 'the offline map, bundled with the app',
   'mobile/app/pages/settings/licences.vue': 'the licence texts, bundled with the app',
   'mobile/app/stores/data.ts': "the bundled places' manifest",
 }

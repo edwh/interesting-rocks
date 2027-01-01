@@ -1,3 +1,29 @@
+# The maps in the app
+
+Two: the **offline map** the app draws (below), and the small **overview map** that stands in if it cannot be opened.
+
+# Offline map
+
+All of Great Britain and Northern Ireland, and about 5 km round every place outside them (decision I-99). It is too big
+for git. `offline-map.json` pins its version, sizes and hashes, and `make data-offline-map` puts that map into
+`mobile/public/offline-map/`, from the app's data address or from `OFFLINE_MAP_FROM`, and checks every byte.
+
+| Archive | Zoom | Holds |
+|---|---|---|
+| `base` | 0 to 12 | Roads, tracks, paths, railways, rivers, streams, lakes, woods, built-up areas, place names, peaks, stations, car parks. The zoom-12 tiles hold the full detail of zoom 14; the app cuts smaller tiles from them. |
+| `detail` | 14 | Every wall, fence, hedge, cliff, gate and stile; buildings, and landmarks with their names, within 200 m of a place. |
+
+Both are PMTiles cut into pieces of 1 MB (`NAME-000.mappart` and so on), with `map.json` beside them.
+
+To make it again: `scripts/app/basemap/build-offline.sh YYYYMMDD PLACES.db WORK`, with a Protomaps build from the last few
+days and the places database of the release (buildings are kept near its places only, and the outline follows them). Then
+`node scripts/app/basemap/offline-map.mjs --pin`, look at the map at zoom 17 and 18 in the country and in a town, and commit
+the pin. Put the pieces on the server under `data/offline-map/VERSION/` before an iPhone build, which fetches them from there.
+
+**Credit.** The data is OpenStreetMap's, under the Open Database Licence 1.0: `© OpenStreetMap contributors` is always on the
+map. The layout is Protomaps' basemap. Woods and towns at the far zooms come from ESA WorldCover 2020 (CC BY 4.0), by way
+of Protomaps, and are credited in Settings, Credits.
+
 # Overview basemap
 
 `gb-ni-z9-20261208.pmtiles` is the built-in map the app draws behind the pins when there is no connection: Great
