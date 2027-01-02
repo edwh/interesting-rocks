@@ -669,3 +669,27 @@ New places, with the same decision (a second change, kept apart so that it can f
 - Section 14, Age rating and Guideline 1.2: "every place is checked by a person" and "The owner checks every place
   before anyone else can see it". Replace with: "Every new place is checked by a person, after it goes on the map; a
   refused one is taken off at the next update."
+
+## 22. 0.16.2, sent again after Apple turned down 0.13.0 (2 January 2027)
+
+Apple's message: guideline 5.1.1(iv), "A custom message appears before the permission request, and the user can close the
+message and delay the permission request with the Not now button. The user should always proceed to the permission request
+after the message." Review device: iPad Air 11-inch (M3). The answer is decision I-100. The message reached the owner by
+email from App Store Connect; the API gives only the state REJECTED.
+
+Entered through the API: the description and promotional text (over 248,000 places, the fully offline map, no map service),
+what is new since 0.8.0, and the review notes below, which replace those of section 5 and take in the changes of section 21
+for the notes. No age rating or App Privacy answer was changed. The App Privacy answers still say that map areas go to
+OpenStreetMap, which has not been so since 0.16; they can be changed only on Apple's website, with the owner's word.
+
+```
+Interesting Rocks is a map of over 248,000 interesting places in Britain that works offline. No account is needed for the map, search, filters or nearby alerts.
+SIGNING IN: open the menu (top left), choose Sign in, type the demo address given as the user name, and tap "Email me a link". You are signed in at once: no email is sent and there is no password or code (the password field here is a placeholder). It is a test account that the server empties at each sign-in.
+LOCATION (guideline 5.1.1(iv), your message of 2 January 2027 about 0.13.0): fixed. No message with a "Not now" comes before the location request any more. The first-start screen about nearby alerts has one button, Continue, which always leads to the system's request. The location button on the map, Which way? and "Use my position" bring the system's request at once. If the person declines, the app does not ask again and goes on working. Location is used only while the app is in use: to show where you are and to buzz when you are near a place.
+ADVERTS: after the welcome screen and the offer of nearby alerts, Google's consent form appears in the UK and the EEA before any advert is requested; the banner then shows in the strip at the bottom of the map. The app does not ask to track (no App Tracking Transparency prompt, so no advertising identifier is used). Menu, Settings, Advertising choices reopens Google's form. Until Google has approved the app's advertising account, and outside the UK and the EEA, no advert is requested and the strip shows only the app's own line "Advertisements help keep Interesting Rocks free."
+VISITS, PHOTOS, COMMENTS: signed in, open a place and tap Mark as visited. On the next screen tap Take a photo or Choose from your phone, and type a comment; the first time, the app shows its terms and asks for a name to credit. The place then has Edit my visit and Share. A photo or comment is shown on its place as soon as it is sent, and the owner checks it afterwards; the first report from a signed-in account hides an unchecked one until the owner decides. Nothing from the demo account is ever shown to others on a place. No camera or photo permission is asked until a photo button is tapped.
+SHARING A VISIT: Share opens the share sheet with a link to a web page about that visit, with the person's own photo, name and comment. Only people given the link can find it: no page lists it and search engines are told to leave it out. It shows the photo and comment before the owner has checked them (the app says "Anyone who has it can see your name and photo"); if the owner refuses one, it goes from the page at once. This works with the demo account too, until its next sign-in.
+REPORTING AND HIDING: tap List, type Angel in its search box and open Angel of the North. Swipe to the last photo (credited "via Interesting Rocks") and tap it: "Report this photo" is under it. Under Comments, "Report this comment" is under the comment. Either report can also hide everything by that person. The rules are in Menu, Settings, About, Rules for photos, comments and places.
+NEW PLACES: signed in, open the menu and tap Add a place; the first time, the app shows its terms. Move the map so the cross sits on the spot and tap Use this position, then choose a layer, type a name and a note of at least 10 characters, and tap Send. It is on its sender's own map at once, and on everyone's with the next update of the places; the owner checks it afterwards, and a refused one is taken off. Places from the demo account are never published. Its sender can remove it from its card (Remove this place).
+New in 0.16.2 (the last version approved was 0.8.0): the whole map is in the app and works with no connection; The Milestone Society's records, used with its written permission and credited; more open-data layers; Edit my visit; sharing a visit. No new permission.
+```

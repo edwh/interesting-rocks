@@ -410,3 +410,9 @@ needs the owner's word.
   with both halves of the suite and a build running it took more than its ten seconds. Updated over 0.14.0 on the emulator in
   flight mode. Production and open testing, sent 16:32 UTC. Public on Google Play by 17:12 UTC. The store page's words (`store/play/listing.md`) wait for a signed-in
   Console: the release account may not change them.
+- 0.16.2, version code 160200, 2 January 2027, iPhone and iPad only (nothing changes on Android): Apple turned down 0.13.0 that
+  day under guideline 5.1.1(iv), for the "Not now" on the nearby alerts offer before its location question; decision I-100 is
+  the answer. Commit db6e6b3, data 2026-12-30.7.b41a0294. Tests: app 2,244, core 1,349, scripts 297, browser 193. CircleCI
+  pipeline 249, build 160200.415, started on the simulator; the changed screens were not seen on a device. In the public
+  TestFlight group and sent to Beta App Review. App Store: 0.13.0 became 0.16.2 in the same submission, with new words and
+  review notes (`store/app-store.md`, section 22), sent to App Review at 14:27 UTC, released by itself once approved.
