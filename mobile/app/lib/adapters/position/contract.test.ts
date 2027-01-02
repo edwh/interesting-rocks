@@ -117,6 +117,8 @@ describe('PositionPort phone and browser behaviour', () => {
   it('AU-ADAPT-43 the phone asks for both location permissions and answers the mapped value [REQ-06]', async () => {
     geo.perm = { location: 'denied', coarseLocation: 'granted' }
     const p = createPhonePosition()
+    // Android explains first; an iPhone's own question comes at once (Apple 5.1.1(iv), I-100)
+    expect([p.asksPlainly, createPhonePosition(true).asksPlainly]).toEqual([false, true])
     expect(await p.permission()).toBe('approximate')
     expect(await p.request()).toBe('approximate')
   })

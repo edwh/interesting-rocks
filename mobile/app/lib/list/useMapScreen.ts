@@ -239,6 +239,7 @@ export function useMapScreen() {
       state: () => ({ permission: location.permission, status: location.status, fix: location.fix, follow: location.follow }),
       refreshPermission: () => location.refreshPermission(),
       request: () => location.request(),
+      asksPlainly: () => location.asksPlainly(),
       start: () => location.start(),
       setFollow: (on) => location.setFollow(on),
     },

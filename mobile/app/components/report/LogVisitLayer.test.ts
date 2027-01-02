@@ -220,6 +220,20 @@ describe('LogVisitLayer', () => {
     expect(sentReport(env, env.server.createCalls[0]!).position).toMatchObject({ method: 'gps', accuracyM: 6 })
   })
 
+  it('CT-LOGL-40 "Use my position" on an iPhone: the phone asks at once, with no message of ours first (Apple 5.1.1(iv), I-100) [REQ-08][REQ-14]', async () => {
+    const env = await makeStoreEnv()
+    env.fakes.position.setPermission('prompt')
+    env.fakes.position.asksPlainly = true
+    const w = await show(env)
+    await flushPromises()
+    await w.get('[data-testid="log-outcome-found"]').setValue(true)
+    await w.get('[data-testid="log-position-fixed"]').setValue(true)
+    expect(env.fakes.position.requested).toBe(0)
+    await w.get('[data-testid="log-position-mine"]').trigger('click')
+    await vi.waitFor(() => expect(env.fakes.position.requested).toBe(1))
+    expect(useUiStore(env.pinia).dialog).toBeNull()
+  })
+
   // (the visit log is hidden meanwhile by the layer host, CU-NAV-20 and BE-PICK-01)
   it('CT-LOGL-12 review 7: "Choose on the map" lets go of the map, so it moves under the cross; the map is held again when pick mode closes [REQ-08]', async () => {
     document.body.insertAdjacentHTML('afterbegin', '<main data-map-root data-testid="test-map-root"></main>')

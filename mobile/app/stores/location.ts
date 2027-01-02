@@ -31,6 +31,8 @@ export const useLocationStore = defineStore('location', () => {
 
   return {
     state, permission, status, fix, watching, follow, headingDeg, compassAccuracy, error, hasFix, watchedFromStart,
+    /** An iPhone: the phone's question comes at once, with no explanation of ours before it (I-100). */
+    asksPlainly: (): boolean => position.asksPlainly === true,
     refreshPermission: () => controller.refreshPermission(),
     /**
      * The start-up step: reads the permission (never prompts) and, when it was already given, starts watching, so the

@@ -345,7 +345,8 @@ let startedHere = false
 async function watchPosition(ask: boolean): Promise<void> {
   await location.refreshPermission()
   if (ask && location.permission === 'prompt') {
-    const a = await ui.confirm({ title: t('loc.explain_title'), body: t('loc.explain_body'), confirmLabel: t('loc.explain_allow'), cancelLabel: t('loc.explain_later') })
+    // On an iPhone the phone's own question comes at once (I-100).
+    const a = location.asksPlainly() ? 'confirm' : await ui.confirm({ title: t('loc.explain_title'), body: t('loc.explain_body'), confirmLabel: t('loc.explain_allow'), cancelLabel: t('loc.explain_later') })
     if (a === 'confirm') await location.request()
   } else if (ask && location.permission === 'denied') {
     await ui.confirm({ title: t('loc.denied_title'), body: t('loc.denied_body'), confirmLabel: t('common.ok'), cancelLabel: t('common.cancel') })

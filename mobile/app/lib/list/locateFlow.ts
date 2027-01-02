@@ -11,6 +11,8 @@ export interface LocationLike {
   state(): LocateInput
   refreshPermission(): Promise<PositionPermission>
   request(): Promise<PositionPermission>
+  /** An iPhone: the phone's question comes at once, with no explainer of ours before it (I-100). */
+  asksPlainly?(): boolean
   start(): void
   setFollow(on: boolean): void
 }
@@ -118,11 +120,13 @@ export class LocateFlow {
       await this.dialogs.denied()
       return false
     }
-    if (!(await this.dialogs.explain())) return false
+    const plainly = this.location.asksPlainly?.() === true
+    if (!plainly && !(await this.dialogs.explain())) return false
     const after = await this.location.request()
     if (after === 'granted') return true
     if (after === 'approximate') this.dialogs.approximate()
-    else await this.dialogs.denied()
+    // On an iPhone a no just given is not argued with; the next tap says where to change it (I-100).
+    else if (!plainly) await this.dialogs.denied()
     return false
   }
 

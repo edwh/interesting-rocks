@@ -16,7 +16,12 @@ export type PositionError = { code: 'denied' | 'unavailable' | 'timeout'; detail
 export interface PositionPort {
   /** Never prompts. */
   permission(): Promise<PositionPermission>
-  /** Prompts; called only after the explanation screen. */
+  /**
+   * True on an iPhone: the phone's own question carries the app's reason, and no message of ours with a way out may come
+   * before it (Apple's guideline 5.1.1(iv), decision I-100). So the screens ask at once, with no explanation first.
+   */
+  readonly asksPlainly?: boolean
+  /** Prompts; called only after the explanation screen, or at once where `asksPlainly`. */
   request(): Promise<PositionPermission>
   /** Rejects with PositionError. */
   current(o: { timeoutMs: number; highAccuracy: boolean }): Promise<Fix>

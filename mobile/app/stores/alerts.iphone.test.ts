@@ -27,6 +27,7 @@ import { useAlertsStore } from './alerts'
 let t: TestApp
 let position: FakePosition
 let settingsOpened = 0
+let openedAlerts = 0
 const NOON = Date.UTC(2026, 11, 9, 12, 0, 0)
 const active = { format: 1, current: { dataVersion: 'v', contentHash: 'h', dbName: 'places_v', pointsFile: 'points/p.pts' }, previous: null, healthyStarts: 1 }
 const onMap = ref(true)
@@ -55,6 +56,7 @@ async function app(alerts: AlertsPort): Promise<void> {
 beforeEach(async () => {
   position = new FakePosition('prompt')
   settingsOpened = 0
+  openedAlerts = 0
   onMap.value = true
   await app(
     createIosAlerts({
@@ -73,7 +75,7 @@ function store() {
     openPlace: async () => undefined,
     openPlaces: () => undefined,
     openWay: () => undefined,
-    openAlerts: () => undefined,
+    openAlerts: () => void openedAlerts++,
     onMap: () => onMap.value,
     openedByLink: () => false,
   })
@@ -134,17 +136,69 @@ describe('nearby alerts on an iPhone (I-22)', () => {
     expect(s.exploring).toBe(true)
   })
 
-  it('AU-IOS-ALERT-03 a refused location question leaves the mode chosen and the card\'s fix opens the app\'s page in Settings [REQ-12]', async () => {
+  it('AU-IOS-ALERT-03 a mode chosen on Nearby alerts and refused location stays chosen, and the card\'s fix opens the app\'s page in Settings [REQ-12]', async () => {
     position.requestAnswer = 'denied'
     seeWelcome()
     const s = store()
     await s.stageB()
     await flushPromises()
-    await s.offerActions.turnOn()
+    await s.chain.choose('whileOpen')
+    await s.chain.acceptDisclosure()
     expect(s.state.prefs.mode).toBe('whileOpen')
     expect(s.state.setup.state).toMatch(/location/)
     expect(await s.controller.openSettings('location')).toBe(true)
     expect(settingsOpened).toBe(1)
+  })
+
+  it('AU-IOS-ALERT-07 the offer says Continue alone while the phone will ask; a no to that question is the answer: alerts off, no screen opened, not offered again (Apple 5.1.1(iv), I-100) [REQ-12][REQ-14]', async () => {
+    position.requestAnswer = 'denied'
+    seeWelcome()
+    const s = store()
+    await s.stageB()
+    await flushPromises()
+    expect(s.asksPlainly).toBe(true)
+    await s.offerActions.turnOn()
+    expect(position.requested).toBe(1)
+    expect(s.state.prefs.mode).toBe('off')
+    expect(openedAlerts).toBe(0)
+    expect(s.asksPlainly).toBe(false)
+    expect(await t.fakes.prefs.get(OFFER_KEY, null)).toBe('done')
+    // Start exploring, tapped later, is the person's own wish: Nearby alerts says what is missing
+    await s.offerActions.startFromMap()
+    if (ui().has(LAYER.OFFER)) await s.offerActions.turnOn()
+    expect(position.requested).toBe(1)
+    expect(openedAlerts).toBe(1)
+  })
+
+  it('AU-IOS-ALERT-08 location already allowed: no question follows, so the offer keeps Not now (I-100) [REQ-12][REQ-14]', async () => {
+    position.setPermission('granted')
+    seeWelcome()
+    const s = store()
+    await s.stageB()
+    await flushPromises()
+    expect(ui().has(LAYER.OFFER)).toBe(true)
+    expect(s.asksPlainly).toBe(false)
+  })
+
+  it('AU-IOS-ALERT-09 location refused before the offer: it is not shown (I-100) [REQ-12][REQ-14]', async () => {
+    position.setPermission('denied')
+    seeWelcome()
+    const s = store()
+    await s.stageB()
+    await flushPromises()
+    expect(ui().has(LAYER.OFFER)).toBe(false)
+    expect(position.requested).toBe(0)
+  })
+
+  it('AU-IOS-ALERT-10 location allowed at Locate after the start: the explanation at Start exploring knows that no question follows (I-100) [REQ-12]', async () => {
+    seeWelcome()
+    const s = store()
+    await s.stageB()
+    await flushPromises()
+    s.offerActions.notNow()
+    position.setPermission('granted')
+    expect(await s.offerActions.startFromMap()).toBeNull()
+    expect(s.asksPlainly).toBe(false)
   })
 
   it('AU-IOS-ALERT-04 a browser is still offered nothing; Android still offers exploring [REQ-12]', async () => {
@@ -161,5 +215,7 @@ describe('nearby alerts on an iPhone (I-22)', () => {
     s = store()
     await s.stageB()
     expect(s.offerMode).toBe('exploring')
+    // Google asks for a way out on the explanation: Android keeps it
+    expect(s.asksPlainly).toBe(false)
   })
 })

@@ -59,6 +59,21 @@ describe('Locate flow', () => {
     expect(r.seen).toEqual(['explain', 'denied'])
   })
 
+  it('AU-LOCFLOW-16 on an iPhone the phone is asked at once, with no explainer, and a no just given brings no dialog; the next tap does (Apple 5.1.1(iv), I-100) [REQ-06][REQ-14]', async () => {
+    const loc = Object.assign(new FakeLocation(unasked, 'prompt'), { asksPlainly: () => true })
+    const a = flow(loc)
+    await a.f.tap()
+    expect(a.seen).toEqual([])
+    expect(loc.calls).toEqual(['refresh', 'request'])
+    const no = Object.assign(new FakeLocation(unasked, 'prompt', 'denied'), { asksPlainly: () => true })
+    const n = flow(no)
+    expect(await n.f.ensure()).toBe(false)
+    expect(n.seen).toEqual([])
+    const later = flow(Object.assign(new FakeLocation({ ...unasked, permission: 'denied', status: 'denied' }, 'denied'), { asksPlainly: () => true }))
+    await later.f.tap()
+    expect(later.seen).toEqual(['denied'])
+  })
+
   it('AU-LOCFLOW-03 with a fix a tap centres at zoom 14 and follows, and a tap while following stops [REQ-06]', async () => {
     const loc = new FakeLocation(fixed, 'granted')
     const { f, centred } = flow(loc)

@@ -17,6 +17,8 @@ export class FakePosition implements PositionPort {
   /** What request() answers; default grants. */
   requestAnswer: PositionPermission = 'granted'
   requested = 0
+  /** True plays an iPhone, where the phone's question comes with no message of ours first (I-100). */
+  asksPlainly = false
 
   constructor(permission: PositionPermission = 'granted') {
     this.perm = permission

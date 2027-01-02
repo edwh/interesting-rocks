@@ -58,6 +58,9 @@ export function onScreenOnly(
   const { position, heading } = ports
   return {
     position: {
+      get asksPlainly() {
+        return position.asksPlainly
+      },
       permission: () => position.permission(),
       request: () => position.request(),
       current: (o) => position.current(o),

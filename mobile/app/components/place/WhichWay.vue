@@ -50,8 +50,8 @@ let wake: { release(): Promise<void> } | null = null
 async function begin(): Promise<void> {
   await location.refreshPermission()
   if (location.permission === 'prompt') {
-    // The explanation first (S-04), then the system's own question.
-    const answer = await ui.confirm({
+    // The explanation first (S-04), then the system's own question; on an iPhone that question at once (I-100).
+    const answer = location.asksPlainly() ? 'confirm' : await ui.confirm({
       title: t('loc.explain_title'),
       body: t('loc.explain_body'),
       confirmLabel: t('loc.explain_allow'),

@@ -29,6 +29,8 @@ defineProps<{
   forgot: boolean
   /** An iPhone: exploring comes in a later version, and the screen says so (decision I-22). */
   iphone?: boolean
+  /** The phone's location question follows the explanation on an iPhone: the explanation has Continue alone (I-100). */
+  continueOnly?: boolean
   /** The engine is quiet for speed now (trips.md 6.2): the card says so. */
   quietForSpeed?: boolean
 }>()
@@ -57,7 +59,7 @@ const options = [
   <div class="alerts" data-testid="alerts">
     <div class="alerts-content" :inert="setup.state === 'needs_disclosure'">
     <SetupCard
-      :setup="setup" :status="status" :units="units" :offset-min="offsetMin" :busy="busy" :start-problem="startProblem" :quiet-for-speed="quietForSpeed"
+      :setup="setup" :status="status" :units="units" :offset-min="offsetMin" :busy="busy" :start-problem="startProblem" :quiet-for-speed="quietForSpeed" :iphone="iphone"
       @action="(a) => emit('action', a)" @help="emit('help')"
     />
 
@@ -86,7 +88,7 @@ const options = [
     </div>
 
     <DisclosureScreen
-      v-if="setup.state === 'needs_disclosure'" :variant="setup.disclosure"
+      v-if="setup.state === 'needs_disclosure'" :variant="setup.disclosure" :continue-only="continueOnly"
       @continue="emit('disclosure-continue')" @cancel="emit('disclosure-cancel')"
     />
   </div>

@@ -21,6 +21,8 @@ const props = defineProps<{
   startProblem: StartProblem | null
   /** The engine is quiet for speed now (trips.md 6.2): exploring's status, or the while-open session. */
   quietForSpeed?: boolean
+  /** An iPhone: the button before the phone's location question says Continue, never "Allow" (I-100). */
+  iphone?: boolean
 }>()
 const emit = defineEmits<{ action: [action: SetupAction]; help: [] }>()
 
@@ -31,7 +33,7 @@ const action = computed<SetupAction>(() => PRIMARY_ACTION[state.value])
  * again" (decision I-28). Before any answer the state has its explainer and its allow button.
  */
 const refusedOnce = computed(() => props.setup.rationale && (state.value === 'needs_notifications' || state.value === 'needs_location'))
-const label = computed(() => (refusedOnce.value ? t('alerts.ask_again') : actionLabel(action.value)))
+const label = computed(() => (refusedOnce.value ? t('alerts.ask_again') : props.iphone && action.value === 'request_location' ? t('alerts.disclosure.continue') : actionLabel(action.value)))
 const starting = computed(() => state.value === 'running' && props.status?.state === 'starting')
 
 /** The headline of a state with an explanation of its own (the two permission explainers). */

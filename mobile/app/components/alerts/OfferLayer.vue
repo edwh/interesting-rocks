@@ -3,7 +3,9 @@
 // the words of the explanation that comes before any permission (S-16 `alerts.disclosure.*`), with "Turn it on" as the
 // main button and "Not now". "Turn it on" agrees to the explanation and runs the whole set-up for exploring (I-28); the
 // phone's own questions follow it by themselves. "Not now", Back, or leaving the screen unanswered is remembered.
-// Opened again from the card at Locate (`again`), its main button says Continue.
+// Opened again from the card at Locate (`again`), its main button says Continue. Where the phone's location question
+// follows on an iPhone, Continue is the only button: Apple does not allow a way out between a message and its question
+// (guideline 5.1.1(iv), decision I-100); the question itself is where the person says no.
 import { onBeforeUnmount, ref, useId } from 'vue'
 import { t } from '@rocks/core/text'
 import { useModalFocus } from '~/composables/useModalFocus'
@@ -52,8 +54,8 @@ onBeforeUnmount(() => {
       <p class="offer-text offer-later">{{ t('alerts.offer.later') }}</p>
     </div>
     <div class="offer-actions">
-      <button type="button" class="offer-on" data-testid="offer-turn-on" @click="turnOn">{{ again ? t('alerts.disclosure.continue') : t('alerts.offer.turn_on') }}</button>
-      <button type="button" class="offer-not-now" data-testid="offer-not-now" @click="notNow">{{ t('alerts.disclosure.cancel') }}</button>
+      <button type="button" class="offer-on" data-testid="offer-turn-on" @click="turnOn">{{ again || store.asksPlainly ? t('alerts.disclosure.continue') : t('alerts.offer.turn_on') }}</button>
+      <button v-if="!store.asksPlainly" type="button" class="offer-not-now" data-testid="offer-not-now" @click="notNow">{{ t('alerts.disclosure.cancel') }}</button>
     </div>
   </section>
 </template>

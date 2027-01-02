@@ -124,6 +124,17 @@ describe('WhichWay', () => {
     await vi.waitFor(() => expect(app.fakes.position.watcherCount).toBe(1))
   })
 
+  it('CT-WAYLAYER-20 on an iPhone the phone asks at once, with no message of ours first (Apple 5.1.1(iv), I-100) [REQ-06][REQ-14]', async () => {
+    const app = await makeContainerApp()
+    app.fakes.position.setPermission('prompt')
+    app.fakes.position.asksPlainly = true
+    const w = mount(WhichWay, { props: { placeId: 'wd-q123' }, ...app.mountOptions })
+    wrappers.push(w)
+    await vi.waitFor(() => expect(app.fakes.position.requested).toBe(1))
+    expect(useUiStore().dialog).toBeNull()
+    await vi.waitFor(() => expect(app.fakes.position.watcherCount).toBe(1))
+  })
+
   it('CT-WAYLAYER-06 "Not now" to the explanation leaves the words for location off for this app and asks nothing [REQ-06]', async () => {
     const app = await makeContainerApp()
     app.fakes.position.setPermission('prompt')

@@ -36,8 +36,9 @@ const WATCH_TIMEOUT_MS = 20000
 const WATCH_INTERVAL_MS = 2000
 const WATCH_MIN_INTERVAL_MS = 1000
 
-export function createPhonePosition(): PositionPort {
+export function createPhonePosition(iphone = false): PositionPort {
   return {
+    asksPlainly: iphone,
     async permission(): Promise<PositionPermission> {
       try {
         const { p } = await load()

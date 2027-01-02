@@ -288,6 +288,7 @@ The words are the S-16 explanation (`alerts.disclosure.*`) plus `alerts.offer.*`
 | When | Decided once per start, after stage B, at the first moment the Welcome sheet is out of the way: on the bare map (no layer open), only where the phone can explore (`backgroundService`), only while alerts are off. A first start meets it as the Welcome sheet closes; an install from before (no record, the sheet long seen) meets it at its next start. |
 | Never | When a link or a notification opened the app or a place in it, on top of another layer, or away from the map: the record stays `new` for a later start. Someone who already chose a mode is recorded `done` and never asked. |
 | Turn it on | Agrees to the explanation it shows, closes, and runs the set-up chain for exploring (S-16, I-28): the notification question, then the location question, then exploring starts with its notice, with no other tap. A refusal on the way opens Nearby alerts, whose card says what is missing. Recorded `done`. |
+| On an iPhone (decision I-100) | While the phone has not asked about location yet, the screen has one button, `alerts.disclosure.continue`, and the phone's question follows it: Apple allows no way out between a message and its question. A no to that question is the answer: alerts go back to off, no screen opens, and the offer does not come again. With location already allowed no question follows, so both buttons are there; with location refused there is no offer. |
 | Not now | Also Back, or the screen leaving unanswered. Recorded `not_now` (Prefs `ir.alerts.offer.v1`); nothing is asked. |
 | The card | Once: the first time a tap on Locate finishes (after its own explainer) while the record is `not_now` and alerts are off. Recorded `done` when shown. "Turn it on" runs the chain, first opening the offer again with Continue if the explanation was never agreed to; "No thanks" closes it. It goes when the person leaves the map. The menu row stays the way in. |
 | Advertisement | None while the offer is open (`useNoAdvert`). |
@@ -593,6 +594,9 @@ places' area (Paris, Brussels) is followed as anywhere else; the empty map there
 | `accuracy` | GPS ±{n} m |
 | `lost` | Lost your position. Still looking… |
 | `far` | You're a long way from these places. They're all in Britain and Northern Ireland. |
+
+**On an iPhone there is no explainer** (decision I-100; Apple's guideline 5.1.1(iv)): Locate, Which way? and "Use my position" in
+the visit log bring the phone's own question at once. A no just given brings no dialog; the next tap on Locate shows "Location is off for this app".
 
 On an iPhone the phone's own location question shows the app's reason under it (Info.plist
 `NSLocationWhenInUseUsageDescription`, decision I-22; `scripts/app/ios-project.test.mjs` holds the two equal). The app asks
@@ -2598,7 +2602,8 @@ middle, nothing more is asked or started until the next tap (the card's button c
 
 D-UX-32 The disclosure is its own full-height screen shown before any system permission prompt for alerts, in the
 normal flow (not buried in a menu), naming the data (location), how it is used and the words "even when the app
-is closed or the screen is off". It has Continue and Not now only. (REQ-12, REQ-14, brief G)
+is closed or the screen is off". It has Continue and Not now only; on an iPhone whose location question follows, Continue alone,
+and the card's button before that question says Continue too (I-100). (REQ-12, REQ-14, brief G)
 
 D-UX-33 The notification accent colour (`notificationAccent`, alerts.md) is `#a5442b`, the website's accent:
 6.07:1 against white. (alerts.md asked for one hex value)

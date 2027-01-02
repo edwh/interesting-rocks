@@ -3,16 +3,21 @@ import { mount } from '@vue/test-utils'
 import { t } from '@rocks/core/text'
 import { defaultAlertSettings } from '~/lib/alerts/settings'
 import AlertsView from './AlertsView.vue'
+import DisclosureScreen from './DisclosureScreen.vue'
 import OfferCard from './OfferCard.vue'
+import SetupCard from './SetupCard.vue'
 
 // Decision I-22 on the screens: an iPhone cannot explore with the app closed yet. The alerts screen says so in the
 // catalogue's words and its exploring choice cannot be picked (no button that leads nowhere); the first-start offer and
 // the card at Locate offer the while-open mode in its own words. The store is replaced by a recorder.
-const store = vi.hoisted(() => ({ offerMode: 'whileOpen' as 'whileOpen' | 'exploring' | null, calls: [] as string[] }))
+const store = vi.hoisted(() => ({ offerMode: 'whileOpen' as 'whileOpen' | 'exploring' | null, asksPlainly: false, calls: [] as string[] }))
 vi.mock('~/stores/alerts', () => ({
   useAlertsStore: () => ({
     get offerMode() {
       return store.offerMode
+    },
+    get asksPlainly() {
+      return store.asksPlainly
     },
     offerActions: { turnOn: async () => void store.calls.push('turnOn'), notNow: () => void store.calls.push('notNow') },
   }),
@@ -59,6 +64,23 @@ describe('nearby alerts on an iPhone', () => {
     expect(a.get('[data-testid=offer-body]').text()).toBe(t('alerts.disclosure.body'))
     expect(a.find('[data-testid=offer-ios-later]').exists()).toBe(false)
     a.unmount()
+  })
+
+  it('CT-IOS-ALERT-04 before the phone asks for location every message has Continue alone: the offer, the explanation and the card (Apple 5.1.1(iv), I-100) [REQ-12][REQ-14]', async () => {
+    store.offerMode = 'whileOpen'
+    store.asksPlainly = true
+    store.calls.length = 0
+    const w = mount(OfferLayer)
+    expect(w.findAll('button').map((b) => b.text())).toEqual([t('alerts.disclosure.continue')])
+    await w.get('button').trigger('click')
+    expect(store.calls).toEqual(['turnOn'])
+    w.unmount()
+    store.asksPlainly = false
+    expect(mount(DisclosureScreen, { props: { variant: 'whileOpen', continueOnly: true } }).findAll('button').map((b) => b.text())).toEqual([t('alerts.disclosure.continue')])
+    const needs = { state: 'needs_location' as const, disclosure: 'whileOpen' as const, rationale: false, silencedChannel: null }
+    const card = (iphone: boolean) => mount(SetupCard, { props: { setup: needs, status: null, units: 'mi', offsetMin: 0, busy: null, startProblem: null, iphone } }).get('[data-testid=alerts-primary]').text()
+    expect(card(true)).toBe(t('alerts.disclosure.continue'))
+    expect(card(false)).toBe(t('loc.explain_allow'))
   })
 
   it('CT-IOS-ALERT-03 the card at Locate offers buzzing while the app is open, not with the screen off [REQ-12]', () => {

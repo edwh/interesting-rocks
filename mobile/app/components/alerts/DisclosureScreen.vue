@@ -1,14 +1,15 @@
 <script setup lang="ts">
 // The disclosure (ux.md S-16, D-UX-32): its own full-height screen shown before any system permission prompt for alerts,
 // in the normal flow. It names the data (location), how it is used and, for exploring, the words "even when the app is
-// closed or the screen is off". It has Continue and Not now only. The while-open variant says only that the location is
+// closed or the screen is off". It has Continue and Not now only; where the phone's
+// location question follows on an iPhone, Continue alone (Apple's guideline 5.1.1(iv), decision I-100). The while-open variant says only that the location is
 // used while the app is open: it leaves out the background words and the notice.
 import { ref, useId } from 'vue'
 import { t } from '@rocks/core/text'
 import { useModalFocus } from '~/composables/useModalFocus'
 import { useNoAdvert } from '~/components/ads/useNoAdvert'
 
-defineProps<{ variant: 'exploring' | 'whileOpen' }>()
+withDefaults(defineProps<{ variant: 'exploring' | 'whileOpen'; continueOnly?: boolean }>(), { continueOnly: false })
 const emit = defineEmits<{ continue: []; cancel: [] }>()
 
 const root = ref<HTMLElement | null>(null)
@@ -30,7 +31,7 @@ useNoAdvert()
     </div>
     <div class="disclosure-actions">
       <button type="button" class="disclosure-continue" data-testid="alerts-disclosure-continue" @click="emit('continue')">{{ t('alerts.disclosure.continue') }}</button>
-      <button type="button" class="disclosure-cancel" data-testid="alerts-disclosure-cancel" @click="emit('cancel')">{{ t('alerts.disclosure.cancel') }}</button>
+      <button v-if="!continueOnly" type="button" class="disclosure-cancel" data-testid="alerts-disclosure-cancel" @click="emit('cancel')">{{ t('alerts.disclosure.cancel') }}</button>
     </div>
   </section>
 </template>

@@ -274,6 +274,14 @@ export const useAlertsStore = defineStore('alerts', () => {
   const offerModeNow = (): 'exploring' | 'whileOpen' | null =>
     exploringAvailable() ? 'exploring' : state.value.capabilities?.platform === 'ios' ? 'whileOpen' : null
   const offerMode = computed(offerModeNow)
+  const onIphone = (): boolean => state.value.capabilities?.platform === 'ios'
+  /**
+   * An iPhone that will ask its location question next (decision I-100): the message before it has Continue alone, since
+   * Apple allows no way out between the two. Not known yet counts as asking.
+   */
+  const asksPlainly = computed(() => onIphone() && ['prompt', 'prompt-with-rationale', undefined].includes(state.value.permissions?.location))
+  /** An iPhone where the person has said no to location: nothing is offered by itself (I-100). */
+  const saidNo = (): boolean => onIphone() && ['denied', 'approximate'].includes(state.value.permissions?.location ?? '')
 
   async function setOffer(r: OfferRecord): Promise<void> {
     offer.value = r
@@ -290,7 +298,7 @@ export const useAlertsStore = defineStore('alerts', () => {
     if (offerDecided.value || !handedOver.value || offer.value === null || n === null) return
     const d = decideOffer({
       record: offer.value,
-      exploringAvailable: offerModeNow() !== null,
+      exploringAvailable: offerModeNow() !== null && !saidNo(),
       mode: state.value.prefs.mode,
       welcomeSeen: settings.welcomeSeen && !ui.has(LAYER.WELCOME),
       layers: ui.depth,
@@ -327,13 +335,26 @@ export const useAlertsStore = defineStore('alerts', () => {
     startWaits.value = end === 'data'
     return end
   }
+  /**
+   * Turns on what was offered. On an iPhone a no to the phone's question, just given, is the answer to the offer: alerts go
+   * back to off and no screen asks the person to think again (I-100).
+   */
+  async function turnOnOffered(): Promise<ChainEnd> {
+    const asking = asksPlainly.value
+    const end = await (offerModeNow() === 'whileOpen' ? chain.turnOn('whileOpen') : chain.turnOnExploring())
+    if (asking && end === 'refused') {
+      await chain.choose('off')
+      return 'refused'
+    }
+    return afterOffer(end)
+  }
 
   const offerActions = {
     /** "Turn it on" (or Continue, from the card): the offer was the explanation; the rest of the chain follows. */
     async turnOn(): Promise<ChainEnd> {
       ui.closeLayer(LAYER.OFFER)
       if (offer.value !== 'done') await setOffer('done')
-      return afterOffer(await (offerModeNow() === 'whileOpen' ? chain.turnOn('whileOpen') : chain.turnOnExploring()))
+      return turnOnOffered()
     },
     /** "Not now", Back, or the offer leaving the screen unanswered: the card at the first Locate stays due. */
     notNow(): void {
@@ -351,8 +372,9 @@ export const useAlertsStore = defineStore('alerts', () => {
     async cardTurnOn(): Promise<ChainEnd | null> {
       offerCard.value = false
       if (state.value.prefs.disclosureVersion >= REQUIRED_DISCLOSURE_VERSION) {
-        return afterOffer(await (offerModeNow() === 'whileOpen' ? chain.turnOn('whileOpen') : chain.turnOnExploring()))
+        return turnOnOffered()
       }
+      if (onIphone()) await controller.refresh()
       ui.openLayer(LAYER.OFFER, { props: { again: true } })
       return null
     },
@@ -371,6 +393,8 @@ export const useAlertsStore = defineStore('alerts', () => {
       const p = state.value.prefs
       const agreed = p.disclosureVersion >= REQUIRED_DISCLOSURE_VERSION || (open && p.disclosureOpenVersion >= REQUIRED_DISCLOSURE_VERSION)
       if (!agreed) {
+        // Which buttons it has hangs on whether the phone will ask; Locate may have been answered since the start.
+        if (onIphone()) await controller.refresh()
         ui.openLayer(LAYER.OFFER, { props: { again: true } })
         return null
       }
@@ -477,6 +501,8 @@ export const useAlertsStore = defineStore('alerts', () => {
     offerSettled: computed(() => offerDecided.value && !ui.has(LAYER.OFFER)),
     /** What the offer turns on: 'exploring', 'whileOpen' on an iPhone (I-22), or null where nothing is offered. */
     offerMode,
+    /** An iPhone whose location question comes next: the message before it has Continue alone (I-100). */
+    asksPlainly,
     /** The map's one button (ux.md S-03): "Stop exploring", or "Start exploring" where the phone can, once the phone has been read. */
     exploring: computed(() => known.value && exploring.value),
     canStart: computed(() => known.value && offerMode.value !== null && !exploring.value),
